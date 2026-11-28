@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v1.106.0 - 2026-11-28 - Vents de feltre nítids i animats, i menys tests
+
+- **Vents de feltre més nítids i vius (web, escriptori i Android).** Els avatars passen a 512 px i, a més de parpellejar, respiren quan estan quiets, es balancegen quan pensen, treballen amb petits salts, celebren quan acaben i s'ajupen si alguna cosa falla.
+- **Benvinguda a 720 px i sense scroll (Android).** L'animació es descodifica a la mida real de la pantalla (abans es veia borrosa i, a 720 px, retallada), i al recorregut els punts i el botó «Següent» queden sempre visibles a baix.
+- **Menys tests, els importants.** De ~4.960 a ~2.920 (Go 1.614, JS 513, Android 790): fora els dels packs d'avatars antics, els de textos i píxels concrets i els duplicats; es mantenen seguretat, Vault, OAuth, contracte de l'API, release i OTA, persistència i el nucli de l'agent. `go test ./...` baixa de ~8 a ~4,5 min.
+
 ## v1.105.1 - 2026-11-28 - Tests del calaix al dia
 
 - **Tests del calaix al dia (Android).** Els cinc tests que fallaven des de v1.103.3 i v1.103.4 ara comproven el calaix simplificat (Desat obre la seva pàgina, Carpeta només al de Codi, sense «Nou especialista») i el CI d'Android torna a estar en verd.
