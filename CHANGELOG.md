@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.105.1 - 2026-11-28 - Tests del calaix al dia
+
 - **Tests del calaix al dia (Android).** Els cinc tests que fallaven des de v1.103.3 i v1.103.4 ara comproven el calaix simplificat (Desat obre la seva pàgina, Carpeta només al de Codi, sense «Nou especialista») i el CI d'Android torna a estar en verd.
 
 ## v1.105.0 - 2026-11-28 - Benvinguda dels vents de feltre i comptes de Google
