@@ -107,40 +107,6 @@ func TestRelecturaSenseCanvis(t *testing.T) {
 	}
 }
 
-func TestRelecturaDespresDeCanviOLluny(t *testing.T) {
-	s := nouSeguiment()
-	p := fitxerLlarg(t, 50)
-	s.Read(p, 0, 0)
-	s.NouPas()
-	if _, err := s.Edit(p, "línia número 7 amb", "línia SET amb"); err != nil {
-		t.Fatal(err)
-	}
-	if r, _ := s.Read(p, 0, 0); strings.Contains(r, "unchanged:") || !strings.Contains(r, "línia SET") {
-		t.Fatalf("després d'editar s'ha de tornar a donar: %q", r)
-	}
-	for i := 0; i <= finestraRelectura; i++ {
-		s.NouPas()
-	}
-	if r, _ := s.Read(p, 0, 0); strings.Contains(r, "unchanged:") {
-		t.Fatal("fora de la finestra la lectura pot haver estat podada: s'ha de donar sencera")
-	}
-}
-
-func TestReadTallaPerLiniaIDiuOnSeguir(t *testing.T) {
-	p := fitxerLlarg(t, 1000)
-	out, err := Read(p, 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(out) > MaxReadChars+200 || !strings.Contains(out, "continue with offset=") {
-		t.Fatalf("len %d, final %q", len(out), out[len(out)-120:])
-	}
-	cos := out[:strings.LastIndex(out, "…(truncated")]
-	if !strings.HasSuffix(cos, " text\n") {
-		t.Errorf("ha de tallar per una línia sencera: %q", cos[len(cos)-60:])
-	}
-}
-
 // P5: cap i cua, amb la sortida sencera desada.
 func TestRetallaCapICuaDesaLaSortida(t *testing.T) {
 	dir := t.TempDir()

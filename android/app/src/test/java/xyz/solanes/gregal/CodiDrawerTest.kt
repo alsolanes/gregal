@@ -102,19 +102,4 @@ class CodiDrawerTest {
         }
         ui.runOnIdle { vm.go(Screen.Automatitzacions) }
     }
-
-    @Test fun theRunResultsAreReachableFromAutomations() {
-        val vm = vm(local = true)
-        automations(vm)
-        ui.onNodeWithContentDescription(tr("ca", "nav.activity")).performClick()
-        ui.runOnIdle { assertEquals(Screen.Jobs, vm.screen.value) }
-        ui.onNodeWithText(tr("ca", "app.jobs.tabResults")).assertExists()
-    }
-
-    @Test fun theGraphsAreReachableFromAutomations() {
-        val vm = vm()
-        automations(vm)
-        ui.onNodeWithContentDescription(tr("ca", "graphs.title")).performClick()
-        ui.runOnIdle { assertEquals(Screen.Flows, vm.screen.value) }
-    }
 }

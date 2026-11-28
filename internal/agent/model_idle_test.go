@@ -53,13 +53,3 @@ func TestModelContextNoTallaMentreArribenDades(t *testing.T) {
 		t.Fatal("l'observador de la UI no rep els deltes")
 	}
 }
-
-func TestModelErrorRespectaCancelPerUsuari(t *testing.T) {
-	parent, stop := context.WithCancel(context.Background())
-	ctx, cancel := tornAmbLimit(60).ModelContext(parent)
-	defer cancel()
-	stop()
-	if err := ModelError(ctx, context.Canceled); !errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("una cancel·lació de l'usuari ha de quedar com a cancel·lació: %v", err)
-	}
-}

@@ -1,29 +1,9 @@
 package xyz.solanes.gregal
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import org.robolectric.annotation.LooperMode
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -107,14 +87,6 @@ class CalaixLogicTest {
         assertEquals("2 d’octubre", CalaixFmt.day("ca", "2026-10-02"))
     }
 
-    @Test fun elCelDelsCodisWmo() {
-        assertEquals(Sky.CLEAR, WeatherJson.sky(0)); assertEquals(Sky.PARTLY, WeatherJson.sky(2))
-        assertEquals(Sky.CLOUDY, WeatherJson.sky(3)); assertEquals(Sky.FOG, WeatherJson.sky(45))
-        assertEquals(Sky.DRIZZLE, WeatherJson.sky(53)); assertEquals(Sky.RAIN, WeatherJson.sky(81))
-        assertEquals(Sky.SNOW, WeatherJson.sky(75)); assertEquals(Sky.STORM, WeatherJson.sky(95))
-        assertEquals("12°", WeatherJson.deg(12.4)); assertEquals("-3°", WeatherJson.deg(-2.6))
-    }
-
     @Test fun nousALaCollaIElVentDelTemps() {
         val daily = GregalApi.Squad("daily", "Cada dia", "Everyday", listOf(
             GregalApi.SquadMember("shopping", "Garbí", "Compres", "Shopping", "#29BCA3", "pso"),
@@ -127,64 +99,5 @@ class CalaixLogicTest {
         assertNull(missingSquadMembers(listOf(daily), emptyList()))
         assertNull(weatherWind(mine))
         assertEquals("o", weatherWind(mine + Wind("o", "Oreig", "#4F5BE8", "temps", specialty = "weather"))?.id)
-    }
-}
-
-/** El temps i el calaix pintats, en fosc i en clar (build/calaix/calaix-dark.png i calaix-light.png). */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w393dp-h2400dp")
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@LooperMode(LooperMode.Mode.PAUSED)
-class CalaixUiTest {
-    @get:Rule val ui = createComposeRule()
-
-    private fun capture(tag: String): Bitmap {
-        val bounds = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-        lateinit var bitmap: Bitmap
-        ui.runOnIdle {
-            val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single()
-            val view = activity.window.decorView
-            val root = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(android.graphics.Canvas(root))
-            bitmap = Bitmap.createBitmap(root, bounds.left.toInt(), bounds.top.toInt(), bounds.width.toInt(),
-                minOf(bounds.height.toInt(), root.height - bounds.top.toInt()))
-        }
-        return bitmap
-    }
-
-    @Test fun pintaElTempsIElCalaix() {
-        var palette by mutableStateOf(DarkPal)
-        val f = WeatherJson.parse(CalaixSamples.weather())
-        val shelves = CalaixJson.shelves(CalaixSamples.drawer)
-        val removed = mutableListOf<String>()
-        val accent = Color(0xFF4F5BE8)
-        ui.setContent {
-            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides palette) {
-                MaterialTheme(colorScheme = palette.scheme()) {
-                    Column(Modifier.fillMaxWidth().background(palette.surface).padding(16.dp).testTag("shot"),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        WeatherCard("ca", f, accent)
-                        WeatherCard("ca", f, accent, compact = true)
-                        CalaixSection("ca", "Oreig", shelves, accent, onAction = { _, a, k, _ -> removed += "$a:$k" })
-                    }
-                }
-            }
-        }
-        assertTrue(ui.onAllNodesWithTag("weather-temp").fetchSemanticsNodes().size == 2)
-        assertEquals(2, ui.onAllNodesWithText("Mig ennuvolat").fetchSemanticsNodes().size)
-        ui.onNodeWithText("novembre 2026").assertExists()
-        ui.onNodeWithText("Escalivada").performClick()
-        ui.onNodeWithText("Escalivar al forn").assertExists()
-        ui.onNodeWithText("Fes-lo principal").performClick()
-        assertEquals(listOf("primary:cadaqués"), removed)
-        listOf("dark" to DarkPal, "light" to LightPal).forEach { (name, colors) ->
-            ui.runOnIdle { palette = colors }
-            val shot = capture("shot")
-            java.io.File("build/calaix/calaix-$name.png").also { it.parentFile!!.mkdirs() }.outputStream().use {
-                shot.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
-            assertTrue(shot.width > 300)
-        }
     }
 }

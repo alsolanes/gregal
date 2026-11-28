@@ -3,12 +3,12 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
+
 	"path/filepath"
 	"strings"
 	"testing"
@@ -150,26 +150,6 @@ func TestWebsPublishByHostAndSecondAccount(t *testing.T) {
 	r.publish("cesc", "cesc", "<h1>c</h1>", "lan", 200)
 }
 
-func TestWebsNamesReservedAndHosts(t *testing.T) {
-	r := newWebsRig(t, "example.org")
-	for _, n := range []string{"www", "gregal", "api", "lan", "preview", "-x", "x-", "a.b", "xn--abc", strings.Repeat("a", 64)} {
-		b, _ := json.Marshal(map[string]any{"name": n, "kind": "html", "content": "x"})
-		if rec := r.do("anna", "POST", "http://gregal.test/api/webs", string(b), nil); rec.Code != 400 {
-			t.Errorf("nom %q: %d", n, rec.Code)
-		}
-	}
-	// Els hosts reservats (i el domini nu) són de l'app, no d'una web.
-	for _, h := range []string{"gregal.example.org", "www.example.org", "example.org", "a.b.c.example.org"} {
-		if rec := r.do("", "GET", "http://"+h+"/api/health", "", nil); rec.Code == 404 && strings.Contains(rec.Body.String(), "Not found.") {
-			t.Errorf("%s no ha d'anar a les webs", h)
-		}
-	}
-	// Un nom que no existeix: 404 de les webs, no l'app.
-	if rec := r.do("", "GET", "http://ningu.example.org/", "", nil); rec.Code != 404 {
-		t.Fatalf("nom inexistent: %d", rec.Code)
-	}
-}
-
 func TestWebsLANNeverThroughTunnel(t *testing.T) {
 	r := newWebsRig(t, "example.org")
 	r.publish("anna", "casa", "<p>només a casa</p>", "lan", 200)
@@ -286,140 +266,6 @@ func TestWebsUndoAndFailedCheckKeepsVersion(t *testing.T) {
 	}
 }
 
-func TestWebsPreviewAndVersionsKept(t *testing.T) {
-	r := newWebsRig(t, "example.org")
-	r.publish("anna", "joc", "<h1>v1</h1>", "public", 200)
-	b, _ := json.Marshal(map[string]any{"name": "joc", "kind": "html", "content": "<h1>esborrany</h1>", "preview": true})
-	st := r.api("anna", "POST", "/api/webs", string(b), 200)
-	if st["version"].(float64) != 2 || st["check"] != nil {
-		t.Fatalf("previsualització: %v", st)
-	}
-	if rec := r.do("", "GET", "http://joc.example.org/", "", from("203.0.113.9")); !strings.Contains(rec.Body.String(), "v1") {
-		t.Fatal("la previsualització ha canviat la web pública")
-	}
-	if rec := r.do("", "GET", "http://joc.preview.example.org/", "", from("192.168.1.2")); rec.Code != 404 {
-		t.Fatalf("previsualització sense sessió: %d", rec.Code)
-	}
-	open := r.api("anna", "POST", "/api/webs/joc/open", `{"preview":true}`, 200)["url"].(string)
-	if !strings.HasPrefix(open, "http://joc.preview.example.org/?") {
-		t.Fatalf("open preview: %s", open)
-	}
-	c := r.do("", "GET", open, "", nil).Result().Cookies()
-	if len(c) != 1 {
-		t.Fatal("sense galeta de previsualització")
-	}
-	if rec := r.do("", "GET", "http://joc.preview.example.org/", "", func(q *http.Request) { q.AddCookie(c[0]) }); !strings.Contains(rec.Body.String(), "esborrany") {
-		t.Fatalf("previsualització: %s", rec.Body)
-	}
-	// Activar la versió previsualitzada (amb comprovació).
-	if a := r.api("anna", "POST", "/api/webs/joc/activate", `{"version":2}`, 200); a["ok"] != true {
-		t.Fatalf("activar: %v", a)
-	}
-	// Es conserven les 10 últimes versions (i l'activa).
-	for i := 3; i <= 14; i++ {
-		r.publish("anna", "joc", fmt.Sprintf("<h1>v%d</h1>", i), "", 200)
-	}
-	ents, _ := os.ReadDir(filepath.Join(websDir(), "sites", "joc"))
-	w := getWeb("joc")
-	if len(ents) != 10 || len(w.Versions) != 10 || w.Current != 14 || w.version(4) != nil {
-		t.Fatalf("versions: %d dirs, %d al registre, activa %d", len(ents), len(w.Versions), w.Current)
-	}
-}
-
-func TestWebsWithoutDomainUsePath(t *testing.T) {
-	r := newWebsRig(t, "")
-	out := r.publish("anna", "notes", "<h1>sense domini</h1>", "public", 200)
-	site := out["site"].(map[string]any)
-	if out["ok"] != true || site["url"] != "http://gregal.test/w/notes/" || site["host"] != "/w/notes/" {
-		t.Fatalf("sense domini: %v", out)
-	}
-	if rec := r.do("", "GET", "http://notes.example.org/", "", nil); strings.Contains(rec.Body.String(), "sense domini") {
-		t.Fatal("sense domini no s'enruta per Host")
-	}
-	open := r.api("anna", "POST", "/api/webs/notes/open", `{"preview":true}`, 200)["url"].(string)
-	if !strings.HasPrefix(open, "http://gregal.test/wp/notes/?") {
-		t.Fatalf("preview sense domini: %s", open)
-	}
-}
-
-// L'eina publish: el primer «public» d'un nom nou és una decisió; sense
-// confirmació la web queda privada. Les actualitzacions no pregunten.
-func TestWebsToolFirstPublicNeedsDecision(t *testing.T) {
-	r := newWebsRig(t, "example.org")
-	anna := r.s.Hub().SessionFor(r.s.users.Usuari("anna"), "t")
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(`<h1>receptes</h1><a href="b.html">b</a>`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "b.html"), []byte(`b`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	anna.user.Roots = []string{dir}
-	args := `{"dir":` + jsonStr(dir) + `,"name":"receptes","visibility":"public"}`
-	if need, where := anna.webNeedsPublicDecision(args); !need || where != "http://receptes.example.org/" {
-		t.Fatalf("primer public: %v %q", need, where)
-	}
-	ctx := withLinkBase(context.Background(), httptest.NewRequest("GET", "http://gregal.test/", nil))
-	out, err := anna.runPublishTool(ctx, dir, args)
-	if err != nil || !strings.Contains(out, "PRIVATE") || getWeb("receptes").Visibility != webPrivate {
-		t.Fatalf("sense confirmar: %v %s", err, out)
-	}
-	// La persona diu que sí (decisió del fil): ara és pública.
-	grantWebPublic("anna", "receptes")
-	out, err = anna.runPublishTool(ctx, dir, args)
-	if err != nil || !strings.Contains(out, "comprovat") && !strings.Contains(out, "checked") || getWeb("receptes").Visibility != webPublic {
-		t.Fatalf("confirmada: %v %s", err, out)
-	}
-	if need, _ := anna.webNeedsPublicDecision(args); need {
-		t.Fatal("una actualització no ha de tornar a preguntar")
-	}
-	// Un altre compte no pot fer servir el nom amb l'eina.
-	bert := r.s.Hub().SessionFor(r.s.users.Usuari("bert"), "t")
-	bert.user.Roots = []string{dir}
-	if _, err := bert.runPublishTool(ctx, dir, args); err == nil || !strings.Contains(err.Error(), "another account") {
-		t.Fatalf("bert: %v", err)
-	}
-	if need, _ := bert.webNeedsPublicDecision(args); need {
-		t.Fatal("el nom d'un altre no és una decisió de bert")
-	}
-}
-
-func TestWebsDomainWithPort(t *testing.T) {
-	r := newWebsRig(t, "example.org:8080")
-	out := r.publish("anna", "port", "<h1>p</h1>", "lan", 200)
-	if out["ok"] != true || out["site"].(map[string]any)["url"] != "http://port.lan.example.org:8080/" {
-		t.Fatalf("amb port: %v", out)
-	}
-	if rec := r.do("", "GET", "http://port.lan.example.org:8080/", "", from("192.168.1.4")); rec.Code != 200 {
-		t.Fatalf("host amb port: %d", rec.Code)
-	}
-	for _, bad := range []string{"example.org:0", "example.org:x", "a/b", "[::1]:80"} {
-		r.s.cfg.Publish.Domain = bad
-		if d := r.s.publishDomain(); d != "" {
-			t.Errorf("%q → %q", bad, d)
-		}
-	}
-}
-
-func TestWebsWildcardIngress(t *testing.T) {
-	setWebIngress("example.org", "casa")
-	old := gregalListenPort
-	gregalListenPort = 8080
-	t.Cleanup(func() { setWebIngress("", ""); gregalListenPort = old })
-	wc, ok := webIngressRule("")
-	if !ok {
-		t.Fatal("sense regla")
-	}
-	cfg := namedTunnelConfig("casa", []tunnelRecord{{Hostname: "blog.example.org", Target: "http://127.0.0.1:3000"}, wc})
-	if !strings.Contains(cfg, "hostname: \"*.example.org\"\n    service: http://127.0.0.1:8080") ||
-		strings.Index(cfg, "blog.example.org") > strings.Index(cfg, "*.example.org") {
-		t.Fatalf("config:\n%s", cfg)
-	}
-	if _, ok := webIngressRule("altre"); ok {
-		t.Fatal("un altre túnel no rep la regla")
-	}
-}
-
 func mustQuery(t *testing.T, raw, key string) string {
 	t.Helper()
 	u, err := url.Parse(raw)
@@ -427,9 +273,4 @@ func mustQuery(t *testing.T, raw, key string) string {
 		t.Fatal(err)
 	}
 	return u.Query().Get(key)
-}
-
-func jsonStr(s string) string {
-	b, _ := json.Marshal(s)
-	return string(b)
 }

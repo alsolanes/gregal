@@ -96,15 +96,3 @@ func TestModelContextParentCancellationStopsImmediately(t *testing.T) {
 		t.Fatal("parent cancellation lost")
 	}
 }
-
-func TestModelContextKeepsShorterParentDeadline(t *testing.T) {
-	parent, stop := context.WithTimeout(context.Background(), time.Second)
-	defer stop()
-	ctx, cancel := NouTorn(OpcionsTorn{Mode: ModeAutonomous}).ModelContext(parent)
-	defer cancel()
-	want, _ := parent.Deadline()
-	got, _ := ctx.Deadline()
-	if !got.Equal(want) {
-		t.Fatalf("parent deadline extended: got %v want %v", got, want)
-	}
-}

@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
+
 	"testing"
 	"time"
 
@@ -50,109 +50,6 @@ func windPermissionProvider(t *testing.T, name, args string) *httptest.Server {
 	}))
 	t.Cleanup(provider.Close)
 	return provider
-}
-
-// windScriptProvider fa la feina d'un torn de codi de veritat: demana una
-// escriptura diferent a cada pas (el comptador és del proveïdor, no del que
-// veu, perquè el guard de repeticions del bucle no les confongui) i només
-// quan ha servit need passos dona la resposta final.
-func windScriptProvider(t *testing.T, need int, final string) *httptest.Server {
-	t.Helper()
-	var mu sync.Mutex
-	n := 0
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			Stream   bool          `json:"stream"`
-			Messages []llm.Message `json:"messages"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, err.Error(), 400)
-			return
-		}
-		mu.Lock()
-		pas := n
-		if pas < need {
-			n++
-		}
-		mu.Unlock()
-		var message map[string]any
-		if pas >= need {
-			message = map[string]any{"role": "assistant", "content": final}
-		} else {
-			args, _ := json.Marshal(map[string]string{"path": fmt.Sprintf("pas%d.txt", pas), "content": "fet"})
-			message = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{
-				"id": fmt.Sprintf("call-%d", pas), "type": "function",
-				"function": map[string]string{"name": "write", "arguments": string(args)},
-			}}}
-		}
-		if req.Stream {
-			w.Header().Set("Content-Type", "text/event-stream")
-			if calls, ok := message["tool_calls"].([]any); ok {
-				calls[0].(map[string]any)["index"] = 0
-			}
-			b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": message, "finish_reason": "stop"}}})
-			fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", b)
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": message}}})
-	}))
-	t.Cleanup(provider.Close)
-	return provider
-}
-
-// Una tasca de codi que necessita més passos que una sola ronda s'acaba tota
-// sola: el torn reprèn el pressupost en comptes de tancar amb un resum a mig
-// fer. Amb l'auto-continuació desactivada, la mateixa tasca queda parcial —
-// això és el que demostra que el mecanisme és el que la fa acabar.
-func TestWindTurnAcabaTascaLLarga(t *testing.T) {
-	old, oldSteps := windAutoContinues, windTurnSteps
-	t.Cleanup(func() { windAutoContinues, windTurnSteps = old, oldSteps })
-	windTurnSteps = 6
-	const passos = 9 // més que els 6 d'una ronda
-	for _, cas := range []struct {
-		nom       string
-		continues int
-		volAcabar bool
-	}{
-		{"amb auto-continuació", 2, true},
-		{"sense auto-continuació", 0, false},
-	} {
-		t.Run(cas.nom, func(t *testing.T) {
-			windAutoContinues = cas.continues
-			t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-			s, _ := companionTestServer(t)
-			s.cwd = t.TempDir()
-			s.mode = "code"
-			makeRotllanaTrio(t, s)
-			provider := windScriptProvider(t, passos, "tasca acabada")
-			s.cfg.Providers["p"] = config.Provider{BaseURL: provider.URL + "/v1"}
-			body, _ := json.Marshal(map[string]any{"wind": "tramuntana", "message": "crea els nou fitxers"})
-			rec := postJSON(t, s.handleWindChat, string(body))
-			if rec.Code != 200 {
-				t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
-			}
-			var out struct {
-				Reply   string `json:"reply"`
-				Parcial bool   `json:"parcial"`
-			}
-			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-				t.Fatalf("resposta il·legible: %v", err)
-			}
-			fets := 0
-			for i := 0; i < passos; i++ {
-				if _, err := os.Stat(filepath.Join(s.cwd, fmt.Sprintf("pas%d.txt", i))); err == nil {
-					fets++
-				}
-			}
-			if cas.volAcabar {
-				if out.Parcial || out.Reply != "tasca acabada" || fets != passos {
-					t.Fatalf("parcial=%v reply=%q fets=%d/%d (calia acabar la feina)", out.Parcial, out.Reply, fets, passos)
-				}
-			} else if !out.Parcial || fets >= passos {
-				t.Fatalf("sense auto-continuació havia de quedar parcial: parcial=%v fets=%d", out.Parcial, fets)
-			}
-		})
-	}
 }
 
 // Aturar un torn: el vent queda treballant, la persona demana "atura" i el

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
+
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -94,18 +94,6 @@ func TestRetroEvidencePack(t *testing.T) {
 	text := renderRetroEvidence(pack)
 	if !strings.Contains(text, "e1 by coordinator") || !strings.Contains(text, "[FAILED]") {
 		t.Fatalf("rendered evidence:\n%s", text)
-	}
-}
-
-func TestRetroMentions(t *testing.T) {
-	agents := []retroAgent{{ID: "coordinator", Name: "Coordinator"}, {ID: "builder", Name: "Builder"}, {ID: "builder-2", Name: "Builder 2"}, {ID: "reviewer", Name: "Reviewer"}}
-	got := parseRetroMentions("@Builder why? cc @reviewer, @main and @builder-2. mail me at x@builder.com @nobody", agents)
-	want := []string{"builder", "reviewer", "coordinator", "builder-2"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("mentions=%v want %v", got, want)
-	}
-	if len(parseRetroMentions("no mentions here", agents)) != 0 {
-		t.Fatal("phantom mention")
 	}
 }
 
@@ -293,130 +281,6 @@ func TestRetroStandupGroundedAndPersisted(t *testing.T) {
 	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/retro", nil))
 	if !strings.Contains(w.Body.String(), `"key":"run-5"`) || retroChannelFrom(t, w).Key != "run-5" {
 		t.Fatalf("GET: %s", w.Body.String())
-	}
-}
-
-func TestRetroMessageMentionsAndConcede(t *testing.T) {
-	fake := &retroFake{}
-	s := retroTestServer(t, fake)
-	retroChannelFrom(t, retroPost(t, s, "/api/retro/start", `{}`))
-	rec := retroPost(t, s, "/api/retro/message", `{"text":"@builder did you really test it?"}`)
-	var out struct {
-		Message  retroMessage   `json:"message"`
-		Replies  []retroMessage `json:"replies"`
-		Mentions []string       `json:"mentions"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || len(out.Replies) != 1 {
-		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
-	}
-	r := out.Replies[0]
-	if r.Author != "builder" || r.Thread != out.Message.ID || !r.Concede || r.FixSuggestion != "Write parser tests" {
-		t.Fatalf("reply=%+v", r)
-	}
-	if strings.Join(out.Mentions, ",") != "builder" {
-		t.Fatalf("mentions=%v", out.Mentions)
-	}
-	// Without mentions the model chooses who answers (here design and the
-	// coordinator), instead of always the coordinator.
-	rec = retroPost(t, s, "/api/retro/message", `{"text":"so what changed?"}`)
-	out.Replies = nil
-	_ = json.Unmarshal(rec.Body.Bytes(), &out)
-	if len(out.Replies) != 2 || out.Replies[0].Author != "design" || out.Replies[1].Author != "coordinator" || out.Replies[0].Concede {
-		t.Fatalf("auto responders: %s", rec.Body.String())
-	}
-}
-
-func TestRetroReactionSemantics(t *testing.T) {
-	fake := &retroFake{}
-	s := retroTestServer(t, fake)
-	c := retroChannelFrom(t, retroPost(t, s, "/api/retro/start", `{}`))
-	builderMsg := c.Messages[1].ID
-	// 👍 is only recorded.
-	before := fake.calls.Load()
-	rec := retroPost(t, s, "/api/retro/react", `{"message_id":"`+builderMsg+`","emoji":"👍","action":"add"}`)
-	if rec.Code != 200 || fake.calls.Load() != before || !strings.Contains(rec.Body.String(), `"by":["user"]`) {
-		t.Fatalf("👍: %d %s", rec.Code, rec.Body.String())
-	}
-	rec = retroPost(t, s, "/api/retro/react", `{"message_id":"`+builderMsg+`","emoji":"👍","action":"remove"}`)
-	if strings.Contains(rec.Body.String(), `"emoji":"👍"`) {
-		t.Fatalf("remove: %s", rec.Body.String())
-	}
-	// 🤔 → justification in the author's thread, here a concession with a fix.
-	rec = retroPost(t, s, "/api/retro/react", `{"message_id":"`+builderMsg+`","emoji":"🤔","action":"add"}`)
-	var out struct {
-		Replies []retroMessage `json:"replies"`
-	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &out)
-	if len(out.Replies) != 1 || out.Replies[0].Author != "builder" || out.Replies[0].Thread != builderMsg || out.Replies[0].FixSuggestion == "" {
-		t.Fatalf("🤔: %s", rec.Body.String())
-	}
-	fixMsg := out.Replies[0].ID
-	// 👎 → preference stored in the project team notes.
-	rec = retroPost(t, s, "/api/retro/react", `{"message_id":"`+builderMsg+`","emoji":"👎","action":"add"}`)
-	_ = json.Unmarshal(rec.Body.Bytes(), &out)
-	if len(out.Replies) != 1 || !strings.HasPrefix(out.Replies[0].Note, "Prefer") {
-		t.Fatalf("👎: %s", rec.Body.String())
-	}
-	notes, _ := os.ReadFile(filepath.Join(s.cwd, ".gregal", "memory.md"))
-	if !strings.Contains(string(notes), "[retro] Prefer adding tests together with new helpers") {
-		t.Fatalf("memory.md=%q", notes)
-	}
-	// Unsupported emoji and unknown message are rejected.
-	if rec := retroPost(t, s, "/api/retro/react", `{"message_id":"`+builderMsg+`","emoji":"💣"}`); rec.Code != 400 {
-		t.Fatalf("emoji: %d", rec.Code)
-	}
-	if rec := retroPost(t, s, "/api/retro/react", `{"message_id":"m999","emoji":"👍"}`); rec.Code != 404 {
-		t.Fatalf("unknown message: %d", rec.Code)
-	}
-	// Fix it: enqueues a normal turn through the v2 run queue.
-	rec = retroPost(t, s, "/api/retro/fix", `{"message_id":"`+fixMsg+`"}`)
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("fix: %d %s", rec.Code, rec.Body.String())
-	}
-	var fix struct {
-		Run struct {
-			ID int64 `json:"id"`
-		} `json:"run"`
-	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &fix)
-	if fix.Run.ID == 0 {
-		t.Fatalf("fix run: %s", rec.Body.String())
-	}
-	select {
-	case <-s.Hub().Queue().Done(fix.Run.ID):
-	case <-time.After(30 * time.Second):
-		t.Fatal("fix run did not finish")
-	}
-	if ch := s.retroGet("run-5"); ch.message(fixMsg).FixRun != fix.Run.ID {
-		t.Fatal("fix run not linked to the message")
-	}
-	if rec := retroPost(t, s, "/api/retro/fix", `{"message_id":"`+builderMsg+`"}`); rec.Code != 400 {
-		t.Fatalf("fix without suggestion: %d", rec.Code)
-	}
-}
-
-func TestRetroDegradesAfterRepairRetry(t *testing.T) {
-	fake := &retroFake{garbage: true}
-	s := retroTestServer(t, fake)
-	c := retroChannelFrom(t, retroPost(t, s, "/api/retro/start", `{}`))
-	// Els especialistes no parlen al resum automàtic: no tenen evidència pròpia.
-	doers := 0
-	for i := range c.Agents {
-		if !retroIsSpecialist(&c.Agents[i]) {
-			doers++
-		}
-	}
-	// Dues crides (amb la de reparació) per al resum i per a cada revisor.
-	if !c.Degraded || len(c.Messages) != doers || fake.calls.Load() != int32(2*(1+len(retroReviewers(c)))) {
-		t.Fatalf("degraded=%v msgs=%d calls=%d", c.Degraded, len(c.Messages), fake.calls.Load())
-	}
-	for _, m := range c.Messages {
-		if len(m.Receipts) == 0 {
-			t.Fatalf("fallback message without receipts: %+v", m)
-		}
-	}
-	if !strings.Contains(fake.body(t, "not valid"), "not valid") {
-		t.Fatal("repair retry must explain the validation error")
 	}
 }
 

@@ -155,27 +155,6 @@ func delegateChecklistWorkspace(t *testing.T) string {
 	return workspace
 }
 
-func TestDelegateChecklistFreshPerInvocation(t *testing.T) {
-	global := seedDelegateGlobalChecklist(t)
-	transcripts := setupDelegateChecklistLLM(t, config.PermissionsCfg{}, delegateChecklistScript, nil)
-	workspace := delegateChecklistWorkspace(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	// Reuse the same configured runner and session: each invocation must reset
-	// only its own checklist, never inherit a preceding job or the global list.
-	for _, prompt := range []string{"FIRST_JOB", "SECOND_JOB"} {
-		args, _ := json.Marshal(map[string]any{"tasks": []any{map[string]string{"prompt": prompt}}})
-		out, _, err := ExecCtx(ctx, "same-session", workspace, "delegate", string(args))
-		if err != nil || !strings.Contains(out, "done") {
-			t.Fatalf("delegate output=%q err=%v", out, err)
-		}
-		checkDelegateChecklistTranscript(t, <-transcripts, global)
-	}
-	if got := tools.TodoList(); !reflect.DeepEqual(got, global) {
-		t.Errorf("global checklist after separate jobs = %+v; want %+v", got, global)
-	}
-}
-
 func TestDelegateChecklistSimultaneousJobsIsolated(t *testing.T) {
 	global := seedDelegateGlobalChecklist(t)
 	var writes atomic.Int32

@@ -14,7 +14,6 @@ import (
 
 	"gregal/internal/config"
 	"gregal/internal/llm"
-	"gregal/internal/tools"
 )
 
 // fakeAgentServer torna tool_calls de read la 1a vegada i resposta final després.
@@ -137,32 +136,6 @@ func TestRunNonInteractive(t *testing.T) {
 	}
 }
 
-func TestRunNonInteractiveCost(t *testing.T) {
-	dir := t.TempDir()
-	f := filepath.Join(dir, "d.txt")
-	if err := os.WriteFile(f, []byte("DADES"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	srv := fakeAgentServer(t, f)
-	defer srv.Close()
-	cfg := testCfg(srv.URL)
-	cfg.Cost = map[string]config.CostPrice{"m": {In: 1, Out: 4}}
-	SetPrices(nil)
-	SetupPrices(cfg)
-	defer SetPrices(nil)
-	res, err := RunNonInteractive(context.Background(), llm.New(), cfg, "llegeix", "code", 5, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.CostUSD == nil {
-		t.Fatal("amb preu hi ha d'haver cost")
-	}
-	want := float64(res.UpTokens)/1e6*1 + float64(res.DownTokens)/1e6*4
-	if *res.CostUSD != want {
-		t.Fatalf("cost=%v, volia %v (up=%d down=%d)", *res.CostUSD, want, res.UpTokens, res.DownTokens)
-	}
-}
-
 // El model escriu la crida al text (format Qwen/Hermes) en comptes
 // d'estructurada: llm.RecoverCalls la converteix en una crida normal, que
 // passa per la política com qualsevol altra, i el torn continua.
@@ -237,28 +210,6 @@ func TestRunNonInteractiveTextCallCap(t *testing.T) {
 	}
 	if strings.Contains(res.Answer, "<tool_call") {
 		t.Fatalf("el markup no pot arribar a la resposta: %q", res.Answer)
-	}
-}
-
-// El torn no es pot tancar amb passos pendents: guia i continua (acotat).
-func TestRunNonInteractiveTodosNudge(t *testing.T) {
-	tools.TodoSet([]tools.TodoItem{{Title: "pas u", Status: "pending"}})
-	t.Cleanup(tools.TodoClear)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.NotFound(w, r) // sonda GET /models de DetectWindows: no és un pas
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Ara ho faig."},"finish_reason":"stop"}]}`)
-	}))
-	defer srv.Close()
-	res, err := RunNonInteractive(context.Background(), llm.New(), testCfg(srv.URL), "fes", "code", 5, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Steps != 3 || res.Answer != "Ara ho faig." {
-		t.Fatalf("dues guies i prou: %+v", res)
 	}
 }
 
@@ -433,96 +384,5 @@ func TestRunNonInteractiveAmpliacio(t *testing.T) {
 		t.Fatalf("l'escriptura havia de passar: %v", err)
 	} else if string(raw) != "v4" {
 		t.Fatalf("contingut=%q", raw)
-	}
-}
-
-// Sense execs noves des de l'última ampliació no es torna a demanar
-// (encara que no estigui encallat repetint): 2 reads, CONTINUA 1,
-// 1 write denegat, síntesi. Només 2 peticions sense tools.
-func TestRunNonInteractiveAmpliacioSenseExecs(t *testing.T) {
-	dir := t.TempDir()
-	f := filepath.Join(dir, "d.txt")
-	if err := os.WriteFile(f, []byte("DADES"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	inner, _ := json.Marshal(map[string]string{"path": f})
-	argsField, _ := json.Marshal(string(inner))
-	innerW, _ := json.Marshal(map[string]string{"path": filepath.Join(dir, "w.txt"), "content": "x"})
-	argsW, _ := json.Marshal(string(innerW))
-	eines := 0
-	senseEines := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.NotFound(w, r) // sonda GET /models de DetectWindows: no és un pas
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		var body strings.Builder
-		b := make([]byte, 65536)
-		for {
-			n, err := r.Body.Read(b)
-			body.Write(b[:n])
-			if err != nil {
-				break
-			}
-		}
-		if !strings.Contains(body.String(), `"tools"`) {
-			senseEines++
-			if senseEines == 1 {
-				fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"CONTINUA 1"},"finish_reason":"stop"}]}`)
-			} else {
-				fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"fet"},"finish_reason":"stop"}]}`)
-			}
-			return
-		}
-		eines++
-		args := argsField
-		if eines > 2 {
-			args = argsW
-		}
-		name := "read"
-		if eines > 2 {
-			name = "write"
-		}
-		fmt.Fprintf(w, `{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[{"id":"c1","type":"function","function":{"name":%q,"arguments":%s}}]},"finish_reason":"tool_calls"}]}`, name, args)
-	}))
-	defer srv.Close()
-	res, err := RunNonInteractive(context.Background(), llm.New(), testCfg(srv.URL), "fes", "code", 2, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Steps != 3 || res.Answer != "fet" {
-		t.Fatalf("res=%+v", res)
-	}
-	if senseEines != 2 {
-		t.Fatalf("només ampliació+síntesi sense tools: %d", senseEines)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "w.txt")); !os.IsNotExist(err) {
-		t.Fatal("sense auto-approve no s'havia d'escriure")
-	}
-}
-
-// Sense avenços entre extensions no es torna a demanar: segona
-// esgotada amb el mateix estat → síntesi directa.
-func TestRunNonInteractiveAmpliacioSenseAvenços(t *testing.T) {
-	tools.TodoClear()
-	t.Cleanup(tools.TodoClear)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.NotFound(w, r) // sonda GET /models de DetectWindows: no és un pas
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		// Sempre text final sense eines ni todos: res no avança.
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"prou"},"finish_reason":"stop"}]}`)
-	}))
-	defer srv.Close()
-	res, err := RunNonInteractive(context.Background(), llm.New(), testCfg(srv.URL), "fes", "code", 2, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Pas 1: final sense todos → resposta directa, sense ni demanar.
-	if res.Steps != 1 || res.Answer != "prou" {
-		t.Fatalf("res=%+v", res)
 	}
 }

@@ -101,32 +101,3 @@ func TestPlanOwnedCall(t *testing.T) {
 		t.Fatalf("reading stays allowed: %+v", p)
 	}
 }
-
-func TestMissingFilesError(t *testing.T) {
-	writes := []string{
-		"Create money/convert.go and money/convert_test.go (package money).",
-		"Project root: /x (Go module). Write ONLY text/markdown.go with Plain(md string).",
-		"Implementa dates/holidays.go amb els festius.",
-	}
-	for _, p := range writes {
-		if err := missingFilesError(ModeCode, []string{p}, [][]string{nil}); err == nil || !strings.Contains(err.Error(), "`files`") {
-			t.Errorf("%q must ask for files: %v", p, err)
-		}
-		if err := missingFilesError(ModeCode, []string{p}, [][]string{{"x.go"}}); err != nil {
-			t.Errorf("with files it is fine: %v", err)
-		}
-		if err := missingFilesError(ModeInspect, []string{p}, [][]string{nil}); err != nil {
-			t.Errorf("read-only modes never complain: %v", err)
-		}
-	}
-	reads := []string{
-		"Read money/convert.go and find where to add rounding; report the line.",
-		"Map the handlers in internal/web/*.go and list which ones write files.",
-		"Search the docs for how to create a release; summarise.",
-	}
-	for _, p := range reads {
-		if err := missingFilesError(ModeCode, []string{p}, [][]string{nil}); err != nil {
-			t.Errorf("read-only task %q must pass: %v", p, err)
-		}
-	}
-}

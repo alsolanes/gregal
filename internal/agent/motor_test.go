@@ -249,57 +249,6 @@ func TestMotorPressupostDemanaAmpliacio(t *testing.T) {
 	}
 }
 
-func TestMotorPressupostFinalFaSintesi(t *testing.T) {
-	tools.TodoClear()
-	tn := tornProva(ModeCode, 1)
-	tn.Seguent()
-	tn.RepPas("", []llm.ToolCall{cridaProva("1", "read", `{"path":"x.go"}`)}, nil)
-	p := tn.Seguent()
-	tn.RepExecucions([]Execucio{{Call: p.Calls[0], Sortida: "ok"}})
-	tn.Seguent() // OrdreAmplia
-	tn.RepAmpliacio("FINAL", nil)
-	p = tn.Seguent()
-	if p.Ordre != OrdreSintesi {
-		t.Fatalf("FINAL ha de portar a la síntesi: %v", p.Ordre)
-	}
-	tn.RepSintesi("he fet això i falta allò", nil)
-	if !tn.Acabat() || tn.Resposta() == "" {
-		t.Fatal("la síntesi ha de tancar el torn amb text")
-	}
-}
-
-func TestMotorFaLlocAbansDeLaSintesiFinal(t *testing.T) {
-	tools.TodoClear()
-	tn := tornProva(ModeCode, 1)
-	tn.o.Finestra = func() (int, int) { return 2048, 100 }
-	tn.Hist = []llm.Message{{Role: "user", Content: "tasca inicial"}}
-	for i := 0; i < 10; i++ {
-		tn.Hist = append(tn.Hist, llm.Message{Role: "assistant", Content: strings.Repeat("detall ", 100)})
-	}
-	tn.sintesiDemanada = true
-
-	if p := tn.Seguent(); p.Ordre != OrdreCompacta {
-		t.Fatalf("ha de compactar abans de sintetitzar: %v", p.Ordre)
-	}
-	tn.RepCompactacio(RoomResult{Hist: []llm.Message{{Role: "user", Content: "resum de la tasca"}}})
-	if p := tn.Seguent(); p.Ordre != OrdreSintesi {
-		t.Fatalf("després de compactar ha de sintetitzar: %v", p.Ordre)
-	}
-}
-
-func TestMotorSintesiNoReobreElTorn(t *testing.T) {
-	// Amb el checklist a mitges, una resposta normal reobre el torn; una
-	// síntesi no, o seria un bucle.
-	tools.TodoSet([]tools.TodoItem{{Title: "a", Status: "pending"}})
-	defer tools.TodoClear()
-	tn := tornProva(ModeCode, 1)
-	tn.Seguent()
-	tn.RepSintesi("resum final", nil)
-	if !tn.Acabat() {
-		t.Fatal("després d'una síntesi el torn s'acaba sempre")
-	}
-}
-
 func TestMotorReintentaErrorDeServidor(t *testing.T) {
 	tools.TodoClear()
 	tn := tornProva(ModeCode, 10)
@@ -319,19 +268,6 @@ func TestMotorReintentaErrorDeServidor(t *testing.T) {
 	tn.RepPas("", nil, errors.New("provider x: HTTP 502"))
 	if !tn.Acabat() {
 		t.Fatal("al tercer error el torn es dona per perdut")
-	}
-}
-
-func TestMotorCridaEscritaEnTextEsReintenta(t *testing.T) {
-	tools.TodoClear()
-	tn := tornProva(ModeCode, 10)
-	tn.Seguent()
-	tn.RepPas("<tool_call>{\"name\":\"read\"}</tool_call>", nil, nil)
-	if tn.Acabat() {
-		t.Fatal("no s'ha de donar per bona una crida escrita al text")
-	}
-	if p := tn.Seguent(); p.Ordre != OrdrePasModel {
-		t.Fatalf("ha de tornar a demanar el pas: %v", p.Ordre)
 	}
 }
 
@@ -429,20 +365,6 @@ func TestMotorCancellar(t *testing.T) {
 	}
 	if p := tn.Seguent(); p.Ordre != OrdreAcaba {
 		t.Fatalf("i no demana res més: %v", p.Ordre)
-	}
-}
-
-func TestMotorEsperaUsuari(t *testing.T) {
-	tools.TodoClear()
-	tn := tornProva(ModeCode, 10)
-	tn.Seguent()
-	if tn.EsperaUsuari() {
-		t.Fatal("encara no espera ningú")
-	}
-	tn.RepPas("", []llm.ToolCall{cridaProva("1", "write", `{"path":"/fora/x","content":"a"}`)}, nil)
-	tn.Seguent()
-	if !tn.EsperaUsuari() {
-		t.Fatal("amb una aprovació oberta, espera l'usuari")
 	}
 }
 

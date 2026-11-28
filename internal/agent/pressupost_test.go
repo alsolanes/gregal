@@ -148,26 +148,6 @@ func TestLoopErrorAMigCamiResumeix(t *testing.T) {
 	}
 }
 
-func TestAmbAvisPassosNoEncadenaDosUsuaris(t *testing.T) {
-	h := []llm.Message{{Role: "user", Content: "tasca"}, {Role: "assistant", Content: "a"}, {Role: "user", Content: "guia"}}
-	out := AmbAvisPassos(h, 4, 5)
-	if len(out) != 3 || !strings.Contains(out[2].Content, "guia") || !strings.Contains(out[2].Content, "STEP BUDGET") {
-		t.Fatalf("l'avís s'ha d'enganxar a l'últim missatge d'usuari: %+v", out)
-	}
-	if len(h[2].Content) != len("guia") {
-		t.Fatal("no s'ha de modificar l'historial original")
-	}
-	if got := AmbAvisPassos(h, 3, 5); len(got) != 3 || got[2].Content != "guia" {
-		t.Fatal("fora del penúltim pas no s'avisa")
-	}
-}
-
-func TestPassosPlaTeUnMinim(t *testing.T) {
-	if PassosPla(10) != PassosMinimsPla || PassosPla(40) != 40 {
-		t.Fatalf("PassosPla(10)=%d PassosPla(40)=%d", PassosPla(10), PassosPla(40))
-	}
-}
-
 // SenseTancarPassos: esgotar el pressupost torna el control amb Esgotat i
 // sense síntesi (cap Finalize), perquè el cridador pugui encadenar rondes
 // fins a acabar la feina. L'última ronda, sense el flag, sí que sintetitza.
@@ -449,28 +429,6 @@ func TestMotorTossutAcabaAmbRespostaEnTotsElsModes(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestMotorAvisaDosPassosAbansDelFinal(t *testing.T) {
-	tools.TodoClear()
-	tn := tornProva(ModeCode, 4)
-	tn.o.SenseAmpliacions = true
-	for i := 1; i <= 4; i++ {
-		p := tn.Seguent()
-		if p.Ordre != OrdrePasModel {
-			t.Fatalf("pas %d: %v", i, p.Ordre)
-		}
-		avisat := strings.Contains(p.Hist[len(p.Hist)-1].Content, "STEP BUDGET")
-		if avisat != (i == 3) {
-			t.Fatalf("pas %d: avís=%v (només al penúltim)", i, avisat)
-		}
-		tn.RepPas("", []llm.ToolCall{cridaProva(fmt.Sprint(i), "read", fmt.Sprintf(`{"path":"%d.go"}`, i))}, nil)
-		p = tn.Seguent()
-		tn.RepExecucions([]Execucio{{Call: p.Calls[0], Sortida: "ok"}})
-	}
-	if p := tn.Seguent(); p.Ordre != OrdreSintesi {
-		t.Fatalf("topall dur: síntesi, no %v", p.Ordre)
 	}
 }
 

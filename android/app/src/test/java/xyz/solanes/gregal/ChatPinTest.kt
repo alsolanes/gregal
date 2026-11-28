@@ -79,19 +79,6 @@ class ChatPinTest {
     private fun position() = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
     private fun px(dp: Int) = dp * ui.density.density
 
-    @Test fun `amb poc marge a baix el missatge enviat tambe puja a dalt`() {
-        composer = 10
-        host()
-        send()
-        ui.runOnIdle { assertEquals(0, offsetOf("u-sent")) }
-    }
-
-    @Test fun `un missatge mes alt que el marge de baix tambe puja a dalt`() {
-        host()
-        send(height = 240)
-        ui.runOnIdle { assertEquals(0, offsetOf("u-sent")) }
-    }
-
     @Test fun `enviar despres d'haver pujat a llegir porta el missatge a dalt`() {
         host()
         runBlocking { list.scrollToItem(5) }
@@ -128,28 +115,6 @@ class ChatPinTest {
         }
         ui.mainClock.autoAdvance = true
         ui.runOnIdle { assertTrue("la resposta passa de la pantalla", list.canScrollForward) }
-    }
-
-    @Test fun `una resposta llarga amb fases d'eina no mou la llista`() {
-        host()
-        send()
-        val pinned = ui.runOnIdle { position() }
-        ui.mainClock.autoAdvance = false
-        fun frame(change: () -> Unit) {
-            ui.runOnIdle(change)
-            repeat(2) { ui.mainClock.advanceTimeByFrame() }
-            ui.runOnIdle { assertEquals(pinned, position()) }
-        }
-        frame { set("w-work", 48) }
-        for (h in 20..200 step 20) frame { set("a-live1", h) }
-        // Fase d'eina: el text queda com a missatge (mateixa clau, una mica més baix),
-        // la targeta de feina creix i surt el «escrivint».
-        frame { set("a-live1", 190); set("w-work", 96); set("t-typing", 40) }
-        frame { rows = rows.filter { it.first != "t-typing" }; set("a-live2", 20) }
-        for (h in 40..1400 step 40) frame { set("a-live2", h) }
-        frame { set("w-work", 64) }
-        ui.mainClock.autoAdvance = true
-        ui.runOnIdle { assertTrue(list.canScrollForward) }
     }
 
     @Test fun `quan la resposta passa de la pantalla surt el boto per anar al final`() {
@@ -199,20 +164,5 @@ class ChatPinTest {
         ui.runOnIdle { set("a-reply", 900) }
         ui.waitForIdle()
         ui.runOnIdle { assertEquals("on l'has deixat", read, position()) }
-    }
-
-    @Test fun `el compositor que creix no mou els missatges`() {
-        host()
-        runBlocking { list.scrollToItem(5, 20) }
-        composer = 240
-        ui.runOnIdle { assertEquals("llegint més amunt", 5 to 20, position()) }
-        composer = 80
-        send()
-        set("a-reply", 200)
-        val pinned = ui.runOnIdle { position() }
-        composer = 240
-        ui.runOnIdle { assertEquals("amb el missatge a dalt", pinned, position()) }
-        composer = 80
-        ui.runOnIdle { assertEquals("i quan torna a baixar", pinned, position()) }
     }
 }

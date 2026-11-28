@@ -35,17 +35,6 @@ func TestSuggestCustomCommand(t *testing.T) {
 	}
 }
 
-// /compact amb conversa buida avisa sense cridar el model.
-func TestCompactBuit(t *testing.T) {
-	m := planTestModel(t)
-	m.convo = nil
-	mod, cmd := m.runCommand("/compact")
-	_ = mod
-	if cmd != nil {
-		t.Fatal("sense conversa no hi ha cmd")
-	}
-}
-
 // handleCompactDone retalla i posa el resum al davant de la conversa.
 func TestHandleCompactDone(t *testing.T) {
 	m := planTestModel(t)

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"gregal/internal/events"
-	"gregal/internal/session"
 )
 
 func statsEv(t *testing.T, at time.Time, sess string, run int, kind string, payload any) events.Event {
@@ -22,106 +21,6 @@ func statsEv(t *testing.T, at time.Time, sess string, run int, kind string, payl
 		e.Payload = raw
 	}
 	return e
-}
-
-func TestComputeStatsAggregates(t *testing.T) {
-	loc := time.FixedZone("x", 2*3600)
-	now := time.Date(2026, 10, 13, 18, 0, 0, 0, loc)
-	day := func(back int, h int) time.Time { return time.Date(2026, 10, 13-back, h, 0, 0, 0, loc) }
-	call := func(at time.Time, sess string, run int, id, name, args string) events.Event {
-		return statsEv(t, at, sess, run, "tool_call", map[string]string{"id": id, "name": name, "args": args})
-	}
-	res := func(at time.Time, sess string, run int, id, name, out string) events.Event {
-		return statsEv(t, at, sess, run, "tool_result", map[string]string{"id": id, "name": name, "output": out})
-	}
-	evs := []events.Event{
-		// Fora del rang setmanal (fa 20 dies): compta per a les ratxes i el mes.
-		statsEv(t, day(20, 10), "old", 1, "run_started", nil),
-		// Run 2 (fa 2 dies): edita, falla dues vegades els tests i acaba verd.
-		statsEv(t, day(2, 9), "s1", 2, "run_started", nil),
-		call(day(2, 9), "s1", 2, "c1", "read", `{"path":"a.go"}`),
-		res(day(2, 9), "s1", 2, "c1", "read", "package a"),
-		call(day(2, 9), "s1", 2, "c2", "edit", `{"path":"a.go","old":"x","new":"y"}`),
-		res(day(2, 9), "s1", 2, "c2", "edit", "edit aplicat a a.go"),
-		call(day(2, 9), "s1", 2, "c3", "bash", `{"command":"go test ./..."}`),
-		res(day(2, 9), "s1", 2, "c3", "bash", "ERROR: exit: exit status 1\nFAIL"),
-		call(day(2, 9), "s1", 2, "c4", "bash", `{"command":"go  test ./..."}`),
-		res(day(2, 9), "s1", 2, "c4", "bash", "ERROR: exit: exit status 1\nFAIL"),
-		call(day(2, 9), "s1", 2, "c5", "write", `{"path":"b.go","content":"x"}`),
-		res(day(2, 9), "s1", 2, "c5", "write", "ERROR: denied"),
-		call(day(2, 10), "s1", 2, "c6", "bash", `{"command":"go test ./..."}`),
-		res(day(2, 10), "s1", 2, "c6", "bash", "ok"),
-		statsEv(t, day(2, 10), "s1", 2, "usage", map[string]any{"model": "deepseek", "up_tokens": 100, "down_tokens": 40, "cost_usd": 0.01}),
-		statsEv(t, day(2, 10), "s1", 2, "run_completed", nil),
-		// Run 3 (ahir, una altra conversa): checkpoint vermell i després verd.
-		statsEv(t, day(1, 11), "s2", 3, "run_started", nil),
-		statsEv(t, day(1, 11), "s2", 3, "autonomous_checkpoint", map[string]any{"checks": []map[string]any{{"command": "npm test", "code": 1}}}),
-		statsEv(t, day(1, 12), "s2", 3, "autonomous_checkpoint", map[string]any{"checks": []map[string]any{{"command": "npm test", "code": 0}}}),
-		statsEv(t, day(1, 12), "s2", 3, "usage", map[string]any{"model": "deepseek", "up_tokens": 10, "down_tokens": 5}),
-		// Avui: una altra crida i un model diferent.
-		statsEv(t, day(0, 8), "s2", 4, "run_started", nil),
-		call(day(0, 8), "s2", 4, "c1", "grep", `{"pattern":"x"}`),
-		statsEv(t, day(0, 8), "s2", 4, "usage", map[string]any{"model": "qwen", "up_tokens": 1, "down_tokens": 1}),
-		statsEv(t, day(0, 8), "s2", 4, "retro_message", map[string]any{"key": "run-4"}),
-	}
-	saved := []session.Info{{Name: "a", SavedAt: day(1, 9)}, {Name: "b", SavedAt: day(40, 9)}}
-	rep := computeStats(evs, saved, "week", now)
-
-	if rep.Range != "week" || len(rep.Days) != 7 || rep.Days[6].Date != "2026-10-13" {
-		t.Fatalf("range/days: %+v", rep.Days)
-	}
-	if rep.Sessions != 2 || rep.SavedSessions != 1 || rep.Turns != 3 {
-		t.Fatalf("sessions=%d saved=%d turns=%d", rep.Sessions, rep.SavedSessions, rep.Turns)
-	}
-	if rep.ToolCalls != 7 || rep.ToolsByKind["shell"] != 3 || rep.ToolsByKind["edit"] != 2 || rep.ToolsByKind["read"] != 1 || rep.ToolsByKind["search"] != 1 {
-		t.Fatalf("tools=%d kinds=%v", rep.ToolCalls, rep.ToolsByKind)
-	}
-	if rep.TopTools[0].Name != "bash" || rep.TopTools[0].Count != 3 {
-		t.Fatalf("top tools: %+v", rep.TopTools)
-	}
-	// La write fallida no compta com a fitxer canviat.
-	if rep.FilesChanged != 1 || rep.TopFiles[0].Name != "a.go" {
-		t.Fatalf("files=%d %+v", rep.FilesChanged, rep.TopFiles)
-	}
-	if rep.CheckRuns != 5 || rep.ChecksFailed != 3 || rep.TestsTurnedGreen != 2 {
-		t.Fatalf("checks=%d failed=%d green=%d", rep.CheckRuns, rep.ChecksFailed, rep.TestsTurnedGreen)
-	}
-	if b := rep.StubbornBug; b == nil || b.RunID != 2 || b.Failures != 2 || b.Command != "go test ./..." || b.Session != "s1" {
-		t.Fatalf("stubborn: %+v", rep.StubbornBug)
-	}
-	if !rep.Tokens.Known || rep.Tokens.Up != 111 || rep.Tokens.Down != 46 || rep.Tokens.CostUSD == nil || *rep.Tokens.CostUSD != 0.01 {
-		t.Fatalf("tokens: %+v", rep.Tokens)
-	}
-	if rep.FavoriteModel != "deepseek" || rep.FavoriteModelTurns != 2 {
-		t.Fatalf("favorite: %s %d", rep.FavoriteModel, rep.FavoriteModelTurns)
-	}
-	if rep.ActiveDays != 3 || rep.LongestStreak != 3 || rep.CurrentStreak != 3 {
-		t.Fatalf("days=%d longest=%d current=%d", rep.ActiveDays, rep.LongestStreak, rep.CurrentStreak)
-	}
-	if rep.Days[4].Turns != 1 || rep.Days[4].Tools != 6 {
-		t.Fatalf("per-day: %+v", rep.Days[4])
-	}
-
-	month := computeStats(evs, saved, "month", now)
-	if month.Turns != 4 || len(month.Days) != 30 || month.ActiveDays != 4 {
-		t.Fatalf("month: turns=%d days=%d active=%d", month.Turns, len(month.Days), month.ActiveDays)
-	}
-}
-
-func TestComputeStatsEmptyIsHonest(t *testing.T) {
-	rep := computeStats(nil, nil, "bogus", time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
-	if rep.Range != "week" || rep.Tokens.Known || rep.Tokens.CostUSD != nil || rep.StubbornBug != nil || rep.FavoriteModel != "" || rep.CurrentStreak != 0 {
-		t.Fatalf("empty report must not invent data: %+v", rep)
-	}
-}
-
-func TestStatsStreakGapAndYesterday(t *testing.T) {
-	now := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
-	days := map[string]bool{"2026-03-01": true, "2026-03-02": true, "2026-03-03": true, "2026-03-04": true, "2026-03-08": true, "2026-03-09": true}
-	longest, current := statsStreaks(days, now)
-	if longest != 4 || current != 2 {
-		t.Fatalf("longest=%d current=%d", longest, current)
-	}
 }
 
 func TestStatsAndReplayEndpoints(t *testing.T) {

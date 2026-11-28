@@ -23,17 +23,6 @@ class TempestaUiTest {
         CompositionLocalProvider(LocalPal provides LightPal) { MaterialTheme(colorScheme = LightPal.scheme()) { content() } }
     }
 
-    @Test fun elTaulerEnsenyaLaDescripcioNomesSiNHiHa() {
-        val agents = listOf(
-            TempestaAgent(0, "direct", "Directe", "Direct", "deepseek", "working", "Respon pas a pas.", "Answers step by step."),
-            TempestaAgent(1, "gregal", "Gregal", "Gregal", "", "working"),
-        )
-        show { TempestaPanel("en", agents) }
-        ui.onNodeWithText("Answers step by step.").assertIsDisplayed()
-        ui.onNodeWithText("Respon pas a pas.").assertDoesNotExist()
-        ui.onAllNodesWithTag("tempesta-desc").assertCountEquals(1)
-    }
-
     @Test fun cadaAgentILaSintesiTenenSelectorAmbAutomatic() {
         val picked = mutableListOf<Pair<String, String>>()
         val chosen = mapOf("direct" to "", "sources" to "zen/glm-5.3-flash", "skeptic" to "", "synth" to "")

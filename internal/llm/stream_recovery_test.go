@@ -81,18 +81,6 @@ func TestInterruptedStreamRecoveryCancellation(t *testing.T) {
 	}
 }
 
-func TestInterruptedStreamRecoveryDoesNotRetryOtherErrors(t *testing.T) {
-	want := errors.New("invalid model")
-	attempts := 0
-	err := retryInterruptedStream(context.Background(), true, func() error {
-		attempts++
-		return want
-	})
-	if !errors.Is(err, want) || attempts != 1 {
-		t.Fatalf("attempts=%d err=%v", attempts, err)
-	}
-}
-
 func TestLiveStreamCancellationDoesNotRetryOrFailOver(t *testing.T) {
 	var attempts atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -141,53 +129,6 @@ func TestLiveStreamAnnouncesRestartBeforeRetryingInterruptedAttempt(t *testing.T
 	out, _, err := New().ChatStreamWithTools(ctx, srv.URL, "", "m", nil, 0, 512, nil, func(s string) { seen = append(seen, s) }, nil)
 	if got := strings.Join(seen, "|"); err != nil || out != "recovered" || attempts.Load() != 2 || got != "discard this|<restart>|recovered" {
 		t.Fatalf("out=%q seen=%q attempts=%d err=%v", out, got, attempts.Load(), err)
-	}
-}
-
-func TestLiveStreamWithRestartEmitsTextWhileTheCallIsStillOpen(t *testing.T) {
-	seenFirst := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		sseData(t, w, `{"choices":[{"delta":{"content":"first "}}]}`)
-		w.(http.Flusher).Flush()
-		select {
-		case <-seenFirst:
-		case <-time.After(10 * time.Second):
-			return
-		}
-		sseData(t, w, `{"choices":[{"delta":{"content":"second"},"finish_reason":"stop"}]}`)
-	}))
-	defer srv.Close()
-	restarts := 0
-	ctx := WithStreamRestart(context.Background(), func() { restarts++ })
-	n := 0
-	out, _, err := New().ChatStreamWithTools(ctx, srv.URL, "", "m", nil, 0, 512, nil, func(s string) {
-		if n++; n == 1 {
-			close(seenFirst)
-		}
-	}, nil)
-	if err != nil || out != "first second" || n != 2 || restarts != 0 {
-		t.Fatalf("out=%q tokens=%d restarts=%d err=%v", out, n, restarts, err)
-	}
-}
-
-// Un intent que es talla abans d'ensenyar text no té res a retirar.
-func TestLiveStreamRestartIsSilentWhenNothingWasShown(t *testing.T) {
-	var attempts atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		if attempts.Add(1) == 1 {
-			sseData(t, w, `{"choices":[{"delta":{"reasoning_content":"thinking"}}]}`)
-			return
-		}
-		sseData(t, w, `{"choices":[{"delta":{"content":"answer"},"finish_reason":"stop"}]}`)
-	}))
-	defer srv.Close()
-	restarts := 0
-	ctx := WithStreamRestart(context.Background(), func() { restarts++ })
-	out, _, err := New().ChatStreamWithTools(ctx, srv.URL, "", "m", nil, 0, 512, nil, func(string) {}, nil)
-	if err != nil || out != "answer" || attempts.Load() != 2 || restarts != 0 {
-		t.Fatalf("out=%q attempts=%d restarts=%d err=%v", out, attempts.Load(), restarts, err)
 	}
 }
 

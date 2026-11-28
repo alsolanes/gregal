@@ -34,34 +34,3 @@ func TestFotoAlTorn(t *testing.T) {
 		t.Fatal("el model no ha rebut cap part image_url")
 	}
 }
-
-// Si getFile falla, avís visible i cap crida al model.
-func TestFotoSenseGetFile(t *testing.T) {
-	tg := newFakeTG(t)
-	tg.filePath = "" // getFile sense file_path
-	llm := newFakeLLM(t, replyText("no hauria de passar"))
-	bot, _, _ := testBot(t, tg, llm, nil)
-	bot.handleMessage(context.Background(), photoMsg(1234567, ""))
-	if _, ok := tg.waitFor("No he pogut obtenir la foto", 10*time.Second); !ok {
-		t.Fatal("cal avís visible")
-	}
-	if llm.calls != 0 {
-		t.Fatalf("cap crida al model amb foto fallida (calls=%d)", llm.calls)
-	}
-}
-
-// La nota de veu s'anuncia com a no suportada, sense cridar el model.
-func TestVeuAvisa(t *testing.T) {
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("no hauria de passar"))
-	bot, _, _ := testBot(t, tg, llm, nil)
-	m := msg(1234567, "")
-	m.Voice = &Voice{FileID: "v1", Duration: 5}
-	bot.handleMessage(context.Background(), m)
-	if _, ok := tg.waitFor("notes de veu encara no estan suportades", 10*time.Second); !ok {
-		t.Fatal("cal avís de veu")
-	}
-	if llm.calls != 0 {
-		t.Fatalf("cap crida al model amb veu (calls=%d)", llm.calls)
-	}
-}

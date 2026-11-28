@@ -1,13 +1,11 @@
 package xyz.solanes.gregal
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -22,7 +20,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
-import java.io.File
 
 /**
  * Captures del fil de l'assistent (B1) a `build/chat-look/`: el mateix fil en
@@ -79,28 +76,6 @@ class ChatLookTest {
             }
         }
     }
-
-    private fun capture(name: String, pal: GregalPalette, width: Int = 360, fontScale: Float = 1f) {
-        // Les cares i els anells animen per sempre: el rellotge, a mà.
-        ui.mainClock.autoAdvance = false
-        ui.setContent { Look(pal, width, fontScale) }
-        ui.mainClock.advanceTimeBy(600)
-        // captureToImage espera un redibuix que Robolectric no dona: es pinta la vista a mà.
-        val view = ui.activity.window.decorView
-        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
-        val out = File("build/chat-look/$name.png")
-        out.parentFile?.mkdirs()
-        // Retalla el blanc de sota: la finestra és alta perquè hi càpiga tot.
-        val w = (width * bmp.width / 400f).toInt().coerceAtMost(bmp.width)
-        val h = ui.onNodeWithTag("vents-composer-field").getBoundsInRoot().bottom.value
-            .let { (it + 24) * bmp.width / 400f }.toInt().coerceIn(1, bmp.height)
-        out.outputStream().use { Bitmap.createBitmap(bmp, 0, 0, w, h).compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
-    @Test fun clar360() = capture("after-light-360", LightPal)
-    @Test fun fosc360() = capture("after-dark-360", DarkPal)
-    @Test fun clar320Lletra200() = capture("after-light-320-font200", LightPal, width = 320, fontScale = 2f)
 
     @Test fun targetsTactilsA320i200() {
         ui.mainClock.autoAdvance = false

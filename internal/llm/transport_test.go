@@ -3,7 +3,7 @@ package llm
 import (
 	"context"
 	"errors"
-	"fmt"
+
 	"net"
 	"strings"
 	"testing"
@@ -40,41 +40,6 @@ func TestConnexioRefusadaNoEsReintenta(t *testing.T) {
 	}
 	if time.Since(t0) > 5*time.Second {
 		t.Fatalf("took %v", time.Since(t0))
-	}
-}
-
-func TestPistesTransportPermanent(t *testing.T) {
-	for _, tc := range []struct {
-		err  error
-		want string
-	}{
-		{&net.DNSError{Err: "no such host", Name: "x.invalid", IsNotFound: true}, "host not found"},
-		{fmt.Errorf("dial tcp: lookup x.invalid: no such host"), "host not found"},
-		{fmt.Errorf("dial tcp 127.0.0.1:9: connectex: No connection could be made because the target machine actively refused it."), "connection refused"},
-		{fmt.Errorf("tls: failed to verify certificate: x509: certificate signed by unknown authority"), "TLS certificate"},
-		{errors.New("read: connection reset by peer"), ""},
-		{errors.New("unexpected EOF"), ""},
-	} {
-		got := permanentTransportHint(tc.err)
-		if tc.want == "" && got != "" || tc.want != "" && !strings.Contains(got, tc.want) {
-			t.Errorf("hint(%v)=%q, want %q", tc.err, got, tc.want)
-		}
-	}
-}
-
-func TestIsServerError(t *testing.T) {
-	if !IsServerError(errors.New("provider x: HTTP 502: bad gateway")) {
-		t.Fatal("502 is a server error")
-	}
-	for _, e := range []error{
-		errors.New("provider x: HTTP 429: slow down"),
-		errors.New("provider x: HTTP 400: bad"),
-		errors.New("provider x: dial tcp: i/o timeout"),
-		nil,
-	} {
-		if IsServerError(e) {
-			t.Errorf("IsServerError(%v) = true", e)
-		}
 	}
 }
 

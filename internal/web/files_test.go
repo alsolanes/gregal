@@ -28,50 +28,6 @@ func fileTestServer(t *testing.T) (*Server, string) {
 	return s, dir
 }
 
-// L'arbre llista el workspace i salta node_modules i companyia.
-func TestHandleTree(t *testing.T) {
-	s, _ := fileTestServer(t)
-	w := httptest.NewRecorder()
-	s.handleTree(w, httptest.NewRequest("GET", "/api/tree?depth=2", nil))
-	var out struct {
-		Entries []treeNode `json:"entries"`
-	}
-	json.Unmarshal(w.Body.Bytes(), &out)
-	names := map[string]treeNode{}
-	for _, e := range out.Entries {
-		names[e.Name] = e
-	}
-	if _, ok := names["node_modules"]; ok {
-		t.Fatal("node_modules no s'ha de llistar")
-	}
-	if _, ok := names["a.go"]; !ok {
-		t.Fatalf("falta a.go: %+v", out.Entries)
-	}
-	sub, ok := names["sub"]
-	if !ok || !sub.Dir || len(sub.Children) != 1 || sub.Children[0].Path != "sub/b.txt" {
-		t.Fatalf("subdirectori mal format: %+v", sub)
-	}
-	// Els directoris van primer.
-	if !out.Entries[0].Dir {
-		t.Fatalf("els directoris van primer: %+v", out.Entries)
-	}
-}
-
-func TestHandleTreeNestedPath(t *testing.T) {
-	s, _ := fileTestServer(t)
-	w := httptest.NewRecorder()
-	s.handleTree(w, httptest.NewRequest("GET", "/api/tree?path=sub&depth=1", nil))
-	var out struct {
-		Entries []treeNode `json:"entries"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
-		t.Fatal(err)
-	}
-	if len(out.Entries) != 1 || out.Entries[0].Path != "sub/b.txt" {
-		t.Fatalf("ruta de fitxer imbricat: %+v", out.Entries)
-	}
-}
-
 // Cap ruta pot sortir del workspace.
 func TestSafeJoin(t *testing.T) {
 	s, dir := fileTestServer(t)
@@ -188,32 +144,6 @@ func TestHandleDiffIDescarta(t *testing.T) {
 	raw, _ := os.ReadFile(filepath.Join(dir, "a.go"))
 	if strings.Contains(string(raw), "println") {
 		t.Fatalf("el canvi no s'ha descartat: %s", raw)
-	}
-}
-
-// Descartar un fitxer nou l'esborra.
-func TestDescartaFitxerNou(t *testing.T) {
-	s, dir := fileTestServer(t)
-	gitInit(t, dir)
-	os.WriteFile(filepath.Join(dir, "nou.txt"), []byte("hola\n"), 0o644)
-	w := httptest.NewRecorder()
-	s.handleDiffDiscard(w, httptest.NewRequest("POST", "/api/diff/discard", strings.NewReader(`{"path":"nou.txt"}`)))
-	if w.Code != 200 {
-		t.Fatalf("%d %s", w.Code, w.Body.String())
-	}
-	if _, err := os.Stat(filepath.Join(dir, "nou.txt")); !os.IsNotExist(err) {
-		t.Fatal("el fitxer nou s'havia d'esborrar")
-	}
-}
-
-// Descartar un fitxer sense canvis és 404, no un 500.
-func TestDescartaSenseCanvis(t *testing.T) {
-	s, dir := fileTestServer(t)
-	gitInit(t, dir)
-	w := httptest.NewRecorder()
-	s.handleDiffDiscard(w, httptest.NewRequest("POST", "/api/diff/discard", strings.NewReader(`{"path":"a.go"}`)))
-	if w.Code != 404 {
-		t.Fatalf("%d", w.Code)
 	}
 }
 

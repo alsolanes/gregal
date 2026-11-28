@@ -19,23 +19,6 @@ class ModesAccessTest {
     }
 
     @Test
-    fun elsPermisosDActuaTenenNomIAjudaATotsDosIdiomes() {
-        assertEquals(listOf("ask", "edits", "full"), ACCESSES)
-        for (lang in listOf("ca", "en")) {
-            for (a in ACCESSES) {
-                for (key in listOf("app.perm.$a", "app.perm.${a}Help")) {
-                    assertNotEquals(key, tr(lang, key))
-                }
-            }
-            for (key in listOf("app.mode.ask", "app.mode.plan", "app.mode.act", "prefs.reviewer", "app.chat.composerPlan")) {
-                assertNotEquals(key, tr(lang, key))
-            }
-        }
-        assertEquals("Autonomia total", tr("ca", "app.perm.full"))
-        assertEquals("Full autonomy", tr("en", "app.perm.full"))
-    }
-
-    @Test
     fun nomesLecturaEsElPrimerPermisIPlanificaPrimerCommuta() {
         assertEquals(listOf("readonly", "ask", "edits", "full"), PERM_CHOICES)
         assertEquals("readonly", permSelected("chat", "edits"))

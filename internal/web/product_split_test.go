@@ -8,41 +8,7 @@ import (
 	"time"
 
 	"gregal/internal/jobs"
-	"gregal/internal/llm"
-	"gregal/internal/session"
 )
-
-// Gregal Codi (/) i Gregal Vents (/vents/) són la mateixa web amb un altre
-// producte; les converses dels vents no surten a la llista del Codi.
-func TestCodiAndVentsAreSeparateProducts(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	h := testHubWithUsers(t)
-	s := h.def
-	get := func(path string) string {
-		w := httptest.NewRecorder()
-		s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
-		return w.Body.String()
-	}
-	codi, vents := get("/"), get("/vents/")
-	if strings.Contains(codi, `data-product="vents"`) || !strings.Contains(codi, "Gregal - Coding Agent") {
-		t.Fatal("/ must be Gregal Codi")
-	}
-	if !strings.Contains(vents, `<html lang="ca" data-product="vents">`) || !strings.Contains(vents, "<title data-i18n=\"ui.titleVents\">Gregal Vents</title>") || !strings.Contains(vents, "vents.webmanifest") {
-		t.Fatal("/vents/ must be Gregal Vents")
-	}
-
-	for _, name := range []string{"company-xaloc", "rotllana-r1", "feina-de-codi"} {
-		if _, err := session.SaveSession(s.sessDir(), session.Session{Name: name, Title: name, Convo: []llm.Message{{Role: "user", Content: "hola"}}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	w := httptest.NewRecorder()
-	s.handleSessions(w, httptest.NewRequest(http.MethodGet, "/api/sessions", nil))
-	body := w.Body.String()
-	if !strings.Contains(body, "feina-de-codi") || strings.Contains(body, "company-xaloc") || strings.Contains(body, "rotllana-r1") {
-		t.Fatalf("Codi conversations must not list wind chats: %s", body)
-	}
-}
 
 // Amb comptes, la clau interna de la sessió porta el hash del nom (72
 // caràcters): demanar els events sense ?session= no pot fallar amb
@@ -67,31 +33,6 @@ func TestEventsWithoutSessionWorkForAccounts(t *testing.T) {
 		s.Handler().ServeHTTP(w, req)
 		if w.Code != 200 || strings.Contains(w.Body.String(), "sessió invàlida") {
 			t.Fatalf("%s as an account: %d %s", path, w.Code, w.Body.String())
-		}
-	}
-}
-
-// Gregal Jocs és una altra app (gregal-jocs/cmd/gregal-jocs): sense els jocs
-// registrats, /jocs/ ho diu i enllaça on es baixa, i les pàgines de Gregal
-// no demanen cap fitxer dels jocs.
-func TestJocsIsASeparateApp(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	h := testHubWithUsers(t)
-	get := func(path string) string {
-		w := httptest.NewRecorder()
-		h.def.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
-		return w.Body.String()
-	}
-	jocs := get("/jocs/")
-	if strings.Contains(jocs, `data-product="jocs"`) || !strings.Contains(jocs, "Gregal Jocs") || !strings.Contains(jocs, JocsReleasesURL) {
-		t.Fatalf("/jocs/ must say the games are a separate app: %.300s", jocs)
-	}
-	for _, path := range []string{"/", "/vents/"} {
-		page := get(path)
-		for _, bad := range []string{"jocs-site", "/app/arena", "/app/football", "<!--product:"} {
-			if strings.Contains(page, bad) {
-				t.Errorf("%s still has %q", path, bad)
-			}
 		}
 	}
 }

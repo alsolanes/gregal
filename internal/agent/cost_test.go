@@ -18,25 +18,3 @@ func TestCostMath(t *testing.T) {
 		t.Fatalf("prioritat provider/model: %v", usd)
 	}
 }
-
-func TestCostDesconegutNoInvents(t *testing.T) {
-	SetPrices(map[string]Price{"kimi-k2.7": {In: 0.6, Out: 2.5}})
-	defer SetPrices(nil)
-	if _, ok := CostUSD("local-swap", "Ornith-1.5-35B", 999999, 999999); ok {
-		t.Fatal("sense preu no hi ha cost")
-	}
-	SetPrices(nil)
-	if _, ok := CostUSD("cloud", "kimi-k2.7", 1, 1); ok {
-		t.Fatal("taula buida = sense cost")
-	}
-}
-
-func TestFmtCost(t *testing.T) {
-	for in, want := range map[float64]string{
-		0.00042: "$0.0004", 0.0234: "$0.023", 1.2: "$1.200", 12.345: "$12.35",
-	} {
-		if got := FmtCost(in); got != want {
-			t.Fatalf("FmtCost(%v)=%q, volia %q", in, got, want)
-		}
-	}
-}

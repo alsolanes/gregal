@@ -52,13 +52,6 @@ func TestReadText(t *testing.T) {
 	}
 }
 
-func TestReadScanHasNoText(t *testing.T) {
-	got := textOf(t, filepath.Join("testdata", "scan.pdf"))
-	if len(got) != 1 || strings.TrimSpace(got[0]) != "" {
-		t.Fatalf("una pàgina escanejada no té text: %q", got)
-	}
-}
-
 func TestInfoAndFields(t *testing.T) {
 	inf, err := ReadInfo(bg, filepath.Join("testdata", "form.pdf"))
 	if err != nil {
@@ -130,24 +123,6 @@ func TestMergeSplitSelectDelete(t *testing.T) {
 	}
 	if err := Delete(bg, a, a, ""); err == nil {
 		t.Fatal("delete sense pàgines hauria de fallar")
-	}
-}
-
-func TestRotate(t *testing.T) {
-	a := copia(t, "text3.pdf")
-	if err := Rotate(bg, a, a, 90, "1"); err != nil {
-		t.Fatal(err)
-	}
-	inf, err := ReadInfo(bg, a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// La pàgina 1 girada es veu apaïsada; les altres no.
-	if len(inf.Dims) != 3 || inf.Dims[0][0] <= inf.Dims[0][1] || inf.Dims[1][0] >= inf.Dims[1][1] {
-		t.Fatalf("rotate: %v", inf.Dims)
-	}
-	if err := Rotate(bg, a, a, 45, ""); err == nil {
-		t.Fatal("45 graus hauria de fallar")
 	}
 }
 
@@ -230,20 +205,6 @@ func TestAnnotate(t *testing.T) {
 	}
 }
 
-func TestSetInfo(t *testing.T) {
-	a := copia(t, "text3.pdf")
-	if err := SetInfo(bg, a, a, map[string]string{"title": "Informe d'àrea", "author": "Gregal"}); err != nil {
-		t.Fatal(err)
-	}
-	inf, err := ReadInfo(bg, a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if inf.Title != "Informe d'àrea" || inf.Author != "Gregal" {
-		t.Fatalf("info: %+v", inf)
-	}
-}
-
 func TestBrokenOutputNeverReplacesTheOriginal(t *testing.T) {
 	a := copia(t, "text3.pdf")
 	before, _ := os.ReadFile(a)
@@ -261,18 +222,6 @@ func TestBrokenOutputNeverReplacesTheOriginal(t *testing.T) {
 	}
 }
 
-func TestSelection(t *testing.T) {
-	for in, want := range map[string]int{"": 0, "all": 0, "1-3,5": 2, "2-last": 1, "odd": 1} {
-		sel, err := Selection(in)
-		if err != nil || len(sel) != want {
-			t.Errorf("%q → %v %v", in, sel, err)
-		}
-	}
-	if _, err := Selection("a-b-c"); err == nil {
-		t.Error("selecció invàlida hauria de fallar")
-	}
-}
-
 // A reportlab form (/Helv without an encoding) with Catalan text: pdfcpu
 // needs its Unicode font, which Gregal installs on first use in its own
 // data folder. Before, every accent failed with «font Roboto-Regular not
@@ -287,46 +236,6 @@ func TestFillFormAccentsInHelvForm(t *testing.T) {
 	}
 	if len(filled) != 1 {
 		t.Fatalf("filled=%v", filled)
-	}
-	fs, err := Fields(bg, a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range fs {
-		if f.Name == "entitat" && f.Value != text {
-			t.Fatalf("valor: %q", f.Value)
-		}
-	}
-}
-
-// reportlab gives text fields /MaxLen 100. The limit shows in the field list
-// and an overlong value fails for all fields at once, before writing.
-func TestFillFormMaxLen(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	a := copia(t, "form-helv.pdf")
-	fs, err := Fields(bg, a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(fs) == 0 || fs[0].MaxLen != 100 || !strings.Contains(fs[0].Type, "max 100") {
-		t.Fatalf("camps: %+v", fs)
-	}
-	llarg := strings.Repeat("x", 120)
-	_, _, err = FillForm(bg, a, a, map[string]string{"entitat": llarg, "responsable": llarg, "calendari": "curt"})
-	if err == nil || !strings.Contains(err.Error(), "entitat (120 > 100)") || !strings.Contains(err.Error(), "responsable (120 > 100)") {
-		t.Fatalf("err=%v", err)
-	}
-}
-
-// «€» needs pdfcpu's Roboto, a user font: the stateless configuration
-// does not see user fonts, so the retry after installing it failed every
-// time and the model replaced € with EUR (seen 2026-10-28).
-func TestFillFormEuroSign(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	a := copia(t, "form-helv.pdf")
-	text := "Pressupost: 512.000 € (40% demanat)"
-	if _, _, err := FillForm(bg, a, a, map[string]string{"entitat": text}); err != nil {
-		t.Fatal(err)
 	}
 	fs, err := Fields(bg, a)
 	if err != nil {

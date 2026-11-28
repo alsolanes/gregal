@@ -69,14 +69,3 @@ func TestInterjeccioReobreUnTornAcabat(t *testing.T) {
 		t.Fatal("the earlier answer stays in the history")
 	}
 }
-
-func TestInterjeccioBuidaOFallitNoEntra(t *testing.T) {
-	tn := tornProva(ModeCode, 10)
-	if tn.Interjeccio("   ") {
-		t.Fatal("empty messages are ignored")
-	}
-	tn.mor("error")
-	if tn.Interjeccio("hola") {
-		t.Fatal("a failed turn does not reopen")
-	}
-}

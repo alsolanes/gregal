@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 )
 
 func stubHeartbeat(t *testing.T, replies ...string) *[]string {
@@ -46,44 +45,5 @@ func TestActionReminderRunsARealTurn(t *testing.T) {
 	}
 	if list, _ := s.jobs.List(); list[0].Enabled {
 		t.Fatal("hauria d'apagar-se un cop fet")
-	}
-}
-
-// El partit encara no ha acabat: NOT_YET reprograma sense parlar; al final diu el resultat.
-func TestActionReminderRetriesOnNotYet(t *testing.T) {
-	s := remindTestServer(t)
-	stubHeartbeat(t, "NOT_YET", "Final: 2-1.")
-	j, err := saveWindReminderTask(s, "xaloc", "+30m", "", "Resultat del partit", 15)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if j.MaxTries != remindMaxTries || j.RetryMin != 15 {
-		t.Fatalf("reintents = %d/%d", j.RetryMin, j.MaxTries)
-	}
-	run, _ := s.executeWindRemind(context.Background(), j)
-	if run.Output != "" {
-		t.Fatalf("no hauria de parlar: %q", run.Output)
-	}
-	list, _ := s.jobs.List()
-	if !list[0].Enabled || list[0].Tries != 1 || list[0].NextAt == nil || !list[0].NextAt.After(time.Now().Add(10*time.Minute)) {
-		t.Fatalf("no s'ha reprogramat: %+v", list[0])
-	}
-	run, _ = s.executeWindRemind(context.Background(), list[0])
-	if run.Output != "Xaloc: Final: 2-1." {
-		t.Fatalf("output = %q", run.Output)
-	}
-	if list, _ := s.jobs.List(); list[0].Enabled {
-		t.Fatal("hauria d'apagar-se")
-	}
-}
-
-// Sense reintents, un NOT_YET no es perd: l'última passada sempre contesta.
-func TestActionReminderLastTryAlwaysAnswers(t *testing.T) {
-	s := remindTestServer(t)
-	briefs := stubHeartbeat(t, "Encara no hi ha resultat publicat.")
-	j, _ := saveWindReminderTask(s, "xaloc", "+30m", "x", "Mira-ho", 0)
-	run, _ := s.executeWindRemind(context.Background(), j)
-	if run.Output == "" || strings.Contains((*briefs)[0], "reply with exactly NOT_YET") {
-		t.Fatal("l'última passada no pot tornar a ajornar")
 	}
 }

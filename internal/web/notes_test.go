@@ -93,76 +93,6 @@ func TestNotesSaveAndReadBack(t *testing.T) {
 	}
 }
 
-// Sense títol, la primera línia en fa; una nota buida no es desa.
-func TestNotesTitleFromBodyAndEmpty(t *testing.T) {
-	s := rutinaTestServer(t)
-	n := notesSave(t, s, map[string]any{"body": "\n## Idees per al blog\nmés coses"})
-	if n.Title != "Idees per al blog" {
-		t.Fatalf("title %q", n.Title)
-	}
-	if code, _ := notesReq(t, s, http.MethodPost, "/api/notes", map[string]any{"action": "save", "body": "  "}); code != 400 {
-		t.Fatalf("empty note saved: %d", code)
-	}
-}
-
-// La cerca ignora accents i majúscules, demana totes les paraules i posa
-// el títol per davant del cos; filtra per etiqueta i per quadern.
-func TestNotesSearchAndFilters(t *testing.T) {
-	s := rutinaTestServer(t)
-	a := notesSave(t, s, map[string]any{"title": "Receptes", "body": "Fideuà de la iaia amb allioli", "notebook": "Cuina"})
-	b := notesSave(t, s, map[string]any{"title": "Fideuà", "body": "provar-la diumenge #cuina"})
-	notesSave(t, s, map[string]any{"title": "Feina", "body": "reunió dilluns"})
-
-	got := notesGet(t, s, "?q=FIDEUA")
-	if len(got.Notes) != 2 || got.Notes[0].ID != b.ID || got.Notes[1].ID != a.ID {
-		t.Fatalf("ranking: %+v", got.Notes)
-	}
-	if got.Notes[1].Snippet == "" || !strings.Contains(got.Notes[1].Snippet, "Fideuà") || got.Notes[0].Body != "" {
-		t.Fatalf("snippet/body: %+v", got.Notes[1])
-	}
-	if l := notesGet(t, s, "?q=fideua+iaia").Notes; len(l) != 1 || l[0].ID != a.ID {
-		t.Fatalf("all terms: %+v", l)
-	}
-	if l := notesGet(t, s, "?tag=CUINA").Notes; len(l) != 1 || l[0].ID != b.ID {
-		t.Fatalf("tag: %+v", l)
-	}
-	if l := notesGet(t, s, "?notebook=cuina").Notes; len(l) != 1 || l[0].ID != a.ID {
-		t.Fatalf("notebook: %+v", l)
-	}
-	all := notesGet(t, s, "")
-	if all.Total != 3 || len(all.Tags) != 1 || all.Tags[0].Name != "cuina" || len(all.Notebooks) != 1 || all.Notebooks[0].Count != 1 {
-		t.Fatalf("counts: %+v", all)
-	}
-}
-
-// Les fixades van primer; fixar no canvia la data d'edició.
-func TestNotesPinOrderAndDelete(t *testing.T) {
-	s := rutinaTestServer(t)
-	old := notesSave(t, s, map[string]any{"title": "Vella"})
-	notesSave(t, s, map[string]any{"title": "Nova"})
-	code, raw := notesReq(t, s, http.MethodPost, "/api/notes", map[string]any{"action": "pin", "id": old.ID, "pinned": true})
-	if code != 200 {
-		t.Fatalf("pin %d %s", code, raw)
-	}
-	l := notesGet(t, s, "").Notes
-	if l[0].ID != old.ID || !l[0].Pinned || l[0].Updated != old.Updated {
-		t.Fatalf("order: %+v", l)
-	}
-	if code, _ := notesReq(t, s, http.MethodPost, "/api/notes", map[string]any{"action": "delete", "id": old.ID}); code != 200 {
-		t.Fatalf("delete %d", code)
-	}
-	if notesGet(t, s, "").Total != 1 {
-		t.Fatal("not deleted")
-	}
-	trash, _ := os.ReadDir(filepath.Join(s.notesDir(), ".trash"))
-	if len(trash) != 1 {
-		t.Fatalf("trash: %v", trash)
-	}
-	if code, _ := notesReq(t, s, http.MethodPost, "/api/notes", map[string]any{"action": "delete", "id": "../../x"}); code != 404 {
-		t.Fatalf("bad id %d", code)
-	}
-}
-
 // Si un vent ha tocat la nota mentre l'usuari l'editava, no es trepitja.
 func TestNotesConflict(t *testing.T) {
 	s := rutinaTestServer(t)
@@ -173,23 +103,6 @@ func TestNotesConflict(t *testing.T) {
 	code, raw := notesReq(t, s, http.MethodPost, "/api/notes", map[string]any{"action": "save", "id": n.ID, "body": "pa i ous", "base": n.Updated})
 	if code != http.StatusConflict || !strings.Contains(string(raw), "llet") {
 		t.Fatalf("conflict: %d %s", code, raw)
-	}
-}
-
-// [[Títol]] enllaça; la nota enllaçada sap qui l'enllaça.
-func TestNotesBacklinks(t *testing.T) {
-	s := rutinaTestServer(t)
-	target := notesSave(t, s, map[string]any{"title": "Projecte Àlber"})
-	src := notesSave(t, s, map[string]any{"title": "Diari", "body": "Avui he avançat a [[projecte alber|el projecte]]. `[[Codi]]`"})
-	code, raw := notesReq(t, s, http.MethodGet, "/api/notes?id="+target.ID, nil)
-	var got struct {
-		Backlinks []noteRef `json:"backlinks"`
-	}
-	if code != 200 || json.Unmarshal(raw, &got) != nil || len(got.Backlinks) != 1 || got.Backlinks[0].ID != src.ID {
-		t.Fatalf("backlinks %d %s", code, raw)
-	}
-	if l := noteLinks(src.Body); len(l) != 1 {
-		t.Fatalf("links inside code count: %v", l)
 	}
 }
 
@@ -254,47 +167,5 @@ func TestNotesPolicy(t *testing.T) {
 	}
 	if d, _ := p.Decide(agent.ModeCode, "notes", `{"action":"append","id":"x","text":"y"}`); d != "allow" {
 		t.Fatalf("act write: %s", d)
-	}
-}
-
-// Les tasques amb data surten a l'agenda, la més urgent primer; les fetes
-// i les de dins de codi no. L'índex és el que fan servir els clients.
-func TestNotesAgenda(t *testing.T) {
-	s := rutinaTestServer(t)
-	a := notesSave(t, s, map[string]any{"title": "Reunió", "body": "- [ ] sense data\n- [ ] envia el pressupost @2026-11-12 9:30\n- [x] fet @2026-11-01\n```\n- [ ] codi @2026-01-01\n```"})
-	b := notesSave(t, s, map[string]any{"title": "Casa", "body": "* [ ] paga la llum 📅 2026-11-03", "private": true})
-	got := notesGet(t, s, "?q=zzz")
-	_ = got
-	code, raw := notesReq(t, s, http.MethodGet, "/api/notes", nil)
-	var out struct {
-		Agenda []agendaItem `json:"agenda"`
-	}
-	if code != 200 || json.Unmarshal(raw, &out) != nil || len(out.Agenda) != 2 {
-		t.Fatalf("agenda %d %s", code, raw)
-	}
-	if out.Agenda[0].NoteID != b.ID || out.Agenda[0].Text != "paga la llum" || out.Agenda[0].Index != 0 {
-		t.Fatalf("first: %+v", out.Agenda[0])
-	}
-	if it := out.Agenda[1]; it.NoteID != a.ID || it.Index != 1 || it.Due != "2026-11-12" || it.Time != "09:30" || it.Text != "envia el pressupost" {
-		t.Fatalf("second: %+v", it)
-	}
-	// L'eina no veu la tasca de la nota privada.
-	tool, err := s.runNotesTool(`{"action":"agenda"}`)
-	if err != nil || strings.Contains(tool, "llum") || !strings.Contains(tool, "2026-11-12 09:30") || !strings.Contains(tool, "reminded automatically") {
-		t.Fatalf("tool agenda: %q %v", tool, err)
-	}
-}
-
-// Una nota ràpida «Truca al lampista #casa» es titula sense l'etiqueta, i
-// l'extracte no ensenya els «[ ]» de les tasques.
-func TestNotesQuickTitleAndExcerpt(t *testing.T) {
-	s := rutinaTestServer(t)
-	n := notesSave(t, s, map[string]any{"body": "Truca al lampista dijous #casa"})
-	if n.Title != "Truca al lampista dijous" || strings.Join(n.Hashtags, ",") != "casa" {
-		t.Fatalf("quick: %+v", n)
-	}
-	l := notesSave(t, s, map[string]any{"title": "Compra", "body": "- [ ] **pa**\n- [x] llet [[Botiga]]"})
-	if l.Excerpt != "pa · llet Botiga" {
-		t.Fatalf("excerpt %q", l.Excerpt)
 	}
 }

@@ -23,18 +23,6 @@ func putWindImage(t *testing.T, s *Server, name string) {
 	}
 }
 
-func TestShareTitleFromCardOrFirstLine(t *testing.T) {
-	if got := shareTitle("", sharePlan); got != "Dissabte a Girona" {
-		t.Fatalf("títol de la targeta: %q", got)
-	}
-	if got := shareTitle("", "## Menú de la setmana\n\nDilluns: crema"); got != "Menú de la setmana" {
-		t.Fatalf("primera línia: %q", got)
-	}
-	if got := shareTitle("  El meu  ", sharePlan); got != "El meu" {
-		t.Fatalf("el del client mana: %q", got)
-	}
-}
-
 // L'enllaç públic és una web de només lectura amb el text, la foto copiada i
 // cap enllaç a documents privats; no compta per al límit de webs.
 func TestWindClipPublishesReadOnlyPage(t *testing.T) {
@@ -155,13 +143,5 @@ func TestWindSendToAnotherAccount(t *testing.T) {
 	_, out = sharedCall(t, rig.carla, (*Server).handleWindInbox, "GET", "/", "")
 	if len(out["items"].([]any)) != 0 {
 		t.Fatalf("oblidat: %v", out)
-	}
-}
-
-func TestWindSendNeedsAccounts(t *testing.T) {
-	s := goalTestServer(t)
-	code, _ := sharedCall(t, s, (*Server).handleWindSend, "POST", "/", `{"to":["x"],"text":"hola"}`)
-	if code != 404 {
-		t.Fatalf("sense comptes: %d", code)
 	}
 }

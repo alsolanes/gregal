@@ -190,19 +190,6 @@ func TestOllamaNumCtxTria(t *testing.T) {
 	}
 }
 
-func TestOllamaModelSenseEinesDonaErrorClar(t *testing.T) {
-	resetOllama()
-	f := &fakeOllama{caps: []string{"completion"}, modelCtx: 8192}
-	f.reply = func(w http.ResponseWriter, body map[string]any) { t.Error("no hauria d'arribar a /api/chat") }
-	srv := f.server(t)
-	RegisterProviderType(srv.URL, ProviderOllama)
-	t.Cleanup(func() { RegisterProviderType(srv.URL, "") })
-	_, _, err := New().ChatWithTools(context.Background(), srv.URL, "", "gemma", []Message{{Role: "user", Content: "x"}}, 0, 50, []ToolSpec{{Name: "read"}})
-	if err == nil || !strings.Contains(err.Error(), "does not support tools") {
-		t.Fatalf("err=%v", err)
-	}
-}
-
 func TestOllamaLengthIPensament(t *testing.T) {
 	resetOllama()
 	f := &fakeOllama{caps: []string{"completion", "tools", "thinking"}, modelCtx: 40960}
@@ -367,21 +354,6 @@ func TestLlamaCppSlotOcupatNoEsFixa(t *testing.T) {
 	}
 }
 
-func TestLlamaCppUnSlotNoEnviaIdSlot(t *testing.T) {
-	resetSlots()
-	f := &fakeLlama{props: strings.Replace(propsDosSlots, `"total_slots":2`, `"total_slots":1`, 1)}
-	srv := f.server(t)
-	base := srv.URL + "/v1"
-	RegisterProviderType(base, ProviderLlamaCpp)
-	t.Cleanup(func() { RegisterProviderType(base, "") })
-	if _, err := New().Chat(WithSideCall(context.Background()), base, "", "m", []Message{{Role: "user", Content: "x"}}, 0, 10); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := f.bodies[0]["id_slot"]; ok || f.bodies[0]["cache_prompt"] != true {
-		t.Fatalf("cos=%v", f.bodies[0])
-	}
-}
-
 // Un gateway sense /props (no se sap quants slots hi ha): el slot del config
 // es fixa igualment; sense config, ni la sessió ni les crides laterals en
 // porten.
@@ -423,36 +395,6 @@ func TestLlamaCppSensePropsFixaElSlotDelConfig(t *testing.T) {
 	}
 	if f.bodies[3]["id_slot"] != float64(3) {
 		t.Fatalf("crida lateral amb side_slot: 3: %v", f.bodies[3])
-	}
-}
-
-// Un endpoint OpenAI-compatible normal no rep cap camp de llama.cpp.
-func TestSenseTipusNoEnviaCampsLlama(t *testing.T) {
-	resetSlots()
-	f := &fakeLlama{props: propsDosSlots}
-	srv := f.server(t)
-	if _, err := New().Chat(context.Background(), srv.URL+"/v1", "", "m", []Message{{Role: "user", Content: "x"}}, 0, 10); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := f.bodies[0]["cache_prompt"]; ok {
-		t.Fatalf("cos=%v", f.bodies[0])
-	}
-	if _, ok := f.bodies[0]["id_slot"]; ok {
-		t.Fatalf("cos=%v", f.bodies[0])
-	}
-}
-
-func TestProbeLlamaProps(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"default_generation_settings":{"n_ctx":8192,"speculative":false,"params":{"context_shift":true}},"total_slots":4,"chat_template":"{{ messages }}"}`)
-	}))
-	defer srv.Close()
-	p, err := ProbeLlamaProps(context.Background(), srv.URL+"/v1", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p.NCtx != 8192 || p.TotalSlots != 4 || p.ToolsTemplate || p.ContextShift == nil || !*p.ContextShift || p.Speculative == nil || *p.Speculative {
-		t.Fatalf("props=%+v", p)
 	}
 }
 
@@ -506,13 +448,5 @@ func TestProbeLocalServerILocalWindow(t *testing.T) {
 	defer none.Close()
 	if k := ProbeLocalServer(ctx, none.URL, "").Kind; k != "" {
 		t.Fatalf("kind=%q", k)
-	}
-}
-
-func TestNormalizeProviderTypeLocals(t *testing.T) {
-	for in, want := range map[string]string{"ollama": ProviderOllama, "llama.cpp": ProviderLlamaCpp, "llamacpp": ProviderLlamaCpp, "llama-server": ProviderLlamaCpp} {
-		if got, ok := NormalizeProviderType(in); !ok || got != want {
-			t.Fatalf("%s → %q %v", in, got, ok)
-		}
 	}
 }

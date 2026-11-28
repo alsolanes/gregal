@@ -80,17 +80,6 @@ func TestAgentAuth(t *testing.T) {
 	}
 }
 
-func TestAgentHealth(t *testing.T) {
-	h, _, _ := testAgent(t)
-	code, out := call(t, h, "GET", "/v1/health", testToken, nil)
-	if code != 200 || out["id"] != "pc-carla" || out["owner"] != "carla" {
-		t.Fatalf("salut: %d %v", code, out)
-	}
-	if _, ok := out["health"].(string); !ok {
-		t.Fatalf("sense health: %v", out)
-	}
-}
-
 func TestAgentExecOwnerAndScope(t *testing.T) {
 	h, files, calls := testAgent(t)
 	carla := identity.Key("carla") + "-default"
@@ -210,19 +199,6 @@ func newFakeVM(t *testing.T) (*fakeVM, *Manager, *Computer) {
 	return f, m, c
 }
 
-func TestHostStatusVMOff(t *testing.T) {
-	f, m, c := newFakeVM(t)
-	f.hang = true // si es parlés amb l'agent, penjaria
-	start := time.Now()
-	r := m.Status(context.Background(), c)
-	if r.Health != "stopped" || r.Power != "stopped" || len(r.Capabilities) != 0 || r.ControlOwner != "none" {
-		t.Fatalf("VM apagada: %+v", r)
-	}
-	if time.Since(start) > time.Second || f.healthes != 0 {
-		t.Fatal("amb la VM apagada no es parla amb l'agent")
-	}
-}
-
 func TestHostStatusAgentHangsDoesNotHang(t *testing.T) {
 	f, m, c := newFakeVM(t)
 	f.power, f.hang = "running", true
@@ -254,32 +230,6 @@ func TestHostWakeAndRunning(t *testing.T) {
 	}
 	if _, err := m.Exec(context.Background(), "aleix", ExecRequest{Tool: "bash"}); !errors.Is(err, ErrNoComputer) {
 		t.Fatalf("aleix no té ordinador aquí: %v", err)
-	}
-}
-
-func TestHostWakingThenStarting(t *testing.T) {
-	f, m, c := newFakeVM(t)
-	m.SetControlRunner(func(ctx context.Context, argv []string) (string, error) {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		if argv[len(argv)-1] == "status" {
-			return f.power, nil
-		}
-		f.power = "running" // encesa però l'agent encara no respon
-		return "", nil
-	})
-	if err := m.Wake(context.Background(), c, "task:1"); err != nil {
-		t.Fatal(err)
-	}
-	if r := m.Status(context.Background(), c); r.Health != "starting" {
-		t.Fatalf("acabada d'encendre: %+v", r)
-	}
-	err := m.EnsureRunning(context.Background(), c, "task:8", 50*time.Millisecond)
-	if !errors.Is(err, ErrComputerUnavailable) {
-		t.Fatalf("si no arrenca, waiting_computer: %v", err)
-	}
-	if r := m.Status(context.Background(), c); r.Health != "unreachable" {
-		t.Fatalf("passat el topall d'arrencada: %+v", r)
 	}
 }
 

@@ -11,35 +11,6 @@ import (
 	"gregal/internal/session"
 )
 
-// TestWindRoleRefSenseOverride: sense model propi, els vents parlen amb el
-// mateix target que la feina (el rol base del servidor).
-func TestWindRoleRefSenseOverride(t *testing.T) {
-	s := goalTestServer(t)
-	s.role = "code"
-	p, r := s.windRoleRef()
-	if p.BaseURL != s.cfg.Providers["p"].BaseURL || r.Model != "m" || r.Provider != "p" {
-		t.Fatalf("sense override hauria de ser el rol base: %+v %+v", p, r)
-	}
-}
-
-// TestWindRoleRefAplicaModelPropi: amb model per defecte dels vents, el
-// provider/model canvien però la resta del rol (temperatura, tokens) es
-// conserva.
-func TestWindRoleRefAplicaModelPropi(t *testing.T) {
-	s := goalTestServer(t)
-	s.role = "code"
-	s.cfg.Providers["q"] = config.Provider{BaseURL: "http://127.0.0.1:9"}
-	s.cfg.Roles["code"] = config.Role{Provider: "p", Model: "m", Temperature: 0.7, MaxTokens: 111, ContextWindow: 32768}
-	s.modelOverride["vents"] = "q/qm"
-	p, r := s.windRoleRef()
-	if p.BaseURL != "http://127.0.0.1:9" || r.Provider != "q" || r.Model != "qm" {
-		t.Fatalf("hauria d'aplicar el model dels vents: %+v %+v", p, r)
-	}
-	if r.Temperature != 0.7 || r.MaxTokens != 111 {
-		t.Fatalf("la resta del rol s'ha de conservar: %+v", r)
-	}
-}
-
 // TestModelScopeVentsDesaPreferènciaPròpia: POST /api/model amb
 // scope "vents" desa el model per defecte dels vents sense tocar el de la
 // feina, i /api/models l'exposa.

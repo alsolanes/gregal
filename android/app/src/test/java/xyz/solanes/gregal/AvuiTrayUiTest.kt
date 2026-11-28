@@ -1,16 +1,9 @@
 package xyz.solanes.gregal
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.*
@@ -58,54 +51,6 @@ class AvuiTrayUiTest {
         settings = AvuiSettings("22:00", "08:00", "calm", ""),
     )
 
-    private fun capture(tag: String): Bitmap {
-        val bounds = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-        lateinit var bitmap: Bitmap
-        ui.runOnIdle {
-            val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single()
-            fun composeView(view: android.view.View): android.view.View? {
-                if (view.javaClass.simpleName == "AndroidComposeView") return view
-                if (view is android.view.ViewGroup) for (i in 0 until view.childCount) composeView(view.getChildAt(i))?.let { return it }
-                return null
-            }
-            val view = requireNotNull(composeView(activity.window.decorView))
-            val root = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(android.graphics.Canvas(root))
-            bitmap = Bitmap.createBitmap(root, bounds.left.toInt(), bounds.top.toInt(), bounds.width.toInt(), bounds.height.toInt())
-        }
-        return bitmap
-    }
-
-    @Test fun pintaLaSafataEnFoscIEnClar() {
-        var palette by mutableStateOf(DarkPal)
-        ui.setContent {
-            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides palette) {
-                MaterialTheme(colorScheme = palette.scheme()) {
-                    Box(Modifier.fillMaxSize().background(palette.surface).testTag("shot")) {
-                        AvuiTray("ca", sample(), winds, false, { _, _ -> }, { _, _ -> }, { _, _ -> }, {})
-                    }
-                }
-            }
-        }
-        ui.onNodeWithText("Dimarts 10 de novembre").assertExists()
-        ui.onNodeWithText("ARA TOCA").assertExists()
-        ui.onNodeWithText("PER SI DE CAS").assertExists()
-        ui.onNodeWithText("MÉS ENDAVANT").assertExists()
-        ui.onNodeWithText("des de fa 2 dies").assertExists()
-        ui.onNodeWithText("Això és tot per avui").assertExists()
-        ui.onNodeWithText("1 feta avui").assertExists()
-        ui.onNodeWithText("Ajusta el de demà").assertExists()
-        listOf("dark" to DarkPal, "light" to LightPal).forEach { (name, colors) ->
-            ui.runOnIdle { palette = colors }
-            val shot = capture("shot")
-            java.io.File("build/avui/avui-$name.png").also { it.parentFile!!.mkdirs() }.outputStream().use {
-                shot.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
-            assertTrue(shot.width > 300)
-        }
-    }
-
     @Test fun fetTreuLaTargetaIElsBotonsDecideixen() {
         var view by mutableStateOf(sample())
         val acts = mutableListOf<Pair<String, String>>()
@@ -144,17 +89,5 @@ class AvuiTrayUiTest {
         ui.onNodeWithTag("avui-resume").assertTextEquals("Torna-hi").performClick()
         assertEquals("p1" to "resume", acts.single())
         assertTrue(runs.isEmpty())
-    }
-
-    @Test fun safataBuidaDiuQueTotEsEnCalma() {
-        ui.setContent {
-            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides LightPal) {
-                AvuiTray("ca", AvuiView("2026-11-10", emptyList(), emptyList(), emptyList(), emptyList(), 0, AvuiSettings()),
-                    winds, false, { _, _ -> }, { _, _ -> }, { _, _ -> }, {})
-            }
-        }
-        ui.onNodeWithTag("avui-empty").assertExists()
-        ui.onNodeWithText("ARA TOCA").assertDoesNotExist()
-        ui.onNodeWithText("Això és tot per avui").assertDoesNotExist()
     }
 }

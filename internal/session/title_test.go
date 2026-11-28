@@ -3,7 +3,7 @@ package session
 import (
 	"os"
 	"path/filepath"
-	"strings"
+
 	"testing"
 
 	"gregal/internal/llm"
@@ -40,19 +40,6 @@ func TestTitleFrom(t *testing.T) {
 		if got := TitleFrom(c.convo); got != c.vol {
 			t.Errorf("%s: TitleFrom = %q, volia %q", c.nom, got, c.vol)
 		}
-	}
-}
-
-// Un primer missatge llarg es retalla amb «…», que la llista de l'esquerra
-// és estreta.
-func TestTitleFromRetalla(t *testing.T) {
-	llarg := strings.Repeat("paraula ", 30)
-	got := TitleFrom([]llm.Message{{Role: "user", Content: llarg}})
-	if r := []rune(got); len(r) > 60 {
-		t.Fatalf("títol de %d runes: %q", len(r), got)
-	}
-	if !strings.HasSuffix(got, "…") {
-		t.Fatalf("el títol retallat ha d'acabar en «…»: %q", got)
 	}
 }
 

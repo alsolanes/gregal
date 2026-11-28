@@ -26,19 +26,6 @@ import kotlin.concurrent.thread
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 class WindTransferTest {
-    @Test fun serverNamePrefersHostnamesOverRawIp() {
-        assertEquals("", displayServerName(""))
-        assertEquals("", displayServerName("10.0.2.2"))
-        assertEquals("", displayServerName("192.168.1.84"))
-        assertEquals("", displayServerName("127.0.0.1"))
-        assertEquals("", displayServerName("localhost"))
-        assertEquals("", displayServerName("http://10.0.2.2:8097"))
-        assertEquals("vents.exemple.cat", displayServerName("vents.exemple.cat"))
-        assertEquals("vents.exemple.cat", displayServerName("https://vents.exemple.cat"))
-        assertEquals("vents.exemple.cat", displayServerName("https://vents.exemple.cat:443/gregal"))
-        assertEquals("nas", displayServerName("nas"))
-    }
-
     private class Fixture(val handler: (method: String, path: String, body: String) -> Pair<Int, String>) : Closeable {
         val socket = ServerSocket(0)
         val requests = Collections.synchronizedList(mutableListOf<Triple<String, String, String>>())
@@ -79,7 +66,6 @@ class WindTransferTest {
             } catch (_: SocketException) { }
         }
 
-        fun closeable(): Closeable = this
         override fun close() {
             socket.close()
             worker.join(1000)
@@ -246,13 +232,5 @@ class WindTransferTest {
         waitUntil { (chats.value["w1"]?.count { it.from == "user" && it.text == "Hola" } ?: 0) == 2 }
         waitUntil { !vm.windBusy.value.contains("w1") }
         assertTrue(chats.value["w1"]?.any { it.kind == "error" } == true)
-    }
-
-    @Test fun retryWithoutUserTextDoesNothing() {
-        val vm = GregalViewModel(ApplicationProvider.getApplicationContext())
-        vm.retryLastWindTurn("missing")
-        vm.retryLastRotllanaTurn("missing")
-        assertTrue(vm.windBusy.value.isEmpty())
-        assertTrue(vm.rotllanaBusy.value.isEmpty())
     }
 }

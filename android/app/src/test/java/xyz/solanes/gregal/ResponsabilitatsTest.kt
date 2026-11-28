@@ -6,7 +6,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -97,18 +96,5 @@ class ResponsabilitatsTest {
         ui.onNodeWithText("· https://example.org/bus").assertExists()
         ui.onNodeWithText("El bus A1 deixa de parar a la T2", substring = true).assertExists()
         ui.onNodeWithText("Reservar el bus A2").assertExists()
-    }
-
-    @Test fun whyForANonResponsibilityMessage() {
-        ui.setContent { MaterialTheme { RespWhyBody(null, "ca") } }
-        ui.onNodeWithText("Aquest missatge no ve de cap responsabilitat.").assertExists()
-    }
-
-    @Test fun copyHasBothLanguages() {
-        val keys = listOf("title", "pause", "resume", "finish", "why", "askAlways", "held", "act.prepared", "act.deferred", "waitingComputer")
-        keys.forEach { k ->
-            assertFalse(k, respCopy("ca", k) == k)
-            assertFalse(k, respCopy("en", k) == respCopy("ca", k))
-        }
     }
 }

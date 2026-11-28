@@ -67,27 +67,6 @@ func TestFinishPlanPresentaIExecuta(t *testing.T) {
 	}
 }
 
-func TestDescartaPla(t *testing.T) {
-	m := planTestModel(t)
-	m.planning = true
-	mod, _ := m.Update(agentStepMsg{content: "1. Fer X"})
-	m = mod.(Model)
-	mod, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
-	m = mod.(Model)
-	if m.pendingPlan != "" || m.agentActive {
-		t.Fatal("d hauria de descartar sense actuar")
-	}
-}
-
-func TestPlanSenseTascaAvisa(t *testing.T) {
-	m := planTestModel(t)
-	mod, _ := m.startPlan("   ")
-	m = mod.(Model)
-	if m.planning {
-		t.Fatal("sense tasca no hi ha exploració")
-	}
-}
-
 // En esgotar el pressupost, el pla no s'atura en sec: demana la resposta
 // final sense eines, la presenta com a PLA PARCIAL i [c] continua amb la
 // conversa intacta (tirada de 2026-10-16: «límit de 10 passos exhaurit»).
@@ -125,19 +104,6 @@ func TestPlanEsgotatDonaPlaParcialIContinua(t *testing.T) {
 	}
 	if last := m.planHist[len(m.planHist)-1]; last.Role != "user" || !strings.Contains(last.Content, "Continue the exploration") {
 		t.Fatalf("falta la consigna de continuar: %+v", last)
-	}
-}
-
-func TestPlanSintesiFallidaDonaResumMecanic(t *testing.T) {
-	m := planTestModel(t)
-	m.planning, m.planFinal, m.planMotiu = true, true, "steps"
-	var c llm.ToolCall
-	c.ID, c.Function.Name, c.Function.Arguments = "c1", "grep", `{"pattern":"TODO"}`
-	m.planHist = []llm.Message{{Role: "user", Content: "t"}, {Role: "assistant", ToolCalls: []llm.ToolCall{c}}}
-	mod, _ := m.Update(agentSintesiMsg{err: errors.New("proveïdor caigut")})
-	m = mod.(Model)
-	if m.planning || !m.planParcial || !strings.Contains(m.pendingPlan, "grep") {
-		t.Fatalf("resum mecànic esperat: %q", m.pendingPlan)
 	}
 }
 

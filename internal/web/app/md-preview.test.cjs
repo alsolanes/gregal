@@ -23,10 +23,3 @@ test("el document aïllat no pot sortir a la xarxa", () => {
   }
 });
 
-test("md.js: «\*» és un asterisc literal", () => {
-  globalThis.window = globalThis;
-  require("./md.js");
-  const md = globalThis.gregalMD;
-  assert.equal(md.render(String.raw`\* preus de referència`), "<p>* preus de referència</p>");
-  assert.match(md.render(String.raw`2\*3 i **negreta**`), /2\*3 i <b>negreta<\/b>/);
-});

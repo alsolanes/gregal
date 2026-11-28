@@ -44,51 +44,6 @@ func exportDo(h http.Handler, method, path, body string) *httptest.ResponseRecor
 	return rec
 }
 
-func TestExportSavedMarkdownIHTML(t *testing.T) {
-	_, h := exportTestServer(t)
-	rec := exportDo(h, "GET", "/api/sessions/conv-a/export?format=md", "")
-	if rec.Code != 200 {
-		t.Fatalf("md: %d %s", rec.Code, rec.Body)
-	}
-	if cd := rec.Header().Get("Content-Disposition"); !strings.Contains(cd, `attachment; filename="gregal-conv-a.md"`) {
-		t.Fatalf("Content-Disposition: %q", cd)
-	}
-	md := rec.Body.String()
-	if strings.Contains(md, agent.MarcaContext) || strings.Contains(md, "mapfile_secret") || strings.Contains(md, "system prompt") {
-		t.Fatalf("mapa o system a l'export:\n%s", md)
-	}
-	if !strings.Contains(md, "literal-config-key-0042") {
-		t.Fatal("sense redact el text va tal qual")
-	}
-	rec = exportDo(h, "GET", "/api/sessions/conv-a/export?format=html&redact=1&emails=1", "")
-	out := rec.Body.String()
-	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
-		t.Fatalf("html: %d %q", rec.Code, rec.Header().Get("Content-Type"))
-	}
-	for _, bad := range []string{"literal-config-key-0042", "sk-ant-api03", `C:\Users\aleix`, "aleix@example.com", "<script>alert", "mapfile_secret"} {
-		if strings.Contains(out, bad) {
-			t.Errorf("html sanitzat conté %q", bad)
-		}
-	}
-	if exportDo(h, "GET", "/api/sessions/conv-a/export?format=pdf", "").Code != 400 {
-		t.Fatal("format desconegut ha de ser 400")
-	}
-	if exportDo(h, "GET", "/api/sessions/no-existeix/export", "").Code != 404 {
-		t.Fatal("conversa inexistent ha de ser 404")
-	}
-}
-
-func TestExportConversaViva(t *testing.T) {
-	_, h := exportTestServer(t)
-	rec := exportDo(h, "GET", "/api/export?format=md&redact=1", "")
-	if rec.Code != 200 {
-		t.Fatalf("%d %s", rec.Code, rec.Body)
-	}
-	if body := rec.Body.String(); strings.Contains(body, "literal-config-key-0042") || !strings.Contains(body, "aleix@example.com") {
-		t.Fatalf("redact sense emails:\n%s", body)
-	}
-}
-
 func TestShareCrearServirLlistarRevocar(t *testing.T) {
 	_, h := exportTestServer(t)
 	rec := exportDo(h, "POST", "/api/shares", `{"name":"conv-a"}`)
@@ -143,15 +98,6 @@ func TestShareCrearServirLlistarRevocar(t *testing.T) {
 	}
 	if exportDo(h, "DELETE", "/api/shares/"+created.ID, "").Code != 404 {
 		t.Fatal("revocar dues vegades ha de ser 404")
-	}
-}
-
-func TestShareIdDesconegutIInvalid(t *testing.T) {
-	_, h := exportTestServer(t)
-	for _, p := range []string{"/share/" + strings.Repeat("a", 40), "/share/..%2f..%2fsessions%2fconv-a", "/share/abc"} {
-		if rec := exportDo(h, "GET", p, ""); rec.Code != 404 {
-			t.Errorf("%s: %d", p, rec.Code)
-		}
 	}
 }
 

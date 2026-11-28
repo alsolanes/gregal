@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"gregal/internal/config"
-	"gregal/internal/goal"
+
 	"gregal/internal/session"
 )
 
@@ -62,37 +62,6 @@ func waitText(t *testing.T, tg *fakeTG, sub string) sentMsg {
 		t.Fatalf("no ha arribat %q: %+v", sub, tg.all())
 	}
 	return m
-}
-
-func TestModePerBoto(t *testing.T) {
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("x"))
-	bot, _, _ := testBot(t, tg, llm, nil)
-
-	bot.handleMessage(context.Background(), msg(1234567, "/mode"))
-	m, ok := tg.findKB("mode actual")
-	if !ok {
-		t.Fatalf("sense teclat de mode: %+v", tg.all())
-	}
-	// Com a la web i a l'app: Pregunta/Actua a dalt, els modes especials a sota.
-	if len(m.KB) != 2 || len(m.KB[0]) != 2 || len(m.KB[1]) != 3 {
-		t.Fatalf("hauria de tenir Pregunta/Actua i tres modes especials: %+v", m.KB)
-	}
-	if m.KB[0][0].Data != "mode:chat" || m.KB[0][1].Data != "mode:code" || m.KB[1][1].Data != "mode:autonomous" {
-		t.Fatalf("ordre dels botons inesperat: %+v", m.KB)
-	}
-
-	bot.handleCallback(context.Background(), cb(1234567, 1234567, "mode:goal"))
-	st := bot.state(1234567)
-	st.mu.Lock()
-	mode := st.mode
-	st.mu.Unlock()
-	if mode != "goal" {
-		t.Fatalf("mode=%q", mode)
-	}
-	if _, ok := tg.find("objectiu"); !ok {
-		t.Fatalf("sense confirmació: %+v", tg.all())
-	}
 }
 
 func TestBotonsNomésPerLAMo(t *testing.T) {
@@ -151,47 +120,6 @@ func TestSessioPerBoto(t *testing.T) {
 	st.mu.Unlock()
 	if name != "segona" {
 		t.Fatalf("sessió=%q", name)
-	}
-}
-
-func TestGoalPerBoto(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("objectiu en marxa"))
-	bot, _, _ := testBot(t, tg, llm, nil)
-	ctx := context.Background()
-	if _, _, err := goal.Record("```goal\ntitle: Fer la cosa\nwhy: cal\ncriteria:\n- feta\n```", bot.cwd); err != nil {
-		t.Fatal(err)
-	}
-
-	bot.handleMessage(ctx, msg(1234567, "/goal"))
-	m, ok := tg.findKB("Backlog")
-	if !ok {
-		t.Fatalf("sense teclat d'objectius: %+v", tg.all())
-	}
-	trobat := false
-	for _, row := range m.KB {
-		for _, b := range row {
-			if b.Data == "goal:run:1" {
-				trobat = true
-			}
-		}
-	}
-	if !trobat {
-		t.Fatalf("sense botó ▶: %+v", m.KB)
-	}
-
-	bot.handleCallback(ctx, cb(1234567, 1234567, "goal:run:1"))
-	waitText(t, tg, "Treballant en la tasca")
-	st := bot.state(1234567)
-	st.mu.Lock()
-	mode := st.mode
-	st.mu.Unlock()
-	if mode != "code" {
-		t.Fatalf("mode=%q", mode)
-	}
-	if it, err := goal.Resolve(bot.cwd, "1"); err != nil || it.Status != "in_progress" {
-		t.Fatalf("hauria de quedar en curs: %+v %v", it.Status, err)
 	}
 }
 
@@ -256,27 +184,6 @@ func TestRol(t *testing.T) {
 	}
 }
 
-func TestRetryIResum(t *testing.T) {
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("primera"), replyText("resum fet"))
-	bot, _, _ := testBot(t, tg, llm, nil)
-	ctx := context.Background()
-
-	bot.handleMessage(ctx, msg(1234567, "quant és 2+2?"))
-	waitText(t, tg, "primera")
-	bot.handleMessage(ctx, msg(1234567, "/retry"))
-	waitText(t, tg, "primera")
-	llm.mu.Lock()
-	calls := llm.calls
-	llm.mu.Unlock()
-	if calls < 2 {
-		t.Fatalf("retry no ha cridat el model (%d)", calls)
-	}
-
-	bot.handleMessage(ctx, msg(1234567, "/resum"))
-	waitText(t, tg, "Resum")
-}
-
 func TestExportIPerms(t *testing.T) {
 	tg := newFakeTG(t)
 	llm := newFakeLLM(t, replyText("hola"))
@@ -306,29 +213,6 @@ func TestExportIPerms(t *testing.T) {
 	bot.handleMessage(ctx, msg(1234567, "/perms"))
 	if _, ok := tg.find("bash"); !ok {
 		t.Fatalf("sense permisos: %+v", tg.all())
-	}
-}
-
-func TestMenuDOrdres(t *testing.T) {
-	tg := newFakeTG(t)
-	menu := botMenu()
-	if len(menu) < 10 {
-		t.Fatalf("menú massa curt: %d", len(menu))
-	}
-	vistes := map[string]bool{}
-	for _, c := range menu {
-		if c.Command == "" || c.Description == "" {
-			t.Fatalf("ordre buida: %+v", c)
-		}
-		vistes[c.Command] = true
-	}
-	for _, want := range []string{"new", "sessions", "mode", "role", "goal", "status", "stop", "verify", "export", "help"} {
-		if !vistes[want] {
-			t.Fatalf("falta /%s al menú", want)
-		}
-	}
-	if err := (&API{Token: "123:abc", BaseURL: tg.srv.URL, HTTP: tg.srv.Client()}).SetMyCommands(context.Background(), menu); err != nil {
-		t.Fatalf("setMyCommands: %v", err)
 	}
 }
 

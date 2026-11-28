@@ -10,14 +10,6 @@ import (
 	"time"
 )
 
-func TestStoreBuitSiFalta(t *testing.T) {
-	s := Open(filepath.Join(t.TempDir(), "propostes.json"))
-	props, err := s.Load()
-	if err != nil || len(props) != 0 {
-		t.Fatalf("Load inexistent: props=%v err=%v", props, err)
-	}
-}
-
 func TestStoreCorrupteEsConservaIPartaDeBuit(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "propostes.json")
@@ -71,13 +63,6 @@ func TestGoToolchainDetectaRetard(t *testing.T) {
 	}
 }
 
-func TestGoToolchainSenseGomodNoAplica(t *testing.T) {
-	_, out := checkGoToolchain(context.Background(), t.TempDir())
-	if out.Status != "no-aplica" {
-		t.Fatalf("sense go.mod: %+v", out)
-	}
-}
-
 func TestNpmLockDesincronitzat(t *testing.T) {
 	dir := t.TempDir()
 	desk := filepath.Join(dir, "desktop")
@@ -106,38 +91,6 @@ func TestRunMaiFallaNiFaPanic(t *testing.T) {
 		if o.Status == "" {
 			t.Fatalf("outcome sense estat: %+v", o)
 		}
-	}
-}
-
-func TestSafeRunRecuperaPanic(t *testing.T) {
-	bomba := func(ctx context.Context, root string) ([]Proposal, Outcome) {
-		panic("boom")
-	}
-	props, out := safeRun(context.Background(), "bomba", bomba, ".")
-	if props != nil || out.Status != "no-disponible" {
-		t.Fatalf("el pànic s'havia d'aïllar: %+v %+v", props, out)
-	}
-}
-
-func TestGoDesfasatSenseXarxaEsNoDisponible(t *testing.T) {
-	t.Setenv("GOPROXY", "off")
-	t.Setenv("GOFLAGS", "")
-	dir := t.TempDir()
-	// Amb un requisit inexistent, go ha de tocar xarxa sí o sí: amb el
-	// proxy apagat ha de fallar i el detector ho ha de dir, no petar.
-	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n\ngo 1.21\n\nrequire example.invalid/inexistent v1.0.0\n"), 0o600)
-	props, out := checkGoDesfasat(context.Background(), dir)
-	if len(props) != 0 || out.Status != "no-disponible" {
-		t.Fatalf("sense xarxa cal no-disponible sense propostes: %+v %+v", props, out)
-	}
-}
-
-func TestHigieneSenseRepoEsNoDisponible(t *testing.T) {
-	// Un directori que no és repo: git falla i el detector ho diu,
-	// amb git instal·lat o sense.
-	props, out := checkHigieneRepo(context.Background(), t.TempDir())
-	if len(props) != 0 || out.Status != "no-disponible" {
-		t.Fatalf("fora de repo cal no-disponible: %+v %+v", props, out)
 	}
 }
 

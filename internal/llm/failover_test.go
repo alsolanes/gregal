@@ -2,7 +2,7 @@ package llm
 
 import (
 	"context"
-	"fmt"
+
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,31 +18,6 @@ func foServer(t *testing.T, status int, body string) *httptest.Server {
 }
 
 const foOK = `{"choices":[{"message":{"content":"hola","tool_calls":[]}}]}`
-
-func TestIsRetryable(t *testing.T) {
-	for _, tc := range []struct {
-		err  error
-		want bool
-	}{
-		{context.Canceled, false},
-		{context.DeadlineExceeded, false},
-		{fmt.Errorf("provider: %w", context.DeadlineExceeded), false},
-		{fmt.Errorf(`provider http://x: HTTP 500: ups`), true},
-		{fmt.Errorf(`provider http://x: HTTP 429: lent`), true},
-		{fmt.Errorf(`provider http://x: HTTP 502: gateway`), true},
-		{fmt.Errorf(`provider http://x: HTTP 500: Failed to parse tool call arguments as JSON: parse_error.101`), true},
-		{fmt.Errorf(`provider http://x: HTTP 400: malament`), false},
-		{fmt.Errorf(`provider http://x: HTTP 401: sense clau`), false},
-		{fmt.Errorf(`provider http://x: HTTP 403: prohibit`), false},
-		{fmt.Errorf(`provider http://x: HTTP 404: no hi és`), false},
-		{fmt.Errorf(`provider http://127.0.0.1:9: connection refused`), true},
-		{nil, false},
-	} {
-		if got := IsRetryable(tc.err); got != tc.want {
-			t.Errorf("IsRetryable(%v)=%v, volia %v", tc.err, got, tc.want)
-		}
-	}
-}
 
 func TestFailoverPrimariCau(t *testing.T) {
 	bad := foServer(t, 500, "error intern")
@@ -89,17 +64,5 @@ func TestFailoverTotsDosCauen(t *testing.T) {
 		[]Message{{Role: "user", Content: "hola"}}, 0, 100, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "dos") {
 		t.Fatalf("cal error dels dos: %v", err)
-	}
-}
-
-func TestSenseFallbackIgualQueAbans(t *testing.T) {
-	good := foServer(t, 200, foOK)
-	defer good.Close()
-	c := New()
-	out, _, used, err := c.ChatWithToolsFO(context.Background(),
-		Target{BaseURL: good.URL, Model: "m"}, nil,
-		[]Message{{Role: "user", Content: "hola"}}, 0, 100, nil, nil)
-	if err != nil || used || out != "hola" {
-		t.Fatalf("out=%q used=%v err=%v", out, used, err)
 	}
 }

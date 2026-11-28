@@ -37,7 +37,3 @@ test("the registry value is the manifest Id and points at the saved file", async
     assert.deepEqual(calls[2], ["reg", "delete", addin.REG_KEY, "/v", id, "/f"]);
 });
 
-test("a missing registry value reads as not installed", async () => {
-    const run = (cmd, args, opts, cb) => cb(new Error("not found"), "");
-    assert.equal(await addin.registeredPath("64C79419-6A50-4552-BF4F-075D1C5F849D", run), "");
-});

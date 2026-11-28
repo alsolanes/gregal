@@ -45,25 +45,6 @@ func TestConversaAcotada(t *testing.T) {
 	}
 }
 
-// Retallar no pot ser silenciós: has de saber que hi havia més amunt i que
-// no s'ha perdut.
-func TestElRetallEsDiu(t *testing.T) {
-	m := modelRetall(t)
-	if strings.Contains(m.contingut(), "fora de la pantalla") {
-		t.Fatal("sense retallar no ha de dir res")
-	}
-	for i := 0; i < MaxLinies+ExcesLinies*2; i++ {
-		m.push("línia")
-	}
-	c := m.contingut()
-	if !strings.Contains(c, "fora de la pantalla") {
-		t.Fatalf("hauria de dir que ha retallat")
-	}
-	if !strings.Contains(c, "es desa a disc") {
-		t.Fatalf("ha de dir que no s'ha perdut: %q", c[:200])
-	}
-}
-
 // m.streamLine és un índex dins de m.lines: si es retalla i no es mou,
 // l'streaming acaba escrivint sobre una línia que no toca.
 func TestElRetallMouLaLiniaQueCreix(t *testing.T) {

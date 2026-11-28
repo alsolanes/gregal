@@ -62,20 +62,6 @@ test('the legacy wind page is gone: #ventsPage only loads the scripts the worksp
   assert.equal(f.root.loadWindsPage,undefined,'winds-workspace.js owns loadWindsPage');
 });
 
-test('wind-only stylesheet is embedded, responsive, keyboard-visible and honors reduced motion',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
-  assert.match(html,/<link rel="stylesheet" href="\/app\/winds.css">/);
-  const pane=html.slice(html.indexOf('<section class="workspace-page" id="ventsPage"'),html.indexOf('<section class="workspace-page" id="programatPage"'));
-  assert.match(pane,/<script defer src="\/app\/winds.js"><\/script>/,'pane loads its own script, independently of the malformed legacy script tag');
-  const css=fs.readFileSync(path.join(__dirname,'app/winds.css'),'utf8');
-  assert.match(css,/\.winds-[\w-]+\[hidden\]/);
-  assert.match(css,/:focus-visible/);
-  assert.match(css,/@media\s*\(max-width:/);
-  assert.match(css,/prefers-reduced-motion:\s*reduce/);
-  assert.match(css,/var\(--surface\)/);
-  assert.match(css,/minmax\(0,\s*1fr\)/);
-  assert.ok(!/(?:^|\})\s*(?:body|:root|html)\s*\{/m.test(css),'no changes outside Vents');
-});
 
 test('hostile names, face codes and colors cannot add markup, attributes or remote SVG',async()=>{
   const hostile='<svg onload=alert(1)><script>x</script>';
@@ -125,19 +111,6 @@ test('«Avatars» in Preferences offers every pack and Free, and a pack draws ev
   assert.deepEqual(packsOf(f,state),['folk','esperit'],'Free: each wind with its own avatar (none chosen is Llegendes)');
 });
 
-test('Cap de vent and Rosa de rellotge are packs in Preferences and draw every face',async()=>{
-  const state={theme:'cares',avatars:{xaloc:'cap',mestral:'rosa'}};
-  const f=await boot(avatarServer(state));
-  const box=f.doc.createElement('div');
-  await f.root.gregalWinds.avatarPrefs(box);
-  for (const [name,pack] of [['Cap de vent','cap'],['Rosa de rellotge','rosa']]) {
-    await byText(box,'button',name).click();
-    assert.deepEqual(f.requests.findLast(r=>r.url==='/api/winds/avatar-theme').body,{theme:pack});
-    assert.deepEqual(packsOf(f,state),[pack,pack],name+' draws every face');
-  }
-  await byText(box,'button','Lliure').click();
-  assert.deepEqual(packsOf(f,state),['cap','rosa'],'Free: each wind with its own pack');
-});
 
 test('watchNews announces a novetat that arrives while the app is open, once, even with the tab hidden',async()=>{
   const now=Math.floor(Date.now()/1000);

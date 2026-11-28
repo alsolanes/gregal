@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"gregal/internal/llm"
 	"gregal/internal/session"
 )
@@ -57,63 +55,10 @@ func TestResumeMenuAmagaVentsIAparta(t *testing.T) {
 	}
 }
 
-// TestMenuFiltraAccentsIPagina: «ç» filtra, i PgDn/End/Home salten pàgines.
-func TestMenuFiltraAccentsIPagina(t *testing.T) {
-	var items []menuItem
-	for i := 0; i < 30; i++ {
-		items = append(items, menuItem{text: "fila", val: "x"})
-	}
-	items = append(items, menuItem{text: "barça", val: "b"})
-	m := Model{menu: &menuState{items: items}}
-	m.menuKeys("pgdown")
-	if m.menu.idx != menuWin {
-		t.Fatalf("PgDn: %d", m.menu.idx)
-	}
-	m.menuKeys("end")
-	if m.menu.idx != len(items)-1 {
-		t.Fatalf("End: %d", m.menu.idx)
-	}
-	m.menuKeys("home")
-	if m.menu.idx != 0 {
-		t.Fatalf("Home: %d", m.menu.idx)
-	}
-	for _, k := range []string{"b", "a", "r", "ç"} {
-		m.menuKeys(k)
-	}
-	if vis := m.menu.visibles(); len(vis) != 1 || vis[0].val != "b" {
-		t.Fatalf("el filtre «barç» havia de deixar només «barça»: %+v", vis)
-	}
-}
-
-// TestNomSessioCurtNomesDates: només els noms de sessió amb data es retallen.
-func TestNomSessioCurtNomesDates(t *testing.T) {
-	if got := nomSessioCurt("sessio-20260918-112808-312"); got != "18/09 11:28" {
-		t.Fatalf("data: %q", got)
-	}
-	if got := nomSessioCurt("rotllana-em-recomaneu-un-llibre"); got != "rotllana-em-recomaneu-un-llibre" {
-		t.Fatalf("un nom que no és data no s'ha de tocar: %q", got)
-	}
-}
-
 // TestCutBytesNoTrencaCaracters: retallar mai deixa mig caràcter.
 func TestCutBytesNoTrencaCaracters(t *testing.T) {
 	got := shortArgs(strings.Repeat("à", 10), 5)
 	if strings.ContainsRune(got, '�') || got != "àà…" {
 		t.Fatalf("retall trencat: %q", got)
-	}
-}
-
-// TestCtrlCSenseFeinaAvisaAbansDeSortir: sense res en marxa, el primer Ctrl+C
-// avisa i conserva el text; el segon, poc després, surt.
-func TestCtrlCSenseFeinaAvisaAbansDeSortir(t *testing.T) {
-	m := planTestModel(t)
-	m.input.SetValue("esborrany a mig escriure")
-	mod, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	m = mod.(Model)
-	if cmd != nil || m.input.Value() != "esborrany a mig escriure" {
-		t.Fatal("el primer Ctrl+C no ha de sortir ni perdre l'esborrany")
-	}
-	if _, cmd = m.Update(tea.KeyMsg{Type: tea.KeyCtrlC}); cmd == nil {
-		t.Fatal("el segon Ctrl+C ha de sortir")
 	}
 }

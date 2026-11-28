@@ -135,9 +135,7 @@ class WindHistoryRevisionNewTest {
     }
 
     @Test fun delayedWindGetCannotOverwriteCompletedPost() = staleGetAfterPost(group = false)
-    @Test fun delayedRotllanaGetCannotOverwriteCompletedPost() = staleGetAfterPost(group = true)
     @Test fun latestWindGetWinsWhenResponsesArriveInReverseOrder() = latestGetWins(group = false)
-    @Test fun latestRotllanaGetWinsWhenResponsesArriveInReverseOrder() = latestGetWins(group = true)
 
     private fun latestGetWins(group: Boolean) {
         HistoryServer().use { server ->

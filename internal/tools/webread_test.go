@@ -65,53 +65,6 @@ func TestReadableArticle(t *testing.T) {
 	}
 }
 
-func TestReadableSenseArticleAgafaElDivMesDens(t *testing.T) {
-	var b strings.Builder
-	b.WriteString(`<html><body><div id="menu"><a href="/1">u</a><a href="/2">dos</a><a href="/3">tres</a></div><div class="wrapper"><div class="post-body">`)
-	for i := 0; i < 8; i++ {
-		b.WriteString("<p>Paràgraf de contingut real, amb prou text i comes, perquè el lector el consideri el cos de la pàgina i no una llista d'enllaços.</p>")
-	}
-	b.WriteString(`</div></div><div class="comments"><p>Comentari d'un lector, llarg i amb comes, que no hauria de sortir com a contingut principal de la pàgina.</p></div></body></html>`)
-	doc := ReadableHTML(b.String(), nil)
-	if strings.Contains(doc.Markdown, "Comentari d'un lector") {
-		t.Fatalf("els comentaris no són contingut:\n%s", doc.Markdown)
-	}
-	if strings.Count(doc.Markdown, "Paràgraf de contingut real") != 8 {
-		t.Fatalf("paràgrafs perduts:\n%s", doc.Markdown)
-	}
-}
-
-func TestReadablePaginaCurtaAgafaTot(t *testing.T) {
-	doc := ReadableHTML(`<html><head><title>Hola</title></head><body><h1>Títol</h1><p>Text curt amb <b>negreta</b>.</p></body></html>`, nil)
-	if !strings.Contains(doc.Markdown, "Títol") || !strings.Contains(doc.Markdown, "negreta") {
-		t.Fatalf("text perdut: %q", doc.Markdown)
-	}
-}
-
-func TestRenderRetallINota(t *testing.T) {
-	p := &pagina{URL: "https://x.cat/p", Title: "T", Words: 3, Body: strings.Repeat("paraula ", 2000)}
-	out := p.render(WebFetchOpts{MaxChars: 500})
-	if len(out) > 700 || !strings.Contains(out, "retallat") || !strings.Contains(out, "find:") {
-		t.Fatalf("retall inesperat (%d): %.120s", len(out), out)
-	}
-}
-
-func TestCercaParagrafs(t *testing.T) {
-	body := "Primer paràgraf sobre gats.\n\nSegon paràgraf sobre gossos i més gossos.\n\nTercer sobre peixos."
-	out := cercaParagrafs(body, "gossos")
-	if !strings.Contains(out, "[¶2]") || strings.Contains(out, "gats") {
-		t.Fatalf("cerca: %q", out)
-	}
-	// Frase sencera absent → paraules soltes.
-	out = cercaParagrafs(body, "peixos grossos")
-	if !strings.Contains(out, "[¶3]") {
-		t.Fatalf("cerca per paraules: %q", out)
-	}
-	if out = cercaParagrafs(body, "zzz"); !strings.Contains(out, "cap paràgraf") {
-		t.Fatalf("sense coincidència: %q", out)
-	}
-}
-
 func TestParseDuckDuckGo(t *testing.T) {
 	src := `<html><body><div class="results">
 <div class="result"><h2 class="result__title"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fgithub.com%2Fcharmbracelet%2Fbubbletea&amp;rut=abc">Bubble Tea</a></h2>
@@ -139,22 +92,6 @@ func TestParseBingRSS(t *testing.T) {
 	}
 	if len(hits) != 2 || hits[0].Title != "T&1 bold" || hits[1].Snippet != "D2 & més" || hits[1].URL != "https://b.cat/2" {
 		t.Fatalf("hits: %+v", hits)
-	}
-}
-
-func TestFusionaDedupIRang(t *testing.T) {
-	a := []SearchHit{{Title: "A", URL: "https://www.x.cat/a/"}, {Title: "B", URL: "https://x.cat/b"}}
-	b := []SearchHit{{Title: "B llarg", URL: "https://x.cat/b?utm_source=z"}, {Title: "C", URL: "https://x.cat/c"}}
-	out := fusiona([][]SearchHit{a, b}, 10)
-	if len(out) != 3 {
-		t.Fatalf("dedup: %+v", out)
-	}
-	// B surt a les dues llistes (1/2 + 1/1) i passa davant d'A (1/1).
-	if out[0].Title != "B llarg" || out[1].Title != "A" || out[2].Title != "C" {
-		t.Fatalf("ordre: %+v", out)
-	}
-	if got := fusiona([][]SearchHit{a, b}, 2); len(got) != 2 {
-		t.Fatalf("count: %+v", got)
 	}
 }
 

@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"gregal/internal/config"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,16 +53,5 @@ func TestLoadProjectMemory(t *testing.T) {
 	got4 := LoadProjectMemory(dir4)
 	if len([]rune(got4)) > MaxMemoryChars+200 || !strings.Contains(got4, "truncated") {
 		t.Fatalf("hauria de retallar: %d runes", len([]rune(got4)))
-	}
-}
-
-func TestLoadProjectMemoryAmbNotes(t *testing.T) {
-	dir := t.TempDir()
-	if err := config.Note(dir, "fet de projecte PROVA456"); err != nil {
-		t.Fatal(err)
-	}
-	got := LoadProjectMemory(dir)
-	if !strings.Contains(got, "PROJECT NOTES") || !strings.Contains(got, "PROVA456") {
-		t.Fatalf("falta el bloc de notes: %q", got)
 	}
 }

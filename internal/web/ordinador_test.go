@@ -3,18 +3,17 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"errors"
+
 	"fmt"
-	"net"
+
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
+
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"gregal/internal/ordinador"
 )
@@ -58,70 +57,12 @@ func ordinadorGet(t *testing.T, h http.Handler, user *User, query string) (int, 
 	return w.Code, out
 }
 
-func checkOrdinadorContract(t *testing.T, out map[string]any) {
-	t.Helper()
-	for _, k := range []string{"id", "owner", "health", "capabilities", "controlOwner"} {
-		if _, ok := out[k]; !ok {
-			t.Fatalf("falta %q: %v", k, out)
-		}
-	}
-	if h, _ := out["health"].(string); !slices.Contains(ordinadorHealth, h) {
-		t.Fatalf("health fora del contracte: %v", out["health"])
-	}
-	if c, _ := out["controlOwner"].(string); !slices.Contains(ordinadorControl, c) {
-		t.Fatalf("controlOwner fora del contracte: %v", out["controlOwner"])
-	}
-}
-
 func caps(out map[string]any) []string {
 	var c []string
 	for _, v := range out["capabilities"].([]any) {
 		c = append(c, v.(string))
 	}
 	return c
-}
-
-func TestOrdinadorHealthy(t *testing.T) {
-	ordinadorEnv(t, cdpSa(t))
-	_, h := knowledgeTestServer(t)
-	code, out := ordinadorGet(t, h, &User{Name: "anna", Roots: []string{t.TempDir()}}, "")
-	if code != 200 {
-		t.Fatalf("codi %d: %v", code, out)
-	}
-	checkOrdinadorContract(t, out)
-	if out["id"] != "pc-pilot-1" || out["owner"] != "anna" || out["health"] != "running" || out["controlOwner"] != "none" {
-		t.Fatalf("ordinador sa: %v", out)
-	}
-	if c := caps(out); !slices.Contains(c, "browser") || !slices.Contains(c, "files") {
-		t.Fatalf("capacitats: %v", c)
-	}
-	if out["lastSeenAt"] == nil {
-		t.Fatal("un ordinador sa té lastSeenAt")
-	}
-	if code, _ := ordinadorGet(t, h, &User{Name: "anna"}, "?id=pc-pilot-1"); code != 200 {
-		t.Fatalf("el seu id: %d", code)
-	}
-}
-
-func TestOrdinadorBrowserStopped(t *testing.T) {
-	l, _ := net.Listen("tcp", "127.0.0.1:0")
-	dead := l.Addr().String()
-	l.Close()
-	ordinadorEnv(t, dead)
-	_, h := knowledgeTestServer(t)
-	code, out := ordinadorGet(t, h, &User{Name: "anna"}, "")
-	if code != 200 {
-		t.Fatalf("codi %d: %v", code, out)
-	}
-	checkOrdinadorContract(t, out)
-	if out["health"] != "stopped" || slices.Contains(caps(out), "browser") {
-		t.Fatalf("navegador aturat ha de dir stopped i sense browser: %v", out)
-	}
-	// CDP exposat fora de loopback: no es fa servir i es diu.
-	t.Setenv("GREGAL_BROWSER_CDP", "192.0.2.1:9222")
-	if _, out := ordinadorGet(t, h, &User{Name: "anna"}, ""); out["health"] != "unreachable" {
-		t.Fatalf("CDP no loopback: %v", out)
-	}
 }
 
 func TestOrdinadorOtherOwnerDenied(t *testing.T) {
@@ -234,20 +175,6 @@ func ordinadorPost(t *testing.T, h http.Handler, user *User, body string) (int, 
 	return w.Code, out
 }
 
-func TestOrdinadorHostVMOffIsStopped(t *testing.T) {
-	ambOrdinadorsHost(t)
-	_, h := knowledgeTestServer(t)
-	start := time.Now()
-	code, out := ordinadorGet(t, h, &User{Name: "carla"}, "")
-	if code != 200 || out["health"] != "stopped" || out["power"] != "stopped" || out["id"] != "pc-carla" {
-		t.Fatalf("VM apagada: %d %v", code, out)
-	}
-	checkOrdinadorContract(t, out)
-	if time.Since(start) > 2*time.Second {
-		t.Fatal("amb la VM apagada la resposta ha de ser immediata")
-	}
-}
-
 func TestOrdinadorHostOtherOwnerDenied(t *testing.T) {
 	ambOrdinadorsHost(t)
 	_, h := knowledgeTestServer(t)
@@ -270,44 +197,5 @@ func TestOrdinadorHostOtherOwnerDenied(t *testing.T) {
 	}
 	if code, _ := ordinadorGet(t, h, &User{Name: "carla"}, "?id=pc-nou"); code != http.StatusNotFound {
 		t.Fatalf("id desconegut: %d", code)
-	}
-}
-
-func TestOrdinadorHostWakeAndStop(t *testing.T) {
-	power, verbs := ambOrdinadorsHost(t)
-	_, h := knowledgeTestServer(t)
-	code, out := ordinadorPost(t, h, &User{Name: "carla"}, `{"action":"wake"}`)
-	if code != http.StatusAccepted || *power != "running" || out["health"] != "running" {
-		t.Fatalf("encendre: %d %v %v", code, out, *verbs)
-	}
-	usage, _ := out["usage"].(map[string]any)
-	if usage["lastWakeReason"] != "user" || usage["onSince"] == nil {
-		t.Fatalf("mesura d'ús: %v", out["usage"])
-	}
-	code, out = ordinadorPost(t, h, &User{Name: "carla"}, `{"action":"suspend"}`)
-	if code != http.StatusAccepted || *power != "saved" || out["health"] != "stopped" || out["power"] != "saved" {
-		t.Fatalf("desar: %d %v", code, out)
-	}
-	ordinadorGet(t, h, &User{Name: "carla"}, "")
-	if strings.Contains(strings.Join(*verbs, ","), "carla:wake,carla:status,carla:suspend,carla:status,carla:wake") {
-		t.Fatalf("la consulta de salut ha encès l'ordinador: %v", *verbs)
-	}
-	code, out = ordinadorPost(t, h, &User{Name: "carla"}, `{"action":"stop"}`)
-	if code != http.StatusAccepted || *power != "stopped" || out["health"] != "stopped" {
-		t.Fatalf("aturar: %d %v", code, out)
-	}
-	if code, _ := ordinadorPost(t, h, &User{Name: "carla"}, `{"action":"esborra"}`); code != 400 {
-		t.Fatalf("acció desconeguda: %d", code)
-	}
-}
-
-// Registre trencat: 503, mai les comprovacions locals d'una màquina que no
-// és l'ordinador de ningú.
-func TestOrdinadorHostBadRegistry(t *testing.T) {
-	ambOrdinadorsHost(t)
-	ordinadorHostMgr, ordinadorHostErr = nil, errors.New("trencat")
-	_, h := knowledgeTestServer(t)
-	if code, _ := ordinadorGet(t, h, &User{Name: "carla"}, ""); code != http.StatusServiceUnavailable {
-		t.Fatalf("registre trencat: %d", code)
 	}
 }

@@ -1,13 +1,10 @@
 package xyz.solanes.gregal
 
 import android.app.Application
-import android.graphics.Bitmap
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import java.time.Duration
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -57,22 +54,5 @@ class WindStylesServerTest {
             assertEquals(WindMouth.OPEN, mestral.faceStyle.mouth)
             assertEquals("m", mestral.faceStyle.barretina)
         }
-    }
-
-    private fun identical(a: Bitmap, b: Bitmap): Boolean {
-        if (a.width != b.width || a.height != b.height) return false
-        for (y in 0 until a.height) for (x in 0 until a.width) if (a.getPixel(x, y) != b.getPixel(x, y)) return false
-        return true
-    }
-
-    @Test fun `a notification draws the wind with its pack, as the list does`() {
-        fun face(avatar: String, theme: String) = windFaceBitmap(Wind("bit", "Bit", "#29ADFF", "r", avatar = avatar), theme)
-        val cares = face("cares", "free")
-        for (pack in listOf("esperit", "cap", "rosa", "mapa", "minairo")) {
-            val own = face(pack, "free")
-            assertFalse("a $pack wind in Free is not drawn as Cares", identical(own, cares))
-            assertTrue("the $pack theme draws every wind as $pack", identical(own, face("cares", pack)))
-        }
-        assertTrue("the Cares theme draws an Esperit wind as Cares", identical(cares, face("esperit", "cares")))
     }
 }

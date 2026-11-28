@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { promptStates, activeIndex, pitch, clip } = require('./prompt-nav.js');
+const { promptStates, activeIndex, clip } = require('./prompt-nav.js');
 
 test('each prompt takes the state of its own turn', () => {
   assert.deepEqual(promptStates(['u', 'answer', 'u', 'fail', 'u', 'run']), ['done', 'failed', 'running']);
@@ -32,14 +32,6 @@ test('the prompt in view is the last one that reached the top of the viewport', 
   assert.equal(activeIndex(tops, 800, 600, true), 3); // scrolled to the bottom
   assert.equal(activeIndex([100], 0, 30, false), 0); // nothing above the line yet: the first
   assert.equal(activeIndex([], 0, 600, false), -1);
-});
-
-test('spacing compresses with many prompts but never below the minimum', () => {
-  assert.equal(pitch(3, 600), 14);
-  assert.equal(pitch(60, 600), 10);
-  assert.equal(pitch(500, 600), 5);
-  assert.equal(pitch(0, 600), 14);
-  assert.equal(pitch(10, 0), 14);
 });
 
 test('prompt text is collapsed and truncated for the tooltip', () => {

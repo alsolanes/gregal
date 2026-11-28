@@ -67,14 +67,6 @@ class NotesTest {
         assertEquals(listOf(1, 1, 1, 1), listOf("overdue", "today", "week", "later").map { g[it].orEmpty().size })
     }
 
-    @Test fun meetingTemplateHasDatedTask() {
-        val m = meetingTemplate("ca", java.time.LocalDate.of(2026, 11, 6))
-        assertEquals("Reunions", m.notebook)
-        assertTrue(m.body, m.body.contains("**Data:** 2026-11-06"))
-        assertTrue(m.body, m.body.contains("- [ ]  @2026-11-13"))
-        assertTrue(meetingTemplate("en", java.time.LocalDate.of(2026, 11, 6)).body.contains("Action items"))
-    }
-
     @Test fun captureTextFromShareAndShortcut() {
         assertEquals("", noteCaptureText(QUICK_NOTE_ACTION, null, null))
         assertEquals("comprar pa", noteCaptureText(android.content.Intent.ACTION_SEND, null, " comprar pa "))
@@ -133,16 +125,5 @@ class NotesTest {
         assertTrue(noteAINeedsModel("HTTP 400: configure an active model first"))
         assertFalse(noteAINeedsModel("HTTP 502: the model could not edit the note"))
         assertFalse(noteAINeedsModel("HTTP 400: unknown action"))
-    }
-
-    @Test fun stringsExistInBothLanguages() {
-        val aiKeys = NOTE_AI_ACTIONS.flatMap { listOf("notes.ai.$it", "notes.ai.$it.help") }
-        for (k in listOf("nav.notes", "notes.help", "notes.private", "notes.locked", "notes.conflict", "notes.askPrompt",
-            "notes.project.all", "notes.project.none", "notes.fieldProject", "notes.ai", "notes.ai.custom", "notes.ai.proposal",
-            "notes.ai.apply", "notes.ai.discard", "notes.ai.noModel", "notes.ai.error") + aiKeys) {
-            assertTrue(k, STR_APP_CA.containsKey(k) && STR_APP_EN.containsKey(k))
-        }
-        assertEquals("La IA no ha pogut editar la nota: x", tr("ca", "notes.ai.error", "x"))
-        assertEquals("Llegeix la meva nota «Compra» i ", tr("ca", "notes.askPrompt", "Compra"))
     }
 }

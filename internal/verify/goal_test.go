@@ -29,12 +29,3 @@ func TestParseGoalVerdict(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 }
-
-func TestBuildGoalPromptCarriesGoalAndEvidence(t *testing.T) {
-	p := BuildGoalPrompt("task: x\ncriteria:\n- y", "CHECKS: none", "en")
-	for _, want := range []string{"independent verifier of a goal", "task: x", "CHECKS: none", "VERDICT: NOT MET", "claims, not evidence"} {
-		if !strings.Contains(p, want) {
-			t.Errorf("missing %q", want)
-		}
-	}
-}

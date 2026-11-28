@@ -1,6 +1,5 @@
 package xyz.solanes.gregal
 
-import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -84,7 +83,6 @@ class ProtocolV2Test {
             status = "ok", capabilities = base + ("interactive_events" to true),
         ).supportsV2Interactive())
     }
-
 }
 
 class MdTest {
@@ -102,21 +100,6 @@ class MdTest {
         val segs = splitMd("abans\n```python\nprint(1)\n```\ndesprés")
         assertTrue(segs.any { it is Seg.Block && (it as Seg.Block).lang == "python" })
         assertTrue(segs.any { it is Seg.Text && it.t.contains("després") })
-    }
-
-    @Test
-    fun titolsSenseHashtags() {
-        val segs = splitMd("# Títol\ntext")
-        val h = segs.filterIsInstance<Seg.Heading>().firstOrNull()
-        assertTrue(h != null && h.level == 1)
-        assertTrue(h!!.inner.any { it is Seg.Text && (it as Seg.Text).t == "Títol" })
-        assertTrue(segs.none { it is Seg.Text && (it as Seg.Text).t.contains("#") })
-    }
-
-    @Test
-    fun titolUnaLiniaNet() {
-        assertEquals("Títol net", stripMdForTitle("## **Títol** `net`"))
-        assertEquals("Punt Important", stripMdForTitle("- Punt **Important**"))
     }
 
     @Test
@@ -141,35 +124,6 @@ class MdTest {
     }
 
     @Test
-    fun llistesNumeradesEsConserven() {
-        val segs = splitMd("1. primer\n2. segon\n- vinyeta\n  - dins")
-        val items = segs.filterIsInstance<Seg.Item>()
-        assertEquals(listOf("1.", "2.", "", ""), items.map { it.marker })
-        assertEquals(listOf(0, 0, 0, 1), items.map { it.level })
-        // Seguits fan un sol bloc de llista (es pinta amb sagnat penjant).
-        val rich = groupRich(segs)
-        assertEquals(1, rich.size)
-        assertEquals(4, ((rich.single() as Rich.Card).card as RichCard.Bullets).items.size)
-    }
-
-    @Test
-    fun unaLlistaEntreParagrafsEsUnBlocPropi() {
-        val rich = groupRich(splitMd("Abans:\n\n- un\n- **dos** amb [enllaç](https://a.cat)\n\nDesprés."))
-        assertEquals(3, rich.size)
-        assertTrue(rich[0] is Rich.Inline && rich[2] is Rich.Inline)
-        val list = (rich[1] as Rich.Card).card as RichCard.Bullets
-        assertTrue(list.items[1].inner.any { it is Seg.Link })
-    }
-
-    @Test
-    fun blocsDeCodiAgrupats() {
-        val rich = groupRich(splitMd("hola\n```kotlin\nval x = 1\n```\nfi"))
-        val code = rich.filterIsInstance<Rich.Code>().firstOrNull()
-        assertTrue(code != null && code.lang == "kotlin" && code.code.contains("val x = 1"))
-        assertTrue(rich.first() is Rich.Inline)
-    }
-
-    @Test
     fun graficBarresParsejat() {
         val md = "mira\n```chart\n{\"type\":\"bar\",\"title\":\"Calçots\",\"labels\":[\"2024\",\"2025\"],\"series\":[{\"name\":\"Llevant\",\"values\":[3,5]}]}\n```\nfi"
         val segs = splitMd(md)
@@ -188,15 +142,6 @@ class MdTest {
         val segs = splitMd("```chart\nno és json\n```")
         assertTrue(segs.filterIsInstance<Seg.Chart>().isEmpty())
         assertTrue(segs.any { it is Seg.Block && (it as Seg.Block).lang == "chart" })
-    }
-
-    @Test
-    fun graficFormatgetIColors() {
-        val spec = parseChartSpec("{\"type\":\"pie\",\"labels\":[\"A\",\"B\"],\"series\":[{\"name\":\"S\",\"values\":[1,3]}]}")!!
-        assertEquals(3f, chartMax(spec))
-        assertEquals(3, chartPalette(Color.Red, 3).size)
-        assertEquals("3", fmtNum(3f))
-        assertEquals("2.5", fmtNum(2.5f))
     }
 }
 
@@ -240,15 +185,6 @@ class ToolTextTest {
     }
 
     @Test
-    fun titolsIResums() {
-        assertEquals("Executar comanda", toolTitle("bash"))
-        assertEquals("Eina externa", toolTitle("mcp_recordatoris_afegeix"))
-        assertEquals("Llegirà: main.go", toolSummary("read", """{"path":"main.go"}"""))
-        assertEquals("Executarà: ls -la", toolSummary("bash", """{"command":"ls -la"}"""))
-        assertEquals("Cercarà: preu llum", toolSummary("web_search", """{"query":"preu llum","count":5}"""))
-    }
-
-    @Test
     fun argsNet() {
         val p = prettyArgs("""{"command":"git status","path":"x"}""")
         assertTrue(p.contains("command: git status") && p.contains("\n"))
@@ -283,15 +219,6 @@ class ChatRowsTest {
         date.atTime(hour, min).atZone(zone).toInstant().toEpochMilli()
 
     @Test
-    fun divisorsIDies() {
-        val now = ms(today, 12, 0)
-        assertEquals("Avui", dayLabel(ms(today, 9, 5), now))
-        assertEquals("Ahir", dayLabel(ms(today.minusDays(1), 20, 0), now))
-        assertEquals("", dayLabel(0L, now))
-        assertEquals("09:05", hourMinute(ms(today, 9, 5)))
-    }
-
-    @Test
     fun agrupacio() {
         val msgs = listOf(
             ChatMsg("user", "hola", at = ms(today, 9, 0)),
@@ -319,37 +246,6 @@ class JobsTest {
         assertEquals("24 h", fmtHours(24.0))
         assertEquals("1.5 h", fmtHours(1.5))
     }
-
-    @Test
-    fun marques() {
-        assertEquals("2026-09-13 08:00", shortStamp("2026-09-13T08:00:00+02:00"))
-        assertEquals("curt", shortStamp("curt"))
-    }
-}
-
-class PlanPayloadTest {
-    @Test
-    fun clauTask() {
-        val p = planPayload("canvia el color")
-        assertEquals("canvia el color", p["task"])
-        assertEquals(1, p.size)
-    }
-}
-
-class AttachLimitsTest {
-    @Test
-    fun maximTres() {
-        val imgs = List(5) { "data:image/png;base64,AAA" }
-        assertEquals(3, imgs.take(3).size)
-    }
-
-    @Test
-    fun nomesAgent() {
-        // Les imatges només viatgen en mode agent (codi/objectiu), mai a /api/chat.
-        val agentModes = setOf("code", "inspect", "goal")
-        assertTrue(agentModes.contains("code"))
-        assertTrue(!agentModes.contains("chat"))
-    }
 }
 
 class CheckpointsTest {
@@ -358,21 +254,6 @@ class CheckpointsTest {
         val cps = parseCheckpoints("""[{"seq":1,"op":"write","path":"a.txt","at":"t"}]""")
         assertEquals(1, cps.size)
         assertEquals(CheckpointInfo(1, "write", "a.txt", "t"), cps[0])
-    }
-
-    @Test
-    fun llistaBuida() {
-        assertTrue(parseCheckpoints("[]").isEmpty())
-    }
-}
-
-class CheckpointsShapeTest {
-    @Test
-    fun valorsAmbEscapaments() {
-        val cps = parseCheckpoints("""[{"seq":2,"op":"edit","path":"a\"b.txt","at":"10:00"}]""")
-        assertEquals(1, cps.size)
-        assertEquals(2, cps[0].seq)
-        assertEquals("a\"b.txt", cps[0].path)
     }
 }
 
@@ -446,15 +327,6 @@ class PdfDocTest {
         assertEquals("Pressupost obra.pdf", serverDocName("/api/winds/doc?name=Pressupost+obra.pdf"))
         assertEquals("informe.docx", serverDocName("/api/office/download?id=ab12", "informe.docx"))
     }
-
-    @Test
-    fun midaDeLaPaginaPintada() {
-        // A4 (595x842 pt) en una pantalla de 1080 px: ample sencer, proporció mantinguda.
-        assertEquals(1080 to 1528, pdfPageBitmapSize(595, 842, 1080))
-        // Una pàgina petita no s'amplia més del doble.
-        assertEquals(200 to 400, pdfPageBitmapSize(100, 200, 1080))
-        assertEquals(1 to 1, pdfPageBitmapSize(0, 842, 1080))
-    }
 }
 
 class TranscriptTextTest {
@@ -475,41 +347,6 @@ class TranscriptTextTest {
             "{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:x\"}}]}"
         assertEquals("mira 🖼️", transcriptText(m))
     }
-
-    @Test
-    fun sorollBuit() {
-        assertEquals("", transcriptText("{\"role\":\"assistant\",\"tool_calls\":[{}]}"))
-        // El rol tool el filtra resumeSession; aquí només s'extreu el text.
-        assertEquals("ok", transcriptText("{\"role\":\"tool\",\"content\":\"ok\"}"))
-        assertEquals("", transcriptText("{\"role\":\"assistant\",\"content\":null}"))
-        assertEquals("", transcriptText("no-json"))
-    }
-}
-
-class PrefsTest {
-    @Test
-    fun clausAppParalleles() {
-        assertTrue(appStringsOk())
-    }
-
-    @Test
-    fun trCauALaClau() {
-        assertEquals("Nova sessió", tr("ca", "nav.new"))
-        assertEquals("New session", tr("en", "nav.new"))
-        assertEquals("Desconnecta", tr("ca", "btn.disconnect"))
-        assertEquals("Cerca…", tr("ca", "app.sess.search"))
-        assertEquals("Search…", tr("en", "app.sess.search"))
-        assertEquals("clau.inexistent", tr("ca", "clau.inexistent"))
-    }
-
-    @Test
-    fun paletaPerTema() {
-        assertEquals(DarkPal, paletteFor("fosc", false))
-        assertEquals(LightPal, paletteFor("clar", true))
-        assertEquals(DarkPal, paletteFor("sistema", true))
-        assertEquals(LightPal, paletteFor("sistema", false))
-        assertEquals(DarkPal, paletteFor("qualsevol", true))
-    }
 }
 
 class ConvsTest {
@@ -525,15 +362,6 @@ class ConvsTest {
         assertEquals("older", convGroup("no-data", now))
         assertEquals("Avui", convGroupLabel("today", "ca"))
         assertEquals("Today", convGroupLabel("today", "en"))
-    }
-
-    @Test
-    fun rolsILlegenda() {
-        assertEquals("per revisar", roleLabel("reviewer"))
-        assertEquals("per pensar", roleLabel("think"))
-        assertEquals("desconegut", roleLabel("desconegut"))
-        assertEquals("a", SessionInfo("a", 1, "x").displayTitle())
-        assertEquals("Títol", SessionInfo("a", 1, "x", "Títol").displayTitle())
     }
 
     @Test

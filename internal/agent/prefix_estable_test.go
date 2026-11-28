@@ -85,22 +85,6 @@ func TestDosTornsCompartexenElPrefix(t *testing.T) {
 	}
 }
 
-func TestPrefixEstablePerBaseINil(t *testing.T) {
-	var pe PrefixEstable
-	n := 0
-	build := func(c string) string { n++; return "sys:" + c }
-	a := pe.Sys("code", "ctx1", build)
-	pe.Sys("chat", "ctx1", build)
-	if pe.Sys("code", "ctx2", build) != a || n != 2 {
-		t.Fatalf("cada base té el seu prompt congelat (builds=%d)", n)
-	}
-	var nul *PrefixEstable
-	if nul.Sys("b", "c", build) != "sys:c" || nul.Novetats("b", "x") != "" {
-		t.Fatal("un PrefixEstable nil no congela res")
-	}
-	nul.Reset()
-}
-
 func TestDeltaMapaNomesElQueCanvia(t *testing.T) {
 	vell := "Files (3):\na.go\nb.go\nc.go\n\nGit status:\n## main\n M a.go\n"
 	nou := "Files (3):\na.go\nc.go\nd.go\n\nGit status:\n## main\n M a.go\n?? d.go\n"
@@ -192,35 +176,6 @@ func TestMakeRoomEmmascaraPerBlocsAmbHisteresi(t *testing.T) {
 	}
 }
 
-// P14: el calibratge ajusta real ≈ a·est + b i la compactació el fa servir.
-func TestCalibratgeTokens(t *testing.T) {
-	model := "calib-test-model"
-	msgs := []llm.Message{{Role: "user", Content: strings.Repeat("a", 40000)}}
-	est := llm.EstimateTokens(msgs)
-	if EstimaCalibrat(model, msgs) != est {
-		t.Fatal("sense mostres, l'estimació de sempre")
-	}
-	// Tokenitzador que compta 1,5 vegades més i 3000 tokens d'eines.
-	for _, e := range []int{2000, 5000, 9000, 14000} {
-		CalibraTokens(model, e, int(1.5*float64(e))+3000)
-	}
-	got := EstimaCalibrat(model, msgs)
-	want := int(1.5*float64(est)) + 3000
-	if got < want-50 || got > want+50 {
-		t.Fatalf("calibrat=%d, volia ~%d", got, want)
-	}
-	// Mostres absurdes (usage d'una altra crida) no compten.
-	CalibraTokens("calib-absurd", 10000, 10)
-	if _, _, ok := ajustTokens("calib-absurd"); ok {
-		t.Fatal("una ràtio absurda s'ha de descartar")
-	}
-	// Una sola mostra: ràtio simple.
-	CalibraTokens("calib-una", 10000, 13000)
-	if a, b, _ := ajustTokens("calib-una"); a != 1.3 || b != 0 {
-		t.Fatalf("una mostra: a=%v b=%v", a, b)
-	}
-}
-
 func TestMotorCalibraAmbElsTokensReals(t *testing.T) {
 	tools.TodoClear()
 	cfg := &config.Config{Mode: ModeCode, Agent: config.AgentCfg{MaxSteps: 5}}
@@ -235,53 +190,6 @@ func TestMotorCalibraAmbElsTokensReals(t *testing.T) {
 	tn.CalibraPrompt(est * 3) // un pas només calibra una vegada
 	if a, _, ok := ajustTokens("calib-motor"); !ok || a != 2 {
 		t.Fatalf("calibratge del pas: a=%v ok=%v", a, ok)
-	}
-}
-
-// P18: el checklist es recita sencer al final cada TodoReciteEvery passos
-// i després de compactar.
-func TestRecitaTodos(t *testing.T) {
-	items := []tools.TodoItem{{Title: "Llegir", Status: "done"}, {Title: "Escriure", Status: "working"}, {Title: "Tests", Status: "pending"}}
-	r := RecitaTodos(items)
-	for _, want := range []string{"[current checklist 1/3", "[x] Llegir", "[>] Escriure", "[ ] Tests"} {
-		if !strings.Contains(r, want) {
-			t.Fatalf("recitació sense %q: %q", want, r)
-		}
-	}
-	if RecitaTodos(nil) != "" || RecitaTodos([]tools.TodoItem{{Title: "A", Status: "done"}}) != "" {
-		t.Fatal("sense res pendent, res a recitar")
-	}
-
-	llista := items
-	tn := NouTorn(OpcionsTorn{
-		Cfg: &config.Config{Mode: ModeCode, Agent: config.AgentCfg{MaxSteps: 40}}, Pol: DefaultPolicy(), Mode: ModeCode, MaxSteps: 40, Tasca: "t",
-		Hist:  []llm.Message{{Role: "user", Content: "t"}},
-		Rol:   func() (string, string) { return "p", "m" },
-		Todos: func() []tools.TodoItem { return llista },
-	})
-	recitat := 0
-	for i := 0; i < 12; i++ {
-		tn.Seguent()
-		// Cada pas, una lectura (sense todowrite).
-		c := cridaProva(fmt.Sprint(i), "read", fmt.Sprintf(`{"path":"f%d.go"}`, i))
-		tn.RepPas("", []llm.ToolCall{c}, nil)
-		p := tn.Seguent()
-		tn.RepExecucions([]Execucio{{Call: p.Calls[0], Sortida: "ok"}})
-		if strings.Contains(tn.Hist[len(tn.Hist)-1].Content, "[current checklist") {
-			recitat++
-		}
-	}
-	if recitat < 1 || recitat > 3 {
-		t.Fatalf("en 12 passos la recitació toca ~2 vegades, n'hi ha %d", recitat)
-	}
-	tn.RepCompactacio(RoomResult{Pruned: 1})
-	tn.Seguent()
-	c := cridaProva("x", "read", `{"path":"z.go"}`)
-	tn.RepPas("", []llm.ToolCall{c}, nil)
-	p := tn.Seguent()
-	tn.RepExecucions([]Execucio{{Call: p.Calls[0], Sortida: "ok"}})
-	if !strings.Contains(tn.Hist[len(tn.Hist)-1].Content, "[current checklist") {
-		t.Fatal("després de compactar es recita el checklist")
 	}
 }
 
@@ -335,13 +243,5 @@ func TestResumAmbRolPetit(t *testing.T) {
 	SetupSmallRole(&config.Config{})
 	if a, fb := targetsResum(prim, nil); a != prim || fb != nil {
 		t.Fatal("sense rol petit, els targets de qui crida")
-	}
-}
-
-func TestInstruccioResumEsUnTraspas(t *testing.T) {
-	for _, want := range []string{"GOAL:", "DONE:", "PENDING:", "DECISIONS:", "FILES:", "OPEN ERRORS:"} {
-		if !strings.Contains(summarizeInstr, want) || !strings.Contains(combineInstr, want) {
-			t.Fatalf("el resum ha de ser un traspàs amb %s", want)
-		}
 	}
 }

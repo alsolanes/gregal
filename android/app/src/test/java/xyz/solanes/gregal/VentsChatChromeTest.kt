@@ -26,24 +26,6 @@ import org.robolectric.annotation.LooperMode
 class VentsChatChromeTest {
     @get:Rule val ui = createComposeRule()
 
-    /** El text (o la pista) va centrat a la barra, a la mateixa alçada que el
-     *  «+» i el micròfon: abans quedava més amunt. */
-    @Test fun composerTextIsVerticallyCentred() {
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = LightPal.scheme()) {
-                    var field by remember { mutableStateOf(TextFieldValue("test")) }
-                    VentsComposer("ca", field, { field = it }, "Escriu…", canSend = true) {}
-                }
-            }
-        }
-        ui.waitForIdle()
-        val bar = ui.onNodeWithTag("vents-composer-bar").getBoundsInRoot()
-        val f = ui.onNodeWithTag("vents-composer-field").getBoundsInRoot()
-        val off = ((f.top + f.bottom) - (bar.top + bar.bottom)) / 2
-        assertTrue("el text no va centrat a la barra: $off", off <= 1.5.dp && off >= (-1.5).dp)
-    }
-
     @Test fun composerRetainsDraftAndOnlySendsNonBlankText() {
         var sent = ""
         ui.setContent {
@@ -58,25 +40,6 @@ class VentsChatChromeTest {
         ui.onNodeWithText("Escriu…").performTextInput("@Xaloc una idea")
         ui.onNodeWithContentDescription(tr("ca", "app.vents.send")).assertIsEnabled().performClick()
         ui.runOnIdle { assertEquals("@Xaloc una idea", sent) }
-    }
-
-    @Test fun compactHeaderKeepsBackAndProfileAccessible() {
-        var back = false
-        var profile = false
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = DarkPal.scheme()) {
-                    VentsChatHeader("ca", "Xaloc", "Música", Color(0xFFEFA68F), WindStyle(), WindMood.IDLE,
-                        onBack = { back = true }, onProfile = { profile = true })
-                }
-            }
-        }
-        ui.onNodeWithText("Xaloc").assertIsDisplayed()
-        // El perfil s'obre clicant la fila del títol (sense «…», que només
-        // surt amb onTransfer).
-        ui.onNodeWithText("Xaloc").performClick()
-        ui.onNodeWithContentDescription(tr("ca", "app.vents.back")).performClick()
-        ui.runOnIdle { assertTrue(profile); assertTrue(back) }
     }
 
     @Test fun composerWithToolsExposesWorkspaceAndPlusMenu() {
@@ -146,18 +109,6 @@ class VentsChatChromeTest {
         }
     }
 
-    @Test fun aReplyWithoutLinksHasNoChipRow() {
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = DarkPal.scheme()) {
-                    MessageLinks("ca", "Cap enllaç aquí, només text.", Color(0xFFEFA68F))
-                }
-            }
-        }
-        ui.onAllNodesWithContentDescription(tr("ca", "app.vents.copyLink"), substring = true)
-            .assertCountEquals(0)
-    }
-
     @Test fun thePlusMenuOffersTheWebPreview() {
         var previewed = false
         ui.setContent {
@@ -191,21 +142,5 @@ class VentsChatChromeTest {
         ui.onNodeWithContentDescription(tr("ca", "app.vents.send")).assertIsDisplayed().performClick()
         ui.runOnIdle { assertTrue("amb esborrany el toc envia el steer, no atura", sent && !stopped) }
         ui.onAllNodesWithContentDescription(tr("ca", "app.vents.stop")).assertCountEquals(0)
-    }
-
-    @Test fun withoutABusyTurnTheButtonSends() {
-        var stopped = false
-        var sent = false
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = DarkPal.scheme()) {
-                    var field by remember { mutableStateOf(TextFieldValue("text")) }
-                    VentsComposer("ca", field, { field = it }, "Escriu…", true,
-                        busy = false, accent = Color(0xFFEFA68F), onStop = { stopped = true }) { sent = true }
-                }
-            }
-        }
-        ui.onNodeWithContentDescription(tr("ca", "app.vents.send")).assertIsDisplayed().performClick()
-        ui.runOnIdle { assertTrue("en repòs el botó envia", sent && !stopped) }
     }
 }

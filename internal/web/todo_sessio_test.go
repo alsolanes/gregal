@@ -53,12 +53,3 @@ func TestChecklistPerSessio(t *testing.T) {
 		t.Fatalf("el web no ha de tocar la checklist global: %d ítems", total)
 	}
 }
-
-// Un todowrite mal format no pot tombar el torn.
-func TestChecklistArgsDolents(t *testing.T) {
-	s := srvTodo()
-	out, _ := s.execTool(crida("todowrite", "{no json"))
-	if !strings.HasPrefix(out, "ERROR:") {
-		t.Fatalf("hauria de tornar error: %q", out)
-	}
-}

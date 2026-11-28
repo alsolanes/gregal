@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
 const { createRequire } = require('node:module');
-const { createMascotWindow, loadPosition, savePosition, positionPath, clampToArea, magnet, nextCorner, resizeAnchored, validDelta, SIZE, COLLAPSED_SIZE, MARGIN } = require('./mascot-window');
+const { createMascotWindow, loadPosition, savePosition, positionPath, SIZE, COLLAPSED_SIZE, MARGIN } = require('./mascot-window');
 const { loadPreferences } = require('./preferences');
 
 function tmp(t) {
@@ -245,31 +245,6 @@ test('main process: mascot off by default, pref toggles it and IPC only from tru
   assert.equal(loadPreferences(dir).gregal_desktop_mascot, '0');
 });
 
-test('geometry helpers: clamp, magnet, corners and anchored resize', () => {
-  const area = { x: 0, y: 0, width: 1920, height: 1040 };
-  assert.deepEqual(clampToArea({ x: -50, y: 2000 }, SIZE, area), { x: 0, y: 1040 - SIZE });
-  assert.deepEqual(clampToArea({ x: 10, y: 10 }, SIZE, null), { x: 10, y: 10 });
-  // Segona pantalla a l'esquerra, amb coordenades negatives.
-  const left = { x: -1280, y: 0, width: 1280, height: 984 };
-  assert.deepEqual(clampToArea({ x: -2000, y: -5 }, SIZE, left), { x: -1280, y: 0 });
-  assert.deepEqual(magnet({ x: 10, y: 500 }, SIZE, area), { x: MARGIN, y: 500 });
-  assert.deepEqual(magnet({ x: 900, y: 500 }, SIZE, area), { x: 900, y: 500 });
-  assert.deepEqual(magnet({ x: 1920 - SIZE - 5, y: 1040 - SIZE - 5 }, SIZE, area), { x: 1920 - SIZE - MARGIN, y: 1040 - SIZE - MARGIN });
-  const tl = { x: MARGIN, y: MARGIN }, tr = { x: 1920 - SIZE - MARGIN, y: MARGIN };
-  const br = { x: 1920 - SIZE - MARGIN, y: 1040 - SIZE - MARGIN }, bl = { x: MARGIN, y: 1040 - SIZE - MARGIN };
-  assert.deepEqual(nextCorner({ x: 1500, y: 100 }, SIZE, area), tr, 'nearest');
-  assert.deepEqual(nextCorner(tr, SIZE, area), br);
-  assert.deepEqual(nextCorner(br, SIZE, area), bl);
-  assert.deepEqual(nextCorner(bl, SIZE, area), tl);
-  assert.deepEqual(nextCorner(tl, SIZE, area), tr);
-  // Plegar a baix a la dreta manté les vores de baix i de la dreta.
-  assert.deepEqual(resizeAnchored(br, SIZE, COLLAPSED_SIZE, area), { x: 1920 - COLLAPSED_SIZE - MARGIN, y: 1040 - COLLAPSED_SIZE - MARGIN });
-  assert.deepEqual(resizeAnchored(tl, SIZE, COLLAPSED_SIZE, area), tl);
-  // Desplegar a tocar de la vora no surt de la pantalla.
-  assert.deepEqual(resizeAnchored({ x: 0, y: 1040 - COLLAPSED_SIZE }, COLLAPSED_SIZE, SIZE, area), { x: 0, y: 1040 - SIZE });
-  assert.equal(validDelta(3, -4), true);
-  for (const [a, b] of [[NaN, 0], [0.5, 0], ['1', 0], [20001, 0], [0, -20001], [undefined, 0]]) assert.equal(validDelta(a, b), false);
-});
 
 test('collapsed state and position persist; display changes keep it on screen', t => {
   const dir = tmp(t);

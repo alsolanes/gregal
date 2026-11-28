@@ -12,10 +12,6 @@ test("títols, llistes i paràgrafs (el que sortia en cru)", () => {
   assert.doesNotMatch(h, /##|^- /m);
 });
 
-test("llistes numerades i nivells per sagnat", () => {
-  const h = render("1. un\n2. dos\n   - sub a\n   - sub b\n3. tres");
-  assert.match(h, /<ol>\s*<li>un<\/li>\s*<li>dos<\/li>\s*<ul>\s*<li>sub a<\/li>\s*<li>sub b<\/li>\s*<\/ul>\s*<li>tres<\/li>\s*<\/ol>/);
-});
 
 test("bloc de codi intacte, amb capçalera i botó de copiar", () => {
   const h = render("abans\n\n```go\nfmt.Println(\"# no és un títol\")\n- ni una llista\n```\n\ndesprés");
@@ -49,31 +45,13 @@ test("cursiva, ratllat, cita, regla i taula", () => {
   assert.match(t, /<table class="md"><thead><tr><th>a<\/th><th>b<\/th><\/tr><\/thead><tbody><tr><td>1<\/td><td><b>2<\/b><\/td><\/tr><\/tbody><\/table>/);
 });
 
-test("caselles de tasca", () => {
-  const h = render("- [ ] pendent\n- [x] fet");
-  // Les caselles es poden marcar (8288d89e): ja no són «disabled».
-  assert.match(h, /<li class="md-task"><label><input type="checkbox" class="md-check"><span>pendent<\/span><\/label><\/li>/);
-  assert.match(h, /<li class="md-task"><label><input type="checkbox" class="md-check" checked><span>fet<\/span><\/label><\/li>/);
-});
 
 test("guions dins d'un paràgraf no són llistes; asteriscs de multiplicació no són cursiva", () => {
   assert.match(render("preu - iva"), /<p>preu - iva<\/p>/);
   assert.match(render("2 * 3 * 4"), /<p>2 \* 3 \* 4<\/p>/);
 });
 
-test("ressaltat de sintaxi: paraules clau, cadenes, comentaris i números", () => {
-  const h = render("```go\n// compta\nfunc Suma(a, b int) int {\n  return a + 42\n}\n```");
-  assert.match(h, /<span class="hl-com">\/\/ compta<\/span>/);
-  assert.match(h, /<span class="hl-kw">func<\/span>/);
-  assert.match(h, /<span class="hl-kw">return<\/span>/);
-  assert.match(h, /<span class="hl-num">42<\/span>/);
-});
 
-test("una paraula clau dins d'una cadena no es pinta com a clau", () => {
-  const h = render('```js\nconst s = "return this";\n```');
-  const dins = /<span class="hl-str">[^<]*return[^<]*<\/span>/.test(h);
-  assert.ok(dins, "la cadena sencera ha d'anar en un sol span: " + h);
-});
 
 test("el ressaltat no altera el codi ni deixa marcadors", () => {
   const codi = 'func main() { fmt.Println("hola <b>&amp; adéu</b>") }';

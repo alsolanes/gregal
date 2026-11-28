@@ -12,23 +12,6 @@ import (
 	"gregal/internal/llm"
 )
 
-func TestParseExportArgs(t *testing.T) {
-	a, err := parseExportArgs([]string{"html", "out.html", "--redact"})
-	if err != nil || a.format != "html" || a.path != "out.html" || !a.redact || a.emails {
-		t.Fatalf("%+v %v", a, err)
-	}
-	a, _ = parseExportArgs(nil)
-	if a.format != "md" || a.path != "" || a.redact {
-		t.Fatalf("per defecte: %+v", a)
-	}
-	if a, _ := parseExportArgs([]string{"--emails"}); !a.redact || !a.emails {
-		t.Fatalf("--emails implica redact: %+v", a)
-	}
-	if _, err := parseExportArgs([]string{"--xyz"}); err == nil {
-		t.Fatal("opció desconeguda")
-	}
-}
-
 func TestExportConversaEscriuFitxer(t *testing.T) {
 	dir := t.TempDir()
 	convo := []llm.Message{

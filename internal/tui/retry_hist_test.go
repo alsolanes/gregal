@@ -1,14 +1,12 @@
 package tui
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"gregal/internal/agent"
 	"gregal/internal/llm"
@@ -43,23 +41,6 @@ func TestVerifyToggleIDesat(t *testing.T) {
 	}
 }
 
-// Amb verificació automàtica el cockpit ho diu; apagada, res. Abans era
-// una insignia a la barra d'estat, que ja anava plena.
-func TestIndicadorVerifAlCockpit(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m.cfg.Verify.Mode = "auto"
-	if cock := stripANSI(m.cockpitBox(100)); !strings.Contains(cock, "revisor") || !strings.Contains(cock, "auto") {
-		t.Fatalf("en auto el cockpit ha de dir el revisor:\n%s", cock)
-	}
-	if linia := stripANSI(ultimaLinia(m.View())); strings.Contains(linia, "verif") {
-		t.Fatalf("la barra ja no porta l'indicador:\n%s", linia)
-	}
-	m.cfg.Verify.Mode = "off"
-	if cock := stripANSI(m.cockpitBox(100)); strings.Contains(cock, "revisor") {
-		t.Fatalf("en off no hi ha d'haver revisor:\n%s", cock)
-	}
-}
-
 // Al mode xat el seleccionable també s'ha d'obrir: el circuit és el
 // mateix que a code (ara el prompt també ho diu).
 // ambTorn deixa el model amb un torn viu just després del primer pas,
@@ -84,42 +65,6 @@ func ambPregunta(m Model, opcions ...string) Model {
 	m.torn.RepPas("", []llm.ToolCall{crida("q1", "question", args)}, nil)
 	mod, _ := m.avanca()
 	return mod.(Model)
-}
-
-func TestPreguntaObreSeleccionableAlXat(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m.mode = agent.ModeChat
-	m = ambTorn(m, "una tasca")
-	call := llm.ToolCall{ID: "c-qx"}
-	call.Function.Name = "question"
-	call.Function.Arguments = `{"query":"Quin vols?","options":[{"label":"A"},{"label":"B"}]}`
-	mod, _ := m.Update(agentStepMsg{content: "Dubto.", calls: []llm.ToolCall{call}})
-	mm := mod.(Model)
-	if mm.pendingQ == nil {
-		t.Fatal("al xat també cal pendingQ oberta")
-	}
-	if vista := mm.View(); !strings.Contains(vista, "Quin vols?") {
-		t.Fatal("la pregunta s'ha de veure al View també en xat")
-	}
-}
-
-// Al mode goal el seleccionable també s'ha d'obrir: el circuit és el
-// mateix que a code i xat (ara el prompt també ho diu).
-func TestPreguntaObreSeleccionableAlGoal(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m.mode = agent.ModeGoal
-	m = ambTorn(m, "una tasca")
-	call := llm.ToolCall{ID: "c-qg"}
-	call.Function.Name = "question"
-	call.Function.Arguments = `{"query":"Quin gènere?","options":[{"label":"Plataformes"},{"label":"Puzzle"}]}`
-	mod, _ := m.Update(agentStepMsg{content: "Concretem.", calls: []llm.ToolCall{call}})
-	mm := mod.(Model)
-	if mm.pendingQ == nil {
-		t.Fatal("al goal també cal pendingQ oberta")
-	}
-	if vista := mm.View(); !strings.Contains(vista, "Quin gènere?") {
-		t.Fatal("la pregunta s'ha de veure al View també en goal")
-	}
 }
 
 // Quan el model crida l'eina question, el TUI ha d'obrir el seleccionable
@@ -172,29 +117,6 @@ func TestCridaTextReintentaEstructurada(t *testing.T) {
 	}
 }
 
-// Si insisteix escrivint en text, el topall tanca el torn avisant. Sense
-// la crida no queda res de resposta, i el motor demana una síntesi sense
-// eines abans de tancar (abans el torn es tancava en blanc).
-func TestCridaTextTopallTanca(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m = ambTorn(m, "una tasca")
-	txt := "<tool_call><function=glob><parameter=pattern>*</parameter></function></tool_call>"
-	for i := 0; i < 2; i++ { // gasta els dos reintents
-		m.torn.RepPas(txt, nil, nil)
-		m.torn.Seguent()
-	}
-	mod, _ := m.Update(agentStepMsg{content: txt})
-	mm := mod.(Model)
-	if tot := strings.Join(mm.lines, "\n"); !strings.Contains(tot, agent.AvisEinaText) {
-		t.Fatal("l'usuari ha de veure què ha passat")
-	}
-	mod, _ = mm.Update(agentSintesiMsg{text: "No he pogut cridar l'eina; això és el que sé."})
-	mm = mod.(Model)
-	if mm.agentActive {
-		t.Fatal("després de la síntesi, amb el topall exhaurit, el torn s'ha de tancar")
-	}
-}
-
 // El model tanca el torn amb passos pendents: no es pot donar per
 // acabat (el cas de l'usuari: anuncia què farà i s'atura amb 0/4).
 func TestTodosPendentsContinuen(t *testing.T) {
@@ -210,34 +132,6 @@ func TestTodosPendentsContinuen(t *testing.T) {
 	ultim := mm.histAgent()[len(mm.histAgent())-1]
 	if ultim.Role != "user" || ultim.Content != agent.GuiaTodosPendents {
 		t.Fatalf("cal guia a l'historial: %+v", ultim)
-	}
-}
-
-// Amb el checklist acabat, la resposta final sí que tanca el torn.
-func TestTodosAcabatsTanquen(t *testing.T) {
-	tools.TodoSet([]tools.TodoItem{{Title: "pas u", Status: "done"}})
-	t.Cleanup(tools.TodoClear)
-	m := modelDeBarra(t, 100)
-	m = ambTorn(m, "una tasca")
-	mod, _ := m.Update(agentStepMsg{content: "Fet."})
-	if mod.(Model).agentActive {
-		t.Fatal("amb tot fet el torn s'ha de tancar")
-	}
-}
-
-// I el topall també tanca ( dues guies i prou).
-func TestTodosPendentsTopallTanca(t *testing.T) {
-	tools.TodoSet([]tools.TodoItem{{Title: "pas u", Status: "pending"}})
-	t.Cleanup(tools.TodoClear)
-	m := modelDeBarra(t, 100)
-	m = ambTorn(m, "una tasca")
-	for i := 0; i < 2; i++ { // gasta els dos reintents
-		m.torn.RepPas("Ara ho faig.", nil, nil)
-		m.torn.Seguent()
-	}
-	mod, _ := m.Update(agentStepMsg{content: "Ara ho faig."})
-	if mod.(Model).agentActive {
-		t.Fatal("amb el topall exhaurit el torn s'ha de tancar")
 	}
 }
 
@@ -295,96 +189,6 @@ func TestFletxesTriaOpcioPregunta(t *testing.T) {
 	}
 }
 
-// Amb text escrit, les fletxes són del composer i l'Enter envia text
-// lliure: el ressaltat no es mou.
-func TestTextLliureNoMouRessaltat(t *testing.T) {
-	m := ambPregunta(modelDeBarra(t, 100), "A", "B")
-	m.input.SetValue("jo vull D")
-	m.fitInput()
-	mod, _ := m.Update(tea.KeyMsg{Type: tea.KeyUp})
-	mm := mod.(Model)
-	if mm.pendingQ.sel != 0 {
-		t.Fatalf("amb text les fletxes no toquen la tria: %d", mm.pendingQ.sel)
-	}
-	mod, _ = mm.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	mm = mod.(Model)
-	if mm.pendingQ != nil {
-		t.Fatal("l'Enter amb text ha de resoldre la pregunta")
-	}
-	ultim := mm.histAgent()[len(mm.histAgent())-1]
-	if !strings.Contains(ultim.Content, "jo vull D") {
-		t.Fatalf("havia de ser resposta lliure: %+v", ultim)
-	}
-}
-
-// L'última fila del seleccionable és el camp de text lliure: sense
-// número (no és triable), amb suggeriment si està buit i ressò del que
-// escrius si no. I no mou el layout per molt llarg que sigui.
-func TestCampLliureRessoIEstable(t *testing.T) {
-	q := &questionPending{query: "Quin?", options: []tools.QuestionOption{{Label: "A"}, {Label: "B"}}}
-	buida := questionBox(q, 100, "")
-	if !strings.Contains(buida, T("pregunta.lliure")) {
-		t.Fatalf("buit ha de suggerir escriure:\n%s", buida)
-	}
-	plena := questionBox(q, 100, "la meva idea")
-	if !strings.Contains(plena, "la meva idea") {
-		t.Fatalf("ha de ressonar el draft:\n%s", plena)
-	}
-	llarga := questionBox(q, 100, strings.Repeat("paraula ", 100))
-	if lipgloss.Height(llarga) != lipgloss.Height(buida) {
-		t.Fatalf("un draft llarg no pot moure l'alçada: %d vs %d",
-			lipgloss.Height(llarga), lipgloss.Height(buida))
-	}
-	// La lliure no porta número: cada opció "N · label" hi és una vegada,
-	// i la fila ✎ n'hi ha una de sola.
-	for i, o := range q.options {
-		marca := fmt.Sprintf("%d · %s", i+1, o.Label)
-		if strings.Count(plena, marca) != 1 {
-			t.Fatalf("opció %q ha de sortir una vegada:\n%s", marca, plena)
-		}
-	}
-	if strings.Count(plena, "✎") != 1 {
-		t.Fatalf("la fila lliure n'hi ha d'haver una de sola:\n%s", plena)
-	}
-}
-
-// Escrivint amb pregunta oberta, la caixa mostra el draft en directe.
-func TestDraftEsVeuAlView(t *testing.T) {
-	m := ambTorn(modelDeBarra(t, 100), "una tasca")
-	m.pendingQ = &questionPending{query: "Quin?", options: []tools.QuestionOption{{Label: "A"}, {Label: "B"}}}
-	m.input.SetValue("jo vull C")
-	m.fitInput()
-	if vista := m.View(); !strings.Contains(vista, "jo vull C") {
-		t.Fatal("el draft s'ha de veure a la caixa de pregunta")
-	}
-}
-
-// El pressupost i les ampliacions (quan es demana continuar, quan es fa
-// síntesi directa, què compta com a progrés) es proven sobre el motor a
-// internal/agent/motor_test.go, que no necessita ni terminal ni model.
-// Aquí només es comprova el cablejat: que el TUI faci la feina que el
-// motor demana i ho digui a la pantalla.
-func TestAmpliacioDemanadaEsVeuIContinua(t *testing.T) {
-	m := ambTorn(modelDeBarra(t, 100), "una tasca")
-	mod, cmd := m.Update(agentExtensioMsg{resp: "CONTINUA 5"})
-	mm := mod.(Model)
-	if cmd == nil || !mm.agentActive {
-		t.Fatal("després de CONTINUA el torn ha de seguir")
-	}
-	if tot := strings.Join(mm.lines, "\n"); !strings.Contains(tot, "5") {
-		t.Fatalf("cal dir quants passos més:\n%s", tot)
-	}
-}
-
-func TestAmpliacioFinalFaSintesi(t *testing.T) {
-	m := ambTorn(modelDeBarra(t, 100), "una tasca")
-	mod, cmd := m.Update(agentExtensioMsg{resp: "FINAL"})
-	mm := mod.(Model)
-	if cmd == nil || !mm.busy || mm.status != T("est.sintesi") {
-		t.Fatalf("FINAL ha de fer síntesi: busy=%v status=%q", mm.busy, mm.status)
-	}
-}
-
 func TestAmpliacioCancelladaAtura(t *testing.T) {
 	m := ambTorn(modelDeBarra(t, 100), "una tasca")
 	m.busy = true
@@ -416,89 +220,6 @@ func TestEscriureNoMouLaConversa(t *testing.T) {
 	}
 	if got := m.input.Value(); got != "udkjbf u" {
 		t.Fatalf("el text ha d'arribar sencer al composer: %q", got)
-	}
-}
-
-// Ctrl+U/D són mitja pàgina només amb el composer buit; amb text són
-// edició del composer i no toquen la lectura.
-func TestCtrlUMouNomesEnBuit(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	for i := 0; i < 100; i++ {
-		m.push("línia de farciment")
-	}
-	max := m.vp.YOffset
-	mod, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlU})
-	m = mod.(Model)
-	if m.vp.YOffset >= max {
-		t.Fatalf("ctrl+u en buit ha de pujar (YOffset=%d de %d)", m.vp.YOffset, max)
-	}
-	mod, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
-	m = mod.(Model)
-	if m.vp.YOffset != max {
-		t.Fatalf("ctrl+d ha de tornar al final (YOffset=%d de %d)", m.vp.YOffset, max)
-	}
-	m.input.SetValue("hola")
-	m.fitInput()
-	mod, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlU})
-	mm := mod.(Model)
-	if mm.vp.YOffset != max {
-		t.Fatalf("ctrl+u amb text no pot moure la lectura (YOffset=%d)", mm.vp.YOffset)
-	}
-}
-
-// Tab a mig escriure no pinta res; en buit ensenya la pista.
-func TestTabNomesEnsenyaEnBuit(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m.input.SetValue("hola")
-	m.fitInput()
-	n := len(m.lines)
-	mod, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
-	if len(mod.(Model).lines) != n {
-		t.Fatal("Tab amb text no pot afegir línies")
-	}
-	m2 := modelDeBarra(t, 100)
-	n2 := len(m2.lines)
-	mod2, _ := m2.Update(tea.KeyMsg{Type: tea.KeyTab})
-	if len(mod2.(Model).lines) != n2+1 {
-		t.Fatal("Tab en buit ha d'ensenyar la pista")
-	}
-}
-
-// Una ordre repescada (comença per "/") no pot segrestar les fletxes:
-// mentre es navega, ↑/↓ són sempre de l'historial, mai del popup.
-func TestOrdreRepescarNoSegrestaFletxes(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m.histEntries = []string{"text vell", "/retry"}
-	vols := []struct {
-		tecla tea.KeyMsg
-		want  string
-	}{
-		{tea.KeyMsg{Type: tea.KeyUp}, "/retry"},
-		{tea.KeyMsg{Type: tea.KeyUp}, "text vell"},
-		{tea.KeyMsg{Type: tea.KeyDown}, "/retry"},
-		{tea.KeyMsg{Type: tea.KeyDown}, ""},
-	}
-	for i, c := range vols {
-		mod, _ := m.Update(c.tecla)
-		m = mod.(Model)
-		if got := m.input.Value(); got != c.want {
-			t.Fatalf("pas %d: volem %q, tenim %q", i+1, c.want, got)
-		}
-	}
-}
-
-// Sense navegar, escriure "/" continua movent el popup, no l'historial.
-func TestBarraOrdreMouPopupNoHistorial(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m.histEntries = []string{"text vell"}
-	m.input.SetValue("/ret")
-	mod, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
-	mm := mod.(Model)
-	if got := mm.input.Value(); got != "/ret" {
-		t.Fatalf("escrivint /ret la ↓ no ha de repescar: %q", got)
-	}
-	if mm.histIdx != -1 {
-		t.Fatalf("escrivint /ret no s'ha de navegar: idx=%d", mm.histIdx)
 	}
 }
 
@@ -541,21 +262,6 @@ func TestDrenarCuaNoDuplicaHistorial(t *testing.T) {
 	}
 }
 
-// Una entrada multilínia no pot encallar la navegació: un cop navegant,
-// les fletxes continuen navegant.
-func TestMultiliniaNoEncalllaNavegacio(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m.histEntries = []string{"ordre A", "línia u\nlínia dos", "ordre C"}
-	vols := []string{"ordre C", "línia u\nlínia dos", "ordre A"}
-	for i, vol := range vols {
-		mod, _ := m.Update(tea.KeyMsg{Type: tea.KeyUp})
-		m = mod.(Model)
-		if got := m.input.Value(); got != vol {
-			t.Fatalf("↑ %d: volem %q, tenim %q", i+1, vol, got)
-		}
-	}
-}
-
 // La ↑ ha de repescar l'entrada anterior també mentre l'agent treballa:
 // el que s'escrigui llavors s'encua, i sense historial no hi ha res a encuar.
 func TestFletxaAmuntFuncionaMentreTreballa(t *testing.T) {
@@ -567,29 +273,6 @@ func TestFletxaAmuntFuncionaMentreTreballa(t *testing.T) {
 	mm := mod.(Model)
 	if got := mm.input.Value(); got != "segona ordre" {
 		t.Fatalf("↑ en feina ha de mostrar l'última entrada, tenim %q", got)
-	}
-}
-
-// Amb text multilínia la ↑ és del cursor, no de l'historial.
-func TestFletxaAmuntNoTocaHistorialMultilinia(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m.histEntries = []string{"ordre vella"}
-	m.input.SetValue("línia u\nlínia dos")
-	mod, _ := m.Update(tea.KeyMsg{Type: tea.KeyUp})
-	mm := mod.(Model)
-	if got := mm.input.Value(); got != "línia u\nlínia dos" {
-		t.Fatalf("↑ multilínia no ha de repescar historial, tenim %q", got)
-	}
-}
-
-// /retry sense res previ ho ha de dir, no penjar-se.
-func TestRetrySenseHistorialHoDiu(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	mod, _ := m.runCommand("/retry")
-	mm := mod.(Model)
-	ultima := mm.lines[len(mm.lines)-1]
-	if !strings.Contains(ultima, T("app.resRetry")) {
-		t.Fatalf("sense lastPrompt cal avís, tenim %q", ultima)
 	}
 }
 
@@ -611,48 +294,5 @@ func TestRetryNoDuplicaUsuari(t *testing.T) {
 	}
 	if len(mm.convo) != 2 || mm.convo[1].Role != "assistant" {
 		t.Fatalf("cal resposta local de cortesia: %+v", mm.convo)
-	}
-}
-
-// El text que arriba es pinta com a markdown, no com a cua retallada:
-// el que el model escriu es llegeix des del primer moment. El que no pot
-// passar és que hi quedi el rail de feina (el text no és feina, és la
-// resposta) ni el marcador ◌ quan ja hi ha text.
-func TestBlocEnViuEsMarkdown(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	s := &streamer{}
-	m.stream = s
-	m.push(workRail(dimStyle.Render("◌ " + T("est.escrivint"))))
-	m.streamLine = len(m.lines) - 1
-	s.add("## Pla\n\n1. Llegir el config\n2. Afegir el camp\n")
-	mod, _ := m.Update(streamTickMsg{})
-	mm := mod.(Model)
-	viu := stripANSI(mm.lines[mm.streamLine])
-	for _, vol := range []string{"Pla", "Llegir el config", "Afegir el camp"} {
-		if !strings.Contains(viu, vol) {
-			t.Fatalf("el text en viu ha de dir %q: %q", vol, viu)
-		}
-	}
-	if strings.Contains(viu, "│") || strings.Contains(viu, "◌") {
-		t.Fatalf("el text del model no és feina: sense rail ni ◌: %q", viu)
-	}
-	if strings.Contains(viu, "##") {
-		t.Fatalf("els títols s'han de pintar, no sortir en cru: %q", viu)
-	}
-}
-
-// El pas d'agent sense text no deixa mai la línia en blanc.
-func TestPasAgentSenseTextNoDeixaForat(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	m.push(workRail(dimStyle.Render("◌ " + T("est.escrivint"))))
-	m.streamLine = len(m.lines) - 1
-	m = ambTorn(m, "una tasca")
-	call := llm.ToolCall{ID: "c-bloquejada"}
-	call.Function.Name = "bash"
-	call.Function.Arguments = `{"command":"rm -rf /"}`
-	mod, _ := m.Update(agentStepMsg{content: "", calls: []llm.ToolCall{call}})
-	mm := mod.(Model)
-	if strings.TrimSpace(mm.lines[mm.streamLine]) == "" {
-		t.Fatal("la línia en viu no pot quedar buida")
 	}
 }

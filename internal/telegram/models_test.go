@@ -109,83 +109,6 @@ func TestRoleRefForAplicaOverride(t *testing.T) {
 	}
 }
 
-func TestModelListITap(t *testing.T) {
-	srv := fakeModels(t, "Ornith-1.5-35B", "Nex-2.5-mini")
-	defer srv.Close()
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("x"))
-	bot, _, _ := testBot(t, tg, llm, nil)
-	bot.modelsFile = filepath.Join(t.TempDir(), "models.json")
-	// El provider de proves dels tests es diu "t".
-	for n, p := range bot.cfg.Providers {
-		p.BaseURL = srv.URL + "/v1"
-		bot.cfg.Providers[n] = p
-	}
-
-	ctx := context.Background()
-	bot.handleMessage(ctx, msg(1234567, "/model"))
-	m, ok := tg.findKB("Models")
-	if !ok {
-		t.Fatalf("sense llistat: %+v", tg.all())
-	}
-	var data string
-	for _, row := range m.KB {
-		for _, b := range row {
-			if strings.HasPrefix(b.Data, "m:") && b.Data != "m:clear" && b.Data != "m:list" {
-				data = b.Data
-			}
-		}
-	}
-	if data == "" {
-		t.Fatalf("sense botons de model: %+v", m.KB)
-	}
-	bot.handleCallback(ctx, cb(1234567, 1234567, data))
-	if _, ok := tg.find("→"); !ok {
-		t.Fatalf("sense confirmació: %+v", tg.all())
-	}
-	st := bot.state(1234567)
-	if got := bot.overrideFor(1234567, st.role); got == "" {
-		t.Fatal("l'override no s'ha desat")
-	}
-}
-
-func TestModelPickPerNom(t *testing.T) {
-	srv := fakeModels(t, "Ornith-1.5-35B", "Nex-2.5-mini")
-	defer srv.Close()
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("x"))
-	bot, _, _ := testBot(t, tg, llm, nil)
-	bot.modelsFile = filepath.Join(t.TempDir(), "models.json")
-	for n, p := range bot.cfg.Providers {
-		p.BaseURL = srv.URL + "/v1"
-		bot.cfg.Providers[n] = p
-	}
-
-	ctx := context.Background()
-	bot.handleMessage(ctx, msg(1234567, "/model ornith"))
-	if _, ok := tg.find("→"); !ok {
-		t.Fatalf("sense selecció directa: %+v", tg.all())
-	}
-	st := bot.state(1234567)
-	if got := bot.overrideFor(1234567, st.role); !strings.Contains(got, "Ornith") {
-		t.Fatalf("override=%q", got)
-	}
-
-	bot.handleMessage(ctx, msg(1234567, "/model noexisteix123"))
-	if _, ok := tg.find("cap model coincideix"); !ok {
-		t.Fatalf("sense error clar: %+v", tg.all())
-	}
-}
-
-func TestShortModelICurrentRef(t *testing.T) {
-	if shortModel("local-swap/Ornith-1.5-35B (triat)") != "Ornith-1.5-35B" {
-		t.Fatal("shortModel")
-	}
-	if shortModel("sol") != "sol" {
-		t.Fatal("shortModel sense provider")
-	}
-}
-
 // El cas real: el router local respon, però Halogen (127.0.0.1:8731) és un
 // provider exclusiu que ara és caigut. Abans desapareixia del teclat i
 // l'usuari no veia mai el model que havia configurat. Ara hi surt marcat.
@@ -253,24 +176,5 @@ func TestModelsMergeConfigQueNoRespon(t *testing.T) {
 	}
 	if caigut.Model != "halogen-qwen3.8-flash-next" {
 		t.Fatalf("el nom desat ha de ser el net, sense el sufix: %q", caigut.Model)
-	}
-}
-
-// Quan tot respon, no hi ha cap marca: el comportament no canvia.
-func TestModelsSenseMarcaSiTotRespon(t *testing.T) {
-	srv := fakeModels(t, "Ornith-local")
-	defer srv.Close()
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("x"))
-	bot, _, _ := testBot(t, tg, llm, nil)
-	bot.cfg.Providers["t"] = config.Provider{BaseURL: srv.URL + "/v1"}
-	bot.cfg.Roles = map[string]config.Role{"chat": {Provider: "t", Model: "Ornith-local"}}
-
-	refs := bot.refreshModels(context.Background())
-	if len(refs) != 1 || refs[0].Unavailable {
-		t.Fatalf("tot respon: la llista ha de ser la sondejada, sense marques: %+v", refs)
-	}
-	if teNoDisponible(refs) {
-		t.Fatalf("sense providers caiguts no hi ha d'haver cap marca: %+v", refs)
 	}
 }

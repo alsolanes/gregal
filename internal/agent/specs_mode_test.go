@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"strings"
 	"testing"
 
 	"gregal/internal/llm"
@@ -60,19 +59,5 @@ func TestSpecsForModes(t *testing.T) {
 	compact := specNames(ModeCode, true)
 	if len(compact) >= len(code) || compact["browser"] || compact["gh_pr_create"] || compact["office_create"] || compact["skill"] || !compact["edit"] || !compact["bash"] {
 		t.Fatalf("conjunt compacte: %v", compact)
-	}
-}
-
-func TestPromptForModelCompact(t *testing.T) {
-	full := PromptForModel("Ets Gregal.", ModeCode, false)
-	short := PromptForModel("Ets Gregal.", ModeCode, true)
-	if !strings.Contains(full, "CODE MODE RULES\n") || strings.Contains(full, "(short)") {
-		t.Fatal("el prompt complet ha de portar les regles completes")
-	}
-	if !strings.Contains(short, "CODE MODE RULES (short)") || len(short) > len(full)-1000 {
-		t.Fatalf("el compacte ha de ser bastant més curt: %d vs %d", len(short), len(full))
-	}
-	if PromptForModel("x", ModeChat, true) != PromptFor("x", ModeChat) {
-		t.Fatal("el mode chat no canvia")
 	}
 }

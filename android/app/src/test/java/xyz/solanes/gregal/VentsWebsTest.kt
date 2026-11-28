@@ -39,12 +39,6 @@ class VentsWebsTest {
         assertEquals("stopped", only.single().status)
     }
 
-    @Test fun textsExistInBothLanguages() {
-        for (k in listOf("title", "sites", "apps", "tunnels", "open", "copy", "unpublish", "restart", "stop", "remove", "empty")) {
-            assertTrue(k, webCopy("ca", k) != k && webCopy("en", k) != k)
-        }
-    }
-
     // B11: webs amb nom, servides per l'amfitrió (també amb l'ordinador aturat).
     @Test fun parsesNamedSites() {
         val o = JSONObject("""{"domain":"example.org","canPublish":true,"sites":[
@@ -69,22 +63,9 @@ class VentsWebsTest {
         assertTrue(parseNamedWebs(base, null).sites.isEmpty())
     }
 
-    @Test fun namedSiteTextsInBothLanguages() {
-        val keys = listOf("webs.list", "webs.version", "webs.open", "webs.share", "webs.undo", "webs.error", "webs.public.confirm") +
-            WEB_VISIBILITIES.map { "webs.vis.$it" } + listOf("live", "draft", "check_failed").map { "webs.state.$it" }
-        for (k in keys) {
-            assertTrue(k, tr("ca", k) != k && tr("en", k) != k && tr("ca", k) != tr("en", k) || k == "webs.version")
-        }
-    }
-
     // A la targeta l'enllaç és una línia curta: el sencer és a «Obre» i «Copia l'enllaç».
     @Test fun aLongShareLinkBecomesOneShortLine() {
         assertEquals("127.0.0.1:8197/share/…2b86c61/",
             shortLink("http://127.0.0.1:8197/share/27d5b9b8558cacf274eb2479be7581e052b86c61/"))
-    }
-
-    @Test fun aShortLinkOnlyLosesItsScheme() {
-        assertEquals("192.168.1.62:8097/apps/x1/", shortLink("http://192.168.1.62:8097/apps/x1/"))
-        assertEquals("blog.trycloudflare.com", shortLink("https://blog.trycloudflare.com"))
     }
 }

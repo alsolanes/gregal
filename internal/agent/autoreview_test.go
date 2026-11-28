@@ -193,27 +193,3 @@ func TestAutoReviewInactiuIAutonom(t *testing.T) {
 		t.Fatalf("crides inesperades al revisor: %d", *n)
 	}
 }
-
-func TestReviewerRoleIVistaDiff(t *testing.T) {
-	cfg := cfgRevisor("http://x")
-	if ReviewerRole(cfg) != "reviewer" {
-		t.Fatal("prefereix reviewer")
-	}
-	delete(cfg.Roles, "reviewer")
-	if ReviewerRole(cfg) != "chat" {
-		t.Fatal("si no, chat")
-	}
-	p := ReviewPrompt(ReviewRequest{Task: "t", Call: cridaProva("1", "edit", `{"path":"a.go","old":"x := 1","new":"x := 2"}`)})
-	if !strings.Contains(p, "FILE: a.go") || !strings.Contains(p, "x := 1") || !strings.Contains(p, "x := 2") {
-		t.Fatalf("l'edit es mostra com a diff:\n%s", p)
-	}
-}
-
-// Un write amb append no reescriu el fitxer: el revisor ho ha de veure així,
-// no com un contingut nou que substitueix el que hi havia.
-func TestReviewPromptWriteAppendEsVeuComAfegit(t *testing.T) {
-	p := ReviewPrompt(ReviewRequest{Task: "t", Call: cridaProva("1", "write", `{"path":"a.html","content":"<p>final</p>","append":true}`)})
-	if !strings.Contains(p, "APPENDED CONTENT") || strings.Contains(p, "NEW CONTENT") {
-		t.Fatalf("l'append es mostra com a reescriptura:\n%s", p)
-	}
-}

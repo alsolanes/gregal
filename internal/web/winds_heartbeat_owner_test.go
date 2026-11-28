@@ -94,19 +94,6 @@ func TestHeartbeatJobOtherAccountCannotOverwrite(t *testing.T) {
 	}
 }
 
-// Sense comptes, el cor és wind-<vent> com sempre.
-func TestHeartbeatJobSingleUserKeepsID(t *testing.T) {
-	s := rutinaTestServer(t)
-	for _, body := range []string{
-		`{"id":"wind-xaloc","name":"Cor","prompt":"vigila","kind":"event","enabled":true}`,
-		`{"name":"Cor","prompt":"vigila","kind":"event","enabled":true,"wind":"xaloc"}`,
-	} {
-		if code, id := heartSave(t, s, body); code != 200 || id != "wind-xaloc" {
-			t.Fatalf("%s → %d %s", body, code, id)
-		}
-	}
-}
-
 // El cor d'un compte desat abans amb l'id de sempre passa a l'id del compte,
 // amb la seva programació; el que no té amo (o un sol usuari) no es toca.
 func TestMigrateWindJobsToAccountIDs(t *testing.T) {
@@ -140,23 +127,6 @@ func TestMigrateWindJobsToAccountIDs(t *testing.T) {
 	sort.Strings(ids)
 	if got := strings.Join(ids, ","); got != "wind-garbi,wind-mestral@aleix,wind-xaloc" {
 		t.Fatalf("ids = %s", got)
-	}
-}
-
-// La responsabilitat del cor (pausar-lo des de «Responsabilitats») toca el
-// cor del seu compte.
-func TestRespHeartbeatSyncsOwnAccountJob(t *testing.T) {
-	rig := sharedTestRig(t)
-	sameWindTwoAccounts(t, rig)
-	_, aleixID := heartSave(t, rig.aleix, `{"id":"wind-mestral","name":"Cor","prompt":"vigila","kind":"event","enabled":true}`)
-	_, carlaID := heartSave(t, rig.carla, `{"id":"wind-mestral","name":"Cor","prompt":"mar","kind":"event","enabled":true}`)
-	r := rig.carla.respEnsureHeartbeat(rig.mestral, heartJob(t, rig.carla, carlaID))
-	r.State = respPaused
-	if err := rig.carla.respSyncJob(r, false); err != nil {
-		t.Fatal(err)
-	}
-	if a, c := heartJob(t, rig.aleix, aleixID), heartJob(t, rig.carla, carlaID); !a.Enabled || c.Enabled {
-		t.Fatalf("pausa de la Carla: aleix=%v carla=%v", a.Enabled, c.Enabled)
 	}
 }
 

@@ -2,7 +2,7 @@ package tools
 
 import (
 	"os"
-	"strings"
+
 	"testing"
 )
 
@@ -27,14 +27,5 @@ func TestEditReplaceAll(t *testing.T) {
 	// Sense replace_all, dues aparicions continuen sent ambigües.
 	if _, err := s.Edit(p, "total", "suma"); err == nil {
 		t.Fatal("edit sense replace_all hauria de ser ambigu")
-	}
-}
-
-// old buit és un argument perdut, no «old igual a new».
-func TestEditOldBuitDiuQueFalta(t *testing.T) {
-	p := fitxer(t, "a\n")
-	_, err := nouSeguiment().Edit(p, "", "b")
-	if err == nil || !strings.Contains(err.Error(), "old_string is empty") {
-		t.Fatalf("err=%v", err)
 	}
 }

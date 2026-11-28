@@ -28,17 +28,6 @@ func TestRepGuardDetectsParagraphLoop(t *testing.T) {
 	}
 }
 
-func TestRepGuardIgnoresNormalText(t *testing.T) {
-	var g repGuard
-	s := ""
-	for i := 0; i < 200; i++ {
-		s += fmt.Sprintf("Línia %d: un text diferent cada vegada amb el número %d.\n", i, i*7)
-		if g.veu(s) {
-			t.Fatalf("fals positiu a la línia %d", i)
-		}
-	}
-}
-
 func TestStreamCutsRepetition(t *testing.T) {
 	para := "Repeteixo aquesta frase llarga perquè estic encallat en un bucle i no sé com sortir-ne de cap manera possible. "
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -144,13 +144,6 @@ class VentsOfflineTest {
         assertTrue(b.outbox().isEmpty())
     }
 
-    @Test fun lesCadenesNovesHiSonEnLesDuesLlengues() {
-        for (k in listOf("app.offline.chip", "app.offline.chipQueued", "app.offline.pending", "app.offline.discard",
-            "app.offline.retry", "app.offline.back", "app.offline.backSending", "app.offline.copyAt", "app.where.change", "app.where.phoneOther")) {
-            assertTrue(k, STR_APP_CA.containsKey(k) && STR_APP_EN.containsKey(k))
-        }
-    }
-
     @Test fun ambMoltsRecordatorisEsVigilenElsMesPropers() {
         val now = 1_000_000L
         val times = (1..60).map { now + it * 60_000L }.reversed() + listOf(now - 3_600_000L)

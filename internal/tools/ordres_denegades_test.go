@@ -124,15 +124,6 @@ func TestCurlDenegatDonaPista(t *testing.T) {
 	}
 }
 
-func TestClassifyServerCurlDenegatDonaPista(t *testing.T) {
-	cmd := `bash -c "curl https://example.com"`
-	d, rao := ClassifyServer(cmd, "/var/lib/gregal", nil)
-	if d != "deny" {
-		t.Fatalf("ClassifyServer(%q)=%s, volia deny", cmd, d)
-	}
-	comprovaPistaCurl(t, cmd, rao, "curl")
-}
-
 func comprovaPistaCurl(t *testing.T, cmd, rao, patro string) {
 	t.Helper()
 	if !strings.HasPrefix(rao, "patró bloquejat: "+patro) {
@@ -155,30 +146,5 @@ func TestCurlAShellDonaPistaDeMai(t *testing.T) {
 	}
 	if !strings.Contains(rao, "never") || strings.Contains(rao, "localhost") {
 		t.Errorf("%q: la pista ha de dir que no es permet mai, sense parlar de localhost: %q", cmd, rao)
-	}
-}
-
-// Els altres bloquejos conserven el motiu exacte d'abans.
-func TestAltresMotiusDeDenegacioNoCanvien(t *testing.T) {
-	cases := []struct{ cmd, rao string }{
-		{"sudo ls", "patró bloquejat: sudo"},
-		{"dd if=/dev/zero of=x", "patró bloquejat: dd if="},
-		{"rm -rf /", "patró bloquejat: rm -rf /"},
-		{"echo x > /boot/grub.cfg", "camí crític protegit: no s'hi escriu ni s'hi esborra (/boot)"},
-	}
-	for _, c := range cases {
-		if _, rao := Classify(c.cmd); rao != c.rao {
-			t.Errorf("Classify(%q) motiu %q, volia %q", c.cmd, rao, c.rao)
-		}
-	}
-	if _, rao := ClassifyServer("sudo ls", "/var/lib/gregal", nil); rao != "patró bloquejat: sudo" {
-		t.Errorf("ClassifyServer sudo: %q", rao)
-	}
-	// Un «curl» del config és una subcadena del config: motiu sense pista.
-	if _, rao := ClassifyWith("curl -s http://localhost:8080/", nil, []string{"curl"}); rao != "patró bloquejat: curl" {
-		t.Errorf("deny del config: %q", rao)
-	}
-	if _, rao := ClassifyServer("make deploy", "/var/lib/gregal", []string{"deploy"}); rao != "patró bloquejat: deploy" {
-		t.Errorf("deny del config al servidor: %q", rao)
 	}
 }

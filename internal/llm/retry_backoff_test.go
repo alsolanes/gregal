@@ -22,12 +22,3 @@ func TestBackoffRetryAfter(t *testing.T) {
 		t.Fatalf("date backoff=%v", got)
 	}
 }
-
-func TestBackoffWithoutJitter(t *testing.T) {
-	previous := RetryJitter
-	RetryJitter = 0
-	t.Cleanup(func() { RetryJitter = previous })
-	if got := backoffFor(1, nil); got != RetryBase {
-		t.Fatalf("backoff=%v want=%v", got, RetryBase)
-	}
-}

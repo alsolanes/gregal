@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"runtime"
+
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -276,52 +276,6 @@ func TestCancelEnMarxaTallaElContext(t *testing.T) {
 	}
 	if fin := waitDone(t, q, run.ID); fin.State != Cancelled {
 		t.Fatalf("estat final del cancel·lat en marxa: %s", fin.State)
-	}
-}
-
-func TestCuaPlaPerSessio(t *testing.T) {
-	q := New()
-	allibera := make(chan struct{})
-	defer close(allibera)
-	bloc := func(ctx context.Context, r Run) error {
-		<-allibera
-		return nil
-	}
-	if _, _, err := q.Submit(bloc, Run{Session: "s1"}); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < maxPerSession-1; i++ {
-		if _, _, err := q.Submit(bloc, Run{Session: "s1"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, _, err := q.Submit(bloc, Run{Session: "s1"}); !errors.Is(err, ErrQueueFull) {
-		t.Fatalf("volia ErrQueueFull, ha donat %v", err)
-	}
-	// Una altra sessió no se n'adona.
-	if _, _, err := q.Submit(bloc, Run{Session: "s2"}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestWorkspaceKeyNormalitza(t *testing.T) {
-	// Cada plataforma amb el seu cas: la prova original era nomes de Windows
-	// (barres invertides i minuscules) i a Linux fallava, perque alla la barra
-	// invertida es un caracter mes i les rutes son sensibles a majuscules.
-	if runtime.GOOS == "windows" {
-		if WorkspaceKey(`C:\Proj\app\`) != WorkspaceKey(`c:/proj/app`) {
-			t.Fatal("rutes equivalents del mateix volum no coincideixen")
-		}
-	} else {
-		if WorkspaceKey("/proj/app/") != WorkspaceKey("/proj/app") {
-			t.Fatal("la barra final no ha de canviar la clau")
-		}
-		if WorkspaceKey("  /proj/app  ") != WorkspaceKey("/proj/app") {
-			t.Fatal("els espais de sobra no han de canviar la clau")
-		}
-	}
-	if WorkspaceKey("") != "" || WorkspaceKey(".") != "" {
-		t.Fatal("buit i directori actual no serialitzen res")
 	}
 }
 

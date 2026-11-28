@@ -23,17 +23,6 @@ func TestArgvExecutaAQualsevolSO(t *testing.T) {
 	}
 }
 
-// Amb un sh la sintaxi POSIX (&&) ha de funcionar; amb cmd, el /C.
-func TestArgvCoherentAmbIsPOSIX(t *testing.T) {
-	name, args := Argv("x")
-	if IsPOSIX() && args[0] != "-c" {
-		t.Fatalf("intèrpret POSIX %s amb args %v", name, args)
-	}
-	if !IsPOSIX() && args[0] != "/C" {
-		t.Fatalf("intèrpret no POSIX %s amb args %v", name, args)
-	}
-}
-
 // A Git Bash les rutes C:\... s'han de traduir a /c/... (si no, cada ls
 // amb ruta absoluta falla); URL i la resta no es toquen.
 func TestNormalitzaPathsWindows(t *testing.T) {

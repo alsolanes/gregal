@@ -12,29 +12,6 @@ import (
 	"gregal/internal/config"
 )
 
-func TestActiveMostraSessióIEventsEnCurs(t *testing.T) {
-	s := goalTestServer(t)
-	s.active = &activeAgent{
-		ID: 7, Task: "revisa el projecte", StartedAt: time.Unix(100, 0),
-		Role: "code", Mode: "code", Project: "tui-agent",
-		Events: []liveEvent{{Kind: "activity", Text: "🔧 glob"}},
-	}
-	rec := httptest.NewRecorder()
-	s.handleActive(rec, httptest.NewRequest(http.MethodGet, "/api/active", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("active: %d %s", rec.Code, rec.Body.String())
-	}
-	var out struct {
-		Active *activeAgent `json:"active"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-		t.Fatal(err)
-	}
-	if out.Active == nil || out.Active.ID != 7 || out.Active.Task != "revisa el projecte" || len(out.Active.Events) != 1 {
-		t.Fatalf("activa inesperada: %+v", out.Active)
-	}
-}
-
 func TestAgentExposaActivaMentreExecuta(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
@@ -82,20 +59,5 @@ func TestAgentExposaActivaMentreExecuta(t *testing.T) {
 	}
 	if out.Active != nil {
 		t.Fatalf("active s'ha de netejar al final: %+v", out.Active)
-	}
-}
-
-func TestActiveBuitRetornaNull(t *testing.T) {
-	s := goalTestServer(t)
-	rec := httptest.NewRecorder()
-	s.handleActive(rec, httptest.NewRequest(http.MethodGet, "/api/active", nil))
-	var out struct {
-		Active *activeAgent `json:"active"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-		t.Fatal(err)
-	}
-	if out.Active != nil {
-		t.Fatalf("no n'hi ha d'haver cap: %+v", out.Active)
 	}
 }

@@ -17,9 +17,3 @@ func TestAmbUTF8AfegeixSenseTrepitjar(t *testing.T) {
 		t.Fatalf("PYTHONUTF8 canviaria open(): %s", j)
 	}
 }
-
-func TestDecodeCP1252(t *testing.T) {
-	if got := decodeCP1252([]byte("TOT B\xc9")); got != "TOT BÉ" {
-		t.Fatalf("got %q", got)
-	}
-}

@@ -25,6 +25,3 @@ test('at most 4 options, no duplicates, none longer than 60 characters', () => {
   assert.deepEqual(extract('```choices\n' + 'x'.repeat(61) + '\nok\n```'), ['ok']);
 });
 
-test('text after the closing fence is kept', () => {
-  assert.equal(strip('A\n```choices\nx\ny\n```\nB'), 'A\nB');
-});

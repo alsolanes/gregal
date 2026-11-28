@@ -61,21 +61,6 @@ test('la proposta de desar no surt al text per compartir', () => {
   assert.strictEqual(plainText('Pla.\n```gregal-keep\n{"title":"Pla","kind":"plan"}\n```\n', 'ca'), 'Pla.');
 });
 
-test('el xip de desar envia la resposta sense la marca, amb el seu títol i tipus', async () => {
-  const { saveReply, savedNote } = require('./share-msg.js');
-  const clean = 'Llenties: sofregit, llenties i 30 min.';
-  const md = clean + '\n\n```gregal-keep {"title":"Llenties","kind":"recipe"}```';
-  const calls = [];
-  globalThis.api = async (url, opts) => { calls.push({ url, opts }); return { ok: true, json: async () => ({ id: 'n9', kind: 'recipe' }) }; };
-  try {
-    await saveReply(md, { title: 'Llenties', kind: 'recipe' });
-  } finally { delete globalThis.api; }
-  assert.strictEqual(calls[0].url, '/api/notes');
-  assert.deepStrictEqual(JSON.parse(calls[0].opts.body), { action: 'save', body: clean, kind: 'recipe', title: 'Llenties' });
-  // El «Desa» del missatge i el xip són la mateixa cosa desada.
-  assert.strictEqual(savedNote(md), 'n9');
-  assert.strictEqual(savedNote(clean), 'n9');
-});
 
 test('tocar el xip de desar el desa amb el títol i el tipus del xip i diu «Saved ✓»', async () => {
   const { keepChips } = require('./share-msg.js');

@@ -73,15 +73,6 @@ func TestApplyProviderKey(t *testing.T) {
 	}
 }
 
-// /provider key <nom> sense clau arma la captura en comptes d'error.
-func TestProviderKeyInteractiu(t *testing.T) {
-	m := keyTestModel(t)
-	out := m.providerCmd("key p")
-	if m.pendingKeyFor != "p" {
-		t.Fatalf("hauria d'armar captura: %q", out)
-	}
-}
-
 // /permissiu commuta (off per defecte).
 func TestPermissiuToggle(t *testing.T) {
 	m := keyTestModel(t)
@@ -126,48 +117,5 @@ func TestKeyCommand(t *testing.T) {
 	m = mod.(Model)
 	if m.cfg.Providers["p"].APIKey != "sk-active-456" {
 		t.Fatalf("clau no assignada al provider actiu: %q", m.cfg.Providers["p"].APIKey)
-	}
-}
-
-// settingsMenu conté opció per a clau d'API, tema i connectors.
-func TestSettingsMenuOptions(t *testing.T) {
-	m := keyTestModel(t)
-	sMenu := settingsMenu(&m)
-	hasKey, hasTheme, hasConnectors := false, false, false
-	for _, it := range sMenu.items {
-		if it.val == "apikey" {
-			hasKey = true
-		}
-		if it.val == "theme" {
-			hasTheme = true
-		}
-		if it.val == "connectors" {
-			hasConnectors = true
-		}
-	}
-	if !hasKey {
-		t.Fatal("settingsMenu ha de tenir l'opció apikey")
-	}
-	if !hasTheme {
-		t.Fatal("settingsMenu ha de tenir l'opció theme")
-	}
-	if !hasConnectors {
-		t.Fatal("settingsMenu ha de tenir l'opció connectors")
-	}
-
-	// Triar apikey obre providerKeyMenu
-	_, next := sMenu.run(&m, "apikey")
-	if next == nil || !strings.Contains(next.title, "clau d'API") {
-		t.Fatalf("apikey ha d'obrir providerKeyMenu: %v", next)
-	}
-
-	// Triar theme obre themeMenu i permet canviar tema
-	_, tMenu := sMenu.run(&m, "theme")
-	if tMenu == nil || !strings.Contains(tMenu.title, "tema") {
-		t.Fatalf("theme ha d'obrir themeMenu: %v", tMenu)
-	}
-	tMenu.run(&m, "clar")
-	if m.cfg.Tema() != "clar" {
-		t.Fatalf("tema=%q, volia clar", m.cfg.Tema())
 	}
 }

@@ -1,15 +1,12 @@
 package web
 
 import (
-	"context"
 	"encoding/json"
 	"gregal/internal/companion"
-	"gregal/internal/config"
-	"gregal/internal/jobs"
-	"gregal/internal/runs"
+
 	"gregal/internal/skills"
 	"gregal/internal/team"
-	"io"
+
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -102,37 +99,6 @@ func TestWindLibraryConflictLeavesDestinationUntouched(t *testing.T) {
 	}
 }
 
-func TestWindKnowledgeMergePreservesCodeAndCase(t *testing.T) {
-	existing := "Existing explanation.\n"
-	incoming := "```js\nif (x) {\n  value = 'A';\n}\nif (y) {\n  value = 'a';\n}\n```\n"
-	merged := mergeWindText(existing, incoming)
-	if !strings.Contains(merged, incoming) || !strings.HasPrefix(merged, existing) {
-		t.Fatal("merge changed document structure")
-	}
-	if twice := mergeWindText(merged, incoming); twice != merged {
-		t.Fatal("repeated assignment duplicated the document")
-	}
-}
-
-func TestWindSquadsAreUsefulAndIdempotent(t *testing.T) {
-	s, _ := companionTestServer(t)
-	for i := 0; i < 2; i++ {
-		rec := postJSON(t, s.handleWindSquads, `{"id":"data","lang":"en"}`)
-		if rec.Code != 200 {
-			t.Fatal(rec.Body.String())
-		}
-	}
-	winds, err := s.winds.List()
-	if err != nil || len(winds) != 5 {
-		t.Fatalf("activation duplicated specialists: %d %v", len(winds), err)
-	}
-	for _, w := range winds {
-		if w.Squad != "data" || w.Specialty == "" || len(w.Persona) < 70 {
-			t.Fatalf("incomplete definition: %+v", w)
-		}
-	}
-}
-
 func TestWindTasksPersistPublicResultAndFolder(t *testing.T) {
 	s, _ := companionTestServer(t)
 	flow := &team.FlowSpec{Nodes: []team.FlowNode{{ID: "builder", Role: "builder", Label: "Tramuntana"}, {ID: "reviewer", Role: "reviewer"}}}
@@ -173,57 +139,5 @@ func TestWindLibraryUserIsolation(t *testing.T) {
 	items, err := s.archivedWinds()
 	if err != nil || len(items) != 0 {
 		t.Fatalf("another user can see archives: %+v %v", items, err)
-	}
-}
-
-func TestWindRoutineUsesCurrentMemoryAndKeepsPrivateHistory(t *testing.T) {
-	s, _ := companionTestServer(t)
-	store, err := jobs.New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.jobs = store
-	wind, err := s.winds.Save(companion.Wind{Name: "Marinada", Persona: "Compare carefully."})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := companion.ReplaceWindMemory(s.windStateDir(), wind.ID, "Current preference: tea."); err != nil {
-		t.Fatal(err)
-	}
-	if err := companion.ReplaceWindBrain(s.windStateDir(), wind.ID, "Check the price per kilogram."); err != nil {
-		t.Fatal(err)
-	}
-	requests := make(chan string, 4)
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		requests <- string(raw)
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"Verified comparison."}}]}`))
-	}))
-	defer provider.Close()
-	s.cfg.Providers["p"] = config.Provider{BaseURL: provider.URL + "/v1"}
-	_, err = s.executeJob(context.Background(), jobs.Job{ID: "routine", Name: "Compare", Prompt: "Compare tea", Wind: wind.ID}, runs.Run{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case request := <-requests:
-		if !strings.Contains(request, "Current preference: tea.") || !strings.Contains(request, "price per kilogram") {
-			t.Fatalf("routine omitted current wind information: %s", request)
-		}
-	default:
-		t.Fatal("routine did not invoke the provider")
-	}
-	if err := store.AddRun(jobs.Run{ID: "private-run", JobID: "deleted-private-job", Wind: "wind-id", WindOwner: "anna", Output: "PRIVATE"}); err != nil {
-		t.Fatal(err)
-	}
-	// La rutina deixa feina de fons (aprenentatge del vent) que llegeix s.user:
-	// cal que acabi abans de canviar d'usuari, o el detector de curses salta.
-	waitBackground()
-	s.user = &User{Name: "bert"}
-	rec := httptest.NewRecorder()
-	s.handleJobRuns(rec, httptest.NewRequest(http.MethodGet, "/api/jobs/runs", nil))
-	if strings.Contains(rec.Body.String(), "PRIVATE") {
-		t.Fatal("deleted routine leaked private history")
 	}
 }

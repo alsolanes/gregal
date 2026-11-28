@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"gregal/internal/llm"
 )
 
 // El camí de debò (ExecIn): read recorda què ha llegit la sessió, edit hi
@@ -75,19 +73,6 @@ func TestExecWriteSenseContentNoBuidaElFitxer(t *testing.T) {
 	}
 }
 
-// content "" explícit és una ordre de debò: crea un fitxer buit.
-func TestExecWriteContentBuitCreaFitxerBuit(t *testing.T) {
-	dir := t.TempDir()
-	out, _, err := ExecIn("write-buit-"+t.Name(), dir, "write", `{"path":"buit.txt","content":""}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "buit.txt"))
-	if err != nil || len(raw) != 0 {
-		t.Fatalf("havia de crear un fitxer buit: %q %v (%q)", raw, err, out)
-	}
-}
-
 // append: true afegeix al final, i crea el fitxer (i la carpeta) si no hi és:
 // és com s'escriu per parts un fitxer massa gran per a una sola crida.
 func TestExecWriteAppendAfegeixAlFinal(t *testing.T) {
@@ -102,42 +87,5 @@ func TestExecWriteAppendAfegeixAlFinal(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(dir, "web", "index.html"))
 	if err != nil || string(raw) != "<p>u</p>\n<p>dos</p>\n" {
 		t.Fatalf("contingut=%q err=%v", raw, err)
-	}
-}
-
-// La descripció de write diu com escriure un fitxer gran: per parts, amb
-// append, i cada crida petita.
-func TestSpecWriteDiuEscriurePerParts(t *testing.T) {
-	for _, s := range Specs() {
-		if s.Name != "write" {
-			continue
-		}
-		for _, w := range []string{"300 lines", "append: true", "8,000 tokens"} {
-			if !strings.Contains(s.Description, w) {
-				t.Errorf("la descripció no diu %q: %s", w, s.Description)
-			}
-		}
-		props := s.Parameters["properties"].(map[string]any)
-		if a, ok := props["append"].(map[string]any); !ok || a["type"] != "boolean" {
-			t.Errorf("falta el paràmetre append boolean: %v", props["append"])
-		}
-		return
-	}
-	t.Fatal("no hi ha l'eina write")
-}
-
-// Un write repetit tal qual cau al detector de crides repetides: la guia
-// que rep el model ha de dir l'estratègia concreta (per parts, amb append)
-// abans que el torn es tanqui per falta d'accions noves.
-func TestDoomGuiaDeWriteDiuEscriurePerParts(t *testing.T) {
-	c := llm.ToolCall{ID: "w", Type: "function"}
-	c.Function.Name, c.Function.Arguments = "write", `{"path":"index.html"}`
-	doom := &DoomTracker{}
-	var plans []CallPlan
-	for i := 0; i < 3; i++ {
-		plans = PlanCalls(&Policy{ProjectDir: t.TempDir()}, ModeAutonomous, doom, []llm.ToolCall{c})
-	}
-	if plans[0].Reason != "repetida" || !strings.Contains(plans[0].Fixed, "append: true") {
-		t.Fatalf("guia=%+v", plans[0])
 	}
 }

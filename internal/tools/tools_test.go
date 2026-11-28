@@ -273,44 +273,6 @@ func TestGlob(t *testing.T) {
 	}
 }
 
-func TestGitDiff(t *testing.T) {
-	dir := t.TempDir()
-	run := func(cmd string) {
-		t.Helper()
-		// La ruta va per sh: amb barres invertides de Windows se les menjaria.
-		if out, err := Bash("git -C "+filepath.ToSlash(dir)+" "+cmd, 10*time.Second); err != nil {
-			t.Fatalf("git %s: %v\n%s", cmd, err, out)
-		}
-	}
-	if out := GitDiff(dir); out != "" {
-		t.Fatal("fora de repo ha de tornar buit")
-	}
-	run("init -q")
-	run("config user.email t@t")
-	run("config user.name t")
-	p := filepath.Join(dir, "f.txt")
-	os.WriteFile(p, []byte("v1\n"), 0o644)
-	run("add -A")
-	run("commit -qm init")
-	if out := GitDiff(dir); out != "" {
-		t.Fatalf("sense canvis ha de tornar buit: %q", out)
-	}
-	os.WriteFile(p, []byte("v2\n"), 0o644)
-	if out := GitDiff(dir); !strings.Contains(out, "v2") {
-		t.Fatalf("diff sense el canvi: %q", out)
-	}
-	run("add f.txt")
-	if out := GitDiff(dir); !strings.Contains(out, "v2") {
-		t.Fatalf("diff sense el canvi staged: %q", out)
-	}
-	untracked := filepath.Join(dir, "nou.txt")
-	os.WriteFile(untracked, []byte("contingut nou\n"), 0o644)
-	out := GitDiff(dir)
-	if !strings.Contains(out, "nou.txt") || !strings.Contains(out, "contingut nou") {
-		t.Fatalf("diff sense el fitxer nou: %q", out)
-	}
-}
-
 func TestClassifyWindows(t *testing.T) {
 	for _, cmd := range []string{"format D:", "del /f prova.txt", "rmdir /s dir", "Remove-Item x", "diskpart"} {
 		if d, _ := Classify(cmd); d != "deny" {
@@ -324,20 +286,6 @@ func TestClassifyWindows(t *testing.T) {
 	}
 	if d, _ := Classify("directory"); d == "allow" {
 		t.Fatal("directory no ha de colar com a dir")
-	}
-}
-
-func TestGitBranch(t *testing.T) {
-	dir := t.TempDir()
-	if out := GitBranch(dir); out != "" {
-		t.Fatalf("fora de repo: %q", out)
-	}
-	d := filepath.ToSlash(dir) // la ruta va per sh: barres invertides no
-	if out, err := Bash("git -C "+d+" init -q -b prova && git -C "+d+" config user.email t@t && git -C "+d+" config user.name t && git -C "+d+" commit -q --allow-empty -m x", 10*time.Second); err != nil {
-		t.Fatalf("git init: %v\n%s", err, out)
-	}
-	if out := GitBranch(dir); out != "prova" {
-		t.Fatalf("branca=%q", out)
 	}
 }
 

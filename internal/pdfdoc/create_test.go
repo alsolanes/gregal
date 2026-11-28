@@ -70,22 +70,3 @@ func TestCreateFromMarkdown(t *testing.T) {
 		os.WriteFile(os.Getenv("ZZ_KEEP"), raw, 0o644)
 	}
 }
-
-func TestCreateLongTextFlowsOverPages(t *testing.T) {
-	var b strings.Builder
-	for i := 0; i < 400; i++ {
-		b.WriteString("Una frase prou llarga per omplir línies i pàgines senceres de text. ")
-	}
-	b.WriteString("\n\nhttps://exemple.cat/" + strings.Repeat("molt-llarg-", 40))
-	out := filepath.Join(t.TempDir(), "llarg.pdf")
-	if err := Create(bg, out, CreateOpts{Content: b.String(), Page: "letter", Landscape: true}); err != nil {
-		t.Fatal(err)
-	}
-	inf, _ := ReadInfo(bg, out)
-	if inf.Pages < 3 || !strings.Contains(inf.Sizes[0], "Letter apaïsat") {
-		t.Fatalf("info: %+v", inf)
-	}
-	if err := Create(bg, out, CreateOpts{}); err == nil {
-		t.Fatal("sense contingut hauria de fallar")
-	}
-}

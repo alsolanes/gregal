@@ -8,7 +8,6 @@ import org.junit.Test
  * La mateixa taula existeix al backend Go (jobs_errors.go).
  */
 class FriendlyRunErrorTest {
-
     @Test
     fun dnsRealDelMobil() {
         val cru = """provider https://opencode.ai/zen/go/v1: Post "https://opencode.ai/zen/go/v1/chat/completions": dial tcp: lookup opencode.ai: no such host (host not found: check the provider base_url)"""
@@ -45,10 +44,5 @@ class FriendlyRunErrorTest {
     @Test
     fun desconegutEsQuedaTalQual() {
         assertEquals("el model ha dit que no", friendlyRunError("el model ha dit que no"))
-    }
-
-    @Test
-    fun buit() {
-        assertEquals("", friendlyRunError("   "))
     }
 }

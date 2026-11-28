@@ -44,11 +44,13 @@ class FolkTourTest {
                 MaterialTheme(colorScheme = DarkPal.scheme()) { PairingScreen(vm, prefs) }
             }
         }
-        ui.onNodeWithTag("folk-intro").assertExists()
+        ui.onNodeWithTag("folk-welcome").assertExists()
         ui.onNodeWithTag("folk-tour").assertExists()
+        ui.onNodeWithTag("folk-tour-next").assertIsDisplayed()
         ui.onNodeWithTag("folk-tour-skip").performClick()
         ui.waitForIdle()
         ui.onNodeWithTag("folk-tour").assertDoesNotExist()
+        ui.onNodeWithTag("folk-intro").assertExists()
         ui.onNodeWithText(tr(vm.idioma.value, "app.pair.say.hello")).assertExists()
     }
 }

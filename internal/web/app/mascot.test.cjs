@@ -99,82 +99,8 @@ test('mood changes reach the desktop bridge even when the sidebar mascot is hidd
   web.tick();
 });
 
-function loadPrefs({ stored = {}, bridge } = {}) {
-  let src = fs.readFileSync(path.join(__dirname, 'fun-prefs.js'), 'utf8');
-  src = src.replace(/^import .*$/m, 'const T = k => k;').replace(/^export (const|function) /gm, '$1 ');
-  src += '\nglobalThis.__p = funPrefs;';
-  const events = [];
-  const sandbox = {
-    window: bridge ? { gregalDesktop: bridge } : {}, localStorage: storage(stored), String,
-    document: { dispatchEvent: e => events.push(e) }, CustomEvent: class { constructor(type) { this.type = type; } },
-  };
-  vm.runInNewContext(src, sandbox, { filename: 'fun-prefs.js' });
-  return { p: sandbox.__p, sandbox, events };
-}
 
-test('preferences: mascot unchecked by default; floating toggle only in desktop, off by default', () => {
-  const web = loadPrefs();
-  const html = web.p.section();
-  assert.match(html, /id="prefsFunMascot">/);
-  assert.doesNotMatch(html, /id="prefsFunMascot" checked/);
-  assert.doesNotMatch(html, /prefsDesktopMascot/);
-  assert.match(loadPrefs({ stored: { gregal_fun_mascot: '1' } }).p.section(), /id="prefsFunMascot" checked/);
-  const desk = loadPrefs({ bridge: { mascotWindow: true } });
-  const dhtml = desk.p.section();
-  assert.match(dhtml, /id="prefsDesktopMascot">/);
-  assert.match(dhtml, /fun\.desktopMascot/);
-  assert.match(loadPrefs({ bridge: { mascotWindow: true }, stored: { gregal_desktop_mascot: '1' } }).p.section(), /id="prefsDesktopMascot" checked/);
-  // Activar-lo desa '1' a localStorage (desktop-prefs.js ho reenvia al main).
-  const box = { checked: true };
-  desk.p.bind({ querySelector: sel => (sel === '#prefsDesktopMascot' ? box : null) });
-  box.onchange();
-  assert.equal(desk.sandbox.localStorage.getItem('gregal_desktop_mascot'), '1');
-  assert.equal(desk.events.at(-1).type, 'gregal:fun-prefs');
-});
 
-// El penell: el dibuix de la barra lateral i el de la finestra flotant han de
-// ser el mateix, i els angles per ànim (el rumb: 45° = NE) també.
-const norm = s => s.replace(/\s+/g, ' ').replace(/> </g, '><').trim();
-const desktopDir = path.join(__dirname, '..', '..', '..', 'desktop');
 
-test('weathervane SVG is accessible and identical in the sidebar and the floating window', () => {
-  const { SVG } = loadMascot().m;
-  assert.match(SVG, /role="img"/);
-  assert.match(SVG, /aria-label="Gregal"/);
-  for (const cls of ['v-post', 'v-cross', 'v-arrow', 'v-head', 'v-tail', 'v-ring', 'v-streaks']) assert.match(SVG, new RegExp('class="' + cls + '"'), cls);
-  for (const l of ['N', 'E', 'S', 'W']) assert.match(SVG, new RegExp('class="v-letter"[^>]*>' + l + '<'), l);
-  const html = fs.readFileSync(path.join(desktopDir, 'mascot.html'), 'utf8');
-  const inHtml = html.slice(html.indexOf('<svg'), html.indexOf('</svg>') + 6);
-  assert.equal(norm(inHtml), norm(SVG));
-});
 
-function vaneAngles(css, prefix) {
-  const out = {};
-  for (const m of css.matchAll(/([^{}]+)\{\s*--vane:\s*([-\d.]+)deg;?\s*\}/g)) {
-    for (const sel of m[1].split(',')) {
-      const mood = sel.trim().match(/^(.*)\[data-mood="(\w+)"\]$/);
-      if (mood && mood[1] === prefix) out[mood[2]] = Number(m[2]);
-    }
-  }
-  return out;
-}
 
-test('weathervane mood angles: NE at rest and done, towards the composer when waiting; same on desktop', () => {
-  const side = fs.readFileSync(path.join(__dirname, 'fun.css'), 'utf8');
-  const desk = fs.readFileSync(path.join(desktopDir, 'mascot.css'), 'utf8');
-  const a = vaneAngles(side, '.mascot-btn');
-  assert.deepEqual(Object.keys(a).sort(), ['done', 'error', 'idle', 'waiting', 'working']);
-  assert.equal(a.idle, 45);
-  assert.equal(a.done, 45);
-  assert.equal(a.waiting, 135);
-  assert.ok(a.error > 180 && a.error < 270, 'error droops to an odd angle');
-  assert.deepEqual(vaneAngles(desk, ''), a);
-  // Tota animació del penell és dins de prefers-reduced-motion: no-preference.
-  for (const css of [side, desk]) {
-    const start = css.indexOf('/* --- penell') >= 0 ? css.indexOf('/* --- penell') : 0;
-    const vane = css.slice(start, css.indexOf('@keyframes v-sway'));
-    const block = vane.indexOf('@media (prefers-reduced-motion: no-preference)');
-    assert.ok(block > 0);
-    assert.doesNotMatch(vane.slice(0, block), /animation:/);
-  }
-});

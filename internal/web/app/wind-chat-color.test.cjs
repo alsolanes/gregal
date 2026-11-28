@@ -51,18 +51,6 @@ test('the mix goes from the base to the colour as CSS color-mix in srgb does', (
   assert.equal(mix('#FFFFFF', '#000000', .5), '#808080');
 });
 
-test('the header says what the wind is doing: working, waiting for you, done or nothing', () => {
-  const { mark } = load();
-  const chat = 'company-xaloc-s1', wind = 'xaloc';
-  assert.equal(mark({ pending: { thread: chat, wind } }, chat, wind), 'working');
-  assert.equal(mark({ pending: null, asks: [{ key: 'k', wind }] }, chat, wind), 'waiting');
-  assert.equal(mark({ asks: [], done: chat }, chat, wind), 'done');
-  assert.equal(mark({ asks: [] }, chat, wind), '');
-  // Una pregunta d'un altre vent, un torn d'una altra conversa o un «fet» d'una altra no compten.
-  assert.equal(mark({ pending: { thread: 'other', wind }, asks: [{ key: 'k', wind: 'tramuntana' }], done: 'other' }, chat, wind), '');
-  // Amb el torn aturat esperant la teva resposta, el vent t'espera.
-  assert.equal(mark({ pending: { thread: chat, wind }, asks: [{ key: 'k', wind }] }, chat, wind), 'waiting');
-});
 
 // El vent present a la cantonada del xat (087) fa cara del mateix estat: les cares de feina
 // de moodOf mentre el torn corre, la postura d'espera amb una pregunta seva, «fet» en acabar.

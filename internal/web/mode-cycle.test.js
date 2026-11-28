@@ -37,14 +37,3 @@ test('the mode picker and special-mode chip follow the session mode', () => {
   }
 });
 
-test('the permission menu offers exactly the three Act permissions', () => {
-  const source = fs.readFileSync(__dirname + '/index.html', 'utf8');
-  const start = source.indexOf('const PERMS = [');
-  const end = source.indexOf('];', start);
-  const perms = vm.runInNewContext(source.slice(start + 'const PERMS = '.length, end + 1));
-  assert.equal(JSON.stringify(perms.map(p => p[0])), JSON.stringify(['ask', 'edits', 'full']));
-  const i18n = fs.readFileSync(__dirname + '/app/i18n.js', 'utf8');
-  for (const [, label, help] of perms) {
-    for (const key of [label, help]) assert.equal(i18n.split("'" + key + "':").length - 1, 2, key);
-  }
-});

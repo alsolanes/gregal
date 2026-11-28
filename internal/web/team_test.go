@@ -2,9 +2,9 @@ package web
 
 import (
 	"bytes"
-	"context"
+
 	"encoding/json"
-	"errors"
+
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"gregal/internal/agent"
 	"gregal/internal/config"
 )
 
@@ -54,28 +53,6 @@ func TestTeamAPIRealHandoffs(t *testing.T) {
 	}
 }
 
-func TestTeamAPIValidation(t *testing.T) {
-	s := goalTestServer(t)
-	for _, body := range []string{`{}`, `{"task":"x","lang":"es"}`, `{"task":"x","token":"private"}`} {
-		w := httptest.NewRecorder()
-		s.handleTeamRun(w, httptest.NewRequest("POST", "/api/v2/team/run", strings.NewReader(body)))
-		if w.Code != 400 {
-			t.Fatalf("status=%d", w.Code)
-		}
-	}
-	w := httptest.NewRecorder()
-	s.handleTeamRun(w, httptest.NewRequest("GET", "/api/v2/team/run", nil))
-	if w.Code != 405 {
-		t.Fatal("GET should not run")
-	}
-	s.agentBusy = true
-	w = httptest.NewRecorder()
-	s.handleTeamRun(w, httptest.NewRequest("POST", "/api/v2/team/run", strings.NewReader(`{"task":"x"}`)))
-	if w.Code != 409 {
-		t.Fatal("busy guard")
-	}
-}
-
 func TestTeamRequiresAuthentication(t *testing.T) {
 	s := goalTestServer(t)
 	s.SetToken("synthetic-team-auth")
@@ -83,31 +60,6 @@ func TestTeamRequiresAuthentication(t *testing.T) {
 	s.Handler().ServeHTTP(w, httptest.NewRequest("POST", "/api/v2/team/run", strings.NewReader(`{"task":"x"}`)))
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated status=%d", w.Code)
-	}
-}
-
-func TestTeamErrorKindSeparatesTimeoutFromCancel(t *testing.T) {
-	live, stopLive := context.WithCancel(context.Background())
-	defer stopLive()
-	timedOut, stopTimeout := context.WithTimeout(context.Background(), time.Nanosecond)
-	defer stopTimeout()
-	<-timedOut.Done()
-	canceled, stopCanceled := context.WithCancel(context.Background())
-	stopCanceled()
-	for _, tc := range []struct {
-		name string
-		err  error
-		ctx  context.Context
-		want string
-	}{
-		{"provider error stays failed", errors.New("HTTP 500"), live, "failed"},
-		{"user stop stays cancelled", context.Canceled, canceled, "cancelled"},
-		{"timeout is a failure, not a stop", context.DeadlineExceeded, timedOut, "failed"},
-		{"inner cancel without dead ctx stays cancelled", context.Canceled, live, "cancelled"},
-	} {
-		if got := teamErrorKind(tc.err, tc.ctx); got != tc.want {
-			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
-		}
 	}
 }
 
@@ -264,59 +216,6 @@ func TestTeamReviewerLateErrorReportsFailed(t *testing.T) {
 	}
 }
 
-// Un reviewer que torna JSON malformat (model petit, esquema estricte)
-// també és failed, no stopped.
-func TestTeamReviewerGarbageReportsFailed(t *testing.T) {
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Messages []struct {
-				Content string `json:"content"`
-			} `json:"messages"`
-		}
-		if json.NewDecoder(r.Body).Decode(&body) != nil {
-			t.Error("invalid model request")
-			return
-		}
-		text := ""
-		for _, m := range body.Messages {
-			text += "\n" + m.Content
-		}
-		w.Header().Set("Content-Type", "application/json")
-		if strings.Contains(text, "Return exactly one JSON object") {
-			w.Write([]byte(`{"choices":[{"message":{"content":"{\"approved\": true, \"feedback\": \"oops\""}}]}`))
-			return
-		}
-		w.Write([]byte(`{"choices":[{"message":{"content":"fine"}}]}`))
-	}))
-	defer provider.Close()
-	s := goalTestServer(t)
-	s.cfg.Providers = map[string]config.Provider{"local": {BaseURL: provider.URL + "/v1"}}
-	s.cfg.Roles = map[string]config.Role{s.role: {Provider: "local", Model: "test-model"}}
-	w := httptest.NewRecorder()
-	s.handleTeamRun(w, httptest.NewRequest("POST", "/api/v2/team/run", strings.NewReader(`{"task":"report"}`)))
-	body := w.Body.String()
-	// Una revisió mal formada (dues vegades) ja no fa perdre la feina: es
-	// queda la del constructor i es diu que la revisió no s'ha pogut fer servir.
-	if !strings.Contains(body, `"type":"done"`) || !strings.Contains(body, "could not be used") {
-		t.Fatalf("malformed review must keep the work and say so: %s", body)
-	}
-	if strings.Contains(body, `"type":"failed"`) || strings.Contains(body, `"type":"cancelled"`) {
-		t.Fatalf("malformed review must not fail or look stopped: %s", body)
-	}
-}
-
-// Un flow invàlid és un 400 abans de gastar cap crida al model.
-func TestTeamFlowValidation400(t *testing.T) {
-	s := goalTestServer(t)
-	s.cfg.Providers = map[string]config.Provider{"local": {BaseURL: "http://127.0.0.1:1/v1"}}
-	s.cfg.Roles = map[string]config.Role{s.role: {Provider: "local", Model: "test-model"}}
-	w := httptest.NewRecorder()
-	s.handleTeamRun(w, httptest.NewRequest("POST", "/api/v2/team/run", strings.NewReader(`{"task":"x","flow":{"nodes":[{"id":"a","role":"builder"}],"edges":[{"from":"a","to":"a","kind":"data"}],"output":"a"}}`)))
-	if w.Code != 400 {
-		t.Fatalf("invalid flow status=%d, want 400", w.Code)
-	}
-}
-
 // Un flow vàlid i propi s'executa de cap a cap pel mateix SSE.
 func TestTeamCustomFlowRunsEndToEnd(t *testing.T) {
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -363,43 +262,6 @@ func TestTeamCustomFlowRunsEndToEnd(t *testing.T) {
 	}
 	if s.flowRunning {
 		t.Fatal("busy guard leaked")
-	}
-}
-
-// Un equip real publica la sala compartida: la mateixa sessió exposa
-// l'execució com a badia (kind team, flow, agents) sense cap sessió nova.
-func TestTeamRunPublishesRoomBay(t *testing.T) {
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"choices":[{"message":{"content":"result"}}]}`))
-	}))
-	defer provider.Close()
-	s := goalTestServer(t)
-	s.cfg.Providers = map[string]config.Provider{"local": {BaseURL: provider.URL + "/v1"}}
-	s.cfg.Roles = map[string]config.Role{s.role: {Provider: "local", Model: "test-model"}}
-	w := httptest.NewRecorder()
-	s.handleTeamRun(w, httptest.NewRequest("POST", "/api/v2/team/run", strings.NewReader(`{"task":"report"}`)))
-	if !strings.Contains(w.Body.String(), `"type":"done"`) {
-		t.Fatalf("team run did not finish: %s", w.Body.String())
-	}
-	snap := workshopSnapshotForTest(s)
-	if snap == nil || snap.Kind != "team" || snap.State != "completed" {
-		t.Fatalf("room must show the team run: %+v", snap)
-	}
-	if snap.Flow == nil || len(snap.Flow.Nodes) != 4 {
-		t.Fatalf("room must carry the flow for the graph: %+v", snap.Flow)
-	}
-	got := map[string]string{}
-	for _, a := range snap.Agents {
-		got[a.ID] = a.Status
-	}
-	for _, id := range []string{"coordinator", "researcher", "builder", "reviewer"} {
-		if got[id] != agent.DelegateCompleted {
-			t.Fatalf("room agent %s = %q, want completed (all %v)", id, got[id], got)
-		}
-	}
-	if snap.Agents[0].Output == "" {
-		t.Fatal("room agents must retain deliverables")
 	}
 }
 

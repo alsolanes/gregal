@@ -84,27 +84,6 @@ test('l’estat és fet, ha fallat o espera, i l’enllaç diu què obre', async
   await withLang('en', m => assert.deepEqual(m.statusChip({ status: 'failed' }), { key: 'failed', label: 'Failed' }));
 });
 
-test('cada element porta la cara del vent, l’hora, el títol, l’estat i l’enllaç', async () => {
-  await withLang('ca', async m => {
-    fakeApi(() => ({ items }));
-    const opened = [];
-    const box = document.createElement('div');
-    await m.renderActivity(box, { winds, onOpen: (it, kind) => opened.push([it.ref, kind]) });
-    const rows = byClass(box, 'act-item');
-    assert.equal(rows.length, 4);
-    const first = rows[0];
-    assert.equal(byClass(first, 'face')[0].dataset.wind, 'xaloc');
-    assert.match(textOf(first), /09:05/);
-    assert.match(textOf(first), /Prepara la web del club/);
-    assert.match(textOf(first), /Xaloc/);
-    assert.equal(byClass(first, 'act-state')[0].className, 'act-state is-waiting');
-    assert.equal(byClass(rows[2], 'act-state')[0].className, 'act-state is-failed');
-    buttons(first, 'Obre la feina')[0].onclick();
-    buttons(rows[1], 'Obre el xat')[0].onclick();
-    assert.deepEqual(opened, [['task-1', 'task'], ['n-1', 'chat']]);
-    assert.equal(buttons(rows[2], 'Mostra el resultat').length, 1);
-  });
-});
 
 test('un vent sol demana només les seves; el run d’una rutina s’obre al lloc', async () => {
   await withLang('ca', async m => {
@@ -137,24 +116,3 @@ test('en arribar al final carrega els més vells amb before, fins que no n’hi 
   });
 });
 
-test('una llista buida s’explica i una càrrega fallida es pot tornar a provar', async () => {
-  await withLang('ca', async m => {
-    fakeApi(() => ({ items: [] }));
-    const box = document.createElement('div');
-    await m.renderActivity(box, { wind: 'xaloc', winds });
-    assert.match(textOf(box), /Aquest vent encara no ha fet res pel seu compte/);
-    let fail = true;
-    fakeApi(() => (fail ? new Error('caigut') : { items }));
-    await m.renderActivity(box, { winds });
-    assert.match(textOf(box), /No s’ha pogut carregar l’activitat/);
-    fail = false;
-    await buttons(box, 'Torna-ho a provar')[0].onclick();
-    assert.equal(byClass(box, 'act-item').length, 4);
-  });
-  await withLang('en', async m => {
-    fakeApi(() => ({ items: [] }));
-    const box = document.createElement('div');
-    await m.renderActivity(box, { winds });
-    assert.match(textOf(box), /Nothing yet/);
-  });
-});

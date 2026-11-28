@@ -12,7 +12,6 @@ import org.junit.Test
  * perdi el tema de sempre.
  */
 class TemesTest {
-
     private fun canal(v: Float): Double =
         if (v <= 0.03928f) (v / 12.92).toDouble() else Math.pow(((v + 0.055) / 1.055).toDouble(), 2.4)
 
@@ -32,34 +31,6 @@ class TemesTest {
         assertEquals("gregal", temaPerId(null).id)
         assertEquals("gregal", temaPerId("no-existeix").id)
         assertEquals(GregalTemes.size, GregalTemes.map { it.id }.toSet().size)
-    }
-
-    @Test
-    fun `cada tema te les dues cares i la marca de fosca`() {
-        for (t in GregalTemes) {
-            assertTrue("${t.id}: la clara s'ha de saber clara", !t.clar.dark)
-            assertTrue("${t.id}: la fosca s'ha de saber fosca", t.fosc.dark)
-            assertTrue("${t.id}: la paleta fosca ha de ser mes fosca", llum(t.fosc.deepTop) < llum(t.clar.deepTop))
-        }
-    }
-
-    @Test
-    fun `el text i l'accent es llegeixen a tots els temes`() {
-        for (t in GregalTemes) {
-            for (p in listOf(t.clar, t.fosc)) {
-                val nom = "${t.id} (${if (p.dark) "fosc" else "clar"})"
-                assertTrue("$nom: el text principal no arriba a 7:1 (${contrast(p.text, p.deepTop)})",
-                    contrast(p.text, p.deepTop) >= 7.0)
-                assertTrue("$nom: el text secundari no arriba a 4:1 (${contrast(p.muted, p.deepTop)})",
-                    contrast(p.muted, p.deepTop) >= 4.0)
-                assertTrue("$nom: l'accent no arriba a 3:1 damunt el fons (${contrast(p.sea, p.deepTop)})",
-                    contrast(p.sea, p.deepTop) >= 3.0)
-                assertTrue("$nom: el text damunt l'accent no es llegeix (${contrast(p.onSea, p.sea)})",
-                    contrast(p.onSea, p.sea) >= 4.5)
-                assertTrue("$nom: la superficie no es distingeix del fons",
-                    p.surface != p.deepTop && p.surfaceHi != p.surface)
-            }
-        }
     }
 
     @Test

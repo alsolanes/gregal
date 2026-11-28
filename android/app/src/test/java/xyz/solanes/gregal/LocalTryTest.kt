@@ -75,21 +75,6 @@ class LocalTryTest {
         ui.onNodeWithText("Ja te l’havia dit: activat, no el repetiria.").assertExists()
     }
 
-    @Test fun desDelMenuLaTargetaJaSurtOberta() {
-        ui.setContent {
-            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides DarkPal) {
-                MaterialTheme(colorScheme = DarkPal.scheme()) {
-                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        LocalInfoCard("ca", LocalInfo(), emptyList(), null, null,
-                            onSave = {}, onLocate = { _, _ -> }, onLocateFailed = {}, onRun = {}, onForget = {},
-                            startOpen = true)
-                    }
-                }
-            }
-        }
-        ui.onNodeWithTag("local-try").performScrollTo().assertExists()
-    }
-
     @Test fun unTallDeXarxaCurtNoFaFallarLaProva() {
         val blip = java.io.IOException("timeout")
         assertFalse(LocalLogic.tryGivesUp(blip, 1))

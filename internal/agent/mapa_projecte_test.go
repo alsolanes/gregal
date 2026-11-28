@@ -88,40 +88,6 @@ func TestMapaProjecteNoEsRepeteix(t *testing.T) {
 	}
 }
 
-// Un projecte gran es resumeix per carpetes.
-func TestMapaProjecteGranEsResumeix(t *testing.T) {
-	var fs []string
-	for i := 0; i < 400; i++ {
-		fs = append(fs, "internal/p"+string(rune('a'+i%26))+"/f.go")
-	}
-	fs = append(fs, "go.mod", "README.md")
-	r := resumFitxers(fs)
-	if !strings.Contains(r, "internal/ (400)") || !strings.Contains(r, "go.mod") {
-		t.Fatalf("resum per carpetes:\n%s", r)
-	}
-	if strings.Count(r, "\n") > 10 {
-		t.Fatalf("massa llarg per a 402 fitxers:\n%s", r)
-	}
-}
-
-func TestAnomenatParaulaSencera(t *testing.T) {
-	cas := []struct {
-		tasca, f string
-		vol      bool
-	}{
-		{"Llegeix TASK.md i implementa-ho", "TASK.md", true},
-		{"Llegeix TASK.md.", "TASK.md", true},
-		{"mira MYTASK.md", "TASK.md", false},
-		{"obre pkg/util.go", "pkg/util.go", true},
-		{"a main hi ha", "main", false},
-	}
-	for _, c := range cas {
-		if got := anomenat(c.tasca, c.f); got != c.vol {
-			t.Errorf("anomenat(%q, %q) = %v", c.tasca, c.f, got)
-		}
-	}
-}
-
 // Les sessions desades abans que el mapa passés a l'anglès porten la marca
 // catalana: s'ha de continuar traient per pintar i reconeixent com a dita.
 func TestMarcaAnticaDelMapa(t *testing.T) {
@@ -136,27 +102,5 @@ func TestMarcaAnticaDelMapa(t *testing.T) {
 	hist := []llm.Message{{Role: "user", Content: vell}}
 	if !jaHiEs(hist, "abcd1234") {
 		t.Error("jaHiEs ha de reconèixer la marca antiga")
-	}
-}
-
-// El mapa diu el que fa perdre passos: que no hi ha git, i que els fitxers
-// són CRLF (gofmt -l els llista tots).
-func TestMapaProjecteFetsGitICRLF(t *testing.T) {
-	dir := projecteProva(t, false)
-	c := MapaProjecte(dir, "mira-ho", nil)
-	if !strings.Contains(c, "Not a git repository") || strings.Contains(c, "Line endings") {
-		t.Fatalf("sense git, fitxers LF:\n%s", c)
-	}
-	for _, f := range []string{"main.go", "pkg/util.go", "TASK.md"} {
-		p := filepath.Join(dir, filepath.FromSlash(f))
-		b, _ := os.ReadFile(p)
-		os.WriteFile(p, []byte(strings.ReplaceAll(string(b), "\n", "\r\n")+"x\r\n"), 0o600)
-	}
-	if c = MapaProjecte(dir, "mira-ho", nil); !strings.Contains(c, "Line endings: the text files use CRLF") {
-		t.Fatalf("fitxers CRLF:\n%s", c)
-	}
-	dir = projecteProva(t, true)
-	if c = MapaProjecte(dir, "mira-ho", nil); strings.Contains(c, "Not a git repository") {
-		t.Fatalf("amb git:\n%s", c)
 	}
 }

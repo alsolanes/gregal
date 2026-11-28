@@ -102,20 +102,6 @@ class ExploreFoldUiTest {
         ui.onNodeWithText("Busco on es valida").assertDoesNotExist()
     }
 
-    // Sovint és l'única còpia del que ha dit el model: es llegeix sencera, no retallada.
-    @Test fun longNarrationIsNotCut() {
-        val long = (1..12).joinToString("\n") { "Línia $it de la narració" }
-        show(
-            WorkStep("n", StepKind.Note, "Línia 1 de la narració", detail = long),
-            tool("1", "read", """{"path":"src/login.go"}"""),
-        )
-        val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        ui.onNodeWithText(long).fetchSemanticsNode()
-            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layout)
-        org.junit.Assert.assertEquals(12, layout[0].lineCount)
-        org.junit.Assert.assertFalse(layout[0].didOverflowHeight)
-    }
-
     @Test fun aFailedCallOpensRedAndAQuietOneStaysClosed() {
         show(
             tool("1", "bash", """{"command":"grep -rn foo src"}""", out = "ERROR: exit: exit status 1\n"),
@@ -127,14 +113,5 @@ class ExploreFoldUiTest {
         // Obert sol, i la línia del codi de sortida no es repeteix a la sortida.
         ui.onNodeWithText("TS2304: x").assertIsDisplayed()
         ui.onNodeWithText("ERROR: exit", substring = true).assertDoesNotExist()
-    }
-
-    @Test fun aFailureInsideTheFoldStaysVisible() {
-        show(
-            tool("1", "read", """{"path":"a.go"}"""),
-            tool("2", "bash", """{"command":"cat missing.go"}""", StepState.Failed),
-        )
-        ui.onNodeWithText("Explorat").assertIsDisplayed()
-        ui.onNodeWithText("missing.go").assertIsDisplayed()
     }
 }

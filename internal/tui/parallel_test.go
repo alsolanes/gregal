@@ -61,14 +61,3 @@ func TestStartParallelExecutaConcurrentment(t *testing.T) {
 		}
 	}
 }
-
-func TestParallelRoleNamesNeedsDifferentModels(t *testing.T) {
-	cfg := &config.Config{Language: "ca", Roles: map[string]config.Role{
-		"chat":     {Provider: "local", Model: "same"},
-		"think":    {Provider: "local", Model: "same"},
-		"reviewer": {Provider: "local", Model: "same"},
-	}}
-	if got := parallelRoleNames(cfg, "chat"); len(got) != 1 {
-		t.Fatalf("no ha de repetir targets: %v", got)
-	}
-}

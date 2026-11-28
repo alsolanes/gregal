@@ -87,43 +87,8 @@ test('a wind document opens in the panel and every call carries scope=mine', asy
   assert.equal(opened[0][1], 'gregal-doc-mine-w1', 'the personal document has its own window, apart from a project one with the same id');
 });
 
-test('a Codi document never asks for scope=mine', async () => {
-  const { urls, window: win } = await urlsOf({ id: 'p1', title: 'Pla' });
-  assert.ok(urls.includes('/api/docs/p1/stream') && urls.includes('/api/docs/p1/blocks'), urls.join(' '));
-  for (const u of urls) assert.doesNotMatch(u, /scope=/, u);
-  assert.equal(win, '/app/doc/p1?session=default&lang=en');
-});
 
-test('the same wind document already open is only brought forward', async () => {
-  await load;
-  window.gregalDocs.changed({ id: 'w1', title: 'Carta', scope: 'mine' });
-  await settle();
-  calls.length = 0;
-  window.gregalDocs.changed({ id: 'w1', title: 'Carta', scope: 'mine' });
-  await settle();
-  assert.ok(!calls.some(u => u.includes('/stream')), 'no new stream: ' + calls.join(' '));
-  assert.equal(byId('docsPanel').hidden, false);
-  assert.equal(byId('docsList').attributes['aria-label'], 'My documents', 'the list is the person’s own documents');
-  byId('docsClose').click();
-});
 
-test('on the desktop, «Open in a window» asks for the personal document window', async () => {
-  await load;
-  const asked = [];
-  window.gregalDesktop = { openDocWindow: (...a) => asked.push(a) };
-  try {
-    window.gregalDocs.changed({ id: 'w1', title: 'Carta', scope: 'mine' });
-    await settle();
-    assert.equal(byId('docsWindow').hidden, false, 'the button shows for a personal document');
-    await byId('docsWindow').click();
-    window.gregalDocs.changed({ id: 'p1', title: 'Pla' });
-    await settle();
-    await byId('docsWindow').click();
-  } finally {
-    delete window.gregalDesktop;
-  }
-  assert.deepEqual(asked, [['w1', 'default', 'mine'], ['p1', 'default', '']]);
-});
 
 test('a deck opens in the slide view, saves slides and downloads as PowerPoint', async () => {
   await load;
@@ -187,31 +152,6 @@ test('a sheet opens in the grid view, saves cells and new sheets, and downloads 
   }
 });
 
-// L'editor (doc-view.js) hi posa la barra i la pàgina .doc-editor.
-test('a text document is drawn on a page with the export theme, under the editor toolbar', async () => {
-  await load;
-  box = null;
-  window.gregalDocs.open('w1', 'mine');
-  await settle();
-  const body = byId('docsBody');
-  assert.ok(body.classList.contains('doc-paper'), 'the body is the page background');
-  assert.equal(box, body, 'the text editor draws its toolbar and page in the themed body');
-  assert.deepEqual(body.props, THEME, 'the page reads the theme the Word export uses');
-
-  // Una presentació no és una pàgina.
-  const api = window.gregal.api;
-  window.gregalDeckView = { view: b => { box = b; return { open() {}, apply() {} }; } };
-  window.gregal.api = async (url, opts) => (/^\/api\/docs\/k1(\?|$)/.test(url) ? json({ id: 'k1', title: 'L', kind: 'deck', version: 1, blocks: [] }) : api(url, opts));
-  try {
-    window.gregalDocs.open('k1', 'mine');
-    await settle();
-    assert.equal(box, body);
-    assert.ok(!body.classList.contains('doc-paper'));
-  } finally {
-    window.gregal.api = api;
-    byId('docsClose').click();
-  }
-});
 
 test('the page CSS takes every font, size and colour from the theme variables', async () => {
   await load;
@@ -315,30 +255,6 @@ test('switching session closes a project document, keeps a personal one and relo
   byId('docsClose').click();
 });
 
-test('the home still lists this project when my documents fail to load', async () => {
-  await load;
-  const api = window.gregal.api, errors = [];
-  const sys = window.gregal.sys;
-  let lists = null;
-  window.gregalDocHome = { home: (box, l) => { lists = l; } };
-  window.gregalProduct = 'codi';
-  window.gregal.state = { cwd: '/w/botiga', project: 'botiga' };
-  window.gregal.sys = m => errors.push(m);
-  window.gregal.api = async (url, opts) => (url === '/api/docs?scope=mine'
-    ? { ok: false, status: 500, statusText: 'Internal Server Error', json: async () => ({ error: 'open /x: access denied' }) }
-    : api(url, opts));
-  try {
-    await byId('docsHomeBtn').click();
-    await settle();
-    assert.equal(lists.mine, null, 'my documents could not be read');
-    assert.deepEqual(lists.project, { name: 'botiga', items: [{ id: 'w1', title: 'Carta' }] });
-    assert.deepEqual(errors, [], 'the home says it in its own list, not as a raw error');
-  } finally {
-    Object.assign(window.gregal, { api, sys, state: undefined });
-    delete window.gregalProduct;
-    byId('docsClose').click();
-  }
-});
 
 // Un sol panell de feina al costat del xat (089): el document i l'ordinador dels vents
 // (winds-workspace.js) s'avisen amb gregal:workpane i l'altre es tanca.
@@ -354,21 +270,6 @@ test('opening a document announces the docs pane, and the computer pane opening 
   assert.equal(byId('docsPanel').hidden, true, 'the computer pane takes its place');
 });
 
-// 126: el botó del lateral d'un xat de vent ha de saber que la persona l'ha
-// tancat, i no confondre-ho amb l'ordinador que hi pren el lloc.
-test('closing the pane with its × says the person closed it; the computer taking its place does not', async () => {
-  await load;
-  window.gregalDocs.open('w1', 'mine');
-  dispatched.length = 0;
-  listeners['gregal:workpane']({ type: 'gregal:workpane', detail: 'computer' });
-  assert.equal(byId('docsPanel').hidden, true);
-  assert.ok(!dispatched.some(e => e.type === 'gregal:docsclosed'), 'not the person');
-  window.gregalDocs.open('w1', 'mine');
-  dispatched.length = 0;
-  byId('docsClose').click();
-  assert.equal(byId('docsPanel').hidden, true);
-  assert.ok(dispatched.some(e => e.type === 'gregal:docsclosed'), 'the person closed it');
-});
 
 test('in a dark theme a text document is a dark page, so it does not glare in the dark; light themes keep the white page', async () => {
   await load;

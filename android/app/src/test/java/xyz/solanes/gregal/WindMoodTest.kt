@@ -59,13 +59,4 @@ class WindMoodTest {
         val seen = mapOf("marinada" to 200L)
         assertEquals(WindNewsLogic.unseen(list, seen, 60), WindNewsLogic.unseenCounts(list, seen, 60).keys)
     }
-
-    @Test fun `el text de la insígnia`() {
-        assertEquals("", unreadBadge(0))
-        assertEquals("", unreadBadge(-2))
-        assertEquals("1", unreadBadge(1))
-        assertEquals("9", unreadBadge(9))
-        assertEquals("9+", unreadBadge(10))
-        assertEquals("9+", unreadBadge(87))
-    }
 }

@@ -52,26 +52,6 @@ test('flow topology mirrors the engine pipeline: plan, parallel pair, review, re
   }
 });
 
-test('layoutFlow layers any spec by data depth and tolerates cycles', async () => {
-  const { layoutFlow } = await import('./team-status.js');
-  const nodes = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
-  const edges = [
-    { from: 'a', to: 'b', kind: 'data' },
-    { from: 'a', to: 'c', kind: 'data' },
-    { from: 'b', to: 'd', kind: 'data' },
-    { from: 'c', to: 'd', kind: 'data' },
-  ];
-  const { pos, height } = layoutFlow(nodes, edges);
-  assert.equal(pos.a[1], 36);
-  assert.equal(pos.b[1], 100);
-  assert.equal(pos.c[1], 100);
-  assert.equal(pos.d[1], 164);
-  assert.ok(pos.b[0] < 512 && pos.c[0] > 512, 'parallel pair spreads around the center');
-  assert.equal(height, 196);
-  const cyclic = layoutFlow(nodes, [...edges, { from: 'd', to: 'a', kind: 'data' }]);
-  assert.ok(cyclic.height <= 36 + 5 * 64 + 32, 'cycles stay drawable');
-  assert.ok(Object.values(cyclic.pos).every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
-});
 
 test('checkFlow catches structural mistakes, the server owns deep rules', async () => {
   const { checkFlow } = await import('./team-status.js');

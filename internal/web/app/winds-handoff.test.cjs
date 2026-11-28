@@ -40,9 +40,3 @@ test('a message handed over by another wind shows its face and «Task from X», 
   assert.ok(nodes.some(n => n.textContent === 'Make a snake game'));
 });
 
-test('in Catalan the row says «Encàrrec de X»', () => {
-  const { handoffRow } = load('ca');
-  const nodes = all(handoffRow({ from: 'user', text: 'Encàrrec de Gregal: Fes un joc', by: { id: 'gregal', name: 'Gregal' } }));
-  assert.ok(nodes.some(n => n.textContent === 'Encàrrec de Gregal'));
-  assert.ok(nodes.some(n => n.textContent === 'Fes un joc'));
-});

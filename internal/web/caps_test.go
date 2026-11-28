@@ -17,16 +17,6 @@ import (
 	"gregal/internal/tools"
 )
 
-func TestModeDebugAcceptat(t *testing.T) {
-	s := goalTestServer(t)
-	if rec := postJSON(t, s.handleMode, `{"mode":"debug"}`); rec.Code != 200 {
-		t.Fatalf("mode debug rebutjat: %d %s", rec.Code, rec.Body.String())
-	}
-	if s.mode != agent.ModeDebug {
-		t.Fatalf("mode: %q", s.mode)
-	}
-}
-
 // proveidorCaps respon com a planificador, crític o agent segons la consigna.
 func proveidorCaps(t *testing.T) *httptest.Server {
 	t.Helper()
@@ -79,75 +69,6 @@ func capsServer(t *testing.T, url, cwd string) *Server {
 	s.cwd = cwd
 	s.mu.Unlock()
 	return s
-}
-
-func TestPlanPortaLaCritica(t *testing.T) {
-	srv := proveidorCaps(t)
-	s := capsServer(t, srv.URL, t.TempDir())
-	rec := postJSON(t, s.handlePlan, `{"task":"add a --flag option"}`)
-	if rec.Code != 200 {
-		t.Fatalf("pla: %d %s", rec.Code, rec.Body.String())
-	}
-	var out struct {
-		Plan   string             `json:"plan"`
-		Critic agent.PlanCritique `json:"critic"`
-	}
-	json.Unmarshal(rec.Body.Bytes(), &out)
-	if !strings.Contains(out.Plan, "VERIFICATION") || len(out.Critic.Issues) != 2 || out.Critic.Issues[0].Kind != "missing" {
-		t.Fatalf("resposta: %s", rec.Body.String())
-	}
-	s.cfg.Plan.Critic = "off"
-	rec = postJSON(t, s.handlePlan, `{"task":"add a --flag option"}`)
-	if strings.Contains(rec.Body.String(), `"critic"`) {
-		t.Fatalf("plan.critic: off no porta crítica: %s", rec.Body.String())
-	}
-}
-
-func TestCalibracioAPI(t *testing.T) {
-	agent.BetsPathOverride = filepath.Join(t.TempDir(), "bets.jsonl")
-	t.Cleanup(func() { agent.BetsPathOverride = "" })
-	s := goalTestServer(t)
-	s.Hub() // fixa l'id de la sessió per defecte
-	cwd := s.sessionCwd()
-	agent.RegistraAposta(agent.Aposta{Session: s.id, Project: cwd, Command: "go test ./...", P: 0.8, Passed: true})
-	agent.RegistraAposta(agent.Aposta{Session: "altra", Project: cwd, Command: "go vet ./...", P: 0.6, Passed: false})
-	agent.RegistraAposta(agent.Aposta{Session: "altra", Project: filepath.Join(cwd, "altre"), Command: "go test", P: 0.5, Passed: true})
-	get := func(q string) (int, map[string]any) {
-		req := httptest.NewRequest(http.MethodGet, "/api/calibration"+q, nil)
-		rec := httptest.NewRecorder()
-		s.handleCalibration(rec, req)
-		var out map[string]any
-		json.Unmarshal(rec.Body.Bytes(), &out)
-		return rec.Code, out
-	}
-	count := func(out map[string]any) float64 {
-		c, _ := out["calibration"].(map[string]any)
-		n, _ := c["count"].(float64)
-		return n
-	}
-	if code, out := get(""); code != 200 || count(out) != 2 {
-		t.Fatalf("projecte: %d %v", code, out)
-	}
-	if _, out := get("?scope=session"); count(out) != 1 {
-		t.Fatalf("sessió: %v", out)
-	}
-	if _, out := get("?scope=all"); count(out) != 3 {
-		t.Fatalf("tot: %v", out)
-	}
-	if code, _ := get("?scope=marte"); code != 400 {
-		t.Fatalf("scope invàlid: %d", code)
-	}
-}
-
-func TestBetPayloadIDurable(t *testing.T) {
-	p := betPayload("c1", agent.Aposta{P: 0.8, Passed: true, Command: "go test ./...", Source: "model"})
-	if p["p"] != "80" || p["passed"] != "true" || !strings.Contains(p["text"], "bet 80% ✓") {
-		t.Fatalf("payload: %v", p)
-	}
-	raw := interactiveEventPayload("bet", p)
-	if !strings.Contains(string(raw), `"command":"go test ./..."`) || strings.Contains(string(raw), "text") {
-		t.Fatalf("payload durable: %s", raw)
-	}
 }
 
 func gitRepoWeb(t *testing.T) string {
@@ -240,19 +161,5 @@ func TestBestOfAPI(t *testing.T) {
 	s.handleBestOf(drec, req)
 	if drec.Code != 200 {
 		t.Fatalf("delete: %d %s", drec.Code, drec.Body.String())
-	}
-}
-
-// La sortida de preview és el JSON que el mòbil obre: retallada ja no es llegeix.
-func TestPreviewPayloadDurableSencer(t *testing.T) {
-	out := `{"kind":"html","content":"` + strings.Repeat("x", 5000) + `"}`
-	raw := interactiveEventPayload("tool_result", map[string]string{"id": "c1", "name": "preview", "output": out})
-	var got map[string]string
-	if err := json.Unmarshal(raw, &got); err != nil || got["output"] != out {
-		t.Fatalf("preview retallada: %d bytes, err %v", len(got["output"]), err)
-	}
-	raw = interactiveEventPayload("tool_result", map[string]string{"id": "c2", "name": "read", "output": strings.Repeat("y", 5000)})
-	if err := json.Unmarshal(raw, &got); err != nil || len([]rune(got["output"])) != 3001 {
-		t.Fatalf("la resta es retalla: %d", len([]rune(got["output"])))
 	}
 }

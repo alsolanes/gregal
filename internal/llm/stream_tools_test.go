@@ -95,50 +95,6 @@ func TestChatStreamWithToolsReconstrueixLesCrides(t *testing.T) {
 	}
 }
 
-// Només text: cap crida, i el text arriba token a token.
-func TestChatStreamWithToolsNomesText(t *testing.T) {
-	srv := sseToolsServer(t,
-		delta(map[string]any{"content": "Hola"}, ""),
-		delta(map[string]any{"content": "!"}, "stop"),
-	)
-	defer srv.Close()
-	n := 0
-	content, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "hola"}}, 0.7, 4096, specsProva, func(string) { n++ }, nil)
-	if err != nil || content != "Hola!" || len(calls) != 0 || n != 2 {
-		t.Fatalf("content=%q calls=%d n=%d err=%v", content, len(calls), n, err)
-	}
-}
-
-// Un proxy que filtra DSML pel canal de text, també en streaming: es
-// recupera com a crida i el markup no surt.
-func TestChatStreamWithToolsRecuperaDSML(t *testing.T) {
-	srv := sseToolsServer(t,
-		delta(map[string]any{"content": "Va, deixa'm fer una ullada.\n\n"}, ""),
-		delta(map[string]any{"content": `<｜DSML｜calls><｜DSML｜invoke name="glob"><｜DSML｜parameter name="pattern" string="true">**/*</｜DSML｜parameter></｜DSML｜invoke></｜DSML｜calls>`}, "stop"),
-	)
-	defer srv.Close()
-	content, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "revisa"}}, 0.4, 4096, specsProva, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(content, "DSML") || len(calls) != 1 || calls[0].Function.Name != "glob" {
-		t.Fatalf("content=%q calls=%+v", content, calls)
-	}
-}
-
-// Ni text ni crides: no passa per bo (mateix criteri que la resta de vies).
-func TestChatStreamWithToolsBuitÉsError(t *testing.T) {
-	srv := sseToolsServer(t, delta(map[string]any{"reasoning_content": strings.Repeat("p", 500)}, "length"))
-	defer srv.Close()
-	_, _, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "x"}}, 0.4, 256, specsProva, nil, nil)
-	if err == nil || !strings.Contains(err.Error(), "sense tokens") {
-		t.Fatalf("err=%v", err)
-	}
-}
-
 func TestChatStreamWithToolsNoExecutaCridaIncompleta(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")

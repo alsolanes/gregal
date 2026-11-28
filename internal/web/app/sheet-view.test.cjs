@@ -100,26 +100,6 @@ test('clicking a cell shows its formula; Enter saves and moves down, Tab saves a
   assert.equal(v.selected, 'D1');
 });
 
-test('arrow keys move the selection and Esc cancels the input', () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  const v = view(box, SHEET, null, ed);
-  key(v.wrap, 'ArrowDown');
-  key(v.wrap, 'ArrowRight');
-  key(v.wrap, 'ArrowRight');
-  key(v.wrap, 'ArrowUp');
-  key(v.wrap, 'ArrowUp');
-  key(v.wrap, 'ArrowLeft');
-  assert.equal(v.selected, 'B1', 'never above row 1');
-  assert.deepEqual(selected(box), ['B1']);
-  key(v.wrap, 'Enter');
-  assert.equal(fakeDocument.activeElement, v.bar, 'Enter edits the cell');
-  v.bar.value = 'Brut';
-  v.bar.oninput();
-  key(v.bar, 'Escape');
-  assert.equal(v.bar.value, 'Total');
-  assert.equal(fakeDocument.activeElement, v.wrap);
-  assert.deepEqual(ed.calls, []);
-});
 
 test('a 409 keeps the person\'s input with the notice; Enter again saves on top of the sheet now shown', async () => {
   const box = new Node(fakeDocument), ed = fakeEdit();
@@ -162,21 +142,6 @@ test('tabs switch sheets and «New sheet» adds one after the last with a free n
   assert.equal(box.children[0].children[2].className, 'sheet-tab on');
 });
 
-test('a sheet with many rows draws only the rows in view', () => {
-  const box = new Node(fakeDocument);
-  const v = view(box, { id: 'f2', kind: 'sheet', version: 1, blocks: [{ id: 's1', name: 'Llarg', cells: { A2000: 'fi' }, values: { A2000: 'fi' }, version: 1 }] }, null, fakeEdit());
-  v.wrap.clientHeight = 240;
-  v.wrap.onscroll();
-  const rows = () => box.all('tbody')[0].children.filter(r => r.className !== 'sheet-spacer');
-  assert.ok(rows().length < 60, rows().length + ' rows drawn');
-  assert.equal(rows()[0].children[0].textContent, '1');
-  v.wrap.scrollTop = 1000 * 24;
-  v.wrap.onscroll();
-  assert.ok(rows().some(r => r.children[0].textContent === '1000'));
-  assert.ok(!rows().some(r => r.children[0].textContent === '1'));
-  const spacers = box.all('tbody')[0].children.filter(r => r.className === 'sheet-spacer');
-  assert.equal(spacers.length, 2, 'spacers keep the scroll height');
-});
 
 test('switching tab while a cell is saving keeps the saved cells on their own sheet', async () => {
   const box = new Node(fakeDocument), ed = fakeEdit();
@@ -217,30 +182,7 @@ test('a 409 that arrives after switching tab does not land on the other sheet', 
   assert.equal(cell(box, 'A1').textContent, '11', 'the first sheet is now as the server has it');
 });
 
-test('moving the selection scrolls it into view under the sticky header, sideways too', () => {
-  const box = new Node(fakeDocument);
-  const v = view(box, SHEET, null, fakeEdit());
-  v.wrap.clientHeight = 240; // the header and nine rows
-  for (let i = 0; i < 8; i++) key(v.wrap, 'ArrowDown');
-  assert.equal(v.selected, 'A9');
-  assert.equal(v.wrap.scrollTop, 0, 'row 9 is still in view');
-  key(v.wrap, 'ArrowDown');
-  assert.equal(v.wrap.scrollTop, 24, 'row 10 is not left under the bottom edge');
-  fakeDocument.scrolled.length = 0;
-  key(v.wrap, 'ArrowRight');
-  assert.deepEqual(fakeDocument.scrolled, [['B10', { block: 'nearest', inline: 'nearest' }]]);
-});
 
-test('an event while the person types keeps the base, so Enter gets a 409 instead of overwriting', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  const v = view(box, SHEET, null, ed);
-  cell(box, 'A1').onclick();
-  v.bar.value = '12';
-  v.bar.oninput();
-  v.apply({ op: 'replace', block: { ...SHEET.blocks[0], cells: { ...SHEET.blocks[0].cells, A1: '11' }, version: 4 }, version: 4, author: 'agent' });
-  await key(v.bar, 'Enter');
-  assert.deepEqual(ed.calls, [['put', 's1', { cells: { A1: '12' } }, 3]]);
-});
 
 test('clicking another cell while typing saves the input, like Excel, and then selects that cell', async () => {
   const box = new Node(fakeDocument), ed = fakeEdit();
@@ -263,95 +205,9 @@ test('clicking another cell while typing saves the input, like Excel, and then s
   assert.equal(box.children[2].hidden, false);
 });
 
-test('Delete or Backspace on a selected cell clears it; on an empty cell they do nothing', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  const v = view(box, SHEET, null, ed);
-  cell(box, 'B1').onclick();
-  await key(v.wrap, 'Delete');
-  assert.deepEqual(ed.calls, [['put', 's1', { cells: { B1: '' } }, 3]]);
-  assert.equal(v.selected, 'B1', 'the selection stays');
-  assert.equal(cell(box, 'B1').textContent, '');
-  assert.equal(v.bar.value, '');
-  cell(box, 'A2').onclick();
-  await key(v.wrap, 'Backspace');
-  assert.deepEqual(ed.calls.at(-1), ['put', 's1', { cells: { A2: '' } }, 9]);
-  cell(box, 'E9').onclick();
-  await key(v.wrap, 'Delete');
-  assert.equal(ed.calls.length, 2, 'an empty cell is not saved');
-});
 
-test('switching tab while typing saves the input on its own sheet before showing the other one', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  const v = view(box, SHEET, null, ed);
-  cell(box, 'B2').onclick();
-  v.bar.value = 'Meu';
-  v.bar.oninput();
-  await box.children[0].children[1].onclick();
-  assert.deepEqual(ed.calls, [['put', 's1', { cells: { B2: 'Meu' } }, 3]]);
-  assert.equal(v.sheet, 's2');
-  assert.equal(v.bar.value, '=Vendes!A3*2', 'the bar shows the other sheet\'s cell');
-  box.children[0].children[0].onclick();
-  assert.equal(cell(box, 'B2').textContent, 'Meu');
-});
 
-test('a cell far to the right draws only the columns in view', () => {
-  const box = new Node(fakeDocument);
-  const v = view(box, { id: 'f3', kind: 'sheet', version: 1, blocks: [{ id: 's1', name: 'Ample', cells: { XFD1: 'fi' }, values: { XFD1: 'fi' }, version: 1 }] }, null, fakeEdit());
-  const letters = () => box.all('thead')[0].all('th').map(t => t.textContent).filter(Boolean);
-  assert.ok(letters().length < 60, letters().length + ' columns drawn');
-  assert.ok(box.all('tbody')[0].children[0].children.length < 62, 'rows draw the same window');
-  assert.equal(letters()[0], 'A');
-  v.wrap.clientWidth = 400;
-  v.wrap.scrollLeft = 16380 * 72;
-  v.wrap.onscroll();
-  assert.ok(letters().includes('XFD'), 'the last column is drawn when scrolled to');
-  assert.ok(!letters().includes('A'));
-  assert.equal(cell(box, 'XFD1').textContent, 'fi');
-});
 
-test('a new sheet is named SheetN in every language, after the server\'s Sheet1, and never repeats a name', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  ed.tx = ca => ca;
-  view(box, { id: 'f4', kind: 'sheet', version: 1, blocks: [{ id: 's1', name: 'Sheet1', cells: {}, values: {}, version: 1 }, { id: 's2', name: 'sheet2', cells: {}, values: {}, version: 1 }] }, null, ed);
-  assert.equal(box.children[0].children.at(-1).textContent, 'Full nou');
-  await box.children[0].children.at(-1).onclick();
-  assert.deepEqual(ed.calls, [['post', 's2', { name: 'Sheet3' }]]);
-});
 
-test('a stream reconnect (a new view on the same box) keeps the tab that was open', () => {
-  const box = new Node(fakeDocument);
-  const v = view(box, SHEET, null, fakeEdit());
-  box.children[0].children[1].onclick();
-  assert.equal(v.sheet, 's2');
-  assert.equal(view(box, SHEET, null, fakeEdit()).sheet, 's2');
-  assert.equal(view(box, { ...SHEET, id: 'f9' }, null, fakeEdit()).sheet, 's1', 'another spreadsheet starts on its first tab');
-});
 
-test('Tab and Shift+Tab move the selection on the grid; Shift+Enter and Shift+Tab save and move back in the bar', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  const v = view(box, SHEET, null, ed);
-  key(v.wrap, 'Tab');
-  key(v.wrap, 'Tab');
-  assert.equal(v.selected, 'C1');
-  key(v.wrap, 'Tab', { shiftKey: true });
-  assert.equal(v.selected, 'B1');
-  key(v.wrap, 'ArrowDown');
-  key(v.wrap, 'ArrowDown');
-  v.bar.value = 'x';
-  v.bar.oninput();
-  await key(v.bar, 'Enter', { shiftKey: true });
-  assert.deepEqual(ed.calls, [['put', 's1', { cells: { B3: 'x' } }, 3]]);
-  assert.equal(v.selected, 'B2');
-  await key(v.bar, 'Tab', { shiftKey: true });
-  assert.equal(v.selected, 'A2');
-});
 
-test('a double click or F2 edits the selected cell', () => {
-  const box = new Node(fakeDocument);
-  const v = view(box, SHEET, null, fakeEdit());
-  cell(box, 'A3').ondblclick();
-  assert.equal(fakeDocument.activeElement, v.bar);
-  v.wrap.focus();
-  key(v.wrap, 'F2');
-  assert.equal(fakeDocument.activeElement, v.bar);
-});

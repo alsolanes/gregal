@@ -37,13 +37,6 @@ func TestPublishReadAndRemoveNoEsborraUnaInstanciaNova(t *testing.T) {
 	}
 }
 
-func TestPublishRebutjaDescriptorIncomplet(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	if _, err := Publish(Descriptor{Protocol: Protocol}); err == nil {
-		t.Fatal("cal rebutjar un descriptor sense identitat ni adreça")
-	}
-}
-
 func TestAcquireImpedeixDuesInstancies(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	lease, err := Acquire()

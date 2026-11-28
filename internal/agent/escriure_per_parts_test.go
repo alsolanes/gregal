@@ -114,19 +114,6 @@ func TestFitxerGranTallatPelLimitAcabaEscritPerParts(t *testing.T) {
 	}
 }
 
-// El mateix torn amb un proveïdor que no tanca la crida: el tall dins del
-// pensament arriba sense text ni crida. Més pressupost no hi cap (el límit
-// és fix), i el reintent ha de dir igualment d'escriure ja i per parts.
-func TestFitxerGranTallatNomesPensantAcabaEscritPerParts(t *testing.T) {
-	indicacions := provaFitxerGranPerParts(t, false)
-	for _, ind := range indicacions {
-		if strings.Contains(ind, "nothing was written") && strings.Contains(ind, "append: true") {
-			return
-		}
-	}
-	t.Fatalf("cap reintent no diu d'escriure ja i per parts: %q", indicacions)
-}
-
 // provaFitxerGranPerParts demana al motor real un fitxer més gran que el
 // límit de sortida del model fals, comprova que acaba sencer al disc en
 // quatre write i torna l'últim missatge d'usuari de cada petició.

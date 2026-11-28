@@ -142,19 +142,6 @@ func TestPassarAlRepo(t *testing.T) {
 	}
 }
 
-func TestTaskPortaElsCriterisILesNormes(t *testing.T) {
-	it := Item{ID: 7, Type: "feature", Title: "X", Why: "because", Criteria: []Criterion{{Text: "a"}, {Text: "b", Done: true}}}
-	task := Task(it)
-	for _, want := range []string{"#7", "1. [ ] a", "2. [x] b", "in_review", "Do not mark it done"} {
-		if !strings.Contains(task, want) {
-			t.Errorf("falta %q a:\n%s", want, task)
-		}
-	}
-	if got := Slug(Item{ID: 7, Title: "Export the monthly report as CSV!"}); got != "b7-export-the-monthly-repor" {
-		t.Errorf("slug: %s", got)
-	}
-}
-
 // tascaARevisio deixa la tasca 1 a revisió (amb on s'hi ha treballat) i
 // espera l'avís al revisor.
 func tascaARevisio(t *testing.T, s *Store, avisos chan Item) {

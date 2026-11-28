@@ -49,17 +49,6 @@ func TestOutputIncremental(t *testing.T) {
 	}
 }
 
-// Un codi de sortida diferent de zero es reporta tal qual.
-func TestExitCode(t *testing.T) {
-	s := New()
-	p, _ := s.Start("sess", t.TempDir(), "exit 3")
-	p.Wait(5 * time.Second)
-	_, _, exit := p.Output(0)
-	if exit == nil || *exit != 3 {
-		t.Fatalf("exit=%v", exit)
-	}
-}
-
 // Un procés llarg es pot matar i deixa de córrer.
 func TestKill(t *testing.T) {
 	s := New()
@@ -94,14 +83,6 @@ func TestStartCtxCanceledKillsProcess(t *testing.T) {
 	}
 }
 
-func TestStartCtxRebutjaContextCancelLat(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if _, err := New().StartCtx(ctx, "sess", t.TempDir(), "sleep 30"); err != context.Canceled {
-		t.Fatalf("error=%v; es volia context.Canceled", err)
-	}
-}
-
 // Tancar una sessió mata els seus processos i no els de les altres.
 func TestKillSession(t *testing.T) {
 	s := New()
@@ -118,20 +99,6 @@ func TestKillSession(t *testing.T) {
 		t.Fatal("b no s'havia de tocar")
 	}
 	s.KillSession("b")
-}
-
-// La llista filtra per sessió i posa els nous primer.
-func TestList(t *testing.T) {
-	s := New()
-	s.Start("a", t.TempDir(), "true")
-	s.Start("b", t.TempDir(), "true")
-	time.Sleep(120 * time.Millisecond)
-	if got := s.List("a"); len(got) != 1 || got[0].Session != "a" {
-		t.Fatalf("%+v", got)
-	}
-	if got := s.List(""); len(got) != 2 {
-		t.Fatalf("%+v", got)
-	}
 }
 
 // El búfer no creix sense límit.

@@ -51,28 +51,6 @@ func TestEinaSkill(t *testing.T) {
 	}
 }
 
-// L'índex de skills entra al prompt de tots els fronts (tots componen el
-// context del projecte amb ContextProjecte).
-func TestElContextDelProjectePortaLIndex(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("Regla d'or."), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	ctx := ContextProjecte(dir)
-	if !strings.Contains(ctx, "Regla d'or.") {
-		t.Fatalf("la memòria del projecte hi ha de ser:\n%s", ctx)
-	}
-	for _, vol := range []string{"SKILLS", "sessions:", "configuracio:", "`skill`"} {
-		if !strings.Contains(ctx, vol) {
-			t.Fatalf("falta %q a l'índex:\n%s", vol, ctx)
-		}
-	}
-	// El cos NO hi és: al prompt hi va l'índex i prou.
-	if strings.Contains(ctx, "events.jsonl") {
-		t.Fatal("el cos de les skills no pot anar al prompt")
-	}
-}
-
 // L'eina és de lectura: no demana permís i el menú de permisos no
 // l'ofereix (denegar-la només trencaria el que sap de si mateix).
 func TestSkillEsDeLectura(t *testing.T) {

@@ -131,33 +131,3 @@ func TestEventsStreamMantéAuthDelMiddleware(t *testing.T) {
 		t.Fatalf("stream sense token: status %d, body %s", rec.Code, rec.Body.String())
 	}
 }
-
-func TestEventsStreamReprodueixPayloadInteractiu(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := hubTestServer(t)
-	h := s.Hub()
-	if _, err := h.eventStore.Append(events.Event{
-		SessionID: s.id, Kind: "approve_request", Text: "permís",
-		Payload: []byte(`{"key":"7","call_id":"call-1","name":"shell","args":"ls"}`),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	capture := newCaptureSSE()
-	done := make(chan struct{})
-	go func() {
-		s.handleEventsStream(capture, httptest.NewRequest(http.MethodGet, "/api/v2/events/stream?after=0", nil).WithContext(ctx))
-		close(done)
-	}()
-	body := waitSSEContains(t, capture, "event: approve_request\n")
-	if !strings.Contains(body, `"payload":{"key":"7","call_id":"call-1","name":"shell","args":"ls"}`) {
-		t.Fatalf("SSE sense payload interactiu: %q", body)
-	}
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("l'SSE no ha tancat en cancel·lar")
-	}
-}

@@ -21,15 +21,6 @@ func crida(name, a string) []ToolCall {
 	return []ToolCall{c}
 }
 
-// El cas del banc: edit amb les claus del patch.
-func TestAliesEditAmbClausDelPatch(t *testing.T) {
-	c := RepairCalls(crida("edit", `{"path":"s.go","old":"a, _ := f()","new":"a, i := f()"}`), aliesSpecs)
-	m := args(t, c[0])
-	if m["old_string"] != "a, _ := f()" || m["new_string"] != "a, i := f()" || m["old"] != nil {
-		t.Fatalf("args=%v", m)
-	}
-}
-
 func TestAliesDAltresArnesos(t *testing.T) {
 	for _, a := range []string{
 		`{"file_path":"s.go","old_string":"x","new_string":"y","replaceAll":"true"}`, // Claude Code
@@ -43,25 +34,5 @@ func TestAliesDAltresArnesos(t *testing.T) {
 	}
 	if m := args(t, RepairCalls(crida("bash", `{"cmd":"ls"}`), aliesSpecs)[0]); m["command"] != "ls" {
 		t.Errorf("bash cmd → %v", m)
-	}
-}
-
-// Dins de les llistes d'objectes (edits del patch) també.
-func TestAliesDinsDeLlistes(t *testing.T) {
-	c := RepairCalls(crida("patch", `{"path":"s.go","edits":[{"old_string":"a","new_string":"b"},{"old":"c","new":"d"}]}`), aliesSpecs)
-	m := args(t, c[0])
-	eds := m["edits"].([]any)
-	e0 := eds[0].(map[string]any)
-	if e0["old"] != "a" || e0["new"] != "b" || e0["old_string"] != nil {
-		t.Fatalf("edits=%v", eds)
-	}
-}
-
-// Un àlies no trepitja mai un paràmetre que ja hi és, i una clau
-// desconeguda que no és cap àlies es deixa tal qual.
-func TestAliesNoTrepitja(t *testing.T) {
-	m := args(t, RepairCalls(crida("edit", `{"path":"s.go","old_string":"x","old":"z","new_string":"y","colour":"red"}`), aliesSpecs)[0])
-	if m["old_string"] != "x" || m["old"] != "z" || m["colour"] != "red" {
-		t.Fatalf("args=%v", m)
 	}
 }

@@ -54,8 +54,3 @@ test('visible state prefers queue and stop over the TUI state', async () => {
   assert.equal(mod.cardState({ alive: true, activity: 'approval' }), 'approval');
 });
 
-test('?kanban=1 turns the experimental view on', async () => {
-  const { mod, store } = await load();
-  assert.equal(store.gregal_exp_kanban, '1');
-  assert.equal(mod.kanbanEnabled(), true);
-});

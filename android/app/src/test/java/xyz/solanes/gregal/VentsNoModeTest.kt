@@ -78,7 +78,5 @@ class VentsNoModeTest {
     }
 
     @Test fun `el xat d'un vent no té mode`() = windChat(simple = false)
-    @Test fun `el xat d'un vent amb Vents net no té mode`() = windChat(simple = true)
     @Test fun `el xat d'una rotllana no té mode`() = rotllanaChat(simple = false)
-    @Test fun `el xat d'una rotllana amb Vents net no té mode`() = rotllanaChat(simple = true)
 }

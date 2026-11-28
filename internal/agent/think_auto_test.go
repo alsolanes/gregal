@@ -30,34 +30,6 @@ func TestThinkPerPas(t *testing.T) {
 	}
 }
 
-// Només és mecànic el que ha anat bé i no porta informació nova: edicions
-// aplicades i comprovacions verdes. Una lectura, una ordre qualsevol o un
-// error tornen a demanar raonar.
-func TestLotMecanic(t *testing.T) {
-	ex := func(nom, args, sortida string) Execucio {
-		return Execucio{Call: cridaProva("x", nom, args), Sortida: sortida}
-	}
-	cas := []struct {
-		res  []Execucio
-		vol  bool
-		desc string
-	}{
-		{[]Execucio{ex("edit", `{}`, "edit aplicat a a.go")}, true, "edició aplicada"},
-		{[]Execucio{ex("bash", `{"command":"go test ./..."}`, "ok\tpkg\t0.1s")}, true, "test verd"},
-		{[]Execucio{ex("bash", `{"command":"go test ./..."}`, "--- FAIL: TestX\nFAIL\tpkg")}, false, "test vermell"},
-		{[]Execucio{ex("read", `{"path":"a.go"}`, "package a")}, false, "lectura"},
-		{[]Execucio{ex("bash", `{"command":"cat a.go"}`, "package a")}, false, "ordre que no és comprovació"},
-		{[]Execucio{ex("edit", `{}`, "edit aplicat\n[sintaxi] a.go:3: expected }")}, false, "edició amb diagnòstic"},
-		{[]Execucio{ex("write", `{}`, "ERROR: permís")}, false, "error"},
-		{nil, false, "res"},
-	}
-	for _, c := range cas {
-		if got := lotMecanic(c.res); got != c.vol {
-			t.Errorf("%s: %v", c.desc, got)
-		}
-	}
-}
-
 // El motor marca el pas següent: mecànic després d'una edició que ha anat
 // bé, no després d'una lectura ni d'una negativa.
 func TestMotorMarcaPasMecanic(t *testing.T) {

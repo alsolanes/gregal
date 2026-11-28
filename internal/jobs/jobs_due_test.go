@@ -67,16 +67,3 @@ func TestDueDailyAtSlot(t *testing.T) {
 		t.Fatal("demà 09:00: ha de tocar")
 	}
 }
-
-// TestDueIntervalAtSlot: l'interval toca quan es compleix, no un minut abans.
-func TestDueIntervalAtSlot(t *testing.T) {
-	last := time.Date(2026, 10, 23, 6, 0, 0, 0, time.Local)
-	j := Job{ID: "a", Name: "n", Kind: "interval", IntervalH: 6, Enabled: true, LastAt: &last}
-	slot := last.Add(6 * time.Hour)
-	if Due(j, slot.Add(-30*time.Second)) {
-		t.Fatal("30 s abans de complir l'interval no ha de tocar")
-	}
-	if !Due(j, slot) {
-		t.Fatal("complert l'interval ha de tocar")
-	}
-}

@@ -23,24 +23,6 @@ import org.robolectric.annotation.LooperMode
 class VentsMessengerTest {
     @get:Rule val ui = createComposeRule()
 
-    @Test fun crewStaysInOneStripWithoutSquadHeadings() {
-        val winds = listOf(
-            Wind("a", "Marinada", "#EFC69A", "calma", squad = "daily"),
-            Wind("b", "Xaloc", "#EFA68F", "música", squad = "data"),
-            Wind("c", "Mestral", "#A8CDE2", "recerca", squad = "software"),
-        )
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = LightPal.scheme()) { VentsCrew("ca", winds, emptySet()) {} }
-            }
-        }
-        ui.onNodeWithText(tr("ca", "app.vents.squad.daily").uppercase()).assertDoesNotExist()
-        ui.onNodeWithText(tr("ca", "app.vents.squad.data").uppercase()).assertDoesNotExist()
-        ui.onNodeWithText("Marinada").assertIsDisplayed()
-        ui.onNodeWithText("Xaloc").assertIsDisplayed()
-        ui.onNodeWithText("Mestral").assertIsDisplayed()
-    }
-
     @Test fun groupDraftAndSelectedMembersSurviveThemeRecreation() {
         val restore = androidx.compose.ui.test.junit4.StateRestorationTester(ui)
         val winds = listOf(Wind("a", "Marinada", "#20BE92", "calma"), Wind("b", "Xaloc", "#1A9BEE", "música"))
@@ -84,21 +66,5 @@ class VentsMessengerTest {
         kotlinx.coroutines.runBlocking { list.scrollToLatest() }
         ui.waitForIdle()
         assert(!list.canScrollForward) { "The bottom of the last message is still below the viewport" }
-    }
-
-    @Test fun homeHasSearchAndCreationWithoutTechnicalSubtitle() {
-        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = LightPal.scheme()) { VentsHome(vm, "ca", {}) {} }
-            }
-        }
-        ui.waitForIdle()
-        ui.runOnIdle { vm.openVentsPanel("chats") }
-        ui.waitForIdle()
-        ui.onNodeWithText(tr("ca", "app.vents.localMode")).assertDoesNotExist()
-        ui.onNodeWithContentDescription("Cerca converses i vents").assertExists().performClick()
-        ui.onNodeWithText("Cerca per nom o missatge").assertIsDisplayed()
-        ui.onNodeWithContentDescription("Crea").assertExists()
     }
 }

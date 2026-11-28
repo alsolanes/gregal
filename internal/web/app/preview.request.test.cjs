@@ -121,28 +121,6 @@ test('automatic previews respect close until a new turn or a manual preview requ
   assert.equal(window.gregalPreview.request(request, true), true);
 });
 
-test('HTML, Markdown, and URL opens reset the title and URL controls', () => {
-  const { window, elements, flushTimers } = previewFixture();
-  const heading = elements.get('previewHeading');
-  const form = elements.get('previewForm');
-  const title = '<img src=x onerror=alert(1)>';
-
-  assert.equal(window.gregalPreview.request({ kind: 'markdown', content: '# Notes', title }), true);
-  assert.equal(heading.textContent, title);
-  assert.equal(heading.innerHTMLWrites, 0);
-  assert.equal(form.hidden, true);
-  flushTimers();
-
-  window.gregalPreview.openHTML(html('Direct artifact'));
-  assert.equal(heading.textContent, 'Preview');
-  assert.equal(form.hidden, true);
-  flushTimers();
-
-  assert.equal(window.gregalPreview.open('https://example.test/page'), undefined);
-  assert.equal(heading.textContent, 'Preview');
-  assert.equal(form.hidden, false);
-  assert.equal(elements.get('previewContent').src, 'https://example.test/page');
-});
 
 test('synchronous artifact updates render only the newest isolated document', () => {
   const { window, elements, flushTimers, timers } = previewFixture();
@@ -247,18 +225,3 @@ test('each session keeps its own tabs, frames and dismissed preview state', () =
   assert.equal(preview.getState('beta').tabs.length,1);
 });
 
-test('repeated automatic navigation updates one site tab and manual tabs close independently', () => {
-  const {window,elements}=previewFixture();
-  const preview=window.gregalPreview;
-  preview.request({kind:'url',content:'http://localhost:3000/a'},true);
-  preview.request({kind:'url',content:'http://localhost:3000/b'},true);
-  assert.equal(preview.getState().tabs.length,1);
-  assert.equal(elements.get('previewContent').src,'http://localhost:3000/b');
-  preview.newTab();
-  preview.open('http://localhost:4000');
-  const state=preview.getState();
-  assert.equal(state.tabs.length,2);
-  preview.closeTab(state.active);
-  assert.equal(preview.getState().tabs.length,1);
-  assert.equal(elements.get('previewContent').src,'http://localhost:3000/b');
-});

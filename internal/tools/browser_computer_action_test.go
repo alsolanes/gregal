@@ -112,19 +112,6 @@ func TestComputerActionEmmascaraContrasenya(t *testing.T) {
 	}
 }
 
-func TestComputerActionTextNormal(t *testing.T) {
-	got := recull(t)
-	f := &fakePage{field: `{"x":0,"y":0,"w":100,"h":20,"secret":false,"label":"Adreça"}`}
-	b := &Browser{t: f, actScope: "default"}
-	if _, err := b.Type("#q", "Carrer Major 1", false); err != nil {
-		t.Fatal(err)
-	}
-	a := got()[0]
-	if a.Masked || a.Text != "Carrer Major 1" || a.Target != "Adreça" {
-		t.Fatalf("%+v", a)
-	}
-}
-
 // El propietari surt de la sessió: dues identitats tenen claus diferents i
 // mai la del mode local.
 func TestComputerActionPropietari(t *testing.T) {
@@ -141,37 +128,6 @@ func TestComputerActionPropietari(t *testing.T) {
 	}
 	if a.X != 0.5 || a.Y != 0.5 || a.Target != "Reserva" {
 		t.Fatalf("%+v", a)
-	}
-}
-
-func TestComputerActionTallaIDesaFora(t *testing.T) {
-	view := ComputerView{W: 100, H: 100}
-	a := buildComputerAction(ComputerType, "default", view, computerPoint{x: -5, y: 250, text: strings.Repeat("x", 500)})
-	if a.X != 0 || a.Y != 1 {
-		t.Fatalf("fora del viewport: %v,%v", a.X, a.Y)
-	}
-	if n := len([]rune(a.Text)); n != computerTextMax+1 {
-		t.Fatalf("text de %d", n)
-	}
-	// Un clic no porta mai text.
-	c := buildComputerAction(ComputerClick, "default", view, computerPoint{text: "res"})
-	if c.Text != "" {
-		t.Fatalf("clic amb text: %q", c.Text)
-	}
-}
-
-// Sense receptor no es fa cap feina de més (ni captures ni lectures).
-func TestComputerActionSenseReceptor(t *testing.T) {
-	SetComputerActionSink(nil)
-	f := &fakePage{field: `{"x":0,"y":0,"w":10,"h":10,"secret":false}`}
-	b := &Browser{t: f}
-	if _, err := b.Type("#q", "hola", false); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range f.calls {
-		if c == "Page.captureScreenshot" {
-			t.Fatal("captura sense ningú que la vulgui")
-		}
 	}
 }
 

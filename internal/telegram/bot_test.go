@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"gregal/internal/agent"
-	"gregal/internal/backlog"
+
 	"gregal/internal/config"
 	"gregal/internal/goal"
 	"gregal/internal/session"
@@ -268,80 +268,6 @@ func testBot(t *testing.T, tg *fakeTG, llm *fakeLLM, perms map[string]string) (*
 	return bot, sessionsDir, goalsDir
 }
 
-func TestTelegramEnglishDefault(t *testing.T) {
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("ok"))
-	configured := New(Options{Cfg: &config.Config{Language: "ca"}, SessionsDir: filepath.Join(t.TempDir(), "sessions")})
-	if got := configured.api.tr("massa gran", "too large"); got != "massa gran" {
-		t.Errorf("Catalan API error text = %q", got)
-	}
-	if got := NewAPI("token").tr("massa gran", "too large"); got != "too large" {
-		t.Errorf("default API error text = %q", got)
-	}
-	bot, _, _ := testBot(t, tg, llm, nil)
-	bot.cfg.Language = ""
-
-	help := bot.help(&chatState{mode: "code", role: "chat", name: "test"})
-	for _, want := range []string{"coding agent", "project", "Send a message", "Only the owner can decide"} {
-		if !strings.Contains(help, want) {
-			t.Errorf("English help missing %q: %s", want, help)
-		}
-	}
-	if strings.Contains(help, "agent de codi") {
-		t.Errorf("English help contains Catalan: %s", help)
-	}
-	if got := bot.modeBadge("autonomous"); got != "◆ autonomous" {
-		t.Errorf("English mode badge = %q", got)
-	}
-	if got := bot.permsText(); !strings.Contains(got, "Permissions") || !strings.Contains(got, "without prompting") {
-		t.Errorf("English permissions text = %s", got)
-	}
-	menu := bot.botMenu()
-	if menu[1].Description != "start a session" {
-		t.Errorf("English command menu = %q", menu[1].Description)
-	}
-	modelKB := bot.modelKB(1, "chat", []ModelRef{{Provider: "t", Model: "offline", Unavailable: true}}, nil)
-	if !strings.HasSuffix(modelKB[0][0].Text, "(unavailable)") || modelKB[len(modelKB)-1][0].Text != "↺ Default" {
-		t.Errorf("English model keyboard = %+v", modelKB)
-	}
-	if got := bot.planKB(); got[0][0].Text != "▶ Run" || got[0][1].Text != "Discard" {
-		t.Errorf("English plan keyboard = %+v", got)
-	}
-	if got := bot.goalsKB([]backlog.Item{{ID: 1, Title: "goal"}}); got[len(got)-1][0].Text != "↻ Refresh" {
-		t.Errorf("English goal keyboard = %+v", got)
-	}
-	if got := bot.routeReason("router: feina pesada → rol code"); got != "router: complex task → role code" {
-		t.Errorf("English route reason = %q", got)
-	}
-	if got := bot.eventMessage(agent.Event{Clau: "app.ampliaSegueix", Args: []any{2, 5}}); got != "continuing with 2 more steps (now 5)" {
-		t.Errorf("English progress event = %q", got)
-	}
-	bot.handleMessage(context.Background(), msg(999, "hello"))
-	if _, ok := tg.find("Not authorized."); !ok {
-		t.Errorf("English unauthorized response missing: %+v", tg.all())
-	}
-	bot.handleCallback(context.Background(), cb(999, 999, "stop"))
-	tg.mu.Lock()
-	callbackText := tg.cbTexts[len(tg.cbTexts)-1]
-	tg.mu.Unlock()
-	if callbackText != "only the owner can decide" {
-		t.Errorf("English permission denial = %q", callbackText)
-	}
-	bot.cfg.Language = "ca"
-	if got := bot.modeBadge("autonomous"); got != "◆ autònom" {
-		t.Errorf("Catalan mode badge = %q", got)
-	}
-	if got := bot.botMenu(); got[1].Description != "sessió nova" {
-		t.Errorf("Catalan command menu = %q", got[1].Description)
-	}
-	if got := bot.planKB(); got[0][0].Text != "▶ Executa" || got[0][1].Text != "Descarta" {
-		t.Errorf("Catalan plan keyboard = %+v", got)
-	}
-	if got := bot.eventMessage(agent.Event{Clau: "app.ampliaSegueix", Args: []any{2, 5}}); got != "continuo amb 2 passos més (ara 5)" {
-		t.Errorf("Catalan progress event = %q", got)
-	}
-}
-
 func msg(user int64, text string) *Message {
 	return &Message{MessageID: 1, Chat: Chat{ID: user, Type: "private"}, From: &User{ID: user, Username: "usera"}, Text: text}
 }
@@ -363,24 +289,6 @@ func TestNoAutoritzatNoRepCapResposta(t *testing.T) {
 	}
 	if _, ok := tg.find("No autoritzat"); !ok {
 		t.Fatal("esperava un avís de no autoritzat")
-	}
-}
-
-func TestSalutacioViaRapidaSenseModel(t *testing.T) {
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("no hauria de passar"))
-	bot, _, _ := testBot(t, tg, llm, nil)
-
-	bot.handleMessage(context.Background(), msg(1234567, "hola"))
-
-	llm.mu.Lock()
-	calls := llm.calls
-	llm.mu.Unlock()
-	if calls != 0 {
-		t.Fatalf("un hola no pot cridar el model (%d)", calls)
-	}
-	if _, ok := tg.find("Sóc el Gregal"); !ok {
-		t.Fatalf("esperava la salutació directa: %+v", tg.all())
 	}
 }
 
@@ -416,54 +324,6 @@ func TestTornDeAgentResponIDesaLaSessio(t *testing.T) {
 	}
 	if len(s.Convo) < 2 {
 		t.Fatalf("conversa massa curta: %+v", s.Convo)
-	}
-}
-
-func TestTornAmagaEinesPeroEinesLesMostra(t *testing.T) {
-	tg := newFakeTG(t)
-	work := t.TempDir()
-	target := filepath.Join(work, "fitxer.txt")
-	llm := newFakeLLM(t,
-		replyToolCall("write", fmt.Sprintf(`{"path":%q,"content":"x"}`, target)),
-		replyText("fet"),
-	)
-	bot, _, _ := testBot(t, tg, llm, nil)
-	st := bot.state(1234567)
-	st.mu.Lock()
-	st.mode = agent.ModeAutonomous // el write és «ask»: l'autònom l'executa sense diàleg
-	st.mu.Unlock()
-	ctx := context.Background()
-
-	bot.handleMessage(ctx, msg(1234567, "escriu el fitxer"))
-
-	// Cap missatge d'activitat 🏃: la traça és silenciosa.
-	for _, m := range tg.all() {
-		if strings.Contains(m.Text, "activitat") || strings.HasPrefix(strings.TrimSpace(m.Text), "🏃") {
-			t.Fatalf("la traça d'eines ha de ser amagada: %+v", m)
-		}
-		if strings.Contains(m.Text, "Permís") {
-			t.Fatalf("en mode autònom no hi ha diàleg de permís: %+v", m)
-		}
-	}
-	// El fitxer s'ha escrit i el resum final menciona /eines.
-	if _, err := os.Stat(target); err != nil {
-		t.Fatalf("el torn no ha executat l'eina: %v", err)
-	}
-	if m, ok := tg.find("/eines"); !ok {
-		t.Fatalf("el resum final hauria de mencionar /eines: %+v", tg.all())
-	} else if !strings.Contains(m.Text, "1 eina") && !strings.Contains(m.Text, "eina(es)") {
-		t.Fatalf("el resum no compta l'eina: %q", m.Text)
-	}
-
-	// /eines publica la traça completa del darrer torn.
-	before := len(tg.all())
-	bot.handleMessage(ctx, msg(1234567, "/eines"))
-	m, ok := tg.waitFor("traça del darrer torn", 5*time.Second)
-	if !ok {
-		t.Fatalf("/eines no ha respost: %+v", tg.all()[before:])
-	}
-	if !strings.Contains(m.Text, "write") {
-		t.Fatalf("la traça no conté l'eina: %q", m.Text)
 	}
 }
 

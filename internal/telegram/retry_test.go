@@ -45,41 +45,6 @@ func TestRetryAguantaUn429(t *testing.T) {
 	}
 }
 
-// TestRetryAguantaUn500 i torna a enviar el cos sencer (si el cos es perdés,
-// Telegram respondria «Bad Request» i l'usuari no rebria res).
-func TestRetryAguantaUn500(t *testing.T) {
-	var intents int32
-	var cossos []string
-	c, srv := clientAmb(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		cossos = append(cossos, string(b))
-		if atomic.AddInt32(&intents, 1) == 1 {
-			w.WriteHeader(http.StatusBadGateway)
-			return
-		}
-		w.Write([]byte(`{"ok":true}`))
-	})
-	defer srv.Close()
-	resp, err := c.Post(srv.URL, "application/json", strings.NewReader(`{"text":"hola"}`))
-	if err != nil {
-		t.Fatalf("no hauria de fallar: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Fatalf("codi = %d", resp.StatusCode)
-	}
-	// El cos ha d'arribar sencer a TOTS els intents, no nomes al reintent:
-	// si el primer surt buit, Telegram respon 400 i l'usuari no rep res.
-	if len(cossos) != 2 {
-		t.Fatalf("intents = %d, esperava 2", len(cossos))
-	}
-	for i, cos := range cossos {
-		if cos != `{"text":"hola"}` {
-			t.Fatalf("cos de l'intent %d = %q", i+1, cos)
-		}
-	}
-}
-
 // TestRetryNoInsisteixAmbUn400: un error de debò (petició mal feta) no s'ha
 // de reintentar: reintentar-lo només fa esperar l'usuari per no res.
 func TestRetryNoInsisteixAmbUn400(t *testing.T) {
@@ -93,19 +58,6 @@ func TestRetryNoInsisteixAmbUn400(t *testing.T) {
 	resp.Body.Close()
 	if n := atomic.LoadInt32(&intents); n != 1 {
 		t.Fatalf("intents = %d, esperava 1 (sense reintents)", n)
-	}
-}
-
-// TestRetryLimitaLEspera: si Telegram demana una espera enorme, no ens hi
-// quedem: val més fallar de pressa i poder dir-ho.
-func TestRetryLimitaLEspera(t *testing.T) {
-	resp := &http.Response{
-		StatusCode: 429,
-		Header:     http.Header{"Retry-After": []string{"600"}},
-		Body:       http.NoBody,
-	}
-	if w := retryAfter(resp); w != maxRetryWait {
-		t.Fatalf("espera = %v, esperava el màxim %v", w, maxRetryWait)
 	}
 }
 

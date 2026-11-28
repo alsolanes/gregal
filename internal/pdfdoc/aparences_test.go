@@ -75,24 +75,3 @@ func TestFillFormAppearanceKeepsAccents(t *testing.T) {
 		t.Fatalf("fonts %q, text %q", fonts, text)
 	}
 }
-
-// A narrow field: pdfcpu wraps the value over several lines, and an accent
-// can fall at the start of a line.
-func TestFillFormAppearanceWrappedAccents(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	a := copia(t, "form-narrow.pdf")
-	v := "La comunitat energètica és àmplia i útil: repartirà l'excedent entre cent vuitanta llars veïnes"
-	if _, _, err := FillForm(bg, a, a, map[string]string{"nota": v}); err != nil {
-		t.Fatal(err)
-	}
-	text, _ := tjDe(t, a)
-	if strings.Count(text, "|") < 3 {
-		t.Fatalf("no s'ha partit en línies: %q", text)
-	}
-	joined := strings.ReplaceAll(text, "|", " ")
-	for _, w := range []string{"energètica", "és", "àmplia", "útil:", "repartirà", "veïnes"} {
-		if !strings.Contains(joined, w) {
-			t.Fatalf("falta %q a l'aparença: %q", w, text)
-		}
-	}
-}

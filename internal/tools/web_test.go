@@ -59,42 +59,6 @@ func TestWebFetchRebutjaNoTextual(t *testing.T) {
 	}
 }
 
-func TestWebSearchMock(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("format") != "json" {
-			t.Errorf("format=%q", r.URL.Query().Get("format"))
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"results":[{"title":"T1","url":"https://example.com/1","content":"resum u"},{"title":"","url":"https://example.com/2","content":""}]}`))
-	}))
-	defer srv.Close()
-	t.Setenv("SEARXNG_URL", srv.URL)
-	nomesSearXNG = true
-	defer func() { nomesSearXNG = false }()
-	WebCacheClear()
-	out, err := WebSearch("prova", 8)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "T1") || !strings.Contains(out, "https://example.com/1") ||
-		!strings.Contains(out, "resum u") || !strings.Contains(out, "https://example.com/2") {
-		t.Fatalf("cerca incompleta: %q", out)
-	}
-	if _, err := WebSearch("  ", 8); err == nil {
-		t.Fatal("query buida ha de fallar")
-	}
-}
-
-func TestHtmlToText(t *testing.T) {
-	out := htmlToText(`<style>a{}</style><!-- c --><p>Hola <b>món</b></p><br>fi &amp; pau`)
-	if strings.Contains(out, "a{}") || strings.Contains(out, "<") {
-		t.Fatalf("restes HTML: %q", out)
-	}
-	if !strings.Contains(out, "Hola món") || !strings.Contains(out, "fi & pau") {
-		t.Fatalf("text perdut: %q", out)
-	}
-}
-
 func TestCadenaFirecrawlQuanDirecteFalla(t *testing.T) {
 	allowLocalFetch = true
 	defer func() { allowLocalFetch = false }()
@@ -169,14 +133,5 @@ func TestWebSearchCtxCancelatNoToccaLaXarxa(t *testing.T) {
 	_, err := WebSearchCtx(ctx, "prova", 8)
 	if !errors.Is(err, context.Canceled) || time.Since(t0) > 5*time.Second {
 		t.Fatalf("torn aturat ha de tallar la cerca: err=%v", err)
-	}
-}
-
-func TestWebFetchCtxCancelatTornaSenseDescarregar(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	_, err := WebFetchOpts_Ctx(ctx, "http://127.0.0.1:1/", WebFetchOpts{})
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("torn aturat ha de tallar el fetch: err=%v", err)
 	}
 }

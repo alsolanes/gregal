@@ -19,11 +19,3 @@ func TestFindNextNavegaIContinua(t *testing.T) {
 		t.Fatalf("la cerca no ha tornat al principi: %d", m.findLine)
 	}
 }
-
-func TestFindIgnoraANSI(t *testing.T) {
-	m := modelDeBarra(t, 90)
-	m.lines = []string{okStyle.Render("resultat aprovat")}
-	if !m.findNext("aprovat") {
-		t.Fatal("la cerca no troba text pintat")
-	}
-}

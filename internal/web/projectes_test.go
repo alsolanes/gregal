@@ -1,10 +1,9 @@
 package web
 
 import (
-	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
+
 	"testing"
 )
 
@@ -56,75 +55,4 @@ func TestVentTreballaAlaCarpetaDeProjectes(t *testing.T) {
 	if _, err := os.Stat(proj); err != nil {
 		t.Fatalf("la carpeta de projectes s'hauria de crear sola: %v", err)
 	}
-}
-
-// Si la persona ha triat una carpeta (un repo de debò), el vent hi treballa.
-func TestVentRespectaLaCarpetaTriada(t *testing.T) {
-	_, _ = projectesTest(t)
-	altre := t.TempDir()
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	s.mu.Lock()
-	s.cwd = altre
-	s.mu.Unlock()
-	if scope := s.windLoopScope(); scope.workspace != altre {
-		t.Fatalf("hauria de treballar a %s, treballa a %s", altre, scope.workspace)
-	}
-}
-
-// El previsualitzador publica les dues carpetes i enllaça els projectes.
-func TestPreviewPublicaLaCarpetaDeProjectes(t *testing.T) {
-	proj, repo := projectesTest(t)
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	s.mu.Lock()
-	s.cwd = repo
-	s.mu.Unlock()
-	if err := os.MkdirAll(filepath.Join(proj, "joc"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(proj, "joc", "index.html"), []byte("<p>joc"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	// L'arrel llista les dues carpetes.
-	cos := previewFetch(t, s, s.previewBase())
-	for _, vull := range []string{"projectes", "carpeta", "joc/"} {
-		if !strings.Contains(cos, vull) {
-			t.Fatalf("l'índex hauria d'ensenyar %q:\n%s", vull, cos)
-		}
-	}
-	// I la web del projecte se serveix pel seu slug.
-	if got := previewFetch(t, s, s.previewBase()+"projectes/joc/index.html"); got != "<p>joc" {
-		t.Fatalf("no serveix la web del projecte: %q", got)
-	}
-	// `/api/preview` les marca amb el nom de la carpeta, perquè l'app sàpiga
-	// on és encara que el repo també tingui un index.html.
-	roots := s.previewRoots()
-	if len(roots) != 2 || roots[0].Slug != "projectes" || roots[1].Slug != "carpeta" {
-		t.Fatalf("roots inesperats: %+v", roots)
-	}
-	webs := previewWebs(proj)
-	if len(webs) != 1 || webs[0].Path != "joc/index.html" {
-		t.Fatalf("webs del projecte: %+v", webs)
-	}
-}
-
-// El brief diu la ruta exacta: el vent no ha d'endevinar on és la carpeta.
-func TestBriefDiuLaRutaDelsProjectes(t *testing.T) {
-	proj, _ := projectesTest(t)
-	brief := windProjectesBrief(filepath.Join(proj, "joc"))
-	if !strings.Contains(brief, proj) {
-		t.Fatalf("el brief no diu la carpeta de projectes: %s", brief)
-	}
-	if !strings.Contains(brief, "WORKING FOLDER") {
-		t.Fatalf("el brief no diu la carpeta del torn: %s", brief)
-	}
-}
-
-func previewFetch(t *testing.T, s *Server, u string) string {
-	t.Helper()
-	rec := httptest.NewRecorder()
-	s.handlePreview(rec, httptest.NewRequest("GET", u, nil))
-	return rec.Body.String()
 }

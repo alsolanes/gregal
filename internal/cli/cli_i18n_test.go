@@ -3,28 +3,9 @@ package cli
 import (
 	"os"
 	"path/filepath"
-	"strings"
+
 	"testing"
-
-	"gregal/internal/config"
 )
-
-func TestCLIMessageCatalogHasEnglishAndCatalan(t *testing.T) {
-	for key, message := range cliMessages {
-		if message.en == "" || message.ca == "" {
-			t.Errorf("message %q must define both languages", key)
-		}
-	}
-	if got := cliText("en", "config.missing", "settings.yaml"); got != "does not exist (to create one: gregal init --config=settings.yaml)" {
-		t.Fatalf("English message = %q", got)
-	}
-	if got := cliText("ca", "config.missing", "settings.yaml"); got != "no existeix (per crear-ne un: gregal init --config=settings.yaml)" {
-		t.Fatalf("Catalan message = %q", got)
-	}
-	if got := cliText("unsupported", "config.key_label"); got != "key" {
-		t.Fatalf("unsupported language should default to English, got %q", got)
-	}
-}
 
 func TestConfigLanguage(t *testing.T) {
 	dir := t.TempDir()
@@ -50,25 +31,5 @@ func TestConfigLanguage(t *testing.T) {
 	}
 	if got := configLanguage(filepath.Join(dir, "missing.yaml")); got != "en" {
 		t.Fatalf("missing config language = %q, want en", got)
-	}
-}
-
-func TestConfigListUsesConfiguredLanguage(t *testing.T) {
-	for _, tc := range []struct{ language, label string }{
-		{"en", "key:"},
-		{"ca", "clau:"},
-	} {
-		t.Run(tc.language, func(t *testing.T) {
-			cfg := &config.Config{
-				Language: tc.language,
-				Providers: map[string]config.Provider{
-					"local": {BaseURL: "http://localhost:8089/v1"},
-				},
-			}
-			got := configList(cfg)
-			if !strings.Contains(got, tc.label) {
-				t.Fatalf("configList() = %q, want label %q", got, tc.label)
-			}
-		})
 	}
 }

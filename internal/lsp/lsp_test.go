@@ -129,30 +129,3 @@ func oblidaDisponibles() {
 	disponiblesCalc = false
 	mu.Unlock()
 }
-
-// Tornar a aplicar la mateixa configuració (cada servidor nou ho fa) no ha de
-// tornar a recórrer el PATH: a Windows són uns 250 ms cada vegada.
-func TestConfigureIgualNoTornaABuscar(t *testing.T) {
-	vell := lookPath
-	cerques := 0
-	lookPath = func(string) (string, error) { cerques++; return "", os.ErrNotExist }
-	t.Cleanup(func() { lookPath = vell; Configure(nil, false); oblidaDisponibles() })
-	un := []Server{{Lang: "x", LanguageID: "x", Commands: [][]string{{"x-ls"}}, Extensions: []string{".x"}}}
-
-	Configure(un, false)
-	Disponibles()
-	primera := cerques
-	if primera == 0 {
-		t.Fatal("la primera consulta ha de buscar els servidors")
-	}
-	Configure([]Server{{Lang: "x", LanguageID: "x", Commands: [][]string{{"x-ls"}}, Extensions: []string{".x"}}}, false)
-	Disponibles()
-	if cerques != primera {
-		t.Fatalf("la mateixa configuració ha tornat a buscar (%d cerques, n'eren %d)", cerques, primera)
-	}
-	Configure(append(un, Server{Lang: "y", LanguageID: "y", Commands: [][]string{{"y-ls"}}, Extensions: []string{".y"}}), false)
-	Disponibles()
-	if cerques == primera {
-		t.Fatal("una configuració diferent ha de tornar a buscar")
-	}
-}

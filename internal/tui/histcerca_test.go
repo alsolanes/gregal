@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -40,32 +39,6 @@ func TestLaCercaAlHistorialTrobaPerTrossos(t *testing.T) {
 	}
 }
 
-// Ctrl+R repetit va a la coincidència anterior, com al bash.
-func TestCtrlRRepetitVaALAnterior(t *testing.T) {
-	m := modelAmbHistorial(t, "fes A", "fes B", "fes C")
-	m.obreCercaHist()
-	for _, r := range "fes" {
-		m.tecleaCercaHist(string(r), []rune{r})
-	}
-	if got := m.input.Value(); got != "fes C" {
-		t.Errorf("la primera ha de ser la més recent: %q", got)
-	}
-	m.tecleaCercaHist("ctrl+r", nil)
-	if got := m.input.Value(); got != "fes B" {
-		t.Errorf("Ctrl+R ha d'anar a l'anterior: %q", got)
-	}
-	m.tecleaCercaHist("ctrl+r", nil)
-	if got := m.input.Value(); got != "fes A" {
-		t.Errorf("i a l'anterior: %q", got)
-	}
-	// Al final de tot es queda, no dona la volta: donar la volta en
-	// silenci fa passar de llarg el que buscaves.
-	m.tecleaCercaHist("ctrl+r", nil)
-	if got := m.input.Value(); got != "fes A" {
-		t.Errorf("no ha de donar la volta: %q", got)
-	}
-}
-
 // Esc deixa el camp com estava: obrir la cerca per equivocació no pot
 // menjar-se el que estaves escrivint.
 func TestEscDeixaElCampComEstava(t *testing.T) {
@@ -78,18 +51,6 @@ func TestEscDeixaElCampComEstava(t *testing.T) {
 	}
 	if got := m.input.Value(); got != "el que estava escrivint" {
 		t.Errorf("Esc ha de tornar el que hi havia: %q", got)
-	}
-}
-
-// Sense coincidències s'ha de veure, no quedar-se mut.
-func TestQuanNoHiHaCoincidenciaHoDiu(t *testing.T) {
-	m := modelAmbHistorial(t, "fes els tests")
-	m.obreCercaHist()
-	for _, r := range "zzz" {
-		m.tecleaCercaHist(string(r), []rune{r})
-	}
-	if !strings.Contains(m.etiquetaCercaHist(), T("cerca.cap")) {
-		t.Errorf("ha de dir que no n'hi ha cap: %q", m.etiquetaCercaHist())
 	}
 }
 

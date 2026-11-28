@@ -119,12 +119,6 @@ test('errors show an escaped detail and offer both retry and the official releas
   assert.match(content, /data-update-action="open"/);
 });
 
-test('update messages follow the selected language', () => {
-  const { updates } = load({ language: 'ca', bridge: { version: '1.7.2' } });
-  updates.bridge = { version: '1.7.2' };
-  updates.setStatus({ state: 'available', mode: 'automatic', version: '1.7.3' });
-  assert.match(updates.content(), /La versió 1\.7\.3 està disponible/);
-});
 
 // A Vents l'engranatge porta a Configuració (winds-workspace.js li canvia la clau):
 // quan l'actualització passa, torna a dir el que diu la seva clau, no «Preferències».

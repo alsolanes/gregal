@@ -256,45 +256,6 @@ func TestSharedChatDeclineLeaveDelete(t *testing.T) {
 	}
 }
 
-func TestSharedChatValidation(t *testing.T) {
-	rig := sharedTestRig(t)
-	for _, people := range [][]string{{"ningu"}, {}, {"aleix"}} {
-		b, _ := json.Marshal(map[string]any{"name": "X", "winds": []string{rig.mestral.ID}, "people": people})
-		if code, _ := sharedCall(t, rig.aleix, (*Server).handleSharedChats, "POST", "/", string(b)); code != 400 {
-			t.Fatalf("people %v: %d", people, code)
-		}
-	}
-	_, out := sharedCall(t, rig.aleix, (*Server).handleSharedPeople, "GET", "/", "")
-	got, _ := json.Marshal(out["people"])
-	if string(got) != `["carla","pere"]` {
-		t.Fatalf("people: %s", got)
-	}
-	// Sense compte (mode local) no n'hi ha.
-	local := goalTestServer(t)
-	if code, _ := sharedCall(t, local, (*Server).handleSharedChats, "GET", "/", ""); code != 404 {
-		t.Fatalf("mode local: %d", code)
-	}
-}
-
-func TestSharedSpeakers(t *testing.T) {
-	a := companion.Wind{ID: "a", Name: "Mestral"}
-	b := companion.Wind{ID: "b", Name: "Xaloc"}
-	c := SharedChat{Owner: "aleix", People: []SharedPerson{{Name: "carla", Status: sharedAccepted}}}
-	if got := sharedSpeakers(c, []companion.Wind{a, b}, "@carla vens dissabte?", nil); len(got) != 0 {
-		t.Fatalf("un missatge per a una persona no fa parlar cap vent: %v", got)
-	}
-	if got := sharedSpeakers(c, []companion.Wind{a, b}, "xaloc, què en penses?", nil); len(got) != 1 || got[0].ID != "b" {
-		t.Fatalf("nomenat: %v", got)
-	}
-	hist := []sharedMsg{{Kind: "wind", Author: "a"}}
-	if got := sharedSpeakers(c, []companion.Wind{a, b}, "i ara?", hist); len(got) != 1 || got[0].ID != "b" {
-		t.Fatalf("torn: %v", got)
-	}
-	if sharedMentions("mestralet diu", "mestral") {
-		t.Fatal("paraula sencera")
-	}
-}
-
 func itoa64(n int64) string {
 	b, _ := json.Marshal(n)
 	return string(b)

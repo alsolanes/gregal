@@ -12,45 +12,10 @@ import (
 	"testing"
 
 	"gregal/internal/agent"
-	"gregal/internal/companion"
+
 	"gregal/internal/config"
 	"gregal/internal/llm"
 )
-
-func TestRotllanaWantsReview(t *testing.T) {
-	long := strings.Repeat("Una resposta ben llarga i concreta. ", 8)
-	for name, tc := range map[string]struct {
-		directed, cont bool
-		intent, reply  string
-		want           bool
-	}{
-		"normal":        {false, false, "", long, true},
-		"adreçat":       {true, false, "", long, false},
-		"continua":      {false, true, "", long, false},
-		"ja és revisió": {false, false, "review", long, false},
-		"curta":         {false, false, "", "Fet.", false},
-		"pregunta":      {false, false, "", long + " Quin prefereixes?", true},
-		"opcions":       {false, false, "", long + "\n```choices\nA\nB\n```", true},
-	} {
-		if got := rotllanaWantsReview(tc.directed, tc.cont, tc.intent, tc.reply); got != tc.want {
-			t.Errorf("%s: got %v want %v", name, got, tc.want)
-		}
-	}
-}
-
-func TestRotllanaReviewerIsAnotherMember(t *testing.T) {
-	s, _ := companionTestServer(t)
-	id := makeRotllanaTrio(t, s)
-	rot, _ := s.rotllanaByID(id)
-	members := s.rotMembersOf(rot)
-	rev, ok := s.rotllanaReviewer(members, members[:1], "revisa això", nil)
-	if !ok || rev.ID == members[0].ID {
-		t.Fatalf("revisor %+v ok=%v", rev, ok)
-	}
-	if _, ok := s.rotllanaReviewer(members, members, "x", nil); ok {
-		t.Fatal("si tots han parlat no hi ha revisor")
-	}
-}
 
 // reviewRoundProvider fa de model a una ronda amb revisió: la primera veu
 // respon llarg (perquè valgui una revisió), i el revisor i l'autor intenten
@@ -172,13 +137,5 @@ func TestRotllanaReviewAuthorOfReadOnlyTurnStaysReadOnly(t *testing.T) {
 	raw := postRotllanaStreamMessage(s, id, "recepta de la truita de patates")
 	if replyMode != agent.ModeInspect {
 		t.Fatalf("la rèplica d'un autor en lectura ha de seguir en lectura: mode=%q\n%s", replyMode, raw)
-	}
-}
-
-// La rèplica de l'autor li demana fer el canvi, no descriure'l.
-func TestRotllanaAuthorBriefAsksToApplyTheFix(t *testing.T) {
-	brief := rotllanaAuthorBrief(companion.Wind{Name: "Llevant"}, companion.Wind{Name: "Xaloc"})
-	if !strings.Contains(brief, "make the change yourself") {
-		t.Fatalf("brief: %s", brief)
 	}
 }

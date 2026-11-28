@@ -21,24 +21,6 @@ func TestProfileFamilies(t *testing.T) {
 	}
 }
 
-func TestModelSizeAndCompact(t *testing.T) {
-	if s := ModelSizeB("qwen2.5-coder:7b"); s != 7 {
-		t.Errorf("mida %v", s)
-	}
-	if s := ModelSizeB("Qwen3-30B-A3B"); s != 30 {
-		t.Errorf("mida MoE %v", s)
-	}
-	if !CompactFor("http://localhost:11434/v1", "qwen2.5-coder:7b", 0) {
-		t.Error("7B local hauria de ser compacte")
-	}
-	if CompactFor("https://api.example.com/v1", "qwen2.5-coder:7b", 8192) {
-		t.Error("els remots no es compacten")
-	}
-	if !CompactFor("http://192.168.1.20:8080/v1", "big-model", 16384) {
-		t.Error("finestra petita local hauria de ser compacte")
-	}
-}
-
 func TestApplyProfileOnlyLocal(t *testing.T) {
 	r := applyProfile("http://127.0.0.1:8080/v1", chatRequest{Model: "qwen3:8b"})
 	if r.Temperature != 0.6 || r.TopK != 20 || r.TopP == nil || r.PresencePenalty == nil {

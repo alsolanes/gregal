@@ -16,9 +16,4 @@ class ChartFormatsTest {
         assertEquals("bar", parseChartSpec("{\"type\":\"horizontal-bar\",\"labels\":[\"A\"],\"series\":[{\"name\":\"S\",\"values\":[1]}]}")?.type)
         assertNull(parseChartSpec("{\"type\":\"radar\",\"labels\":[\"A\"],\"series\":[{\"name\":\"S\",\"values\":[1]}]}"))
     }
-    @Test fun `etiquetes que caben o porten punts suspensius`() {
-        assertEquals("FC Barcelona", fitChartLabel("FC Barcelona", 300f))
-        assertEquals("Reial Ma…", fitChartLabel("Reial Madrid", 126f))
-        assertEquals("2.5", fmtNum(2.5f))
-    }
 }

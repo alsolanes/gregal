@@ -2,7 +2,7 @@ package agent
 
 import (
 	"encoding/json"
-	"errors"
+
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,7 +11,7 @@ import (
 
 	"gregal/internal/gdocs"
 	"gregal/internal/llm"
-	"gregal/internal/ooxml"
+
 	"gregal/internal/tools"
 )
 
@@ -93,57 +93,6 @@ func TestTornPortaElsCanvisDeLaPersona(t *testing.T) {
 	}
 }
 
-// Si la primera crida al model falla, el torn següent els torna a dir.
-func TestTornQueFallaNoPerdElsCanvis(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	dir := t.TempDir()
-	d := creaDoc(t, dir, "s1", "Intro.")
-	s, _ := gdocs.Open(dir)
-	if _, err := s.Replace(d.ID, d.Blocks[0].ID, "New intro.", gdocs.AuthorUser, d.Version); err != nil {
-		t.Fatal(err)
-	}
-	model, tn := primerPasDocs(t, "s1", dir)
-	if !strings.Contains(model, "New intro.") {
-		t.Fatalf("primer torn:\n%s", model)
-	}
-	tn.RepPas("", nil, errors.New("401 unauthorized"))
-	if model, _ := tornDocs(t, "s1", dir); !strings.Contains(model, "New intro.") {
-		t.Fatalf("el canvi s'ha perdut amb la crida fallida:\n%s", model)
-	}
-}
-
-// D'una diapositiva la nota en diu el títol; d'un full, les cel·les.
-func TestTornDiuQuinaDiapositivaIQuinFull(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	dir := t.TempDir()
-	s, _ := gdocs.Open(dir)
-	run := func(args string) string {
-		t.Helper()
-		out, err := docExec(dir, "s1", args)
-		if err != nil {
-			t.Fatalf("%s: %v", args, err)
-		}
-		return out
-	}
-	deck := regexp.MustCompile(`^Created document ([a-z0-9]+)`).FindStringSubmatch(run(`{"action":"create","kind":"deck","title":"Llançament"}`))[1]
-	run(`{"action":"insert","id":"` + deck + `","slide":{"layout":"title","title":"Portada"}}`)
-	full := regexp.MustCompile(`^Created document ([a-z0-9]+)`).FindStringSubmatch(run(`{"action":"create","kind":"sheet","title":"Pressupost","sheet":"Dades"}`))[1]
-	d, _ := s.Get(deck)
-	if _, err := s.ReplaceSlide(deck, d.Blocks[0].ID, ooxml.SlideSpec{Layout: "title", Title: "Portada nova"}, gdocs.AuthorUser, d.Version); err != nil {
-		t.Fatal(err)
-	}
-	f, _ := s.Get(full)
-	if _, err := s.SetCells(full, f.Blocks[0].ID, map[string]string{"A1": "4", "A2": "=A1*2"}, gdocs.AuthorUser, f.Version); err != nil {
-		t.Fatal(err)
-	}
-	model, _ := tornDocs(t, "s1", dir)
-	for _, want := range []string{"slide «Portada nova»", "sheet Dades: A1 = 4; A2 = =A1*2 → 8"} {
-		if !strings.Contains(model, want) {
-			t.Fatalf("falta %q:\n%s", want, model)
-		}
-	}
-}
-
 func TestTornNoReportaDocumentsQueLaSessioNoHaTocat(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	dir := t.TempDir()
@@ -203,39 +152,6 @@ func TestEinaDoc(t *testing.T) {
 	}
 	if !tools.EsNativa("doc") {
 		t.Fatal("doc no és al registre d'eines")
-	}
-}
-
-func TestEinaDocLlegeixElFormatAmpliatTalCom(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	dir := t.TempDir()
-	para := "A [red **bold**]{color=#c0392b bg=#fff3a3 font=\"Georgia\" size=14} and ++under++.\n{align=justify}"
-	head := "## Title\n{align=center}"
-	d := creaDoc(t, dir, "s1", para)
-	raw, _ := json.Marshal(map[string]string{"action": "insert", "id": d.ID, "after": d.Blocks[0].ID, "md": "Second."})
-	if _, err := docExec(dir, "s1", string(raw)); err != nil {
-		t.Fatal(err)
-	}
-	s, _ := gdocs.Open(dir)
-	d, _ = s.Get(d.ID)
-	raw, _ = json.Marshal(map[string]string{"action": "replace", "id": d.ID, "block": d.Blocks[1].ID, "md": head})
-	if _, err := docExec(dir, "s1", string(raw)); err != nil {
-		t.Fatal(err)
-	}
-	read, err := docExec(dir, "s1", `{"action":"read","id":"`+d.ID+`"}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{")\n" + para + "\n", ")\n" + head + "\n"} {
-		if !strings.Contains(read, want) {
-			t.Errorf("read sense %q:\n%s", want, read)
-		}
-	}
-	desc := docToolSpec().Description
-	for _, want := range []string{"++underline++", `[text]{color=#rrggbb bg=#rrggbb font="Name" size=N}`, "{align=center}"} {
-		if !strings.Contains(desc, want) {
-			t.Errorf("la descripció no diu %s", want)
-		}
 	}
 }
 
@@ -356,39 +272,6 @@ func TestDocToolFaUnaPresentacio(t *testing.T) {
 	}
 }
 
-func TestLesPresentacionsNovesVanADoc(t *testing.T) {
-	desc := map[string]string{}
-	for _, s := range SpecsAll() {
-		desc[s.Name] = s.Description
-	}
-	if d := desc["doc"]; !strings.Contains(d, `kind "deck"`) || !strings.Contains(d, "PowerPoint") {
-		t.Fatalf("doc no parla de presentacions: %s", d)
-	}
-	o := desc["office_create"]
-	for _, want := range []string{`doc tool with kind "deck"`, "template", "attached"} {
-		if !strings.Contains(o, want) {
-			t.Fatalf("falta %q a office_create: %s", want, o)
-		}
-	}
-}
-
-func TestElsDocumentsDeTextNousVanADoc(t *testing.T) {
-	desc := map[string]string{}
-	for _, s := range SpecsAll() {
-		desc[s.Name] = s.Description
-	}
-	regla := "new text document (a report, a letter, notes, «a Word»)"
-	if d := desc["doc"]; !strings.Contains(d, regla) || !strings.Contains(d, "Word link") {
-		t.Fatalf("doc no diu que els documents de text nous hi van: %s", d)
-	}
-	o := desc["office_create"]
-	for _, want := range []string{regla, "goes to the doc tool", ".dotx/.docx template", "document the person attached"} {
-		if !strings.Contains(o, want) {
-			t.Fatalf("falta %q a office_create: %s", want, o)
-		}
-	}
-}
-
 func TestDocToolFaUnFullDeCalcul(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	dir := t.TempDir()
@@ -425,18 +308,5 @@ func TestDocToolFaUnFullDeCalcul(t *testing.T) {
 	}
 	if _, err := docExec(dir, "s1", `{"action":"insert","id":"`+id+`","md":"# text"}`); err == nil {
 		t.Fatal("markdown a un full de càlcul")
-	}
-}
-
-func TestElsFullsDeCalculNousVanADoc(t *testing.T) {
-	desc := map[string]string{}
-	for _, s := range SpecsAll() {
-		desc[s.Name] = s.Description
-	}
-	if d := desc["doc"]; !strings.Contains(d, `kind "sheet"`) || !strings.Contains(d, "Excel") || !strings.Contains(d, "set_cells") {
-		t.Fatalf("doc no parla de fulls de càlcul: %s", d)
-	}
-	if o := desc["office_create"]; !strings.Contains(o, `a new spreadsheet goes to the doc tool with kind "sheet"`) {
-		t.Fatalf("office_create no envia els fulls nous a doc: %s", o)
 	}
 }

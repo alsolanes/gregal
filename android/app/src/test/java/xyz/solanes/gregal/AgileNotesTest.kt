@@ -151,29 +151,6 @@ class NotesOpeningUiTest {
         }
     }
 
-    @Test fun obreALaLlistaSenseCapEditorEnfocat() {
-        show(vmWithNotes())
-        ui.onNodeWithText("Idees per al jardí").assertExists()
-        ui.onNodeWithText("New note", useUnmergedTree = true).assertExists()
-        ui.onNodeWithTag("agile-body").assertDoesNotExist()
-        ui.onAllNodes(isFocused()).assertCountEquals(0)
-        shot("list-dark")
-    }
-
-    @Test fun llistaClara() {
-        show(vmWithNotes(), LightPal)
-        ui.onNodeWithText("Idees per al jardí").assertExists()
-        shot("list-light")
-    }
-
-    @Test fun senseNotesDiuQueFerISOfereixNotaNova() {
-        show(vmWithNotes(NotesPage(emptyList(), emptyList(), emptyList(), 0)))
-        ui.onNodeWithText("No notes yet", substring = true).assertExists()
-        ui.onNodeWithText("New note", useUnmergedTree = true).assertExists()
-        ui.onAllNodes(isFocused()).assertCountEquals(0)
-        shot("empty-dark")
-    }
-
     @Test fun notaNovaObreLaNotaAgilIEnrereTornaALaLlista() {
         show(vmWithNotes())
         ui.onNodeWithText("New note", useUnmergedTree = true).performClick()

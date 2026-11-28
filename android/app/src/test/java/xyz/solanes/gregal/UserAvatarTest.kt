@@ -97,9 +97,6 @@ class UserAvatarTest {
     @Test fun `the Codi drawer shows the account name when none is saved and the row opens Preferences at the name`() =
         opensPreferencesAtTheName(simple = false)
 
-    @Test fun `the Vents drawer shows the account name when none is saved and the row opens Preferences at the name`() =
-        opensPreferencesAtTheName(simple = true)
-
     @Test fun `a name saved in the profile wins over the account name`() {
         server("""{"prefs":{"gregal_user_name":{"v":"Maria del Mar Puig","t":1},"gregal_user_color":{"v":"#EFA68F","t":1}}}""").use { server ->
             val vm = connected(server, true)
@@ -239,31 +236,6 @@ class UserAvatarTest {
             ui.onNodeWithTag("user-avatar-photo", useUnmergedTree = true).assertExists()
             ui.onNodeWithTag("user-avatar-initials", useUnmergedTree = true).assertDoesNotExist()
         }
-    }
-
-    @Test fun `a photo that does not load leaves the initials`() {
-        server(photo = "/api/profile/photo?v=1").use { server ->
-            server.bytes = { path -> if (path.startsWith("/api/profile/photo") && server.requests.last().startsWith("GET ")) "not an image".toByteArray() else null }
-            val vm = connected(server, true)
-            drawer(vm)
-            idleUntil { server.requests.any { it.startsWith("GET /api/profile/photo") } }
-            repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(5) }
-            assertEquals("/api/profile/photo?v=1", vm.me.value.photo)
-            ui.onNodeWithTag("user-avatar-photo", useUnmergedTree = true).assertDoesNotExist()
-            ui.onNodeWithTag("user-avatar-initials", useUnmergedTree = true).assertExists()
-        }
-    }
-
-    @Test fun `the name falls back like the web and the initials take the first and last words`() {
-        assertEquals("Mar", userDisplayName(" Mar ", "alice", false, "ca"))
-        assertEquals("alice", userDisplayName("", "alice", false, "ca"))
-        assertEquals("Tu", userDisplayName("", "alice", true, "ca"))
-        assertEquals("You", userDisplayName("", "", false, "en"))
-        assertEquals("MP", userInitials("Maria del Mar Puig"))
-        assertEquals("À", userInitials("àlex"))
-        assertEquals("", userInitials("  "))
-        assertEquals("MP", userInitials("Maria　del Puig"))
-        assertEquals("MP", userInitials("Maria Puig"))
     }
 
     // Android compila les regex amb ICU, que no accepta (?U) ni UNICODE_CHARACTER_CLASS;

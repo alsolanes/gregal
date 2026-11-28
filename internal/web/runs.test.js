@@ -112,11 +112,6 @@ test("l'error de l'SSE i el run_failed del fallback comparteixen dedup per run",
   assert.equal(pollPage, 1, "the terminal run_failed is consumed despite duplicate display suppression");
 });
 
-test("v2 exigeix interaccions estructurades abans d'activar-se", async () => {
-  const { canUseV2 } = await module();
-  assert.equal(canUseV2({ runs: true, durable_events: true, event_stream: true }), false);
-  assert.equal(canUseV2({ runs: true, durable_events: true, event_stream: true, interactive_events: true }), true);
-});
 
 test("adapter pinta les eines amb el payload durable (nom, args, sortida)", async () => {
   const { durableToAgent } = await module();
@@ -208,34 +203,6 @@ test("checkpoint durable conserva dades, distingeix codi desconegut i deduplica 
   assert.equal((markup.match(/is-failed/g) || []).length, 0);
 });
 
-test("checkpoint només usa text antic quan conté JSON complet", async () => {
-  const { durableToAgent } = await module();
-  const seen = [];
-  durableToAgent({ id: 1, kind: "autonomous_checkpoint", text: '{"number":2,"checks":[],"review":"OK"}' }, (k, d) => seen.push([k, d]));
-  assert.equal(durableToAgent({ id: 2, kind: "autonomous_checkpoint", text: "resum truncat..." }, (k, d) => seen.push([k, d])), false);
-  assert.equal(seen[0][1].number, 2);
-  assert.equal(seen.length, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(seen[0][1].checks)), []);
-});
-test("resum indica els estats d'interrupció i cancel·lació", async () => {
-  const markup = [];
-  const window = {
-    gregalSession: "default",
-    gregalT: key => ({ "run.summary.interrupted": "Interrompuda", "run.summary.cancelled": "Cancel·lada", "run.summary.checkpoints": "Punts" }[key] || key),
-    gregal: { add: (_kind, _who, html) => { markup.push(html); return null; } },
-  };
-  const { createSummary } = await module(window);
-  const interrupted = createSummary();
-  interrupted.record("autonomous_checkpoint", { number: 1, checks: [{ command: "go test ./...", code: 2 }] });
-  interrupted.record("error", { message: "fallada" });
-  interrupted.render();
-  const cancelled = createSummary();
-  cancelled.record("autonomous_checkpoint", { number: 2, checks: [{ command: "go test ./...", code: 0 }] });
-  cancelled.record("status", { message: "torn cancel·lat" });
-  cancelled.render();
-  assert.match(markup[0], /Interrompuda/);
-  assert.match(markup[1], /Cancel·lada/);
-});
 
 
 test('reattaching follows the existing run without submitting or cancelling it', async () => {

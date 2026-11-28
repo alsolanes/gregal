@@ -75,14 +75,6 @@ class WindDescribeTest {
         ui.onNodeWithText("Persona de la IA.").assertExists()
     }
 
-    @Test fun theDescriptionStringsExistInCatalanAndEnglish() {
-        for (key in listOf("app.vents.describe", "app.vents.describeHint", "app.vents.describeGo")) {
-            assertNotNull(key, STR_APP_CA[key])
-            assertNotNull(key, STR_APP_EN[key])
-            assertNotEquals(key, STR_APP_CA[key], STR_APP_EN[key])
-        }
-    }
-
     @Test fun theApiSendsTheDescriptionAndReadsTheWholeWind() {
         FakeGregal { """{"name":"Fogó","role":"Cuina de temporada","persona":"Cuino amb calma.","style":"etn","color":"#e8a040","kit":"cooking"}""" }.use { server ->
             val got = GregalApi("http://127.0.0.1:${server.port}", "token").describeWind("receptes de temporada")

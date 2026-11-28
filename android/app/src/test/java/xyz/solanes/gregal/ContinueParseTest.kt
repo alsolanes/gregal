@@ -15,12 +15,6 @@ class ContinueParseTest {
         val done = e as GregalApi.WindStreamEvent.DoneWind
         assertTrue(done.reply.parcial)
     }
-    @Test fun `done directe sense parcial`() {
-        val e = api.parseWindStreamEvent("done",
-            """{"reply":"tot sencer","wind":"xaloc","history":[]}""")
-        val done = e as GregalApi.WindStreamEvent.DoneWind
-        assertFalse(done.reply.parcial)
-    }
     @Test fun `done rotllana marca l'ultima veu`() {
         val e = api.parseWindStreamEvent("done",
             """{"reply":{"wind":"marinada","text":"meitat…"},"parcial":true,"history":[

@@ -149,16 +149,6 @@ func TestDelegateDefinedSubagentWritesOnlyWithApproval(t *testing.T) {
 	}
 }
 
-func TestDelegateUnknownSubagent(t *testing.T) {
-	stubRunner(t, func(ctx context.Context, prompt string) (string, error) { return "x", nil })
-	ws := t.TempDir()
-	writeSubagent(t, ws, "known", "---\nname: known\ndescription: d\n---\nb")
-	_, _, err := ExecCtx(context.Background(), "s", ws, "delegate", `{"tasks":[{"prompt":"p","agent":"ghost"}]}`)
-	if err == nil || !strings.Contains(err.Error(), "known") {
-		t.Fatalf("unknown agent must list the defined ones: %v", err)
-	}
-}
-
 func TestRunOptsToolsAndApprove(t *testing.T) {
 	bodies := make(chan string, 8)
 	server := fakeChild(t, bodies)

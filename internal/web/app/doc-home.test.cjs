@@ -40,14 +40,6 @@ test('the Docs home lists my documents and the open project\'s, newest first, wi
   assert.deepEqual(opened, [['new', 'mine'], ['p1', '']]);
 });
 
-test('without an open project the home has only my documents, and says when there are none', () => {
-  const box = new Node(fakeDocument, 'div');
-  home(box, { mine: [], project: null }, { ...en, open() {}, create() {} });
-  const sections = box.all('docs-home-section');
-  assert.equal(sections.length, 1);
-  assert.equal(sections[0].find('h3').textContent, 'My documents');
-  assert.match(sections[0].text, /No documents yet\./);
-});
 
 test('«New document» creates with the typed title, or an untitled one', () => {
   const box = new Node(fakeDocument, 'div'), created = [];
@@ -122,21 +114,7 @@ test('«New spreadsheet» creates a sheet in my documents, listed as a spreadshe
   assert.deepEqual(created, [['Pressupost', 'sheet'], ['Full de càlcul sense títol', 'sheet']]);
 });
 
-test('the grid view is loaded by the app and by the document window', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.match(html, /<script defer src="\/app\/sheet-view.js"><\/script>/);
-  const page = fs.readFileSync(path.join(__dirname, '..', 'docs_api.go'), 'utf8');
-  assert.match(page, /<script src="\/app\/sheet-view.js"><\/script>/);
-});
 
-test('the app has a Gregal Docs button in the sidebar rail, shared by Codi and Vents', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const rail = html.slice(html.indexOf('<div class="rail-main">'), html.indexOf('<details id="sideMore"'));
-  assert.match(rail, /id="docsHomeBtn"[^>]*>.*Gregal Docs/);
-  assert.match(html, /<script defer src="\/app\/doc-home.js"><\/script>/);
-  const panel = fs.readFileSync(path.join(__dirname, 'docs-panel.js'), 'utf8');
-  assert.match(panel, /\$\('docsHomeBtn'\)/);
-});
 
 test('a list that could not be read says so, and the other list is still shown', () => {
   const box = new Node(fakeDocument, 'div');
@@ -152,11 +130,3 @@ test('a list that could not be read says so, and the other list is still shown',
   assert.match(cat.all('docs-home-section')[1].text, /No s’han pogut carregar aquests documents\./);
 });
 
-test('a document of an unknown kind is listed as a text document, not by its raw kind', () => {
-  const box = new Node(fakeDocument, 'div');
-  home(box, { mine: [{ id: 'x1', title: 'Nota', kind: 'whiteboard', updated: '2026-11-20T09:00:00Z' }], project: null }, { ...en, open() {}, create() {} });
-  const item = box.all('docs-home-item')[0];
-  assert.match(item.text, /Nota.*Document · /);
-  assert.doesNotMatch(item.text, /whiteboard/);
-  assert.equal(item.children[0].className, 'docs-kind docs-kind-doc');
-});

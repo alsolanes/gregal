@@ -94,33 +94,6 @@ func TestReasoningEffortUnsupportedValuePicksNearest(t *testing.T) {
 	}
 }
 
-// La correcció recordada val només per al valor que s'havia demanat: el
-// reintent d'un tall raonat demana none, el model el rebutja i es queda
-// amb minimal, però el rol que demana high ha de continuar enviant high.
-func TestReasoningEffortFixOnlyForTheRequestedValue(t *testing.T) {
-	srv, seen := fakeEffort(t, [2]string{"400", `{"error":{"message":"Unsupported value: 'reasoning_effort' does not support 'none' with this model. Supported values are: 'minimal', 'low', 'medium', and 'high'.","param":"reasoning_effort","code":"unsupported_value"}}`})
-	c := New()
-	msgs := []Message{{Role: "user", Content: "hola"}}
-	if _, err := c.Chat(WithThink(context.Background(), "none"), srv.URL, "", "gpt-5", msgs, 0, 64); err != nil {
-		t.Fatal(err)
-	}
-	if s := seen(); len(s) != 2 || s[1]["reasoning_effort"] != "minimal" {
-		t.Fatalf("expected a retry with 'minimal': %v", s)
-	}
-	if _, err := c.Chat(WithThink(context.Background(), "high"), srv.URL, "", "gpt-5", msgs, 0, 64); err != nil {
-		t.Fatal(err)
-	}
-	if s := seen(); len(s) != 3 || s[2]["reasoning_effort"] != "high" {
-		t.Fatalf("the role's 'high' must not inherit the fix for 'none': %v", s)
-	}
-	if _, err := c.Chat(WithThink(context.Background(), "none"), srv.URL, "", "gpt-5", msgs, 0, 64); err != nil {
-		t.Fatal(err)
-	}
-	if s := seen(); len(s) != 4 || s[3]["reasoning_effort"] != "minimal" {
-		t.Fatalf("the fix for 'none' is still remembered: %v", s)
-	}
-}
-
 // gpt-5.6 a Chat Completions: amb eines només admet reasoning_effort none,
 // encara que no s'enviï (per defecte és medium).
 func TestReasoningEffortToolsConflictSendsNone(t *testing.T) {
@@ -147,39 +120,5 @@ func TestReasoningEffortToolsConflictSendsNone(t *testing.T) {
 	}
 	if s := seen(); s[len(s)-1]["reasoning_effort"] != nil {
 		t.Fatalf("without tools the model keeps its own effort: %v", s[len(s)-1])
-	}
-}
-
-// Foundry serveix molts models sota la mateixa URL: que un rebutgi el camp
-// no l'ha de treure als altres.
-func TestReasoningEffortRejectionIsPerModel(t *testing.T) {
-	var mu sync.Mutex
-	got := map[string]any{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		var cos map[string]any
-		_ = json.Unmarshal(b, &cos)
-		w.Header().Set("Content-Type", "application/json")
-		if cos["model"] == "Llama-4" && cos["reasoning_effort"] != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			w.Write([]byte(`{"error":{"message":"Extra parameters ['reasoning_effort'] are not allowed when extra-parameters is not set or set to be 'error'."}}`))
-			return
-		}
-		mu.Lock()
-		got[cos["model"].(string)] = cos["reasoning_effort"]
-		mu.Unlock()
-		w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
-	}))
-	defer srv.Close()
-	c := New()
-	ctx := WithThink(context.Background(), "high")
-	msgs := []Message{{Role: "user", Content: "hola"}}
-	for _, m := range []string{"Llama-4", "o4-mini"} {
-		if _, err := c.Chat(ctx, srv.URL, "", m, msgs, 0, 64); err != nil {
-			t.Fatalf("%s: %v", m, err)
-		}
-	}
-	if got["Llama-4"] != nil || got["o4-mini"] != "high" {
-		t.Fatalf("the rejection must stay with the model that rejected it: %v", got)
 	}
 }

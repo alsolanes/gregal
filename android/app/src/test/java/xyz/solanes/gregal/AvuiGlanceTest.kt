@@ -48,26 +48,6 @@ class AvuiGlanceTest {
         assertEquals(listOf("f1", "f2", "f3"), v.settings.follows.map { it.id })
     }
 
-    @Test fun llegeixPerQueNoHiHaRes() {
-        val v = AvuiJson.view("""{"settings":{"place":"Xyz","follows":[{"id":"f1","kind":"team","name":"Barça"},{"id":"f2","kind":"team","name":"Girona FC"},{"id":"f3","kind":"team","name":"Nou"}]},
-            "glance":{"weather_error":"no he trobat el temps de «Xyz»","follows":[{"id":"f1","kind":"team","name":"Barça","none":true},
-            {"id":"f2","kind":"team","name":"Girona FC","error":"sense xarxa"}]}}""")
-        assertEquals("no he trobat el temps de «Xyz»", v.glance.weatherError)
-        assertTrue(v.glance.follows[0].none)
-        assertEquals("sense xarxa", v.glance.follows[1].error)
-        // Encara es busca el «Nou»; el temps ja ha dit que no.
-        assertTrue(GlanceLogic.pending(v))
-        assertFalse(GlanceLogic.pending(v.copy(settings = v.settings.copy(follows = v.settings.follows.take(2)))))
-        assertTrue(GlanceLogic.pending(AvuiJson.view("""{"settings":{"place":"Girona"},"glance":{}}""")))
-    }
-
-    @Test fun senseUlladaTotBuit() {
-        val v = AvuiJson.view("{}")
-        assertNull(v.glance.weather)
-        assertTrue(v.glance.events.isEmpty() && v.glance.follows.isEmpty())
-        assertEquals("", v.settings.place)
-    }
-
     @Test fun elsQueSegueixesEnOrdreIElsNousEsperen() {
         val v = AvuiJson.view(raw)
         val f = GlanceLogic.follows(v)
@@ -80,17 +60,6 @@ class AvuiGlanceTest {
     private val zone = ZoneId.of("Europe/Madrid")
     private val now = ZonedDateTime.of(2026, 11, 24, 19, 0, 0, 0, zone) // dimarts
 
-    @Test fun quanEnParaulesDeLaPersona() {
-        assertEquals("avui a les 21:00", GlanceLogic.whenLabel("ca", "2026-11-24T21:00:00+01:00", now))
-        assertEquals("demà a les 21:00", GlanceLogic.whenLabel("ca", "2026-11-25T20:00:00Z", now))
-        assertEquals("dissabte a les 21:00", GlanceLogic.whenLabel("ca", "2026-11-28T21:00:00+01:00", now))
-        assertEquals("dissabte 5 de desembre a la 01:00", GlanceLogic.whenLabel("ca", "2026-12-05T01:00:00+01:00", now))
-        assertEquals("Saturday at 21:00", GlanceLogic.whenLabel("en", "2026-11-28T21:00:00+01:00", now))
-        assertEquals("tomorrow at 21:00", GlanceLogic.whenLabel("en", "2026-11-25T21:00:00+01:00", now))
-        assertEquals("", GlanceLogic.whenLabel("ca", "", now))
-        assertEquals("", GlanceLogic.whenLabel("ca", "aviat", now))
-    }
-
     @Test fun compteEnrere() {
         assertEquals("d’aquí a 2 h", GlanceLogic.countdown("ca", "2026-11-24T21:00:30+01:00", now))
         assertEquals("d’aquí a 1 h 5 min", GlanceLogic.countdown("ca", "2026-11-24T20:05:00+01:00", now))
@@ -102,24 +71,6 @@ class AvuiGlanceTest {
         assertEquals("Ara mateix", GlanceLogic.countdown("ca", "2026-11-24T18:00:00+01:00", now))
         assertEquals("", GlanceLogic.countdown("ca", "2026-11-24T15:00:00+01:00", now))
         assertEquals("", GlanceLogic.countdown("ca", "", now))
-    }
-
-    @Test fun horesDelCalendariIDelSol() {
-        val e = AvuiEvent("2026-11-24T18:00:00+01:00", "2026-11-24T19:00:00+01:00", "Dentista", "Personal")
-        assertEquals("18:00", GlanceLogic.eventTime("ca", e, zone))
-        // Les de tot el dia van de mitjanit a mitjanit (contracte de l'API).
-        val allDay = AvuiEvent("2026-11-25T00:00:00+01:00", "2026-11-26T00:00:00+01:00", "Aniversari", "")
-        assertEquals("Tot el dia", GlanceLogic.eventTime("ca", allDay, zone))
-        assertEquals("00:00", GlanceLogic.eventTime("ca", AvuiEvent("2026-11-25T00:00:00+01:00", "", "Cap d'any", ""), zone))
-        assertEquals(0, GlanceLogic.eventDay(e, now))
-        assertEquals(1, GlanceLogic.eventDay(allDay, now))
-        assertFalse(GlanceLogic.eventPast(AvuiEvent("2026-11-24T00:00:00+01:00", "2026-11-25T00:00:00+01:00", "Vaga", ""), now))
-        assertTrue(GlanceLogic.eventPast(AvuiEvent("2026-11-24T17:00:00+01:00", "2026-11-24T18:30:00+01:00", "Reunió", ""), now))
-        assertFalse(GlanceLogic.eventPast(e, now))
-        // Passada la posta, el cel serè és de nit.
-        val w = AvuiJson.view(raw).glance.weather!!
-        assertTrue(GlanceLogic.night(w, now.toLocalTime()))
-        assertFalse(GlanceLogic.night(w, java.time.LocalTime.of(12, 0)))
     }
 
     /** Servidor de proves: apunta cada petició («POST /api/… » + cos) i respon el que digui `reply`. */

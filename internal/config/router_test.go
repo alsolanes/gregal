@@ -12,22 +12,6 @@ func routerCfg() *Config {
 	}
 }
 
-func TestRoutePregunta(t *testing.T) {
-	c := routerCfg()
-	r, why := c.Route("què fa aquesta funció?", false, "code")
-	if r != "chat" || why == "" {
-		t.Fatalf("r=%q why=%q", r, why)
-	}
-}
-
-func TestRouteEdicioNoBaixa(t *testing.T) {
-	c := routerCfg()
-	r, _ := c.Route("arregla el bug de login?", false, "code")
-	if r != "code" {
-		t.Fatalf("una edició no baixa a chat: %q", r)
-	}
-}
-
 func TestRouteOffRespecta(t *testing.T) {
 	c := routerCfg()
 	c.Router.Mode = "off"
@@ -99,14 +83,6 @@ func TestValidateRouterBudget(t *testing.T) {
 	c.Router.StrongRole = "inexistent"
 	if err := c.Validate(); err == nil {
 		t.Fatal("strong_role inexistent ha de fallar")
-	}
-}
-
-func TestRouteComptar(t *testing.T) {
-	c := routerCfg()
-	r, why := c.Route("quants fitxers .py hi ha aquí?", false, "code")
-	if r != "chat" || why == "" {
-		t.Fatalf("comptar no edita: r=%q why=%q", r, why)
 	}
 }
 

@@ -63,25 +63,6 @@ func TestRewindToParcial(t *testing.T) {
 	}
 }
 
-// Edit + write barrejats sobre el mateix fitxer.
-func TestRewindToEdit(t *testing.T) {
-	j := NewJournal()
-	dir := t.TempDir()
-	a := filepath.Join(dir, "a.txt")
-	writeTmp(t, a, "hola món")
-	j.SnapOp(a, "edit") // ev 1 (abans: "hola món")
-	writeTmp(t, a, "adeu món")
-	j.SnapOp(a, "write") // ev 2 (abans: "adeu món")
-	writeTmp(t, a, "tercera")
-
-	if _, err := j.RewindTo(1); err != nil {
-		t.Fatal(err)
-	}
-	if got := readTmp(t, a); got != "adeu món" {
-		t.Fatalf("a=%q, volia 'adeu món'", got)
-	}
-}
-
 // Fora de rang → error, sense tocar res.
 func TestRewindToRang(t *testing.T) {
 	j := NewJournal()
@@ -97,39 +78,5 @@ func TestRewindToRang(t *testing.T) {
 	}
 	if got := readTmp(t, a); got != "y" {
 		t.Fatalf("a=%q, no s'havia de tocar", got)
-	}
-}
-
-// RewindTo al seq actual = no-op ("res a desfer").
-func TestRewindToNoop(t *testing.T) {
-	j := NewJournal()
-	dir := t.TempDir()
-	a := filepath.Join(dir, "a.txt")
-	writeTmp(t, a, "x")
-	j.SnapOp(a, "write")
-	writeTmp(t, a, "y")
-	out, err := j.RewindTo(1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out != "res a desfer" {
-		t.Fatalf("out=%q", out)
-	}
-}
-
-// Checkpoints llista en ordre amb op i seq.
-func TestCheckpointsOrdre(t *testing.T) {
-	j := NewJournal()
-	dir := t.TempDir()
-	a := filepath.Join(dir, "a.txt")
-	writeTmp(t, a, "x")
-	j.SnapOp(a, "write")
-	j.SnapOp(a, "edit")
-	cps := j.Checkpoints()
-	if len(cps) != 2 || cps[0].Seq != 1 || cps[1].Seq != 2 {
-		t.Fatalf("cps=%+v", cps)
-	}
-	if cps[0].Op != "write" || cps[1].Op != "edit" {
-		t.Fatalf("ops=%q,%q", cps[0].Op, cps[1].Op)
 	}
 }

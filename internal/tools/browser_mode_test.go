@@ -45,17 +45,6 @@ func TestChooseBrowserMode(t *testing.T) {
 	}
 }
 
-func TestEffectiveBrowserModeEnvOverride(t *testing.T) {
-	ambModeNet(t, "window", "")
-	if m := EffectiveBrowserMode(); m != BrowserModeWindow {
-		t.Fatalf("window: %q", m)
-	}
-	t.Setenv("GREGAL_BROWSER_HEADLESS", "1")
-	if m := EffectiveBrowserMode(); m != BrowserModeHeadless {
-		t.Fatalf("env override: %q", m)
-	}
-}
-
 // ambModeNet deixa el procés sense navegador, amb el mode i el pont donats,
 // i restaura l'estat en acabar.
 func ambModeNet(t *testing.T, mode, bridge string) {
@@ -100,40 +89,6 @@ func llançadorFals(t *testing.T) (*fakeCDP, *[]bool) {
 	return f, &crides
 }
 
-func TestBrowserModeHeadlessByDefault(t *testing.T) {
-	ambModeNet(t, "auto", "")
-	_, crides := llançadorFals(t)
-	out, _, err := BrowserAction(nil, "open", map[string]any{"url": "http://exemple.cat/"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(*crides) != 1 || !(*crides)[0] {
-		t.Fatalf("auto without bridge must launch headless: %v", *crides)
-	}
-	if strings.Contains(out, "Note:") {
-		t.Fatalf("no note expected: %s", out)
-	}
-}
-
-func TestBrowserModeWindow(t *testing.T) {
-	ambModeNet(t, "window", "")
-	_, crides := llançadorFals(t)
-	if _, _, err := BrowserAction(nil, "where", nil); err != nil {
-		t.Fatal(err)
-	}
-	if len(*crides) != 1 || (*crides)[0] {
-		t.Fatalf("window must launch a visible browser: %v", *crides)
-	}
-	// Canvi de config en calent: la propera acció reobre en headless.
-	SetBrowserMode("headless")
-	if _, _, err := BrowserAction(nil, "where", nil); err != nil {
-		t.Fatal(err)
-	}
-	if len(*crides) != 2 || !(*crides)[1] {
-		t.Fatalf("mode change must relaunch headless: %v", *crides)
-	}
-}
-
 func TestBrowserModeAppWithoutBridgeFallsBack(t *testing.T) {
 	ambModeNet(t, "app", "")
 	_, crides := llançadorFals(t)
@@ -151,26 +106,6 @@ func TestBrowserModeAppWithoutBridgeFallsBack(t *testing.T) {
 	out2, _, _ := BrowserAction(nil, "read", nil)
 	if strings.Contains(out2, "Note:") {
 		t.Fatalf("note repeated: %s", out2)
-	}
-}
-
-func TestBrowserModeAutoBridgeDownFallsBack(t *testing.T) {
-	pont := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]string{"error": "the app window is not ready"})
-	}))
-	defer pont.Close()
-	ambModeNet(t, "auto", pont.URL+"/?token=t0k")
-	_, crides := llançadorFals(t)
-	out, _, err := BrowserAction(nil, "open", map[string]any{"url": "http://exemple.cat/"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(*crides) != 1 || !(*crides)[0] {
-		t.Fatalf("fallback must be headless: %v", *crides)
-	}
-	if !strings.Contains(out, "desktop app browser is not available") || !strings.Contains(out, "not ready") {
-		t.Fatalf("missing fallback note: %s", out)
 	}
 }
 

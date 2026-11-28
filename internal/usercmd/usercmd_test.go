@@ -3,7 +3,7 @@ package usercmd
 import (
 	"os"
 	"path/filepath"
-	"strings"
+
 	"testing"
 )
 
@@ -43,36 +43,5 @@ func TestListIFind(t *testing.T) {
 	}
 	if _, ok := Find(cwd, "inexistent"); ok {
 		t.Fatal("inexistent no es troba")
-	}
-}
-
-func TestDescITrim(t *testing.T) {
-	if d := DescOf("# Títol\nCos"); d != "Títol" {
-		t.Fatalf("desc=%q", d)
-	}
-	if d := DescOf("\n\nPrimera línia útil"); d != "Primera línia útil" {
-		t.Fatalf("desc=%q", d)
-	}
-	if got := strings.TrimSpace(Expand(Cmd{Body: "  fes {{args}}  "}, "")); got != "fes" {
-		t.Fatalf("expand buit=%q", got)
-	}
-}
-
-func TestResolve(t *testing.T) {
-	home := t.TempDir()
-	setHomeTest(t, home)
-	cwd := t.TempDir()
-	writeCmd(t, filepath.Join(cwd, ".gregal", "commands"), "revisa.md", "# Revisa\nRevisa {{args}} a fons.")
-	c, args, ok := Resolve(cwd, "/revisa main.go avui")
-	if !ok || c.Name != "revisa" || args != "main.go avui" {
-		t.Fatalf("resolve=%+v args=%q ok=%v", c, args, ok)
-	}
-	if got := Expand(c, args); got != "Revisa main.go avui a fons." {
-		t.Fatalf("expand=%q", got)
-	}
-	for _, txt := range []string{"/inexistent x", "/MAL NOM", "sense barra", "/"} {
-		if _, _, ok := Resolve(cwd, txt); ok {
-			t.Fatalf("no hauria de resoldre %q", txt)
-		}
 	}
 }

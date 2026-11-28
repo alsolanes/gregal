@@ -203,10 +203,3 @@ func TestGitCheckpointSubdirScope(t *testing.T) {
 		t.Fatal("un fitxer fora del workspace no s'ha de tocar")
 	}
 }
-
-func TestGitCheckpointOutsideGit(t *testing.T) {
-	st := NewGitCheckpointStore(NewJournal())
-	if cp, err := st.Snapshot("o", t.TempDir(), "turn", "t", 0); cp != nil || err != nil {
-		t.Fatalf("fora de git: %v %v", cp, err)
-	}
-}

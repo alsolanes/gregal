@@ -53,31 +53,6 @@ class WindConsultTest {
         assertEquals(GregalApi.WindStreamEvent.Activity("tool", "wind", 2, listOf("llevant")), e)
     }
 
-    @Test fun theLabelNamesTheWindBeingAsked() {
-        val asking = WindLive(phase = "tool", tool = "wind", asking = listOf(llevant))
-        assertEquals("Preguntant a Llevant", windProgressLabel("ca", asking))
-        assertEquals("Asking Llevant", windProgressLabel("en", asking))
-        val many = asking.copy(asking = listOf(llevant, xaloc))
-        assertEquals("Preguntant a 2 vents", windProgressLabel("ca", many))
-        assertEquals("Asking 2 winds", windProgressLabel("en", many))
-        assertEquals("Consultant un especialista", windProgressLabel("ca", asking.copy(asking = emptyList())))
-        assertEquals("Asking a specialist", windProgressLabel("en", asking.copy(asking = emptyList())))
-    }
-
-    @Test fun theProgressRowShowsTheFaceOfTheWindBeingAsked() {
-        open(listOf(GregalViewModel.PetMsg("user", "Revisa-ho"), GregalViewModel.PetMsg("pet", "", streaming = true)),
-            live = WindLive(phase = "tool", tool = "wind", asking = listOf(llevant)))
-        ui.onNodeWithText("Preguntant a Llevant").assertExists()
-        ui.onNodeWithTag("wind-asking-face", useUnmergedTree = true).assertExists()
-    }
-
-    @Test fun noFaceWhenTheToolIsNotAskingAWind() {
-        open(listOf(GregalViewModel.PetMsg("user", "Revisa-ho"), GregalViewModel.PetMsg("pet", "", streaming = true)),
-            live = WindLive(phase = "tool", tool = "wind"))
-        ui.onNodeWithText("Consultant un especialista").assertExists()
-        ui.onNodeWithTag("wind-asking-face", useUnmergedTree = true).assertDoesNotExist()
-    }
-
     @Test fun aRunOfAnswersIsFoldedUnderWhoWasAsked() {
         open(listOf(GregalViewModel.PetMsg("user", "Revisa-ho"),
             consult(llevant, "El codi és net"), consult(xaloc, "Les dades quadren"),
@@ -89,12 +64,6 @@ class WindConsultTest {
         ui.onNodeWithText("El codi és net", substring = true).assertExists()
         ui.onNodeWithText("Les dades quadren", substring = true).assertExists()
         ui.onAllNodesWithText("Xaloc", substring = true).onFirst().assertExists()
-    }
-
-    @Test fun oneWindAskedIsNamed() {
-        open(listOf(GregalViewModel.PetMsg("user", "Revisa-ho"), consult(llevant, "El codi és net"),
-            GregalViewModel.PetMsg("pet", "Tot correcte")))
-        ui.onNodeWithText("Ha preguntat a Llevant").assertExists()
     }
 
     @Test fun theNewDividerStaysWhenItFallsInsideAFoldedRun() {

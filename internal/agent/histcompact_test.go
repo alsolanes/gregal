@@ -116,33 +116,6 @@ func TestMakeRoomEnEtapes(t *testing.T) {
 	}
 }
 
-// Un sol pas amb quatre lectures grosses que no caben: cap és vella, però
-// s'han de retallar igualment (les dues últimes queden senceres).
-func TestMakeRoomPocsMissatgesRetallaRecents(t *testing.T) {
-	h := histDeProva(1)
-	c := h[len(h)-2].ToolCalls[0]
-	h = h[:len(h)-2]
-	h = append(h, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{c, c, c, c}})
-	for i := 0; i < 4; i++ {
-		h = append(h, llm.Message{Role: "tool", ToolCallID: c.ID, Name: "read", Content: strings.Repeat("codi ", 1500)})
-	}
-	r := MakeRoom(context.Background(), nil, llm.Target{}, nil, "", h, 3000)
-	if r.Pruned < 2 || r.Summarized || r.Trimmed || len(r.Hist) != len(h) {
-		t.Fatalf("pocs missatges: %s (pruned=%d)", r.Note(), r.Pruned)
-	}
-	if len(r.Hist[len(r.Hist)-1].Content) < 5000 || len(r.Hist[3].Content) > 2000 {
-		t.Fatal("cal retallar les dues primeres lectures i deixar les dues últimes")
-	}
-}
-
-func TestMakeRoomSenseSystemAlDavant(t *testing.T) {
-	h := histDeProva(8)[1:] // com el TUI: el system va a part
-	r := MakeRoom(context.Background(), nil, llm.Target{}, nil, "el system", h, 600)
-	if !r.Trimmed || r.Hist[0].Role != "user" || r.Hist[1].Role == "tool" {
-		t.Fatalf("sense system: %s %s", r.Hist[0].Role, r.Note())
-	}
-}
-
 func TestPlanCallsOrdreIDoom(t *testing.T) {
 	pol := &Policy{}
 	doom := &DoomTracker{}

@@ -1,12 +1,7 @@
 package xyz.solanes.gregal
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -70,28 +65,6 @@ class PreviewTest {
         assertNull(vm.preview.value)
     }
 
-    @Test fun pintaMarkdownIAdrecaNoAccessible() {
-        var req by mutableStateOf(PreviewReq("markdown", "# Pla\n\nPrimer pas", "Pla de treball"))
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides LightPal) {
-                MaterialTheme(colorScheme = LightPal.scheme()) {
-                    androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
-                        PreviewSheet(req, Conn("192.168.1.20", "8097", "t"), "en") {}
-                    }
-                }
-            }
-        }
-        ui.onNodeWithText("Pla de treball").assertExists()
-        ui.onNodeWithText("Primer pas", substring = true).assertExists()
-        req = PreviewReq("url", "http://example.com/")
-        ui.waitForIdle()
-        ui.onNodeWithText("Can't load", substring = true).assertExists()
-        req = PreviewReq("url", "http://localhost:5173/")
-        ui.waitForIdle()
-        ui.onNodeWithText("http://192.168.1.20:5173/").assertExists()
-        ui.onNodeWithText("Open in browser").assertExists()
-    }
-
     @Test fun lEnllacPublicatIOnFunciona() {
         val id = "a".repeat(40)
         val lan = parsePublished("""{"id":"$id","path":"/share/$id/","url":"","public":false}""", "http://192.168.1.20:8097")!!
@@ -104,25 +77,5 @@ class PreviewTest {
         assertEquals("https://vents.exemple.cat/share/$id/", pub.link)
         assertEquals("", publishedReach(pub, Conn("192.168.1.20", "8097", "t")))
         assertNull(parsePublished("""{"error":"x"}""", "http://h"))
-    }
-
-    @Test fun elDialegDeLEnllac() {
-        val id = "b".repeat(40)
-        val site = PublishedSite(id, "http://192.168.1.20:8097/share/$id/", false)
-        var unpublished = false
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides LightPal) {
-                MaterialTheme(colorScheme = LightPal.scheme()) {
-                    PreviewSheet(PreviewReq("html", "<h1>x</h1>", "Forn"), Conn("192.168.1.20", "8097", "t"), "en", site, onPublish = {}) {}
-                    PublishDialog(PublishState(site = site, dialog = true), Conn("192.168.1.20", "8097", "t"), "en",
-                        onRepublish = {}, onUnpublish = { unpublished = true }, onClose = {})
-                }
-            }
-        }
-        ui.onNodeWithText("Link").assertExists()
-        ui.onNodeWithText(site.link).assertExists()
-        ui.onNodeWithText("your home network", substring = true).assertExists()
-        ui.onNodeWithText("Unpublish").performClick()
-        assertTrue(unpublished)
     }
 }

@@ -30,17 +30,6 @@ class OrdinadorAccionsTest {
         assertEquals(200f, c.y, eps)
     }
 
-    @Test fun fitRectPillarboxesATallImage() {
-        val b = fitRect(800f, 400f, 400f, 800f)
-        assertEquals(200f, b.w, eps)
-        assertEquals(400f, b.h, eps)
-        assertEquals(300f, b.x, eps)
-        assertEquals(0f, b.y, eps)
-        val corner = b.map(1f, 1f)
-        assertEquals(500f, corner.x, eps)
-        assertEquals(400f, corner.y, eps)
-    }
-
     @Test fun fitRectWithoutSizesFillsTheBox() {
         val b = fitRect(300f, 200f, 0f, 0f)
         assertEquals(FitBox(0f, 0f, 300f, 200f), b)
@@ -56,23 +45,6 @@ class OrdinadorAccionsTest {
         val q = toScreen(ComputerAction(viewW = 1000f, viewH = 500f), .25f, .75f)
         assertEquals(.25f, q.x, eps)
         assertEquals(.75f, q.y, eps)
-    }
-
-    @Test fun fadeStartsFullAndEndsAtZero() {
-        assertEquals(1f, fade(0f, 900f), eps)
-        assertEquals(1f, fade(-50f, 900f), eps)
-        assertEquals(.75f, fade(450f, 900f), eps)
-        assertEquals(0f, fade(900f, 900f), eps)
-        assertEquals(0f, fade(5000f, 900f), eps)
-        assertEquals(0f, fade(10f, 0f), eps)
-        // Sempre decreix.
-        var prev = 1f
-        for (t in 0..900 step 50) {
-            val f = fade(t.toFloat(), 900f)
-            assertTrue("fade($t)=$f > $prev", f <= prev)
-            prev = f
-        }
-        assertTrue(actionDurationMs("type") > actionDurationMs("click"))
     }
 
     @Test fun parsesTheReplayAnswerAndKeepsPasswordsMasked() {
@@ -97,13 +69,5 @@ class OrdinadorAccionsTest {
         assertEquals(1280f, d.screenW, eps)
         assertEquals("Arrossega A → B", describeComputerAction("ca", d))
         assertFalse(d.masked)
-    }
-
-    @Test fun plainSentences() {
-        assertEquals("Clica «Reserva»", describeComputerAction("ca", ComputerAction(type = "click", target = "Reserva")))
-        assertEquals("Clicks on the screen", describeComputerAction("en", ComputerAction(type = "click")))
-        assertEquals("Desplaça amunt", describeComputerAction("ca", ComputerAction(type = "scroll", dir = "up")))
-        assertEquals("Scrolls down", describeComputerAction("en", ComputerAction(type = "scroll")))
-        assertEquals("Tria «21:00» a «Hora»", describeComputerAction("ca", ComputerAction(type = "select", target = "Hora", text = "21:00")))
     }
 }

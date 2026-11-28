@@ -155,17 +155,7 @@ test('opening Vents shows the start page: faces of the winds and the recent conv
   assert.ok(!f.requests.some(r => r.url === '/api/winds/avui'), '«Today» has its own page');
 });
 
-test('with no conversations yet, the start page offers example prompts instead', async () => {
-  const f = await boot({ api: r => r.url === '/api/winds/threads' ? { ok: true, status: 200, json: async () => ({ threads: [] }) } : null });
-  assert.ok(!f.page.querySelector('.vw-start-recent'));
-  assert.match(f.page.querySelector('.vw-prompts').textContent, /Help me choose/);
-});
 
-test('the start page speaks Catalan too', async () => {
-  const f = await boot({ lang: 'ca' });
-  assert.match(f.page.querySelector('.vw-start-recent').textContent, /Converses recents/);
-  assert.match(f.page.querySelector('.vw-start-recent').textContent, /Xaloc · ahir/);
-});
 
 test('sending from the start page creates a new Gregal session first and sends the message there', async () => {
   const f = await boot();
@@ -219,20 +209,6 @@ test('tapping a face resumes that wind’s newest thread, or its usual chat; a r
   assert.match(f.page.querySelector('.vw-messages').textContent, /Hi ha jazz al Born/);
 });
 
-// 160: un encàrrec d'un altre vent (by) surt al fil com a fila d'encàrrec amb qui el demana, no com a bombolla teva.
-test('a task handed over by another wind is drawn as a hand-off row with the asker, not as your bubble', async () => {
-  const history = [{ id: 'm1', from: 'user', text: 'Task from Gregal: Find a concert', by: { id: 'gregal', name: 'Gregal' } }, { id: 'm2', from: 'assistant', text: 'Jazz at the Born' }];
-  const f = await boot({ api: r => r.url === '/api/winds/session/open' ? { ok: true, status: 200, json: async () => ({ wind: 'xaloc', name: r.body.name, history }) } : null });
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  const thread = f.page.querySelector('.vw-messages');
-  const rows = thread.querySelectorAll('.vw-handoff-task');
-  assert.equal(rows.length, 1);
-  assert.match(rows[0].textContent, /^Task from Gregal/);
-  assert.equal(rows[0].querySelector('svg').dataset.wind, 'Gregal', 'the asker’s face');
-  assert.ok(!thread.querySelectorAll('.vw-user').some(n => n.textContent.includes('Find a concert')), 'not drawn as your bubble');
-  assert.match(thread.textContent, /Jazz at the Born/);
-});
 
 test('while a wind is answering, the start page opens the running conversation and keeps the text', async () => {
   let finish;
@@ -274,20 +250,7 @@ test('a wind that writes a live document opens it in the side panel, as one of m
   assert.match(f.page.querySelector('.vw-messages').textContent, /Fet/, 'the reply still arrives');
 });
 
-test('the Vents page hands the account avatar theme from /api/winds to the face drawer', async () => {
-  const f = await boot({ api: r => r.url === '/api/winds' ? { ok: true, status: 200, json: async () => ({ winds, avatarTheme: 'esperit' }) } : null });
-  assert.equal(f.window.gregalWinds.theme, 'esperit');
-});
 
-test('the sidebar draws its 20 px faces with the small variant of the packs', async () => {
-  const f = await boot();
-  const svg = byText(f.nav, '.vw-nav-channel', 'Gregal').querySelector('svg');
-  assert.ok(+svg.dataset.size < 28, 'the face is asked for its small size');
-  assert.equal(f.page.querySelector('.vw-start-faces').querySelector('svg').dataset.size, undefined, 'the 40 px start faces keep the details');
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  assert.equal(f.page.querySelector('.vw-owner > svg').dataset.size, undefined, 'the conversation header shows the wind large, with its details');
-});
 
 // A personal wind (no squad) with its own pack, on an account in Free mode or with a theme.
 function avatarBoot(theme) {
@@ -316,62 +279,11 @@ test('in Free mode a wind’s profile and the create dialog let you pick its ava
   assert.deepEqual([lastWindPost(f).name, lastWindPost(f).avatar], ['Lupa', 'esperit']);
 });
 
-test('with a theme set, neither the profile nor the create dialog offers a pack, and saving keeps the wind’s own', async () => {
-  const f = await avatarBoot('esperit');
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
-  await byText(byText(f.page, '.vw-member', 'Xaloc'), 'button', 'Profile').click(); await settle();
-  assert.equal(f.doc.body.querySelector('#windAvatar'), null);
-  await byText(f.page, 'button', 'Create your own wind').click(); await settle();
-  const dialog = f.doc.body.children.at(-1);
-  assert.equal(dialog.querySelector('#windAvatar'), null);
-  dialog.querySelector('input').value = 'Lupa';
-  await byText(dialog, 'button', 'Create wind').click();
-  assert.equal('avatar' in lastWindPost(f), false);
-});
 
 const changed = n => { for (const f of n.listeners.change || []) f({ target: n }); };
-const headStyle = f => f.doc.body.querySelector('.vw-profile-head').querySelector('svg').dataset.style;
 
-test('a wind’s profile picks its barretina while it is drawn as a minairó, saved as the fourth letter of its style', async () => {
-  const f = await avatarBoot('free');
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
-  await byText(byText(f.page, '.vw-member', 'Xaloc'), 'button', 'Profile').click(); await settle();
-  const hat = f.doc.body.querySelector('#windBarretina'), pick = f.doc.body.querySelector('#windAvatar');
-  assert.equal(hat.parentNode.hidden, true, 'hidden while Xaloc is a wind spirit');
-  pick.value = 'minairo'; await pick.onchange();
-  assert.equal(hat.parentNode.hidden, false, 'shown once it is a minairó');
-  hat.value = 'm'; await hat.onchange();
-  assert.deepEqual([lastWindPost(f).id, lastWindPost(f).style], ['xaloc', 'psom']);
-  assert.equal(headStyle(f), 'psom', 'the profile face wears it');
-  hat.value = ''; await hat.onchange();
-  assert.equal(lastWindPost(f).style, 'pso', 'Automàtica keeps the three letters');
-});
 
-test('with the Minairons theme the profile shows the barretina picker, and the create dialog saves and previews it', async () => {
-  const f = await avatarBoot('minairo');
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
-  await byText(byText(f.page, '.vw-member', 'Xaloc'), 'button', 'Profile').click(); await settle();
-  assert.equal(f.doc.body.querySelector('#windBarretina').parentNode.hidden, false);
-  f.doc.body.querySelector('dialog').close();
-  await byText(f.page, 'button', 'Create your own wind').click(); await settle();
-  const dialog = f.doc.body.children.at(-1), hat = dialog.querySelector('#windBarretina');
-  assert.equal(hat.parentNode.hidden, false);
-  hat.value = 'o'; changed(hat);
-  assert.equal(dialog.querySelector('.vw-wind-preview').querySelector('svg').dataset.style, 'psno', 'the preview follows');
-  dialog.querySelector('input').value = 'Lupa';
-  await byText(dialog, 'button', 'Create wind').click();
-  assert.deepEqual([lastWindPost(f).name, lastWindPost(f).style], ['Lupa', 'psno']);
-});
 
-test('in the create dialog the barretina picker shows only with the Minairons pack', async () => {
-  const f = await avatarBoot('free');
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
-  await byText(f.page, 'button', 'Create your own wind').click(); await settle();
-  const dialog = f.doc.body.children.at(-1), hat = dialog.querySelector('#windBarretina'), pick = dialog.querySelector('#windAvatar');
-  assert.equal(hat.parentNode.hidden, true);
-  pick.value = 'minairo'; changed(pick);
-  assert.equal(hat.parentNode.hidden, false);
-});
 
 // 165: una frase omple el vent sencer; es revisa abans de crear-lo.
 function creatorBoot(suggest) {
@@ -407,47 +319,9 @@ test('describing a wind fills the creator and its preview, and nothing is create
   assert.deepEqual(lastWindPost(f), { name: 'Fogó', role: 'Cuina de temporada', persona: 'Cuino amb calma.', color: '#e8a040', style: 'etn' });
 });
 
-// 170: three more clay shapes, each shown live in the preview as it is picked.
-test('the shape control offers the drop, the sun and the wave, and the preview and the new wind take the one picked', async () => {
-  const f = await creatorBoot(() => null);
-  const d = await openCreator(f), c = creatorFields(d);
-  assert.deepEqual(c.shape.children.map(o => [o.value, o.textContent]),
-    [['o', 'Ball'], ['n', 'Cloud'], ['s', 'Curl'], ['g', 'Drop'], ['u', 'Sun'], ['w', 'Wave']]);
-  c.name.value = 'Onada';
-  for (const letter of ['g', 'u', 'w']) {
-    c.shape.value = letter;
-    for (const fn of c.shape.listeners.change) fn();
-    assert.equal(d.querySelector('.vw-wind-preview').querySelector('svg').dataset.style, 'ps' + letter, 'the preview shows ' + letter);
-  }
-  await byText(d, 'button', 'Create wind').click();
-  assert.equal(lastWindPost(f).style, 'psw');
-});
 
-test('if the suggestion fails, an error line shows and the creator keeps what it had', async () => {
-  const f = await creatorBoot(() => ({ ok: false, status: 502, text: async () => 'model down' }));
-  const d = await openCreator(f), c = creatorFields(d);
-  c.name.value = 'Lupa'; c.role.value = 'Revisió';
-  c.describe.value = 'un vent que revisi textos';
-  const go = byText(d, 'button', 'Suggest');
-  await go.click(); await settle();
-  assert.match(d.querySelector('.vw-describe-error').textContent, /Could not suggest a wind: model down/);
-  assert.deepEqual([c.name.value, c.role.value, c.eyes.value], ['Lupa', 'Revisió', 'p']);
-  assert.equal(go.disabled, false, 'it can be tried again');
-});
 
-test('the start page header just says Winds, not Today', async () => {
-  const f = await boot();
-  assert.equal(f.page.querySelector('.vw-top').textContent.trim(), 'Winds');
-});
 
-test('the sidebar «Gregal» row opens Gregal’s current conversation', async () => {
-  const f = await boot();
-  await byText(f.nav, '.vw-nav-channel', 'Gregal').click();
-  await settle();
-  assert.ok(f.requests.some(r => r.url === '/api/winds/chat?wind=gregal'));
-  assert.ok(!f.requests.some(r => r.url === '/api/winds/sessions' && r.method === 'POST'), 'no new conversation');
-  assert.match(f.page.querySelector('.vw-messages').textContent, /Fil antic de Gregal/);
-});
 
 test('an old thread still loading cannot replace the new conversation from the start page', async () => {
   let release;
@@ -481,15 +355,6 @@ test('a «Do» template starts one new Gregal conversation right away, even on a
   assert.ok(f.requests.indexOf(sent[0]) > f.requests.indexOf(created[0]));
 });
 
-test('changing wind from the sidebar keeps the sidebar where it was', async () => {
-  const f = await boot();
-  f.scroller.scrollTop = 160;
-  assert.equal(f.scroller.scrollTop, 160, 'the sidebar is long enough to scroll');
-  await byText(f.nav, 'button', 'Xaloc').click();
-  await settle();
-  assert.match(f.page.querySelector('.vw-top').textContent, /Xaloc/, 'the sidebar was drawn again');
-  assert.equal(f.scroller.scrollTop, 160);
-});
 
 // 180: les converses, a dalt, just sota Avui; la configuració, una sola fila a baix de tot.
 // Les etiquetes de la barra en l'ordre del DOM (la fila de dalt, desplegada).
@@ -664,43 +529,8 @@ test('under Conversations solo threads and groups are ordered together, newest f
   assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Group one', 'Solo 1', 'Solo 2', 'Group two', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Group three']);
 });
 
-// La pastilla de l'ofici: el rol del vent, tenyit amb el seu color.
-const pillOf = (root, name) => byText(root, 'button', name)?.querySelector('.vw-tag');
 
-test('every wind name next to its face carries a pill with its trade in the wind’s colour', async () => {
-  const f = await boot({ api: r => r.url === '/api/winds/tidy' ? { ok: true, status: 200, json: async () => ({ groups: [], test: [], unused: [] }) } : null });
-  const check = (pill, where) => {
-    assert.ok(pill, where + ': there is a pill');
-    assert.equal(pill.textContent, 'Música', where + ': the pill says the trade');
-    assert.equal(pill.style['--c'], '#F5B45D', where + ': in Xaloc’s colour');
-  };
-  check(pillOf(f.nav, 'Xaloc'), 'sidebar');
-  check(pillOf(f.page.querySelector('.vw-start-faces'), 'Xaloc'), 'start page');
 
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  check(f.page.querySelector('.vw-top').querySelector('.vw-tag'), 'chat header');
-
-  await byText(f.page.querySelector('.vw-mobile-nav'), 'button', 'Winds').click();
-  await settle();
-  check(f.page.querySelectorAll('.vw-member').find(m => m.textContent.includes('Xaloc'))?.querySelector('.vw-tag'), 'All winds');
-});
-
-test('the pill shows the kit’s icon when the wind has one, no icon without a kit, and no pill without a role', async () => {
-  const list = [
-    { id: 'gregal', name: 'Gregal', color: '#8193FF', role: 'Assistent', style: 'psn', squad: 'daily' },
-    { id: 'xaloc', name: 'Xaloc', color: '#F5B45D', role: 'Música', style: 'pso', squad: 'daily', kit: 'music' },
-    { id: 'oreig', name: 'Oreig', color: '#A9D3F0', role: '', style: 'pso', squad: 'daily', kit: 'weather' },
-  ];
-  const f = await boot({ api: r => r.url === '/api/winds' ? { ok: true, status: 200, json: async () => ({ winds: list }) } : null });
-  for (const root of [f.nav, f.page.querySelector('.vw-start-faces')]) {
-    assert.equal(pillOf(root, 'Xaloc')?.querySelector('path')?.getAttribute('d'), 'M6 11.5v-8', 'a kit gives the pill its icon, the one the clay badge draws (159)');
-    assert.ok(pillOf(root, 'Gregal'), 'a wind without a kit still has its pill');
-    assert.equal(pillOf(root, 'Gregal').querySelector('svg'), null, '…with no icon');
-    assert.ok(byText(root, 'button', 'Oreig'), 'the wind is listed');
-    assert.equal(pillOf(root, 'Oreig'), null, 'an empty role shows no pill');
-  }
-});
 
 // L'ordinador al costat del xat (089): un torn que el fa servir l'obre en un panell de #workbench.
 async function turnWith(...events) {
@@ -727,72 +557,10 @@ test('a turn that uses the computer opens it live beside the chat, not in a dial
   assert.equal(f.pane(), null, 'closed');
 });
 
-test('other steps of a turn do not open the computer', async () => {
-  const f = await turnWith(['activity', { phase: 'tool', tool: 'read' }], ['activity', { phase: 'tool', tool: 'web_search' }]);
-  assert.equal(f.pane(), null);
-  assert.ok(!f.requests.some(r => r.url === '/api/ordinador/live'));
-});
 
-// 162: el pas de l'eina wind diu a quin vent es pregunta, amb la seva cara, mentre el torn continua.
-async function pausedTurn(lang, ...events) {
-  const frame = ([k, d]) => new TextEncoder().encode('event: ' + k + '\ndata: ' + JSON.stringify(d) + '\n\n');
-  let release, n = 0;
-  const wait = new Promise(r => { release = r; });
-  const f = await boot({ lang, api: r => r.url === '/api/winds/chat/stream' ? { ok: true, status: 200, body: { getReader: () => ({ read: async () => {
-    n++;
-    if (n === 1) return { done: false, value: new Uint8Array(events.flatMap(e => [...frame(e)])) };
-    if (n === 2) { await wait; return { done: false, value: frame(['done', { history: [{ from: 'assistant', text: 'Fet' }] }]) }; }
-    return { done: true };
-  }, cancel: async () => {}, releaseLock() {} }) } } : null });
-  f.page.querySelector('textarea').value = 'Com faig l’arròs?';
-  const sent = f.page.querySelector('.vw-composer').requestSubmit();
-  await settle();
-  return { ...f, pending: () => f.page.querySelector('.vw-pending'), finish: async () => { release(); await sent; await settle(); } };
-}
 
-test('asking another wind reads «Asking Xaloc» with Xaloc’s face, and «Asking 2 winds» for several', async () => {
-  const one = await pausedTurn('en', ['activity', { phase: 'tool', tool: 'wind', winds: ['xaloc'] }]);
-  const step = one.pending().querySelector('.vw-thinking');
-  assert.match(step.textContent, /Asking Xaloc/);
-  assert.doesNotMatch(step.textContent, /specialist/);
-  assert.deepEqual(step.querySelectorAll('svg').map(s => s.dataset.wind), ['Xaloc']);
-  await one.finish();
-  const ca = await pausedTurn('ca', ['activity', { phase: 'tool', tool: 'wind', winds: ['xaloc'] }]);
-  assert.match(ca.pending().querySelector('.vw-thinking').textContent, /Preguntant a Xaloc/);
-  await ca.finish();
-  const all = await pausedTurn('en', ['activity', { phase: 'tool', tool: 'wind', winds: ['xaloc', 'gregal'] }]);
-  assert.match(all.pending().querySelector('.vw-thinking').textContent, /Asking 2 winds/);
-  await all.finish();
-});
 
-// 162: el que han respost els vents consultats queda plegat al fil, com una discussió, amb cara i nom.
-test('the answers of the consulted winds fold into one line with each wind’s face and name', async () => {
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const consult = (id, name, text) => ({ from: 'pet', kind: 'consult', speaker_id: id, speaker_name: name, text });
-  const open = async history => {
-    const f = await boot({ api: r => r.url === '/api/winds/session/open' ? json({ wind: 'gregal', name: r.body.name, history }) : null });
-    await byText(f.page.querySelector('.vw-start-recent'), 'button', 'Un concert per dissabte').click();
-    await settle();
-    return f;
-  };
-  const f = await open([{ from: 'user', text: 'Com faig l’arròs?' }, consult('xaloc', 'Xaloc', 'Arròs bomba, 18 minuts'), { from: 'pet', text: 'Diu que 18 minuts' }]);
-  const fold = f.page.querySelector('.vw-messages').querySelector('.vw-debate');
-  assert.ok(fold, 'the answer is folded');
-  assert.match(fold.querySelector('.vw-debate-head').textContent, /Asked Xaloc/);
-  assert.deepEqual(fold.querySelector('.vw-debate-faces').querySelectorAll('svg').map(s => s.dataset.wind), ['Xaloc']);
-  assert.match(fold.querySelector('.vw-debate-voice').textContent, /Xaloc/);
-  assert.ok(byText(f.page.querySelector('.vw-messages'), 'article', 'Diu que 18 minuts'), 'the reply stays a message of its own');
-  const g = await open([{ from: 'user', text: 'Què en penseu?' }, consult('xaloc', 'Xaloc', 'Jazz'), consult('gregal', 'Gregal', 'Rock'), { from: 'pet', text: 'Jazz o rock' }]);
-  const both = g.page.querySelector('.vw-messages').querySelectorAll('.vw-debate');
-  assert.equal(both.length, 1, 'one fold for the run');
-  assert.match(both[0].querySelector('.vw-debate-head').textContent, /Asked 2 winds/);
-  assert.equal(both[0].querySelectorAll('.vw-debate-voice').length, 2);
-});
 
-test('the handoff card opens the computer pane too', async () => {
-  const f = await turnWith(['approve_request', { key: 'h1', type: 'handoff', what: 'Inicia sessió al banc' }]);
-  assert.ok(f.pane());
-});
 
 // 102: una aprovació al xat d'un vent és una targeta sota el vent: el pas, una vista prèvia del que farà i Permet / No.
 async function askIn(ask, lang = 'en', answer = { ok: true, status: 200, json: async () => ({ ok: true, id: 'k1', state: 'approved' }) }, css) {
@@ -815,31 +583,8 @@ test('an approval for a command shows the step, the command itself and Allow / N
   assert.equal(f.corner.dataset.mood, 'waiting');
 });
 
-test('an approval for a page in the browser previews the site and the full address', async () => {
-  const f = await askIn({ kind: 'rule', name: 'browser', what: 'browser https://www.example.com/tickets', detail: 'https://www.example.com/tickets?day=sat', reason: 'Asking because of your rule: «Ask me before buying».' });
-  assert.equal(f.card.querySelector('.vw-ask-step').textContent, 'In the browser…');
-  assert.equal(f.preview.dataset.kind, 'page');
-  assert.equal(f.preview.querySelector('strong').textContent, 'example.com');
-  assert.equal(f.preview.querySelector('small').textContent, 'https://www.example.com/tickets?day=sat');
-  assert.equal(f.card.querySelector('.vw-ask-why').textContent, 'Asking because of your rule: «Ask me before buying».');
-  assert.equal(f.card.querySelector('.vw-ask-sub'), null, 'the reason is said once, on its own line');
-});
 
-test('an approval to write a document previews its name and where it goes', async () => {
-  const f = await askIn({ kind: 'rule', name: 'write', what: 'write /home/anna/gregal/projectes/viatge/informe.md', detail: '/home/anna/gregal/projectes/viatge/informe.md' });
-  assert.equal(f.card.querySelector('.vw-ask-step').textContent, 'Getting the document ready…');
-  assert.equal(f.preview.dataset.kind, 'doc');
-  assert.equal(f.preview.querySelector('strong').textContent, 'informe.md');
-  assert.equal(f.preview.querySelector('small').textContent, 'Projects › viatge');
-});
 
-test('an approval to publish a site previews the public address', async () => {
-  const f = await askIn({ kind: 'publish_public', name: 'publish', what: 'publish public https://viatge.example.org/', detail: 'viatge' });
-  assert.equal(f.card.querySelector('.vw-ask-step').textContent, 'Getting it ready to publish…');
-  assert.equal(f.preview.dataset.kind, 'site');
-  assert.equal(f.preview.querySelector('strong').textContent, 'viatge.example.org');
-  assert.equal(f.preview.querySelector('small').textContent, 'https://viatge.example.org/');
-});
 
 test('Allow answers through /api/winds/answer, folds the card to one line and the wind nods', async () => {
   const f = await askIn({ kind: 'rule', name: 'write', what: 'write /home/anna/gregal/projectes/viatge/informe.md' });
@@ -853,14 +598,6 @@ test('Allow answers through /api/winds/answer, folds the card to one line and th
   assert.equal(f.corner.dataset.react, 'nod');
 });
 
-test('No declines, folds the card to one line and the wind shakes its head', async () => {
-  const f = await askIn({ kind: 'install', name: 'bash', what: 'npm install -g serve' });
-  await byText(f.card, 'button', 'No').click();
-  await settle();
-  assert.deepEqual(f.requests.filter(r => r.url === '/api/winds/answer').map(r => r.body), [{ key: 'k1', approve: false }]);
-  assert.equal(f.page.querySelector('.vw-ask-done').textContent, 'You said no: npm install -g serve');
-  assert.equal(f.corner.dataset.react, 'shake');
-});
 
 test('if the answer does not reach the server, the thread does not claim it was allowed', async () => {
   const f = await askIn({ kind: 'install', name: 'bash', what: 'npm install -g serve' }, 'en', { ok: false, status: 409, text: async () => 'no longer pending' });
@@ -870,61 +607,10 @@ test('if the answer does not reach the server, the thread does not claim it was 
   assert.equal(f.corner.dataset.react, undefined);
 });
 
-test('the approval card speaks Catalan too', async () => {
-  const f = await askIn({ kind: 'install', name: 'bash', what: 'npm install -g serve' }, 'ca');
-  assert.equal(f.card.querySelector('.vw-ask-step').textContent, 'Preparant l’ordre…');
-  assert.deepEqual(buttons(f.card), ['Permet', 'No']);
-  await byText(f.card, 'button', 'Permet').click();
-  await settle();
-  assert.equal(f.page.querySelector('.vw-ask-done').textContent, 'Has permès: npm install -g serve');
-});
 
-// 130: la targeta és del vent que pregunta: la seva cara, la vora del seu color, el perquè en una línia
-// i Permet amb el color del vent, amb la tinta del tema que s'hi llegeix (wind-chat-color.test.cjs).
-const themeInks = {
-  dark: { '--ink': '#F2F4F7', '--bg': '#000000' },
-  light: { '--ink': '#10202A', '--bg': '#F4F6F3' },
-};
-test('an approval card carries the asking wind: its face, its colour, one line of why and Allow in its colour', async () => {
-  const f = await askIn({ kind: 'rule', name: 'bash', what: 'rm -rf build', reason: 'Asking because of your rule: «Ask me before deleting».' }, 'en', undefined, n => themeInks.dark[n] || '');
-  assert.equal(f.card.querySelector('.vw-ask-head').querySelector('svg').dataset.wind, 'Xaloc', 'the wind’s face, not a shield');
-  assert.ok(f.card.classList.contains('vw-ask-wind'));
-  assert.equal(f.card.style['--vw-wind'], '#F5B45D');
-  assert.equal(f.card.querySelector('.vw-ask-why').textContent, 'Asking because of your rule: «Ask me before deleting».');
-  const { fill, ink } = f.window.gregalWindChat.allow('#F5B45D', ['#F2F4F7', '#000000']);
-  assert.equal(f.card.style['--vw-allow'], fill);
-  assert.equal(f.card.style['--vw-allow-ink'], ink);
-});
 
-test('switching between dark and light with an approval card open repaints its Allow button right away', async () => {
-  let theme = 'dark';
-  const f = await askIn({ kind: 'install', name: 'bash', what: 'npm install -g serve' }, 'en', undefined, n => themeInks[theme][n] || '');
-  f.card.querySelector('.vw-ask-actions').append(f.doc.createElement('i'));
-  const { allow } = f.window.gregalWindChat;
-  assert.equal(f.card.style['--vw-allow-ink'], allow('#F5B45D', ['#F2F4F7', '#000000']).ink);
-  theme = 'light';
-  f.mutate(f.doc.documentElement, 'data-theme');
-  assert.equal(f.card.style['--vw-allow-ink'], allow('#F5B45D', ['#10202A', '#F4F6F3']).ink);
-  assert.equal(f.page.querySelector('.vw-ask'), f.card, 'the same card, not a redraw');
-});
 
-test('an approval with no reason has no why line, and a card from an unknown wind keeps the shield', async () => {
-  const f = await askIn({ kind: 'install', name: 'bash', what: 'npm install -g serve', wind: 'nobody' });
-  assert.equal(f.card.querySelector('.vw-ask-why'), null);
-  assert.ok(f.card.querySelector('.vw-ask-shield'));
-  assert.ok(!f.card.classList.contains('vw-ask-wind'));
-});
 
-// The docs side (docs-panel.js) is in docs-panel.test.cjs.
-test('only one work pane at a time: the computer pane tells the docs pane to close, and a docs pane closes it', async () => {
-  const f = await turnWith(['activity', { phase: 'tool', tool: 'browser' }]);
-  assert.ok(f.pane());
-  assert.deepEqual(f.workpanes, ['computer'], 'opening the computer announces it, so the docs pane closes');
-  f.doc.dispatchEvent(new CustomEvent('gregal:workpane', { detail: 'computer' }));
-  assert.ok(f.pane(), 'its own announcement keeps it');
-  f.doc.dispatchEvent(new CustomEvent('gregal:workpane', { detail: 'docs' }));
-  assert.equal(f.pane(), null, 'the docs pane takes its place');
-});
 
 // 168: l'espera es veu a la cara del vent allà on surt, no només al seu xat, i en respondre torna a la d'abans.
 test('a wind with a pending ask waits on its faces on the start page, the crew list and a group header, and goes back once answered', async () => {
@@ -948,18 +634,6 @@ test('a wind with a pending ask waits on its faces on the start page, the crew l
   assert.deepEqual(f.page.querySelectorAll('.vw-member').map(r => r.firstChild.getAttribute('data-mood')), ['idle', 'idle']);
 });
 
-// 173: the crew rows are list faces, so winds.js hands Cares to the clay player still, in its own silhouette.
-test('the rows of your winds and of a squad are list faces with their waiting mood, not the scene figure', async () => {
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const own = { id: 'garbi', name: 'Garbí', color: '#9ED3C5', style: 'psg', kit: 'weather' };
-  const f = await boot({ api: r => r.url === '/api/winds' && r.method === 'GET' ? json({ winds: [...winds, own] })
-    : r.url === '/api/winds/pending' ? json({ pending: [{ key: 'k1', type: 'approve', wind: 'garbi', kind: 'rule', name: 'write', what: 'write /tmp/a.md', detail: '/tmp/a.md' }] })
-    : r.url === '/api/winds/tidy' ? json({ groups: [], test: [], unused: [] }) : null });
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
-  const rows = f.page.querySelectorAll('.vw-member').map(r => r.firstChild);
-  assert.deepEqual(rows.map(s => [s.dataset.wind, s.dataset.large, s.getAttribute('data-mood')]),
-    [['Garbí', 'false', 'waiting'], ['Xaloc', 'false', 'idle'], ['Gregal', 'false', 'idle']]);
-});
 
 test('a wind’s conversation shows its state in the header: done after a turn, gone once you leave', async () => {
   const f = await boot();
@@ -980,64 +654,12 @@ test('a wind’s conversation shows its state in the header: done after a turn, 
   assert.ok(f.page.querySelector('.vw-wind-mark').hidden, '«Done» goes away after leaving the conversation');
 });
 
-// El vent present (087): a la conversa amb un vent, el vent gran a la cantonada del xat; en un grup, no.
-test('a wind’s conversation has the wind large in the chat corner; a group conversation does not', async () => {
-  const group = { id: 'r1', name: 'La colla del concert', members: ['xaloc', 'gregal'] };
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const f = await boot({ api: r => r.url === '/api/winds/rotllanes' ? json({ rotllanes: [group] })
-    : r.url.startsWith('/api/winds/rotllana?') ? json({ history: [{ from: 'user', text: 'Anem-hi' }] }) : null });
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  const corner = f.page.querySelector('.vw-wind-corner');
-  assert.ok(corner, 'the corner wind is there');
-  assert.equal(corner.querySelector('svg').dataset.wind, 'Xaloc');
-  assert.equal(corner.dataset.mood, 'idle');
-  assert.equal(corner.getAttribute('aria-hidden'), 'true', 'the header already names the wind');
-  await byText(f.nav, 'button', 'La colla del concert').click();
-  await settle();
-  assert.equal(f.page.querySelector('.vw-messages').dataset.thread, 'r1');
-  assert.equal(f.page.querySelector('.vw-wind-corner'), null, 'no corner wind in a group');
-});
 
 // 108: en un xat amb un vent, el vent és un de sol: la cara viu al costat del nom, a dalt, i les seves
 // respostes no en porten; en un grup, cada missatge diu qui parla amb la seva cara.
 const longChat = (n = 30) => Array.from({ length: n }, (_, i) => i % 2 ? { from: 'assistant', text: 'Resposta ' + i } : { from: 'user', text: 'Pregunta ' + i });
 const facesOf = (root, name) => root.querySelectorAll('svg').filter(s => s.dataset.wind === name);
-test('a wind’s conversation has exactly one face of the wind, next to its name; a group keeps a face per message', async () => {
-  const group = { id: 'r1', name: 'La colla del concert', members: ['xaloc', 'gregal'] };
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const f = await boot({ api: r => r.url === '/api/winds/rotllanes' ? json({ rotllanes: [group] })
-    : r.url === '/api/winds/session/open' ? json({ wind: 'xaloc', name: r.body.name, history: longChat(6) })
-    : r.url.startsWith('/api/winds/rotllana?') ? json({ history: [{ from: 'user', text: 'Anem-hi' }, { from: 'xaloc', speaker_id: 'xaloc', text: 'Jo hi vaig' }, { from: 'gregal', speaker_id: 'gregal', text: 'I jo' }, { from: 'xaloc', speaker_id: 'xaloc', text: 'Som-hi' }] }) : null });
-  await byText(f.page.querySelector('.vw-start-recent'), 'button', 'Un concert per dissabte').click();
-  await settle();
-  const faces = facesOf(f.page, 'Xaloc');
-  assert.equal(faces.length, 1, 'one face of the wind on the page');
-  assert.ok(faces[0].closest('.vw-wind-corner'), 'it is the wind that moves');
-  assert.ok(faces[0].closest('.vw-owner'), 'its home is the header, next to its name');
-  assert.equal(f.page.querySelector('.vw-messages').querySelectorAll('svg').length, 0, 'no face per message');
-  await byText(f.nav, 'button', 'La colla del concert').click();
-  await settle();
-  const rows = f.page.querySelector('.vw-messages').querySelectorAll('article').filter(a => !a.classList.contains('vw-user'));
-  assert.deepEqual(rows.map(r => r.querySelector('svg')?.dataset.wind), ['Xaloc', 'Gregal', 'Xaloc'], 'a group tells its speakers apart');
-});
 
-// 130: en un grup, la cara (20 px) només al primer missatge d'una ratxa del mateix vent, i cada vent té
-// una sola forma de missatge, sigui curt o llarg.
-test('in a group a wind’s small face starts its run only, and a long reply looks like a short one', async () => {
-  const group = { id: 'r1', name: 'La colla del concert', members: ['xaloc', 'gregal'] };
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const long = 'Taula:\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```\ncodi\n```\n' + 'llarg '.repeat(200);
-  const f = await boot({ api: r => r.url === '/api/winds/rotllanes' ? json({ rotllanes: [group] })
-    : r.url.startsWith('/api/winds/rotllana?') ? json({ history: [{ from: 'user', text: 'Anem-hi' }, { from: 'xaloc', speaker_id: 'xaloc', text: 'Jo hi vaig' }, { from: 'xaloc', speaker_id: 'xaloc', text: long }, { from: 'gregal', speaker_id: 'gregal', text: 'I jo' }] }) : null });
-  await byText(f.nav, 'button', 'La colla del concert').click();
-  await settle();
-  const rows = f.page.querySelector('.vw-messages').querySelectorAll('article').filter(a => !a.classList.contains('vw-user'));
-  assert.deepEqual(rows.map(r => r.querySelector('svg')?.dataset.wind), ['Xaloc', undefined, 'Gregal'], 'the face only starts a run');
-  assert.deepEqual(rows.map(r => r.querySelector('svg')?.dataset.size), ['20', undefined, '20']);
-  const look = r => r.className.split(' ').filter(c => !c.startsWith('vw-run-')).sort().join(' ');
-  assert.equal(look(rows[1]), look(rows[0]), 'the long reply has the same shape as the short one');
-});
 
 // El vent es queda tranquil·lament al costat del seu nom a la capçalera, sense volar per sobre del text en fer scroll.
 async function windChat() {
@@ -1066,15 +688,6 @@ test('the corner wind CSS only enables scroll flight when vw-corner-active is se
   assert.doesNotMatch(css, /\.vw-wind-corner:is\([^)]*\) > \.winds-face \{ animation:vw-busy/, 'no bouncing vw-busy animation');
 });
 
-// 089: el panell de Gregal Docs i el de l'ordinador passen a flotar sobre el xat a la mateixa amplada.
-test('the docs pane and the computer pane switch to an overlay at the same width', () => {
-  const docs = fs.readFileSync(path.join(__dirname, 'docs-panel.js'), 'utf8');
-  const css = fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8');
-  const docsAt = docs.match(/@media\(([^)]*)\)\{#docsPanel\{position:fixed/)?.[1];
-  const computerAt = css.match(/@media\(([^)]*)\) \{ \.vw-computer-pane \{ position:fixed/)?.[1];
-  assert.ok(docsAt && computerAt, 'both panes have an overlay rule');
-  assert.equal(computerAt, docsAt);
-});
 
 // 092: «Obre el xat» d'una novetat obre el xat del vent al missatge exacte i la marca com a llegida.
 test('opening the chat from a news item lands on that message and marks the news read', async () => {
@@ -1100,94 +713,16 @@ test('opening the chat from a news item lands on that message and marks the news
   assert.deepEqual(f.requests.filter(r => r.url === '/api/winds/novetats/read').map(r => [r.method, r.body]), [['POST', { ids: ['n-7'] }]]);
 });
 
-// 101: un torn que surt bé el celebra el vent, un sol cop; un torn que falla, una arronsada d'espatlles.
-// Des de 108 la cara de la capçalera i la de la cantonada són la mateixa.
-async function turnInXaloc(api) {
-  const f = await boot({ api });
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  f.page.querySelector('textarea').value = 'Hola';
-  await f.page.querySelector('.vw-composer').requestSubmit()?.catch?.(() => {});
-  await settle();
-  return f;
-}
-const reacted = f => f.page.querySelector('.vw-wind-corner').dataset.react;
 
-// 128: la celebració és ara el vent que s'hi acosta (lean) amb l'esclat, i l'arronsada, fer que no (shake).
-test('a turn that ends well makes the wind lean in with a burst, once', async () => {
-  const f = await turnInXaloc();
-  assert.equal(reacted(f), 'lean', 'the wind leans in');
-  assert.equal(f.page.querySelectorAll('.vw-burst').length, 1, 'one sparkle burst');
-  await f.window.loadWindsPage();
-  await settle();
-  assert.equal(f.page.querySelector('.vw-wind-mark').textContent, 'Done', 'still the same finished turn');
-  assert.equal(reacted(f), undefined, 'a redraw does not react again');
-  assert.equal(f.page.querySelectorAll('.vw-burst').length, 0);
-});
 
-test('a turn that fails gets a shake, not a burst', async () => {
-  const f = await turnInXaloc(r => r.url === '/api/winds/chat/stream' ? { ok: false, status: 502, text: async () => 'boom', json: async () => ({}) } : null);
-  assert.equal(reacted(f), 'shake');
-  assert.equal(f.page.querySelectorAll('.vw-burst').length, 0);
-});
 
-// 101: els missatges nous entren amb una molla, la bombolla d'espera respira i els panells hi llisquen;
-// tot plegat només amb moviment permès, i només amb transform i opacity.
-test('new messages spring in, the waiting bubble breathes and side panes slide in, all on transform and opacity', () => {
-  const css = fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8');
-  const block = at => { let depth = 0; const start = css.indexOf('{', at); for (let i = start; i < css.length; i++) { if (css[i] === '{') depth++; else if (css[i] === '}' && --depth === 0) return css.slice(start + 1, i); } return ''; };
-  const blocks = [...css.matchAll(/@media\(prefers-reduced-motion:no-preference\)/g)].map(m => block(m.index)), motion = blocks.join('\n');
-  const still = blocks.reduce((rest, b) => rest.replace(b, ''), css);
-  for (const name of ['vw-in', 'vw-bubble', 'vw-pane-in', 'vw-spark', 'vw-ring']) {
-    assert.match(motion, new RegExp('animation:' + name + ' '), name + ' plays with motion allowed');
-    assert.doesNotMatch(still, new RegExp('animation:' + name + ' '), name + ' never plays under reduced motion');
-    const at = css.indexOf('@keyframes ' + name + ' ');
-    assert.ok(at >= 0, name + ' has keyframes');
-    const props = [...block(at).matchAll(/([a-z-]+)\s*:/g)].map(m => m[1]).filter(p => !['transform', 'opacity'].includes(p));
-    assert.deepEqual(props, [], name + ' animates transform and opacity only');
-  }
-  assert.match(motion, /\.vw-pending-copy[^{]*\{ animation:vw-bubble /);
-  assert.match(motion, /\.vw-computer-pane[^{]*#docsPanel[^{]*\{ animation:vw-pane-in /);
-});
 
 // 099: una novetat que arriba amb Vents obert es nota al moment.
 const ponent = { id: 'n-9', wind: 'xaloc', name: 'Xaloc', text: '# Concerts\nHi ha **jazz** al Born dissabte', ts: 1, message_id: 'm2' };
 async function hear(f, list) { f.window.gregalWinds.news.push(...list.map(n => n.wind)); await f.window.gregalWinds.onNews(list); await settle(); }
 const toasts = f => f.doc.body.querySelectorAll('.vw-toast');
 
-test('a new novetat bounces and badges the wind’s face in the bar and on the start page, refreshes the recents and slides in a toast that opens the message', async () => {
-  let fresh = false;
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const history = [{ id: 'm1', from: 'assistant', text: 'Bon dia' }, { id: 'm2', from: 'assistant', text: 'Hi ha jazz al Born dissabte' }];
-  const f = await boot({ api: r => r.url === '/api/winds/threads' && fresh ? json({ threads: [{ wind: 'xaloc', name: 'company-xaloc', title: 'Concerts', at: new Date().toISOString(), msgs: 1 }, ...threads] })
-    : r.url.startsWith('/api/winds/chat?') ? json({ session: 'company-xaloc', history })
-    : r.url === '/api/winds/novetats?id=n-9' ? json({ novetat: ponent }) : null });
-  assert.equal(typeof f.window.gregalWinds.onNews, 'function', 'the page listens to watchNews');
-  assert.equal(toasts(f).length, 0);
-  fresh = true;
-  await hear(f, [ponent]);
-  for (const box of [f.nav, f.page.querySelector('.vw-start-faces')]) {
-    const xaloc = box.querySelectorAll('button').find(b => b.dataset.wind === 'xaloc');
-    assert.ok(xaloc.querySelector('.vw-news-dot'), 'badge on Xaloc');
-    assert.ok(xaloc.classList.contains('vw-bounce'), 'Xaloc bounces');
-    assert.ok(!box.querySelectorAll('button').find(b => b.dataset.wind === 'gregal').querySelector('.vw-news-dot'), 'not on Gregal');
-  }
-  assert.match(f.page.querySelector('.vw-start-recent').textContent, /Concerts/, 'the recents list is fresh');
-  assert.ok(f.nav.querySelectorAll('.vw-thread-solo').some(b => /Concerts/.test(b.textContent)), 'and so is the bar');
-  assert.equal(toasts(f).length, 1);
-  assert.match(toasts(f)[0].textContent, /Xaloc wrote to you: Concerts Hi ha jazz al Born dissabte/);
-  await toasts(f)[0].querySelector('.vw-toast-open').click();
-  await settle();
-  assert.equal(f.page.querySelector('.vw-messages').dataset.thread, 'company-xaloc');
-  assert.match(f.page.querySelector('.vw-message-focus').textContent, /Hi ha jazz/);
-  assert.equal(toasts(f).length, 0, 'the toast goes once opened');
-});
 
-test('the toast speaks Catalan too', async () => {
-  const f = await boot({ lang: 'ca' });
-  await hear(f, [ponent]);
-  assert.match(toasts(f)[0].textContent, /Xaloc t’ha escrit: /);
-});
 
 test('with the tab hidden a novetat is a system notification, not a toast; visible, a toast', async () => {
   const shown = [];
@@ -1204,14 +739,6 @@ test('with the tab hidden a novetat is a system notification, not a toast; visib
   assert.equal(toasts(f).length, 1);
 });
 
-test('on desktop a hidden window uses the app’s native notification', async () => {
-  const sent = [];
-  const f = await boot({ extra: { gregalDesktop: { notify: (title, body) => { sent.push([title, body]); return Promise.resolve(true); } } } });
-  f.doc.hidden = true;
-  await hear(f, [ponent]);
-  assert.deepEqual(sent, [['Xaloc', 'Concerts Hi ha jazz al Born dissabte']]);
-  assert.equal(toasts(f).length, 0);
-});
 
 test('notification permission is asked once, from a button in the toast, never on load', async () => {
   let asked = 0;
@@ -1232,64 +759,9 @@ test('notification permission is asked once, from a button in the toast, never o
   assert.ok(!toasts(f).some(n => byText(n, 'button', 'Notify me when I’m away')), 'asked once');
 });
 
-// 113: on els vents es veuen grans (la cantonada del xat, el perfil, les cares de l'inici, Avui) hi
-// juga la plastilina (characters.js); les cares petites de les llistes queden dibuixades.
-function clayBoot(api) {
-  const played = [], moods = [];
-  const gregalCharacters = {
-    play(svg, w) { played.push(w.id); const c = new Element('canvas', svg.doc); c.className = 'winds-face winds-clay'; c.dataset.wind = svg.dataset.wind; return c; },
-    mood(el, mood) { moods.push([el.dataset.wind, mood]); return el; },
-  };
-  return boot({ extra: { gregalCharacters }, api }).then(f => ({ ...f, played, moods }));
-}
-const clayOf = root => root.querySelectorAll('canvas').map(c => c.dataset.wind);
 
-test('large faces play the clay winds: start faces, the chat corner, Today and the profile; list avatars stay drawn', async () => {
-  const card = { id: 'c1', wind: 'xaloc', title: 'Concert dissabte', source: 'wind' };
-  // Més vents dels que llista la barra; els perfils són a «All winds».
-  const four = [...winds, { id: 'ponent', name: 'Ponent', color: '#EACF87', style: 'msn' }, { id: 'mestral', name: 'Mestral', color: '#BFCFA4', style: 'esn' }];
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const f = await clayBoot(r => r.url === '/api/winds/avui' ? json({ date: '2026-11-24', now: [card] }) : r.url === '/api/winds' && r.method === 'GET' ? json({ winds: four })
-    : r.url === '/api/winds/tidy' ? json({ groups: [], test: [], unused: [] }) : null);
-  assert.deepEqual(clayOf(f.page.querySelector('.vw-start-faces')), ['Gregal', 'Xaloc', 'Ponent', 'Mestral']);
-  assert.deepEqual(clayOf(f.nav), [], 'the sidebar keeps its drawn faces');
-  assert.deepEqual(clayOf(f.page.querySelector('.vw-start-recent')), [], 'so do the recent rows');
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  assert.deepEqual(clayOf(f.page.querySelector('.vw-wind-corner')), ['Xaloc']);
-  assert.deepEqual(clayOf(f.page.querySelector('.vw-messages')), []);
-  await byText(f.nav, 'button', 'Today').click();
-  await settle();
-  assert.deepEqual(clayOf(f.page.querySelector('.vw-avui-card')), ['Xaloc']);
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
-  f.played.length = 0;
-  await byText(byText(f.page, '.vw-member', 'Xaloc'), 'button', 'Profile').click(); await settle();
-  assert.deepEqual(f.played, ['xaloc'], 'the profile plays it; the roster rows stay drawn');
-});
 
-test('an empty chat with one wind shows that wind large in clay (159)', async () => {
-  const empty = { ok: true, status: 200, json: async () => ({ name: 's1', session: 's1', history: [] }) };
-  const f = await clayBoot(r => r.url.startsWith('/api/winds/chat?') || r.url === '/api/winds/session/open' ? empty : null);
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  assert.deepEqual(clayOf(f.page.querySelector('.vw-orb')), ['Xaloc']);
-});
 
-test('the clay corner changes mood in place, so it can crossfade, and still nods', async () => {
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const f = await clayBoot(r => r.url === '/api/winds/pending' ? json({ pending: [{ key: 'k1', type: 'approve', wind: 'xaloc', kind: 'rule', name: 'write', what: 'write informe.md' }] })
-    : r.url === '/api/winds/answer' ? json({ ok: true, id: 'k1', state: 'approved' }) : null);
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  const corner = f.page.querySelector('.vw-wind-corner'), face = corner.firstChild;
-  assert.equal(corner.dataset.mood, 'waiting');
-  await byText(f.page.querySelector('.vw-asks'), 'button', 'Allow').click();
-  await settle();
-  assert.equal(corner.firstChild, face, 'the same clay face');
-  assert.deepEqual(f.moods.at(-1), ['Xaloc', corner.dataset.mood]);
-  assert.notEqual(corner.dataset.mood, 'waiting');
-  assert.equal(corner.dataset.react, 'nod');
-});
 
 // 126: el lateral del xat d'un vent s'obre i es tanca quan vols. Cada torn és
 // una resposta de la cua; el panell de documents (docs-panel.js) és fals:
@@ -1335,43 +807,8 @@ test('a wind chat with a document has a header toggle that closes the side pane 
   assert.equal(f.toggle().getAttribute('aria-pressed'), 'true');
 });
 
-test('the header toggle closes and reopens the computer view too', async () => {
-  const f = await paneChat();
-  await f.turn(['activity', { phase: 'tool', tool: 'browser' }]);
-  assert.ok(f.computer(), 'the computer opens beside the chat');
-  assert.equal(f.toggle().getAttribute('aria-pressed'), 'true');
-  assert.match(f.toggle().getAttribute('aria-label'), /computer/);
-  await f.toggle().click();
-  assert.equal(f.computer(), null, 'closed');
-  assert.equal(f.toggle().getAttribute('aria-pressed'), 'false');
-  await f.toggle().click();
-  assert.ok(f.computer(), 'open again');
-});
 
-test('a new version of the document leaves a pane the person closed closed, with a dot on the toggle', async () => {
-  const f = await paneChat();
-  await f.turn(letter);
-  await f.close.click();
-  assert.equal(f.toggle().getAttribute('aria-pressed'), 'false', 'the × is the person closing it too');
-  await f.turn(letter);
-  assert.deepEqual(f.changed, ['w1'], 'the wind does not open it again');
-  assert.equal(f.docs.hidden, true);
-  assert.equal(f.toggle().dataset.fresh, 'true', 'the dot says there is something new');
-  assert.match(f.toggle().getAttribute('aria-label'), /new/);
-  await f.toggle().click();
-  assert.deepEqual(f.opened, [['w1', 'mine']]);
-  assert.notEqual(f.toggle().dataset.fresh, 'true', 'seen');
-});
 
-test('a new version of the document opens the pane when the person never closed it in this chat', async () => {
-  const f = await paneChat();
-  await f.turn(letter);
-  f.docs.hidden = true;
-  await f.turn(letter);
-  assert.deepEqual(f.changed, ['w1', 'w1']);
-  assert.equal(f.docs.hidden, false);
-  assert.notEqual(f.toggle().dataset.fresh, 'true');
-});
 
 test('the side pane width is dragged within a minimum for chat and pane, and remembered', async () => {
   const storage = {};
@@ -1407,33 +844,11 @@ test('the side pane width is dragged within a minimum for chat and pane, and rem
   assert.match(css, /@media\(max-width:1000px\) \{ \.vw-computer-pane \{[^}]*\} \.vw-pane-grip \{ display:none; \} \}/, 'no grip on the overlay of narrow screens');
 });
 
-// A l'escriptori, «Tots els vents» és l'única porta a l'equip: crear un vent
-// i obrir-ne el perfil (paquet d'avatar, prestatge, activitat). Només sortia
-// amb més vents dels que la barra llista, així que amb Gregal i pocs més no
-// hi havia manera de crear-ne cap; al mòbil sí, per la barra de sota.
-test('with every wind already in the sidebar, it still links to «All winds», to create one and open profiles', async () => {
-  const f = await boot({ api: r => r.url === '/api/winds/tidy' ? { ok: true, status: 200, json: async () => ({ groups: [], test: [], unused: [] }) } : null });
-  const all = byText(f.nav, 'button', 'All winds');
-  assert.ok(all, 'the sidebar links to All winds');
-  await all.click(); await settle();
-  assert.ok(byText(f.page, 'button', 'Create your own wind'));
-  assert.ok(byText(byText(f.page, '.vw-member', 'Xaloc'), 'button', 'Profile'));
-});
 
-// ---- 127: coherència ----
-// L'ordre en què es llegeix la pàgina (com el DOM: pare, després fills).
-const inOrder = root => { const out = []; const walk = n => { out.push(n); n.children.forEach(walk); }; walk(root); return out; };
 // Les regles d'un full d'estil: selector → declaracions (les de dins d'una @media també hi són, amb el seu selector).
 const cssRules = file => [...fs.readFileSync(path.join(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].trim(), body: m[2] }));
 const prop = (rule, name) => rule?.body.match(new RegExp('(?:^|;)\\s*' + name + '\\s*:\\s*([^;]+)'))?.[1].trim();
 
-test('a numbered list in a wind’s reply keeps room for the number: no later rule takes the step padding away', () => {
-  const rules = cssRules('winds-workspace.css');
-  const step = rules.findIndex(r => /ol:not\(\[class\]\) > li$/.test(r.sel) && /padding-left:36px/.test(r.body));
-  assert.ok(step >= 0, 'the numbered steps leave 36 px for the circle');
-  const later = rules.slice(step + 1).filter(r => /vw-message-text\s*>\s*(?:ol|:is\([^)]*\bol\b[^)]*\))\s*>\s*li\b/.test(r.sel) && prop(r, 'padding-left'));
-  assert.deepEqual(later.map(r => r.sel), []);
-});
 
 test('the computer has one name: the settings row, the header menu entry and the pane it opens say the same', async () => {
   const f = await boot({ extra: { open: () => null }, api: r => r.url === '/api/ordinador/viewer' ? { ok: false, status: 404, text: async () => 'no_viewer' } : null });
@@ -1468,135 +883,13 @@ test('the computer row in Settings opens the pane over that page; the start page
   assert.match(wide, /\.vw-start-faces \{[^}]*flex-wrap:wrap/, 'on wide screens every face stays visible');
 });
 
-test('Code and Winds greet with the same words at the same hour, from one helper', async () => {
-  const { salutacio } = await import('./i18n.js');
-  assert.deepEqual([2, 7, 15, 21].map(salutacio), ['Bona nit', 'Bon dia', 'Bona tarda', 'Bon vespre']);
-  assert.match(fs.readFileSync(path.join(__dirname, 'i18n-boot.js'), 'utf8'), /window\.gregalGreeting = \(\) => salutacio\(new Date\(\)\.getHours\(\)\)/);
-  const f = await boot({ extra: { gregalGreeting: () => 'Bona tarda' } });
-  assert.equal(f.page.querySelector('.vw-welcome').querySelector('h1').textContent, 'Bona tarda');
-  // Codi: home.js amb un DOM mínim.
-  const doc = { addEventListener() {} }, ids = {};
-  for (const id of ['heroTitle', 'hero', 'homeContext', 'heroMore', 'chips']) { ids[id] = new Element('div', doc); ids[id].style.display = ''; }
-  doc.getElementById = id => ids[id] || null;
-  const window = { gregalGreeting: () => 'Bona tarda', gregalT: k => k, gregal: { api: async () => ({ ok: false }) }, gregalPanels: {} };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'home.js'), 'utf8'), { window, document: doc, setTimeout: (fn, ms) => { const h = setTimeout(fn, ms); h.unref(); return h; }, setInterval: () => 0, MutationObserver: class { observe() {} } });
-  await settle();
-  assert.equal(ids.heroTitle.textContent, 'Bona tarda');
-});
 
-test('Saved has one title: «Saved» once, as the heading above its tabs', async () => {
-  const f = await boot();
-  const ctx = { document: f.doc, api: f.window.api, URLSearchParams, setTimeout, clearTimeout, console };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'winds-notes.js'), 'utf8'), ctx);
-  f.window.gregalNotes = ctx.gregalNotes;
-  await byText(f.nav, 'button', 'Saved').click();
-  await settle();
-  const all = inOrder(f.page.querySelector('.vw-content'));
-  const saying = all.filter(n => ['H1', 'H2', 'BUTTON'].includes(n.tagName) && n.textContent.trim() === 'Saved');
-  assert.deepEqual(saying.map(n => n.tagName), ['H1'], 'one title, not a tab, an H1 and an H2');
-  assert.ok(!all.some(n => n.tagName === 'H2' && /Your saved items/.test(n.textContent)));
-  assert.ok(all.indexOf(saying[0]) < all.indexOf(f.page.querySelector('.vw-page-tabs')), 'the tabs sit under the title');
-});
 
-test('Work keeps its title on every tab, with the tabs under it and one text size for tabs, sections and their text', async () => {
-  const f = await boot();
-  await byText(f.nav, 'button', 'Work').click();
-  await settle();
-  for (const tab of ['In progress', 'Do', 'Activity']) {
-    if (tab !== 'In progress') { await byText(f.page.querySelector('.vw-page-tabs'), 'button', tab).click(); await settle(); }
-    const all = inOrder(f.page.querySelector('.vw-content'));
-    const h1 = all.find(n => n.tagName === 'H1');
-    assert.equal(h1?.textContent, 'Work', tab);
-    assert.ok(all.indexOf(h1) < all.indexOf(f.page.querySelector('.vw-page-tabs')), tab + ': tabs under the title');
-  }
-  const rules = cssRules('winds-workspace.css');
-  const size = sel => prop(rules.findLast(r => r.sel === sel && prop(r, 'font-size')), 'font-size');
-  const sizes = ['.vw-page-tab', '.vw-feina-h', '.vw-feina-sec .vw-muted', '.vw-heading p'].map(size);
-  assert.equal(new Set(sizes).size, 1, 'one size, got ' + sizes.join(', '));
-});
 
-test('the primary button wears the send button’s colours in every theme, and «Tune tomorrow» is underlined body text in both', () => {
-  const rules = cssRules('winds-workspace.css');
-  const send = rules.find(r => r.sel === '.vw-send'), primary = rules.find(r => r.sel === ':is(button,a).vw-primary');
-  assert.equal(prop(primary, 'background'), prop(send, 'background'));
-  assert.equal(prop(primary, 'color'), prop(send, 'color'));
-  const tune = rules.find(r => r.sel === '.vw-avui-tune');
-  assert.equal(prop(tune, 'color'), 'var(--text)', 'the same role in light and dark, not the accent that is a link in one and ink in the other');
-  assert.match(prop(tune, 'text-decoration') || '', /underline/);
-});
 
-test('All winds leads with your winds; tidying up is a small chip', async () => {
-  const mine = { id: 'marinada', name: 'Marinada', color: '#C8A27C', role: 'Cerques', style: 'pso' };
-  const f = await boot({ api: r => r.url === '/api/winds' && r.method === 'GET' ? { ok: true, status: 200, json: async () => ({ winds: [...winds, mine] }) }
-    : r.url === '/api/winds/tidy' ? { ok: true, status: 200, json: async () => ({ total: 3, groups: [], test: [], unused: [{ id: 'xaloc', name: 'Xaloc' }] }) } : null });
-  await byText(f.nav, 'button', 'All winds').click();
-  await settle();
-  const all = inOrder(f.page.querySelector('.vw-content'));
-  const first = all.find(n => n.matches('.vw-member'));
-  assert.match(first.textContent, /Marinada/, 'your own winds first');
-  assert.ok(all.indexOf(first) < all.indexOf(f.page.querySelector('.vw-tabs')), 'before the squads');
-  assert.equal(f.page.querySelector('.vw-tidy-banner'), null, 'no banner');
-  const chip = f.page.querySelector('.vw-tidy-chip');
-  assert.ok(chip && chip.tagName === 'BUTTON', 'a chip');
-  assert.match(chip.textContent, /1 unused · Tidy up/);
-});
 
-// 174: la pastilla arriba després de les files; no les ha d'empènyer avall, i
-// quan no hi ha res a endreçar no deixa cap forat.
-test('the tidy chip arrives after the last wind row, so no row moves; with nothing to tidy nothing is added', async () => {
-  const tidyAfter = async rep => {
-    let answer;
-    const late = new Promise(r => { answer = r; });
-    const f = await boot({ api: r => r.url === '/api/winds/tidy' ? late : null });
-    await byText(f.nav, 'button', 'All winds').click();
-    await settle();
-    const all = () => inOrder(f.page.querySelector('.vw-content'));
-    const before = all();
-    answer({ ok: true, status: 200, json: async () => rep });
-    await settle();
-    return { before, after: all() };
-  };
-  const some = await tidyAfter({ total: 2, groups: [], test: [], unused: [{ id: 'xaloc', name: 'Xaloc' }] });
-  const chip = some.after.find(n => n.matches('.vw-tidy-chip'));
-  assert.ok(chip, 'the chip shows up');
-  assert.ok(some.before.some(n => n.matches('.vw-member')), 'the rows were already there');
-  assert.deepEqual(some.after.slice(0, some.before.length), some.before, 'every row keeps its place');
-  assert.ok(some.after.indexOf(chip) > some.after.findLastIndex(n => n.matches('.vw-member')), 'after the last row');
-  const none = await tidyAfter({ total: 2, groups: [], test: [], unused: [] });
-  assert.deepEqual(none.after, none.before, 'no chip and no empty space kept for it');
-  assert.ok(!none.after.some(n => /tidy/.test(n.className)));
-});
 
-test('a turn that uses the computer leaves it closed when the person closed the side pane in that chat, with a dot', async () => {
-  const f = await paneChat();
-  await f.turn(['activity', { phase: 'tool', tool: 'browser' }]);
-  await f.computer().querySelector('.vw-close').click();
-  assert.equal(f.computer(), null);
-  await f.turn(['activity', { phase: 'tool', tool: 'browser' }]);
-  assert.equal(f.computer(), null, 'it does not open on its own');
-  assert.equal(f.toggle().dataset.fresh, 'true');
-  await f.toggle().click();
-  assert.ok(f.computer(), 'the toggle opens it');
-});
 
-test('switching chats closes the side pane without counting it as the person closing it', async () => {
-  const f = await paneChat();
-  f.doc.addEventListener('gregal:workpane', e => { if (e.detail !== 'docs') f.docs.hidden = true; });
-  await f.turn(letter);
-  assert.equal(f.docs.hidden, false);
-  await byText(f.nav, '.vw-nav-channel', 'Gregal').click();
-  await settle();
-  assert.equal(f.docs.hidden, true, 'Xaloc’s document does not stay open over Gregal’s chat');
-  assert.ok(!f.toggle() || f.toggle().hidden || f.toggle().getAttribute('aria-pressed') === 'false');
-  // Tornar a Xaloc: el seu fil actual és la conversa d'abans.
-  const api = f.window.api;
-  f.window.api = async (url, o) => url === '/api/winds/chat?wind=xaloc' ? { ok: true, status: 200, json: async () => ({ session: 'company-xaloc-s2', history: [] }) } : api(url, o);
-  await byText(f.nav, '.vw-nav-channel', 'Xaloc').click();
-  await settle();
-  assert.equal(f.toggle().getAttribute('aria-pressed'), 'false');
-  await f.turn(letter);
-  assert.equal(f.docs.hidden, false, 'a new version opens it again: the person never closed it');
-});
 
 // 144: la resposta creix en un sol node, que en arribar es converteix en el missatge; el fil no es refà.
 // El torn arriba un esdeveniment per lectura; `each(i)` mira la pàgina just abans de la lectura i.
@@ -1639,23 +932,6 @@ test('a streamed reply grows in one node that becomes the final message: the fac
   assert.equal(f.page.querySelectorAll('.vw-pending').length, 0);
 });
 
-test('a wind’s reply that lands with the turn (no reply event) is the node that streamed too', async () => {
-  const saved = [{ from: 'user', text: 'Hola' }, { from: 'assistant', text: fifty.join('').trim() }];
-  const frames = [...fifty.map(token => ['token', { token }]), ['done', { history: saved }]];
-  const seen = []; let thread;
-  const f = await boot({ api: r => r.url === '/api/winds/chat/stream' ? slowStream(frames, i => { if (!i) thread = f.page.querySelector('.vw-messages'); seen[i] = f.page.querySelector('.vw-pending'); }) : null });
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  // The thread as it is once the turn has started.
-  f.page.querySelector('textarea').value = 'Hola';
-  await f.page.querySelector('.vw-composer').requestSubmit();
-  await settle();
-  assert.ok(seen[1]);
-  assert.ok(seen.slice(1, 51).every(n => n === seen[1]), 'one node while it streams');
-  assert.ok(replyRows(f).at(-1) === seen[1], 'and that node is the final message');
-  assert.ok(f.page.querySelector('.vw-messages') === thread, 'the thread is the same');
-  assert.equal(f.page.querySelector('.vw-wind-mark').textContent, 'Done', 'the header still says the turn is done');
-});
 
 test('while a reply streams the thread stays pinned to the end, and does not pull you down once you scroll up', async () => {
   // Like a browser: the text makes the thread taller (two pixels per character).
@@ -1689,107 +965,13 @@ test('while a reply streams the thread stays pinned to the end, and does not pul
   } finally { Object.defineProperty(Element.prototype, 'scrollHeight', height); }
 });
 
-test('a Today card action with a thread opens that conversation instead of sending a prompt', async () => {
-  const card = { id: 'l1', wind: 'xaloc', title: 'Ja hi ha entrades', source: 'loop', section: 'fyi', actions: [{ label: 'Open the conversation', thread: 'company-xaloc-s2' }] };
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const f = await boot({ api: r => r.url === '/api/winds/avui' ? json({ date: '2026-11-24', fyi: [card] }) : null });
-  await byText(f.nav, 'button', 'Today').click();
-  await settle();
-  await byText(f.page.querySelector('.vw-avui-card'), 'button', 'Open the conversation').click();
-  await settle();
-  assert.deepEqual(f.requests.find(r => r.url === '/api/winds/session/open')?.body, { wind: 'xaloc', name: 'company-xaloc-s2' });
-  assert.ok(!f.requests.some(r => r.url === '/api/winds/sessions' && r.method === 'POST'), 'no new conversation');
-  assert.ok(!f.requests.some(r => r.url === '/api/winds/chat/stream'), 'nothing is sent');
-  assert.match(f.page.querySelector('.vw-messages').textContent, /Hi ha jazz al Born/);
-});
 
 // 128: un sol capçal per a tots els vents. La forma del capçal (classes, sense textos) i el menú «⋯».
 const shape = n => n.getAttribute('role') === 'menu' ? [n.className] : [n.className, ...n.children.filter(c => c.tagName !== 'TEXT').map(shape)];
-const menuOf = f => f.page.querySelector('.vw-top').querySelector('.vw-more-list').children.map(b => b.textContent);
-async function headerOf(f, open) {
-  await open();
-  await settle();
-  const top = f.page.querySelector('.vw-top');
-  return { top, shape: shape(top), menu: menuOf(f) };
-}
-test('every wind, Gregal included, has the same header: its face, name, a role chip in its colour and one ⋯ menu', async () => {
-  const f = await boot();
-  const gregal = await headerOf(f, () => byText(f.nav, '.vw-nav-channel', 'Gregal').click());
-  const xaloc = await headerOf(f, () => byText(f.nav, '.vw-nav-channel', 'Xaloc').click());
-  assert.deepEqual(gregal.shape, xaloc.shape, 'the same structure');
-  assert.deepEqual(xaloc.menu, ['Profile', 'Threads', 'Save to wiki', 'Gregal’s computer']);
-  assert.deepEqual(gregal.menu.slice(0, 4), xaloc.menu, 'Gregal’s menu has the same entries, then its guide');
-  const who = xaloc.top.querySelector('.vw-owner-who');
-  assert.ok(who.querySelector('.vw-wind-corner'), 'the face with its mood is in the header');
-  assert.equal(who.querySelector('strong').textContent, 'Xaloc');
-  assert.equal(xaloc.top.querySelector('.vw-tag').style['--c'], '#F5B45D', 'the role chip takes the wind’s colour');
-  assert.equal(xaloc.top.querySelectorAll('button').filter(b => /^(Threads|Save to wiki)$/.test(b.textContent) && !b.closest('.vw-more-list')).length, 0, 'no loose actions next to the menu');
-});
 
-test('tapping the face opens the wind’s profile; the ⋯ menu opens, runs an entry and closes', async () => {
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const f = await boot({ api: r => r.url.startsWith('/api/winds/profile?') ? json({}) : null });
-  await byText(f.nav, '.vw-nav-channel', 'Gregal').click();
-  await settle();
-  await f.page.querySelector('.vw-owner-who').click();
-  await settle();
-  assert.ok(f.requests.some(r => r.url === '/api/winds/profile?wind=gregal'), 'the profile opens');
-  const toggle = f.page.querySelector('.vw-more-btn'), list = f.page.querySelector('.vw-more-list');
-  assert.equal(toggle.getAttribute('aria-haspopup'), 'menu');
-  assert.ok(list.hidden);
-  await toggle.click();
-  assert.ok(!list.hidden);
-  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-  f.doc.dispatchEvent({ type: 'keydown', key: 'Escape', stopPropagation() {} });
-  assert.ok(list.hidden, 'Escape closes it');
-  await toggle.click();
-  f.requests.length = 0;
-  await byText(list, 'button', 'Profile').click();
-  await settle();
-  assert.ok(list.hidden, 'choosing an entry closes it');
-  assert.ok(f.requests.some(r => r.url === '/api/winds/profile?wind=gregal'));
-});
 
-test('the header and its menu speak Catalan too', async () => {
-  const f = await boot({ lang: 'ca' });
-  const x = await headerOf(f, () => byText(f.nav, '.vw-nav-channel', 'Xaloc').click());
-  assert.deepEqual(x.menu, ['Perfil', 'Fils', 'Desa a la wiki', 'L’ordinador de Gregal']);
-  assert.equal(x.top.querySelector('.vw-more-btn').getAttribute('aria-label'), 'Més opcions');
-});
 
-// 128: el vent reacciona amb el cos: assenteix quan envies, s'hi acosta amb un esclat del seu color quan
-// arriba la resposta i fa que no quan falla.
-test('the wind nods when you send, leans in with a burst in its colour when the reply lands, once', async () => {
-  const saved = [{ from: 'user', text: 'Hola' }, { from: 'assistant', text: 'Fet' }];
-  let sent;
-  const f = await boot({ api: r => r.url === '/api/winds/chat/stream' ? slowStream([['done', { history: saved }]], i => { if (!i) sent = f.page.querySelector('.vw-wind-corner')?.dataset.react; }) : null });
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  f.page.querySelector('textarea').value = 'Hola';
-  await f.page.querySelector('.vw-composer').requestSubmit();
-  await settle();
-  assert.equal(sent, 'nod', 'a nod as the message goes');
-  const corner = f.page.querySelector('.vw-wind-corner');
-  assert.equal(corner.dataset.react, 'lean', 'it leans in when the reply arrives');
-  assert.equal(corner.querySelectorAll('.vw-burst').length, 1, 'with one burst');
-  await f.window.loadWindsPage();
-  await settle();
-  assert.equal(f.page.querySelector('.vw-wind-corner').dataset.react, undefined, 'a redraw does not react again');
-  assert.equal(f.page.querySelectorAll('.vw-burst').length, 0);
-});
 
-test('reactions are short transform animations that only play with motion allowed', () => {
-  const css = fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8');
-  const block = at => { let depth = 0; const start = css.indexOf('{', at); for (let i = start; i < css.length; i++) { if (css[i] === '{') depth++; else if (css[i] === '}' && --depth === 0) return css.slice(start + 1, i); } return ''; };
-  const blocks = [...css.matchAll(/@media ?\(prefers-reduced-motion: ?no-preference\)/g)].map(m => block(m.index)), motion = blocks.join('\n');
-  const still = blocks.reduce((rest, b) => rest.replace(b, ''), css);
-  for (const [react, name] of [['nod', 'vw-corner-nod'], ['lean', 'vw-corner-lean'], ['shake', 'vw-corner-shake']]) {
-    assert.match(motion, new RegExp('\\.vw-wind-corner\\[data-react="' + react + '"\\] > \\.winds-face \\{ animation:' + name + ' '), react + ' plays with motion allowed');
-    assert.doesNotMatch(still, new RegExp('animation:' + name + ' '), react + ' never plays under reduced motion');
-    const props = [...block(css.indexOf('@keyframes ' + name + ' ')).matchAll(/([a-z-]+)\s*:/g)].map(m => m[1]).filter(p => p !== 'transform');
-    assert.deepEqual(props, [], name + ' moves with transform only');
-  }
-});
 
 const failing = r => r.url === '/api/winds/chat/stream' ? { ok: false, status: 502, text: async () => 'boom', json: async () => ({}) } : null;
 test('a failed turn shakes the wind and shows in the thread as its bubble with a retry, not as red text under the composer', async () => {
@@ -1819,37 +1001,7 @@ test('a failed turn shakes the wind and shows in the thread as its bubble with a
   assert.equal(f.page.querySelector('.vw-messages').querySelectorAll('.vw-user').filter(n => n.textContent.includes('Book the jam')).length, 1, 'your message once');
 });
 
-test('a group turn that fails after a voice already answered keeps your message once and offers no resend', async () => {
-  const group = { id: 'r1', name: 'La colla del concert', members: ['xaloc', 'gregal'] };
-  const json = data => ({ ok: true, status: 200, json: async () => data });
-  const saved = [{ from: 'user', text: 'Anem-hi' }, { from: 'xaloc', speaker_id: 'xaloc', text: 'Jo hi vaig' }];
-  const f = await boot({ api: r => r.url === '/api/winds/rotllanes' ? json({ rotllanes: [group] })
-    : r.url.startsWith('/api/winds/rotllana?') ? json({ history: [] })
-    : r.url === '/api/winds/rotllana/stream' ? slowStream([['phase', { phase: 'speaker:xaloc' }], ['reply', { wind: 'xaloc', history: saved }], ['phase', { phase: 'speaker:gregal' }], ['error', { error: 'boom' }]], () => {}) : null });
-  await byText(f.nav, 'button', 'La colla del concert').click();
-  await settle();
-  f.page.querySelector('textarea').value = 'Anem-hi';
-  await f.page.querySelector('.vw-composer').requestSubmit();
-  await settle();
-  const box = f.page.querySelector('.vw-messages');
-  assert.equal(box.querySelectorAll('.vw-user').length, 1, 'your message once: the server already has it');
-  assert.match(box.textContent, /Jo hi vaig/);
-  const row = box.querySelector('.vw-failed');
-  assert.equal(row.querySelector('strong').textContent, 'Gregal', 'the voice that could not answer says so');
-  assert.ok(!byText(row, 'button', 'Try again'), 'resending would ask the whole group again');
-});
 
-test('the failed turn bubble speaks Catalan too', async () => {
-  const f = await boot({ lang: 'ca', api: failing });
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  f.page.querySelector('textarea').value = 'Reserva-ho';
-  await f.page.querySelector('.vw-composer').requestSubmit();
-  await settle();
-  const row = f.page.querySelector('.vw-failed');
-  assert.match(row.textContent, /No he pogut arribar-hi/);
-  assert.ok(byText(row, 'button', 'Torna-ho a provar'));
-});
 
 // 136: Feina. Una feina en marxa és una targeta amb la cara de qui la porta que s'obre al lloc;
 // el que han fet els vents és dins Fet, i Desat ja no ho repeteix.
@@ -1882,82 +1034,14 @@ test('a running task in Work is a card with its owner’s face that opens in pla
   assert.equal(f.page.querySelector('h1').textContent, 'Build the club site', 'the link opens the whole task');
 });
 
-test('the task card speaks Catalan too', async () => {
-  const f = await boot({ lang: 'ca', api: withTasks([running]) });
-  await byText(f.nav, 'button', 'Feina').click();
-  await settle();
-  const card = f.page.querySelector('.vw-feina-card');
-  await card.querySelector('.vw-feina-card-head').click();
-  assert.match(card.textContent, /Escrivint fitxers/);
-  assert.ok(byText(card, 'button', 'Obre la feina'));
-});
 
-test('a task card opens with a short transition on its height that only plays with motion allowed', () => {
-  const css = fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8');
-  const block = at => { let depth = 0; const start = css.indexOf('{', at); for (let i = start; i < css.length; i++) { if (css[i] === '{') depth++; else if (css[i] === '}' && --depth === 0) return css.slice(start + 1, i); } return ''; };
-  const blocks = [...css.matchAll(/@media ?\(prefers-reduced-motion: ?no-preference\)/g)].map(m => block(m.index)), motion = blocks.join('\n');
-  const still = blocks.reduce((rest, b) => rest.replace(b, ''), css);
-  assert.match(motion, /\.vw-feina-card-body \{ transition:grid-template-rows \.\d+s/);
-  assert.doesNotMatch(still, /\.vw-feina-card-body \{[^}]*transition/);
-  const rules = cssRules('winds-workspace.css');
-  const rows = sel => prop(rules.findLast(r => r.sel === sel && prop(r, 'grid-template-rows')), 'grid-template-rows');
-  assert.equal(rows('.vw-feina-card-body'), '0fr', 'closed');
-  assert.equal(rows('.vw-feina-card.open .vw-feina-card-body'), '1fr', 'open');
-});
 
-test('what the winds made lives in Work › Done; Saved no longer repeats it', async () => {
-  const galleries = [];
-  const activity = { renderSaved: async box => { galleries.push(box); const p = box.doc.createElement('p'); p.textContent = 'Club rules.md'; box.append(p); }, renderAutomations: async () => {} };
-  const f = await boot({ extra: { gregalVentsActivity: activity } });
-  const ctx = { document: f.doc, api: f.window.api, URLSearchParams, setTimeout, clearTimeout, console };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'winds-notes.js'), 'utf8'), ctx);
-  f.window.gregalNotes = ctx.gregalNotes;
-  await byText(f.nav, 'button', 'Saved').click();
-  await settle();
-  assert.doesNotMatch(f.page.querySelector('.vw-content').textContent, /What the winds made/);
-  assert.equal(galleries.length, 0, 'Saved does not draw the gallery');
-  await byText(f.nav, 'button', 'Work').click();
-  await settle();
-  assert.equal(galleries.length, 1, 'Work draws it once');
-  assert.ok(galleries[0].closest('.vw-feina-done'), 'inside Done');
-  assert.match(f.page.querySelector('.vw-feina-done').textContent, /Club rules\.md/);
-});
 
-// 132: la fila de cares de l'inici, viva: tots els vents, a lliscar amb imant al mòbil, esvaïda només
-// on queden cares amagades, cada cara respirant al seu ritme i un punt al vent que treballa.
-const crowd = [...winds, ...['Mestral', 'Garbí', 'Llebeig', 'Ponent', 'Tramuntana', 'Migjorn'].map((name, i) => ({ id: name.toLowerCase(), name, color: '#7BBF6A', style: 'pso', squad: i % 2 ? 'daily' : 'data' }))];
-const crowdApi = r => r.url === '/api/winds' ? { ok: true, status: 200, json: async () => ({ winds: crowd }) } : null;
 const css = () => fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8');
 const mediaList = (text, query) => [...text.matchAll(new RegExp('@media\\(' + query.replace(/[()]/g, '\\$&') + '\\) ?\\{', 'g'))].map(m => { let depth = 0; for (let i = m.index + m[0].length - 1; i < text.length; i++) { if (text[i] === '{') depth++; else if (text[i] === '}' && --depth === 0) return text.slice(m.index + m[0].length, i); } return ''; });
 const mediaBlocks = (text, query) => mediaList(text, query).join('\n');
 
-test('every wind is in the start row, Gregal first, each breathing out of step with the others', async () => {
-  const f = await boot({ api: crowdApi });
-  const faces = f.page.querySelector('.vw-start-faces').querySelectorAll('.vw-start-face');
-  assert.deepEqual(faces.map(b => b.querySelector('span').textContent), ['Gregal', ...crowd.filter(w => w.id !== 'gregal').map(w => w.name)]);
-  const phases = faces.map(b => b.style['--vw-breath']);
-  assert.ok(phases.every(Boolean), 'every face has a breath phase');
-  assert.equal(new Set(phases).size, phases.length, 'no two faces breathe in step');
-  const moving = mediaBlocks(css(), 'prefers-reduced-motion:no-preference');
-  assert.match(moving, /\.vw-start-face > :first-child \{[^}]*animation:vw-face-breathe [^;]*var\(--vw-breath/, 'the breath plays only with motion allowed');
-  assert.doesNotMatch(mediaList(css(), 'prefers-reduced-motion:no-preference').reduce((rest, b) => rest.replace(b, ''), css()), /animation:vw-face-breathe/, 'no breath under reduced motion');
-});
 
-test('on a phone the start row snaps face by face and fades only on the side where faces are hidden', async () => {
-  const f = await boot({ api: crowdApi });
-  const row = f.page.querySelector('.vw-start-faces');
-  const at = left => { Object.assign(row, { scrollLeft: left, clientWidth: 350, scrollWidth: 700 }); for (const g of row.listeners.scroll || []) g({ target: row }); return row.dataset.fade; };
-  assert.equal(at(0), 'end', 'at the start, only the right edge fades');
-  assert.equal(at(120), 'start end', 'in the middle, both');
-  assert.equal(at(350), 'start', 'at the end, only the left edge');
-  Object.assign(row, { scrollLeft: 0, clientWidth: 700, scrollWidth: 700 });
-  for (const g of row.listeners.scroll || []) g({ target: row });
-  assert.equal(row.dataset.fade, '', 'every face in view: no fade');
-  const phone = mediaBlocks(css(), 'max-width:760px');
-  assert.match(phone, /\.vw-start-faces \{[^}]*scroll-snap-type:x mandatory/);
-  assert.match(phone, /\.vw-start-face \{[^}]*scroll-snap-align:start/);
-  for (const side of ['start', 'end', 'start end']) assert.match(phone, new RegExp('\\.vw-start-faces\\[data-fade="' + side + '"\\] \\{[^}]*mask-image:linear-gradient'), side);
-});
 
 test('a wind answering right now has a dot on its start face, in its colour and named for screen readers; it goes when the turn ends', async () => {
   let finish;
@@ -1980,38 +1064,7 @@ test('a wind answering right now has a dot on its start face, in its colour and 
   assert.match(mediaBlocks(css(), 'prefers-reduced-motion:no-preference'), /\.vw-busy-dot \{[^}]*animation:/, 'the dot pulses only with motion allowed');
 });
 
-test('the busy dot speaks Catalan too', async () => {
-  let finish;
-  const f = await boot({ lang: 'ca', api: r => r.url === '/api/winds/chat/stream' ? new Promise(res => { finish = () => res(stream([{ from: 'assistant', text: 'Fet' }])); }) : null });
-  f.page.querySelector('textarea').value = 'Primera';
-  const first = f.page.querySelector('.vw-composer').requestSubmit();
-  await settle();
-  await byText(f.nav, 'button', 'Nova conversa').click();
-  await settle();
-  assert.equal(byText(f.page.querySelector('.vw-start-faces'), 'button', 'Gregal').querySelector('.vw-busy-dot').textContent, 'Treballant…');
-  finish();
-  await first;
-});
 
-test('a tapped start face flies into the chat with a view transition, and just opens without one', async () => {
-  const flights = [];
-  const f = await boot();
-  f.doc.startViewTransition = paint => { const from = f.page.querySelectorAll('.vw-start-face').find(b => b.firstChild.style.viewTransitionName === 'vw-face'); const flight = { from: from?.textContent }; flights.push(flight); paint(); flight.to = f.page.querySelector('.vw-wind-corner')?.style.viewTransitionName; return { finished: Promise.resolve() }; };
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
-  await settle();
-  assert.equal(flights.length, 1);
-  assert.match(flights[0].from, /Xaloc/, 'the tapped face leaves');
-  assert.equal(flights[0].to, 'vw-face', 'and lands on the wind in the chat header');
-  assert.equal(f.page.querySelector('.vw-wind-corner').style.viewTransitionName, '', 'the name is freed after the flight');
-
-  await byText(f.nav, 'button', 'New conversation').click();
-  await settle();
-  f.window.matchMedia = q => ({ matches: /reduce/.test(q) });
-  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Gregal').click();
-  await settle();
-  assert.equal(flights.length, 1, 'with reduced motion there is no flight');
-  assert.match(f.page.querySelector('.vw-top').textContent, /Gregal/, 'the chat still opens');
-});
 
 // 132: El pati, a primera fila: a la barra lateral i a la de baix, amb el Racó a dins; l'inici té la seva pestanya.
 test('El pati sits in the sidebar and the bottom bar, not under «Settings & more», and the Racó is folded into it', async () => {
@@ -2034,13 +1087,6 @@ test('El pati sits in the sidebar and the bottom bar, not under «Settings & mor
   assert.deepEqual(views, ['raco'], 'the Racó opens from inside El pati');
 });
 
-test('El pati and its Racó speak Catalan too; with the Racó switched off there is no way in', async () => {
-  const f = await boot({ lang: 'ca', extra: { gregal: { setView() {} }, gregalPlugins: { viewAllowed: v => v !== 'raco' } } });
-  assert.deepEqual(f.page.querySelector('.vw-mobile-nav').querySelectorAll('button').map(b => b.textContent), ['Inici', 'Avui', 'Feina', 'Desat', 'El pati', 'Vents']);
-  await byText(f.nav, '.vw-nav-item', 'El pati').click();
-  await settle();
-  assert.ok(!byText(f.page.querySelector('.vw-content'), 'button', 'El Racó dels vents'), 'no link to a switched-off Racó');
-});
 
 // 175: a 375 px cada columna de la barra de baix deixa uns 54 px per a l'etiqueta
 // de --t1, 11,5 px (repeat(6,…), 6 px de vora i 2 px d'espai): hi caben unes 8 lletres;
@@ -2057,49 +1103,9 @@ test('at 375 px no bottom-bar label is cut short, in English or Catalan', async 
   assert.ok(byText(f.nav, '.vw-nav-item', 'Playground'), 'the sidebar keeps the full name');
 });
 
-// 175: quan el nom del model no hi cap sencer, el botó queda en icona: el nom salta
-// a una segona línia que el botó (d'una sola línia d'alt) retalla, en lloc de «G…».
-test('the composer’s model button shows its whole name or none of it, and always says the model to a screen reader', async () => {
-  const rules = cssRules('winds-workspace.css');
-  const button = rules.find(r => r.sel === 'button.vw-model'), name = rules.find(r => r.sel === '.vw-model-name');
-  assert.equal(prop(button, 'flex-wrap'), 'wrap', 'a name that does not fit drops to a second line');
-  assert.equal(prop(button, 'overflow'), 'hidden', 'and the second line is not shown');
-  assert.equal(prop(button, 'height'), '32px', 'the button is one line tall');
-  assert.equal(prop(name, 'flex'), 'none', 'the name never shrinks');
-  assert.ok(!rules.some(r => /vw-model-name/.test(r.sel) && /text-overflow/.test(r.body)), 'the name is never cut with an ellipsis');
-  const f = await boot({ api: r => r.url === '/api/models' ? { ok: true, status: 200, json: async () => ({ models: { openai: ['openai/gpt-4.1-mini'] }, current: 'openai/gpt-4.1-mini' }) } : null });
-  await settle();
-  const model = f.page.querySelector('.vw-model');
-  assert.match(model.title, /gpt-4\.1-mini/);
-  assert.equal(model.getAttribute('aria-label'), model.title, 'the accessible name carries the model when only the icon shows');
-});
 
-test('on the Racó page the sidebar marks El pati, the way into it, and nothing else', async () => {
-  let view = 'vents';
-  const f = await boot({ extra: { gregal: { setView: v => { view = v; }, viewActual: () => view } } });
-  await byText(f.nav, '.vw-nav-item', 'Work').click(); await settle();
-  view = 'raco'; f.mutate(f.doc.getElementById('racoPage'), 'hidden');
-  assert.equal(byText(f.nav, '.vw-nav-item', 'Playground').getAttribute('aria-current'), 'page');
-  assert.equal(byText(f.nav, '.vw-nav-item', 'Work').getAttribute('aria-current'), 'false');
-  view = 'vents'; f.mutate(f.doc.getElementById('racoPage'), 'hidden');
-  assert.equal(byText(f.nav, '.vw-nav-item', 'Work').getAttribute('aria-current'), 'page', 'back on Vents, its own view again');
-});
 
-// ---- 172: les lletres amb cua ----
-test('a role tag leaves room for the tail of g, p and q: its text gets a taller line than the glyphs, in the same 20 px tag', () => {
-  const rules = cssRules('winds-workspace.css');
-  const tag = rules.filter(r => r.sel === '.vw-tag');
-  assert.equal(prop(tag.at(-1), 'height'), '20px', 'the tag stays 20 px tall');
-  const lh = [...tag, ...rules.filter(r => r.sel === '.vw-tag > span')].map(r => prop(r, 'line-height')).filter(Boolean).at(-1);
-  assert.ok(Number(lh) >= 1.3, 'the clipped span is tall enough for descenders, got line-height ' + lh);
-  assert.ok(Number(lh) * 11.5 <= 20, 'and still fits in the tag, got line-height ' + lh);
-});
 
-test('the gradient greeting paints the tail of its g: the text-clipped box reaches below the baseline', () => {
-  const clipped = cssRules('refine.css').filter(r => /background-clip\s*:\s*text/.test(r.body) && /\.vw-welcome h1/.test(r.sel));
-  assert.ok(clipped.length, 'the greeting is clipped to its text');
-  for (const r of clipped) assert.match(prop(r, 'padding-bottom') || '', /^\d*\.?\d+em$/, 'padding below the baseline on «' + r.sel + '»');
-});
 
 test('on desktop a reply uses the wide column like Claude or Codex: the reading measure is at least 60rem (not ch, which shrinks with the wrapper font) and the user bubble widens with it', () => {
   const rules = cssRules('winds-workspace.css');

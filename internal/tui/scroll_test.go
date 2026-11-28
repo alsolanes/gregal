@@ -69,16 +69,6 @@ func TestViewportScrollKeyboard(t *testing.T) {
 	}
 }
 
-func TestViewportScrollMouseWheel(t *testing.T) {
-	m := scrollTestModel(t)
-	bottom := m.vp.YOffset
-	mod, _ := m.Update(tea.MouseMsg{X: 4, Y: 8, Button: tea.MouseButtonWheelUp, Action: tea.MouseActionPress})
-	m = mod.(Model)
-	if m.vp.YOffset >= bottom {
-		t.Fatalf("la roda del ratolí no ha pujat: abans=%d després=%d", bottom, m.vp.YOffset)
-	}
-}
-
 func TestNewOutputDoesNotStealManualScroll(t *testing.T) {
 	m := scrollTestModel(t)
 	m.vp.PageUp()

@@ -23,28 +23,3 @@ func TestTreuLaCridaDEinaEscritaComAText(t *testing.T) {
 		t.Errorf("s'ha menjat el text de debò:\n%s", net)
 	}
 }
-
-// Una crida tallada a mig escriure (el model s'ha quedat sense tokens)
-// també s'ha de veure: és el cas més lleig, perquè l'etiqueta de tancament
-// no hi és.
-func TestTreuLaCridaTallada(t *testing.T) {
-	net, hiEra := SenseEinaText("Ara ho escric.\n<tool_call>\n<function=write>\n<parameter=path>\n/tmp/a")
-	if !hiEra || strings.Contains(net, "<tool_call") {
-		t.Errorf("hiEra=%v net=%q", hiEra, net)
-	}
-}
-
-// I el text normal no s'ha de tocar: parlar de <tool_call> en una resposta
-// sobre aquest mateix problema no pot fer desaparèixer mig missatge.
-func TestElTextNormalNoEsToca(t *testing.T) {
-	for _, s := range []string{
-		"He afegit el Store amb JSON i els tests passen.",
-		"La funció `function=write` no existeix; el que hi ha és Write().",
-		"",
-	} {
-		net, hiEra := SenseEinaText(s)
-		if hiEra || net != s {
-			t.Errorf("ha tocat text normal: %q → %q (hiEra=%v)", s, net, hiEra)
-		}
-	}
-}

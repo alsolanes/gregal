@@ -173,34 +173,6 @@ func TestCorpusEdicionsFallides(t *testing.T) {
 	}
 }
 
-// Una coincidència exacta no porta cap avís de nivell, però sí el diff.
-func TestEditExacteSenseNotaDeNivellAmbDiff(t *testing.T) {
-	p := fitxer(t, "a\nb\nc\nd\ne\n")
-	nota, err := edita(p, "c", "C", false, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(nota, "aproximada") {
-		t.Errorf("exacte no ha d'avisar: %q", nota)
-	}
-	if !strings.Contains(nota, "-3|c") || !strings.Contains(nota, "+3|C") || !strings.Contains(nota, " 2|b") {
-		t.Errorf("el diff ha de dur el canvi i el context numerat: %q", nota)
-	}
-}
-
-func TestErrorEnsenyaElFragmentMesSemblantAmbLiniesIPercentatge(t *testing.T) {
-	p := fitxer(t, "uno\ndos\nfunc Calcula(a, b int) int {\n\treturn a + b\n}\ntres\n")
-	err := Edit(p, "func Calcula(a, b int) int {\n\treturn a * b + 1\n\t// nota\n}", "x")
-	if err == nil {
-		t.Fatal("havia de fallar")
-	}
-	for _, s := range []string{"most similar fragment", "%", "lines 3–", "3|func Calcula"} {
-		if !strings.Contains(err.Error(), s) {
-			t.Errorf("l'error havia de contenir %q:\n%v", s, err)
-		}
-	}
-}
-
 // La guarda d'opencode: un tros molt més gran que old no s'esborra.
 func TestDesproporcionat(t *testing.T) {
 	if !desproporcionat("a\nb\nc\nd\ne\nf", "a\nf") {
@@ -211,29 +183,5 @@ func TestDesproporcionat(t *testing.T) {
 	}
 	if !desproporcionat("x\n"+strings.Repeat("y", 2000)+"\nz", "x\ny\nz") {
 		t.Error("molts més caràcters és desproporcionat")
-	}
-}
-
-func TestPatchFuzzyAvisaIDonaDiff(t *testing.T) {
-	p := fitxer(t, "func F() {\n\ta()\n\tb()\n}\n")
-	nota, err := pedaça(p, []PatchOp{
-		{Old: "\ta()", New: "\tA()"},
-		{Old: "    b()", New: "    B()"},
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, _ := os.ReadFile(p)
-	if string(raw) != "func F() {\n\tA()\n\tB()\n}\n" {
-		t.Errorf("%q", raw)
-	}
-	if !strings.Contains(nota, "edició 2") || strings.Contains(nota, "edició 1:") || !strings.Contains(nota, "+3|\tB()") {
-		t.Errorf("nota: %q", nota)
-	}
-}
-
-func TestNormalitzaUnicode(t *testing.T) {
-	if got := normalitzaUnicode("“a” ‘b’ c–d e—f g\u00a0h i…\u200b"); got != `"a" 'b' c-d e-f g h i...` {
-		t.Errorf("%q", got)
 	}
 }

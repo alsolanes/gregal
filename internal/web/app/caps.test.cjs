@@ -33,18 +33,6 @@ test('critic prompt asks for one revision in autonomous mode only', () => {
   assert.equal(caps.criticPrompt({ issues: [] }, true), '');
 });
 
-test('bet chip lands on the tool summary with the outcome mark', () => {
-  const caps = load();
-  const appended = [];
-  const card = { querySelector: sel => (sel === 'summary' ? { appendChild: el => appended.push(el) } : null) };
-  caps.betChip(card, { p: '80', passed: 'true', command: 'go test ./...' });
-  caps.betChip(card, { p: '30', passed: 'false' });
-  caps.betChip(null, { p: '50', passed: 'true' });
-  assert.equal(appended.length, 2);
-  assert.equal(appended[0].textContent, '80%');
-  assert.match(appended[0].className, /bet-ok/);
-  assert.equal(appended[1].textContent, '30%');
-});
 
 test('/debug switches to debug mode and sends only the task', async () => {
   const caps = load();

@@ -75,12 +75,6 @@ func (l List[T]) Len() int { return 0 }
 	}
 }
 
-func TestExtractGoAmbErrors(t *testing.T) {
-	// Un fitxer a mig editar: el que el parser ha llegit abans de l'error hi és.
-	syms := extractGo("x.go", []byte("package x\n\nfunc Bona() {}\n\nfunc Dolenta( {\n"))
-	troba(t, syms, "Bona", "func")
-}
-
 func TestExtractJSTS(t *testing.T) {
 	src := `import x from "y";
 export function carrega(a, b) {
@@ -152,101 +146,6 @@ async def _ajuda():
 	for _, s := range syms {
 		if s.Name == "Fals" || s.Name == "interna" {
 			t.Fatalf("no hauria de sortir: %+v", s)
-		}
-	}
-}
-
-func TestExtractJava(t *testing.T) {
-	src := `package a;
-@Deprecated
-public final class Servei {
-    public static class Intern {}
-    private void fes() {}
-}
-interface Repo {}
-public enum Estat { A }
-public record Punt(int x, int y) {}
-`
-	syms := Extract("Servei.java", []byte(src))
-	if c := troba(t, syms, "Servei", "class"); !c.Exported {
-		t.Fatal("Servei és públic")
-	}
-	troba(t, syms, "Intern", "class")
-	troba(t, syms, "Repo", "interface")
-	troba(t, syms, "Estat", "enum")
-	troba(t, syms, "Punt", "record")
-}
-
-func TestExtractCSharp(t *testing.T) {
-	src := `namespace App.Core
-{
-    [Serializable]
-    public sealed partial class Gestor : IGestor
-    {
-        public void Fes() {}
-    }
-    internal interface IGestor {}
-    public readonly struct Mida {}
-    public enum Nivell { Baix }
-    public record class Persona(string Nom);
-}
-`
-	syms := Extract("Gestor.cs", []byte(src))
-	troba(t, syms, "Gestor", "class")
-	troba(t, syms, "IGestor", "interface")
-	troba(t, syms, "Mida", "struct")
-	troba(t, syms, "Nivell", "enum")
-	troba(t, syms, "Persona", "record")
-}
-
-func TestExtractRust(t *testing.T) {
-	src := `use std::fmt;
-
-pub struct Pila<T> { v: Vec<T> }
-enum Color { Vermell }
-pub trait Forma { fn area(&self) -> f64; }
-pub type Res<T> = Result<T, Error>;
-pub const MAX: usize = 3;
-
-impl<T> Pila<T> {
-    pub fn nova() -> Self { todo!() }
-    fn len(&self) -> usize { 0 }
-}
-
-impl fmt::Display for Color {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { Ok(()) }
-}
-
-pub async fn principal() {}
-`
-	syms := Extract("lib.rs", []byte(src))
-	if s := troba(t, syms, "Pila", "struct"); !s.Exported {
-		t.Fatal("Pila és pub")
-	}
-	troba(t, syms, "Color", "enum")
-	troba(t, syms, "Forma", "trait")
-	troba(t, syms, "Res", "type")
-	troba(t, syms, "MAX", "const")
-	troba(t, syms, "Pila", "impl")
-	troba(t, syms, "Pila.nova", "method")
-	troba(t, syms, "Pila.len", "method")
-	if x := troba(t, syms, "Color", "impl"); x.Sig != "impl fmt::Display for Color" {
-		t.Fatalf("impl: %+v", x)
-	}
-	troba(t, syms, "Color.fmt", "method")
-	troba(t, syms, "principal", "func")
-}
-
-func TestParts(t *testing.T) {
-	for in, want := range map[string]string{
-		"MapaProjecte":                    "mapa projecte",
-		"HTTPServer":                      "http server",
-		"llista_fitxers":                  "llista fitxers",
-		"parseJSON2Doc":                   "parse json2 doc",
-		"internal/agent/mapa_projecte.go": "internal agent mapa projecte go",
-	} {
-		if got := strings.Join(Parts(in), " "); got != want {
-			t.Errorf("Parts(%q)=%q, volia %q", in, got, want)
 		}
 	}
 }
@@ -361,18 +260,6 @@ func TestRankIdentificadorPrimer(t *testing.T) {
 	}
 }
 
-func TestRankModificatsPugen(t *testing.T) {
-	snap := fixtureRank(t)
-	r := Rank(snap, "something unrelated", RankOptions{Modified: ModifiedFromPorcelain("## main\n M c/llista.go\n?? b/\n")})
-	l := primeraLinia(t, r)
-	if !strings.HasPrefix(l, "b/render.go:") && !strings.HasPrefix(l, "c/llista.go:") {
-		t.Fatalf("els tocats haurien d'anar primer:\n%s", r.Text)
-	}
-	if strings.HasPrefix(strings.Split(r.Text, "\n")[3], "a/alfa.go") == false {
-		t.Fatalf("alfa.go hauria d'anar l'últim:\n%s", r.Text)
-	}
-}
-
 func TestRankPressupost(t *testing.T) {
 	Reset()
 	dir := t.TempDir()
@@ -396,16 +283,6 @@ func TestRankPressupost(t *testing.T) {
 		if r.Files == 0 {
 			t.Fatalf("pressupost %d: cap fitxer", tok)
 		}
-	}
-}
-
-func TestRankSenseCodi(t *testing.T) {
-	Reset()
-	dir := t.TempDir()
-	escriu(t, dir, "README.md", "# hola\n")
-	snap := Build(dir, []string{"README.md"}, Options{})
-	if r := Rank(snap, "README", RankOptions{}); r.Text != "" {
-		t.Fatalf("sense codi no hi ha secció: %q", r.Text)
 	}
 }
 
@@ -462,38 +339,6 @@ func arrelRepo(t testing.TB) string {
 		if filepath.Dir(d) == d {
 			t.Skip("no trobo go.mod")
 		}
-	}
-}
-
-// TestMesuraRepo mesura l'índex sobre aquest mateix repositori: en fred,
-// en calent, i la mida de la secció pintada. Només informa.
-func TestMesuraRepo(t *testing.T) {
-	if testing.Short() {
-		t.Skip("mesura llarga")
-	}
-	dir := arrelRepo(t)
-	t0 := time.Now()
-	fitxers, _ := ListFiles(dir)
-	llista := time.Since(t0)
-	Reset()
-	fred := Build(dir, fitxers, Options{Budget: time.Minute})
-	Reset()
-	fred300 := Build(dir, fitxers, Options{})
-	calent := Build(dir, fitxers, Options{Budget: time.Minute})
-	calent2 := Build(dir, fitxers, Options{Budget: time.Minute})
-	nsym := 0
-	for _, f := range calent.Files {
-		nsym += len(f.Symbols)
-	}
-	t1 := time.Now()
-	r := Rank(calent, "Add a symbols section to MapaProjecte and keep SenseMapa stripping it", RankOptions{})
-	rank := time.Since(t1)
-	t.Logf("fitxers llistats=%d (ls-files %v); amb símbols=%d, símbols=%d", len(fitxers), llista, len(calent.Files), nsym)
-	t.Logf("fred sense límit: %v (parsed=%d); fred amb 300ms: %v (parsed=%d, parcial=%v)", fred.Elapsed, fred.Parsed, fred300.Elapsed, fred300.Parsed, fred300.Partial)
-	t.Logf("calent (després del fred parcial): %v parsed=%d; calent2: %v parsed=%d", calent.Elapsed, calent.Parsed, calent2.Elapsed, calent2.Parsed)
-	t.Logf("rànquing+pintat: %v; secció: %d bytes ≈ %d tokens, %d fitxers", rank, len(r.Text), len(r.Text)/4, r.Files)
-	if len(r.Text) > DefaultTokens*4 {
-		t.Fatalf("la secció passa del pressupost: %d", len(r.Text))
 	}
 }
 

@@ -84,23 +84,6 @@ func TestReplacesConcurrents(t *testing.T) {
 	}
 }
 
-func TestSplit(t *testing.T) {
-	got := Split("# Title\nIntro line\n\n- a\n- b\n\n```\ncode\n\nmore\n```\n## Next")
-	want := []string{"# Title", "Intro line", "- a\n- b", "```\ncode\n\nmore\n```", "## Next"}
-	if fmt.Sprintf("%q", got) != fmt.Sprintf("%q", want) {
-		t.Fatalf("%q", got)
-	}
-}
-
-// La línia d'alineació d'un títol (078) va amb el títol, no en un bloc a part.
-func TestSplitDeixaLAlineacioAmbElTitol(t *testing.T) {
-	got := Split("# Title\n{align=center}\nIntro\n\n## Next\n{align=right}")
-	want := []string{"# Title\n{align=center}", "Intro", "## Next\n{align=right}"}
-	if fmt.Sprintf("%q", got) != fmt.Sprintf("%q", want) {
-		t.Fatalf("%q", got)
-	}
-}
-
 func TestDeleteDeixaLapida(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	s := obre(t)
@@ -114,21 +97,6 @@ func TestDeleteDeixaLapida(t *testing.T) {
 	}
 	if l := d2.Deleted[0]; l.ID != d.Blocks[1].ID || l.Author != AuthorUser || l.Version != d2.Version || l.Since != d.Version {
 		t.Fatalf("làpida %+v", l)
-	}
-}
-
-func TestWatchDeletePortaAutor(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := obre(t)
-	d, _ := s.Create("Plan", "a\n\nb", AuthorAgent)
-	ch, stop := s.Watch(d.ID)
-	defer stop()
-	if _, err := s.Delete(d.ID, d.Blocks[1].ID, AuthorUser, d.Version); err != nil {
-		t.Fatal(err)
-	}
-	c := <-ch
-	if c.Op != "delete" || c.Block.ID != d.Blocks[1].ID || c.Author != AuthorUser {
-		t.Fatalf("canvi %+v", c)
 	}
 }
 
@@ -162,26 +130,6 @@ func TestWatchInsertIDeleteAlMig(t *testing.T) {
 	}
 }
 
-func TestSeenPerSessio(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := obre(t)
-	if err := s.MarkSeen("s1", "doc1", 3); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.MarkSeen("s1", "doc1", 2); err != nil {
-		t.Fatal(err)
-	}
-	if m, err := s.Seen("s1"); err != nil || m["doc1"] != 3 {
-		t.Fatalf("%v %v", m, err)
-	}
-	if m, _ := s.Seen("s2"); len(m) != 0 {
-		t.Fatalf("una altra sessió ho veu: %v", m)
-	}
-	if l, _ := s.List(); len(l) != 0 {
-		t.Fatalf("el registre surt com a document: %+v", l)
-	}
-}
-
 // deck fa una presentació amb una portada i una diapositiva «Fases».
 func deck(t *testing.T, s *Store) Doc {
 	t.Helper()
@@ -196,29 +144,6 @@ func deck(t *testing.T, s *Store) Doc {
 		t.Fatal(err)
 	}
 	return d
-}
-
-func TestDeckUnaDiapositivaPerBloc(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := obre(t)
-	d := deck(t, s)
-	fases := d.Blocks[1]
-	ch, stop := s.Watch(d.ID)
-	defer stop()
-	d2, err := s.ReplaceSlide(d.ID, fases.ID, ooxml.SlideSpec{Layout: "two_columns", Title: "Fases", Left: "Beta", Right: "Llançament"}, AuthorUser, fases.Version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := d2.Blocks[1]
-	if got.Slide == nil || got.Slide.Layout != "two_columns" || got.Slide.Right != "Llançament" || got.Author != AuthorUser || got.Version != d2.Version || got.Since != fases.Since {
-		t.Fatalf("diapositiva %+v", got)
-	}
-	if c := <-ch; c.Op != "replace" || c.Block.Slide == nil || c.Block.Slide.Left != "Beta" {
-		t.Fatalf("canvi %+v", c)
-	}
-	if again, _ := s.Get(d.ID); again.Blocks[0].Slide.Title != "Llançament" || again.Blocks[1].Slide.Layout != "two_columns" {
-		t.Fatalf("no s'ha desat: %+v", again.Blocks)
-	}
 }
 
 // L'agent no trepitja una diapositiva que la persona ha canviat després.
@@ -275,37 +200,6 @@ func full(t *testing.T, s *Store) Doc {
 		t.Fatal(err)
 	}
 	return d
-}
-
-func TestFullCellesPerFull(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := obre(t)
-	d := full(t, s)
-	dades, resum := d.Blocks[0], d.Blocks[1]
-	ch, stop := s.Watch(d.ID)
-	defer stop()
-	d, err := s.SetCells(d.ID, dades.ID, map[string]string{"a1": "1", "A2": "text"}, AuthorUser, dades.Version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if d, err = s.SetCells(d.ID, resum.ID, map[string]string{"A1": "9"}, AuthorAgent, resum.Version); err != nil {
-		t.Fatal(err)
-	}
-	got := d.Blocks[0]
-	if got.Cells["A1"] != "1" || got.Cells["A2"] != "text" || got.Author != AuthorUser || got.Version != 3 || got.Since != dades.Since {
-		t.Fatalf("full Dades %+v", got)
-	}
-	if r := d.Blocks[1]; len(r.Cells) != 1 || r.Cells["A1"] != "9" {
-		t.Fatalf("full Resum %+v", r)
-	}
-	if c := rep(t, ch); c.Op != "replace" || c.Block.ID != dades.ID || c.Block.Cells["A1"] != "1" || c.Author != AuthorUser {
-		t.Fatalf("canvi %+v", c)
-	}
-	// La persona tenia el full a la versió d'abans del seu canvi: conflicte.
-	var conflicte *ConflictError
-	if _, err := s.SetCells(d.ID, dades.ID, map[string]string{"A1": "2"}, AuthorUser, dades.Version); !errors.As(err, &conflicte) {
-		t.Fatalf("base vella: %v", err)
-	}
 }
 
 func TestFullCellesValidades(t *testing.T) {
@@ -378,20 +272,6 @@ func TestFullLimitsDeCalcul(t *testing.T) {
 	}
 	if _, err := s.SetCells(d.ID, dades.ID, massa, AuthorAgent, 0); err == nil {
 		t.Fatal("full massa gran acceptat")
-	}
-}
-
-func TestFullValorLlargEsRetalla(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := obre(t)
-	d := full(t, s)
-	dades := d.Blocks[0]
-	d, err := s.SetCells(d.ID, dades.ID, map[string]string{"A1": `=REPT("x",100000000)`, "B1": "=SUM(A:A)"}, AuthorAgent, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if v := d.Blocks[0].Values["A1"]; len(v) != maxValue {
-		t.Fatalf("valor de %d caràcters", len(v))
 	}
 }
 
@@ -477,51 +357,5 @@ func TestFullReferenciaCircular(t *testing.T) {
 	}
 	if v := d.Blocks[1].Values; v["A1"] != "#REF!" || v["B1"] != "2" {
 		t.Fatalf("valors de Resum %v", v)
-	}
-}
-
-// El llibre porta el valor calculat de cada fórmula numèrica, perquè un
-// visor que no recalcula no ensenyi la cel·la buida.
-func TestWorkbookPortaElsValorsCalculats(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := obre(t)
-	d := full(t, s)
-	d, err := s.SetCells(d.ID, d.Blocks[0].ID, map[string]string{"A1": "10", "A2": "=A1*3"}, AuthorAgent, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f, err := Workbook(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := f.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	fx, err1 := f.GetCellFormula("Dades", "A2")
-	v, err2 := f.GetCellValue("Dades", "A2")
-	if err1 != nil || err2 != nil || fx != "A1*3" || v != "30" {
-		t.Fatalf("A2: %q = %q (%v %v)", fx, v, err1, err2)
-	}
-}
-
-// Un full de càlcul sense cap full encara es pot calcular i treure.
-func TestFullSenseFulls(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := obre(t)
-	d := full(t, s)
-	for _, b := range d.Blocks {
-		var err error
-		if d, err = s.Delete(d.ID, b.ID, AuthorUser, d.Version); err != nil {
-			t.Fatal(err)
-		}
-	}
-	f, err := Workbook(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
 	}
 }

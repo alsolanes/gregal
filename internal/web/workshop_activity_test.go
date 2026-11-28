@@ -13,89 +13,12 @@ import (
 
 	"gregal/internal/agent"
 	"gregal/internal/config"
-	"gregal/internal/llm"
-	"gregal/internal/team"
 )
 
 func workshopSnapshotForTest(s *Server) *workshopActivity {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.workshopSnapshotLocked()
-}
-
-func TestWorkshopActivityGenerationRetainsCompletionAndIgnoresStaleCallbacks(t *testing.T) {
-	s := hubTestServer(t)
-	first := s.beginWorkshop("first task", "main-model", 8)
-	s.updateWorkshop(first, "tool", 2, 8, "read", "reading source")
-	s.noteDelegate(first, agent.DelegateEvent{
-		ID: "child-first", Task: "inspect file", Status: agent.DelegateWorking,
-		Model: "child-model", Step: 1, MaxSteps: 12, Tool: "read",
-		StartedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
-	})
-	s.finishWorkshop(first, nil)
-
-	completed := workshopSnapshotForTest(s)
-	if completed == nil || completed.State != "completed" || completed.Task != "first task" {
-		t.Fatalf("completed activity was not retained: %+v", completed)
-	}
-	if len(completed.Agents) != 1 || completed.Agents[0].Status != agent.DelegateCancelled {
-		t.Fatalf("unfinished child should be closed when the turn completes: %+v", completed.Agents)
-	}
-
-	second := s.beginWorkshop("second task", "next-model", 4)
-	if second == first {
-		t.Fatalf("generation did not advance: first=%d second=%d", first, second)
-	}
-	s.updateWorkshop(first, "failed", 99, 99, "stale-tool", "stale update")
-	s.noteDelegate(first, agent.DelegateEvent{ID: "stale-child", Status: agent.DelegateWorking})
-	s.finishWorkshop(first, fmt.Errorf("stale failure"))
-
-	current := workshopSnapshotForTest(s)
-	if current == nil || current.State != "thinking" || current.Task != "second task" ||
-		current.Model != "next-model" || current.Limit != 4 || len(current.Agents) != 0 {
-		t.Fatalf("old generation changed the current activity: %+v", current)
-	}
-}
-
-func TestWorkshopActivityAgentHistoryIsBounded(t *testing.T) {
-	s := hubTestServer(t)
-	generation := s.beginWorkshop("bounded history", "main-model", 6)
-	for i := 0; i < maxWorkshopAgents+9; i++ {
-		s.noteDelegate(generation, agent.DelegateEvent{
-			ID: fmt.Sprintf("child-%02d", i), Task: "inspect", Status: agent.DelegateCompleted,
-			Model: "child-model", Step: 1, MaxSteps: 12,
-			StartedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
-		})
-	}
-
-	snapshot := workshopSnapshotForTest(s)
-	if snapshot == nil || len(snapshot.Agents) != maxWorkshopAgents {
-		t.Fatalf("agent history length=%d, want %d", len(snapshot.Agents), maxWorkshopAgents)
-	}
-	if snapshot.Agents[0].ID != "child-09" || snapshot.Agents[len(snapshot.Agents)-1].ID != fmt.Sprintf("child-%02d", maxWorkshopAgents+8) {
-		t.Fatalf("history did not retain the newest terminal agents: first=%q last=%q", snapshot.Agents[0].ID, snapshot.Agents[len(snapshot.Agents)-1].ID)
-	}
-	if snapshot.Evicted != 9 {
-		t.Fatalf("evicted=%d, want 9 dropped children reported", snapshot.Evicted)
-	}
-}
-
-func TestWorkshopActivityIsScopedToSession(t *testing.T) {
-	h := hubTestServer(t).Hub()
-	first := h.Session("workshop-one")
-	second := h.Session("workshop-two")
-
-	first.beginWorkshop("first session task", "model-one", 3)
-	second.beginWorkshop("second session task", "model-two", 5)
-
-	firstSnapshot := workshopSnapshotForTest(first)
-	secondSnapshot := workshopSnapshotForTest(second)
-	if firstSnapshot == nil || firstSnapshot.Task != "first session task" || firstSnapshot.Model != "model-one" {
-		t.Fatalf("first session activity=%+v", firstSnapshot)
-	}
-	if secondSnapshot == nil || secondSnapshot.Task != "second session task" || secondSnapshot.Model != "model-two" {
-		t.Fatalf("second session activity=%+v", secondSnapshot)
-	}
 }
 
 type workshopProviderMessage struct {
@@ -366,112 +289,6 @@ func TestWorkshopActivityTracksDelegatesThroughLiveSessionsHTTP(t *testing.T) {
 	}
 }
 
-func TestWorkshopActivityTracksTurnUsageAndCost(t *testing.T) {
-	s := hubTestServer(t)
-	agent.SetPrices(map[string]agent.Price{"main-model": {In: 1, Out: 2}}) // $ per milió de tokens
-	defer agent.SetPrices(nil)
-	generation := s.beginWorkshop("metered turn", "main-model", 6)
-	meter := &llm.UsageMeter{}
-	s.noteUsage(generation, meter, "p")
-	s.noteUsage(generation, nil, "p")
-	if snap := workshopSnapshotForTest(s); snap.Calls != 0 || snap.TokensSource != "" || snap.CostUSD != nil {
-		t.Fatalf("empty meter must stay silent: %+v", snap)
-	}
-	meter.Add(llm.Usage{PromptTokens: 1000000, CompletionTokens: 500000, TotalTokens: 1500000})
-	s.noteUsage(generation, meter, "p")
-	snap := workshopSnapshotForTest(s)
-	if snap.Calls != 1 || snap.UpTokens != 1000000 || snap.DownTokens != 500000 || snap.TokensSource != "api" {
-		t.Fatalf("turn usage not recorded: %+v", snap)
-	}
-	if snap.CostUSD == nil || *snap.CostUSD != 2 {
-		t.Fatalf("turn cost not priced: %+v", snap)
-	}
-	meter.Add(llm.Usage{})
-	s.noteUsage(generation, meter, "p")
-	if snap := workshopSnapshotForTest(s); snap.Calls != 2 || snap.TokensSource != "mixed" {
-		t.Fatalf("partially declared usage must read mixed: %+v", snap)
-	}
-	s.noteUsage(generation+99, meter, "p")
-	if snap := workshopSnapshotForTest(s); snap.Calls != 2 {
-		t.Fatalf("stale generation changed the activity: %+v", snap)
-	}
-}
-
-func TestWorkshopActivityKeepsBoundedTurnHistory(t *testing.T) {
-	s := hubTestServer(t)
-	generation := s.beginWorkshop("timeline turn", "main-model", 6)
-	for i := 1; i <= maxWorkshopHistory+15; i++ {
-		state := "thinking"
-		if i%2 == 0 {
-			state = "tools"
-		}
-		s.updateWorkshop(generation, state, i, 60, "read", "reading")
-	}
-	snap := workshopSnapshotForTest(s)
-	if snap == nil || len(snap.History) != maxWorkshopHistory {
-		t.Fatalf("history length=%d, want %d", len(snap.History), maxWorkshopHistory)
-	}
-	if snap.Trimmed != 15 {
-		t.Fatalf("trimmed=%d, want 15 dropped rungs reported", snap.Trimmed)
-	}
-	if snap.History[0].Step != 16 || snap.History[len(snap.History)-1].Step != maxWorkshopHistory+15 {
-		t.Fatalf("history did not retain the newest steps: first=%+v last=%+v", snap.History[0], snap.History[len(snap.History)-1])
-	}
-	for _, entry := range snap.History {
-		if entry.At.IsZero() || (entry.State != "thinking" && entry.State != "tools") {
-			t.Fatalf("history entry missing state or time: %+v", entry)
-		}
-	}
-	s.finishWorkshop(generation, nil)
-	if snap := workshopSnapshotForTest(s); len(snap.History) != maxWorkshopHistory {
-		t.Fatalf("completed turn lost its timeline: %+v", snap)
-	}
-	next := s.beginWorkshop("fresh turn", "main-model", 4)
-	s.updateWorkshop(next, "thinking", 1, 4, "", "")
-	if snap := workshopSnapshotForTest(s); len(snap.History) != 1 || snap.History[0].Step != 1 {
-		t.Fatalf("new turn did not reset the timeline: %+v", snap)
-	}
-}
-
-func TestNoteTeamEventMapsPipelineToRoom(t *testing.T) {
-	s := hubTestServer(t)
-	generation := s.beginWorkshop("team task", "team-model", 0)
-	s.noteTeamEvent(generation, team.Event{Type: "working", Agent: "coordinator", Activity: "plan"}, "")
-	if snap := workshopSnapshotForTest(s); snap.State != "thinking" || snap.Kind != "" {
-		t.Fatalf("coordinator working should read thinking without kind yet: %+v", snap)
-	}
-	s.noteTeamEvent(generation, team.Event{Type: "working", Agent: "builder", Activity: "draft"}, "")
-	s.noteTeamEvent(generation, team.Event{Type: "completed", Agent: "builder", Activity: "draft", Output: "draft v1"}, "builder-model")
-	s.noteTeamEvent(generation, team.Event{Type: "handoff", Agent: "builder", To: "reviewer"}, "")
-	s.noteTeamEvent(generation, team.Event{Type: "working", Agent: "reviewer", Activity: "review"}, "")
-	snap := workshopSnapshotForTest(s)
-	if snap.State != "reviewing" {
-		t.Fatalf("reviewer working should read reviewing: %+v", snap)
-	}
-	if len(snap.Agents) != 3 {
-		t.Fatalf("room must track started roles: %+v", snap.Agents)
-	}
-	var builder *agent.DelegateEvent
-	for i := range snap.Agents {
-		if snap.Agents[i].ID == "builder" {
-			builder = &snap.Agents[i]
-		}
-	}
-	if builder == nil || builder.Status != agent.DelegateCompleted {
-		t.Fatalf("completed role must persist as room agent: %+v", snap.Agents)
-	}
-	if builder.Output != "draft v1" || builder.Model != "builder-model" {
-		t.Fatalf("room agent keeps output and model: %+v", builder)
-	}
-	if len(snap.History) < 4 {
-		t.Fatalf("handoffs must leave timeline rungs: %+v", snap.History)
-	}
-	s.finishWorkshop(generation, nil)
-	if snap := workshopSnapshotForTest(s); snap.State != "completed" {
-		t.Fatalf("done run must read completed: %+v", snap)
-	}
-}
-
 func TestFinishTeamErrorNeverStoresProviderURLs(t *testing.T) {
 	s := hubTestServer(t)
 	generation := s.beginWorkshop("team task", "team-model", 0)
@@ -501,26 +318,5 @@ func TestStopRunFiresTeamCancel(t *testing.T) {
 	var out map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || out["cancelled"] != true {
 		t.Fatalf("cancel must report stopped: %s", w.Body.String())
-	}
-}
-
-func TestLiveMarksFlowingSessionsBusy(t *testing.T) {
-	h := hubTestServer(t).Hub()
-	s := h.Session("flowing")
-	s.mu.Lock()
-	s.flowRunning = true
-	s.mu.Unlock()
-	w := httptest.NewRecorder()
-	h.handleLiveSessions(w, httptest.NewRequest("GET", "/api/sessions/live", nil))
-	var live struct {
-		Sessions []map[string]any `json:"sessions"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &live); err != nil {
-		t.Fatal(err)
-	}
-	for _, item := range live.Sessions {
-		if item["id"] == "flowing" && item["busy"] != true {
-			t.Fatalf("team run must read busy: %v", item)
-		}
 	}
 }

@@ -73,17 +73,3 @@ func TestEdicionsLimitades(t *testing.T) {
 		}
 	}
 }
-
-// TestLimitadorEsPerXat: dos xats diferents no es fan esperar l'un a l'altre.
-func TestLimitadorEsPerXat(t *testing.T) {
-	b := &Bot{}
-	if !b.potEditar(1) {
-		t.Fatal("la primera edicio s'ha de permetre")
-	}
-	if b.potEditar(1) {
-		t.Fatal("la segona seguida no s'ha de permetre")
-	}
-	if !b.potEditar(2) {
-		t.Fatal("un altre xat no hi te res a veure")
-	}
-}

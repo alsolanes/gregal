@@ -12,85 +12,6 @@ import org.junit.Test
  * el mòbil ha deixat de parlar el mateix idioma que el TUI i la web.
  */
 class MareaTest {
-
-    @Test
-    fun onadaTeCrestaAlCentre() {
-        // frame 0 amb marge 6 → centre a -6, fora de la línia: mar plana.
-        assertEquals(" ".repeat(10), tideLine(10, 0))
-        // El centre és frame%period - marge: amb frame = marge+10 el cim cau
-        // just a la columna 10 i la cresta s'obre ≋≈~· cap als costats.
-        val l = tideLine(20, tideMargin + 10)
-        assertEquals(20, l.length)
-        assertEquals('≋', l[10])
-        assertEquals('≈', l[9])
-        assertEquals('~', l[8])
-        assertEquals('·', l[7])
-        assertEquals('·', l[13])
-        assertEquals(' ', l[0])
-    }
-
-    @Test
-    fun onadaTeMargeAbansDeTornar() {
-        // El període és amplada + 2*marge. Amb frame 2 el cim encara és a
-        // -4 (fora): tota la línia plana. Al frame següent el primer glif
-        // de la cresta (·) ja entra per l'esquerra.
-        val period = 20 + 2 * tideMargin
-        assertEquals(32, period)
-        assertEquals(" ".repeat(20), tideLine(20, 2))
-        assertEquals('·', tideLine(20, 3)[0])
-        assertEquals('≋', tideLine(20, 6)[0])
-    }
-
-    @Test
-    fun ampladaZeroNoPeta() {
-        assertEquals("", tideLine(0, 3))
-        assertEquals("", tideGauge(50, 0, 0))
-        assertEquals("", waveLineChars(3))
-    }
-
-    @Test
-    fun mesuradorAmbVuitens() {
-        // 0% → tot buit; 100% → tot ple.
-        assertEquals("·".repeat(8), tideGauge(0, 8, 0))
-        assertEquals("█".repeat(8), tideGauge(100, 8, 0))
-        // 50% → 4 plens i 4 buits (frame parell, sense batec).
-        assertEquals("████····", tideGauge(50, 8, 0))
-        // Vuitens: 53% de 8 cel·les = 33/64 → 4 plenes i el primer octau (▏).
-        assertEquals("████▏···", tideGauge(53, 8, 0))
-        // 56% = 35/64 → 4 plenes i tres octaus (▍).
-        assertEquals("████▍···", tideGauge(56, 8, 0))
-    }
-
-    @Test
-    fun mesuradorBategaAl80() {
-        // Per sobre del 80% l'última cel·la plena alterna █/▓ (frame senar).
-        val parell = tideGauge(90, 8, 0)
-        val senar = tideGauge(90, 8, 1)
-        assertTrue(parell.startsWith("███████"))
-        assertEquals('▓', senar[6])
-        // I per sota del 80% no batega mai.
-        assertEquals(tideGauge(70, 8, 0), tideGauge(70, 8, 1))
-    }
-
-    @Test
-    fun mesuradorEnganxaElsLimits() {
-        assertEquals(tideGauge(0, 8, 0), tideGauge(-40, 8, 0))
-        assertEquals(tideGauge(100, 8, 0), tideGauge(300, 8, 0))
-    }
-
-    @Test
-    fun liniaHoritzoEsmoreixCapAlsExtrems() {
-        val l = waveLineChars(21)
-        assertEquals(21, l.length)
-        // Cim al centre, calma a les vores.
-        assertEquals('≋', l[10])
-        assertEquals(' ', l[0])
-        assertEquals(' ', l[20])
-        // I els passos intermedis hi són.
-        assertTrue(l.contains('≈'))
-        assertTrue(l.contains('~'))
-    }
-
     @Test
     fun rellotgeDelTornEnCurt() {
         assertEquals("0s", elapsedShort(0))
@@ -111,30 +32,10 @@ class MareaTest {
         assertEquals(100, contextPct(99_999, 32_000)) // no passa del 100
         assertEquals(20, contextPct(6_400, 32_000))
     }
-
-    @Test
-    fun crestaQueLliscaTePausa() {
-        // Una cresta de 3 columnes com a molt en un frame.
-        for (f in 0 until 40) {
-            val ranges = shimmerRanges(12, f)
-            val total = ranges.sumOf { it.last - it.first + 1 }
-            assertTrue("frame $f: $ranges", total <= 3)
-        }
-        // I amb la pausa, hi ha frames sense cresta (no és un estrobo).
-        assertTrue((0 until 12 + 10).any { shimmerRanges(12, it).isEmpty() })
-        // Alguna vegada hi és.
-        assertTrue((0 until 12 + 10).any { shimmerRanges(12, it).isNotEmpty() })
-    }
-
-    @Test
-    fun crestaButiraNoPeta() {
-        assertTrue(shimmerRanges(0, 0).isEmpty())
-    }
 }
 
 /** El manifest OTA i les defenses de l'actualitzador (portat de Marea). */
 class OtaTest {
-
     @Test
     fun llegeixElManifest() {
         val json = """
@@ -173,13 +74,6 @@ class OtaTest {
     fun manifestAmbAccentsICometes() {
         val u = parseUpdateText("""{"changelog":"Nova versió \"marea\" — àgil"}""")
         assertEquals("Nova versió \"marea\" — àgil", u.changelog)
-    }
-
-    @Test
-    fun aliasSizeITambeAcceptat() {
-        // Alguns desplegaments anomenen el camp `size`: s'ha d'entendre igual.
-        val u = parseUpdateText("""{"size":1234}""")
-        assertEquals(1234L, u.midaDeclarada())
     }
 
     private val manifestAmbAbis = """

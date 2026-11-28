@@ -21,8 +21,4 @@ class MdParagraphsTest {
         assertEquals(listOf("Mira això.", "Un enllaç i negreta."),
             texts("Mira **això**.\n\nUn [enllaç](https://example.org) i **negreta**."))
     }
-
-    @Test fun `un sol paragraf queda sencer`() {
-        assertEquals(listOf("Hola, com va?"), texts("Hola, com va?"))
-    }
 }

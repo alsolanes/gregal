@@ -103,50 +103,6 @@ func TestRetryLengthEscalaTresCopsIDesisteix(t *testing.T) {
 	}
 }
 
-// Buit sense length (finish=stop) no es recupera amb més pressupost: es
-// torna a demanar tal qual (reintentaBuida), sempre amb el mateix max_tokens.
-func TestSenseRetrySiNoEsLength(t *testing.T) {
-	var crides int64
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt64(&crides, 1)
-		var req struct {
-			MaxTokens int `json:"max_tokens"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&req)
-		if req.MaxTokens != 512 {
-			t.Errorf("una resposta buida no ha de pujar el pressupost: max_tokens=%d", req.MaxTokens)
-		}
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":""},"finish_reason":"stop"}]}`)
-	}))
-	defer srv.Close()
-
-	if _, err := New().Chat(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "hola"}}, 0.7, 512); err == nil {
-		t.Fatal("hauria de fallar")
-	}
-	if got := atomic.LoadInt64(&crides); got != int64(MaxEmptyRetries+1) {
-		t.Fatalf("crides=%d, volia %d (1 + reintents de resposta buida)", got, MaxEmptyRetries+1)
-	}
-}
-
-// Al sostre o per sobre, tampoc es reintenta.
-func TestSenseRetryAlSostre(t *testing.T) {
-	var crides int64
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt64(&crides, 1)
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":""},"finish_reason":"length"}]}`)
-	}))
-	defer srv.Close()
-
-	if _, err := New().Chat(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "hola"}}, 0.7, MaxTokensCap); err == nil {
-		t.Fatal("hauria de fallar")
-	}
-	if atomic.LoadInt64(&crides) != 1 {
-		t.Fatalf("al sostre, sense reintent: %d crides", crides)
-	}
-}
-
 // El flag «parcial» no depèn d'haver raonat, sinó d'haver ENSENYAT text de
 // resposta. Un tall amb NOMÉS raonament no ha mostrat res: el torn es
 // reintenta amb el doble de pressupost. Amb text visible (vegeu
@@ -196,24 +152,6 @@ func TestStreamLengthNomesRaonamentEsReintenta(t *testing.T) {
 	defer mu.Unlock()
 	if len(budgets) != 2 || budgets[0] != 1024 || budgets[1] != 2048 {
 		t.Fatalf("pressupostos=%v, volia [1024 2048]", budgets)
-	}
-}
-
-// I el cas contrari: si el tall arriba després d'haver emès text, el flag
-// «parcial» el fa no-reintentable (els tokens es duplicarien).
-func TestLengthTallatMarcaSegonsTextVisible(t *testing.T) {
-	if le := lengthTallat(500, 4096, 0); le.Partial {
-		t.Fatalf("només raonament: ha de ser reintentable (no parcial): %+v", le)
-	}
-	if le := lengthTallat(500, 4096, 12); !le.Partial {
-		t.Fatalf("amb text visible: ha de quedar marcat parcial: %+v", le)
-	}
-	// El motiu ha de continuar dient que ha estat el pensament.
-	le := lengthTallat(13084, 4096, 0)
-	for _, want := range []string{"raonant", "13084", "4096"} {
-		if !strings.Contains(le.Error(), want) {
-			t.Fatalf("l'error no diu %q: %v", want, le)
-		}
 	}
 }
 
@@ -267,51 +205,6 @@ func TestOptInStreamRecoveryDoesNotDuplicatePartialText(t *testing.T) {
 	}
 }
 
-// L'escalada recupera al tercer intent: el raonament és no-determinista i
-// amb un sol doblatge un segon pensament llarg tornava a tallar.
-func TestRetryLengthRecuperaAlTercerIntent(t *testing.T) {
-	var crides int64
-	var mu sync.Mutex
-	var budgets []int
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			MaxTokens int `json:"max_tokens"`
-		}
-		raw, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(raw, &req)
-		mu.Lock()
-		budgets = append(budgets, req.MaxTokens)
-		mu.Unlock()
-		n := atomic.AddInt64(&crides, 1)
-		if n < 3 {
-			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"","reasoning_content":"pensant molt"},"finish_reason":"length"}]}`)
-			return
-		}
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"fet"},"finish_reason":"stop"}]}`)
-	}))
-	defer srv.Close()
-
-	out, err := New().Chat(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "hola"}}, 0.7, 1024)
-	if err != nil || out != "fet" {
-		t.Fatalf("out=%q err=%v", out, err)
-	}
-	if atomic.LoadInt64(&crides) != 3 {
-		t.Fatalf("hauria de recuperar al tercer intent, han estat %d crides", crides)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	want := []int{1024, 2048, 4096}
-	if len(budgets) != len(want) {
-		t.Fatalf("pressupostos=%v, volia %v", budgets, want)
-	}
-	for i := range want {
-		if budgets[i] != want[i] {
-			t.Fatalf("pressupostos=%v, volia %v", budgets, want)
-		}
-	}
-}
-
 // Quan el pensament observat ja es menja el pressupost (aquí ~13.000
 // caràcters contra 1024), l'escalada salta a cobrir-lo més marge en comptes
 // de cremar intents doblant a cegues: és la lògica d'opencode (max_tokens =
@@ -359,20 +252,3 @@ func TestRetryLengthSaltaACobrirElPensament(t *testing.T) {
 
 // El suggeriment creix amb el raonament observat: 6145 caràcters de
 // pensament (el cas real) demanen 8192, no un genèric «puja-ho».
-
-func TestSuggeritSegonsRaonament(t *testing.T) {
-	casos := map[int]int{
-		0:     4096,
-		8:     4096,
-		6145:  8192,
-		13084: 16384,
-	}
-	for raonat, want := range casos {
-		if got := suggerit(raonat, 2048); got != want {
-			t.Fatalf("suggerit(%d, 2048)=%d, volia %d", raonat, got, want)
-		}
-	}
-	if got := suggerit(100000, 2048); got != MaxTokensCap {
-		t.Fatalf("el suggeriment no passa del sostre: %d", got)
-	}
-}

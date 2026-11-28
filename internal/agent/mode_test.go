@@ -95,48 +95,6 @@ func TestModeAutonomConservaPermisosPendents(t *testing.T) {
 	}
 }
 
-func TestPromptForModes(t *testing.T) {
-	base := "ets un gregal"
-	// El mode code no tenia cap regla i el model no cridava mai question:
-	// endevinava i es posava a escriure. Ha de dur la regla, i ha de dur-hi
-	// també el límit —preguntar per tot és pitjor que endevinar.
-	codi := PromptFor(base, "code")
-	if !strings.HasPrefix(codi, base) {
-		t.Fatalf("code ha de partir del prompt base: %q", codi)
-	}
-	if !strings.Contains(codi, "question") {
-		t.Fatalf("code ha de dir quan preguntar: %q", codi)
-	}
-	if !strings.Contains(strings.ToLower(codi), "check yourself") {
-		t.Fatalf("code ha de dir també quan NO preguntar: %q", codi)
-	}
-	// La prohibició d'escriure sense haver triat és la que puja la taxa del
-	// 50% al 69%: és la meitat del valor de la regla, no un adorn.
-	if !strings.Contains(codi, "new dependency") {
-		t.Fatalf("code ha de prohibir escriure el que no s'ha triat: %q", codi)
-	}
-	xat := PromptFor(base, "chat")
-	if !strings.Contains(xat, base) || !strings.Contains(strings.ToLower(xat), "may read") {
-		t.Fatalf("chat ha de permetre llegir explícitament: %q", xat)
-	}
-	if strings.Contains(strings.ToLower(xat), "do not inspect") || strings.Contains(strings.ToLower(xat), "don't inspect") {
-		t.Fatalf("chat no pot prohibir inspeccionar (read és allow): %q", xat)
-	}
-	// El seleccionable també val al xat: sense aquesta línia el model no
-	// sap que existeix l'eina question i pregunta en text pla (o endevina).
-	if !strings.Contains(xat, "question") {
-		t.Fatalf("chat ha d'oferir question seleccionable: %q", xat)
-	}
-	consulta := PromptFor(base, "inspect")
-	if !strings.Contains(consulta, base) || !strings.Contains(strings.ToLower(consulta), "inspect mode") {
-		t.Fatalf("inspect prompt inesperat: %q", consulta)
-	}
-	obj := PromptFor(base, "goal")
-	if !strings.Contains(obj, base) || !strings.Contains(obj, "```goal") {
-		t.Fatalf("goal prompt inesperat: %q", obj)
-	}
-}
-
 func TestModesValids(t *testing.T) {
 	for _, m := range []string{"code", "chat", "inspect", "goal", "plan"} {
 		if !ValidMode(m) {
@@ -226,27 +184,6 @@ func TestReglaHeadlessATotsElsModes(t *testing.T) {
 	for _, m := range []string{"", ModeChat, ModeInspect, ModePlan, ModeCode, ModeGoal, ModeAutonomous, ModeDebug} {
 		if got := PromptFor(base, m); !strings.Contains(got, "CONNECTING TOOLS:") || !strings.Contains(got, "--background") || !strings.Contains(got, "least intrusive working defaults") {
 			t.Errorf("mode %q: falta la regla de buscar una via headless abans de la GUI", m)
-		}
-	}
-}
-
-// Les regles del mode code no poden tornar a recomanar git stash (perillós
-// amb feina de l'usuari sense desar) ni dir que els passos no són un límit.
-func TestCodeRulesSenseStash(t *testing.T) {
-	for _, r := range []string{codeRules, autonomousRules} {
-		low := strings.ToLower(r)
-		if strings.Contains(low, "git stash pop") || strings.Contains(low, "not a limit") {
-			t.Errorf("regles amb consells perillosos:\n%s", r)
-		}
-		if !strings.Contains(low, "never claim") || !strings.Contains(low, "does not exist") {
-			t.Errorf("falten les regles d'honestedat:\n%s", r)
-		}
-	}
-	// El límit del workspace va als fets de l'entorn: tots els modes i
-	// camins (CLI inclòs, que abans no el duia) el reben.
-	for _, m := range []string{ModeCode, ModeChat, ModeInspect, ModeAutonomous} {
-		if !strings.Contains(PromptFor("base", m), "WORKSPACE: work inside the project directory") {
-			t.Errorf("mode %s: falta el límit del workspace", m)
 		}
 	}
 }

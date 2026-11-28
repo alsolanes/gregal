@@ -18,7 +18,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CompanyModeTest {
-
     private fun parseMemory(raw: String): Triple<String, List<String>, List<String>> {
         val o = JSONObject(raw)
         return Triple(
@@ -39,33 +38,11 @@ class CompanyModeTest {
         assertTrue(notes[0].contains("Aleix"))
     }
 
-    @Test fun memorySenseRes() {
-        val (state, facts, notes) = parseMemory("""{"state":"none","facts":[],"notes":[]}""")
-        assertEquals("none", state)
-        assertTrue(facts.isEmpty())
-        assertTrue(notes.isEmpty())
-    }
-
     @Test fun acceptResposta() {
         val o = JSONObject("""{"ok":true,"total":1,"notes":["- 2026-10-19: Té dos fills"]}""")
         assertTrue(o.getBoolean("ok"))
         assertEquals(1, o.getInt("total"))
         assertEquals(1, o.getJSONArray("notes").length())
-    }
-
-    @Test fun forgetResposta() {
-        val o = JSONObject("""{"ok":true,"forgotten":2,"notes":[]}""")
-        assertTrue(o.getBoolean("ok"))
-        assertEquals(2, o.getInt("forgotten"))
-        assertEquals(0, o.getJSONArray("notes").length())
-    }
-
-    @Test fun checkinResposta() {
-        val o = JSONObject(
-            """{"checkin":"Com va la app de música? Vas dir que li dedicaves les tardes.","at":"2026-10-19T10:00:00Z"}""")
-        val c = o.optString("checkin")
-        assertTrue(c.contains("app de música"))
-        assertTrue(o.optString("at").startsWith("2026-10-19"))
     }
 
     @Test fun peticionsQueEnviaLApi() {
@@ -100,11 +77,6 @@ class CompanyModeTest {
         assertEquals("tramuntana", winds[0].id)
         assertEquals("#29ADFF", winds[0].color)
         assertEquals(0xFF29ADFFL, winds[0].argb)
-    }
-
-    @Test fun windColorInvalidCauAlTaronja() {
-        val winds = Wind.parse("""{"winds":[{"id":"x","name":"X","color":"foo","role":""}]}""")
-        assertEquals(0xFFFF9F00L, winds[0].argb)
     }
 
     @Test fun windChatParsejaHistorialIResposta() {

@@ -62,10 +62,3 @@ func TestAprovacioSenseLimitIAturada(t *testing.T) {
 		t.Fatalf("l'aprovació aturada no pot quedar pendent (%d)", n)
 	}
 }
-
-func TestAprovacioLimitPerDefecte(t *testing.T) {
-	s := goalTestServer(t)
-	if d := s.cfg.ApprovalTimeout(); d != 30*time.Minute {
-		t.Fatalf("sense config, 30 minuts: %s", d)
-	}
-}

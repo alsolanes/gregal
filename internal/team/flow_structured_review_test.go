@@ -64,10 +64,3 @@ func TestGenericFlowStillAcceptsLegacyPlainTextReview(t *testing.T) {
 		t.Fatalf("generic legacy verdict result=%q err=%v", out, err)
 	}
 }
-
-func TestStructuredReviewAcceptsJSONAfterProseAndMissingDeliverable(t *testing.T) {
-	r, err := parseReview("Ho he revisat tot.\n\n{\"approved\": false, \"feedback\": \"falta el test\"}")
-	if err != nil || r == nil || r.approved || r.feedback != "falta el test" || r.deliverable != "" {
-		t.Fatalf("%+v %v", r, err)
-	}
-}

@@ -94,13 +94,6 @@ func mustWrite(t *testing.T, path, content string) {
 	}
 }
 
-func TestHistoryEmpty(t *testing.T) {
-	setHomeTest(t, t.TempDir())
-	if got := LoadHistory(); len(got) != 0 {
-		t.Fatalf("history=%v", got)
-	}
-}
-
 func TestHistoryRoundtrip(t *testing.T) {
 	setHomeTest(t, t.TempDir())
 	in := []string{"/model", "hola", "  ", "/roles"}

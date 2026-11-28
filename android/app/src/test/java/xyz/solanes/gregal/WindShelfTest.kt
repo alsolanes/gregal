@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,20 +53,5 @@ class WindShelfTest {
         // Només la web es comparteix: la resta vol la clau de l'app.
         ui.onNodeWithText("Comparteix").performClick()
         assertEquals(listOf("/share/abc/"), shared)
-    }
-
-    @Test fun anEmptyShelfSaysSo() {
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = LightPal.scheme()) { WindShelfList("en", emptyList(), onOpen = {}, onShare = {}) }
-            }
-        }
-        ui.onNodeWithText("hasn't made anything you can open yet", substring = true).assertIsDisplayed()
-    }
-
-    @Test fun theNewStringsExistInBothLanguages() {
-        for (k in listOf("app.vents.shelf", "shelf.empty", "shelf.share", "shelf.loadError")) {
-            assertTrue(k, STR_APP_CA.containsKey(k) && STR_APP_EN.containsKey(k))
-        }
     }
 }

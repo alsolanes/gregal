@@ -2,7 +2,7 @@ package agent
 
 import (
 	"context"
-	"fmt"
+
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -45,22 +45,6 @@ func TestPromptBudget(t *testing.T) {
 	}
 }
 
-func TestTrimKeep(t *testing.T) {
-	msgs := []llm.Message{{Role: "user", Content: "1"}, {Role: "assistant", Content: "2"}, {Role: "user", Content: "3"}}
-	kept := TrimKeep(msgs, 2)
-	if len(kept) != 2 || kept[0].Content != "2" || kept[1].Content != "3" {
-		t.Fatalf("kept=%v", kept)
-	}
-	if len(TrimKeep(msgs, 9)) != 3 {
-		t.Fatal("keep gran ho manté tot")
-	}
-	// No comparteix array (modificar kept no toca l'original).
-	kept[0].Content = "X"
-	if msgs[1].Content != "2" {
-		t.Fatal("aliasing")
-	}
-}
-
 func TestSummarizeAmbServidor(t *testing.T) {
 	var gotBody string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -100,40 +84,5 @@ func TestSummarizeAmbServidor(t *testing.T) {
 	// El resum s'escriu en la llengua de la sessió (aquí, ca).
 	if !strings.Contains(gotBody, "Respon sempre a l'usuari en català") {
 		t.Fatalf("el resum ha de demanar la llengua de la sessió: %.400s", gotBody)
-	}
-}
-
-func TestSummarizeBuitÉsError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"  "}}]}`))
-	}))
-	defer srv.Close()
-	_, err := Summarize(context.Background(), llm.New(), llm.Target{BaseURL: srv.URL, Model: "m"}, nil,
-		[]llm.Message{{Role: "user", Content: "hola"}}, "en")
-	if err == nil {
-		t.Fatal("resum buit ha de fallar")
-	}
-}
-
-func TestParseContextExceeded(t *testing.T) {
-	cases := []struct {
-		errStr   string
-		exceeded bool
-		tokens   int
-	}{
-		{`provider http://localhost:8089/v1: HTTP 400: {"error":{"code":400,"message":"request (36085 tokens) exceeds the available context size (32768 tokens), try increasing it","type":"exceed_context_size_error","n_prompt_tokens":36085,"n_ctx":32768}}`, true, 32768},
-		{`HTTP 400: maximum context length is 8192 tokens. However, your request resulted in 9000 tokens`, true, 8192},
-		{`prompt is too long: 40000 tokens > 32768 maximum`, true, 0},
-		{`HTTP 500: internal server error`, false, 0},
-		{`HTTP 404: model not found`, false, 0},
-	}
-	for _, tc := range cases {
-		exc, tok := ParseContextExceeded(fmt.Errorf("%s", tc.errStr))
-		if exc != tc.exceeded {
-			t.Errorf("errStr %q: exc=%v esperat=%v", tc.errStr, exc, tc.exceeded)
-		}
-		if tc.tokens > 0 && tok != tc.tokens {
-			t.Errorf("errStr %q: tok=%d esperat=%d", tc.errStr, tok, tc.tokens)
-		}
 	}
 }

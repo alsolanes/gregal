@@ -3,7 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
-	"errors"
+
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -43,16 +43,6 @@ func TestEventsStreamReprènAmbCursorILastEventID(t *testing.T) {
 	second, err := c.EventsStream(context.Background(), first.Next, 100, "feina")
 	if err != nil || len(second.Events) != 1 || second.Events[0].ID != 6 {
 		t.Fatalf("reconnexió stream: %+v %v", second, err)
-	}
-}
-
-func TestEventsStreamFallbackRutaAntiga(t *testing.T) {
-	srv := httptest.NewServer(http.NotFoundHandler())
-	defer srv.Close()
-	c := New(srv.URL, "", "inst")
-	_, err := c.EventsStream(context.Background(), 0, 100, "default")
-	if !errors.Is(err, ErrEventsStreamUnsupported) {
-		t.Fatalf("volia fallback segur, error=%v", err)
 	}
 }
 

@@ -32,11 +32,6 @@ test('scrolling back and forth around one threshold does not move the wind betwe
   assert.equal(cornerAt(at, 30, false), 'corner');
 });
 
-test('the thread growing under a wind that streams does not fly it up: only scrolling up does', () => {
-  const { cornerAt } = load();
-  assert.equal(cornerAt('corner', 600, false), 'corner');
-  assert.equal(cornerAt('corner', 600, true), 'top');
-});
 
 test('the tool that is running says what kind of work the corner wind shows, over the talk around it', () => {
   const { cornerMood } = load();

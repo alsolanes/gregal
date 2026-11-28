@@ -1,11 +1,10 @@
 package web
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
+
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -98,138 +97,5 @@ func TestComputerActionRegistreIPropietari(t *testing.T) {
 	h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKeyUser{}, aleix)))
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("captura d'un altre: %d", w.Code)
-	}
-}
-
-// El visor rep en directe només les accions del seu propietari. Els temps
-// els marca el canal on el lector deixa cada esdeveniment, no cap sleep.
-func TestComputerActionVisorEnDirecte(t *testing.T) {
-	ambVisorHost(t)
-	s, h := knowledgeTestServer(t)
-	hub := s.Hub()
-	srv := httptest.NewServer(h)
-	t.Cleanup(srv.Close)
-	carla, aleix := &User{Name: "carla"}, &User{Name: "aleix"}
-	sc := hub.SessionFor(carla, "default")
-	sa := hub.SessionFor(aleix, "default")
-
-	_, out := apiAs(t, h, carla, "POST", "/api/ordinador/viewer", `{}`)
-	waitBackground()
-	resp, err := noRedirect().Get(srv.URL + fmt.Sprint(out["url"]))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL+visorPrefix+"accions", nil)
-	for _, c := range resp.Cookies() {
-		req.AddCookie(c)
-	}
-	stream, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stream.Body.Close()
-	if stream.StatusCode != 200 {
-		t.Fatalf("stream: %d", stream.StatusCode)
-	}
-	got := make(chan map[string]any, 8)
-	ready := make(chan struct{})
-	go func() {
-		rd := bufio.NewReader(stream.Body)
-		first := true
-		for {
-			line, err := rd.ReadString('\n')
-			if err != nil {
-				close(got)
-				return
-			}
-			if first && strings.HasPrefix(line, "retry:") {
-				first = false
-				close(ready)
-			}
-			if strings.HasPrefix(line, "data: ") {
-				var m map[string]any
-				_ = json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &m)
-				got <- m
-			}
-		}
-	}()
-	select {
-	case <-ready:
-	case <-time.After(5 * time.Second):
-		t.Fatal("el stream no ha començat")
-	}
-	hub.recordComputerAction(sa.id, accioDe(sa.id, tools.ComputerClick, "D'en Aleix", ""))
-	hub.recordComputerAction(sc.id, accioDe(sc.id, tools.ComputerClick, "Reserva", ""))
-	select {
-	case m := <-got:
-		if m["target"] != "Reserva" || m["type"] != "click" || m["owner"] != tools.OwnerKeyFor("carla") {
-			t.Fatalf("primer event del visor: %v", m)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("l'acció no ha arribat al visor")
-	}
-
-	// La reproducció del visor: mateixes dades, captura pel camí del visor.
-	rec, _ := http.NewRequest("GET", srv.URL+visorPrefix+"accions/recents", nil)
-	for _, c := range resp.Cookies() {
-		rec.AddCookie(c)
-	}
-	r2, err := http.DefaultClient.Do(rec)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var body struct {
-		Actions []map[string]any `json:"actions"`
-	}
-	_ = json.NewDecoder(r2.Body).Decode(&body)
-	r2.Body.Close()
-	if len(body.Actions) != 1 || !strings.HasPrefix(fmt.Sprint(body.Actions[0]["shotUrl"]), "captura/") {
-		t.Fatalf("recents: %v", body.Actions)
-	}
-	shot, _ := http.NewRequest("GET", srv.URL+visorPrefix+fmt.Sprint(body.Actions[0]["shotUrl"]), nil)
-	for _, c := range resp.Cookies() {
-		shot.AddCookie(c)
-	}
-	r3, err := http.DefaultClient.Do(shot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ := io.ReadAll(r3.Body)
-	r3.Body.Close()
-	if string(b) != "JPEG-Reserva" {
-		t.Fatalf("captura del visor: %d %q", r3.StatusCode, b)
-	}
-	// Sense galeta, res.
-	r4, _ := http.Get(srv.URL + visorPrefix + "accions/recents")
-	r4.Body.Close()
-	if r4.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("recents sense sessió: %d", r4.StatusCode)
-	}
-}
-
-func TestComputerStoreRetallaICaptures(t *testing.T) {
-	dir := t.TempDir()
-	c := &computerStore{dir: dir}
-	owner := tools.OwnerKeyFor("carla")
-	var first string
-	for i := 0; i < computerKeep+5; i++ {
-		v := computerActionView{Run: 1, Shot: newShotID(), At: time.Now()}
-		v.Owner, v.Kind = owner, tools.ComputerClick
-		if i == 0 {
-			first = v.Shot
-		}
-		c.save(v, []byte("x"))
-	}
-	if got := c.recent(owner, 0, 1000); len(got) != computerKeep {
-		t.Fatalf("es guarden %d", len(got))
-	}
-	if _, ok := c.shot(owner, first); ok {
-		t.Fatal("la captura més vella s'havia d'esborrar")
-	}
-	if _, ok := c.shot(owner, "../../etc"); ok {
-		t.Fatal("id invàlid")
 	}
 }

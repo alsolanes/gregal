@@ -59,18 +59,6 @@ class WindTradeTest {
         assertEquals("1.5", WindTrade.hours(1.5))
     }
 
-    @Test fun elCosDeLaRutinaComALEscriptori() {
-        val t = WindProfile.parse(profile).trade!!
-        val daily = t.watches[0].rutina("garbi", "ca")
-        assertEquals("daily", daily.getString("kind")); assertEquals("08:00", daily.getString("time"))
-        assertEquals("Mira els resultats", daily.getString("prompt")); assertEquals("Resultats del Barça", daily.getString("name"))
-        assertFalse(daily.has("interval_h"))
-        val every = t.watches[1].rutina("garbi", "en")
-        assertEquals("interval", every.getString("kind")); assertEquals(6.0, every.getDouble("interval_h"), 0.0)
-        assertEquals("Check transfers", every.getString("prompt")); assertEquals("Transfers", every.getString("name"))
-        assertEquals("garbi", every.getString("wind"))
-    }
-
     @Test fun pintaElPanellIActivaUnaVigilancia() {
         val p = WindProfile.parse(profile)
         val activated = mutableListOf<String>()

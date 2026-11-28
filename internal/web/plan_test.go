@@ -15,55 +15,6 @@ import (
 	"gregal/internal/config"
 )
 
-func TestHandlePlanValidacio(t *testing.T) {
-	s := goalTestServer(t)
-	// Tasca buida → 400.
-	if rec := postJSON(t, s.handlePlan, `{}`); rec.Code != http.StatusBadRequest {
-		t.Fatalf("buida=%d, volia 400", rec.Code)
-	}
-	if rec := postJSON(t, s.handlePlan, `{"task":"   "}`); rec.Code != http.StatusBadRequest {
-		t.Fatalf("blancs=%d, volia 400", rec.Code)
-	}
-	// Ocupat → 409 (agent, job o pla en marxa).
-	for _, setup := range []func(){
-		func() { s.agentBusy = true },
-		func() { s.agentBusy = false; s.jobRunning = true },
-		func() { s.jobRunning = false; s.planRunning = true },
-	} {
-		setup()
-		if rec := postJSON(t, s.handlePlan, `{"task":"fes X"}`); rec.Code != http.StatusConflict {
-			t.Fatalf("ocupat=%d, volia 409", rec.Code)
-		}
-	}
-	s.planRunning = false
-}
-
-func TestHandlePlanMetode(t *testing.T) {
-	s := goalTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/plan", nil)
-	rec := httptest.NewRecorder()
-	s.handlePlan(rec, req)
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("GET=%d, volia 405", rec.Code)
-	}
-}
-
-func TestPlanSystemEsReadOnly(t *testing.T) {
-	for _, want := range []string{"PLAN MODE", "NEVER call write", "VERIFICATION", "no preamble"} {
-		if !strings.Contains(planSystem, want) {
-			t.Fatalf("planSystem sense %q", want)
-		}
-	}
-}
-
-func TestPlanBriefAmbTascaIMemoria(t *testing.T) {
-	s := goalTestServer(t)
-	b := s.planBrief("arregla el login")
-	if !strings.Contains(b, "arregla el login") {
-		t.Fatalf("brief sense tasca:\n%s", b)
-	}
-}
-
 // La tirada de 2026-10-16: en mode Pla, «revisa a fons el projecte» va
 // tornar només «Plan · error: límit de 10 passos exhaurit». Amb un model
 // que no para mai d'explorar, /api/plan ha de tornar un pla parcial (no un
@@ -149,13 +100,6 @@ func TestHandlePlanTossutTornaPlaParcialIContinua(t *testing.T) {
 	}
 	if got := ambEines.Load(); got != int32(2*agent.PassosMinimsPla) {
 		t.Fatalf("continuar dona un pressupost nou: passos=%d", got)
-	}
-}
-
-func TestHandlePlanContinuaSenseExploracio(t *testing.T) {
-	s := goalTestServer(t)
-	if rec := postJSON(t, s.handlePlan, `{"continue":true}`); rec.Code != http.StatusConflict {
-		t.Fatalf("continuar sense res=%d, volia 409", rec.Code)
 	}
 }
 

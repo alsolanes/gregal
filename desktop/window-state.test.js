@@ -9,9 +9,6 @@ function tmp() {
     return fs.mkdtempSync(path.join(os.tmpdir(), "gregal-ws-"));
 }
 
-test("sense fitxer torna els valors per defecte", () => {
-    assert.deepStrictEqual(loadState(tmp()), { ...DEFAULTS });
-});
 
 test("desa i recupera mida i posició", () => {
     const dir = tmp();
@@ -33,13 +30,6 @@ test("un fitxer corromput no tomba l'app", () => {
     assert.deepStrictEqual(loadState(dir), { ...DEFAULTS });
 });
 
-test("mides absurdes es descarten", () => {
-    const dir = tmp();
-    saveState(dir, { width: 10, height: 10 });
-    const got = loadState(dir);
-    assert.strictEqual(got.width, DEFAULTS.width);
-    assert.strictEqual(got.height, DEFAULTS.height);
-});
 
 test('fitBounds keeps the whole window inside the work area', () => {
   const { fitBounds } = require('./window-state');

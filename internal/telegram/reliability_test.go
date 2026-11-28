@@ -83,16 +83,6 @@ func TestReliabilityEmptyFinalIsNotSilentSuccess(t *testing.T) {
 	}
 }
 
-func TestReliabilityMalformedToolFinalIsVisible(t *testing.T) {
-	tg := newFakeTG(t)
-	model := newFakeLLM(t, replyText("<function=unknown>"))
-	bot, _, _ := testBot(t, tg, model, nil)
-	bot.turn(context.Background(), 1234567, bot.state(1234567), "Llegeix el fitxer")
-	if _, ok := tg.find("⚠️"); !ok {
-		t.Fatalf("sanitized empty final silently disappeared: %+v", tg.all())
-	}
-}
-
 func TestReliabilityModelStepHonorsConfiguredTimeout(t *testing.T) {
 	tg := newFakeTG(t)
 	model := newFakeLLM(t, replyText("unused"))

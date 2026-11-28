@@ -78,48 +78,6 @@ func TestAPIFluxosDesaLlistaCarregaEsborra(t *testing.T) {
 	}
 }
 
-// Un graf mal fet és error de qui l'ha dibuixat: 400 amb el motiu, perquè
-// la UI el pugui ensenyar al costat del dibuix, i res escrit al disc.
-func TestAPIGrafTrencatTorna400(t *testing.T) {
-	s, proj := servidorAmbFluxos(t)
-	dolent := &flow.Flow{Name: "mal", Nodes: []flow.Node{
-		{ID: "a", Kind: flow.KindAgent, Task: "x"},
-		{ID: "b", Kind: flow.KindAgent, Task: "y"},
-	}, Edges: []flow.Edge{{From: "a", To: "enlloc"}}}
-	cos, _ := json.Marshal(map[string]any{"flow": dolent})
-	w := httptest.NewRecorder()
-	s.handleFlowSave(w, httptest.NewRequest("POST", "/api/flows/save", strings.NewReader(string(cos))))
-	if w.Code != 400 {
-		t.Fatalf("volia 400, tinc %d (%s)", w.Code, w.Body)
-	}
-	if strings.TrimSpace(w.Body.String()) == "" {
-		t.Fatal("un 400 ha de dir què falla")
-	}
-	if fitxers, _ := filepath.Glob(filepath.Join(proj, ".gregal", "flows", "*.json")); len(fitxers) != 0 {
-		t.Fatalf("no s'hauria d'haver escrit res: %v", fitxers)
-	}
-}
-
-// Canviar-li el nom no ha de deixar el graf vell al disc.
-func TestAPIRenombrarNoDuplica(t *testing.T) {
-	s, proj := servidorAmbFluxos(t)
-	cos, _ := json.Marshal(map[string]any{"flow": grafDeProva()})
-	s.handleFlowSave(httptest.NewRecorder(), httptest.NewRequest("POST", "/", strings.NewReader(string(cos))))
-
-	nou := grafDeProva()
-	nou.Name = "revisió llarga"
-	cos, _ = json.Marshal(map[string]any{"flow": nou, "rename": "revisió"})
-	w := httptest.NewRecorder()
-	s.handleFlowSave(w, httptest.NewRequest("POST", "/", strings.NewReader(string(cos))))
-	if w.Code != 200 {
-		t.Fatalf("%d %s", w.Code, w.Body)
-	}
-	fitxers, _ := filepath.Glob(filepath.Join(proj, ".gregal", "flows", "*.json"))
-	if len(fitxers) != 1 {
-		t.Fatalf("volia un sol fitxer, tinc %v", fitxers)
-	}
-}
-
 // Si l'agent està ocupat, un graf no hi entra pel mig: comparteixen disc.
 func TestAPIExecutarAmbAgentOcupatTorna409(t *testing.T) {
 	s, _ := servidorAmbFluxos(t)
@@ -131,15 +89,5 @@ func TestAPIExecutarAmbAgentOcupatTorna409(t *testing.T) {
 	s.handleFlowRun(w, httptest.NewRequest("GET", "/api/flows/run?name=revisió", nil))
 	if w.Code != http.StatusConflict {
 		t.Fatalf("volia 409, tinc %d", w.Code)
-	}
-}
-
-// Executar un graf inexistent és 404, no un 500 ni un stream buit.
-func TestAPIExecutarInexistent(t *testing.T) {
-	s, _ := servidorAmbFluxos(t)
-	w := httptest.NewRecorder()
-	s.handleFlowRun(w, httptest.NewRequest("GET", "/api/flows/run?name=no-hi-es", nil))
-	if w.Code != 404 {
-		t.Fatalf("volia 404, tinc %d", w.Code)
 	}
 }

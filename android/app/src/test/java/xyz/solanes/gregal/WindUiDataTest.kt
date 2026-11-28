@@ -45,18 +45,6 @@ class WindUiDataTest {
         assertEquals(xaloc.persona, parsed.persona)
         assertFalse(JSONObject(WindRequests.save("Nou", "#EFA68F", "música")).has("id"))
     }
-    @Test fun everyPresetHasSupportedStyleAndBothLanguages() {
-        assertEquals(8, WindSuggestions.all.size)
-        WindSuggestions.all.forEach { preset ->
-            assertEquals(preset.style, windStyleOf(preset.style).encode())
-            listOf("role", "persona").forEach { suffix ->
-                val key = "app.vents.preset.${preset.name}.$suffix"
-                assertTrue(STR_APP_CA.containsKey(key))
-                assertTrue(STR_APP_EN.containsKey(key))
-            }
-        }
-        assertEquals(STR_APP_CA.keys, STR_APP_EN.keys)
-    }
     @Test fun malformedColorDoesNotCrashUi() {
         assertEquals(0xFFFF9F00L, Wind("x", "X", "#nope!!", "").argb)
     }

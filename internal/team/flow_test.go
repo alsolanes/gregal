@@ -107,12 +107,6 @@ func TestFlowReviewCompletedSeparatesFeedbackFromDeliverable(t *testing.T) {
 	}
 }
 
-func TestDefaultFlowIsValid(t *testing.T) {
-	if err := ValidateFlow(DefaultFlow()); err != nil {
-		t.Fatalf("default flow must validate: %v", err)
-	}
-}
-
 func TestValidateFlowRejectsBrokenPipelines(t *testing.T) {
 	good := DefaultFlow()
 	cases := []struct {

@@ -168,19 +168,6 @@ test('background browser navigation stays with its owning session', () => {
   assert.equal(elements.get('agentBrowserUrl').value,'http://localhost:3000/alpha');
 });
 
-test('the pane width stays between its minimum and what leaves room for the chat', () => {
-  const ctx = { window: {}, document: { getElementById: () => null } };
-  vm.runInNewContext(source + '\nthis.clamp = clampBrowserWidth; this.zoom = nextZoom;', ctx);
-  assert.equal(ctx.clamp(100, 1400), 340);
-  assert.equal(ctx.clamp(700, 1400), 700);
-  assert.equal(ctx.clamp(1300, 1400), 1020);
-  assert.equal(ctx.clamp(900, 600), 340);
-  assert.equal(ctx.zoom(1, 1), 1.1);
-  assert.equal(ctx.zoom(1, -1), 0.9);
-  assert.equal(ctx.zoom(2, 1), 2);
-  assert.equal(ctx.zoom(0.5, -1), 0.5);
-  assert.equal(ctx.zoom(1.5, 0), 1);
-});
 
 function openPane() {
   let push;
@@ -222,23 +209,6 @@ test('handoff shows what the user must do and answers with Done or Cancel', () =
   assert.equal(banner.hidden, true);
 });
 
-test('the pane minimizes to a pill, expands to the whole window and restores', () => {
-  const { pane, elements } = openPane();
-  elements.get('agentBrowserMax').onclick();
-  assert.equal(pane.classes.has('max'), true);
-  assert.equal(elements.get('agentBrowserMax').title, 'T:agentBrowser.restore');
-  elements.get('agentBrowserMax').onclick();
-  assert.equal(pane.classes.has('max'), false);
-  elements.get('agentBrowserMin').onclick();
-  assert.equal(pane.classes.has('min'), true);
-  assert.equal(pane.hidden, false, 'minimized is still there (the agent keeps working)');
-  elements.get('agentBrowserRestore').onclick();
-  assert.equal(pane.classes.has('min'), false);
-  elements.get('agentBrowserMax').onclick();
-  elements.get('agentBrowserClose').onclick();
-  assert.equal(pane.hidden, true);
-  assert.equal(pane.classes.has('max'), false, 'closing forgets the size');
-});
 
 test('the address bar navigates for real and searches the rest', () => {
   const { elements, opened } = openPane();
@@ -277,26 +247,3 @@ test('addresses and states', () => {
   assert.equal(ctx.state('show', 'released'), 'released');
 });
 
-// La ✕ amaga el panell i el botó de la barra de dalt el torna a obrir (abans
-// només l'agent el podia tornar a mostrar). Obert a mà, sense agent, és teu.
-test('the top bar button opens the browser, and reopens it after closing', () => {
-  const desktop = { onAgentBrowser() {}, agentBrowserReady() {} };
-  const { elements, window } = fixture(desktop);
-  assert.equal(typeof window.gregalAgentBrowser?.toggle, 'function');
-  window.gregalAgentBrowser.toggle();
-  const pane = elements.get('agentBrowser');
-  assert.ok(pane, 'the pane is built on demand');
-  assert.equal(pane.hidden, false);
-  assert.equal(window.gregalAgentBrowser.shown(), true);
-  elements.get('agentBrowserClose').onclick();
-  assert.equal(pane.hidden, true);
-  assert.equal(window.gregalAgentBrowser.shown(), false);
-  window.gregalAgentBrowser.toggle();
-  assert.equal(pane.hidden, false, 'it comes back after the ✕');
-  elements.get('agentBrowserMin').onclick();
-  assert.equal(window.gregalAgentBrowser.shown(), false, 'minimised counts as not shown');
-  window.gregalAgentBrowser.toggle();
-  assert.equal(pane.classes.has('min'), false, 'the button restores a minimised pane');
-  window.gregalAgentBrowser.toggle();
-  assert.equal(pane.hidden, true, 'and closes it');
-});

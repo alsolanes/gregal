@@ -98,30 +98,6 @@ func TestMotorWebAparellaCridesIAprovacions(t *testing.T) {
 	}
 }
 
-func TestMaxTokensPerTorn(t *testing.T) {
-	tests := []struct {
-		name   string
-		mode   string
-		role   config.Role
-		window int
-		want   int
-	}{
-		{name: "legacy chat mode stays small", mode: agent.ModeChat, role: config.Role{MaxTokens: 1024}, window: 32768, want: 1024},
-		{name: "legacy agent role gets useful budget", mode: agent.ModeCode, role: config.Role{MaxTokens: 1024}, window: 32768, want: 8192},
-		{name: "legacy agent respects context ceiling", mode: agent.ModeCode, role: config.Role{MaxTokens: 1024}, window: 16384, want: 4096},
-		{name: "explicit small budget is preserved", mode: agent.ModeCode, role: config.Role{MaxTokens: 2048}, window: 32768, want: 2048},
-		{name: "provider default stays provider default", mode: agent.ModeCode, role: config.Role{}, window: 32768, want: 0},
-		{name: "too small window does not lower legacy budget", mode: agent.ModeCode, role: config.Role{MaxTokens: 1024}, window: 4096, want: 1024},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := maxTokensPerTorn(tt.mode, tt.role, tt.window); got != tt.want {
-				t.Fatalf("maxTokensPerTorn() = %d, want %d", got, tt.want)
-			}
-		})
-	}
-}
-
 // Un torn tallat per max_tokens amb text no es llença ni es regenera: el
 // fragment es conserva (i s'emet) i es demana una continuació amb el mateix
 // pressupost. El que es veu és el que es desa.

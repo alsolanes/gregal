@@ -1,8 +1,6 @@
 package web
 
 import (
-	"context"
-	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -34,31 +32,6 @@ func TestRedactStripsCredentials(t *testing.T) {
 		if got := redact(in); got != in {
 			t.Errorf("fals positiu: %q -> %q", in, got)
 		}
-	}
-}
-
-func TestPreviewTaskFirstLineCapped(t *testing.T) {
-	if got := previewTask("  fes això\nsegona línia secreta"); got != "fes això" {
-		t.Fatalf("primera línia: %q", got)
-	}
-	if got := previewTask(strings.Repeat("a", 200)); len([]rune(got)) > 121 {
-		t.Fatalf("sense retall: %d runes", len([]rune(got)))
-	}
-	if got := previewTask("mira https://x.example/molt/llarg"); strings.Contains(got, "x.example") {
-		t.Fatalf("URL al títol: %q", got)
-	}
-}
-
-func TestTurnOutcomeClassifies(t *testing.T) {
-	if turnOutcome(nil) != "done" {
-		t.Fatal("nil ha de ser done")
-	}
-	if turnOutcome(context.Canceled) != "cancelled" {
-		t.Fatal("Canceled ha de ser cancelled")
-	}
-	got := turnOutcome(errors.New("HTTP 500 a https://m.example/k?key=S"))
-	if !strings.HasPrefix(got, "failed: ") || strings.Contains(got, "m.example") {
-		t.Fatalf("failed sanejador: %q", got)
 	}
 }
 

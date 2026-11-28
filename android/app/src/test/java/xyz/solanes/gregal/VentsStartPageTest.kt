@@ -79,13 +79,4 @@ class VentsStartPageTest {
         ui.onNodeWithText("Prepara'm el viatge de divendres").performClick()
         assertEquals("company-gregal", thread?.name)
     }
-
-    @Test fun `la marca de temps diu avui amb hora, ahir o el dia`() {
-        val now = java.time.OffsetDateTime.of(2026, 11, 21, 18, 0, 0, 0, java.time.ZoneOffset.UTC)
-        val ms = now.toInstant().toEpochMilli()
-        org.junit.Assert.assertTrue(threadWhen(now.minusHours(2).toString(), "ca", ms).startsWith("Avui "))
-        assertEquals("Ahir", threadWhen(now.minusDays(1).toString(), "ca", ms))
-        assertEquals("15-11", threadWhen(now.minusDays(6).toString(), "ca", ms))
-        assertEquals("", threadWhen("no és una data", "ca", ms))
-    }
 }

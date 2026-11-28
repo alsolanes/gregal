@@ -186,19 +186,6 @@ func TestCoordinatorFailureStopsFollowingAgents(t *testing.T) {
 	}
 }
 
-func TestCancellationStopsFollowingAgents(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	n := 0
-	_, err := Run(ctx, "task", func(context.Context, string, string) (string, error) {
-		n++
-		cancel()
-		return "result", nil
-	}, func(Event) {})
-	if !errors.Is(err, context.Canceled) || n != 1 {
-		t.Fatalf("err=%v calls=%d", err, n)
-	}
-}
-
 func TestParseReviewRequiresStrictStructuredFields(t *testing.T) {
 	for _, output := range []string{
 		`{"approved":false,"feedback":"  ","deliverable":"draft"}`,

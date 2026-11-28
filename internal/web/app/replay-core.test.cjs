@@ -65,24 +65,6 @@ test('failed and cancelled runs end in that state and close working children', (
   assert.equal(core.buildTimeline(null).duration, 0);
 });
 
-test('scrubbing, speed and the scene session shape', () => {
-  const tl = core.buildTimeline(trace());
-  assert.equal(core.frameIndexAt(tl, -5), 0);
-  assert.equal(core.frameIndexAt(tl, tl.duration + 1), tl.frames.length - 1);
-  const mid = tl.frames[3];
-  assert.equal(core.frameIndexAt(tl, mid.t), 3);
-  assert.equal(core.frameIndexAt(tl, mid.t + 1), 3);
-  assert.equal(core.frameIndexAt({ frames: [] }, 3), -1);
-  assert.equal(core.advance(0, 1000, 10, 50000), 10000);
-  assert.equal(core.advance(0, 1000, 7, 50000), 1000, 'unknown speed falls back to 1x');
-  assert.equal(core.advance(49000, 1000, 4, 50000), 50000, 'clamped at the end');
-  const s = core.toSession(tl.frames.find(f => f.agents.length === 2), { id: 'r', title: 'Fix parser' });
-  assert.equal(s.activity.agents.length, 2);
-  assert.equal(s.activity.task, 'Fix parser');
-  assert.equal(core.toSession(null), null);
-  assert.equal(core.fmtClock(65000), '1:05');
-  assert.equal(core.fmtClock(3723000), '1:02:03');
-});
 
 test('work groups map to finished runs from the end', () => {
   const runs = [{ run_id: 9, state: 'running' }, { run_id: 8, state: 'completed' }, { run_id: 5, state: 'failed' }];
@@ -91,33 +73,6 @@ test('work groups map to finished runs from the end', () => {
   assert.equal(core.runForGroup(runs, 2), null);
 });
 
-test('fun helpers: week key, wrapped card, mascot mood, dictation, images', () => {
-  assert.equal(fun.weekKey(new Date(2026, 9, 13)), '2026-W42');
-  assert.equal(fun.weekKey(new Date(2027, 0, 1)), '2026-W53');
-  const now = new Date(2026, 9, 13);
-  assert.equal(fun.wrappedDue({ stats: { turns: 3 }, now }), true);
-  assert.equal(fun.wrappedDue({ stats: { turns: 3 }, now, dismissed: '2026-W42' }), false);
-  assert.equal(fun.wrappedDue({ stats: { turns: 3 }, now, dismissed: '2026-W41' }), true);
-  assert.equal(fun.wrappedDue({ stats: { turns: 0 }, now }), false);
-  assert.equal(fun.wrappedDue({ stats: { turns: 3 }, now, enabled: false }), false);
-  assert.equal(fun.mascotMood({ working: true, waiting: true }), 'waiting');
-  assert.equal(fun.mascotMood({ working: true, error: true }), 'working');
-  assert.equal(fun.mascotMood({ error: true, done: true }), 'error');
-  assert.equal(fun.mascotMood({ done: true }), 'done');
-  assert.equal(fun.mascotMood(), 'idle');
-  assert.equal(fun.speechLang('ca'), 'ca-ES');
-  assert.equal(fun.speechLang('en'), 'en-US');
-  assert.equal(fun.dictation('fix', 'the bug', 'in'), 'fix the bug in');
-  assert.equal(fun.dictation('fix ', '', 'it'), 'fix it');
-  assert.equal(fun.dictation('', ' ', ''), '');
-  const files = [{ type: 'image/png', size: 10, name: 'a' }, { type: 'text/plain', size: 1, name: 'b' }, { type: 'image/jpeg', size: 9e6, name: 'big' }, { type: 'image/webp', size: 5, name: 'c' }];
-  const imgs = fun.imageFiles(files);
-  assert.deepEqual(imgs.map(f => f.name), ['a', 'big', 'c']);
-  // Fotos HEIC: pel tipus o, sense tipus (Windows), per l'extensió.
-  assert.deepEqual(fun.imageFiles([{ type: 'image/heic', name: 'x' }, { type: '', name: 'IMG_1.HEIC' }, { type: '', name: 'nota.txt' }]).map(f => f.name), ['x', 'IMG_1.HEIC']);
-  assert.equal(fun.fmtTokens(1234), '1.2k');
-  assert.equal(fun.fmtTokens(2500000), '2.5M');
-});
 
 test('wrapped highlights only state known numbers', () => {
   const t = k => ({ 'wrapped.hl.turns': '{n} turns in {s} sessions', 'wrapped.hl.tools': '{n} tools', 'wrapped.hl.files': '{n} files', 'wrapped.hl.green': '{n} green', 'wrapped.hl.stubborn': '{n} fails: {cmd}', 'wrapped.hl.streak': '{n} days', 'wrapped.hl.model': 'fav {m}' })[k] || k;

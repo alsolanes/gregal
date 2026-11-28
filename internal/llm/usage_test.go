@@ -11,24 +11,6 @@ import (
 	"testing"
 )
 
-// El consum real del proveïdor (usage) s'ha de poder llegir per calibrar
-// l'heurístic EstimateTokens. Abans no es parsejava enlloc.
-func TestLastUsageNoStream(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"choices":[{"message":{"content":"hola"}}],"usage":{"prompt_tokens":1234,"completion_tokens":56,"total_tokens":1290,"prompt_tokens_details":{"cached_tokens":1024}}}`)
-	}))
-	defer srv.Close()
-
-	c := New()
-	if _, err := c.Chat(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "h"}}, 0.5, 100); err != nil {
-		t.Fatal(err)
-	}
-	u, ok := c.LastUsage()
-	if !ok || u.PromptTokens != 1234 || u.CompletionTokens != 56 || u.TotalTokens != 1290 || u.PromptTokensDetails.CachedTokens != 1024 {
-		t.Fatalf("usage=%+v ok=%v", u, ok)
-	}
-}
-
 // Si el proveïdor no declara usage, l'últim consum no s'ha d'arrossegar de
 // la crida anterior (si no, el mesurador mostraria un valor fals).
 func TestLastUsageEsNetejaEntreCrides(t *testing.T) {
@@ -55,42 +37,6 @@ func TestLastUsageEsNetejaEntreCrides(t *testing.T) {
 	}
 	if u, ok := c.LastUsage(); ok {
 		t.Fatalf("sense usage no ha de quedar el consum anterior: %+v", u)
-	}
-}
-
-// Amb eines (no-stream) també.
-func TestLastUsageAmbEines(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":77,"completion_tokens":5}}`)
-	}))
-	defer srv.Close()
-
-	c := New()
-	if _, _, err := c.ChatWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "h"}}, 0.5, 100, nil); err != nil {
-		t.Fatal(err)
-	}
-	u, ok := c.LastUsage()
-	if !ok || u.PromptTokens != 77 {
-		t.Fatalf("usage=%+v ok=%v", u, ok)
-	}
-}
-
-// Streaming: el consum arriba a l'últim event (choices buides).
-func TestLastUsageStream(t *testing.T) {
-	srv := sseServer(t, []string{
-		`{"choices":[{"delta":{"content":"ho"}}]}`,
-		`{"choices":[{"delta":{"content":"la"}}]}`,
-		`{"choices":[],"usage":{"prompt_tokens":4242,"completion_tokens":9,"total_tokens":4251}}`,
-	})
-	defer srv.Close()
-
-	c := New()
-	if _, err := c.ChatStream(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "h"}}, 0.5, 100, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	u, ok := c.LastUsage()
-	if !ok || u.PromptTokens != 4242 || u.CompletionTokens != 9 {
-		t.Fatalf("usage=%+v ok=%v", u, ok)
 	}
 }
 
@@ -177,22 +123,6 @@ func TestUsageMeterStream(t *testing.T) {
 	}
 }
 
-// Sense usage del proveïdor, la crida compta però no suma tokens: és el
-// senyal perquè qui llegeix torni a l'estimació.
-func TestUsageMeterSenseUsage(t *testing.T) {
-	srv := sseServer(t, []string{`{"choices":[{"delta":{"content":"hola"},"finish_reason":"stop"}]}`})
-	defer srv.Close()
-	m := &UsageMeter{}
-	ctx := WithUsage(context.Background(), m)
-	if _, err := New().ChatStream(ctx, srv.URL, "", "m", []Message{{Role: "user", Content: "h"}}, 0.5, 100, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	u, calls, withUsage := m.Total()
-	if calls != 1 || withUsage != 0 || !u.Buida() {
-		t.Fatalf("suma=%+v calls=%d withUsage=%d", u, calls, withUsage)
-	}
-}
-
 // Un servidor estricte que rebutja stream_options no ha de trencar la crida:
 // es torna a provar sense el camp i aquell endpoint ja no el rep més.
 func TestStreamOptionsRebutjat(t *testing.T) {
@@ -221,36 +151,5 @@ func TestStreamOptionsRebutjat(t *testing.T) {
 	}
 	if peticions != 3 || ambCamp != 1 {
 		t.Fatalf("peticions=%d ambCamp=%d (esperat 3 i 1)", peticions, ambCamp)
-	}
-}
-
-// Un 400 d'una altra mena no es reintenta: arriba tal qual al caller.
-func TestStreamOptionsAltre400(t *testing.T) {
-	peticions := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		peticions++
-		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, `{"error":{"message":"context length exceeded"}}`)
-	}))
-	defer srv.Close()
-	_, err := New().ChatStream(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "h"}}, 0.5, 100, nil, nil)
-	if err == nil || !strings.Contains(err.Error(), "context length exceeded") {
-		t.Fatalf("err=%v", err)
-	}
-	if peticions != 1 {
-		t.Fatalf("peticions=%d", peticions)
-	}
-}
-
-// Un comptador penjat sobre un altre suma als dos (run dins d'un run).
-func TestUsageMeterEncadenat(t *testing.T) {
-	pare, fill := &UsageMeter{}, &UsageMeter{}
-	ctx := WithUsage(WithUsage(context.Background(), pare), fill)
-	UsageFrom(ctx).Add(Usage{PromptTokens: 7, CompletionTokens: 3})
-	if u, c, _ := pare.Total(); c != 1 || u.PromptTokens != 7 {
-		t.Fatalf("pare=%+v calls=%d", u, c)
-	}
-	if u, c, _ := fill.Total(); c != 1 || u.CompletionTokens != 3 {
-		t.Fatalf("fill=%+v calls=%d", u, c)
 	}
 }

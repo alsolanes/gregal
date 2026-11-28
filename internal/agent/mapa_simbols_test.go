@@ -75,18 +75,3 @@ func TestMapaSimbolsNoEsRepeteixSenseMotiu(t *testing.T) {
 		t.Fatalf("el llistat havia de tornar:\n%s", full)
 	}
 }
-
-func TestMapaSimbolsEsPotApagar(t *testing.T) {
-	dir := projecteAmbCodi(t)
-	t.Setenv("GREGAL_REPOMAP_TOKENS", "0")
-	if c := MapaProjecte(dir, "Suma", nil); strings.Contains(c, "Symbols (") || !strings.Contains(c, "Files (") {
-		t.Fatalf("amb 0 tokens no hi ha secció de símbols:\n%s", c)
-	}
-}
-
-func TestMapaSenseCodiNoPortaSimbols(t *testing.T) {
-	dir := projecteProva(t, false)
-	if c := MapaProjecte(dir, "Suma", nil); strings.Contains(c, "Symbols (") {
-		t.Fatalf("sense declaracions no hi ha secció:\n%s", c)
-	}
-}

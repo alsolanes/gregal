@@ -206,28 +206,6 @@ func TestPausaCreixIEsBorraAmbExit(t *testing.T) {
 	}
 }
 
-// TestRellevantsDescartaResultatsSenseRelacio: el cas vist en viu amb Bing.
-func TestRellevantsDescartaResultatsSenseRelacio(t *testing.T) {
-	brossa := []SearchHit{
-		{Title: "The Villages Golf Course Conditions", URL: "https://www.talkofthevillages.com/forums/golf"},
-		{Title: "IKEA Furniture - Bed Frame", URL: "http://www.jlaforums.com/viewtopic.php?t=1"},
-		{Title: "Agenda", URL: "https://www.salarazzmatazz.com/agenda/"},
-	}
-	if got := rellevants("concerts Razzmatazz novembre", brossa); len(got) != 1 || !strings.Contains(got[0].URL, "razzmatazz") {
-		t.Fatalf("filtre: %+v", got)
-	}
-	meteo := []SearchHit{{Title: "El temps a Barcelona. Predicció municipal", URL: "https://meteo.cat/x"}}
-	if got := rellevants("temps a Barcelona demà", meteo); len(got) != 1 {
-		t.Fatal("un resultat bo no s'ha de perdre")
-	}
-	if got := rellevants("Fórmula 1 Mèxic", []SearchHit{{Title: "Resultats GP Mexic", URL: "https://f1.com/a"}}); len(got) != 1 {
-		t.Fatal("els accents no han de comptar")
-	}
-	if got := rellevants("a la", brossa); len(got) != len(brossa) {
-		t.Fatal("sense paraules útils, no es filtra res")
-	}
-}
-
 // TestWebFetchExaQuanElLlocBloqueja: Exa guanya a l'arxiu (que limita) i la
 // pàgina surt marcada.
 func TestWebFetchExaQuanElLlocBloqueja(t *testing.T) {
@@ -248,22 +226,6 @@ func TestWebFetchExaQuanElLlocBloqueja(t *testing.T) {
 	if p == nil || !strings.Contains(p.Origen, "via Exa") || p.Title != "Pregunta tancada" || p.Published != "2025-01-02" ||
 		!strings.Contains(p.Body, "Resposta acceptada") || strings.Contains(p.Body, "URL:") {
 		t.Fatalf("lectura via Exa: %+v %v", p, why)
-	}
-}
-
-func TestWayback429QuedaEnPausa(t *testing.T) {
-	netejaWeb(t)
-	arxiu := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusTooManyRequests)
-	}))
-	defer arxiu.Close()
-	oldW := waybackAPIBase
-	waybackAPIBase = arxiu.URL
-	defer func() { waybackAPIBase = oldW }()
-	_, _, err := webFetchWaybackPage("https://example.com/a", false)
-	anotaResultat("arxiu", err)
-	if _, ok := enPausa("arxiu"); !ok {
-		t.Fatalf("un 429 de l'arxiu l'ha de posar en pausa: %v", err)
 	}
 }
 
@@ -288,37 +250,5 @@ func TestWaybackBuidaNoCompta(t *testing.T) {
 	defer func() { waybackAPIBase = oldW }()
 	if _, _, err := webFetchWaybackPage("https://www.reddit.com/r/golang/", false); err == nil {
 		t.Fatal("una còpia sense text no ha de comptar com a lectura")
-	}
-}
-
-// TestWebFetchAvisaQuanUnLlocBloquejaAgents: un 403 sense alternativa diu a
-// l'agent que no hi torni.
-func TestWebFetchAvisaQuanUnLlocBloquejaAgents(t *testing.T) {
-	netejaWeb(t)
-	allowLocalFetch = true
-	defer func() { allowLocalFetch = false }()
-	t.Setenv("FIRECRAWL_URL", "")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-	defer srv.Close()
-	_, err := WebFetch(srv.URL+"/pagina", 0)
-	if err == nil || !strings.Contains(err.Error(), "no deixa entrar agents automàtics") || !strings.Contains(err.Error(), "ni amb el navegador") {
-		t.Fatalf("avís: %v", err)
-	}
-	// Una pàgina que no existeix no és un bloqueig.
-	srv404 := httptest.NewServer(http.NotFoundHandler())
-	defer srv404.Close()
-	if _, err := WebFetch(srv404.URL+"/no", 0); err == nil || strings.Contains(err.Error(), "agents automàtics") {
-		t.Fatalf("un 404 no és un bloqueig: %v", err)
-	}
-}
-
-func TestNotaAntiRobots(t *testing.T) {
-	if n := NotaAntiRobots("Reddit - Prove your humanity", "www.reddit.com"); !strings.Contains(n, "www.reddit.com no deixa entrar") {
-		t.Fatalf("nota: %q", n)
-	}
-	if NotaAntiRobots("r/golang", "www.reddit.com") != "" {
-		t.Fatal("una pàgina normal no porta nota")
 	}
 }

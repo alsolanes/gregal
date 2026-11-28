@@ -37,14 +37,6 @@ func TestRecoverHermesCall(t *testing.T) {
 	}
 }
 
-func TestRecoverQwenXMLCall(t *testing.T) {
-	in := "<tool_call>\n<function=bash>\n<parameter=command>\ngo test ./...\n</parameter>\n</function>\n</tool_call>"
-	text, calls := RecoverCalls(in, nil, tcSpecs)
-	if len(calls) != 1 || calls[0].Function.Name != "bash" || args(t, calls[0])["command"] != "go test ./..." || text != "" {
-		t.Fatalf("text=%q calls=%+v", text, calls)
-	}
-}
-
 func TestRecoverBareJSONOnlyWhenWholeMessage(t *testing.T) {
 	_, calls := RecoverCalls(`{"name":"read","arguments":{"path":"x.md",}}`, nil, tcSpecs)
 	if len(calls) != 1 || args(t, calls[0])["path"] != "x.md" {

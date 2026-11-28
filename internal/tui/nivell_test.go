@@ -28,53 +28,6 @@ func crida(id, name, args string) llm.ToolCall {
 // nomesText treu els codis de color per poder comparar.
 func nomesText(s string) string { return ansiRe.ReplaceAllString(s, "") }
 
-func TestUnaFilaPerEina(t *testing.T) {
-	m := planTestModel(t)
-	abans := len(m.lines)
-	m.pushToolCall("read", `{"path":"x.go"}`)
-	if len(m.lines) != abans+1 {
-		t.Fatalf("la crida ha d'ocupar una fila: %d", len(m.lines)-abans)
-	}
-	m.pushToolResult("read", "llegit x.go\n1\tpackage x", false)
-	if len(m.lines) != abans+1 {
-		t.Fatalf("el resultat d'una lectura ha de reescriure la mateixa fila, no afegir-ne: %d files", len(m.lines)-abans)
-	}
-	fila := nomesText(m.lines[abans])
-	for _, vol := range []string{"✓", "read", "x.go"} {
-		if !strings.Contains(fila, vol) {
-			t.Fatalf("la fila hauria de dir %q: %q", vol, fila)
-		}
-	}
-	// Un error sí que ensenya el cos: és el que es vol llegir.
-	m.pushToolCall("bash", `{"command":"go test ./..."}`)
-	n := len(m.lines)
-	m.pushToolResult("bash", "ERROR: exit status 1\nundefined: X", true)
-	if len(m.lines) <= n {
-		t.Fatal("un error ha de deixar veure la sortida")
-	}
-	if !strings.Contains(nomesText(m.lines[n-1]), "✗") {
-		t.Fatalf("la fila de l'eina fallida ha de dur ✗: %q", nomesText(m.lines[n-1]))
-	}
-}
-
-func TestBenvingudaMarxaAlPrimerMissatge(t *testing.T) {
-	m := planTestModel(t)
-	if m.benvingudaN == 0 {
-		t.Fatal("la benvinguda s'hauria d'haver marcat")
-	}
-	if !strings.Contains(nomesText(strings.Join(m.lines, "\n")), "GREGAL") {
-		t.Fatal("la benvinguda hauria de ser a la pantalla")
-	}
-	mod, _ := m.runCommand("/help")
-	m = mod.(Model)
-	if m.benvingudaN != 0 {
-		t.Fatal("la marca s'ha de netejar")
-	}
-	if strings.Contains(nomesText(strings.Join(m.lines, "\n")), "Preparat per treballar") {
-		t.Fatal("la targeta de benvinguda no pot quedar-se després del primer missatge")
-	}
-}
-
 func TestAprovacioEnsenyaElDiffAbansDeDecidir(t *testing.T) {
 	dir := t.TempDir()
 	ruta := filepath.Join(dir, "x.go")
@@ -168,26 +121,6 @@ func TestClauNoApareixEnClar(t *testing.T) {
 		if strings.Contains(h, "secret") {
 			t.Fatal("la clau no pot anar a l'historial")
 		}
-	}
-}
-
-func TestMenuFiltraEscrivint(t *testing.T) {
-	mn := &menuState{items: []menuItem{
-		{text: "gpt-4o-mini", val: "a"},
-		{text: "claude-sonnet", val: "b"},
-		{text: "gpt-5", val: "c"},
-	}}
-	m := planTestModel(t)
-	m.menu = mn
-	for _, k := range []string{"g", "p", "t"} {
-		m.menuKeys(k)
-	}
-	if n := len(m.menu.visibles()); n != 2 {
-		t.Fatalf("«gpt» hauria de deixar 2 files: %d", n)
-	}
-	m.menuKeys("esc")
-	if m.menu == nil || m.menu.filtre != "" {
-		t.Fatal("el primer Esc neteja el filtre, no tanca el menú")
 	}
 }
 

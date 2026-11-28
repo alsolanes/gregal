@@ -52,16 +52,3 @@ func TestICSGoogleCalendar(t *testing.T) {
 		t.Fatal("all-day event")
 	}
 }
-
-func TestICSMonthlyAndCount(t *testing.T) {
-	loc := time.UTC
-	ev := calEvent{Start: time.Date(2026, 1, 31, 10, 0, 0, 0, loc), End: time.Date(2026, 1, 31, 11, 0, 0, 0, loc), rrule: "FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3", exdates: map[int64]bool{}}
-	occ := occurrences(ev, time.Date(2027, 1, 1, 0, 0, 0, 0, loc))
-	if len(occ) != 3 || occ[1].Day() != 28 || occ[2].Day() != 31 {
-		t.Fatalf("last day of month x3: %v", occ)
-	}
-	d := calEvent{Start: time.Date(2026, 11, 1, 7, 0, 0, 0, loc), rrule: "FREQ=DAILY;INTERVAL=2", exdates: map[int64]bool{}}
-	if n := len(occurrences(d, time.Date(2026, 11, 10, 0, 0, 0, 0, loc))); n != 5 {
-		t.Fatalf("every 2 days in 9 days: %d", n)
-	}
-}

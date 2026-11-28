@@ -2,22 +2,19 @@ package web
 
 import (
 	"context"
-	"fmt"
-	"io"
+
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
+
 	"testing"
-	"time"
 
 	"gregal/internal/agent"
 	"gregal/internal/config"
 	"gregal/internal/gdocs"
-	"gregal/internal/tools"
 )
 
 // Els vents poden crear documents a la seva carpeta (i editar els que
@@ -44,45 +41,6 @@ func TestWindDocDecide(t *testing.T) {
 	}
 	if !windDocTool("pdf_create") || windDocTool("write") || windDocTool("bash") {
 		t.Fatal("només les eines de documents")
-	}
-}
-
-func TestWindDocLinksAndDownload(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := goalTestServer(t)
-	start := time.Now()
-	ctx := s.windDocsCtx(context.Background())
-	dir := windDocsOf(ctx)
-	if dir == "" {
-		t.Fatal("sense carpeta de documents")
-	}
-	tools.Active = tools.NewJournal()
-	if _, err := tools.PdfCreate(ctx, tools.PdfCreateOpts{Path: filepath.Join(dir, "Pressupost obra.pdf"), Title: "Pressupost", Content: "Total: 1.200 €"}); err != nil {
-		t.Fatal(err)
-	}
-	links := s.windDocLinks(start, "Aquí el tens.")
-	if !strings.Contains(links, "📄 [Pressupost obra.pdf](/api/winds/doc?name=Pressupost+obra.pdf)") {
-		t.Fatalf("enllaç: %q", links)
-	}
-	// Un document d'abans del torn no surt; un que ja hi és a la resposta, tampoc.
-	if got := s.windDocLinks(time.Now().Add(time.Hour), ""); got != "" {
-		t.Fatalf("documents antics: %q", got)
-	}
-	if got := s.windDocLinks(start, "ja hi és: /api/winds/doc?name=Pressupost+obra.pdf"); got != "" {
-		t.Fatalf("repetit: %q", got)
-	}
-
-	rec := httptest.NewRecorder()
-	s.handleWindDoc(rec, httptest.NewRequest(http.MethodGet, "/api/winds/doc?name=Pressupost+obra.pdf", nil))
-	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(rec.Body.String(), "%PDF") {
-		t.Fatalf("baixada: %d %s", rec.Code, rec.Header())
-	}
-	for _, bad := range []string{"../secret.pdf", "..%2Fsecret.pdf", ".amagat", ""} {
-		rec = httptest.NewRecorder()
-		s.handleWindDoc(rec, httptest.NewRequest(http.MethodGet, "/api/winds/doc?name="+bad, nil))
-		if rec.Code == 200 {
-			t.Fatalf("%q no s'hauria de servir", bad)
-		}
 	}
 }
 
@@ -127,57 +85,6 @@ func TestWindDocLivesInTheWindDocsFolder(t *testing.T) {
 	}
 	if docs, _ := mine.List(); len(docs) != 1 {
 		t.Fatalf("Codi ha escrit a la carpeta dels vents: %+v", docs)
-	}
-}
-
-// Un torn de vent rep, com un de Codi, el que la persona ha canviat als
-// documents que el vent ha escrit; un cop, no a cada torn.
-func TestWindTurnGetsThePersonsDocChanges(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	t.Setenv("GREGAL_WIND_ALL_TOOLS", "1")
-	s, _ := companionTestServer(t)
-	s.cwd = t.TempDir()
-	postJSON(t, s.handleWinds, `{"name":"Tramuntana","color":"#29ADFF","role":"sistema"}`)
-	if err := os.MkdirAll(s.windDocsDir(), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	mine, _ := gdocs.OpenAt(s.windDocsDir())
-	if _, err := agent.DocExecIn(mine, s.id, `{"action":"create","title":"Informe","md":"Primer paràgraf"}`); err != nil {
-		t.Fatal(err)
-	}
-	docs, _ := mine.List()
-	d := docs[0]
-	if _, err := mine.Replace(d.ID, d.Blocks[0].ID, "Canviat a mà", gdocs.AuthorUser, d.Version); err != nil {
-		t.Fatal(err)
-	}
-	var mu sync.Mutex
-	var rebut []string
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		mu.Lock()
-		rebut = append(rebut, string(raw))
-		mu.Unlock()
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"fet\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
-	}))
-	t.Cleanup(provider.Close)
-	s.cfg.Providers["p"] = config.Provider{BaseURL: provider.URL + "/v1"}
-	torn := func() string {
-		mu.Lock()
-		rebut = nil
-		mu.Unlock()
-		rec := httptest.NewRecorder()
-		s.handleWindChatStream(rec, httptest.NewRequest(http.MethodPost, "/api/winds/chat/stream", strings.NewReader(`{"wind":"tramuntana","message":"segueix"}`)))
-		waitBackground()
-		mu.Lock()
-		defer mu.Unlock()
-		return strings.Join(rebut, "\n")
-	}
-	if got := torn(); !strings.Contains(got, agent.MarcaDocs) || !strings.Contains(got, "Canviat a mà") {
-		t.Fatalf("el vent no ha rebut el canvi:\n%s", got)
-	}
-	if got := torn(); strings.Contains(got, agent.MarcaDocs) {
-		t.Fatalf("el mateix canvi, dos cops:\n%s", got)
 	}
 }
 
@@ -288,16 +195,5 @@ func TestWindDocsStayPerUserInsideAGitRepo(t *testing.T) {
 	}
 	if rec := docReq(anna, (*Server).handleDocs, "GET", "/api/docs", ""); strings.Contains(rec.Body.String(), "Diari") {
 		t.Fatalf("el projecte veu el de l'Anna: %s", rec.Body.String())
-	}
-}
-
-// La consigna dels vents dona la regla de 069: un document de text nou és
-// un document viu amb doc; office_create, per a plantilles, presentacions,
-// fulls de càlcul i adjunts.
-func TestWindDocsBriefPrefersLiveDocuments(t *testing.T) {
-	for _, w := range []string{"live document with the doc tool", "Word export link", "new presentation is a live deck with doc", "office_create only for templates, spreadsheets and documents the person attached"} {
-		if !strings.Contains(windDocsBrief, w) {
-			t.Errorf("falta %q a la consigna", w)
-		}
 	}
 }

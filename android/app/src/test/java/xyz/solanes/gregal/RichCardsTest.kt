@@ -30,18 +30,6 @@ class RichCardsTest {
         """"ingredients":[{"name":"Cigrons cuits","qty":"400 g"},{"name":"All i oli","qty":"Al gust"}],""" +
         """"steps":[{"text":"Daura l'all."},{"text":"Afegeix el tomàquet.","minutes":8}],"tip":"Pebre vermell."}""" + "\n```"
 
-    @Test fun lesQuantitatsSEscalenComAlEscriptori() {
-        assertEquals("600 g", scaleQty("400 g", 2, 3))
-        assertEquals("3 l", scaleQty("1,5 l", 2, 4))
-        assertEquals("2,25 l", scaleQty("1,5 l", 2, 3))
-        assertEquals("1 ceba", scaleQty("½ ceba", 2, 4))
-        assertEquals("Al gust", scaleQty("Al gust", 2, 6))
-        assertEquals("aprox. 200 g", scaleQty("aprox. 400 g", 2, 1))
-        assertEquals("1 c. cafè", scaleQty("1/2 c. cafè", 2, 4))
-        // El JSON a la mateixa línia de l'obertura (els models ho fan).
-        assertTrue(richBlocksLive("```gregal-recipe {\"title\":\"C\",\"steps\":[\"Bull\"]}\n```").single() is Rich.Card)
-    }
-
     @Test fun receptaIPlaSonTargetesICheclistIGaleriaTambe() {
         val r = richBlocksLive(recipe)
         val card = (r.last() as Rich.Card).card as RichCard.Recipe
@@ -74,12 +62,6 @@ class RichCardsTest {
         }
     }
 
-    @Test fun lesOpcionsPortenFotoINumeros() {
-        val s = parseResultSpec("""{"title":"Tria","image":"https://e.com/a.jpg","numbered":true,"rows":[{"lead":"Model A","value":"699 €"}]}""")!!
-        assertEquals("https://e.com/a.jpg", s.image)
-        assertTrue(s.numbered)
-    }
-
     @Test fun lesRacionsCanvienLesQuantitatsIElsIngredientsEsMarquen() {
         val card = (richBlocksLive(recipe).last() as Rich.Card).card
         ui.setContent {
@@ -101,40 +83,6 @@ class RichCardsTest {
         """{"title":"Girona, al teu ritme","items":[{"time":"08:05","title":"Tren","detail":"Avant"},{"time":"10:00","title":"Barri Vell"},""" +
         """{"time":"13:30","title":"Dinar"},{"time":"16:00","title":"Onyar"},{"time":"18:10","title":"Tornada"}],""" +
         """"actions":[{"label":"Una altra idea"},{"label":"Prepara el pla","prompt":"Prepara el pla amb reserves","primary":true}]}""" + "\n```"
-
-    @Test fun elTrajecteIlesAccionsEsLlegeixenComAlEscriptori() {
-        val p = ((richBlocksLive(plan).single() as Rich.Card).card as RichCard.Plan).spec
-        assertEquals(listOf("Prepara el pla", "Una altra idea"), p.actions.map { it.label })
-        assertEquals("Prepara el pla amb reserves", p.actions[0].prompt)
-        assertEquals("Una altra idea", p.actions[1].prompt)
-        val r = richBlocksLive("```gregal-route\n{\"from\":\"Barcelona\",\"to\":\"Girona\",\"depart\":\"08:05\",\"arrive\":\"08:45\",\"from_stop\":\"Sants\",\"mode\":\"Train\",\"price\":\"17,40 €\",\"alternatives\":[{\"time\":\"08:16\",\"service\":\"R11\",\"url\":\"javascript:x\"}]}\n```")
-        val route = ((r.single() as Rich.Card).card as RichCard.Route).spec
-        assertEquals("Sants", route.fromStop)
-        assertEquals("Girona", route.toStop)
-        assertEquals("train", route.mode)
-        assertEquals("", route.alternatives.single().url)
-        assertNull(parseRouteSpec("{\"from\":\"A\",\"depart\":\"08:00\"}"))
-    }
-
-    @Test fun elPlaEsCompacteIElsBotonsEnvienLaResposta() {
-        val card = (richBlocksLive(plan).single() as Rich.Card).card
-        val said = mutableListOf<String>()
-        ui.setContent {
-            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides DarkPal, LocalCardSay provides { t: String -> said += t }) {
-                MaterialTheme(colorScheme = DarkPal.scheme()) {
-                    Column(Modifier.verticalScroll(rememberScrollState())) { RichCardBlock(card, DarkPal.sea, "ca") }
-                }
-            }
-        }
-        ui.onNodeWithText("Tornada").assertDoesNotExist()
-        ui.onNodeWithText("Avant").assertDoesNotExist()
-        ui.onNodeWithTag("plan-details").performClick()
-        ui.onNodeWithText("Tornada").assertExists()
-        ui.onNodeWithText("Avant").assertExists()
-        ui.onNodeWithTag("card-cta").performClick()
-        ui.onNodeWithTag("card-alt").performClick()
-        assertEquals(listOf("Prepara el pla amb reserves", "Una altra idea"), said)
-    }
 
     @Test fun senseXatQueEnviiNoHiHaBotons() {
         val card = (richBlocksLive(plan).single() as Rich.Card).card

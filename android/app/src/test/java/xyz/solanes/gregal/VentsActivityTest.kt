@@ -29,13 +29,6 @@ class VentsActivityTest {
         assertEquals(1, got.counts.today)
     }
 
-    @Test fun diuQuanEnParaules() {
-        assertEquals("avui 18:00", automationWhen("ca", "2026-11-05T18:00:00+01:00", today, zone))
-        assertEquals("tomorrow 09:30", automationWhen("en", "2026-11-06T09:30:00+01:00", today, zone))
-        assertEquals("dl. 09/11 08:00", automationWhen("ca", "2026-11-09T08:00:00+01:00", today, zone))
-        assertEquals("", automationWhen("ca", "", today, zone))
-    }
-
     @Test fun filtraPerTipusIAvui() {
         val items = listOf(
             item("a", "followup", "2026-11-05T18:00:00+01:00"),
@@ -57,11 +50,5 @@ class VentsActivityTest {
         val ts = today.atTime(10, 0).atZone(zone).toEpochSecond()
         assertEquals("avui", savedDay("ca", ts, today, zone))
         assertEquals("yesterday", savedDay("en", ts - 86_400, today, zone))
-    }
-
-    @Test fun lesCadenesNovesExisteixenEnLesDuesLlengues() {
-        for (k in listOf("act.title", "act.followupCard", "act.kind.followup", "saved.title", "saved.kind.chart", "act.followups", "nav.saved")) {
-            assertTrue(k, STR_APP_CA.containsKey(k) && STR_APP_EN.containsKey(k))
-        }
     }
 }

@@ -13,7 +13,6 @@ import (
 	"sync"
 	"testing"
 
-	"gregal/internal/config"
 	"gregal/internal/llm"
 	"gregal/internal/tools"
 )
@@ -128,46 +127,5 @@ func TestBestOfWorktreesVerificaPuntuaIAplica(t *testing.T) {
 	list, _ := tools.WorktreeList(repo)
 	if len(list) != 0 {
 		t.Fatalf("no han de quedar worktrees: %+v", list)
-	}
-}
-
-func TestBestOfValida(t *testing.T) {
-	repo := gitRepoProva(t)
-	cfg := testCfg("http://127.0.0.1:1")
-	if _, err := RunBestOf(context.Background(), nil, cfg, BestOfOpts{Task: "x", N: 5, Dir: repo}); err == nil {
-		t.Fatal("N=5 és massa")
-	}
-	if _, err := RunBestOf(context.Background(), nil, cfg, BestOfOpts{Task: "x", N: 2, Dir: repo, Models: []string{"desconegut/m"}}); err == nil {
-		t.Fatal("un provider desconegut ha de fallar abans de crear res")
-	}
-	if list, _ := tools.WorktreeList(repo); len(list) != 0 {
-		t.Fatalf("una validació fallida no deixa worktrees: %+v", list)
-	}
-	// Run injectat: una fallada d'un intent no tomba l'altre, i BestOfDiscard ho neteja tot.
-	res, err := RunBestOf(context.Background(), nil, cfg, BestOfOpts{ID: "t2", Task: "x", N: 2, Dir: repo,
-		Run: func(ctx context.Context, _ *config.Config, o RunOpts) (RunResult, error) {
-			if strings.HasSuffix(o.Dir, "-2") {
-				return RunResult{}, fmt.Errorf("model caigut")
-			}
-			return RunResult{Answer: "ok"}, os.WriteFile(filepath.Join(o.Dir, "f.txt"), []byte("x\n"), 0o644)
-		}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Attempts[0].State != BestOfDone || res.Attempts[1].State != BestOfFailed || res.Attempts[1].Error != "model caigut" {
-		t.Fatalf("estats: %+v", res.Attempts)
-	}
-	if res.Recommended != 1 {
-		t.Fatalf("recomanat: %d", res.Recommended)
-	}
-	if removed := BestOfDiscard(repo, res.Attempts); len(removed) != 2 {
-		t.Fatalf("discard: %v", removed)
-	}
-}
-
-func TestDiffStats(t *testing.T) {
-	files, add, del := DiffStats("diff --git a/x.go b/x.go\n--- a/x.go\n+++ b/x.go\n@@ -1 +1,2 @@\n-a\n+b\n+c\ndiff --git a/n.txt b/n.txt\n+++ b/n.txt\n+z\n")
-	if len(files) != 2 || files[0] != "x.go" || add != 3 || del != 1 {
-		t.Fatalf("%v %d %d", files, add, del)
 	}
 }

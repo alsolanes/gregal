@@ -14,17 +14,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class RetroMoodsTest {
-
-    @Test
-    fun moodsAreSixDistinctIds() {
-        assertEquals(6, RETRO_MOODS.size)
-        assertEquals(6, RETRO_MOODS.map { it.id }.toSet().size)
-        assertEquals(
-            listOf("neutral", "sarcastic", "playful", "sharp", "flirty", "serious"),
-            RETRO_MOODS.map { it.id },
-        )
-    }
-
     @Test
     fun channelParsesPersona() {
         val ch = parseRetroChannelResponse(

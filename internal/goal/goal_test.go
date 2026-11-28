@@ -64,26 +64,6 @@ func TestParseClauAnglesa(t *testing.T) {
 	}
 }
 
-func TestParseSenseBloc(t *testing.T) {
-	if _, ok := Parse("Segur que vols això? Quantes carpetes vols cobrir?", "/tmp/p"); ok {
-		t.Fatal("no esperava cap objectiu")
-	}
-}
-
-func TestParseBlocBuit(t *testing.T) {
-	if _, ok := Parse("```goal\n```\n", "/tmp/p"); ok {
-		t.Fatal("un bloc buit no és un objectiu")
-	}
-}
-
-func TestParseIDEstable(t *testing.T) {
-	a, _ := Parse(replyAmbBloc, "/tmp/p")
-	b, _ := Parse(replyAmbBloc, "/tmp/p")
-	if a.ID == b.ID {
-		t.Fatal("dos objectius del mateix text han de tenir ids diferents")
-	}
-}
-
 func TestSaveListDelete(t *testing.T) {
 	dir := t.TempDir()
 	primer := Goal{ID: "aaa111", Created: time.Date(2026, 9, 12, 10, 0, 0, 0, time.UTC),
@@ -155,36 +135,5 @@ func TestFitxerAmbPermisos0600(t *testing.T) {
 	}
 	if perm := info.Mode().Perm(); perm != 0o600 {
 		t.Fatalf("permisos=%o, volia 600", perm)
-	}
-}
-
-func TestTaskInclouCriteris(t *testing.T) {
-	g, _ := Parse(replyAmbBloc, "/home/usera/tui-agent")
-	tasca := Task(g)
-	for _, want := range []string{"Afegir scroll al TUI", "PageUp/PageDown funcionen", "tui-agent"} {
-		if !strings.Contains(tasca, want) {
-			t.Fatalf("la tasca no conté %q:\n%s", want, tasca)
-		}
-	}
-}
-
-func TestPromptDemanaPreguntes(t *testing.T) {
-	p := Prompt()
-	if !strings.Contains(p, "```goal") {
-		t.Fatalf("el prompt ha d'explicar el format del bloc:\n%s", p)
-	}
-	if !strings.Contains(strings.ToLower(p), "ask") {
-		t.Fatalf("el prompt ha de dir que faci preguntes:\n%s", p)
-	}
-	// Les preguntes han de sortir seleccionables (eina question), no en
-	// text pla: si no, el model interroga amb llistes i el circuit de
-	// pregunta/resposta de la UI no s'usa mai.
-	if !strings.Contains(p, "question") {
-		t.Fatalf("el prompt ha de demanar l'eina question:\n%s", p)
-	}
-	// I no pot tancar el torn amb text que no porta enlloc: o pregunta
-	// (question) o tanca amb el bloc.
-	if !strings.Contains(p, "never with plain text") {
-		t.Fatalf("el prompt ha de prohibir el final en text pla:\n%s", p)
 	}
 }

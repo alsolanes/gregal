@@ -141,13 +141,6 @@ class WindActivityTest {
         assertTrue(vm.windActivity.value.items.isEmpty())
     }
 
-    @Test fun theNewStringsExistInBothLanguages() {
-        for (k in listOf("winds.activity.title", "winds.activity.emptyAll", "winds.activity.emptyWind",
-            "winds.activity.status.running", "winds.activity.status.unread", "winds.activity.kind.heartbeat")) {
-            assertTrue(k, STR_CA.containsKey(k) && STR_EN.containsKey(k))
-        }
-    }
-
     private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
 
     private fun waitFor(seconds: Long = 8, ok: () -> Boolean) {

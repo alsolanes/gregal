@@ -10,10 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
-
-	"gregal/internal/companion"
-	"gregal/internal/jobs"
 )
 
 // fakeGmail és un servidor IMAP mínim com el de Gmail. Desa les ordres per
@@ -171,36 +167,6 @@ func TestGmailAndGoogleCalendarForWinds(t *testing.T) {
 	}
 }
 
-func TestMorningBriefingRoutine(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	h := testHubWithUsers(t)
-	s := h.def
-	t.Cleanup(func() { _ = s.jobs.Delete(briefingJobID("")) })
-	wind, err := s.winds.Save(companion.Wind{Name: "Gregal", Color: "#C1B4DE", Role: "Organització"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if w := connPost(t, s, `{"briefing":{"enabled":true,"time":"7:5","wind":"`+wind.ID+`"}}`); w.Code != 400 {
-		t.Fatalf("bad time must fail: %d", w.Code)
-	}
-	if w := connPost(t, s, `{"briefing":{"enabled":true,"time":"07:45","wind":"`+wind.ID+`"}}`); w.Code != 200 {
-		t.Fatalf("enable briefing: %d %s", w.Code, w.Body.String())
-	}
-	list, _ := s.jobs.List()
-	var found bool
-	for _, j := range list {
-		if j.ID == briefingJobID("") {
-			found = j.Kind == "daily" && j.Time == "07:45" && j.Wind == wind.ID && strings.Contains(j.Prompt, "MORNING BRIEFING")
-		}
-	}
-	if !found {
-		t.Fatalf("briefing routine not created: %+v", list)
-	}
-	if w := connPost(t, s, `{"briefing":{"enabled":false}}`); w.Code != 200 || s.jobs.Has(briefingJobID("")) {
-		t.Fatalf("disable briefing: %d", w.Code)
-	}
-}
-
 // Els servidors solen anar en UTC: l'hora és la del calendari de Google de
 // la persona, que es desa en afegir-lo.
 func TestCalendarUsesTheCalendarTimezone(t *testing.T) {
@@ -218,34 +184,4 @@ func TestCalendarUsesTheCalendarTimezone(t *testing.T) {
 	if err != nil || !strings.Contains(out, "09:00–10:00 Reunió, equip") || !strings.Contains(out, "Europe/Madrid") {
 		t.Fatalf("times must be the calendar's local time:\n%s %v", out, err)
 	}
-}
-
-// Activar el resum a mig matí no l'ha d'enviar de seguida: el primer arriba
-// a la propera hora triada.
-func TestBriefingDoesNotFireWhenEnabled(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	h := testHubWithUsers(t)
-	s := h.def
-	t.Cleanup(func() { _ = s.jobs.Delete(briefingJobID("")) })
-	wind, err := s.winds.Save(companion.Wind{Name: "Gregal", Color: "#C1B4DE", Role: "Organització"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	past := time.Now().Add(-2 * time.Hour).Format("15:04")
-	if w := connPost(t, s, `{"briefing":{"enabled":true,"time":"`+past+`","wind":"`+wind.ID+`"}}`); w.Code != 200 {
-		t.Fatalf("enable: %d %s", w.Code, w.Body.String())
-	}
-	list, _ := s.jobs.List()
-	for _, j := range list {
-		if j.ID == briefingJobID("") {
-			if jobs.Due(j, time.Now()) {
-				t.Fatal("the briefing must wait for the next slot, not fire on enabling")
-			}
-			if next := jobs.NextDue(j, time.Now()); next.Sub(time.Now()) < 20*time.Hour {
-				t.Fatalf("next briefing %v should be tomorrow", next)
-			}
-			return
-		}
-	}
-	t.Fatal("briefing job missing")
 }

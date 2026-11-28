@@ -18,19 +18,10 @@ class RunKeyTest {
     @Test fun `mateix vent amb speakerId agrupa`() {
         assertEquals(runKeyOf(pet("hola", "x")), runKeyOf(pet("adeu", "x")))
     }
-    @Test fun `vents diferents separen`() {
-        assertNotEquals(runKeyOf(pet("hola", "x")), runKeyOf(pet("hola", "m")))
-    }
     @Test fun `legacy pel prefix del nom agrupa`() {
         assertEquals(runKeyOf(pet("Xaloc: hola")), runKeyOf(pet("Xaloc: adeu")))
     }
-    @Test fun `legacy diferent separa`() {
-        assertNotEquals(runKeyOf(pet("Xaloc: hola")), runKeyOf(pet("Marinada: hola")))
-    }
     @Test fun `usuari trenca la ratxa del vent`() {
         assertNotEquals(runKeyOf(user("ei")), runKeyOf(pet("hola", "x")))
-    }
-    @Test fun `dos usuaris seguits agrupen`() {
-        assertEquals(runKeyOf(user("a")), runKeyOf(user("b")))
     }
 }

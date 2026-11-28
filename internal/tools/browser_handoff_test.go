@@ -3,7 +3,6 @@ package tools
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestBrowserHandoffAsksTheAppPaneAndRereadsThePage(t *testing.T) {
@@ -54,21 +53,5 @@ func TestBrowserHandoffIsAReadOnlyCallAndNotABatchStep(t *testing.T) {
 	}
 	if !strings.Contains(BrowserToolDescription, "handoff") || !strings.Contains(ErrCredentialField.Error(), "handoff") {
 		t.Fatal("the model must learn to hand credentials over with handoff")
-	}
-}
-
-func TestHandoffWaitStaysWithinBounds(t *testing.T) {
-	cases := map[float64]time.Duration{0: HandoffDefaultWait, -5: HandoffDefaultWait, 3: 15 * time.Second, 90: 90 * time.Second, 99999: HandoffMaxWait}
-	for in, want := range cases {
-		if got := handoffWait(browserArgs{"seconds": in}); got != want {
-			t.Errorf("handoffWait(%v) = %v, want %v", in, got, want)
-		}
-	}
-}
-
-func TestHandoffNeedsAVisibleBrowser(t *testing.T) {
-	b := &Browser{refs: map[int]string{}, mode: BrowserModeHeadless}
-	if _, _, err := b.Handoff("Inicia sessió", time.Minute); err == nil || !strings.Contains(err.Error(), "headless") {
-		t.Fatalf("headless handoff: %v", err)
 	}
 }

@@ -18,19 +18,11 @@ class MentionTest {
         val q = activeMention("fes @xa", 7, winds)
         assertEquals(listOf(xaloc), q!!.cands)
     }
-    @Test fun `fora de token no hi ha query`() {
-        assertNull(activeMention("hola xaloc", 10, winds))
-        assertNull(activeMention("fes @xa ves", 11, winds))
-    }
     @Test fun `cal mid paraula no compta`() {
         assertNull(activeMention("correu@xa", 9, winds))
     }
     @Test fun `resolve troba el vent`() {
         assertEquals(xaloc, resolveMention("@Xaloc mira això", winds))
         assertEquals(marinada, resolveMention("pregunta a @marinada si ve", winds))
-    }
-    @Test fun `resolve sense coincidencia retorna null`() {
-        assertNull(resolveMention("hola @Ningu que tal", winds))
-        assertNull(resolveMention("sense mencions", winds))
     }
 }

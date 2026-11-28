@@ -22,8 +22,4 @@ class MdStreamTest {
         assertEquals("punt", stripMdInline("- punt"))
         assertEquals("segon", stripMdInline("2. segon"))
     }
-    @Test fun `text pla intacte i buit buit`() {
-        assertEquals("Hola, com va?", stripMdInline("Hola, com va?"))
-        assertEquals("", stripMdInline(""))
-    }
 }

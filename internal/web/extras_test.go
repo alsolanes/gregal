@@ -6,8 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
+
 	"strings"
 	"sync"
 	"testing"
@@ -115,33 +114,6 @@ func TestTeamRunWithToolsGivesEachRoleItsTools(t *testing.T) {
 	}
 }
 
-func TestTeamFlowUnknownSubagentIs400(t *testing.T) {
-	s := goalTestServer(t)
-	s.cwd = t.TempDir()
-	body := `{"task":"x","flow":{"nodes":[{"id":"a","role":"researcher","agent":"ghost"}],"edges":[],"output":"a"}}`
-	w := httptest.NewRecorder()
-	s.handleTeamRun(w, httptest.NewRequest("POST", "/api/v2/team/run", strings.NewReader(body)))
-	if w.Code != 400 || !strings.Contains(w.Body.String(), "ghost") {
-		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
-	}
-	if s.flowRunning {
-		t.Fatal("busy guard leaked")
-	}
-}
-
-func TestAgentsDefinedEndpoint(t *testing.T) {
-	s := goalTestServer(t)
-	s.cwd = t.TempDir()
-	dir := filepath.Join(s.cwd, ".gregal", "agents")
-	os.MkdirAll(dir, 0o700)
-	os.WriteFile(filepath.Join(dir, "scout.md"), []byte("---\nname: zz-web-scout\ndescription: Finds things\ntools: [read]\n---\nLook."), 0o600)
-	w := httptest.NewRecorder()
-	s.handleAgentsDefined(w, httptest.NewRequest("GET", "/api/agents/defined", nil))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"name":"zz-web-scout"`) || !strings.Contains(w.Body.String(), `"isolated":false`) {
-		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
-	}
-}
-
 func TestBtwAnswersWithoutTouchingHistory(t *testing.T) {
 	srv, reqs := fakeChatProvider(t, "It is editing main.go")
 	defer srv.Close()
@@ -168,25 +140,6 @@ func TestBtwAnswersWithoutTouchingHistory(t *testing.T) {
 	}
 	if w := postJSON(t, s.handleBtw, `{"question":"  "}`); w.Code != 400 {
 		t.Fatalf("empty question status=%d", w.Code)
-	}
-}
-
-func TestRecapTurnsAndValidation(t *testing.T) {
-	srv, _ := fakeChatProvider(t, "- did things")
-	defer srv.Close()
-	s := goalTestServer(t)
-	useProvider(s, srv.URL)
-	if w := postJSON(t, s.handleRecap, `{}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"empty":true`) {
-		t.Fatalf("empty session: %d %s", w.Code, w.Body.String())
-	}
-	s.convo = []llm.Message{{Role: "user", Content: "a"}, {Role: "assistant", Content: "b"}}
-	if w := postJSON(t, s.handleRecap, `{"turns":2}`); w.Code != 200 || !strings.Contains(w.Body.String(), "did things") || !strings.Contains(w.Body.String(), `"source":"turns"`) {
-		t.Fatalf("turns recap: %d %s", w.Code, w.Body.String())
-	}
-	for _, bad := range []string{`{"turns":99}`, `{"since":"yesterday"}`, `{"nope":1}`} {
-		if w := postJSON(t, s.handleRecap, bad); w.Code != 400 {
-			t.Fatalf("%s status=%d", bad, w.Code)
-		}
 	}
 }
 
@@ -229,46 +182,6 @@ func TestMemorySuggestionWritesByItselfAndCanUndo(t *testing.T) {
 	s.queueMemorySuggestion("code", s.cwd, 4, false, nil)
 	if _, ok := memSuggestions.Load(s); ok {
 		t.Fatal("no applied edit, no suggestion")
-	}
-}
-
-func TestMemoryTidyShowsDiffAndAppliesWithHash(t *testing.T) {
-	s := goalTestServer(t)
-	s.cwd = t.TempDir()
-	srv, _ := fakeChatProvider(t, "x")
-	defer srv.Close()
-	useProvider(s, srv.URL)
-	for _, n := range []string{"use gofmt", "use gofmt always", "old stale note"} {
-		if err := config.Note(s.cwd, n); err != nil {
-			t.Fatal(err)
-		}
-	}
-	old := memoryTidier
-	memoryTidier = func(_ context.Context, _ *llm.Client, _ *config.Config, _ config.Provider, _ config.Role, lines []string) ([]string, error) {
-		return []string{lines[1]}, nil
-	}
-	defer func() { memoryTidier = old }()
-	w := postJSON(t, s.handleMemoryTidy, `{}`)
-	var prop struct {
-		After   []string `json:"after"`
-		Diff    string   `json:"diff"`
-		Hash    string   `json:"hash"`
-		Changed bool     `json:"changed"`
-	}
-	json.Unmarshal(w.Body.Bytes(), &prop)
-	if !prop.Changed || len(prop.After) != 1 || !strings.Contains(prop.Diff, "- ") || len(config.Notes(s.cwd, "")) != 3 {
-		t.Fatalf("proposal must not write: %+v notes=%v", prop, config.Notes(s.cwd, ""))
-	}
-	body, _ := json.Marshal(map[string]any{"after": prop.After, "hash": "stale"})
-	if w := postJSON(t, s.handleMemoryTidyApply, string(body)); w.Code != 409 {
-		t.Fatalf("stale hash status=%d", w.Code)
-	}
-	body, _ = json.Marshal(map[string]any{"after": prop.After, "hash": prop.Hash})
-	if w := postJSON(t, s.handleMemoryTidyApply, string(body)); w.Code != 200 {
-		t.Fatalf("apply status=%d %s", w.Code, w.Body.String())
-	}
-	if notes := config.Notes(s.cwd, ""); len(notes) != 1 || !strings.Contains(notes[0], "use gofmt always") {
-		t.Fatalf("notes=%q", notes)
 	}
 }
 

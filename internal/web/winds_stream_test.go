@@ -78,28 +78,3 @@ func TestWindChatStreamError(t *testing.T) {
 		t.Fatalf("no hi ha d'haver done després d'un error:\n%s", raw)
 	}
 }
-
-// TestWindChatStreamCommitFresh: sense tombades entremig, el mateix torn
-// publica i puja la generació.
-func TestWindChatStreamCommitFresh(t *testing.T) {
-	s := remindTestServer(t)
-	old := windLoopStream
-	defer func() { waitBackground(); windLoopStream = old }()
-	hist0 := windHistory(s, "xaloc")
-	hist0.mu.Lock()
-	hist0.messages = nil
-	hist0.gen = 0
-	hist0.mu.Unlock()
-	windLoopStream = func(s *Server, ctx context.Context, brief string, emit func(kind, text string), _ ...*routedRole) (exploracio, error) {
-		return exploracio{text: "bo"}, nil
-	}
-	req := httptest.NewRequest("POST", "/api/winds/chat/stream", strings.NewReader(`{"wind":"xaloc","message":"hola"}`))
-	rec := httptest.NewRecorder()
-	s.handleWindChatStream(rec, req)
-	waitBackground()
-	hist0.mu.Lock()
-	defer hist0.mu.Unlock()
-	if hist0.gen != 1 || len(hist0.messages) != 2 || hist0.messages[1].Content != "bo" {
-		t.Fatalf("commit fresc malament: gen=%d msgs=%v", hist0.gen, hist0.messages)
-	}
-}

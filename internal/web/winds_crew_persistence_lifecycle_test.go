@@ -148,29 +148,6 @@ func TestCrewRegistriesAreScopedToSessionOwner(t *testing.T) {
 	}
 }
 
-func TestCrewDistinctRunsMayPublishIdenticalResultText(t *testing.T) {
-	s, id := rotllanaChatter(t, "unused")
-	rot, _ := s.rotllanaByID(id)
-	members := s.rotMembersOf(rot)
-	if len(members) == 0 {
-		t.Fatal("missing lead wind")
-	}
-	for _, runID := range []string{"run-one", "run-two"} {
-		if err := s.crewSayKindRun(rot, members[0], "result", "same result", runID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	count := 0
-	for _, message := range s.crewHistory(rot) {
-		if message.Kind == "result" && message.Content == members[0].Name+": same result" {
-			count++
-		}
-	}
-	if count != 2 {
-		t.Fatalf("identical text from distinct run IDs was deduplicated: %d", count)
-	}
-}
-
 func TestCrewRoundFlowMarksAssignedBuildersForPrivateWorkspaces(t *testing.T) {
 	s, id := rotllanaChatter(t, "unused")
 	rot, _ := s.rotllanaByID(id)

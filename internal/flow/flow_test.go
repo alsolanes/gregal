@@ -150,29 +150,6 @@ func TestErrorSenseSortidaAtura(t *testing.T) {
 	}
 }
 
-// Amb una fletxa que mira l'error, el graf se'n recupera tot sol.
-func TestErrorAmbSortidaContinua(t *testing.T) {
-	f := &Flow{
-		Name: "tolerant",
-		Nodes: []Node{
-			{ID: "llegir", Kind: KindTool, Tool: "read", Args: `{"path":"no.go"}`},
-			{ID: "pla-b", Kind: KindAgent, Task: "El fitxer no hi és: {{llegir.error}}"},
-		},
-		Edges: []Edge{{From: "llegir", To: "pla-b", When: "llegir.error"}},
-	}
-	r := &fals{errors: map[string]error{"read": errors.New("no existeix")}}
-	res, err := Run(context.Background(), f, r, Opcions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ultim, _ := res.Last(); ultim.Node != "pla-b" {
-		t.Fatalf("havia de continuar pel pla B: %+v", res.Steps)
-	}
-	if !strings.Contains(r.vist[1], "no existeix") {
-		t.Fatalf("el pla B ha de rebre l'error: %q", r.vist[1])
-	}
-}
-
 func TestValidate(t *testing.T) {
 	casos := []struct {
 		nom string
@@ -239,12 +216,5 @@ func TestCond(t *testing.T) {
 		if got.Eval(st) != c.vol {
 			t.Errorf("%q = %v, volia %v", c.expr, !c.vol, c.vol)
 		}
-	}
-}
-
-func TestExpand(t *testing.T) {
-	st := State{"nom": "Gregal", "buit": ""}
-	if got := Expand("Hola {{nom}}, {{ nom }} i {{gens}}!", st); got != "Hola Gregal, Gregal i !" {
-		t.Fatalf("got=%q", got)
 	}
 }

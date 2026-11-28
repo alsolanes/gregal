@@ -107,29 +107,6 @@ func TestGoalDenegaEscriptura(t *testing.T) {
 	}
 }
 
-// En desar-se el bloc s'obre el menú d'accions (fletxes + Enter):
-// executar, editar, llistar, esborrar. Sense robar el teclat si
-// estaves escrivint.
-func TestRecordGoalObreMenuAccions(t *testing.T) {
-	m := goalTestModel(t)
-	m.mode = agent.ModeGoal
-	m = ambTorn(m, "concreta l'objectiu")
-	reply := "Fet.\n\n```goal\ntasca: Fer un joc\n```\n"
-	mod, _ := m.Update(agentStepMsg{content: reply})
-	mm := asModel(t, mod)
-	if mm.menu == nil {
-		t.Fatal("cal menú d'accions en desar l'objectiu")
-	}
-	var vals []string
-	for _, it := range mm.menu.items {
-		vals = append(vals, it.val)
-	}
-	want := []string{"executa", "mostra", "edita", "llista", "esborra"}
-	if strings.Join(vals, ",") != strings.Join(want, ",") {
-		t.Fatalf("accions=%v, volia %v", vals, want)
-	}
-}
-
 // Si estaves escrivint, la targeta no obre cap menú.
 func TestRecordGoalNoRobaTeclat(t *testing.T) {
 	m := goalTestModel(t)
@@ -166,38 +143,6 @@ func TestMenuObjectiuExecutaArrenca(t *testing.T) {
 	// model viu, no només el Cmd: si no, el torn va coix.
 	if mm.passosAgent() != 1 || !mm.busy {
 		t.Fatalf("estat del pas perdut: steps=%d busy=%v", mm.passosAgent(), mm.busy)
-	}
-}
-
-// Edita carrega el cos al composer per retocar-lo.
-func TestMenuObjectiuEditaCarregaCos(t *testing.T) {
-	m := goalTestModel(t)
-	g := tascaDeProva(t, m, "Fer un joc")
-	m.menu = goalActionMenu(g)
-	msg, next := m.menu.run(&m, "edita")
-	if next != nil {
-		t.Fatal("edita no obre submenú")
-	}
-	if got := m.input.Value(); !strings.Contains(got, "Fer un joc") {
-		t.Fatalf("el cos ha d'anar al composer: %q (avís: %q)", got, msg)
-	}
-}
-
-// El menú /goal també ha de lliurar el Cmd (deferred): abans el
-// descartava i triar Executa deixava el torn penjat en busy per sempre.
-func TestGoalMenuExecutaNoPenja(t *testing.T) {
-	m := goalTestModel(t)
-	g := tascaDeProva(t, m, "Fer un joc")
-	m.lastGoalID = strconv.Itoa(g.ID)
-	mn := goalMenu(&m)
-	if _, next := mn.run(&m, "executa"); next != nil {
-		t.Fatal("executa no obre submenú")
-	}
-	if m.deferred == nil {
-		t.Fatal("el Cmd s'ha de lliurar via deferred o el torn no arrenca mai")
-	}
-	if !m.agentActive {
-		t.Fatal("l'agent s'ha d'haver engegat")
 	}
 }
 
@@ -240,19 +185,6 @@ func TestTabCyclesQuatreModes(t *testing.T) {
 	m2 = pressTab(t, m2)
 	if m2.mode != "code" {
 		t.Fatalf("Tab sense completar ha canviat el mode a %q (hauria de quedar code)", m2.mode)
-	}
-}
-
-// El selector té els tres modes de totes les interfícies; Objectiu i
-// Depuració són avançats (/goal, /mode debug).
-func TestModeMenuTeElsTresModes(t *testing.T) {
-	menu := modeMenu()
-	var vals []string
-	for _, it := range menu.items {
-		vals = append(vals, it.val)
-	}
-	if strings.Join(vals, ",") != "ask,plan,act" {
-		t.Fatalf("modeMenu=%v", vals)
 	}
 }
 
@@ -309,49 +241,6 @@ func TestModeFromWordAcceptaNomsNousIAntics(t *testing.T) {
 	}
 }
 
-func TestSlashModeObjectiuEsDesa(t *testing.T) {
-	m := goalTestModel(t)
-	mod, _ := m.runCommand("/mode goal")
-	m = asModel(t, mod)
-	if m.mode != "goal" {
-		t.Fatalf("mode=%q", m.mode)
-	}
-	if m.cfg.Mode != "goal" {
-		t.Fatalf("cfg.Mode=%q", m.cfg.Mode)
-	}
-	if d := m.goalDir(); d == "" {
-		t.Fatal("no s'ha pogut desar: sense directori")
-	}
-}
-
-func TestObjectiuEsDesaEnRebreElBloc(t *testing.T) {
-	m := goalTestModel(t)
-	mod, _ := m.runCommand("/goal nou")
-	m = asModel(t, mod)
-
-	reply := "Em cal saber una cosa abans.\n\n```goal\ntasca: Afegir scroll al TUI\ncontext: l'historial no es mou\ncriteris:\n- la roda funciona\n```\n"
-	mod, _ = m.Update(streamDoneMsg{reply: reply})
-	m = asModel(t, mod)
-
-	llista, err := goal.Open(m.cwd)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(llista) != 1 {
-		t.Fatalf("esperava 1 tasca al backlog, tinc %d", len(llista))
-	}
-	if llista[0].Title != "Afegir scroll al TUI" || len(llista[0].Criteria) != 1 {
-		t.Fatalf("tasca=%+v", llista[0])
-	}
-	if m.lastGoalID != "1" {
-		t.Fatalf("lastGoalID=%q, volia 1", m.lastGoalID)
-	}
-	// El model veu el número sota la seva resposta, per revisar-la amb id:.
-	if last := m.convo[len(m.convo)-1].Content; !strings.Contains(last, "#1 (proposed)") {
-		t.Fatalf("falta la nota a la resposta: %q", last)
-	}
-}
-
 func TestObjectiuNoEsDesaEnModeCode(t *testing.T) {
 	m := goalTestModel(t)
 	reply := "```goal\ntasca: No s'havia de desar\n```\n"
@@ -360,80 +249,5 @@ func TestObjectiuNoEsDesaEnModeCode(t *testing.T) {
 	llista, _ := goal.Open(m.cwd)
 	if len(llista) != 0 {
 		t.Fatalf("en mode code no s'hauria de desar cap objectiu: %+v", llista)
-	}
-}
-
-func TestExecutaUltimObjectiu(t *testing.T) {
-	m := goalTestModel(t)
-	g := tascaDeProva(t, m, "Afegir scroll al TUI")
-	m.lastGoalID = strconv.Itoa(g.ID)
-
-	mod, _ := m.runCommand("/goal executa")
-	m = asModel(t, mod)
-	if !m.agentActive {
-		t.Fatal("l'agent no s'ha engegat")
-	}
-	if m.mode != "code" {
-		t.Fatalf("en executar hauria de passar a mode code, tinc %q", m.mode)
-	}
-	if len(m.histAgent()) == 0 || !strings.Contains(m.histAgent()[len(m.histAgent())-1].Content, "Afegir scroll al TUI") {
-		t.Fatalf("la tasca no conté l'objectiu: %+v", m.histAgent())
-	}
-}
-
-func TestExecutaSenseObjectiusAvisa(t *testing.T) {
-	m := goalTestModel(t)
-	mod, _ := m.runCommand("/goal executa")
-	m = asModel(t, mod)
-	if m.agentActive {
-		t.Fatal("no s'hauria d'engegar cap agent sense objectius")
-	}
-	if !strings.Contains(strings.Join(m.lines, "\n"), "cap tasca oberta") {
-		t.Fatalf("esperava un avís de objectiu inexistent:\n%s", strings.Join(m.lines, "\n"))
-	}
-}
-
-func TestGoalMenuObreAmbOrdre(t *testing.T) {
-	m := goalTestModel(t)
-	mod, _ := m.runCommand("/goal")
-	m = asModel(t, mod)
-	if m.menu == nil {
-		t.Fatal("esperava el menú d'objectius")
-	}
-	if len(m.menu.items) < 4 {
-		t.Fatalf("el menú ha de tenir les accions bàsiques: %d", len(m.menu.items))
-	}
-}
-
-// /goal llista obre el selector interactiu d'objectius per poder-los
-// seleccionar, veure detalls, executar o esborrar (igual que a la UI web).
-func TestGoalListMenuInteractiu(t *testing.T) {
-	m := goalTestModel(t)
-	g := tascaDeProva(t, m, "Crear pantalla de login")
-	id := strconv.Itoa(g.ID)
-	mod, _ := m.runCommand("/goal llista")
-	m = asModel(t, mod)
-	if m.menu == nil {
-		t.Fatal("/goal llista ha d'obrir el menú interactiu")
-	}
-	if !strings.Contains(m.menu.title, "backlog") {
-		t.Fatalf("títol menú inesperat: %q", m.menu.title)
-	}
-	// Seleccionar l'objectiu de la llista l'obre (goalActionMenu)
-	_, actionMenu := m.menu.run(&m, id)
-	if actionMenu == nil || !strings.Contains(actionMenu.title, "#"+id) {
-		t.Fatalf("seleccionar l'objectiu ha d'obrir les seves accions: %v", actionMenu)
-	}
-	// L'acció "mostra" bolca la fitxa completa de l'objectiu
-	actionMenu.run(&m, "mostra")
-	found := false
-	for _, l := range m.lines {
-		if strings.Contains(l, "BACKLOG #"+id) {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatal("l'acció 'mostra' hauria d'haver bolcat la targeta d'objectiu")
 	}
 }

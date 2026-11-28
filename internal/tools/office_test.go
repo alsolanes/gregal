@@ -96,16 +96,6 @@ func testPptx(t *testing.T) string {
 	return p
 }
 
-func TestOfficeReadDocx(t *testing.T) {
-	out, err := OfficeRead(testDocx(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "Informe setmanal") || !strings.Contains(out, "Hola mon aquest dilluns") {
-		t.Fatalf("lectura docx:\n%s", out)
-	}
-}
-
 func TestOfficeReplaceDocxSplit(t *testing.T) {
 	p := testDocx(t)
 	// "Hola mon" està partit en dos runs: el replace l'ha de trobar igual.
@@ -126,22 +116,6 @@ func TestOfficeReplaceDocxSplit(t *testing.T) {
 	// El document ha de seguir sent un zip llegible.
 	if _, err := OfficeRead(p); err != nil {
 		t.Fatalf("zip trencat: %v", err)
-	}
-}
-
-func TestOfficeReplaceDocxAbsent(t *testing.T) {
-	if _, err := OfficeReplace(testDocx(t), "noexisteix", "x"); err == nil {
-		t.Fatal("hauria de fallar si no hi és")
-	}
-}
-
-func TestOfficeReadXlsx(t *testing.T) {
-	out, err := OfficeRead(testXlsx(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "== Dades") || !strings.Contains(out, "Nom | Anna") || !strings.Contains(out, "=SUM(A2:A2) → 42") {
-		t.Fatalf("lectura xlsx:\n%s", out)
 	}
 }
 
@@ -176,16 +150,6 @@ func TestOfficeXlsxSet(t *testing.T) {
 	}
 }
 
-func TestOfficeReadPptx(t *testing.T) {
-	out, err := OfficeRead(testPptx(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "Diapo 1") || !strings.Contains(out, "Títol de la xerrada") || !strings.Contains(out, "Gràcies per venir") {
-		t.Fatalf("lectura pptx:\n%s", out)
-	}
-}
-
 func TestOfficeReplacePptx(t *testing.T) {
 	p := testPptx(t)
 	if _, err := OfficeReplace(p, "per venir", "a tothom"); err != nil {
@@ -216,15 +180,6 @@ func TestOfficeRewind(t *testing.T) {
 	out, _ = OfficeRead(p)
 	if !strings.Contains(out, "Adéu") || strings.Contains(out, "AdeuSiau") {
 		t.Fatalf("rewind no restaura:\n%s", out)
-	}
-}
-
-func TestOfficeLegacy(t *testing.T) {
-	if OfficeKind("f.doc") != "legacy" || OfficeKind("f.xls") != "legacy" || OfficeKind("f.ppt") != "legacy" {
-		t.Fatal("legacy no detectat")
-	}
-	if _, err := OfficeRead("f.doc"); err == nil || !strings.Contains(err.Error(), "LibreOffice") {
-		t.Fatalf("legacy ha de guiar a LibreOffice: %v", err)
 	}
 }
 

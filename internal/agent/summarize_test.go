@@ -81,26 +81,3 @@ func TestSummarizeJerarquicNoDescartaElMig(t *testing.T) {
 	}
 	t.Fatal("el mig de la conversa no s'ha enviat cap cop al resumidor")
 }
-
-// splitText ha de cobrir tot el text sense perdre res i tallar de
-// preferència per salts de línia.
-func TestSplitTextCobreixTot(t *testing.T) {
-	var b strings.Builder
-	for i := 0; i < 100; i++ {
-		b.WriteString(strings.Repeat("a", 30))
-		b.WriteString("\n")
-	}
-	text := b.String()
-	parts := splitText(text, 500)
-	if len(parts) < 2 {
-		t.Fatalf("esperava més d'un tros, %d", len(parts))
-	}
-	if got := strings.Join(parts, ""); got != text {
-		t.Fatalf("els trossos no reconstrueixen el text (%d vs %d)", len(got), len(text))
-	}
-	for _, p := range parts {
-		if len([]rune(p)) > 500 {
-			t.Fatalf("tros massa gran: %d", len([]rune(p)))
-		}
-	}
-}

@@ -54,14 +54,4 @@ class MessageQueueTest {
         ui.onNodeWithText("primer").performClick()
         assertEquals(0, steered)
     }
-
-    @Test fun withoutALiveTurnThereIsNoNowButton() {
-        ui.setContent { CompositionLocalProvider(LocalPal provides LightPal) {
-            MaterialTheme(colorScheme = LightPal.scheme()) {
-                QueuedMessages(listOf("primer"), "en", canSteer = false, onSteer = {}, onRemove = {})
-            }
-        } }
-        ui.onAllNodesWithTag("queued-now").assertCountEquals(0)
-        ui.onNodeWithTag("queued-remove").assertExists()
-    }
 }

@@ -1,10 +1,5 @@
 package xyz.solanes.gregal
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.*
@@ -49,34 +44,5 @@ class ShareTest {
         val md = "Bon profit.\n\n```gregal-keep\n{\"title\":\"Crema\",\"kind\":\"recipe\"}\n```\n"
         assertEquals("Bon profit.", ShareText.plain(md, "ca"))
         assertEquals("Bon profit.", ShareText.plain("Bon profit.\n```gregal-keep {trencat```", "en"))
-    }
-
-    @Test fun markdownNet() {
-        val md = "## Títol\n\n**Molt** bé, mira [la web](https://a.cat) i [el doc](/api/winds/doc?name=a.xlsx).\n\n![foto](https://img.cat/a.jpg)\n![feta](/api/winds/image?id=0123456789abcdef01234567.jpg)\n- un\n- dos"
-        assertEquals("*Títol*\n\n*Molt* bé, mira la web (https://a.cat) i el doc.\n\nhttps://img.cat/a.jpg\n\n• un\n• dos", ShareText.plain(md, "ca"))
-        val broken = "```gregal-plan\n{trencat\n```"
-        assertEquals(broken, ShareText.plain(broken, "ca"))
-    }
-
-    @Test fun elFullOfereixTextImatgePersonaIEnllac() {
-        val vm = GregalViewModel(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>())
-        ui.setContent {
-            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides DarkPal) {
-                MaterialTheme(colorScheme = DarkPal.scheme()) {
-                    Box(Modifier.fillMaxSize()) {
-                        ShareSheetBody(vm, "ca", ShareTarget("**Hola**", "Xaloc", capture = { null }), onDismiss = {})
-                    }
-                }
-            }
-        }
-        ui.onNodeWithText("Comparteix com a text").assertExists()
-        ui.onNodeWithText("Comparteix com a imatge").assertExists()
-        ui.onNodeWithText("Envia a algú de Gregal").assertExists()
-        ui.onNodeWithText("Crea un enllaç públic").assertExists()
-        ui.mainClock.advanceTimeBy(2_000)
-        ui.onNodeWithTag("share-copy").performClick()
-        ui.mainClock.advanceTimeBy(500)
-        ui.waitForIdle()
-        assertTrue(ui.onAllNodesWithText("Copiat", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }

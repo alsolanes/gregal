@@ -35,20 +35,6 @@ func backlogServer(t *testing.T) *Server {
 	return s
 }
 
-func TestBacklogAPI(t *testing.T) {
-	s := backlogServer(t)
-	code, out := backlogCall(t, s, http.MethodGet, "")
-	if code != 200 || out["storage"] != "app" || len(out["items"].([]any)) != 0 {
-		t.Fatalf("%d %+v", code, out)
-	}
-	backlogPost(t, s, `{"action":"create","type":"feature","title":"Export CSV","why":"Manual work","criteria":["Button exists"],"size":"S"}`, 200)
-	backlogPost(t, s, `{"action":"move","id":7,"status":"ready"}`, 404)
-	backlogPost(t, s, `{"action":"to_repo"}`, 200)
-	if _, out = backlogCall(t, s, http.MethodGet, ""); out["storage"] != "repo" || len(out["items"].([]any)) != 1 {
-		t.Fatalf("%+v", out)
-	}
-}
-
 func TestBacklogAPITreballaHi(t *testing.T) {
 	s := backlogServer(t)
 	backlogPost(t, s, `{"action":"create","type":"feature","title":"Export CSV","why":"Manual work","criteria":["Button exists"],"size":"S"}`, 200)

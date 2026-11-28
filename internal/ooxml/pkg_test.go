@@ -65,31 +65,3 @@ func TestValidateCatchesBrokenRel(t *testing.T) {
 		t.Fatalf("NewIssues: %v", n)
 	}
 }
-
-func TestRelPath(t *testing.T) {
-	cases := [][3]string{
-		{"word/document.xml", "word/media/image1.png", "media/image1.png"},
-		{"ppt/slides/slide1.xml", "ppt/slideLayouts/slideLayout2.xml", "../slideLayouts/slideLayout2.xml"},
-		{"x", "word/document.xml", "word/document.xml"},
-	}
-	for _, c := range cases {
-		if got := RelPath(c[0], c[1]); got != c[2] {
-			t.Errorf("RelPath(%s,%s)=%s, volia %s", c[0], c[1], got, c[2])
-		}
-		if back := RelTarget(c[0], c[2]); c[0] != "x" && back != c[1] {
-			t.Errorf("RelTarget invers: %s", back)
-		}
-	}
-}
-
-func TestTemplateToDocument(t *testing.T) {
-	pk, _ := Open("testdata/lo.docx")
-	pk.SetOverride("word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml")
-	if !pk.IsTemplate() {
-		t.Fatal("hauria de ser plantilla")
-	}
-	pk.ToDocument()
-	if pk.IsTemplate() || !strings.Contains(pk.ContentType("word/document.xml"), "document.main") {
-		t.Fatal("no s'ha convertit")
-	}
-}

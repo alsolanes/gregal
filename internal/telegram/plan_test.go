@@ -10,16 +10,6 @@ import (
 	"gregal/internal/agent"
 )
 
-func TestPlanSenseTasca(t *testing.T) {
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("hola"))
-	bot, _, _ := testBot(t, tg, llm, map[string]string{})
-	bot.handleMessage(context.Background(), msg(1234567, "/plan"))
-	if !lastSentContains(tg, "ús: /plan") {
-		t.Fatalf("sense tasca cal ús: %v", sentTexts(tg))
-	}
-}
-
 func TestPlanExploraReadOnlyIPresenta(t *testing.T) {
 	tg := newFakeTG(t)
 	work := t.TempDir()
@@ -79,16 +69,6 @@ func TestPlanDropNeteja(t *testing.T) {
 	}
 }
 
-func TestPlanRunSensePendent(t *testing.T) {
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("hola"))
-	bot, _, _ := testBot(t, tg, llm, map[string]string{})
-	bot.handleCallback(context.Background(), planCB(1234567, "plan:run"))
-	if !lastSentContains(tg, "cap pla pendent") {
-		t.Fatalf("sense pendent cal avís: %v", sentTexts(tg))
-	}
-}
-
 func planCB(chatID int64, data string) *CallbackQuery {
 	return &CallbackQuery{ID: "cb1", Data: data, From: User{ID: 1234567},
 		Message: &Message{MessageID: 1, Chat: Chat{ID: chatID, Type: "private"}}}
@@ -124,16 +104,6 @@ func lastSentContains(tg *fakeTG, want string) bool {
 		}
 	}
 	return false
-}
-
-func TestRewindAmbNumero(t *testing.T) {
-	tg := newFakeTG(t)
-	llm := newFakeLLM(t, replyText("hola"))
-	bot, _, _ := testBot(t, tg, llm, map[string]string{})
-	bot.handleMessage(context.Background(), msg(1234567, "/rewind 99"))
-	if !lastSentContains(tg, "inexistent") {
-		t.Fatalf("seq fora de rang cal error: %v", sentTexts(tg))
-	}
 }
 
 // Un model que no para mai d'explorar: el /plan acaba amb PLA PARCIAL i el

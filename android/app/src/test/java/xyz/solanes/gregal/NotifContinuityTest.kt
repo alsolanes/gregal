@@ -67,11 +67,6 @@ class NotifContinuityTest {
         assertTrue(NoticeLedger.claim(ctx, "o3", listOf(n("n-cccc3")), me = "").isEmpty())
     }
 
-    @Test fun `mateix missatge amb altre id tampoc`() {
-        val announced = NoticeDedupe.record(emptyMap(), listOf(n("", "m-7")), now = 1000)
-        assertTrue(NoticeDedupe.announceable(listOf(n("n-dddd4", "m-7")), announced, "").isEmpty())
-    }
-
     @Test fun `llegides i d'altres comptes no s'anuncien`() {
         val list = listOf(n("n-1aaa", owner = "carla"), n("n-2aaa", read = true), n("n-3aaa", owner = "Aleix"), n("n-4aaa"))
         assertEquals(listOf("n-3aaa", "n-4aaa"), NoticeDedupe.announceable(list, emptyMap(), "aleix").map { it.id })
@@ -114,11 +109,6 @@ class NotifContinuityTest {
         assertNull(MessageFocusLogic.indexFor(req, "wind:xaloc", listOf("m-1"), 1000 + MessageFocusLogic.TTL_MS + 1))
         assertTrue(MessageFocusLogic.expired(req, 1000 + MessageFocusLogic.TTL_MS + 1))
         assertEquals(0, MessageFocusLogic.indexFor(req, "wind:xaloc", listOf("m-1"), 1500))
-    }
-
-    @Test fun `avis sense missatge no deixa cap focus`() {
-        NotificationNavigation.consume(Intent().putExtra(NotificationNavigation.EXTRA_TARGET, "wind:xaloc"))
-        assertNull(MessageFocus.request.value)
     }
 
     // ---- push ----

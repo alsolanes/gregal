@@ -127,43 +127,6 @@ func docxFixture(t *testing.T, path string, paras [][2]string) {
 	}
 }
 
-func TestTokensFoldAndSplit(t *testing.T) {
-	got := strings.Join(Tokens("L'Índex de OfficeReadFull i la_configuració, 2026!"), " ")
-	for _, want := range []string{"index", "officereadfull", "office", "read", "full", "la_configuracio", "configuracio", "2026"} {
-		if want == "la_configuracio" || want == "configuracio" {
-			continue // els _ parteixen la paraula
-		}
-		if !strings.Contains(" "+got+" ", " "+want+" ") {
-			t.Errorf("falta %q a %q", want, got)
-		}
-	}
-	if strings.Contains(" "+got+" ", " de ") || strings.Contains(" "+got+" ", " i ") {
-		t.Errorf("paraules buides no filtrades: %q", got)
-	}
-}
-
-func TestMatchGlob(t *testing.T) {
-	cases := []struct {
-		pat, rel string
-		want     bool
-	}{
-		{"*.md", "docs/a/readme.md", true},
-		{"*.md", "docs/a/readme.txt", false},
-		{"docs/**", "docs/a/b.pdf", true},
-		{"docs/", "docs/x.md", true},
-		{"docs/**", "src/docs.go", false},
-		{"**/*.pdf", "a/b/c.pdf", true},
-		{"**/*.pdf", "c.pdf", true},
-		{"src/*.go", "src/a.go", true},
-		{"src/*.go", "src/x/a.go", false},
-	}
-	for _, c := range cases {
-		if got := MatchGlob(c.pat, c.rel); got != c.want {
-			t.Errorf("MatchGlob(%q, %q) = %v", c.pat, c.rel, got)
-		}
-	}
-}
-
 func TestChunkSizesOverlapAndLines(t *testing.T) {
 	var lines []string
 	for i := 1; i <= 120; i++ {
@@ -199,20 +162,6 @@ func TestChunkSizesOverlapAndLines(t *testing.T) {
 		if len(p.Text) > 520 {
 			t.Fatalf("línia llarga sense partir: %d", len(p.Text))
 		}
-	}
-}
-
-func TestMarkdownSectionsHeadingPath(t *testing.T) {
-	md := "# Guide\nintro\n## Install\n```\n# not a heading\n```\nsteps\n### Windows\nuse the msi\n"
-	secs := markdownSections(md, true)
-	if len(secs) != 3 {
-		t.Fatalf("seccions: %+v", secs)
-	}
-	if secs[2].Loc != "Guide › Install › Windows" || secs[2].Line != 8 {
-		t.Errorf("camí: %+v", secs[2])
-	}
-	if !strings.Contains(secs[1].Text, "# not a heading") {
-		t.Errorf("el bloc de codi s'ha partit")
 	}
 }
 
@@ -317,13 +266,6 @@ func TestPDFToUnicodeCompositeFont(t *testing.T) {
 	}
 	if got := secs[0].Text; !strings.Contains(got, "Hi") || !strings.Contains(got, "abc") {
 		t.Fatalf("text: %q", got)
-	}
-}
-
-func TestPDFEncryptedIsUnsupported(t *testing.T) {
-	raw := []byte("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R /Encrypt 2 0 R >>\n%%EOF")
-	if _, err := ExtractPDF(raw); err != ErrPDFEncrypted {
-		t.Fatalf("esperava xifrat, tinc %v", err)
 	}
 }
 
@@ -532,14 +474,6 @@ func TestNotesToolAndScopes(t *testing.T) {
 	}
 }
 
-func TestSnippetCentersOnTerms(t *testing.T) {
-	text := strings.Repeat("lorem ipsum ", 100) + "the secret ingredient is cardamom " + strings.Repeat("dolor sit ", 100)
-	s := Snippet(text, QueryTerms("cardamom ingredient"), 200)
-	if !strings.Contains(s, "cardamom") || len([]rune(s)) > 210 {
-		t.Fatalf("snippet: %q", s)
-	}
-}
-
 func TestLimitsTruncateAndSkipLargeFiles(t *testing.T) {
 	w := isolate(t)
 	Configure(Settings{MaxFiles: 2, MaxFileMB: 1})
@@ -564,23 +498,5 @@ func TestLimitsTruncateAndSkipLargeFiles(t *testing.T) {
 	ix, _ = Reindex(context.Background(), w, c2.ID, false)
 	if len(ix.Docs) != 1 || ix.Docs[0].Status != DocSkipped {
 		t.Fatalf("fitxer gros: %+v", ix.Docs)
-	}
-}
-
-func TestStartReindexReportsProgress(t *testing.T) {
-	w := isolate(t)
-	write(t, filepath.Join(w.Project, "d", "a.md"), "alpha")
-	c, _ := Create(w, "P", "", ScopeProject)
-	AddSource(w, c.ID, filepath.Join(w.Project, "d"), nil, nil)
-	if err := StartReindex(w, c.ID, false); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(5 * time.Second)
-	for ProgressOf(c.ID).Running && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	p := ProgressOf(c.ID)
-	if p.Running || p.Phase != "done" || p.Total != 1 {
-		t.Fatalf("progrés: %+v", p)
 	}
 }

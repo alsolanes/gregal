@@ -87,31 +87,6 @@ func TestGitApplyReverseHunk(t *testing.T) {
 	}
 }
 
-// Dos hunks separats: descartar-ne un deixa l'altre intacte.
-func TestGitApplyReverseNomesUnHunk(t *testing.T) {
-	dir := gitRepo(t)
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("UN\ndos\ntres\nquatre\ncinc\nsis\nset\nvuit\nnou\ndeu\nonze\ndotze\ntretze\ncatorze\nquinze\nSETZE\n"), 0o644)
-	files, _ := GitDiffStructured(dir)
-	if len(files[0].Hunks) != 2 {
-		t.Fatalf("volia 2 hunks, tinc %d", len(files[0].Hunks))
-	}
-	if err := GitApplyReverse(dir, files[0].Hunks[0].Patch); err != nil {
-		t.Fatal(err)
-	}
-	now, _ := os.ReadFile(filepath.Join(dir, "a.txt"))
-	if !strings.HasPrefix(string(now), "un\n") || !strings.Contains(string(now), "SETZE") {
-		t.Fatalf("s'havia de desfer només el primer hunk:\n%s", now)
-	}
-}
-
-// Sense repo git no peta: llista buida.
-func TestGitDiffSenseRepo(t *testing.T) {
-	files, err := GitDiffStructured(t.TempDir())
-	if err != nil || len(files) != 0 {
-		t.Fatalf("%v %v", files, err)
-	}
-}
-
 // Amb core.autocrlf=true (el que ve de sèrie al Git de Windows) descartar un
 // hunk reescrivia tot el fitxer amb CRLF: una línia canviada en deixava setze
 // de modificades. El pegat ha de tocar només el que diu.

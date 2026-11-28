@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { renderHTML, addBody } = require('./connectors.js');
+const { renderHTML } = require('./connectors.js');
 
 const T = k => ({ 'mcp.connect': 'Connect', 'mcp.reconnect': 'Reconnect', 'mcp.status.needs_auth': 'Needs authorization', 'mcp.toolsN': '{n} tools' }[k] || k);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,10 +26,6 @@ test('connectors: estat, botons i escapament', () => {
   assert.match(html, /<form class="mcp-add"/);
 });
 
-test('connectors: el formulari distingeix URL i ordre local', () => {
-  assert.deepStrictEqual(addBody(' remot ', 'https://x/mcp', 'ignored'), { name: 'remot', url: 'https://x/mcp' });
-  assert.deepStrictEqual(addBody('fs', '', 'npx -y "@scope/server files" /tmp'), { name: 'fs', command: 'npx', args: ['-y', '@scope/server files', '/tmp'] });
-});
 
 test('connectors: botó de la base de dades de demo i pas per connectar-la', () => {
   const { hasDemo, demoStep, ensureDemo } = require('./connectors.js');

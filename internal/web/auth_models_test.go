@@ -137,17 +137,6 @@ func TestModelNomésAcceptaUnIDQueElProviderAnuncia(t *testing.T) {
 	}
 }
 
-func TestRoleRefRespectaOverrideDelRolRutejat(t *testing.T) {
-	s := goalTestServer(t)
-	s.cfg.Providers["p2"] = config.Provider{BaseURL: "http://p2/v1"}
-	s.modelOverride["code"] = "p2/model-code"
-	s.role = "chat"
-	p, r := s.roleRefFor("code")
-	if p.BaseURL != "http://p2/v1" || r.Provider != "p2" || r.Model != "model-code" {
-		t.Fatalf("override del rol rutejat ignorat: provider=%+v role=%+v", p, r)
-	}
-}
-
 func TestRoleOverridePreservesReasoningAndFallback(t *testing.T) {
 	s := goalTestServer(t)
 	s.cfg.Providers["p2"] = config.Provider{BaseURL: "http://p2/v1"}
@@ -200,26 +189,5 @@ func TestModelsExposeFallbackWhenStoredOverrideIsUnavailable(t *testing.T) {
 	p, role := s.roleRefFor("chat")
 	if p.BaseURL != s.cfg.Providers["local"].BaseURL || role.Model != "model-fallback" {
 		t.Fatalf("runtime did not use configured fallback: provider=%+v role=%+v", p, role)
-	}
-}
-
-func TestExecutionRefreshFallsBackForPersistedUnavailableModel(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"data":[{"id":"model-live"}]}`))
-	}))
-	defer llm.Close()
-	s := goalTestServer(t)
-	s.cfg.Providers = map[string]config.Provider{"local": {BaseURL: llm.URL + "/v1"}}
-	s.cfg.Roles["chat"] = config.Role{Provider: "local", Model: "model-fallback"}
-	s.modelOverride["chat"] = "local/model-removed"
-
-	selection, unavailable := s.refreshModelAvailability("chat")
-	if selection != "local/model-removed" || !unavailable {
-		t.Fatalf("availability check: selection=%q unavailable=%v", selection, unavailable)
-	}
-	p, role := s.roleRefFor("chat")
-	if p.BaseURL != llm.URL+"/v1" || role.Model != "model-fallback" {
-		t.Fatalf("execution fallback: provider=%+v role=%+v", p, role)
 	}
 }

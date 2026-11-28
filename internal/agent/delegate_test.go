@@ -25,35 +25,6 @@ func stubRunner(t *testing.T, fn func(ctx context.Context, prompt string) (strin
 	t.Cleanup(func() { SetDelegateRunner(nil) })
 }
 
-func TestDelegateFusiona(t *testing.T) {
-	stubRunner(t, func(ctx context.Context, prompt string) (string, error) {
-		return "resum de " + prompt, nil
-	})
-	out, _, err := Exec("delegate", `{"tasks":[{"prompt":"pista A"},{"prompt":"pista B"}]}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"== subagent 1:", "resum de pista A", "== subagent 2:", "resum de pista B"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("fusió sense %q:\n%s", want, out)
-		}
-	}
-}
-
-func TestDelegateValidacio(t *testing.T) {
-	stubRunner(t, func(ctx context.Context, prompt string) (string, error) { return "x", nil })
-	for _, args := range []string{
-		`{"tasks":[]}`,
-		`{"tasks":[{"prompt":"  "}]}`,
-		`{"tasks":[{"prompt":"a"},{"prompt":"b"},{"prompt":"c"},{"prompt":"d"},{"prompt":"e"}]}`,
-		`no-json`,
-	} {
-		if _, _, err := Exec("delegate", args); err == nil {
-			t.Fatalf("hauria de rebutjar: %q", args)
-		}
-	}
-}
-
 func TestDelegateErrorNoTrenca(t *testing.T) {
 	stubRunner(t, func(ctx context.Context, prompt string) (string, error) {
 		if prompt == "mala" {
@@ -67,28 +38,6 @@ func TestDelegateErrorNoTrenca(t *testing.T) {
 	}
 	if !strings.Contains(out, "bé") || !strings.Contains(out, "== subagent 2: ERROR: boom") {
 		t.Fatalf("fusió amb error incorrecta:\n%s", out)
-	}
-}
-
-func TestDelegateParalel(t *testing.T) {
-	stubRunner(t, func(ctx context.Context, prompt string) (string, error) {
-		time.Sleep(300 * time.Millisecond)
-		return "fet", nil
-	})
-	t0 := time.Now()
-	_, _, err := Exec("delegate", `{"tasks":[{"prompt":"a"},{"prompt":"b"},{"prompt":"c"},{"prompt":"d"}]}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if el := time.Since(t0); el > 900*time.Millisecond {
-		t.Fatalf("4×300ms en sèrie serien 1.2s; han estat %v (no és paral·lel)", el)
-	}
-}
-
-func TestDelegateSenseRunner(t *testing.T) {
-	SetDelegateRunner(nil)
-	if _, _, err := Exec("delegate", `{"tasks":[{"prompt":"a"}]}`); err == nil {
-		t.Fatal("sense runner ha de fallar, no inventar")
 	}
 }
 

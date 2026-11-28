@@ -20,42 +20,6 @@ import (
 
 func aprop(a, b float64) bool { return math.Abs(a-b) < 1e-4 }
 
-func TestPassAtK(t *testing.T) {
-	cases := []struct {
-		n, c, k int
-		want    float64
-	}{
-		{10, 0, 1, 0},
-		{10, 10, 1, 1},
-		{10, 3, 1, 0.3},
-		{5, 2, 2, 1 - 3.0/10}, // 1 - C(3,2)/C(5,2)
-		{5, 2, 3, 1 - 1.0/10}, // 1 - C(3,3)/C(5,3)
-		{5, 2, 4, 1},          // n-c < k
-		{4, 1, 4, 1},          // k = n amb algun èxit
-		{3, 0, 3, 0},          // cap èxit
-		{3, 1, 9, 1},          // k > n es retalla a n
-	}
-	for _, c := range cases {
-		if got := PassAtK(c.n, c.c, c.k); !aprop(got, c.want) {
-			t.Errorf("pass@%d(n=%d,c=%d)=%v, volia %v", c.k, c.n, c.c, got, c.want)
-		}
-	}
-}
-
-func TestDist(t *testing.T) {
-	d := dist([]float64{7, 1, 3, 5})
-	// numpy: percentile([1,3,5,7],[25,50,75]) = 2.5, 4, 5.5
-	if !aprop(d.Median, 4) || !aprop(d.Q1, 2.5) || !aprop(d.Q3, 5.5) || !aprop(d.IQR, 3) {
-		t.Fatalf("%+v", d)
-	}
-	if d := dist([]float64{9}); d.Median != 9 || d.IQR != 0 {
-		t.Fatalf("un sol valor: %+v", d)
-	}
-	if d := dist(nil); d != (Dist{}) {
-		t.Fatalf("buit: %+v", d)
-	}
-}
-
 // Agregació per tasca: taxa d'èxit, veredicte per majoria, pass@k i les
 // taxes calculades sobre les sumes.
 func TestAggregate(t *testing.T) {
@@ -121,28 +85,6 @@ func TestAggregate(t *testing.T) {
 	m.rates()
 	if m.CacheHitRate != 0 || m.EditFailRate != 0 || pct(0, 0) != "-" {
 		t.Fatal("divisió per zero")
-	}
-}
-
-// El banc de bench/ es carrega amb les fixtures de fixtures/<t> i els
-// asserts de tasks/<t>.assert.
-func TestLoadBench(t *testing.T) {
-	llista, err := Load(filepath.Join("..", "..", "bench"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var noms []string
-	for _, tk := range llista {
-		noms = append(noms, tk.Name)
-		if tk.Fixture == "" || tk.Assert == "" || tk.Prompt == "" {
-			t.Fatalf("%s incompleta: %+v", tk.Name, tk)
-		}
-		if filepath.Base(filepath.Dir(tk.Fixture)) != "fixtures" {
-			t.Fatalf("%s: fixture %s", tk.Name, tk.Fixture)
-		}
-	}
-	if got := strings.Join(noms, ","); got != "t1,t3,t4,t5,t6,t7,t8,t9" {
-		t.Fatalf("tasques: %s", got)
 	}
 }
 

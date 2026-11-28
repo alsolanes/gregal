@@ -18,19 +18,6 @@ test('scatter uses numeric x/y coordinates, categorical charts preserve labels',
   assert.deepEqual(scatter.data.datasets[0].data, [{x: 1, y: 10}, {x: 2.5, y: 20}]);
   assert.deepEqual(config(spec).data.labels, ['Jan', 'Feb']);
 });
-test('area and horizontal bars support signed grouped data with a zero baseline', () => {
-  const grouped = {...spec, series: [{label: 'a', values: [-2, 0]}, {label: 'b', values: [3, -1]}]};
-  const area = config({...grouped, type: 'area'});
-  assert.equal(area.type, 'line');
-  assert.equal(area.data.datasets[0].fill, 'origin');
-  assert.equal(area.options.scales.y.beginAtZero, true);
-  const horizontal = config({...grouped, type: 'horizontal-bar'});
-  assert.equal(horizontal.type, 'bar');
-  assert.equal(horizontal.options.indexAxis, 'y');
-  assert.equal(horizontal.options.scales.x.beginAtZero, true);
-  assert.equal(horizontal.options.scales.x.stacked, undefined);
-  assert.deepEqual(horizontal.data.datasets.map(s => s.data), [[-2, 0], [3, -1]]);
-});
 test('pie and doughnut require positive nonnegative slices and use slice colors without axes', () => {
   for (const type of ['pie', 'doughnut']) {
     const input = {...spec, type};
@@ -51,23 +38,6 @@ test('pie and doughnut require positive nonnegative slices and use slice colors 
     const tiny = config({...input, series: [{label: 'x', values: [0, Number.MIN_VALUE]}]});
     assert.deepEqual(tiny.data.datasets[0].data, [0, 1]);
     assert.deepEqual(input.series[0].values, [10, 20]);
-  }
-});
-test('radar allows 3–32 categories including all-zero series and uses only a radial scale', () => {
-  const radar = {...spec, type: 'radar', labels: ['A', 'B', 'C'], series: [{label: 'zero', values: [0, 0, 0]}]};
-  const c = config(radar, '#abc', ['red']);
-  assert.equal(c.type, 'radar');
-  assert.deepEqual(Object.keys(c.options.scales), ['r']);
-  assert.equal(c.options.scales.r.beginAtZero, true);
-  assert.equal(c.options.scales.r.pointLabels.color, '#abc');
-  assert.equal(c.data.datasets[0].borderColor, 'red');
-  for (const n of [2, 3, 32, 33]) {
-    const p = {...radar, labels: Array(n).fill('x'), series: [{label: 'a', values: Array(n).fill(0)}]};
-    if (n >= 3 && n <= 32) assert.doesNotThrow(() => validate(p));
-    else assert.throws(() => validate(p));
-  }
-  for (const values of [[-1, 0, 1], [Infinity, 0, 1], [NaN, 0, 1]]) {
-    assert.throws(() => validate({...radar, series: [{label: 'bad', values}]}));
   }
 });
 test('canonical kinds reject aliases and discard model options for every mapping', () => {

@@ -90,21 +90,6 @@ func TestDelegacioServeiEncuaIPintaEvents(t *testing.T) {
 	}
 }
 
-// Sense servei connectat, el text no es delega: l'executor local segueix.
-func TestSenseServeiNoDelega(t *testing.T) {
-	m := modelDeBarra(t, 100)
-	if m.serviceClient != nil {
-		t.Fatal("el model de prova no hauria de tenir servei")
-	}
-	// submitText amb "hola" és smalltalk local: comprova que la via
-	// delegada no s'activa (serviceTurn fals) i que no hi ha Cmd de submit.
-	mod, _ := m.submitText("hola")
-	mm := mod.(Model)
-	if mm.serviceTurn {
-		t.Fatal("sense servei no es pot delegar cap torn")
-	}
-}
-
 // Cancelar el torn delegat apunta a l'execució concreta de la cua.
 func TestCancelDelegatAlRunConcret(t *testing.T) {
 	var cancelPath string

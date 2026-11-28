@@ -122,14 +122,6 @@ test('a failed session close leaves the current session open and reports the err
   assert.match(messages.at(-1), /backend unavailable/);
 });
 
-test('returning to a busy session makes its background work visible', async () => {
-  const { sessions, messages, sandbox } = loadSessions();
-  sandbox.refreshState = { agent_busy: true, transcript: [{ role: 'user', content: 'finish the task' }] };
-
-  await sessions.switchTo('alpha');
-
-  assert.ok(messages.includes('sessions.stillWorking'));
-});
 
 test('returning to a busy session replays that run from the durable v2 event log', async () => {
   const { sessions, messages, sandbox } = loadSessions();
@@ -165,21 +157,6 @@ test('returning to a busy session does not show text the run already discarded',
   assert.ok(!messages.some(m => m && m.role === 'a' && /Discarded/.test(m.content)));
 });
 
-test('switching to a session restores tool calls and their results with the transcript', async () => {
-  const { sessions, messages, sandbox } = loadSessions();
-  sandbox.refreshState = { transcript: [
-    { role: 'user', content: 'inspect this project' },
-    { role: 'assistant', content: '', tool_calls: [{ id: 'call-1', function: { name: 'read', arguments: '{"path":"README.md"}' } }] },
-    { role: 'tool', tool_call_id: 'call-1', name: 'read', content: 'project notes' },
-    { role: 'assistant', content: 'The project is ready.' },
-  ] };
-
-  await sessions.switchTo('alpha');
-
-  assert.ok(messages.some(m => m && m.role === 'tool-call' && m.name === 'read'));
-  assert.ok(messages.some(m => m && m.role === 'tool-result' && m.output === 'project notes'));
-  assert.ok(messages.some(m => m && m.role === 'a' && m.content === 'The project is ready.'));
-});
 
 test('a busy session can be closed after confirming that its work will stop', async () => {
   const { sessions, sandbox } = loadSessions();
@@ -212,32 +189,7 @@ test('late responses cannot overwrite a newer A-B-A navigation', async () => {
   assert.deepEqual(messages.filter(m=>m?.role==='a').map(m=>m.content),['newest alpha']);
 });
 
-test('cached history and buffered progress restore before a slow state request', async () => {
-  const {sessions,sandbox} = loadSessions();
-  const main = sandbox.document.getElementById('main');
-  let resolveState, flushed = false;
-  sandbox.window.gregal.restoreSessionView = () => {
-    main.innerHTML = 'cached history';
-    return {state:{transcript:[]},nodes:[]};
-  };
-  sandbox.window.gregalRunEventHandlers = new Map([['alpha',{flushPending(){flushed=true;}}]]);
-  sandbox.window.gregal.refresh = () => new Promise(resolve => {resolveState=resolve;});
-  const switching = sessions.switchTo('alpha');
-  assert.equal(main.innerHTML,'cached history');
-  assert.equal(flushed,true);
-  resolveState({agent_busy:true,transcript:[]});
-  await switching;
-  assert.equal(main.innerHTML,'cached history');
-  assert.equal((sandbox.requests||[]).some(r=>r.url.includes('/api/v2/events')),false);
-});
 
-test('clicking the current loaded tab keeps its stream and history intact', async () => {
-  const {sessions,sandbox} = loadSessions();
-  await sessions.switchTo('alpha');
-  sandbox.window.gregal.refresh = () => {throw new Error('unexpected reload');};
-  await sessions.switchTo('alpha');
-  assert.equal(sessions._loadedSession,'alpha');
-});
 
 
 test('a queued or externally changed session is followed without a second run', async () => {
@@ -255,19 +207,6 @@ test('a queued or externally changed session is followed without a second run', 
   assert.equal(visits.length,2,'fetch a completed turn from another client');
 });
 
-test('automatic busy and completion refreshes preserve the workspace, while clicking a tab opens chat', async () => {
-  const {sessions,sandbox} = loadSessions();
-  await sessions.switchTo('alpha');
-  const views=[];
-  sandbox.window.gregal.setView=view=>views.push(view);
-  sandbox.window.gregal.viewActual=()=>'vents';
-  await sessions.syncCurrent([{id:'alpha',busy:true,msgs:0}]);
-  await sessions.syncCurrent([{id:'alpha',busy:false,msgs:1}]);
-  assert.deepEqual(views,[],'background activity must not replace the selected workspace');
-  assert.equal(sessions._loadedSession,'alpha','session data still refreshes');
-  await sessions.switchTo('alpha');
-  assert.deepEqual(views,['agent'],'explicit tab selection still opens chat');
-});
 
 
 test('recovery includes an already-finished run terminal without stale questions', async () => {

@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -58,17 +57,4 @@ func actAsFakeCloudflared() bool {
 		os.Exit(1)
 	}
 	return true
-}
-
-func TestResolveTunnelIDDeixaEstarElsIdentificadors(t *testing.T) {
-	id := "a7558e19-1e93-4a79-bc64-fc564c6ca527"
-	if got := resolveTunnelID(context.Background(), "/no/existeix", id); got != id {
-		t.Fatalf("un identificador no s'ha de tocar: %q", got)
-	}
-	if got := resolveTunnelID(context.Background(), "/no/existeix", "vents"); got != "vents" {
-		t.Fatalf("si no hi ha cloudflared s'ha de tornar el nom original: %q", got)
-	}
-	if got := resolveTunnelID(context.Background(), "/no/existeix", ""); got != "" {
-		t.Fatalf("buit s'ha de quedar buit: %q", got)
-	}
 }

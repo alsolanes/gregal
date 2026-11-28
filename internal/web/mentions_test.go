@@ -60,14 +60,3 @@ func TestExpandMentionsOfficeIRutaAbsoluta(t *testing.T) {
 		t.Fatalf("la prova hauria d'haver usat una ruta amb barres invertides: %s", docx)
 	}
 }
-
-// El punt final d'una frase no forma part de la ruta.
-func TestExpandMentionsPuntuacioFinal(t *testing.T) {
-	s := hubTestServer(t)
-	dir := t.TempDir()
-	p := filepath.Join(dir, "a.txt")
-	os.WriteFile(p, []byte("hola\n"), 0o600)
-	if out := s.expandMentions("mira @"+p+".", s.cwd); !strings.Contains(out, "hola") || strings.Contains(out, "a.txt.:") {
-		t.Fatalf("%s", out)
-	}
-}

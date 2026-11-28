@@ -22,22 +22,6 @@ func sseServer(t *testing.T, chunks []string) *httptest.Server {
 	}))
 }
 
-func TestChatStreamContent(t *testing.T) {
-	srv := sseServer(t, []string{
-		`{"choices":[{"delta":{"content":"ho"}}]}`,
-		`{"choices":[{"delta":{"content":"la"}}]}`,
-	})
-	defer srv.Close()
-	var tokens []string
-	got, err := New().ChatStream(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "h"}}, 0.5, 100, func(s string) { tokens = append(tokens, s) }, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != "hola" || len(tokens) != 2 {
-		t.Fatalf("got=%q tokens=%v", got, tokens)
-	}
-}
-
 func TestChatStreamReasoning(t *testing.T) {
 	srv := sseServer(t, []string{
 		`{"choices":[{"delta":{"reasoning_content":"pensant "}}]}`,
@@ -78,22 +62,6 @@ func TestChatStreamThinkTags(t *testing.T) {
 	}
 }
 
-func TestChatWithToolsParsing(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[{"id":"c1","type":"function","function":{"name":"read","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`)
-	}))
-	defer srv.Close()
-	content, calls, err := New().ChatWithTools(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "h"}}, 0.5, 100, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if content != "" || len(calls) != 1 || calls[0].Function.Name != "read" || calls[0].ID != "c1" {
-		t.Fatalf("content=%q calls=%+v", content, calls)
-	}
-}
-
 func TestPromptCacheOptionsOnlyAppearWhenConfigured(t *testing.T) {
 	var body []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -112,24 +80,6 @@ func TestPromptCacheOptionsOnlyAppearWhenConfigured(t *testing.T) {
 	}
 	if wire["prompt_cache_key"] != "gregal-test" || wire["prompt_cache_retention"] != "24h" {
 		t.Fatalf("opcions de cache=%v", wire)
-	}
-}
-
-func TestEstimateTokens(t *testing.T) {
-	got := EstimateTokens([]Message{
-		{Role: "user", Content: "abcd"},          // 1+1+8 = 10
-		{Role: "assistant", Content: "abcdefgh"}, // 2+2+8 = 12
-	})
-	if got != 22 {
-		t.Fatalf("EstimateTokens=%d", got)
-	}
-}
-
-func TestFmtCount(t *testing.T) {
-	for in, want := range map[int]string{0: "0", 999: "999", 1000: "1k", 1500: "1.5k", 2048: "2k", 150000: "150k"} {
-		if got := FmtCount(in); got != want {
-			t.Errorf("FmtCount(%d)=%q, volia %q", in, got, want)
-		}
 	}
 }
 

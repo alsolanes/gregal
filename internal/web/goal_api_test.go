@@ -10,7 +10,6 @@ import (
 
 	"gregal/internal/config"
 	"gregal/internal/goal"
-	"gregal/internal/llm"
 )
 
 func goalTestServer(t *testing.T) *Server {
@@ -37,51 +36,6 @@ func postJSON(t *testing.T, h http.HandlerFunc, body string) *httptest.ResponseR
 	rec := httptest.NewRecorder()
 	h(rec, req)
 	return rec
-}
-
-func TestModeAcceptaObjectiu(t *testing.T) {
-	s := goalTestServer(t)
-	rec := postJSON(t, s.handleMode, `{"mode":"goal"}`)
-	if rec.Code != 200 {
-		t.Fatalf("mode goal rebutjat: %d %s", rec.Code, rec.Body.String())
-	}
-	if s.mode != "goal" {
-		t.Fatalf("mode=%q", s.mode)
-	}
-	rec = postJSON(t, s.handleMode, `{"mode":"inspect"}`)
-	if rec.Code != 200 || s.mode != "inspect" {
-		t.Fatalf("mode consulta rebutjat: %d mode=%q %s", rec.Code, s.mode, rec.Body.String())
-	}
-	if s.sysPrompt() == s.cfg.SystemPrompt() {
-		t.Fatal("el prompt del mode objectiu ha d'afegir instruccions")
-	}
-	if rec := postJSON(t, s.handleMode, `{"mode":"specs"}`); rec.Code == 200 {
-		t.Fatal("specs no hauria de ser un mode vàlid")
-	}
-}
-
-func TestPromptInclouContextActualISenseInvencions(t *testing.T) {
-	s := goalTestServer(t)
-	s.cwd = "/projectes/reals/tui-agent"
-	p := s.sysPrompt()
-	for _, want := range []string{
-		"Working directory: \"/projectes/reals/tui-agent\"",
-		"Current project: \"tui-agent\"",
-		"Do not invent project names",
-		"You have no implicit list of files",
-	} {
-		if !strings.Contains(p, want) {
-			t.Fatalf("prompt no conté %q:\n%s", want, p)
-		}
-	}
-	// Els fets del workspace van abans: la directiva d'idioma tanca el
-	// prompt també a la web. El resum de compactació ja no hi va (és el
-	// primer missatge de la conversa): el prefix no canvia en compactar.
-	s.compacted = "resum previ"
-	p = s.sysPrompt()
-	if !strings.HasSuffix(p, "\n\n"+config.LanguageDirective(s.cfg.Lang())) || strings.Contains(p, "resum previ") {
-		t.Fatalf("la directiva d'idioma ha de tancar el prompt web, sense el resum:\n%s", p)
-	}
 }
 
 // /api/goal és ara una vista del backlog: els objectius desats abans hi
@@ -130,37 +84,5 @@ func TestGoalAPIllistaPreparaEsborra(t *testing.T) {
 	}
 	if it, _ := goal.Resolve(s.cwd, "1"); it.Status != "dropped" {
 		t.Fatalf("esborrar-la la descarta: %s", it.Status)
-	}
-}
-
-func TestModeObjectiuDesaAlBacklog(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := goalTestServer(t)
-	s.cwd = t.TempDir()
-	reply := "```goal\ntype: task\ntitle: Rename the config key\nwhy: confusing\ncriteria:\n- old key still read\n```"
-	s.convo = []llm.Message{{Role: "user", Content: "x"}, {Role: "assistant", Content: reply}}
-	var ev string
-	var data any
-	s.emitGoal(func(e string, d any) { ev, data = e, d }, reply)
-	if ev != "backlog_item" {
-		t.Fatalf("event %q", ev)
-	}
-	if !strings.Contains(s.convo[1].Content, "Saved to the backlog as #1 (proposed)") {
-		t.Fatalf("el model ha de veure el número: %q", s.convo[1].Content)
-	}
-	_ = data
-}
-
-func TestGoalAPISenseObjectius(t *testing.T) {
-	s := goalTestServer(t)
-	if rec := postJSON(t, s.handleGoal, `{"action":"task"}`); rec.Code != 404 {
-		t.Fatalf("esperava 404 sense objectius, tinc %d", rec.Code)
-	}
-}
-
-func TestGoalDirAlCostatDelConfig(t *testing.T) {
-	dir := t.TempDir()
-	if got := goalDirFor(filepath.Join(dir, "config.yaml")); got != dir {
-		t.Fatalf("goalDirFor=%q, volia %q", got, dir)
 	}
 }

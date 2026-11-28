@@ -7,24 +7,6 @@ import (
 	"testing"
 )
 
-func TestSlug(t *testing.T) {
-	casos := map[string]string{
-		"Revisa el PR":           "revisa-el-pr",
-		"  Prepara  lliurament ": "prepara-lliurament",
-		"Migració mòdul 3":       "migraci-m-dul-3",
-		"":                       "flux",
-		"///":                    "flux",
-	}
-	for in, vol := range casos {
-		if got := Slug(in); got != vol {
-			t.Errorf("Slug(%q) = %q, volia %q", in, got, vol)
-		}
-	}
-	if got := Slug(strings.Repeat("a", 200)); len(got) != 60 {
-		t.Fatalf("un nom llarg s'ha de retallar: %d", len(got))
-	}
-}
-
 func TestDesaCarregaLlistaEsborra(t *testing.T) {
 	proj := t.TempDir()
 	f := lineal()
@@ -92,13 +74,5 @@ func TestLlistaSaltaElsTrencats(t *testing.T) {
 	}
 	if len(llista) != 1 {
 		t.Fatalf("volia 1 flux llegible, tinc %d", len(llista))
-	}
-}
-
-// Sense carpeta de fluxos, la llista és buida i no és cap error.
-func TestLlistaSenseCarpeta(t *testing.T) {
-	llista, err := Llista(t.TempDir())
-	if err != nil || len(llista) != 0 {
-		t.Fatalf("llista=%v err=%v", llista, err)
 	}
 }

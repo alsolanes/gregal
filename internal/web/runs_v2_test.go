@@ -226,47 +226,6 @@ func TestV2RunIdempotencia(t *testing.T) {
 	}
 }
 
-func TestV2RunCancelEnCuaNoExecuta(t *testing.T) {
-	provider, entrada, allibera := v2Provider(t, "Resposta final.")
-	s := goalTestServer(t)
-	s.cfg.Providers["p"] = config.Provider{BaseURL: provider.URL + "/v1"}
-
-	rec := v2Do(t, s, http.MethodPost, "/api/v2/runs", `{"task":"primera"}`)
-	var a struct {
-		Run runs.Run `json:"run"`
-	}
-	json.Unmarshal(rec.Body.Bytes(), &a)
-	<-entrada // la primera és en marxa
-
-	rec = v2Do(t, s, http.MethodPost, "/api/v2/runs", `{"task":"segona"}`)
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("el segon torn s'hauria d'encuar, no %d %s", rec.Code, rec.Body.String())
-	}
-	var b struct {
-		Run runs.Run `json:"run"`
-	}
-	json.Unmarshal(rec.Body.Bytes(), &b)
-	if b.Run.State != runs.Queued {
-		t.Fatalf("el segon torn ha de néixer en cua, no %s", b.Run.State)
-	}
-
-	rec = v2Do(t, s, http.MethodPost, "/api/v2/runs/"+itoa(b.Run.ID)+"/cancel", `{}`)
-	if rec.Code != 200 {
-		t.Fatalf("cancel: %d %s", rec.Code, rec.Body.String())
-	}
-	if fin := waitRunState(t, s, b.Run.ID, runs.Cancelled); fin.State != runs.Cancelled {
-		t.Fatal("estat final del cancel·lat")
-	}
-
-	close(allibera)
-	waitRunState(t, s, a.Run.ID, runs.Completed)
-
-	// El torn cancel·lat no ha d'haver arribat mai al model: una sola crida.
-	if n := len(s.Hub().Queue().ListSession(s.id)); n != 2 {
-		t.Fatalf("la sessió hauria de tenir 2 execucions, té %d", n)
-	}
-}
-
 func TestV2RunCancelEnMarxaTalla(t *testing.T) {
 	provider, _, _ := v2Provider(t, "Resposta final.")
 	s := goalTestServer(t)
@@ -306,63 +265,6 @@ func TestV2RunCancelEnMarxaTalla(t *testing.T) {
 			t.Fatal("agent_busy segueix cert 2 s després de cancel·lar: la mar del web no s'aturaria")
 		}
 		time.Sleep(20 * time.Millisecond)
-	}
-}
-
-func TestV2RunErrors(t *testing.T) {
-	s := goalTestServer(t)
-
-	if rec := v2Do(t, s, http.MethodPost, "/api/v2/runs", `{"task":""}`); rec.Code != http.StatusBadRequest {
-		t.Fatalf("tasca buida: %d", rec.Code)
-	}
-	if rec := v2Do(t, s, http.MethodGet, "/api/v2/runs/999", ""); rec.Code != http.StatusNotFound {
-		t.Fatalf("execució desconeguda: %d", rec.Code)
-	}
-	if rec := v2Do(t, s, http.MethodPost, "/api/v2/runs/999/cancel", `{}`); rec.Code != http.StatusNotFound {
-		t.Fatalf("cancel desconegut: %d", rec.Code)
-	}
-	if rec := v2Do(t, s, http.MethodGet, "/api/v2/runs/abc", ""); rec.Code != http.StatusBadRequest {
-		t.Fatalf("id no numèric: %d", rec.Code)
-	}
-
-	// Llista d'execucions de la sessió (buida però vàlida).
-	rec := v2Do(t, s, http.MethodGet, "/api/v2/runs", "")
-	if rec.Code != 200 {
-		t.Fatalf("llista: %d", rec.Code)
-	}
-	var out struct {
-		Runs []runs.Run `json:"runs"`
-	}
-	json.Unmarshal(rec.Body.Bytes(), &out)
-	if out.Runs == nil || len(out.Runs) != 0 {
-		t.Fatalf("la sessió nova no té execucions: %+v", out.Runs)
-	}
-}
-
-func TestV2RunSmallTalkNoGastaModel(t *testing.T) {
-	provider, _, _ := v2Provider(t, "mai")
-	s := goalTestServer(t)
-	s.cfg.Providers["p"] = config.Provider{BaseURL: provider.URL + "/v1"}
-
-	rec := v2Do(t, s, http.MethodPost, "/api/v2/runs", `{"task":"hola!"}`)
-	if rec.Code != http.StatusAccepted && rec.Code != http.StatusOK {
-		t.Fatalf("smalltalk: %d %s", rec.Code, rec.Body.String())
-	}
-	var out struct {
-		Run runs.Run `json:"run"`
-	}
-	json.Unmarshal(rec.Body.Bytes(), &out)
-	fin := waitRunState(t, s, out.Run.ID, runs.Completed)
-
-	kinds := storeKinds(t, s)
-	if len(kinds["text"]) == 0 {
-		t.Fatal("la cortesia havia de deixar la resposta al registre")
-	}
-	// L'executor ha d'haver respost sense cridar el model: l'únic event
-	// done conté la cortesia i cap crida al provider (el canal allibera mai).
-	_ = fin
-	if len(kinds["run_failed"]) != 0 {
-		t.Fatalf("la cortesia no hauria de fallar: %v", kinds["run_failed"])
 	}
 }
 

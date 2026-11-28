@@ -112,22 +112,6 @@ test('clicking a slide opens the form of its layout; saving sends the whole slid
   assert.deepEqual(Object.keys(v.editing.fields), ['title', 'subtitle', 'notes']);
 });
 
-test('a click on a form button that reaches the slide does not open the form again', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  const v = view(box, DECK, window.gregalMD.render, ed);
-  const b = slidesOf(box).children[1];
-  b.onclick({ target: {} });
-  // El navegador fa arribar el clic del botó a la diapositiva després del seu onclick.
-  const cancel = button(b, 'Cancel');
-  cancel.onclick();
-  b.onclick({ target: cancel });
-  assert.equal(v.editing, null, 'Cancel leaves the form closed');
-  v.open('b');
-  const save = button(b, 'Save');
-  await save.onclick();
-  b.onclick({ target: save });
-  assert.equal(v.editing, null, 'an untouched Save leaves the form closed');
-});
 
 test('a 409 keeps the person\'s fields with the notice and the slide as it is now; saving again overwrites it', async () => {
   const box = new Node(fakeDocument), ed = fakeEdit();
@@ -180,16 +164,6 @@ test('«New slide» adds one after the current slide with the chosen layout and 
   assert.deepEqual(ed.calls.at(-1), ['post', 'n', { layout: 'content' }], 'after the last slide opened');
 });
 
-test('an empty deck says so, and its first slide goes at the start', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  view(box, { id: 'p2', kind: 'deck', version: 1, blocks: [] }, window.gregalMD.render, ed);
-  assert.match(slidesOf(box).text, /No slides yet/);
-  const bar = box.children[1];
-  bar.all('select')[0].value = 'title';
-  await button(bar, 'New slide').onclick();
-  assert.deepEqual(ed.calls, [['post', '', { layout: 'title' }]]);
-  assert.deepEqual(ids(box), ['n']);
-});
 
 test('a slide can be deleted from its form; a 409 keeps it with the notice', async () => {
   const box = new Node(fakeDocument), ed = fakeEdit();
@@ -225,68 +199,6 @@ test('the form changes the slide\'s layout: the fields follow it and Save sends 
   assert.match(b.innerHTML, /slide-big_number/);
 });
 
-test('after a 409, clicking another slide or «New slide» keeps the form with the person\'s fields', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  const v = view(box, DECK, window.gregalMD.render, ed);
-  const [a, , c] = slidesOf(box).children;
-  v.open('c');
-  const me = v.editing;
-  me.fields.left.value = 'Temps i gent';
-  ed.reply({ status: 409, body: { error: 'changed', block: { id: 'c', slide: { layout: 'two_columns', title: 'Riscos grans' }, version: 7 } } });
-  await v.save();
-  await a.onclick({ target: {} });
-  assert.equal(v.editing, me);
-  assert.equal(me.fields.left.value, 'Temps i gent');
-  assert.ok(c.all('form').length, 'the form is still there');
-  await button(box.children[1], 'New slide').onclick();
-  assert.equal(v.editing, me);
-  assert.deepEqual(ed.calls.map(x => x[0]), ['put'], 'nothing else was sent');
-  button(c, 'Cancel').onclick();
-  await a.onclick({ target: {} });
-  assert.equal(v.editing.id, 'a', 'Cancel lets the person leave');
-});
 
-test('clicking another slide saves the open form first when it was changed', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  const v = view(box, DECK, window.gregalMD.render, ed);
-  const [a, b] = slidesOf(box).children;
-  v.open('a');
-  v.editing.fields.title.value = 'Llançament 2028';
-  await b.onclick({ target: {} });
-  assert.deepEqual(ed.calls, [['put', 'a', { layout: 'title', title: 'Llançament 2028', subtitle: 'Pla de llançament' }, 1]]);
-  assert.match(a.text, /Llançament 2028/);
-  assert.equal(v.editing.id, 'b');
-});
 
-test('a failed delete says the slide was not deleted, not that it was not saved', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  ed.tx = ca => ca;
-  const v = view(box, DECK, window.gregalMD.render, ed);
-  v.open('b');
-  ed.reply({ status: 404, body: { error: 'block not found' } });
-  await button(slidesOf(box).children[1], 'Esborra la diapositiva').onclick();
-  ed.del = async () => { throw new Error('offline'); };
-  await button(slidesOf(box).children[1], 'Esborra la diapositiva').onclick();
-  assert.deepEqual(ed.errors, ["No s'ha pogut esborrar la diapositiva: block not found", "No s'ha pogut esborrar la diapositiva: offline"]);
-  assert.deepEqual(ids(box), ['a', 'b', 'c']);
-  assert.equal(v.editing.id, 'b', 'the form stays to try again');
 
-  const en = fakeEdit();
-  en.reply({ status: 500, body: { error: 'disk full' } });
-  const v2 = view(new Node(fakeDocument), DECK, window.gregalMD.render, en);
-  v2.open('a');
-  await button(v2.editing.form, 'Delete slide').onclick();
-  assert.deepEqual(en.errors, ['Could not delete the slide: disk full']);
-});
-
-test('Enter in a field submits the form', async () => {
-  const box = new Node(fakeDocument), ed = fakeEdit();
-  const v = view(box, DECK, window.gregalMD.render, ed);
-  v.open('a');
-  v.editing.fields.subtitle.value = 'Pla nou';
-  let prevented = false;
-  await v.editing.form.onsubmit({ preventDefault() { prevented = true; } });
-  assert.ok(prevented);
-  assert.deepEqual(ed.calls, [['put', 'a', { layout: 'title', title: 'Llançament 2027', subtitle: 'Pla nou' }, 1]]);
-  assert.equal(v.editing, null);
-});

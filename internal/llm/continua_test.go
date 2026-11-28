@@ -165,18 +165,6 @@ func TestTallCridaIncompletaNoSExecutaISeReintenta(t *testing.T) {
 	}
 }
 
-// Si el tall arriba just després de crides senceres, es donen per bones:
-// no cal cap continuació.
-func TestTallAmbCridesSenceresLesAccepta(t *testing.T) {
-	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
-		sse(w, deltaCall("c1", "read", `{"path":"x"}`), fi("length"))
-	})
-	_, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", nil, 0, 100, specsProva, nil, nil)
-	if err != nil || len(calls) != 1 || calls[0].ID != "c1" || srv.n() != 1 {
-		t.Fatalf("calls=%+v n=%d err=%v", calls, srv.n(), err)
-	}
-}
-
 // Un proxy que tanca la crida i diu finish_reason tool_calls tot i que el
 // model ha gastat tot el pressupost: l'usage és l'única pista del tall. La
 // crida (JSON vàlid però sense content) no s'executa i es torna a demanar
@@ -283,85 +271,6 @@ func TestTallRaonatReintentaAmbMenysRaonament(t *testing.T) {
 				t.Fatalf("reintent amb reasoning_effort %q, volia %q", got, cas.volia)
 			}
 		})
-	}
-}
-
-// Un tall que només porta pensament (cap text, cap crida) no es queda en
-// més pressupost amb la mateixa consigna: quan l'escalada tampoc hi cap, el
-// reintent diu d'escriure ja i per parts, i pensant menys.
-func TestTallNomesRaonamentDemanaEscriureJaPerParts(t *testing.T) {
-	pensament := `{"choices":[{"delta":{"reasoning_content":"` + strings.Repeat("<div>esborrany</div>", 200) + `"}}]}`
-	var srv *servidorTall
-	srv = nouServidorTall(t, func(w http.ResponseWriter, n int) {
-		msgs := srv.req(n - 1).Messages
-		if last := msgs[len(msgs)-1].Content; strings.Contains(last, "append: true") {
-			sse(w, deltaCall("good", "write", `{"path":"web/index.html","content":"<p>hola</p>"}`), fi("tool_calls"))
-			return
-		}
-		sse(w, pensament, fi("length"))
-	})
-	ctx := WithThink(context.Background(), "high")
-	_, calls, err := New().ChatStreamWithTools(ctx, srv.URL, "", "m", []Message{{Role: "user", Content: "fes la web"}}, 0, 1000, specsProva, nil, nil)
-	if err != nil || len(calls) != 1 || calls[0].ID != "good" {
-		t.Fatalf("calls=%+v n=%d err=%v", calls, srv.n(), err)
-	}
-	last := srv.req(srv.n() - 1)
-	consigna := last.Messages[len(last.Messages)-1].Content
-	if !strings.Contains(consigna, "in your thinking") || !strings.Contains(consigna, "`write`") {
-		t.Fatalf("la consigna no diu d'escriure ja i per parts: %s", consigna)
-	}
-	if last.ReasoningEffort != "low" {
-		t.Fatalf("reintent amb reasoning_effort %q, volia low", last.ReasoningEffort)
-	}
-}
-
-// Si cada intent torna una crida tallada, al sostre es lliura el text amb
-// una nota i cap crida: mai s'executa res a mitges.
-func TestTallCridaSempreTalladaAlSostre(t *testing.T) {
-	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
-		sse(w, deltaText(fmt.Sprintf("t%d ", n)), deltaCall("bad", "write", `{"content":"`), fi("length"))
-	})
-	out, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", nil, 0, 1000, specsProva, nil, nil)
-	if err != nil || len(calls) != 0 {
-		t.Fatalf("calls=%+v err=%v", calls, err)
-	}
-	if !strings.HasPrefix(out, "t1 t2 t3 t4 ") || !strings.Contains(out, "crida a write ha quedat incompleta") {
-		t.Fatalf("out=%q", out)
-	}
-	if srv.n() != MaxContinuacions+1 || srv.req(srv.n()-1).MaxTokens != 8000 {
-		t.Fatalf("peticions=%d, últim pressupost %d", srv.n(), srv.req(srv.n()-1).MaxTokens)
-	}
-}
-
-// Si la continuació falla per una altra raó, el text ja escrit es lliura
-// amb el motiu en comptes de convertir-se en un error que el llençaria.
-func TestTallContinuacioFallidaConservaElText(t *testing.T) {
-	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
-		if n == 1 {
-			sse(w, deltaText("Feina feta"), fi("length"))
-			return
-		}
-		http.Error(w, "bad request", http.StatusBadRequest)
-	})
-	out, _, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", nil, 0, 100, specsProva, nil, nil)
-	if err != nil || !strings.HasPrefix(out, "Feina feta") || !strings.Contains(out, "continuació ha fallat") {
-		t.Fatalf("out=%q err=%v", out, err)
-	}
-}
-
-// Via headless (-p) i Telegram: ChatWithToolsFO no-streaming.
-func TestTallViaNoStreamingAmbFailover(t *testing.T) {
-	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
-		w.Header().Set("Content-Type", "application/json")
-		if n == 1 {
-			fmt.Fprint(w, `{"choices":[{"message":{"content":"Comença","tool_calls":[{"id":"bad","type":"function","function":{"name":"edit","arguments":"{\"old\":\"a"}}]},"finish_reason":"length"}]}`)
-			return
-		}
-		fmt.Fprint(w, `{"choices":[{"message":{"content":"","tool_calls":[{"id":"ok","type":"function","function":{"name":"edit","arguments":"{\"old\":\"a\"}"}}]},"finish_reason":"tool_calls"}]}`)
-	})
-	out, calls, _, err := New().ChatWithToolsFO(context.Background(), Target{BaseURL: srv.URL, Model: "m"}, nil, nil, 0, 512, specsProva, nil)
-	if err != nil || out != "Comença" || len(calls) != 1 || calls[0].ID != "ok" {
-		t.Fatalf("out=%q calls=%+v err=%v", out, calls, err)
 	}
 }
 

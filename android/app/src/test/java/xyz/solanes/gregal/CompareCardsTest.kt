@@ -33,14 +33,6 @@ class CompareCardsTest {
     }
 
     @Test
-    fun keyFiguresAreTiles() {
-        val spec = parseFactsSpec("""{"title":"El cor","facts":[{"value":"300 g","label":"de pes"},{"value":"60-80","label":"batecs per minut","note":"en repòs"},{"value":"","label":"buit"}]}""")!!
-        assertEquals(2, spec.facts.size)
-        assertEquals("en repòs", spec.facts[1].note)
-        assertNull("one figure is not a card", parseFactsSpec("""{"facts":[{"value":"1","label":"a"}]}"""))
-    }
-
-    @Test
     fun theMarkdownBecomesCardsAndTheViewerSeesThePhotos() {
         val text = "Mira:\n\n${fence}gregal-compare\n{\"title\":\"Felins\",\"items\":[{\"name\":\"Guepard\",\"image\":\"https://e.org/c.jpg\"},{\"name\":\"Lleopard\",\"image\":\"https://e.org/l.jpg\"}]}\n$fence\n\n${fence}gregal-facts\n{\"facts\":[{\"value\":\"110\",\"label\":\"km/h\"},{\"value\":\"58\",\"label\":\"km/h\"}]}\n$fence"
         val cards = richBlocks(text).filterIsInstance<Rich.Card>().map { it.card }

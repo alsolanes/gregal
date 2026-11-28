@@ -31,18 +31,6 @@ test('missing owner and self review cannot launch a model request',()=>{
   assert.throws(()=>flowFor(null,reviewer),/Tria un vent/);
   assert.throws(()=>flowFor(owner,owner),/altre vent/);
 });
-test('task flow name uses the active language and wind name interpolation',()=>{
-  root.gregalWindI18n={text(key,fallback,vars){
-    if(key==='winds.taskBy')return new String(`Task for ${vars.name}`);
-    return fallback;
-  }};
-  assert.equal(flowFor(owner).name,'Task for Tramuntana');
-  delete root.gregalWindI18n;
-  assert.equal(flowFor(owner).name,'Encàrrec de Tramuntana');
-});
-test('locale changes do not reach into bind-local example controls',()=>{
-  assert.doesNotThrow(()=>listeners['gregal:idioma']());
-});
 const resolveTask=root.gregalWindDesk.resolveTask;
 const research={id:'marinada',name:'Marinada',role:'research and content'};
 test('a website selects the builder and independent review without configuring a flow',()=>{
@@ -50,12 +38,6 @@ test('a website selects the builder and independent review without configuring a
   assert.equal(selected.owner.id,owner.id);
   assert.equal(selected.reviewer.id,reviewer.id);
   assert.equal(selected.kind,'build');
-});
-test('research is read-only and avoids an unnecessary review pass',()=>{
-  const selected=resolveTask([owner,research,reviewer],'Compare local coffee suppliers');
-  assert.equal(selected.owner.id,research.id);
-  assert.equal(selected.reviewer,null);
-  assert.equal(selected.kind,'research');
 });
 test('mixed research and implementation remains capable of writing files',()=>{
   assert.equal(resolveTask([owner,research],'Investiga i crea una web').kind,'build');

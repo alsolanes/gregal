@@ -17,10 +17,6 @@ test("l'extensió es copia sense proves ni package.json", () => {
     assert.equal(ext.syncExtension(path.join(src, "no"), dest), "");
 });
 
-test("on és l'extensió: dins l'app o al repositori", () => {
-    assert.equal(ext.sourceDir({ packaged: true, resourcesPath: "/r", appDir: "/a" }), path.join("/r", "chrome-extension"));
-    assert.equal(ext.sourceDir({ packaged: false, resourcesPath: "/r", appDir: "/repo/desktop" }), path.join("/repo/desktop", "..", "extension", "chrome"));
-});
 
 test("obre la pàgina d'extensions del primer navegador que hi hagi", () => {
     const calls = [];

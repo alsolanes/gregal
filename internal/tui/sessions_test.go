@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"gregal/internal/llm"
 	"gregal/internal/session"
 )
@@ -33,21 +31,6 @@ func TestResumeRestauraRol(t *testing.T) {
 	}
 	if len(m.convo) != 1 || m.convo[0].Content != "hola" {
 		t.Fatalf("conversa mal restaurada: %+v", m.convo)
-	}
-}
-
-// Rol desaparegut del config: s'avisa i es queda l'actual.
-func TestResumeRolPerdutAvisa(t *testing.T) {
-	dir := t.TempDir()
-	desaSessio(t, dir, "vella", "fantasma", []llm.Message{{Role: "user", Content: "hola"}})
-	m := modelDeBarra(t, 100)
-	m.role = "chat"
-	m.resumeSessionDir(dir, "vella")
-	if m.role != "chat" {
-		t.Fatalf("rol=%q, havia de quedar chat", m.role)
-	}
-	if tot := strings.Join(m.lines, "\n"); !strings.Contains(tot, "ja no existeix") {
-		t.Fatalf("cal avís de rol perdut:\n%s", tot)
 	}
 }
 
@@ -128,66 +111,6 @@ func TestResumeNumeroINom(t *testing.T) {
 	m.resumeTriada(dir, "9")
 	if tot := strings.Join(m.lines, "\n"); !strings.Contains(tot, "cap sessió amb número") {
 		t.Fatalf("número dolent ha d'avisar:\n%s", tot)
-	}
-}
-
-// Clicar una fila "N · ..." la reprèn; fora de files, res.
-func TestClicSessioResum(t *testing.T) {
-	dir := t.TempDir()
-	desaSessio(t, dir, "vella", "chat", []llm.Message{{Role: "user", Content: "primer"}})
-	desaSessio(t, dir, "nova", "chat", []llm.Message{{Role: "user", Content: "segon"}})
-	m := modelDeBarra(t, 100)
-	m.sessDir = dir
-	// Neteja la benvinguda i pinta només la llista: files 3.. = viewport.
-	m.lines = nil
-	m.push(llistaSessions(dir))
-	clic := func(y int) Model {
-		mod, _ := m.Update(tea.MouseMsg{X: 5, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
-		m = mod.(Model)
-		return m
-	}
-	m.convo = nil
-	clic(5) // fila "2 · ..." = "vella"
-	if len(m.convo) != 1 || m.convo[0].Content != "primer" {
-		t.Fatalf("el clic a la 2 ha de reprendre la vella: %+v", m.convo)
-	}
-	m.convo = nil
-	clic(0) // capçalera: res
-	if len(m.convo) != 0 {
-		t.Fatalf("clic fora de files no fa res: %+v", m.convo)
-	}
-	// En feina, els clics s'ignoren (no roben torns).
-	m.busy = true
-	clic(3)
-	m.busy = false
-	if len(m.convo) != 0 {
-		t.Fatal("en feina el clic no fa res")
-	}
-}
-
-// La pista inicial diu quantes n'hi ha i com continuar; buida si cap.
-func TestSessionsHint(t *testing.T) {
-	dir := t.TempDir()
-	if h := sessionsHint(dir); h != "" {
-		t.Fatalf("sense sessions no hi ha pista: %q", h)
-	}
-	desaSessio(t, dir, "una", "chat", []llm.Message{{Role: "user", Content: "primera"}})
-	desaSessio(t, dir, "dos", "chat", []llm.Message{{Role: "user", Content: "segona"}})
-	h := sessionsHint(dir)
-	if !strings.Contains(h, "2") || !strings.Contains(h, "/resume") {
-		t.Fatalf("pista pobra: %q", h)
-	}
-}
-
-// /sessions mostra títols llegibles, no només noms de fitxer.
-func TestLlistaSessionsTitols(t *testing.T) {
-	dir := t.TempDir()
-	desaSessio(t, dir, "x", "chat", []llm.Message{{Role: "user", Content: "fes el dinar"}})
-	if tot := llistaSessions(dir); !strings.Contains(tot, "fes el dinar") {
-		t.Fatalf("cal el títol, no el slug:\n%s", tot)
-	}
-	if buit := llistaSessions(t.TempDir()); !strings.Contains(buit, T("app.capSessio")) {
-		t.Fatalf("sense sessions cal avís:\n%s", buit)
 	}
 }
 

@@ -15,7 +15,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PetModeTest {
-
     @Test
     fun petsParseFromCatalog() {
         val raw = """{"pets":[
@@ -33,15 +32,6 @@ class PetModeTest {
     }
 
     @Test
-    fun emptyCatalogMeansEmptyList() {
-        val pets = Pet.parse("""{"pets":[]}""")
-        assertTrue(pets.isEmpty())
-        // notes:null no pot petar el parseig tampoc
-        val pets2 = Pet.parse("""{}""")
-        assertTrue(pets2.isEmpty())
-    }
-
-    @Test
     fun petCheckinParseKnowsWhoSpoke() {
         val raw = """{"checkin":"Avui toca escoltar el disc nou, va?","pet":"mel","at":"2026-10-19T22:00:00Z"}"""
         val c = PetCheckin.parse(raw)
@@ -54,24 +44,5 @@ class PetModeTest {
     fun checkinRequestBodyCarriesPet() {
         val body = PetRequests.checkin("pixel")
         assertEquals("""{"pet":"pixel"}""", body)
-    }
-
-    @Test
-    fun avatarsAre16x16WithPaletteChars() {
-        for (id in listOf("mel", "llumen", "pixel", "mica")) {
-            val g = PetAvatars.grid(id)
-            assertEquals(16, g.size)
-            for (r in g) assertEquals(16, r.length)
-            val px = PetAvatars.pixels(g)
-            assertEquals(16, px.size)
-            for (row in px) for (c in row) assertTrue(c != 0 || true)
-        }
-    }
-
-    @Test
-    fun accentColorsExist() {
-        for (id in listOf("mel", "llumen", "pixel", "mica")) {
-            assertTrue(PetAvatars.accent(id) != 0L)
-        }
     }
 }

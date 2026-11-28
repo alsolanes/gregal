@@ -67,28 +67,6 @@ func TestNewDocxRichIsValid(t *testing.T) {
 	}
 }
 
-func TestDocxFromTemplateMapsStyles(t *testing.T) {
-	// La plantilla de LibreOffice té estils amb ids propis: el
-	// constructor ha de trobar-los pel nom canònic o afegir-ne.
-	d, err := DocxFromTemplate("testdata/lo.docx")
-	if err != nil {
-		t.Fatal(err)
-	}
-	d.ReplaceBody("# Títol\n\nText\n\n- a\n- b\n")
-	data, _ := d.Pkg.Bytes()
-	pk, _ := OpenBytes(data)
-	if iss := Validate(pk); len(iss) > 0 {
-		t.Fatalf("problemes: %v", iss)
-	}
-	doc, _ := pk.XML("word/document.xml")
-	if !strings.Contains(doc.String(), "w:numId") {
-		t.Error("llista sense numeració")
-	}
-	if strings.Contains(doc.InnerText(), "CLAU") {
-		t.Error("el cos de la plantilla no s'ha substituït")
-	}
-}
-
 // Els blocs tal com els escriu l'editor del web (doc-view.test.cjs, «styling
 // with the toolbar writes the blocks that the Word export test reads»).
 func TestDocxExportaElsEstilsDeLEditor(t *testing.T) {

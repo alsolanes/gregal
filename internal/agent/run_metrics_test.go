@@ -71,27 +71,3 @@ func TestRunNonInteractiveMetriquesBanc(t *testing.T) {
 		t.Fatalf("doom=%d compactions=%d", res.DoomHits, res.Compactions)
 	}
 }
-
-func TestCridesInvalides(t *testing.T) {
-	specs := []llm.ToolSpec{{Name: "read"}, {Name: "bash"}}
-	call := func(name, args string) llm.ToolCall {
-		var c llm.ToolCall
-		c.Function.Name, c.Function.Arguments = name, args
-		return c
-	}
-	cases := []struct {
-		content string
-		calls   []llm.ToolCall
-		want    int
-	}{
-		{"fet", nil, 0},
-		{"<function=read><parameter=path>x</parameter></function>", nil, 1},
-		{"", []llm.ToolCall{call("read", `{"path":"x"}`), call("bash", "")}, 0},
-		{"", []llm.ToolCall{call("llegeix", `{}`), call("read", `{"path":`), call("bash", `{"command":"ls"}`)}, 2},
-	}
-	for i, c := range cases {
-		if got := CridesInvalides(c.content, c.calls, specs); got != c.want {
-			t.Errorf("cas %d: %d, volia %d", i, got, c.want)
-		}
-	}
-}

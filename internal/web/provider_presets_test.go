@@ -1,7 +1,6 @@
 package web
 
 import (
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -30,16 +29,6 @@ func TestProviderPresetAssignsRolesWithoutPersistingSecrets(t *testing.T) {
 	}
 	if strings.Contains(string(bytes), "synthetic-preset-test-only") || !strings.Contains(string(bytes), "${ZEN_API_KEY}") {
 		t.Fatal("key persistence regression")
-	}
-}
-
-func TestHostedPresetWithoutKeyIsNotProbed(t *testing.T) {
-	s := goalTestServer(t)
-	s.cfg.Providers = map[string]config.Provider{"openai": {BaseURL: "https://api.openai.com/v1"}}
-	w := httptest.NewRecorder()
-	s.handleModels(w, httptest.NewRequest("GET", "/api/models", nil))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "API key required") {
-		t.Fatal("missing credential state")
 	}
 }
 

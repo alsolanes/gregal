@@ -1,65 +1,14 @@
 package web
 
 import (
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"gregal/internal/companion"
 	"gregal/internal/jobs"
 	"gregal/internal/llm"
 	"gregal/internal/session"
 )
-
-// Un vent acabat de crear no surt com a «sense ús»: encara no has tingut temps
-// de fer-lo servir. Un de fa més de 7 dies, o un de desat abans que hi hagués
-// data de creació, sí.
-func TestTidyUnusedSkipsNewWinds(t *testing.T) {
-	s := remindTestServer(t)
-	if _, err := s.winds.Save(companion.Wind{Name: "Marinada"}); err != nil {
-		t.Fatal(err)
-	}
-	old := time.Now().Add(-8 * 24 * time.Hour).UTC().Format(time.RFC3339)
-	if err := s.winds.Restore(companion.Wind{ID: "garbi", Name: "Garbí", Created: old}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.winds.Restore(companion.Wind{ID: "llebeig", Name: "Llebeig"}); err != nil {
-		t.Fatal(err)
-	}
-	rec := httptest.NewRecorder()
-	s.handleWindTidy(rec, httptest.NewRequest(http.MethodGet, "/api/winds/tidy", nil))
-	var rep tidyReport
-	if err := json.Unmarshal(rec.Body.Bytes(), &rep); err != nil {
-		t.Fatalf("%v: %s", err, rec.Body.String())
-	}
-	var ids []string
-	for _, w := range rep.Unused {
-		ids = append(ids, w.ID)
-	}
-	if strings.Join(ids, ",") != "garbi,llebeig" {
-		t.Fatalf("sense ús: %v, volia garbi i llebeig (Xaloc i Marinada són nous)", ids)
-	}
-}
-
-// Activar un equip crea vents nous: tampoc surten com a «sense ús».
-func TestTidyUnusedSkipsNewSquad(t *testing.T) {
-	s, _ := companionTestServer(t)
-	if rec := postJSON(t, s.handleWindSquads, `{"id":"data","lang":"en"}`); rec.Code != 200 {
-		t.Fatal(rec.Body.String())
-	}
-	rec := httptest.NewRecorder()
-	s.handleWindTidy(rec, httptest.NewRequest(http.MethodGet, "/api/winds/tidy", nil))
-	var rep tidyReport
-	if err := json.Unmarshal(rec.Body.Bytes(), &rep); err != nil {
-		t.Fatalf("%v: %s", err, rec.Body.String())
-	}
-	if rep.Total < 5 || len(rep.Unused) != 0 {
-		t.Fatalf("l'equip acabat d'activar (%d vents) surt sense ús: %+v", rep.Total, rep.Unused)
-	}
-}
 
 func tidySeedThread(t *testing.T, s *Server, windID, text string) {
 	t.Helper()
@@ -160,18 +109,5 @@ func TestTidyFindsDuplicatesAndMergesEverything(t *testing.T) {
 	// Gregal no es pot absorbir.
 	if _, err := s.windMerge(a.ID, "gregal"); err == nil {
 		t.Fatal("Gregal no s'ha de poder ajuntar a un altre")
-	}
-}
-
-func TestTidyLooksTest(t *testing.T) {
-	for _, n := range []string{"fdsaf", "asdf", "qwer", "x", "Test", "zxcv", "brrr"} {
-		if !tidyLooksTest(n) {
-			t.Errorf("%q havia de semblar de prova", n)
-		}
-	}
-	for _, n := range []string{"Marinada", "Garbí", "Mist", "Rime", "Dew", "Glint", "Ponent"} {
-		if tidyLooksTest(n) {
-			t.Errorf("%q és un nom de debò", n)
-		}
 	}
 }

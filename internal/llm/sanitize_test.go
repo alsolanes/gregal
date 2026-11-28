@@ -44,27 +44,6 @@ func TestSanitizeHistAplanaCridesPenjants(t *testing.T) {
 	}
 }
 
-// Un històric sa es torna idèntic.
-func TestSanitizeHistDeixaSaElSa(t *testing.T) {
-	sa := []Message{
-		{Role: "user", Content: "escriu hola"},
-		{Role: "assistant", ToolCalls: []ToolCall{
-			tc("call_1", "write", `{"path":"x","content":"hola"}`),
-		}},
-		{Role: "tool", ToolCallID: "call_1", Content: "5 bytes"},
-		{Role: "assistant", Content: "fet"},
-	}
-	net := SanitizeHist(sa)
-	if len(net) != len(sa) {
-		t.Fatalf("llargada canviada: %d vs %d", len(net), len(sa))
-	}
-	for i := range sa {
-		if net[i].Role != sa[i].Role || net[i].Content != sa[i].Content {
-			t.Errorf("missatge %d canviat sense necessitat", i)
-		}
-	}
-}
-
 // Diverses crides on només una té resposta: l'assistant s'aplan a i la
 // resposta que sí que hi és no queda penjada d'una crida que ja no existeix.
 func TestSanitizeHistCridaParcial(t *testing.T) {

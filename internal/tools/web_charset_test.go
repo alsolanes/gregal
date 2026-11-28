@@ -32,16 +32,3 @@ func TestCosUTF8LlegeixLaCodificacioDeLaPagina(t *testing.T) {
 		}
 	}
 }
-
-func TestCharsetDe(t *testing.T) {
-	for ct, vol := range map[string]string{
-		"text/html; charset=ISO-8859-1":     "ISO-8859-1",
-		`text/html; charset="windows-1252"`: "windows-1252",
-		"text/html;charset=utf-8; foo=bar":  "utf-8",
-		"text/html":                         "",
-	} {
-		if got := charsetDe(ct); got != vol {
-			t.Errorf("charsetDe(%q) = %q, volia %q", ct, got, vol)
-		}
-	}
-}

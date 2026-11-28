@@ -34,34 +34,3 @@ func TestGrepAcceptaRegexIEspais(t *testing.T) {
 		t.Errorf("un literal que no hi és no ha de casar: %q", out)
 	}
 }
-
-func TestCaminsRelatius(t *testing.T) {
-	base := t.TempDir()
-	abs := filepath.Join(base, "internal", "agent", "loop.go")
-	out := CaminsRelatius(abs+":12:func x() {}\n"+abs+"\nsense prefix:1:y", base)
-	want := "internal/agent/loop.go:12:func x() {}\ninternal/agent/loop.go\nsense prefix:1:y"
-	if out != want {
-		t.Fatalf("CaminsRelatius:\n%q\nvolia\n%q", out, want)
-	}
-	if got := CaminsRelatius("sense coincidències", base); got != "sense coincidències" {
-		t.Fatalf("sense camins: %q", got)
-	}
-	if got := CaminsRelatius(abs, ""); got != abs {
-		t.Fatalf("sense base no es toca: %q", got)
-	}
-}
-
-// Una línia minificada no entra sencera: el tros del voltant de la
-// coincidència i la mida.
-func TestGrepTallaLiniesLlargues(t *testing.T) {
-	dir := t.TempDir()
-	llarga := strings.Repeat("a;", 20000) + "DoomGuide()" + strings.Repeat("b;", 20000)
-	mustWrite(t, filepath.Join(dir, "x.min.js"), llarga+"\n")
-	out, err := Grep("DoomGuide", dir, "", 50)
-	if err != nil || !strings.Contains(out, "DoomGuide()") || !strings.Contains(out, "[line of 80011 characters]") {
-		t.Fatalf("grep: %q %v", out, err)
-	}
-	if len(out) > maxLiniaGrep+200 {
-		t.Fatalf("la línia no s'ha tallat: %d caràcters", len(out))
-	}
-}

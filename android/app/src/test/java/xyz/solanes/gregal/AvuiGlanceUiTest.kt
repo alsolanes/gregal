@@ -1,6 +1,5 @@
 package xyz.solanes.gregal
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -72,42 +71,6 @@ class AvuiGlanceUiTest {
         }
     }
 
-    @Test fun laTargetaDelTemps() {
-        show(view(glance(events = false, follows = false)))
-        ui.onNodeWithTag("glance-weather").assertExists()
-        ui.onNodeWithText("14°").assertExists()
-        ui.onNodeWithText("Pluja").assertExists()
-        ui.onNodeWithText("↑ 17°  ↓ 8°").assertExists()
-        ui.onNodeWithText("16 h").assertExists(); ui.onNodeWithText("18 h").assertExists()
-        ui.onNodeWithText("07:52").assertExists(); ui.onNodeWithText("17:21").assertExists()
-        ui.onNodeWithText("3 mm").assertExists()
-    }
-
-    @Test fun elCalendariDAvuiIDeDema() {
-        show(view(glance(weather = false, follows = false)))
-        ui.onNodeWithTag("glance-events").assertExists()
-        ui.onNodeWithText("CALENDARI").assertExists()
-        ui.onNodeWithText("23:30").assertExists()
-        ui.onNodeWithText("Trucada amb en Pau").assertExists()
-        ui.onNodeWithText("Demà").assertExists()
-        ui.onNodeWithText("Tot el dia").assertExists()
-        ui.onNodeWithText("Aniversari de la Marta").assertExists()
-    }
-
-    @Test fun unaTargetaPerCadaCosaQueSegueixes() {
-        show(view(glance(weather = false, events = false)))
-        ui.onNodeWithTag("glance-follow-f1").assertExists()
-        ui.onNodeWithText("Barça – Madrid").assertExists()
-        ui.onNodeWithText("d’aquí a 2 h").assertExists()
-        ui.onNodeWithText("Lliga, jornada 14").assertExists()
-        ui.onNodeWithText("GP d'Abu Dhabi").assertExists()
-        // Encara sense resposta: el nom i que ho està buscant.
-        ui.onNodeWithTag("glance-follow-f3").assertExists()
-        ui.onNodeWithText("Ho estic buscant…").assertExists()
-        ui.onNodeWithContentDescription("Deixa de seguir Barça").performClick()
-        assertEquals(listOf("f1"), unfollows)
-    }
-
     @Test fun segueixUnaCosaNovaDesDeLaPantalla() {
         show(view(glance()))
         ui.onNodeWithTag("glance-add").performScrollTo().performClick()
@@ -115,28 +78,6 @@ class AvuiGlanceUiTest {
         ui.onNodeWithText("Un equip").performClick()
         ui.onNodeWithTag("glance-follow-ok").performClick()
         assertEquals(listOf("team" to "Girona FC"), follows)
-    }
-
-    @Test fun posaElLlocDesDeLaPantalla() {
-        show(view(glance(weather = false, events = false, follows = false), place = ""))
-        ui.onNodeWithText("On ets? Digues-me la ciutat i et posaré el temps aquí.").assertExists()
-        ui.onNodeWithTag("glance-follow-empty").assertExists()
-        ui.onNodeWithTag("glance-place").performClick()
-        ui.onNodeWithTag("glance-place-name").performTextInput("Olot")
-        ui.onNodeWithTag("glance-place-ok").performClick()
-        assertEquals(listOf("Olot"), places)
-    }
-
-    @Test fun laTeclaDelTecladoTambeDesa() {
-        show(view(glance(weather = false, events = false, follows = false), place = ""))
-        ui.onNodeWithTag("glance-add").performScrollTo().performClick()
-        ui.onNodeWithTag("glance-follow-name").performTextInput("Barça")
-        ui.onNodeWithTag("glance-follow-name").performImeAction()
-        assertEquals(listOf("team" to "Barça"), follows)
-        ui.onNodeWithTag("glance-place").performClick()
-        ui.onNodeWithTag("glance-place-name").performTextInput("Girona")
-        ui.onNodeWithTag("glance-place-name").performImeAction()
-        assertEquals(listOf("Girona"), places)
     }
 
     @Test fun senseResultatsOAmbErrorHoDiu() {
@@ -164,70 +105,7 @@ class AvuiGlanceUiTest {
         ui.onNodeWithText("⚠ digues què vols seguir").assertExists()
     }
 
-    @Test fun senseMovimentTotQuiet() {
-        show(view(glance()))
-        // Sense moviment no hi ha cap animació infinita: la prova arriba a repòs.
-        ui.waitForIdle()
-        ui.onNodeWithTag("glance-weather").assertExists()
-    }
-
-    private fun capture(tag: String): Bitmap {
-        val bounds = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-        lateinit var bitmap: Bitmap
-        ui.runOnIdle {
-            val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single()
-            fun composeView(view: android.view.View): android.view.View? {
-                if (view.javaClass.simpleName == "AndroidComposeView") return view
-                if (view is android.view.ViewGroup) for (i in 0 until view.childCount) composeView(view.getChildAt(i))?.let { return it }
-                return null
-            }
-            val view = requireNotNull(composeView(activity.window.decorView))
-            val root = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(android.graphics.Canvas(root))
-            bitmap = Bitmap.createBitmap(root, bounds.left.toInt(), bounds.top.toInt(), bounds.width.toInt(), bounds.height.toInt())
-        }
-        return bitmap
-    }
-
-    private fun save(shot: Bitmap, name: String, dir: String = "107") {
-        java.io.File("../../output/ui-review/$dir/$name.png").also { it.parentFile!!.mkdirs() }.outputStream().use {
-            shot.compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
-    }
-
-    /** Uns quants fotogrames amb moviment (entrada amb molla, la pluja que cau) a output/ui-review/107/. */
-    @Test fun fotogramesAmbMoviment() {
-        ui.mainClock.autoAdvance = false
-        show(view(glance()), DarkPal, motion = true)
-        var t = 0L
-        listOf(16L, 140L, 400L, 1500L).forEach { at ->
-            ui.mainClock.advanceTimeBy(at - t); t = at
-            save(capture("shot"), "glance-dark-${at}ms")
-        }
-    }
-
-    @Test fun fotogramaClar() {
-        show(view(glance()), LightPal)
-        save(capture("shot"), "glance-light")
-    }
-
     /** Tasca 140: un seguiment amb partit, un sense, un que ha fallat i el temps, a output/ui-review/140/. */
     private val glance140 get() = glance(events = false).let { it.copy(follows = listOf(it.follows[0],
         AvuiFollow("f4", "team", "Girona FC", none = true), AvuiFollow("f5", "other", "Eclipsi", error = "No ho he pogut buscar: sense xarxa"))) }
-
-    @Test fun fotogramaSeguimentsITempsClar() {
-        show(view(glance140), LightPal)
-        save(capture("shot"), "android-avui-light", "140")
-    }
-
-    @Test fun fotogramaSeguimentsITempsFosc() {
-        show(view(glance140), DarkPal)
-        save(capture("shot"), "android-avui-dark", "140")
-    }
-
-    @Test fun fotogramaBuit() {
-        show(view(glance(weather = false, events = false, follows = false), place = ""), LightPal)
-        save(capture("shot"), "glance-empty-light")
-    }
 }

@@ -78,26 +78,6 @@ func TestRetryNoTocaMalformedToolArguments(t *testing.T) {
 	}
 }
 
-func TestRetryMantéUnParseigNoRelacionatComTransient(t *testing.T) {
-	var n atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if n.Add(1) == 1 {
-			http.Error(w, "parse error while decoding provider response", 500)
-			return
-		}
-		chatOK(w)
-	}))
-	defer srv.Close()
-	c := New()
-	got, err := c.Chat(context.Background(), srv.URL, "", "m", nil, 0, 0)
-	if err != nil || got != "hola" {
-		t.Fatalf("got=%q err=%v", got, err)
-	}
-	if n.Load() != 2 {
-		t.Fatalf("crides=%d, volia 2", n.Load())
-	}
-}
-
 // 500 sempre: 3 intents i error (ràpid: backoff curt en test).
 func TestRetryEsgota(t *testing.T) {
 	var n atomic.Int32

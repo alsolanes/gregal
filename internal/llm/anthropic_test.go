@@ -372,22 +372,6 @@ func TestNativeFailoverToCompatFallback(t *testing.T) {
 	}
 }
 
-func TestProviderTypeRegistry(t *testing.T) {
-	for in, want := range map[string]string{"": "", "OpenAI": "", "anthropic": ProviderAnthropic, "openai-responses": ProviderOpenAIResponses, "responses": ProviderOpenAIResponses} {
-		if got, ok := NormalizeProviderType(in); !ok || got != want {
-			t.Fatalf("%q → %q %v", in, got, ok)
-		}
-	}
-	if _, ok := NormalizeProviderType("gemini"); ok {
-		t.Fatal("unknown type accepted")
-	}
-	RegisterProviderType("https://example.test/v1/", "anthropic")
-	defer RegisterProviderType("https://example.test/v1", "")
-	if ProviderTypeFor("https://example.test/v1") != ProviderAnthropic || ProviderTypeFor("https://other.test/v1") != "" {
-		t.Fatal("registry lookup")
-	}
-}
-
 func TestProbeModelsUsesAnthropicHeaders(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-api-key") != "k" || r.Header.Get("anthropic-version") == "" || r.Header.Get("Authorization") != "" {

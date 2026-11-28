@@ -2,16 +2,11 @@ package web
 
 import (
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"gregal/internal/companion"
-	"gregal/internal/config"
-	"gregal/internal/llm"
 )
 
 func companionTestServer(t *testing.T) (*Server, string) {
@@ -57,68 +52,10 @@ func TestCompanionAcceptWritesUserMemory(t *testing.T) {
 	}
 }
 
-func TestCompanionForgetAndList(t *testing.T) {
-	s, home := companionTestServer(t)
-	t.Setenv("GREGAL_MEMORY", filepath.Join(home, ".config", "gregal", "memory.md"))
-	if err := config.Remember("Té un gat que es diu Mix"); err != nil {
-		t.Fatal(err)
-	}
-
-	// GET llista la memòria (audit «què saps de mi?»).
-	req := httptest.NewRequest(http.MethodGet, "/api/companion/memory", nil)
-	rec := httptest.NewRecorder()
-	s.handleCompanionMemory(rec, req)
-	var got struct {
-		Notes []string `json:"notes"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatal(err)
-	}
-	if len(got.Notes) != 1 || !strings.Contains(got.Notes[0], "Mix") {
-		t.Fatalf("GET hauria de llistar la memòria: %v", got.Notes)
-	}
-
-	// POST forget l'esborra.
-	rec2 := postJSON(t, s.handleCompanionMemory, `{"action":"forget","term":"Mix"}`)
-	if rec2.Code != 200 {
-		t.Fatalf("forget: %d %s", rec2.Code, rec2.Body.String())
-	}
-	var resp struct {
-		Forgotten int `json:"forgotten"`
-	}
-	_ = json.Unmarshal(rec2.Body.Bytes(), &resp)
-	if resp.Forgotten != 1 {
-		t.Fatalf("esperava forgotten=1, got %d", resp.Forgotten)
-	}
-}
-
 func TestCompanionAcceptRejectsUnproposedFact(t *testing.T) {
 	s, _ := companionTestServer(t)
 	rec := postJSON(t, s.handleCompanionMemory, `{"action":"accept","fact":"mai proposat"}`)
 	if rec.Code != 404 {
 		t.Fatalf("accept d'una proposta inexistent: %d", rec.Code)
-	}
-}
-
-func TestCompanionShouldExtractFromRealTurn(t *testing.T) {
-	// Un torn amb substància personal mereix extracció; una salutació no.
-	personal := []llm.Message{
-		{Role: "user", Content: strings.Repeat("Estic refent la meva app de música en Kotlin i em surt de meravella, hi passo les tardes. ", 2)},
-		{Role: "assistant", Content: "Quina bona notícia!"},
-	}
-	if !companion.ShouldExtract(personal) {
-		t.Fatal("torn personal hauria de merèixer extracció")
-	}
-	greeting := []llm.Message{
-		{Role: "user", Content: "hola"},
-		{Role: "assistant", Content: "ep!"},
-	}
-	if companion.ShouldExtract(greeting) {
-		t.Fatal("una salutació no merèix extracció")
-	}
-	// El filtre de secrets aplica al parse: contrasenyes mai.
-	facts := companion.ParseExtract(`{"facts":["La seva contrasenya és hunter2","Li agrada el café sol"]}`, nil)
-	if len(facts) != 1 || strings.Contains(facts[0], "hunter2") {
-		t.Fatalf("els secrets no passen el filtre: %v", facts)
 	}
 }

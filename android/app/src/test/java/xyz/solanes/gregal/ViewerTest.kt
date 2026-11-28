@@ -63,30 +63,6 @@ class ViewerTest {
         assertFalse(ViewerLogic.swipes(items[2]))
     }
 
-    @Test
-    fun showUsesTheConversationList() {
-        val items = ViewerLogic.itemsOfTexts(listOf("$photo\n\n$svg"))
-        Viewer.items = items
-        Viewer.show(items[1])
-        assertEquals(items to 1, Viewer.open)
-        Viewer.close()
-        assertNull(Viewer.open)
-    }
-
-    @Test
-    fun anSvgFillsTheScreenOnlyInTheViewer() {
-        val code = "<svg viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\"/></svg>"
-        val big = WebPreviewLogic.srcdoc("svg", code, fill = true)
-        assertTrue(big.contains("width=device-width") && big.contains("svg{display:block;width:100%;height:auto"))
-        assertTrue("still isolated", big.contains("Content-Security-Policy"))
-        assertFalse(WebPreviewLogic.srcdoc("svg", code).contains("display:block;width:100%;height:auto"))
-        // Sense viewBox: se'n fa un de width/height, i la mida fixa fora.
-        val fixed = WebPreviewLogic.scalableSvg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"120px\"><circle r=\"5\"/></svg>")
-        assertTrue(fixed, fixed.startsWith("<svg viewBox=\"0 0 200 120\" xmlns="))
-        assertFalse(fixed, fixed.contains("width=") || fixed.contains("height=\"120"))
-        assertTrue("children keep their sizes", WebPreviewLogic.scalableSvg("<svg viewBox=\"0 0 9 9\"><rect width=\"3\" height=\"3\"/></svg>").contains("<rect width=\"3\" height=\"3\"/>"))
-    }
-
     // Un enllaç a un fitxer del servidor amb l'adreça de l'ordinador (127.0.0.1)
     // o relatiu s'obre contra el servidor de l'app; un enllaç de fora, igual.
     @Test

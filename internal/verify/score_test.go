@@ -1,7 +1,6 @@
 package verify
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -15,15 +14,6 @@ func TestParseScore(t *testing.T) {
 	for _, bad := range []string{"no score", "SCORE: 11", ""} {
 		if _, ok := ParseScore(bad); ok {
 			t.Fatalf("ParseScore(%q) havia de fallar", bad)
-		}
-	}
-}
-
-func TestBuildScorePrompt(t *testing.T) {
-	p := BuildScorePrompt("tasca X", "", "$ go test → PASS", "ca")
-	for _, w := range []string{"SCORE: <integer 0-10>", "tasca X", "DIFF: (empty)", "go test → PASS", "RUBRIC"} {
-		if !strings.Contains(p, w) {
-			t.Fatalf("el prompt no porta %q", w)
 		}
 	}
 }

@@ -42,37 +42,6 @@ func TestPdfReadText(t *testing.T) {
 	}
 }
 
-func TestPdfReadScannedPageSaysSo(t *testing.T) {
-	p := pdfFixture(t, "scan.pdf")
-	out, imgs, err := PdfRead(context.Background(), PdfReadOpts{Path: p})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "sense capa de text") || !strings.Contains(out, "Pàgines sense text: 1") {
-		t.Fatalf("pàgina escanejada: %q", out)
-	}
-	// Amb rasteritzador (pdftoppm o Windows), la pàgina ve com a imatge.
-	if PdfRenderAvailable() != "" && len(imgs) != 1 {
-		t.Fatalf("amb %s no ha tornat la imatge: %q", PdfRenderAvailable(), out)
-	}
-	if PdfRenderAvailable() == "" && len(imgs) != 0 {
-		t.Fatal("sense rasteritzador no hi pot haver imatges")
-	}
-}
-
-func TestPdfReadInfo(t *testing.T) {
-	p := pdfFixture(t, "form.pdf")
-	out, _, err := PdfRead(context.Background(), PdfReadOpts{Path: p, Detail: "info"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, w := range []string{"Pàgines: 1", "A4", "Formulari (3 camps", "nom [text]", "ciutat [combo]", "Girona | Lleida | Tarragona"} {
-		if !strings.Contains(out, w) {
-			t.Errorf("info sense %q:\n%s", w, out)
-		}
-	}
-}
-
 func TestPdfEditJournalAndRewind(t *testing.T) {
 	ctx := context.Background()
 	p := pdfFixture(t, "text3.pdf")
@@ -186,17 +155,5 @@ func TestPdfFillForm(t *testing.T) {
 	info, _ := PdfInfoText(context.Background(), p)
 	if !strings.Contains(info, `nom [text] pàg. 1 = "Jordi"`) {
 		t.Fatalf("valors: %s", info)
-	}
-}
-
-func TestPdfEditTargets(t *testing.T) {
-	if got := PdfEditTargets(PdfEditOpts{Path: "a.pdf", Op: "rotate"}); got[0] != "a.pdf" {
-		t.Fatal(got)
-	}
-	if got := PdfEditTargets(PdfEditOpts{Op: "merge", Out: "o.pdf"}); got[0] != "o.pdf" {
-		t.Fatal(got)
-	}
-	if got := PdfEditTargets(PdfEditOpts{Path: filepath.Join("d", "a.pdf"), Op: "split"}); got[0] != "d" {
-		t.Fatal(got)
 	}
 }

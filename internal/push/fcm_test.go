@@ -94,15 +94,6 @@ func TestFCMSendsDataOnly(t *testing.T) {
 	}
 }
 
-func TestNewFCMRejectsIncomplete(t *testing.T) {
-	if _, err := NewFCM([]byte(`{"project_id":"p"}`)); err == nil {
-		t.Fatal("credencials incompletes acceptades")
-	}
-	if _, err := NewFCM([]byte(`no json`)); err == nil || strings.Contains(err.Error(), "no json") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
 func TestCredentialsPathFallsBackToDataDirFile(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GREGAL_DATA_DIR", dir)

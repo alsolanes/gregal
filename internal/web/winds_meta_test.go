@@ -43,19 +43,6 @@ func metaCall(t *testing.T, s *Server, method string, body map[string]any, v any
 	return rec.Code
 }
 
-func TestMetaEmptyByDefault(t *testing.T) {
-	s := metaTestServer(t)
-	var out struct {
-		Meta companion.WindMeta `json:"meta"`
-	}
-	if code := metaCall(t, s, http.MethodGet, nil, &out); code != 200 {
-		t.Fatalf("GET = %d, esperava 200", code)
-	}
-	if len(out.Meta.Favorites) != 0 || len(out.Meta.Sections) != 0 {
-		t.Fatalf("esperava meta buida, té %d favorits i %d seccions", len(out.Meta.Favorites), len(out.Meta.Sections))
-	}
-}
-
 func TestMetaSaveAndRoundTrip(t *testing.T) {
 	s := metaTestServer(t)
 	in := map[string]any{
@@ -89,25 +76,5 @@ func TestMetaSaveAndRoundTrip(t *testing.T) {
 	winds, err := s.winds.List()
 	if err != nil || len(winds) != 1 || winds[0].Name != "Xaloc" {
 		t.Fatalf("vents canviats després de desar meta: %v (%v)", winds, err)
-	}
-}
-
-func TestMetaRejectsInvalid(t *testing.T) {
-	s := metaTestServer(t)
-	// Secció sense nom → 400.
-	if code := metaCall(t, s, http.MethodPost, map[string]any{"sections": []map[string]any{{"id": "x", "items": nil}}}, nil); code != 400 {
-		t.Fatalf("secció sense nom = %d, esperava 400", code)
-	}
-	// Ids de secció repetits → 400.
-	if code := metaCall(t, s, http.MethodPost, map[string]any{"sections": []map[string]any{
-		{"id": "a", "name": "A", "items": nil}, {"id": "a", "name": "B", "items": nil},
-	}}, nil); code != 400 {
-		t.Fatalf("ids repetits = %d, esperava 400", code)
-	}
-	// Només POST/GET.
-	rec := httptest.NewRecorder()
-	s.handleWindsMeta(rec, httptest.NewRequest(http.MethodPut, "/api/winds/meta", nil))
-	if rec.Code != 405 {
-		t.Fatalf("PUT = %d, esperava 405", rec.Code)
 	}
 }

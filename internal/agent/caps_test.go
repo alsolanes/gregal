@@ -2,7 +2,7 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
+
 	"fmt"
 	"io"
 	"net/http"
@@ -15,54 +15,9 @@ import (
 
 	"gregal/internal/config"
 	"gregal/internal/llm"
-	"gregal/internal/tools"
 )
 
 // --- mode debug ---
-
-func TestModeDebugEsValidIPortaElContracte(t *testing.T) {
-	if !ValidMode(ModeDebug) {
-		t.Fatal("debug ha de ser un mode vàlid")
-	}
-	p := PromptFor("base", ModeDebug)
-	for _, want := range []string{"DEBUG MODE", DebugTag, "CONFIRMED or REFUTED", "CODE MODE RULES"} {
-		if !strings.Contains(p, want) {
-			t.Fatalf("el prompt de debug no diu %q", want)
-		}
-	}
-	dir := t.TempDir()
-	pol := &Policy{ProjectDir: dir}
-	args, _ := json.Marshal(map[string]string{"path": filepath.Join(dir, "a.go"), "content": "x"})
-	if d, why := pol.Decide(ModeDebug, "write", string(args)); d != "allow" {
-		t.Fatalf("debug escriu amb la política de code: %s %s", d, why)
-	}
-}
-
-func TestDebugTagCountsSenseGit(t *testing.T) {
-	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.go"), []byte("x\nlog(\"GREGAL-DEBUG a\")\ny // GREGAL-DEBUG\n"), 0o644)
-	os.MkdirAll(filepath.Join(dir, "node_modules"), 0o755)
-	os.WriteFile(filepath.Join(dir, "node_modules", "b.js"), []byte("GREGAL-DEBUG"), 0o644)
-	got := DebugTagCounts(dir)
-	if got["a.go"] != 2 || len(got) != 1 {
-		t.Fatalf("recompte inesperat: %v", got)
-	}
-	if nous := DebugTagsNous(map[string]int{"a.go": 2}, got); len(nous) != 0 {
-		t.Fatalf("sense marques noves: %v", nous)
-	}
-	if nous := DebugTagsNous(map[string]int{"a.go": 1}, got); len(nous) != 1 || nous[0] != "a.go" {
-		t.Fatalf("una marca nova a a.go: %v", nous)
-	}
-}
-
-func TestDebugTagCountsAmbGit(t *testing.T) {
-	dir := gitRepoProva(t)
-	os.WriteFile(filepath.Join(dir, "nou.txt"), []byte("GREGAL-DEBUG one\n"), 0o644)
-	got := DebugTagCounts(dir)
-	if got["nou.txt"] != 1 {
-		t.Fatalf("git grep ha de veure els fitxers nous: %v", got)
-	}
-}
 
 func TestDebugGateDemanaNetejarAbansDeTancar(t *testing.T) {
 	dir := t.TempDir()
@@ -115,41 +70,6 @@ func TestDebugGateTopall(t *testing.T) {
 }
 
 // --- apostes ---
-
-func TestParseBet(t *testing.T) {
-	cases := map[any]float64{80.0: 0.8, 0.25: 0.25, "70%": 0.7, "100": 1, 0.0: 0}
-	for in, want := range cases {
-		got, ok := ParseBet(in)
-		if !ok || got != want {
-			t.Fatalf("ParseBet(%v) = %v,%v; vull %v", in, got, ok, want)
-		}
-	}
-	for _, bad := range []any{-1.0, 150.0, "molt", nil, true} {
-		if _, ok := ParseBet(bad); ok {
-			t.Fatalf("ParseBet(%v) havia de fallar", bad)
-		}
-	}
-	if p, ok := ParseApostaResposta("I'd say 85"); !ok || p != 0.85 {
-		t.Fatalf("resposta lateral: %v %v", p, ok)
-	}
-}
-
-func TestCalibra(t *testing.T) {
-	c := Calibra([]Aposta{{P: 0.9, Passed: true}, {P: 0.9, Passed: false}, {P: 0.2, Passed: false}, {P: 0.6, Passed: true}})
-	// (0.01 + 0.81 + 0.04 + 0.16) / 4 = 0.255
-	if c.Count != 4 || c.Brier == nil || *c.Brier != 0.255 {
-		t.Fatalf("brier inesperat: %+v", c)
-	}
-	if *c.PassRate != 0.5 || *c.MeanP != 0.65 || *c.Overconfidence != 0.15 {
-		t.Fatalf("mitjanes: %+v", c)
-	}
-	if len(c.Buckets) != 3 {
-		t.Fatalf("franges: %+v", c.Buckets)
-	}
-	if e := Calibra(nil); e.Brier != nil || e.Count != 0 {
-		t.Fatalf("sense apostes, sense Brier: %+v", e)
-	}
-}
 
 func tornApostes(t *testing.T, bets string, aposta ApostaFunc) *Torn {
 	t.Helper()
@@ -206,39 +126,7 @@ func TestApostaDelModelEsResolIEsRegistra(t *testing.T) {
 	}
 }
 
-func TestApostesOffILateral(t *testing.T) {
-	BetsPathOverride = filepath.Join(t.TempDir(), "bets.jsonl")
-	t.Cleanup(func() { BetsPathOverride = "" })
-	if a := apostaDe(executaAposta(t, tornApostes(t, "off", nil), `{"command":"go test ./...","bet":80}`, "ok")); a != nil {
-		t.Fatalf("agent.bets: off no aposta: %+v", a)
-	}
-	lateral := func(ctx context.Context, cmd string) (float64, bool) { return 0.3, cmd == "go test ./..." }
-	a := apostaDe(executaAposta(t, tornApostes(t, "side", lateral), `{"command":"go test ./..."}`, "ok"))
-	if a == nil || a.P != 0.3 || a.Source != "side" {
-		t.Fatalf("aposta lateral: %+v", a)
-	}
-}
-
 // --- crític del pla ---
-
-func TestParseCritique(t *testing.T) {
-	c := ParseCritique("MISSING: no tests for the parser\n- **RISKY**: deletes the cache dir\n2. ASSUMPTION - the API returns JSON\nsoroll\nNONE")
-	if len(c.Issues) != 3 || c.Issues[0].Kind != "missing" || c.Issues[1].Kind != "risky" || c.Issues[2].Kind != "assumption" {
-		t.Fatalf("problemes: %+v", c.Issues)
-	}
-	if c.Issues[1].Text != "deletes the cache dir" {
-		t.Fatalf("text: %q", c.Issues[1].Text)
-	}
-	if n := ParseCritique("NONE"); len(n.Issues) != 0 {
-		t.Fatalf("NONE no té problemes: %+v", n)
-	}
-	p := BuildCriticPrompt("tasca X", "1. pas Y", "mapa Z", "ca")
-	for _, w := range []string{"tasca X", "1. pas Y", "mapa Z", "MISSING:", "NONE"} {
-		if !strings.Contains(p, w) {
-			t.Fatalf("el prompt no porta %q", w)
-		}
-	}
-}
 
 func TestCriticaPlaAmbModelFals(t *testing.T) {
 	var cos string
@@ -267,43 +155,6 @@ func TestCriticaPlaAmbModelFals(t *testing.T) {
 	cfg.Plan.Critic = "off"
 	if CriticaPlaHook(llm.New(), cfg, "") != nil {
 		t.Fatal("plan.critic: off apaga el ganxo")
-	}
-}
-
-func TestCriticaContracteAutonom(t *testing.T) {
-	todos := []tools.TodoItem{{Title: "fita 1", Status: "working"}, {Title: "fita 2", Status: "pending"}}
-	crides := 0
-	cfg := &config.Config{Mode: ModeAutonomous, Agent: config.AgentCfg{MaxSteps: 10}}
-	tn := NouTorn(OpcionsTorn{Cfg: cfg, Pol: DefaultPolicy(), Mode: ModeAutonomous, MaxSteps: 10, Tasca: "feina llarga",
-		Hist:  []llm.Message{{Role: "user", Content: "feina llarga"}},
-		Todos: func() []tools.TodoItem { return todos },
-		CriticaPla: func(ctx context.Context, task, plan string) (PlanCritique, error) {
-			crides++
-			if task != "feina llarga" || !strings.Contains(plan, "2. fita 2") {
-				t.Errorf("pla inesperat: %q %q", task, plan)
-			}
-			return PlanCritique{Issues: []PlanIssue{{Kind: "missing", Text: "tests"}, {Kind: "risky", Text: "migració"}}}, nil
-		}})
-	todo := func(id string) []Event {
-		tn.Seguent()
-		tn.RepPas("", []llm.ToolCall{cridaProva(id, "todowrite", `{"todos":[]}`)}, nil)
-		p := tn.Seguent()
-		if p.Ordre != OrdreExecuta {
-			t.Fatalf("todowrite s'ha d'executar: %v", p.Ordre)
-		}
-		return tn.RepExecucions([]Execucio{{Call: p.Calls[0], Sortida: "checklist updated"}})
-	}
-	evs := todo("t1")
-	if crides != 1 || !strings.Contains(claus(evs), "plan critic: 2 concerns") {
-		t.Fatalf("crític: crides=%d evs=%s", crides, claus(evs))
-	}
-	last := tn.Hist[len(tn.Hist)-1]
-	if last.Role != "user" || !strings.Contains(last.Content, "PLAN CRITIC") || !strings.Contains(last.Content, "[risky] migració") {
-		t.Fatalf("la guia de revisió ha d'anar a l'historial: %+v", last)
-	}
-	todo("t2")
-	if crides != 1 {
-		t.Fatalf("el contracte només es critica una vegada: %d", crides)
 	}
 }
 

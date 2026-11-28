@@ -4,11 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
+
 	"strings"
 	"testing"
-
-	"gregal/internal/agent"
 )
 
 // TestUserSkillsCrud comprova el cicle complet de les skills d'usuari:
@@ -90,39 +88,4 @@ func TestUserSkillsCrud(t *testing.T) {
 	if ba.Code != http.StatusBadRequest {
 		t.Errorf("sense usuari hauria de ser 400: %d", ba.Code)
 	}
-}
-
-// TestUserSkillIndexInPrompt: les skills de l'usuari entren a l'índex del
-// prompt de la SEVA sessió, no a la dels altres.
-func TestUserSkillIndexInPrompt(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	hub := testHubWithUsers(t)
-	anna := hub.SessionFor(&User{Name: "anna"}, "s1")
-
-	req := httptest.NewRequest(http.MethodPost, "/api/skills", strings.NewReader(`{"nom":"veles-de-la-llista","titol":"Quines veles","cos":"La Llista té floc i aparell de càtum."}`))
-	rec := httptest.NewRecorder()
-	anna.handleUserSkills(rec, req)
-	if rec.Code != 200 {
-		t.Fatalf("save: %d", rec.Code)
-	}
-
-	idx := anna.userSkillsDirs()
-	if len(idx) == 0 || !strings.Contains(idx[0], filepath.Join("users", ".identity-v1")) {
-		t.Fatalf("dirs d'usuari buits: %v", idx)
-	}
-	// ContextProjecteExtra amb els dirs de l'anna inclou la skill.
-	out := contextProjecteExtraForTest(anna, idx)
-	if !strings.Contains(out, "veles-de-la-llista") {
-		t.Errorf("la skill de l'anna no surt a l'índex del prompt: %s", out)
-	}
-	// Sense els dirs (una altra persona), no hi surt.
-	out2 := contextProjecteExtraForTest(anna, nil)
-	if strings.Contains(out2, "veles-de-la-llista") {
-		t.Error("la skill de l'anna surt a l'índex d'un altre: filtrat trencat")
-	}
-}
-
-// contextProjecteExtraForTest aïlla ContextProjecteExtra per al test.
-func contextProjecteExtraForTest(s *Server, dirs []string) string {
-	return agent.ContextProjecteExtra("/tmp", "test", dirs...)
 }

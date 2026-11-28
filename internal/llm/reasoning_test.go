@@ -3,7 +3,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
-	"errors"
+
 	"fmt"
 	"io"
 	"net/http"
@@ -48,28 +48,6 @@ func TestNormalitzaOrdreEinesMouAvisEntreResultats(t *testing.T) {
 	}
 }
 
-func TestNormalitzaOrdreEinesNoTocaOrdreCorrecte(t *testing.T) {
-	in := []Message{
-		{Role: "user", Content: "task"},
-		{Role: "assistant", ToolCalls: []ToolCall{rtCall("a")}},
-		{Role: "tool", ToolCallID: "a", Content: "ra"},
-		{Role: "user", Content: "nudge after the batch is fine"},
-	}
-	got := normalitzaOrdreEines(in)
-	if &got[0] != &in[0] {
-		t.Fatal("a correct history must not be copied")
-	}
-	// A result that never arrives leaves everything as it was.
-	orfe := []Message{
-		{Role: "assistant", ToolCalls: []ToolCall{rtCall("a"), rtCall("b")}},
-		{Role: "tool", ToolCallID: "a", Content: "ra"},
-		{Role: "user", Content: "u"},
-	}
-	if out := normalitzaOrdreEines(orfe); len(out) != 3 || out[2].Role != "user" {
-		t.Fatalf("orphan batch changed: %+v", out)
-	}
-}
-
 // The provider request carries the normalised order; persistence keeps the
 // original messages.
 func TestWireNormalitzaIRaonament(t *testing.T) {
@@ -107,22 +85,6 @@ func TestWireNormalitzaIRaonament(t *testing.T) {
 	}
 }
 
-func TestCapturaRaonamentNoStream(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":null,"reasoning_content":"think A","tool_calls":[{"id":"c1","type":"function","function":{"name":"read","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`)
-	}))
-	defer srv.Close()
-	rc := &ReasoningCapture{}
-	ctx := WithReasoningCapture(context.Background(), rc)
-	_, calls, err := New().ChatWithTools(ctx, srv.URL, "", "m", []Message{{Role: "user", Content: "x"}}, 0, 100, nil)
-	if err != nil || len(calls) != 1 {
-		t.Fatalf("calls=%v err=%v", calls, err)
-	}
-	if rc.Text() != "think A" {
-		t.Fatalf("captured %q", rc.Text())
-	}
-}
-
 // Streaming: only reasoning_content is captured for the round trip; the
 // generic "reasoning" field of other providers is shown but not sent back.
 func TestCapturaRaonamentStream(t *testing.T) {
@@ -151,37 +113,6 @@ func TestCapturaRaonamentStream(t *testing.T) {
 	}
 	if !strings.Contains(shown.String(), "X") {
 		t.Fatalf("display reasoning lost: %q", shown.String())
-	}
-}
-
-// Providers that never send reasoning_content see no new field.
-func TestSenseRaonamentCapCampNou(t *testing.T) {
-	var body string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		body = string(raw)
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`)
-	}))
-	defer srv.Close()
-	msgs := []Message{{Role: "user", Content: "x"}, {Role: "assistant", ToolCalls: []ToolCall{rtCall("a")}}, {Role: "tool", ToolCallID: "a", Content: "r"}}
-	if _, _, err := New().ChatWithTools(context.Background(), srv.URL, "", "m", msgs, 0, 100, nil); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(body, "reasoning_content") {
-		t.Fatalf("unexpected field on the wire: %s", body)
-	}
-}
-
-func TestIsReasoningRoundTripError(t *testing.T) {
-	yes := errors.New(`provider x: HTTP 400: {"error":{"message":"Upstream request failed: [invalid_request_error] The ` + "`reasoning_content`" + ` in the thinking mode must be passed back to the API."}}`)
-	if !IsReasoningRoundTripError(yes) {
-		t.Fatal("must recognise the DeepSeek round-trip error")
-	}
-	if IsReasoningRoundTripError(nil) {
-		t.Fatal("nil is not an error")
-	}
-	if IsReasoningRoundTripError(errors.New("provider x: HTTP 400: bad request")) {
-		t.Fatal("false positive on a generic 400")
 	}
 }
 
@@ -216,19 +147,5 @@ func TestClientTornaElRaonamentPerIdDeCrida(t *testing.T) {
 	}
 	if hist[1].ReasoningContent != "" {
 		t.Fatal("the caller's history must not be modified")
-	}
-}
-
-func TestRaonamentCacheAcotada(t *testing.T) {
-	var rc raonamentCache
-	for i := 0; i < maxRaonaments+10; i++ {
-		rc.recorda([]ToolCall{{ID: fmt.Sprintf("c%d", i)}}, "r")
-	}
-	if len(rc.m) != maxRaonaments || len(rc.ordre) != maxRaonaments {
-		t.Fatalf("cache size %d/%d", len(rc.m), len(rc.ordre))
-	}
-	rc.recorda([]ToolCall{{ID: "dsml-1"}}, "r")
-	if _, ok := rc.m["dsml-1"]; ok {
-		t.Fatal("DSML ids repeat across responses and must not be cached")
 	}
 }

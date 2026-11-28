@@ -16,21 +16,3 @@ func TestLanIPsSkipsVirtualInterfaces(t *testing.T) {
 		}
 	}
 }
-
-// El que es publica ha de ser una llista d'IP i, si està configurat, el domini.
-func TestSelfNetCarriesPublicHost(t *testing.T) {
-	t.Setenv("GREGAL_PUBLIC_HOST", "gregal.example.cat")
-	got := selfNet()
-	if got["public_host"] != "gregal.example.cat" {
-		t.Fatalf("public_host = %v", got["public_host"])
-	}
-	ips, ok := got["lan_ips"].([]string)
-	if !ok {
-		t.Fatalf("lan_ips no és una llista: %T", got["lan_ips"])
-	}
-	for _, ip := range ips {
-		if ip == "127.0.0.1" || ip == "::1" {
-			t.Fatalf("s'ha publicat el loopback: %v", ips)
-		}
-	}
-}

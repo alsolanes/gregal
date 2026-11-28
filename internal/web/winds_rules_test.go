@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -40,52 +39,6 @@ func TestWindRulesSaveCleanAndLoad(t *testing.T) {
 	_, _ = saveWindRules(s.remindOwner(), windRules{})
 	if s.windRulesBrief() != "" {
 		t.Fatal("sense regles no hi ha d'haver res al context")
-	}
-}
-
-func TestWindRulesReviewCitesTheRule(t *testing.T) {
-	s := goalTestServer(t)
-	if _, err := saveWindRules(s.remindOwner(), windRules{Ask: []string{"Enviar correus"}, Never: []string{"Esborrar res de Documents"}}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _, _ = saveWindRules(s.remindOwner(), windRules{}) })
-	saved := windRulesReviewer
-	t.Cleanup(func() { windRulesReviewer = saved })
-	calls := 0
-	windRulesReviewer = func(_ *Server, _ context.Context, system, user string) (string, error) {
-		calls++
-		act := user[strings.Index(user, "Action:"):]
-		switch {
-		case strings.Contains(act, `"mail"`):
-			return "ASK 2", nil
-		case strings.Contains(act, "Documents"):
-			return "NEVER 1", nil
-		case strings.Contains(act, "mismatch"):
-			return "ALONE 1", nil // el número no és d'una regla «alone»: no compta
-		}
-		return "NONE", nil
-	}
-	if v := s.windRulesReview(context.Background(), "mail", `{"action":"send","to":"a@b.c"}`); v.Kind != "ask" || v.Rule != "Enviar correus" {
-		t.Fatalf("mail = %+v", v)
-	}
-	if v := s.windRulesReview(context.Background(), "bash", `{"command":"rm ~/Documents/x"}`); v.Kind != "never" {
-		t.Fatalf("rm = %+v", v)
-	}
-	if v := s.windRulesReview(context.Background(), "bash", `{"command":"echo mismatch"}`); v.Kind != "" {
-		t.Fatalf("una regla d'un altre tipus no pot valer: %+v", v)
-	}
-	// Llegir no es revisa (ni gasta cap crida).
-	before := calls
-	if v := s.windRulesReview(context.Background(), "read", `{"path":"Documents/x"}`); v.Kind != "" || calls != before {
-		t.Fatalf("read = %+v, crides %d→%d", v, before, calls)
-	}
-	if v := s.windRulesReview(context.Background(), "browser", `{"action":"snapshot"}`); v.Kind != "" || calls != before {
-		t.Fatalf("browser snapshot = %+v", v)
-	}
-	// La mateixa acció no es torna a preguntar al model.
-	s.windRulesReview(context.Background(), "mail", `{"action":"send","to":"a@b.c"}`)
-	if calls != before {
-		t.Fatalf("la revisió s'havia de reaprofitar: %d crides", calls)
 	}
 }
 

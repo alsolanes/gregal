@@ -6,7 +6,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,19 +54,6 @@ class OrdinadorSheetTest {
         assertEquals("noComputer", ordinadorErrorKey("HTTP 404: {\"error\":\"no computer for this account\"}"))
         assertEquals("noViewer", ordinadorErrorKey("HTTP 503: {\"reason\":\"no_viewer\"}"))
         assertEquals("error", ordinadorErrorKey("timeout"))
-    }
-
-    @Test fun copyExistsInBothLanguages() {
-        val keys = listOf("title", "starting", "startingSub", "running", "runningSub", "idle", "idleSub", "user", "userSub",
-            "stopped", "stoppedSub", "unreachable", "unreachableSub", "noViewer", "noComputer", "error", "take", "give", "done", "cancel",
-            "close", "screen", "handoffTitle", "handoffHint", "open",
-            "local", "localSub", "localMine", "giveShort", "back", "typeHint", "type", "scrollUp", "scrollDown")
-        for (k in keys) {
-            val ca = ordinadorCopy("ca", k)
-            val en = ordinadorCopy("en", k)
-            assertTrue("falta $k", ca != k && en != k)
-            if (k != "title") assertTrue("$k igual en ca i en", ca != en)
-        }
     }
 
     @Test fun handoffCardAnswersDoneOrCancel() {

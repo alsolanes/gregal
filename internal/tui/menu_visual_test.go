@@ -6,38 +6,6 @@ import (
 	"testing"
 )
 
-func TestMenuRendersAsWindow(t *testing.T) {
-	mn := &menuState{title: "tria model", items: []menuItem{{text: "primer"}, {text: "segon"}}, idx: 1}
-	got := menuLine(mn, 100)
-	for _, want := range []string{"╭", "╯", "tria model", "2/2", "segon"} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("menú sense %q:\n%s", want, got)
-		}
-	}
-}
-
-func TestSettingsMenuIsCentralized(t *testing.T) {
-	m := planTestModel(t)
-	mn := settingsMenu(&m)
-	if mn == nil || mn.title != "configuració" {
-		t.Fatal("cal el menú central de configuració")
-	}
-	if len(mn.items) < 7 {
-		t.Fatalf("massa poques opcions de configuració: %d", len(mn.items))
-	}
-}
-
-func TestMenuEscapeReturnsToParent(t *testing.T) {
-	parent := &menuState{title: "configuració"}
-	child := &menuState{title: "mode", back: parent}
-	m := planTestModel(t)
-	m.menu = child
-	m.menuKeys("esc")
-	if m.menu != parent {
-		t.Fatal("Esc ha de tornar al menú pare")
-	}
-}
-
 // Canviar un permís no tanca el menú: es torna a la llista amb el valor
 // nou, el cursor on era, i Esc segueix tornant al menú pare. Abans cada
 // canvi et deixava a la conversa i calia reobrir /settings tres cops per

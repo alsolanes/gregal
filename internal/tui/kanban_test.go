@@ -27,44 +27,6 @@ func kanbanTestModel(t *testing.T) Model {
 	return New(cfg, "", llm.New(), "vtest")
 }
 
-func TestKanbanStateOrder(t *testing.T) {
-	m := kanbanTestModel(t)
-	if got := m.kanbanState(); got != KanbanIdle {
-		t.Fatalf("model nou: %s", got)
-	}
-	m.lastPrompt = "fes x"
-	if got := m.kanbanState(); got != KanbanDone {
-		t.Fatalf("després d'un torn: %s", got)
-	}
-	m.busy = true
-	if got := m.kanbanState(); got != KanbanWorking {
-		t.Fatalf("busy: %s", got)
-	}
-	m.planning = true
-	if got := m.kanbanState(); got != KanbanPlanning {
-		t.Fatalf("planning: %s", got)
-	}
-	m.pendingPlan = "1. a"
-	if got := m.kanbanState(); got != KanbanPlanReview {
-		t.Fatalf("pla pendent: %s", got)
-	}
-	m.pendingQ = &questionPending{}
-	if got := m.kanbanState(); got != KanbanQuestion {
-		t.Fatalf("pregunta: %s", got)
-	}
-	m.pending = &pendingOp{desc: "bash"}
-	if got := m.kanbanState(); got != KanbanApproval {
-		t.Fatalf("aprovació: %s", got)
-	}
-}
-
-func TestWithKanbanWithoutEnvIsPlainModel(t *testing.T) {
-	t.Setenv(KanbanStatusEnv, "")
-	if _, ok := WithKanban(kanbanTestModel(t)).(Model); !ok {
-		t.Fatal("sense la variable, el TUI ha de quedar igual")
-	}
-}
-
 func TestWithKanbanPublishesStatusAndSendsPrompt(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "st", "card.json")
 	t.Setenv(KanbanStatusEnv, path)

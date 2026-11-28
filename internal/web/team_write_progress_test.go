@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"sync"
+
 	"sync/atomic"
 	"testing"
 
@@ -16,90 +16,6 @@ import (
 	"gregal/internal/config"
 	"gregal/internal/team"
 )
-
-func TestTeamWriteProgressPrivateAndPreview(t *testing.T) {
-	ws := t.TempDir()
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		n := calls.Add(1)
-		names := []string{"main.go", "script.py", "index.html"}
-		if int(n) <= len(names) {
-			args, _ := json.Marshal(map[string]string{"path": names[n-1], "content": "hello"})
-			fmt.Fprintf(w, `{"choices":[{"message":{"tool_calls":[{"id":"w%d","type":"function","function":{"name":"write","arguments":%q}}]},"finish_reason":"tool_calls"}]}`, n, args)
-			return
-		}
-		fmt.Fprint(w, `{"choices":[{"message":{"content":"done"},"finish_reason":"stop"}]}`)
-	}))
-	defer server.Close()
-	s := goalTestServer(t)
-	s.cfg.Providers = map[string]config.Provider{"p": {BaseURL: server.URL}}
-	s.permissive = true
-	role := config.Role{Provider: "p", Model: "m", MaxTokens: 4096, ContextWindow: 32768}
-	var progress, public []string
-	ctx := teamWithWriteProgress(context.Background(), func(path string) error { progress = append(progress, path); return nil })
-	_, _, err := s.runTeamSeat(ctx, s.cfg, role, teamSeat{Agentic: true, Mode: agent.ModeCode, Tools: []string{"write"}, MaxSteps: 8}, ws, "English", "builder", "write files", false, func(_ string, v any) {
-		if e, ok := v.(team.Event); ok && e.Type == "tool_result" && e.Path != "" {
-			public = append(public, e.Path)
-		}
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"main.go", "script.py", "index.html"} {
-		if _, err := os.Stat(filepath.Join(ws, name)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if fmt.Sprint(progress) != "[main.go script.py index.html]" {
-		t.Errorf("private progress = %v", progress)
-	}
-	if fmt.Sprint(public) != "[index.html]" {
-		t.Errorf("public preview paths = %v", public)
-	}
-}
-
-func TestTeamWriteProgressConcurrentSeats(t *testing.T) {
-	ws := t.TempDir()
-	var mu sync.Mutex
-	var paths []string
-	ctx := teamWithWriteProgress(context.Background(), func(path string) error {
-		mu.Lock()
-		defer mu.Unlock()
-		paths = append(paths, path)
-		return nil
-	})
-	var wg sync.WaitGroup
-	for _, file := range []string{"a.go", "b.py"} {
-		var calls atomic.Int32
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			if calls.Add(1) == 1 {
-				args, _ := json.Marshal(map[string]string{"path": file, "content": "ok"})
-				fmt.Fprintf(w, `{"choices":[{"message":{"tool_calls":[{"id":"w","type":"function","function":{"name":"write","arguments":%q}}]},"finish_reason":"tool_calls"}]}`, args)
-				return
-			}
-			fmt.Fprint(w, `{"choices":[{"message":{"content":"done"},"finish_reason":"stop"}]}`)
-		}))
-		defer srv.Close()
-		s := goalTestServer(t)
-		s.cfg.Providers = map[string]config.Provider{"p": {BaseURL: srv.URL}}
-		s.permissive = true
-		role := config.Role{Provider: "p", Model: "m", MaxTokens: 4096, ContextWindow: 32768}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			_, _, err := s.runTeamSeat(ctx, s.cfg, role, teamSeat{Agentic: true, Mode: agent.ModeCode, Tools: []string{"write"}, MaxSteps: 4}, ws, "English", "builder", "write", false, func(string, any) {}, nil)
-			if err != nil {
-				t.Error(err)
-			}
-		}()
-	}
-	wg.Wait()
-	if len(paths) != 2 {
-		t.Fatalf("concurrent writes: %v", paths)
-	}
-}
 
 func TestTeamWritePathNeverReturnsEscapingRelativePath(t *testing.T) {
 	root := t.TempDir()

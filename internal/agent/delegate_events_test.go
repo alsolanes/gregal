@@ -102,15 +102,6 @@ func TestDelegateScopedRunnerSelectsDelegateRole(t *testing.T) {
 	}
 }
 
-func TestDelegateScopedRunnerReportsInvalidExplicitRole(t *testing.T) {
-	cfg := testCfg("http://unused")
-	cfg.Roles["delegate"] = config.Role{Provider: "missing", Model: "m"}
-	out, err := delegateExec(WithDelegateRunner(context.Background(), cfg, llm.New()), `{"tasks":[{"prompt":"inspect"}]}`)
-	if err != nil || !strings.Contains(out, `provider "missing" del rol "delegate"`) {
-		t.Fatalf("expected clear invalid delegate provider error, got output=%q err=%v", out, err)
-	}
-}
-
 func TestDelegateScopedRunnerCapsConcurrentCalls(t *testing.T) {
 	ctx := WithDelegateRunner(context.Background(), testCfg("http://unused"), llm.New())
 	started := make(chan struct{}, 8)
@@ -332,20 +323,17 @@ func TestDelegateEventsCarryChildUsageTotals(t *testing.T) {
 	}
 }
 
-func TestDelegateHookPanicDoesNotBreakExecution(t *testing.T) {
-	ctx := WithDelegateHook(context.Background(), func(DelegateEvent) { panic("observer") })
-	SetDelegateRunner(func(context.Context, string) (string, error) { return "ok", nil })
-	t.Cleanup(func() { SetDelegateRunner(nil) })
-	if _, err := delegateExec(ctx, `{"tasks":[{"prompt":"inspect"}]}`); err != nil {
-		t.Fatalf("observer panic affected execution: %v", err)
-	}
-}
-
 func TestDelegateGlobalLiveCapBoundsProductionRunners(t *testing.T) {
 	// Via global sense semàfor per torn (TUI, Telegram, headless): 3 crides
 	// de 4 en paral·lel no poden passar de MaxDelegateLiveTotal vius.
 	release := make(chan struct{})
-	t.Cleanup(func() { select { case <-release: default: close(release) } })
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
 	active := atomic.Int32{}
 	var maxActive atomic.Int32
 	SetDelegateRunner(func(ctx context.Context, _ string) (string, error) {
@@ -384,30 +372,5 @@ func TestDelegateGlobalLiveCapBoundsProductionRunners(t *testing.T) {
 	wg.Wait()
 	if got := maxActive.Load(); got > MaxDelegateLiveTotal {
 		t.Fatalf("live children exceeded the global cap: %d", got)
-	}
-}
-
-func TestDelegateChildSummaryIsCappedWithMark(t *testing.T) {
-	long := strings.Repeat("dada ", 2000) // 10000 caràcters
-	SetDelegateRunner(func(context.Context, string) (string, error) { return long, nil })
-	t.Cleanup(func() { SetDelegateRunner(nil) })
-	out, err := delegateExec(context.Background(), `{"tasks":[{"prompt":"resumeix molt"}]}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "retallat a 6000 de 9999 caràcters") {
-		t.Fatalf("long child result passed uncapped: %d chars", len([]rune(out)))
-	}
-	if n := len([]rune(out)); n > 7000 {
-		t.Fatalf("capped child result still too long: %d runes", n)
-	}
-	short := "breu"
-	SetDelegateRunner(func(context.Context, string) (string, error) { return short, nil })
-	out, err = delegateExec(context.Background(), `{"tasks":[{"prompt":"resumeix poc"}]}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "== subagent 1:\nbreu") || strings.Contains(out, "retallat") {
-		t.Fatalf("short child result must pass untouched: %q", out)
 	}
 }

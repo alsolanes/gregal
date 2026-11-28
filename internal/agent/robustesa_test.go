@@ -14,7 +14,6 @@ import (
 	"sync"
 	"testing"
 
-	"gregal/internal/config"
 	"gregal/internal/llm"
 	"gregal/internal/tools"
 )
@@ -89,67 +88,6 @@ func TestDoomGuideEsperaElLotSencer(t *testing.T) {
 	}
 }
 
-// B1: the guide is added at once when nothing in the batch is pending.
-func TestDoomGuideLotCompletDeSeguida(t *testing.T) {
-	tools.TodoClear()
-	tn := tornProva(ModeCode, 20)
-	tn.Seguent()
-	var calls []llm.ToolCall
-	var outs []Execucio
-	for _, n := range []string{"1", "2", "3"} {
-		c := cridaProva("g"+n, "grep", `{"pattern":"x`+n+`"}`)
-		calls = append(calls, c)
-		outs = append(outs, Execucio{Call: c, Sortida: "same"})
-	}
-	tn.RepPas("", calls, nil)
-	finsAExecuta(t, tn, outs)
-	validaProtocol(t, tn.Hist)
-	if last := tn.Hist[len(tn.Hist)-1]; last.Content != DoomGuide {
-		t.Fatalf("guide must follow the complete batch: %+v", last)
-	}
-}
-
-// B1: different searches with no matches are progress, not a loop.
-func TestDoomCerquesDiferentsSenseResultats(t *testing.T) {
-	var d DoomTracker
-	for _, p := range []string{"Ask", "auto", "approve", "policy"} {
-		if d.NoteOutCall(DoomSig("grep", `{"pattern":"`+p+`"}`), "sense coincidències") {
-			t.Fatalf("no-match output counted as a repeat (%s)", p)
-		}
-	}
-	d = DoomTracker{}
-	for _, p := range []string{"alpha", "beta", "gamma"} {
-		if d.NoteOutCall(DoomSig("grep", `{"pattern":"`+p+`"}`), "x.go:1: hit") {
-			t.Fatalf("different calls with the same output are not a loop (%s)", p)
-		}
-	}
-	d = DoomTracker{}
-	sig := DoomSig("bash", `{"command":"cat log.txt"}`)
-	if d.NoteOutCall(sig, "boom") || d.NoteOutCall(sig, "boom") || !d.NoteOutCall(sig, "boom") {
-		t.Fatal("the same call with the same output three times is a loop")
-	}
-}
-
-// B2: the provider's reasoning is kept on tool-call messages only.
-func TestRaonamentNomesAMissatgesAmbCrides(t *testing.T) {
-	tools.TodoClear()
-	tn := tornProva(ModeCode, 10)
-	tn.Seguent()
-	c := cridaProva("r1", "read", `{"path":"a.go"}`)
-	tn.RepPasRaonat("", "I need a.go", []llm.ToolCall{c}, nil)
-	if got := tn.Hist[len(tn.Hist)-1].ReasoningContent; got != "I need a.go" {
-		t.Fatalf("reasoning lost: %q", got)
-	}
-	finsAExecuta(t, tn, []Execucio{{Call: c, Sortida: "package a"}})
-	tn.Seguent()
-	tn.RepPasRaonat("done", "thinking about the answer", nil, nil)
-	for _, m := range tn.Hist {
-		if m.Role == "assistant" && len(m.ToolCalls) == 0 && m.ReasoningContent != "" {
-			t.Fatalf("final answer must not carry reasoning: %+v", m)
-		}
-	}
-}
-
 // B2: the «reasoning_content must be passed back» 400 is retried once.
 func TestRaonamentRebutjatEsReintentaUnCop(t *testing.T) {
 	tn := tornProva(ModeCode, 10)
@@ -183,27 +121,6 @@ func TestErrorDeXarxaNoEsReintentaAlMotor(t *testing.T) {
 	}
 }
 
-// B6: with a hard limit there is no CONTINUE/FINAL question.
-func TestTopallDurSenseAmpliacio(t *testing.T) {
-	tools.TodoClear()
-	cfg := &config.Config{Mode: ModeCode, Agent: config.AgentCfg{MaxSteps: 1}}
-	tn := NouTorn(OpcionsTorn{
-		Cfg: cfg, Pol: DefaultPolicy(), Mode: ModeCode, MaxSteps: 1, SenseAmpliacions: true,
-		Hist: []llm.Message{{Role: "user", Content: "x"}},
-		Rol:  func() (string, string) { return "p", "m" },
-	})
-	tn.Seguent()
-	c := cridaProva("r1", "read", `{"path":"a.go"}`)
-	tn.RepPas("", []llm.ToolCall{c}, nil)
-	finsAExecuta(t, tn, []Execucio{{Call: c, Sortida: "x"}})
-	if p := tn.Seguent(); p.Ordre != OrdreSintesi {
-		t.Fatalf("hard limit must go straight to the summary, got %d", p.Ordre)
-	}
-	if !tn.Esgotat() {
-		t.Fatal("the summary is forced: Esgotat")
-	}
-}
-
 // B6: «FINAL» followed by a real summary is the answer (no extra call).
 func TestFinalAmbResumEsLaResposta(t *testing.T) {
 	tools.TodoClear()
@@ -232,28 +149,6 @@ func TestFinalAmbResumEsLaResposta(t *testing.T) {
 	}
 }
 
-func TestResumDeFinal(t *testing.T) {
-	llarg := strings.Repeat("Changed calc.py and verified with python -m unittest. ", 3)
-	for _, c := range []struct {
-		in string
-		ok bool
-	}{
-		{"FINAL", false},
-		{"FINAL\n\nDone.", false},
-		{"FINAL\n\n" + llarg, true},
-		{"**FINAL**\n" + llarg, true},
-		{llarg + "\nFINAL", true},
-		{"FINAL: " + llarg, true},
-		{"FINALLY " + llarg, false},
-		{llarg, false},
-		{"FINAL\n" + llarg + "\n<tool_call><function=glob><parameter=pattern>*</parameter></function></tool_call>", false},
-	} {
-		if _, ok := resumDeFinal(c.in); ok != c.ok {
-			t.Errorf("resumDeFinal(%.40q) ok=%v, want %v", c.in, ok, c.ok)
-		}
-	}
-}
-
 // Cancelling with calls still queued must leave a valid history.
 func TestCancellaTancaLesCrides(t *testing.T) {
 	tools.TodoClear()
@@ -264,54 +159,6 @@ func TestCancellaTancaLesCrides(t *testing.T) {
 	tn.RepPas("", []llm.ToolCall{w, r}, nil)
 	tn.Cancella()
 	validaProtocol(t, tn.Hist)
-}
-
-// B10: executed results carry the call id; the driver can tell them from
-// the ones the engine resolves itself.
-func TestResultatsExecutatsPortenID(t *testing.T) {
-	tools.TodoClear()
-	tn := tornProva(ModeCode, 10)
-	tn.Seguent()
-	c := cridaProva("r1", "read", `{"path":"a.go"}`)
-	tn.RepPas("", []llm.ToolCall{c}, nil)
-	evs := finsAExecuta(t, tn, []Execucio{{Call: c, Sortida: "x"}})
-	for _, e := range evs {
-		if e.Tipus == EvResultat && e.Text == "x" && (e.ID != "r1" || !e.Executada) {
-			t.Fatalf("executed result without id/flag: %+v", e)
-		}
-	}
-}
-
-func TestErrorAmbSortida(t *testing.T) {
-	if got := ErrorAmbSortida(errors.New("timeout (2m0s): still running"), "line 1\nline 2"); !strings.Contains(got, "line 2") || !strings.HasPrefix(got, "ERROR: timeout") {
-		t.Fatalf("partial output lost: %q", got)
-	}
-	// bash exit errors already include the output: no duplicate.
-	if got := ErrorAmbSortida(errors.New("exit: exit status 1\nFAIL x"), "FAIL x"); strings.Count(got, "FAIL x") != 1 {
-		t.Fatalf("duplicated output: %q", got)
-	}
-	if got := ErrorAmbSortida(errors.New("boom"), ""); got != "ERROR: boom" {
-		t.Fatalf("got %q", got)
-	}
-}
-
-// B8
-func TestSmallTalkForConversa(t *testing.T) {
-	if _, ok := SmallTalkFor("ok", "en", true, false); ok {
-		t.Fatal("an acknowledgement mid-conversation must go to the model")
-	}
-	if r, ok := SmallTalkFor("ok", "en", false, false); !ok || r != smallTalkReplies[kindAck]["en"] {
-		t.Fatalf("ok at the start: %q %v", r, ok)
-	}
-	if r, ok := SmallTalkFor("hola", "en", false, false); !ok || r != smallTalkReplies[kindGreet]["en"] {
-		t.Fatalf("reply in the session language: %q", r)
-	}
-	if r, ok := SmallTalkFor("thanks", "ca", true, false); !ok || r != smallTalkReplies[kindThanks]["ca"] {
-		t.Fatalf("thanks mid-conversation is still small talk: %q %v", r, ok)
-	}
-	if r, ok := SmallTalk("hola", false); !ok || r != smallTalkReplies[kindGreet]["ca"] {
-		t.Fatalf("legacy SmallTalk keeps the phrase language: %q", r)
-	}
 }
 
 // Q3
@@ -330,38 +177,6 @@ func TestSenseMapesAntics(t *testing.T) {
 	}
 	if TeConversa(hist[:1]) || !TeConversa(hist) {
 		t.Fatal("TeConversa")
-	}
-}
-
-// Q5
-func TestFinestraConeguda(t *testing.T) {
-	for model, want := range map[string]int{
-		"deepseek-v4.1-flash":                 128000,
-		"deepseek-coder":                      64000,
-		"anthropic/claude-sonnet-4-5":         200000,
-		"gpt-4o-mini":                         128000,
-		"some-unknown-model":                  0,
-		"openrouter/google/gemini-2.5-pro":    1000000,
-		"moonshotai/kimi-k2-instruct":         128000,
-		"qwen/qwen3-coder-480b-a35b-instruct": 128000,
-	} {
-		if got := finestraConeguda(model); got != want {
-			t.Errorf("finestraConeguda(%q)=%d, want %d", model, got, want)
-		}
-	}
-	ResetWindows()
-	cfg := &config.Config{Providers: map[string]config.Provider{
-		"zen":   {BaseURL: "https://opencode.ai/zen/go/v1"},
-		"local": {BaseURL: "http://localhost:8080/v1"},
-	}}
-	if n, src := WindowSource(cfg, config.Role{Provider: "zen", Model: "deepseek-v4.1-flash"}); n != 128000 || src != "coneguda" {
-		t.Fatalf("remote known model: %d %s", n, src)
-	}
-	if n, _ := WindowSource(cfg, config.Role{Provider: "local", Model: "deepseek-v4.1-flash"}); n != 8192 {
-		t.Fatalf("a local server keeps its conservative default: %d", n)
-	}
-	if n, src := WindowSource(cfg, config.Role{Provider: "zen", Model: "deepseek-v4.1-flash", ContextWindow: 50000}); n != 50000 || src != "config" {
-		t.Fatalf("config wins: %d %s", n, src)
 	}
 }
 

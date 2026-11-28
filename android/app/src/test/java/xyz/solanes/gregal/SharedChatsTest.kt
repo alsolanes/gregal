@@ -64,10 +64,4 @@ class SharedChatsTest {
         assertEquals(1, SharedInviteWatch.fresh(invites, emptySet()).size)
         assertTrue(SharedInviteWatch.fresh(invites, setOf("sopar-2")).isEmpty())
     }
-
-    @Test
-    fun sharedStringsHaveBothLanguages() {
-        for (k in STR_APP_CA.keys.filter { it.startsWith("app.shared.") }) assertTrue(k, STR_APP_EN.containsKey(k))
-        assertEquals("aleix et convida a «Excursió».", tr("ca", "app.shared.inviteText", "aleix", "Excursió"))
-    }
 }

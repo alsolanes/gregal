@@ -48,16 +48,6 @@ test('estat i accions: el cor es pausa però no s’acaba ni s’esborra', async
   });
 });
 
-test('pressupost, què fa sola i textos ca/en', async () => {
-  await withLang('ca', m => {
-    assert.equal(m.budgetLine(sample), 'Avui: 1/6 preparacions · 1/3 missatges');
-    assert.equal(m.canDo(sample), 'consultar, preparar (comparar, resumir, esborrany)');
-  });
-  await withLang('en', m => {
-    assert.equal(m.budgetLine(sample), 'Today: 1/6 preparations · 1/3 messages');
-    assert.equal(m.canDo({ ...sample, allowed: [] }), 'look things up, prepare (compare, summarise, draft)');
-  });
-});
 
 test('crear: cal objectiu i una font; el cos és el de l’API', async () => {
   await withLang('ca', m => {

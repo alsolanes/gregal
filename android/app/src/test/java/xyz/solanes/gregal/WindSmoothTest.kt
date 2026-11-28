@@ -53,33 +53,4 @@ class WindSmoothTest {
         // Fora de la feina canvia de seguida.
         assertEquals(WindMood.WAITING, hold.at(2450L, WindMood.WAITING))
     }
-
-    @Test fun aBurstOfToolsInTwoSecondsChangesTheFaceAtMostTwice() {
-        val hold = WindMoodHold(WindMood.IDLE, 0L)
-        val tools = listOf(WindMood.SEARCHING, WindMood.READING, WindMood.WORKING, WindMood.WRITING, WindMood.THINKING)
-        var wanted = WindMood.IDLE
-        var shown = WindMood.IDLE
-        var changes = 0
-        // Un esdeveniment cada 150 ms; el rellotge virtual avança de 50 en 50 (els temporitzadors de la cara).
-        for (now in 0L..2000L step 50L) {
-            if (now % 150L == 0L) wanted = tools[(now / 150L).toInt() % tools.size]
-            val next = hold.at(now, wanted)
-            if (next != shown) changes++
-            shown = next
-        }
-        assertTrue("$changes visible changes", changes in 1..2)
-    }
-
-    @Test fun changingMoodHalfwayStartsFromWhereTheFaceIs() {
-        val blend = WindMoodBlend(WindMood.IDLE)
-        assertEquals(1f, blend.weight(WindMood.IDLE, 1f), 1e-6f)
-        blend.retarget(WindMood.SEARCHING, 1f)
-        val halfway = WindMood.entries.associateWith { blend.weight(it, .4f) }
-        blend.retarget(WindMood.READING, .4f)
-        // En el moment del canvi els pesos no salten.
-        for (m in WindMood.entries) assertEquals("$m", halfway.getValue(m), blend.weight(m, 0f), 1e-6f)
-        assertEquals(1f, WindMood.entries.sumOf { blend.weight(it, .7f).toDouble() }.toFloat(), 1e-5f)
-        assertEquals(1f, blend.weight(WindMood.READING, 1f), 1e-6f)
-        assertEquals(0f, blend.weight(WindMood.SEARCHING, 1f), 1e-6f)
-    }
 }

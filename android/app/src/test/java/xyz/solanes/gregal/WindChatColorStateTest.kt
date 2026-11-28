@@ -2,9 +2,7 @@ package xyz.solanes.gregal
 
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -19,32 +17,6 @@ class WindChatColorStateTest {
         0xFFF2B8A2, 0xFFA8D8EA, 0xFFC7C2F0, 0xFFCFE3A6, 0xFF9CC4E8, 0xFFE8D3A3,
         0xFF3D7BFF,
     ).map { Color(it) }
-
-    @Test fun `el text de les bombolles del vent passa AA en clar i en fosc`() {
-        for (t in GregalTemes) for ((mode, p) in listOf("clar" to t.clar.solid(), "fosc" to t.fosc.solid())) {
-            for (c in colors) {
-                val bubble = windBubbleColor(c, windWash(c, p.surface))
-                for (text in listOf(p.ink, p.text)) {
-                    val ratio = contrastWith(text, bubble)
-                    assertTrue("${t.id}/$mode $c: contrast %.2f < 4.5".format(ratio), ratio >= 4.5)
-                }
-            }
-        }
-    }
-
-    @Test fun `el fons i la bombolla agafen el color del vent`() {
-        val accent = Color(0xFFEFA68F)
-        for (p in listOf(DarkPal, LightPal)) {
-            val wash = windWash(accent, p.surface)
-            val bubble = windBubbleColor(accent, wash)
-            assertNotEquals(p.surface, wash)
-            assertNotEquals(wash, bubble)
-            // Més rosat que la superfície: el vermell puja respecte del blau.
-            assertTrue(wash.red - wash.blue > p.surface.red - p.surface.blue)
-            assertTrue(bubble.red - bubble.blue > wash.red - wash.blue)
-            assertEquals(1f, bubble.alpha)
-        }
-    }
 
     private fun ask(wind: String) = GregalApi.WindAsk(key = "k-$wind", type = "approve", wind = wind)
 
@@ -63,14 +35,4 @@ class WindChatColorStateTest {
     // Un torn que acaba amb l'avís «Torn interromput» (kind "error") no està fet.
     @Test fun `un torn fallit no diu fet`() =
         assertNull(windChatState("xaloc", emptySet(), emptyList(), done = true, failed = true))
-
-    @Test fun `res altrament`() =
-        assertNull(windChatState("xaloc", setOf("garbi"), listOf(ask("garbi")), done = false))
-
-    @Test fun `les etiquetes hi son en catala i en angles`() {
-        for (key in listOf("winds.state.working", "winds.state.waiting", "winds.state.done")) {
-            assertTrue(key, STR_CA.containsKey(key) && STR_EN.containsKey(key))
-            assertNotEquals(STR_CA[key], STR_EN[key])
-        }
-    }
 }

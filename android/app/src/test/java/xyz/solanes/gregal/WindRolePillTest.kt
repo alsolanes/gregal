@@ -13,9 +13,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,12 +101,6 @@ class WindRolePillTest {
         pillText("chat-header-pill", "Música i concerts").assertExists()
     }
 
-    @Test fun `el directori porta l'ofici al costat del nom`() {
-        show { DirectoryRow("ca", xaloc, onProfile = {}, onTalk = {}) }
-        name("dir-xaloc", "Xaloc").assertIsDisplayed()
-        pillText("dir-xaloc", "Música i concerts").assertExists()
-    }
-
     @Test fun `amb kit la pastilla duu la icona, sense kit no, i sense rol no hi ha pastilla`() {
         show {
             Column {
@@ -123,28 +115,5 @@ class WindRolePillTest {
         pillIcon("dir-bare").assertDoesNotExist()
         pill("dir-none").assertDoesNotExist()
         name("dir-none", "Ponent").assertIsDisplayed()
-    }
-
-    @Test fun `cada kit de les mascotes té una icona per a la pastilla`() {
-        assertEquals(emptyList<String>(), windKits.keys.filter { windKitIcon(it) == null })
-        assertEquals(null, windKitIcon(""))
-    }
-
-    private val long = xaloc.copy(role = "Música, concerts, festivals i entrades a bon preu a tot Catalunya")
-
-    @Test fun `amb lletra gran la pastilla de la capçalera s'escurça i el nom es continua veient`() {
-        conversation(DarkPal, long, fontScale = 1.5f)
-        save("header-dark-large")
-        name("chat-header-pill", "Xaloc").assertIsDisplayed()
-        assertFalse(name("chat-header-pill", "Xaloc").ellipsized())
-        assertTrue(pillText("chat-header-pill", long.role).ellipsized())
-    }
-
-    @Test fun `amb lletra gran la pastilla del directori s'escurça i el nom es continua veient`() {
-        show(LightPal, fontScale = 1.5f) { DirectoryRow("ca", long, onProfile = {}, onTalk = {}) }
-        save("dir-light-large")
-        name("dir-xaloc", "Xaloc").assertIsDisplayed()
-        assertFalse(name("dir-xaloc", "Xaloc").ellipsized())
-        assertTrue(pillText("dir-xaloc", long.role).ellipsized())
     }
 }

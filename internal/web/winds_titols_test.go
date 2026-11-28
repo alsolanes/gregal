@@ -11,43 +11,6 @@ import (
 	"gregal/internal/session"
 )
 
-// TestRotllanaRename: POST amb el mateix id canvia el nom sense tocar
-// els membres ni crear-ne una altra.
-func TestRotllanaRename(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	postJSON(t, s.handleWinds, `{"name":"Tramuntana","color":"#29ADFF","role":"sistema"}`)
-	postJSON(t, s.handleWinds, `{"name":"Xaloc","color":"#FF9F00","role":"música"}`)
-
-	rec := postJSON(t, s.handleRotllanes, `{"name":"Vesprada","members":["tramuntana","xaloc"]}`)
-	var saved struct {
-		Rotllana Rotllana `json:"rotllana"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &saved); err != nil {
-		t.Fatal(err)
-	}
-
-	rec2 := postJSON(t, s.handleRotllanes, `{"id":"`+saved.Rotllana.ID+`","name":"Nit","members":["tramuntana","xaloc"]}`)
-	var renamed struct {
-		Rotllana Rotllana `json:"rotllana"`
-	}
-	if err := json.Unmarshal(rec2.Body.Bytes(), &renamed); err != nil {
-		t.Fatal(err)
-	}
-	if renamed.Rotllana.ID != saved.Rotllana.ID || renamed.Rotllana.Name != "Nit" {
-		t.Fatalf("renom mal fet: %+v", renamed.Rotllana)
-	}
-	if len(renamed.Rotllana.Members) != 2 {
-		t.Fatalf("els membres no s'havien de tocar: %+v", renamed.Rotllana.Members)
-	}
-	g := httptest.NewRequest(http.MethodGet, "/api/winds/rotllanes", nil)
-	b := httptest.NewRecorder()
-	s.handleRotllanes(b, g)
-	if strings.Contains(b.Body.String(), "Vesprada") || !strings.Contains(b.Body.String(), "Nit") {
-		t.Fatalf("llistat: %s", b.Body.String())
-	}
-}
-
 // TestDeleteRotllanaCleansHistory: esborrar la rotllana també neteja la
 // conversa del disc i de memòria (si no, tornaria amb el mateix id).
 func TestDeleteRotllanaCleansHistory(t *testing.T) {

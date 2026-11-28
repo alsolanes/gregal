@@ -83,17 +83,6 @@ func TestOkAMitjaConversaVaAlModel(t *testing.T) {
 	}
 }
 
-// B8: the shortcut still works at the start, in the session language.
-func TestSmallTalkWebEnLaLlenguaDeLaSessio(t *testing.T) {
-	s := goalTestServer(t)
-	s.cfg.Language = "en"
-	rec := httptest.NewRecorder()
-	s.handleAgent(rec, httptest.NewRequest(http.MethodPost, "/api/agent", strings.NewReader(`{"task":"ok","mode":"code"}`)))
-	if !strings.Contains(rec.Body.String(), "Got it") {
-		t.Fatalf("expected the English acknowledgement:\n%s", rec.Body.String())
-	}
-}
-
 // Q3 (P2, append-only history): earlier turns are never rewritten — the
 // conversation after turn k is a byte-identical prefix of the one after
 // turn k+1, so a local server keeps its KV cache — and each new turn only

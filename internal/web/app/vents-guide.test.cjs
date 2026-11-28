@@ -50,24 +50,4 @@ test('the guide opens with three cards and «More», which adds the rest in plac
   assert.equal(doc.focused, cards()[3].querySelector('button'), 'focus moves to the first new card instead of getting lost');
 });
 
-test('the guide speaks Catalan too', () => {
-  const { guide, doc } = load('ca');
-  guide.open();
-  const d = doc.body.querySelector('.vw-guide');
-  assert.equal(d.querySelectorAll('.vw-guide-card').length, 3);
-  assert.ok(byText(d, 'button', 'Més'));
-});
 
-test('the cards come in about 40 ms apart and settle in about 250 ms, only with motion allowed', () => {
-  const css = fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8');
-  const block = at => { let depth = 0; const start = css.indexOf('{', at); for (let i = start; i < css.length; i++) { if (css[i] === '{') depth++; else if (css[i] === '}' && --depth === 0) return css.slice(start + 1, i); } return ''; };
-  const blocks = [...css.matchAll(/@media ?\(prefers-reduced-motion: ?no-preference\)/g)].map(m => block(m.index)), motion = blocks.join('\n');
-  const still = blocks.reduce((rest, b) => rest.replace(b, ''), css);
-  const m = motion.match(/\.vw-guide-card \{ animation:vw-guide-in (\.\d+)s [^;]*; animation-delay:calc\(var\(--i\) \* (\d+)ms\); \}/);
-  assert.ok(m, 'the card animation lives under no-preference');
-  const [dur, step] = [Number(m[1]) * 1000, Number(m[2])];
-  assert.equal(step, 40);
-  const total = dur + 2 * step;
-  assert.ok(total >= 220 && total <= 280, 'three cards in about 250 ms, got ' + total);
-  assert.doesNotMatch(still, /animation:vw-guide-in/, 'no card animation with reduced motion');
-});

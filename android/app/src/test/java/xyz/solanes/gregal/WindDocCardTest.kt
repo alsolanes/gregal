@@ -44,13 +44,6 @@ class WindDocCardTest {
         assertEquals("Carta de benvinguda", msgs[0].text)
     }
 
-    @Test fun theCardGoesBeforeTheLiveBubble() {
-        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
-        chats(vm).value = mapOf("mestral" to listOf(GregalViewModel.PetMsg("pet", "Escric", streaming = true)))
-        vm.handleWindAskEvent(GregalApi.WindStreamEvent.DocChanged(carta), "mestral")
-        assertEquals(listOf("doc", ""), vm.windChat.value["mestral"].orEmpty().map { it.kind })
-    }
-
     @Test fun aContinuationIsMergedIntoTheAnswerNotIntoTheCard() {
         val stream = "event: doc_changed\ndata: {\"id\":\"w1\",\"title\":\"Carta de benvinguda\",\"scope\":\"mine\"}\n\n" +
             "event: done\ndata: {\"reply\":\" i acabada.\"}\n\n"

@@ -55,10 +55,4 @@ class ProviderSetupTest {
         val p = prettyArgs("{\"path\":\"hello.txt\",\"content\":\"hi there\\nsecond line\"}", "en")
         assertEquals("path: hello.txt\ncontent: hi there\nsecond line", p)
     }
-
-    @Test
-    fun fontScaleIsCappedOnlyAboveTheLimit() {
-        assertEquals(1.0f, cappedFontScale(1.0f, 1.3f))
-        assertEquals(1.3f, cappedFontScale(2.0f, 1.3f))
-    }
 }

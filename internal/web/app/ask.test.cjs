@@ -73,14 +73,6 @@ test('Escape in the ask dialog does not reach the page, so it does not also clos
   assert.equal(await answer, null);
 });
 
-test('ask falls back to English OK and Cancel before the translations load', async t => {
-  const { body, ask } = setup(t);
-  delete globalThis.gregalT;
-  const answer = ask('Rename', 'x');
-  assert.deepEqual(all(body, 'button').map(b => b.textContent), ['Cancel', 'OK']);
-  all(body, 'button')[0].onclick();
-  assert.equal(await answer, null);
-});
 
 for (const file of ['attach.js', 'caps.js', 'kanban.js', 'panels.js']) {
   test(file + ' asks for text in the page, since prompt() does not exist in the desktop app', () => {

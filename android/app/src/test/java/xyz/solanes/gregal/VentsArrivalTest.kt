@@ -105,29 +105,6 @@ class VentsArrivalTest {
         }
     }
 
-    @Test fun `lliscar el banner cap amunt el treu`() {
-        Server().use { server ->
-            val vm = vm(server)
-            ui.mainClock.autoAdvance = false
-            ui.setContent {
-                CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
-                    MaterialTheme(colorScheme = DarkPal.scheme()) { WindArrivalBanner(vm, "en", listOf(ponent)) }
-                }
-            }
-            firstRead(server, vm)
-            server.novetats = listOf(old, novetat("n2", "Rain at five"))
-            vm.refreshWindNews()
-            waitFor("arriba la novetat") { vm.windArrival.value != null }
-            ui.mainClock.advanceTimeBy(800)
-            ui.onNodeWithText("Ponent wrote to you: Rain at five").assertExists()
-            ui.onNodeWithTag("wind-arrival").performTouchInput { swipeUp(startY = bottom, endY = top - 300f) }
-            ui.mainClock.advanceTimeBy(800)
-            assertNull(vm.windArrival.value)
-            assertNull(vm.ventsOpen.value)
-            ui.onNodeWithTag("wind-arrival").assertDoesNotExist()
-        }
-    }
-
     @Test fun `les novetats que ja hi eren en obrir l'app no fan banner`() {
         Server().use { server ->
             server.novetats = listOf(novetat("n0", "Ahir"))

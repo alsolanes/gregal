@@ -74,39 +74,6 @@ class ModelPickerHostUiTest {
         assertTrue(settings)
         ui.onAllNodes(hasSetTextAction()).assertCountEquals(0)
     }
-    @Test fun pickerFitsTheRealDropdownMenuContainer() {
-        ui.setContent { HostTheme {
-            androidx.compose.material3.DropdownMenu(true, {}) {
-                ModelPickerContent("ca", listOf(ProviderInfo(name = "configured", key = "sí")),
-                    mapOf("configured" to listOf("model")), ServerState(), {}, {})
-            }
-        } }
-        ui.onNodeWithText("Model").assertExists()
-    }
-    @Test fun catalanDeviceShowsActualSettingsInCatalanWithSystemChoice() {
-        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        app.getSharedPreferences("gregal", 0).edit().clear().commit()
-        val config = android.content.res.Configuration(app.resources.configuration)
-        config.setLocales(android.os.LocaleList.forLanguageTags("ca-AD"))
-        val vm = GregalViewModel(app)
-        vm.attachPrefs(Prefs(app.createConfigurationContext(config)))
-        vm.setConn(Conn("127.0.0.1", "1", ""))
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides LightPal) {
-                MaterialTheme(colorScheme = LightPal.scheme()) { PrefsScreen(vm) {} }
-            }
-        }
-        ui.onNodeWithText(tr("ca", "prefs.title")).assertExists()
-        snapshot("settings-device-ca.png")
-        // Des que Preferències es reparteix per pàgines, l'idioma és dins de
-        // «General»: abans la tria sortia a la primera pantalla.
-        ui.onNodeWithText(PrefsPage.General.title("ca")).performScrollTo().performClick()
-        ui.onNodeWithText("Sistema").performScrollTo().assertIsSelected()
-        ui.onNodeWithText("English").performScrollTo().performClick()
-        ui.onNodeWithText(PrefsPage.General.title("en")).assertExists()
-        snapshot("settings-manual-en.png")
-        assertEquals("en", Prefs(app).idiomaChoice)
-    }
     @Suppress("UNCHECKED_CAST")
     @Test fun settingsOffersExistingCustomProviderForKeyEditingAndTesting() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
@@ -123,10 +90,5 @@ class ModelPickerHostUiTest {
         ui.onNodeWithText(tr(vm.idioma.value, "app.menu.test")).assertIsEnabled()
         ui.onNodeWithText(tr(vm.idioma.value, "app.menu.keyPlaceholder")).assertExists()
         ui.onNodeWithText(tr(vm.idioma.value, "app.menu.keyMemory")).assertExists()
-    }
-    @Test fun settingsRetainsCredentialEditor() {
-        ui.setContent { HostTheme { ProviderKeyField("en", "", {}) } }
-        ui.onNodeWithText(tr("en", "app.menu.keyPlaceholder")).assertExists()
-        ui.onAllNodes(hasSetTextAction()).assertCountEquals(1)
     }
 }

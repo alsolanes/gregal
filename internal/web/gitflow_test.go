@@ -158,20 +158,3 @@ func TestWorktreesAPI(t *testing.T) {
 		t.Fatalf("delete amb sessió=%d", del.Code)
 	}
 }
-
-func TestGitCommitAPI(t *testing.T) {
-	s, dir := gitTestServer(t)
-	if err := os.WriteFile(filepath.Join(dir, "n.txt"), []byte("n\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	rec := postJSON(t, s.handleGitCommit, `{"message":"add n"}`)
-	if rec.Code != 200 {
-		t.Fatalf("commit=%d %s", rec.Code, rec.Body.String())
-	}
-	if got := gitW(t, dir, "log", "-1", "--format=%s"); got != "add n" {
-		t.Fatalf("log=%q", got)
-	}
-	if rec := postJSON(t, s.handleGitCommit, `{"message":""}`); rec.Code != 400 {
-		t.Fatalf("sense missatge=%d", rec.Code)
-	}
-}

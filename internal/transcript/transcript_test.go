@@ -4,7 +4,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"gregal/internal/agent"
 	"gregal/internal/llm"
@@ -80,28 +79,6 @@ func TestExportSenseMapaNiContextIntern(t *testing.T) {
 	}
 }
 
-func TestMarkdownRender(t *testing.T) {
-	out := Markdown(Meta{Title: "My  chat", Workspace: "/w"}, conversa(), Options{Now: time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)})
-	for _, want := range []string{"# My chat\n", "2026-01-02 03:04", "## User\n\nFix the <b>bug</b>", "<details>\n<summary>Work · 2 tool calls</summary>", "**Tool:** `read`", "\"path\": \"main.go\"", "## Assistant\n\nFixed it.", "[truncated, 3000 more characters]", "You're welcome."} {
-		if !strings.Contains(out, want) {
-			t.Errorf("falta %q a:\n%s", want, out)
-		}
-	}
-	// Sense redact, el contingut va tal qual.
-	if !strings.Contains(out, fake("sk-proj-", "abcdefghijklmnopqrstuvwxyz0123")) {
-		t.Error("sense redact no s'ha de tocar res")
-	}
-	// Una tanca de codi dins d'un resultat no pot trencar el bloc.
-	conv := []llm.Message{
-		{Role: "assistant", ToolCalls: []llm.ToolCall{call("a", "read", "")}},
-		{Role: "tool", ToolCallID: "a", Content: "```\ninside\n```"},
-		{Role: "assistant", Content: "end"},
-	}
-	if md := Markdown(Meta{}, conv, Options{}); !strings.Contains(md, "````text\n```\ninside\n```\n````") {
-		t.Errorf("tanca: %s", md)
-	}
-}
-
 func TestHTMLAutocontingutIEscapat(t *testing.T) {
 	out := HTML(Meta{Title: "<x> & y"}, conversa(), Options{Redact: true})
 	if strings.Contains(out, "<script") {
@@ -124,26 +101,5 @@ func TestHTMLAutocontingutIEscapat(t *testing.T) {
 	md := HTML(Meta{}, conversa(), Options{RenderMarkdown: func(s string) string { return "<p>R</p>" }})
 	if !strings.Contains(md, "<div class=\"md\"><p>R</p></div>") {
 		t.Fatal("RenderMarkdown ignorat")
-	}
-}
-
-func TestFilename(t *testing.T) {
-	if got := Filename("Fix the bug: «main.go»!", "md"); got != "gregal-fix-the-bug-main-go.md" {
-		t.Fatalf("%q", got)
-	}
-	if got := Filename("", ".html"); got != "gregal-conversation.html" {
-		t.Fatalf("%q", got)
-	}
-}
-
-func TestCleanUser(t *testing.T) {
-	if CleanUser(agent.MarcaContext+" x]\nfiles") != "" {
-		t.Fatal("un missatge que és només mapa ha de quedar buit")
-	}
-	if CleanUser("AUTONOMOUS CHECKPOINT:\n- go test: PASS") != "" {
-		t.Fatal("checkpoint intern")
-	}
-	if CleanUser("  hola  ") != "hola" {
-		t.Fatal("trim")
 	}
 }

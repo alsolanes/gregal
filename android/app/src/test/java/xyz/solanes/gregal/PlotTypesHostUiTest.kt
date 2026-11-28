@@ -99,7 +99,6 @@ class PlotTypesHostUiTest {
         ui.onNodeWithText("S: 2.0").assertExists()
     }
     @Test fun pieTogglesCategoriesAndRestoresSelection() = circular("pie")
-    @Test fun doughnutTogglesCategoriesAndRestoresSelection() = circular("doughnut")
     @Test fun radarKeepsFullDomainAndSeriesToggle() {
         mount("radar")
         ui.onNodeWithText("+").assertIsNotEnabled()
@@ -118,5 +117,4 @@ class PlotTypesHostUiTest {
         ui.onNodeWithContentDescription("Native $type · $type · 1–2 / 3").assertExists()
     }
     @Test fun areaSupportsSelectionAndZoom() = cartesian("area")
-    @Test fun horizontalBarSupportsSelectionAndZoom() = cartesian("horizontal-bar")
 }

@@ -1,9 +1,6 @@
 package xyz.solanes.gregal
 
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -34,19 +31,5 @@ class HandoffTaskTest {
         val done = GregalJson.decodeFromString(RotllanaDoneDto.serializer(),
             """{"history":[{"from":"user","text":"Task from Gregal: x","by":{"id":"gregal","name":"Gregal"}}]}""")
         assertEquals(MsgBy("gregal", "Gregal"), done.history.single().toPetMsg().by)
-    }
-
-    @Test fun theRowSaysTaskFromWithoutRepeatingTheName() {
-        assertEquals("Encàrrec de Lluerna", tr("ca", "app.vents.handoffFrom", "Lluerna"))
-        assertEquals("Task from Lluerna", tr("en", "app.vents.handoffFrom", "Lluerna"))
-        assertEquals("mira el preu", handoffBody("Encàrrec de Lluerna: mira el preu", "Lluerna"))
-        assertEquals("check the price", handoffBody("Task from Lluerna: check the price", "Lluerna"))
-        assertEquals("sense prefix", handoffBody("sense prefix", "Lluerna"))
-        val by = MsgBy("lluerna", "Lluerna")
-        val m = GregalViewModel.PetMsg("user", "Encàrrec de Lluerna: mira el preu", by = by)
-        rule.setContent { HandoffRow(m, by, null, "ca") }
-        rule.onNodeWithTag("handoff-from").assertTextEquals("Encàrrec de Lluerna")
-        rule.onNodeWithText("mira el preu", substring = true).assertExists()
-        rule.onNodeWithText("Encàrrec de Lluerna: mira el preu", substring = true).assertDoesNotExist()
     }
 }

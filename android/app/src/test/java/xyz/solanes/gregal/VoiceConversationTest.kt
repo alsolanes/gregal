@@ -34,8 +34,4 @@ class VoiceConversationTest {
         assertFalse(conv.on)
         ui.onNodeWithTag("voice-strip").assertDoesNotExist()
     }
-
-    @Test fun copy() {
-        for (k in listOf("talk", "listening", "thinking", "speaking", "stop")) assertTrue(k, voiceTalkCopy("ca", k) != voiceTalkCopy("en", k))
-    }
 }

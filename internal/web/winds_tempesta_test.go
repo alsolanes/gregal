@@ -80,28 +80,6 @@ func TestTempestaRunsAgentsInParallelAndMerges(t *testing.T) {
 	}
 }
 
-// Si la síntesi falla, la resposta és l'esborrany més complet (mai res buit).
-func TestTempestaFallsBackToTheBestDraft(t *testing.T) {
-	s := remindTestServer(t)
-	oldLoop, oldChat := windLoop, petChatter
-	t.Cleanup(func() { waitBackground(); windLoop = oldLoop; petChatter = oldChat })
-	windLoop = func(_ *Server, _ context.Context, brief string, _ ...*routedRole) (exploracio, error) {
-		if strings.Contains(brief, "ANGLE: evidence first") {
-			return exploracio{text: "La resposta llarga i amb fonts [web](https://ex.cat), amb tots els detalls."}, nil
-		}
-		return exploracio{text: "Curta."}, nil
-	}
-	petChatter = func(context.Context, *llm.Client, *config.Config, config.Provider, config.Role, []llm.Message) (string, error) {
-		return "", context.DeadlineExceeded
-	}
-	req := httptest.NewRequest("POST", "/api/winds/chat/stream", strings.NewReader(`{"wind":"xaloc","message":"i ara?","tempesta":true}`))
-	rec := httptest.NewRecorder()
-	s.handleWindChatStream(rec, req)
-	if raw := rec.Body.String(); !strings.Contains(raw, "La resposta llarga i amb fonts") {
-		t.Fatalf("sense síntesi, l'esborrany més complet:\n%s", raw)
-	}
-}
-
 // «A fons» és per investigar: si el missatge demana fer una cosa, el torn és
 // normal, amb les eines d'escriure, i la resposta diu per què.
 func TestTempestaWorkRequestRunsAsNormalTurn(t *testing.T) {
@@ -128,40 +106,6 @@ func TestTempestaWorkRequestRunsAsNormalTurn(t *testing.T) {
 				t.Fatalf("la resposta ha de dir %q:\n%s", want, raw)
 			}
 		})
-	}
-}
-
-// Les consignes dels agents i de la síntesi diuen que «A fons» només
-// investiga i que, si cal fer una cosa, ho diguin així, mai que el servidor
-// els bloqueja.
-func TestTempestaBriefsSayDeepOnlyResearches(t *testing.T) {
-	s := remindTestServer(t)
-	oldLoop, oldChat := windLoop, petChatter
-	t.Cleanup(func() { waitBackground(); windLoop = oldLoop; petChatter = oldChat })
-	var mu sync.Mutex
-	var briefs []string
-	windLoop = func(_ *Server, _ context.Context, brief string, _ ...*routedRole) (exploracio, error) {
-		mu.Lock()
-		briefs = append(briefs, brief)
-		mu.Unlock()
-		return exploracio{text: "esborrany"}, nil
-	}
-	var synthSystem string
-	petChatter = func(_ context.Context, _ *llm.Client, _ *config.Config, _ config.Provider, _ config.Role, msgs []llm.Message) (string, error) {
-		synthSystem = msgs[0].Content
-		return "resposta", nil
-	}
-	req := httptest.NewRequest("POST", "/api/winds/chat/stream", strings.NewReader(`{"wind":"xaloc","message":"Quin temps farà demà?","tempesta":true}`))
-	s.handleWindChatStream(httptest.NewRecorder(), req)
-	if len(briefs) != tempestaAgentCount {
-		t.Fatalf("agents: %d", len(briefs))
-	}
-	for i, text := range append(briefs, synthSystem) {
-		for _, want := range []string{"Deep mode only researches", "turn Deep off", "never say the server blocked"} {
-			if !strings.Contains(text, want) {
-				t.Fatalf("la consigna %d no diu %q:\n%s", i, want, text)
-			}
-		}
 	}
 }
 

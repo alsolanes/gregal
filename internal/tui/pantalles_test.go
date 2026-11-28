@@ -1,9 +1,8 @@
 package tui
 
 import (
-	"os"
 	"path/filepath"
-	"strings"
+
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -108,16 +107,4 @@ var pantalles = []struct {
 	{"selector", func(t *testing.T, m *Model) { omplePantallaTorn(t, m); m.menu = settingsMenu(m) }},
 	{"pregunta", func(t *testing.T, m *Model) { omplePantallaTorn(t, m); m.pendingQ = preguntaDeMostra() }},
 	{"cockpit", func(t *testing.T, m *Model) { omplePantallaTorn(t, m); m.showTodos = true }},
-}
-
-// TestZZDumpVisual escriu la pantalla del torn a GREGAL_DUMP per revisar
-// el disseny sense arrencar el programa. Salta sense la variable.
-func TestZZDumpVisual(t *testing.T) {
-	dest := os.Getenv("GREGAL_DUMP")
-	if dest == "" {
-		t.Skip()
-	}
-	m := modelGolden(t, 120, 44)
-	omplePantallaTorn(t, &m)
-	os.WriteFile(dest, []byte(m.View()+"\n=====LINES=====\n"+strings.Join(m.lines, "\n")), 0o644)
 }

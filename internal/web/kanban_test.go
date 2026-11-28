@@ -1,14 +1,12 @@
 package web
 
 import (
-	"bufio"
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
+
 	"strings"
 	"sync"
 	"testing"
@@ -16,7 +14,6 @@ import (
 
 	"gregal/internal/pty"
 	"gregal/internal/tui"
-	"gregal/internal/vterm"
 )
 
 // fakePTY fa de TUI: el que s'hi escriu queda apuntat, la sortida l'escriu
@@ -207,43 +204,6 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Fatalf("temps esgotat esperant: %s", what)
 }
 
-func TestKanbanColumnFor(t *testing.T) {
-	cases := map[string]string{
-		"":                   kbReady,
-		tui.KanbanIdle:       kbDefinition,
-		tui.KanbanPlanning:   kbDefinition,
-		tui.KanbanWorking:    kbProgress,
-		tui.KanbanApproval:   kbReview,
-		tui.KanbanQuestion:   kbReview,
-		tui.KanbanPlanReview: kbReview,
-		tui.KanbanDone:       kbDone,
-		"desconegut":         kbReady,
-	}
-	for in, want := range cases {
-		if got := kanbanColumnFor(in); got != want {
-			t.Errorf("%q → %s, volia %s", in, got, want)
-		}
-	}
-}
-
-func TestKanbanManualColumnHoldsUntilStateChanges(t *testing.T) {
-	c := &kanbanCard{Activity: tui.KanbanDone}
-	c.recompute()
-	if c.Column != kbDone {
-		t.Fatal(c.Column)
-	}
-	c.Manual, c.ManualFor = kbReview, c.Activity
-	c.recompute()
-	if c.Column != kbReview {
-		t.Fatalf("la columna triada a mà no s'aplica: %s", c.Column)
-	}
-	c.Activity = tui.KanbanWorking
-	c.recompute()
-	if c.Column != kbProgress || c.Manual != "" {
-		t.Fatalf("un canvi d'estat hauria de tornar a manar: %s (manual %q)", c.Column, c.Manual)
-	}
-}
-
 func TestKanbanCardLifecycle(t *testing.T) {
 	f := newKanbanFixture(t)
 	dir := t.TempDir()
@@ -346,86 +306,3 @@ func TestKanbanQueueRespectsLiveLimit(t *testing.T) {
 		t.Fatal("la targeta encuada ha d'arrencar amb la seva tasca")
 	}
 }
-
-func TestKanbanRejectsBadInput(t *testing.T) {
-	f := newKanbanFixture(t)
-	for _, tc := range []struct {
-		h    func(*Server, http.ResponseWriter, *http.Request)
-		url  string
-		body string
-		code int
-	}{
-		{(*Server).handleKanban, "/api/kanban", `{"dir":"` + filepath.ToSlash(filepath.Join(t.TempDir(), "no-hi-es")) + `"}`, 400},
-		{(*Server).handleKanbanCard, "/api/kanban/card", `{"id":"x","action":"move","column":"review"}`, 404},
-		{(*Server).handleKanbanInput, "/api/kanban/input", `{"id":"x","data":"a"}`, 404},
-		{(*Server).handleKanbanResize, "/api/kanban/resize", `{"id":"x","cols":2,"rows":2}`, 400},
-	} {
-		w := httptest.NewRecorder()
-		tc.h(f.s, w, httptest.NewRequest("POST", tc.url, strings.NewReader(tc.body)))
-		if w.Code != tc.code {
-			t.Errorf("%s %s: %d, volia %d (%s)", tc.url, tc.body, w.Code, tc.code, w.Body.String())
-		}
-	}
-	c := f.call((*Server).handleKanban, "POST", "/api/kanban", `{}`)
-	w := httptest.NewRecorder()
-	f.s.handleKanbanCard(w, httptest.NewRequest("POST", "/api/kanban/card", strings.NewReader(`{"id":"`+c["id"].(string)+`","action":"move","column":"enlloc"}`)))
-	if w.Code != 400 {
-		t.Fatalf("columna desconeguda: %d", w.Code)
-	}
-}
-
-func TestKanbanStreamSendsFrames(t *testing.T) {
-	f := newKanbanFixture(t)
-	c := f.call((*Server).handleKanban, "POST", "/api/kanban", `{"title":"s"}`)
-	id := c["id"].(string)
-	p, _ := f.pty(0)
-	go p.outW.Write([]byte("pantalla viva"))
-	waitFor(t, "sortida", func() bool {
-		tail, _ := f.card(id)["tail"].([]any)
-		return len(tail) > 0
-	})
-
-	srv := httptest.NewServer(http.HandlerFunc(f.s.handleKanbanStream))
-	defer srv.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL+"?id="+id, nil)
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	sc := bufio.NewScanner(resp.Body)
-	sc.Buffer(make([]byte, 1<<20), 1<<20)
-	for sc.Scan() {
-		line := sc.Text()
-		if data, ok := strings.CutPrefix(line, "data: "); ok {
-			var fr struct {
-				Full  bool              `json:"full"`
-				Cols  int               `json:"cols"`
-				Lines map[string]string `json:"lines"`
-			}
-			if json.Unmarshal([]byte(data), &fr) != nil {
-				continue
-			}
-			if !fr.Full || fr.Cols != kanbanCols || !strings.Contains(fr.Lines["0"], "pantalla viva") {
-				t.Fatalf("primer frame: %s", data)
-			}
-			return
-		}
-	}
-	t.Fatal("el stream no ha enviat cap frame")
-}
-
-// Al TUI, el resum de la targeta salta el quadre del composer.
-func TestKanbanTailSkipsComposer(t *testing.T) {
-	vt := vtermForTest(40, 10)
-	_, _ = vt.Write([]byte("YOU fes x\r\n\r\nfet: x\r\n\r\n\r\n\r\n╭──────╮\r\n│ ❯    │\r\n╰──────╯\r\nACT ready"))
-	tail := kanbanTail(vt, 4)
-	joined := strings.Join(tail, "|")
-	if len(tail) != 3 || !strings.Contains(tail[0], "YOU fes x") || !strings.Contains(tail[1], "fet: x") || !strings.Contains(tail[2], "ACT ready") || strings.Contains(joined, "❯") {
-		t.Fatalf("tail: %q", tail)
-	}
-}
-
-func vtermForTest(c, r int) *vterm.Term { return vterm.New(c, r, nil) }

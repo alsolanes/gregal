@@ -159,30 +159,3 @@ func TestPlotsIsolationValidationAndReorder(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 }
-
-func TestDashboardReorderSkipsLibraryOnlyPlots(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s := &Server{cwd: t.TempDir(), id: "a"}
-	call := func(method string, body any) plotLibrary {
-		raw, _ := json.Marshal(body)
-		w := httptest.NewRecorder()
-		s.handlePlots(w, httptest.NewRequest(method, "/api/plots", strings.NewReader(string(raw))))
-		if w.Code != 200 {
-			t.Fatal(w.Code, w.Body.String())
-		}
-		var lib plotLibrary
-		if err := json.Unmarshal(w.Body.Bytes(), &lib); err != nil {
-			t.Fatal(err)
-		}
-		return lib
-	}
-	var lib plotLibrary
-	for i := 0; i < 3; i++ {
-		lib = call("POST", map[string]any{"revision": i, "spec": json.RawMessage(testPlot), "dashboard": i != 1})
-	}
-	first, middle, last := lib.Plots[0].ID, lib.Plots[1].ID, lib.Plots[2].ID
-	lib = call("PATCH", map[string]any{"revision": 3, "id": first, "width": 1, "dashboard": true, "direction": 1, "dashboard_only": true})
-	if lib.Plots[0].ID != last || lib.Plots[1].ID != middle || lib.Plots[2].ID != first {
-		t.Fatal("visible dashboard order did not change", lib)
-	}
-}

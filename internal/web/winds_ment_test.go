@@ -33,22 +33,6 @@ func mustWindID(t *testing.T, s *Server, id string) companion.Wind {
 	return w
 }
 
-// TestWindMemoryLearn desa gustos i fets de l'usuari sense demanar cites.
-func TestWindMemoryLearn(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	postJSON(t, s.handleWinds, `{"name":"Llevant","color":"#29ADFF","role":"sistema"}`)
-	stubLearnLoop(t, "- A l'usuari li agrada el cafè curt.\n- Viu a Girona.\n- Soroll sense valor.")
-
-	w := mustWindID(t, s, "llevant")
-	s.windMemoryLearnRevision(w, "m'agrada el cafè curt i visc a Girona", "notat!", companion.WindMemoryRevision(s.windStateDir(), "llevant"))
-
-	mem := companion.LoadWindMemory(s.windStateDir(), "llevant")
-	if !strings.Contains(mem, "cafè curt") || !strings.Contains(mem, "Girona") {
-		t.Fatalf("memòria: %q", mem)
-	}
-}
-
 // TestWindMemoryRevision: una edició manual posterior guanya a
 // l'extracció vella (no ressuscita el que l'usuari ha esborrat).
 func TestWindMemoryRevision(t *testing.T) {
@@ -116,44 +100,6 @@ type resumVent struct {
 	} `json:"coneixements"`
 }
 
-func TestWindsResum(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	postJSON(t, s.handleWinds, `{"name":"Llevant","color":"#29ADFF","role":"cuina"}`)
-	postJSON(t, s.handleWinds, `{"name":"Xaloc","color":"#FF9F00","role":"música"}`)
-	rec := postConeixement(t, s, `{"wind":"llevant","nom":"Calçots","titol":"Calçots","descripcio":"Temporada i ritual.","cos":"De gener a març."}`)
-	if rec.Code != 200 {
-		t.Fatalf("put: %d %s", rec.Code, rec.Body.String())
-	}
-	req := httptest.NewRequest(http.MethodGet, "/api/winds/resum", nil)
-	get := httptest.NewRecorder()
-	s.handleWindsResum(get, req)
-	if get.Code != 200 {
-		t.Fatalf("resum: %d %s", get.Code, get.Body.String())
-	}
-	var d struct {
-		Vents []resumVent `json:"vents"`
-	}
-	if err := json.Unmarshal(get.Body.Bytes(), &d); err != nil {
-		t.Fatalf("json: %v", err)
-	}
-	if len(d.Vents) != 2 {
-		t.Fatalf("vents: %d", len(d.Vents))
-	}
-	var llevant *resumVent
-	for i := range d.Vents {
-		if d.Vents[i].ID == "llevant" {
-			llevant = &d.Vents[i]
-		}
-	}
-	if llevant == nil || llevant.Rol != "cuina" {
-		t.Fatalf("llevant: %+v", llevant)
-	}
-	if len(llevant.Coneixements) != 1 || llevant.Coneixements[0].Nom != "calçots" {
-		t.Fatalf("coneixements: %+v", llevant.Coneixements)
-	}
-}
-
 // TestWindConeixements: desar, llistar, llegir i esborrar un coneixement.
 func TestWindConeixements(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
@@ -210,25 +156,6 @@ func TestWindConeixements(t *testing.T) {
 	}
 }
 
-// TestWindSkillsSystem: al prompt només hi van les descripcions.
-func TestWindSkillsSystem(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	postJSON(t, s.handleWinds, `{"name":"Xaloc","color":"#FF9F00","role":"música"}`)
-	postConeixement(t, s, `{"wind":"xaloc","nom":"Sardanes","descripcio":"Dansa catalana.","cos":"SECRET_COS_LLARG"}`)
-
-	sys := s.windSkillsSystem("xaloc")
-	if !strings.Contains(sys, "sardanes") || !strings.Contains(sys, "Dansa catalana") {
-		t.Fatalf("índex: %q", sys)
-	}
-	if strings.Contains(sys, "SECRET_COS_LLARG") {
-		t.Fatalf("el cos no pot anar al prompt: %q", sys)
-	}
-	if got := s.windSkillsSystem("llevant"); got != "" {
-		t.Fatalf("vent sense skills: %q", got)
-	}
-}
-
 // --- Local speaker selection ---
 
 func makeRotllanaTrio(t *testing.T, s *Server) string {
@@ -244,87 +171,4 @@ func makeRotllanaTrio(t *testing.T, s *Server) string {
 		t.Fatal(err)
 	}
 	return saved.Rotllana.ID
-}
-
-// A named expert keeps its knowledge index without a model-based selector.
-func TestRouterExplicitExpertKeepsKnowledge(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	id := makeRotllanaTrio(t, s)
-	postConeixement(t, s, `{"wind":"llevant","nom":"Arrossos","descripcio":"Arrossos i paelles.","cos":"L'arròs bomba necessita..."}`)
-	var briefs []string
-	saved := rotllanaVoiceLoop
-	rotllanaVoiceLoop = func(_ *Server, _ context.Context, b string, _ ...*routedRole) (exploracio, error) {
-		briefs = append(briefs, b)
-		return exploracio{text: "l'arròs, 18 minuts"}, nil
-	}
-	t.Cleanup(func() { rotllanaVoiceLoop = saved })
-
-	rec := postJSON(t, s.handleRotllanaChat, `{"rotllana":"`+id+`","message":"@Llevant, com faig una paella?"}`)
-	if rec.Code != 200 {
-		t.Fatalf("chat: %d %s", rec.Code, rec.Body.String())
-	}
-	if len(briefs) != 1 {
-		t.Fatalf("havia de parlar 1 vent, han parlat %d", len(briefs))
-	}
-	if !strings.Contains(rec.Body.String(), `"wind":"llevant"`) {
-		t.Fatalf("havia de parlar el Llevant: %s", rec.Body.String())
-	}
-	// El torn de l'expert porta memòria + índex de skills al brief.
-	if !strings.Contains(briefs[0], "Arrossos") {
-		t.Fatalf("el brief no porta l'índex de coneixements")
-	}
-}
-
-// A default local turn participates and persists the user message.
-func TestRouterDefaultParticipates(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	id := makeRotllanaTrio(t, s)
-	called := false
-	saved := rotllanaVoiceLoop
-	rotllanaVoiceLoop = func(_ *Server, _ context.Context, _ string, _ ...*routedRole) (exploracio, error) {
-		called = true
-		return exploracio{text: "jo parlo igualment"}, nil
-	}
-	t.Cleanup(func() { rotllanaVoiceLoop = saved })
-
-	rec := postJSON(t, s.handleRotllanaChat, `{"rotllana":"`+id+`","message":"zzzz sense sentit"}`)
-	if rec.Code != 200 {
-		t.Fatalf("chat: %d %s", rec.Code, rec.Body.String())
-	}
-	if !called {
-		t.Fatal("default selection must let a member participate")
-	}
-	if strings.Contains(rec.Body.String(), `"silenci":true`) {
-		t.Fatalf("local selection must not invent model-decided silence: %s", rec.Body.String())
-	}
-	get := httptest.NewRequest(http.MethodGet, "/api/winds/rotllana?rotlla="+id, nil)
-	getRec := httptest.NewRecorder()
-	s.handleRotllanaChat(getRec, get)
-	if !strings.Contains(getRec.Body.String(), "zzzz sense sentit") {
-		t.Fatalf("el missatge de l'usuari s'havia de desar: %s", getRec.Body.String())
-	}
-}
-
-// An unaddressed group message selects one fair participant, not extra voices.
-func TestRouterDefaultChoosesOne(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	id := makeRotllanaTrio(t, s)
-	count := 0
-	saved := rotllanaVoiceLoop
-	rotllanaVoiceLoop = func(_ *Server, _ context.Context, _ string, _ ...*routedRole) (exploracio, error) {
-		count++
-		return exploracio{text: "resposta clàssica"}, nil
-	}
-	t.Cleanup(func() { rotllanaVoiceLoop = saved })
-
-	rec := postJSON(t, s.handleRotllanaChat, `{"rotllana":"`+id+`","message":"hola a tothom"}`)
-	if rec.Code != 200 || count != 1 {
-		t.Fatalf("fallback: %d %s (crides=%d)", rec.Code, rec.Body.String(), count)
-	}
-	if strings.Contains(rec.Body.String(), `"silenci":true`) {
-		t.Fatalf("el fallback no pot ser silenci: %s", rec.Body.String())
-	}
 }

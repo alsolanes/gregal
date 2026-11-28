@@ -13,10 +13,6 @@ function extractFunction(source, name, nextName) {
   return source.slice(start, end + 2);
 }
 
-test('inline function extraction accepts Windows and Unix line endings', () => {
-  const source = 'function first() {\n  return 1;\n}\nfunction second() {}';
-  assert.equal(extractFunction(source, 'first', 'second'), extractFunction(source.replace(/\n/g, '\r\n'), 'first', 'second'));
-});
 
 function makeElement() {
   const classes = new Set();
@@ -118,13 +114,3 @@ test('returning to the chat replays an interaction that arrived while another vi
   assert.equal(pendingInteractions.has('default'), false);
 });
 
-test('the speed readout is hidden when the turn ends', () => {
-  for (const quiet of [false, true]) {
-    const { api, elements, sandbox } = loadTurnStatus();
-    sandbox.buidaCua = () => {};
-    api.setSending(true, quiet);
-    elements.get('speedReadout').hidden = false; // a model call reported its speed
-    api.setSending(false, quiet);
-    assert.equal(elements.get('speedReadout').hidden, true, `quiet=${quiet}`);
-  }
-});

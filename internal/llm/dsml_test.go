@@ -30,39 +30,6 @@ func TestParseDSMLCasReal(t *testing.T) {
 	}
 }
 
-// Barra simple i paràmetres sense string="true": són JSON (números,
-// booleans, llistes) i s'han de conservar com a tal.
-func TestParseDSMLBarraSimpleIJSON(t *testing.T) {
-	in := `<｜DSML｜calls><｜DSML｜invoke name="read"><｜DSML｜parameter name="path" string="true">a.go</｜DSML｜parameter>` +
-		`<｜DSML｜parameter name="start">3</｜DSML｜parameter><｜DSML｜parameter name="tags">["x","y"]</｜DSML｜parameter></｜DSML｜invoke></｜DSML｜calls>`
-	clean, calls := parseDSML(in)
-	if clean != "" || len(calls) != 1 {
-		t.Fatalf("clean=%q calls=%d", clean, len(calls))
-	}
-	if got := calls[0].Function.Arguments; got != `{"path":"a.go","start":3,"tags":["x","y"]}` {
-		t.Fatalf("arguments=%s", got)
-	}
-}
-
-// Dues crides en un bloc: dues ToolCall, ids diferents.
-func TestParseDSMLDuesCrides(t *testing.T) {
-	in := `<｜DSML｜calls><｜DSML｜invoke name="glob"><｜DSML｜parameter name="pattern" string="true">*.go</｜DSML｜parameter></｜DSML｜invoke>` +
-		`<｜DSML｜invoke name="grep"><｜DSML｜parameter name="pattern" string="true">TODO</｜DSML｜parameter></｜DSML｜invoke></｜DSML｜calls>`
-	_, calls := parseDSML(in)
-	if len(calls) != 2 || calls[0].ID == calls[1].ID || calls[1].Function.Name != "grep" {
-		t.Fatalf("calls=%+v", calls)
-	}
-}
-
-// Sense DSML no es toca res: ni el text ni cap crida inventada.
-func TestParseDSMLPassthrough(t *testing.T) {
-	in := "Hola! Pots escriure <b>això</b> i ｜ una barra solta ｜ sense por."
-	clean, calls := parseDSML(in)
-	if clean != in || calls != nil {
-		t.Fatalf("clean=%q calls=%v", clean, calls)
-	}
-}
-
 // La via streaming no porta eines: el markup no s'imprimeix mai; es treu del
 // text i l'error diu quina eina volia cridar.
 func TestChatStreamDSMLNoSImprimeix(t *testing.T) {

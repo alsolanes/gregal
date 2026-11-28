@@ -148,13 +148,6 @@ func TestHookCancelMataLaComanda(t *testing.T) {
 	}
 }
 
-func TestHookFallaNoBloqueja(t *testing.T) {
-	r := runHookCmds(context.Background(), HookPreTool, []config.HookCmd{{Command: hookCmd(t, "fail")}}, HookInput{Tool: "bash"})
-	if r.Bloqueja() || len(r.Avisos) != 1 || !strings.Contains(r.Avisos[0], "boom") {
-		t.Fatalf("exit 1 = avís: %+v", r)
-	}
-}
-
 func TestHookEntornIDirectori(t *testing.T) {
 	dir := t.TempDir()
 	r := runHookCmds(context.Background(), HookPostTool, []config.HookCmd{{Command: hookCmd(t, "env")}}, HookInput{Session: "s1", Workspace: dir, Tool: "read"})

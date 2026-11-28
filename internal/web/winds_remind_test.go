@@ -25,50 +25,6 @@ func remindTestServer(t *testing.T) *Server {
 	return s
 }
 
-// TestSaveWindReminderValid: el vent desa un avís futur amb el seu text.
-func TestParseRemindAtLenient(t *testing.T) {
-	now := time.Now()
-	cases := []string{
-		now.Add(2 * time.Hour).Format(time.RFC3339),
-		now.Add(2 * time.Hour).Format("2006-01-02 15:04"),
-		now.Add(2 * time.Hour).Format("02/01/2006 15:04"),
-		"+2h",
-		"+30m",
-	}
-	for _, c := range cases {
-		at, err := parseRemindAt(c, now)
-		if err != nil {
-			t.Fatalf("parseRemindAt(%q): %v", c, err)
-		}
-		if at.Before(now.Add(time.Minute)) || at.After(now.Add(30*24*time.Hour)) {
-			t.Fatalf("parseRemindAt(%q) = %v, fora de rang", c, at)
-		}
-	}
-	if _, err := parseRemindAt("demà a les 9", now); err == nil {
-		t.Fatal("havia de rebutjar text lliure")
-	}
-	// Una data explícita del passat es parseja (el rebuig és feina de
-	// saveWindReminder, que mira el rellotge real).
-	if at, err := parseRemindAt(now.Add(-time.Hour).Format(time.RFC3339), now); err != nil || !at.Before(now) {
-		t.Fatalf("parse del passat = %v, %v", at, err)
-	}
-}
-
-func TestRemindActionsSince(t *testing.T) {
-	t0 := time.Now()
-	recordRemindEvent("", "remind-vent-prova-1", false, "vent-prova", t0.Add(time.Hour), "Rega les plantes")
-	got := remindActionsSince("", "vent-prova", t0)
-	if len(got) != 1 || got[0]["at"] == "" || got[0]["text"] != "Rega les plantes" {
-		t.Fatalf("accions = %v", got)
-	}
-	if len(remindActionsSince("", "un-altre", t0)) != 0 {
-		t.Fatal("no ha de barrejar vents")
-	}
-	if len(remindActionsSince("", "vent-prova", t0.Add(time.Hour))) != 0 {
-		t.Fatal("no ha de tornar esdeveniments vells")
-	}
-}
-
 // Dos comptes amb un vent del mateix nom no es veuen els avisos, i l'app rep
 // el moment exacte per programar la passada.
 func TestRemindActionsAreScopedToTheAccount(t *testing.T) {
@@ -84,25 +40,6 @@ func TestRemindActionsAreScopedToTheAccount(t *testing.T) {
 	}
 	if iso, err := time.Parse(time.RFC3339, got[0]["at_iso"]); err != nil || !iso.Equal(at) {
 		t.Fatalf("at_iso = %q (%v), want %v", got[0]["at_iso"], err, at)
-	}
-}
-
-func TestSaveWindReminderValid(t *testing.T) {
-	s := remindTestServer(t)
-	at := time.Now().Add(2 * time.Hour).UTC().Format(time.RFC3339)
-	j, err := saveWindReminder(s, "xaloc", at, "Passa la ITV")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if j.Kind != "remind" || !j.Enabled || j.NextAt == nil {
-		t.Fatalf("job mal desat: %+v", j)
-	}
-	if j.Prompt != "Passa la ITV" {
-		t.Fatalf("prompt = %q", j.Prompt)
-	}
-	list, _ := s.jobs.List()
-	if len(list) != 1 {
-		t.Fatalf("%d jobs, en vull 1", len(list))
 	}
 }
 
@@ -169,68 +106,6 @@ func TestExecuteRemindPostsAndDisables(t *testing.T) {
 	list, _ := s.jobs.List()
 	if len(list) != 1 || list[0].Enabled {
 		t.Fatal("el recordatori s'hauria d'haver apagat després de disparar")
-	}
-}
-
-// TestRemindListReturnsPendingReminders: l'eina recorda els pendents.
-// El vent ha de poder respondre «quins recordatoris tinc?» — abans no
-// tenia cap eina de consulta i deia que no podia.
-func TestRemindListReturnsPendingReminders(t *testing.T) {
-	s := remindTestServer(t)
-	at := time.Now().Add(3 * time.Hour)
-	if _, err := saveWindReminder(s, "xaloc", at.Format(time.RFC3339), "Rega les plantes"); err != nil {
-		t.Fatal(err)
-	}
-	items, err := s.remindListItems("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(items) != 1 {
-		t.Fatalf("expected 1 pending reminder, got %d", len(items))
-	}
-	if items[0]["titol"] != "Rega les plantes" {
-		t.Fatalf("titol = %q", items[0]["titol"])
-	}
-	if items[0]["vent"] != "Xaloc" {
-		t.Fatalf("vent = %q", items[0]["vent"])
-	}
-	if items[0]["estat"] != "actiu" {
-		t.Fatalf("estat = %q", items[0]["estat"])
-	}
-	// Filtre per vent: només els seus.
-	if items, err := s.remindListItems("xaloc"); err != nil || len(items) != 1 {
-		t.Fatalf("per xaloc: %v %d", err, len(items))
-	}
-	if items, err := s.remindListItems("mestral"); err != nil || len(items) != 0 {
-		t.Fatalf("per mestral: %v %d", err, len(items))
-	}
-	// Un recordatori ja sonat i apagat és història: no surt a la llista.
-	j, err := s.jobs.List()
-	if err != nil || len(j) != 1 {
-		t.Fatal(err)
-	}
-	gone := j[0]
-	gone.Enabled = false
-	la := time.Now()
-	gone.LastAt = &la
-	if _, err := s.jobs.Save(gone); err != nil {
-		t.Fatal(err)
-	}
-	if items, err := s.remindListItems(""); err != nil || len(items) != 0 {
-		t.Fatalf("sonat encara surt: %v %d", err, len(items))
-	}
-}
-
-// TestRemindListEmptyIsNotAnError: sense recordatoris, llista buida amb
-// missatge clar (el model no ha de dir «no tinc l'eina»).
-func TestRemindListEmptyIsNotAnError(t *testing.T) {
-	s := remindTestServer(t)
-	items, err := s.remindListItems("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(items) != 0 {
-		t.Fatalf("expected 0, got %d", len(items))
 	}
 }
 

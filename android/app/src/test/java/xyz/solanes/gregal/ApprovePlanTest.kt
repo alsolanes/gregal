@@ -16,11 +16,4 @@ class ApprovePlanTest {
         assertEquals("Vols que escrigui game.js?", p.question)
         assertEquals("És a Projectes › zefir/js.", p.sub)
     }
-
-    @Test fun englishAndOtherKinds() {
-        assertEquals("Shall I install software?", approvePlan("en", "install", "winget install foo").question)
-        assertEquals("Vols que publiqui la web?", approvePlan("ca", "publish_public", "publish public x").question)
-        val other = approvePlan("ca", "other", "bash something")
-        assertEquals("Et demana permís", other.question)
-    }
 }

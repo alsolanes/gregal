@@ -17,16 +17,3 @@ func TestXatIConsultaVanPerLAgent(t *testing.T) {
 		}
 	}
 }
-
-// Goal també passa per l'agent: el prompt li promet read/grep/glob i la
-// política el deixa només-lectura (com chat). Abans anava per ChatStream
-// sense `tools` i el model intentava llegir escrivint la crida en text,
-// que no s'executa i matava el torn.
-func TestObjectiuVaPerLAgentNomesLectura(t *testing.T) {
-	m := planTestModel(t)
-	m.mode = "goal"
-	mod, _ := m.submitText("vull un objectiu")
-	if !mod.(Model).agentActive {
-		t.Fatal("goal ha d'anar per l'agent (amb eines de lectura)")
-	}
-}

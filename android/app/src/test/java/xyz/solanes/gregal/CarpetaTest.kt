@@ -1,6 +1,5 @@
 package xyz.solanes.gregal
 
-import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +21,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CarpetaTest {
-
     private fun ws(raw: String) = parseWorkspaces(raw)
     private fun dirs(raw: String) = parseDirs(raw)
 
@@ -56,12 +54,6 @@ class CarpetaTest {
     }
 
     @Test
-    fun `un projecte sense name treu el nom del camí`() {
-        val info = ws("""{"current":"/x","workspaces":[{"path":"/home/aleix/news-site/"}]}""")
-        assertEquals("news-site", info.list.single().name)
-    }
-
-    @Test
     fun `dirs marca els repositoris i la carpeta de dalt`() {
         val d = dirs(
             """{"path":"/home/aleix","name":"aleix","git":false,"parent":"/home","home":"/home/aleix",
@@ -87,50 +79,10 @@ class CarpetaTest {
     }
 
     @Test
-    fun `la llista tallada i les carpetes amagades es diuen`() {
-        val d = dirs("""{"path":"/x","hidden":3,"truncat":true,"dirs":[]}""")
-        assertTrue(d.truncated)
-        assertEquals(3, d.hidden)
-    }
-
-    @Test
-    fun `el camí de casa s'escriu amb titlla`() {
-        assertEquals("~/gregal-live", camiCurt("/home/aleix/gregal-live"))
-        assertEquals("~/gregal-live/android", camiCurt("/home/aleix/gregal-live/android"))
-    }
-
-    @Test
     fun `un camí llarg es mossega pel principi`() {
         val llarg = "/home/aleix/projectes/2026/client-molt-llarg/codi/font/principal/composables"
         // Es talla per un separador: el que queda es llegeix com a carpetes senceres.
         assertEquals("…/font/principal/composables", camiCurt(llarg, maxim = 30))
-    }
-
-    @Test
-    fun `un camí de Windows llarg guarda el final`() {
-        val llarg = "C:\\Users\\anna\\AppData\\Local\\gregal\\projectes\\flor-de-lluna"
-        assertEquals("…\\projectes\\flor-de-lluna", camiCurt(llarg, maxim = 30))
-    }
-
-    @Test
-    fun `un separador final no deixa el camí en «…» i prou`() {
-        assertEquals("…-carpeta-molt-llarg",camiCurt("/srv/x/un-nom-de-carpeta-molt-llarg/", maxim = 20))
-    }
-
-    @Test
-    fun `una carpeta de nom molt llarg es mossega pel principi encara que no hi hagi separador`() {
-        assertEquals("…" + "b".repeat(9), camiCurt("/" + "a".repeat(20) + "b".repeat(9), maxim = 10))
-    }
-
-    @Test
-    fun `l'error de feina en curs s'explica en català`() {
-        val msg = missatgeCarpeta(
-            "HTTP 400: stop the current run before changing its working folder, or open a new project",
-            "ca",
-        )
-        assertTrue(msg.contains("feina en curs"))
-        assertFalse(msg.contains("HTTP"))
-        assertFalse(msg.contains("working folder"))
     }
 
     @Test

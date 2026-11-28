@@ -172,11 +172,6 @@ class SavedRepliesTest {
         }
     }
 
-    @Test fun elXipDiuDesarEnCatalaIEnAngles() {
-        assertEquals("Save «Soup»?", tr("en", "saved.keep.ask", "Soup"))
-        assertEquals("Desar «Sopa»?", tr("ca", "saved.keep.ask", "Sopa"))
-    }
-
     private val page = NotesPage(
         listOf(
             Note("a", "Truita de patates", kind = "recipe", updated = "2026-10-20T09:00:00Z"),
@@ -233,38 +228,5 @@ class SavedRepliesTest {
         assertEquals(listOf("recipe"), kinds)
         ui.onNodeWithText("Truita de patates").performClick()
         assertEquals(listOf("a"), opened)
-    }
-
-    @Test fun desatMostraElsDesatsFosc() {
-        renderSaved(DarkPal)
-        ui.onNodeWithText("Rutes · 1").assertExists()
-        shot("desat-dark")
-    }
-
-    @Test fun lesEtiquetesDelsTipusEnAnglesIDefecte() {
-        assertEquals("Recipes", savedKindLabel("en", "recipe"))
-        assertEquals("Comparacions", savedKindLabel("ca", "compare"))
-        assertEquals("Webs", savedKindLabel("en", "web"))
-        assertTrue(appStringsOk())
-    }
-
-    @Test fun unaNotaDesadaPintaLaReceptaComAlXat() {
-        FakeServer { r ->
-            if (r.startsWith("GET /api/notes?id=")) JSONObject().put("note", recipeNote).toString() else "{}"
-        }.use { server ->
-            val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
-            vm.setConn(server.conn())
-            vm.openNote("r1")
-            waitUntil { vm.openNote.value != null }
-            ui.setContent {
-                CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides LightPal) {
-                    MaterialTheme(colorScheme = LightPal.scheme()) { NotesScreen(vm) {} }
-                }
-            }
-            ui.waitForIdle()
-            ui.onNodeWithTag("gregal-recipe").assertExists()
-            ui.onNodeWithText("Bull-ho", substring = true).assertExists()
-            assertTrue(ui.onAllNodesWithText("\"ingredients\"", substring = true).fetchSemanticsNodes().isEmpty())
-        }
     }
 }

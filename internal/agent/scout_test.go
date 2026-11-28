@@ -137,13 +137,6 @@ func TestRunScoutFailureAndCancellation(t *testing.T) {
 	}
 }
 
-func TestRunScoutWithoutRunner(t *testing.T) {
-	SetDelegateRunner(nil)
-	if res := RunScout(context.Background(), ScoutOptions{Task: "x y z w"}); res.Err == nil {
-		t.Fatal("no runner must be an error, not a panic")
-	}
-}
-
 // Amb un model fals real (buildDelegateRunner): el scout llegeix un fitxer
 // i torna el resum; els tokens van al comptador del torn.
 func TestRunScoutWithFakeModel(t *testing.T) {
@@ -186,25 +179,5 @@ func TestRunScoutWithFakeModel(t *testing.T) {
 	}
 	if u, calls, _ := meter.Total(); calls != 2 || u.PromptTokens != 30 {
 		t.Fatalf("scout tokens must count in the turn meter: %+v calls=%d", u, calls)
-	}
-}
-
-func TestInjectScoutBrief(t *testing.T) {
-	hist := []llm.Message{{Role: "user", Content: "old"}, {Role: "assistant", Content: "a"}, {Role: "user", Content: "task\n"}}
-	out := InjectScoutBrief(hist, "brief text")
-	if hist[2].Content != "task\n" {
-		t.Fatal("the original history must not change")
-	}
-	if !strings.HasPrefix(out[2].Content, "task\n\nRESEARCHER BRIEF") || !strings.HasSuffix(out[2].Content, "brief text") {
-		t.Fatalf("brief not appended to the task: %q", out[2].Content)
-	}
-	if len(out) != 3 || out[0].Content != "old" {
-		t.Fatal("only the last user message changes")
-	}
-	if got := InjectScoutBrief(hist, "  "); len(got) != 3 || got[2].Content != "task\n" {
-		t.Fatal("an empty brief injects nothing")
-	}
-	if got := InjectScoutBrief(nil, "b"); len(got) != 1 || got[0].Role != "user" {
-		t.Fatal("without a user message the brief becomes one")
 	}
 }

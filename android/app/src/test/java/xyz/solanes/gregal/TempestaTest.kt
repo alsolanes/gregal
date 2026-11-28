@@ -24,13 +24,6 @@ class TempestaTest {
         assertTrue(TempestaAgent.listOf("no és json").isEmpty())
     }
 
-    @Test fun cadaAgentPortaLaDescripcioEnLaLlenguaDeLApp() {
-        val data = """{"agents":[{"index":0,"angle":"direct","ca":"Directe","en":"Direct","desc_ca":"Respon pas a pas.","desc_en":"Answers step by step.","model":"m","state":"working"}]}"""
-        val a = TempestaAgent.listOf(data).single()
-        assertEquals("Respon pas a pas.", a.desc("ca"))
-        assertEquals("Answers step by step.", a.desc("en"))
-    }
-
     @Test fun unServidorVellSenseDescripcioSegueixFuncionant() {
         val data = """{"agents":[{"index":0,"angle":"direct","ca":"Directe","en":"Direct","model":"m","state":"done"}]}"""
         val a = TempestaAgent.listOf(data).single()

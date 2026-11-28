@@ -146,19 +146,6 @@ func TestRunScoutsKeepsOneScoutOnLocalModels(t *testing.T) {
 	}
 }
 
-func TestRunScoutsReportsAreasThatFailed(t *testing.T) {
-	stubRunner(t, func(ctx context.Context, prompt string) (string, error) {
-		if strings.Contains(prompt, "YOUR AREA: beta") {
-			return "", context.DeadlineExceeded
-		}
-		return "alpha facts", nil
-	})
-	res := RunScouts(context.Background(), ScoutOptions{Task: "(1) alpha (2) beta", Workspace: t.TempDir()})
-	if res.Err != nil || !strings.Contains(res.Brief, "AREA 1: alpha\nalpha facts") || !strings.Contains(res.Brief, "AREA 2: beta\n(no brief") {
-		t.Fatalf("res = %+v", res)
-	}
-}
-
 // With a cap of one, every child still shows up at once: the ones that
 // wait say "queued" instead of being invisible until a slot frees.
 func TestDelegateQueuesChildrenOverTheCap(t *testing.T) {

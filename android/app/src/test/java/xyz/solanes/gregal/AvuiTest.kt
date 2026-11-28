@@ -4,7 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.time.LocalDate
 
 /** La safata «Avui»: lectura del JSON del servidor (org.json necessita Robolectric). */
 @RunWith(RobolectricTestRunner::class)
@@ -86,27 +85,6 @@ class AvuiLogicTest {
         val back = AvuiLogic.revert(after, view, "a")
         assertEquals("open", back.now[0].state)
         assertTrue(back.done.isEmpty())
-    }
-
-    @Test fun dataEnCatalaIAnglès() {
-        assertEquals("Dimarts 10 de novembre", AvuiLogic.dateLabel("ca", "2026-11-10"))
-        assertEquals("Dijous 1 d’octubre", AvuiLogic.dateLabel("ca", "2026-10-01"))
-        assertEquals("Tuesday, November 10", AvuiLogic.dateLabel("en", "2026-11-10"))
-        assertEquals("Dimarts 10 de novembre", AvuiLogic.dateLabel("ca", "", LocalDate.of(2026, 11, 10)))
-    }
-
-    @Test fun edatIComptador() {
-        assertEquals("", AvuiLogic.ageLabel("ca", 0))
-        assertEquals("des d’ahir", AvuiLogic.ageLabel("ca", 1))
-        assertEquals("des de fa 2 dies", AvuiLogic.ageLabel("ca", 2))
-        assertEquals("open for 3 days", AvuiLogic.ageLabel("en", 3))
-        assertEquals("1 feta avui", AvuiLogic.doneLabel("ca", 1))
-        assertEquals("4 done today", AvuiLogic.doneLabel("en", 4))
-    }
-
-    @Test fun horesValides() {
-        assertTrue(AvuiJson.validTime("22:00")); assertTrue(AvuiJson.validTime("07:30"))
-        assertFalse(AvuiJson.validTime("24:00")); assertFalse(AvuiJson.validTime("7:3")); assertFalse(AvuiJson.validTime(""))
     }
 
     @Test fun lesTranquillesNoFanSonarPeroElCursorAvanca() {

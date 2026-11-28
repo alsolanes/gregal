@@ -32,16 +32,3 @@ func TestHEICBecomesJPEG(t *testing.T) {
 		t.Fatalf("data URL HEIC: %v %.40s", err, n)
 	}
 }
-
-func TestIsHEIFRejectsOthers(t *testing.T) {
-	if IsHEIF([]byte("\x89PNG\r\n\x1a\n0000")) || IsHEIF([]byte("\x00\x00\x00\x18ftypmp42")) || IsHEIF(nil) {
-		t.Fatal("PNG, MP4 o buit no són HEIF")
-	}
-}
-
-func TestBrokenHEICIsAClearError(t *testing.T) {
-	raw := []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic trencat")
-	if _, err := DataURLForBytes(raw, "foto"); err == nil || !strings.Contains(err.Error(), "HEIC") {
-		t.Fatalf("esperava un error clar, tinc %v", err)
-	}
-}

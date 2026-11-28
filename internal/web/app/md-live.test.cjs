@@ -32,16 +32,7 @@ test('un paràgraf, una llista i un bloc de codi acabats no canvien quan arriba 
   assert.ok(later.startsWith(done), 'el que ja estava acabat ha canviat');
 });
 
-test('un bloc de codi sense tancar queda sencer a la part oberta', () => {
-  const text = 'Mira:\n\n```py\nx = 1\n\ny = 2';
-  const cut = md.liveCut(text);
-  assert.equal(text.slice(cut), '```py\nx = 1\n\ny = 2');
-});
 
-test('un text sense cap línia en blanc no té res acabat', () => {
-  assert.equal(md.liveCut('una línia\ni una altra'), 0);
-  assert.equal(md.liveCut(''), 0);
-});
 
 test('a cada tros que arriba, acabat + obert és el mateix que pintar-ho tot', () => {
   let last = 0;

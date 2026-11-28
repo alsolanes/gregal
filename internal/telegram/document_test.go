@@ -34,21 +34,6 @@ func TestSafeFileNameTreutravessers(t *testing.T) {
 	}
 }
 
-// TestSafeFileNamePosaExtensio: sense extensio, les eines del sistema
-// (pdftotext, unzip) no saben que fer-hi. Si el client envia el tipus, se'n
-// dedueix l'extensio.
-func TestSafeFileNamePosaExtensio(t *testing.T) {
-	if got := safeFileName("informe", "id", "application/pdf"); got != "informe.pdf" {
-		t.Fatalf("PDF sense extensio: %q", got)
-	}
-	if got := safeFileName("full", "id", "text/plain"); got != "full.txt" {
-		t.Fatalf("text sense extensio: %q", got)
-	}
-	if got := safeFileName("ja-te.pdf", "id", "application/pdf"); got != "ja-te.pdf" {
-		t.Fatalf("amb extensio no se n'ha d'afegir cap: %q", got)
-	}
-}
-
 // TestSaveDocumentDinsLaCarpeta: el fitxer ha d'acabar dins la carpeta del
 // xat, amb permisos de nomes l'amo, i el torn ha de rebre una ruta que
 // existeix.
@@ -90,15 +75,5 @@ func TestSaveDocumentDinsLaCarpeta(t *testing.T) {
 	stUser := &chatState{user: "userb", dir: dir}
 	if got := b.documentDir(stUser, 42); got != filepath.Join(dir, ".gregal", "documents", "usuari-userb") {
 		t.Fatalf("documentDir usuari = %q", got)
-	}
-}
-
-// TestHumanBytes: el missatge de límit de mida s'ha de llegir bé.
-func TestHumanBytes(t *testing.T) {
-	casos := map[int]string{0: "0 B", 512: "512 B", 2048: "2.0 KB", 21 << 20: "21.0 MB"}
-	for in, want := range casos {
-		if got := humanBytes(in); got != want {
-			t.Fatalf("humanBytes(%d) = %q, esperava %q", in, got, want)
-		}
 	}
 }

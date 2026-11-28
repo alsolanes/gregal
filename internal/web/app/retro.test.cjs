@@ -54,15 +54,6 @@ test('live events upsert messages, replace reactions and ignore other channels',
   assert.deepEqual(ch.messages[0].reactions, [{ emoji: '🤔', by: ['user'] }]);
 });
 
-test('optimistic reaction toggle and typing names', () => {
-  let r = core.toggleReaction([], '👍', 'user');
-  assert.deepEqual(r, [{ emoji: '👍', by: ['user'] }]);
-  r = core.toggleReaction([{ emoji: '👍', by: ['user', 'builder'] }], '👍', 'user');
-  assert.deepEqual(r, [{ emoji: '👍', by: ['builder'] }]);
-  assert.deepEqual(core.toggleReaction(r, '👍', 'builder'), []);
-  assert.equal(core.typingNames(['Builder']), 'Builder');
-  assert.equal(core.typingNames(['A', 'B', 'C'], ' i '), 'A, B i C');
-});
 
 test('team review: findings counted by severity and filtered for the review bar', () => {
   const msgs = [

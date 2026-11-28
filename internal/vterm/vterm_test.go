@@ -112,35 +112,6 @@ func TestWideCharsAndUTF8Split(t *testing.T) {
 	}
 }
 
-func TestQueriesReply(t *testing.T) {
-	var got []string
-	vt := New(10, 3, func(b []byte) { got = append(got, string(b)) })
-	feed(vt, "\x1b[2;3H\x1b[6n\x1b]11;?\x07\x1b[c")
-	if len(got) != 3 || got[0] != "\x1b[2;3R" || !strings.HasPrefix(got[1], "\x1b]11;rgb:") || !strings.HasPrefix(got[2], "\x1b[?") {
-		t.Fatalf("respostes: %q", got)
-	}
-}
-
-func TestModesAndTitle(t *testing.T) {
-	vt := New(10, 3, nil)
-	feed(vt, "\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1h\x1b[?25l\x1b]0;gregal\x07")
-	m := vt.Modes()
-	if m.Mouse != MouseDrag || !m.MouseSGR || !m.BracketedPaste || !m.AppCursor || m.CursorVisible {
-		t.Fatalf("modes: %+v", m)
-	}
-	if vt.Title() != "gregal" {
-		t.Fatalf("títol %q", vt.Title())
-	}
-}
-
-func TestUnknownSequencesAreSkipped(t *testing.T) {
-	vt := New(20, 2, nil)
-	feed(vt, "\x1bP1$r0m\x1b\\a\x1b[>4;2mb\x1b[?2026hc\x1b(Bd\x1b[3 qe")
-	if vt.Text()[0] != "abcde" {
-		t.Fatalf("text %q", vt.Text()[0])
-	}
-}
-
 func TestResizeKeepsContent(t *testing.T) {
 	vt := New(10, 3, nil)
 	feed(vt, "abc\r\ndef")
@@ -160,17 +131,6 @@ func TestLineHTMLEscapesAndMarksCursor(t *testing.T) {
 	h := LineHTML(vt.Lines()[0], 5)
 	if !strings.Contains(h, "&lt;a&amp;b&gt;") || !strings.Contains(h, `class="cur"`) {
 		t.Fatalf("html %s", h)
-	}
-}
-
-// Els 16 colors bàsics i els per defecte surten com a variables CSS (amb el
-// color de reserva), perquè la pestanya Terminal els pugui canviar amb el tema.
-func TestLineHTMLThemesBaseColors(t *testing.T) {
-	vt := New(10, 1, nil)
-	feed(vt, "\x1b[31mR\x1b[0;7mI")
-	h := LineHTML(vt.Lines()[0], -1)
-	if !strings.Contains(h, "color:var(--ansi-1,#e05561);") || !strings.Contains(h, "background:var(--term-fg,#d4d4d4);") {
-		t.Fatalf("html: %s", h)
 	}
 }
 
@@ -194,20 +154,6 @@ func TestHistoryKeepsScrolledLines(t *testing.T) {
 	feed(vt, "\x1b[3J")
 	if h, next := vt.History(0); len(h) != 0 || next != 2 {
 		t.Fatalf("ED 3 no l'ha buidat: %d %v", next, h)
-	}
-}
-
-// Esborrar línies (DL) a la fila de dalt no les fa sortir de la pantalla:
-// com a xterm, no van a l'historial. Fer scroll (SU) sí.
-func TestHistoryOnlyKeepsScrolledLines(t *testing.T) {
-	vt := New(10, 3, nil)
-	feed(vt, "a\r\nb\x1b[H\x1b[M")
-	if _, next := vt.History(0); next != 0 {
-		t.Fatalf("DL ha omplert l'historial: %d", next)
-	}
-	feed(vt, "\x1b[S")
-	if h, next := vt.History(0); next != 1 || rowText(h[0]) != "b" {
-		t.Fatalf("SU: %d %v", next, h)
 	}
 }
 

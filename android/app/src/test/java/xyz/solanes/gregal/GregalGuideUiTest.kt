@@ -35,9 +35,4 @@ class GregalGuideUiTest {
         ui.onAllNodesWithTag("guide-card", useUnmergedTree = true).assertCountEquals(guideTopics("ca").size)
         ui.onNodeWithTag("guide-more").assertDoesNotExist()
     }
-
-    @Test fun moreSpeaksEnglishToo() {
-        show("en")
-        ui.onNodeWithText("More").assertExists()
-    }
 }

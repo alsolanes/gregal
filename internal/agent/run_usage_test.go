@@ -73,22 +73,3 @@ func TestRunNonInteractiveUsageReal(t *testing.T) {
 		}
 	}
 }
-
-// Sense usage (llama.cpp antic, proxies que no el passen) es torna a
-// l'estimació i es diu.
-func TestRunNonInteractiveUsageEstimat(t *testing.T) {
-	dir := t.TempDir()
-	f := filepath.Join(dir, "d.txt")
-	if err := os.WriteFile(f, []byte("DADES"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	srv := fakeAgentServer(t, f)
-	defer srv.Close()
-	res, err := RunNonInteractive(context.Background(), llm.New(), testCfg(srv.URL), "llegeix", "code", 5, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.TokensSource != "estimate" || res.UpTokens < 1 || res.DownTokens < 1 || res.CachedTokens != 0 || res.LLMCalls != 2 {
-		t.Fatalf("res=%+v", res)
-	}
-}

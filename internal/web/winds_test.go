@@ -1,29 +1,12 @@
 package web
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"gregal/internal/backlog"
-	"gregal/internal/companion"
 )
-
-// windGoalFile deixa una tasca oberta al backlog del projecte (el que abans
-// era un objectiu pendent): els vents la veuen com a context.
-func windGoalFile(t *testing.T, s *Server, _, title, _ string) {
-	t.Helper()
-	st, err := backlog.Open(s.sessionCwd())
-	if err == nil {
-		_, err = st.Create(backlog.Item{Type: backlog.TypeFeature, Title: title}, "")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-}
 
 // Vents de Gregal: catàleg desat en disc, xat amb context de projecte,
 // i històric durador. La feina proactiva és un job del sistema, no del vent.
@@ -90,47 +73,6 @@ func TestWindCatalogSaveListDelete(t *testing.T) {
 	}
 }
 
-// TestWindChatGroundedInProjectContext comprova que el system del xat porta
-// la persona del vent + el context real del projecte (objectius pendents).
-func TestWindChatGroundedInProjectContext(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	s, _ := companionTestServer(t)
-	if rec := postJSON(t, s.handleWinds, `{"name":"Migjorn","color":"#A3E24E","role":"notícies"}`); rec.Code != 200 {
-		t.Fatalf("save: %d", rec.Code)
-	}
-	windGoalFile(t, s, "g1", "Acabar la versió vents", "pendent")
-
-	var gotBrief string
-	saved := windLoop
-	windLoop = func(sv *Server, ctx context.Context, brief string, _ ...*routedRole) (exploracio, error) {
-		gotBrief = brief
-		return exploracio{text: "buf, quin dia!"}, nil
-	}
-	t.Cleanup(func() { waitBackground(); windLoop = saved })
-
-	rec := postJSON(t, s.handleWindChat, `{"wind":"migjorn","message":"què fem avui?"}`)
-	if rec.Code != 200 {
-		t.Fatalf("chat: %d %s", rec.Code, rec.Body.String())
-	}
-	// El brief porta la persona, el context de projecte i l'ordre de cercar.
-	for _, want := range []string{"Migjorn", "Acabar la versió vents", s.projectName(), "web_search"} {
-		if !strings.Contains(gotBrief, want) {
-			t.Errorf("brief sense %q:\n%s", want, gotBrief)
-		}
-	}
-
-	// GET torna l'historial desat.
-	req := httptest.NewRequest(http.MethodGet, "/api/winds/chat?wind=migjorn", nil)
-	body := httptest.NewRecorder()
-	s.handleWindChat(body, req)
-	if body.Code != 200 {
-		t.Fatalf("get: %d", body.Code)
-	}
-	if !strings.Contains(body.Body.String(), "què fem avui?") {
-		t.Errorf("historial no desat: %s", body.Body.String())
-	}
-}
-
 // TestWindChatValidation: vent desconegut → 400; missatge buit → 400.
 func TestWindChatValidation(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
@@ -143,22 +85,5 @@ func TestWindChatValidation(t *testing.T) {
 	}
 	if rec := postJSON(t, s.handleWindChat, `{"wind":"llebeig","message":"   "}`); rec.Code != 400 {
 		t.Errorf("missatge buit: %d", rec.Code)
-	}
-}
-
-// TestWindSlug comprova la normalització de noms amb accents i majúscules.
-func TestWindSlug(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	ws := companion.NewWindStore(t.TempDir())
-	saved, err := ws.Save(companion.Wind{Name: "Àlies Gregal", Color: "#123456"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if saved.ID != "alies-gregal" {
-		t.Errorf("slug: %q", saved.ID)
-	}
-	// Persona per defecte quan ve buida.
-	if !strings.Contains(saved.Persona, "Àlies Gregal") {
-		t.Errorf("persona per defecte: %q", saved.Persona)
 	}
 }

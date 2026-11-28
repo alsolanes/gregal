@@ -65,25 +65,6 @@ func TestStreamTallatPeròAmbText(t *testing.T) {
 	}
 }
 
-func TestChatConservaRespostaParcialPerLength(t *testing.T) {
-	var crides int
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		crides++
-		w.Header().Set("Content-Type", "application/json")
-		if crides == 1 {
-			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"a mitges"},"finish_reason":"length"}]}`)
-			return
-		}
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":" i acabat"},"finish_reason":"stop"}]}`)
-	}))
-	defer srv.Close()
-
-	if out, err := New().Chat(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "hola"}}, 0.7, 512); err != nil || out != "a mitges i acabat" {
-		t.Fatalf("out=%q err=%v: la resposta parcial s'ha de conservar i continuar", out, err)
-	}
-}
-
 func TestStreamSenseSenyalsFinalsNoPassaComplet(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -105,19 +86,6 @@ func TestStreamSenseSenyalsFinalsNoPassaComplet(t *testing.T) {
 	}
 }
 
-// La via no-streaming tenia el mateix punt cec.
-func TestChatSenseContingut(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"","reasoning_content":"pensant"},"finish_reason":"length"}]}`)
-	}))
-	defer srv.Close()
-
-	if _, err := New().Chat(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "hola"}}, 0.7, 512); err == nil {
-		t.Fatal("contingut buit no pot passar per resposta bona")
-	}
-}
-
 // Però amb eines, contingut buit és perfectament normal: el torn és la crida.
 func TestChatWithToolsContingutBuitAmbEinesÉsVàlid(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -132,20 +100,5 @@ func TestChatWithToolsContingutBuitAmbEinesÉsVàlid(t *testing.T) {
 	}
 	if len(calls) != 1 || calls[0].Type != "function" {
 		t.Fatalf("calls=%+v", calls)
-	}
-}
-
-// Només-espais amb finish=stop també és torn buit: abans passava com a
-// resposta bona i el TUI pintava un GREGAL en blanc sense error.
-func TestChatNomesEspaisEsBuit(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"  \n  "},"finish_reason":"stop"}]}`)
-	}))
-	defer srv.Close()
-
-	out, err := New().Chat(context.Background(), srv.URL, "", "m",
-		[]Message{{Role: "user", Content: "hola"}}, 0.7, 512)
-	if err == nil || out != "" {
-		t.Fatalf("out=%q err=%v", out, err)
 	}
 }

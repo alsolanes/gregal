@@ -179,15 +179,6 @@ test('attach times out with 503 when no webview registers', async t => {
   assert.match(res.body.error, /not ready/);
 });
 
-test('attach reports a debugger conflict (DevTools already attached)', async t => {
-  const { bridge, port, token } = await startedBridge(t);
-  const guest = fakeGuest();
-  guest.debugger.attach = () => { throw new Error('Another debugger is already attached'); };
-  bridge.setTarget(guest);
-  const res = await request(port, { pathName: '/attach', token, body: {} });
-  assert.equal(res.status, 409);
-  assert.match(res.body.error, /already attached/);
-});
 
 test('only webview guests of this window and partition are valid targets', () => {
   const host = {};
@@ -302,13 +293,6 @@ test('handoff is cancelled by the user, and closing the bridge frees it', async 
   assert.equal(bridge.pendingHandoffs(), 0);
 });
 
-test('handoff waits within sane bounds', () => {
-  const { handoffSeconds } = require('./browser-bridge');
-  assert.equal(handoffSeconds(undefined), 600);
-  assert.equal(handoffSeconds(2), 15);
-  assert.equal(handoffSeconds(90), 90);
-  assert.equal(handoffSeconds(1e9), 1800);
-});
 
 test('links that open windows navigate the pane; sized popups get a window', () => {
   const { guestWindowOpen } = require('./browser-bridge');

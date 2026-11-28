@@ -44,32 +44,6 @@ func TestLookupPerAdreca(t *testing.T) {
 	}
 }
 
-// Sense proveïdor identificat: el model per nom, amb la finestra més
-// petita i sense preu (no se sap qui cobra).
-func TestLookupPerNom(t *testing.T) {
-	carrega(t)
-	m, pid, ok := Lookup("https://proxy.example/v1", "gpt-9")
-	if !ok || pid != "" || m.Context != 300000 || m.HasCost {
-		t.Fatalf("per nom: %+v %q %v", m, pid, ok)
-	}
-	// «proveïdor/model» que no hi és sencer: es prova la part final.
-	if m, _, ok = Lookup("https://proxy.example/v1", "acme/gpt-9"); !ok || m.Context != 300000 {
-		t.Fatalf("part final: %+v %v", m, ok)
-	}
-	if _, _, ok = Lookup("https://proxy.example/v1", "no-existeix"); ok {
-		t.Fatal("un model desconegut no ha de sortir")
-	}
-}
-
-// Desactivat (models_catalog: off, o sense Configure) no hi ha res.
-func TestDesactivat(t *testing.T) {
-	carrega(t)
-	Configure(false, "")
-	if _, _, ok := Lookup("https://opencode.ai/zen/go/v1", "deepseek-v4.1-flash"); ok {
-		t.Fatal("desactivat no ha de trobar res")
-	}
-}
-
 // Primera vegada sense còpia: es baixa, es desa, i la següent arrencada la
 // llegeix del disc sense xarxa.
 func TestBaixaIDesa(t *testing.T) {

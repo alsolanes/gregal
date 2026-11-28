@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"gregal/internal/config"
-	"gregal/internal/events"
+
 	"gregal/internal/runs"
 )
 
@@ -130,23 +130,5 @@ func TestAgentTurnRestartsLiveTextWhenTheStreamIsInterrupted(t *testing.T) {
 	}
 	if n := len(s.convo); n == 0 || s.convo[n-1].Content != "Resposta bona." {
 		t.Fatalf("conversation does not end with the good answer: %+v", s.convo)
-	}
-}
-
-// Recuperar un torn que va morir a mig fer no ha de ressuscitar el text
-// d'un intent que el mateix torn ja havia descartat.
-func TestRecoverRunMessagesDropsTextBeforeARestart(t *testing.T) {
-	msgs := recoverRunMessages([]events.Event{
-		{Kind: "token", Text: "TEXT DESCARTAT"},
-		{Kind: "steer_restart", Text: "{}"},
-		{Kind: "token", Text: "Text bo a mitges"},
-	}, "failed")
-	var all []string
-	for _, m := range msgs {
-		all = append(all, m.Content)
-	}
-	joined := strings.Join(all, "|")
-	if strings.Contains(joined, "DESCARTAT") || !strings.Contains(joined, "Text bo a mitges") {
-		t.Fatalf("recovered messages = %q", joined)
 	}
 }

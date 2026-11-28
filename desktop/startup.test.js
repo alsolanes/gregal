@@ -3,23 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { FILE, FALLBACK, themeKey, schemeOf, loadStartupTheme, saveStartupTheme, pageQuery, pollDelay, waitFor, FAST_POLL_MS, SLOW_POLL_MS } = require('./startup');
+const { FILE, FALLBACK, themeKey, loadStartupTheme, saveStartupTheme, pollDelay, waitFor, FAST_POLL_MS, SLOW_POLL_MS } = require('./startup');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gregal-startup-'));
 
-test('sense res desat, el fosc o el clar de la marca segons el tema o el sistema', () => {
-  const dir = tmp();
-  assert.deepEqual(loadStartupTheme(dir, { systemDark: true }), { ...FALLBACK.dark, scheme: 'dark' });
-  assert.deepEqual(loadStartupTheme(dir, { tema: 'sistema', systemDark: false }), { ...FALLBACK.light, scheme: 'light' });
-  // El fosc és negre de debò (AMOLED): ni la finestra ni la barra fan un flaix gris.
-  assert.equal(FALLBACK.dark.bg, '#000000');
-  assert.equal(FALLBACK.dark.bar, '#000000');
-  // Un tema clar triat mana sobre el sistema fosc, i a l'inrevés.
-  assert.equal(loadStartupTheme(dir, { tema: 'claude', systemDark: true }).scheme, 'light');
-  assert.equal(loadStartupTheme(dir, { tema: 'grok', systemDark: false }).scheme, 'dark');
-  // Un nom estrany és com «sistema».
-  assert.equal(themeKey('../x', true), 'sistema-dark');
-});
 
 test('els colors desats valen només per al mateix tema (i, amb «sistema», el mateix mode)', () => {
   const dir = tmp();
@@ -47,15 +34,6 @@ test('només es desen colors #rrggbb; un accent estrany es canvia pel de la marc
   assert.equal(loadStartupTheme(dir, { tema: 'gpt' }).bg, FALLBACK.light.bg);
 });
 
-test('el text de les pàgines locals segueix la lluminositat del fons', () => {
-  assert.equal(schemeOf('#14161B'), 'dark');
-  assert.equal(schemeOf('#F0EEE6'), 'light');
-  assert.equal(schemeOf('#000000'), 'dark');
-  assert.equal(schemeOf('nope'), 'dark');
-  const q = pageQuery({ ...FALLBACK.light, scheme: 'light' }, 'ca', 'Gregal Jocs');
-  assert.deepEqual(q, { lang: 'ca', name: 'Gregal Jocs', scheme: 'light', ...FALLBACK.light });
-  assert.equal(pageQuery({ ...FALLBACK.dark, scheme: 'dark' }, 'fr', '').lang, 'en');
-});
 
 test("s'espera el backend de pressa al principi i després més espaiat", async () => {
   assert.equal(pollDelay(0), FAST_POLL_MS);

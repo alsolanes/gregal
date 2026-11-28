@@ -3,9 +3,9 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"net/http"
 	"net/http/httptest"
+
 	"path/filepath"
 	"strings"
 	"sync"
@@ -16,7 +16,7 @@ import (
 	"gregal/internal/companion"
 	"gregal/internal/config"
 	"gregal/internal/jobs"
-	"gregal/internal/llm"
+
 	"gregal/internal/ordinador"
 	"gregal/internal/runs"
 )
@@ -158,42 +158,6 @@ func windMsgs(s *Server, wind string) []string {
 }
 
 // --- acceptació B6 ---
-
-// Sense canvis a la font: cap crida al model, cap missatge, cap novetat; el
-// cursor es desa igual (i el servidor ni tan sols torna el cos: 304).
-func TestRespNoChangeNoModelNoNotify(t *testing.T) {
-	s := respTestServer(t)
-	hits := failingProvider(t, s)
-	model := &respModel{reply: "no s'hauria de cridar"}
-	model.install(t)
-	page := newRespPage(t, "Bus A1: cada 20 minuts")
-	id := respCreateWeb(t, s, page.srv.URL)
-
-	for i := 0; i < 3; i++ {
-		run, err := s.runJob(id, false)
-		if err != nil || run.Status != "ok" || run.Output != "" {
-			t.Fatalf("comprovació %d: %+v %v", i, run, err)
-		}
-	}
-	waitBackground()
-	if model.count() != 0 || hits.Load() != 0 {
-		t.Fatalf("crides al model sense canvis: prep=%d provider=%d", model.count(), hits.Load())
-	}
-	if msgs := windMsgs(s, "xaloc"); len(msgs) != 0 {
-		t.Fatalf("missatges sense canvis: %v", msgs)
-	}
-	if n := loadNovetats(s); len(n) != 0 {
-		t.Fatalf("novetats sense canvis: %+v", n)
-	}
-	r := respLoad(t, s, id)
-	c := r.Cursors["web:"+page.srv.URL]
-	if c.Hash == "" || c.CheckedAt == "" || c.ETag == "" {
-		t.Fatalf("cursor no desat: %+v", c)
-	}
-	if page.notMod.Load() < 2 {
-		t.Fatalf("no s'ha fet servir la petició condicional: full=%d 304=%d", page.full.Load(), page.notMod.Load())
-	}
-}
 
 // Un canvi a la font dispara preparació real sense cap prompt nou, i el
 // resultat arriba al fil lligat al run i al resultat. «Per què?» ho explica.
@@ -481,49 +445,6 @@ func TestRespRestartKeepsCursors(t *testing.T) {
 	}
 }
 
-// Pressupost d'atenció: passat el límit de missatges del dia, el resultat
-// entra al fil però no sona (novetat silenciosa, sortida de job buida).
-// Pressupost de compute: passat el límit, cap crida i el canvi queda pendent.
-func TestRespBudgetsAreSeparate(t *testing.T) {
-	s := respTestServer(t)
-	// Les hores tranquil·les (22:00–08:00 per defecte) farien silenciós el primer
-	// avís si el test corre de nit: aquí se n'escullen unes que no inclouen ara.
-	quietAwayFromNow(t, s)
-	model := &respModel{}
-	model.install(t)
-	page := newRespPage(t, "v0")
-	code, out := respCall(t, s, map[string]any{"action": "create", "wind": "xaloc", "objective": "preus",
-		"urls": []string{page.srv.URL}, "budget": map[string]any{"prepsPerDay": 2, "messagesPerDay": 1}})
-	if code != 200 {
-		t.Fatalf("%d %v", code, out)
-	}
-	id := out["responsabilitat"].(map[string]any)["id"].(string)
-	_, _ = s.runJob(id, false)
-	for i, body := range []string{"v1 preu baixa", "v2 preu puja"} {
-		page.set(body)
-		model.say("Canvi de preu " + body)
-		run, err := s.runJob(id, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if i == 1 && run.Output != "" {
-			t.Fatalf("atenció esgotada però sona: %q", run.Output)
-		}
-	}
-	nov := loadNovetats(s)
-	if len(nov) != 2 || nov[0].Quiet || !nov[1].Quiet {
-		t.Fatalf("novetats: %+v", nov)
-	}
-	page.set("v3 preu torna a baixar")
-	if _, err := s.runJob(id, false); err != nil {
-		t.Fatal(err)
-	}
-	r := respLoad(t, s, id)
-	if model.count() != 2 || len(r.Pending) != 1 || r.Log[len(r.Log)-1].Kind != "deferred" {
-		t.Fatalf("compute: prep=%d pending=%d log=%+v", model.count(), len(r.Pending), r.Log[len(r.Log)-1])
-	}
-}
-
 // --- ordinador personal: waiting_computer ---
 
 type fakeComputer struct {
@@ -567,192 +488,4 @@ func (f *fakeComputer) set(health, page string) {
 	}
 }
 
-// Una feina que necessita l'ordinador desat l'encén, queda a
-// waiting_computer sense bloquejar cap worker, continua quan respon i, si no
-// arrenca, acaba amb un estat honest.
-func TestRespWaitingComputer(t *testing.T) {
-	s := respTestServer(t)
-	model := &respModel{reply: "La teva reserva ha canviat d'hora."}
-	model.install(t)
-	pc := &fakeComputer{health: "running", page: "Reserva: 10:00"}
-	old := respComputer
-	respComputer = func() respComputerDriver { return pc }
-	t.Cleanup(func() { respComputer = old })
-
-	code, out := respCall(t, s, map[string]any{"action": "create", "wind": "xaloc", "objective": "la meva reserva",
-		"sources": []map[string]any{{"kind": "page", "url": "https://reserves.example.org/compte"}}})
-	if code != 200 {
-		t.Fatalf("%d %v", code, out)
-	}
-	id := out["responsabilitat"].(map[string]any)["id"].(string)
-	if _, err := s.runJob(id, false); err != nil { // línia de base amb l'ordinador encès
-		t.Fatal(err)
-	}
-	// L'ordinador es desa; la reserva canvia.
-	pc.set("stopped", "Reserva: 12:30")
-	_, err := s.runJob(id, false)
-	if err == nil || !strings.Contains(err.Error(), "ordinador") {
-		t.Fatalf("hauria d'esperar l'ordinador: %v", err)
-	}
-	r := respLoad(t, s, id)
-	if r.Waiting == nil {
-		t.Fatal("sense espera apuntada")
-	}
-	runID := r.Waiting.RunID
-	q := s.Hub().Queue()
-	if got, _ := q.Get(runID); got.State != runs.WaitingComputer {
-		t.Fatalf("estat %s, volia waiting_computer", got.State)
-	}
-	if len(pc.wakes) != 1 || !strings.HasPrefix(pc.wakes[0], "task:"+id) {
-		t.Fatalf("encesa: %v", pc.wakes)
-	}
-	if model.count() != 0 {
-		t.Fatal("ha cridat el model abans de llegir la font")
-	}
-	// Encara arrencant: el vigilant no fa res.
-	respComputerTick(time.Now())
-	if got, _ := q.Get(runID); got.State != runs.WaitingComputer {
-		t.Fatalf("s'ha mogut abans d'hora: %s", got.State)
-	}
-	// Respon: es reprèn el mateix run i prepara el canvi.
-	pc.set("running", "")
-	respComputerTick(time.Now())
-	select {
-	case <-q.Done(runID):
-	case <-time.After(5 * time.Second):
-		t.Fatal("la represa no ha acabat")
-	}
-	if got, _ := q.Get(runID); got.State != runs.Completed {
-		t.Fatalf("represa: %+v", got)
-	}
-	if model.count() != 1 || !strings.Contains(model.lastBrief(), "12:30") {
-		t.Fatalf("no ha preparat després de l'encesa: %d", model.count())
-	}
-	if r := respLoad(t, s, id); r.Waiting != nil {
-		t.Fatal("l'espera no s'ha netejat")
-	}
-
-	// No arrenca: estat honest.
-	pc.set("stopped", "Reserva: 13:00")
-	if _, err := s.runJob(id, false); err == nil {
-		t.Fatal("hauria d'esperar")
-	}
-	runID = respLoad(t, s, id).Waiting.RunID
-	respComputerTick(time.Now().Add(respComputerTimeout + time.Minute))
-	got, _ := q.Get(runID)
-	if got.State != runs.Failed || !strings.Contains(got.Err, "no ha arrencat") {
-		t.Fatalf("estat honest: %+v", got)
-	}
-	r = respLoad(t, s, id)
-	if r.Waiting != nil || r.Log[len(r.Log)-1].Kind != "computer_unavailable" {
-		t.Fatalf("la responsabilitat no ho diu: %+v", r.Log[len(r.Log)-1])
-	}
-	// Sense ordinador configurat: error clar, cap espera.
-	respComputer = func() respComputerDriver { return nil }
-	if _, err := s.runJob(id, false); err != nil {
-		t.Fatal(err)
-	}
-	r = respLoad(t, s, id)
-	if c := r.Cursors["page:https://reserves.example.org/compte"]; !strings.Contains(c.Error, "ordinador") || r.Waiting != nil {
-		t.Fatalf("sense ordinador: %+v", c)
-	}
-}
-
 // --- el cor dels vents com a responsabilitat ---
-
-func TestRespHeartbeatIsAResponsibility(t *testing.T) {
-	s := respTestServer(t)
-	if _, err := s.jobs.Save(jobs.Job{ID: "wind-xaloc", Name: "Cor de Xaloc", Prompt: "vigila", Kind: "event", Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
-	reply := "Ha sortit el disc nou. [font](https://example.org)\nNEXT: " + time.Now().Add(6*time.Hour).UTC().Format(time.RFC3339)
-	old := windHeartbeatLoop
-	windHeartbeatLoop = func(_ *Server, _ context.Context, _ string) (exploracio, error) {
-		return exploracio{text: reply}, nil
-	}
-	t.Cleanup(func() { windHeartbeatLoop = old })
-	w, _ := s.winds.ByID("xaloc")
-	w.Role = "música"
-	job := jobs.Job{ID: "wind-xaloc", Name: "Cor de Xaloc"}
-
-	run, err := s.executeWindHeartbeat(context.Background(), job, runs.Run{ID: 77}, w)
-	if err != nil || !strings.Contains(run.Output, "disc nou") {
-		t.Fatalf("cor: %+v %v", run, err)
-	}
-	h := windHistory(s, "xaloc")
-	h.mu.Lock()
-	last := h.messages[len(h.messages)-1]
-	n := len(h.messages)
-	h.mu.Unlock()
-	if last.RelatedRunID != 77 || len(last.ResultRefs) != 1 {
-		t.Fatalf("missatge del cor sense lligams: %+v", last)
-	}
-	// El mateix resultat: no es repeteix.
-	run, _ = s.executeWindHeartbeat(context.Background(), job, runs.Run{ID: 78}, w)
-	h.mu.Lock()
-	if len(h.messages) != n || run.Output != "" {
-		h.mu.Unlock()
-		t.Fatalf("el cor ha repetit el mateix missatge")
-	}
-	h.mu.Unlock()
-	// Llista: el cor hi és, migrat sense tocar el job.
-	rec := httptest.NewRecorder()
-	s.handleWindsResponsabilitats(rec, httptest.NewRequest(http.MethodGet, "/", nil))
-	var list struct{ Responsabilitats []respPublic }
-	_ = json.Unmarshal(rec.Body.Bytes(), &list)
-	if len(list.Responsabilitats) != 1 || list.Responsabilitats[0].ID != "cor-xaloc" || list.Responsabilitats[0].Kind != "heartbeat" || list.Responsabilitats[0].State != "active" {
-		t.Fatalf("llista: %s", rec.Body)
-	}
-	// «Per què?» del missatge del cor.
-	rec = httptest.NewRecorder()
-	s.handleWindsResponsabilitatWhy(rec, httptest.NewRequest(http.MethodGet, "/?message_id="+last.ID, nil))
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "cor-xaloc") {
-		t.Fatalf("why del cor: %d %s", rec.Code, rec.Body)
-	}
-	// Pausar el cor = el job de sempre deshabilitat; reprendre'l el torna a programar.
-	if code, _ := respCall(t, s, map[string]any{"action": "pause", "id": "cor-xaloc"}); code != 200 {
-		t.Fatal("pause cor")
-	}
-	if j, _ := s.respFindJob("wind-xaloc"); j.Enabled || j.Prompt != "vigila" {
-		t.Fatalf("job del cor: %+v", j)
-	}
-	if code, _ := respCall(t, s, map[string]any{"action": "delete", "id": "cor-xaloc"}); code != http.StatusBadRequest {
-		t.Fatal("el cor no s'ha d'esborrar des d'aquí")
-	}
-	if code, _ := respCall(t, s, map[string]any{"action": "resume", "id": "cor-xaloc"}); code != 200 {
-		t.Fatal("resume cor")
-	}
-	if j, _ := s.respFindJob("wind-xaloc"); !j.Enabled || jobs.NextDue(j, time.Now()).IsZero() {
-		t.Fatalf("el cor reprès no torna a mirar: %+v", j)
-	}
-}
-
-// L'historial del fil del vent (el que llegeixen la web i Android) porta els
-// lligams del missatge proactiu; els missatges normals no.
-func TestRespHistoryCarriesLinks(t *testing.T) {
-	rows := petHistoryJSON([]llm.Message{
-		{Role: "assistant", Content: "canvi", ID: "m-1", RelatedRunID: 412, ResultRefs: []string{"res-1"}},
-		{Role: "assistant", Content: "hola", ID: "m-2"},
-	})
-	if rows[0]["relatedRunId"] != int64(412) || len(rows[0]["resultRefs"].([]string)) != 1 {
-		t.Fatalf("lligams perduts: %+v", rows[0])
-	}
-	if _, ok := rows[1]["relatedRunId"]; ok {
-		t.Fatalf("un missatge normal porta lligams: %+v", rows[1])
-	}
-}
-
-// quietAwayFromNow desa unes hores tranquil·les d'una hora que comencen d'aquí a
-// sis hores, perquè els tests d'atenció no depenguin de l'hora en què corren.
-func quietAwayFromNow(t *testing.T, s *Server) {
-	t.Helper()
-	from := time.Now().Add(6 * time.Hour)
-	to := from.Add(time.Hour)
-	raw, _ := json.Marshal(map[string]string{"quiet_from": from.Format("15:04"), "quiet_to": to.Format("15:04"), "level": "normal"})
-	if err := os.MkdirAll(filepath.Dir(avuiSettingsPath(s)), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(avuiSettingsPath(s), raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-}

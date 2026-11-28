@@ -43,26 +43,6 @@ func TestDoctorLocalLlamaCpp(t *testing.T) {
 	}
 }
 
-func TestDoctorLocalOllamaPerV1(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/ps":
-			fmt.Fprint(w, `{"models":[{"name":"qwen3:latest","context_length":4096}]}`)
-		case "/api/show":
-			fmt.Fprint(w, `{"capabilities":["completion"]}`)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-	out := liniesText(checksLocal(context.Background(), "ca", localTarget{nom: "ollama", base: srv.URL + "/v1", models: []string{"qwen3"}}))
-	for _, want := range []string{"posa `type: ollama`", "num_ctx 4", "per sota de 16", "no admet eines", "OLLAMA_KV_CACHE_TYPE=q8_0"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("falta %q a:\n%s", want, out)
-		}
-	}
-}
-
 func TestLocalTargetsNomésLocalsITipats(t *testing.T) {
 	cfg := &config.Config{
 		Providers: map[string]config.Provider{

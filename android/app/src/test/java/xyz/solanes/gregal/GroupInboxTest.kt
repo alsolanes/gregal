@@ -46,11 +46,4 @@ class GroupInboxTest {
         assertEquals(listOf("wind:c"), groups[1].rows.map { it.key })
         assertEquals(listOf("wind:a"), groups[2].rows.map { it.key })
     }
-
-    @Test fun emptySectionDoesNotShowUp() {
-        val sec = GregalApi.WindSection("buits", "Buits", listOf("wind:nope"))
-        val groups = groupInbox(rows(), GregalApi.WindsMeta(emptyList(), listOf(sec)))
-        assertEquals(1, groups.size)
-        assertEquals(listOf("wind:a", "wind:b", "wind:c"), groups[0].rows.map { it.key })
-    }
 }

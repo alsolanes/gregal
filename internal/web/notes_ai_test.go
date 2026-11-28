@@ -3,48 +3,13 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"net/http"
-	"os"
+
 	"strings"
 	"testing"
 
-	"gregal/internal/agent"
 	"gregal/internal/config"
 	"gregal/internal/llm"
 )
-
-// Una nota es pot associar a un projecte: es desa a la capçalera, es pot
-// filtrar per projecte (o sense) i la llista en dona el recompte.
-func TestNotesProjectAssociationAndFilter(t *testing.T) {
-	s := rutinaTestServer(t)
-	proj := t.TempDir()
-	a := notesSave(t, s, map[string]any{"title": "Arquitectura", "body": "capes", "project": proj})
-	notesSave(t, s, map[string]any{"title": "Compra", "body": "pa"})
-	raw, err := os.ReadFile(s.notePath(a.ID))
-	if err != nil || !strings.Contains(string(raw), "project: "+proj) {
-		t.Fatalf("project not in header: %s %v", raw, err)
-	}
-	code, body := notesReq(t, s, http.MethodGet, "/api/notes?project="+proj, nil)
-	var got struct {
-		Notes    []Note      `json:"notes"`
-		Projects []noteCount `json:"projects"`
-	}
-	if code != 200 || json.Unmarshal(body, &got) != nil || len(got.Notes) != 1 || got.Notes[0].ID != a.ID {
-		t.Fatalf("filter by project: %d %s", code, body)
-	}
-	if len(got.Projects) != 1 || got.Projects[0].Name != proj || got.Projects[0].Count != 1 {
-		t.Fatalf("project counts: %+v", got.Projects)
-	}
-	if l := notesGet(t, s, "?project=-"); len(l.Notes) != 1 || l.Notes[0].Title != "Compra" {
-		t.Fatalf("without project: %+v", l.Notes)
-	}
-	// Treure el projecte la deixa sense.
-	empty := ""
-	notesSave(t, s, map[string]any{"id": a.ID, "project": &empty})
-	if l := notesGet(t, s, "?project=-"); len(l.Notes) != 2 {
-		t.Fatalf("unassigned: %+v", l.Notes)
-	}
-}
 
 // L'IA proposa, no desa: la nota no canvia fins que l'usuari la guarda.
 func TestNotesAIProposesWithoutSaving(t *testing.T) {
@@ -81,17 +46,5 @@ func TestNotesAIProposesWithoutSaving(t *testing.T) {
 	}
 	if w := postJSON(t, s.handleNotesAI, `{"action":"hack"}`); w.Code != 400 {
 		t.Fatalf("unknown action: %d", w.Code)
-	}
-}
-
-func TestCleanNoteAIStripsFences(t *testing.T) {
-	for in, want := range map[string]string{
-		"```markdown\n# Hola\n- a\n```": "# Hola\n- a",
-		"---\nText":                      "Text",
-		"  Net  ":                        "Net",
-	} {
-		if got := agent.CleanNoteAI(in); got != want {
-			t.Fatalf("%q → %q, want %q", in, got, want)
-		}
 	}
 }

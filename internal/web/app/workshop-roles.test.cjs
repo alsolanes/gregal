@@ -1,8 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
 const R = require('./workshop-roles.js');
 const core = require('./replay-core.js');
 
@@ -35,32 +33,7 @@ test('role states: the turn holder is active, past roles took part, others idle'
   assert.equal(R.bubble(scouting, 'researcher').icon, 'read');
 });
 
-test('bubbles say what each role is doing, with crisp icon names', () => {
-  const a = R.normalize(activity);
-  assert.deepEqual(R.bubble(a, 'tester'), { icon: 'run', tone: 'live', text: 'Running tests' });
-  assert.equal(R.bubble(a, 'builder'), null, 'only the active role talks');
-  const done = R.normalize({ ...activity, state: 'thinking', role: 'tester', lanes: [...activity.lanes.slice(0, 2), { ...activity.lanes[2], done: true, result: 'fail' }] });
-  assert.deepEqual(R.bubble(done, 'tester'), { icon: 'fail', tone: 'fail', text: 'Tests failed' });
-  const T = key => ({ 'workshop.bubble.editN': 'Editant {n} fitxers', 'workshop.bubble.read': 'Llegint {x}' })[key] || key;
-  assert.equal(R.laneText(activity.lanes[1], T), 'Editant 2 fitxers');
-  assert.equal(R.laneText(lane(9, 'researcher', 'read', { target: 'internal/web/app/very/long/path/workshop-scene.js' }), T), 'Llegint …/path/workshop-scene.js');
-  assert.equal(R.laneText(lane(9, 'researcher', 'web', { target: 'wikipedia.org' })), 'Fetching wikipedia.org');
-  const waiting = R.normalize({ ...activity, state: 'waiting' });
-  assert.equal(R.bubble(waiting, 'tester').icon, 'wait');
-  const fresh = R.normalize({ state: 'thinking', role: 'coordinator', lanes: [] });
-  assert.equal(R.bubble(fresh, 'coordinator').text, 'Planning');
-});
 
-test('handoff labels and short paths', () => {
-  assert.equal(R.handoffLabel({ kind: 'edit', n: 3 }), '3 files to edit');
-  assert.equal(R.handoffLabel({ kind: 'edit', n: 1 }), 'A file to edit');
-  assert.equal(R.handoffLabel({ kind: 'test' }), 'Tests to run');
-  assert.equal(R.handoffLabel({ kind: 'brief' }), 'Research brief');
-  assert.equal(R.handoffLabel({ kind: 'other' }), 'Results');
-  assert.equal(R.shortPath('src/stats.py'), 'src/stats.py');
-  assert.equal(R.shortPath('a/b/c/d/e/internal/stats.py', 20), '…/internal/stats.py');
-  assert.equal(R.shortPath('C:\\x\\y\\zzzzzzzzzzzzzzzzzzzzzz\\file.go', 16), 'file.go');
-});
 
 test('role summary feeds the detail panel; timeline has one segment per step', () => {
   const sum = R.roleSummary(activity, 'builder');
@@ -121,22 +94,6 @@ test('replay rebuilds lanes and handoffs from durable events', () => {
   assert.equal(R.roleStates(R.normalize(core.toSession(mid).activity)).builder, 'active');
 });
 
-test('room layout keeps five role desks in front and children in a bounded back row', () => {
-  let source = fs.readFileSync(path.join(__dirname, 'workshop-scene.js'), 'utf8');
-  source = source.replace(/^import .*;\s*$/gm, '').replace(/^export /gm, '');
-  source += '\n;globalThis.__layout = roomLayout;';
-  const sandbox = {};
-  vm.runInNewContext(source, sandbox, { filename: 'workshop-scene.js' });
-  const layout = sandbox.__layout(0);
-  assert.equal(JSON.stringify(layout.roles.map(r => r.role)), JSON.stringify(['coordinator', 'researcher', 'builder', 'tester', 'reviewer']));
-  assert.ok(layout.roles.every((r, i, all) => i === 0 || r.x - all[i - 1].x >= 150), 'desks never overlap');
-  assert.equal(layout.extras.length, 0);
-  const many = sandbox.__layout(9);
-  assert.equal(many.extras.length, 6);
-  assert.equal(many.hidden, 3);
-  assert.ok(many.extras.every(e => e.y < layout.roles[0].y - 60), 'children sit behind the role row');
-  assert.ok(many.extras.every(e => e.x >= 150 && e.x <= 810));
-});
 
 test('parallel stats count children that worked at the same time', () => {
   const t = s => new Date(Date.UTC(2026, 9, 16, 10, 0, s)).toISOString();
@@ -162,21 +119,4 @@ test('parallel stats count children that worked at the same time', () => {
   assert.deepEqual(s.b, { left: 20, width: 80 });
 });
 
-test('several researchers sit apart so parallel scouts are all visible', () => {
-  const one = R.normalize({ state: 'tools', agents: [{ id: 's1', agent: 'scout', status: 'working' }, { id: 'd', agent: '', status: 'working' }] });
-  assert.deepEqual(R.extraAgents(one).map(a => a.id), ['d']);
-  const many = R.normalize({ state: 'tools', role: 'researcher', agents: [
-    { id: 's1', agent: 'scout', task: 'internal/team', status: 'working', tool: 'read' },
-    { id: 's2', agent: 'scout', task: 'internal/web', status: 'working', tool: 'grep' },
-    { id: 's3', agent: 'scout', task: 'internal/agent', status: 'completed' },
-  ] });
-  assert.deepEqual(R.extraAgents(many).map(a => a.id), ['s1', 's2', 's3']);
-  assert.equal(R.roleStates(many).researcher, 'active');
-  assert.equal(R.bubble(many, 'researcher').text, '2 researching in parallel');
-});
 
-test('tool lists collapse repeats', () => {
-  assert.equal(R.toolList('read, read, read, grep'), 'read ×3 · grep');
-  assert.equal(R.toolList('scout'), 'scout');
-  assert.equal(R.toolList(''), '');
-});

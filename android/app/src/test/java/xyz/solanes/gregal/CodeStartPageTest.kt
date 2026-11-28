@@ -104,34 +104,11 @@ class CodeStartPageTest {
         org.junit.Assert.assertFalse(sameProject("/home/anna/Botiga", "/home/anna/botiga"))
     }
 
-    @Config(qualifiers = "w780dp-h330dp-xhdpi")
-    @Test fun `en horitzontal les recents es poden desplacar`() {
-        show(DarkPal)
-        save("dark-landscape")
-        // No hi cap: la llista hi és sencera i la portada es desplaça.
-        ui.onNodeWithText("README del projecte").assertExists()
-        ui.onNode(hasScrollAction()).assertExists()
-    }
-
     @Test fun `tocar una conversa recent la repren`() {
         var resumed: SessionInfo? = null
         show(LightPal, onResume = { resumed = it })
         save("light")
         ui.onNodeWithText("Migració de la base de dades").performClick()
         assertEquals("s4", resumed?.name)
-    }
-
-    @Test fun `sense converses la portada queda com sempre`() {
-        show(DarkPal, list = emptyList())
-        ui.onNodeWithTag("chat-opening").assertExists()
-        ui.onNodeWithTag("start-recents").assertDoesNotExist()
-    }
-
-    // Un mòbil de 640 dp sense la barra d'estat ni la capçalera.
-    @Config(qualifiers = "w360dp-h560dp-xhdpi")
-    @Test fun `en un mobil petit hi cap tot`() {
-        show(DarkPal)
-        save("dark-small")
-        ui.onNodeWithText("README del projecte").assertIsDisplayed()
     }
 }

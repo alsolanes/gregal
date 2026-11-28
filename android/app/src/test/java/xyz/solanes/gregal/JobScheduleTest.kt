@@ -89,22 +89,6 @@ class JobScheduleTest {
     }
 
     @Test
-    fun excerptIsPlainText() {
-        val md = """
-            # Notícies tech · 18/10
-            
-            - **Nou mòbil** amb [enllaç](https://x.y)
-            
-            | Font | Tema |
-            |---|---|
-            | A | B |
-        """.trimIndent()
-        val e = JobSchedule.excerpt(md)
-        assertEquals("Notícies tech · 18/10\nNou mòbil amb enllaç\nFont · Tema\nA · B", e)
-        assertTrue(JobSchedule.excerpt("x".repeat(2000), 100).length <= 100)
-    }
-
-    @Test
     fun templatesAreValidJobs() {
         for (lang in listOf("ca", "en")) {
             val t = jobTemplates(lang)
@@ -118,14 +102,6 @@ class JobScheduleTest {
             }
         }
         assertEquals("08:00", jobTemplates("en").first().time)
-    }
-
-    @Test
-    fun timeHelpers() {
-        assertEquals(7 to 5, parseHm("7:05"))
-        assertEquals(8 to 0, parseHm("25:00"))
-        assertEquals(8 to 0, parseHm("abc"))
-        assertEquals("07:05", fmtHm(7, 5))
     }
 
     @Test

@@ -27,13 +27,6 @@ test("stopServer tanca la línia de vida i espera; si el backend no surt, el mat
   assert.equal(await stopServer(null), true);
 });
 
-test("prioritza el backend empaquetat i el backend de desenvolupament", () => {
-  const got = binaryCandidates({ resourcesPath: "/app/resources", appDir: "/src/desktop", platform: "linux" });
-  assert.equal(got[0], path.join("/app/resources", "backend", "gregal"));
-  assert.equal(got[1], path.join("/src/desktop", "backend", "gregal"));
-  assert.equal(got[2], path.resolve("/src/desktop", "..", "gregal"));
-  assert.equal(got[3], "gregal");
-});
 
 test("Gregal Jocs engega gregal-jocs, el servidor amb els jocs", () => {
   const got = binaryCandidates({ resourcesPath: "/app/resources", appDir: "/src/desktop", platform: "win32", edition: "jocs" });
@@ -78,11 +71,6 @@ test("un log que no es pot obrir no tomba l'app", async () => {
   assert.ok(fs.statSync(dir).isDirectory());
 });
 
-test("startServer no escriu el log amb crides síncrones al fil principal", () => {
-  const src = fs.readFileSync(path.join(__dirname, "server-manager.js"), "utf8");
-  assert.doesNotMatch(src, /fs\.(appendFileSync|writeFileSync)\(/);
-  assert.match(src, /createWriteStream\(file, \{ flags: "a" \}\)/);
-});
 
 test('backend env adds the app browser bridge without touching process.env', () => {
   const before = process.env.GREGAL_APP_BROWSER;

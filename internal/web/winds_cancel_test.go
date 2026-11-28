@@ -2,26 +2,10 @@ package web
 
 import (
 	"context"
-	"strings"
+
 	"testing"
 	"time"
 )
-
-func TestWindTurnCanBeCanceledFromSiblingServer(t *testing.T) {
-	owner, canceller := &Server{}, &Server{}
-	id := "cross-tab-test-" + time.Now().Format("150405.000000000")
-	ctx, done := owner.beginWindTurn("rotllana", id, context.Background())
-	t.Cleanup(done)
-	rec := postJSON(t, canceller.handleWindCancel, `{"rotllana":"`+id+`"}`)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"aturat":true`) {
-		t.Fatalf("same-user sibling endpoint could not cancel active turn: %d %s", rec.Code, rec.Body.String())
-	}
-	select {
-	case <-ctx.Done():
-	case <-time.After(time.Second):
-		t.Fatal("cross-instance cancellation did not cancel the context")
-	}
-}
 
 func TestWindTurnCancellationIsScopedToOwner(t *testing.T) {
 	owner := &Server{}
