@@ -111,6 +111,9 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
     val phase = remember(windId) { (Integer.toUnsignedLong(windId.hashCode()) % 6400).toInt() }
     val blink: Float
     val glance: Float
+    // The whole figure moves too (as on the web, winds.css wf-folk-*): it breathes
+    // when idle, sways when thinking, bobs when working and hops when done.
+    val body2: Float
     if (motion) {
         val loop = rememberInfiniteTransition(label = "folk")
         blink = loop.animateFloat(1f, 1f, infiniteRepeatable(keyframes {
@@ -126,14 +129,38 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
             1f at 7300
             0f at 8100
         }, RepeatMode.Restart, androidx.compose.animation.core.StartOffset(phase * 2)), label = "glance").value
+        val period = when (mood) {
+            WindMood.THINKING, WindMood.SEARCHING, WindMood.READING, WindMood.DISCUSSING -> 2600
+            WindMood.WORKING, WindMood.WRITING -> 900
+            WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> 800
+            else -> 4200
+        }
+        body2 = loop.animateFloat(0f, 1f, infiniteRepeatable(androidx.compose.animation.core.tween(period, easing = LinearEasing),
+            RepeatMode.Restart, androidx.compose.animation.core.StartOffset(phase % period)), label = "figure-$period").value
     } else {
         blink = 1f
         glance = 0f
+        body2 = 0f
     }
     val side = if (Integer.toUnsignedLong(windId.hashCode()) % 2 == 0L) 1f else -1f
     Canvas(modifier.size(size.dp)) {
         val px = this.size.width.toInt()
         val whole = IntSize(px, px)
+        val wave = kotlin.math.sin(body2 * 2 * Math.PI).toFloat()
+        val foot = Offset(px / 2f, px * .9f)
+        // Breathe, sway, bob, hop or droop: one transform round the feet for body and eyes.
+        val (sx, sy, rot, lift) = when (mood) {
+            WindMood.THINKING, WindMood.SEARCHING, WindMood.READING, WindMood.DISCUSSING -> listOf(1f, 1f, 3.5f * wave, 0f)
+            WindMood.WORKING, WindMood.WRITING -> listOf(1f - .02f * wave, 1f + .03f * wave, 0f, -.03f * kotlin.math.abs(wave))
+            WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> listOf(1f, 1f + .04f * wave, 0f, -.08f * kotlin.math.abs(wave))
+            WindMood.FAILED -> listOf(1.02f, .95f, -4f, 0f)
+            else -> listOf(1f - .015f * (wave + 1) / 2, 1f + .03f * (wave + 1) / 2, 0f, 0f)
+        }
+        withTransform({
+            translate(0f, lift * px)
+            rotate(rot, foot)
+            scale(sx, sy, foot)
+        }) {
         drawImage(body, srcSize = IntSize(body.width, body.height), dstSize = whole, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         // Thinking looks up and aside, a failed turn looks down; otherwise the idle glance.
         val (dx, dy) = when (mood) {
@@ -148,6 +175,7 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
         }) {
             drawImage(eyes, srcSize = IntSize(eyes.width, eyes.height), dstOffset = IntOffset.Zero, dstSize = whole,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+        }
         }
     }
     return true

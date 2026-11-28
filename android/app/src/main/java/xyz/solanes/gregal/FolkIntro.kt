@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.systemBarsPadding
 
 /**
  * The welcome of the server setup (PairingScreen): the felt winds hop in,
@@ -74,7 +75,15 @@ internal fun FolkIntro(lang: String, play: Boolean, onDone: () -> Unit, modifier
                     view = this
                     if (finished) setImageResource(R.drawable.intro_folk_end)
                     else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        val anim = runCatching { ImageDecoder.decodeDrawable(ImageDecoder.createSource(ctx.resources, R.raw.intro_folk)) }.getOrNull()
+                        // Decoded at the size it is shown (a raw resource would be scaled by the
+                        // screen density and overflow the view): the width it gets, at most 480 dp.
+                        val dm = ctx.resources.displayMetrics
+                        val side = minOf(dm.widthPixels, (480 * dm.density).toInt()).coerceAtLeast(1)
+                        val anim = runCatching {
+                            ImageDecoder.decodeDrawable(ImageDecoder.createSource(ctx.resources, R.raw.intro_folk)) { decoder, _, _ ->
+                                decoder.setTargetSize(side, side)
+                            }
+                        }.getOrNull()
                         if (anim is AnimatedImageDrawable) {
                             anim.repeatCount = 0 // once
                             anim.registerAnimationCallback(object : Animatable2.AnimationCallback() {
@@ -120,12 +129,13 @@ internal fun FolkWelcome(lang: String, onDone: () -> Unit) {
     var stage by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.activity.compose.BackHandler(onBack = onDone)
     GregalBg {
-        Column(Modifier.fillMaxWidth().fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())
-            .padding(horizontal = 28.dp, vertical = 36.dp).testTag("folk-welcome"),
+        // The film fills the screen; then the tour takes the whole height, its
+        // buttons always in view at the bottom (no scrolling to find Next).
+        Column(Modifier.fillMaxWidth().fillMaxHeight().systemBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp).testTag("folk-welcome"),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            FolkIntro(lang, play = stage == 0 && windMotionEnabled(), onDone = { if (stage == 0) stage = 1 },
-                modifier = Modifier.widthIn(max = if (stage == 0) 380.dp else 240.dp))
-            if (stage == 1) FolkTour(lang, onDone = onDone, modifier = Modifier.widthIn(max = 460.dp))
+            if (stage == 0) FolkIntro(lang, play = windMotionEnabled(), onDone = { stage = 1 }, modifier = Modifier.widthIn(max = 480.dp))
+            else FolkTour(lang, onDone = onDone, modifier = Modifier.widthIn(max = 480.dp).fillMaxHeight())
         }
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -112,8 +113,10 @@ internal fun FolkTour(lang: String, onDone: () -> Unit, modifier: Modifier = Mod
     val scope = rememberCoroutineScope()
     val motion = windMotionEnabled()
     Column(modifier.fillMaxWidth().testTag("folk-tour"), horizontalAlignment = Alignment.CenterHorizontally) {
-        HorizontalPager(pager, Modifier.fillMaxWidth(), pageSpacing = 16.dp, verticalAlignment = Alignment.Top) { i ->
-            FolkScenePage(lang, scenes[i], playing = pager.currentPage == i, motion = motion, modifier = Modifier.testTag("folk-tour-$i"))
+        // The pages take what is left; a page taller than the screen scrolls inside, the buttons stay put.
+        HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), pageSpacing = 16.dp, verticalAlignment = Alignment.CenterVertically) { i ->
+            FolkScenePage(lang, scenes[i], playing = pager.currentPage == i, motion = motion,
+                modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).testTag("folk-tour-$i"))
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

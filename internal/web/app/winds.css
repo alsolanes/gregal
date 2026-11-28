@@ -457,8 +457,9 @@
 .winds-message-focus .winds-message-content { outline:2px solid var(--accent, #4A90C2); outline-offset:3px; border-radius:13px; }
 
 /* Llegendes (folk): felt characters drawn from three layers (winds.js folk()).
-   The wind's colour multiplies its mask; only the eyes move: a blink every few
-   seconds and, now and then, a small glance. Each face keeps its own phase. */
+   The wind's colour multiplies its mask. The whole figure breathes, sways
+   when thinking, bobs when working, hops when done and droops on a failure;
+   the eyes blink and now and then glance. Each face keeps its own phase. */
 .winds-face[data-avatar="folk"] { isolation:isolate; }
 .winds-face[data-avatar="folk"] .wf-folk-tint { mix-blend-mode:multiply; }
 .winds-face[data-avatar="folk"] .wf-folk-eyes { transform-box:view-box; transform-origin:50% 62%; }
@@ -471,6 +472,18 @@
   .winds-face[data-avatar="folk"][data-mood="failed"] .wf-folk-gaze { animation:none; transform:translateY(1.6px); }
   .winds-face[data-avatar="folk"][data-mood="done"] .wf-folk-eyes { animation:wf-folk-happy .9s ease-out 1; }
 }
+.winds-face[data-avatar="folk"] .wf-folk { transform-box:view-box; transform-origin:50% 90%; }
+@media (prefers-reduced-motion:no-preference) {
+  .winds-face[data-avatar="folk"] .wf-folk { animation:wf-folk-breathe 4.2s var(--wf-phase, 0s) infinite ease-in-out; }
+  .winds-face[data-avatar="folk"]:is([data-mood="thinking"], [data-mood="searching"], [data-mood="reading"], [data-mood="discussing"]) .wf-folk { animation:wf-folk-sway 2.6s var(--wf-phase, 0s) infinite ease-in-out; }
+  .winds-face[data-avatar="folk"]:is([data-mood="working"], [data-mood="writing"]) .wf-folk { animation:wf-folk-bob .9s var(--wf-phase, 0s) infinite ease-in-out; }
+  .winds-face[data-avatar="folk"]:is([data-mood="done"], [data-mood="news"]) .wf-folk { animation:wf-folk-hop .8s ease-out 2, wf-folk-breathe 4.2s 1.6s infinite ease-in-out; }
+  .winds-face[data-avatar="folk"][data-mood="failed"] .wf-folk { animation:none; transform:rotate(-4deg) scale(1.02, .95); transition:transform .5s ease-out; }
+}
+@keyframes wf-folk-breathe { 0%, 100% { transform:scale(1, 1); } 50% { transform:scale(.985, 1.03); } }
+@keyframes wf-folk-sway { 0%, 100% { transform:rotate(-3.5deg); } 50% { transform:rotate(3.5deg); } }
+@keyframes wf-folk-bob { 0%, 100% { transform:translateY(0) scale(1, 1); } 40% { transform:translateY(-2.4px) scale(.98, 1.03); } 80% { transform:translateY(0) scale(1.03, .97); } }
+@keyframes wf-folk-hop { 0% { transform:translateY(0) scale(1.05, .93); } 35% { transform:translateY(-8px) scale(.96, 1.05); } 70% { transform:translateY(0) scale(1.06, .92); } 100% { transform:translateY(0) scale(1, 1); } }
 @keyframes wf-folk-blink { 0%, 93%, 100% { transform:scaleY(1); } 95.5% { transform:scaleY(.08); } }
 @keyframes wf-folk-glance {
   0%, 38%, 62%, 100% { transform:translate(0, 0); }

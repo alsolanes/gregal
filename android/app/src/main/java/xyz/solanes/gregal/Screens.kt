@@ -187,21 +187,22 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
     // El remot és l'opció: plegat si l'app pot treballar sola, obert si
     // l'havies triat abans o si aquesta build no porta el backend.
     var remot by remember { mutableStateOf(!localOk || prefs.target == Prefs.TARGET_REMOTE) }
+    // Els vents de feltre donen la benvinguda (FolkWelcome) a pantalla completa
+    // cada cop que s'obre la configuració, llevat que ja s'hagi vist en aquesta
+    // obertura; després, el formulari, on ells mateixos demanen cada dada.
+    var welcomed by rememberSaveable { mutableStateOf(!intro) }
+    if (!welcomed) {
+        FolkWelcome(lang) { welcomed = true }
+        return
+    }
     GregalBg {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 28.dp, vertical = 36.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            // Els vents de feltre donen la benvinguda (FolkIntro.kt) cada cop que
-            // s'obre la configuració: la primera vegada i en canviar de servidor.
-            // Quan acaben (o si se salta), entra el formulari i ells el guien.
-            // 0: l'animació 3D; 1: el recorregut (què és Gregal); 2: el formulari.
-            var stage by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(if (intro) 0 else 2) }
-            if (stage < 2) FolkIntro(lang, play = stage == 0 && windMotionEnabled(), onDone = { if (stage == 0) stage = 1 },
-                modifier = Modifier.widthIn(max = if (stage == 0) 380.dp else 240.dp).align(Alignment.CenterHorizontally))
-            if (stage == 1) FolkTour(lang, onDone = { stage = 2 }, modifier = Modifier.widthIn(max = 460.dp).align(Alignment.CenterHorizontally))
-            val introDone = stage == 2
-            androidx.compose.animation.AnimatedVisibility(introDone,
+            // A dalt, la foto final de la benvinguda: els tres vents i Gregal al fons.
+            FolkIntro(lang, play = false, onDone = {}, modifier = Modifier.widthIn(max = 220.dp).align(Alignment.CenterHorizontally))
+            androidx.compose.animation.AnimatedVisibility(true,
                 enter = androidx.compose.animation.fadeIn(tween(450)) + androidx.compose.animation.slideInVertically(tween(450)) { it / 12 }) {
             Column {
             // La build de Vents es presenta com a Vents; la de codi, com sempre.
