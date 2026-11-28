@@ -34,7 +34,9 @@ class FeinesDialogTest {
         ui.onNodeWithText("T'espera").assertExists()
         ui.onNodeWithText("Vols que esborri pendent.txt?").assertExists()
         ui.onNodeWithText("Permet").assertExists()
-        ui.onNodeWithText("Fet").performScrollTo().assertExists()
+        // «Fet» heads a lazy section further down: scroll the list to it.
+        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Fet"))
+        ui.onNodeWithText("Fet").assertExists()
     }
 
     // 153: com al web (136), la feina en marxa és una targeta amb la cara de qui la porta, que s'obre al lloc.

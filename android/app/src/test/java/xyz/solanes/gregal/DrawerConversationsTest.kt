@@ -79,7 +79,7 @@ class DrawerConversationsTest {
 
     @Test fun `the five newest conversations come first, then Show more and All conversations`() {
         drawer()
-        assertOrder("Converses", "Sopar de dissabte", "Garbí", "Fosc", "Estiu", "Dalt", "Mostra’n més (3)", "Totes les converses", "Nou especialista")
+        assertOrder("Converses", "Sopar de dissabte", "Garbí", "Fosc", "Estiu", "Dalt", "Mostra’n més (3)", "Totes les converses")
         listOf("Cers", "Bora", "Aure", "Xats").forEach { ui.onNodeWithText(it).assertDoesNotExist() }
         // La cara del vent, com a les files dels vents recents, dins la fila de la conversa.
         val row = ui.onNodeWithText("Estiu").fetchSemanticsNode().boundsInRoot

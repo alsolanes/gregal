@@ -68,9 +68,10 @@ class DrawerModeSwitchTest {
     @Test fun choosingCodiShowsTheFullDrawerAndOpensTheCodeChat() {
         val vm = host(simple = true)
         ui.runOnIdle { vm.go(Screen.Company) }
-        ui.onNodeWithText(tr("ca", "app.nav.sectionAgent")).assertDoesNotExist()
+        // Carpeta is a row only the code drawer has (its section titles went in v1.103.4).
+        ui.onNodeWithText(tr("ca", "app.carpeta.title")).assertDoesNotExist()
         ui.onNode(option("app.mode.code")).assertIsNotSelected().performClick()
-        ui.onNodeWithText(tr("ca", "app.nav.sectionAgent")).assertExists()
+        ui.onNodeWithText(tr("ca", "app.carpeta.title")).assertExists()
         ui.runOnIdle {
             assertEquals(false, vm.simpleVents.value)
             assertEquals(Screen.Chat, vm.screen.value)

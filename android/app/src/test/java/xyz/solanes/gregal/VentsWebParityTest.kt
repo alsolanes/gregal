@@ -57,7 +57,7 @@ class VentsWebParityTest {
         }
     }
 
-    private fun drawer(lang: String) {
+    private fun drawer(lang: String): GregalViewModel {
         val vm = GregalViewModel(app)
         vm.attachPrefs(Prefs(app))
         vm.setSimpleVents(true)
@@ -72,21 +72,23 @@ class VentsWebParityTest {
                 }
             }
         }
+        return vm
     }
 
-    @Test fun `the drawer names the computer and Desat's first tab as the web`() {
-        drawer("ca")
+    // Since v1.103.3 Desat is one row that opens the Desat page (its tabs live there), not a group.
+    @Test fun `the drawer names the computer and Desat opens the Desat page`() {
+        val vm = drawer("ca")
         ui.onNodeWithText("Desat").performClick()
-        ui.onNodeWithText("Respostes").assertExists()
+        ui.runOnIdle { assertEquals(Screen.Desat, vm.screen.value) }
         ui.onNodeWithText("Configuració").performClick()
         ui.onNodeWithText("L’ordinador de Gregal").assertExists()
         ui.onNodeWithText("Ordinador").assertDoesNotExist()
     }
 
-    @Test fun `in English the first Desat tab is Replies`() {
-        drawer("en")
+    @Test fun `in English Desat is Saved and opens the Desat page`() {
+        val vm = drawer("en")
         ui.onNodeWithText("Saved").performClick()
-        ui.onNodeWithText("Replies").assertExists()
+        ui.runOnIdle { assertEquals(Screen.Desat, vm.screen.value) }
         ui.onNodeWithText("Settings").performClick()
         ui.onNodeWithText("Gregal’s computer").assertExists()
     }

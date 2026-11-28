@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Tests del calaix al dia (Android).** Els cinc tests que fallaven des de v1.103.3 i v1.103.4 ara comproven el calaix simplificat (Desat obre la seva pàgina, Carpeta només al de Codi, sense «Nou especialista») i el CI d'Android torna a estar en verd.
+
 ## v1.105.0 - 2026-11-28 - Benvinguda dels vents de feltre i comptes de Google
 
 - **Benvinguda dels vents de feltre (Android).** El primer cop que obres l'app i quan tornes a configurar el servidor: una animació 3D on el minairó, la dona d'aigua i el tió engeguen un petit servidor i surt Gregal al fons ([intro.py](tools/characters/intro.py)); després, quatre escenes on t'expliquen amb bafarades què fan mentre una mini finestra de l'app ho fa en directe (una web publicada, el resum del dia, una feina que acaba sola, tot a casa), i a la configuració cadascun et demana la seva part (servidor, usuari, clau).
