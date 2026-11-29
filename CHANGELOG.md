@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v1.106.1 - 2026-11-29 - Targeta del pla neta
+
+- **Targeta del pla neta (web i escriptori).** Fons neutre en lloc del marc lila, capçalera discreta, passos numerats amb aire, la verificació en un bloc a part («Com ho comprovarem») i els botons a la dreta; el mode Pla demana com a màxim dues frases de context abans dels passos.
+
 ## v1.106.0 - 2026-11-28 - Vents de feltre nítids i animats, i menys tests
 
 - **Vents de feltre més nítids i vius (web, escriptori i Android).** Els avatars passen a 512 px i, a més de parpellejar, respiren quan estan quiets, es balancegen quan pensen, treballen amb petits salts, celebren quan acaben i s'ajupen si alguna cosa falla.
