@@ -206,6 +206,8 @@ type chatRequest struct {
 	PromptCacheKey       string `json:"prompt_cache_key,omitempty"`
 	PromptCacheRetention string `json:"prompt_cache_retention,omitempty"`
 	EnableThinking       *bool  `json:"enable_thinking,omitempty"`
+	// Thinking apaga el raonament a l'API directa de DeepSeek (compat.go).
+	Thinking *thinkingSwitch `json:"thinking,omitempty"`
 	// ChatTemplateKwargs va on el passador local espera l'ordre de pensar:
 	// el prompt-injector escriu chat_template_kwargs.enable_thinking i amb
 	// setdefault respecta el que porti el client. El camp del nivell de dalt
@@ -227,6 +229,10 @@ type chatRequest struct {
 	PresencePenalty   *float64 `json:"presence_penalty,omitempty"`
 	RepetitionPenalty *float64 `json:"repetition_penalty,omitempty"`
 	RepeatPenalty     *float64 `json:"repeat_penalty,omitempty"`
+}
+
+type thinkingSwitch struct {
+	Type string `json:"type"`
 }
 
 type chatResponse struct {
@@ -258,6 +264,9 @@ type Usage struct {
 	PromptTokensDetails struct {
 		CachedTokens int `json:"cached_tokens"`
 	} `json:"prompt_tokens_details"`
+	// PromptCacheHitTokens és com DeepSeek declara els encerts de la cache de
+	// prefix (prompt_cache_hit_tokens): passa a CachedTokens (UnmarshalJSON).
+	PromptCacheHitTokens int `json:"prompt_cache_hit_tokens,omitempty"`
 	// CacheWriteTokens són els tokens d'entrada escrits a la cache del
 	// proveïdor (Anthropic: cache_creation_input_tokens). Ja compten dins de
 	// PromptTokens; no surt pel cable OpenAI.
@@ -265,6 +274,21 @@ type Usage struct {
 }
 
 // Buida diu si el proveïdor no ha declarat consum en aquesta resposta.
+// UnmarshalJSON llegeix l'usage i hi posa els encerts de cache de DeepSeek
+// (prompt_cache_hit_tokens) com a cached_tokens si el proveïdor no n'ha donat.
+func (u *Usage) UnmarshalJSON(b []byte) error {
+	type plana Usage
+	var p plana
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	if p.PromptTokensDetails.CachedTokens == 0 && p.PromptCacheHitTokens > 0 {
+		p.PromptTokensDetails.CachedTokens = p.PromptCacheHitTokens
+	}
+	*u = Usage(p)
+	return nil
+}
+
 func (u Usage) Buida() bool {
 	return u.PromptTokens == 0 && u.CompletionTokens == 0 && u.TotalTokens == 0
 }

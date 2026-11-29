@@ -163,7 +163,17 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	// lectura investiga abans del primer pas i el seu resum entra a la
 	// tasca. Si falla, el torn continua igual.
 	respondreAl := 0
-	if agent.ScoutWantedIn(s.cfg, mode, task, workspace) {
+	scout := agent.ScoutWantedIn(s.cfg, mode, task, workspace)
+	// Amb un servidor propi (llama-server, Ollama) l'explorador en paral·lel
+	// fa cua amb el coordinador a la mateixa màquina: mesurat amb Qwen3.8 a
+	// halogen, el primer pas del coordinador esperava els 90 s del scout. Si
+	// la tasca ja diu el fitxer, el coordinador el llegeix igual.
+	if scout && mode != agent.ModeInspect && !strings.EqualFold(strings.TrimSpace(s.cfg.Agent.Scout), "always") &&
+		llm.SelfHosted(s.cfg.Providers[role.Provider].BaseURL) && agent.TaskNamesFile(task) {
+		scout = false
+		log.Printf("scout: saltat (servidor propi i la tasca ja diu el fitxer)")
+	}
+	if scout {
 		if !s.scoutEnParallel(mode) {
 			// Mode inspect (el resum ÉS la resposta), scout_parallel: off, o
 			// proveïdor d'una sola ranura: el torn l'espera, com sempre.

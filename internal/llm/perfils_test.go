@@ -1,6 +1,9 @@
 package llm
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestProfileFamilies(t *testing.T) {
 	cases := map[string]string{
@@ -33,5 +36,64 @@ func TestApplyProfileOnlyLocal(t *testing.T) {
 	r = applyProfile("http://localhost:1234/v1", chatRequest{Model: "devstral", Temperature: 0.4})
 	if r.Temperature != 0.4 {
 		t.Fatal("la temperatura del rol mana")
+	}
+}
+
+// Qwen3.8 a un llama-server propi amb adreça pública: el perfil s'hi aplica,
+// amb el mostreig de la model card segons si raona, i la temperatura mana.
+func TestQwen38ProfileSelfHosted(t *testing.T) {
+	base := "https://llm.exemple.cat/v1"
+	RegisterProviderType(base, "llamacpp")
+	defer RegisterProviderType(base, "")
+	r := applyProfile(normBase(base), chatRequest{Model: "halogen-qwen3.8-flash-next", Temperature: 0.4})
+	if r.Temperature != 1.0 || r.TopP == nil || *r.TopP != 0.95 || r.TopK != 20 || r.PresencePenalty != nil {
+		t.Fatalf("raonant: %+v", r)
+	}
+	off := false
+	r = applyProfile(normBase(base), chatRequest{Model: "halogen-qwen3.8-flash-next", Temperature: 0.4, EnableThinking: &off})
+	if r.Temperature != 0.7 || *r.TopP != 0.8 || r.PresencePenalty == nil || *r.PresencePenalty != 1.5 {
+		t.Fatalf("sense raonar: %+v", r)
+	}
+	// Un proveïdor remot normal continua sense tocar.
+	r = applyProfile("https://opencode.ai/zen/go/v1", chatRequest{Model: "qwen3.8-flash"})
+	if r.Temperature != 0 || r.TopK != 0 {
+		t.Fatalf("remot: %+v", r)
+	}
+}
+
+func TestThinkingOff(t *testing.T) {
+	f := false
+	for _, r := range []chatRequest{{EnableThinking: &f}, {ChatTemplateKwargs: map[string]any{"enable_thinking": false}}, {ReasoningEffort: "none"}} {
+		if !thinkingOff(r) {
+			t.Errorf("hauria de ser off: %+v", r)
+		}
+	}
+	if thinkingOff(chatRequest{ReasoningEffort: "low"}) {
+		t.Error("low no és off")
+	}
+}
+
+// DeepSeek declara els encerts de cache com a prompt_cache_hit_tokens.
+func TestUsageDeepSeekCacheHits(t *testing.T) {
+	var u Usage
+	if err := json.Unmarshal([]byte(`{"prompt_tokens":1000,"prompt_cache_hit_tokens":800,"prompt_cache_miss_tokens":200}`), &u); err != nil {
+		t.Fatal(err)
+	}
+	if u.PromptTokensDetails.CachedTokens != 800 {
+		t.Fatalf("cached = %d", u.PromptTokensDetails.CachedTokens)
+	}
+	if err := json.Unmarshal([]byte(`{"prompt_tokens":10,"prompt_tokens_details":{"cached_tokens":4},"prompt_cache_hit_tokens":9}`), &u); err != nil || u.PromptTokensDetails.CachedTokens != 4 {
+		t.Fatalf("el camp estàndard mana: %+v %v", u, err)
+	}
+}
+
+// L'error de reasoning_content parla del «thinking mode»: no és el camp thinking rebutjat.
+func TestThinkingFieldNotBlamedForRoundTrip(t *testing.T) {
+	req := chatRequest{Thinking: &thinkingSwitch{Type: "disabled"}}
+	if got := campsRebutjats(`The reasoning_content in the thinking mode must be passed back to the API`, req); len(got) != 0 {
+		t.Fatalf("%v", got)
+	}
+	if got := campsRebutjats(`unknown field "thinking"`, req); len(got) != 1 || got[0] != campThinking {
+		t.Fatalf("%v", got)
 	}
 }

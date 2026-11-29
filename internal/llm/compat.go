@@ -34,9 +34,12 @@ const (
 	campCachePrompt = "cache_prompt"
 	campIDSlot      = "id_slot"
 	campSampling    = "top_k"
+	// thinking:{type:disabled} és com l'API directa de DeepSeek apaga el
+	// raonament (V4/V4.1); no reconeix enable_thinking.
+	campThinking = "thinking"
 )
 
-var campsOpcionals = []string{campStreamOptions, campEnableThinking, campTemplateKwargs, campReasoningEffort, campCachePrompt, campIDSlot, campSampling}
+var campsOpcionals = []string{campStreamOptions, campEnableThinking, campTemplateKwargs, campReasoningEffort, campCachePrompt, campIDSlot, campSampling, campThinking}
 
 // postCompat és postRetry amb els camps opcionals negociats (vegeu dalt).
 // A llama-server hi afegeix cache_prompt i id_slot; el slot s'allibera quan
@@ -74,6 +77,9 @@ func (c *Client) postCompatNeg(ctx context.Context, baseURL, apiKey string, req 
 	base := normBase(baseURL)
 	req = c.aplicaAjustos(base, req)
 	req = applyProfile(base, req)
+	if req.Thinking == nil && thinkingOff(req) && strings.Contains(strings.ToLower(base), "api.deepseek.com") {
+		req.Thinking = &thinkingSwitch{Type: "disabled"}
+	}
 	for _, camp := range campsOpcionals {
 		if c.campOff(campKey(base, req.Model, camp), camp) {
 			req = senseCamp(req, camp)
@@ -137,6 +143,11 @@ func campsRebutjats(body string, req chatRequest) []string {
 	presents := campsPresents(req)
 	var anomenats []string
 	for _, camp := range presents {
+		// «thinking» surt també a l'error de reasoning_content («in the
+		// thinking mode must be passed back»): aquell no és cap camp rebutjat.
+		if camp == campThinking && (strings.Contains(b, "reasoning_content") || strings.Contains(b, "enable_thinking")) {
+			continue
+		}
 		if strings.Contains(b, camp) || (camp == campStreamOptions && strings.Contains(b, "include_usage")) || (camp == campSampling && mentionsSampling(b)) {
 			anomenats = append(anomenats, camp)
 		}
@@ -157,6 +168,9 @@ func campsPresents(req chatRequest) []string {
 	}
 	if req.EnableThinking != nil {
 		out = append(out, campEnableThinking)
+	}
+	if req.Thinking != nil {
+		out = append(out, campThinking)
 	}
 	if req.TopP != nil || req.TopK != 0 || req.MinP != nil || req.PresencePenalty != nil || req.RepetitionPenalty != nil {
 		out = append(out, campSampling)
@@ -182,6 +196,8 @@ func senseCamp(req chatRequest, camp string) chatRequest {
 		req.StreamOptions = nil
 	case campEnableThinking:
 		req.EnableThinking = nil
+	case campThinking:
+		req.Thinking = nil
 	case campTemplateKwargs:
 		req.ChatTemplateKwargs = nil
 	case campReasoningEffort:

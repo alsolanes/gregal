@@ -67,6 +67,13 @@ var scoutImplementar = regexp.MustCompile(`(?i)\b(afegeix|afegeixi|afegeixes|arr
 // malament — sense briefing el coordinador rastreja el repo sencer i un torn
 // que durava 63 s no acabava ni en quatre minuts. Per a les preguntes
 // obertes el scout es queda, amb el pressupost de passos retallat (4 i no 8).
+// TaskNamesFile diu si la tasca anomena un fitxer (camí, nom amb extensió o
+// identificador entre cometes), encara que demani canviar-lo.
+func TaskNamesFile(task string) bool {
+	t := strings.TrimSpace(task)
+	return t != "" && (strings.Contains(t, "`") || scoutFitxer.MatchString(t))
+}
+
 func tascaJaDiuOnMirar(task string) bool {
 	t := strings.TrimSpace(task)
 	if t == "" {

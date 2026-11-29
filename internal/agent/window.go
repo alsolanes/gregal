@@ -225,7 +225,10 @@ var finestresConegudes = []struct {
 	{"gpt-5", 272000},
 	{"deepseek-v3.1", 128000},
 	{"deepseek-v3.2", 128000},
-	{"deepseek-v4", 128000},
+	// DeepSeek V4/V4.1 (api-docs.deepseek.com): 1M de context; amb 128K es
+	// compactava molt abans del compte.
+	{"deepseek-v4", 1000000},
+	{"deepseek-flash", 1000000},
 	{"deepseek-chat", 128000},
 	{"deepseek-reasoner", 128000},
 	{"deepseek", 64000},

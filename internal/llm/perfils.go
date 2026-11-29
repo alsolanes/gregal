@@ -25,6 +25,12 @@ type Profile struct {
 	MinP              *float64
 	PresencePenalty   float64
 	RepetitionPenalty float64
+	// NoThink és el mostreig quan la petició demana no raonar (si la model
+	// card en recomana un altre).
+	NoThink *Profile
+	// Strict fa que la temperatura del perfil mani sobre la del rol: la
+	// model card de Qwen3.8 avisa que amb temperatures baixes entra en bucles.
+	Strict bool
 }
 
 type profileRule struct {
@@ -36,6 +42,11 @@ func f64(v float64) *float64 { return &v }
 
 // L'ordre importa: el primer que coincideix guanya (qwen3-coder abans de qwen3).
 var profileRules = []profileRule{
+	// Qwen3.8 (model card de Qwen3.8-Flash-Next): raonant 1.0 / 0.95 / 20 sense
+	// penalització; sense raonar 0.7 / 0.8 / 20 amb presence 1.5 (contra les
+	// repeticions; més amunt barreja idiomes).
+	{regexp.MustCompile(`qwen-?3\.8`), Profile{Family: "qwen3.8", Temperature: 1.0, TopP: 0.95, TopK: 20, MinP: f64(0), Strict: true,
+		NoThink: &Profile{Temperature: 0.7, TopP: 0.8, TopK: 20, MinP: f64(0), PresencePenalty: 1.5}}},
 	{regexp.MustCompile(`qwen3[\w.\-]*coder|qwen-?3-?coder`), Profile{Family: "qwen3-coder", Temperature: 0.7, TopP: 0.8, TopK: 20, RepetitionPenalty: 1.05}},
 	{regexp.MustCompile(`qwen2\.5[\w.\-]*coder|qwen-?2\.5-?coder`), Profile{Family: "qwen2.5-coder", Temperature: 0.7, TopP: 0.8, TopK: 20, RepetitionPenalty: 1.05}},
 	{regexp.MustCompile(`qwq|qwen3`), Profile{Family: "qwen3", Temperature: 0.6, TopP: 0.95, TopK: 20, MinP: f64(0), PresencePenalty: 0.5}},
@@ -51,6 +62,31 @@ var profileRules = []profileRule{
 	{regexp.MustCompile(`llama`), Profile{Family: "llama", Temperature: 0.6, TopP: 0.9}},
 	{regexp.MustCompile(`phi-?4|phi4`), Profile{Family: "phi", Temperature: 0.6, TopP: 0.95}},
 	{regexp.MustCompile(`kimi`), Profile{Family: "kimi", Temperature: 0.6}},
+}
+
+// selfHosted diu si l'endpoint és un servidor que algú allotja pel seu compte
+// (llama-server, Ollama): no posa cap mostreig si no el posa el client.
+func selfHosted(base string) bool {
+	switch ProviderTypeFor(base) {
+	case ProviderLlamaCpp, ProviderOllama:
+		return true
+	}
+	return false
+}
+
+// SelfHosted diu si l'endpoint és un llama-server o un Ollama que allotges
+// tu: una sola màquina, on dues crides alhora fan cua i es trepitgen la cache.
+func SelfHosted(baseURL string) bool { return selfHosted(normBase(baseURL)) }
+
+// thinkingOff diu si la petició demana explícitament no raonar.
+func thinkingOff(req chatRequest) bool {
+	if req.EnableThinking != nil && !*req.EnableThinking {
+		return true
+	}
+	if v, ok := req.ChatTemplateKwargs["enable_thinking"].(bool); ok && !v {
+		return true
+	}
+	return req.ReasoningEffort == "none"
 }
 
 // ProfileFor torna el perfil d'un model (Family "" si no se'n coneix cap).
@@ -119,16 +155,25 @@ func CompactFor(base, model string, window int) bool {
 }
 
 // applyProfile posa el mostreig recomanat a les peticions cap a servidors
-// locals, sense trepitjar el que ja porti la petició.
+// locals o allotjats per tu (llama-server, Ollama), sense trepitjar el que
+// ja porti la petició. Un llama-server amb adreça pública
+// (https://llm.exemple.cat) tampoc no posa el mostreig del model: sense això
+// Qwen3.8 anava amb els valors per defecte del servidor.
 func applyProfile(base string, req chatRequest) chatRequest {
-	if !IsLocalBase(base) {
+	if !IsLocalBase(base) && !selfHosted(base) {
 		return req
 	}
 	p := ProfileFor(req.Model)
 	if p.Family == "" {
 		return req
 	}
-	if req.Temperature == 0 && p.Temperature > 0 {
+	// Família amb mostreig diferent segons si raona (Qwen3.8).
+	if p.NoThink != nil && thinkingOff(req) {
+		nt := *p.NoThink
+		nt.Family, nt.Strict = p.Family, p.Strict
+		p = nt
+	}
+	if (req.Temperature == 0 || p.Strict) && p.Temperature > 0 {
 		req.Temperature = p.Temperature
 	}
 	if req.TopP == nil && p.TopP > 0 {
