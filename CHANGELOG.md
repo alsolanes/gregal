@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v1.107.0 - 2026-11-29 - Gregal treballant, preguntes clares i fotos netes
+
+- **Gregal treballant.** La marca de Gregal de feltre, feta amb Blender ([logo_work.py](tools/characters/logo_work.py)), vola amb el vent al costat de «Treballant» mentre el mode Codi fa feina (web, escriptori i Android); amb moviment reduït o un torn encallat hi tornen les barres.
+- **Preguntes que s'entenen (Android i web).** Quan l'agent pregunta: la pregunta en gran, «Toca una opció per respondre», opcions numerades amb la descripció a sota, «o escriu-la tu» i una caixa amb el botó d'enviar a dins. A Android és una fulla inferior en lloc d'un diàleg genèric; a la web el botó d'enviar ja no surt buit.
+- **Fotos sense ruta al camp.** En enganxar una imatge (web) o adjuntar una foto (Android) només se'n veu la miniatura a sobre del camp, amb una × per treure-la; el camí, el nom del fitxer o la referència ja no apareixen com a text.
+- **«Explorant (sense actuar)» desplegable.** El mode Pla ensenya cada lectura que fa (fitxer, cerca o consulta, amb el temps) i, plegat, quants passos porta i l'últim; nou `/api/plan/progress`.
+
 ## v1.106.1 - 2026-11-29 - Targeta del pla neta
 
 - **Targeta del pla neta (web i escriptori).** Fons neutre en lloc del marc lila, capçalera discreta, passos numerats amb aire, la verificació en un bloc a part («Com ho comprovarem») i els botons a la dreta; el mode Pla demana com a màxim dues frases de context abans dels passos.
