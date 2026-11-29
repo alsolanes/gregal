@@ -570,9 +570,9 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 )
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                        // Mentre el vent treballa, l'anell de llum dona voltes
-                        // per fora de la pastilla (no tapa ni text ni botons).
-                        .workingRing(active = busy, corner = 28.dp)
+                        // Sense anell de llum mentre treballa: al mode Codi el senyal
+                        // és la targeta de feina (la marca de Gregal i la línia
+                        // animada); amb tots dos brillava el doble. El botó ja passa a aturar.
                         // L'anell de l'accent en escriure, com el compositor de l'escriptori.
                         .focusRing(composerFocused, Sea)
                         // Amb Vidre, sense ombra: es veuria a través de la pastilla translúcida.

@@ -1387,3 +1387,20 @@ html body #side .conv-grup:first-child { padding-top:6px; }
 @media (prefers-reduced-motion:reduce) { #main .work-group.running .wg-logo { display:none; } }
 #main details.explore .ex-logo { width:28px; height:28px; flex:none; margin:-6px -2px -6px -4px; object-fit:contain; }
 @media (prefers-reduced-motion:reduce) { #main details.explore .ex-logo { display:none; } }
+
+/* «Més» del lateral: el «⋯» del text és per als lectors; a la vista ja hi ha la icona (::before)
+   i el nom (::after). Sense això es llegia «··· ··· Més». Va al final perquè guanyi la mida de les files. */
+html body #side #sideMore > summary { font-size:0; }
+html body #side #sideMore > summary::after { content:attr(data-label); font-size:var(--t2); }
+
+/* La llista final del torn, plegada a dalt del bloc de feina. */
+#main .todo.todo-final { padding:0; border:0; background:transparent; margin:0 0 6px; }
+#main .todo.todo-final > summary { list-style:none; display:flex; align-items:center; gap:8px; cursor:pointer; color:var(--muted); font-size:var(--t2); padding:2px 0; }
+#main .todo.todo-final > summary::-webkit-details-marker { display:none; }
+#main .todo.todo-final > summary b { color:var(--text); font-weight:500; }
+#main .todo.todo-final > summary .tmark { color:var(--green); }
+#main .todo.todo-final[open] > summary { margin-bottom:6px; }
+/* Els botons #Retro i Repetició de la capçalera del bloc, al final de la fila:
+   invisibles fins al hover, al davant empenyien «Ha treballat…» cap al mig. */
+#main .work-group > summary .retro-open, #main .work-group > summary .replay-open { order:20; }
+#main .work-group > summary .wg-meta { margin-right:auto; }

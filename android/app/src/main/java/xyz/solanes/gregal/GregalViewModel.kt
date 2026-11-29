@@ -2625,6 +2625,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             "tool_call" -> {
                 narrationToWork()
                 val name = f("name").ifEmpty { text.removePrefix("🔧").trim() }
+                // La llista de tasques no és cap eina que hagis de veure: abans
+                // en quedava una pastilla «Actualitza el pla» a la targeta.
+                if (name == "todowrite" || name == "todoread") return
                 val args = o.opt("args")?.toString().orEmpty()
                 val sum = summarizeTool(name, args, lang)
                 val id = f("id").ifEmpty { "c${nextMsgId()}" }

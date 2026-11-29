@@ -3149,7 +3149,9 @@ function updateCtxGauge(r) {
   ctxGaugeWin = win;
   if (!win) { g.hidden = true; return; }
   const pct = Math.min(100, Math.round(used * 100 / win));
-  g.hidden = false;
+  // Com Claude Code: només avisa quan comença a omplir-se. Una barra gairebé
+  // buida al peu del compositor es llegia com una píndola sense contingut.
+  g.hidden = pct < 40;
   g.firstElementChild.style.width = pct + '%';
   g.classList.toggle('warn', pct >= 50 && pct < 80);
   g.classList.toggle('hot', pct >= 80);
@@ -4202,6 +4204,14 @@ async function doAgent(task, resumed) {
       else if(ev==='assistant' && d.text.trim()){turnPhase='working';turnNote=''; lastAssistantText=d.text.trim(); const bombolla=settleLiveEl(md(d.text)) || add('a','',md(d.text)); mdBo(d.text,bombolla);}
       else if(ev==='backlog_item')backlogChatCard(d);
       else if(ev==='doc_changed'){ if(!replayingEvents) window.gregalDocs?.changed(d); }
+      else if(ev==='tool_call' && (d.name === 'todowrite' || d.name === 'todoread')){
+        // La llista de tasques no és cap eina que hagis de veure: només
+        // actualitza la checklist. Abans en quedava una fila «todowrite» al
+        // bloc de feina i l'estat deia «Actualitza el pla». Un lloc buit a la
+        // cua perquè el resultat sàpiga que és seu.
+        paintThinkTail(''); paintLiveNow(); if(live){ live.classList.add('working'); intoWorkGroup(live); } live=null; acc='';
+        pendents.push(null);
+      }
       else if(ev==='tool_call'){
         paintThinkTail('');
         turnPhase='working'; turnNote=d.name || ''; pintaTurnBar(); paintLiveNow(); if(live){ live.classList.add('working'); intoWorkGroup(live); } live=null; acc=''; steps++; tools++; // el text de treball d'aquest pas ja és a la seva bombolla
@@ -4217,7 +4227,7 @@ async function doAgent(task, resumed) {
       } else if(ev==='tool_result'){
         turnPhase='working'; turnNote=''; pintaTurnBar();
         activityItem('eina',d.name,gregalT('act.toolDone') + stepLine(),'ok');
-        if (d.name === 'todowrite' || d.name === 'todoread') { pendents.shift()?.closest('.msg')?.remove(); todoCard(d.output); }
+        if (d.name === 'todowrite' || d.name === 'todoread') { pendents.shift()?.closest?.('.msg')?.remove(); todoCard(d.output); }
         else { lastDoneCard = pendents.shift(); toolCardDone(lastDoneCard, d.name, d.output, d.image); }
         if (!pendents.length) setActivity('model', gregalT('act.now.model'));
       } else if(ev==='bet'){
@@ -4814,11 +4824,18 @@ function pintaTodo() {
 // i s'hi pot tornar; el desplegable és per al que passa ara.
 function todoAlTranscript() {
   if (!todoActual.length) return;
-  const html = '<div class="todo"><b>✓ ' + escapeHTML(gregalT('todo.title')) + '</b>' + todoActual.map(t => {
+  // Plegada i dins del bloc de feina del torn, a dalt: és la llista
+  // d'aquella feina. Abans s'afegia al final del fil, darrere la resposta,
+  // i el compositor la tapava a mitges.
+  const fetes = todoActual.filter(t => t.marca === '✓').length;
+  const html = '<details class="todo todo-final"><summary><span class="tmark done">✓</span><b>' + escapeHTML(gregalT('todo.title')) + '</b><span class="todo-comptador">' + fetes + '/' + todoActual.length + '</span></summary>' + todoActual.map(t => {
     const cls = t.marca === '✓' ? 'done' : (t.marca === '◌' ? 'working' : '');
     return '<div class="trow ' + cls + '"><span class="tmark ' + cls + '">' + t.marca + '</span><span>' + escapeHTML(t.text) + '</span></div>';
-  }).join('') + '</div>';
-  add('t', '', html);
+  }).join('') + '</details>';
+  const grups = document.querySelectorAll('#main .work-group');
+  const cos = grups.length ? grups[grups.length - 1].querySelector('.wg-body') : null;
+  if (cos) { const el = document.createElement('div'); el.className = 'msg t'; el.innerHTML = html; cos.prepend(el); }
+  else add('t', '', html);
   todoActual = [];
   pintaTodo();
 }
