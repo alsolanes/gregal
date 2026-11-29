@@ -1385,3 +1385,5 @@ html body #side .conv-grup:first-child { padding-top:6px; }
 #main .work-group .wg-logo { display:none; }
 #main .work-group.running .wg-logo { display:inline-block; width:28px; height:28px; flex:none; margin:-6px 0 -6px -4px; object-fit:contain; }
 @media (prefers-reduced-motion:reduce) { #main .work-group.running .wg-logo { display:none; } }
+#main details.explore .ex-logo { width:28px; height:28px; flex:none; margin:-6px -2px -6px -4px; object-fit:contain; }
+@media (prefers-reduced-motion:reduce) { #main details.explore .ex-logo { display:none; } }

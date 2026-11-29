@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -98,20 +99,43 @@ internal fun ImageRefStrip(text: String, onText: (String) -> Unit, modifier: Mod
     Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = inset, vertical = 6.dp).testTag("composer-images"),
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         refs.forEach { (id, start, end) ->
-            Box(Modifier.size(60.dp)) {
-                val (bmp, _) = rememberChatImage("gregal-image:$id")
-                Box(Modifier.padding(top = 6.dp, end = 6.dp).fillMaxSize().clip(RoundedCornerShape(10.dp))
-                    .background(SuperficieAlta).border(1.dp, Line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                    if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    else Icon(Icons.Rounded.Image, null, tint = Muted, modifier = Modifier.size(20.dp))
-                }
-                Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(Ink)
-                    .clickable { onText(ImageRefs.remove(text, start, end)) }
-                    .semantics { contentDescription = "×" }.testTag("composer-image-remove"),
-                    contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, null, tint = Pagina, modifier = Modifier.size(13.dp))
-                }
+            val (bmp, _) = rememberChatImage("gregal-image:$id")
+            ComposerThumb(bmp) { onText(ImageRefs.remove(text, start, end)) }
+        }
+    }
+}
+
+/** Les imatges del xat de Codi (data URL, `pendingImgs`): les mateixes miniatures. */
+@Composable
+internal fun DataUrlThumbs(images: List<String>, onRemove: (Int) -> Unit, modifier: Modifier = Modifier) {
+    if (images.isEmpty()) return
+    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp).testTag("composer-images"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        images.forEachIndexed { i, url ->
+            val bmp = androidx.compose.runtime.remember(url) {
+                runCatching {
+                    val b = android.util.Base64.decode(url.substringAfter("base64,"), android.util.Base64.DEFAULT)
+                    android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap()
+                }.getOrNull()
             }
+            ComposerThumb(bmp) { onRemove(i) }
+        }
+    }
+}
+
+@Composable
+private fun ComposerThumb(bmp: androidx.compose.ui.graphics.ImageBitmap?, onRemove: () -> Unit) {
+    Box(Modifier.size(60.dp)) {
+        Box(Modifier.padding(top = 6.dp, end = 6.dp).fillMaxSize().clip(RoundedCornerShape(10.dp))
+            .background(SuperficieAlta).border(1.dp, Line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Icon(Icons.Rounded.Image, null, tint = Muted, modifier = Modifier.size(20.dp))
+        }
+        Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(Ink)
+            .clickable(onClick = onRemove)
+            .semantics { contentDescription = "×" }.testTag("composer-image-remove"),
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Close, null, tint = Pagina, modifier = Modifier.size(13.dp))
         }
     }
 }

@@ -467,8 +467,12 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         shape = RoundedCornerShape(18.dp),
                     ) {
                         Column(Modifier.padding(14.dp)) {
-                            Text(if (planning) tr(lang, "app.chat.planning") else tr(lang, "app.chat.planLabel"),
-                                color = Sea, fontWeight = FontWeight.Bold, fontSize = GregalSize.small)
+                            // Explorant: la marca de Gregal treballant al costat, com al mode Codi.
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (planning) GregalWorkingMark(26, Sea)
+                                Text(if (planning) tr(lang, "app.chat.planning") else tr(lang, "app.chat.planLabel"),
+                                    color = Sea, fontWeight = FontWeight.Bold, fontSize = GregalSize.small)
+                            }
                             if (plan != null) {
                                 Spacer(Modifier.height(6.dp))
                                 val codeBg = CodeDark
@@ -493,22 +497,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         }
                     }
                 }
-                if (pendingImgs.isNotEmpty()) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("🖼×${pendingImgs.size}", color = Sea, fontSize = GregalSize.body)
-                        Spacer(Modifier.width(8.dp))
-                        pendingImgs.forEachIndexed { i, _ ->
-                            TextButton(onClick = { vm.removeImage(i) }, modifier = Modifier.semantics {
-                                contentDescription = tr(lang, "btn.delete") + " ${i + 1}"
-                            }) {
-                                Text("✕${i + 1}", color = Muted, fontSize = GregalSize.small)
-                            }
-                        }
-                    }
-                }
+                // Les imatges que aniran amb el missatge, en miniatura (no «🖼×1 ✕1»).
+                DataUrlThumbs(pendingImgs, { i -> vm.removeImage(i) })
                 // La preview tancada es pot tornar a obrir.
                 preview?.takeIf { !previewOpen && msgs.isNotEmpty() }?.let { p ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),

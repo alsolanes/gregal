@@ -4442,7 +4442,7 @@ async function doPlan(cont) {
   // «Explorant (sense actuar)» es desplega: a dins, cada lectura que fa
   // (/api/plan/progress, consultat cada segon mentre /api/plan espera), i a
   // la línia plegada el temps, quants passos porta i l'últim.
-  const box=add('a','', '<details class="explore"><summary><span class="spin">' + escapeHTML(gregalT('ui.exploring')) + '</span>'
+  const box=add('a','', '<details class="explore"><summary><img class="ex-logo" src="/app/brand/gregal-working.webp" alt="" aria-hidden="true" width="28" height="28"><span class="spin">' + escapeHTML(gregalT('ui.exploring')) + '</span>'
     + '<span class="ex-last"></span><span class="ex-chev" aria-hidden="true">›</span></summary><ol class="ex-steps"><li class="ex-empty">' + escapeHTML(gregalT('ui.exploreWaiting')) + '</li></ol></details>');
   const exStep = st => {
     const k = 'ui.exploreStep.' + st.tool, label = gregalT(k);
