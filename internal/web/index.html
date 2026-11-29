@@ -4451,6 +4451,21 @@ async function doPlan(cont) {
   } catch(e) { box.querySelector('.body').textContent=gregalT('ui.planError')+e; activityItem('error',gregalT('act.connexio'),String(e),'bad'); }
   finally { clearInterval(planTick); setSending(false); refresh(); input.focus(); }
 }
+// planParts separa el cos del pla de la verificació final («VERIFICATION:» o
+// «VERIFICACIÓ:», amb o sense negreta) i treu la línia «PLA:»/«PLAN:» sola.
+function planParts(plan) {
+  const lines = String(plan || '').split(/\r?\n/);
+  const steps = [];
+  let verify = null;
+  for (const l of lines) {
+    if (verify !== null) { verify.push(l); continue; }
+    const m = l.match(/^\s*[#>*_\s]*(VERIFICATION|VERIFICACI[OÓ])[*_\s]*:[*_\s]*(.*)$/i);
+    if (m) { verify = [m[2]]; continue; }
+    if (/^\s*[#*_\s]*(PLA|PLAN|PASSOS|STEPS)[*_\s]*:?[*_\s]*$/i.test(l)) { steps.push(''); continue; }
+    steps.push(l);
+  }
+  return { steps: steps.join('\n').trim(), verify: verify ? verify.join('\n').trim() : '' };
+}
 function planCard(plan, critic, partial, task) {
   // Parcial: el pressupost de passos (o el model) s'ha acabat abans del pla.
   // Es diu clarament i es pot continuar amb la conversa intacta.
@@ -4459,14 +4474,21 @@ function planCard(plan, critic, partial, task) {
         ? gregalT('ui.planPartialSteps').replace('{n}', partial.max_steps || '')
         : gregalT('ui.planPartialError') + (partial.partial_reason || '')) + '</div>'
     : '';
-  const box = add('a','', '<div class="goal"><div class="goal-head"><b>◇ ' + escapeHTML(gregalT('ui.planLabel')) + (partial ? ' · ' + escapeHTML(gregalT('ui.planPartialTag')) : '') + '</b>'
-    + '<span>' + escapeHTML(gregalT('ui.planReadOnly')) + '</span></div>'
+  // La línia «VERIFICATION:» (i el que la segueix) va a un bloc a part al
+  // peu, i el «PLA:» solt que alguns models posen davant dels passos es treu:
+  // la capçalera ja diu que és un pla.
+  const parts = planParts(plan);
+  const box = add('a','', '<div class="goal plan-card"><div class="goal-head plan-head">'
+    + '<span class="plan-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>'
+    + escapeHTML(gregalT('ui.planLabel')) + (partial ? ' · ' + escapeHTML(gregalT('ui.planPartialTag')) : '') + '</span>'
+    + '<span class="plan-meta">' + escapeHTML(gregalT('ui.planReadOnly')) + '</span></div>'
     + partialNote
-    + '<div class="body">'+md(plan)+'</div>'
+    + '<div class="body plan-body">'+md(parts.steps)+'</div>'
+    + (parts.verify ? '<div class="plan-verify"><div class="plan-verify-k">' + escapeHTML(gregalT('ui.planVerify')) + '</div><div class="body">' + md(parts.verify) + '</div></div>' : '')
     + (window.gregalCaps ? window.gregalCaps.criticHTML(critic) : '')
     + '<div class="goal-row">'
     + (partial ? '<button class="primary" data-cont>↻ ' + escapeHTML(gregalT('ui.continuePlan')) + '</button>' : '')
-    + '<button' + (partial ? '' : ' class="primary"') + ' data-run>▶ ' + escapeHTML(gregalT('ui.runPlan')) + '</button>'
+    + '<button' + (partial ? '' : ' class="primary"') + ' data-run>' + escapeHTML(gregalT('ui.runPlan')) + '</button>'
     + '<button data-del>' + escapeHTML(gregalT('ui.discardPlan')) + '</button></div></div>');
   const cont = box.querySelector('[data-cont]');
   if (cont) cont.onclick = () => { box.querySelector('.goal-row').textContent = gregalT('ui.planContinuing'); doPlan(true); };

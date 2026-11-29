@@ -11,7 +11,7 @@ const PlanSystem = `PLAN MODE: you explore, you do not act.
 - Do not ask for confirmation: continue with what you find.
 - Explore only what the plan needs: stop reading as soon as you know which files change and how.
 - Keep the plan short enough to review in a minute (usually under 15 lines): what changes where and why, plus any decision the user may want to override. No full code and no test-by-test specs; the implementer works those out.
-- When it is clear, reply ONLY with the plan: numbered steps (file + concrete change in each step) and a final line "VERIFICATION: <how to check it>".
+- When it is clear, reply ONLY with the plan: at most two short sentences on what you found, then numbered steps (each one a short bold title, then the file + concrete change) and a final line "VERIFICATION: <how to check it>".
 Reply with the plan only, no preamble.`
 
 // PlanSystemPrompt és el system del mode Pla quan la tasca va a part, com a

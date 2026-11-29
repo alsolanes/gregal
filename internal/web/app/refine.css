@@ -1316,3 +1316,27 @@ html body #side .conv-grup {
   opacity:.8; pointer-events:none; user-select:none;
 }
 html body #side .conv-grup:first-child { padding-top:6px; }
+
+/* Targeta del pla: superfície neutra com una resposta, passos numerats amb
+   aire, la verificació a part al peu i els botons a la dreta. */
+.goal.plan-card { border:1px solid var(--line); border-left:1px solid var(--line); border-radius:var(--r-md); background:var(--surface); padding:14px 18px 14px; }
+.plan-head { justify-content:space-between; margin-bottom:10px; }
+.goal-head .plan-badge { display:inline-flex; align-items:center; gap:6px; color:var(--ink); font-family:inherit; font-size:var(--t2); font-weight:600; letter-spacing:0; }
+.plan-badge svg { width:15px; height:15px; fill:none; stroke:var(--accent-hi); stroke-width:2; stroke-linecap:round; }
+.plan-head .plan-meta { color:var(--faint); font-size:var(--t1); font-family:inherit; }
+.plan-body { font-size:var(--t3); line-height:1.6; }
+.plan-body > p:first-child { color:var(--muted); margin-bottom:4px; }
+.plan-body ol { counter-reset:pas; list-style:none; margin:12px 0 2px; padding:0; display:flex; flex-direction:column; gap:10px; }
+.plan-body ol > li { counter-increment:pas; position:relative; padding:0 0 0 34px; margin:0; }
+.plan-body ol > li::before { content:counter(pas); position:absolute; left:0; top:1px; width:22px; height:22px; border-radius:50%;
+  display:grid; place-items:center; background:var(--accent-soft); color:var(--accent-hi); font-size:var(--t1); font-weight:700; }
+.plan-body ol > li > strong:first-child, .plan-body ol > li > p:first-child > strong:first-child { color:var(--ink); }
+.plan-body code { font-size:.86em; padding:1px 5px; background:var(--surface-hi); border:0; }
+.plan-verify { margin-top:14px; padding:10px 12px; border-radius:var(--r-sm); background:var(--panel); border:1px solid var(--line); }
+.plan-verify-k { display:flex; align-items:center; gap:6px; color:var(--green); font-size:var(--t1); font-weight:600; text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; }
+.plan-verify-k::before { content:'✓'; }
+.plan-verify .body { font-size:var(--t2); line-height:1.55; color:var(--text); }
+.plan-card .goal-row { justify-content:flex-end; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+.plan-card .goal-row button { border-radius:var(--r-sm); padding:6px 14px; }
+.plan-card .goal-row button[data-del] { order:-1; background:transparent; border-color:transparent; color:var(--muted); }
+.plan-card .goal-row button[data-del]:hover { color:var(--ink); background:var(--hover); }
