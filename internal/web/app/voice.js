@@ -132,9 +132,13 @@ function wireImages() {
     if (!cd) return;
     const files = fun.imageFiles(cd.files && cd.files.length ? cd.files : [...(cd.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean));
     if (!files.length) return;
-    // Una captura de pantalla no porta text: llavors no s'enganxa res més.
-    const hasText = [...(cd.types || [])].includes('text/plain');
-    if (!hasText) e.preventDefault();
+    // La imatge es veu en miniatura a sobre del camp i prou: el text que
+    // l'acompanya (el camí o el nom del fitxer quan es copia des de
+    // l'Explorador, l'URL quan ve d'una web) no s'enganxa al camp. Només es
+    // deixa passar un text de debò de diverses línies (copiar un tros de
+    // pàgina amb una imatge al mig).
+    const text = (cd.getData && cd.getData('text/plain')) || '';
+    if (!fun.realText(text)) e.preventDefault();
     feed(files);
   });
   if (!composer) return;

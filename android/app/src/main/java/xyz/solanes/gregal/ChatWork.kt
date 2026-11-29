@@ -185,7 +185,9 @@ fun WorkGroupCard(work: WorkGroup, activity: Activity?, statusLine: String, lang
             ) {
                 Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
                     when {
-                        running -> WaveBars(if (stalled) Sand else Sea)
+                        // La marca de Gregal treballant; encallat, les barres en sorra.
+                        running && !stalled -> GregalWorkingMark(26, Sea)
+                        running -> WaveBars(Sand)
                         work.failed -> StatusDot(Red, "!")
                         work.stopped -> StatusDot(Muted, "■")
                         else -> StatusDot(Green, null)

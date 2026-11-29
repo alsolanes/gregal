@@ -1340,3 +1340,48 @@ html body #side .conv-grup:first-child { padding-top:6px; }
 .plan-card .goal-row button { border-radius:var(--r-sm); padding:6px 14px; }
 .plan-card .goal-row button[data-del] { order:-1; background:transparent; border-color:transparent; color:var(--muted); }
 .plan-card .goal-row button[data-del]:hover { color:var(--ink); background:var(--hover); }
+
+/* Pregunta de l'agent (mateix disseny que la fulla d'Android): capçalera
+   petita, la pregunta gran, opcions numerades amb la descripció a sota i la
+   resposta lliure en una caixa amb el botó d'enviar a dins. */
+#main .qcard { border-color:var(--line); padding:14px 16px; }
+#main .qcard .qhead { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:var(--t2); margin-bottom:6px; }
+#main .qcard .qhead svg { width:15px; height:15px; fill:none; stroke:var(--accent-hi); stroke-width:2; stroke-linecap:round; }
+#main .qcard b.q { font-size:var(--t4); font-weight:600; line-height:1.4; margin-bottom:12px; }
+#main .qcard .qopt { align-items:flex-start; gap:12px; margin:0 0 8px; padding:11px 14px; border-radius:12px; }
+#main .qcard .qopt .n { flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent-hi); font-size:var(--t1); margin-top:1px; }
+#main .qcard .qopt .qtxt { display:flex; flex-direction:column; gap:2px; min-width:0; }
+#main .qcard .qopt .qtxt b { color:var(--ink); font-weight:550; }
+#main .qcard .qopt .qtxt small { color:var(--muted); font-size:var(--t2); line-height:1.45; }
+#main .qcard .qfree { position:relative; margin-top:4px; }
+#main .qcard .qfree input { padding:10px 46px 10px 14px; border-radius:12px; background:var(--bg); }
+#main .qcard .qfree input:focus { outline:none; border-color:var(--accent); }
+#main .qcard .qfree button { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:30px; height:30px; padding:0; border:0; border-radius:50%; display:grid; place-items:center; background:var(--accent); color:var(--bg); cursor:pointer; }
+#main .qcard .qfree button svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+#main .qcard .qcount { font-size:var(--t1); color:var(--faint); margin-top:8px; }
+#main .qcard b.q { margin-bottom:4px; }
+#main .qcard .qhow { color:var(--accent-hi); font-size:var(--t2); font-weight:500; margin-bottom:12px; }
+#main .qcard .qor { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:var(--t1); margin:4px 0 10px; }
+#main .qcard .qor::before, #main .qcard .qor::after { content:''; flex:1; height:1px; background:var(--line); }
+
+/* «Explorant (sense actuar)» del mode Pla: una línia que es desplega i
+   ensenya cada lectura, com el bloc de treball. */
+#main details.explore { margin:2px 0; }
+#main details.explore > summary { list-style:none; display:flex; align-items:center; gap:8px; cursor:pointer; min-width:0; color:var(--muted); }
+#main details.explore > summary::-webkit-details-marker { display:none; }
+#main details.explore .ex-last { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--faint); font-size:var(--t2); }
+#main details.explore .ex-last:not(:empty)::before { content:'· '; }
+#main details.explore .ex-chev { color:var(--faint); transition:transform .15s ease; flex:none; }
+#main details.explore[open] .ex-chev { transform:rotate(90deg); }
+#main details.explore > summary:hover .ex-chev, #main details.explore > summary:hover .ex-last { color:var(--muted); }
+#main .ex-steps { list-style:none; margin:8px 0 2px 2px; padding:0 0 0 12px; border-left:1px solid var(--line); display:flex; flex-direction:column; gap:3px; max-height:260px; overflow:auto; }
+#main .ex-steps li { display:flex; gap:10px; font-size:var(--t2); color:var(--text); min-width:0; }
+#main .ex-steps li .ex-t { flex:none; width:38px; color:var(--faint); font-variant-numeric:tabular-nums; }
+#main .ex-steps li .ex-what { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); font-size:.92em; }
+#main .ex-steps li.ex-empty { color:var(--faint); }
+@media (prefers-reduced-motion:reduce) { #main details.explore .ex-chev { transition:none; } }
+
+/* La marca de Gregal de feltre, volant amb el vent mentre el torn treballa. */
+#main .work-group .wg-logo { display:none; }
+#main .work-group.running .wg-logo { display:inline-block; width:28px; height:28px; flex:none; margin:-6px 0 -6px -4px; object-fit:contain; }
+@media (prefers-reduced-motion:reduce) { #main .work-group.running .wg-logo { display:none; } }

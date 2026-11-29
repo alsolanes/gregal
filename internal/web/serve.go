@@ -147,6 +147,8 @@ type Server struct {
 	jobRunning bool
 	// planRunning marca una exploració /api/plan en curs (el worker és únic).
 	planRunning bool
+	// planProg és el pas a pas de l'exploració de pla en curs (planprogress.go).
+	planProg *planProgress
 	// planHist i planTask són l'última exploració de pla, per poder-la
 	// continuar quan ha acabat parcial (/api/plan {"continue": true}).
 	planHist []llm.Message
@@ -699,6 +701,7 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/git/pr", h.route((*Server).handleGitPR))
 	handle("/api/git/suggest", h.route((*Server).handleGitSuggest))
 	handle("/api/plan", h.route((*Server).handlePlan))
+	handle("/api/plan/progress", h.route((*Server).handlePlanProgress))
 	registerCapsRoutes(h, handle) // calibració i best-of (caps.go)
 	// Coneixement: col·leccions, fonts, notes, cerca i memòries (knowledge_api.go).
 	registerKnowledgeRoutes(h, handle)

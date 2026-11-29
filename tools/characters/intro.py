@@ -222,12 +222,13 @@ def build_scene():
     return sc
 
 
-sc = build_scene()
-os.makedirs(OUT, exist_ok=True)
-sc.render.image_settings.file_format = "PNG"
-sc.render.image_settings.color_mode = "RGBA"
-for f in range(FIRST, LAST + 1):
-    sc.frame_set(f)
-    sc.render.filepath = os.path.abspath(os.path.join(OUT, f"{f:04d}.png"))
-    bpy.ops.render.render(write_still=True)
-    print("frame", f, flush=True)
+if not os.environ.get("INTRO_LIBRARY"):  # logo_work.py en reaprofita la marca
+    sc = build_scene()
+    os.makedirs(OUT, exist_ok=True)
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    for f in range(FIRST, LAST + 1):
+        sc.frame_set(f)
+        sc.render.filepath = os.path.abspath(os.path.join(OUT, f"{f:04d}.png"))
+        bpy.ops.render.render(write_still=True)
+        print("frame", f, flush=True)

@@ -910,54 +910,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
 
     // Pregunta de l'agent (`question_request`): la web i el TUI l'esperen i
     // el mòbil ni la veia — el torn es quedava 120 s aturat sense dir res.
-    question?.let { q ->
-        var free by remember(q.key) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(tr(lang, "app.chat.questionTitle")) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(q.query, color = Ink, fontSize = GregalSize.body)
-                    if (q.options.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        q.options.forEach { o ->
-                            TextButton(onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                vm.answerQuestion(q.key, o.label)
-                            }, modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.fillMaxWidth()) {
-                                    Text("◇ ${o.label}", color = Sea, fontSize = GregalSize.body)
-                                    if (o.description.isNotEmpty()) {
-                                        Text(o.description, color = Muted, fontSize = GregalSize.caption)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        free, { free = it },
-                        label = { Text(tr(lang, "app.chat.questionFree")) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(tr(lang, "app.chat.questionTimeoutHelp"),
-                        color = Faint, fontSize = GregalSize.label)
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    vm.answerQuestion(q.key, free)
-                }) { Text(tr(lang, "btn.send")) }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { vm.answerQuestion(q.key, "") }) {
-                    Text(tr(lang, "app.chat.questionLeave"))
-                }
-            },
-        )
-    }
+    question?.let { q -> QuestionSheet(lang, q) { ans -> vm.answerQuestion(q.key, ans) } }
 
     if (confirmNew) {
         AlertDialog(

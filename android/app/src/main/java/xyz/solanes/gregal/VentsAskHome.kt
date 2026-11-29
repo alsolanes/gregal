@@ -52,6 +52,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -420,6 +422,11 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
     onSend: () -> Unit) {
     val can = text.isNotBlank() && !busy
     val dictate = rememberDictation(lang) { onText(appendDictated(text, it)) }
+    // Fotos adjuntes: miniatures a sobre i el camp només amb el que escrius (ImageRefs.kt).
+    // El camp porta el cursor propi perquè una edició no toqui les referències amagades.
+    var tfv by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    val value = if (tfv.text == text) tfv else TextFieldValue(text, TextRange(text.length)).also { tfv = it }
+    LaunchedEffect(text) { ImageRefs.normalize(value).let { if (it !== value) onText(it.text) } }
     var focused by remember { mutableStateOf(false) }
     val shape = GregalShape.xl
     Row(
@@ -450,16 +457,17 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
             }
             Spacer(Modifier.width(4.dp))
         }
-        Box(Modifier.weight(1f).padding(top = 0.dp, bottom = 12.dp)) {
+        Column(Modifier.weight(1f).padding(top = 0.dp, bottom = 12.dp)) {
+            ImageRefStrip(text, onText, inset = 0.dp)
             BasicTextField(
-                text, onText, textStyle = TextStyle(color = Ink, fontSize = GregalSize.large, lineHeight = 22.sp),
+                value, { n -> tfv = ImageRefs.guard(value, n); onText(tfv.text) }, visualTransformation = ImageRefs.hide, textStyle = TextStyle(color = Ink, fontSize = GregalSize.large, lineHeight = 22.sp),
                 cursorBrush = SolidColor(Sea), maxLines = 5,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
                 modifier = Modifier.fillMaxWidth().testTag("ask-input")
                     .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) },
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (text.isEmpty()) Text(askCopy(lang, "hint"), color = Muted, fontSize = GregalSize.large, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (ImageRefs.visibleEmpty(text)) Text(askCopy(lang, "hint"), color = Muted, fontSize = GregalSize.large, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         inner()
                     }
                 },

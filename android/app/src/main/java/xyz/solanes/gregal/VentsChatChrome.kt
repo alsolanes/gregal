@@ -522,8 +522,11 @@ internal fun VentsComposer(
     val hasTools = onAttachDoc != null || onAttachImage != null || onPerm != null || onWorkspace != null || onPreview != null || onVoiceTalk != null
     var showPlus by remember { mutableStateOf(false) }
     val ringColor = if (accent != Color.Unspecified) accent else Sea
+    // Fotos adjuntes: miniatures a sobre i el camp només amb el que escrius (ImageRefs.kt).
+    LaunchedEffect(field.text) { ImageRefs.normalize(field).let { if (it !== field) onChange(it) } }
     Column(Modifier.fillMaxWidth().background(Pagina)) {
         if (workCount > 0 && onWork != null) WorkStrip(lang, workCount, onWork)
+        ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         if (st != null && onWorkspace != null && st.project.isNotBlank()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp),
@@ -647,14 +650,15 @@ internal fun VentsComposer(
             Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                 // La pista va dins del camp (decorationBox): així el camp i la pista són un sol node.
                 BasicTextField(
-                    value = field, onValueChange = onChange, maxLines = 5,
+                    value = field, onValueChange = { onChange(ImageRefs.guard(field, it)) }, maxLines = 5,
+                    visualTransformation = ImageRefs.hide,
                     textStyle = GregalType.chatBody.copy(color = Ink),
                     cursorBrush = SolidColor(Ink),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrect = true, keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth().testTag("vents-composer-field"),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (field.text.isEmpty()) Text(hint, color = Muted, style = GregalType.chatBody, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (ImageRefs.visibleEmpty(field.text)) Text(hint, color = Muted, style = GregalType.chatBody, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             inner()
                         }
                     },

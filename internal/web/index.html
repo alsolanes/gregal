@@ -2660,7 +2660,9 @@ function beginWorkGroup() {
   const g = document.createElement('details');
   g.className = 'msg work-group running';
   g.open = false;
-  g.innerHTML = '<summary><span class="wg-dot" aria-hidden="true"></span><span class="wg-label"></span><span class="wg-time"></span><span class="wg-meta"></span></summary><div class="wg-body"></div>';
+  // La marca de Gregal treballant (tools/characters/logo_work.py) al costat
+  // de «Treballant»: només mentre el torn corre (refine.css).
+  g.innerHTML = '<summary><img class="wg-logo" src="/app/brand/gregal-working.webp" alt="" aria-hidden="true" width="28" height="28"><span class="wg-dot" aria-hidden="true"></span><span class="wg-label"></span><span class="wg-time"></span><span class="wg-meta"></span></summary><div class="wg-body"></div>';
   main.appendChild(g);
   turnGroup = g;
   paintWorkGroup(g, { running: true });
@@ -4437,9 +4439,36 @@ async function doPlan(cont) {
   const text = cont ? '' : input.value.trim(); if (!cont && !text) { if (hero.hidden) sys(gregalT('ui.pla.buit')); input.focus(); return; }
   setSending(true);
   if (!cont) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; add('u','',md(text)); }
-  const box=add('a','', '<span class="spin">' + escapeHTML(gregalT('ui.exploring')) + '</span>');
+  // «Explorant (sense actuar)» es desplega: a dins, cada lectura que fa
+  // (/api/plan/progress, consultat cada segon mentre /api/plan espera), i a
+  // la línia plegada el temps, quants passos porta i l'últim.
+  const box=add('a','', '<details class="explore"><summary><span class="spin">' + escapeHTML(gregalT('ui.exploring')) + '</span>'
+    + '<span class="ex-last"></span><span class="ex-chev" aria-hidden="true">›</span></summary><ol class="ex-steps"><li class="ex-empty">' + escapeHTML(gregalT('ui.exploreWaiting')) + '</li></ol></details>');
+  const exStep = st => {
+    const k = 'ui.exploreStep.' + st.tool, label = gregalT(k);
+    return (label && label !== k ? label : st.tool) + (st.target ? ' ' + st.target : '');
+  };
+  let exSeen = 0, exBusy = false;
+  const exPoll = async () => {
+    if (exBusy) return; exBusy = true;
+    try {
+      const pr = await api('/api/plan/progress'); if (!pr.ok) return;
+      const steps = ((await pr.json()).steps) || [];
+      const ol = box.querySelector('.ex-steps'); if (!ol || steps.length === exSeen) return;
+      if (!exSeen) ol.innerHTML = '';
+      steps.slice(exSeen).forEach(st => {
+        const li = document.createElement('li');
+        li.innerHTML = '<span class="ex-t">' + durada(st.ms || 0) + '</span><span class="ex-what"></span>';
+        li.querySelector('.ex-what').textContent = exStep(st);
+        ol.appendChild(li);
+      });
+      exSeen = steps.length;
+      const last = box.querySelector('.ex-last');
+      if (last) last.textContent = gregalT('ui.exploreSteps').replace('{n}', exSeen) + ' · ' + exStep(steps[steps.length - 1]);
+    } catch (e) {} finally { exBusy = false; }
+  };
   // Explorar pot trigar un minut: el temps diu que no està penjat.
-  const planT0 = Date.now(), planTick = setInterval(() => { const sp = box.querySelector('.spin'); if (sp) sp.textContent = gregalT('ui.exploring') + ' · ' + durada(Date.now() - planT0); else clearInterval(planTick); }, 1000);
+  const planT0 = Date.now(), planTick = setInterval(() => { const sp = box.querySelector('.spin'); if (sp) { sp.textContent = gregalT('ui.exploring') + ' · ' + durada(Date.now() - planT0); exPoll(); } else clearInterval(planTick); }, 1000);
   activityItem('pla',gregalT('ui.planStarted'),text.slice(0,70),'warn'); refresh();
   try {
     const r = await api('/api/plan',{method:'POST',body:JSON.stringify(cont ? {continue:true} : {task:text})});
@@ -4708,12 +4737,14 @@ function compteEnrere(el, d, sufix, onFi) {
 function askQuestion(d) {
   return new Promise(res=>{
     const opts = (d.options || []).slice(0, 4);
-    let html = '<div class="qcard" role="dialog" aria-modal="true" aria-label="' + escapeHTML(gregalT('question.dialog')) + '"><b class="q">? ' + escapeHTML(d.query) + '</b>';
+    let html = '<div class="qcard" role="dialog" aria-modal="true" aria-label="' + escapeHTML(gregalT('question.dialog')) + '"><div class="qhead"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg>' + escapeHTML(gregalT('question.dialog')) + '</div><b class="q">' + escapeHTML(d.query) + '</b>'
+      + '<div class="qhow">' + escapeHTML(gregalT(opts.length ? 'question.pick' : 'question.write')) + '</div>';
     opts.forEach((o, i) => {
-      html += '<button class="qopt" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><span><b>' + escapeHTML(o.label) + '</b>' +
-        (o.description ? ' <small>' + escapeHTML(o.description) + '</small>' : '') + '</span></button>';
+      html += '<button class="qopt" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><span class="qtxt"><b>' + escapeHTML(o.label) + '</b>' +
+        (o.description ? '<small>' + escapeHTML(o.description) + '</small>' : '') + '</span></button>';
     });
-    html += '<div class="qfree"><input placeholder="' + escapeHTML(gregalT('question.freePlaceholder')) + '" aria-label="' + escapeHTML(gregalT('question.freeLabel')) + '"><button>' + escapeHTML(gregalT('question.send')) + '</button></div><div class="qcount faint"></div></div>';
+    if (opts.length) html += '<div class="qor"><span>' + escapeHTML(gregalT('question.or')) + '</span></div>';
+    html += '<div class="qfree"><input placeholder="' + escapeHTML(gregalT('question.freePlaceholder')) + '" aria-label="' + escapeHTML(gregalT('question.freeLabel')) + '"><button aria-label="' + escapeHTML(gregalT('question.send')) + '" title="' + escapeHTML(gregalT('question.send')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div><div class="qcount faint"></div></div>';
     const box = add('a', '', html);
     intoWorkGroup(box); if (turnGroup) turnGroup.open = true;
     let settled = false;

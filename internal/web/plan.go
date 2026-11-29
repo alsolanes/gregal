@@ -270,6 +270,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			} else {
 				announced.Do(func() { activity("tool", tool) })
 			}
+			if planTurn {
+				planProgressOf(ctx).add(tool, planTarget(name, argsJSON))
+			}
 			defer activity("tool_done", tool) // returned, not necessarily succeeded
 			defer announced.Do(func() { activity("tool", tool) })
 			// Una pregunta del vent, amb opcions que la persona toca (o text lliure).
@@ -689,6 +692,8 @@ func (s *Server) handlePlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.planRunning = true
+	prog := &planProgress{start: time.Now()}
+	s.planProg = prog
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
@@ -712,7 +717,7 @@ func (s *Server) handlePlan(w http.ResponseWriter, r *http.Request) {
 	p, role := s.roleRef()
 	s.mu.Unlock()
 	role.MaxTokens = maxTokensPerTorn(agent.ModePlan, role, agent.Window(s.cfg, role))
-	ctx = withPlanTurn(ctx)
+	ctx = withPlanProgress(withPlanTurn(ctx), prog)
 	if req.Continue {
 		task = prevTask
 		res, err = s.runReadOnlyLoopForRole(ctx, "", agent.PassosPla(s.cfg.Agent.MaxSteps), p, role, prevHist)

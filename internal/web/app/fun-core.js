@@ -58,6 +58,16 @@
     // HEIC/HEIF (fotos de mòbil): a Windows sovint arriben sense tipus, per això també pel nom.
     return Array.from(list || []).filter(f => f && (IMAGE.test(String(f.type || '')) || /^image\/hei[cf]$/i.test(String(f.type || '')) || /\.hei[cf]$/i.test(String(f.name || ''))));
   }
+  // realText diu si el text que acompanya una imatge enganxada val la pena
+  // posar-lo al camp: un camí, un nom de fitxer o un URL sols no (la miniatura
+  // ja diu què s'ha adjuntat); un tros de text de diverses línies sí.
+  function realText(text) {
+    const t = String(text || '').trim();
+    if (!t) return false;
+    const multi = /\n/.test(t);
+    if (!multi && (/^(file:|https?:|[a-z]:[\\/]|\\\\|\/|~)/i.test(t) || /\.(png|jpe?g|gif|webp|bmp|heic|heif|svg)$/i.test(t))) return false;
+    return multi || t.split(/\s+/).length > 3;
+  }
   // Les frases del Wrapped (targeta i PNG). t(clau) tradueix; les xifres
   // que no es coneixen no surten (mai «0 $» inventat).
   function wrappedHighlights(stats, t) {
@@ -81,7 +91,7 @@
     return String(v);
   }
 
-  const api = { weekKey, wrappedDue, mascotMood, speechLang, dictation, imageFiles, wrappedHighlights, fmtTokens };
+  const api = { weekKey, wrappedDue, mascotMood, speechLang, dictation, imageFiles, realText, wrappedHighlights, fmtTokens };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.gregalFunCore = api;
 })(typeof window !== 'undefined' ? window : null);
