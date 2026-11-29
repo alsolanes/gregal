@@ -33,7 +33,6 @@ class WorkCardShotTest {
     private val now = System.currentTimeMillis()
     private val steps = listOf(
         WorkStep("1", StepKind.Note, "Primer miro com està muntada la capçalera i on es repeteixen els botons."),
-        WorkStep("2", StepKind.Tool, "Actualitza el pla", tool = "todowrite"),
         WorkStep("3", StepKind.Tool, "Llegeix", "internal/web/index.html", tool = "read"),
         WorkStep("4", StepKind.Tool, "Cerca", "topDocsBtn|docsHomeBtn", tool = "grep"),
         WorkStep("5", StepKind.Tool, "Edita", "internal/web/index.html", "+0 −3", tool = "edit"),
@@ -47,8 +46,10 @@ class WorkCardShotTest {
                 MaterialTheme(colorScheme = DarkPal.scheme()) {
                     Box(Modifier.background(Pagina).fillMaxWidth().padding(12.dp).testTag("shot")) {
                         Column {
+                            val todos = parseTodos(if (running) "✓ Llegir la capçalera\n✓ Treure els botons duplicats\n◌ Passar els tests\n☐ Unificar les icones"
+                                else "✓ Llegir la capçalera\n✓ Treure els botons duplicats\n✓ Passar els tests\n✓ Unificar les icones")
                             val w = WorkGroup(steps = if (running) steps else steps.map { it.copy(state = StepState.Ok) },
-                                started = now - 42_000, ended = if (running) 0L else now)
+                                started = now - 42_000, ended = if (running) 0L else now, todos = todos)
                             WorkGroupCard(w, if (running) Activity("tool:0", "Executa go test ./internal/web", now - 3000) else null, "", "ca")
                         }
                     }

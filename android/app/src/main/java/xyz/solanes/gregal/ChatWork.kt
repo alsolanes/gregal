@@ -19,6 +19,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -262,6 +263,9 @@ fun WorkGroupCard(work: WorkGroup, activity: Activity?, statusLine: String, lang
                         modifier = Modifier.size(22.dp).rotate(chevron))
                 }
             }
+            // La llista de tasques del torn (todowrite), com a la web i Claude Code:
+            // sempre a la vista mentre treballa; acabat, només amb la targeta oberta.
+            if (work.todos.isNotEmpty() && (running || open)) TodoChecklist(work.todos, lang)
             if (open && work.steps.isNotEmpty()) {
                 Column(Modifier.padding(start = 14.dp, end = 12.dp, bottom = 10.dp)) {
                     val lines = workLines(work.steps)
@@ -272,6 +276,36 @@ fun WorkGroupCard(work: WorkGroup, activity: Activity?, statusLine: String, lang
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** La llista de tasques: casella verda les fetes, l'accent per a la que fa ara, buides les pendents. */
+@Composable
+internal fun TodoChecklist(todos: List<TodoItem>, lang: String) {
+    val fetes = todos.count { it.done }
+    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 10.dp).testTag("work-todos"),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+            Text(tr(lang, "app.work.todoTitle"), color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            Text("$fetes/${todos.size}", color = Sea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Sea.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 1.dp))
+        }
+        todos.forEach { t ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                .background(if (t.working) Sea.copy(alpha = 0.10f) else Color.Transparent)
+                .padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(16.dp).clip(RoundedCornerShape(if (t.working) 50 else 4))
+                    .background(if (t.done) Green else Color.Transparent)
+                    .border(1.5.dp, if (t.done) Green else if (t.working) Sea else LineHi, RoundedCornerShape(if (t.working) 50 else 4)),
+                    contentAlignment = Alignment.Center) {
+                    if (t.done) Icon(Icons.Rounded.Check, null, tint = Pagina, modifier = Modifier.size(12.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(t.text, color = if (t.done) Faint else Ink, fontSize = GregalSize.small,
+                    fontWeight = if (t.working) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
     }

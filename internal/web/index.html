@@ -2707,6 +2707,11 @@ function setActivity(key, text, since) {
 function activityLine(senseTemps) {
   if (!turnActivity) return '';
   const ms = Math.max(0, Date.now() - turnActivity.since);
+  // Mentre el model pensa el següent pas, el que diu el bloc és el pas de la
+  // llista en curs («Passar els tests»), no «Esperant el model»: és el que
+  // vols saber. Si l'espera s'allarga (15 s), sí que es diu.
+  const ara = typeof todoActual !== 'undefined' && todoActual.find(t => t.marca === '◌');
+  if (ara && /^(model|start|thinking|writing)$/.test(turnActivity.key) && ms < 15000) return ara.text;
   let line = turnActivity.text + (ms >= 5000 && !senseTemps ? ' · ' + durada(ms) : '');
   // Només amb «progress» del servidor sabem del cert que no arriba res.
   if (turnActivity.key === 'model' && turnActivity.progress && ms >= 90000) line += ' — ' + gregalT('act.now.stalled');
@@ -2717,7 +2722,8 @@ function paintActivity() {
   if (!g || !g.classList.contains('running')) return;
   let now = g.querySelector('.wg-now');
   if (!now) { now = document.createElement('span'); now.className = 'wg-now'; g.querySelector('summary').appendChild(now); }
-  now.textContent = activityLine();
+  // Si el pas va començar amb el torn, el temps ja és a la capçalera (.wg-time).
+  now.textContent = activityLine(!!(turnActivity && turnT0 && Math.abs(turnActivity.since - turnT0) < 1500));
   g.classList.toggle('stalled', !!(turnActivity && turnActivity.key === 'model' && turnActivity.progress && Date.now() - turnActivity.since >= 90000));
 }
 // El final del raonament del model, en viu, dins el grup de feina mentre la
@@ -4793,9 +4799,30 @@ function todoCard(text) {
   });
   pintaTodo();
 }
+// La llista del torn en curs viu al fil, just sota el bloc de feina (com a
+// Claude Code): és on passa la feina. Abans anava enganxada al compositor,
+// separada del fil per un gran buit. Sense bloc de feina (un torn reprès)
+// es queda al desplegable de sempre.
+function pintaTodoAlFil() {
+  const viu = $('turnTodo');
+  const grup = typeof turnGroup !== 'undefined' && turnGroup && turnGroup.isConnected ? turnGroup : null;
+  if (!grup || !todoActual.length) { if (viu) viu.remove(); return false; }
+  const fetes = todoActual.filter(t => t.marca === '✓').length;
+  let el = viu;
+  if (!el) { el = document.createElement('div'); el.id = 'turnTodo'; el.className = 'msg t todo-live'; }
+  if (el.previousElementSibling !== grup) grup.after(el);
+  el.innerHTML = '<div class="todo todo-viu"><div class="todo-viu-cap"><b>' + escapeHTML(gregalT('todo.title')) + '</b><span class="todo-comptador">' + fetes + '/' + todoActual.length + '</span>'
+    + '<span class="todo-bar" aria-hidden="true"><i style="width:' + Math.round(fetes * 100 / todoActual.length) + '%"></i></span></div>'
+    + todoActual.map(t => {
+      const cls = t.marca === '✓' ? 'done' : (t.marca === '◌' ? 'working' : '');
+      return '<div class="trow ' + cls + '"><span class="tmark ' + cls + '">' + t.marca + '</span><span>' + escapeHTML(t.text) + '</span></div>';
+    }).join('') + '</div>';
+  return true;
+}
 function pintaTodo() {
   const box = $('todoBox');
   if (!box) return;
+  if (pintaTodoAlFil()) { box.hidden = true; box.innerHTML = ''; pintaTurnBar(); return; }
   if (!todoActual.length) { box.hidden = true; box.innerHTML = ''; pintaTurnBar(); return; }
   const fetes = todoActual.filter(t => t.marca === '✓').length;
   const encurs = todoActual.find(t => t.marca === '◌');

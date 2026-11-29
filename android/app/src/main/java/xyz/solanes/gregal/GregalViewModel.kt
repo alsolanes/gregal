@@ -2637,6 +2637,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
             "tool_result" -> {
                 val out = f("output").ifEmpty { text.substringAfter(": ", "") }
+                // La llista de tasques va a la targeta de feina, no com a pas.
+                if (f("name") == "todowrite" || f("name") == "todoread") {
+                    val todos = parseTodos(out)
+                    if (todos.isNotEmpty()) updateWork { it.copy(todos = todos) }
+                    return
+                }
                 updateWork { it.finishTool(f("id"), f("name"), out, toolOutputFailed(out)) }
                 if (f("name") == "preview") {
                     val args = previewArgs.remove(f("id"))

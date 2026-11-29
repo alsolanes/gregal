@@ -595,6 +595,19 @@ data class WorkStep(
     val args: String = "",
 )
 
+/** Una tasca de la llista del torn: ✓ feta, ◌ en curs, ☐ pendent. */
+data class TodoItem(val mark: Char, val text: String) {
+    val done: Boolean get() = mark == '✓'
+    val working: Boolean get() = mark == '◌'
+}
+
+private val TODO_LINE = Regex("^\\s*([✓◌☐])\\s+(.*)$")
+
+/** La sortida de todowrite/todoread: una línia per tasca, «✓ text», «◌ text» o «☐ text». */
+fun parseTodos(output: String): List<TodoItem> = output.lines().mapNotNull { l ->
+    TODO_LINE.find(l)?.let { TodoItem(it.groupValues[1][0], it.groupValues[2].trim()) }
+}
+
 data class WorkGroup(
     val steps: List<WorkStep> = emptyList(),
     val started: Long = 0L,
@@ -604,6 +617,8 @@ data class WorkGroup(
     val stopped: Boolean = false,
     /** Id del torn al servidor (v2): obre el #retro d'aquest torn. */
     val runId: Long = 0L,
+    /** La llista de tasques del torn (todowrite), com a la web. */
+    val todos: List<TodoItem> = emptyList(),
 ) {
     val running: Boolean get() = ended == 0L
     val toolCount: Int get() = steps.count { it.kind == StepKind.Tool }

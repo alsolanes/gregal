@@ -1404,3 +1404,14 @@ html body #side #sideMore > summary::after { content:attr(data-label); font-size
    invisibles fins al hover, al davant empenyien «Ha treballat…» cap al mig. */
 #main .work-group > summary .retro-open, #main .work-group > summary .replay-open { order:20; }
 #main .work-group > summary .wg-meta { margin-right:auto; }
+
+/* La llista del torn en curs, al fil sota el bloc de feina (pintaTodoAlFil).
+   El pas en curs amb l'accent (abans un fons beix que al clar no es veia),
+   les fetes en gris sense ratllar-les. */
+#main .todo.todo-viu { border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:transparent; gap:2px; margin:2px 0 4px; }
+#main .todo-viu-cap { display:flex; align-items:center; gap:8px; margin:0 0 4px 6px; font-size:var(--t2); }
+#main .todo-viu-cap b { color:var(--ink); font-weight:600; }
+#main .todo-viu-cap .todo-comptador { padding:1px 7px; border-radius:999px; background:var(--accent-soft); color:var(--accent-hi); font:600 var(--t1)/1.3 var(--mono); font-variant-numeric:tabular-nums; }
+#main .todo .trow.working { background:color-mix(in srgb, var(--accent) 10%, transparent); color:var(--ink); }
+#main .todo .tmark.working { border-color:color-mix(in srgb, var(--accent) 28%, transparent); border-top-color:var(--accent); }
+#main .todo .trow.done { text-decoration:none; }
