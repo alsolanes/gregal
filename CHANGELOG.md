@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v1.109.0 - 2026-11-30 - Capçalera, lateral i entrada a Android endreçats
+
+- **Capçalera i lateral endreçats (web i escriptori).** A dalt només hi queden Canvis, Terminal, el panell i ⋯; Notes i Gregal Docs són al menú ⋯ amb el nom (Ctrl+Alt+N continua obrint les notes). Al lateral, Xat, Programat, Gregal Docs i Més són una llista vertical de files iguals.
+- **Compositor.** El model i el raonament es llegeixen com un sol grup, i el botó d'aturar és vermell suau (en clar semblava el d'enviar).
+- **El bloc de feina diu el que passa.** El resum de l'explorador surt plegat («L'explorador ha preparat un resum») en lloc del text intern en anglès, i un grup amb ordres i una edició diu «Ha editat fitxers i ha executat N ordres».
+- **Android d'entrada.** Els suggeriments de l'inici són xips a l'esquerra (semblaven missatges teus), la pregunta del nom dels ajudants ja no surt just després de la benvinguda, i al mode Codi sense model «Connecta un model» obre directament Models.
+
 ## v1.108.0 - 2026-11-30 - La feina com a Claude Code i Codex, i Qwen3.8 més àgil
 
 - **El bloc de feina, com Claude Code i Codex (web i escriptori).** Mentre treballa no hi ha capçalera ni marc: el que explica el model es llegeix com a text, les eines són línies grises curtes i a baix hi ha una línia viva amb la marca de Gregal, el pas en curs i el temps. En acabar es plega en «Ha treballat…».
