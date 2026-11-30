@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v1.110.0 - 2026-11-30 - Mode autònom amb un model sense límits
+
+- **Vents: el missatge de treball sense botar.** La bombolla d'espera ja no es fa gran i petita: hi passa un degradat del color del vent per la lletra.
+- **Mode autònom amb un model sense límits.** En passar a autonomia total amb un model de pagament per crida, Gregal recomana un de local o il·limitat (locals, llama-server/Ollama propis o `unlimited: true` al proveïdor) i hi canvia d'un toc, a la web i a Android. `/api/models` porta `unlimited`.
+
 ## v1.109.0 - 2026-11-30 - Capçalera, lateral i entrada a Android endreçats
 
 - **Capçalera i lateral endreçats (web i escriptori).** A dalt només hi queden Canvis, Terminal, el panell i ⋯; Notes i Gregal Docs són al menú ⋯ amb el nom (Ctrl+Alt+N continua obrint les notes). Al lateral, Xat, Programat, Gregal Docs i Més són una llista vertical de files iguals.
