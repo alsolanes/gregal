@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/config"
 	"gregal/internal/llm"
 )
@@ -147,8 +148,8 @@ func TestMemorySuggestionWritesByItselfAndCanUndo(t *testing.T) {
 	s := goalTestServer(t)
 	s.cwd = t.TempDir()
 	old := memorySuggester
-	memorySuggester = func(context.Context, *llm.Client, *config.Config, config.Provider, config.Role, []llm.Message, []string) ([]string, error) {
-		return []string{"Run go vet before tests", "Keep i18n keys identical"}, nil
+	memorySuggester = func(context.Context, *llm.Client, *config.Config, config.Provider, config.Role, []llm.Message, []string) ([]agent.MemoryNote, error) {
+		return []agent.MemoryNote{{Type: "ordre", Text: "Run go vet before tests"}, {Type: "convencio", Text: "Keep i18n keys identical"}}, nil
 	}
 	defer func() { memorySuggester = old }()
 	hist := []llm.Message{{Role: "tool", Name: "write", Content: "ok"}}

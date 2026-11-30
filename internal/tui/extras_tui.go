@@ -144,11 +144,12 @@ func (m Model) memoryCmd() tea.Cmd {
 	}
 	cfg, client, cwd := m.cfg, m.client, m.cwd
 	return func() tea.Msg {
-		notes, err := agent.SuggestMemory(context.Background(), client, cfg, p, r, hist, config.Notes(cwd, ""))
+		ctx := context.Background()
+		notes, err := agent.SuggestMemory(ctx, client, cfg, p, r, hist, config.Notes(cwd, ""))
 		if err != nil {
 			return nil
 		}
-		saved := agent.RememberNotes(cwd, notes)
+		saved := agent.RememberNotes(ctx, agent.NewMemoryJudge(client, cfg, p, r), cwd, notes)
 		if len(saved) == 0 {
 			return nil
 		}

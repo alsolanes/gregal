@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"regexp"
@@ -53,12 +54,34 @@ func SuccessfulEdits(hist []llm.Message) int {
 	return n
 }
 
-const suggestSystem = `You maintain the durable project notes of a coding agent. From the work session below, propose AT MOST 2 notes worth remembering in future sessions on this project: conventions learned, commands that work (build, test, lint), non-obvious gotchas. Rules: each note is one standalone line under 200 characters; factual and reusable, not about this specific task; never secrets, tokens, personal data or temporary state; skip anything already in the existing notes. Most sessions teach nothing durable: then return an empty list. Reply with exactly one JSON object: {"notes": ["..."]}.`
+const suggestSystem = `You maintain the durable project notes of a coding agent. From the work session below, propose AT MOST 2 notes worth remembering in future sessions on this project: conventions learned, commands that work (build, test, lint), non-obvious gotchas, decisions taken. Rules: each note is one standalone line under 200 characters (a one-line summary); factual and reusable, not about this specific task; never secrets, tokens, personal data or temporary state; skip anything already in the existing notes, but DO propose a note that corrects or contradicts an existing one when the session showed it is wrong. Give each note a type: convencio (convention), ordre (command that works), parany (gotcha), decisio (decision), context (project fact), preferencia (how the user wants things done). Most sessions teach nothing durable: then return an empty list. Reply with exactly one JSON object: {"notes": [{"type": "ordre", "text": "..."}]}.`
 
 const tidySystem = `You consolidate the durable project notes of a coding agent. Input: one note per line, format "- YYYY-MM-DD: text". Merge duplicates and near-duplicates into one line (keep the newest date), drop notes that are contradicted by a newer note or clearly stale, and keep every other note with its wording and date unchanged. Never invent new facts. Reply with exactly one JSON object: {"notes": ["- YYYY-MM-DD: text", ...]}.`
 
+// MemoryNote és una nota proposada: el resum d'una línia i el tipus.
+type MemoryNote struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+// UnmarshalJSON accepta també la forma vella (una cadena sola).
+func (n *MemoryNote) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		*n = MemoryNote{Text: s}
+		return nil
+	}
+	type plain MemoryNote
+	var p plain
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	*n = MemoryNote(p)
+	return nil
+}
+
 // SuggestMemory demana al model les notes duradores d'un torn.
-func SuggestMemory(ctx context.Context, client *llm.Client, cfg *config.Config, p config.Provider, r config.Role, hist []llm.Message, existing []string) ([]string, error) {
+func SuggestMemory(ctx context.Context, client *llm.Client, cfg *config.Config, p config.Provider, r config.Role, hist []llm.Message, existing []string) ([]MemoryNote, error) {
 	digest := TranscriptDigest(hist, 16000)
 	if strings.TrimSpace(digest) == "" {
 		return nil, nil
@@ -76,12 +99,12 @@ func SuggestMemory(ctx context.Context, client *llm.Client, cfg *config.Config, 
 		return nil, err
 	}
 	var parsed struct {
-		Notes []string `json:"notes"`
+		Notes []MemoryNote `json:"notes"`
 	}
 	if err := sideJSON(out, &parsed); err != nil {
 		return nil, err
 	}
-	return FilterMemorySuggestions(parsed.Notes, existing), nil
+	return FilterMemoryNotes(parsed.Notes, existing), nil
 }
 
 var notePrefixRe = regexp.MustCompile(`^-\s*\d{4}-\d{2}-\d{2}:\s*`)
@@ -130,23 +153,55 @@ func FilterMemorySuggestions(notes, existing []string) []string {
 	return out
 }
 
-// RememberNotes desa les notes que el model ha decidit que valen la pena.
-// Torna les que s'han escrit de debò: els duplicats (incloent-hi els que han
-// entrat des d'una altra sessió mentre el model hi pensava) es descarten en
-// silenci.
-func RememberNotes(cwd string, notes []string) []string {
-	if strings.TrimSpace(cwd) == "" {
+// FilterMemoryNotes és FilterMemorySuggestions per a notes amb tipus.
+func FilterMemoryNotes(notes []MemoryNote, existing []string) []MemoryNote {
+	texts := make([]string, 0, len(notes))
+	byText := map[string]string{}
+	for _, n := range notes {
+		texts = append(texts, n.Text)
+		if k := noteKey(strings.Join(strings.Fields(n.Text), " ")); byText[k] == "" {
+			byText[k] = n.Type
+		}
+	}
+	var out []MemoryNote
+	for _, t := range FilterMemorySuggestions(texts, existing) {
+		out = append(out, MemoryNote{Type: config.NormalizeMemoryType(byText[noteKey(t)]), Text: t})
+	}
+	return out
+}
+
+// RememberNotes desa les notes que el model ha decidit que valen la pena,
+// cadascuna comparada amb les que ja hi ha (SaveMemoryRecord): una que diu
+// el mateix renova l'existent, una que l'actualitza el reescriu i una que
+// el contradiu queda pendent perquè l'agent ho pregunti. Torna els textos
+// que han entrat com a fets (nous o actualitzats); els duplicats (incloent-hi
+// els que han entrat des d'una altra sessió mentre el model hi pensava) es
+// descarten en silenci.
+func RememberNotes(ctx context.Context, judge MemoryJudge, cwd string, notes []MemoryNote) []string {
+	path := config.ProjectMemoryPath(cwd)
+	if path == "" {
 		return nil
 	}
 	var saved []string
-	for _, n := range FilterMemorySuggestions(notes, config.Notes(cwd, "")) {
-		err := config.Note(cwd, n)
+	seen := map[string]bool{}
+	for _, n := range notes {
+		text := strings.TrimPrefix(strings.Join(strings.Fields(n.Text), " "), "- ")
+		k := noteKey(text)
+		if text == "" || len([]rune(text)) > maxNoteChars || seen[k] {
+			continue
+		}
+		seen[k] = true
+		res, err := SaveMemoryRecord(ctx, judge, path, n.Type, text)
 		switch {
-		case err == nil:
-			saved = append(saved, n)
-		case config.IsDuplicateNote(err):
 		case err != nil:
 			log.Printf("memory note not saved: %s", err)
+		case res.Action == config.SaveAdded || res.Action == config.SaveUpdated:
+			saved = append(saved, res.Record.Text)
+		case res.Action == config.SavePending:
+			log.Printf("memory note contradicts %s, pending confirmation: %s", res.Record.Conflict, text)
+		}
+		if len(saved) == MaxMemorySuggestions {
+			break
 		}
 	}
 	return saved

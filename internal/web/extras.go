@@ -461,7 +461,7 @@ func (s *Server) queueMemorySuggestion(mode, workspace string, execs int, cutSho
 		if err != nil {
 			log.Printf("memory suggestion error: %s", redactError(err))
 		}
-		saved := agent.RememberNotes(workspace, notes)
+		saved := agent.RememberNotes(ctx, agent.NewMemoryJudge(client, cfg, p, role), workspace, notes)
 		state := "none"
 		if len(saved) > 0 {
 			state = "saved"
