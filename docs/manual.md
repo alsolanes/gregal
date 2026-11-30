@@ -1518,6 +1518,41 @@ consolidated list (merged duplicates, stale notes dropped) and shows the diff
 before writing. From the command line: `gregal memory tidy [--dry-run]
 [--yes] [--dir path]` shows the diff and asks before writing.
 
+Both memories (`~/.config/gregal/memory.md` and `.gregal/memory.md`) are an
+index: one record per line, grouped by type (preferences, context,
+decisions, conventions, commands, gotchas, other), the most recently
+reviewed first. Each line is still `- <created>: <one-line summary>`, and a
+comment at its end keeps the id, the type and the date of the last review.
+Old files are read as they are and take this form the first time something
+is written to them.
+
+When a new note says the same as a saved one, the saved one is renewed
+instead of duplicated, and when it only adds detail it replaces it. When a
+note Gregal learned on its own contradicts a saved one, nothing is
+overwritten: it waits under "Pending confirmation" and the agent asks you
+which one is right (the `memory` tool then keeps the new one, the old one or
+both). The agent can also save, update and forget project notes itself with
+that tool.
+
+Every now and then Gregal reviews each memory after a code turn: when it was
+never reviewed, after 10 new or changed records, or 30 days after the last
+review if something changed. The review merges duplicates, classifies the
+records, marks stale ones (they stay in a "Stale" section, out of the prompt,
+and go at the next review) and rewrites the index, keeping a copy in
+`memory.md.bak`. It never adds facts. Configure or disable it in
+`config.yaml`:
+
+```yaml
+memory:
+  review:
+    enabled: on      # off: never review on its own
+    every_new: 10
+    every_days: 30
+  conflict_check: on # off: learned notes are not compared with the model
+```
+
+`gregal memory review [--dir path | --user]` runs a review right away.
+
 ## Office Documents
 
 Gregal creates, edits and reviews Word, PowerPoint and Excel files
