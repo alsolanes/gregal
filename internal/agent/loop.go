@@ -282,7 +282,7 @@ func Specs() []llm.ToolSpec {
 	// lsp només hi és si hi ha algun servidor de llenguatge instal·lat
 	// (es mira un cop per procés: el conjunt d'eines no canvia a mitja
 	// sessió).
-	specs = append(specs, backlogToolSpec(), docToolSpec())
+	specs = append(specs, backlogToolSpec(), docToolSpec(), memoryToolSpec())
 	if t, ok := lspToolSpec(); ok {
 		specs = append(specs, t)
 	}
@@ -531,7 +531,7 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 		return "ask", "eina MCP: confirma"
 	}
 	switch name {
-	case "read", "grep", "glob", "symbols", "web_search", "web_images", "web_fetch", "delegate", "read_image", "gh_issue", "gh_pr", "office_read", "office_render", "pdf_read", "todoread", "todowrite", "question", "decide", "skill", "preview", "knowledge_search", "dashboard_save", "backlog", "doc":
+	case "read", "grep", "glob", "symbols", "web_search", "web_images", "web_fetch", "delegate", "read_image", "gh_issue", "gh_pr", "office_read", "office_render", "pdf_read", "todoread", "todowrite", "question", "decide", "skill", "preview", "knowledge_search", "dashboard_save", "backlog", "doc", "memory":
 		return "allow", ""
 	case "send_file":
 		// Fa un enllaç públic: sol només des de les carpetes de la feina.
@@ -704,6 +704,14 @@ func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
 			return "deny", "read-only mode: cannot commit or open pull requests"
 		case "knowledge_note":
 			return "deny", "read-only mode: cannot save knowledge notes (search is allowed)"
+		case "memory":
+			// Les notes del projecte són la memòria del mateix agent: també
+			// en mode de xat o pla pot resoldre una contradicció que ha
+			// preguntat. Només el mode consulta (sense escriure res) les
+			// deixa en lectura.
+			if mode == ModeInspect && MemoryToolWrites(argsJSON) {
+				return "deny", "inspect mode: project notes are read-only"
+			}
 		case "backlog":
 			if BacklogWrites(argsJSON) {
 				return "deny", "read-only mode: the backlog can be read, and items created or logged, but not edited, moved or checked"
@@ -1453,6 +1461,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		return out, nil, err
 	case "doc":
 		out, err := docExec(dir, session, argsJSON)
+		return out, nil, err
+	case "memory":
+		out, err := memoryExec(dir, argsJSON)
 		return out, nil, err
 	case "knowledge_note":
 		out, err := knowledge.NoteTool(knowledge.Where{Project: procDirOr(dir), Session: session}, argsJSON)
