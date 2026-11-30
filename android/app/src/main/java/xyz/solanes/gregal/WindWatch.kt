@@ -429,12 +429,12 @@ object WindNotifications {
         // Una targeta d'«Avui»: es pot decidir des de l'avís mateix (Fet / Més tard).
         if (n.card.isNotBlank()) {
             builder.addAction(Notification.Action.Builder(null, text(ctx, "app.avui.done"),
-                AvuiActionReceiver.pending(ctx, source, n.card, "done", notifId)).build())
+                AvuiActionReceiver.pending(ctx, source, n.card, "done", notifId, NotificationNavigation.tagFor(source, target))).build())
             builder.addAction(Notification.Action.Builder(null, text(ctx, "app.avui.later"),
-                AvuiActionReceiver.pending(ctx, source, n.card, "later", notifId)).build())
+                AvuiActionReceiver.pending(ctx, source, n.card, "later", notifId, NotificationNavigation.tagFor(source, target))).build())
         }
         try {
-            ctx.getSystemService(NotificationManager::class.java).notify(notifId, builder.build())
+            NotificationNavigation.post(ctx, source, target, builder)
         } catch (_: Exception) {
         }
     }
@@ -455,8 +455,7 @@ object WindNotifications {
         if (windId.isBlank()) return
         val source = NotificationOrigins.effective(ctx, origin)
         try {
-            ctx.getSystemService(NotificationManager::class.java)
-                .cancel(NotificationNavigation.identity(source, "wind:$windId").hashCode())
+            NotificationNavigation.cancel(ctx, source, "wind:$windId")
         } catch (_: Exception) {}
     }
 
@@ -489,6 +488,7 @@ class AvuiActionReceiver : BroadcastReceiver() {
         val action = intent.getStringExtra(EXTRA_ACTION).orEmpty()
         val origin = intent.getStringExtra(EXTRA_ORIGIN).orEmpty()
         val notifId = intent.getIntExtra(EXTRA_NOTIF, 0)
+        val notifTag = intent.getStringExtra(EXTRA_NOTIF_TAG)?.takeIf { it.isNotBlank() }
         val app = context.applicationContext
         if (card.isBlank() || action !in setOf("done", "later")) return
         val pending = goAsync()
@@ -499,7 +499,7 @@ class AvuiActionReceiver : BroadcastReceiver() {
             } catch (_: Throwable) {
                 // Sense servidor: la targeta queda oberta a «Avui»; res no peta.
             } finally {
-                try { app.getSystemService(NotificationManager::class.java).cancel(notifId) } catch (_: Exception) {}
+                try { app.getSystemService(NotificationManager::class.java).cancel(notifTag, notifId) } catch (_: Exception) {}
                 try { pending.finish() } catch (_: Exception) {}
             }
         }.start()
@@ -511,13 +511,14 @@ class AvuiActionReceiver : BroadcastReceiver() {
         const val EXTRA_ACTION = "xyz.solanes.gregal.AVUI_DO"
         const val EXTRA_ORIGIN = "xyz.solanes.gregal.AVUI_ORIGIN"
         const val EXTRA_NOTIF = "xyz.solanes.gregal.AVUI_NOTIF"
+        const val EXTRA_NOTIF_TAG = "xyz.solanes.gregal.AVUI_NOTIF_TAG"
 
-        fun pending(ctx: Context, origin: String, card: String, action: String, notifId: Int): PendingIntent =
+        fun pending(ctx: Context, origin: String, card: String, action: String, notifId: Int, notifTag: String = ""): PendingIntent =
             PendingIntent.getBroadcast(
                 ctx, ("avui:$card:$action").hashCode(),
                 Intent(ctx, AvuiActionReceiver::class.java).setAction(ACTION)
                     .putExtra(EXTRA_CARD, card).putExtra(EXTRA_ACTION, action)
-                    .putExtra(EXTRA_ORIGIN, origin).putExtra(EXTRA_NOTIF, notifId),
+                    .putExtra(EXTRA_ORIGIN, origin).putExtra(EXTRA_NOTIF, notifId).putExtra(EXTRA_NOTIF_TAG, notifTag),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
     }

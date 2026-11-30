@@ -271,7 +271,6 @@ class MainActivity : ComponentActivity() {
         // l'activitat es recrea però l'estat (connexió, xat) segueix viu.
         // Notificació d'un job tocada: s'obre aquella execució (abans de
         // connectar, perquè la primera pantalla ja sigui la d'activitat).
-        if (savedInstanceState == null) { openRunFrom(intent); captureFrom(intent) }
         publishQuickNoteShortcut(this, vm.idioma.value)
         if (!vm.startupDone) {
             vm.startupDone = true
@@ -280,6 +279,9 @@ class MainActivity : ComponentActivity() {
             // servidor remot, aquell.
             vm.startSaved(prefs)
         }
+        // Després d'attachPrefs: abans d'això l'origen de l'avís no es podia
+        // resoldre (sense Prefs) i, amb l'app tancada, tocar-lo no obria res.
+        if (savedInstanceState == null) { openRunFrom(intent); captureFrom(intent) }
         setContent {
             val tema by vm.tema.collectAsState()
             val temaApp by vm.temaApp.collectAsState()

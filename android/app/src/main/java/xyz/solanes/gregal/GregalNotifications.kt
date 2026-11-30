@@ -226,9 +226,9 @@ object GregalNotifications {
         } catch (_: Exception) {
         }
         try {
-            val manager = context.getSystemService(NotificationManager::class.java)
-            val identity = NotificationNavigation.identity(source, target.ifBlank { "screen:$SCREEN_CHAT" })
-            manager.notify("gregal-work:$identity", identity.hashCode(), b.build())
+            // Mateixa clau que WindNotifications.veu: si el push o el vigilant
+            // porten després la mateixa resposta, la substitueix (no en surten dues).
+            NotificationNavigation.post(context, source, target.ifBlank { "screen:$SCREEN_CHAT" }, b)
             // Marcat per no avisar dues vegades si el servidor també envia el
             // push del torn (VentsPush.onMessage el mira).
             lastTurnOrigin = source

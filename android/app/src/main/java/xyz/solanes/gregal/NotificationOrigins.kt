@@ -125,6 +125,41 @@ object NotificationNavigation {
         }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /**
+     * Publica l'avís d'una conversa amb una sola clau per (origen, fil): la
+     * resposta que avisa el fil viu (GregalNotifications) i la que avisa el
+     * push o el vigilant (WindNotifications) es substitueixen en lloc de
+     * sortir dues vegades. Si el mateix fil ja ha sonat fa poc, la
+     * substitució no torna a sonar.
+     */
+    fun post(ctx: Context, origin: String, target: String, builder: android.app.Notification.Builder) {
+        val key = identity(origin, target)
+        val tag = tag(key)
+        val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
+        val now = System.currentTimeMillis()
+        val recent = try {
+            manager.activeNotifications.any { it.tag == tag && now - it.postTime in 0 until REALERT_MS }
+        } catch (_: Exception) { false }
+        if (recent) builder.setOnlyAlertOnce(true)
+        // El tag porta la identitat sencera: dos fils amb el mateix hashCode no es trepitgen.
+        manager.notify(tag, key.hashCode(), builder.build())
+    }
+
+    /** Treu l'avís d'un fil (també el d'abans, sense tag). */
+    fun cancel(ctx: Context, origin: String, target: String) {
+        val key = identity(origin, target)
+        val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
+        manager.cancel(tag(key), key.hashCode())
+        manager.cancel(key.hashCode())
+    }
+
+    private fun tag(identity: String) = "gregal-thread:$identity"
+
+    /** El tag amb què [post] publica l'avís d'aquest fil (per treure'l des d'un botó). */
+    fun tagFor(origin: String, target: String) = tag(identity(origin, target))
+
+    private const val REALERT_MS = 3 * 60_000L
+
     fun consume(intent: Intent?): NotificationDestination? {
         if (intent == null) return null
         val target = intent.getStringExtra(EXTRA_TARGET)?.takeIf { it.isNotBlank() }
