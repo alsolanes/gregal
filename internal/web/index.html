@@ -2659,7 +2659,10 @@ function beginWorkGroup() {
   showMain(true);
   const g = document.createElement('details');
   g.className = 'msg work-group running';
-  g.open = false;
+  // Obert mentre treballa, com Claude Code: la feina es llegeix al fil
+  // (text, eines en línies grises i, a baix, la línia viva). En acabar es
+  // plega en «Ha treballat…», com Codex.
+  g.open = true;
   // La marca de Gregal treballant (tools/characters/logo_work.py) al costat
   // de «Treballant»: només mentre el torn corre (refine.css).
   g.innerHTML = '<summary><img class="wg-logo" src="/app/brand/gregal-working.webp" alt="" aria-hidden="true" width="28" height="28"><span class="wg-dot" aria-hidden="true"></span><span class="wg-label"></span><span class="wg-time"></span><span class="wg-meta"></span></summary><div class="wg-body"></div>';
@@ -2724,6 +2727,18 @@ function paintActivity() {
   if (!now) { now = document.createElement('span'); now.className = 'wg-now'; g.querySelector('summary').appendChild(now); }
   // Si el pas va començar amb el torn, el temps ja és a la capçalera (.wg-time).
   now.textContent = activityLine(!!(turnActivity && turnT0 && Math.abs(turnActivity.since - turnT0) < 1500));
+  // La línia viva al peu del bloc: la marca de Gregal i el que fa ara.
+  const cos = g.querySelector('.wg-body');
+  if (cos) {
+    let viu = cos.querySelector(':scope > .wg-live');
+    if (!viu) {
+      viu = document.createElement('div'); viu.className = 'wg-live'; viu.setAttribute('aria-live', 'polite');
+      viu.innerHTML = '<img src="/app/brand/gregal-working.webp" alt="" aria-hidden="true" width="22" height="22"><span class="wg-live-txt"></span><span class="wg-live-t"></span>';
+      cos.appendChild(viu);
+    }
+    viu.querySelector('.wg-live-txt').textContent = now.textContent || gregalT('act.now.thinking');
+    viu.querySelector('.wg-live-t').textContent = turnT0 ? durada(Date.now() - turnT0) : '';
+  }
   g.classList.toggle('stalled', !!(turnActivity && turnActivity.key === 'model' && turnActivity.progress && Date.now() - turnActivity.since >= 90000));
 }
 // El final del raonament del model, en viu, dins el grup de feina mentre la
@@ -2757,6 +2772,7 @@ function endWorkGroup(o = {}) {
     g.replaceWith(...cos.children);
     return;
   }
+  g.querySelector('.wg-body > .wg-live')?.remove();
   g.classList.remove('running');
   g.classList.toggle('failed', !!o.failed);
   g.open = !!o.failed;

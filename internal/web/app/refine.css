@@ -1403,7 +1403,7 @@ html body #side #sideMore > summary::after { content:attr(data-label); font-size
 /* Els botons #Retro i Repetició de la capçalera del bloc, al final de la fila:
    invisibles fins al hover, al davant empenyien «Ha treballat…» cap al mig. */
 #main .work-group > summary .retro-open, #main .work-group > summary .replay-open { order:20; }
-#main .work-group > summary .wg-meta { margin-right:auto; }
+#main .work-group > summary::after { margin-right:auto; }
 
 /* La llista del torn en curs, al fil sota el bloc de feina (pintaTodoAlFil).
    El pas en curs amb l'accent (abans un fons beix que al clar no es veia),
@@ -1415,3 +1415,20 @@ html body #side #sideMore > summary::after { content:attr(data-label); font-size
 #main .todo .trow.working { background:color-mix(in srgb, var(--accent) 10%, transparent); color:var(--ink); }
 #main .todo .tmark.working { border-color:color-mix(in srgb, var(--accent) 28%, transparent); border-top-color:var(--accent); }
 #main .todo .trow.done { text-decoration:none; }
+
+/* Bloc de feina a l'estil Claude Code / Codex (2026-11-30): mentre treballa
+   no hi ha capçalera ni marc; el text del model es llegeix com a text, les
+   eines són línies grises curtes i a baix hi ha la línia viva (marca de
+   Gregal + què fa + temps). Acabat, es plega en «Ha treballat…». */
+html body:not(.shell-winds) #main .work-group.running > summary { display:none; }
+html body:not(.shell-winds) #main .work-group .wg-body { margin:2px 0; padding:0; border-left:0; gap:8px; }
+html body:not(.shell-winds) #main .work-group:not(.running) .wg-body { margin:6px 0 4px 2px; padding:0 0 0 14px; border-left:1px solid var(--line); }
+html body:not(.shell-winds) #main .work-group.running .wg-body > .msg.a .body { font-size:var(--t3); line-height:1.6; color:var(--text); }
+html body:not(.shell-winds) #main .work-group .wg-body > .msg.t { color:var(--muted); }
+#main .wg-live { order:99; display:flex; align-items:center; gap:8px; min-height:26px; margin-top:2px; font-size:var(--t2); }
+#main .wg-live img { width:22px; height:22px; flex:none; margin-left:-3px; object-fit:contain; }
+#main .wg-live .wg-live-txt { font-weight:500; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  background:linear-gradient(90deg, var(--muted) 0%, var(--muted) 35%, var(--ink) 50%, var(--muted) 65%, var(--muted) 100%);
+  background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:textShimmer 2.1s linear infinite; }
+#main .wg-live .wg-live-t { color:var(--faint); font-variant-numeric:tabular-nums; flex:none; }
+@media (prefers-reduced-motion:reduce) { #main .wg-live img { display:none; } #main .wg-live .wg-live-txt { animation:none; color:var(--muted); } }
