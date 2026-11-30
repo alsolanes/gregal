@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v1.111.0 - 2026-11-30 - Avisos d'Android que obren la conversa, sense duplicats
+
+- **Android: tocar un avís obre la conversa.** Amb l'app tancada, tocar la notificació d'un vent o d'una rotllana obre aquell fil en lloc de quedar-se a la portada (o dir que no en sap l'origen).
+- **Android: avisos sense duplicats.** La resposta que avisa el fil viu i la que porten el push o la comprovació periòdica comparteixen avís: la segona substitueix la primera i, si fa menys de 3 minuts, no torna a sonar.
+
 ## v1.110.0 - 2026-11-30 - Mode autònom amb un model sense límits
 
 - **Vents: el missatge de treball sense botar.** La bombolla d'espera ja no es fa gran i petita: hi passa un degradat del color del vent per la lletra.
