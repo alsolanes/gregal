@@ -793,6 +793,9 @@ type Config struct {
 	Salutacio string                  `yaml:"salutacio"`
 	MCP       map[string]MCPServerCfg `yaml:"mcp"`
 	Telegram  TelegramCfg             `yaml:"telegram"`
+	// Memory és la higiene de la memòria persistent: revisió periòdica i
+	// comprovació de contradiccions en desar (memory_cfg.go).
+	Memory MemoryCfg `yaml:"memory,omitempty"`
 	// Google és el client OAuth per connectar comptes de Google (docs/google.md).
 	Google GoogleCfg `yaml:"google,omitempty"`
 	// Users són els comptes que poden entrar al servidor web i a l'app

@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
+	"sync"
 
 	"gregal/internal/profile"
 )
@@ -29,19 +29,17 @@ func UserMemoryPath() string {
 	return filepath.Join(profile.ConfigDir(), "memory.md")
 }
 
-// LoadUserMemory llegeix la memòria ("" si no n'hi ha). Retalla a 2000
-// caràcters: és context de totes les sessions, ha de ser dens.
+// LoadUserMemory llegeix la memòria ("" si no n'hi ha). Retalla a
+// MaxUserMemoryChars: és context de totes les sessions, ha de ser dens.
 func LoadUserMemory() string {
 	return LoadUserMemoryAt(UserMemoryPath())
 }
 
 // LoadUserMemoryAt reads only the supplied user's memory; never falls back.
+// Torna la forma compacta per al prompt (seccions per tipus, sense els
+// obsolets ni els comentaris de metadades).
 func LoadUserMemoryAt(path string) string {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	text := strings.TrimSpace(string(raw))
+	text := LoadMemoryDoc(path).PromptText()
 	if text == "" {
 		return ""
 	}
@@ -59,39 +57,53 @@ func userMemoryBlock() string {
 	return ""
 }
 
-// Nucli compartit per les dues memòries (usuari i projecte): fitxer de
-// línies "- <data>: <text>". Totes rebutgen buits i duplicats exactes.
+// memFileMu serialitza les escriptures de llegir-modificar-escriure de
+// tots els fitxers de memòria del procés (la memòria automàtica corre en
+// segon pla mentre la persona fa /nota).
+var memFileMu sync.Mutex
+
+// UpdateMemoryFile llegeix el document, hi aplica fn i, si fn no falla,
+// l'escriu en format v2.
+func UpdateMemoryFile(path string, fn func(*MemoryDoc) error) error {
+	memFileMu.Lock()
+	defer memFileMu.Unlock()
+	d := LoadMemoryDoc(path)
+	if err := fn(&d); err != nil {
+		return err
+	}
+	return SaveMemoryDoc(path, d)
+}
+
+// Nucli compartit per les dues memòries (usuari i projecte). Totes
+// rebutgen buits i duplicats; un text que només detalla un record que ja
+// hi és l'actualitza en lloc de crear-ne un altre.
 func readEntries(path string) []string {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, l := range strings.Split(string(raw), "\n") {
-		if strings.TrimSpace(l) != "" {
-			out = append(out, l)
-		}
-	}
-	return out
+	return LoadMemoryDoc(path).Lines()
 }
 
 func appendEntry(path, text, usage string) error {
+	_, err := addEntry(path, "", text, usage)
+	return err
+}
+
+// addEntry és appendEntry amb tipus i el resultat de la comprovació.
+func addEntry(path, typ, text, usage string) (SaveResult, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return errors.New(usage)
+		return SaveResult{}, errors.New(usage)
 	}
-	lines := readEntries(path)
-	entry := "- " + time.Now().Format("2006-01-02") + ": " + strings.ReplaceAll(text, "\n", " ")
-	for _, l := range lines {
-		if strings.TrimSuffix(l, " ") == entry {
-			return errRecordaDuplicat
-		}
+	var res SaveResult
+	err := UpdateMemoryFile(path, func(d *MemoryDoc) error {
+		res = d.AddRecord(NewRecord(typ, text))
+		return nil
+	})
+	if err != nil {
+		return res, err
 	}
-	lines = append(lines, entry)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
+	if res.Action == SaveRefreshed {
+		return res, errRecordaDuplicat
 	}
-	return os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+	return res, nil
 }
 
 func dropEntries(path, term, usage string) (int, error) {
@@ -99,31 +111,27 @@ func dropEntries(path, term, usage string) (int, error) {
 	if term == "" {
 		return 0, errors.New(usage)
 	}
-	lines := readEntries(path)
-	if lines == nil {
+	if _, err := os.Stat(path); err != nil {
 		return 0, nil
 	}
-	var keep []string
 	dropped := 0
-	for _, l := range lines {
-		if strings.Contains(strings.ToLower(l), term) {
-			dropped++
-			continue
+	err := UpdateMemoryFile(path, func(d *MemoryDoc) error {
+		dropped = d.RemoveRecords(term)
+		if dropped == 0 {
+			return errNoChange
 		}
-		keep = append(keep, l)
-	}
-	if dropped == 0 {
+		return nil
+	})
+	if err == errNoChange {
 		return 0, nil
 	}
-	body := ""
-	if len(keep) > 0 {
-		body = strings.Join(keep, "\n") + "\n"
-	}
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+	if err != nil {
 		return 0, err
 	}
 	return dropped, nil
 }
+
+var errNoChange = errors.New("no change")
 
 // Remember afegeix una línia a la memòria d'usuari.
 func Remember(text string) error {
@@ -188,6 +196,21 @@ func Note(cwd, text string) error {
 		return errSenseProjecte
 	}
 	return appendEntry(p, text, "res a anotar: /nota <text>")
+}
+
+// NoteRecord desa una nota de projecte amb tipus i torna què n'ha fet la
+// comprovació determinista (afegida, renovada o actualitzada). Un duplicat
+// exacte no és error aquí: és SaveRefreshed.
+func NoteRecord(cwd, typ, text string) (SaveResult, error) {
+	p := ProjectMemoryPath(cwd)
+	if p == "" {
+		return SaveResult{}, errSenseProjecte
+	}
+	res, err := addEntry(p, typ, text, "res a anotar")
+	if err == errRecordaDuplicat {
+		err = nil
+	}
+	return res, err
 }
 
 // Notes torna les línies del projecte que contenen el terme (buit = totes).
