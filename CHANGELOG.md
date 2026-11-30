@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v1.108.0 - 2026-11-30 - La feina com a Claude Code i Codex, i Qwen3.8 més àgil
+
+- **El bloc de feina, com Claude Code i Codex (web i escriptori).** Mentre treballa no hi ha capçalera ni marc: el que explica el model es llegeix com a text, les eines són línies grises curtes i a baix hi ha una línia viva amb la marca de Gregal, el pas en curs i el temps. En acabar es plega en «Ha treballat…».
+- **La llista de tasques on passa la feina.** A la web, al fil sota el bloc de feina (abans enganxada al compositor) i, en acabar, plegada dins del bloc; a Android, per primer cop, dins la targeta de feina del mode Codi. L'estat diu el pas de la llista en curs en lloc de «Esperant el model» o «Actualitza el pla».
+- **Revisió de pantalles.** Fora «todowrite» com a eina (web i Android), la píndola buida del peu del compositor (el context només surt a partir del 40%), «··· ··· Més» al lateral, el temps repetit «11s · 11s» i la capçalera «Ha treballat…» desplaçada cap al mig. A Android, un sol senyal de treball al mode Codi (sense l'anell al camp de text), la marca de Gregal mentre planifica i miniatures de les imatges en lloc de «🖼×1».
+- **Models: Qwen3.8 i DeepSeek V4.** Els perfils de mostreig també s'apliquen als llama-server i Ollama propis amb adreça pública; Qwen3.8 fa servir el de la model card segons si raona (1.0 / 0.95 / 20 raonant, 0.7 / 0.8 / 20 amb presence 1.5 sense). DeepSeek V4/V4.1 amb 1M de context, els encerts de cache comptats i `thinking: disabled` a l'API directa. Amb un servidor propi, si la tasca ja diu el fitxer, l'explorador no s'engega en paral·lel. Mesurat amb Qwen3.8 Flash Next: la primera eina arriba als 11–15 s en lloc de 42 s.
+
 ## v1.107.0 - 2026-11-29 - Gregal treballant, preguntes clares i fotos netes
 
 - **Gregal treballant.** La marca de Gregal de feltre, feta amb Blender ([logo_work.py](tools/characters/logo_work.py)), vola amb el vent al costat de «Treballant» mentre el mode Codi fa feina (web, escriptori i Android); amb moviment reduït o un torn encallat hi tornen les barres.
