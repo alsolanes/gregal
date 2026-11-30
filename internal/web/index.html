@@ -3667,7 +3667,10 @@ async function setPermMode(next, confirmed = false) {
     activityItem('permissiu', 'Error', String(e.message || e), 'err');
     return false;
   }
-  paintPerm(); await refresh(); return true;
+  paintPerm(); await refresh();
+  // Accés complet = mode autònom (itera sol fins a l'objectiu).
+  if (next === 'full') autonomyModelHint();
+  return true;
 }
 // Planifica: el missatge proposa un pla (doPlan) i no s'executa res fins
 // que l'aproves des de la targeta del pla, que passa a Actua.
@@ -3691,6 +3694,37 @@ async function setMode(next) {
   const ara = state.mode || next;
   const detall = ['code', 'chat', 'goal', 'autonomous', 'debug', 'plan'].includes(ara) ? gregalT('mode.detail.' + ara) : '';
   activityItem('mode', modeBadge(ara) || ara, detall, 'ok');
+  if (ara === 'autonomous') autonomyModelHint();
+}
+// El mode autònom itera sol fins a l'objectiu i pot fer centenars de crides:
+// amb un model que es paga per crida, val més un de local o sense límits
+// (el servidor els diu a /api/models «unlimited»: locals, llama-server/Ollama
+// propis o marcats unlimited: true). Si el model actual no ho és i n'hi ha
+// algun, ho diu amb un botó per canviar-hi d'un clic.
+async function autonomyModelHint() {
+  try {
+    const m = await (await api('/api/models')).json();
+    const lliures = m.unlimited || [];
+    const ara = String(m.current || '');
+    if (!lliures.length || lliures.includes(ara.split('/')[0])) return;
+    const candidats = [];
+    for (const p of lliures) for (const id of (m.models || {})[p] || []) candidats.push(p + '/' + id);
+    if (!candidats.length) return;
+    // Primer els que semblen de xat/codi grans (Qwen, DeepSeek…), no els d'embeddings.
+    candidats.sort((a, b) => (/embed/i.test(a) - /embed/i.test(b)) || (/qwen|deepseek|glm|kimi/i.test(b) - /qwen|deepseek|glm|kimi/i.test(a)));
+    const tria = candidats.find(c => !/embed/i.test(c));
+    if (!tria) return;
+    const nom = (m.names && m.names[tria]) || tria.split('/').pop();
+    const box = add('a', '', '<div class="autonomy-hint"><b>' + escapeHTML(gregalT('autonomy.hintTitle')) + '</b><p>' + escapeHTML(gregalT('autonomy.hintBody')) + '</p>'
+      + '<div class="goal-row"><button class="primary" data-use></button><button data-skip>' + escapeHTML(gregalT('autonomy.keep')) + '</button></div></div>');
+    box.querySelector('[data-use]').textContent = gregalT('autonomy.use').replace('{m}', nom);
+    box.querySelector('[data-use]').onclick = async () => {
+      const r = await api('/api/model', { method: 'POST', body: JSON.stringify({ model: tria }) });
+      box.querySelector('.goal-row').textContent = r.ok ? gregalT('autonomy.switched').replace('{m}', nom) : gregalT('autonomy.failed');
+      refresh();
+    };
+    box.querySelector('[data-skip]').onclick = () => box.remove();
+  } catch (e) {}
 }
 $('modePicker').onchange = async e => {
   if (await setMode(e.target.value) === false) paintMode(state.mode);

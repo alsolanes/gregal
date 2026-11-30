@@ -39,6 +39,10 @@ type Provider struct {
 	KeepAlive string `yaml:"keep_alive,omitempty"`
 	Slot      *int   `yaml:"slot,omitempty"`
 	SideSlot  *int   `yaml:"side_slot,omitempty"`
+	// Unlimited marca un proveïdor sense cost per crida (tarifa plana, un
+	// servidor propi a una adreça que no sembla local). Els locals i els
+	// llama-server/Ollama ja ho són sols. El mode autònom el recomana.
+	Unlimited bool `yaml:"unlimited,omitempty"`
 }
 
 // HasAPIKey reports an effective, nonblank credential, never an unresolved reference.

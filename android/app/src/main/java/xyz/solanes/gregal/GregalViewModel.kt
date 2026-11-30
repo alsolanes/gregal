@@ -3161,7 +3161,29 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val mode = if (access == "full") "autonomous" else if (cur.mode == "debug") "debug" else "code"
         _state.value = cur.copy(access = access, mode = mode, permissive = access == "full")
         simplePost("/api/access", JSONObject().put("access", access))
+        if (access == "full") checkAutonomyModel()
     }
+
+    // El mode autònom itera sol i pot fer moltes crides: si el model és de
+    // pagament per crida i n'hi ha un de local o sense límits, es recomana.
+    private val _autonomyHint = MutableStateFlow<String?>(null)
+    val autonomyHint: StateFlow<String?> = _autonomyHint
+
+    fun checkAutonomyModel() {
+        val c = _conn.value
+        viewModelScope.launch {
+            val tria = runCatching { withContext(Dispatchers.IO) { c.api().unlimitedSuggestion() } }.getOrNull()
+            if (_conn.value == c) _autonomyHint.value = tria
+        }
+    }
+
+    fun acceptAutonomyHint() {
+        val m = _autonomyHint.value ?: return
+        _autonomyHint.value = null
+        setModel(m)
+    }
+
+    fun dismissAutonomyHint() { _autonomyHint.value = null }
 
     /**
      * El menú de permisos de Codi (com la web): «Només lectura» passa a mode
@@ -3174,6 +3196,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val cur = _state.value
         val mode = if (pick == "full") "autonomous" else if (cur.mode == "debug") "debug" else "code"
         _state.value = cur.copy(access = pick, mode = mode, permissive = pick == "full")
+        if (pick == "full") checkAutonomyModel()
         val c = _conn.value
         viewModelScope.launch {
             try {

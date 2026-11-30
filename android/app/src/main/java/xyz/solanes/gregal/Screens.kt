@@ -499,6 +499,9 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
                 // Les imatges que aniran amb el missatge, en miniatura (no «🖼×1 ✕1»).
                 DataUrlThumbs(pendingImgs, { i -> vm.removeImage(i) })
+                // Mode autònom amb un model de pagament per crida: el sense límits, d'un toc.
+                val autonomyHint by vm.autonomyHint.collectAsState()
+                autonomyHint?.let { m -> AutonomyHintCard(lang, m.substringAfter('/'), vm::acceptAutonomyHint, vm::dismissAutonomyHint) }
                 // La preview tancada es pot tornar a obrir.
                 preview?.takeIf { !previewOpen && msgs.isNotEmpty() }?.let { p ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),

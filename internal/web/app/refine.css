@@ -1459,3 +1459,9 @@ html body #side #navRail .rail-main > .nav-item .nav-icon, html body #side #side
    negre. Fons vermell suau i el ■ vermell, en tots dos temes. */
 #composer #send.stop:has(rect) { background:var(--red-soft); color:var(--red); border-color:color-mix(in srgb, var(--red) 35%, transparent); box-shadow:none; }
 #composer #send.stop:has(rect):hover { background:color-mix(in srgb, var(--red) 22%, transparent); }
+
+/* Recomanació de model sense límits en entrar al mode autònom. */
+#main .autonomy-hint { border:1px solid var(--line); border-radius:var(--r-md); padding:12px 14px; background:var(--surface); }
+#main .autonomy-hint b { color:var(--ink); }
+#main .autonomy-hint p { margin:4px 0 0; color:var(--muted); font-size:var(--t2); }
+#main .autonomy-hint .goal-row { margin-top:10px; }

@@ -219,6 +219,12 @@ class GregalApi(val base: String, val token: String) {
         )
     }
 
+    /** El model sense límits a recomanar per al mode autònom (null si no cal). */
+    fun unlimitedSuggestion(): String? {
+        val o = getAs<ModelsDto>("/api/models?configured_only=1")
+        return pickUnlimitedModel(o.models, o.current, o.unlimited)
+    }
+
     fun getModels(): Triple<Map<String, List<String>>, String, String> {
         val o = getAs<ModelsDto>("/api/models?configured_only=1")
         return Triple(o.models, o.current, o.ventsSelected)
@@ -1654,7 +1660,23 @@ internal class ModelsDto(
     val models: Map<String, List<String>> = emptyMap(),
     val current: String = "",
     @SerialName("vents_selected") val ventsSelected: String = "",
+    /** Proveïdors sense cost per crida (locals, llama-server propis, unlimited: true). */
+    val unlimited: List<String> = emptyList(),
 )
+
+/**
+ * El model sense límits que convé per al mode autònom, o null si l'actual ja
+ * ho és o no n'hi ha cap. Primer els grans de xat/codi (Qwen, DeepSeek…), mai
+ * els d'embeddings.
+ */
+internal fun pickUnlimitedModel(models: Map<String, List<String>>, current: String, unlimited: List<String>): String? {
+    if (unlimited.isEmpty() || current.substringBefore('/') in unlimited) return null
+    val bons = Regex("qwen|deepseek|glm|kimi", RegexOption.IGNORE_CASE)
+    return unlimited.flatMap { p -> models[p].orEmpty().map { "$p/$it" } }
+        .filterNot { it.contains("embed", ignoreCase = true) }
+        .sortedByDescending { bons.containsMatchIn(it) }
+        .firstOrNull()
+}
 
 @Serializable internal class TokenDto(val token: String = "")
 @Serializable internal class InvitationDto(val code: String = "")

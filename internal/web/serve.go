@@ -4047,7 +4047,22 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 		"fallback":       fallback,
 		"vents_selected": ventsSel,
 		"names":          modelNames(models),
+		"unlimited":      s.unlimitedProviders(),
 	})
+}
+
+// unlimitedProviders són els proveïdors on iterar molt no costa per crida:
+// locals, llama-server/Ollama propis o marcats amb unlimited: true. El mode
+// autònom (que pot fer centenars de crides) els recomana.
+func (s *Server) unlimitedProviders() []string {
+	out := []string{}
+	for name, p := range s.cfg.Providers {
+		if p.Unlimited || llm.IsLocalBase(p.BaseURL) || llm.SelfHosted(p.BaseURL) {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func modelSelectionAvailable(selection string, models map[string][]string) bool {

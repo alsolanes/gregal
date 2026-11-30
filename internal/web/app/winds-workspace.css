@@ -966,8 +966,15 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
   .vw-messages .vw-message { transform-origin:0 100%; }
   .vw-messages .vw-message.vw-user { transform-origin:100% 100%; }
   @keyframes vw-in { 0% { opacity:0; transform:translateY(12px) scale(.94); } 55% { opacity:1; transform:translateY(-2px) scale(1.01); } 80% { transform:translateY(1px) scale(.997); } 100% { opacity:1; transform:none; } }
-  .vw-messages .vw-pending:not(:has(.vw-stream-text)) .vw-pending-copy { animation:vw-bubble 2.4s ease-in-out infinite; transform-origin:0 100%; }
-  @keyframes vw-bubble { 0%,100% { transform:scale(1); } 50% { transform:scale(1.02); } }
+  /* Mentre pensa, la bombolla ja no es fa gran i petita (feia lleig): el
+     que es mou és un degradat del color del vent que passa per la lletra. */
+  .vw-messages .vw-pending .vw-thinking > span:first-child {
+    background:linear-gradient(90deg, var(--muted) 0%, var(--muted) 30%, var(--vw-accent, var(--accent)) 50%, var(--muted) 70%, var(--muted) 100%);
+    background-size:240% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation:vw-text-sheen 2.2s linear infinite;
+  }
+  .vw-messages .vw-pending .vw-thinking:has(> span:first-child:not(:empty)) .vw-thinking-dots { display:none; }
+  @keyframes vw-text-sheen { 0% { background-position:120% 0; } 100% { background-position:-120% 0; } }
   #workbench > :is(.vw-computer-pane, #docsPanel) { animation:vw-pane-in .38s cubic-bezier(.2,.9,.3,1); }
   @keyframes vw-pane-in { from { opacity:0; transform:translateX(36px); } to { opacity:1; transform:none; } }
 }
