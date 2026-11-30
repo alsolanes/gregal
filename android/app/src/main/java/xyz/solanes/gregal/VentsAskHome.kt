@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Description
@@ -377,14 +378,18 @@ private fun OpeningIntro(lang: String, name: String, assistant: String, showBelo
         WindBubble(GregalViewModel.PetMsg("pet", hello), Sea, lang = lang, tail = false, showMeta = false)
         WindBubble(GregalViewModel.PetMsg("pet", threadCopy(lang, "intro").format(assistant)), Sea, lang = lang, showMeta = false)
         Spacer(Modifier.height(GregalChat.gapBetween))
-        Column(Modifier.fillMaxWidth().testTag("opening-suggestions"), horizontalAlignment = Alignment.End,
+        // Suggeriments a l'esquerra, com a xips de contorn fi amb una icona:
+        // a la dreta i amb forma de bafarada semblaven missatges teus ja enviats.
+        Column(Modifier.fillMaxWidth().testTag("opening-suggestions"), horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             openingSuggestions(lang).forEach { q ->
-                Surface(onClick = { onPick(q) }, shape = GregalShape.bubble, color = Superficie,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, LineHi),
-                    modifier = Modifier.fillMaxWidth(GregalChat.userWidth).wrapContentWidth(Alignment.End)) {
-                    Text(q, color = Ink, style = GregalType.chatBody,
-                        modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = GregalChat.bubblePadH, vertical = GregalChat.bubblePadV))
+                Surface(onClick = { onPick(q) }, shape = RoundedCornerShape(50), color = Color.Transparent,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LineHi)) {
+                    Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = Sea, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(q, color = Tinta, fontSize = GregalSize.body, maxLines = 2)
+                    }
                 }
             }
         }

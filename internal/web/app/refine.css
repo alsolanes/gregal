@@ -1432,3 +1432,30 @@ html body:not(.shell-winds) #main .work-group .wg-body > .msg.t { color:var(--mu
   background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:textShimmer 2.1s linear infinite; }
 #main .wg-live .wg-live-t { color:var(--faint); font-variant-numeric:tabular-nums; flex:none; }
 @media (prefers-reduced-motion:reduce) { #main .wg-live img { display:none; } #main .wg-live .wg-live-txt { animation:none; color:var(--muted); } }
+
+/* El resum de l'explorador: una línia grisa plegada dins el bloc de feina. */
+#main .scout-brief > details > summary { cursor:pointer; color:var(--muted); font-size:var(--t2); list-style:none; }
+#main .scout-brief > details > summary::-webkit-details-marker { display:none; }
+#main .scout-brief > details > summary::before { content:'› '; color:var(--faint); }
+#main .scout-brief .body { white-space:pre-wrap; font-size:var(--t2); color:var(--muted); max-height:260px; overflow:auto; margin-top:6px; }
+
+/* Navegació del lateral en una llista vertical (lot 3, 2026-11-30): abans
+   «Xat» i «Programat» compartien fila com a pestanyes i «Gregal Docs» i
+   «Més» anaven a sota amb un altre aspecte. Ara totes són files iguals. */
+html body #side #navRail .rail-main { flex-direction:column; flex-wrap:nowrap; gap:1px; }
+html body #side #navRail .rail-main > .nav-item, html body #side #sideMore > summary {
+  width:100%; min-height:32px; padding:0 10px; gap:10px; justify-content:flex-start; border-radius:8px;
+}
+html body #side #navRail .rail-main > .nav-item { font-size:var(--t2); }
+html body #side #sideMore > summary { font-size:0; gap:0; }
+html body #side #sideMore > summary::before { margin-right:10px; }
+html body #side #navRail .rail-main > .nav-item .nav-icon, html body #side #sideMore > summary::before { width:18px; flex:none; text-align:center; }
+
+/* Model i raonament es llegeixen com un sol grup («Qwen3.8 ▾ · Alt ▾»), com a Codex. */
+#composer #modelPill + #thinkPill:not([hidden]) { margin-left:-6px; padding-left:4px; }
+#composer #modelPill + #thinkPill:not([hidden])::before { content:'·'; color:var(--faint); margin-right:6px; }
+
+/* Aturar no ha de semblar enviar: en clar era un quadrat fosc dins un cercle
+   negre. Fons vermell suau i el ■ vermell, en tots dos temes. */
+#composer #send.stop:has(rect) { background:var(--red-soft); color:var(--red); border-color:color-mix(in srgb, var(--red) 35%, transparent); box-shadow:none; }
+#composer #send.stop:has(rect):hover { background:color-mix(in srgb, var(--red) 22%, transparent); }

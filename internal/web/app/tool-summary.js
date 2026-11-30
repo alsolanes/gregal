@@ -17,7 +17,7 @@
       tasks: 'tasks', task1: 'task', background: 'background',
       list: 'List', test: 'Test', git: 'Git', explored: 'Explored',
       file1: 'file', files: 'files', search1: 'search', searches: 'searches', listing1: 'listing', listings: 'listings',
-      s_edit: 'Edited files', s_test: 'Ran the tests', s_run: 'Ran a command', s_git: 'Worked with git',
+      s_edit: 'Edited files', s_edit_run: 'Edited files and ran {n} commands', s_runs: 'Ran {n} commands', s_test: 'Ran the tests', s_run: 'Ran a command', s_git: 'Worked with git',
       s_web: 'Looked it up on the web', s_browser: 'Used the browser', s_calendar: 'Checked the calendar',
       s_mail: 'Checked the mail', s_remind: 'Checked the reminders', s_delegate: 'Handed work to helpers',
       s_search: 'Searched the code', s_read: 'Looked through the files', s_used: 'Used {x}',
@@ -36,7 +36,7 @@
       tasks: 'tasques', task1: 'tasca', background: 'segon pla',
       list: 'Llista', test: 'Prova', git: 'Git', explored: 'Explorat',
       file1: 'fitxer', files: 'fitxers', search1: 'cerca', searches: 'cerques', listing1: 'llistat', listings: 'llistats',
-      s_edit: 'Ha editat fitxers', s_test: 'Ha passat els tests', s_run: 'Ha executat una ordre', s_git: 'Ha treballat amb git',
+      s_edit: 'Ha editat fitxers', s_edit_run: 'Ha editat fitxers i ha executat {n} ordres', s_runs: 'Ha executat {n} ordres', s_test: 'Ha passat els tests', s_run: 'Ha executat una ordre', s_git: 'Ha treballat amb git',
       s_web: 'Ha consultat la web', s_browser: 'Ha fet servir el navegador', s_calendar: 'Ha consultat el calendari',
       s_mail: 'Ha mirat el correu', s_remind: 'Ha mirat els recordatoris', s_delegate: 'Ha delegat feina',
       s_search: 'Ha cercat al codi', s_read: 'Ha mirat els fitxers', s_used: 'Ha fet servir {x}',
@@ -382,6 +382,11 @@
       if (!best || RANK.indexOf(f) < RANK.indexOf(best.f)) best = { f, name: String(c.name || '') };
     }
     if (!best) return '';
+    // Un grup on hi ha sobretot ordres i alguna edició no és només «Ha
+    // editat fitxers»: es diu tot (vist amb Qwen3.8: cinc ordres i una edició).
+    const ordres = (calls || []).filter(c => family(c.name, c.args) === 'run').length;
+    if (best.f === 'edit' && ordres >= 2) return t.s_edit_run.replace('{n}', ordres);
+    if (best.f === 'run' && ordres >= 2) return t.s_runs.replace('{n}', ordres);
     if (best.f !== 'tool') return t['s_' + best.f];
     const m = /^mcp_([^_]+)_/.exec(best.name);
     return t.s_used.replace('{x}', m ? m[1] : (t[best.name] || best.name));

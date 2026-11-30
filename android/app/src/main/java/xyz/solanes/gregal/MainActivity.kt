@@ -336,7 +336,9 @@ class MainActivity : ComponentActivity() {
                     val scope = rememberCoroutineScope()
                     // El primer cop: com vols dir als teus ajudants (vents, fullets…).
                     val askCollective by vm.askCollective.collectAsState()
-                    if (askCollective && !welcoming) CollectivePickerDialog(vm, lang)
+                    // No el mateix dia que la benvinguda: eren dues finestres d'entrada
+                    // seguides. Surt la propera vegada que obris l'app (o des de Preferències).
+                    if (askCollective && !welcoming && !firstLaunch) CollectivePickerDialog(vm, lang)
                     fun nav(s: Screen) {
                         scope.launch { drawer.close() }
                         vm.go(s)

@@ -41,7 +41,9 @@
   // passen al menú ⋯ amb el seu nom (els mateixos botons i gestors).
   const moreMenu=$('moreMenu');
   if(moreMenu) {
-    const items=[[document.querySelector('#top .top-meta [data-view="fitxers"]'),'nav.files'],[$('previewToggle'),'menu.preview']];
+    // Gregal Docs també hi va (2026-11-30): a dalt hi havia sis icones del
+    // mateix pes i cap amb nom; ara n'hi ha tres (Canvis, Terminal, panell).
+    const items=[[document.querySelector('#top .top-meta [data-view="fitxers"]'),'nav.files'],[$('previewToggle'),'menu.preview'],[$('topDocsBtn'),'nav.docs']];
     for(const [b,key] of items.reverse()) if(b) {
       const icon=b.innerHTML;
       b.className='ghost calma-moved';

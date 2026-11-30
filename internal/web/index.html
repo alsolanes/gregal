@@ -3287,7 +3287,20 @@ function steerRow(text, interrupt) {
   row.scrollIntoView({ block: 'end' });
   return row;
 }
+// El resum de l'explorador (agent/scout.go, ScoutNote) arriba pel mateix
+// canal que els teus missatges a mitja feina: no és teu ni s'ha de llegir en
+// cru (abans sortia «Mentre treballava · RESEARCHER BRIEF — …» en anglès).
+// Es pinta com una línia grisa plegada, com una eina més.
+function scoutBriefRow(text) {
+  const row = document.createElement('div');
+  row.className = 'msg t scout-brief';
+  row.innerHTML = '<details><summary>' + escapeHTML(gregalT('scout.briefReady')) + '</summary><div class="body"></div></details>';
+  row.querySelector('.body').textContent = text.replace(/^RESEARCHER BRIEF[^\n]*\n?/, '').trim();
+  const body = turnGroup && turnGroup.isConnected ? turnGroup.querySelector('.wg-body') : null;
+  (body || main).appendChild(row);
+}
 function steerDelivered(text) {
+  if (/^RESEARCHER BRIEF/.test(String(text || ''))) { scoutBriefRow(text); return; }
   // Si no hi és, l'ha enviat un altre client (el mòbil): es pinta igual.
   const row = [...document.querySelectorAll('.msg.steer:not(.steer-ok)')].find(r => r.dataset.steer === text) || steerRow(text, false);
   row.classList.add('steer-ok');

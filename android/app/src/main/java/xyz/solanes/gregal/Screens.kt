@@ -759,15 +759,17 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 Spacer(Modifier.height(20.dp))
                 OpeningGreeting(tr(lang, "app.setup.welcome"))
                 Spacer(Modifier.height(12.dp))
-                Text(tr(lang, "app.picker.setupHelp"), color = Muted, style = GregalType.body, textAlign = TextAlign.Center)
+                // Què cal fer, dit clar, i el botó porta directament a Models
+                // (abans deia «Preferències» i t'havies de buscar la secció).
+                Text(tr(lang, "app.setup.connectHelp"), color = Muted, style = GregalType.body, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(28.dp))
                 Button(
-                    onClick = { vm.go(Screen.Prefs) }, shape = GregalShape.pill,
+                    onClick = { vm.openPreferences(PrefsPage.Models) }, shape = GregalShape.pill,
                     modifier = Modifier.heightIn(min = 52.dp).widthIn(min = 220.dp).testTag("setup-provider"),
                 ) {
                     Icon(Icons.Rounded.Settings, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(tr(lang, "prefs.title"), style = GregalType.heading)
+                    Text(tr(lang, "app.setup.connectModel"), style = GregalType.heading)
                 }
             }
         } else if (msgs.isEmpty()) {

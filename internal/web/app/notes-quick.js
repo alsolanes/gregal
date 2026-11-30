@@ -546,9 +546,17 @@
     return b;
   }
   function placeButtons() {
-    // Codi: a la capçalera, al costat de les altres eines.
+    // Codi: dins el menú ⋯ de la capçalera, amb el nom (a la vista només
+    // hi queden Canvis, Terminal i el panell; Ctrl+Alt+N les obre igual).
+    const menu = $('moreMenu');
     const meta = document.querySelector('#top .top-meta');
-    if (meta && !meta.querySelector('.qn-launch')) meta.prepend(makeButton());
+    if (menu && !menu.querySelector('.qn-launch')) {
+      const nom = t('Notes', 'Notes');
+      const item = btn('ghost calma-moved qn-launch', t('Notes (Ctrl+Alt+N)', 'Notes (Ctrl+Alt+N)'), () => { menu.hidden = true; toggle(); },
+        '<span class="calma-ico">' + icon('note') + '</span> <span>' + nom + '</span>');
+      item.setAttribute('role', 'menuitem');
+      menu.prepend(item);
+    } else if (!menu && meta && !meta.querySelector('.qn-launch')) meta.prepend(makeButton());
     // Vents: la capçalera es torna a pintar a cada vista.
     const vw = document.querySelector('.vw-top');
     if (vw && !vw.querySelector('.qn-launch')) vw.append(makeButton('qn-launch-vw'));

@@ -104,6 +104,8 @@ test('sentence describes a run of calls in the past tense, by its most telling c
   assert.equal(sentence([c('read', { path: 'a.go' }), c('edit', { path: 'a.go', old_string: 'a', new_string: 'b' })], 'en'), 'Edited files');
   assert.equal(sentence([c('bash', { command: 'go test ./...' })], 'ca'), 'Ha passat els tests');
   assert.equal(sentence([c('bash', { command: 'npm run build' })], 'en'), 'Ran a command');
+  assert.equal(sentence([c('bash', { command: 'python x.py' }), c('bash', { command: 'npm run build' }), c('edit', { path: 'a.go', old_string: 'a', new_string: 'b' })], 'ca'), 'Ha editat fitxers i ha executat 2 ordres');
+  assert.equal(sentence([c('bash', { command: 'python x.py' }), c('bash', { command: 'npm run build' })], 'en'), 'Ran 2 commands');
   assert.equal(sentence([c('bash', { command: 'ls src' }), c('grep', { pattern: 'x' })], 'en'), 'Searched the code');
   assert.equal(sentence([c('read', { path: 'a.go' })], 'ca'), 'Ha mirat els fitxers');
   assert.equal(sentence([c('mcp_github_create_issue', { title: 't' })], 'en'), 'Used github');
