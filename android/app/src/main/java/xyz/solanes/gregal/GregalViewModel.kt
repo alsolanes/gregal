@@ -7132,6 +7132,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private fun landing(): Screen {
         val screen = when {
             _openRun.value != null -> Screen.Jobs
+            // Avís d'un vent o d'una rotllana tocat amb l'app tancada: la
+            // conversa ja és a _ventsOpen, però sense això es quedava a la portada.
+            _ventsOpen.value?.let { it.startsWith("wind:") || it.startsWith("rot:") } == true -> Screen.Company
             _openScreen.value != null -> pantallaDeNotificacio(_openScreen.value!!) ?: home
             else -> home
         }
