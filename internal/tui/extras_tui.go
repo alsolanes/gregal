@@ -150,6 +150,9 @@ func (m Model) memoryCmd() tea.Cmd {
 			return nil
 		}
 		saved := agent.RememberNotes(ctx, agent.NewMemoryJudge(client, cfg, p, r), cwd, notes)
+		// Revisió periòdica (si toca) de les notes del projecte i de la
+		// memòria d'usuari: fusiona duplicats, marca obsolets i refà l'índex.
+		agent.MaybeReviewMemory(ctx, client, cfg, p, r, config.ProjectMemoryPath(cwd), config.UserMemoryPath())
 		if len(saved) == 0 {
 			return nil
 		}
