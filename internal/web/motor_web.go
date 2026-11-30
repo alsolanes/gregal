@@ -169,7 +169,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	// halogen, el primer pas del coordinador esperava els 90 s del scout. Si
 	// la tasca ja diu el fitxer, el coordinador el llegeix igual.
 	if scout && mode != agent.ModeInspect && !strings.EqualFold(strings.TrimSpace(s.cfg.Agent.Scout), "always") &&
-		llm.SelfHosted(s.cfg.Providers[role.Provider].BaseURL) && agent.TaskNamesFile(task) {
+		llm.SelfHosted(p.BaseURL) && agent.TaskNamesFile(task) {
 		scout = false
 		log.Printf("scout: saltat (servidor propi i la tasca ja diu el fitxer)")
 	}
