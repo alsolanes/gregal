@@ -4531,7 +4531,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	s.pinned = sess.Pinned
 	s.role = sess.Role
 	if sess.ModelOverrides != nil {
-		s.modelOverride = cloneModelOverrides(sess.ModelOverrides)
+		s.modelOverride = s.withUserWindsModel(cloneModelOverrides(sess.ModelOverrides))
 	} else {
 		// Sessions saved before model overrides were serialized inherit the
 		// user's latest defaults when first resumed.
