@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v1.115.0 - 2026-12-01 - Vents que no repeteixen permisos i avisos de Windows que diuen què ha passat
+
+- **Vents: comprovar no és baixar.** Mirar si una web o un túnel respon (`curl -o /dev/null`, `wget --spider`) ja no demana permís de baixada, encara que l'adreça acabi en `.apk` o `.zip`. Al revés, `curl -sSLO` sí que compta com a baixada.
+- **Vents: un permís de baixada val una estona.** Si aproves una baixada d'un servidor, les següents del mateix servidor no tornen a preguntar durant 30 minuts. Instal·lar, esborrar fora del projecte o tocar el sistema continuen preguntant cada vegada.
+- **Escriptori: avisos de Windows útils.** L'avís porta el títol de la conversa i el començament de la resposta en lloc de «Tasca completada (pas 0)», i tocar-lo obre aquella conversa (o la novetat del vent). L'app es registra a Windows amb el seu nom, així que els avisos surten com a Gregal i es poden configurar.
+
 ## v1.114.0 - 2026-12-01 - Pestanya del vent a la vora de l'escriptori
 
 - **Escriptori: pestanya del vent a la vora de la pantalla (opcional).** A Preferències, «Pestanya del vent a la vora de la pantalla» converteix el penell flotant, quan el deixes a la vora dreta o esquerra, en una pestanya sempre visible amb la cara d'un vent, el nombre de novetats per llegir i un «+». La cara obre el vent amb la novetat ressaltada, el «+» comença una conversa nova i el clic dret en fixa un altre. Ve apagada: sense activar-la, el penell s'enganxa a la vora com sempre.
