@@ -1447,8 +1447,10 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
     const form=el('form','vw-secret-form');const field=el('input','vw-secret-input');field.type='password';field.autocomplete='off';field.spellcheck=false;field.placeholder=t('Enganxa-la aquí','Paste it here');field.setAttribute('aria-label',a.query||t('Secret','Secret'));
     const show=btn(t('Mostra','Show'),()=>{const vis=field.type==='password';field.type=vis?'text':'password';show.textContent=vis?t('Amaga','Hide'):t('Mostra','Show');field.focus();},'vw-secret-show');show.type='button';
     form.append(field,show);card.append(form);
-    card.append(el('small','vw-secret-note',t('🔒 Va xifrada al teu servidor. Gregal no la veu mai ni la desa al fil: només la fa servir quan cal.','🔒 Stored encrypted on your server. Gregal never sees it or keeps it in the thread: it only uses it when needed.')));
-    const row=el('div','vw-ask-actions'),save=btn(t('Desa-la','Save it'),()=>form.requestSubmit(),'vw-ask-allow');
+    // kind «sudo»: la contrasenya aprova l'ordre exacta i no es desa enlloc (winds_sudo.go).
+    const sudo=a.kind==='sudo';
+    card.append(el('small','vw-secret-note',sudo?t("🔒 Només per a aquesta ordre: va a sudo per l'entrada estàndard i no es desa enlloc.",'🔒 Only for this command: it goes to sudo through standard input and is not stored anywhere.'):t('🔒 Va xifrada al teu servidor. Gregal no la veu mai ni la desa al fil: només la fa servir quan cal.','🔒 Stored encrypted on your server. Gregal never sees it or keeps it in the thread: it only uses it when needed.')));
+    const row=el('div','vw-ask-actions'),save=btn(sudo?t('Executa-la','Run it'):t('Desa-la','Save it'),()=>form.requestSubmit(),'vw-ask-allow');
     row.append(save,btn(t('Ara no','Not now'),()=>answerAsk(a,{approve:false}),'vw-ask-decline'));card.append(row);
     form.onsubmit=e=>{e.preventDefault();const v=field.value;if(!v.trim()){field.focus();return;}field.value='';answerAsk(a,{approve:true,secret:v});};
    }else if(a.type==='connection'){

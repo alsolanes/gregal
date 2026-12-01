@@ -403,6 +403,10 @@ internal fun secretCopy(lang: String, key: String): String {
         "show" -> if (en) "Show" else "Mostra"
         "hide" -> if (en) "Hide" else "Amaga"
         "save" -> if (en) "Save it" else "Desa-la"
+        // Contrasenya de sudo (kind «sudo»): aprova l'ordre exacta i no es desa.
+        "save_sudo" -> if (en) "Run it" else "Executa-la"
+        "note_sudo" -> if (en) "🔒 Only for this command: it goes to sudo through standard input and is not stored anywhere."
+            else "🔒 Només per a aquesta ordre: va a sudo per l'entrada estàndard i no es desa enlloc."
         "no" -> if (en) "Not now" else "Ara no"
         "note" -> if (en) "🔒 Stored encrypted on your server. Gregal never sees it or keeps it in the thread: it only uses it when needed."
             else "🔒 Va xifrada al teu servidor. Gregal no la veu mai ni la desa al fil: només la fa servir quan cal."
@@ -417,6 +421,7 @@ internal fun secretCopy(lang: String, key: String): String {
  */
 @Composable
 internal fun SecretCard(lang: String, a: GregalApi.WindAsk, accent: Color, onSave: (String) -> Unit, onDecline: () -> Unit) {
+    val sudo = a.kind == "sudo"
     var value by remember(a.key) { mutableStateOf("") }
     var visible by remember(a.key) { mutableStateOf(false) }
     AskShell(accent, "secret-card") {
@@ -440,10 +445,10 @@ internal fun SecretCard(lang: String, a: GregalApi.WindAsk, accent: Color, onSav
                 Text(secretCopy(lang, if (visible) "hide" else "show"), color = Ink)
             }
         }
-        Text(secretCopy(lang, "note"), color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp)
+        Text(secretCopy(lang, if (sudo) "note_sudo" else "note"), color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.Button(onClick = { val v = value; if (v.isNotBlank()) { value = ""; onSave(v) } },
-                enabled = value.isNotBlank(), modifier = Modifier.testTag("secret-save")) { Text(secretCopy(lang, "save")) }
+                enabled = value.isNotBlank(), modifier = Modifier.testTag("secret-save")) { Text(secretCopy(lang, if (sudo) "save_sudo" else "save")) }
             androidx.compose.material3.TextButton(onClick = onDecline) { Text(secretCopy(lang, "no"), color = Muted) }
         }
     }
