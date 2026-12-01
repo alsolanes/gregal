@@ -1641,3 +1641,6 @@ html body:not(.shell-winds) #main .run-summary-file { font-family:inherit; }
 /* Noms de funció al codi acolorit (xat i visor de fitxers). */
 .hl-fn { color:color-mix(in srgb, var(--green) 75%, var(--ink)); }
 #docPane.doc-text-file .doc-text { color:color-mix(in srgb, var(--text) 92%, var(--ink)); }
+/* Amb moltes pestanyes s'encongeixen (fins a 64 px) abans de desbordar (F3). */
+#docPane .doc-tab { flex:0 1 auto; min-width:64px; }
+#docPane .doc-tab-name { min-width:0; }
