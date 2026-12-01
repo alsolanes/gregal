@@ -191,6 +191,11 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 	}
 
 	spot := windParkOf(ctx)
+	// La contrasenya de sudo només arriba a un torn que l'espera en directe:
+	// no s'aparca ni es reprèn (no hi ha res desat per reprendre).
+	if r.Type == "secret" && r.Kind == windSudoKind {
+		spot = nil
+	}
 	now := time.Now()
 	rec := &windDecisionRec{windAskReq: *r}
 	rec.ID = "wa-" + strings.TrimPrefix(newMessageID(), "m-")
@@ -448,17 +453,17 @@ func (s *Server) handleWindsAnswer(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "secret too long", http.StatusBadRequest)
 			return
 		}
-		ok, err := s.storeSecretAnswer(strings.TrimSpace(req.Key), req.Secret)
+		answer, code := s.storeSecretOrSudo(strings.TrimSpace(req.Key), req.Secret)
 		req.Secret = ""
-		if err != nil {
-			http.Error(w, "could not save the secret", http.StatusInternalServerError)
+		switch code {
+		case http.StatusInternalServerError:
+			http.Error(w, "could not save the secret", code)
+			return
+		case http.StatusNotFound:
+			http.Error(w, "expired or unknown request", code)
 			return
 		}
-		if !ok {
-			http.Error(w, "expired or unknown request", http.StatusNotFound)
-			return
-		}
-		req.Approve, req.Answer = true, "saved"
+		req.Approve, req.Answer = true, answer
 	}
 	ans := windAnswer{Approve: req.Approve, Answer: req.Answer}
 	rec, code := s.answerDecision(strings.TrimSpace(req.Key), ans, req.Revision)

@@ -206,6 +206,10 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	var handoffsMu sync.Mutex
 	handoffs := map[string]windHandoffOutcome{}
 	connWaits := map[string]connexioWaitOutcome{}
+	// Sudo amb contrasenya segura (winds_sudo.go): la contrasenya viu només
+	// en aquest torn i s'esborra en acabar.
+	sudo := newWindSudoSession()
+	defer sudo.close()
 	var temps loopTemps
 	loop := &agent.Loop{
 		MaxSteps: maxSteps,
@@ -344,6 +348,11 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			if d := windDocsOf(ctx); d != "" && windDocTool(name) {
 				cwd = d
 			}
+			// Una ordre de sudo aprovada en aquest torn: la contrasenya per
+			// l'entrada estàndard, mai per l'entorn ni pels arguments.
+			if out, ok, err := windSudoRun(ctx, sudo, cwd, argsJSON); ok {
+				return out, nil, err
+			}
 			// {{secret:id}} a una ordre: el valor hi arriba com a variable
 			// d'entorn i es tapa a la sortida (winds_secret.go).
 			sctx, sargs, secretVals, serr := s.withSecrets(ctx, name, argsJSON)
@@ -382,6 +391,11 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			rv := s.windRulesReview(ctx, name, argsJSON)
 			if rv.Kind == "never" {
 				return "deny", s.tr("no es fa: la teva regla diu «"+rv.Rule+"»", "not done: your rule says «"+rv.Rule+"»")
+			}
+			// Sudo: sempre amb l'aprovació de la persona i la contrasenya al
+			// formulari segur; mai pel camí normal (el classificador el denega).
+			if d, why, ok := s.windSudoDecide(ctx, emit, sudo, scope, canAsk, name, argsJSON); ok {
+				return d, why
 			}
 			if rv.Kind == "ask" {
 				if d, why := scope.policy.Decide(scope.mode, name, argsJSON); d == "deny" {
