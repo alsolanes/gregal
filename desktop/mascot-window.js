@@ -14,11 +14,14 @@
 // vora amb la cara d'un vent, les novetats i un «+». La pàgina de confiança
 // li diu quin vent (setWind); el clic i el «+» tornen a la pàgina (onDock).
 // Arrossegar-la amunt i avall la mou per la vora; cap endins, torna a penell.
+// És una opció (DOCK_PREF_KEY, apagada per defecte): apagada, la vora fa el
+// que feia abans, l'imant de sempre.
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
 const PREF_KEY = 'gregal_desktop_mascot';
+const DOCK_PREF_KEY = 'gregal_desktop_mascot_dock';
 const MOODS = new Set(['idle', 'working', 'waiting', 'done', 'error']);
 const SIZE = 120;
 // Plegat: un puntet de 32 px dins d'una finestra de 40 (l'ombra hi cap).
@@ -239,7 +242,9 @@ function cleanWind(info) {
     return { id: info.id, name, color, face, news, pinned, choices };
 }
 
-function createMascotWindow({ BrowserWindow, screen, dir, htmlPath, preloadPath, onActivate, onHide, onDock, Menu, lang }) {
+function createMascotWindow({ BrowserWindow, screen, dir, htmlPath, preloadPath, onActivate, onHide, onDock, Menu, lang, dockTab = false }) {
+    // L'opció de la pestanya de la vora.
+    let dockOn = dockTab === true;
     let win = null;
     let state = { mood: 'idle', label: '' };
     let collapsed = false;
@@ -318,13 +323,14 @@ function createMascotWindow({ BrowserWindow, screen, dir, htmlPath, preloadPath,
         moveTo(magnet(clampToArea(p, SIZE, area), SIZE, area), SIZE);
     }
 
+    // El penell que surt d'una pestanya: al costat de la mateixa vora, a la mateixa alçada.
+    const panelCentre = (pos, side) => ({ x: side === 'left' ? pos.x + MARGIN + SIZE / 2 : pos.x + EDGE_W - MARGIN - SIZE / 2, y: pos.y + EDGE_H / 2 });
     function undock() {
         if (!alive() || !edge) return false;
         const pos = position();
         const area = workAreaFor(screen, pos.x, pos.y, dims());
-        const cx = edge === 'left' ? pos.x + MARGIN + SIZE / 2 : pos.x + EDGE_W - MARGIN - SIZE / 2;
         drag = null;
-        toPanel({ x: cx, y: pos.y + EDGE_H / 2 }, area);
+        toPanel(panelCentre(pos, edge), area);
         persistNow();
         push();
         return true;
@@ -371,8 +377,15 @@ function createMascotWindow({ BrowserWindow, screen, dir, htmlPath, preloadPath,
 
     function open() {
         if (alive()) return win;
-        const pos = loadPosition(dir, screen);
+        let pos = loadPosition(dir, screen);
         edge = EDGES.has(pos.edge) ? pos.edge : null;
+        // Recordada com a pestanya però amb l'opció apagada: s'obre com a penell al costat.
+        if (edge && !dockOn) {
+            const c = panelCentre(pos, edge);
+            const area = workAreaFor(screen, pos.x, pos.y, { w: EDGE_W, h: EDGE_H });
+            pos = magnet(clampToArea({ x: c.x - SIZE / 2, y: c.y - SIZE / 2 }, SIZE, area), SIZE, area);
+            edge = null;
+        }
         collapsed = !edge && pos.collapsed === true;
         const size = dims();
         const w = new BrowserWindow({
@@ -449,6 +462,15 @@ function createMascotWindow({ BrowserWindow, screen, dir, htmlPath, preloadPath,
         // que sigui en mode penell: en enganxar-lo a la vora ja el té. null
         // vol dir que la pàgina no té vents (Gregal Codi): sense vent no hi
         // ha pestanya, i si n'hi havia torna a ser penell.
+        // L'opció de la pestanya, de Preferències: té efecte de seguida; apagada,
+        // la pestanya que hi hagués torna a ser penell.
+        setDock(on) {
+            if (typeof on !== 'boolean') return false;
+            dockOn = on;
+            if (!on && edge) undock();
+            return true;
+        },
+        isDock: () => dockOn,
         setWind(info) {
             if (info === null) {
                 wind = null;
@@ -512,7 +534,7 @@ function createMascotWindow({ BrowserWindow, screen, dir, htmlPath, preloadPath,
             target = clampToArea(target, size, area);
             if (end) {
                 drag = null;
-                const side = wind ? edgeOf(target, size, area) : null;
+                const side = wind && dockOn ? edgeOf(target, size, area) : null;
                 if (side) {
                     toEdge(side, target.y + size / 2, area);
                     persistNow();
@@ -572,5 +594,5 @@ function createMascotWindow({ BrowserWindow, screen, dir, htmlPath, preloadPath,
 module.exports = {
     createMascotWindow, loadPosition, savePosition, positionPath, clampToArea, magnet, nextCorner, resizeAnchored, workAreaFor, validDelta,
     edgeOf, dockAt, cleanWind,
-    PREF_KEY, MOODS, SIZE, COLLAPSED_SIZE, EDGE_W, EDGE_H, UNDOCK, MAGNET, MARGIN, STRINGS,
+    PREF_KEY, DOCK_PREF_KEY, MOODS, SIZE, COLLAPSED_SIZE, EDGE_W, EDGE_H, UNDOCK, MAGNET, MARGIN, STRINGS,
 };
