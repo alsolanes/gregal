@@ -134,7 +134,7 @@ private val TOOL_CA = mapOf(
     "tasks" to "tasques", "charts" to "gràfics", "chart1" to "gràfic", "files" to "fitxers",
     "list" to "Llista", "test" to "Prova", "git" to "Git", "explored" to "Explorat",
     "file1" to "fitxer", "search1" to "cerca", "searches" to "cerques", "listing1" to "llistat", "listings" to "llistats",
-    "s_edit" to "Ha editat fitxers", "s_test" to "Ha passat els tests", "s_run" to "Ha executat una ordre", "s_git" to "Ha treballat amb git",
+    "s_edit" to "Ha editat fitxers", "s_test" to "Ha executat els tests", "s_run" to "Ha executat una ordre", "s_git" to "Ha treballat amb git",
     "s_web" to "Ha consultat la web", "s_browser" to "Ha fet servir el navegador", "s_calendar" to "Ha consultat el calendari",
     "s_mail" to "Ha mirat el correu", "s_remind" to "Ha mirat els recordatoris", "s_delegate" to "Ha delegat feina",
     "s_search" to "Ha cercat al codi", "s_read" to "Ha mirat els fitxers", "s_used" to "Ha fet servir {x}",

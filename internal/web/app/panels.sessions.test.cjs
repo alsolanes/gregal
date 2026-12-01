@@ -54,6 +54,10 @@ function loadSessions() {
     closeFails: false,
     alert(message) { messages.push(message); },
   };
+  // panels.js importa transcriptTurns de convs.js: el de debò, no un doble.
+  const convsSrc = fs.readFileSync(path.join(__dirname, 'convs.js'), 'utf8');
+  const turnsSrc = convsSrc.slice(convsSrc.indexOf('export function transcriptTurns'), convsSrc.indexOf('export const convs')).replace(/^export /, '');
+  sandbox.transcriptTurns = vm.runInNewContext('(' + turnsSrc + ')');
   let source = fs.readFileSync(path.join(__dirname, 'panels.js'), 'utf8');
   source = source.replace(/^import .*;\s*$/gm, '');
   source = source.replace(/^export (?=(?:const|function)\b)/gm, '');

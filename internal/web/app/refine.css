@@ -525,8 +525,8 @@ html body:not(.shell-winds) #main .explore-fold > .body > .tool[open], html body
    Cada crida és una pastilla al final de la frase que la precedeix (o de la
    frase grisa que hi posa Gregal); la fila de la crida només es veu oberta,
    com a panell sota la frase. Les crides fallades s'obren soles. */
-#main :is(.msg.t[data-call], .explore-fold):not(.explore-list > .msg.t):not(:has(.tool-open-dashboard, .bet-chip)):has(> .body > details.tool:not([open])) { display:none; }
-#main :is(.msg.t[data-call], .explore-fold):not(.explore-list > .msg.t):not(:has(.tool-open-dashboard, .bet-chip)) > .body > details.tool > summary { display:none; }
+#main :is(.msg.t[data-call], .explore-fold):not(.explore-list > .msg.t):not(:has(.tool-open-dashboard)):has(> .body > details.tool:not([open])) { display:none; }
+#main :is(.msg.t[data-call], .explore-fold):not(.explore-list > .msg.t):not(:has(.tool-open-dashboard)) > .body > details.tool > summary { display:none; }
 #main :is(.msg.t[data-call], .explore-fold):not(.explore-list > .msg.t) > .body > details.tool[open],
 html body:not(.shell-winds) #main .wg-body > :is(.msg.t[data-call], .explore-fold) > .body > details.tool[open] {
   margin:2px 0 8px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface);
@@ -1465,3 +1465,179 @@ html body #side #navRail .rail-main > .nav-item .nav-icon, html body #side #side
 #main .autonomy-hint b { color:var(--ink); }
 #main .autonomy-hint p { margin:4px 0 0; color:var(--muted); font-size:var(--t2); }
 #main .autonomy-hint .goal-row { margin-top:10px; }
+
+/* Targeta de permís (revisió visual, 2026-12-01): el títol diu què farà
+   («Edita calc.py»), l'ordre es llegeix com al terminal i el diff només
+   ensenya les línies que canvien, amb context apagat. */
+#main .approve .approve-title { display:block; margin:0 0 2px; color:var(--ink); font-weight:600; }
+#main .approve .approve-target { font:500 .92em var(--mono); color:var(--text); }
+#main .approve .args .acmd { color:var(--ink); }
+#main .approve .args .ctx { color:var(--muted); }
+#main .approve .args .gap { color:var(--faint); }
+/* Resolta, no ha de quedar com una caixa: el permís concedit ja es veu a la
+   línia de l'eina i desapareix; un «recordat» o un «denegat» queden en una
+   línia grisa, com les eines. */
+#main .msg.a:has(.approve.resolved.is-allowed:not(.is-remembered)) { display:none; }
+#main .approve.resolved { display:flex; align-items:baseline; gap:8px; min-height:22px; padding:0 8px; border:0; background:transparent; box-shadow:none; font-size:var(--t2); }
+#main .approve.resolved > .approve-title { margin:0; font-weight:400; color:var(--muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#main .approve.resolved .row { order:-1; margin:0; flex:none; font-weight:500; }
+#main .approve.resolved.is-remembered .row { color:var(--muted); }
+
+/* La línia viva, quan la resposta ja s'escriu sota el bloc, la segueix. */
+#main > .wg-live { margin:2px 0 0; }
+#main .step-chip .chip-txt { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+#main .step-chip .bet-chip { flex:none; margin-left:2px; line-height:1; }
+
+/* ---------- Passada de netedat (2026-12-01), inspirada en la calma d'eines
+   com WorkBuddy, amb l'aspecte de Gregal ---------- */
+
+/* Compositor estret (subfinestra oberta, finestra de ~1000 px): una sola fila
+   de controls. «Planifica primer» i el permís es queden en icona (el nom, al
+   títol) i el model s'escurça; abans la fila es partia en tres. */
+#composer #box { container-type:inline-size; }
+@container (max-width: 660px) {
+  html body:not(.shell-winds) #composer .composer-row { flex-wrap:nowrap; gap:2px; }
+  html body:not(.shell-winds) #composer .composer-row > * { flex-shrink:0; }
+  #composer #modelPill { flex:0 1 auto; min-width:0; }
+  #composer #modelPill #model { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #composer #planFirst > span, #composer #permLabel { display:none; }
+  #composer #planFirst, #composer #permBtn { padding-inline:8px; }
+  #composer .composer-row .spacer { flex:1 1 0; min-width:0; }
+}
+
+/* Final del torn: els fitxers escrits com a targetes (tipus, nom i carpeta) i
+   «Revisa els canvis» com un enllaç discret, en comptes d'una fila de
+   píndoles i un botó. */
+html body:not(.shell-winds) #main .run-summary { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; padding:10px 0 0; border-top:0; }
+html body:not(.shell-winds) #main .run-summary-title { flex:1 0 100%; font-size:var(--t2); font-weight:500; }
+html body:not(.shell-winds) #main .run-summary-section:has(+ .run-summary-row .run-summary-file) { display:none; }
+html body:not(.shell-winds) #main .run-summary-row:has(.run-summary-file) { padding:0; }
+html body:not(.shell-winds) #main .run-summary-file {
+  display:grid; grid-template-columns:30px auto; grid-template-rows:auto auto; column-gap:10px; align-items:center;
+  min-width:150px; max-width:260px; padding:8px 14px 8px 8px; border:1px solid var(--line); border-radius:12px;
+  background:var(--surface); color:var(--ink); text-align:left; text-decoration:none; font-size:var(--t2); cursor:pointer;
+  transition:border-color .15s ease, background .15s ease;
+}
+html body:not(.shell-winds) #main .run-summary-file:hover { border-color:var(--line-hi); background:var(--hover); color:var(--ink); text-decoration:none; }
+#main .run-summary-file .rsf-ext {
+  grid-row:1 / span 2; width:30px; height:30px; display:grid; place-items:center; border-radius:8px;
+  background:var(--accent-soft); color:var(--accent-hi); font:600 10px/1 var(--mono); text-transform:uppercase; letter-spacing:.02em;
+}
+#main .run-summary-file .rsf-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
+#main .run-summary-file .rsf-dir { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--faint); font-size:var(--t1); }
+#main .run-summary-file:not(:has(.rsf-dir)) .rsf-name { grid-row:1 / span 2; }
+html body:not(.shell-winds) #main .run-summary-actions { flex:1 0 100%; margin:2px 0 0; }
+html body:not(.shell-winds) #main .run-summary-action { min-height:0; padding:2px 0; border:0; background:transparent; color:var(--muted); font-size:var(--t2); }
+html body:not(.shell-winds) #main .run-summary-action::after { content:' ›'; color:var(--faint); }
+html body:not(.shell-winds) #main .run-summary-action:hover { color:var(--ink); background:transparent; }
+
+/* Subfinestra lateral amb pestanyes dels fitxers oberts (office.js): amb més
+   d'un, la tira substitueix el títol sol. */
+#docPane .doc-tabs { display:flex; align-items:center; gap:2px; min-width:0; flex:1 1 auto; overflow-x:auto; scrollbar-width:none; }
+#docPane .doc-tabs::-webkit-scrollbar { display:none; }
+#docPane:not(.has-tabs) .doc-tabs { display:none; }
+#docPane.has-tabs .doc-title { display:none; }
+#docPane .doc-tab { display:inline-flex; align-items:center; flex:none; max-width:200px; height:30px; padding:0 2px 0 4px; border-radius:8px; color:var(--muted); }
+#docPane .doc-tab:hover { background:var(--hover); color:var(--text); }
+#docPane .doc-tab.on { background:var(--surface-hi, var(--hover)); color:var(--ink); }
+#docPane .doc-tab-name { display:inline-flex; align-items:center; gap:6px; min-width:0; padding:0 4px; border:0; background:none; color:inherit; font-size:var(--t2); cursor:pointer;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#docPane .doc-tab-name[data-ext]::before { content:attr(data-ext); flex:none; font:600 9px/1 var(--mono); text-transform:uppercase; color:var(--accent-hi); opacity:.85; }
+#docPane .doc-tab-x { width:20px; height:20px; padding:0; border:0; border-radius:5px; background:none; color:var(--faint); font-size:14px; line-height:1; cursor:pointer; visibility:hidden; }
+#docPane .doc-tab:hover .doc-tab-x, #docPane .doc-tab.on .doc-tab-x { visibility:visible; }
+#docPane .doc-tab-x:hover { background:var(--hover); color:var(--ink); }
+#docPane.has-tabs .doc-head { flex-wrap:nowrap; padding-block:6px; }
+#docPane.has-tabs .doc-actions { flex:none; margin-left:auto; }
+/* «Tasca completada» ja surt al final del torn (bloc plegat i fitxers): la
+   píndola verda de 3,5 s sobre el compositor la repetia. */
+html body:not(.shell-winds) #turnTimer[data-phase="completed"] { display:none; }
+html body:not(.shell-winds) #main .run-summary-file { font-family:inherit; }
+
+/* Subfinestra de documents com un visor (2026-12-01, passada Office): llenç
+   neutre, pàgines i diapos com a fulls amb ombra, i capçalera en una fila. */
+#docPane:not(.doc-text-file) .doc-text { background:var(--surface-hi); padding:0 16px 16px; }
+#docPane .doc-head { flex-wrap:nowrap; }
+#docPane .doc-head .doc-title { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#docPane .doc-head .doc-actions { flex:none; margin-left:auto; flex-wrap:nowrap; }
+#docPane .pptx-strip { display:flex; flex-direction:column; gap:18px; padding:16px 0; }
+#docPane .pptx-slide { margin:0; display:flex; flex-direction:column; gap:6px; }
+#docPane .pptx-slide canvas.pptx-canvas { width:100%; height:auto; border-radius:4px; background:#fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.25), 0 8px 28px rgba(0,0,0,.28); }
+#docPane .pptx-slide figcaption { align-self:center; font:500 var(--t1)/1 var(--mono); color:var(--faint); font-variant-numeric:tabular-nums; }
+#docPane .doc-image { display:grid; place-items:center; padding:16px 0; min-height:100%;
+  background-image:linear-gradient(45deg, rgba(128,128,128,.12) 25%, transparent 25%, transparent 75%, rgba(128,128,128,.12) 75%),
+    linear-gradient(45deg, rgba(128,128,128,.12) 25%, transparent 25%, transparent 75%, rgba(128,128,128,.12) 75%);
+  background-size:16px 16px; background-position:0 0, 8px 8px; }
+#docPane .doc-image img { max-width:100%; height:auto; box-shadow:0 8px 28px rgba(0,0,0,.28); }
+/* El full de càlcul es veu com un full, amb els colors del tema (en fosc,
+   un full blanc enlluerna): quadrícula fina, capçaleres i la fila de títols
+   destacada i fixa. */
+#docPane .doc-scroll { margin:16px 0 0; background:var(--bg); border:1px solid var(--line); border-radius:6px; max-height:calc(100% - 32px); }
+#docPane table.doc-grid { font:12.5px/1.45 var(--sans, system-ui); color:var(--text); background:var(--bg); }
+#docPane table.doc-grid th, #docPane table.doc-grid td { border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:4px 10px; }
+#docPane table.doc-grid thead th { background:var(--surface-hi); color:var(--muted); font-weight:500; font-size:11.5px; }
+#docPane table.doc-grid tbody th { background:var(--surface-hi); color:var(--faint); font-size:11.5px; }
+#docPane table.doc-grid td.buida { background:var(--bg); }
+#docPane table.doc-grid td.num { font-variant-numeric:tabular-nums; }
+#docPane table.doc-grid tr.cap td { position:sticky; top:27px; z-index:1; background:color-mix(in srgb, var(--accent) 14%, var(--bg)); color:var(--ink); font-weight:600; border-bottom:1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); }
+/* El color del tipus, com a les aplicacions d'Office (sense logos). */
+#main .run-summary-file .rsf-ext[data-ext="docx"], #docPane .doc-tab-name[data-ext="docx"]::before { --tipus:#2f6fdb; }
+#main .run-summary-file .rsf-ext[data-ext="xlsx"], #docPane .doc-tab-name[data-ext="xlsx"]::before { --tipus:#1f9d55; }
+#main .run-summary-file .rsf-ext[data-ext="pptx"], #docPane .doc-tab-name[data-ext="pptx"]::before { --tipus:#d9622b; }
+#main .run-summary-file .rsf-ext[data-ext="pdf"], #docPane .doc-tab-name[data-ext="pdf"]::before { --tipus:#d23f3f; }
+#main .run-summary-file .rsf-ext[data-ext] { background:color-mix(in srgb, var(--tipus, var(--accent)) 18%, transparent); color:color-mix(in srgb, var(--tipus, var(--accent-hi)) 80%, var(--ink)); }
+#docPane .doc-tab-name[data-ext]::before { color:var(--tipus, var(--accent-hi)); }
+/* En tema fosc, les diapos (que són imatge: invertir-les en canviaria els
+   colors) s'enfosqueixen una mica perquè el blanc no enlluerni. */
+:root:not([data-theme="light"]):not([data-theme="gpt"]):not([data-theme="claude"]):not([data-theme="mistral"]):not([data-theme="gemini"]) #docPane .pptx-slide canvas.pptx-canvas { filter:brightness(.82); }
+/* El camp per demanar sobre el document no tenia estil i sortia blanc del
+   navegador, també en tema fosc. */
+#docPane .doc-ask-row input { padding:8px 12px; border:1px solid var(--line-hi); border-radius:10px; background:var(--bg); color:var(--ink); font:inherit; font-size:var(--t2); }
+#docPane .doc-ask-row input::placeholder { color:var(--faint); }
+#docPane .doc-ask-row input:focus { outline:none; border-color:var(--accent); }
+
+/* ---------- Visor de documents (passada Office 2, 2026-12-01) ----------
+   Com un visor de debò: capçalera d'una fila amb la insígnia del tipus i les
+   accions discretes (sense vores, en gris fins al hover), barra d'estat amb
+   el zoom, i el «demana sobre el document» en una sola càpsula amb el botó a
+   dins. Tot amb els colors del tema (res de blanc en fosc). */
+#docPane .doc-head { min-height:44px; padding:6px 8px 6px 14px; gap:6px; background:var(--panel); }
+#docPane .doc-title { align-items:center; gap:8px; }
+#docPane .doc-title[data-ext]:not([data-ext=""])::before { content:attr(data-ext); flex:none; padding:3px 6px; border-radius:6px;
+  font:600 10px/1 var(--mono); text-transform:uppercase; letter-spacing:.03em;
+  background:color-mix(in srgb, var(--tipus, var(--accent)) 18%, transparent); color:color-mix(in srgb, var(--tipus, var(--accent-hi)) 85%, var(--ink)); }
+#docPane .doc-title[data-ext="docx"] { --tipus:#2f6fdb; }
+#docPane .doc-title[data-ext="xlsx"] { --tipus:#1f9d55; }
+#docPane .doc-title[data-ext="pptx"] { --tipus:#d9622b; }
+#docPane .doc-title[data-ext="pdf"] { --tipus:#d23f3f; }
+#docPane .doc-title .doc-kind { display:none; }
+#docPane .doc-title b { font-size:var(--t2); font-weight:600; }
+#docPane .doc-actions > button { min-height:28px; padding:4px 9px; border:0; border-radius:8px; background:transparent; color:var(--muted); font-size:var(--t1); box-shadow:none; }
+#docPane .doc-actions > button:hover { background:var(--hover); color:var(--ink); }
+#docPane .doc-actions > .icon-btn { width:28px; padding:0; font-size:15px; }
+#docPane #docChatSession { background:var(--accent-soft); color:var(--accent-hi); }
+#docPane #docChatSession:hover { background:var(--accent-soft-hi); }
+
+#docPane .doc-status { display:flex; align-items:center; gap:10px; min-height:30px; padding:0 10px 0 14px; border-top:1px solid var(--line);
+  background:var(--panel); color:var(--faint); font-size:var(--t1); flex:none; }
+#docPane .doc-status[hidden] { display:none; }
+#docPane.doc-text-file .doc-status, #docPane.minimized .doc-status { display:none; }
+#docPane .doc-status-info { margin-right:auto; font-variant-numeric:tabular-nums; }
+#docPane .doc-zoom { display:inline-flex; align-items:center; gap:2px; }
+#docPane .doc-zoom button { min-width:24px; height:22px; padding:0 6px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:var(--t2); cursor:pointer; }
+#docPane .doc-zoom button:hover { background:var(--hover); color:var(--ink); }
+#docPane .doc-zoom .doc-zoom-v { min-width:42px; text-align:center; color:var(--text); font-variant-numeric:tabular-nums; }
+#docPane .doc-zoom .doc-zoom-fit { margin-left:4px; font-size:var(--t1); }
+#docPane .doc-zoom .doc-zoom-fit.on { color:var(--accent-hi); background:var(--accent-soft); }
+
+#docPane .doc-ask { padding:8px 10px 10px; gap:6px; background:var(--panel); }
+#docPane .doc-quick { gap:4px; }
+#docPane .doc-quick .chip { padding:3px 9px; border-color:var(--line); color:var(--muted); font-size:var(--t1); }
+#docPane .doc-quick .chip:hover { border-color:var(--line-hi); background:var(--hover); color:var(--ink); }
+#docPane .doc-ask-row { position:relative; gap:0; }
+#docPane .doc-ask-row input { width:100%; padding:9px 84px 9px 12px; border-radius:12px; background:var(--bg); }
+#docPane .doc-ask-row #docAskBtn { position:absolute; right:5px; top:50%; transform:translateY(-50%); min-height:0; height:28px; padding:0 12px; border-radius:9px; font-size:var(--t1); }
+#docPane .doc-msg:empty { display:none; }
+/* Noms de funció al codi acolorit (xat i visor de fitxers). */
+.hl-fn { color:color-mix(in srgb, var(--green) 75%, var(--ink)); }
+#docPane.doc-text-file .doc-text { color:color-mix(in srgb, var(--text) 92%, var(--ink)); }
