@@ -35,6 +35,48 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; back
 [data-collapsed="1"] .mascot-svg { width:24px; height:24px; }
 [data-collapsed="1"] .mascot-ctrls, [data-collapsed="1"] .v-letter, [data-collapsed="1"] .v-streaks { display:none; }
 .mascot-svg { width:76px; height:76px; overflow:visible; }
+/* Mode «vora»: una pestanya de 58 px a tocar de la vora (la finestra en fa
+   64; els 6 de dins són per a l'ombra). El costat de dins és arrodonit i el de
+   fora recte. En repòs queda 6 px amagada dins la vora; en passar-hi el
+   ratolí surt. Al mig, la cara del vent amb un anell del seu color i les
+   novetats; a sota, el «+». El fons és opac (si no, s'hi llegeix el que hi ha
+   a sota); en repòs només s'atenua el contingut. */
+.dock { display:none; }
+.mascot-stage[data-edge="right"] { place-items:center end; }
+.mascot-stage[data-edge="left"] { place-items:center start; }
+[data-edge="left"] .mascot-btn, [data-edge="right"] .mascot-btn,
+[data-edge="left"] .mascot-ctrls, [data-edge="right"] .mascot-ctrls { display:none; }
+[data-edge="left"] .dock, [data-edge="right"] .dock {
+  box-sizing:border-box; width:58px; height:124px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+  background:var(--panel); border:1px solid var(--line-hi); box-shadow:0 6px 18px var(--ombra);
+  transition:transform .18s ease-out, border-color .2s;
+}
+.dock > * { opacity:.88; transition:opacity .18s; }
+.mascot-stage[data-edge]:hover .dock > *, .mascot-stage[data-edge]:focus-within .dock > * { opacity:1; }
+[data-edge="right"] .dock { border-right:0; border-radius:22px 0 0 22px; transform:translateX(6px); }
+[data-edge="left"] .dock { border-left:0; border-radius:0 22px 22px 0; transform:translateX(-6px); }
+.mascot-stage[data-edge]:hover .dock, .mascot-stage[data-edge]:focus-within .dock, .mascot-stage.dragging .dock { transform:none; }
+.dock-face { position:relative; width:44px; height:44px; padding:0; border-radius:50%; border:2px solid var(--wind, var(--accent)); background:var(--wind, var(--accent));
+  display:grid; place-items:center; cursor:pointer; overflow:visible; }
+.dock-img { width:40px; height:40px; border-radius:50%; display:block; pointer-events:none; }
+.dock-img:not([hidden]) + .dock-initial { display:none; }
+.dock-face:has(.dock-img:not([hidden])) { background:var(--panel); }
+.dock-initial { color:#fff; font:700 17px/1 system-ui, sans-serif; }
+.dock-news { position:absolute; top:-4px; right:-6px; min-width:16px; height:16px; padding:0 4px; box-sizing:border-box; border-radius:8px;
+  background:var(--red); color:#fff; font:700 10px/16px system-ui, sans-serif; text-align:center; box-shadow:0 0 0 2px var(--panel); }
+.dock-news[hidden] { display:none; }
+/* El número, al costat de dins (el de fora queda amagat a la vora). */
+[data-edge="right"] .dock-news { right:auto; left:-6px; }
+.dock-new { width:28px; height:28px; padding:0; display:grid; place-items:center; border-radius:50%; border:1px solid var(--line-hi);
+  background:transparent; color:var(--muted); cursor:pointer; }
+.dock-new:hover { color:var(--ink); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); }
+.dock-new svg { width:14px; height:14px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; fill:none; }
+.dock-face:focus-visible, .dock-new:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+/* La pestanya també fa de mirall de l'estat, però quieta: només el color. */
+[data-mood="working"] .dock { border-color:var(--onada); }
+[data-mood="waiting"] .dock { border-color:var(--amber); }
+[data-mood="error"] .dock { border-color:var(--red); }
+@media (prefers-reduced-motion: reduce) { .dock, .dock > * { transition:none; } }
 [data-mood="waiting"] .mascot-btn { border-color:var(--amber); }
 [data-mood="error"] .mascot-btn { border-color:var(--red); }
 [data-mood="idle"], [data-mood="done"] { --vane:45deg; }
