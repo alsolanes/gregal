@@ -64,21 +64,36 @@
     "echo fi esac then do done local readonly declare unset source exit").split(" ");
   const KW = new RegExp("\\b(" + [...new Set(KEYWORDS)].join("|") + ")\\b", "g");
 
+  // Per llenguatge: on «#» és comentari (Python, shell, YAML…) i on no ho és
+  // (JS, Go, C…, on «#» pot ser codi); sense llenguatge, tots dos. També els
+  // noms de funció (un identificador seguit de «(»).
+  const HASH = new Set(["py", "python", "sh", "bash", "zsh", "shell", "yaml", "yml", "toml", "rb", "ruby", "r", "pl", "ps1", "powershell", "dockerfile", "makefile", "mk", "conf", "ini", "cfg"]);
+  const SLASH = new Set(["js", "mjs", "cjs", "ts", "tsx", "jsx", "javascript", "typescript", "go", "java", "kt", "kts", "kotlin", "c", "h", "cc", "cpp", "hpp", "cs", "rs", "rust", "swift", "dart", "php", "scss", "css", "json", "jsonc", "proto", "gradle", "scala"]);
+  const tokens = {};
+  function tokenFor(lang) {
+    const l = String(lang || "").toLowerCase();
+    const kind = HASH.has(l) ? "hash" : SLASH.has(l) ? "slash" : "any";
+    if (tokens[kind]) return tokens[kind];
+    const com = kind === "hash" ? "#[^\\n]*" : kind === "slash" ? "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/" : "\\/\\/[^\\n]*|#[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/";
+    tokens[kind] = new RegExp(
+      "(" + com + ")" + // 1: comentari
+      // 2: cadena (esc() no escapa l'apòstrof: també '…' tal qual)
+      "|(&quot;[^\\n]*?&quot;|&#39;[^\\n]*?&#39;|'[^'\\n]*'|`[^`]*`)" +
+      "|(\\b\\d+(?:\\.\\d+)?\\b)" + // 3: número
+      "|(\\b(?:" + [...new Set(KEYWORDS)].join("|") + ")\\b)" + // 4: paraula clau
+      "|(\\b[A-Za-z_]\\w*(?=\\s*\\())", // 5: nom de funció
+      "g");
+    return tokens[kind];
+  }
+
   // Un sol escàner d'esquerra a dreta. Fer-ho amb passades seguides (primer
   // tots els comentaris, després totes les cadenes…) està malament: el "#"
   // de dins d'una cadena es pintava com a comentari i se'n menjava la resta
   // de la línia. Amb una alternança, guanya el que comença abans, i el que
   // obre cadena o comentari s'empassa el que hi ha a dins.
-  const TOKEN = new RegExp(
-    "(\\/\\/[^\\n]*|#[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)" + // 1: comentari
-    "|(&quot;[^\\n]*?&quot;|&#39;[^\\n]*?&#39;|`[^`]*`)" + // 2: cadena
-    "|(\\b\\d+(?:\\.\\d+)?\\b)" + // 3: número
-    "|(\\b(?:" + [...new Set(KEYWORDS)].join("|") + ")\\b)", // 4: paraula clau
-    "g");
-
-  function highlight(escaped) {
-    return escaped.replace(TOKEN, (m, com, str, num, kw) => {
-      const cls = com ? "hl-com" : str ? "hl-str" : num ? "hl-num" : "hl-kw";
+  function highlight(escaped, lang) {
+    return escaped.replace(tokenFor(lang), (m, com, str, num, kw) => {
+      const cls = com ? "hl-com" : str ? "hl-str" : num ? "hl-num" : kw ? "hl-kw" : "hl-fn";
       return '<span class="' + cls + '">' + m + "</span>";
     });
   }
@@ -473,7 +488,7 @@
     // ```chart (el format dels vents i d'Android) i ```gregal-plot són el mateix gràfic.
     if (lang === 'gregal-plot' || lang === 'chart') return '<pre class="codeblock lang-gregal-plot"><code>' + cos + '</code></pre>';
     return '<div class="codeblock"><div class="codehead"><span>' + (lang || label("md.code", "code")) +
-      '</span><button class="copybtn" data-i18n="md.copy">' + label("md.copy", "Copy") + '</button></div><pre><code>' + highlight(cos) + "</code></pre></div>";
+      '</span><button class="copybtn" data-i18n="md.copy">' + label("md.copy", "Copy") + '</button></div><pre><code>' + highlight(cos, lang) + "</code></pre></div>";
   }
 
   function table(rows) {
@@ -648,7 +663,7 @@
     s.tail.innerHTML = render(text.slice(cut));
   }
 
-  const api = { render, inline, esc, stamp, scaleQty, liveCut, paintLive };
+  const api = { render, inline, esc, stamp, scaleQty, liveCut, paintLive, highlight };
   root.gregalMD = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
