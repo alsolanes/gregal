@@ -62,6 +62,25 @@ contextBridge.exposeInMainWorld("gregalDesktop", {
     // etiqueta traduïda; el procés principal valida i la reenvia.
     mascotWindow: true,
     mascotState: (mood, label) => ipcRenderer.send('gregal:mascot-state', String(mood), String(label || '').slice(0, 200)),
+    // La pestanya de la vora (mode «vora» del penell): la pàgina li diu quin
+    // vent hi va (amb la cara en PNG i les novetats) i rep els clics.
+    mascotWind: info => ipcRenderer.send('gregal:mascot-wind', info && typeof info === 'object' ? {
+        id: String(info.id || '').slice(0, 64),
+        name: String(info.name || '').slice(0, 60),
+        color: String(info.color || '').slice(0, 7),
+        face: typeof info.face === 'string' && info.face.length <= 300000 ? info.face : '',
+        news: Number.isInteger(info.news) ? info.news : 0,
+        pinned: String(info.pinned || '').slice(0, 64),
+        choices: Array.isArray(info.choices) ? info.choices.slice(0, 12).map(c => ({ id: String(c && c.id || '').slice(0, 64), name: String(c && c.name || '').slice(0, 60) })) : [],
+    } : null),
+    onDock: cb => {
+        const listener = (_e, msg) => {
+            if (!msg || typeof msg !== 'object' || !['open', 'new', 'pin'].includes(msg.action)) return;
+            cb({ action: msg.action, id: String(msg.id || '').slice(0, 64) });
+        };
+        ipcRenderer.on('gregal:dock', listener);
+        return () => ipcRenderer.removeListener('gregal:dock', listener);
+    },
     // La mascota s'ha amagat des d'ella mateixa (o una altra preferència ha
     // canviat al procés principal): la pàgina actualitza el seu mirall.
     onPreferenceChanged: cb => {
