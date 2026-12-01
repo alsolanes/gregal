@@ -136,4 +136,18 @@ class WorkTest {
         org.junit.Assert.assertTrue(f.failed)
         org.junit.Assert.assertFalse(f.stopped)
     }
+
+    // La frase d'unes crides, com sentence() de tool-summary.js: compta les ordres i té la forma en curs.
+    @Test
+    fun toolSentenceCountsCommandsAndSaysWhatItIsDoing() {
+        val run = "bash" to "{\"command\":\"python app.py\"}"
+        val edit = "edit" to "{\"path\":\"calc.py\"}"
+        assertEquals("Ran a command", toolSentence(listOf(run), "en"))
+        assertEquals("Ran 3 commands", toolSentence(listOf(run, run, run), "en"))
+        assertEquals("Ha editat fitxers i ha executat 2 ordres", toolSentence(listOf(edit, run, run), "ca"))
+        assertEquals("Ha editat fitxers", toolSentence(listOf(edit, run), "ca"))
+        assertEquals("Executant 2 ordres…", toolSentence(listOf(run, run), "ca", running = true))
+        assertEquals("Editing files…", toolSentence(listOf(edit), "en", running = true))
+        assertEquals("", toolSentence(emptyList(), "en"))
+    }
 }
