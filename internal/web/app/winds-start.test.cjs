@@ -181,6 +181,27 @@ test('if the new session cannot be created, the text stays in the composer and n
   assert.ok(!f.page.querySelector('.vw-messages'));
 });
 
+// Portada tranquil·la: el camp d'escriure primer; a sota, només Gregal i els
+// vents de sempre (fins a 5), sense píndoles, i un enllaç a «Tots els vents».
+// La barra lateral tampoc no porta la píndola de l'especialitat.
+test('the start page puts the composer first and only a few winds under it, with a link to all of them', async () => {
+  const many = [...winds, ...['mestral', 'ponent', 'garbi', 'tramuntana', 'llebeig', 'migjorn'].map((id, i) => ({ id, name: id[0].toUpperCase() + id.slice(1), color: '#7BBF6A', role: 'Rol ' + i, style: 'pso' }))];
+  const f = await boot({ api: r => r.url === '/api/winds' ? { ok: true, status: 200, json: async () => ({ winds: many }) } : null });
+  const kids = f.page.querySelector('.vw-content').children.map(c => c.className);
+  const at = cls => kids.findIndex(k => String(k).split(' ').includes(cls));
+  assert.ok(at('vw-composer') >= 0 && at('vw-start-winds') > at('vw-composer'), 'the winds come after the composer: ' + kids.join(' | '));
+  const faces = f.page.querySelector('.vw-start-faces').querySelectorAll('button');
+  assert.equal(faces.length, 5, 'five faces, not the whole crew');
+  assert.equal(faces[0].querySelector('span').textContent, 'Gregal');
+  assert.ok(!faces.some(b => b.querySelector('.vw-tag')), 'no coloured pills on the start page');
+  assert.match(faces.find(b => b.title.includes('Rol')).title, /· Rol/, 'the speciality is in the tooltip');
+  const all = f.page.querySelector('.vw-start-all');
+  assert.ok(all, 'a link to every wind');
+  assert.match(all.textContent, /All winds · 8/);
+  const channels = f.nav.querySelectorAll('.vw-nav-channel');
+  assert.ok(channels.length > 0 && !channels.some(n => n.querySelector('.vw-tag')), 'no pills in the sidebar either');
+});
+
 // 132 (com 133 a l'Android): tocar una cara repren el fil més nou del vent, o el seu xat de sempre; no en crea cap.
 test('tapping a face resumes that wind’s newest thread, or its usual chat; a recent one opens through session/open', async () => {
   const f = await boot({ api: r => r.url === '/api/winds' ? { ok: true, status: 200, json: async () => ({ winds: [...winds, { id: 'mestral', name: 'Mestral', color: '#7BBF6A', style: 'pso' }] }) } : null });

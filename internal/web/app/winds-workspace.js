@@ -59,6 +59,19 @@
  // L'ofici al costat del nom: una pastilla del color del vent amb la icona del
  // seu kit (la `.tag` de mockups/vents-layout.html). Sense rol no n'hi ha; és
  // una llista perquè es pugui escampar dins d'append().
+ // Els vents de sempre: Gregal i els que has fet servir fa menys (converses a
+ // soles i grups); si n'hi ha menys, els de l'equip actiu i després la resta.
+ // La barra lateral i la portada en mostren uns quants; la resta, a «Tots els vents».
+ function usualWinds(max){
+  const byId=id=>state.winds.find(w=>w.id===id),out=[];
+  const add=w=>{if(w&&!out.includes(w)&&out.length<max)out.push(w);};
+  add(byId('gregal'));
+  for(const th of state.solo||[])add(byId(th.wind));
+  for(const c of state.chats||[])for(const id of c.members||[])add(byId(id));
+  for(const w of crew())add(w);
+  for(const w of state.winds)add(w);
+  return out;
+ }
  const tag=w=>{const role=roleName(w);if(!role)return [];const n=el('span','vw-tag');n.style.setProperty('--c',w.color);const ic=kitIcon(w.kit);if(ic)n.append(ic);n.append(el('span','',role));return [n];};
  function heading(title,copy){const h=el('div','vw-heading');h.append(el('h1','',title));if(copy)h.append(el('p','',copy));content.append(h);}
  function section(title,action){const h=el('div','vw-section-label');h.append(el('span','',title));if(action)h.append(action);nav.append(h);}
@@ -155,13 +168,9 @@
   // si n'hi ha menys, els de l'equip actiu. La resta, a «Tots els vents»:
   // amb 20 o 30 vents la barra era una llista sense fi. L'enllaç hi és
   // sempre: és la porta a l'equip (crear un vent, els perfils) a l'escriptori.
-  const gregal=state.winds.find(w=>w.id==='gregal');
-  const byId=id=>state.winds.find(w=>w.id===id);
-  const recent=[];const add=w=>{if(w&&w.id!=='gregal'&&!recent.includes(w)&&recent.length<5)recent.push(w);};
-  for(const th of state.solo||[])add(byId(th.wind));
-  for(const c of state.chats||[])for(const id of c.members||[])add(byId(id));
-  for(const w of crew())add(w);
-  for(const w of [gregal,...recent].filter(Boolean)){const n=btn('',()=>talkTo(w).catch(fail),'vw-nav-item vw-nav-channel');n.append(face(w,null,20),el('span','',w.name),...tag(w));newsDot(n,w);const role=roleName(w);if(role)n.title=w.name+' · '+role;n.setAttribute('aria-current',here==='chat'&&state.active?.wind===w.id?'page':'false');nav.append(n);}
+  // Sense la píndola de l'especialitat (anava tallada amb «…» i omplia la
+  // barra de color): el nom sol, i l'especialitat al títol.
+  for(const w of usualWinds(6)){const n=btn('',()=>talkTo(w).catch(fail),'vw-nav-item vw-nav-channel');n.append(face(w,null,20),el('span','',w.name));newsDot(n,w);const role=roleName(w);if(role)n.title=w.name+' · '+role;n.setAttribute('aria-current',here==='chat'&&state.active?.wind===w.id?'page':'false');nav.append(n);}
   const all=btn('',()=>route('crew'),'vw-nav-item vw-nav-icon vw-nav-more');all.append(navIcon('crew'),el('span','',t('Tots els vents','All winds')),el('small','vw-nav-count',String(state.winds.length)));all.setAttribute('aria-current',here==='crew'?'page':'false');nav.append(all);
   nav.append(navRow(['tasks','Feina','Work'],['tasks','task','fes','activitat']),navRow(['saved','Desat','Saved'],['saved','notes']),navRow(['pati','El pati','Playground']));
   section(t('Projectes','Projects'),iconOnly('plus',t('Obre un projecte','Open a project'),chooseFolder,'vw-small'));
@@ -598,16 +607,24 @@
  // Gregal; abans (B14) la portada era un sol fil amb Gregal que no s'acabava mai.
  function home(){
   content.classList.add('vw-home');
-  const faces=el('div','vw-start-faces');faces.setAttribute('aria-label',t('Vents','Winds'));
-  // 132: cada cara respira desfasada de les altres (3,6 s, com a l'Android) i, si la toques, vola fins al xat.
-  for(const [i,w] of [...state.winds].sort((a,b)=>(b.id==='gregal')-(a.id==='gregal')).entries()){const n=btn('',async()=>{flyFrom=n.firstChild;try{await openFromHome(w);}finally{flyFrom=null;}},'vw-start-face');n.style.setProperty('--vw-breath',-(i*1.3%3.6).toFixed(1)+'s');n.append(clay(w,root.gregalWinds.face(w,false,waitMood(w))),el('span','',w.name),...tag(w));newsDot(n,w);n.title=roleName(w)||w.name;faces.append(n);}
-  // Al mòbil la fila llisca: s'esvaeix només pel costat on queden cares amagades.
-  const edge=()=>{faces.dataset.fade=[faces.scrollLeft>1&&'start',faces.scrollLeft+faces.clientWidth<faces.scrollWidth-1&&'end'].filter(Boolean).join(' ');};
-  faces.addEventListener('scroll',edge,{passive:true});new ResizeObserver(edge).observe(faces);
-  content.append(faces);busyDots();loadAsks();
+  // Portada tranquil·la (2026-12): primer la salutació i el camp d'escriure,
+  // que és el que hi has vingut a fer; a sota, discrets, Gregal i els vents que
+  // fas servir més (cara i nom; l'especialitat, al títol) i un enllaç a tots.
+  // Abans era un mur de 23 cares amb 23 píndoles de color i el camp quedava a
+  // baix de tot, mig fora de la pantalla.
   // La mateixa salutació que Codi (i18n.js, salutacio).
   const welcome=el('div','vw-welcome');welcome.append(el('h1','',root.gregalGreeting()),el('p','',t('Pregunta, encarrega o planifica. Els vents s’encarreguen de la resta.','Ask, delegate or plan. Your winds take care of the rest.')));content.append(welcome);
   addComposer(!!state.active?.project);
+  const row=el('div','vw-start-winds');
+  const faces=el('div','vw-start-faces');faces.setAttribute('aria-label',t('Els teus vents','Your winds'));
+  // 132: cada cara respira desfasada de les altres (3,6 s, com a l'Android) i, si la toques, vola fins al xat.
+  for(const [i,w] of usualWinds(5).entries()){const n=btn('',async()=>{flyFrom=n.firstChild;try{await openFromHome(w);}finally{flyFrom=null;}},'vw-start-face');n.style.setProperty('--vw-breath',-(i*1.3%3.6).toFixed(1)+'s');n.append(clay(w,root.gregalWinds.face(w,false,waitMood(w))),el('span','',w.name));newsDot(n,w);const role=roleName(w);n.title=role?w.name+' · '+role:w.name;faces.append(n);}
+  // Al mòbil la fila llisca: s'esvaeix només pel costat on queden cares amagades.
+  const edge=()=>{faces.dataset.fade=[faces.scrollLeft>1&&'start',faces.scrollLeft+faces.clientWidth<faces.scrollWidth-1&&'end'].filter(Boolean).join(' ');};
+  faces.addEventListener('scroll',edge,{passive:true});new ResizeObserver(edge).observe(faces);
+  row.append(faces);
+  if(state.winds.length>5)row.append(btn(t('Tots els vents','All winds')+' · '+state.winds.length,()=>route('crew'),'vw-start-all'));
+  content.append(row);busyDots();loadAsks();
   // Les converses recents; els exemples, només mentre encara no n'hi ha cap.
   const prompts=el('div','vw-prompts');for(const [a,b]of state.squad==='data'?[['Analitza aquestes dades','Analyze this data'],['Compara dos models','Compare two models'],['Explora una sèrie temporal','Explore a time series']]:state.squad==='software'?[['Crea una web','Create a website'],['Revisa aquest projecte','Review this project'],['Comprova la seguretat','Check security']]:[['Ajuda’m a triar','Help me choose'],['Recomana’m un llibre','Recommend a book'],['Organitzem la setmana','Let’s organize the week']])prompts.append(btn(t(a,b),()=>{input.value=t(a,b)+' ';input.focus();},'vw-prompt'));content.append(prompts);
   if(startRecent())prompts.remove();
