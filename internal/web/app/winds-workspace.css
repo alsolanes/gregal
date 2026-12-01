@@ -1834,12 +1834,13 @@ button.vw-toast-close .ui-icon { width:16px; height:16px; }
 .vw-home .vw-start-recent { margin-top:34px; }
 
 /* ---- Vents, passada d'estètica (2026-12) ----
-   Més aire i millor repartit: la conversa en una columna de lectura centrada,
-   amb el camp a la mateixa amplada; un selector de vents que es llegeix (cara
+   Més aire i millor repartit: la conversa centrada, amb el camp a la mateixa
+   amplada; un selector de vents que es llegeix (cara
    gran sobre el seu color, nom i especialitat); i estats i novetats discrets,
    en text i punts, no en píndoles. */
-.wind-workspace { --vw-measure:46rem; }
-.wind-workspace .vw-thread-view { padding-left:max(24px, calc((100% - 50rem) / 2)); padding-right:max(24px, calc((100% - 50rem) / 2)); }
+/* La columna es queda ampla (--vw-measure de 64rem, com Claude o Codex), però
+   centrada i amb marge als costats: en una finestra gran ja no toca les vores. */
+.wind-workspace .vw-thread-view { padding-left:max(24px, calc((100% - 68rem) / 2)); padding-right:max(24px, calc((100% - 68rem) / 2)); }
 .vw-messages .vw-message-text table { border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); margin:10px 0 14px; }
 .vw-messages .vw-message-text table :is(th,td) { border:0; border-bottom:1px solid var(--line); padding:9px 14px; }
 .vw-messages .vw-message-text table tr:last-child td { border-bottom:0; }
