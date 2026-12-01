@@ -351,7 +351,7 @@ private fun Etiqueta(text: String, color: Color) {
 
 @Composable
 private fun TitolSeccio(text: String) {
-    Text(text.uppercase(), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+    Text(text, color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold)
 }
 
 private fun Int?.isNullOrZero(): Boolean = this == null || this == 0
