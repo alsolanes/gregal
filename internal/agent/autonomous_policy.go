@@ -323,6 +323,12 @@ func escriuFora(cmd, projecte string) bool {
 		if strings.HasPrefix(c, "/dev/") || strings.EqualFold(c, "nul") {
 			continue
 		}
+		// La carpeta temporal és de pas: un fitxer de prova a /tmp no és
+		// escriure fora (a la prova amb Qwen, un `printf … > /tmp/enc.txt`
+		// per mirar una codificació demanava permís).
+		if dinsTemporal(c) {
+			continue
+		}
 		if projecte == "" {
 			return true
 		}
@@ -334,6 +340,20 @@ func escriuFora(cmd, projecte string) bool {
 			c = strings.ToUpper(m[1]) + ":/" + c[3:]
 		}
 		if !InsideProject(projecte, c) {
+			return true
+		}
+	}
+	return false
+}
+
+// dinsTemporal diu si una ordre de shell escriu a /tmp/… o /var/tmp/… (un
+// fitxer de pas), però no la carpeta mateixa. Només els camins literals: la
+// carpeta temporal de l'usuari a Windows (on viuen moltes coses seves) no hi
+// compta.
+func dinsTemporal(path string) bool {
+	p := strings.TrimSpace(filepath.ToSlash(path))
+	for _, t := range []string{"/tmp/", "/var/tmp/"} {
+		if strings.HasPrefix(p, t) && len(p) > len(t) {
 			return true
 		}
 	}

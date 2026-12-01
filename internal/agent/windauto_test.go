@@ -21,14 +21,14 @@ func TestWindAutoAllow(t *testing.T) {
 		vol  bool
 	}{
 		{"escriu dins", pol, "write", `{"path":` + quote(dins) + `,"content":"x"}`, true},
-		{"escriu fora", pol, "write", `{"path":"/tmp/fora-vents.txt","content":"x"}`, false},
+		{"escriu fora", pol, "write", `{"path":"/opt/fora-vents.txt","content":"x"}`, false},
 		{"escriu sense projecte", &Policy{}, "write", `{"path":"f.txt","content":"x"}`, false},
 		{"bash compila dins", pol, "bash", bashQ("go build ./..."), true},
 		{"bash crea dir dins", pol, "bash", bashQ("mkdir -p sub"), true},
 		{"bash curl internet", pol, "bash", bashQ("curl https://example.com/x"), false},
 		{"bash sudo", pol, "bash", bashQ("sudo rm -rf /tmp/x"), false},
 		{"bash perillosa", pol, "bash", bashQ("git push"), false},
-		{"bash escriu fora", pol, "bash", bashQ("echo x > /tmp/fora-vents.txt"), false},
+		{"bash escriu fora", pol, "bash", bashQ("echo x > /opt/fora-vents.txt"), false},
 		{"bash fons segur", pol, "bash_background", bashQ("go test ./..."), true},
 		// Un heredoc és el contingut del fitxer: camins com '/api' o un
 		// «kill()» de JavaScript no són ordres (el joc del vent es quedava
@@ -36,11 +36,11 @@ func TestWindAutoAllow(t *testing.T) {
 		{"heredoc amb codi js", pol, "bash", bashQ("cat > joc.js <<'EOF'\nfetch('/api/x'); // http://x/y\nfunction kill(){}\nEOF"), true},
 		{"heredoc python", pol, "bash", bashQ("python - <<'PY'\nopen('/etc/hosts').read()\nPY"), true},
 		{"heredoc a bash", pol, "bash", bashQ("bash <<'EOF'\nrm -rf ..\nEOF"), false},
-		{"heredoc a fora", pol, "bash", bashQ("cat > /tmp/fora-vents.txt <<EOF\nhola\nEOF"), false},
+		{"heredoc a fora", pol, "bash", bashQ("cat > /opt/fora-vents.txt <<EOF\nhola\nEOF"), false},
 		{"bash_kill propi", pol, "bash_kill", `{"id":"p1"}`, true},
 		{"node -e amb codi", pol, "bash", bashQ(`node -e "fetch('http://127.0.0.1:1/health').then(r=>{if(r.status>399)process.exit(1)})"`), true},
 		{"python -c amb camí", pol, "bash", bashQ(`python -c 'print(open("/etc/hosts").read()[:1])'`), true},
-		{"node -e i escriu fora", pol, "bash", bashQ(`node -e "1" > /tmp/fora-vents.txt`), false},
+		{"node -e i escriu fora", pol, "bash", bashQ(`node -e "1" > /opt/fora-vents.txt`), false},
 		{"app restart", pol, "app", `{"action":"restart","name":"x"}`, true},
 		{"app start sense dir", pol, "app", `{"action":"start","name":"x","command":"node server.js"}`, true},
 		{"commit local dins del projecte", pol, "git_commit", `{"message":"x"}`, true},
@@ -53,7 +53,7 @@ func TestWindAutoAllow(t *testing.T) {
 		// principal): dins del projecte, el vent no pregunta fitxer a fitxer.
 		{"config write=ask dins del projecte passa", &Policy{ProjectDir: proj, Tools: map[string]string{"write": "ask"}}, "write", `{"path":` + quote(dins) + `,"content":"x"}`, true},
 		{"config edit=ask dins del projecte passa", &Policy{ProjectDir: proj, Tools: map[string]string{"edit": "ask"}}, "edit", `{"path":` + quote(dins) + `,"old":"a","new":"b"}`, true},
-		{"config write=ask fora del projecte pregunta", &Policy{ProjectDir: proj, Tools: map[string]string{"write": "ask"}}, "write", `{"path":"/tmp/fora-vents.txt","content":"x"}`, false},
+		{"config write=ask fora del projecte pregunta", &Policy{ProjectDir: proj, Tools: map[string]string{"write": "ask"}}, "write", `{"path":"/opt/fora-vents.txt","content":"x"}`, false},
 		{"config write=deny mana", &Policy{ProjectDir: proj, Tools: map[string]string{"write": "deny"}}, "write", `{"path":` + quote(dins) + `,"content":"x"}`, false},
 		// Documents i símbols: la feina d'aquí també els ha de poder fer.
 		{"office_edit dins", pol, "office_edit", `{"path":` + quote(dins) + `,"op":"replace"}`, true},
