@@ -172,6 +172,13 @@ func TestLoopSenseTancarPassosEncadenaRondes(t *testing.T) {
 	if execs != 3 || len(hist) == 0 {
 		t.Fatalf("execs=%d: s'han de fer els 3 passos i conservar l'historial", execs)
 	}
+	// Una ronda que continuarà sola no avisa de tancar: l'avís feia que el
+	// model plegués amb «m'he quedat sense passos» abans de l'auto-continuació.
+	for _, m := range hist {
+		if strings.Contains(m.Content, "STEP BUDGET") {
+			t.Fatalf("avís de pressupost en una ronda que continua sola: %q", m.Content)
+		}
+	}
 	// Ronda següent amb el mateix loop: reprèn la conversa, no la reinicia.
 	out2, hist2, err := l.Continua(context.Background(), l.Hist)
 	if err != nil || !l.Esgotat || finals != 0 || execs != 6 {
