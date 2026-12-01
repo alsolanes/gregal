@@ -20,7 +20,7 @@ const { allowed, loadPreferences, savePreferences, keys: preferenceKeys } = requ
 const { sameOrigin, externalURL, backendURLError, localServiceURL, trustedPage } = require('./navigation');
 const { createUpdater } = require('./updater');
 const { createBrowserBridge, validGuest, guestWindowOpen, AGENT_BROWSER_PARTITION } = require('./browser-bridge');
-const { createMascotWindow, PREF_KEY: MASCOT_PREF } = require('./mascot-window');
+const { createMascotWindow, PREF_KEY: MASCOT_PREF, DOCK_PREF_KEY: MASCOT_DOCK_PREF } = require('./mascot-window');
 const { createDocWindows } = require('./doc-window');
 const chromeExtension = require('./chrome-extension');
 const wordAddin = require('./word-addin');
@@ -93,6 +93,8 @@ function mascotController() {
             if (win && !win.isDestroyed()) win.webContents.send('gregal:dock', msg);
         },
         Menu,
+        // La pestanya de la vora és una opció de Preferències (apagada per defecte).
+        dockTab: prefsNow()[MASCOT_DOCK_PREF] === '1',
         lang: idiomaApp,
     });
     return mascot;
@@ -446,6 +448,8 @@ function wireIPC(getWin = () => mainWin) {
         try { savePreferences(prefDir, preferences); } catch (error) { console.error('[gregal] preferències: ' + error.message); }
         // Apagar la preferència tanca la finestra; encendre-la l'obre.
         if (key === MASCOT_PREF) mascotController().setEnabled(value === '1');
+        // La pestanya de la vora: de seguida, sense reiniciar.
+        if (key === MASCOT_DOCK_PREF) mascotController().setDock(value === '1');
     });
     // Ànim de la mascota: només de la pàgina de confiança. El controlador
     // el guarda i el reenvia si la finestra flotant és oberta.
