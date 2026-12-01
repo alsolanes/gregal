@@ -28,7 +28,14 @@ contextBridge.exposeInMainWorld("gregalDesktop", {
     // Complement de Word: 'install', 'remove' o 'status'.
     wordAddin: action => ipcRenderer.invoke('gregal:word-addin', action),
     // Notificació nativa quan la finestra no té focus.
-    notify: (title, body) => ipcRenderer.invoke("gregal:notify", { title, body }),
+    // open: què ha d'obrir si la persona la toca ("session:<id>", "novetat:<id>").
+    notify: (title, body, open) => ipcRenderer.invoke("gregal:notify", { title, body, open: typeof open === 'string' ? open.slice(0, 210) : '' }),
+    // La persona ha tocat un avís: la pàgina obre el que deia `open`.
+    onNotificationOpen: cb => {
+        const listener = (_e, open) => cb(String(open || '').slice(0, 210));
+        ipcRenderer.on('gregal:notification-open', listener);
+        return () => ipcRenderer.removeListener('gregal:notification-open', listener);
+    },
     // Reintent d'arrencada del backend des de la pantalla d'error
     retryBackend: () => ipcRenderer.invoke("gregal:retry-backend"),
     // Per què no ha arrencat (codi de sortida, port, últimes línies del log)

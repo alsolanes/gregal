@@ -66,6 +66,15 @@ let ipcWired = false;
 let lastThemeSaved = '';
 // Es resol quan la finestra principal ja és a la pantalla (createWindow).
 let windowShown = Promise.resolve();
+// Els avisos vius: sense una referència, el recol·lector se'ls emporta i el
+// clic ja no arriba.
+const liveNotes = new Set();
+// Sense AppUserModelId, Windows no lliga els avisos a l'app: surten com
+// «electron.app.Gregal», no es poden configurar a Configuració → Notificacions
+// i, a la portable, de vegades ni surten. El mateix appId que l'instal·lador.
+if (process.platform === "win32") {
+    try { app.setAppUserModelId(require("./package.json").build?.appId || "xyz.solanes.gregal"); } catch (e) { /* res */ }
+}
 // Per què es mostra error.html: 'start' (no ha arrencat), 'stopped' (s'ha
 // aturat amb l'app oberta) o 'remote' (GREGAL_URL no respon).
 let failureReason = 'start';
@@ -623,12 +632,28 @@ function wireIPC(getWin = () => mainWin) {
         if (!trusted(event) || !values || typeof values !== 'object') return false;
         const { title, body } = values;
         if (typeof title !== 'string' || typeof body !== 'string' || title.length > 256 || body.length > 4096) return false;
+        // Què ha d'obrir en tocar-la ("session:<id>", "novetat:<id>"): opac
+        // per al procés principal, que només el torna a la pàgina.
+        const open = typeof values.open === 'string' && /^[a-z]+:[\w.:-]{1,200}$/i.test(values.open) ? values.open : '';
         const win = getWin();
         // Només molestem si la finestra no té el focus: dins de l'app ja
         // es veu el que passa.
         if (win && win.isFocused()) return false;
         if (!Notification.isSupported()) return false;
-        new Notification({ title: title || "Gregal", body: body || "" }).show();
+        const note = new Notification({ title: title || PRODUCT, body: body || "" });
+        // Tocar l'avís porta a la finestra i al fil d'on ve. Abans no feia
+        // res: la notificació deia «Tasca completada» i prou.
+        liveNotes.add(note);
+        const forget = () => liveNotes.delete(note);
+        note.on("click", () => {
+            forget();
+            focusMain();
+            const target = mainWin && !mainWin.isDestroyed() ? mainWin.webContents : event.sender;
+            if (open && target && !target.isDestroyed()) target.send("gregal:notification-open", open);
+        });
+        note.on("close", forget);
+        note.on("failed", forget);
+        note.show();
         return true;
     });
     const updateAction = (name, action) => ipcMain.handle(name, event => trusted(event) ? action() : null);
