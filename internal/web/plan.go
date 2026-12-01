@@ -578,6 +578,18 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 					what = strings.TrimSpace("publish public " + where)
 				}
 			}
+			// Obrir un túnel posa un servei a internet: és decisió de la
+			// persona, també amb poders de servidor (abans passava sol). Tancar-lo
+			// o consultar-lo, no.
+			if name == "tunnel" && decision != "deny" {
+				switch tunnelAction(argsJSON) {
+				case "start":
+					decision, reason, kind = "ask", "tunnel: puts a service on the internet", "public"
+					what = strings.TrimSpace("tunnel " + windAskArgsHint(argsJSON))
+				case "stop", "list", "status", "logs":
+					decision, reason = "allow", "tunnel: closing or checking"
+				}
+			}
 			// Una baixada del mateix servidor que la persona ja ha aprovat fa
 			// poc passa sense tornar a preguntar (windGrantTTL).
 			grantKey := windGrantKey(s.remindOwner(), kind, command)
@@ -819,6 +831,15 @@ func windRisky(cmd, workspace, projectes, home string) (tools.Risk, bool) {
 		}
 	}
 	return r, risky
+}
+
+// tunnelAction: l'acció d'una crida a l'eina tunnel.
+func tunnelAction(argsJSON string) string {
+	var a struct {
+		Action string `json:"action"`
+	}
+	_ = json.Unmarshal([]byte(argsJSON), &a)
+	return strings.ToLower(strings.TrimSpace(a.Action))
 }
 
 // windProjectesPolicy: si l'eina escriu dins la carpeta de projectes dels vents
