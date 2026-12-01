@@ -1687,6 +1687,19 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
  // Error de connexió del proveïdor traduït a humà (mateixa taula que Go i l'app).
  root.gregalFriendlyRunError=function(raw){const e=(raw||'').trim();if(!e)return e;const l=e.toLowerCase();const m=e.match(/lookup ([a-z0-9.-]+)/i);const host=m?m[1]:'';if(l.includes('no such host')||l.includes('dns'))return host?t('No s’ha pogut arribar al proveïdor: el dispositiu no resol l’adreça '+host+'. Comprova que hi ha internet i torna-ho a provar.','Could not reach the provider: the device cannot resolve '+host+'. Check the connection and try again.'):t('No s’ha pogut arribar al proveïdor: no es resol la seva adreça. Comprova que hi ha internet i torna-ho a provar.','Could not reach the provider: its address cannot be resolved. Check the connection and try again.');if(l.includes('connection refused'))return t('No s’ha pogut arribar al proveïdor (connexió refusada). Pot ser un tall puntual: torna-ho a provar més tard.','Could not reach the provider (connection refused). Might be a transient outage: try again later.');if(l.includes('context deadline exceeded')||l.includes('timeout'))return t('El proveïdor ha trigat massa a respondre. Torna-ho a provar: si continua així, pot estar saturat.','The provider took too long to respond. Try again: if it persists it may be overloaded.');if(l.includes('certificate')||l.includes('x509'))return t('El proveïdor presenta un certificat que no es confia. Comprova la data/hora del dispositiu.','The provider certificate is not trusted. Check the device date/time.');if(l.includes('401')||l.includes('unauthorized'))return t('El proveïdor ha rebutjat la clau (401). Revisa la clau API a la configuració.','The provider rejected the key (401). Check the API key in settings.');if(l.includes('429')||l.includes('too many requests'))return t('El proveïdor ha limitat les peticions (429). Espera una mica i torna-ho a provar.','The provider is rate limiting (429). Wait a bit and try again.');if(l.includes('no route to host')||l.includes('network is unreachable'))return t('No hi ha ruta cap al servidor. Comprova que hi ha internet i torna-ho a provar.','No route to the server. Check the connection and try again.');if(l==='eof'||l.endsWith('eof'))return t('La connexió amb el proveïdor s’ha tallat a mig camí. Torna-ho a provar.','The connection to the provider was cut midway. Try again.');return e;};
  root.loadWindsPage=load;
+ // La pestanya de la vora de l'escriptori (winds-dock.js): la cara obre el vent (o el fil que t'ha escrit) i el «+» un fil nou amb ell, amb el camp a punt.
+ root.gregalWindWorkspace.openFromDock=async(id,fresh)=>{
+  // Si la pàgina dels vents no era a la vista, la seva càrrega acaba abans d'obrir res (si no, la trepitjaria).
+  const away=root.gregal?.viewActual?.()!=='vents';
+  if(away)root.gregal?.setView?.('vents');
+  if(away||!state.winds.some(w=>w.id===id))await load();
+  const w=state.winds.find(x=>x.id===id);if(!w)return false;
+  if(fresh){const thread=await call('/api/winds/sessions','POST',{wind:w.id});root.gregalWinds.seen?.(w.id);showWindThread(w,thread.name,[]);}
+  // Amb novetats, com el toast: el xat del vent amb la novetat a la vista, i queda llegida.
+  else if(root.gregalWinds.hasNews?.(w.id)){const list=(await call('/api/winds/novetats?des_de=0')).novetats||[];const n=list.filter(x=>x.wind===w.id&&!x.read).pop();await openActivity({wind:w.id,kind:n?'news':'',ref:n?.id},'chat');}
+  else await openFromHome(w);
+  input?.focus();return true;
+ };
  document.addEventListener('gregal:idioma',()=>{if(mounted){state.draft=input?.value??state.draft;render();}});
  document.addEventListener('gregal:state',()=>{page?.querySelectorAll('.vw-model').forEach(paintModel);});
 })(window);
