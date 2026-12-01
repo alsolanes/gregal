@@ -122,7 +122,7 @@ test('project conversation creation passes its own folder and returns to chat', 
   await convs.newProjectConversation('C:/other-project');
   assert.deepEqual(folders,['C:/other-project']);
   assert.deepEqual(calls.views,['agent']);
-  assert.ok(convs.expandedProjects.has('C:/other-project'));
+  assert.ok(convs.projectExpanded('C:/other-project'));
 });
 
 
@@ -164,8 +164,8 @@ test('clicking a project expands its conversations underneath and collapses them
 test('the expanded current project keeps its conversations only underneath', async () => {
   const { convs, document } = await loadConvs();
   convs.items = [{ name: 'one', workspace: 'C:/project', title: 'First task', msgs: 2 }];
+  // És el projecte d'ara (state.cwd): surt desplegat sense que ningú el toqui.
   convs.projects = [{ name: 'project', path: 'C:/project' }];
-  convs.expandedProjects.add('C:/project');
   const projects = { innerHTML: '', insertAdjacentHTML() {}, querySelectorAll() { return []; } };
   const conversations = { innerHTML: '', querySelectorAll() { return []; } };
   document.getElementById = id => id === 'convs' ? conversations : id === 'projectList' ? projects : null;

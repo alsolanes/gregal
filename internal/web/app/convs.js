@@ -42,16 +42,118 @@ function grup(at) {
   return { ordre: 4, nom: gregalT('conv.group.older') || 'Older' };
 }
 
-// xipProjecte diu de quin projecte és la conversa quan no és el d'ara:
-// la mateixa llista barreja feina de repositoris diferents i, sense això,
-// obrir-ne una canviava el workspace sense que se sabés cap a on.
-function xipProjecte(c) {
+const normPath = p => String(p || '').replace(/[\\/]+$/, '').toLowerCase();
+const baseName = p => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || String(p || '');
+const worktreeRe = /^(.*)[\\/]\.gregal[\\/]worktrees[\\/]([A-Za-z0-9._-]+)(?:[\\/].*)?$/;
+
+// worktreeOf diu el repo i el nom d'un worktree de Gregal a partir de la
+// ruta (com tools.WorktreeRepoOf), o null si no n'és cap.
+export function worktreeOf(path) {
+  const m = worktreeRe.exec(String(path || '').replace(/[\\/]+$/, ''));
+  return m && m[1] ? { repo: m[1], name: m[2] } : null;
+}
+
+// projectOf diu a quin projecte va una conversa a la barra lateral. Mana el
+// servidor (`project_dir`, buit si no és de cap); amb un servidor antic que
+// no el porta, el projecte és la carpeta (o el repo, si és un worktree).
+export function projectOf(c) {
+  if (!c || typeof c !== 'object') return '';
+  if (typeof c.project_dir === 'string') return c.project_dir;
+  const ws = String(c.workspace || c.path || '');
+  return worktreeOf(ws)?.repo || ws;
+}
+
+// xipProjecte marca una conversa que viu en un lloc que no és el seu
+// projecte (una filla d'un altre repo sota la seva mare) o que treballa en
+// un worktree: obrir-la canvia de carpeta i s'ha de saber cap a on.
+function xipProjecte(c, place) {
   const ws = c.workspace || '';
   if (!ws) return '';
-  const nom = ws.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || ws;
-  const actual = (window.gregalCwd || '').replace(/[\\/]+$/, '');
-  if (actual && actual.toLowerCase() === ws.replace(/[\\/]+$/, '').toLowerCase()) return '';
-  return '<span class="conv-p" title="' + esc(ws) + '">' + esc(nom) + '</span>';
+  const wt = worktreeOf(ws);
+  // Només la marca: el nom sencer del worktree es menjava el títol de les subsessions.
+  if (wt) return '<span class="conv-wt" title="' + esc('⎇ ' + wt.name + ' · ' + ws) + '" aria-label="' + esc('⎇ ' + wt.name) + '">' +
+    '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3v7m0 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6-5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 0c0 3-6 2-6 5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>';
+  const proj = projectOf(c);
+  if (!proj || normPath(proj) === normPath(place)) return '';
+  return '<span class="conv-p" title="' + esc(ws) + '">' + esc(baseName(proj)) + '</span>';
+}
+
+// sidebarTree reparteix les converses de la barra lateral perquè cada una
+// surti en un sol lloc: les d'un projecte sota el projecte, les altres a la
+// llista general (les fixades a part) i les filles sota la seva mare, a
+// qualsevol nivell. Una filla la mare de la qual no hi és (esborrada, o que
+// la cerca no troba) es queda al seu lloc com una més. L'ordre d'entrada
+// (el del servidor, recents primer) es manté a cada nivell.
+//
+// Torna { projects: Map<clau, {path, nodes}>, pinned, general, missing },
+// on cada node és {c, children}. Els projectes surten en ordre de la seva
+// conversa més recent.
+export function sidebarTree(items, { filter = '' } = {}) {
+  const list = (Array.isArray(items) ? items : []).filter(c => c && typeof c === 'object' && c.name);
+  const shown = filter ? list.filter(c => matchesConversation(c, filter)) : list;
+  const missing = shown.filter(c => c.missing);
+  const byName = new Map();
+  shown.forEach(c => { if (!c.missing && !byName.has(c.name)) byName.set(c.name, { c, children: [] }); });
+  const parentOf = c => (c.parent && c.parent !== c.name && byName.has(c.parent) ? c.parent : '');
+  // Dues converses que es diuen mare l'una de l'altra (dades fetes a mà, o
+  // un fitxer copiat) no poden desaparèixer: les del cicle van a dalt.
+  const inCycle = c => {
+    const seen = new Set();
+    for (let p = parentOf(c); p && !seen.has(p); p = parentOf(byName.get(p).c)) {
+      if (p === c.name) return true;
+      seen.add(p);
+    }
+    return false;
+  };
+  const roots = [];
+  for (const node of byName.values()) {
+    const p = parentOf(node.c);
+    if (p && !inCycle(node.c)) byName.get(p).children.push(node);
+    else roots.push(node);
+  }
+  const projects = new Map(), pinned = [], general = [];
+  for (const node of roots) {
+    const dir = projectOf(node.c);
+    if (dir) {
+      const key = normPath(dir);
+      if (!projects.has(key)) projects.set(key, { path: dir, nodes: [] });
+      projects.get(key).nodes.push(node);
+    } else if (node.c.pinned) pinned.push(node);
+    else general.push(node);
+  }
+  return { projects, pinned, general, missing };
+}
+
+// treeNames llista els noms d'un arbre (mare i subsessions, a tots els nivells).
+export function treeNames(nodes, out = []) {
+  for (const n of nodes || []) { out.push(n.c.name); treeNames(n.children, out); }
+  return out;
+}
+
+// ancestorsOf torna la cadena de mares d'una conversa (de dalt a baix), per
+// desplegar el que cal quan s'obre des d'un altre lloc.
+export function ancestorsOf(items, name) {
+  const byName = new Map((items || []).filter(c => c && c.name).map(c => [c.name, c]));
+  const out = [];
+  const seen = new Set([name]);
+  for (let p = byName.get(name)?.parent; p && byName.has(p) && !seen.has(p); p = byName.get(p).parent) {
+    out.unshift(p);
+    seen.add(p);
+  }
+  return out;
+}
+
+// Desplegats de la barra lateral (projectes i grups de subsessions), recordats
+// entre obertures. Les claus són la ruta normalitzada o el nom de conversa.
+const openKey = 'gregal_sidebar_open';
+function loadOpen() {
+  try {
+    const v = JSON.parse(localStorage.getItem(openKey) || '{}');
+    return { p: v && typeof v.p === 'object' && v.p ? v.p : {}, c: v && typeof v.c === 'object' && v.c ? v.c : {} };
+  } catch (e) { return { p: {}, c: {} }; }
+}
+function saveOpen(state) {
+  try { localStorage.setItem(openKey, JSON.stringify(state)); } catch (e) {}
 }
 
 function titolVisible(c) {
@@ -70,7 +172,7 @@ export function matchesConversation(c, query) {
   const q = String(query == null ? '' : query).trim().toLowerCase();
   if (!q) return true;
   if (!c || typeof c !== 'object') return false;
-  return [c.title, c.name, c.project, c.workspace]
+  return [c.title, c.name, c.project, c.project_dir, c.workspace]
     .some(value => typeof value === 'string' && value.toLowerCase().includes(q));
 }
 // Com es pinta una conversa desada perquè es llegeixi com en directe: un sol
@@ -109,11 +211,14 @@ export const convs = {
   _liveSignature: '',
   _liveReceived: false,
   _activeName: '',
-  expandedProjects: new Set(),
-  collapsedProjects: new Set(),
+  _open: null,
   setActiveName(name) {
+    const changed = (name || '') !== this._activeName;
     this._activeName = name || '';
     this.items.forEach(c => { c.current = !!this._activeName && c.name === this._activeName; });
+    // Oberta des d'un altre lloc (la pestanya, la paleta): es despleguen el
+    // projecte i les mares perquè es vegi on és.
+    if (changed && this._activeName) this.reveal(this._activeName);
     this.draw();
   },
   setActiveBySession(sessionId, liveList) {
@@ -168,24 +273,58 @@ export const convs = {
     const signature = this._liveSessions.map(s => s.id + ':' + (s.conversation || '') + ':' + (s.busy ? 1 : 0) + ':' + (window.gregalPendingInteractions?.has(s.id) ? 1 : 0)).join('|');
     if (first || signature !== this._liveSignature) { this._liveSignature = signature; this.draw(); }
   },
-  // Un projecte desplegat recorda l'estat entre redibuixos (canvi d'idioma,
-  // recàrrega de la llista, un torn que acaba...). La ruta es compara
-  // normalitzada perquè la mateixa carpeta pot arribar amb o sense barra final.
+  // Els desplegats es recorden entre obertures (localStorage) i entre
+  // redibuixos (canvi d'idioma, recàrrega de la llista, un torn que acaba...).
+  openState() {
+    if (!this._open) this._open = loadOpen();
+    return this._open;
+  },
+  // currentProject és el projecte de la carpeta d'ara: el que diu el
+  // servidor per a aquesta carpeta i, si no la llista, el repo del worktree
+  // o la carpeta mateixa.
+  currentProject() {
+    const cwd = G().state?.cwd || window.gregalCwd || '';
+    if (!cwd) return '';
+    const entry = this.projects.find(p => p && normPath(p.path) === normPath(cwd));
+    return entry ? projectOf(entry) : projectOf({ workspace: cwd });
+  },
+  // Un projecte que no s'ha tocat mai surt desplegat si és el d'ara, i
+  // plegat si no. La ruta es compara normalitzada perquè la mateixa carpeta
+  // pot arribar amb o sense barra final.
   projectExpanded(path) {
-    const norm = p => String(p || '').replace(/[\\/]+$/, '').toLowerCase();
-    const key = norm(path);
-    const has = set => { for (const p of set) if (norm(p) === key) return true; return false; };
-    return has(this.expandedProjects) && !has(this.collapsedProjects);
+    const key = normPath(path);
+    const st = this.openState().p;
+    if (Object.prototype.hasOwnProperty.call(st, key)) return !!st[key];
+    return !!key && key === normPath(this.currentProject());
   },
   toggleProject(path) {
-    const open = this.projectExpanded(path);
-    const norm = p => String(p || '').replace(/[\\/]+$/, '').toLowerCase();
-    const key = norm(path);
-    for (const set of [this.expandedProjects, this.collapsedProjects]) {
-      for (const p of [...set]) if (norm(p) === key) set.delete(p);
-    }
-    (open ? this.collapsedProjects : this.expandedProjects).add(path);
+    const st = this.openState();
+    st.p[normPath(path)] = !this.projectExpanded(path);
+    saveOpen(st);
     this.draw();
+  },
+  // Les subsessions surten desplegades fins que algú plega la mare: només
+  // es desa el que s'ha plegat.
+  groupExpanded(name) {
+    return !Object.prototype.hasOwnProperty.call(this.openState().c, name);
+  },
+  toggleGroup(name) {
+    const st = this.openState();
+    if (this.groupExpanded(name)) st.c[name] = 0; else delete st.c[name];
+    saveOpen(st);
+    this.draw();
+  },
+  reveal(name) {
+    const c = this.items.find(x => x.name === name);
+    if (!c) return;
+    const st = this.openState();
+    const chain = ancestorsOf(this.items, name);
+    let touched = false;
+    chain.forEach(n => { if (Object.prototype.hasOwnProperty.call(st.c, n)) { delete st.c[n]; touched = true; } });
+    const top = chain.length ? this.items.find(x => x.name === chain[0]) : c;
+    const dir = projectOf(top);
+    if (dir && !this.projectExpanded(dir)) { st.p[normPath(dir)] = true; touched = true; }
+    if (touched) saveOpen(st);
   },
   forgetSession(id) {
     const map = resumedSessions();
@@ -206,44 +345,16 @@ export const convs = {
       return;
     }
     const q = this.filtre;
-    const llista = q ? this.items.filter(c => matchesConversation(c, q)) : this.items;
-    if (!llista.length) {
-      box.innerHTML = '<div class="conv-empty">' +
-        esc(q ? (gregalT('conv.empty.search') || 'No conversations match.') : (gregalT('conv.empty.none') || 'No conversations yet.')) + '</div>';
-      this.drawProjects(new Map());
-      return;
-    }
-    // Projects have their own section; general conversations stay grouped by date.
-    const pins = llista.filter(c => c.pinned && !c.workspace);
-    const projectes = new Map();
-    const recents = [];
-    // Converses d'una carpeta que ja no existeix: no es poden obrir, així que
-    // van a un sol grup apartat amb l'opció d'esborrar-les.
-    const missing = llista.filter(c => c.missing);
-    // Calma: una sola llista per dies amb les converses generals i les del
-    // projecte actual plegat (o totes les que troba la cerca); en desplegar
-    // un projecte, les seves converses passen a viure sota seu.
-    const normPath = path => String(path || '').replace(/[\\/]+$/, '').toLowerCase();
-    const cwd = G().state?.cwd || window.gregalCwd || '';
-    const cwdN = normPath(cwd);
-    const inCurrent = c => !!c.workspace && normPath(c.workspace) === cwdN;
-    // Amb el projecte actual desplegat, les seves converses viuen sota el
-    // projecte i no es repeteixen a la llista per dates.
-    const currentOpen = this.projectExpanded(cwd);
-    llista.filter(c => (!c.pinned || c.workspace) && !c.missing).forEach(c => {
-      const ws = c.workspace || '';
-      if (!ws || !inCurrent(c) || !currentOpen) recents.push(c);
-      if (!ws) return;
-      // La ruta completa és la clau: dos repositoris poden acabar amb el
-      // mateix nom de carpeta (C:\\a\\app i C:\\b\\app).
-      if (!projectes.has(ws)) projectes.set(ws, []);
-      projectes.get(ws).push(c);
-    });
+    // Cada conversa en un sol lloc: projectes a dalt (amb les subsessions
+    // niuades a sota de la mare), la resta a la llista general per dates, i
+    // les de carpetes que ja no existeixen apartades amb l'opció d'esborrar-les.
+    const tree = sidebarTree(this.items, { filter: q });
     const msgsWord = gregalT('conv.messages') || 'messages';
     const delTitle = gregalT('conv.delete.title') || 'Delete this conversation';
     const delAria = gregalT('conv.delete.aria') || 'Delete';
     const pinLabel = gregalT('conv.pin') || 'Pin', unpinLabel = gregalT('conv.unpin') || 'Unpin';
     const expLabel = gregalT('conv.export') || 'Export or share';
+    const subLabel = gregalT('conv.subsessions') || 'Subsessions';
     const liveById = new Map(this._liveSessions.map(s => [s.id, s]));
     // Una conversa pot estar oberta en una sessió viva que no és la que
     // recordem (una pestanya nova, el mòbil): també la busquem pel nom.
@@ -252,7 +363,7 @@ export const convs = {
       if (s && s.conversation && (!liveByConversation.has(s.conversation) || s.busy)) liveByConversation.set(s.conversation, s);
     });
     const resumed = resumedSessions();
-    const fila = (c, inProject = false) => {
+    const liveState = c => {
       const sessionId = c.live_session || resumed[c.name] || (c.current ? window.gregalSession : '');
       // Una sessió que ara té oberta una altra conversa no és d'aquesta: totes
       // les represes a «default» n'heretaven el «Treballant» (F5).
@@ -263,23 +374,57 @@ export const convs = {
       // hi és (acabada, tancada, servidor reiniciat) no està treballant.
       const busy = live ? !!live.busy : (this._liveReceived ? false : !!c.live_busy);
       const pending = !!(sessionId && window.gregalPendingInteractions?.has(sessionId));
+      return { busy, pending };
+    };
+    // Una fila plegada (mare o projecte) no diu «Treballant»: només un punt
+    // discret, perquè no es perdi de vista la feina que hi ha a dins.
+    const byName = new Map(this.items.map(c => [c.name, c]));
+    const innerDot = names => {
+      const states = names.map(n => byName.get(n)).filter(Boolean).map(liveState);
+      const pending = states.some(s => s.pending), busy = states.some(s => s.busy);
+      if (!pending && !busy) return '';
+      const label = pending ? (gregalT('conv.inner.waiting') || 'A conversation inside needs input') : (gregalT('conv.inner.busy') || 'A conversation inside is working');
+      return '<span class="conv-inner-dot' + (pending ? ' waiting' : '') + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"></span>';
+    };
+    this._innerDot = innerDot;
+    const fila = (c, place, { depth = 0, kids = 0, open = false, inner = '' } = {}) => {
+      // kids compta totes les subsessions (també les filles de les filles).
+      const { busy, pending } = liveState(c);
       const status = pending ? '<span class="conv-live-state waiting">' + esc(gregalT('sessions.needsInputLabel') || 'Needs input') + '</span>'
         : busy ? '<span class="conv-live-state busy">' + esc(gregalT('sessions.workingLabel') || 'Working') + '</span>' : '';
       const isCurrent = this._activeName ? c.name === this._activeName : !!c.current;
-      return '<div class="conv' + (isCurrent ? ' current' : '') + '" data-name="' + esc(c.name) + '" title="' +
+      const twist = kids ? '<button class="conv-twist" aria-expanded="' + open + '" title="' + esc(subLabel + ' · ' + kids) + '" aria-label="' + esc(subLabel + ' · ' + titolVisible(c)) + '">' +
+        '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '';
+      return '<div class="conv' + (isCurrent ? ' current' : '') + (kids ? ' has-kids' : '') + (depth ? ' sub' : '') + '" data-name="' + esc(c.name) + '" title="' +
       esc(titolVisible(c) + ' · ' + c.msgs + ' ' + msgsWord + (c.when ? ' · ' + c.when : '')) + '">' +
-      '<span class="conv-t">' + esc(titolVisible(c)) + '</span>' + status + (inProject ? '' : xipProjecte(c)) +
+      '<span class="conv-t">' + esc(titolVisible(c)) + '</span>' + twist + status + (kids && !open ? inner + '<span class="conv-kids">' + kids + '</span>' : '') + xipProjecte(c, place) +
       '<button class="conv-pin' + (c.pinned ? ' pinned' : '') + '" title="' + esc(c.pinned ? unpinLabel : pinLabel) + '" aria-label="' + esc(c.pinned ? unpinLabel : pinLabel) + '">★</button>' +
       '<button class="conv-exp" title="' + esc(expLabel) + '" aria-label="' + esc(expLabel) + '" aria-haspopup="menu">⤓</button>' +
       '<button class="conv-x" title="' + esc(delTitle) + '" aria-label="' + esc(delAria) + '">×</button></div>';
     };
+    // Una mare i les seves subsessions, niuades i plegables. Amb la cerca
+    // tot surt desplegat perquè es vegi el que troba.
+    const node = (n, place, depth = 0) => {
+      const names = treeNames(n.children);
+      const kids = names.length;
+      const open = kids > 0 && (!!q || this.groupExpanded(n.c.name));
+      let html = fila(n.c, place, { depth, kids, open, inner: open ? '' : innerDot(names) });
+      if (open) html += '<div class="conv-children" role="group">' + n.children.map(k => node(k, place, depth + 1)).join('') + '</div>';
+      return html;
+    };
+    this.drawProjects(tree.projects, node, tree.missing);
     let html = '';
-    if (pins.length) html += '<div class="conv-grup">' + esc(gregalT('conv.pinned') || 'Pinned') + '</div>' + pins.map(fila).join('');
-    this.drawProjects(projectes, fila, missing);
-    if (recents.length) {
+    if (tree.pinned.length) html += '<div class="conv-grup">' + esc(gregalT('conv.pinned') || 'Pinned') + '</div>' + tree.pinned.map(n => node(n, '')).join('');
+    if (tree.general.length) {
       const grups = new Map();
-      recents.forEach(c => { const g = grup(c.at); if (!grups.has(g.nom)) grups.set(g.nom, []); grups.get(g.nom).push(c); });
-      for (const [nom, files] of grups) html += '<div class="conv-grup">' + esc(nom) + '</div>' + files.map(c => fila(c, inCurrent(c))).join('');
+      tree.general.forEach(n => { const g = grup(n.c.at); if (!grups.has(g.nom)) grups.set(g.nom, []); grups.get(g.nom).push(n); });
+      for (const [nom, nodes] of grups) html += '<div class="conv-grup">' + esc(nom) + '</div>' + nodes.map(n => node(n, '')).join('');
+    }
+    if (!html) {
+      const empty = q ? (gregalT('conv.empty.search') || 'No conversations match.')
+        : this.items.length ? (gregalT('conv.empty.general') || 'Conversations outside any project show up here.')
+          : (gregalT('conv.empty.none') || 'No conversations yet.');
+      html = '<div class="conv-empty">' + esc(empty) + '</div>';
     }
     box.innerHTML = html;
     [...box.querySelectorAll('.conv-more'), ...($('projectList')?.querySelectorAll('.conv-more') || [])].forEach(el => {
@@ -292,6 +437,7 @@ export const convs = {
     });
     [...box.querySelectorAll('.conv'), ...($('projectList')?.querySelectorAll('.conv') || [])].forEach(el => {
       el.onclick = e => {
+        if (e.target.closest('.conv-twist')) { e.stopPropagation(); this.toggleGroup(el.dataset.name); return; }
         if (e.target.classList.contains('conv-x')) { this.esborra(el.dataset.name); return; }
         if (e.target.classList.contains('conv-exp')) { window.gregalExport?.openMenu(e.target, el.dataset.name); return; }
         if (e.target.classList.contains('conv-pin')) { this.fixa(el.dataset.name, !e.target.classList.contains('pinned')); return; }
@@ -301,48 +447,66 @@ export const convs = {
   },
   // Una carpeta amb moltes converses en mostra les més recents: la resta,
   // a un clic. Sense això, un projecte amb 40 sessions omple tota la barra.
+  // El límit compta converses de primer nivell: les subsessions van amb la mare.
   allRows: new Set(),
-  projectRows(path, files, row) {
+  projectRows(path, nodes, node) {
     const limit = 6;
-    const all = this.allRows.has(path) || files.length <= limit + 1;
-    const shown = all ? files : files.slice(0, limit);
-    let html = shown.map(c => row(c, true)).join('');
-    if (files.length > limit + 1) {
+    const all = this.allRows.has(path) || nodes.length <= limit + 1;
+    const shown = all ? nodes : nodes.slice(0, limit);
+    let html = shown.map(n => node(n, path)).join('');
+    if (nodes.length > limit + 1) {
       const label = all ? (gregalT('conv.less') || 'Show fewer')
-        : (gregalT('conv.more') || 'Show {n} more').replace('{n}', files.length - limit);
+        : (gregalT('conv.more') || 'Show {n} more').replace('{n}', nodes.length - limit);
       html += '<button class="conv-more" data-project-more="' + esc(path) + '">' + esc(label) + '</button>';
     }
     return html;
   },
-  drawProjects(grouped, row = () => '', missing = []) {
+  drawProjects(grouped = new Map(), node = () => '', missing = []) {
     const box = $('projectList');
     if (!box) return;
-    // Carpetes registrades que ja no existeixen: van amb les converses perdudes.
-    const goneFolders = this.projects.filter(p => p.missing && !grouped.has(p.path));
-    const projects = new Map(this.projects.filter(p => !p.missing || grouped.has(p.path)).map(p => [p.path, p]));
-    for (const path of grouped.keys()) if (!projects.has(path)) projects.set(path, {path});
-    const cwd = G().state?.cwd || window.gregalCwd || '';
-    const norm = path => path.replace(/[\\/]+$/, '').toLowerCase();
+    // Els projectes amb converses, en ordre de la més recent, i després les
+    // carpetes registrades que encara no en tenen. Una carpeta que no és cap
+    // projecte (la d'usuari) o un worktree (va amb el seu repo) no hi surt sola.
+    const projects = new Map();
+    for (const [key, g] of grouped) projects.set(key, { path: g.path, nodes: g.nodes });
+    const goneFolders = [];
+    for (const p of this.projects) {
+      if (!p || !p.path) continue;
+      const dir = projectOf(p);
+      if (!dir) continue;
+      const key = normPath(dir);
+      if (p.missing) { if (!projects.has(key) && normPath(p.path) === key) goneFolders.push(p); continue; }
+      if (!projects.has(key)) projects.set(key, { path: dir, nodes: [] });
+      if (normPath(p.path) === key && p.name) projects.get(key).name = p.name;
+    }
+    const cur = normPath(this.currentProject());
+    // El projecte d'ara surt obert la primera vegada i es queda així: canviar
+    // a una conversa d'un altre projecte no ha de plegar el d'abans.
+    const st = this.openState();
+    if (cur && !Object.prototype.hasOwnProperty.call(st.p, cur)) { st.p[cur] = true; saveOpen(st); }
+    const nameOf = p => p.name || baseName(p.path);
     const sameName = new Map();
-    for (const p of projects.values()) { const n = (p.name || p.path.replace(/[\\/]+$/, '').split(/[\\/]/).pop()).toLowerCase(); sameName.set(n, (sameName.get(n) || 0) + 1); }
+    for (const p of projects.values()) { const n = nameOf(p).toLowerCase(); sameName.set(n, (sameName.get(n) || 0) + 1); }
     // Carpetes temporals (sandboxes, proves): fora de la llista si no són
     // la carpeta actual; la cerca les continua trobant.
     const temp = path => /[\\/]AppData[\\/]Local[\\/]Temp[\\/]|^\/tmp\//i.test(path);
-    let visible = [...projects.values()].filter(p => this.filtre ? (matchesConversation({workspace:p.path, title:p.name}, this.filtre) || grouped.has(p.path)) : (!temp(p.path) || norm(cwd) === norm(p.path)));
-    // Com un selector: només el projecte actual; els altres, a un clic.
-    visible.sort((a, b) => (norm(b.path) === norm(cwd)) - (norm(a.path) === norm(cwd)));
-    const limit = 1, hidden = this.filtre || this.allRows.has(':projects') ? 0 : Math.max(0, visible.length - limit);
+    let visible = [...projects.entries()].filter(([key, p]) => this.filtre
+      ? (p.nodes.length > 0 || matchesConversation({ workspace: p.path, title: p.name }, this.filtre))
+      : (!temp(p.path) || key === cur));
+    // El projecte d'ara primer; els altres, per activitat recent.
+    visible.sort((a, b) => (b[0] === cur) - (a[0] === cur));
+    const limit = 5, hidden = this.filtre || this.allRows.has(':projects') ? 0 : Math.max(0, visible.length - limit);
     const total = visible.length;
     if (hidden) visible = visible.slice(0, limit);
-    box.innerHTML = visible.map(p => {
-      const name = p.name || p.path.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+    box.innerHTML = visible.map(([key, p]) => {
+      const name = nameOf(p);
       // Dues carpetes amb el mateix nom (tres «ws»): la carpeta de sobre les distingeix.
       const parent = sameName.get(name.toLowerCase()) > 1 ? p.path.replace(/[\\/]+$/, '').split(/[\\/]/).slice(-2, -1)[0] || '' : '';
-      const expanded = this.projectExpanded(p.path);
-      const files = grouped.get(p.path) || [];
-      const rows = expanded ? '<div class="project-conversations"><div class="project-folder" title="'+esc(gregalT('shell.projectFolder'))+'">'+esc(p.path)+'</div>' +
-        (files.length ? this.projectRows(p.path, files, row) : '<div class="conv-empty">'+esc(gregalT('conv.empty.none') || 'No conversations yet.')+'</div>') + '</div>' : '';
-      return '<section class="sidebar-project' + (norm(cwd) === norm(p.path) ? ' selected' : '') + '"><div class="sidebar-project-row"><button class="project-open" data-path="'+esc(p.path)+'" aria-expanded="'+expanded+'" title="'+esc(p.path)+'"><span class="project-chevron" aria-hidden="true">'+(expanded?'⌄':'›')+'</span><svg class="project-folder-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.75 4.5a1 1 0 0 1 1-1h3.1l1.45 1.55h5.95a1 1 0 0 1 1 1v5.45a1 1 0 0 1-1 1h-10.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span>'+esc(name)+'</span>'+(parent?'<span class="project-parent">'+esc(parent)+'</span>':'')+'</button><button class="project-new" data-path="'+esc(p.path)+'" title="'+esc(gregalT('shell.newProjectChat'))+'" aria-label="'+esc(gregalT('shell.newProjectChat')+' · '+name)+'">＋</button></div>' +
+      const expanded = (!!this.filtre && p.nodes.length > 0) || this.projectExpanded(p.path);
+      const rows = expanded ? '<div class="project-conversations" role="group"><div class="project-folder" title="'+esc(gregalT('shell.projectFolder'))+'">'+esc(p.path)+'</div>' +
+        (p.nodes.length ? this.projectRows(p.path, p.nodes, node) : '<div class="conv-empty">'+esc(gregalT('conv.empty.none') || 'No conversations yet.')+'</div>') + '</div>' : '';
+      const count = !expanded && p.nodes.length ? (this._innerDot?.(treeNames(p.nodes)) || '') + '<span class="project-count">' + treeNames(p.nodes).length + '</span>' : '';
+      return '<section class="sidebar-project' + (key === cur ? ' selected' : '') + '"><div class="sidebar-project-row"><button class="project-open" data-path="'+esc(p.path)+'" aria-expanded="'+expanded+'" title="'+esc(p.path)+'"><span class="project-chevron" aria-hidden="true">'+(expanded?'⌄':'›')+'</span><svg class="project-folder-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.75 4.5a1 1 0 0 1 1-1h3.1l1.45 1.55h5.95a1 1 0 0 1 1 1v5.45a1 1 0 0 1-1 1h-10.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="project-name">'+esc(name)+'</span>'+(parent?'<span class="project-parent">'+esc(parent)+'</span>':'')+count+'</button><button class="project-new" data-path="'+esc(p.path)+'" title="'+esc(gregalT('shell.newProjectChat'))+'" aria-label="'+esc(gregalT('shell.newProjectChat')+' · '+name)+'">＋</button></div>' +
         rows+'</section>';
     }).join('') || '<div class="conv-empty">'+esc(gregalT('shell.noProjects'))+'</div>';
     if (total > limit && !this.filtre) {
@@ -370,8 +534,9 @@ export const convs = {
   async newProjectConversation(path) {
     try {
       await window.gregalPanels.sessions.open(path);
-      this.expandedProjects.add(path);
-      this.collapsedProjects.delete(path);
+      const st = this.openState();
+      st.p[normPath(path)] = true;
+      saveOpen(st);
       G().setView('agent');
       await this.load();
       $('in')?.focus();
