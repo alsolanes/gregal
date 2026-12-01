@@ -828,7 +828,7 @@ func windProjectesPolicy(pol *agent.Policy, name, argsJSON string) *agent.Policy
 		if strings.Contains(norm(a.Command), norm(pd)+"/") {
 			cp := *pol
 			cp.ProjectDir = pd
-			return &cp
+			return windProjectesAccess(&cp, pd)
 		}
 	}
 	if tp == "" || !filepath.IsAbs(tp) || !agent.InsideProject(pd, tp) {
@@ -836,7 +836,7 @@ func windProjectesPolicy(pol *agent.Policy, name, argsJSON string) *agent.Policy
 	}
 	cp := *pol
 	cp.ProjectDir = pd
-	return &cp
+	return windProjectesAccess(&cp, pd)
 }
 
 // localBrowserAction: l'acció del navegador només toca pàgines locals (la que
