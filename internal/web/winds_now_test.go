@@ -6,16 +6,33 @@ import (
 	"time"
 )
 
-// El prompt del sistema no pot canviar de minut en minut: invalidava la
-// memòria cau del servidor local (eines i instruccions després de l'hora) i
-// cada missatge tornava a processar milers de tokens.
-func TestWindNowBriefIsStableWithinTheDayPart(t *testing.T) {
-	a := windNowAt(time.Date(2026, 11, 17, 11, 45, 0, 0, time.UTC))
-	b := windNowAt(time.Date(2026, 11, 17, 11, 46, 0, 0, time.UTC))
-	if a != b {
-		t.Fatalf("el sistema canvia en un minut:\n%s\n%s", a, b)
+// El prompt del sistema no pot dependre de l'hora: va abans de tot
+// l'historial, i qualsevol canvi hi feia tornar a processar la conversa
+// sencera. La data i l'hora exactes van a l'etiqueta del missatge.
+func TestWindNowBriefHasNoClockAndTagHasDateAndTime(t *testing.T) {
+	if strings.ContainsAny(windNowBrief(), "0123456789") {
+		t.Fatalf("el sistema porta una data o una hora: %q", windNowBrief())
 	}
-	if !strings.Contains(windClockTag(time.Date(2026, 11, 17, 11, 45, 0, 0, time.UTC)), "12:45") {
-		t.Fatal("l'hora exacta ha d'anar a l'etiqueta del missatge")
+	tag := windClockTag(time.Date(2026, 11, 17, 11, 45, 0, 0, time.UTC))
+	for _, want := range []string{"12:45", "17 November 2026", "Tuesday"} {
+		if !strings.Contains(tag, want) {
+			t.Fatalf("l'etiqueta del missatge ha de portar %q: %q", want, tag)
+		}
+	}
+}
+
+// L'idioma va a l'etiqueta de cada missatge i es refà del text: el mateix
+// missatge dona sempre la mateixa etiqueta, i un «ok» massa curt no en porta.
+func TestWindTurnTagCarriesTheReplyLanguage(t *testing.T) {
+	at := time.Date(2026, 11, 17, 11, 45, 0, 0, time.UTC)
+	ca := windTurnTag(at, "Què em recomanes per sopar aquesta nit amb els nens?")
+	if !strings.Contains(ca, "reply in Catalan]") {
+		t.Fatalf("etiqueta sense idioma: %q", ca)
+	}
+	if again := windTurnTag(at, "Què em recomanes per sopar aquesta nit amb els nens?"); again != ca {
+		t.Fatalf("la mateixa entrada ha de donar la mateixa etiqueta:\n%q\n%q", ca, again)
+	}
+	if short := windTurnTag(at, "ok"); strings.Contains(short, "reply in") || !strings.Contains(short, "12:45") {
+		t.Fatalf("un missatge curt porta l'hora i cap idioma: %q", short)
 	}
 }

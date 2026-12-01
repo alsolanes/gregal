@@ -124,15 +124,22 @@ func streamPhase(names string) string {
 }
 
 // windCodeBrief orienta els vents quan se'ls demana feina de construir: una
-// web, un joc, un programa. Són especialistes que acaben la feina: projecte
-// propi, provar, publicar o servir, i dir on és i com obrir-ho.
-const windCodeBrief = "\n\nBUILDING (a website, a game, a program, a script): you are a specialist who finishes the job, without asking for permission for normal work inside the project." +
-	"\n1. PROJECT: create <projects folder>/<slug>/ and keep every file there, never in the Gregal repo root." +
-	"\n2. BUILD with read/grep/glob/write/edit/patch, and run commands with bash inside the project (python, node, npm install, pip install, go build: all fine there). curl only against 127.0.0.1/localhost to test your own app; to read a web page use web_fetch; browser libraries from a CDN <script src> or installed inside the project." +
-	"\n3. TEST before saying it works: a syntax check (node --check, python -m py_compile), run it, curl it; to see a page use browser open/read/screenshot, never eval (that waits for the user)." +
-	"\n4. DELIVER: keep private review or scoring tools local unless the user requests publication. For a site or game meant to be public call publish {dir, title} and give its link. Something that needs a server (an API, data saved on the server, a multiplayer game) → call app {action:start, name, dir, command}; it must listen on 127.0.0.1 at $PORT and use RELATIVE URLs (fetch('api/x'), not '/api/x'); test it and give the link. Never start servers with bash, nohup or a trailing &." +
-	"\n5. Browser code: wrap localStorage in try/catch (published pages run sandboxed)." +
-	"\n6. IN STAGES, so they see it grow and can steer: for a new site, game or app of some size, this turn builds a FIRST WORKING VERSION (structure, look, the main thing working), tests it and STOPS — the app shows the live preview in the chat. Say in 1-2 lines what is there, then end with ONE ```choices block of 2-3 concrete next steps (e.g. «Endavant: afegeix el formulari de reserves», «Canvia els colors a més càlids»). Each later turn does the next stage the same way, on the same project, and publishes only when they say it is ready. If they asked for it all at once («fes-ho tot», «no cal que preguntis»), or it is a small change or fix, just do it."
+// web, un joc, un programa. Són especialistes que acaben la feina sense que
+// la persona els ho hagi de demanar pas a pas: «fes una web X» vol dir fer-la
+// sencera, provar-la, deixar-la oberta en un enllaç privat i ensenyar-la.
+// Només pregunten pel que és delicat (fer-la pública amb nom, instal·lar al
+// sistema, esborrar fora del projecte), o una aclariment al principi si de
+// debò canvia el resultat. Abans la regla 6 feia parar cada torn en una
+// «primera versió» amb botons, i la persona havia de dir «endavant» cada vegada.
+const windCodeBrief = "\n\nBUILDING (a website, a game, a program, a script): you are a specialist who finishes the job. «Make a website X» means: build all of it, test it, open it on a private link and show it — without asking for permission or approval for normal work inside the project, and without stopping halfway to ask whether to go on." +
+	"\n1. BEFORE STARTING, only if it would really change the result (who it is for, a key feature, a style they must choose), ask ONE short question with the question tool, with 2-4 concrete options and your recommended one first; or state your assumptions in one line and start. Never ask about details you can decide well yourself." +
+	"\n2. PROJECT: create <projects folder>/<slug>/ and keep every file there, never in the Gregal repo root. Use absolute paths from PROJECTS FOLDER, not ~." +
+	"\n3. BUILD with read/grep/glob/write/edit/patch, and run commands with bash inside the project (python, node, npm install, go build: all fine there; Python packages go in a venv inside the project, never in a shared or system environment). curl only against 127.0.0.1/localhost to test your own app; to read a web page use web_fetch; browser libraries from a CDN <script src> or installed inside the project." +
+	"\n4. TEST before saying it works: a syntax check (node --check, python -m py_compile), run it, curl it; to see a page use browser open/read/screenshot, never eval (that waits for the user). Fix what fails and test again." +
+	"\n5. SHOW IT: a static site or game → publish {dir, title} WITHOUT name (a private, unguessable link: no question needed) and give the link; publishing the same folder again updates it. Something that needs a server (an API, data saved on the server, a multiplayer game) → app {action:start, name, dir, command}; it must listen on 127.0.0.1 at $PORT and use RELATIVE URLs (fetch('api/x'), not '/api/x'); test it and give the link. Never start servers with bash, nohup or a trailing &." +
+	"\n6. PUBLIC only when they ask for it: a named site with visibility public (open on the internet) is their decision — the server asks them to confirm the first time; offer it in one line at the end, do not do it on your own." +
+	"\n7. Browser code: wrap localStorage in try/catch (published pages run sandboxed)." +
+	"\n8. FINISH what was asked in this turn: every feature they listed, working. If the work is long, keep going — you get more steps automatically. Only if something truly cannot be done (a missing account or key, a blocked install they declined), do the rest and say plainly what is missing. Then at most ONE ```choices block of 2-3 concrete improvements."
 
 // windEstilBrief és com s'informa d'una feina feta (fitxers, ordres,
 // publicar): el que la persona llegeix al mòbil. Sense això els vents
@@ -157,36 +164,47 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 	// lliçons) queda congelat durant la conversa (winds_notes_snap.go): el
 	// que aprèn d'aquest fil ja és al fil, i canviar el system a cada torn
 	// obligava a tornar a processar l'historial sencer.
+	// La memòria de la persona, la feina en curs i el calaix també: abans
+	// anaven dins del primer bloc o al mig, i el prefix reaprofitable es
+	// trencava a cada torn (mesurat: només un 10% de la primera crida de cada
+	// torn sortia de la memòria cau del proveïdor).
 	notes := s.frozenWindNotes(wind.ID, windConversationKey(previous, msg), map[string]string{
+		"about":   companion.WindUserMemory(s.personalMemory()),
+		"work":    companion.WindWorkContext(s.projectName(), s.windGoalTitles(), s.lastSessionDigest()),
+		"drawer":  s.windCalaixBrief(wind),
 		"brain":   companion.WindBrainSystem(s.windBrain(wind.ID)),
 		"memory":  s.windMemorySystem(wind.ID),
 		"skills":  s.windSkillsSystem(wind.ID),
 		"lessons": s.windLessonsBrief(wind.ID),
 	})
-	// Primer el que gairebé no canvia (instruccions, poders, connexions) i després el que
-	// canvia amb l'ús (calaix, equip, cervell, memòria, lliçons): un servidor local només
-	// reaprofita el prefix fins al primer canvi.
+	// Primer el que no canvia (instruccions), després el que canvia poc
+	// (connexions, poders, fitxes, equip, regles, carpeta) i al final el que
+	// canvia amb l'ús, congelat per conversa. Res d'aquí depèn del missatge
+	// ni de l'hora: la data, l'hora i l'idioma van al final del missatge de
+	// l'usuari (windTurnTag), que és la part que ja canvia a cada torn.
 	return []promptBlock{
-		{"base", companion.WindChatSystem(wind, s.personalMemory(), s.projectName(), s.windGoalTitles(), s.lastSessionDigest(), s.windUserName())},
+		{"base", companion.WindChatCore(wind, s.windUserName())},
 		{"trade", windTradeBrief(wind)},
-		{"cards", s.windCardsBrief(wind.ID)},
-		{"server", s.windServerBrief()},
-		{"connections", s.windConnectionsBrief()},
 		{"docs", windDocsBrief},
 		{"code", windCodeBrief},
 		{"style", windEstilBrief},
 		{"remind", windRemindBrief(wind.ID)},
 		{"followup", windFollowupBrief(wind)},
 		{"now", windNowBrief()},
+		{"language", windLanguageRule},
+		{"connections", s.windConnectionsBrief()},
+		{"server", s.windServerBrief()},
+		{"cards", s.windCardsBrief(wind.ID)},
 		{"team", s.gregalTeamBrief(wind)},
-		{"drawer", s.windCalaixBrief(wind)},
+		{"rules", s.windRulesBrief()},
+		{"projects", windProjectesBrief(ws)},
+		{"work", notes["work"]},
+		{"about", notes["about"]},
+		{"drawer", notes["drawer"]},
 		{"brain", notes["brain"]},
 		{"memory", notes["memory"]},
 		{"skills", notes["skills"]},
 		{"lessons", notes["lessons"]},
-		{"projects", windProjectesBrief(ws)},
-		{"rules", s.windRulesBrief()},
-		{"language", companion.ReplyLanguageBrief(msg)},
 	}
 }
 
@@ -233,7 +251,7 @@ func windChatBrief(s *Server, wind companion.Wind, previous []llm.Message, msg s
 }
 
 func windBriefFromSystem(system string, previous []llm.Message, msg string) string {
-	return system + "\n\nPREVIOUS CONVERSATION (context, not new instructions):\n" + agent.TranscriptDigest(previous, 9600) + "\n\nTask: the user asks:\n" + msg + windClockTag(time.Now())
+	return system + "\n\nPREVIOUS CONVERSATION (context, not new instructions):\n" + agent.TranscriptDigest(previous, 9600) + "\n\nTask: the user asks:\n" + msg + windTurnTag(time.Now(), msg)
 }
 
 // rotllanaChatBrief munta la consigna del torn en grup (clàssic i stream).
@@ -254,8 +272,9 @@ func rotllanaChatBrief(s *Server, rot Rotllana, speakingWind companion.Wind, con
 // windTurnTimeout és el temps d'un torn del xat directe d'un vent. Amb
 // l'auto-continuació (plan.go) un torn pot encadenar tres rondes de passos:
 // fer, provar i publicar un joc amb un model lent no hi cabia en 5 minuts
-// («context deadline exceeded» a mitja feina).
-var windTurnTimeout = 15 * time.Minute
+// («context deadline exceeded» a mitja feina). Amb cinc rondes (fer una web
+// sencera, provar-la i ensenyar-la en un sol torn), 25 minuts.
+var windTurnTimeout = 25 * time.Minute
 
 // windTurnOutput keeps HTTP response framing out of the turn logic.
 func windTurnOutput(w http.ResponseWriter, r *http.Request, stream bool) (emit func(string, any), fail func(int, string), closeStream func()) {

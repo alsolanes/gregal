@@ -98,7 +98,7 @@ func windChatTurns(previous []llm.Message) []llm.Message {
 			text = string(r[:windTurnMaxChars]) + " […]"
 		}
 		if m.Role == "user" && m.Kind == "" && m.Ts > 0 {
-			text += windClockTag(time.Unix(m.Ts, 0))
+			text += windTurnTag(time.Unix(m.Ts, 0), strings.TrimSpace(m.Content))
 		}
 		all = append(all, cand{m, text})
 	}
@@ -191,7 +191,7 @@ func windTurnMessages(system string, previous []llm.Message, msg string) []llm.M
 // què es desa el missatge (Ts), perquè al torn següent torni idèntic.
 func windTurnMessagesAt(system string, previous []llm.Message, msg string, now time.Time) []llm.Message {
 	msgs := []llm.Message{{Role: "system", Content: system}}
-	msg += windClockTag(now)
+	msg += windTurnTag(now, msg)
 	turns := windChatTurns(previous)
 	if n := len(turns); n > 0 && turns[n-1].Role == "user" {
 		turns[n-1].Content += "\n\n" + msg
