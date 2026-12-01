@@ -1814,3 +1814,21 @@ button.vw-toast-close { grid-row:1; grid-column:2; display:grid; place-items:cen
 button.vw-toast-close .ui-icon { width:16px; height:16px; }
 @keyframes vw-toast-in { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
 @media(prefers-reduced-motion:reduce) { .vw-bounce > .winds-face, .vw-toast { animation:none; } }
+
+/* Portada tranquil·la (2026-12): sota el camp d'escriure, una fila discreta amb
+   Gregal i els vents que fas servir més (cara i nom, l'especialitat al títol) i
+   un enllaç a tots. Abans hi havia la graella de tots els vents amb una píndola
+   de color cadascun, damunt la salutació. */
+.vw-home .vw-start-winds { display:flex; flex-direction:column; align-items:center; gap:6px; margin:20px 0 0; }
+.vw-home .vw-start-faces { margin:0; gap:2px; max-width:100%; }
+.vw-home button.vw-start-face { min-width:60px; max-width:96px; gap:4px; padding:6px 6px 5px; color:var(--faint); font-size:var(--t1); }
+.vw-home button.vw-start-face:hover { color:var(--ink); }
+.vw-home .vw-start-face .winds-face { width:30px; height:30px; }
+.vw-home .vw-start-face > .vw-news-dot { left:calc(50% + 8px); top:4px; }
+.vw-home button.vw-start-all { padding:3px 10px; border:0; border-radius:999px; background:transparent; color:var(--faint); font-size:var(--t1); cursor:pointer; }
+.vw-home button.vw-start-all:hover { background:var(--hover); color:var(--ink); }
+.vw-home button.vw-start-all::after { content:' ›'; }
+/* La salutació és la benvinguda, no un cartell: més baixa i més a prop del camp. */
+.vw-content.vw-home { padding-top:clamp(48px,18vh,200px); }
+.vw-home .vw-welcome { margin-bottom:18px; }
+.vw-home .vw-start-recent { margin-top:34px; }
