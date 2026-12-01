@@ -43,7 +43,11 @@ type Session struct {
 	Role      string    `json:"role"`
 	Workspace string    `json:"workspace,omitempty"`
 	Pinned    bool      `json:"pinned,omitempty"`
-	Compacted string    `json:"compacted,omitempty"`
+	// Parent és el Name de la conversa que l'ha creada (una sessió oberta
+	// des d'una altra, com la d'un worktree nou). La barra lateral la niua
+	// a sota de la mare. Buit a les converses d'abans i a les de primer nivell.
+	Parent    string `json:"parent,omitempty"`
+	Compacted string `json:"compacted,omitempty"`
 	// ModelOverrides conserva la tria de model d'aquesta conversa per rol.
 	// Buida en sessions antigues; aquestes hereten els valors per defecte.
 	ModelOverrides map[string]string `json:"model_overrides,omitempty"`
@@ -69,6 +73,7 @@ type Info struct {
 	Msgs      int
 	Workspace string
 	Pinned    bool
+	Parent    string
 }
 
 // TitleFrom tria el títol d'una conversa a partir del primer missatge de
@@ -247,6 +252,7 @@ func ListMatching(dir string, match func(string) bool) ([]Info, error) {
 			Msgs:      len(s.Convo),
 			Workspace: s.Workspace,
 			Pinned:    s.Pinned,
+			Parent:    s.Parent,
 		}
 		if statErr == nil {
 			infoCacheMu.Lock()

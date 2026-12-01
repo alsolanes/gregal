@@ -53,6 +53,10 @@ const DefaultSession = "default"
 
 var sessIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
+// convoNameRe accepta un nom de conversa desada (session.slugify en fa
+// minúscules, xifres i guions; els noms antics poden dur majúscules o _).
+var convoNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+
 // Hub crea (o retorna) el hub que té aquest servidor com a sessió default.
 func (s *Server) Hub() *Hub {
 	if s.hub != nil {
@@ -441,6 +445,10 @@ func (h *Hub) handleOpenSession(w http.ResponseWriter, r *http.Request) {
 		ID    string `json:"id"`
 		Title string `json:"title"`
 		Cwd   string `json:"cwd"`
+		// Parent: la conversa desada des de la qual s'obre aquesta sessió.
+		// La conversa nova la recorda (session.Session.Parent) i la barra
+		// lateral la niua a sota.
+		Parent string `json:"parent"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	id := strings.TrimSpace(req.ID)
@@ -455,6 +463,16 @@ func (h *Hub) handleOpenSession(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.Title) != "" {
 		s.mu.Lock()
 		s.title = strings.TrimSpace(req.Title)
+		s.mu.Unlock()
+	}
+	if parent := strings.TrimSpace(req.Parent); parent != "" {
+		// Només un nom de conversa: res de rutes ni noms que no es podrien desar.
+		if !convoNameRe.MatchString(parent) {
+			http.Error(w, "conversa mare invàlida", 400)
+			return
+		}
+		s.mu.Lock()
+		s.parentConvo = parent
 		s.mu.Unlock()
 	}
 	if cwd := strings.TrimSpace(req.Cwd); cwd != "" {

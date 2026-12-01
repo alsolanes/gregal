@@ -85,9 +85,13 @@ type Server struct {
 	// Es fixa al primer desat automàtic i no canvia més: així cada torn
 	// reescriu la mateixa conversa en comptes d'anar deixant còpies, i no
 	// es perd res encara que tanquis l'app sense clicar «Nova sessió».
-	convoFile     string
-	currentRunID  int64
-	pinned        bool
+	convoFile    string
+	currentRunID int64
+	pinned       bool
+	// parentConvo és la conversa des de la qual s'ha obert aquesta sessió
+	// (session.Session.Parent). Es desa amb la conversa i la barra lateral
+	// la niua a sota de la mare.
+	parentConvo   string
 	role          string
 	rolePinned    bool    // cert si l'usuari ha fixat el rol (router apagat)
 	gated         bool    // strict: CAL REVISAR pendent d'aprovar (C2b)
@@ -4149,12 +4153,18 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 	current := caller.convoFile
 	caller.mu.Unlock()
 	type row struct {
-		Name        string `json:"name"`
-		Title       string `json:"title"`
-		Msgs        int    `json:"msgs"`
-		When        string `json:"when"`
-		At          string `json:"at"`
-		Workspace   string `json:"workspace,omitempty"`
+		Name      string `json:"name"`
+		Title     string `json:"title"`
+		Msgs      int    `json:"msgs"`
+		When      string `json:"when"`
+		At        string `json:"at"`
+		Workspace string `json:"workspace,omitempty"`
+		// ProjectDir és el projecte on va la conversa a la barra lateral
+		// (projectDirOf). Surt sempre, buit si no és de cap projecte: així
+		// un client distingeix «general» d'un servidor antic sense el camp.
+		ProjectDir string `json:"project_dir"`
+		// Parent és la conversa mare (session.Session.Parent), si en té.
+		Parent      string `json:"parent,omitempty"`
 		Current     bool   `json:"current,omitempty"`
 		Pinned      bool   `json:"pinned,omitempty"`
 		LiveSession string `json:"live_session,omitempty"`
@@ -4191,6 +4201,8 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 			When:        in.SavedAt.Format("02-01 15:04"),
 			At:          in.SavedAt.Format(time.RFC3339),
 			Workspace:   in.Workspace,
+			ProjectDir:  projectDirOf(in.Workspace),
+			Parent:      in.Parent,
 			Current:     in.Name == current,
 			Pinned:      in.Pinned,
 			LiveSession: liveByConversation[in.Name],
@@ -4290,6 +4302,7 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 		LastRunID:      s.currentRunID,
 		Role:           s.role,
 		Pinned:         s.pinned,
+		Parent:         s.parentConvo,
 		Workspace:      s.cwd,
 		Compacted:      s.compacted,
 		ModelOverrides: cloneModelOverrides(s.modelOverride),
@@ -4435,6 +4448,7 @@ func (s *Server) autosaveLocked() {
 		LastRunID:      s.currentRunID,
 		Role:           s.role,
 		Pinned:         s.pinned,
+		Parent:         s.parentConvo,
 		Workspace:      s.cwd,
 		Compacted:      s.compacted,
 		ModelOverrides: cloneModelOverrides(s.modelOverride),
@@ -4477,6 +4491,7 @@ func (s *Server) handleNew(w http.ResponseWriter, r *http.Request) {
 	s.convoFile = ""
 	s.currentRunID = 0
 	s.pinned = false
+	s.parentConvo = ""
 	s.modelOverride = s.defaultModelOverrides()
 	s.unavailableModels = map[string]string{}
 	s.modelCheckedAt = map[string]time.Time{}
@@ -4529,6 +4544,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	s.convoFile = sess.Name
 	s.currentRunID = sess.LastRunID
 	s.pinned = sess.Pinned
+	s.parentConvo = sess.Parent
 	s.role = sess.Role
 	if sess.ModelOverrides != nil {
 		s.modelOverride = s.withUserWindsModel(cloneModelOverrides(sess.ModelOverrides))

@@ -33,6 +33,26 @@ type workspaceEntry struct {
 
 var wsMu sync.Mutex
 
+// projectDirOf diu a quin projecte de la barra lateral va una carpeta de
+// treball: la del repo principal si és un worktree de Gregal (la feina d'un
+// worktree és del mateix projecte), cap ("") si és massa ampla per ser un
+// projecte (la carpeta d'usuari, l'arrel d'un disc) o si no n'hi ha, i si
+// no, la carpeta mateixa. Les converses sense projecte van a la llista
+// general. Només mira la ruta: es crida per cada conversa del llistat.
+func projectDirOf(ws string) string {
+	ws = strings.TrimSpace(ws)
+	if ws == "" {
+		return ""
+	}
+	if repo := tools.WorktreeRepoOf(ws); repo != "" {
+		ws = repo
+	}
+	if esCarpetaMassaAmpla(ws) {
+		return ""
+	}
+	return ws
+}
+
 func workspacesPath() string {
 	return filepath.Join(profile.DefaultDataDirFor(profile.Product()), "workspaces.json")
 }
@@ -202,13 +222,18 @@ func (s *Server) handleWorkspaces(w http.ResponseWriter, r *http.Request) {
 	list := loadWorkspaces()
 	wsMu.Unlock()
 	seen := map[string]bool{}
-	out := make([]workspaceEntry, 0, len(list)+1)
+	// project_dir només va a la resposta (workspaces.json no el desa).
+	type entryOut struct {
+		workspaceEntry
+		ProjectDir string `json:"project_dir"`
+	}
+	out := make([]entryOut, 0, len(list)+1)
 	add := func(e workspaceEntry) {
 		if e.Path == "" || seen[e.Path] {
 			return
 		}
 		seen[e.Path] = true
-		out = append(out, e)
+		out = append(out, entryOut{workspaceEntry: e, ProjectDir: projectDirOf(e.Path)})
 	}
 	add(workspaceEntry{Path: cur, Name: filepath.Base(cur), Last: time.Now()})
 	for _, e := range list {
@@ -219,7 +244,7 @@ func (s *Server) handleWorkspaces(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Last.After(out[j].Last) })
 	writeJSON(w, map[string]any{
-		"current": cur, "project": filepath.Base(cur),
+		"current": cur, "project": filepath.Base(cur), "project_dir": projectDirOf(cur),
 		"branch": tools.GitBranch(cur), "workspaces": out,
 	})
 }
