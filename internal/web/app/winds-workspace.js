@@ -3,7 +3,7 @@
  'use strict';
  const $=id=>document.getElementById(id), ca=()=>document.documentElement.lang==='ca', t=(a,b)=>{const v=ca()?a:b;return window.gregalCollective?window.gregalCollective.apply(v):v;};
  const state={asks:[],winds:[],squads:[],chats:[],tasks:[],projects:[],workspace:'',view:'home',squad:'daily',active:null,history:[],busy:false,draft:'',snapshot:null,events:[],library:[],filter:'all',meta:null};
- let mounted=false, threadsOpen=false, page, nav, content, messages, asksBox=null, composer, input, status, loadVersion=0, chatTurn=null, pendingTimer=0, flyFrom=null;
+ let mounted=false, threadsOpen=false, page, nav, content, messages, asksBox=null, composer, input, status, loadVersion=0, chatTurn=null, pendingTimer=0, pendingTick=0, flyFrom=null;
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  const accent=()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();return /^#[0-9a-f]{6}$/i.test(v)?v:'#8193FF';};
  const btn=(label,action,cls='vw-button')=>{const n=el('button',cls,label);n.type='button';n.onclick=()=>Promise.resolve().then(action).catch(fail);return n;};
@@ -350,11 +350,13 @@
   return models;
  }
  const modelActual=()=>models.current||models.work||root.gregal?.state?.model||'';
+ // El nom bonic d'un model (model-name.js), al botó i a la llista (F8).
+ const nomModel=id=>(root.gregalModelName&&root.gregalModelName(id))||id.replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();
  function paintModel(button){
   // El nom bonic és el mateix que al compositor de Codi i al peu de la barra
   // lateral (model-name.js); abans aquí sortia «deepseek v4.1 flash».
   const full=modelActual(),id=full?full.split('/').slice(1).join('/')||full:'',
-   name=id?((root.gregalModelName&&root.gregalModelName(id))||id.replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim()):t('Model','Model');
+   name=id?nomModel(id):t('Model','Model');
   const chev=el('span','vw-model-chev');chev.setAttribute('aria-hidden','true');
   button.replaceChildren(el('span','vw-model-name',name),chev);
   // La icona del joc de Codi (shell-icons.js), perquè el botó sigui el mateix.
@@ -379,14 +381,15 @@
   const all=[];for(const prov of Object.keys(models.list).sort())for(const id of models.list[prov]||[])all.push(prov+'/'+id);
   const draw=()=>{
    const q=filter.value.trim().toLowerCase(),sel=modelActual();
-   const rows=all.filter(m=>!q||m.toLowerCase().includes(q)).slice(0,200);
+   const rows=all.filter(m=>!q||(m+' '+nomModel(m.split('/').slice(1).join('/'))).toLowerCase().includes(q)).slice(0,200);
    list.replaceChildren();
    if(!rows.length){list.append(el('p','vw-model-empty',all.length?t('Cap model coincideix','No model matches'):t('Cap proveïdor no llista models','No provider lists models')));return;}
    let prov='';
    for(const m of rows){
     const p=m.split('/')[0];if(p!==prov){prov=p;list.append(el('p','vw-model-prov',p));}
     const row=el('button','vw-model-row');row.type='button';row.setAttribute('role','option');row.setAttribute('aria-selected',String(m===sel));
-    row.append(el('span','',m.slice(p.length+1)));
+    // El nom, com al compositor de Codi; l'identificador queda al títol.
+    row.append(el('span','',nomModel(m.slice(p.length+1))));row.title=m;
     if(m===models.work)row.append(el('small','',t('feina','work')));
     row.onclick=async e=>{e.stopPropagation();try{await call('/api/model','POST',{model:m,scope:'vents'});models.current=m;closeModelPicker();document.querySelectorAll('.vw-model').forEach(paintModel);}catch(err){fail(err);}};
     list.append(row);
@@ -497,7 +500,12 @@
  // (la tempesta, els passos i l'estat) va sota el text: en acabar se'n va sense moure res de dalt.
  function paintPending(){
   paintMark();if(!messages||state.view!=='chat')return;const pending=state.pending;let row=messages.querySelector('.vw-pending');
-  if(!pending||pending.thread!==state.active?.id){row?.remove();return;}
+  if(!pending||pending.thread!==state.active?.id){row?.remove();if(pendingTick){clearTimeout(pendingTick);pendingTick=0;}return;}
+  // Senyal de vida (F7): el temps des que va començar, a partir de 5 s, i un
+  // repintat per segon mentre esperem (abans «Cercant informació» es quedava
+  // quiet 30-60 s i semblava penjat).
+  if(!pending.t0)pending.t0=Date.now();
+  if(!pendingTick)pendingTick=setTimeout(()=>{pendingTick=0;schedulePending();},1000);
   const follow=nearChatEnd(messages),wind=state.winds.find(w=>w.id===pending.wind);
   if(!row){row=el('article','vw-message vw-pending');const copy=el('div','vw-pending-copy'),activity=el('div','vw-thinking'),dots=el('span','vw-thinking-dots');dots.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)dots.append(el('i'));activity.append(el('span'),dots);copy.append(el('strong'),activity);row.append(copy);if(asksBox?.parentNode===messages)asksBox.before(row);else messages.append(row);}
   const copy=row.lastChild,activity=copy.lastChild;
@@ -514,7 +522,9 @@
   const already=!!pending.text&&state.history.some(h=>h.from!=='user'&&flat(withoutSpeaker(h.text,wind?.name||h.speaker_name))===flat(withoutSpeaker(pending.text,wind?.name)));
   const writing=!!pending.text&&!already;
   const steps=workSteps(pending.steps),live=steps.find(x=>!x.done);
-  activity.firstChild.textContent=writing?phases.writing:live?live.label:phases[pending.phase]||phases.thinking;
+  const secs=Math.floor((Date.now()-pending.t0)/1000);
+  const temps=writing||secs<5?'':' · '+(secs<60?secs+'s':Math.floor(secs/60)+'m '+String(secs%60).padStart(2,'0')+'s');
+  activity.firstChild.textContent=(writing?phases.writing:live?live.label:phases[pending.phase]||phases.thinking)+temps;
   // A qui pregunta: la seva cara al costat del pas.
   for(const old of activity.querySelectorAll('.vw-asking'))old.remove();
   const asked=writing?[]:(live?.winds||[]).map(id=>state.winds.find(w=>w.id===id)).filter(Boolean);
