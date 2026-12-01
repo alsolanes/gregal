@@ -103,6 +103,13 @@ test('sentence describes a run of calls in the past tense, by its most telling c
   // Llegir i després editar és editar.
   assert.equal(sentence([c('read', { path: 'a.go' }), c('edit', { path: 'a.go', old_string: 'a', new_string: 'b' })], 'en'), 'Edited files');
   assert.equal(sentence([c('bash', { command: 'go test ./...' })], 'ca'), 'Ha executat els tests');
+  // Mentre la crida corre, en gerundi; acabada, en passat.
+  assert.equal(sentence([c('bash', { command: 'go test ./...' })], 'ca', true), 'Executant els tests…');
+  assert.equal(sentence([c('bash', { command: 'go test ./...' })], 'en', true), 'Running the tests…');
+  assert.equal(sentence([c('bash', { command: 'python x.py' }), c('bash', { command: 'npm run build' })], 'ca', true), 'Executant 2 ordres…');
+  assert.equal(sentence([c('calendar', { action: 'today' })], 'ca', true), 'Consultant el calendari…');
+  assert.equal(sentence([c('mcp_linear_list', {})], 'ca', true), 'Fent servir linear…');
+  assert.equal(sentence([c('mcp_linear_list', {})], 'ca', false), 'Ha fet servir linear');
   assert.equal(sentence([c('bash', { command: 'npm run build' })], 'en'), 'Ran a command');
   assert.equal(sentence([c('bash', { command: 'python x.py' }), c('bash', { command: 'npm run build' }), c('edit', { path: 'a.go', old_string: 'a', new_string: 'b' })], 'ca'), 'Ha editat fitxers i ha executat 2 ordres');
   assert.equal(sentence([c('bash', { command: 'python x.py' }), c('bash', { command: 'npm run build' })], 'en'), 'Ran 2 commands');

@@ -22,6 +22,10 @@
       s_mail: 'Checked the mail', s_remind: 'Checked the reminders', s_delegate: 'Handed work to helpers',
       s_search: 'Searched the code', s_read: 'Looked through the files', s_used: 'Used {x}',
       quiet: 'nothing found', exit: 'exit {n}',
+      p_edit: 'Editing files…', p_edit_run: 'Editing files and running {n} commands…', p_runs: 'Running {n} commands…', p_test: 'Running the tests…', p_run: 'Running a command…', p_git: 'Working with git…',
+      p_web: 'Looking it up on the web…', p_browser: 'Using the browser…', p_calendar: 'Checking the calendar…',
+      p_mail: 'Checking the mail…', p_remind: 'Checking the reminders…', p_delegate: 'Handing work to helpers…',
+      p_search: 'Searching the code…', p_read: 'Looking through the files…', p_used: 'Using {x}…',
     },
     ca: {
       read: 'Llegeix', write: 'Escriu', edit: 'Edita', patch: 'Edita', glob: 'Cerca fitxers', grep: 'Cerca',
@@ -41,6 +45,10 @@
       s_mail: 'Ha mirat el correu', s_remind: 'Ha mirat els recordatoris', s_delegate: 'Ha delegat feina',
       s_search: 'Ha cercat al codi', s_read: 'Ha mirat els fitxers', s_used: 'Ha fet servir {x}',
       quiet: 'sense resultats', exit: 'codi {n}',
+      p_edit: 'Editant fitxers…', p_edit_run: 'Editant fitxers i executant {n} ordres…', p_runs: 'Executant {n} ordres…', p_test: 'Executant els tests…', p_run: 'Executant una ordre…', p_git: 'Treballant amb git…',
+      p_web: 'Consultant la web…', p_browser: 'Fent servir el navegador…', p_calendar: 'Consultant el calendari…',
+      p_mail: 'Mirant el correu…', p_remind: 'Mirant els recordatoris…', p_delegate: 'Delegant feina…',
+      p_search: 'Cercant al codi…', p_read: 'Mirant els fitxers…', p_used: 'Fent servir {x}…',
     },
   };
 
@@ -374,8 +382,12 @@
   // Com més diu una família del que ha passat, abans guanya la frase: llegir
   // i després editar és «Ha editat fitxers».
   const RANK = ['edit', 'test', 'run', 'git', 'web', 'browser', 'calendar', 'mail', 'remind', 'delegate', 'tool', 'search', 'read'];
-  function sentence(calls, lang) {
+  // running: alguna crida del grup encara corre. La frase va en gerundi
+  // («Executant els tests…») i passa al passat quan acaben («Ha executat els
+  // tests»); abans sortia en passat abans d'executar res.
+  function sentence(calls, lang, running) {
     const t = L[lang] || L.en;
+    const k = running ? 'p_' : 's_';
     let best = null;
     for (const c of calls || []) {
       const f = family(c.name, c.args);
@@ -385,11 +397,11 @@
     // Un grup on hi ha sobretot ordres i alguna edició no és només «Ha
     // editat fitxers»: es diu tot (vist amb Qwen3.8: cinc ordres i una edició).
     const ordres = (calls || []).filter(c => family(c.name, c.args) === 'run').length;
-    if (best.f === 'edit' && ordres >= 2) return t.s_edit_run.replace('{n}', ordres);
-    if (best.f === 'run' && ordres >= 2) return t.s_runs.replace('{n}', ordres);
-    if (best.f !== 'tool') return t['s_' + best.f];
+    if (best.f === 'edit' && ordres >= 2) return t[k + 'edit_run'].replace('{n}', ordres);
+    if (best.f === 'run' && ordres >= 2) return t[k + 'runs'].replace('{n}', ordres);
+    if (best.f !== 'tool') return t[k + best.f];
     const m = /^mcp_([^_]+)_/.exec(best.name);
-    return t.s_used.replace('{x}', m ? m[1] : (t[best.name] || best.name));
+    return t[k + 'used'].replace('{x}', m ? m[1] : (t[best.name] || best.name));
   }
   const ICONS = new Set(['search', 'read', 'edit', 'test', 'run', 'git', 'web', 'browser']);
   const base = p => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop();
