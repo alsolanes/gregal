@@ -844,6 +844,9 @@ func windProjectesPolicy(pol *agent.Policy, name, argsJSON string) *agent.Policy
 
 // localBrowserAction: l'acció del navegador només toca pàgines locals (la que
 // hi ha oberta i, si n'hi ha, la que obrirà), i no és un traspàs a la persona.
+// Sense cap pàgina oberta encara (el primer «batch» que obre la web que el
+// vent acaba de fer), n'hi ha prou que totes les adreces del lot siguin
+// locals o relatives: abans aquest primer lot sempre preguntava.
 func localBrowserAction(page, argsJSON string) bool {
 	var a map[string]any
 	if json.Unmarshal([]byte(argsJSON), &a) != nil {
@@ -856,23 +859,41 @@ func localBrowserAction(page, argsJSON string) bool {
 	case "handoff", "ask_user", "":
 		return false
 	}
-	if !loopbackURL(page) {
+	page = strings.TrimSpace(page)
+	noPage := page == "" || page == "about:blank"
+	if !noPage && !loopbackURL(page) {
 		return false
 	}
+	local := func(u string) bool {
+		u = strings.TrimSpace(u)
+		return loopbackURL(u) || (strings.HasPrefix(u, "/") && !strings.HasPrefix(u, "//"))
+	}
+	targets := 0
 	for _, k := range []string{"url", "href"} {
-		if u, _ := a[k].(string); strings.TrimSpace(u) != "" && !loopbackURL(u) && !strings.HasPrefix(strings.TrimSpace(u), "/") {
-			return false
+		if u, _ := a[k].(string); strings.TrimSpace(u) != "" {
+			if !local(u) {
+				return false
+			}
+			targets++
 		}
 	}
 	if steps, ok := a["steps"].([]any); ok {
 		for _, st := range steps {
 			m, _ := st.(map[string]any)
-			if u, _ := m["url"].(string); strings.TrimSpace(u) != "" && !loopbackURL(u) && !strings.HasPrefix(strings.TrimSpace(u), "/") {
+			switch act, _ := m["action"].(string); act {
+			case "handoff", "ask_user":
 				return false
+			}
+			if u, _ := m["url"].(string); strings.TrimSpace(u) != "" {
+				if !local(u) {
+					return false
+				}
+				targets++
 			}
 		}
 	}
-	return true
+	// Sense pàgina oberta, el lot ha de dir on va.
+	return !noPage || targets > 0
 }
 
 func loopbackURL(raw string) bool {
