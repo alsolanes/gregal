@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v1.112.0 - 2026-12-01 - Vents que acaben la feina i barra lateral endreçada
+
+- **Vents que acaben la feina.** Un «fes una web» es fa sencer: el vent la construeix, la prova, la publica amb un enllaç privat i te l'ensenya, sense parar a cada pas. El torn continua sol fins a acabar (abans s'aturava al pas 11 de 12), té 60 passos i 15 minuts per ronda sense comptar l'espera dels permisos, i «Endavant» o una petició en subjuntiu amb «A fons» ja compten com a feina.
+- **Vents que no ho pregunten tot.** Dins la carpeta de projectes, escriure, editar, executar, publicar en privat i provar la pròpia web amb el navegador passen sols, encara que el mode Codi demani abans de canviar. Continuen preguntant per fer-ho públic, esborrar fora del projecte, instal·lar al sistema i les regles «Pregunta'm». Dos vents ja no comparteixen la mateixa carpeta de projecte.
+- **Vents més ràpids i coherents.** El system dels vents és estable dins de cada conversa i la cache del prompt s'aprofita molt més des de la primera crida. El model triat per a un vent ja no es perd en reprendre una conversa ni en reiniciar, i el selector en mostra el nom.
+- **Barra lateral sense duplicats.** Projectes a dalt, desplegables amb les seves converses i les subsessions niuades sota la conversa mare; a sota, només les converses sense projecte. `/api/sessions` porta `project_dir` i `parent`.
+- **Conversa més neta (web i escriptori).** La targeta de permís sempre a la vista i resolta en aturar; la frase grisa de les eines en gerundi mentre corren; «Treballant» només a la conversa que treballa; el títol canvia en obrir-la; temps visible mentre un vent cerca informació.
+- **Visor del panell lateral.** Els documents Office del projecte es veuen com a paper (`/api/file?raw=1`), les pestanyes no es tallen, les imatges tenen suggeriments propis, la web es previsualitza dins un telèfon i el codi surt acolorit per llenguatge.
+
 ## v1.111.0 - 2026-11-30 - Avisos d'Android que obren la conversa, sense duplicats
 
 - **Android: tocar un avís obre la conversa.** Amb l'app tancada, tocar la notificació d'un vent o d'una rotllana obre aquell fil en lloc de quedar-se a la portada (o dir que no en sap l'origen).
