@@ -121,6 +121,14 @@ func TestTempestaWantsWorkBeyondCrewVerbs(t *testing.T) {
 		"I want a landing page for my bakery",
 		"Write me a report.md about the meeting",
 		"Quiero una página web para mi tienda",
+		// En subjuntiu, i amb un verb de recerca que és el tema de la web: el
+		// vent quedava en només lectura i deia que el servidor no el deixava.
+		"M'agradaria que fessis una web gamificada en 3d per comparar els partits que es presenten",
+		"Fes una web per comparar els partits",
+		// Un «endavant» després d'una proposta és fer-la.
+		"Endavant",
+		"Fes-ho tot",
+		"ok, endavant",
 	} {
 		if !tempestaWantsWork(m) {
 			t.Errorf("hauria de ser feina: %q", m)
@@ -133,6 +141,8 @@ func TestTempestaWantsWorkBeyondCrewVerbs(t *testing.T) {
 		"Investiga quins jocs han sortit aquest mes",
 		"No vull que escriguis cap fitxer, només explica'm la idea",
 		"What do experts say about remote work?",
+		"Vull saber quina app de notes és millor",
+		"Endavant amb la recerca dels preus de l'any passat",
 	} {
 		if tempestaWantsWork(m) {
 			t.Errorf("hauria de ser recerca: %q", m)

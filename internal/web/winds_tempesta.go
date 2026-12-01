@@ -53,17 +53,35 @@ var tempestaAngles = []tempestaAngle{
 // pipeline de codi). «Vull una pàgina web…» o «Escriu-me un fitxer…» amb «A
 // fons» acabaven en una negativa educada i sense feina feta.
 var (
-	tempestaWorkVerb   = regexp.MustCompile(`(?i)(?:^|[^\pL])(vull|voldria|necessito|escriu\pL*|redacta|genera|desa|guarda|prepara|munta|want|need|write|draft|generate|save|quiero|quisiera|necesito|escribe|redacta|guarda)(?:$|[^\pL])`)
+	tempestaWorkVerb = regexp.MustCompile(`(?i)(?:^|[^\pL])(vull|voldria|necessito|escriu\pL*|redacta|genera|desa|guarda|prepara|munta|want|need|write|draft|generate|save|quiero|quisiera|necesito|escribe|redacta|guarda)(?:$|[^\pL])`)
+	// tempestaBuildVerb: demanar que es construeixi, també en subjuntiu o
+	// condicional («m'agradaria que fessis una web…»), que crewCodeAction no
+	// recull. A diferència de «vull» o «necessito», no és mai «vull saber».
+	tempestaBuildVerb = regexp.MustCompile(`(?i)(?:^|[^\pL])(fessis|fessiu|facis|feu|creessis|creéssiu|construeix\pL*|construir|construïssis|programessis|desenvolupessis|munta\pL*|hagas|hicieras|construyas|build)(?:$|[^\pL])`)
+	// tempestaGoAhead: un «endavant» o «fes-ho» després d'una proposta és
+	// fer-la, no investigar-la. Amb «A fons» encès, el torn quedava de només
+	// lectura i el vent responia que el servidor no el deixava escriure.
+	tempestaGoAhead    = regexp.MustCompile(`(?i)^\s*(endavant|som-hi|fes-ho|feu-ho|fes-la|fes-lo|fes|fesho|va|vinga|d'acord|ok|okay|sí|si|yes|go|go ahead|do it|dale|adelante|hazlo|vale)(\s*[,.!]*\s*(endavant|fes-ho|som-hi|si us plau|please|tot|-ho tot|ho tot))*\s*[.!]*\s*$`)
 	tempestaWorkObject = regexp.MustCompile(`(?i)(?:^|[^\pL])(document|informe|report|word|pdf|presentaci[oó]n?|presentation|full de c[aà]lcul|spreadsheet|carta|letter|landing)(?:$|[^\pL])|[\pL\d_-]+\.(?:html?|css|js|ts|py|go|md|txt|docx|xlsx|pptx|pdf|json|csv)(?:$|[^\pL\d])`)
 	tempestaResearch   = regexp.MustCompile(`(?i)(?:^|[^\pL])(saber|entendre|con[eè]ixer|know|understand|learn|investiga\pL*|research|compara\pL*|compare|cerca|busca|search)(?:$|[^\pL])`)
 )
 
 func tempestaWantsWork(msg string) bool {
 	m := strings.TrimLeft(strings.ToLower(strings.TrimSpace(msg)), "¿")
-	if strings.HasPrefix(m, "?") || crewQuestion.MatchString(m) || crewCodeNegation.MatchString(m) || crewEmbeddedNegation.MatchString(m) || crewExplanation.MatchString(m) || tempestaResearch.MatchString(m) {
+	if tempestaGoAhead.MatchString(m) {
+		return true
+	}
+	if strings.HasPrefix(m, "?") || crewQuestion.MatchString(m) || crewCodeNegation.MatchString(m) || crewEmbeddedNegation.MatchString(m) || crewExplanation.MatchString(m) {
 		return false
 	}
-	return (crewCodeAction.MatchString(m) || tempestaWorkVerb.MatchString(m)) && (crewCodeObject.MatchString(m) || tempestaWorkObject.MatchString(m))
+	object := crewCodeObject.MatchString(m) || tempestaWorkObject.MatchString(m)
+	// «Fes una web per comparar els partits»: el verb de recerca és el tema de
+	// la web, no el que es demana. Un verb de construir guanya; un de desig
+	// («vull», «necessito») no, perquè sovint és «vull saber quina app…».
+	if object && (crewCodeAction.MatchString(m) || tempestaBuildVerb.MatchString(m)) {
+		return true
+	}
+	return object && tempestaWorkVerb.MatchString(m) && !tempestaResearch.MatchString(m)
 }
 
 // tempestaReadOnlyNote: sense eines d'escriure, el model deia «el servidor em
