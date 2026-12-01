@@ -3446,6 +3446,7 @@ function onSessionSwitch(id, st) {
 let currentReader = null, currentAbort = null;
 function stopTurn() {
   if (turnGroup && turnGroup.isConnected) turnGroup.dataset.stopped = '1';
+  [...pendingApprovals].forEach(atura => atura());
   activeTurnSummaryCancel.get(window.gregalSession || 'default')?.();
   stopRunVisuals(window.gregalSession || 'default');
   const control = window.gregalRunControls?.get(window.gregalSession || 'default');
@@ -4845,6 +4846,8 @@ function alwaysLabel(d) {
   }
   return gregalT('approve.alwaysTool');
 }
+// Les aprovacions que esperen resposta: stopTurn les resol en aturar.
+const pendingApprovals = new Set();
 function askApprove(d, offerAuto = false) {
   return new Promise(res=>{
     const L = k => escapeHTML(gregalT(k));
@@ -4854,9 +4857,16 @@ function askApprove(d, offerAuto = false) {
     const sempre = d.forced ? '' : '<button class="ghost always-approve" title="'+L('approve.alwaysHint')+'">'+escapeHTML(alwaysLabel(d))+'</button>';
     const box=add('a','', '<div class="approve" role="dialog" aria-modal="true" aria-label="'+L('approve.dialog')+escapeHTML(d.name)+'">'+approveTitleHTML(d)+reviewRowHTML(d)+(d.reason?'<p class="approve-why'+(d.forced?' forced':'')+'">'+escapeHTML(d.reason)+'</p>':'')+'<div class="args">'+approveArgsHTML(d.args)+'</div>'+(offerAuto?'<p>'+L('approve.longTask')+'</p>':'')+'<div class="row"><button class="primary" title="Enter">'+L('approve.allow')+'</button>'+sempre+(offerAuto?'<button class="primary auto-approve">'+L('approve.continue')+'</button>':'')+'<button class="danger" title="Esc">'+L('approve.deny')+'</button><span class="count faint"></span></div></div>');
     intoWorkGroup(box); if (turnGroup) turnGroup.open = true;
+    // La targeta sempre es veu: si una sortida gran d'abans havia deixat la
+    // conversa lluny del final, arribava fora de la vista (proves amb Qwen, F1).
+    requestAnimationFrame(()=>box.scrollIntoView({block:'nearest'}));
     const yes=box.querySelector('.row .primary'), no=box.querySelector('.row .danger'); let settled=false;
     const tick = compteEnrere(box.querySelector('.count'), d, gregalT('approve.timeout'), () => finish(false));
-    const finish=(ok, recorda)=>{if(settled)return;settled=true;clearInterval(tick);d.remember=!!(ok&&recorda);const verdict=gregalT(d.remember?'approve.remembered':ok?'approve.allowed':'approve.denied');box.querySelector('.row').textContent=verdict;box.querySelector('.approve')?.classList.add('resolved',ok?'is-allowed':'is-denied');if(d.remember)box.querySelector('.approve')?.classList.add('is-remembered');activityItem('permís',d.name,verdict,ok?'ok':'bad');res(ok);};
+    // Aturar el torn (■) resol les aprovacions pendents: abans quedaven amb
+    // «Permet / Denega» actius sobre un torn que ja no existia (F2).
+    const atura = () => finish(false, false, true);
+    pendingApprovals.add(atura);
+    const finish=(ok, recorda, aturat)=>{if(settled)return;settled=true;pendingApprovals.delete(atura);clearInterval(tick);d.remember=!!(ok&&recorda);const verdict=gregalT(aturat?'approve.stopped':d.remember?'approve.remembered':ok?'approve.allowed':'approve.denied');box.querySelector('.row').textContent=verdict;box.querySelector('.approve')?.classList.add('resolved',ok?'is-allowed':'is-denied');if(d.remember)box.querySelector('.approve')?.classList.add('is-remembered');activityItem('permís',d.name,verdict,ok?'ok':'bad');res(ok);};
     yes.onclick=()=>finish(true); no.onclick=()=>finish(false);
     const always=box.querySelector('.always-approve');
     if(always) always.onclick=()=>finish(true, true);
@@ -4913,10 +4923,13 @@ function askQuestion(d) {
     html += '<div class="qfree"><input placeholder="' + escapeHTML(gregalT('question.freePlaceholder')) + '" aria-label="' + escapeHTML(gregalT('question.freeLabel')) + '"><button aria-label="' + escapeHTML(gregalT('question.send')) + '" title="' + escapeHTML(gregalT('question.send')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div><div class="qcount faint"></div></div>';
     const box = add('a', '', html);
     intoWorkGroup(box); if (turnGroup) turnGroup.open = true;
+    requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' }));
     let settled = false;
     const tick = compteEnrere(box.querySelector('.qcount'), d, gregalT('question.agentContinues'), () => finish(''));
+    const atura = () => finish('');
+    pendingApprovals.add(atura);
     const finish = ans => {
-      if (settled) return; settled = true; clearInterval(tick);
+      if (settled) return; settled = true; pendingApprovals.delete(atura); clearInterval(tick);
       box.querySelector('.qcard').innerHTML = '<b>' + escapeHTML(gregalT('question.answer')) + '</b> ' + escapeHTML(ans || gregalT('question.noAnswer'));
       activityItem('pregunta', (d.query || '').slice(0, 60), ans || gregalT('ui.answerEmpty'), ans ? 'ok' : 'warn');
       notify(gregalT('notify.answered'), ans || gregalT('ui.answerEmpty'));
