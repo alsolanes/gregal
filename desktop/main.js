@@ -85,6 +85,14 @@ function mascotController() {
         htmlPath: path.join(__dirname, 'mascot.html'),
         preloadPath: path.join(__dirname, 'mascot-preload.js'),
         onActivate: focusMain,
+        // La pestanya de la vora (mode «vora» del penell): obrir el vent, una
+        // conversa nova o fixar-ne un altre ho fa la pàgina principal.
+        onDock: msg => {
+            if (msg.action !== 'pin') focusMain();
+            const win = mainWin;
+            if (win && !win.isDestroyed()) win.webContents.send('gregal:dock', msg);
+        },
+        Menu,
         lang: idiomaApp,
     });
     return mascot;
@@ -444,6 +452,22 @@ function wireIPC(getWin = () => mainWin) {
     ipcMain.on('gregal:mascot-state', (event, mood, label) => {
         if (!trusted(event) || typeof mood !== 'string') return;
         mascotController().setState(mood, label);
+    });
+    // El vent de la pestanya de la vora: també només de la pàgina de
+    // confiança; mascot-window.js el torna a validar (cara PNG, color, etc.).
+    ipcMain.on('gregal:mascot-wind', (event, info) => {
+        if (!trusted(event) || typeof info !== 'object') return;
+        mascotController().setWind(info);
+    });
+    // Clics de la pestanya i el seu menú: només de la seva finestra.
+    ipcMain.on('gregal:mascot-open-wind', event => {
+        if (mascot && mascot.isSender(event)) mascot.openWind();
+    });
+    ipcMain.on('gregal:mascot-new-chat', event => {
+        if (mascot && mascot.isSender(event)) mascot.newChat();
+    });
+    ipcMain.on('gregal:mascot-menu', event => {
+        if (mascot && mascot.isSender(event)) mascot.showMenu();
     });
     // Clic a la mascota: només de la seva pròpia finestra.
     ipcMain.on('gregal:mascot-activate', event => {
