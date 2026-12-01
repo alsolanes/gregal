@@ -204,9 +204,14 @@ func (s *Server) windSudoRefusal(scope windTurnScope, canAsk bool, ses *windSudo
 // contrasenya la primera vegada del torn, l'aprovació de l'ordre les
 // següents. Buit si l'ha aprovada.
 func (s *Server) windSudoAuthorize(ctx context.Context, emit func(kind, text string), ses *windSudoSession, name, argsJSON, cmd string) string {
+	// Comodins i ~ s'expandeixen a la shell de root: la targeta ho diu.
+	expands := ""
+	if sc, err := tools.ParseSudo(cmd); err == nil && sc.Expands {
+		expands = s.tr(" Els comodins (*, ?) i ~ s'expandeixen com a root: ~ és la casa de root.", " Wildcards (*, ?) and ~ expand as root: ~ is root's home.")
+	}
 	if ses.password() != nil {
 		// Contrasenya d'aquest torn encara vigent: cada ordre es continua aprovant.
-		if ok, msg := s.windApproveCall(ctx, emit, name, argsJSON, windSudoKind, cmd, s.tr("s'executa com a root amb sudo", "runs as root with sudo")); !ok {
+		if ok, msg := s.windApproveCall(ctx, emit, name, argsJSON, windSudoKind, cmd, s.tr("s'executa com a root amb sudo.", "runs as root with sudo.")+expands); !ok {
 			return msg
 		}
 		return ""
@@ -215,7 +220,7 @@ func (s *Server) windSudoAuthorize(ctx context.Context, emit func(kind, text str
 	req := &windAskReq{
 		Type: "secret", Kind: windSudoKind, Name: "sudo", What: cmd,
 		Query:  s.tr("la contrasenya de sudo per executar «"+cmd+"»", "the sudo password to run «"+cmd+"»"),
-		Reason: s.tr("Escriure-la aprova aquesta ordre. Va a sudo per l'entrada estàndard: no es desa enlloc i s'oblida en "+mins+" minuts o en acabar el torn.", "Typing it approves this command. It goes to sudo through standard input: it is not stored anywhere and is forgotten after "+mins+" minutes or when the turn ends."),
+		Reason: s.tr("Escriure-la aprova aquesta ordre. Va a sudo per l'entrada estàndard: no es desa enlloc i s'oblida en "+mins+" minuts o en acabar el torn.", "Typing it approves this command. It goes to sudo through standard input: it is not stored anywhere and is forgotten after "+mins+" minutes or when the turn ends.") + expands,
 	}
 	ans, out := s.windAskWait(ctx, emit, req, argsJSON)
 	pw := takeSudoPassword(req.ID)
