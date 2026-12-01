@@ -63,7 +63,11 @@ func IsSudoCommand(cmd string) bool {
 // SudoCommand és una ordre de sudo validada.
 type SudoCommand struct {
 	Flags []string // flags de sudo acceptats (-E, -H, -u usuari)
-	Inner string   // l'ordre que corre com a root, amb el que vingui després
+	Inner string   // l'única ordre simple que corre com a root
+	// Expands: l'ordre té comodins (*, ?, [) o ~, que la shell de root
+	// expandeix (pot veure carpetes que l'usuari no veu; ~ és la casa de
+	// root). La targeta ho diu.
+	Expands bool
 }
 
 // ParseSudo valida una ordre de sudo. L'error és un text per al model:
@@ -83,10 +87,80 @@ func ParseSudo(cmd string) (SudoCommand, error) {
 	if IsSudoCommand(rest) {
 		return SudoCommand{}, errors.New("only one sudo per command: run each root step as its own bash call starting with sudo")
 	}
+	expands, err := sudoSimpleCommand(rest)
+	if err != nil {
+		return SudoCommand{}, err
+	}
 	if err := sudoProgramAllowed(strings.Fields(rest)); err != nil {
 		return SudoCommand{}, err
 	}
-	return SudoCommand{Flags: flags, Inner: rest}, nil
+	return SudoCommand{Flags: flags, Inner: rest, Expands: expands}, nil
+}
+
+// errSudoNotSimple: el que es diu al model quan l'ordre de root no és una
+// sola ordre simple.
+var errSudoNotSimple = errors.New("one simple command per sudo: no ;, &&, ||, pipes (|), &, redirections (< >), newlines, $ variables, $( ) or backticks outside single quotes. " +
+	"To see the output, do not filter it with pipes: run the command as is (the output comes back to you) and read it. " +
+	"To write a root-owned file, write it inside the project first and copy it with its own call: «sudo cp <project file> /etc/…». Write values literally instead of $VARIABLES")
+
+// sudoSimpleCommand comprova que l'ordre de dins sigui una sola ordre simple:
+// cap operador de shell, redirecció, salt de línia, variable ni substitució
+// fora de cometes simples. Abans, «sudo apt-get update && curl -d @- …» o
+// «sudo tee /etc/x» podien llegir la contrasenya que quedava a l'entrada
+// estàndard si sudo no la llegia (NOPASSWD). expands diu si té comodins o ~.
+func sudoSimpleCommand(inner string) (expands bool, err error) {
+	var sq, dq bool
+	wordStart := true
+	for i := 0; i < len(inner); i++ {
+		c := inner[i]
+		switch {
+		case sq:
+			sq = c != '\''
+			continue
+		case c == '\\':
+			i++ // el caràcter escapat és literal
+			wordStart = false
+			continue
+		case dq:
+			if c == '$' || c == '`' {
+				return false, errSudoNotSimple
+			}
+			dq = c != '"'
+			continue
+		}
+		switch c {
+		case '\'':
+			sq = true
+		case '"':
+			dq = true
+		default:
+			exp, bad := sudoUnquoted(c, wordStart)
+			if bad {
+				return false, errSudoNotSimple
+			}
+			expands = expands || exp
+		}
+		wordStart = c == ' ' || c == '\t'
+	}
+	if sq || dq {
+		return false, errors.New("sudo command with unbalanced quotes")
+	}
+	return expands, nil
+}
+
+// sudoUnquoted classifica un caràcter fora de cometes: bad si és un operador,
+// una redirecció, un salt de línia o una substitució; expands si és un
+// comodí o una ~ a l'inici d'una paraula.
+func sudoUnquoted(c byte, wordStart bool) (expands, bad bool) {
+	switch c {
+	case ';', '&', '|', '<', '>', '\n', '\r', '`', '$', '(', ')':
+		return false, true
+	case '*', '?', '[':
+		return true, false
+	case '~':
+		return wordStart, false
+	}
+	return false, false
 }
 
 var reSudoUser = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
@@ -163,9 +237,21 @@ func SudoInnerCheck(inner string, extraDeny []string) error {
 }
 
 // Line és l'ordre que s'executa: sudo -S -k -p ” amb els flags i l'ordre.
+//
+// L'ordre de root no veu mai l'entrada estàndard que porta la contrasenya:
+// corre dins de «sh -c 'exec </dev/null; exec <ordre>'». Si sudo no la llegeix
+// (una regla NOPASSWD, un sudoers sense -S), la contrasenya es queda a la
+// canonada i ningú més no la llegeix: ni «tee», ni «cat», ni res que vingui
+// després (ParseSudo ja no accepta res després).
 func (s SudoCommand) Line() string {
 	parts := append([]string{"sudo", "-S", "-k", "-p", "''"}, s.Flags...)
-	return strings.Join(append(parts, "--", s.Inner), " ")
+	script := "exec </dev/null; exec " + s.Inner
+	return strings.Join(append(parts, "--", "sh", "-c", shellQuote(script)), " ")
+}
+
+// shellQuote posa s entre cometes simples per a la shell (' → '\”).
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // BashSudo executa una ordre de sudo validada amb la contrasenya per
