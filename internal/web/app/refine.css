@@ -1644,3 +1644,29 @@ html body:not(.shell-winds) #main .run-summary-file { font-family:inherit; }
 /* Amb moltes pestanyes s'encongeixen (fins a 64 px) abans de desbordar (F3). */
 #docPane .doc-tab { flex:0 1 auto; min-width:64px; }
 #docPane .doc-tab-name { min-width:0; }
+
+/* Barra lateral sense duplicats (convs.js · sidebarTree): cada conversa en un
+   sol lloc. Les subsessions van niuades sota la mare, amb una línia guia com
+   la dels projectes, i la mare té un desplegable propi. */
+html body #side .conv-twist { flex:none; display:inline-flex; align-items:center; justify-content:center;
+  width:18px; height:18px; margin:0 auto 0 -2px; padding:0; border:0; border-radius:5px;
+  background:transparent; color:var(--faint); cursor:pointer; }
+html body #side .conv-twist svg { width:12px; height:12px; transition:transform .12s; }
+html body #side .conv.has-kids .conv-t { flex:0 1 auto; }
+html body #side .conv-twist[aria-expanded="true"] svg { transform:rotate(90deg); }
+html body #side .conv-twist:hover, html body #side .conv-twist:focus-visible { color:var(--ink); background:var(--hover-alt); }
+html body #side .conv-children { margin:0 0 2px 12px; padding-left:2px; border-left:1.5px solid var(--line); }
+html body #side #projectList .project-conversations .conv-children .conv,
+html body #side .conv-children .conv { padding-left:10px; }
+html body #side .conv-kids { flex:none; min-width:16px; padding:0 4px; border-radius:8px; background:var(--hover-alt);
+  color:var(--faint); font-size:var(--t1); line-height:16px; text-align:center; font-variant-numeric:tabular-nums; }
+html body #side .conv-wt { flex:none; display:inline-flex; color:var(--faint); }
+html body #side .conv-wt svg { width:13px; height:13px; }
+html body #side .conv.current .conv-wt { color:var(--accent); }
+html body #side .conv-inner-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--amber); }
+html body #side .conv-inner-dot.waiting { box-shadow:0 0 0 2px color-mix(in srgb, var(--amber) 30%, transparent); }
+html body #side .project-open .conv-inner-dot { margin-left:auto; }
+html body #side .project-open .conv-inner-dot + .project-count { margin-left:6px; }
+html body #side .project-open .project-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body #side .project-open .project-count { flex:none; margin-left:auto; color:var(--faint); font-size:var(--t1);
+  font-weight:400; font-variant-numeric:tabular-nums; }
