@@ -551,6 +551,12 @@ test('under Conversations solo threads and groups are ordered together, newest f
   assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Group one', 'Solo 1', 'Solo 2', 'Group two', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Group three']);
 });
 
+test('a conversation title is plain text: the markdown of the first line of a reply does not show (** ` # links)', async () => {
+  const threads = [{ wind: 'gregal', name: 'company-md', title: 'Per aquesta nit: **Mistborn**, de `Sanderson` i [més](https://x.test)', at: new Date().toISOString(), msgs: 2 }];
+  const f = await boot({ api: r => r.url === '/api/winds/threads' ? { ok: true, status: 200, json: async () => ({ threads }) } : null });
+  assert.ok(threadNames(f).includes('Per aquesta nit: Mistborn, de Sanderson i més'), 'got ' + threadNames(f).join(' | '));
+});
+
 
 
 
