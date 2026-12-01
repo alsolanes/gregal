@@ -49,7 +49,6 @@ import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -1610,23 +1609,24 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     }
                     items(items, key = { it.name }) { s ->
                         val look = s.look()
-                        // Una conversa amb un vent porta la seva cara; la rotllana i
-                        // l'agent, la seva icona. El tipus també en paraules.
+                        // Una conversa amb un vent porta la seva cara i la rotllana la seva icona;
+                        // la de l'agent no en porta (era la mateixa bombolla a cada fila). El tipus, en paraules.
                         val wind = if (look.kind == ConvKind.WIND) winds.firstOrNull { it.name == look.title } else null
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        Row(Modifier.fillMaxWidth().clip(GregalShape.large)
                             .background(if (s.current) SeaSoft(.14f) else Color.Transparent)
                             .clickable { vm.resumeSession(s.name) }.heightIn(min = 72.dp)
                             .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                                if (wind != null) WindFace(size = 28, accent = Color(wind.argb), style = wind.faceStyle)
-                                else Icon(if (look.kind == ConvKind.GROUP) Icons.Rounded.Forum else Icons.Rounded.ChatBubbleOutline, null,
-                                    tint = Muted, modifier = Modifier.size(21.dp))
+                            if (wind != null || look.kind == ConvKind.GROUP) {
+                                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                                    if (wind != null) WindFace(size = 28, accent = Color(wind.argb), style = wind.faceStyle)
+                                    else Icon(Icons.Rounded.Forum, null, tint = Muted, modifier = Modifier.size(21.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
                             }
-                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(look.title, fontWeight = if (s.current) FontWeight.SemiBold else FontWeight.Normal, fontSize = GregalSize.body, color = if (s.current) Ink else Tinta,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val count = if (s.msgs == 1) tr(lang, "app.sess.oneMessage")
                                     else tr(lang, "app.sess.messages", s.msgs)
                                 val kind = tr(lang, when (look.kind) { ConvKind.WIND -> "app.sess.kindWind"; ConvKind.GROUP -> "app.sess.kindGroup"; ConvKind.AGENT -> "app.sess.kindAgent" })
