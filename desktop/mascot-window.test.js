@@ -403,3 +403,165 @@ test('mascot view: short click activates, hold-and-move drags, controls and Esc'
   v.doc.listeners.keydown({ key: 'Escape', preventDefault() {} });
   assert.deepEqual(v.calls, [['collapse', false]]);
 });
+
+// Mode «vora»: el dock dels vents.
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+function dockSetup(t, extra = {}) {
+  const dir = tmp(t);
+  const { FakeWindow, created } = fakeElectronWindows();
+  const area = { x: 0, y: 0, width: 1920, height: 1040 };
+  const scr = { getAllDisplays: () => [{ workArea: area }], getPrimaryDisplay: () => ({ workArea: area }), getDisplayNearestPoint: () => ({ workArea: area }) };
+  const docked = [];
+  const m = createMascotWindow({ BrowserWindow: FakeWindow, screen: scr, dir, htmlPath: path.join(__dirname, 'mascot.html'), preloadPath: 'x', onDock: msg => docked.push(msg), lang: () => 'ca', ...extra });
+  m.setEnabled(true);
+  m.setWind({ id: 'gregal', name: 'Gregal' });
+  return { dir, m, w: created[0], created, docked };
+}
+
+test('edge mode: dropped against a side edge it becomes a 64x132 tab, remembered; corners stay a panel', t => {
+  const { EDGE_W, EDGE_H, UNDOCK, edgeOf, dockAt } = require('./mascot-window');
+  const area = { x: 0, y: 0, width: 1920, height: 1040 };
+  assert.equal(edgeOf({ x: 1920 - SIZE - 10, y: 400 }, SIZE, area), 'right');
+  assert.equal(edgeOf({ x: 5, y: 400 }, SIZE, area), 'left');
+  assert.equal(edgeOf({ x: 1920 - SIZE, y: 1040 - SIZE }, SIZE, area), null, 'a corner belongs to the panel');
+  assert.equal(edgeOf({ x: 800, y: 400 }, SIZE, area), null);
+  assert.deepEqual(dockAt('right', 500, area), { x: 1920 - EDGE_W, y: 500 - EDGE_H / 2 });
+  assert.deepEqual(dockAt('left', 10, area), { x: 0, y: 0 }, 'kept on screen');
+  const { dir, m, w, created } = dockSetup(t);
+  // Arrossegat fins a tocar la vora dreta, a mitja alçada.
+  const y0 = w.pos[1];
+  m.drag('start', 0, 0);
+  m.drag('move', 5000, 400 - y0);
+  m.drag('end', 5000, 400 - y0);
+  assert.equal(m.edge(), 'right');
+  assert.deepEqual(w.size, [EDGE_W, EDGE_H]);
+  assert.deepEqual(w.pos, [1920 - EDGE_W, 400 + SIZE / 2 - EDGE_H / 2]);
+  assert.equal(w.sent.at(-1)[1].edge, 'right');
+  assert.deepEqual(JSON.parse(fs.readFileSync(positionPath(dir), 'utf8')), { x: 1920 - EDGE_W, y: 400 + SIZE / 2 - EDGE_H / 2, edge: 'right' });
+  // La pestanya no es plega ni salta de racó.
+  assert.equal(m.setCollapsed(true), false);
+  assert.equal(m.snap(), false);
+  // Amunt i avall, i una mica cap endins: segueix a la vora.
+  m.drag('start', 0, 0);
+  m.drag('end', -(UNDOCK - 1), -100);
+  assert.equal(m.edge(), 'right');
+  assert.deepEqual(w.pos, [1920 - EDGE_W, 400 + SIZE / 2 - EDGE_H / 2 - 100]);
+  // Es torna a obrir enganxada; en una pantalla més gran, a tocar de la seva vora.
+  m.setEnabled(false);
+  m.setEnabled(true);
+  const w2 = created.at(-1);
+  assert.deepEqual([w2.options.width, w2.options.height, w2.options.x], [EDGE_W, EDGE_H, 1920 - EDGE_W]);
+  assert.equal(w2.sent.at(-1)[1].edge, 'right');
+  const wide = { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 2560, height: 1400 } }], getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 2560, height: 1400 } }) };
+  assert.equal(loadPosition(dir, wide).x, 2560 - EDGE_W);
+  // Estirada cap endins: torna a penell (mentre s'arrossega ja ho és).
+  m.drag('start', 0, 0);
+  m.drag('move', -400, 0);
+  assert.equal(m.edge(), null);
+  assert.deepEqual(w2.size, [SIZE, SIZE]);
+  assert.equal(w2.sent.at(-1)[1].edge, null);
+  m.drag('end', -400, 0);
+  assert.equal(m.edge(), null);
+  assert.equal(JSON.parse(fs.readFileSync(positionPath(dir), 'utf8')).edge, undefined);
+  // A l'esquerra, igual; «Torna al penell» del menú també la desenganxa.
+  m.drag('start', 0, 0);
+  m.drag('end', -5000, 0);
+  assert.equal(m.edge(), 'left');
+  assert.equal(w2.pos[0], 0);
+  assert.equal(m.menuChoice('panel'), true);
+  assert.equal(m.edge(), null);
+  assert.equal(w2.pos[0], MARGIN);
+  assert.deepEqual(w2.size, [SIZE, SIZE]);
+  // Sense vents (Gregal Codi diu null): no hi ha pestanya, i la que hi era torna a penell.
+  m.drag('start', 0, 0);
+  m.drag('end', 5000, 0);
+  assert.equal(m.edge(), 'right');
+  assert.equal(m.setWind(null), true);
+  assert.equal(m.edge(), null);
+  assert.deepEqual(w2.size, [SIZE, SIZE]);
+  assert.equal(w2.sent.at(-1)[1].wind, null);
+  m.drag('start', 0, 0);
+  m.drag('end', 5000, 0);
+  assert.equal(m.edge(), null, 'no wind, no tab');
+  assert.equal(w2.pos[0], 1920 - SIZE - MARGIN, 'just the magnet');
+});
+
+test('edge mode: the wind comes validated from the page; face, + and menu go back through onDock', t => {
+  const { cleanWind } = require('./mascot-window');
+  assert.equal(cleanWind(null), null);
+  assert.equal(cleanWind({ id: '../x' }), null);
+  assert.deepEqual(cleanWind({ id: 'marinada', name: ' Marinada ', color: 'red', face: 'data:image/svg+xml;base64,AAAA', news: -3, choices: [{ id: 'a b' }, { id: 'gregal', name: 'Gregal' }, { id: 'gregal' }] }),
+    { id: 'marinada', name: 'Marinada', color: '', face: '', news: 0, pinned: '', choices: [{ id: 'gregal', name: 'Gregal' }] });
+  assert.equal(cleanWind({ id: 'x', face: 'data:image/png;base64,' + 'A'.repeat(400000) }).face, '', 'too big');
+  assert.equal(cleanWind({ id: 'x', news: 5000 }).news, 999);
+  const popups = [];
+  const Menu = { buildFromTemplate: tpl => ({ popup: o => popups.push([tpl, o]) }) };
+  const { m, w, docked } = dockSetup(t, { Menu });
+  assert.equal(m.setWind({ id: 'bad id' }), false);
+  assert.equal(m.setWind({ id: 'marinada', name: 'Marinada', color: '#3A7BD5', face: PNG, news: 2, choices: [{ id: 'gregal', name: 'Gregal' }, { id: 'marinada', name: 'Marinada' }] }), true);
+  assert.deepEqual(w.sent.at(-1)[1].wind, { id: 'marinada', name: 'Marinada', color: '#3A7BD5', face: PNG, news: 2, pinned: '', choices: [{ id: 'gregal', name: 'Gregal' }, { id: 'marinada', name: 'Marinada' }] });
+  // En mode penell, la cara, el «+» i el menú no fan res.
+  assert.equal(m.openWind(), false);
+  assert.equal(m.showMenu(), false);
+  m.drag('start', 0, 0);
+  m.drag('end', 5000, -300);
+  assert.equal(m.edge(), 'right');
+  assert.equal(m.openWind(), true);
+  assert.equal(m.newChat(), true);
+  assert.deepEqual(docked, [{ action: 'open', id: 'marinada' }, { action: 'new', id: 'marinada' }]);
+  // El menú: fixar qualsevol dels vents, seguir l'última conversa, tornar a penell, amagar.
+  assert.deepEqual(m.dockMenu().map(i => i.id), ['pin:gregal', 'pin:marinada', 'follow', '-', 'panel', 'hide']);
+  assert.equal(m.dockMenu()[0].label, 'Fixa Gregal');
+  assert.equal(m.dockMenu()[2].checked, true);
+  assert.equal(m.showMenu(), true);
+  const [tpl, opts] = popups[0];
+  assert.equal(opts.window, w);
+  assert.equal(tpl[3].type, 'separator');
+  tpl[0].click();
+  assert.deepEqual(docked.at(-1), { action: 'pin', id: 'gregal' });
+  assert.equal(m.menuChoice('pin:intrus'), false);
+  assert.equal(m.menuChoice('follow'), true);
+  assert.deepEqual(docked.at(-1), { action: 'pin', id: '' });
+});
+
+test('main process: the dock wind only from the trusted page; its clicks only from the dock, forwarded to the page', t => {
+  const dir = tmp(t);
+  const listeners = new Map();
+  const { FakeWindow, created } = fakeElectronWindows();
+  const electron = {
+    shell: {}, app: { getPath: () => dir, whenReady: () => ({ then() {} }), on() {} },
+    ipcMain: { on: (name, fn) => listeners.set(name, fn), handle() {} },
+    dialog: {}, nativeTheme: { shouldUseDarkColors: false }, screen, BrowserWindow: FakeWindow,
+  };
+  const localRequire = createRequire(path.join(__dirname, 'main.js'));
+  const context = { require: name => name === 'electron' ? electron : localRequire(name), process: { env: {}, platform: process.platform }, __dirname, URL, console, setTimeout, clearTimeout, AbortController, fetch: async () => ({ ok: false }) };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8') + '\nthis.testWire = wireIPC; this.testSetMain = w => { mainWin = w; };', context);
+  const frame = { url: 'http://127.0.0.1:8097/' };
+  const main = new FakeWindow({});
+  main.webContents.mainFrame = frame;
+  created.length = 0;
+  context.testWire(() => main);
+  context.testSetMain(main);
+  const trusted = { sender: main.webContents, senderFrame: frame };
+  listeners.get('gregal:preference-save')(trusted, 'gregal_desktop_mascot', '1');
+  const w = created[0];
+  const own = { sender: w.webContents, senderFrame: w.webContents.mainFrame };
+  listeners.get('gregal:mascot-wind')(own, { id: 'intrus' });
+  listeners.get('gregal:mascot-wind')(trusted, 'marinada');
+  listeners.get('gregal:mascot-wind')(trusted, { id: '<b>' });
+  assert.equal(w.sent.at(-1)[1].wind, null);
+  listeners.get('gregal:mascot-wind')(trusted, { id: 'marinada', name: 'Marinada', face: PNG, news: 1 });
+  assert.equal(w.sent.at(-1)[1].wind.name, 'Marinada');
+  listeners.get('gregal:mascot-drag')(own, 'start', 0, 0);
+  listeners.get('gregal:mascot-drag')(own, 'end', 5000, -400);
+  // La pàgina no pot fer veure que s'ha clicat la pestanya.
+  listeners.get('gregal:mascot-open-wind')(trusted);
+  listeners.get('gregal:mascot-new-chat')(trusted);
+  assert.equal(main.sent.filter(s => s[0] === 'gregal:dock').length, 0);
+  listeners.get('gregal:mascot-open-wind')(own);
+  listeners.get('gregal:mascot-new-chat')(own);
+  assert.deepEqual(main.sent.filter(s => s[0] === 'gregal:dock').map(s => s[1]), [{ action: 'open', id: 'marinada' }, { action: 'new', id: 'marinada' }]);
+  assert.equal(main.focused, 2, 'opening a wind brings the main window forward');
+  listeners.get('gregal:mascot-menu')(own); // sense Menu a la prova: no peta
+});
+
