@@ -3,6 +3,7 @@ package tools
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -210,7 +211,7 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 			return Risk{"install", short()}, true
 		}
 	case "curl", "wget", "invoke-webrequest", "iwr", "bitsadmin":
-		if localhostURL(args) {
+		if localhostURL(args) || discardsOutput(prog, args) {
 			return Risk{}, false
 		}
 		if prog == "wget" && !has("-O") && !has("-qO-") && !strings.Contains(seg, "-O-") {
@@ -220,7 +221,7 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 			}
 			return Risk{}, false
 		}
-		if (reDlOutFlag.MatchString(" "+seg) || strings.Contains(seg, "-o ") || strings.Contains(seg, "-O ")) && reDlExt.MatchString(seg) {
+		if (reDlOutFlag.MatchString(" "+seg) || strings.Contains(seg, "-o ") || strings.Contains(seg, "-O ") || shortSaveFlag(args)) && reDlExt.MatchString(seg) {
 			return Risk{"download", short()}, true
 		}
 	case "rm", "rmdir", "del", "erase", "rd", "remove-item", "shred", "unlink":
@@ -273,6 +274,77 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 		}
 	}
 	return Risk{}, false
+}
+
+// discardsOutput: una comprovació que no guarda res (curl -o /dev/null -w
+// '%{http_code}', wget --spider) no és una baixada encara que la URL acabi en
+// .apk o .zip. Abans cada «la web respon?» contra un túnel demanava permís
+// de «download», i el vent el tornava a demanar a la comprovació següent.
+func discardsOutput(prog string, args []string) bool {
+	if prog == "wget" {
+		return slices.Contains(args, "--spider")
+	}
+	if prog != "curl" {
+		return false
+	}
+	outs := 0
+	for i, a := range args {
+		if curlRemoteName(a) {
+			return false
+		}
+		v, ok := curlOutputValue(args, i)
+		if !ok {
+			continue
+		}
+		if !nullOutput(v) {
+			return false
+		}
+		outs++
+	}
+	return outs > 0
+}
+
+// curlRemoteName: -O, --remote-name, --output-dir o -sSLO guarden un fitxer
+// amb el nom de la URL.
+func curlRemoteName(a string) bool {
+	if a == "--remote-name" || a == "--remote-name-all" || strings.HasPrefix(a, "--output-dir") {
+		return true
+	}
+	return len(a) > 1 && a[0] == '-' && (len(a) == 2 || a[1] != '-') && strings.ContainsRune(a[1:], 'O')
+}
+
+// curlOutputValue: si args[i] és -o/--output (també -sSo), on escriu.
+func curlOutputValue(args []string, i int) (string, bool) {
+	a := args[i]
+	if v, ok := strings.CutPrefix(a, "--output="); ok {
+		return v, true
+	}
+	if a != "--output" && (len(a) < 2 || a[0] != '-' || a[1] == '-' || !strings.HasSuffix(a, "o")) {
+		return "", false
+	}
+	if i+1 >= len(args) {
+		return "", true
+	}
+	return args[i+1], true
+}
+
+func nullOutput(v string) bool {
+	switch strings.ToLower(v) {
+	case "/dev/null", "nul", "$null", "-":
+		return true
+	}
+	return false
+}
+
+// shortSaveFlag: opcions curtes juntes que guarden un fitxer (curl -sSLO,
+// curl -sSLo x.zip). Abans només es veien soles.
+func shortSaveFlag(args []string) bool {
+	for _, a := range args {
+		if len(a) > 2 && a[0] == '-' && a[1] != '-' && (strings.ContainsRune(a, 'O') || strings.HasSuffix(a, "o")) {
+			return true
+		}
+	}
+	return false
 }
 
 func localhostURL(args []string) bool {

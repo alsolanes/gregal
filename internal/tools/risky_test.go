@@ -115,3 +115,33 @@ func TestRiskyFollowsCdBeforeADelete(t *testing.T) {
 		}
 	}
 }
+
+// Comprovar que una web o un túnel respon no és baixar res: la sortida va a
+// /dev/null. Abans cada comprovació demanava un permís de «download» nou.
+func TestRiskyChecksThatDiscardOutputAreNotDownloads(t *testing.T) {
+	proj := t.TempDir()
+	home := filepath.Dir(proj)
+	for _, cmd := range []string{
+		`curl -s -o /dev/null -w "%{http_code}" https://abc.trycloudflare.com/gregal-vents.apk`,
+		`curl -sS -o /dev/null -w '%{http_code} %{size_download}\n' https://abc.trycloudflare.com/app-release.apk`,
+		`curl -sSo /dev/null https://abc.trycloudflare.com/x.zip`,
+		`curl -s --output=/dev/null https://abc.trycloudflare.com/x.zip`,
+		`curl.exe -s -o NUL https://abc.trycloudflare.com/x.zip`,
+		`curl -s -r 0-0 -o /dev/null https://abc.trycloudflare.com/run.sh`,
+		`wget --spider https://abc.trycloudflare.com/x.apk`,
+	} {
+		if r, ok := Risky(cmd, proj, home); ok {
+			t.Errorf("%q → %+v, no és una baixada", cmd, r)
+		}
+	}
+	for _, cmd := range []string{
+		`curl -s -o /dev/null -O https://e.com/x.zip`,
+		`curl -o /dev/null -o app.apk https://e.com/a https://e.com/app.apk`,
+		`curl -sSLO https://e.com/x.zip`,
+		`curl -o app.apk https://e.com/app.apk`,
+	} {
+		if r, ok := Risky(cmd, proj, home); !ok || r.Kind != "download" {
+			t.Errorf("%q → %+v ok=%v, volia download", cmd, r, ok)
+		}
+	}
+}
