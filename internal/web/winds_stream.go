@@ -269,11 +269,10 @@ func rotllanaChatBrief(s *Server, rot Rotllana, speakingWind companion.Wind, con
 	return system, brief
 }
 
-// windTurnTimeout és el temps d'un torn del xat directe d'un vent. Amb
-// l'auto-continuació (plan.go) un torn pot encadenar tres rondes de passos:
-// fer, provar i publicar un joc amb un model lent no hi cabia en 5 minuts
-// («context deadline exceeded» a mitja feina). Amb cinc rondes (fer una web
-// sencera, provar-la i ensenyar-la en un sol torn), 25 minuts.
+// windTurnTimeout és el temps de les crides a un vent que no són el seu xat
+// (consultes, invitacions, encàrrecs). El xat directe i la represa d'un torn
+// aparcat tenen un termini per ronda que no compta les esperes de la persona
+// (winds_clock.go): amb un model local lent, 32 passos ja eren 20 minuts.
 var windTurnTimeout = 25 * time.Minute
 
 // windTurnOutput keeps HTTP response framing out of the turn logic.
@@ -349,7 +348,8 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		fail(http.StatusBadRequest, "missatge buit")
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), windTurnTimeout)
+	// Termini per ronda i sense comptar les esperes de la persona (winds_clock.go).
+	ctx, cancel := withWindTurnClock(context.Background())
 	defer cancel()
 	ctx, doneTurn := s.beginWindTurn("wind", wind.ID, ctx)
 	defer doneTurn()

@@ -16,8 +16,8 @@ import (
 	"gregal/internal/config"
 	"gregal/internal/events"
 	"gregal/internal/llm"
-	"gregal/internal/tools"
 	"gregal/internal/runs"
+	"gregal/internal/tools"
 )
 
 // Magatzem durable de decisions i represa dels torns aparcats (B4).
@@ -459,7 +459,7 @@ func (s *Server) windResumeExec(id string) runs.Executor {
 		hist := windHistoryFor(s, rec.Resume.Thread)
 		_ = s.Hub().appendEvent(events.Event{SessionID: run.Session, User: s.usuari(), RunID: int(run.ID), Kind: "run_started", Text: "torn reprès: decisió " + rec.ID})
 
-		tctx, cancel := context.WithTimeout(ctx, windTurnTimeout)
+		tctx, cancel := withWindTurnClock(ctx)
 		defer cancel()
 		tctx, doneTurn := s.beginWindTurn("wind", wind.ID, tctx)
 		defer doneTurn()

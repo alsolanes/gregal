@@ -613,6 +613,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	first := true
 	retried := false
 	for round := 0; ; round++ {
+		// Cada ronda té el seu temps (winds_clock.go): una feina llarga amb un
+		// model lent no es talla per haver fet bé les rondes anteriors.
+		windClockNewRound(ctx)
 		last := round >= rounds
 		loop.SenseTancarPassos = interactive && !last
 		switch {

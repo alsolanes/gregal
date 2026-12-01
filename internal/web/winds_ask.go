@@ -168,6 +168,8 @@ func windEffectHash(name, args string) string {
 // és aparcable i ningú no respon en windAskLive, l'aparca (askParked).
 // args són els arguments de la crida: lliguen l'aprovació a l'efecte exacte.
 func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), r *windAskReq, args string) (windAnswer, windAskOutcome) {
+	// El temps que la persona triga a respondre no és temps de la ronda.
+	defer windClockPause(ctx)()
 	effect := &windEffect{Type: "tool_call", Tool: r.Name, Kind: r.Kind, Summary: r.What}
 	if r.Type == "question" {
 		effect = &windEffect{Type: "question", Tool: "question", Summary: r.Query}
