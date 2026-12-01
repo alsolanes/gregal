@@ -990,10 +990,15 @@
   for(const b of [...nav.querySelectorAll('.vw-nav-channel'),...(content?.querySelectorAll('.vw-start-face')||[])])if(winds.has(b.dataset.wind)){b.classList.add('vw-bounce');setTimeout(()=>b.classList.remove('vw-bounce'),1200);}
   for(const n of list)alertNews(n);
  }
+ // Tocar l'avís de l'escriptori obre la novetat, com al navegador (abans no feia res).
+ const notified=new Map();
+ // Un sol oient encara que el plafó es munti més d'una vegada: el darrer muntatge és el que obre.
+ root.__gregalNewsOpen=open=>{const m=/^novetat:(.+)$/.exec(open);const n=m&&notified.get(m[1]);if(n){notified.delete(m[1]);openNovetat(n).catch(fail);}};
+ if(!root.__gregalNewsOpenHooked){root.__gregalNewsOpenHooked=true;root.gregalDesktop?.onNotificationOpen?.(open=>root.__gregalNewsOpen?.(open));}
  function alertNews(n){
   const name=state.winds.find(w=>w.id===n.wind)?.name||n.name||'';
   // A l'escriptori, també amb la finestra visible però darrere d'una altra (com agent-browser.js).
-  if((document.hidden||document.hasFocus?.()===false)&&root.gregalDesktop?.notify){root.gregalDesktop.notify(name,newsText(n)).then(ok=>{if(!ok)toast(n,name);},()=>toast(n,name));return;}
+  if((document.hidden||document.hasFocus?.()===false)&&root.gregalDesktop?.notify){notified.set(String(n.id),n);root.gregalDesktop.notify(name||'Gregal',newsText(n),'novetat:'+n.id).then(ok=>{if(!ok)toast(n,name);},()=>toast(n,name));return;}
   if(document.hidden&&root.Notification?.permission==='granted'){const note=new root.Notification(name,{body:newsText(n),tag:n.id});note.onclick=()=>{root.focus?.();note.close();openNovetat(n).catch(fail);};return;}
   toast(n,name);
  }
