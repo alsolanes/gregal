@@ -254,7 +254,10 @@ export const convs = {
     const resumed = resumedSessions();
     const fila = (c, inProject = false) => {
       const sessionId = c.live_session || resumed[c.name] || (c.current ? window.gregalSession : '');
-      const live = (sessionId ? liveById.get(sessionId) : null) || liveByConversation.get(c.name) || null;
+      // Una sessió que ara té oberta una altra conversa no és d'aquesta: totes
+      // les represes a «default» n'heretaven el «Treballant» (F5).
+      const byId = sessionId ? liveById.get(sessionId) : null;
+      const live = (byId && (!byId.conversation || byId.conversation === c.name) ? byId : null) || liveByConversation.get(c.name) || null;
       // `live_busy` és una foto de quan es va carregar la llista desada. Un
       // cop tenim la llista viva (cada 5 s), mana ella: una sessió que ja no
       // hi és (acabada, tancada, servidor reiniciat) no està treballant.
@@ -441,6 +444,9 @@ export const convs = {
       const d = await r.json();
       if (version !== this._openVersion) return;
       saveResumedSession(name, window.gregalSession || 'default');
+      // El títol de la capçalera, ja: abans esperava el sondeig de sessions (~3 s, F9).
+      const titol = $('topSessionTitle');
+      if (titol && d.title) { titol.textContent = d.title; titol.hidden = false; }
       const main = $('main');
       if (main) main.innerHTML = '';
       // Tool calls come back as compact, already finished rows (paired with
