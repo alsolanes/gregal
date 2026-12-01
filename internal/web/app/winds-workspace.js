@@ -110,11 +110,13 @@
  function closeDrawer(){if(document.body.classList.contains('vw-drawer'))setDrawer(false);}
  // L'estrella és un botó germà del fil, no un fill: un botó dins d'un botó no s'hi pot arribar amb el teclat.
  function threadStar(key,fav){const label=fav?t('Treu dels preferits','Remove from favorites'):t('Afegeix als preferits','Add to favorites');const s=iconOnly('star',label,async()=>{const m=state.meta||{};const favs=new Set(m.favorites||[]);fav?favs.delete(key):favs.add(key);await call('/api/winds/meta','POST',{favorites:[...favs],sections:m.sections||[]});await load();},'vw-star'+(fav?' on':''));s.setAttribute('aria-pressed',String(fav));return s;}
- const cleanTitle=s=>String(s||'').replace(/^\s*\[[^\]]{0,80}\]\s*/,'').replace(/^(Obre|Open)\s+https?:\/\/(www\.)?([^\/\s]+)\S*/i,'$1 $3').trim()||String(s||'');
+ // Els títols surten de la primera línia d'una resposta: sense el markdown (**, `, #, enllaços).
+ const plainTitle=s=>String(s||'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/^\s*(#{1,6}|>)\s+/,'').replace(/\*\*|__|`|~~/g,'').replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=[\s).,:;!?]|$)/g,'$1$2');
+ const cleanTitle=s=>plainTitle(s).replace(/^\s*\[[^\]]{0,80}\]\s*/,'').replace(/^(Obre|Open)\s+https?:\/\/(www\.)?([^\/\s]+)\S*/i,'$1 $3').trim()||String(s||'');
  function threadButton(chat,cls='vw-nav-item vw-thread'){const n=btn('',()=>openChat(chat),cls);const label=cleanTitle(chat.name);n.append(el('span','vw-thread-label',label));n.title=label;if(state.view==='chat'&&state.active?.id===chat.id)n.setAttribute('aria-current','page');return n;}
  // Una conversa a soles amb un vent: la seva cara i la primera cosa que li vas demanar.
  // Una conversa a soles a la barra: la cara (sobre el color del vent), el títol i, a la dreta, quan.
- function soloButton(th){const w=state.winds.find(w=>w.id===th.wind);const n=btn('',()=>{if(w)talkTo(w,th.name).catch(fail);},'vw-nav-item vw-thread vw-thread-solo');if(w){n.style.setProperty('--c',w.color);n.append(face(w,null,22));}n.append(el('span','vw-thread-label',th.title||w?.name||''));const when=th.at&&root.gregalNotes?.dayText?root.gregalNotes.dayText(th.at,ca()?'ca':'en'):'';if(when)n.append(el('small','vw-thread-when',when));n.title=(w?w.name+' · ':'')+(th.title||'');if(state.view==='chat'&&state.active?.id===th.name)n.setAttribute('aria-current','page');return n;}
+ function soloButton(th){const w=state.winds.find(w=>w.id===th.wind);const n=btn('',()=>{if(w)talkTo(w,th.name).catch(fail);},'vw-nav-item vw-thread vw-thread-solo');if(w){n.style.setProperty('--c',w.color);n.append(face(w,null,22));}n.append(el('span','vw-thread-label',cleanTitle(th.title)||w?.name||''));const when=th.at&&root.gregalNotes?.dayText?root.gregalNotes.dayText(th.at,ca()?'ca':'en'):'';if(when)n.append(el('small','vw-thread-when',when));n.title=(w?w.name+' · ':'')+cleanTitle(th.title);if(state.view==='chat'&&state.active?.id===th.name)n.setAttribute('aria-current','page');return n;}
  async function refreshSolo(){
   // Les dues peticions alhora, perquè la càrrega no s'allargui. summaries dona l'hora de l'últim missatge de cada grup (en segons),
   // per barrejar-los per data amb les converses a soles.
@@ -679,7 +681,7 @@
   foot.append(btn(t('Ajusta el de demà','Tune tomorrow'),()=>avuiSettings(data.settings,()=>paintAvui(feed),true),'vw-avui-tune'));
   body.push(foot);
   // Per reprendre: les converses recents, discretes al final.
-  const resume=[...(state.solo||[]).slice(0,3).map(th=>({w:state.winds.find(w=>w.id===th.wind),label:th.title,go:()=>{const w=state.winds.find(w=>w.id===th.wind);if(w)talkTo(w,th.name).catch(fail);}})),...state.chats.filter(c=>!c.workspace).slice(0,2).map(c=>({w:state.winds.find(w=>(c.members||[]).includes(w.id)),label:c.name,go:()=>openChat(c)}))].slice(0,4);
+  const resume=[...(state.solo||[]).slice(0,3).map(th=>({w:state.winds.find(w=>w.id===th.wind),label:cleanTitle(th.title),go:()=>{const w=state.winds.find(w=>w.id===th.wind);if(w)talkTo(w,th.name).catch(fail);}})),...state.chats.filter(c=>!c.workspace).slice(0,2).map(c=>({w:state.winds.find(w=>(c.members||[]).includes(w.id)),label:c.name,go:()=>openChat(c)}))].slice(0,4);
   if(resume.length){const row=el('div','vw-avui-resume');row.append(el('span','',t('Per reprendre','Pick up')));for(const r of resume){const b=btn('',r.go,'vw-crew-chip');if(r.w)b.append(face(r.w,null,26));b.append(el('span','',r.label||''));row.append(b);}body.push(row);}
   if(content!==target||!feed.isConnected)return;feed.replaceChildren(...body);
  }
