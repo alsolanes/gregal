@@ -81,17 +81,16 @@ class WindRolePillTest {
         return layout.first().isLineEllipsized(0)
     }
 
-    @Test fun `la portada posa l'ofici sota el nom de cada cara`() {
+    // Portada tranquil·la: sota la cara, el nom sol; l'ofici, per al lector de pantalla.
+    @Test fun `la portada no posa la pastilla de l'ofici sota les cares`() {
         val ponent = Wind("ponent", "Ponent", "#EACF87", "Llibres", kit = "books")
         show(DarkPal) {
             VentsStartPage("ca", "Anna", listOf(xaloc, ponent), emptyList(), "", {}, busy = false, onSend = {}, onWind = { _, _ -> }, onThread = {})
         }
         save("start-dark")
-        name("start-wind-xaloc", "Xaloc").assertExists()
-        pillText("start-wind-xaloc", "Música i concerts").assertExists()
-        // Un ofici d'una paraula s'hi llegeix sencer, icona inclosa: no «Ll…».
-        pillIcon("start-wind-ponent").assertExists()
-        assertFalse(pillText("start-wind-ponent", "Llibres").ellipsized())
+        pill("start-wind-xaloc").assertDoesNotExist()
+        pill("start-wind-ponent").assertDoesNotExist()
+        ui.onNodeWithTag("start-wind-xaloc").assertContentDescriptionContains("Xaloc · Música i concerts")
     }
 
     @Test fun `la capçalera del xat d'un vent porta l'ofici al costat del nom`() {

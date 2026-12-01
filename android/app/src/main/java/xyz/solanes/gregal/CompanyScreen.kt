@@ -462,6 +462,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         onThread = { t -> vm.resumeWindThread(t.wind, t.name) },
                         modifier = Modifier.weight(1f),
                         news = newsCount, bounce = arrival, working = windBusy, waiting = asks.map { it.wind }.toSet(),
+                        onAllWinds = { vm.openVentsPanel("directory") },
                     )
                 }
                 WindArrivalBanner(vm, lang, winds, Modifier.padding(pad))

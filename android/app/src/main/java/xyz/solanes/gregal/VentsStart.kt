@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -48,9 +49,10 @@ import kotlin.math.sin
 
 /**
  * La portada d'inici de Vents: salutació i compositor com a la portada de
- * sempre, les cares dels vents a dalt i les converses recents. Escriure-hi
- * comença una conversa nova; abans la portada era un sol fil amb Gregal que
- * no s'acabava mai i els altres vents només eren al calaix.
+ * sempre i, a sota, discrets, Gregal i els vents de sempre (fins a
+ * [StartWindsMax], cara i nom) i les converses recents. Escriure-hi comença
+ * una conversa nova. Abans hi havia totes les cares a dalt, cadascuna amb la
+ * píndola de l'ofici: un mur de color damunt del camp (com l'escriptori).
  */
 @Composable
 internal fun VentsStartPage(
@@ -73,12 +75,23 @@ internal fun VentsStartPage(
     working: Set<String> = emptySet(),
     /** 168: els vents que t'esperen (una pregunta o un permís pendents): cara d'espera, amb la seva marca. */
     waiting: Set<String> = emptySet(),
+    /** «Tots els vents · N»: el directori. Només surt si n'hi ha més dels que caben a la fila. */
+    onAllWinds: (() -> Unit)? = null,
 ) {
+    val usual = startWinds(winds, threads)
     VentsOpening(
         lang, name, text, onText, busy, onPhoto = null, onDoc = null, onSend = onSend,
         modifier = modifier, halo = false,
-        top = { StartFaces(lang, winds, news, bounce, working, waiting, onWind) },
         below = {
+            StartFaces(lang, usual, news, bounce, working, waiting, onWind)
+            if (onAllWinds != null && winds.size > usual.size) Text(
+                (if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›",
+                color = Muted, fontSize = GregalSize.caption,
+                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50))
+                    .clickable(role = Role.Button, onClick = onAllWinds).padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("start-all-winds"),
+            )
+            Spacer(Modifier.height(12.dp))
             if (threads.isNotEmpty()) StartRecents(lang) {
                 threads.forEach { t ->
                     val wind = winds.firstOrNull { it.id == t.wind }
@@ -92,6 +105,19 @@ internal fun VentsStartPage(
         },
         aboveComposer = aboveComposer,
     )
+}
+
+/** Quants vents surten a la portada: la resta, a «Tots els vents». */
+internal const val StartWindsMax = 5
+
+/** Gregal i els vents amb qui has parlat fa menys (les recents, de la més nova a la més vella); si n'hi ha menys, la resta en ordre. */
+internal fun startWinds(winds: List<Wind>, threads: List<WindThread>, max: Int = StartWindsMax): List<Wind> {
+    val out = mutableListOf<Wind>()
+    fun add(w: Wind?) { if (w != null && w !in out && out.size < max) out += w }
+    add(winds.firstOrNull { it.id == "gregal" })
+    threads.forEach { t -> add(winds.firstOrNull { it.id == t.wind }) }
+    winds.forEach { add(it) }
+    return out
 }
 
 /** Un alè de [StartFaceBreathPeriod] s: l'escala de la cara [index] al segon [t], desfasada de la del costat. */
@@ -120,7 +146,8 @@ private fun StartFaces(lang: String, winds: List<Wind>, news: Map<String, Int>, 
         state = list,
         flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Start),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        // Cinc cares de 60 dp han de cabre a 360 dp sense lliscar.
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
         itemsIndexed(winds, key = { _, w -> w.id }) { i, w ->
             var face by remember { mutableStateOf(Rect.Zero) }
@@ -128,9 +155,9 @@ private fun StartFaces(lang: String, winds: List<Wind>, news: Map<String, Int>, 
             val waits = w.id in waiting
             val state = if (waits) tr(lang, "winds.state.waiting") else if (busy) tr(lang, "winds.state.working") else ""
             Column(
-                // Creix fins a 96 dp per la pastilla de l'ofici: a 60 dp només hi cabien dues lletres.
-                Modifier.widthIn(min = 60.dp, max = 96.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onWind(w, face) }
-                    .semantics { stateDescription = state }
+                // Sense la pastilla de l'ofici: el nom sol, i l'ofici per al lector de pantalla.
+                Modifier.widthIn(min = 60.dp, max = 84.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onWind(w, face) }
+                    .semantics { stateDescription = state; if (w.role.isNotBlank()) contentDescription = w.name + " · " + w.role }
                     .padding(vertical = 4.dp).testTag("start-wind-" + w.id),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -147,7 +174,6 @@ private fun StartFaces(lang: String, winds: List<Wind>, news: Map<String, Int>, 
                     }
                 }
                 Text(w.name, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                WindRolePill(w)
             }
         }
     }
