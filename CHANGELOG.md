@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v1.114.0 - 2026-12-01 - Pestanya del vent a la vora de l'escriptori
+
+- **Escriptori: pestanya del vent a la vora de la pantalla (opcional).** A Preferències, «Pestanya del vent a la vora de la pantalla» converteix el penell flotant, quan el deixes a la vora dreta o esquerra, en una pestanya sempre visible amb la cara d'un vent, el nombre de novetats per llegir i un «+». La cara obre el vent amb la novetat ressaltada, el «+» comença una conversa nova i el clic dret en fixa un altre. Ve apagada: sense activar-la, el penell s'enganxa a la vora com sempre.
+
 ## v1.113.0 - 2026-12-01 - Vents tranquils i ben repartits
 
 - **Portada dels Vents tranquil·la.** El camp d'escriure és el primer i es veu sense fer scroll; a sota, discrets, Gregal i els quatre vents que fas servir més (cara i nom, l'especialitat al títol) i «Tots els vents · N». Ja no hi ha la graella de tots els vents amb una píndola de color cadascun, ni a la portada ni a la barra lateral. També a Android, on hi caben cinc cares sense lliscar.
