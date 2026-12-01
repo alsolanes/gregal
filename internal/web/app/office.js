@@ -45,6 +45,12 @@ function posaAmple(px) {
 // Peticions ràpides per tipus: una frase que l'agent entén i que fa servir
 // les eines office. L'usuari pot escriure la seva a més.
 const QUICK = {
+  // Una imatge del projecte: res de «Resumeix» ni «Tradueix» (F4).
+  image: [
+    ['office.quick.describe', 'office.prompt.imageDescribe'],
+    ['office.quick.extractText', 'office.prompt.imageText'],
+    ['office.quick.review', 'office.prompt.visualReview'],
+  ],
   docx: [
     ['office.quick.summarize', 'office.prompt.docSummary'],
     ['office.quick.correct', 'office.prompt.docCorrect'],
@@ -569,6 +575,9 @@ export const office = {
       return tab;
     }));
     document.querySelector('#docPane')?.classList.toggle('has-tabs', this.tabs.length > 1);
+    // L'activa sempre a la vista: amb quatre o més es quedava tallada sota
+    // els botons de la capçalera (F3).
+    bar.querySelector('.doc-tab.on')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   },
   closeTab(t) {
     const k = this.tabKey(t);
