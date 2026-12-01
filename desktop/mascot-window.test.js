@@ -419,7 +419,7 @@ function dockSetup(t, extra = {}) {
   const area = { x: 0, y: 0, width: 1920, height: 1040 };
   const scr = { getAllDisplays: () => [{ workArea: area }], getPrimaryDisplay: () => ({ workArea: area }), getDisplayNearestPoint: () => ({ workArea: area }) };
   const docked = [];
-  const m = createMascotWindow({ BrowserWindow: FakeWindow, screen: scr, dir, htmlPath: path.join(__dirname, 'mascot.html'), preloadPath: 'x', onDock: msg => docked.push(msg), lang: () => 'ca', ...extra });
+  const m = createMascotWindow({ BrowserWindow: FakeWindow, screen: scr, dir, htmlPath: path.join(__dirname, 'mascot.html'), preloadPath: 'x', onDock: msg => docked.push(msg), lang: () => 'ca', dockTab: true, ...extra });
   m.setEnabled(true);
   m.setWind({ id: 'gregal', name: 'Gregal' });
   return { dir, m, w: created[0], created, docked };
@@ -559,8 +559,21 @@ test('main process: the dock wind only from the trusted page; its clicks only fr
   assert.equal(w.sent.at(-1)[1].wind, null);
   listeners.get('gregal:mascot-wind')(trusted, { id: 'marinada', name: 'Marinada', face: PNG, news: 1 });
   assert.equal(w.sent.at(-1)[1].wind.name, 'Marinada');
+  // L'opció apagada (per defecte): a la vora, l'imant de sempre.
   listeners.get('gregal:mascot-drag')(own, 'start', 0, 0);
   listeners.get('gregal:mascot-drag')(own, 'end', 5000, -400);
+  assert.equal(w.sent.at(-1)[1].edge, null);
+  assert.deepEqual(w.size, [SIZE, SIZE]);
+  // Encesa des de Preferències (només la pàgina de confiança): de seguida, sense reiniciar.
+  listeners.get('gregal:preference-save')(own, 'gregal_desktop_mascot_dock', '1');
+  listeners.get('gregal:mascot-drag')(own, 'start', 0, 0);
+  listeners.get('gregal:mascot-drag')(own, 'end', 5000, 0);
+  assert.deepEqual(w.size, [SIZE, SIZE], 'a foreign sender cannot turn it on');
+  listeners.get('gregal:preference-save')(trusted, 'gregal_desktop_mascot_dock', '1');
+  assert.equal(loadPreferences(dir).gregal_desktop_mascot_dock, '1');
+  listeners.get('gregal:mascot-drag')(own, 'start', 0, 0);
+  listeners.get('gregal:mascot-drag')(own, 'end', 5000, 0);
+  assert.equal(w.sent.at(-1)[1].edge, 'right');
   // La pàgina no pot fer veure que s'ha clicat la pestanya.
   listeners.get('gregal:mascot-open-wind')(trusted);
   listeners.get('gregal:mascot-new-chat')(trusted);
@@ -570,6 +583,51 @@ test('main process: the dock wind only from the trusted page; its clicks only fr
   assert.deepEqual(main.sent.filter(s => s[0] === 'gregal:dock').map(s => s[1]), [{ action: 'open', id: 'marinada' }, { action: 'new', id: 'marinada' }]);
   assert.equal(main.focused, 2, 'opening a wind brings the main window forward');
   listeners.get('gregal:mascot-menu')(own); // sense Menu a la prova: no peta
+  // Apagada: la pestanya torna a ser penell, de seguida.
+  listeners.get('gregal:preference-save')(trusted, 'gregal_desktop_mascot_dock', '0');
+  assert.equal(w.sent.at(-1)[1].edge, null);
+  assert.deepEqual(w.size, [SIZE, SIZE]);
+});
+
+test('the edge tab is an option, off by default: off it is the old magnet; turning it off makes the tab a panel again', t => {
+  const { EDGE_W, EDGE_H, DOCK_PREF_KEY } = require('./mascot-window');
+  assert.equal(DOCK_PREF_KEY, 'gregal_desktop_mascot_dock');
+  assert.ok(require('./preferences').allowed(DOCK_PREF_KEY), 'it travels with the other desktop preferences');
+  const { dir, m, w, created } = dockSetup(t, { dockTab: undefined });
+  assert.equal(m.isDock(), false, 'off by default');
+  // Apagada: deixat a la vora, s'hi enganxa amb el marge, sense pestanya.
+  m.drag('start', 0, 0);
+  m.drag('end', 5000, -300);
+  assert.equal(m.edge(), null);
+  assert.deepEqual(w.size, [SIZE, SIZE]);
+  assert.equal(w.pos[0], 1920 - SIZE - MARGIN);
+  // Encesa: la mateixa vora la fa pestanya.
+  assert.equal(m.setDock('1'), false);
+  assert.equal(m.setDock(true), true);
+  m.drag('start', 0, 0);
+  m.drag('end', 5000, 0);
+  assert.equal(m.edge(), 'right');
+  assert.deepEqual(w.size, [EDGE_W, EDGE_H]);
+  const tabY = w.pos[1];
+  // Apagada amb la pestanya a la vora: torna a ser el penell al costat, a la mateixa alçada.
+  assert.equal(m.setDock(false), true);
+  assert.equal(m.edge(), null);
+  assert.deepEqual(w.size, [SIZE, SIZE]);
+  assert.deepEqual(w.pos, [1920 - SIZE - MARGIN, tabY + EDGE_H / 2 - SIZE / 2]);
+  assert.equal(w.sent.at(-1)[1].edge, null);
+  assert.equal(JSON.parse(fs.readFileSync(positionPath(dir), 'utf8')).edge, undefined);
+  // Recordada com a pestanya però amb l'opció apagada: s'obre com a penell.
+  m.setDock(true);
+  m.drag('start', 0, 0);
+  m.drag('end', 5000, 0);
+  assert.equal(m.edge(), 'right');
+  m.setEnabled(false);
+  m.setDock(false);
+  m.setEnabled(true);
+  const w2 = created.at(-1);
+  assert.deepEqual([w2.options.width, w2.options.height, w2.options.x], [SIZE, SIZE, 1920 - SIZE - MARGIN]);
+  assert.equal(m.edge(), null);
+  assert.equal(w2.sent.at(-1)[1].edge, null);
 });
 
 test('dock view: face opens, + starts a chat, right click asks for the menu; news and labels painted', () => {
