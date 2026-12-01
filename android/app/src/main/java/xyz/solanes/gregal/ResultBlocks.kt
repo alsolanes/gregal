@@ -117,7 +117,7 @@ internal fun GregalResultCard(spec: ResultSpec, accent: Color, lang: String = "c
                 Column(Modifier.weight(1f)) {
                     if (r.text.isNotEmpty()) Text(r.text, color = Ink, fontSize = GregalSize.small, maxLines = if (r.lead.isNotEmpty()) 1 else 2,
                         overflow = TextOverflow.Ellipsis)
-                    if (r.tag.isNotEmpty()) Text(r.tag.uppercase(), color = if (r.pick) ok else Muted, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
+                    if (r.tag.isNotEmpty()) Text(r.tag, color = if (r.pick) ok else Muted, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
                         maxLines = 1)
                 }
                 if (r.value.isNotEmpty()) Text(r.value, color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.Bold, maxLines = 1)
