@@ -194,3 +194,28 @@ func TestResolveFilePath_ExternalAndHome(t *testing.T) {
 		t.Fatalf("relatiu workspace ha fallat: %q %v", rel, err)
 	}
 }
+
+// ?raw=1 dona els bytes d'un document del projecte (per previsualitzar-lo a la
+// subfinestra) sempre com a adjunt opac, i no surt del projecte.
+func TestHandleFileRaw(t *testing.T) {
+	s, dir := fileTestServer(t)
+	if err := os.WriteFile(filepath.Join(dir, "doc.docx"), []byte{'P', 'K', 0x03, 0x04, 0x00}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	s.handleFile(w, httptest.NewRequest("GET", "/api/file?path=doc.docx&raw=1", nil))
+	if w.Code != 200 || w.Body.Len() != 5 || w.Body.Bytes()[0] != 'P' {
+		t.Fatalf("raw: %d %q", w.Code, w.Body.Bytes())
+	}
+	if ct := w.Header().Get("Content-Type"); ct != "application/octet-stream" {
+		t.Fatalf("content-type: %q", ct)
+	}
+	if w.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") {
+		t.Fatalf("capçaleres: %v", w.Header())
+	}
+	w2 := httptest.NewRecorder()
+	s.handleFile(w2, httptest.NewRequest("GET", "/api/file?path=../fora.txt&raw=1", nil))
+	if w2.Code != 400 {
+		t.Fatalf("fora del projecte: %d", w2.Code)
+	}
+}
