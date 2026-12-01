@@ -5,6 +5,9 @@
 // element); un clic curt torna a la finestra principal, o desplega el
 // puntet si és plegat. En passar-hi per sobre surten tres controls: plegar,
 // enganxar a un racó i amagar. Esc el plega.
+// Enganxat a una vora (data-edge), és la pestanya dels vents: la cara obre el
+// vent, el «+» obre una conversa nova amb ell i el clic dret mostra el menú
+// (fixar un altre vent, tornar a penell, amagar). S'arrossega igual.
 (() => {
     const bridge = window.gregalMascot;
     const stage = document.querySelector('.mascot-stage');
@@ -13,10 +16,17 @@
     const ctlCollapse = document.getElementById('mascotCollapse');
     const ctlSnap = document.getElementById('mascotSnap');
     const ctlHide = document.getElementById('mascotHide');
+    const dockFace = document.getElementById('dockFace');
+    const dockImg = document.getElementById('dockImg');
+    const dockInitial = document.getElementById('dockInitial');
+    const dockNews = document.getElementById('dockNews');
+    const dockNew = document.getElementById('dockNew');
     const MOODS = ['idle', 'working', 'waiting', 'done', 'error'];
     const DRAG_PX = 4;
     if (!bridge || !stage || !btn) return;
     let collapsed = false;
+    let edge = '';
+    let wind = null;
     let label = 'Gregal';
     let strings = {};
     let press = null;
@@ -33,12 +43,37 @@
         setLabel(ctlCollapse, strings.collapse);
         setLabel(ctlSnap, strings.snap);
         setLabel(ctlHide, strings.hide);
+        paintDock();
+    }
+
+    function paintDock() {
+        if (!dockFace) return;
+        const w = wind;
+        const name = w ? w.name : 'Gregal';
+        const news = w ? w.news : 0;
+        if (dockImg) {
+            if (w && w.face) { if (dockImg.getAttribute('src') !== w.face) dockImg.src = w.face; dockImg.hidden = false; }
+            else { dockImg.hidden = true; dockImg.removeAttribute && dockImg.removeAttribute('src'); }
+        }
+        if (dockInitial) dockInitial.textContent = (name.trim()[0] || 'G').toUpperCase();
+        if (dockNews) { dockNews.textContent = news > 99 ? '99+' : String(news); dockNews.hidden = !news; }
+        if (stage.style && stage.style.setProperty) {
+            if (w && w.color) stage.style.setProperty('--wind', w.color);
+            else if (stage.style.removeProperty) stage.style.removeProperty('--wind');
+        }
+        const newsText = news === 1 ? strings.newsOne : news > 1 ? String(strings.news || '').replace('%d', news) : '';
+        const open = strings.open ? strings.open.replace('%s', name) : name;
+        setLabel(dockFace, newsText ? open + ' · ' + newsText : open);
+        if (strings.newChat) setLabel(dockNew, strings.newChat.replace('%s', name));
     }
 
     bridge.onState(s => {
         stage.dataset.mood = MOODS.includes(s.mood) ? s.mood : 'idle';
         collapsed = !!s.collapsed;
         stage.dataset.collapsed = collapsed ? '1' : '0';
+        edge = s.edge === 'left' || s.edge === 'right' ? s.edge : '';
+        if (edge) stage.dataset.edge = edge; else delete stage.dataset.edge;
+        wind = s.wind || null;
         label = s.label || 'Gregal';
         strings = s.strings || {};
         paintLabels();
@@ -87,15 +122,28 @@
     });
     stage.addEventListener('pointercancel', finish);
 
+    // El clic que ve després d'arrossegar no compta.
+    const dragged = e => {
+        if (Date.now() >= suppressUntil) return false;
+        suppressUntil = 0;
+        e.preventDefault();
+        return true;
+    };
     btn.addEventListener('click', e => {
-        if (Date.now() < suppressUntil) { suppressUntil = 0; e.preventDefault(); return; }
+        if (dragged(e)) return;
         if (collapsed) bridge.setCollapsed(false);
         else bridge.activate();
+    });
+    if (dockFace) dockFace.addEventListener('click', e => { if (!dragged(e) && edge) bridge.openWind(); });
+    if (dockNew) dockNew.addEventListener('click', e => { e.stopPropagation(); if (!dragged(e) && edge) bridge.newChat(); });
+    document.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        if (edge) bridge.menu();
     });
     if (ctlCollapse) ctlCollapse.addEventListener('click', e => { e.stopPropagation(); bridge.setCollapsed(true); });
     if (ctlSnap) ctlSnap.addEventListener('click', e => { e.stopPropagation(); bridge.snap(); });
     if (ctlHide) ctlHide.addEventListener('click', e => { e.stopPropagation(); bridge.hide(); });
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && !collapsed) { e.preventDefault(); bridge.setCollapsed(true); }
+        if (e.key === 'Escape' && !collapsed && !edge) { e.preventDefault(); bridge.setCollapsed(true); }
     });
 })();
