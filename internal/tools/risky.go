@@ -3,6 +3,7 @@ package tools
 import (
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -22,7 +23,7 @@ import (
 
 // Risk descriu una ordre arriscada.
 type Risk struct {
-	Kind string // install | download | delete | system
+	Kind string // install | download | delete | system | public
 	What string // l'ordre o la part que ho és, curta
 }
 
@@ -73,10 +74,40 @@ func cdTarget(seg string) (string, bool) {
 	return "", false
 }
 
+// publicTunnelHost: serveis que donen una adreça pública a un port local.
+func publicTunnelHost(seg string) bool {
+	l := strings.ToLower(seg)
+	for _, h := range []string{"localhost.run", "serveo.net", "pinggy.io", "lhr.life", "tunnelmole", "pagekite"} {
+		if strings.Contains(l, h) {
+			return true
+		}
+	}
+	return false
+}
+
+// riskyWindows: a Windows les ordres corren a Git Bash, i els models hi
+// escriuen camins com /c/dev/projecte (C:/dev/projecte). Es pot canviar als tests.
+var riskyWindows = runtime.GOOS == "windows"
+
+var reGitBashDrive = regexp.MustCompile(`^/([a-zA-Z])(/|$)`)
+
+// gitBashDrive torna /c/dev/x com a C:/dev/x a Windows: sense això, esborrar
+// un fitxer del projecte després d'un «cd /c/…/projecte» semblava fora i
+// demanava permís.
+func gitBashDrive(p string) string {
+	if !riskyWindows {
+		return p
+	}
+	if m := reGitBashDrive.FindStringSubmatch(p); m != nil {
+		return strings.ToUpper(m[1]) + ":/" + p[len(m[0]):]
+	}
+	return p
+}
+
 // resolveWorkDir és la carpeta de feina després d'un cd: absoluta, ~ o
 // relativa a l'anterior (o al projecte si encara no se n'ha canviat).
 func resolveWorkDir(d, workDir, projectDir, home string) string {
-	d = strings.Trim(strings.TrimSpace(d), `"'`)
+	d = gitBashDrive(strings.Trim(strings.TrimSpace(d), `"'`))
 	switch {
 	case d == "~" || strings.HasPrefix(d, "~/"):
 		if home == "" {
@@ -224,6 +255,14 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 		if (reDlOutFlag.MatchString(" "+seg) || strings.Contains(seg, "-o ") || strings.Contains(seg, "-O ") || shortSaveFlag(args)) && reDlExt.MatchString(seg) {
 			return Risk{"download", short()}, true
 		}
+	case "dpkg", "rpm", "msiexec":
+		// Instal·lar un paquet baixat.
+		for _, a := range args {
+			switch strings.ToLower(a) {
+			case "-i", "--install", "-u", "--upgrade", "-ivh", "-uvh", "/i", "/package":
+				return Risk{"install", short()}, true
+			}
+		}
 	case "rm", "rmdir", "del", "erase", "rd", "remove-item", "shred", "unlink":
 		// Qualsevol objectiu fora del projecte (o el projecte sencer) demana permís;
 		// netejar el propi build (rm -rf dist node_modules) és feina normal.
@@ -264,6 +303,34 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 		}
 	case "iptables", "ufw", "firewall-cmd", "nft", "useradd", "usermod", "userdel", "passwd", "mount", "umount", "visudo", "modprobe", "sysctl":
 		return Risk{"system", short()}, true
+	// Posar un servei a internet és decisió de la persona, també fet amb la
+	// shell: a la prova amb Qwen, sense cloudflared, un vent va obrir un túnel
+	// públic amb «ssh -R 80:localhost:… nokey@localhost.run» sense preguntar.
+	case "ssh", "autossh":
+		if has("-R") || strings.Contains(seg, " -R") || publicTunnelHost(seg) {
+			return Risk{"public", short()}, true
+		}
+	case "ngrok", "bore", "lt", "localtunnel", "pinggy", "zrok", "frpc":
+		return Risk{"public", short()}, true
+	case "cloudflared":
+		if first == "tunnel" || has("--url") {
+			return Risk{"public", short()}, true
+		}
+	case "tailscale":
+		if first == "funnel" {
+			return Risk{"public", short()}, true
+		}
+	case "npx", "bunx", "pnpx":
+		for _, a := range args {
+			if strings.HasPrefix(a, "-") {
+				continue
+			}
+			switch strings.ToLower(strings.SplitN(a, "@", 2)[0]) {
+			case "localtunnel", "lt", "ngrok", "cloudflared", "untun":
+				return Risk{"public", short()}, true
+			}
+			break
+		}
 	case "chmod", "chown", "chgrp":
 		if has("-R", "-r", "--recursive") {
 			for _, a := range args {
@@ -368,7 +435,7 @@ func insideDirRoot(p, projectDir, home string, allowRoot bool) bool {
 	if projectDir == "" {
 		return false
 	}
-	p = strings.TrimSpace(p)
+	p = gitBashDrive(strings.TrimSpace(p))
 	if strings.ContainsAny(p, "*?") && !strings.Contains(p, "/") && !strings.Contains(p, `\`) {
 		// Un glob sense ruta (rm -rf *) actua al directori de feina: és el projecte.
 		return true

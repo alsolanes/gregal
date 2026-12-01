@@ -188,6 +188,8 @@ internal fun approvePlan(lang: String, kind: String, what: String, name: String 
         "download" -> ApprovePlan(t("Vols que baixi un paquet o un fitxer?", "Shall I download a package or file?"), t("De fora, a l'ordinador.", "From outside, onto the computer."))
         "system" -> ApprovePlan(t("Vols que canviï un servei del sistema?", "Shall I change a system service?"), t("Afecta tot l'ordinador, no només el projecte.", "It affects the whole computer, not just the project."))
         "publish_public" -> ApprovePlan(t("Vols que publiqui la web?", "Shall I publish the site?"), t("Serà pública: qualsevol que tingui l'enllaç la veurà.", "It will be public: anyone with the link can see it."))
+        "public" -> ApprovePlan(t("Vols que ho posi a internet?", "Shall I put it on the internet?"), t("Qualsevol que tingui l'enllaç hi podrà entrar mentre estigui obert.", "Anyone with the link can reach it while it is open."))
+        "sudo" -> ApprovePlan(t("Vols que ho executi com a administrador (sudo)?", "Shall I run it as administrator (sudo)?"), t("Afecta tot l'ordinador, no només el projecte.", "It affects the whole computer, not just the project."))
         // Una regla teva («Pregunta'm abans»): la targeta diu quina a la línia del perquè.
         "rule" -> ApprovePlan(when (name) {
             "mail" -> t("Vols que enviï aquest correu?", "Shall I send this email?")
