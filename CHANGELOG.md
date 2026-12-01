@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v1.113.0 - 2026-12-01 - Vents tranquils i ben repartits
+
+- **Portada dels Vents tranquil·la.** El camp d'escriure és el primer i es veu sense fer scroll; a sota, discrets, Gregal i els quatre vents que fas servir més (cara i nom, l'especialitat al títol) i «Tots els vents · N». Ja no hi ha la graella de tots els vents amb una píndola de color cadascun, ni a la portada ni a la barra lateral. També a Android, on hi caben cinc cares sense lliscar.
+- **Vents més aireats.** La conversa es queda ampla però centrada, amb aire als costats; les taules van dins d'una targeta. El selector de vents de la barra té la cara més gran sobre el color del vent, el nom i l'especialitat a sota; les converses porten l'hora. Les novetats són un punt discret i l'estat del vent («Treballant…», «Fet») és text gris en lloc de píndoles.
+
 ## v1.112.0 - 2026-12-01 - Vents que acaben la feina i barra lateral endreçada
 
 - **Vents que acaben la feina.** Un «fes una web» es fa sencer: el vent la construeix, la prova, la publica amb un enllaç privat i te l'ensenya, sense parar a cada pas. El torn continua sol fins a acabar (abans s'aturava al pas 11 de 12), té 60 passos i 15 minuts per ronda sense comptar l'espera dels permisos, i «Endavant» o una petició en subjuntiu amb «A fons» ja compten com a feina.
