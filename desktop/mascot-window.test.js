@@ -330,9 +330,12 @@ test('mascot page is local-only with a strict CSP and ships in the package', () 
 // arrossega sense activar, i Esc plega.
 function loadView() {
   const mk = () => {
-    const n = { listeners: {}, dataset: {}, attrs: {}, title: '', classes: new Set() };
+    const n = { listeners: {}, dataset: {}, attrs: {}, title: '', classes: new Set(), props: {} };
     n.addEventListener = (ev, fn) => { n.listeners[ev] = fn; };
     n.setAttribute = (k, v) => { n.attrs[k] = v; };
+    n.getAttribute = k => (k === 'src' ? n.src : n.attrs[k]);
+    n.removeAttribute = k => { if (k === 'src') delete n.src; delete n.attrs[k]; };
+    n.style = { setProperty: (k, v) => { n.props[k] = v; }, removeProperty: k => { delete n.props[k]; } };
     n.querySelector = () => null;
     n.closest = () => null;
     n.classList = { add: c => n.classes.add(c), remove: c => n.classes.delete(c) };
@@ -341,6 +344,7 @@ function loadView() {
   };
   const stage = mk(), btn = mk(), collapse = mk(), snap = mk(), hide = mk();
   const ids = { mascot: btn, mascotCollapse: collapse, mascotSnap: snap, mascotHide: hide };
+  for (const id of ['dockFace', 'dockImg', 'dockInitial', 'dockNews', 'dockNew']) ids[id] = mk();
   const calls = [];
   let onState = null;
   const doc = mk();
@@ -353,6 +357,9 @@ function loadView() {
     setCollapsed: on => calls.push(['collapse', on]),
     snap: () => calls.push(['snap']),
     hide: () => calls.push(['hide']),
+    openWind: () => calls.push(['openWind']),
+    newChat: () => calls.push(['newChat']),
+    menu: () => calls.push(['menu']),
   };
   const frames = [];
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'mascot-view.js'), 'utf8'), {
@@ -360,7 +367,7 @@ function loadView() {
     requestAnimationFrame: fn => { frames.push(fn); return frames.length; }, cancelAnimationFrame: () => {},
   });
   const flush = () => { while (frames.length) frames.shift()(); };
-  return { stage, btn, collapse, snap, hide, doc, calls, flush, state: s => onState(s) };
+  return { stage, btn, collapse, snap, hide, doc, ids, calls, flush, state: s => onState(s) };
 }
 
 test('mascot view: short click activates, hold-and-move drags, controls and Esc', () => {
@@ -565,3 +572,52 @@ test('main process: the dock wind only from the trusted page; its clicks only fr
   listeners.get('gregal:mascot-menu')(own); // sense Menu a la prova: no peta
 });
 
+test('dock view: face opens, + starts a chat, right click asks for the menu; news and labels painted', () => {
+  const v = loadView();
+  v.state({ mood: 'idle', label: 'Gregal', collapsed: false, edge: 'right', wind: { id: 'marinada', name: 'Marinada', color: '#3A7BD5', face: PNG, news: 3 },
+    strings: { open: 'Obre %s', news: '%d novetats', newsOne: '1 novetat', newChat: 'Conversa nova amb %s' } });
+  assert.equal(v.stage.dataset.edge, 'right');
+  assert.equal(v.ids.dockImg.src, PNG);
+  assert.equal(v.ids.dockImg.hidden, false);
+  assert.equal(v.ids.dockNews.textContent, '3');
+  assert.equal(v.ids.dockNews.hidden, false);
+  assert.equal(v.ids.dockFace.title, 'Obre Marinada · 3 novetats');
+  assert.equal(v.ids.dockNew.title, 'Conversa nova amb Marinada');
+  assert.equal(v.stage.props['--wind'], '#3A7BD5');
+  v.ids.dockFace.listeners.click({ preventDefault() {} });
+  v.ids.dockNew.listeners.click({ preventDefault() {}, stopPropagation() {} });
+  v.doc.listeners.contextmenu({ preventDefault() {} });
+  // Esc no la plega: la pestanya no es plega.
+  v.doc.listeners.keydown({ key: 'Escape', preventDefault() {} });
+  assert.deepEqual(v.calls, [['openWind'], ['newChat'], ['menu']]);
+  // Després d'arrossegar-la, el clic no obre res.
+  v.calls.length = 0;
+  const ev = (x, y) => ({ button: 0, pointerId: 1, screenX: x, screenY: y, target: v.ids.dockFace });
+  v.stage.listeners.pointerdown(ev(100, 100));
+  v.stage.listeners.pointermove(ev(100, 160));
+  v.stage.listeners.pointerup(ev(100, 160));
+  v.ids.dockFace.listeners.click({ preventDefault() {} });
+  assert.deepEqual(v.calls, [['drag', 'start', 0, 0], ['drag', 'end', 0, 60]]);
+  // Sense novetats, sense número; de nou en mode penell, el menú no surt.
+  v.calls.length = 0;
+  v.state({ mood: 'idle', label: 'Gregal', collapsed: false, edge: '', wind: { id: 'marinada', name: 'Marinada', color: '', face: '', news: 0 }, strings: {} });
+  assert.equal(v.ids.dockNews.hidden, true);
+  assert.equal(v.ids.dockImg.hidden, true);
+  assert.equal(v.ids.dockInitial.textContent, 'M');
+  assert.equal(v.stage.dataset.edge, undefined);
+  v.doc.listeners.contextmenu({ preventDefault() {} });
+  assert.deepEqual(v.calls, []);
+  const html = fs.readFileSync(path.join(__dirname, 'mascot.html'), 'utf8');
+  assert.match(html, /img-src data:;/, 'the wind face is a PNG data URL');
+  for (const id of ['dock', 'dockFace', 'dockImg', 'dockInitial', 'dockNews', 'dockNew']) assert.match(html, new RegExp('id="' + id + '"'), id);
+  const css = fs.readFileSync(path.join(__dirname, 'mascot.css'), 'utf8');
+  assert.match(css, /\[data-edge="right"\] \.dock \{[^}]*border-radius:22px 0 0 22px/);
+  // Fons opac: en repòs només s'atenua el contingut, i el que hi ha a sota no s'hi llegeix.
+  assert.doesNotMatch(css, /\.dock \{[^}]*opacity:/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.dock, \.dock > \* \{ transition:none/);
+  const pre = fs.readFileSync(path.join(__dirname, 'mascot-preload.js'), 'utf8');
+  for (const ch of ['gregal:mascot-open-wind', 'gregal:mascot-new-chat', 'gregal:mascot-menu']) assert.match(pre, new RegExp("'" + ch + "'"), ch);
+  const page = fs.readFileSync(path.join(__dirname, 'preload.js'), 'utf8');
+  assert.match(page, /'gregal:mascot-wind'/);
+  assert.match(page, /'gregal:dock'/);
+});
