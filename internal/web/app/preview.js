@@ -214,3 +214,27 @@ window.gregalPreview={
 };
 $('previewOffer').onclick=()=>navigate(session().offered,selectedSession,true);
 document.addEventListener('gregal:idioma',render);render();
+
+// Vista de mòbil com un telèfon de debò (2026-12-01): la web en un marc de
+// 390×844 amb vores arrodonides, centrat i escalat perquè hi càpiga sencer.
+// Abans era una franja de 390 px de dalt a baix que no semblava cap pantalla.
+// I «Escriptori / Mòbil» passen a la capçalera com un sol interruptor.
+{ const cap = pane.querySelector('header strong'), modes = pane.querySelector('.preview-modes'); if (cap && modes && typeof cap.after === 'function') cap.after(modes); }
+style.textContent += '#livePreview header .preview-modes{padding:0;margin-right:auto;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}' +
+  '#livePreview header strong{margin-right:8px}' +
+  '#livePreview header .preview-modes button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:4px 10px;font-size:var(--t1)}' +
+  '#livePreview header .preview-modes button[aria-pressed=true]{background:var(--hover);color:var(--ink)}' +
+  '#livePreview header > button,#previewForm button,#previewNewTab{border-color:transparent;background:transparent;color:var(--muted)}' +
+  '#livePreview header > button:hover,#previewForm button:hover,#previewNewTab:hover{background:var(--hover);color:var(--ink)}' +
+  '#livePreview.mobile-preview .preview-viewport{display:grid;place-items:center;overflow:hidden;' +
+  'background:radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--line-hi) 70%, transparent) 1px, transparent 0) 0 0/18px 18px, var(--surface-hi)}' +
+  '#livePreview.mobile-preview .preview-content{width:390px;height:844px;max-width:none;margin:0;zoom:var(--device-zoom,1);' +
+  'border:11px solid #0c0d10;border-radius:46px;background:#fff;box-shadow:0 0 0 1px #2a2d33,0 24px 60px rgba(0,0,0,.45)}';
+const deviceFit = () => {
+  const vp = $('previewViewport');
+  if (!vp || !vp.style || typeof vp.style.setProperty !== 'function') return;
+  const z = Math.min(1, (vp.clientHeight - 32) / 866, (vp.clientWidth - 32) / 412);
+  vp.style.setProperty('--device-zoom', String(Math.max(0.3, z)));
+};
+if (typeof ResizeObserver === 'function' && $('previewViewport')) new ResizeObserver(deviceFit).observe($('previewViewport'));
+deviceFit();
