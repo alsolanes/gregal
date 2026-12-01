@@ -1073,6 +1073,13 @@ func (w *limitedWriter) String() string {
 // res —el procés seguia i el TUI esperava igual— i Ctrl+C tancava el
 // programa sencer perquè no hi havia cap cancel·lació a què agafar-se.
 func BashCtx(ctx context.Context, dir, cmd string, timeout time.Duration) (string, error) {
+	return bashRun(ctx, dir, cmd, timeout, nil)
+}
+
+// bashRun és BashCtx amb una entrada estàndard opcional (BashSudo hi passa
+// la contrasenya). Amb entrada, el seu valor es tapa a la sortida ABANS de
+// desar-la a .gregal/out o de tornar-la.
+func bashRun(ctx context.Context, dir, cmd string, timeout time.Duration, stdin []byte) (string, error) {
 	if err := serviceguard.Check(cmd); err != nil {
 		return "", err
 	}
@@ -1097,6 +1104,9 @@ func BashCtx(ctx context.Context, dir, cmd string, timeout time.Duration) (strin
 	out.max = MaxCaptureBytes
 	c.Stdout = &out
 	c.Stderr = &out
+	if stdin != nil {
+		c.Stdin = bytes.NewReader(stdin)
+	}
 	err = procs.Run(ctx, c)
 	if ctx.Err() != nil {
 		plan.Cleanup()
@@ -1104,7 +1114,11 @@ func BashCtx(ctx context.Context, dir, cmd string, timeout time.Duration) (strin
 	// Cap i cua, i la sortida sencera a .gregal/out: els errors de
 	// compilació i de test solen ser al final, i abans només en quedava el
 	// principi.
-	text := retallaCapICua(shell.DecodeOutput([]byte(out.String())), MaxOutputChars, func(full string) string {
+	raw := out.String()
+	if stdin != nil {
+		raw = MaskValue(raw, bytes.TrimRight(stdin, "\n"))
+	}
+	text := retallaCapICua(shell.DecodeOutput([]byte(raw)), MaxOutputChars, func(full string) string {
 		return desaSortida(dir, "bash", full)
 	})
 	if plan.Warning != "" {
