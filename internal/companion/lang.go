@@ -67,6 +67,12 @@ func set(words string) map[string]bool {
 
 var langNames = map[string]string{"ca": "Catalan", "es": "Spanish", "en": "English"}
 
+// DetectLangName és el nom en anglès de l'idioma del missatge («Catalan»), o
+// "" si no es pot saber (massa curt, o una llengua que no es distingeix).
+func DetectLangName(msg string) string {
+	return langNames[DetectLang(msg)]
+}
+
 // ReplyLanguageBrief fixa l'idioma de la resposta segons l'últim missatge de
 // l'usuari. Sense això, en una conversa llarga en català un missatge en
 // anglès rebia la resposta en català (el model segueix l'historial, no l'últim

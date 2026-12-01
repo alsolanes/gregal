@@ -2,19 +2,22 @@ package web
 
 import (
 	"fmt"
+	"strings"
 	"time"
+
+	"gregal/internal/companion"
 )
 
-// windNowBrief és la línia del sistema dels torns de xat: la data i el tram
-// del dia, que canvien poc. L'hora exacta NO hi va: un minut diferent al mig
-// del prompt feia que el servidor local (llama.cpp i similars) hagués de
-// tornar a processar tot el que ve després (eines i instruccions, uns 17k
-// tokens) a cada missatge, i un model local trigava minuts. L'hora exacta va
-// al final del missatge de l'usuari (windClockTag). Sense data el model se
-// l'inventa: un torn del Ventet va respondre «Demà és dijous, 12 de febrer de
-// 2026» quan era dijous, 12 de novembre de 2026.
+// windNowBrief és la regla del sistema sobre la data: fixa, sense cap data.
+// Ni l'hora ni la data no hi van: el system va abans de tot l'historial, i un
+// canvi al mig (un minut, o «morning» que passa a «afternoon») feia tornar a
+// processar tot el que ve després a cada missatge — amb un model local,
+// minuts; amb un proveïdor al núvol, l'historial sencer sense memòria cau. La
+// data i l'hora exactes van al final del missatge de l'usuari (windClockTag).
+// Sense data el model se l'inventa: un torn del Ventet va respondre «Demà és
+// dijous, 12 de febrer de 2026» quan era dijous, 12 de novembre de 2026.
 func windNowBrief() string {
-	return windNowAt(time.Now())
+	return "\n\nNOW: today's date and the exact time are in brackets at the end of the user's latest message ([time now: …]). Any date, weekday, month or relative day (today, tomorrow, yesterday, this weekend) you mention must come from there — never guess or compute it from memory."
 }
 
 func madridTime(t time.Time) time.Time {
@@ -24,29 +27,28 @@ func madridTime(t time.Time) time.Time {
 	return t
 }
 
-func dayPart(t time.Time) string {
-	switch h := t.Hour(); {
-	case h < 6:
-		return "night"
-	case h < 12:
-		return "morning"
-	case h < 20:
-		return "afternoon"
-	}
-	return "evening"
-}
-
-// windNowAt és la part pura, per poder provar-la amb una data fixa.
-func windNowAt(t time.Time) string {
-	t = madridTime(t)
-	return fmt.Sprintf("\n\nNOW: %s, %s (%s). The exact time is in brackets at the end of the user's latest message. Any date, weekday, month or relative day (today, tomorrow, yesterday, this weekend) you mention must come from this line — never guess or compute it from memory.",
-		t.Format("Monday, 2 January 2006"), dayPart(t), t.Format("MST"))
-}
-
-// windClockTag és l'hora exacta, enganxada al final del missatge de l'usuari
-// (la part que ja canvia a cada torn) i no al prompt del sistema.
+// windClockTag és la data i l'hora exactes, enganxades al final del missatge
+// de l'usuari (la part que ja canvia a cada torn) i no al prompt del sistema.
 func windClockTag(t time.Time) string {
-	return "\n\n[time now: " + madridTime(t).Format("15:04 MST") + "]"
+	return "\n\n[time now: " + madridTime(t).Format("Monday, 2 January 2006, 15:04 MST") + "]"
+}
+
+// windLanguageRule és la regla fixa de l'idioma; quin és, ho diu l'etiqueta
+// del missatge (windTurnTag). Abans era un bloc del system que depenia del
+// missatge: un «ok» (massa curt per detectar-ne l'idioma) el treia, el
+// següent missatge el tornava a posar i el prefix es trencava.
+const windLanguageRule = "\n\nLANGUAGE: when the tag at the end of the user's latest message says «reply in X», write your whole reply in X — every member's lines in a group and the quick-reply options too — even if earlier messages were in another language. Titles of books, songs or places keep their original language."
+
+// windTurnTag és l'etiqueta que va al final de cada missatge de l'usuari:
+// data i hora d'enviament i, si se sap, l'idioma de la resposta. Es refà
+// igual a cada torn a partir del Ts i del text desats (windChatTurns), així
+// el que es va enviar torna idèntic i el proveïdor en reaprofita la memòria cau.
+func windTurnTag(t time.Time, msg string) string {
+	tag := windClockTag(t)
+	if lang := companion.DetectLangName(msg); lang != "" {
+		tag = strings.TrimSuffix(tag, "]") + " · reply in " + lang + "]"
+	}
+	return tag
 }
 
 // windNowExactBrief és la línia completa, amb hora, per a les crides soltes

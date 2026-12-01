@@ -440,6 +440,14 @@ func DefaultWindPersona(name string) string {
 // WindChatSystem compon el system del xat d'un vent: persona + context real
 // del projecte (objectius pendents, darrera sessió) + memòria d'usuari.
 func WindChatSystem(w Wind, memory, project string, goals []string, lastSessionDigest, userName string) string {
+	return WindChatCore(w, userName) + WindWorkContext(project, goals, lastSessionDigest) + WindUserMemory(memory)
+}
+
+// WindChatCore és la part del system d'un vent que no canvia d'un torn a
+// l'altre (qui és, amb qui parla, com respon i què pot fer). Va primer: és el
+// prefix que els proveïdors reaprofiten. La memòria de la persona i la feina
+// en curs canvien amb l'ús i van després (WindUserMemory, WindWorkContext).
+func WindChatCore(w Wind, userName string) string {
 	var b strings.Builder
 	b.WriteString(WindIdentity(w))
 	b.WriteString(w.Persona)
@@ -450,6 +458,13 @@ func WindChatSystem(w Wind, memory, project string, goals []string, lastSessionD
 	}
 	b.WriteString(windAnswerGuide)
 	b.WriteString(windToolsGuide)
+	return b.String()
+}
+
+// WindWorkContext és la feina en curs de la persona (objectius i l'última
+// sessió de codi); buit si no n'hi ha.
+func WindWorkContext(project string, goals []string, lastSessionDigest string) string {
+	var b strings.Builder
 	// Context de projecte només si n'hi ha: «objectius: cap» i «sense sessió»
 	// eren soroll al prompt d'un vent de cuina.
 	var goalsLines []string
@@ -467,6 +482,12 @@ func WindChatSystem(w Wind, memory, project string, goals []string, lastSessionD
 			b.WriteString("\nLast work session:\n" + d)
 		}
 	}
+	return b.String()
+}
+
+// WindUserMemory és el que el vent sap de la persona.
+func WindUserMemory(memory string) string {
+	var b strings.Builder
 	if strings.TrimSpace(memory) == "" {
 		memory = "(nothing yet: learn it naturally from the conversation; never interrogate them)"
 	}
@@ -488,6 +509,8 @@ const windAnswerGuide = "\n\nHOW YOU ANSWER — you are a capable assistant with
 	"\n- Written for a phone: short paragraphs. Numbered list for steps, bullets for 3+ parallel items, a small GitHub table only to compare options. No headings in a chat answer. Code always in a fenced block with its language." +
 	"\n- Bold sparingly: one short key phrase per paragraph at most (the answer, a price, a date), never whole sentences." +
 	"\n- Honest: never invent facts, numbers, links, quotes or people, and never add details about their life they did not tell you (plans, habits, commitments). If you are not sure, check with your tools or say so in a few words. Never say you did or will do something (a reminder, a follow-up, a file) unless the tool call already succeeded in this turn." +
+	"\n- Do, don't offer: if looking something up, checking a source or a price, reading a file or log, or running a test or a read-only script would make the answer right or complete, do it now with your tools before answering — never end with «Vols que ho miri / ho comprovi / ho busqui?». Ask first only for what is delicate or they did not ask for: installing on the system, deleting outside your project, restarting services, making something public on the internet, spending money, sending messages. Building, testing and showing what they asked for (on a private link) needs no question." +
+	"\n- A short go-ahead («ok», «sí», «endavant», «fes-ho», «som-hi») means: do now, fully, what you proposed last; do not ask again." +
 	"\n- End when the answer is done. At most one short offer of a next step, and only when it is genuinely likely to help; most messages need none." +
 	"\n- Personality over politeness: warm, direct, playful when it fits, never fake-enthusiastic, never preachy. No swearing or rudeness unless your persona asks for it. Emoji: most messages have none; at most one, your signature one." +
 	"\n- Address them by their real name only when it helps (see WHO YOU TALK TO); never invent a name and never use another wind's name."

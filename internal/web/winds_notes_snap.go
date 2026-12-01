@@ -53,11 +53,23 @@ func (s *Server) frozenWindNotes(windID, conv string, fresh map[string]string) m
 	return fresh
 }
 
+// windNotesSticky són els blocs que es congelen per conversa encara que
+// canviïn: la feina en curs (objectius i el resum de l'última sessió de codi,
+// que canvia cada cop que la persona treballa al xat de codi) i el calaix
+// (comptes de files i hores d'actualització, que el mateix vent mou a cada
+// torn). Són pistes: les dades
+// vives les dona l'eina (calaix), i refer-les a cada torn trencava la memòria
+// cau de tot l'historial.
+var windNotesSticky = map[string]bool{"work": true, "drawer": true}
+
 // notesOnlyGrew diu si cada línia de la còpia encara és als blocs actuals: el
 // que s'ha afegit (aprenentatge de fons) no obliga a refer-la; el que s'ha
 // tret o canviat (edició de la persona), sí.
 func notesOnlyGrew(snap, fresh map[string]string) bool {
 	for name, old := range snap {
+		if windNotesSticky[name] {
+			continue
+		}
 		now := map[string]bool{}
 		for _, l := range strings.Split(fresh[name], "\n") {
 			now[strings.TrimSpace(l)] = true
