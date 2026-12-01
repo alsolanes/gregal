@@ -309,7 +309,7 @@ func (s *Server) executeJob(ctx context.Context, job jobs.Job, queued runs.Run) 
 	// entra com si hagués parlat ell i queda apuntada com a novetat per
 	//què el mòbil pugui avisar encara que l'app sigui tancada.
 	// Una vigilància que no ha trobat res respon «(res)»: silenci, cap missatge.
-	if strings.TrimSpace(out) == "(res)" {
+	if jobOutputSilent(out) {
 		out = ""
 		run.Output = ""
 	}
@@ -588,4 +588,20 @@ func (s *Server) windRoutineVisibleID(id string) bool {
 	}
 	// Old run records may outlive a deleted, ordinary job.
 	return true
+}
+
+// jobOutputSilent diu si una feina programada no té res a dir: «(res)» sol o
+// com a última línia. Els models sovint hi posen una frase abans («He mirat
+// les novetats i no hi ha res de nou. (res)»), i aquest text, amb el «(res)»
+// literal, acabava al mig de qualsevol conversa del vent.
+func jobOutputSilent(out string) bool {
+	if windIsSilence(out) {
+		return true
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	last := strings.TrimSpace(lines[len(lines)-1])
+	if windIsSilence(last) {
+		return true
+	}
+	return strings.HasSuffix(strings.TrimRight(last, ".!` "), "(res)")
 }
