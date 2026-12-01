@@ -17,6 +17,8 @@ const esc = s => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const KIND_LABEL = { docx: 'Word', xlsx: 'Excel', pptx: 'PowerPoint', pdf: 'PDF' };
+// Documents del projecte que la subfinestra sap pintar per extensió.
+const PROJECT_KINDS = { docx: 'docx', xlsx: 'xlsx', xlsm: 'xlsx', pptx: 'pptx', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', svg: 'image' };
 const message = (key, values = {}) => T(key).replace(/\{(\w+)\}/g, (match, name) => values[name] == null ? match : String(values[name]));
 
 // lletraCol converteix un índex de columna en la seva lletra (0→A, 26→AA),
@@ -154,7 +156,7 @@ export const office = {
     this.recent = [doc, ...this.recent.filter(r => r.id !== doc.id)].slice(0, 8);
   },
   async read() {
-    if (!this.doc) return;
+    if (!this.doc || this.doc.project) return;
     const r = await G().api('/api/office/read', { method: 'POST', body: JSON.stringify({ id: this.doc.id }) });
     if (!r.ok) { this.doc.text = message('office.readFailed', { error: await r.text() }); return; }
     const rd = await r.json();
@@ -167,9 +169,16 @@ export const office = {
     const pane = $('docPane');
     if (pane) pane.classList.toggle('doc-text-file', textFile);
     this.restore();
+    this.tabTo(d);
     $('docName').textContent = d.name;
-    $('docKind').textContent = KIND_LABEL[d.kind] || d.kind || '';
-    ['docOpenOffice', 'docOpenApp', 'docDl', 'docChatSession', 'docVista'].forEach(id => { const el = $(id); if (el) el.hidden = textFile; });
+    // Insígnia del tipus al costat del nom (DOCX, XLSX…), amb el seu color.
+    const tit = document.querySelector('#docPane .doc-title');
+    if (tit) tit.dataset.ext = ((/\.([a-z0-9]+)$/i.exec(d.name || '') || [])[1] || '').toLowerCase().slice(0, 4);
+    $('docKind').textContent = KIND_LABEL[d.kind] || (d.ext || d.kind || '').toUpperCase();
+    // Un document del projecte ja és al disc: sense «Office», descarregar ni
+    // xat del document (són del magatzem d'Office), i sense vista de text.
+    ['docOpenOffice', 'docOpenApp', 'docDl', 'docChatSession', 'docVista'].forEach(id => { const el = $(id); if (el) el.hidden = textFile || !!d.project; });
+    if (pane) pane.classList.toggle('doc-project', !!d.project);
     if (!textFile) {
       const openApp = $('docOpenApp'); if (openApp && !window.gregalDesktop) openApp.hidden = true;
     }
@@ -243,10 +252,17 @@ export const office = {
     const d = this.doc; if (!d) return;
     const box = $('docText'), tgl = $('docVista');
     if (d.kind === 'text') {
-      // El text va en un sol node (openFileRef hi selecciona les línies); els
-      // números de línia són un canal a part, al final, que no s'hi barreja.
+      // Les pestanyes de fulls d'un xlsx obert abans no es queden a sota.
+      const fullsText = $('docSheets');
+      if (fullsText) { fullsText.hidden = true; fullsText.innerHTML = ''; }
+      // El text, acolorit segons el tipus de token (paraules clau, cadenes,
+      // comentaris, números, funcions) amb el ressaltat del xat; els números
+      // de línia són un canal a part, al final, que no s'hi barreja
+      // (openFileRef compta el text sense ells).
       const text = String(d.text || '').replace(/\r\n?/g, '\n');
-      box.textContent = text;
+      const MD = window.gregalMD, ext = ((/\.([a-z0-9]+)$/i.exec(d.name || '') || [])[1] || '').toLowerCase();
+      if (MD && MD.highlight && MD.esc && text.length < 400000) box.innerHTML = MD.highlight(MD.esc(text), ext);
+      else box.textContent = text;
       const n = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
       const g = document.createElement('span');
       g.className = 'doc-gutter'; g.setAttribute('aria-hidden', 'true');
@@ -264,13 +280,16 @@ export const office = {
       tgl.hidden = false;
       tgl.textContent = T(d.view === 'vista' ? 'office.textView' : 'office.previewView');
     }
+    if (tgl && d.project) tgl.hidden = true;
     if (d.view === 'vista') {
       box.innerHTML = '<p class="off-open">' + esc(T('office.rendering')) + '</p>';
       try {
-        if (d.kind === 'docx') await this.renderDocx(box);
+        if (d.kind === 'image') await this.renderImage(box);
+        else if (d.kind === 'docx') await this.renderDocx(box);
         else if (d.kind === 'xlsx') await this.renderXlsx(box);
         else if (d.kind === 'pdf') await this.renderPdf(box);
         else await this.renderPptx(box);
+        this.paintStatus();
       } catch (e) {
         box.innerHTML = this.preview(d.text);
         this.msgPane(message('office.previewFailed', { error: e.message || e }));
@@ -302,18 +321,84 @@ export const office = {
     return this._libs[name];
   },
   async docBytes() {
+    if (this.doc.project) {
+      const p = await G().api('/api/file?raw=1&path=' + encodeURIComponent(this.doc.path) + '&v=' + Date.now());
+      if (!p.ok) throw new Error(await p.text());
+      return p.arrayBuffer();
+    }
     const r = await G().api('/api/office/download?id=' + encodeURIComponent(this.doc.id) + '&v=' + Date.now());
     if (!r.ok) throw new Error(await r.text());
     return r.arrayBuffer();
   },
-  async renderDocx(box) {    await this.ensureLib('docx', ['jszip.min.js', 'docx-preview.min.js']);
+  // Barra d'estat del visor, com la d'un editor: què hi ha (pàgines,
+  // diapositives) a l'esquerra i el zoom (− 80 % + · Ajusta) a la dreta.
+  paintStatus() {
+    const d = this.doc, box = $('docText');
+    let bar = $('docStatus');
+    if (!bar && box) { bar = document.createElement('div'); bar.id = 'docStatus'; bar.className = 'doc-status'; box.after(bar); }
+    if (!bar) return;
+    const visor = d && d.view === 'vista' && ['docx', 'pptx', 'image'].includes(d.kind);
+    bar.hidden = !visor;
+    if (!visor) return;
+    const n = d.kind === 'docx' ? box.querySelectorAll('section.gregal-docx').length : d.kind === 'pptx' ? box.querySelectorAll('.pptx-slide').length : 0;
+    const info = d.kind === 'docx' ? T(n === 1 ? 'office.page1' : 'office.pages').replace('{n}', n)
+      : d.kind === 'pptx' ? T(n === 1 ? 'office.slide1' : 'office.slides').replace('{n}', n) : (d.ext || '').toUpperCase();
+    const zoomable = d.kind === 'docx';
+    bar.innerHTML = '<span class="doc-status-info">' + esc(info) + '</span>' + (zoomable
+      ? '<span class="doc-zoom"><button type="button" data-z="-" title="' + esc(T('office.zoomOut')) + '" aria-label="' + esc(T('office.zoomOut')) + '">−</button>' +
+        '<span class="doc-zoom-v">' + Math.round((this._zoomNow || 1) * 100) + '%</span>' +
+        '<button type="button" data-z="+" title="' + esc(T('office.zoomIn')) + '" aria-label="' + esc(T('office.zoomIn')) + '">+</button>' +
+        '<button type="button" data-z="fit" class="doc-zoom-fit' + (d.zoom ? '' : ' on') + '">' + esc(T('office.fit')) + '</button></span>' : '');
+    bar.querySelectorAll('[data-z]').forEach(b => b.onclick = () => {
+      const ara = this._zoomNow || 1;
+      d.zoom = b.dataset.z === 'fit' ? null : Math.max(0.3, Math.min(2, Math.round((ara + (b.dataset.z === '+' ? 0.1 : -0.1)) * 10) / 10));
+      const wrap = box.querySelector('.gregal-docx-wrapper');
+      if (wrap && d.zoom) { wrap.style.zoom = String(d.zoom); this._zoomNow = d.zoom; this.paintStatus(); }
+      else this._fitObs && this.fitPages(box, '.gregal-docx-wrapper', 'section.gregal-docx');
+    });
+  },
+  // Una imatge del projecte, ajustada a l'amplada sobre un fons neutre.
+  async renderImage(box) {
+    const buf = await this.docBytes();
+    const type = this.doc.ext === 'svg' ? 'image/svg+xml' : 'image/' + (this.doc.ext === 'jpg' ? 'jpeg' : this.doc.ext);
+    if (this._imgUrl) URL.revokeObjectURL(this._imgUrl);
+    this._imgUrl = URL.createObjectURL(new Blob([buf], { type }));
+    box.innerHTML = '<div class="doc-image"><img alt="" src="' + this._imgUrl + '"></div>';
+  },
+  // El docx es veu com el paper: la pàgina amb la seva mida i marges de
+  // debò, escalada a l'amplada de la subfinestra (com un visor de Word).
+  // Abans es pintava fluida (ignoreWidth) en una columna estreta i les
+  // taules amples quedaven tallades.
+  async renderDocx(box) {
+    await this.ensureLib('docx', ['jszip.min.js', 'docx-preview.min.js']);
     const buf = await this.docBytes();
     box.innerHTML = '';
     await window.docx.renderAsync(buf, box, null, {
-      className: 'gregal-docx', inWrapper: true, ignoreWidth: true,
-      ignoreHeight: true, ignoreFonts: false, breakPages: true,
+      className: 'gregal-docx', inWrapper: true, ignoreWidth: false,
+      ignoreHeight: false, ignoreFonts: false, breakPages: true,
       renderHeaders: true, renderFooters: true, renderFootnotes: true,
     });
+    this.fitPages(box, '.gregal-docx-wrapper', 'section.gregal-docx');
+  },
+  // fitPages escala les pàgines perquè hi càpiguen d'amplada (mai més grans
+  // que la mida real) i ho torna a fer quan la subfinestra canvia d'amplada.
+  fitPages(box, wrapSel, pageSel) {
+    const wrap = box.querySelector(wrapSel);
+    if (!wrap) return;
+    const fit = () => {
+      const page = wrap.querySelector(pageSel);
+      if (!page) return;
+      wrap.style.zoom = '';
+      const w = page.offsetWidth, room = box.clientWidth - 32;
+      // Zoom triat a mà (− / +) o, per defecte, ajustat a l'amplada.
+      const z = this.doc && this.doc.zoom ? this.doc.zoom : (w > 0 && room > 0 ? Math.min(1, room / w) : 1);
+      wrap.style.zoom = String(z);
+      this._zoomNow = z;
+      this.paintStatus();
+    };
+    fit();
+    this._fitObs?.disconnect();
+    if (typeof ResizeObserver === 'function') { this._fitObs = new ResizeObserver(fit); this._fitObs.observe(box); }
   },
   async renderXlsx(box) {
     await this.ensureLib('xlsx', ['xlsx.mini.min.js']);
@@ -333,13 +418,18 @@ export const office = {
     let html = '<div class="doc-scroll"><table class="doc-grid"><thead><tr><th></th>';
     for (let c = 0; c < cols; c++) html += '<th>' + lletraCol(c) + '</th>';
     html += '</tr></thead><tbody>';
+    // Una primera fila tota de text sobre files amb números és la capçalera
+    // de la taula: es destaca i queda fixa en desplaçar, com a l'Excel.
+    const textual = r => r.some(v => v !== '' && v != null) && r.every(v => v === '' || v == null || typeof v === 'string');
+    const capcalera = visibles.length > 1 && textual(visibles[0]) && visibles.slice(1, 6).some(r => r.some(v => typeof v === 'number'));
+    const nf = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 6 });
     visibles.forEach((cells, i) => {
-      html += '<tr><th>' + (i + 1) + '</th>';
+      html += '<tr' + (capcalera && i === 0 ? ' class="cap"' : '') + '><th>' + (i + 1) + '</th>';
       for (let c = 0; c < cols; c++) {
         const v = cells[c];
         const buit = v == null || v === '';
         const num = !buit && typeof v === 'number';
-        html += '<td class="' + (buit ? 'buida' : num ? 'num' : '') + '">' + esc(buit ? '' : String(v)) + '</td>';
+        html += '<td class="' + (buit ? 'buida' : num ? 'num' : '') + '"' + (num ? ' title="' + esc(String(v)) + '"' : '') + '>' + esc(buit ? '' : num ? nf.format(v) : String(v)) + '</td>';
       }
       html += '</tr>';
     });
@@ -377,21 +467,19 @@ export const office = {
       throw new Error(T('office.pptxUnavailable'));
     }
     const buf = await this.docBytes();
-    box.innerHTML = '<div class="pptx-nav"><button data-prev data-i18n-aria="office.prevSlide" aria-label="' + esc(T('office.prevSlide')) + '">‹</button>' +
-      '<span data-count></span><button data-next data-i18n-aria="office.nextSlide" aria-label="' + esc(T('office.nextSlide')) + '">›</button></div>' +
-      '<canvas class="pptx-canvas" width="960" height="540"></canvas>';
-    const canvas = box.querySelector('canvas'), count = box.querySelector('[data-count]');
-    const v = new window.PptxViewJS.PPTXViewer({ canvas });
+    // Totes les diapos una sota l'altra, numerades, com la tira d'un visor de
+    // presentacions: abans només se'n veia una amb fletxes ‹ ›.
+    const probe = document.createElement('canvas');
+    probe.width = 1280; probe.height = 720;
+    const v = new window.PptxViewJS.PPTXViewer({ canvas: probe });
     await v.loadFile(buf);
     const total = v.getSlideCount();
     if (!total) throw new Error(T('office.noSlides'));
-    const show = async idx => {
-      await v.render(canvas, { slideIndex: idx });
-      count.textContent = (v.getCurrentSlideIndex() + 1) + ' / ' + total;
-    };
-    box.querySelector('[data-prev]').onclick = async () => { await v.previousSlide(canvas); await v.render(canvas); count.textContent = (v.getCurrentSlideIndex() + 1) + ' / ' + total; };
-    box.querySelector('[data-next]').onclick = async () => { await v.nextSlide(canvas); await v.render(canvas); count.textContent = (v.getCurrentSlideIndex() + 1) + ' / ' + total; };
-    await show(0);
+    const n = Math.min(total, 60);
+    box.innerHTML = '<div class="pptx-strip">' + Array.from({ length: n }, (_, i) =>
+      '<figure class="pptx-slide"><canvas class="pptx-canvas" width="1280" height="720"></canvas><figcaption>' + (i + 1) + ' / ' + total + '</figcaption></figure>').join('') + '</div>';
+    const canvases = [...box.querySelectorAll('canvas')];
+    for (let i = 0; i < n; i++) await v.render(canvases[i], { slideIndex: i });
   },
   // renderPdf ensenya les pàgines com a imatges que fa el servidor
   // (pdftoppm o Windows.Data.Pdf). Sense rasteritzador, es cau al text.
@@ -440,7 +528,59 @@ export const office = {
       this.msgPane(message('office.chatOpened', { name: this.doc.name }));
     }
   },
+  // Pestanyes dels documents oberts a la subfinestra (com les d'un editor):
+  // obrir un altre fitxer ja no substitueix l'anterior sense manera de
+  // tornar-hi. Clau: la ruta (fitxers de text) o l'id (documents pujats).
+  tabs: [],
+  tabKey(d) { return d && (d.path ? 'p:' + d.path : 'i:' + d.id); },
+  tabTo(d) {
+    const k = this.tabKey(d);
+    const i = this.tabs.findIndex(t => this.tabKey(t) === k);
+    if (i >= 0) this.tabs[i] = d; else this.tabs.push(d);
+    if (this.tabs.length > 8) this.tabs.shift();
+    this.paintTabs();
+  },
+  paintTabs() {
+    const head = document.querySelector('#docPane .doc-head');
+    if (!head) return;
+    let bar = $('docTabs');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'docTabs'; bar.className = 'doc-tabs'; bar.setAttribute('role', 'tablist');
+      head.prepend(bar);
+    }
+    const actual = this.tabKey(this.doc);
+    bar.replaceChildren(...this.tabs.map(t => {
+      const tab = document.createElement('div');
+      const on = this.tabKey(t) === actual;
+      tab.className = 'doc-tab' + (on ? ' on' : '');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'doc-tab-name'; b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(on));
+      b.title = t.path || t.name; b.textContent = t.name;
+      const ext = (/\.([a-z0-9]+)$/i.exec(t.name || '') || [])[1];
+      if (ext) b.dataset.ext = ext.toLowerCase().slice(0, 4);
+      b.onclick = () => { if (!on) { this.doc = t; this.openPane(); } };
+      const x = document.createElement('button');
+      x.type = 'button'; x.className = 'doc-tab-x'; x.textContent = '×';
+      x.title = x.ariaLabel = T('office.close');
+      x.onclick = () => this.closeTab(t);
+      tab.append(b, x);
+      return tab;
+    }));
+    document.querySelector('#docPane')?.classList.toggle('has-tabs', this.tabs.length > 1);
+  },
+  closeTab(t) {
+    const k = this.tabKey(t);
+    this.tabs = this.tabs.filter(x => this.tabKey(x) !== k);
+    if (this.tabKey(this.doc) !== k) { this.paintTabs(); return; }
+    const next = this.tabs[this.tabs.length - 1];
+    if (!next) { this.close(); return; }
+    this.doc = next; this.openPane();
+  },
   close() {
+    this.tabs = [];
+    this.paintTabs();
     this.restore();
     $('docPane').hidden = true;
     document.body.classList.remove('doc-open');
@@ -453,6 +593,16 @@ export const office = {
     this.doc = d; this.read().then(() => this.openPane());
   },
   async openTextFile(path) {
+    // Un document o una imatge del projecte (l'informe.docx que ha fet
+    // l'agent) es veu fidel a la subfinestra, com un d'Office pujat: abans
+    // sortia «Fitxer binari». Els bytes, de /api/file?raw=1.
+    const ext = ((/\.([a-z0-9]+)$/i.exec(path) || [])[1] || '').toLowerCase();
+    const kind = PROJECT_KINDS[ext];
+    if (kind) {
+      this.doc = { kind, name: path.split(/[\\/]/).pop() || path, ext, path, project: true, text: '', view: 'vista' };
+      this.openPane();
+      return;
+    }
     try {
       const r = await G().api('/api/file?path=' + encodeURIComponent(path));
       if (!r.ok) throw new Error(await r.text());
@@ -532,7 +682,15 @@ export const office = {
   async refresh() {
     if (!this.doc || $('docPane').hidden) return;
     const before = this.doc.text;
-    await this.read();
+    // Un fitxer del projecte (sense id d'Office) es torna a llegir del disc:
+    // read() el donava per «caducat» en acabar cada torn.
+    if (this.doc.kind === 'text' && this.doc.path) {
+      try {
+        const r = await G().api('/api/file?path=' + encodeURIComponent(this.doc.path));
+        const f = r.ok ? await r.json() : null;
+        if (f && !f.binary && !f.too_big) this.doc.text = String(f.content || '');
+      } catch (e) { /* es queda el que hi havia */ }
+    } else await this.read();
     this.paintDoc();
     if (this.doc.text !== before) this.msgPane(T('office.updated'));
   },

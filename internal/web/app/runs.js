@@ -16,6 +16,9 @@ function commandFromArgs(args) {
 // Resum per torn construït només amb esdeveniments observats. Els paths de
 // write/edit/patch provenen de crides completades; els checks són els que el
 // servidor publica explícitament als checkpoints autònoms.
+// Les eines que creen o editen documents (Word, Excel, PowerPoint, PDF):
+// el fitxer també és un lliurable del torn i surt com a targeta.
+const DOC_TOOLS = ['office_create', 'office_edit', 'pdf_create', 'pdf_edit'];
 export function createSummary(session = window.gregalSession || 'default') {
   const writes = new Set(), pendingWrites = [];
   const checks = [], checkpoints = [];
@@ -25,7 +28,7 @@ export function createSummary(session = window.gregalSession || 'default') {
     const d = data || {};
     if (ev === 'tool_call') {
       const name = String(d.name || '').toLowerCase();
-      if (['write', 'edit', 'patch'].includes(name)) {
+      if (['write', 'edit', 'patch', ...DOC_TOOLS].includes(name)) {
         const args = commandFromArgs(d.args);
         const paths = [args.path, args.file, ...(Array.isArray(args.paths) ? args.paths : [])]
           .filter(p => typeof p === 'string' && p.trim());
@@ -39,7 +42,8 @@ export function createSummary(session = window.gregalSession || 'default') {
         const output = String(d.output || '').trim();
         const succeeded = entry.name === 'write' ? /^escrit\s/i.test(output)
           : entry.name === 'edit' ? /^edit aplicat a\s/i.test(output)
-            : /^patch aplicat a\s/i.test(output);
+            : DOC_TOOLS.includes(entry.name) ? !!output && !/^(error|err:|no s'ha|no es pot)/i.test(output)
+              : /^patch aplicat a\s/i.test(output);
         if (succeeded) entry.paths.forEach(p => writes.add(p));
       }
     } else if (ev === 'autonomous_checkpoint') {
@@ -70,7 +74,14 @@ export function createSummary(session = window.gregalSession || 'default') {
       // Ruta relativa al projecte (la sencera al tooltip); clic: el seu diff
       // a Canvis o, si no n'hi ha (fora de git), el fitxer a la subfinestra.
       const rel = p => (G()?.relPath ? G().relPath(p) : p);
-      files.slice(0, 8).forEach(p => rows.push('<div class="run-summary-row"><button type="button" class="run-summary-file" data-path="' + html(p) + '" title="' + html(p) + '">' + html(rel(p)) + '</button></div>'));
+      // Cada fitxer és una targeta (tipus, nom i carpeta), com un lliurable.
+      const card = p => {
+        const r = String(rel(p)), cut = r.lastIndexOf('/'), name = r.slice(cut + 1), dir = cut > 0 ? r.slice(0, cut) : '';
+        const ext = ((/\.([a-z0-9]+)$/i.exec(name) || [])[1] || '').toLowerCase().slice(0, 4);
+        return '<button type="button" class="run-summary-file" data-path="' + html(p) + '" title="' + html(p) + '"><span class="rsf-ext" data-ext="' + html(ext) + '">' + html(ext || '·') +
+          '</span><span class="rsf-name">' + html(name) + '</span>' + (dir ? '<span class="rsf-dir">' + html(dir) + '</span>' : '') + '</button>';
+      };
+      files.slice(0, 8).forEach(p => rows.push('<div class="run-summary-row">' + card(p) + '</div>'));
     }
     if (checks.length) {
       rows.push('<div class="run-summary-section">' + T('run.summary.checks') + '</div>');
@@ -92,7 +103,10 @@ export function createSummary(session = window.gregalSession || 'default') {
     const buttons = actionBar?.querySelectorAll?.('button');
     if (buttons && buttons[0]) buttons[0].onclick = () => G()?.setView?.('canvis');
     root?.querySelectorAll?.('.run-summary-file').forEach(b => {
-      b.onclick = () => (G()?.openFileRef ? G().openFileRef(b.dataset.path, { diff: true }) : G()?.setView?.('canvis'));
+      // Un document o una imatge s'obre a la subfinestra (el diff d'un binari
+      // no diu res); el codi, al seu diff a Canvis.
+      const visual = /\.(docx|xlsx|xlsm|pptx|png|jpe?g|gif|webp|svg)$/i.test(b.dataset.path || '');
+      b.onclick = () => (G()?.openFileRef ? G().openFileRef(b.dataset.path, { diff: !visual }) : G()?.setView?.('canvis'));
     });
     return card;
   }

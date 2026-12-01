@@ -29,6 +29,8 @@ var skipDirs = map[string]bool{
 const (
 	maxTreeEntries = 4000
 	maxFileBytes   = 2 << 20 // 2 MB: prou per a codi, prou poc per al navegador
+	// Previsualitzar un document o una imatge del projecte (?raw=1).
+	maxRawFileBytes = 40 << 20
 )
 
 type treeNode struct {
@@ -244,6 +246,28 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 	}
 	if info.IsDir() {
 		http.Error(w, "és un directori (fes servir /api/tree)", 400)
+		return
+	}
+	// raw=1: els bytes tal qual, per previsualitzar a la subfinestra un
+	// document del projecte (docx, xlsx, pptx, imatge) que no és text. Sempre
+	// com a adjunt opac (octet-stream + nosniff): un .html del projecte no
+	// s'ha d'executar a l'origen de la UI.
+	if r.URL.Query().Get("raw") == "1" {
+		if info.Size() > maxRawFileBytes {
+			http.Error(w, "massa gran per previsualitzar", http.StatusRequestEntityTooLarge)
+			return
+		}
+		f, err := os.Open(abs)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		defer func() { _ = f.Close() }()
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Disposition", "attachment; filename=\""+strings.ReplaceAll(filepath.Base(abs), "\"", "_")+"\"")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeContent(w, r, "", info.ModTime(), f)
 		return
 	}
 	if info.Size() > maxFileBytes {

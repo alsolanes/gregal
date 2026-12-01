@@ -156,6 +156,23 @@ test("resum només mostra escriptures reeixides, comprovacions i diffs observats
   assert.equal(view, "canvis");
 });
 
+test("els documents creats amb les eines d'Office surten com a targeta", async () => {
+  let markup = "";
+  const root = { querySelector: () => null, querySelectorAll: () => [] };
+  const window = { gregalSession: "default", gregalT: k => k, gregal: { add: (_k, _w, html) => { markup = html; return root; } } };
+  const { createSummary } = await module(window);
+  const summary = createSummary();
+  summary.record("tool_call", { name: "office_create", args: JSON.stringify({ path: "informes/resum.docx", title: "Resum" }) });
+  summary.record("tool_result", { name: "office_create", output: "creat informes/resum.docx" });
+  summary.record("tool_call", { name: "office_edit", args: JSON.stringify({ path: "dolent.xlsx" }) });
+  summary.record("tool_result", { name: "office_edit", output: "ERROR: no es pot obrir" });
+  summary.render();
+  assert.match(markup, /rsf-ext" data-ext="docx"/);
+  assert.match(markup, /rsf-name">resum\.docx/);
+  assert.match(markup, /rsf-dir">informes/);
+  assert.doesNotMatch(markup, /dolent\.xlsx/);
+});
+
 test("resum buit no s'insereix i no es pinta dins d'una altra sessió", async () => {
   let adds = 0;
   const window = { gregalSession: "a", gregal: { add: () => { adds++; } } };
