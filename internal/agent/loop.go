@@ -1574,7 +1574,13 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 	doom := &DoomTracker{}
 	retallades := 0
 	for i := 0; i < max; i++ {
-		hist = AmbAvisPassos(hist, i+1, max)
+		// Amb SenseTancarPassos el pressupost d'aquesta ronda no és el final:
+		// el cridador continua sol. L'avís «Wrap up» feia que el model tanqués
+		// al pas 11 de 12 amb «m'he quedat sense passos, vols que continuï?» i
+		// l'auto-continuació no arribava mai a disparar-se.
+		if !l.SenseTancarPassos {
+			hist = AmbAvisPassos(hist, i+1, max)
+		}
 		hist = l.podaPreventiva(hist)
 		content, calls, err := l.Step(ctx, hist)
 		if err != nil {

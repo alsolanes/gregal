@@ -24,10 +24,13 @@ import (
 const planSystem = agent.PlanSystem
 
 // windAutoContinues és quantes rondes extra fa un torn interactiu de vent o
-// colla quan el pressupost de passos s'esgota amb feina a mitges. Amb 2, una
-// petició de codi té fins a tres rondes (3 × passos) abans de tancar amb un
-// resum parcial. Els tests el posen a 0 per tenir un sol torn.
-var windAutoContinues = 2
+// colla quan el pressupost de passos s'esgota amb feina a mitges. Amb 4, una
+// petició de codi té fins a cinc rondes (5 × 12 = 60 passos) abans de tancar
+// amb un resum parcial: «fes una web X» és fer-la, provar-la i ensenyar-la
+// sencera en un sol torn, i amb 36 passos una app amb proves no hi cabia. Una
+// pregunta curta continua acabant en 1-2 passos. Els tests el posen a 0 per
+// tenir un sol torn.
+var windAutoContinues = 4
 
 // motiuPassatger diu si un error de torn pot anar bé amb un reintent
 // immediat: xarxa/estona, no clau dolenta ni context massa llarg.
