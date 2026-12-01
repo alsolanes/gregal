@@ -22,6 +22,8 @@
     chip.title = T('bet.title', 'Predicted chance that this check passes, against the real outcome') + (d.command ? ' · ' + d.command : '');
     const summary = card && card.querySelector && card.querySelector('summary');
     if (summary) summary.appendChild(chip);
+    // La pastilla de la crida (a la frase) també l'ensenya.
+    G()?.stepChips?.(card);
   }
 
   // ---- crític del pla ----

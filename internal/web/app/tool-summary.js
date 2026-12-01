@@ -36,7 +36,7 @@
       tasks: 'tasques', task1: 'tasca', background: 'segon pla',
       list: 'Llista', test: 'Prova', git: 'Git', explored: 'Explorat',
       file1: 'fitxer', files: 'fitxers', search1: 'cerca', searches: 'cerques', listing1: 'llistat', listings: 'llistats',
-      s_edit: 'Ha editat fitxers', s_edit_run: 'Ha editat fitxers i ha executat {n} ordres', s_runs: 'Ha executat {n} ordres', s_test: 'Ha passat els tests', s_run: 'Ha executat una ordre', s_git: 'Ha treballat amb git',
+      s_edit: 'Ha editat fitxers', s_edit_run: 'Ha editat fitxers i ha executat {n} ordres', s_runs: 'Ha executat {n} ordres', s_test: 'Ha executat els tests', s_run: 'Ha executat una ordre', s_git: 'Ha treballat amb git',
       s_web: 'Ha consultat la web', s_browser: 'Ha fet servir el navegador', s_calendar: 'Ha consultat el calendari',
       s_mail: 'Ha mirat el correu', s_remind: 'Ha mirat els recordatoris', s_delegate: 'Ha delegat feina',
       s_search: 'Ha cercat al codi', s_read: 'Ha mirat els fitxers', s_used: 'Ha fet servir {x}',
@@ -341,7 +341,7 @@
     if (!o) return String(args == null ? '' : args).trim();
     const s = k => (typeof o[k] === 'string' ? o[k] : '');
     if ((tool === 'bash' || tool === 'bash_background') && s('command')) {
-      const extra = Object.keys(o).filter(k => k !== 'command' && o[k] !== '' && o[k] != null);
+      const extra = Object.keys(o).filter(k => k !== 'command' && k !== 'bet' && o[k] !== '' && o[k] != null); // l'aposta ja surt a la pastilla
       return s('command') + (extra.length ? '\n\n' + extra.map(k => `# ${k}: ${typeof o[k] === 'string' ? o[k] : JSON.stringify(o[k])}`).join('\n') : '');
     }
     const keys = Object.keys(o);

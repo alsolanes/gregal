@@ -73,6 +73,35 @@ export function matchesConversation(c, query) {
   return [c.title, c.name, c.project, c.workspace]
     .some(value => typeof value === 'string' && value.toLowerCase().includes(q));
 }
+// Com es pinta una conversa desada perquè es llegeixi com en directe: un sol
+// bloc de feina per torn (la narració i les eines a dins) i la resposta final
+// a fora. Abans cada text sense eines tancava el bloc i un torn sortia en
+// tres «Passos de treball». Torna els índexs que van dins del bloc, les
+// respostes finals i els torns que han acabat sense resposta (aturats o
+// tallats: el bloc es queda obert, com quan s'atura en directe).
+export function transcriptTurns(transcript) {
+  const list = Array.isArray(transcript) ? transcript : [];
+  const inGroup = new Set(), finals = new Set(), unfinished = new Set();
+  const calls = m => Array.isArray(m.tool_calls) && m.tool_calls.length > 0;
+  let start = 0;
+  const turn = end => {
+    const idx = [];
+    for (let i = start; i < end; i++) {
+      const m = list[i];
+      if (m && typeof m === 'object' && (m.role === 'assistant' || m.role === 'tool')) idx.push(i);
+    }
+    if (!idx.length) return;
+    const last = list[idx[idx.length - 1]];
+    const final = last.role === 'assistant' && !calls(last) && String(last.content || '').trim() ? idx[idx.length - 1] : -1;
+    if (final >= 0) finals.add(final);
+    if (!idx.some(i => list[i].role === 'assistant' && calls(list[i]))) return;
+    idx.forEach(i => { if (i !== final) inGroup.add(i); });
+    if (final < 0) unfinished.add(idx[idx.length - 1]);
+  };
+  list.forEach((m, i) => { if (m && m.role === 'user') { turn(i); start = i + 1; } });
+  turn(list.length);
+  return { inGroup, finals, unfinished };
+}
 export const convs = {
   items: [],
   projects: [],
@@ -420,16 +449,18 @@ export const convs = {
       // Each turn's intermediate work folds into one closed group, as live.
       const cards = new Map();
       let grouped = false, groupTools = 0;
-      const closeGroup = () => { if (grouped) G().endWorkGroup({ tools: groupTools }); grouped = false; groupTools = 0; };
-      (d.transcript || []).forEach(m => {
+      const closeGroup = stopped => { if (grouped) G().endWorkGroup({ tools: groupTools, stopped: !!stopped }); grouped = false; groupTools = 0; };
+      const plan = transcriptTurns(d.transcript);
+      (d.transcript || []).forEach((m, i) => {
+        if (!m || typeof m !== 'object') return;
         if (m.role === 'user') { closeGroup(); G().add('u', '', G().md(m.content)); return; }
         if (m.role === 'assistant') {
           const calls = Array.isArray(m.tool_calls) ? m.tool_calls : [];
-          if (calls.length && G().beginWorkGroup && !grouped) { G().beginWorkGroup(); grouped = true; }
-          if (!calls.length) closeGroup();
+          if (plan.inGroup.has(i) && G().beginWorkGroup && !grouped) { G().beginWorkGroup(); grouped = true; }
+          if (!plan.inGroup.has(i)) closeGroup();
           if ((m.content || '').trim()) {
             const el = G().add('a', '', G().md(m.content));
-            if (calls.length && el) { el.classList.add('working'); G().intoWorkGroup?.(el); }
+            if (grouped && el) { el.classList.add('working'); G().intoWorkGroup?.(el); }
           }
           groupTools += calls.filter(c => !['todowrite', 'todoread'].includes((c.function || {}).name)).length;
           if (G().toolCard) calls.forEach(c => {
@@ -437,12 +468,15 @@ export const convs = {
             if (fn.name === 'todowrite' || fn.name === 'todoread') return;
             cards.set(c.id, { card: G().toolCard(fn.name || '', fn.arguments || ''), name: fn.name || '' });
           });
+          if (plan.unfinished.has(i)) closeGroup(true);
           return;
         }
         if (m.role === 'tool' && G().toolCardDone) {
           const hit = cards.get(m.tool_call_id);
           if (hit) { G().toolCardDone(hit.card, hit.name, m.content || ''); cards.delete(m.tool_call_id); }
         }
+        // Un torn acabat sense resposta (aturat): el bloc es queda obert.
+        if (plan.unfinished.has(i)) closeGroup(true);
       });
       closeGroup();
       // A call without a stored result (turn stopped mid-tool) must not keep spinning.

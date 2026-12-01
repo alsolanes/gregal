@@ -564,10 +564,10 @@ body.doc-minimized #workbench { padding-right:0 !important; }
 .doc-text table.doc-table { border-collapse:collapse; margin:4px 0 10px; font-size:var(--t2); }
 .doc-text table.doc-table td, .doc-text table.doc-table th { border:1px solid var(--line-hi); padding:3px 8px; text-align:left; }
 .doc-text table.doc-table tr:first-child td { color:var(--ink); font-weight:600; background:var(--accent-soft); }
-/* Render fidel docx (docx-preview): pàgines blanques sobre gris (fosques als temes foscos), fluid
-   dins la subfinestra (ignoreWidth). */
-.doc-text .gregal-docx-wrapper { background:var(--surface-hi); padding:10px; }
-.doc-text .gregal-docx-wrapper > section.gregal-docx { box-shadow:0 2px 14px rgba(0,0,0,.4); margin-bottom:10px; }
+/* Render fidel docx (docx-preview): pàgines a mida real i escalades a l'amplada
+   (office.js fitPages), centrades sobre un llenç neutre. */
+.doc-text .gregal-docx-wrapper { background:transparent; padding:16px 0; display:flex; flex-direction:column; align-items:center; gap:16px; }
+.doc-text .gregal-docx-wrapper > section.gregal-docx { margin:0; box-shadow:0 1px 3px rgba(0,0,0,.25), 0 8px 28px rgba(0,0,0,.28); border-radius:2px; }
 /* En un tema fosc la pàgina blanca enlluerna: els colors s'inverteixen (el
    to es manté) i les imatges es tornen a invertir perquè quedin com són. */
 :root:not([data-theme="light"]):not([data-theme="gpt"]):not([data-theme="claude"]):not([data-theme="mistral"]):not([data-theme="gemini"]) .doc-text .gregal-docx-wrapper > section.gregal-docx { filter:invert(.9) hue-rotate(180deg); }
@@ -2612,7 +2612,9 @@ function inspectorObert() {
 })();
 
 function add(cls, who, html) {
-  const stick = !main.classList.contains('on') || nearBottom();
+  // El missatge que acabes d'enviar sempre es veu, encara que miressis més amunt
+  // (com a Claude i ChatGPT): abans calia «Ves al final» per veure el torn nou.
+  const stick = cls === 'u' || !main.classList.contains('on') || nearBottom();
   showMain(true);
   const d = document.createElement('div'); d.className = 'msg ' + cls;
   // Accions al passar-hi per sobre, com a ChatGPT i Claude: copiar sempre,
@@ -2681,7 +2683,7 @@ function paintWorkGroup(g, o) {
   g.dataset.wg = JSON.stringify(o);
   const tools = +o.tools || 0;
   const label = o.running ? gregalT('work.running')
-    : o.ms > 0 ? gregalT(o.failed ? 'work.stopped' : 'work.done').replace('{t}', durada(o.ms))
+    : o.ms > 0 ? gregalT(o.failed || o.stopped ? 'work.stopped' : 'work.done').replace('{t}', durada(o.ms))
     : gregalT('work.steps');
   g.querySelector('.wg-label').textContent = label;
   // El temps en marxa (pintaTurnBar el posa al dia cada segon); acabat, ja el
@@ -2720,6 +2722,11 @@ function activityLine(senseTemps) {
   if (turnActivity.key === 'model' && turnActivity.progress && ms >= 90000) line += ' — ' + gregalT('act.now.stalled');
   return line;
 }
+// La línia viva d'un grup: dins el seu cos o, si la resposta ja s'escriu a
+// sota del bloc, al final de #main.
+function liveLineOf(g) {
+  return g.querySelector('.wg-body > .wg-live') || [...main.querySelectorAll(':scope > .wg-live')].find(v => v.wgOwner === g) || null;
+}
 function paintActivity() {
   const g = turnGroup && turnGroup.isConnected ? turnGroup : null;
   if (!g || !g.classList.contains('running')) return;
@@ -2727,16 +2734,27 @@ function paintActivity() {
   if (!now) { now = document.createElement('span'); now.className = 'wg-now'; g.querySelector('summary').appendChild(now); }
   // Si el pas va començar amb el torn, el temps ja és a la capçalera (.wg-time).
   now.textContent = activityLine(!!(turnActivity && turnT0 && Math.abs(turnActivity.since - turnT0) < 1500));
-  // La línia viva al peu del bloc: la marca de Gregal i el que fa ara.
+  // La línia viva al peu del bloc: la marca de Gregal i el que fa ara. Sempre
+  // l'última de la conversa: mentre la resposta s'escriu fora del bloc, la
+  // segueix a sota (abans quedava per sobre del text que creixia).
   const cos = g.querySelector('.wg-body');
   if (cos) {
-    let viu = cos.querySelector(':scope > .wg-live');
+    let viu = liveLineOf(g);
     if (!viu) {
       viu = document.createElement('div'); viu.className = 'wg-live'; viu.setAttribute('aria-live', 'polite');
       viu.innerHTML = '<img src="/app/brand/gregal-working.webp" alt="" aria-hidden="true" width="22" height="22"><span class="wg-live-txt"></span><span class="wg-live-t"></span>';
-      cos.appendChild(viu);
     }
-    viu.querySelector('.wg-live-txt').textContent = now.textContent || gregalT('act.now.thinking');
+    let n = g.nextElementSibling;
+    while (n && n === viu) n = n.nextElementSibling;
+    // Dins el cos va de primer fill (el CSS el posa al final amb order): si
+    // anés entremig, les crides que arriben després no trobarien la frase
+    // que les precedeix i sortirien «Ha passat els tests» de més.
+    if (n) { if (viu.parentNode !== main || viu.nextElementSibling) main.appendChild(viu); }
+    else if (viu.parentNode !== cos) cos.prepend(viu);
+    viu.wgOwner = g;
+    // Només el temps del torn: el del pas («· 7s») al costat del total feia
+    // «Esperant la teva aprovació · 7s 14s».
+    viu.querySelector('.wg-live-txt').textContent = activityLine(true) || gregalT('act.now.thinking');
     viu.querySelector('.wg-live-t').textContent = turnT0 ? durada(Date.now() - turnT0) : '';
   }
   g.classList.toggle('stalled', !!(turnActivity && turnActivity.key === 'model' && turnActivity.progress && Date.now() - turnActivity.since >= 90000));
@@ -2763,6 +2781,7 @@ function endWorkGroup(o = {}) {
   const g = turnGroup;
   turnGroup = null;
   if (!g) return;
+  liveLineOf(g)?.remove();
   const cos = g.querySelector('.wg-body');
   if (!cos.children.length) { g.remove(); return; }
   // Un grup que només embolica text (la frase d'entrada, sense cap eina ni
@@ -2772,10 +2791,13 @@ function endWorkGroup(o = {}) {
     g.replaceWith(...cos.children);
     return;
   }
-  g.querySelector('.wg-body > .wg-live')?.remove();
   g.classList.remove('running');
   g.classList.toggle('failed', !!o.failed);
-  g.open = !!o.failed;
+  // Aturat amb ■: el que ja havia fet i escrit es queda a la vista, com a
+  // Claude Code («Interrupted»). Plegat semblava que el torn no havia fet res.
+  if (g.dataset.stopped === '1') o = { ...o, stopped: true };
+  g.classList.toggle('stopped', !!o.stopped);
+  g.open = !!(o.failed || o.stopped);
   // La mitjana de velocitat del torn (PP/TG) va amb el resum del grup.
   if (!o.speed && typeof speedAverage === 'function' && speedAverage()) o = { ...o, speed: speedAverage(), calls: turnSpeed.calls };
   paintWorkGroup(g, o);
@@ -2930,8 +2952,11 @@ function stepChips(node) {
     else { const k = callsOf(u)[0]; c = ts.chip(k.name, k.args, lang); }
     // L'estat d'una fila «Explorat» és el de les crides de dins.
     const state = ['failed', 'pending', 'interrupted', 'quiet'].find(k => fold ? u.querySelector('.explore-list .tool.' + k) : d.classList.contains(k)) || 'done';
+    // L'aposta de confiança («95%») va a la pastilla: abans mantenia a la
+    // vista tota la fila de la crida i l'ordre sortia dues vegades.
+    const bet = !fold && d.querySelector(':scope > summary .bet-chip');
     return {
-      unit: u, icon: c.icon, state,
+      unit: u, icon: c.icon, state, bet: bet ? { text: bet.textContent, cls: bet.className, title: bet.title } : null,
       text: c.text + (d.dataset.note ? ' · ' + d.dataset.note : ''),
       title: u.querySelector(':scope > .body > details.tool > summary')?.textContent || c.text,
     };
@@ -2956,6 +2981,11 @@ function stepChips(node) {
     txt.className = 'chip-txt';
     txt.textContent = g.text;
     b.appendChild(txt);
+    if (g.bet) {
+      const bet = document.createElement('span');
+      bet.className = g.bet.cls; bet.textContent = g.bet.text; bet.title = g.bet.title;
+      b.appendChild(bet);
+    }
     if (g.reps > 1) {
       const rep = document.createElement('span');
       rep.className = 'chip-rep';
@@ -3415,6 +3445,7 @@ function onSessionSwitch(id, st) {
 // El lector SSE viu mentre dura el torn per poder-lo avortar amb ■ o Esc.
 let currentReader = null, currentAbort = null;
 function stopTurn() {
+  if (turnGroup && turnGroup.isConnected) turnGroup.dataset.stopped = '1';
   activeTurnSummaryCancel.get(window.gregalSession || 'default')?.();
   stopRunVisuals(window.gregalSession || 'default');
   const control = window.gregalRunControls?.get(window.gregalSession || 'default');
@@ -4703,15 +4734,54 @@ async function openFileRef(ref, opts = {}) {
   await P.files.view(p);
   if (!line) return;
   // A la línia: es selecciona el tram (es veu ressaltat) i s'hi fa scroll.
-  const box = $('docText'), tn = box && box.firstChild;
-  if (!tn || tn.nodeType !== 3) return;
-  const txt = tn.data, inici = n => { let o = 0; for (let i = 1; i < n && o >= 0; i++) o = txt.indexOf('\n', o) + 1 || -1; return o; };
+  // El codi ara va acolorit (nodes de text dins de <span>): es compta sobre
+  // els nodes de text en ordre, sense el canal dels números de línia.
+  const box = $('docText');
+  if (!box) return;
+  const nodes = [];
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest('.doc-gutter') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+  if (!nodes.length) return;
+  const txt = nodes.map(n => n.data).join(''), inici = n => { let o = 0; for (let i = 1; i < n && o >= 0; i++) o = txt.indexOf('\n', o) + 1 || -1; return o; };
   const a = inici(line); if (a < 0) return;
   let b = inici(fins + 1); if (b <= 0) b = txt.length;
-  const r = document.createRange(); r.setStart(tn, a); r.setEnd(tn, Math.max(a, b - 1));
+  // Offset global → (node, offset dins el node).
+  const punt = off => { for (const n of nodes) { if (off <= n.data.length) return [n, off]; off -= n.data.length; } const l = nodes[nodes.length - 1]; return [l, l.data.length]; };
+  const r = document.createRange(); r.setStart(...punt(a)); r.setEnd(...punt(Math.max(a, b - 1)));
   const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
   let sc = box; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
   if (sc && sc !== document.body) sc.scrollTop += r.getBoundingClientRect().top - sc.getBoundingClientRect().top - 60;
+}
+// diffLinesHTML: diff per línies (LCS) entre l'abans i el després d'una
+// edició, amb `ctx` línies de context i «⋯» entre trams. Si el text és massa
+// gran per a la taula LCS, retalla el principi i el final comuns i pinta el mig.
+function diffLinesHTML(vell, nou, ctx = 2) {
+  const a = vell ? vell.split('\n') : [], b = nou ? nou.split('\n') : [];
+  let ini = 0; while (ini < a.length && ini < b.length && a[ini] === b[ini]) ini++;
+  let fi = 0; while (fi < a.length - ini && fi < b.length - ini && a[a.length - 1 - fi] === b[b.length - 1 - fi]) fi++;
+  const ma = a.slice(ini, a.length - fi), mb = b.slice(ini, b.length - fi);
+  const ops = a.slice(0, ini).map(l => [' ', l]);
+  if (ma.length * mb.length <= 250000) {
+    const n = ma.length, m = mb.length, t = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = ma[i] === mb[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+    let i = 0, j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && ma[i] === mb[j]) { ops.push([' ', ma[i]]); i++; j++; }
+      // Primer el que surt (−) i després el que entra (+), com git diff.
+      else if (i < n && (j >= m || t[i + 1][j] >= t[i][j + 1])) ops.push(['-', ma[i++]]);
+      else ops.push(['+', mb[j++]]);
+    }
+  } else { ma.forEach(l => ops.push(['-', l])); mb.forEach(l => ops.push(['+', l])); }
+  a.slice(a.length - fi).forEach(l => ops.push([' ', l]));
+  const prop = ops.map((op, k) => op[0] !== ' ' || ops.slice(Math.max(0, k - ctx), k + ctx + 1).some(o => o[0] !== ' '));
+  const out = [];
+  ops.forEach((op, k) => {
+    if (!prop[k]) { if (out.length && out[out.length - 1] !== null) out.push(null); return; }
+    out.push('<span class="' + (op[0] === '+' ? 'add' : op[0] === '-' ? 'del' : 'ctx') + '">' + (op[0] === '-' ? '−' : op[0]) + ' ' + escapeHTML(op[1]) + '</span>');
+  });
+  while (out.length && out[out.length - 1] === null) out.pop();
+  if (out[0] === null) out.shift();
+  return out.map(l => l === null ? '<span class="gap">⋯</span>' : l).join('\n');
 }
 function approveArgsHTML(args) {
   const cru = String(args == null ? '' : args);
@@ -4720,10 +4790,15 @@ function approveArgsHTML(args) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return escapeHTML(cru.slice(0, 1200));
   const talla = s => { s = String(s); return s.length > 4000 ? s.slice(0, 4000) + '…' : s; };
   const linies = (s, signe, cls) => talla(s).split('\n').map(l => '<span class="' + cls + '">' + signe + escapeHTML(l) + '</span>').join('\n');
-  const diff = (vell, nou) => linies(vell || '', '− ', 'del') + '\n' + linies(nou || '', '+ ', 'add');
+  // Només les línies que canvien, amb dues de context, com el diff de Claude
+  // Code: abans es pintava tot l'old_string en vermell i tot el new_string en
+  // verd, i afegir una funció semblava reescriure'n dues.
+  const diff = (vell, nou) => diffLinesHTML(talla(vell || ''), talla(nou || ''));
   const parts = [];
   if (typeof o.path === 'string') parts.push('<span class="apath" title="' + escapeHTML(o.path) + '">' + escapeHTML(relPath(o.path)) + '</span>');
   const fet = new Set(['path']);
+  // Una ordre es llegeix com al terminal («$ python -m unittest»), no com a «command: …».
+  if (typeof o.command === 'string') { parts.push('<span class="acmd">$ ' + escapeHTML(talla(o.command)) + '</span>'); fet.add('command'); }
   if (typeof o.old_string === 'string' || typeof o.new_string === 'string') {
     parts.push(diff(o.old_string, o.new_string)); fet.add('old_string'); fet.add('new_string');
   } else if (Array.isArray(o.edits)) {
@@ -4747,6 +4822,16 @@ function reviewRowHTML(d) {
   if (!rv || rv.decision !== 'ask') return '';
   return '<div class="review-row review-ask"><b>' + escapeHTML(gregalT('review.asked')) + ':</b> ' + escapeHTML(rv.reason || '') + '</div>';
 }
+// El títol de la targeta de permís diu què farà, en paraules («Edita calc.py»,
+// «Executa una ordre»), no el nom intern de l'eina («Confirma · edit»).
+function approveTitleHTML(d) {
+  const ts = window.gregalToolSummary;
+  const sm = ts && ts.summarize ? ts.summarize(d.name, d.args || '', document.documentElement.lang) : null;
+  const cmd = d.name === 'bash' || d.name === 'bash_background';
+  const label = cmd ? gregalT('approve.cmd') : (sm && sm.label) || d.name;
+  const target = !cmd && sm && sm.target ? ' <span class="approve-target">' + escapeHTML(sm.target) + '</span>' : '';
+  return '<b class="approve-title" title="' + escapeHTML(d.name) + '">' + escapeHTML(label) + target + '</b>';
+}
 // alwaysLabel diu què cobrirà «sempre»: el mateix abast que agent.Sig.
 function alwaysLabel(d) {
   let o = null; try { o = JSON.parse(d.args || ''); } catch (e) {}
@@ -4754,7 +4839,9 @@ function alwaysLabel(d) {
   if (d.name === 'bash') return gregalT('approve.alwaysCmd');
   if (['edit', 'write', 'read'].includes(d.name) && p) {
     const dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '.';
-    return gregalT('approve.alwaysDir').replace('{dir}', relPath(dir || '/') || '.');
+    const rel = relPath(dir || '/') || '.';
+    // «Permet sempre a .» no es llegia: l'arrel és «aquest projecte».
+    return rel === '.' ? gregalT('approve.alwaysProject') : gregalT('approve.alwaysDir').replace('{dir}', rel);
   }
   return gregalT('approve.alwaysTool');
 }
@@ -4765,11 +4852,11 @@ function askApprove(d, offerAuto = false) {
     // remember, agent.Sig): per ordre de bash, per carpeta en edit/write/read.
     // Les preguntes forçades (accions irreversibles) no es poden recordar.
     const sempre = d.forced ? '' : '<button class="ghost always-approve" title="'+L('approve.alwaysHint')+'">'+escapeHTML(alwaysLabel(d))+'</button>';
-    const box=add('a','', '<div class="approve" role="dialog" aria-modal="true" aria-label="'+L('approve.dialog')+escapeHTML(d.name)+'"><b>'+L('approve.title')+escapeHTML(d.name)+'</b>'+reviewRowHTML(d)+(d.reason?'<p class="approve-why'+(d.forced?' forced':'')+'">'+escapeHTML(d.reason)+'</p>':'')+'<div class="args">'+approveArgsHTML(d.args)+'</div>'+(offerAuto?'<p>'+L('approve.longTask')+'</p>':'')+'<div class="row"><button class="primary" title="Enter">'+L('approve.allow')+'</button>'+sempre+(offerAuto?'<button class="primary auto-approve">'+L('approve.continue')+'</button>':'')+'<button class="danger" title="Esc">'+L('approve.deny')+'</button><span class="count faint"></span></div></div>');
+    const box=add('a','', '<div class="approve" role="dialog" aria-modal="true" aria-label="'+L('approve.dialog')+escapeHTML(d.name)+'">'+approveTitleHTML(d)+reviewRowHTML(d)+(d.reason?'<p class="approve-why'+(d.forced?' forced':'')+'">'+escapeHTML(d.reason)+'</p>':'')+'<div class="args">'+approveArgsHTML(d.args)+'</div>'+(offerAuto?'<p>'+L('approve.longTask')+'</p>':'')+'<div class="row"><button class="primary" title="Enter">'+L('approve.allow')+'</button>'+sempre+(offerAuto?'<button class="primary auto-approve">'+L('approve.continue')+'</button>':'')+'<button class="danger" title="Esc">'+L('approve.deny')+'</button><span class="count faint"></span></div></div>');
     intoWorkGroup(box); if (turnGroup) turnGroup.open = true;
     const yes=box.querySelector('.row .primary'), no=box.querySelector('.row .danger'); let settled=false;
     const tick = compteEnrere(box.querySelector('.count'), d, gregalT('approve.timeout'), () => finish(false));
-    const finish=(ok, recorda)=>{if(settled)return;settled=true;clearInterval(tick);d.remember=!!(ok&&recorda);const verdict=gregalT(d.remember?'approve.remembered':ok?'approve.allowed':'approve.denied');box.querySelector('.row').textContent=verdict;box.querySelector('.approve')?.classList.add('resolved',ok?'is-allowed':'is-denied');activityItem('permís',d.name,verdict,ok?'ok':'bad');res(ok);};
+    const finish=(ok, recorda)=>{if(settled)return;settled=true;clearInterval(tick);d.remember=!!(ok&&recorda);const verdict=gregalT(d.remember?'approve.remembered':ok?'approve.allowed':'approve.denied');box.querySelector('.row').textContent=verdict;box.querySelector('.approve')?.classList.add('resolved',ok?'is-allowed':'is-denied');if(d.remember)box.querySelector('.approve')?.classList.add('is-remembered');activityItem('permís',d.name,verdict,ok?'ok':'bad');res(ok);};
     yes.onclick=()=>finish(true); no.onclick=()=>finish(false);
     const always=box.querySelector('.always-approve');
     if(always) always.onclick=()=>finish(true, true);

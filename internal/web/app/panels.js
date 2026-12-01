@@ -8,7 +8,7 @@
 // El pont amb la pàgina és window.gregal (api, refresh, sys, activityItem…).
 
 import { office } from './office.js';
-import { convs } from './convs.js';
+import { convs, transcriptTurns } from './convs.js';
 import { prefs } from './prefs.js';
 import { collective } from './collective.js';
 import { attach } from './attach.js';
@@ -31,12 +31,14 @@ async function j(url, opts) {
 function renderSessionTranscript(transcript, busy) {
   const cards = new Map();
   let grouped = false, groupTools = 0, lastAssistantText = '', toolCount = 0, activeGroup = null;
-  const closeGroup = failed => {
-    if (grouped) G().endWorkGroup({ tools: groupTools, failed: !!failed });
+  const closeGroup = (failed, stopped) => {
+    if (grouped) G().endWorkGroup({ tools: groupTools, failed: !!failed, stopped: !!stopped });
     grouped = false; activeGroup = null;
     groupTools = 0;
   };
-  (Array.isArray(transcript) ? transcript : []).forEach(m => {
+  // Un bloc per torn i la resposta final a fora, com en directe (convs.js).
+  const plan = transcriptTurns(transcript);
+  (Array.isArray(transcript) ? transcript : []).forEach((m, i) => {
     if (!m || typeof m !== 'object') return;
     if (m.role === 'user') {
       closeGroup(false);
@@ -45,12 +47,12 @@ function renderSessionTranscript(transcript, busy) {
     }
     if (m.role === 'assistant') {
       const calls = Array.isArray(m.tool_calls) ? m.tool_calls : [];
-      if (calls.length && !grouped && G().beginWorkGroup) { activeGroup = G().beginWorkGroup(); grouped = true; }
-      if (!calls.length) closeGroup(false);
+      if (plan.inGroup.has(i) && !grouped && G().beginWorkGroup) { activeGroup = G().beginWorkGroup(); grouped = true; }
+      if (!plan.inGroup.has(i)) closeGroup(false);
       if ((m.content || '').trim()) {
         lastAssistantText = m.content.trim();
         const el = G().add('a', '', G().md(m.content));
-        if (calls.length && el) G().intoWorkGroup?.(el);
+        if (grouped && el) { if (!plan.finals.has(i)) el.classList.add('working'); G().intoWorkGroup?.(el); }
       }
       calls.forEach(call => {
         const fn = call && call.function || {};
@@ -58,6 +60,7 @@ function renderSessionTranscript(transcript, busy) {
         if (call && call.id) cards.set(call.id, { card, name: fn.name || '' });
         groupTools++; toolCount++;
       });
+      if (plan.unfinished.has(i) && !(busy && i === transcript.length - 1)) closeGroup(false, true);
       return;
     }
     if (m.role === 'tool') {
@@ -69,6 +72,8 @@ function renderSessionTranscript(transcript, busy) {
         G().toolCardDone?.(null, m.name || 'tool', m.content || '');
       }
     }
+    // Un torn acabat sense resposta (aturat): el bloc es queda obert.
+    if (plan.unfinished.has(i) && !(busy && i === transcript.length - 1)) closeGroup(false, true);
   });
   const pendingCards = Array.from(cards.values()).map(hit => hit.card).filter(Boolean);
   if (busy) {
