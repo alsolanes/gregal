@@ -77,8 +77,14 @@ func (s *Server) handleWorktrees(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, err.Error(), http.StatusForbidden)
 				return
 			}
+			// La sessió del worktree és filla de la conversa d'on surt: la
+			// barra lateral la mostra a sota (session.Session.Parent).
+			s.mu.Lock()
+			parent := s.convoFile
+			s.mu.Unlock()
 			ns := s.hub.SessionFor(userFrom(r), newSessionID())
 			ns.mu.Lock()
+			ns.parentConvo = parent
 			ns.cwd = wt.Path
 			if ns.policy != nil {
 				ns.policy.ProjectDir = wt.Path

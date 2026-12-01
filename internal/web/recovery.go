@@ -31,7 +31,7 @@ func (s *Server) persistRunInput(runID int64, task string, images []string) erro
 	convo = append(convo, llm.Message{Role: "user", Content: agent.SenseMapa(task), Images: append([]string(nil), images...)})
 	path, err := session.SaveSession(s.sessDir(), session.Session{
 		Name: name, SessionID: s.id, LastRunID: runID, Role: s.role,
-		Pinned: s.pinned, Workspace: s.cwd, Compacted: s.compacted,
+		Pinned: s.pinned, Parent: s.parentConvo, Workspace: s.cwd, Compacted: s.compacted,
 		ModelOverrides: cloneModelOverrides(s.modelOverride), Convo: convo,
 	})
 	if err == nil {
