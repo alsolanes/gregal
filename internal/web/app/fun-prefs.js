@@ -3,10 +3,13 @@
 // per defecte, si no se'n tria cap, és el del config (retro.persona).
 import { t as T } from './i18n.js';
 
-const KEYS = { mascot: 'gregal_fun_mascot', wrapped: 'gregal_fun_wrapped', voice: 'gregal_fun_voice', desktopMascot: 'gregal_desktop_mascot', kanban: 'gregal_exp_kanban', windPresence: 'gregal_wind_presence' };
+const KEYS = { mascot: 'gregal_fun_mascot', wrapped: 'gregal_fun_wrapped', voice: 'gregal_fun_voice', desktopMascot: 'gregal_desktop_mascot', desktopDock: 'gregal_desktop_mascot_dock', kanban: 'gregal_exp_kanban', windPresence: 'gregal_wind_presence' };
 // La mascota flotant només existeix a l'app d'escriptori (desktop/main.js):
 // el preload n'anuncia el suport i la preferència viatja per savePreference.
 const hasDesktopMascot = () => { try { return !!(window.gregalDesktop && window.gregalDesktop.mascotWindow); } catch (e) { return false; } };
+// La pestanya del vent a la vora (desktop/mascot-window.js, mode «vora»): una
+// opció del mateix penell, apagada per defecte; l'escriptori que la porta té mascotWind.
+const hasDesktopDock = () => { try { return hasDesktopMascot() && typeof window.gregalDesktop.mascotWind === 'function'; } catch (e) { return false; } };
 export const PERSONA_KEY = 'gregal_retro_persona';
 export const PERSONAS = [['neutral', 'retro.persona.neutral'], ['friendly', 'retro.persona.friendly'], ['sarcastic', 'retro.persona.sarcastic'], ['mentor', 'retro.persona.mentor']];
 export const WIND_PRESENCES = [['quiet', 'winds.presence.quiet'], ['corner', 'winds.presence.corner']];
@@ -34,6 +37,7 @@ export const funPrefs = {
         '</select>') +
       row('fun.mascot', 'fun.mascot.help', check('prefsFunMascot', get(KEYS.mascot, '0') === '1', 'fun.mascot')) +
       (hasDesktopMascot() ? row('fun.desktopMascot', 'fun.desktopMascot.help', check('prefsDesktopMascot', get(KEYS.desktopMascot, '0') === '1', 'fun.desktopMascot')) : '') +
+      (hasDesktopDock() ? row('fun.desktopDock', 'fun.desktopDock.help', check('prefsDesktopDock', get(KEYS.desktopDock, '0') === '1', 'fun.desktopDock')) : '') +
       row('retro.persona', 'retro.persona.help',
         '<select class="pf-select" id="prefsRetroPersona" aria-label="' + esc(T('retro.persona')) + '">' +
         '<option value=""' + (persona ? '' : ' selected') + '>' + esc(T('retro.persona.config')) + '</option>' +
@@ -52,6 +56,7 @@ export const funPrefs = {
     };
     wire('prefsFunMascot', KEYS.mascot);
     wire('prefsDesktopMascot', KEYS.desktopMascot);
+    wire('prefsDesktopDock', KEYS.desktopDock);
     wire('prefsFunVoice', KEYS.voice);
     wire('prefsKanban', KEYS.kanban);
     const p = root.querySelector('#prefsRetroPersona');
