@@ -113,7 +113,8 @@
  const cleanTitle=s=>String(s||'').replace(/^\s*\[[^\]]{0,80}\]\s*/,'').replace(/^(Obre|Open)\s+https?:\/\/(www\.)?([^\/\s]+)\S*/i,'$1 $3').trim()||String(s||'');
  function threadButton(chat,cls='vw-nav-item vw-thread'){const n=btn('',()=>openChat(chat),cls);const label=cleanTitle(chat.name);n.append(el('span','vw-thread-label',label));n.title=label;if(state.view==='chat'&&state.active?.id===chat.id)n.setAttribute('aria-current','page');return n;}
  // Una conversa a soles amb un vent: la seva cara i la primera cosa que li vas demanar.
- function soloButton(th){const w=state.winds.find(w=>w.id===th.wind);const n=btn('',()=>{if(w)talkTo(w,th.name).catch(fail);},'vw-nav-item vw-thread vw-thread-solo');if(w)n.append(face(w,null,20));n.append(el('span','vw-thread-label',th.title||w?.name||''));n.title=(w?w.name+' · ':'')+(th.title||'');if(state.view==='chat'&&state.active?.id===th.name)n.setAttribute('aria-current','page');return n;}
+ // Una conversa a soles a la barra: la cara (sobre el color del vent), el títol i, a la dreta, quan.
+ function soloButton(th){const w=state.winds.find(w=>w.id===th.wind);const n=btn('',()=>{if(w)talkTo(w,th.name).catch(fail);},'vw-nav-item vw-thread vw-thread-solo');if(w){n.style.setProperty('--c',w.color);n.append(face(w,null,22));}n.append(el('span','vw-thread-label',th.title||w?.name||''));const when=th.at&&root.gregalNotes?.dayText?root.gregalNotes.dayText(th.at,ca()?'ca':'en'):'';if(when)n.append(el('small','vw-thread-when',when));n.title=(w?w.name+' · ':'')+(th.title||'');if(state.view==='chat'&&state.active?.id===th.name)n.setAttribute('aria-current','page');return n;}
  async function refreshSolo(){
   // Les dues peticions alhora, perquè la càrrega no s'allargui. summaries dona l'hora de l'últim missatge de cada grup (en segons),
   // per barrejar-los per data amb les converses a soles.
@@ -170,7 +171,9 @@
   // sempre: és la porta a l'equip (crear un vent, els perfils) a l'escriptori.
   // Sense la píndola de l'especialitat (anava tallada amb «…» i omplia la
   // barra de color): el nom sol, i l'especialitat al títol.
-  for(const w of usualWinds(6)){const n=btn('',()=>talkTo(w).catch(fail),'vw-nav-item vw-nav-channel');n.append(face(w,null,20),el('span','',w.name));newsDot(n,w);const role=roleName(w);if(role)n.title=w.name+' · '+role;n.setAttribute('aria-current',here==='chat'&&state.active?.wind===w.id?'page':'false');nav.append(n);}
+  // Un selector de vents que es llegeix (2026-12): la cara més gran sobre el
+  // color del vent, el nom i, a sota en gris, l'especialitat.
+  for(const w of usualWinds(6)){const n=btn('',()=>talkTo(w).catch(fail),'vw-nav-item vw-nav-channel');n.style.setProperty('--c',w.color);const copy=el('span','vw-nav-copy');copy.append(el('span','vw-nav-name',w.name));const role=roleName(w);if(role)copy.append(el('small','vw-nav-role',role));n.append(face(w,null,28),copy);newsDot(n,w);if(role)n.title=w.name+' · '+role;n.setAttribute('aria-current',here==='chat'&&state.active?.wind===w.id?'page':'false');nav.append(n);}
   const all=btn('',()=>route('crew'),'vw-nav-item vw-nav-icon vw-nav-more');all.append(navIcon('crew'),el('span','',t('Tots els vents','All winds')),el('small','vw-nav-count',String(state.winds.length)));all.setAttribute('aria-current',here==='crew'?'page':'false');nav.append(all);
   nav.append(navRow(['tasks','Feina','Work'],['tasks','task','fes','activitat']),navRow(['saved','Desat','Saved'],['saved','notes']),navRow(['pati','El pati','Playground']));
   section(t('Projectes','Projects'),iconOnly('plus',t('Obre un projecte','Open a project'),chooseFolder,'vw-small'));

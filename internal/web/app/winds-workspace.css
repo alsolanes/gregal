@@ -1832,3 +1832,42 @@ button.vw-toast-close .ui-icon { width:16px; height:16px; }
 .vw-content.vw-home { padding-top:clamp(48px,18vh,200px); }
 .vw-home .vw-welcome { margin-bottom:18px; }
 .vw-home .vw-start-recent { margin-top:34px; }
+
+/* ---- Vents, passada d'estètica (2026-12) ----
+   Més aire i millor repartit: la conversa en una columna de lectura centrada,
+   amb el camp a la mateixa amplada; un selector de vents que es llegeix (cara
+   gran sobre el seu color, nom i especialitat); i estats i novetats discrets,
+   en text i punts, no en píndoles. */
+.wind-workspace { --vw-measure:46rem; }
+.wind-workspace .vw-thread-view { padding-left:max(24px, calc((100% - 50rem) / 2)); padding-right:max(24px, calc((100% - 50rem) / 2)); }
+.vw-messages .vw-message-text table { border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); margin:10px 0 14px; }
+.vw-messages .vw-message-text table :is(th,td) { border:0; border-bottom:1px solid var(--line); padding:9px 14px; }
+.vw-messages .vw-message-text table tr:last-child td { border-bottom:0; }
+.vw-messages .vw-message-text table th { background:var(--surface-hi, var(--hover)); color:var(--muted); font-weight:600; text-align:left; }
+
+/* El selector de vents de la barra: fileres de 44 px, la cara de 28 px dins
+   d'un cercle del color del vent, el nom i l'especialitat a sota. */
+html body .vw-nav-item.vw-nav-channel, html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-nav-item.vw-nav-channel { height:auto; min-height:44px; gap:10px; padding-top:5px; padding-bottom:5px; }
+.vw-nav-channel > .winds-face, .vw-thread-solo > .winds-face, .vw-start-row > .winds-face {
+  box-sizing:border-box; border-radius:50%; background:color-mix(in srgb, var(--c, var(--accent)) 20%, transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c, var(--accent)) 30%, transparent); }
+html body .vw-nav-channel > .winds-face, html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-nav-channel > .winds-face { width:32px; height:32px; padding:3px; flex:0 0 32px; margin-left:-3px; }
+.vw-nav-copy { display:flex; flex-direction:column; min-width:0; line-height:1.25; }
+.vw-nav-name { font-weight:500; color:var(--ink); }
+.vw-nav-role { color:var(--faint); font-size:var(--t1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* La novetat: un punt al final de la fila, no damunt de la cara. */
+html body .vw-nav-channel > .vw-news-dot { position:static; flex:none; margin-left:auto; width:8px; height:8px; box-shadow:none; }
+
+/* Converses de la barra: la cara sobre el seu color i quan, a la dreta. */
+html body .vw-thread-solo > .winds-face, html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-thread-solo > .winds-face { width:24px; height:24px; padding:2px; flex:0 0 24px; margin-left:-3px; }
+.vw-thread-when { flex:none; margin-left:auto; color:var(--faint); font-size:var(--t1); font-variant-numeric:tabular-nums; }
+.vw-thread-row > .vw-thread-solo .vw-thread-when { margin-right:-26px; }
+.vw-thread-row:hover > .vw-thread-solo .vw-thread-when { visibility:hidden; }
+
+/* Capçalera del vent: l'especialitat i l'estat («Treballant…», «Fet») en text
+   gris al costat del nom, no en píndoles de color. */
+html body .vw-owner > .vw-tag { height:auto; padding:0; background:transparent; color:var(--muted); font-weight:400; font-size:var(--t2); }
+html body .vw-owner > .vw-tag::before { content:'·'; margin-right:6px; color:var(--faint); }
+html body .vw-owner > .vw-tag .vw-tag-ic { display:none; }
+html body .vw-wind-mark { padding:0; border:0; background:transparent; color:var(--muted); font-weight:500; }
+html body .vw-wind-mark[data-mark="working"]::before { background:var(--vw-wind, var(--accent)); }

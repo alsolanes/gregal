@@ -506,7 +506,8 @@ const manyGroups = [{ id: 'fav', name: 'Favourite group', members: ['xaloc'] }, 
 const manyApi = r => r.url === '/api/winds/threads' ? { ok: true, status: 200, json: async () => ({ threads: manyThreads }) }
   : r.url === '/api/winds/rotllanes' ? { ok: true, status: 200, json: async () => ({ rotllanes: manyGroups }) }
   : r.url === '/api/winds/meta' ? { ok: true, status: 200, json: async () => ({ meta: { favorites: ['rot:fav'] } }) } : null;
-const threadNames = f => f.nav.querySelectorAll('.vw-thread').map(n => n.textContent);
+// El títol de cada conversa (la fila porta també quan, a la dreta).
+const threadNames = f => f.nav.querySelectorAll('.vw-thread').map(n => (n.querySelector('.vw-thread-label') || n).textContent);
 
 test('Conversations shows the favourites and the five latest threads, and «Show more (N)» unfolds the rest in place', async () => {
   const f = await boot({ api: manyApi });
