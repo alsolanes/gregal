@@ -73,6 +73,24 @@ func (s *Server) defaultModelOverrides() map[string]string {
 	return cloneModelOverrides(defaults)
 }
 
+// withUserWindsModel posa el model dels vents de l'usuari damunt dels
+// overrides d'una conversa: és una preferència de l'usuari (POST /api/model
+// amb scope "vents"), no de cada conversa. Reprendre una conversa desada
+// abans de triar-lo l'esborrava, i els vents tornaven al model per defecte
+// fins i tot després d'un reinici (la primera cosa que fa la UI és reprendre
+// l'última conversa).
+func (s *Server) withUserWindsModel(overrides map[string]string) map[string]string {
+	if overrides == nil {
+		overrides = map[string]string{}
+	}
+	if sel, ok := s.defaultModelOverrides()[windsModelScope]; ok {
+		overrides[windsModelScope] = sel
+	} else {
+		delete(overrides, windsModelScope)
+	}
+	return overrides
+}
+
 func cloneModelOverrides(overrides map[string]string) map[string]string {
 	copy := make(map[string]string, len(overrides))
 	for role, selection := range overrides {

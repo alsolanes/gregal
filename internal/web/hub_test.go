@@ -212,6 +212,43 @@ func TestModelDefaultsAreInheritedPerUserAndConversationOverridesResume(t *testi
 	}
 }
 
+// El model dels vents és de l'usuari, no de la conversa: reprendre una
+// conversa desada sense model dels vents (o amb un d'antic) no el canvia, i
+// sobreviu a un reinici del servidor.
+func TestModelDelsVentsSobreviuAReprendreIReiniciar(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	s := hubTestServer(t)
+	user := &User{Name: "alice"}
+	sess := s.Hub().SessionFor(user, "codi")
+	if err := session.SaveModelDefault(user.Name, windsModelScope, "p/vent-nou"); err != nil {
+		t.Fatal(err)
+	}
+	sess.modelOverride[windsModelScope] = "p/vent-nou"
+	for _, c := range []session.Session{
+		{Name: "sense-vents", Role: "chat", ModelOverrides: map[string]string{"chat": "p/model-conversa"}, Convo: []llm.Message{{Role: "user", Content: "a"}}},
+		{Name: "vent-antic", Role: "chat", ModelOverrides: map[string]string{"chat": "p/model-conversa", windsModelScope: "p/vent-antic"}, Convo: []llm.Message{{Role: "user", Content: "b"}}},
+	} {
+		if _, err := session.SaveSession(sess.sessDir(), c); err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		sess.handleResume(rec, httptest.NewRequest(http.MethodPost, "/api/resume", strings.NewReader(`{"name":"`+c.Name+`"}`)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("resume %s: %d %s", c.Name, rec.Code, rec.Body.String())
+		}
+		if got := sess.modelOverride[windsModelScope]; got != "p/vent-nou" {
+			t.Fatalf("%s: el model dels vents ha canviat en reprendre: %q", c.Name, got)
+		}
+		if got := sess.modelOverride["chat"]; got != "p/model-conversa" {
+			t.Fatalf("%s: el model de la conversa no s'ha restaurat: %q", c.Name, got)
+		}
+	}
+	restarted := New(s.cfg, s.cfgPath)
+	if got := restarted.Hub().SessionFor(user, "despres").modelOverride[windsModelScope]; got != "p/vent-nou" {
+		t.Fatalf("el model dels vents no ha sobreviscut al reinici: %q", got)
+	}
+}
+
 func TestResumeNoCanviaConversaSiWorkspaceNoExisteix(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	s := hubTestServer(t)
