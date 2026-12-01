@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Gregal</title>
 <link rel="stylesheet" href="mascot.css">
 </head>
@@ -35,6 +35,11 @@
     <button type="button" class="m-ctl" id="mascotCollapse" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 6h7"/></svg></button>
     <button type="button" class="m-ctl" id="mascotSnap" aria-label="Snap to a corner" title="Snap to a corner"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 7.5V10h2.5M10 4.5V2H7.5"/></svg></button>
     <button type="button" class="m-ctl" id="mascotHide" aria-label="Hide" title="Hide"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+  </div>
+  <!-- Mode «vora»: la pestanya amb la cara del vent, les novetats i el «+». -->
+  <div class="dock" id="dock">
+    <button type="button" class="dock-face" id="dockFace" aria-label="Gregal" title="Gregal"><img class="dock-img" id="dockImg" alt="" hidden><span class="dock-initial" id="dockInitial" aria-hidden="true">G</span><span class="dock-news" id="dockNews" aria-hidden="true" hidden></span></button>
+    <button type="button" class="dock-new" id="dockNew" aria-label="New conversation" title="New conversation"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.5v9M3.5 8h9"/></svg></button>
   </div>
 </div>
 <script src="mascot-view.js"></script>
