@@ -26,15 +26,18 @@ func (s *Server) windLoopScope() windTurnScope {
 	if s.policy != nil {
 		cp := *s.policy
 		cp.ProjectDir = ws
+		cp.AskEdits = s.cfg.Permissions.AskEdits()
 		// Els projectes viuen fora del repo: si el vent treballa a
 		// ~/gregal/projectes, el repo segueix essent escrivible (una feina
-		// sobre el Gregal mateix no s'ha de trencar per això).
-		if repo != "" && repo != ws {
+		// sobre el Gregal mateix no s'ha de trencar per això). Amb «Demana
+		// abans de canviar», en canvi, el repo és fora de la seva carpeta i
+		// pregunta (windProjectesAccess).
+		if repo != "" && repo != ws && (!cp.AskEdits || !windInProjectes(ws)) {
 			cp.AlsoDirs = append(append([]string{}, cp.AlsoDirs...), repo)
 		}
-		cp.AskEdits = s.cfg.Permissions.AskEdits()
 		pol = &cp
 	}
+	pol = windProjectesAccess(pol, ws)
 	// Poders de servidor (server_powers.go): només l'administrador.
 	if s.hasServerPowers() {
 		cp := *pol
@@ -43,6 +46,28 @@ func (s *Server) windLoopScope() windTurnScope {
 	}
 	s.mu.Unlock()
 	return windTurnScope{mode: agent.ModeCode, workspace: ws, policy: pol}
+}
+
+// windProjectesAccess: dins de la seva carpeta de projectes, un vent fa la
+// feina sense preguntar encara que Codi tingui «Demana abans de canviar»
+// (access: ask). Aquest ajust és de Codi: als vents feia preguntar cada
+// write, edit, ordre i publicació privada (9 aprovacions per fer una web).
+// Només es treu AskEdits, i en una còpia: les portes dures (windRisky,
+// primera publicació pública), els «deny» i les regles «Pregunta'm» de la
+// persona continuen manant, i la política de Codi no es toca.
+func windProjectesAccess(pol *agent.Policy, ws string) *agent.Policy {
+	if pol == nil || !pol.AskEdits || !windInProjectes(ws) {
+		return pol
+	}
+	cp := *pol
+	cp.AskEdits = false
+	return &cp
+}
+
+// windInProjectes diu si dir és la carpeta de projectes dels vents o a dins.
+func windInProjectes(dir string) bool {
+	pd := projectesDir()
+	return pd != "" && strings.TrimSpace(dir) != "" && agent.InsideProject(pd, dir)
 }
 
 // interactiveWindCtx és el context dels torns interactius dels vents (xat
