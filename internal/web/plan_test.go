@@ -147,6 +147,15 @@ func TestLocalBrowserActionsPassAlone(t *testing.T) {
 		{local, `{"action":"handoff","message":"inicia sessió"}`, false},
 		{local, `{"action":"click","chrome":true}`, false},
 		{"", `{"action":"click"}`, false},
+		// Sense cap pàgina oberta encara: el primer lot que obre la web local
+		// que el vent acaba de publicar passa sol (abans preguntava sempre).
+		{"", `{"action":"batch","steps":[{"action":"goto","url":"http://127.0.0.1:18431/share/abc/"},{"action":"screenshot"}]}`, true},
+		{"about:blank", `{"action":"batch","steps":[{"action":"goto","url":"/share/abc/"},{"action":"click","selector":"#calcula"}]}`, true},
+		{"", `{"action":"goto","url":"http://localhost:5173/"}`, true},
+		{"", `{"action":"batch","steps":[{"action":"goto","url":"https://evil.example/"}]}`, false},
+		{"", `{"action":"batch","steps":[{"action":"goto","url":"//evil.example/x"}]}`, false},
+		{"", `{"action":"batch","steps":[{"action":"goto","url":"http://127.0.0.1:8080/"},{"action":"handoff"}]}`, false},
+		{"https://www.caixabank.es/", `{"action":"batch","steps":[{"action":"goto","url":"/transfer"}]}`, false},
 	}
 	for _, c := range cases {
 		if got := localBrowserAction(c.page, c.args); got != c.want {
