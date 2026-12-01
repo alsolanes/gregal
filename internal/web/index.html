@@ -2931,7 +2931,10 @@ function stepChips(node) {
   const lang = document.documentElement.lang;
   const callsOf = u => (u.matches('.explore-fold') ? [...u.querySelectorAll('.explore-list > .msg.t')] : [u])
     .map(i => { try { return JSON.parse(i.dataset.call || '{}'); } catch (e) { return {}; } });
-  if (owner.matches('.step-auto')) owner.querySelector('.step-text').textContent = ts.sentence(units.flatMap(callsOf), lang);
+  // En gerundi mentre alguna crida del grup corre; en passat quan han acabat
+  // (stepChips es torna a cridar quan cada crida acaba).
+  const corrent = units.some(u => u.querySelector('.tool.pending'));
+  if (owner.matches('.step-auto')) owner.querySelector('.step-text').textContent = ts.sentence(units.flatMap(callsOf), lang, corrent);
   let box = owner.querySelector('.step-chips');
   if (!box) {
     const body = owner.querySelector('.body');
