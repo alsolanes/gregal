@@ -118,7 +118,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, action: (@Composab
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text.uppercase(), style = GregalType.overline, color = Faint,
+            text, style = GregalType.overline, color = Faint,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         action?.invoke()
