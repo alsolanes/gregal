@@ -501,7 +501,7 @@ internal fun TodaySection(lang: String, cards: List<TodayCard>, brief: GregalVie
     if (cards.isEmpty() && brief == null) return
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp).testTag("ask-today"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(askCopy(lang, "today").uppercase(), color = Muted, style = GregalType.overline,
+        Text(askCopy(lang, "today"), color = Muted, style = GregalType.overline,
             modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
         if (brief != null) TodayBriefView(lang, brief, briefWind, onBrief)
         cards.filter { brief == null || it.key != "briefing" }.forEach { c -> TodayCardView(c) }
