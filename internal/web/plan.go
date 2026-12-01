@@ -537,7 +537,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			// projecte o tocar serveis del sistema NO es fa sense el sí de la
 			// persona, encara que el classificador ho deixi passar (amb poders de
 			// servidor, per exemple). El torn s'atura fins que respon.
-			kind, what := "other", ""
+			kind, what, command := "other", "", ""
 			// També quan la política ja deia «pregunta»: sense el classificador, la
 			// targeta deia «Et demana permís» i ensenyava l'ordre tallada a 100
 			// caràcters, sovint just abans del `rm` que la feia perillosa.
@@ -550,7 +550,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 						if decision == "allow" {
 							decision, reason = "ask", "needs your approval: "+r.Kind
 						}
-						kind, what = r.Kind, r.What
+						kind, what, command = r.Kind, r.What, a.Command
 					}
 				}
 			}
@@ -564,6 +564,12 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 					what = strings.TrimSpace("publish public " + where)
 				}
 			}
+			// Una baixada del mateix servidor que la persona ja ha aprovat fa
+			// poc passa sense tornar a preguntar (windGrantTTL).
+			grantKey := windGrantKey(s.remindOwner(), kind, command)
+			if decision == "ask" && windGranted(grantKey, time.Now()) {
+				return "allow", "approved by the user a moment ago"
+			}
 			if decision == "ask" {
 				if what == "" {
 					what = strings.TrimSpace(name + " " + windAskArgsHint(argsJSON))
@@ -573,6 +579,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 						if publicFirst {
 							grantWebPublic(s.remindOwner(), webArgName(argsJSON))
 						}
+						windGrant(grantKey, time.Now())
 						return "allow", "approved by the user"
 					} else {
 						return "deny", msg
