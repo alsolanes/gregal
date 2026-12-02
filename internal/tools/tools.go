@@ -342,7 +342,7 @@ func Grep(pattern, dir, include string, maxMatches int) (string, error) {
 			}
 			// Una carpeta de núvol només es recorre si la cerca és a dins:
 			// obrir-ne els fitxers els baixa (walkguard.go).
-			if path != dir && isCloudDir(base) {
+			if path != dir && (isCloudDir(base) || isWorktreesDir(path)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -604,7 +604,7 @@ func Glob(pattern, dir string, max int) (string, error) {
 						return filepath.SkipDir
 					}
 				}
-				if full != dir && isCloudDir(d.Name()) {
+				if full != dir && (isCloudDir(d.Name()) || isWorktreesDir(full)) {
 					return filepath.SkipDir
 				}
 				return nil
@@ -1173,23 +1173,8 @@ func GitDiff(dir string) string {
 	var untracked strings.Builder
 	rawNames, _ := gitOut(dir, "ls-files", "--others", "--exclude-standard", "-z")
 	for _, rel := range strings.Split(rawNames, "\x00") {
-		if rel == "" {
-			continue
-		}
-		raw, readErr := readLimited(filepath.Join(dir, filepath.FromSlash(rel)), MaxCaptureBytes)
-		if readErr != nil {
-			continue
-		}
-		untracked.WriteString("\n--- /dev/null\n+++ b/")
-		untracked.WriteString(rel)
-		if bytes.IndexByte(raw, 0) >= 0 {
-			untracked.WriteString("\n(binary nou)\n")
-			continue
-		}
-		untracked.WriteString("\n@@ fitxer nou @@\n")
-		untracked.WriteString(truncate(string(raw), 2000))
-		if len(raw) == 0 || raw[len(raw)-1] != '\n' {
-			untracked.WriteByte('\n')
+		if rel != "" {
+			writeUntracked(&untracked, dir, rel)
 		}
 	}
 

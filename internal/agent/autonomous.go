@@ -6,6 +6,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -96,12 +97,47 @@ func RenderCheckpoint(checks []AutonomousCheck, verdict string) string {
 // AutonomousDiff és una versió retallada del diff per al revisor de
 // checkpoints. El revisor final continua rebent el diff complet.
 func AutonomousDiff(dir string) string {
-	d := tools.GitDiff(dir)
+	return AutonomousDiffSince(dir, tools.GitBase{})
+}
+
+// AutonomousDiffSince és AutonomousDiff des de la base del torn: només el
+// que ha fet aquest torn, no la feina sense commit que ja hi havia.
+func AutonomousDiffSince(dir string, base tools.GitBase) string {
+	d := tools.GitDiffSince(dir, base)
 	if len([]rune(d)) <= 12000 {
 		return d
 	}
 	r := []rune(d)
 	return string(r[:12000]) + "\n…(diff truncated at the checkpoint)"
+}
+
+// CheckpointReviewer és el que el revisor de checkpoints recorda d'un torn:
+// d'on parteix (perquè el diff no barregi la feina d'una altra sessió en el
+// mateix directori) i l'últim diff revisat (perquè no repeteixi la mateixa
+// queixa sobre un diff que no ha canviat).
+type CheckpointReviewer struct {
+	dir      string
+	base     tools.GitBase
+	reviewed string
+}
+
+// NewCheckpointReviewer pren la base en arrencar el torn autònom.
+func NewCheckpointReviewer(dir string) *CheckpointReviewer {
+	return &CheckpointReviewer{dir: dir, base: tools.GitSnapshot(dir)}
+}
+
+// Diff torna el diff del torn i si cal revisar-lo: no si és buit ni si és
+// el mateix que ja es va revisar.
+func (c *CheckpointReviewer) Diff() (string, bool) {
+	if c == nil {
+		return "", false
+	}
+	d := AutonomousDiffSince(c.dir, c.base)
+	if strings.TrimSpace(d) == "" || d == c.reviewed {
+		return d, false
+	}
+	c.reviewed = d
+	return d, true
 }
 
 // AutonomousTranscript retorna només els missatges textuals recents, sense
@@ -118,7 +154,56 @@ func AutonomousTranscript(hist []llm.Message) string {
 	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
 		rows[i], rows[j] = rows[j], rows[i]
 	}
+	// Sense les sortides de les comprovacions, el revisor no veia mai que
+	// l'agent havia passat els tests i ho tornava a demanar a cada checkpoint.
+	if checks := recentChecks(hist, 4); checks != "" {
+		rows = append(rows, "Verification commands the agent ran (most recent last):\n"+checks)
+	}
 	return strings.Join(rows, "\n\n")
+}
+
+// recentChecks torna les últimes n comprovacions (go test, npm test…) que
+// l'agent ha corregut, amb la cua de la sortida de cadascuna.
+func recentChecks(hist []llm.Message, n int) string {
+	outputs := map[string]string{}
+	for _, m := range hist {
+		if m.Role == "tool" && m.ToolCallID != "" {
+			outputs[m.ToolCallID] = m.Content
+		}
+	}
+	var rows []string
+	for i := len(hist) - 1; i >= 0 && len(rows) < n; i-- {
+		calls := hist[i].ToolCalls
+		for j := len(calls) - 1; j >= 0 && len(rows) < n; j-- {
+			c := calls[j]
+			if c.Function.Name != "bash" || !esComprovacioCrida(c) {
+				continue
+			}
+			if out, ok := outputs[c.ID]; ok {
+				rows = append(rows, "$ "+checkCommand(c)+"\n"+tailRunes(strings.TrimSpace(out), 600))
+			}
+		}
+	}
+	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
+		rows[i], rows[j] = rows[j], rows[i]
+	}
+	return strings.Join(rows, "\n\n")
+}
+
+func checkCommand(c llm.ToolCall) string {
+	var a struct {
+		Command string `json:"command"`
+	}
+	_ = json.Unmarshal([]byte(c.Function.Arguments), &a)
+	return strings.TrimSpace(a.Command)
+}
+
+func tailRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return "…" + string(r[len(r)-n:])
 }
 
 // AutonomousCost calcula el cost estimat del context actual si hi ha preus

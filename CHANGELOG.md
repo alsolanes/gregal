@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Mode autònom: el revisor dels checkpoints mira només la feina del torn.** Abans revisava tot el diff del directori, també la feina sense commit d'una altra sessió, i demanava canvis sobre codi que el torn no havia tocat. Ara compara amb com era el directori quan va començar el torn, veu les sortides de `go test` i similars que l'agent ja ha corregut, i no torna a revisar un diff que no ha canviat.
+- **Cerques més ràpides en repos amb worktrees.** `grep` i `glob` ja no entren a `.claude/worktrees` ni a `.gregal/worktrees`, que són còpies senceres del projecte.
+
 ## v1.117.0 - 2026-12-02 - Escriptori connectat a un servidor
 
 - **Escriptori: connecta't a un servidor des de l'app.** Preferències → General → «On treballa Gregal» (o el menú «Connexió…») obre una finestra per triar entre «Aquest ordinador» i «Un servidor». Escrius l'adreça (`gregal.casa.cat`, `192.168.1.20`…), un punt et diu si respon, i entres amb usuari i contrasenya, amb un codi d'invitació o amb la clau del servidor. Els servidors on has entrat es recorden per tornar-hi amb un clic, l'app canvia sense reiniciar i en tornar-la a obrir recorda on eres.

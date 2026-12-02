@@ -610,9 +610,15 @@ func (s *Server) checkpointAutonom(runCtx context.Context, torn *agent.Torn, emi
 		cancel()
 	}
 	veredicte := ""
+	diff, nou := "", false
 	if autoCfg.ReviewEvery > 0 && num%autoCfg.ReviewEvery == 0 {
+		// Només el que ha fet aquest torn, i res si no ha canviat des de
+		// l'última revisió: tornar-hi repetia la mateixa queixa.
+		diff, nou = torn.CheckpointDiff(workspace)
+	}
+	if nou {
 		ctx, cancel := context.WithTimeout(runCtx, 60*time.Second)
-		v, _, err := agent.AutonomousReview(ctx, s.client, s.cfg, agent.AutonomousTranscript(torn.Hist), agent.AutonomousDiff(workspace))
+		v, _, err := agent.AutonomousReview(ctx, s.client, s.cfg, agent.AutonomousTranscript(torn.Hist), diff)
 		cancel()
 		switch {
 		case err != nil:

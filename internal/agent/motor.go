@@ -304,8 +304,10 @@ type Torn struct {
 	autoInici          time.Time
 	autoCheckpoint     int
 	autoNextCheckpoint int
-	checkpointPendent  bool
-	longRunChecked     bool
+	// ckRevisor guarda d'on parteix el torn autònom (CheckpointDiff).
+	ckRevisor         *CheckpointReviewer
+	checkpointPendent bool
+	longRunChecked    bool
 
 	sintesiDemanada bool
 	// esgotat: la síntesi l'ha forçada el motor (pressupost, model encallat
@@ -364,7 +366,34 @@ func NouTorn(o OpcionsTorn) *Torn {
 	if o.Cfg != nil {
 		t.autoNextCheckpoint = o.Cfg.AutonomousConfig().CheckpointEvery
 	}
+	if t.autonom() {
+		if dir := t.dirProjecte(); dir != "" {
+			t.ckRevisor = NewCheckpointReviewer(dir)
+		}
+	}
 	return t
+}
+
+// dirProjecte és el directori de feina del torn: el workspace o, si no n'hi
+// ha, el projecte de la política.
+func (t *Torn) dirProjecte() string {
+	if t.o.Workspace != "" {
+		return t.o.Workspace
+	}
+	if t.o.Pol != nil {
+		return t.o.Pol.ProjectDir
+	}
+	return ""
+}
+
+// CheckpointDiff és el diff que ha de veure el revisor d'un checkpoint: el
+// que ha canviat dir des que va començar el torn, i si cal revisar-lo (no si
+// és buit ni si és igual que a l'última revisió).
+func (t *Torn) CheckpointDiff(dir string) (string, bool) {
+	if t.ckRevisor == nil || t.ckRevisor.dir != dir {
+		t.ckRevisor = &CheckpointReviewer{dir: dir}
+	}
+	return t.ckRevisor.Diff()
 }
 
 // Tasca és la tasca del torn (el revisor automàtic la llegeix).
@@ -581,10 +610,7 @@ func (t *Torn) revisa() Pas {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	dir := t.o.Workspace
-	if dir == "" && t.o.Pol != nil {
-		dir = t.o.Pol.ProjectDir
-	}
+	dir := t.dirProjecte()
 	d := t.o.Revisor(ctx, ReviewRequest{
 		Task: t.o.Tasca, Mode: t.o.Mode, Dir: dir, Call: c,
 		Reason: t.motius[c.ID], Recent: t.Hist,

@@ -1195,14 +1195,19 @@ func (m Model) autonomousCheckpointCmd() (tea.Cmd, context.CancelFunc) {
 	a := m.cfg.AutonomousConfig()
 	hist := append([]llm.Message(nil), m.histAgent()...)
 	cwd := m.cwd
+	torn := m.torn
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	return func() tea.Msg {
 		defer cancel()
 		checks := agent.RunAutonomousChecks(ctx, cwd, a.Verify)
 		verdictText := ""
-		if a.ReviewEvery > 0 && (m.checkpointNum()+1)%a.ReviewEvery == 0 {
+		diff, nou := "", false
+		if a.ReviewEvery > 0 && (m.checkpointNum()+1)%a.ReviewEvery == 0 && torn != nil {
+			diff, nou = torn.CheckpointDiff(cwd)
+		}
+		if nou {
 			vctx, vcancel := context.WithTimeout(ctx, 60*time.Second)
-			v, _, err := agent.AutonomousReview(vctx, m.client, m.cfg, agent.AutonomousTranscript(hist), agent.AutonomousDiff(cwd))
+			v, _, err := agent.AutonomousReview(vctx, m.client, m.cfg, agent.AutonomousTranscript(hist), diff)
 			vcancel()
 			if err != nil {
 				verdictText = "error: " + err.Error()
