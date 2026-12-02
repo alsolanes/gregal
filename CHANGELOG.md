@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.121.0 - 2026-12-02 - Actualitzacions soles amb l'app oberta
+
 - **Escriptori: les actualitzacions es comproven soles mentre l'app és oberta.** Abans només es mirava en arrencar: si l'app quedava oberta (o a la safata) quan sortia una versió nova, no ho veies fins que la reiniciaves i havies de baixar l'instal·lador a mà. Ara torna a mirar cada hora, en despertar l'ordinador i quan tornes a la finestra (si fa més de 10 minuts), i la versió nova es baixa sola com sempre.
 
 ## v1.120.0 - 2026-12-02 - Línia del torn alineada i sessions que t'esperen
