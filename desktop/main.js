@@ -1,6 +1,6 @@
 // Finestra nativa del Gregal. En local gestiona el backend automàticament;
 // GREGAL_URL continua permetent connectar-se a un servidor extern.
-const { app, BrowserWindow, Menu, Notification, dialog, globalShortcut, ipcMain, nativeTheme, screen, shell, session, webContents: electronWebContents } = require("electron");
+const { app, BrowserWindow, Menu, Notification, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, screen, shell, session, webContents: electronWebContents } = require("electron");
 const { QUICK_NOTE_ACCELERATOR, showQuickNote, registerQuickNote } = require("./quick-note");
 
 // TITLEBAR_H ha de casar amb l'alçada de la fila de dalt de tot a
@@ -25,17 +25,28 @@ const { createDocWindows } = require('./doc-window');
 const chromeExtension = require('./chrome-extension');
 const wordAddin = require('./word-addin');
 const { loadStartupTheme, saveStartupTheme, themeKey, pageQuery, waitFor } = require('./startup');
+const { createConnectionStore, serverLabel } = require('./connection');
+const { createConnectWindow } = require('./connect-window');
 
 let BASE = (process.env.GREGAL_URL || "http://127.0.0.1:8097").replace(/\/$/, "");
 const baseError = backendURLError(BASE);
 if (baseError) throw new Error(baseError);
-const MANAGED = !process.env.GREGAL_URL;
+// GREGAL_URL a l'entorn mana: la finestra «Connexió» no la pot canviar.
+const ENV_REMOTE = !!process.env.GREGAL_URL;
+// MANAGED: l'app fa servir el backend que arrenca ella mateixa (Aquest
+// ordinador). Amb un servidor triat a «Connexió» passa a fals.
+let MANAGED = !ENV_REMOTE;
 let PORT = Number(new URL(BASE).port || 8097);
 // El backend gestionat només escolta a loopback: no necessita token i així no
 // depèn del query-token, que el servidor Bearer-only ja no accepta. Per a una
 // URL externa el token continua sent explícit i s'envia per Authorization des
 // de la webapp.
-const TOKEN = process.env.GREGAL_TOKEN || "";
+let TOKEN = process.env.GREGAL_TOKEN || "";
+// El backend local mentre l'app és en un servidor: per tornar-hi sense
+// arrencar-ne un altre.
+let localState = null;
+let connStore = null;
+let connectWin = null;
 let backend = null;
 let managedPortChosen = false;
 let expectedInstanceID = null;
@@ -56,6 +67,69 @@ let preferences = null;
 function prefsNow() {
     if (!preferences) preferences = loadPreferences(app.getPath('userData'));
     return preferences;
+}
+function connections() {
+    if (!connStore) connStore = createConnectionStore({ dir: app.getPath('userData'), safeStorage });
+    return connStore;
+}
+// Què veu la pàgina de la connexió (Preferències): mai el token.
+function connectionInfo() {
+    if (MANAGED) return { mode: 'local', label: '', user: '', locked: ENV_REMOTE };
+    const active = ENV_REMOTE ? null : connections().active();
+    return { mode: 'server', label: serverLabel(BASE), user: active?.user || '', locked: ENV_REMOTE };
+}
+// applyConnection canvia BASE/TOKEN/MANAGED; switchConnection, a més,
+// comprova que respon i hi porta la finestra.
+function applyConnection(target) {
+    if (target.local) {
+        if (MANAGED) return;
+        MANAGED = true;
+        TOKEN = process.env.GREGAL_TOKEN || "";
+        if (localState) {
+            ({ BASE, PORT } = localState);
+            expectedInstanceID = localState.instance;
+            managedPortChosen = localState.portChosen;
+        } else {
+            BASE = "http://127.0.0.1:8097";
+            managedPortChosen = false;
+            expectedInstanceID = null;
+        }
+        return;
+    }
+    if (MANAGED) localState = { BASE, PORT, instance: expectedInstanceID, portChosen: managedPortChosen };
+    MANAGED = false;
+    BASE = target.url;
+    TOKEN = target.token;
+    expectedInstanceID = null;
+}
+async function switchConnection(target) {
+    if (ENV_REMOTE) return false;
+    const before = { MANAGED, BASE, TOKEN, PORT, expectedInstanceID, managedPortChosen };
+    applyConnection(target);
+    backendEarlyExit = null;
+    if (!(await ensureServer())) {
+        // No respon: es queda on era (la finestra ho diu).
+        ({ MANAGED, BASE, TOKEN, PORT, expectedInstanceID, managedPortChosen } = before);
+        return false;
+    }
+    const win = mainWin;
+    if (win && !win.isDestroyed()) {
+        void refreshWordAddin();
+        await win.loadURL(BASE + appPath()).catch(() => {});
+    }
+    return true;
+}
+function openConnection(pane) {
+    if (!connectWin) {
+        connectWin = createConnectWindow({
+            BrowserWindow, ipcMain, dir: __dirname, store: connections(), envLocked: ENV_REMOTE,
+            getMainWin: () => mainWin, fetchImpl: (...a) => fetch(...a),
+            pageOptions: () => pageOptions(pane ? { pane } : {}),
+            theme: () => temaInicial(),
+            switchTo: switchConnection,
+        });
+    }
+    connectWin.open();
 }
 // Aturada volguda del backend (sortir de l'app o instal·lar una versió nova):
 // llavors que s'aturi no és cap error que calgui ensenyar.
@@ -434,7 +508,11 @@ function wireIPC(getWin = () => mainWin) {
     ipcMain.on('gregal:connection', event => {
         // Les finestres dels documents també parlen amb el backend.
         const doc = docWindows?.isSender(event) && sameOrigin(event.senderFrame.url, BASE);
-        event.returnValue = trusted(event) || doc ? { token: TOKEN, edition: EDITION } : { token: '', edition: EDITION };
+        event.returnValue = trusted(event) || doc ? { token: TOKEN, edition: EDITION, connection: connectionInfo() } : { token: '', edition: EDITION };
+    });
+    // Preferències, error.html o el menú: obre la finestra «Connexió».
+    ipcMain.on('gregal:open-connection', (event, pane) => {
+        if (trusted(event)) openConnection(pane === 'server' ? 'server' : '');
     });
     // La pàgina avisa que el webview de l'agent és a punt. Només s'accepta
     // un guest webview d'aquesta finestra i de la partició pròpia.
@@ -831,6 +909,7 @@ async function createWindow() {
         recarrega: isEn ? "Reload" : "Recarrega",
         eines: isEn ? "Developer Tools" : "Eines de desenvolupament",
         quant: isEn ? "About " + PRODUCT : "Quant a " + PRODUCT,
+        connexio: isEn ? "Connection…" : "Connexió…",
         surt: isEn ? "Quit" : "Surt",
     };
     win.webContents.on("context-menu", (_ev, p) => {
@@ -887,6 +966,7 @@ async function createWindow() {
                     { label: "Gregal Vents", click: () => win.loadURL(BASE + "/vents/").catch(() => {}) },
                     { type: "separator" },
                 ]),
+                { label: L.connexio, click: () => openConnection() },
                 { label: L.recarrega, accelerator: "CmdOrCtrl+R", click: () => win.reload() },
                 {
                     label: L.eines,
@@ -931,6 +1011,11 @@ async function createWindow() {
     // mentrestant i, quan respon, l'app la substitueix sense flaix (Chromium
     // manté la pàgina anterior fins que la nova pinta).
     void showLoading(win);
+    // L'última connexió triada a «Connexió» (si no mana GREGAL_URL).
+    if (!ENV_REMOTE && MANAGED && !localState) {
+        const active = connections().active();
+        if (active) applyConnection(active);
+    }
     if (await ensureServer()) {
         if (win.isDestroyed()) return;
         void refreshWordAddin();
