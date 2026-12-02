@@ -341,6 +341,11 @@ func (h *Hub) listFor(user *User) []map[string]any {
 		item := map[string]any{
 			"id": wire, "title": s.title, "msgs": len(s.convo),
 			"busy": queued || s.agentBusy || s.planRunning || s.flowRunning, "mode": s.mode,
+			// waiting: hi ha una aprovació o una pregunta esperant resposta. La
+			// barra lateral ho ha de saber encara que aquesta pestanya no hagi
+			// rebut l'event (recàrrega, una altra finestra, l'app reconnectada):
+			// si no, la sessió semblava «treballant» mentre esperava a algú.
+			"waiting":      len(s.approvals)+len(s.questions) > 0,
 			"conversation": s.convoFile,
 			"role":         s.role, "cwd": s.cwd, "project": projectName(s.cwd),
 			"worktree":      tools.WorktreeNameOf(s.cwd),

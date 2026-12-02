@@ -211,3 +211,15 @@ test('a saved list that arrives after a tab switch does not mark the old tab as 
   assert.equal(convs._activeName,'saved-beta');
   assert.deepEqual(convs.items.filter(c => c.current).map(c => c.name),['saved-beta']);
 });
+
+test('a session the server reports as waiting shows «needs input» even without the local event', async () => {
+  const {convs,document} = await loadConvs();
+  const box={innerHTML:'',querySelectorAll(){return [];}};
+  document.getElementById=id=>id==='convs'?box:null;
+  convs.items=[{name:'b',live_session:'beta'}];
+  convs.updateLiveSessions([{id:'beta',conversation:'b',busy:true,waiting:true}]);
+  assert.match(box.innerHTML,/conv-live-state waiting/);
+  convs.updateLiveSessions([{id:'beta',conversation:'b',busy:true,waiting:false}]);
+  assert.doesNotMatch(box.innerHTML,/conv-live-state waiting/);
+  assert.match(box.innerHTML,/conv-live-state busy/);
+});

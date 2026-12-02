@@ -257,9 +257,12 @@ export const sessions = {
     // Si res no ha canviat, no toquem el DOM: repintar la barra mentre
     // arrossegues o cliques és part del que es notava.
     const pending = window.gregalPendingInteractions;
+    // Espera resposta: ho diu el servidor (val després de recarregar) o
+    // l'event que ha rebut aquesta pestanya.
+    const waits = s => !!(s.waiting || pending?.has(s.id));
     // El projecte hi ha de ser: la pestanya principal en duu el nom, i sense
     // ell canviar de carpeta no la repintava (deia l'antic).
-    const firma = list.map(s => s.id + ':' + (s.busy ? 1 : 0) + ':' + (pending?.has(s.id) ? 1 : 0) + ':' + (s.title || '') + ':' + (s.project || '') + ':' + (s.worktree || '')).join('|') + '#' + this.current + '#' + this._error + '#' + document.body.classList.contains('tabs-inline');
+    const firma = list.map(s => s.id + ':' + (s.busy ? 1 : 0) + ':' + (waits(s) ? 1 : 0) + ':' + (s.title || '') + ':' + (s.project || '') + ':' + (s.worktree || '')).join('|') + '#' + this.current + '#' + this._error + '#' + document.body.classList.contains('tabs-inline');
     if (firma === this._firma) return;
     this._firma = firma;
     // Amb una sola sessió la pestanya no aporta res: la barra queda com a
@@ -273,7 +276,7 @@ export const sessions = {
     list.forEach(s => {
       const tab = document.createElement('button');
       tab.dataset.sessionId = s.id;
-      tab.className = 'session-tab' + (s.id === this.current ? ' active' : '') + (s.busy ? ' busy' : '') + (pending?.has(s.id) ? ' needs-input' : '');
+      tab.className = 'session-tab' + (s.id === this.current ? ' active' : '') + (s.busy ? ' busy' : '') + (waits(s) ? ' needs-input' : '');
       // Una sessió encara sense missatges no té títol: mai no s'ha de veure l'id intern.
       const fora = s.project && s.project !== aqui ? s.project : '';
       const name = s.title || (s.id === 'default'
@@ -281,10 +284,10 @@ export const sessions = {
         : (fora ? T('sessions.untitled') + ' · ' + fora : T('sessions.untitled')));
       // El tooltip diu on treballa: nom, ruta sencera i, si n'és, el worktree.
       tab.title = name + '\n' + (s.cwd || '') + (s.worktree ? '\n' + T('sessions.worktreeBadge') + s.worktree : '') +
-        (pending?.has(s.id) ? T('sessions.needsInput') : s.busy ? T('sessions.working') : '');
+        (waits(s) ? T('sessions.needsInput') : s.busy ? T('sessions.working') : '');
       // Sessió dins d'un git worktree aïllat: la pestanya ho diu.
       const wt = s.worktree ? '<span class="wt-badge" title="' + esc(T('sessions.worktreeBadge') + s.worktree) + '">⎇ ' + esc(s.worktree) + '</span>' : '';
-      const status = pending?.has(s.id)
+      const status = waits(s)
         ? '<span class="session-state needs-input">' + esc(T('sessions.needsInputLabel')) + '</span>'
         : s.busy ? '<span class="session-state working" role="img" aria-label="' + esc(T('sessions.workingLabel')) + '"><i></i><i></i><i></i></span>' : '';
       tab.innerHTML = '<span class="dot"></span><span class="nm">' + esc(name) + '</span>' + wt +

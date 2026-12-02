@@ -294,7 +294,7 @@ export const convs = {
     this._liveSessions = Array.isArray(list) ? list : [];
     const first = !this._liveReceived;
     this._liveReceived = true;
-    const signature = this._liveSessions.map(s => s.id + ':' + (s.conversation || '') + ':' + (s.busy ? 1 : 0) + ':' + (window.gregalPendingInteractions?.has(s.id) ? 1 : 0)).join('|');
+    const signature = this._liveSessions.map(s => s.id + ':' + (s.conversation || '') + ':' + (s.busy ? 1 : 0) + ':' + (s.waiting || window.gregalPendingInteractions?.has(s.id) ? 1 : 0)).join('|');
     if (first || signature !== this._liveSignature) { this._liveSignature = signature; this.draw(); }
   },
   // Els desplegats es recorden entre obertures (localStorage) i entre
@@ -397,7 +397,7 @@ export const convs = {
       // cop tenim la llista viva (cada 5 s), mana ella: una sessió que ja no
       // hi és (acabada, tancada, servidor reiniciat) no està treballant.
       const busy = live ? !!live.busy : (this._liveReceived ? false : !!c.live_busy);
-      const pending = !!(sessionId && window.gregalPendingInteractions?.has(sessionId));
+      const pending = !!((live && live.waiting) || (sessionId && window.gregalPendingInteractions?.has(sessionId)));
       return { busy, pending };
     };
     // Una fila plegada (mare o projecte) no diu «Treballant»: només un punt

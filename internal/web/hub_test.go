@@ -394,3 +394,36 @@ func TestEventsRunFilterKeepsSessionAndUserIsolation(t *testing.T) {
 		}
 	}
 }
+
+// Una sessió que espera una resposta (aprovació o pregunta) ho diu a la
+// llista viva: la barra lateral ho ha de poder mostrar encara que la
+// pestanya no hagi rebut l'event (recàrrega, una altra finestra).
+func TestLlistaVivaDiuQuanUnaSessioEspera(t *testing.T) {
+	h := hubTestServer(t).Hub()
+	s := h.Session("espera")
+	waiting := func() any {
+		for _, it := range h.list() {
+			if it["id"] == "espera" {
+				return it["waiting"]
+			}
+		}
+		t.Fatal("la sessió no surt a la llista")
+		return nil
+	}
+	if waiting() != false {
+		t.Fatal("sense res pendent no espera")
+	}
+	s.mu.Lock()
+	s.questions["q1"] = questionReq{ch: make(chan string, 1)}
+	s.mu.Unlock()
+	if waiting() != true {
+		t.Fatal("amb una pregunta pendent ha de dir que espera")
+	}
+	s.mu.Lock()
+	delete(s.questions, "q1")
+	s.approvals["1"] = approvalReq{ch: make(chan bool, 1)}
+	s.mu.Unlock()
+	if waiting() != true {
+		t.Fatal("amb una aprovació pendent ha de dir que espera")
+	}
+}
