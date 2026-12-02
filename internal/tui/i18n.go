@@ -88,7 +88,7 @@ var catala = map[string]string{
 	// Barra d'estat i composer: el que sempre és a la pantalla
 	"barra.llest":          "llest",
 	"barra.abastProjecte":  "abast: projecte",
-	"barra.abastTot":       "abast: tot el disc ⚠",
+	"barra.abastTot":       "abast: tot el disc",
 	"composer.actua":       "ACTUA",
 	"composer.xat":         "PREGUNTA",
 	"composer.consulta":    "PREGUNTA · eines",
@@ -762,7 +762,7 @@ var angles = map[string]string{
 
 	"barra.llest":          "ready",
 	"barra.abastProjecte":  "scope: project",
-	"barra.abastTot":       "scope: whole disk ⚠",
+	"barra.abastTot":       "scope: whole disk",
 	"composer.actua":       "ACT",
 	"composer.xat":         "ASK",
 	"composer.consulta":    "ASK · tools",

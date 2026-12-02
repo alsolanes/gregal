@@ -167,6 +167,6 @@ func (m Model) onAside(msg asideMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.push(dimStyle.Render("↳ " + msg.title))
-	m.push(assistantMD(msg.text, m.vp.Width))
+	m.push(m.md(msg.text))
 	return m, nil
 }

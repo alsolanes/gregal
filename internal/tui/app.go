@@ -277,11 +277,15 @@ func pensamentEnViu(think string, width int) string {
 // Model és l'estat del TUI.
 type Model struct {
 	wrapMemo *wrapMemo
-	cfg      *config.Config
-	cfgPath  string
-	client   *llm.Client
-	version  string
-	cwd      string
+	// mdFont recorda el markdown de cada resposta pintada (clau: el
+	// text pintat) per tornar-la a pintar si la finestra canvia d'amplada.
+	mdFont map[string]string
+
+	cfg     *config.Config
+	cfgPath string
+	client  *llm.Client
+	version string
+	cwd     string
 
 	vp    viewport.Model
 	input textarea.Model
@@ -509,7 +513,7 @@ func New(cfg *config.Config, cfgPath string, c *llm.Client, v string) Model {
 		cwd = "."
 	}
 	role := initialRole(cfg)
-	m := Model{wrapMemo: &wrapMemo{}, cfg: cfg, cfgPath: cfgPath, client: c, version: v, cwd: cwd, input: ti, role: role, status: T("barra.llest"), mode: cfg.Mode,
+	m := Model{wrapMemo: &wrapMemo{}, mdFont: map[string]string{}, cfg: cfg, cfgPath: cfgPath, client: c, version: v, cwd: cwd, input: ti, role: role, status: T("barra.llest"), mode: cfg.Mode,
 		// Sense connectar: Init ho fa en segon pla perquè un servidor MCP
 		// lent o penjat no deixi el TUI en blanc fins a 30 s.
 		mcp:         mcp.NewManager(toMCPServers(cfg), mcp.Options{}),
@@ -607,7 +611,7 @@ func (m *Model) pushServiceEvent(e serviceclient.Event) {
 	text := strings.TrimSpace(e.Text)
 	switch e.Kind {
 	case "text":
-		m.push(assistantMD(text, m.vp.Width))
+		m.push(m.md(text))
 	case "done":
 		m.serviceTurn = false
 		m.serviceRunID = 0
@@ -1359,7 +1363,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case copiatSelMsg:
 		if msg.err != nil {
-			m.status = "⚠ " + msg.err.Error()
+			m.status = "! " + msg.err.Error()
 		} else {
 			m.status = fmt.Sprintf(T("app.copiat"), msg.n, msg.how)
 		}
@@ -1392,9 +1396,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.benvingudaN = len(m.lines)
 		} else {
+			resize := m.vp.Width != vw
 			m.vp.Width = vw
 			m.vp.Height = vh
 			m.input.SetWidth(vw - 4)
+			// Les respostes es tornen a pintar a l'amplada nova: retallar
+			// les files pintades a l'amplada vella deixava trossos
+			// orfes («respondre preguntes. Què» / «fem?»).
+			if resize {
+				m.repintaMD()
+			}
 			// L'embolcall depèn de l'amplada: es torna a fer.
 			m.refresh()
 		}
@@ -1975,7 +1986,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// des del client; això és la xarxa de seguretat.)
 			m.lines[m.streamLine] = systemLine(T("app.senseResposta"))
 		} else {
-			m.lines[m.streamLine] = assistantMD(msg.reply, m.vp.Width)
+			m.lines[m.streamLine] = m.md(msg.reply)
 		}
 		if msg.think > 0 {
 			m.push(thinkLine(fmt.Sprintf(T("app.haPensat"), llm.FmtCount(msg.think))))
@@ -2028,7 +2039,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				fmt.Fprintf(&combined, T("app.rolBuit"), result.role)
 				continue
 			}
-			m.push(assistantMD(result.reply, m.vp.Width))
+			m.push(m.md(result.reply))
 			fmt.Fprintf(&combined, "%s (%s/%s):\n%s\n\n", result.role, result.provider, result.model, result.reply)
 			m.tokDown += llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: result.reply}})
 		}
@@ -2113,7 +2124,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if strings.TrimSpace(msg.content) == "" {
 				m.esborraLinia(m.streamLine)
 			} else {
-				m.lines[m.streamLine] = assistantMD(msg.content, m.vp.Width)
+				m.lines[m.streamLine] = m.md(msg.content)
 			}
 		}
 		m.pinta(m.torn.RepPas(msg.content, msg.calls, msg.err))
@@ -2689,7 +2700,7 @@ func (m *Model) resumeSessionDir(dir, name string) {
 	for _, msg := range m.convo {
 		if agent.EsResum(msg) {
 			m.push(headStyle.Render("≋ " + T("compact.context")))
-			m.push(assistantMD(m.compacted, m.vp.Width))
+			m.push(m.md(m.compacted))
 			continue
 		}
 		switch msg.Role {
@@ -2699,7 +2710,7 @@ func (m *Model) resumeSessionDir(dir, name string) {
 			if strings.TrimSpace(msg.Content) == "" && len(msg.ToolCalls) > 0 {
 				m.push(dimStyle.Render(fmt.Sprintf(T("app.cridesEina"), len(msg.ToolCalls))))
 			} else {
-				m.push(assistantMD(msg.Content, m.vp.Width))
+				m.push(m.md(msg.Content))
 			}
 		case "tool":
 			// els resultats ja es van veure en el seu moment
@@ -2882,7 +2893,7 @@ func (m Model) submitText(text string) (tea.Model, tea.Cmd) {
 		m.push(userLine(text))
 		m.convo = append(m.convo, llm.Message{Role: "user", Content: text})
 		m.convo = append(m.convo, llm.Message{Role: "assistant", Content: reply})
-		m.push(assistantMD(reply, m.vp.Width))
+		m.push(m.md(reply))
 		m.status = T("barra.llest")
 		return m, nil
 	}
@@ -3886,23 +3897,24 @@ func (m Model) inputBox() string {
 	// a la vint-i-cinquena vegada, ja no diu res a ningú.
 	c := boxIdle
 	badge := composerChat
-	nom := T("composer.xat")
 	switch m.mode {
 	case "code":
-		c, badge, nom = amber, composerCode, T("composer.actua")
+		c, badge = amber, composerCode
 	case agent.ModeInspect:
-		c, badge, nom = blue, modeInspectStyle, T("composer.consulta")
+		c, badge = blue, modeInspectStyle
 	case agent.ModeGoal:
-		c, badge, nom = lilaFons, composerGoal, T("composer.objectiu")
+		c, badge = lilaFons, composerGoal
 	case agent.ModePlan:
-		c, badge, nom = lilaFons, composerGoal, T("composer.plan")
+		c, badge = lilaFons, composerGoal
 	case agent.ModeAutonomous:
-		c, badge, nom = teal, composerAuto, T("composer.autonomous")
+		c, badge = teal, composerAuto
 	case agent.ModeDebug:
-		c, badge, nom = amber, composerCode, T("composer.debug")
+		c, badge = amber, composerCode
 	}
 	r := m.rolAgent()
-	esquerra := badge.Render("● "+nom) + dimStyle.Render(" · "+r.Provider+"/"+r.Model)
+	// El mode ja és a la barra d'estat, just a sota, i el diu el color de
+	// la vora: aquí només el punt del color del mode i el model.
+	esquerra := badge.Render("●") + dimStyle.Render(" "+r.Provider+"/"+r.Model)
 	dreta := faintStyle.Render(T("composer.ajuda"))
 
 	switch {
@@ -4072,6 +4084,48 @@ func (m Model) dirSegment(disponible int) (string, string) {
 	return "", ""
 }
 
+// md pinta una resposta en markdown a l'amplada de la conversa i en recorda
+// la font (repintaMD).
+func (m Model) md(text string) string {
+	out := assistantMD(text, m.vp.Width)
+	if m.mdFont != nil {
+		// Mentre es rep una resposta es pinta a cada tros: quan el mapa
+		// creix massa, només es queden les que encara són a la pantalla.
+		if len(m.mdFont) > 2*len(m.lines)+64 {
+			viu := make(map[string]bool, len(m.lines))
+			for _, l := range m.lines {
+				viu[l] = true
+			}
+			for k := range m.mdFont {
+				if !viu[k] {
+					delete(m.mdFont, k)
+				}
+			}
+		}
+		m.mdFont[out] = text
+	}
+	return out
+}
+
+// repintaMD torna a pintar les respostes a l'amplada actual.
+func (m *Model) repintaMD() {
+	if len(m.mdFont) == 0 {
+		return
+	}
+	nou := make(map[string]string, len(m.mdFont))
+	for i, l := range m.lines {
+		if src, ok := m.mdFont[l]; ok {
+			r := assistantMD(src, m.vp.Width)
+			m.lines[i] = r
+			nou[r] = src
+		}
+	}
+	m.mdFont = nou
+	if m.wrapMemo != nil {
+		*m.wrapMemo = wrapMemo{}
+	}
+}
+
 // View pinta capçalera, historial, entrada i barra d'estat.
 func (m Model) View() string {
 	if !m.ready {
@@ -4119,7 +4173,13 @@ func (m Model) View() string {
 		estat = "◈ " + m.status
 		estatStyle = warnStyle
 	}
-	estat = estatStyle.Render(mascota + " " + estat)
+	// En repòs la barra no diu «llest» ni hi balla la mascota: com a
+	// Claude Code o Codex, el que no canvia no ocupa la vista.
+	if estat == T("barra.llest") && !m.busy && !m.agentActive {
+		estat = ""
+	} else {
+		estat = estatStyle.Render(mascota + " " + estat)
+	}
 	if n := len(m.mcp.Connecting()); n > 0 {
 		// Les eines d'aquests servidors encara no hi són: un torn ara no
 		// les veurà. Ho diu la barra fins que acaben.
@@ -4130,7 +4190,10 @@ func (m Model) View() string {
 	if m.permissive {
 		permisos = warnStyle.Render("□")
 	}
-	rightBar := estat + "  " + permisos
+	rightBar := permisos
+	if estat != "" {
+		rightBar = estat + "  " + permisos
+	}
 	if !m.vp.AtBottom() {
 		rightBar = projectStyle.Render(fmt.Sprintf("↕ %d%%", int(m.vp.ScrollPercent()*100))) + "  " + rightBar
 	}
@@ -4149,7 +4212,13 @@ func (m Model) View() string {
 	if dirSeg != "" {
 		leftBar += "  " + dirStyle.Render(dirSeg)
 		if abastSeg != "" {
-			leftBar += " " + dimStyle.Render(abastSeg)
+			// Tot el disc s'ha de veure; sense ⚠, que Windows Terminal pinta
+			// de dues columnes i feia saltar una fila tota la pantalla.
+			abastStyle := dimStyle
+			if m.permissive {
+				abastStyle = warnStyle
+			}
+			leftBar += " " + abastStyle.Render(abastSeg)
 		}
 	}
 	leftBar += ctxPart
