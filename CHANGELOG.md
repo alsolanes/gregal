@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v1.117.0 - 2026-12-02 - Escriptori connectat a un servidor
+
+- **Escriptori: connecta't a un servidor des de l'app.** Preferències → General → «On treballa Gregal» (o el menú «Connexió…») obre una finestra per triar entre «Aquest ordinador» i «Un servidor». Escrius l'adreça (`gregal.casa.cat`, `192.168.1.20`…), un punt et diu si respon, i entres amb usuari i contrasenya, amb un codi d'invitació o amb la clau del servidor. Els servidors on has entrat es recorden per tornar-hi amb un clic, l'app canvia sense reiniciar i en tornar-la a obrir recorda on eres.
+- **El token, xifrat.** La contrasenya va directa al servidor i no es desa; l'app només guarda el token, xifrat amb el teu usuari del sistema. Si el servidor el revoca, la finestra de connexió s'obre perquè tornis a entrar. Si el servidor no respon, la pantalla d'error té «Canvia la connexió».
+
 ## v1.116.0 - 2026-12-02 - Vents que només pregunten pel que és delicat, i sudo segur
 
 - **Vents: només pregunten pel que és delicat.** Provat amb casos reals (una web amb npm, Python amb venv, `git clone`, túnels, llegir fitxers, cercar): amb la teva configuració ja no pregunten per la feina normal. Escriure fitxers de pas a `/tmp` no pregunta i, a Windows, els camins `/c/…` de Git Bash compten com a projecte.
