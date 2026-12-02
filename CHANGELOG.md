@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.118.0 - 2026-12-02 - Revisor autònom centrat i TUI més net
+
 - **Mode autònom: el revisor dels checkpoints mira només la feina del torn.** Abans revisava tot el diff del directori, també la feina sense commit d'una altra sessió, i demanava canvis sobre codi que el torn no havia tocat. Ara compara amb com era el directori quan va començar el torn, veu les sortides de `go test` i similars que l'agent ja ha corregut, i no torna a revisar un diff que no ha canviat.
 - **Cerques més ràpides en repos amb worktrees.** `grep` i `glob` ja no entren a `.claude/worktrees` ni a `.gregal/worktrees`, que són còpies senceres del projecte.
 - **TUI més net.** A Windows Terminal, «autonomia total» feia saltar una fila tota la pantalla (el ⚠ de l'abast ocupava dues columnes) i el peu de l'entrada quedava trepitjat per la barra; ara l'abast total surt en color d'avís, sense el glif. Les respostes es tornen a pintar quan la finestra canvia d'amplada, en lloc de quedar tallades a trossos («preguntes. Què» / «fem?»). El mode ja no surt dues vegades (el diu la barra i el color de la vora), i en repòs la barra no diu «llest».
