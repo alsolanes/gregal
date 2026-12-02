@@ -54,6 +54,9 @@ function createUpdater({ app, platform = process.platform, env = process.env, re
       autoUpdater.on('update-downloaded', info => publish({ state: 'ready', version: info?.version || status.version, progress: 100, reason: '' }));
       autoUpdater.on('error', error => publish({ state: 'error', reason: error?.message || 'Update check failed.' }));
     } catch (error) {
+      // Sense això, un paquet que falta dins l'app.asar només es veia com a
+      // «actualització manual», sense saber per què.
+      console.error('[gregal] electron-updater no carrega:', error && error.message || error);
       autoUpdater = null;
       status = { ...status, state: 'unsupported', mode: 'manual', reason: 'updater-unavailable' };
     }
