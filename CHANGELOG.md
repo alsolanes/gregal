@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v1.116.0 - 2026-12-02 - Vents que només pregunten pel que és delicat, i sudo segur
+
+- **Vents: només pregunten pel que és delicat.** Provat amb casos reals (una web amb npm, Python amb venv, `git clone`, túnels, llegir fitxers, cercar): amb la teva configuració ja no pregunten per la feina normal. Escriure fitxers de pas a `/tmp` no pregunta i, a Windows, els camins `/c/…` de Git Bash compten com a projecte.
+- **Vents: posar un servei a internet pregunta sempre.** Obrir un túnel públic (`ssh -R`, cloudflared…) és un permís de tipus «públic», també des de la shell; abans passava sense preguntar. `dpkg -i`, `rpm -U` i `msiexec` compten com a instal·lar.
+- **Vents: sudo amb la contrasenya segura.** Quan una ordre necessita root, el vent ensenya l'ordre exacta en un formulari segur; escriure la contrasenya l'aprova. Va a sudo per l'entrada estàndard, l'ordre de root no la pot llegir, i no es desa enlloc: viu en memòria uns minuts i s'oblida en acabar el torn. Una sola ordre simple per sudo, i cada ordre es continua aprovant. A Windows ho diu clar i et dona l'ordre.
+
 ## v1.115.0 - 2026-12-01 - Vents que no repeteixen permisos i avisos de Windows que diuen què ha passat
 
 - **Vents: comprovar no és baixar.** Mirar si una web o un túnel respon (`curl -o /dev/null`, `wget --spider`) ja no demana permís de baixada, encara que l'adreça acabi en `.apk` o `.zip`. Al revés, `curl -sSLO` sí que compta com a baixada.
