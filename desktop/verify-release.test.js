@@ -50,3 +50,35 @@ files:
   fs.writeFileSync(path.join(backend, 'gregal-jocs.exe'), 'jocs');
   await assert.rejects(verifyRelease(dir, '1.7.3', 'jocs'), /must not package a backend/);
 });
+
+test('a packaged app missing a transitive dependency is rejected (electron-updater needs its own deps)', async t => {
+  const asar = require('@electron/asar');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gregal-asar-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const pack = async (name, withDeps) => {
+    const src = path.join(dir, name);
+    const write = (rel, obj) => { fs.mkdirSync(path.dirname(path.join(src, rel)), { recursive: true }); fs.writeFileSync(path.join(src, rel), JSON.stringify(obj)); };
+    write('package.json', { name: 'app-' + name, dependencies: { 'electron-updater': '^6' } });
+    write('node_modules/electron-updater/package.json', { name: 'electron-updater', dependencies: { 'js-yaml': '^4', 'builder-util-runtime': '9' } });
+    if (withDeps) {
+      write('node_modules/js-yaml/package.json', { name: 'js-yaml', dependencies: { argparse: '^2' } });
+      // Niuat: Node el troba a node_modules de qui el demana.
+      write('node_modules/js-yaml/node_modules/argparse/package.json', { name: 'argparse' });
+      write('node_modules/builder-util-runtime/package.json', { name: 'builder-util-runtime' });
+    }
+    const out = path.join(dir, name + '.asar');
+    await asar.createPackage(src, out);
+    return out;
+  };
+  await pack('complete', true);
+  await pack('broken', false);
+  // createPackage can resolve before the archive is flushed: wait until both
+  // read back (bounded), so the check below sees the real contents.
+  for (let i = 0; i < 50; i++) {
+    try { for (const n of ['complete', 'broken']) JSON.parse(asar.extractFile(path.join(dir, n + '.asar'), 'package.json').toString()); break; }
+    catch (e) { await new Promise(resolve => setTimeout(resolve, 20)); }
+  }
+  const { checkPackagedDependencies } = require('./verify-release');
+  assert.doesNotThrow(() => checkPackagedDependencies(path.join(dir, 'complete.asar')));
+  assert.throws(() => checkPackagedDependencies(path.join(dir, 'broken.asar')), /missing dependencies: js-yaml \(electron-updater\), builder-util-runtime/);
+});
