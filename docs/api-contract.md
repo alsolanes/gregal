@@ -658,6 +658,25 @@ and can be restarted.
 | `/api/kanban/resize` | POST | `{id,cols,rows}` (20–400 × 5–200); also used for later restarts. |
 | `/api/kanban/stream` | GET **SSE** | `?id=` → `frame` `{cols,rows,full,lines:{row:html},app_cursor,paste,mouse,mouse_sgr,title}` (only changed rows after the first), `stopped` (the card, when the terminal exits; the stream keeps waiting for a restart), `gone`, `ping`. |
 
+## Drassana
+
+Long-running autonomous work on GitHub or Gitea (see `drassana.md`): a plan
+is split into pieces, and each one goes through issue → branch → worker →
+checks → review → PR → CI → merge into the integration branch. One run per
+project, keyed by the session's project root. Administrators only (403
+otherwise). The state lives in `<data>/drassana/<project>-<hash>/`, and runs
+that were `running` resume when the server starts.
+
+| Route | Method | Notes |
+|---|---|---|
+| `/api/drassana` | GET | `{project, root, state, running, log, forge}`. `state` is `null` with no run, or `{version, root, base, base_from, plan_title, dry_run, status, reason, current, pieces:[…], blocked_in_row, errors, scout, last_sync, started, updated}`. `status` is `running`, `paused`, `waiting` (everything left is blocked, or the queue is empty) or `stopped`. Each piece is `{piece:{key,title,type,why,size,depends_on,hints,criteria,check,out_of_scope,release?}, kind, issue, item, phase, branch, pr, pr_url, checked_sha, attempts, blocked, note, …}`. `phase` is one of `queued start branch implement bump check fix review pr ci merge after done blocked skipped`. `running` says whether this process drives it now. `log` holds the last 80 entries `{at, piece, phase, text}`. `forge` is `github` or `gitea`. |
+| `/api/drassana?issues=1` | GET | The selector: `{issues:[{number,title,labels,body,piece?,phase?}], forge}`, every open issue of the repository, with the piece and phase when Drassana already knows it. 502 if the forge fails. |
+| `/api/drassana` | POST | `{action, …}` → `{ok, state}`, or `{error}` with 400 for a bad request or plan. The actions: <ul><li>`validate {plan}` → `{ok, plan}`</li><li>`start {plan, dry_run?}`, 409 while a run is open</li><li>`pause {reason?}`</li><li>`resume`</li><li>`stop {reason?}`</li><li>`answer {piece, note}`: unblocks a blocked piece and gives the worker the note</li><li>`skip {piece}`</li><li>`attack {issue}` and `dismiss {issue}` → `{ok}`: add or remove the `drassana:ready` label, 502 if the forge fails</li></ul> |
+
+Blocks, waits, pauses and releases are also durable events of kind
+`drassana` (`/api/v2/events`) with `{kind, text, project, root}`, where `kind`
+is `blocked`, `waiting`, `paused` or `release`.
+
 ## Compatibility
 
 Clients may ignore new fields; existing required fields are not reused with a

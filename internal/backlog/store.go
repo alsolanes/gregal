@@ -278,6 +278,16 @@ func campsCanviats(a, b Item) string {
 
 // Move canvia l'estat seguint CheckMove i ho apunta al log.
 func (s *Store) Move(id int, to, reason, who string) (Item, error) {
+	return s.move(id, to, reason, who, true)
+}
+
+// MoveQuiet és Move sense el ganxo OnInReview: per a qui corre la revisió
+// ell mateix (el conductor de Drassana), que si no en tindria dues alhora.
+func (s *Store) MoveQuiet(id int, to, reason, who string) (Item, error) {
+	return s.move(id, to, reason, who, false)
+}
+
+func (s *Store) move(id int, to, reason, who string, hook bool) (Item, error) {
 	defer s.lock()()
 	all, err := s.read()
 	if err != nil {
@@ -314,7 +324,7 @@ func (s *Store) Move(id int, to, reason, who string) (Item, error) {
 	if err := s.write(all, it); err != nil {
 		return Item{}, err
 	}
-	if to == StatusInReview && OnInReview != nil {
+	if hook && to == StatusInReview && OnInReview != nil {
 		go OnInReview(s.Root, it)
 	}
 	return it, nil

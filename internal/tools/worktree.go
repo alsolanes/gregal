@@ -138,6 +138,16 @@ func excludeWorktrees(main string) {
 // .worktreeinclude (p. ex. .env, que no és al repo). Si ja existeix un
 // worktree de gregal amb aquest nom, el torna tal com és.
 func WorktreeCreate(dir, name string) (Worktree, error) {
+	return WorktreeCreateAt(dir, name, "HEAD", false)
+}
+
+// WorktreeCreateAt és WorktreeCreate des d'un commit concret (start) en
+// comptes del HEAD del repo principal. Amb detached no crea cap branca: el
+// worktree queda a start, per llegir (l'explorador de Drassana).
+func WorktreeCreateAt(dir, name, start string, detached bool) (Worktree, error) {
+	if strings.TrimSpace(start) == "" || strings.HasPrefix(start, "-") {
+		return Worktree{}, fmt.Errorf("punt de partida invàlid %q", start)
+	}
 	if !ValidWorktreeName(name) {
 		return Worktree{}, fmt.Errorf("nom de worktree invàlid %q (lletres, xifres, . _ -; màxim 48)", name)
 	}
@@ -156,14 +166,20 @@ func WorktreeCreate(dir, name string) (Worktree, error) {
 		return Worktree{}, errors.New("el repo encara no té cap commit: cal un HEAD per crear el worktree")
 	}
 	branch := worktreeBranch(name)
-	if _, err := gitRun(main, nil, nil, "rev-parse", "-q", "--verify", "refs/heads/"+branch); err == nil {
-		return Worktree{}, fmt.Errorf("la branca %s ja existeix: tria un altre nom o esborra-la", branch)
+	if !detached {
+		if _, err := gitRun(main, nil, nil, "rev-parse", "-q", "--verify", "refs/heads/"+branch); err == nil {
+			return Worktree{}, fmt.Errorf("la branca %s ja existeix: tria un altre nom o esborra-la", branch)
+		}
 	}
 	excludeWorktrees(main)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return Worktree{}, err
 	}
-	if _, err := gitRun(main, nil, nil, "worktree", "add", "-b", branch, path, "HEAD"); err != nil {
+	args := []string{"worktree", "add", "-b", branch, path, start}
+	if detached {
+		args = []string{"worktree", "add", "--detach", path, start}
+	}
+	if _, err := gitRun(main, nil, nil, args...); err != nil {
 		return Worktree{}, err
 	}
 	if err := copyWorktreeIncludes(main, path); err != nil {

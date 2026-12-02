@@ -199,6 +199,143 @@ type AutonomousCfg struct {
 	Verify          []string `yaml:"verify"`
 }
 
+// DrassanaCfg configura Drassana, el mode que recorre un pla peça a peça
+// sobre GitHub (internal/drassana, docs/drassana.md). Tot és opcional:
+// DrassanaConfig() hi posa els valors per defecte.
+type DrassanaCfg struct {
+	// WorkerRole implementa i arregla (pot ser un model local petit).
+	WorkerRole string `yaml:"worker_role,omitempty"`
+	// ReviewerRole revisa cada peça i fa d'explorador. Buit = el revisor
+	// del mode autònom (agent.autonomous.reviewer_role).
+	ReviewerRole string `yaml:"reviewer_role,omitempty"`
+	// Checks són les comprovacions de cada peça. Buit = agent.autonomous.verify.
+	Checks []string `yaml:"checks,omitempty"`
+	// Tolerate són tests (o comandes senceres) que ja fallen a la base i
+	// que no han d'aturar el merge.
+	Tolerate []string `yaml:"tolerate,omitempty"`
+	// Issues: les peces viuen com a issues de GitHub (per defecte, sí).
+	Issues *bool `yaml:"issues,omitempty"`
+	// Merge és rebase (per defecte), squash o merge.
+	Merge string `yaml:"merge,omitempty"`
+	// MergeAdmin passa --admin a gh pr merge (salta la protecció de branca).
+	MergeAdmin bool `yaml:"merge_admin,omitempty"`
+	// Release: Bump fa el canvi de versió a la PR de la release
+	// ({version} i {title}); After corre després del merge (tag, build...).
+	Release DrassanaReleaseCfg `yaml:"release,omitempty"`
+	// MaxDiffLines és la mida màxima d'una peça (per defecte 800 línies).
+	MaxDiffLines int `yaml:"max_diff_lines,omitempty"`
+	// Protected són camins (glob) que el worker no pot tocar.
+	Protected []string `yaml:"protected,omitempty"`
+	// WorkerSteps i WorkerMinutes limiten cada tirada del worker (60, 45).
+	WorkerSteps   int `yaml:"worker_steps,omitempty"`
+	WorkerMinutes int `yaml:"worker_minutes,omitempty"`
+	// NoProgressSteps: passos sense cap fitxer canviat abans d'aturar la
+	// tirada (per defecte 25).
+	NoProgressSteps int `yaml:"no_progress_steps,omitempty"`
+	// CIMinutes és quant s'espera la CI d'una PR (per defecte 60).
+	CIMinutes int `yaml:"ci_minutes,omitempty"`
+	// Scout és l'explorador que obre issues noves quan la cua és buida.
+	Scout DrassanaScoutCfg `yaml:"scout,omitempty"`
+	// Forge és on viuen les issues i les PRs: auto (per defecte: Gitea si el
+	// remot origin és a GiteaURL, si no GitHub amb gh), github o gitea.
+	Forge string `yaml:"forge,omitempty"`
+	// GiteaURL és l'adreça web de la instància de Gitea.
+	GiteaURL string `yaml:"gitea_url,omitempty"`
+	// GiteaTokenEnv és la variable d'entorn amb el token de Gitea (per
+	// defecte GITEA_TOKEN): el token no es desa al config.
+	GiteaTokenEnv string `yaml:"gitea_token_env,omitempty"`
+}
+
+// DrassanaReleaseCfg són les comandes de la release.
+type DrassanaReleaseCfg struct {
+	Bump  string   `yaml:"bump,omitempty"`
+	After []string `yaml:"after,omitempty"`
+}
+
+// DrassanaScoutCfg configura l'explorador.
+type DrassanaScoutCfg struct {
+	Enabled    *bool `yaml:"enabled,omitempty"`
+	PerDay     int   `yaml:"per_day,omitempty"`
+	EveryHours int   `yaml:"every_hours,omitempty"`
+}
+
+// DrassanaConfig torna la configuració de Drassana amb els valors per defecte.
+func (c *Config) DrassanaConfig() DrassanaCfg {
+	d := c.Drassana
+	t := true
+	if d.Issues == nil {
+		d.Issues = &t
+	}
+	if d.Scout.Enabled == nil {
+		d.Scout.Enabled = &t
+	}
+	if d.ReviewerRole == "" {
+		d.ReviewerRole = c.AutonomousConfig().ReviewerRole
+	}
+	if len(d.Checks) == 0 {
+		d.Checks = c.AutonomousConfig().Verify
+	}
+	if d.Merge == "" {
+		d.Merge = "rebase"
+	}
+	if d.WorkerSteps <= 0 {
+		d.WorkerSteps = 60
+	}
+	if d.WorkerMinutes <= 0 {
+		d.WorkerMinutes = 45
+	}
+	if d.NoProgressSteps <= 0 {
+		d.NoProgressSteps = 25
+	}
+	if d.CIMinutes <= 0 {
+		d.CIMinutes = 60
+	}
+	if d.Scout.PerDay <= 0 {
+		d.Scout.PerDay = 5
+	}
+	if d.Scout.EveryHours <= 0 {
+		d.Scout.EveryHours = 6
+	}
+	if d.Forge == "" {
+		d.Forge = "auto"
+	}
+	if d.GiteaTokenEnv == "" {
+		d.GiteaTokenEnv = "GITEA_TOKEN"
+	}
+	return d
+}
+
+func (d DrassanaCfg) validate(c *Config) error {
+	switch d.Merge {
+	case "", "rebase", "squash", "merge":
+	default:
+		return fmt.Errorf("drassana.merge=%q invalid (rebase|squash|merge)", d.Merge)
+	}
+	switch d.Forge {
+	case "", "auto", "github":
+	case "gitea":
+		if strings.TrimSpace(d.GiteaURL) == "" {
+			return fmt.Errorf("drassana.forge=gitea needs drassana.gitea_url")
+		}
+	default:
+		return fmt.Errorf("drassana.forge=%q invalid (auto|github|gitea)", d.Forge)
+	}
+	for _, r := range []string{d.WorkerRole, d.ReviewerRole} {
+		if r != "" {
+			if _, ok := c.Roles[r]; !ok {
+				return fmt.Errorf("drassana: unknown role %q", r)
+			}
+		}
+	}
+	if d.WorkerSteps < 0 || d.WorkerSteps > 500 || d.WorkerMinutes < 0 || d.WorkerMinutes > 600 {
+		return fmt.Errorf("drassana.worker_steps (1-500) or worker_minutes (1-600) out of range")
+	}
+	if d.Scout.PerDay < 0 || d.Scout.PerDay > 50 {
+		return fmt.Errorf("drassana.scout.per_day %d out of range (0-50)", d.Scout.PerDay)
+	}
+	return nil
+}
+
 // AgentCfg controla l'agent loop (/agent).
 type AgentCfg struct {
 	MaxSteps      int           `yaml:"max_steps"`
@@ -506,11 +643,13 @@ type MCPOAuthCfg struct {
 
 // Config és l'arrel del config.yaml.
 type Config struct {
-	Providers   map[string]Provider  `yaml:"providers"`
-	Roles       map[string]Role      `yaml:"roles"`
-	Verify      VerifyCfg            `yaml:"verify"`
-	Agent       AgentCfg             `yaml:"agent"`
-	Plan        PlanCfg              `yaml:"plan,omitempty"`
+	Providers map[string]Provider `yaml:"providers"`
+	Roles     map[string]Role     `yaml:"roles"`
+	Verify    VerifyCfg           `yaml:"verify"`
+	Agent     AgentCfg            `yaml:"agent"`
+	Plan      PlanCfg             `yaml:"plan,omitempty"`
+	// Drassana és el mode de llarg recorregut sobre GitHub (docs/drassana.md).
+	Drassana    DrassanaCfg          `yaml:"drassana,omitempty"`
 	Router      RouterCfg            `yaml:"router"`
 	Budget      BudgetCfg            `yaml:"budget"`
 	Cost        map[string]CostPrice `yaml:"cost"`
@@ -1186,6 +1325,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Agent.ModelTimeoutS < 0 || c.Agent.ModelTimeoutS > 1200 {
 		return fmt.Errorf("agent.model_timeout_s %d outside range (0-1200)", c.Agent.ModelTimeoutS)
+	}
+	if err := c.Drassana.validate(c); err != nil {
+		return err
 	}
 	a := c.AutonomousConfig()
 	if a.CheckpointEvery < 1 || a.CheckpointEvery > 200 {

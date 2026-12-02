@@ -171,6 +171,36 @@ func sumaTimings(a, b RunTimings) RunTimings {
 	return a
 }
 
+// RunLongCheck és la comprovació de les feines llargues (Drassana): el mateix
+// shell i entorn que el gate, però amb el temps que se li doni i guardant el
+// FINAL de la sortida, que és on els runners de tests resumeixen què falla.
+func RunLongCheck(ctx context.Context, workdir, cmd string, timeout time.Duration, maxOut int) (int, string) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	shell, shellArgs := verifyShell(cmd)
+	c := exec.CommandContext(ctx, shell, shellArgs...)
+	c.Dir = workdir
+	c.Env = verifyEnv()
+	var buf bytes.Buffer
+	c.Stdout = &buf
+	c.Stderr = &buf
+	err := c.Run()
+	out := strings.TrimSpace(buf.String())
+	if r := []rune(out); maxOut > 0 && len(r) > maxOut {
+		out = "…(output trimmed)\n" + string(r[len(r)-maxOut:])
+	}
+	if err == nil {
+		return 0, out
+	}
+	if ctx.Err() == context.DeadlineExceeded {
+		return 124, out + "\n(timed out after " + timeout.String() + ")"
+	}
+	if ee, ok := err.(*exec.ExitError); ok {
+		return ee.ExitCode(), out
+	}
+	return 127, "could not run the check: " + err.Error() + "\n" + out
+}
+
 // execVerificacio executa cmd amb el shell del sistema al workdir (buit = directori actual)
 // amb timeout. Torna el codi de sortida i la sortida combinada retallada.
 // codi 127 = no s'ha pogut ni executar. Mai fa panic.

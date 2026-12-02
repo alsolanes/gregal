@@ -349,6 +349,8 @@ func (h *Hub) Run(addr string) error {
 		go s.crewRecoverInterrupted()
 		// I els encàrrecs dels vents que treballaven continuen (winds_encarrec.go).
 		go s.recoverEncarrecs()
+		// Els recorreguts de Drassana que corrien es reprenen sols.
+		go s.drassanaResumeAll()
 		// Les apps gestionades que corrien tornen a arrencar (apps.go).
 		go appsMgr.autostart()
 	}
@@ -472,6 +474,7 @@ func (s *Server) Stop() {
 		session.stopRun()
 	}
 	kanbanStopAll()
+	drassanaStopAll()
 }
 
 func validateListenAuth(addr string, authenticated bool) error {
@@ -777,6 +780,8 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/flows/run", h.route((*Server).handleFlowRun))
 	// G8: processos en segon pla (terminal i bash_background).
 	// Mode Kanban (experimental): targetes amb un TUI viu cadascuna (kanban.go).
+	// Drassana: el mode de llarg recorregut sobre GitHub/Gitea (drassana_api.go).
+	handle("/api/drassana", h.route((*Server).handleDrassana))
 	handle("/api/kanban", h.global((*Server).handleKanban))
 	handle("/api/kanban/card", h.global((*Server).handleKanbanCard))
 	handle("/api/kanban/input", h.global((*Server).handleKanbanInput))
