@@ -19,6 +19,20 @@ function resumedSessions() {
   } catch (e) { return {}; }
 }
 
+// Converses que han acabat la feina mentre miraves una altra cosa: un punt
+// fins que les obres (com un correu sense llegir). Es recorden entre
+// recàrregues.
+const unreadKey = 'gregal_unread_conversations';
+function unreadConversations() {
+  try {
+    const value = JSON.parse(localStorage.getItem(unreadKey) || '[]');
+    return new Set(Array.isArray(value) ? value : []);
+  } catch (e) { return new Set(); }
+}
+function saveUnread(set) {
+  try { localStorage.setItem(unreadKey, JSON.stringify([...set].slice(-200))); } catch (e) {}
+}
+
 function saveResumedSession(name, id) {
   try {
     const map = resumedSessions();
@@ -247,13 +261,23 @@ export const convs = {
     this.loading = true;
     this.loadError = false;
     this.draw();
+    const asked = window.gregalSession || 'default';
     try {
       const [r, projects] = await Promise.all([G().api('/api/sessions'), G().api('/api/workspaces').then(async r => r.ok ? (await r.json()).workspaces || [] : []).catch(() => [])]);
       this.projects = projects;
       if (r.ok) {
         this.items = (await r.json()) || [];
-        const cur = this.items.find(c => c.current);
-        if (cur) this._activeName = cur.name;
+        // «current» és la conversa de la sessió que hi havia quan ha sortit
+        // la petició: si mentrestant s'ha canviat de pestanya, és d'una altra
+        // i marcaria com a oberta la que no ho és (i no tindria punt de no
+        // llegida). Llavors mana la sessió d'ara.
+        if ((window.gregalSession || 'default') === asked) {
+          const cur = this.items.find(c => c.current);
+          if (cur) this._activeName = cur.name;
+        } else {
+          this.items.forEach(c => { c.current = !!this._activeName && c.name === this._activeName; });
+          this.setActiveBySession(window.gregalSession || 'default');
+        }
       } else {
         this.items = [];
         this.loadError = true;
@@ -379,20 +403,40 @@ export const convs = {
     // Una fila plegada (mare o projecte) no diu «Treballant»: només un punt
     // discret, perquè no es perdi de vista la feina que hi ha a dins.
     const byName = new Map(this.items.map(c => [c.name, c]));
+    const isCurrentConv = c => (this._activeName ? c.name === this._activeName : !!c.current);
+    // Sense llegir: una conversa que treballava i ja no, i que no és la que
+    // tens oberta. Obrir-la ho treu.
+    const unread = unreadConversations();
+    let unreadChanged = false;
+    if (!this._wasBusy) this._wasBusy = new Map();
+    this.items.forEach(c => {
+      const { busy, pending } = liveState(c);
+      const was = this._wasBusy.get(c.name);
+      this._wasBusy.set(c.name, busy);
+      if (isCurrentConv(c)) { if (unread.delete(c.name)) unreadChanged = true; }
+      else if (was && !busy && !pending && !unread.has(c.name)) { unread.add(c.name); unreadChanged = true; }
+    });
+    if (unreadChanged) saveUnread(unread);
+    const workingLabel = gregalT('sessions.workingLabel') || 'Working';
+    const unreadLabel = gregalT('conv.unread') || 'Finished: not opened yet';
     const innerDot = names => {
       const states = names.map(n => byName.get(n)).filter(Boolean).map(liveState);
       const pending = states.some(s => s.pending), busy = states.some(s => s.busy);
-      if (!pending && !busy) return '';
-      const label = pending ? (gregalT('conv.inner.waiting') || 'A conversation inside needs input') : (gregalT('conv.inner.busy') || 'A conversation inside is working');
-      return '<span class="conv-inner-dot' + (pending ? ' waiting' : '') + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"></span>';
+      const nou = names.some(n => unread.has(n));
+      if (!pending && !busy && !nou) return '';
+      const label = pending ? (gregalT('conv.inner.waiting') || 'A conversation inside needs input')
+        : busy ? (gregalT('conv.inner.busy') || 'A conversation inside is working') : unreadLabel;
+      return '<span class="conv-inner-dot' + (pending ? ' waiting' : busy ? '' : ' unread') + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"></span>';
     };
     this._innerDot = innerDot;
     const fila = (c, place, { depth = 0, kids = 0, open = false, inner = '' } = {}) => {
       // kids compta totes les subsessions (també les filles de les filles).
       const { busy, pending } = liveState(c);
+      // Treballant: tres punts que fan onada, sense text (el diu el títol).
       const status = pending ? '<span class="conv-live-state waiting">' + esc(gregalT('sessions.needsInputLabel') || 'Needs input') + '</span>'
-        : busy ? '<span class="conv-live-state busy">' + esc(gregalT('sessions.workingLabel') || 'Working') + '</span>' : '';
-      const isCurrent = this._activeName ? c.name === this._activeName : !!c.current;
+        : busy ? '<span class="conv-live-state busy" role="img" title="' + esc(workingLabel) + '" aria-label="' + esc(workingLabel) + '"><i></i><i></i><i></i></span>'
+          : unread.has(c.name) ? '<span class="conv-unread" role="img" title="' + esc(unreadLabel) + '" aria-label="' + esc(unreadLabel) + '"></span>' : '';
+      const isCurrent = isCurrentConv(c);
       const twist = kids ? '<button class="conv-twist" aria-expanded="' + open + '" title="' + esc(subLabel + ' · ' + kids) + '" aria-label="' + esc(subLabel + ' · ' + titolVisible(c)) + '">' +
         '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '';
       return '<div class="conv' + (isCurrent ? ' current' : '') + (kids ? ' has-kids' : '') + (depth ? ' sub' : '') + '" data-name="' + esc(c.name) + '" title="' +

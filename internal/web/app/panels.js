@@ -286,7 +286,7 @@ export const sessions = {
       const wt = s.worktree ? '<span class="wt-badge" title="' + esc(T('sessions.worktreeBadge') + s.worktree) + '">⎇ ' + esc(s.worktree) + '</span>' : '';
       const status = pending?.has(s.id)
         ? '<span class="session-state needs-input">' + esc(T('sessions.needsInputLabel')) + '</span>'
-        : s.busy ? '<span class="session-state working">' + esc(T('sessions.workingLabel')) + '</span>' : '';
+        : s.busy ? '<span class="session-state working" role="img" aria-label="' + esc(T('sessions.workingLabel')) + '"><i></i><i></i><i></i></span>' : '';
       tab.innerHTML = '<span class="dot"></span><span class="nm">' + esc(name) + '</span>' + wt +
         status + (s.id === 'default' ? '' : '<span class="x" title="' + esc(s.busy ? T('sessions.closeBusy') : T('btn.close')) + '" aria-label="' + esc(s.busy ? T('sessions.closeBusy') : T('btn.close')) + '">' + ((window.gregalIcon && window.gregalIcon('close')) || '×') + '</span>');
       tab.onclick = e => {
@@ -379,6 +379,9 @@ export const sessions = {
     const r = await j('/api/sessions/open', { method: 'POST', body: JSON.stringify({ cwd: cwd || '' }) });
     await this.switchTo(r.id);
     await convs.load();
+    // Una sessió nova és per escriure-hi: amb el focus al document, el que
+    // s'escrivia després de Ctrl+T no anava enlloc.
+    if (this.current === r.id) $('in')?.focus?.();
   },
   _switchVersion: 0,
   _loadedSession: '',
