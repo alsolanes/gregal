@@ -51,6 +51,11 @@
       "startup.js",
       "loading.html",
       "error.html",
+      "connection.js",
+      "connection-api.js",
+      "connect-window.js",
+      "connect-preload.js",
+      "connect.html",
       "build/icon512.png"
     ],
     "extraResources": [

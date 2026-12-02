@@ -11,6 +11,15 @@ contextBridge.exposeInMainWorld("gregalDesktop", {
     apiToken: connection.token,
     // «gregal» (Codi i Vents) o «jocs»: cada instal·lador només porta els seus productes.
     edition: connection.edition || 'gregal',
+    // On és connectada l'app: { mode: 'local' | 'server', label, user, locked }.
+    connection: connection.connection ? {
+        mode: connection.connection.mode === 'server' ? 'server' : 'local',
+        label: String(connection.connection.label || '').slice(0, 200),
+        user: String(connection.connection.user || '').slice(0, 80),
+        locked: !!connection.connection.locked,
+    } : null,
+    // Obre la finestra «Connexió» (Aquest ordinador o un servidor).
+    openConnection: pane => ipcRenderer.send('gregal:open-connection', pane === 'server' ? 'server' : ''),
     savePreference: (key, value) => ipcRenderer.send('gregal:preference-save', key, value),
     // La versió d'Electron queda exposada només mitjançant IPC de confiança.
     getUpdateStatus: () => ipcRenderer.invoke('gregal:update-status'),

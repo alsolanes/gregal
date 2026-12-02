@@ -63,7 +63,8 @@ test('desktop credentials are delivered by the guarded bridge, never URL query p
   // El token només per a la pàgina de confiança i les finestres de document
   // del mateix origen (ipc.test.js); l'edició no és secreta.
   assert.ok(main.includes("const doc = docWindows?.isSender(event) && sameOrigin(event.senderFrame.url, BASE);"));
-  assert.ok(main.includes("trusted(event) || doc ? { token: TOKEN, edition: EDITION } : { token: '', edition: EDITION }"));
+  // A més del token, on és connectada (connectionInfo: mai el token).
+  assert.ok(main.includes("trusted(event) || doc ? { token: TOKEN, edition: EDITION, connection: connectionInfo() } : { token: '', edition: EDITION }"));
   // Els webviews obren enllaços al mateix panell o en una finestra sense
   // preload ni node (browser-bridge.js guestWindowOpen); la resta, denegat.
   assert.ok(main.includes('const how = guestWindowOpen(details, () => BASE);'));
