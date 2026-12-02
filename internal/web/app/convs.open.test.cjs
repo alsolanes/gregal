@@ -177,3 +177,37 @@ test('the expanded current project keeps its conversations only underneath', asy
   assert.match(projects.innerHTML, /First task/);
   assert.doesNotMatch(conversations.innerHTML, /First task/);
 });
+
+test('a conversation that finishes while another one is open is marked unread until opened', async () => {
+  const {convs,document} = await loadConvs();
+  const box={innerHTML:'',querySelectorAll(){return [];}};
+  document.getElementById=id=>id==='convs'?box:null;
+  convs.items=[{name:'a',live_session:'alpha'},{name:'b',live_session:'beta'}];
+  convs.setActiveName('a');
+  convs.updateLiveSessions([{id:'alpha',conversation:'a',busy:false},{id:'beta',conversation:'b',busy:true}]);
+  assert.match(box.innerHTML,/conv-live-state busy/);
+  assert.doesNotMatch(box.innerHTML,/class="conv-unread"/);
+  convs.updateLiveSessions([{id:'alpha',conversation:'a',busy:false},{id:'beta',conversation:'b',busy:false}]);
+  assert.match(box.innerHTML,/class="conv-unread"/);
+  convs.setActiveName('b');
+  assert.doesNotMatch(box.innerHTML,/class="conv-unread"/);
+});
+
+test('a saved list that arrives after a tab switch does not mark the old tab as open', async () => {
+  const {convs,window,document} = await loadConvs();
+  document.getElementById=()=>null;
+  let answer;
+  window.gregal.api = url => url === '/api/sessions'
+    ? new Promise(resolve => { answer = resolve; })
+    : Promise.resolve({ok:true, async json() { return {}; }});
+  window.gregalSession = 'alpha';
+  const loading = convs.load();
+  // Mentre la petició és en camí, la persona canvia a la pestanya beta.
+  window.gregalSession = 'beta';
+  convs._liveSessions = [{id:'beta',conversation:'saved-beta'}];
+  convs.setActiveName('saved-beta');
+  answer({ok:true, async json() { return [{name:'saved-alpha',current:true},{name:'saved-beta'}]; }});
+  await loading;
+  assert.equal(convs._activeName,'saved-beta');
+  assert.deepEqual(convs.items.filter(c => c.current).map(c => c.name),['saved-beta']);
+});
