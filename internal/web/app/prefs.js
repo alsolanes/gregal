@@ -65,6 +65,21 @@ const GRUPS = {
   accounts: () => [L('Comptes del servidor', 'Server accounts'), L('Perfils, administradors i invitacions.', 'Profiles, administrators and invitations.')],
   powers: () => [L('Capacitats del servidor', 'Server capabilities'), L('Accions sobre la màquina i notes del servidor.', 'Actions on the machine and server notes.')],
 };
+// L'app d'escriptori: on treballa (Aquest ordinador o un servidor) i el botó
+// que obre la finestra «Connexió». Al navegador no hi és.
+function connexioHTML() {
+  const d = window.gregalDesktop;
+  if (!d || typeof d.openConnection !== 'function') return '';
+  const c = d.connection || { mode: 'local' };
+  const who = c.user ? ' (' + c.user + ')' : '';
+  const help = c.locked ? L('La fixa GREGAL_URL en obrir l’app.', 'Set by GREGAL_URL when the app opened.')
+    : c.mode === 'server'
+      ? L('Les converses, els projectes i els vents són al servidor ', 'Your conversations, projects and winds live on the server ') + c.label + who + '.'
+      : L('Les converses, els projectes i els vents són en aquest ordinador.', 'Your conversations, projects and winds live on this computer.');
+  return '<div class="pf-row" id="prefsConnexioRow"><div class="pf-lab"><b>' + esc(L('On treballa Gregal', 'Where Gregal works')) + '</b><span>' + esc(help) + '</span></div>' +
+    '<div class="pf-btns"><button type="button" class="pf-open" id="prefsConnexio"' + (c.locked ? ' disabled' : '') + '>' + esc(L('Canvia…', 'Change…')) + '</button></div></div>';
+}
+
 // Destins de prefs.obre() que no són un grup sencer.
 const ANCORES = { voice: 'prefsVoiceSec', models: 'prefsModelRow' };
 
@@ -406,7 +421,7 @@ export const prefs = {
       '</b><span>' + esc(GRUPS[id]()[1]) + '</span></button>').join('') + '</div>';
     const grups = [
       ['general', 'gear',
-        perfilHTML() +
+        perfilHTML() + connexioHTML() +
         fila('prefs.lang', 'prefs.lang.help', seg('idioma', idioma(), IDIOMES.map(([v, nom]) => [v, nom]), 'prefs.lang')) +
         fila('prefs.detail', 'prefs.detail.help', seg('vista', vista,
           [['summary', 'prefs.detail.summary'], ['normal', 'prefs.density.normal'], ['verbose', 'prefs.detail.verbose']], 'prefs.detail')) +
@@ -510,6 +525,8 @@ export const prefs = {
     connexions.bind(cos).then(() => this.filtra());
     const k = $('prefsKeys');
     if (k) k.onclick = () => { this.tanca(); this.obreDreceres(); };
+    const cx = $('prefsConnexio');
+    if (cx) cx.onclick = () => { try { window.gregalDesktop.openConnection(); } catch (e) {} };
     this.lligaPlugins();
     voicePrefs.bind(cos);
     collective.bind(cos);

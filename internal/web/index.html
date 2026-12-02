@@ -4035,7 +4035,17 @@ async function api(url, opts, authRetried = false) {
   }
   marcaOffline(false);
   if (r.status === 401) {
-    if (desktopAuth || authRetried) throw new Error(window.gregalT('auth.required'));
+    if (desktopAuth) {
+      // L'escriptori connectat a un servidor amb un token caducat o revocat:
+      // la finestra «Connexió» és on es torna a entrar (una sola vegada).
+      const d = window.gregalDesktop;
+      if (d?.connection?.mode === 'server' && !d.connection.locked && typeof d.openConnection === 'function' && !window.__gregalConnAsked) {
+        window.__gregalConnAsked = true;
+        d.openConnection('server');
+      }
+      throw new Error(window.gregalT('auth.required'));
+    }
+    if (authRetried) throw new Error(window.gregalT('auth.required'));
     // La porta d'entrada són ara usuari i contrasenya, no el token:
     // el login els bescanvia per un token de sessió que viu al localStorage.
     apiToken = await demanaCredencials();
