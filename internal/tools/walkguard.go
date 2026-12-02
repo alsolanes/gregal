@@ -44,6 +44,17 @@ var cloudDirs = map[string]bool{
 	"google drive": true, "googledrive": true, "my drive": true, "box": true, "pcloud drive": true, "megasync": true,
 }
 
+// isWorktreesDir: la carpeta on viuen les altres còpies del repo
+// (.gregal/worktrees, .claude/worktrees). Cada una és el projecte sencer un
+// altre cop: una cerca que hi entra tarda i torna resultats repetits.
+func isWorktreesDir(path string) bool {
+	if filepath.Base(path) != "worktrees" {
+		return false
+	}
+	parent := filepath.Base(filepath.Dir(path))
+	return parent == ".gregal" || parent == ".claude"
+}
+
 // isCloudDir: el nom d'una carpeta de núvol («OneDrive - Empresa» també).
 func isCloudDir(name string) bool {
 	n := strings.ToLower(strings.TrimSpace(name))

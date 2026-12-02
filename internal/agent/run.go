@@ -693,9 +693,13 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				cancel()
 			}
 			veredicte := ""
+			diff, nou := "", false
 			if autoCfg.ReviewEvery > 0 && (torn.CheckpointNum()+1)%autoCfg.ReviewEvery == 0 {
+				diff, nou = torn.CheckpointDiff(dir)
+			}
+			if nou {
 				reviewCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
-				v, _, rerr := AutonomousReview(reviewCtx, client, cfg, AutonomousTranscript(torn.Hist), AutonomousDiff(dir))
+				v, _, rerr := AutonomousReview(reviewCtx, client, cfg, AutonomousTranscript(torn.Hist), diff)
 				cancel()
 				switch {
 				case rerr != nil:
