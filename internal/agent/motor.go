@@ -261,8 +261,10 @@ type Torn struct {
 	textRetries      int
 	todosRetries     int
 	verifRetries     int
-	compactatAlPas   int
-	execsSenseTodo   int
+	// visualDemanat: ja s'ha demanat mirar el resultat (visual_gate.go).
+	visualDemanat  bool
+	compactatAlPas int
+	execsSenseTodo int
 	// Calibratge de tokens (P14): estimació del prompt del pas en curs i
 	// el comptador real abans de demanar-lo.
 	estPas      int
@@ -996,6 +998,10 @@ func (t *Torn) repFinal(content string) []Event {
 		t.verifRetries++
 		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaVerificacioFallida})
 		return append(evs, notaClau("app.verifReintent"))
+	}
+	// Fitxers d'interfície tocats sense mirar mai com queden: una vegada.
+	if evsVis := t.visualGate(); evsVis != nil {
+		return append(evs, evsVis...)
 	}
 	// Mode debug: la instrumentació GREGAL-DEBUG s'ha de treure abans de
 	// tancar (motor_caps.go).
