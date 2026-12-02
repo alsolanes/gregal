@@ -65,7 +65,7 @@ func (m *Model) pinta(evs []agent.Event) {
 // mostraResposta pinta la resposta final a la línia en viu si encara hi
 // és (el bloc de feina es converteix en la resposta) o a sota si no.
 func (m *Model) mostraResposta(text string) {
-	bloc := assistantMD(text, m.vp.Width)
+	bloc := m.md(text)
 	if m.streamLine >= 0 && m.streamLine < len(m.lines) {
 		m.lines[m.streamLine] = bloc
 		m.streamLine = -1
@@ -447,7 +447,7 @@ func (m *Model) textEnViu(text string) string {
 		return m.streamShown // encara val el d'abans
 	}
 	m.streamRender = time.Now()
-	return assistantMD(tancaBlocs(text), m.vp.Width)
+	return m.md(tancaBlocs(text))
 }
 
 // tancaBlocs tanca el bloc de codi que hagi quedat obert. Mentre el text

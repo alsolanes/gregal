@@ -120,7 +120,7 @@ func (m Model) handleCompactDone(msg compactDoneMsg) (tea.Model, tea.Cmd) {
 	m.lines = nil
 	m.vp.SetContent("")
 	m.push(headStyle.Render("≋ " + T("compact.context")))
-	m.push(assistantMD(msg.summary, m.vp.Width))
+	m.push(m.md(msg.summary))
 	for _, recent := range kept {
 		if agent.EsResum(recent) {
 			continue
@@ -130,7 +130,7 @@ func (m Model) handleCompactDone(msg compactDoneMsg) (tea.Model, tea.Cmd) {
 			m.push(userLine(agent.SenseMapa(recent.Content)))
 		case "assistant":
 			if strings.TrimSpace(recent.Content) != "" {
-				m.push(assistantMD(recent.Content, m.vp.Width))
+				m.push(m.md(recent.Content))
 			}
 		}
 	}
