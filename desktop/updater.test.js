@@ -99,3 +99,33 @@ test('check failures are visible and a later manual retry can recover', async t 
   f.updater.checkResolve();
   assert.equal((await retried).state, 'up-to-date');
 });
+
+test('background checks ask again only when enough time has passed', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gregal-update-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'app-update.yml'), 'provider: github\n');
+  const updater = new EventEmitter();
+  let checks = 0, clock = 1000000;
+  updater.checkForUpdates = async () => { checks++; updater.emit('update-not-available'); };
+  updater.downloadUpdate = async () => {};
+  const controller = createUpdater({
+    app: { isPackaged: true, getVersion: () => '1.7.2' }, platform: 'win32', env: {}, resourcesPath: root,
+    loadAutoUpdater: () => updater, now: () => clock,
+  });
+  await controller.check();
+  assert.equal(checks, 1);
+  clock += 5 * 60 * 1000;
+  await controller.maybeCheck(10 * 60 * 1000);
+  assert.equal(checks, 1, 'too soon: no new request');
+  clock += 6 * 60 * 1000;
+  await controller.maybeCheck(10 * 60 * 1000);
+  assert.equal(checks, 2, 'after the gap it checks again');
+  // A version that is already there is not checked over and over.
+  updater.checkForUpdates = async () => { checks++; updater.emit('update-available', { version: '1.7.3' }); };
+  clock += 60 * 60 * 1000;
+  await controller.maybeCheck(10 * 60 * 1000);
+  assert.equal(controller.getStatus().version, '1.7.3');
+  clock += 60 * 60 * 1000;
+  await controller.maybeCheck(10 * 60 * 1000);
+  assert.equal(checks, 3);
+});
