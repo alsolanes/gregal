@@ -74,6 +74,7 @@
   <div class="actions">
     <button type="button" class="primary" id="retryBtn" autofocus>Try again</button>
     <button type="button" class="secondary" id="logBtn" hidden>Show log file</button>
+    <button type="button" class="secondary" id="connBtn" hidden>Change connection</button>
   </div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
   <details id="details" hidden>
@@ -94,20 +95,20 @@
       start: ["No s'ha pogut obrir " + name, "El servidor local de " + name + " no ha respost. Torna-ho a provar; si continua passant, als detalls hi ha què ha fallat."],
       stopped: ["El servidor local de " + name + " s'ha aturat", "S'ha tancat de cop. Torna'l a engegar per continuar on eres."],
       download: ["No s'ha pogut baixar el motor de " + name, name + " baixa el seu motor la primera vegada que s'obre i després de cada actualització, i no ho ha pogut fer. Comprova la connexió i torna-ho a provar; als detalls hi ha què ha fallat."],
-      remote: ["No es pot connectar amb el servidor", "El servidor de GREGAL_URL no respon. Comprova que estigui en marxa i torna-ho a provar."],
+      remote: ["No es pot connectar amb el servidor", "El servidor no respon. Comprova que estigui en marxa i torna-ho a provar, o canvia la connexió per treballar en aquest ordinador."],
       exited: "El servidor local s'ha tancat mentre arrencava. Als detalls hi ha per què; quan ho hagis arreglat, torna-ho a provar.",
-      retry: 'Torna-ho a provar', busy: 'Engegant…', log: 'Mostra el fitxer de log', again: 'Encara no respon.',
+      conn: 'Canvia la connexió', retry: 'Torna-ho a provar', busy: 'Engegant…', log: 'Mostra el fitxer de log', again: 'Encara no respon.',
       details: 'Detalls', code: 'Codi de sortida', port: 'Port', server: 'Servidor',
-      hint: "Per fer servir un servidor de Gregal que ja tens en marxa, obre l'app amb <code>GREGAL_URL</code> apuntant-hi.",
+      hint: "Per fer servir un servidor de Gregal que ja tens en marxa, tria'l a <b>Canvia la connexió</b>.",
     } : {
       start: [name + " couldn't start", "The local server that runs " + name + " didn't respond. Try again; if it keeps happening, the details below show what went wrong."],
       stopped: [name + "'s local server stopped", 'It closed unexpectedly. Start it again to carry on where you were.'],
       download: [name + " couldn't download its engine", name + " downloads its engine the first time it opens and after each update, and it couldn't this time. Check your connection and try again; the details below show what went wrong."],
-      remote: ["Can't reach the Gregal server", "The server set in GREGAL_URL isn't answering. Check that it's running and try again."],
+      remote: ["Can't reach the Gregal server", "The server isn't answering. Check that it's running and try again, or change the connection to work on this computer."],
       exited: "The local server closed while it was starting. The details below show why; once that's fixed, try again.",
-      retry: 'Try again', busy: 'Starting…', log: 'Show log file', again: 'Still not responding.',
+      conn: 'Change connection', retry: 'Try again', busy: 'Starting…', log: 'Show log file', again: 'Still not responding.',
       details: 'Details', code: 'Exit code', port: 'Port', server: 'Server',
-      hint: "To use a Gregal server that's already running, open the app with <code>GREGAL_URL</code> set to its address.",
+      hint: "To use a Gregal server that's already running, pick it in <b>Change connection</b>.",
     };
     document.title = name;
     $('errTitle').textContent = T[reason][0];
@@ -119,6 +120,13 @@
     $('hint').hidden = reason === 'remote' || reason === 'download';
 
     const bridge = window.gregalDesktop || {};
+    // Canviar de connexió (finestra «Connexió»): sempre que l'app no estigui
+    // fixada per GREGAL_URL.
+    if (typeof bridge.openConnection === 'function' && !(bridge.connection && bridge.connection.locked) && reason !== 'download') {
+      $('connBtn').textContent = T.conn;
+      $('connBtn').hidden = false;
+      $('connBtn').addEventListener('click', () => bridge.openConnection(reason === 'remote' ? '' : 'server'));
+    }
     async function loadDetails() {
       if (typeof bridge.startupError !== 'function') return;
       let info = null;
