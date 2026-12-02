@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.120.0 - 2026-12-02 - Línia del torn alineada i sessions que t'esperen
+
 - **La línia «Executa…» del torn, a la columna de la conversa.** Quan la resposta ja s'escrivia sota el bloc de feina, la línia viva ocupava tota l'amplada i sortia arran de la barra lateral, lluny del text i del quadre d'escriure.
 - **Una sessió que espera la teva resposta ho diu sempre.** El servidor indica a la llista de sessions quan n'hi ha una amb una pregunta o una aprovació pendent, i la barra lateral i les pestanyes en mostren «Necessita resposta» encara que hagis recarregat o l'hagis engegat des d'una altra finestra. Abans semblava que treballava i la pregunta caducava sense que la veiessis.
 
