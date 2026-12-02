@@ -17,6 +17,7 @@ var textosMotor = map[string]string{
 	"app.todosPendents":      "checklist %d/%d pendent: continuo sol…",
 	"app.tornBuit":           "el model ha acabat el torn sense resposta (pas %d/%d): torna-ho a demanar o puja max_tokens",
 	"app.verifReintent":      "l'última comprovació ha fallat: continuo…",
+	"app.visualPendent":      "%d fitxers d'interfície canviats sense mirar com queden: demano una captura…",
 	"compact.fallida":        "compactació fallida (ho torno a provar al proper torn): ",
 	"compact.fet":            "conversa compactada: %d → %d missatges + resum (%d caràcters)",
 	"est.agentCancel":        "agent cancel·lat",

@@ -116,6 +116,12 @@ func Specs() []llm.ToolSpec {
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str,
 			}, "required": []string{"path"}}},
+		{Name: "screenshot", Description: "Capture what is on screen OUTSIDE the browser and attach it so you can see it: target screen (the whole screen), window (the first window whose title contains window: a desktop app, an Electron app, a terminal running a TUI) or android (the emulator or phone through adb; device picks one). For web pages and localhost use browser screenshot instead. Use it to look at a visual change before and after you make it.",
+			Parameters: map[string]any{"type": "object", "properties": map[string]any{
+				"target": map[string]any{"type": "string", "enum": []string{"screen", "window", "android"}},
+				"window": str,
+				"device": str,
+			}, "required": []string{"target"}}},
 		{Name: "gh_issue", Description: "Query GitHub issues with the gh CLI (read-only): action=list|view, optional number, optional repo (owner/name), optional query.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"action": map[string]any{"type": "string", "enum": []string{"list", "view"}},
@@ -513,6 +519,17 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 	switch name {
 	case "read", "grep", "glob", "symbols", "web_search", "web_images", "web_fetch", "delegate", "read_image", "gh_issue", "gh_pr", "office_read", "office_render", "send_file", "pdf_read", "todoread", "todowrite", "question", "skill", "preview", "knowledge_search", "dashboard_save", "backlog", "doc":
 		return "allow", ""
+	case "screenshot":
+		// Tota la pantalla hi posa el que hi hagi obert (correu, xats):
+		// es pregunta. Una finestra o l'emulador, no.
+		var a struct {
+			Target string `json:"target"`
+		}
+		_ = json.Unmarshal([]byte(argsJSON), &a)
+		if a.Target == "window" || a.Target == "android" {
+			return "allow", ""
+		}
+		return "ask", "screenshot: captures the whole screen, whatever is open"
 	case "lsp":
 		if lspEsRename(argsJSON) {
 			return "ask", "escriptura: confirma (rename a diversos fitxers)"
@@ -1045,6 +1062,20 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 			return "", nil, err
 		}
 		return out, nil, nil
+	case "screenshot":
+		var sa tools.ScreenshotArgs
+		if err := json.Unmarshal([]byte(argsJSON), &sa); err != nil {
+			return "", nil, err
+		}
+		path, err := tools.Screenshot(ctx, sa)
+		if err != nil {
+			return "", nil, err
+		}
+		dataURL, err := tools.ReadImageDataURL(path)
+		if err != nil {
+			return "", nil, err
+		}
+		return "captura adjunta: " + path, []string{dataURL}, nil
 	case "read_image":
 		var ia struct {
 			Path string `json:"path"`
