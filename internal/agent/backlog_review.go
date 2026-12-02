@@ -59,7 +59,21 @@ func ReviewBacklogItem(ctx context.Context, client *llm.Client, cfg *config.Conf
 	if err != nil {
 		return it, err
 	}
-	return finishBacklogReview(ctx, client, cfg, st, it)
+	return finishBacklogReview(ctx, client, cfg, st, it, nil)
+}
+
+// ReviewBacklogItemChecked és la revisió per a qui ja ha corregut les
+// comprovacions (Drassana, que en tolera les fallades conegudes): no les
+// torna a córrer i dona al revisor les que se li passen, que han passat.
+func ReviewBacklogItemChecked(ctx context.Context, client *llm.Client, cfg *config.Config, root string, id int, checks []AutonomousCheck) (backlog.Item, error) {
+	st, it, err := beginBacklogReview(root, id)
+	if err != nil {
+		return it, err
+	}
+	if checks == nil {
+		checks = []AutonomousCheck{}
+	}
+	return finishBacklogReview(ctx, client, cfg, st, it, checks)
 }
 
 // StartBacklogReview deixa la revisió en marxa i torna de seguida: la
@@ -77,7 +91,7 @@ func StartBacklogReview(client *llm.Client, cfg *config.Config, root string, id 
 		}()
 		ctx, cancel := context.WithTimeout(context.Background(), backlogReviewTimeout)
 		defer cancel()
-		_, _ = finishBacklogReview(ctx, client, cfg, st, it)
+		_, _ = finishBacklogReview(ctx, client, cfg, st, it, nil)
 	}()
 	return it, nil
 }
@@ -101,15 +115,19 @@ func beginBacklogReview(root string, id int) (*backlog.Store, backlog.Item, erro
 	return st, it, err
 }
 
-func finishBacklogReview(ctx context.Context, client *llm.Client, cfg *config.Config, st *backlog.Store, it backlog.Item) (backlog.Item, error) {
+// given != nil vol dir que les comprovacions ja s'han fet i han passat.
+func finishBacklogReview(ctx context.Context, client *llm.Client, cfg *config.Config, st *backlog.Store, it backlog.Item, given []AutonomousCheck) (backlog.Item, error) {
 	id := it.ID
 	dir := it.Workdir
 	if fi, err := os.Stat(dir); dir == "" || err != nil || !fi.IsDir() {
 		dir = st.Root
 	}
 
-	checks := BacklogChecks(cfg, dir)
-	var results []AutonomousCheck
+	var checks []string
+	if given == nil {
+		checks = BacklogChecks(cfg, dir)
+	}
+	results := given
 	if len(checks) > 0 {
 		cctx, cancel := context.WithTimeout(ctx, verifyTimeout*time.Duration(len(checks)))
 		results = RunAutonomousChecks(cctx, dir, checks)
