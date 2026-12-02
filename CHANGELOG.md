@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.119.0 - 2026-12-02 - Captures i converses acabades a la barra
+
 - **L'agent mira el que canvia a la interfície.** Eina nova `screenshot`: captura una finestra (una app d'escriptori, Electron, un terminal amb un TUI), l'emulador Android (adb) o tota la pantalla, i l'adjunta perquè el model la vegi. Una finestra o l'emulador no pregunten; tota la pantalla sí. A Windows, Linux (X11/Wayland) i macOS (pantalla sencera).
 - **Porta visual.** Si un torn de codi toca fitxers d'interfície (CSS, HTML, pantalles, el TUI…) i no ha mirat mai el resultat, abans de tancar se li demana una vegada que en faci una captura i ho comprovi.
 - **Barra lateral: les converses que han acabat i no has obert duen un punt.** Quan una sessió acaba la feina mentre ets en una altra, la seva fila té un punt de color fins que l'obres (es recorda entre recàrregues). El «Treballant» de les files i de les pestanyes és ara una onada de tres punts, i amb «reduir moviment» queden quiets.
