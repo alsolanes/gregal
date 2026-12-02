@@ -1,6 +1,6 @@
 // Finestra nativa del Gregal. En local gestiona el backend automàticament;
 // GREGAL_URL continua permetent connectar-se a un servidor extern.
-const { app, BrowserWindow, Menu, Notification, dialog, globalShortcut, ipcMain, nativeTheme, safeStorage, screen, shell, session, webContents: electronWebContents } = require("electron");
+const { app, BrowserWindow, Menu, Notification, dialog, globalShortcut, ipcMain, nativeTheme, powerMonitor, safeStorage, screen, shell, session, webContents: electronWebContents } = require("electron");
 const { QUICK_NOTE_ACCELERATOR, showQuickNote, registerQuickNote } = require("./quick-note");
 
 // TITLEBAR_H ha de casar amb l'alçada de la fila de dalt de tot a
@@ -1031,10 +1031,21 @@ async function createWindow() {
 // La comprovació d'actualitzacions surt quan l'app (o error.html) ja és a
 // la pantalla: no competeix amb l'arrencada, i una versió nova pot ser
 // justament el que arregla un backend que no arrenca.
+// Després, mentre l'app és oberta (dies, a la safata), torna a mirar cada
+// hora, en despertar l'ordinador i quan tornes a la finestra: abans només
+// mirava en arrencar i una versió nova no sortia fins que reiniciaves.
+const UPDATE_EVERY_MS = 60 * 60 * 1000;
+const UPDATE_ON_FOCUS_MS = 10 * 60 * 1000;
 function startUpdateCheck() {
     if (updateCheckStarted || !updateController) return;
     updateCheckStarted = true;
     void updateController.check();
+    // Cada 15 min es mira si ja toca: un setInterval d'una hora s'atura amb
+    // l'ordinador adormit i podria trigar molt més.
+    const timer = setInterval(() => { void updateController.maybeCheck(UPDATE_EVERY_MS); }, 15 * 60 * 1000);
+    timer.unref?.();
+    try { powerMonitor.on("resume", () => { void updateController.maybeCheck(UPDATE_ON_FOCUS_MS); }); } catch (e) {}
+    app.on("browser-window-focus", () => { void updateController.maybeCheck(UPDATE_ON_FOCUS_MS); });
 }
 
 // Auto-update: si electron-updater hi és (builds de release), mira si hi

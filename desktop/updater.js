@@ -1,6 +1,6 @@
 const RELEASE_PAGE = 'https://github.com/alsolanes/gregal/releases';
 
-function createUpdater({ app, platform = process.platform, env = process.env, resourcesPath = process.resourcesPath, loadAutoUpdater, openExternal, stopBackend = async () => {} }) {
+function createUpdater({ app, platform = process.platform, env = process.env, resourcesPath = process.resourcesPath, loadAutoUpdater, openExternal, stopBackend = async () => {}, now = Date.now }) {
   const currentVersion = app.getVersion();
   let status = { state: 'idle', currentVersion, version: '', progress: null, mode: 'automatic', reason: '' };
   let autoUpdater = null;
@@ -8,6 +8,9 @@ function createUpdater({ app, platform = process.platform, env = process.env, re
   let downloadPromise = null;
   let installPromise = null;
   let installationRequested = false;
+  // Quan s'ha mirat per última vegada: les comprovacions en segon pla
+  // (maybeCheck) no tornen a preguntar a GitHub si fa poc que s'ha fet.
+  let lastCheckAt = 0;
   let pageOpener = openExternal;
   const listeners = new Set();
 
@@ -64,6 +67,7 @@ function createUpdater({ app, platform = process.platform, env = process.env, re
       if (installPromise || installationRequested) return { ...status };
       if (['available', 'downloading', 'ready', 'installing'].includes(status.state)) return { ...status };
       if (checkPromise) return checkPromise;
+      lastCheckAt = now();
       checkPromise = (async () => {
         publish({ state: 'checking', reason: '' });
         try { await autoUpdater.checkForUpdates(); }
@@ -71,6 +75,13 @@ function createUpdater({ app, platform = process.platform, env = process.env, re
         return { ...status };
       })().finally(() => { checkPromise = null; });
       return checkPromise;
+    },
+    // maybeCheck: la comprovació en segon pla. L'app es queda oberta dies
+    // (i a la safata), i mirar només en arrencar volia dir no veure mai una
+    // versió nova sense reiniciar-la.
+    async maybeCheck(minGapMs) {
+      if (now() - lastCheckAt < minGapMs) return { ...status };
+      return controller.check();
     },
     async download() {
       if (!autoUpdater || status.state !== 'available' || !status.version) return { ...status };
