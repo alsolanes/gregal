@@ -1496,8 +1496,10 @@ html body #side #navRail .rail-main > .nav-item .nav-icon, html body #side #side
 #main .approve.resolved .row { order:-1; margin:0; flex:none; font-weight:500; }
 #main .approve.resolved.is-remembered .row { color:var(--muted); }
 
-/* La línia viva, quan la resposta ja s'escriu sota el bloc, la segueix. */
-#main > .wg-live { margin:2px 0 0; }
+/* La línia viva, quan la resposta ja s'escriu sota el bloc, la segueix, a la
+   columna de la conversa: amb «margin:2px 0 0» ocupava tota l'amplada i
+   sortia arran de la barra lateral. */
+#main > .wg-live { width:min(var(--lectura),100%); margin:2px auto 0; }
 #main .step-chip .chip-txt { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 #main .step-chip .bet-chip { flex:none; margin-left:2px; line-height:1; }
 

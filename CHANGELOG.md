@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **La línia «Executa…» del torn, a la columna de la conversa.** Quan la resposta ja s'escrivia sota el bloc de feina, la línia viva ocupava tota l'amplada i sortia arran de la barra lateral, lluny del text i del quadre d'escriure.
+- **Una sessió que espera la teva resposta ho diu sempre.** El servidor indica a la llista de sessions quan n'hi ha una amb una pregunta o una aprovació pendent, i la barra lateral i les pestanyes en mostren «Necessita resposta» encara que hagis recarregat o l'hagis engegat des d'una altra finestra. Abans semblava que treballava i la pregunta caducava sense que la veiessis.
+
 ## v1.119.0 - 2026-12-02 - Captures i converses acabades a la barra
 
 - **L'agent mira el que canvia a la interfície.** Eina nova `screenshot`: captura una finestra (una app d'escriptori, Electron, un terminal amb un TUI), l'emulador Android (adb) o tota la pantalla, i l'adjunta perquè el model la vegi. Una finestra o l'emulador no pregunten; tota la pantalla sí. A Windows, Linux (X11/Wayland) i macOS (pantalla sencera).
