@@ -462,7 +462,19 @@ data class RunItem(
     val errorAmic: String get() = friendlyRunError(error)
 }
 
-data class ApproveReq(val key: String, val callId: String, val name: String, val args: String)
+/** Quan es pot oferir «sempre en aquest projecte» a una aprovació de Codi. Pura. */
+object ApproveLogic {
+    /** [autoApproveAllowed] null: servidor antic (sí). Una pregunta forçada (navegador, publicar) es pregunta sempre. */
+    fun canRemember(autoApproveAllowed: Boolean?, forced: Boolean): Boolean = !forced && autoApproveAllowed != false
+}
+
+data class ApproveReq(
+    val key: String, val callId: String, val name: String, val args: String,
+    /** Es pot recordar per al projecte: el servidor ho permet (auto_approve_allowed) i no és una pregunta forçada. */
+    val canRemember: Boolean = true,
+    /** Per què es pregunta (navegador: «acció irreversible»…), si el servidor ho diu. */
+    val reason: String = "",
+)
 
 data class CheckpointInfo(val seq: Int, val op: String, val path: String, val at: String)
 

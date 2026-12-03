@@ -95,3 +95,13 @@ class NotificationTargetTest {
         assertEquals("code:conv-c", NotificationNavigation.consume(shadowOf(posted.notification.contentIntent).savedIntent)?.target)
     }
 }
+
+/** «Sempre en aquest projecte» només quan el servidor el deixa recordar. */
+class ApproveLogicTest {
+    @Test fun `forcada o autonoma no es recorda`() {
+        assertTrue(ApproveLogic.canRemember(null, forced = false))
+        assertTrue(ApproveLogic.canRemember(true, forced = false))
+        assertFalse(ApproveLogic.canRemember(false, forced = false))
+        assertFalse(ApproveLogic.canRemember(true, forced = true))
+    }
+}

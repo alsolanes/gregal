@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/tools"
 )
 
@@ -98,6 +99,10 @@ type windAskReq struct {
 	// persona ha d'iniciar sessió des del visor.
 	Page string `json:"page,omitempty"`
 	Site string `json:"site,omitempty"`
+	// CanRemember: es pot permetre «sempre en aquest projecte» (una aprovació
+	// d'una eina dins d'un projecte, mai una porta dura com publicar per
+	// primer cop o obrir un túnel).
+	CanRemember bool `json:"canRemember,omitempty"`
 
 	// Contracte de decisió (docs/assistant-contract.ca.md).
 	ID             string      `json:"id"`
@@ -134,7 +139,15 @@ type windDecisionRec struct {
 	// Notice: l'avís (novetat «torn») que diu que el vent t'espera; s'esborra
 	// quan la decisió deixa d'estar pendent.
 	Notice string `json:"notice,omitempty"`
+	// RememberSig i Project: el que es desa si la persona respon «sempre en
+	// aquest projecte» (agent.Sig de la crida i la carpeta del torn).
+	RememberSig string `json:"rememberSig,omitempty"`
+	Project     string `json:"project,omitempty"`
 }
+
+// windAskNoRemember: aprovacions que es pregunten sempre, encara que
+// abans s'hagin permès (publicar per primer cop, obrir un túnel).
+var windAskNoRemember = map[string]bool{"publish_public": true, "public": true}
 
 func (r *windDecisionRec) public() windAskReq { return r.windAskReq }
 
@@ -224,6 +237,13 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 		if enc := windEncarrecOf(ctx); enc != nil {
 			rec.Resume.Encarrec = enc.id()
 		}
+	}
+	if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok && r.Type == "approve" &&
+		r.Name != "" && strings.TrimSpace(scope.workspace) != "" && !windAskNoRemember[r.Kind] &&
+		!windRuleHardGate(r.Name, args, scope.workspace) {
+		rec.RememberSig = agent.Sig(r.Name, args)
+		rec.Project = scope.workspace
+		rec.CanRemember = true
 	}
 	rec.Expires = now.Add(ttl).UnixMilli()
 	rec.ExpiresAt = now.Add(ttl).UTC().Format(time.RFC3339)
@@ -442,6 +462,8 @@ func (s *Server) handleWindsAnswer(w http.ResponseWriter, r *http.Request) {
 		// Secret: el valor del formulari segur. Va directe al magatzem
 		// xifrat; la decisió només guarda que s'ha donat.
 		Secret string `json:"secret"`
+		// Remember: «sempre en aquest projecte» (només si la decisió ho permet).
+		Remember bool `json:"remember"`
 	}
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
@@ -487,6 +509,11 @@ func (s *Server) handleWindsAnswer(w http.ResponseWriter, r *http.Request) {
 	case http.StatusInternalServerError:
 		http.Error(w, "could not save the decision", http.StatusInternalServerError)
 		return
+	}
+	if req.Remember && req.Approve && rec.CanRemember && rec.RememberSig != "" {
+		if d := s.permisosDelProjecte(rec.Project); d != nil {
+			d.Add(rec.RememberSig)
+		}
 	}
 	writeJSON(w, map[string]any{"ok": true, "state": rec.State, "id": rec.ID, "runId": rec.RunID})
 }

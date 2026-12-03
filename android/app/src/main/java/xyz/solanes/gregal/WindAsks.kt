@@ -53,6 +53,7 @@ internal fun askUi(lang: String, key: String): String {
     val en = lang == "en"
     return when (key) {
         "allow" -> if (en) "Allow" else "Permet"
+        "always" -> if (en) "Always in this project" else "Sempre en aquest projecte"
         "decline" -> if (en) "Decline" else "Rebutja"
         "other" -> if (en) "Something else…" else "Una altra cosa…"
         "send" -> if (en) "Send" else "Envia"
@@ -110,10 +111,10 @@ internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy
     fun faceOf(a: GregalApi.WindAsk) = if (own(a)) null else winds.firstOrNull { it.id == a.wind } ?: wind
     // Les targetes (menys les preguntes, com al web) són del color del vent que les demana, també a Feina i en un grup.
     fun colourOf(a: GregalApi.WindAsk) = (winds.firstOrNull { it.id == a.wind } ?: wind)?.let { Color(it.argb) } ?: accent
-    fun answer(a: GregalApi.WindAsk, ok: Boolean) {
+    fun answer(a: GregalApi.WindAsk, ok: Boolean, remember: Boolean = false) {
         answered.add(a to ok)
         if (own(a)) onOwnAnswer?.invoke(ok)
-        vm.answerWindAsk(a.key, approve = ok)
+        vm.answerWindAsk(a.key, approve = ok, remember = remember)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("wind-asks"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -127,7 +128,8 @@ internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy
                 onSave = { v -> vm.answerWindAsk(a.key, approve = true, secret = v) }, onDecline = { vm.answerWindAsk(a.key, approve = false) })
             else if (a.type == "question") QuestionCard(lang, a, accent) { ans -> vm.answerWindAsk(a.key, answer = ans) }
             else ApproveCard(lang, a, colourOf(a), faceOf(a),
-                onAllow = { answer(a, true) }, onDecline = { answer(a, false) })
+                onAllow = { answer(a, true) }, onDecline = { answer(a, false) },
+                onAlways = { answer(a, true, remember = true) })
         }
     }
 }
@@ -277,7 +279,8 @@ private fun AnsweredLine(lang: String, a: GregalApi.WindAsk, ok: Boolean, face: 
  * en què s'ha aturat.
  */
 @Composable
-private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face: Wind?, onAllow: () -> Unit, onDecline: () -> Unit) {
+private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face: Wind?, onAllow: () -> Unit, onDecline: () -> Unit,
+                        onAlways: () -> Unit = onAllow) {
     val plan = remember(a.key, lang) { approvePlan(lang, a.kind, a.what, a.name) }
     val preview = remember(a.key, lang) { askPreview(lang, a) }
     var showCmd by remember(a.key) { mutableStateOf(false) }
@@ -309,6 +312,11 @@ private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face:
                 AskButton(askUi(lang, "allow"), primary = true, accent = accent, modifier = Modifier.weight(1f).testTag("ask-allow"), onClick = onAllow)
                 AskButton(askUi(lang, "no"), primary = false, modifier = Modifier.weight(1f).testTag("ask-decline"), onClick = onDecline)
             }
+            // Una sola resposta per a la mateixa cosa en aquest projecte: el servidor
+            // la recorda (també després de reiniciar) i no torna a preguntar.
+            if (a.canRemember) Text(askUi(lang, "always"), color = accent, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onAlways)
+                    .padding(vertical = 10.dp).testTag("ask-always"), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         if (face != null) WindFace(size = 36, accent = Color(face.argb), style = face.faceStyle,
             modifier = Modifier.offset(x = 14.dp, y = (-16).dp).testTag("ask-face"))

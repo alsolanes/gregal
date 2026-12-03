@@ -593,6 +593,13 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 					decision, reason = "allow", "tunnel: closing or checking"
 				}
 			}
+			// «Sempre en aquest projecte»: ja ho vas permetre per a aquesta
+			// carpeta (també des de Codi). Mai per a les portes dures.
+			if decision == "ask" && interactive && !publicFirst && name != "tunnel" &&
+				!windRuleHardGate(name, argsJSON, scope.workspace) &&
+				s.permisRecordat(scope.workspace, agent.Sig(name, argsJSON)) {
+				return "allow", "remembered for this project"
+			}
 			// Una baixada del mateix servidor que la persona ja ha aprovat fa
 			// poc passa sense tornar a preguntar (windGrantTTL).
 			grantKey := windGrantKey(s.remindOwner(), kind, command)

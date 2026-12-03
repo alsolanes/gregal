@@ -46,12 +46,20 @@ class CodeNotificationRoutingTest {
     @Test fun `el permis contestat a l'escriptori desapareix del mobil`() {
         val vm = vm()
         vm.onSse(SseEvent("approve_request", """{"key":"k1","call_id":"c1","name":"bash","args":{"command":"npm test"},"conversation":"conv-1","auto_approve_allowed":true}"""))
-        assertNotNull(vm.approve.value)
+        val a = vm.approve.value
+        assertNotNull(a)
+        assertTrue(a!!.canRemember)
         assertTrue(vm.isCurrentCodeConversation("conv-1"))
         vm.onSse(SseEvent("approve_resolved", """{"key":"other","approved":true}"""))
         assertNotNull(vm.approve.value)
         vm.onSse(SseEvent("approve_resolved", """{"key":"k1","approved":true}"""))
         assertNull(vm.approve.value)
+    }
+
+    @Test fun `un permis forcat no ofereix recordar`() {
+        val vm = vm()
+        vm.onSse(SseEvent("approve_request", """{"key":"k2","call_id":"c2","name":"bash","args":{},"forced":true,"auto_approve_allowed":true}"""))
+        assertEquals(false, vm.approve.value?.canRemember)
     }
 
     @Test fun `en reconnectar nomes queden els permisos encara pendents`() {
