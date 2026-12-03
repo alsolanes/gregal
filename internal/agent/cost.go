@@ -11,8 +11,12 @@ import (
 )
 
 // Price és USD per milió de tokens (in = input, out = output).
+// CacheRead és el preu dels tokens d'entrada que el proveïdor serveix de la
+// seva cache de prompt (DeepSeek, Claude, OpenAI); 0 vol dir que no se sap i
+// aquests tokens es cobren a In, com abans.
 type Price struct {
-	In, Out float64
+	In, Out   float64
+	CacheRead float64
 }
 
 var (
@@ -38,7 +42,7 @@ func SetPrices(p map[string]Price) {
 func SetupPrices(cfg *config.Config) {
 	p := map[string]Price{}
 	for k, v := range cfg.Cost {
-		p[k] = Price{In: v.In, Out: v.Out}
+		p[k] = Price{In: v.In, Out: v.Out, CacheRead: v.CacheRead}
 	}
 	SetPrices(p)
 	catalog.Configure(CatalegActiu(cfg), "")
@@ -93,7 +97,7 @@ func preusDelCataleg(rols []rolPreu) {
 		costMu.Lock()
 		if _, ja := prices[clau]; !ja {
 			if _, jaModel := prices[strings.ToLower(r.model)]; !jaModel {
-				prices[clau] = Price{In: m.In, Out: m.Out}
+				prices[clau] = Price{In: m.In, Out: m.Out, CacheRead: m.CacheRead}
 			}
 		}
 		costMu.Unlock()
@@ -102,7 +106,10 @@ func preusDelCataleg(rols []rolPreu) {
 
 // CostUSD calcula el cost d'una sessió. ok=false si el model no té preu
 // (locals i desconeguts: no mostrar res abans que un número inventat).
-func CostUSD(provider, model string, up, down int) (usd float64, ok bool) {
+// cached és la part de up que el proveïdor ha servit de la cache (el
+// cached_tokens de l'usage, que ja compta dins de prompt_tokens): es cobra al
+// preu CacheRead si el model en té, si no a In. 0 si no se sap.
+func CostUSD(provider, model string, up, cached, down int) (usd float64, ok bool) {
 	costMu.RLock()
 	defer costMu.RUnlock()
 	pr, ok := prices[strings.ToLower(provider+"/"+model)]
@@ -112,7 +119,12 @@ func CostUSD(provider, model string, up, down int) (usd float64, ok bool) {
 	if !ok {
 		return 0, false
 	}
-	return float64(up)/1e6*pr.In + float64(down)/1e6*pr.Out, true
+	cached = min(max(cached, 0), max(up, 0))
+	lectura := pr.In
+	if pr.CacheRead > 0 {
+		lectura = pr.CacheRead
+	}
+	return float64(up-cached)/1e6*pr.In + float64(cached)/1e6*lectura + float64(down)/1e6*pr.Out, true
 }
 
 // FmtCost pinta $0.0042 / $0.023 / $1.20 (mai notació científica).
@@ -138,6 +150,6 @@ func HistCost(hist []llm.Message, provider, model string) (up, down int, usd flo
 			up += n
 		}
 	}
-	usd, ok = CostUSD(provider, model, up, down)
+	usd, ok = CostUSD(provider, model, up, 0, down)
 	return up, down, usd, ok
 }

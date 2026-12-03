@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **El TUI ja no s'embruta amb línies de registre.** Avisos interns com «notes: 1 injectades a …» sortien enmig de la pantalla i trencaven el quadre d'escriure. Ara, mentre el TUI és obert, van a `tui.log` a la carpeta de dades del perfil; els modes sense TUI (`-p`, servidor, Telegram) continuen escrivint-los a stderr.
+- **El cost descompta la cache del proveïdor.** Els tokens d'entrada que DeepSeek, Claude o OpenAI serveixen de la seva cache es cobren al preu de lectura de cache (el del catàleg, o `cache_read` a `cost:`), i no al preu d'entrada sencer. A `/stats`, al resum del torn, a `-p`, al taller web i al límit de cost autònom, una sessió llarga ja no surt diverses vegades més cara del que és. Si el model no té preu de cache, es cobra com abans.
+
 ## v1.121.0 - 2026-12-02 - Actualitzacions soles amb l'app oberta
 
 - **Escriptori: les actualitzacions es comproven soles mentre l'app és oberta.** Abans només es mirava en arrencar: si l'app quedava oberta (o a la safata) quan sortia una versió nova, no ho veies fins que la reiniciaves i havies de baixar l'instal·lador a mà. Ara torna a mirar cada hora, en despertar l'ordinador i quan tornes a la finestra (si fa més de 10 minuts), i la versió nova es baixa sola com sempre.

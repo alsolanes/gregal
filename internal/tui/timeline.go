@@ -446,7 +446,7 @@ func (m Model) runSummaryLine() string {
 		parts = append(parts, fmt.Sprintf("%d %s", failed, plural(failed, T("resum.error"), T("resum.errors"))))
 	}
 	r := m.roleRef()
-	if usd, ok := agent.CostUSD(r.Provider, r.Model, m.tokUp, m.tokDown); ok {
+	if usd, ok := agent.CostUSD(r.Provider, r.Model, m.tokUp, m.tokCached, m.tokDown); ok {
 		parts = append(parts, agent.FmtCost(usd))
 	}
 	return strings.Join(parts, " · ")

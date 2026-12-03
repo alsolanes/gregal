@@ -63,6 +63,9 @@ pla un cop al dia; la primera vegada espera com a molt 4 segons.
   finestra amb què s'han engegat.
 - **Cost.** Els rols amb un model sense preu a `cost:` prenen el del
   catàleg, així que el cost estimat surt sense haver de configurar preus.
+  Els tokens d'entrada que el proveïdor serveix de la seva cache es cobren al
+  preu de lectura de cache (`cache_read` a `cost:`, o el del catàleg); si no
+  n'hi ha, a `in`.
 - **Correspondència.** El proveïdor es busca per l'adreça base (per exemple,
   opencode zen → `opencode-go`). Si no en coincideix cap, el model es busca
   pel nom, amb la finestra més petita de les coincidències i sense preu.

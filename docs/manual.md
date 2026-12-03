@@ -61,7 +61,9 @@ for it.
   and a built-in table. `/stats` shows the source. Local servers always use
   what they were started with.
 - **Cost.** Roles whose model has no price under `cost:` take the catalog's,
-  so the estimated cost shows up without configuring prices.
+  so the estimated cost shows up without configuring prices. Prompt tokens
+  the provider serves from its cache are charged at the cache-read price
+  (`cache_read` under `cost:`, or the catalog's); without one, at `in`.
 - **Matching.** The provider is matched by its base URL (for example
   opencode zen → `opencode-go`). When no provider matches, the model is
   looked up by name, using the smallest window among the matches and no

@@ -73,7 +73,7 @@ func TopallAutonom(cfg *config.Config, e EstatAutonom) string {
 func (e EstatAutonom) cost() (float64, bool) {
 	if e.Usage != nil {
 		if u, _, amb := e.Usage.Total(); amb > 0 {
-			return CostUSD(e.Provider, e.Model, u.PromptTokens, u.CompletionTokens)
+			return CostUSD(e.Provider, e.Model, u.PromptTokens, u.PromptTokensDetails.CachedTokens, u.CompletionTokens)
 		}
 	}
 	return AutonomousCost(e.Hist, e.Provider, e.Model)

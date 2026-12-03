@@ -256,7 +256,7 @@ func (s *Server) noteUsage(generation uint64, meter *llm.UsageMeter, provider st
 	if with < calls {
 		a.TokensSource = "mixed"
 	}
-	if usd, ok := agent.CostUSD(provider, a.Model, u.PromptTokens, u.CompletionTokens); ok {
+	if usd, ok := agent.CostUSD(provider, a.Model, u.PromptTokens, u.PromptTokensDetails.CachedTokens, u.CompletionTokens); ok {
 		a.CostUSD = &usd
 	} else {
 		a.CostUSD = nil

@@ -382,7 +382,7 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				}
 			}
 		}
-		if usd, ok := CostUSD(r.Provider, r.Model, res.UpTokens, res.DownTokens); ok {
+		if usd, ok := CostUSD(r.Provider, r.Model, res.UpTokens, res.CachedTokens, res.DownTokens); ok {
 			res.CostUSD = &usd
 		}
 	}

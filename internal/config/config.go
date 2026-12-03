@@ -346,6 +346,9 @@ func (c *Config) AutonomousConfig() AutonomousCfg {
 type CostPrice struct {
 	In  float64 `yaml:"in"`
 	Out float64 `yaml:"out"`
+	// CacheRead és el preu de l'entrada servida de la cache del proveïdor
+	// (cache_read); sense, aquests tokens es cobren a in.
+	CacheRead float64 `yaml:"cache_read"`
 }
 
 // HooksCfg controla els hooks post-eina (estil PostToolUse).
