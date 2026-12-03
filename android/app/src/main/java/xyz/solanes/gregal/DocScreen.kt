@@ -8,6 +8,9 @@ import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.DisposableEffect
@@ -182,6 +185,7 @@ internal fun KindBadge(kind: String, size: Dp = 40.dp) {
 }
 
 /** «Crea»: el títol (opcional; sense, «Document sense títol», com a doc-home.js) i una targeta per tipus. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NewDocRow(vm: GregalViewModel, lang: String) {
     var title by remember { mutableStateOf("") }
@@ -189,11 +193,13 @@ private fun NewDocRow(vm: GregalViewModel, lang: String) {
         modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
     OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("doc-new-title"), singleLine = true,
         shape = RoundedCornerShape(14.dp), placeholder = { Text(tr(lang, "docs.newTitle")) })
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Tres per fila mentre hi caben; amb la lletra gran, dues i la tercera a sota.
+    FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for ((kind, key, tag) in listOf(Triple("doc", "docs.new", "doc-new"), Triple("sheet", "docs.newSheet", "doc-new-sheet"),
             Triple("deck", "docs.newDeck", "doc-new-deck"))) {
             Surface(onClick = { vm.newDoc(title, kind) }, shape = RoundedCornerShape(16.dp), color = SuperficieOpaca,
-                border = BorderStroke(1.dp, Line), modifier = Modifier.weight(1f).semantics { contentDescription = tr(lang, key) }.testTag(tag)) {
+                border = BorderStroke(1.dp, Line), modifier = Modifier.weight(1f).widthIn(min = 104.dp).semantics { contentDescription = tr(lang, key) }.testTag(tag)) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
                     KindBadge(kind, 36.dp)
                     Text(kindLabel(lang, kind), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1,

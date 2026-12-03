@@ -1,5 +1,9 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +30,7 @@ import androidx.compose.ui.unit.sp
  * investigar (només mirar) o implementar (amb aprovació pas a pas).
  * Els vents proposen des del seu xat; aquí es fa.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WorkScreen(vm: GregalViewModel, openDrawer: () -> Unit) {
     val lang by vm.idioma.collectAsState()
@@ -70,12 +74,12 @@ fun WorkScreen(vm: GregalViewModel, openDrawer: () -> Unit) {
                     ),
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FilledTonalButton(
                         onClick = { vm.startCompanyWork(workRequest, makeChanges = false); workRequest = "" },
                         enabled = workRequest.isNotBlank() && !sending,
                         shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier.weight(1f).height(48.dp),
+                        modifier = Modifier.weight(1f).widthIn(min = 150.dp).heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.Rounded.TravelExplore, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -86,7 +90,7 @@ fun WorkScreen(vm: GregalViewModel, openDrawer: () -> Unit) {
                         enabled = workRequest.isNotBlank() && !sending,
                         colors = ButtonDefaults.buttonColors(containerColor = Sea, contentColor = OnSea),
                         shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier.weight(1f).height(48.dp),
+                        modifier = Modifier.weight(1f).widthIn(min = 150.dp).heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.Rounded.Construction, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))

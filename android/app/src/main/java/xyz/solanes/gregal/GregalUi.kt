@@ -1,5 +1,7 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -96,9 +98,12 @@ fun GregalTopBar(
         },
         title = {
             Column {
-                Text(
-                    title, style = GregalType.title, color = Ink,
+                // Amb tres accions i la lletra gran, un títol llarg s'encongeix
+                // fins a 14 sp abans de tallar-se.
+                BasicText(
+                    title, style = GregalType.title.copy(color = Ink),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }.testTag(GregalTopBarTitle),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = GregalType.title.fontSize),
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(subtitle, style = GregalType.caption, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -110,7 +115,7 @@ fun GregalTopBar(
     )
 }
 
-/** Etiqueta de secció: majúscules petites i espaiades, amb acció opcional a la dreta. */
+/** Etiqueta de secció, en minúscula com l'escriptori, amb acció opcional a la dreta. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     Row(

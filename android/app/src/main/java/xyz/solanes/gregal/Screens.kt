@@ -575,14 +575,13 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         // Sense anell de llum mentre treballa: al mode Codi el senyal
                         // és la targeta de feina (la marca de Gregal i la línia
                         // animada); amb tots dos brillava el doble. El botó ja passa a aturar.
-                        // L'anell de l'accent en escriure, com el compositor de l'escriptori.
-                        .focusRing(composerFocused, Sea)
                         // Amb Vidre, sense ombra: es veuria a través de la pastilla translúcida.
                         .shadow(if (LocalPal.current.glass) 0.dp else if (composerFocused) 10.dp else 4.dp, GregalShape.xl),
                     shape = GregalShape.xl, color = PillDark,
                     border = BorderStroke(
                         1.dp,
-                        if (composerFocused) Sea.copy(alpha = 0.55f) else LineHi,
+                        // En escriure, la vora en l'accent: l'únic senyal, com l'escriptori.
+                        if (composerFocused) Sea else LineHi,
                     ),
                 ) {
                     Column(
@@ -752,7 +751,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             // l'únic pas que falta en un botó ple i centrat; abans era un enllaç
             // petit arraconat a l'esquerra.
             Column(
-                Modifier.fillMaxSize().padding(pad).openingHalo(Sea, Lila, centerY = .36f).imePadding()
+                Modifier.fillMaxSize().padding(pad).imePadding()
                     .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -1503,7 +1502,7 @@ internal fun CodeOpening(
     composer: @Composable (Modifier) -> Unit,
 ) {
     val mine = recents.filter { sameProject(it.workspace, project) }.take(5)
-    Box(modifier.openingHalo(Sea, Lila).testTag("chat-opening")) {
+    Box(modifier.testTag("chat-opening")) {
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             // Una mica per damunt del centre, com a l'escriptori (abans, pesos
             // 0,8 i 1,2); desplaçable perquè en horitzontal les recents no hi caben.
