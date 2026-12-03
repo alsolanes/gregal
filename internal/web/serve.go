@@ -257,6 +257,9 @@ func New(cfg *config.Config, cfgPath string) *Server {
 	// Enviar fitxers al xat: l'eina viu a les eines i el servidor web és qui sap
 	// on publicar-los (enllaç amb clau pròpia, sense sessió).
 	tools.PublicarFitxer = s.publicaFitxer
+	// La carpeta de projectes dels vents és feina seva: send_file en pot
+	// enviar sense preguntar (la resta de camins demanen permís).
+	tools.ArrelsEnviables = func() []string { return []string{projectesDir()} }
 	if js != nil {
 		var owners func(string) []string
 		if s.users.Actiu() {

@@ -304,7 +304,9 @@ func (s *Server) windRulesReview(ctx context.Context, name, argsJSON string) win
 
 // windRuleHardGate: el que una regla «Pot fer-ho sol» no salta mai.
 func windRuleHardGate(name, argsJSON, workspace string) bool {
-	if name == "publish" {
+	// Publicar i enviar un fitxer de fora del projecte fan enllaços públics:
+	// sempre amb el sí de la persona.
+	if name == "publish" || name == "send_file" {
 		return true
 	}
 	if name == "bash" || name == "bash_background" {

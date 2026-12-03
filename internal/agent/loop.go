@@ -43,7 +43,7 @@ func Specs() []llm.ToolSpec {
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"kind": map[string]any{"type": "string", "enum": []string{"html", "markdown", "url"}}, "content": str, "title": str,
 			}, "required": []string{"kind", "content"}}},
-		{Name: "send_file", Description: "Send a file from the disk to the user's chat as a download link (APK, ZIP, image, PDF...). Use the absolute path of an existing file. The link it returns must be copied verbatim into your reply, on its own line, as a markdown link with the file name.", Parameters: map[string]any{"type": "object", "properties": map[string]any{
+		{Name: "send_file", Description: "Send a file from the disk to the user's chat as a download link (APK, ZIP, image, PDF...). Use the absolute path of an existing file. Files in the project or the workspace's output folders are sent directly; any other path asks the user first, and secret files (SSH keys, config.yaml, .env, credentials, keystores) are always refused. The link is public and expires after 7 days. The link it returns must be copied verbatim into your reply, on its own line, as a markdown link with the file name.", Parameters: map[string]any{"type": "object", "properties": map[string]any{
 			"path": str,
 		}, "required": []string{"path"}}},
 		{Name: "dashboard_save", Description: "Save charts to a named dashboard INSIDE the Gregal app (its Plots & dashboard section), shared by web, desktop and Android. Use this when the user asks for a dashboard or saved charts in the app: no HTML needed. Each plot uses the data-only gregal-plot JSON shape {title, type: line|bar|scatter|area|horizontal-bar|pie|doughnut|radar, labels: [strings], series: [{label, values: [numbers]}]}; no executable options. Values must be finite and match labels; maximum 2000 labels and 20 series. Scatter labels are numeric x coordinates written as strings. Area has a zero baseline with signed values; horizontal-bar supports signed grouped series. Pie and doughnut require exactly one series with nonnegative values and at least one positive value. Radar requires 3–32 category labels and nonnegative values; all-zero series are allowed. Creates the dashboard if it does not exist; replace=true clears its previous charts first. Available through the Gregal web server, including desktop and Android clients, not the CLI.",
@@ -315,6 +315,9 @@ type Policy struct {
 	// ServerHome és la casa del servei: dins de /var/lib (crític) a Linux,
 	// però s'hi ha de poder escriure.
 	ServerHome string
+	// SendDirs són carpetes més d'on send_file envia sense preguntar (els
+	// documents i les imatges dels vents de la persona): sendfile_policy.go.
+	SendDirs []string
 }
 
 // DefaultPolicy retorna la política base (read allow, bash classify, write/edit ask).
@@ -500,6 +503,12 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 	if !tools.EsNativa(name) && !isMCP(name) && name != "remind" && name != "remind_list" && name != "remind_edit" && name != "routine_teach" && name != "routine" && name != "watch" && name != "calaix" && name != "image" {
 		return "deny", "eina desconeguda: " + name
 	}
+	// Un fitxer de secrets no es publica mai, tampoc amb una regla del config.
+	if name == "send_file" {
+		if why, ok := sendFileSecret(argsJSON); ok {
+			return "deny", why
+		}
+	}
 	if p != nil && name != "bash" && name != "bash_background" {
 		if d, why, ok := p.ruleDecision(name, argsJSON); ok {
 			return d, why
@@ -518,8 +527,11 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 		return "ask", "eina MCP: confirma"
 	}
 	switch name {
-	case "read", "grep", "glob", "symbols", "web_search", "web_images", "web_fetch", "delegate", "read_image", "gh_issue", "gh_pr", "office_read", "office_render", "send_file", "pdf_read", "todoread", "todowrite", "question", "skill", "preview", "knowledge_search", "dashboard_save", "backlog", "doc":
+	case "read", "grep", "glob", "symbols", "web_search", "web_images", "web_fetch", "delegate", "read_image", "gh_issue", "gh_pr", "office_read", "office_render", "pdf_read", "todoread", "todowrite", "question", "skill", "preview", "knowledge_search", "dashboard_save", "backlog", "doc":
 		return "allow", ""
+	case "send_file":
+		// Fa un enllaç públic: sol només des de les carpetes de la feina.
+		return p.sendFileDecision(argsJSON)
 	case "screenshot":
 		// Tota la pantalla hi posa el que hi hagi obert (correu, xats):
 		// es pregunta. Una finestra o l'emulador, no.
@@ -654,12 +666,24 @@ func (p *Policy) Decide(mode, name, argsJSON string) (string, string) {
 	argsJSON = tools.GitBashArgs(argsJSON)
 	d, reason := p.decide(mode, name, argsJSON)
 	if mode == ModeAutonomous && d == "ask" {
+		// Enviar un fitxer de fora fa un enllaç públic: si ningú no pot dir
+		// que sí, no es fa.
+		if name == "send_file" {
+			return "deny", "autonomous: " + reason + " (nobody can approve it here: copy the file into the project first)"
+		}
 		return "allow", reason
 	}
 	return d, reason
 }
 
 func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
+	// La porta dura de send_file va abans del camí autònom, que mira el
+	// config pel seu compte.
+	if name == "send_file" {
+		if why, ok := sendFileSecret(argsJSON); ok {
+			return "deny", why
+		}
+	}
 	// Els poders de servidor són per fer feina: en els modes de només
 	// lectura (xat, pla, objectiu, consulta) no amplien res.
 	if p != nil && p.ServerPowers && mode != ModeCode && mode != ModeDebug && mode != ModeAutonomous {
@@ -714,6 +738,12 @@ func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
 			return "deny", "inspect mode: does not modify files"
 		case "bash_background", "office_open":
 			return "deny", "inspect mode: does not start processes or programs"
+		case "send_file":
+			// Consulta no fa preguntes: un fitxer de fora no s'envia.
+			if d, reason := p.For(name, argsJSON); d != "allow" {
+				return "deny", "inspect mode: " + reason
+			}
+			return "allow", ""
 		case "browser":
 			if d, _ := p.For(name, argsJSON); d == "allow" || (d == "ask" && browserSafeRead(argsJSON)) {
 				return "allow", ""

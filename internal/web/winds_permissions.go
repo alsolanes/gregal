@@ -38,6 +38,13 @@ func (s *Server) windLoopScope() windTurnScope {
 		pol = &cp
 	}
 	pol = windProjectesAccess(pol, ws)
+	// Els documents i les imatges que fa el vent són seus: send_file els
+	// envia sense preguntar (agent/sendfile_policy.go).
+	{
+		cp := *pol
+		cp.SendDirs = append(append([]string{}, cp.SendDirs...), s.windDocsDir(), s.windImagesDir())
+		pol = &cp
+	}
 	// Poders de servidor (server_powers.go): només l'administrador.
 	if s.hasServerPowers() {
 		cp := *pol
