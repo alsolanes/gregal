@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Android: errors de connexió en paraules.** Si el servidor no respon, l'avís diu «No arribo al servidor» en lloc de l'excepció de xarxa, i un missatge de Codi que no ha sortit torna al camp perquè no l'hagis de tornar a escriure. Si el servidor ja no accepta la clau, la pantalla de connexió ho diu i s'obre a la pestanya «Clau», sense la benvinguda de primer cop. Una conversa buida surt com a «Conversa sense títol» i sense la data «01-01 00:00».
+
 ## v1.123.0 - 2026-12-03 - Escriptori i Android més nets
 
 - **Escriptori: més net i més tranquil de llegir.** Una sola escala de lletra (el text a 15 px), els dos radis d'Android (8 i 16), una columna de lectura de 760 px i res en majúscules forçades. La teva bombolla, la portada i les targetes d'Avui són planes, sense degradats, lluïssors ni barres d'accent; les ombres només queden als elements que suren.

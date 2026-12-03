@@ -35,6 +35,14 @@ data class OutboxItem(val wind: String, val text: String, val ts: Long)
 data class MirroredReminder(val id: String, val wind: String, val name: String, val at: Long, val text: String)
 
 /** El servidor no s'ha pogut ni tocar: res no ha arribat a l'altra banda. */
+/** El text d'una excepció de xarxa d'OkHttp/Java, que no s'ha d'ensenyar tal qual. */
+fun rawNetworkError(text: String): Boolean = RAW_NET.containsMatchIn(text)
+
+private val RAW_NET = Regex(
+    "failed to connect to /|Unable to resolve host|Connection refused|ECONNREFUSED|SocketTimeoutException|timeout$|Software caused connection abort|Connection reset",
+    RegexOption.IGNORE_CASE,
+)
+
 fun isUnreachable(e: Throwable?): Boolean {
     var c = e
     var depth = 0

@@ -1445,7 +1445,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (c.local || !_connected.value || c.token != token || baseUrlOf(c.host, c.port) != base) return
         prefsStore?.save(c.host, c.port, "", c.user)
         disconnect()
-        _signInReason.value = appText("app.server.sessionExpired")
+        _signInReason.value = appText(if (c.user.isBlank()) "app.server.keyRejected" else "app.server.sessionExpired")
     }
 
     // --- Mòbil o servidor, d'un toc ---
@@ -1696,7 +1696,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun appText(key: String, vararg args: Any?): String = tr(_idioma.value, key, *args)
 
-    fun notify(t: String) { _notice.value = t }
+    /** Un avís per a la persona: si porta l'excepció crua d'un servidor que no
+     *  respon («failed to connect to /10.0.2.2 (port …) after 15000ms»), en
+     *  paraules. Unes 60 crides hi passen `e.message`. */
+    fun notify(t: String) { _notice.value = if (rawNetworkError(t)) appText("app.status.unreachable") else t }
     fun clearNotice() { _notice.value = "" }
 
     /**
@@ -1815,9 +1818,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     _connected.value = false
                     // La sessió desada ja no val (compte esborrat, contrasenya canviada):
                     // cap a entrar, amb el motiu a la vista i sense el token mort.
-                    if ((e.message ?: "").contains("401") && !_conn.value.local && _conn.value.user.isNotBlank()) {
+                    // Amb una clau (sense usuari) també: abans sortia un avís que la
+                    // benvinguda de primer cop tapava, i no sabies per què.
+                    if ((e.message ?: "").contains("401") && !_conn.value.local) {
                         prefsStore?.save(_conn.value.host, _conn.value.port, "", _conn.value.user)
-                        _signInReason.value = appText("app.server.sessionExpired")
+                        _signInReason.value = appText(if (_conn.value.user.isBlank()) "app.server.keyRejected" else "app.server.sessionExpired")
                         go(Screen.Pairing)
                         return@launch
                     }
@@ -2237,7 +2242,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     // no la facis perdre ni hi afegeixis un error tècnic.
                     queueAfterBusy(t, alreadyShown = true)
                 } else if (!turnErrorShown) {
-                    push(ChatMsg("assistant", requestMessage(e), "error"))
+                    // Sense connexió el missatge no ha arribat: torna al camp, i no
+                    // l'has de tornar a escriure (si no hi has escrit res més).
+                    val kept = requestMessage(e) == appText("app.status.requestConnection") && _draft.value.isBlank()
+                    if (kept) saveDraft(t)
+                    push(ChatMsg("assistant", if (kept) appText("app.status.requestConnectionKept") else requestMessage(e), "error"))
                 }
             }
             endTurn(failed)

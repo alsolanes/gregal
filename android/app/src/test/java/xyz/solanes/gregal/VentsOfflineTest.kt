@@ -158,4 +158,13 @@ class VentsOfflineTest {
         assertTrue(turnFailureText("en", "HTTP 429 rate limit").contains("limiting"))
         assertEquals("", turnFailureText("ca", "context deadline exceeded"))
     }
+
+    @Test fun lExcepcioDeXarxaCruaNoEsMostraTalQual() {
+        assertTrue(rawNetworkError("Error: failed to connect to /10.0.2.2 (port 18097) from /10.0.2.16 (port 56522) after 15000ms"))
+        assertTrue(rawNetworkError("Unable to resolve host \"gregal.example\": No address associated with hostname"))
+        assertTrue(rawNetworkError("java.net.ConnectException: Connection refused"))
+        assertTrue(rawNetworkError("Error: timeout"))
+        assertFalse(rawNetworkError("No s'ha pogut desar el vent: el nom ja existeix"))
+        assertFalse(rawNetworkError("HTTP 404: not found"))
+    }
 }

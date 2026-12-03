@@ -175,7 +175,9 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
     // i contrasenya, per als servidors amb comptes.
     // Els servidors amb comptes (el cas de casa) són el camí normal; la clau,
     // si és el que ja havies fet servir.
-    var ambUsuari by remember { mutableStateOf(!(prefs.token.isNotBlank() && prefs.usuari.isBlank())) }
+    // Un servidor conegut sense usuari és un de clau (la clau rebutjada ja no
+    // hi és): torna a la pestanya «Clau», no a «Entra».
+    var ambUsuari by remember { mutableStateOf(prefs.usuari.isNotBlank() || (prefs.token.isBlank() && prefs.host.isBlank())) }
     var registre by remember { mutableStateOf(false) }
     var invitacio by remember { mutableStateOf("") }
     val notice by vm.notice.collectAsState()
@@ -189,8 +191,11 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
     // Els vents de feltre donen la benvinguda (FolkWelcome) a pantalla completa
     // cada cop que s'obre la configuració, llevat que ja s'hagi vist en aquesta
     // obertura; després, el formulari, on ells mateixos demanen cada dada.
+    // Si tornes perquè la sessió o la clau han caducat, directe al formulari amb
+    // el motiu: la benvinguda de primer cop el tapava. El motiu arriba després
+    // (la pantalla ja és a dalt mentre connecta), per això es mira cada cop.
     var welcomed by rememberSaveable { mutableStateOf(!intro) }
-    if (!welcomed) {
+    if (!welcomed && reason.isBlank()) {
         FolkWelcome(lang) { welcomed = true }
         return
     }
@@ -1625,12 +1630,14 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 Spacer(Modifier.width(12.dp))
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(look.title, fontWeight = if (s.current) FontWeight.SemiBold else FontWeight.Normal, fontSize = GregalSize.body, color = if (s.current) Ink else Tinta,
+                                Text(look.title.ifBlank { tr(lang, "app.sess.untitled") }, fontWeight = if (s.current) FontWeight.SemiBold else FontWeight.Normal, fontSize = GregalSize.body, color = if (s.current) Ink else Tinta,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val count = if (s.msgs == 1) tr(lang, "app.sess.oneMessage")
                                     else tr(lang, "app.sess.messages", s.msgs)
                                 val kind = tr(lang, when (look.kind) { ConvKind.WIND -> "app.sess.kindWind"; ConvKind.GROUP -> "app.sess.kindGroup"; ConvKind.AGENT -> "app.sess.kindAgent" })
-                                Text("$kind · $count · ${ago(s.moment, lang = lang)}" +
+                                // «01-01 00:00» és la data buida del servidor (cap missatge).
+                                val whenText = if (s.moment.startsWith("01-01 00:00")) "" else " · " + ago(s.moment, lang = lang)
+                                Text("$kind · $count$whenText" +
                                     if (s.current) " · ${tr(lang, "app.sess.current")}" else "",
                                     fontSize = GregalSize.caption, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
