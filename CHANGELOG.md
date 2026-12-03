@@ -28,6 +28,7 @@
 
 - **Android: tocar un avís obre la conversa que toca.** Un torn de Codi acabat al servidor, o que espera el teu permís o la teva resposta, obre aquella conversa (també amb l'app tancada); abans arribava com a novetat del vent Gregal i obria el seu xat buit. El permís que demana un altre vent (Xaloc…) porta el seu nom i obre el seu xat, i la resposta d'un permís aparcat torna al xat del vent i no a una rotllana inexistent.
 - **Un permís contestat no torna a sortir.** Quan respons una aprovació o una pregunta (al mòbil, a l'escriptori o en una altra pestanya), els altres clients tanquen el diàleg i treuen l'avís «Gregal t'espera». Abans el mòbil, en reconnectar, tornava a mostrar una aprovació ja contestada i en respondre-la deia «caducada».
+- **Android: els fitxers que envia l'agent es baixen a l'app.** Un enllaç de `send_file` (`/f/…`) o un fitxer d'una web publicada (`/share/…`) ja no s'obre al navegador sense la clau: es baixa en streaming amb el progrés, i un APK obre l'instal·lador (si cal, primer el permís d'instal·lar apps, i en tornar s'instal·la sol). La resta de fitxers s'obren amb l'app del telèfon.
 
 ## v1.122.0 - 2026-12-03 - Actualització automàtica de l'escriptori arreglada
 
