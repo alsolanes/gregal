@@ -68,7 +68,7 @@ button.vw-model:hover,button.vw-model:focus-visible { color:var(--ink); backgrou
 .vw-model-head { margin:0; font-size:var(--t2); color:var(--muted); }
 .vw-model-filter { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:8px; color:var(--text); font:inherit; font-size:var(--t2); padding:7px 10px; }
 .vw-model-list { overflow:auto; min-height:0; display:flex; flex-direction:column; }
-.vw-model-prov { margin:8px 4px 4px; font-size:var(--t1); letter-spacing:.06em; text-transform:uppercase; color:var(--faint); }
+.vw-model-prov { margin:8px 4px 4px; font-size:var(--t1); color:var(--faint); }
 .vw-model-row { display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; background:transparent; border:0; border-radius:8px; color:var(--text); font:inherit; font-size:var(--t2); padding:7px 9px; cursor:pointer; }
 .vw-model-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vw-model-row small { flex:none; font-size:var(--t1); color:var(--faint); }
@@ -108,7 +108,7 @@ button.vw-button:hover { border-color:var(--accent); background:var(--surface-hi
 :is(button,a).vw-primary:disabled { opacity:.5; cursor:default; }
 .vw-subtitle { color:var(--muted); font-size:var(--t2); font-weight:500; margin:26px 0 12px; }
 .vw-recent { text-align:left; border:0; border-bottom:1px solid var(--line); padding:15px 2px; color:var(--text); background:transparent; font-size:var(--t2)!important; width:100%; }
-.vw-tabs { display:flex; gap:2px; width:max-content; max-width:100%; margin:20px 0 24px; padding:3px; border-radius:var(--r-md,12px); background:var(--hover); overflow-x:auto; scrollbar-width:none; }
+.vw-tabs { display:flex; gap:2px; width:max-content; max-width:100%; margin:20px 0 24px; padding:3px; border-radius:var(--r-lg); background:var(--hover); overflow-x:auto; scrollbar-width:none; }
 .vw-tabs button { min-height:30px; background:transparent; border:0; border-radius:7px; color:var(--muted); padding:0 14px; font-size:var(--t2)!important; font-weight:500; line-height:1.3; white-space:nowrap; }
 .vw-tabs button:hover { background:transparent; color:var(--ink); }
 .vw-tabs button[data-selected="true"] { background:var(--surface); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.18), 0 0 0 1px var(--line-hi); }
@@ -134,7 +134,7 @@ p.vw-empty { max-width:560px; margin-inline:auto; line-height:1.6; }
 .vw-thread-empty p { color:var(--muted); margin:6px 0 0; }
 .vw-error,.vw-describe-error { color:var(--red); font-size:var(--t2); overflow-wrap:anywhere; }
 /* Diàlegs: la finestra de les modals de Codi (#prefsModal): radi, capçalera, botó de tancar i teló. */
-.vw-dialog { margin:auto; border:1px solid var(--line-hi); background:var(--surface); color:var(--text); padding:20px; border-radius:var(--r-md,12px); width:min(600px,calc(100vw - 32px)); max-height:85dvh; overflow:auto; box-shadow:var(--lift), 0 30px 80px -24px var(--ombra); font-size:var(--t2); }
+.vw-dialog { margin:auto; border:1px solid var(--line-hi); background:var(--surface); color:var(--text); padding:20px; border-radius:var(--r-lg); width:min(600px,calc(100vw - 32px)); max-height:85dvh; overflow:auto; box-shadow:var(--lift), 0 30px 80px -24px var(--ombra); font-size:var(--t2); }
 .vw-dialog::backdrop { background:color-mix(in srgb, var(--bg) 55%, rgba(0,0,0,.5)); backdrop-filter:blur(2px); }
 .vw-dialog > header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:-8px -6px 12px 0; }
 .vw-dialog h2 { font-weight:590; font-size:var(--t4); line-height:1.3; font-family:inherit; letter-spacing:0; color:var(--ink); margin:0; overflow-wrap:anywhere; }
@@ -194,7 +194,7 @@ p.vw-empty { max-width:560px; margin-inline:auto; line-height:1.6; }
 
 .vw-shared-pick > .vw-muted { grid-column:1/-1; margin:0; }
 
-label.vw-pick-card { display:flex; align-items:center; gap:10px; padding:8px 12px 8px 10px; border:1px solid var(--line); border-radius:var(--r-md,12px); background:var(--bg); color:var(--text); font-size:var(--t3); cursor:pointer; transition:border-color .15s, background-color .15s; }
+label.vw-pick-card { display:flex; align-items:center; gap:10px; padding:8px 12px 8px 10px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--bg); color:var(--text); font-size:var(--t3); cursor:pointer; transition:border-color .15s, background-color .15s; }
 
 label.vw-pick-card:hover { border-color:var(--line-hi); }
 
@@ -273,7 +273,7 @@ label.vw-pick-card > span:last-child { min-width:0; overflow:hidden; text-overfl
  .vw-member { gap:10px; } .vw-member > .winds-face { width:48px; height:48px; } .vw-member button { padding:7px 9px; }
  .vw-member h2 { font-size:var(--t3); }
  .vw-mobile-nav { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); flex:none; gap:2px; border-top:1px solid var(--line); background:var(--panel); padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px)); }
- .vw-mobile-nav button { display:flex; flex-direction:column; align-items:center; gap:3px; min-height:48px; min-width:0; border:0; background:transparent; color:var(--muted); font-size:var(--t1)!important; line-height:1.2; padding:6px 2px; border-radius:var(--r-md,12px); }
+ .vw-mobile-nav button { display:flex; flex-direction:column; align-items:center; gap:3px; min-height:48px; min-width:0; border:0; background:transparent; color:var(--muted); font-size:var(--t1)!important; line-height:1.2; padding:6px 2px; border-radius:var(--r-lg); }
  .vw-mobile-nav button > span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
  .vw-mobile-nav .vw-nav-svg { width:20px; height:20px; }
  .vw-mobile-nav button[data-selected="true"] { color:var(--ink); background:var(--accent-soft); }
@@ -352,7 +352,7 @@ button.vw-choice { white-space:normal; text-align:left; }
 .vw-today { margin:48px 0 26px; }
 .vw-today:empty { display:none; }
 .vw-today-head { display:flex; align-items:baseline; justify-content:space-between; margin:0 2px 12px; }
-.vw-today-head h2 { margin:0; font-size:var(--t2); font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); }
+.vw-today-head h2 { margin:0; font-size:var(--t2); font-weight:600; color:var(--faint); }
 .vw-today-more { display:inline-flex; align-items:center; gap:5px; border:0; border-radius:var(--r-sm,8px); padding:4px 6px; background:transparent; color:var(--muted); font-size:var(--t2)!important; }
 .vw-today-more .vw-ic { width:14px; height:14px; }
 .vw-today-more:hover { color:var(--ink); }
@@ -417,7 +417,7 @@ button.vw-settings-row:hover { background:var(--hover); }
 /* ---- Preguntes, aprovacions i respostes ràpides dels vents ---- */
 .vw-asks { display:flex; flex-direction:column; gap:10px; margin:0 0 10px; }
 .vw-asks:empty { display:none; }
-.vw-ask { display:flex; flex-direction:column; gap:9px; padding:14px 16px; border:1px solid var(--line-hi); border-radius:var(--r-md,12px); background:var(--surface); box-shadow:var(--lift); }
+.vw-ask { display:flex; flex-direction:column; gap:9px; padding:14px 16px; border:1px solid var(--line-hi); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--lift); }
 .vw-ask > strong { color:var(--ink); font-size:var(--t3); font-weight:600; }
 .vw-ask-wait { color:var(--muted); font-size:var(--t1); margin-top:-6px; }
 .vw-ask code { display:block; white-space:pre-wrap; word-break:break-all; font-size:var(--t2); padding:9px 11px; border-radius:8px; background:var(--bg); color:var(--ink); max-height:6.5em; overflow:auto; }
@@ -426,7 +426,7 @@ button.vw-settings-row:hover { background:var(--hover); }
 .vw-ask-actions button:hover { border-color:var(--accent); background:var(--surface-hi); color:var(--ink); }
 .vw-ask-actions .vw-ask-allow { background:var(--accent); border-color:transparent; color:var(--on-accent, var(--bg)); font-weight:600; }
 .vw-ask-actions .vw-ask-allow:hover { background:var(--accent-hi); border-color:transparent; color:var(--on-accent, var(--bg)); }
-.vw-ask-option { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; padding:10px 12px; border-radius:var(--r-md,12px); border:1px solid var(--line); background:var(--bg); color:var(--ink); font-weight:500; }
+.vw-ask-option { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; padding:10px 12px; border-radius:var(--r-lg); border:1px solid var(--line); background:var(--bg); color:var(--ink); font-weight:500; }
 .vw-ask-option:hover { border-color:var(--line-hi); background:var(--surface-hi); }
 .vw-ask-option small { color:var(--muted); font-weight:400; font-size:var(--t2); }
 .vw-ask-free { padding:9px 12px; border-radius:8px; border:1px solid var(--line-hi); background:var(--bg); color:var(--ink); font:inherit; }
@@ -549,7 +549,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .collective-form { gap:8px; padding:24px 24px 20px; }
 .collective-form h2 { font-size:var(--t5); font-weight:650; line-height:1.3; letter-spacing:-.01em; color:var(--ink); }
 .collective-help { margin:0 0 8px; opacity:1; color:var(--muted); font-size:var(--t2); line-height:1.5; }
-.collective-opt { align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-md,12px); background:var(--bg); transition:border-color .15s, background-color .15s; }
+.collective-opt { align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--bg); transition:border-color .15s, background-color .15s; }
 .collective-opt:hover { background:var(--bg); border-color:var(--line-hi); }
 .collective-opt:has(input:checked) { border-color:color-mix(in srgb, var(--accent) 65%, var(--line)); background:var(--accent-soft); }
 .collective-opt:has(input:focus-visible) { box-shadow:var(--ring); }
@@ -600,7 +600,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-handoff-task > .vw-handoff { display:flex; align-items:center; gap:8px; margin:0; }
 .vw-handoff-task .winds-face { width:20px; height:20px; flex:none; }
 /* «La Marinada en sap més de compres»: la tria és teva. */
-.vw-suggest { display:flex; align-items:center; gap:10px; margin:6px 0 4px 51px; padding:8px 8px 8px 10px; max-width:560px; border:1px solid var(--line); border-radius:var(--r-md,12px); background:var(--surface); animation:vw-suggest-in .25s ease-out; }
+.vw-suggest { display:flex; align-items:center; gap:10px; margin:6px 0 4px 51px; padding:8px 8px 8px 10px; max-width:560px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--surface); animation:vw-suggest-in .25s ease-out; }
 .vw-suggest > .winds-face { width:28px; height:28px; flex:none; }
 .vw-suggest > span { flex:1; min-width:0; color:var(--muted); font-size:var(--t2); }
 .vw-suggest > span strong { color:var(--ink); font-weight:600; }
@@ -622,10 +622,10 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-avui-title { display:flex; align-items:baseline; gap:10px; min-width:0; }
 .vw-avui-title h2 { margin:0; color:var(--ink); font-size:var(--t5); font-weight:650; letter-spacing:-.01em; }
 .vw-avui-date { color:var(--muted); font-size:var(--t2); text-transform:none; }
-.vw-avui-date::first-letter { text-transform:uppercase; }
+.vw-avui-date::first-letter { }
 .vw-avui-held { margin:-4px 2px 14px; color:var(--muted); font-size:var(--t2); }
 .vw-avui-group { margin:0 0 18px; }
-.vw-avui-group > h3 { margin:0 2px 8px; color:var(--faint); font-size:var(--t1); font-weight:650; letter-spacing:.11em; text-transform:uppercase; }
+.vw-avui-group > h3 { margin:0 2px 8px; color:var(--faint); font-size:var(--t1); font-weight:650; }
 .vw-avui-group[data-section="now"] > h3 { color:var(--accent-hi); }
 .vw-avui-card { display:grid; grid-template-columns:34px minmax(0,1fr); gap:12px; align-items:start; margin:0 0 8px; padding:14px 14px 10px 14px; border:1px solid var(--line); border-radius:16px; background:var(--surface); transition:border-color .15s, transform .25s ease, opacity .25s ease, max-height .25s ease; animation:vw-avui-in .35s ease-out both; animation-delay:calc(var(--i, 0) * 45ms); max-height:900px; overflow:hidden; }
 .vw-avui-card:hover { border-color:var(--line-hi); }
@@ -678,7 +678,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 /* El temps i el partit ja porten el seu dibuix: la lluïssor sobra. */
 .vw-glance-wx::before, .vw-glance-follow[data-kind="team"]::before { display:none; }
 .vw-glance-card > * { position:relative; }
-.vw-glance-kicker { margin:0; color:var(--faint); font-size:var(--t1); font-weight:650; letter-spacing:.11em; text-transform:uppercase; }
+.vw-glance-kicker { margin:0; color:var(--faint); font-size:var(--t1); font-weight:650; }
 /* El temps: el color del cel tenyeix la targeta. */
 .vw-glance-wx { --gl-tint:var(--gl-sun); background:linear-gradient(155deg, color-mix(in srgb, var(--gl-tint) 20%, var(--surface)), var(--surface) 72%); }
 .vw-glance-wx:is([data-kind="cloudy"],[data-kind="fog"]) { --gl-tint:var(--gl-cloud-mid); }
@@ -738,7 +738,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-glance-remove:hover { background:var(--hover); color:var(--ink); }
 .vw-glance-title { color:var(--ink); font-size:var(--t4); font-weight:680; line-height:1.25; letter-spacing:-.01em; }
 .vw-glance-when { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin:0; color:var(--text); font-size:var(--t2); }
-.vw-glance-when::first-letter { text-transform:uppercase; }
+.vw-glance-when::first-letter { }
 .vw-glance-count { display:inline-block; padding:2px 9px; border-radius:999px; background:color-mix(in srgb, var(--gl-tint) 20%, transparent); color:var(--ink); font-size:var(--t1); font-weight:650; font-variant-numeric:tabular-nums; }
 .vw-glance-detail { margin:0; color:var(--muted); font-size:var(--t2); }
 .vw-glance-pending { margin:2px 0 0; color:var(--muted); font-size:var(--t2); line-height:1.45; }
@@ -824,7 +824,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 /* Amb la safata plena, la portada no necessita suggeriments: el que toca ja hi és. */
 
 /* ---- L'ofici al perfil: nivell, fonts i vigilàncies ---- */
-.vw-trade { margin:4px 0 16px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--r-md,12px); background:var(--bg); }
+.vw-trade { margin:4px 0 16px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--bg); }
 .vw-trade-head { display:flex; align-items:center; gap:10px; }
 .vw-trade-head > strong { color:var(--ink); font-size:var(--t3); font-weight:650; }
 .vw-trade-level { color:var(--accent-hi); font-size:var(--t2); font-weight:600; }
@@ -833,7 +833,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-trade-sources { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 6px; }
 .vw-trade-sources > span:first-child { color:var(--faint); font-size:var(--t2); margin-right:2px; }
 .vw-trade-source { padding:2px 9px; border:1px solid var(--line); border-radius:999px; color:var(--text); font-size:var(--t2); }
-.vw-trade > h3 { margin:14px 0 6px; color:var(--faint); font-size:var(--t1); font-weight:650; letter-spacing:.11em; text-transform:uppercase; }
+.vw-trade > h3 { margin:14px 0 6px; color:var(--faint); font-size:var(--t1); font-weight:650; }
 .vw-trade-watch { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
 .vw-trade-watch > span { flex:1; min-width:0; color:var(--ink); font-size:var(--t2); }
 .vw-trade-watch > small { color:var(--faint); font-size:var(--t2); white-space:nowrap; }
@@ -854,13 +854,13 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-shelf-head h3 { margin:0; color:var(--ink); font-size:var(--t3); font-weight:650; }
 .vw-shelf-head small { color:var(--faint); font-size:var(--t2); }
 .vw-shelf-head .vw-avui-chip { margin-left:auto; }
-.vw-shelf-empty { margin:0; padding:12px 14px; border:1px dashed var(--line-hi); border-radius:var(--r-md,12px); color:var(--muted); font-size:var(--t2); }
-.vw-shelf-month { margin:12px 2px 6px; color:var(--faint); font-size:var(--t1); font-weight:650; letter-spacing:.11em; text-transform:uppercase; }
+.vw-shelf-empty { margin:0; padding:12px 14px; border:1px dashed var(--line-hi); border-radius:var(--r-lg); color:var(--muted); font-size:var(--t2); }
+.vw-shelf-month { margin:12px 2px 6px; color:var(--faint); font-size:var(--t1); font-weight:650; }
 .vw-release { display:flex; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--line); }
 .vw-release.is-past { opacity:.5; }
 .vw-release-day { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:12px; background:var(--accent-soft); color:var(--ink); line-height:1; }
 .vw-release-day b { font-size:var(--t4); font-weight:700; }
-.vw-release-day small { font-size:var(--t1); color:var(--muted); text-transform:uppercase; }
+.vw-release-day small { font-size:var(--t1); color:var(--muted); }
 .vw-release-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
 .vw-release-copy strong { color:var(--ink); font-size:var(--t3); font-weight:600; }
 .vw-release-copy small { color:var(--muted); font-size:var(--t2); }
@@ -868,14 +868,14 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-row-x { width:26px!important; height:26px!important; color:var(--faint)!important; opacity:.6; }
 .vw-row-x:hover { opacity:1; color:var(--ink)!important; }
 .vw-row-x .vw-ic { width:13px; height:13px; }
-.vw-recipe { margin:0 0 8px; border:1px solid var(--line); border-radius:var(--r-md,12px); background:var(--bg); }
+.vw-recipe { margin:0 0 8px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--bg); }
 .vw-recipe > summary { display:flex; align-items:baseline; gap:10px; padding:11px 14px; cursor:pointer; list-style:none; }
 .vw-recipe > summary::-webkit-details-marker { display:none; }
 .vw-recipe > summary strong { color:var(--ink); font-size:var(--t3); font-weight:600; }
 .vw-recipe > summary small { color:var(--muted); font-size:var(--t2); }
 .vw-recipe[open] > summary { border-bottom:1px solid var(--line); }
 .vw-recipe-body { position:relative; padding:4px 16px 12px; color:var(--text); font-size:var(--t2); line-height:1.6; }
-.vw-recipe-body h4 { margin:12px 0 4px; color:var(--faint); font-size:var(--t1); font-weight:650; letter-spacing:.11em; text-transform:uppercase; }
+.vw-recipe-body h4 { margin:12px 0 4px; color:var(--faint); font-size:var(--t1); font-weight:650; }
 .vw-recipe-body ul, .vw-recipe-body ol { margin:0; padding-left:20px; }
 .vw-recipe-tip { margin:10px 0 0; padding:8px 12px; border-left:3px solid var(--accent); background:var(--accent-soft); border-radius:0 8px 8px 0; }
 .vw-recipe-body > .vw-row-x { position:absolute; top:6px; right:8px; }
@@ -885,7 +885,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-shelf-chips { display:flex; flex-wrap:wrap; gap:6px; }
 .vw-shelf-chips .vw-trade-source { display:inline-flex; align-items:center; gap:2px; padding-right:2px; }
 .vw-shelf-table { margin:0; }
-.vw-newcomers { display:flex; align-items:center; gap:12px; margin:0 0 18px; padding:12px 14px; border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius:var(--r-md,12px); background:var(--accent-soft); }
+.vw-newcomers { display:flex; align-items:center; gap:12px; margin:0 0 18px; padding:12px 14px; border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius:var(--r-lg); background:var(--accent-soft); }
 .vw-newcomers > span:nth-child(2) { flex:1; min-width:0; color:var(--text); font-size:var(--t2); }
 .vw-newcomers strong { color:var(--ink); }
 .vw-place-results { display:flex; flex-direction:column; gap:4px; margin-top:8px; }
@@ -925,10 +925,10 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 /* ---- Xat (144, abans B1): com Claude o ChatGPT ----
    El vent escriu text corrent sobre la pàgina, sense bombolla, amb la cara
    petita i el nom a l'inici de la ratxa; la persona, una bombolla discreta a
-   la dreta. Una sola amplada de lectura (64rem, en rem i no en ch perquè no depengui de la lletra del contenidor; ample com Claude o Codex a l'escriptori) i una sola escala: cos 16 px
+   la dreta. Una sola amplada de lectura, la de Codi (--llegible, 760 px; no en ch perquè no depengui de la lletra del contenidor) i una sola escala: cos 16 px
    amb interlineat 1.6. El color del vent només a la cara, el nom i els
    accents (la barra de les cites). La resposta en directe té ja aquesta forma. */
-.wind-workspace { --vw-bubble:20px; --vw-card:15px; --vw-measure:64rem; }
+.wind-workspace { --vw-bubble:20px; --vw-card:15px; --vw-measure:var(--llegible); }
 .vw-messages .vw-message { padding:28px 0 0; gap:0; }
 .vw-messages .vw-message.vw-run-cont { padding-top:16px; }
 .vw-messages .vw-message-text { font-size:var(--t4); line-height:1.6; }
@@ -1191,7 +1191,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .gregal-result a.gr-row:hover { background:var(--hover); }
 .gregal-result .gr-pick { background:color-mix(in srgb, #1E9E6A 10%, transparent); }
 .gregal-result .gr-lead, .gregal-result .gr-value { font-weight:700; font-variant-numeric:tabular-nums; }
-.gregal-result .gr-main em { display:block; font-style:normal; font-size:var(--t1); font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+.gregal-result .gr-main em { display:block; font-style:normal; font-size:var(--t1); font-weight:700; color:var(--muted); }
 .gregal-result .gr-pick .gr-main em { color:#1E9E6A; }
 :is(.gregal-result,.gregal-card) .gr-foot { display:flex; align-items:center; gap:10px; padding:10px 14px; border-top:1px solid var(--line); font-size:var(--t2); color:var(--muted); }
 /* Com la maqueta (docs/design/gregal-android/gregal-target-2.png): cada fila
@@ -1333,7 +1333,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 
 /* Fes: plantilles per començar (com la pestanya Do de Duet). */
 .vw-fes { display:grid; gap:22px; max-width:980px; }
-.vw-fes-group h2 { font-size:var(--t2); font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:0 0 10px; }
+.vw-fes-group h2 { font-size:var(--t2); font-weight:600; color:var(--muted); margin:0 0 10px; }
 .vw-fes-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px; }
 .vw-fes-card { border:1px solid var(--line); border-radius:14px; background:var(--surface); display:grid; gap:8px; padding:4px; position:relative; }
 .vw-fes-main { display:flex; align-items:flex-start; gap:12px; text-align:left; padding:12px; border:0; border-radius:11px; background:transparent; color:var(--ink); cursor:pointer; font:inherit; }
@@ -1389,7 +1389,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 :is(.gregal-result,.gregal-card) .gc-hero { display:block; width:100%; height:auto; max-height:260px; aspect-ratio:16/9; object-fit:cover; background:var(--panel); border:0; margin:0; }
 :is(.gregal-result,.gregal-card) img.gc-hero.gregal-img { cursor:zoom-in; }
 .gregal-card .gc-body { display:flex; flex-direction:column; gap:10px; padding:16px; }
-.gregal-card .gc-kicker { font-size:var(--t1); font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--accent-hi); }
+.gregal-card .gc-kicker { font-size:var(--t1); font-weight:700; color:var(--accent-hi); }
 .gregal-card .gc-title { font-size:var(--t5); line-height:1.2; font-weight:750; letter-spacing:-.01em; color:var(--ink); }
 .gregal-card .gc-kicker + .gc-title { margin-top:-6px; }
 .gregal-card .gc-subtitle { font-size:var(--t2); color:var(--muted); margin-top:-6px; }
@@ -1840,7 +1840,7 @@ button.vw-toast-close .ui-icon { width:16px; height:16px; }
    en text i punts, no en píndoles. */
 /* La columna es queda ampla (--vw-measure de 64rem, com Claude o Codex), però
    centrada i amb marge als costats: en una finestra gran ja no toca les vores. */
-.wind-workspace .vw-thread-view { padding-left:max(24px, calc((100% - 68rem) / 2)); padding-right:max(24px, calc((100% - 68rem) / 2)); }
+.wind-workspace .vw-thread-view { padding-left:max(24px, calc((100% - var(--llegible)) / 2)); padding-right:max(24px, calc((100% - var(--llegible)) / 2)); }
 .vw-messages .vw-message-text table { border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); margin:10px 0 14px; }
 .vw-messages .vw-message-text table :is(th,td) { border:0; border-bottom:1px solid var(--line); padding:9px 14px; }
 .vw-messages .vw-message-text table tr:last-child td { border-bottom:0; }
