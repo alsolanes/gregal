@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v1.123.0 - 2026-12-03 - Escriptori i Android més nets
+
+- **Escriptori: més net i més tranquil de llegir.** Una sola escala de lletra (el text a 15 px), els dos radis d'Android (8 i 16), una columna de lectura de 760 px i res en majúscules forçades. La teva bombolla, la portada i les targetes d'Avui són planes, sense degradats, lluïssors ni barres d'accent; les ombres només queden als elements que suren.
+
+- **Escriptori: focus i eines més clars.** Els camps enfocats porten un sol anell, els botons tenen estat premut i una eina oberta és una sola superfície en lloc de tres caixes; un torn aturat queda plegat en una línia. La fletxa del projecte va després del nom i les cares dels vents són més grans i sense cercle.
+
+- **Escriptori: arranjaments de la revisió visual.** A 900 px les icones de la capçalera ja no queden tallades, la fletxa del carrusel d'Avui no tapa el text i la barra de Vents deixa llegir els títols (sense el markdown cru). La cerca de converses buida té «Neteja la cerca», la franja sense connexió diu «No hi ha connexió amb Gregal · ho torno a provar…» i la pantalla d'error no ofereix canviar una connexió fixada. El text en viu apareix seguit en lloc d'a batzacades.
+
+- **Android: la mateixa neteja.** Dos radis (8 i 16), sense majúscules forçades, i els passos d'eines són una frase d'una línia que es desplega en tocar-la.
+
 ## v1.122.0 - 2026-12-03 - Actualització automàtica de l'escriptori arreglada
 
 - **Escriptori: l'actualització automàtica torna a funcionar.** Les últimes versions de l'app sortien sense les dependències d'`electron-updater` (`builder-util-runtime`, `js-yaml`…) dins l'`app.asar`, perquè es construïen amb un `node_modules` enllaçat; l'app es quedava en «actualització manual» i calia baixar l'instal·lador. Ara la comprovació de la release verifica que hi són totes, i si `electron-updater` no carrega l'app diu per què al registre. Per passar a aquesta versió cal instal·lar-la a mà una última vegada.
