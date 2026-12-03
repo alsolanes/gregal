@@ -1,0 +1,57 @@
+# Encàrrecs dels vents: feina llarga que continua sola
+
+Demanes a un vent des del mòbil «fes-me una app per comptar passos» o «fes-me una web de receptes», tanques l'app i te'n vas. El vent hi treballa tot el temps que calgui, sobreviu als reinicis del servidor i, quan acaba, t'envia el resultat (l'APK, el ZIP, l'enllaç de la web) amb un avís al mòbil.
+
+Codi: `internal/web/winds_encarrec.go`. API: `/api/winds/encarrecs` a [api-contract.md](api-contract.md).
+
+## Quan un torn és un encàrrec
+
+Un missatge al xat d'un vent que demana fer alguna cosa (construir, crear, fer) és un encàrrec. Són els mateixos senyals que treuen un torn de «A fons»: `/api/winds/intent` → `work`, o una petició com «Vull una pàgina web…» que no és una pregunta, una negació ni una recerca. Una pregunta curta continua sent un torn normal.
+
+No cal cap botó nou als clients:
+
+- Si la feina hi cap en el torn (fins a 5 rondes de 12 passos, 15 minuts per ronda), acaba com sempre i no en queda res a disc.
+- Si no hi cap, el torn no tanca amb una resposta parcial i «Continua». El vent diu «segueixo treballant-hi en segon pla» i continua sol.
+
+## Com aguanta
+
+- **Desat a cada pas.** L'encàrrec es desa a `windStateDir/encarrecs/<id>.json`, al costat de les decisions aparcades. S'hi desa l'historial del bucle abans de cada lot de crides (el punt segur de l'aparcament) i després de cada lot, amb els resultats.
+- **Trams de fons.** En segon pla l'encàrrec corre com un run de la cua compartida, en un carril propi (`encarrec:<id>`), sense bloquejar el directori. Així unes hores de feina no fan esperar Codi ni les altres converses. Cada tram té el rellotge de sempre (15 minuts per ronda, sostre de 2 hores) i continua des de l'últim punt desat.
+- **Reinicis.** En arrencar, el servidor reprèn els encàrrecs `live` i `running` de tots els comptes. Les crides que estaven a mig executar no es repeteixen a cegues (un `rm`, una baixada): el model rep «INTERRUPTED: no se sap si s'ha executat; comprova-ho» i decideix.
+- **Aprovacions.** Instal·lar un JDK o l'SDK d'Android, baixar o esborrar fora del projecte continuen demanant permís. Si ningú no respon en 3 minuts, l'encàrrec s'aparca amb el mecanisme de les decisions durables (72 hores, avís al mòbil). Quan respons, continua com a encàrrec de fons, no com un sol torn.
+- **Errors del proveïdor.** Una caiguda passatgera (timeout, 429, 5xx) es reintenta fins a 5 vegades amb una pausa d'un minut, des del punt desat.
+
+## Quan para
+
+- **Acabat:** el vent dona la resposta final. Si ha construït un instal·lable (`.apk`, `.aab`, `.ipa`, `.exe`, `.msi`, `.dmg`, `.AppImage`, `.deb`) a la carpeta del projecte i no l'ha enviat, el servidor l'envia sol amb un enllaç `/f/` a la resposta i el posa al prestatge del vent.
+- **Bloquejat:** el vent comença la resposta amb `BLOCKED:` perquè et necessita (una decisió, un compte, un pagament). Al fil hi queda el que necessita, sense la marca.
+- **Encallat:** tres trams seguits sense escriure res (cap `write`, `edit`, `patch`, `publish`, `send_file`…).
+- **Pressupost:** 8 hores de feina activa o 400 passos. Les esperes d'aprovació no hi compten.
+- **Aturat:** «Atura» al xat (`/api/winds/cancel`) o `POST /api/winds/encarrecs {id, action:"stop"}`.
+
+En tots els casos el vent ho diu al mateix fil, i l'avís arriba pel canal per on es va demanar. Avui els vents només es poden demanar des de l'app, així que l'avís és una novetat (font `feina:encarrec`, urgent) amb push al mòbil. Telegram encara no parla amb els vents; quan ho faci, l'encàrrec en recordarà l'origen (`origin`) per avisar per allà.
+
+## Mentre treballa
+
+- El vent surt ocupat (`busy:true` a `GET /api/winds/chat`) i «Atura» l'atura.
+- El que li escrius al mateix fil no és un torn nou, que l'aturaria. Es desa al fil, li arriba al moment (steer) i el vent respon «Apuntat». Si li escrius des d'una altra conversa, et diu que està ocupat amb un encàrrec.
+
+## Eines de construir
+
+En un torn d'encàrrec, el vent rep al final del missatge (no al system, perquè no trenqui la cache entre torns):
+
+- l'estat de les eines de la màquina: `java`, `gradle`, `sdkmanager`, `adb`, `node`, `npm`, `python3`, `git`, `docker` i l'SDK d'Android;
+- la regla de demanar totes les instal·lacions que falten d'una vegada i al principi, a nivell d'usuari i sense sudo, mai a mitja feina;
+- la guia per construir, signar i lliurar APK, que abans només tenien els vents amb poders de servidor;
+- l'ordre de lliurar el resultat amb `send_file` o `publish` i posar-ne l'enllaç a la resposta.
+
+## Lliurament al mòbil
+
+- Els fitxers enviats amb `send_file` (enllaços `/f/<clau>/<nom>`) surten al prestatge del vent (`/api/winds/outputs`, `kind:"file"`).
+- Android baixa els enllaços `/f/` del servidor connectat i els documents de Gregal a trossos, sense carregar-los sencers a la memòria. Un APK s'obre directament a l'instal·lador d'Android. La primera vegada demana permetre aquesta font, igual que les actualitzacions de l'app.
+
+## Límits
+
+- Mentre un vent fa un encàrrec, un missatge seu en una altra conversa no s'executa.
+- El vent fa servir el model de sempre (el mateix enrutament per tasca que en el torn en directe), no un de diferent per a la feina llarga.
+- La rotllana i la colla no fan encàrrecs. La colla segueix sent la feina d'equip, i si el servidor es reinicia diu «interrompuda».

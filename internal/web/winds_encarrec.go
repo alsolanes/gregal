@@ -1,0 +1,885 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"gregal/internal/agent"
+	"gregal/internal/companion"
+	"gregal/internal/config"
+	"gregal/internal/llm"
+	"gregal/internal/runs"
+	"gregal/internal/tools"
+)
+
+// Encàrrecs dels vents: feina llarga que continua sola (docs/vents-encarrecs.ca.md).
+//
+// «Fes-me una app» des del mòbil és una feina d'hores: abans un torn de vent
+// tenia unes 60 passes, 15 minuts per ronda i un sostre de 2 hores, i si el
+// servidor es reiniciava la feina es perdia. Ara un torn de feina (construir,
+// fer, crear) és un encàrrec:
+//
+//   - Mentre treballa en directe, cada pas queda desat a disc (abans i després
+//     de cada lot de crides: agent.Loop.Lot i DespresLot), al costat de les
+//     decisions aparcades (windStateDir/encarrecs/<id>.json).
+//   - Si s'acaben les rondes o el temps de la ronda amb feina a mitges, el torn
+//     no tanca amb «Continua»: diu «segueixo en segon pla» i continua com un
+//     run de la cua, tram a tram, fins que acaba, es bloqueja o arriba al
+//     pressupost (encarrecMaxActive, encarrecMaxSteps).
+//   - Si el servidor es reinicia, en arrencar es reprèn des de l'últim punt
+//     desat. Les crides que estaven a mig executar no es repeteixen: el model
+//     rep «interrompuda» i ho comprova.
+//   - Una aprovació que ningú no respon aparca l'encàrrec amb el mecanisme de
+//     sempre (winds_ask.go). Quan es respon, l'encàrrec es reprèn.
+//   - En acabar avisa pel canal on es va demanar (avui l'app: novetat i push)
+//     i lliura sol els fitxers que ha construït (APK…) si no els ha enviat.
+//
+// Mentre corre en segon pla, l'encàrrec és el torn del vent: el mòbil el veu
+// ocupat (busy), «Atura» l'atura i el que li escrius li arriba al moment
+// (steer) en lloc d'esperar hores.
+
+// Pressupost d'un encàrrec sense que la persona hi digui res. Les esperes
+// d'aprovació no compten. Els tests els redueixen.
+var (
+	encarrecMaxActive = 8 * time.Hour
+	encarrecMaxSteps  = 400
+	// encarrecStuckLegs trams seguits sense escriure res: encallat.
+	encarrecStuckLegs = 3
+	// encarrecRetries i encarrecRetryWait: errors passatgers del proveïdor.
+	encarrecRetries   = 5
+	encarrecRetryWait = time.Minute
+	// encarrecKeep: quant es conserva un encàrrec acabat (per a la llista).
+	encarrecKeep = 7 * 24 * time.Hour
+)
+
+// Estats d'un encàrrec.
+const (
+	encLive    = "live"    // torn en directe que es desa a cada pas
+	encRunning = "running" // continua en segon pla
+	encWaiting = "waiting" // espera una decisió de la persona
+	encDone    = "done"
+	encBlocked = "blocked" // necessita la persona (o s'ha encallat / pressupost)
+	encStopped = "stopped"
+	encFailed  = "failed"
+)
+
+func encarrecTerminal(state string) bool {
+	switch state {
+	case encDone, encBlocked, encStopped, encFailed:
+		return true
+	}
+	return false
+}
+
+// windEncarrecRec és el que es desa a disc.
+type windEncarrecRec struct {
+	ID      string `json:"id"`
+	Owner   string `json:"owner,omitempty"`
+	Session string `json:"session,omitempty"`
+	Wind    string `json:"wind"`
+	Thread  string `json:"thread"`
+	Goal    string `json:"goal"`
+	// Origin és el canal per on es va demanar: s'avisa per aquest mateix.
+	Origin    string `json:"origin"`
+	Workspace string `json:"workspace,omitempty"`
+	LinkBase  string `json:"link_base,omitempty"`
+	State     string `json:"state"`
+	Reason    string `json:"reason,omitempty"`
+	// Committed: el missatge de la persona ja és al fil.
+	Committed bool `json:"committed,omitempty"`
+	// Hist és el punt segur: el bucle continua des d'aquí.
+	Hist      []llm.Message `json:"hist,omitempty"`
+	Steps     int           `json:"steps"`
+	Active    time.Duration `json:"active_ns"`
+	Legs      int           `json:"legs"`
+	Stuck     int           `json:"stuck,omitempty"`
+	Retries   int           `json:"retries,omitempty"`
+	Created   time.Time     `json:"created"`
+	Updated   time.Time     `json:"updated"`
+	MessageID string        `json:"message_id,omitempty"`
+	// Delivered: fitxers ja enviats (no es tornen a lliurar).
+	Delivered []string `json:"delivered,omitempty"`
+}
+
+// windEncarrec és un encàrrec viu en aquest procés.
+type windEncarrec struct {
+	s  *Server
+	mu sync.Mutex
+	r  *windEncarrecRec
+	// pending: missatges que la persona ha escrit quan encara no hi havia
+	// bústia (entre el torn en directe i el run de fons).
+	pending []string
+}
+
+var encarrecFileMu sync.Mutex
+
+// windEncarrecsLive: encàrrecs vius per vent (scope + vent).
+var windEncarrecsLive sync.Map
+
+func (s *Server) encarrecsDir() string { return filepath.Join(s.windStateDir(), "encarrecs") }
+
+var encarrecIDRe = regexp.MustCompile(`^enc-[0-9a-z-]{4,64}$`)
+
+func (s *Server) encarrecPath(id string) string {
+	return filepath.Join(s.encarrecsDir(), id+".json")
+}
+
+func (s *Server) loadEncarrec(id string) *windEncarrecRec {
+	if !encarrecIDRe.MatchString(id) {
+		return nil
+	}
+	encarrecFileMu.Lock()
+	raw, err := os.ReadFile(s.encarrecPath(id))
+	encarrecFileMu.Unlock()
+	var rec windEncarrecRec
+	if err != nil || json.Unmarshal(raw, &rec) != nil || rec.ID != id {
+		return nil
+	}
+	return &rec
+}
+
+func (s *Server) saveEncarrec(rec *windEncarrecRec) error {
+	rec.Updated = time.Now().UTC()
+	encarrecFileMu.Lock()
+	defer encarrecFileMu.Unlock()
+	return writeWindJSON(s.encarrecPath(rec.ID), rec)
+}
+
+func (s *Server) listEncarrecs() []*windEncarrecRec {
+	paths, _ := filepath.Glob(filepath.Join(s.encarrecsDir(), "enc-*.json"))
+	var out []*windEncarrecRec
+	for _, p := range paths {
+		id := strings.TrimSuffix(filepath.Base(p), ".json")
+		rec := s.loadEncarrec(id)
+		if rec == nil {
+			continue
+		}
+		if encarrecTerminal(rec.State) && time.Since(rec.Updated) > encarrecKeep {
+			encarrecFileMu.Lock()
+			_ = os.Remove(p)
+			encarrecFileMu.Unlock()
+			continue
+		}
+		out = append(out, rec)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Created.After(out[j].Created) })
+	return out
+}
+
+func encarrecLiveKey(s *Server, wind string) string { return s.sessDir() + "\x00" + wind }
+
+// runningEncarrecFor: l'encàrrec que ara treballa en segon pla per a aquest vent.
+func (s *Server) runningEncarrecFor(wind string) *windEncarrec {
+	v, ok := windEncarrecsLive.Load(encarrecLiveKey(s, wind))
+	if !ok {
+		return nil
+	}
+	e := v.(*windEncarrec)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.r.State != encRunning {
+		return nil
+	}
+	return e
+}
+
+type windEncarrecKey struct{}
+
+func withWindEncarrec(ctx context.Context, e *windEncarrec) context.Context {
+	return context.WithValue(ctx, windEncarrecKey{}, e)
+}
+
+func windEncarrecOf(ctx context.Context) *windEncarrec {
+	e, _ := ctx.Value(windEncarrecKey{}).(*windEncarrec)
+	return e
+}
+
+func (e *windEncarrec) id() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.r.ID
+}
+
+// checkpoint desa el punt segur (cada pas del bucle).
+func (e *windEncarrec) checkpoint(h []llm.Message) {
+	if e == nil || len(h) == 0 {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.r.Hist = h
+	if err := e.s.saveEncarrec(e.r); err != nil {
+		log.Printf("encàrrec %s: no s'ha pogut desar el pas: %s", e.r.ID, redactError(err))
+	}
+}
+
+func (e *windEncarrec) update(fn func(r *windEncarrecRec)) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	fn(e.r)
+	if err := e.s.saveEncarrec(e.r); err != nil {
+		log.Printf("encàrrec %s: %s", e.r.ID, redactError(err))
+	}
+}
+
+func (e *windEncarrec) snapshot() windEncarrecRec {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	cp := *e.r
+	cp.Hist = append([]llm.Message(nil), e.r.Hist...)
+	return cp
+}
+
+func (e *windEncarrec) addPending(text string) {
+	e.mu.Lock()
+	e.pending = append(e.pending, text)
+	e.mu.Unlock()
+}
+
+func (e *windEncarrec) takePending() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := e.pending
+	e.pending = nil
+	return out
+}
+
+// windWantsEncarrec: el missatge demana una feina de fer (construir, crear),
+// no una pregunta. Són els mateixos senyals que treuen un torn de la Tempesta.
+func windWantsEncarrec(intent, msg string) bool {
+	return intent == "work" || tempestaWantsWork(msg)
+}
+
+// newWindEncarrec crea l'encàrrec d'un torn en directe: el primer punt segur
+// és el prompt sencer del torn.
+func (s *Server) newWindEncarrec(ctx context.Context, wind companion.Wind, thread, goal string, prompt []llm.Message) *windEncarrec {
+	s.Hub()
+	rec := &windEncarrecRec{
+		ID:       "enc-" + strings.TrimPrefix(newMessageID(), "m-"),
+		Owner:    s.remindOwner(),
+		Session:  s.id,
+		Wind:     wind.ID,
+		Thread:   thread,
+		Goal:     goal,
+		Origin:   "app",
+		LinkBase: linkBaseOf(ctx),
+		State:    encLive,
+		Hist:     append([]llm.Message(nil), prompt...),
+		Created:  time.Now().UTC(),
+	}
+	if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok {
+		rec.Workspace = scope.workspace
+	}
+	if err := s.saveEncarrec(rec); err != nil {
+		log.Printf("encàrrec: no s'ha pogut crear: %s", redactError(err))
+	}
+	return &windEncarrec{s: s, r: rec}
+}
+
+// forget esborra un encàrrec en directe que ha acabat bé com un torn normal:
+// no cal guardar-lo.
+func (e *windEncarrec) forget() {
+	if e == nil {
+		return
+	}
+	e.mu.Lock()
+	id := e.r.ID
+	e.mu.Unlock()
+	encarrecFileMu.Lock()
+	_ = os.Remove(e.s.encarrecPath(id))
+	encarrecFileMu.Unlock()
+}
+
+// encarrecBrief va al final del missatge de la persona en un torn de feina:
+// pot treballar hores, primer comprova les eines de construir i lliura el
+// resultat. No va al system perquè no trenqui la cache entre torns.
+func encarrecBrief(ca bool) string {
+	env := serverEnv()
+	var have, missing []string
+	for _, t := range []string{"java", "gradle", "sdkmanager", "adb", "node", "npm", "python3", "git", "docker"} {
+		if env.Tools[t] {
+			have = append(have, t)
+		} else {
+			missing = append(missing, t)
+		}
+	}
+	sdk := env.AndroidSDK
+	if sdk == "" {
+		sdk = "not found"
+	}
+	var b strings.Builder
+	b.WriteString("\n\n[TASK MODE] This is a task you carry out on your own: you can work for hours, it survives server restarts and the user may have closed the app. Keep going until it is done and checked; never stop to ask whether to continue.")
+	fmt.Fprintf(&b, "\n- TOOLCHAIN FIRST: this machine has %s; missing: %s; Android SDK: %s. Before writing code, check what the build needs (versions too). If anything is missing, ask for ALL the installs at once, now, in a single command at user level (no sudo), saying what and how big: never halfway through the work.", listOr(have, "none of the usual build tools"), listOr(missing, "nothing"), sdk)
+	b.WriteString(androidBrief(env.AndroidSDK, env.Tools["java"]))
+	b.WriteString("\n- DELIVER: when it works, send the result to the phone with send_file (APK, ZIP, PDF) or publish (a website), and put the link in your final answer with what it is and how to open or install it.")
+	b.WriteString("\n- If you cannot go on without the user (a decision, an account, a payment), end with a short final answer that starts with BLOCKED: and says exactly what you need.")
+	if ca {
+		b.WriteString(" Answer in Catalan.")
+	}
+	return b.String()
+}
+
+func listOr(xs []string, empty string) string {
+	if len(xs) == 0 {
+		return empty
+	}
+	return strings.Join(xs, ", ")
+}
+
+// encarrecContinuePrompt és el missatge amb què comença cada tram de fons.
+const encarrecContinuePrompt = "[TASK MODE] Continue the task where you left off, with a fresh step budget. Do not redo what is already done: check the current state (files, last build) and carry on. When it is finished and checked, deliver it (send_file or publish) and give the final answer with the link; if you need the user, start the final answer with BLOCKED:."
+
+// encarrecInterrupted posa un resultat «interrompuda» a les crides que
+// esperaven al punt segur: després d'un reinici no se sap si s'havien fet, i
+// repetir-les a cegues (un rm, una baixada) no és segur.
+func encarrecInterrupted(h []llm.Message) []llm.Message {
+	h = append([]llm.Message(nil), h...)
+	n := len(h)
+	if n == 0 || h[n-1].Role != "assistant" || len(h[n-1].ToolCalls) == 0 {
+		return h
+	}
+	for _, c := range h[n-1].ToolCalls {
+		h = append(h, llm.Message{Role: "tool", ToolCallID: c.ID, Name: c.Function.Name,
+			Content: "INTERRUPTED: the server restarted or the round ran out of time while this call was pending; it is not known whether it ran. Check the state before repeating it."})
+	}
+	return h
+}
+
+// encarrecLegPrompt és el punt de partida d'un tram: l'últim punt segur més
+// el que la persona hagi escrit i, si cal, l'ordre de continuar.
+func encarrecLegPrompt(h []llm.Message, steer []string) []llm.Message {
+	h = encarrecInterrupted(h)
+	for _, t := range steer {
+		h = append(h, llm.Message{Role: "user", Content: t})
+	}
+	if n := len(h); n == 0 || h[n-1].Role != "user" {
+		h = append(h, llm.Message{Role: "user", Content: encarrecContinuePrompt})
+	}
+	return h
+}
+
+// encarrecWrites: eines que deixen alguna cosa feta (per saber si un tram ha
+// avançat o s'ha encallat).
+var encarrecWrites = map[string]bool{
+	"write": true, "edit": true, "patch": true, "git_commit": true, "publish": true, "send_file": true,
+	"app": true, "office_create": true, "office_edit": true, "pdf_create": true, "pdf_edit": true, "doc": true,
+}
+
+// encarrecProgress diu si els missatges nous del tram tenen alguna escriptura.
+func encarrecProgress(msgs []llm.Message) bool {
+	for _, m := range msgs {
+		for _, c := range m.ToolCalls {
+			if encarrecWrites[c.Function.Name] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// encarrecHandoff passa un torn en directe a segon pla. Torna el text que es
+// desa al fil.
+func (s *Server) encarrecHandoff(e *windEncarrec) string {
+	e.update(func(r *windEncarrecRec) {
+		r.State = encRunning
+		r.Committed = true
+	})
+	windEncarrecsLive.Store(encarrecLiveKey(s, e.snapshot().Wind), e)
+	s.submitEncarrec(e.id(), "")
+	return s.tr("Encara no està: segueixo treballant-hi en segon pla, encara que tanquis l'app. T'aviso quan estigui (o si et necessito). Si em vols dir alguna cosa mentrestant, escriu-me i ho tindré en compte; «Atura» ho para.",
+		"Not finished yet: I'm carrying on in the background, even if you close the app. I'll let you know when it's done (or if I need you). Write to me meanwhile and I'll take it into account; «Stop» stops it.")
+}
+
+// submitEncarrec posa l'encàrrec a la cua, en un carril propi: unes hores de
+// feina no han de fer esperar Codi ni les altres converses.
+func (s *Server) submitEncarrec(id, decision string) {
+	_, _, err := s.Hub().Queue().Submit(s.encarrecExec(id, decision), runs.Run{
+		Session: "encarrec:" + id, Priority: runs.PriorityBackground,
+	})
+	if err != nil {
+		log.Printf("encàrrec %s: no s'ha pogut encuar: %s", id, redactError(err))
+	}
+}
+
+func (s *Server) encarrecExec(id, decision string) runs.Executor {
+	return func(ctx context.Context, _ runs.Run) error {
+		return s.runEncarrec(ctx, id, decision)
+	}
+}
+
+// encarrecLoop és un tram del bucle del vent. Els tests el substitueixen.
+var encarrecLoop = func(s *Server, ctx context.Context, p config.Provider, role config.Role, emit func(kind, text string), prev ...[]llm.Message) (exploracio, error) {
+	return s.runReadOnlyLoopForRoleStream(ctx, "", windTurnSteps, p, role, emit, prev...)
+}
+
+// encarrecRun és un encàrrec que corre en segon pla en aquest procés.
+type encarrecRun struct {
+	s          *Server
+	e          *windEncarrec
+	wind       companion.Wind
+	hist       *windHistoryEntry
+	ctx, tctx  context.Context
+	p          config.Provider
+	role       config.Role
+	doneTurn   func()
+	unregister func()
+}
+
+// encarrecLegOut és el resultat d'un tram.
+type encarrecLegOut struct {
+	res      exploracio
+	err      error
+	deadline bool
+	fresh    []llm.Message
+	spot     *windParkSpot
+	shots    *tools.TurnShots
+	lctx     context.Context
+}
+
+// runEncarrec fa córrer l'encàrrec tram a tram fins que acaba, es bloqueja,
+// s'atura o s'aparca. decision és la decisió resolta que el reprèn (o "").
+func (s *Server) runEncarrec(ctx context.Context, id, decision string) error {
+	run := s.startEncarrecRun(ctx, id)
+	if run == nil {
+		return nil
+	}
+	defer run.unregister()
+	defer run.doneTurn()
+	for {
+		if done, err := run.overBudget(); done {
+			return err
+		}
+		leg := run.leg(decision)
+		decision = ""
+		if done, err := run.outcome(leg); done {
+			return err
+		}
+	}
+}
+
+// startEncarrecRun carrega l'encàrrec i el fa el torn del vent. nil si no
+// s'ha de córrer (acabat, d'un altre compte, vent esborrat).
+func (s *Server) startEncarrecRun(ctx context.Context, id string) *encarrecRun {
+	rec := s.loadEncarrec(id)
+	if rec == nil || encarrecTerminal(rec.State) || rec.Owner != s.remindOwner() {
+		return nil
+	}
+	wind, ok := s.winds.ByID(rec.Wind)
+	if !ok {
+		rec.State, rec.Reason = encFailed, "wind deleted"
+		_ = s.saveEncarrec(rec)
+		return nil
+	}
+	e := &windEncarrec{s: s, r: rec}
+	key := encarrecLiveKey(s, wind.ID)
+	if v, ok := windEncarrecsLive.Load(key); ok && v.(*windEncarrec).id() == id {
+		// El mateix encàrrec que acaba de passar a segon pla: conserva el
+		// que la persona hi hagi escrit mentrestant.
+		e.pending = v.(*windEncarrec).takePending()
+	}
+	e.r.State = encRunning
+	windEncarrecsLive.Store(key, e)
+	_ = s.saveEncarrec(e.r)
+
+	// Si hi ha un torn en directe d'aquest vent, s'espera que acabi; després
+	// l'encàrrec és el torn del vent (busy, Atura i steer) sense retenir el
+	// fil: els missatges nous hi arriben com a steer (handleWindTurn).
+	turn := windDirectTurn(s, wind.ID)
+	turn.Lock()
+	tctx, doneTurn := s.beginWindTurn("wind", wind.ID, ctx)
+	turn.Unlock()
+
+	run := &encarrecRun{s: s, e: e, wind: wind, hist: windHistoryFor(s, rec.Thread), ctx: ctx, tctx: tctx, doneTurn: doneTurn,
+		unregister: func() { windEncarrecsLive.CompareAndDelete(key, e) }}
+	if !rec.Committed && strings.TrimSpace(rec.Goal) != "" {
+		if err := s.appendWindThread(wind, run.hist, llm.Message{Role: "user", Content: rec.Goal, Ts: rec.Created.Unix(), ID: newMessageID()}); err == nil {
+			e.update(func(r *windEncarrecRec) { r.Committed = true })
+		}
+	}
+	run.p, run.role, _ = s.windRouteRole(rec.Goal)
+	return run
+}
+
+// post desa un missatge del vent al fil de l'encàrrec.
+func (run *encarrecRun) post(text string, shots *tools.TurnShots) string {
+	msgID := newMessageID()
+	msg := llm.Message{Role: "assistant", Content: text, Ts: time.Now().Unix(), ID: msgID}
+	if shots != nil {
+		msg.Shots = run.s.turnShotsFor(shots)
+	}
+	if err := run.s.appendWindThread(run.wind, run.hist, msg); err != nil {
+		log.Printf("encàrrec %s: no s'ha pogut desar al fil: %s", run.e.id(), redactError(err))
+	}
+	return msgID
+}
+
+// end tanca l'encàrrec: el missatge al fil, l'estat i l'avís.
+func (run *encarrecRun) end(state, reason, text string, shots *tools.TurnShots) (bool, error) {
+	msgID := run.post(text, shots)
+	run.e.update(func(r *windEncarrecRec) {
+		r.State, r.Reason, r.MessageID, r.Hist = state, reason, msgID, nil
+	})
+	run.s.notifyEncarrec(run.e.snapshot(), run.wind, msgID, text)
+	return true, nil
+}
+
+func (run *encarrecRun) overBudget() (bool, error) {
+	cur := run.e.snapshot()
+	if cur.Steps < encarrecMaxSteps && cur.Active < encarrecMaxActive {
+		return false, nil
+	}
+	s := run.s
+	return run.end(encBlocked, "budget", s.tr(
+		fmt.Sprintf("He arribat al límit d'aquest encàrrec (%d passos, %s de feina) sense acabar-lo. El que hi ha fet és a la carpeta del projecte. Digues-me si continuo.", cur.Steps, cur.Active.Round(time.Minute)),
+		fmt.Sprintf("I reached this task's limit (%d steps, %s of work) without finishing it. What is done is in the project folder. Tell me whether to carry on.", cur.Steps, cur.Active.Round(time.Minute))), nil)
+}
+
+// legCtx és el context d'un tram: el del torn del vent, amb el rellotge de
+// sempre i la carpeta, l'enllaç i les eines de quan es va demanar.
+func (run *encarrecRun) legCtx(cur windEncarrecRec, spot *windParkSpot, shots *tools.TurnShots) (context.Context, context.CancelFunc) {
+	s := run.s
+	lctx, cancel := withWindTurnClock(run.tctx)
+	lctx = s.interactiveWindCtx(s.withWindSteerKey(lctx, "wind", run.wind.ID))
+	if ws := strings.TrimSpace(cur.Workspace); ws != "" {
+		lctx = withWindWorkspaceScope(lctx, ws)
+	}
+	if cur.LinkBase != "" {
+		lctx = context.WithValue(lctx, linkBaseKey{}, cur.LinkBase)
+	}
+	lctx = s.windDocsCtx(agent.WithSkillsDirs(lctx, s.windSkillsDir(run.wind.ID)))
+	lctx = withWindEncarrec(withWindPark(lctx, spot), run.e)
+	return tools.WithTurnShots(lctx, shots), cancel
+}
+
+// leg fa un tram des de l'últim punt desat (o des de la decisió resolta).
+func (run *encarrecRun) leg(decision string) encarrecLegOut {
+	cur := run.e.snapshot()
+	out := encarrecLegOut{spot: &windParkSpot{wind: run.wind.ID, thread: cur.Thread}, shots: &tools.TurnShots{}}
+	legStart := time.Now()
+	lctx, cancel := run.legCtx(cur, out.spot, out.shots)
+	out.lctx = lctx
+	emit := func(kind, text string) {}
+	var start []llm.Message
+	if dr := run.s.decisionRec(decision); decision != "" && dr != nil && dr.Resume != nil {
+		start = dr.Resume.Hist
+		out.res, out.err = encarrecLoop(run.s, withWindResume(lctx, decision), run.p, run.role, emit, start)
+	} else {
+		start = encarrecLegPrompt(cur.Hist, run.e.takePending())
+		out.res, out.err = encarrecLoop(run.s, withWindPrompt(lctx, start), run.p, run.role, emit)
+	}
+	out.deadline = errors.Is(lctx.Err(), context.DeadlineExceeded)
+	cancel()
+	if len(out.res.hist) > len(start) {
+		out.fresh = out.res.hist[len(start):]
+	}
+	run.e.update(func(r *windEncarrecRec) {
+		r.Steps += out.res.temps.passos
+		r.Active += time.Since(legStart)
+		r.Legs++
+	})
+	return out
+}
+
+// retry espera abans de tornar-ho a provar després d'un error passatger.
+// false si ja no queden intents.
+func (run *encarrecRun) retry() bool {
+	if run.e.snapshot().Retries >= encarrecRetries {
+		return false
+	}
+	run.e.update(func(r *windEncarrecRec) { r.Retries++ })
+	select {
+	case <-time.After(encarrecRetryWait):
+	case <-run.tctx.Done():
+	}
+	return true
+}
+
+// outcome decideix què fa l'encàrrec després d'un tram: true si s'acaba aquí.
+func (run *encarrecRun) outcome(leg encarrecLegOut) (bool, error) {
+	s, res, err := run.s, leg.res, leg.err
+	switch {
+	case errors.Is(err, errWindParked):
+		return run.park(leg)
+	case run.ctx.Err() != nil:
+		// El servidor s'atura: l'encàrrec queda «running» i es reprèn en arrencar.
+		return true, runs.ErrCancelled
+	case run.tctx.Err() != nil && !leg.deadline:
+		return run.end(encStopped, "stopped", s.tr("Aturat. El que he fet fins ara és a la carpeta del projecte.", "Stopped. What I did so far is in the project folder."), leg.shots)
+	case err != nil && !leg.deadline:
+		if motiuPassatger(err.Error()) && run.retry() {
+			return false, nil
+		}
+		return run.end(encFailed, "error", s.tr("No he pogut continuar l'encàrrec: ", "I could not carry on with the task: ")+redactError(err), leg.shots)
+	case res.esgotat || leg.deadline || (res.parcial && strings.TrimSpace(res.text) == ""):
+		return run.unfinished(leg)
+	}
+	return run.final(leg)
+}
+
+// final: el tram ha acabat amb una resposta (feta, bloquejada o parcial).
+func (run *encarrecRun) final(leg encarrecLegOut) (bool, error) {
+	s, res := run.s, leg.res
+	reply := stripQuoteTrim(res.text)
+	if res.parcial {
+		// El proveïdor ha caigut a mig tram: el punt segur ja hi és.
+		if motiuPassatger(res.motiu) && run.retry() {
+			return false, nil
+		}
+		if esRespostaMecanica(reply) {
+			reply = fraseTornAturat(res.motiu, s.cfg.Lang())
+		}
+		return run.end(encFailed, "error", reply, leg.shots)
+	}
+	if rest, ok := strings.CutPrefix(strings.TrimSpace(reply), "BLOCKED:"); ok {
+		return run.end(encBlocked, "", strings.TrimSpace(rest), leg.shots)
+	}
+	reply += s.encarrecDeliver(leg.lctx, run.e, run.wind.ID, reply)
+	return run.end(encDone, "", reply, leg.shots)
+}
+
+// park: el tram espera una decisió de la persona (winds_ask.go).
+func (run *encarrecRun) park(leg encarrecLegOut) (bool, error) {
+	next := leg.spot.parkedRec()
+	if next == nil {
+		return run.end(encFailed, "park", run.s.tr("No he pogut deixar l'encàrrec en espera.", "I could not put the task on hold."), nil)
+	}
+	msgID := run.post(run.s.windWaitingText(next), leg.shots)
+	run.s.noteParkedDecision(next.ID, msgID)
+	run.e.update(func(r *windEncarrecRec) { r.State = encWaiting })
+	return true, nil
+}
+
+// unfinished: el tram s'ha quedat sense passos o sense temps. Continua, tret
+// que faci encarrecStuckLegs trams que no escriu res.
+func (run *encarrecRun) unfinished(leg encarrecLegOut) (bool, error) {
+	stuck := 0
+	if !encarrecProgress(leg.fresh) {
+		stuck = run.e.snapshot().Stuck + 1
+	}
+	run.e.update(func(r *windEncarrecRec) { r.Stuck, r.Retries = stuck, 0 })
+	if stuck < encarrecStuckLegs {
+		return false, nil
+	}
+	return run.end(encBlocked, "stuck", run.s.tr(
+		"M'he encallat: fa una bona estona que treballo sense avançar (no he canviat cap fitxer). Mira el que hi ha i digues-me per on tiro.",
+		"I'm stuck: I have been working for a while without getting anywhere (no file changed). Have a look and tell me which way to go."), leg.shots)
+}
+
+// decisionRec llegeix una decisió desada.
+func (s *Server) decisionRec(id string) *windDecisionRec {
+	var rec *windDecisionRec
+	_ = s.withDecisions(func(st *decisionDir) error {
+		rec, _ = st.load(id)
+		return nil
+	})
+	return rec
+}
+
+// notifyEncarrec avisa pel canal on es va demanar l'encàrrec. Avui els vents
+// només es poden demanar des de l'app: novetat (safata Avui) i push al mòbil.
+func (s *Server) notifyEncarrec(rec windEncarrecRec, wind companion.Wind, msgID, text string) {
+	switch rec.Origin {
+	default: // "app"
+		recordNovetatMsg(s, wind, "feina:encarrec", "", msgID, text)
+	}
+}
+
+// encarrecArtifactExt: el que es lliura sol si el vent l'ha construït i no
+// l'ha enviat.
+var encarrecArtifactExt = map[string]bool{".apk": true, ".aab": true, ".ipa": true, ".exe": true, ".msi": true, ".dmg": true, ".appimage": true, ".deb": true}
+
+var encarrecSkipDirs = map[string]bool{".git": true, "node_modules": true, ".gradle": true, ".venv": true, "venv": true, "__pycache__": true, ".idea": true, "intermediates": true, "tmp": true}
+
+// encarrecArtifacts busca a la carpeta del projecte els instal·lables fets
+// des de since (un APK fet amb bash, que el prestatge no veu). Amb límit.
+func encarrecArtifacts(root string, since time.Time) []string {
+	if strings.TrimSpace(root) == "" {
+		return nil
+	}
+	type found struct {
+		path string
+		mod  time.Time
+	}
+	var out []found
+	seen := 0
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if seen++; seen > 50000 {
+			return filepath.SkipAll
+		}
+		if d.IsDir() {
+			if p != root && (encarrecSkipDirs[d.Name()] || strings.Count(strings.TrimPrefix(p, root), string(filepath.Separator)) > 10) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !encarrecArtifactExt[strings.ToLower(filepath.Ext(p))] {
+			return nil
+		}
+		if fi, err := d.Info(); err == nil && fi.Mode().IsRegular() && fi.ModTime().After(since) && fi.Size() <= maxFitxerEnviat {
+			out = append(out, found{p, fi.ModTime()})
+		}
+		return nil
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].mod.After(out[j].mod) })
+	var paths []string
+	for i, f := range out {
+		if i == 3 {
+			break
+		}
+		paths = append(paths, f.path)
+	}
+	return paths
+}
+
+// encarrecDeliver lliura els instal·lables que el vent ha construït i no ha
+// enviat: enllaç /f/ a la resposta i al prestatge del vent.
+func (s *Server) encarrecDeliver(ctx context.Context, e *windEncarrec, wind, reply string) string {
+	rec := e.snapshot()
+	var lines []string
+	for _, p := range encarrecArtifacts(rec.Workspace, rec.Created) {
+		name := filepath.Base(p)
+		if strings.Contains(reply, name) || containsStr(rec.Delivered, p) {
+			continue
+		}
+		link, nom, size, err := s.publicaFitxer(ctx, p)
+		if err != nil {
+			continue
+		}
+		e.update(func(r *windEncarrecRec) { r.Delivered = append(r.Delivered, p) })
+		s.noteWindOutputLink(wind, link)
+		lines = append(lines, "["+nom+"]("+link+") ("+formatFileSize(size)+")")
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\n\n" + s.tr("Aquí ho tens:", "Here it is:") + "\n" + strings.Join(lines, "\n")
+}
+
+func formatFileSize(n int64) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%d KB", n>>10)
+	}
+	return fmt.Sprintf("%d B", n)
+}
+
+// recoverEncarrecs reprèn en arrencar els encàrrecs que treballaven quan el
+// servidor es va aturar (directe o de fons). Els que esperen una decisió es
+// reprenen quan es respon.
+func (s *Server) recoverEncarrecs() {
+	s.recoverEncarrecsSession(s)
+	if s.users == nil || !s.users.Actiu() {
+		return
+	}
+	for _, name := range s.users.Noms() {
+		u := s.users.Usuari(name)
+		if u == nil || u.Tothom {
+			continue
+		}
+		if sess := s.hub.SessionFor(u, "boot"); sess != nil {
+			sess.recoverEncarrecsSession(sess)
+		}
+	}
+}
+
+func (s *Server) recoverEncarrecsSession(sess *Server) {
+	for _, rec := range sess.listEncarrecs() {
+		if rec.State != encLive && rec.State != encRunning {
+			continue
+		}
+		if rec.Owner != sess.remindOwner() {
+			continue
+		}
+		log.Printf("encàrrec %s (%s): es reprèn després del reinici", rec.ID, rec.Wind)
+		sess.submitEncarrec(rec.ID, "")
+	}
+}
+
+// encarrecView és el que tornen /api/winds/encarrecs.
+type encarrecView struct {
+	ID      string    `json:"id"`
+	Wind    string    `json:"wind"`
+	Goal    string    `json:"goal"`
+	State   string    `json:"state"`
+	Reason  string    `json:"reason,omitempty"`
+	Steps   int       `json:"steps"`
+	Legs    int       `json:"legs"`
+	Active  int64     `json:"active_s"`
+	Created time.Time `json:"created"`
+	Updated time.Time `json:"updated"`
+	Message string    `json:"messageId,omitempty"`
+}
+
+func encarrecViewOf(r *windEncarrecRec) encarrecView {
+	return encarrecView{ID: r.ID, Wind: r.Wind, Goal: oneLine(r.Goal, 200), State: r.State, Reason: r.Reason,
+		Steps: r.Steps, Legs: r.Legs, Active: int64(r.Active.Seconds()), Created: r.Created, Updated: r.Updated, Message: r.MessageID}
+}
+
+// handleWindEncarrecs: GET ?wind= llista; POST {"id","action":"stop"} atura.
+func (s *Server) handleWindEncarrecs(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		wind := strings.TrimSpace(r.URL.Query().Get("wind"))
+		items := []encarrecView{}
+		for _, rec := range s.listEncarrecs() {
+			if rec.Owner != s.remindOwner() || (wind != "" && rec.Wind != wind) {
+				continue
+			}
+			items = append(items, encarrecViewOf(rec))
+		}
+		writeJSON(w, map[string]any{"items": items})
+	case http.MethodPost:
+		var req struct {
+			ID     string `json:"id"`
+			Action string `json:"action"`
+		}
+		if !decodeSmall(w, r, &req) {
+			return
+		}
+		rec := s.loadEncarrec(strings.TrimSpace(req.ID))
+		if rec == nil || rec.Owner != s.remindOwner() {
+			http.Error(w, "unknown task", http.StatusNotFound)
+			return
+		}
+		if req.Action != "stop" {
+			http.Error(w, "unknown action", http.StatusBadRequest)
+			return
+		}
+		if encarrecTerminal(rec.State) {
+			writeJSON(w, map[string]any{"ok": true, "state": rec.State})
+			return
+		}
+		if e := s.runningEncarrecFor(rec.Wind); e != nil && e.id() == rec.ID {
+			// El run de fons acaba ell mateix amb «Aturat» al fil.
+			s.cancelWindTurn("wind", rec.Wind)
+			writeJSON(w, map[string]any{"ok": true, "state": encRunning})
+			return
+		}
+		rec.State, rec.Reason, rec.Hist = encStopped, "stopped", nil
+		if err := s.saveEncarrec(rec); err != nil {
+			http.Error(w, "could not save", http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "state": rec.State})
+	default:
+		w.Header().Set("Allow", "GET, POST")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}

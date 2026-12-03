@@ -1535,6 +1535,10 @@ type Loop struct {
 	// crida. Si torna un error, el bucle s'atura aquí: Hist és el punt segur
 	// (amb les crides pendents) i l'error es torna tal qual.
 	Pausa func() error
+	// DespresLot rep l'historial quan un lot ja s'ha executat i els
+	// resultats hi són: el punt on un encàrrec de fons es desa a disc sense
+	// haver de repetir res si el servidor es reinicia (winds_encarrec.go).
+	DespresLot func(hist []llm.Message)
 	// Hist és l'historial sencer, amb la resposta final (per continuar).
 	Hist []llm.Message
 }
@@ -1642,6 +1646,9 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		if hist, perr = l.lot(ctx, hist, calls, doom); perr != nil {
 			l.Hist = hist
 			return "", hist, perr
+		}
+		if l.DespresLot != nil {
+			l.DespresLot(append([]llm.Message(nil), hist...))
 		}
 	}
 	if l.SenseTancarPassos {

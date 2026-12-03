@@ -1721,7 +1721,11 @@ fun ActiveAgentCard(run: ActiveAgent, lang: String = "ca") {
 }
 
 /** Desa bytes a Descàrregues via MediaStore (scoped storage, sense permisos). Torna missatge. */
-fun saveToDownloads(ctx: android.content.Context, name: String, bytes: ByteArray, lang: String = "ca"): String {
+fun saveToDownloads(ctx: android.content.Context, name: String, bytes: ByteArray, lang: String = "ca"): String =
+    saveStreamToDownloads(ctx, name, lang) { it.write(bytes) }
+
+/** Desa a Descàrregues escrivint a trossos (write rep el flux de sortida). */
+fun saveStreamToDownloads(ctx: android.content.Context, name: String, lang: String = "ca", write: (java.io.OutputStream) -> Unit): String {
     return try {
         val safe = if (name.isBlank()) "gregal-office" else name.substringAfterLast('/').take(120)
         val values = android.content.ContentValues().apply {
@@ -1731,13 +1735,22 @@ fun saveToDownloads(ctx: android.content.Context, name: String, bytes: ByteArray
                 safe.endsWith(".xlsx", true) -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 safe.endsWith(".pptx", true) -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
                 safe.endsWith(".pdf", true) -> "application/pdf"
+                safe.endsWith(".zip", true) -> "application/zip"
+                safe.endsWith(".apk", true) -> "application/vnd.android.package-archive"
                 else -> "application/octet-stream"
             })
             put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
         }
         val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: return tr(lang, "app.off.downloadCreateError")
-        ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+        val out = ctx.contentResolver.openOutputStream(uri) ?: return tr(lang, "app.off.downloadCreateError")
+        try {
+            out.use(write)
+        } catch (e: Exception) {
+            // Baixada a mitges: que no quedi un fitxer trencat a Descàrregues.
+            runCatching { ctx.contentResolver.delete(uri, null, null) }
+            throw e
+        }
         tr(lang, "app.off.downloadSaved", safe)
     } catch (e: Exception) { tr(lang, "app.off.downloadWriteError", e.message.orEmpty()) }
 }

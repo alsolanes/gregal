@@ -41,6 +41,9 @@ type windResume struct {
 	// ~/gregal/projectes): la represa hi torna, encara que la sessió del
 	// navegador hagi canviat de projecte (anar a Codi) mentrestant.
 	Workspace string `json:"workspace,omitempty"`
+	// Encarrec: el torn era un encàrrec (winds_encarrec.go); en respondre,
+	// continua com a encàrrec de fons i no com una represa d'un sol torn.
+	Encarrec string `json:"encarrec,omitempty"`
 }
 
 // decisionDir és la vista bloquejada de la carpeta de decisions d'un usuari.
@@ -455,6 +458,11 @@ func (s *Server) windResumeExec(id string) runs.Executor {
 		defer turn.Unlock()
 		if rec = load(); rec == nil || (rec.State != "approved" && rec.State != "rejected") {
 			return runs.ErrCancelled // substituïda o caducada mentrestant
+		}
+		if enc := rec.Resume.Encarrec; enc != "" {
+			// L'encàrrec continua en el seu propi carril, amb aquesta decisió.
+			s.submitEncarrec(enc, rec.ID)
+			return nil
 		}
 		hist := windHistoryFor(s, rec.Resume.Thread)
 		_ = s.Hub().appendEvent(events.Event{SessionID: run.Session, User: s.usuari(), RunID: int(run.ID), Kind: "run_started", Text: "torn reprès: decisió " + rec.ID})

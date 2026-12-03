@@ -30,10 +30,13 @@ const windOutputsMax = 500
 var (
 	windOutputsMu sync.Mutex
 	shareLinkRe   = regexp.MustCompile(`/share/([0-9a-f]{40})/`)
+	// sentLinkRe és un enllaç de send_file: /f/<clau>/<nom> (fitxers.go).
+	sentLinkRe = regexp.MustCompile(`/f/([0-9a-f]{24})/([^)\s"'<>]+)`)
 )
 
-// windOutputRec és una línia del registre: kind és doc, share, web o file i ref
-// l'id del document o de l'enllaç, o el nom de la web o del fitxer.
+// windOutputRec és una línia del registre: kind és doc, share, web, file o
+// sent i ref l'id del document o de l'enllaç, el nom de la web o del fitxer,
+// o «clau/nom» d'un fitxer enviat amb send_file.
 type windOutputRec struct {
 	At   time.Time `json:"at"`
 	Wind string    `json:"wind"`
@@ -84,6 +87,11 @@ func (s *Server) noteWindOutput(ctx context.Context, name, argsJSON, out string)
 				kind, ref = "web", n
 			}
 		}
+	case "send_file":
+		// L'APK o el ZIP que el vent t'ha enviat també és feina feta.
+		if m := sentLinkRe.FindStringSubmatch(out); m != nil {
+			kind, ref = "sent", m[1]+"/"+m[2]
+		}
 	case "pdf_create", "pdf_edit", "office_create", "office_edit":
 		dir := windDocsOf(ctx)
 		for _, t := range windDocTargets(dir, name, argsJSON) {
@@ -95,6 +103,14 @@ func (s *Server) noteWindOutput(ctx context.Context, name, argsJSON, out string)
 	}
 	if ref != "" {
 		s.recordWindOutput(k.id, kind, ref)
+	}
+}
+
+// noteWindOutputLink apunta al prestatge un fitxer enviat per enllaç /f/ (el
+// que un encàrrec lliura sol: winds_encarrec.go).
+func (s *Server) noteWindOutputLink(wind, link string) {
+	if m := sentLinkRe.FindStringSubmatch(link); m != nil {
+		s.recordWindOutput(wind, "sent", m[1]+"/"+m[2])
 	}
 }
 
@@ -157,6 +173,15 @@ func (s *Server) windOutput(r windOutputRec, docs *gdocs.Store) (WindOutput, boo
 			return o, false
 		}
 		o.Kind, o.Title, o.URL = "file", r.Ref, "/api/winds/doc?name="+url.QueryEscape(r.Ref)
+	case "sent":
+		id, name, ok := strings.Cut(r.Ref, "/")
+		if !ok || len(id) != 24 || name == "" || strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
+			return o, false
+		}
+		if fi, err := os.Stat(filepath.Join(s.fitxersDir(), id, name)); err != nil || !fi.Mode().IsRegular() {
+			return o, false
+		}
+		o.Kind, o.Title, o.URL = "file", name, fitxersPrefix+id+"/"+url.PathEscape(name)
 	default:
 		return o, false
 	}

@@ -332,6 +332,12 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	turn := windDirectTurn(s, wind.ID)
 	turn.Lock()
 	defer turn.Unlock()
+	// Un encàrrec treballa en segon pla per a aquest vent: el que li escrius
+	// li arriba al moment (winds_encarrec.go), no espera hores.
+	if e := s.runningEncarrecFor(wind.ID); e != nil {
+		s.windTurnToEncarrec(e, wind, hist, msg, emit, fail)
+		return
+	}
 	hist.mu.RLock()
 	if hist.deleted && hist.name != "company-"+wind.ID {
 		hist.mu.RUnlock()
@@ -416,6 +422,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	ctx = tl.withUsage(ctx)
 	var res exploracio
 	var err error
+	// Torn de feina: és un encàrrec que es desa a cada pas i, si no hi cap,
+	// continua en segon pla (winds_encarrec.go).
+	var enc *windEncarrec
 	emitTokens := func(kind, text string) {
 		switch kind {
 		case "activity":
@@ -446,7 +455,15 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		system := joinPromptBlocks(blocks)
 		recordPromptStats(wind.ID, blocks)
 		brief := windBriefFromSystem(system, previous, msg)
-		ctx = withWindPrompt(agent.WithSkillsDirs(ctx, s.windSkillsDir(wind.ID)), windTurnMessagesAt(system, previous, msg, turnStart))
+		prompt := windTurnMessagesAt(system, previous, msg, turnStart)
+		if !req.Tempesta && intent != "review" && windWantsEncarrec(intent, msg) {
+			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {
+				prompt[n-1].Content += encarrecBrief(s.cfg.Lang() == "ca")
+			}
+			enc = s.newWindEncarrec(ctx, wind, hist.name, msg, prompt)
+			ctx = withWindEncarrec(ctx, enc)
+		}
+		ctx = withWindPrompt(agent.WithSkillsDirs(ctx, s.windSkillsDir(wind.ID)), prompt)
 		var routed *routedRole
 		if p, role, routeWhy := s.windRouteRole(msg); routeWhy != "" {
 			log.Printf("vents router %s: %s", wind.ID, routeWhy)
@@ -473,7 +490,20 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		}
 	}
 	tl.finish(err, tornAturat(err), res.parcial, &res.temps)
+	// L'encàrrec no hi ha cabut (rondes o temps esgotats amb feina a mitges):
+	// continua en segon pla des de l'últim punt desat.
+	deadline := errors.Is(ctx.Err(), context.DeadlineExceeded)
+	handoff := enc != nil && !tornAturat(err) && !errors.Is(err, errWindParked) &&
+		(res.esgotat || (deadline && (err != nil || res.parcial)) || (err == nil && res.parcial && motiuPassatger(res.motiu)))
+	if handoff {
+		err = nil
+	} else if enc != nil && !errors.Is(err, errWindParked) {
+		defer enc.forget()
+	}
 	if parked := spot.parkedRec(); parked != nil && errors.Is(err, errWindParked) {
+		if enc != nil {
+			enc.update(func(r *windEncarrecRec) { r.State, r.Committed = encWaiting, true })
+		}
 		// Aparcat: al fil hi queda el missatge i l'avís d'espera; la resposta
 		// continuarà el torn com un run (parked.RunID).
 		reply := s.windWaitingText(parked)
@@ -509,6 +539,13 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	}
 	log.Printf("vents xat %s: %.1fs (%s)", wind.ID, time.Since(turnStart).Seconds(), res.temps)
 	reply := stripQuoteTrim(res.text)
+	if handoff {
+		enc.update(func(r *windEncarrecRec) { r.Steps += res.temps.passos; r.Active += time.Since(turnStart); r.Legs++ })
+		reply = s.encarrecHandoff(enc)
+	} else if enc != nil && !res.parcial {
+		// Ha acabat en directe: el que ha construït i no ha enviat, també.
+		reply += s.encarrecDeliver(ctx, enc, wind.ID, reply)
+	}
 	// Torn mort a mitges (proveïdor caigut després d'un pas bo): el
 	// resum mecànic no és una resposta del vent. Una frase curta i
 	// accionable, en la seva llengua, sense adreces internes.
@@ -545,13 +582,53 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		return
 	}
 	// Has tancat l'app mentre treballava: que soni igualment (winds_absent.go).
-	s.noteReplyIfAway(r, wind, replySource, replyID, reply)
-	s.startWindLearn(wind, msg, reply)
-	s.startWindMemoryLearnInThread(wind, msg, reply, hist)
-	s.startWindOffer(wind, msg, reply)
-	s.startWindLessons(wind, msg, reply, res.hist)
+	// «Segueixo en segon pla» no és la resposta: l'avís, el que s'aprèn i les
+	// propostes arriben amb la de veritat, quan l'encàrrec acabi.
+	if !handoff {
+		s.noteReplyIfAway(r, wind, replySource, replyID, reply)
+		s.startWindLearn(wind, msg, reply)
+		s.startWindMemoryLearnInThread(wind, msg, reply, hist)
+		s.startWindOffer(wind, msg, reply)
+		s.startWindLessons(wind, msg, reply, res.hist)
+	}
 	steerLeft()
-	emit("done", map[string]any{"reply": reply, "wind": wind.ID, "parcial": res.parcial, "history": petHistoryJSON(history), "actions": remindActionsSince(s.remindOwner(), wind.ID, turnStart)})
+	done := map[string]any{"reply": reply, "wind": wind.ID, "parcial": res.parcial && !handoff, "history": petHistoryJSON(history), "actions": remindActionsSince(s.remindOwner(), wind.ID, turnStart)}
+	if handoff {
+		done["background"] = map[string]any{"id": enc.id(), "state": encRunning}
+	}
+	emit("done", done)
+}
+
+// windTurnToEncarrec: un missatge al vent mentre fa un encàrrec en segon pla.
+// Al mateix fil, li arriba com a steer i queda desat amb un «apuntat»; a un
+// altre fil, es diu que està ocupat (un torn nou aturaria l'encàrrec).
+func (s *Server) windTurnToEncarrec(e *windEncarrec, wind companion.Wind, hist *windHistoryEntry, msg string, emit func(string, any), fail func(int, string)) {
+	cur := e.snapshot()
+	current := func() []llm.Message {
+		hist.mu.RLock()
+		defer hist.mu.RUnlock()
+		return append([]llm.Message(nil), hist.messages...)
+	}
+	bg := map[string]any{"id": cur.ID, "state": encRunning}
+	if hist.name != cur.Thread || strings.TrimSpace(msg) == "" {
+		reply := s.tr("Ara estic fent un encàrrec («", "I'm working on a task right now («") + oneLine(cur.Goal, 80) +
+			s.tr("»). T'aviso quan acabi; si el vols parar, toca «Atura».", "»). I'll let you know when it's done; tap «Stop» to stop it.")
+		emit("done", map[string]any{"reply": reply, "wind": wind.ID, "parcial": false, "history": petHistoryJSON(current()), "background": bg})
+		return
+	}
+	ack := s.tr("Apuntat: ho tinc en compte en l'encàrrec que estic fent. T'aviso quan acabi.",
+		"Noted: I'll take it into account in the task I'm working on. I'll let you know when it's done.")
+	now := time.Now().Unix()
+	if err := s.appendWindThread(wind, hist,
+		llm.Message{Role: "user", Content: msg, Ts: now, ID: newMessageID()},
+		llm.Message{Role: "assistant", Content: ack, Ts: now, ID: newMessageID()}); err != nil {
+		fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
+		return
+	}
+	if !windSteerQueue(turnKey{scope: s.sessDir(), kind: "wind", id: wind.ID}, msg, false) {
+		e.addPending(msg)
+	}
+	emit("done", map[string]any{"reply": ack, "wind": wind.ID, "parcial": false, "history": petHistoryJSON(current()), "background": bg})
 }
 
 // handleRotllanaChatStream és el torn en grup amb emissió en directe.

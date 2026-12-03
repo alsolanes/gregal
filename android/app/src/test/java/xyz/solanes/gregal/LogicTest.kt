@@ -327,6 +327,19 @@ class PdfDocTest {
         assertEquals("Pressupost obra.pdf", serverDocName("/api/winds/doc?name=Pressupost+obra.pdf"))
         assertEquals("informe.docx", serverDocName("/api/office/download?id=ab12", "informe.docx"))
     }
+
+    @Test
+    fun fitxersQueEnviaUnVent() {
+        val key = "ab".repeat(12)
+        val hosts = setOf("192.168.1.10", "gregal.exemple.cat")
+        assertEquals("/f/$key/passos.apk", serverFilePath("http://192.168.1.10:8080/f/$key/passos.apk", hosts))
+        assertEquals("/f/$key/passos.apk", serverFilePath("https://GREGAL.exemple.cat/f/$key/passos.apk", hosts))
+        assertEquals("/f/$key/web.zip", serverFilePath("/f/$key/web.zip", emptySet()))
+        assertEquals(null, serverFilePath("https://altra.web/f/$key/passos.apk", hosts))
+        assertEquals(null, serverFilePath("http://192.168.1.10/f/curta/passos.apk", hosts))
+        assertEquals(null, serverFilePath("http://192.168.1.10/f/$key/../x", hosts))
+        assertEquals("passos app.apk", serverDocName("/f/$key/passos%20app.apk"))
+    }
 }
 
 class TranscriptTextTest {

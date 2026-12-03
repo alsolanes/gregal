@@ -10,6 +10,10 @@
 - Cada resposta d'una rotllana porta nom i cara del parlant. La capçalera permet consultar perfils i modificar membres.
 - El botó enrere tanca primer la subpantalla, després torna per les pantalles visitades. No s'apila la connexió inicial com a destí al qual tornar.
 
+## Encàrrecs
+
+Demanar a un vent que faci una cosa (una app, una web) és un encàrrec: si no hi cap en un torn, continua en segon pla, sobreviu als reinicis i avisa al mòbil quan acaba, amb l'APK o l'enllaç. Vegeu [vents-encarrecs.ca.md](vents-encarrecs.ca.md).
+
 ## Persistència i compatibilitat
 
 Els catàlegs i el coneixement viuen a l'origen actiu: al dispositiu en mode local, o al servidor en mode remot. Dos clients del mateix compte i servidor consulten el mateix estat; no és una còpia automàtica de les dades locals al servidor.

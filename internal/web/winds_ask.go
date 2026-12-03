@@ -221,6 +221,9 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 		if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok {
 			rec.Resume.Workspace = scope.workspace
 		}
+		if enc := windEncarrecOf(ctx); enc != nil {
+			rec.Resume.Encarrec = enc.id()
+		}
 	}
 	rec.Expires = now.Add(ttl).UnixMilli()
 	rec.ExpiresAt = now.Add(ttl).UTC().Format(time.RFC3339)
