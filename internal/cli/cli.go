@@ -418,7 +418,11 @@ func Main(b Build) {
 	}
 	// Dins d'una targeta del Kanban (web), el TUI publica el seu estat.
 	p := tea.NewProgram(tui.WithKanban(m), opts...)
-	if _, err := p.Run(); err != nil {
+	// El log estandàrd va a tui.log mentre el TUI té la pantalla.
+	restauraLog := logDelTUI(profile.DataDir())
+	_, err = p.Run()
+	restauraLog()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "gregal:", err)
 		os.Exit(1)
 	}

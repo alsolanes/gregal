@@ -48,7 +48,7 @@ func (m Model) statsBlock() string {
 	if m.tokCached > 0 {
 		b.WriteString(" · cache " + llm.FmtCount(m.tokCached))
 	}
-	if usd, ok := agent.CostUSD(r.Provider, r.Model, m.tokUp, m.tokDown); ok {
+	if usd, ok := agent.CostUSD(r.Provider, r.Model, m.tokUp, m.tokCached, m.tokDown); ok {
 		b.WriteString(" · " + agent.FmtCost(usd))
 	}
 	done, failed := 0, 0

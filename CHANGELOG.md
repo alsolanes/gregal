@@ -24,6 +24,8 @@
 ## v1.122.0 - 2026-12-03 - Actualització automàtica de l'escriptori arreglada
 
 - **Escriptori: l'actualització automàtica torna a funcionar.** Les últimes versions de l'app sortien sense les dependències d'`electron-updater` (`builder-util-runtime`, `js-yaml`…) dins l'`app.asar`, perquè es construïen amb un `node_modules` enllaçat; l'app es quedava en «actualització manual» i calia baixar l'instal·lador. Ara la comprovació de la release verifica que hi són totes, i si `electron-updater` no carrega l'app diu per què al registre. Per passar a aquesta versió cal instal·lar-la a mà una última vegada.
+- **El TUI ja no s'embruta amb línies de registre.** Avisos interns com «notes: 1 injectades a …» sortien enmig de la pantalla i trencaven el quadre d'escriure. Ara, mentre el TUI és obert, van a `tui.log` a la carpeta de dades del perfil; els modes sense TUI (`-p`, servidor, Telegram) continuen escrivint-los a stderr.
+- **El cost descompta la cache del proveïdor.** Els tokens d'entrada que DeepSeek, Claude o OpenAI serveixen de la seva cache es cobren al preu de lectura de cache (el del catàleg, o `cache_read` a `cost:`), i no al preu d'entrada sencer. A `/stats`, al resum del torn, a `-p`, al taller web i al límit de cost autònom, una sessió llarga ja no surt diverses vegades més cara del que és. Si el model no té preu de cache, es cobra com abans.
 
 ## v1.121.0 - 2026-12-02 - Actualitzacions soles amb l'app oberta
 
