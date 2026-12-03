@@ -308,6 +308,8 @@ data class ActiveAgent(
     val mode: String,
     val project: String,
     val events: List<LiveEvent>,
+    /** Claus de les aprovacions i preguntes que el torn encara espera (null: servidor antic). */
+    val pending: List<String>? = null,
 )
 
 /** Resposta d'un torn de xat amb un vent: text + avisos reals programats.
@@ -334,7 +336,9 @@ data class WindNovetat(val ts: Long, val wind: String, val name: String, val sou
     /** Compte que la va provocar: l'app no avisa mai d'un altre compte. */
     val owner: String = "",
     /** Ja llegida (en aquest o en un altre dispositiu). */
-    val read: Boolean = false)
+    val read: Boolean = false,
+    /** La conversa de Codi (nom desat) d'un torn acabat o que espera: l'avís hi porta. */
+    val conversation: String = "")
 
 /** Una decisió d'una targeta d'«Avui»: obre la conversa amb el vent i li diu [prompt], o reprèn el fil [thread] si en porta. */
 data class AvuiAction(val label: String, val prompt: String, val thread: String = "")

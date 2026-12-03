@@ -231,10 +231,12 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 	// Avís: amb l'app tancada o en segon pla, un vent que espera el teu permís
 	// o la teva resposta ha de sonar (com el xat principal). Amb l'app oberta,
 	// pushNovetat no molesta.
+	// L'avís porta al xat del vent que espera, no al de Gregal.
+	lloc := s.windLloc(rec.Wind)
 	if r.Type == "question" {
-		rec.Notice = s.recordTornText("Tinc una pregunta per tu: «" + firstNonEmpty(r.Query, r.What) + "». Obre l'app i contesta-la.")
+		rec.Notice = s.recordTornText(lloc, "Tinc una pregunta per tu: «"+firstNonEmpty(r.Query, r.What)+"». Obre l'app i contesta-la.")
 	} else {
-		rec.Notice = s.recordTornNecessita(firstNonEmpty(r.What, r.Name))
+		rec.Notice = s.recordTornNecessita(lloc, firstNonEmpty(r.What, r.Name))
 	}
 
 	ch := make(chan windAnswer, 1)

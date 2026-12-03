@@ -1,0 +1,97 @@
+package xyz.solanes.gregal
+
+import android.app.Application
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * Tocar un avís ha d'obrir la conversa que l'ha provocat. Abans, un torn de
+ * Codi acabat o el permís que demanava un altre vent arribaven del servidor com
+ * a novetat del vent Gregal, i el toc obria el xat de Gregal.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class NotificationTargetTest {
+    private fun novetat(wind: String = "gregal", source: String = "torn", conversation: String = "") =
+        WindNovetat(100, wind, "Gregal", source, "Espero el teu permís", id = "n-abcd1", conversation = conversation)
+
+    @Test fun `un torn de Codi porta a la seva conversa`() {
+        assertEquals("code:2026-12-03-app", WindNotifications.targetOf(novetat(conversation = "2026-12-03-app")))
+    }
+
+    @Test fun `el permis d'un vent porta al seu xat i una rotllana a la seva`() {
+        assertEquals("wind:xaloc", WindNotifications.targetOf(novetat(wind = "xaloc")))
+        assertEquals("rot:colla1", WindNotifications.targetOf(novetat(wind = "xaloc", source = "feina:colla1")))
+        // La resposta d'un permís aparcat d'un xat 1:1 torna al xat del vent.
+        assertEquals("wind:xaloc", WindNotifications.targetOf(novetat(wind = "xaloc", source = "feina:decisio")))
+    }
+
+    @Test fun `la novetat del servidor porta la conversa`() {
+        val n = AvuiJson.novetat("""{"novetat":{"ts":1,"wind":"gregal","name":"Gregal","source":"torn","text":"Fet","id":"n-abcd1","conversation":"2026-12-03-app"}}""")
+        assertEquals("2026-12-03-app", n?.conversation)
+        // Servidor antic: sense camp, cap conversa (porta al vent, com abans).
+        val old = AvuiJson.novetat("""{"novetat":{"ts":1,"wind":"xaloc","name":"Xaloc","source":"remind","text":"Hola","id":"n-abcd2"}}""")
+        assertEquals("", old?.conversation)
+    }
+
+    @Test fun `l'avis publicat obre la conversa de Codi exacta`() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val origin = NotificationOrigins.local().id
+        WindNotifications.veu(ctx, novetat(conversation = "2026-12-03-app"), origin)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val posted = nm.activeNotifications.single { it.tag?.contains("code:2026-12-03-app") == true }
+        val intent = shadowOf(posted.notification.contentIntent).savedIntent
+        val dest = NotificationNavigation.consume(intent)
+        assertNotNull(dest)
+        assertEquals("code:2026-12-03-app", dest!!.target)
+        assertEquals(origin, dest.originId)
+    }
+
+    @Test fun `dos avisos de converses diferents no es trepitgen`() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val origin = NotificationOrigins.local().id
+        WindNotifications.veu(ctx, novetat(conversation = "conv-a"), origin)
+        WindNotifications.veu(ctx, novetat(wind = "xaloc"), origin)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val targets = nm.activeNotifications.map { NotificationNavigation.consume(shadowOf(it.notification.contentIntent).savedIntent)?.target }
+        assertTrue(targets.containsAll(listOf("code:conv-a", "wind:xaloc")))
+    }
+
+    @Test fun `el permis de Codi en segon pla obre la conversa que espera`() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        AppVisibility.foreground = false
+        val origin = NotificationOrigins.local().id
+        GregalNotifications.needsYou(ctx, origin, target = "code:conv-b")
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val posted = nm.activeNotifications.single { it.tag == "gregal-needs:$origin" }
+        assertEquals("code:conv-b", NotificationNavigation.consume(shadowOf(posted.notification.contentIntent).savedIntent)?.target)
+        // Contestada (aquí o a l'escriptori): l'avís se'n va.
+        GregalNotifications.needsYouDone(ctx, origin)
+        assertFalse(nm.activeNotifications.any { it.tag == "gregal-needs:$origin" })
+    }
+
+    @Test fun `el torn de Codi acabat obre la conversa i aparella el servei pel target`() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        AppVisibility.foreground = false
+        val origin = NotificationOrigins.local().id
+        GregalNotifications.workFinished(ctx, hasAnswer = true, userText = "fes", answer = "Fet", origin = origin,
+            openTarget = "code:conv-c")
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val posted = nm.activeNotifications.single { it.tag?.contains("code:conv-c") == true }
+        assertEquals("code:conv-c", NotificationNavigation.consume(shadowOf(posted.notification.contentIntent).savedIntent)?.target)
+    }
+}

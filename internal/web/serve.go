@@ -1938,9 +1938,11 @@ func interactiveEventPayload(event string, value any) json.RawMessage {
 	var allowed []string
 	switch event {
 	case "approve_request":
-		allowed = []string{"key", "call_id", "name", "args", "timeout_s", "auto_approve_allowed", "reason", "forced"}
+		allowed = []string{"key", "call_id", "name", "args", "timeout_s", "auto_approve_allowed", "reason", "forced", "conversation"}
 	case "question_request":
-		allowed = []string{"key", "call_id", "query", "options", "timeout_s"}
+		allowed = []string{"key", "call_id", "query", "options", "timeout_s", "conversation"}
+	case "approve_resolved", "question_resolved":
+		allowed = []string{"key", "call_id", "approved"}
 	case "tool_call":
 		allowed = []string{"id", "name", "args"}
 	case "tool_result":
@@ -3230,11 +3232,14 @@ func (s *Server) runTurn(runCtx context.Context, task string, imgs []string, req
 	if mode == agent.ModeGoal {
 		s.emitGoal(emit, goal.TurnReply(hist, lastReply))
 	}
-	emit("done", map[string]string{"reply": lastReply})
+	// Primer es desa: el nom de la conversa viatja al «done» i a l'avís, i
+	// tocar l'avís al mòbil obre aquesta conversa (abans, el xat de Gregal).
+	s.autosave()
+	conversa := s.conversaDesada()
+	emit("done", map[string]string{"reply": lastReply, "conversation": conversa})
 	// El torn s'ha acabat: si el mòbil és fora de l'app, ha de saber-ho. Va
 	// per les novetats (push + sondeig + dedupe de l'app), no per un camí nou.
-	s.recordTornAcabat(lastReply)
-	s.autosave()
+	s.recordTornAcabat(lastReply, conversa)
 	verdict := ""
 	if verifica && feinaDeVeritat(journalAbans, tools.Active.Seq(), diffAbans, tools.GitDiff(ws)) {
 		// A la sala, la verificació és feina del revisor.
@@ -3502,7 +3507,8 @@ func (s *Server) waitApproval(ctx context.Context, emit func(string, any), id, n
 	// timeout_s és el nombre de segons (0 = sense límit); auto_approve_allowed
 	// és booleà perquè el client només aprovi automàticament quan el
 	// servidor ho autoritza.
-	req := map[string]any{"key": key, "call_id": id, "name": name, "args": argsPerAprovar(args), "timeout_s": segons, "auto_approve_allowed": autoApproveAllowed}
+	conversa := s.conversaDesada()
+	req := map[string]any{"key": key, "call_id": id, "name": name, "args": argsPerAprovar(args), "timeout_s": segons, "auto_approve_allowed": autoApproveAllowed, "conversation": conversa}
 	// reason/forced: per què es pregunta (navegador: «actuar a botiga.cat»,
 	// «acció irreversible») i si és una pregunta que no es pot recordar.
 	for _, e := range extra {
@@ -3514,7 +3520,7 @@ func (s *Server) waitApproval(ctx context.Context, emit func(string, any), id, n
 	emit("approve_request", req)
 	// El torn es quedarà esperant: si l'app és fora, ho ha de saber. Amb l'app
 	// oberta no notifica (ella mateixa ho veu a la pantalla).
-	avís := s.recordTornNecessita(name)
+	avís := s.recordTornNecessita(tornLloc{Conversa: conversa}, name)
 	oblida := func() {
 		s.mu.Lock()
 		delete(s.approvals, key)
@@ -3525,6 +3531,10 @@ func (s *Server) waitApproval(ctx context.Context, emit func(string, any), id, n
 	select {
 	case ok := <-ch:
 		oblida()
+		// Els altres clients (el mòbil, una altra pestanya) tanquen el diàleg:
+		// sense això, qui es reconnectava hi tornava a veure una pregunta ja
+		// contestada i, en respondre-la, rebia «caducada».
+		emit("approve_resolved", map[string]any{"key": key, "call_id": id, "approved": ok})
 		return ok, false
 	case <-ctx.Done():
 		oblida()
@@ -3585,9 +3595,10 @@ func (s *Server) waitQuestion(ctx context.Context, emit func(string, any), id, q
 	limit, para, segons := s.esperaResposta()
 	defer para()
 	defer turnLogFrom(ctx).waiting()()
-	emit("question_request", map[string]any{"key": key, "call_id": id, "query": query, "options": labels, "timeout_s": segons})
+	conversa := s.conversaDesada()
+	emit("question_request", map[string]any{"key": key, "call_id": id, "query": query, "options": labels, "timeout_s": segons, "conversation": conversa})
 	// Igual que amb el permís: una pregunta sense contestar atura el torn.
-	avís := s.recordTornNecessita(query)
+	avís := s.recordTornNecessita(tornLloc{Conversa: conversa}, query)
 	oblida := func() {
 		s.mu.Lock()
 		delete(s.questions, key)
@@ -3597,6 +3608,7 @@ func (s *Server) waitQuestion(ctx context.Context, emit func(string, any), id, q
 	select {
 	case ans := <-ch:
 		oblida()
+		emit("question_resolved", map[string]any{"key": key, "call_id": id})
 		return ans, false
 	case <-ctx.Done():
 		oblida()

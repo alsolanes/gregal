@@ -611,10 +611,12 @@ class GregalApi(val base: String, val token: String) {
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
     fun getActive(): ActiveAgent? {
-        val a = getAs<ActiveDto>("/api/active").active ?: return null
+        val dto = getAs<ActiveDto>("/api/active")
+        val a = dto.active ?: return null
         return ActiveAgent(
             id = a.id, task = a.task, startedAt = a.startedAt, role = a.role, mode = a.mode, project = a.project,
             events = a.events.map { e -> LiveEvent(e.kind, e.text) },
+            pending = dto.pending,
         )
     }
 
@@ -1581,7 +1583,7 @@ object AvuiJson {
         if (j.text.isBlank()) null else WindNovetat(
             ts = j.ts, wind = j.wind, name = j.name, source = j.source, text = j.text,
             job = j.job, card = j.card, quiet = j.quiet, messageId = j.messageId,
-            id = j.id, owner = j.owner, read = j.read,
+            id = j.id, owner = j.owner, read = j.read, conversation = j.conversation,
         )
 
     private fun card(j: AvuiCardDto): AvuiCard = AvuiCard(
@@ -1802,7 +1804,10 @@ internal class ActiveAgentDto(
     val role: String = "", val mode: String = "", val project: String = "", val events: List<LiveEventDto> = emptyList(),
 )
 
-@Serializable internal class ActiveDto(val active: ActiveAgentDto? = null)
+@Serializable internal class ActiveDto(
+    val active: ActiveAgentDto? = null,
+    @SerialName("pending_interactions") val pending: List<String>? = null,
+)
 
 
 /** Un missatge d'un fil (vent, rotllana, mascota): `ts` en segons o mil·lisegons. */
@@ -2062,6 +2067,7 @@ internal class NovetatDto(
     val job: String = "", val card: String = "", val quiet: Boolean = false,
     @SerialName("message_id") val messageId: String = "",
     val id: String = "", val owner: String = "", val read: Boolean = false,
+    val conversation: String = "",
 )
 
 @Serializable internal class NovetatDto1(val novetat: NovetatDto? = null)
