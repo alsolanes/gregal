@@ -1182,9 +1182,19 @@ func GitDiff(dir string) string {
 	return truncate("```diff\n"+body+"\n```", 8000)
 }
 
+// GitTimeout és el que pot trigar una ordre de git interna (estat, diff per
+// al revisor, punts de control). Sense límit, un git penjat (un index.lock,
+// un antivirus, un repo enorme) deixava penjat el final del torn: el 3/12 un
+// torn de Codi va quedar «en marxa» 88 minuts després de respondre, entre
+// l'estat del repo i el diff per al revisor. Passat el temps, git falla i qui
+// el crida fa com si no hi hagués repo (GitDiff torna "").
+var GitTimeout = 60 * time.Second
+
 func gitOut(dir string, args ...string) (string, error) {
 	full := append([]string{"-C", dir}, args...)
-	c := exec.Command("git", full...)
+	ctx, cancel := context.WithTimeout(context.Background(), GitTimeout)
+	defer cancel()
+	c := exec.CommandContext(ctx, "git", full...)
 	// Limitat a la font (vegeu MaxCaptureBytes): un «git log -p» sobre
 	// una història llarga pot ser de centenars de MB.
 	var out limitedWriter
