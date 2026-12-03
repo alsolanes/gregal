@@ -2821,6 +2821,11 @@ func (s *Server) emitVerify(emit func(string, any), workspace string) string {
 	emit("verify_start", map[string]string{})
 	r := s.cfg.Roles["reviewer"]
 	p := s.cfg.Providers[r.Provider]
+	// El que veurà el revisor es prepara ABANS d'engegar el seu rellotge: el
+	// diff es calculava dins de la crida, quan el termini ja corria, i un git
+	// lent el consumia sencer (el revisor fallava amb «context deadline
+	// exceeded» sense haver arribat a preguntar res).
+	transcript, diff := s.transcriptTail(6), tools.GitDiff(workspace)
 	ctx, cancel := context.WithTimeout(context.Background(), 900*time.Second)
 	defer cancel()
 	// El veredicte és una línia i uns punts: sense «think» al rol revisor,
@@ -2831,7 +2836,7 @@ func (s *Server) emitVerify(emit func(string, any), workspace string) string {
 		think = "no"
 	}
 	ctx = llm.WithThink(ctx, think)
-	v, raw, err := verify.Run(ctx, s.client, p, r, s.transcriptTail(6), tools.GitDiff(workspace), s.cfg.Lang())
+	v, raw, err := verify.Run(ctx, s.client, p, r, transcript, diff, s.cfg.Lang())
 	if err != nil {
 		emit("verify", map[string]string{"verdict": "error", "detail": err.Error()})
 		return "error"
