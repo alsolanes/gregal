@@ -88,7 +88,7 @@
 .hero-card .ico { display:none; }
 #composer { padding:12px 24px 22px; }
 #box { border-radius:18px; padding:16px 18px 12px; border-color:var(--line-hi);
-  box-shadow:0 6px 24px var(--ombra); }
+  box-shadow:none; }
 #box:focus-within { border-color:var(--accent); box-shadow:0 6px 24px var(--ombra),0 0 0 2px var(--accent-soft); }
 #in { min-height:42px; padding:0; }
 .composer-row { margin-top:12px; gap:9px; }
@@ -107,7 +107,7 @@
 #turnTimer[data-phase="idle"] { border-color:var(--line); color:var(--muted); background:transparent; }
 .run-summary { width:min(820px,100%); margin:4px auto; padding:16px 18px;
   border:1px solid var(--line-hi); border-radius:14px; background:var(--surface);
-  box-shadow:0 8px 24px var(--ombra); }
+  box-shadow:none; }
 .run-summary-title { display:flex; align-items:center; gap:8px; margin-bottom:12px;
   color:var(--ink); font-size:var(--t3); font-weight:600; }
 .run-summary-section { padding-top:10px; border-top:1px solid var(--line); }
@@ -209,11 +209,13 @@ button.primary:not(:disabled):hover { background:var(--accent-hi); }
 button.primary:disabled { opacity:.5; }
 button.danger { border-radius:8px; padding:6px 12px; transition:background .15s ease; }
 button.danger:not(:disabled):hover { background:var(--red-soft); }
+/* Botons secundaris de les pàgines: text, i un fons suau en passar-hi; sense vora. */
 .workspace-page .ghost:not(.icon-btn), #prefsModal .ghost:not(.icon-btn) {
-  min-height:32px; padding:6px 12px; border-color:var(--line-hi); border-radius:8px;
-  background:var(--surface); color:var(--text); }
+  min-height:32px; padding:6px 12px; border-color:transparent; border-radius:var(--r-sm);
+  background:transparent; color:var(--text); }
 .workspace-page .ghost:not(.icon-btn):not(:disabled):hover, #prefsModal .ghost:not(.icon-btn):not(:disabled):hover {
-  border-color:var(--accent); background:var(--surface-hi); color:var(--ink); }
+  border-color:transparent; background:var(--hover-alt); color:var(--ink); }
+.workspace-page .ghost:not(.icon-btn):active { background:var(--accent-soft-hi); }
 
 /* Form fields: readable sans by default; monospace only where the value is code. */
 .page-card input, .page-card select,
@@ -233,7 +235,7 @@ button.danger:not(:disabled):hover { background:var(--red-soft); }
   letter-spacing:-.025em; line-height:1.2; }
 .page-copy { font-size:var(--t3); line-height:1.6; }
 .page-grid { margin-top:24px; }
-.page-card { border-radius:12px; padding:18px; background:var(--surface); }
+.page-card { border-radius:var(--r-lg); padding:18px; background:var(--surface); border:0; }
 .page-card h2 { font-size:var(--t3); font-weight:600; }
 .page-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px 8px; margin:0 0 22px; }
 .page-head > h1 { flex:1 0 100%; margin:0; }
@@ -446,10 +448,11 @@ body.view-summary .work-group { display:none; }
 /* First page: what is pending in this project, then where to continue. */
 .home-context { display:flex; flex-direction:column; gap:14px; margin-top:22px; }
 .home-pills { display:flex; flex-wrap:wrap; gap:8px; }
-.home-pill { display:inline-flex; align-items:center; gap:8px; min-height:32px; padding:0 13px; border:1px solid var(--line-hi);
-  border-radius:99px; background:var(--surface); color:var(--text); font:inherit; font-size:var(--t2); cursor:pointer;
-  transition:border-color .15s ease, background .15s ease; }
-.home-pill:hover { border-color:var(--accent); background:var(--surface-hi); color:var(--ink); }
+/* Sota el camp de la portada: text discret que només es marca en passar-hi (D-18). */
+.home-pill { display:inline-flex; align-items:center; gap:8px; min-height:32px; padding:0 12px; border:0;
+  border-radius:var(--r-sm); background:transparent; color:var(--muted); font:inherit; font-size:var(--t2); cursor:pointer;
+  transition:background .15s ease, color .15s ease; }
+.home-pill:hover { background:var(--hover); color:var(--ink); }
 .home-pill-dot { width:7px; height:7px; border-radius:50%; background:var(--faint); }
 .home-pill-dot.changes { background:var(--accent); }
 .home-pill-dot.busy { background:var(--amber); animation:pulse 1.1s ease-in-out infinite; }
@@ -749,7 +752,7 @@ body .workshop-bay { container-type:inline-size; container-name:bay; }
 .ar-last.ar-flash, .ar .ar-editor textarea.ar-flash { animation:arFlash 1.4s ease-out; }
 /* Arena: l'assistent i la guia «què guanya a què» (arena-builder.js, arena-playbook.js) */
 .ar-build { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; border:1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
-  background:linear-gradient(100deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), color-mix(in srgb, #ff9f43 10%, var(--surface))); }
+  background:var(--surface); }
 .ar-build > div { display:flex; flex-direction:column; gap:1px; flex:1; min-width:0; font-size:var(--t2); }
 .ar-build .ar-muted { font-size:var(--t2); }
 .ar-build-ic { font-size:var(--t5); animation:arTwinkle 2.6s ease-in-out infinite; }
