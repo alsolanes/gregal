@@ -35,7 +35,7 @@
 
 .bl-list { display:flex; flex-direction:column; gap:14px; }
 .bl-group { display:flex; flex-direction:column; gap:6px; }
-.bl-group-head { display:flex; align-items:center; gap:8px; margin:0; color:var(--muted); font-size:var(--t1); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+.bl-group-head { display:flex; align-items:center; gap:8px; margin:0; color:var(--muted); font-size:var(--t1); font-weight:600; }
 .bl-dot { width:8px; height:8px; border-radius:50%; background:var(--c); }
 .bl-row { display:flex; flex-direction:column; gap:3px; width:100%; padding:9px 11px; border:1px solid var(--line); border-left:3px solid var(--c); border-radius:10px; background:var(--surface); color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .bl-row:hover { border-color:color-mix(in srgb, var(--c) 45%, var(--line)); }
@@ -68,7 +68,7 @@
 .bl-actions .bl-inline { flex-basis:100%; }
 
 .bl-section { display:flex; flex-direction:column; gap:6px; padding-top:10px; border-top:1px solid var(--line); }
-.bl-section h3 { margin:0; color:var(--muted); font-size:var(--t1); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+.bl-section h3 { margin:0; color:var(--muted); font-size:var(--t1); font-weight:600; }
 .bl-text { margin:0; white-space:pre-wrap; color:var(--ink); font-size:var(--t2); line-height:1.5; }
 .bl-criteria { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
 .bl-criteria li { display:grid; grid-template-columns:auto 1fr; gap:2px 9px; align-items:start; font-size:var(--t2); }
@@ -87,7 +87,7 @@
 
 .bl-form { gap:12px; }
 .bl-field { display:flex; flex-direction:column; gap:5px; }
-.bl-label { color:var(--muted); font-size:var(--t1); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+.bl-label { color:var(--muted); font-size:var(--t1); font-weight:600; }
 .bl-help { color:var(--faint); font-size:var(--t1); }
 .bl-field input, .bl-field textarea { width:100%; box-sizing:border-box; padding:7px 10px; border-radius:9px; border:1px solid var(--line-hi); background:var(--raised); color:var(--ink); font:inherit; font-size:var(--t2); resize:vertical; }
 .bl-form-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; }
