@@ -225,7 +225,16 @@ fun roleLabel(r: String, lang: String = "ca"): String {
 data class SessionInfo(val name: String, val msgs: Int, val moment: String,
                        val title: String = "", val at: String = "", val current: Boolean = false,
                        /** La carpeta del projecte on es va desar (buida a les converses antigues). */
-                       val workspace: String = "") {
+                       val workspace: String = "",
+                       /**
+                        * El projecte on va a la llista (`project_dir`): el repo principal
+                        * per a un worktree, buit si no és de cap. Null amb un servidor antic:
+                        * llavors mana [workspace] (vegeu [projectOf]).
+                        */
+                       val projectDir: String? = null,
+                       /** El nom de la conversa mare (una subsessió); buit si no en té. */
+                       val parent: String = "",
+                       val pinned: Boolean = false) {
     fun displayTitle(): String = title.ifBlank { name }
 }
 

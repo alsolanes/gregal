@@ -526,7 +526,8 @@ class GregalApi(val base: String, val token: String) {
     fun postRewindTo(seq: Int): String = postAs<SummaryDto>("/api/rewind-to", JSONObject().put("seq", seq)).summary
 
     fun getSessions(): List<SessionInfo> = getAs<List<SessionDto>>("/api/sessions").map { o ->
-        SessionInfo(o.name, o.msgs, o.whenText, o.title, o.at, o.current, o.workspace)
+        SessionInfo(o.name, o.msgs, o.whenText, o.title, o.at, o.current, o.workspace,
+            projectDir = o.projectDir, parent = o.parent, pinned = o.pinned)
     }
 
     // ---- Contracte de torns v2 (cua + events durables) ----
@@ -1763,6 +1764,9 @@ internal class ParallelItemDto(
 internal class SessionDto(
     val name: String = "", val msgs: Int = 0, @SerialName("when") val whenText: String = "",
     val title: String = "", val at: String = "", val current: Boolean = false, val workspace: String = "",
+    /** El projecte de la conversa a la llista; null amb un servidor que encara no el dona. */
+    @SerialName("project_dir") val projectDir: String? = null,
+    val parent: String = "", val pinned: Boolean = false,
 )
 
 @Serializable
