@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Android: la revisió visual, primera part (lletra, superfícies i talls).** Les capçaleres de secció ja no van en majúscules espaiades («El dia dels teus vents», «Com funciona», «Projectes», «En ús»…). Els radis són els dos de l'escriptori, 8 i 16. La portada de Codi duu la salutació en la tinta del tema i cap lluïssor, i els compositors marquen el focus només amb la vora d'accent. A Avui, les targetes són planes i els botons, discrets. Amb el mòbil estret i la lletra gran ja no es tallen els botons de Feina, les rajoles de Gregal Docs, el títol d'Automatitzacions ni els filtres del Backlog, i l'adreça del servidor de Preferències › General no es parteix en tres trossos. «Canvia de servidor» del calaix ja no sembla desactivat.
+
 ## v1.122.0 - 2026-12-03 - Actualització automàtica de l'escriptori arreglada
 
 - **Escriptori: l'actualització automàtica torna a funcionar.** Les últimes versions de l'app sortien sense les dependències d'`electron-updater` (`builder-util-runtime`, `js-yaml`…) dins l'`app.asar`, perquè es construïen amb un `node_modules` enllaçat; l'app es quedava en «actualització manual» i calia baixar l'instal·lador. Ara la comprovació de la release verifica que hi són totes, i si `electron-updater` no carrega l'app diu per què al registre. Per passar a aquesta versió cal instal·lar-la a mà una última vegada.

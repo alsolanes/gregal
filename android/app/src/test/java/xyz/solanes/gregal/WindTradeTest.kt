@@ -74,7 +74,7 @@ class WindTradeTest {
         }
         ui.onNodeWithText("Nivell 4").assertExists()
         ui.onNodeWithText("2 coneixements estudiats · 7 lliçons apreses de les converses").assertExists()
-        ui.onNodeWithText("EL QUE POT VIGILAR PER TU").assertExists()
+        ui.onNodeWithText("El que pot vigilar per tu").assertExists()
         ui.onNodeWithText("Fes-lo més expert").assertExists()
         ui.onAllNodesWithText("Activa")[0].performClick()
         ui.waitForIdle()

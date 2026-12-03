@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbDownOffAlt
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.ThumbUpOffAlt
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -34,7 +35,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -221,11 +221,9 @@ private fun AvuiCardView(
     val accent = wind?.let { Color(it.argb) } ?: Sea
     var expanded by remember(c.id) { mutableStateOf(false) }
     val shape = GregalShape.lg
-    val bg = if (prominent) Modifier.background(Brush.linearGradient(listOf(accent.copy(alpha = .13f), SuperficieAlta.copy(alpha = .55f))))
-    else Modifier.background(SuperficieAlta.copy(alpha = .5f))
+    // Plana com a l'escriptori: el que destaca és el lloc, no un tint de color.
     Column(
-        Modifier.fillMaxWidth().clip(shape).then(bg)
-            .border(1.dp, if (prominent) accent.copy(alpha = .30f) else Line, shape)
+        Modifier.fillMaxWidth().clip(shape).background(SuperficieAlta.copy(alpha = .5f))
             .clickable(enabled = c.body.isNotBlank()) { expanded = !expanded }
             .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp)
             .testTag("avui-card-${c.id}"),
@@ -289,13 +287,13 @@ private val RoundedCornerShape12 = androidx.compose.foundation.shape.RoundedCorn
 @Composable
 private fun AvuiButton(label: String, icon: ImageVector?, filled: Boolean = false, tag: String, onClick: () -> Unit) {
     Row(
-        Modifier.heightIn(min = 34.dp).clip(GregalShape.pill)
-            .background(if (filled) Ink else Color.Transparent)
+        Modifier.minimumInteractiveComponentSize().heightIn(min = 34.dp).clip(GregalShape.pill)
+            .background(if (filled) SeaSoft(.14f) else Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = if (filled) 12.dp else 9.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (icon != null) Icon(icon, null, tint = if (filled) Superficie else Muted, modifier = Modifier.size(15.dp))
-        Text(label, color = if (filled) Superficie else Muted, fontSize = GregalSize.caption, fontWeight = if (filled) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+        if (icon != null) Icon(icon, null, tint = if (filled) Ink else Muted, modifier = Modifier.size(15.dp))
+        Text(label, color = if (filled) Ink else Muted, fontSize = GregalSize.caption, fontWeight = if (filled) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
     }
 }
 

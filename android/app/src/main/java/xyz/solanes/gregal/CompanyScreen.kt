@@ -542,7 +542,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     @Composable
                     fun InboxRow(entry: VentsInboxRow, showSectionHeader: String?) {
                         if (showSectionHeader != null) {
-                            Text(showSectionHeader.uppercase(), color = Muted, style = GregalType.overline,
+                            Text(showSectionHeader, color = Muted, style = GregalType.overline,
                                 modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 4.dp))
                         }
                         val id = entry.key.substringAfter(':')
@@ -2335,7 +2335,7 @@ private fun CrewMemberRow(lang: String, w: Wind, why: String, isNew: Boolean) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(w.name, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.Bold)
-                if (isNew) Text(tr(lang, "app.crew.new").uppercase(), color = Sea, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
+                if (isNew) Text(tr(lang, "app.crew.new"), color = Sea, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp, modifier = Modifier.background(SeaSoft(0.14f), RoundedCornerShape(999.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
             }
             Text(w.role, color = Muted, fontSize = GregalSize.caption)

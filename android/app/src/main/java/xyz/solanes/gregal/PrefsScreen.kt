@@ -147,8 +147,10 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             ChoicePills(listOf("system" to t("app.prefs.languageSystem"), "ca" to "Català", "en" to "English"), idiomaChoice, { vm.setIdioma(it) })
                         }
                         PrefsSection(t("app.prefs.server"))
-                        SettingsRow(Icons.Rounded.Dns, if (conn.local) t("app.server.thisDevice") else "${conn.host}:${conn.port}",
-                            trailing = { TextButton(onClick = { vm.switchServer() }) { Text(t("app.server.switch")) } })
+                        // L'adreça té tota la fila i el botó va a sota: al costat, a 360 dp
+                        // i amb la lletra gran, l'adreça es partia en tres trossos.
+                        SettingsRow(Icons.Rounded.Dns, if (conn.local) t("app.server.thisDevice") else "${conn.host}:${conn.port}")
+                        TextButton(onClick = { vm.switchServer() }, modifier = Modifier.padding(start = 54.dp)) { Text(t("app.server.switch")) }
                         if (!conn.local) PrefsLink(PrefsPage.Notifications, idioma, if (idioma == "en") "Device notification status" else "Estat dels avisos del dispositiu", ::open)
                         PrefsLink(PrefsPage.About, idioma, "Gregal Android ${vm.versionNameInstalada()}", ::open)
                     }
@@ -367,7 +369,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
 
 /** Quiet settings groups, with no repeated frame around each control. */
 @Composable
-private fun PrefsGroup(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(12.dp), content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun PrefsGroup(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp), content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(modifier.padding(padding), content = content)
 }
 
@@ -383,7 +385,7 @@ private fun PrefsLink(page: PrefsPage, lang: String, detail: String, open: (Pref
         PrefsPage.Server -> Icons.Rounded.Dns
         else -> Icons.Rounded.Settings
     }
-    Row(Modifier.fillMaxWidth().clickable { open(page) }.heightIn(min = 72.dp).padding(horizontal = 8.dp, vertical = 12.dp),
+    Row(Modifier.fillMaxWidth().clickable { open(page) }.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(icon, null, tint = Muted, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -397,8 +399,8 @@ private fun PrefsLink(page: PrefsPage, lang: String, detail: String, open: (Pref
 @Composable
 private fun PrefsSection(text: String) {
     Text(
-        text, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, color = Faint,
-        modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp),
+        text, style = GregalType.overline, color = Muted,
+        modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 4.dp),
     )
 }
 

@@ -451,7 +451,7 @@ internal fun CalaixSection(
         shelves.forEach { sh ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("shelf-${sh.name}")) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(sh.title.uppercase(), color = Muted, style = GregalType.overline, modifier = Modifier.weight(1f))
+                    Text(sh.title, color = Muted, style = GregalType.overline, modifier = Modifier.weight(1f))
                     if (sh.items.isNotEmpty()) Text("${sh.items.size}", color = Faint, style = GregalType.caption)
                 }
                 if (sh.note.isNotBlank()) Text(sh.note, color = Muted, style = GregalType.caption)
@@ -556,12 +556,12 @@ private fun RecipesView(lang: String, items: List<Map<String, Any?>>, accent: Co
                 if (open) {
                     val ing = CalaixJson.strings(r, "ingredients")
                     if (ing.isNotEmpty()) {
-                        Text(tr(lang, "app.calaix.ingredients").uppercase(), color = Muted, style = GregalType.overline, modifier = Modifier.padding(top = 4.dp))
+                        Text(tr(lang, "app.calaix.ingredients"), color = Muted, style = GregalType.overline, modifier = Modifier.padding(top = 4.dp))
                         ing.forEach { Text("•  $it", color = Tinta, style = GregalType.bodySmall) }
                     }
                     val steps = CalaixJson.strings(r, "steps")
                     if (steps.isNotEmpty()) {
-                        Text(tr(lang, "app.calaix.steps").uppercase(), color = Muted, style = GregalType.overline, modifier = Modifier.padding(top = 4.dp))
+                        Text(tr(lang, "app.calaix.steps"), color = Muted, style = GregalType.overline, modifier = Modifier.padding(top = 4.dp))
                         steps.forEachIndexed { i, s ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("${i + 1}", color = accent, fontSize = GregalSize.small, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp))

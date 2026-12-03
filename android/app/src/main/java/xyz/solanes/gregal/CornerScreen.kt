@@ -216,7 +216,7 @@ private fun CornerJournal(lang: String, st: CornerState?, onRevert: (Int) -> Uni
     val s = st ?: return
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         if (s.versions.isNotEmpty()) item {
-            Text(tr(lang, "app.corner.versions").uppercase(), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
+            Text(tr(lang, "app.corner.versions"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(vertical = 6.dp))
         }
         items(s.versions, key = { "v" + it.n }) { v ->
@@ -229,7 +229,7 @@ private fun CornerJournal(lang: String, st: CornerState?, onRevert: (Int) -> Uni
             }
         }
         item {
-            Text(tr(lang, "app.corner.journal").uppercase(), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
+            Text(tr(lang, "app.corner.journal"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
         }
         if (s.journal.isEmpty()) item { Text(tr(lang, "app.corner.nothing"), color = Muted, fontSize = GregalSize.small) }

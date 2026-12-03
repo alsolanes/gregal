@@ -158,7 +158,7 @@ internal fun UserProfileFields(vm: GregalViewModel, lang: String) {
             userColors.forEach { s ->
                 val selected = s.color == color
                 Box(
-                    Modifier.weight(1f).height(44.dp)
+                    Modifier.weight(1f).height(48.dp)
                         .selectable(selected, role = Role.RadioButton) { color = s.color; done = false }
                         .semantics { contentDescription = s.name },
                     contentAlignment = Alignment.Center,

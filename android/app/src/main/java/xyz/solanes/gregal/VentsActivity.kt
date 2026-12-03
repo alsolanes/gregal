@@ -476,7 +476,7 @@ fun savedKindLabel(lang: String, kind: String): String =
 internal fun SavedNotes(lang: String, page: NotesPage?, query: String, kind: String,
     onQuery: (String) -> Unit, onKind: (String) -> Unit, onOpen: (Note) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr(lang, "saved.notes.title").uppercase(), color = Muted, style = GregalType.overline)
+        Text(tr(lang, "saved.notes.title"), color = Muted, style = GregalType.overline)
         OutlinedTextField(query, onQuery, Modifier.fillMaxWidth().testTag("saved-search"), singleLine = true,
             placeholder = { Text(tr(lang, "saved.notes.search")) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
             shape = MaterialTheme.shapes.medium)

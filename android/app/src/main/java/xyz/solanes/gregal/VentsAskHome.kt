@@ -1,6 +1,5 @@
 package xyz.solanes.gregal
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -30,18 +29,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -57,7 +48,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -179,98 +169,14 @@ internal fun AskTabs(lang: String, tab: String, unread: Int, today: Int = 0, onT
     }
 }
 
-/**
- * La lluïssor de la portada, com a l'escriptori: dos degradats radials (l'accent
- * al 14% al centre i el lila al 8% una mica a la dreta) que s'esvaeixen. Es
- * calcula un cop per mida i es pinta estàtica: cap cost per fotograma.
- * [centerY] és on cau el centre, en fracció de l'alçada.
- */
-internal fun Modifier.openingHalo(accent: Color, lila: Color, centerY: Float = .42f): Modifier = drawWithCache {
-    val w = size.width
-    val h = size.height
-    val c1 = Offset(w * .5f, h * centerY)
-    val rx1 = w * .80f
-    val ry1 = minOf(h * .36f, w * .66f)
-    val halo = Brush.radialGradient(0f to accent.copy(alpha = .14f), .75f to Color.Transparent, center = c1, radius = rx1)
-    val c2 = Offset(w * .62f, c1.y + ry1 * .22f)
-    val rx2 = w * .52f
-    val ry2 = ry1 * .72f
-    val lilaHalo = Brush.radialGradient(0f to lila.copy(alpha = .08f), .72f to Color.Transparent, center = c2, radius = rx2)
-    onDrawBehind {
-        // El·lipses: un cercle aixafat al voltant del seu centre.
-        scale(1f, ry1 / rx1, pivot = c1) { drawCircle(halo, radius = rx1, center = c1) }
-        scale(1f, ry2 / rx2, pivot = c2) { drawCircle(lilaHalo, radius = rx2, center = c2) }
-    }
-}
-
-/**
- * L'obertura de Gregal (B14): en obrir l'app, la lluïssor floreix al voltant de
- * la cara (≈0,7 s) i s'assossega fins a un rastre suau que acompanya el fil;
- * mentre treballa, respira una mica més. Sense animacions: el rastre suau, fix.
- */
-@Composable
-internal fun Modifier.openingBloom(accent: Color, lila: Color, working: Boolean): Modifier {
-    val motion = LocalWindMotion.current
-    val bloom = remember { androidx.compose.animation.core.Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (!motion) return@LaunchedEffect
-        bloom.animateTo(1f, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-    }
-    val settle = remember { androidx.compose.animation.core.Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (!motion) return@LaunchedEffect
-        kotlinx.coroutines.delay(650)
-        settle.animateTo(1f, androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
-    }
-    val work by androidx.compose.animation.core.animateFloatAsState(if (working) 1f else 0f, androidx.compose.animation.core.tween(600), label = "halo-work")
-    return drawWithCache {
-        val w = size.width
-        val h = size.height
-        val b = bloom.value
-        val rest = 1f - .78f * settle.value // 1 → 0,22
-        val strength = (b * rest + .12f * work).coerceIn(0f, 1f)
-        val c1 = Offset(w * .5f, h * .045f)
-        val r1 = w * (.35f + .55f * b)
-        val halo = Brush.radialGradient(0f to accent.copy(alpha = .55f * strength), .7f to Color.Transparent, center = c1, radius = r1)
-        val c2 = Offset(w * .66f, h * .1f)
-        val r2 = w * (.25f + .45f * b)
-        val lilaHalo = Brush.radialGradient(0f to lila.copy(alpha = .35f * strength), .7f to Color.Transparent, center = c2, radius = r2)
-        onDrawBehind {
-            scale(1f, .55f, pivot = c1) { drawCircle(halo, radius = r1, center = c1) }
-            scale(1f, .5f, pivot = c2) { drawCircle(lilaHalo, radius = r2, center = c2) }
-        }
-    }
-}
-
-/** La salutació gran de la portada, amb el degradat de l'escriptori (accent → lila → aqua en fosc; tinta en clar). */
+/** La salutació gran de la portada, en la tinta del tema, com l'escriptori (abans, en degradat). */
 @Composable
 internal fun OpeningGreeting(text: String, modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    val brush = remember(p) {
-        if (p.dark) Brush.horizontalGradient(listOf(p.seaClara, p.lila, p.onada))
-        else Brush.horizontalGradient(listOf(p.ink, p.ink, p.seaClara))
-    }
     Text(
-        text, style = GregalType.hero.copy(brush = brush), textAlign = TextAlign.Center,
+        text, style = GregalType.hero, color = Ink, textAlign = TextAlign.Center,
         modifier = modifier.padding(horizontal = 28.dp).testTag("opening-greeting"),
     )
 }
-
-/**
- * L'anell d'enfocament dels compositors (el `--ring` de l'escriptori): una vora
- * de 3 dp de l'accent, per fora de la pastilla, només mentre s'escriu.
- */
-internal fun Modifier.focusRing(focused: Boolean, color: Color, corner: Dp = 28.dp): Modifier =
-    if (!focused) this else drawBehind {
-        val grow = 3.dp.toPx()
-        drawRoundRect(
-            color = color.copy(alpha = .22f),
-            topLeft = Offset(-grow / 2f, -grow / 2f),
-            size = Size(size.width + grow, size.height + grow),
-            cornerRadius = CornerRadius(corner.toPx() + grow / 2f),
-            style = Stroke(width = grow),
-        )
-    }
 
 /**
  * El compositor que baixa de la portada al seu lloc quan comença la conversa
@@ -333,7 +239,7 @@ internal fun VentsOpening(
         if (t.isEmpty() || busy) return
         onSend(t)
     }
-    Box((if (halo) modifier.fillMaxSize().openingHalo(p.sea, p.lila) else modifier.fillMaxSize()).testTag("vents-opening")) {
+    Box(modifier.fillMaxSize().testTag("vents-opening")) {
         Column(Modifier.fillMaxSize().imePadding().testTag(if (chat != null) "vents-home-chat" else "vents-home-intro")) {
             // Amb conversa oberta, el fil és l'únic protagonista: les cares són a
             // «Xats» i al calaix (main 48888fa). Sense conversa, escrivint s'aparten.
@@ -436,10 +342,9 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
     val shape = GregalShape.xl
     Row(
         modifier.fillMaxWidth().workingRing(busy, corner = 28.dp)
-            .focusRing(focused, Sea)
             .shadow(if (focused) 10.dp else 4.dp, shape, clip = false)
             .clip(shape)
-            .background(SuperficieAlta).border(1.dp, if (focused) Sea.copy(alpha = .55f) else LineHi, shape)
+            .background(SuperficieAlta).border(1.dp, if (focused) Sea else LineHi, shape)
             .padding(start = if (onPhoto != null) 6.dp else 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp).testTag("ask-bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -501,7 +406,7 @@ internal fun TodaySection(lang: String, cards: List<TodayCard>, brief: GregalVie
     if (cards.isEmpty() && brief == null) return
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp).testTag("ask-today"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(askCopy(lang, "today").uppercase(), color = Muted, style = GregalType.overline,
+        Text(askCopy(lang, "today"), color = Muted, style = GregalType.overline,
             modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
         if (brief != null) TodayBriefView(lang, brief, briefWind, onBrief)
         cards.filter { brief == null || it.key != "briefing" }.forEach { c -> TodayCardView(c) }
@@ -514,8 +419,7 @@ private fun TodayBriefView(lang: String, b: GregalViewModel.TodayBrief, wind: Wi
     val accent = wind?.let { Color(it.argb) } ?: Sea
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = .16f), SuperficieAlta.copy(alpha = .5f))))
-            .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(22.dp))
+            .background(SuperficieAlta.copy(alpha = .5f))
             .clickable(onClick = onClick).padding(16.dp).testTag("ask-brief"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

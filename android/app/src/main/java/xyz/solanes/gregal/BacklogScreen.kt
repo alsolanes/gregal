@@ -1,5 +1,7 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -151,10 +153,10 @@ fun BacklogScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         ) { pad ->
             LazyColumn(Modifier.fillMaxSize().padding(pad).pullToRefresh(carregant) { vm.loadBacklog() }.padding(horizontal = 12.dp)) {
                 item {
-                    Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("open" to bx(lang, "Obertes", "Open"), "done" to bx(lang, "Fetes", "Done"), "all" to bx(lang, "Totes", "All")).forEach { (k, l) ->
                             val n = items.count { if (k == "open") it.open else if (k == "all") true else it.status == k }
-                            FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text("$l · $n") })
+                            FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text("$l · $n", maxLines = 1, softWrap = false) })
                         }
                     }
                 }
@@ -315,7 +317,7 @@ private fun ReviewBlock(lang: String, it: BacklogItem) {
 
 @Composable
 private fun Section(title: String) {
-    Text(title.uppercase(), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+    Text(title, color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
 }
 
 @Composable

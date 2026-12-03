@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -40,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
@@ -308,8 +308,7 @@ private fun GlanceWeather(lang: String, w: AvuiWeather, now: ZonedDateTime, moti
     val shape = GregalShape.lg
     Column(
         Modifier.fillMaxWidth().clip(shape)
-            .background(Brush.linearGradient(listOf(tone.copy(alpha = .26f), SuperficieAlta.copy(alpha = .55f))))
-            .border(1.dp, tone.copy(alpha = .32f), shape)
+            .background(SuperficieAlta.copy(alpha = .5f))
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp).testTag("glance-weather"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -487,8 +486,8 @@ private fun PlaceInvite(lang: String, place: String, error: String, modifier: Mo
         )
         Text(
             tr(lang, if (place.isBlank()) "app.avui.glance.placeSet" else "app.avui.glance.placeChange"),
-            color = p.onSea, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            modifier = Modifier.clip(GregalShape.pill).background(p.sea).clickable(onClick = onPlace)
+            color = p.ink, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            modifier = Modifier.minimumInteractiveComponentSize().clip(GregalShape.pill).background(p.soft(.14f)).clickable(onClick = onPlace)
                 .padding(horizontal = 12.dp, vertical = 8.dp).testTag("glance-place"),
         )
     }
@@ -582,11 +581,11 @@ private fun GlanceFollows(
 private fun AddPill(lang: String, onAdd: () -> Unit) {
     val p = LocalPal.current
     Row(
-        Modifier.clip(GregalShape.pill).background(p.sea).clickable(onClick = onAdd).padding(horizontal = 12.dp, vertical = 8.dp).testTag("glance-add"),
+        Modifier.minimumInteractiveComponentSize().clip(GregalShape.pill).background(p.soft(.14f)).clickable(onClick = onAdd).padding(horizontal = 12.dp, vertical = 8.dp).testTag("glance-add"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Rounded.Add, null, tint = p.onSea, modifier = Modifier.size(15.dp))
-        Text(tr(lang, "app.avui.glance.follow"), color = p.onSea, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Icon(Icons.Rounded.Add, null, tint = p.ink, modifier = Modifier.size(15.dp))
+        Text(tr(lang, "app.avui.glance.follow"), color = p.ink, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -598,8 +597,7 @@ private fun FollowCard(lang: String, f: AvuiFollow, accent: Color, now: ZonedDat
     val live = countdown == tr(lang, "app.avui.glance.live")
     Column(
         modifier.width(236.dp).fillMaxHeight().clip(shape)
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = .18f), SuperficieAlta.copy(alpha = .5f))))
-            .border(1.dp, accent.copy(alpha = .3f), shape)
+            .background(SuperficieAlta.copy(alpha = .5f))
             .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 12.dp).testTag("glance-follow-${f.id}"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

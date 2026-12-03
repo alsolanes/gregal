@@ -229,8 +229,8 @@ object GregalType {
     val bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
     /** Hores, peus i etiquetes petites. */
     val caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
-    /** Capçaleres de secció en majúscules. */
-    val overline = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+    /** Capçaleres de secció: en minúscula i sense espaiar, com l'escriptori. */
+    val overline = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
     /** El cos dels missatges del fil (bombolles de l'assistent i teves). */
     val chatBody = TextStyle(fontSize = 16.sp, lineHeight = 26.sp)
     /** Hores, rebuts i separadors del fil. */
@@ -259,16 +259,15 @@ object GregalSize {
     val display = 26.sp
 }
 
-/** Radis de cantonada: cinc graons i la pastilla. */
+/** Radis de cantonada: els dos de l'escriptori (8 i 16, `--r-sm` i `--r-lg`),
+ *  el compositor, les bombolles i la pastilla. Els noms de sempre es queden. */
 object GregalShape {
-    /** Codi, miniatures i etiquetes petites. */
+    /** Codi, miniatures, etiquetes, botons, camps i xips. */
     val xs = RoundedCornerShape(8.dp)
-    /** Botons, camps i xips. */
-    val sm = RoundedCornerShape(12.dp)
-    /** Files i targetes (el més comú). */
-    val md = RoundedCornerShape(14.dp)
-    /** Targetes grans, fulls i diàlegs propis. */
-    val lg = RoundedCornerShape(20.dp)
+    val sm = xs
+    /** Files, targetes, fulls i diàlegs propis. */
+    val md = RoundedCornerShape(16.dp)
+    val lg = md
     /** El compositor. */
     val xl = RoundedCornerShape(28.dp)
     val pill = RoundedCornerShape(50)
@@ -283,7 +282,7 @@ object GregalShape {
         RoundedCornerShape(bubbleRadius, bubbleRadius, bubbleTailRadius, bubbleRadius)
     else RoundedCornerShape(bubbleRadius, bubbleRadius, bubbleRadius, bubbleTailRadius)
     /** Targetes de resultat i botons de proposta del fil. */
-    val card = RoundedCornerShape(15.dp)
+    val card = md
 }
 
 /** Mides fixes del fil: controls circulars i amples màxims de bombolla. */

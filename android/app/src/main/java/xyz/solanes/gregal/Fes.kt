@@ -115,7 +115,7 @@ internal fun FesContent(lang: String, onSend: (String) -> Unit) {
     val en = lang == "en"
     var open by remember { mutableStateOf("") }
     for ((group, items) in fesTemplates(lang)) {
-        Text(group.uppercase(), color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+        Text(group, color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
         for (tpl in items) {
             var draft by remember(tpl.title) { mutableStateOf("") }
             val expanded = open == tpl.title

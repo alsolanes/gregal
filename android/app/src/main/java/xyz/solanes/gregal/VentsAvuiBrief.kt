@@ -10,13 +10,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -91,8 +91,7 @@ private fun BriefCard(lang: String, b: WindBrief, onRun: (AvuiCard, AvuiAction) 
     val shape = GregalShape.lg
     Column(
         Modifier.fillMaxWidth().clip(shape)
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = .18f), SuperficieAlta.copy(alpha = .55f))))
-            .border(1.dp, accent.copy(alpha = .32f), shape)
+            .background(SuperficieAlta.copy(alpha = .5f))
             .padding(16.dp).testTag("avui-brief-${b.wind.id}"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -121,12 +120,13 @@ private fun BriefCard(lang: String, b: WindBrief, onRun: (AvuiCard, AvuiAction) 
         }
         b.act?.let { (c, a) ->
             Row(
-                Modifier.heightIn(min = 36.dp).clip(GregalShape.pill).background(Ink).clickable { onRun(c, a) }
+                Modifier.minimumInteractiveComponentSize().heightIn(min = 36.dp).clip(GregalShape.pill)
+                    .border(1.dp, LineHi, GregalShape.pill).clickable { onRun(c, a) }
                     .padding(horizontal = 14.dp).testTag("avui-brief-act"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text(a.label, color = Superficie, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Superficie, modifier = Modifier.size(14.dp))
+                Text(a.label, color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Muted, modifier = Modifier.size(14.dp))
             }
         }
     }
