@@ -1566,16 +1566,22 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             }
         }
     }
-    // Cerca per títol o nom + seccions per data (com convs.js de la web).
-    val llista = remember(sessions, filtre) {
-        val f = filtre.trim().lowercase()
-        sessions.filter { f.isEmpty() || it.displayTitle().lowercase().contains(f) || it.name.lowercase().contains(f) }
+    // La mateixa forma que la barra lateral web (sidebarTree a convs.js):
+    // projectes plegables a dalt, subsessions sota la mare i, a sota, les
+    // converses sense projecte, fixades i per dates. Cada una en un sol lloc.
+    val ctx = LocalContext.current
+    val folds = remember { SessionFolds(ctx.getSharedPreferences(SessionFolds.PREFS, android.content.Context.MODE_PRIVATE)) }
+    var showAll by remember { mutableStateOf(emptySet<String>()) }
+    val current = sessions.firstOrNull { it.current }
+    val currentProject = current?.let(::projectOf).orEmpty()
+    LaunchedEffect(sessions, current?.name) {
+        folds.keepCurrentOpen(currentProject)
+        folds.reveal(sessions, current?.name.orEmpty())
     }
-    val grups = remember(llista) {
-        val ordre = listOf("today", "yesterday", "week", "month", "older")
-        llista.groupBy { convGroup(it.at.ifBlank { it.moment }) }
-            .toSortedMap(compareBy { ordre.indexOf(it).let { i -> if (i < 0) 9 else i } })
-    }
+    val searching = filtre.isNotBlank()
+    val tree = remember(sessions, filtre) { sessionTree(sessions, filtre) }
+    // Llegeix els desplegats (estat de Compose): plegar o desplegar torna a pintar.
+    val rows = sessionRows(tree, currentProject, { folds.projectOpen(it, currentProject) }, folds::groupOpen, searching, showAll)
     GregalBg {
         Scaffold(
             containerColor = Color.Transparent,
@@ -1606,54 +1612,23 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     Spacer(Modifier.height(4.dp))
                 }
                 if (sessions.isEmpty() && active == null && carregant) item { LoadingBoard(lang) }
-                else if (llista.isEmpty() && active == null) item {
+                else if (rows.isEmpty() && active == null) item {
                     EmptyBoard(Icons.Rounded.Forum, tr(lang, "app.sess.empty"), "")
                 }
-                grups.forEach { (g, items) ->
-                    item {
-                        Text(convGroupLabel(g, lang), color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp))
-                    }
-                    items(items, key = { it.name }) { s ->
-                        val look = s.look()
-                        // Una conversa amb un vent porta la seva cara i la rotllana la seva icona;
-                        // la de l'agent no en porta (era la mateixa bombolla a cada fila). El tipus, en paraules.
-                        val wind = if (look.kind == ConvKind.WIND) winds.firstOrNull { it.name == look.title } else null
-                        Row(Modifier.fillMaxWidth().clip(GregalShape.large)
-                            .background(if (s.current) SeaSoft(.14f) else Color.Transparent)
-                            .clickable { vm.resumeSession(s.name) }.heightIn(min = 72.dp)
-                            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            if (wind != null || look.kind == ConvKind.GROUP) {
-                                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                                    if (wind != null) WindFace(size = 28, accent = Color(wind.argb), style = wind.faceStyle)
-                                    else Icon(Icons.Rounded.Forum, null, tint = Muted, modifier = Modifier.size(21.dp))
-                                }
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(look.title.ifBlank { tr(lang, "app.sess.untitled") }, fontWeight = if (s.current) FontWeight.SemiBold else FontWeight.Normal, fontSize = GregalSize.body, color = if (s.current) Ink else Tinta,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                val count = if (s.msgs == 1) tr(lang, "app.sess.oneMessage")
-                                    else tr(lang, "app.sess.messages", s.msgs)
-                                val kind = tr(lang, when (look.kind) { ConvKind.WIND -> "app.sess.kindWind"; ConvKind.GROUP -> "app.sess.kindGroup"; ConvKind.AGENT -> "app.sess.kindAgent" })
-                                // «01-01 00:00» és la data buida del servidor (cap missatge).
-                                val whenText = if (s.moment.startsWith("01-01 00:00")) "" else " · " + ago(s.moment, lang = lang)
-                                Text("$kind · $count$whenText" +
-                                    if (s.current) " · ${tr(lang, "app.sess.current")}" else "",
-                                    fontSize = GregalSize.caption, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            var menu by remember(s.name) { mutableStateOf(false) }
-                            Box {
-                                IconButton(onClick = { menu = true }) {
-                                    Icon(Icons.Rounded.MoreVert, tr(lang, "app.goals.more"), tint = Muted)
-                                }
-                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                    DropdownMenuItem(text = { Text(tr(lang, "app.sess.delete")) },
-                                        leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                                        onClick = { menu = false; confirma = s.name })
-                                }
-                            }
+                items(rows, key = { it.key }) { row ->
+                    when (row) {
+                        is SessionRow.Header -> SessionHeaderRow(row, lang)
+                        is SessionRow.Project -> SessionProjectRow(row, lang) { folds.toggleProject(row.project.key, currentProject) }
+                        is SessionRow.More -> SessionMoreRow(row, lang) {
+                            showAll = if (row.target in showAll) showAll - row.target else showAll + row.target
+                        }
+                        is SessionRow.Conv -> {
+                            val look = row.s.look()
+                            val wind = if (look.kind == ConvKind.WIND) winds.firstOrNull { it.name == look.title } else null
+                            SessionConvRow(row, lang, wind,
+                                onOpen = { vm.resumeSession(row.s.name) },
+                                onToggle = { folds.toggleGroup(row.s.name) },
+                                onDelete = { confirma = row.s.name })
                         }
                     }
                 }
