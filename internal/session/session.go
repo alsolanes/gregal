@@ -149,11 +149,43 @@ func slugify(name string) string {
 	return s
 }
 
-// NewName genera un nom de sessió amb prou precisió temporal per evitar
-// col·lisions quan dues sessions es desen en el mateix segon.
+var (
+	newNameMu   sync.Mutex
+	newNameLast time.Time
+)
+
+// NewName genera un nom de sessió «sessio-AAAAMMDD-HHMMSS-mmm». Dins el
+// procés no en repeteix mai cap: si el mil·lisegon ja s'ha donat, avança al
+// següent. Abans dues converses desades per primer cop dins el mateix
+// mil·lisegon rebien el mateix nom i la segona sobreescrivia la primera.
 func NewName() string {
-	now := time.Now()
-	return fmt.Sprintf("sessio-%s-%03d", now.Format("20060102-150405"), now.Nanosecond()/1_000_000)
+	return NewNameIn("")
+}
+
+// NewNameIn és NewName que, a més, salta els noms que ja tenen fitxer a
+// dir: així tampoc no xoca amb una conversa desada per un altre procés (o
+// amb el rellotge enrere). Amb dir buit no mira el disc.
+func NewNameIn(dir string) string {
+	newNameMu.Lock()
+	defer newNameMu.Unlock()
+	t := time.Now().Truncate(time.Millisecond)
+	if !t.After(newNameLast) {
+		t = newNameLast.Add(time.Millisecond)
+	}
+	name := nameAt(t)
+	for dir != "" {
+		if _, err := os.Stat(filepath.Join(dir, name+".json")); err != nil {
+			break
+		}
+		t = t.Add(time.Millisecond)
+		name = nameAt(t)
+	}
+	newNameLast = t
+	return name
+}
+
+func nameAt(t time.Time) string {
+	return fmt.Sprintf("sessio-%s-%03d", t.Format("20060102-150405"), t.Nanosecond()/1_000_000)
 }
 
 // SaveSession desa la sessió de manera atòmica i retorna la ruta.
@@ -163,7 +195,7 @@ func SaveSession(dir string, s Session) (string, error) {
 	}
 	slug := slugify(s.Name)
 	if slug == "sessio" || s.Name == "" {
-		slug = NewName()
+		slug = NewNameIn(dir)
 	}
 	s.Name = slug
 	if s.Version == 0 {

@@ -25,7 +25,7 @@ func (s *Server) persistRunInput(runID int64, task string, images []string) erro
 	}
 	name := s.convoFile
 	if name == "" {
-		name = session.NewName()
+		name = session.NewNameIn(s.sessDir())
 	}
 	convo := append([]llm.Message(nil), s.convo...)
 	convo = append(convo, llm.Message{Role: "user", Content: agent.SenseMapa(task), Images: append([]string(nil), images...)})

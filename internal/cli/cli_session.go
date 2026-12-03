@@ -166,7 +166,7 @@ func desaSessioHeadless(dir, nom, cwd, role string, convo []llm.Message) (string
 		return "", nil
 	}
 	if nom == "" {
-		nom = session.NewName()
+		nom = session.NewNameIn(dir)
 	}
 	path, err := session.SaveSession(dir, session.Session{Name: nom, Role: role, Workspace: cwd, Convo: convo})
 	if err != nil {

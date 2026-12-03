@@ -4484,7 +4484,7 @@ func (s *Server) autosaveLocked() {
 	}
 	name := s.convoFile
 	if name == "" {
-		name = session.NewName()
+		name = session.NewNameIn(s.sessDir())
 	}
 	path, err := session.SaveSession(s.sessDir(), session.Session{
 		Name:           name,
