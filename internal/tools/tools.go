@@ -1131,7 +1131,7 @@ func bashRun(ctx context.Context, dir, cmd string, timeout time.Duration, stdin 
 		// «timeout (30s)» sol no diu què fer, i el que fa el model és
 		// tornar-hi igual i tornar-se a menjar els trenta segons. La
 		// sortida d'abans del tall també hi va: sovint ja diu prou.
-		return text, fmt.Errorf("timeout (%s): the command was still running and was cut off. Do not repeat it as is; if it is inherently long (build, test suite, server) start it with bash_background and read it with bash_output", timeout)
+		return text, fmt.Errorf("timeout (%s): the command was still running and was cut off. Do not repeat it as is: a build or test run that needs more time goes again with a larger timeout (up to 600 seconds), and a server or anything that does not end by itself goes in bash_background (read it with bash_output)", timeout)
 	}
 	if err != nil {
 		return text, fmt.Errorf("exit: %v\n%s", err, text)
