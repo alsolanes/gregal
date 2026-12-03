@@ -20,6 +20,14 @@
   outline:2px solid var(--accent); outline-offset:2px;
 }
 #box textarea:focus-visible, .vw-composer textarea:focus-visible { outline:none; }
+/* Els camps de text ja tenen vora: el focus la pinta d'accent en lloc de sumar-hi
+   un segon anell a fora (D-12). */
+:is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), textarea, select):focus-visible {
+  outline:none; border-color:var(--accent);
+}
+/* Prémer: els botons d'icona, les files de la barra i els menús responen al clic
+   amb un fons una mica més fort que el de passar-hi (abans no feien res). */
+:is(.icon-btn, .ghost, .nav-item, #side .conv, #moreMenu > .ghost, .mp-item, .vw-nav-item):active:not(:disabled) { background:var(--hover-alt); }
 
 /* ---------- Compositor (Codi i Vents, el mateix objecte) ---------- */
 #box, .vw-composer {
@@ -30,8 +38,8 @@
   transition:border-color .18s var(--ease-out), box-shadow .18s var(--ease-out);
 }
 #box:focus-within, .vw-composer:focus-within {
-  border-color:color-mix(in srgb, var(--accent) 55%, var(--line-hi));
-  box-shadow:var(--lift), var(--ring);
+  border-color:color-mix(in srgb, var(--accent) 40%, var(--line-hi));
+  box-shadow:var(--lift);
 }
 /* El mode amb risc (permisos oberts) conserva el seu halo ambre. */
 #box.perm-risc:not(:focus-within) { box-shadow:var(--lift), 0 0 0 1px var(--amber-soft); }
@@ -116,7 +124,7 @@
 .pf-account-form > span { color:var(--muted); }
 .pf-seg { border-radius:var(--r-sm); background:var(--hover); border-color:transparent; }
 .pf-seg button { border-radius:6px; }
-.pf-seg button.on { background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,.18), 0 0 0 1px var(--line-hi); }
+.pf-seg button.on { background:var(--surface); box-shadow:0 0 0 1px var(--line-hi); }
 .pf-nav button.on { box-shadow:none; background:var(--hover-alt); font-weight:550; }
 
 /* ---------- Barres de desplaçament fines ---------- */
@@ -130,32 +138,14 @@
    «Corregeix un bug»…): la portada és la salutació i el camp. */
 #chips { display:none!important; }
 
-/* ---------- Portada: salutació amb degradat i una lluïssor suau ---------- */
-#hero, .vw-home {
-  background:
-    radial-gradient(42% 34% at 50% 34%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
-}
-body.shell-winds .vw-home {
-  background:
-    radial-gradient(42% 30% at 50% 22%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%);
-}
+/* ---------- Portada: la salutació, plana i en la tinta del tema ---------- */
+#hero, .vw-home { background:none; }
 #hero h1, .vw-welcome h1 {
-  font-family:inherit; font-weight:620; letter-spacing:-.04em;
-  font-size:clamp(34px,3.6vw,48px); line-height:1.1;
-  /* De la tinta a l'accent, com la de Vents: el lila del mig era el «blau»
-     que no lligava amb la llima. */
-  background:linear-gradient(100deg, var(--ink) 10%, var(--accent-hi) 95%);
-  -webkit-background-clip:text; background-clip:text; color:transparent;
-  /* El fons només es pinta dins la caixa: sense aquest marge sota la línia base,
-     la cua de la g queda fora i no es veu. */
-  padding-bottom:.12em;
+  font-family:inherit; font-weight:500; letter-spacing:-.02em;
+  font-size:clamp(28px,2.6vw,34px); line-height:1.2; color:var(--ink);
+  background:none; -webkit-background-clip:border-box; background-clip:border-box;
 }
-/* La salutació de Vents va de la tinta a l'accent del tema, a tots els temes; l'amplada ajustada
-   al text fa que el degradat el recorri sencer. */
-body.shell-winds .vw-welcome h1 {
-  width:fit-content; max-width:100%; margin-inline:auto;
-  background-image:linear-gradient(100deg, var(--ink) 10%, var(--accent-hi) 95%);
-}
+body.shell-winds .vw-welcome h1 { width:fit-content; max-width:100%; margin-inline:auto; }
 /* Només la portada de Codi: dins d'un :is() amb #hero, la salutació de Vents
    prenia l'especificitat d'un id i guanyava el seu degradat. */
 :root[data-theme="light"] #hero h1,
@@ -197,10 +187,6 @@ html body #side #navRail .nav-item.active .nav-icon { color:var(--accent-hi); }
 /* La lluïssor de la portada de Codi: va a tota la columna (salutació i
    compositor alhora), i el peu del compositor deixa de tapar-la. */
 #hero { background:none; }
-#conversationPane:has(#hero:not([hidden])) {
-  background:
-    radial-gradient(38% 30% at 50% 44%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 75%);
-}
 #conversationPane:has(#hero:not([hidden])) #composer { background:transparent; }
 
 /* =====================================================================
@@ -249,11 +235,6 @@ html body #side #navRail .nav-item.active .nav-icon { color:var(--accent-hi); }
   #composer #modePicker { width:100%; field-sizing:fixed; }
   /* Si el peu salta de línia, enviar es queda a la dreta, on el busca el polze. */
   #composer #send { margin-left:auto; }
-  /* La lluïssor, al voltant de la salutació (al mòbil va a baix), no al buit de dalt. */
-  #conversationPane:has(#hero:not([hidden])) {
-    background:
-      radial-gradient(60vw 34vh at 50% 74%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 75%);
-  }
 }
 
 /* ---------- Grup de feina: sense franja buida mentre arrenca ---------- */
@@ -294,7 +275,7 @@ body.desktop #top :is(button, .folder-chip, .top-meta, .top-session-title) { -we
 #sessionTabs .session-tab .x { display:inline-grid; place-items:center; width:18px; height:18px; padding:0; border-radius:5px; }
 #sessionTabs .session-tab .x .ui-icon { width:12px; height:12px; pointer-events:none; }
 @media (max-width:600px) { #topSessionNew .worktree { display:none; } }
-#moreMenu > .ghost { display:flex; align-items:center; gap:8px; width:100%; }
+#moreMenu > .ghost { display:flex; align-items:center; gap:10px; width:100%; min-height:32px; padding:5px 10px; line-height:1.4; }
 #moreMenu .calma-ico { color:var(--muted); }
 
 /* ---------- Barra lateral ---------- */
@@ -398,7 +379,7 @@ html body #side .conv { color:var(--muted); }
 html body #side .conv:hover, html body #side .conv:focus-within { color:var(--ink); }
 html body #side .conv:is(.active,.current) {
   color:var(--ink); background:color-mix(in srgb, var(--accent) 13%, var(--surface));
-  font-weight:560; box-shadow:inset 2.5px 0 0 var(--accent);
+  font-weight:560;
 }
 html body #projectList .sidebar-project.selected > .sidebar-project-row { background:transparent; }
 html body #projectList .sidebar-project.selected .project-open { color:var(--ink); font-weight:550; }
@@ -698,7 +679,7 @@ html body:not(.shell-winds) #main > .msg.a .body blockquote {
 }
 html body:not(.shell-winds) #main > .msg.a .body .codeblock,
 html body:not(.shell-winds) #main > .msg.a .body pre.codeblock {
-  border:1px solid var(--line-hi); border-radius:12px; box-shadow:0 4px 18px -10px var(--ombra);
+  border:1px solid var(--line-hi); border-radius:12px; box-shadow:none;
 }
 html body:not(.shell-winds) #main > .msg.a .body .codehead {
   height:32px; padding:0 12px; opacity:1; color:var(--muted);
@@ -721,7 +702,7 @@ html body:not(.shell-winds) #main .msg.sys.err {
   top:-44px; padding:6px 14px; border:1px solid var(--line-hi); border-radius:999px;
   background:color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-  color:var(--text); font-size:var(--t2); font-weight:500; box-shadow:0 8px 24px var(--ombra);
+  color:var(--text); font-size:var(--t2); font-weight:500; box-shadow:none;
   transition:transform .15s var(--ease-out), border-color .15s, color .15s;
 }
 #toBottom:hover { transform:translateX(-50%) translateY(-1px); border-color:var(--accent); color:var(--ink); }
@@ -865,12 +846,12 @@ html body:not(.shell-winds) #main .wg-body > .msg.t + .msg.a.working { margin-to
 /* Calaix d'una eina oberta (en clicar una pastilla o en mode detallat) */
 #main :is(.msg.t[data-call], .explore-fold):not(.explore-list > .msg.t) > .body > details.tool[open],
 html body:not(.shell-winds) #main .wg-body > :is(.msg.t[data-call], .explore-fold) > .body > details.tool[open] {
-  margin:2px 0 6px; padding:0; border:1px solid var(--line-hi); border-radius:12px;
-  background:var(--surface); overflow:hidden; box-shadow:0 6px 20px -10px var(--ombra);
+  margin:2px 0 6px; padding:0; border:0; border-radius:var(--r-lg);
+  background:var(--surface); overflow:hidden; box-shadow:none;
 }
 #main :is(.msg.t[data-call], .explore-fold):not(.explore-list > .msg.t) > .body > details.tool[open] > summary {
   display:flex !important; align-items:center; gap:8px; padding:8px 12px;
-  border-bottom:1px solid var(--line); background:color-mix(in srgb, var(--surface-hi) 45%, transparent);
+  border-bottom:0; background:transparent;
   font-size:var(--t2); cursor:pointer;
 }
 #main details.tool[open] > .tool-args { padding:10px 12px 0; margin:0; border-top:0; }
@@ -879,11 +860,10 @@ html body:not(.shell-winds) #main .wg-body > :is(.msg.t[data-call], .explore-fol
 #main details.tool[open] > .out {
   padding:10px 12px 12px; margin:0; border-top:0; max-height:340px; font-size:var(--t2); line-height:1.55;
 }
-#main details.tool[open] > .tool-args + .out {
-  margin-top:8px; padding-top:10px; border-top:1px solid var(--line);
-}
+/* Una sola superfície: l'ordre, la sortida i el botó de copiar sense caixes amb vora a dins (D-10). */
+#main details.tool[open] > .tool-args + .out { margin-top:0; padding-top:8px; border-top:0; }
 #main details.tool .out pre.tool-term {
-  padding:10px 12px; border:1px solid var(--line); border-radius:8px;
+  padding:10px 12px; border:0; border-radius:var(--r-sm);
   background:var(--codi-fons); font:var(--t2)/1.55 var(--mono);
 }
 #main .explore-fold > .body > .tool[open] .explore-list {
@@ -976,7 +956,7 @@ html body:not(.shell-winds) #main details.tool.thinking[open] > .out {
 /* --- Checklist de tasques (#todoBox i .todo al fil) --- */
 #todoBox {
   border:1px solid var(--line-hi); border-radius:16px; background:var(--surface);
-  box-shadow:0 6px 20px -10px var(--ombra); overflow:hidden;
+  box-shadow:none; overflow:hidden;
 }
 #todoBox .todo-cap {
   padding:9px 14px; border:0; border-radius:0; background:transparent;
@@ -1076,7 +1056,7 @@ html body:not(.shell-winds) #top .project-heading #topSessionNew {
 #main .approve {
   border:1px solid color-mix(in srgb, var(--amber) 36%, var(--line));
   background:color-mix(in srgb, var(--amber) 4%, var(--surface));
-  box-shadow:0 6px 20px -10px var(--ombra);
+  box-shadow:none;
 }
 #main .approve .args {
   margin:10px 0; padding:10px 12px; border-radius:10px;
@@ -1090,7 +1070,7 @@ html body:not(.shell-winds) #top .project-heading #topSessionNew {
 
 #main .qcard {
   border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
-  background:var(--surface); box-shadow:0 6px 20px -10px var(--ombra);
+  background:var(--surface); box-shadow:none;
 }
 #main .qcard b.q { margin-bottom:10px; color:var(--ink); font-size:var(--t3); }
 #main .qcard .qopt {
@@ -1110,7 +1090,7 @@ html body:not(.shell-winds) #top .project-heading #topSessionNew {
 }
 #heroMore .home-recent-row:hover {
   background:var(--surface); border-color:var(--line-hi);
-  transform:translateY(-1px); box-shadow:0 8px 22px -12px var(--ombra);
+  transform:translateY(-1px); box-shadow:none;
 }
 
 :is(#moreMenu, #mpick, .perm-menu, #attachMenu, #attachPick, #thinkMenu) {
@@ -1161,7 +1141,7 @@ html body #side .project-row {
 html body:not(.shell-winds) #composer { background:var(--bg); }
 html body:not(.shell-winds) #box {
   border-color:var(--line);
-  box-shadow:0 8px 26px -16px var(--ombra);
+  box-shadow:none;
 }
 html body:not(.shell-winds) #box:focus-within {
   border-color:color-mix(in srgb, var(--accent) 45%, var(--line-hi));
@@ -1182,7 +1162,7 @@ html body:not(.shell-winds) #box:focus-within {
   flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:10px;
   padding:14px; border:1px solid var(--line-hi); border-radius:14px;
   background:color-mix(in srgb, var(--surface) 92%, var(--panel));
-  box-shadow:0 8px 24px -14px var(--ombra);
+  box-shadow:none;
 }
 .wf-node-head { display:flex; align-items:center; gap:8px; font-size:var(--t2); color:var(--ink); }
 .wf-node-tag {
@@ -1288,7 +1268,7 @@ html body #side #productSwitch button {
 
 #queueList .q-item {
   border:1px solid var(--line); border-radius:14px; padding:7px 12px;
-  background:var(--surface); box-shadow:0 2px 8px -4px var(--ombra);
+  background:var(--surface); box-shadow:none;
 }
 #queueList .q-item b {
   padding:2px 7px; border-radius:999px; background:var(--accent-soft);
@@ -1569,13 +1549,13 @@ html body:not(.shell-winds) #main .run-summary-file { font-family:inherit; }
 #docPane .pptx-strip { display:flex; flex-direction:column; gap:18px; padding:16px 0; }
 #docPane .pptx-slide { margin:0; display:flex; flex-direction:column; gap:6px; }
 #docPane .pptx-slide canvas.pptx-canvas { width:100%; height:auto; border-radius:4px; background:#fff;
-  box-shadow:0 1px 3px rgba(0,0,0,.25), 0 8px 28px rgba(0,0,0,.28); }
+  box-shadow:none; }
 #docPane .pptx-slide figcaption { align-self:center; font:500 var(--t1)/1 var(--mono); color:var(--faint); font-variant-numeric:tabular-nums; }
 #docPane .doc-image { display:grid; place-items:center; padding:16px 0; min-height:100%;
   background-image:linear-gradient(45deg, rgba(128,128,128,.12) 25%, transparent 25%, transparent 75%, rgba(128,128,128,.12) 75%),
     linear-gradient(45deg, rgba(128,128,128,.12) 25%, transparent 25%, transparent 75%, rgba(128,128,128,.12) 75%);
   background-size:16px 16px; background-position:0 0, 8px 8px; }
-#docPane .doc-image img { max-width:100%; height:auto; box-shadow:0 8px 28px rgba(0,0,0,.28); }
+#docPane .doc-image img { max-width:100%; height:auto; box-shadow:none; }
 /* El full de càlcul es veu com un full, amb els colors del tema (en fosc,
    un full blanc enlluerna): quadrícula fina, capçaleres i la fila de títols
    destacada i fixa. */
