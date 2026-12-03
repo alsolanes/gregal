@@ -185,7 +185,7 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 
 /* ---------- Compositor ---------- */
 #box { background:var(--composer, var(--surface)); border:1px solid var(--line); border-radius:22px; padding:16px 16px 12px 20px;
-  box-shadow:0 4px 14px color-mix(in srgb,var(--ombra) 55%,transparent); }
+  box-shadow:none; }
 #box:focus-within { border-color:var(--line-hi); box-shadow:0 0 0 2px var(--accent-soft); }
 #box.perm-risc { border-color:var(--line-hi); }
 #box textarea#in { font-size:15.5px; }

@@ -290,7 +290,7 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .conv { display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:6px;
   color:var(--muted); cursor:pointer; font-size:var(--t2); }
 .conv:hover { color:var(--ink); background:var(--hover); }
-.conv.current { color:var(--ink); background:var(--accent-soft); box-shadow:inset 2px 0 0 var(--accent); }
+.conv.current { color:var(--ink); background:var(--accent-soft); }
 .conv-t { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .conv-live-state { flex:none; color:var(--amber); font-size:var(--t1); white-space:nowrap; }
 .conv-live-state.waiting { font-weight:650; }
@@ -313,7 +313,7 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .ws-overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:60; }
 .ws-box { width:min(640px, 92vw); max-height:84vh; display:flex; flex-direction:column; gap:10px;
   background:var(--panel, var(--bg)); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:16px 18px;
-  box-shadow:0 18px 48px rgba(0,0,0,.45); font-size:var(--t3); }
+  box-shadow:none; font-size:var(--t3); }
 .ws-box h3 { margin:0; font-size:var(--t3); font-weight:600; display:flex; align-items:center; gap:8px; }
 .ws-box h3 .x { margin-left:auto; background:none; border:0; color:var(--faint); font-size:var(--t4); cursor:pointer; }
 .ws-sec { font-size:var(--t1); color:var(--faint); margin-top:4px; }
@@ -429,7 +429,7 @@ button.meta-pill:hover { color:var(--ink); border-color:var(--line-hi); backgrou
 .mp-tab { flex:1; padding:6px 12px; border:0; border-radius:6px; background:transparent; color:var(--muted);
   font:var(--t2) inherit; font-weight:500; cursor:pointer; text-align:center; transition:all .14s ease; }
 .mp-tab:hover { color:var(--ink); }
-.mp-tab.active { background:var(--panel); color:var(--ink); font-weight:600; box-shadow:0 1px 4px var(--ombra); }
+.mp-tab.active { background:var(--panel); color:var(--ink); font-weight:600; box-shadow:none; }
 .mp-tab-page { display:flex; flex-direction:column; gap:8px; min-height:0; }
 .mp-tab-page[hidden] { display:none; }
 .mp-subhead { display:flex; align-items:center; justify-content:space-between; padding:0 4px; font-size:var(--t1); color:var(--muted); }
@@ -491,7 +491,7 @@ button.meta-pill:hover { color:var(--ink); border-color:var(--line-hi); backgrou
    justament el que hi poses més sovint— i no hi havia manera d'eixamplar-la. */
 :root { --doc-w:520px; }
 #docPane { position:fixed; top:52px; right:0; bottom:0; width:min(var(--doc-w),100%); z-index:22; display:flex; flex-direction:column;
-  background:var(--panel); border-left:1px solid var(--line-hi); box-shadow:-18px 0 48px rgba(0,0,0,.35); }
+  background:var(--panel); border-left:1px solid var(--line-hi); box-shadow:none; }
 #docPane[hidden] { display:none; }
 body.doc-open #workbench { padding-right:min(var(--doc-w),100%); }
 #docGrip { position:absolute; left:-3px; top:0; bottom:0; width:9px; cursor:col-resize; z-index:2; }
@@ -503,12 +503,12 @@ body.redimensionant { cursor:col-resize; user-select:none; }
 @media (max-width:900px) { body.doc-open #workbench { padding-right:0; } #docPane { width:100%; border-left:0; } #docGrip { display:none; } }
 #docPane.minimized {
   top:auto; bottom:18px; right:18px; width:auto; max-width:390px; height:auto;
-  border-radius:99px; border:1px solid var(--line-hi); box-shadow:0 12px 36px var(--ombra);
+  border-radius:99px; border:1px solid var(--line-hi); box-shadow:none;
   background:var(--surface); overflow:hidden; cursor:pointer; padding:0;
   transition:transform .18s cubic-bezier(0.16,1,0.3,1), border-color .18s ease, box-shadow .18s ease;
 }
 #docPane.minimized:hover {
-  transform:translateY(-2px); border-color:var(--accent); box-shadow:0 16px 42px var(--ombra);
+  transform:translateY(-2px); border-color:var(--accent); box-shadow:none;
 }
 #docPane.minimized .doc-head,
 #docPane.minimized #docGrip,
@@ -574,7 +574,7 @@ body.doc-minimized #workbench { padding-right:0 !important; }
 /* Render fidel docx (docx-preview): pàgines a mida real i escalades a l'amplada
    (office.js fitPages), centrades sobre un llenç neutre. */
 .doc-text .gregal-docx-wrapper { background:transparent; padding:16px 0; display:flex; flex-direction:column; align-items:center; gap:16px; }
-.doc-text .gregal-docx-wrapper > section.gregal-docx { margin:0; box-shadow:0 1px 3px rgba(0,0,0,.25), 0 8px 28px rgba(0,0,0,.28); border-radius:2px; }
+.doc-text .gregal-docx-wrapper > section.gregal-docx { margin:0; box-shadow:none; border-radius:2px; }
 /* En un tema fosc la pàgina blanca enlluerna: els colors s'inverteixen (el
    to es manté) i les imatges es tornen a invertir perquè quedin com són. */
 :root:not([data-theme="light"]):not([data-theme="gpt"]):not([data-theme="claude"]):not([data-theme="mistral"]):not([data-theme="gemini"]) .doc-text .gregal-docx-wrapper > section.gregal-docx { filter:invert(.9) hue-rotate(180deg); }
@@ -611,9 +611,9 @@ table.doc-grid td.num { text-align:right; }
 .pptx-nav button:hover { border-color:var(--accent); }
 .pptx-nav span { font:var(--t1) var(--mono); color:var(--accent-hi); }
 canvas.pptx-canvas { width:100%; height:auto; background:#fff; border-radius:8px;
-  box-shadow:0 2px 14px rgba(0,0,0,.4); }
+  box-shadow:none; }
 img.pdf-page { display:block; width:100%; height:auto; margin:0 0 12px; background:#fff; border-radius:6px;
-  box-shadow:0 2px 14px rgba(0,0,0,.4); }
+  box-shadow:none; }
 .doc-lock { margin:0 12px 8px; padding:7px 10px; border:1px solid var(--amber-soft); border-radius:8px;
   color:var(--text); font-size:var(--t2); background:var(--amber-soft); }
 .doc-ask { padding:10px 12px 12px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:8px; }
@@ -917,9 +917,9 @@ body:not(.working) .spin { animation:none; }
 .targs { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--faint); }
 .tool .out:empty { display:none; }
 .tool .tool-args { position:relative; margin-top:7px; padding-top:7px; border-top:1px solid var(--line); }
-.tool .tool-args pre { margin:0; padding:8px 10px; max-height:280px; overflow:auto; border:1px solid var(--codi-vora); border-radius:6px;
+.tool .tool-args pre { margin:0; padding:8px 10px; max-height:280px; overflow:auto; border:0; border-radius:var(--r-sm);
   background:var(--codi-fons); color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; font:var(--t2)/1.5 var(--mono); user-select:text; }
-.tool .tool-copy { position:absolute; top:13px; right:6px; padding:2px 8px; border:1px solid var(--line-hi); border-radius:5px;
+.tool .tool-copy { position:absolute; top:13px; right:6px; padding:2px 8px; border:1px solid transparent; border-radius:var(--r-sm);
   background:var(--surface); color:var(--muted); font:var(--t1) var(--mono); cursor:pointer; opacity:0; transition:opacity .12s; }
 .tool .tool-args:hover .tool-copy, .tool .tool-copy:focus-visible { opacity:1; }
 .tool .out .tool-shot { display:block; max-width:100%; max-height:200px; margin-top:8px; border:1px solid var(--line); border-radius:6px; cursor:zoom-in; }
@@ -970,7 +970,7 @@ body:not(.working) .spin { animation:none; }
 /* Tornar al final quan has pujat a llegir. */
 #toBottom { position:absolute; left:50%; top:-38px; transform:translateX(-50%); z-index:5;
   padding:5px 12px; border:1px solid var(--line-hi); border-radius:99px; background:var(--surface);
-  color:var(--text); font-size:var(--t2); cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.35); }
+  color:var(--text); font-size:var(--t2); cursor:pointer; box-shadow:none; }
 #toBottom:hover { color:var(--ink); border-color:var(--accent); }
 /* A l'inici no hi ha conversa i, per tant, no hi ha cap final on anar. */
 #conversationPane:has(#hero:not([hidden])) #toBottom { display:none; }
@@ -1199,7 +1199,7 @@ button.danger { border:1px solid var(--red); background:transparent;
 .tide::before { content:""; position:absolute; top:50%; left:-120px; width:120px; height:3px;
   transform:translateY(-50%); border-radius:3px;
   background:linear-gradient(90deg, transparent, var(--accent) 55%, var(--accent-hi));
-  box-shadow:0 0 12px var(--accent); opacity:.8; }
+  box-shadow:none; opacity:.8; }
 body.working .tide { opacity:1; }
 body.working .tide::before { animation:swell 2.6s ease-in-out infinite alternate; }
 @keyframes swell { from { left:-120px; } to { left:100%; } }
@@ -1271,7 +1271,7 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
 .pf-seg button { padding:4px 10px; border:0; border-radius:5px; background:transparent;
   color:var(--muted); font-size:var(--t2); cursor:pointer; white-space:nowrap; }
 .pf-seg button:hover { color:var(--ink); }
-.pf-seg button.on { color:var(--ink); background:var(--surface-hi); box-shadow:0 1px 2px rgba(0,0,0,.25); }
+.pf-seg button.on { color:var(--ink); background:var(--surface-hi); box-shadow:none; }
 .pf-open { flex:none; padding:5px 12px; border:1px solid var(--line-hi); border-radius:7px;
   background:transparent; color:var(--text); font-size:var(--t2); cursor:pointer; }
 .pf-open:hover { color:var(--ink); border-color:var(--accent); }
@@ -1335,7 +1335,7 @@ html.booting:not(.shell-ready) #side, html.booting:not(.shell-ready) #navRail { 
 @media (max-width:1180px) { #inspector { display:none; } }
 @media (max-width:1100px) { #branch, .sep { display:none; } /* la barra és plena: la branca ja és a l'inspector i a la barra lateral */ }
 @media (max-width:760px) {
-  #side { position:fixed; inset:0 auto 0 0; transform:none; box-shadow:12px 0 36px rgba(0,0,0,.42); }
+  #side { position:fixed; inset:0 auto 0 0; transform:none; box-shadow:none; }
   #side.closed { margin-left:0; transform:translateX(-100%); }
   #sideCompact { display:none; }
   .side-close { display:grid; }
@@ -1364,9 +1364,9 @@ html.booting:not(.shell-ready) #side, html.booting:not(.shell-ready) #navRail { 
   background:transparent; border:1px solid transparent; color:var(--muted); cursor:pointer;
   font:var(--t2)/1.3 inherit; white-space:nowrap; transition:all .14s ease; }
 .session-tab:hover { color:var(--ink); background:var(--surface); }
-.session-tab.active { background:var(--panel); border-color:var(--line-hi); border-bottom-color:transparent; color:var(--ink); font-weight:550; box-shadow:0 -2px 10px var(--raised); }
+.session-tab.active { background:var(--panel); border-color:var(--line-hi); border-bottom-color:transparent; color:var(--ink); font-weight:550; box-shadow:none; }
 .session-tab .dot { width:6px; height:6px; border-radius:50%; background:var(--faint); transition:all .2s ease; }
-.session-tab.active .dot { background:var(--accent); box-shadow:0 0 6px var(--accent); }
+.session-tab.active .dot { background:var(--accent); box-shadow:none; }
 .session-tab.busy .dot { background:var(--amber); animation:pulse 1.2s infinite; }
 .session-tab .session-state { font-size:var(--t1); line-height:1; white-space:nowrap; color:var(--amber); }
 .session-tab .session-state.needs-input { font-weight:650; }
@@ -1491,9 +1491,9 @@ button.tiny.ok { color:var(--green); }
 #flowBuit { position:absolute; left:50%; top:80px; transform:translateX(-50%); text-align:center; max-width:340px; }
 .flow-node { position:absolute; width:210px; min-height:74px; padding:9px 11px 13px;
   border:1px solid var(--line-hi); border-left:3px solid var(--mena); border-radius:10px;
-  background:var(--surface); box-shadow:0 4px 14px var(--ombra); cursor:grab; user-select:none; }
+  background:var(--surface); box-shadow:none; cursor:grab; user-select:none; }
 .flow-node:hover { background:var(--surface-hi); }
-.flow-node.sel { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft-hi), 0 4px 14px var(--ombra); }
+.flow-node.sel { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft-hi); }
 .flow-node.diana { border-color:var(--accent); background:var(--accent-soft); }
 .flow-node.connectant { cursor:crosshair; }
 .flow-node.e-run { border-color:var(--amber); }
@@ -1608,7 +1608,7 @@ h1, h2, h3, h4 { font-family:var(--font-heading, inherit); }
 /* Composer: el mateix ample que la lectura, illa flotant i baròmetre de mode. */
 #composer { padding:8px 20px 24px; }
 #box, #turnBar, #hint { width:min(var(--lectura),100%); }
-#box { padding:12px 16px 10px; border-radius:20px; box-shadow:0 12px 36px var(--ombra);
+#box { padding:12px 16px 10px; border-radius:20px; box-shadow:none;
   background:var(--surface); border:1px solid var(--line-hi);
   transition:border-color .2s ease, box-shadow .2s ease; }
 #box:focus-within { border-color:var(--accent); box-shadow:0 16px 44px var(--ombra), 0 0 20px var(--accent-soft); }
@@ -2797,11 +2797,11 @@ function endWorkGroup(o = {}) {
   }
   g.classList.remove('running');
   g.classList.toggle('failed', !!o.failed);
-  // Aturat amb ■: el que ja havia fet i escrit es queda a la vista, com a
-  // Claude Code («Interrupted»). Plegat semblava que el torn no havia fet res.
+  // Aturat amb ■: plegat com els altres, en una línia que ja diu «Aturat
+  // després de…»; només un error es queda obert per veure on ha petat (D-11).
   if (g.dataset.stopped === '1') o = { ...o, stopped: true };
   g.classList.toggle('stopped', !!o.stopped);
-  g.open = !!(o.failed || o.stopped);
+  g.open = !!o.failed;
   // La mitjana de velocitat del torn (PP/TG) va amb el resum del grup.
   if (!o.speed && typeof speedAverage === 'function' && speedAverage()) o = { ...o, speed: speedAverage(), calls: turnSpeed.calls };
   paintWorkGroup(g, o);
