@@ -243,6 +243,10 @@ func (p *Policy) WindAutoAllow(name, argsJSON string) bool {
 			return true
 		}
 		return projecte != "" && InsideProject(projecte, a.Dir)
+	case "send_file":
+		// Un fitxer de fora del projecte fa un enllaç públic: pregunta
+		// sempre, també amb poders de servidor (sendfile_policy.go).
+		return false
 	case "tunnel":
 		// Obrir un servei a internet és cosa de l'administrador: només amb
 		// poders de servidor. Consultar-los sempre.

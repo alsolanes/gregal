@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`send_file` ja no publica qualsevol fitxer del disc.** L'enllaç `/f/` és públic (qui el té, el baixa), i l'eina passava sense preguntar amb qualsevol ruta: un vent o un agent desviat per una injecció de prompt podia publicar `~/.ssh/id_rsa` o el `config.yaml` amb les claus. Ara només passen sols els fitxers del projecte de la sessió, de la carpeta de projectes dels vents, dels seus documents i imatges i de les sortides del Gregal (renderitzats, captures). Qualsevol altra ruta demana permís, i en mode autònom, on ningú no el pot donar, es denega. Els fitxers de secrets coneguts (`.ssh/`, `config.yaml`, `.env*`, clauers, credencials, magatzems de claus i els fitxers de tokens del Gregal) i qualsevol fitxer que porti una clau privada no es publiquen mai, tampoc amb un permís del config ni a través d'un enllaç simbòlic.
+- **Els enllaços de fitxers enviats caduquen als 7 dies.** Passat aquest temps l'enllaç dona «no trobat» i la còpia s'esborra de la carpeta pública.
+
 ## v1.121.0 - 2026-12-02 - Actualitzacions soles amb l'app oberta
 
 - **Escriptori: les actualitzacions es comproven soles mentre l'app és oberta.** Abans només es mirava en arrencar: si l'app quedava oberta (o a la safata) quan sortia una versió nova, no ho veies fins que la reiniciaves i havies de baixar l'instal·lador a mà. Ara torna a mirar cada hora, en despertar l'ordinador i quan tornes a la finestra (si fa més de 10 minuts), i la versió nova es baixa sola com sempre.
