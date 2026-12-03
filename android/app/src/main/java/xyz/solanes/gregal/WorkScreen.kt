@@ -95,7 +95,7 @@ fun WorkScreen(vm: GregalViewModel, openDrawer: () -> Unit) {
                 }
             }
             // Com funciona: tres passos clars en lloc d'un paràgraf dens.
-            Text(tr(lang, "app.work.how").uppercase(), fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp,
+            Text(tr(lang, "app.work.how"), fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
                 color = Faint, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             GCard(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 4.dp)) {
                 SettingsRow(Icons.Rounded.TravelExplore, tr(lang, "app.company.inspect"), tr(lang, "app.work.howInspect"), tint = Onada)

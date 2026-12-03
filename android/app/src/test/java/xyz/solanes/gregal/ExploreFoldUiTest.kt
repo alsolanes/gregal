@@ -41,8 +41,10 @@ class ExploreFoldUiTest {
             tool("2", "bash", """{"command":"ls src"}"""),
             tool("3", "edit", """{"path":"a.go","old_string":"x","new_string":"y"}"""),
         )
-        // Sense narració, la frase la posa Gregal; el detall de les crides no es veu.
+        // Sense narració, la frase la posa Gregal en una sola línia; les pastilles surten en tocar-la.
         ui.onNodeWithText("Ha editat fitxers").assertIsDisplayed()
+        ui.onNodeWithText("a.go +1 −1").assertDoesNotExist()
+        ui.onNodeWithText("Ha editat fitxers").performClick()
         ui.onNodeWithText("1 fitxer · 1 llistat").assertIsDisplayed()
         ui.onNodeWithText("a.go +1 −1").assertIsDisplayed()
         ui.onNodeWithText("Explorat").assertDoesNotExist()
@@ -66,6 +68,7 @@ class ExploreFoldUiTest {
             tool("1", "read", """{"path":"src/login.go"}"""),
         )
         ui.onNodeWithText("Busco on es valida").assertIsDisplayed()
+        ui.onNodeWithText("Busco on es valida").performClick()
         ui.onNodeWithText("login.go").assertIsDisplayed()
         ui.onNodeWithText("Ha mirat els fitxers").assertDoesNotExist()
     }

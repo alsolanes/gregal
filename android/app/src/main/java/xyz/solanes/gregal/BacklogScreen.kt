@@ -315,7 +315,7 @@ private fun ReviewBlock(lang: String, it: BacklogItem) {
 
 @Composable
 private fun Section(title: String) {
-    Text(title.uppercase(), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+    Text(title, color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
 }
 
 @Composable

@@ -412,7 +412,7 @@ private fun PlanCard(spec: PlanSpec, link: Color, lang: String) {
     val show = if (open) spec.items else spec.items.take(4)
     val hidden = spec.items.size > 4 || spec.items.any { it.detail.isNotEmpty() }
     CardFrame("gregal-plan", spec.image, spec.title, lang) {
-        if (spec.kicker.isNotEmpty()) Text(spec.kicker.uppercase(), color = link, fontSize = GregalSize.label, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+        if (spec.kicker.isNotEmpty()) Text(spec.kicker, color = link, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
         CardTitle(spec.title)
         if (spec.subtitle.isNotEmpty()) Text(spec.subtitle, color = Muted, fontSize = GregalSize.small)
         Column {
@@ -467,7 +467,7 @@ private fun RouteCard(spec: RouteSpec, link: Color, lang: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(cardShape).background(Superficie).border(1.dp, Line, cardShape).testTag("gregal-route")) {
         if (spec.image.isNotEmpty()) CardHero(spec.image, spec.title, lang)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text((spec.from + "  →  " + spec.to).uppercase(), color = link, fontSize = GregalSize.label, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+            Text((spec.from + "  →  " + spec.to), color = link, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
             if (spec.title.isNotEmpty()) CardTitle(spec.title)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column {

@@ -165,13 +165,12 @@ fun WorkGroupCard(work: WorkGroup, activity: Activity?, statusLine: String, lang
     val border = when {
         running -> Sea.copy(alpha = 0.35f)
         work.failed -> Red.copy(alpha = 0.45f)
-        open -> Line
         // Plegat i acabat és una línia de resum, no una caixa: la resposta
-        // de sota és el que importa.
+        // de sota és el que importa. Obert, el fons ja el separa (sense vora).
         else -> Color.Transparent
     }
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = GregalShape.large,
         color = if (running || work.failed || open) Superficie else Color.Transparent,
         border = BorderStroke(1.dp, border),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 6.dp),
@@ -402,8 +401,10 @@ private fun TimelineRow(color: Color, running: Boolean, last: Boolean, content: 
 /**
  * Les eines dins de frases (com la web): la narració que precedeix unes
  * crides, o una frase de Gregal en gris si el model no n'ha dit cap, amb una
- * pastilla per crida. El detall d'una crida s'obre a sota en tocar-ne la
- * pastilla; les que fallen ja hi surten obertes.
+ * pastilla per crida. Com a la web, en una sola línia: les pastilles surten
+ * en tocar la frase (o soles mentre treballa o si alguna falla). El detall
+ * d'una crida s'obre a sota en tocar-ne la pastilla; les que fallen ja hi
+ * surten obertes.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -411,6 +412,7 @@ private fun SentenceRow(line: WorkLine, last: Boolean, lang: String) {
     val chips = line.calls.map { stepChip(it, lang) }
     val failed = line.calls.filterIndexed { j, _ -> chips[j].second.state == "failed" }.map { it[0].id }.toSet()
     var opened by remember { mutableStateOf(failed) }
+    var unfolded by remember { mutableStateOf(false) }
     // Només les que fallen de nou s'obren soles: una que ja has tancat es queda tancada.
     var seenFailed by remember { mutableStateOf(failed) }
     LaunchedEffect(failed) {
@@ -427,12 +429,15 @@ private fun SentenceRow(line: WorkLine, last: Boolean, lang: String) {
     }
     TimelineRow(color, running = running, last = last) {
         Column(Modifier.weight(1f).padding(start = 6.dp, end = 4.dp, top = 2.dp, bottom = 8.dp)) {
-            if (note != null) {
-                Text(note.detail.ifBlank { note.label }, color = Ink, fontSize = GregalSize.small)
-            } else {
-                Text(toolSentence(line.calls.flatten().map { it.tool to it.args }, lang), color = Muted, fontSize = GregalSize.small)
+            val showChips = unfolded || running || failed.isNotEmpty()
+            val arrow = if (running || failed.isNotEmpty()) "" else if (showChips) "⌄" else "›"
+            Row(Modifier.clickable(role = Role.Button) { unfolded = !unfolded }.testTag("work-sentence"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (note != null) Text(note.detail.ifBlank { note.label }, color = Ink, fontSize = GregalSize.small, modifier = Modifier.weight(1f, fill = false))
+                else Text(toolSentence(line.calls.flatten().map { it.tool to it.args }, lang, running), color = Muted, fontSize = GregalSize.small, modifier = Modifier.weight(1f, fill = false))
+                if (arrow.isNotEmpty()) Text(arrow, color = Muted, fontSize = GregalSize.small)
             }
-            FlowRow(
+            if (showChips) FlowRow(
                 Modifier.padding(top = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -444,7 +449,7 @@ private fun SentenceRow(line: WorkLine, last: Boolean, lang: String) {
                     }
                 }
             }
-            val shown = line.calls.indices.filter { line.calls[it][0].id in opened }
+            val shown = if (showChips) line.calls.indices.filter { line.calls[it][0].id in opened } else emptyList()
             shown.forEachIndexed { j, k ->
                 val row = line.calls[k]
                 key(row[0].id) {

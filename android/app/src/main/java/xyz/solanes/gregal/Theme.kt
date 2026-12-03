@@ -229,8 +229,8 @@ object GregalType {
     val bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
     /** Hores, peus i etiquetes petites. */
     val caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
-    /** Capçaleres de secció en majúscules. */
-    val overline = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+    /** Capçaleres de secció: petites i grises, en minúscula de frase (sense majúscules ni espaiat). */
+    val overline = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
     /** El cos dels missatges del fil (bombolles de l'assistent i teves). */
     val chatBody = TextStyle(fontSize = 16.sp, lineHeight = 26.sp)
     /** Hores, rebuts i separadors del fil. */
@@ -243,8 +243,8 @@ object GregalType {
  * fora d'aquí: set graons, els mateixos que la web (`--t1…--t6`) a l'escala del mòbil.
  */
 object GregalSize {
-    /** Insígnies, comptadors i etiquetes minúscules. */
-    val label = 11.sp
+    /** Insígnies, comptadors i etiquetes petites (res per sota de 12 sp). */
+    val label = 12.sp
     /** Hores, peus i etiquetes ([GregalType.caption]). */
     val caption = 12.sp
     /** La segona línia d'una fila ([GregalType.bodySmall]). */
@@ -259,31 +259,27 @@ object GregalSize {
     val display = 26.sp
 }
 
-/** Radis de cantonada: cinc graons i la pastilla. */
+/**
+ * Radis de cantonada: dos, com la web (--r-sm, --r-lg), i la pastilla per a les
+ * formes rodones. Els noms de sempre (xs…xl, card, bubble) es queden perquè cap
+ * pantalla canviï de codi; ara només donen un dels dos radis.
+ */
 object GregalShape {
-    /** Codi, miniatures i etiquetes petites. */
-    val xs = RoundedCornerShape(8.dp)
-    /** Botons, camps i xips. */
-    val sm = RoundedCornerShape(12.dp)
-    /** Files i targetes (el més comú). */
-    val md = RoundedCornerShape(14.dp)
-    /** Targetes grans, fulls i diàlegs propis. */
-    val lg = RoundedCornerShape(20.dp)
-    /** El compositor. */
-    val xl = RoundedCornerShape(28.dp)
+    /** Petit: controls, camps, xips, codi i miniatures. */
+    val small = RoundedCornerShape(8.dp)
+    /** Gran: files, targetes, fulls, el compositor i la teva bombolla. */
+    val large = RoundedCornerShape(16.dp)
+    val xs = small
+    val sm = small
+    val md = large
+    val lg = large
+    val xl = large
     val pill = RoundedCornerShape(50)
-    /** Radi de les bombolles del fil. */
-    val bubbleRadius = 22.dp
-    /** La cantonada de la cua: només a l'última bombolla d'una ratxa. */
-    val bubbleTailRadius = 6.dp
-    /** Bombolla sense cua (dins d'una ratxa). */
-    val bubble = RoundedCornerShape(bubbleRadius)
-    /** Bombolla amb cua a baix: a l'esquerra (assistent) o a la dreta (tu). */
-    fun bubbleTail(mine: Boolean) = if (mine)
-        RoundedCornerShape(bubbleRadius, bubbleRadius, bubbleTailRadius, bubbleRadius)
-    else RoundedCornerShape(bubbleRadius, bubbleRadius, bubbleRadius, bubbleTailRadius)
+    /** Radi de les bombolles del fil: el gran, sense cua. */
+    val bubbleRadius = 16.dp
+    val bubble = large
     /** Targetes de resultat i botons de proposta del fil. */
-    val card = RoundedCornerShape(15.dp)
+    val card = large
 }
 
 /** Mides fixes del fil: controls circulars i amples màxims de bombolla. */
