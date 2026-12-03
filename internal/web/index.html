@@ -346,6 +346,8 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .conv:hover .conv-x { opacity:1; }
 .conv-x:hover { color:var(--red); background:var(--red-soft); }
 .conv-empty { padding:10px 9px; color:var(--faint); font-size:var(--t2); line-height:1.5; }
+.conv-empty-act { display:inline; margin:0; padding:0; border:0; background:none; color:var(--accent-hi); font:inherit; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+.conv-empty-act:hover { color:var(--ink); }
 .side-foot { border-top:1px solid var(--line); padding:9px; display:grid; gap:8px; }
 .side-control { display:flex; align-items:center; gap:7px; }
 #role { flex:1; min-width:0; appearance:none; color:var(--text); background:var(--surface);
@@ -2183,6 +2185,7 @@ body.sense-inspector #inspector { display:none; }
 <script src="/app/mode-cycle.js"></script>
 <script src="/app/desktop-prefs.js"></script>
 <script src="/app/md.js"></script>
+<script src="/app/stream-reveal.js"></script>
 <script defer src="/app/md-preview.js"></script>
 <script src="/app/shell-icons.js"></script>
 <script defer src="/app/palette.js"></script>
@@ -4302,8 +4305,12 @@ async function doAgent(task, resumed) {
   const pendents=[]; let lastDoneCard=null;
   const deferredEvents = [];
   let runFinished = false, replayingEvents = false;
-  const paintLiveNow=()=>{if(livePaintTimer){clearTimeout(livePaintTimer);livePaintTimer=null;}if(live){mdLive(live.querySelector('.body'),acc);lastLivePaint=Date.now();}};
-  const paintLive=()=>{if(!live)live=add('a','','');if(livePaintTimer)return;livePaintTimer=setTimeout(()=>{livePaintTimer=null;if(live){mdLive(live.querySelector('.body'),acc);lastLivePaint=Date.now();}},Math.max(0,120-(Date.now()-lastLivePaint)));};
+  // El text en viu s'escriu a ritme (stream-reveal.js), no a les tandes en què
+  // arriba; paintLiveNow ho mostra tot de cop quan la bombolla es tanca.
+  const liveReveal={};
+  const paintLiveNow=()=>{if(livePaintTimer){clearTimeout(livePaintTimer);livePaintTimer=null;}if(live){liveReveal.shown=acc.length;mdLive(live.querySelector('.body'),acc);lastLivePaint=Date.now();}};
+  const liveTick=()=>{livePaintTimer=null;if(!live)return;const vis=window.gregalReveal?window.gregalReveal(liveReveal,acc):acc;mdLive(live.querySelector('.body'),vis);lastLivePaint=Date.now();if(liveReveal.more)livePaintTimer=setTimeout(liveTick,33);};
+  const paintLive=()=>{if(!live){live=add('a','','');liveReveal.shown=0;liveReveal.at=0;}if(livePaintTimer)return;livePaintTimer=setTimeout(liveTick,Math.max(0,33-(Date.now()-lastLivePaint)));};
   const settleLive=(html)=>!!settleLiveEl(html);
   // settleLiveEl tanca la bombolla en viu i la torna, perque mdBo hi
   // pugui escriure el markdown bo a sobre.

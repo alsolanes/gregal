@@ -768,8 +768,11 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 /* El resum del dia (vents-avui-glance.js renderBrief): una targeta per vent del seu color, que llisca amb el
    paginador de les comparacions (.gregal-compare .gx-carousel, md.js); la següent treu el nas a la vora. */
 .vw-brief { display:flex; flex-direction:column; gap:6px; }
-.vw-brief.gregal-compare .gx-carousel { margin:0 -16px; }
-.vw-brief.gregal-compare .gx-track { grid-auto-columns:min(400px, 86%); gap:0 12px; padding:2px 16px 6px; scrollbar-width:none; }
+.vw-brief.gregal-compare .gx-carousel { margin:0 -16px; container-type:inline-size; }
+/* Dues targetes senceres, o una i el nas de la següent si és estret: a mig camí
+   (min(400px, 86%)) la fletxa queia damunt del text de la segona (a 900 px). */
+.vw-brief.gregal-compare .gx-track { grid-auto-columns:calc((100% - 44px) / 2); gap:0 12px; padding:2px 16px 6px; scrollbar-width:none; }
+@container (max-width:620px) { .vw-brief.gregal-compare .gx-track { grid-auto-columns:86%; } }
 .vw-brief-card { --wind:var(--accent); display:flex; flex-direction:column; gap:10px; min-width:0; padding:16px; scroll-snap-align:start; border:0; border-radius:20px; background:var(--surface); }
 .vw-brief-head { display:flex; align-items:center; gap:12px; }
 .vw-brief-face { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:12px; background:var(--surface); }
@@ -1862,6 +1865,10 @@ html body .vw-nav-channel > .vw-news-dot { position:static; flex:none; margin-le
 /* Converses de la barra: la cara sobre el seu color i quan, a la dreta. */
 html body .vw-thread-solo > .winds-face, html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-thread-solo > .winds-face { width:28px; height:28px; padding:0; flex:0 0 28px; margin-left:-5px; }
 .vw-thread-when { flex:none; margin-left:auto; color:var(--faint); font-size:var(--t1); font-variant-numeric:tabular-nums; }
+/* Barra estreta (finestra de ~900 px, la barra fa 210 px): fora la data, que deixava
+   el títol en deu lletres; el títol diu més que «1 de des.». */
+.vw-nav { container:vwnav / inline-size; }
+@container vwnav (max-width:230px) { .vw-thread-when { display:none; } }
 .vw-thread-row > .vw-thread-solo .vw-thread-when { margin-right:-26px; }
 .vw-thread-row:hover > .vw-thread-solo .vw-thread-when { visibility:hidden; }
 

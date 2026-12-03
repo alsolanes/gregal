@@ -264,6 +264,10 @@ body.desktop #top :is(button, .folder-chip, .top-meta, .top-session-title) { -we
   color:var(--muted); font-size:var(--t2); font-weight:500; padding-left:8px; border-left:1px solid var(--line);
 }
 @media (max-width:760px) { .top-session-title { display:none; } }
+/* Si no hi cap, el títol de la sessió s'amaga abans que les icones de la dreta
+   surtin de la finestra (a 900 px quedaven tallades). */
+#top { container:top / inline-size; }
+@container top (max-width:720px) { .top-session-title { display:none; } }
 #toolDockClose { display:inline-grid; }
 #toolDockClose, #sideClose { place-items:center; padding:0; }
 :is(#toolDockClose, #sideClose) .ui-icon { width:16px; height:16px; }
@@ -602,7 +606,8 @@ html body.desktop.tabs-inline #top { -webkit-app-region:drag; padding-right:150p
 html body.desktop.tabs-inline #top :is(button,input,.session-tab,.folder-chip) { -webkit-app-region:no-drag; }
 /* Amb moltes pestanyes, qui s'encongeix són les pestanyes (es desplacen i
    s'esvaeixen a la dreta), no el xip de la carpeta: es quedava en «p..». */
-html body.tabs-inline #top .breadcrumb, html body.tabs-inline #top .folder-chip { flex:none; }
+html body.tabs-inline #top .folder-chip, html body.tabs-inline #top .breadcrumb > .project-heading { flex:none; }
+html body.tabs-inline #top .breadcrumb { flex:0 1 auto; min-width:0; }
 html body.tabs-inline #top #sessionTabs { flex:1 1 auto; scrollbar-width:none;
   -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 html body.tabs-inline #top #sessionTabs::-webkit-scrollbar { display:none; }

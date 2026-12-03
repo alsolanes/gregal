@@ -96,6 +96,7 @@
       stopped: ["El servidor local de " + name + " s'ha aturat", "S'ha tancat de cop. Torna'l a engegar per continuar on eres."],
       download: ["No s'ha pogut baixar el motor de " + name, name + " baixa el seu motor la primera vegada que s'obre i després de cada actualització, i no ho ha pogut fer. Comprova la connexió i torna-ho a provar; als detalls hi ha què ha fallat."],
       remote: ["No es pot connectar amb el servidor", "El servidor no respon. Comprova que estigui en marxa i torna-ho a provar, o canvia la connexió per treballar en aquest ordinador."],
+      remoteFixed: "El servidor no respon. Comprova que estigui en marxa i torna-ho a provar.",
       exited: "El servidor local s'ha tancat mentre arrencava. Als detalls hi ha per què; quan ho hagis arreglat, torna-ho a provar.",
       conn: 'Canvia la connexió', retry: 'Torna-ho a provar', busy: 'Engegant…', log: 'Mostra el fitxer de log', again: 'Encara no respon.',
       details: 'Detalls', code: 'Codi de sortida', port: 'Port', server: 'Servidor',
@@ -105,6 +106,7 @@
       stopped: [name + "'s local server stopped", 'It closed unexpectedly. Start it again to carry on where you were.'],
       download: [name + " couldn't download its engine", name + " downloads its engine the first time it opens and after each update, and it couldn't this time. Check your connection and try again; the details below show what went wrong."],
       remote: ["Can't reach the Gregal server", "The server isn't answering. Check that it's running and try again, or change the connection to work on this computer."],
+      remoteFixed: "The server isn't answering. Check that it's running and try again.",
       exited: "The local server closed while it was starting. The details below show why; once that's fixed, try again.",
       conn: 'Change connection', retry: 'Try again', busy: 'Starting…', log: 'Show log file', again: 'Still not responding.',
       details: 'Details', code: 'Exit code', port: 'Port', server: 'Server',
@@ -126,6 +128,9 @@
       $('connBtn').textContent = T.conn;
       $('connBtn').hidden = false;
       $('connBtn').addEventListener('click', () => bridge.openConnection(reason === 'remote' ? '' : 'server'));
+    } else if (reason === 'remote') {
+      // Fixada per GREGAL_URL no hi ha botó de connexió: el text no l'ha d'esmentar.
+      $('errDesc').textContent = T.remoteFixed;
     }
     async function loadDetails() {
       if (typeof bridge.startupError !== 'function') return;
