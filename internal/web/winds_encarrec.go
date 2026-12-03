@@ -111,6 +111,12 @@ type windEncarrecRec struct {
 	MessageID string        `json:"message_id,omitempty"`
 	// Delivered: fitxers ja enviats (no es tornen a lliurar).
 	Delivered []string `json:"delivered,omitempty"`
+	// Grants: tipus d'acció (install, download) que la persona ja ha aprovat
+	// per a tot l'encàrrec: no es torna a preguntar a mitja feina.
+	Grants []string `json:"grants,omitempty"`
+	// Checks: quantes vegades s'ha tornat a la feina perquè volia acabar
+	// sense haver construït ni provat el que havia canviat.
+	Checks int `json:"checks,omitempty"`
 }
 
 // windEncarrec és un encàrrec viu en aquest procés.
@@ -242,6 +248,93 @@ func (e *windEncarrec) snapshot() windEncarrecRec {
 	return cp
 }
 
+// encarrecGrantKinds: el que es pot aprovar per a tot l'encàrrec. Esborrar,
+// tocar el sistema o publicar continuen preguntant cada vegada.
+var encarrecGrantKinds = map[string]bool{"install": true, "download": true}
+
+// encarrecRemoveRe: treure paquets també és «install» per al classificador,
+// però no entra a l'aprovació de tot l'encàrrec: es continua preguntant.
+var encarrecRemoveRe = regexp.MustCompile(`(?i)(^|\s)(remove|purge|autoremove|uninstall|rm|erase)(\s|$)`)
+
+// granted diu si la persona ja ha aprovat aquest tipus d'acció en l'encàrrec.
+func (e *windEncarrec) granted(kind, command string) bool {
+	if e == nil || !encarrecGrantKinds[kind] || encarrecRemoveRe.MatchString(command) {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return containsStr(e.r.Grants, kind)
+}
+
+// grant apunta que la persona ha aprovat aquest tipus d'acció.
+func (e *windEncarrec) grant(kind string) {
+	if e == nil || !encarrecGrantKinds[kind] || e.granted(kind, "") {
+		return
+	}
+	e.update(func(r *windEncarrecRec) { r.Grants = append(r.Grants, kind) })
+}
+
+// grantEncarrec apunta l'aprovació d'una decisió aparcada a l'encàrrec
+// desat (ara no corre: espera aquesta resposta).
+func (s *Server) grantEncarrec(id, kind string) {
+	if rec := s.loadEncarrec(id); rec != nil && encarrecGrantKinds[kind] && !containsStr(rec.Grants, kind) {
+		rec.Grants = append(rec.Grants, kind)
+		_ = s.saveEncarrec(rec)
+	}
+}
+
+// encarrecMaxChecks: quantes vegades es torna a la feina per falta de proves.
+var encarrecMaxChecks = 2
+
+// encarrecCheckPrompt torna el vent a la feina quan vol acabar sense haver
+// comprovat el que ha canviat.
+const encarrecCheckPrompt = "[TASK MODE] Not finished yet: you changed files after the last build or test run, so nothing shows it works. Build it and run its tests or checks now (for a website, load it and check it responds), fix whatever fails and repeat until it passes. Then deliver it and give the final answer with the link."
+
+// encarrecEdits: eines que canvien fitxers del projecte.
+var encarrecEdits = map[string]bool{"write": true, "edit": true, "patch": true}
+
+// encarrecProse: fitxers de text que no cal construir ni provar.
+var encarrecProse = map[string]bool{".md": true, ".txt": true, ".rst": true, ".adoc": true}
+
+// encarrecUnchecked diu si l'historial té canvis de fitxers sense cap ordre
+// executada després (build, tests): la feina no s'ha comprovat. Les notes i
+// els textos (.md, .txt) no compten.
+func encarrecUnchecked(h []llm.Message) bool {
+	edited := false
+	for _, m := range h {
+		for _, c := range m.ToolCalls {
+			switch {
+			case encarrecEdits[c.Function.Name]:
+				if !encarrecProse[strings.ToLower(filepath.Ext(agent.ToolPath(c.Function.Name, c.Function.Arguments)))] {
+					edited = true
+				}
+			case c.Function.Name == "bash" || c.Function.Name == "bash_background":
+				edited = false
+			}
+		}
+	}
+	return edited
+}
+
+// needsCheck: el vent vol acabar sense haver provat el que ha canviat. Si
+// encara queden intents, desa el punt, hi afegeix l'ordre de provar-ho i
+// torna true: l'encàrrec continua en lloc d'acabar.
+func (e *windEncarrec) needsCheck(h []llm.Message, reply string) bool {
+	if e == nil || strings.HasPrefix(strings.TrimSpace(reply), "BLOCKED:") || !encarrecUnchecked(h) {
+		return false
+	}
+	e.mu.Lock()
+	over := e.r.Checks >= encarrecMaxChecks
+	e.mu.Unlock()
+	if over {
+		return false
+	}
+	e.update(func(r *windEncarrecRec) { r.Checks++ })
+	e.checkpoint(h)
+	e.addPending(encarrecCheckPrompt)
+	return true
+}
+
 func (e *windEncarrec) addPending(text string) {
 	e.mu.Lock()
 	e.pending = append(e.pending, text)
@@ -323,6 +416,7 @@ func encarrecBrief(ca bool) string {
 	b.WriteString("\n\n[TASK MODE] This is a task you carry out on your own: you can work for hours, it survives server restarts and the user may have closed the app. Keep going until it is done and checked; never stop to ask whether to continue.")
 	fmt.Fprintf(&b, "\n- TOOLCHAIN FIRST: this machine has %s; missing: %s; Android SDK: %s. Before writing code, check what the build needs (versions too). If anything is missing, ask for ALL the installs at once, now, in a single command at user level (no sudo), saying what and how big: never halfway through the work.", listOr(have, "none of the usual build tools"), listOr(missing, "nothing"), sdk)
 	b.WriteString(androidBrief(env.AndroidSDK, env.Tools["java"]))
+	b.WriteString("\n- DONE MEANS CHECKED: build it and run its tests or checks after your last change, fix what fails and repeat until it passes; a final answer after edits with no build or test run sends you back to work.")
 	b.WriteString("\n- DELIVER: when it works, send the result to the phone with send_file (APK, ZIP, PDF) or publish (a website), and put the link in your final answer with what it is and how to open or install it.")
 	b.WriteString("\n- If you cannot go on without the user (a decision, an account, a payment), end with a short final answer that starts with BLOCKED: and says exactly what you need.")
 	if ca {
@@ -641,6 +735,10 @@ func (run *encarrecRun) final(leg encarrecLegOut) (bool, error) {
 			reply = fraseTornAturat(res.motiu, s.cfg.Lang())
 		}
 		return run.end(encFailed, "error", reply, leg.shots)
+	}
+	if run.e.needsCheck(res.hist, reply) {
+		// Vol acabar sense haver provat el que ha canviat: un altre tram.
+		return false, nil
 	}
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(reply), "BLOCKED:"); ok {
 		return run.end(encBlocked, "", strings.TrimSpace(rest), leg.shots)

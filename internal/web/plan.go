@@ -599,6 +599,12 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			if decision == "ask" && windGranted(grantKey, time.Now()) {
 				return "allow", "approved by the user a moment ago"
 			}
+			// Dins d'un encàrrec, instal·lar o baixar es demana una vegada:
+			// la persona ho ha aprovat per a tota la tasca (winds_encarrec.go).
+			taskEnc := windEncarrecOf(ctx)
+			if decision == "ask" && taskEnc.granted(kind, command) {
+				return "allow", "approved by the user for this task"
+			}
 			if decision == "ask" {
 				if what == "" {
 					what = strings.TrimSpace(name + " " + windAskArgsHint(argsJSON))
@@ -608,6 +614,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 						if publicFirst {
 							grantWebPublic(s.remindOwner(), webArgName(argsJSON))
 						}
+						taskEnc.grant(kind)
 						windGrant(grantKey, time.Now())
 						return "allow", "approved by the user"
 					} else {

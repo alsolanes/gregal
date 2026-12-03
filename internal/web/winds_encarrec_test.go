@@ -36,16 +36,16 @@ func encarrecModel(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			Messages []struct {
-				Role    string `json:"role"`
-				Content any    `json:"content"`
-			} `json:"messages"`
+			Messages []encMsg `json:"messages"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		w.Header().Set("Content-Type", "text/event-stream")
 		final := func(text string) {
 			b, _ := json.Marshal(text)
 			_, _ = fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":%s},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n", b)
+		}
+		if edits(w, req.Messages) {
+			return
 		}
 		tools, want, always := 0, 0, false
 		for _, m := range req.Messages {
@@ -78,6 +78,47 @@ func encarrecModel(t *testing.T) *httptest.Server {
 	}))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+type encMsg = struct {
+	Role    string `json:"role"`
+	Content any    `json:"content"`
+}
+
+// edits és el mode EDITA del model fals: escriu app.go i diu que ja està
+// sense provar-ho. Quan li diuen que no ho ha provat, executa els tests (tret
+// que digui NOPROVA) i acaba.
+func edits(w http.ResponseWriter, msgs []encMsg) bool {
+	tools, edita, noprova, sentBack := 0, false, false, false
+	for _, m := range msgs {
+		c := fmt.Sprint(m.Content)
+		switch m.Role {
+		case "tool":
+			tools++
+		case "user":
+			edita = edita || strings.Contains(c, "EDITA")
+			noprova = noprova || strings.Contains(c, "NOPROVA")
+			sentBack = sentBack || strings.Contains(c, "nothing shows it works")
+		}
+	}
+	if !edita {
+		return false
+	}
+	call := func(name string, args map[string]string) {
+		a, _ := json.Marshal(args)
+		wire, _ := json.Marshal(string(a))
+		_, _ = fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"e%d\",\"function\":{\"name\":%q,\"arguments\":%s}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n", tools, name, wire)
+	}
+	switch {
+	case tools == 0:
+		call("write", map[string]string{"path": "app.go", "content": "package main\n"})
+	case sentBack && !noprova && tools == 1:
+		call("bash", map[string]string{"command": "go test ./..."})
+	default:
+		b, _ := json.Marshal("Llest: l'app ja funciona.")
+		_, _ = fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":%s},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n", b)
+	}
+	return true
 }
 
 // shortEncarrec: torns de 2 passos i una sola ronda, perquè la feina no hi càpiga.
@@ -331,5 +372,92 @@ func TestEncarrecWaitingForApprovalCarriesOnWhenAnswered(t *testing.T) {
 	}
 	if !strings.Contains(threadText(s), "Fet: esborrat rm -rf "+victim) {
 		t.Fatalf("el resultat arriba al fil:\n%s", threadText(s))
+	}
+}
+
+func TestEncarrecDoesNotFinishWithoutTestingItsChanges(t *testing.T) {
+	shortEncarrec(t)
+	tools := recordTools(t)
+	s := decisionServer(t, encarrecModel(t))
+
+	raw := windChat(t, s, "Fes-me una app de notes EDITA")
+	if !strings.Contains(raw, `"background"`) {
+		t.Fatalf("ha volgut acabar sense provar res: havia de continuar en segon pla:\n%s", raw)
+	}
+	rec := waitEncarrec(t, s, true)
+	if rec.State != encDone || rec.Checks != 1 {
+		t.Fatalf("encàrrec: %+v", rec)
+	}
+	if got := tools.commands(); len(got) != 2 || got[1] != "go test ./..." {
+		t.Fatalf("havia de provar-ho abans d'acabar: %q", got)
+	}
+	if !strings.Contains(threadText(s), "Llest: l'app ja funciona.") {
+		t.Fatalf("la resposta final arriba al fil:\n%s", threadText(s))
+	}
+}
+
+func TestEncarrecGivesUpAskingForChecksAfterTwice(t *testing.T) {
+	shortEncarrec(t)
+	tools := recordTools(t)
+	s := decisionServer(t, encarrecModel(t))
+
+	windChat(t, s, "Fes-me una app de notes EDITA NOPROVA")
+	rec := waitEncarrec(t, s, true)
+	if rec.State != encDone || rec.Checks != encarrecMaxChecks {
+		t.Fatalf("després de %d avisos acaba igualment: %+v", encarrecMaxChecks, rec)
+	}
+	if got := tools.commands(); len(got) != 1 {
+		t.Fatalf("crides: %q", got)
+	}
+}
+
+func TestEncarrecUncheckedEdits(t *testing.T) {
+	msg := func(calls ...llm.ToolCall) llm.Message { return llm.Message{Role: "assistant", ToolCalls: calls} }
+	code := encTC("1", "write", `{"path":"src/app.go","content":"x"}`)
+	notes := encTC("2", "write", `{"path":"NOTES.md","content":"x"}`)
+	build := encTC("3", "bash", `{"command":"go build ./..."}`)
+	cases := []struct {
+		name string
+		h    []llm.Message
+		want bool
+	}{
+		{"cap canvi", []llm.Message{msg(build)}, false},
+		{"codi sense provar", []llm.Message{msg(build), msg(code)}, true},
+		{"codi i després build", []llm.Message{msg(code), msg(build)}, false},
+		{"només notes", []llm.Message{msg(build), msg(notes)}, false},
+	}
+	for _, c := range cases {
+		if got := encarrecUnchecked(c.h); got != c.want {
+			t.Errorf("%s: %v, volia %v", c.name, got, c.want)
+		}
+	}
+	e := &windEncarrec{r: &windEncarrecRec{}}
+	if e.needsCheck([]llm.Message{msg(code)}, "BLOCKED: falta la clau") {
+		t.Fatal("una resposta BLOCKED: no torna a la feina")
+	}
+}
+
+func TestEncarrecApprovalCoversTheWholeTask(t *testing.T) {
+	s := decisionServer(t, encarrecModel(t))
+	var nilEnc *windEncarrec
+	if nilEnc.granted("install", "npm i -g x") {
+		t.Fatal("sense encàrrec no hi ha aprovació de tasca")
+	}
+	e := &windEncarrec{s: s, r: &windEncarrecRec{ID: "enc-grant-1", Owner: s.remindOwner(), State: encRunning}}
+	if e.granted("install", "npm install -g vite") {
+		t.Fatal("encara no s'ha aprovat res")
+	}
+	e.grant("install")
+	e.grant("delete")
+	if !e.granted("install", "npm install -g vite") || !e.granted("install", "sdkmanager platforms;android-35") {
+		t.Fatal("aprovada una instal·lació, les altres de la tasca passen")
+	}
+	if e.granted("install", "apt-get remove openjdk-17") || e.granted("delete", "rm -rf build") || e.granted("download", "curl x") {
+		t.Fatal("treure paquets, esborrar i baixar continuen preguntant")
+	}
+	// Una decisió aparcada que s'aprova des del mòbil també compta.
+	s.grantEncarrec("enc-grant-1", "download")
+	if rec := s.loadEncarrec("enc-grant-1"); rec == nil || !containsStr(rec.Grants, "download") || !containsStr(rec.Grants, "install") || containsStr(rec.Grants, "delete") {
+		t.Fatalf("aprovacions desades: %+v", rec)
 	}
 }
