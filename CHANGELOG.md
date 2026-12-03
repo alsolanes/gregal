@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.122.0 - 2026-12-03 - Actualització automàtica de l'escriptori arreglada
+
 - **Escriptori: l'actualització automàtica torna a funcionar.** Les últimes versions de l'app sortien sense les dependències d'`electron-updater` (`builder-util-runtime`, `js-yaml`…) dins l'`app.asar`, perquè es construïen amb un `node_modules` enllaçat; l'app es quedava en «actualització manual» i calia baixar l'instal·lador. Ara la comprovació de la release verifica que hi són totes, i si `electron-updater` no carrega l'app diu per què al registre. Per passar a aquesta versió cal instal·lar-la a mà una última vegada.
 
 ## v1.121.0 - 2026-12-02 - Actualitzacions soles amb l'app oberta
