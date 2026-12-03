@@ -13,7 +13,7 @@
 
 .kb-form { display:flex; flex-direction:column; gap:10px; padding:14px 16px; border:1px solid var(--line-hi); border-radius:14px; background:var(--surface); box-shadow:0 10px 30px var(--ombra); }
 .kb-form label { display:flex; flex-direction:column; gap:5px; flex:1; min-width:200px; }
-.kb-form label > span { color:var(--muted); font-size:var(--t1); text-transform:uppercase; letter-spacing:.08em; }
+.kb-form label > span { color:var(--muted); font-size:var(--t1); }
 .kb-form textarea, .kb-form input { width:100%; box-sizing:border-box; resize:vertical; }
 .kb-form-row { display:flex; gap:12px; flex-wrap:wrap; }
 .kb-form-foot { display:flex; justify-content:flex-end; align-items:center; gap:10px; }
