@@ -4,7 +4,6 @@
    Només tokens: res de colors fixos, perquè valgui per a tots els temes. */
 
 :root {
-  --r-sm:8px; --r-md:12px; --r-lg:22px; --r-pill:999px;
   --ease-out:cubic-bezier(.2,.8,.2,1);
   /* Elevació: una vora de llum a dalt i una ombra llarga i suau, com fan
      Gemini o Claude. En temes clars l'ombra és gairebé imperceptible. */
@@ -81,7 +80,7 @@
 #convSearch:focus { background:var(--surface); border-color:var(--line-hi); }
 
 /* Pestanyes Codi · Vents: la triada es nota també en temes clars. */
-#side .product-switch { background:var(--hover); border-color:transparent; border-radius:var(--r-md); }
+#side .product-switch { background:var(--hover); border-color:transparent; border-radius:var(--r-lg); }
 #side .product-switch button { font-size:var(--t2); }
 #side .product-switch button[aria-selected="true"] {
   background:var(--surface); color:var(--ink); font-weight:600;
@@ -680,18 +679,11 @@ body:has(#main .work-group.running) #composer:not(:has(#in:not(:placeholder-show
 /* --- Missatges --- */
 html body:not(.shell-winds) #main { gap:20px; padding-bottom:44px; }
 html body:not(.shell-winds) #main > .msg.u { margin-top:4px; }
+/* La teva bombolla: un fons suau i prou (com a Android): sense vora, ombra ni cua. */
 html body:not(.shell-winds) #main > .msg.u .msg-inner {
-  max-width:min(76%, 620px); padding:11px 17px; white-space:normal;
-  border-radius:20px 20px 6px 20px;
-  background:color-mix(in srgb, var(--surface-hi) 86%, var(--accent) 14%);
-  border:1px solid color-mix(in srgb, var(--line-hi) 75%, transparent);
-  box-shadow:0 2px 10px -4px var(--ombra), inset 0 1px 0 color-mix(in srgb, var(--ink) 5%, transparent);
-  color:var(--ink); line-height:1.58;
-}
-html:is([data-theme="light"], [data-theme="gpt"], [data-theme="claude"], [data-theme="mistral"], [data-theme="gemini"])
-  body:not(.shell-winds) #main > .msg.u .msg-inner {
-  background:color-mix(in srgb, var(--surface-hi) 74%, var(--accent) 10%);
-  box-shadow:0 2px 8px -4px color-mix(in srgb, var(--ombra) 45%, transparent);
+  max-width:min(80%, 620px); padding:10px 16px; white-space:normal;
+  border-radius:var(--r-lg); background:var(--surface-hi); border:0; box-shadow:none;
+  color:var(--ink); line-height:1.6;
 }
 html body:not(.shell-winds) #main > .msg.u .body { color:var(--ink); }
 html body:not(.shell-winds) #main > .msg.u .body p:last-child { margin-bottom:0; }
@@ -1325,14 +1317,14 @@ html body #side #productSwitch button {
    versaletes espaiades, més apagada i amb aire a dalt. */
 html body #side .conv-grup {
   padding:16px 12px 6px; font-size:var(--t1); font-weight:600;
-  text-transform:uppercase; letter-spacing:.07em; color:var(--faint);
+    color:var(--faint);
   opacity:.8; pointer-events:none; user-select:none;
 }
 html body #side .conv-grup:first-child { padding-top:6px; }
 
 /* Targeta del pla: superfície neutra com una resposta, passos numerats amb
    aire, la verificació a part al peu i els botons a la dreta. */
-.goal.plan-card { border:1px solid var(--line); border-left:1px solid var(--line); border-radius:var(--r-md); background:var(--surface); padding:14px 18px 14px; }
+.goal.plan-card { border:1px solid var(--line); border-left:1px solid var(--line); border-radius:var(--r-lg); background:var(--surface); padding:14px 18px 14px; }
 .plan-head { justify-content:space-between; margin-bottom:10px; }
 .goal-head .plan-badge { display:inline-flex; align-items:center; gap:6px; color:var(--ink); font-family:inherit; font-size:var(--t2); font-weight:600; letter-spacing:0; }
 .plan-badge svg { width:15px; height:15px; fill:none; stroke:var(--accent-hi); stroke-width:2; stroke-linecap:round; }
@@ -1346,7 +1338,7 @@ html body #side .conv-grup:first-child { padding-top:6px; }
 .plan-body ol > li > strong:first-child, .plan-body ol > li > p:first-child > strong:first-child { color:var(--ink); }
 .plan-body code { font-size:.86em; padding:1px 5px; background:var(--surface-hi); border:0; }
 .plan-verify { margin-top:14px; padding:10px 12px; border-radius:var(--r-sm); background:var(--panel); border:1px solid var(--line); }
-.plan-verify-k { display:flex; align-items:center; gap:6px; color:var(--green); font-size:var(--t1); font-weight:600; text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; }
+.plan-verify-k { display:flex; align-items:center; gap:6px; color:var(--green); font-size:var(--t1); font-weight:600; margin-bottom:4px; }
 .plan-verify-k::before { content:'✓'; }
 .plan-verify .body { font-size:var(--t2); line-height:1.55; color:var(--text); }
 .plan-card .goal-row { justify-content:flex-end; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
@@ -1474,7 +1466,7 @@ html body #side #navRail .rail-main > .nav-item .nav-icon, html body #side #side
 #composer #send.stop:has(rect):hover { background:color-mix(in srgb, var(--red) 22%, transparent); }
 
 /* Recomanació de model sense límits en entrar al mode autònom. */
-#main .autonomy-hint { border:1px solid var(--line); border-radius:var(--r-md); padding:12px 14px; background:var(--surface); }
+#main .autonomy-hint { border:1px solid var(--line); border-radius:var(--r-lg); padding:12px 14px; background:var(--surface); }
 #main .autonomy-hint b { color:var(--ink); }
 #main .autonomy-hint p { margin:4px 0 0; color:var(--muted); font-size:var(--t2); }
 #main .autonomy-hint .goal-row { margin-top:10px; }
@@ -1510,7 +1502,7 @@ html body #side #navRail .rail-main > .nav-item .nav-icon, html body #side #side
    de controls. «Planifica primer» i el permís es queden en icona (el nom, al
    títol) i el model s'escurça; abans la fila es partia en tres. */
 #composer #box { container-type:inline-size; }
-@container (max-width: 660px) {
+@container (max-width: 780px) {
   html body:not(.shell-winds) #composer .composer-row { flex-wrap:nowrap; gap:2px; }
   html body:not(.shell-winds) #composer .composer-row > * { flex-shrink:0; }
   #composer #modelPill { flex:0 1 auto; min-width:0; }
@@ -1536,7 +1528,7 @@ html body:not(.shell-winds) #main .run-summary-file {
 html body:not(.shell-winds) #main .run-summary-file:hover { border-color:var(--line-hi); background:var(--hover); color:var(--ink); text-decoration:none; }
 #main .run-summary-file .rsf-ext {
   grid-row:1 / span 2; width:30px; height:30px; display:grid; place-items:center; border-radius:8px;
-  background:var(--accent-soft); color:var(--accent-hi); font:600 10px/1 var(--mono); text-transform:uppercase; letter-spacing:.02em;
+  background:var(--accent-soft); color:var(--accent-hi); font:600 10px/1 var(--mono);
 }
 #main .run-summary-file .rsf-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
 #main .run-summary-file .rsf-dir { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--faint); font-size:var(--t1); }
@@ -1557,7 +1549,7 @@ html body:not(.shell-winds) #main .run-summary-action:hover { color:var(--ink); 
 #docPane .doc-tab.on { background:var(--surface-hi, var(--hover)); color:var(--ink); }
 #docPane .doc-tab-name { display:inline-flex; align-items:center; gap:6px; min-width:0; padding:0 4px; border:0; background:none; color:inherit; font-size:var(--t2); cursor:pointer;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#docPane .doc-tab-name[data-ext]::before { content:attr(data-ext); flex:none; font:600 9px/1 var(--mono); text-transform:uppercase; color:var(--accent-hi); opacity:.85; }
+#docPane .doc-tab-name[data-ext]::before { content:attr(data-ext); flex:none; font:600 9px/1 var(--mono); color:var(--accent-hi); opacity:.85; }
 #docPane .doc-tab-x { width:20px; height:20px; padding:0; border:0; border-radius:5px; background:none; color:var(--faint); font-size:14px; line-height:1; cursor:pointer; visibility:hidden; }
 #docPane .doc-tab:hover .doc-tab-x, #docPane .doc-tab.on .doc-tab-x { visibility:visible; }
 #docPane .doc-tab-x:hover { background:var(--hover); color:var(--ink); }
@@ -1619,7 +1611,7 @@ html body:not(.shell-winds) #main .run-summary-file { font-family:inherit; }
 #docPane .doc-head { min-height:44px; padding:6px 8px 6px 14px; gap:6px; background:var(--panel); }
 #docPane .doc-title { align-items:center; gap:8px; }
 #docPane .doc-title[data-ext]:not([data-ext=""])::before { content:attr(data-ext); flex:none; padding:3px 6px; border-radius:6px;
-  font:600 10px/1 var(--mono); text-transform:uppercase; letter-spacing:.03em;
+  font:600 10px/1 var(--mono);
   background:color-mix(in srgb, var(--tipus, var(--accent)) 18%, transparent); color:color-mix(in srgb, var(--tipus, var(--accent-hi)) 85%, var(--ink)); }
 #docPane .doc-title[data-ext="docx"] { --tipus:#2f6fdb; }
 #docPane .doc-title[data-ext="xlsx"] { --tipus:#1f9d55; }
