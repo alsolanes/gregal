@@ -169,7 +169,7 @@ func CSSRoot() string {
 			b.WriteString("  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;\n")
 			b.WriteString("  /* Dos radis: petit per als controls, gran per a les superfícies.\n")
 			b.WriteString("     --r-pill és la forma rodona (xips, botons d'icona, avatars). */\n")
-			b.WriteString("  --r-sm:6px; --r-lg:16px; --r-pill:999px;\n")
+			b.WriteString("  --r-sm:8px; --r-lg:16px; --r-pill:999px;\n")
 		}
 		b.WriteString("}\n")
 	}
