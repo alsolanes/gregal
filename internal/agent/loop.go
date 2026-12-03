@@ -64,9 +64,10 @@ func Specs() []llm.ToolSpec {
 				"offset": map[string]any{"type": "integer"},
 				"limit":  map[string]any{"type": "integer"},
 			}, "required": []string{"path"}}},
-		{Name: "bash", Description: "Run a shell command with a 2-minute timeout and return its output. Building and running one package's tests fits. Do NOT use it for anything long by nature (starting a server, the whole test suite): it gets cut off halfway. Use bash_background for that.",
+		{Name: "bash", Description: "Run a shell command and return its output. It waits up to timeout seconds (default 120, at most 600): for a build or a test run that can take minutes (a first cargo build, gradle, a big npm install) pass a larger timeout, e.g. 600, instead of letting it be cut off and starting again. Do NOT use it for anything that does not end by itself (a server, a watcher): use bash_background for that.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"command": str,
+				"timeout": map[string]any{"type": "integer", "description": "seconds to wait (default 120, max 600)"},
 				"bet":     betParam,
 			}, "required": []string{"command"}}},
 		{Name: "write", Description: "Write a whole file with the given content: for NEW files. To change an existing file use edit or patch: rewriting it whole is slow (every line is written again) and you can lose code you have not read. Write a file of more than ~300 lines in parts: the first part with write, then the rest with write and append: true (adds content to the end of the file), each call under ~8,000 tokens.",
@@ -1090,12 +1091,13 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		return "imatge adjunta: " + ia.Path, []string{dataURL}, nil
 	case "bash":
 		var a struct {
-			Command string `json:"command"`
+			Command string          `json:"command"`
+			Timeout json.RawMessage `json:"timeout"`
 		}
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
-		out, err := tools.BashCtx(ctx, dir, a.Command, tools.DefaultTimeout)
+		out, err := tools.BashCtx(ctx, dir, a.Command, BashTimeout(a.Timeout))
 		return out, nil, err
 	case "bash_background":
 		var a struct {
