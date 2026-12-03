@@ -1129,10 +1129,12 @@ test('at 375 px no bottom-bar label is cut short, in English or Catalan', async 
 
 
 
-test('on desktop a reply uses the wide column like Claude or Codex: the reading measure is at least 60rem (not ch, which shrinks with the wrapper font) and the user bubble widens with it', () => {
+test('on desktop a reply uses the reading column of Codi (--llegible, not ch, which shrinks with the wrapper font) and the thread is centred on it', () => {
   const rules = cssRules('winds-workspace.css');
   const measure = rules.filter(r => r.sel === '.wind-workspace').map(r => prop(r, '--vw-measure')).filter(Boolean).at(-1);
-  assert.ok(parseFloat(measure) >= 60 && /rem$/.test(measure), 'reply measure, got ' + measure);
+  assert.equal(measure, 'var(--llegible)', 'reply measure, got ' + measure);
+  const view = rules.filter(r => r.sel === '.wind-workspace .vw-thread-view').map(r => prop(r, 'padding-left')).filter(Boolean).at(-1);
+  assert.match(view || '', /var\(--llegible\)/, 'thread centred on the column, got ' + view);
   const bubble = rules.filter(r => r.sel === '.vw-messages .vw-user > div').map(r => prop(r, 'max-width')).filter(Boolean).at(-1);
   assert.match(bubble || '', /^min\(80%, ?(4[8-9]|[5-9]\d)rem\)$/, 'user bubble, got ' + bubble);
 });

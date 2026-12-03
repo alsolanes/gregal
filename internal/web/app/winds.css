@@ -449,7 +449,7 @@
 .vw-crew-member > .winds-face { width:48px; height:48px; flex:none; }
 .vw-crew-member strong { display:flex; align-items:center; gap:8px; font-size:var(--t3); }
 .vw-crew-new { border-color:color-mix(in srgb,var(--accent) 45%,var(--line)); background:var(--surface-hi); }
-.vw-crew-tag { font-size:var(--t1); font-weight:600; letter-spacing:.08em; text-transform:uppercase; padding:2px 7px; border-radius:99px; color:var(--accent); background:var(--surface-hi); }
+.vw-crew-tag { font-size:var(--t1); font-weight:600; padding:2px 7px; border-radius:99px; color:var(--accent); background:var(--surface-hi); }
 .vw-crew-role { display:block; font-size:var(--t2); color:var(--muted); margin-top:2px; }
 .vw-crew-why { margin:4px 0 0; font-size:var(--t2); color:var(--text); line-height:1.45; }
 .vw-crew-plan { font-size:var(--t2); color:var(--muted); margin:6px 2px 14px; line-height:1.5; }

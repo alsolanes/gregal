@@ -7,7 +7,7 @@
 .plan-critic ul { margin:6px 0 2px 18px; padding:0; }
 .plan-critic li { margin:3px 0; }
 .plan-critic-ok { opacity:.75; }
-.critic-kind { text-transform:uppercase; font-size:var(--t1); letter-spacing:.04em; margin-right:4px; }
+.critic-kind { font-size:var(--t1); margin-right:4px; }
 .critic-missing { color:var(--amber, #c90); }
 .critic-risky { color:var(--red, #c55); }
 .critic-assumption { color:var(--lila); }

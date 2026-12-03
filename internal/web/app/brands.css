@@ -49,7 +49,7 @@
 .br-mock-btn { width:34px; height:18px; border-radius:6px; }
 .br-mock-dot { width:9px; height:9px; border-radius:50%; }
 /* Editor. */
-.br-editor h4 { margin:6px 0 0; font-size:var(--t1); color:var(--accent-hi); font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
+.br-editor h4 { margin:6px 0 0; font-size:var(--t1); color:var(--accent-hi); font-weight:600; }
 .br-editor input[type="text"], .br-editor select { width:100%; font:inherit; font-size:var(--t2); padding:5px 7px; border-radius:6px;
   border:1px solid var(--line-hi); background:var(--bg); color:var(--ink); }
 .br-editor label > span { display:block; color:var(--muted); font-size:var(--t1); margin-bottom:2px; }
