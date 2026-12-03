@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"gregal/internal/llm"
+	"gregal/internal/tools"
 )
 
 // Encàrrecs (winds_encarrec.go): una feina que no hi cap en un torn continua
@@ -459,5 +460,17 @@ func TestEncarrecApprovalCoversTheWholeTask(t *testing.T) {
 	s.grantEncarrec("enc-grant-1", "download")
 	if rec := s.loadEncarrec("enc-grant-1"); rec == nil || !containsStr(rec.Grants, "download") || !containsStr(rec.Grants, "install") || containsStr(rec.Grants, "delete") {
 		t.Fatalf("aprovacions desades: %+v", rec)
+	}
+}
+
+func TestEncarrecBackgroundLegsDoNotCutLongBuilds(t *testing.T) {
+	s := decisionServer(t, encarrecModel(t))
+	wind, _ := s.winds.ByID("xaloc")
+	run := &encarrecRun{s: s, e: &windEncarrec{s: s, r: &windEncarrecRec{ID: "enc-clock-1"}}, wind: wind, tctx: context.Background()}
+	lctx, cancel := run.legCtx(windEncarrecRec{}, &windParkSpot{wind: wind.ID}, &tools.TurnShots{})
+	defer cancel()
+	clock, ok := lctx.Value(windClockKey{}).(*windTurnClock)
+	if !ok || clock.limit != encarrecLegRound || encarrecLegRound <= windRoundTimeout {
+		t.Fatalf("un tram de fons no ha de tallar un build llarg als %s del torn en directe: %+v", windRoundTimeout, clock)
 	}
 }
