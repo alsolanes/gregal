@@ -129,9 +129,13 @@ type Server struct {
 	// questions pendents de resposta triable (eina question): clau → canal
 	// amb l'opció triada (label) o text lliure amb prefix "text:".
 	questions map[string]questionReq
-	// remembers guarda "sempre en aquesta sessió" (àmbit "web"); es neteja
-	// en canviar de sessió i en reiniciar.
+	// remembers guarda «sempre» (àmbit "web"): a la memòria de la sessió i,
+	// per al projecte del torn, al disc (permisos_projecte.go). Canviar de
+	// conversa neteja la memòria; el del projecte queda fins que l'oblides.
 	remembers *agent.Remember
+	// projecteTorn: la carpeta del torn de Codi en curs (la del client
+	// delegat o la de la sessió). El «sempre» durable s'hi desa.
+	projecteTorn atomic.Pointer[string]
 	// permissive: mode permissiu (l'agent tira sense demanar; deny
 	// continua bloquejant). Només sessió: es perd en reiniciar.
 	// Es llegeix/escriu amb s.mu.
@@ -248,6 +252,7 @@ func New(cfg *config.Config, cfgPath string) *Server {
 		instanceID:        newInstanceID(),
 	}
 	s.modelOverride = s.defaultModelOverrides()
+	s.lligaPermisosRecordats()
 	s.registerRemindTool()
 	s.registerRutinaTeachTool()
 	s.registerRoutineTool()
@@ -642,6 +647,7 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/v2/team/run", h.route((*Server).handleTeamRun))
 	handle("/api/agent", h.route((*Server).handleAgent))
 	handle("/api/approve", h.route((*Server).handleApprove))
+	handle("/api/permissions/remembered", h.route((*Server).handlePermisosRecordats))
 	handle("/api/question", h.route((*Server).handleQuestion))
 	handle("/api/permissive", h.route((*Server).handlePermissive))
 	handle("/api/access", h.route((*Server).handleAccess))
@@ -3087,6 +3093,7 @@ func (s *Server) runTurn(runCtx context.Context, task string, imgs []string, req
 	if ws == "" {
 		ws = s.cwd
 	}
+	s.projecteTorn.Store(&ws)
 	var pol *agent.Policy
 	if s.policy != nil {
 		cp := *s.policy
@@ -3364,6 +3371,9 @@ const webRememberScope = "web"
 type approvalReq struct {
 	ch  chan bool
 	sig string
+	// noRemember: una pregunta forçada (navegador) o d'un torn autònom no es
+	// pot recordar, ni que un client enviï remember (el «sempre» és al disc).
+	noRemember bool
 }
 
 // fetsSessio llegeix els fets del checklist propi de la sessió (amb
@@ -3480,11 +3490,17 @@ func argsPerAprovar(args string) string {
 // mostri ("no has respost", no "ho has denegat"). Aturar el torn també la
 // talla: abans el torn cancel·lat quedava penjat fins al límit.
 func (s *Server) waitApproval(ctx context.Context, emit func(string, any), id, name, args, sig string, autoApproveAllowed bool, extra ...map[string]any) (bool, bool) {
+	// Porta dura (instal·lar, baixar, esborrar fora del projecte, serveis del
+	// sistema): pregunta cada cop, com als vents. Ni «sempre en aquest
+	// projecte» (ara queda al disc) ni l'aprovació automàtica del client.
+	if autoApproveAllowed && s.portaDuraCodi(name, args) {
+		autoApproveAllowed = false
+	}
 	s.mu.Lock()
 	s.apSeq++
 	key := fmt.Sprintf("%d", s.apSeq)
 	ch := make(chan bool, 1)
-	s.approvals[key] = approvalReq{ch: ch, sig: sig}
+	s.approvals[key] = approvalReq{ch: ch, sig: sig, noRemember: !autoApproveAllowed}
 	s.mu.Unlock()
 	limit, para, segons := s.esperaResposta()
 	defer para()
@@ -3550,7 +3566,7 @@ func (s *Server) handleApprove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "aprovació caducada o inexistent", 404)
 		return
 	}
-	if req.Remember && req.Approve {
+	if req.Remember && req.Approve && !ar.noRemember && ar.sig != "" {
 		s.remembers.Allow(webRememberScope, ar.sig)
 	}
 	ar.ch <- req.Approve

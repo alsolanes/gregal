@@ -986,12 +986,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Respon: aprovar o rebutjar, o triar una opció (o escriure-la). Desbloqueja el torn. */
-    fun answerWindAsk(key: String, approve: Boolean = false, answer: String = "", secret: String = "") {
+    fun answerWindAsk(key: String, approve: Boolean = false, answer: String = "", secret: String = "", remember: Boolean = false) {
         val c = _conn.value
         val wind = _windAsks.value.firstOrNull { it.key == key }?.wind.orEmpty()
         _windAsks.value = _windAsks.value.filter { it.key != key }
         viewModelScope.launch {
-            try { withContext(Dispatchers.IO) { c.api().answerWindAsk(key, approve, answer, secret) } }
+            try { withContext(Dispatchers.IO) { c.api().answerWindAsk(key, approve, answer, secret, remember) } }
             catch (e: Exception) { if (e is CancellationException) throw e; notify(e.message.orEmpty()); return@launch }
             if ((approve || answer.isNotBlank()) && wind.isNotBlank() && wind !in _windBusy.value) watchResumedWind(wind)
         }
@@ -2727,7 +2727,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
             "approve_request" -> {
                 noteConversation(f("conversation"))
-                _approve.value = ApproveReq(f("key"), f("call_id"), f("name"), o.opt("args")?.toString().orEmpty())
+                _approve.value = ApproveReq(f("key"), f("call_id"), f("name"), o.opt("args")?.toString().orEmpty(),
+                    canRemember = ApproveLogic.canRemember(if (o.has("auto_approve_allowed")) o.optBoolean("auto_approve_allowed") else null,
+                        o.optBoolean("forced")),
+                    reason = f("reason"))
                 setActivity("approve", appText("app.work.waitApprove"))
                 GregalNotifications.needsYou(appContext, target = codiTarget())
             }

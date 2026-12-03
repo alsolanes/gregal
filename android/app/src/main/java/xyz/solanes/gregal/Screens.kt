@@ -869,6 +869,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(summary, color = Ink, fontSize = GregalSize.body)
+                    if (a.reason.isNotBlank()) Text(a.reason, color = Muted, fontSize = GregalSize.small)
                     Spacer(Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(10.dp), color = CodeDark,
@@ -890,10 +891,12 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.answerApprove(true)
                     }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(tr(lang, "btn.allow")) }
-                    FilledTonalButton(onClick = {
+                    // Només si el servidor ho deixa recordar: una pregunta forçada
+                    // (publicar, el navegador) tornaria a sortir igualment.
+                    if (a.canRemember) FilledTonalButton(onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.answerApprove(true, remember = true)
-                    }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(tr(lang, "app.approve.always")) }
+                    }, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("approve-always")) { Text(tr(lang, "app.approve.always")) }
                     OutlinedButton(onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         vm.answerApprove(false)

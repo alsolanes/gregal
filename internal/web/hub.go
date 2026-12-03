@@ -232,7 +232,7 @@ func (h *Hub) Session(id string) *Server { return h.SessionFor(nil, id) }
 func (h *Hub) clone(id string) *Server {
 	d := h.def
 	cfg := d.cfg
-	return &Server{
+	s := &Server{
 		cfg: cfg, cfgPath: d.cfgPath, client: d.client, goalDir: d.goalDir,
 		winds:     d.winds,
 		rotllanes: d.rotllanes,
@@ -257,6 +257,8 @@ func (h *Hub) clone(id string) *Server {
 		// magatzem de vents.
 		windActiveSession: d.windActiveSession,
 	}
+	s.lligaPermisosRecordats()
+	return s
 }
 
 // owns diu si una sessió viva pertany al principal que llista. Cada client

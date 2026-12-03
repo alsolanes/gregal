@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **«Sempre en aquest projecte» de debò.** El «Permet sempre» de Codi era només de la sessió: una conversa nova o un reinici del servidor el feia oblidar i tornava a preguntar. Ara es desa per a la carpeta del projecte i per a cada usuari, sobreviu a converses noves i reinicis, i els vents del mateix projecte també el respecten (i ofereixen el mateix botó a les seves targetes). Una ordre encadenada es recorda pel que fa (`cd android && ./gradlew assembleDebug 2>&1 | tail` → `gradlew assembleDebug`) i un `git_commit` no depèn del missatge. Instal·lar, baixar, esborrar fora del projecte, els serveis del sistema i publicar en públic continuen preguntant cada cop. `GET/DELETE /api/permissions/remembered` els llista i els oblida.
+
 - **«Permet sempre» d'una ordre encadenada torna a coincidir.** Una ordre com `cd android && ./gradlew assembleDebug 2>&1 | tail` es recorda pel programa de cada etapa (`gradlew assembleDebug`): les etapes que no fan feina (`cd`, `echo`, `tail`, `2>&1`) no compten, i `./gradlew assembleDebug` sol ja no torna a preguntar. Una redirecció a un fitxer, `$(…)`, `&` al fons o un programa desconegut continuen recordant només l'ordre exacta. `git_commit` es recorda sense el missatge.
 
 - **Android: tocar un avís obre la conversa que toca.** Un torn de Codi acabat al servidor, o que espera el teu permís o la teva resposta, obre aquella conversa (també amb l'app tancada); abans arribava com a novetat del vent Gregal i obria el seu xat buit. El permís que demana un altre vent (Xaloc…) porta el seu nom i obre el seu xat, i la resposta d'un permís aparcat torna al xat del vent i no a una rotllana inexistent.

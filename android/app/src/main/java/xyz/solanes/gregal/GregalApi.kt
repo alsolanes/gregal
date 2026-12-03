@@ -1048,6 +1048,8 @@ class GregalApi(val base: String, val token: String) {
         val wind: String = "",
         /** L'ordre o l'argument sencer, per a «Veure l'ordre» (what és la part que importa). */
         val detail: String = "",
+        /** El servidor deixa respondre «sempre en aquest projecte». */
+        val canRemember: Boolean = false,
     )
 
     /** GET /api/winds/pending: el que els vents esperen (si l'app s'havia tancat). */
@@ -1057,8 +1059,9 @@ class GregalApi(val base: String, val token: String) {
     }
 
     /** POST /api/winds/answer: respon una aprovació (approve) o una pregunta (answer). */
-    fun answerWindAsk(key: String, approve: Boolean = false, answer: String = "", secret: String = "") {
+    fun answerWindAsk(key: String, approve: Boolean = false, answer: String = "", secret: String = "", remember: Boolean = false) {
         val body = JSONObject().put("key", key).put("approve", approve).put("answer", answer)
+        if (remember) body.put("remember", true)
         // El formulari segur: el valor va al magatzem xifrat del servidor, no a la decisió.
         if (secret.isNotEmpty()) body.put("secret", secret)
         post("/api/winds/answer", body)
@@ -1852,12 +1855,13 @@ internal class WindAskDto(
     val key: String = "", val type: String = "", val query: String = "",
     val options: List<AskOptionDto> = emptyList(),
     val name: String = "", val kind: String = "", val what: String = "", val reason: String = "",
-    val wind: String = "", val detail: String = "",
+    val wind: String = "", val detail: String = "", val canRemember: Boolean = false,
 ) {
     fun toAsk() = GregalApi.WindAsk(
         key = key, type = type.ifBlank { "approve" }, query = query,
         options = options.map { it.label to it.description }.filter { it.first.isNotBlank() },
         name = name, kind = kind, what = what, reason = reason, wind = wind, detail = detail,
+        canRemember = canRemember,
     )
 }
 

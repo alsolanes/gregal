@@ -54,15 +54,53 @@ func Sig(name, argsJSON string) string {
 	return name + "\x00" + target
 }
 
-// Remember guarda auto-permisos de sessió (només memòria, mai disc).
-// Cada frontend fa servir el seu àmbit ("web", "tui", "tg:<chat>") i el
-// neteja en canviar de sessió.
+// Remember guarda auto-permisos de sessió a la memòria. Cada frontend fa
+// servir el seu àmbit ("web", "tui", "tg:<chat>") i el neteja en canviar de
+// sessió. Un àmbit pot tenir a més un magatzem durable (SetDurable) que
+// sobreviu a la sessió: el servidor web hi desa el «sempre» per projecte.
 type Remember struct {
-	mu     sync.Mutex
-	scopes map[string]map[string]bool
+	mu      sync.Mutex
+	scopes  map[string]map[string]bool
+	durable map[string]func() Durable
+}
+
+// Durable és un magatzem de permisos que sobreviu a la sessió viva (per
+// exemple, al disc i per projecte). Clear no el toca: oblidar-lo és una
+// acció explícita de qui el gestiona.
+type Durable interface {
+	Has(sig string) bool
+	Add(sig string)
 }
 
 func NewRemember() *Remember { return &Remember{scopes: map[string]map[string]bool{}} }
+
+// SetDurable lliga l'àmbit a un magatzem durable. La funció es crida a cada
+// consulta (el projecte pot canviar entre torns) i pot tornar nil.
+func (r *Remember) SetDurable(scope string, d func() Durable) {
+	if r == nil || scope == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.durable == nil {
+		r.durable = map[string]func() Durable{}
+	}
+	if d == nil {
+		delete(r.durable, scope)
+		return
+	}
+	r.durable[scope] = d
+}
+
+func (r *Remember) durableFor(scope string) Durable {
+	r.mu.Lock()
+	d := r.durable[scope]
+	r.mu.Unlock()
+	if d == nil {
+		return nil
+	}
+	return d()
+}
 
 // dirOf normalitza el directori d'una ruta per a signatures ("", "." i
 // buits col·lapsen a ".").
@@ -86,6 +124,15 @@ func (r *Remember) Allow(scope, sig string) {
 		r.scopes[scope] = m
 	}
 	m[sig] = true
+	d := r.durable[scope]
+	r.mu.Unlock()
+	// Fora del bloqueig: el magatzem durable pot llegir i escriure al disc.
+	if d != nil {
+		if st := d(); st != nil {
+			st.Add(sig)
+		}
+	}
+	r.mu.Lock()
 }
 
 func (r *Remember) Allowed(scope, sig string) bool {
@@ -93,8 +140,15 @@ func (r *Remember) Allowed(scope, sig string) bool {
 		return false
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.scopes[scope][sig]
+	ok := r.scopes[scope][sig]
+	r.mu.Unlock()
+	if ok {
+		return true
+	}
+	if st := r.durableFor(scope); st != nil {
+		return st.Has(sig)
+	}
+	return false
 }
 
 func (r *Remember) Clear(scope string) {
