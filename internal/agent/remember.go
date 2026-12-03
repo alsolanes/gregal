@@ -36,6 +36,11 @@ func Sig(name, argsJSON string) string {
 			target = str("url")
 		case "web_search":
 			target = str("query")
+		case "git_commit":
+			// Un commit local és el mateix permís sigui quin sigui el
+			// missatge: abans la signatura era el JSON sencer i «sempre» no
+			// tornava a coincidir mai.
+			target = name
 		default:
 			if isMCP(name) {
 				// L'eina sencera: els args MCP varien massa per ser útils.
@@ -145,10 +150,24 @@ func DoomSig(name, argsJSON string) string {
 
 // bashPrefixTools: programes de desenvolupament on «sempre» val per al
 // subcomandament, no per l'ordre exacta (npm install, cargo test, pytest…).
+// gradlew i uv: el que construeix l'APK i el que corre els scripts del
+// projecte; sense, cada `./gradlew assembleDebug` tornava a preguntar.
 var bashPrefixTools = map[string]bool{
 	"npm": true, "pnpm": true, "yarn": true, "pip": true, "pip3": true, "cargo": true, "go": true,
-	"dotnet": true, "mvn": true, "gradle": true, "make": true, "pytest": true, "git": true,
+	"dotnet": true, "mvn": true, "gradle": true, "gradlew": true, "make": true, "pytest": true, "git": true,
+	"uv": true,
 }
+
+// bashQuiet: etapes que només llegeixen o escriuen a la pantalla. En una
+// ordre encadenada no compten per al permís («go build ./... 2>&1 | tail» és
+// el mateix permís que «go build»).
+var bashQuiet = map[string]bool{
+	"cd": true, "echo": true, "head": true, "tail": true, "grep": true, "sort": true, "uniq": true,
+	"wc": true, "cat": true, "true": true, "pwd": true, "ls": true,
+}
+
+// bashHarmlessRedirect: redireccions que no escriuen cap fitxer.
+var bashHarmlessRedirect = regexp.MustCompile(`\s*(2>&1|[12]?>\s*/dev/null|[12]?>\s*nul|&>\s*/dev/null)\b`)
 
 // git: només subcomandaments que no esborren ni envien res.
 var gitPrefixSubs = map[string]bool{"add": true, "status": true, "diff": true, "log": true, "switch": true, "checkout": true, "show": true}
@@ -163,11 +182,65 @@ var shellControl = regexp.MustCompile(`[;&|<>` + "`" + `\n\r]|\$\(`)
 // aquestes continuen sent exactes i, per tant, tornen a preguntar.
 func bashRememberTarget(cmd string) string {
 	cmd = strings.TrimSpace(cmd)
-	if cmd == "" || shellControl.MatchString(cmd) || perillosa.MatchString(cmd) {
+	if cmd == "" || perillosa.MatchString(cmd) {
 		return cmd
 	}
+	if shellControl.MatchString(cmd) {
+		return bashChainTarget(cmd)
+	}
+	return bashSimpleTarget(cmd)
+}
+
+// bashChainTarget: una ordre encadenada («cd app && ./gradlew test 2>&1 |
+// tail -20») es recorda per les etapes que fan feina, si totes són de
+// programes de desenvolupament. Qualsevol altra cosa (una redirecció a un
+// fitxer, $(…), un programa desconegut, & al fons) torna l'ordre exacta.
+func bashChainTarget(cmd string) string {
+	clean := bashHarmlessRedirect.ReplaceAllString(cmd, "")
+	if strings.ContainsAny(clean, "<>`") || strings.Contains(clean, "$(") {
+		return cmd
+	}
+	// & sol (al fons) no és && : es treu && abans de mirar-ho.
+	if strings.Contains(strings.ReplaceAll(clean, "&&", ""), "&") {
+		return cmd
+	}
+	split := strings.NewReplacer("&&", "\x00", "||", "\x00", ";", "\x00", "|", "\x00", "\r", "\x00", "\n", "\x00")
+	var parts []string
+	for _, st := range strings.Split(split.Replace(clean), "\x00") {
+		st = strings.TrimSpace(st)
+		if st == "" {
+			continue
+		}
+		if bashQuiet[strings.ToLower(strings.Fields(st)[0])] {
+			continue
+		}
+		t := bashSimpleTarget(st)
+		if !strings.HasPrefix(t, "prefix:") && !bashPrefixTools[t] {
+			return cmd
+		}
+		dup := false
+		for _, p := range parts {
+			dup = dup || p == t
+		}
+		if !dup {
+			parts = append(parts, t)
+		}
+	}
+	if len(parts) == 0 {
+		return cmd
+	}
+	return strings.Join(parts, " && ")
+}
+
+// bashSimpleTarget és el «sempre» d'una sola ordre sense encadenar.
+func bashSimpleTarget(cmd string) string {
 	f := strings.Fields(cmd)
-	tool := strings.ToLower(f[0])
+	if len(f) == 0 {
+		return cmd
+	}
+	// ./gradlew, gradlew.bat, C:\…\go.exe: el programa és el nom de base.
+	tool := strings.ToLower(filepath.Base(strings.ReplaceAll(f[0], "\\", "/")))
+	tool = strings.TrimSuffix(strings.TrimSuffix(tool, ".exe"), ".bat")
 	if !bashPrefixTools[tool] {
 		return cmd
 	}
