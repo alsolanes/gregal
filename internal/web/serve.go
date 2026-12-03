@@ -347,6 +347,8 @@ func (h *Hub) Run(addr string) error {
 		// Una colla que va quedar a mig fer en reiniciar-se el servidor ha
 		// de dir-ho al fil ara, no quedar en silenci amb el debat plegat.
 		go s.crewRecoverInterrupted()
+		// I els encàrrecs dels vents que treballaven continuen (winds_encarrec.go).
+		go s.recoverEncarrecs()
 		// Les apps gestionades que corrien tornen a arrencar (apps.go).
 		go appsMgr.autostart()
 	}
@@ -450,6 +452,7 @@ func (s *Server) StartBackground(ctx context.Context) <-chan struct{} {
 	// dir-ho al fil ara, no quedar en silenci.
 	if gregalBackground() {
 		s.crewRecoverInterrupted()
+		s.recoverEncarrecs()
 		s.ensureNightJobs()
 	}
 	return done

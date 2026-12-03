@@ -455,6 +455,18 @@ class GregalApi(val base: String, val token: String) {
         return download(path)
     }
 
+    /** El mateix, però a trossos cap a [out] (un APK de 80 MB no cap a la
+     *  memòria): un document de Gregal o un fitxer que ha enviat un vent (/f/…).
+     *  Torna els bytes escrits. */
+    fun downloadServerDocTo(path: String, out: java.io.OutputStream): Long {
+        if (!isServerDocLink(path) && serverFilePath(path, emptySet()) == null) throw ApiException("not a Gregal document link")
+        return exec(path, "GET").use { r ->
+            if (r.code == 401) throw ApiException("HTTP 401: server requires a valid token")
+            if (r.code !in 200..299) throw ApiException("HTTP ${r.code} downloading document")
+            r.body.byteStream().use { it.copyTo(out) }
+        }
+    }
+
     /** B13: la captura d'una acció de l'agent a l'ordinador (només aquest camí del servidor). */
     fun ordinadorShot(path: String): ByteArray {
         if (!path.startsWith("/api/ordinador/accions/captura?id=")) throw ApiException("not a computer action screenshot")

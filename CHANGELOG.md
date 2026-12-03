@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Vents: els encàrrecs continuen sols fins que acaben.** Demanes a un vent «fes-me una app» o «fes-me una web», tanques l'app i hi continua treballant. Si la feina no hi cap en un torn, ja no tanca amb una resposta a mitges i «Continua»: diu que segueix en segon pla i hi treballa fins a 8 hores (o 400 passos), es desa a cada pas i, si el servidor es reinicia, continua des d'on era sense repetir a cegues el que estava fent. Quan acaba, o si et necessita, t'avisa al mòbil al mateix fil. Si s'encalla (tres tandes sense canviar cap fitxer), para i t'ho diu. Mentrestant, el que li escrius li arriba al moment i «Atura» el para.
+- **Vents: les eines per construir, abans de començar.** En un encàrrec, el vent sap quines eines té la màquina (JDK, Gradle, SDK d'Android, Node, Python…) i què li cal per fer i lliurar un APK, encara que no tingui poders de servidor. Si li falta alguna cosa, demana totes les instal·lacions d'una vegada, al principi, i no a mitja feina.
+- **Vents: el resultat t'arriba al mòbil.** Si un encàrrec ha construït un APK (o un altre instal·lable) i no te l'ha enviat, el servidor te l'envia sol amb l'enllaç a la resposta. Els fitxers que un vent t'envia surten al seu prestatge.
+- **Android: baixades sense omplir la memòria, i l'APK s'instal·la.** Els documents i els fitxers que t'envia un vent es baixen a trossos, no sencers a la memòria. Un APK obre directament l'instal·lador d'Android.
+
 ## v1.123.0 - 2026-12-03 - Escriptori i Android més nets
 
 - **Escriptori: més net i més tranquil de llegir.** Una sola escala de lletra (el text a 15 px), els dos radis d'Android (8 i 16), una columna de lectura de 760 px i res en majúscules forçades. La teva bombolla, la portada i les targetes d'Avui són planes, sense degradats, lluïssors ni barres d'accent; les ombres només queden als elements que suren.

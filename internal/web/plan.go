@@ -51,6 +51,9 @@ type exploracio struct {
 	text    string
 	parcial bool
 	motiu   string
+	// esgotat: un encàrrec (winds_encarrec.go) ha gastat totes les rondes
+	// amb feina a mitges i sense sintetitzar: continua en segon pla.
+	esgotat bool
 	hist    []llm.Message
 	// temps diu on ha anat el temps del torn (crides al model i eines).
 	temps tempsTorn
@@ -631,6 +634,22 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			return nil
 		}
 	}
+	// Encàrrec durable: cada pas queda desat a disc (abans i després del lot)
+	// i l'última ronda tampoc no tanca amb un resum: la feina continua en
+	// segon pla des d'on era (winds_encarrec.go).
+	enc := windEncarrecOf(ctx)
+	if enc != nil && !planTurn {
+		prevLot := loop.Lot
+		loop.Lot = func(h []llm.Message) {
+			if prevLot != nil {
+				prevLot(h)
+			}
+			enc.checkpoint(h)
+		}
+		loop.DespresLot = enc.checkpoint
+	} else {
+		enc = nil
+	}
 	resuming := windResumeOf(ctx) != nil && len(prev) > 0 && len(prev[0]) > 0
 	var out string
 	var err error
@@ -650,7 +669,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		// model lent no es talla per haver fet bé les rondes anteriors.
 		windClockNewRound(ctx)
 		last := round >= rounds
-		loop.SenseTancarPassos = interactive && !last
+		loop.SenseTancarPassos = interactive && (!last || enc != nil)
 		switch {
 		case first && resuming:
 			out, _, err = loop.Repren(ctx, prev[0])
@@ -686,7 +705,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			out = strings.TrimSpace(out) + "\n\n" + note
 		}
 	}
-	res := exploracio{text: strings.TrimSpace(out), parcial: loop.Parcial, motiu: loop.Motiu, hist: loop.Hist}
+	res := exploracio{text: strings.TrimSpace(out), parcial: loop.Parcial, motiu: loop.Motiu, hist: loop.Hist, esgotat: enc != nil && loop.Esgotat}
 	temps.mu.Lock()
 	res.temps = tempsTorn{passos: temps.passos, model: temps.model, eines: temps.eines}
 	temps.mu.Unlock()

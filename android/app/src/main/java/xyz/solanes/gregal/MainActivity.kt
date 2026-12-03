@@ -308,7 +308,12 @@ class MainActivity : ComponentActivity() {
             val uris = androidx.compose.runtime.remember(webUris) {
                 object : androidx.compose.ui.platform.UriHandler {
                     override fun openUri(uri: String) {
-                        if (isServerDocLink(uri)) vm.downloadServerDoc(uri) else webUris.openUri(uri)
+                        val file = vm.serverFileLink(uri)
+                        when {
+                            file != null -> vm.downloadServerDoc(file)
+                            isServerDocLink(uri) -> vm.downloadServerDoc(uri)
+                            else -> webUris.openUri(uri)
+                        }
                     }
                 }
             }

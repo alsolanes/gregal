@@ -2402,21 +2402,45 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     fun officeClear() { _office.value = OfficeDoc() }
 
-    /** Un enllaç de document d'una resposta (el PDF que ha fet un vent):
-     *  es baixa amb la clau i es desa a Descàrregues. */
+    /** Un enllaç de document d'una resposta (el PDF que ha fet un vent) o un
+     *  fitxer que t'ha enviat (/f/…): es baixa a trossos, sense carregar-lo
+     *  sencer a la memòria, i es desa a Descàrregues. Un APK s'obre a
+     *  l'instal·lador d'Android (la primera vegada demana permetre aquesta font). */
     fun downloadServerDoc(url: String, label: String = "") {
         val source = _conn.value
         val name = serverDocName(url, label.ifBlank { "document" })
         notify(appText("app.composer.docDownloading", name))
         viewModelScope.launch {
             val msg = try {
-                val bytes = withContext(Dispatchers.IO) { source.api().downloadServerDoc(url) }
-                withContext(Dispatchers.IO) { saveToDownloads(appContext, name, bytes, idioma.value) }
+                if (name.endsWith(".apk", ignoreCase = true)) {
+                    val apk = withContext(Dispatchers.IO) {
+                        val dir = java.io.File(appContext.cacheDir, "apks").apply { mkdirs() }
+                        val file = java.io.File(dir, name.substringAfterLast('/').take(120))
+                        file.outputStream().use { source.api().downloadServerDocTo(url, it) }
+                        file
+                    }
+                    if (installaApk(appContext, apk)) appText("app.composer.apkInstall", name)
+                    else appText("app.composer.apkAllow", name)
+                } else withContext(Dispatchers.IO) {
+                    saveStreamToDownloads(appContext, name, idioma.value) { out -> source.api().downloadServerDocTo(url, out) }
+                }
             } catch (e: Exception) {
                 appText("app.off.downloadWriteError", e.message.orEmpty())
             }
             notify(msg)
         }
+    }
+
+    /** Un enllaç /f/ del servidor connectat (l'APK que t'ha enviat un vent): el
+     *  camí relatiu, o null si és d'una altra web. */
+    fun serverFileLink(url: String): String? {
+        val c = _conn.value
+        val hosts = buildSet {
+            if (c.host.isNotBlank()) add(c.host.trim().lowercase())
+            if (ServerNet.exteriorHost.isNotBlank()) add(ServerNet.exteriorHost.lowercase())
+            runCatching { java.net.URI(c.api().base).host }.getOrNull()?.let { add(it.lowercase()) }
+        }
+        return serverFilePath(url, hosts)
     }
 
     // --- proveïdors: claus api ---

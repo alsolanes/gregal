@@ -37,12 +37,29 @@ fun isServerDocLink(url: String): Boolean =
     url.startsWith("/api/winds/doc?") || url.startsWith("/api/office/download?") ||
         (url.startsWith("/api/docs/") && url.substringBefore('?').endsWith("/export"))
 
-/** Nom amb què es desa un document de Gregal: el «name» de l'enllaç, o el
- *  text de l'enllaç si no en du. Pura. */
+private val serverFileRe = Regex("^/f/[0-9a-f]{24}/[^/?#]+$")
+
+/** Un fitxer que un vent ha enviat (send_file: /f/<clau>/<nom>, l'APK o el
+ *  ZIP d'un encàrrec) al servidor connectat: el camí, o null. L'enllaç pot ser
+ *  relatiu o absolut amb un dels [hosts] del servidor. Pura. */
+fun serverFilePath(url: String, hosts: Set<String>): String? {
+    val path = if (url.startsWith("/")) url.substringBefore('?').substringBefore('#') else {
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        val host = u.host?.lowercase() ?: return null
+        if (u.scheme?.lowercase() !in setOf("http", "https") || host !in hosts) return null
+        u.rawPath ?: return null
+    }
+    return path.takeIf { serverFileRe.matches(it) }
+}
+
+/** Nom amb què es desa un document de Gregal: el «name» de l'enllaç, el nom
+ *  del fitxer d'un enllaç /f/, o el text de l'enllaç si no en du. Pura. */
 fun serverDocName(url: String, fallback: String = "document"): String {
     val q = url.substringAfter('?', "")
     val name = q.split('&').firstOrNull { it.startsWith("name=") }?.substringAfter('=')
         ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+        ?: url.takeIf { it.startsWith("/f/") }?.substringBefore('?')?.substringAfterLast('/')
+            ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
     return name?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: fallback
 }
 
