@@ -465,8 +465,9 @@ fun renderSegs(segs: List<Seg>, codeBg: Color, activity: Boolean = false, link: 
                 is Seg.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(seg.t) }
                 is Seg.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(seg.t) }
                 // Una mica més petit que el text: el monoespai de la mateixa mida
-                // feia que una ruta dins d'una frase pesés més que la frase.
-                is Seg.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg, fontSize = 0.88.em)) {
+                // feia que una ruta dins d'una frase pesés més que la frase. El fons, a mitja
+                // força: un span el pinta a tota l'alçada de la línia i a ple feia de bloc.
+                is Seg.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg.copy(alpha = codeBg.alpha * 0.55f), fontSize = 0.88.em)) {
                     append(seg.t)
                 }
                 is Seg.Block -> {

@@ -287,8 +287,8 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (named.sites.isNotEmpty()) {
                     item(key = "h-named") {
-                        Text(tr(lang, "webs.list"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.9.sp, modifier = Modifier.padding(start = 4.dp, top = 14.dp))
+                        Text(tr(lang, "webs.list"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 4.dp, top = 14.dp))
                     }
                     items(named.sites, key = { "named:" + it.name }) { w -> NamedWebRow(lang, w, ctx, namedAction) }
                 }
@@ -296,8 +296,8 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     val group = st.items.filter { it.kind == kind }
                     if (group.isEmpty()) continue
                     item(key = "h-$kind") {
-                        Text(webCopy(lang, title), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.9.sp, modifier = Modifier.padding(start = 4.dp, top = 14.dp))
+                        Text(webCopy(lang, title), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 4.dp, top = 14.dp))
                     }
                     items(group, key = { it.kind + ":" + it.id }) { w -> WebRow(lang, w, ctx, vm) }
                 }

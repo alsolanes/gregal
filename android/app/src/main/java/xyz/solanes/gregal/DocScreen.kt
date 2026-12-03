@@ -189,7 +189,7 @@ internal fun KindBadge(kind: String, size: Dp = 40.dp) {
 @Composable
 private fun NewDocRow(vm: GregalViewModel, lang: String) {
     var title by remember { mutableStateOf("") }
-    Text(tr(lang, "docs.create"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
+    Text(tr(lang, "docs.create"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
     OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("doc-new-title"), singleLine = true,
         shape = RoundedCornerShape(14.dp), placeholder = { Text(tr(lang, "docs.newTitle")) })
@@ -467,7 +467,7 @@ private fun CellEditor(vm: GregalViewModel, d: LiveDoc, e: DocEdit, lang: String
 
 private fun LazyListScope.docSection(vm: GregalViewModel, lang: String, key: String, title: String, items: List<DocRef>, open: DocRef?) {
     item(key = "h:$key") {
-        Text(title, color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
+        Text(title, color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
         if (items.isEmpty()) Text(tr(lang, "docs.none"), color = Muted, fontSize = GregalSize.body)
     }

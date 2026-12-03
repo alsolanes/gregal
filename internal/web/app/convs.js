@@ -365,7 +365,9 @@ export const convs = {
       return;
     }
     if (this.loadError && !this.items.length) {
-      box.innerHTML = '<div class="conv-empty">' + esc(gregalT('conv.error.load') || 'Could not load conversations.') + '</div>';
+      box.innerHTML = '<div class="conv-empty">' + esc(gregalT('conv.error.load') || 'Could not load conversations.') +
+        ' <button type="button" class="conv-empty-act" data-conv-retry>' + esc(gregalT('ui.offline.retry') || 'Try again') + '</button></div>';
+      const retry = box.querySelectorAll?.('[data-conv-retry]')[0]; if (retry) retry.onclick = () => this.load();
       return;
     }
     const q = this.filtre;
@@ -468,9 +470,12 @@ export const convs = {
       const empty = q ? (gregalT('conv.empty.search') || 'No conversations match.')
         : this.items.length ? (gregalT('conv.empty.general') || 'Conversations outside any project show up here.')
           : (gregalT('conv.empty.none') || 'No conversations yet.');
-      html = '<div class="conv-empty">' + esc(empty) + '</div>';
+      // Una cerca sense resultats es pot desfer d'un clic (abans calia esborrar el text a mà).
+      html = '<div class="conv-empty">' + esc(empty) + (q ? ' <button type="button" class="conv-empty-act" data-conv-clear>' + esc(gregalT('conv.search.clear') || 'Clear search') + '</button>' : '') + '</div>';
     }
     box.innerHTML = html;
+    const clear = box.querySelectorAll('[data-conv-clear]')[0];
+    if (clear) clear.onclick = () => { const i = $('convSearch'); if (i) { i.value = ''; i.focus(); } this.filtre = ''; this.draw(); };
     [...box.querySelectorAll('.conv-more'), ...($('projectList')?.querySelectorAll('.conv-more') || [])].forEach(el => {
       el.onclick = e => {
         e.stopPropagation();

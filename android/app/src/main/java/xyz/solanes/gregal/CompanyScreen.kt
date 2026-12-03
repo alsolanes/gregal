@@ -2021,7 +2021,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
     onCopied: (() -> Unit)? = null,
     /** Missatge a la cua sense connexió: treu-lo abans que surti. */
     onDiscard: (() -> Unit)? = null,
-    /** Última bombolla de la seva ratxa: porta la cua (cantonada de 6 dp). */
+    /** Última bombolla de la seva ratxa (abans hi anava la cua; ara totes tenen la mateixa forma). */
     tail: Boolean = true,
     /** L'hora (i l'altaveu) només una vegada per ratxa: a l'última. */
     showMeta: Boolean = true,
@@ -2076,7 +2076,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
             // Ample màxim 78 %: el Box el limita i la bombolla s'hi arrauleix a la dreta.
             Box(Modifier.fillMaxWidth(GregalChat.userWidth), contentAlignment = Alignment.CenterEnd) {
             Surface(
-                shape = if (tail) GregalShape.bubbleTail(mine = true) else GregalShape.bubble,
+                shape = GregalShape.bubble,
                 color = ownBackground,
                 shadowElevation = 0.dp,
                 // Prémer llarg copia el missatge en text pla (sense marques).
@@ -2142,7 +2142,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
         ) {
             val dark = LocalPal.current.dark
             Surface(
-                shape = if (tail) GregalShape.bubbleTail(mine = false) else GregalShape.bubble,
+                shape = GregalShape.bubble,
                 color = if (reading) Color.Transparent else SuperficieAlta,
                 shadowElevation = 0.dp,
                 // Prémer llarg copia la resposta en text pla (sense marques).
@@ -2336,7 +2336,7 @@ private fun CrewMemberRow(lang: String, w: Wind, why: String, isNew: Boolean) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(w.name, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.Bold)
                 if (isNew) Text(tr(lang, "app.crew.new"), color = Sea, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp, modifier = Modifier.background(SeaSoft(0.14f), RoundedCornerShape(999.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
+                    modifier = Modifier.background(SeaSoft(0.14f), RoundedCornerShape(999.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
             }
             Text(w.role, color = Muted, fontSize = GregalSize.caption)
             if (why.isNotBlank()) Text(why, color = Tinta, fontSize = GregalSize.caption, lineHeight = 17.sp)

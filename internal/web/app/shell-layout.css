@@ -79,7 +79,7 @@ body.has-tool-dock #inspector { display:none; }
 #composer #modelPill:hover { color:var(--ink); background:var(--hover); }
 .composer-model-row { display:flex; align-items:center; padding-bottom:5px; }
 #navRail button, #navRail summary { -webkit-app-region:no-drag; }
-@media(max-width:1100px) { #toolDock { position:fixed; right:0; top:98px; bottom:0; width:min(440px,calc(100vw - 64px)); z-index:25; box-shadow:-12px 0 32px var(--ombra); } }
+@media(max-width:1100px) { #toolDock { position:fixed; right:0; top:98px; bottom:0; width:min(440px,calc(100vw - 64px)); z-index:25; box-shadow:none; } }
 @media(max-width:760px) { #side, #side.compact { position:fixed; left:64px; width:248px; min-width:248px; visibility:visible; border-right:1px solid var(--line); } #side.compact.closed { margin-left:0; transform:translateX(-130%); } #side.closed { transform:translateX(-130%); } #navRail { z-index:24; } #sideShade { left:64px; } #sideCompact { display:none; } .rail-more-menu { position:fixed; left:72px; max-height:calc(100dvh - 88px); top:64px; bottom:auto; } #side .brand { justify-content:space-between; } #sideClose { display:grid; } }
 @media(prefers-reduced-motion:reduce) { #side { transition:none; } }
 @media(max-width:600px) {
@@ -119,7 +119,13 @@ body.has-tool-dock #inspector { display:none; }
 .sidebar-project-row { display:flex; align-items:center; gap:2px; padding-right:4px; }
 .project-open { display:flex; align-items:center; gap:8px; min-width:0; flex:1; padding:9px 8px; border:0; border-radius:8px; background:transparent; color:var(--ink); font:inherit; font-size:var(--t2); text-align:left; cursor:pointer; }
 .project-open > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.project-chevron { flex:none; width:9px; color:var(--faint); text-align:center; }
+/* La fletxa va després del nom, com la del projecte de la barra de dalt, i és
+   la mateixa (--ico-chev): cap avall obert, cap a la dreta plegat. */
+.project-chevron { order:1; flex:none; width:12px; height:12px; font-size:0; background:currentColor;
+  -webkit-mask:var(--ico-chev) center/12px no-repeat; mask:var(--ico-chev) center/12px no-repeat;
+  color:var(--faint); transform:rotate(-90deg); transition:transform .15s var(--ease-out); }
+.project-open[aria-expanded="true"] .project-chevron { transform:none; }
+.project-open :is(.project-parent, .conv-inner-dot, .project-count) { order:2; }
 .project-folder-ico { flex:none; width:15px; height:15px; color:var(--muted); }
 .sidebar-project.selected .project-folder-ico { color:var(--accent); }
 #windContextNav { color:var(--text); background:var(--panel); border-left:1px solid var(--line); }
@@ -159,11 +165,6 @@ body.has-tool-dock #inspector { display:none; }
    un compositor més baix. Abans tot era un graó massa gran (files de 40 px,
    barra superior de 60 px, compositor de 185 px). Les preferències de mida i
    densitat continuen funcionant a partir d'aquesta base. */
-:root { --fs:14px; --gap:18px; --pad:22px; }
-:root[data-size="petita"] { --fs:13px; }
-:root[data-size="gran"] { --fs:16px; }
-:root[data-density="compacta"] { --gap:12px; --pad:16px; }
-:root[data-density="comoda"] { --gap:26px; --pad:30px; }
 @media (min-width:761px) {
   body #side .conv { padding:5px 8px; font-size:var(--t2); min-height:30px; }
   body #side .conv-grup { padding:12px 8px 3px; font-size:var(--t1); }

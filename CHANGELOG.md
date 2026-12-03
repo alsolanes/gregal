@@ -2,7 +2,17 @@
 
 ## Unreleased
 
-- **Android: la revisió visual, primera part (lletra, superfícies i talls).** Les capçaleres de secció ja no van en majúscules espaiades («El dia dels teus vents», «Com funciona», «Projectes», «En ús»…). Els radis són els dos de l'escriptori, 8 i 16. La portada de Codi duu la salutació en la tinta del tema i cap lluïssor, i els compositors marquen el focus només amb la vora d'accent. A Avui, les targetes són planes i els botons, discrets. Amb el mòbil estret i la lletra gran ja no es tallen els botons de Feina, les rajoles de Gregal Docs, el títol d'Automatitzacions ni els filtres del Backlog, i l'adreça del servidor de Preferències › General no es parteix en tres trossos. «Canvia de servidor» del calaix ja no sembla desactivat.
+- **Android: la revisió visual, primera part (superfícies i talls).** La portada de Codi duu la salutació en la tinta del tema i cap lluïssor, i els compositors marquen el focus només amb la vora d'accent. A Avui, les targetes són planes i els botons, discrets. Amb el mòbil estret i la lletra gran ja no es tallen els botons de Feina, les rajoles de Gregal Docs, el títol d'Automatitzacions ni els filtres del Backlog, i l'adreça del servidor de Preferències › General no es parteix en tres trossos. Preferències té una sola vora i capçaleres d'un sol estil, i «Canvia de servidor» del calaix ja no sembla desactivat.
+
+## v1.123.0 - 2026-12-03 - Escriptori i Android més nets
+
+- **Escriptori: més net i més tranquil de llegir.** Una sola escala de lletra (el text a 15 px), els dos radis d'Android (8 i 16), una columna de lectura de 760 px i res en majúscules forçades. La teva bombolla, la portada i les targetes d'Avui són planes, sense degradats, lluïssors ni barres d'accent; les ombres només queden als elements que suren.
+
+- **Escriptori: focus i eines més clars.** Els camps enfocats porten un sol anell, els botons tenen estat premut i una eina oberta és una sola superfície en lloc de tres caixes; un torn aturat queda plegat en una línia. La fletxa del projecte va després del nom i les cares dels vents són més grans i sense cercle.
+
+- **Escriptori: arranjaments de la revisió visual.** A 900 px les icones de la capçalera ja no queden tallades, la fletxa del carrusel d'Avui no tapa el text i la barra de Vents deixa llegir els títols (sense el markdown cru). La cerca de converses buida té «Neteja la cerca», la franja sense connexió diu «No hi ha connexió amb Gregal · ho torno a provar…» i la pantalla d'error no ofereix canviar una connexió fixada. El text en viu apareix seguit en lloc d'a batzacades.
+
+- **Android: la mateixa neteja.** Dos radis (8 i 16), sense majúscules forçades, i els passos d'eines són una frase d'una línia que es desplega en tocar-la.
 
 ## v1.122.0 - 2026-12-03 - Actualització automàtica de l'escriptori arreglada
 

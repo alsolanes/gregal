@@ -695,7 +695,7 @@ private fun AgendaCard(vm: GregalViewModel, lang: String, items: List<AgendaItem
     val groups = remember(items) { agendaGroups(items) }
     Surface(color = SeaSoft(0.08f), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(tr(lang, "notes.agenda"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
+            Text(tr(lang, "notes.agenda"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold)
             var shown = 0
             for (k in listOf("overdue", "today", "week", "later")) {
                 val list = groups[k].orEmpty()
@@ -801,7 +801,7 @@ private fun NoteView(vm: GregalViewModel, lang: String, d: NoteDetail, onEdit: (
             }
             if (d.backlinks.isNotEmpty()) {
                 HorizontalDivider(color = Line, modifier = Modifier.padding(top = 8.dp))
-                Text(tr(lang, "notes.backlinks"), color = Faint, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
+                Text(tr(lang, "notes.backlinks"), color = Faint, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((id, title) in d.backlinks) AssistChip(onClick = { vm.openNote(id) }, label = { Text(title, fontSize = GregalSize.caption) })
                 }

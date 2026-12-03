@@ -137,7 +137,7 @@ internal fun GamesDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Uni
                         }
                     }
                     if (s != null && s.games.isNotEmpty()) item {
-                        Text(tr("en", "app.games.list"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
+                        Text(tr("en", "app.games.list"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold)
                     }
                     if (s != null) items(s.games, key = { it.id }) { g ->
                         Surface(onClick = { watching = g.id }, shape = RoundedCornerShape(12.dp), color = SuperficieAlta.copy(alpha = .45f), modifier = Modifier.fillMaxWidth()) {

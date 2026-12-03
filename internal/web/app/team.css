@@ -64,7 +64,7 @@
 #teamFlowEditor { margin:2px 0 12px; padding:14px 16px; border:1px solid color-mix(in srgb, var(--team-window) 40%, var(--line)); border-radius:20px; background:var(--team-plaster); box-shadow:0 12px 36px var(--ombra); }
 #teamFlowEditor[hidden] { display:none; }
 #teamFlowEditor h2 { margin:0 0 8px; }
-#teamFlowEditor h3 { margin:14px 0 6px; color:var(--muted); font-size:var(--t2); font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+#teamFlowEditor h3 { margin:14px 0 6px; color:var(--muted); font-size:var(--t2); font-weight:700; }
 #teamFlowEditor input, #teamFlowEditor select, #teamFlowEditor textarea { min-height:33px; padding:6px 8px; color:var(--text); background:var(--surface); border:1px solid var(--line-hi); border-radius:6px; font:var(--t2) var(--mono,monospace); }
 #teamFlowEditor input:focus, #teamFlowEditor select:focus, #teamFlowEditor textarea:focus { outline:none; border-color:var(--accent); }
 #teamFlowEditor textarea { width:100%; resize:vertical; font-family:inherit; }
@@ -74,7 +74,7 @@
 #flowError { margin:8px 0; padding:9px 12px; border:1px solid color-mix(in srgb, var(--red) 35%, var(--line)); border-radius:10px; background:var(--red-soft); color:var(--red); line-height:1.45; }
 #flowError[hidden] { display:none; }
 .flow-saved-list { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0; }
-.flow-saved-head { color:var(--muted); font-size:var(--t2); font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+.flow-saved-head { color:var(--muted); font-size:var(--t2); font-weight:700; }
 #flowNodeList { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); }
 .flow-node-card { padding:10px 12px; border:1px solid color-mix(in srgb, var(--team-window) 40%, var(--line)); border-radius:14px; background:var(--surface); }
 .flow-node-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
@@ -106,7 +106,7 @@
   border-left:1px solid color-mix(in srgb, var(--team-window) 30%, var(--line));
   background:var(--surface);
 }
-.team-detail > h2:first-child { margin-top:9px; color:var(--muted); text-transform:uppercase; font:600 var(--t1)/1.4 var(--mono,monospace); letter-spacing:.08em; }
+.team-detail > h2:first-child { margin-top:9px; color:var(--muted); font:600 var(--t1)/1.4 var(--mono,monospace); }
 #teamAgents { display:grid; gap:3px; }
 #teamAgents button {
   display:grid; grid-template-columns:40px minmax(0,1fr); grid-template-rows:auto auto; align-items:center; column-gap:8px;

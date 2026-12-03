@@ -112,7 +112,7 @@ body.desktop.mac #side .brand { padding-left:82px; }
 #side .conv.active, #side .conv.current { background:var(--surface-hi); color:var(--ink); }
 #side .conv-more { font-size:var(--t2); color:var(--faint); padding:6px 12px; }
 #side .conv-t { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#side .conv-t::first-letter { text-transform:uppercase; }
+#side .conv-t::first-letter { }
 #side .conv-grup { padding:14px 12px 4px; font-size:var(--t2); color:var(--faint); font-weight:500; text-transform:none; letter-spacing:0; }
 #projectList .sidebar-project-row { min-height:34px; }
 /* El chevron és el desplegable: obre les converses del projecte a sota. */
@@ -185,7 +185,7 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 
 /* ---------- Compositor ---------- */
 #box { background:var(--composer, var(--surface)); border:1px solid var(--line); border-radius:22px; padding:16px 16px 12px 20px;
-  box-shadow:0 4px 14px color-mix(in srgb,var(--ombra) 55%,transparent); }
+  box-shadow:none; }
 #box:focus-within { border-color:var(--line-hi); box-shadow:0 0 0 2px var(--accent-soft); }
 #box.perm-risc { border-color:var(--line-hi); }
 #box textarea#in { font-size:15.5px; }
@@ -233,7 +233,6 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
    Cada identificador en `code` duia vora i fons: una línia en tenia deu.
    Ara és un ressalt suau sense vora, i el text respira una mica més. */
 #main .msg.a .body { font-size:var(--t3); line-height:1.72; }
-#conversationPane { --lectura:820px; }
 #main .msg.a .body a { color:var(--chat-link,var(--accent-hi)); border-bottom:0; font-weight:550; text-underline-offset:3px; }
 #main .msg.a .body a:hover { text-decoration:underline; }
 /* Taules del markdown (md.js): les mateixes a Codi (.body) i als missatges de Vents. */
@@ -279,7 +278,7 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 .think-pill { margin-left:4px; }
 #thinkMenu { position:fixed; z-index:9999; width:272px; padding:6px; border:1px solid var(--line-hi); border-radius:14px;
   background:var(--panel,var(--surface)); box-shadow:0 12px 40px rgba(0,0,0,.35); }
-#thinkMenu .think-head { padding:6px 10px 4px; color:var(--muted); font-size:var(--t1); text-transform:uppercase; letter-spacing:.04em; }
+#thinkMenu .think-head { padding:6px 10px 4px; color:var(--muted); font-size:var(--t1); }
 #thinkMenu .think-item { display:grid; grid-template-columns:18px 1fr; column-gap:6px; width:100%; text-align:left; padding:8px 10px;
   border:0; border-radius:9px; background:transparent; color:var(--text); font:inherit; cursor:pointer; }
 #thinkMenu .think-item:hover, #thinkMenu .think-item.on { background:var(--accent-soft); }

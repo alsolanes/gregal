@@ -467,7 +467,7 @@ private fun RouteCard(spec: RouteSpec, link: Color, lang: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(cardShape).background(Superficie).border(1.dp, Line, cardShape).testTag("gregal-route")) {
         if (spec.image.isNotEmpty()) CardHero(spec.image, spec.title, lang)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(spec.from + "  →  " + spec.to, color = link, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
+            Text((spec.from + "  →  " + spec.to), color = link, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
             if (spec.title.isNotEmpty()) CardTitle(spec.title)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column {

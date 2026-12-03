@@ -37,7 +37,7 @@
 /* Revisió de l'equip: barra de troballes i targetes per gravetat. */
 .retro-reviewbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:2px 16px 10px; padding:8px 10px;
   border:1px solid var(--line); border-radius:10px; background:var(--surface); }
-.retro-reviewbar-label { margin-right:4px; color:var(--muted); font-size:var(--t1); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+.retro-reviewbar-label { margin-right:4px; color:var(--muted); font-size:var(--t1); font-weight:700; }
 .retro-sevchip { display:inline-flex; align-items:center; gap:6px; min-height:26px; padding:2px 10px; border:1px solid var(--line-hi); border-radius:99px;
   background:var(--bg); color:var(--text); font:inherit; font-size:var(--t2); cursor:pointer; }
 .retro-sevchip:hover { border-color:var(--accent); }
@@ -52,7 +52,7 @@
 .retro-msg.is-finding { margin:6px 0; padding:8px 12px; border:1px solid var(--line); border-left:3px solid var(--sev); border-radius:10px; background:var(--surface); }
 .retro-msg.is-finding:hover { border-color:var(--line-hi); border-left-color:var(--sev); }
 .retro-finding-head { display:flex; align-items:baseline; gap:8px; margin-bottom:3px; min-width:0; }
-.retro-sev { flex:none; padding:1px 7px; border-radius:99px; background:var(--sev-soft); color:var(--sev); font-size:var(--t1); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+.retro-sev { flex:none; padding:1px 7px; border-radius:99px; background:var(--sev-soft); color:var(--sev); font-size:var(--t1); font-weight:700; }
 .retro-finding-title { color:var(--ink); font-size:var(--t3); overflow-wrap:anywhere; }
 .retro-msg.is-verdict .retro-text { color:var(--muted); font-style:italic; }
 .retro-avatar.is-system { background:transparent; color:var(--muted); }
@@ -87,7 +87,7 @@
 .retro-detail .del { color:var(--red); }
 .retro-detail .hunk { color:var(--lila); }
 .retro-fix { margin-top:6px; padding:8px 10px; border:1px solid var(--amber); border-radius:8px; background:var(--amber-soft); }
-.retro-fix-label { font-size:var(--t1); font-weight:700; color:var(--ink); text-transform:uppercase; letter-spacing:.04em; }
+.retro-fix-label { font-size:var(--t1); font-weight:700; color:var(--ink); }
 .retro-fix p { margin:4px 0 8px; }
 .retro-note { margin-top:4px; font-size:var(--t2); color:var(--muted); }
 .retro-reactions { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }

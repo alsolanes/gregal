@@ -551,6 +551,12 @@ test('under Conversations solo threads and groups are ordered together, newest f
   assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Group one', 'Solo 1', 'Solo 2', 'Group two', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Group three']);
 });
 
+test('a conversation title is plain text: the markdown of the first line of a reply does not show (** ` # links)', async () => {
+  const threads = [{ wind: 'gregal', name: 'company-md', title: 'Per aquesta nit: **Mistborn**, de `Sanderson` i [més](https://x.test)', at: new Date().toISOString(), msgs: 2 }];
+  const f = await boot({ api: r => r.url === '/api/winds/threads' ? { ok: true, status: 200, json: async () => ({ threads }) } : null });
+  assert.ok(threadNames(f).includes('Per aquesta nit: Mistborn, de Sanderson i més'), 'got ' + threadNames(f).join(' | '));
+});
+
 
 
 
@@ -1129,10 +1135,12 @@ test('at 375 px no bottom-bar label is cut short, in English or Catalan', async 
 
 
 
-test('on desktop a reply uses the wide column like Claude or Codex: the reading measure is at least 60rem (not ch, which shrinks with the wrapper font) and the user bubble widens with it', () => {
+test('on desktop a reply uses the reading column of Codi (--llegible, not ch, which shrinks with the wrapper font) and the thread is centred on it', () => {
   const rules = cssRules('winds-workspace.css');
   const measure = rules.filter(r => r.sel === '.wind-workspace').map(r => prop(r, '--vw-measure')).filter(Boolean).at(-1);
-  assert.ok(parseFloat(measure) >= 60 && /rem$/.test(measure), 'reply measure, got ' + measure);
+  assert.equal(measure, 'var(--llegible)', 'reply measure, got ' + measure);
+  const view = rules.filter(r => r.sel === '.wind-workspace .vw-thread-view').map(r => prop(r, 'padding-left')).filter(Boolean).at(-1);
+  assert.match(view || '', /var\(--llegible\)/, 'thread centred on the column, got ' + view);
   const bubble = rules.filter(r => r.sel === '.vw-messages .vw-user > div').map(r => prop(r, 'max-width')).filter(Boolean).at(-1);
   assert.match(bubble || '', /^min\(80%, ?(4[8-9]|[5-9]\d)rem\)$/, 'user bubble, got ' + bubble);
 });

@@ -218,7 +218,7 @@ private fun ReviewBar(counts: Map<String, Int>, filter: String, lang: String, on
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(tr(lang, "app.retro.review"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
+            Text(tr(lang, "app.retro.review"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
             Row(
                 Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -241,7 +241,7 @@ private fun MoodBar(current: String, busy: Boolean, lang: String, onPick: (Strin
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(tr(lang, "app.retro.mood"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
+            Text(tr(lang, "app.retro.mood"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
             if (busy) {
                 Text(tr(lang, "app.retro.rewriting"), color = Sea, fontSize = GregalSize.caption, modifier = Modifier.padding(top = 4.dp))
             }
@@ -384,7 +384,7 @@ private fun FindingCard(m: RetroMsg, lang: String, onFix: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = RoundedCornerShape(50), color = c.copy(alpha = 0.16f)) {
                         Text(tr(lang, "app.retro.sev.${m.sev}"), color = c, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
                     }
                     if (m.title.isNotBlank()) {
                         Spacer(Modifier.width(8.dp))

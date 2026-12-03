@@ -115,10 +115,16 @@ private val TOOL_EN = mapOf(
     "tasks" to "tasks", "charts" to "charts", "chart1" to "chart", "files" to "files",
     "list" to "List", "test" to "Test", "git" to "Git", "explored" to "Explored",
     "file1" to "file", "search1" to "search", "searches" to "searches", "listing1" to "listing", "listings" to "listings",
-    "s_edit" to "Edited files", "s_test" to "Ran the tests", "s_run" to "Ran a command", "s_git" to "Worked with git",
+    "s_edit" to "Edited files", "s_edit_run" to "Edited files and ran {n} commands", "s_runs" to "Ran {n} commands",
+    "s_test" to "Ran the tests", "s_run" to "Ran a command", "s_git" to "Worked with git",
     "s_web" to "Looked it up on the web", "s_browser" to "Used the browser", "s_calendar" to "Checked the calendar",
     "s_mail" to "Checked the mail", "s_remind" to "Checked the reminders", "s_delegate" to "Handed work to helpers",
     "s_search" to "Searched the code", "s_read" to "Looked through the files", "s_used" to "Used {x}",
+    "p_edit" to "Editing files…", "p_edit_run" to "Editing files and running {n} commands…", "p_runs" to "Running {n} commands…",
+    "p_test" to "Running the tests…", "p_run" to "Running a command…", "p_git" to "Working with git…",
+    "p_web" to "Looking it up on the web…", "p_browser" to "Using the browser…", "p_calendar" to "Checking the calendar…",
+    "p_mail" to "Checking the mail…", "p_remind" to "Checking the reminders…", "p_delegate" to "Handing work to helpers…",
+    "p_search" to "Searching the code…", "p_read" to "Looking through the files…", "p_used" to "Using {x}…",
     "quiet" to "nothing found", "exit" to "exit {n}",
 )
 private val TOOL_CA = mapOf(
@@ -134,10 +140,16 @@ private val TOOL_CA = mapOf(
     "tasks" to "tasques", "charts" to "gràfics", "chart1" to "gràfic", "files" to "fitxers",
     "list" to "Llista", "test" to "Prova", "git" to "Git", "explored" to "Explorat",
     "file1" to "fitxer", "search1" to "cerca", "searches" to "cerques", "listing1" to "llistat", "listings" to "llistats",
-    "s_edit" to "Ha editat fitxers", "s_test" to "Ha executat els tests", "s_run" to "Ha executat una ordre", "s_git" to "Ha treballat amb git",
+    "s_edit" to "Ha editat fitxers", "s_edit_run" to "Ha editat fitxers i ha executat {n} ordres", "s_runs" to "Ha executat {n} ordres",
+    "s_test" to "Ha executat els tests", "s_run" to "Ha executat una ordre", "s_git" to "Ha treballat amb git",
     "s_web" to "Ha consultat la web", "s_browser" to "Ha fet servir el navegador", "s_calendar" to "Ha consultat el calendari",
     "s_mail" to "Ha mirat el correu", "s_remind" to "Ha mirat els recordatoris", "s_delegate" to "Ha delegat feina",
     "s_search" to "Ha cercat al codi", "s_read" to "Ha mirat els fitxers", "s_used" to "Ha fet servir {x}",
+    "p_edit" to "Editant fitxers…", "p_edit_run" to "Editant fitxers i executant {n} ordres…", "p_runs" to "Executant {n} ordres…",
+    "p_test" to "Executant els tests…", "p_run" to "Executant una ordre…", "p_git" to "Treballant amb git…",
+    "p_web" to "Consultant la web…", "p_browser" to "Fent servir el navegador…", "p_calendar" to "Consultant el calendari…",
+    "p_mail" to "Mirant el correu…", "p_remind" to "Mirant els recordatoris…", "p_delegate" to "Delegant feina…",
+    "p_search" to "Cercant al codi…", "p_read" to "Mirant els fitxers…", "p_used" to "Fent servir {x}…",
     "quiet" to "sense resultats", "exit" to "codi {n}",
 )
 
@@ -475,13 +487,21 @@ private fun toolFamily(name: String, args: String): String {
 private val SENTENCE_RANK = listOf("edit", "test", "run", "git", "web", "browser", "calendar", "mail", "remind", "delegate", "tool", "search", "read")
 private val MCP_SERVER = Regex("^mcp_([^_]+)_")
 
-/** La frase de Gregal per a unes crides (nom, arguments) que el model no ha explicat. */
-fun toolSentence(calls: List<Pair<String, String>>, lang: String = "ca"): String {
+/**
+ * La frase de Gregal per a unes crides (nom, arguments) que el model no ha explicat,
+ * com sentence() de tool-summary.js: en passat, o en curs si encara treballa, i
+ * comptant les ordres quan n'hi ha més d'una («Ha executat 5 ordres»).
+ */
+fun toolSentence(calls: List<Pair<String, String>>, lang: String = "ca", running: Boolean = false): String {
     val t = if (lang == "en") TOOL_EN else TOOL_CA
-    val (name, family) = calls.map { it.first to toolFamily(it.first, it.second) }
-        .minByOrNull { SENTENCE_RANK.indexOf(it.second) } ?: return ""
-    if (family != "tool") return t["s_$family"]!!
-    return t["s_used"]!!.replace("{x}", MCP_SERVER.find(name)?.groupValues?.get(1) ?: t[name] ?: name)
+    val k = if (running) "p_" else "s_"
+    val families = calls.map { it.first to toolFamily(it.first, it.second) }
+    val (name, family) = families.minByOrNull { SENTENCE_RANK.indexOf(it.second) } ?: return ""
+    val runs = families.count { it.second == "run" }
+    if (family == "edit" && runs >= 2) return t["${k}edit_run"]!!.replace("{n}", runs.toString())
+    if (family == "run" && runs >= 2) return t["${k}runs"]!!.replace("{n}", runs.toString())
+    if (family != "tool") return t["$k$family"]!!
+    return t["${k}used"]!!.replace("{x}", MCP_SERVER.find(name)?.groupValues?.get(1) ?: t[name] ?: name)
 }
 
 data class ToolChip(val icon: String, val text: String)

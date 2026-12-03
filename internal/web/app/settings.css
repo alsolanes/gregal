@@ -4,7 +4,7 @@
    segments, interruptors, desplegables, camps i botons. */
 #prefsModal { background:color-mix(in srgb, var(--bg) 55%, rgba(0,0,0,.5)); backdrop-filter:blur(2px); }
 #prefsModal .card { display:flex; flex-direction:column; width:min(920px,95vw); height:min(740px,90vh);
-  max-height:none; overflow:hidden; border-radius:var(--r-md, 12px); box-shadow:var(--lift), 0 30px 80px -24px var(--ombra); }
+  max-height:none; overflow:hidden; border-radius:var(--r-lg); box-shadow:var(--lift), 0 30px 80px -24px var(--ombra); }
 #prefsModal .pf-head { position:static; flex:none; gap:12px; padding:12px 14px 12px 20px; }
 #prefsModal .pf-head h2 { flex:none; }
 #prefsModal #prefsClose { flex:none; width:32px; height:32px; display:grid; place-items:center; border-radius:var(--r-sm, 8px); color:var(--muted); font-size:var(--t4); }
@@ -161,8 +161,8 @@
 
 /* Dreceres de teclat (la taula la pinta prefs.js) */
 #keysModal { background:color-mix(in srgb, var(--bg) 55%, rgba(0,0,0,.5)); }
-#keysModal .card { width:min(520px,94vw); border-radius:var(--r-md, 12px); }
-#keysModal .keys-table th { padding:14px 0 4px; color:var(--accent-hi); font-size:var(--t1); font-weight:600; letter-spacing:.06em; text-align:left; text-transform:uppercase; }
+#keysModal .card { width:min(520px,94vw); border-radius:var(--r-lg); }
+#keysModal .keys-table th { padding:14px 0 4px; color:var(--accent-hi); font-size:var(--t1); font-weight:600; text-align:left; }
 #keysModal .keys-table tr.keys-sec:first-child th { padding-top:4px; }
 #keysModal .keys-table td:first-child { width:120px; }
 #keysModal kbd { display:inline-block; min-width:22px; padding:2px 7px; border:1px solid var(--line-hi); border-bottom-width:2px; border-radius:6px;
