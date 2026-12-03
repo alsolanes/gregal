@@ -12,7 +12,7 @@
 #palList { list-style:none; margin:0; padding:6px; overflow-y:auto; flex:1; }
 #palList .pal-group { padding:10px 10px 4px; font-size:var(--t1,11.5px); font-weight:600; color:var(--faint); }
 #palList .pal-item { display:flex; align-items:center; gap:10px; min-height:36px; padding:0 10px; border-radius:8px; cursor:pointer; color:var(--text); font-size:var(--t3,14px); }
-#palList .pal-item.on { background:var(--accent-soft-hi, var(--hover-alt)); color:var(--ink); box-shadow:inset 2px 0 0 var(--accent); }
+#palList .pal-item.on { background:var(--accent-soft-hi, var(--hover-alt)); color:var(--ink); }
 #palList .pal-ico, #palette .pal-search .pal-ico { width:18px; height:18px; flex:none; display:grid; place-items:center; color:var(--muted); }
 #palList .pal-item.on .pal-ico { color:var(--accent-hi, var(--accent)); }
 #palList .pal-ico .ui-icon { width:16px; height:16px; }
