@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Android: els fitxers que envia l'agent es baixen a l'app.** Un enllaç de `send_file` (`/f/…`) o un fitxer d'una web publicada (`/share/…`) ja no s'obre al navegador sense la clau: es baixa en streaming amb el progrés, i un APK obre l'instal·lador (si cal, primer el permís d'instal·lar apps, i en tornar s'instal·la sol). La resta de fitxers s'obren amb l'app del telèfon.
+
 ## v1.122.0 - 2026-12-03 - Actualització automàtica de l'escriptori arreglada
 
 - **Escriptori: l'actualització automàtica torna a funcionar.** Les últimes versions de l'app sortien sense les dependències d'`electron-updater` (`builder-util-runtime`, `js-yaml`…) dins l'`app.asar`, perquè es construïen amb un `node_modules` enllaçat; l'app es quedava en «actualització manual» i calia baixar l'instal·lador. Ara la comprovació de la release verifica que hi són totes, i si `electron-updater` no carrega l'app diu per què al registre. Per passar a aquesta versió cal instal·lar-la a mà una última vegada.

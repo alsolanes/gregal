@@ -2402,21 +2402,65 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     fun officeClear() { _office.value = OfficeDoc() }
 
-    /** Un enllaç de document d'una resposta (el PDF que ha fet un vent):
-     *  es baixa amb la clau i es desa a Descàrregues. */
-    fun downloadServerDoc(url: String, label: String = "") {
-        val source = _conn.value
-        val name = serverDocName(url, label.ifBlank { "document" })
-        notify(appText("app.composer.docDownloading", name))
+    /** Un enllaç de document d'una resposta (el PDF que ha fet un vent): es baixa i s'obre. */
+    fun downloadServerDoc(url: String, label: String = "") = downloadFile(url, label)
+
+    /** L'enllaç és un fitxer per baixar aquí (send_file, un fitxer publicat, un document), no una web. */
+    fun isDeliveredFile(url: String): Boolean =
+        isServerDocLink(url) || FileLinks.isFileDownload(url) ||
+            FileLinks.serverDocPath(url, try { _conn.value.api().base } catch (_: Exception) { "" }) != null
+
+    /** L'APK que espera el permís «instal·lar apps desconegudes». */
+    private var pendingInstall: Delivered? = null
+
+    /**
+     * Un fitxer que l'agent t'ha enviat: es baixa en streaming a la memòria cau
+     * (amb la clau només si és del servidor connectat) i, si és un APK, s'obre
+     * l'instal·lador; si no, es desa a Descàrregues i s'obre amb el visor.
+     */
+    fun downloadFile(url: String, label: String = "") {
+        val api = _conn.value.api()
+        val base = api.base
+        val docPath = FileLinks.serverDocPath(url, base)
+        val abs = when {
+            docPath != null -> base.trimEnd('/') + docPath
+            else -> WebPreviewLogic.serverLink(url, base)
+        }
+        val token = if (FileLinks.sameServer(abs, base)) api.token else ""
+        val fallback = label.ifBlank { if (docPath != null) serverDocName(docPath, "document") else "fitxer" }
+        val shown = FileLinks.fileName(abs, null, fallback)
+        val ctx = appContext
+        notify(appText("app.composer.docDownloading", shown))
         viewModelScope.launch {
             val msg = try {
-                val bytes = withContext(Dispatchers.IO) { source.api().downloadServerDoc(url) }
-                withContext(Dispatchers.IO) { saveToDownloads(appContext, name, bytes, idioma.value) }
+                val d = withContext(Dispatchers.IO) {
+                    FileDelivery.download(ctx, abs, token, if (token.isNotBlank()) sessioApp else "", fallback) { pct ->
+                        if (pct in 1..99 && pct % 10 == 0) notify(appText("app.files.progress", shown, pct))
+                    }
+                }
+                if (FileLinks.isApk(d.name, d.mime)) {
+                    if (FileDelivery.open(ctx, d)) appText("app.files.installing", d.name)
+                    else { pendingInstall = d; appText("app.files.allowInstall", d.name) }
+                } else {
+                    val saved = withContext(Dispatchers.IO) { FileDelivery.copyToDownloads(ctx, d) }
+                    FileDelivery.open(ctx, d)
+                    if (saved) appText("app.off.downloadSaved", d.name) else appText("app.files.opened", d.name)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                appText("app.off.downloadWriteError", e.message.orEmpty())
+                appText("app.files.downloadFailed", e.message.orEmpty())
             }
             notify(msg)
         }
+    }
+
+    /** Tornes dels ajustos amb el permís d'instal·lar: l'APK que esperava s'instal·la ara. */
+    fun resumePendingInstall(ctx: android.content.Context) {
+        val d = pendingInstall ?: return
+        if (!potInstalar(ctx)) return
+        pendingInstall = null
+        if (d.file.exists()) installaApk(ctx, d.file)
     }
 
     // --- proveïdors: claus api ---

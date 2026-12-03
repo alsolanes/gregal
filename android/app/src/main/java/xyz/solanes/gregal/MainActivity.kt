@@ -308,7 +308,10 @@ class MainActivity : ComponentActivity() {
             val uris = androidx.compose.runtime.remember(webUris) {
                 object : androidx.compose.ui.platform.UriHandler {
                     override fun openUri(uri: String) {
-                        if (isServerDocLink(uri)) vm.downloadServerDoc(uri) else webUris.openUri(uri)
+                        // Un fitxer que l'agent t'envia (send_file /f/, un APK d'una web
+                        // publicada /share/) o un document de Gregal: es baixa i s'obre
+                        // o s'instal·la aquí. Abans anaven al navegador.
+                        if (vm.isDeliveredFile(uri)) vm.downloadFile(uri) else webUris.openUri(uri)
                     }
                 }
             }
@@ -448,6 +451,8 @@ class MainActivity : ComponentActivity() {
         // Comprovació silenciosa d'actualitzacions (arrencada inclosa): si n'hi
         // ha i no l'has silenciada, surt la targeta; si no, no diu res.
         vm.checkUpdateIfStale()
+        // Tornes dels ajustos «instal·lar apps desconegudes»: l'APK que esperava s'instal·la ara.
+        vm.resumePendingInstall(this)
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
