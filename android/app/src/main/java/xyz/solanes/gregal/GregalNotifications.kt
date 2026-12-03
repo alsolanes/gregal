@@ -167,6 +167,8 @@ object GregalNotifications {
         context: Context, hasAnswer: Boolean, userText: String = "", answer: String = "",
         target: String = "", displayName: String = "", partial: Boolean = false, error: String = "",
         origin: String = "",
+        /** On porta l'avís si no és [target] (que també aparella workStarted): «code:<conversa>». */
+        openTarget: String = "",
     ) {
         val source = NotificationOrigins.effective(context, origin)
         val key = WorkKey(source, target)
@@ -206,7 +208,7 @@ object GregalNotifications {
         val b = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)
             .setContentTitle(NotificationOrigins.label(context, source) + " · " + if (displayName.isBlank()) title else "${displayName.take(60)} · $title")
-            .setContentIntent(openApp(context, SCREEN_CHAT, target, source))
+            .setContentIntent(openApp(context, SCREEN_CHAT, openTarget.ifBlank { target }, source))
             .setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicNotice(context, title))
@@ -228,7 +230,7 @@ object GregalNotifications {
         try {
             // Mateixa clau que WindNotifications.veu: si el push o el vigilant
             // porten després la mateixa resposta, la substitueix (no en surten dues).
-            NotificationNavigation.post(context, source, target.ifBlank { "screen:$SCREEN_CHAT" }, b)
+            NotificationNavigation.post(context, source, openTarget.ifBlank { target }.ifBlank { "screen:$SCREEN_CHAT" }, b)
             // Marcat per no avisar dues vegades si el servidor també envia el
             // push del torn (VentsPush.onMessage el mira).
             lastTurnOrigin = source
@@ -243,7 +245,7 @@ object GregalNotifications {
      * (un torn llarg mentre fas una altra cosa) no ho veuries: sense avís,
      * el torn es quedaria aturat fins que caduqués la pregunta.
      */
-    fun needsYou(context: Context, origin: String = "") {
+    fun needsYou(context: Context, origin: String = "", target: String = "") {
         val source = NotificationOrigins.effective(context, origin)
         if (AppVisibility.foreground || !canNotify(context)) return
         ensureChannel(context)
@@ -251,7 +253,8 @@ object GregalNotifications {
             .setSmallIcon(R.drawable.ic_stat_gregal)
             .setContentTitle(NotificationOrigins.label(context, source) + " · " + text(context, "app.notifications.needsYouTitle"))
             .setContentText(text(context, "app.notifications.needsYouBody"))
-            .setContentIntent(openApp(context, SCREEN_CHAT, origin = source))
+            // La conversa que espera («code:<nom>»): abans, el xat que hi hagués obert.
+            .setContentIntent(openApp(context, SCREEN_CHAT, target, source))
             .setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicNotice(context))
@@ -260,6 +263,12 @@ object GregalNotifications {
             context.getSystemService(NotificationManager::class.java).notify("gregal-needs:$source", NEEDS_YOU_ID, n)
         } catch (_: Exception) {
         }
+    }
+
+    /** L'espera ja s'ha resolt (des d'aquí o des d'un altre dispositiu): fora l'avís. */
+    fun needsYouDone(context: Context, origin: String = "") {
+        val source = NotificationOrigins.effective(context, origin)
+        try { context.getSystemService(NotificationManager::class.java).cancel("gregal-needs:$source", NEEDS_YOU_ID) } catch (_: Exception) {}
     }
 
     internal fun working(context: Context): Notification = synchronized(lock) {

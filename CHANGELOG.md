@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Android: tocar un avís obre la conversa que toca.** Un torn de Codi acabat al servidor, o que espera el teu permís o la teva resposta, obre aquella conversa (també amb l'app tancada); abans arribava com a novetat del vent Gregal i obria el seu xat buit. El permís que demana un altre vent (Xaloc…) porta el seu nom i obre el seu xat, i la resposta d'un permís aparcat torna al xat del vent i no a una rotllana inexistent.
+- **Un permís contestat no torna a sortir.** Quan respons una aprovació o una pregunta (al mòbil, a l'escriptori o en una altra pestanya), els altres clients tanquen el diàleg i treuen l'avís «Gregal t'espera». Abans el mòbil, en reconnectar, tornava a mostrar una aprovació ja contestada i en respondre-la deia «caducada».
+
 ## v1.122.0 - 2026-12-03 - Actualització automàtica de l'escriptori arreglada
 
 - **Escriptori: l'actualització automàtica torna a funcionar.** Les últimes versions de l'app sortien sense les dependències d'`electron-updater` (`builder-util-runtime`, `js-yaml`…) dins l'`app.asar`, perquè es construïen amb un `node_modules` enllaçat; l'app es quedava en «actualització manual» i calia baixar l'instal·lador. Ara la comprovació de la release verifica que hi són totes, i si `electron-updater` no carrega l'app diu per què al registre. Per passar a aquesta versió cal instal·lar-la a mà una última vegada.

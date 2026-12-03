@@ -49,6 +49,10 @@ type windNovetat struct {
 	// una vista del missatge, no una còpia: la notificació i «Avui» hi
 	// apunten per obrir-lo al lloc exacte i no tornar-lo a anunciar.
 	MessageID string `json:"message_id,omitempty"`
+	// Conversation: la conversa de Codi (el nom desat, el que obre
+	// /api/resume) d'un torn acabat o que espera. Tocar l'avís hi porta;
+	// sense, l'app obria el xat del vent Gregal.
+	Conversation string `json:"conversation,omitempty"`
 	// ID: identificador opac de la novetat (B7). És l'únic que viatja en un
 	// push; l'app el fa servir per llegir-la amb la seva sessió autenticada i
 	// per no avisar dues vegades del mateix (push + sondeig).

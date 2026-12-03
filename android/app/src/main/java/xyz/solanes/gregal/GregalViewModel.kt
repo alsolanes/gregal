@@ -835,7 +835,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * es quedava aturat sense que ho sabessis.
      */
     fun onBackgrounded() {
-        if (_approve.value != null || _question.value != null) GregalNotifications.needsYou(appContext)
+        if (_approve.value != null || _question.value != null) GregalNotifications.needsYou(appContext, target = codiTarget())
         // Feina en marxa al servidor: el vigilant hi torna en 3 minuts per
         // avisar quan acabi (sense, esperava la passada normal de 15).
         if (!_conn.value.local && _windTasks.value.orEmpty().any { it.running }) {
@@ -1739,6 +1739,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (cur > eventCursor) eventCursor = cur
                 mine.filter { it.id > seen && it.kind !in setOf("run_completed", "run_failed", "run_cancelled") }.forEach { receiveDurable(it) }
+                // Només el que el servidor encara espera: una aprovació ja contestada
+                // (abans de perdre la xarxa, o des de l'escriptori) no torna a sortir.
+                act.pending?.let { dropAnswered(it) }
                 ok = followRun(api, id)
             } catch (e: CancellationException) {
                 throw e
@@ -1751,6 +1754,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             _statusLine.value = ""
             refresh()
         }
+    }
+
+    internal fun dropAnswered(pending: List<String>) {
+        if (_approve.value?.key?.let { it !in pending } == true) _approve.value = null
+        if (_question.value?.key?.let { it !in pending } == true) _question.value = null
+        if (_approve.value == null && _question.value == null) GregalNotifications.needsYouDone(appContext)
     }
 
     /** Prova la connexió i carrega l'estat; `retries` per a l'arrencada (servidor que encara s'engega). */
@@ -2242,7 +2251,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
             endTurn(failed)
             rememberLocalSession()
-            GregalNotifications.workFinished(appContext, answered, t, lastAssistantText())
+            GregalNotifications.workFinished(appContext, answered, t, lastAssistantText(), openTarget = codiTarget())
             _sending.value = false
             _turnStart.value = 0L
             _statusLine.value = ""
@@ -2588,7 +2597,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun onSse(ev: SseEvent) {
+    internal fun onSse(ev: SseEvent) {
         val o = try { JSONObject(ev.data) } catch (_: Exception) { JSONObject() }
         onEvent(ev.name, o)
     }
@@ -2717,15 +2726,27 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 push(ChatMsg("assistant", "◆ Backlog #${it.optInt("id")} · ${it.optString("title")} (${it.optString("status")})", "goal"))
             }
             "approve_request" -> {
+                noteConversation(f("conversation"))
                 _approve.value = ApproveReq(f("key"), f("call_id"), f("name"), o.opt("args")?.toString().orEmpty())
                 setActivity("approve", appText("app.work.waitApprove"))
-                GregalNotifications.needsYou(appContext)
+                GregalNotifications.needsYou(appContext, target = codiTarget())
             }
             "question_request" -> {
+                noteConversation(f("conversation"))
                 _question.value = QuestionReq(f("key"), f("call_id"), f("query"), parseQuestionOptions(o.optJSONArray("options")?.toString()))
                 setActivity("question", appText("app.work.waitAnswer"))
-                GregalNotifications.needsYou(appContext)
+                GregalNotifications.needsYou(appContext, target = codiTarget())
             }
+            // Contestada aquí o en un altre dispositiu: el diàleg i l'avís se'n van.
+            "approve_resolved" -> if (_approve.value?.key == f("key")) {
+                _approve.value = null
+                GregalNotifications.needsYouDone(appContext)
+            }
+            "question_resolved" -> if (_question.value?.key == f("key")) {
+                _question.value = null
+                GregalNotifications.needsYouDone(appContext)
+            }
+            "done" -> noteConversation(f("conversation"))
             "question_timeout" -> { _question.value = null; step(StepKind.Warn, appText("app.chat.questionTimeout")) }
             "approve_timeout" -> { _approve.value = null; step(StepKind.Warn, appText("app.chat.approvalTimeoutDenied")) }
             // Aturar és una acció teva, no un error: el «torn aturat per
@@ -3046,6 +3067,19 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private val _codeChat = MutableStateFlow("code")
     val codeChat: StateFlow<String> = _codeChat
 
+    /**
+     * El nom desat de la conversa de Codi d'aquest fil (el que obre /api/resume).
+     * El servidor el diu a «done» i a les aprovacions; els avisos el porten
+     * perquè tocar-los obri aquesta conversa i no la que hi hagi oberta.
+     */
+    @Volatile private var codiConversa: String = ""
+
+    private fun noteConversation(name: String) { if (name.isNotBlank()) codiConversa = name }
+
+    /** «code:<nom>» per als avisos, o buit si encara no se sap. */
+    internal fun codiTarget(): String = codiConversa.takeIf { it.isNotBlank() }?.let { "code:$it" }
+        ?: _codeChat.value.takeIf { it.startsWith("code:") && !it.startsWith("code:new") }.orEmpty()
+
     fun resumeSession(name: String, navigate: Boolean = true) {
         if (_conn.value.local) prefsStore.localSession = name
         viewModelScope.launch {
@@ -3066,6 +3100,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _msgs.value = list
                 _codeChat.value = "code:$name"
+                codiConversa = name
                 if (list.isEmpty() && serverMsgs > 0) {
                     notify(appText("app.status.sessionHidden", serverMsgs))
                 }
@@ -3082,6 +3117,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (_conn.value.local) prefsStore.localSession = ""
                 _msgs.value = emptyList()
                 _codeChat.value = "code:new${nextMsgId()}"
+                codiConversa = ""
                 refresh()
                 go(Screen.Chat)
             } catch (e: Exception) { notify(appText("app.status.sessionNew", e.message.orEmpty())) }
@@ -7121,7 +7157,34 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             target.startsWith("wind:") || target.startsWith("rot:") -> openVentsChat(target)
             target.startsWith("run:") -> openRunFromNotification(target.removePrefix("run:"))
             target.startsWith("screen:") -> openScreenFromNotification(target.removePrefix("screen:"))
+            target.startsWith("code:") -> openCodeConversationFromNotification(target.removePrefix("code:"))
         }
+    }
+
+    /** Conversa de Codi que ha demanat un avís tocat abans de connectar. */
+    private val _openCode = MutableStateFlow<String?>(null)
+
+    /**
+     * Avís d'un torn de Codi (acabat, o que espera el teu permís o la teva
+     * resposta): obre AQUELLA conversa. Abans portava al xat que hi hagués
+     * obert, o al del vent Gregal quan l'avís venia del servidor.
+     */
+    fun openCodeConversationFromNotification(name: String) {
+        if (name.isBlank()) { openScreenFromNotification("chat"); return }
+        if (!_connected.value) { _openCode.value = name; return }
+        enterCodeArea()
+        if (isCurrentCodeConversation(name)) go(Screen.Chat) else resumeSession(name)
+    }
+
+    /** La conversa de Codi que es veu ara és [name]? */
+    internal fun isCurrentCodeConversation(name: String): Boolean =
+        name.isNotBlank() && (name == codiConversa || _codeChat.value == "code:$name")
+
+    /** Passa a Codi sense la pila ni la conversa dels Vents (l'avís mana). */
+    private fun enterCodeArea() {
+        if (_simpleVents.value) setSimpleVents(false)
+        _ventsOpen.value = null
+        _ventsPanel.value = null
     }
 
     fun openRunShown() { _openRun.value = null }
@@ -7129,7 +7192,15 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Després de connectar: la pantalla de la notificació tocada o, per
      *  defecte, on es comença a xerrar: la portada dels vents en mode Vents i
      *  el xat general en mode Codi. */
-    private fun landing(): Screen {
+    internal fun landing(): Screen {
+        // Avís d'una conversa de Codi tocat amb l'app tancada: un cop connectat, aquella.
+        _openCode.value?.let { name ->
+            _openCode.value = null
+            _openScreen.value = null
+            enterCodeArea()
+            if (!isCurrentCodeConversation(name)) resumeSession(name, navigate = false)
+            return Screen.Chat
+        }
         val screen = when {
             _openRun.value != null -> Screen.Jobs
             // Avís d'un vent o d'una rotllana tocat amb l'app tancada: la

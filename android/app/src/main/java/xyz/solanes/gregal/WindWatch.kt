@@ -386,7 +386,22 @@ object WindNotifications {
     /** Una veu nova d'un vent: nom + resum; tocar-la obre el seu xat a la instància que la va provocar. */
     /** La rotllana d'una novetat: una feina de la colla («feina:<id>») o una resposta seva que vas demanar i no vas veure («resposta:<id>»). */
     internal fun rotOf(source: String): String =
-        listOf("feina:", "resposta:").firstOrNull { source.startsWith(it) }?.let { source.removePrefix(it) }.orEmpty()
+        listOf("feina:", "resposta:").firstOrNull { source.startsWith(it) }?.let { source.removePrefix(it) }
+            // «feina:decisio» és la resposta d'un xat 1:1 que esperava el teu
+            // permís (no una rotllana): obre el xat del vent.
+            ?.takeIf { it != "decisio" }.orEmpty()
+
+    /**
+     * On porta l'avís quan el toques: la conversa de Codi d'un torn acabat o
+     * que espera («code:<nom>»), la rotllana o el vent que parla. Abans un torn
+     * de Codi i el permís d'un altre vent arribaven com a novetat del vent
+     * Gregal i obrien el seu xat. Pura.
+     */
+    internal fun targetOf(n: WindNovetat): String {
+        if (n.conversation.isNotBlank()) return "code:${n.conversation}"
+        val rot = rotOf(n.source)
+        return if (rot.isNotEmpty()) "rot:$rot" else "wind:${n.wind}"
+    }
 
     fun veu(ctx: Context, n: WindNovetat, origin: String = "") {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -395,8 +410,7 @@ object WindNotifications {
         val source = NotificationOrigins.effective(ctx, origin)
         val nom = n.name.ifBlank { text(ctx, "app.vents.notif.wind") }
         val cos = JobSchedule.excerpt(n.text, 600)
-        val rot = WindNotifications.rotOf(n.source)
-        val target = if (rot.isNotEmpty()) "rot:$rot" else "wind:${n.wind}"
+        val target = WindNotifications.targetOf(n)
         val builder = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)
             .setContentTitle(nom)

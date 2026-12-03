@@ -216,7 +216,7 @@ their current locations; this change does not migrate chat files.
 | `/api/winds/coneixements` | DELETE | Delete a wind knowledge entry. Body: `{wind,nom}`. Missing is 404. |
 | `/api/winds/coneixement` | GET | `?wind=<id>&nom=<nom>` → `{wind,nom,titol,descripcio,cos}` (full body for the editor). Missing is 404. |
 | `/api/winds/resum` | GET | → `{vents:[{id,nom,rol,coneixements:[{nom,titol,descripcio}]}]}`. All winds with role and knowledge index in one call, for the member picker (name + what each one is expert in). |
-| `/api/winds/novetats` | GET | `?des_de=<unix>` → `{novetats:[{wind,name,source,text,ts,job?,card?,quiet?,message_id?}]}` (max 50, best-effort). What the winds said on their own (heartbeats, reminders) since the timestamp, for the app's local notifications. `text` is the preview: the first line of what the wind said, without markdown markers (the whole message is in the thread). `job` is the reminder job id on reminder voices only; the Android app uses it to skip a voice it already showed from its offline reminder mirror. No auth beyond the user session; empty when nothing is new. `card` is the id of the Today card it became; `quiet` means it arrived during quiet hours or in calm mode: keep it in the tray, do not ring the phone. `message_id` is the `id` of the thread message this voice is (heartbeats and reminders): open the thread at that message instead of showing a copy. |
+| `/api/winds/novetats` | GET | `?des_de=<unix>` → `{novetats:[{wind,name,source,text,ts,job?,card?,quiet?,message_id?}]}` (max 50, best-effort). What the winds said on their own (heartbeats, reminders) since the timestamp, for the app's local notifications. `text` is the preview: the first line of what the wind said, without markdown markers (the whole message is in the thread). `job` is the reminder job id on reminder voices only; the Android app uses it to skip a voice it already showed from its offline reminder mirror. No auth beyond the user session; empty when nothing is new. `card` is the id of the Today card it became; `quiet` means it arrived during quiet hours or in calm mode: keep it in the tray, do not ring the phone. `message_id` is the `id` of the thread message this voice is (heartbeats and reminders): open the thread at that message instead of showing a copy. `conversation` (source `torn`) is the saved Codi conversation a finished turn, an approval or a question belongs to: a tap opens that conversation, not the wind's chat. A `torn` voice about a wind's approval carries that wind's `wind` and `name`. |
 | `/api/winds/novetats` (B7) | GET | Each voice also carries `id` (opaque `n-…`, stable), `owner` and `read`. Only the caller's voices are returned. `?id=<n-…>` → `{novetat:{…}}` or 404 (another account's or unknown): the authenticated read the app does after a push, which only carries the id. |
 | `/api/winds/novetats/read` | POST | `{ids?:[…], message_ids?:[…], wind?}` → `{ok, marked:[ids]}`. Marks the caller's voices read (idempotent) and appends a `novetat_read` event `{ids, winds}` so other devices drop the notification and badge. Today `done`/`dismiss`/`later` also mark the voice that brought the card. |
 | `/api/v2/push` | GET · POST · DELETE | GET → `{enabled, mode:"fcm"\|"polling", devices}` (never tokens). POST/DELETE `{token, platform?}` registers/forgets this device for the caller. With `GREGAL_FCM_CREDENTIALS` (service-account JSON path, outside the repo) a ringing voice sends an FCM data message `{k:"novetat", id}` only, no text; without it nothing is sent and the app keeps polling. |
@@ -472,14 +472,18 @@ workspace roots.
 
 `route` (the router changed roles) · `thinking` (reasoning accompanying a
 tool call) · `tool_call` · `approve_request` (`{key, call_id, name, args,
-timeout_s, auto_approve_allowed}`, plus `reason` and `forced` for `browser`:
+timeout_s, auto_approve_allowed, conversation}`, plus `reason` and `forced` for `browser`:
 why it asks — a new site or an irreversible action — and whether it can never
 be remembered or auto-approved; `timeout_s` is a number of seconds from
 `agent.approval_timeout_s`, default 1800; `0` means no limit) ·
 `approve_timeout` (no response within `timeout_s` seconds means denied) ·
+`approve_resolved` (`{key, call_id, approved}`: answered, here or on another
+client; every client closes its dialog and drops the «needs you»
+notification) · `question_resolved` (`{key, call_id}`, the same for a
+question) ·
 `question_request` (selectable question:
 `{key, query, options:[{label, description}], timeout_s}`; answer with
-`/api/question`) · `question_timeout` (no response within `timeout_s` seconds
+`/api/question`; it also carries `conversation`) · `question_timeout` (no response within `timeout_s` seconds
 means the agent continues without it) · `tool_result` (`{id, name, output}`;
 `browser` screenshots add `image`, a `data:image/…;base64` URL of at most
 1.5 MB) · `blocked` ·
@@ -511,7 +515,10 @@ kind is `doc_changed` with that payload). The wind chat streams
 `{id, title, scope:"mine"}`, when a wind's `doc` call creates or edits one
 of the person's wind documents: the client passes `scope=mine` to the docs
 routes, and the export link the wind gives already carries it ·
-`verify_start` · `verify` · `done` · `error`.
+`verify_start` · `verify` · `done` (`{reply, conversation}`) · `error`.
+`conversation` is the name of the saved conversation the turn belongs to (as
+in `/api/resume`); the turn is autosaved before `done`, so a client can open
+exactly that conversation from a notification.
 `/api/chat` emits a subset (`token`, `done`, `verify`, `error`).
 
 `progress` tells a client what the turn is doing right now, so a long silent
@@ -545,9 +552,11 @@ exactly the fields above.
 
 Durable interactive events `approve_request` and `question_request` include an
 optional JSON `payload` so a reconnecting client can restore the interaction.
-The approval payload contains only `{key,call_id,name,args}`; the question
-payload contains `{key,call_id,query,options}`. Older events have only `text`
-and no `payload`.
+The approval payload contains `{key,call_id,name,args,timeout_s,
+auto_approve_allowed,reason?,forced?,conversation}`; the question payload
+contains `{key,call_id,query,options,timeout_s,conversation}`. The durable
+`approve_resolved` / `question_resolved` events carry `{key,call_id,approved?}`.
+Older events have only `text` and no `payload`.
 
 Autonomous runs also emit `autonomous_checkpoint` with a structured durable
 `payload`: `{number, checks:[{command,code,output?}], review}`. The same data
