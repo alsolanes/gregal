@@ -654,6 +654,12 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			enc.checkpoint(h)
 		}
 		loop.DespresLot = enc.checkpoint
+		// Hores de feina: amb finestres d'1M no es podaria mai i cada crida
+		// enviaria centenars de milers de tokens. L'encàrrec poda les sortides
+		// velles per sota d'un sostre fix; l'estat viu al seu registre.
+		if loop.Finestra > encarrecMaxWindow {
+			loop.Finestra = encarrecMaxWindow
+		}
 	} else {
 		enc = nil
 	}

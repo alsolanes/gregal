@@ -248,6 +248,17 @@ func (e *windEncarrec) snapshot() windEncarrecRec {
 	return cp
 }
 
+// encarrecLegRound és el temps actiu d'una ronda d'un tram de fons. Els 15
+// minuts del torn en directe tallarien a cada tram un build llarg (Rust,
+// Gradle) o un model local lent, i el tram següent el trobaria INTERRUPTED
+// una vegada i una altra. En segon pla ningú no espera: el que limita
+// l'encàrrec és el pressupost (encarrecMaxActive, encarrecMaxSteps).
+var encarrecLegRound = time.Hour
+
+// encarrecMaxWindow és el sostre de context d'un encàrrec (en tokens): per
+// sobre, el bucle poda les sortides d'eina velles (agent.Loop.Finestra).
+const encarrecMaxWindow = 240_000
+
 // encarrecGrantKinds: el que es pot aprovar per a tot l'encàrrec. Esborrar,
 // tocar el sistema o publicar continuen preguntant cada vegada.
 var encarrecGrantKinds = map[string]bool{"install": true, "download": true}
@@ -644,7 +655,7 @@ func (run *encarrecRun) overBudget() (bool, error) {
 // sempre i la carpeta, l'enllaç i les eines de quan es va demanar.
 func (run *encarrecRun) legCtx(cur windEncarrecRec, spot *windParkSpot, shots *tools.TurnShots) (context.Context, context.CancelFunc) {
 	s := run.s
-	lctx, cancel := withWindTurnClock(run.tctx)
+	lctx, cancel := withWindRoundClock(run.tctx, encarrecLegRound)
 	lctx = s.interactiveWindCtx(s.withWindSteerKey(lctx, "wind", run.wind.ID))
 	if ws := strings.TrimSpace(cur.Workspace); ws != "" {
 		lctx = withWindWorkspaceScope(lctx, ws)

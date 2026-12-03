@@ -129,9 +129,15 @@ type windClockKey struct{}
 // withWindTurnClock és el context d'un torn interactiu de vent: ronda a
 // ronda (windRoundTimeout) i amb un sostre (windTurnMaxTime).
 func withWindTurnClock(parent context.Context) (context.Context, context.CancelFunc) {
+	return withWindRoundClock(parent, windRoundTimeout)
+}
+
+// withWindRoundClock és withWindTurnClock amb un altre temps per ronda (els
+// trams de fons d'un encàrrec, winds_encarrec.go).
+func withWindRoundClock(parent context.Context, round time.Duration) (context.Context, context.CancelFunc) {
 	capped, cancelCap := context.WithTimeout(parent, windTurnMaxTime)
 	inner, cancel := context.WithCancel(capped)
-	clock := &windTurnClock{limit: windRoundTimeout, roundStart: time.Now()}
+	clock := &windTurnClock{limit: round, roundStart: time.Now()}
 	ctx := &windClockCtx{Context: inner, clock: clock, done: make(chan struct{})}
 	go func() {
 		defer recoverGo("winds_clock")
