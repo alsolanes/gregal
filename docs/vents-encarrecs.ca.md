@@ -19,10 +19,12 @@ No cal cap botó nou als clients:
 - **Trams de fons.** En segon pla l'encàrrec corre com un run de la cua compartida, en un carril propi (`encarrec:<id>`), sense bloquejar el directori. Així unes hores de feina no fan esperar Codi ni les altres converses. Cada tram té el rellotge de sempre (15 minuts per ronda, sostre de 2 hores) i continua des de l'últim punt desat.
 - **Reinicis.** En arrencar, el servidor reprèn els encàrrecs `live` i `running` de tots els comptes. Les crides que estaven a mig executar no es repeteixen a cegues (un `rm`, una baixada): el model rep «INTERRUPTED: no se sap si s'ha executat; comprova-ho» i decideix.
 - **Aprovacions.** Instal·lar un JDK o l'SDK d'Android, baixar o esborrar fora del projecte continuen demanant permís. Si ningú no respon en 3 minuts, l'encàrrec s'aparca amb el mecanisme de les decisions durables (72 hores, avís al mòbil). Quan respons, continua com a encàrrec de fons, no com un sol torn.
+- **Es pregunta una vegada.** Quan aproves una instal·lació o una baixada dins d'un encàrrec, les altres instal·lacions o baixades del mateix encàrrec ja no pregunten (`grants` al registre). També val per a una decisió aparcada que aproves des del mòbil. Treure paquets, esborrar, tocar el sistema o fer pública una web continuen preguntant cada vegada.
 - **Errors del proveïdor.** Una caiguda passatgera (timeout, 429, 5xx) es reintenta fins a 5 vegades amb una pausa d'un minut, des del punt desat.
 
 ## Quan para
 
+- **No acaba sense provar-ho.** Si el vent vol donar la resposta final però ha canviat fitxers (`write`, `edit`, `patch`) i després no ha executat cap ordre (build, tests), torna a la feina amb l'ordre de construir-ho, provar-ho i arreglar el que falli. En directe, el torn passa a segon pla. Ho fa com a màxim 2 vegades per encàrrec (`checks` al registre). No compta si només ha escrit text (`.md`, `.txt`) o si respon `BLOCKED:`.
 - **Acabat:** el vent dona la resposta final. Si ha construït un instal·lable (`.apk`, `.aab`, `.ipa`, `.exe`, `.msi`, `.dmg`, `.AppImage`, `.deb`) a la carpeta del projecte i no l'ha enviat, el servidor l'envia sol amb un enllaç `/f/` a la resposta i el posa al prestatge del vent.
 - **Bloquejat:** el vent comença la resposta amb `BLOCKED:` perquè et necessita (una decisió, un compte, un pagament). Al fil hi queda el que necessita, sense la marca.
 - **Encallat:** tres trams seguits sense escriure res (cap `write`, `edit`, `patch`, `publish`, `send_file`…).

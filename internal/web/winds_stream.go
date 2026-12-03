@@ -494,7 +494,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// continua en segon pla des de l'últim punt desat.
 	deadline := errors.Is(ctx.Err(), context.DeadlineExceeded)
 	handoff := enc != nil && !tornAturat(err) && !errors.Is(err, errWindParked) &&
-		(res.esgotat || (deadline && (err != nil || res.parcial)) || (err == nil && res.parcial && motiuPassatger(res.motiu)))
+		(res.esgotat || (deadline && (err != nil || res.parcial)) || (err == nil && res.parcial && motiuPassatger(res.motiu)) ||
+			// Vol acabar sense haver provat el que ha canviat: continua fins que ho provi.
+			(err == nil && !res.parcial && enc.needsCheck(res.hist, res.text)))
 	if handoff {
 		err = nil
 	} else if enc != nil && !errors.Is(err, errWindParked) {

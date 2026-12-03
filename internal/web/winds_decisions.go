@@ -461,6 +461,9 @@ func (s *Server) windResumeExec(id string) runs.Executor {
 		}
 		if enc := rec.Resume.Encarrec; enc != "" {
 			// L'encàrrec continua en el seu propi carril, amb aquesta decisió.
+			if rec.State == "approved" {
+				s.grantEncarrec(enc, rec.Kind)
+			}
 			s.submitEncarrec(enc, rec.ID)
 			return nil
 		}
