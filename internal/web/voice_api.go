@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
@@ -151,7 +152,7 @@ func transcribeWAV(ctx context.Context, p config.Provider, role config.Role, wav
 		Text *string `json:"text"`
 	}
 	if err := json.Unmarshal(data, &out); err != nil || out.Text == nil {
-		return "", errors.New("the speech model returned no text")
+		return "", voiceAnswerError("no text in the answer")
 	}
 	return strings.TrimSpace(*out.Text), nil
 }
@@ -164,6 +165,12 @@ type voiceUpstreamError struct {
 }
 
 func (e *voiceUpstreamError) Error() string { return fmt.Sprintf("HTTP %d: %s", e.Status, e.Message) }
+
+// voiceAnswerError: el servidor de models ha respost, però no el que havia de
+// respondre. El text és nostre i es pot ensenyar.
+type voiceAnswerError string
+
+func (e voiceAnswerError) Error() string { return string(e) }
 
 func voiceDo(req *http.Request, p config.Provider, limit int64) ([]byte, error) {
 	if p.HasAPIKey() {
@@ -183,7 +190,7 @@ func voiceDo(req *http.Request, p config.Provider, limit int64) ([]byte, error) 
 		return nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, errors.New("the answer is too large")
+		return nil, voiceAnswerError("the answer is too large")
 	}
 	return data, nil
 }
@@ -215,10 +222,13 @@ func upstreamMessage(raw []byte) string {
 
 // voiceError explica la fallada sense amagar-la: qui ha fallat (model i
 // provider) i què ha dit. Un 503 del servidor de models (memòria, cua plena)
-// es conserva amb el seu Retry-After; la resta és un 502.
+// es conserva amb el seu Retry-After; la resta és un 502. Un error de
+// transport (no s'hi arriba, es talla) porta l'adreça del servidor de models:
+// va al registre i al client només se li diu que no respon.
 func (s *Server) voiceError(w http.ResponseWriter, role config.Role, err error) {
 	who := role.Model + " (" + role.Provider + ")"
 	var up *voiceUpstreamError
+	var answer voiceAnswerError
 	switch {
 	case errors.As(err, &up):
 		status := http.StatusBadGateway
@@ -234,8 +244,11 @@ func (s *Server) voiceError(w http.ResponseWriter, role config.Role, err error) 
 	case errors.Is(err, context.Canceled):
 		// Qui ho ha demanat ja no hi és (ha aturat la conversa).
 		http.Error(w, "cancelled", http.StatusBadGateway)
+	case errors.As(err, &answer):
+		http.Error(w, s.tr("El model de veu ", "The voice model ")+who+s.tr(" ha respost malament: ", " gave a wrong answer: ")+string(answer), http.StatusBadGateway)
 	default:
-		http.Error(w, s.tr("El model de veu ", "The voice model ")+who+s.tr(" no respon: ", " is not answering: ")+imgClip(err.Error()), http.StatusBadGateway)
+		log.Printf("voice: %s is not answering: %s", who, redactError(err))
+		http.Error(w, s.tr("El model de veu ", "The voice model ")+who+s.tr(" no respon. El detall és al registre del servidor.", " is not answering. The detail is in the server log."), http.StatusBadGateway)
 	}
 }
 

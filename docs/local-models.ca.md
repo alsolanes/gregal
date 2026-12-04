@@ -171,8 +171,9 @@ del servidor; Gregal el mostra i no canvia a cap altre servei.
 - **De veu a text.** El navegador grava el micròfon i el servidor de Gregal
   envia un WAV (16 kHz, mono) en multipart, amb `model` i `file`: com a màxim
   20 minuts o 25 MiB. El text arriba al camp del missatge i el pots corregir
-  abans d'enviar-lo. `roles.transcribe.language` (un nom o un codi de dues
-  lletres) fixa l'idioma; sense, el model el detecta.
+  abans d'enviar-lo; un dictat que es deixa obert s'atura sol als dos minuts
+  o quan s'amaga la pestanya. `roles.transcribe.language` (un nom o un codi
+  de dues lletres) fixa l'idioma; sense, el model el detecta.
 - **De text a veu.** Només a la conversa per veu, mai sol. Gregal envia
   `model`, `input`, `voice` i `response_format: wav`, i mai `speed`.
   `roles.speech.voice` és la veu (`alloy`, per exemple) i cal posar-la, tret

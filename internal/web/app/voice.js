@@ -50,12 +50,16 @@ function writeField(interim) {
   el.dispatchEvent(new Event('input'));
 }
 
+// Un dictat engegat amb un clic no deixa el micròfon obert: als dos minuts, o
+// quan la pestanya s'amaga, s'atura sol i es transcriu el que hi ha.
+const DICTATION_MAX_MS = 2 * 60 * 1000;
+
 // Dictat amb el model del servidor: no hi ha text provisional; en aturar, la
 // gravació es transcriu i el text s'afegeix al que hi hagi al camp.
 function startServer() {
   const el = input();
   if (!el || st.listening || st.busy) return;
-  const rec = V().record({ auto: false, onState: s => { if (s === 'limit') sys(T('voice.limit')); } });
+  const rec = V().record({ auto: false, maxMs: DICTATION_MAX_MS, stopOnHide: true, onState: s => { if (s === 'limit') sys(T('voice.limit')); if (s === 'hidden') sys(T('voice.hidden')); } });
   st.rec = rec; st.listening = true;
   paintBtn();
   rec.done.then(async got => {

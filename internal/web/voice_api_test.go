@@ -295,7 +295,8 @@ func TestVoiceWrongAnswersAreErrors(t *testing.T) {
 	// Una transcripció sense el camp text, o que no és JSON (l'HTML d'un intermediari).
 	for _, body := range []string{`{"ok":true}`, `<html>502</html>`} {
 		up.body = body
-		if rec := voiceCall(s.handleVoiceTranscribe, http.MethodPost, "audio/wav", wav); rec.Code != http.StatusBadGateway {
+		rec := voiceCall(s.handleVoiceTranscribe, http.MethodPost, "audio/wav", wav)
+		if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "no text in the answer") {
 			t.Fatalf("answer %q: %d %s", body, rec.Code, rec.Body.String())
 		}
 	}
@@ -314,6 +315,7 @@ func TestVoiceModelServerDown(t *testing.T) {
 	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "qwen3-asr-0.6b (halogen)") {
 		t.Errorf("model server down: %d %s", rec.Code, rec.Body.String())
 	}
+	noUpstreamAddress(t, up.URL, rec.Body.String())
 	if len(up.calls) != 0 {
 		t.Errorf("calls after close: %d", len(up.calls))
 	}
@@ -392,6 +394,19 @@ func TestWavSeconds(t *testing.T) {
 	for name, bad := range map[string][]byte{"empty": nil, "text": []byte("RIFFxxxxWAVE"), "ogg": []byte("OggS\x00\x02 some opus"), "compressed": mp3ish, "truncated": wav[:30]} {
 		if _, err := wavSeconds(bad); err == nil {
 			t.Errorf("%s accepted as WAV", name)
+		}
+	}
+}
+
+// noUpstreamAddress: el que es respon al navegador no diu on és el servidor de
+// models (ni l'URL, ni l'amfitrió, ni el port).
+func noUpstreamAddress(t *testing.T, upstream, body string) {
+	t.Helper()
+	host := strings.TrimPrefix(upstream, "http://")
+	_, port, _ := strings.Cut(host, ":")
+	for _, part := range []string{"http://", host, port, "dial", "/v1/"} {
+		if part != "" && strings.Contains(body, part) {
+			t.Errorf("the answer %q gives away %q", strings.TrimSpace(body), part)
 		}
 	}
 }

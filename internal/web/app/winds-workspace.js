@@ -459,8 +459,11 @@
   r.onerror=()=>{};r.onend=()=>{if(voice.rec===r)voice.rec=null;onDone(fin.trim());};voice.rec=r;try{r.start();}catch{onDone('');}}
  // El mateix amb el model del servidor: es grava fins que calles, es converteix a WAV i es transcriu.
  function listenServer(onDone,onState){try{voice.rec?.abort();}catch{}
-  const r=V().record({auto:true,onState:s=>{if(voice.rec===h)onState?.(s);}}),h={stop:()=>r.stop(),abort:()=>r.cancel()};voice.rec=h;
-  r.done.then(got=>got.wav?V().transcribe(got.wav):'').then(text=>{if(voice.rec===h)voice.rec=null;onDone(text);},error=>{if(voice.rec===h)voice.rec=null;voiceFailed(error);onDone('',error);});}
+  const r=V().hear({auto:true,onState:s=>{if(voice.rec===h)onState?.(s);}}),h={stop:()=>r.stop(),abort:()=>r.abort()};voice.rec=h;
+  // Una escolta aturada (o substituïda per una altra) ja no és d'aquesta conversa: hear() en talla la
+  // transcripció, i si encara en torna res no s'escriu ni s'envia.
+  const mine=()=>{const yes=voice.rec===h;if(yes)voice.rec=null;return yes;},stopped=()=>onDone('',new Error('stopped'));
+  r.done.then(got=>{if(!mine()||got.stopped){stopped();return;}onDone(got.text);},error=>{if(!mine()){stopped();return;}voiceFailed(error);onDone('',error);});}
  // Una fallada de la veu (micròfon, o el model del servidor) atura la conversa i es diu tal com és.
  function voiceFailed(error){const why=V()?.micReason(error)||'';stopVoice();
   fail(new Error(why==='denied'?t('el navegador no deixa fer servir el micròfon.','the browser does not allow using the microphone.'):why==='nomic'?t('no s’ha trobat cap micròfon.','no microphone was found.'):why==='unsupported'?t('aquest navegador no pot gravar el micròfon aquí (cal HTTPS o localhost).','this browser cannot record the microphone here (it needs HTTPS or localhost).'):(error?.message||String(error))));}

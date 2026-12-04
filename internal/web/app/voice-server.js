@@ -58,8 +58,10 @@
   }
 
   // Grava el micròfon. Amb auto, s'atura sola quan s'ha acabat de parlar (o si
-  // no se sent res); sense, fins que es crida stop() o s'arriba al límit del
-  // servidor. done → {wav: Blob|null, seconds, heard, cancelled}.
+  // no se sent res); sense, fins que es crida stop() o s'arriba al límit: el
+  // del servidor o maxMs, el que sigui més curt. Amb stopOnHide també s'atura
+  // quan la pestanya s'amaga: un micròfon obert que ningú veu no s'hi queda.
+  // done → {wav: Blob|null, seconds, heard, cancelled}.
   function record(opts) {
     const o = opts || {};
     const parts = [];
@@ -67,8 +69,10 @@
     let finish, reject;
     const done = new Promise((res, rej) => { finish = res; reject = rej; });
     const say = s => { try { if (o.onState) o.onState(s); } catch (e) {} };
+    const hide = () => { if (document.hidden && !stopped) { say('hidden'); stop(); } };
     const cleanup = () => {
       clearInterval(timer);
+      if (o.stopOnHide) document.removeEventListener('visibilitychange', hide);
       try { if (source) source.disconnect(); } catch (e) {}
       try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) {}
     };
@@ -104,7 +108,8 @@
       source.connect(analyser);
       const frame = new Float32Array(analyser.fftSize);
       const gate = o.auto ? core.gate(o.gate) : null;
-      const limit = core.maxSeconds(caps) * 1000, t0 = performance.now();
+      const limit = Math.min(core.maxSeconds(caps) * 1000, o.maxMs > 0 ? o.maxMs : Infinity), t0 = performance.now();
+      if (o.stopOnHide) document.addEventListener('visibilitychange', hide);
       rec.start(1000);
       say('recording');
       timer = setInterval(() => {
@@ -128,10 +133,22 @@
     return new Error(text || ('HTTP ' + r.status));
   }
 
-  async function transcribe(wav) {
-    const r = await api('/api/voice/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav });
+  async function transcribe(wav, opts) {
+    const r = await api('/api/voice/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav, signal: opts && opts.signal });
     if (!r.ok) throw await failure(r);
     return String((await r.json()).text || '').trim();
+  }
+
+  // Grava una frase i la transcriu. abort() ho deixa córrer del tot: talla la
+  // gravació i la petició de transcripció, i el que encara pugui arribar no es
+  // lliura. done → {text, stopped}; stopped vol dir que s'ha avortat.
+  function hear(opts) {
+    const rec = record(opts), ac = new AbortController();
+    const gone = { text: '', stopped: true };
+    const done = rec.done
+      .then(got => (got.wav && !ac.signal.aborted ? transcribe(got.wav, { signal: ac.signal }) : ''))
+      .then(text => (ac.signal.aborted ? gone : { text, stopped: false }), e => { if (ac.signal.aborted) return gone; throw e; });
+    return { stop: rec.stop, abort() { ac.abort(); rec.cancel(); }, done };
   }
 
   // Trossos curts: la veu comença quan el primer és fet, i el següent es
@@ -201,7 +218,7 @@
     listenEngine: () => core.listenEngine(caps, !!Rec(), listenChoice()),
     listenChoice,
     setListenChoice(v) { set(KEY_LISTEN, v === 'browser' ? 'browser' : 'server'); document.dispatchEvent(new CustomEvent('gregal:voice-caps')); },
-    record, transcribe, micReason,
+    record, transcribe, hear, micReason,
     speakEngine: () => core.speakEngine(caps, !!root.speechSynthesis),
     voiceName,
     setVoiceName(v) { set(KEY_VOICE, String(v || '')); },

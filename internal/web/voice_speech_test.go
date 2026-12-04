@@ -178,7 +178,8 @@ func TestVoiceSpeechErrorsAreShownAsTheyAre(t *testing.T) {
 	}
 	// Un 200 que no és WAV (un MP3, l'HTML d'un intermediari) no es fa passar per bo.
 	up.status, up.body = http.StatusOK, "ID3 not a wav"
-	if rec := voiceCall(s.handleVoiceSpeech, http.MethodPost, "application/json", []byte(`{"text":"Hola"}`)); rec.Code != http.StatusBadGateway {
+	rec = voiceCall(s.handleVoiceSpeech, http.MethodPost, "application/json", []byte(`{"text":"Hola"}`))
+	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "the audio is not WAV") {
 		t.Fatalf("non-WAV answer: %d %s", rec.Code, rec.Body.String())
 	}
 	if len(up.calls) != 2 {
@@ -186,9 +187,11 @@ func TestVoiceSpeechErrorsAreShownAsTheyAre(t *testing.T) {
 	}
 	// El servidor de models apagat: 502 i el nom de qui no respon.
 	up.Close()
-	if rec := voiceCall(s.handleVoiceSpeech, http.MethodPost, "application/json", []byte(`{"text":"Hola"}`)); rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "(halogen)") {
+	rec = voiceCall(s.handleVoiceSpeech, http.MethodPost, "application/json", []byte(`{"text":"Hola"}`))
+	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "(halogen)") {
 		t.Errorf("model server down: %d %s", rec.Code, rec.Body.String())
 	}
+	noUpstreamAddress(t, up.URL, rec.Body.String())
 }
 
 // La lectura demana la mateixa clau que la resta de /api.

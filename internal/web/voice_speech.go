@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -178,7 +177,7 @@ func speechWAV(ctx context.Context, p config.Provider, role config.Role, text, v
 		return nil, err
 	}
 	if _, err := wavSeconds(wav); err != nil {
-		return nil, errors.New("the speech model did not return WAV audio")
+		return nil, voiceAnswerError("the audio is not WAV")
 	}
 	return wav, nil
 }

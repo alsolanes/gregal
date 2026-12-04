@@ -171,8 +171,9 @@ shows it and does not switch to another service.
 - **Speech to text.** The browser records the microphone and Gregal's server
   sends a WAV (16 kHz, mono) as multipart, with `model` and `file`: at most 20
   minutes or 25 MiB. The text lands in the message field so you can correct
-  it before sending. `roles.transcribe.language` (a name or a two-letter
-  code) fixes the language; without it the model detects it.
+  it before sending; a dictation left open stops by itself after two minutes
+  or when the tab is hidden. `roles.transcribe.language` (a name or a
+  two-letter code) fixes the language; without it the model detects it.
 - **Text to speech.** Only in voice conversation, never on its own. Gregal
   sends `model`, `input`, `voice` and `response_format: wav`, and never
   `speed`. `roles.speech.voice` is the voice (`alloy`, say) and is required,
