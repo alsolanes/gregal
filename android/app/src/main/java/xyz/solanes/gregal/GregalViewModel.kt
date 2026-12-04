@@ -1762,6 +1762,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal fun dropAnswered(pending: List<String>) {
         if (_approve.value?.key?.let { it !in pending } == true) _approve.value = null
         if (_question.value?.key?.let { it !in pending } == true) _question.value = null
+        needsYouSettled()
+    }
+
+    /** Ja no hi ha cap aprovació ni pregunta per contestar: fora l'avís «et necessita». */
+    private fun needsYouSettled() {
         if (_approve.value == null && _question.value == null) GregalNotifications.needsYouDone(appContext)
     }
 
@@ -2826,17 +2831,19 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 GregalNotifications.needsYou(appContext, target = codiTarget())
             }
             // Contestada aquí o en un altre dispositiu: el diàleg i l'avís se'n van.
-            "approve_resolved" -> if (_approve.value?.key == f("key")) {
-                _approve.value = null
-                GregalNotifications.needsYouDone(appContext)
+            // L'avís, també si el diàleg ja no hi era (contestada aquí mateix) o si
+            // ha caducat; i es queda si encara hi ha una altra cosa per contestar.
+            "approve_resolved" -> {
+                if (_approve.value?.key == f("key")) _approve.value = null
+                needsYouSettled()
             }
-            "question_resolved" -> if (_question.value?.key == f("key")) {
-                _question.value = null
-                GregalNotifications.needsYouDone(appContext)
+            "question_resolved" -> {
+                if (_question.value?.key == f("key")) _question.value = null
+                needsYouSettled()
             }
             "done" -> noteConversation(f("conversation"))
-            "question_timeout" -> { _question.value = null; step(StepKind.Warn, appText("app.chat.questionTimeout")) }
-            "approve_timeout" -> { _approve.value = null; step(StepKind.Warn, appText("app.chat.approvalTimeoutDenied")) }
+            "question_timeout" -> { _question.value = null; needsYouSettled(); step(StepKind.Warn, appText("app.chat.questionTimeout")) }
+            "approve_timeout" -> { _approve.value = null; needsYouSettled(); step(StepKind.Warn, appText("app.chat.approvalTimeoutDenied")) }
             // Aturar és una acció teva, no un error: el «torn aturat per
             // l'usuari» del servidor sortia en vermell sota «Torn cancel·lat».
             "error" -> if (!stopRequested) showError(f("message").ifEmpty { text })
@@ -3169,7 +3176,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal fun codiTarget(): String = codiConversa.takeIf { it.isNotBlank() }?.let { "code:$it" }
         ?: _codeChat.value.takeIf { it.startsWith("code:") && !it.startsWith("code:new") }.orEmpty()
 
-    fun resumeSession(name: String, navigate: Boolean = true) {
+    /** [enterCode]: ve d'un avís tocat des dels Vents; passa a Codi un cop la conversa s'ha pogut obrir. */
+    fun resumeSession(name: String, navigate: Boolean = true, enterCode: Boolean = false) {
         if (_conn.value.local) prefsStore.localSession = name
         viewModelScope.launch {
             try {
@@ -3194,6 +3202,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     notify(appText("app.status.sessionHidden", serverMsgs))
                 }
                 refresh()
+                if (enterCode) enterCodeArea()
                 if (navigate) go(Screen.Chat)
             } catch (e: Exception) { notify(appText("app.status.sessionResume", e.message.orEmpty())) }
         }
@@ -7261,8 +7270,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun openCodeConversationFromNotification(name: String) {
         if (name.isBlank()) { openScreenFromNotification("chat"); return }
         if (!_connected.value) { _openCode.value = name; return }
-        enterCodeArea()
-        if (isCurrentCodeConversation(name)) go(Screen.Chat) else resumeSession(name)
+        // Una altra conversa es reprèn primer i el mode canvia quan ja hi és:
+        // si no es pot obrir (esborrada, sense xarxa) et quedes on eres, no en
+        // mode Codi sobre una pantalla dels Vents.
+        if (isCurrentCodeConversation(name)) { enterCodeArea(); go(Screen.Chat) } else resumeSession(name, enterCode = true)
     }
 
     /** La conversa de Codi que es veu ara és [name]? */
@@ -7274,6 +7285,13 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (_simpleVents.value) setSimpleVents(false)
         _ventsOpen.value = null
         _ventsPanel.value = null
+        _backStack.value = emptyList()
+        // go() apilaria la pantalla dels Vents que es deixa, i Enrere hi
+        // tornaria en mode Codi: el xat de Codi passa a ser l'arrel.
+        if (_screen.value.appArea() == AppArea.Vents) {
+            _screen.value = Screen.Chat
+            rememberAreaScreen(Screen.Chat)
+        }
     }
 
     fun openRunShown() { _openRun.value = null }
