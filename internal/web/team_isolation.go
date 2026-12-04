@@ -17,6 +17,7 @@ import (
 
 	"gregal/internal/agent"
 	"gregal/internal/team"
+	"gregal/internal/tools"
 )
 
 type crewFileState struct {
@@ -467,6 +468,8 @@ type crewToolBoundary struct {
 	workspace string
 	readOnly  bool
 	allowed   []string
+	// timeout: el de la crida a bash (execute el posa); zero, el de sempre.
+	timeout time.Duration
 }
 
 func (b crewToolBoundary) execute(ctx context.Context, name, args string) (string, []string, error) {
@@ -478,11 +481,15 @@ func (b crewToolBoundary) execute(ctx context.Context, name, args string) (strin
 			return "", nil, errors.New("background process management is unavailable in isolated crew seats")
 		}
 		var a struct {
-			Command string `json:"command"`
+			Command string          `json:"command"`
+			Timeout json.RawMessage `json:"timeout"`
 		}
 		if err := json.Unmarshal([]byte(args), &a); err != nil {
 			return "", nil, err
 		}
+		// El mateix termini que fora de la colla: l'eina ofereix timeout fins
+		// a 600 s, i aquí es tallava igualment als 2 minuts.
+		b.timeout = agent.BashTimeout(a.Timeout)
 		return b.shell(ctx, name, a.Command)
 	}
 	allowed := map[string]bool{"read": true, "grep": true, "glob": true, "read_image": true, "write": true, "edit": true, "patch": true}
@@ -572,6 +579,14 @@ func containsDotDotComponent(p string) bool {
 	return false
 }
 
+// shellTimeout és el termini de l'ordre: el de la crida o, sense, el de sempre.
+func (b crewToolBoundary) shellTimeout() time.Duration {
+	if b.timeout > 0 {
+		return b.timeout
+	}
+	return tools.DefaultTimeout
+}
+
 func (b crewToolBoundary) shell(ctx context.Context, name, command string) (string, []string, error) {
 	if command == "" {
 		return "", nil, errors.New("empty shell command")
@@ -581,7 +596,7 @@ func (b crewToolBoundary) shell(ctx context.Context, name, command string) (stri
 		if b.readOnly {
 			return "", nil, errors.New("read-only session denies the shell")
 		}
-		return b.shellInCopy(ctx, command)
+		return b.shellInCopy(ctx, command, b.shellTimeout())
 	}
 	bwrap, err := exec.LookPath("bwrap")
 	if err != nil {
@@ -633,7 +648,7 @@ func (b crewToolBoundary) shell(ctx context.Context, name, command string) (stri
 	if name == "bash_background" {
 		return "", nil, errors.New("confined background process management is unavailable in this crew seat")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, b.shellTimeout())
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bwrap, args...)
 	cmd.Dir = b.workspace
