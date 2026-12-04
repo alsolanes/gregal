@@ -310,7 +310,8 @@ class MainActivity : ComponentActivity() {
                     override fun openUri(uri: String) {
                         // Un fitxer que l'agent t'envia (send_file /f/, un APK d'una web
                         // publicada /share/) o un document de Gregal: es baixa i s'obre
-                        // o s'instal·la aquí. Abans anaven al navegador.
+                        // o s'instal·la aquí. Abans anaven al navegador. Només els
+                        // del servidor connectat: els d'una altra web hi continuen anant.
                         if (vm.isDeliveredFile(uri)) vm.downloadFile(uri) else webUris.openUri(uri)
                     }
                 }

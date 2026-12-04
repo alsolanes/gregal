@@ -54,6 +54,58 @@ class FileDeliveryTest {
         assertTrue(FileLinks.isApk("x", "application/vnd.android.package-archive"))
     }
 
+    @Test fun `nomes es baixen a l'app els fitxers del servidor connectat`() {
+        val key = "0123456789abcdef01234567"
+        val hosts = setOf("192.168.1.84", "gregal.example.com")
+        // Relatius, o amb una de les adreces del servidor (la de casa i la de fora).
+        assertEquals("/f/$key/app.apk", FileLinks.deliveredPath("/f/$key/app.apk", hosts))
+        assertEquals("/f/$key/app.apk", FileLinks.deliveredPath("http://192.168.1.84:8097/f/$key/app.apk", hosts))
+        assertEquals("/share/s1/build/app.apk", FileLinks.deliveredPath("https://GREGAL.example.com/share/s1/build/app.apk#x", hosts))
+        assertEquals("/api/winds/doc?name=a.pdf", FileLinks.deliveredPath("https://gregal.example.com/api/winds/doc?name=a.pdf", hosts))
+        assertEquals("/api/docs/d1/export?format=docx", FileLinks.deliveredPath("/api/docs/d1/export?format=docx", hosts))
+        // Una altra web amb la mateixa forma d'enllaç va al navegador: el seu APK no arriba a l'instal·lador.
+        assertNull(FileLinks.deliveredPath("https://evil.example/f/$key/app.apk", hosts))
+        assertNull(FileLinks.deliveredPath("https://evil.example/share/x/app.apk", hosts))
+        assertNull(FileLinks.deliveredPath("https://evil.example/api/winds/doc?name=a.pdf", hosts))
+        assertNull(FileLinks.deliveredPath("//evil.example/f/$key/app.apk", hosts))
+        assertNull(FileLinks.deliveredPath("https://gregal.example.com.evil.example/f/$key/app.apk", hosts))
+        assertNull(FileLinks.deliveredPath("https://gregal.example.com@evil.example/f/$key/app.apk", hosts))
+        // Del servidor, però una pàgina: no és un fitxer.
+        assertNull(FileLinks.deliveredPath("https://gregal.example.com/share/s1/index.html", hosts))
+        assertNull(FileLinks.deliveredPath("/p/abc/x.html", hosts))
+        assertNull(FileLinks.deliveredPath("mailto:a@b.c", hosts))
+    }
+
+    @Test fun `el model de vista no baixa enllacos d'altres webs`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = GregalViewModel(app).apply { attachPrefs(Prefs(app)) }
+        assertTrue(vm.isDeliveredFile("/f/0123456789abcdef01234567/app.apk"))
+        assertFalse(vm.isDeliveredFile("https://evil.example/f/0123456789abcdef01234567/app.apk"))
+        assertFalse(vm.isDeliveredFile("https://evil.example/share/x/app.apk"))
+        assertFalse(vm.isDeliveredFile("https://example.com/page"))
+    }
+
+    @Test fun `un segon toc mentre es baixa no comenca una altra baixada`() {
+        val url = "$base/f/0123456789abcdef01234567/app.apk"
+        assertTrue(FileDelivery.begin(url))
+        assertFalse(FileDelivery.begin(url))
+        assertTrue(FileDelivery.begin("$base/f/0123456789abcdef01234567/altre.pdf"))
+        FileDelivery.end(url)
+        assertTrue(FileDelivery.begin(url))
+        FileDelivery.end(url)
+        FileDelivery.end("$base/f/0123456789abcdef01234567/altre.pdf")
+    }
+
+    @Test fun `el fitxer baixat en segon pla s'obre en tornar, l'APK sense permis espera`() {
+        val d = Delivered(java.io.File("app.apk"), "app.apk", "application/vnd.android.package-archive")
+        // Baixat en segon pla: en tornar s'obre (i, si falta el permís, es demana llavors).
+        assertTrue(FileDelivery.opensOnReturn(PendingOpen(d, asked = false), canInstall = false))
+        assertTrue(FileDelivery.opensOnReturn(PendingOpen(d, asked = false), canInstall = true))
+        // Ja s'han obert els ajustos: fins que no hi ha el permís no es torna a provar.
+        assertFalse(FileDelivery.opensOnReturn(PendingOpen(d, asked = true), canInstall = false))
+        assertTrue(FileDelivery.opensOnReturn(PendingOpen(d, asked = true), canInstall = true))
+    }
+
     /** Un servidor d'una sola resposta: desa la capçalera Authorization que rep. */
     private fun serve(status: Int, body: ByteArray, headers: Map<String, String>, seenAuth: MutableList<String?>): ServerSocket {
         val socket = ServerSocket(0)

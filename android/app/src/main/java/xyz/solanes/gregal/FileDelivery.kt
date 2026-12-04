@@ -43,6 +43,22 @@ object FileLinks {
         return name.isNotEmpty() && ext !in PAGE_EXT
     }
 
+    /**
+     * El camí (amb la consulta) d'un fitxer que es baixa a l'app: un enllaç
+     * relatiu o amb un dels [hosts] del servidor connectat. Null si és d'una
+     * altra web (va al navegador: un APK d'una pàgina qualsevol no ha d'arribar
+     * a l'instal·lador) o si no és un fitxer. Pura.
+     */
+    fun deliveredPath(url: String, hosts: Set<String>): String? {
+        val path = if (url.startsWith("/") && !url.startsWith("//")) url.substringBefore('#') else {
+            val u = try { URI(url) } catch (_: Exception) { return null }
+            if (u.scheme?.lowercase() !in setOf("http", "https")) return null
+            if (u.host?.lowercase() !in hosts) return null
+            (u.rawPath ?: "") + (u.rawQuery?.let { "?$it" } ?: "")
+        }
+        return path.takeIf { isServerDocLink(it) || isFileDownload(it) }
+    }
+
     /** Un document de Gregal (relatiu o amb l'adreça del servidor connectat). Pura. */
     fun serverDocPath(url: String, base: String): String? {
         val b = base.trimEnd('/')
@@ -103,7 +119,30 @@ object FileLinks {
 /** Un fitxer baixat a la memòria cau, a punt d'obrir o instal·lar. */
 data class Delivered(val file: File, val name: String, val mime: String)
 
+/**
+ * Un fitxer baixat que encara no s'ha obert: la baixada ha acabat amb l'app en
+ * segon pla (Android no deixa obrir res des d'allà) o és un APK que espera el
+ * permís d'instal·lar ([asked]: ja se n'han obert els ajustos). [saved]: ja
+ * n'hi ha una còpia a Descàrregues.
+ */
+data class PendingOpen(val file: Delivered, val asked: Boolean, val saved: Boolean = false)
+
 object FileDelivery {
+    private val inFlight = HashSet<String>()
+
+    /** Comença la baixada de [url]; false si ja n'hi ha una en curs (un doble
+     *  toc escriuria dues vegades el mateix fitxer i esborraria el que ja té
+     *  l'instal·lador). Qui rep true ha de cridar [end]. */
+    fun begin(url: String): Boolean = synchronized(inFlight) { inFlight.add(url) }
+
+    fun end(url: String) { synchronized(inFlight) { inFlight.remove(url) } }
+
+    /**
+     * En tornar a l'app, s'obre ara el fitxer que esperava? El que s'ha baixat
+     * en segon pla, sempre; l'APK al qual ja s'ha demanat el permís, només
+     * quan el permís hi és (si no, els ajustos s'obririen a cada retorn). Pura.
+     */
+    fun opensOnReturn(p: PendingOpen, canInstall: Boolean): Boolean = !p.asked || canInstall
     /** Carpeta de la memòria cau (la comparteix el FileProvider: cache-path "."). */
     fun dir(ctx: Context): File = File(ctx.cacheDir, "rebuts").apply { mkdirs() }
 

@@ -2424,30 +2424,31 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun downloadServerDoc(url: String, label: String = "") = downloadFile(url, label)
 
     /** L'enllaç és un fitxer per baixar aquí (send_file, un fitxer publicat, un document), no una web. */
-    fun isDeliveredFile(url: String): Boolean =
-        isServerDocLink(url) || FileLinks.isFileDownload(url) ||
-            FileLinks.serverDocPath(url, try { _conn.value.api().base } catch (_: Exception) { "" }) != null
+    fun isDeliveredFile(url: String): Boolean = serverFileLink(url) != null
 
-    /** L'APK que espera el permís «instal·lar apps desconegudes». */
-    private var pendingInstall: Delivered? = null
+    /** El fitxer baixat que encara no s'ha pogut obrir (vegeu PendingOpen). */
+    private var pendingOpen: PendingOpen? = null
 
     /**
-     * Un fitxer que l'agent t'ha enviat: es baixa en streaming a la memòria cau
-     * (amb la clau només si és del servidor connectat) i, si és un APK, s'obre
+     * Un fitxer que l'agent t'ha enviat: es baixa en streaming a la memòria cau,
+     * sempre del servidor connectat i amb la seva clau, i, si és un APK, s'obre
      * l'instal·lador; si no, es desa a Descàrregues i s'obre amb el visor.
      */
     fun downloadFile(url: String, label: String = "") {
         val api = _conn.value.api()
         val base = api.base
-        val docPath = FileLinks.serverDocPath(url, base)
-        val abs = when {
-            docPath != null -> base.trimEnd('/') + docPath
-            else -> WebPreviewLogic.serverLink(url, base)
-        }
+        // L'enllaç pot dur una altra adreça del mateix servidor (la de casa,
+        // tocat des de fora): sempre es demana a la base connectada. El d'una
+        // altra web no es baixa aquí.
+        val path = serverFileLink(url)
+        if (path == null) { notify(appText("app.files.downloadFailed", url)); return }
+        val abs = base.trimEnd('/') + path
         val token = if (FileLinks.sameServer(abs, base)) api.token else ""
-        val fallback = label.ifBlank { if (docPath != null) serverDocName(docPath, "document") else "fitxer" }
+        val fallback = label.ifBlank { if (isServerDocLink(path)) serverDocName(path, "document") else "fitxer" }
         val shown = FileLinks.fileName(abs, null, fallback)
         val ctx = appContext
+        // Un segon toc mentre es baixa no en comença una altra.
+        if (!FileDelivery.begin(abs)) return
         notify(appText("app.composer.docDownloading", shown))
         viewModelScope.launch {
             val msg = try {
@@ -2456,41 +2457,54 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                         if (pct in 1..99 && pct % 10 == 0) notify(appText("app.files.progress", shown, pct))
                     }
                 }
-                if (FileLinks.isApk(d.name, d.mime)) {
-                    if (FileDelivery.open(ctx, d)) appText("app.files.installing", d.name)
-                    else { pendingInstall = d; appText("app.files.allowInstall", d.name) }
-                } else {
-                    val saved = withContext(Dispatchers.IO) { FileDelivery.copyToDownloads(ctx, d) }
-                    FileDelivery.open(ctx, d)
-                    if (saved) appText("app.off.downloadSaved", d.name) else appText("app.files.opened", d.name)
+                val saved = !FileLinks.isApk(d.name, d.mime) && withContext(Dispatchers.IO) { FileDelivery.copyToDownloads(ctx, d) }
+                if (AppVisibility.foreground) openDelivered(ctx, d, saved) else {
+                    // En segon pla Android no deixa obrir l'instal·lador ni el
+                    // visor: s'obre en tornar a l'app (resumePendingInstall).
+                    pendingOpen = PendingOpen(d, asked = false, saved = saved)
+                    appText("app.files.onReturn", d.name)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 appText("app.files.downloadFailed", e.message.orEmpty())
+            } finally {
+                FileDelivery.end(abs)
             }
             notify(msg)
         }
     }
 
-    /** Un enllaç /f/ del servidor connectat (l'APK que t'ha enviat un vent): el
-     *  camí relatiu, o null si és d'una altra web. */
+    /** Obre el fitxer baixat (un APK, amb l'instal·lador) i torna l'avís que toca. */
+    private fun openDelivered(ctx: android.content.Context, d: Delivered, saved: Boolean): String = when {
+        !FileLinks.isApk(d.name, d.mime) -> {
+            FileDelivery.open(ctx, d)
+            if (saved) appText("app.off.downloadSaved", d.name) else appText("app.files.opened", d.name)
+        }
+        FileDelivery.open(ctx, d) -> appText("app.files.installing", d.name)
+        else -> { pendingOpen = PendingOpen(d, asked = true); appText("app.files.allowInstall", d.name) }
+    }
+
+    /** Un fitxer del servidor connectat (send_file, un fitxer publicat, un
+     *  document): el camí relatiu, o null si és d'una altra web o no és un fitxer. */
     fun serverFileLink(url: String): String? {
         val c = _conn.value
         val hosts = buildSet {
-            if (c.host.isNotBlank()) add(c.host.trim().lowercase())
+            if (c.host.isNotBlank()) { add(c.host.trim().lowercase()); add(ServerPick.lanIpOf(c.host).lowercase()) }
+            if (ServerNet.lanIp.isNotBlank()) add(ServerNet.lanIp.lowercase())
             if (ServerNet.exteriorHost.isNotBlank()) add(ServerNet.exteriorHost.lowercase())
             runCatching { java.net.URI(c.api().base).host }.getOrNull()?.let { add(it.lowercase()) }
         }
-        return serverFilePath(url, hosts)
+        return FileLinks.deliveredPath(url, hosts)
     }
 
-    /** Tornes dels ajustos amb el permís d'instal·lar: l'APK que esperava s'instal·la ara. */
+    /** Tornes a l'app: el fitxer que s'ha acabat de baixar en segon pla s'obre
+     *  ara, i l'APK que esperava el permís d'instal·lar s'instal·la. */
     fun resumePendingInstall(ctx: android.content.Context) {
-        val d = pendingInstall ?: return
-        if (!potInstalar(ctx)) return
-        pendingInstall = null
-        if (d.file.exists()) installaApk(ctx, d.file)
+        val p = pendingOpen ?: return
+        if (!FileDelivery.opensOnReturn(p, potInstalar(ctx))) return
+        pendingOpen = null
+        if (p.file.file.exists()) notify(openDelivered(ctx, p.file, p.saved))
     }
 
     // --- proveïdors: claus api ---
