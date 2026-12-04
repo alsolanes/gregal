@@ -832,6 +832,8 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 			res  exploracio
 			err  error
 			at   time.Time
+			// passed: la veu ha dit «-»; no és una fallada.
+			passed bool
 		}
 		results := make([]veuRes, len(speakers))
 		var wg sync.WaitGroup
@@ -843,6 +845,11 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				tVeu := time.Now()
 				system, brief := rotllanaChatBrief(s, rot, sp, conversation, msg)
 				brief += windDocsBrief + "\n\nNow only YOU, " + sp.Name + ", speak, from your own specialty. The other members answer the same message in parallel and the lead will merge the answers, so give your own concrete view: the facts, the proposal or the risk you see, with sources. Do not ask the user questions and do not speak for the others."
+				if si > 0 {
+					// Qui porta el fil respon sempre; la resta pot passar. Abans
+					// tothom cridat havia de dir alguna cosa, hi toqués o no.
+					brief += " If the message is outside your specialty, or you have nothing of your own to add, reply with exactly - and nothing else."
+				}
 				ctx, cancel := context.WithTimeout(turnCtx, rotllanaTurnTimeout)
 				defer cancel()
 				ctx = s.readOnlyWindCtx(s.interactiveWindCtx(s.withWindSteerKey(withLinkBase(ctx, r), "rotllana", rot.ID)))
@@ -868,8 +875,10 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				}
 				vl.finish(err, tornAturat(err), res.parcial, &res.temps)
 				out := ""
+				passed := false
 				if err == nil && !(res.parcial && esRespostaMecanica(res.text)) {
 					out = rotllanaOwnReply(stripQuoteTrim(res.text), members, sp)
+					passed = out == "" && si > 0
 				} else if err == nil || !tornAturat(err) {
 					// Com al camí d'una en una: si la cerca falla, la veu respon sense
 					// eines, amb un termini propi (la conversa ja hi és).
@@ -878,7 +887,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 						cfg, client := s.cfg, s.client
 						s.mu.Unlock()
 						msgs := []llm.Message{{Role: "system", Content: system}}
-						msgs = append(msgs, conversation...)
+						msgs = append(msgs, rotllanaLabelled(conversation, sp)...)
 						if len(msgs) > 41 {
 							msgs = append(msgs[:1], msgs[len(msgs)-40:]...)
 						}
@@ -892,9 +901,13 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 						}
 					}
 				}
-				results[si] = veuRes{text: out, res: res, err: err, at: tVeu}
+				results[si] = veuRes{text: out, res: res, err: err, at: tVeu, passed: passed}
 				amu.Lock()
-				if out != "" {
+				if passed {
+					// «done» i no un estat nou: les apps mostren qualsevol altre
+					// estat com a fallada (web) o com a «treballant» (Android).
+					agents[si].State, agents[si].DescCa, agents[si].DescEn = "done", "no hi té res a afegir", "nothing to add"
+				} else if out != "" {
 					agents[si].State = "done"
 				} else {
 					agents[si].State = "failed"
@@ -910,6 +923,9 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				lastErr = r0.err
 				continue
 			}
+			if r0.passed {
+				continue
+			}
 			if r0.text == "" {
 				if r0.err != nil {
 					lastErr = r0.err
@@ -923,6 +939,9 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 			voiceID := newMessageID()
 			conversation = append(conversation, llm.Message{Role: "assistant", Content: reply, SpeakerID: sp.ID, SpeakerName: sp.Name, Ts: time.Now().Unix(), ID: voiceID, Kind: "debate"})
 			veus = append(veus, veu{sp, reply, voiceID, false})
+			if strings.Contains(reply, "@") {
+				s.mentionCalls(sp.Name, reply, "rotllana:"+rot.ID, "rot:"+voiceID, "chat")
+			}
 			tempsVeus = append(tempsVeus, fmt.Sprintf("%s %.1fs (%s)", sp.Name, time.Since(r0.at).Seconds(), r0.res.temps))
 		}
 		conversation = append(conversation, windSteerTaken(rotSteerKey)...)
@@ -1017,9 +1036,9 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 			p, role := s.windRoleRef()
 			s.mu.Unlock()
 			if stream {
-				res, err = s.runReadOnlyLoopForRoleStream(ctx, "", 6, p, role, emitTokens, conversation)
+				res, err = s.runReadOnlyLoopForRoleStream(ctx, "", 6, p, role, emitTokens, rotllanaLabelled(conversation, sp))
 			} else {
-				res, err = s.runReadOnlyLoopForRole(ctx, "", 6, p, role, conversation)
+				res, err = s.runReadOnlyLoopForRole(ctx, "", 6, p, role, rotllanaLabelled(conversation, sp))
 			}
 		} else {
 			ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(sp.ID))
@@ -1063,7 +1082,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 			cfg, client := s.cfg, s.client
 			s.mu.Unlock()
 			msgs := []llm.Message{{Role: "system", Content: system}}
-			msgs = append(msgs, conversation...)
+			msgs = append(msgs, rotllanaLabelled(conversation, sp)...)
 			if len(msgs) > 41 {
 				msgs = append(msgs[:1], msgs[len(msgs)-40:]...)
 			}
@@ -1090,6 +1109,9 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		voiceID := newMessageID()
 		conversation = append(conversation, llm.Message{Role: "assistant", Content: reply, SpeakerID: sp.ID, SpeakerName: sp.Name, Ts: time.Now().Unix(), ID: voiceID})
 		veus = append(veus, veu{sp, reply, voiceID, writes})
+		if strings.Contains(reply, "@") {
+			s.mentionCalls(sp.Name, reply, "rotllana:"+rot.ID, "rot:"+voiceID, "chat")
+		}
 		// Cada veu acabada es desa de seguida (amb el missatge de l'usuari, la
 		// primera vegada): si una veu posterior falla, aquesta no es perd.
 		if err := saveRotllanaHistory(s, rot.ID, conversation); err != nil {

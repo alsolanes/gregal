@@ -429,6 +429,87 @@ type crewJob struct {
 	// l'estat no es perd i el mòbil pot dir «interrompuda» en lloc de
 	// quedar-se sense saber res.
 	path string
+	// agents: qui fa què a la volta en curs (només en memòria). El fil el
+	// rep com l'event «tempesta», que les apps ja saben pintar: abans només
+	// es veia una línia de pla per volta i l'estat de la colla sencera.
+	agents    []tempestaAgent
+	agentsVer int
+}
+
+// crewFlowAgents diu qui treballa en una volta: una fila per seient, amb els
+// fitxers que té assignats.
+func crewFlowAgents(flow team.FlowSpec, ca bool) []tempestaAgent {
+	var out []tempestaAgent
+	for _, n := range flow.Nodes {
+		a := tempestaAgent{Index: len(out), Angle: n.ID, Label: n.Label, Ca: n.Label, En: n.Label, State: "waiting"}
+		switch n.Role {
+		case "builder":
+			files := strings.Join(n.Files, ", ")
+			a.DescCa, a.DescEn = oneLine(files, 160), oneLine(files, 160)
+		case "reviewer":
+			a.DescCa, a.DescEn = "revisa la feina", "reviews the work"
+		default:
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+// setAgents comença una volta: tothom espera fins que el motor diu que treballa.
+func (j *crewJob) setAgents(agents []tempestaAgent) {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.agents = append([]tempestaAgent(nil), agents...)
+	j.agentsVer++
+}
+
+// agentState canvia l'estat d'un seient (working | done | failed).
+func (j *crewJob) agentState(node, state string) {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	for i := range j.agents {
+		if j.agents[i].Angle == node && j.agents[i].State != state {
+			j.agents[i].State = state
+			j.agentsVer++
+		}
+	}
+}
+
+// settleAgents tanca la volta: qui encara constava treballant no ha acabat.
+func (j *crewJob) settleAgents() {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	for i := range j.agents {
+		if j.agents[i].State == "working" {
+			j.agents[i].State = "failed"
+			j.agentsVer++
+		}
+	}
+}
+
+// agentsShown torna els seients que ja han començat i la versió de la llista.
+// Qui encara espera (el revisor mentre es construeix) no surt: les apps
+// pintarien «waiting» com una fallada.
+func (j *crewJob) agentsShown() ([]tempestaAgent, int) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	var out []tempestaAgent
+	for _, a := range j.agents {
+		if a.State != "waiting" {
+			out = append(out, a)
+		}
+	}
+	return out, j.agentsVer
 }
 
 func (j *crewJob) set(step string) (retErr error) {
@@ -849,6 +930,12 @@ var crewWork = func(s *Server, ctx context.Context, rot Rotllana, task string, f
 	}
 	ctx2, cancel := context.WithTimeout(runCtx, teamRunTimeout)
 	defer cancel()
+	var job *crewJob
+	if v, ok := crewJobs.Load(crewRegistryKey(s, rot.ID)); ok {
+		job = v.(*crewJob)
+	}
+	job.setAgents(crewFlowAgents(flow, ca))
+	defer job.settleAgents()
 	lang := "en"
 	if ca {
 		lang = "ca"
@@ -884,6 +971,14 @@ var crewWork = func(s *Server, ctx context.Context, rot Rotllana, task string, f
 		e, ok := value.(team.Event)
 		if !ok {
 			return
+		}
+		switch e.Type {
+		case "working":
+			job.agentState(e.Agent, "working")
+		case "completed":
+			job.agentState(e.Agent, "done")
+		case "failed":
+			job.agentState(e.Agent, "failed")
 		}
 		if e.Type == "failed" || e.Type == "cancelled" {
 			failure = e.Type
@@ -1006,7 +1101,9 @@ func (s *Server) runCrewContext(ctx context.Context, rot Rotllana, task string, 
 // feedback, or a verdict written in prose instead of the JSON object.
 func crewRejected(answer string) bool {
 	lower := strings.ToLower(answer)
-	for _, mark := range []string{"outstanding review feedback", `"approved": false`, `"approved":false`, "rebutjat", "rejected", "no aprovat", "not approved"} {
+	// Només les marques del motor i del veredicte JSON: abans un «rejected» o
+	// «not approved» en qualsevol frase del lliurable comptava com a rebuig.
+	for _, mark := range []string{"outstanding review feedback:", `"approved": false`, `"approved":false`} {
 		if strings.Contains(lower, mark) {
 			return true
 		}

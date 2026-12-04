@@ -94,6 +94,50 @@ with node IDs as agents.
 The browser's local demo uses scripted events, including simulated tools and
 delegated characters. It makes no model or web-search requests.
 
+### Calls, budget and the branch team
+
+Calls ("the team needs you") are one server registry shared by every client.
+`GET /api/v2/calls?state=open|answered|dismissed|all&to=<person>` lists them
+(`open` by default); `POST /api/v2/calls` raises
+`{from,to,kind,why,options?:[{label,tradeoff?}],link?,source?,ref?,urgent?}`
+(kinds `decision|review|question|mention`; an open call with the same
+`ref` and `to` is reused). `POST /api/v2/calls/answer` takes
+`{id,answer,reason?,dismiss?}`: a decision needs a `reason` (400 without),
+and a closed call answers 409. `POST /api/v2/calls/scan` raises a mention
+call for each `@person` in a code comment of the workspace (`team.people`
+or a user's `github`). New calls also go to the inbox and push.
+
+`GET /api/v2/team/stop` returns `{stopped,why,spent_today_usd,budget}`;
+`POST {on,why}` stops or resumes all team work. `team.budget`
+(`daily_usd`, `per_role_usd`, `per_goal_usd`) stops work when reached.
+
+The branch team (`internal/equip`, also `gregal equip` in the CLI) works a
+goal in the session's git repository. `POST /api/v2/equip/start`
+`{goal,rounds?}` answers 202 and works in the background: a contract
+(criteria, checks, one lot per role with its zone), one branch and worktree
+per lot (`gregal/eq-<id>-<role>`) integrated into `gregal/eq-<id>`. It
+never touches the current branch. `GET /api/v2/equip/status` lists
+`{goals,running}`; `?id=` returns `{goal,running}` with the persisted state
+(`status`: `planning|working|waiting|done|failed|stopped`, `contract`,
+`lots`, `checks`, `met`, `log`). `POST /api/v2/equip/resume {id}` continues
+a goal (409 if it is running or done); `POST /api/v2/equip/stop {id}`
+cancels a running one. A lot that needs a person raises a call and waits;
+the others continue.
+
+`POST /api/v2/equip/maintain` starts one maintenance pass (`{started}` is
+false if one is running); `GET` returns the pass state. A pass resumes
+waiting goals, then, if fewer than `team.maintenance.max_open_prs` team PRs
+are open, works one open issue labelled `team.maintenance.label` (default
+`gregal`) into a draft PR and raises a review call. It only pushes
+`gregal/eq-*` branches and never merges. With `propose: true` each role
+may open one unlabelled proposal issue a week. Passes also run every
+`interval_minutes` (0 = never on their own) and when
+`POST /api/v2/github/webhook` receives a signed `issues` `labeled` event
+with that label. The webhook needs no Gregal token but requires
+`X-Hub-Signature-256` with `team.maintenance.webhook_secret` (404 when no
+secret is set, 401 on a bad signature); `@person` mentions in issue
+comments and PR reviews become calls.
+
 ## User-defined subagents
 
 Markdown files with YAML front matter in `.gregal/agents/*.md` (project) and
@@ -130,6 +174,44 @@ uses the last N user requests of the transcript, and `conversation` names a
 saved conversation to summarize instead. Response
 `{summary,empty,source,count,model?}` (`source` = `events`, `turns` or
 `conversation`; `empty:true` when there is nothing to summarize).
+
+## Ownership
+
+Helps the user stay the owner of the session workspace (`cwd`): explanations
+anchored to the diff, spaced defence questions and a theory map. Model calls
+use the session's model (as `/api/recap`); 400 without a model, 502 when the
+model call fails or returns unreadable output. Design decisions are taken
+before the code with the agent tool `decide` (a selectable question in the
+turn; the answer and its one-line reason become an ADR in
+`.gregal/decisions/NNNN-slug.md`; with nobody to answer, a `decision` call is
+raised and the ADR is marked provisional).
+
+`POST /api/v2/ownership/explain` `{base?}` (body optional) explains the diff
+against the git ref `base`, or the uncommitted changes against `HEAD` by
+default. Response `{notes:[{file,line,why,concept}],empty,base}`: one short
+"why" per meaningful hunk, at most 20; notes for files outside the diff are
+dropped. 400 for an unsafe ref or when git fails.
+
+`GET /api/v2/ownership/questions` `?due=1` → `{questions:[{id,text,kind,file,adr,module,box,due,created,right,wrong,last_right,last_at,last_answer,last_feedback}]}`
+(`kind` = `why`, `break` or `predict`; the expected answer is never listed).
+`due=1` returns only the questions due now, most overdue first.
+`POST /api/v2/ownership/questions` `{base?}` generates 3-5 new questions from the
+same diff and the recorded decisions, stores them in
+`.gregal/ownership/questions.json` (box 1, due now; duplicates skipped) and
+returns them.
+
+`POST /api/v2/ownership/answer` `{id, answer}` grades the answer with the model
+against the cited file or ADR and reschedules it (Leitner boxes of 1, 3, 7,
+16 and 35 days: right → next box, wrong → box 1). Response
+`{correct,feedback,expected,box,due}`; 404 for an unknown id.
+
+`GET /api/v2/ownership/map` → `{map:{root,git,user,note?,modules:[{name,adrs,files,sampled,lines,user_lines,agent_lines,other_lines,uncommitted_lines,user_share,agent_share,questions,due_questions,last_defended?}]},decisions:[{num,path,title,chosen,reason,by,date,files,provisional,pending_call?}]}`.
+A module is a top-level directory (`.` for root files). Lines come from
+`git blame` on up to 25 files per module: commits with a `Co-Authored-By`
+trailer naming Claude or Gregal count as the agent's, commits by the git
+`user.email` as the user's. Without git, `git:false` and only decisions and
+questions are filled. Before answering, provisional ADRs whose call has been
+answered are updated with the person's choice and reason.
 
 ## Project memory hygiene
 

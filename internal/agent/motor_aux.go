@@ -34,7 +34,7 @@ const PreguntaSenseUI = "QUESTION NOT DELIVERED: this is a non-interactive run a
 func IndexPregunta(calls []llm.ToolCall) int {
 	for i, c := range calls {
 		switch c.Function.Name {
-		case "question", "ask_question", "ask", "AskUserQuestion":
+		case "question", "ask_question", "ask", "AskUserQuestion", "decide":
 			return i
 		}
 	}

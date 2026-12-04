@@ -588,6 +588,21 @@ func rotllanaPerspective(sp companion.Wind, index, count int) string {
 	return voice + "Read the preceding proposals. Add one concrete risk, correction, missing fact, or alternative that changes the outcome. Reply with exactly - if you have nothing to add. Speak only for yourself."
 }
 
+// rotllanaLabelled prepara la conversa crua per a la veu sp: els missatges
+// dels altres membres porten el nom davant. Abans els camins de reserva i de
+// «continua» els passaven sense etiqueta i el model els prenia per seus.
+func rotllanaLabelled(conversation []llm.Message, sp companion.Wind) []llm.Message {
+	out := make([]llm.Message, len(conversation))
+	for i, m := range conversation {
+		if m.Role == "assistant" && m.SpeakerID != "" && m.SpeakerID != sp.ID && m.SpeakerName != "" &&
+			!strings.HasPrefix(m.Content, m.SpeakerName+":") {
+			m.Content = m.SpeakerName + ": " + m.Content
+		}
+		out[i] = m
+	}
+	return out
+}
+
 // rotllanaOwnReply enforces the identity assigned to a model call. A name
 // written by the model is never sufficient to create a second speaker.
 func rotllanaOwnReply(reply string, members []companion.Wind, speaking companion.Wind) string {
