@@ -69,7 +69,7 @@ test('pintaTodo renders progress bar percentage and accessible controls', () => 
     pintaTurnBar() {},
     localStorage: { setItem() {} },
   };
-  vm.runInNewContext(slice('function pintaTodo()', '// En acabar el torn'), sandbox);
+  vm.runInNewContext(slice('function pintaTodoAlFil()', '// En acabar el torn'), sandbox);
 
   sandbox.pintaTodo();
   assert.equal(todoBox.hidden, false);
