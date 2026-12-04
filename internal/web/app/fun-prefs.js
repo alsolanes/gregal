@@ -45,7 +45,16 @@ export const funPrefs = {
         '</select>');
   },
   // General: el micròfon del camp de text.
-  dictationRow() { return row('fun.voice', 'fun.voice.help', check('prefsFunVoice', get(KEYS.voice, '1') !== '0', 'fun.voice')); },
+  // Amb un model de dictat al servidor i reconeixement al navegador, la tria
+  // és de la persona i es veu aquí (voice-server.js).
+  dictationRow() {
+    const v = window.gregalVoice, both = v && v.caps().transcribe && v.hasBrowserListen(), pick = both ? v.listenChoice() : '';
+    return row('fun.voice', 'fun.voice.help', check('prefsFunVoice', get(KEYS.voice, '1') !== '0', 'fun.voice')) +
+      (both ? row('fun.voiceEngine', 'fun.voiceEngine.help',
+        '<select class="pf-select" id="prefsVoiceEngine" aria-label="' + esc(T('fun.voiceEngine')) + '">' +
+        [['server', 'fun.voiceEngine.server'], ['browser', 'fun.voiceEngine.browser']].map(([val, k]) => '<option value="' + val + '"' + (val === pick ? ' selected' : '') + '>' + esc(T(k)) + '</option>').join('') +
+        '</select>') : '');
+  },
   // Avançat: el tauler de terminals.
   kanbanRow() { return row('kanban.pref', 'kanban.pref.help', check('prefsKanban', get(KEYS.kanban, '0') === '1', 'kanban.pref')); },
   bind(root) {
@@ -59,6 +68,8 @@ export const funPrefs = {
     wire('prefsDesktopDock', KEYS.desktopDock);
     wire('prefsFunVoice', KEYS.voice);
     wire('prefsKanban', KEYS.kanban);
+    const ve = root.querySelector('#prefsVoiceEngine');
+    if (ve) ve.onchange = () => { if (window.gregalVoice) window.gregalVoice.setListenChoice(ve.value); };
     const p = root.querySelector('#prefsRetroPersona');
     if (p) p.onchange = () => { set(PERSONA_KEY, p.value); changed(); };
     const wp = root.querySelector('#prefsWindPresence');

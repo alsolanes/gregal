@@ -1,7 +1,11 @@
-// Composer: dictat per veu (Web Speech API) i imatges enganxades o
-// arrossegades. La veu surt només si el navegador la suporta: mantenir
+// Composer: dictat per veu i imatges enganxades o arrossegades. Mantenir
 // premut = parlar mentre es prem; un clic curt (o Enter/Espai) l'encén fins
-// que es torna a clicar. El text provisional es veu en directe al camp.
+// que es torna a clicar.
+// El dictat es fa amb el model del servidor si en té (voice-server.js: es
+// grava aquí, es transcriu a /api/voice/transcribe i el text arriba al camp en
+// acabar) o, si no, amb la Web Speech API del navegador, que escriu el text
+// provisional en directe. El botó diu quin dels dos fa servir; una fallada
+// del servidor es mostra i no es passa mai al navegador per darrere.
 // Les imatges passen pel mateix flux que el clip (#imgPick), amb els seus
 // límits (3 imatges, 8 MB cadascuna) i els seus missatges.
 import './fun-core.js';
@@ -17,7 +21,10 @@ const Recognition = () => (typeof window !== 'undefined' && (window.SpeechRecogn
 const MIC = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 
-const st = { btn: null, rec: null, listening: false, base: '', final: '', downAt: 0, held: false };
+const st = { btn: null, rec: null, listening: false, busy: false, base: '', final: '', downAt: 0, held: false };
+const V = () => (typeof window !== 'undefined' && window.gregalVoice) || null;
+// 'server' (el model del servidor), 'browser' (Web Speech) o '' (no hi ha dictat).
+const engine = () => (V() ? V().listenEngine() : (Recognition() ? 'browser' : ''));
 
 function input() { return document.getElementById('in'); }
 function sys(text) { try { window.gregal?.sys?.(text); } catch (e) {} }
@@ -25,12 +32,15 @@ function sys(text) { try { window.gregal?.sys?.(text); } catch (e) {} }
 function paintBtn() {
   const b = st.btn;
   if (!b) return;
-  b.hidden = !Recognition() || !voiceEnabled();
+  const eng = engine();
+  b.hidden = !eng || !voiceEnabled();
   b.classList.toggle('is-listening', st.listening);
+  b.classList.toggle('is-busy', st.busy);
   b.setAttribute('aria-pressed', String(st.listening));
-  const label = T(st.listening ? 'voice.stop' : 'voice.start');
+  b.setAttribute('aria-busy', String(st.busy));
+  const label = T(st.busy ? 'voice.busy' : st.listening ? 'voice.stop' : 'voice.start');
   b.setAttribute('aria-label', label);
-  b.title = label + ' — ' + T('voice.hint');
+  b.title = label + (st.busy ? '' : ' — ' + T('voice.hint')) + ' · ' + T(eng === 'server' ? 'voice.engine.server' : 'voice.engine.browser');
 }
 
 function writeField(interim) {
@@ -40,7 +50,34 @@ function writeField(interim) {
   el.dispatchEvent(new Event('input'));
 }
 
+// Dictat amb el model del servidor: no hi ha text provisional; en aturar, la
+// gravació es transcriu i el text s'afegeix al que hi hagi al camp.
+function startServer() {
+  const el = input();
+  if (!el || st.listening || st.busy) return;
+  const rec = V().record({ auto: false, onState: s => { if (s === 'limit') sys(T('voice.limit')); } });
+  st.rec = rec; st.listening = true;
+  paintBtn();
+  rec.done.then(async got => {
+    st.listening = false; st.rec = null; st.busy = !!got.wav;
+    paintBtn();
+    if (!got.wav) return;
+    const text = await V().transcribe(got.wav);
+    if (!text) { sys(T('voice.empty')); return; }
+    st.base = (input() || el).value; st.final = text;
+    writeField('');
+  }).catch(e => {
+    const why = V().micReason(e);
+    sys(why === 'denied' ? T('voice.denied') : why === 'nomic' ? T('voice.nomic') : why === 'unsupported' ? T('voice.unsupported') : T('voice.error') + ' ' + ((e && e.message) || e));
+  }).finally(() => {
+    st.listening = false; st.rec = null; st.busy = false;
+    paintBtn();
+    const f = input(); if (f) f.focus();
+  });
+}
+
 function start() {
+  if (engine() === 'server') { startServer(); return; }
   const R = Recognition();
   if (!R || st.listening) return;
   const el = input();
@@ -162,4 +199,5 @@ export function boot() {
   wireImages();
   document.addEventListener('gregal:fun-prefs', () => { if (!voiceEnabled()) stop(); paintBtn(); });
   document.addEventListener('gregal:idioma', paintBtn);
+  document.addEventListener('gregal:voice-caps', () => { if (!st.listening) paintBtn(); });
 }

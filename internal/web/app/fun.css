@@ -188,6 +188,7 @@
 /* --- composer: micròfon i deixar anar imatges --- */
 .mic-btn[hidden] { display:none; }
 .mic-btn.is-listening { color:var(--red); background:var(--red-soft); }
+.mic-btn.is-busy { color:var(--accent); opacity:.7; cursor:progress; }
 @media (prefers-reduced-motion: no-preference) {
   .mic-btn.is-listening { animation:mic-pulse 1.2s ease-in-out infinite; }
 }

@@ -1,0 +1,106 @@
+// voice-server.js amb un navegador de mentida: què demana al servidor de
+// Gregal, en quin ordre sona la veu i què passa quan el servidor falla.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
+const tick = () => new Promise(r => setImmediate(r));
+
+// Un navegador amb el mínim: api() (la crida autenticada de la web), un
+// AudioContext que «sona» fins que el test diu que ha acabat, i localStorage.
+function browser(opts = {}) {
+  const calls = [], playing = [], store = new Map(), listeners = {};
+  const caps = opts.caps || { transcribe: true, speech: true, voices: ['aiden', 'ryan', 'serena'], voice: 'ryan', max_wav_bytes: 26214400, max_wav_seconds: 1200 };
+  const reply = (status, body) => ({
+    ok: status >= 200 && status < 300, status,
+    json: async () => JSON.parse(body), text: async () => String(body),
+    arrayBuffer: async () => new TextEncoder().encode(String(body)).buffer,
+  });
+  class AudioContext {
+    constructor() { this.state = 'running'; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    async decodeAudioData(buf) { return { decoded: new TextDecoder().decode(buf) }; }
+    createBufferSource() {
+      const node = { connect() {}, start() { playing.push(node); }, stop() { node.stopped = true; if (node.onended) node.onended(); } };
+      return node;
+    }
+  }
+  const window = {
+    AudioContext, localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
+    SpeechRecognition: opts.noBrowserSpeech ? undefined : function () {},
+    speechSynthesis: opts.noBrowserSpeech ? undefined : {},
+    api: async (url, o = {}) => {
+      calls.push({ url, method: o.method || 'GET', headers: o.headers || {}, body: o.body });
+      if (o.signal && o.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+      if (url === '/api/voice') return opts.capsStatus ? reply(opts.capsStatus, 'no') : reply(200, JSON.stringify(caps));
+      return (opts.answer || (() => reply(200, 'RIFF')))(url, o, reply);
+    },
+  };
+  const document = { addEventListener: (n, f) => { (listeners[n] = listeners[n] || []).push(f); }, dispatchEvent: e => { (listeners[e.type] || []).forEach(f => f(e)); return true; } };
+  const sandbox = { window, document, localStorage: window.localStorage, navigator: {}, performance: { now: () => 0 }, AbortController, Blob, TextEncoder, TextDecoder,
+    CustomEvent: class { constructor(type) { this.type = type; } }, setInterval, clearInterval, console };
+  vm.createContext(sandbox);
+  vm.runInContext(read('voice-core.js'), sandbox);
+  vm.runInContext(read('voice-server.js'), sandbox);
+  return { voice: window.gregalVoice, calls, playing, store, document, window };
+}
+
+test('capabilities come from /api/voice and decide who listens', async () => {
+  const b = browser();
+  await b.voice.load();
+  assert.equal(b.calls[0].url, '/api/voice');
+  assert.equal(b.voice.listenEngine(), 'server');
+  // El navegador, només si la persona el tria.
+  b.voice.setListenChoice('browser');
+  assert.equal(b.voice.listenEngine(), 'browser');
+  b.voice.setListenChoice('server');
+  assert.equal(b.voice.listenEngine(), 'server');
+
+  // Un servidor sense models (o que no respon): es queda amb el navegador, sense inventar res.
+  for (const o of [{ caps: { transcribe: false, speech: false } }, { capsStatus: 401 }]) {
+    const plain = browser(o);
+    await plain.voice.load();
+    assert.equal(plain.voice.listenEngine(), 'browser');
+  }
+  const bare = browser({ caps: { transcribe: false, speech: false }, noBrowserSpeech: true });
+  await bare.voice.load();
+  assert.equal(bare.voice.listenEngine(), '');
+});
+
+test('transcribe posts the WAV to Gregal and returns the text', async () => {
+  const b = browser({ answer: (url, o, reply) => reply(200, JSON.stringify({ text: '  Bon dia  ' })) });
+  await b.voice.load();
+  const wav = new Blob([new Uint8Array(64)], { type: 'audio/wav' });
+  assert.equal(await b.voice.transcribe(wav), 'Bon dia');
+  const call = b.calls[1];
+  assert.equal(call.url, '/api/voice/transcribe');
+  assert.equal(call.method, 'POST');
+  assert.equal(call.headers['Content-Type'], 'audio/wav');
+  assert.equal(call.body, wav);
+});
+
+test('a server failure is the error shown: nothing else is tried', async () => {
+  const b = browser({ answer: (url, o, reply) => reply(502, 'The voice model qwen3-asr-0.6b (halogen) is not answering: connection refused\n') });
+  await b.voice.load();
+  await assert.rejects(b.voice.transcribe(new Blob(['x'])), /qwen3-asr-0\.6b \(halogen\) is not answering/);
+  // Totes les crides han anat a /api/voice…: cap altre servei, cap altre camí.
+  assert.ok(b.calls.every(c => c.url.startsWith('/api/voice')), JSON.stringify(b.calls.map(c => c.url)));
+  assert.equal(b.playing.length, 0);
+  // I el motor continua sent el servidor: no ha canviat al navegador per la fallada.
+  assert.equal(b.voice.listenEngine(), 'server');
+});
+
+test('recording without a microphone API says so instead of failing silently', async () => {
+  const b = browser();
+  await b.voice.load();
+  const rec = b.voice.record({ auto: true });
+  const err = await rec.done.then(() => null, e => e);
+  assert.ok(err);
+  assert.equal(b.voice.micReason(err), 'unsupported');
+  assert.equal(b.voice.micReason({ name: 'NotAllowedError' }), 'denied');
+  assert.equal(b.voice.micReason({ name: 'NotFoundError' }), 'nomic');
+  assert.equal(b.voice.micReason(new Error('x')), '');
+});
