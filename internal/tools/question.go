@@ -33,9 +33,22 @@ func ParseQuestion(argsJSON string) (string, []QuestionOption, error) {
 		return "", nil, fmt.Errorf("query buida")
 	}
 
-	// 1. Intentem com a []QuestionOption (comprovem que tinguin label)
+	// 1. Intentem com a []QuestionOption (comprovem que tinguin label).
+	// Les opcions de l'eina decide porten el compromís a tradeoff.
 	var objOpts []QuestionOption
-	if err := json.Unmarshal(a.Options, &objOpts); err == nil && len(objOpts) > 0 {
+	var ambTradeoff []struct {
+		QuestionOption
+		Tradeoff string `json:"tradeoff"`
+	}
+	if err := json.Unmarshal(a.Options, &ambTradeoff); err == nil {
+		for _, o := range ambTradeoff {
+			if o.Description == "" {
+				o.Description = o.Tradeoff
+			}
+			objOpts = append(objOpts, o.QuestionOption)
+		}
+	}
+	if len(objOpts) > 0 {
 		hasLabel := true
 		for _, o := range objOpts {
 			if strings.TrimSpace(o.Label) == "" {

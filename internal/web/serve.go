@@ -2648,7 +2648,7 @@ func (s *Server) sysPromptNovetats(mode, workspace string) string {
 // del workspace (base), la dels fitxers del projecte (ctxProj) i com es
 // munta.
 func (s *Server) sysPromptParts(mode, workspace string) (base, ctxProj string, build func(string) string) {
-	prompt := agent.PromptForModel(s.cfg.SystemPrompt(), mode, s.cfg.CompactCode())
+	prompt := agent.AmbOwnership(agent.PromptForModel(s.cfg.SystemPrompt(), mode, s.cfg.CompactCode()), s.cfg, mode)
 	project := filepath.Base(filepath.Clean(workspace))
 	fets := fmt.Sprintf(`WORKSPACE FACTS (authoritative, do not infer them):
 - Working directory: %q
