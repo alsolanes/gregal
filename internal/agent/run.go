@@ -461,6 +461,7 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 		Workspace:        dir,
 		Aposta:           ApostaLateral(client, cfg, dir),
 		CriticaPla:       CriticaPlaHook(client, cfg, dir),
+		Decisio:          DecisioHook(client, cfg, dir),
 	})
 
 	specs := GateSpecs(ctx, "", FilterSpecs(SpecsNoInteractiu(), mode, cfg.CompactCode(), OfficeAlHist([]llm.Message{{Role: "user", Content: task}})))

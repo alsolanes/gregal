@@ -860,6 +860,8 @@ The `publish` tool takes `{dir, title, name?, visibility?, preview?}`: with `nam
 
 **Plan critic.** Besides `/api/plan`, in autonomous mode the first milestone checklist (`todowrite` with two or more items) is critiqued once by the reviewer role; if there are concerns the agent is asked to revise the checklist once before executing, and a `status` line `plan critic: N concerns` lists them. `plan.critic: off` disables both.
 
+**Design decision.** In autonomous mode, the first turn of a conversation in a new project (five files or fewer, not counting hidden, dependency and build folders) starts with one side call to the `think` role (the reviewer role when there is none). If the task leaves the stack or architecture open, the reply (`REQUIREMENTS` / `OPTIONS` / `DECISION` / `RISK FIRST`) is appended to the task message and painted before the first step as a `status` line `design decision (<provider>/<model>)` followed by the text. A failed call is a `status` line `design decision: <error>` and the turn goes on. `plan.decision: off` disables it.
+
 ## Server accounts and wind cards
 
 Multi-user servers keep accounts apart from `config.yaml`: the ones created here

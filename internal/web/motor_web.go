@@ -215,6 +215,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		// Apostes laterals (agent.bets: side) i crític del contracte autònom.
 		Aposta:     agent.ApostaLateral(s.client, s.cfg, workspace),
 		CriticaPla: agent.CriticaPlaHook(s.client, s.cfg, workspace),
+		Decisio:    agent.DecisioHook(s.client, s.cfg, workspace),
 		// La checklist és de la sessió (execTool intercepta todowrite), no
 		// la global del procés: amb dues pestanyes es trepitjaven.
 		Todos: func() []tools.TodoItem {

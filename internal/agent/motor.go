@@ -220,6 +220,9 @@ type OpcionsTorn struct {
 	// contracte de fites del mode autònom.
 	Aposta     ApostaFunc
 	CriticaPla CriticaPlaFunc
+	// Decisio és el pas de decisió de disseny d'una tasca autònoma en un
+	// projecte nou (decisio.go).
+	Decisio DecisioFunc
 }
 
 // Torn és l'estat d'un torn d'agent.
@@ -302,6 +305,9 @@ type Torn struct {
 	// proveïdors estrictes responen 400: s'afegeixen quan totes les crides
 	// del lot ja tenen resultat (buidaGuies a Seguent).
 	guies []string
+	// evsInici són events del començament del torn (la decisió de
+	// disseny) que es pinten amb el primer pas.
+	evsInici []Event
 
 	autoInici          time.Time
 	autoCheckpoint     int
@@ -474,6 +480,9 @@ func (t *Torn) Seguent() Pas {
 		t.hooksIniciats = true
 		t.hooksInici()
 		t.capsInici()
+		if !t.acabat {
+			t.decisioInici()
+		}
 		if dir := t.dirTorn(); dir != "" {
 			t.notaDocs, t.marcaDocs = notaDocs(dir, firstOf(t.o.Sessio, procSession))
 		}
@@ -646,6 +655,10 @@ func (t *Torn) revisa() Pas {
 // pas omple els camps comuns.
 func (t *Torn) pas(p Pas) Pas {
 	p.Passos, p.Limit = t.passos, t.Limit()
+	if len(t.evsInici) > 0 {
+		p.Events = append(t.evsInici, p.Events...)
+		t.evsInici = nil
+	}
 	return p
 }
 
