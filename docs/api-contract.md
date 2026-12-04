@@ -131,6 +131,44 @@ saved conversation to summarize instead. Response
 `{summary,empty,source,count,model?}` (`source` = `events`, `turns` or
 `conversation`; `empty:true` when there is nothing to summarize).
 
+## Ownership
+
+Helps the user stay the owner of the session workspace (`cwd`): explanations
+anchored to the diff, spaced defence questions and a theory map. Model calls
+use the session's model (as `/api/recap`); 400 without a model, 502 when the
+model call fails or returns unreadable output. Design decisions are taken
+before the code with the agent tool `decide` (a selectable question in the
+turn; the answer and its one-line reason become an ADR in
+`.gregal/decisions/NNNN-slug.md`; with nobody to answer, a `decision` call is
+raised and the ADR is marked provisional).
+
+`POST /api/v2/ownership/explain` `{base?}` (body optional) explains the diff
+against the git ref `base`, or the uncommitted changes against `HEAD` by
+default. Response `{notes:[{file,line,why,concept}],empty,base}`: one short
+"why" per meaningful hunk, at most 20; notes for files outside the diff are
+dropped. 400 for an unsafe ref or when git fails.
+
+`GET /api/v2/ownership/questions` `?due=1` → `{questions:[{id,text,kind,file,adr,module,box,due,created,right,wrong,last_right,last_at,last_answer,last_feedback}]}`
+(`kind` = `why`, `break` or `predict`; the expected answer is never listed).
+`due=1` returns only the questions due now, most overdue first.
+`POST /api/v2/ownership/questions` `{base?}` generates 3-5 new questions from the
+same diff and the recorded decisions, stores them in
+`.gregal/ownership/questions.json` (box 1, due now; duplicates skipped) and
+returns them.
+
+`POST /api/v2/ownership/answer` `{id, answer}` grades the answer with the model
+against the cited file or ADR and reschedules it (Leitner boxes of 1, 3, 7,
+16 and 35 days: right → next box, wrong → box 1). Response
+`{correct,feedback,expected,box,due}`; 404 for an unknown id.
+
+`GET /api/v2/ownership/map` → `{map:{root,git,user,note?,modules:[{name,adrs,files,sampled,lines,user_lines,agent_lines,other_lines,uncommitted_lines,user_share,agent_share,questions,due_questions,last_defended?}]},decisions:[{num,path,title,chosen,reason,by,date,files,provisional,pending_call?}]}`.
+A module is a top-level directory (`.` for root files). Lines come from
+`git blame` on up to 25 files per module: commits with a `Co-Authored-By`
+trailer naming Claude or Gregal count as the agent's, commits by the git
+`user.email` as the user's. Without git, `git:false` and only decisions and
+questions are filled. Before answering, provisional ADRs whose call has been
+answered are updated with the person's choice and reason.
+
 ## Project memory hygiene
 
 After a successful code/autonomous turn with at least three tool executions
