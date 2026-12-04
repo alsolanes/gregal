@@ -81,6 +81,9 @@ func (h *Hub) extraRoutes(handle func(string, http.HandlerFunc)) {
 	handle("/api/winds/crew/propose", h.route((*Server).handleCrewPropose))
 	handle("/api/winds/doc", h.route((*Server).handleWindDoc))
 	handle("/api/winds/image", h.route((*Server).handleWindImage))
+	// Veu amb els models del servidor (voice_*.go).
+	handle("/api/voice", h.global((*Server).handleVoice))
+	handle("/api/voice/transcribe", h.global((*Server).handleVoiceTranscribe))
 	handle("/api/winds/crew/start", h.route((*Server).handleCrewStart))
 	handle("/api/winds/crew/status", h.route((*Server).handleCrewStatus))
 	handle("/api/winds/memory", h.route((*Server).handleWindMemory))

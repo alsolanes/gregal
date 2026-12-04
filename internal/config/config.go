@@ -93,6 +93,9 @@ type Role struct {
 	// «full», o buit = automàtic (compacte per a models locals ≤ 14B o amb
 	// finestra < 32k).
 	Prompt string `yaml:"prompt,omitempty"`
+	// Language: només per als rols de veu de la web (internal/web/voice_api.go),
+	// l'idioma que es fixa al model. Buit = el model el detecta.
+	Language string `yaml:"language,omitempty"`
 }
 
 // CompactFor diu si un rol ha de fer servir el prompt i les eines
