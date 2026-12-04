@@ -227,25 +227,34 @@ func ordreDenegadaOn(cmd string, internet bool) (patro string, enCadena bool) {
 	return patro, enCadena
 }
 
-// opcionsLlarguesDeCodi són les opcions amb dos guions que executen codi
-// que ve a la mateixa comanda.
+// opcionsLlarguesDeCodi són opcions amb dos guions que executen o carreguen
+// codi: compten sempre, també després del script.
 var opcionsLlarguesDeCodi = map[string]bool{
 	"--eval": true, "--print": true, "--command": true, "--execute": true, "--run": true, "--rcfile": true, "--init-file": true,
+	"--require": true, "--import": true, "--loader": true, "--experimental-loader": true,
 }
 
 // opcioDeCodi diu si una opció d'un intèrpret porta codi a la comanda. Les
 // curtes (-c, -e, -lc, -Command) com sempre: si tenen una c o una e. Les
-// llargues, només les que executen codi: abans qualsevol opció llarga amb
-// una c o una e (`python script.py --force-plain`, `node x.js --check`)
-// passava la comanda sencera a la comprovació per subcadena, i una paraula
-// innocent dins d'un argument («shutdown» en un JSON) la bloquejava.
-func opcioDeCodi(lw string) bool {
+// llargues també, mentre no s'ha vist el script: `pwsh --c "…"`, `su
+// --session-command "…"` o `fish --init-command "…"` són de l'intèrpret.
+// Després del script (despresDelScript) una opció llarga és un argument del
+// script i només compten les de opcionsLlarguesDeCodi: abans `python
+// script.py --force-plain` o `node x.js --check` passaven la comanda sencera
+// a la comprovació per subcadena, i una paraula innocent dins d'un argument
+// («shutdown» en un JSON) la bloquejava.
+func opcioDeCodi(lw string, despresDelScript bool) bool {
 	if !strings.HasPrefix(lw, "-") {
 		return false
 	}
 	if strings.HasPrefix(lw, "--") {
 		nom, _, _ := strings.Cut(lw, "=")
-		return opcionsLlarguesDeCodi[nom]
+		if opcionsLlarguesDeCodi[nom] {
+			return true
+		}
+		if despresDelScript {
+			return false
+		}
 	}
 	return strings.ContainsAny(lw, "ce")
 }
@@ -285,6 +294,9 @@ func parteixOrdre(s string) (paraules []paraulaOrdre, codiEnCadena bool) {
 		esOrdre  = true // la paraula que comença ara fa d'ordre
 		prefix   bool   // l'etapa porta un prefix: tot pot ser ordre
 		progEtap string
+		// script: l'intèrpret de l'etapa ja ha rebut un argument que no és
+		// una opció (el seu script): el que ve després és per al script.
+		script bool
 	)
 	tanca := func() {
 		if !enCurs {
@@ -296,6 +308,7 @@ func parteixOrdre(s string) (paraules []paraulaOrdre, codiEnCadena bool) {
 		nom := nomPrograma(w)
 		if esOrdre {
 			progEtap = nom
+			script = false
 		}
 		lw := strings.ToLower(w)
 		control := esOrdre && paraulesControl[lw]
@@ -309,11 +322,14 @@ func parteixOrdre(s string) (paraules []paraulaOrdre, codiEnCadena bool) {
 			// Una ordre que la shell encara ha de transformar ($X, ${IFS},
 			// {a,b}, comodins, ~): no se sap quin programa serà.
 			codiEnCadena = true
-		case interprets[progEtap] && !esOrdre && opcioDeCodi(lw):
+		case interprets[progEtap] && !esOrdre && opcioDeCodi(lw, script):
 			// bash -c, python -c, node -e, perl -e, pwsh -command, cmd /c…
 			codiEnCadena = true
 		case interprets[progEtap] && !esOrdre && (lw == "/c" || lw == "/k"):
 			codiEnCadena = true
+		}
+		if interprets[progEtap] && !esOrdre && !strings.HasPrefix(lw, "-") && lw != "/c" && lw != "/k" {
+			script = true
 		}
 		// Una assignació (A=1 ordre) deixa l'ordre per a la paraula següent.
 		if !(esOrdre && esAssignacio(lw)) && !control {

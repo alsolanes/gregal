@@ -30,6 +30,14 @@ func TestOpcioLlargaNoEsCodiEnCadena(t *testing.T) {
 		{`node --eval "require('child_process').exec('shutdown /s')"`, true},
 		{`node --eval="require('child_process').exec('reboot')"`, true},
 		{`bash -lc 'sudo ls'`, true},
+		// Opcions llargues de l'intèrpret, abans de cap script.
+		{`pwsh --c "shutdown /s /t 0"`, true},
+		{`powershell --com "Remove-Item -Recurse C:/x"`, true},
+		{`su --session-command "reboot"`, true},
+		{`fish --init-command "shutdown now"`, true},
+		{`node --experimental-loader data:text/javascript,x --note shutdown`, true},
+		// I les que carreguen codi, també després del script.
+		{`node build.js --eval "require('child_process').exec('reboot')"`, true},
 		{`shutdown /s /t 0`, false},
 		{`python tool.py --force-plain && shutdown /s`, false},
 		{`python tool.py --force-plain | sudo tee x`, false},

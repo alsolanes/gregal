@@ -252,6 +252,8 @@ type Torn struct {
 	// blocStalls: passos seguits en què tot el que proposa el model queda
 	// bloquejat per la política (no repetit).
 	blocStalls int
+	// ultimBloc: les crides del darrer pas en què tot va quedar bloquejat.
+	ultimBloc string
 
 	serverRetries int
 	// stallRetries: passos tornats a demanar després d'un tall per
@@ -1120,10 +1122,20 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 		executables = executables[:MaxCridesPerPas]
 	}
 	if len(executables) > 0 || len(t.pendents) > 0 {
-		t.doomStalls, t.blocStalls = 0, 0
+		t.doomStalls, t.blocStalls, t.ultimBloc = 0, 0, ""
 		t.perExecutar = executables
 		return evs
 	}
+	// Les mateixes crides bloquejades que al pas anterior són una repetició
+	// (les denegades no passen pel detector de repeticions).
+	var clau strings.Builder
+	for _, c := range calls {
+		clau.WriteString(c.Function.Name + "\x00" + c.Function.Arguments + "\x00")
+	}
+	if clau.String() == t.ultimBloc {
+		nomesRepetides = true
+	}
+	t.ultimBloc = clau.String()
 	// Totes repetides: dues passes així i es tanca. Si alguna és una ordre
 	// diferent que la política bloqueja, el model està buscant una altra
 	// manera de fer-ho i té més marge (maxBlocStalls): abans, dues ordres
