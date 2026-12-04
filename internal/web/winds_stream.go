@@ -860,6 +860,9 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 			voiceID := newMessageID()
 			conversation = append(conversation, llm.Message{Role: "assistant", Content: reply, SpeakerID: sp.ID, SpeakerName: sp.Name, Ts: time.Now().Unix(), ID: voiceID, Kind: "debate"})
 			veus = append(veus, veu{sp, reply, voiceID, false})
+			if strings.Contains(reply, "@") {
+				s.mentionCalls(sp.Name, reply, "rotllana:"+rot.ID, "rot:"+voiceID, "chat")
+			}
 			tempsVeus = append(tempsVeus, fmt.Sprintf("%s %.1fs (%s)", sp.Name, time.Since(r0.at).Seconds(), r0.res.temps))
 		}
 		conversation = append(conversation, windSteerTaken(rotSteerKey)...)
@@ -1027,6 +1030,9 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		voiceID := newMessageID()
 		conversation = append(conversation, llm.Message{Role: "assistant", Content: reply, SpeakerID: sp.ID, SpeakerName: sp.Name, Ts: time.Now().Unix(), ID: voiceID})
 		veus = append(veus, veu{sp, reply, voiceID, writes})
+		if strings.Contains(reply, "@") {
+			s.mentionCalls(sp.Name, reply, "rotllana:"+rot.ID, "rot:"+voiceID, "chat")
+		}
 		// Cada veu acabada es desa de seguida (amb el missatge de l'usuari, la
 		// primera vegada): si una veu posterior falla, aquesta no es perd.
 		if err := saveRotllanaHistory(s, rot.ID, conversation); err != nil {

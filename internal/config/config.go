@@ -565,6 +565,9 @@ type Config struct {
 	// (nom → contrasenya i carpetes permeses). Sense secció `users:` tot
 	// queda com abans: només el token únic de sempre.
 	Users map[string]UserCfg `yaml:"users"`
+	// Team: l'equip d'agents, les persones a qui crida, el pressupost i
+	// l'automanteniment (team.go).
+	Team TeamCfg `yaml:"team,omitempty"`
 	// Knowledge: limits de les col·leccions de coneixement i embeddings
 	// opcionals (knowledge.go).
 	Knowledge KnowledgeCfg `yaml:"knowledge,omitempty"`
@@ -631,6 +634,9 @@ type UserCfg struct {
 	// Unattended permet a aquest compte entrar al mode autònom (eines sense
 	// cap aprovació). Per defecte només ho pot fer qui és a allowed_users.
 	Unattended bool `yaml:"unattended"`
+	// GitHub és el login d'aquest compte: «@login» en un xat, un comentari
+	// de codi o una PR el crida (team.go).
+	GitHub string `yaml:"github,omitempty"`
 }
 
 // TelegramCfg configura el bot de Telegram.
@@ -1097,6 +1103,9 @@ func (c *Config) Validate() error {
 		return err
 	}
 	if err := c.validateKnowledge(); err != nil {
+		return err
+	}
+	if err := c.ValidateTeam(); err != nil {
 		return err
 	}
 	for _, name := range c.Skills.Actives() {

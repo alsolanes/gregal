@@ -14,6 +14,7 @@ import (
 
 	"gregal/internal/agent"
 	"gregal/internal/companion"
+	callreg "gregal/internal/crida"
 	"gregal/internal/llm"
 	"gregal/internal/team"
 )
@@ -486,6 +487,12 @@ func (s *Server) crewSayKindRun(rot Rotllana, wind companion.Wind, kind, text, r
 		return err
 	}
 	hist.messages = podaHistorialVent(next)
+	// Una @persona dins d'un missatge de la colla la crida (fora del bloqueig
+	// del fil: la crida escriu i notifica).
+	if strings.Contains(text, "@") {
+		ref := fmt.Sprintf("crew:%s:%d", rot.ID, len(next))
+		goBackground(func() { s.mentionCalls(wind.Name, text, "rotllana:"+rot.ID, ref, "team") })
+	}
 	return nil
 }
 
@@ -964,6 +971,15 @@ func (s *Server) crewLoopContext(ctx context.Context, rot Rotllana, st *crewStat
 				return
 			}
 			s.crewNotify(rot, lead, st.Task, say("La colla et pregunta: ", "The crew asks you: ")+q)
+			// També al registre de crides (la novetat ja ha sonat).
+			var opts []callreg.Option
+			for _, o := range d.Options {
+				opts = append(opts, callreg.Option{Label: o})
+			}
+			if _, err := s.raiseCall(callreg.Call{From: lead.Name, Kind: callreg.KindQuestion, Why: d.Question, Options: opts,
+				Link: "rotllana:" + rot.ID, Source: "team", Ref: "crew-ask:" + rot.ID}, false); err != nil {
+				log.Printf("crew question call rotllana=%s: %s", rot.ID, redactError(err))
+			}
 			if !crewJobStep(job, "waiting") {
 				return
 			}
@@ -999,6 +1015,17 @@ func (s *Server) crewLoopContext(ctx context.Context, rot Rotllana, st *crewStat
 			return
 		}
 		// work: una volta amb les parts en paral·lel i la revisió.
+		// El pressupost de l'equip atura la colla abans de gastar més.
+		s.mu.Lock()
+		budget := s.cfg.Team.Budget
+		s.mu.Unlock()
+		if err := teamLedger().Check(budget, "colla:"+rot.ID, "colla"); err != nil {
+			msg := finishWithFiles(say("La colla s'atura: ", "The crew stops: ") + err.Error())
+			if err := s.finishCrewRun(rot, st, lead, job, "failed", msg); err != nil {
+				log.Printf("crew budget result persistence rotllana=%s: %s", rot.ID, redactError(err))
+			}
+			return
+		}
 		st.Round++
 		if err := saveCrewState(s, rot.ID, st); err != nil {
 			log.Printf("crew round state persistence rotllana=%s: %s", rot.ID, redactError(err))
@@ -1037,7 +1064,9 @@ func (s *Server) crewLoopContext(ctx context.Context, rot Rotllana, st *crewStat
 		crewWritesMu.Lock()
 		writesBefore := crewWriteEvents[writeKey]
 		crewWritesMu.Unlock()
-		answer, err := crewWork(s, ctx, rot, work, flow, st.Ca)
+		meter := &llm.UsageMeter{}
+		answer, err := crewWork(s, llm.WithUsage(ctx, meter), rot, work, flow, st.Ca)
+		s.chargeTeam(meter, "colla:"+rot.ID, "colla")
 		if ctx.Err() != nil {
 			break
 		}
