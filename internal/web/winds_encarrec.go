@@ -268,13 +268,25 @@ var encarrecGrantKinds = map[string]bool{"install": true, "download": true}
 var encarrecRemoveRe = regexp.MustCompile(`(?i)(^|\s)(remove|purge|autoremove|uninstall|rm|erase)(\s|$)`)
 
 // granted diu si la persona ja ha aprovat aquest tipus d'acció en l'encàrrec.
+// El classificador només diu el primer tros arriscat de l'ordre: en una ordre
+// composta («npm i -g x && systemctl restart y») cada tros arriscat ha de ser
+// d'un tipus aprovat, o es torna a preguntar. Sense carpeta de projecte,
+// qualsevol esborrat compta com a arriscat: continua preguntant.
 func (e *windEncarrec) granted(kind, command string) bool {
 	if e == nil || !encarrecGrantKinds[kind] || encarrecRemoveRe.MatchString(command) {
 		return false
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return containsStr(e.r.Grants, kind)
+	if !containsStr(e.r.Grants, kind) {
+		return false
+	}
+	for _, r := range tools.RiskyAll(command, "", "") {
+		if !encarrecGrantKinds[r.Kind] || !containsStr(e.r.Grants, r.Kind) {
+			return false
+		}
+	}
+	return true
 }
 
 // grant apunta que la persona ha aprovat aquest tipus d'acció.
@@ -971,24 +983,36 @@ func (s *Server) handleWindEncarrecs(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "unknown action", http.StatusBadRequest)
 			return
 		}
-		if encarrecTerminal(rec.State) {
-			writeJSON(w, map[string]any{"ok": true, "state": rec.State})
-			return
-		}
-		if e := s.runningEncarrecFor(rec.Wind); e != nil && e.id() == rec.ID {
-			// El run de fons acaba ell mateix amb «Aturat» al fil.
-			s.cancelWindTurn("wind", rec.Wind)
-			writeJSON(w, map[string]any{"ok": true, "state": encRunning})
-			return
-		}
-		rec.State, rec.Reason, rec.Hist = encStopped, "stopped", nil
-		if err := s.saveEncarrec(rec); err != nil {
+		if state, err := s.stopEncarrec(rec); err != nil {
 			http.Error(w, "could not save", http.StatusInternalServerError)
-			return
+		} else {
+			writeJSON(w, map[string]any{"ok": true, "state": state})
 		}
-		writeJSON(w, map[string]any{"ok": true, "state": rec.State})
 	default:
 		w.Header().Set("Allow", "GET, POST")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+// stopEncarrec atura un encàrrec i en torna l'estat que veu el client.
+func (s *Server) stopEncarrec(rec *windEncarrecRec) (string, error) {
+	if encarrecTerminal(rec.State) {
+		return rec.State, nil
+	}
+	if e := s.runningEncarrecFor(rec.Wind); e != nil && e.id() == rec.ID {
+		// El run de fons acaba ell mateix amb «Aturat» al fil.
+		s.cancelWindTurn("wind", rec.Wind)
+		return encRunning, nil
+	}
+	// En directe, el torn del vent és aquest encàrrec: s'atura el torn (un
+	// torn aturat no passa a segon pla i no deixa res desat). Desar-hi
+	// «stopped» no l'aturava: el pas següent del torn ho sobreescrivia.
+	if rec.State == encLive && s.cancelWindTurn("wind", rec.Wind) {
+		return encStopped, nil
+	}
+	rec.State, rec.Reason, rec.Hist = encStopped, "stopped", nil
+	if err := s.saveEncarrec(rec); err != nil {
+		return "", err
+	}
+	return rec.State, nil
 }

@@ -2,6 +2,7 @@ package tools
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -143,5 +144,35 @@ func TestRiskyChecksThatDiscardOutputAreNotDownloads(t *testing.T) {
 		if r, ok := Risky(cmd, proj, home); !ok || r.Kind != "download" {
 			t.Errorf("%q → %+v ok=%v, volia download", cmd, r, ok)
 		}
+	}
+}
+
+// RiskyAll veu tots els trossos d'una ordre composta, no només el primer:
+// l'aprovació d'un encàrrec («instal·lar») no ha de cobrir la resta.
+func TestRiskyAllSeesEveryRiskyPart(t *testing.T) {
+	kinds := func(cmd string) []string {
+		var out []string
+		for _, r := range RiskyAll(cmd, "", "") {
+			out = append(out, r.Kind)
+		}
+		return out
+	}
+	cases := []struct {
+		cmd  string
+		want []string
+	}{
+		{"npm install -g vite", []string{"install"}},
+		{"npm install -g vite && sudo systemctl restart nginx", []string{"install", "system"}},
+		{"apt-get install -y unzip; ngrok http 3000", []string{"install", "public"}},
+		{`sh -c "cargo install ripgrep; shred -u /etc/hosts"`, []string{"install", "delete"}},
+		{"npm run build", nil},
+	}
+	for _, c := range cases {
+		if got := kinds(c.cmd); strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf("RiskyAll(%q) = %v, vull %v", c.cmd, got, c.want)
+		}
+	}
+	if r, ok := Risky("npm install -g vite && sudo systemctl restart nginx", "", ""); !ok || r.Kind != "install" {
+		t.Fatalf("Risky continua tornant el primer tros: %+v %v", r, ok)
 	}
 }

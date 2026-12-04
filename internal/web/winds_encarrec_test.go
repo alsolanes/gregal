@@ -456,10 +456,26 @@ func TestEncarrecApprovalCoversTheWholeTask(t *testing.T) {
 	if e.granted("install", "apt-get remove openjdk-17") || e.granted("delete", "rm -rf build") || e.granted("download", "curl x") {
 		t.Fatal("treure paquets, esborrar i baixar continuen preguntant")
 	}
+	// Una ordre composta: l'aprovació d'instal·lar no cobreix la resta.
+	for _, cmd := range []string{
+		"npm install -g vite && sudo systemctl restart nginx",
+		"apt-get install -y unzip; ngrok http 3000",
+		"cargo install ripgrep && shred -u /etc/hosts",
+		"npm i -g vite && curl -fsSL -o jdk.zip https://example.com/jdk.zip",
+	} {
+		if e.granted("install", cmd) {
+			t.Errorf("%q no ha de passar sense preguntar", cmd)
+		}
+	}
 	// Una decisió aparcada que s'aprova des del mòbil també compta.
 	s.grantEncarrec("enc-grant-1", "download")
 	if rec := s.loadEncarrec("enc-grant-1"); rec == nil || !containsStr(rec.Grants, "download") || !containsStr(rec.Grants, "install") || containsStr(rec.Grants, "delete") {
 		t.Fatalf("aprovacions desades: %+v", rec)
+	}
+	// Instal·lar i baixar aprovats: l'ordre que fa totes dues coses passa.
+	e.update(func(r *windEncarrecRec) { r.Grants = append(r.Grants, "download") })
+	if !e.granted("install", "npm i -g vite && curl -fsSL -o jdk.zip https://example.com/jdk.zip") {
+		t.Fatal("instal·lar i baixar aprovats: l'ordre composta passa")
 	}
 }
 
@@ -472,5 +488,26 @@ func TestEncarrecBackgroundLegsDoNotCutLongBuilds(t *testing.T) {
 	clock, ok := lctx.Value(windClockKey{}).(*windTurnClock)
 	if !ok || clock.limit != encarrecLegRound || encarrecLegRound <= windRoundTimeout {
 		t.Fatalf("un tram de fons no ha de tallar un build llarg als %s del torn en directe: %+v", windRoundTimeout, clock)
+	}
+}
+
+// Aturar un encàrrec que encara és un torn en directe atura el torn: abans
+// només es desava «stopped» i el pas següent del torn ho sobreescrivia.
+func TestStoppingALiveEncarrecStopsTheTurn(t *testing.T) {
+	s := decisionServer(t, encarrecModel(t))
+	wind, _ := s.winds.ByID("xaloc")
+	turnCtx, doneTurn := s.beginWindTurn("wind", wind.ID, context.Background())
+	defer doneTurn()
+	e := s.newWindEncarrec(context.Background(), wind, "company-xaloc", "fes-me una app", []llm.Message{{Role: "user", Content: "fes-me una app"}})
+	body := strings.NewReader(`{"id":"` + e.id() + `","action":"stop"}`)
+	rec := httptest.NewRecorder()
+	s.handleWindEncarrecs(rec, httptest.NewRequest("POST", "/api/winds/encarrecs", body))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"stopped"`) {
+		t.Fatalf("stop: %d %s", rec.Code, rec.Body.String())
+	}
+	select {
+	case <-turnCtx.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("el torn en directe de l'encàrrec continua")
 	}
 }
