@@ -378,6 +378,69 @@ type AgentCfg struct {
 	// els subagents van a un servidor local (un sol slot: en paral·lel
 	// només farien cua dins del servidor).
 	ParallelSubagents int `yaml:"parallel_subagents,omitempty"`
+	// Subagents són els tipus de subagent amb nom que `delegate` pot triar
+	// (`agent: <nom>`), cadascun amb el seu rol o model, eines, mode, passos
+	// i temps. Els fitxers .gregal/agents/*.md amb el mateix nom els tapen.
+	Subagents map[string]SubagentCfg `yaml:"subagents,omitempty"`
+	// SubagentTimeoutS és el temps màxim d'un subagent (segons). 0 =
+	// automàtic: 480 amb proveïdors remots, 240 amb un servidor local;
+	// negatiu = sense límit. En passar-se, el fill tanca amb el que ha reunit.
+	SubagentTimeoutS int `yaml:"subagent_timeout_s,omitempty"`
+	// SubagentWarnS és el temps a partir del qual el pare rep un avís que el
+	// subagent ha estat lent. 0 = automàtic: 90 amb un servidor local, sense
+	// avís amb remots; negatiu = mai.
+	SubagentWarnS int `yaml:"subagent_warn_s,omitempty"`
+	// SubagentSingle: auto (per defecte) rebutja, amb un servidor local, una
+	// crida delegate amb una sola tasca de lectura sense `agent` ni `files`
+	// (en un sol slot el pare ho faria més de pressa); allow la deixa passar;
+	// decline la rebutja sempre.
+	SubagentSingle string `yaml:"subagent_single,omitempty"`
+}
+
+// SubagentCfg és un tipus de subagent definit al config. Role o Model trien
+// amb quin model treballa (qualsevol proveïdor OpenAI-compatible, també
+// local); sense cap dels dos, el rol delegate (o code).
+type SubagentCfg struct {
+	Description string   `yaml:"description"`
+	Role        string   `yaml:"role,omitempty"`
+	Model       string   `yaml:"model,omitempty"`
+	Tools       []string `yaml:"tools,omitempty"`
+	Mode        string   `yaml:"mode,omitempty"`
+	MaxSteps    int      `yaml:"max_steps,omitempty"`
+	// TimeoutS: temps màxim d'aquest tipus (0 = el d'agent.subagent_timeout_s).
+	TimeoutS int    `yaml:"timeout_s,omitempty"`
+	Prompt   string `yaml:"prompt,omitempty"`
+}
+
+// validateSubagents comprova els tipus de subagent i els límits de delegate.
+func (c *Config) validateSubagents() error {
+	switch strings.ToLower(strings.TrimSpace(c.Agent.SubagentSingle)) {
+	case "", "auto", "allow", "decline":
+	default:
+		return fmt.Errorf("agent.subagent_single %q invalid (auto|allow|decline)", c.Agent.SubagentSingle)
+	}
+	for name, s := range c.Agent.Subagents {
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("agent.subagents: empty name")
+		}
+		if strings.TrimSpace(s.Description) == "" {
+			return fmt.Errorf("agent.subagents.%s needs a description", name)
+		}
+		if s.Role != "" {
+			if _, ok := c.Roles[s.Role]; !ok {
+				return fmt.Errorf("agent.subagents.%s: role %q is not configured", name, s.Role)
+			}
+		}
+		switch strings.ToLower(strings.TrimSpace(s.Mode)) {
+		case "", "inspect", "code":
+		default:
+			return fmt.Errorf("agent.subagents.%s: mode %q invalid (inspect|code)", name, s.Mode)
+		}
+		if s.MaxSteps < 0 || s.TimeoutS < 0 {
+			return fmt.Errorf("agent.subagents.%s: max_steps and timeout_s cannot be negative", name)
+		}
+	}
+	return nil
 }
 
 // ScoutParallelOn diu si l'investigador corre en paral·lel amb el
@@ -1277,6 +1340,9 @@ func (c *Config) Validate() error {
 		return err
 	}
 	if err := c.ValidateTeam(); err != nil {
+		return err
+	}
+	if err := c.validateSubagents(); err != nil {
 		return err
 	}
 	for _, name := range c.Skills.Actives() {

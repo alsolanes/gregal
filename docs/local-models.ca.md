@@ -203,6 +203,17 @@ vLLM declara `max_model_len` a `/v1/models`, i Gregal ja el llegeix. La
 caché de prefix és activa per defecte. Per a les crides d'eina cal
 `--enable-auto-tool-choice --tool-call-parser <família>`.
 
+## Subagents en un servidor lent
+
+`delegate` executa els subagents al mateix servidor que el pare. Amb un sol
+slot (Ollama, llama.cpp, LM Studio) van d'un en un i només hi afegeixen una
+volta, així que amb un servidor local Gregal rebutja una tasca genèrica sola de
+`delegate`, atura cada subagent als 240 s i avisa el pare quan un ha trigat més
+de 90 s. Per fer servir un segon model local, més petit, en feines de lectura,
+defineix un tipus a `agent.subagents` amb el seu `model` (vegeu el manual,
+«Tipus de subagent a `config.yaml`»); `agent.subagent_timeout_s`,
+`agent.subagent_warn_s` i `agent.subagent_single` en ajusten els límits.
+
 ## Imatges i veu amb els teus models
 
 Gregal pot dibuixar, prendre dictat i llegir les respostes en veu alta amb

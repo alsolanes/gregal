@@ -22,7 +22,7 @@ func delegateToolSpec() llm.ToolSpec {
 	str := map[string]any{"type": "string"}
 	return llm.ToolSpec{
 		Name:        "delegate",
-		Description: "Run 1-4 subagents AT THE SAME TIME. By default they only read (read, grep, glob, web_*): when the work splits into independent parts (mapping several areas or modules, reviewing several files, web/docs research next to reading the code), put them all in ONE call: they run in parallel and each returns a summary. To IMPLEMENT in parallel (code, autonomous and debug modes), give each task `files`: the files that subagent alone may create or edit (never the same file in two tasks); it writes only those, cannot run commands, and you integrate and run the checks afterwards. Make every task self-contained (paths, the shared interface, what to return). Not for a single lookup, a step that needs another's result, or work you are doing yourself. Use the summaries; do not redo the work. Optional `agent` picks a user-defined subagent (see SUBAGENTS in the system prompt) with its own tools, model and mode. Limits: 4 per call, 8 alive per process, 12 files per subagent, task text 2000 characters (6000 with files); the rest wait in a queue.",
+		Description: "Run 1-4 subagents AT THE SAME TIME. By default they only read (read, grep, glob, web_*): when the work splits into independent parts (mapping several areas or modules, reviewing several files, web/docs research next to reading the code), put them all in ONE call: they run in parallel and each returns a summary. To IMPLEMENT in parallel (code, autonomous and debug modes), give each task `files`: the files that subagent alone may create or edit (never the same file in two tasks); it writes only those, cannot run commands, and you integrate and run the checks afterwards. Make every task self-contained (paths, the shared interface, what to return). Not for a single lookup, a step that needs another's result, or work you are doing yourself. Use the summaries; do not redo the work. Optional `agent` picks a named subagent type (see SUBAGENTS in the system prompt) with its own tools, model, mode, steps and time limit. On a slow local model server a lone generic read-only task is declined (do it yourself) and each subagent has a time limit; a slow one is flagged. Limits: 4 per call, 8 alive per process, 12 files per subagent, task text 2000 characters (6000 with files); the rest wait in a queue.",
 		Parameters: map[string]any{"type": "object", "properties": map[string]any{
 			"tasks": map[string]any{"type": "array", "items": map[string]any{"type": "object",
 				"properties": map[string]any{"prompt": str, "agent": str,
@@ -87,6 +87,8 @@ func WithDelegateRunner(ctx context.Context, cfg *config.Config, client *llm.Cli
 		ctx = context.Background()
 	}
 	runner := buildDelegateRunner(cfg, client)
+	setConfigSubagents(cfg)
+	ctx = context.WithValue(ctx, delegateLimitsKey{}, DelegateLimitsFor(cfg))
 	return context.WithValue(ctx, delegateRunnerContextKey{}, delegateRunnerContext{run: runner, semaphore: make(chan struct{}, ParallelSubagents(cfg))})
 }
 
@@ -142,6 +144,8 @@ var delegateGlobalLive = make(chan struct{}, MaxDelegateLiveTotal)
 // no demanen res, només tornen text.
 func SetupDelegate(cfg *config.Config, client *llm.Client) {
 	SetupSmallRole(cfg)
+	setConfigSubagents(cfg)
+	setDelegateLimits(cfg)
 	SetDelegateRunner(buildDelegateRunner(cfg, client))
 	delegateParallelDefault.Store(int32(ParallelSubagents(cfg)))
 }
@@ -533,6 +537,10 @@ func delegateExec(ctx context.Context, argsJSON string) (string, error) {
 		}
 		defs[i] = &def
 	}
+	limits := delegateLimitsFrom(ctx)
+	if limits.DeclineSingle && len(a.Tasks) == 1 && defs[0] == nil && len(a.Tasks[0].Files) == 0 {
+		return declinedSingleMessage, nil
+	}
 	runner := currentDelegateRunner()
 	var semaphore chan struct{}
 	if scoped, ok := ctx.Value(delegateRunnerContextKey{}).(delegateRunnerContext); ok {
@@ -595,8 +603,19 @@ func delegateExec(ctx context.Context, argsJSON string) (string, error) {
 			}
 			defer func() { <-delegateGlobalLive }()
 			// El rellotge del fill comença quan treballa, no mentre fa cua.
-			childCtx, cancel := context.WithTimeout(baseCtx, 8*time.Minute)
+			childCtx, cancel := baseCtx, context.CancelFunc(func() {})
+			timeout := limits.timeoutFor(defs[index])
+			if timeout > 0 {
+				childCtx, cancel = context.WithTimeout(baseCtx, timeout)
+			}
 			defer cancel()
+			began := time.Now()
+			if limits.Warn > 0 {
+				slow := time.AfterFunc(limits.Warn, func() {
+					emitDelegateEvent(childCtx, DelegateEvent{Status: DelegateWorking, MaxSteps: 12, Message: "slow: over " + limits.Warn.String() + " and still working"})
+				})
+				defer slow.Stop()
+			}
 			emitDelegateEvent(childCtx, DelegateEvent{Status: DelegateWorking, Message: "started", MaxSteps: 12})
 			out, err := runDelegateSafely(runner, childCtx, prompt)
 			if err != nil {
@@ -609,7 +628,11 @@ func delegateExec(ctx context.Context, argsJSON string) (string, error) {
 				out = "(sense resposta)"
 			}
 			emitDelegateEvent(childCtx, DelegateEvent{Status: DelegateCompleted, Message: "completed", Output: delegatePreview(out)})
-			outs[index] = fmt.Sprintf("== subagent %d:\n%s", index+1, retallaResum(out))
+			body := retallaResum(out)
+			if elapsed := time.Since(began); limits.Warn > 0 && elapsed >= limits.Warn {
+				body = slowSubagentNote(elapsed, limits.Warn, childCtx.Err() != nil) + "\n" + body
+			}
+			outs[index] = fmt.Sprintf("== subagent %d:\n%s", index+1, body)
 		}(i, t.Prompt, baseCtx)
 	}
 	wg.Wait()

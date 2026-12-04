@@ -46,7 +46,7 @@ func testCfg(url string) *config.Config {
 			"code": {Provider: "t", Model: "m", Temperature: 0.4, MaxTokens: 100},
 		},
 		Verify: config.VerifyCfg{Mode: "off"},
-		Agent:  config.AgentCfg{MaxSteps: 10},
+		Agent:  config.AgentCfg{MaxSteps: 10, SubagentSingle: "allow"},
 		Mode:   "code",
 	}
 }

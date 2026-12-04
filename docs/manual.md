@@ -1438,6 +1438,56 @@ outside a worktree they are read-only. Caps stay at 4 per call and 8 alive.
 `/agents` in the terminal and the Agents page (Team run tab, "Defined agents")
 list them; the workshop bays show the subagent name.
 
+### Subagent types in `config.yaml`
+
+Besides the Markdown files, `agent.subagents` defines named types the agent
+picks with `agent: <name>` in a `delegate` task. Each has its own model, tools,
+mode, steps and time limit. The model can be any provider you configured
+(OpenAI-compatible, local or remote); give a `role` or a `model`
+(`provider/model` or just a model of the same provider). Without either it uses
+the `delegate` role, or `code`. A file in `.gregal/agents/` with the same name
+replaces the config entry.
+
+```yaml
+agent:
+  subagents:
+    explore:                       # reads and reports
+      description: Maps code and answers questions about it
+      model: local/small-model     # provider/model: here a short-context local one
+      tools: [read, grep, glob, symbols]
+      max_steps: 10
+      timeout_s: 120
+    implement:
+      description: Writes the files it is given
+      role: code
+      mode: code                   # writes (isolated worktree or your approval)
+      max_steps: 25
+      timeout_s: 600
+    review:
+      description: Reviews a diff and lists problems
+      role: reviewer
+      tools: [read, grep, glob, bash]
+```
+
+A role with `context_window: 122000` keeps a short-context model inside its
+window: each subagent compacts to its own role's budget.
+
+**Slow servers.** When the subagents use a local server, the defaults are
+conservative, because a child runs on the same slot as its parent and only adds
+a round trip: a `delegate` call with one generic read-only task is declined
+("do it yourself"; two or more independent tasks, a named type or `files` go
+through), each subagent stops at 240 s with what it has gathered, and a
+subagent that took over 90 s makes the parent see a `[SLOW: …]` note in its
+result (the room shows "slow" on the child). Remote providers get 480 s, no
+note and no declining. Tune it:
+
+| Key | Meaning |
+| --- | --- |
+| `agent.subagent_timeout_s` | Seconds per subagent; `0` automatic, negative none. A type's `timeout_s` wins. |
+| `agent.subagent_warn_s` | Seconds before the parent is warned; `0` automatic, negative never. |
+| `agent.subagent_single` | `auto` (decline only with a local server), `allow` or `decline`. |
+| `agent.parallel_subagents` | Subagents at once; `0` automatic (1 local, 4 remote). |
+
 ### Team runs with tools
 
 On the Agents page, Team run tab, "Roles use tools" (on by default, remembered

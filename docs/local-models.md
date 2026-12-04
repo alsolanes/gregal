@@ -197,6 +197,17 @@ vLLM declares `max_model_len` in `/v1/models`, and Gregal already reads it.
 Prefix caching is on by default. Tool calls need
 `--enable-auto-tool-choice --tool-call-parser <family>`.
 
+## Subagents on a slow server
+
+`delegate` runs subagents on the same server as the parent. With one slot
+(Ollama, llama.cpp, LM Studio) they run one at a time and only add a round
+trip, so for a local server Gregal declines a lone generic `delegate` task,
+stops each subagent at 240 s and warns the parent when one took over 90 s.
+To use a second, smaller local model for reading work, define a type in
+`agent.subagents` with its own `model` (see the manual, "Subagent types in
+`config.yaml`"); `agent.subagent_timeout_s`, `agent.subagent_warn_s` and
+`agent.subagent_single` tune the limits.
+
 ## Pictures and voice with your own models
 
 Gregal can draw pictures, take dictation and read answers aloud with any
