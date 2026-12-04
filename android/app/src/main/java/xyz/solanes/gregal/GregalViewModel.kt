@@ -358,7 +358,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private val _tema = MutableStateFlow("sistema")
     val tema: StateFlow<String> = _tema
     /** Quin tema (paleta) vol l'usuari: gregal, nit, calma, paper o grafit. */
-    private val _temaApp = MutableStateFlow("gregal")
+    private val _temaApp = MutableStateFlow(TemaPerDefecte)
     val temaApp: StateFlow<String> = _temaApp
     private val _idioma = MutableStateFlow("en")
     val idioma: StateFlow<String> = _idioma
@@ -3858,7 +3858,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         flushLateSteer(id, rotllana = false)
         // El torn ja és al disc: la conversa entra (o puja) a les recents de la portada.
         loadWindThreads()
-        // La memòria s'aprèn en segon pla: es torna a mirar el fil per ensenyar «Ho recordaré».
+        // La memòria s'aprèn en segon pla: es torna a mirar el fil per ensenyar «Memòria actualitzada».
         if (complete) viewModelScope.launch {
             for (wait in listOf(9_000L, 12_000L)) {
                 kotlinx.coroutines.delay(wait)
@@ -3869,7 +3869,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** «Oblida-ho» de l'avís «Ho recordaré» (POST /api/winds/apres). */
+    /** «Oblida-ho» de l'avís «Memòria actualitzada» (POST /api/winds/apres). */
     fun forgetLearned(windId: String, facts: List<String>) {
         val c = _conn.value
         viewModelScope.launch {

@@ -1,5 +1,8 @@
 package xyz.solanes.gregal
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -141,34 +144,6 @@ internal fun todayCards(
     return out
 }
 
-/** Inici | Avui | Xats: tres pastilles a la capçalera. [today]: targetes d'«Avui» per decidir. */
-@Composable
-internal fun AskTabs(lang: String, tab: String, unread: Int, today: Int = 0, onTab: (String) -> Unit) {
-    Row(
-        Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp).clip(GregalShape.pill)
-            .background(SuperficieAlta.copy(alpha = .55f)).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        listOf("home", "today", "chats").forEach { key ->
-            val on = tab == key
-            // Cada pestanya fa 40 dp i la càpsula 48: abans eren 34 dp, justos per al dit.
-            Row(
-                Modifier.heightIn(min = 40.dp).clip(GregalShape.pill).background(if (on) Ink else Color.Transparent)
-                    .clickable { onTab(key) }.semantics { selected = on; contentDescription = askCopy(lang, key) }
-                    .padding(horizontal = 15.dp).testTag("ask-tab-$key"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(askCopy(lang, key), color = if (on) Superficie else Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
-                val badge = when (key) { "chats" -> unread; "today" -> today; else -> 0 }
-                if (badge > 0) Surface(shape = RoundedCornerShape(999.dp), color = Sea) {
-                    Text(unreadBadge(badge), color = OnSea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
-                }
-            }
-        }
-    }
-}
-
 /** La salutació gran de la portada, en la tinta del tema, com l'escriptori (abans, en degradat). */
 @Composable
 internal fun OpeningGreeting(text: String, modifier: Modifier = Modifier) {
@@ -231,9 +206,14 @@ internal fun VentsOpening(
     halo: Boolean = true,
     /** Just a sobre del camp: la franja «2 feines en marxa». */
     aboveComposer: @Composable () -> Unit = {},
+    /** Una portada pròpia en lloc de la presentació en forma de fil. Rep com
+     *  omplir el camp amb un començament i posar-hi el cursor. */
+    intro: (@Composable (prefill: (String) -> Unit) -> Unit)? = null,
 ) {
     val p = LocalPal.current
     var focused by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val prefill: (String) -> Unit = { t -> onText(t); runCatching { focus.requestFocus() } }
     fun send(t0: String = text) {
         val t = t0.trim()
         if (t.isEmpty() || busy) return
@@ -247,12 +227,13 @@ internal fun VentsOpening(
             chatHeader?.invoke()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (chat != null) chat()
+                else if (intro != null) intro(prefill)
                 else OpeningIntro(lang, name, assistant, showBelow = !focused && text.isBlank(), onPick = { send(it) }, below = below)
             }
             aboveComposer()
             AskComposer(
                 lang, text, onText, busy, onPhoto = onPhoto, onDoc = onDoc, onSend = { send() },
-                onFocus = { focused = it },
+                onFocus = { focused = it }, focus = focus,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp, top = 4.dp),
             )
         }
@@ -330,6 +311,8 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
     onDoc: (() -> Unit)? = null,
     onFocus: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Per posar-hi el cursor des de fora (les accions de la portada). */
+    focus: FocusRequester? = null,
     onSend: () -> Unit) {
     val can = text.isNotBlank() && !busy
     val dictate = rememberDictation(lang) { onText(appendDictated(text, it)) }
@@ -342,10 +325,10 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
     val shape = GregalShape.xl
     Row(
         modifier.fillMaxWidth().workingRing(busy, corner = 28.dp)
-            .shadow(if (focused) 10.dp else 4.dp, shape, clip = false)
             .clip(shape)
-            .background(SuperficieAlta).border(1.dp, if (focused) Sea else LineHi, shape)
-            .padding(start = if (onPhoto != null) 6.dp else 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp).testTag("ask-bar"),
+            // La superfície, un graó per sobre del fons, i una vora fina que marca el focus: res de bloc gruixut.
+            .background(Superficie).border(1.dp, if (focused) Sea else LineHi, shape)
+            .padding(start = if (onPhoto != null) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).testTag("ask-bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onPhoto != null || onDoc != null) {
@@ -367,17 +350,18 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
             }
             Spacer(Modifier.width(4.dp))
         }
-        Column(Modifier.weight(1f).padding(top = 0.dp, bottom = 12.dp)) {
+        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             ImageRefStrip(text, onText, inset = 0.dp)
             BasicTextField(
-                value, { n -> tfv = ImageRefs.guard(value, n); onText(tfv.text) }, visualTransformation = ImageRefs.hide, textStyle = TextStyle(color = Ink, fontSize = GregalSize.large, lineHeight = 22.sp),
+                value, { n -> tfv = ImageRefs.guard(value, n); onText(tfv.text) }, visualTransformation = ImageRefs.hide, textStyle = TextStyle(color = Ink, fontSize = GregalSize.body, lineHeight = 21.sp),
                 cursorBrush = SolidColor(Sea), maxLines = 5,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
                 modifier = Modifier.fillMaxWidth().testTag("ask-input")
+                    .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                     .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) },
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (ImageRefs.visibleEmpty(text)) Text(askCopy(lang, "hint"), color = Muted, fontSize = GregalSize.large, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (ImageRefs.visibleEmpty(text)) Text(askCopy(lang, "hint"), color = Muted, fontSize = GregalSize.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         inner()
                     }
                 },
@@ -386,16 +370,18 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
         // Camp buit: el micròfon (dictar); amb text: enviar.
         val mic = !busy && text.isBlank() && dictate != null
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(if (can) Ink else Ink.copy(alpha = if (mic) .08f else .18f))
+            // 40 dp visibles dins del target de 48: enviar amb l'accent, el micròfon discret.
+            Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape)
+                .background(if (can) SendBg else Ink.copy(alpha = if (mic) .07f else .12f))
                 .clickable(enabled = can || mic, onClick = { if (mic) dictate?.invoke() else onSend() })
                 .semantics { contentDescription = if (mic) voiceCopy(lang, "dictate") else askCopy(lang, "send") }
                 .testTag("ask-send"),
             contentAlignment = Alignment.Center,
         ) {
             when {
-                busy -> TypingDots(Superficie)
-                mic -> Icon(Icons.Rounded.Mic, null, tint = Ink, modifier = Modifier.size(22.dp))
-                else -> Icon(Icons.Rounded.ArrowUpward, null, tint = if (can) Superficie else Muted)
+                busy -> TypingDots(Muted)
+                mic -> Icon(Icons.Rounded.Mic, null, tint = Ink, modifier = Modifier.size(20.dp))
+                else -> Icon(Icons.Rounded.ArrowUpward, null, tint = if (can) SendFg else Muted, modifier = Modifier.size(20.dp))
             }
         }
     }

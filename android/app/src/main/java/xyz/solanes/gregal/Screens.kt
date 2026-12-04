@@ -6,6 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -747,6 +750,18 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         .landing(flip, flipScope, motion),
                 )
             }
+            // La portada de Codi porta la mateixa barra que els Vents (BottomNav.kt), amb Codi triat:
+            // tornar als vents és un toc. Dins d'una conversa, no hi és (el compositor mana).
+            @OptIn(ExperimentalLayoutApi::class)
+            val typing = WindowInsets.isImeVisible
+            if (opening && !typing) GregalBottomBar(lang, NavDest.Code, onSelect = { dest ->
+                when (dest) {
+                    NavDest.Code -> Unit
+                    NavDest.Home -> vm.switchArea(AppArea.Vents)
+                    NavDest.Winds -> { vm.switchArea(AppArea.Vents); vm.openVentsPanel("directory") }
+                    else -> { vm.switchArea(AppArea.Vents); vm.openVentsPanel(dest) }
+                }
+            }, windsName = VentNom.plural.replaceFirstChar { it.uppercase() })
         },
     ) { pad ->
         if (msgs.isEmpty() && needsProvider) {

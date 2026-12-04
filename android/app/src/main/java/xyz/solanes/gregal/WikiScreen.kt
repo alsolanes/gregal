@@ -169,7 +169,7 @@ internal fun WikiDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Unit
 @Composable
 internal fun MdPageBody(src: String, lang: String, onLink: ((String) -> Unit)? = null) {
     val uri = LocalUriHandler.current
-    val dark = LocalPal.current == DarkPal
+    val dark = LocalPal.current.dark
     val accent = Sea
     val link = remember(accent, dark) { readableLink(accent, dark) }
     val codeBg = CodeDark

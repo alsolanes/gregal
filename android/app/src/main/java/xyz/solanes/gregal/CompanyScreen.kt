@@ -329,7 +329,25 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         val homeThread = !manage && !searching && tab == "home" && winds.isNotEmpty()
         // Amb un servidor antic, sense Gregal, el Ventet de sempre.
         val gregalWind = winds.firstOrNull { it.id == "gregal" }
+        // La barra de baix (BottomNav.kt): Inici, Avui, Xats, l'equip i Codi. Fora
+        // mentre cerques o escrius, que el teclat ja ocupa aquest lloc.
+        @OptIn(ExperimentalLayoutApi::class)
+        val typing = WindowInsets.isImeVisible
         Scaffold(containerColor = Pagina,
+            bottomBar = {
+                if (!searching && !typing) GregalBottomBar(
+                    lang, if (manage) NavDest.Winds else tab,
+                    onSelect = { dest ->
+                        when (dest) {
+                            NavDest.Code -> vm.switchArea(AppArea.Code)
+                            NavDest.Winds -> { searching = false; exploreOpen = false; manage = true }
+                            else -> { manage = false; searching = false; query = ""; tab = dest }
+                        }
+                    },
+                    unread = newsCount.values.sum(), today = avui?.now?.count { it.state == "open" } ?: 0,
+                    windsName = VentNom.plural.replaceFirstChar { it.uppercase() },
+                )
+            },
             topBar = {
                 if (homeThread && gregalWind != null) Unit
                 else if (homeThread) {
@@ -349,7 +367,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     GregalTopBar(
                         if (backHome) askCopy(lang, tab) else tr(lang, if (manage) "app.vents.myWinds" else "app.vents.title"), lang,
                         onMenu = openDrawer,
-                        onBack = if (manage) ({ manage = false }) else if (backHome) ({ tab = "home" }) else null,
+                        // Avui, Xats i l'equip són destinacions de la barra de baix: res de fletxa enrere.
+                        onBack = null,
                         actions = {
                             // On estàs connectat ja ho diu el calaix; la cerca, a «Xats».
                             if (!manage && !simple) WhereChip(vm, lang) { whereOpen = true }
@@ -397,7 +416,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         // («Vents») hi cap sencer en lloc de quedar tallat.
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) {
-                                if (tab == "home") AskTabs(lang, tab, unread = newsCount.values.sum(), today = avui?.now?.count { it.state == "open" } ?: 0) { tab = it }
+                                // Inici, Avui i Xats ara són a la barra de baix.
                             }
                             if (!simple) {
                                 IconButton(onClick = { exploreOpen = !exploreOpen }) {
@@ -463,6 +482,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         modifier = Modifier.weight(1f),
                         news = newsCount, bounce = arrival, working = windBusy, waiting = asks.map { it.wind }.toSet(),
                         onAllWinds = { vm.openVentsPanel("directory") },
+                        onAllThreads = { tab = "chats" },
                     )
                 }
                 WindArrivalBanner(vm, lang, winds, Modifier.padding(pad))

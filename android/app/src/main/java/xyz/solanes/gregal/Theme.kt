@@ -232,7 +232,8 @@ object GregalType {
     /** Capçaleres de secció: petites i grises, en minúscula de frase (sense majúscules ni espaiat). */
     val overline = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
     /** El cos dels missatges del fil (bombolles de l'assistent i teves). */
-    val chatBody = TextStyle(fontSize = 16.sp, lineHeight = 26.sp)
+    /** 15/23: a 16/26 les respostes ocupaven massa pantalla al mòbil. */
+    val chatBody = TextStyle(fontSize = 15.sp, lineHeight = 23.sp)
     /** Hores, rebuts i separadors del fil. */
     val chatMeta = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
 }
@@ -287,7 +288,7 @@ object GregalChat {
     /** Botons circulars de la capçalera (menú, ordinador): target tàctil sencer. */
     val control = 44.dp
     /** L'avatar centrat de la capçalera. */
-    val headerAvatar = 44
+    val headerAvatar = 38
     /** Botó d'enviar del compositor. */
     val send = 40.dp
     /** La franja «2 feines en marxa» sobre el compositor. */
@@ -453,13 +454,47 @@ val GrafitClar = paleta(
     onAccent = Color(0xFFFFFFFF),
 )
 
+/** Atmosfera: el fons fosc lleugerament blavós («Midnight Atmosphere») en
+ *  lloc del negre, tres graons de superfície que es distingeixen i l'accent
+ *  lavanda de Gregal. Pensat perquè el color de cada vent hi respiri: el fons
+ *  no és pla i els tints suaus (windWash, la llum de la portada) s'hi veuen. */
+val AtmosferaFosc = paleta(
+    dark = true,
+    accent = Color(0xFF929CE5), accentSoft = Color(0xFFB6BDF2),
+    aqua = Color(0xFF7FD6C2), sand = Color(0xFFF2B48E),
+    bg = Color(0xFF101218), abyss = Color(0xFF0B0D12),
+    surface = Color(0xFF191D26), surfaceHi = Color(0xFF252B36),
+    ink = Color(0xFFF4F5FA), text = Color(0xFFEDEEF4),
+    muted = Color(0xFFA3A9BA), faint = Color(0xFF8D94A6),
+    green = Color(0xFF86E3A6), red = Color(0xFFFF8F86),
+    lila = Color(0xFFC9B2FF), lilaFons = Color(0xFF26243F),
+    onAccent = Color(0xFF101218),
+)
+val AtmosferaClar = paleta(
+    dark = false,
+    accent = Color(0xFF4A55BE), accentSoft = Color(0xFF3B45A6),
+    aqua = Color(0xFF0E7470), sand = Color(0xFF9A4E1E),
+    bg = Color(0xFFF3F4F9), abyss = Color(0xFFE9EBF3),
+    surface = Color(0xFFFFFFFF), surfaceHi = Color(0xFFE5E8F1),
+    ink = Color(0xFF12141C), text = Color(0xFF20232E),
+    muted = Color(0xFF575E73), faint = Color(0xFF686F85),
+    green = Color(0xFF2F6B1F), red = Color(0xFFC2332E),
+    lila = Color(0xFF7444D6), lilaFons = Color(0xFFECE8FB),
+    onAccent = Color(0xFFFFFFFF),
+)
+
 /** Un tema amb nom i les dues cares. L'id viu a les preferències. */
 data class GregalTema(val id: String, val clar: GregalPalette, val fosc: GregalPalette) {
     fun perMode(fosc_: Boolean): GregalPalette = if (fosc_) fosc else clar
 }
 
-/** Tots els temes, el de sempre primer (és el defecte i no ha de canviar). */
+/** El tema de qui no n'ha triat cap: Atmosfera. «gregal» (la paleta de
+ *  `docs/identitat.md`, amb el negre AMOLED) continua sent-hi per a qui el vulgui. */
+const val TemaPerDefecte = "atmosfera"
+
+/** Tots els temes, el per defecte primer i després el de sempre. */
 val GregalTemes: List<GregalTema> = listOf(
+    GregalTema("atmosfera", AtmosferaClar, AtmosferaFosc),
     GregalTema("gregal", LightPal, DarkPal),
     GregalTema("nit", NitClar, NitFosc),
     GregalTema("calma", CalmaClar, CalmaFosc),
@@ -468,9 +503,9 @@ val GregalTemes: List<GregalTema> = listOf(
 )
 
 fun temaPerId(id: String?): GregalTema =
-    GregalTemes.firstOrNull { it.id == id } ?: GregalTemes.first()
+    GregalTemes.firstOrNull { it.id == id } ?: GregalTemes.first { it.id == TemaPerDefecte }
 
-/** Tria la paleta: el tema triat (gregal per defecte) i el mode
+/** Tria la paleta: el tema triat ([TemaPerDefecte] si no n'hi ha) i el mode
  *  ('clar', 'fosc' o 'sistema', com la web). */
 fun paletteFor(temaId: String?, mode: String, systemDark: Boolean): GregalPalette {
     val fosc = when (mode) {
