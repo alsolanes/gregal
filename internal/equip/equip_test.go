@@ -201,7 +201,7 @@ func TestTeamWaitsForPersonAndResumes(t *testing.T) {
 		return "Done with sessions."
 	}}
 	calls := crida.Open(t.TempDir())
-	r := &Runner{Brain: brain, Worker: worker, Opts: Options{Calls: calls, To: "aleix"}}
+	r := &Runner{Brain: brain, Worker: worker, Opts: Options{Calls: calls, To: "anna"}}
 	st, err := r.Start(context.Background(), repo, "auth")
 	if err != nil {
 		t.Fatal(err)
@@ -213,10 +213,10 @@ func TestTeamWaitsForPersonAndResumes(t *testing.T) {
 		t.Fatalf("status %s lot %+v", st.Status, st.Lots[0])
 	}
 	c, _ := calls.Get(st.Lots[0].CallID)
-	if c.Kind != crida.KindDecision || len(c.Options) != 2 || c.To != "aleix" {
+	if c.Kind != crida.KindDecision || len(c.Options) != 2 || c.To != "anna" {
 		t.Fatalf("call = %+v", c)
 	}
-	if _, err := calls.Answer(c.ID, "aleix", "Sessions", "revocables"); err != nil {
+	if _, err := calls.Answer(c.ID, "anna", "Sessions", "revocables"); err != nil {
 		t.Fatal(err)
 	}
 	st, _ = Load(repo, st.ID)

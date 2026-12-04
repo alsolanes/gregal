@@ -71,7 +71,7 @@ func TestMaintainWorksLabelledIssueIntoDraftPR(t *testing.T) {
 	r := &Runner{Brain: brain, Worker: worker, Opts: Options{Calls: calls}}
 	cfg := &config.Config{}
 	cfg.Team.Maintenance.Label = "gregal"
-	rep, err := r.Maintain(context.Background(), repo, cfg, []string{"aleix"})
+	rep, err := r.Maintain(context.Background(), repo, cfg, []string{"anna"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,12 +88,12 @@ func TestMaintainWorksLabelledIssueIntoDraftPR(t *testing.T) {
 	if l := gh.did("issue list"); !strings.Contains(strings.Join(l, " "), "--label gregal") {
 		t.Fatalf("only labelled issues: %v", l)
 	}
-	open, _ := calls.List(crida.StateOpen, "aleix")
+	open, _ := calls.List(crida.StateOpen, "anna")
 	if len(open) != 1 || open[0].Kind != crida.KindReview {
 		t.Fatalf("review call = %+v", open)
 	}
 	// Una segona passada no torna a agafar la mateixa issue.
-	rep, err = r.Maintain(context.Background(), repo, cfg, []string{"aleix"})
+	rep, err = r.Maintain(context.Background(), repo, cfg, []string{"anna"})
 	if err != nil || len(rep.Worked) != 0 || len(*pushed) != 1 {
 		t.Fatalf("second pass rep %+v err %v", rep, err)
 	}

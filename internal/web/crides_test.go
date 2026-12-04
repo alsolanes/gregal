@@ -17,7 +17,7 @@ func cridesServer(t *testing.T) *Server {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	s := goalTestServer(t)
 	s.cwd = t.TempDir()
-	s.cfg.Team.People = []config.PersonCfg{{Name: "aleix", GitHub: "asolanes"}}
+	s.cfg.Team.People = []config.PersonCfg{{Name: "anna", GitHub: "annagh"}}
 	return s
 }
 
@@ -33,7 +33,7 @@ func callsDo(t *testing.T, h http.HandlerFunc, method, url, body string) (int, m
 func TestCallsAPIRaiseAnswer(t *testing.T) {
 	s := cridesServer(t)
 	code, out := callsDo(t, s.handleCalls, "POST", "/api/v2/calls",
-		`{"from":"seguretat","to":"aleix","kind":"decision","why":"JWT o sessions?","options":[{"label":"JWT"},{"label":"Sessions"}]}`)
+		`{"from":"seguretat","to":"anna","kind":"decision","why":"JWT o sessions?","options":[{"label":"JWT"},{"label":"Sessions"}]}`)
 	if code != 200 {
 		t.Fatalf("raise %d %v", code, out)
 	}
@@ -56,21 +56,21 @@ func TestCallsAPIRaiseAnswer(t *testing.T) {
 
 func TestMentionCallsAndCodeScan(t *testing.T) {
 	s := cridesServer(t)
-	s.mentionCalls("Brisa", "Això ho ha de decidir @asolanes, no nosaltres.", "rotllana:r1", "rot:m1", "chat")
-	s.mentionCalls("Brisa", "Això ho ha de decidir @asolanes, no nosaltres.", "rotllana:r1", "rot:m1", "chat")
-	s.mentionCalls("Brisa", "escriu a aleix@exemple.cat", "rotllana:r1", "rot:m2", "chat")
-	open, _ := cridaStore().List("open", "aleix")
+	s.mentionCalls("Brisa", "Això ho ha de decidir @annagh, no nosaltres.", "rotllana:r1", "rot:m1", "chat")
+	s.mentionCalls("Brisa", "Això ho ha de decidir @annagh, no nosaltres.", "rotllana:r1", "rot:m1", "chat")
+	s.mentionCalls("Brisa", "escriu a anna@exemple.cat", "rotllana:r1", "rot:m2", "chat")
+	open, _ := cridaStore().List("open", "anna")
 	if len(open) != 1 || open[0].Kind != "mention" || open[0].From != "Brisa" {
 		t.Fatalf("open = %+v", open)
 	}
-	if err := os.WriteFile(filepath.Join(s.cwd, "main.go"), []byte("package main\n// TODO(@aleix): quina cua?\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(s.cwd, "main.go"), []byte("package main\n// TODO(@anna): quina cua?\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	code, out := callsDo(t, s.handleCallScan, "POST", "/api/v2/calls/scan", "")
 	if code != 200 || out["found"].(float64) != 1 {
 		t.Fatalf("scan %d %v", code, out)
 	}
-	open, _ = cridaStore().List("open", "aleix")
+	open, _ = cridaStore().List("open", "anna")
 	if len(open) != 2 || open[1].Link != "main.go:2" {
 		t.Fatalf("open = %+v", open)
 	}

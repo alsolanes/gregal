@@ -30,7 +30,7 @@ func ghPost(s *Server, event, body, sig string) *httptest.ResponseRecorder {
 func TestGitHubWebhook(t *testing.T) {
 	s := cridesServer(t)
 	t.Cleanup(waitBackground)
-	body := `{"action":"created","comment":{"id":5,"body":"@asolanes mira això","html_url":"https://github.com/o/r/issues/1#c5"},"sender":{"login":"x"}}`
+	body := `{"action":"created","comment":{"id":5,"body":"@annagh mira això","html_url":"https://github.com/o/r/issues/1#c5"},"sender":{"login":"x"}}`
 	if rec := ghPost(s, "issue_comment", body, ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("without a secret the webhook must be closed: %d", rec.Code)
 	}
@@ -41,7 +41,7 @@ func TestGitHubWebhook(t *testing.T) {
 	if rec := ghPost(s, "issue_comment", body, signGH("s3cret", body)); rec.Code != 200 {
 		t.Fatalf("good signature: %d %s", rec.Code, rec.Body)
 	}
-	open, _ := cridaStore().List("open", "aleix")
+	open, _ := cridaStore().List("open", "anna")
 	if len(open) != 1 || open[0].Link != "https://github.com/o/r/issues/1#c5" {
 		t.Fatalf("mention call = %+v", open)
 	}

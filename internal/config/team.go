@@ -9,7 +9,7 @@ import (
 //
 //	team:
 //	  people:
-//	    - {name: aleix, github: aleixsolanes}
+//	    - {name: anna, github: annagh}
 //	  budget: {daily_usd: 5, per_role_usd: 2}
 //	  roles:
 //	    - {name: seguretat, zone: ["internal/web/auth*", "internal/identity/"], model: "", prompt: "..."}

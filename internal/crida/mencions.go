@@ -50,7 +50,7 @@ var commentMarks = []string{"//", "#", "/*", "<!--", "--", ";", "*"}
 // skipDirs no es recorren mai.
 var skipDirs = map[string]bool{".git": true, "node_modules": true, "vendor": true, ".gregal": true, "dist": true, "build": true, ".kotlin": true, ".gradle": true}
 
-// ScanCode busca mencions dins de comentaris («// TODO(@aleix): …») als
+// ScanCode busca mencions dins de comentaris («// TODO(@anna): …») als
 // fitxers de text del projecte. Com a molt maxHits resultats.
 func ScanCode(root string, people []Person, maxHits int) ([]CodeHit, error) {
 	if len(people) == 0 {

@@ -54,7 +54,7 @@ func TestParseDecisionAndMatchAnswer(t *testing.T) {
 func TestWriteAndListADR(t *testing.T) {
 	root := t.TempDir()
 	d, _ := ParseDecision(decideArgs)
-	d.Chosen, d.Reason, d.By = "Sessions a Postgres", "cal poder tancar sessions robades", "Aleix"
+	d.Chosen, d.Reason, d.By = "Sessions a Postgres", "cal poder tancar sessions robades", "Anna"
 	p1, err := WriteADR(root, d)
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestWriteAndListADR(t *testing.T) {
 		t.Fatalf("list %v %v", adrs, err)
 	}
 	a := adrs[0]
-	if a.Chosen != "Sessions a Postgres" || a.Reason != "cal poder tancar sessions robades" || a.By != "Aleix" || a.Provisional || len(a.Files) != 1 {
+	if a.Chosen != "Sessions a Postgres" || a.Reason != "cal poder tancar sessions robades" || a.By != "Anna" || a.Provisional || len(a.Files) != 1 {
 		t.Fatalf("adr = %+v", a)
 	}
 }
@@ -96,14 +96,14 @@ func TestProvisionalRaisesCallAndSyncs(t *testing.T) {
 	if n := SyncProvisional(root, data); n != 0 {
 		t.Fatalf("an open call must not resolve the ADR (%d)", n)
 	}
-	if _, err := store.Answer(id, "aleix", "JWT", "no tenim Postgres"); err != nil {
+	if _, err := store.Answer(id, "anna", "JWT", "no tenim Postgres"); err != nil {
 		t.Fatal(err)
 	}
 	if n := SyncProvisional(root, data); n != 1 {
 		t.Fatalf("synced %d", n)
 	}
 	adrs, _ := ListADRs(root)
-	if adrs[0].Provisional || adrs[0].Chosen != "JWT" || adrs[0].Reason != "no tenim Postgres" || adrs[0].By != "aleix" {
+	if adrs[0].Provisional || adrs[0].Chosen != "JWT" || adrs[0].Reason != "no tenim Postgres" || adrs[0].By != "anna" {
 		t.Fatalf("after sync %+v", adrs[0])
 	}
 }

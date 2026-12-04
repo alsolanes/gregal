@@ -80,7 +80,7 @@ func TestEquipAPIStartStatus(t *testing.T) {
 
 func TestEquipApproverAsksThroughCalls(t *testing.T) {
 	s := cridesServer(t)
-	approve := s.equipApprover("aleix")
+	approve := s.equipApprover("anna")
 	var call llm.ToolCall
 	call.Function.Name = "bash"
 	call.Function.Arguments = `{"command":"go test ./..."}`
@@ -89,12 +89,12 @@ func TestEquipApproverAsksThroughCalls(t *testing.T) {
 	var open []callreg.Call
 	for i := 0; i < 200 && len(open) == 0; i++ {
 		time.Sleep(10 * time.Millisecond)
-		open, _ = cridaStore().List(callreg.StateOpen, "aleix")
+		open, _ = cridaStore().List(callreg.StateOpen, "anna")
 	}
 	if len(open) != 1 || !strings.Contains(open[0].Why, "go test") || len(open[0].Options) != 2 {
 		t.Fatalf("open = %+v", open)
 	}
-	if _, err := cridaStore().Answer(open[0].ID, "aleix", "Permet", ""); err != nil {
+	if _, err := cridaStore().Answer(open[0].ID, "anna", "Permet", ""); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -113,7 +113,7 @@ func TestEquipApproverAsksThroughCalls(t *testing.T) {
 	if approve(context.Background(), call, "") {
 		t.Fatal("nobody answered: denied")
 	}
-	if open, _ := cridaStore().List(callreg.StateOpen, "aleix"); len(open) != 0 {
+	if open, _ := cridaStore().List(callreg.StateOpen, "anna"); len(open) != 0 {
 		t.Fatalf("an expired approval must not stay open: %+v", open)
 	}
 }
