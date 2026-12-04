@@ -119,14 +119,18 @@ export const attach = {
     this.box.id = 'attachMenu';
     this.box.hidden = true;
     // data-i18n: el menú es crea un cop i aplica() el retradueix.
-    const opcio = (a, icona, clau) => '<button data-a="' + a + '"><b>' + icona + ' <span data-i18n="' + clau + '">' + esc(T(clau)) + '</span></b>' +
-      '<span data-i18n="' + clau + 'Hint">' + esc(T(clau + 'Hint')) + '</span></button>';
+    // Icones dibuixades del joc de la shell (shell-icons.js), no emoji: l'emoji
+    // canvia de forma i de color a cada sistema i desentonava amb la resta.
+    const icona = nom => (window.gregalIcon && window.gregalIcon(nom)) || '';
+    const opcio = (a, nom, clau) => '<button data-a="' + a + '"><span class="am-ic">' + icona(nom) + '</span><span class="am-tx">' +
+      '<b data-i18n="' + clau + '">' + esc(T(clau)) + '</b>' +
+      '<span data-i18n="' + clau + 'Hint">' + esc(T(clau + 'Hint')) + '</span></span></button>';
     this.box.innerHTML =
-      opcio('img', '🖼️', 'attach.images') +
-      opcio('doc', '📄', 'attach.document') +
-      opcio('folder', '📁', 'attach.projectFolder') +
-      opcio('extfolder', '🌐', 'attach.externalFolder') +
-      opcio('workspace', '⚡', 'attach.changeProject');
+      opcio('img', 'image', 'attach.images') +
+      opcio('doc', 'office', 'attach.document') +
+      opcio('folder', 'fitxers', 'attach.projectFolder') +
+      opcio('extfolder', 'folderOut', 'attach.externalFolder') +
+      opcio('workspace', 'swap', 'attach.changeProject');
     document.body.appendChild(this.box);
     this.box.querySelectorAll('button').forEach(b => {
       b.onclick = () => {

@@ -46,6 +46,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
@@ -636,9 +638,12 @@ fun ComposerPlusMenu(
 ) {
     androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
         @Composable
-        fun item(label: String, help: String = "", enabled: Boolean = true, checked: Boolean = false, onClick: () -> Unit) {
+        fun item(label: String, help: String = "", enabled: Boolean = true, checked: Boolean = false,
+            icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
             androidx.compose.material3.DropdownMenuItem(
                 enabled = enabled,
+                // Les mateixes icones que el «+» de Vents (VentsComposer): dibuixades, no emoji.
+                leadingIcon = icon?.let { { Icon(it, null, tint = if (enabled) Sea else Faint) } },
                 text = {
                     Column {
                         Text(label, color = if (enabled) Ink else Faint, fontSize = GregalSize.body)
@@ -649,9 +654,9 @@ fun ComposerPlusMenu(
                 onClick = { onClick(); onClose() },
             )
         }
-        item(tr(lang, "app.composer.attach"), enabled = canAttach, onClick = onAttach)
-        item(tr(lang, "app.composer.attachDoc"), tr(lang, "app.composer.attachDocHelp"), onClick = onAttachDoc)
-        item(tr(lang, "app.composer.compare"), enabled = canUseInput, onClick = onCompare)
+        item(tr(lang, "app.composer.attach"), enabled = canAttach, icon = Icons.Rounded.Image, onClick = onAttach)
+        item(tr(lang, "app.composer.attachDoc"), tr(lang, "app.composer.attachDocHelp"), icon = Icons.Rounded.Description, onClick = onAttachDoc)
+        item(tr(lang, "app.composer.compare"), enabled = canUseInput, icon = Icons.AutoMirrored.Rounded.CompareArrows, onClick = onCompare)
         androidx.compose.material3.HorizontalDivider(color = Line)
         Text(tr(lang, "app.mode.more"), Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.Bold)

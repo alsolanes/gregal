@@ -1295,11 +1295,15 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
 #attachMenu, #attachPick { position:fixed; z-index:62; background:var(--panel);
   border:1px solid var(--line-hi); border-radius:12px; box-shadow:0 20px 48px var(--ombra); padding:7px; }
 #attachMenu[hidden], #attachPick[hidden] { display:none; }
-#attachMenu button { display:flex; flex-direction:column; width:100%; padding:9px 12px; border:0; border-radius:8px;
-  background:transparent; text-align:left; cursor:pointer; transition:background .12s ease, transform .12s ease; }
-#attachMenu button:hover { background:var(--surface-hi); transform:translateX(2px); }
+#attachMenu button { display:flex; align-items:flex-start; gap:10px; width:100%; padding:9px 12px; border:0; border-radius:8px;
+  background:transparent; text-align:left; cursor:pointer; transition:background .12s ease; }
+#attachMenu button:hover { background:var(--surface-hi); }
+#attachMenu .am-ic { flex:none; display:grid; place-items:center; width:18px; height:18px; margin-top:1px; color:var(--muted); }
+#attachMenu .am-ic svg { width:18px; height:18px; }
+#attachMenu button:hover .am-ic { color:var(--ink); }
+#attachMenu .am-tx { min-width:0; }
 #attachMenu b { display:block; color:var(--ink); font-size:var(--t2); font-weight:550; letter-spacing:-.01em; }
-#attachMenu span { display:block; margin-top:2px; color:var(--muted); font-size:var(--t1); line-height:1.3; }
+#attachMenu .am-tx span { display:block; margin-top:2px; color:var(--muted); font-size:var(--t1); line-height:1.3; }
 #attachPick { width:332px; max-height:min(52vh,420px); display:flex; flex-direction:column; gap:6px; }
 .ap-head { padding:3px 5px; color:var(--ink); font-size:var(--t2); font-weight:560; }
 .ap-q { min-height:29px; padding:5px 8px; color:var(--text); background:var(--surface);
