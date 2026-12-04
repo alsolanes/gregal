@@ -69,23 +69,12 @@ type RoleSpec struct {
 // Normalize neteja i valida el contracte. Amb rols configurats, un lot ha
 // de ser d'un d'aquests rols i, si no porta zona, hereta la del rol.
 func (c *Contract) Normalize(roles []RoleSpec) error {
-	var crit []string
-	for _, k := range c.Criteria {
-		if k = strings.TrimSpace(k); k != "" {
-			crit = append(crit, k)
-		}
-	}
+	crit := trimNonEmpty(c.Criteria)
 	if len(crit) == 0 {
 		return errors.New("el contracte necessita criteris d'acceptació")
 	}
 	c.Criteria = crit
-	var checks []string
-	for _, k := range c.Checks {
-		if k = strings.TrimSpace(k); k != "" {
-			checks = append(checks, k)
-		}
-	}
-	c.Checks = checks
+	c.Checks = trimNonEmpty(c.Checks)
 	if len(c.Lots) == 0 {
 		return errors.New("el contracte necessita almenys un lot")
 	}
@@ -98,47 +87,75 @@ func (c *Contract) Normalize(roles []RoleSpec) error {
 	}
 	seen := map[string]bool{}
 	for i := range c.Lots {
-		l := &c.Lots[i]
-		l.Role = Slug(l.Role)
-		if l.Role == "" {
-			return fmt.Errorf("el lot %d no té rol", i+1)
-		}
-		if seen[l.Role] {
-			return fmt.Errorf("el rol %s té dos lots", l.Role)
-		}
-		seen[l.Role] = true
-		if strings.TrimSpace(l.Task) == "" {
-			return fmt.Errorf("el lot de %s no té feina", l.Role)
-		}
-		if len(roles) > 0 {
-			spec, ok := byName[l.Role]
-			if !ok {
-				return fmt.Errorf("el rol %s no és cap dels configurats", l.Role)
-			}
-			if len(cleanZone(l.Zone)) == 0 {
-				l.Zone = spec.Zone
-			}
-			l.Model, l.Prompt = spec.Model, spec.Prompt
-		}
-		l.Zone = cleanZone(l.Zone)
-		if len(l.Zone) == 0 {
-			return fmt.Errorf("el lot de %s no té zona", l.Role)
+		if err := normalizeLot(i, &c.Lots[i], seen, roles, byName); err != nil {
+			return err
 		}
 	}
-	for i := range c.Lots {
-		for _, d := range c.Lots[i].DependsOn {
-			if !seen[Slug(d)] {
-				return fmt.Errorf("%s depèn de %s, que no és cap lot", c.Lots[i].Role, d)
-			}
-		}
-		for j := i + 1; j < len(c.Lots); j++ {
-			if a, b, ok := zonesOverlap(c.Lots[i].Zone, c.Lots[j].Zone); ok {
-				return fmt.Errorf("les zones de %s (%s) i %s (%s) es trepitgen", c.Lots[i].Role, a, c.Lots[j].Role, b)
-			}
-		}
+	if err := checkLotLinks(c.Lots, seen); err != nil {
+		return err
 	}
 	if cyclic(c.Lots) {
 		return errors.New("les dependències entre lots fan un cercle")
+	}
+	return nil
+}
+
+// trimNonEmpty retalla cada element i descarta els buits.
+func trimNonEmpty(xs []string) []string {
+	var out []string
+	for _, k := range xs {
+		if k = strings.TrimSpace(k); k != "" {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// normalizeLot neteja i valida el lot i-èsim: rol únic, feina, rol
+// configurat (del qual hereta zona, model i prompt) i zona.
+func normalizeLot(i int, l *Lot, seen map[string]bool, roles []RoleSpec, byName map[string]RoleSpec) error {
+	l.Role = Slug(l.Role)
+	if l.Role == "" {
+		return fmt.Errorf("el lot %d no té rol", i+1)
+	}
+	if seen[l.Role] {
+		return fmt.Errorf("el rol %s té dos lots", l.Role)
+	}
+	seen[l.Role] = true
+	if strings.TrimSpace(l.Task) == "" {
+		return fmt.Errorf("el lot de %s no té feina", l.Role)
+	}
+	if len(roles) > 0 {
+		spec, ok := byName[l.Role]
+		if !ok {
+			return fmt.Errorf("el rol %s no és cap dels configurats", l.Role)
+		}
+		if len(cleanZone(l.Zone)) == 0 {
+			l.Zone = spec.Zone
+		}
+		l.Model, l.Prompt = spec.Model, spec.Prompt
+	}
+	l.Zone = cleanZone(l.Zone)
+	if len(l.Zone) == 0 {
+		return fmt.Errorf("el lot de %s no té zona", l.Role)
+	}
+	return nil
+}
+
+// checkLotLinks comprova que les dependències apuntin a lots existents i
+// que les zones de dos lots no es trepitgin.
+func checkLotLinks(lots []Lot, seen map[string]bool) error {
+	for i := range lots {
+		for _, d := range lots[i].DependsOn {
+			if !seen[Slug(d)] {
+				return fmt.Errorf("%s depèn de %s, que no és cap lot", lots[i].Role, d)
+			}
+		}
+		for j := i + 1; j < len(lots); j++ {
+			if a, b, ok := zonesOverlap(lots[i].Zone, lots[j].Zone); ok {
+				return fmt.Errorf("les zones de %s (%s) i %s (%s) es trepitgen", lots[i].Role, a, lots[j].Role, b)
+			}
+		}
 	}
 	return nil
 }
@@ -218,32 +235,36 @@ func InZone(file string, zone []string) bool {
 func zonesOverlap(a, b []string) (string, string, bool) {
 	for _, x := range a {
 		for _, y := range b {
-			px, py := strings.TrimSuffix(zonePrefix(x), "/"), strings.TrimSuffix(zonePrefix(y), "/")
-			exactX, exactY := !strings.ContainsAny(x, "*?["), !strings.ContainsAny(y, "*?[")
-			switch {
-			case px == "" || py == "":
+			if patternsOverlap(x, y) {
 				return x, y, true
-			case exactX && exactY:
-				if px == py || strings.HasPrefix(px, py+"/") || strings.HasPrefix(py, px+"/") {
-					return x, y, true
-				}
-			default:
-				// Amb comodins només es pot dir que es trepitgen si un prefix
-				// conté l'altre i cap dels dos és un patró d'un sol nivell
-				// diferent («docs/*.md» i «docs/*.txt» no es toquen).
-				if px == py && x != y && strings.Contains(x+y, "**") {
-					return x, y, true
-				}
-				if px != py && (strings.HasPrefix(px, py+"/") || strings.HasPrefix(py, px+"/")) {
-					return x, y, true
-				}
-				if x == y {
-					return x, y, true
-				}
 			}
 		}
 	}
 	return "", "", false
+}
+
+// patternsOverlap diu si dos patrons de zona poden cobrir el mateix fitxer.
+func patternsOverlap(x, y string) bool {
+	px, py := strings.TrimSuffix(zonePrefix(x), "/"), strings.TrimSuffix(zonePrefix(y), "/")
+	exactX, exactY := !strings.ContainsAny(x, "*?["), !strings.ContainsAny(y, "*?[")
+	nested := strings.HasPrefix(px, py+"/") || strings.HasPrefix(py, px+"/")
+	switch {
+	case px == "" || py == "":
+		return true
+	case exactX && exactY:
+		return px == py || nested
+	default:
+		// Amb comodins només es pot dir que es trepitgen si un prefix
+		// conté l'altre i cap dels dos és un patró d'un sol nivell
+		// diferent («docs/*.md» i «docs/*.txt» no es toquen).
+		if px == py && x != y && strings.Contains(x+y, "**") {
+			return true
+		}
+		if px != py && nested {
+			return true
+		}
+		return x == y
+	}
 }
 
 func cyclic(lots []Lot) bool {

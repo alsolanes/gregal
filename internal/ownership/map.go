@@ -86,6 +86,25 @@ func mapCtx(ctx context.Context, root string, now time.Time) (TheoryMap, error) 
 
 	files, gitOK := gitFiles(ctx, root)
 	tm.Git = gitOK
+	byMod := filesByModule(files)
+	addADRs(root, get)
+	addQuestions(root, now, get)
+
+	if !gitOK {
+		tm.Note = "sense git: només decisions i preguntes"
+	} else {
+		addAuthorship(ctx, root, byMod, get, &tm)
+	}
+
+	for _, m := range mods {
+		tm.Modules = append(tm.Modules, *m)
+	}
+	sort.Slice(tm.Modules, func(i, j int) bool { return tm.Modules[i].Name < tm.Modules[j].Name })
+	return tm, nil
+}
+
+// filesByModule agrupa els fitxers per mòdul, sense els de .gregal/.
+func filesByModule(files []string) map[string][]string {
 	byMod := map[string][]string{}
 	for _, f := range files {
 		if strings.HasPrefix(f, ".gregal/") {
@@ -94,7 +113,11 @@ func mapCtx(ctx context.Context, root string, now time.Time) (TheoryMap, error) 
 		mod := ModuleOf(f)
 		byMod[mod] = append(byMod[mod], f)
 	}
+	return byMod
+}
 
+// addADRs apunta cada decisió als mòduls dels fitxers que toca.
+func addADRs(root string, get func(string) *Module) {
 	adrs, _ := ListADRs(root)
 	for _, a := range adrs {
 		seen := map[string]bool{}
@@ -108,6 +131,11 @@ func mapCtx(ctx context.Context, root string, now time.Time) (TheoryMap, error) 
 			m.ADRs = append(m.ADRs, filepath.Base(a.Path))
 		}
 	}
+}
+
+// addQuestions compta les preguntes de cada mòdul, les que toquen i
+// l'última defensa encertada.
+func addQuestions(root string, now time.Time, get func(string) *Module) {
 	qs, _ := LoadQuestions(root)
 	for _, q := range qs {
 		if q.Module == "" {
@@ -123,49 +151,43 @@ func mapCtx(ctx context.Context, root string, now time.Time) (TheoryMap, error) 
 			m.LastDefended = &t
 		}
 	}
+}
 
-	if !gitOK {
-		tm.Note = "sense git: només decisions i preguntes"
-	} else {
-		userEmail := strings.ToLower(gitConfig(root, "user.email"))
-		tm.User = gitConfig(root, "user.name")
-		agentCommits, authors := commitKinds(ctx, root)
-		names := make([]string, 0, len(byMod))
-		for n := range byMod {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		if len(names) > maxModules {
-			names = names[:maxModules]
-			tm.Note = "massa mòduls: només els primers"
-		}
-		for _, n := range names {
-			m := get(n)
-			fs := byMod[n]
-			m.Files = len(fs)
-			for _, f := range sample(fs, maxFilesPerModule) {
-				if ctx.Err() != nil {
-					tm.Note = "temps esgotat: mapa parcial"
-					break
-				}
-				if binaryExt[strings.ToLower(filepath.Ext(f))] {
-					continue
-				}
-				m.Sampled++
-				blameInto(ctx, root, f, userEmail, agentCommits, authors, m)
+// addAuthorship reparteix les línies de cada mòdul entre la persona,
+// l'agent i la resta amb git blame sobre una mostra de fitxers.
+func addAuthorship(ctx context.Context, root string, byMod map[string][]string, get func(string) *Module, tm *TheoryMap) {
+	userEmail := strings.ToLower(gitConfig(root, "user.email"))
+	tm.User = gitConfig(root, "user.name")
+	agentCommits, authors := commitKinds(ctx, root)
+	names := make([]string, 0, len(byMod))
+	for n := range byMod {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	if len(names) > maxModules {
+		names = names[:maxModules]
+		tm.Note = "massa mòduls: només els primers"
+	}
+	for _, n := range names {
+		m := get(n)
+		fs := byMod[n]
+		m.Files = len(fs)
+		for _, f := range sample(fs, maxFilesPerModule) {
+			if ctx.Err() != nil {
+				tm.Note = "temps esgotat: mapa parcial"
+				break
 			}
-			if m.Lines > 0 {
-				m.UserShare = round2(float64(m.User) / float64(m.Lines))
-				m.AgentShare = round2(float64(m.Agent) / float64(m.Lines))
+			if binaryExt[strings.ToLower(filepath.Ext(f))] {
+				continue
 			}
+			m.Sampled++
+			blameInto(ctx, root, f, userEmail, agentCommits, authors, m)
+		}
+		if m.Lines > 0 {
+			m.UserShare = round2(float64(m.User) / float64(m.Lines))
+			m.AgentShare = round2(float64(m.Agent) / float64(m.Lines))
 		}
 	}
-
-	for _, m := range mods {
-		tm.Modules = append(tm.Modules, *m)
-	}
-	sort.Slice(tm.Modules, func(i, j int) bool { return tm.Modules[i].Name < tm.Modules[j].Name })
-	return tm, nil
 }
 
 func round2(f float64) float64 { return float64(int(f*100+0.5)) / 100 }
@@ -268,7 +290,7 @@ func blameInto(ctx context.Context, root, file, userEmail string, agentCommits m
 
 func isHex(s string) bool {
 	for _, r := range s {
-		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
 			return false
 		}
 	}

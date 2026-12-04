@@ -184,21 +184,8 @@ func (r *Runner) Maintain(ctx context.Context, dir string, cfg *config.Config, p
 
 	// 1. Els objectius a mitges (una persona ha respost, o es van aturar per
 	// pressupost un altre dia) continuen.
-	for i := range ms.Issues {
-		e := &ms.Issues[i]
-		if e.Goal == "" || (e.Status != StatusWaiting && e.Status != StatusWorking) {
-			continue
-		}
-		st, err := Load(root, e.Goal)
-		if err != nil {
-			e.Status, e.Why = StatusFailed, err.Error()
-			continue
-		}
-		if err := r.Run(ctx, st); err != nil {
-			return rep, err
-		}
-		rep.Worked = append(rep.Worked, e.Issue)
-		r.afterGoal(ctx, root, m, people, e, st, &rep)
+	if err := r.resumeMaintGoals(ctx, root, m, people, &ms, &rep); err != nil {
+		return rep, err
 	}
 
 	// 2. Una issue nova, si hi ha lloc.
@@ -210,13 +197,42 @@ func (r *Runner) Maintain(ctx context.Context, dir string, cfg *config.Config, p
 		rep.Skipped = fmt.Sprintf("ja hi ha %d PR obertes de l'equip (màxim %d)", open, m.MaxPRs())
 		return rep, nil
 	}
+	err = r.takeNewIssue(ctx, root, m, people, &ms, &rep)
+	return rep, err
+}
+
+// resumeMaintGoals fa continuar els objectius de les issues que esperaven o
+// treballaven.
+func (r *Runner) resumeMaintGoals(ctx context.Context, root string, m config.MaintenanceCfg, people []string, ms *MaintState, rep *MaintReport) error {
+	for i := range ms.Issues {
+		e := &ms.Issues[i]
+		if e.Goal == "" || (e.Status != StatusWaiting && e.Status != StatusWorking) {
+			continue
+		}
+		st, err := Load(root, e.Goal)
+		if err != nil {
+			e.Status, e.Why = StatusFailed, err.Error()
+			continue
+		}
+		if err := r.Run(ctx, st); err != nil {
+			return err
+		}
+		rep.Worked = append(rep.Worked, e.Issue)
+		r.afterGoal(ctx, root, m, people, e, st, rep)
+	}
+	return nil
+}
+
+// takeNewIssue agafa la primera issue etiquetada que encara no té objectiu i
+// la fa treballar (una per passada).
+func (r *Runner) takeNewIssue(ctx context.Context, root string, m config.MaintenanceCfg, people []string, ms *MaintState, rep *MaintReport) error {
 	out, err := GH(ctx, root, append([]string{"issue", "list", "--state", "open", "--label", m.MaintenanceLabel(), "--limit", "20", "--json", "number,title,body,url"}, repoArgs(m)...)...)
 	if err != nil {
-		return rep, err
+		return err
 	}
 	var issues []Issue
 	if err := json.Unmarshal([]byte(out), &issues); err != nil {
-		return rep, err
+		return err
 	}
 	for _, is := range issues {
 		if ms.entry(is.Number) != nil {
@@ -227,20 +243,20 @@ func (r *Runner) Maintain(ctx context.Context, dir string, cfg *config.Config, p
 		st, err := r.Start(ctx, root, IssueGoal(is))
 		if err != nil {
 			e.Status, e.Why = StatusFailed, err.Error()
-			_ = saveMaint(root, ms)
-			return rep, nil
+			_ = saveMaint(root, *ms)
+			return nil
 		}
 		e.Goal = st.ID
-		_ = saveMaint(root, ms)
+		_ = saveMaint(root, *ms)
 		if err := r.Run(ctx, st); err != nil {
 			e.Status = st.Status
-			return rep, err
+			return err
 		}
 		rep.Worked = append(rep.Worked, is.Number)
-		r.afterGoal(ctx, root, m, people, e, st, &rep)
+		r.afterGoal(ctx, root, m, people, e, st, rep)
 		break // una issue nova per passada
 	}
-	return rep, nil
+	return nil
 }
 
 // afterGoal: complert → PR en esborrany i crida de revisió; aturat → crida.

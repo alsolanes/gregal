@@ -140,6 +140,28 @@ func GenerateQuestions(ctx context.Context, chat Chat, root, diff string) ([]Que
 		return nil, errors.New("cap model configurat")
 	}
 	adrs, _ := ListADRs(root)
+	prompt := questionsPrompt(diff, adrs)
+	if prompt == "" {
+		return nil, errors.New("no hi ha canvis ni decisions per preguntar")
+	}
+	out, err := chat(ctx, questionsSystem, prompt)
+	if err != nil {
+		return nil, err
+	}
+	var raw []map[string]any
+	if err := DecodeJSON(out, &raw); err != nil {
+		return nil, fmt.Errorf("resposta del model il·legible: %w", err)
+	}
+	fresh := freshQuestions(raw, adrs, time.Now())
+	if len(fresh) == 0 {
+		return nil, errors.New("el model no ha proposat cap pregunta")
+	}
+	return storeQuestions(root, fresh)
+}
+
+// questionsPrompt és el material per a les preguntes: el diff i les
+// decisions més recents ("" si no n'hi ha cap).
+func questionsPrompt(diff string, adrs []ADR) string {
 	var b strings.Builder
 	if strings.TrimSpace(diff) != "" {
 		b.WriteString("DIFF:\n" + clipDiff(diff) + "\n\n")
@@ -152,18 +174,12 @@ func GenerateQuestions(ctx context.Context, chat Chat, root, diff string) ([]Que
 			fmt.Fprintf(&b, "- %s: %s → %s (reason: %s; files: %s)\n", filepath.Base(a.Path), a.Title, a.Chosen, a.Reason, strings.Join(a.Files, ", "))
 		}
 	}
-	if b.Len() == 0 {
-		return nil, errors.New("no hi ha canvis ni decisions per preguntar")
-	}
-	out, err := chat(ctx, questionsSystem, b.String())
-	if err != nil {
-		return nil, err
-	}
-	var raw []map[string]any
-	if err := DecodeJSON(out, &raw); err != nil {
-		return nil, fmt.Errorf("resposta del model il·legible: %w", err)
-	}
-	now := time.Now()
+	return b.String()
+}
+
+// freshQuestions converteix la resposta del model en com a molt 5
+// preguntes noves a la capsa 1.
+func freshQuestions(raw []map[string]any, adrs []ADR, now time.Time) []Question {
 	var fresh []Question
 	for _, m := range raw {
 		text := clip(oneLine(firstStr(m, "text", "question")), 400)
@@ -179,20 +195,31 @@ func GenerateQuestions(ctx context.Context, chat Chat, root, diff string) ([]Que
 		}
 		q.Module = ModuleOf(q.File)
 		if q.Module == "" && q.ADR != "" {
-			for _, a := range adrs {
-				if filepath.Base(a.Path) == q.ADR && len(a.Files) > 0 {
-					q.Module = ModuleOf(a.Files[0])
-				}
-			}
+			q.Module = adrModule(adrs, q.ADR)
 		}
 		fresh = append(fresh, q)
 		if len(fresh) == 5 {
 			break
 		}
 	}
-	if len(fresh) == 0 {
-		return nil, errors.New("el model no ha proposat cap pregunta")
+	return fresh
+}
+
+// adrModule és el mòdul del primer fitxer de l'ADR anomenat name (l'últim
+// que casa), o "".
+func adrModule(adrs []ADR, name string) string {
+	mod := ""
+	for _, a := range adrs {
+		if filepath.Base(a.Path) == name && len(a.Files) > 0 {
+			mod = ModuleOf(a.Files[0])
+		}
 	}
+	return mod
+}
+
+// storeQuestions desa les preguntes que encara no hi són (pel text) i torna
+// les afegides.
+func storeQuestions(root string, fresh []Question) ([]Question, error) {
 	qMu.Lock()
 	defer qMu.Unlock()
 	qs, err := LoadQuestions(root)
@@ -270,17 +297,7 @@ func AnswerQuestion(ctx context.Context, chat Chat, root, id, answer string, now
 	if idx < 0 {
 		return Grade{}, ErrNoQuestion
 	}
-	q := qs[idx]
-	var b strings.Builder
-	fmt.Fprintf(&b, "QUESTION: %s\n", q.Text)
-	if q.Expected != "" {
-		fmt.Fprintf(&b, "KEY POINTS OF A GOOD ANSWER: %s\n", q.Expected)
-	}
-	if src := evidence(root, q); src != "" {
-		b.WriteString("\nEVIDENCE FROM THE PROJECT:\n" + src + "\n")
-	}
-	fmt.Fprintf(&b, "\nDEVELOPER'S ANSWER: %s\n", clip(answer, 2000))
-	out, err := chat(ctx, gradeSystem, b.String())
+	out, err := chat(ctx, gradeSystem, gradePrompt(root, qs[idx], answer))
 	if err != nil {
 		return Grade{}, err
 	}
@@ -291,13 +308,7 @@ func AnswerQuestion(ctx context.Context, chat Chat, root, id, answer string, now
 	if err := DecodeJSON(out, &g); err != nil {
 		return Grade{}, fmt.Errorf("resposta del model il·legible: %w", err)
 	}
-	correct := false
-	switch v := g.Correct.(type) {
-	case bool:
-		correct = v
-	case string:
-		correct = strings.EqualFold(strings.TrimSpace(v), "true") || strings.EqualFold(strings.TrimSpace(v), "yes")
-	}
+	correct := truthy(g.Correct)
 
 	qMu.Lock()
 	defer qMu.Unlock()
@@ -318,6 +329,32 @@ func AnswerQuestion(ctx context.Context, chat Chat, root, id, answer string, now
 		return Grade{Correct: correct, Feedback: qs[i].LastFeedback, Expected: qs[i].Expected, Box: qs[i].Box, Due: qs[i].Due}, nil
 	}
 	return Grade{}, ErrNoQuestion
+}
+
+// gradePrompt és el material per corregir: la pregunta, els punts clau,
+// l'evidència del projecte i la resposta.
+func gradePrompt(root string, q Question, answer string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "QUESTION: %s\n", q.Text)
+	if q.Expected != "" {
+		fmt.Fprintf(&b, "KEY POINTS OF A GOOD ANSWER: %s\n", q.Expected)
+	}
+	if src := evidence(root, q); src != "" {
+		b.WriteString("\nEVIDENCE FROM THE PROJECT:\n" + src + "\n")
+	}
+	fmt.Fprintf(&b, "\nDEVELOPER'S ANSWER: %s\n", clip(answer, 2000))
+	return b.String()
+}
+
+// truthy llegeix el «correct» del model, booleà o text («true», «yes»).
+func truthy(v any) bool {
+	switch v := v.(type) {
+	case bool:
+		return v
+	case string:
+		return strings.EqualFold(strings.TrimSpace(v), "true") || strings.EqualFold(strings.TrimSpace(v), "yes")
+	}
+	return false
 }
 
 // ErrNoQuestion: la pregunta no existeix.

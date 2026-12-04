@@ -77,6 +77,7 @@ func (s *Server) maintLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			s.ownershipDueReminder(time.Now())
 			s.mu.Lock()
 			every := 0
 			if s.cfg != nil {

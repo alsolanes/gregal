@@ -282,6 +282,39 @@ func (r *Runner) agree(ctx context.Context, st *State) (Contract, error) {
 	}
 	user += "Write:\n- criteria: concrete, checkable acceptance criteria for the whole goal.\n- checks: shell commands the integrator runs at the repository root to verify (tests, build, linters); [] if none apply.\n- lots: one per role, with task (what this role delivers), zone (paths or globs it alone may edit, e.g. \"internal/web/\" or \"docs/*.md\"), depends_on (roles whose work it needs first) and interfaces (names, formats and contracts the other roles rely on).\nEvery file the goal needs must fall in exactly one zone; zones must not overlap. Keep the team small: one lot is fine for a small goal.\n" +
 		`JSON: {"criteria":["…"],"checks":["…"],"lots":[{"role":"…","task":"…","zone":["…"],"depends_on":[],"interfaces":"…"}]}`
+	c, err := r.draftContract(ctx, system, user)
+	if err != nil {
+		return Contract{}, err
+	}
+	r.emit(st, "equip", "contract", c.Summary())
+	// Cada cap de rol llegeix el contracte per ordre: objecta o passa.
+	objections, err := r.leadObjections(ctx, st, c)
+	if err != nil {
+		return Contract{}, err
+	}
+	if len(objections) == 0 {
+		return c, nil
+	}
+	raw, err := r.Brain.Ask(ctx, system, user+"\n\nYOUR DRAFT:\n"+c.Summary()+"\nOBJECTIONS FROM THE LEADS:\n- "+strings.Join(objections, "\n- ")+"\nRevise the contract to resolve them and reply with the JSON only.")
+	if err != nil {
+		return Contract{}, err
+	}
+	revised, err := ParseContract(raw)
+	if err == nil {
+		err = revised.Normalize(r.Opts.Roles)
+	}
+	if err != nil {
+		// La revisió no serveix: es queda el primer contracte, que era vàlid.
+		r.emit(st, "equip", "contract", "la revisió del contracte no és vàlida ("+err.Error()+"); es queda el primer")
+		return c, nil
+	}
+	r.emit(st, "equip", "contract", "contracte revisat:\n"+revised.Summary())
+	return revised, nil
+}
+
+// draftContract demana el contracte al coordinador i, si no és vàlid, li
+// torna a demanar un cop dient què falla.
+func (r *Runner) draftContract(ctx context.Context, system, user string) (Contract, error) {
 	raw, err := r.Brain.Ask(ctx, system, user)
 	if err != nil {
 		return Contract{}, err
@@ -303,8 +336,12 @@ func (r *Runner) agree(ctx context.Context, st *State) (Contract, error) {
 			return Contract{}, err
 		}
 	}
-	r.emit(st, "equip", "contract", c.Summary())
-	// Cada cap de rol llegeix el contracte per ordre: objecta o passa.
+	return c, nil
+}
+
+// leadObjections fa llegir el contracte a cada cap de rol per ordre i en
+// recull les objeccions.
+func (r *Runner) leadObjections(ctx context.Context, st *State, c Contract) ([]string, error) {
 	var objections []string
 	for _, l := range c.Lots {
 		ans, err := r.Brain.Ask(ctx, "You are the lead of the "+l.Role+" role in a software team. "+l.Prompt,
@@ -312,7 +349,7 @@ func (r *Runner) agree(ctx context.Context, st *State) (Contract, error) {
 				"Previous objections from other leads: "+orNone(objections)+"\n"+
 				"If something in it would make your lot fail or step on another role (a missing interface, a file outside your zone you will need, a wrong dependency, an unclear criterion), reply \"OBJECT: <one concrete change>\". Otherwise reply exactly \"OK\".")
 		if err != nil {
-			return Contract{}, err
+			return nil, err
 		}
 		if i := strings.Index(strings.ToUpper(ans), "OBJECT:"); i >= 0 {
 			obj := strings.TrimSpace(ans[i+len("OBJECT:"):])
@@ -322,24 +359,7 @@ func (r *Runner) agree(ctx context.Context, st *State) (Contract, error) {
 			r.emit(st, l.Role, "contract", "d'acord")
 		}
 	}
-	if len(objections) == 0 {
-		return c, nil
-	}
-	raw, err = r.Brain.Ask(ctx, system, user+"\n\nYOUR DRAFT:\n"+c.Summary()+"\nOBJECTIONS FROM THE LEADS:\n- "+strings.Join(objections, "\n- ")+"\nRevise the contract to resolve them and reply with the JSON only.")
-	if err != nil {
-		return Contract{}, err
-	}
-	revised, err := ParseContract(raw)
-	if err == nil {
-		err = revised.Normalize(r.Opts.Roles)
-	}
-	if err != nil {
-		// La revisió no serveix: es queda el primer contracte, que era vàlid.
-		r.emit(st, "equip", "contract", "la revisió del contracte no és vàlida ("+err.Error()+"); es queda el primer")
-		return c, nil
-	}
-	r.emit(st, "equip", "contract", "contracte revisat:\n"+revised.Summary())
-	return revised, nil
+	return objections, nil
 }
 
 func orNone(xs []string) string {
@@ -364,24 +384,8 @@ func (r *Runner) Run(ctx context.Context, st *State) error {
 			return err
 		}
 		r.collectAnswers(st)
-		if st.Round >= r.maxRounds() {
-			return r.finish(st, StatusStopped, fmt.Sprintf("s'han fet les %d voltes i queden criteris oberts", r.maxRounds()))
-		}
-		if r.Opts.Ledger != nil {
-			if stopped, why, _ := r.Opts.Ledger.Stopped(); stopped {
-				return r.finish(st, StatusStopped, "l'equip està aturat: "+why)
-			}
-		}
-		runnable := 0
-		for _, l := range st.Lots {
-			if l.Status != LotWaiting {
-				runnable++
-			}
-		}
-		if runnable == 0 {
-			st.Status = StatusWaiting
-			r.emit(st, "equip", "call", "tots els lots esperen una decisió d'una persona")
-			return st.Save()
+		if stop, err := r.roundGate(st); stop {
+			return err
 		}
 		st.Status = StatusWorking
 		st.Round++
@@ -413,6 +417,32 @@ func (r *Runner) Run(ctx context.Context, st *State) error {
 		}
 	}
 	return nil
+}
+
+// roundGate diu si l'objectiu no pot fer una volta més (voltes esgotades,
+// equip aturat o tots els lots esperant una persona) i, si és així, tanca
+// o desa l'estat i en torna l'error.
+func (r *Runner) roundGate(st *State) (bool, error) {
+	if st.Round >= r.maxRounds() {
+		return true, r.finish(st, StatusStopped, fmt.Sprintf("s'han fet les %d voltes i queden criteris oberts", r.maxRounds()))
+	}
+	if r.Opts.Ledger != nil {
+		if stopped, why, _ := r.Opts.Ledger.Stopped(); stopped {
+			return true, r.finish(st, StatusStopped, "l'equip està aturat: "+why)
+		}
+	}
+	runnable := 0
+	for _, l := range st.Lots {
+		if l.Status != LotWaiting {
+			runnable++
+		}
+	}
+	if runnable == 0 {
+		st.Status = StatusWaiting
+		r.emit(st, "equip", "call", "tots els lots esperen una decisió d'una persona")
+		return true, st.Save()
+	}
+	return false, nil
 }
 
 func (r *Runner) finish(st *State, status, why string) error {
@@ -546,30 +576,7 @@ func (r *Runner) workLot(ctx context.Context, st *State, lot Lot, ls *LotState) 
 	if err != nil {
 		r.emit(st, lot.Role, "work", "no s'ha pogut portar la feina integrada: "+err.Error())
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "You are the lead of the %s role in a software team working like a company. %s\n\n", lot.Role, lot.Prompt)
-	b.WriteString("TEAM GOAL:\n" + st.Goal + "\n\n" + st.Contract.Summary() + "\n")
-	fmt.Fprintf(&b, "YOUR LOT (%s): %s\nYOUR ZONE (you may only create or edit files here; edits elsewhere are reverted): %s\n", lot.Role, lot.Task, strings.Join(lot.Zone, ", "))
-	if lot.Interfaces != "" {
-		b.WriteString("INTERFACES YOU MUST HONOUR: " + lot.Interfaces + "\n")
-	}
-	if len(conflicts) > 0 {
-		b.WriteString("\nMERGE IN PROGRESS: integrating the team's work conflicted in " + strings.Join(conflicts, ", ") + ". Resolve the conflict markers in the files of your zone first.\n")
-	}
-	if len(answers) > 0 {
-		b.WriteString("\nDECISIONS THE PERSON TOOK FOR YOU:\n- " + strings.Join(answers, "\n- ") + "\n")
-	}
-	if len(open) > 0 {
-		b.WriteString("\nSTILL OPEN FOR YOUR LOT (fix exactly this; keep what already works):\n- " + strings.Join(open, "\n- ") + "\n")
-	} else if ls.Rounds > 0 {
-		b.WriteString("\nYour lot was accepted last round; only change what the open items above require.\n")
-	}
-	b.WriteString("\nYou may delegate research or isolated sub-tasks to subagents. Work only in your zone. Do not commit: the team commits for you.\n" +
-		"At the end of your answer, on their own lines and only if needed:\n" +
-		"REQUEST <role>: <a change you need in another role's zone>\n" +
-		"ASK: <a decision only the person can take> | <option 1> | <option 2>\n" +
-		"Then a short summary of what you changed and why.")
-	res, err := r.Worker.Work(ctx, lot, ls.Path, b.String())
+	res, err := r.Worker.Work(ctx, lot, ls.Path, lotPrompt(st, lot, ls, conflicts, open, answers))
 	if r.Opts.Ledger != nil && res.CostUSD > 0 {
 		_ = r.Opts.Ledger.Charge(st.ID, lot.Role, res.CostUSD)
 	}
@@ -599,7 +606,47 @@ func (r *Runner) workLot(ctx context.Context, st *State, lot Lot, ls *LotState) 
 		r.emit(st, lot.Role, "work", "fora de zona, desfet: "+strings.Join(undone, ", "))
 	}
 	// Peticions a altres rols.
-	for _, m := range requestRe.FindAllStringSubmatch(res.Summary, -1) {
+	r.forwardRequests(st, lot, res.Summary)
+	r.mu.Lock()
+	ls.Summary, ls.Open, ls.Status = clip(res.Summary, 3000), next, LotIdle
+	r.mu.Unlock()
+	// Una decisió que només pot prendre una persona: crida i el lot s'espera.
+	r.raiseAsk(st, lot, ls, res.Summary)
+	r.emit(st, lot.Role, "work", fmt.Sprintf("acabat (commit: %v): %s", committed, clip(firstLine(stripTags(res.Summary)), 300)))
+}
+
+// lotPrompt escriu l'encàrrec d'un lot per a aquesta volta.
+func lotPrompt(st *State, lot Lot, ls *LotState, conflicts, open, answers []string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "You are the lead of the %s role in a software team working like a company. %s\n\n", lot.Role, lot.Prompt)
+	b.WriteString("TEAM GOAL:\n" + st.Goal + "\n\n" + st.Contract.Summary() + "\n")
+	fmt.Fprintf(&b, "YOUR LOT (%s): %s\nYOUR ZONE (you may only create or edit files here; edits elsewhere are reverted): %s\n", lot.Role, lot.Task, strings.Join(lot.Zone, ", "))
+	if lot.Interfaces != "" {
+		b.WriteString("INTERFACES YOU MUST HONOUR: " + lot.Interfaces + "\n")
+	}
+	if len(conflicts) > 0 {
+		b.WriteString("\nMERGE IN PROGRESS: integrating the team's work conflicted in " + strings.Join(conflicts, ", ") + ". Resolve the conflict markers in the files of your zone first.\n")
+	}
+	if len(answers) > 0 {
+		b.WriteString("\nDECISIONS THE PERSON TOOK FOR YOU:\n- " + strings.Join(answers, "\n- ") + "\n")
+	}
+	if len(open) > 0 {
+		b.WriteString("\nSTILL OPEN FOR YOUR LOT (fix exactly this; keep what already works):\n- " + strings.Join(open, "\n- ") + "\n")
+	} else if ls.Rounds > 0 {
+		b.WriteString("\nYour lot was accepted last round; only change what the open items above require.\n")
+	}
+	b.WriteString("\nYou may delegate research or isolated sub-tasks to subagents. Work only in your zone. Do not commit: the team commits for you.\n" +
+		"At the end of your answer, on their own lines and only if needed:\n" +
+		"REQUEST <role>: <a change you need in another role's zone>\n" +
+		"ASK: <a decision only the person can take> | <option 1> | <option 2>\n" +
+		"Then a short summary of what you changed and why.")
+	return b.String()
+}
+
+// forwardRequests porta les peticions REQUEST del resum als lots dels altres
+// rols.
+func (r *Runner) forwardRequests(st *State, lot Lot, summary string) {
+	for _, m := range requestRe.FindAllStringSubmatch(summary, -1) {
 		to := st.lot(Slug(m[1]))
 		if to == nil || to.Role == lot.Role {
 			continue
@@ -612,11 +659,12 @@ func (r *Runner) workLot(ctx context.Context, st *State, lot Lot, ls *LotState) 
 		r.mu.Unlock()
 		r.emit(st, lot.Role, "work", "demana a "+to.Role+": "+m[2])
 	}
-	r.mu.Lock()
-	ls.Summary, ls.Open, ls.Status = clip(res.Summary, 3000), next, LotIdle
-	r.mu.Unlock()
-	// Una decisió que només pot prendre una persona: crida i el lot s'espera.
-	if m := askRe.FindStringSubmatch(res.Summary); m != nil && r.Opts.Calls != nil {
+}
+
+// raiseAsk obre una crida per la línia ASK del resum, si n'hi ha, i deixa
+// el lot esperant la persona.
+func (r *Runner) raiseAsk(st *State, lot Lot, ls *LotState, summary string) {
+	if m := askRe.FindStringSubmatch(summary); m != nil && r.Opts.Calls != nil {
 		parts := strings.Split(m[1], "|")
 		var opts []crida.Option
 		for _, p := range parts[1:] {
@@ -640,7 +688,6 @@ func (r *Runner) workLot(ctx context.Context, st *State, lot Lot, ls *LotState) 
 			r.emit(st, lot.Role, "call", "crida: "+c.Why)
 		}
 	}
-	r.emit(st, lot.Role, "work", fmt.Sprintf("acabat (commit: %v): %s", committed, clip(firstLine(stripTags(res.Summary)), 300)))
 }
 
 func firstLine(s string) string {
@@ -751,16 +798,41 @@ type judgement struct {
 // s'acaba mentre una comprovació falli, una revisió demani canvis o el
 // jutge vegi un criteri obert.
 func (r *Runner) judge(ctx context.Context, st *State) (bool, error) {
+	prompt, checksOK, pending := judgePrompt(st)
+	raw, err := r.Brain.Ask(ctx, "You are the integrator of a software team. You judge whether the goal is met. Reply with JSON only.", prompt)
+	if err != nil {
+		return false, err
+	}
+	var j judgement
+	obj := jsonObjRe.FindString(raw)
+	if obj == "" || json.Unmarshal([]byte(obj), &j) != nil {
+		return false, errors.New("judici il·legible")
+	}
+	if applyJudgement(st, j) {
+		pending = true
+	}
+	allMet := len(st.Met) == len(st.Contract.Criteria)
+	r.emit(st, "integrador", "judge", fmt.Sprintf("criteris complerts %d/%d; comprovacions %s", len(st.Met), len(st.Contract.Criteria), map[bool]string{true: "bé", false: "fallen"}[checksOK]))
+	if !checksOK {
+		// Una comprovació que falla és feina oberta encara que el jutge no ho digui.
+		reopenForFailedChecks(st)
+	}
+	return allMet && checksOK && !pending, nil
+}
+
+// judgePrompt escriu l'evidència per al jutge i diu si les comprovacions
+// passen i si algun lot té feina oberta o espera una persona.
+func judgePrompt(st *State) (prompt string, checksOK, pending bool) {
 	var b strings.Builder
 	b.WriteString(st.Contract.Summary())
 	b.WriteString("\nCHECK RESULTS:\n")
-	checksOK := true
+	checksOK = true
 	for _, c := range st.Checks {
 		checksOK = checksOK && c.OK
 		fmt.Fprintf(&b, "- %s: %v\n%s\n", c.Command, c.OK, clip(c.Output, 1500))
 	}
 	b.WriteString("\nLOTS:\n")
-	pending := false
+	pending = false
 	for _, l := range st.Lots {
 		fmt.Fprintf(&b, "- %s [%s]: %s\n", l.Role, l.Status, clip(stripTags(l.Summary), 800))
 		if len(l.Open) > 0 {
@@ -774,15 +846,13 @@ func (r *Runner) judge(ctx context.Context, st *State) (bool, error) {
 	b.WriteString("\nINTEGRATED DIFF:\n" + diffSince(st.Integrate, st.Base, 12000))
 	b.WriteString("\n\nFor each acceptance criterion decide if the integrated work meets it, from the evidence above (not from the summaries' claims). For each criterion not met, say which role must do what.\n" +
 		`JSON: {"met":[criterion numbers starting at 1],"open":[{"criterion":N,"role":"…","what":"…"}]}`)
-	raw, err := r.Brain.Ask(ctx, "You are the integrator of a software team. You judge whether the goal is met. Reply with JSON only.", b.String())
-	if err != nil {
-		return false, err
-	}
-	var j judgement
-	obj := jsonObjRe.FindString(raw)
-	if obj == "" || json.Unmarshal([]byte(obj), &j) != nil {
-		return false, errors.New("judici il·legible")
-	}
+	return b.String(), checksOK, pending
+}
+
+// applyJudgement apunta els criteris complerts, reparteix als lots el que
+// queda obert i deixa llestos els lots sense res obert. Diu si ha repartit
+// alguna feina.
+func applyJudgement(st *State, j judgement) (pending bool) {
 	st.Met = nil
 	for _, n := range j.Met {
 		if n >= 1 && n <= len(st.Contract.Criteria) {
@@ -808,28 +878,32 @@ func (r *Runner) judge(ctx context.Context, st *State) (bool, error) {
 		}
 		pending = true
 	}
-	// Els lots sense res obert queden llestos.
+	markReadyLots(st)
+	return pending
+}
+
+// markReadyLots: els lots sense res obert queden llestos.
+func markReadyLots(st *State) {
 	for i := range st.Lots {
 		if len(st.Lots[i].Open) == 0 && st.Lots[i].Status == LotIdle && st.Lots[i].Rounds > 0 {
 			st.Lots[i].Status = LotReady
 		}
 	}
-	allMet := len(st.Met) == len(st.Contract.Criteria)
-	r.emit(st, "integrador", "judge", fmt.Sprintf("criteris complerts %d/%d; comprovacions %s", len(st.Met), len(st.Contract.Criteria), map[bool]string{true: "bé", false: "fallen"}[checksOK]))
-	if !checksOK {
-		// Una comprovació que falla és feina oberta encara que el jutge no ho digui.
-		for i := range st.Lots {
-			if st.Lots[i].Status == LotReady || st.Lots[i].Status == LotIdle {
-				for _, c := range st.Checks {
-					if !c.OK {
-						st.Lots[i].Open = appendOnce(st.Lots[i].Open, "the integrator check `"+c.Command+"` fails; fix what belongs to your zone:\n"+clip(c.Output, 800))
-					}
+}
+
+// reopenForFailedChecks dona com a feina oberta de cada lot llest o aturat
+// les comprovacions que fallen.
+func reopenForFailedChecks(st *State) {
+	for i := range st.Lots {
+		if st.Lots[i].Status == LotReady || st.Lots[i].Status == LotIdle {
+			for _, c := range st.Checks {
+				if !c.OK {
+					st.Lots[i].Open = appendOnce(st.Lots[i].Open, "the integrator check `"+c.Command+"` fails; fix what belongs to your zone:\n"+clip(c.Output, 800))
 				}
-				st.Lots[i].Status = LotIdle
 			}
+			st.Lots[i].Status = LotIdle
 		}
 	}
-	return allMet && checksOK && !pending, nil
 }
 
 func appendOnce(xs []string, x string) []string {

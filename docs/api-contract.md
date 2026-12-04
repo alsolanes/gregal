@@ -123,6 +123,14 @@ never touches the current branch. `GET /api/v2/equip/status` lists
 a goal (409 if it is running or done); `POST /api/v2/equip/stop {id}`
 cancels a running one. A lot that needs a person raises a call and waits;
 the others continue.
+Started from the web, an action a lead needs permission for (a shell
+command, for example) raises an urgent `question` call with the options
+`Permet` and `Denega`; the lead waits up to 30 minutes, and an unanswered
+call is dismissed and the action denied. Each lead's conversation carries
+over to its next round. With `team.ownership.level: full`, a finished goal
+raises a call with defence questions about its diff, and once a day a
+call reminds the person of questions due for review. The web view `equip`
+(`/equip`) shows the open calls, the team goals and ownership.
 
 `POST /api/v2/equip/maintain` starts one maintenance pass (`{started}` is
 false if one is running); `GET` returns the pass state. A pass resumes

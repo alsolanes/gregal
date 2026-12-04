@@ -128,7 +128,11 @@ func (w AgentWorker) Work(ctx context.Context, lot Lot, dir, prompt string) (Wor
 	if w.OnEvent != nil {
 		o.OnEvent = func(ev agent.Event) { w.OnEvent(lot.Role, ev) }
 	}
+	o.Prior = loadConvo(dir)
 	res, err := agent.RunNonInteractiveOpts(ctx, w.Client, w.Cfg, o)
+	if err == nil {
+		saveConvo(dir, res.Convo)
+	}
 	out := WorkResult{Summary: res.Answer}
 	if res.CostUSD != nil {
 		out.CostUSD = *res.CostUSD

@@ -92,7 +92,7 @@ func excludeWorktrees(root string) {
 	if err != nil {
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if len(raw) > 0 && !bytes.HasSuffix(raw, []byte("\n")) {
 		_, _ = f.WriteString("\n")
 	}

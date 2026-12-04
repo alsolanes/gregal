@@ -148,22 +148,30 @@ func crewAutoCheck(workspace string, files []string) []string {
 				problems = append(problems, fmt.Sprintf("Automatic check: %s is not valid JSON.", f))
 			}
 		case ".html", ".htm":
-			seen := map[string]bool{}
-			for _, m := range crewLinkRe.FindAllStringSubmatch(string(raw), -1) {
-				link := strings.TrimSpace(m[1])
-				low := strings.ToLower(link)
-				if link == "" || seen[link] || strings.Contains(low, ":") || strings.HasPrefix(link, "/") {
-					continue
-				}
-				seen[link] = true
-				target := path.Clean(path.Join(path.Dir(f), link))
-				if target == ".." || strings.HasPrefix(target, "../") {
-					continue
-				}
-				if _, err := os.Stat(filepath.Join(workspace, filepath.FromSlash(target))); errors.Is(err, os.ErrNotExist) {
-					problems = append(problems, fmt.Sprintf("Automatic check: %s links %s, which does not exist.", f, link))
-				}
-			}
+			problems = append(problems, crewBrokenLinks(workspace, f, raw)...)
+		}
+	}
+	return problems
+}
+
+// crewBrokenLinks són els enllaços relatius d'una pàgina que apunten a
+// fitxers inexistents dins del workspace, en una frase cadascun.
+func crewBrokenLinks(workspace, f string, raw []byte) []string {
+	var problems []string
+	seen := map[string]bool{}
+	for _, m := range crewLinkRe.FindAllStringSubmatch(string(raw), -1) {
+		link := strings.TrimSpace(m[1])
+		low := strings.ToLower(link)
+		if link == "" || seen[link] || strings.Contains(low, ":") || strings.HasPrefix(link, "/") {
+			continue
+		}
+		seen[link] = true
+		target := path.Clean(path.Join(path.Dir(f), link))
+		if target == ".." || strings.HasPrefix(target, "../") {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(workspace, filepath.FromSlash(target))); errors.Is(err, os.ErrNotExist) {
+			problems = append(problems, fmt.Sprintf("Automatic check: %s links %s, which does not exist.", f, link))
 		}
 	}
 	return problems

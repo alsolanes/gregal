@@ -143,6 +143,33 @@ func TestExplainDiffParsesAndFilters(t *testing.T) {
 }
 
 func TestQuestionsLeitner(t *testing.T) {
+	root, qs := generateLeitnerQuestions(t)
+	now := time.Now()
+	var seen string
+	g, err := AnswerQuestion(context.Background(), fixedChat(`{"correct":true,"feedback":"Bé: absorbeix pics."}`, &seen), root, qs[0].ID, "per absorbir pics de feina", now)
+	if err != nil || !g.Correct || g.Box != 2 || !g.Due.After(now.Add(48*time.Hour)) {
+		t.Fatalf("grade %+v %v", g, err)
+	}
+	if !strings.Contains(seen, "make(chan Job") {
+		t.Fatal("grading must see the cited code")
+	}
+	g, _ = AnswerQuestion(context.Background(), fixedChat(`{"correct":false,"feedback":"No."}`, nil), root, qs[0].ID, "ni idea", now)
+	if g.Correct || g.Box != 1 {
+		t.Fatalf("a wrong answer goes back to box 1: %+v", g)
+	}
+	due, _ := DueQuestions(root, now)
+	if len(due) != 2 {
+		t.Fatalf("answered question must not be due now: %d", len(due))
+	}
+	if _, err := AnswerQuestion(context.Background(), fixedChat("{}", nil), root, "q-nope", "x", now); err != ErrNoQuestion {
+		t.Fatalf("unknown id: %v", err)
+	}
+}
+
+// generateLeitnerQuestions prepara un projecte amb tres preguntes noves a
+// la capsa 1, i comprova que repetir-les no les duplica.
+func generateLeitnerQuestions(t *testing.T) (string, []Question) {
+	t.Helper()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "app"), 0o755); err != nil {
 		t.Fatal(err)
@@ -161,30 +188,11 @@ func TestQuestionsLeitner(t *testing.T) {
 	if len(again) != 0 {
 		t.Fatalf("duplicates %v", again)
 	}
-	now := time.Now()
-	due, _ := DueQuestions(root, now)
+	due, _ := DueQuestions(root, time.Now())
 	if len(due) != 3 {
 		t.Fatalf("due %d", len(due))
 	}
-	var seen string
-	g, err := AnswerQuestion(context.Background(), fixedChat(`{"correct":true,"feedback":"Bé: absorbeix pics."}`, &seen), root, qs[0].ID, "per absorbir pics de feina", now)
-	if err != nil || !g.Correct || g.Box != 2 || !g.Due.After(now.Add(48*time.Hour)) {
-		t.Fatalf("grade %+v %v", g, err)
-	}
-	if !strings.Contains(seen, "make(chan Job") {
-		t.Fatal("grading must see the cited code")
-	}
-	g, _ = AnswerQuestion(context.Background(), fixedChat(`{"correct":false,"feedback":"No."}`, nil), root, qs[0].ID, "ni idea", now)
-	if g.Correct || g.Box != 1 {
-		t.Fatalf("a wrong answer goes back to box 1: %+v", g)
-	}
-	due, _ = DueQuestions(root, now)
-	if len(due) != 2 {
-		t.Fatalf("answered question must not be due now: %d", len(due))
-	}
-	if _, err := AnswerQuestion(context.Background(), fixedChat("{}", nil), root, "q-nope", "x", now); err != ErrNoQuestion {
-		t.Fatalf("unknown id: %v", err)
-	}
+	return root, qs
 }
 
 func TestMapWithoutGit(t *testing.T) {

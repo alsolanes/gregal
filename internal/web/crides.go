@@ -131,9 +131,10 @@ func (s *Server) handleCalls(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		state := strings.TrimSpace(r.URL.Query().Get("state"))
-		if state == "" {
+		switch state {
+		case "":
 			state = callreg.StateOpen
-		} else if state == "all" {
+		case "all":
 			state = ""
 		}
 		calls, err := cridaStore().List(state, strings.TrimSpace(r.URL.Query().Get("to")))

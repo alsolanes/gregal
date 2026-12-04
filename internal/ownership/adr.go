@@ -93,58 +93,84 @@ func ParseDecision(argsJSON string) (Decision, error) {
 	if d.Question == "" {
 		return Decision{}, errors.New("cal una pregunta")
 	}
+	opts, err := parseOptions(a.Options)
+	if err != nil {
+		return Decision{}, err
+	}
+	d.Options = opts
+	if len(d.Options) < 2 || len(d.Options) > 4 {
+		return Decision{}, fmt.Errorf("calen 2-4 opcions (n'hi ha %d)", len(d.Options))
+	}
+	d.Recommended = d.recommendedLabel(a.Recommended)
+	d.Files = parseFiles(a.Files)
+	d.Question, d.Context = clip(d.Question, 500), clip(d.Context, 2000)
+	return d, nil
+}
+
+// parseOptions llegeix les opcions, com a objectes amb label o com a
+// llista de textos.
+func parseOptions(rawJSON json.RawMessage) ([]Option, error) {
 	var raw []map[string]any
-	if err := json.Unmarshal(a.Options, &raw); err != nil {
+	if err := json.Unmarshal(rawJSON, &raw); err != nil {
 		var strs []string
-		if json.Unmarshal(a.Options, &strs) != nil {
-			return Decision{}, errors.New("calen 2-4 opcions")
+		if json.Unmarshal(rawJSON, &strs) != nil {
+			return nil, errors.New("calen 2-4 opcions")
 		}
 		for _, s := range strs {
 			raw = append(raw, map[string]any{"label": s})
 		}
 	}
+	var out []Option
 	for _, m := range raw {
 		o := Option{Label: strings.TrimSpace(str(m["label"])), Tradeoff: strings.TrimSpace(str(m["tradeoff"]))}
 		if o.Tradeoff == "" {
 			o.Tradeoff = strings.TrimSpace(str(m["description"]))
 		}
 		if o.Label == "" {
-			return Decision{}, errors.New("opció sense label")
+			return nil, errors.New("opció sense label")
 		}
-		d.Options = append(d.Options, Option{Label: clip(o.Label, 60), Tradeoff: clip(o.Tradeoff, 300)})
+		out = append(out, Option{Label: clip(o.Label, 60), Tradeoff: clip(o.Tradeoff, 300)})
 	}
-	if len(d.Options) < 2 || len(d.Options) > 4 {
-		return Decision{}, fmt.Errorf("calen 2-4 opcions (n'hi ha %d)", len(d.Options))
-	}
+	return out, nil
+}
+
+// recommendedLabel resol recommended (label o número 1-n); per defecte, la
+// primera opció.
+func (d Decision) recommendedLabel(rawJSON json.RawMessage) string {
 	var rec any
-	_ = json.Unmarshal(a.Recommended, &rec)
-	d.Recommended = d.Options[0].Label
+	_ = json.Unmarshal(rawJSON, &rec)
 	switch v := rec.(type) {
 	case string:
 		if o, ok := d.Option(v); ok {
-			d.Recommended = o.Label
+			return o.Label
 		} else if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n >= 1 && n <= len(d.Options) {
-			d.Recommended = d.Options[n-1].Label
+			return d.Options[n-1].Label
 		}
 	case float64:
 		if n := int(v); n >= 1 && n <= len(d.Options) {
-			d.Recommended = d.Options[n-1].Label
+			return d.Options[n-1].Label
 		}
 	}
+	return d.Options[0].Label
+}
+
+// parseFiles llegeix els fitxers afectats, com a llista o separats per
+// comes; com a molt 20.
+func parseFiles(rawJSON json.RawMessage) []string {
 	var files []string
-	if json.Unmarshal(a.Files, &files) != nil {
+	if json.Unmarshal(rawJSON, &files) != nil {
 		var one string
-		if json.Unmarshal(a.Files, &one) == nil && one != "" {
+		if json.Unmarshal(rawJSON, &one) == nil && one != "" {
 			files = strings.Split(one, ",")
 		}
 	}
+	var out []string
 	for _, f := range files {
-		if f = strings.TrimSpace(filepath.ToSlash(f)); f != "" && len(d.Files) < 20 {
-			d.Files = append(d.Files, f)
+		if f = strings.TrimSpace(filepath.ToSlash(f)); f != "" && len(out) < 20 {
+			out = append(out, f)
 		}
 	}
-	d.Question, d.Context = clip(d.Question, 500), clip(d.Context, 2000)
-	return d, nil
+	return out
 }
 
 // Option busca una opció pel label (sense majúscules ni espais de més).
@@ -327,11 +353,7 @@ func parseADR(s string) ADR {
 		line = strings.TrimRight(line, "\r")
 		switch {
 		case strings.HasPrefix(line, "# ") && a.Title == "":
-			t := strings.TrimPrefix(line, "# ")
-			if i := strings.Index(t, ". "); i >= 0 && i <= 5 {
-				t = t[i+2:]
-			}
-			a.Title = t
+			a.Title = adrTitle(line)
 		case strings.HasPrefix(line, "- Data: "):
 			a.Date = strings.TrimPrefix(line, "- Data: ")
 		case strings.HasPrefix(line, "- Estat: provisional"):
@@ -354,6 +376,15 @@ func parseADR(s string) ADR {
 		}
 	}
 	return a
+}
+
+// adrTitle treu el «# NNNN. » del davant del títol d'un ADR.
+func adrTitle(line string) string {
+	t := strings.TrimPrefix(line, "# ")
+	if i := strings.Index(t, ". "); i >= 0 && i <= 5 {
+		t = t[i+2:]
+	}
+	return t
 }
 
 // Provisional resol una decisió sense ningú que la pugui prendre: obre una

@@ -11,6 +11,7 @@ import (
 	"gregal/internal/config"
 	"gregal/internal/crida"
 	"gregal/internal/despesa"
+	"gregal/internal/llm"
 )
 
 func tempRepo(t *testing.T) string {
@@ -137,6 +138,21 @@ func TestTeamRunsLotsOnBranchesAndIntegrates(t *testing.T) {
 	if worker.calls["backend"] != 2 || worker.calls["docs"] != 1 {
 		t.Fatalf("calls = %v (a ready lot with nothing open must not work again)", worker.calls)
 	}
+	assertTeamBranches(t, repo, st)
+	if _, _, spent, _ := ledger.Spent(st.ID, ""); spent < 0.029 {
+		t.Fatalf("spent = %v", spent)
+	}
+	if brain.reviews == 0 {
+		t.Fatal("cross review did not run")
+	}
+	assertTeamPersisted(t, repo, st)
+}
+
+// assertTeamBranches comprova que la branca de l'objectiu té les dues parts,
+// el README intacte i commits amb tràiler, i que ni el checkout ni main
+// s'han tocat.
+func assertTeamBranches(t *testing.T, repo string, st *State) {
+	t.Helper()
 	// La branca de l'objectiu té les dues parts i el README intacte.
 	for _, f := range []string{"api/api.go", "docs/api.md"} {
 		if _, err := git(repo, "cat-file", "-e", st.Branch+":"+f); err != nil {
@@ -156,12 +172,11 @@ func TestTeamRunsLotsOnBranchesAndIntegrates(t *testing.T) {
 	if log, _ := git(repo, "log", "-1", "--format=%B", st.Lots[0].Branch); !strings.Contains(log, AgentTrailer) {
 		t.Fatalf("commit without trailer: %q", log)
 	}
-	if _, _, spent, _ := ledger.Spent(st.ID, ""); spent < 0.029 {
-		t.Fatalf("spent = %v", spent)
-	}
-	if brain.reviews == 0 {
-		t.Fatal("cross review did not run")
-	}
+}
+
+// assertTeamPersisted comprova que l'objectiu acabat es pot tornar a llegir.
+func assertTeamPersisted(t *testing.T, repo string, st *State) {
+	t.Helper()
 	// Persistència.
 	got, err := Load(repo, st.ID)
 	if err != nil || got.Status != StatusDone || len(got.Lots) != 2 {
@@ -269,5 +284,26 @@ func TestContractNormalize(t *testing.T) {
 	}
 	if _, _, ok := zonesOverlap([]string{"docs/*.md"}, []string{"docs/*.txt"}); ok {
 		t.Fatal("docs/*.md and docs/*.txt do not overlap")
+	}
+}
+
+func TestLeadConversationSurvivesRounds(t *testing.T) {
+	repo := tempRepo(t)
+	dir := worktreePath(repo, "eq-x-docs")
+	if err := ensureWorktree(repo, dir, "gregal/eq-x-docs", "HEAD"); err != nil {
+		t.Fatal(err)
+	}
+	var msgs []llm.Message
+	for i := 0; i < 80; i++ {
+		msgs = append(msgs, llm.Message{Role: "user", Content: "q"}, llm.Message{Role: "assistant", Content: "a"})
+	}
+	msgs = append(msgs, llm.Message{Role: "tool", ToolCallID: "t1", Content: "r"})
+	saveConvo(dir, msgs)
+	got := loadConvo(dir)
+	if len(got) == 0 || len(got) > maxPriorMsgs || got[0].Role != "user" {
+		t.Fatalf("got %d messages, first %+v", len(got), got[0])
+	}
+	if out, _ := git(dir, "status", "--porcelain"); out != "" {
+		t.Fatalf("the conversation must live outside the worktree:\n%s", out)
 	}
 }

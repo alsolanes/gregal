@@ -77,45 +77,58 @@ func ScanCode(root string, people []Person, maxHits int) ([]CodeHit, error) {
 		if err != nil || info.Size() > 1<<20 || !d.Type().IsRegular() {
 			return nil
 		}
-		f, err := os.Open(path)
-		if err != nil {
-			return nil
-		}
-		defer f.Close()
-		rel, _ := filepath.Rel(root, path)
-		rel = filepath.ToSlash(rel)
-		sc := bufio.NewScanner(f)
-		sc.Buffer(make([]byte, 64*1024), 1<<20)
-		n := 0
-		for sc.Scan() {
-			n++
-			line := sc.Text()
-			if strings.IndexByte(line, 0) >= 0 {
-				return nil // binari
-			}
-			at := strings.IndexByte(line, '@')
-			if at < 0 {
-				continue
-			}
-			comment := -1
-			for _, mark := range commentMarks {
-				if i := strings.Index(line, mark); i >= 0 && i < at && (comment < 0 || i < comment) {
-					comment = i
-				}
-			}
-			if comment < 0 {
-				continue
-			}
-			for _, p := range Mentioned(line[comment:], people) {
-				hits = append(hits, CodeHit{File: rel, Line: n, Person: p, Text: strings.TrimSpace(clip(line, 200))})
-				if len(hits) >= maxHits {
-					return filepath.SkipAll
-				}
-			}
-		}
-		return nil
+		return scanFile(root, path, people, &hits, maxHits)
 	})
 	return hits, err
+}
+
+// scanFile afegeix a hits les mencions en comentaris d'un fitxer; torna
+// filepath.SkipAll quan s'arriba a maxHits.
+func scanFile(root, path string, people []Person, hits *[]CodeHit, maxHits int) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = f.Close() }()
+	rel, _ := filepath.Rel(root, path)
+	rel = filepath.ToSlash(rel)
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), 1<<20)
+	n := 0
+	for sc.Scan() {
+		n++
+		line := sc.Text()
+		if strings.IndexByte(line, 0) >= 0 {
+			return nil // binari
+		}
+		comment := commentStart(line)
+		if comment < 0 {
+			continue
+		}
+		for _, p := range Mentioned(line[comment:], people) {
+			*hits = append(*hits, CodeHit{File: rel, Line: n, Person: p, Text: strings.TrimSpace(clip(line, 200))})
+			if len(*hits) >= maxHits {
+				return filepath.SkipAll
+			}
+		}
+	}
+	return nil
+}
+
+// commentStart torna on comença el comentari que precedeix la primera @ de
+// la línia, o -1 si no n'hi ha.
+func commentStart(line string) int {
+	at := strings.IndexByte(line, '@')
+	if at < 0 {
+		return -1
+	}
+	comment := -1
+	for _, mark := range commentMarks {
+		if i := strings.Index(line, mark); i >= 0 && i < at && (comment < 0 || i < comment) {
+			comment = i
+		}
+	}
+	return comment
 }
 
 func clip(s string, n int) string {

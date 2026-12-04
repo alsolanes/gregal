@@ -2,14 +2,18 @@ package web
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log"
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	callreg "gregal/internal/crida"
 	"gregal/internal/equip"
+	"gregal/internal/llm"
 )
 
 // L'equip que treballa com una empresa (internal/equip) des de la web: es
@@ -27,10 +31,47 @@ var newEquipRunner = func(s *Server) *equip.Runner {
 	cfg, client := s.cfg, s.client
 	user := s.usuari()
 	s.mu.Unlock()
-	r := equip.NewRunner(client, cfg, cridaStore(), teamLedger(), equip.AgentWorker{})
+	r := equip.NewRunner(client, cfg, cridaStore(), teamLedger(), equip.AgentWorker{Approve: s.equipApprover(user)})
 	r.Opts.To = user
 	return r
 }
+
+// equipApproveWait és quant espera un cap de rol que una persona aprovi una
+// acció; després es dona per denegada i el cap de rol segueix sense.
+var equipApproveWait = 30 * time.Minute
+
+// equipApprover porta les accions que demanen permís a una crida
+// («Permet» / «Denega»): en segon pla no hi ha cap pantalla esperant.
+func (s *Server) equipApprover(to string) func(ctx context.Context, call llm.ToolCall, reason string) bool {
+	return func(ctx context.Context, call llm.ToolCall, reason string) bool {
+		why := "Un cap de rol de l'equip vol fer servir " + call.Function.Name + ": " + oneLineKeepBreaks(call.Function.Arguments, 400)
+		if reason = strings.TrimSpace(reason); reason != "" {
+			why += "\nPer què demana permís: " + reason
+		}
+		sum := sha256.Sum256([]byte(call.Function.Name + "\x00" + call.Function.Arguments))
+		c, err := s.raiseCall(callreg.Call{From: "equip", To: to, Kind: callreg.KindQuestion, Why: why, Urgent: true,
+			Options: []callreg.Option{{Label: equipAllow}, {Label: equipDeny}}, Source: "team",
+			Ref: "approve:" + hex.EncodeToString(sum[:8])}, true)
+		if err != nil {
+			return false
+		}
+		wctx, cancel := context.WithTimeout(ctx, equipApproveWait)
+		defer cancel()
+		got, err := cridaStore().Wait(wctx, c.ID, 2*time.Second)
+		if err != nil || got.State != callreg.StateAnswered {
+			if got.State == callreg.StateOpen {
+				_, _ = cridaStore().Dismiss(c.ID, "equip")
+			}
+			return false
+		}
+		return strings.EqualFold(strings.TrimSpace(got.Answer), equipAllow)
+	}
+}
+
+const (
+	equipAllow = "Permet"
+	equipDeny  = "Denega"
+)
 
 func (s *Server) equipRunner() *equip.Runner {
 	r := newEquipRunner(s)
@@ -40,6 +81,9 @@ func (s *Server) equipRunner() *equip.Runner {
 	r.Opts.OnEvent = func(ev equip.Event) {
 		if ev.Kind == "done" || ev.Kind == "stop" {
 			recordNovetat(s, s.callWind("gregal"), "equip:"+ev.Goal, "Equip ("+ev.Goal+"): "+ev.Text)
+		}
+		if ev.Kind == "done" {
+			goBackground(func() { s.ownershipAfterGoal(ev.Goal) })
 		}
 	}
 	return r

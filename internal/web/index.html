@@ -1651,6 +1651,7 @@ body.sense-inspector #inspector { display:none; }
 <link rel="stylesheet" href="/app/kanban.css">
 <link rel="stylesheet" href="/app/drassana.css">
 <link rel="stylesheet" href="/app/backlog.css">
+<link rel="stylesheet" href="/app/equip.css">
 <link rel="stylesheet" href="/app/caps.css">
 <link rel="stylesheet" href="/app/knowledge.css">
 <link rel="stylesheet" href="/app/folder.css">
@@ -1677,7 +1678,7 @@ body.sense-inspector #inspector { display:none; }
       <button class="nav-item side-view" data-view="memoria"><span class="nav-icon"></span><span data-i18n="nav.memory">Project memory</span></button>
       <button class="nav-item side-view" data-view="publicacions"><span class="nav-icon"></span><span data-i18n="nav.publications">Sharing</span></button>
 <button class="nav-item side-view" data-view="workshop" data-also="team"><span class="nav-icon">▦</span><span data-i18n="nav.agents">Agents</span><span class="nav-badge busy" id="navAgentsBadge" hidden></span></button>
-<button class="nav-item side-view" data-view="backlog"><span class="nav-icon">☰</span><span data-i18n="nav.backlog">Backlog</span></button><button class="nav-item side-view" data-view="drassana"><span class="nav-icon">⚓</span><span data-i18n="nav.drassana">Drassana</span></button>
+<button class="nav-item side-view" data-view="backlog"><span class="nav-icon">☰</span><span data-i18n="nav.backlog">Backlog</span></button><button class="nav-item side-view" data-view="drassana"><span class="nav-icon">⚓</span><span data-i18n="nav.drassana">Drassana</span></button><button class="nav-item side-view" data-view="equip"><span class="nav-icon">◎</span><span data-i18n="nav.equip">Equip</span></button>
 <button class="nav-item side-view" data-view="github"><span class="nav-icon">⎇</span><span>GitHub</span></button>
 <button class="nav-item side-view" data-view="office"><span class="nav-icon">❏</span><span>Office</span></button>
 <button class="nav-item side-view" data-view="grafs"><span class="nav-icon">⌘</span><span data-i18n="nav.graphs">Graphs</span></button>
@@ -1805,6 +1806,9 @@ body.sense-inspector #inspector { display:none; }
       <section class="workspace-page" id="arenaPage" hidden></section>
       <section class="workspace-page" id="kanbanPage" hidden></section>
       <section class="workspace-page" id="drassanaPage" hidden></section>
+      <section class="workspace-page" id="equipPage" hidden>
+        <div class="page-inner eq" id="equipInner"></div>
+      </section>
       <section class="workspace-page" id="backlogPage" hidden>
         <div class="page-inner bl" id="backlogInner"></div>
       </section>
@@ -2199,6 +2203,7 @@ body.sense-inspector #inspector { display:none; }
 <!--product:modules-->
 <script type="module" src="/app/kanban.js"></script>
 <script type="module" src="/app/drassana.js"></script>
+<script type="module" src="/app/equip.js"></script>
 <script type="module" src="/app/backlog.js"></script>
 <script src="/app/ask.js"></script>
 <script src="/app/mode-cycle.js"></script>
@@ -2246,7 +2251,7 @@ let currentView = 'agent';
 // (/jocs/: l'Arena i la lliga), cadascun amb les seves vistes.
 const PRODUCT = ['vents', 'jocs'].includes(document.documentElement.dataset.product) ? document.documentElement.dataset.product : 'codi';
 const PRODUCT_VIEWS = {
-  codi: ['agent', 'backlog', 'drassana', 'kanban', 'programat', 'mcp', 'activitat', 'github', 'office', 'team', 'canvis', 'fitxers', 'knowledge', 'memoria', 'publicacions', 'terminal', 'navegador', 'grafs', 'workshop'],
+  codi: ['agent', 'backlog', 'drassana', 'equip', 'kanban', 'programat', 'mcp', 'activitat', 'github', 'office', 'team', 'canvis', 'fitxers', 'knowledge', 'memoria', 'publicacions', 'terminal', 'navegador', 'grafs', 'workshop'],
   vents: ['vents', 'raco', 'automatitzacions', 'memoria', 'publicacions'],
   jocs: ['arena', 'partits'],
 };
@@ -2292,7 +2297,7 @@ function setView(view) {
   if (view === 'objectius') view = 'backlog';
   // Les vistes dels plugins apagats (app/plugins.js) no s'obren.
   if (window.gregalPlugins && !window.gregalPlugins.viewAllowed(view)) view = 'agent';
-  currentView = ['agent','backlog','drassana','vents','raco','partits','arena','kanban','programat','automatitzacions','mcp','activitat','github','office','team','canvis','fitxers','knowledge','memoria','publicacions','terminal','navegador','grafs','workshop'].includes(view) ? view : productHome();
+  currentView = ['agent','backlog','drassana','equip','vents','raco','partits','arena','kanban','programat','automatitzacions','mcp','activitat','github','office','team','canvis','fitxers','knowledge','memoria','publicacions','terminal','navegador','grafs','workshop'].includes(view) ? view : productHome();
   if (!productAllows(currentView)) currentView = productHome();
   // Fora del Codi, les vistes que no són la dels vents no porten res del codi
   // (sessió nova, projectes, converses de l'agent, carpeta del projecte).
@@ -2310,6 +2315,7 @@ function setView(view) {
   $('kanbanPage').hidden = currentView !== 'kanban';
   $('backlogPage').hidden = currentView !== 'backlog';
   $('drassanaPage').hidden = currentView !== 'drassana';
+  $('equipPage').hidden = currentView !== 'equip';
   $('mcpPage').hidden = currentView !== 'mcp';
   $('activitatPage').hidden = currentView !== 'activitat';
   $('githubPage').hidden = currentView !== 'github';
@@ -2349,6 +2355,7 @@ function setView(view) {
   if (currentView === 'kanban') window.gregalKanban?.load();
   if (currentView === 'backlog') window.gregalBacklog?.load();
   if (currentView === 'drassana') window.gregalDrassana?.load();
+  if (currentView === 'equip') window.gregalEquip?.load();
   if (currentView === 'vents') window.loadWindsPage?.();
   if (currentView === 'mcp') loadMcpPage();
   if (currentView === 'knowledge' && window.gregalKnowledge) window.gregalKnowledge.load();

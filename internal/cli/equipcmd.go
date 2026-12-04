@@ -45,17 +45,7 @@ func runEquip(args []string) {
 		os.Exit(1)
 	}
 	if *list {
-		goals, err := equip.List(cwd)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "gregal:", err)
-			os.Exit(1)
-		}
-		if len(goals) == 0 {
-			fmt.Println("L'equip encara no té cap objectiu en aquest repo.")
-		}
-		for _, g := range goals {
-			fmt.Printf("%-32s %-9s volta %d · $%.2f · %s\n", g.ID, g.Status, g.Round, g.CostUSD, firstLineCLI(g.Goal))
-		}
+		listEquipGoals(cwd)
 		return
 	}
 	goal := strings.TrimSpace(strings.Join(fs.Args(), " "))
@@ -87,52 +77,82 @@ func runEquip(args []string) {
 	defer stop()
 
 	if *maintain {
-		var people []string
-		for _, p := range cfg.TeamPeople() {
-			people = append(people, p.Name)
-		}
-		rep, err := r.Maintain(ctx, cwd, cfg, people)
-		if err == nil && cfg.Team.Maintenance.Propose {
-			rep.Proposed, err = r.Propose(ctx, cwd, cfg)
-		}
-		raw, _ := json.MarshalIndent(rep, "", "  ")
-		fmt.Println(string(raw))
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "gregal:", err)
-			os.Exit(1)
-		}
+		runEquipMaintain(ctx, r, cwd, cfg)
 		return
 	}
-	var st *equip.State
-	if *resume != "" {
-		st, err = equip.Load(cwd, *resume)
-		if err == nil && (st.Status == equip.StatusStopped || st.Status == equip.StatusFailed) {
-			st.Status = equip.StatusWorking // reprendre és demanar-li que continuï
-		}
-	} else {
-		st, err = r.Start(ctx, cwd, goal)
-	}
+	st, err := loadOrStartGoal(ctx, r, cwd, *resume, goal)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gregal:", err)
 		os.Exit(1)
 	}
 	runErr := r.Run(ctx, st)
-	if *jsonOut {
-		raw, _ := json.MarshalIndent(st, "", "  ")
-		fmt.Println(string(raw))
-	} else {
-		fmt.Printf("\nObjectiu %s: %s", st.ID, st.Status)
-		if st.Why != "" {
-			fmt.Printf(" (%s)", st.Why)
-		}
-		fmt.Printf("\nBranca: %s · criteris complerts %d/%d · $%.2f\n", st.Branch, len(st.Met), len(st.Contract.Criteria), st.CostUSD)
-		if st.Status == equip.StatusWaiting {
-			fmt.Println("L'equip espera una decisió: respon les crides obertes i torna-hi amb --resume " + st.ID)
-		}
-	}
+	printEquipState(st, *jsonOut)
 	if runErr != nil {
 		fmt.Fprintln(os.Stderr, "gregal:", runErr)
 		os.Exit(1)
+	}
+}
+
+// listEquipGoals escriu els objectius de l'equip d'aquest repo.
+func listEquipGoals(cwd string) {
+	goals, err := equip.List(cwd)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gregal:", err)
+		os.Exit(1)
+	}
+	if len(goals) == 0 {
+		fmt.Println("L'equip encara no té cap objectiu en aquest repo.")
+	}
+	for _, g := range goals {
+		fmt.Printf("%-32s %-9s volta %d · $%.2f · %s\n", g.ID, g.Status, g.Round, g.CostUSD, firstLineCLI(g.Goal))
+	}
+}
+
+// runEquipMaintain fa una passada de manteniment (i, si cal, de propostes)
+// i n'escriu l'informe en JSON.
+func runEquipMaintain(ctx context.Context, r *equip.Runner, cwd string, cfg *config.Config) {
+	var people []string
+	for _, p := range cfg.TeamPeople() {
+		people = append(people, p.Name)
+	}
+	rep, err := r.Maintain(ctx, cwd, cfg, people)
+	if err == nil && cfg.Team.Maintenance.Propose {
+		rep.Proposed, err = r.Propose(ctx, cwd, cfg)
+	}
+	raw, _ := json.MarshalIndent(rep, "", "  ")
+	fmt.Println(string(raw))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gregal:", err)
+		os.Exit(1)
+	}
+}
+
+// loadOrStartGoal reprèn l'objectiu `resume` o n'enceta un de nou amb `goal`.
+func loadOrStartGoal(ctx context.Context, r *equip.Runner, cwd, resume, goal string) (*equip.State, error) {
+	if resume == "" {
+		return r.Start(ctx, cwd, goal)
+	}
+	st, err := equip.Load(cwd, resume)
+	if err == nil && (st.Status == equip.StatusStopped || st.Status == equip.StatusFailed) {
+		st.Status = equip.StatusWorking // reprendre és demanar-li que continuï
+	}
+	return st, err
+}
+
+// printEquipState escriu l'estat final, en JSON o resumit per a una persona.
+func printEquipState(st *equip.State, jsonOut bool) {
+	if jsonOut {
+		raw, _ := json.MarshalIndent(st, "", "  ")
+		fmt.Println(string(raw))
+		return
+	}
+	fmt.Printf("\nObjectiu %s: %s", st.ID, st.Status)
+	if st.Why != "" {
+		fmt.Printf(" (%s)", st.Why)
+	}
+	fmt.Printf("\nBranca: %s · criteris complerts %d/%d · $%.2f\n", st.Branch, len(st.Met), len(st.Contract.Criteria), st.CostUSD)
+	if st.Status == equip.StatusWaiting {
+		fmt.Println("L'equip espera una decisió: respon les crides obertes i torna-hi amb --resume " + st.ID)
 	}
 }
 

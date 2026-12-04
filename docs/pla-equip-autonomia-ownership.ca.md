@@ -62,10 +62,10 @@ Prova en viu del 4 de desembre amb la colla arreglada: tres voltes seguides sens
 
 Pendent:
 
-- Des de la web, els caps de rol no poden executar ordres que demanen permís (no hi ha qui aprovi en segon pla); des del CLI, `--auto-approve`.
-- Cap pantalla encara per a l'equip nou: només API.
-- Els caps de rol no mantenen la conversa entre voltes: cada volta reben el contracte, el que queda obert i les decisions.
 - Les crides de l'equip no surten encara com a menció a GitHub (cal el compte bot).
+- La cara a l'app d'Android i a l'escriptori natiu: de moment, la vista web «Equip».
+
+Fet després: des de la web, una acció que demana permís arriba com a crida «Permet / Denega» (30 minuts; si ningú respon, denegada); cada cap de rol continua la seva conversa d'una volta a la següent (`.gregal/equip/convo/`); la vista «Equip» (`/equip`) amb les crides, els objectius i l'ownership.
 
 ## Fonaments comuns
 
@@ -134,7 +134,9 @@ El nivell és `team.ownership.level` (`off`, `light` per defecte, `full`).
 - **Preguntes de defensa espaiades (6).** 3-5 preguntes (per què, què es trenca si, què traurà) a partir del diff i dels ADR, a `.gregal/ownership/questions.json`, amb capses de Leitner (1, 3, 7, 16 i 35 dies). El model corregeix contra el fitxer o l'ADR citat. Web: `GET/POST /api/v2/ownership/questions`, `POST /api/v2/ownership/answer`. Encara no es pregunten soles amb el nivell `full`: de moment només per l'API.
 - **Mapa de teoria (8).** Per directori de primer nivell: les decisions que el toquen, quina part de les línies (git blame, 25 fitxers per mòdul com a molt) és de la persona i quina de l'agent (commits amb `Co-Authored-By` de Claude o Gregal) i l'últim encert en una pregunta de defensa. Web: `GET /api/v2/ownership/map`; TUI: `/mapa`.
 
-Pendent: predir abans de veure (3), increments petits (4), pas a pas (5), peces reservades (7), preguntar soles al nivell `full`, la cara a la web i a l'app, i la mesura.
+Al nivell `full`, quan l'equip acaba un objectiu Gregal en treu preguntes de defensa i et crida, i un cop al dia et recorda les que toca repassar.
+
+Pendent: predir abans de veure (3), increments petits (4), pas a pas (5), peces reservades (7), la cara a l'app d'Android, i la mesura.
 
 ## Ordre
 

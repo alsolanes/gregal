@@ -112,13 +112,19 @@ func TestOwnershipQuestionsAnswerAndMap(t *testing.T) {
 	if code, _ := ownershipDo(t, s.handleOwnershipAnswer, "POST", `{"id":"x"}`); code != 400 {
 		t.Fatalf("missing answer %d", code)
 	}
+	checkOwnershipMap(t, s)
+}
 
+// checkOwnershipMap desa una decisió i comprova que el mapa l'apunta al
+// mòdul, amb la defensa i les línies.
+func checkOwnershipMap(t *testing.T, s *Server) {
+	t.Helper()
 	d, _ := ownership.ParseDecision(`{"question":"Quina cua?","options":[{"label":"Canal"},{"label":"Redis"}],"files":["app/queue.go"]}`)
 	d.Chosen, d.Reason = "Canal", "prototip"
 	if _, err := ownership.WriteADR(s.cwd, d); err != nil {
 		t.Fatal(err)
 	}
-	code, out = ownershipDo(t, s.handleOwnershipMap, "GET", "")
+	code, out := ownershipDo(t, s.handleOwnershipMap, "GET", "")
 	if code != 200 {
 		t.Fatalf("map %d %v", code, out)
 	}
