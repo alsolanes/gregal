@@ -42,7 +42,7 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   }
 
-  function open() {
+  function open(at) {
     if (!last) return;
     const cur = last.think || 'default';
     const help = HELP[lang()];
@@ -57,7 +57,8 @@
       b.addEventListener('click', () => choose(l));
       menu.append(b);
     }
-    const r = pill.getBoundingClientRect();
+    // Des del «+» (app/attach.js) la pastilla pot ser amagada: s'obre on diu qui la crida.
+    const r = at || pill.getBoundingClientRect();
     menu.hidden = false;
     const above = r.top > window.innerHeight / 2;
     menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 280)) + 'px';
@@ -78,12 +79,21 @@
   function paint(r) {
     last = r; ensure(); if (!pill) return;
     const opts = r.think_options || [];
-    pill.hidden = opts.length === 0;
+    // Al compositor només quan no és «Per defecte»; si no, es tria des del «+».
+    pill.hidden = opts.length === 0 || (r.think || 'default') === 'default';
     pill.innerHTML = '<b></b> <span class="mp-caret">▾</span>';
     pill.firstElementChild.textContent = pillText(r);
     pill.title = title();
     pill.setAttribute('aria-label', title());
   }
+
+  // Per al «+» del compositor (app/attach.js).
+  window.gregalThink = {
+    available: () => !!(last && (last.think_options || []).length),
+    title,
+    current: () => label((last && last.think) || 'default'),
+    open: at => { ensure(); open(at); },
+  };
 
   document.addEventListener('gregal:state', e => paint(e.detail || {}));
   // L'estat pot arribar abans que i18n posi <html lang>: es repinta quan

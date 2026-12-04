@@ -1662,3 +1662,42 @@ html body #side .project-open .conv-inner-dot + .project-count { margin-left:6px
 html body #side .project-open .project-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 html body #side .project-open .project-count { flex:none; margin-left:auto; color:var(--faint); font-size:var(--t1);
   font-weight:400; font-variant-numeric:tabular-nums; }
+
+/* ---------- Compositor net ----------
+   Quatre controls: el «+» a l'esquerra; el model, el micròfon i enviar a la
+   dreta, com ChatGPT i Claude. Planifica primer, els permisos i el raonament
+   es trien dins del «+» (app/attach.js · pintaCom) i només surten aquí com a
+   xapa quan no són els de sempre: el pla activat, el permís si és
+   «Autonomia total» o «Només lectura», i el raonament si no és «Per defecte»
+   (app/think-level.js). Abans hi havia set controls sempre a la vista. */
+html body:not(.shell-winds) #composer .composer-row { display:flex; flex-wrap:nowrap; align-items:center; gap:6px; }
+html body:not(.shell-winds) #composer .composer-row > * { flex-shrink:0; }
+html body:not(.shell-winds) #composer #attach { order:-1; }
+html body:not(.shell-winds) #composer .composer-row > .spacer { order:2; display:block; flex:1 1 0; min-width:0; }
+html body:not(.shell-winds) #composer :is(#modeChip,.mode-switch) { order:3; }
+html body:not(.shell-winds) #composer #planFirst { order:4; }
+html body:not(.shell-winds) #composer #permBtn { order:5; }
+html body:not(.shell-winds) #composer #modelPill { order:6; flex:0 1 auto; min-width:0; }
+html body:not(.shell-winds) #composer #thinkPill { order:7; }
+html body:not(.shell-winds) #composer #micBtn { order:8; }
+html body:not(.shell-winds) #composer #send { order:9; margin-left:0; }
+html body:not(.shell-winds) #composer #planFirst[aria-pressed="false"],
+html body:not(.shell-winds) #composer #permBtn:not(.obert):not(.lectura) { display:none; }
+/* Com a xapa es llegeix: icona i nom, no un punt de color. */
+html body:not(.shell-winds) #composer #permBtn.obert::before { display:none; }
+html body:not(.shell-winds) #composer #permBtn.obert .perm-icon { display:inline-flex; }
+html body:not(.shell-winds) #composer #permBtn { gap:5px; padding:0 9px; }
+html body:not(.shell-winds) #composer #permBtn.obert { color:var(--amber) !important; }
+html body:not(.shell-winds) #composer #planFirst[aria-pressed="true"] { color:var(--accent-hi); }
+/* Amb nom: la regla de ≤780 px les deixava en icona, i el compositor sempre
+   fa menys de 780 px. Només s'amaga quan de debò no hi cap. */
+html body:not(.shell-winds) #composer #planFirst > span, html body:not(.shell-winds) #composer #permLabel { display:inline; }
+@container (max-width: 520px) {
+  html body:not(.shell-winds) #composer #planFirst > span, html body:not(.shell-winds) #composer #permLabel { display:none; }
+}
+/* La secció «Com treballa» del menú «+». */
+#attachMenu .am-sec { margin:6px 12px 2px; padding-top:9px; border-top:1px solid var(--line); color:var(--faint); font-size:var(--t1); }
+#attachMenu .am-how button { align-items:center; }
+#attachMenu .am-val { margin-left:auto; padding-left:10px; flex:none; color:var(--muted); font-size:var(--t1); white-space:nowrap; }
+#attachMenu .am-how [aria-checked="true"] .am-val { color:var(--accent-hi); font-weight:600; }
+

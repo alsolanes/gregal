@@ -130,9 +130,10 @@ export const attach = {
       opcio('doc', 'office', 'attach.document') +
       opcio('folder', 'fitxers', 'attach.projectFolder') +
       opcio('extfolder', 'folderOut', 'attach.externalFolder') +
-      opcio('workspace', 'swap', 'attach.changeProject');
+      opcio('workspace', 'swap', 'attach.changeProject') +
+      '<div class="am-how" role="group"></div>';
     document.body.appendChild(this.box);
-    this.box.querySelectorAll('button').forEach(b => {
+    this.box.querySelectorAll('button[data-a]').forEach(b => {
       b.onclick = () => {
         const a = b.dataset.a;
         this.tanca();
@@ -145,11 +146,50 @@ export const attach = {
     });
     return this.box;
   },
+  // «Com treballa», sota el que s'adjunta: planifica primer, permisos i
+  // raonament. Abans eren tres controls sempre a la vista al compositor (una
+  // ≡ i un punt de color que no s'entenien); ara hi surten com a xapa només
+  // quan no són els de sempre (refine.css, «Compositor net»). Es refà cada
+  // cop que s'obre perquè digui l'estat d'ara.
+  pintaCom() {
+    const how = this.box.querySelector('.am-how');
+    if (!how) return;
+    const icona = nom => (window.gregalIcon && window.gregalIcon(nom)) || '';
+    const fila = (a, nom, titol, ajuda, valor, extra) => '<button data-how="' + a + '"' + (extra || '') + '><span class="am-ic">' + icona(nom) +
+      '</span><span class="am-tx"><b>' + esc(titol) + '</b>' + (ajuda ? '<span>' + esc(ajuda) + '</span>' : '') + '</span>' +
+      '<span class="am-val">' + valor + '</span></button>';
+    let html = '';
+    const plan = $('planFirst');
+    if (plan && !plan.hidden) {
+      const on = plan.getAttribute('aria-pressed') === 'true';
+      html += fila('plan', 'task', T('mode.planFirst'), T('mode.planFirstHelp'), on ? '✓' : '',
+        ' role="menuitemcheckbox" aria-checked="' + on + '"');
+    }
+    if ($('permBtn') && typeof window.togglePermMenu === 'function') {
+      html += fila('perm', 'key', T('ui.permissions'), '', esc(($('permLabel') && $('permLabel').textContent) || '') + ' ›');
+    }
+    const think = window.gregalThink;
+    if (think && think.available()) html += fila('think', 'sparkles', think.title(), '', esc(think.current()) + ' ›');
+    how.innerHTML = html ? '<div class="am-sec">' + esc(T('composer.how')) + '</div>' + html : '';
+    how.querySelectorAll('[data-how]').forEach(b => {
+      b.onclick = e => {
+        // Sense propagar: els menús de permisos i de raonament es tanquen
+        // amb qualsevol clic de fora, i aquest mateix clic els tancaria.
+        e.stopPropagation();
+        const at = $('attach').getBoundingClientRect();
+        this.tanca();
+        if (b.dataset.how === 'plan') $('planFirst').click();
+        if (b.dataset.how === 'perm') window.togglePermMenu(true);
+        if (b.dataset.how === 'think') window.gregalThink.open(at);
+      };
+    });
+  },
   toggle() {
     this.crea();
     if (!this.box.hidden) { this.tanca(); return; }
+    this.pintaCom();
     const r = $('attach').getBoundingClientRect();
-    const w = 280;
+    const w = 300;
     this.box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
     this.box.style.width = w + 'px';
     this.box.hidden = false;
