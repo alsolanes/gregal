@@ -72,6 +72,7 @@ func (s *Server) handleVoice(w http.ResponseWriter, r *http.Request) {
 	if role, _, ok := s.voiceBackend("transcribe"); ok {
 		out["transcribe"], out["transcribe_model"] = true, role.Model
 	}
+	s.speechCaps(out)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, out)
 }

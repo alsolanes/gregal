@@ -96,6 +96,11 @@ type Role struct {
 	// Language: només per als rols de veu de la web (internal/web/voice_api.go),
 	// l'idioma que es fixa al model. Buit = el model el detecta.
 	Language string `yaml:"language,omitempty"`
+	// Només per a roles.speech (internal/web/voice_speech.go): Voice és la veu
+	// per defecte i Instructions l'estil de lectura, que només s'envia als
+	// models que l'admeten.
+	Voice        string `yaml:"voice,omitempty"`
+	Instructions string `yaml:"instructions,omitempty"`
 }
 
 // CompactFor diu si un rol ha de fer servir el prompt i les eines

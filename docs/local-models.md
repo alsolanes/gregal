@@ -133,6 +133,60 @@ vLLM declares `max_model_len` in `/v1/models`, and Gregal already reads it.
 Prefix caching is on by default. Tool calls need
 `--enable-auto-tool-choice --tool-call-parser <family>`.
 
+## Pictures and voice with your own models
+
+Gregal can draw pictures, take dictation and read answers aloud with any
+OpenAI-compatible server: one that answers `/images/generations`,
+`/audio/transcriptions` and `/audio/speech`. Each is a role, and only the ones
+you configure are used:
+
+```yaml
+providers:
+  local:
+    base_url: http://localhost:8080/v1   # your server's address
+
+roles:
+  image:        # the winds' image tool
+    provider: local
+    model: flux2-klein-4b
+  transcribe:   # dictation and voice conversation: speech to text
+    provider: local
+    model: qwen3-asr-0.6b
+  speech:       # voice conversation: the answer read aloud
+    provider: local
+    model: qwen3-tts-1.7b-customvoice
+    voice: ryan
+```
+
+The models in the example are the ones
+[Halogen](https://peonist.ai/halogen/docs/NPU/) serves; put the ones your
+server has. The server can run on another machine: only Gregal's server talks
+to it, never the browser, so its address and its key stay in `config.yaml`. A
+model the server has not loaded answers with the server's own error; Gregal
+shows it and does not switch to another service.
+
+- **Pictures.** The three shapes of the tool are asked as `1024x1024`,
+  `1024x1536` and `1536x1024`. `flux2-klein-4b` accepts a fixed list of sizes,
+  so with it they are `1024x1024`, `576x1024` and `1024x576`.
+- **Speech to text.** The browser records the microphone and Gregal's server
+  sends a WAV (16 kHz, mono) as multipart, with `model` and `file`: at most 20
+  minutes or 25 MiB. The text lands in the message field so you can correct
+  it before sending. `roles.transcribe.language` (a name or a two-letter
+  code) fixes the language; without it the model detects it.
+- **Text to speech.** Only in voice conversation, never on its own. Gregal
+  sends `model`, `input`, `voice` and `response_format: wav`, and never
+  `speed`. `roles.speech.voice` is the voice (`alloy`, say) and is required,
+  except with `qwen3-tts-*-customvoice`: its nine voices (`aiden`, `dylan`,
+  `eric`, `ono_anna`, `ryan`, `serena`, `sohee`, `uncle_fu`, `vivian`) can be
+  picked in the app. `roles.speech.language` is sent only if you set it;
+  `qwen3-tts` gets `auto` by default, and Catalan is not on its language
+  list, so how it sounds has to be judged by ear. `roles.speech.instructions`
+  (reading style) is sent to the models that accept it.
+
+Without `roles.transcribe` and `roles.speech` the web keeps using the
+browser's own speech recognition and voice, and says so on the buttons. The
+microphone needs HTTPS or `localhost`.
+
 ## `gregal doctor`
 
 For every local provider used by a role, `gregal doctor` prints:

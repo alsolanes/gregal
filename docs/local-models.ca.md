@@ -133,6 +133,60 @@ vLLM declara `max_model_len` a `/v1/models`, i Gregal ja el llegeix. La
 caché de prefix és activa per defecte. Per a les crides d'eina cal
 `--enable-auto-tool-choice --tool-call-parser <família>`.
 
+## Imatges i veu amb els teus models
+
+Gregal pot dibuixar, prendre dictat i llegir les respostes en veu alta amb
+qualsevol servidor compatible amb OpenAI: un que respongui a
+`/images/generations`, `/audio/transcriptions` i `/audio/speech`. Cada cosa és
+un rol, i només es fan servir els que configuris:
+
+```yaml
+providers:
+  local:
+    base_url: http://localhost:8080/v1   # l'adreça del teu servidor
+
+roles:
+  image:        # l'eina image dels vents
+    provider: local
+    model: flux2-klein-4b
+  transcribe:   # dictat i conversa per veu: de veu a text
+    provider: local
+    model: qwen3-asr-0.6b
+  speech:       # conversa per veu: la resposta llegida en veu alta
+    provider: local
+    model: qwen3-tts-1.7b-customvoice
+    voice: ryan
+```
+
+Els models de l'exemple són els que serveix
+[Halogen](https://peonist.ai/halogen/docs/NPU/); posa-hi els que tingui el teu
+servidor. El servidor pot córrer en una altra màquina: només hi parla el
+servidor de Gregal, mai el navegador, o sigui que l'adreça i la clau es queden
+al `config.yaml`. Un model que el servidor no té carregat respon amb l'error
+del servidor; Gregal el mostra i no canvia a cap altre servei.
+
+- **Imatges.** Les tres formes de l'eina es demanen com a `1024x1024`,
+  `1024x1536` i `1536x1024`. `flux2-klein-4b` accepta una llista fixa de
+  mides, i amb ell són `1024x1024`, `576x1024` i `1024x576`.
+- **De veu a text.** El navegador grava el micròfon i el servidor de Gregal
+  envia un WAV (16 kHz, mono) en multipart, amb `model` i `file`: com a màxim
+  20 minuts o 25 MiB. El text arriba al camp del missatge i el pots corregir
+  abans d'enviar-lo. `roles.transcribe.language` (un nom o un codi de dues
+  lletres) fixa l'idioma; sense, el model el detecta.
+- **De text a veu.** Només a la conversa per veu, mai sol. Gregal envia
+  `model`, `input`, `voice` i `response_format: wav`, i mai `speed`.
+  `roles.speech.voice` és la veu (`alloy`, per exemple) i cal posar-la, tret
+  de `qwen3-tts-*-customvoice`: les seves nou veus (`aiden`, `dylan`, `eric`,
+  `ono_anna`, `ryan`, `serena`, `sohee`, `uncle_fu`, `vivian`) es poden triar
+  a l'app. `roles.speech.language` només s'envia si el poses; `qwen3-tts` rep
+  `auto` per defecte, i el català no és a la seva llista d'idiomes, o sigui
+  que com sona s'ha de jutjar d'orella. `roles.speech.instructions` (l'estil
+  de lectura) s'envia als models que l'admeten.
+
+Sense `roles.transcribe` ni `roles.speech` la web continua fent servir el
+reconeixement i la veu del navegador, i els botons ho diuen. El micròfon
+demana HTTPS o `localhost`.
+
 ## `gregal doctor`
 
 Per a cada provider local que fa servir algun rol, `gregal doctor` mostra:

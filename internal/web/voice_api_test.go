@@ -123,7 +123,7 @@ func voiceCaps(t *testing.T, s *Server) map[string]any {
 // Sense rols, res: la web continua amb la veu del navegador.
 func TestVoiceCapabilitiesWithoutRoles(t *testing.T) {
 	none := voiceCaps(t, goalTestServer(t))
-	want := map[string]any{"transcribe": false, "max_wav_bytes": float64(25 << 20), "max_wav_seconds": float64(1200)}
+	want := map[string]any{"transcribe": false, "speech": false, "max_wav_bytes": float64(25 << 20), "max_wav_seconds": float64(1200), "max_speech_chars": float64(4096)}
 	if !sameJSON(none, want) {
 		t.Fatalf("no roles: %v", none)
 	}
