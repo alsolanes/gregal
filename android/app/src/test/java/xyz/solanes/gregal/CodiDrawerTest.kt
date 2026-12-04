@@ -60,7 +60,9 @@ class CodiDrawerTest {
 
     @Test fun theCodiDrawerHasOneRowPerPlaceAndNoWindsSection() {
         drawer(vm())
-        // Les files i les dues opcions del selector: «Vents» només hi ha de ser una vegada.
+        // Amb Feina i Eines oberts, totes les files i les dues opcions del selector:
+        // «Vents» només hi ha de ser una vegada.
+        for (key in listOf("app.drawer.work", "app.nav.sectionTools")) ui.onNodeWithText(tr("ca", key)).performScrollTo().performClick()
         val labels = rowLabels()
         assertEquals("cap fila repetida: $labels", labels.distinct(), labels)
         ui.onNodeWithText("Els teus vents").assertDoesNotExist()
@@ -73,8 +75,51 @@ class CodiDrawerTest {
     @Test fun notesStaysReachableFromCodiUnderTools() {
         val vm = vm()
         drawer(vm)
+        // «Eines» va plegat: Notes hi és a dins.
+        ui.onNodeWithText(tr("ca", "nav.notes")).assertDoesNotExist()
+        ui.onNodeWithText(tr("ca", "app.nav.sectionTools")).performScrollTo().performClick()
         ui.onNodeWithText(tr("ca", "nav.notes")).performScrollTo().performClick()
         ui.runOnIdle { assertEquals(Screen.Notes, vm.screen.value) }
+    }
+
+    // Barra neta (2026-12-04): la conversa nova, les converses i «Totes les
+    // converses»; Feina i Eines plegats; cap fila «Xat» ni Preferències a la vista.
+    @Test fun theCodiDrawerShowsConversationsWorkAndToolsFolded() {
+        drawer(vm())
+        for (key in listOf("nav.new", "nav.convs", "app.drawer.allConversations", "app.drawer.work", "app.nav.sectionTools"))
+            ui.onNodeWithText(tr("ca", key)).assertExists()
+        for (key in listOf("app.nav.chat", "nav.backlog", "app.carpeta.title", "prefs.title", "app.server.switch"))
+            ui.onNodeWithText(tr("ca", key)).assertDoesNotExist()
+        ui.onNodeWithText(tr("ca", "app.drawer.work")).performScrollTo().performClick()
+        ui.onNodeWithText(tr("ca", "app.drawer.delegate")).assertExists()
+        ui.onNodeWithText(tr("ca", "nav.backlog")).performScrollTo().performClick()
+        ui.onNodeWithText(tr("ca", "nav.backlog")).assertIsSelected()
+    }
+
+    @Test fun allConversationsOpensTheList() {
+        val vm = vm()
+        drawer(vm)
+        ui.onNodeWithText(tr("ca", "app.drawer.allConversations")).performClick()
+        ui.runOnIdle { assertEquals(Screen.Sessions, vm.screen.value) }
+        ui.onNodeWithText(tr("ca", "app.drawer.allConversations")).assertIsSelected()
+    }
+
+    // El peu és l'avatar: el seu menú porta Preferències i canviar de servidor.
+    @Test fun theAvatarMenuHoldsPreferencesAndSwitchServer() {
+        val vm = vm()
+        drawer(vm)
+        ui.onNodeWithTag("user-avatar").performClick()
+        ui.onNodeWithText(tr("ca", "app.drawer.profile")).assertExists()
+        ui.onNodeWithText(tr("ca", "app.server.switch")).assertExists()
+        ui.onNodeWithText(tr("ca", "prefs.title")).performClick()
+        ui.runOnIdle { assertEquals(Screen.Prefs, vm.screen.value) }
+        ui.onNodeWithText(tr("ca", "app.server.switch")).assertDoesNotExist()
+    }
+
+    @Test fun recentConversationsAreTheFiveNewestOfTheProjectPlusTheOpenOne() {
+        val all = (1..8).map { SessionInfo("c$it", 2, "", workspace = if (it == 2) "C:/altre" else "C:/botiga", current = it == 8) }
+        assertEquals(listOf("c1", "c3", "c4", "c5", "c6", "c8"), drawerRecentSessions(all, "C:/botiga/").map { it.name })
+        assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), drawerRecentSessions(all.map { it.copy(current = false) }, "").map { it.name })
     }
 
     // Una notificació d'un job obre Activitat: el calaix hi marca Automatitzacions.
