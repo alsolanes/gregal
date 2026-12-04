@@ -286,7 +286,7 @@ func (b *Bot) turnRun(ctx context.Context, chatID int64, st *chatState, text str
 	// Historial on només s'afegeix: els mapes vells no es toquen (el nou és
 	// un delta) i, si la memòria o les skills han canviat, la novetat va
 	// amb la tasca en lloc de canviar el system prompt (PrefixEstable).
-	sysBase := agent.PromptForModel(b.cfg.SystemPrompt(), st.mode, b.cfg.CompactCode())
+	sysBase := agent.AmbOwnership(agent.PromptForModel(b.cfg.SystemPrompt(), st.mode, b.cfg.CompactCode()), b.cfg, st.mode)
 	sysCtx := agent.ContextProjecte(b.dirOf(st))
 	nota := st.prefix.Novetats(sysBase, sysCtx)
 	// Foto git d'inici de torn, feta mentre es construeix el mapa.

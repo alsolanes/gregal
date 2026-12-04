@@ -210,10 +210,18 @@ func (s *Server) followCrewJob(w http.ResponseWriter, r *http.Request, rot Rotll
 	}
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
+	agentsVer := 0
 	for {
 		step := job.get()
 		history := s.crewHistory(rot)
 		if emit != nil {
+			// Qui fa què ara mateix, cada cop que canvia.
+			if agents, ver := job.agentsShown(); ver != agentsVer {
+				agentsVer = ver
+				if len(agents) > 0 {
+					emit("tempesta", map[string]any{"agents": agents})
+				}
+			}
 			for next < len(history) {
 				m := history[next]
 				next++

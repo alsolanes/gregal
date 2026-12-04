@@ -1,0 +1,63 @@
+/* Equip: crides, objectius de l'equip i ownership (app/equip.js). */
+#equipPage { overflow:auto; }
+.eq { --s-working:var(--accent); --s-planning:var(--lila); --s-waiting:var(--amber); --s-done:var(--green); --s-failed:var(--red); --s-stopped:var(--faint);
+  display:flex; flex-direction:column; gap:18px; padding:8px 0 40px; }
+.eq [data-status] { --c:var(--faint); }
+.eq [data-status="working"] { --c:var(--s-working); }
+.eq [data-status="planning"] { --c:var(--s-planning); }
+.eq [data-status="waiting"] { --c:var(--s-waiting); }
+.eq [data-status="done"], .eq [data-status="ready"] { --c:var(--s-done); }
+.eq [data-status="failed"] { --c:var(--s-failed); }
+.eq [data-status="stopped"] { --c:var(--s-stopped); }
+.eq [data-kind] { --c:var(--onada); }
+.eq [data-kind="decision"] { --c:var(--amber); }
+.eq [data-kind="review"] { --c:var(--accent); }
+.eq [data-kind="mention"] { --c:var(--lila); }
+
+.eq-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+.eq-h1 { margin:0; }
+.eq-h2 { margin:0 0 6px; font-size:var(--t4, 1.15rem); }
+.eq-h3 { margin:12px 0 6px; color:var(--muted); font-size:var(--t1); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.eq-muted { margin:2px 0; color:var(--muted); font-size:var(--t2); }
+.eq-error { margin:6px 0; color:var(--red); font-size:var(--t2); }
+.eq-ok { margin:6px 0; color:var(--green); font-size:var(--t2); }
+.eq-open { margin:2px 0; color:var(--amber); font-size:var(--t2); }
+.eq-pre { white-space:pre-wrap; }
+.eq-section { display:flex; flex-direction:column; gap:8px; }
+
+.eq-btn { padding:6px 12px; border-radius:9px; border:1px solid var(--line-hi); background:var(--surface); color:var(--ink); font:inherit; font-size:var(--t2); cursor:pointer; }
+.eq-btn:hover { background:var(--hover-alt); }
+.eq-btn.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); font-weight:600; }
+.eq-btn.primary:hover { filter:brightness(1.08); }
+.eq-input { padding:6px 9px; border-radius:8px; border:1px solid var(--line-hi); background:var(--surface); color:var(--ink); font:inherit; font-size:var(--t2); min-width:0; }
+textarea.eq-input { width:100%; resize:vertical; }
+
+.eq-switch { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.eq-why-input { width:220px; }
+.eq-spent { font:600 var(--t2) var(--mono); color:var(--muted); }
+.eq-badge { padding:2px 8px; border-radius:999px; background:var(--hover-alt); color:var(--ink); font-size:var(--t1); }
+
+.eq-card { display:flex; flex-direction:column; gap:6px; padding:10px 12px; border:1px solid var(--line); border-left:3px solid var(--c, var(--line)); border-radius:10px; background:var(--surface); }
+.eq-card-top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.eq-kind, .eq-status { color:var(--c); font-size:var(--t1); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+.eq-why { margin:0; white-space:pre-wrap; line-height:1.45; }
+.eq-link { font-size:var(--t2); color:var(--accent); word-break:break-all; }
+.eq-ref { font-size:var(--t1); color:var(--muted); }
+.eq-opts { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.eq-opts .eq-input { flex:1 1 180px; }
+.eq-tradeoff { font-size:var(--t1); }
+
+.eq-new { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+.eq-goal-top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.eq-goal-title { flex:1 1 240px; font-weight:600; }
+.eq-detail { display:flex; flex-direction:column; gap:4px; padding-top:6px; border-top:1px solid var(--line); }
+.eq-crit { margin:0; padding-left:4px; list-style:none; }
+.eq-crit li { margin:2px 0; color:var(--muted); }
+.eq-crit li.met { color:var(--ink); }
+.eq-lot { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; padding:8px 10px; border-radius:8px; background:var(--raised); border-left:3px solid var(--c); }
+.eq-lot p { flex-basis:100%; margin:2px 0; }
+.eq-log { max-height:260px; overflow:auto; padding:8px 10px; border-radius:8px; background:var(--raised); font:var(--t1)/1.5 var(--mono); white-space:pre-wrap; }
+
+.eq-table { border-collapse:collapse; font-size:var(--t2); }
+.eq-table th, .eq-table td { padding:4px 12px 4px 0; text-align:left; border-bottom:1px solid var(--line); }
+.eq-table th { color:var(--muted); font-weight:600; }

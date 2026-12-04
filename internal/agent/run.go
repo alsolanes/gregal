@@ -392,7 +392,7 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 	if o.Approve != nil {
 		note = approvalNote
 	}
-	sys = AmbContext(PromptForModel(sys+note, mode, cfg.CompactCode()), o.System)
+	sys = AmbContext(AmbOwnership(PromptForModel(sys+note, mode, cfg.CompactCode()), cfg, mode), o.System)
 	hist = append(append([]llm.Message{{Role: "system", Content: sys}}, o.Prior...), llm.Message{Role: "user", Content: task})
 	// Cortesia pura ("hola"): resposta directa, zero passos, zero cost.
 	if reply, ok := SmallTalkFor(task, cfg.Lang(), false, !cfg.SalutacioLocal()); ok {

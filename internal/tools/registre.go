@@ -28,7 +28,7 @@ func Noms() []string {
 		"gh_issue", "gh_pr", "git_commit", "gh_pr_create",
 		// Enviar un fitxer al xat: només publica el que ja hi ha al disc.
 		"send_file",
-		"delegate", "wind", "question", "todowrite", "todoread", "skill",
+		"delegate", "wind", "question", "decide", "todowrite", "todoread", "skill",
 		"knowledge_search", "knowledge_note",
 		// La llista de feina del projecte (internal/backlog).
 		"backlog",
@@ -59,7 +59,7 @@ func EsMCP(name string) bool { return strings.HasPrefix(name, PrefixMCP) }
 // l'usuari o el coneixement que l'agent té de si mateix.
 func Configurable(name string) bool {
 	switch name {
-	case "question", "todowrite", "todoread", "skill":
+	case "question", "decide", "todowrite", "todoread", "skill":
 		return false
 	}
 	return EsNativa(name)

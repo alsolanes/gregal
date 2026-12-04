@@ -663,6 +663,8 @@ func ordres() []cmdHint {
 		{"agents", T("cmd.agents")},
 		{"btw", T("cmd.btw")},
 		{"recap", T("cmd.recap")},
+		{"perque", T("cmd.perque")},
+		{"mapa", T("cmd.mapa")},
 		{"bash", T("cmd.bash")},
 		{"cancel", T("cmd.cancel")},
 		{"clear", T("cmd.clear")},
@@ -2527,7 +2529,7 @@ func (m Model) sysPrompt() string {
 // (base) i la que depèn dels fitxers del projecte (AGENTS.md, memòria,
 // skills).
 func (m Model) sysPromptParts() (base, ctxProj string) {
-	return agent.PromptForModel(m.cfg.SystemPrompt(), m.mode, m.cfg.CompactCode()), agent.ContextProjecte(m.cwd)
+	return agent.AmbOwnership(agent.PromptForModel(m.cfg.SystemPrompt(), m.mode, m.cfg.CompactCode()), m.cfg, m.mode), agent.ContextProjecte(m.cwd)
 }
 
 // answerPending resol una confirmació [s/n].
@@ -3276,6 +3278,10 @@ func (m Model) runCommand(text string) (tea.Model, tea.Cmd) {
 		return m.btwCmd(strings.TrimPrefix(text, "/btw"))
 	case "/recap":
 		return m.recapCmd(strings.TrimPrefix(text, "/recap"))
+	case "/perque":
+		return m.perqueCmd(strings.TrimPrefix(text, "/perque"))
+	case "/mapa":
+		return m.mapaCmd()
 	case "/remember":
 		if err := config.Remember(strings.TrimSpace(strings.TrimPrefix(text, "/remember"))); err != nil {
 			m.push(systemLine("⚠ " + err.Error()))

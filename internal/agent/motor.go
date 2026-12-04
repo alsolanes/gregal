@@ -304,6 +304,9 @@ type Torn struct {
 	actual   llm.ToolCall
 	teActual bool
 	pregunta *llm.ToolCall
+	// decisio: una crida decide triada sense raó, mentre es demana el
+	// per què (ownership.go).
+	decisio *decisioPendent
 	// guies són els avisos per al model (missatges d'usuari) que han sorgit
 	// mentre el lot d'eines encara no estava complet. Un missatge d'usuari
 	// entre els tool results d'un mateix assistant trenca el protocol i els
@@ -744,6 +747,12 @@ func (t *Torn) lang() string {
 // Cancella tanca el torn per voluntat de l'usuari.
 func (t *Torn) Cancella() []Event {
 	t.acabat = true
+	if t.decisio != nil {
+		// La pregunta en curs és el «per què?»: el resultat va a la
+		// crida decide original.
+		orig := t.decisio.call
+		t.pregunta, t.decisio = &orig, nil
+	}
 	if t.pregunta != nil {
 		t.Hist = append(t.Hist, ToolMsg(*t.pregunta, NotExecutedResult))
 	}
@@ -1046,6 +1055,16 @@ const maxBlocStalls = 4
 // repCrides aplica permisos i repeticions a les crides d'un pas.
 func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 	var evs []Event
+	// Decisió en mode autònom: ningú no la pot prendre ara. Queda
+	// provisional (crida + ADR) i la resta del pas continua.
+	if di := indexDecisio(calls); di >= 0 && t.autonom() {
+		evs = t.decideSenseNingu(calls[di])
+		resta := append(append([]llm.ToolCall{}, calls[:di]...), calls[di+1:]...)
+		if len(resta) == 0 {
+			return evs
+		}
+		return append(evs, t.repCrides(resta)...)
+	}
 	// Pregunta seleccionable: bloqueja el pas. La resta de crides del
 	// mateix pas queden ajornades amb el seu tool_result, perquè cap
 	// crida no es quedi sense resposta.
@@ -1161,7 +1180,10 @@ func (t *Torn) repPregunta(calls []llm.ToolCall, qi int) []Event {
 	var evs []Event
 	qc := calls[qi]
 	evs = append(evs, Event{Tipus: EvCrida, Eina: qc.Function.Name, EinaArgs: qc.Function.Arguments, ID: qc.ID})
-	if err := ValidaPregunta(qc.Function.Arguments); err != nil {
+	if err := validaPreguntaODecisio(qc); esDecisio(qc) && err != nil {
+		evs = append(evs, Event{Tipus: EvResultat, Eina: qc.Function.Name, Text: "decisió malformada: " + err.Error(), Fallada: true, ID: qc.ID})
+		t.Hist = append(t.Hist, ToolMsg(qc, "MALFORMED DECISION: "+err.Error()+". Call decide again with a question, 2-4 options with trade-offs and the recommended one."))
+	} else if err != nil {
 		evs = append(evs, Event{Tipus: EvResultat, Eina: qc.Function.Name, Text: "pregunta malformada: " + err.Error(), Fallada: true, ID: qc.ID})
 		t.Hist = append(t.Hist, ToolMsg(qc, "MALFORMED QUESTION: "+err.Error()+". Ask again with a query and 1-4 options."))
 	} else {
@@ -1185,6 +1207,13 @@ func (t *Torn) RepPregunta(resposta string) []Event {
 	t.pregunta = nil
 	if q == nil {
 		return nil
+	}
+	if esDecisio(*q) {
+		orig, text, reprega := t.resolDecisio(*q, resposta)
+		if reprega {
+			return nil // ara es pregunta el per què
+		}
+		q, resposta = &orig, text
 	}
 	t.Hist = append(t.Hist, ToolMsg(*q, resposta))
 	t.mecanic = false // la resposta d'una persona és per pensar-hi

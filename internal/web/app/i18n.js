@@ -1523,6 +1523,7 @@ const CA = {
   'cmd.plan': 'mode Planifica: investiga i proposa un pla',
   'cmd.debug': 'depura: hipòtesis, registres temporals i evidència (/debug <error>)',
   'cmd.goals': 'backlog del projecte',
+  'cmd.equip': 'crides, objectius de l’equip i ownership',
   'cmd.activity': 'registre d’aquesta sessió',
   'cmd.permissive': 'tria el permís d’Actua',
   'models.tab': 'Models',
@@ -3758,6 +3759,7 @@ const EN = {
   'cmd.plan': 'Plan mode: investigate and propose a plan',
   'cmd.debug': 'debug: hypotheses, temporary logs and evidence (/debug <bug>)',
   'cmd.goals': 'project backlog',
+  'cmd.equip': 'calls, team goals and ownership',
   'cmd.activity': 'this session’s log',
   'cmd.permissive': 'choose the Act permission',
 
@@ -5015,7 +5017,7 @@ Object.assign(EN, {
 });
 // Drassana (app/drassana.js).
 Object.assign(CA, {
-  'nav.drassana': 'Drassana', 'drassana.title': 'Drassana',
+  'nav.drassana': 'Drassana', 'nav.equip': 'Equip', 'drassana.title': 'Drassana',
   'drassana.lead': 'Enganxa un pla (escrit per un model bo, format a docs/drassana.md). Drassana el recorre peça a peça: issue, branca, el model treballador implementa, comprovacions, revisió, PR, CI i merge a la branca d’integració. El merge a main el fas tu.',
   'drassana.newPlanLead': 'El recorregut anterior ha acabat o està aturat: pots començar-ne un de nou.',
   'drassana.planPh': '# Plan: …\n\n## P1 — …\nwhy: …\ncriteria:\n- …',
@@ -5039,7 +5041,7 @@ Object.assign(CA, {
   'drassana.p.done': 'feta', 'drassana.p.blocked': 'bloquejada', 'drassana.p.skipped': 'saltada',
 });
 Object.assign(EN, {
-  'nav.drassana': 'Drassana', 'drassana.title': 'Drassana',
+  'nav.drassana': 'Drassana', 'nav.equip': 'Team', 'drassana.title': 'Drassana',
   'drassana.lead': 'Paste a plan (written by a strong model, format in docs/drassana.md). Drassana works through it piece by piece: issue, branch, the worker model implements, checks, review, PR, CI and merge into the integration branch. Merging into main is up to you.',
   'drassana.newPlanLead': 'The previous run is finished or stopped: you can start a new one.',
   'drassana.planPh': '# Plan: …\n\n## P1 — …\nwhy: …\ncriteria:\n- …',

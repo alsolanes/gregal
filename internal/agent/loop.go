@@ -256,6 +256,7 @@ func Specs() []llm.ToolSpec {
 					"label": str, "description": str,
 				}, "required": []string{"label"}}},
 			}, "required": []string{"query", "options"}}},
+		decideToolSpec(),
 		{Name: "todowrite", Description: "Publish the task's list of steps (at most 20) so the UI shows progress with checks. Optional: only for multi-part tasks. Mark exactly one step as working and the rest pending/done. EXACT statuses: pending, working, done (nothing else).",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"items": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
@@ -530,7 +531,7 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 		return "ask", "eina MCP: confirma"
 	}
 	switch name {
-	case "read", "grep", "glob", "symbols", "web_search", "web_images", "web_fetch", "delegate", "read_image", "gh_issue", "gh_pr", "office_read", "office_render", "pdf_read", "todoread", "todowrite", "question", "skill", "preview", "knowledge_search", "dashboard_save", "backlog", "doc":
+	case "read", "grep", "glob", "symbols", "web_search", "web_images", "web_fetch", "delegate", "read_image", "gh_issue", "gh_pr", "office_read", "office_render", "pdf_read", "todoread", "todowrite", "question", "decide", "skill", "preview", "knowledge_search", "dashboard_save", "backlog", "doc":
 		return "allow", ""
 	case "send_file":
 		// Fa un enllaç públic: sol només des de les carpetes de la feina.

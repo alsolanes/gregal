@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v1.125.0 - 2026-12-04 - Un equip d'agents que treballa com una empresa
+
+- **Un equip d'agents que treballa com una empresa.** `gregal equip "objectiu"` (o la vista web «Equip») fa que el coordinador escrigui un contracte: criteris d'acceptació, comprovacions i un lot per rol (backend, docs, seguretat…), cadascun amb la seva zona del codi. Cada cap de rol pot objectar abans de començar, treballa a la seva branca (`gregal/eq-<id>-<rol>`) i pot delegar en subagents; el que edita fora de la seva zona es desfà. Un integrador ho fusiona a `gregal/eq-<id>` i passa les comprovacions, un altre rol revisa cada diff i l'equip continua mentre quedin criteris oberts i pressupost. La teva branca no es toca mai, i l'objectiu es pot reprendre.
+- **L'equip et crida quan et necessita.** Una decisió, una revisió o una menció `@persona` (en un xat de vents, en un comentari de codi o a GitHub) és una crida que et surt a les novetats i a la vista «Equip». Una decisió es respon amb una raó. Només s'atura el lot que t'espera; la resta segueix. Des de la web, una ordre que demana permís també arriba com a crida «Permet / Denega».
+- **Pressupost que atura.** `team.budget` (per dia, per rol i per objectiu) atura l'equip quan s'arriba al límit, i hi ha un interruptor per aturar-ho tot.
+- **Automanteniment amb GitHub.** Les issues que una persona etiqueta amb `gregal` les treballa l'equip i n'obre una PR en esborrany perquè la revisis. Mai fusiona ni empeny a `main`, té un màxim de PR obertes i el text de la issue es tracta com a dada. Opcionalment, cada rol proposa una millora per setmana. Webhook de GitHub signat i passada periòdica.
+- **El projecte continua sent teu.** Abans d'una bifurcació de disseny l'agent et presenta les opcions (eina `decide`); tries amb una raó i queda escrit a `.gregal/decisions/`. Explicació del diff, preguntes de defensa espaiades i el mapa de qui ha escrit cada part (`/perque` i `/mapa` al terminal, vista «Equip» a la web). Al nivell `full`, preguntes automàtiques quan l'equip acaba.
+- **Colles i rotllanes que no es queden esperant.** La colla ja no s'atura per cada suposició (les apunta a «Hem suposat»), el revisor veu què havia de fer cada part i com era abans, cada membre té el seu estat i a les rotllanes qui no porta el fil pot passar.
 - **Una escriptura gran tallada per max_tokens ja no fa perdre minuts.** Amb un model local lent (Halogen, ~30 tokens/s, límit 8192), un `write` gegant es tallava, el reintent el tornava a demanar amb el límit doblat (16384, uns 8 minuts) i es tornava a tallar, fins a tres cops. Ara el límit només es dobla si l'intent tallat ha estat ràpid (menys de 60 s); una crida que es torna a tallar després de la consigna de partir-la no es reintenta més i el torn acaba amb una nota; i la consigna demana trossos de ~3.000 tokens (uns 150 línies) en lloc de 8.000.
 
 ## v1.124.0 - 2026-12-04 - Gregal acaba tasques llargues, decideix abans de començar i mira les apps que fa

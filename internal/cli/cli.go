@@ -127,6 +127,10 @@ func Main(b Build) {
 		runDrassana(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "equip" {
+		runEquip(os.Args[2:])
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
 		runMCP(os.Args[2:])
 		return
