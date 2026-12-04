@@ -341,6 +341,7 @@ func (h *Hub) Run(addr string) error {
 	bg := gregalBackground()
 	if bg {
 		go s.jobLoop(context.Background())
+		go s.maintLoop(context.Background())
 	}
 	h.startPlugins(context.Background())
 	if bg {
@@ -420,7 +421,7 @@ func (h *Hub) Handler() http.Handler {
 func (s *Server) HandlerWithIdentity(auth func(*http.Request) (*User, error)) http.Handler {
 	mux := s.Hub().mux()
 	return s.Hub().webHosts(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != mcp.OAuthCallbackPath {
+		if strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != mcp.OAuthCallbackPath && r.URL.Path != githubWebhookPath {
 			u, err := auth(r)
 			if err != nil || u == nil || u.Name == "" {
 				http.Error(w, "authentication required", http.StatusUnauthorized)
@@ -441,6 +442,7 @@ func (s *Server) StartBackground(ctx context.Context) <-chan struct{} {
 		defer close(done)
 		s.Hub().startPlugins(ctx)
 		if gregalBackground() {
+			go s.maintLoop(ctx)
 			s.jobLoop(ctx)
 		} else {
 			<-ctx.Done()
@@ -853,7 +855,7 @@ func (s *Server) requireUser(next http.Handler) http.Handler {
 	senseAuth := strings.TrimSpace(s.Token) == "" && (s.users == nil || !s.users.Actiu())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// L'extensió de Chrome s'autentica al primer missatge del websocket.
-		if senseAuth || !strings.HasPrefix(r.URL.Path, "/api/") || (r.URL.Path == "/api/login" || r.URL.Path == "/api/register") || r.URL.Path == mcp.OAuthCallbackPath || r.URL.Path == browserExtensionPath {
+		if senseAuth || !strings.HasPrefix(r.URL.Path, "/api/") || (r.URL.Path == "/api/login" || r.URL.Path == "/api/register") || r.URL.Path == mcp.OAuthCallbackPath || r.URL.Path == browserExtensionPath || r.URL.Path == githubWebhookPath {
 			next.ServeHTTP(w, r)
 			return
 		}

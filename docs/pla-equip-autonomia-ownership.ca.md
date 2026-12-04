@@ -47,12 +47,25 @@ Prova en viu del 4 de desembre amb la colla arreglada: tres voltes seguides sens
 - A les rotllanes, qui no porta el fil pot respondre «-».
 - La colla emet l'estat de cada membre (event `tempesta`).
 
-### Pendent de la colla actual
+### Fet després
 
-- Donar al revisor el diff real i una comprovació executable.
-- Una carpeta assignada com a fitxer encara tomba la volta (`team_isolation.go`).
-- Etiquetar qui parla al camí de reserva de les rotllanes.
-- L'estat per membre viu només en memòria.
+- El revisor veu què havia de fer cada part i com era abans, i una comprovació real (enllaços locals i JSON).
+- Una carpeta assignada com a fitxer ja no tomba la volta (`crewPrepareRound`).
+- Les rotllanes etiqueten qui parla també al camí de reserva.
+- L'estat per membre continua només en memòria: l'equip nou (`internal/equip`) sí que el desa.
+
+## Estat de la implementació
+
+- **Fonaments**: crides i mencions `@persona` (`internal/crida`, `/api/v2/calls*`), pressupost que atura i interruptor (`internal/despesa`, `/api/v2/team/stop`), secció `team:` del config.
+- **Equip** (`internal/equip`): contracte amb criteris, comprovacions i un lot per rol amb zona; cada cap de rol llegeix el contracte i pot objectar un cop. Una branca `gregal/eq-<id>-<rol>` i un worktree per lot; capes de dependències en paral·lel; el que s'edita fora de zona es desfà; `REQUEST <rol>:` porta peticions a un altre lot; `ASK:` obre una crida i només aquell lot s'espera. L'integrador fusiona a `gregal/eq-<id>` i passa les comprovacions; un altre rol revisa cada diff; el jutge decideix criteri per criteri i continuar és una regla. Es desa a `.gregal/equip/<id>.json` i es reprèn. CLI `gregal equip`, web `/api/v2/equip/*`.
+- **Automanteniment**: issue amb l'etiqueta → objectiu → branca empesa → PR en esborrany → crida de revisió. Mai toca `main` (només empeny `gregal/eq-*`), màxim de PR obertes, el cos de la issue entra com a dada. Propostes setmanals per rol com a issues sense etiqueta. Webhook signat (`/api/v2/github/webhook`) i passada periòdica (`interval_minutes`).
+
+Pendent:
+
+- Des de la web, els caps de rol no poden executar ordres que demanen permís (no hi ha qui aprovi en segon pla); des del CLI, `--auto-approve`.
+- Cap pantalla encara per a l'equip nou: només API.
+- Els caps de rol no mantenen la conversa entre voltes: cada volta reben el contracte, el que queda obert i les decisions.
+- Les crides de l'equip no surten encara com a menció a GitHub (cal el compte bot).
 
 ## Fonaments comuns
 
