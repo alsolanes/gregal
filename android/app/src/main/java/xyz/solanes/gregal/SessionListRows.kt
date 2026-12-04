@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -67,7 +66,7 @@ internal fun SessionHeaderRow(row: SessionRow.Header, lang: String) {
 @Composable
 internal fun SessionProjectRow(row: SessionRow.Project, lang: String, onToggle: () -> Unit) {
     val state = tr(lang, if (row.open) "app.sess.expanded" else "app.sess.collapsed")
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+    Row(Modifier.fillMaxWidth().clip(GregalShape.large)
         .clickable(role = Role.Button, onClickLabel = tr(lang, if (row.open) "app.sess.collapse" else "app.sess.expand")) { onToggle() }
         .semantics { stateDescription = state }
         .testTag("project-" + row.project.key)
@@ -112,6 +111,22 @@ internal fun placeMark(s: SessionInfo, place: String): PlaceMark? {
     return if (proj.isEmpty() || normPath(proj) == place) null else PlaceMark(false, baseName(proj))
 }
 
+/** El títol d'una fila: una conversa buida es diu «Conversa sense títol». Pura. */
+internal fun sessionTitle(look: ConvLook, lang: String): String = look.title.ifBlank { tr(lang, "app.sess.untitled") }
+
+/**
+ * La línia de sota el títol: tipus, missatges, quan i si és la d'ara. A les
+ * subsessions, sense el tipus: amb el sagnat no hi cap, i ja el diu la mare. Pura.
+ */
+internal fun sessionMeta(s: SessionInfo, kind: ConvKind, isSub: Boolean, lang: String): String {
+    val count = if (s.msgs == 1) tr(lang, "app.sess.oneMessage") else tr(lang, "app.sess.messages", s.msgs)
+    val kindText = tr(lang, when (kind) { ConvKind.WIND -> "app.sess.kindWind"; ConvKind.GROUP -> "app.sess.kindGroup"; ConvKind.AGENT -> "app.sess.kindAgent" })
+    // «01-01 00:00» és la data buida del servidor (cap missatge).
+    val whenText = if (s.moment.startsWith("01-01 00:00")) "" else " · " + ago(s.moment, lang = lang)
+    return (if (isSub) "" else "$kindText · ") + count + whenText +
+        (if (s.current) " · ${tr(lang, "app.sess.current")}" else "")
+}
+
 @Composable
 internal fun SessionConvRow(
     row: SessionRow.Conv, lang: String, wind: Wind?,
@@ -119,31 +134,29 @@ internal fun SessionConvRow(
 ) {
     val s = row.s
     val look = s.look()
+    val title = sessionTitle(look, lang)
     // Una subsessió (filla d'una altra conversa) va un graó més endins.
     val isSub = row.depth > (if (row.place.isEmpty()) 0 else 1)
-    Row(Modifier.fillMaxWidth().padding(start = IndentStep * row.depth).clip(RoundedCornerShape(14.dp))
+    Row(Modifier.fillMaxWidth().padding(start = IndentStep * row.depth).clip(GregalShape.large)
         .background(if (s.current) SeaSoft(.14f) else Color.Transparent)
         .clickable { onOpen() }.testTag("conv-" + s.name)
         .heightIn(min = if (isSub) 60.dp else 72.dp)
         .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        // Una conversa amb un vent porta la seva cara; la rotllana i
-        // l'agent, la seva icona. El tipus també en paraules.
-        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            if (wind != null) WindFace(size = 28, accent = Color(wind.argb), style = wind.faceStyle)
-            else Icon(if (look.kind == ConvKind.GROUP) Icons.Rounded.Forum else Icons.Rounded.ChatBubbleOutline, null,
-                tint = Muted, modifier = Modifier.size(21.dp))
+        // Una conversa amb un vent porta la seva cara i la rotllana la seva icona;
+        // la de l'agent no en porta (era la mateixa bombolla a cada fila). El tipus, en paraules.
+        if (wind != null || look.kind == ConvKind.GROUP) {
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                if (wind != null) WindFace(size = 28, accent = Color(wind.argb), style = wind.faceStyle)
+                else Icon(Icons.Rounded.Forum, null, tint = Muted, modifier = Modifier.size(21.dp))
+            }
+            Spacer(Modifier.width(12.dp))
         }
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(look.title, fontWeight = if (s.current) FontWeight.SemiBold else FontWeight.Normal, fontSize = GregalSize.body,
+            Text(title, fontWeight = if (s.current) FontWeight.SemiBold else FontWeight.Normal, fontSize = GregalSize.body,
                 color = if (s.current) Ink else Tinta, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val count = if (s.msgs == 1) tr(lang, "app.sess.oneMessage") else tr(lang, "app.sess.messages", s.msgs)
-            val kind = tr(lang, when (look.kind) { ConvKind.WIND -> "app.sess.kindWind"; ConvKind.GROUP -> "app.sess.kindGroup"; ConvKind.AGENT -> "app.sess.kindAgent" })
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // A les subsessions, sense el tipus: amb el sagnat no hi cap, i ja el diu la mare.
-                Text((if (isSub) "" else "$kind · ") + "$count · ${ago(s.moment, lang = lang)}" +
-                    (if (s.current) " · ${tr(lang, "app.sess.current")}" else ""),
+                Text(sessionMeta(s, look.kind, isSub, lang),
                     fontSize = GregalSize.caption, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 placeMark(s, row.place)?.let { m ->
@@ -156,7 +169,7 @@ internal fun SessionConvRow(
         }
         if (row.kids > 0) {
             // Plegar la mare amaga les subsessions i en diu quantes.
-            val label = tr(lang, "app.sess.subsessions", look.title)
+            val label = tr(lang, "app.sess.subsessions", title)
             val state = tr(lang, if (row.open) "app.sess.expanded" else "app.sess.collapsed")
             Row(Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) { onToggle() }
                 .semantics { contentDescription = label; stateDescription = state }

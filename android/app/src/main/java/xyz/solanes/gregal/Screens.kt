@@ -1574,14 +1574,16 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     var showAll by remember { mutableStateOf(emptySet<String>()) }
     val current = sessions.firstOrNull { it.current }
     val currentProject = current?.let(::projectOf).orEmpty()
+    // El projecte que s'obre sol: el d'ara o, sense cap conversa oberta, el primer.
+    val openProject = remember(sessions) { defaultOpenProject(sessionTree(sessions), current) }
     LaunchedEffect(sessions, current?.name) {
-        folds.keepCurrentOpen(currentProject)
+        folds.keepCurrentOpen(openProject)
         folds.reveal(sessions, current?.name.orEmpty())
     }
     val searching = filtre.isNotBlank()
     val tree = remember(sessions, filtre) { sessionTree(sessions, filtre) }
     // Llegeix els desplegats (estat de Compose): plegar o desplegar torna a pintar.
-    val rows = sessionRows(tree, currentProject, { folds.projectOpen(it, currentProject) }, folds::groupOpen, searching, showAll)
+    val rows = sessionRows(tree, currentProject, { folds.projectOpen(it, openProject) }, folds::groupOpen, searching, showAll)
     GregalBg {
         Scaffold(
             containerColor = Color.Transparent,
@@ -1618,7 +1620,7 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 items(rows, key = { it.key }) { row ->
                     when (row) {
                         is SessionRow.Header -> SessionHeaderRow(row, lang)
-                        is SessionRow.Project -> SessionProjectRow(row, lang) { folds.toggleProject(row.project.key, currentProject) }
+                        is SessionRow.Project -> SessionProjectRow(row, lang) { folds.toggleProject(row.project.key, openProject) }
                         is SessionRow.More -> SessionMoreRow(row, lang) {
                             showAll = if (row.target in showAll) showAll - row.target else showAll + row.target
                         }

@@ -147,6 +147,51 @@ class SessionTreeTest {
         assertFalse(sessionRows(sessionTree(many.take(7)), "", { true }, { true }).any { it is SessionRow.More })
     }
 
+    @Test fun theCurrentConversationIsNeverHiddenBehindShowMore() {
+        // La d'ara és la vuitena del projecte: surt igualment, després de les sis primeres.
+        val many = (1..9).map { s("c$it", "C:/p").copy(current = it == 8) }
+        val rows = sessionRows(sessionTree(many), "C:/p", { true }, { true })
+        assertEquals(listOf("c1", "c2", "c3", "c4", "c5", "c6", "c8"), rows.filterIsInstance<SessionRow.Conv>().map { it.s.name })
+        assertEquals(SessionRow.More("c:/p", 2, false), rows.last())
+        // També si la d'ara és una subsessió d'una mare que quedava amagada.
+        val nested = (1..9).map { s("c$it", "C:/p") } + s("filla", "C:/p", parent = "c9").copy(current = true)
+        val deep = sessionRows(sessionTree(nested), "C:/p", { true }, { true })
+        assertEquals(listOf("c1", "c2", "c3", "c4", "c5", "c6", "c9", "filla"), deep.filterIsInstance<SessionRow.Conv>().map { it.s.name })
+        assertEquals(SessionRow.More("c:/p", 2, false), deep.last())
+        // Dins del tall no canvia res, ni el compte de les amagades.
+        val early = (1..9).map { s("c$it", "C:/p").copy(current = it == 2) }
+        assertEquals(SessionRow.More("c:/p", 3, false), sessionRows(sessionTree(early), "C:/p", { true }, { true }).last())
+    }
+
+    @Test fun withNoCurrentConversationTheFirstProjectOpens() {
+        val t = sessionTree(items)
+        // Cap conversa oberta: el projecte de la més recent, no tots plegats.
+        assertEquals("C:/botiga", defaultOpenProject(t, null))
+        val folds = SessionFolds(null)
+        val open = defaultOpenProject(t, null)
+        assertTrue(folds.projectOpen("c:/botiga", open))
+        assertFalse(folds.projectOpen("c:/jocs", open))
+        // Amb una conversa oberta mana el seu projecte (cap, si és de la llista general).
+        assertEquals("C:/jocs", defaultOpenProject(t, items[3]))
+        assertEquals("", defaultOpenProject(t, items[4]))
+        assertEquals("", defaultOpenProject(sessionTree(listOf(s("sola", ""))), null))
+    }
+
+    @Test fun anEmptyConversationSaysSoAndShowsNoDate() {
+        // «Company —» sense nom: el títol queda buit.
+        assertEquals(tr("en", "app.sess.untitled"), sessionTitle(SessionInfo("x", 0, "", title = "Company —").look(), "en"))
+        assertEquals("Afegir carret", sessionTitle(items[2].look(), "en"))
+        // «01-01 00:00» és la data buida del servidor: ni la data ni el punt volat.
+        val empty = SessionInfo("x", 0, "01-01 00:00")
+        val meta = sessionMeta(empty, ConvKind.AGENT, isSub = false, lang = "en")
+        assertEquals(tr("en", "app.sess.kindAgent") + " · " + tr("en", "app.sess.messages", 0), meta)
+        assertEquals(tr("en", "app.sess.messages", 0) + " · " + tr("en", "app.sess.current"),
+            sessionMeta(empty.copy(current = true), ConvKind.AGENT, isSub = true, lang = "en"))
+        // Amb data, com sempre.
+        val dated = sessionMeta(SessionInfo("y", 1, "03-12 10:15"), ConvKind.AGENT, isSub = true, lang = "en")
+        assertTrue(dated.startsWith(tr("en", "app.sess.oneMessage") + " · ") && dated.length > tr("en", "app.sess.oneMessage").length + 3)
+    }
+
     @Test fun twoFoldersWithTheSameNameShowTheFolderAbove() {
         val rows = sessionRows(sessionTree(listOf(s("a", "C:/feina/ws"), s("b", "D:/casa/ws"), s("c", "C:/app"))), "", { false }, { true })
         assertEquals(listOf("feina", "casa", ""), rows.filterIsInstance<SessionRow.Project>().map { it.hint })

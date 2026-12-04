@@ -137,6 +137,17 @@ sealed interface SessionRow {
     data class Header(val section: String) : SessionRow { override val key get() = "h:$section" }
 }
 
+/**
+ * El projecte que surt obert sense que ningú l'hagi tocat: el de la conversa
+ * d'ara. Si no n'hi ha cap d'oberta, el primer de la llista (el de la conversa
+ * més recent): abans sortien tots plegats i no es veia cap conversa.
+ */
+internal fun defaultOpenProject(tree: SessionTree, current: SessionInfo?): String =
+    if (current != null) projectOf(current) else tree.projects.firstOrNull()?.path.orEmpty()
+
+/** La conversa d'ara és aquesta o una de les seves subsessions. */
+private fun holdsCurrent(n: SessionNode): Boolean = n.s.current || n.children.any(::holdsCurrent)
+
 internal const val MORE_PROJECTS = ":projects"
 private const val PROJECT_LIMIT = 5
 private const val ROW_LIMIT = 6
@@ -145,6 +156,7 @@ private const val ROW_LIMIT = 6
  * Converteix l'arbre en files. Amb cerca tot surt desplegat perquè es vegi el
  * que troba. Es mostren fins a 5 projectes (el d'ara primer) i fins a 6
  * converses de primer nivell per projecte; la resta, a un toc ([showAll]).
+ * La conversa d'ara surt sempre, encara que caigui més avall del tall.
  */
 fun sessionRows(
     tree: SessionTree,
@@ -178,8 +190,11 @@ fun sessionRows(
         out.add(SessionRow.Project(p, name, hint, open, treeNames(p.nodes).size, p.key == cur && cur.isNotEmpty()))
         if (!open) continue
         val all = p.key in showAll || p.nodes.size <= ROW_LIMIT + 1
-        (if (all) p.nodes else p.nodes.take(ROW_LIMIT)).forEach { add(it, p.key, 1) }
-        if (p.nodes.size > ROW_LIMIT + 1) out.add(SessionRow.More(p.key, p.nodes.size - ROW_LIMIT, all))
+        // La conversa d'ara (o la mare que la porta) no s'amaga darrere «Mostra'n N més».
+        val shown = if (all) p.nodes else p.nodes.filterIndexed { i, n -> i < ROW_LIMIT || holdsCurrent(n) }
+        shown.forEach { add(it, p.key, 1) }
+        if (p.nodes.size > ROW_LIMIT + 1)
+            out.add(SessionRow.More(p.key, if (all) p.nodes.size - ROW_LIMIT else p.nodes.size - shown.size, all))
     }
     if (total > PROJECT_LIMIT && !searching) out.add(SessionRow.More(MORE_PROJECTS, total - PROJECT_LIMIT, hiddenProjects == 0))
     if (tree.pinned.isNotEmpty()) {
