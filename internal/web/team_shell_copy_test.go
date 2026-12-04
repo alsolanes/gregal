@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Sense bwrap, el shell de la colla corre a la còpia del seient: hi pot
@@ -39,5 +40,21 @@ func TestCrewShellEnvDropsCredentials(t *testing.T) {
 	env := crewShellEnv([]string{"PATH=/bin", "OPENAI_API_KEY=x", "GH_TOKEN=y", "GREGAL_API_TOKEN=z", "DB_PASSWORD=w", "HOME=/h"})
 	if strings.Join(env, ",") != "PATH=/bin,HOME=/h" {
 		t.Fatalf("env = %v", env)
+	}
+}
+
+// El shell de la colla respecta el timeout de la crida, com fora: abans
+// tallava sempre als 2 minuts encara que l'eina oferís fins a 600 s.
+func TestCrewShellHonoursTheTimeoutArgument(t *testing.T) {
+	b := crewToolBoundary{workspace: t.TempDir()}
+	start := time.Now()
+	if _, _, err := b.execute(context.Background(), "bash", `{"command":"sleep 4","timeout":1}`); err == nil {
+		t.Fatal("havia de tallar a 1 s")
+	}
+	if time.Since(start) > 3*time.Second {
+		t.Fatalf("no ha respectat el timeout: %v", time.Since(start))
+	}
+	if out, _, err := b.execute(context.Background(), "bash", `{"command":"sleep 1 && echo fet","timeout":10}`); err != nil || !strings.Contains(out, "fet") {
+		t.Fatalf("amb 10 s n'hi ha prou: %v %q", err, out)
 	}
 }

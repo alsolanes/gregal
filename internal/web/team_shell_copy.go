@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"gregal/internal/procs"
 	"gregal/internal/shell"
 	"gregal/internal/tools"
 )
@@ -24,7 +25,7 @@ import (
 //   - res d'instal·lar, baixar, esborrar fora o tocar el sistema (a una colla
 //     no hi ha ningú per dir «Permet»): es denega i el model ho sap;
 //   - sense claus a l'entorn (API keys, tokens, contrasenyes).
-func (b crewToolBoundary) shellInCopy(ctx context.Context, command string) (string, []string, error) {
+func (b crewToolBoundary) shellInCopy(ctx context.Context, command string, timeout time.Duration) (string, []string, error) {
 	if pat := tools.DeniedCommand(command); pat != "" {
 		return "", nil, fmt.Errorf("ordre prohibida a la colla (%s)", pat)
 	}
@@ -32,18 +33,21 @@ func (b crewToolBoundary) shellInCopy(ctx context.Context, command string) (stri
 	if r, risky := tools.Risky(command, b.workspace, home); risky {
 		return "", nil, fmt.Errorf("NOT RUN: %s (%s) needs the user's approval and a crew cannot ask for it; do without it or say what is missing", r.Kind, r.What)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	prog, args := shell.Argv(shell.NormalitzaPathsWindows(command))
-	cmd := exec.CommandContext(ctx, prog, args...)
+	// procs.Run mata tot l'arbre en esgotar el temps: amb CommandContext, a
+	// Windows el fill (un sleep, un cargo) mantenia la sortida oberta i
+	// l'espera durava fins que acabava sol.
+	cmd := exec.Command(prog, args...)
 	cmd.Dir = b.workspace
 	cmd.Env = crewShellEnv(os.Environ())
 	var out limitedBuffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
-	if err := cmd.Run(); err != nil {
+	if err := procs.Run(ctx, cmd); err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return out.String(), nil, errors.New("shell timed out after 2 minutes")
+			return out.String(), nil, fmt.Errorf("shell timed out after %s (pass a larger timeout, up to 600 seconds, for a long build)", timeout)
 		}
 		return out.String(), nil, fmt.Errorf("shell failed: %w", err)
 	}
