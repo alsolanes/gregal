@@ -32,6 +32,8 @@
   addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove('booting'))));
 })();
 </script>
+<!-- Mode simple o desenvolupador, abans del primer pintat (app/mode-simple.js). -->
+<script src="/app/mode-simple.js"></script>
 <!-- No pintis res fins que tot el document és llegit: la barra lateral es
      munta amb JS i, pintada a mitges, es veia saltar. -->
 <link rel="expect" href="#gregal-parsed" blocking="render">
@@ -1662,6 +1664,10 @@ body.sense-inspector #inspector { display:none; }
 <!-- Acabats comuns a Codi i Vents: l'última capa. -->
 <link rel="stylesheet" href="/app/notes-quick.css">
 <link rel="stylesheet" href="/app/refine.css">
+<!-- Mode simple (per defecte) vs mode desenvolupador: app/mode-simple.js posa
+     html.mode-simple abans del primer pintat i això n'amaga les eines. Va
+     l'últim perquè ha de guanyar a la resta. -->
+<link rel="stylesheet" href="/app/mode-simple.css">
 </head>
 <body data-professional-shell="gregal-code-agent">
 <nav id="navRail" aria-label="Main navigation" data-i18n-aria="shell.navigation">
@@ -1684,7 +1690,7 @@ body.sense-inspector #inspector { display:none; }
 <aside id="side">
   <div class="brand"><span class="brand-name" data-i18n="shell.yourSpace">Your space</span><button class="icon-btn side-close" id="sideClose" data-i18n-aria="ui.closeSidebar" aria-label="Close sidebar"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10 M17 7L7 17"/></svg></button></div>
   <div id="productSwitch" class="product-switch" role="tablist" data-i18n-aria="product.switch" aria-label="Switch product" hidden></div>
-  <div class="side-quick"><button id="newchat" class="side-quick-btn primary"><span>＋</span> <span data-i18n="nav.new">New conversation</span></button></div>
+  <div class="side-quick"><button id="newchat" class="side-quick-btn primary"><span>＋</span> <span class="lbl-dev" data-i18n="nav.new">New conversation</span><span class="lbl-simple" data-i18n="nav.newSimple">New conversation</span></button></div>
   <div class="side-scroll">
     <div id="conversationNav"><button class="shell-project" id="shellProject"><span aria-hidden="true">▰</span><span id="sideProject" data-i18n="nav.project">Current project</span><span aria-hidden="true">⌄</span></button>
 <div class="sidebar-section-head"><span data-i18n="nav.convs">Conversations</span><button id="newproject" class="icon-btn" data-i18n-title="ui.newProjectHelp" data-i18n-aria="ui.newProjectHelp" aria-label="Open a project folder"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></button></div>
@@ -3629,7 +3635,9 @@ async function refresh(options = {}) {
   agentMode = r.mode === 'code' || r.mode === 'autonomous' || r.mode === 'debug'; goalMode = r.mode === 'goal';
   paintMode(r.mode);
   $('send').innerHTML = sendLabel();
-  input.placeholder = gregalT(MODE_PLACE[r.mode] || MODE_PLACE.chat);
+  // Mode simple: «Pregunta o encarrega qualsevol cosa…» en lloc de «Descriu el canvi…».
+  const simple = window.gregalMode?.isSimple() && (MODE_PLACE[r.mode] || MODE_PLACE.chat) === MODE_PLACE.code;
+  input.placeholder = gregalT(simple ? 'composer.ph.simple' : (MODE_PLACE[r.mode] || MODE_PLACE.chat));
   // Qui respon viu a la píndola del model (app/panels.js): és la mateixa
   // pregunta i ara té un sol lloc.
   // El permís d'Actua viu al servidor (/api/access, permissions.access).

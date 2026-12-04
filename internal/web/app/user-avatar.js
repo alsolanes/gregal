@@ -51,6 +51,13 @@
   const lang = () => root.document.documentElement.lang === 'en' ? 'en' : 'ca';
   // El que es veu sense nom propi: el camp del nom el mostra de suggeriment.
   const fallbackName = () => displayName({ saved: '', ...me }, lang());
+  // El nom que la persona ha triat (o el del compte), sense el «Tu» de
+  // reserva: la salutació del mode simple només el diu si el coneix.
+  function ownName() {
+    const saved = String(read(NAME) || '').trim();
+    if (saved) return saved;
+    return !me.local && me.account ? String(me.account) : '';
+  }
   function paint() {
     const doc = root.document, button = doc.getElementById('sideMe');
     if (!button) return;
@@ -73,6 +80,7 @@
     doc.getElementById('sideMeName').textContent = name;
     button.title = label(name, '', lang());
     button.setAttribute('aria-label', label(name, doc.getElementById('statusDot')?.title, lang()));
+    if (typeof doc.dispatchEvent === 'function' && typeof root.CustomEvent === 'function') doc.dispatchEvent(new root.CustomEvent('gregal:perfil'));
   }
 
   // La foto vol la clau, així que es baixa amb api() i va com a blob.
@@ -123,5 +131,5 @@
     else boot();
   }
 
-  return { initials, displayName, label, face, fallbackName, paint, setPhoto, hasPhoto, palette, color, NAME, COLOR };
+  return { initials, displayName, label, face, fallbackName, ownName, paint, setPhoto, hasPhoto, palette, color, NAME, COLOR };
 });

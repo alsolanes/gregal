@@ -49,6 +49,17 @@
     document.body.classList.add('barra-neta');
     const search=document.querySelector('#conversationNav .conv-search');
     if(quick && search) quick.append(search);
+    // Mode simple (app/mode-simple.js): el selector Codi|Vents s'amaga i Vents
+    // queda com una sola entrada sota «Nova conversa» (CSS: només en simple).
+    // Canviar de mode repinta el text del compositor (depèn del mode).
+    document.addEventListener('gregal:mode',()=>root.gregal.refresh?.());
+    if(quick && root.gregalDesktop?.edition!=='jocs') {
+      const vents=document.createElement('a');
+      vents.id='sideVents'; vents.className='side-vents'; vents.href='/vents/';
+      vents.innerHTML=(root.gregalIcon?.('vents')||'')+'<span data-i18n="product.vents"></span>';
+      vents.querySelector('span').textContent=title('product.vents');
+      quick.after(vents);
+    }
     const main=rail.querySelector('.rail-main'), more=$('sideMore');
     if(main && more) for(const v of ['backlog','memoria','knowledge']) {
       const b=more.querySelector('.nav-item[data-view="'+v+'"]'); if(b) main.append(b);
@@ -81,6 +92,20 @@
     item(profile,'me.profile');
     if($('prefsBtn')) item($('prefsBtn'),'prefs.title');
     if($('keysBtn')) item($('keysBtn'),'ui.shortcuts');
+    // Interruptor del mode desenvolupador (app/mode-simple.js): el mateix que
+    // a Preferències. Apagat, Gregal és només una conversa.
+    if(root.gregalMode) {
+      const dev=document.createElement('button');
+      dev.type='button'; dev.id='sideMeDev'; dev.setAttribute('role','menuitemcheckbox');
+      dev.innerHTML=(root.gregalIcon?.('sliders')||'')+'<span class="side-me-label" data-i18n="mode.dev"></span><span class="side-me-check" aria-hidden="true">✓</span>';
+      dev.querySelector('.side-me-label').textContent=title('mode.dev');
+      const sync=()=>dev.setAttribute('aria-checked',String(root.gregalMode.isDev()));
+      sync(); document.addEventListener('gregal:mode',sync);
+      document.addEventListener('gregal:idioma',()=>{ dev.querySelector('.side-me-label').textContent=title('mode.dev'); });
+      dev.classList.add('side-me-item','side-me-dev');
+      dev.addEventListener('click',()=>{ root.gregalMode.toggle(); close(); });
+      menu.append(dev);
+    }
     foot.querySelector('.calma-tools')?.remove();
     foot.append(menu);
     me.setAttribute('aria-haspopup','menu'); me.setAttribute('aria-expanded','false');

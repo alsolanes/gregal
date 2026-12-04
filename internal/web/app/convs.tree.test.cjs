@@ -210,3 +210,20 @@ test('amb #pinnedConvs les fixades van a dalt, també les d’un projecte', asyn
   assert.deepEqual(rowsIn(boxes.convs.innerHTML), ['canelons', 'antiga']);
   assert.doesNotMatch(boxes.projectList.innerHTML, /data-name="serp"/);
 });
+
+test('mode simple: una sola llista per data, sense carpetes, i cada conversa surt un cop', async () => {
+  const { sidebarTree, aplanaArbre, treeNames } = await load();
+  const items = [
+    { name: 'a', title: 'A', project_dir: 'C:/botiga', at: '2026-12-01T10:00:00Z' },
+    { name: 'b', title: 'B', project_dir: 'C:/jocs', at: '2026-12-03T10:00:00Z' },
+    { name: 'c', title: 'C', project_dir: '', at: '2026-12-02T10:00:00Z' },
+    { name: 'd', title: 'D', project_dir: 'C:/botiga', at: '2026-12-04T10:00:00Z', pinned: true },
+    { name: 'e', title: 'E' },
+  ];
+  const t = aplanaArbre(sidebarTree(items, { pinnedFirst: true }));
+  assert.equal(t.projects.size, 0);
+  assert.deepEqual(names(t.general), ['b', 'c', 'a', 'e']); // per data, la que no en té al final
+  assert.deepEqual(names(t.pinned), ['d']); // les fixades continuen a part
+  const all = [...treeNames(t.general), ...treeNames(t.pinned)].sort();
+  assert.deepEqual(plain(all), ['a', 'b', 'c', 'd', 'e']);
+});

@@ -140,6 +140,18 @@ export function sidebarTree(items, { filter = '', pinnedFirst = false } = {}) {
   return { projects, pinned, general, missing };
 }
 
+// Mode simple: una sola llista de converses, sense carpetes. Les dels
+// projectes s'ajunten amb les de «Altres» per ordre de data (les fixades ja
+// van a part, a dalt). Es canvia l'arbre al lloc.
+export function aplanaArbre(tree) {
+  const nodes = [...tree.general];
+  for (const p of tree.projects.values()) nodes.push(...p.nodes);
+  const quan = n => { const t = Date.parse(n.c.at); return Number.isFinite(t) ? t : 0; };
+  tree.general = nodes.map((n, i) => [n, i]).sort((a, b) => quan(b[0]) - quan(a[0]) || a[1] - b[1]).map(x => x[0]);
+  tree.projects = new Map();
+  return tree;
+}
+
 // treeNames llista els noms d'un arbre (mare i subsessions, a tots els nivells).
 export function treeNames(nodes, out = []) {
   for (const n of nodes || []) { out.push(n.c.name); treeNames(n.children, out); }
@@ -379,6 +391,7 @@ export const convs = {
     // A la barra neta (Codi) les fixades van a dalt de tot, abans dels projectes.
     const pinBox = $('pinnedConvs');
     const tree = sidebarTree(this.items, { filter: q, pinnedFirst: !!pinBox });
+    if (window.gregalMode?.isSimple?.()) aplanaArbre(tree);
     const msgsWord = gregalT('conv.messages') || 'messages';
     const delTitle = gregalT('conv.delete.title') || 'Delete this conversation';
     const delAria = gregalT('conv.delete.aria') || 'Delete';
@@ -754,3 +767,5 @@ export const convs = {
     await this.load();
   },
 };
+// Canviar de mode repinta la llista: plana en simple, per projectes en desenvolupador.
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('gregal:mode', () => { try { convs.draw(); } catch (e) {} });

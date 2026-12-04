@@ -57,7 +57,9 @@
   function greet() {
     const h = $('heroTitle');
     if (!h) return;
-    h.textContent = window.gregalGreeting();
+    // Mode simple: «Bona tarda, Aleix», amb el nom si se sap (app/mode-simple.js).
+    const nom = window.gregalMode?.isSimple() ? window.gregalUserAvatar?.ownName?.() : '';
+    h.textContent = window.gregalGreeting() + (nom ? ', ' + nom : '');
   }
 
   function render() {
@@ -107,6 +109,8 @@
     const hero = $('hero');
     if (hero) new MutationObserver(() => { syncMore(); if (heroVisible()) refresh(true); }).observe(hero, { attributes: true, attributeFilter: ['style', 'hidden'] });
     document.addEventListener('gregal:idioma', render);
+    document.addEventListener('gregal:mode', render);
+    document.addEventListener('gregal:perfil', greet);
     setInterval(() => refresh(false), 5000);
     refresh(true);
   }

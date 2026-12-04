@@ -80,6 +80,22 @@ function connexioHTML() {
     '<div class="pf-btns"><button type="button" class="pf-open" id="prefsConnexio"' + (c.locked ? ' disabled' : '') + '>' + esc(L('Canvia…', 'Change…')) + '</button></div></div>';
 }
 
+// Interruptor del mode desenvolupador (app/mode-simple.js). Només a Codi.
+function modeDevHTML() {
+  const m = window.gregalMode;
+  if (!m || !m.applies) return '';
+  return '<div class="pf-row" id="prefsDevRow"><div class="pf-lab"><b>' + esc(T('mode.dev')) + '</b><span>' + esc(T('mode.dev.help')) + '</span></div>' +
+    check('prefsDevMode', m.isDev(), T('mode.dev')) + '</div>';
+}
+function lligaModeDev(cos) {
+  const cb = cos.querySelector('#prefsDevMode');
+  if (!cb || !window.gregalMode) return;
+  cb.onchange = () => window.gregalMode.set(cb.checked);
+  // Un canvi des del menú del perfil (o d'una altra pestanya) es veu aquí també.
+  const sync = () => { if (cb.isConnected) cb.checked = window.gregalMode.isDev(); };
+  document.addEventListener('gregal:mode', sync);
+}
+
 // Destins de prefs.obre() que no són un grup sencer.
 const ANCORES = { voice: 'prefsVoiceSec', models: 'prefsModelRow' };
 
@@ -421,7 +437,7 @@ export const prefs = {
       '</b><span>' + esc(GRUPS[id]()[1]) + '</span></button>').join('') + '</div>';
     const grups = [
       ['general', 'gear',
-        perfilHTML() + connexioHTML() +
+        perfilHTML() + connexioHTML() + modeDevHTML() +
         fila('prefs.lang', 'prefs.lang.help', seg('idioma', idioma(), IDIOMES.map(([v, nom]) => [v, nom]), 'prefs.lang')) +
         fila('prefs.detail', 'prefs.detail.help', seg('vista', vista,
           [['summary', 'prefs.detail.summary'], ['normal', 'prefs.density.normal'], ['verbose', 'prefs.detail.verbose']], 'prefs.detail')) +
@@ -531,6 +547,7 @@ export const prefs = {
     voicePrefs.bind(cos);
     collective.bind(cos);
     lligaPerfil(cos);
+    lligaModeDev(cos);
     if ($('prefsAvatars')) window.gregalWinds?.avatarPrefs($('prefsAvatars'));
     desktopUpdates.bind(cos);
     chromeExt.bind(cos, () => this.repinta());

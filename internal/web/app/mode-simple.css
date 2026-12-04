@@ -1,0 +1,72 @@
+/* Mode simple (per defecte), tipus Gemini / ChatGPT: una conversa neta, un
+   compositor mínim i una barra amb les converses. Tot el que és d'eina
+   (projectes, Espais, Canvis, Terminal, plan first, permisos, raonament,
+   backlog…) queda darrere de l'interruptor «Mode desenvolupador».
+
+   Tot penja de html.mode-simple (app/mode-simple.js la posa abans del primer
+   pintat, només a Gregal Codi): sense la classe, no canvia res. Només amaga:
+   els gestors, els atalls i les ordres (/plan, /goal, Ctrl+K) continuen
+   funcionant, i les aprovacions segueixen sortint a la conversa. */
+
+/* ---- Barra lateral: Nova conversa, cerca, Vents i les converses ---- */
+html.mode-simple #productSwitch,
+html.mode-simple #side .side-spaces,
+html.mode-simple #side #sideMore,
+html.mode-simple #side #projectList,
+html.mode-simple #side #conversationNav > .sidebar-section-head,
+html.mode-simple #side #conversationNav > .shell-project,
+html.mode-simple #side #conversationNav .conv-head { display:none !important; }
+/* La llista és sempre oberta (a «Altres» es podia plegar). */
+html.mode-simple #side #convs[hidden],
+html.mode-simple #side #conversationNav.sense-altres #convs { display:block !important; }
+html.mode-simple #side #pinnedConvs + #convs { margin-top:6px; }
+
+/* «Nova conversa» (no «Nova sessió») només al mode simple. */
+#newchat .lbl-simple { display:none; }
+html.mode-simple #newchat .lbl-simple { display:inline; }
+html.mode-simple #newchat .lbl-dev { display:none; }
+
+/* L'entrada Vents només existeix al mode simple (a l'altre hi ha el selector). */
+#side .side-vents { display:none; }
+html.mode-simple #side .side-vents { display:flex; align-items:center; gap:12px; height:34px; margin:2px 10px 0; padding:0 12px; border-radius:8px;
+  color:var(--muted); font-size:var(--t3); text-decoration:none; }
+html.mode-simple #side .side-vents:hover, html.mode-simple #side .side-vents:focus-visible { background:var(--surface); color:var(--ink); }
+html.mode-simple #side .side-vents { margin-bottom:10px; }
+html.mode-simple #side .side-vents .ui-icon { width:18px; height:18px; flex:none; }
+
+/* El menú del perfil: la marca de l'interruptor només surt si està activat. */
+html body.barra-neta #side .side-me-dev { border-top:1px solid var(--line); border-radius:0 0 7px 7px; margin-top:4px; padding-top:2px; min-height:38px; }
+html body.barra-neta #side .side-me-dev .side-me-check { margin-left:auto; color:var(--accent-hi); visibility:hidden; }
+html body.barra-neta #side .side-me-dev[aria-checked="true"] .side-me-check { visibility:visible; }
+
+/* ---- Capçalera: només el botó de la barra, el títol de la conversa i ⋯ ---- */
+html.mode-simple #top .project-heading,
+html.mode-simple #top #activeWorkspace,
+html.mode-simple #top #sessionTabs,
+html.mode-simple #top #topSessionNew,
+html.mode-simple #top .top-meta > :not(#moreWrap),
+html.mode-simple #moreMenu > :not(#exportBtn) { display:none !important; }
+html.mode-simple #top #topSessionTitle:not([hidden]) { display:block; font-size:var(--t3); font-weight:550; }
+
+/* ---- Inici: salutació i compositor, res més ---- */
+html.mode-simple #hero .hero-inner > p,
+html.mode-simple #heroMore,
+html.mode-simple #homeContext,
+html.mode-simple #chips { display:none !important; }
+
+/* ---- Compositor: +, model, micròfon i enviar ---- */
+html.mode-simple #composer :is(#thinkPill, #modePicker, .mode-switch, .composer-meta, #speedReadout, #hudCost, #ctxGauge) { display:none !important; }
+/* Sota el camp, de tot el que hi havia només es queda la carpeta de treball. */
+html.mode-simple #composer #hint { font-size:0; justify-content:center; }
+html.mode-simple #composer #hint > :not(#hintFolder) { display:none !important; }
+html.mode-simple #composer #hint #hintFolder { font-size:var(--t1); }
+html.mode-simple #composer #hint .hint-folder-sep { display:none; }
+/* El «+» només porta imatges, documents i el canvi de carpeta de treball. */
+html.mode-simple #attachMenu :is(.am-how, button[data-a="folder"], button[data-a="extfolder"]) { display:none !important; }
+
+/* ---- Conversa: la resposta, i el treball plegat en una línia ---- */
+html.mode-simple #main .run-summary { display:none !important; }
+html.mode-simple #main .work-group > summary { white-space:nowrap; }
+
+/* ---- Preferències: només el que és de cada dia ---- */
+html.mode-simple #prefsBody .pf-nav :is(button[data-g="permissions"], button[data-g="skills"], button[data-g="plugins"], button[data-g="server"], .pf-nav-label:nth-of-type(n+3)) { display:none; }

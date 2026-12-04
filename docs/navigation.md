@@ -1,3 +1,23 @@
+# Simple mode and developer mode
+
+Gregal Code (web and desktop, which serve the same UI) starts in **simple mode**: a
+conversation, a minimal composer and a sidebar with your previous conversations
+(pinned first, then by date, across every folder), plus a single **Winds** entry.
+Everything that is a developer tool sits behind the **Developer mode** switch:
+the Code | Winds selector, projects and Spaces, the folder chip, isolated
+sessions, Changes, Terminal, Inspector, the full ⋯ menu, Plan first,
+permissions, reasoning, backlog, docs, scheduled work, commands and the
+context/cost readouts. Approvals still appear in the conversation, and `/` and
+`@` keep working in the field.
+
+Turn it on in **Preferences → General → Developer mode** or from the profile
+menu at the foot of the sidebar. The choice is stored in `localStorage`
+(`gregal_dev_mode`), and the desktop app keeps it across servers. A fresh
+install starts in simple mode; if the browser already holds Gregal UI
+preferences from an earlier version, it starts in developer mode so nothing
+disappears. Winds and Games have their own UI and are not affected. Logic and
+migration: `internal/web/app/mode-simple.js`; styles: `mode-simple.css`.
+
 # Desktop navigation
 
 The permanent rail contains Chat, Winds, Scheduled work and More. Help and
