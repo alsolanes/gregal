@@ -306,7 +306,6 @@ func appActionReadOnly(argsJSON string) bool {
 // fora del projecte (absolut, ~ o ..). Sense projecte conegut, qualsevol
 // camí absolut d'escriptura compta com a fora.
 var redireccioInofensiva = regexp.MustCompile(`\d*>&\d+|\d*>\s*/dev/null|\d*>\s*(?i:nul)`)
-var camiGitBash = regexp.MustCompile(`^/([a-zA-Z])/`)
 
 func escriuFora(cmd, projecte string) bool {
 	cmd = treuDades(cmd)
@@ -335,10 +334,8 @@ func escriuFora(cmd, projecte string) bool {
 		if strings.HasPrefix(c, "..") {
 			c = filepath.Join(projecte, c)
 		}
-		// Git Bash: /c/Users/… és C:/Users/…
-		if m := camiGitBash.FindStringSubmatch(c); m != nil {
-			c = strings.ToUpper(m[1]) + ":/" + c[3:]
-		}
+		// Git Bash: /c/Users/… és C:/Users/… (només a Windows).
+		c = tools.GitBashDrive(c)
 		if !InsideProject(projecte, c) {
 			return true
 		}

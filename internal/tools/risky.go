@@ -3,7 +3,6 @@ package tools
 import (
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 )
@@ -127,29 +126,10 @@ func publicTunnelHost(seg string) bool {
 	return false
 }
 
-// riskyWindows: a Windows les ordres corren a Git Bash, i els models hi
-// escriuen camins com /c/dev/projecte (C:/dev/projecte). Es pot canviar als tests.
-var riskyWindows = runtime.GOOS == "windows"
-
-var reGitBashDrive = regexp.MustCompile(`^/([a-zA-Z])(/|$)`)
-
-// gitBashDrive torna /c/dev/x com a C:/dev/x a Windows: sense això, esborrar
-// un fitxer del projecte després d'un «cd /c/…/projecte» semblava fora i
-// demanava permís.
-func gitBashDrive(p string) string {
-	if !riskyWindows {
-		return p
-	}
-	if m := reGitBashDrive.FindStringSubmatch(p); m != nil {
-		return strings.ToUpper(m[1]) + ":/" + p[len(m[0]):]
-	}
-	return p
-}
-
 // resolveWorkDir és la carpeta de feina després d'un cd: absoluta, ~ o
 // relativa a l'anterior (o al projecte si encara no se n'ha canviat).
 func resolveWorkDir(d, workDir, projectDir, home string) string {
-	d = gitBashDrive(strings.Trim(strings.TrimSpace(d), `"'`))
+	d = GitBashDrive(strings.Trim(strings.TrimSpace(d), `"'`))
 	switch {
 	case d == "~" || strings.HasPrefix(d, "~/"):
 		if home == "" {
@@ -477,7 +457,7 @@ func insideDirRoot(p, projectDir, home string, allowRoot bool) bool {
 	if projectDir == "" {
 		return false
 	}
-	p = gitBashDrive(strings.TrimSpace(p))
+	p = GitBashDrive(strings.TrimSpace(p))
 	if strings.ContainsAny(p, "*?") && !strings.Contains(p, "/") && !strings.Contains(p, `\`) {
 		// Un glob sense ruta (rm -rf *) actua al directori de feina: és el projecte.
 		return true
