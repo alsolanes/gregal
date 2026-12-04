@@ -36,6 +36,25 @@ func TestOrdresBloquejadesDiferentsNoTanquen(t *testing.T) {
 	}
 }
 
+// La MATEIXA ordre bloquejada proposada una altra vegada és una repetició:
+// es tanca a la segona, com sempre.
+func TestMateixaOrdreBloquejadaTancaALaSegona(t *testing.T) {
+	tn := tornApostes(t, "", nil)
+	tn.Seguent()
+	crida := func(id string) []Event {
+		return tn.RepPas("", []llm.ToolCall{cridaProva(id, "bash", `{"command":"shutdown /s"}`)}, nil)
+	}
+	if tancadaPerRepeticio(crida("a")) {
+		t.Fatal("la primera ordre bloquejada no tanca")
+	}
+	tn.Seguent()
+	crida("b")
+	tn.Seguent()
+	if !tancadaPerRepeticio(crida("c")) {
+		t.Fatal("la mateixa ordre bloquejada repetida ha de tancar la tasca")
+	}
+}
+
 // Una ordre que passa posa el comptador a zero.
 func TestOrdreBonaReiniciaElsBloquejos(t *testing.T) {
 	tn := tornApostes(t, "", nil)
