@@ -66,6 +66,10 @@
     server:'M4 4h16v6H4z M4 14h16v6H4z M8 7h.01 M8 17h.01',
     users:'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M16 4.5a3.5 3.5 0 0 1 0 6.5 M18 14c2 .7 3 2.8 3 6',
     external:'M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6',
+    // Menú del clip (app/attach.js): abans eren emoji, que canvien a cada sistema.
+    image:'M4 5h16v14H4z M4 16l5-5 4 4 2-2 5 5 M14 9a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
+    folderOut:'M3 7V5h7l2 2h9v13H3z M10 16l5-5 M11 11h4v4',
+    swap:'M7 4L3 8l4 4 M3 8h14 M17 12l4 4-4 4 M21 16H7',
   };
   const svg = name => '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + paths[name] + '"/></svg>';
   document.querySelectorAll('.side-view[data-view]').forEach(button => {
