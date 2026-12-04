@@ -246,6 +246,9 @@ type Torn struct {
 
 	doom       DoomTracker
 	doomStalls int
+	// blocStalls: passos seguits en què tot el que proposa el model queda
+	// bloquejat per la política (no repetit).
+	blocStalls int
 
 	serverRetries int
 	// stallRetries: passos tornats a demanar després d'un tall per
@@ -1021,6 +1024,10 @@ func (t *Torn) repFinal(content string) []Event {
 	return append(evs, Event{Tipus: EvResposta, Text: final})
 }
 
+// maxBlocStalls: passos seguits amb totes les crides bloquejades per la
+// política abans de tancar la tasca.
+const maxBlocStalls = 4
+
 // repCrides aplica permisos i repeticions a les crides d'un pas.
 func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 	var evs []Event
@@ -1031,6 +1038,7 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 		return t.repPregunta(calls, qi)
 	}
 	plans := PlanCalls(t.o.Pol, t.o.Mode, &t.doom, calls)
+	nomesRepetides := true
 	var noves []llm.ToolCall
 	for i, c := range calls {
 		if plans[i].Fixed == "" {
@@ -1063,6 +1071,8 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 			vista := "bloquejada: " + pl.Reason
 			if pl.Reason == "repetida" {
 				vista = ""
+			} else {
+				nomesRepetides = false
 			}
 			ev := Event{Tipus: EvResultat, Eina: c.Function.Name, Text: vista, Fallada: true, ID: c.ID}
 			if vista == "" {
@@ -1097,13 +1107,23 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 		executables = executables[:MaxCridesPerPas]
 	}
 	if len(executables) > 0 || len(t.pendents) > 0 {
-		t.doomStalls = 0
+		t.doomStalls, t.blocStalls = 0, 0
 		t.perExecutar = executables
 		return evs
 	}
-	// Totes repetides o bloquejades: dues passes així i es tanca.
+	// Totes repetides: dues passes així i es tanca. Si alguna és una ordre
+	// diferent que la política bloqueja, el model està buscant una altra
+	// manera de fer-ho i té més marge (maxBlocStalls): abans, dues ordres
+	// bloquejades seguides tancaven una tasca autònoma de dues hores al
+	// minut 15 (un «shutdown» dins d'un JSON de prova, 2026-12-04).
+	if !nomesRepetides {
+		t.blocStalls++
+		if t.blocStalls < maxBlocStalls {
+			return evs
+		}
+	}
 	t.doomStalls++
-	if t.doomStalls >= 2 {
+	if t.doomStalls >= 2 || t.blocStalls >= maxBlocStalls {
 		t.sintesiDemanada = true
 		t.esgotat = true
 		evs = append(evs, avisClau("app.senseAccionsNoves"))

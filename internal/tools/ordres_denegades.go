@@ -210,6 +210,46 @@ func llegeixCodiDeLEntrada(prog string, args []paraulaOrdre) bool {
 	return true
 }
 
+// ordreDenegadaOn torna també si el patró s'ha trobat com a subcadena de codi
+// en una cadena (python -c, un heretext): allà pot ser només text, i el motiu
+// que rep el model ho ha de dir (motiuOrdreDenegadaOn).
+func ordreDenegadaOn(cmd string, internet bool) (patro string, enCadena bool) {
+	patro = ordreDenegadaAmb(cmd, internet)
+	if patro == "" {
+		return "", false
+	}
+	for _, s := range subcadenesDenegades {
+		if patro == s {
+			return patro, false
+		}
+	}
+	_, enCadena = parteixOrdre(cmd)
+	return patro, enCadena
+}
+
+// opcionsLlarguesDeCodi són les opcions amb dos guions que executen codi
+// que ve a la mateixa comanda.
+var opcionsLlarguesDeCodi = map[string]bool{
+	"--eval": true, "--print": true, "--command": true, "--execute": true, "--run": true, "--rcfile": true, "--init-file": true,
+}
+
+// opcioDeCodi diu si una opció d'un intèrpret porta codi a la comanda. Les
+// curtes (-c, -e, -lc, -Command) com sempre: si tenen una c o una e. Les
+// llargues, només les que executen codi: abans qualsevol opció llarga amb
+// una c o una e (`python script.py --force-plain`, `node x.js --check`)
+// passava la comanda sencera a la comprovació per subcadena, i una paraula
+// innocent dins d'un argument («shutdown» en un JSON) la bloquejava.
+func opcioDeCodi(lw string) bool {
+	if !strings.HasPrefix(lw, "-") {
+		return false
+	}
+	if strings.HasPrefix(lw, "--") {
+		nom, _, _ := strings.Cut(lw, "=")
+		return opcionsLlarguesDeCodi[nom]
+	}
+	return strings.ContainsAny(lw, "ce")
+}
+
 func argumentsEtapa(paraules []paraulaOrdre, i int) []paraulaOrdre {
 	var args []paraulaOrdre
 	for _, p := range paraules[i+1:] {
@@ -269,7 +309,7 @@ func parteixOrdre(s string) (paraules []paraulaOrdre, codiEnCadena bool) {
 			// Una ordre que la shell encara ha de transformar ($X, ${IFS},
 			// {a,b}, comodins, ~): no se sap quin programa serà.
 			codiEnCadena = true
-		case interprets[progEtap] && !esOrdre && strings.HasPrefix(lw, "-") && strings.ContainsAny(lw, "ce"):
+		case interprets[progEtap] && !esOrdre && opcioDeCodi(lw):
 			// bash -c, python -c, node -e, perl -e, pwsh -command, cmd /c…
 			codiEnCadena = true
 		case interprets[progEtap] && !esOrdre && (lw == "/c" || lw == "/k"):
