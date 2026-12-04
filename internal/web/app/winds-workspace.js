@@ -339,7 +339,7 @@
   const storm=state.view==='chat'&&state.active?.legacyWind?btn('',()=>{state.tempesta=!state.tempesta;storm.classList.toggle('on',!!state.tempesta);storm.setAttribute('aria-pressed',String(!!state.tempesta));stormHint(composer,!!state.tempesta);},'vw-tempesta-toggle'+(state.tempesta?' on':'')):null;
   if(storm){storm.append(icon('sparkles'));storm.setAttribute('aria-label',t('A fons','Deep'));storm.title=t('Pensa-ho a fons: diversos vents hi treballen alhora i t’arriba una sola resposta (més lent i gasta més)','Think it through: several winds work on it at once and you get one answer (slower and uses more)');storm.setAttribute('aria-pressed',String(!!state.tempesta));}
   pick.append(select);foot.append(pick);if(address)foot.append(address);foot.append(model);if(storm)foot.append(storm);foot.append(...voiceButtons(),send);composer.append(input,foot);
-  if(Rec()&&!workspace)content.append(voiceStrip());
+  if(listenWith()&&!workspace)content.append(voiceStrip());
   composer.onsubmit=e=>{e.preventDefault();submit().catch(fail);};content.append(composer);paintVoice();
   // La carpeta va fora del quadre d'escriure, a sota i més petita: dins ocupava
   // una línia sencera i semblava un camp més del missatge.
@@ -441,31 +441,54 @@
    box.append(card);}
   return box;}
  // Veu (com dots): dictar al camp, i «Conversa per veu»: escolta, envia sol, llegeix la resposta en veu
- // alta i torna a escoltar fins que l'atures. Tot al navegador (Web Speech API); si no n'hi ha, no surt.
- // Android: VentsVoice.kt (VoiceConversation), amb el reconeixedor i la veu del telèfon.
+ // alta i torna a escoltar fins que l'atures. Escolta i parla amb el model del servidor de Gregal si en té
+ // (voice-server.js: /api/voice/transcribe i /api/voice/speech) i, si no, amb la Web Speech API del navegador;
+ // la tira i els botons diuen quin dels dos és. Si el servidor falla, la conversa s'atura i es diu per què:
+ // no es passa al navegador per darrere. Android: VentsVoice.kt (VoiceConversation), amb la veu del telèfon.
  const Rec=()=>window.SpeechRecognition||window.webkitSpeechRecognition||null;
- const voice={on:false,phase:'',rec:null,empty:0};
+ const V=()=>root.gregalVoice||null;
+ const listenWith=()=>V()?V().listenEngine():(Rec()?'browser':'');
+ const speakWith=()=>V()?V().speakEngine():(window.speechSynthesis?'browser':'');
+ const voice={on:false,phase:'',rec:null,play:null,empty:0};
  const voiceLang=()=>t('ca-ES','en-US');
  const speakable=md=>String(md||'').replace(/```[\s\S]*?```/g,' ').split('\n').filter(l=>!/^\s*\|/.test(l)).join('\n').replace(/!\[[^\]]*]\([^)]*\)/g,' ').replace(/\[([^\]]+)]\([^)]*\)/g,'$1').replace(/https?:\/\/\S+/g,' ').replace(/[*_`#>~]+/g,'').replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim();
- function listenOnce(onDone){const R=Rec();if(!R){onDone('');return;}try{voice.rec?.abort();}catch{}
+ // onDone(text, error): el text d'una sola frase; '' si no s'ha sentit res. onState: «encoding» quan ja no es grava.
+ function listenOnce(onDone,onState){if(listenWith()==='server'){listenServer(onDone,onState);return;}const R=Rec();if(!R){onDone('');return;}try{voice.rec?.abort();}catch{}
   const r=new R();r.lang=voiceLang();r.interimResults=true;r.continuous=false;let fin='';
   r.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=x[0].transcript;else interim+=x[0].transcript;}if(input){input.value=(fin+' '+interim).trim();state.draft=input.value;}};
   r.onerror=()=>{};r.onend=()=>{if(voice.rec===r)voice.rec=null;onDone(fin.trim());};voice.rec=r;try{r.start();}catch{onDone('');}}
+ // El mateix amb el model del servidor: es grava fins que calles, es converteix a WAV i es transcriu.
+ function listenServer(onDone,onState){try{voice.rec?.abort();}catch{}
+  const r=V().record({auto:true,onState:s=>{if(voice.rec===h)onState?.(s);}}),h={stop:()=>r.stop(),abort:()=>r.cancel()};voice.rec=h;
+  r.done.then(got=>got.wav?V().transcribe(got.wav):'').then(text=>{if(voice.rec===h)voice.rec=null;onDone(text);},error=>{if(voice.rec===h)voice.rec=null;voiceFailed(error);onDone('',error);});}
+ // Una fallada de la veu (micròfon, o el model del servidor) atura la conversa i es diu tal com és.
+ function voiceFailed(error){const why=V()?.micReason(error)||'';stopVoice();
+  fail(new Error(why==='denied'?t('el navegador no deixa fer servir el micròfon.','the browser does not allow using the microphone.'):why==='nomic'?t('no s’ha trobat cap micròfon.','no microphone was found.'):why==='unsupported'?t('aquest navegador no pot gravar el micròfon aquí (cal HTTPS o localhost).','this browser cannot record the microphone here (it needs HTTPS or localhost).'):(error?.message||String(error))));}
  function setVoicePhase(phase){voice.phase=phase;paintVoice();}
- function voiceListen(){if(!voice.on)return;setVoicePhase('listening');listenOnce(text=>{if(!voice.on)return;if(!text){if(++voice.empty>=2){stopVoice();return;}voiceListen();return;}voice.empty=0;setVoicePhase('thinking');if(input&&composer){input.value=text;state.draft=text;composer.requestSubmit();}});}
- function voiceSpeak(text,then){const synth=window.speechSynthesis;const clean=speakable(text);if(!synth||!clean){then();return;}synth.cancel();const u=new SpeechSynthesisUtterance(clean);u.lang=voiceLang();const v=synth.getVoices().find(x=>x.lang?.toLowerCase().startsWith(t('ca','en')));if(v)u.voice=v;let done=false;const fin=()=>{if(!done){done=true;then();}};u.onend=fin;u.onerror=fin;setVoicePhase('speaking');try{synth.speak(u);}catch{fin();}}
+ function voiceListen(){if(!voice.on)return;setVoicePhase('listening');listenOnce((text,error)=>{if(!voice.on||error)return;if(!text){if(++voice.empty>=2){stopVoice();return;}voiceListen();return;}voice.empty=0;setVoicePhase('thinking');if(input&&composer){input.value=text;state.draft=text;composer.requestSubmit();}},s=>{if(voice.on&&s==='encoding')setVoicePhase('transcribing');});}
+ function voiceSpeak(text,then){const clean=speakable(text);if(!clean){then();return;}
+  // Amb el model del servidor: «then» (tornar a escoltar) només quan l'àudio ha acabat de sonar.
+  if(speakWith()==='server'){setVoicePhase('preparing');const p=V().speak(clean,{onStart:()=>{if(voice.play===p)setVoicePhase('speaking');}});voice.play=p;
+   p.done.then(()=>{if(voice.play===p){voice.play=null;then();}},error=>{if(voice.play!==p)return;voice.play=null;if(voice.on)voiceFailed(error);});return;}
+  const synth=window.speechSynthesis;if(!synth){then();return;}synth.cancel();const u=new SpeechSynthesisUtterance(clean);u.lang=voiceLang();const v=synth.getVoices().find(x=>x.lang?.toLowerCase().startsWith(t('ca','en')));if(v)u.voice=v;let done=false;const fin=()=>{if(!done){done=true;then();}};u.onend=fin;u.onerror=fin;setVoicePhase('speaking');try{synth.speak(u);}catch{fin();}}
  // La resposta ha arribat: si som en conversa per veu, es llegeix i es torna a escoltar.
  function voiceReply(text){if(!voice.on)return;try{voiceSpeak(text,()=>{if(voice.on)voiceListen();});}catch{if(voice.on)voiceListen();}}
- function startVoice(){if(!Rec())return;voice.on=true;voice.empty=0;voiceListen();}
- function stopVoice(){voice.on=false;voice.phase='';try{voice.rec?.abort();}catch{}voice.rec=null;try{window.speechSynthesis?.cancel();}catch{}paintVoice();}
+ function startVoice(){if(!listenWith())return;voice.on=true;voice.empty=0;voiceListen();}
+ function stopVoice(){voice.on=false;voice.phase='';try{voice.rec?.abort();}catch{}voice.rec=null;try{voice.play?.stop();}catch{}voice.play=null;try{window.speechSynthesis?.cancel();}catch{}paintVoice();}
+ // Qui escolta i qui parla, per dir-ho a la tira i als botons.
+ const voiceWho=()=>{const l=listenWith(),s=speakWith(),name=e=>e==='server'?t('el teu servidor','your server'):t('el navegador','the browser');return l===s||!s?t('Amb ','With ')+name(l):t('Escolta ','Listens: ')+name(l)+t(' · parla ',' · speaks: ')+name(s);};
  function paintVoice(){const strip=content?.querySelector('.vw-voice-strip'),toggle=composer?.querySelector('.vw-voice-talk');if(toggle){toggle.setAttribute('aria-pressed',String(voice.on));toggle.classList.toggle('is-on',voice.on);}
-  if(!strip)return;strip.hidden=!voice.on;if(!voice.on)return;const label={listening:t("T'escolto…",'Listening…'),thinking:t('Hi penso…','Thinking…'),speaking:t('Et responc…','Answering…')}[voice.phase]||'';strip.querySelector('.vw-voice-label').textContent=label;strip.dataset.phase=voice.phase;}
- function voiceButtons(){const out=[];if(!Rec())return out;
-  const mic=el('button','vw-voice-mic');mic.type='button';mic.setAttribute('aria-label',t('Dicta','Dictate'));mic.title=t('Dicta','Dictate');mic.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-  mic.onclick=()=>{if(voice.rec){try{voice.rec.stop();}catch{}return;}mic.classList.add('is-on');const before=input?.value||'';listenOnce(text=>{mic.classList.remove('is-on');if(input){input.value=(before.trim()+' '+text).trim();state.draft=input.value;input.focus();}});};
-  const talk=el('button','vw-voice-talk');talk.type='button';talk.setAttribute('aria-label',t('Conversa per veu','Voice conversation'));talk.title=t('Conversa per veu: parla i et respon en veu alta','Voice conversation: talk and it answers out loud');talk.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>';
+  if(!strip)return;strip.hidden=!voice.on;if(!voice.on)return;const label={listening:t("T'escolto…",'Listening…'),transcribing:t('Ho transcric…','Transcribing…'),thinking:t('Hi penso…','Thinking…'),preparing:t('Preparo la veu…','Getting the voice ready…'),speaking:t('Et responc…','Answering…')}[voice.phase]||'';strip.querySelector('.vw-voice-label').textContent=label;strip.dataset.phase=voice.phase;
+  const who=strip.querySelector('.vw-voice-engine');if(who)who.textContent=voiceWho();const pick=strip.querySelector('.vw-voice-pick');if(pick)pick.hidden=speakWith()!=='server';}
+ function voiceButtons(){const out=[];const eng=listenWith();if(!eng)return out;const how=' · '+(eng==='server'?t('es transcriu al teu servidor','transcribed on your server'):t('amb el reconeixement del navegador, que pot enviar l’àudio a un servei extern','with the browser’s recognition, which may send the audio to an outside service'));
+  const mic=el('button','vw-voice-mic');mic.type='button';mic.setAttribute('aria-label',t('Dicta','Dictate'));mic.title=t('Dicta','Dictate')+how;mic.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  mic.onclick=()=>{if(voice.rec){try{voice.rec.stop();}catch{}return;}if(mic.classList.contains('is-busy'))return;mic.classList.add('is-on');const before=input?.value||'';listenOnce(text=>{mic.classList.remove('is-on','is-busy');if(input){input.value=(before.trim()+' '+text).trim();state.draft=input.value;input.focus();}},s=>{if(s==='encoding'){mic.classList.remove('is-on');mic.classList.add('is-busy');}});};
+  const talk=el('button','vw-voice-talk');talk.type='button';talk.setAttribute('aria-label',t('Conversa per veu','Voice conversation'));talk.title=t('Conversa per veu: parla i et respon en veu alta','Voice conversation: talk and it answers out loud')+' · '+voiceWho();talk.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>';
   talk.setAttribute('aria-pressed',String(voice.on));talk.onclick=()=>voice.on?stopVoice():startVoice();out.push(mic,talk);return out;}
- function voiceStrip(){const strip=el('div','vw-voice-strip');strip.hidden=!voice.on;strip.setAttribute('role','status');const bars=el('span','vw-voice-bars');for(let i=0;i<4;i++)bars.append(el('i'));strip.append(bars,el('span','vw-voice-label',''),btn(t('Atura','Stop'),stopVoice,'vw-voice-stop'));return strip;}
+ function voiceStrip(){const strip=el('div','vw-voice-strip');strip.hidden=!voice.on;strip.setAttribute('role','status');const bars=el('span','vw-voice-bars');for(let i=0;i<4;i++)bars.append(el('i'));strip.append(bars,el('span','vw-voice-label',''),el('small','vw-voice-engine',''));
+  // La veu del model del servidor es tria aquí; val a partir de la resposta següent.
+  const c=V()?.caps()||{};if(c.speech&&(c.voices||[]).length>1){const pick=el('select','vw-voice-pick');pick.setAttribute('aria-label',t('Veu','Voice'));pick.title=t('Veu de la resposta','Voice of the answer');for(const name of c.voices){const o=el('option','',name);o.value=name;pick.append(o);}pick.value=V().voiceName();pick.onchange=()=>V().setVoiceName(pick.value);strip.append(pick);}
+  strip.append(btn(t('Atura','Stop'),stopVoice,'vw-voice-stop'));return strip;}
  function paintSend(button){
   if(!button)return;
   if(input&&button.closest('.vw-composer')===composer){input.placeholder=steerable()?t('Demana-li una altra cosa mentre treballa…','Ask for something else while it works…'):state.view==='task'?input.placeholder:t('Què tens al cap?','What’s on your mind?');input.setAttribute('aria-label',input.placeholder);}
@@ -1715,5 +1738,7 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
   input?.focus();return true;
  };
  document.addEventListener('gregal:idioma',()=>{if(mounted){state.draft=input?.value??state.draft;render();}});
+ // Ara se sap què pot fer el servidor amb la veu: els botons i la tira es tornen a pintar (no a mig torn).
+ document.addEventListener('gregal:voice-caps',()=>{if(mounted&&!voice.on&&!voice.rec&&!state.busy){state.draft=input?.value??state.draft;render();}});
  document.addEventListener('gregal:state',()=>{page?.querySelectorAll('.vw-model').forEach(paintModel);});
 })(window);

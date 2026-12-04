@@ -2,6 +2,7 @@
 // provar amb node). El micròfon es grava al navegador i s'envia com a WAV de
 // 16 kHz, mono i 16 bits a /api/voice/transcribe. voice-server.js hi posa el
 // micròfon i el so.
+// La resposta es llegeix en veu alta amb /api/voice/speech, a trossos.
 (function (root) {
   'use strict';
 
@@ -109,6 +110,29 @@
     };
   }
 
+  // Un text llarg, a trossos que el model de veu accepta (per defecte força
+  // menys que el màxim, perquè la veu comenci aviat): es talla al final d'una
+  // frase; si no n'hi ha, en una coma o un espai.
+  function chunks(text, max) {
+    const limit = Math.max(40, Number(max) || 600);
+    let rest = String(text || '').replace(/\s+/g, ' ').trim();
+    const out = [];
+    while (rest.length > limit) {
+      const head = rest.slice(0, limit + 1);
+      let cut = -1;
+      for (const re of [/[.!?…:;](?=\s)/g, /,(?=\s)/g, /\s/g]) {
+        let m;
+        while ((m = re.exec(head))) if (m.index >= limit * 0.4) cut = m.index + 1;
+        if (cut > 0) break;
+      }
+      if (cut <= 0) cut = limit;
+      out.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+    return out;
+  }
+
   // Amb què s'escolta: «server» (el model del servidor de Gregal), «browser»
   // (la Web Speech API del navegador) o '' (res). El navegador només es fa
   // servir si el servidor no té el model, o si la persona ho ha triat: mai
@@ -117,9 +141,16 @@
     if (caps && caps.transcribe && choice !== 'browser') return 'server';
     return hasBrowser ? 'browser' : (caps && caps.transcribe ? 'server' : '');
   }
+  // Amb què es llegeix la resposta: la veu del servidor si en té; si no, la
+  // del navegador.
+  function speakEngine(caps, hasBrowser) {
+    if (caps && caps.speech) return 'server';
+    return hasBrowser ? 'browser' : '';
+  }
 
   const api = {
     RATE, mono, resample, wav, maxSeconds, level, gate, listenEngine,
+    chunks, speakEngine,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.gregalVoiceCore = api;

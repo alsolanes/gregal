@@ -7,11 +7,15 @@
 // servidor té el model. Si no en té, continua amb la Web Speech API del
 // navegador i ho diu al botó. Una fallada del servidor es mostra: no es passa
 // mai al reconeixement del navegador per darrere.
+//
+// La conversa per veu dels vents (winds-workspace.js) hi escolta igual, i hi
+// llegeix la resposta en veu alta amb /api/voice/speech (speak).
 (function (root) {
   'use strict';
   if (root.gregalVoice) return;
   const core = root.gregalVoiceCore;
   const KEY_LISTEN = 'gregal_voice_listen';
+  const KEY_VOICE = 'gregal_voice_name';
   const NONE = { transcribe: false, speech: false };
   let caps = null, good = false, loading = null, audio = null, asked = 0;
 
@@ -130,6 +134,50 @@
     return String((await r.json()).text || '').trim();
   }
 
+  // Trossos curts: la veu comença quan el primer és fet, i el següent es
+  // prepara mentre sona l'anterior.
+  const SPEECH_CHUNK = 240;
+  // Llegeix un text en veu alta. done → true si ha acabat de sonar, false si
+  // s'ha aturat; rebutja amb l'error del servidor si no s'ha pogut fer.
+  function speak(text, opts) {
+    const o = opts || {};
+    const parts = core.chunks(text, SPEECH_CHUNK), abort = new AbortController();
+    const voice = o.voice || voiceName();
+    let stopped = false, node = null;
+    const fetchOne = async part => {
+      const r = await api('/api/voice/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: part, voice }), signal: abort.signal });
+      if (!r.ok) throw await failure(r);
+      return context().decodeAudioData(await r.arrayBuffer());
+    };
+    const play = buffer => new Promise(res => {
+      const ctx = context();
+      node = ctx.createBufferSource();
+      node.buffer = buffer;
+      node.connect(ctx.destination);
+      node.onended = res;
+      node.start();
+    });
+    const done = (async () => {
+      try {
+        context();
+        let next = parts.length ? fetchOne(parts[0]) : null;
+        for (let i = 0; i < parts.length && !stopped; i++) {
+          const buffer = await next;
+          next = i + 1 < parts.length ? fetchOne(parts[i + 1]) : null;
+          if (next) next.catch(() => {});
+          if (stopped) break;
+          if (i === 0 && o.onStart) { try { o.onStart(); } catch (e) {} }
+          await play(buffer);
+        }
+        return !stopped;
+      } catch (e) {
+        if (stopped) return false;
+        throw e;
+      }
+    })();
+    return { stop() { stopped = true; abort.abort(); try { if (node) node.stop(); } catch (e) {} }, done };
+  }
+
   // Per què no s'ha pogut gravar: «denied» (permís), «nomic» (cap micròfon),
   // «unsupported» (navegador, o pàgina sense HTTPS) o '' (un altre error).
   function micReason(e) {
@@ -141,6 +189,10 @@
   }
 
   const listenChoice = () => (get(KEY_LISTEN, 'server') === 'browser' ? 'browser' : 'server');
+  function voiceName() {
+    const c = caps || NONE, v = get(KEY_VOICE, '');
+    return (c.voices || []).includes(v) ? v : (c.voice || '');
+  }
 
   root.gregalVoice = {
     load,
@@ -150,6 +202,10 @@
     listenChoice,
     setListenChoice(v) { set(KEY_LISTEN, v === 'browser' ? 'browser' : 'server'); document.dispatchEvent(new CustomEvent('gregal:voice-caps')); },
     record, transcribe, micReason,
+    speakEngine: () => core.speakEngine(caps, !!root.speechSynthesis),
+    voiceName,
+    setVoiceName(v) { set(KEY_VOICE, String(v || '')); },
+    speak,
   };
 
   load();

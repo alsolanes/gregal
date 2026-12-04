@@ -1374,9 +1374,13 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-voice-mic, .vw-voice-talk { display:grid; place-items:center; width:36px; height:36px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--muted); cursor:pointer; }
 .vw-voice-mic:hover, .vw-voice-talk:hover { color:var(--ink); background:color-mix(in srgb, var(--ink) 7%, transparent); }
 .vw-voice-mic.is-on, .vw-voice-talk.is-on { color:var(--on-accent, #0d0e11); background:var(--accent); }
-.vw-voice-strip { display:flex; align-items:center; gap:10px; margin:0 auto 8px; padding:8px 8px 8px 14px; max-width:420px; border:1px solid color-mix(in srgb, var(--accent) 45%, transparent); background:var(--surface-hi); border-radius:999px; font-size:var(--t2); color:var(--ink); }
+.vw-voice-strip { display:flex; align-items:center; gap:10px; margin:0 auto 8px; padding:8px 8px 8px 14px; max-width:520px; border:1px solid color-mix(in srgb, var(--accent) 45%, transparent); background:var(--surface-hi); border-radius:999px; font-size:var(--t2); color:var(--ink); }
 .vw-voice-strip[hidden] { display:none; }
 .vw-voice-label { flex:1; }
+.vw-voice-mic.is-busy { color:var(--accent); background:transparent; opacity:.7; cursor:progress; }
+.vw-voice-engine { color:var(--muted); font-size:var(--t1, 12px); white-space:nowrap; }
+.vw-voice-pick { max-width:112px; border:1px solid color-mix(in srgb, var(--ink) 18%, transparent); border-radius:999px; background:transparent; color:var(--ink); font:inherit; font-size:var(--t1, 12px); padding:4px 8px; }
+.vw-voice-strip[data-phase="transcribing"] .vw-voice-bars i, .vw-voice-strip[data-phase="preparing"] .vw-voice-bars i { animation-duration:2.2s; opacity:.6; }
 .vw-voice-bars { display:inline-flex; gap:3px; align-items:center; height:16px; }
 .vw-voice-bars i { width:3px; height:6px; border-radius:2px; background:var(--accent); animation:vw-voice 1s ease-in-out infinite; }
 .vw-voice-bars i:nth-child(2) { animation-delay:.15s; } .vw-voice-bars i:nth-child(3) { animation-delay:.3s; } .vw-voice-bars i:nth-child(4) { animation-delay:.45s; }

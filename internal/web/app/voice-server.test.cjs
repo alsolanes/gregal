@@ -93,6 +93,79 @@ test('a server failure is the error shown: nothing else is tried', async () => {
   assert.equal(b.voice.listenEngine(), 'server');
 });
 
+test('the voice is the server\'s when it has one, and a chosen name must be on its list', async () => {
+  const b = browser();
+  await b.voice.load();
+  assert.equal(b.voice.speakEngine(), 'server');
+  assert.equal(b.voice.voiceName(), 'ryan');
+  b.voice.setVoiceName('serena');
+  assert.equal(b.voice.voiceName(), 'serena');
+  b.voice.setVoiceName('alloy'); // no és de la llista: torna a la del servidor
+  assert.equal(b.voice.voiceName(), 'ryan');
+  for (const o of [{ caps: { transcribe: false, speech: false } }, { capsStatus: 401 }]) {
+    const plain = browser(o);
+    await plain.voice.load();
+    assert.equal(plain.voice.speakEngine(), 'browser');
+  }
+  const bare = browser({ caps: { transcribe: false, speech: false }, noBrowserSpeech: true });
+  await bare.voice.load();
+  assert.equal(bare.voice.speakEngine(), '');
+});
+
+test('a speech failure is the error shown, and nothing sounds', async () => {
+  const b = browser({ answer: (url, o, reply) => reply(502, 'The voice model qwen3-tts-1.7b-customvoice (halogen) is not answering: connection refused\n') });
+  await b.voice.load();
+  await assert.rejects(b.voice.speak('Hola').done, /qwen3-tts-1\.7b-customvoice \(halogen\) is not answering/);
+  assert.ok(b.calls.every(c => c.url.startsWith('/api/voice')), JSON.stringify(b.calls.map(c => c.url)));
+  assert.equal(b.playing.length, 0);
+  // I la veu continua sent la del servidor: no ha canviat a la del navegador per la fallada.
+  assert.equal(b.voice.speakEngine(), 'server');
+});
+
+test('speak plays the parts in order and finishes only when the last one has sounded', async () => {
+  const b = browser({ answer: (url, o, reply) => reply(200, 'RIFF:' + JSON.parse(o.body).text) });
+  await b.voice.load();
+  const first = 'Una frase prou llarga per omplir el primer tros de la lectura en veu alta, que arriba fins aquí i una mica més enllà del que caldria per a una sola petició al model, perquè la veu comenci aviat i no faci esperar.';
+  const second = 'I una segona frase, igual de llarga, que el servidor ha de llegir després de la primera sense trepitjar-la: va en una altra petició, que es prepara mentre la primera encara sona pels altaveus de qui escolta.';
+  let started = 0, finished = null;
+  const p = b.voice.speak(first + ' ' + second, { voice: 'serena', onStart: () => started++ });
+  p.done.then(v => { finished = v; });
+  await tick(); await tick();
+  const speech = () => b.calls.filter(c => c.url === '/api/voice/speech');
+  assert.equal(speech().length, 2, 'the second part is fetched while the first sounds');
+  assert.deepEqual(speech().map(c => JSON.parse(c.body).voice), ['serena', 'serena']);
+  assert.equal(speech().map(c => JSON.parse(c.body).text).join(' '), first + ' ' + second);
+  assert.ok(speech().every(c => c.method === 'POST' && c.headers['Content-Type'] === 'application/json' && Object.keys(JSON.parse(c.body)).sort().join() === 'text,voice'));
+  assert.equal(b.playing.length, 1, 'one part at a time');
+  assert.equal(started, 1);
+  assert.equal(finished, null);
+  b.playing[0].onended();
+  await tick(); await tick();
+  assert.equal(b.playing.length, 2);
+  assert.ok(b.playing[1].buffer.decoded.includes('segona frase'));
+  assert.equal(finished, null, 'still sounding');
+  b.playing[1].onended();
+  await tick();
+  assert.equal(finished, true);
+  assert.equal(started, 1);
+});
+
+test('stop silences the voice and resolves false', async () => {
+  const b = browser({ answer: (url, o, reply) => reply(200, 'RIFF') });
+  await b.voice.load();
+  const p = b.voice.speak('Hola, què tal?');
+  await tick(); await tick();
+  assert.equal(b.playing.length, 1);
+  p.stop();
+  assert.equal(await p.done, false);
+  assert.equal(b.playing[0].stopped, true);
+  // Aturar abans que arribi l'àudio tampoc no és un error.
+  const q = b.voice.speak('Una altra');
+  q.stop();
+  assert.equal(await q.done, false);
+  assert.equal(b.playing.length, 1);
+});
+
 test('recording without a microphone API says so instead of failing silently', async () => {
   const b = browser();
   await b.voice.load();

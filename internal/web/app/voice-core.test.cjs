@@ -109,6 +109,24 @@ test('gate hears someone who is already talking when the recording starts', () =
   assert.deepEqual(events, ['speech', 'end']);
 });
 
+test('chunks cuts long text at sentence ends and keeps every word', () => {
+  assert.deepEqual(core.chunks('', 100), []);
+  assert.deepEqual(core.chunks('  Bon dia.\n\nCom va?  ', 100), ['Bon dia. Com va?']);
+  const text = 'La primera frase és força llarga i acaba aquí. La segona també té la seva llargada, amb una coma. I la tercera tanca el paràgraf sense pressa!';
+  const parts = core.chunks(text, 60);
+  assert.ok(parts.length >= 3, JSON.stringify(parts));
+  assert.ok(parts.every(p => p.length <= 60), JSON.stringify(parts));
+  assert.equal(parts.join(' '), text);
+  assert.ok(/[.!,]$/.test(parts[0]), parts[0]);
+  // Sense cap lloc on tallar, talla a la mida.
+  const solid = core.chunks('a'.repeat(250), 100);
+  assert.deepEqual(solid.map(p => p.length), [100, 100, 50]);
+  // El límit del servidor (4.096) no es passa mai, sigui quin sigui el text.
+  const long = Array.from({ length: 900 }, (_, i) => 'paraula' + i).join(' ');
+  assert.ok(core.chunks(long, 4096).every(p => p.length <= 4096));
+  assert.equal(core.chunks(long, 4096).join(' '), long);
+});
+
 test('the browser is used only when the server has no model or the person chose it', () => {
   const server = { transcribe: true, speech: true }, none = { transcribe: false, speech: false };
   assert.equal(core.listenEngine(server, true, 'server'), 'server');
@@ -118,6 +136,14 @@ test('the browser is used only when the server has no model or the person chose 
   assert.equal(core.listenEngine(none, true, 'server'), 'browser');
   assert.equal(core.listenEngine(none, false, 'server'), '');
   assert.equal(core.listenEngine(null, true, 'server'), 'browser');
+});
+
+test('the answer is read by the server when it has a voice, by the browser otherwise', () => {
+  assert.equal(core.speakEngine({ speech: true }, true), 'server');
+  assert.equal(core.speakEngine({ speech: true }, false), 'server');
+  assert.equal(core.speakEngine({ speech: false }, true), 'browser');
+  assert.equal(core.speakEngine(null, true), 'browser');
+  assert.equal(core.speakEngine({ speech: false }, false), '');
 });
 
 test('level is the RMS of a frame', () => {
