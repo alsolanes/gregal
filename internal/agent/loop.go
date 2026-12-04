@@ -117,7 +117,7 @@ func Specs() []llm.ToolSpec {
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str,
 			}, "required": []string{"path"}}},
-		{Name: "screenshot", Description: "Capture what is on screen OUTSIDE the browser and attach it so you can see it: target screen (the whole screen), window (the first window whose title contains window: a desktop app, an Electron app, a terminal running a TUI) or android (the emulator or phone through adb; device picks one). For web pages and localhost use browser screenshot instead. Use it to look at a visual change before and after you make it.",
+		{Name: "screenshot", Description: "Capture what is on screen OUTSIDE the browser and attach it so you can see it: target screen (the whole screen), window (the first window whose title contains window: a desktop app, an Electron app, a terminal running a TUI) or android (the emulator or phone through adb; device picks one). For web pages and localhost use browser screenshot instead. Use it to look at a visual change before and after you make it. To start a desktop app and look at it in one call, use bash_background with capture instead.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"target": map[string]any{"type": "string", "enum": []string{"screen", "window", "android"}},
 				"window": str,
@@ -159,9 +159,12 @@ func Specs() []llm.ToolSpec {
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str,
 			}, "required": []string{"path"}}},
-		{Name: "bash_background", Description: "Start a long command in the background (server, build, test suite) and return an id. It does not wait: read its output with bash_output and stop it with bash_kill. Use it when a command may take longer than the 2 minutes of plain bash.",
+		{Name: "bash_background", Description: "Start a long command in the background (server, build, test suite) and return an id. It does not wait: read its output with bash_output and stop it with bash_kill. Use it when a command may take longer than the 2 minutes of plain bash. To LOOK at a desktop app you are building, pass capture with part of its window title: it starts the command, waits for that new window (up to 45 seconds, so build first), attaches a screenshot and then stops the app. That is one call instead of kill + start + sleep + screenshot. settle is how many seconds to let the window draw before the capture (default 1.5); keep: true leaves the app running so you can interact with it.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"command": str,
+				"capture": str,
+				"settle":  map[string]any{"type": "number"},
+				"keep":    map[string]any{"type": "boolean"},
 			}, "required": []string{"command"}}},
 		{Name: "bash_output", Description: "Read the new output of a background process (id from bash_background). Also says whether it has finished and with which exit code. To wait for it, pass wait=seconds (up to 300): it returns as soon as the process finishes, or as soon as a line contains until (e.g. until=\"Listening on\" for a server), instead of sleeping in bash.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
@@ -1104,10 +1107,16 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		return out, nil, err
 	case "bash_background":
 		var a struct {
-			Command string `json:"command"`
+			Command string  `json:"command"`
+			Capture string  `json:"capture"`
+			Settle  float64 `json:"settle"`
+			Keep    bool    `json:"keep"`
 		}
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
+		}
+		if t := strings.TrimSpace(a.Capture); t != "" {
+			return engegaICaptura(ctx, session, procDirOr(dir), a.Command, t, a.Settle, a.Keep)
 		}
 		p, err := Procs().StartCtx(ctx, session, procDirOr(dir), a.Command)
 		if err != nil {
