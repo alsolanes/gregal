@@ -775,6 +775,9 @@ const CA = {
   'composer.ph.goal': 'Explica què vols aconseguir; et faré les preguntes que calguin…',
   'composer.hint': '@fitxer adjunta context · Maj+Enter nova línia',
   'composer.attach': 'Adjunta',
+  'composer.plus': 'Afegeix i opcions',
+  'composer.plusHelp': 'Adjunta fitxers i tria com treballa l’agent',
+  'composer.how': 'Com treballa',
 
   'prefs.title': 'Preferències',
   'prefs.appearance': 'Aparença',
@@ -2985,6 +2988,9 @@ const EN = {
   'composer.ph.goal': 'Explain what you want to achieve; I\'ll ask what I need…',
   'composer.hint': '@file adds context · Shift+Enter for a new line',
   'composer.attach': 'Attach',
+  'composer.plus': 'Add and options',
+  'composer.plusHelp': 'Attach files and choose how the agent works',
+  'composer.how': 'How it works',
 
   'prefs.title': 'Preferences',
   'prefs.appearance': 'Appearance',
