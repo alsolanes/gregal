@@ -307,3 +307,44 @@ func TestTallAnthropicToolUseIncomplet(t *testing.T) {
 		t.Fatalf("max_tokens del reintent=%v, volia 200", ns.body(1)["max_tokens"])
 	}
 }
+
+// Un intent lent no es reintenta amb el límit doblat: a un model local, el
+// doble de tokens són minuts i la crida gegant es torna a tallar igual.
+func TestTallCridaLentaNoDoblaElLimit(t *testing.T) {
+	old := MaxDuradaReintentDoblat
+	MaxDuradaReintentDoblat = time.Nanosecond
+	defer func() { MaxDuradaReintentDoblat = old }()
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		if n == 1 {
+			time.Sleep(5 * time.Millisecond)
+			sse(w, deltaCall("bad", "write", `{"path":"a.go","content":"package a\nfunc`), fi("length"))
+			return
+		}
+		sse(w, deltaCall("good", "write", `{"path":"a.go","content":"package a"}`), fi("tool_calls"))
+	})
+	_, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes-ho"}}, 0, 1000, specsProva, nil, nil)
+	if err != nil || len(calls) != 1 || calls[0].ID != "good" {
+		t.Fatalf("calls=%+v err=%v", calls, err)
+	}
+	if srv.n() != 2 || srv.req(1).MaxTokens != 1000 {
+		t.Fatalf("peticions=%d, pressupost del reintent %d, volia 1000", srv.n(), srv.req(1).MaxTokens)
+	}
+}
+
+// Una crida que es torna a tallar després de la consigna de partir-la no es
+// reintenta una tercera vegada: es lliura la nota i el torn acaba.
+func TestTallCridaTallada2CopsNoEsReintentaMes(t *testing.T) {
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		sse(w, deltaCall("bad", "write", `{"path":"a.go","content":"package a\nfunc`), fi("length"))
+	})
+	out, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes-ho"}}, 0, 1000, specsProva, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 0 || !strings.Contains(out, "no s'ha executat") {
+		t.Fatalf("out=%q calls=%+v", out, calls)
+	}
+	if srv.n() != 2 {
+		t.Fatalf("peticions=%d, volia 2 (original + un reintent)", srv.n())
+	}
+}

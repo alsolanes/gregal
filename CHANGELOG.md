@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Una escriptura gran tallada per max_tokens ja no fa perdre minuts.** Amb un model local lent (Halogen, ~30 tokens/s, límit 8192), un `write` gegant es tallava, el reintent el tornava a demanar amb el límit doblat (16384, uns 8 minuts) i es tornava a tallar, fins a tres cops. Ara el límit només es dobla si l'intent tallat ha estat ràpid (menys de 60 s); una crida que es torna a tallar després de la consigna de partir-la no es reintenta més i el torn acaba amb una nota; i la consigna demana trossos de ~3.000 tokens (uns 150 línies) en lloc de 8.000.
+
 ## v1.124.0 - 2026-12-04 - Gregal acaba tasques llargues, decideix abans de començar i mira les apps que fa
 
 - **Mirar una app d'escriptori en una sola crida.** Quan Gregal construeix una app amb finestra (egui, Tauri, Electron…), per veure com queda havia de tancar la instància vella, engegar-la, esperar i fer la captura: tres o quatre passos cada vegada. En una tasca llarga mesurada (un IDE en Rust) això era gairebé la meitat del temps: 45 captures i 29 llançaments de 334 crides. Ara `bash_background` accepta `capture` amb part del títol de la finestra: engega l'ordre, espera la finestra nova (no una instància que ja hi fos), n'adjunta la captura i tanca l'app (`keep: true` la deixa oberta). Si l'app peta abans d'obrir la finestra, la mateixa crida torna el que ha escrit. Com que és una ordre, hi passen els mateixos permisos que a qualsevol altra.
