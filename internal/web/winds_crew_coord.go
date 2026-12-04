@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -323,6 +324,8 @@ type crewState struct {
 	PendingWrites    map[string]string `json:"pending_writes,omitempty"`
 	CommittedWrites  map[string]string `json:"committed_writes,omitempty"`
 	ReviewIncomplete bool              `json:"review_incomplete,omitempty"`
+	// Assumed: el que la colla ha suposat durant la feina; surt al resultat.
+	Assumed []string `json:"assumed,omitempty"`
 }
 
 func crewStatePath(s *Server, rotID string) string {
@@ -622,7 +625,7 @@ func (s *Server) crewDecide(ctx context.Context, rot Rotllana, st *crewState, me
 	fmt.Fprintf(&b, "\n\nWork rounds used: %d of %d. Questions asked: %d of %d.\n", st.Round, crewMaxRounds, st.Questions, crewMaxQuestions)
 	b.WriteString("Choose ONE action:\n" +
 		"- \"work\": the next round. assignments = 1-4 members working AT THE SAME TIME, each with a concrete part and the files only that member writes (relative paths; never the same file twice). Give everyone the shared decisions inside their part (names, formats, interfaces). If the crew has more than one member, leave one unassigned to review the result independently.\n" +
-		"- \"ask\": when the result depends on facts only the user knows (how many people, dates, budget, names, their own data, who it is for) and they are missing from the request and thread, or when two incompatible choices both fit. Ask before the first round rather than build on invented facts. question = ONE short, concrete question in " + lang + " about the single missing decision that changes the result most; for every other missing detail the crew picks a sensible default (put them in assumed). options = 2-4 short concrete answers to that question (at most 40 characters each, in " + lang + ") that the user can tap as buttons; include a \"you decide\" or \"use placeholders\" style answer when it fits. Never ask what the crew can decide, look up or reasonably choose itself (style, structure, wording), and never ask about anything the user already told the crew to look up or to decide: do it in the next round.\n" +
+		"- \"ask\": when the result depends on facts only the user knows (how many people, dates, budget, names, their own data, who it is for) and they are missing from the request and thread, or when two incompatible choices both fit. Ask only when a wrong guess would make the result useless; otherwise pick a sensible default, list it in assumed and keep working (the user sees the assumptions with the result). question = ONE short, concrete question in " + lang + " about the single missing decision that changes the result most; for every other missing detail the crew picks a sensible default (put them in assumed). options = 2-4 short concrete answers to that question (at most 40 characters each, in " + lang + ") that the user can tap as buttons; include a \"you decide\" or \"use placeholders\" style answer when it fits. Never ask what the crew can decide, look up or reasonably choose itself (style, structure, wording), and never ask about anything the user already told the crew to look up or to decide: do it in the next round.\n" +
 		"- \"finish\": the deliverable exists and the last review left nothing important open, or the remaining issues are minor. A website, app or game is finished only when it is built and checked (it loads and its main interaction works); until then choose \"work\" with the next concrete step. Members cannot publish themselves and need no hosting accounts or deploy files (no Netlify, Vercel, GitHub Pages): for a static site set publish = {\"dir\": the project folder with index.html, relative to the working folder, \"title\": a short title} and the server publishes it and adds the link to the conclusion. conclusion = 3-6 sentences in " + lang + " for the user: what was done and the key decisions. checked = what the review actually verified (only things the review says it checked). unchecked = what nobody verified or is still open.\n" +
 		"- \"giveup\": only if it truly cannot be done; say = why, in " + lang + ".\n" +
 		"Repeat work only to fix what the review left open. say = one short sentence in " + lang + " for the thread about this step.\n" +
@@ -646,7 +649,51 @@ func (s *Server) crewDecide(ctx context.Context, rot Rotllana, st *crewState, me
 		log.Printf("crew coordinator: resposta sense JSON (%d caràcters): %s", len(raw), oneLine(raw, 160))
 		prompt = b.String() + "\n\nYour previous reply was not valid JSON. Reply with the JSON object only."
 	}
-	return crewSanitiseDecision(d, st, members)
+	d = crewSanitiseDecision(d, st, members)
+	st.Assumed = crewMergeAssumed(st.Assumed, d.Assumed)
+	return d
+}
+
+// crewMaxAssumed limita les suposicions que es guarden i s'ensenyen.
+const crewMaxAssumed = 12
+
+// crewMergeAssumed afegeix les suposicions noves sense repetir-ne cap.
+func crewMergeAssumed(have, add []string) []string {
+	seen := map[string]bool{}
+	for _, a := range have {
+		seen[strings.ToLower(a)] = true
+	}
+	for _, a := range cleanList(add) {
+		if len(have) >= crewMaxAssumed {
+			break
+		}
+		if k := strings.ToLower(a); !seen[k] {
+			seen[k] = true
+			have = append(have, a)
+		}
+	}
+	return have
+}
+
+// crewCleanFile deixa una ruta del coordinador en la forma que els seients
+// accepten (relativa, amb «/», sense «./» ni barra final). Abans un «./x» o
+// una barra invertida feia fallar tota la feina; "" vol dir que no serveix.
+func crewCleanFile(f string) string {
+	f = strings.TrimSpace(strings.ReplaceAll(f, "\\", "/"))
+	if f == "" || strings.HasPrefix(f, "/") || filepath.VolumeName(f) != "" {
+		return ""
+	}
+	f = path.Clean(f)
+	if f == "." || f == ".." || strings.HasPrefix(f, "../") {
+		return ""
+	}
+	return f
+}
+
+// crewFilesOverlap diu si una ruta és l'altra o la conté.
+func crewFilesOverlap(a, b string) bool {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
 }
 
 // crewSanitiseDecision aplica els límits i omple el que falti, perquè la
@@ -658,18 +705,10 @@ func crewSanitiseDecision(d crewDecision, st *crewState, members []companion.Win
 	for _, w := range members {
 		byID[w.ID] = w
 	}
-	// Abans de la primera volta, si la colla s'ha hagut d'inventar dades que
-	// només sap l'usuari, es pregunta (el model tendeix a tirar endavant).
-	if st.Round == 0 && st.Questions == 0 && d.Action != "giveup" && len(cleanList(d.Assumed)) > 0 {
-		if strings.TrimSpace(d.Question) == "" {
-			lead := "Before we start, confirm or correct what we assumed: "
-			if st.Ca {
-				lead = "Abans de començar, confirma o corregeix el que hem suposat: "
-			}
-			d.Question = lead + strings.Join(cleanList(d.Assumed), "; ") + "."
-		}
-		d.Action = "ask"
-	}
+	// Una suposició no atura la colla: abans qualsevol dada inventada es
+	// convertia en pregunta a la força i gairebé cada feina començava
+	// esperant l'usuari. Ara es guarden (crewDecide) i surten al resultat;
+	// preguntar és decisió del coordinador.
 	if d.Action == "ask" && (st.Questions >= crewMaxQuestions || strings.TrimSpace(d.Question) == "") {
 		d.Action = ""
 	}
@@ -681,7 +720,8 @@ func crewSanitiseDecision(d crewDecision, st *crewState, members []companion.Win
 		d.Action = "finish"
 	}
 	if d.Action == "work" {
-		seenWind, seenFile := map[string]bool{}, map[string]bool{}
+		seenWind := map[string]bool{}
+		var taken []string
 		var ok []crewAssignment
 		for _, a := range d.Assignments {
 			w, exists := byID[strings.TrimSpace(a.Wind)]
@@ -691,11 +731,19 @@ func crewSanitiseDecision(d crewDecision, st *crewState, members []companion.Win
 			seenWind[w.ID] = true
 			var fs []string
 			for _, f := range a.Files {
-				f = filepath.ToSlash(strings.TrimSpace(f))
-				if f == "" || seenFile[strings.ToLower(f)] || strings.Contains(f, "..") {
+				if f = crewCleanFile(f); f == "" {
 					continue
 				}
-				seenFile[strings.ToLower(f)] = true
+				// El primer que té una ruta se la queda: un solapament
+				// tombava la volta sencera.
+				clash := false
+				for _, t := range taken {
+					clash = clash || crewFilesOverlap(t, f)
+				}
+				if clash {
+					continue
+				}
+				taken = append(taken, f)
 				fs = append(fs, f)
 			}
 			ok = append(ok, crewAssignment{Wind: w.ID, Part: oneLineKeepBreaks(a.Part, 1500), Files: fs})
@@ -767,6 +815,7 @@ func crewResultText(d crewDecision, files []string, fallback string, ca bool) st
 	list(say("Fitxers", "Files"), files)
 	list(say("Comprovat", "Checked"), d.Checked)
 	list(say("Sense comprovar", "Not checked"), d.Unchecked)
+	list(say("Hem suposat", "We assumed"), d.Assumed)
 	return b.String()
 }
 
@@ -877,7 +926,7 @@ func (s *Server) crewLoopContext(ctx context.Context, rot Rotllana, st *crewStat
 	instruction := func(w companion.Wind, review bool) string {
 		base := "You are " + w.Name + ". Specialty: " + w.Role + ". Character: " + w.Persona + "\n"
 		if review {
-			return base + "Review the actual deliverable against the request and the agreed design. Check that the requested files really exist and work, using the available read-only tools. Identify concrete defects. Your reply must be exactly the required JSON verdict object, nothing else. Never claim checks you did not perform." + windReviewTools
+			return base + "Review the actual deliverable against the request and the agreed design. Check that the requested files really exist and work, using the available read-only tools. Identify concrete defects. Your reply must be exactly one JSON object and nothing else: {\"approved\": boolean, \"feedback\": string}. approved is false when a defect needs fixing; feedback then lists each defect and how to fix it. Never claim checks you did not perform." + windReviewTools
 		}
 		return base + "Build your part of the deliverable now, in this run, with the write and edit tools, using the plan and decisions in the thread. Nobody will send anything later; if something is missing, make a sensible choice and say so. Finish with a short summary of the files you wrote. Never claim actions you did not perform." + windBuildTools
 	}
@@ -930,6 +979,7 @@ func (s *Server) crewLoopContext(ctx context.Context, rot Rotllana, st *crewStat
 					d.Conclusion = strings.TrimSpace(d.Conclusion) + "\n\n" + line
 				}
 			}
+			d.Assumed = st.Assumed
 			msg := crewResultText(d, crewFilesForResult(s, rot.ID, st), last, st.Ca)
 			step := "done"
 			if unfinished {
