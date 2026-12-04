@@ -241,7 +241,7 @@ internal fun VentetThread(
         }
         chatReserve(follow)
     }
-    if (follow.behind) LatestPill(lang) { scope.launch { listState.scrollToLatest() } }
+    if (follow.behind) LatestPill(lang) { scope.launch { follow.toEnd() } }
     }
 }
 

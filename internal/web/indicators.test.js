@@ -45,6 +45,7 @@ test('the go-to-end button follows the content, not only the scroll', () => {
   vm.runInNewContext(slice('function nearBottom()', '// Icones dels missatges') + '\n' +
     slice('function paintScrollDown()', "main.addEventListener('scroll'") + '\n' +
     slice('let frefFrame = 0;', "main.addEventListener('click'"), sandbox);
+  sandbox.deixaFinal(); // the reader scrolled up
   sandbox.paintScrollDown();
   assert.equal(button.hidden, false, 'a long conversation read from the top shows the button');
   // Another conversation is opened: the content is replaced by a short one and nothing scrolls.
@@ -55,4 +56,75 @@ test('the go-to-end button follows the content, not only the scroll', () => {
   main.scrollHeight = 3000;
   contentChanged();
   assert.equal(button.hidden, false);
+});
+
+test('the go-to-end button lands at the end and stays there while the answer grows', () => {
+  const button = { hidden: false };
+  const on = {};
+  const main = {
+    scrollHeight: 3000, clientHeight: 700, children: [], _top: 0,
+    get scrollTop() { return this._top; },
+    // A real element clamps scrollTop to the content it has.
+    set scrollTop(v) { this._top = Math.max(0, Math.min(v, this.scrollHeight - this.clientHeight)); },
+    addEventListener(type, fn) { on[type] = fn; },
+  };
+  let onContent = null, onResize = null;
+  const frames = [];
+  const contentChanged = () => { onContent(); frames.splice(0).forEach(fn => fn()); };
+  const sandbox = {
+    main, hero: { hidden: true }, $: id => ({ toBottom: button })[id], linkFileRefs() {},
+    requestAnimationFrame(fn) { frames.push(fn); return frames.length; },
+    MutationObserver: class { constructor(fn) { onContent = fn; } observe() {} },
+    ResizeObserver: class { constructor(fn) { onResize = fn; } observe() {} },
+  };
+  vm.runInNewContext(slice('function nearBottom()', '// Icones dels missatges') + '\n' +
+    slice('function paintScrollDown()', "main.addEventListener('scroll'") + '\n' +
+    slice('let frefFrame = 0;', "main.addEventListener('click'"), sandbox);
+  // The reader scrolls up with the wheel to read an earlier answer.
+  on.wheel({ deltaY: -120 });
+  main.scrollTop = 400;
+  on.scroll();
+  sandbox.paintScrollDown();
+  assert.equal(button.hidden, false);
+  // New text arrives below: the reader is left where they were.
+  main.scrollHeight = 3400;
+  contentChanged();
+  assert.equal(main.scrollTop, 400, 'growing content must not pull a reader who scrolled up');
+  // «Go to the end»: straight to the real end, not a smooth scroll to an old height.
+  sandbox.vesAlFinal();
+  assert.equal(main.scrollTop, 2700);
+  assert.equal(button.hidden, true);
+  // The answer keeps streaming and an image loads later: it stays at the end.
+  main.scrollHeight = 3900;
+  contentChanged();
+  assert.equal(main.scrollTop, 3200);
+  main.scrollHeight = 4300;
+  on.load();
+  assert.equal(main.scrollTop, 3600);
+  main.scrollHeight = 4500;
+  onResize();
+  assert.equal(main.scrollTop, 3800, 'a block that grows without a DOM change is followed too');
+  // Scrolling down at the end does not let go; scrolling up does.
+  on.wheel({ deltaY: 100 });
+  main.scrollHeight = 4600;
+  contentChanged();
+  assert.equal(main.scrollTop, 3900);
+  on.wheel({ deltaY: -100 });
+  main.scrollTop = 3500;
+  main.scrollHeight = 5000;
+  contentChanged();
+  assert.equal(main.scrollTop, 3500);
+  // Dragging the finger down (scrolling up) also lets go; coming back to the end follows again.
+  sandbox.vesAlFinal();
+  on.touchstart({ touches: [{ clientY: 300 }] });
+  on.touchmove({ touches: [{ clientY: 360 }] });
+  main.scrollTop = 4000;
+  main.scrollHeight = 5200;
+  contentChanged();
+  assert.equal(main.scrollTop, 4000);
+  main.scrollTop = 5200;
+  on.scroll();
+  main.scrollHeight = 5600;
+  contentChanged();
+  assert.equal(main.scrollTop, 4900);
 });

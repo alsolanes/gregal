@@ -2594,6 +2594,33 @@ function animaSaltCompositor(canvi) {
     { duration: 340, easing: 'cubic-bezier(.22,.61,.36,1)' });
 }
 function nearBottom() { return main.scrollHeight - main.scrollTop - main.clientHeight < 140; }
+// Seguir el final. Quan ets a baix (o prems «Ves al final») la conversa hi
+// queda enganxada i hi torna cada cop que el contingut creix: el text en viu,
+// una imatge que acaba de carregar, un bloc que es pinta tard. Abans el botó
+// feia un scroll suau fins a l'alçada que hi havia en clicar: la resposta
+// continuava creixent i es quedava a mig camí, i el pintat en viu tallava
+// l'animació a mitges (el salt). Només et deixa anar un gest teu cap amunt
+// (roda, dit, tecles, la barra) o obrir alguna cosa de la conversa, mai un
+// canvi del contingut.
+let seguintFinal = true;
+function alFinal() { return main.scrollHeight - main.scrollTop - main.clientHeight < 2; }
+function fixaFinal() { if (seguintFinal) main.scrollTop = main.scrollHeight; }
+function vesAlFinal() { seguintFinal = true; main.scrollTop = main.scrollHeight; paintScrollDown(); }
+function deixaFinal() { seguintFinal = false; }
+main.addEventListener('scroll', () => { if (alFinal()) seguintFinal = true; }, { passive: true });
+main.addEventListener('wheel', e => { if (e.deltaY < 0) deixaFinal(); }, { passive: true });
+let ditFinalY = 0;
+main.addEventListener('touchstart', e => { ditFinalY = e.touches[0] ? e.touches[0].clientY : 0; }, { passive: true });
+main.addEventListener('touchmove', e => { if (e.touches[0] && e.touches[0].clientY > ditFinalY + 4) deixaFinal(); }, { passive: true });
+main.addEventListener('keydown', e => { if (/^(ArrowUp|PageUp|Home)$/.test(e.key) || (e.key === ' ' && e.shiftKey)) deixaFinal(); });
+main.addEventListener('pointerdown', e => {
+  // La barra de scroll (el clic cau a #main, més enllà de l'amplada útil) o
+  // obrir una eina, un enllaç o un botó: el que s'obre s'ha de quedar on és.
+  if ((e.target === main && e.offsetX >= main.clientWidth) || (e.target.closest && e.target.closest('summary, button, a'))) deixaFinal();
+});
+const finalRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fixaFinal()) : null;
+if (finalRO) finalRO.observe(main); // la finestra o el compositor canvien d'alçada
+main.addEventListener('load', fixaFinal, true); // imatges i marcs: no fan bombolla
 // Icones dels missatges. Dibuixades, no emoji: l'emoji canvia de forma i
 // de color a cada sistema, i un botó d'acció ha de ser el mateix a tot
 // arreu. Hereten el color del botó (currentColor).
@@ -2627,6 +2654,7 @@ function add(cls, who, html) {
   // El missatge que acabes d'enviar sempre es veu, encara que miressis més amunt
   // (com a Claude i ChatGPT): abans calia «Ves al final» per veure el torn nou.
   const stick = cls === 'u' || !main.classList.contains('on') || nearBottom();
+  if (cls === 'u' || !main.classList.contains('on')) seguintFinal = true;
   showMain(true);
   const d = document.createElement('div'); d.className = 'msg ' + cls;
   // Accions al passar-hi per sobre, com a ChatGPT i Claude: copiar sempre,
@@ -2846,7 +2874,13 @@ main.addEventListener('click', e => {
 // Referències a fitxers clicables: es marquen quan canvia la conversa (la
 // bombolla viva es repinta sovint: un sol pas per frame) i s'obren per delegació.
 let frefFrame = 0;
-new MutationObserver(() => { if (!frefFrame) frefFrame = requestAnimationFrame(() => { frefFrame = 0; linkFileRefs(main); paintScrollDown(); }); })
+// Cada missatge es vigila d'alçada (seguir el final): una eina que es plega
+// sola o un gràfic que es pinta tard no fan cap mutació a #main.
+new MutationObserver(() => { if (!frefFrame) frefFrame = requestAnimationFrame(() => {
+  frefFrame = 0; linkFileRefs(main);
+  if (finalRO) for (const c of main.children) finalRO.observe(c);
+  fixaFinal(); paintScrollDown();
+}); })
   .observe(main, { childList: true, subtree: true });
 main.addEventListener('click', e => {
   const c = e.target.closest('code.fref');
@@ -2862,13 +2896,12 @@ main.addEventListener('keydown', e => {
 // conversa curta des d'una de llarga no hi ha cap scroll i es quedava a la vista.
 function paintScrollDown() {
   const b = $('toBottom');
-  if (b) b.hidden = nearBottom() || !hero.hidden;
+  if (b) b.hidden = seguintFinal || nearBottom() || !hero.hidden;
 }
 main.addEventListener('scroll', paintScrollDown);
-// scrollTo explícit: assignar scrollTop amb scroll-behavior:smooth no
-// sempre arrenca l'animació des d'un handler de clic. Els events de scroll
-// de l'animació ja amaguen el botó en arribar a baix.
-$('toBottom').onclick = () => main.scrollTo({ top: main.scrollHeight, behavior: 'smooth' });
+// Un salt directe i quedar-s'hi (vesAlFinal): el scroll suau anava cap a un
+// final que es movia i el text en viu el tallava a mig camí.
+$('toBottom').onclick = vesAlFinal;
 
 // toolCard pinta una crida d'eina en curs. Torna el node perquè
 // toolCardDone hi enganxi el resultat: una sola targeta per crida, plegada,
@@ -3421,7 +3454,7 @@ function resumePendingInteraction(id, st) {
 const sessionViews = new Map();
 function saveSessionView(id) {
   sessionViews.set(id, { nodes: Array.from(main.childNodes), state, turnGroup, turnActivity,
-    turnNote, turnPhase, turnT0, todo: todoActual, queue: cua.slice(), scrollTop: main.scrollTop });
+    turnNote, turnPhase, turnT0, todo: todoActual, queue: cua.slice(), scrollTop: main.scrollTop, alFinal: seguintFinal });
 }
 function restoreSessionView(id) {
   const saved = sessionViews.get(id);
@@ -3438,7 +3471,10 @@ function restoreSessionView(id) {
   else { hero.style.display = ''; hero.hidden = currentView !== 'agent'; main.classList.remove('on'); }
   setSending(!stoppedVisualSessions.has(id) && (runningAgentSessions.has(id) || !!state.agent_busy), true);
   if (sending && saved?.turnT0) turnT0 = saved.turnT0;
-  main.scrollTop = saved?.scrollTop || 0;
+  // Si hi eres al final, s'hi torna encara que hagi crescut mentre miraves
+  // una altra pestanya; si no, al lloc on llegies.
+  seguintFinal = !saved || saved.alFinal !== false;
+  main.scrollTop = seguintFinal ? main.scrollHeight : (saved.scrollTop || 0);
   agentMode = state.mode === 'code' || state.mode === 'autonomous' || state.mode === 'debug';
   goalMode = state.mode === 'goal';
   pintaTodo();
@@ -3880,7 +3916,7 @@ async function novaConversa() {
     return;
   }
   await api('/api/new', {method:'POST', body:'{}'});
-  main.innerHTML = ''; main.classList.remove('on'); hero.hidden = currentView !== 'agent'; hero.style.display = 'flex'; input.value = '';
+  main.innerHTML = ''; seguintFinal = true; main.classList.remove('on'); hero.hidden = currentView !== 'agent'; hero.style.display = 'flex'; input.value = '';
   $('toBottom').hidden = true; // sense conversa no hi ha final on anar (tapava la salutació)
   input.dispatchEvent(new Event('input'));
   $('activity').innerHTML = '<div class="activity-empty" data-i18n="inspector.activityHint">' + escapeHTML(gregalT('inspector.activityHint')) + '</div>';

@@ -165,4 +165,47 @@ class ChatPinTest {
         ui.waitForIdle()
         ui.runOnIdle { assertEquals("on l'has deixat", read, position()) }
     }
+
+    @Test fun `ves al final hi arriba i s'hi queda mentre la resposta creix`() {
+        host()
+        send()
+        set("a-reply", 1500)
+        ui.runOnIdle { assertTrue(follow.behind) }
+        runBlocking { follow.toEnd() }
+        ui.waitForIdle()
+        ui.runOnIdle { assertFalse("al final", list.canScrollForward) }
+        ui.mainClock.autoAdvance = false
+        for (h in 1520..3000 step 40) {
+            ui.runOnIdle { set("a-reply", h) }
+            ui.mainClock.advanceTimeByFrame()
+            ui.mainClock.advanceTimeByFrame()
+            ui.runOnIdle { assertFalse("alçada $h: encara al final", list.canScrollForward) }
+        }
+        ui.mainClock.autoAdvance = true
+        // El que hi ha al final s'encongeix (la resposta passa a definitiva): no salta amunt.
+        ui.runOnIdle { set("a-reply", 2900) }
+        ui.waitForIdle()
+        ui.runOnIdle { assertFalse(list.canScrollForward) }
+    }
+
+    @Test fun `despres de ves al final, el dit el deixa anar`() {
+        host()
+        send()
+        set("a-reply", 1500)
+        runBlocking { follow.toEnd() }
+        ui.waitForIdle()
+        ui.onNodeWithTag("list").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 20f)) }
+            up()
+        }
+        ui.waitForIdle()
+        val read = ui.runOnIdle { position() }
+        ui.runOnIdle { set("a-reply", 2200) }
+        ui.waitForIdle()
+        ui.runOnIdle {
+            assertEquals("on l'has deixat", read, position())
+            assertTrue(follow.behind)
+        }
+    }
 }
