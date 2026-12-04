@@ -15,6 +15,14 @@ import (
 // el model segurament està en bucle i és millor lliurar el que hi ha.
 const MaxContinuacions = 3
 
+// MaxReintentsCridaTallada és quants cops es torna a demanar una crida
+// d'eina tallada per max_tokens abans de rendir-s'hi. Variable pels tests.
+var MaxReintentsCridaTallada = 1
+
+// MaxDuradaReintentDoblat: si l'intent tallat ha trigat més de la meitat
+// d'això, el reintent no dobla max_tokens. Variable pels tests.
+var MaxDuradaReintentDoblat = 120 * time.Second
+
 // TruncationNotice és l'avís que es passa pel RetryHook quan una resposta
 // tallada per max_tokens es continua o es reintenta. No és un error de
 // debò: és el canal que totes les superfícies (TUI, -p, web, Telegram) ja
@@ -61,14 +69,14 @@ func argsComplets(raw string) bool {
 const promptContinua = "Your previous reply was cut off by the output token limit. Continue exactly where you stopped: do not repeat anything you already wrote and do not add any preamble."
 
 func promptCridaTallada(tool string, raonat bool) string {
-	p := fmt.Sprintf("Your previous reply hit the output token limit while you were writing a call to the tool `%s`. The call was cut off and was NOT executed; no tool call from that reply was executed. Do not repeat the text you already wrote. Issue the tool call again, and if its arguments are large (for example a long file), split the work into several smaller calls so each call fits in the output limit: write the first part with `write`, then the rest with `write` and `append: true`, each call under ~8,000 tokens.", tool)
+	p := fmt.Sprintf("Your previous reply hit the output token limit while you were writing a call to the tool `%s`. The call was cut off and was NOT executed; no tool call from that reply was executed. Do not repeat the text you already wrote. Issue the tool call again, and if its arguments are large (for example a long file), split the work into several smaller calls so each call fits in the output limit: write the first part with `write`, then the rest with `write` and `append: true`, each call under ~3,000 tokens (about 150 lines). A call that is cut off again will not be retried.", tool)
 	if raonat {
 		p += " Most of that output went into your thinking: do not draft the file (or any large argument) in your thinking. Write the first part now with `write` and continue with `append: true`."
 	}
 	return p
 }
 
-const promptRaonamentTallat = "Your previous reply hit the output token limit while you were still thinking: nothing was written and no tool call was made. Do not draft the file (or any large argument) in your thinking. Act now: if you need to write a large file, write the first part now with `write`, then the rest with `write` and `append: true`, each call under ~8,000 tokens."
+const promptRaonamentTallat = "Your previous reply hit the output token limit while you were still thinking: nothing was written and no tool call was made. Do not draft the file (or any large argument) in your thinking. Act now: if you need to write a large file, write the first part now with `write`, then the rest with `write` and `append: true`, each call under ~3,000 tokens."
 
 // raonatSobretot diu si el tall s'ha menjat el pressupost pensant: el
 // pensament passa de tot el que ha arribat de text i arguments. És el cas
@@ -112,8 +120,11 @@ func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bo
 			onToken(s)
 		}
 	}
+	trencades := 0
 	for n := 0; ; n++ {
+		inici := time.Now()
 		text, calls, err := do(dctx, cur, budget)
+		durada := time.Since(inici)
 		if err == nil {
 			acc.WriteString(text)
 			return acc.String(), calls, nil
@@ -131,11 +142,17 @@ func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bo
 			// Tallat just després de crides senceres: són executables.
 			return acc.String(), le.Calls, nil
 		}
-		if n >= MaxContinuacions || ctx.Err() != nil {
+		if trencada != "" {
+			trencades++
+		}
+		// Una crida que ja s'ha tornat a tallar després d'una consigna de
+		// partir-la no millorarà amb un tercer intent igual: cada un són
+		// minuts en un model lent. Es deixa de reintentar i es diu al model.
+		if n >= MaxContinuacions || ctx.Err() != nil || trencades > MaxReintentsCridaTallada {
 			return alSostre(ctx, acc.String(), err, n, budget, trencada, emet)
 		}
 		var prompt string
-		prompt, budget = reintent(le, trencada, budget)
+		prompt, budget = reintent(le, trencada, budget, durada)
 		if le.raonatSobretot() {
 			dctx = menysRaonament(ctx)
 		}
@@ -192,7 +209,7 @@ func cridaTrencada(le *LengthError) string {
 // reintent tria la consigna i el pressupost del torn que segueix un tall:
 // continuar el text tal qual, o, si s'ha perdut una crida (o tot ha estat
 // pensament), tornar-la a demanar per parts amb el doble de pressupost.
-func reintent(le *LengthError, trencada string, budget int) (string, int) {
+func reintent(le *LengthError, trencada string, budget int, durada time.Duration) (string, int) {
 	prompt := promptContinua
 	switch {
 	case trencada != "":
@@ -202,8 +219,13 @@ func reintent(le *LengthError, trencada string, budget int) (string, int) {
 	default:
 		return prompt, budget
 	}
-	if d := dobla(budget); d > budget {
-		budget = d
+	// Doblar el límit només té sentit si l'intent doblat és ràpid: a un
+	// model local de 30 tokens/s, 16384 tokens són vuit minuts i el model
+	// segueix tallant-se (el problema és la crida gegant, no el límit).
+	if durada*2 <= MaxDuradaReintentDoblat {
+		if d := dobla(budget); d > budget {
+			budget = d
+		}
 	}
 	return prompt, budget
 }
