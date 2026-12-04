@@ -148,6 +148,30 @@ func TestHalogenImageFailureGoesNowhereElse(t *testing.T) {
 	}
 }
 
+// Quan no s'arriba al servidor d'imatges, el vent sap qui no respon però no on
+// és: l'adreça (que el vent podria repetir al xat) es queda al registre.
+func TestImageServerDownDoesNotGiveAwayItsAddress(t *testing.T) {
+	for _, model := range []string{"flux2-klein-4b", "gpt-image-1"} {
+		up := newImageUpstream(t, func(w http.ResponseWriter, r *http.Request) {})
+		s := imageRoleServer(t, up.URL, model)
+		up.Close()
+		_, err := s.imageDo(context.Background(), imageArgs{Prompt: "a lighthouse"})
+		if err == nil || !strings.Contains(err.Error(), model) || !strings.Contains(err.Error(), "is not answering") {
+			t.Fatalf("%s down: %v", model, err)
+		}
+		noUpstreamAddress(t, up.URL, err.Error())
+	}
+	// El que el servidor respon ell mateix sí que es diu.
+	up := newImageUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":{"message":"size 640x640 is not supported"}}`))
+	})
+	s := imageRoleServer(t, up.URL, "gpt-image-1")
+	if _, err := s.imageDo(context.Background(), imageArgs{Prompt: "a lighthouse"}); err == nil || !strings.Contains(err.Error(), "HTTP 400") || !strings.Contains(err.Error(), "640x640 is not supported") {
+		t.Fatalf("an answered error: %v", err)
+	}
+}
+
 // sameJSON: els dos objectes tenen exactament les mateixes claus i valors.
 func sameJSON(got, want map[string]any) bool {
 	if len(got) != len(want) {

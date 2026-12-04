@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -143,13 +145,13 @@ func (s *Server) generateImage(ctx context.Context, prompt, shape string) ([]byt
 		raw, err := openAIImage(ctx, p, role.Model, prompt, shape)
 		if err != nil && halogenImageModel(role.Model) {
 			// El model d'imatges de Halogen no parla pel xat: l'error és el seu.
-			return nil, "", "", fmt.Errorf("image model %s (Halogen) failed: %v; tell the user the picture could not be drawn on this server", role.Model, err)
+			return nil, "", "", fmt.Errorf("image model %s (Halogen) failed: %s; tell the user the picture could not be drawn on this server", role.Model, imageFailure(role, err))
 		}
 		if err != nil {
 			// Molts proveïdors (OpenRouter, Gemini) fan imatges pel xat.
 			raw2, err2 := chatImage(ctx, p, role.Model, prompt)
 			if err2 != nil {
-				return nil, "", "", fmt.Errorf("image model %s failed: %v", role.Model, err)
+				return nil, "", "", fmt.Errorf("image model %s failed: %s", role.Model, imageFailure(role, err))
 			}
 			raw = raw2
 		}
@@ -160,6 +162,20 @@ func (s *Server) generateImage(ctx context.Context, prompt, shape string) ([]byt
 		return nil, "", "", err
 	}
 	return raw, imageExt(raw), "pollinations.ai", nil
+}
+
+// imageFailure: què se li diu al vent (que ho pot repetir al xat) quan el
+// servidor d'imatges de roles.image falla. El que el servidor respon (HTTP 4xx
+// o 5xx, una resposta sense imatge) es diu tal com és. Un error de xarxa, en
+// canvi, porta l'adreça del servidor: va al registre, i al vent només se li
+// diu que no respon.
+func imageFailure(role config.Role, err error) string {
+	var network net.Error
+	if !errors.As(err, &network) {
+		return err.Error()
+	}
+	log.Printf("image: %s (%s) is not answering: %s", role.Model, role.Provider, redactError(err))
+	return "the image server is not answering (the detail is in the server log)"
 }
 
 func shapeSize(shape string) (w, h int) {
