@@ -112,6 +112,17 @@ Regles de disseny:
 - Cada crida de l'equip és una decisió que la persona pren i justifica, no una aprovació.
 - La funció surt amb la seva pròpia mesura, perquè no hi ha cap estudi a llarg termini d'un agent de codi orientat a l'ownership.
 
+### Què hi ha fet (desembre del 2026)
+
+El nivell és `team.ownership.level` (`off`, `light` per defecte, `full`).
+
+- **Decisions abans del codi (1).** Eina `decide` {question, context, options [{label, tradeoff}] (2-4), recommended, files}. Va pel mateix camí que `question`, així el TUI, la web, el headless i Telegram la reben sense canvis. La persona tria i dona la raó en una línia («2: perquè…»); si no n'hi ha, se li demana un cop i, si tampoc, queda «no donada». Es desa a `.gregal/decisions/NNNN-slug.md`. Sense ningú (headless, Telegram, autònom, temps esgotat, Esc) no bloqueja: obre una crida `decision`, segueix la recomanada i l'ADR queda «provisional: pendent de <id>»; quan la crida es respon, el mapa de teoria (o `/mapa`) actualitza l'ADR. La regla del system prompt hi és sempre que el nivell no sigui `off` (excepte en xat i consulta).
+- **Explicació ancorada al diff (2).** `internal/ownership.ExplainDiff`: un «per què» i un concepte per tros significatiu (com a molt 20). Web: `POST /api/v2/ownership/explain`; TUI: `/perque [ref]`.
+- **Preguntes de defensa espaiades (6).** 3-5 preguntes (per què, què es trenca si, què traurà) a partir del diff i dels ADR, a `.gregal/ownership/questions.json`, amb capses de Leitner (1, 3, 7, 16 i 35 dies). El model corregeix contra el fitxer o l'ADR citat. Web: `GET/POST /api/v2/ownership/questions`, `POST /api/v2/ownership/answer`. Encara no es pregunten soles amb el nivell `full`: de moment només per l'API.
+- **Mapa de teoria (8).** Per directori de primer nivell: les decisions que el toquen, quina part de les línies (git blame, 25 fitxers per mòdul com a molt) és de la persona i quina de l'agent (commits amb `Co-Authored-By` de Claude o Gregal) i l'últim encert en una pregunta de defensa. Web: `GET /api/v2/ownership/map`; TUI: `/mapa`.
+
+Pendent: predir abans de veure (3), increments petits (4), pas a pas (5), peces reservades (7), preguntar soles al nivell `full`, la cara a la web i a l'app, i la mesura.
+
 ## Ordre
 
 1. Acabar els pendents de la colla actual.
