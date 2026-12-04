@@ -2511,7 +2511,7 @@ func (m Model) sysPrompt() string {
 // (base) i la que depèn dels fitxers del projecte (AGENTS.md, memòria,
 // skills).
 func (m Model) sysPromptParts() (base, ctxProj string) {
-	return agent.PromptForModel(m.cfg.SystemPrompt(), m.mode, m.cfg.CompactCode()), agent.ContextProjecte(m.cwd)
+	return agent.AmbOwnership(agent.PromptForModel(m.cfg.SystemPrompt(), m.mode, m.cfg.CompactCode()), m.cfg, m.mode), agent.ContextProjecte(m.cwd)
 }
 
 // answerPending resol una confirmació [s/n].

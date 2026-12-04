@@ -356,7 +356,7 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				switch {
 				case local:
 					plans[i] = CallPlan{}
-				case c.Function.Name == "question" || c.Function.Name == "preview":
+				case c.Function.Name == "question" || c.Function.Name == "decide" || c.Function.Name == "preview":
 					plans[i] = CallPlan{Fixed: "TOOL NOT AVAILABLE (read-only subagent): this tool changes the parent's state", Reason: "eina d'estat global desactivada per a subagents"}
 				case !subagentAllowed(def, c.Function.Name):
 					plans[i] = CallPlan{Fixed: "TOOL NOT AVAILABLE: not in this subagent's tools", Reason: "not in this subagent's tools: " + c.Function.Name}
