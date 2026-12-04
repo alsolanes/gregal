@@ -50,8 +50,8 @@ func TestDelegateSenseRecursio(t *testing.T) {
 			t.Fatal("Specs() no pot incloure delegate (recursió)")
 		}
 	}
-	if len(Specs()) != 40 {
-		t.Fatalf("natives=%d, han de ser 40", len(Specs()))
+	if len(Specs()) != 41 {
+		t.Fatalf("natives=%d, han de ser 41", len(Specs()))
 	}
 	trobat := false
 	for _, s := range SpecsAll() {
