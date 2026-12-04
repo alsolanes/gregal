@@ -32,7 +32,7 @@ test('the speed readout only shows while a turn is running', () => {
 
 test('the go-to-end button follows the content, not only the scroll', () => {
   const button = { hidden: true };
-  const main = { scrollHeight: 3000, scrollTop: 0, clientHeight: 700, addEventListener() {} };
+  const main = { scrollHeight: 3000, scrollTop: 0, clientHeight: 700, style: {}, addEventListener() {} };
   let onContent = null;
   const frames = [];
   // The page waits for the next animation frame before it looks again.
@@ -62,7 +62,7 @@ test('the go-to-end button lands at the end and stays there while the answer gro
   const button = { hidden: false };
   const on = {};
   const main = {
-    scrollHeight: 3000, clientHeight: 700, children: [], _top: 0,
+    scrollHeight: 3000, clientHeight: 700, children: [], style: {}, _top: 0,
     get scrollTop() { return this._top; },
     // A real element clamps scrollTop to the content it has.
     set scrollTop(v) { this._top = Math.max(0, Math.min(v, this.scrollHeight - this.clientHeight)); },
@@ -127,4 +127,69 @@ test('the go-to-end button lands at the end and stays there while the answer gro
   main.scrollHeight = 5600;
   contentChanged();
   assert.equal(main.scrollTop, 4900);
+});
+
+test('scrolling up by any means lets go of the end; a shrinking conversation and its buttons do not', () => {
+  const button = { hidden: false };
+  const on = {};
+  const main = {
+    scrollHeight: 3000, clientHeight: 700, clientWidth: 900, children: [], style: {}, _top: 0,
+    get scrollTop() { return this._top; },
+    set scrollTop(v) { this._top = Math.max(0, Math.min(v, this.scrollHeight - this.clientHeight)); },
+    addEventListener(type, fn) { on[type] = fn; },
+  };
+  let onContent = null, now = 1000;
+  const frames = [];
+  const contentChanged = () => { onContent(); frames.splice(0).forEach(fn => fn()); };
+  const sandbox = {
+    main, hero: { hidden: true }, $: id => ({ toBottom: button })[id], linkFileRefs() {},
+    Date: { now: () => now },
+    requestAnimationFrame(fn) { frames.push(fn); return frames.length; },
+    MutationObserver: class { constructor(fn) { onContent = fn; } observe() {} },
+  };
+  vm.runInNewContext(slice('function nearBottom()', '// Icones dels missatges') + '\n' +
+    slice('function paintScrollDown()', "main.addEventListener('scroll'") + '\n' +
+    slice('let frefFrame = 0;', "main.addEventListener('click'"), sandbox);
+  sandbox.vesAlFinal();
+  assert.equal(main.scrollTop, 2300);
+  assert.equal(main.style.overflowAnchor, 'none', 'while following, the browser must not shift scrollTop on its own');
+  // A smooth scroll that was still running takes one more step up after the jump: back to the end.
+  main.scrollTop = 2210;
+  on.scroll();
+  assert.equal(main.scrollTop, 2300, 'a late step of an earlier scroll is not the reader leaving');
+  now += 1000;
+  // PageUp with the focus elsewhere, Ctrl+F, an overlay scrollbar: only the scroll position says so.
+  main.scrollTop = 1700;
+  on.scroll();
+  main.scrollHeight = 3400;
+  contentChanged();
+  assert.equal(main.scrollTop, 1700, 'a view that moved up is not pulled back to the end');
+  assert.equal(button.hidden, false);
+  assert.equal(main.style.overflowAnchor, '', 'a reader further up keeps scroll anchoring');
+  // The prompt navigator says so before its smooth scroll starts.
+  sandbox.vesAlFinal();
+  on['gregal:puja']();
+  main.scrollHeight = 3600;
+  contentChanged();
+  assert.equal(main.scrollTop, 2700);
+  // A block folds while following: the browser clamps scrollTop, more text arrives, then the scroll event.
+  sandbox.vesAlFinal();
+  assert.equal(main.scrollTop, 2900);
+  now += 1000;
+  main.scrollHeight = 3000;
+  main.scrollTop = main.scrollTop;
+  main.scrollHeight = 3100;
+  on.scroll();
+  contentChanged();
+  assert.equal(main.scrollTop, 2400, 'a clamp is not a reader scrolling up');
+  // Allow/Deny and the answer options keep following; opening a block lets go.
+  const target = hit => ({ closest: () => hit });
+  on.pointerdown({ target: target(null), offsetX: 10 });
+  main.scrollHeight = 3300;
+  contentChanged();
+  assert.equal(main.scrollTop, 2600);
+  on.pointerdown({ target: target({}), offsetX: 10 });
+  main.scrollHeight = 3500;
+  contentChanged();
+  assert.equal(main.scrollTop, 2600);
 });

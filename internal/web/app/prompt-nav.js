@@ -233,6 +233,10 @@
       const el = prompts[i];
       if (!el) return;
       const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 16;
+      // Si puja, s'avisa abans: qui segueix el final (index.html, seguintFinal)
+      // l'ha de deixar anar ara. Si no, amb la resposta escrivint-se la vista
+      // torna a baix abans que el scroll suau hagi fet el primer pas.
+      if (top < scroller.scrollTop) scroller.dispatchEvent(new CustomEvent('gregal:puja'));
       scroller.scrollTo({ top: Math.max(0, top), behavior: root.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       el.classList.remove('pnav-flash'); void el.offsetWidth; el.classList.add('pnav-flash');
       setTimeout(() => el.classList.remove('pnav-flash'), 1300);

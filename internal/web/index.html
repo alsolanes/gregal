@@ -2607,24 +2607,57 @@ function nearBottom() { return main.scrollHeight - main.scrollTop - main.clientH
 // una imatge que acaba de carregar, un bloc que es pinta tard. Abans el botó
 // feia un scroll suau fins a l'alçada que hi havia en clicar: la resposta
 // continuava creixent i es quedava a mig camí, i el pintat en viu tallava
-// l'animació a mitges (el salt). Només et deixa anar un gest teu cap amunt
-// (roda, dit, tecles, la barra) o obrir alguna cosa de la conversa, mai un
+// l'animació a mitges (el salt). Només et deixa anar que la vista pugi (un
+// gest teu, o el scroll mateix) o obrir alguna cosa de la conversa, mai un
 // canvi del contingut.
 let seguintFinal = true;
+// On era la vista i fins on arribava el scroll l'últim cop que es va mirar
+// (a cada scroll i cada cop que es fixa el final).
+let finalTop = 0, finalMax = 0;
 function alFinal() { return main.scrollHeight - main.scrollTop - main.clientHeight < 2; }
-function fixaFinal() { if (seguintFinal) main.scrollTop = main.scrollHeight; }
-function vesAlFinal() { seguintFinal = true; main.scrollTop = main.scrollHeight; paintScrollDown(); }
+function anotaFinal() {
+  finalTop = main.scrollTop; finalMax = main.scrollHeight - main.clientHeight;
+  // Seguint el final, l'ancoratge de scroll del navegador sobra i enganya:
+  // quan s'encongeix alguna cosa més amunt (la línia d'estat d'un grup de
+  // feina) baixa scrollTop per no moure el text, i semblava que pugessis tu.
+  // Quan llegeixes més amunt torna a fer falta, i es deixa com és.
+  main.style.overflowAnchor = seguintFinal ? 'none' : '';
+}
+function fixaFinal() { if (seguintFinal) main.scrollTop = main.scrollHeight; anotaFinal(); }
+// Anar al final a posta (el botó, enviar un missatge). Si hi havia un scroll
+// suau en marxa (el navegador de prompts, una tecla), després del salt encara
+// n'arriba algun pas cap amunt: durant un moment no compta com a gest teu i
+// es torna a fixar.
+let finalFins = 0;
+function segueixFinal() { seguintFinal = true; finalFins = Date.now() + 200; }
+function vesAlFinal() { segueixFinal(); fixaFinal(); paintScrollDown(); }
 function deixaFinal() { seguintFinal = false; }
-main.addEventListener('scroll', () => { if (alFinal()) seguintFinal = true; }, { passive: true });
+// Si la vista ha pujat i ja no és al final, s'ha deixat de seguir, sigui quin
+// sigui el gest: PageUp amb el focus fora de #main, la barra superposada del
+// Mac, Ctrl+F o arrossegar una selecció no passen per cap dels gestos de
+// sota. Fixar el final només fa créixer scrollTop. Sense ancoratge, l'únic
+// que el fa baixar sense tu és que el contingut s'encongeixi (una eina que es
+// plega, una conversa més curta) i el navegador retalli la vista: llavors
+// queda al final, o el scroll arriba menys lluny que a l'última anotació, i
+// no compta.
+main.addEventListener('scroll', () => {
+  if (alFinal()) seguintFinal = true;
+  else if (seguintFinal && Date.now() < finalFins) { fixaFinal(); return; }
+  else if (main.scrollTop < finalTop - 1 && main.scrollHeight - main.clientHeight >= finalMax) deixaFinal();
+  anotaFinal();
+}, { passive: true });
 main.addEventListener('wheel', e => { if (e.deltaY < 0) deixaFinal(); }, { passive: true });
 let ditFinalY = 0;
 main.addEventListener('touchstart', e => { ditFinalY = e.touches[0] ? e.touches[0].clientY : 0; }, { passive: true });
 main.addEventListener('touchmove', e => { if (e.touches[0] && e.touches[0].clientY > ditFinalY + 4) deixaFinal(); }, { passive: true });
 main.addEventListener('keydown', e => { if (/^(ArrowUp|PageUp|Home)$/.test(e.key) || (e.key === ' ' && e.shiftKey)) deixaFinal(); });
+main.addEventListener('gregal:puja', deixaFinal); // el navegador de prompts (app/prompt-nav.js), abans del seu scroll suau
 main.addEventListener('pointerdown', e => {
   // La barra de scroll (el clic cau a #main, més enllà de l'amplada útil) o
-  // obrir una eina, un enllaç o un botó: el que s'obre s'ha de quedar on és.
-  if ((e.target === main && e.offsetX >= main.clientWidth) || (e.target.closest && e.target.closest('summary, button, a'))) deixaFinal();
+  // desplegar un bloc (una eina, «Mostra'n més», els detalls d'una targeta):
+  // el que s'obre s'ha de quedar on és. Els altres botons no: després de
+  // «Permet» o de triar una resposta, la sortida que arriba s'ha de seguir.
+  if ((e.target === main && e.offsetX >= main.clientWidth) || (e.target.closest && e.target.closest('summary, [aria-expanded]'))) deixaFinal();
 });
 const finalRO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fixaFinal()) : null;
 if (finalRO) finalRO.observe(main); // la finestra o el compositor canvien d'alçada
@@ -2661,8 +2694,9 @@ function inspectorObert() {
 function add(cls, who, html) {
   // El missatge que acabes d'enviar sempre es veu, encara que miressis més amunt
   // (com a Claude i ChatGPT): abans calia «Ves al final» per veure el torn nou.
-  const stick = cls === 'u' || !main.classList.contains('on') || nearBottom();
-  if (cls === 'u' || !main.classList.contains('on')) seguintFinal = true;
+  // La resta només baixa si seguies el final: mirar si hi eres a prop desfeia
+  // un sol pas de roda cap amunt a la targeta següent.
+  if (cls === 'u' || !main.classList.contains('on')) segueixFinal();
   showMain(true);
   const d = document.createElement('div'); d.className = 'msg ' + cls;
   // Accions al passar-hi per sobre, com a ChatGPT i Claude: copiar sempre,
@@ -2678,7 +2712,7 @@ function add(cls, who, html) {
   else d.innerHTML = '<div class="body">' + html + '</div>';
   (cls === 't' && workGroupBody() || main).appendChild(d);
   if (cls === 'u') plegaLlarg(d);
-  if (stick) requestAnimationFrame(() => { main.scrollTop = main.scrollHeight; });
+  requestAnimationFrame(fixaFinal);
   return d;
 }
 // Un missatge teu molt llarg (un pla aprovat, un log enganxat) es plega com a
@@ -3483,6 +3517,7 @@ function restoreSessionView(id) {
   // una altra pestanya; si no, al lloc on llegies.
   seguintFinal = !saved || saved.alFinal !== false;
   main.scrollTop = seguintFinal ? main.scrollHeight : (saved.scrollTop || 0);
+  finalTop = main.scrollTop; // l'anotació era de l'altra conversa
   agentMode = state.mode === 'code' || state.mode === 'autonomous' || state.mode === 'debug';
   goalMode = state.mode === 'goal';
   pintaTodo();
@@ -3927,7 +3962,7 @@ async function novaConversa() {
   // Des de Backlog, Docs o qualsevol altra vista, «Nova conversa» porta al xat:
   // a la barra ja no hi ha l'entrada «Xat» (app/shell-layout.js).
   if (currentView !== 'agent' && productAllows('agent')) setView('agent');
-  main.innerHTML = ''; seguintFinal = true; main.classList.remove('on'); hero.hidden = currentView !== 'agent'; hero.style.display = 'flex'; input.value = '';
+  main.innerHTML = ''; seguintFinal = true; finalTop = 0; main.classList.remove('on'); hero.hidden = currentView !== 'agent'; hero.style.display = 'flex'; input.value = '';
   $('toBottom').hidden = true; // sense conversa no hi ha final on anar (tapava la salutació)
   input.dispatchEvent(new Event('input'));
   $('activity').innerHTML = '<div class="activity-empty" data-i18n="inspector.activityHint">' + escapeHTML(gregalT('inspector.activityHint')) + '</div>';
@@ -4217,7 +4252,7 @@ async function doChat() {
   // .answering / .failed: l'estat del torn per al navegador de prompts.
   const box=add('a answering','', '<span class="spin">' + escapeHTML(gregalT('ui.analyzing')) + '</span>'); let acc='', paintTimer=null, lastPaintAt=0;
   activityItem('xat',gregalT('act.consulta'),text.slice(0,70),'warn');
-  const paint=()=>{ if(paintTimer)return; paintTimer=setTimeout(()=>{paintTimer=null;mdLive(box.querySelector('.body'),acc);lastPaintAt=Date.now();if(nearBottom())main.scrollTop=main.scrollHeight;},Math.max(0,120-(Date.now()-lastPaintAt))); };
+  const paint=()=>{ if(paintTimer)return; paintTimer=setTimeout(()=>{paintTimer=null;mdLive(box.querySelector('.body'),acc);lastPaintAt=Date.now();fixaFinal();},Math.max(0,120-(Date.now()-lastPaintAt))); };
   try {
     await stream('/api/chat',{message:text},(ev,d)=>{
       if(ev==='token'){acc+=d.text;paint();}
