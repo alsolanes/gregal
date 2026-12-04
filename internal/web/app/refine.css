@@ -1701,3 +1701,42 @@ html body:not(.shell-winds) #composer #planFirst > span, html body:not(.shell-wi
 #attachMenu .am-val { margin-left:auto; padding-left:10px; flex:none; color:var(--muted); font-size:var(--t1); white-space:nowrap; }
 #attachMenu .am-how [aria-checked="true"] .am-val { color:var(--accent-hi); font-weight:600; }
 
+/* ---------- Barra neta (Codi, 2026-12-04; app/shell-layout.js) ----------
+   A dalt «Nova conversa» i la cerca; al mig una sola llista (fixades,
+   projectes i «Altres»); «Espais» plegable just damunt del peu, sempre a mà
+   encara que la llista sigui llarga; al peu només el perfil, amb el seu menú. */
+html body.barra-neta #side #navRail .rail-main > .nav-item[data-view="agent"] { display:none; }
+html body.barra-neta #side .side-quick { display:flex; flex-direction:column; gap:6px; }
+html body.barra-neta #side .side-quick .conv-search { padding:0; }
+html body.barra-neta #side .side-quick .conv-search::before { left:12px; }
+html body.barra-neta #side .side-quick .conv-search[hidden] { display:block; }
+html body.barra-neta #side #conversationNav > .sidebar-section-head { padding-top:8px; }
+html body.barra-neta #side #pinnedConvs { padding:0 10px; }
+html body.barra-neta #side #pinnedConvs:empty { display:none; }
+html body.barra-neta #side #pinnedConvs .conv-grup { padding:4px 12px 4px; }
+html body.barra-neta #side #pinnedConvs + #projectList { margin-top:6px; }
+html body.barra-neta #side #conversationNav.sense-altres :is(.conv-head, #convs) { display:none; }
+html body.barra-neta #side:has(#convSearch:not(:placeholder-shown)) .sidebar-section-head:has(+ #pinnedConvs:empty + #projectList > .conv-empty) { display:none; }
+html body.barra-neta #side .side-spaces { flex-shrink:0; max-height:46vh; overflow:auto; padding:4px 0; border-top:1px solid var(--line); background:var(--sidebar); }
+html body.barra-neta #side .side-spaces > summary { display:flex; align-items:center; gap:10px; min-height:32px; margin:0 10px; padding:0 10px;
+  border-radius:8px; color:var(--muted); font-size:var(--t2); font-weight:550; list-style:none; cursor:pointer; user-select:none; }
+html body.barra-neta #side .side-spaces > summary::-webkit-details-marker { display:none; }
+html body.barra-neta #side .side-spaces > summary:hover { background:var(--surface); color:var(--ink); }
+html body.barra-neta #side .side-spaces > summary::after { content:''; width:14px; height:14px; margin-left:auto; background:currentColor; opacity:.7;
+  -webkit-mask:var(--ico-chev) center/14px no-repeat; mask:var(--ico-chev) center/14px no-repeat; transform:rotate(-90deg); transition:transform .15s var(--ease-out); }
+html body.barra-neta #side .side-spaces[open] > summary::after { transform:none; }
+html body.barra-neta #side .side-spaces-ico { width:18px; height:18px; flex:none; background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='6.5' height='6.5' rx='1.5'/%3E%3Crect x='13.5' y='4' width='6.5' height='6.5' rx='1.5'/%3E%3Crect x='4' y='13.5' width='6.5' height='6.5' rx='1.5'/%3E%3Crect x='13.5' y='13.5' width='6.5' height='6.5' rx='1.5'/%3E%3C/svg%3E") center/18px no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='6.5' height='6.5' rx='1.5'/%3E%3Crect x='13.5' y='4' width='6.5' height='6.5' rx='1.5'/%3E%3Crect x='4' y='13.5' width='6.5' height='6.5' rx='1.5'/%3E%3Crect x='13.5' y='13.5' width='6.5' height='6.5' rx='1.5'/%3E%3C/svg%3E") center/18px no-repeat; }
+/* Plegat però amb una vista seva oberta: el resum ho diu. */
+html body.barra-neta #side .side-spaces:not([open]):has(.nav-item.active:not([data-view="agent"])) > summary { color:var(--ink); background:var(--accent-soft); }
+html body.barra-neta #side .side-spaces #navRail { padding:2px 10px 2px; }
+html body.barra-neta #side .side-foot { position:relative; }
+html body.barra-neta #side .side-me-menu { position:absolute; left:10px; right:10px; bottom:calc(100% + 6px); z-index:30; display:flex; flex-direction:column; gap:1px;
+  padding:5px; border:1px solid var(--line-hi); border-radius:10px; background:var(--panel); box-shadow:0 10px 30px rgba(0,0,0,.28); }
+html body.barra-neta #side .side-me-menu[hidden] { display:none; }
+html body.barra-neta #side .side-me-item { display:flex; align-items:center; gap:10px; width:100%; min-height:34px; margin:0; padding:0 10px; border:0;
+  border-radius:7px; background:transparent; color:var(--ink); font:inherit; font-size:var(--t2); text-align:left; cursor:pointer; }
+html body.barra-neta #side .side-me-item:hover, html body.barra-neta #side .side-me-item:focus-visible { background:var(--surface); }
+html body.barra-neta #side .side-me-item .ui-icon { width:17px; height:17px; flex:none; color:var(--muted); }
+html body.barra-neta #side .side-me[aria-expanded="true"] { --ring:var(--surface); background:var(--surface); }

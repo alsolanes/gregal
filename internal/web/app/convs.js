@@ -101,8 +101,9 @@ function xipProjecte(c, place) {
 //
 // Torna { projects: Map<clau, {path, nodes}>, pinned, general, missing },
 // on cada node és {c, children}. Els projectes surten en ordre de la seva
-// conversa més recent.
-export function sidebarTree(items, { filter = '' } = {}) {
+// conversa més recent. Amb pinnedFirst (la barra neta de Codi) les fixades
+// van totes a dalt, també les d'un projecte.
+export function sidebarTree(items, { filter = '', pinnedFirst = false } = {}) {
   const list = (Array.isArray(items) ? items : []).filter(c => c && typeof c === 'object' && c.name);
   const shown = filter ? list.filter(c => matchesConversation(c, filter)) : list;
   const missing = shown.filter(c => c.missing);
@@ -128,7 +129,8 @@ export function sidebarTree(items, { filter = '' } = {}) {
   const projects = new Map(), pinned = [], general = [];
   for (const node of roots) {
     const dir = projectOf(node.c);
-    if (dir) {
+    if (pinnedFirst && node.c.pinned) pinned.push(node);
+    else if (dir) {
       const key = normPath(dir);
       if (!projects.has(key)) projects.set(key, { path: dir, nodes: [] });
       projects.get(key).nodes.push(node);
@@ -374,7 +376,9 @@ export const convs = {
     // Cada conversa en un sol lloc: projectes a dalt (amb les subsessions
     // niuades a sota de la mare), la resta a la llista general per dates, i
     // les de carpetes que ja no existeixen apartades amb l'opció d'esborrar-les.
-    const tree = sidebarTree(this.items, { filter: q });
+    // A la barra neta (Codi) les fixades van a dalt de tot, abans dels projectes.
+    const pinBox = $('pinnedConvs');
+    const tree = sidebarTree(this.items, { filter: q, pinnedFirst: !!pinBox });
     const msgsWord = gregalT('conv.messages') || 'messages';
     const delTitle = gregalT('conv.delete.title') || 'Delete this conversation';
     const delAria = gregalT('conv.delete.aria') || 'Delete';
@@ -460,7 +464,12 @@ export const convs = {
     };
     this.drawProjects(tree.projects, node, tree.missing);
     let html = '';
-    if (tree.pinned.length) html += '<div class="conv-grup">' + esc(gregalT('conv.pinned') || 'Pinned') + '</div>' + tree.pinned.map(n => node(n, '')).join('');
+    const pinnedHtml = tree.pinned.length ? '<div class="conv-grup">' + esc(gregalT('conv.pinned') || 'Pinned') + '</div>' + tree.pinned.map(n => node(n, '')).join('') : '';
+    if (pinBox) pinBox.innerHTML = pinnedHtml; else html += pinnedHtml;
+    // «Altres» sense res no diu res: s'amaga, també quan la cerca troba coses en
+    // un altre lloc. Si no en troba enlloc, s'hi queda el «Cap conversa» i l'esborrar.
+    const elsewhere = tree.pinned.length > 0 || [...tree.projects.values()].some(p => p.nodes.length);
+    $('conversationNav')?.classList.toggle('sense-altres', !!pinBox && !tree.general.length && this.items.length > 0 && (!q || elsewhere));
     if (tree.general.length) {
       const grups = new Map();
       tree.general.forEach(n => { const g = grup(n.c.at); if (!grups.has(g.nom)) grups.set(g.nom, []); grups.get(g.nom).push(n); });
@@ -484,7 +493,7 @@ export const convs = {
         this.draw();
       };
     });
-    [...box.querySelectorAll('.conv'), ...($('projectList')?.querySelectorAll('.conv') || [])].forEach(el => {
+    [...box.querySelectorAll('.conv'), ...($('projectList')?.querySelectorAll('.conv') || []), ...(pinBox?.querySelectorAll('.conv') || [])].forEach(el => {
       el.onclick = e => {
         if (e.target.closest('.conv-twist')) { e.stopPropagation(); this.toggleGroup(el.dataset.name); return; }
         if (e.target.classList.contains('conv-x')) { this.esborra(el.dataset.name); return; }

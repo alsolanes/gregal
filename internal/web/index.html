@@ -1685,9 +1685,10 @@ body.sense-inspector #inspector { display:none; }
   <div class="side-quick"><button id="newchat" class="side-quick-btn primary"><span>＋</span> <span data-i18n="nav.new">New conversation</span></button></div>
   <div class="side-scroll">
     <div id="conversationNav"><button class="shell-project" id="shellProject"><span aria-hidden="true">▰</span><span id="sideProject" data-i18n="nav.project">Current project</span><span aria-hidden="true">⌄</span></button>
-<div class="sidebar-section-head"><span data-i18n="shell.projects">Projects</span><button id="newproject" class="icon-btn" data-i18n-title="ui.newProjectHelp" data-i18n-aria="ui.newProjectHelp" aria-label="Open a project folder"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></button></div>
+<div class="sidebar-section-head"><span data-i18n="nav.convs">Conversations</span><button id="newproject" class="icon-btn" data-i18n-title="ui.newProjectHelp" data-i18n-aria="ui.newProjectHelp" aria-label="Open a project folder"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></button></div>
+<div id="pinnedConvs"></div>
 <div id="projectList"></div>
-<div class="conv-head"><span data-i18n="nav.convs">Conversations</span><button id="convToggle" data-i18n-title="ui.toggleConversations" title="Toggle conversations" aria-expanded="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></div>
+<div class="conv-head"><span data-i18n="nav.others">Other</span><button id="convToggle" data-i18n-title="ui.toggleConversations" title="Toggle conversations" aria-expanded="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></div>
   <div class="conv-search"><input id="convSearch" data-i18n-ph="nav.search" placeholder="Search…" data-i18n-aria="ui.searchConversations" aria-label="Search conversations" autocomplete="off"></div>
   <div id="convs"></div>
 </div><div id="windContextNav" hidden></div>
@@ -3921,6 +3922,9 @@ async function novaConversa() {
     return;
   }
   await api('/api/new', {method:'POST', body:'{}'});
+  // Des de Backlog, Docs o qualsevol altra vista, «Nova conversa» porta al xat:
+  // a la barra ja no hi ha l'entrada «Xat» (app/shell-layout.js).
+  if (currentView !== 'agent' && productAllows('agent')) setView('agent');
   main.innerHTML = ''; seguintFinal = true; main.classList.remove('on'); hero.hidden = currentView !== 'agent'; hero.style.display = 'flex'; input.value = '';
   $('toBottom').hidden = true; // sense conversa no hi ha final on anar (tapava la salutació)
   input.dispatchEvent(new Event('input'));

@@ -192,3 +192,21 @@ test('una fila plegada avisa amb un punt si hi ha feina a dins, sense «Treballa
   assert.doesNotMatch(boxes.projectList.innerHTML, /conv-inner-dot/);
   assert.match(boxes.projectList.innerHTML, /data-name="pagament"[^>]*>[^]*?conv-live-state busy/);
 });
+
+// Barra neta de Codi: hi ha #pinnedConvs i les fixades hi van totes, també les
+// d'un projecte (amb la xapa del projecte), abans dels projectes.
+test('amb #pinnedConvs les fixades van a dalt, també les d’un projecte', async () => {
+  const { sidebarTree, convs, boxes } = await load();
+  const items = ITEMS.map(c => (c.name === 'serp' ? { ...c, pinned: true } : c));
+  const t = sidebarTree(items, { pinnedFirst: true });
+  assert.deepEqual(names(t.pinned), ['serp', 'notes']);
+  assert.equal(t.projects.has('c:/jocs'), false);
+  boxes.pinnedConvs = { innerHTML: '', querySelectorAll() { return []; } };
+  convs.items = items.map(c => ({ msgs: 2, ...c }));
+  convs.projects = [];
+  convs.draw();
+  assert.deepEqual(rowsIn(boxes.pinnedConvs.innerHTML), ['serp', 'notes']);
+  assert.match(boxes.pinnedConvs.innerHTML, /data-name="serp"[^]*?class="conv-p"[^>]*>jocs</);
+  assert.deepEqual(rowsIn(boxes.convs.innerHTML), ['canelons', 'antiga']);
+  assert.doesNotMatch(boxes.projectList.innerHTML, /data-name="serp"/);
+});

@@ -1331,7 +1331,8 @@ export function boot() {
   if (convToggle) convToggle.onclick = () => {
     const search = $('convSearch'), list = $('convs');
     const hidden = list && !list.hidden;
-    if (search) search.hidden = hidden;
+    // A la barra neta la cerca és a dalt i busca a tota la llista: no es plega amb «Altres».
+    if (search && !search.closest('.side-quick')) search.hidden = hidden;
     if (list) list.hidden = hidden;
     convToggle.setAttribute('aria-expanded', hidden ? 'false' : 'true');
   };
