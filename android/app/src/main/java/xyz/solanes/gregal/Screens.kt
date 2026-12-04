@@ -838,7 +838,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
                 if (follow.behind) {
                     Surface(
-                        onClick = { flipScope.launch { listState.scrollToLatest() } },
+                        onClick = { flipScope.launch { follow.toEnd() } },
                         shape = CircleShape, color = SuperficieOpaca, shadowElevation = 4.dp,
                         border = BorderStroke(1.dp, Line),
                         modifier = Modifier.align(Alignment.BottomCenter).padding(inner).padding(10.dp).size(44.dp),

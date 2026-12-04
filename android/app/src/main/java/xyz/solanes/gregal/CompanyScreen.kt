@@ -1427,7 +1427,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         if (present) Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp).size(WindPresenceSize.dp)
             .onGloballyPositioned { perch.corner = it.positionInRoot() }.testTag("wind-presence-corner"))
         if (follow.behind) LatestPill(lang) {
-            scope.launch { listState.scrollToLatest() }
+            scope.launch { follow.toEnd() }
         }
         }
         // Aprovacions i preguntes del vent: el torn espera aquí la teva resposta.
@@ -1734,7 +1734,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             chatReserve(follow)
         }
         if (follow.behind) LatestPill(lang) {
-            scope.launch { listState.scrollToLatest() }
+            scope.launch { follow.toEnd() }
         }
         }
         // Aprovacions i preguntes dels vents del grup: el torn espera aquí la teva resposta.
@@ -2531,11 +2531,23 @@ internal class ChatFollowState(private val list: LazyListState) {
     internal var dragged = false
     /** El fil passa de la pantalla: surt el botó per anar al final. */
     val behind: Boolean get() = list.canScrollForward
+    /**
+     * Has tocat «Ves al final»: la llista s'hi queda mentre la resposta creix, fins que el dit la
+     * torna a moure. Abans s'hi anava un sol cop i el text en viu, una imatge o una eina que
+     * s'obria la tornaven a deixar a mig camí (o el missatge fixat la feia saltar amunt).
+     */
+    internal var stick = false
     fun send() { armed = true }
+    suspend fun toEnd() { stick = true; dragged = true; list.scrollToLatest() }
     private var room = 0
     private var atBottom = false
 
     internal suspend fun keepPinned(info: androidx.compose.foundation.lazy.LazyListLayoutInfo) {
+        keepPinnedMessage(info)
+        if (stick && list.canScrollForward && !list.isScrollInProgress) list.scrollToLatest()
+    }
+
+    private suspend fun keepPinnedMessage(info: androidx.compose.foundation.lazy.LazyListLayoutInfo) {
         val was = room.also { room = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding }
         val bottom = atBottom.also { atBottom = !list.canScrollForward }
         val pin = info.visibleItemsInfo.firstOrNull { it.key == pinned }
@@ -2559,12 +2571,12 @@ internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): 
     val follow = remember(list, key) { ChatFollowState(list) }
     LaunchedEffect(list, follow) {
         list.interactionSource.interactions.collect {
-            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) follow.dragged = true
+            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { follow.dragged = true; follow.stick = false }
         }
     }
     LaunchedEffect(follow, lastSent) {
         if (!follow.armed || lastSent == null) return@LaunchedEffect
-        follow.armed = false; follow.dragged = false
+        follow.armed = false; follow.dragged = false; follow.stick = false
         // Al final, on és el que acabes d'enviar, encara que haguessis pujat a llegir.
         list.scrollToLatest()
         follow.pinned = lastSent

@@ -369,6 +369,13 @@ class MainActivity : ComponentActivity() {
                     }
                     ModalNavigationDrawer(
                         drawerState = drawer,
+                        // El calaix s'obre amb ☰ i només es tanca lliscant. Amb el gest
+                        // sempre actiu, Material el posa a tota la pantalla: qualsevol
+                        // lliscament de costat (un bloc de codi o una taula al seu límit,
+                        // una fila de xips, un scroll una mica en diagonal) obria el calaix
+                        // a sobre del xat, i a la vora esquerra es barallava amb el gest
+                        // d'enrere del sistema.
+                        gesturesEnabled = drawer.isOpen,
                         drawerContent = {
                             ModalDrawerSheet(drawerContainerColor = SuperficieOpaca) {
                                 GregalDrawerContent(
