@@ -34,6 +34,10 @@ var (
 	}
 )
 
+// outputTrimmed és la marca que agent.RunLongCheck posa al davant d'una
+// sortida que ha retallat (en guarda el final).
+const outputTrimmed = "…(output trimmed)"
+
 // FailedTests torna els noms dels tests que fallen a la sortida.
 func FailedTests(output string) []string {
 	seen := map[string]bool{}
@@ -63,7 +67,7 @@ func Evaluate(r CheckResult, tolerate []string) (ok bool, tolerated []string) {
 			return true, []string{r.Command}
 		}
 	}
-	if len(tolerate) == 0 {
+	if len(tolerate) == 0 || incomplete(r) {
 		return false, nil
 	}
 	low := strings.ToLower(r.Output)
@@ -87,6 +91,15 @@ func Evaluate(r CheckResult, tolerate []string) (ok bool, tolerated []string) {
 		}
 	}
 	return true, fails
+}
+
+// incomplete: una comprovació tallada per temps (124), que no s'ha pogut ni
+// executar (127) o morta per un senyal no ha dit tot el que falla; i si la
+// sortida s'ha retallat, una fallada de debò pot ser a la part que no es
+// veu. Tolerar-la per les fallades conegudes que sí que es veuen seria
+// fusionar a cegues.
+func incomplete(r CheckResult) bool {
+	return r.Code == 124 || r.Code == 127 || r.Code < 0 || strings.HasPrefix(r.Output, outputTrimmed)
 }
 
 func toleratedName(name string, tolerate []string) bool {

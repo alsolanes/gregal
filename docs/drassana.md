@@ -16,12 +16,12 @@ PRs go into an **integration branch** (`drassana` by default, created from `main
 |---|---|---|
 | pick | code | The first queued piece whose dependencies are done. Open issues labelled `drassana:ready` are synced into the queue every few minutes. |
 | start | code | Creates the backlog item (ready → in_progress) and the issue, or relabels an existing one `drassana:in-progress`. |
-| branch | code | Fetches `origin/<base>` and creates the worktree `.gregal/worktrees/drassana-<key>` on branch `gregal/drassana-<key>`. |
+| branch | code | Fetches `origin/<base>` and creates the worktree `.gregal/worktrees/drassana-<key>-<run>` on branch `gregal/drassana-<key>-<run>` (`<run>` tells this run's branches from an earlier plan's with the same keys). |
 | implement | **worker** | Code mode in the worktree, with no git, no `gh` and no backlog tools. Hard step limit (60) and time limit (45 min). A watchdog stops the run if it has changed no file after 25 steps. |
 | check | code | The piece's `check` command, then `drassana.checks` (default `agent.autonomous.verify`). A red check goes to **fix**, at most 4 fixes per piece across all sources. |
 | review | **reviewer** | The backlog's independent review (`agent/backlog_review.go`): criterion by criterion against the diff, with the checks that already passed. NOT MET goes to fix, at most twice. |
 | pr | code | Commits, pushes the branch (never force, only `gregal/drassana-*`) and opens or reuses the PR into the base. |
-| ci | code | Polls the PR's checks. Red goes to fix, with the failing job logs. With no CI on the repository, the local checks are the gate. Timeout 60 min. |
+| ci | code | Waits until the PR head is the commit that was checked, then polls its checks. Red goes to fix, with the failing job logs. With no CI on the repository, the local checks are the gate. Timeout 60 min. |
 | merge | code | Merges only when the PR head is **exactly the commit that was checked and reviewed**, using `--match-head-commit` on GitHub and `head_commit_id` on Gitea. If the branch is behind or conflicts, merges the base into it (never rebases), then runs check, review and CI again. |
 | done | code | Backlog item done with evidence, issue labelled `drassana:done` and closed, worktree removed. |
 | scout | **reviewer** | When nothing is left in the queue, a read-only run on a detached worktree of the base looks for concrete, confirmed problems. It writes them in the plan format. Valid, new ones become issues `drassana:ready` + `drassana:scout`, at most `scout.per_day` (default 5) per day and one look every `scout.every_hours` (default 6). |
@@ -44,10 +44,10 @@ The whole run **pauses** in these cases:
 - Never merges red, and never merges a head commit other than the one that was checked.
 - Never force-pushes, never pushes the base, and only pushes `gregal/drassana-*` branches.
 - Never uses `--admin` (GitHub) or `force_merge` (Gitea) unless `drassana.merge_admin: true`.
-- The worker cannot run `git push/commit/reset/rebase/checkout/switch/branch/merge/stash/worktree/tag/clean`, anything with `--force`, or `gh`. It does not see `git_commit`, `gh_pr_create`, `gh_issue`, `gh_pr`, `backlog` or `question`.
+- The worker cannot run `git push/commit/reset/rebase/checkout/switch/branch/merge/stash/worktree/tag/clean`, anything with `--force`, or `gh`. It can only use the file, shell and read tools (read, write, edit, patch, grep, glob, symbols, bash, web search and fetch…): every other tool is denied, `git_commit`, `gh_pr_create`, `gh_issue`, `gh_pr`, `backlog`, `question`, `delegate` and MCP tools included.
 - Protected paths are `config.yaml` and `.github/workflows/*` by default. A change that touches one blocks the piece.
 - A piece changing more than `max_diff_lines` lines (800) is blocked so it can be split.
-- Known red checks are tolerated only if listed in `drassana.tolerate`. A red check passes only when every failure it reports is a listed test, and nothing else fails (build, format, lint, panic). Otherwise it is a real failure.
+- Known red checks are tolerated only if listed in `drassana.tolerate`. A red check passes only when every failure it reports is a listed test, and nothing else fails (build, format, lint, panic). A check that timed out, could not run, or whose output was too long to read whole is never tolerated. Otherwise it is a real failure.
 - A **dry run** (`dry_run`) creates local branches and commits only: no push, no issue, no PR, no merge.
 - Only one process drives a project at a time. The driver keeps a heartbeat file, and a second server or `gregal drassana run` is refused.
 

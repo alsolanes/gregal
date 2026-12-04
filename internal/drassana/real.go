@@ -91,12 +91,15 @@ func (ExecGit) RemoveWorktree(ctx context.Context, root, name string) error {
 
 func (ExecGit) Diff(ctx context.Context, dir, baseSHA string) (DiffInfo, error) {
 	var info DiffInfo
-	out, err := runGit(ctx, dir, "diff", "--numstat", baseSHA)
+	// --no-renames: un fitxer mogut surt amb els dos camins sencers. Amb la
+	// detecció de canvis de nom, numstat escrivia «{a => .github/workflows}/x.yml»
+	// i el camí protegit no casava. -z: els camins tal qual, sense cometes.
+	out, err := runGit(ctx, dir, "diff", "--numstat", "--no-renames", "-z", baseSHA)
 	if err != nil {
 		return info, err
 	}
-	for _, l := range strings.Split(out, "\n") {
-		f := strings.SplitN(l, "\t", 3)
+	for _, l := range strings.Split(out, "\x00") {
+		f := strings.SplitN(strings.TrimLeft(l, "\r\n"), "\t", 3)
 		if len(f) < 3 {
 			continue
 		}
@@ -106,11 +109,11 @@ func (ExecGit) Diff(ctx context.Context, dir, baseSHA string) (DiffInfo, error) 
 		info.Deleted += d
 		info.Files = append(info.Files, filepath.ToSlash(f[2]))
 	}
-	nous, err := runGit(ctx, dir, "ls-files", "--others", "--exclude-standard")
+	nous, err := runGit(ctx, dir, "ls-files", "-z", "--others", "--exclude-standard")
 	if err != nil {
 		return info, err
 	}
-	for _, f := range strings.Split(nous, "\n") {
+	for _, f := range strings.Split(nous, "\x00") {
 		if f = strings.TrimSpace(f); f == "" {
 			continue
 		}
@@ -145,19 +148,25 @@ func (ExecGit) Push(ctx context.Context, dir, branch string) error {
 	return err
 }
 
-func (ExecGit) MergeBase(ctx context.Context, dir, base string) (bool, error) {
+func (ExecGit) MergeBase(ctx context.Context, dir, base string) (bool, string, error) {
 	if _, err := runGit(ctx, dir, "fetch", "--quiet", "origin", base); err != nil {
-		return false, err
+		return false, "", err
 	}
-	if _, err := runGit(ctx, dir, "merge", "--no-edit", "--quiet", "refs/remotes/origin/"+base); err != nil {
+	// Es fusiona un commit fix, el que es torna: la referència remota la pot
+	// moure un altre fetch mentrestant.
+	sha, err := runGit(ctx, dir, "rev-parse", "--verify", "refs/remotes/origin/"+base+"^{commit}")
+	if err != nil {
+		return false, "", err
+	}
+	if _, err := runGit(ctx, dir, "merge", "--no-edit", "--quiet", "-m", "Merge "+base+" into "+filepath.Base(dir), sha); err != nil {
 		conflicts, _ := runGit(ctx, dir, "diff", "--name-only", "--diff-filter=U")
 		_, _ = runGit(ctx, dir, "merge", "--abort")
 		if strings.TrimSpace(conflicts) != "" {
-			return false, nil
+			return false, "", nil
 		}
-		return false, err
+		return false, "", err
 	}
-	return true, nil
+	return true, sha, nil
 }
 
 // ExecGitHub és GitHub sobre la CLI gh, al directori del repo.

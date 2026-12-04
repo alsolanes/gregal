@@ -22,6 +22,7 @@ type fakeGit struct {
 	pushed    []string
 	ensured   []string
 	removed   []string
+	branches  map[string]bool // branques locals: com a git, sobreviuen al worktree
 	n         int
 }
 
@@ -45,6 +46,15 @@ func (g *fakeGit) Fetch(_ context.Context, _, base string) (string, error) {
 }
 func (g *fakeGit) Worktree(_ context.Context, root, name, sha string, detached bool) (string, string, error) {
 	dir := filepath.Join(root, "wt", name)
+	if _, ok := g.heads[dir]; !ok && !detached {
+		if g.branches == nil {
+			g.branches = map[string]bool{}
+		}
+		if g.branches["gregal/"+name] {
+			return "", "", fmt.Errorf("la branca gregal/%s ja existeix", name)
+		}
+		g.branches["gregal/"+name] = true
+	}
 	if _, ok := g.heads[dir]; !ok || detached {
 		g.heads[dir] = sha
 	}
@@ -53,8 +63,9 @@ func (g *fakeGit) Worktree(_ context.Context, root, name, sha string, detached b
 	}
 	return dir, "gregal/" + name, nil
 }
-func (g *fakeGit) RemoveWorktree(_ context.Context, _, name string) error {
+func (g *fakeGit) RemoveWorktree(_ context.Context, root, name string) error {
 	g.removed = append(g.removed, name)
+	delete(g.heads, filepath.Join(root, "wt", name))
 	return nil
 }
 func (g *fakeGit) Diff(_ context.Context, dir, _ string) (DiffInfo, error) {
@@ -76,9 +87,9 @@ func (g *fakeGit) Push(_ context.Context, _, branch string) error {
 	g.pushed = append(g.pushed, branch)
 	return nil
 }
-func (g *fakeGit) MergeBase(_ context.Context, dir, _ string) (bool, error) {
+func (g *fakeGit) MergeBase(_ context.Context, dir, base string) (bool, string, error) {
 	g.dirty[dir] = append(g.dirty[dir], "merge")
-	return true, nil
+	return true, g.base[base], nil
 }
 
 type fakePR struct {
@@ -96,6 +107,9 @@ type fakeGH struct {
 	comments map[int][]string
 	closed   map[int]bool
 	headFor  func(pr *fakePR) string
+	// checkedHeads és el cap de la PR (el darrer que PR ha vist) a cada
+	// lectura de la CI.
+	checkedHeads []string
 }
 
 func newFakeGH(g *fakeGit) *fakeGH {
@@ -179,6 +193,7 @@ func (h *fakeGH) PR(_ context.Context, _ string, n int) (PR, error) {
 	return p.PR, nil
 }
 func (h *fakeGH) Checks(_ context.Context, _ string, n int) ([]CICheck, error) {
+	h.checkedHeads = append(h.checkedHeads, h.prs[n].HeadSHA)
 	seq := h.checks[n]
 	if len(seq) == 0 {
 		return []CICheck{{Name: "build", Bucket: "pass"}}, nil
