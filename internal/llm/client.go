@@ -579,7 +579,7 @@ func dumpFailedRequest(baseURL string, reqBody []byte, resp *http.Response) {
 // json.Marshal(chatRequest), perquè això passaria per Message.MarshalJSON i
 // faria que la sanitització d'arguments afectés també la persistència.
 func marshalChatRequest(req chatRequest) ([]byte, error) {
-	msgs := normalitzaOrdreEines(req.Messages)
+	msgs := imatgesEinaComUsuari(normalitzaOrdreEines(req.Messages))
 	messages := make([]json.RawMessage, len(msgs))
 	for i, msg := range msgs {
 		raw, err := marshalMessage(msg, true)
