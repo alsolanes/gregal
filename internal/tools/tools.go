@@ -931,8 +931,8 @@ func ClassifyWith(cmd string, extraAllow, extraDeny []string) (string, string) {
 	// ordreDenegada) i CAMINS crítics (on no s'hi escriu ni s'hi esborra —
 	// vegeu caminsCritics). Cap mode ni cap override del config les relaxa.
 	// Els patrons «deny» del config continuen sent subcadenes.
-	if d := ordreDenegada(strings.TrimSpace(cmd)); d != "" {
-		return "deny", motiuOrdreDenegada(d)
+	if d, enCadena := ordreDenegadaOn(strings.TrimSpace(cmd), false); d != "" {
+		return "deny", motiuOrdreDenegadaOn(d, enCadena)
 	}
 	for _, d := range extraDeny {
 		if strings.Contains(lower, strings.ToLower(d)) {
@@ -963,6 +963,19 @@ func motiuOrdreDenegada(patro string) string {
 	return "patró bloquejat: " + patro
 }
 
+// motiuOrdreDenegadaOn: quan el patró s'ha trobat dins de codi en una cadena
+// (python -c, un heretext, bash -c) i no fent d'ordre, el filtre no pot saber
+// si és l'ordre o només text. Amb «patró bloquejat: shutdown» i prou, el
+// model tornava a provar la mateixa paraula d'una altra manera i la tasca es
+// tancava. Li diem què passa i quina sortida té.
+func motiuOrdreDenegadaOn(patro string, enCadena bool) string {
+	motiu := motiuOrdreDenegada(patro)
+	if !enCadena || patro == "curl" || patro == "wget" || patro == "curl | sh" {
+		return motiu
+	}
+	return motiu + ". The word «" + strings.TrimSpace(patro) + "» appears inside inline code or a quoted string of this command (python -c, a heredoc <<EOF, bash -c), where the filter cannot tell it apart from the system command. If it is only text or data (a JSON field, a string being searched or replaced), do not retry the same command: put that code or data in a file with the write or edit tool and run the file."
+}
+
 // ClassifyServer és la classificació amb PODERS DE SERVIDOR (l'administrador
 // els activa perquè els seus vents facin de sysadmin, com un agent amb
 // terminal al servidor): tot passa llevat del que no té marxa enrere o
@@ -983,8 +996,8 @@ func ClassifyServer(cmd, home string, extraDeny []string) (string, string) {
 			return "deny", "patró bloquejat: rm -rf /"
 		}
 	}
-	if d := ordreDenegadaAmb(strings.TrimSpace(cmd), true); d != "" {
-		return "deny", motiuOrdreDenegada(d)
+	if d, enCadena := ordreDenegadaOn(strings.TrimSpace(cmd), true); d != "" {
+		return "deny", motiuOrdreDenegadaOn(d, enCadena)
 	}
 	for _, d := range extraDeny {
 		if strings.Contains(lower, strings.ToLower(d)) {

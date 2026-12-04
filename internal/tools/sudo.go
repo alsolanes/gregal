@@ -225,8 +225,8 @@ func SudoInnerCheck(inner string, extraDeny []string) error {
 			return errors.New("patró bloquejat: rm -rf /")
 		}
 	}
-	if d := ordreDenegadaAmb(strings.TrimSpace(inner), true); d != "" {
-		return errors.New(motiuOrdreDenegada(d))
+	if d, enCadena := ordreDenegadaOn(strings.TrimSpace(inner), true); d != "" {
+		return errors.New(motiuOrdreDenegadaOn(d, enCadena))
 	}
 	for _, d := range extraDeny {
 		if strings.Contains(lower, strings.ToLower(d)) {
