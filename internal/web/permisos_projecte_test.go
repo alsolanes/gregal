@@ -28,8 +28,11 @@ func TestPermisSempreDelProjecteSobreviu(t *testing.T) {
 	s.remembers.Allow(webRememberScope, sig)
 	s.remembers.Clear(webRememberScope) // /api/new, /api/resume
 
-	if !s.remembers.Allowed(webRememberScope, agent.Sig("bash", `{"command":"./gradlew assembleDebug"}`)) {
-		t.Fatal("the project permission must survive a new conversation and match the plain command")
+	if !s.remembers.Allowed(webRememberScope, agent.Sig("bash", `{"command":"cd app && ./gradlew assembleDebug --console=plain"}`)) {
+		t.Fatal("the project permission must survive a new conversation and match the same command with other arguments")
+	}
+	if s.remembers.Allowed(webRememberScope, agent.Sig("bash", `{"command":"cd /tmp/altre && ./gradlew assembleDebug"}`)) {
+		t.Fatal("a permission given in one folder must not cover another")
 	}
 	// Reinici: un altre Server amb el mateix directori de dades.
 	r := remindTestServer(t)
@@ -113,7 +116,7 @@ func TestWindApprovalRememberForProject(t *testing.T) {
 	permisosMu.Lock()
 	all := loadPermisosLocked(s.sessDir())
 	permisosMu.Unlock()
-	want := agent.Sig("bash", `{"command":"./gradlew assembleDebug"}`)
+	want := agent.Sig("bash", `{"command":"cd app && ./gradlew assembleDebug"}`)
 	found := ""
 	for proj, sigs := range all.Projects {
 		for _, sg := range sigs {

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -208,20 +209,28 @@ func DoomSig(name, argsJSON string) string {
 // projecte; sense, cada `./gradlew assembleDebug` tornava a preguntar.
 var bashPrefixTools = map[string]bool{
 	"npm": true, "pnpm": true, "yarn": true, "pip": true, "pip3": true, "cargo": true, "go": true,
-	"dotnet": true, "mvn": true, "gradle": true, "gradlew": true, "make": true, "pytest": true, "git": true,
+	"dotnet": true, "mvn": true, "mvnw": true, "gradle": true, "gradlew": true, "make": true, "pytest": true, "git": true,
 	"uv": true,
 }
 
+// bashWrappers: els scripts del projecte que per costum s'engeguen amb el
+// camí («./gradlew», «.\gradlew.bat», «./mvnw»). Qualsevol altre programa amb
+// camí es recorda per l'ordre exacta.
+var bashWrappers = map[string]bool{"gradlew": true, "mvnw": true}
+
 // bashQuiet: etapes que només llegeixen o escriuen a la pantalla. En una
 // ordre encadenada no compten per al permís («go build ./... 2>&1 | tail» és
-// el mateix permís que «go build»).
+// el mateix permís que «go build»). sort i uniq només ho són sense la forma
+// que escriu un fitxer (etapaCallada); cd no hi és: va a la signatura.
 var bashQuiet = map[string]bool{
-	"cd": true, "echo": true, "head": true, "tail": true, "grep": true, "sort": true, "uniq": true,
+	"echo": true, "head": true, "tail": true, "grep": true, "sort": true, "uniq": true,
 	"wc": true, "cat": true, "true": true, "pwd": true, "ls": true,
 }
 
-// bashHarmlessRedirect: redireccions que no escriuen cap fitxer.
-var bashHarmlessRedirect = regexp.MustCompile(`\s*(2>&1|[12]?>\s*/dev/null|[12]?>\s*nul|&>\s*/dev/null)\b`)
+// bashHarmlessRedirect: redireccions que no escriuen cap fitxer. El destí ha
+// d'acabar allà mateix (espai, separador o final): «> nul.txt» i
+// «>/dev/null.bak» sí que n'escriuen un. El separador es torna a posar ($1).
+var bashHarmlessRedirect = regexp.MustCompile(`\s*(?:2>&1|[12]?>\s*/dev/null|[12]?>\s*nul|&>\s*/dev/null)(\s|[;|&)]|$)`)
 
 // git: només subcomandaments que no esborren ni envien res.
 var gitPrefixSubs = map[string]bool{"add": true, "status": true, "diff": true, "log": true, "switch": true, "checkout": true, "show": true}
@@ -247,10 +256,11 @@ func bashRememberTarget(cmd string) string {
 
 // bashChainTarget: una ordre encadenada («cd app && ./gradlew test 2>&1 |
 // tail -20») es recorda per les etapes que fan feina, si totes són de
-// programes de desenvolupament. Qualsevol altra cosa (una redirecció a un
-// fitxer, $(…), un programa desconegut, & al fons) torna l'ordre exacta.
+// programes de desenvolupament, i per la carpeta dels cd («cd app &&
+// prefix:gradlew test»). Qualsevol altra cosa (una redirecció a un fitxer,
+// $(…), un programa desconegut o amb camí, & al fons) torna l'ordre exacta.
 func bashChainTarget(cmd string) string {
-	clean := bashHarmlessRedirect.ReplaceAllString(cmd, "")
+	clean := bashHarmlessRedirect.ReplaceAllString(cmd, "$1")
 	if strings.ContainsAny(clean, "<>`") || strings.Contains(clean, "$(") {
 		return cmd
 	}
@@ -260,12 +270,23 @@ func bashChainTarget(cmd string) string {
 	}
 	split := strings.NewReplacer("&&", "\x00", "||", "\x00", ";", "\x00", "|", "\x00", "\r", "\x00", "\n", "\x00")
 	var parts []string
+	// tram: on comença el que s'ha fet des de l'últim cd; feina: quantes
+	// etapes fan alguna cosa.
+	tram, feina := 0, 0
 	for _, st := range strings.Split(split.Replace(clean), "\x00") {
 		st = strings.TrimSpace(st)
 		if st == "" {
 			continue
 		}
-		if bashQuiet[strings.ToLower(strings.Fields(st)[0])] {
+		f := strings.Fields(st)
+		if strings.ToLower(f[0]) == "cd" {
+			// La carpeta forma part del permís: «npm run build» aprovat aquí
+			// no val per a «cd /un/altre/repo && npm run build».
+			parts = append(parts, "cd "+cdTarget(f[1:]))
+			tram = len(parts)
+			continue
+		}
+		if etapaCallada(f) {
 			continue
 		}
 		t := bashSimpleTarget(st)
@@ -273,17 +294,64 @@ func bashChainTarget(cmd string) string {
 			return cmd
 		}
 		dup := false
-		for _, p := range parts {
+		for _, p := range parts[tram:] {
 			dup = dup || p == t
 		}
 		if !dup {
 			parts = append(parts, t)
+			feina++
 		}
 	}
-	if len(parts) == 0 {
+	if feina == 0 {
 		return cmd
 	}
 	return strings.Join(parts, " && ")
+}
+
+// cdTarget és la carpeta d'un «cd» tal com va a la signatura: sense cometes
+// i neta («android/» i «./android» són «android»).
+func cdTarget(args []string) string {
+	d := strings.Trim(strings.Join(args, " "), `"'`)
+	if d == "" {
+		return "~"
+	}
+	return path.Clean(strings.ReplaceAll(d, "\\", "/"))
+}
+
+// senseCometes treu el que el shell treuria d'un argument abans de passar-lo.
+var senseCometes = strings.NewReplacer(`"`, "", `'`, "", `\`, "")
+
+// etapaCallada diu si una etapa només llegeix o escriu a la pantalla. sort i
+// uniq saben escriure un fitxer («sort -o FITXER», «uniq ENTRADA SORTIDA») i
+// sort pot engegar un programa (--compress-program): amb aquestes formes, o
+// amb una variable que les pot amagar, deixen de ser-ho.
+func etapaCallada(f []string) bool {
+	prog := strings.ToLower(f[0])
+	if !bashQuiet[prog] {
+		return false
+	}
+	if prog != "sort" && prog != "uniq" {
+		return true
+	}
+	operands := 0
+	for _, a := range f[1:] {
+		a = senseCometes.Replace(a)
+		switch {
+		case strings.Contains(a, "$"):
+			return false
+		case !strings.HasPrefix(a, "-") || a == "-":
+			operands++
+		case prog != "sort":
+		case strings.HasPrefix(a, "--"):
+			// --output i --compress-program, també abreujats.
+			if strings.HasPrefix(a, "--o") || strings.HasPrefix(a, "--c") {
+				return false
+			}
+		case strings.Contains(a, "o"):
+			return false
+		}
+	}
+	return prog != "uniq" || operands < 2
 }
 
 // bashSimpleTarget és el «sempre» d'una sola ordre sense encadenar.
@@ -292,9 +360,18 @@ func bashSimpleTarget(cmd string) string {
 	if len(f) == 0 {
 		return cmd
 	}
-	// ./gradlew, gradlew.bat, C:\…\go.exe: el programa és el nom de base.
-	tool := strings.ToLower(filepath.Base(strings.ReplaceAll(f[0], "\\", "/")))
-	tool = strings.TrimSuffix(strings.TrimSuffix(tool, ".exe"), ".bat")
+	// Un programa amb camí no és el programa recordat: «./git» o «/tmp/x/go»
+	// poden ser un script que l'agent acaba d'escriure. Només els embolcalls
+	// del projecte («./gradlew», «.\gradlew.bat», «./mvnw») es criden així.
+	tool := strings.ToLower(strings.ReplaceAll(f[0], "\\", "/"))
+	local := strings.HasPrefix(tool, "./")
+	tool = strings.TrimPrefix(tool, "./")
+	for _, ext := range []string{".exe", ".bat", ".cmd"} {
+		tool = strings.TrimSuffix(tool, ext)
+	}
+	if strings.Contains(tool, "/") || (local && !bashWrappers[tool]) {
+		return cmd
+	}
 	if !bashPrefixTools[tool] {
 		return cmd
 	}
