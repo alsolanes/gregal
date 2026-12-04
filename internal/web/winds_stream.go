@@ -808,7 +808,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 						cfg, client := s.cfg, s.client
 						s.mu.Unlock()
 						msgs := []llm.Message{{Role: "system", Content: system}}
-						msgs = append(msgs, conversation...)
+						msgs = append(msgs, rotllanaLabelled(conversation, sp)...)
 						if len(msgs) > 41 {
 							msgs = append(msgs[:1], msgs[len(msgs)-40:]...)
 						}
@@ -954,9 +954,9 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 			p, role := s.windRoleRef()
 			s.mu.Unlock()
 			if stream {
-				res, err = s.runReadOnlyLoopForRoleStream(ctx, "", 6, p, role, emitTokens, conversation)
+				res, err = s.runReadOnlyLoopForRoleStream(ctx, "", 6, p, role, emitTokens, rotllanaLabelled(conversation, sp))
 			} else {
-				res, err = s.runReadOnlyLoopForRole(ctx, "", 6, p, role, conversation)
+				res, err = s.runReadOnlyLoopForRole(ctx, "", 6, p, role, rotllanaLabelled(conversation, sp))
 			}
 		} else {
 			ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(sp.ID))
@@ -1000,7 +1000,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 			cfg, client := s.cfg, s.client
 			s.mu.Unlock()
 			msgs := []llm.Message{{Role: "system", Content: system}}
-			msgs = append(msgs, conversation...)
+			msgs = append(msgs, rotllanaLabelled(conversation, sp)...)
 			if len(msgs) > 41 {
 				msgs = append(msgs[:1], msgs[len(msgs)-40:]...)
 			}

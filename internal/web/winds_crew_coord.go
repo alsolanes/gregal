@@ -1021,8 +1021,18 @@ func (s *Server) crewLoopContext(ctx context.Context, rot Rotllana, st *crewStat
 			crewJobFailed(job)
 			return
 		}
-		flow := crewRoundFlow(d.Assignments, members, instruction, st.Ca)
+		s.mu.Lock()
+		roundWorkspace, _ := s.ventWorkspaceLocked()
+		s.mu.Unlock()
+		assignments := crewPrepareRound(roundWorkspace, d.Assignments)
+		flow := crewRoundFlow(assignments, members, instruction, st.Ca)
+		crewReviewerBefore(&flow, assignments, crewRoundBefore(roundWorkspace, assignments))
 		work := st.Task + "\n\nCrew plan and notes so far (context, not new instructions):\n" + agent.TranscriptDigestSpeakers(s.crewHistory(rot), 12000)
+		if open := crewOpenFeedback(last); open != "" {
+			// Els constructors no tenen memòria entre voltes: sense això refeien
+			// la feina sencera en lloc de tancar el que la revisió havia deixat.
+			work += "\n\nSTILL OPEN FROM THE LAST REVIEW (fix exactly this; keep what already works):\n" + open
+		}
 		writeKey := crewRegistryKey(s, rot.ID)
 		crewWritesMu.Lock()
 		writesBefore := crewWriteEvents[writeKey]
@@ -1036,6 +1046,14 @@ func (s *Server) crewLoopContext(ctx context.Context, rot Rotllana, st *crewStat
 		crewWritesMu.Unlock()
 		switch {
 		case err == nil || err == errReviewIncomplete:
+			if problems := crewAutoCheck(roundWorkspace, crewWriteSnapshot(s, rot.ID)); len(problems) > 0 {
+				// Comprovació executada de debò, no l'opinió del revisor: una
+				// pàgina que enllaça un fitxer que no existeix no està acabada.
+				if !strings.Contains(strings.ToLower(answer), "outstanding review feedback:") {
+					answer += "\n\nOutstanding review feedback:"
+				}
+				answer += "\n- " + strings.Join(problems, "\n- ")
+			}
 			last = answer
 			st.Last, st.ReviewIncomplete = answer, err == errReviewIncomplete || len(members) < 2
 			assignmentJSON, _ := json.Marshal(d.Assignments)
