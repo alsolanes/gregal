@@ -166,5 +166,33 @@ class VentsOfflineTest {
         assertTrue(rawNetworkError("Error: timeout"))
         assertFalse(rawNetworkError("No s'ha pogut desar el vent: el nom ja existeix"))
         assertFalse(rawNetworkError("HTTP 404: not found"))
+        // El servidor ha contestat (només ha caigut el model): no és «no arribo al servidor».
+        assertFalse(rawNetworkError("HTTP 500: dial tcp 127.0.0.1:11434: connect: connection refused"))
+        assertFalse(rawNetworkError("No s'ha pogut carregar: HTTP 502: Post \"http://127.0.0.1:8080/v1\": read: connection reset by peer"))
+        assertFalse(rawNetworkError("HTTP 504: gateway timeout"))
+    }
+
+    @Test fun nomesUnHttp401EsLaClauRebutjada() {
+        assertTrue(isUnauthorized("HTTP 401: server requires a valid token"))
+        // El port 8401 d'un servidor que no respon no és cap 401.
+        assertFalse(isUnauthorized("Failed to connect to /192.168.1.84:8401"))
+        assertFalse(isUnauthorized("failed to connect to /10.0.2.2 (port 8401) from /10.0.2.16 (port 40112) after 15000ms"))
+        assertFalse(isUnauthorized("HTTP 500: provider returned HTTP 401: invalid api key"))
+        assertFalse(isUnauthorized(null))
+    }
+
+    @Test fun elMissatgeNomesTornaAlCampSiNoHaSortitDelMobil() {
+        assertTrue(neverSent(ConnectException("Failed to connect to /10.0.2.2:8240")))
+        assertTrue(neverSent(RuntimeException("wrap", ConnectException("refused"))))
+        assertTrue(neverSent(java.net.UnknownHostException("Unable to resolve host \"casa.example.net\"")))
+        assertTrue(neverSent(SocketTimeoutException("failed to connect to host (port 8240) after 15000ms")))
+        // Després d'enviar: el servidor pot haver acceptat el torn.
+        assertFalse(neverSent(java.io.EOFException()))
+        assertFalse(neverSent(java.io.IOException("unexpected end of stream on http://10.0.2.2:8240/...")))
+        assertFalse(neverSent(java.net.SocketException("Connection reset")))
+        assertFalse(neverSent(SocketTimeoutException("Read timed out")))
+        assertFalse(neverSent(ApiException("HTTP 502: bad gateway")))
+        assertFalse(neverSent(ApiException("HTTP 500: dial tcp: failed to connect: ECONNREFUSED")))
+        assertFalse(neverSent(null))
     }
 }

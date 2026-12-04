@@ -99,6 +99,14 @@ class CodeTurnBackgroundTest {
         assertEquals(tr(vm.idioma.value, "app.status.requestConnection"), msg)
     }
 
+    @Test fun `un port amb 401 que no respon es falta de connexio, no la clau rebutjada`() {
+        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val msg = vm.requestMessage(java.net.ConnectException("Failed to connect to /192.168.1.84:8401"))
+        assertEquals(tr(vm.idioma.value, "app.status.requestConnection"), msg)
+        assertEquals(tr(vm.idioma.value, "app.status.requestBadToken"),
+            vm.requestMessage(ApiException("HTTP 401: server requires a valid token")))
+    }
+
     /**
      * Servidor v2 mínim amb un sol torn (id 7). Les primeres [dropEvents]
      * consultes del registre es tallen sense resposta, com quan no hi ha xarxa.

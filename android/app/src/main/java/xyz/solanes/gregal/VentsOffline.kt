@@ -34,15 +34,48 @@ data class OutboxItem(val wind: String, val text: String, val ts: Long)
 /** Un recordatori del servidor que el mòbil també vigila. */
 data class MirroredReminder(val id: String, val wind: String, val name: String, val at: Long, val text: String)
 
-/** El servidor no s'ha pogut ni tocar: res no ha arribat a l'altra banda. */
-/** El text d'una excepció de xarxa d'OkHttp/Java, que no s'ha d'ensenyar tal qual. */
-fun rawNetworkError(text: String): Boolean = RAW_NET.containsMatchIn(text)
+/** El text d'una excepció de xarxa d'OkHttp/Java, que no s'ha d'ensenyar tal qual.
+ *  Un error que el servidor ha contestat («HTTP 500: dial tcp …: connection
+ *  refused», quan només ha caigut el model) no ho és: el servidor hi és. Pura. */
+fun rawNetworkError(text: String): Boolean = !SERVER_REPLY.containsMatchIn(text) && RAW_NET.containsMatchIn(text)
 
 private val RAW_NET = Regex(
     "failed to connect to /|Unable to resolve host|Connection refused|ECONNREFUSED|SocketTimeoutException|timeout$|Software caused connection abort|Connection reset",
     RegexOption.IGNORE_CASE,
 )
 
+/** «HTTP 500: …»: el que l'API diu quan el servidor ha contestat amb un error. */
+private val SERVER_REPLY = Regex("\\bHTTP \\d{3}\\b")
+
+/** El servidor ha rebutjat la clau o la sessió («HTTP 401: …»), no un 401
+ *  qualsevol dins del text: el port 8401 d'un «failed to connect» no ho és. Pura. */
+fun isUnauthorized(message: String?): Boolean = message.orEmpty().startsWith("HTTP 401")
+
+/**
+ * La petició no ha sortit del mòbil: no s'ha pogut ni connectar. Més estricte
+ * que [isUnreachable]: un tall posterior (EOF, connexió tallada, 502-504 d'un
+ * proxy) pot arribar quan el servidor ja l'ha acceptada, i tornar-la a enviar
+ * la duplicaria. Pura.
+ */
+fun neverSent(e: Throwable?): Boolean {
+    var c = e
+    var depth = 0
+    while (c != null && depth++ < 6) {
+        val m = c.message.orEmpty()
+        // Una resposta del servidor: la petició hi ha arribat.
+        if (m.startsWith("HTTP ")) return false
+        when (c) {
+            is ConnectException, is NoRouteToHostException, is UnknownHostException -> return true
+            is SocketTimeoutException -> if (m.contains("connect", true)) return true
+        }
+        if (m.contains("failed to connect", true) || m.contains("Unable to resolve host", true) ||
+            m.contains("ECONNREFUSED") || m.contains("ENETUNREACH") || m.contains("EHOSTUNREACH")) return true
+        c = c.cause
+    }
+    return false
+}
+
+/** El servidor no s'ha pogut ni tocar: res no ha arribat a l'altra banda. */
 fun isUnreachable(e: Throwable?): Boolean {
     var c = e
     var depth = 0

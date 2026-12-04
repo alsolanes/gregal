@@ -1829,7 +1829,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     // cap a entrar, amb el motiu a la vista i sense el token mort.
                     // Amb una clau (sense usuari) també: abans sortia un avís que la
                     // benvinguda de primer cop tapava, i no sabies per què.
-                    if ((e.message ?: "").contains("401") && !_conn.value.local) {
+                    if (isUnauthorized(e.message) && !_conn.value.local) {
                         prefsStore?.save(_conn.value.host, _conn.value.port, "", _conn.value.user)
                         _signInReason.value = appText(if (_conn.value.user.isBlank()) "app.server.keyRejected" else "app.server.sessionExpired")
                         go(Screen.Pairing)
@@ -2215,6 +2215,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _statusLine.value = ""
         val agentMode = forceAgent || isAgentMode(_state.value.mode)
         turnErrorShown = false
+        turnAccepted = false
         answerId = 0L
         beginTurn()
         viewModelScope.launch {
@@ -2253,7 +2254,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 } else if (!turnErrorShown) {
                     // Sense connexió el missatge no ha arribat: torna al camp, i no
                     // l'has de tornar a escriure (si no hi has escrit res més).
-                    val kept = requestMessage(e) == appText("app.status.requestConnection") && _draft.value.isBlank()
+                    // Només si no ha sortit del mòbil: un tall després d'enviar-lo
+                    // (EOF, 502-504) pot arribar amb el torn ja acceptat, i tornar-lo
+                    // a enviar el duplicaria.
+                    val kept = !turnAccepted && neverSent(e) && _draft.value.isBlank()
                     if (kept) saveDraft(t)
                     push(ChatMsg("assistant", if (kept) appText("app.status.requestConnectionKept") else requestMessage(e), "error"))
                 }
@@ -2572,6 +2576,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private var workId = 0L          // ChatMsg "work" del torn en curs
     private var answerId = 0L        // resposta pintada aquest torn (pot ser narració)
     private var turnErrorShown = false
+    /** El servidor ja ha acceptat el torn (v2): un error posterior no vol dir que no s'hagi enviat. */
+    private var turnAccepted = false
     /** S'ha premut Atura en aquest torn: els errors que en vinguin no són errors. */
     @Volatile private var stopRequested = false
 
@@ -2900,6 +2906,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val run = withContext(Dispatchers.IO) {
             api.submitRun(text, mode, images, UUID.randomUUID().toString())
         }
+        turnAccepted = true
         if (run.id <= 0L) throw ApiException("no run returned by the server")
         // El registre és de tota la sessió: el que hi havia abans no és d'aquest torn.
         if (run.cursor > eventCursor) eventCursor = run.cursor
@@ -3048,7 +3055,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _msgs.value.lastOrNull { it.role == "assistant" && it.kind == "text" }?.text.orEmpty()
 
     private fun connectionMessage(e: Exception): String = when {
-        (e.message ?: "").contains("401") -> appText("app.status.connectionBadToken")
+        isUnauthorized(e.message) -> appText("app.status.connectionBadToken")
         (e.message ?: "").contains("failed to connect", true) ||
             (e.message ?: "").contains("timed out", true) ->
             appText("app.status.connectionOffline")
@@ -3058,7 +3065,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal fun requestMessage(e: Exception): String {
         val m = e.message.orEmpty()
         return when {
-            m.contains("401") -> appText("app.status.requestBadToken")
+            isUnauthorized(m) -> appText("app.status.requestBadToken")
             m.contains("failed to connect", true) || m.contains("unreachable", true) || isUnreachable(e) -> appText("app.status.requestConnection")
             m.isNotBlank() -> friendlyError(m, _idioma.value)
             else -> appText("app.status.requestFailed")
