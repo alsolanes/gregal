@@ -1120,6 +1120,15 @@ agent revises the plan once with them before executing. Autonomous runs also
 send their first milestone checklist through the critic. Set
 `plan.critic: off` to disable it.
 
+**Design decision.** An autonomous task in a new project (five files or
+fewer) starts with one extra call before any code is written: the `think`
+role (the reviewer role if there is none) numbers the requirements of the
+task, compares two or three options against all of them, picks one and names
+the riskiest requirement to check first. The decision is shown at the start
+of the run and added to the task. A task that leaves no design choice open
+gets nothing added. It is one call, at most three minutes, and a failure
+never stops the run. Set `plan.decision: off` to disable it.
+
 **Confidence bets.** Before running a verification command (tests, build,
 vet, lint) the agent states the probability that it passes (the `bet`
 parameter of `bash`). Gregal compares it with the result, shows a chip on the

@@ -1131,6 +1131,15 @@ l'agent, i en mode autònom l'agent revisa el pla una vegada amb elles abans
 d'executar-lo. Les tirades autònomes també passen pel crític la primera
 llista de fites. `plan.critic: off` l'apaga.
 
+**Decisió de disseny.** Una tasca autònoma en un projecte nou (cinc fitxers o
+menys) comença amb una crida abans d'escriure codi: el rol `think` (o el
+reviewer, si no n'hi ha) numera els requisits de la tasca, compara dues o
+tres opcions contra tots, en tria una i diu quin és el requisit més arriscat,
+que cal provar primer. La decisió es mostra al començament de la tirada i
+s'afegeix a la tasca. Si la tasca no deixa cap tria de disseny oberta, no
+s'hi afegeix res. És una sola crida, de tres minuts com a màxim, i si falla
+la tirada continua igualment. `plan.decision: off` l'apaga.
+
 **Apostes de confiança.** Abans d'executar una comprovació (tests, build, vet,
 lint) l'agent diu amb quina probabilitat creu que passarà (paràmetre `bet` de
 `bash`). Gregal la compara amb el resultat, en mostra un xip a la fila de

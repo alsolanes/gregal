@@ -395,6 +395,21 @@ func (c *Config) ScoutOn() bool {
 // crític (rol reviewer) revisa el pla abans d'executar-lo.
 type PlanCfg struct {
 	Critic string `yaml:"critic,omitempty"`
+	// Decision: el pas de decisió de disseny abans d'una tasca autònoma en
+	// un projecte nou (per defecte, actiu; off l'apaga).
+	Decision string `yaml:"decision,omitempty"`
+}
+
+// PlanDecisionOn diu si el pas de decisió de disseny és actiu.
+func (c *Config) PlanDecisionOn() bool {
+	if c == nil {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Plan.Decision)) {
+	case "off", "false", "no":
+		return false
+	}
+	return true
 }
 
 // PlanCriticOn diu si el crític del pla és actiu (per defecte, sí).
