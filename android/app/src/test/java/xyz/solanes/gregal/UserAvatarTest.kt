@@ -89,6 +89,8 @@ class UserAvatarTest {
             drawer(vm)
             idleUntil { ui.onAllNodes(hasTestTag("user-avatar") and hasText("alice")).fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithTag("user-avatar").assert(hasText("alice")).performClick()
+            // A Codi l'avatar obre el seu menú (Drawer.kt): «Nom i foto» porta al mateix lloc.
+            if (!simple) ui.onNodeWithText(tr("ca", "app.drawer.profile")).performClick()
             assertEquals(Screen.Prefs, vm.screen.value)
             assertEquals(PrefsPage.General, vm.prefsPage.value)
         }

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +55,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -76,10 +79,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * El calaix de navegació, agrupat per a què serveix cada lloc: l'agent,
- * l'automatització i les eines; les preferències al peu. Els vents no hi
- * són: el selector Codi | Vents ja hi porta. La capçalera diu on estàs connectat i en quin
- * projecte, i la conversa nova és l'única acció principal.
+ * El calaix de Codi, com la barra de l'escriptori i el calaix de Vents: la
+ * conversa nova, les cinc converses recents del projecte i «Totes les
+ * converses»; «Feina» (encarregar, Backlog, Automatitzacions) i «Eines»
+ * (Carpeta, Notes, Docs, GitHub) plegables; i al peu només l'avatar, que obre
+ * Preferències, el canvi de servidor i Surt. Els vents no hi són: el selector
+ * Codi | Vents ja hi porta. La capçalera diu on estàs connectat i en quin projecte.
  */
 @Composable
 fun GregalDrawerContent(
@@ -118,31 +123,69 @@ fun GregalDrawerContent(
                     Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("area-switcher"))
                 Spacer(Modifier.height(12.dp))
                 DrawerRow(tr(lang, "nav.new"), false, { vm.newSession(); nav(Screen.Chat) }) { Icon(Icons.Rounded.Add, null, tint = Sea, modifier = Modifier.size(22.dp)) }
-                Spacer(Modifier.height(6.dp))
-                DrawerRow(tr(lang, "app.nav.chat"), screen == Screen.Chat, { nav(Screen.Chat) }, Icons.Rounded.ChatBubbleOutline)
-                DrawerRow(tr(lang, "app.work.title"), screen == Screen.Work, { nav(Screen.Work) }, Icons.Rounded.Construction)
-                DrawerRow(tr(lang, "nav.convs"), screen == Screen.Sessions, { nav(Screen.Sessions); vm.loadSessions() }, Icons.Rounded.Forum)
-                DrawerRow(tr(lang, "nav.backlog"), screen == Screen.Backlog, { nav(Screen.Backlog); vm.loadBacklog() }, Icons.Rounded.Checklist)
-                DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), {
-                    nav(Screen.Automatitzacions); vm.loadAutomations(""); vm.loadJobs(); vm.loadFlows()
-                }, Icons.Rounded.Schedule)
-                Spacer(Modifier.height(6.dp))
-                DrawerRow(tr(lang, "app.carpeta.title"), screen == Screen.Carpeta, { nav(Screen.Carpeta) }, Icons.Rounded.FolderOpen)
-                DrawerRow(tr(lang, "nav.notes"), screen == Screen.Notes, { nav(Screen.Notes); vm.loadNotes() }, Icons.Rounded.EditNote)
-                DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
-                // GitHub és de l'administrador del servidor (un altre compte rebria 403),
-                // i al dispositiu no hi ha la CLI gh: només en remot.
-                val admin by vm.isAdmin.collectAsState()
-                if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
+                // Les converses del projecte, de la més nova, com a la portada del xat: la
+                // que tens oberta es marca. Ja no hi ha fila «Xat»: tocar-ne una hi porta.
+                DrawerSection(tr(lang, "nav.convs"))
+                val sessions by vm.sessions.collectAsState()
+                val st by vm.state.collectAsState()
+                LaunchedEffect(st.cwd, screen) { vm.loadSessions(quiet = true) }
+                val recents = remember(sessions, st.cwd) { drawerRecentSessions(sessions, st.cwd) }
+                recents.forEach { s ->
+                    DrawerRow(s.displayTitle(), screen == Screen.Chat && s.current, { if (s.current) nav(Screen.Chat) else { close(); vm.resumeSession(s.name) } }, Icons.Rounded.ChatBubbleOutline)
+                }
+                DrawerRow(tr(lang, "app.drawer.allConversations"), screen == Screen.Sessions, { nav(Screen.Sessions); vm.loadSessions() }, Icons.Rounded.Forum, muted = recents.isNotEmpty())
+                Spacer(Modifier.height(10.dp))
+                // Feina i Eines, plegables; s'obren soles si ets en una de les seves pantalles.
+                val workScreens = setOf(Screen.Work, Screen.Backlog, Screen.Automatitzacions, Screen.Jobs, Screen.Flows)
+                val toolScreens = setOf(Screen.Carpeta, Screen.Notes, Screen.Docs)
+                var workOpen by rememberSaveable { mutableStateOf(screen in workScreens) }
+                var toolsOpen by rememberSaveable { mutableStateOf(screen in toolScreens) }
+                LaunchedEffect(screen) {
+                    if (screen in workScreens) workOpen = true
+                    if (screen in toolScreens) toolsOpen = true
+                }
+                DrawerGroup(tr(lang, "app.drawer.work"), Icons.Rounded.Construction, workOpen, { workOpen = !workOpen }) {
+                    DrawerRow(tr(lang, "app.drawer.delegate"), screen == Screen.Work, { nav(Screen.Work) }, Icons.Rounded.Flag)
+                    DrawerRow(tr(lang, "nav.backlog"), screen == Screen.Backlog, { nav(Screen.Backlog); vm.loadBacklog() }, Icons.Rounded.Checklist)
+                    DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), {
+                        nav(Screen.Automatitzacions); vm.loadAutomations(""); vm.loadJobs(); vm.loadFlows()
+                    }, Icons.Rounded.Schedule)
+                }
+                DrawerGroup(tr(lang, "app.nav.sectionTools"), Icons.Rounded.Folder, toolsOpen, { toolsOpen = !toolsOpen }) {
+                    DrawerRow(tr(lang, "app.carpeta.title"), screen == Screen.Carpeta, { nav(Screen.Carpeta) }, Icons.Rounded.FolderOpen)
+                    DrawerRow(tr(lang, "nav.notes"), screen == Screen.Notes, { nav(Screen.Notes); vm.loadNotes() }, Icons.Rounded.EditNote)
+                    DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
+                    // GitHub és de l'administrador del servidor (un altre compte rebria 403),
+                    // i al dispositiu no hi ha la CLI gh: només en remot.
+                    val admin by vm.isAdmin.collectAsState()
+                    if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
+                }
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = Line)
-            DrawerRow(tr(lang, "prefs.title"), screen == Screen.Prefs, { nav(Screen.Prefs); vm.openPreferences() }, Icons.Rounded.Settings)
-            DrawerRow(tr(lang, "app.server.switch"), false, { close(); vm.switchServer() }, Icons.AutoMirrored.Rounded.Logout)
-            // Amb compte (el servidor de casa), sortir de debò: el token es tanca al servidor.
-            if (vm.signedInWithAccount()) DrawerRow(tr(lang, "app.server.signOut", vm.usuari.collectAsState().value), false, { close(); vm.signOut() }, Icons.AutoMirrored.Rounded.Logout, muted = true)
-            UserAvatarRow(vm, lang) { nav(Screen.Prefs); vm.openPreferences(PrefsPage.General) }
+            // Al peu, només tu: el teu menú porta el nom i la foto, Preferències, canviar de servidor i sortir.
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                UserAvatarRow(vm, lang) { menu = true }
+                DropdownMenu(menu, { menu = false }, containerColor = SuperficieOpaca) {
+                    @Composable fun item(label: String, icon: ImageVector, go: () -> Unit) =
+                        DropdownMenuItem(text = { Text(label, color = Tinta) }, leadingIcon = { Icon(icon, null, tint = Muted) }, onClick = { menu = false; go() })
+                    item(tr(lang, "app.drawer.profile"), Icons.Rounded.Person) { nav(Screen.Prefs); vm.openPreferences(PrefsPage.General) }
+                    item(tr(lang, "prefs.title"), Icons.Rounded.Settings) { nav(Screen.Prefs); vm.openPreferences() }
+                    item(tr(lang, "app.server.switch"), Icons.Rounded.Dns) { close(); vm.switchServer() }
+                    // Amb compte (el servidor de casa), sortir de debò: el token es tanca al servidor.
+                    if (vm.signedInWithAccount()) item(tr(lang, "app.server.signOut", vm.usuari.value), Icons.AutoMirrored.Rounded.Logout) { close(); vm.signOut() }
+                }
+            }
         }
     }
+}
+
+/** Les converses del calaix de Codi: les cinc més noves del projecte obert (com la portada del xat) i l'oberta, si és més vella. */
+internal fun drawerRecentSessions(sessions: List<SessionInfo>, project: String, max: Int = 5): List<SessionInfo> {
+    val mine = sessions.filter { sameProject(it.workspace, project) }
+    val top = mine.take(max)
+    val open = mine.drop(max).firstOrNull { it.current }
+    return if (open != null) top + open else top
 }
 
 /**
@@ -258,7 +301,9 @@ private fun DrawerGroup(label: String, icon: androidx.compose.ui.graphics.vector
     // a baix de tot i, si no, s'obrien fora de la pantalla i semblaven morts.
     val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     var openedByTap by remember { mutableStateOf(false) }
-    DrawerRow(label, false, { openedByTap = !open; toggle() }, icon, badge = badge)
+    // La fletxa diu que es plega: sense, «Feina» i «Eines» semblaven pantalles.
+    DrawerRow(label, false, { openedByTap = !open; toggle() }, badge = badge, icon = { Icon(icon, null, modifier = Modifier.size(22.dp)) },
+        trailing = { Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Faint, modifier = Modifier.size(20.dp)) })
     if (open) Column(Modifier.padding(start = 14.dp).bringIntoViewRequester(bring)) { content() }
     LaunchedEffect(open, openedByTap) {
         if (open && openedByTap) { kotlinx.coroutines.delay(60); bring.bringIntoView(); openedByTap = false }
@@ -279,7 +324,8 @@ private fun DrawerRow(label: String, selected: Boolean, onClick: () -> Unit, ico
 
 /** Files tàctils de 48 dp, amb selecció suau i sense indicador duplicat. */
 @Composable
-private fun DrawerRow(label: String, selected: Boolean, onClick: () -> Unit, muted: Boolean = false, badge: Int = 0, icon: @Composable () -> Unit) {
+private fun DrawerRow(label: String, selected: Boolean, onClick: () -> Unit, muted: Boolean = false, badge: Int = 0,
+                      trailing: (@Composable () -> Unit)? = null, icon: @Composable () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape)
@@ -301,6 +347,7 @@ private fun DrawerRow(label: String, selected: Boolean, onClick: () -> Unit, mut
         if (badge > 0) Box(Modifier.background(Sea, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp)) {
             Text(badge.toString(), color = OnSea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
         }
+        trailing?.invoke()
 
     }
 }
