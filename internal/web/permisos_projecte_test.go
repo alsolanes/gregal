@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -79,6 +80,126 @@ func TestPermisosRecordatsLlistaIOblida(t *testing.T) {
 	}
 	if s.remembers.Allowed(webRememberScope, agent.Sig("bash", `{"command":"go test ./..."}`)) {
 		t.Fatal("forgetting must clear both the project store and the live session")
+	}
+}
+
+// A Codi, una porta dura no passa mai per un «sempre» recordat, tampoc quan
+// la seva signatura és la d'una ordre innocent que sí que s'ha recordat
+// («pip install» i «dotnet tool» es recorden pel subcomandament), ni després
+// d'un reinici.
+func TestPortaDuraNoPassaPerUnSempreRecordat(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	proj := t.TempDir()
+	s := remindTestServer(t)
+	s.lligaPermisosRecordats()
+	s.projecteTorn.Store(&proj)
+	bash := func(c string) string {
+		raw, _ := json.Marshal(map[string]string{"command": c})
+		return string(raw)
+	}
+	parelles := [][2]string{
+		{"pip install requests", "pip install --break-system-packages x"},
+		{"dotnet tool list", "dotnet tool install -g dotnet-ef"},
+	}
+	for _, p := range parelles {
+		bona, dura := bash(p[0]), bash(p[1])
+		if agent.Sig("bash", bona) != agent.Sig("bash", dura) || s.portaDuraCodi("bash", bona) || !s.portaDuraCodi("bash", dura) {
+			t.Fatalf("la prova vol dues ordres amb la mateixa signatura i només la segona porta dura: %q, %q", p[0], p[1])
+		}
+		s.remembers.Allow(webRememberScope, agent.Sig("bash", bona))
+	}
+	r := remindTestServer(t) // reinici: només queda el que hi ha al disc
+	r.lligaPermisosRecordats()
+	r.projecteTorn.Store(&proj)
+	for _, srv := range []*Server{s, r} {
+		for _, p := range parelles {
+			if !srv.recordat(proj, "bash", bash(p[0])) {
+				t.Errorf("%q s'ha recordat i ha de passar sola", p[0])
+			}
+			if srv.recordat(proj, "bash", bash(p[1])) {
+				t.Errorf("%q és una porta dura: ha de preguntar encara que %q estigui recordada", p[1], p[0])
+			}
+		}
+	}
+}
+
+// Les signatures de bash desades amb el format antic eren més amples (el
+// programa pel nom de base, sense la carpeta del cd): un fitxer d'una altra
+// versió no es fa servir, es torna a preguntar.
+func TestPermisosDUnaAltraVersioNoCompten(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	proj := t.TempDir()
+	s := remindTestServer(t)
+	s.lligaPermisosRecordats()
+	s.projecteTorn.Store(&proj)
+	vell := agent.Sig("bash", `{"command":"npm run build"}`)
+	nou := agent.Sig("bash", `{"command":"go test ./..."}`)
+	for _, cos := range []map[string]any{
+		{"projects": map[string][]string{projecteKey(proj): {vell}}},
+		{"version": 1, "projects": map[string][]string{projecteKey(proj): {vell}}},
+		{"version": permisosVersio + 1, "projects": map[string][]string{projecteKey(proj): {vell}}},
+	} {
+		raw, _ := json.Marshal(cos)
+		if err := os.MkdirAll(s.sessDir(), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(permisosPath(s.sessDir()), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if s.remembers.Allowed(webRememberScope, vell) {
+			t.Fatalf("un permís desat amb un altre format no s'ha de respectar: %s", raw)
+		}
+	}
+	// El primer «sempre» nou reescriu el fitxer amb la versió d'ara.
+	s.remembers.Allow(webRememberScope, nou)
+	s.remembers.Clear(webRememberScope)
+	if !s.remembers.Allowed(webRememberScope, nou) || s.remembers.Allowed(webRememberScope, vell) {
+		t.Fatal("només ha de quedar el permís nou")
+	}
+	permisosMu.Lock()
+	all := loadPermisosLocked(s.sessDir())
+	permisosMu.Unlock()
+	if all.Version != permisosVersio || len(all.Projects[projecteKey(proj)]) != 1 {
+		t.Fatalf("el fitxer reescrit: %+v", all)
+	}
+}
+
+// El «sempre» durable és del projecte on es treballa ara: acabat un torn de
+// Codi, un equip que corre després de canviar de carpeta no llegeix ni
+// escriu el magatzem del projecte del torn anterior.
+func TestPermisosDelProjecteActualINoDelTornAnterior(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	a, b := t.TempDir(), t.TempDir()
+	s := remindTestServer(t)
+	s.lligaPermisosRecordats()
+	sigA := agent.Sig("bash", `{"command":"go test ./..."}`)
+	sigB := agent.Sig("bash", `{"command":"npm run build"}`)
+
+	tanca := s.obreProjecteTorn(a) // un torn de Codi a A…
+	s.remembers.Allow(webRememberScope, sigA)
+	tanca() // …que acaba
+	s.remembers.Clear(webRememberScope)
+	s.mu.Lock()
+	s.cwd = b // la sessió passa a B
+	s.mu.Unlock()
+
+	if s.remembers.Allowed(webRememberScope, sigA) {
+		t.Fatal("B no ha de llegir el magatzem del projecte del torn anterior")
+	}
+	s.remembers.Allow(webRememberScope, sigB) // «sempre» d'un equip a B
+	if !s.permisRecordat(b, sigB) || s.permisRecordat(a, sigB) {
+		t.Fatal("un «sempre» donat a B s'ha de desar a B, no al projecte del torn anterior")
+	}
+	if !s.permisRecordat(a, sigA) {
+		t.Fatal("el permís d'A continua sent d'A")
+	}
+	// El tancament d'un torn vell no tanca el torn que ha començat després.
+	tancaVell := s.obreProjecteTorn(b)
+	s.obreProjecteTorn(a)
+	tancaVell()
+	s.remembers.Clear(webRememberScope)
+	if !s.remembers.Allowed(webRememberScope, sigA) {
+		t.Fatal("tancar un torn vell no ha d'esborrar el projecte del torn en curs")
 	}
 }
 

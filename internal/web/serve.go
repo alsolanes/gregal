@@ -134,7 +134,8 @@ type Server struct {
 	// conversa neteja la memòria; el del projecte queda fins que l'oblides.
 	remembers *agent.Remember
 	// projecteTorn: la carpeta del torn de Codi en curs (la del client
-	// delegat o la de la sessió). El «sempre» durable s'hi desa.
+	// delegat o la de la sessió), nil fora d'un torn. El «sempre» durable
+	// es desa al projecte on es treballa (projecteActual).
 	projecteTorn atomic.Pointer[string]
 	// permissive: mode permissiu (l'agent tira sense demanar; deny
 	// continua bloquejant). Només sessió: es perd en reiniciar.
@@ -3109,7 +3110,7 @@ func (s *Server) runTurn(runCtx context.Context, task string, imgs []string, req
 	if ws == "" {
 		ws = s.cwd
 	}
-	s.projecteTorn.Store(&ws)
+	defer s.obreProjecteTorn(ws)()
 	var pol *agent.Policy
 	if s.policy != nil {
 		cp := *s.policy

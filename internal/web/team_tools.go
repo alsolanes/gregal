@@ -218,7 +218,7 @@ func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role confi
 			return true
 		}
 		sig := agent.Sig(call.Function.Name, call.Function.Arguments)
-		if s.permissiveNow() || s.remembers.Allowed(webRememberScope, sig) {
+		if s.permissiveNow() || s.recordat(workspace, call.Function.Name, call.Function.Arguments) {
 			return true
 		}
 		if automaticReview {

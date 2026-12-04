@@ -31,7 +31,15 @@ const permisosProjecteFile = "permisos-projecte.json"
 // Un sol mutex per procés: el fitxer és petit i les escriptures, rares.
 var permisosMu sync.Mutex
 
+// permisosVersio és la versió del format de les signatures desades. Fins a
+// la 1 (sense el camp), les de bash eren més amples: el programa pel nom de
+// base («./git add» era «git add») i sense la carpeta del cd. Un fitxer d'una
+// altra versió no es fa servir: es torna a preguntar i el primer «sempre» el
+// reescriu.
+const permisosVersio = 2
+
 type permisosDisc struct {
+	Version  int                 `json:"version"`
 	Projects map[string][]string `json:"projects"`
 }
 
@@ -43,13 +51,14 @@ func loadPermisosLocked(dir string) permisosDisc {
 	if err != nil {
 		return out
 	}
-	if json.Unmarshal(b, &out) != nil || out.Projects == nil {
+	if json.Unmarshal(b, &out) != nil || out.Projects == nil || out.Version != permisosVersio {
 		return permisosDisc{Projects: map[string][]string{}}
 	}
 	return out
 }
 
 func savePermisosLocked(dir string, p permisosDisc) error {
+	p.Version = permisosVersio
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -126,37 +135,53 @@ func (s *Server) permisosDelProjecte(ws string) agent.Durable {
 	return permisProjecte{dir: s.sessDir(), projecte: key}
 }
 
-// permisRecordat diu si la persona ja ha permès sempre aquesta crida en
-// aquest projecte.
+// obreProjecteTorn apunta la carpeta del torn de Codi que comença i torna
+// com tancar-lo. Sense tancar-lo, un equip que corria després de canviar de
+// carpeta llegia i escrivia el magatzem del projecte del torn anterior.
+func (s *Server) obreProjecteTorn(ws string) (tanca func()) {
+	p := &ws
+	s.projecteTorn.Store(p)
+	return func() { s.projecteTorn.CompareAndSwap(p, nil) }
+}
+
+// projecteActual és la carpeta on es treballa ara: la del torn de Codi en
+// curs (pot ser la que ha demanat un client delegat) o, fora d'un torn (un
+// equip), la de la sessió.
+func (s *Server) projecteActual() string {
+	if p := s.projecteTorn.Load(); p != nil && *p != "" {
+		return *p
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cwd
+}
+
 // portaDuraCodi: la crida de Codi és una porta dura al projecte del torn
 // (windRuleHardGate): no es pot recordar.
 func (s *Server) portaDuraCodi(name, args string) bool {
-	ws := ""
-	if p := s.projecteTorn.Load(); p != nil {
-		ws = *p
-	}
-	if ws == "" {
-		s.mu.Lock()
-		ws = s.cwd
-		s.mu.Unlock()
-	}
-	return windRuleHardGate(name, args, ws)
+	return windRuleHardGate(name, args, s.projecteActual())
 }
 
+// recordat diu si una crida de Codi o d'un equip que treballa a ws ja té un
+// «sempre», de la sessió o del projecte. Una porta dura no en té mai: es mira
+// també aquí i no només en desar, perquè la signatura d'un «pip install
+// requests» recordat és la mateixa que la de «pip install
+// --break-system-packages x».
+func (s *Server) recordat(ws, name, args string) bool {
+	return !windRuleHardGate(name, args, ws) && s.remembers.Allowed(webRememberScope, agent.Sig(name, args))
+}
+
+// permisRecordat diu si la persona ja ha permès sempre aquesta crida en
+// aquest projecte.
 func (s *Server) permisRecordat(ws, sig string) bool {
 	d := s.permisosDelProjecte(ws)
 	return d != nil && d.Has(sig)
 }
 
-// permisosDelTorn és el magatzem durable del torn de Codi en curs: el
-// projecte és el del torn (pot ser el que ha demanat un client delegat, no
-// el de la sessió).
+// permisosDelTorn és el magatzem durable del projecte on es treballa ara
+// (projecteActual).
 func (s *Server) permisosDelTorn() agent.Durable {
-	p := s.projecteTorn.Load()
-	if p == nil {
-		return nil
-	}
-	return s.permisosDelProjecte(*p)
+	return s.permisosDelProjecte(s.projecteActual())
 }
 
 // lligaPermisosRecordats connecta el «sempre» de la sessió al disc.

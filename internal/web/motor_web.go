@@ -135,7 +135,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	// mateix approve_request que el pare (recordat i permissiu inclosos).
 	runCtx = agent.WithDelegateApprover(runCtx, func(ctx context.Context, call llm.ToolCall, reason string) bool {
 		sig := agent.Sig(call.Function.Name, call.Function.Arguments)
-		if s.permissiveNow() || s.remembers.Allowed(webRememberScope, sig) {
+		if s.permissiveNow() || s.recordat(workspace, call.Function.Name, call.Function.Arguments) {
 			return true
 		}
 		if s.autoReviewNow() && mode != agent.ModeAutonomous {
@@ -205,7 +205,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		},
 		Rol: func() (string, string) { return role.Provider, role.Model },
 		Recordat: func(name, args string) bool {
-			return s.remembers.Allowed(webRememberScope, agent.Sig(name, args))
+			return s.recordat(workspace, name, args)
 		},
 		AutoAprova: s.permissiveNow,
 		// Mode auto-review: el revisor decideix abans de molestar ningú.
