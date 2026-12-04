@@ -40,6 +40,31 @@ var (
 // normal. projectDir és la carpeta del projecte (per saber si un esborrat és
 // dins); home, la casa de l'usuari del servei.
 func Risky(cmd, projectDir, home string) (Risk, bool) {
+	var first Risk
+	found := false
+	riskyWalk(cmd, projectDir, home, func(r Risk) bool {
+		first, found = r, true
+		return false
+	})
+	return first, found
+}
+
+// RiskyAll torna tots els trossos arriscats de l'ordre, no només el primer.
+// Qui ja ha aprovat un tipus d'acció (instal·lar, en un encàrrec) no pot
+// deixar passar la resta d'una ordre composta: «npm i -g x && systemctl
+// restart y» és una instal·lació i també un canvi al sistema.
+func RiskyAll(cmd, projectDir, home string) []Risk {
+	var out []Risk
+	riskyWalk(cmd, projectDir, home, func(r Risk) bool {
+		out = append(out, r)
+		return true
+	})
+	return out
+}
+
+// riskyWalk passa per fn cada tros arriscat de l'ordre, en ordre, fins que fn
+// torna false.
+func riskyWalk(cmd, projectDir, home string, fn func(Risk) bool) {
 	cmd = stripHeredocs(cmd)
 	// workDir segueix els «cd» de l'ordre: «cd C:/altre && rm -f x.txt»
 	// esborra C:/altre/x.txt, no x.txt del projecte. Abans els camins relatius
@@ -51,11 +76,28 @@ func Risky(cmd, projectDir, home string) (Risk, bool) {
 			workDir = resolveWorkDir(d, workDir, projectDir, home)
 			continue
 		}
-		if r, ok := riskySegment(seg, projectDir, workDir, home, 0); ok {
-			return r, true
+		if !riskyEach(seg, projectDir, workDir, home, 0, fn) {
+			return
 		}
 	}
-	return Risk{}, false
+}
+
+// riskyEach és riskySegment amb tots els trossos d'un «sh -c "…"», no només
+// el primer. Torna false si fn ha demanat parar.
+func riskyEach(seg, projectDir, workDir, home string, depth int, fn func(Risk) bool) bool {
+	if m := reShellC.FindStringSubmatch(seg); m != nil && depth < 3 {
+		inner := strings.Trim(strings.TrimSpace(m[1]), `"'`)
+		for _, s := range reSegSplit.Split(inner, -1) {
+			if !riskyEach(strings.TrimSpace(s), projectDir, workDir, home, depth+1, fn) {
+				return false
+			}
+		}
+		return true
+	}
+	if r, ok := riskySegment(seg, projectDir, workDir, home, depth); ok {
+		return fn(r)
+	}
+	return true
 }
 
 // cdTarget torna la carpeta d'un «cd x» (o pushd, Set-Location, chdir).
