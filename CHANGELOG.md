@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.125.0 - 2026-12-04 - Un equip d'agents que treballa com una empresa
+
 - **Un equip d'agents que treballa com una empresa.** `gregal equip "objectiu"` (o la vista web «Equip») fa que el coordinador escrigui un contracte: criteris d'acceptació, comprovacions i un lot per rol (backend, docs, seguretat…), cadascun amb la seva zona del codi. Cada cap de rol pot objectar abans de començar, treballa a la seva branca (`gregal/eq-<id>-<rol>`) i pot delegar en subagents; el que edita fora de la seva zona es desfà. Un integrador ho fusiona a `gregal/eq-<id>` i passa les comprovacions, un altre rol revisa cada diff i l'equip continua mentre quedin criteris oberts i pressupost. La teva branca no es toca mai, i l'objectiu es pot reprendre.
 - **L'equip et crida quan et necessita.** Una decisió, una revisió o una menció `@persona` (en un xat de vents, en un comentari de codi o a GitHub) és una crida que et surt a les novetats i a la vista «Equip». Una decisió es respon amb una raó. Només s'atura el lot que t'espera; la resta segueix. Des de la web, una ordre que demana permís també arriba com a crida «Permet / Denega».
 - **Pressupost que atura.** `team.budget` (per dia, per rol i per objectiu) atura l'equip quan s'arriba al límit, i hi ha un interruptor per aturar-ho tot.
