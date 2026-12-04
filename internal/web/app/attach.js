@@ -109,8 +109,13 @@ export const attach = {
     }
     const btn = $('attach');
     if (!btn) return;
-    btn.onclick = e => { e.stopPropagation(); this.toggle(); };
-    document.addEventListener('click', e => { if (this.box && !this.box.hidden && !this.box.contains(e.target)) this.tanca(); });
+    // El clic del «+» es propaga, i el de fora s'escolta en captura: així obrir
+    // aquest menú tanca el de permisos o el de raonament, i obrir-ne un des de
+    // la seva xapa (que atura el clic) tanca aquest. Abans s'apilaven.
+    btn.onclick = () => this.toggle();
+    document.addEventListener('click', e => {
+      if (this.box && !this.box.hidden && !this.box.contains(e.target) && !btn.contains(e.target)) this.tanca();
+    }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.box && !this.box.hidden) this.tanca(); });
   },
   crea() {
@@ -192,9 +197,18 @@ export const attach = {
     const w = 300;
     this.box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
     this.box.style.width = w + 'px';
+    this.box.style.maxHeight = '';
     this.box.hidden = false;
-    // Col·locat després de ser visible: abans no en sabem l'alçada.
-    this.box.style.top = Math.max(8, r.top - this.box.offsetHeight - 8) + 'px';
+    // Col·locat després de ser visible: abans no en sabem l'alçada. Amunt, com
+    // sempre; avall només si amunt no hi cap i a sota hi ha més lloc. Si no hi
+    // cap sencer, es queda amb el lloc que hi ha i fa scroll (sense tapar el
+    // «+»): Permisos i Raonament són a baix de tot i no tenen cap altra porta.
+    const dalt = r.top - 16, baix = window.innerHeight - r.bottom - 16;
+    const avall = this.box.offsetHeight > dalt && baix > dalt;
+    const lloc = avall ? baix : dalt;
+    if (this.box.offsetHeight > lloc && lloc >= 220) this.box.style.maxHeight = lloc + 'px';
+    const alt = this.box.offsetHeight;
+    this.box.style.top = Math.max(8, avall ? Math.min(r.bottom + 8, window.innerHeight - 8 - alt) : r.top - alt - 8) + 'px';
   },
   tanca() { if (this.box) this.box.hidden = true; },
 

@@ -1295,6 +1295,8 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
 #attachMenu, #attachPick { position:fixed; z-index:62; background:var(--panel);
   border:1px solid var(--line-hi); border-radius:12px; box-shadow:0 20px 48px var(--ombra); padding:7px; }
 #attachMenu[hidden], #attachPick[hidden] { display:none; }
+/* Mai més alt que la finestra: en una de baixa fa scroll (attach.js el col·loca). */
+#attachMenu { max-height:calc(100dvh - 16px); overflow:auto; }
 #attachMenu button { display:flex; align-items:flex-start; gap:10px; width:100%; padding:9px 12px; border:0; border-radius:8px;
   background:transparent; text-align:left; cursor:pointer; transition:background .12s ease; }
 #attachMenu button:hover { background:var(--surface-hi); }

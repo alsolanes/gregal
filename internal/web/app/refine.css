@@ -1686,7 +1686,7 @@ html body:not(.shell-winds) #composer #permBtn:not(.obert):not(.lectura) { displ
 /* Com a xapa es llegeix: icona i nom, no un punt de color. */
 html body:not(.shell-winds) #composer #permBtn.obert::before { display:none; }
 html body:not(.shell-winds) #composer #permBtn.obert .perm-icon { display:inline-flex; }
-html body:not(.shell-winds) #composer #permBtn { gap:5px; padding:0 9px; }
+html body:not(.shell-winds) #composer #permBtn { gap:5px; padding:0 9px; width:auto; }
 html body:not(.shell-winds) #composer #permBtn.obert { color:var(--amber) !important; }
 html body:not(.shell-winds) #composer #planFirst[aria-pressed="true"] { color:var(--accent-hi); }
 /* Amb nom: la regla de ≤780 px les deixava en icona, i el compositor sempre
