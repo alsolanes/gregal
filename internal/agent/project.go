@@ -8,7 +8,9 @@ import (
 	"gregal/internal/tools"
 )
 
-// toolPath extreu la ruta objectiu de les eines de fitxers ("" si no n'hi ha).
+// toolPath extreu la ruta objectiu de les eines de fitxers ("" si no n'hi ha),
+// amb els camins /c/… de Git Bash ja com a C:/… a Windows (tools.GitBashDrive),
+// que és on escriurà l'eina.
 func toolPath(name, argsJSON string) string {
 	switch name {
 	case "write", "edit", "patch", "read", "pdf_create",
@@ -28,7 +30,7 @@ func toolPath(name, argsJSON string) string {
 		if len(t) == 0 {
 			return ""
 		}
-		return strings.TrimSpace(t[0])
+		return tools.GitBashDrive(strings.TrimSpace(t[0]))
 	default:
 		return ""
 	}
@@ -38,7 +40,7 @@ func toolPath(name, argsJSON string) string {
 	if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 		return ""
 	}
-	return strings.TrimSpace(a.Path)
+	return tools.GitBashDrive(strings.TrimSpace(a.Path))
 }
 
 // InsideProject diu si path queda dins projectDir (contenció real, no prefix

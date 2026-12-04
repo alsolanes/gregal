@@ -649,6 +649,9 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 // del config i l'eina question. Demanat el 2026-10-16: «si estem en autònom
 // … que decideixi ell les coses i que no demani permisos i ho faci tot».
 func (p *Policy) Decide(mode, name, argsJSON string) (string, string) {
+	// El camí que es jutja és el que l'eina farà servir (resolArgs):
+	// /c/dev/x de Git Bash és C:/dev/x a Windows.
+	argsJSON = tools.GitBashArgs(argsJSON)
 	d, reason := p.decide(mode, name, argsJSON)
 	if mode == ModeAutonomous && d == "ask" {
 		return "allow", reason
@@ -1769,11 +1772,18 @@ func (l *Loop) tanca(ctx context.Context, hist []llm.Message, motiu string) (str
 // hauria hagut prou que un s'oblidés. Les claus són sempre rutes a les
 // nostres eines ("path" a read/write/edit/patch/office/read_image, "dir" a
 // grep/glob); "url", "repo" i companyia no s'hi toquen.
+//
+// Aquí també els camins de Git Bash (/c/dev/x → C:/dev/x a Windows,
+// tools.GitBashArgs), amb o sense directori de sessió: Go hi llegia una
+// arrel de la unitat actual i un write creava C:/c/dev/x dient «escrit».
+// Policy.Decide fa la mateixa traducció, perquè el permís miri el camí que
+// l'eina farà servir.
 // ResolveArgs és resolArgs per a les eines que executa el servidor web
 // (app, publish): "path" i "dir" relatius van contra el projecte.
 func ResolveArgs(dir, argsJSON string) string { return resolArgs(dir, argsJSON) }
 
 func resolArgs(dir, argsJSON string) string {
+	argsJSON = tools.GitBashArgs(argsJSON)
 	if strings.TrimSpace(dir) == "" || strings.TrimSpace(argsJSON) == "" {
 		return argsJSON
 	}
