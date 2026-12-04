@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,6 +40,25 @@ const ScreenshotMaxWidth = 1600
 // Screenshot fa la captura, la desa en un PNG fora del projecte (perquè no
 // surti al diff) i en torna el camí.
 func Screenshot(ctx context.Context, a ScreenshotArgs) (string, error) {
+	return shotFile(ctx, func(ctx context.Context, out string) error {
+		switch a.Target {
+		case "android":
+			return screenshotAndroid(ctx, a.Device, out)
+		case "window":
+			if strings.TrimSpace(a.Window) == "" {
+				return errors.New("window: digues part del títol de la finestra")
+			}
+			return screenshotDesktop(ctx, strings.TrimSpace(a.Window), "", out)
+		case "screen", "":
+			return screenshotDesktop(ctx, "", "", out)
+		}
+		return fmt.Errorf("target desconegut %q (screen, window o android)", a.Target)
+	})
+}
+
+// shotFile fa la captura amb fes en un PNG fora del projecte (perquè no
+// surti al diff), la redueix i en torna el camí.
+func shotFile(ctx context.Context, fes func(ctx context.Context, out string) error) (string, error) {
 	dir := filepath.Join(os.TempDir(), "gregal-captures")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
@@ -46,27 +66,91 @@ func Screenshot(ctx context.Context, a ScreenshotArgs) (string, error) {
 	out := filepath.Join(dir, "captura-"+time.Now().Format("20060102-150405.000")+".png")
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	var err error
-	switch a.Target {
-	case "android":
-		err = screenshotAndroid(ctx, a.Device, out)
-	case "window":
-		if strings.TrimSpace(a.Window) == "" {
-			return "", errors.New("window: digues part del títol de la finestra")
-		}
-		err = screenshotDesktop(ctx, strings.TrimSpace(a.Window), out)
-	case "screen", "":
-		err = screenshotDesktop(ctx, "", out)
-	default:
-		return "", fmt.Errorf("target desconegut %q (screen, window o android)", a.Target)
-	}
-	if err != nil {
+	if err := fes(ctx, out); err != nil {
 		return "", err
 	}
 	if err := shrinkPNG(out, ScreenshotMaxWidth); err != nil {
 		return "", err
 	}
 	return out, nil
+}
+
+// ErrAppTancada: l'app engegada ha acabat abans d'obrir cap finestra.
+var ErrAppTancada = errors.New("el procés ha acabat abans d'obrir cap finestra")
+
+// Es poden canviar als tests: al CI no hi ha finestres de veritat.
+var (
+	llistaFinestres = WindowIDs
+	capturaFinestra = func(ctx context.Context, title, id string) (string, error) {
+		return shotFile(ctx, func(ctx context.Context, out string) error {
+			return screenshotDesktop(ctx, title, id, out)
+		})
+	}
+	pausaFinestres = 300 * time.Millisecond
+)
+
+// WindowIDs torna els identificadors de les finestres visibles que tenen
+// title al títol.
+func WindowIDs(ctx context.Context, title string) ([]string, error) {
+	switch runtime.GOOS {
+	case "windows":
+		c := exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", windowsListScript)
+		c.Env = append(os.Environ(), "GREGAL_SHOT_TITLE="+title)
+		out, err := c.Output()
+		if err != nil {
+			return nil, fmt.Errorf("finestres: %v", err)
+		}
+		return strings.Fields(string(out)), nil
+	case "darwin":
+		return nil, errors.New("capture: a macOS no es pot triar una finestra; engega l'app i fes screenshot amb target screen")
+	}
+	if _, err := exec.LookPath("xdotool"); err != nil {
+		return nil, errors.New("capture: cal xdotool i ImageMagick (import), sota X11")
+	}
+	// xdotool surt amb 1 quan no en troba cap: és una llista buida.
+	out, _ := exec.CommandContext(ctx, "xdotool", "search", "--onlyvisible", "--name", title).Output()
+	return strings.Fields(string(out)), nil
+}
+
+// ShotNewWindow espera una finestra amb title al títol que no sigui a
+// jaHiEren (les que hi havia abans d'engegar l'app: una instància vella no
+// és el que es vol mirar), la deixa pintar durant settle i la captura. viu
+// diu si el procés engegat encara corre: si ha petat, no cal esperar més.
+func ShotNewWindow(ctx context.Context, title string, jaHiEren []string, wait, settle time.Duration, viu func() bool) (string, error) {
+	limit := time.Now().Add(wait)
+	for {
+		ids, err := llistaFinestres(ctx, title)
+		if err != nil {
+			return "", err
+		}
+		for _, id := range ids {
+			if slices.Contains(jaHiEren, id) {
+				continue
+			}
+			if !dormCtx(ctx, settle) {
+				return "", ctx.Err()
+			}
+			return capturaFinestra(ctx, title, id)
+		}
+		if !viu() {
+			return "", ErrAppTancada
+		}
+		if time.Now().After(limit) {
+			return "", fmt.Errorf("cap finestra nova amb %q al títol després de %s", title, wait)
+		}
+		if !dormCtx(ctx, pausaFinestres) {
+			return "", ctx.Err()
+		}
+	}
+}
+
+func dormCtx(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-time.After(d):
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 func screenshotAndroid(ctx context.Context, device, out string) error {
@@ -89,20 +173,25 @@ func screenshotAndroid(ctx context.Context, device, out string) error {
 	return os.WriteFile(out, stdout.Bytes(), 0o600)
 }
 
-// screenshotDesktop captura la pantalla (window == "") o una finestra.
-func screenshotDesktop(ctx context.Context, window, out string) error {
+// screenshotDesktop captura la pantalla (window == "") o una finestra: la
+// primera amb window al títol, o exactament la de l'identificador id.
+func screenshotDesktop(ctx context.Context, window, id, out string) error {
 	var c *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
 		// El títol i el camí van per l'entorn: mai dins del script.
 		c = exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", windowsShotScript)
-		c.Env = append(os.Environ(), "GREGAL_SHOT_TITLE="+window, "GREGAL_SHOT_OUT="+out)
+		c.Env = append(os.Environ(), "GREGAL_SHOT_TITLE="+window, "GREGAL_SHOT_HANDLE="+id, "GREGAL_SHOT_OUT="+out)
 	case "darwin":
 		if window != "" {
 			return errors.New("window: a macOS només es pot capturar la pantalla sencera (target screen)")
 		}
 		c = exec.CommandContext(ctx, "screencapture", "-x", out)
 	default:
+		if id != "" {
+			c = exec.CommandContext(ctx, "import", "-window", id, out)
+			break
+		}
 		var err error
 		if c, err = linuxShotCmd(ctx, window, out); err != nil {
 			return err
@@ -167,7 +256,12 @@ if ([string]::IsNullOrEmpty($title)) {
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
 } else {
-  $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like ('*' + $title + '*') } | Select-Object -First 1
+  $hid = $env:GREGAL_SHOT_HANDLE
+  if ($hid) {
+    $p = Get-Process | Where-Object { [string]$_.MainWindowHandle -eq $hid } | Select-Object -First 1
+  } else {
+    $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like ('*' + $title + '*') } | Select-Object -First 1
+  }
   if (-not $p) {
     $t = (Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join ' | '
     throw "cap finestra amb '$title' al títol. Finestres obertes: $t"
@@ -184,6 +278,11 @@ if ([string]::IsNullOrEmpty($title)) {
 }
 $bmp.Save($env:GREGAL_SHOT_OUT, [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose(); $bmp.Dispose()
+`
+
+// windowsListScript: els identificadors de les finestres amb el títol.
+const windowsListScript = `$t = $env:GREGAL_SHOT_TITLE
+Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like ('*' + $t + '*') } | ForEach-Object { [string]$_.MainWindowHandle }
 `
 
 // shrinkPNG redueix la imatge a maxW d'amplada si és més ampla.

@@ -27,6 +27,13 @@ func miraElResultat(c llm.ToolCall) bool {
 		return true
 	case "browser":
 		return strings.Contains(c.Function.Arguments, `"screenshot"`)
+	case "bash_background":
+		// Amb capture, engega l'app i n'adjunta la captura.
+		var a struct {
+			Capture string `json:"capture"`
+		}
+		_ = json.Unmarshal([]byte(c.Function.Arguments), &a)
+		return strings.TrimSpace(a.Capture) != ""
 	}
 	return false
 }
