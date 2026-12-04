@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"gregal/internal/tools"
@@ -55,6 +56,8 @@ func TestSendFilePolitica(t *testing.T) {
 		{"config.yaml dins del projecte", pol, ModeCode, filepath.Join(proj, "config.yaml"), "deny"},
 		{".env dins del projecte", pol, ModeCode, filepath.Join(proj, ".env.local"), "deny"},
 		{"magatzem de claus d'Android", pol, ModeCode, filepath.Join(proj, "app", "upload.keystore"), "deny"},
+		{"config.yaml pel flux alternatiu de Windows", pol, ModeCode, filepath.Join(proj, "config.yaml") + "::$DATA", "deny"},
+		{"flux alternatiu en autònom", pol, ModeAutonomous, filepath.Join(proj, ".env") + "::$DATA", "deny"},
 		{"secret amb el config que ho permet tot", &Policy{ProjectDir: proj, Tools: map[string]string{"send_file": "allow"}}, ModeCode, filepath.Join(proj, ".env"), "deny"},
 		{"secret en autònom amb el config que ho permet", &Policy{ProjectDir: proj, Tools: map[string]string{"send_file": "allow"}}, ModeAutonomous, filepath.Join(fora, "id_ed25519"), "deny"},
 		{"el config pot permetre un fitxer normal de fora", &Policy{ProjectDir: proj, Tools: map[string]string{"send_file": "allow"}}, ModeCode, filepath.Join(fora, "dades.csv"), "allow"},
@@ -76,6 +79,27 @@ func TestSendFilePolitica(t *testing.T) {
 	}
 	if d, _ := DefaultPolicy().For("send_file", sendArgs(filepath.Join(proj, ".env"))); d != "deny" {
 		t.Fatalf("For secret: %s", d)
+	}
+}
+
+// En autònom ningú no pot aprovar l'enviament d'un fitxer de fora, i la
+// negativa no ha d'ensenyar la drecera: «copia'l al projecte» és una ordre
+// que l'autònom fa sola, i la còpia sortiria sense que ningú ho veiés.
+func TestSendFileAutonomNoSuggereixCopiar(t *testing.T) {
+	proj := t.TempDir()
+	fora := filepath.Join(t.TempDir(), "dades.csv")
+	d, why := (&Policy{ProjectDir: proj}).Decide(ModeAutonomous, "send_file", sendArgs(fora))
+	if d != "deny" {
+		t.Fatalf("fora del projecte en autònom: %s (%s)", d, why)
+	}
+	baix := strings.ToLower(why)
+	for _, pista := range []string{"copy", "copia", "move the file", "into the project"} {
+		if strings.Contains(baix, pista) {
+			t.Fatalf("la negativa no ha de dir com esquivar-la (%q): %s", pista, why)
+		}
+	}
+	if !strings.Contains(baix, "approv") {
+		t.Fatalf("la negativa ha de dir que cal l'aprovació de l'usuari: %s", why)
 	}
 }
 

@@ -88,6 +88,9 @@ func TestFitxerSecretNoEsPublica(t *testing.T) {
 		escriu(".env", "API_KEY=x"),
 		escriu("notes.txt", "-----BEGIN RSA "+"PRIVATE KEY-----\nAAAA\n"),
 	}
+	// Un flux de dades alternatiu de Windows és el mateix fitxer amb un nom de
+	// base que no coincideix amb cap regla: tampoc no surt.
+	secrets = append(secrets, filepath.Join(dir, "config.yaml")+"::$DATA", filepath.Join(dir, ".ssh::$INDEX_ALLOCATION", "id_rsa"))
 	env := filepath.Join(dir, ".env")
 	link := filepath.Join(dir, "foto.png")
 	if err := os.Symlink(env, link); err == nil {

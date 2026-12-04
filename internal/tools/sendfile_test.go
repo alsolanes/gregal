@@ -3,6 +3,7 @@ package tools
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -26,6 +27,13 @@ func TestFitxerSecretConeguts(t *testing.T) {
 		filepath.Join(data, "tokens.json"),
 		filepath.Join(data, "vapid-secret.txt"),
 		filepath.Join(data, "server.key"),
+		// Fluxos de dades alternatius de Windows: el mateix fitxer amb un
+		// altre nom de base.
+		filepath.Join(proj, "config.yaml") + "::$DATA",
+		filepath.Join(proj, ".env") + "::$DATA",
+		filepath.Join(proj, "keys", "id_ed25519") + ":$DATA",
+		filepath.Join(proj, ".ssh::$INDEX_ALLOCATION", "config"),
+		filepath.Join(data, "tokens.json") + "::$DATA",
 	}
 	for _, p := range secrets {
 		if why, ok := FitxerSecret(p); !ok {
@@ -48,6 +56,27 @@ func TestFitxerSecretConeguts(t *testing.T) {
 		if why, ok := FitxerSecret(p); ok {
 			t.Errorf("%s no és un secret (%s)", p, why)
 		}
+	}
+}
+
+// A Windows cap nom de fitxer porta «:»: un camí que en porta després de la
+// unitat és un flux alternatiu i no s'envia, es digui com es digui.
+func TestFitxerSecretFluxAlternatiuDeWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("els fluxos de dades alternatius són de Windows")
+	}
+	dir := t.TempDir()
+	notes := filepath.Join(dir, "notes.txt")
+	if err := os.WriteFile(notes, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{notes + "::$DATA", notes + ":amagat", `dist\app.apk::$DATA`} {
+		if _, ok := FitxerSecret(p); !ok {
+			t.Errorf("%s és un flux alternatiu i no s'ha d'enviar", p)
+		}
+	}
+	if why, ok := FitxerSecret(notes); ok {
+		t.Errorf("%s no és cap secret (%s)", notes, why)
 	}
 }
 

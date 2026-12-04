@@ -670,9 +670,10 @@ func (p *Policy) Decide(mode, name, argsJSON string) (string, string) {
 	d, reason := p.decide(mode, name, argsJSON)
 	if mode == ModeAutonomous && d == "ask" {
 		// Enviar un fitxer de fora fa un enllaç públic: si ningú no pot dir
-		// que sí, no es fa.
+		// que sí, no es fa. La negativa no diu com esquivar-la: «copia'l al
+		// projecte» és un cp que l'autònom fa sol, i la còpia sortiria.
 		if name == "send_file" {
-			return "deny", "autonomous: " + reason + " (nobody can approve it here: copy the file into the project first)"
+			return "deny", "autonomous: " + reason + " (sending a file from outside the work folders needs the user's approval, and nobody can give it in this mode)"
 		}
 		return "allow", reason
 	}

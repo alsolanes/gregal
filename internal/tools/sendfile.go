@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"gregal/internal/profile"
@@ -70,6 +71,13 @@ func FitxerSecret(path string) (string, bool) {
 	if p == "" {
 		return "", false
 	}
+	// A Windows cap nom de fitxer porta «:»: és un flux de dades alternatiu
+	// («config.yaml::$DATA» és config.yaml, «.ssh::$INDEX_ALLOCATION» és
+	// .ssh). EvalSymlinks hi falla mentre que Stat i ReadFile l'obren, així
+	// que ni les regles de noms ni els enllaços resolts el veurien.
+	if runtime.GOOS == "windows" && strings.Contains(p[len(filepath.VolumeName(p)):], ":") {
+		return "un camí amb «:» és un flux de dades alternatiu de Windows", true
+	}
 	cands := []string{filepath.Clean(p)}
 	if abs, err := filepath.Abs(p); err == nil {
 		cands = append(cands, abs)
@@ -109,8 +117,17 @@ var extensionsSecretes = []string{".keychain", ".keychain-db", ".kdbx", ".p12", 
 var paraulesSecretes = []string{"token", "secret", "password", "oauth", "credential", "auth"}
 
 func camiSecret(p string) (string, bool) {
-	slash := strings.ToLower(filepath.ToSlash(filepath.Clean(p)))
-	parts := strings.Split(slash, "/")
+	p = filepath.Clean(p)
+	vol := filepath.VolumeName(p)
+	parts := strings.Split(strings.ToLower(filepath.ToSlash(p[len(vol):])), "/")
+	// El flux alternatiu de Windows («nom:flux», «nom::$DATA») no canvia de
+	// quin fitxer o carpeta es parla: es compara el nom sense.
+	for i, part := range parts {
+		if j := strings.IndexByte(part, ':'); j > 0 {
+			parts[i] = part[:j]
+		}
+	}
+	slash := strings.ToLower(filepath.ToSlash(vol)) + strings.Join(parts, "/")
 	base := parts[len(parts)-1]
 	for _, d := range parts[:len(parts)-1] {
 		if carpetesSecretes[d] {
