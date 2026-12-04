@@ -36,6 +36,9 @@ import (
 //     no el té, un xat amb modalities ["image"] (OpenRouter, Gemini).
 //   - Sense rol: pollinations.ai, gratuït i sense clau, perquè funcioni el
 //     primer dia. roles.image.model: off ho apaga del tot.
+//   - Halogen (model flux2-klein-4b): el mateix /images/generations, amb les
+//     mides de la seva llista (halogenFluxSizes) i sense el segon intent pel
+//     xat. Amb el rol posat, una fallada no surt mai cap a pollinations.
 
 const imageToolTimeout = 3 * time.Minute
 
@@ -138,6 +141,10 @@ func (s *Server) generateImage(ctx context.Context, prompt, shape string) ([]byt
 		return nil, "", "", errors.New("pictures are switched off on this server (roles.image.model: off); tell the user you cannot draw here")
 	case "role":
 		raw, err := openAIImage(ctx, p, role.Model, prompt, shape)
+		if err != nil && halogenImageModel(role.Model) {
+			// El model d'imatges de Halogen no parla pel xat: l'error és el seu.
+			return nil, "", "", fmt.Errorf("image model %s (Halogen) failed: %v; tell the user the picture could not be drawn on this server", role.Model, err)
+		}
 		if err != nil {
 			// Molts proveïdors (OpenRouter, Gemini) fan imatges pel xat.
 			raw2, err2 := chatImage(ctx, p, role.Model, prompt)
@@ -165,9 +172,31 @@ func shapeSize(shape string) (w, h int) {
 	return 1024, 1024
 }
 
-func openAIImage(ctx context.Context, p config.Provider, model, prompt, shape string) ([]byte, error) {
+// halogenFluxSizes: les formes de l'eina amb mides de la llista que Halogen
+// documenta per a flux2-klein-4b (https://peonist.ai/halogen/docs/NPU/#images);
+// qualsevol altra mida la rebutja, i 1024x1536 i 1536x1024 no hi són. Els
+// passos no s'envien: el model en fa quatre i no n'admet cap altre valor.
+var halogenFluxSizes = map[string]string{"square": "1024x1024", "portrait": "576x1024", "landscape": "1024x576"}
+
+// halogenImageModel diu si el model d'imatges és el de la NPU de Halogen.
+func halogenImageModel(model string) bool {
+	return strings.EqualFold(strings.TrimSpace(model), "flux2-klein-4b")
+}
+
+// imageSizeFor: la mida que es demana al model per a una forma.
+func imageSizeFor(model, shape string) string {
+	if halogenImageModel(model) {
+		if size, ok := halogenFluxSizes[shape]; ok {
+			return size
+		}
+		return halogenFluxSizes["square"]
+	}
 	w, h := shapeSize(shape)
-	body, _ := json.Marshal(map[string]any{"model": model, "prompt": prompt, "n": 1, "size": fmt.Sprintf("%dx%d", w, h)})
+	return fmt.Sprintf("%dx%d", w, h)
+}
+
+func openAIImage(ctx context.Context, p config.Provider, model, prompt, shape string) ([]byte, error) {
+	body, _ := json.Marshal(map[string]any{"model": model, "prompt": prompt, "n": 1, "size": imageSizeFor(model, shape)})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(p.BaseURL, "/")+"/images/generations", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
