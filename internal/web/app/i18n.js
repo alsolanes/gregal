@@ -4922,6 +4922,9 @@ Object.assign(EN, {
 
 Object.assign(CA, { 'shell.projects':'Projectes', 'shell.advanced':'Opcions avançades', 'shell.newProjectChat':'Nova conversa en aquest projecte', 'shell.projectFolder':'Els fitxers es desen en aquesta carpeta per defecte.', 'shell.noProjects':'Obre una carpeta amb + per començar.' });
 Object.assign(EN, { 'shell.projects':'Projects', 'shell.advanced':'Advanced options', 'shell.newProjectChat':'New conversation in this project', 'shell.projectFolder':'Files are saved in this folder by default.', 'shell.noProjects':'Open a folder with + to get started.' });
+// Barra neta de Codi (app/shell-layout.js): «Altres», «Espais», «Més eines» i el menú del perfil.
+Object.assign(CA, { 'nav.others':'Altres', 'nav.spaces':'Espais', 'nav.moreTools':'Més eines', 'me.profile':'Nom i foto' });
+Object.assign(EN, { 'nav.others':'Other', 'nav.spaces':'Spaces', 'nav.moreTools':'More tools', 'me.profile':'Name and photo' });
 Object.assign(CA, { 'winds.routineSaved':'La rutina ja està preparada.', 'winds.routineSaveFailed':'No s’ha pogut desar la rutina: {error}' });
 Object.assign(EN, { 'winds.routineSaved':'Your routine is ready.', 'winds.routineSaveFailed':'Could not save the routine: {error}' });
 Object.assign(CA, { 'shell.chat':'Xat', 'shell.navigation':'Navegació principal', 'shell.yourSpace':'El teu espai', 'shell.projectTools':'Eines del projecte', 'shell.closePanel':'Tanca el panell' });

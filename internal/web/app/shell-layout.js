@@ -33,9 +33,62 @@
       for(const id of ['keysBtn','prefsBtn']) if($(id)) tools.append($(id));
       foot.append(tools);
     }
+    const neta=root.gregalProduct==='codi';
+    if(neta) barraNeta(side, rail, quick, foot);
     const more=$('sideMore')?.querySelector('summary');
-    const label=()=>{ if(more) more.dataset.label=title('nav.more'); };
+    const label=()=>{ if(more) more.dataset.label=title(neta ? 'nav.moreTools' : 'nav.more'); };
     label(); document.addEventListener('gregal:idioma',label);
+  }
+  // Barra neta (Codi, 2026-12-04). A dalt, «Nova conversa» i la cerca; al
+  // mig, una sola llista de converses (fixades, projectes i «Altres»); a baix,
+  // «Espais», plegable, amb el que es fa servir cada dia i «Més eines» per a la
+  // resta; al peu, només el perfil, amb Preferències i les dreceres al seu
+  // menú. L'entrada «Xat» s'amaga (CSS): tocar una conversa o «Nova conversa»
+  // ja hi porta. Són els mateixos nodes: els gestors no canvien.
+  function barraNeta(side, rail, quick, foot) {
+    document.body.classList.add('barra-neta');
+    const search=document.querySelector('#conversationNav .conv-search');
+    if(quick && search) quick.append(search);
+    const main=rail.querySelector('.rail-main'), more=$('sideMore');
+    if(main && more) for(const v of ['backlog','memoria','knowledge']) {
+      const b=more.querySelector('.nav-item[data-view="'+v+'"]'); if(b) main.append(b);
+    }
+    const spaces=document.createElement('details');
+    spaces.id='sideSpaces'; spaces.className='side-spaces';
+    spaces.innerHTML='<summary><span class="side-spaces-ico" aria-hidden="true"></span><span data-i18n="nav.spaces"></span></summary>';
+    spaces.querySelector('[data-i18n]').textContent=title('nav.spaces');
+    const KEY='gregal_side_spaces';
+    try { spaces.open=localStorage.getItem(KEY)==='1'; } catch(e) {}
+    spaces.addEventListener('toggle',()=>{ try { localStorage.setItem(KEY, spaces.open?'1':'0'); } catch(e) {} });
+    spaces.append(rail);
+    if(foot) foot.before(spaces); else side.append(spaces);
+    // Perfil: el botó de l'avatar obre un menú (app/user-avatar.js el crida).
+    const me=$('sideMe');
+    if(!foot || !me) return;
+    const menu=document.createElement('div');
+    menu.id='sideMeMenu'; menu.className='side-me-menu'; menu.setAttribute('role','menu'); menu.hidden=true;
+    const item=(btn,key)=>{
+      btn.classList.remove('icon-btn'); btn.classList.add('side-me-item'); btn.setAttribute('role','menuitem');
+      if(!btn.querySelector('.side-me-label')) btn.insertAdjacentHTML('beforeend','<span class="side-me-label" data-i18n="'+key+'"></span>');
+      btn.querySelector('.side-me-label').textContent=title(key);
+      btn.addEventListener('click',()=>close());
+      menu.append(btn);
+    };
+    const profile=document.createElement('button');
+    profile.type='button'; profile.id='sideMeProfile';
+    profile.innerHTML=root.gregalIcon?.('user')||'<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21a8 8 0 0 1 16 0"/></svg>';
+    profile.onclick=async()=>{ const m=await import('./prefs.js'); m.prefs.obre('name'); };
+    item(profile,'me.profile');
+    if($('prefsBtn')) item($('prefsBtn'),'prefs.title');
+    if($('keysBtn')) item($('keysBtn'),'ui.shortcuts');
+    foot.querySelector('.calma-tools')?.remove();
+    foot.append(menu);
+    me.setAttribute('aria-haspopup','menu'); me.setAttribute('aria-expanded','false');
+    function close(){ if(menu.hidden) return; menu.hidden=true; me.setAttribute('aria-expanded','false'); }
+    function open(){ menu.hidden=false; me.setAttribute('aria-expanded','true'); menu.querySelector('button')?.focus(); }
+    root.gregalMeMenu={toggle(){ menu.hidden ? open() : close(); }, close};
+    document.addEventListener('click',e=>{ if(!menu.hidden && !menu.contains(e.target) && !me.contains(e.target)) close(); });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !menu.hidden) { close(); me.focus(); } });
   }
   // Capçalera: a la vista només Canvis, Inspector i ⋯; Fitxers i Preview
   // passen al menú ⋯ amb el seu nom (els mateixos botons i gestors).

@@ -108,7 +108,11 @@
     const boot = () => {
       const button = root.document.getElementById('sideMe');
       if (!button) return;
-      button.onclick = async () => { const m = await import('./prefs.js'); m.prefs.obre('name'); };
+      // A Codi l'avatar obre el menú del perfil (app/shell-layout.js); si no, el nom.
+      button.onclick = async () => {
+        if (root.gregalMeMenu) { root.gregalMeMenu.toggle(); return; }
+        const m = await import('./prefs.js'); m.prefs.obre('name');
+      };
       paint();
       if (typeof root.api === 'function') load();
       root.document.addEventListener('gregal:idioma', paint);

@@ -13,7 +13,10 @@
     canvis:'M8 4v16 M4 8l4-4 4 4 M16 20V4 M12 16l4 4 4-4',
     fitxers:'M3 7V5h7l2 2h9v13H3z',
     knowledge:'M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h10 M9 8h5',
-    memoria:'M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h10 M9 8h5',
+    // Memòria (una base de dades) i Coneixement (un llibre) no poden ser la mateixa icona: a la barra van seguides.
+    memoria:'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3 M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6 M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
+    backlog:'M10 6h10 M10 12h10 M10 18h10 M4 6l1.5 1.5L8 5 M4 12l1.5 1.5L8 11 M4 18l1.5 1.5L8 17',
+    drassana:'M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M12 8v13 M8 11h8 M4 13a8 8 0 0 0 16 0',
     publicacions:'M10 7H7a5 5 0 0 0 0 10h3 M14 7h3a5 5 0 0 1 0 10h-3 M8 12h8',
     terminal:'M4 5h16v14H4z M7 9l3 3-3 3 M13 15h4',
     grafs:'M12 7v4 M5 15v-4h14v4 M9 3h6v4H9z M2 15h6v6H2z M16 15h6v6h-6z',
