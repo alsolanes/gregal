@@ -33,8 +33,7 @@ var (
 )
 
 type drassanaEntry struct {
-	d      *drassana.Driver
-	cancel context.CancelFunc
+	d *drassana.Driver
 }
 
 func drassanaDataDir() string { return profile.DataDir() }
@@ -66,26 +65,19 @@ func (s *Server) drassanaNotify(root string) func(kind, text string) {
 	}
 }
 
-// drassanaGo engega el bucle si no corre.
+// drassanaGo engega el bucle si no corre. RunWhenFree: en reprendre després
+// d'un reinici, el batec del procés d'abans encara sembla viu una estona.
 func drassanaGo(d *drassana.Driver) {
 	if d.Running() {
 		return
 	}
-	drassanaMu.Lock()
-	e := drassanaRun[d.Dir]
-	ctx, cancel := context.WithCancel(context.Background())
-	if e != nil {
-		e.cancel = cancel
-	}
-	drassanaMu.Unlock()
 	go func() {
-		defer cancel()
 		defer func() {
 			if r := recover(); r != nil {
 				log.Printf("drassana: %s s'ha aturat per un pànic: %v", d.Dir, r)
 			}
 		}()
-		if err := d.Run(ctx); err != nil && !errors.Is(err, drassana.ErrBusy) {
+		if err := d.RunWhenFree(context.Background()); err != nil && !errors.Is(err, drassana.ErrBusy) {
 			log.Printf("drassana: %s: %v", d.Dir, err)
 		}
 	}()
@@ -93,13 +85,14 @@ func drassanaGo(d *drassana.Driver) {
 
 // drassanaStopAll talla els bucles en tancar el servidor. L'estat queda
 // «running» a disc: en tornar a arrencar es reprenen (drassanaResumeAll).
+// Talla el bucle que de debò corre (el context que el conductor ha
+// reclamat), no el darrer que s'ha intentat engegar: dos drassanaGo alhora
+// deixaven aquí el cancel del que havia perdut.
 func drassanaStopAll() {
 	drassanaMu.Lock()
 	defer drassanaMu.Unlock()
 	for _, e := range drassanaRun {
-		if e.cancel != nil {
-			e.cancel()
-		}
+		e.d.Cancel()
 	}
 }
 

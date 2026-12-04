@@ -14,6 +14,7 @@ import (
 	"gregal/internal/backlog"
 	"gregal/internal/config"
 	"gregal/internal/llm"
+	"gregal/internal/tools"
 )
 
 // workerBashDeny són les ordres que el worker no pot fer: git i GitHub
@@ -27,6 +28,20 @@ var workerBashDeny = []string{
 // workerDenyTools són les eines natives que el worker no veu servir.
 var workerDenyTools = []string{"git_commit", "gh_pr_create", "gh_issue", "gh_pr", "backlog", "question"}
 
+// workerTools són les úniques eines que el worker pot fer servir: llegir,
+// canviar fitxers i provar-los. Totes les altres es deneguen. Abans es
+// denegava una llista tancada, i el worker podia fer servir (aprovades
+// soles) les eines MCP que la persona tingui configurades: un servidor MCP
+// de GitHub pot fusionar o empènyer. Es deneguen al config i no amb
+// RunOpts.Tools, que treu les regles de les natives que no hi són (i amb
+// elles el «deny» de git_commit si el model se la inventa).
+var workerTools = []string{
+	"read", "write", "edit", "patch", "grep", "glob", "symbols",
+	"bash", "bash_background", "bash_output", "bash_kill",
+	"web_search", "web_fetch", "read_image", "screenshot", "office_read", "pdf_read",
+	"todowrite", "todoread", "knowledge_search",
+}
+
 // workerConfig és una còpia del config amb els permisos del worker. No
 // toca el config de la persona: les llistes es copien abans d'afegir-hi.
 func workerConfig(base *config.Config) *config.Config {
@@ -39,6 +54,15 @@ func workerConfig(base *config.Config) *config.Config {
 	}
 	for _, t := range workerDenyTools {
 		p.Tools[t] = "deny"
+	}
+	permeses := map[string]bool{}
+	for _, t := range workerTools {
+		permeses[t] = true
+	}
+	for _, s := range agent.SpecsAll() {
+		if !permeses[s.Name] {
+			p.Tools[s.Name] = "deny"
+		}
 	}
 	cfg.Permissions = p
 	return &cfg
@@ -83,8 +107,13 @@ func (w AgentWorker) Work(ctx context.Context, dir, task string) (WorkResult, er
 	return out, err
 }
 
+// hasChanges corre dins del pas del worker: un git penjat (un index.lock, un
+// antivirus) el deixava penjat sense límit, perquè el temps de la tirada no
+// arriba a una ordre sense context. Com els altres git interns, tools.GitTimeout.
 func hasChanges(dir string) bool {
-	c := exec.Command("git", "-C", dir, "status", "--porcelain")
+	ctx, cancel := context.WithTimeout(context.Background(), tools.GitTimeout)
+	defer cancel()
+	c := exec.CommandContext(ctx, "git", "-C", dir, "status", "--porcelain")
 	out, err := c.Output()
 	return err == nil && strings.TrimSpace(string(out)) != ""
 }

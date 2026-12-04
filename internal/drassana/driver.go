@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -38,8 +39,9 @@ type Git interface {
 	Push(ctx context.Context, dir, branch string) error
 	// MergeBase fusiona origin/<base> a la branca de la peça (sense
 	// rebase: res de reescriure la història publicada). clean=false vol
-	// dir conflictes, i la fusió s'avorta.
-	MergeBase(ctx context.Context, dir, base string) (clean bool, err error)
+	// dir conflictes, i la fusió s'avorta. sha és el commit de la base que
+	// s'hi ha fusionat: el diff de la peça es compta des d'aquí en endavant.
+	MergeBase(ctx context.Context, dir, base string) (clean bool, sha string, err error)
 }
 
 // DiffInfo resumeix un diff.
@@ -222,10 +224,13 @@ type Driver struct {
 
 	st *State
 
-	ctrl     sync.Mutex
-	running  bool
-	queue    []func(*State) error
-	cancel   context.CancelFunc
+	ctrl    sync.Mutex
+	running bool
+	queue   []func(*State) error
+	cancel  context.CancelFunc
+	// wake desperta el bucle quan la persona hi fa alguna cosa: si no,
+	// una acció en espera (IdleWait, 30 min) no s'aplicava fins a la volta.
+	wake     chan struct{}
 	snapMu   sync.Mutex
 	snap     []byte
 	lastNote string
@@ -243,6 +248,9 @@ var ErrBusy = errors.New("a drassana run is already open in this project: stop i
 
 // Start comença un recorregut nou amb el pla. Si n'hi ha un de viu, error.
 func (d *Driver) Start(root string, plan Plan, dryRun bool) error {
+	if d.otherDriver() {
+		return ErrBusy
+	}
 	if old, err := Load(d.Dir); err == nil && old.Status != StatusStopped && hasOpen(old) {
 		return ErrBusy
 	}
@@ -250,6 +258,7 @@ func (d *Driver) Start(root string, plan Plan, dryRun bool) error {
 	st := &State{
 		Version: 1, Root: root, Base: plan.Base, BaseFrom: plan.From, PlanTitle: plan.Title,
 		DryRun: dryRun, Status: StatusRunning, Current: -1, Started: now, Updated: now,
+		RunID: strconv.FormatInt(now.Unix(), 36),
 	}
 	if dryRun {
 		// Un assaig no toca el remot: treballa des de la base d'origen.
@@ -258,9 +267,35 @@ func (d *Driver) Start(root string, plan Plan, dryRun bool) error {
 	for _, pc := range plan.Pieces {
 		st.Pieces = append(st.Pieces, &PieceState{Piece: pc, Phase: PhaseQueued})
 	}
-	d.st = st
-	d.log(nil, "", fmt.Sprintf("started plan «%s»: %d pieces, base %s (from %s)%s", plan.Title, len(plan.Pieces), st.Base, st.BaseFrom, map[bool]string{true: ", dry run (nothing is pushed)"}[dryRun]))
+	swap := func(*State) error {
+		d.st = st
+		d.log(nil, "", fmt.Sprintf("started plan «%s»: %d pieces, base %s (from %s)%s", plan.Title, len(plan.Pieces), st.Base, st.BaseFrom, map[bool]string{true: ", dry run (nothing is pushed)"}[dryRun]))
+		return nil
+	}
+	// Amb el bucle viu (esperant feina), l'estat nou entra entre dos passos:
+	// canviar-lo per sota del bucle era una cursa i, en espera, el pla nou no
+	// començava fins al cap de mitja hora.
+	d.ctrl.Lock()
+	if d.running {
+		d.queue = append(d.queue, swap)
+		d.ctrl.Unlock()
+		d.wakeUp()
+		return nil
+	}
+	d.ctrl.Unlock()
+	_ = swap(nil)
 	return d.save()
+}
+
+// otherDriver diu si un ALTRE procés (el servidor o un `gregal drassana
+// run`) condueix ara aquest recorregut: tocar-ne l'estat des d'aquí el
+// trepitjaria, i l'altre el tornaria a desar per sobre.
+func (d *Driver) otherDriver() bool {
+	if !Alive(d.Dir) {
+		return false
+	}
+	raw, err := os.ReadFile(filepath.Join(d.Dir, heartbeatFile))
+	return err != nil || strings.TrimSpace(string(raw)) != strconv.Itoa(os.Getpid())
 }
 
 func hasOpen(s *State) bool {
@@ -314,9 +349,13 @@ func (d *Driver) Control(fn func(*State) error) error {
 	if d.running {
 		d.queue = append(d.queue, fn)
 		d.ctrl.Unlock()
+		d.wakeUp()
 		return nil
 	}
 	d.ctrl.Unlock()
+	if d.otherDriver() {
+		return ErrBusy
+	}
 	if d.st == nil {
 		if err := d.Load(); err != nil {
 			return err
@@ -335,12 +374,31 @@ func (d *Driver) Stop(reason string) error {
 		d.log(nil, "", "stopped: "+reason)
 		return nil
 	})
+	d.Cancel()
+	return err
+}
+
+// Cancel talla el bucle ara sense tocar l'estat: és el tancament del
+// servidor, i en tornar a arrencar el recorregut es reprèn.
+func (d *Driver) Cancel() {
 	d.ctrl.Lock()
 	if d.cancel != nil {
 		d.cancel()
 	}
 	d.ctrl.Unlock()
-	return err
+}
+
+func (d *Driver) wakeUp() {
+	d.ctrl.Lock()
+	w := d.wake
+	d.ctrl.Unlock()
+	if w == nil {
+		return
+	}
+	select {
+	case w <- struct{}{}:
+	default:
+	}
 }
 
 // Pause atura en acabar el pas en curs.
@@ -447,9 +505,10 @@ func (d *Driver) Attack(ctx context.Context, root string, n int) error {
 	}))
 }
 
-// Sense recorregut encara, l'etiqueta ja és tot el que calia.
+// Sense recorregut encara (o amb un altre procés que el condueix i que la
+// sincronització portarà), l'etiqueta ja és tot el que calia.
 func ignoreNoState(err error) error {
-	if errors.Is(err, ErrNoState) {
+	if errors.Is(err, ErrNoState) || errors.Is(err, ErrBusy) {
 		return nil
 	}
 	return err
@@ -508,9 +567,9 @@ func (d *Driver) Run(ctx context.Context) error {
 		}
 		switch d.st.Status {
 		case StatusRunning:
-			sleep(ctx, d.runStep(ctx))
+			d.sleep(ctx, d.runStep(ctx))
 		case StatusWaiting:
-			sleep(ctx, d.Opts.IdleWait)
+			d.sleep(ctx, d.Opts.IdleWait)
 			d.applyQueue()
 			if d.st.Status == StatusWaiting && ctx.Err() == nil {
 				d.st.Status = StatusRunning // torna a mirar si hi ha feina nova
@@ -532,7 +591,25 @@ func (d *Driver) claim(cancel context.CancelFunc) bool {
 		return false
 	}
 	d.running, d.cancel = true, cancel
+	if d.wake == nil {
+		d.wake = make(chan struct{}, 1)
+	}
 	return true
+}
+
+// RunWhenFree és Run per reprendre en arrencar: el batec que un procés
+// mort (un reinici, una fallada) ha deixat a disc encara sembla viu una
+// estona, i Run el refusaria. Espera que caduqui i ho torna a provar; si
+// el batec continua viu és que un altre procés condueix de debò, i ErrBusy.
+func (d *Driver) RunWhenFree(ctx context.Context) error {
+	limit := time.Now().Add(4 * heartbeatEvery)
+	for {
+		err := d.Run(ctx)
+		if !errors.Is(err, ErrBusy) || d.Running() || time.Now().After(limit) || ctx.Err() != nil {
+			return err
+		}
+		sleep(ctx, heartbeatEvery/2)
+	}
 }
 
 // runStep fa un pas i torna quant cal esperar. Els errors seguits allarguen
@@ -629,6 +706,23 @@ func sleep(ctx context.Context, d time.Duration) {
 	select {
 	case <-ctx.Done():
 	case <-t.C:
+	}
+}
+
+// sleep del bucle: també s'acaba quan la persona hi fa alguna cosa.
+func (d *Driver) sleep(ctx context.Context, dur time.Duration) {
+	if dur <= 0 {
+		return
+	}
+	d.ctrl.Lock()
+	w := d.wake
+	d.ctrl.Unlock()
+	t := time.NewTimer(dur)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+	case <-t.C:
+	case <-w:
 	}
 }
 
@@ -914,6 +1008,19 @@ func (d *Driver) startIssue(ctx context.Context, p *PieceState) error {
 	if p.Issue != 0 {
 		return d.GH.Label(ctx, root, p.Issue, []string{LabelInProgress}, []string{LabelReady, LabelBlocked})
 	}
+	// Un tall entre crear la issue i desar-ho (un reinici, un Stop) la
+	// deixava oberta sense que l'estat ho sabés, i en reprendre se n'obria
+	// una altra d'igual: abans de crear-la, es busca la que ja hi pugui ser.
+	if open, err := d.GH.Issues(ctx, root, LabelInProgress); err == nil {
+		for _, is := range open {
+			if is.Title == p.Piece.Title && strings.Contains(is.Body, issueMarker) &&
+				strings.Contains(is.Body, "## "+p.Piece.Key+" — ") && d.st.FindIssue(is.Number) == nil {
+				p.Issue = is.Number
+				d.log(p, PhaseStart, fmt.Sprintf("issue #%d was already open: reused", is.Number))
+				return d.save()
+			}
+		}
+	}
 	n, err := d.GH.CreateIssue(ctx, root, p.Piece.Title, issueBody(p), []string{LabelInProgress})
 	if err != nil {
 		return err
@@ -938,7 +1045,7 @@ func (d *Driver) branch(ctx context.Context, p *PieceState) (time.Duration, erro
 	if p.BaseSHA == "" {
 		p.BaseSHA = sha
 	}
-	dir, br, err := d.Git.Worktree(ctx, st.Root, worktreeName(p), p.BaseSHA, false)
+	dir, br, err := d.Git.Worktree(ctx, st.Root, d.worktreeName(p), p.BaseSHA, false)
 	if err != nil {
 		return d.block(ctx, p, "cannot create the worktree: "+err.Error())
 	}
@@ -955,11 +1062,25 @@ func (d *Driver) branch(ctx context.Context, p *PieceState) (time.Duration, erro
 	return d.to(p, next, fmt.Sprintf("worktree %s on %s from %s", dir, br, short(p.BaseSHA)))
 }
 
-func worktreeName(p *PieceState) string {
+// worktreeName és el nom del worktree (i de la branca gregal/<nom>) de la
+// peça. Porta l'id del recorregut: les claus (P1, P2…) i les versions es
+// repeteixen d'un pla a l'altre, i la branca d'una peça d'un recorregut
+// anterior ja existeix (en local i potser al remot, amb la seva PR).
+func (d *Driver) worktreeName(p *PieceState) string {
+	var n string
 	if p.Kind == KindRelease {
-		return "drassana-release-" + strings.ReplaceAll(p.Piece.Release.Version, ".", "-")
+		n = "drassana-release-" + strings.ReplaceAll(p.Piece.Release.Version, ".", "-")
+	} else {
+		n = "drassana-" + strings.Trim(reNoAlnum.ReplaceAllString(strings.ToLower(p.Piece.Key), "-"), "-")
 	}
-	return "drassana-" + strings.Trim(reNoAlnum.ReplaceAllString(strings.ToLower(p.Piece.Key), "-"), "-")
+	if id := d.st.RunID; id != "" {
+		// 48 caràcters com a molt, amb lloc per a «-after».
+		if len(n) > 35 {
+			n = strings.TrimRight(n[:35], "-.")
+		}
+		n += "-" + id
+	}
+	return n
 }
 
 func (d *Driver) attempt(p *PieceState, k string) int {
@@ -1188,6 +1309,15 @@ func (d *Driver) pr(ctx context.Context, p *PieceState) (time.Duration, error) {
 	if head == p.BaseSHA {
 		return d.block(ctx, p, "there is nothing to commit: the branch has no change")
 	}
+	// Les comprovacions corren al worktree i hi poden deixar fitxers (sortides
+	// de build, informes): el que es puja ha de passar els mateixos límits.
+	info, err := d.Git.Diff(ctx, p.Worktree, p.BaseSHA)
+	if err != nil {
+		return 0, err
+	}
+	if stop := d.guard(info); stop != "" {
+		return d.block(ctx, p, stop)
+	}
 	p.CheckedSHA = head
 	if st.DryRun {
 		return d.finish(ctx, p, "dry run: committed on "+p.Branch+" ("+short(head)+"), nothing pushed")
@@ -1199,6 +1329,12 @@ func (d *Driver) pr(ctx context.Context, p *PieceState) (time.Duration, error) {
 		pr, found, err := d.GH.FindPR(ctx, st.Root, p.Branch)
 		if err != nil {
 			return 0, err
+		}
+		// Una PR tancada o fusionada d'aquesta branca amb un altre cap no és
+		// la d'aquesta feina: adoptar-la feia passar per fusionada una peça
+		// que no ho era.
+		if found && pr.State != "OPEN" && pr.HeadSHA != head {
+			found = false
 		}
 		if !found {
 			pr, err = d.GH.CreatePR(ctx, st.Root, p.Branch, st.Base, prTitle(p), prBody(p, d.Opts))
@@ -1213,11 +1349,25 @@ func (d *Driver) pr(ctx context.Context, p *PieceState) (time.Duration, error) {
 }
 
 func (d *Driver) ci(ctx context.Context, p *PieceState) (time.Duration, error) {
+	waited := d.now().Sub(p.CIWaitFrom)
+	// La CI que es llegeix és la del cap de la PR. Just després d'un push la
+	// forja pot ensenyar encara el cap d'abans, amb la CI d'abans (verda, si
+	// la peça tornava d'actualitzar-se amb la base): cal que el cap sigui
+	// el commit comprovat abans de creure-se'n els checks.
+	pr, err := d.GH.PR(ctx, d.st.Root, p.PR)
+	if err != nil {
+		return 0, err
+	}
+	if pr.HeadSHA != p.CheckedSHA {
+		if waited < d.Opts.CINoneGrace {
+			return 15 * time.Second, nil
+		}
+		return d.block(ctx, p, fmt.Sprintf("the PR head (%s) is not the commit that was checked (%s): someone else pushed to the branch, or the forge did not take the push", short(pr.HeadSHA), short(p.CheckedSHA)))
+	}
 	checks, err := d.GH.Checks(ctx, d.st.Root, p.PR)
 	if err != nil {
 		return 0, err
 	}
-	waited := d.now().Sub(p.CIWaitFrom)
 	if len(checks) == 0 {
 		if waited < d.Opts.CINoneGrace {
 			return 30 * time.Second, nil
@@ -1262,6 +1412,10 @@ func (d *Driver) merge(ctx context.Context, p *PieceState) (time.Duration, error
 	}
 	switch pr.State {
 	case "MERGED":
+		// Només és aquesta feina si el que s'ha fusionat és el commit comprovat.
+		if pr.HeadSHA != p.CheckedSHA {
+			return d.block(ctx, p, fmt.Sprintf("PR #%d is merged, but at %s, not at the commit that was checked (%s)", p.PR, short(pr.HeadSHA), short(p.CheckedSHA)))
+		}
 		return d.finish(ctx, p, fmt.Sprintf("PR #%d was already merged", p.PR))
 	case "CLOSED":
 		return d.block(ctx, p, fmt.Sprintf("PR #%d was closed by someone", p.PR))
@@ -1298,14 +1452,24 @@ func (d *Driver) updateBranch(ctx context.Context, p *PieceState) (time.Duration
 	if n := d.attempt(p, "update"); n > 3 {
 		return d.block(ctx, p, "the branch keeps falling behind the base")
 	}
-	clean, err := d.Git.MergeBase(ctx, p.Worktree, base)
+	clean, sha, err := d.Git.MergeBase(ctx, p.Worktree, base)
 	if err != nil {
 		return 0, err
 	}
 	if !clean {
 		return d.block(ctx, p, fmt.Sprintf("PR #%d conflicts with %s and the merge is not clean: resolve it by hand", p.PR, base))
 	}
-	return d.to(p, PhaseCheck, "merged "+base+" into the branch: checking again")
+	// Des d'ara la peça es mesura (límits, revisió) contra la base fusionada:
+	// contra l'antiga, el diff hi sumava tot el que la base havia avançat.
+	if sha != "" {
+		p.BaseSHA = sha
+		if p.Item > 0 {
+			if bl, err := backlog.Open(d.st.Root); err == nil {
+				_, _ = bl.SetWork(p.Item, p.Worktree, sha)
+			}
+		}
+	}
+	return d.to(p, PhaseCheck, "merged "+base+" ("+short(sha)+") into the branch: checking again")
 }
 
 // finishItem dona per fet l'element del backlog, amb l'evidència de la fusió.
@@ -1344,15 +1508,16 @@ func (d *Driver) finish(ctx context.Context, p *PieceState, msg string) (time.Du
 		_ = d.GH.CloseIssue(ctx, st.Root, p.Issue, fmt.Sprintf("Merged into `%s` in #%d by Drassana.", st.Base, p.PR))
 	}
 	if !st.DryRun {
-		_ = d.Git.RemoveWorktree(ctx, st.Root, worktreeName(p))
+		_ = d.Git.RemoveWorktree(ctx, st.Root, d.worktreeName(p))
 	}
 	st.BlockedInRow = 0
 	if p.Kind == KindRelease && !st.DryRun {
 		return d.to(p, PhaseAfter, msg)
 	}
-	if _, err := d.to(p, PhaseDone, msg); err != nil {
-		return 0, err
-	}
+	// Peça feta i release demanada van en un sol desat: entre dos, un
+	// reinici deixava la peça feta i la release perduda.
+	p.Phase, p.Updated = PhaseDone, d.now()
+	d.log(p, PhaseDone, msg)
 	st.Current = -1
 	if r := p.Piece.Release; r != nil {
 		rel := &PieceState{Kind: KindRelease, Phase: PhaseStart, Started: d.now(), Piece: Piece{
@@ -1374,7 +1539,7 @@ func (d *Driver) after(ctx context.Context, p *PieceState) (time.Duration, error
 		if err != nil {
 			return 0, err
 		}
-		dir, _, err := d.Git.Worktree(ctx, st.Root, worktreeName(p)+"-after", sha, true)
+		dir, _, err := d.Git.Worktree(ctx, st.Root, d.worktreeName(p)+"-after", sha, true)
 		if err != nil {
 			return 0, err
 		}
@@ -1386,7 +1551,7 @@ func (d *Driver) after(ctx context.Context, p *PieceState) (time.Duration, error
 			}
 			d.log(p, PhaseAfter, "ran: "+cmd)
 		}
-		_ = d.Git.RemoveWorktree(ctx, st.Root, worktreeName(p)+"-after")
+		_ = d.Git.RemoveWorktree(ctx, st.Root, d.worktreeName(p)+"-after")
 	}
 	if _, err := d.to(p, PhaseDone, "release v"+r.Version+" merged"); err != nil {
 		return 0, err

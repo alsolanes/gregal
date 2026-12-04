@@ -140,18 +140,60 @@ func (p *provaGit) fusio(t *testing.T) {
 	gitT(t, other, "add", ".")
 	gitT(t, other, "commit", "-q", "-m", "b")
 	gitT(t, other, "push", "-q", "origin", "drassana")
-	if clean, err := g.MergeBase(ctx, dir, "drassana"); !clean || err != nil {
+	clean, sha, err := g.MergeBase(ctx, dir, "drassana")
+	if !clean || err != nil {
 		t.Fatalf("fusió neta: %v %v", clean, err)
+	}
+	if want := gitT(t, origin, "rev-parse", "drassana"); sha != want {
+		t.Fatalf("MergeBase torna %q, la base fusionada és %q", sha, want)
+	}
+	if info, err := g.Diff(ctx, dir, sha); err != nil || strings.Contains(strings.Join(info.Files, " "), "b.txt") {
+		t.Fatalf("contra la base fusionada, el diff no ha de portar el que ha fet la base: %+v %v", info, err)
 	}
 	// Ara un conflicte a a.txt: la fusió s'avorta i ho diu.
 	writeT(t, filepath.Join(other, "a.txt"), "u\naltre\n")
 	gitT(t, other, "commit", "-q", "-am", "conflicte")
 	gitT(t, other, "push", "-q", "origin", "drassana")
-	if clean, err := g.MergeBase(ctx, dir, "drassana"); clean || err != nil {
+	if clean, _, err := g.MergeBase(ctx, dir, "drassana"); clean || err != nil {
 		t.Fatalf("conflicte: %v %v", clean, err)
 	}
 	if st := gitT(t, dir, "status", "--porcelain"); st != "" {
 		t.Fatalf("la fusió no s'ha avortat: %q", st)
+	}
+}
+
+// Un fitxer mogut cap a un camí protegit surt amb el camí sencer al diff
+// (amb la detecció de canvis de nom sortia «{a => .github/workflows}/x.yml»
+// i el camí protegit no casava), i els noms amb accents surten tal qual.
+func TestExecGitDiffCanvisDeNom(t *testing.T) {
+	root, _ := repoAmbOrigin(t)
+	ctx, g := context.Background(), ExecGit{}
+	sha, err := g.Fetch(ctx, root, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, _, err := g.Worktree(ctx, root, "drassana-mou", sha, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".github", "workflows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, dir, "mv", "a.txt", ".github/workflows/x.yml")
+	writeT(t, filepath.Join(dir, "nou é.txt"), "x\n")
+	info, err := g.Diff(ctx, dir, sha)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := strings.Join(info.Files, "|")
+	for _, f := range []string{"a.txt", ".github/workflows/x.yml", "nou é.txt"} {
+		if !strings.Contains("|"+files+"|", "|"+f+"|") {
+			t.Fatalf("falta %q al diff: %q", f, files)
+		}
+	}
+	d := &Driver{Opts: Options{}.WithDefaults()}
+	if stop := d.guard(info); !strings.Contains(stop, "protected path") {
+		t.Fatalf("el moviment cap a .github/workflows no s'atura: %q", stop)
 	}
 }
 

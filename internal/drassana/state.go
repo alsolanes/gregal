@@ -84,11 +84,14 @@ type ScoutState struct {
 
 // State és el recorregut sencer, tal com es desa a state.json.
 type State struct {
-	Version      int           `json:"version"`
-	Root         string        `json:"root"`
-	Base         string        `json:"base"`
-	BaseFrom     string        `json:"base_from,omitempty"`
-	PlanTitle    string        `json:"plan_title"`
+	Version   int    `json:"version"`
+	Root      string `json:"root"`
+	Base      string `json:"base"`
+	BaseFrom  string `json:"base_from,omitempty"`
+	PlanTitle string `json:"plan_title"`
+	// RunID distingeix les branques d'aquest recorregut de les d'un altre
+	// amb les mateixes claus (vegeu Driver.worktreeName).
+	RunID        string        `json:"run_id,omitempty"`
 	DryRun       bool          `json:"dry_run,omitempty"`
 	Status       string        `json:"status"`
 	Reason       string        `json:"reason,omitempty"`
