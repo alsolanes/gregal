@@ -144,11 +144,15 @@ func (m Model) memoryCmd() tea.Cmd {
 	}
 	cfg, client, cwd := m.cfg, m.client, m.cwd
 	return func() tea.Msg {
-		notes, err := agent.SuggestMemory(context.Background(), client, cfg, p, r, hist, config.Notes(cwd, ""))
+		ctx := context.Background()
+		notes, err := agent.SuggestMemory(ctx, client, cfg, p, r, hist, config.Notes(cwd, ""))
 		if err != nil {
 			return nil
 		}
-		saved := agent.RememberNotes(cwd, notes)
+		saved := agent.RememberNotes(ctx, agent.NewMemoryJudge(client, cfg, p, r), cwd, notes)
+		// Revisió periòdica (si toca) de les notes del projecte i de la
+		// memòria d'usuari: fusiona duplicats, marca obsolets i refà l'índex.
+		agent.MaybeReviewMemory(ctx, client, cfg, p, r, config.ProjectMemoryPath(cwd), config.UserMemoryPath())
 		if len(saved) == 0 {
 			return nil
 		}

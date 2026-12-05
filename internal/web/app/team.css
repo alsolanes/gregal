@@ -61,31 +61,31 @@
 /* Editor de fluxos: panell de formulari sota el graf. Els inputs escriuen
    a l'esborrany sense reconstruir (conserven el focus); només els canvis
    estructurals refan les llistes. */
-#teamFlowEditor { margin:2px 0 12px; padding:14px 16px; border:1px solid color-mix(in srgb, var(--team-window) 40%, var(--line)); border-radius:20px; background:var(--team-plaster); box-shadow:0 12px 36px var(--ombra); }
+#teamFlowEditor { margin:2px 0 12px; padding:14px 16px; border:1px solid color-mix(in srgb, var(--team-window) 40%, var(--line)); border-radius:var(--r-lg); background:var(--team-plaster); box-shadow:0 12px 36px var(--ombra); }
 #teamFlowEditor[hidden] { display:none; }
 #teamFlowEditor h2 { margin:0 0 8px; }
 #teamFlowEditor h3 { margin:14px 0 6px; color:var(--muted); font-size:var(--t2); font-weight:700; }
-#teamFlowEditor input, #teamFlowEditor select, #teamFlowEditor textarea { min-height:33px; padding:6px 8px; color:var(--text); background:var(--surface); border:1px solid var(--line-hi); border-radius:6px; font:var(--t2) var(--mono,monospace); }
+#teamFlowEditor input, #teamFlowEditor select, #teamFlowEditor textarea { min-height:33px; padding:6px 8px; color:var(--text); background:var(--surface); border:1px solid var(--line-hi); border-radius:var(--r-sm); font:var(--t2) var(--mono,monospace); }
 #teamFlowEditor input:focus, #teamFlowEditor select:focus, #teamFlowEditor textarea:focus { outline:none; border-color:var(--accent); }
 #teamFlowEditor textarea { width:100%; resize:vertical; font-family:inherit; }
 .flow-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; margin:8px 0; }
 .flow-field { display:grid; gap:3px; font-size:var(--t2); color:var(--muted); }
 .flow-buttons { display:flex; flex-wrap:wrap; gap:8px; }
-#flowError { margin:8px 0; padding:9px 12px; border:1px solid color-mix(in srgb, var(--red) 35%, var(--line)); border-radius:10px; background:var(--red-soft); color:var(--red); line-height:1.45; }
+#flowError { margin:8px 0; padding:9px 12px; border:1px solid color-mix(in srgb, var(--red) 35%, var(--line)); border-radius:var(--r-lg); background:var(--red-soft); color:var(--red); line-height:1.45; }
 #flowError[hidden] { display:none; }
 .flow-saved-list { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0; }
 .flow-saved-head { color:var(--muted); font-size:var(--t2); font-weight:700; }
 #flowNodeList { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); }
-.flow-node-card { padding:10px 12px; border:1px solid color-mix(in srgb, var(--team-window) 40%, var(--line)); border-radius:14px; background:var(--surface); }
+.flow-node-card { padding:10px 12px; border:1px solid color-mix(in srgb, var(--team-window) 40%, var(--line)); border-radius:var(--r-lg); background:var(--surface); }
 .flow-node-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
 .flow-node-head strong { color:var(--ink); font-family:var(--mono,monospace); font-size:var(--t2); overflow-wrap:anywhere; }
 .flow-grid { display:grid; gap:6px; }
 #flowEdgeList { display:grid; gap:6px; }
 .flow-edge-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-@media(max-width:760px) { #teamFlowEditor { border-radius:15px; padding:12px; } }
+@media(max-width:760px) { #teamFlowEditor { border-radius:var(--r-lg); padding:12px; } }
 #teamForm { display:grid; gap:6px; margin-bottom:8px; }
 #teamTaskLabel { font-size:var(--t2); color:var(--muted); }
-#teamTask { width:100%; resize:vertical; min-height:64px; max-height:180px; box-sizing:border-box; background:var(--surface); color:var(--ink); border:1px solid var(--line-hi); border-radius:6px; padding:10px 12px; font:inherit; font-size:var(--t3); line-height:1.5; }
+#teamTask { width:100%; resize:vertical; min-height:64px; max-height:180px; box-sizing:border-box; background:var(--surface); color:var(--ink); border:1px solid var(--line-hi); border-radius:var(--r-sm); padding:10px 12px; font:inherit; font-size:var(--t3); line-height:1.5; }
 #teamTask:focus { outline:2px solid var(--accent-hi); outline-offset:2px; }
 .team-actions { display:flex; align-items:center; gap:8px; }
 #teamForm button { min-height:32px; border:1px solid var(--line-hi); border-radius:4px; padding:6px 11px; background:var(--surface); color:var(--ink); font:inherit; font-size:var(--t2); cursor:pointer; }
@@ -111,7 +111,7 @@
 #teamAgents button {
   display:grid; grid-template-columns:40px minmax(0,1fr); grid-template-rows:auto auto; align-items:center; column-gap:8px;
   width:100%; min-height:50px; padding:5px 7px; border:1px solid transparent; border-left:3px solid transparent;
-  border-radius:9px; background:transparent; color:var(--text); text-align:left; cursor:pointer;
+  border-radius:var(--r-sm); background:transparent; color:var(--text); text-align:left; cursor:pointer;
   transition:background-color .14s ease, border-color .14s ease, transform .14s ease;
 }
 #teamAgents button:hover { background:var(--hover); }
@@ -155,7 +155,7 @@
 }
 @media(max-width:760px) {
   #teamPage { padding:12px; }
-  .team-layout { grid-template-columns:minmax(0,1fr); border-radius:15px; }
+  .team-layout { grid-template-columns:minmax(0,1fr); border-radius:var(--r-lg); }
   .team-floor { aspect-ratio:auto; width:100%; height:clamp(260px,62vw,380px); min-height:0; }
   .team-detail { border-left:0; border-top:1px solid var(--line); max-height:none; display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
   .team-detail > h2:first-child { grid-column:1/-1; }
@@ -185,7 +185,7 @@
 .team-tools-toggle { display:inline-flex; align-items:center; gap:6px; font-size:var(--t2); color:var(--muted); margin-right:8px; }
 #teamApprovals { display:flex; flex-direction:column; gap:8px; margin:8px 0; }
 #teamApprovals:empty { display:none; }
-.team-approval { border:1px solid var(--amber, #c98a2b); border-radius:8px; padding:10px 12px; background:var(--panel); }
+.team-approval { border:1px solid var(--amber, #c98a2b); border-radius:var(--r-sm); padding:10px 12px; background:var(--panel); }
 .team-approval pre { margin:6px 0; max-height:140px; overflow:auto; font-size:var(--t1); white-space:pre-wrap; word-break:break-word; }
 .team-approval-row { display:flex; gap:8px; }
 .team-defined ul { list-style:none; margin:0; padding:0; font-size:var(--t2); }

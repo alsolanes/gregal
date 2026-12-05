@@ -451,17 +451,21 @@ func (s *Server) queueMemorySuggestion(mode, workspace string, execs int, cutSho
 	s.mu.Lock()
 	cfg, client := s.cfg, s.client
 	s.mu.Unlock()
+	personal := s.personalMemoryPath()
 	started := time.Now().UTC()
 	memSuggestions.Store(s, memSuggestion{State: "pending", Notes: []string{}, Workspace: workspace, At: started})
 	go func() {
 		defer recoverGo("extras")
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 		defer cancel()
 		notes, err := memorySuggester(ctx, client, cfg, p, role, hist, config.Notes(workspace, ""))
 		if err != nil {
 			log.Printf("memory suggestion error: %s", redactError(err))
 		}
-		saved := agent.RememberNotes(workspace, notes)
+		saved := agent.RememberNotes(ctx, agent.NewMemoryJudge(client, cfg, p, role), workspace, notes)
+		// Revisió periòdica (si toca), quan ja s'ha publicat l'estat: notes
+		// del projecte i memòria personal de qui ha fet el torn.
+		defer agent.MaybeReviewMemory(ctx, client, cfg, p, role, config.ProjectMemoryPath(workspace), personal)
 		state := "none"
 		if len(saved) > 0 {
 			state = "saved"

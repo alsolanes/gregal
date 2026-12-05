@@ -19,7 +19,7 @@
 .pati-scene {
   --pati-sky-a:#BFE3F5; --pati-sky-b:#E6F4FA; --pati-sand-a:#EED9AE; --pati-sand-b:#DDC28E;
   --pati-grass:#8DBF6A; --pati-path:#F6E9CC; --pati-wall:#D7A77A; --pati-leaves:#7DB36A; --pati-plot:#F8EBCF; --pati-plaza:#F3E1BB;
-  position:relative; height:clamp(420px,64vh,720px); border-radius:18px; overflow:hidden; border:1px solid var(--line-hi);
+  position:relative; height:clamp(420px,64vh,720px); border-radius:var(--r-lg); overflow:hidden; border:1px solid var(--line-hi);
   background:var(--pati-sand-b); box-shadow:0 14px 34px color-mix(in srgb,var(--ombra) 22%,transparent);
   user-select:none; -webkit-user-select:none;
 }
@@ -68,7 +68,7 @@
   position:absolute; width:110px; transform:translate(-50%,-92%); display:flex; flex-direction:column; align-items:center;
   background:transparent; border:0; padding:0; cursor:grab; color:inherit; font:inherit; touch-action:none; pointer-events:auto;
 }
-.pati-wind:focus-visible { outline:3px solid var(--vw-accent); outline-offset:3px; border-radius:12px; }
+.pati-wind:focus-visible { outline:3px solid var(--vw-accent); outline-offset:3px; border-radius:var(--r-lg); }
 .pati-wind .winds-face { position:relative; width:78px; height:78px; transition:transform .25s; filter:drop-shadow(0 3px 2px rgba(60,40,20,.18)); }
 .pati-wind.face-left .winds-face { transform:scaleX(-1); }
 .pati-wind:hover { z-index:9000 !important; }
@@ -78,7 +78,7 @@
 .pati-shadow { position:absolute; bottom:24px; left:50%; width:52px; height:9px; transform:translateX(-50%); border-radius:50%; background:rgba(70,50,25,.22); filter:blur(1px); }
 .pati-name { margin-top:-2px; font-size:var(--t2); font-weight:650; color:#3E3020; background:rgba(255,250,240,.86); border-radius:999px; padding:1px 8px; white-space:nowrap; }
 .pati-scene.is-night .pati-name { background:rgba(30,34,52,.82); color:#EDE6FF; }
-.pati-doing { display:none; margin-top:3px; font-size:var(--t2); color:#3E3020; background:rgba(255,250,240,.96); border:1px solid rgba(60,48,36,.25); border-radius:8px; padding:2px 8px; white-space:nowrap; }
+.pati-doing { display:none; margin-top:3px; font-size:var(--t2); color:#3E3020; background:rgba(255,250,240,.96); border:1px solid rgba(60,48,36,.25); border-radius:var(--r-sm); padding:2px 8px; white-space:nowrap; }
 .pati-wind:hover .pati-doing, .pati-wind:focus-visible .pati-doing { display:block; }
 /* Caminar, córrer i pols. */
 .pati-wind.is-moving .winds-face { animation:pati-walk .45s ease-in-out infinite; }
@@ -118,7 +118,7 @@
 @keyframes pati-float { 0% { transform:translateY(4px); opacity:0; } 25% { opacity:1; } 100% { transform:translateY(-18px); opacity:0; } }
 .pati-bubble {
   position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:2px; max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-  font-size:var(--t3); font-weight:600; color:#2D2418; background:#FFFDF7; border:1.5px solid #3B3024; border-radius:12px; padding:3px 10px; z-index:3;
+  font-size:var(--t3); font-weight:600; color:#2D2418; background:#FFFDF7; border:1.5px solid #3B3024; border-radius:var(--r-lg); padding:3px 10px; z-index:3;
   animation:pati-pop .25s ease-out; pointer-events:none;
 }
 .pati-bubble::after { content:''; position:absolute; left:50%; bottom:-6px; transform:translateX(-50%) rotate(45deg); width:8px; height:8px; background:#FFFDF7; border-right:1.5px solid #3B3024; border-bottom:1.5px solid #3B3024; }
@@ -129,7 +129,7 @@
 @keyframes pati-pop-in { from { transform:translate(-50%,-50%) scale(0); } }
 .pati-balloon { position:absolute; font-size:var(--t6); pointer-events:none; z-index:9500; animation:pati-up 3.6s ease-out forwards; }
 @keyframes pati-up { 0% { transform:translateY(0) scale(.6); opacity:0; } 15% { opacity:1; } 100% { transform:translateY(-200px) translateX(12px) scale(1); opacity:0; } }
-.pati-sign { position:absolute; width:250px; display:flex; flex-direction:column; gap:2px; text-align:left; font:inherit; font-size:var(--t3); color:#2D2418; background:#FFF6DE; border:2px solid #8A6A45; border-radius:10px; padding:7px 11px; box-shadow:0 4px 10px rgba(60,40,20,.2); cursor:pointer; z-index:9200; pointer-events:auto; animation:pati-rise .3s ease-out; }
+.pati-sign { position:absolute; width:250px; display:flex; flex-direction:column; gap:2px; text-align:left; font:inherit; font-size:var(--t3); color:#2D2418; background:#FFF6DE; border:2px solid #8A6A45; border-radius:var(--r-lg); padding:7px 11px; box-shadow:0 4px 10px rgba(60,40,20,.2); cursor:pointer; z-index:9200; pointer-events:auto; animation:pati-rise .3s ease-out; }
 .pati-sign strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .pati-sign span { color:#6B5A44; font-size:.9em; }
 .pati-sign:hover { background:#FFEFC2; }
@@ -137,7 +137,7 @@
 
 /* Panell de la rotllana i fitxa d'un vent (fixos sobre l'escena). */
 .pati-circle-panel, .pati-card {
-  background:var(--surface); border:1px solid var(--line-hi); border-radius:14px; padding:12px 14px;
+  background:var(--surface); border:1px solid var(--line-hi); border-radius:var(--r-lg); padding:12px 14px;
   box-shadow:0 10px 26px color-mix(in srgb,var(--ombra) 25%,transparent); font-size:var(--t2); color:var(--text);
 }
 .pati-circle-panel { position:absolute; left:12px; bottom:12px; z-index:20; width:min(440px,calc(100% - 24px)); display:flex; flex-direction:column; gap:10px; animation:pati-rise .25s ease-out; }
@@ -147,7 +147,7 @@
 .pati-btn:hover { background:var(--surface-hi); }
 .pati-btn.primary { background:var(--vw-accent); color:var(--vw-ink); border-color:transparent; }
 .pati-task { display:flex; gap:8px; align-items:flex-end; }
-.pati-task textarea { flex:1; resize:vertical; font:inherit; font-size:var(--t2); background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:7px 10px; }
+.pati-task textarea { flex:1; resize:vertical; font:inherit; font-size:var(--t2); background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:var(--r-lg); padding:7px 10px; }
 .pati-card { position:absolute; top:12px; right:12px; width:min(330px,calc(100% - 24px)); z-index:21; display:flex; flex-direction:column; gap:8px; }
 .pati-card-head { display:flex; gap:10px; align-items:center; }
 .pati-card-head .winds-face { width:56px; height:56px; flex:none; }

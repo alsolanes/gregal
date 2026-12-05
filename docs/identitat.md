@@ -1,4 +1,4 @@
-﻿# Gregal Visual Identity: The Northeast Wind
+﻿# Gregal Visual Identity: The Northeast Wind (Carta nàutica)
 
 This document is the source of truth for the shared palette. `internal/tui/theme.go`,
 `internal/web/index.html` (`:root`) and `android/.../Screens.kt` derive their
@@ -15,82 +15,95 @@ applicable, identifiers from `theme.go`. Hex values are uppercase; tests
 compare them case-insensitively. The names are historical (the palette used
 to be sea foam and sand); the roles are what matter.
 
-**Android default.** On Android, people who have not chosen a theme get
-*Atmosfera* (`AtmosferaFosc`/`AtmosferaClar` in `Theme.kt`): a slightly blue
-dark base (`#101218`, surfaces `#191D26` and `#252B36`, accent `#929CE5`)
-instead of true black. This palette stays the `gregal` theme, which anyone can
-still pick, and it is still the default on the web and in the TUI.
-
-**Principles.** Near-neutral cool grays (a hint of blue, like the sky when the
-northeast wind clears it) carry 90% of the screen. One confident accent, the
-*soft blue* of the logo (a little quieter than the logo itself; it replaced a lime that shouted too much), appears only where there is something to do: primary buttons,
-focus rings, the active navigation item and links. Semantic colors (success,
-warning, danger, info) are reserved for state. The playful aqua (`onada`) is
-the rare fun touch: mascot, celebrations, retro reactions, autonomous mode.
-In the dark theme elevation is expressed with lighter surfaces
-(`fons` < `abisme` < `night` < `superficieAlta`), not heavy shadows, and a soft
-ambient light of the accent (or of the wind you are talking to) at the top of
-the conversation. Body
-text is at least 4.5:1 (WCAG 2.2 AA) and APCA Lc ≥ 90; even `faint` passes
-4.5:1 on every surface; borders that matter (`boxIdle`) reach 3:1.
+**Direction: «Instrument».** The look AI tools paint by default (near-black
+cool slate, a single periwinkle accent, an accent glow at the top, 20 px cards
+with 10% borders, Inter) is exactly what Gregal must not be. Gregal is an
+engineering tool and dresses like one: the ground is **graphite** (a gray
+with a thread of green, not blue-black), four surfaces rise in tone without
+halos, and the one confident accent is **ochre**, the colour of the gust in
+the mark. The accent appears only where there is something to do: send, the
+active mode, focus and the dot of the active row. Semantic colours (success,
+warning, danger, info) are reserved for state. The sea-glass aqua (`onada`)
+is the rare playful touch. There is **no ambient glow**: elevation is tone
+(`fons` < `abisme` < `night` < `superficieAlta`), not shadows. Body text is
+at least 4.5:1 (WCAG 2.2 AA) on every surface; even `faint` passes 4.5:1;
+borders that matter (`boxIdle`) reach 3:1. `internal/tema` has a test that
+checks these tables against `tema.go` and the contrast of every text token.
 
 | name | hex | role |
 |---|---|---|
-| `escuma` | `#8A9BF0` | **primary accent** (soft blue, the logo's): send, buttons, focus, active nav, links |
-| `escumaClara` | `#B0BCF7` | primary hover and animation highlight |
-| `arena` | `#F2B48E` | **warning**, CODE mode |
-| `onada` | `#7FD6C2` | **playful secondary** (aqua): weathervane gusts, celebrations, autonomous mode, diff hunks |
-| `algua` | `#2C3137` | subdued lines, rails and decorative borders |
-| `fons` | `#0B0D12` | main background: night slate, so the ambient light has something to glow on |
-| `abisme` | `#0E1117` | sidebar, panels and code blocks: a step above the background, plus hairlines |
-| `night` | `#151921` | raised surfaces: cards, inputs and menus |
-| `superficieAlta` | `#1E232C` | hovered or selected surface (highest elevation) |
-| `text` | `#DEE2E7` | primary text, including assistant responses |
-| `ink` | `#F2F4F7` | strong text: headings and brand name |
-| `slate` | `#A7AEB8` | muted text: metadata and descriptions |
-| `faint` | `#9098A3` | subdued text: keyboard hints and version (still ≥4.5:1) |
-| `green` | `#86E3A6` | success, additions and completed tools |
-| `red` | `#FF8F86` | danger: errors, deletions and denied actions |
-| `lila` | `#C9B2FF` | **info**: GOAL mode text |
-| `lilaFons` | `#2A2645` | GOAL mode badge background |
+| `escuma` | `#E0A458` | **primary accent** (ochre): send, active mode, focus, active row, links |
+| `escumaClara` | `#EDBE7E` | primary hover and animation highlight |
+| `arena` | `#F29A74` | **warning** (coral), CODE mode |
+| `onada` | `#7FC9C9` | **playful secondary** (sea glass): weathervane gusts, celebrations, autonomous mode, diff hunks |
+| `algua` | `#22303A` | solid rules, rails and decorative borders |
+| `fons` | `#0D1417` | main background: graphite |
+| `abisme` | `#10181C` | sidebar, panels and code blocks |
+| `night` | `#151F24` | raised surfaces: composer, cards, inputs and menus |
+| `superficieAlta` | `#1C282E` | hovered or selected surface (highest elevation) |
+| `text` | `#D9DEDF` | primary text, including assistant responses |
+| `ink` | `#F3F5F4` | strong text: headings and brand name |
+| `slate` | `#95A2A8` | muted text: metadata and descriptions |
+| `faint` | `#8A989F` | subdued text: keyboard hints and version (still ≥4.5:1) |
+| `green` | `#7FCF9E` | success, additions and completed tools |
+| `red` | `#F08A8A` | danger: errors, deletions and denied actions |
+| `lila` | `#C3ACF5` | **info**: GOAL mode text |
+| `lilaFons` | `#2A2840` | GOAL mode badge background |
 
 Web hairlines (`--line`, `--line-hi`, `--codi-vora`) are a cool gray
-(`#C9D1E6`) at 10% and 20% opacity, not the accent: the accent stays scarce.
-On the accent, text is `fons` (black on the light blue, 8:1).
+(`#9AA9B0`) at 10% and 20% opacity, not the accent: the accent stays scarce.
+On the accent, text is `fons` (graphite on ochre, 8.5:1).
+
+The «Negre pur» theme (`negre`) is the same palette with true black for
+`fons` and `abisme` (AMOLED) and surfaces `#0F171B` / `#182226`.
 
 ## Paleta clara (Light Palette)
 
-The same palette in a light theme. Token roles remain the same. Accents are
-darker so they read on white and white text reads on them (all ≥4.5:1).
+The same instrument by day: a light gray ground, white surfaces, graphite
+ink and a darker ochre. Token roles remain the same. Accents are darker so
+they read on light surfaces and light text reads on them (all ≥4.5:1).
 
 | name | hex | role |
 |---|---|---|
-| `escumaClar` | `#17323D` | **primary accent** on light backgrounds |
-| `escumaClaraClar` | `#0D232C` | primary hover |
-| `arenaClar` | `#9A4E1E` | **warning**, CODE mode |
-| `onadaClar` | `#0A6E62` | playful secondary (deep aqua) |
-| `fonsClar` | `#EEF1EC` | main background |
-| `abismeClar` | `#E4E9E3` | sidebar and panels |
-| `nightClar` | `#FFFFFF` | surfaces: cards and inputs |
-| `superficieAltaClar` | `#DEE5DE` | hovered surface |
-| `textClar` | `#1C2D35` | primary text |
-| `inkClar` | `#10202A` | strong text |
-| `slateClar` | `#4C5F5C` | muted text |
-| `faintClar` | `#52645E` | subdued text (≥4.5:1 even on `superficieAltaClar`) |
-| `alguaClar` | `#D2DBD3` | hairlines, rails and borders |
-| `greenClar` | `#2F6B1F` | success and additions |
-| `redClar` | `#C2332E` | danger: errors and deletions |
-| `lilaClar` | `#7444D6` | info: GOAL mode text |
+| `escumaClar` | `#855614` | **primary accent** on light backgrounds |
+| `escumaClaraClar` | `#6F470F` | primary hover |
+| `arenaClar` | `#A3461C` | **warning**, CODE mode |
+| `onadaClar` | `#0E6670` | playful secondary (deep sea glass) |
+| `fonsClar` | `#F5F7F7` | main background: light gray |
+| `abismeClar` | `#ECEFF0` | sidebar and panels |
+| `nightClar` | `#FFFFFF` | surfaces: composer, cards and inputs |
+| `superficieAltaClar` | `#E3E8EA` | hovered surface |
+| `textClar` | `#1B2428` | primary text |
+| `inkClar` | `#0D1417` | strong text |
+| `slateClar` | `#4A575D` | muted text |
+| `faintClar` | `#4E5B61` | subdued text (≥4.5:1 even on `superficieAltaClar`) |
+| `alguaClar` | `#D5DCDF` | hairlines, rails and borders |
+| `greenClar` | `#2D6A3F` | success and additions |
+| `redClar` | `#B0283F` | danger: errors and deletions |
+| `lilaClar` | `#6B3FC7` | info: GOAL mode text |
 | `lilaFonsClar` | `#EEE8FD` | GOAL mode background |
 
-The light theme's hairlines use a deep navy (`#1E2A4A`) at 14% and 28%
-opacity. On the accent, text is white or `fonsClar` (5.3:1 / 4.9:1).
+The light theme's hairlines use graphite (`#0D1417`) at 14% and 28%
+opacity. On the accent, text is `nightClar` (white).
 
-**Pure black (`negre`).** The dark theme with true black, for AMOLED screens
-that switch the pixels off: `fons` and `abisme` `#000000`, `night` `#121417`,
-`superficieAlta` `#1C1F23`, everything else as the dark theme and no ambient
-light. It is `Negre()` in `internal/tema/tema.go`, *Negre pur (AMOLED)* in
-Preferences → Appearance and `theme: negre` in the TUI.
+## Lletra i forma
+
+- **IBM Plex Sans** for the interface and reading (14 px UI), weights 400,
+  500 and 600: an engineering face, sober and legible. Headings are Plex at
+  600, no forced capitals; section labels are small and quiet (`faint`,
+  500), not tracked uppercase.
+- **IBM Plex Mono** (400, 500) for code, paths, branches, the model name,
+  timings and keyboard hints.
+- Both are bundled (OFL, latin subset) under `internal/web/app/fonts/` and
+  loaded by `app/instrument.css`; Preferències and server branding can still
+  override them (`--font`, `--mono`). The TUI keeps the terminal's font;
+  Android keeps the system font for now.
+- **Shape:** 4–6 px radius for controls (`--r-sm`), 8–10 px for boxes
+  (`--r-lg`, the composer 10 px); solid 1 px rules; no glow, no translucent
+  coloured halos. The inspired themes keep their own rounder shapes.
+- **Gesture: the ochre dot.** The active row in a list carries a small
+  ochre dot, and the active mode is an ochre badge. Nothing else is ochre
+  unless it can be pressed.
 
 ## Temes inspirats
 
@@ -121,14 +134,14 @@ chroma i el de glamour.
 
 | categoria | fosc | clar | ve de |
 |---|---|---|---|
-| paraula clau | `#C4A8FF` | `#7444D6` | `lila` |
-| cadena | `#6EDB95` | `#187A41` | `green` |
-| número | `#F5C451` | `#9A5B00` | `arena` |
-| comentari | `#7D869A` | `#5F6879` | entre `slate` i `faint` (clar: `faint`) |
-| funció | `#A3B0FF` | `#3D47C7` | `escumaClara` |
-| tipus | `#5CE1D6` | `#0A776F` | `onada` |
-| operador | `#A3AABA` | `#545D71` | `slate` |
-| nom | `#E4E7EF` | `#1F2433` | `text` |
+| paraula clau | `#E0A458` | `#855614` | `escuma` |
+| cadena | `#7FCF9E` | `#2D6A3F` | `green` |
+| número | `#F29A74` | `#A3461C` | `arena` |
+| comentari | `#8A989F` | `#4E5B61` | `faint` |
+| funció | `#8FBBD9` | `#1F5A85` | blau |
+| tipus | `#C3ACF5` | `#6B3FC7` | `lila` |
+| operador | `#95A2A8` | `#4A575D` | `slate` |
+| nom | `#D9DEDF` | `#1B2428` | `text` |
 
 ## Insígnies de mode
 
@@ -146,9 +159,9 @@ llevat d'OBJECTIU.
 ## Correspondència per front
 
 **TUI** (`theme.go`): els noms de la taula són els identificadors. `boxIdle`
-(`#626B80`, clar `#7E879B`) és la vora del composer en repòs: un gris entre
-`algua` i `faint` que arriba a 3:1 sobre el fons; s'hi tolera com a únic to
-derivat.
+(`#55676F`, clar `#7D8A90`) és la vora del composer en repòs: un gris de grafit
+entre `algua` i `faint` que arriba a 3:1 sobre el fons; s'hi tolera com a únic
+to derivat.
 
 **Web i escriptori** (`index.html :root`):
 
@@ -188,12 +201,12 @@ La sortida de diagnòstic conserva el glif `≋`.
 ## Marca
 
 - **Gràfica: la ratxa de vent amb dos ulls** (Ventet, `internal/web/app/ventet.svg`,
-  vista 1024): `escuma` amb un degradat suau cap a `escumaClara` i els ulls en
-  `fons`. És la icona de l'escriptori, la web (favicon i `.brand-mark`), VS
+  vista 1024): l'ocre, amb un degradat suau d'`escumaClara` a un ocre torrat, i
+  els ulls en `fons`. És la icona de l'escriptori, la web (favicon i `.brand-mark`), VS
   Code, el complement d'Office i el llançador d'Android (aquí sobre un fons
   `abisme`→`superficieAlta`). Allà on es pugui pintar una imatge, és aquesta.
 - **Icona d'app**: la mateixa marca sobre la rajola fosca del llançador
-  d'Android (radial `#262B3A`→`#0E1015` amb un filet d'`escumaClara`), perquè
+  d'Android (radial `#1C282E`→`#0D1417`, grafit, amb un filet d'`escumaClara`), perquè
   contrasti a barres clares i fosques. És l'icona de Windows (`.ico` amb marcs
   de 16 a 256 px, els petits ajustats al píxel), Linux, el favicon, el manifest,
   l'extensió de Chrome i el complement d'Office. Tot surt de `desktop/icon.py`.
@@ -264,8 +277,9 @@ s'ha penjat.
 
 - Terminal i codi: monoespaiada del sistema (`ui-monospace, SFMono-Regular,
   Menlo, Consolas, "Liberation Mono"`).
-- UI de web, escriptori i mòbil: sans del sistema. Sense tipografies
-  descarregades: no hi ha xarxa garantida i el TUI no en pot fer servir.
+- UI de web i escriptori: IBM Plex Sans i Plex Mono, servides pel mateix
+  Gregal (no cal xarxa). Mòbil: sans del sistema. El TUI fa servir la
+  lletra del terminal.
 - Títols en negreta i sense majúscules forçades llevat de les insígnies i les
   etiquetes d'estat (`TREBALLANT`, `CONFIRMA L'ACCIÓ`).
 

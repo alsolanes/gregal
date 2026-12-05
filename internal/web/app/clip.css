@@ -17,7 +17,7 @@ body.gclip { font:var(--t4)/1.65 Inter, system-ui, -apple-system, "Segoe UI", sa
 .gclip-body h1, .gclip-body h2, .gclip-body h3 { color:var(--ink); line-height:1.3; margin:20px 0 8px; }
 .gclip-body blockquote { margin:12px 0; padding:4px 14px; border-left:3px solid var(--accent); color:var(--muted); }
 .gclip-body .gregal-card, .gclip-body .gregal-result { max-width:none; }
-.gclip-chart { position:relative; height:320px; margin:14px 0; padding:12px; border-radius:14px; background:var(--surface); border:1px solid var(--line); }
+.gclip-chart { position:relative; height:320px; margin:14px 0; padding:12px; border-radius:var(--r-lg); background:var(--surface); border:1px solid var(--line); }
 .gclip-foot { margin-top:34px; padding-top:14px; border-top:1px solid var(--line); color:var(--faint); font-size:var(--t2); }
 @media (max-width:560px) { .gclip-main { padding:20px 14px 32px; } .gclip-title { font-size:var(--t5); } }
 .gclip-hascard .gclip-title { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }

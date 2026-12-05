@@ -477,7 +477,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			var extra map[string]any
 			forced := torn.Forcada(c.ID)
 			if c.Function.Name == "browser" {
-				extra = map[string]any{"reason": s.browserReason(torn.Motiu(c.ID)), "forced": forced}
+				extra = map[string]any{"reason": agent.BrowserAskReason(s.id, c.Function.Arguments, s.browserReason(torn.Motiu(c.ID)), s.tr("ca", "en") == "en"), "forced": forced}
 			}
 			ok, caducada := s.waitApproval(runCtx, emit, c.ID, c.Function.Name, c.Function.Arguments, agent.Sig(c.Function.Name, c.Function.Arguments), mode != agent.ModeAutonomous && !forced, extra)
 			if runCtx.Err() != nil {

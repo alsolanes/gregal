@@ -1527,6 +1527,41 @@ notes velles fora) i n'ensenya el diff abans d'escriure. Des de la línia
 d'ordres: `gregal memory tidy [--dry-run] [--yes] [--dir ruta]` ensenya el
 diff i pregunta abans d'escriure.
 
+Totes dues memòries (`~/.config/gregal/memory.md` i `.gregal/memory.md`) són
+un índex: un record per línia, agrupats per tipus (preferències, context,
+decisions, convencions, ordres, paranys, altres), els revisats més
+recentment primer. Cada línia continua sent `- <creat>: <resum d'una línia>`,
+i un comentari al final en guarda l'id, el tipus i la data de l'última
+revisió. Els fitxers vells es llegeixen tal com són i prenen aquesta forma
+la primera vegada que s'hi escriu.
+
+Quan una nota nova diu el mateix que una de desada, es renova la desada en
+lloc de duplicar-la, i quan només hi afegeix detall, la substitueix. Quan una
+nota que Gregal ha après sol contradiu una de desada, no se sobreescriu res:
+queda a «Pending confirmation» i l'agent et pregunta quina és la bona
+(després l'eina `memory` es queda amb la nova, la vella o totes dues).
+L'agent també pot desar, actualitzar i oblidar notes del projecte amb
+aquesta eina.
+
+De tant en tant, després d'un torn de codi, Gregal revisa cada memòria: si
+no s'ha revisat mai, quan hi ha 10 records nous o canviats, o 30 dies
+després de l'última revisió si hi ha hagut canvis. La revisió fusiona
+duplicats, classifica els records, marca els obsolets (queden a la secció
+«Stale», fora del prompt, i marxen a la revisió següent) i reescriu
+l'índex, amb una còpia a `memory.md.bak`. Mai no hi afegeix fets. Es
+configura o es desactiva al `config.yaml`:
+
+```yaml
+memory:
+  review:
+    enabled: on      # off: no es revisa mai sola
+    every_new: 10
+    every_days: 30
+  conflict_check: on # off: les notes apreses no es comparen amb el model
+```
+
+`gregal memory review [--dir ruta | --user]` fa una revisió ara mateix.
+
 ## Documents d'Office
 
 Gregal crea, edita i revisa fitxers de Word, PowerPoint i Excel (`.docx`,

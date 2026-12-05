@@ -18,8 +18,13 @@ import (
 // diff i només l'escriu si l'usuari ho confirma (o amb --yes). Mai no
 // escriu sense ensenyar abans el diff.
 func runMemory(args []string) {
+	if len(args) > 0 && args[0] == "review" {
+		runMemoryReview(args[1:])
+		return
+	}
 	if len(args) == 0 || args[0] != "tidy" {
 		fmt.Fprintln(os.Stderr, "usage: gregal memory tidy [--config path] [--dir path] [--yes] [--dry-run]")
+		fmt.Fprintln(os.Stderr, "       gregal memory review [--config path] [--dir path | --user]")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("memory tidy", flag.ContinueOnError)
@@ -84,4 +89,48 @@ func runMemory(args []string) {
 		os.Exit(1)
 	}
 	fmt.Println("Written.")
+}
+
+// runMemoryReview és `gregal memory review`: la revisió periòdica feta ara,
+// tant si toca com si no (fusiona duplicats, classifica, marca obsolets i
+// reescriu l'índex; deixa una còpia a memory.md.bak).
+func runMemoryReview(args []string) {
+	fs := flag.NewFlagSet("memory review", flag.ContinueOnError)
+	cfgPath := fs.String("config", "", "configuration path")
+	dir := fs.String("dir", "", "project directory (default: current directory)")
+	user := fs.Bool("user", false, "review the user memory instead of the project notes")
+	if err := fs.Parse(args); err != nil {
+		os.Exit(2)
+	}
+	path := config.UserMemoryPath()
+	if !*user {
+		cwd := *dir
+		if cwd == "" {
+			cwd, _ = os.Getwd()
+		}
+		path = config.ProjectMemoryPath(cwd)
+	}
+	cfg, _, err := config.Load(*cfgPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gregal memory: config:", err)
+		os.Exit(1)
+	}
+	_, role, ok := agent.SideRole(cfg)
+	p, known := cfg.Providers[role.Provider]
+	if !ok || !known {
+		fmt.Fprintln(os.Stderr, "gregal memory: no chat or code role with a configured provider")
+		os.Exit(1)
+	}
+	client := llm.New()
+	cfg.ConfigureClient(client)
+	rep, done, err := agent.ReviewMemoryFile(context.Background(), client, cfg, p, role, path, true)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gregal memory: review failed:", err)
+		os.Exit(1)
+	}
+	if !done {
+		fmt.Println("Nothing to review in", path)
+		return
+	}
+	fmt.Println("Reviewed", path+":", rep.String())
 }

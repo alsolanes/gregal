@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"strings"
 
 	"gregal/internal/llm"
 	"gregal/internal/tools"
@@ -50,3 +51,23 @@ func (t *Torn) Motiu(id string) string { return t.motius[id] }
 // Forcada diu si la crida s'ha de confirmar sí o sí (no es pot recordar ni
 // aprovar automàticament).
 func (t *Torn) Forcada(id string) bool { return t.forcats[id] }
+
+// BrowserAskPrefix encapçala el motiu de la política per a una crida browser
+// que actua sobre la pàgina («navegador: clic a «Accepta» (botó) a …»).
+const BrowserAskPrefix = "navegador: "
+
+// BrowserAskReason és el motiu que veu la persona a la targeta d'una crida
+// browser: el que farà en paraules, amb les refs resoltes al navegador de la
+// sessió, seguit (si n'hi ha) del motiu del permís de lloc o d'acció
+// irreversible. motiu és el que ha decidit el torn (ja traduït si cal).
+func BrowserAskReason(scope, argsJSON, motiu string, en bool) string {
+	var args map[string]any
+	if json.Unmarshal([]byte(argsJSON), &args) != nil || args == nil {
+		return motiu
+	}
+	what := tools.BrowserCallText(scope, args, en)
+	if motiu == "" || strings.HasPrefix(motiu, BrowserAskPrefix) {
+		return what
+	}
+	return what + " — " + motiu
+}

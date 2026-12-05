@@ -1,23 +1,23 @@
 /* Global destinations stay separate from project and conversation context. */
 #navRail { flex:none; width:64px; display:flex; flex-direction:column; align-items:center; gap:18px; padding:10px 6px; border-right:1px solid var(--line); background:var(--panel); z-index:24; }
-.rail-brand { display:grid; place-items:center; width:40px; height:36px; border-radius:10px; }
+.rail-brand { display:grid; place-items:center; width:40px; height:36px; border-radius:var(--r-lg); }
 .rail-main { display:grid; gap:8px; width:100%; }
-#navRail .rail-item { display:flex; flex-direction:column; justify-content:center; align-items:center; width:100%; gap:5px; min-height:58px; margin:0; padding:8px 2px; font-size:9px; border-radius:10px; }
+#navRail .rail-item { display:flex; flex-direction:column; justify-content:center; align-items:center; width:100%; gap:5px; min-height:58px; margin:0; padding:8px 2px; font-size:9px; border-radius:var(--r-lg); }
 #navRail .rail-item .nav-icon { width:20px; height:20px; font-size:var(--t5); }
 #navRail .rail-item > span:last-child { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .rail-more { position:relative; width:100%; }
-.rail-more > summary { display:grid; place-items:center; width:100%; height:38px; list-style:none; cursor:pointer; border-radius:9px; color:var(--muted); font-size:var(--t5); }
+.rail-more > summary { display:grid; place-items:center; width:100%; height:38px; list-style:none; cursor:pointer; border-radius:var(--r-sm); color:var(--muted); font-size:var(--t5); }
 .rail-more > summary::-webkit-details-marker { display:none; }
 .rail-more[open] > summary, .rail-more > summary:hover { background:var(--hover); color:var(--ink); }
 .rail-more:has(.nav-item.active) > summary { background:var(--accent-soft); color:var(--ink); }
-.rail-more-menu { position:absolute; left:calc(100% + 10px); top:0; width:232px; max-height:calc(100dvh - 160px); overflow:auto; padding:7px; margin:0; border:1px solid var(--line-hi); border-radius:13px; background:var(--surface); box-shadow:0 16px 36px var(--ombra); }
+.rail-more-menu { position:absolute; left:calc(100% + 10px); top:0; width:232px; max-height:calc(100dvh - 160px); overflow:auto; padding:7px; margin:0; border:1px solid var(--line-hi); border-radius:var(--r-lg); background:var(--surface); box-shadow:0 16px 36px var(--ombra); }
 #navRail .rail-more-menu .nav-item { display:flex; width:100%; margin:0; padding:10px; font-size:var(--t2); text-align:left; }
 .rail-footer { display:flex; flex-direction:column; gap:8px; align-items:center; margin-top:auto; }
 /* Codi · Vents · Jocs: dues o tres pestanyes damunt de «Nova sessió», amb
    el mateix tractament que la resta de controls segmentats de l'app. */
-#side .product-switch { display:flex; gap:2px; margin:2px 10px 8px; padding:3px; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+#side .product-switch { display:flex; gap:2px; margin:2px 10px 8px; padding:3px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--bg); }
 #side .product-switch[hidden] { display:none; }
-#side .product-switch button { flex:1; min-width:0; min-height:30px; padding:0 8px; border:0; border-radius:7px; background:transparent; color:var(--muted); font:inherit; font-size:var(--t2); font-weight:500; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:background-color .15s,color .15s; }
+#side .product-switch button { flex:1; min-width:0; min-height:30px; padding:0 8px; border:0; border-radius:var(--r-sm); background:transparent; color:var(--muted); font:inherit; font-size:var(--t2); font-weight:500; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:background-color .15s,color .15s; }
 #side .product-switch button:hover { background:var(--hover); color:var(--ink); }
 #side .product-switch button[aria-selected="true"] { background:var(--surface); color:var(--ink); }
 #side .product-switch button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
@@ -28,7 +28,7 @@
 #side .side-quick { display:grid; grid-template-columns:minmax(0,1fr); margin:12px; }
 #side .side-quick-btn { width:100%; justify-content:flex-start; }
 #side #newproject { background:transparent; border-color:transparent; color:var(--muted); }
-.shell-project { display:flex; align-items:center; gap:8px; width:calc(100% - 24px); margin:12px; padding:9px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); font:inherit; font-size:var(--t2); cursor:pointer; }
+.shell-project { display:flex; align-items:center; gap:8px; width:calc(100% - 24px); margin:12px; padding:9px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--surface); color:var(--ink); font:inherit; font-size:var(--t2); cursor:pointer; }
 .shell-project > span:nth-child(2) { flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #conversationNav[hidden], #windContextNav[hidden] { display:none; }
 #windContextNav { padding:4px 10px 16px; }
@@ -41,7 +41,7 @@ body.shell-winds .winds-layout { grid-template-columns:minmax(0,1fr); }
 .tool-dock-head { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:50px; padding:8px 16px; border-bottom:1px solid var(--line); }
 .tool-dock-head strong { font-size:var(--t2); }
 .tool-dock-tabs { display:flex; flex-wrap:wrap; gap:4px; padding:8px 12px; border-bottom:1px solid var(--line); }
-.tool-dock-tabs button { padding:6px 9px; border:0; border-radius:7px; color:var(--muted); background:transparent; font:inherit; font-size:var(--t1); cursor:pointer; }
+.tool-dock-tabs button { padding:6px 9px; border:0; border-radius:var(--r-sm); color:var(--muted); background:transparent; font:inherit; font-size:var(--t1); cursor:pointer; }
 .tool-dock-tabs button.active { color:var(--ink); background:var(--accent-soft); }
 #toolDockBody { flex:1; min-height:0; overflow:auto; }
 #toolDock .workspace-page { padding:20px; min-height:100%; overflow:visible; }
@@ -75,7 +75,7 @@ body.has-tool-dock #inspector { display:none; }
   background:var(--line-hi); pointer-events:none;
 }
 #top .nav-badge { position:absolute; top:-3px; right:-2px; font-size:9px; min-width:14px; padding:0 3px; }
-#composer #modelPill { max-width:min(220px,45vw); min-height:29px; padding:4px 8px; border:0; border-radius:7px; background:transparent; color:var(--muted); font-size:var(--t1); }
+#composer #modelPill { max-width:min(220px,45vw); min-height:29px; padding:4px 8px; border:0; border-radius:var(--r-sm); background:transparent; color:var(--muted); font-size:var(--t1); }
 #composer #modelPill:hover { color:var(--ink); background:var(--hover); }
 .composer-model-row { display:flex; align-items:center; padding-bottom:5px; }
 #navRail button, #navRail summary { -webkit-app-region:no-drag; }
@@ -101,7 +101,7 @@ body.has-tool-dock #inspector { display:none; }
 }
 /* One quiet sidebar surface; the rail is navigation rather than a second panel. */
 #navRail { width:56px; padding:12px 5px; background:var(--panel); border-right:0; gap:22px; }
-#navRail .rail-item { min-height:48px; gap:4px; border-radius:12px; font-size:9px; color:var(--muted); background:transparent; border:0; }
+#navRail .rail-item { min-height:48px; gap:4px; border-radius:var(--r-lg); font-size:9px; color:var(--muted); background:transparent; border:0; }
 #navRail .rail-item.active { background:var(--accent-soft); color:var(--ink); }
 #side { background:var(--panel); border-left:0; width:244px; min-width:244px; }
 #side .brand { padding-left:16px; color:var(--muted); font-weight:500; }
@@ -109,15 +109,15 @@ body.has-tool-dock #inspector { display:none; }
 #side .side-scroll::-webkit-scrollbar { display:none; width:0; height:0; }
 #side .side-scroll #convs { flex:none; min-height:0; overflow:visible; }
 #side .side-quick { margin:8px 12px 18px; }
-#side .side-quick-btn.primary { background:var(--surface); border:1px solid var(--line); box-shadow:none; border-radius:10px; }
+#side .side-quick-btn.primary { background:var(--surface); border:1px solid var(--line); box-shadow:none; border-radius:var(--r-lg); }
 #shellProject { display:none; }
 .sidebar-section-head { display:flex; align-items:center; justify-content:space-between; padding:0 14px 4px; color:var(--muted); font-size:var(--t1); font-weight:600; }
 .sidebar-section-head .icon-btn { width:26px; height:26px; font-size:var(--t5); }
 #projectList { margin:0 8px 20px; }
-.sidebar-project { border-radius:9px; margin-bottom:3px; }
+.sidebar-project { border-radius:var(--r-sm); margin-bottom:3px; }
 .sidebar-project.selected { background:var(--surface); }
 .sidebar-project-row { display:flex; align-items:center; gap:2px; padding-right:4px; }
-.project-open { display:flex; align-items:center; gap:8px; min-width:0; flex:1; padding:9px 8px; border:0; border-radius:8px; background:transparent; color:var(--ink); font:inherit; font-size:var(--t2); text-align:left; cursor:pointer; }
+.project-open { display:flex; align-items:center; gap:8px; min-width:0; flex:1; padding:9px 8px; border:0; border-radius:var(--r-sm); background:transparent; color:var(--ink); font:inherit; font-size:var(--t2); text-align:left; cursor:pointer; }
 .project-open > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* La fletxa va després del nom, com la del projecte de la barra de dalt, i és
    la mateixa (--ico-chev): cap avall obert, cap a la dreta plegat. */
@@ -130,7 +130,7 @@ body.has-tool-dock #inspector { display:none; }
 .sidebar-project.selected .project-folder-ico { color:var(--accent); }
 #windContextNav { color:var(--text); background:var(--panel); border-left:1px solid var(--line); }
 #windContextNav .winds-row { color:var(--text); }
-.project-new { flex:none; border:0; border-radius:6px; width:26px; height:26px; background:transparent; color:var(--muted); cursor:pointer; font-size:var(--t4); }
+.project-new { flex:none; border:0; border-radius:var(--r-sm); width:26px; height:26px; background:transparent; color:var(--muted); cursor:pointer; font-size:var(--t4); }
 .project-open:hover,.project-new:hover { background:var(--hover); }
 .project-conversations { padding:0 3px 5px 14px; }
 .project-folder { color:var(--faint); font-size:var(--t1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 8px 7px; }
@@ -143,8 +143,8 @@ body.has-tool-dock #inspector { display:none; }
 #composer .composer-row > .spacer { display:block; flex:1; }
 /* Mode i permisos sempre a la vista: el commutador compacte al costat del
    model i el permís amb el seu nom, no una icona que calia endevinar. */
-#composer .mode-switch { display:flex; flex:none; padding:2px; gap:1px; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
-#composer #permBtn { width:auto; height:29px; min-height:29px; padding:0 9px; gap:5px; justify-content:center; flex:none; border-radius:7px; font-size:var(--t2); white-space:nowrap; }
+#composer .mode-switch { display:flex; flex:none; padding:2px; gap:1px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--bg); }
+#composer #permBtn { width:auto; height:29px; min-height:29px; padding:0 9px; gap:5px; justify-content:center; flex:none; border-radius:var(--r-sm); font-size:var(--t2); white-space:nowrap; }
 #permLabel { position:static; width:auto; height:auto; margin:0; overflow:visible; clip-path:none; }
 #composer #permBtn.obert { color:var(--amber); border-color:var(--amber); background:var(--amber-soft); }
 #composer #permBtn.inactiu { opacity:.55; }
@@ -176,7 +176,7 @@ body.has-tool-dock #inspector { display:none; }
   body #side .sidebar-missing { margin-top:6px; }
   body #side .sidebar-missing > .conv-more { padding-left:8px; color:var(--faint); }
   body #side .missing-help { margin:2px 8px 6px; color:var(--faint); font-size:var(--t1); line-height:1.4; }
-  body #side .missing-clean { margin:0 8px 6px; padding:4px 10px; border:1px solid var(--line-hi); border-radius:6px; background:transparent; color:var(--red); font-size:var(--t2); cursor:pointer; }
+  body #side .missing-clean { margin:0 8px 6px; padding:4px 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:transparent; color:var(--red); font-size:var(--t2); cursor:pointer; }
   body #side .conv.missing { color:var(--faint); }
   body #side .conv.missing .conv-ws { flex:none; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--t1); }
   body #top { height:48px; min-height:48px; padding:0 16px; }
@@ -190,7 +190,7 @@ body.has-tool-dock #inspector { display:none; }
   /* Les accions de cada missatge (copiar, reintentar…) ocupaven una franja de
      40 px sota cada resposta; ara són petites i només surten en passar-hi. */
   body .msg-acts { margin-top:4px; gap:2px; }
-  body .msg-act { width:24px; height:24px; border-radius:6px; }
+  body .msg-act { width:24px; height:24px; border-radius:var(--r-sm); }
   body #main .msg.u .msg-inner { padding:9px 14px; }
   body #main .msg.u { margin-top:6px; }
 }
@@ -222,7 +222,7 @@ body.has-tool-dock #inspector { display:none; }
 #heroMore .home-pills { justify-content:center; }
 #heroMore .home-recent { border:0; border-radius:0; }
 #heroMore .home-recent-head { padding:0 4px 4px; background:none; border:0; color:var(--faint); font-size:var(--t1); font-weight:500; letter-spacing:0; text-transform:none; }
-#heroMore .home-recent-row { padding:8px 10px; border:0; border-radius:8px; }
+#heroMore .home-recent-row { padding:8px 10px; border:0; border-radius:var(--r-sm); }
 #heroMore .home-recent-row:hover { background:var(--hover); }
 #heroMore #chips { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:16px; }
 #heroMore #chips[hidden] { display:none; }

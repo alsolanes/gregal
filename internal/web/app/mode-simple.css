@@ -28,7 +28,7 @@ html.mode-simple #newchat .lbl-dev { display:none; }
 
 /* L'entrada Vents només existeix al mode simple (a l'altre hi ha el selector). */
 #side .side-vents { display:none; }
-html.mode-simple #side .side-vents { display:flex; align-items:center; gap:12px; height:34px; margin:2px 10px 0; padding:0 12px; border-radius:8px;
+html.mode-simple #side .side-vents { display:flex; align-items:center; gap:12px; height:34px; margin:2px 10px 0; padding:0 12px; border-radius:var(--r-sm);
   color:var(--muted); font-size:var(--t3); text-decoration:none; }
 html.mode-simple #side .side-vents:hover, html.mode-simple #side .side-vents:focus-visible { background:var(--surface); color:var(--ink); }
 html.mode-simple #side .side-vents { margin-bottom:10px; }

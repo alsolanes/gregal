@@ -10,7 +10,7 @@
 .kb-results:empty { display:none; }
 .kb-results { margin-top:12px; }
 .kb-hits { list-style:none; margin:0; padding:0; display:grid; gap:10px; counter-reset:kbhit; }
-.kb-hits li { counter-increment:kbhit; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--raised); }
+.kb-hits li { counter-increment:kbhit; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--raised); }
 .kb-hit-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:var(--t2); color:var(--muted); }
 .kb-hit-head::before { content:counter(kbhit); min-width:18px; color:var(--accent); font-weight:600; }
 .kb-hit-head .mono { color:var(--text); overflow-wrap:anywhere; }
@@ -24,7 +24,7 @@
 .kb-group-head { display:flex; flex-direction:column; gap:1px; padding:0 4px 4px; }
 .kb-group-head b { font-size:var(--t1); color:var(--muted); font-weight:600; }
 .kb-group-head small { color:var(--faint); font-size:var(--t1); }
-.kb-item { display:grid; gap:2px; width:100%; text-align:left; padding:8px 10px; border:1px solid transparent; border-radius:9px;
+.kb-item { display:grid; gap:2px; width:100%; text-align:left; padding:8px 10px; border:1px solid transparent; border-radius:var(--r-sm);
   background:transparent; color:var(--text); cursor:pointer; font:inherit; }
 .kb-item:hover { background:var(--hover); }
 .kb-item.active { background:var(--accent-soft); border-color:var(--accent-soft-hi); }
@@ -55,12 +55,12 @@
 .kb-path input { flex:1 1 auto; min-width:0; }
 .kb-path-label { font-family:var(--mono); font-size:var(--t1); color:var(--muted); overflow-wrap:anywhere; }
 .kb-rows { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
-.kb-rows li { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; }
+.kb-rows li { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid var(--line); border-radius:var(--r-sm); }
 .kb-rows li > div { display:grid; gap:3px; min-width:0; }
 .kb-rows small { color:var(--faint); font-size:var(--t1); }
 .kb-notes p { margin:2px 0 0; white-space:pre-wrap; font-size:var(--t2); color:var(--text); }
 .kb-docs-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.kb-table-wrap { overflow:auto; max-height:420px; border:1px solid var(--line); border-radius:9px; }
+.kb-table-wrap { overflow:auto; max-height:420px; border:1px solid var(--line); border-radius:var(--r-sm); }
 .kb-table { width:100%; border-collapse:collapse; font-size:var(--t2); }
 .kb-table th { position:sticky; top:0; background:var(--surface-hi); color:var(--muted); font-weight:600; text-align:left; padding:6px 10px; }
 .kb-table td { padding:6px 10px; border-top:1px solid var(--line); vertical-align:top; }
@@ -71,11 +71,11 @@
 .kb-status.unsupported { background:var(--hover-alt); color:var(--muted); }
 .kb-status.error { background:var(--red-soft); color:var(--red); }
 .kb-err { display:block; color:var(--red); font-size:var(--t1); }
-.kb-warn { margin:10px 0 0; padding:8px 10px; border-radius:8px; background:var(--amber-soft); color:var(--text); font-size:var(--t2); }
+.kb-warn { margin:10px 0 0; padding:8px 10px; border-radius:var(--r-sm); background:var(--amber-soft); color:var(--text); font-size:var(--t2); }
 .kb-msg:empty { display:none; }
 .kb-msg { margin-top:8px; font-size:var(--t2); color:var(--muted); }
 .kb-msg.bad { color:var(--red); }
-.kb-mine { margin:8px 0 0; padding:8px; max-height:160px; overflow:auto; border:1px dashed var(--line-hi); border-radius:8px; font-family:var(--mono); font-size:var(--t1); white-space:pre-wrap; color:var(--muted); }
+.kb-mine { margin:8px 0 0; padding:8px; max-height:160px; overflow:auto; border:1px dashed var(--line-hi); border-radius:var(--r-sm); font-family:var(--mono); font-size:var(--t1); white-space:pre-wrap; color:var(--muted); }
 .kb-progress { margin-top:10px; height:4px; border-radius:4px; background:var(--hover-alt); overflow:hidden; }
 .kb-progress span { display:block; height:100%; background:var(--accent); transition:width .3s ease; }
 .kb-detail textarea.mono { font-family:var(--mono); font-size:var(--t2); }
