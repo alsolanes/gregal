@@ -1521,7 +1521,7 @@ internal fun CodeOpening(
     nowMs: Long = System.currentTimeMillis(),
     composer: @Composable (Modifier) -> Unit,
 ) {
-    val mine = recents.filter { sameProject(it.workspace, project) }.take(5)
+    val mine = recents.filter { !it.missing && sameProject(it.workspace, project) }.take(5)
     Box(modifier.testTag("chat-opening")) {
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             // Una mica per damunt del centre, com a l'escriptori (abans, pesos
@@ -1538,7 +1538,7 @@ internal fun CodeOpening(
                     Spacer(Modifier.height(28.dp))
                     Box(Modifier.widthIn(max = ChatMaxWidth).padding(horizontal = 16.dp)) {
                         StartRecents(lang) {
-                            mine.forEach { s -> RecentRow(s.displayTitle(), threadWhen(s.at, lang, nowMs), onClick = { onResume(s) }) }
+                            mine.forEach { s -> RecentRow(drawerSessionTitle(s, lang), threadWhen(s.at, lang, nowMs), onClick = { onResume(s) }) }
                         }
                     }
                 }

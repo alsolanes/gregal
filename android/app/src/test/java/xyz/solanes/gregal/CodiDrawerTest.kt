@@ -134,10 +134,7 @@ class CodiDrawerTest {
 
     // Cap fila surt en blanc: un títol buit o que comença per un salt de línia cau a la primera línia amb text, al nom o a «sense títol».
     @Test fun drawerTitlesAreNeverBlank() {
-        assertEquals("Segona", drawerSessionTitle(SessionInfo("n", 1, "", title = "
-  
-Segona
-res"), "ca"))
+        assertEquals("Segona", drawerSessionTitle(SessionInfo("n", 1, "", title = "\n  \nSegona\nres"), "ca"))
         assertEquals("conversa-x", drawerSessionTitle(SessionInfo("conversa-x", 1, "", title = "   "), "ca"))
         assertEquals(tr("ca", "app.sess.untitled"), drawerSessionTitle(SessionInfo(" ", 1, "", title = ""), "ca"))
     }
