@@ -174,7 +174,6 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 	}
 	primary := cfg.PrimTarget(p, r)
 	fallback := cfg.FallbackTarget(r)
-	budget := Budget(cfg, r)
 	baseSystem := cfg.SystemPrompt()
 	permissions := copyDelegatePermissions(cfg.Permissions)
 	return func(ctx context.Context, prompt string) (string, error) {
@@ -201,7 +200,12 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 		// lectura de sempre (12 passos, mode inspect, totes les natives).
 		def := SubagentFromContext(ctx)
 		mode, maxSteps, extra := ModeInspect, 12, ""
-		rr, primary, fallback, budget := r, primary, fallback, budget
+		// La finestra es resol a cada crida, no en preparar delegate: a
+		// l'arrencada encara no s'ha sondejat el servidor, i un servidor de
+		// la LAN quedava amb la finestra per defecte (32k). El fill
+		// compactava cada pocs passos, amb un resum de minuts cada vegada.
+		budget := Budget(cfg, r)
+		rr, primary, fallback := r, primary, fallback
 		if def != nil {
 			mode, maxSteps = def.Mode, def.MaxSteps
 			extra = "SUBAGENT " + def.Name + ": " + def.Description
