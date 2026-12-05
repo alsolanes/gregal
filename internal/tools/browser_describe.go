@@ -154,88 +154,143 @@ func quoteText(s string, n int) string {
 // step descriu un pas (o una crida sola), en minúscula.
 func (d *browserDescriber) step(a browserArgs) string {
 	act := strings.ToLower(a.str("action"))
-	switch act {
-	case "click":
-		verb := d.t("clic a ", "click ")
-		switch {
-		case clickCount(a) >= 2:
-			verb = d.t("doble clic a ", "double-click ")
-		case strings.EqualFold(a.str("button"), "right"):
-			verb = d.t("clic dret a ", "right-click ")
-		}
-		if t := a.target(); t != "" {
-			return verb + d.target(t)
-		}
-		if a.has("x") || a.has("y") {
-			if !d.en {
-				verb = strings.TrimSuffix(verb, "a ") + "al punt "
-			} else {
-				verb += "the point "
-			}
-			return verb + fmt.Sprintf("(%g, %g)", a.num("x"), a.num("y")) + d.on()
-		}
-		return verb + d.t("la pàgina", "the page") + d.on()
-	case "type", "fill":
-		s := d.t("escriure ", "type ") + quoteText(a.str("text"), 80)
-		if t := a.target(); t != "" {
-			s += d.t(" a ", " into ") + d.target(t)
-		} else {
-			s += d.t(" on hi ha el focus", " where the focus is") + d.on()
-		}
-		if a.boolean("enter") || a.boolean("submit") {
-			s += d.t(" i prémer Enter", " and press Enter")
-		}
+	if f, ok := browserStepTexts[act]; ok {
+		return f(d, a)
+	}
+	if s := d.simpleStep(act); s != "" {
 		return s
-	case "select":
-		opt := firstNonEmpty(a.str("option"), a.str("value"), a.str("text"))
-		return d.t("triar ", "choose ") + quoteText(opt, 60) + d.t(" a ", " in ") + d.target(a.target())
-	case "eval", "js":
-		js := strings.Join(strings.Fields(a.str("js")), " ")
-		return d.t("executar JavaScript", "run JavaScript") + d.on() + ": " + quoteText(js, 120)
-	case "upload":
-		var names []string
-		if p := firstNonEmpty(a.str("path"), a.str("file")); p != "" {
-			names = append(names, filepath.Base(p))
+	}
+	if act == "" {
+		return d.t("una acció al navegador", "a browser action") + d.on()
+	}
+	return d.t("acció «", "action «") + act + "»" + d.on()
+}
+
+// browserStepTexts són les accions que porten element, text o lloc nou.
+var browserStepTexts = map[string]func(*browserDescriber, browserArgs) string{
+	"click":    (*browserDescriber).click,
+	"type":     (*browserDescriber).typeText,
+	"fill":     (*browserDescriber).typeText,
+	"select":   (*browserDescriber).selectOpt,
+	"eval":     (*browserDescriber).eval,
+	"js":       (*browserDescriber).eval,
+	"upload":   (*browserDescriber).upload,
+	"drag":     (*browserDescriber).drag,
+	"press":    (*browserDescriber).press,
+	"key":      (*browserDescriber).press,
+	"dialog":   (*browserDescriber).dialog,
+	"hover":    (*browserDescriber).hover,
+	"open":     (*browserDescriber).open,
+	"goto":     (*browserDescriber).open,
+	"navigate": (*browserDescriber).open,
+	"tab_new":  (*browserDescriber).open,
+}
+
+func (d *browserDescriber) click(a browserArgs) string {
+	verb := d.t("clic a ", "click ")
+	switch {
+	case clickCount(a) >= 2:
+		verb = d.t("doble clic a ", "double-click ")
+	case strings.EqualFold(a.str("button"), "right"):
+		verb = d.t("clic dret a ", "right-click ")
+	}
+	if t := a.target(); t != "" {
+		return verb + d.target(t)
+	}
+	if !a.has("x") && !a.has("y") {
+		return verb + d.t("la pàgina", "the page") + d.on()
+	}
+	if d.en {
+		verb += "the point "
+	} else {
+		verb = strings.TrimSuffix(verb, "a ") + "al punt "
+	}
+	return verb + fmt.Sprintf("(%g, %g)", a.num("x"), a.num("y")) + d.on()
+}
+
+func (d *browserDescriber) typeText(a browserArgs) string {
+	s := d.t("escriure ", "type ") + quoteText(a.str("text"), 80)
+	if t := a.target(); t != "" {
+		s += d.t(" a ", " into ") + d.target(t)
+	} else {
+		s += d.t(" on hi ha el focus", " where the focus is") + d.on()
+	}
+	if a.boolean("enter") || a.boolean("submit") {
+		s += d.t(" i prémer Enter", " and press Enter")
+	}
+	return s
+}
+
+func (d *browserDescriber) selectOpt(a browserArgs) string {
+	opt := firstNonEmpty(a.str("option"), a.str("value"), a.str("text"))
+	return d.t("triar ", "choose ") + quoteText(opt, 60) + d.t(" a ", " in ") + d.target(a.target())
+}
+
+func (d *browserDescriber) eval(a browserArgs) string {
+	js := strings.Join(strings.Fields(a.str("js")), " ")
+	return d.t("executar JavaScript", "run JavaScript") + d.on() + ": " + quoteText(js, 120)
+}
+
+func (d *browserDescriber) upload(a browserArgs) string {
+	var names []string
+	if p := firstNonEmpty(a.str("path"), a.str("file")); p != "" {
+		names = append(names, filepath.Base(p))
+	}
+	ps, _ := a["paths"].([]any)
+	for _, p := range ps {
+		if s, ok := p.(string); ok && strings.TrimSpace(s) != "" {
+			names = append(names, filepath.Base(strings.TrimSpace(s)))
 		}
-		if ps, ok := a["paths"].([]any); ok {
-			for _, p := range ps {
-				if s, ok := p.(string); ok && strings.TrimSpace(s) != "" {
-					names = append(names, filepath.Base(strings.TrimSpace(s)))
-				}
-			}
-		}
-		files := d.t("un fitxer", "a file")
-		if len(names) > 0 {
-			files = quoteText(strings.Join(names, ", "), 80)
-		}
-		return d.t("pujar ", "upload ") + files + d.t(" a ", " to ") + d.target(a.target())
-	case "drag":
-		from, _ := d.elem(firstNonEmpty(a.str("from"), a.target()))
-		to, _ := d.elem(a.str("to"))
-		return d.t("arrossegar ", "drag ") + from + d.t(" fins a ", " onto ") + to + d.on()
-	case "press", "key":
-		return d.t("prémer ", "press ") + quoteText(firstNonEmpty(a.str("key"), a.str("text")), 30) + d.on()
-	case "dialog":
-		if a.boolean("accept") || a.str("text") != "" {
-			s := d.t("acceptar el diàleg de la pàgina", "accept the page dialog") + d.on()
-			if t := a.str("text"); t != "" {
-				s += d.t(" amb el text ", " with the text ") + quoteText(t, 60)
-			}
-			return s
-		}
+	}
+	files := d.t("un fitxer", "a file")
+	if len(names) > 0 {
+		files = quoteText(strings.Join(names, ", "), 80)
+	}
+	return d.t("pujar ", "upload ") + files + d.t(" a ", " to ") + d.target(a.target())
+}
+
+func (d *browserDescriber) drag(a browserArgs) string {
+	from, _ := d.elem(firstNonEmpty(a.str("from"), a.target()))
+	to, _ := d.elem(a.str("to"))
+	return d.t("arrossegar ", "drag ") + from + d.t(" fins a ", " onto ") + to + d.on()
+}
+
+func (d *browserDescriber) press(a browserArgs) string {
+	return d.t("prémer ", "press ") + quoteText(firstNonEmpty(a.str("key"), a.str("text")), 30) + d.on()
+}
+
+func (d *browserDescriber) dialog(a browserArgs) string {
+	t := a.str("text")
+	if !a.boolean("accept") && t == "" {
 		return d.t("tancar el diàleg de la pàgina", "dismiss the page dialog") + d.on()
-	case "hover":
-		return d.t("passar el ratolí per ", "hover over ") + d.target(a.target())
-	case "open", "goto", "navigate", "tab_new":
-		u := a.str("url")
-		d.stale = true
-		if h := hostOf(u); h != "" {
-			d.host = h
-		}
-		if u == "" {
-			return d.t("obrir una pestanya nova", "open a new tab")
-		}
-		return d.t("obrir ", "open ") + axClip(u, 120)
+	}
+	s := d.t("acceptar el diàleg de la pàgina", "accept the page dialog") + d.on()
+	if t != "" {
+		s += d.t(" amb el text ", " with the text ") + quoteText(t, 60)
+	}
+	return s
+}
+
+func (d *browserDescriber) hover(a browserArgs) string {
+	return d.t("passar el ratolí per ", "hover over ") + d.target(a.target())
+}
+
+// open canvia de pàgina: les refs de la lectura d'abans ja no valen.
+func (d *browserDescriber) open(a browserArgs) string {
+	u := a.str("url")
+	d.stale = true
+	if h := hostOf(u); h != "" {
+		d.host = h
+	}
+	if u == "" {
+		return d.t("obrir una pestanya nova", "open a new tab")
+	}
+	return d.t("obrir ", "open ") + axClip(u, 120)
+}
+
+// simpleStep són les accions sense element (buit si no n'és cap).
+func (d *browserDescriber) simpleStep(act string) string {
+	switch act {
 	case "back", "forward", "reload", "tab_select", "tab_close":
 		d.stale, d.host = true, ""
 		return map[string]string{
@@ -252,10 +307,7 @@ func (d *browserDescriber) step(a browserArgs) string {
 	case "wait":
 		return d.t("esperar", "wait")
 	}
-	if act == "" {
-		return d.t("una acció al navegador", "a browser action") + d.on()
-	}
-	return d.t("acció «", "action «") + act + "»" + d.on()
+	return ""
 }
 
 func upperFirst(s string) string {
