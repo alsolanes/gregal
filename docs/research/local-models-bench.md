@@ -122,6 +122,7 @@ the new one:
 |---|---|---|---|---|---|
 | earlier run | v1.124.0 | 150 | 21 | ~20 lost to retries | compiles, no tests running |
 | rerun | release build + Hsamp | 167 | 22 (1 write, 21 answers) | 39 of 120 | cut mid-edit, does not compile |
+| `max_tokens: 16384` | release build + Hsamp | 144 | 1 (an answer) + 27 subagent handoff notes | 4.6 + 35 in handoff notes | does not compile (15 errors) |
 
 The reference model finished the same task by itself in 82 minutes with 32
 tests. The release build no longer doubles the limit on a slow cut call, but
@@ -129,6 +130,16 @@ the cuts themselves remain: one call in eight ends at 8,192 tokens, and at
 ~70 tokens/s each one is two minutes. The reasoning is not what fills them
 (the server returns it apart, as `reasoning_content`, and closes it to leave
 room for the answer): it is the answer itself.
+
+With `max_tokens: 16384` the main agent's cuts went from 22 to one. The time
+then went somewhere else: the agent delegated the Databricks module to a
+subagent, and the subagent compacted its history every few steps, each
+handoff note a 4,096-token call cut at the limit (about 75 seconds, 27 of
+them, 35 minutes). That was a bug: `delegate` computed the subagent's budget
+before Gregal had read the server's window, so a LAN server got the 32k
+default instead of 122,880. It is fixed in the same change (the window is
+resolved on every `delegate` call). The task still did not finish in two
+hours: on this server it needs both fixes and more time, not a setting.
 
 ## Reproduce
 

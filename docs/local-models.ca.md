@@ -72,10 +72,18 @@ Amb un servidor local, Gregal:
 Coses que en tasques curtes no van canviar res i que pots deixar com són: el
 pas de decisió de disseny (en tasques petites respon NONE; en una de dues
 hores va costar uns dos minuts), els checkpoints i les revisions del mode
-autònom (un segon cadascun), la finestra de context (es llegeix de `/props`
-o de `/v1/models`) i `max_tokens: 8192` a `code` (una escriptura que no hi
-cap es parteix en trossos de ~3.000 tokens en lloc de tornar-la a demanar
-amb el límit doblat).
+autònom (un segon cadascun) i la finestra de context (es llegeix de `/props`
+o de `/v1/models`). Cap tasca curta no va arribar a `max_tokens: 8192` a
+`code`.
+
+**Per a tasques llargues, dona a `code` `max_tokens: 16384`** si la finestra
+és gran (64k o més). En una tasca de dues hores amb 8.192, una crida de cada
+vuit acabava al límit: 21 respostes i una escriptura tallades, 39 dels 120
+minuts dins de crides tallades (uns dos minuts cadascuna a ~70 tokens/s).
+Amb 16.384 la mateixa tasca va tenir una sola crida tallada en 144 passos.
+El límit és un sostre, no un cost: una resposta curta s'atura igual quan
+acaba. Amb una finestra petita deixa'l a 8.192, o el lloc per a la resposta
+es menja el context.
 
 `gregal doctor` diu quin mostreig rep cada rol local i avisa de `think: no`,
 `think: auto` i `prompt: compact` al rol `code`.

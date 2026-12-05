@@ -68,9 +68,16 @@ With a local server Gregal:
 Things that did not matter on short tasks and that you can leave at their
 defaults: the design decision step (it answers NONE on small tasks; on a
 two-hour task it cost about two minutes), the autonomous checkpoints and
-reviews (about a second each), the context window (read from `/props` or
-`/v1/models`) and `max_tokens: 8192` on `code` (a write that does not fit is
-split into ~3,000-token pieces instead of retried with a doubled limit).
+reviews (about a second each) and the context window (read from `/props` or
+`/v1/models`). No short task hit `max_tokens: 8192` on `code`.
+
+**For long tasks, give `code` `max_tokens: 16384`** if the window is large
+(64k or more). On a two-hour task with 8,192, one call in eight ended at the
+limit: 21 answers and a write cut, 39 of the 120 minutes spent inside cut
+calls (about two minutes each at ~70 tokens/s). With 16,384 the same task had
+one cut call in 144 steps. The limit is a ceiling, not a cost: a short answer
+still stops when it is done. With a small window keep 8,192, or the answer
+room eats the context.
 
 `gregal doctor` prints the sampling each local role gets and warns about
 `think: no`, `think: auto` and `prompt: compact` on the `code` role.
