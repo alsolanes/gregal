@@ -1,0 +1,121 @@
+package xyz.solanes.gregal
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+/**
+ * La barra de baix: les quatre parts dels Vents (Inici, Avui, Xats i l'equip
+ * de vents) i Codi, l'altre mode, a un toc. Abans Avui i Xats només eren al
+ * calaix des de la portada i canviar a Codi demanava obrir el calaix i el
+ * selector de mode. La mateixa barra surt a la portada de Codi, amb Codi triat,
+ * perquè tornar sigui el mateix gest.
+ */
+internal object NavDest {
+    const val Home = "home"
+    const val Today = "today"
+    const val Chats = "chats"
+    const val Winds = "winds"
+    const val Code = "code"
+    val all = listOf(Home, Today, Chats, Winds, Code)
+}
+
+/** El nom de cada destinació (pur: testejable). [winds] és com l'usuari anomena els vents. */
+internal fun navLabel(lang: String, dest: String, winds: String = ""): String {
+    val en = lang == "en"
+    return when (dest) {
+        NavDest.Home -> if (en) "Home" else "Inici"
+        NavDest.Today -> if (en) "Today" else "Avui"
+        NavDest.Chats -> if (en) "Chats" else "Xats"
+        NavDest.Winds -> winds.ifBlank { if (en) "Winds" else "Vents" }
+        NavDest.Code -> if (en) "Code" else "Codi"
+        else -> dest
+    }
+}
+
+private fun navIcon(dest: String): ImageVector = when (dest) {
+    NavDest.Today -> Icons.Rounded.WbSunny
+    NavDest.Chats -> Icons.Rounded.ChatBubbleOutline
+    NavDest.Winds -> Icons.Rounded.Groups
+    NavDest.Code -> Icons.Rounded.Code
+    else -> Icons.Rounded.Home
+}
+
+@Composable
+internal fun GregalBottomBar(
+    lang: String,
+    current: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Converses amb missatges nous (insígnia a Xats). */
+    unread: Int = 0,
+    /** Coses d'avui per decidir (insígnia a Avui). */
+    today: Int = 0,
+    windsName: String = "",
+) {
+    val line = Line
+    Row(
+        modifier.fillMaxWidth().background(Pagina)
+            .drawBehind { drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
+            .navigationBarsPadding()
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .testTag("bottom-bar"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NavDest.all.forEach { dest ->
+            val on = dest == current
+            val badge = when (dest) { NavDest.Chats -> unread; NavDest.Today -> today; else -> 0 }
+            val tint by animateColorAsState(if (on) Ink else Muted, label = "nav-tint")
+            val pill by animateColorAsState(if (on) SeaSoft(.16f) else Color.Transparent, label = "nav-pill")
+            Column(
+                Modifier.weight(1f).clip(GregalShape.large)
+                    .clickable(role = Role.Tab, onClick = { onSelect(dest) })
+                    .semantics { selected = on }
+                    .heightIn(min = 52.dp).padding(vertical = 4.dp)
+                    .testTag("nav-$dest"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 52.dp, height = 28.dp).background(pill, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                        Icon(navIcon(dest), null, tint = tint, modifier = Modifier.size(20.dp))
+                    }
+                    if (badge > 0) Surface(shape = RoundedCornerShape(999.dp), color = Sea,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-4).dp).testTag("nav-badge-$dest")) {
+                        Text(unreadBadge(badge), color = OnSea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 5.dp))
+                    }
+                }
+                Text(navLabel(lang, dest, if (dest == NavDest.Winds) windsName else ""), color = tint,
+                    style = GregalType.caption.copy(fontSize = GregalSize.label),
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
+}

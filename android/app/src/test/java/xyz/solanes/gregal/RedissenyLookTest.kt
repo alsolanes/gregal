@@ -1,0 +1,132 @@
+package xyz.solanes.gregal
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+import java.io.File
+
+/**
+ * La portada nova (salutació, començaments, equip i recents), la barra de baix
+ * i el fil amb la memòria plegada, en el tema Atmosfera i en el de sempre.
+ * Captures a `build/redisseny/`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+class RedissenyLookTest {
+    @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private val winds = listOf(
+        Wind("gregal", "Gregal", "#8193FF", "Assistent"), Wind("llam", "Llam", "#E0A26B", "Recerca"),
+        Wind("marinada", "Marinada", "#7FC8A9", "Cuina"), Wind("brisa", "Brisa", "#C792EA", "Casa"),
+        Wind("garbi", "Garbí", "#F2C14E", "Viatges"), Wind("mestral", "Mestral", "#6EA8FE", "Esport"),
+    )
+    private val threads = listOf(
+        WindThread(wind = "gregal", name = "a", title = "Comparativa d'auriculars", at = java.time.OffsetDateTime.now().minusHours(1).toString()),
+        WindThread(wind = "llam", name = "b", title = "Novetats dels models LLM", at = java.time.OffsetDateTime.now().minusHours(3).toString()),
+        WindThread(wind = "marinada", name = "c", title = "Menú de la setmana", at = "2026-12-02T10:00:00Z"),
+    )
+
+    private fun save(name: String) {
+        val view = ui.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
+        File("build/redisseny/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun home(pal: GregalPalette, text: androidx.compose.runtime.MutableState<String> = mutableStateOf("")) {
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = pal.scheme()) {
+                    Column(Modifier.fillMaxSize().background(pal.page)) {
+                        GregalFloatingHeader("ca", Color(0xFF8193FF), WindStyle(), WindMood.IDLE, false, {}, {}, {})
+                        VentsStartPage("ca", "Anna", winds, threads, text.value, { text.value = it }, busy = false,
+                            onSend = {}, onWind = { _, _ -> }, onThread = {}, onAllWinds = {}, onAllThreads = {},
+                            modifier = Modifier.weight(1f), news = mapOf("llam" to 2))
+                        GregalBottomBar("ca", NavDest.Home, {}, unread = 2, today = 1)
+                    }
+                }
+            }
+        }
+        ui.mainClock.advanceTimeBy(600)
+    }
+
+    @Test fun portadaAtmosfera() { home(AtmosferaFosc); save("portada-atmosfera") }
+    @Test fun portadaDeSempre() { home(DarkPal); save("portada-gregal-fosc") }
+    @Test fun portadaClara() { home(AtmosferaClar); save("portada-atmosfera-clar") }
+
+    @Test fun unComencamentOmpleElCamp() {
+        val text = mutableStateOf("")
+        home(AtmosferaFosc, text)
+        ui.onNodeWithTag("start-action-research").performClick()
+        ui.mainClock.advanceTimeBy(100)
+        assertEquals(startActions("ca")[1].prefill, text.value)
+    }
+
+    @Test fun laBarraTriaIDiuQuinEs() {
+        var got = ""
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides AtmosferaFosc) {
+                GregalBottomBar("ca", NavDest.Chats, { got = it }, unread = 3)
+            }
+        }
+        ui.onNodeWithTag("nav-chats").assertIsSelected()
+        ui.onNodeWithTag("nav-home").assertIsNotSelected()
+        ui.onNodeWithTag("nav-badge-chats", useUnmergedTree = true).assertExists()
+        ui.onNodeWithTag("nav-code").performClick()
+        assertEquals(NavDest.Code, got)
+        for (d in NavDest.all) {
+            val b = ui.onNodeWithTag("nav-$d").getBoundsInRoot()
+            assertTrue("$d massa petit", b.bottom - b.top >= 48.dp)
+        }
+    }
+
+    @Test fun xatAtmosfera() {
+        ui.mainClock.autoAdvance = false
+        val pal = AtmosferaFosc
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = pal.scheme()) {
+                    Column(Modifier.fillMaxSize().background(pal.page)) {
+                        VentsChatHeader("ca", "Llam", "", Color(0xFFE0A26B), WindStyle(), WindMood.IDLE, onBack = {}, onProfile = {},
+                            onSessions = {}, wind = winds[1])
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            WindBubble(GregalViewModel.PetMsg("user", "Quins models LLM han sortit aquesta setmana?"), Color(0xFFE0A26B), tail = true, showMeta = false)
+                            Spacer(Modifier.height(GregalChat.gapBetween))
+                            WindBubble(GregalViewModel.PetMsg("pet", "Aquesta setmana n'hi ha tres de destacats:\n\n- **Un model obert** de 70B amb llicència permissiva.\n- **Una versió petita** pensada per al mòbil.\n- **Una actualització** amb context més llarg.\n\nSi vols, te'n faig una comparativa."),
+                                Color(0xFFE0A26B), tail = true, showMeta = true)
+                            MemoryNotice("ca", listOf("Li interessen els models oberts", "Prefereix respostes curtes")) {}
+                        }
+                        VentsComposer("ca", TextFieldValue(""), {}, "Escriu a Llam…", canSend = false, accent = Color(0xFFE0A26B)) {}
+                    }
+                }
+            }
+        }
+        ui.mainClock.advanceTimeBy(600)
+        save("xat-atmosfera")
+        ui.mainClock.autoAdvance = true
+        ui.onNodeWithTag("memory-toggle").performClick()
+        ui.waitForIdle()
+        save("xat-memoria-oberta")
+    }
+}

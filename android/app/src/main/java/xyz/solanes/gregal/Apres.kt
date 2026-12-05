@@ -1,5 +1,6 @@
 package xyz.solanes.gregal
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,6 +8,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -28,7 +34,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Aprèn les teves preferències (com dots i Duet), i ho diu: «📝 Ho recordaré»
+ * Aprèn les teves preferències (com dots i Duet), i ho diu: «Memòria actualitzada»
  * al fil quan aprèn alguna cosa d'un torn, i «Què sap de tu» amb tot el que
  * saben la memòria personal i la de cada vent, per oblidar-ne cada cosa
  * (internal/web/winds_apres.go). La web fa el mateix a memoryRow i apresView.
@@ -63,7 +69,7 @@ internal fun apresCopy(lang: String, key: String, name: String = ""): String {
         "windSub" -> if (en) "What $name knows." else "El que en sap $name."
         "empty" -> if (en) "It has not learned anything about you yet. The more you talk, the better it gets."
             else "Encara no ha après res de tu. Com més hi parlis, més t'encertarà."
-        "remember" -> if (en) "I will remember" else "Ho recordaré"
+        "remember" -> if (en) "Memory updated" else "Memòria actualitzada"
         "forget" -> if (en) "Forget it" else "Oblida-ho"
         "forgotten" -> if (en) "Forgotten." else "Oblidat."
         "error" -> if (en) "Could not load it." else "No s'ha pogut carregar."
@@ -71,22 +77,48 @@ internal fun apresCopy(lang: String, key: String, name: String = ""): String {
     }
 }
 
-/** L'avís al fil: «📝 Ho recordaré · …» amb «Oblida-ho». */
+/**
+ * L'avís al fil quan aprèn alguna cosa: una sola línia discreta
+ * («Memòria actualitzada · …») que no interromp la conversa. Un toc la
+ * desplega amb cada cosa apresa i «Oblida-ho». Abans era una targeta sencera
+ * amb la llista i el botó sempre a la vista.
+ */
 @Composable
 internal fun MemoryNotice(lang: String, facts: List<String>, onForget: () -> Unit) {
     var forgot by remember(facts) { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().padding(start = 46.dp, top = 2.dp, bottom = 6.dp).clip(RoundedCornerShape(12.dp))
-            .border(1.dp, Line, RoundedCornerShape(12.dp)).padding(start = 12.dp).testTag("memory-notice"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    var open by remember(facts) { mutableStateOf(false) }
+    val shape = GregalShape.small
+    Column(
+        // Alineada amb el text de la resposta (que ja no porta bombolla ni sagnat).
+        Modifier.padding(top = 2.dp, bottom = 6.dp).widthIn(max = GregalChat.readingMax).clip(shape)
+            .background(if (open) Superficie else androidx.compose.ui.graphics.Color.Transparent)
+            .then(if (open) Modifier.border(1.dp, Line, shape) else Modifier)
+            .animateContentSize().testTag("memory-notice"),
     ) {
-        Text("📝", fontSize = GregalSize.body)
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(apresCopy(lang, "remember"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.caption)
-            Text(if (forgot) apresCopy(lang, "forgotten") else facts.joinToString(" · "), color = Muted, fontSize = GregalSize.small)
+        Row(
+            Modifier.heightIn(min = 32.dp).clickable(enabled = !forgot, role = Role.Button,
+                onClickLabel = if (open) (if (lang == "en") "Hide" else "Amaga") else (if (lang == "en") "Show" else "Mostra")) { open = !open }
+                .padding(horizontal = 10.dp, vertical = 4.dp).testTag("memory-toggle"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(Icons.Rounded.BookmarkAdded, null, tint = Sea, modifier = Modifier.size(14.dp))
+            Text(apresCopy(lang, "remember"), color = Muted, fontWeight = FontWeight.Medium, style = GregalType.caption)
+            if (!open) Text(
+                if (forgot) apresCopy(lang, "forgotten") else facts.joinToString(" · "),
+                color = Faint, style = GregalType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (!forgot) Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Faint, modifier = Modifier.size(16.dp))
         }
-        if (!forgot) TextButton(onClick = { forgot = true; onForget() }, modifier = Modifier.testTag("memory-forget")) {
-            Text(apresCopy(lang, "forget"), color = Ink, fontSize = GregalSize.small)
+        if (open) Column(Modifier.padding(start = 30.dp, end = 4.dp, bottom = 2.dp)) {
+            if (forgot) Text(apresCopy(lang, "forgotten"), color = Muted, style = GregalType.bodySmall, modifier = Modifier.padding(bottom = 10.dp))
+            else {
+                facts.forEach { Text(it, color = Tinta, style = GregalType.bodySmall, modifier = Modifier.padding(vertical = 2.dp)) }
+                TextButton(onClick = { forgot = true; open = false; onForget() }, modifier = Modifier.testTag("memory-forget"),
+                    contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text(apresCopy(lang, "forget"), color = Sea, fontSize = GregalSize.small)
+                }
+            }
         }
     }
 }
