@@ -45,3 +45,24 @@ func TestBrokenCardJSONIsRepaired(t *testing.T) {
 		}
 	}
 }
+
+// Les dues captures de la comparació d'auriculars: la resposta es tallava a
+// «…una» i la continuació començava amb una tanca (```). Amb aquella tanca al
+// mig, aquí el bloc es tancava a «una» (el mig JSON reparat i reescrit, amb les
+// claus ordenades), la resta del JSON quedava com a text i la tanca de debò
+// n'obria un de nou amb la prosa que venia després. Sense la tanca (com ho
+// enganxa ara continuaTallat) és una sola targeta amb títol i veredicte.
+func TestComparacioTalladaAmbTancaALaContinuacio(t *testing.T) {
+	fakeCardImages(t, nil)
+	s := &Server{}
+	tros1 := "```gregal-compare\n{\"items\":[{\"name\":\"A\",\"image_query\":\"A\",\"facts\":{\"Categoria\":\"Tancats\",\"Pes\":\"Una "
+	tros2 := "mica més de pes per disseny segellat\"}},{\"name\":\"B\",\"image_query\":\"B\",\"facts\":{\"Pes\":\"Lleuger\"}}],\"title\":\"Millors auriculars\",\"verdict\":\"El B.\"}\n```\n\nLa regla d'or: els oberts sonen millor."
+	trencat := s.windCardImages(tros1 + "```\n" + tros2)
+	if !strings.Contains(trencat, "\nmica més") || strings.Count(trencat, "```") != 3 {
+		t.Fatalf("no reprodueix el cas de la captura:\n%s", trencat)
+	}
+	bo := s.windCardImages(tros1 + tros2)
+	if strings.Count(bo, "```") != 2 || !strings.Contains(bo, `"title":"Millors auriculars"`) || !strings.Contains(bo, `"verdict":"El B."`) || !strings.HasSuffix(bo, "```\n\nLa regla d'or: els oberts sonen millor.") {
+		t.Fatalf("la targeta sencera no surt bé:\n%s", bo)
+	}
+}
