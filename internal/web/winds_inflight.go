@@ -65,6 +65,27 @@ func withWindInflight(key conversationHistoryKey, messages []llm.Message) ([]llm
 	return append(out, windSteerPeek(in.steer)...), true
 }
 
+// windInflightTurn és el torn en marxa d'un fil, tal com el veu la llista de converses.
+type windInflightTurn struct {
+	text string
+	at   time.Time
+}
+
+// windInflightTurnOf diu si el fil `key` té un torn en marxa i amb quin missatge.
+func windInflightTurnOf(key conversationHistoryKey) (windInflightTurn, bool) {
+	windInflightRegistry.Lock()
+	in := windInflightRegistry.turns[key]
+	windInflightRegistry.Unlock()
+	if in == nil {
+		return windInflightTurn{}, false
+	}
+	at := time.Now()
+	if in.msg.Ts > 0 {
+		at = time.Unix(in.msg.Ts, 0)
+	}
+	return windInflightTurn{text: in.msg.Content, at: at}, true
+}
+
 // windSteerPeek torna, sense treure'ls, els missatges de steer del torn: els
 // que el model ja ha llegit i els que encara esperen.
 func windSteerPeek(key turnKey) []llm.Message {

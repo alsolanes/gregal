@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 )
 
 // windThread és una conversa a soles amb un vent tal com surt a la llista de
@@ -14,6 +15,8 @@ type windThread struct {
 	Title string `json:"title"`
 	At    string `json:"at"`
 	Msgs  int    `json:"msgs"`
+	// Working: el vent hi té un torn en marxa ara mateix.
+	Working bool `json:"working,omitempty"`
 }
 
 // maxWindThreads són les converses a soles que surten a la barra lateral.
@@ -25,12 +28,25 @@ const maxWindThreads = 12
 func (s *Server) recentWindThreads() []windThread {
 	winds, _ := s.winds.List()
 	var out []windThread
+	// El primer missatge d'una conversa nova no es desa fins que el torn acaba:
+	// fins ara la conversa no sortia a la barra fins al cap d'una estona. Un fil
+	// amb un torn en marxa hi és des del primer moment, a dalt i «treballant».
+	running := map[string]string{} // fil → el missatge del torn en marxa
 	for _, w := range winds {
 		for _, in := range s.windSessionList(w.ID) {
-			if in.Msgs == 0 {
+			turn, working := windInflightTurnOf(historyKey(s, "wind", in.Name))
+			if in.Msgs == 0 && !working {
 				continue
 			}
-			out = append(out, windThread{Wind: w.ID, Name: in.Name, Title: in.Title, At: in.At, Msgs: in.Msgs})
+			th := windThread{Wind: w.ID, Name: in.Name, Title: in.Title, At: in.At, Msgs: in.Msgs, Working: working}
+			if working {
+				th.At = laterRFC3339(th.At, turn.at)
+				if in.Msgs == 0 {
+					th.Msgs = 1
+				}
+				running[in.Name] = turn.text
+			}
+			out = append(out, th)
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].At > out[j].At })
@@ -40,9 +56,20 @@ func (s *Server) recentWindThreads() []windThread {
 	for i := range out {
 		if first := threadTitle(s, out[i].Name); first != "" {
 			out[i].Title = first
+		} else if text := strings.TrimSpace(running[out[i].Name]); text != "" {
+			out[i].Title = oneLine(text, 75)
 		}
 	}
 	return out
+}
+
+// laterRFC3339 és la més recent de dues dates RFC 3339 (una data que no es
+// llegeix compta com la més vella).
+func laterRFC3339(a string, b time.Time) string {
+	if t, err := time.Parse(time.RFC3339, a); err == nil && !t.Before(b) {
+		return a
+	}
+	return b.Format(time.RFC3339)
 }
 
 // threadTitle és el primer missatge de la persona, en una línia curta.

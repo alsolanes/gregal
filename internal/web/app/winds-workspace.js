@@ -3,7 +3,7 @@
  'use strict';
  const $=id=>document.getElementById(id), ca=()=>document.documentElement.lang==='ca', t=(a,b)=>{const v=ca()?a:b;return window.gregalCollective?window.gregalCollective.apply(v):v;};
  const state={asks:[],winds:[],squads:[],chats:[],tasks:[],projects:[],workspace:'',view:'home',squad:'daily',active:null,history:[],busy:false,draft:'',snapshot:null,events:[],library:[],filter:'all',meta:null};
- let mounted=false, threadsOpen=false, page, nav, content, messages, asksBox=null, composer, input, status, loadVersion=0, chatTurn=null, pendingTimer=0, pendingTick=0, revealTimer=0, flyFrom=null;
+ let mounted=false, threadsOpen=false, page, nav, content, messages, asksBox=null, composer, input, status, loadVersion=0, chatTurn=null, soloTimer=0, pendingTimer=0, pendingTick=0, revealTimer=0, flyFrom=null;
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  const accent=()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();return /^#[0-9a-f]{6}$/i.test(v)?v:'#8193FF';};
  const btn=(label,action,cls='vw-button')=>{const n=el('button',cls,label);n.type='button';n.onclick=()=>Promise.resolve().then(action).catch(fail);return n;};
@@ -113,17 +113,28 @@
  // Els títols surten de la primera línia d'una resposta: sense el markdown (**, `, #, enllaços).
  const plainTitle=s=>String(s||'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/^\s*(#{1,6}|>)\s+/,'').replace(/\*\*|__|`|~~/g,'').replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=[\s).,:;!?]|$)/g,'$1$2');
  const cleanTitle=s=>plainTitle(s).replace(/^\s*\[[^\]]{0,80}\]\s*/,'').replace(/^(Obre|Open)\s+https?:\/\/(www\.)?([^\/\s]+)\S*/i,'$1 $3').trim()||String(s||'');
- function threadButton(chat,cls='vw-nav-item vw-thread'){const n=btn('',()=>openChat(chat),cls);const label=cleanTitle(chat.name);n.append(el('span','vw-thread-label',label));n.title=label;if(state.view==='chat'&&state.active?.id===chat.id)n.setAttribute('aria-current','page');return n;}
+ function threadButton(chat,cls='vw-nav-item vw-thread'){const n=btn('',()=>openChat(chat),cls);const label=cleanTitle(chat.name);n.append(el('span','vw-thread-label',label));if(workingOn(chat.id))workingMark(n);n.title=label;if(state.view==='chat'&&state.active?.id===chat.id)n.setAttribute('aria-current','page');return n;}
  // Una conversa a soles amb un vent: la seva cara i la primera cosa que li vas demanar.
  // Una conversa a soles a la barra: la cara (sobre el color del vent), el títol i, a la dreta, quan.
- function soloButton(th){const w=state.winds.find(w=>w.id===th.wind);const n=btn('',()=>{if(w)talkTo(w,th.name).catch(fail);},'vw-nav-item vw-thread vw-thread-solo');if(w){n.style.setProperty('--c',w.color);n.append(face(w,null,22));}n.append(el('span','vw-thread-label',cleanTitle(th.title)||w?.name||''));const when=th.at&&root.gregalNotes?.dayText?root.gregalNotes.dayText(th.at,ca()?'ca':'en'):'';if(when)n.append(el('small','vw-thread-when',when));n.title=(w?w.name+' · ':'')+cleanTitle(th.title);if(state.view==='chat'&&state.active?.id===th.name)n.setAttribute('aria-current','page');return n;}
+ function soloButton(th){const w=state.winds.find(w=>w.id===th.wind);const n=btn('',()=>{if(w)talkTo(w,th.name).catch(fail);},'vw-nav-item vw-thread vw-thread-solo');if(w){n.style.setProperty('--c',w.color);n.append(face(w,null,22));}n.append(el('span','vw-thread-label',cleanTitle(th.title)||w?.name||''));const busy=threadWorking(th);const when=!busy&&th.at&&root.gregalNotes?.dayText?root.gregalNotes.dayText(th.at,ca()?'ca':'en'):'';if(busy)workingMark(n);else if(when)n.append(el('small','vw-thread-when',when));n.title=(w?w.name+' · ':'')+cleanTitle(th.title);if(state.view==='chat'&&state.active?.id===th.name)n.setAttribute('aria-current','page');return n;}
+ // Mentre un vent treballa en una conversa, la seva fila de la barra ho diu: la cara respira i, on hi havia l'hora, tres punts.
+ // És el torn que aquest client té en marxa o, si el torn el va començar un altre client, el que diu el servidor (working).
+ const workingOn=id=>!!(state.busy&&state.pending&&state.pending.thread===id);
+ const threadWorking=th=>workingOn(th.name)||!!th.working;
+ function workingMark(n){n.classList.add('is-working');n.setAttribute('aria-busy','true');const dots=el('span','vw-thinking-dots vw-thread-working');dots.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)dots.append(el('i'));n.append(dots,el('span','winds-sr-only',t('Treballant…','Working…')));}
+ // En enviar, la conversa ja surt a la barra, a dalt i treballant: el servidor no la llista fins que el torn hi és
+ // (abans, fins que acabava). El títol provisional és el missatge; el del servidor el substitueix a la mateixa fila (mateix nom).
+ function soloTouch(th){const list=state.solo||[],old=list.find(x=>x.name===th.name);state.solo=[{...old,...th,title:old?.title||th.title,local:old?!!old.local:true},...list.filter(x=>x!==old)];}
  async function refreshSolo(){
   // Les dues peticions alhora, perquè la càrrega no s'allargui. summaries dona l'hora de l'últim missatge de cada grup (en segons),
   // per barrejar-los per data amb les converses a soles.
   const [threads,summaries]=await Promise.allSettled([call('/api/winds/threads'),call('/api/winds/summaries')]);
   // Si una falla, es queda el que ja hi havia: les converses d'abans i, sense hores, els grups al final.
-  if(threads.status==='fulfilled')state.solo=threads.value.threads||[];
+  // La fila provisional d'una conversa que el servidor encara no llista es queda mentre hi treballa o la tens oberta.
+  if(threads.status==='fulfilled'){const fresh=threads.value.threads||[];const keep=(state.solo||[]).filter(x=>x.local&&!fresh.some(y=>y.name===x.name)&&(workingOn(x.name)||state.active?.id===x.name));state.solo=[...keep,...fresh];soloWatch();}
   if(summaries.status==='fulfilled')state.groupTs=Object.fromEntries((summaries.value.items||[]).map(i=>[i.key,i.ts||0]));}
+ // Una conversa que treballa per un altre client (el mòbil, una altra finestra): la barra torna a mirar fins que acaba.
+ function soloWatch(){clearTimeout(soloTimer);if(!(state.solo||[]).some(x=>x.working&&!workingOn(x.name)))return;soloTimer=setTimeout(async()=>{if(!mounted)return;await refreshSolo().catch(()=>{});if(mounted)renderNav();},5000);}
  function threadRow(chat,fav){const row=el('div','vw-thread-row');row.append(threadButton(chat),threadStar('rot:'+chat.id,fav));return row;}
  function renderThreads(nav){
   const m=state.meta||{};const favs=new Set(m.favorites||[]);
@@ -1660,9 +1671,12 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
    }
    if(sentTo.workspace)await switchFolder(sentTo.workspace);
    state.pending={thread:sentTo.id,wind:sentTo.legacyWind?sentTo.wind:sentTo.members?.length===1?sentTo.members[0]:null,phase:'thinking',text:''};
+   // La conversa puja a dalt de la barra (o hi surt, si és nova) i diu que treballa, des d'ara.
+   if(sentTo.legacyWind)soloTouch({wind:sentTo.wind,name:sentTo.id,title:text.replace(/\s+/g,' ').trim().slice(0,75),at:new Date().toISOString(),working:false});
+   else state.groupTs={...state.groupTs,['rot:'+sentTo.id]:Date.now()/1000};
    if(epoch===(state.chatEpoch||0)){
     state.history.push({from:'user',text,optimistic:true});state.draft=keep;state.view='chat';render();react(page.querySelector('.vw-wind-corner'),'nod');
-   }
+   }else renderNav();
    const data=await streamChat(sentTo,text,turn,progress);
    if(data.cancelat){restore();state.notice={thread:sentTo.id,text:t('Torn aturat','Turn stopped')};}
    else if(current()){landed=true;
@@ -1670,7 +1684,6 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
     state.turnActs=Array.isArray(data.actions)&&data.actions.length?{thread:sentTo.id,list:data.actions}:null;
     if(voice.on){const last=[...(data.history||[])].reverse().find(m=>m.from!=='user'&&m.kind!=='memory');voiceReply(last?.text||'');}
     suggestOther(sentTo,text);
-    if(sentTo.legacyWind)refreshSolo().then(()=>renderNav());
     if(data.failed?.length)state.notice={thread:sentTo.id,text:t('No han pogut completar el torn: ','Could not complete the turn: ')+data.failed.join(', ')+(data.failed_reason?' · '+root.gregalFriendlyRunError(data.failed_reason):'')};
    }
   }catch(error){if(sentTo)state.cheer={thread:sentTo.id,kind:'shrug'};
@@ -1682,6 +1695,9 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
   finally{
    if(chatTurn===turn)chatTurn=null;
    state.pending=null;state.busy=false;busyDots();
+   // Acabat el torn, la fila deixa de treballar de seguida; el servidor en dona el títol i l'hora de debò.
+   if(sentTo?.legacyWind){const th=(state.solo||[]).find(x=>x.name===sentTo.id);if(th)th.working=false;refreshSolo().then(()=>{if(mounted)renderNav();});}
+   if(sentTo&&mounted)renderNav();
    if(state.view==='chat'){if(landed&&messages?.dataset.thread===state.active?.id)settleTurn();else render();}
    if(sentTo){sendAfter(sentTo.id);recheckThread(sentTo);}
    // Conversa per veu: si no hi ha hagut resposta per llegir (error, aturat), es torna a escoltar.
