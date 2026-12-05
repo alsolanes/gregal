@@ -124,6 +124,62 @@ body.docs-embedded #docsPanel > header { display: none; }
 #docsPanel.studio #docsBody .sheet-grid tbody tr:first-child td { font-weight: 600; }
 #docsPanel.studio #docsBody .sheet-grid { max-height: calc(100vh - 190px); box-shadow: 0 20px 44px -30px rgba(0,0,0,.5); }
 
+/* ---------- L'assistent ---------- */
+#docsPanel.studio #docsAI:not([hidden]) {
+  display: flex; flex-direction: column; flex: 0 0 380px; width: 380px; min-width: 0;
+  border-left: 1px solid var(--line); background: var(--panel); color: var(--ink);
+}
+@media (max-width: 1100px) {
+  #docsPanel.studio #docsAI:not([hidden]) { position: absolute; top: 56px; right: 0; bottom: 0; z-index: 3; width: min(380px, 100%); box-shadow: -16px 0 40px -24px rgba(0,0,0,.6); }
+}
+.dai-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--line); }
+.dai-mark { width: 30px; height: 30px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 35% 30%, var(--accent-hi, var(--accent)), var(--accent) 60%, color-mix(in srgb, var(--accent) 60%, #000));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
+#docsAI.dai-busy .dai-mark { animation: dai-breathe 1.6s ease-in-out infinite; }
+@keyframes dai-breathe { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 6%, transparent); } }
+.dai-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.dai-name strong { font-size: var(--t3); font-weight: 600; }
+.dai-name small { color: var(--muted); font-size: var(--t1); }
+.dai-icon { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm, 6px); background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.dai-icon::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ds-i-new) center / contain no-repeat; mask: var(--ds-i-new) center / contain no-repeat; }
+.dai-log { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.dai-empty p { margin: 4px 0 14px; color: var(--muted); font-size: var(--t2); line-height: 1.55; }
+.dai-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dai-chips button { padding: 7px 11px; border: 1px solid var(--line-hi); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font: var(--t2) / 1.2 inherit; font-family: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.dai-msg { max-width: 100%; font-size: var(--t2); line-height: 1.55; overflow-wrap: anywhere; }
+.dai-user { align-self: flex-end; max-width: 88%; padding: 8px 12px; border-radius: 12px 12px 4px 12px; background: var(--surface-hi); }
+.dai-quote { display: block; margin-bottom: 4px; color: var(--muted); font-style: italic; }
+.dai-bot { align-self: stretch; }
+.dai-bot .dai-text > :first-child { margin-top: 0; } .dai-bot .dai-text > :last-child { margin-bottom: 0; }
+.dai-error { color: var(--red, #e5484d); }
+.dai-edits { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 3px 9px 3px 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); font-size: var(--t1); font-weight: 500; }
+.dai-edits::before { content: ""; width: 12px; height: 12px; background: var(--accent); -webkit-mask: var(--ds-i-pen) center / contain no-repeat; mask: var(--ds-i-pen) center / contain no-repeat; }
+.dai-dots { display: inline-flex; gap: 4px; padding: 6px 0; }
+.dai-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: dai-dot 1.2s infinite ease-in-out; }
+.dai-dots i:nth-child(2) { animation-delay: .15s; } .dai-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dai-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.dai-form { margin: 0 12px 12px; padding: 8px 8px 8px 12px; border: 1px solid var(--line-hi); border-radius: 12px; background: var(--surface); transition: border-color .15s; }
+.dai-form:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-hi)); }
+.dai-form textarea { width: 100%; box-sizing: border-box; min-height: 24px; max-height: 180px; resize: none; border: 0; outline: 0; background: transparent;
+  color: var(--ink); font: var(--t3) / 1.45 inherit; font-family: inherit; }
+.dai-sel { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 4px 4px 4px 8px; border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--muted); font-size: var(--t1); font-style: italic; }
+.dai-sel[hidden] { display: none; }
+.dai-sel span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dai-sel button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; }
+.dai-row { display: flex; align-items: center; gap: 8px; }
+.dai-hint { flex: 1; min-width: 0; color: var(--faint, var(--muted)); font-size: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dai-send { width: 32px; height: 32px; flex: none; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent, var(--bg)); cursor: pointer; display: grid; place-items: center; }
+.dai-send::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ds-i-up) center / contain no-repeat; mask: var(--ds-i-up) center / contain no-repeat; }
+#docsAI.dai-busy .dai-send::before { -webkit-mask-image: var(--ds-i-stop); mask-image: var(--ds-i-stop); }
+@media (hover: hover) {
+  .dai-chips button:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-hi)); background: var(--surface-hi); }
+  .dai-icon:hover { background: var(--hover-alt, var(--hover)); color: var(--ink); }
+}
+
 /* Icones (màscares). */
 #docsPanel, .ds-home, #docsAI {
   --ds-i-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1.5'/%3E%3C/svg%3E");
