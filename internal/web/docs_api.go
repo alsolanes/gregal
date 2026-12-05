@@ -355,7 +355,7 @@ func (h *Hub) handleDocPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	_, _ = io.WriteString(w, `<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gregal</title><style>`+tema.CSSRoot()+
 		`html,body{margin:0;height:100%;background:var(--panel);color:var(--ink);font:14px/1.55 system-ui,sans-serif}#workbench{display:flex;height:100%}`+
-		`body #docsPanel{position:static;flex:1;width:auto;border:0;box-shadow:none}body #docsPanel header{display:none}</style>`+
+		`body #docsPanel{position:static;flex:1;width:auto;border:0;box-shadow:none}</style>`+
 		`<script>(()=>{let t='';try{t=(JSON.parse(localStorage.getItem('gregal_brand_cache')||'null')||{}).theme||localStorage.getItem('gregal_tema')||''}catch(e){}`+
 		`if(!t||t==='sistema')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)})()</script>`+
 		`</head><body><div id="workbench"></div><script src="/app/md.js"></script><script src="/app/vendor/prosemirror.min.js"></script><script src="/app/doc-view.js"></script><script src="/app/deck-view.js"></script><script src="/app/sheet-view.js"></script>`+

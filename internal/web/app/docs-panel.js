@@ -9,14 +9,22 @@ const $ = id => document.getElementById(id);
 const tx = (ca, en) => (idioma() === 'en' ? en : ca);
 const G = () => window.gregal;
 // scope 'mine': un document de «Els meus documents», no del projecte.
-const state = { id: '', visible: false, scope: '' };
+const state = { id: '', visible: false, scope: '', kind: '', title: '' };
+// studio: Gregal Docs a pantalla completa (docs-ai.js, docs-studio.css),
+// amb la portada i l'assistent al costat del document. Sense, el panell
+// lateral de sempre al costat del xat. La finestra pròpia (doc-page.js) hi
+// és sempre.
+const standalone = !!window.gregalDocsStandalone;
+let studio = false;
 let ctrl = null;
 
 const pane = document.createElement('aside');
 pane.id = 'docsPanel';
 pane.hidden = true;
-pane.innerHTML = '<header><select id="docsList"></select><a id="docsDownload"></a>' +
-  '<button id="docsWindow" type="button"></button><button id="docsClose" type="button">×</button></header><div id="docsBody" class="body"></div>';
+pane.innerHTML = '<header><button id="docsHome" type="button"></button><span id="docsKind" aria-hidden="true"></span><select id="docsList"></select>' +
+  '<span class="ds-spacer"></span><select id="docsTheme"></select><a id="docsDownload"></a><button id="docsAIBtn" type="button"></button>' +
+  '<button id="docsExpand" type="button"></button><button id="docsWindow" type="button"></button><button id="docsClose" type="button">×</button></header>' +
+  '<div id="docsMain"><div id="docsBody" class="body"></div><aside id="docsAI" hidden></aside></div>';
 $('workbench').append(pane);
 const style = document.createElement('style');
 // Les icones del panell són màscares: es pinten amb currentColor o amb el
@@ -126,13 +134,13 @@ style.textContent = '#docsPanel[hidden]{display:none}#docsPanel{flex:0 0 460px;w
   '#docsBody .deck-slides{counter-reset:slide}' +
   '#docsBody .deck-slide{position:relative;margin:0 0 16px;padding-left:24px;container-type:inline-size;cursor:pointer;counter-increment:slide}' +
   '#docsBody .deck-slide::before{content:counter(slide);position:absolute;left:0;top:1px;width:16px;text-align:right;font-size:var(--t1);font-weight:600;font-variant-numeric:tabular-nums;color:var(--faint)}' +
-  '#docsBody .slide{aspect-ratio:16/9;box-sizing:border-box;overflow:hidden;padding:6cqw 7cqw;border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 1px 3px rgba(0,0,0,.14),0 10px 24px -12px rgba(0,0,0,.4);background:#fff;color:#222;font:3cqw/1.35 Calibri,system-ui,sans-serif;transition:box-shadow .15s}' +
+  '#docsBody .slide{aspect-ratio:16/9;box-sizing:border-box;overflow:hidden;padding:6cqw 7cqw;border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 1px 3px rgba(0,0,0,.14),0 10px 24px -12px rgba(0,0,0,.4);background:#fff;color:var(--deck-text,#222);font:3cqw/1.35 var(--deck-body-font,Calibri),system-ui,sans-serif;transition:box-shadow .15s}' +
   '@media(hover:hover){#docsBody .deck-slide:hover .slide{box-shadow:0 0 0 2px var(--accent),0 1px 3px rgba(0,0,0,.14),0 10px 24px -12px rgba(0,0,0,.4)}#docsBody .deck-slide:hover::before{color:var(--ink)}}' +
-  '#docsBody .slide h2{margin:0 0 3cqw;padding-bottom:1.5cqw;border-bottom:.5cqw solid #2E86AB;color:#1F2A44;font-size:5.5cqw;line-height:1.15}#docsBody .slide h3{margin:0 0 1cqw;font-size:3.4cqw;color:#1F4E79}' +
+  '#docsBody .slide h2{margin:0 0 3cqw;color:var(--deck-dark,#1F2A44);font-family:var(--deck-heading-font,Calibri),system-ui,sans-serif;font-size:5.5cqw;line-height:1.15}#docsBody .slide h2::after{content:"";display:block;width:6cqw;height:.4cqw;margin-top:1.2cqw;background:var(--deck-rule,transparent)}#docsBody .slide h3{margin:0 0 1cqw;font-size:3.4cqw;color:var(--deck-primary,#1F4E79)}' +
   '#docsBody .slide p,#docsBody .slide ul{margin:0 0 1.5cqw}#docsBody .slide ul{padding-left:1.2em}#docsBody .slide-cols{display:flex;gap:5cqw}#docsBody .slide-cols>div{flex:1;min-width:0}#docsBody .slide img{max-width:100%;max-height:30cqw}' +
-  '#docsBody .slide-title,#docsBody .slide-closing,#docsBody .slide-section{display:flex;flex-direction:column;justify-content:center;background:#1F4E79;color:#EAF1F8}#docsBody .slide-section{background:#1F2A44}' +
+  '#docsBody .slide-title,#docsBody .slide-closing,#docsBody .slide-section{display:flex;flex-direction:column;justify-content:center;background:var(--deck-dark,#1F2A44);color:var(--deck-sub,#EAF1F8)}#docsBody .slide-section{background:var(--deck-dark,#1F2A44)}' +
   '#docsBody .slide-title h2,#docsBody .slide-closing h2,#docsBody .slide-section h2{border:0;color:#fff;font-size:7cqw}' +
-  '#docsBody .slide-number{font-size:14cqw;font-weight:700;color:#2E86AB;line-height:1.1}#docsBody .slide-chart{color:#6B7280;font-style:italic}' +
+  '#docsBody .slide-number{font-size:14cqw;font-weight:700;color:var(--deck-accent,#2E86AB);font-family:var(--deck-heading-font,Calibri),system-ui,sans-serif;line-height:1.1}#docsBody .slide-chart{color:var(--deck-muted,#6B7280);font-style:italic}' +
   '#docsBody .deck-form{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line-hi);border-radius:10px;background:var(--surface);cursor:auto}#docsBody .deck-form h3{margin:0;font-size:var(--t1);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}' +
   '#docsBody .deck-form label{display:flex;flex-direction:column;gap:4px;font-size:var(--t2);font-weight:500;color:var(--muted)}#docsBody .deck-form input,#docsBody .deck-form select,#docsBody .deck-form textarea{box-sizing:border-box;width:100%;padding:7px 9px;border:1px solid var(--line-hi);border-radius:6px;background:var(--bg);color:var(--ink);font:var(--t2)/1.5 system-ui,sans-serif}' +
   '#docsBody .deck-form-buttons,#docsBody .deck-add{display:flex;gap:6px;flex-wrap:wrap}#docsBody .deck-empty{margin:0 0 16px;padding:28px 18px;border:1px dashed var(--line-hi);border-radius:10px;color:var(--muted);text-align:center}' +
@@ -157,10 +165,42 @@ style.textContent = '#docsPanel[hidden]{display:none}#docsPanel{flex:0 0 460px;w
   '#docsBody .sheet-grid td.sel{outline:2px solid var(--accent,#2E86AB);outline-offset:-2px;background:var(--accent-soft)}' +
   '@media(max-width:1000px){#docsPanel{position:fixed;inset:92px 0 0 auto;width:min(100%,560px);z-index:30;box-shadow:-4px 0 16px #0003}}';
 document.head.append(style);
-function close() { ctrl?.abort(); state.visible = false; pane.hidden = true; }
+// L'aspecte del mode studio és a part, perquè la finestra pròpia també el tingui.
+const studioCss = document.createElement('link');
+studioCss.rel = 'stylesheet';
+studioCss.href = '/app/docs-studio.css';
+document.head.append(studioCss);
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* sense desar */ } },
+};
+function setStudio(on) {
+  studio = !!(on || standalone);
+  pane.classList.toggle('studio', studio);
+  document.body?.classList.toggle('docs-studio-on', studio);
+  if (standalone) document.body?.classList.toggle('docs-standalone', true);
+  $('docsAI').hidden = true;
+}
+function close() { ctrl?.abort(); state.visible = false; pane.hidden = true; setStudio(false); }
 // Només la × (la persona) ho avisa: el lateral d'un xat de vent (126) no el torna a obrir sol.
 $('docsClose').onclick = () => { close(); document.dispatchEvent(new CustomEvent('gregal:docsclosed')); };
 $('docsList').onchange = e => open(e.target.value, state.scope);
+$('docsHome').onclick = () => home();
+$('docsExpand').onclick = () => { setStudio(true); if (state.id) mountAI(); };
+// L'assistent obert o tancat es recorda; per defecte, obert.
+// Només s'obre sol on hi cap al costat de la pàgina; en una pantalla
+// estreta (el mòbil) taparia el document i s'obre amb el botó.
+const aiWanted = () => store.get('gregal_docs_ai') !== '0' && !!window.matchMedia?.('(min-width: 1101px)').matches;
+$('docsAIBtn').onclick = () => {
+  const on = $('docsAI').hidden;
+  store.set('gregal_docs_ai', on ? '1' : '0');
+  if (on) mountAI()?.focus();
+  else { $('docsAI').hidden = true; $('docsAIBtn').setAttribute('aria-pressed', 'false'); }
+};
+$('docsTheme').onchange = e => {
+  store.set(themeKey(), e.target.value === themes.def ? '' : e.target.value);
+  if (state.id) open(state.id, state.scope);
+};
 // L'exportació vol la clau, que un enllaç no porta: es baixa amb G().api.
 // attach.js ho fa amb els enllaços del xat, però no és a la finestra pròpia.
 $('docsDownload').onclick = async e => {
@@ -232,6 +272,69 @@ function blockEdits(id, scope, kind) {
   };
 }
 
+// Els temes de l'exportació (GET /api/docs/theme): el triat per a cada
+// document es desa al navegador i viatja a la descàrrega (&theme=). Un nom
+// desat que el servidor no coneix no compta.
+const themes = { list: [], def: '' };
+const themeKey = () => 'gregal_doc_theme:' + state.scope + ':' + state.id;
+function chosenTheme() {
+  const t = store.get(themeKey()) || '';
+  return themes.list.some(x => x.name === t) ? t : '';
+}
+const THEME_NAMES = { gregal: 'Gregal', default: ['Clàssic', 'Classic'], modern: 'Modern', nature: ['Natura', 'Nature'], elegant: 'Elegant', mono: 'Mono' };
+const themeLabel = n => { const l = THEME_NAMES[n]; return Array.isArray(l) ? tx(l[0], l[1]) : l || (n.charAt(0).toUpperCase() + n.slice(1)); };
+
+// theme llegeix el tema (el triat, o el de Gregal Docs) i el posa al cos:
+// la pàgina d'un document de text, els colors de les diapositives i el
+// selector de la capçalera. Torna el tema triat ('' = el per defecte).
+async function theme(body, scope, my, kind) {
+  const pick = chosenTheme();
+  const r = await G().api(withScope('/api/docs/theme' + (pick ? '?theme=' + encodeURIComponent(pick) : ''), scope), { signal: my.signal });
+  if (!r.ok) throw new Error(await r.text());
+  const t = await r.json();
+  if (Array.isArray(t.themes)) Object.assign(themes, { list: t.themes, def: t.default || '' });
+  if (kind === 'doc') for (const [k, v] of Object.entries(t.vars || {})) body.style.setProperty(k, v);
+  const cur = themes.list.find(x => x.name === t.name);
+  if (cur) {
+    const deck = { '--deck-dark': cur.dark, '--deck-primary': cur.primary, '--deck-accent': cur.accent, '--deck-accent2': cur.accent2, '--deck-light': cur.light,
+      '--deck-text': cur.text, '--deck-muted': cur.muted,
+      // Com a PowerPoint: un tema amb filets (rules) els posa sota els títols i fa servir accent2 als subtítols foscos.
+      '--deck-rule': cur.rules ? cur.accent2 : 'transparent', '--deck-sub': cur.rules ? cur.accent2 : cur.accent, '--deck-heading-font': '"' + cur.heading_font + '"', '--deck-body-font': '"' + cur.body_font + '"' };
+    for (const [k, v] of Object.entries(deck)) if (v && v !== '#') body.style.setProperty(k, v);
+    const sel = $('docsTheme');
+    sel.replaceChildren(...themes.list.map(x => new Option(themeLabel(x.name) + (x.name === themes.def ? ' · ' + tx('per defecte', 'default') : ''), x.name, false, x.name === t.name)));
+    sel.value = t.name;
+    sel.style.setProperty('--ds-sw1', cur.primary);
+    sel.style.setProperty('--ds-sw2', cur.accent2);
+  }
+  $('docsTheme').hidden = kind === 'sheet' || !themes.list.length;
+  $('docsTheme').title = tx('Tema del document: es veu aquí i a Word o PowerPoint', 'Document theme: as seen here and in Word or PowerPoint');
+  return pick;
+}
+
+// mountAI obre l'assistent (docs-ai.js) per al document obert, si
+// el mode studio hi és; no hi és als tests ni a l'app d'Android.
+function mountAI() {
+  const st = window.gregalDocAI;
+  if (!studio || !st || !state.id) return null;
+  const box = $('docsAI');
+  if (box.dataset.doc !== state.scope + ':' + state.id) {
+    box.dataset.doc = state.scope + ':' + state.id;
+    state.ai = st.ai(box, { id: state.id, scope: state.scope, kind: state.kind, title: state.title }, {
+      api: G().api, tx, lang: idioma(),
+      // El text seleccionat dins la pàgina, si n'hi ha.
+      selection: () => {
+        const s = window.getSelection?.();
+        const n = s?.anchorNode;
+        return s && !s.isCollapsed && n && $('docsBody').contains(n.nodeType === 1 ? n : n.parentNode) ? String(s).trim().slice(0, 4000) : '';
+      },
+    });
+  }
+  box.hidden = false;
+  $('docsAIBtn').setAttribute('aria-pressed', 'true');
+  return state.ai;
+}
+
 // La descàrrega va en el format del document: una presentació en PowerPoint.
 const DOWNLOADS = {
   doc: ['docx', () => tx('Descarrega en Word', 'Download as Word')],
@@ -243,27 +346,33 @@ const DOWNLOADS = {
 // l'exportació a Word, i a sobre el lloc de la barra d'eines, que queda
 // fix en desplaçar la pàgina. Torna l'element on es pinta el document.
 async function page(body, scope, my) {
-  const r = await G().api(withScope('/api/docs/theme', scope), { signal: my.signal });
-  if (!r.ok) throw new Error(await r.text());
-  for (const [k, v] of Object.entries((await r.json()).vars)) body.style.setProperty(k, v);
+  await theme(body, scope, my, 'doc');
   // L'editor (doc-view.js) hi posa la barra, fixa a dalt, i la pàgina .doc-editor.
   body.classList.toggle('doc-paper', true);
   return body;
 }
 
 // write: el document és nou i s'obre amb el cursor al primer bloc.
-async function follow(id, scope, my, write) {
+async function follow(id, scope, my, write, ask) {
   const at = path => withScope('/api/docs/' + encodeURIComponent(id) + path, scope);
   const r = await G().api(at('/stream'), { signal: my.signal });
   if (!r.ok) throw new Error(await r.text());
   // El stream ja és subscrit: el document que es llegeix ara no perd cap canvi.
   const doc = await (await G().api(at(''), { signal: my.signal })).json();
+  const kind = doc.kind || 'doc';
+  Object.assign(state, { kind, title: doc.title });
+  $('docsKind').className = 'docs-kind-' + kind;
   const [format, label] = DOWNLOADS[doc.kind] || DOWNLOADS.doc;
-  $('docsDownload').href = at('/export?format=' + format + '&name=' + encodeURIComponent(doc.title + '.' + format));
-  $('docsDownload').textContent = label();
   const view = { deck: window.gregalDeckView, sheet: window.gregalSheetView }[doc.kind] || window.gregalDocView;
   let box = $('docsBody');
-  if (view === window.gregalDocView) box = await page(box, scope, my);
+  let pick = '';
+  if (view === window.gregalDocView) { box = await page(box, scope, my); pick = chosenTheme(); }
+  else if (kind === 'deck') pick = await theme(box, scope, my, 'deck');
+  else $('docsTheme').hidden = true;
+  $('docsDownload').href = at('/export?format=' + format + '&name=' + encodeURIComponent(doc.title + '.' + format) + (pick ? '&theme=' + encodeURIComponent(pick) : ''));
+  $('docsDownload').textContent = label();
+  if (studio && (aiWanted() || ask)) mountAI();
+  if (ask) state.ai?.send(ask);
   const v = view.view(box, doc, window.gregalMD.render, blockEdits(id, scope, doc.kind));
   // Una presentació o un full de càlcul nous no tenen text on escriure.
   if (write && view === window.gregalDocView) v.focus();
@@ -284,18 +393,32 @@ async function follow(id, scope, my, write) {
 
 function show(home) {
   pane.hidden = false;
-  for (const b of ['docsList', 'docsDownload', 'docsWindow']) $(b).hidden = home;
+  for (const b of ['docsList', 'docsDownload', 'docsWindow', 'docsAIBtn', 'docsKind', 'docsTheme', 'docsExpand', 'docsHome']) $(b).hidden = home;
+  // Sense docs-ai.js (els tests, una pàgina que no el carrega) no hi ha assistent.
+  if (!window.gregalDocAI) $('docsAIBtn').hidden = true;
+  $('docsAI').hidden = true;
+  pane.classList.toggle('ds-at-home', home);
   $('docsBody').classList.toggle('doc-paper', false);
   $('workbench').append(pane);
   // Un sol panell de feina al costat del xat: l'ordinador dels vents (winds-workspace.js) es tanca.
   document.dispatchEvent(new CustomEvent('gregal:workpane', { detail: 'docs' }));
 }
 
-function open(id, scope = '', write = false) {
+// opts.ask: el que s'ha demanat a la portada («Crea-ho amb Gregal»), que
+// l'assistent envia en obrir-se.
+function open(id, scope = '', write = false, opts = {}) {
   ctrl?.abort();
   const my = ctrl = new AbortController();
-  Object.assign(state, { id, visible: true, scope });
+  Object.assign(state, { id, visible: true, scope, kind: '', title: '' });
+  if (standalone) setStudio(true);
   show(false);
+  // Els noms dels botons del mode studio (les icones les posa docs-studio.css).
+  $('docsHome').innerHTML = '<span class="ds-label">' + tx('Documents', 'Documents') + '</span>';
+  $('docsHome').title = tx('Tots els documents', 'All documents');
+  $('docsAIBtn').innerHTML = '<span class="ds-label">Gregal</span>';
+  $('docsAIBtn').title = tx("L'assistent: edita el document amb tu", 'The assistant: edits the document with you');
+  $('docsAIBtn').setAttribute('aria-label', 'Gregal');
+  $('docsExpand').textContent = $('docsExpand').title = tx('Obre a Gregal Docs', 'Open in Gregal Docs');
   $('docsList').setAttribute('aria-label', scope ? tx('Els meus documents', 'My documents') : tx('Documents del projecte', 'Project documents'));
   $('docsDownload').textContent = '';
   // Tots dos es veuen només amb la icona: el títol en diu el nom.
@@ -304,7 +427,7 @@ function open(id, scope = '', write = false) {
   list();
   // Si el stream es talla (xarxa, o el servidor l'ha tancat perquè anàvem
   // endarrere), es torna a llegir el document sencer.
-  follow(id, scope, my, write).then(
+  follow(id, scope, my, write, opts.ask).then(
     () => { if (ctrl === my && !my.signal.aborted) setTimeout(() => { if (ctrl === my && state.visible) open(id, scope); }, 2000); },
     e => { if (!my.signal.aborted) G().sys(String(e.message || e)); });
 }
@@ -329,7 +452,8 @@ async function home() {
   try {
     const [mine, project] = await Promise.all([items('mine'), codi ? items('') : null]);
     if (ctrl !== my) return;
-    window.gregalDocHome.home($('docsBody'), { mine, project: codi ? { name: st.project || st.cwd, items: project } : null }, {
+    const lists = { mine, project: codi ? { name: st.project || st.cwd, items: project } : null };
+    window.gregalDocHome.home($('docsBody'), lists, {
       tx, lang: idioma(), open,
       create: (title, kind) => window.gregalDocHome.newDoc(title, { api: G().api, open, error: G().sys, kind }),
     });
@@ -352,6 +476,8 @@ document.addEventListener('gregal:workpane', e => {
 
 window.gregalDocs = {
   open,
+  // Tanca Gregal Docs (la barra d'icones, rail.js, en anar a Codi o Vents).
+  close: () => $('docsClose').click(),
   // L'inici de Gregal Docs (la barra d'icones, rail.js, hi porta).
   home,
   changed(d) {
