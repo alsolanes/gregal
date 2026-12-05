@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/url"
+	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -421,39 +424,71 @@ func (s *Server) windSubjectPhoto(question, reply string) string {
 }
 
 // relevantImage tria, d'entre els resultats de web_images, la primera foto que
-// es diu com el que s'ha buscat: el títol, la pàgina o el nom del fitxer han de
-// compartir una paraula amb sentit de la consulta. Abans es posava la primera
-// que sortia, i una recepta de sípia amb pèsols acabava amb una foto de
-// farcellets de col. Millor cap foto que una que enganya.
+// es diu com el que s'ha buscat (el títol o el nom del fitxer). Abans es posava
+// la primera que sortia, i una recepta de sípia amb pèsols acabava amb una foto
+// de farcellets de col. Millor cap foto que una que enganya.
+//
+// La foto principal d'un article de la Viquipèdia (la «page:» és un /wiki/
+// d'article, no un fitxer) ja és el que la Viquipèdia creu que hi correspon:
+// n'hi ha prou que el títol digui la paraula clau. Les altres (Commons, el
+// web) són fotos qualsevol que només passen allà: han de dir la paraula clau
+// i, si la consulta en té dues o més, dues paraules.
 func relevantImage(query, out string) string {
 	words := imageQueryWords(query)
 	if len(words) == 0 {
 		return ""
 	}
-	blocks := strings.Split(out, "\n")
-	title := ""
-	for _, line := range blocks {
+	type hit struct{ title, img, page string }
+	var hits []hit
+	for _, line := range strings.Split(out, "\n") {
 		t := strings.TrimSpace(line)
-		if t == "" {
-			continue
-		}
-		if strings.HasPrefix(t, "image:") {
-			img := strings.TrimSpace(strings.TrimPrefix(t, "image:"))
-			if strings.HasPrefix(img, "http") && imageMatches(words, title+" "+img) {
-				return img
+		switch {
+		case t == "":
+		case strings.HasPrefix(t, "image:"):
+			if len(hits) > 0 {
+				hits[len(hits)-1].img = strings.TrimSpace(strings.TrimPrefix(t, "image:"))
 			}
-			continue
+		case strings.HasPrefix(t, "page:"):
+			if len(hits) > 0 {
+				hits[len(hits)-1].page = strings.TrimSpace(strings.TrimPrefix(t, "page:"))
+			}
+		default:
+			// «1. Títol»: el títol del resultat següent.
+			if i := strings.Index(t, ". "); i > 0 && i < 4 {
+				t = t[i+2:]
+			}
+			hits = append(hits, hit{title: t})
 		}
-		if strings.HasPrefix(t, "page:") {
-			continue
+	}
+	for _, h := range hits {
+		if strings.HasPrefix(h.img, "http") && imageMatches(words, h.title+" "+imageFileName(h.img), wikiArticlePage(h.page)) {
+			return h.img
 		}
-		// «1. Títol»: el títol del resultat següent.
-		if i := strings.Index(t, ". "); i > 0 && i < 4 {
-			t = t[i+2:]
-		}
-		title = t
 	}
 	return ""
+}
+
+// wikiArticlePage: la pàgina és un article de la Viquipèdia, no un fitxer.
+func wikiArticlePage(page string) bool {
+	u, err := url.Parse(page)
+	if err != nil || !strings.HasSuffix(u.Host, ".wikipedia.org") || !strings.HasPrefix(u.Path, "/wiki/") {
+		return false
+	}
+	return !strings.Contains(u.Path, ":")
+}
+
+// imageFileName: el nom del fitxer de la foto, sense el servidor ni la
+// consulta (utm_campaign, commons.wikimedia.org…), que no diuen què hi surt.
+func imageFileName(img string) string {
+	u, err := url.Parse(img)
+	if err != nil {
+		return ""
+	}
+	name := path.Base(u.Path)
+	if s, err := url.PathUnescape(name); err == nil {
+		name = s
+	}
+	return name
 }
 
 // imageStop: paraules que no diuen què és (articles, preposicions, «recepta»…).
@@ -480,31 +515,49 @@ func imageQueryWords(q string) []string {
 	return out
 }
 
-// imageMatches: la foto és del que s'ha buscat si al títol o a l'adreça hi
-// surten dues paraules de la consulta, o la més llarga (la que diu més: a
-// «cuttlefish with peas», una foto de pèsols sols no val). Es compara el
-// començament de cada paraula, per plurals («pesols»/«pesol»).
-func imageMatches(words []string, hay string) bool {
-	h := imageNorm(hay)
-	longest, hits, longHit := 0, 0, false
-	for i, w := range words {
-		if len(w) > len(words[longest]) {
-			longest = i
+// imageMatches: la foto és del que s'ha buscat si al títol o al nom del
+// fitxer hi surt la paraula clau: la més llarga, sense comptar l'última quan
+// n'hi ha tres o més («Park Guell Barcelona»: el lloc del final és un
+// qualificatiu, i qualsevol foto de Barcelona no és el parc Güell). Una foto
+// que no és d'un article ha de dir, a més, dues paraules si la consulta en té
+// dues («cuttlefish with peas»: pèsols sols, o sípia sola, no). Es compara el
+// començament de cada paraula, per plurals («pesols»/«pesol»), i a l'inici de
+// les paraules del títol: «art» no és a «Barcelona part 2».
+func imageMatches(words []string, hay string, article bool) bool {
+	toks := strings.FieldsFunc(imageNorm(hay), func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
+	has := func(w string) bool {
+		if len(w) > 5 {
+			w = w[:5]
 		}
+		return slices.ContainsFunc(toks, func(t string) bool { return strings.HasPrefix(t, w) })
 	}
-	for i, w := range words {
-		stem := w
-		if len(stem) > 5 {
-			stem = stem[:5]
-		}
-		if strings.Contains(h, stem) {
+	key := imageKeyWord(words)
+	hits := 0
+	for _, w := range words {
+		if has(w) {
 			hits++
-			if i == longest {
-				longHit = true
-			}
 		}
 	}
-	return hits >= 2 || longHit
+	if article {
+		return has(key) || hits >= 2
+	}
+	return has(key) && hits >= min(len(words), 2)
+}
+
+// imageKeyWord: la paraula més llarga de la consulta, sense l'última si n'hi
+// ha tres o més (el lloc o el qualificatiu del final).
+func imageKeyWord(words []string) string {
+	cands := words
+	if len(words) >= 3 {
+		cands = words[:len(words)-1]
+	}
+	key := cands[0]
+	for _, w := range cands {
+		if len(w) > len(key) {
+			key = w
+		}
+	}
+	return key
 }
 
 // Una línia que només és l'adreça d'una foto, o un enllaç a una foto, és una

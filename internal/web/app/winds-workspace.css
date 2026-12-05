@@ -1466,6 +1466,12 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 :is(.vw-message-text,.vw-result-text) .md-gallery img.md-img { width:100%; max-width:none; height:100%; max-height:none; aspect-ratio:4/3; object-fit:cover; margin:0; border-radius:var(--r-lg); }
 :is(.vw-message-text,.vw-result-text) .md-gallery-1 img.md-img { aspect-ratio:16/10; max-height:320px; }
 :is(.vw-message-text,.vw-result-text) .md-gallery-3 img.md-img:first-child { aspect-ratio:auto; }
+/* Una foto que no carrega se'n va (md.js): la galeria es refà amb les que queden, i sense cap, desapareix. */
+:is(.vw-message-text,.vw-result-text) .md-gallery:not(:has(img)) { display:none; }
+:is(.vw-message-text,.vw-result-text) .md-gallery:not(:has(img + img)) { grid-template-columns:1fr; grid-template-rows:none; }
+:is(.vw-message-text,.vw-result-text) .md-gallery img.md-img:only-child { grid-row:auto; aspect-ratio:16/10; max-height:320px; }
+:is(.vw-message-text,.vw-result-text) .md-gallery-3:has(img + img):not(:has(img + img + img)) { grid-template-columns:1fr 1fr; grid-template-rows:none; }
+:is(.vw-message-text,.vw-result-text) .md-gallery-3:has(img + img):not(:has(img + img + img)) img.md-img:first-child { grid-row:auto; aspect-ratio:4/3; }
 /* Checklist del markdown: files netes, sense vinyeta. */
 :is(.vw-message-text,.vw-result-text) ul:has(> .md-task) { list-style:none; padding-left:0; }
 :is(.vw-message-text,.vw-result-text) li.md-task > label:has(> input) { display:flex; font-size:inherit; color:inherit; align-items:flex-start; gap:10px; cursor:pointer; padding:3px 0; }
@@ -1765,6 +1771,7 @@ dialog.gc-prev-full .gc-prev-frame { height:calc(100% - 40px) !important; resize
 .gregal-compare .gx-item { grid-row:span var(--gx-rows,4); display:grid; grid-template-rows:subgrid; gap:0; scroll-snap-align:start; min-width:0; padding:10px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--surface); }
 .gregal-compare .gx-pick { border-color:color-mix(in srgb, var(--accent) 55%, transparent); }
 .gregal-compare .gx-media { position:relative; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:6px; aspect-ratio:4/3; border-radius:var(--r-lg); overflow:hidden; background:var(--surface-hi); }
+.gregal-compare:not(:has(.gx-media img)) .gx-media { display:none; }
 .gregal-compare .gx-media:not(:has(img))::before { content:attr(data-initial); display:grid; place-items:center; font-size:40px; font-weight:750; color:var(--muted); }
 .gregal-compare .gx-photo { width:100%; height:100%; object-fit:cover; display:block; min-width:0; }
 .gregal-compare .gx-logo { width:100%; height:100%; object-fit:contain; display:block; min-width:0; padding:18%; box-sizing:border-box; background:color-mix(in srgb, var(--surface-hi) 60%, var(--surface)); }

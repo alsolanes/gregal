@@ -537,9 +537,16 @@ func parseBingRSS(body []byte) ([]SearchHit, error) {
 // bloqueja els navegadors anònims) reben el nom de l'app en lloc del navegador.
 const apiUA = "Gregal/1.0 (+https://github.com/alsolanes/gregal)"
 
+// La Viquipèdia i Commons també: a un navegador fals li tornen 429 (la seva
+// política d'agents ho demana), i sense ells no hi havia foto principal de
+// l'article i les cerques de fotos sortien buides o amb una foto qualsevol.
 func uaFor(host string) string {
-	switch strings.TrimPrefix(strings.ToLower(host), "www.") {
+	h := strings.TrimPrefix(strings.ToLower(host), "www.")
+	switch h {
 	case "musicbrainz.org", "api.open-meteo.com", "geocoding-api.open-meteo.com", "openlibrary.org", "photon.komoot.io", "wger.de":
+		return apiUA
+	}
+	if h = strings.Split(h, ":")[0]; h == "wikipedia.org" || h == "wikimedia.org" || strings.HasSuffix(h, ".wikipedia.org") || strings.HasSuffix(h, ".wikimedia.org") {
 		return apiUA
 	}
 	return webUA
@@ -951,7 +958,7 @@ func webFetchDirectPage(target string, timeout time.Duration, raw bool) (*pagina
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", webUA)
+	req.Header.Set("User-Agent", uaFor(req.URL.Host))
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,application/json;q=0.8,*/*;q=0.5")
 	req.Header.Set("Accept-Language", "ca,es;q=0.8,en;q=0.7")
 	resp, err := client.Do(req)
