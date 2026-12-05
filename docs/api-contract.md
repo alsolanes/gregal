@@ -241,6 +241,20 @@ duplicates, drop stale notes, never add) and returns
 `{after,hash}` writes that list only if the file still has `hash` (409
 otherwise) and `after` has no more lines than the current notes.
 
+Memory files (user and project) are an index in markdown: one record per
+line `- <created>: <one-line summary> <!-- id=… tipus=… revisat=… -->`,
+grouped under `## <type>` sections. Every endpoint that returns memory lines
+(`notes`, `facts`, `before`, `after`, `/api/companion/memory` `notes`) keeps
+returning the plain `- <created>: <text>` lines, without the comment; lines
+written back by tidy apply keep each record's id, type and created date when
+the text matches. The knowledge memory editor reads and writes the raw file,
+comments included; a line without its comment is read as an untyped record. A learned note
+that contradicts a saved one is not written as a fact: it is kept under
+`## Pending confirmation` until the agent asks the user, so it is not in
+`/api/memory/suggest` `notes`. The server also reviews each memory on its
+own after a code turn (config `memory.review`), merging duplicates and
+marking stale records; nothing in the API changes.
+
 ## Companion (personal memory + check-ins)
 
 These routes use the verified authenticated identity, not a client-supplied

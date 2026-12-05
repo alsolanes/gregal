@@ -34,6 +34,8 @@ func Noms() []string {
 		"backlog",
 		// Els documents vius del projecte (internal/gdocs).
 		"doc",
+		// Les notes persistents del projecte (.gregal/memory.md).
+		"memory",
 	}
 }
 
