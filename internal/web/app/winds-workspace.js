@@ -1328,6 +1328,9 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
  function openLocalComputer(){if(closeComputer)return;const title=computerName();
   const d=el('aside','vw-computer-pane vw-live-computer'),head=el('header'),body=el('div','vw-computer-body');d.setAttribute('aria-label',title);
   head.append(el('h2','',title),iconOnly('close',t('Tanca','Close'),()=>{closedByPerson();closeComputer?.();},'vw-close'));d.append(head,body);paneGrip(d);
+  // Esc també el tanca, i el botó del lateral de la capçalera el recorda: obert des del menú, també s'hi torna a tancar i obrir.
+  d.tabIndex=-1;d.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();closedByPerson();closeComputer?.();}});
+  if(state.active?.id){const p=paneOf(state.active.id);p.last='computer';p.closed=false;p.fresh=false;}
   const hint=el('p','vw-muted',t("El veus en directe. Toca la pantalla per fer-lo servir tu: mentrestant, Gregal s'espera.","You see it live. Tap the screen to use it yourself: Gregal waits meanwhile."));
   const where=el('p','vw-live-where'),stage=el('div','vw-live-stage'),img=el('img','vw-live-shot'),idle=el('p','vw-live-idle',t("Ara mateix Gregal no té cap pàgina oberta. Demana-li que busqui alguna cosa i ho veuràs aquí.","Gregal has no page open right now. Ask it to look something up and you'll see it here."));
   img.alt=t("Pantalla de l'ordinador","Computer screen");img.hidden=true;stage.append(img);
