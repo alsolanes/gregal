@@ -406,6 +406,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				}
 				why := s.tr("Ho pregunto per la teva regla: «"+rv.Rule+"».", "Asking because of your rule: «"+rv.Rule+"».")
 				what := strings.TrimSpace(name + " " + windAskArgsHint(argsJSON))
+				if name == "browser" {
+					what = agent.BrowserAskReason(s.id, argsJSON, "", s.tr("ca", "en") == "en")
+				}
 				if canAsk {
 					if ok, msg := s.windApproveCall(ctx, emit, name, argsJSON, "rule", what, why); ok {
 						return "allow", "approved by the user"
@@ -613,6 +616,15 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				return "allow", "approved by the user for this task"
 			}
 			if decision == "ask" {
+				// Navegador: la targeta diu en paraules què farà i on («Clic a
+				// «Accepta les galetes» (botó) a exemple.com»), no la ref
+				// interna de l'element (e142), que no diu res a la persona.
+				if what == "" && name == "browser" {
+					what = agent.BrowserAskReason(s.id, argsJSON, "", s.tr("ca", "en") == "en")
+					if strings.HasPrefix(reason, agent.BrowserAskPrefix) {
+						reason = s.tr("Actua sobre una pàgina web en nom teu.", "Acts on a web page on your behalf.")
+					}
+				}
 				if what == "" {
 					what = strings.TrimSpace(name + " " + windAskArgsHint(argsJSON))
 				}
