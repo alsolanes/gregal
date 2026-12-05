@@ -13,9 +13,9 @@ import (
 	"gregal/internal/tema"
 )
 
-// Identitat Gregal — "el gregal": pissarra freda i el blau del vent.
+// Identitat Gregal — «Instrument»: grafit i ocre.
 // Fosc per defecte, pensat per terminals dark. Cap color genèric:
-// el primari és escuma (#8A9BF0, el blau suau del logo) i l'avís és arena (#F2B48E).
+// el primari és escuma (#E0A458, l'ocre de la marca) i l'avís és arena (#F29A74).
 
 // Els colors no porten valor a la declaració: amb un valor aquí es
 // congelen en carregar-se el paquet i el tema ja no es pot canviar. Els

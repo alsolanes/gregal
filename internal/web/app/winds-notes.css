@@ -51,7 +51,7 @@
 /* #ventsPage: guanya les regles generals de formularis de .workspace-page (polish.css). */
 #ventsPage .notes-edit-title { min-height:0; border-radius:0; font-weight:600; font-size:var(--t5); line-height:1.3; font-family:inherit; letter-spacing:-.02em; color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--line); padding:8px 2px; width:100%; }
 #ventsPage .notes-edit-title:focus { outline:none; border-bottom-color:var(--vw-accent-text,var(--vw-accent)); }
-#ventsPage .notes-edit-body { min-height:46vh; resize:vertical; padding:14px; border:1px solid var(--line-hi); border-radius:10px; background:var(--bg); color:var(--text); font:var(--t2)/1.65 var(--mono,ui-monospace,monospace); width:100%; }
+#ventsPage .notes-edit-body { min-height:46vh; resize:vertical; padding:14px; border:1px solid var(--line-hi); border-radius:var(--r-lg); background:var(--bg); color:var(--text); font:var(--t2)/1.65 var(--mono,ui-monospace,monospace); width:100%; }
 .notes-edit-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .notes-edit-row .vw-field { margin:0; }
 .notes-editor .vw-check { display:flex; gap:8px; align-items:center; color:var(--muted); font-size:var(--t2); }

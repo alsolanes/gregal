@@ -4,32 +4,32 @@
      (shell-layout.js hi mou #navRail) i les etiquetes ja no es tallen.
    - Capçalera i pestanyes discretes: només el xip del projecte i les eines.
    - Inici: salutació, compositor gran i el que pots continuar en targetes.
-   Paletes: el fosc és una nit de pissarra amb el blau del logo; «Negre pur»
+   Paletes: el fosc és l'«Instrument» (grafit i ocre); «Negre pur»
    és el mateix amb negre de debò (AMOLED) i «Calma» la variant càlida
    (grafit i ambre), totes dues a Preferències → Tema. */
 
 /* ---------- Paletes ---------- */
 :root, :root[data-theme="dark"] {
-  /* Pissarra de nit, blanc trencat i un accent blau suau (el del logo,
-     més apagat); el mateix que tema.go. El negre pur és el tema «negre». */
-  --bg:#0B0D12; --sidebar:#0E1117; --panel:#0E1117;
-  --surface:#151921; --surface-hi:#1E232C; --line:rgba(207,214,224,.09);
-  --line-hi:rgba(207,214,224,.17); --ink:#F2F4F7; --text:#DEE2E7;
-  --muted:#A7AEB8; --faint:#9098A3; --accent:#8A9BF0; --accent-hi:#B0BCF7;
-  --accent-soft:rgba(242,244,247,.07); --accent-soft-hi:rgba(242,244,247,.12);
-  --peach:#F2B48E; --sage:#8FA39E; --lime:#B0BCF7;
-  --hover:rgba(255,255,255,.05); --hover-alt:rgba(255,255,255,.08);
-  --codi-fons:#0E1117; --codi-vora:var(--line-hi);
+  /* Grafit, quatre superfícies que pugen de to i un sol accent ocre (el
+     de la marca); el mateix que tema.go. El negre pur és el tema «negre». */
+  --bg:#0D1417; --sidebar:#10181C; --panel:#10181C;
+  --surface:#151F24; --surface-hi:#1C282E; --line:rgba(154,169,176,.10);
+  --line-hi:rgba(154,169,176,.20); --ink:#F3F5F4; --text:#D9DEDF;
+  --muted:#95A2A8; --faint:#8A989F; --accent:#E0A458; --accent-hi:#EDBE7E;
+  --accent-soft:rgba(243,245,244,.06); --accent-soft-hi:rgba(243,245,244,.10);
+  --peach:#F29A74; --sage:#8FA39E; --lime:#EDBE7E;
+  --hover:rgba(255,255,255,.04); --hover-alt:rgba(255,255,255,.07);
+  --codi-fons:#10181C; --codi-vora:var(--line-hi);
   /* El text sobre l'accent és el fons del tema: fosc en temes foscos,
      blanc en els clars. */
   --on-accent:var(--bg);
-  /* La teva bombolla, com al tauler: blanc trencat amb text de mar. */
-  --user-bubble:#E9ECF2; --on-user-bubble:#15181D;
-  /* Enviar: el blau suau amb el glif fosc, sense lluïssor forta. */
-  --send-bg:var(--accent); --send-fg:var(--bg); --send-glow:rgba(138,155,240,.22);
+  /* El teu missatge: una superfície més, no una bombolla de color. */
+  --user-bubble:var(--surface-hi); --on-user-bubble:var(--ink);
+  /* Enviar: l'ocre amb el glif de grafit, sense lluïssor. */
+  --send-bg:var(--accent); --send-fg:var(--bg); --send-glow:transparent;
 }
-:root[data-theme="dark"] { --composer:#151921; }
-:root[data-theme="negre"] { --composer:#121417; }
+:root[data-theme="dark"] { --composer:#151F24; }
+:root[data-theme="negre"] { --composer:#0F171B; }
 :root[data-theme="calma"] {
   color-scheme:dark;
   --bg:#1B1A19; --sidebar:#151413; --panel:#151413;
@@ -46,18 +46,19 @@
   --composer:#252322; --on-accent:#1B1A19;
 }
 :root[data-theme="light"] { --composer:#FFFFFF; --on-accent:#FFFFFF;
-  --user-bubble:#17323D; --on-user-bubble:#F2F5EF; --peach:#C46A3A; --sage:#5E726D; --lime:#B0BCF7;
-  /* Enviar en clar: el cercle de mar amb el glif blau clar. */
-  --send-bg:#17323D; --send-fg:#B0BCF7; --send-glow:rgba(23,50,61,.28); }
+  --user-bubble:var(--surface-hi); --on-user-bubble:var(--ink); --peach:#A3461C; --sage:#5E726D; --lime:#EDBE7E;
+  /* Enviar en clar: l'ocre fosc amb el glif blanc. */
+  --send-bg:#855614; --send-fg:#FFFFFF; --send-glow:transparent; }
 /* --faint és text (dates, capçaleres): ≥ 4.5:1 sobre --bg, --sidebar i --surface
    en els tres temes (abans el fosc feia 4.35 sobre --surface i Calma 3.8). */
-:root[data-theme="light"] { --faint:#52645E; }
+:root[data-theme="light"] { --faint:#4E5B61; }
 
 /* Llum ambiental: un halo suau a dalt de la conversa, de l'accent o (a
-   Vents) del color del vent amb qui parles. Només als foscos que la volen:
-   el negre pur (AMOLED) i el grok es queden negres, i els clars, nets. */
+   Vents) del color del vent amb qui parles. El tema de casa ja no en porta
+   (era el gest de manual de les eines d'IA: a la carta nàutica l'elevació és
+   el to del mar); només Calma i OpenCode la conserven. */
 :root { --llum:0%; }
-:root:is([data-theme="dark"],[data-theme="calma"],[data-theme="opencode"]) { --llum:12%; }
+:root:is([data-theme="calma"],[data-theme="opencode"]) { --llum:12%; }
 #conversationPane { background:radial-gradient(64% 48% at 50% -12%, color-mix(in srgb, var(--accent) var(--llum), transparent), transparent 72%); }
 
 /* ---------- Barra lateral: una sola columna ---------- */
@@ -68,11 +69,11 @@
 #side .brand .brand-name { display:none; }
 body.desktop.mac #side .brand { padding-left:82px; }
 #side .brand .rail-brand { width:auto; height:auto; display:flex; align-items:center; gap:10px; color:var(--ink); text-decoration:none; font-weight:600; font-size:var(--t3); }
-#side .brand .rail-brand img { width:26px; height:26px; border-radius:7px; }
+#side .brand .rail-brand img { width:26px; height:26px; border-radius:var(--r-sm); }
 #side .brand .calma-sp { flex:1; }
 #side .brand #sideCompact { width:28px; height:28px; color:var(--faint); }
 #side .side-quick { margin:2px 10px 8px; }
-#side .side-quick-btn { min-height:38px; padding:0 12px; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--ink); font-weight:500; font-size:var(--t3); gap:10px; }
+#side .side-quick-btn { min-height:38px; padding:0 12px; border:1px solid transparent; border-radius:var(--r-sm); background:transparent; color:var(--ink); font-weight:500; font-size:var(--t3); gap:10px; }
 #side .side-quick-btn:hover { background:var(--surface); border-color:var(--line-hi); }
 #side .side-quick-btn.primary { background:transparent; color:var(--ink); box-shadow:none; }
 
@@ -81,7 +82,7 @@ body.desktop.mac #side .brand { padding-left:82px; }
 #side #navRail .rail-brand, #side #navRail .rail-footer { display:none; }
 #side #navRail .rail-main { display:flex; flex-direction:column; gap:1px; }
 #side #navRail .nav-item { display:flex; flex-direction:row; justify-content:flex-start; align-items:center; gap:12px; width:100%; min-height:0; margin:0;
-  padding:8px 12px; border-radius:8px; font-size:var(--t3); color:var(--text); background:transparent; text-align:left; }
+  padding:8px 12px; border-radius:var(--r-sm); font-size:var(--t3); color:var(--text); background:transparent; text-align:left; }
 #side #navRail .nav-item:hover { background:var(--surface); color:var(--ink); }
 #side #navRail .nav-item.active { background:var(--surface); color:var(--ink); box-shadow:none; }
 #side #navRail .nav-item:active:not(:disabled),
@@ -93,7 +94,7 @@ body.desktop.mac #side .brand { padding-left:82px; }
 #side #navRail .nav-item.active .nav-icon { color:var(--accent); }
 #side #navRail .nav-item > span:last-child { max-width:none; }
 #side .rail-more { width:100%; }
-#side .rail-more > summary { display:flex; align-items:center; gap:12px; width:100%; height:auto; padding:8px 12px; border-radius:8px;
+#side .rail-more > summary { display:flex; align-items:center; gap:12px; width:100%; height:auto; padding:8px 12px; border-radius:var(--r-sm);
   font-size:var(--t3); color:var(--muted); justify-content:flex-start; }
 #side .rail-more > summary { font-size:0; gap:0; }
 #side .rail-more > summary::before { content:'⋯'; width:18px; margin-right:12px; text-align:center; font-size:var(--t4); }
@@ -108,7 +109,7 @@ body.desktop.mac #side .brand { padding-left:82px; }
 #side #newproject { width:24px; height:24px; opacity:0; transition:opacity .12s; }
 #side .sidebar-section-head:hover #newproject, #side #newproject:focus-visible { opacity:1; }
 #side .shell-project { display:none; }
-#projectList .sidebar-project-row { border-radius:8px; }
+#projectList .sidebar-project-row { border-radius:var(--r-sm); }
 #projectList .project-open { font-size:var(--t2); color:var(--text); }
 #projectList .project-new { opacity:0; transition:opacity .12s; }
 #projectList .sidebar-project-row:hover .project-new, #projectList .project-new:focus-visible { opacity:1; }
@@ -116,7 +117,7 @@ body.desktop.mac #side .brand { padding-left:82px; }
 #projectList .sidebar-project.selected > .sidebar-project-row { background:var(--surface); }
 #projectList .project-folder { display:none; }
 #projectList .project-conversations { padding:2px 0 6px 18px; }
-#side .conv { padding:7px 12px; border-radius:8px; font-size:var(--t2); color:var(--text); }
+#side .conv { padding:7px 12px; border-radius:var(--r-sm); font-size:var(--t2); color:var(--text); }
 #side .conv:hover { background:var(--surface); }
 #side .conv.active, #side .conv.current { background:var(--surface-hi); color:var(--ink); }
 #side .conv-more { font-size:var(--t2); color:var(--faint); padding:6px 12px; }
@@ -130,7 +131,7 @@ body.desktop.mac #side .brand { padding-left:82px; }
 #projectList .project-open[aria-expanded="true"] .project-chevron { color:var(--ink); }
 #projectList .sidebar-missing { margin-top:4px; }
 #side .sidebar-missing .missing-toggle { font-size:var(--t2); color:var(--faint); opacity:.8; }
-#side .conv-search input { border-radius:8px; background:transparent; }
+#side .conv-search input { border-radius:var(--r-sm); background:transparent; }
 #side .side-foot { display:flex; align-items:center; gap:4px; padding:8px 10px; border-top:1px solid var(--line); }
 #side .side-foot .calma-tools { display:flex; gap:2px; min-width:0; align-items:center; }
 #side .side-foot .calma-tools .icon-btn { width:30px; height:30px; color:var(--muted); }
@@ -152,21 +153,21 @@ html body:is(.shell-winds,.winds-side) #side > .brand { display:flex; }
 html[data-product="vents"] body:not(.desktop) #sessionTabs, html[data-product="jocs"] body:not(.desktop) #sessionTabs { display:none; }
 html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionTabs > * { display:none; }
 /* ＋ i ⎇＋ amb icona SVG: una diana de 28 px, centrada a la franja. */
-#sessionTabs .session-tab.new { width:28px; height:28px; padding:0; margin:0 0 3px; display:inline-grid; place-items:center; border-radius:7px; align-self:center; }
+#sessionTabs .session-tab.new { width:28px; height:28px; padding:0; margin:0 0 3px; display:inline-grid; place-items:center; border-radius:var(--r-sm); align-self:center; }
 #sessionTabs .session-tab.new .ui-icon { width:16px; height:16px; }
 #sessionTabs .session-tab.new:hover { color:var(--ink); background:var(--surface); }
 #sessionTabs .session-tab.new:focus-visible, #top .top-meta .icon-btn:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 #moreMenu .calma-moved { display:flex; align-items:center; gap:6px; width:100%; }
 #moreMenu .calma-ico { display:inline-flex; width:16px; justify-content:center; }
 #moreMenu .calma-ico .ui-icon { width:15px; height:15px; }
-.session-tab { border-radius:8px; border:0; padding:6px 12px; font-size:var(--t2); }
+.session-tab { border-radius:var(--r-sm); border:0; padding:6px 12px; font-size:var(--t2); }
 .session-tab.active { background:var(--surface); border:0; box-shadow:none; font-weight:500; }
 .session-tab.active .dot { box-shadow:none; }
 #top { height:48px; min-height:48px; padding:0 16px; background:var(--bg); border-bottom:1px solid var(--line); }
 #top .breadcrumb .sep, #top #branch, #top #activeWorkspace, #top .spacer .tide { display:none; }
 #top .folder-chip { border:0; background:transparent; }
 #top .folder-chip:hover { background:var(--surface); }
-#top .top-meta .icon-btn { width:32px; height:32px; border-radius:8px; color:var(--muted); }
+#top .top-meta .icon-btn { width:32px; height:32px; border-radius:var(--r-sm); color:var(--muted); }
 #top .top-meta .icon-btn:hover { background:var(--surface); color:var(--ink); }
 
 /* ---------- Inici ---------- */
@@ -183,7 +184,7 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 #heroMore .home-recent { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; border:0; }
 #heroMore .home-recent-head { grid-column:1 / -1; padding:8px 4px 0; font-size:var(--t2); color:var(--faint); }
 #heroMore .home-recent-row { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:10px; min-height:84px;
-  padding:14px; border:1px solid var(--line-hi); border-radius:14px; text-align:left; }
+  padding:14px; border:1px solid var(--line-hi); border-radius:var(--r-lg); text-align:left; }
 #heroMore .home-recent-row:hover { background:var(--surface); border-color:var(--line-hi); }
 #heroMore .home-recent-t { white-space:normal; color:var(--ink); font-size:var(--t2); line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 #heroMore .home-recent-w { color:var(--faint); font-size:var(--t2); }
@@ -193,7 +194,7 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 #heroMore .hero-card b { font-weight:400; font-size:var(--t2); }
 
 /* ---------- Compositor ---------- */
-#box { background:var(--composer, var(--surface)); border:1px solid var(--line); border-radius:22px; padding:16px 16px 12px 20px;
+#box { background:var(--composer, var(--surface)); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px 16px 12px 20px;
   box-shadow:none; }
 #box:focus-within { border-color:var(--line-hi); box-shadow:0 0 0 2px var(--accent-soft); }
 #box.perm-risc { border-color:var(--line-hi); }
@@ -205,7 +206,7 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 #composer #send { order:30; width:40px; height:40px; border-radius:50%; background:var(--send-bg,var(--chat-send,var(--accent))); color:var(--send-fg,var(--on-accent)); box-shadow:0 6px 18px -6px var(--send-glow,transparent); transition:transform .14s ease; }
 #composer #send:active { transform:scale(.92); }
 #composer .mode-switch { border:0; padding:0; background:transparent; }
-#composer #modePicker { min-height:30px; padding:3px 6px; border:0; border-radius:7px; background:transparent; color:var(--muted); font:500 var(--t2) var(--sans,system-ui); cursor:pointer; }
+#composer #modePicker { min-height:30px; padding:3px 6px; border:0; border-radius:var(--r-sm); background:transparent; color:var(--muted); font:500 var(--t2) var(--sans,system-ui); cursor:pointer; }
 #composer #modePicker:hover { background:var(--hover); color:var(--ink); }
 #composer #modePicker:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 #composer #modePicker option { background:var(--surface); color:var(--text); }
@@ -267,12 +268,12 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 
 #inspector {
   height:auto; max-height:calc(100% - 24px); align-self:flex-start; margin:12px 12px 0 0;
-  background:var(--surface); border:1px solid var(--line); border-radius:16px;
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg);
 }
 #inspector .inspector-head, #inspector .inspect-title { font:600 var(--t2)/1.4 var(--sans,system-ui); letter-spacing:0; text-transform:none; }
 #inspector .inspect-section:last-child { border-bottom:0; }
 #main .msg.a .body p code, #main .msg.a .body li code, #main .msg.a .body h1 code, #main .msg.a .body h2 code, #main .msg.a .body h3 code, #main .msg.a .body td code {
-  border:0; border-radius:6px; padding:.12em .42em; font-size:.84em;
+  border:0; border-radius:var(--r-sm); padding:.12em .42em; font-size:.84em;
   background:color-mix(in srgb, var(--ink) 9%, transparent); color:var(--ink); }
 #main .msg.a .body h1, #main .msg.a .body h2, #main .msg.a .body h3 { margin:1.35em 0 .5em; letter-spacing:-.01em; }
 #main .msg.a .body h3 { font-size:1.06em; }
@@ -280,16 +281,16 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 #main .msg.a .body li { margin:.35em 0; }
 /* Bloc de codi: capçalera lleugera, sense línia de separació dura. */
 #main .msg.a .body .codehead { height:28px; background:transparent; border-bottom:0; padding:0 12px; opacity:.75; }
-#main .msg.a .body .codeblock, #main .msg.a .body pre.codeblock { border-color:var(--line); border-radius:10px; background:var(--codi-fons); }
+#main .msg.a .body .codeblock, #main .msg.a .body pre.codeblock { border-color:var(--line); border-radius:var(--r-lg); background:var(--codi-fons); }
 #main .msg.a .body .codeblock pre { border-radius:0 0 10px 10px; padding-top:4px; }
 
 /* ---- Pastilla i menú del nivell de raonament ---- */
 .think-pill { margin-left:4px; }
-#thinkMenu { position:fixed; z-index:9999; width:272px; padding:6px; border:1px solid var(--line-hi); border-radius:14px;
+#thinkMenu { position:fixed; z-index:9999; width:272px; padding:6px; border:1px solid var(--line-hi); border-radius:var(--r-lg);
   background:var(--panel,var(--surface)); box-shadow:0 12px 40px rgba(0,0,0,.35); }
 #thinkMenu .think-head { padding:6px 10px 4px; color:var(--muted); font-size:var(--t1); }
 #thinkMenu .think-item { display:grid; grid-template-columns:18px 1fr; column-gap:6px; width:100%; text-align:left; padding:8px 10px;
-  border:0; border-radius:9px; background:transparent; color:var(--text); font:inherit; cursor:pointer; }
+  border:0; border-radius:var(--r-sm); background:transparent; color:var(--text); font:inherit; cursor:pointer; }
 #thinkMenu .think-item:hover, #thinkMenu .think-item.on { background:var(--accent-soft); }
 #thinkMenu .think-mark { grid-row:1 / 3; color:var(--accent-hi); }
 #thinkMenu .think-name { font-weight:560; color:var(--ink); }

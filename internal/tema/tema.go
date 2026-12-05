@@ -70,97 +70,98 @@ type Tema struct {
 	Sintaxi Sintaxi
 }
 
-// Fosc és el tema de casa: una nit de pissarra freda (no negre pur: el
-// negre pla apagava la llum ambiental i feia l'app plana), superfícies a
-// penes aixecades i un accent blau suau (el del logo, una mica més apagat)
-// que només surt on hi ha acció (enviar, botons, focus, navegació activa i
-// enllaços). El préssec (arena) i l'aigua (onada) són els tocs càlid i
-// juganer, i surten poc: mascota, celebracions, reaccions. L'elevació es fa
-// amb superfícies més clares, no amb ombres. Qui vulgui el negre de debò
-// (AMOLED) el té a Negre().
+// Fosc és el tema de casa, «Instrument»: el grafit d'un quadre de comandament
+// (un gris amb un fil de verd, no el blau-negre fred que pinten per defecte
+// totes les eines d'IA), quatre superfícies que pugen de to sense vores ni
+// halos i un sol accent ocre, el color del gregal a la marca, que només surt
+// on hi ha acció (enviar, el mode, el focus i la fila activa). Res de blau
+// pervinca ni de llum ambiental. L'aigua (onada) és el toc juganer i el
+// corall (arena), l'avís. Qui vulgui el negre de debò (AMOLED) el té a
+// Negre().
 func Fosc() Tema {
 	return Tema{
 		Nom:            "fosc",
-		Fons:           "#0B0D12",
-		Abisme:         "#0E1117",
-		Night:          "#151921",
-		SuperficieAlta: "#1E232C",
-		Ink:            "#F2F4F7",
-		Text:           "#DEE2E7",
-		Slate:          "#A7AEB8",
-		Faint:          "#9098A3",
-		Escuma:         "#8A9BF0",
-		EscumaClara:    "#B0BCF7",
-		Arena:          "#F2B48E",
-		Onada:          "#7FD6C2",
-		Algua:          "#2C3137",
-		Lila:           "#C9B2FF",
-		LilaFons:       "#2A2645",
-		Green:          "#86E3A6",
-		Red:            "#FF8F86",
-		BoxIdle:        "#687079",
-		Vora:           "#CFD6E0",
+		Fons:           "#0D1417",
+		Abisme:         "#10181C",
+		Night:          "#151F24",
+		SuperficieAlta: "#1C282E",
+		Ink:            "#F3F5F4",
+		Text:           "#D9DEDF",
+		Slate:          "#95A2A8",
+		Faint:          "#8A989F",
+		Escuma:         "#E0A458",
+		EscumaClara:    "#EDBE7E",
+		Arena:          "#F29A74",
+		Onada:          "#7FC9C9",
+		Algua:          "#22303A",
+		Lila:           "#C3ACF5",
+		LilaFons:       "#2A2840",
+		Green:          "#7FCF9E",
+		Red:            "#F08A8A",
+		BoxIdle:        "#55676F",
+		Vora:           "#9AA9B0",
 		Sintaxi: Sintaxi{
-			Paraula:   "#C4A8FF", // lila
-			Cadena:    "#6EDB95", // green
-			Numero:    "#F5C451", // arena
-			Comentari: "#7F8791",
-			Funcio:    "#C6E98A", // llima suau
-			Tipus:     "#5CE1D6", // onada
-			Operador:  "#A6B0AB", // slate
-			Nom:       "#E2E6EB", // text
+			Paraula:   "#E0A458", // escuma (ocre)
+			Cadena:    "#7FCF9E", // green
+			Numero:    "#F29A74", // arena
+			Comentari: "#8A989F",
+			Funcio:    "#8FBBD9", // aigua
+			Tipus:     "#C3ACF5", // lila
+			Operador:  "#95A2A8", // slate
+			Nom:       "#D9DEDF", // text
 		},
 	}
 }
 
 // Negre és el fosc amb el negre de debò: a les pantalles AMOLED el negre
-// apaga el píxel. Tot és igual que Fosc() llevat de les superfícies, i
-// sense la llum ambiental (al web, :root[data-theme="negre"]).
+// apaga el píxel. Tot és igual que Fosc() llevat de les superfícies, que
+// conserven un fil del grafit.
 func Negre() Tema {
 	t := Fosc()
 	t.Nom = "negre"
 	t.Fons = "#000000"
 	t.Abisme = "#000000"
-	t.Night = "#121417"
-	t.SuperficieAlta = "#1C1F23"
+	t.Night = "#0F171B"
+	t.SuperficieAlta = "#182226"
 	return t
 }
 
-// Clar és el mateix cel de dia. Els accents s'enfosqueixen fins que el
-// text blanc s'hi llegeix a sobre (≥4,5:1) i ells es llegeixen sobre blanc.
+// Clar és el mateix instrument de dia: gris clar amb superfícies blanques,
+// tinta de grafit i l'ocre enfosquit fins que el text clar s'hi llegeix a
+// sobre (≥4,5:1) i ell es llegeix sobre el fons.
 func Clar() Tema {
 	return Tema{
 		Nom:            "clar",
 		Clar:           true,
-		Fons:           "#EEF1EC",
-		Abisme:         "#E4E9E3",
+		Fons:           "#F5F7F7",
+		Abisme:         "#ECEFF0",
 		Night:          "#FFFFFF",
-		SuperficieAlta: "#DEE5DE",
-		Ink:            "#10202A",
-		Text:           "#1C2D35",
-		Slate:          "#4C5F5C",
+		SuperficieAlta: "#E3E8EA",
+		Ink:            "#0D1417",
+		Text:           "#1B2428",
+		Slate:          "#4A575D",
 		// Faint passa AA (≥4,5:1) fins i tot sobre la superfície alta.
-		Faint:       "#52645E",
-		Escuma:      "#17323D",
-		EscumaClara: "#0D232C",
-		Arena:       "#9A4E1E",
-		Onada:       "#0A6E62",
-		Algua:       "#D2DBD3",
-		Lila:        "#7444D6",
+		Faint:       "#4E5B61",
+		Escuma:      "#855614",
+		EscumaClara: "#6F470F",
+		Arena:       "#A3461C",
+		Onada:       "#0E6670",
+		Algua:       "#D5DCDF",
+		Lila:        "#6B3FC7",
 		LilaFons:    "#EEE8FD",
-		Green:       "#2F6B1F",
-		Red:         "#C2332E",
-		BoxIdle:     "#7A8A86",
-		Vora:        "#10202A",
+		Green:       "#2D6A3F",
+		Red:         "#B0283F",
+		BoxIdle:     "#7D8A90",
+		Vora:        "#0D1417",
 		Sintaxi: Sintaxi{
-			Paraula:   "#7444D6", // lila clar
-			Cadena:    "#187A41", // green clar
-			Numero:    "#9A5B00", // arena clar
-			Comentari: "#5C6862", // faint clar
-			Funcio:    "#4A6B12", // llima fosca
-			Tipus:     "#0A776F", // onada clar
-			Operador:  "#56615B", // slate clar
-			Nom:       "#1F2925", // text clar
+			Paraula:   "#855614", // escuma clar
+			Cadena:    "#2D6A3F", // green clar
+			Numero:    "#A3461C", // arena clar
+			Comentari: "#4E5B61", // faint clar
+			Funcio:    "#1F5A85", // aigua fosca
+			Tipus:     "#6B3FC7", // lila clar
+			Operador:  "#4A575D", // slate clar
+			Nom:       "#1B2428", // text clar
 		},
 	}
 }
@@ -393,11 +394,11 @@ func Grok() Tema {
 func Descripcio(nom string) string {
 	switch nom {
 	case "fosc":
-		return "fosc  (el gregal: pissarra freda i blau de vent)"
+		return "fosc  (el gregal: instrument, grafit i ocre)"
 	case "negre":
 		return "negre  (el fosc amb negre pur, per a pantalles AMOLED)"
 	case "clar":
-		return "clar  (cel de gregal: claror freda i blau)"
+		return "clar  (l'instrument de dia: gris clar i ocre)"
 	case "gpt":
 		return "gpt  (blanc i verd, aire ChatGPT)"
 	case "claude":

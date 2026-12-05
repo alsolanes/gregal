@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Ventet, mascota de Gregal">
-<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="800" y1="118" x2="95" y2="865"><stop offset="0" stop-color="#A3B0FF"/><stop offset=".55" stop-color="#8193FF"/><stop offset="1" stop-color="#6F7FF0"/></linearGradient></defs>
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="800" y1="118" x2="95" y2="865"><stop offset="0" stop-color="#EDBE7E"/><stop offset=".55" stop-color="#E0A458"/><stop offset="1" stop-color="#C98A3A"/></linearGradient></defs>
 <path fill="url(#g)" stroke="url(#g)" stroke-width="60" stroke-linejoin="round" d="M800 118C955 370 925 655 655 812C490 910 265 925 95 865C270 798 410 748 500 682C450 612 370 556 232 520C520 430 765 345 800 118Z"/>
-<ellipse cx="668" cy="548" rx="38" ry="64" transform="rotate(18 668 548)" fill="#13151B"/>
-<ellipse cx="800" cy="530" rx="36" ry="61" transform="rotate(18 800 530)" fill="#13151B"/>
+<ellipse cx="668" cy="548" rx="38" ry="64" transform="rotate(18 668 548)" fill="#0D1417"/>
+<ellipse cx="800" cy="530" rx="36" ry="61" transform="rotate(18 800 530)" fill="#0D1417"/>
 </svg>

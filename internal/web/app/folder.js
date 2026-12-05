@@ -188,6 +188,9 @@
     }
     const branch = $('branch');
     if (branch && info.path) branch.title = info.git ? (info.branch ? T('folder.branch', 'Branch: {branch}').replace('{branch}', info.branch) : T('folder.detached', 'Detached HEAD')) : T('folder.noGit', 'Not a git repository');
+    // Sense git, «workspace» no diu res: el tema Instrument només mostra la
+    // branca a la capçalera quan n'hi ha (instrument.css).
+    if (branch && info.path) branch.toggleAttribute('data-nogit', !info.git);
   }
 
   function paintHome() {

@@ -7,7 +7,7 @@
 /* La carpeta, la branca i el worktree necessiten més lloc que l'espai buit del mig. */
 #top .breadcrumb { flex:3 1 0%; }
 .folder-chip { flex:none; display:inline-flex; align-items:stretch; min-width:0; max-width:100%; border:1px solid var(--line-hi);
-  border-radius:8px; background:var(--surface); overflow:hidden; }
+  border-radius:var(--r-sm); background:var(--surface); overflow:hidden; }
 .folder-chip:hover, .folder-chip:focus-within { border-color:var(--accent); }
 .folder-chip-main { display:inline-flex; align-items:center; gap:6px; min-width:0; padding:3px 8px 3px 7px; border:0; border-radius:0;
   background:none; color:var(--ink); cursor:pointer; }
@@ -19,22 +19,22 @@
 .folder-chip-caret { padding:0 7px; border:0; border-left:1px solid var(--line-hi); border-radius:0; background:none; color:var(--muted);
   font-size:var(--t1); cursor:pointer; }
 .folder-chip-caret:hover, .folder-chip-caret[aria-expanded="true"] { color:var(--ink); background:var(--hover); }
-.hdr-worktree { flex:0 1 auto; min-width:0; margin-left:6px; padding:0 7px; border:1px solid var(--amber); border-radius:6px; color:var(--amber);
+.hdr-worktree { flex:0 1 auto; min-width:0; margin-left:6px; padding:0 7px; border:1px solid var(--amber); border-radius:var(--r-sm); color:var(--amber);
   font-size:var(--t1); line-height:18px; white-space:nowrap; max-width:280px; overflow:hidden; text-overflow:ellipsis; }
 
 /* Menú de la carpeta */
 .folder-menu { position:fixed; z-index:80; min-width:220px; max-width:min(440px, calc(100vw - 16px)); display:grid; gap:2px; padding:6px;
-  border:1px solid var(--line-hi); border-radius:10px; background:var(--panel); box-shadow:0 12px 32px var(--ombra); }
+  border:1px solid var(--line-hi); border-radius:var(--r-lg); background:var(--panel); box-shadow:0 12px 32px var(--ombra); }
 .folder-menu-path { display:flex; align-items:center; gap:6px; padding:4px 8px 7px; margin-bottom:2px; border-bottom:1px solid var(--line);
   color:var(--muted); font:var(--t1)/1.4 var(--mono); }
 .folder-menu > * { min-width:0; }
 .folder-menu-path { align-items:flex-start; }
 .folder-menu-path .folder-ico { margin-top:2px; }
 .folder-menu-path span { min-width:0; overflow-wrap:anywhere; }
-.folder-menu-item { padding:7px 10px; border:0; border-radius:6px; background:none; color:var(--text); text-align:left; cursor:pointer; }
+.folder-menu-item { padding:7px 10px; border:0; border-radius:var(--r-sm); background:none; color:var(--text); text-align:left; cursor:pointer; }
 .folder-menu-item:hover, .folder-menu-item:focus-visible { background:var(--hover); color:var(--ink); outline:none; }
 .folder-menu-item:disabled { opacity:.5; cursor:default; }
-.folder-flash { position:fixed; z-index:90; left:50%; top:62px; transform:translateX(-50%); padding:6px 12px; border-radius:8px;
+.folder-flash { position:fixed; z-index:90; left:50%; top:62px; transform:translateX(-50%); padding:6px 12px; border-radius:var(--r-sm);
   border:1px solid var(--line-hi); background:var(--panel); color:var(--ink); font-size:var(--t1); box-shadow:0 8px 24px var(--ombra); }
 .folder-flash[hidden] { display:none; }
 

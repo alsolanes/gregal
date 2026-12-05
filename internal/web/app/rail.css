@@ -1,0 +1,70 @@
+/* Barra d'icones de l'esquerra (rail.js). Només fa servir els tokens del tema. */
+#appRail {
+  width: 52px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0;
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+  -webkit-app-region: drag;
+  z-index: 5;
+}
+body.desktop.mac #appRail { padding-top: 38px; }
+
+#appRail .rail-brand {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 8px;
+  pointer-events: none;
+  user-select: none;
+}
+
+#appRail .rail-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+#appRail .rail-btn:hover { background: var(--hover); color: var(--ink); }
+#appRail .rail-btn.active { background: var(--surface-hi); color: var(--ink); }
+#appRail .rail-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  width: 2px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+#appRail .rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#appRail .rail-bottom { margin-top: auto; }
+
+@media (max-width: 760px) {
+  #appRail { display: none; }
+}
+@media (min-width: 761px) {
+  /* El canvi Codi | Vents ja és a la barra. */
+  #productSwitch { display: none !important; }
+  /* La marca ja és dalt de la barra d'icones: a la barra lateral només el nom. */
+  #side .brand a.rail-brand img { display: none; }
+}
+@media print {
+  #appRail { display: none; }
+}

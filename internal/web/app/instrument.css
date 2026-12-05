@@ -1,0 +1,136 @@
+/* Instrument: la lletra, la forma i el gest dels temes de casa (fosc,
+   negre pur i clar). Els colors són al :root generat des d'internal/tema;
+   aquí hi ha el que no és color (docs/identitat.md, «Lletra i forma»).
+
+   - Lletra: IBM Plex Sans per a la interfície i Plex Mono per al codi, les
+     rutes, la branca, el model i les dreceres. Van amb l'app (OFL,
+     subconjunt llatí) i una marca de servidor o Preferències les poden
+     substituir (--font, --font-heading, --mono).
+   - Forma: 6 px als controls i 8 px a les superfícies (--r-sm, --r-lg), el
+     compositor 10 px. Els temes inspirats tornen als radis de la seva marca.
+   - Gest: el punt ocre de la fila activa. Res més és ocre si no es pot
+     prémer. */
+
+@font-face { font-family:"IBM Plex Sans"; font-style:normal; font-weight:100 700; font-stretch:85% 100%;
+  font-display:swap; src:url("/app/fonts/plex-sans.woff2") format("woff2"); }
+@font-face { font-family:"IBM Plex Mono"; font-style:normal; font-weight:400;
+  font-display:swap; src:url("/app/fonts/plex-mono-400.woff2") format("woff2"); }
+@font-face { font-family:"IBM Plex Mono"; font-style:normal; font-weight:500;
+  font-display:swap; src:url("/app/fonts/plex-mono-500.woff2") format("woff2"); }
+
+/* Els temes inspirats en altres eines conserven els radis rodons. */
+:root:is([data-theme="gpt"],[data-theme="claude"],[data-theme="opencode"],[data-theme="mistral"],
+  [data-theme="gemini"],[data-theme="grok"],[data-theme="calma"]) { --r-sm:8px; --r-lg:14px; }
+
+/* Els temes de casa: tot el que segueix només hi aplica. */
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) {
+  --instr-text:"IBM Plex Sans","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+}
+
+/* ---------- Lletra ---------- */
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) body {
+  font-family:var(--font, var(--instr-text));
+}
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) :is(h1, h2, h3, #hero h1, .vw-welcome h1) {
+  font-family:var(--font-heading, var(--font, var(--instr-text))); font-weight:600; letter-spacing:-.01em;
+}
+/* Les capçaleres de llista: petites i quietes, sense majúscules. */
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) :is(#side .sidebar-section-head, #side .conv-head, #side .conv-grup, .vw-section-label) {
+  font-size:var(--t1); font-weight:500; color:var(--faint); letter-spacing:0; text-transform:none;
+}
+/* Codi, rutes, dreceres i xifres en mono. */
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) :is(kbd, code, .kbd) {
+  font-family:var(--mono);
+}
+
+/* ---------- Barra lateral: files compactes i el punt ocre ---------- */
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) #side .conv {
+  display:flex; align-items:center; gap:8px; min-height:30px; padding:0 10px; border-radius:5px; font-size:13px;
+}
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) #side .conv::before {
+  content:""; flex:none; width:5px; height:5px; border-radius:var(--r-pill); background:transparent;
+}
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) #side :is(.conv.active, .conv.current)::before {
+  background:var(--accent);
+}
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) #side #navRail .nav-item {
+  min-height:30px; border-radius:5px; font-size:13.5px;
+}
+/* «Nova conversa»: botó amb filet, el + en ocre. */
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) #side .side-quick-btn.primary {
+  min-height:34px; border:1px solid var(--line-hi); border-radius:var(--r-sm); font-size:13.5px;
+}
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) #side .side-quick-btn.primary:hover {
+  background:var(--surface); border-color:color-mix(in srgb, var(--faint) 55%, transparent);
+}
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) #side .brand .rail-brand {
+  font-weight:600; font-size:15px; letter-spacing:-.01em;
+}
+
+/* ---------- Compositor ---------- */
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) :is(#box, .vw-composer) {
+  border-radius:10px;
+}
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) :is(#composer #send, .vw-send) {
+  border-radius:var(--r-sm);
+}
+
+/* ---------- L'estructura d'«Instrument» (la maqueta P1) ----------
+   Niat perquè no calgui repetir el selector dels temes de casa a cada
+   regla. Només forma i to: cap element canvia de lloc ni s'amaga. */
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) {
+  /* Capçalera (48 px a calma.css): la carpeta és una pastilla mono amb
+     vora, com la branca de la maqueta. */
+  #top .folder-chip { border:1px solid var(--line-hi); border-radius:4px; }
+  #top .folder-chip-main { font-family:var(--mono); font-size:12px; color:var(--muted); }
+  #top .folder-chip-main .folder-ico { color:var(--faint); }
+  /* La branca, una pastilla mono al costat de la carpeta (calma.css
+     l'amaga; aquí torna quan hi ha git i la capçalera té lloc). */
+  @media (min-width:1101px) {
+    #top #branch:not([data-nogit]) { display:inline-flex; align-items:center; height:22px; padding:0 7px; margin-left:8px;
+      border:1px solid var(--line-hi); border-radius:4px; font:12px var(--mono); color:var(--muted); }
+  }
+
+  /* El teu missatge: una superfície quieta, no una bombolla. */
+  #main .msg.u .msg-inner { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:10px 14px; }
+
+  /* Els passos d'un torn: una caixa amb vora (8 px), la capçalera
+     («Ha treballat 4s · 3 eines») i una fila per pas. refine.css plega el
+     grup en una línia amb selectors molt específics (body:not(...) i tres
+     classes); l'id repetit (#main#main) els guanya sense !important. */
+  #main#main .work-group { border:1px solid var(--line-hi); border-radius:var(--r-lg); background:transparent; padding:0; overflow:hidden; }
+  #main#main .work-group > summary { min-height:36px; padding:0 12px; border-radius:0; font-size:12.5px; color:var(--muted); gap:8px; }
+  #main#main .work-group > summary .wg-meta { font-family:var(--mono); font-size:12px; color:var(--faint); }
+  #main#main .work-group[open] > summary { border-bottom:1px solid var(--line); }
+  #main#main .work-group > summary:hover { background:var(--hover); }
+  #main#main .work-group .wg-body { padding:8px 12px 10px; border-left:0; margin:0; }
+  #main#main .work-group.running { border-color:color-mix(in srgb, var(--accent) 45%, var(--line-hi)); }
+  #main#main .work-group.failed { border-color:color-mix(in srgb, var(--red) 50%, var(--line-hi)); }
+
+  /* Les eines: files de 28 px, la ruta en mono. */
+  #main .step-chips { display:flex; flex-direction:column; gap:0; margin:6px 0 0; }
+  #main .step-chip { justify-content:flex-start; width:100%; min-height:28px; padding:0 6px; border:0; border-radius:4px;
+    font-family:var(--mono); font-size:12.5px; color:var(--text); background:transparent; text-align:left; }
+  #main .step-chip:hover, #main .step-chip[aria-expanded="true"] { background:var(--hover); }
+  #main .msg.t details.tool > summary { font-size:12.5px; }
+  #main .msg.t details.tool .targs { font-family:var(--mono); font-size:12px; }
+
+  /* Codi dins del text: pastilla de 4 px sobre la superfície. */
+  #main :is(p, li) code { background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-size:.86em; color:var(--ink); }
+  /* Blocs de codi: el fons dels panells amb filet i 8 px. */
+  #main pre { border:1px solid var(--line); border-radius:var(--r-lg); }
+
+  /* Compositor: 10 px, vora visible que es fa ferma en enfocar. */
+  #box { background:var(--composer, var(--surface)); border:1px solid var(--line-hi); box-shadow:none; }
+  #box:focus-within { border-color:color-mix(in srgb, var(--faint) 55%, transparent); box-shadow:none; }
+  #composer #send { width:30px; height:30px; }
+  /* El model, en mono: és un identificador, no una etiqueta. */
+  #modelPill { font-family:var(--mono); font-size:12px; color:var(--muted); }
+  #modelPill b { font-weight:500; }
+  /* El mode actiu, una insígnia d'ocre de 4 px. */
+  .mode-chip { height:24px; border-radius:4px; font-size:12px; font-weight:600; padding:0 2px 0 8px; }
+  .mode-chip button { border-radius:3px; }
+
+  /* Etiquetes de tecla. */
+  kbd { border:1px solid var(--line-hi); border-radius:4px; background:transparent; padding:0 4px; font-size:11px; color:var(--faint); }
+}
