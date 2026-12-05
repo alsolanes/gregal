@@ -113,10 +113,22 @@ Summary. "Minutes" adds up the per-task medians, so one slow run weighs less.
 
 ## The long task
 
-The two-hour Rust IDE task (an earlier run with this server ran out of time
-at 150 steps: it compiled, with no tests running, and lost about 20 minutes
-to calls cut by `max_tokens` and 18 to one `delegate`) is in
-[the section below](#the-long-task-rerun) with the release build.
+The two-hour Rust IDE task (`cargo build --release`, `cargo test` with tests
+for a notebook parser, a plugin loader and an agent client, README and
+DECISIONS) does not fit in two hours on this server, with the old build or
+the new one:
+
+| Run | Build | Steps | Calls cut by `max_tokens` | Minutes inside cut calls | End state |
+|---|---|---|---|---|---|
+| earlier run | v1.124.0 | 150 | 21 | ~20 lost to retries | compiles, no tests running |
+| rerun | release build + Hsamp | 167 | 22 (1 write, 21 answers) | 39 of 120 | cut mid-edit, does not compile |
+
+The reference model finished the same task by itself in 82 minutes with 32
+tests. The release build no longer doubles the limit on a slow cut call, but
+the cuts themselves remain: one call in eight ends at 8,192 tokens, and at
+~70 tokens/s each one is two minutes. The reasoning is not what fills them
+(the server returns it apart, as `reasoning_content`, and closes it to leave
+room for the answer): it is the answer itself.
 
 ## Reproduce
 
