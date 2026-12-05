@@ -9,7 +9,10 @@ body:is(.shell-winds,.winds-side) #side > .brand,body:is(.shell-winds,.winds-sid
 body:is(.shell-winds,.winds-side) #side { background:var(--panel); width:230px; min-width:230px; }
 body:is(.shell-winds,.winds-side) #windContextNav { border:0; padding:0; min-height:0; }
 body.shell-winds .side-scroll { overflow:auto; }
-.wind-workspace { display:flex; flex-direction:column; height:100%; min-height:0; color:var(--text); font-size:var(--t3); line-height:1.65; background:var(--bg); }
+.wind-workspace { display:flex; flex-direction:column; height:100%; min-height:0; color:var(--text); font-size:var(--t3); line-height:1.65;
+  --vw-llum:var(--accent); background:radial-gradient(64% 48% at 50% -12%, color-mix(in srgb, var(--vw-llum) var(--llum,0%), transparent), transparent 72%), var(--bg); }
+/* La llum ambiental (--llum, calma.css): l'accent i, quan parles amb un vent, el seu color. */
+.wind-workspace.vw-wind-chat { --vw-llum:var(--vw-wind, var(--accent)); }
 .wind-workspace *,.vw-nav *,.vw-dialog * { box-sizing:border-box; }
 .wind-workspace button,.vw-nav button,.vw-dialog button { font:inherit; cursor:pointer; transition:background .15s,color .15s; }
 .wind-workspace [hidden],.vw-dialog [hidden] { display:none!important; }

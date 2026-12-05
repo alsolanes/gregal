@@ -14,12 +14,12 @@ const FILE = 'startup-theme.json';
 
 // Els de calma.css (fosc) i index.html (clar): docs/identitat.md.
 const FALLBACK = {
-    dark: { bg: '#000000', bar: '#000000', ink: '#F2F4F7', accent: '#8A9BF0' },
+    dark: { bg: '#0B0D12', bar: '#0E1117', ink: '#F2F4F7', accent: '#8A9BF0' },
     light: { bg: '#EEF1EC', bar: '#E4E9E3', ink: '#10202A', accent: '#17323D' },
 };
 // Temes de Preferències → Tema que són clars; la resta són foscos.
 const LIGHT_THEMES = new Set(['light', 'gpt', 'claude', 'mistral', 'gemini']);
-const DARK_THEMES = new Set(['dark', 'calma', 'opencode', 'grok']);
+const DARK_THEMES = new Set(['dark', 'negre', 'calma', 'opencode', 'grok']);
 
 const isHex = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 
