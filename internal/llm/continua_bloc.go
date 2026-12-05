@@ -41,18 +41,20 @@ func talladaObertura(acc, tros string, final bool) (int, bool) {
 		i++
 	}
 	resta := tros[i:]
-	if resta == "" {
-		return 0, final
-	}
-	if len(resta) < 3 {
-		if strings.HasPrefix("```", resta) && !final {
-			return 0, false
-		}
-		return 0, true
+	// Encara pot ser el començament d'una tanca: s'espera.
+	if !final && strings.HasPrefix("```", resta) && len(resta) < 3 {
+		return 0, false
 	}
 	if !strings.HasPrefix(resta, "```") {
 		return 0, true
 	}
+	return liniaObertura(acc, tros, i, final)
+}
+
+// liniaObertura acaba la decisió de talladaObertura quan tros, a partir de
+// i, comença per «```».
+func liniaObertura(acc, tros string, i int, final bool) (int, bool) {
+	resta := tros[i:]
 	nl := strings.IndexByte(resta, '\n')
 	if nl < 0 {
 		if len(resta) > 3+llargadaInfoMax || final {
