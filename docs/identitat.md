@@ -15,6 +15,12 @@ applicable, identifiers from `theme.go`. Hex values are uppercase; tests
 compare them case-insensitively. The names are historical (the palette used
 to be sea foam and sand); the roles are what matter.
 
+**Android default.** On Android, people who have not chosen a theme get
+*Atmosfera* (`AtmosferaFosc`/`AtmosferaClar` in `Theme.kt`): a slightly blue
+dark base (`#101218`, surfaces `#191D26` and `#252B36`, accent `#929CE5`)
+instead of true black. This palette stays the `gregal` theme, which anyone can
+still pick, and it is still the default on the web and in the TUI.
+
 **Principles.** Near-neutral cool grays (a hint of blue, like the sky when the
 northeast wind clears it) carry 90% of the screen. One confident accent, the
 *soft blue* of the logo (a little quieter than the logo itself; it replaced a lime that shouted too much), appears only where there is something to do: primary buttons,

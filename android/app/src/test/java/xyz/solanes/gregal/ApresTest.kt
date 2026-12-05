@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** «Ho recordaré» al fil i «Què sap de tu». */
+/** «Memòria actualitzada» al fil i «Què sap de tu». */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp")
 class ApresTest {
@@ -27,8 +27,12 @@ class ApresTest {
     @Test fun noticeForgets() {
         var forgot = 0
         ui.setContent { MaterialTheme { MemoryNotice("ca", listOf("Prefereix respostes curtes", "Viu a Girona")) { forgot++ } } }
-        ui.onNodeWithText("Ho recordaré").assertIsDisplayed()
+        // Plegat: una línia amb el que ha après; «Oblida-ho» no hi és fins que es desplega.
+        ui.onNodeWithText("Memòria actualitzada").assertIsDisplayed()
         ui.onNodeWithText("Prefereix respostes curtes · Viu a Girona").assertIsDisplayed()
+        ui.onNodeWithTag("memory-forget").assertDoesNotExist()
+        ui.onNodeWithTag("memory-toggle").performClick()
+        ui.onNodeWithText("Viu a Girona").assertIsDisplayed()
         ui.onNodeWithTag("memory-forget").performClick()
         assertEquals(1, forgot)
         ui.onNodeWithText("Oblidat.").assertIsDisplayed()

@@ -168,9 +168,9 @@ class Prefs(val ctx: Context) {
     var tema: String
         get() = p.getString("tema", "sistema") ?: "sistema"
         set(v) { p.edit().putString("tema", v).apply() }
-    /** Tema de l'app: un id de `GregalTemes`. `gregal` és el de sempre. */
+    /** Tema de l'app: un id de `GregalTemes`. Sense triar, [TemaPerDefecte]. */
     var temaApp: String
-        get() = p.getString("temaApp", "gregal") ?: "gregal"
+        get() = p.getString("temaApp", TemaPerDefecte) ?: TemaPerDefecte
         set(v) { p.edit().putString("temaApp", v).apply() }
     /** Missing/automatic preference follows only the device's primary locale. */
     val idiomaChoice: String
@@ -260,8 +260,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // El tema real es pinta al setContent; aquí `fons` (negre) per al
         // flaix inicial.
-        window.statusBarColor = DarkPal.deepTop.toArgb()
-        window.navigationBarColor = DarkPal.deepTop.toArgb()
+        window.statusBarColor = AtmosferaFosc.deepTop.toArgb()
+        window.navigationBarColor = AtmosferaFosc.deepTop.toArgb()
         // Context d'aplicació: el ViewModel sobreviu a l'activitat (girar).
         val prefs = Prefs(applicationContext)
         creaCanalActualitzacions(this)
