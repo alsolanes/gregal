@@ -43,9 +43,30 @@ test('una foto de targeta mai és javascript: ni HTML; la d\'un vent es baixa am
   assert.ok(wind.includes('<span class="gr-rank">01</span>'));
 });
 
-test('una targeta sense el mínim surt com a codi', () => {
-  assert.ok(md.render(block('gregal-recipe', { title: 'Res' })).includes('class="codeblock"'));
-  assert.ok(md.render('```gregal-plan\nno és json\n```').includes('class="codeblock"'));
+test('una targeta sense el mínim no surt mai com a JSON: un avís net', () => {
+  for (const h of [md.render(block('gregal-recipe', { title: 'Res' })), md.render('```gregal-plan\nno és json\n```')]) {
+    assert.ok(h.includes('gc-fallback') && !h.includes('codeblock') && !h.includes('{'), h);
+  }
+});
+
+// La captura: la comparació d'auriculars tallada a mig JSON. El bloc es tancava
+// a «una» i la resta sortia com a text. Ara el que hi ha es repara; si no
+// arriba al mínim, un avís, mai JSON cru.
+test('una comparació tallada es repara o surt un avís, mai JSON cru', () => {
+  const tallada = '```gregal-compare\n{"title":"Auriculars","items":[{"name":"A","facts":{"Pes":"250 g"}},{"name":"B","facts":{"Categoria":"Tancats","Pes":"Una';
+  const viva = md.render(tallada);
+  assert.ok(viva.includes('gregal-compare') && viva.includes('Auriculars') && viva.includes('Una'), viva);
+  const tancada = md.render(tallada + '\n```');
+  assert.ok(tancada.includes('class="gregal-card gregal-compare'), tancada);
+  // Ordenades pel servidor (sense títol al davant) i tallades a la primera cosa.
+  const una = '```gregal-compare\n{"items":[{"facts":{"Categoria":"Tancats","Pes":"Una\n```';
+  const h = md.render(una);
+  assert.ok(h.includes('gc-fallback') && !h.includes('codeblock') && !h.includes('Categoria'), h);
+  // Mentre encara arriba: «preparant», no el JSON a mitges.
+  const p = md.render('```gregal-compare\n{"items":[{"fa');
+  assert.ok(p.includes('gc-pending') && !p.includes('{'), p);
+  // Sense títol però amb dues coses: es pinta.
+  assert.ok(md.render(block('gregal-compare', { items: [{ name: 'A' }, { name: 'B' }] })).includes('gregal-compare'));
 });
 
 

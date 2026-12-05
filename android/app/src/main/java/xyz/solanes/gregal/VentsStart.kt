@@ -19,6 +19,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.EventNote
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,11 +55,12 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * La portada d'inici de Vents: salutació i compositor com a la portada de
- * sempre i, a sota, discrets, Gregal i els vents de sempre (fins a
- * [StartWindsMax], cara i nom) i les converses recents. Escriure-hi comença
- * una conversa nova. Abans hi havia totes les cares a dalt, cadascuna amb la
- * píndola de l'ofici: un mur de color damunt del camp (com l'escriptori).
+ * La portada d'inici de Vents, pensada com un assistent i no com un historial:
+ * la salutació i «Què fem avui?», quatre començaments (organitzar, investigar,
+ * vigilar, crear) que omplen el camp, el teu equip (Gregal i els vents de
+ * sempre, fins a [StartWindsMax]) i l'activitat recent amb «Veure tot». El
+ * compositor queda a baix, on arriba el polze; escriure-hi comença una
+ * conversa nova amb Gregal.
  */
 @Composable
 internal fun VentsStartPage(
@@ -77,34 +85,130 @@ internal fun VentsStartPage(
     waiting: Set<String> = emptySet(),
     /** «Tots els vents · N»: el directori. Només surt si n'hi ha més dels que caben a la fila. */
     onAllWinds: (() -> Unit)? = null,
+    /** «Veure tot» de l'activitat recent: la llista de xats. */
+    onAllThreads: (() -> Unit)? = null,
 ) {
     val usual = startWinds(winds, threads)
     VentsOpening(
         lang, name, text, onText, busy, onPhoto = null, onDoc = null, onSend = onSend,
         modifier = modifier, halo = false,
-        below = {
-            StartFaces(lang, usual, news, bounce, working, waiting, onWind)
-            if (onAllWinds != null && winds.size > usual.size) Text(
-                (if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›",
-                color = Muted, fontSize = GregalSize.caption,
-                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50))
-                    .clickable(role = Role.Button, onClick = onAllWinds).padding(horizontal = 12.dp, vertical = 6.dp)
-                    .testTag("start-all-winds"),
-            )
-            Spacer(Modifier.height(12.dp))
-            if (threads.isNotEmpty()) StartRecents(lang) {
-                threads.forEach { t ->
-                    val wind = winds.firstOrNull { it.id == t.wind }
-                    RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
-                        listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
-                        onClick = { onThread(t) }) {
-                        if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 26, online = false, showKit = false)
+        aboveComposer = aboveComposer,
+        intro = { prefill ->
+            val hello = askGreeting(lang, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), name)
+            Column(
+                // Sense lluïssor, com la portada de Codi: l'atmosfera la porta la paleta.
+                Modifier.fillMaxSize()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp).testTag("start-home"),
+            ) {
+                Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 32.sp),
+                    modifier = Modifier.testTag("start-greeting"))
+                Text(startCopy(lang, "ask"), color = Muted, style = GregalType.title.copy(fontWeight = FontWeight.Normal))
+                Spacer(Modifier.height(20.dp))
+                StartActions(lang, prefill)
+                Spacer(Modifier.height(22.dp))
+                StartSection(startCopy(lang, "team"),
+                    action = if (onAllWinds != null && winds.size > usual.size)
+                        ((if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›") to onAllWinds else null,
+                    actionTag = "start-all-winds")
+                StartFaces(lang, usual, news, bounce, working, waiting, onWind)
+                if (threads.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    StartSection(tr(lang, "app.vents.start.recent"),
+                        action = onAllThreads?.let { startCopy(lang, "seeAll") to it }, actionTag = "start-see-all")
+                    StartRecents(lang, titled = false) {
+                        threads.take(StartRecentsMax).forEach { t ->
+                            val wind = winds.firstOrNull { it.id == t.wind }
+                            RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
+                                listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
+                                onClick = { onThread(t) }) {
+                                if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 28, online = false, showKit = false)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        },
+    )
+}
+
+/** Quantes converses recents surten a la portada: la resta, a «Veure tot». */
+internal const val StartRecentsMax = 4
+
+/** Textos de la portada (purs: testejables). */
+internal fun startCopy(lang: String, key: String): String {
+    val en = lang == "en"
+    return when (key) {
+        "ask" -> if (en) "What shall we do today?" else "Què fem avui?"
+        "team" -> if (en) "Your team" else "El teu equip"
+        "seeAll" -> if (en) "See all" else "Veure tot"
+        else -> key
+    }
+}
+
+/** Un començament de la portada: el títol, què vol dir i el text que deixa al camp. */
+internal data class StartAction(val key: String, val title: String, val sub: String, val prefill: String)
+
+/** Els quatre començaments, en ordre (purs: testejables). */
+internal fun startActions(lang: String): List<StartAction> = if (lang == "en") listOf(
+    StartAction("organize", "Organize me", "Plan the week", "Help me plan my week: "),
+    StartAction("research", "Research", "Discover and compare", "Research and compare "),
+    StartAction("watch", "Watch", "Follow what's new", "Keep an eye on "),
+    StartAction("create", "Create", "Projects and code", "Help me create "),
+) else listOf(
+    StartAction("organize", "Organitza'm", "Planifica la setmana", "Ajuda'm a planificar la setmana: "),
+    StartAction("research", "Investiga", "Descobreix i compara", "Investiga i compara "),
+    StartAction("watch", "Vigila", "Segueix novetats", "Vigila i avisa'm de "),
+    StartAction("create", "Crea", "Projectes i codi", "Ajuda'm a crear "),
+)
+
+@Composable
+private fun StartActions(lang: String, prefill: (String) -> Unit) {
+    val p = LocalPal.current
+    val acts = startActions(lang)
+    val looks = mapOf(
+        "organize" to (Icons.Rounded.EventNote to p.sea), "research" to (Icons.Rounded.TravelExplore to p.onada),
+        "watch" to (Icons.Rounded.NotificationsActive to p.sand), "create" to (Icons.Rounded.AutoAwesome to p.lila),
+    )
+    Column(Modifier.fillMaxWidth().testTag("start-actions"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        acts.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { a ->
+                    val (icon, tint) = looks.getValue(a.key)
+                    // Compactes (icona al costat): les quatre caben en dues files baixes i
+                    // l'equip i les recents queden a la vista.
+                    Row(
+                        Modifier.weight(1f).fillMaxHeight().clip(GregalShape.lg).background(Superficie)
+                            .border(1.dp, Line, GregalShape.lg)
+                            .clickable(role = Role.Button, onClickLabel = a.title) { prefill(a.prefill) }
+                            .padding(horizontal = 12.dp, vertical = 12.dp).testTag("start-action-" + a.key),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(Modifier.size(32.dp).background(tint.copy(alpha = if (p.dark) .16f else .12f), CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(a.title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.body, lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(a.sub, color = Muted, style = GregalType.caption, maxLines = 2)
+                        }
                     }
                 }
             }
-        },
-        aboveComposer = aboveComposer,
-    )
+        }
+    }
+}
+
+/** Capçalera d'una secció de la portada: el nom i, a la dreta, un enllaç discret. */
+@Composable
+private fun StartSection(title: String, action: Pair<String, () -> Unit>? = null, actionTag: String = "") {
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.body), modifier = Modifier.weight(1f))
+        if (action != null) Text(action.first, color = Sea, fontSize = GregalSize.caption, fontWeight = FontWeight.Medium,
+            modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = action.second)
+                .padding(horizontal = 8.dp, vertical = 8.dp).testTag(actionTag))
+    }
 }
 
 /** Quants vents surten a la portada: la resta, a «Tots els vents». */
@@ -210,12 +314,13 @@ internal fun BoxScope.FaceLanding(perch: WindPerch, from: Rect, accent: Color, s
     }.testTag("face-landing"))
 }
 
-/** Les converses recents d'una portada, la de Vents i la de Codi: el títol i, a sota, les fileres. */
+/** Les converses recents d'una portada, la de Vents i la de Codi: el títol i les fileres dins una targeta. */
 @Composable
-internal fun StartRecents(lang: String, rows: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().testTag("start-recents"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(tr(lang, "app.vents.start.recent"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+internal fun StartRecents(lang: String, titled: Boolean = true, rows: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth()) {
+    if (titled) Text(tr(lang, "app.vents.start.recent"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+    Column(Modifier.fillMaxWidth().clip(GregalShape.lg).background(Superficie).border(1.dp, Line, GregalShape.lg)
+        .padding(horizontal = 8.dp, vertical = 4.dp).testTag("start-recents")) {
         rows()
     }
 }

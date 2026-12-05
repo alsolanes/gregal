@@ -1149,6 +1149,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-computer-pane > header { display:flex; align-items:center; gap:8px; min-height:48px; padding:8px 8px 8px 16px; border-bottom:1px solid var(--line); }
 .vw-computer-pane h2 { flex:1; min-width:0; margin:0; font-size:var(--t3); font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .vw-computer-pane .vw-close { cursor:pointer; }
+.vw-computer-pane:focus { outline:none; }
 .vw-computer-pane .vw-close:focus-visible, .vw-computer-pane .vw-live-btn:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 .vw-computer-body { flex:1; overflow:auto; overscroll-behavior:contain; padding:12px 16px 16px; }
 .vw-computer-pane .vw-live-shot { max-height:none; }
@@ -1396,6 +1397,9 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
    opcions numerades, galeria i checklists que es poden marcar. Una foto val més
    que tres paràgrafs: va a tota l'amplada de la targeta. */
 .gregal-card { margin:10px 0; border:1px solid var(--line-hi); border-radius:20px; overflow:hidden; background:var(--surface); max-width:560px; }
+/* Una targeta que no s'ha pogut llegir (o que encara arriba): un avís, mai el JSON. */
+.gregal-card.gc-fallback { padding:12px 16px; color:var(--muted); font-size:var(--t2); }
+.gregal-card.gc-pending { border-style:dashed; }
 :is(.gregal-result,.gregal-card) .gc-hero { display:block; width:100%; height:auto; max-height:260px; aspect-ratio:16/9; object-fit:cover; background:var(--panel); border:0; margin:0; }
 :is(.gregal-result,.gregal-card) img.gc-hero.gregal-img { cursor:zoom-in; }
 .gregal-card .gc-body { display:flex; flex-direction:column; gap:10px; padding:16px; }
@@ -1886,3 +1890,13 @@ html body .vw-owner > .vw-tag::before { content:'·'; margin-right:6px; color:va
 html body .vw-owner > .vw-tag .vw-tag-ic { display:none; }
 html body .vw-wind-mark { padding:0; border:0; background:transparent; color:var(--muted); font-weight:500; }
 html body .vw-wind-mark[data-mark="working"]::before { background:var(--vw-wind, var(--accent)); }
+
+/* Escriptori (Windows/Linux): la finestra no té barra de títol i el sistema hi dibuixa minimitza/maximitza/tanca
+   a dalt a la dreta (TITLEBAR_H de desktop/main.js, uns 140 px d'ample). Als vents no hi ha franja a sobre: la
+   capçalera que toca la vora dreta (la del xat, o la del lateral: ordinador, document, navegador o vista prèvia) els deixa lloc,
+   o la creu del lateral i «Més opcions» quedaven a sota i no es podien clicar. */
+body.desktop:not(.mac) .vw-top { padding-right:148px; }
+@media(min-width:1001px) {
+  body.desktop.shell-winds:not(.mac) #workbench:has(> .vw-computer-pane, > :is(#docsPanel, #agentBrowser, #livePreview):not([hidden])) .vw-top { padding-right:30px; }
+  body.desktop.shell-winds:not(.mac) #workbench > :is(.vw-computer-pane, #docsPanel, #agentBrowser, #livePreview) > header { padding-right:148px; }
+}

@@ -66,7 +66,7 @@ func argsComplets(raw string) bool {
 	return strings.HasPrefix(raw, "{") && json.Valid([]byte(raw))
 }
 
-const promptContinua = "Your previous reply was cut off by the output token limit. Continue exactly where you stopped: do not repeat anything you already wrote and do not add any preamble."
+const promptContinua = "Your previous reply was cut off by the output token limit. Continue exactly where you stopped: do not repeat anything you already wrote and do not add any preamble. If you stopped inside a code block, do not open a new one: write the rest of its content directly, then close it."
 
 func promptCridaTallada(tool string, raonat bool) string {
 	p := fmt.Sprintf("Your previous reply hit the output token limit while you were writing a call to the tool `%s`. The call was cut off and was NOT executed; no tool call from that reply was executed. Do not repeat the text you already wrote. Issue the tool call again, and if its arguments are large (for example a long file), split the work into several smaller calls so each call fits in the output limit: write the first part with `write`, then the rest with `write` and `append: true`, each call under ~3,000 tokens (about 150 lines). A call that is cut off again will not be retried.", tool)
@@ -122,17 +122,31 @@ func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bo
 	}
 	trencades := 0
 	for n := 0; ; n++ {
+		// Una continuació que comença un bloc nou a dins del bloc que el tall
+		// ha deixat obert el tancaria a mitja paraula (vegeu juntaTros).
+		tok, junta, buida := onToken, func(s string) string { return s }, func() {}
+		if n > 0 {
+			if prev := acc.String(); blocObert(prev) {
+				f := &filtreTros{acc: prev, out: onToken}
+				if onToken != nil {
+					tok, buida = f.token, f.buida
+				}
+				junta = func(s string) string { return juntaTros(prev, s) }
+			}
+		}
 		inici := time.Now()
-		text, calls, err := do(dctx, cur, budget)
+		text, calls, err := do(dctx, cur, budget, tok)
 		durada := time.Since(inici)
+		buida()
 		if err == nil {
-			acc.WriteString(text)
+			acc.WriteString(junta(text))
 			return acc.String(), calls, nil
 		}
 		le := tallContinuable(err, eines)
 		if le == nil {
 			return lliuraFallada(ctx, acc.String(), text, calls, err, emet)
 		}
+		le.Text = junta(le.Text)
 		if !le.Partial {
 			emet(le.Text)
 		}
@@ -165,7 +179,8 @@ func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bo
 
 // cridaModel és una crida al model amb el context, la conversa i el
 // pressupost de l'intent.
-type cridaModel func(ctx context.Context, msgs []Message, budget int) (string, []ToolCall, error)
+// onToken és on la crida ha d'ensenyar el text que va arribant (pot ser nil).
+type cridaModel func(ctx context.Context, msgs []Message, budget int, onToken func(string)) (string, []ToolCall, error)
 
 // nomesRaonat diu si el tall és tot pensament: ni text ni crida.
 func (e *LengthError) nomesRaonat() bool {
@@ -307,8 +322,8 @@ var (
 // pensament, si n'hi havia, sí que es pot repetir). Cada intent s'avisa
 // pel RetryHook, com la resta de reintents.
 func reintentaBuida(do cridaModel) cridaModel {
-	return func(ctx context.Context, msgs []Message, budget int) (string, []ToolCall, error) {
-		text, calls, err := do(ctx, msgs, budget)
+	return func(ctx context.Context, msgs []Message, budget int, onToken func(string)) (string, []ToolCall, error) {
+		text, calls, err := do(ctx, msgs, budget, onToken)
 		wait := EmptyRetryWait
 		for i := 1; i <= MaxEmptyRetries; i++ {
 			var buida *EmptyReplyError
@@ -330,7 +345,7 @@ func reintentaBuida(do cridaModel) cridaModel {
 			case <-time.After(wait):
 			}
 			wait *= 2
-			text, calls, err = do(ctx, msgs, budget)
+			text, calls, err = do(ctx, msgs, budget, onToken)
 		}
 		return text, calls, err
 	}

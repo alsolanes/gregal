@@ -94,8 +94,8 @@ internal fun VentsChatHeader(
     onSessions: (() -> Unit)? = null,
     /** Quan hi ha on continuar (mòbil + servidor desat), el «…» obre menú en comptes d'anar directe al perfil. */
     onTransfer: (() -> Unit)? = null,
-    /** Capçalera del fil personal: avatar de 44 dp centrat amb el nom a sota i
-     *  botons circulars de 44 dp a banda i banda. */
+    /** Capçalera del fil personal: avatar de 38 dp centrat amb el nom a sota i
+     *  botons rodons de 36 dp (target de 44) a banda i banda. */
     centered: Boolean = false,
     /** L'ordinador de l'assistent (dreta), quan n'hi ha. */
     onComputer: (() -> Unit)? = null,
@@ -123,7 +123,7 @@ internal fun VentsChatHeader(
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             Row(Modifier.pillBacking(SuperficieAlta).clip(RoundedCornerShape(999.dp)).clickable(onClick = onProfile, role = Role.Button)
-                .padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp).testTag("chat-header-pill"),
+                .padding(start = 6.dp, end = 14.dp, top = 3.dp, bottom = 3.dp).testTag("chat-header-pill"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (faceSlot != null) Box(faceSlot.height(44.dp).testTag("chat-header-face"))
                 else WindHalo(accent, style, size = 30, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
@@ -404,12 +404,18 @@ internal fun Modifier.fadeUnderChatHeader(): Modifier =
 @Composable
 internal fun ChatCircleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String,
     modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // Target tàctil sencer (44 dp) però un cercle visible de 36 amb un fons suau, sense vora:
+    // els de 44 amb contorn semblaven botons d'una app genèrica.
     Box(
         modifier.minimumInteractiveComponentSize().size(GregalChat.control).clip(CircleShape)
-            .border(1.dp, Line, CircleShape).clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Ink, modifier = Modifier.size(20.dp)) }
+    ) {
+        Box(Modifier.size(ChatControlVisual).background(SuperficieAlta.copy(alpha = .7f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Ink, modifier = Modifier.size(18.dp))
+        }
+    }
 }
 
 /**
@@ -428,7 +434,7 @@ private fun CenteredChatHeader(
 ) {
     Row(
         Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.background(Pagina))
-            .padding(horizontal = 8.dp, vertical = if (compact) 2.dp else 6.dp).testTag("chat-header-centered"),
+            .padding(horizontal = 8.dp, vertical = if (compact) 2.dp else 4.dp).testTag("chat-header-centered"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(52.dp), contentAlignment = Alignment.CenterStart) {
@@ -440,8 +446,8 @@ private fun CenteredChatHeader(
                 .padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            WindHalo(accent, style, size = if (compact) 38 else GregalChat.headerAvatar, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
-            if (!compact) Text(title, color = Ink, fontSize = GregalSize.body, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
+            WindHalo(accent, style, size = if (compact) 34 else GregalChat.headerAvatar, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
+            if (!compact) Text(title, color = Ink, fontSize = GregalSize.small, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) Text(subtitle, color = Muted, style = GregalType.chatMeta,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("chat-header-status"))
@@ -561,8 +567,8 @@ internal fun VentsComposer(
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
                 .workingRing(active = busy, corner = 28.dp, color = ringColor)
-                .clip(RoundedCornerShape(28.dp)).background(SuperficieAlta)
-                .border(1.dp, Line, RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(28.dp)).background(Superficie)
+                .border(1.dp, LineHi, RoundedCornerShape(28.dp))
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 5.dp, top = 5.dp, bottom = 5.dp)
                 .testTag("vents-composer-bar"),
             verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -717,17 +723,16 @@ internal fun VentsComposer(
 @Composable
 internal fun GregalFloatingHeader(lang: String, accent: Color, style: WindStyle, mood: WindMood, working: Boolean,
     onMenu: () -> Unit, onProfile: () -> Unit, onComputer: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(if (working) 84.dp else 72.dp)
-
+    Box(modifier.fillMaxWidth().height(if (working) 70.dp else 56.dp)
         .testTag("gregal-floating-header")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
             IconButton(onClick = onMenu, modifier = Modifier.softBacking(SuperficieAlta).testTag("home-menu")) {
                 Icon(Icons.Rounded.Menu, tr(lang, "app.nav.menu"), tint = Ink)
             }
-            Column(Modifier.weight(1f).padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                // Sense clip rodó: el halo (feina, anells) sobrepassa els 34 dp i es tallava.
-                Box(Modifier.softBacking(SuperficieAlta).clickable(onClick = onProfile, role = Role.Button).padding(4.dp)) {
-                    WindHalo(accent, style, size = 34, mood = mood, online = false, showKit = false)
+            Column(Modifier.weight(1f).padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Sense clip rodó: el halo (feina, anells) sobrepassa la cara i es tallava.
+                Box(Modifier.clickable(onClick = onProfile, role = Role.Button).padding(4.dp)) {
+                    WindHalo(accent, style, size = 30, mood = mood, online = false, showKit = false)
                 }
                 if (working) Text(threadCopy(lang, "working"), color = Muted, fontSize = GregalSize.label, lineHeight = 14.sp,
                     modifier = Modifier.padding(top = 2.dp).testTag("gregal-working"))
@@ -773,7 +778,14 @@ internal fun TempestaHint(on: Boolean, lang: String) {
     }
 }
 
-private fun Modifier.softBacking(bg: Color): Modifier = drawBehind { drawCircle(bg.copy(alpha = .9f), radius = size.minDimension / 2f) }
+/** El cercle de darrere d'un botó flotant: 36 dp com a molt, encara que el target tàctil en faci 48
+ *  (els de 48 dibuixats sencers pesaven massa damunt del fil). */
+private fun Modifier.softBacking(bg: Color): Modifier = drawBehind {
+    drawCircle(bg.copy(alpha = .9f), radius = minOf(size.minDimension / 2f, ChatControlVisual.toPx() / 2f))
+}
+
+/** El que es veu d'un botó rodó de capçalera; el target tàctil continua sent sencer. */
+internal val ChatControlVisual = 36.dp
 
 /** El mateix fons semitransparent en forma de pastilla (cara + nom). */
 private fun Modifier.pillBacking(bg: Color): Modifier = drawBehind {
