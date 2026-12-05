@@ -954,6 +954,10 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-messages .vw-stream-text { margin:0; }
 .vw-messages .vw-pending-copy > .vw-thinking { margin-top:4px; }
 .vw-messages .vw-stream-text ~ * { display:none; }
+/* El que el vent diu abans de les eines («Buscaré…»): visible però discret, com una acotació. */
+.vw-messages .vw-said { display:grid; gap:4px; margin:2px 0 6px; }
+.vw-messages .vw-narration { color:var(--muted)!important; font-size:var(--t3); line-height:1.5; }
+.vw-messages .vw-narration p { margin:0; }
 .vw-messages .vw-steps { display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:6px; }
 .vw-messages .vw-step { font-size:var(--t2); line-height:18px; padding:0 8px; border-radius:999px; background:color-mix(in srgb, var(--ink) 6%, transparent); color:var(--muted); }
 .vw-messages .vw-step::before { content:"✓ "; color:var(--green); }

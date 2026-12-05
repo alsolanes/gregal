@@ -240,7 +240,8 @@ func (s *Server) handleWindSessionOpen(w http.ResponseWriter, r *http.Request) {
 	}
 	messages := append([]llm.Message(nil), hist.messages...)
 	hist.mu.RUnlock()
+	messages, inflight := withWindInflight(historyKey(s, "wind", name), messages)
 	s.windActiveSession[key] = name
 	windSessionsMu.Unlock()
-	writeJSON(w, map[string]any{"wind": wind, "name": name, "history": petHistoryJSON(messages), "sessions": s.windSessionList(wind)})
+	writeJSON(w, map[string]any{"wind": wind, "name": name, "history": petHistoryJSON(messages), "sessions": s.windSessionList(wind), "inflight": inflight})
 }

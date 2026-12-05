@@ -284,7 +284,8 @@ func (s *Server) handleWindChat(w http.ResponseWriter, r *http.Request) {
 		hist.mu.RLock()
 		messages := append([]llm.Message(nil), hist.messages...)
 		hist.mu.RUnlock()
-		writeJSON(w, map[string]any{"wind": wind.ID, "session": hist.name, "history": petHistoryJSON(messages), "busy": s.windTurnBusy("wind", wind.ID)})
+		messages, inflight := withWindInflight(historyKey(s, "wind", hist.name), messages)
+		writeJSON(w, map[string]any{"wind": wind.ID, "session": hist.name, "history": petHistoryJSON(messages), "busy": s.windTurnBusy("wind", wind.ID), "inflight": inflight})
 		return
 	}
 	// DELETE buida la conversa amb el vent (el vent es queda).

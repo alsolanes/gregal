@@ -364,10 +364,18 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	steerKey := turnKey{scope: s.sessDir(), kind: "wind", id: wind.ID}
 	// El que li has escrit mentre treballava i ja no ha arribat a llegir
 	// torna al client, que l'envia com a missatge nou.
+	// Si qui ha enviat el torn ja no escolta (ha recarregat, ha tancat
+	// l'app), no el pot reenviar: es desa al fil perquè no es perdi.
 	steerLeft := func() {
-		if left := windSteerLeft(steerKey); len(left) > 0 {
-			emit("steer_unread", map[string]any{"texts": left})
+		left := windSteerLeft(steerKey)
+		if len(left) == 0 {
+			return
 		}
+		if r.Context().Err() != nil {
+			s.appendWindUserMessages(wind, hist, left)
+			return
+		}
+		emit("steer_unread", map[string]any{"texts": left})
 	}
 	// Si una decisió no arriba en directe, el torn s'aparca i allibera el
 	// goroutine; es reprèn com un run quan es respon (winds_ask.go).
@@ -409,6 +417,10 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	emit("activity", windActivity{Phase: "preparing"})
 	tornTexte := &tornText{}
 	turnStart := time.Now()
+	// Fins que es desa, el teu missatge el veu qui llegeixi el fil a mig torn (winds_inflight.go).
+	if !req.Continue || len(previous) == 0 {
+		defer windInflightBegin(historyKey(s, "wind", hist.name), llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()}, steerKey)()
+	}
 	// El que faci al navegador torna al fil amb la resposta (captures).
 	turnShots := &tools.TurnShots{}
 	ctx = tools.WithTurnShots(ctx, turnShots)
@@ -744,7 +756,10 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	}
 	conversation := append([]llm.Message(nil), base...)
 	if !isContinue {
-		conversation = append(conversation, llm.Message{Role: "user", Content: msg, Ts: time.Now().Unix()})
+		userMsg := llm.Message{Role: "user", Content: msg, Ts: time.Now().Unix()}
+		conversation = append(conversation, userMsg)
+		// Fins que es desa, el veu qui llegeixi el fil a mig torn (winds_inflight.go).
+		defer windInflightBegin(historyKey(s, "rotllana", rot.ID), userMsg, turnKey{scope: s.sessDir(), kind: "rotllana", id: rot.ID})()
 	}
 
 	// Silenci: ningú hi té res a dir. Es desa el missatge i prou.
@@ -794,10 +809,23 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	turnCtx, doneTurn := s.beginWindTurn("rotllana", rot.ID, context.Background())
 	defer doneTurn()
 	rotSteerKey := turnKey{scope: s.sessDir(), kind: "rotllana", id: rot.ID}
+	// Com al xat directe: si qui ha enviat el torn ja no escolta, es desa al fil.
 	rotSteerLeft := func() {
-		if left := windSteerLeft(rotSteerKey); len(left) > 0 {
-			emit("steer_unread", map[string]any{"texts": left})
+		left := windSteerLeft(rotSteerKey)
+		if len(left) == 0 {
+			return
 		}
+		if r.Context().Err() != nil {
+			hist.mu.RLock()
+			next := append([]llm.Message(nil), hist.messages...)
+			hist.mu.RUnlock()
+			next = append(next, windUserMessages(left)...)
+			if err := saveRotllanaHistory(s, rot.ID, next); err == nil {
+				commitRotllana(next)
+			}
+			return
+		}
+		emit("steer_unread", map[string]any{"texts": left})
 	}
 	emit("phase", map[string]string{"phase": "thinking"})
 	var failed []string

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Vents: el teu missatge ja no desapareix mentre el vent respon.** Si sorties del fil i hi tornaves, o recarregaves l'escriptori, mentre el vent treballava, el fil es tornava a llegir del servidor, que encara no tenia el missatge (es desa amb la resposta), i només quedava «Cercant informació · 1m 20s». Ara el servidor hi afegeix el missatge del torn en curs i el que hi has afegit mentre treballava (`inflight: true` a `/api/winds/chat`, `/api/winds/rotllana` i `/api/winds/session/open`), i en obrir el fil torna a sortir «Treballant…» fins que arriba la resposta. Si el que afegeixes arriba quan el model ja ha acabat i ningú no escolta el torn (has recarregat), es desa al fil en lloc de perdre's.
+- **Vents: el que el vent diu abans de les eines es queda a la vista.** «Buscaré els millors auriculars…» sortia un instant i desapareixia quan el vent cridava una eina; fins al final només es veia que pensava o cercava. Ara es queda damunt dels passos, en gris i més petit, i en acabar el torn ja es desava al fil.
+
 ## v1.126.0 - 2026-12-05 - Android amb portada nova, memòria estructurada i targetes que no es trenquen
 
 - **Targetes tallades: ja no surten com a JSON.** Quan una resposta es tallava per `max_tokens` a mig bloc (una comparació `gregal-compare`, per exemple), alguns models (GLM) començaven la continuació amb una tanca nova (```` ``` ````). Enganxada al tros d'abans, aquella tanca tancava el bloc a mitja paraula: sortia un bloc de codi amb mig JSON i la resta com a text («mica més de pes…»). Ara la continuació s'enganxa sense la tanca, i la consigna de continuar demana no obrir cap bloc nou.
