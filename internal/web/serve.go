@@ -673,6 +673,8 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/docs/{id}", h.route((*Server).handleDoc))
 	handle("/api/docs/{id}/stream", h.route((*Server).handleDocStream))
 	handle("/api/docs/{id}/export", h.route((*Server).handleDocExport))
+	// L'assistent del costat del document a Gregal Docs (docs_ask.go).
+	handle("/api/docs/{id}/ask", h.route((*Server).handleDocAsk))
 	handle("/api/docs/{id}/blocks", h.route((*Server).handleDocBlocks))
 	handle("/api/docs/{id}/blocks/{block}", h.route((*Server).handleDocBlock))
 	handle("/api/docs/{id}/images", h.route((*Server).handleDocImages))
