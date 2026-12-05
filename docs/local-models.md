@@ -49,7 +49,7 @@ With a local server Gregal:
   GLM, Gemma, Llama, Mistral, gpt-oss…). Until this release only the
   temperature reached the server: the rest was dropped on the wire, so the
   server's own defaults applied. With the model card's values the benchmark
-  needed 13% fewer output tokens for the same results (15/15). Hosted
+  needed about 10% fewer output tokens for the same results (24/24 runs). Hosted
   providers get nothing: they already serve the model with its values.
 - **Keeps reasoning on.** Leave `think` unset on the `code` role. `think: no`
   was the fastest (27 min for the nine tasks against 34) but failed two:

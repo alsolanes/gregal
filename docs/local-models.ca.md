@@ -49,8 +49,8 @@ Amb un servidor local, Gregal:
   les penalitzacions de presència o repetició) de les famílies que coneix
   (Qwen, DeepSeek, GLM, Gemma, Llama, Mistral, gpt-oss…). Fins ara només hi
   arribava la temperatura: la resta es perdia pel camí i manaven els valors
-  del servidor. Amb els de la model card, el banc va necessitar un 13% menys
-  de tokens de sortida amb els mateixos resultats (15/15). Als proveïdors
+  del servidor. Amb els de la model card, el banc va necessitar un 10% menys
+  de tokens de sortida, amb els mateixos resultats (24 de 24 tirades). Als proveïdors
   allotjats no s'hi envia res: ja serveixen el model amb els seus valors.
 - **Manté el raonament.** Deixa `think` sense posar al rol `code`.
   `think: no` va ser el més ràpid (27 min per a les nou tasques, contra 34)
