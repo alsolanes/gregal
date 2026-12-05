@@ -15,9 +15,11 @@ test('no deixa passar enllaços que no són http(s) ni HTML', () => {
   assert.ok(!h.includes('<b>x'));
 });
 
-test('un bloc mal fet surt com a codi', () => {
-  assert.ok(md.render('```gregal-result\n{trencat\n```').includes('codeblock'));
-  assert.ok(md.render('```gregal-result\n{"title":"sense files","rows":[]}\n```').includes('codeblock'));
+test('un bloc mal fet surt com un avís, no com a codi', () => {
+  for (const src of ['```gregal-result\n{trencat\n```', '```gregal-result\n{"title":"sense files","rows":[]}\n```']) {
+    const h = md.render(src);
+    assert.ok(h.includes('gc-fallback') && !h.includes('codeblock'), h);
+  }
 });
 
 test('cada web surt una sola vegada a les fonts', () => {

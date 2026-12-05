@@ -127,9 +127,45 @@
   }
   const str = (v) => esc(String(v == null ? "" : v).trim());
   function parseCard(code) {
-    let o;
-    try { o = JSON.parse(unesc(code)); } catch (_) { return null; }
+    const raw = unesc(code).trim();
+    let o = null;
+    try { o = JSON.parse(raw); } catch (_) {
+      try { o = JSON.parse(balanceJSON(raw)); } catch (_) { return null; }
+    }
     return o && typeof o === "object" && !Array.isArray(o) ? o : null;
+  }
+  // balanceJSON repara el JSON d'una targeta que ha arribat tallat o amb els
+  // parèntesis girats (com balanceJSON de winds_card_images.go): un tancament
+  // que no lliga es treu, la coma penjada abans d'un tancament també, i el que
+  // queda obert (una cadena, una llista, un objecte) es tanca al final. Una
+  // clau sense valor al final («,"pes":» o «,"pes"») es treu.
+  function balanceJSON(raw) {
+    let out = "", inStr = false, escp = false;
+    const stack = [];
+    for (const c of raw) {
+      if (inStr) {
+        out += c;
+        if (escp) escp = false;
+        else if (c === "\\") escp = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') inStr = true;
+      else if (c === "{" || c === "[") stack.push(c);
+      else if (c === "}" || c === "]") {
+        if (stack[stack.length - 1] !== (c === "}" ? "{" : "[")) continue;
+        stack.pop();
+        out = out.replace(/,\s*$/, "");
+      }
+      out += c;
+    }
+    if (escp) out = out.slice(0, -1);
+    if (inStr) out += '"';
+    // Al final d'un objecte tallat: una clau sense valor, o una coma o uns dos punts penjats.
+    if (stack[stack.length - 1] === "{") out = out.replace(/([{,])\s*"(?:[^"\\]|\\.)*"\s*:?\s*$/, "$1");
+    out = out.replace(/[,:]\s*$/, "");
+    for (let i = stack.length - 1; i >= 0; i--) out += stack[i] === "{" ? "}" : "]";
+    return out;
   }
   // Peu de fonts compartit (punts, «N fonts», «més»): com a les opcions.
   function sourcesFoot(o, extra) {
@@ -373,15 +409,16 @@
   function compareCard(code) {
     const o = parseCard(code);
     if (!o) return "";
+    // Sense títol (una targeta reparada que el duia al final) es pinta igual.
     const title = String(o.title || "").trim();
     const items = (Array.isArray(o.items) ? o.items : []).filter((x) => x && x.name).slice(0, 8);
-    if (!title || items.length < 2) return "";
+    if (items.length < 2) return "";
     const paged = items.some((x) => Array.isArray(x.points) && x.points.length);
     const facts = items.map((x) => compareFacts(x.facts));
     const keys = [];
     facts.forEach((f) => f.forEach(([k]) => { if (!keys.includes(k)) keys.push(k); }));
     const shown = keys.slice(0, 8);
-    let h = '<div class="gregal-card gregal-compare ' + (paged ? "gx-paged" : "gx-row") + '"><div class="gc-body"><strong class="gc-title">' + esc(title) + "</strong>" +
+    let h = '<div class="gregal-card gregal-compare ' + (paged ? "gx-paged" : "gx-row") + '"><div class="gc-body">' + (title ? '<strong class="gc-title">' + esc(title) + "</strong>" : "") +
       (o.subtitle ? '<span class="gc-subtitle">' + str(o.subtitle) + "</span>" : "") +
       '<div class="gx-carousel"><div class="gx-track" tabindex="0" role="region" aria-label="' + esc(title) + '" style="--gx-rows:' + (shown.length + (paged ? 3 : 2)) + '">';
     items.forEach((x, i) => {
@@ -475,7 +512,16 @@
       label("md.open", "Obre") + ' ↗</a></div><div class="gw-frame"></div></div>';
   }
 
-  function codeBlock(lang, code) {
+  // Les targetes: si el JSON no hi és sencer ni es pot reparar, mai no surt
+  // cru (abans un bloc «gregal-compare» amb mig JSON i la resta com a text):
+  // mentre arriba, «preparant»; acabada, un avís curt.
+  const CARD_LANGS = ["gregal-result", "gregal-recipe", "gregal-plan", "gregal-route", "gregal-compare", "gregal-facts", "gregal-web"];
+  function cardFallback(open) {
+    return open ? '<div class="gregal-card gc-fallback gc-pending">' + label("card.pending", "Preparing the card…") + "</div>"
+      : '<div class="gregal-card gc-fallback">' + label("card.broken", "This card could not be shown.") + "</div>";
+  }
+
+  function codeBlock(lang, code, open) {
     const cos = code.replace(/\n$/, "");
     const card = lang === "gregal-result" ? resultCard(cos)
       : lang === "gregal-recipe" ? recipeCard(cos)
@@ -485,6 +531,7 @@
       : lang === "gregal-facts" ? factsCard(cos)
       : lang === "gregal-web" ? webCard(cos) : "";
     if (card) return card;
+    if (CARD_LANGS.includes(lang)) return cardFallback(open);
     // ```chart (el format dels vents i d'Android) i ```gregal-plot són el mateix gràfic.
     if (lang === 'gregal-plot' || lang === 'chart') return '<pre class="codeblock lang-gregal-plot"><code>' + cos + '</code></pre>';
     return '<div class="codeblock"><div class="codehead"><span>' + (lang || label("md.code", "code")) +
@@ -508,7 +555,9 @@
   const isTableSep = (l) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(l);
   const listItem = (l) => /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(l);
 
-  const FENCE = /```([\w+-]*)([^\n]*)(?:\n([\s\S]*?))?(```|$)/g;
+  // La línia d'obertura s'acaba en una tanca si n'hi ha («```gregal-plan {…}```»
+  // tot en una línia): abans s'empassava la tanca i tot el que venia després.
+  const FENCE = /```([\w+-]*)((?:(?!```)[^\n])*)(?:\n([\s\S]*?))?(```|$)/g;
 
   // Proposta de desar (```gregal-keep {"title","kind"}```, CardsGuide): un
   // xip sota la resposta; share-msg.js el fa desar. Trencada, no ensenya res.
@@ -531,12 +580,12 @@
     // Blocs de codi abans de res: el seu contingut no es toca (ni s'hi
     // busquen llistes ni títols).
     const blocks = [];
-    let t = esc(text).replace(FENCE, (m, l, rest, c) => {
+    let t = esc(text).replace(FENCE, (m, l, rest, c, close) => {
       c = c || "";
       // Els models escriuen sovint la targeta a la mateixa línia de l'obertura
       // («```gregal-recipe {…}»): el JSON és el contingut, no el nom del bloc.
       if (/^(?:gregal-[a-z]+|chart)$/.test(l) && rest.trim().startsWith("{")) c = rest.trim() + "\n" + c;
-      blocks.push(codeBlock(l, c));
+      blocks.push(codeBlock(l, c, !close));
       return "<<B" + (blocks.length - 1) + "<<B";
     });
 
