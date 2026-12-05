@@ -46,7 +46,10 @@ func TestConversationHistorySerializesWholeTurn(t *testing.T) {
 			select {
 			case out := <-getDone:
 				gotEarly = true
-				assertHistory(t, out, 0)
+				// A mig torn es veu la pregunta en vol (winds_inflight.go), mai una resposta a mitges.
+				if body := out.Body.String(); !strings.Contains(body, "PRIVATE-QUESTION-1") || strings.Contains(body, "PRIVATE-ANSWER") {
+					t.Errorf("mid-turn history must show only the in-flight question: %s", body)
+				}
 			case <-time.After(20 * time.Millisecond):
 			}
 			close(release)
