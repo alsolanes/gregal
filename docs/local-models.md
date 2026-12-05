@@ -18,6 +18,70 @@ anything else. Two failure modes are silent:
 Gregal handles the client side of both. You can check the server side with
 `gregal doctor`.
 
+## Fast and good: the local profile (measured)
+
+What Gregal does with a local server, and what to leave alone. It comes from
+a benchmark of nine short tasks (fix a failing test, a Go CLI, a Node web
+app, a refactor, a code-reading question, a chart page that has to be looked
+at, a Rust CLI, a feature in an existing repo, a Markdown converter), each
+with an automatic check, run one at a time against Qwen3.8-Flash-Next on a
+llama.cpp-compatible server with one slot, and against a hosted model as the
+reference. Results and method: [research/local-models-bench.md](research/local-models-bench.md).
+
+A server counts as local when its address is on this machine or the LAN
+(`localhost`, `127.x`, `10.x`, `192.168.x`, `172.16-31.x`, `*.local`), when
+the provider has `type: llamacpp` or `type: ollama`, or when the provider
+says `local: true`. `local: false` turns it off, for a remote proxy that
+happens to have a LAN address:
+
+```yaml
+providers:
+  home:
+    base_url: https://llm.example.org/v1   # your own server behind a domain
+    api_key: ""
+    local: true
+```
+
+With a local server Gregal:
+
+- **Sends the model card's sampling** (temperature, top_p, top_k, min_p,
+  presence/repetition penalty) for the families it knows (Qwen, DeepSeek,
+  GLM, Gemma, Llama, Mistral, gpt-oss…). Until this release only the
+  temperature reached the server: the rest was dropped on the wire, so the
+  server's own defaults applied. With the model card's values the benchmark
+  needed about 10% fewer output tokens for the same results (24/24 runs). Hosted
+  providers get nothing: they already serve the model with its values.
+- **Keeps reasoning on.** Leave `think` unset on the `code` role. `think: no`
+  was the fastest (27 min for the nine tasks against 34) but failed two:
+  without reasoning the model read the same files 94 times without writing
+  the answer, and a converter ran out of steps with its tests failing.
+  `think: auto` was not faster (36 min) and re-read more of the prompt: on a
+  one-slot server, switching reasoning on and off from step to step breaks
+  the cached prefix (cache 95% → 88%).
+- **Uses the full prompt and tool set** unless the model is small (14B or
+  less) or the window is under 32k. `prompt: compact` was the slowest
+  (59 min): it drops `bash_background`, so starting a web server blocked
+  until the command timed out, and a chart page took 10 minutes instead of 2.
+- **Runs one subagent at a time** (`agent.parallel_subagents: 0` = automatic):
+  on one slot, parallel calls only queue and evict each other's cache.
+
+Things that did not matter on short tasks and that you can leave at their
+defaults: the design decision step (it answers NONE on small tasks; on a
+two-hour task it cost about two minutes), the autonomous checkpoints and
+reviews (about a second each) and the context window (read from `/props` or
+`/v1/models`). No short task hit `max_tokens: 8192` on `code`.
+
+**For long tasks, give `code` `max_tokens: 16384`** if the window is large
+(64k or more). On a two-hour task with 8,192, one call in eight ended at the
+limit: 21 answers and a write cut, 39 of the 120 minutes spent inside cut
+calls (about two minutes each at ~70 tokens/s). With 16,384 the same task had
+one cut call in 144 steps. The limit is a ceiling, not a cost: a short answer
+still stops when it is done. With a small window keep 8,192, or the answer
+room eats the context.
+
+`gregal doctor` prints the sampling each local role gets and warns about
+`think: no`, `think: auto` and `prompt: compact` on the `code` role.
+
 ## Ollama: `type: ollama`
 
 ```yaml

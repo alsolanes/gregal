@@ -18,6 +18,76 @@ pesa més que gairebé qualsevol altra cosa. Hi ha dues fallades silencioses:
 Gregal s'ocupa de la banda del client en tots dos casos. La del servidor es
 pot comprovar amb `gregal doctor`.
 
+## Ràpid i bé: el perfil local (mesurat)
+
+El que fa Gregal amb un servidor local, i el que és millor no tocar. Surt
+d'un banc de nou tasques curtes (arreglar una prova que falla, un CLI en Go,
+una app web en Node, un refactor, una pregunta de lectura de codi, una
+pàgina amb una gràfica que cal mirar, un CLI en Rust, una funcionalitat en
+un repo existent i un conversor de Markdown), cadascuna amb una comprovació
+automàtica, fetes una a una contra Qwen3.8-Flash-Next en un servidor
+compatible amb llama.cpp d'un sol slot, i contra un model allotjat com a
+referència. Resultats i mètode: [research/local-models-bench.md](research/local-models-bench.md).
+
+Un servidor és local quan la seva adreça és d'aquesta màquina o de la LAN
+(`localhost`, `127.x`, `10.x`, `192.168.x`, `172.16-31.x`, `*.local`), quan
+el proveïdor té `type: llamacpp` o `type: ollama`, o quan el proveïdor diu
+`local: true`. `local: false` l'apaga, per a un proxy remot que té una
+adreça de la LAN:
+
+```yaml
+providers:
+  casa:
+    base_url: https://llm.exemple.cat/v1   # el teu servidor darrere d'un domini
+    api_key: ""
+    local: true
+```
+
+Amb un servidor local, Gregal:
+
+- **Envia el mostreig de la model card** (temperature, top_p, top_k, min_p i
+  les penalitzacions de presència o repetició) de les famílies que coneix
+  (Qwen, DeepSeek, GLM, Gemma, Llama, Mistral, gpt-oss…). Fins ara només hi
+  arribava la temperatura: la resta es perdia pel camí i manaven els valors
+  del servidor. Amb els de la model card, el banc va necessitar un 10% menys
+  de tokens de sortida, amb els mateixos resultats (24 de 24 tirades). Als proveïdors
+  allotjats no s'hi envia res: ja serveixen el model amb els seus valors.
+- **Manté el raonament.** Deixa `think` sense posar al rol `code`.
+  `think: no` va ser el més ràpid (27 min per a les nou tasques, contra 34)
+  però en va fallar dues: sense raonar, el model va llegir els mateixos
+  fitxers 94 vegades sense escriure la resposta, i un conversor es va quedar
+  sense passos amb les proves fallant. `think: auto` no va ser més ràpid
+  (36 min) i va rellegir més prompt: en un servidor d'un sol slot, encendre i
+  apagar el raonament d'un pas a l'altre trenca el prefix a la caché (del
+  95% al 88%).
+- **Fa servir el prompt i les eines complets**, llevat que el model sigui
+  petit (14B o menys) o la finestra no arribi a 32k. `prompt: compact` va ser
+  el més lent (59 min): treu `bash_background`, i engegar un servidor web
+  bloquejava fins que l'ordre esgotava el temps; una pàgina amb una gràfica
+  va trigar 10 minuts en lloc de 2.
+- **Fa córrer un subagent cada vegada** (`agent.parallel_subagents: 0` =
+  automàtic): amb un sol slot, les crides en paral·lel només fan cua i es
+  trepitgen la caché.
+
+Coses que en tasques curtes no van canviar res i que pots deixar com són: el
+pas de decisió de disseny (en tasques petites respon NONE; en una de dues
+hores va costar uns dos minuts), els checkpoints i les revisions del mode
+autònom (un segon cadascun) i la finestra de context (es llegeix de `/props`
+o de `/v1/models`). Cap tasca curta no va arribar a `max_tokens: 8192` a
+`code`.
+
+**Per a tasques llargues, dona a `code` `max_tokens: 16384`** si la finestra
+és gran (64k o més). En una tasca de dues hores amb 8.192, una crida de cada
+vuit acabava al límit: 21 respostes i una escriptura tallades, 39 dels 120
+minuts dins de crides tallades (uns dos minuts cadascuna a ~70 tokens/s).
+Amb 16.384 la mateixa tasca va tenir una sola crida tallada en 144 passos.
+El límit és un sostre, no un cost: una resposta curta s'atura igual quan
+acaba. Amb una finestra petita deixa'l a 8.192, o el lloc per a la resposta
+es menja el context.
+
+`gregal doctor` diu quin mostreig rep cada rol local i avisa de `think: no`,
+`think: auto` i `prompt: compact` al rol `code`.
+
 ## Ollama: `type: ollama`
 
 ```yaml

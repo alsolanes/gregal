@@ -607,6 +607,15 @@ func marshalChatRequest(req chatRequest) ([]byte, error) {
 		ReasoningEffort    string         `json:"reasoning_effort,omitempty"`
 		CachePrompt        *bool          `json:"cache_prompt,omitempty"`
 		IDSlot             *int           `json:"id_slot,omitempty"`
+		// El mostreig del perfil (perfils.go). Sense aquests camps aquí,
+		// applyProfile omplia chatRequest però al cable només hi arribava
+		// la temperatura: Qwen3.8 anava amb el top_k i el min_p del servidor.
+		TopP              *float64 `json:"top_p,omitempty"`
+		TopK              int      `json:"top_k,omitempty"`
+		MinP              *float64 `json:"min_p,omitempty"`
+		PresencePenalty   *float64 `json:"presence_penalty,omitempty"`
+		RepetitionPenalty *float64 `json:"repetition_penalty,omitempty"`
+		RepeatPenalty     *float64 `json:"repeat_penalty,omitempty"`
 	}
 	return json.Marshal(requestWire{
 		Model: req.Model, Messages: messages, Temperature: req.Temperature,
@@ -616,6 +625,8 @@ func marshalChatRequest(req chatRequest) ([]byte, error) {
 		EnableThinking: req.EnableThinking, ChatTemplateKwargs: req.ChatTemplateKwargs,
 		ReasoningEffort: req.ReasoningEffort,
 		CachePrompt:     req.CachePrompt, IDSlot: req.IDSlot,
+		TopP: req.TopP, TopK: req.TopK, MinP: req.MinP, PresencePenalty: req.PresencePenalty,
+		RepetitionPenalty: req.RepetitionPenalty, RepeatPenalty: req.RepeatPenalty,
 	})
 }
 

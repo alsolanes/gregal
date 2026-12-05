@@ -99,5 +99,6 @@ func (c *Config) RegisterProviderTypes() {
 			continue
 		}
 		llm.RegisterLocalOptions(p.BaseURL, llm.LocalOptions{NumCtx: p.NumCtx, KeepAlive: p.KeepAlive, Slot: p.Slot, SideSlot: p.SideSlot})
+		llm.RegisterLocal(p.BaseURL, p.Local)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // Perfils de família de model.
@@ -115,9 +116,32 @@ func ModelSizeB(model string) float64 {
 	return best
 }
 
+// localOverrides: base_url → el que diu `local:` del proveïdor al config.
+var localOverrides sync.Map
+
+// RegisterLocal fixa si un endpoint compta com a servidor local, per sobre
+// de l'adreça: un llama-server propi publicat amb un domini
+// (https://llm.exemple.cat) és local a efectes de mostreig i de subagents, i
+// un proxy remot a la LAN pot no ser-ho. nil esborra la tria.
+func RegisterLocal(baseURL string, local *bool) {
+	base := normBase(baseURL)
+	if base == "" {
+		return
+	}
+	if local == nil {
+		localOverrides.Delete(base)
+		return
+	}
+	localOverrides.Store(base, *local)
+}
+
 // IsLocalBase diu si l'URL apunta a un servidor de la mateixa màquina o de
-// la xarxa local (llama.cpp, Ollama, LM Studio, vLLM casolà).
+// la xarxa local (llama.cpp, Ollama, LM Studio, vLLM casolà), o si el config
+// ho diu amb `local:` (RegisterLocal).
 func IsLocalBase(base string) bool {
+	if v, ok := localOverrides.Load(normBase(base)); ok {
+		return v.(bool)
+	}
 	u, err := url.Parse(strings.TrimSpace(base))
 	if err != nil || u.Host == "" {
 		return false
@@ -152,6 +176,43 @@ func CompactFor(base, model string, window int) bool {
 		return true
 	}
 	return false
+}
+
+// LocalProfileApplies diu si el perfil de models locals (el mostreig de la
+// model card) s'aplica a aquest endpoint: servidor local o de la LAN,
+// llama-server o Ollama declarats, o `local: true` al config.
+func LocalProfileApplies(baseURL string) bool {
+	b := normBase(baseURL)
+	return IsLocalBase(b) || selfHosted(b)
+}
+
+// Summary resumeix el mostreig del perfil («temperature 1, top_p 0.95,
+// top_k 20, min_p 0»), i el de no pensar si n'hi ha un altre.
+func (p Profile) Summary() string {
+	var parts []string
+	if p.Temperature > 0 {
+		parts = append(parts, "temperature "+strconv.FormatFloat(p.Temperature, 'g', -1, 64))
+	}
+	if p.TopP > 0 {
+		parts = append(parts, "top_p "+strconv.FormatFloat(p.TopP, 'g', -1, 64))
+	}
+	if p.TopK > 0 {
+		parts = append(parts, "top_k "+strconv.Itoa(p.TopK))
+	}
+	if p.MinP != nil {
+		parts = append(parts, "min_p "+strconv.FormatFloat(*p.MinP, 'g', -1, 64))
+	}
+	if p.PresencePenalty > 0 {
+		parts = append(parts, "presence_penalty "+strconv.FormatFloat(p.PresencePenalty, 'g', -1, 64))
+	}
+	if p.RepetitionPenalty > 0 {
+		parts = append(parts, "repetition_penalty "+strconv.FormatFloat(p.RepetitionPenalty, 'g', -1, 64))
+	}
+	s := strings.Join(parts, ", ")
+	if p.NoThink != nil {
+		s += " (think: no → " + p.NoThink.Summary() + ")"
+	}
+	return s
 }
 
 // applyProfile posa el mostreig recomanat a les peticions cap a servidors

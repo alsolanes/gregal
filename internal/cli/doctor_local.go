@@ -35,6 +35,11 @@ var doctorLocalMessages = map[string]cliMessage{
 	"doctor.local_no_tools":       {"%s: Ollama says %s does not support tools (capabilities: %s)", "%s: Ollama diu que %s no admet eines (capacitats: %s)"},
 	"doctor.local_ollama_tips":    {"%s: server env: OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0; OLLAMA_CONTEXT_LENGTH and OLLAMA_KEEP_ALIVE for other clients", "%s: entorn del servidor: OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0; OLLAMA_CONTEXT_LENGTH i OLLAMA_KEEP_ALIVE per a altres clients"},
 	"doctor.local_lmstudio":       {"%s: LM Studio, %s: context %s (%s)", "%s: LM Studio, %s: context %s (%s)"},
+	"doctor.local_sampling":       {"%s (%s): model card sampling sent for %s: %s", "%s (%s): s'envia el mostreig de la model card de %s: %s"},
+	"doctor.local_no_profile":     {"%s (%s): no sampling profile known for %s: the server's defaults apply (set temperature on the role if the model card asks for one)", "%s (%s): no es coneix cap perfil de mostreig per a %s: manen els valors del servidor (posa temperature al rol si la model card en demana una)"},
+	"doctor.local_think_no":       {"%s (%s): think: no on a local model: faster, but in the local benchmark it lost reading tasks and ran out of steps (docs/local-models.md); leave think unset", "%s (%s): think: no amb un model local: més ràpid, però al banc local va fallar les tasques de lectura i es va quedar sense passos (docs/local-models.md); deixa think sense posar"},
+	"doctor.local_think_auto":     {"%s (%s): think: auto on a local server: switching reasoning on and off per step re-reads more of the prompt (cache 95%% → 88%% in the local benchmark) and was not faster; leave think unset", "%s (%s): think: auto amb un servidor local: encendre i apagar el raonament a cada pas fa rellegir més prompt (cache del 95%% al 88%% al banc local) i no va ser més ràpid; deixa think sense posar"},
+	"doctor.local_compact":        {"%s (%s): prompt: compact drops tools such as bash_background: in the local benchmark a web app took 15 min instead of 2-6 because the server start blocked; use it only for small models (≤ 14B)", "%s (%s): prompt: compact treu eines com bash_background: al banc local una app web va trigar 15 min en lloc de 2-6 perquè engegar el servidor bloquejava; fes-lo servir només amb models petits (≤ 14B)"},
 	"doctor.local_lmstudio_state": {"%s: LM Studio, %s is %s: the first call loads it (raise the idle TTL so it stays loaded)", "%s: LM Studio, %s és %s: la primera crida el carrega (puja el TTL d'inactivitat perquè no es descarregui)"},
 }
 
@@ -73,7 +78,10 @@ func localTargets(cfg *config.Config) []localTarget {
 			if tipus == llm.ProviderAnthropic || tipus == llm.ProviderOpenAIResponses {
 				continue
 			}
-			if tipus == "" && !esAdrecaLocal(p.BaseURL) {
+			if p.Local != nil && !*p.Local {
+				continue
+			}
+			if tipus == "" && !esAdrecaLocal(p.BaseURL) && p.Local == nil {
 				continue
 			}
 			base := strings.TrimRight(p.BaseURL, "/")
@@ -204,23 +212,63 @@ func checksLocal(ctx context.Context, lang string, t localTarget) []liniaDoctor 
 	return out
 }
 
+// perfilLocal descriu el perfil de models locals de cada rol que fa servir
+// un servidor local: el mostreig de la model card que s'envia i els valors
+// que al banc local (docs/local-models.md) van anar pitjor. No fa xarxa.
+func perfilLocal(cfg *config.Config, lang string) []liniaDoctor {
+	text := func(key string, args ...any) string { return cliText(lang, key, args...) }
+	var out []liniaDoctor
+	add := func(estat, detall string) { out = append(out, liniaDoctor{estat, detall}) }
+	for _, name := range strings.Split(cfg.RoleNames(), ", ") {
+		name = strings.TrimSpace(name)
+		r, ok := cfg.Roles[name]
+		if !ok || strings.TrimSpace(r.Model) == "" {
+			continue
+		}
+		p, ok := cfg.Providers[r.Provider]
+		if !ok || !llm.LocalProfileApplies(p.BaseURL) {
+			continue
+		}
+		if prof := llm.ProfileFor(r.Model); prof.Family != "" {
+			add("info", text("doctor.local_sampling", name, r.Model, prof.Family, prof.Summary()))
+		} else {
+			add("info", text("doctor.local_no_profile", name, r.Model, r.Model))
+		}
+		if name != "code" {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(r.Think)) {
+		case "no", "off", "none", "false":
+			add("warn", text("doctor.local_think_no", name, r.Model))
+		case "auto":
+			add("warn", text("doctor.local_think_auto", name, r.Model))
+		}
+		if strings.EqualFold(strings.TrimSpace(r.Prompt), "compact") && !llm.CompactFor(p.BaseURL, r.Model, r.ContextWindow) {
+			add("warn", text("doctor.local_compact", name, r.Model))
+		}
+	}
+	return out
+}
+
 // doctorLocal imprimeix les comprovacions locals. Els avisos no compten
 // com a fallades: el servidor funciona, però pot anar millor.
 func doctorLocal(cfg *config.Config, lang string, ok func(name, detail string)) {
 	text := func(key string, args ...any) string { return cliText(lang, key, args...) }
+	var linies []liniaDoctor
 	for _, t := range localTargets(cfg) {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-		linies := checksLocal(ctx, lang, t)
+		linies = append(linies, checksLocal(ctx, lang, t)...)
 		cancel()
-		for _, l := range linies {
-			switch l.estat {
-			case "ok":
-				ok(text("doctor.local"), l.detall)
-			case "warn":
-				fmt.Printf("%-4s%-12s %s\n", text("doctor.status_warn"), text("doctor.local"), l.detall)
-			default:
-				fmt.Printf("%-4s%-12s %s\n", text("doctor.status_info"), text("doctor.local"), l.detall)
-			}
+	}
+	linies = append(linies, perfilLocal(cfg, lang)...)
+	for _, l := range linies {
+		switch l.estat {
+		case "ok":
+			ok(text("doctor.local"), l.detall)
+		case "warn":
+			fmt.Printf("%-4s%-12s %s\n", text("doctor.status_warn"), text("doctor.local"), l.detall)
+		default:
+			fmt.Printf("%-4s%-12s %s\n", text("doctor.status_info"), text("doctor.local"), l.detall)
 		}
 	}
 }

@@ -43,6 +43,12 @@ type Provider struct {
 	// servidor propi a una adreça que no sembla local). Els locals i els
 	// llama-server/Ollama ja ho són sols. El mode autònom el recomana.
 	Unlimited bool `yaml:"unlimited,omitempty"`
+	// Local diu si és un servidor propi, per sobre del que se'n dedueix de
+	// l'adreça (localhost, 10.x, 192.168.x, 172.16-31.x, *.local): true per
+	// a un llama-server publicat amb un domini, false per a un proxy remot
+	// a la LAN. Amb local, Gregal hi aplica el perfil de models locals
+	// (docs/local-models.md). Nil = automàtic.
+	Local *bool `yaml:"local,omitempty"`
 }
 
 // HasAPIKey reports an effective, nonblank credential, never an unresolved reference.
