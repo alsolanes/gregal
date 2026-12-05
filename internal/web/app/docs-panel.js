@@ -10,7 +10,7 @@ const tx = (ca, en) => (idioma() === 'en' ? en : ca);
 const G = () => window.gregal;
 // scope 'mine': un document de «Els meus documents», no del projecte.
 const state = { id: '', visible: false, scope: '', kind: '', title: '' };
-// studio: Gregal Docs a pantalla completa (docs-ai.js, docs-studio.css),
+// studio: Gregal Docs a pantalla completa (docs-studio.js, docs-ai.js, docs-studio.css),
 // amb la portada i l'assistent al costat del document. Sense, el panell
 // lateral de sempre al costat del xat. La finestra pròpia (doc-page.js) hi
 // és sempre.
@@ -438,6 +438,7 @@ async function home() {
   ctrl?.abort();
   const my = ctrl = new AbortController();
   Object.assign(state, { id: '', visible: true, scope: '' });
+  if (window.gregalDocStudio) setStudio(true);
   show(true);
   $('docsClose').setAttribute('aria-label', $('docsClose').title = tx('Tanca Gregal Docs', 'Close Gregal Docs'));
   // Una llista que no es pot llegir és null: l'inici ho diu en aquella
@@ -453,7 +454,8 @@ async function home() {
     const [mine, project] = await Promise.all([items('mine'), codi ? items('') : null]);
     if (ctrl !== my) return;
     const lists = { mine, project: codi ? { name: st.project || st.cwd, items: project } : null };
-    window.gregalDocHome.home($('docsBody'), lists, {
+    if (window.gregalDocStudio) window.gregalDocStudio.home($('docsBody'), lists, { tx, lang: idioma(), api: G().api, open, error: G().sys });
+    else window.gregalDocHome.home($('docsBody'), lists, {
       tx, lang: idioma(), open,
       create: (title, kind) => window.gregalDocHome.newDoc(title, { api: G().api, open, error: G().sys, kind }),
     });
