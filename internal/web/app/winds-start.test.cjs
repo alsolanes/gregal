@@ -1202,3 +1202,60 @@ test('rows under a reply line up with its text, which starts at the left edge, a
   const top = rules.filter(r => r.sel === '.vw-messages .vw-memory').map(r => prop(r, 'margin-top')).filter(Boolean).at(-1);
   assert.ok(parseFloat(top) >= 10, 'space above «Ho recordaré», got ' + top);
 });
+
+// En enviar el primer missatge d'una conversa nova, la conversa surt de seguida a dalt de «Converses», amb el
+// missatge de títol i treballant; quan arriba la del servidor (mateix nom), la substitueix a la mateixa fila.
+const soloRows = f => f.nav.querySelectorAll('.vw-thread-solo');
+const working = n => n.classList.contains('is-working') && !!n.querySelector('.vw-thread-working');
+test('a new conversation shows in the sidebar the moment it is sent, working, and becomes the server one in place', async () => {
+  let finish, listed = threads;
+  const f = await boot({ api: r => r.url === '/api/winds/threads' ? { ok: true, status: 200, json: async () => ({ threads: listed }) }
+    : r.url === '/api/winds/chat/stream' ? new Promise(res => { finish = () => res(stream([{ from: 'user', text: r.body.message }, { from: 'assistant', text: 'Fet' }])); }) : null });
+  f.page.querySelector('textarea').value = 'Planeja el   sopar\nde divendres';
+  const sent = f.page.querySelector('.vw-composer').requestSubmit();
+  await settle();
+  let rows = soloRows(f);
+  assert.equal(rows.length, 3, 'the new conversation is listed with the old ones');
+  assert.equal(rows[0].querySelector('.vw-thread-label').textContent, 'Planeja el sopar de divendres', 'on top, with the message as title');
+  assert.equal(rows[0].getAttribute('aria-current'), 'page', 'and selected');
+  assert.equal(rows[0].querySelector('svg').getAttribute('data-wind'), 'gregal', 'with the wind’s face');
+  assert.ok(working(rows[0]), 'it says the wind is working');
+  assert.match(rows[0].textContent, /Working…/);
+  assert.ok(!rows[0].querySelector('.vw-thread-when'), 'the dots take the place of the time');
+  assert.ok(!working(rows[1]) && !working(rows[2]), 'the other conversations are not working');
+
+  // A refresh while the server does not list it yet keeps the provisional row.
+  await byText(f.nav, 'button', 'Today').click(); await settle();
+  listed = [{ wind: 'gregal', name: 'company-gregal-s9', title: 'Planeja el sopar de divendres', at: new Date().toISOString(), msgs: 2 }, ...threads];
+  finish(); await sent; await settle();
+  rows = soloRows(f);
+  assert.equal(rows.length, 3, 'the server thread replaced the provisional one, no duplicate');
+  assert.equal(rows[0].querySelector('.vw-thread-label').textContent, 'Planeja el sopar de divendres');
+  assert.ok(!rows.some(working), 'the working mark is gone once the turn ends');
+  assert.ok(rows[0].querySelector('.vw-thread-when'), 'the time is back');
+  assert.ok(f.requests.filter(r => r.url === '/api/winds/threads').length >= 2, 'the list was asked again after the turn');
+});
+
+test('writing again in an older conversation moves it to the top, working, with its own title', async () => {
+  let finish;
+  const f = await boot({ api: r => r.url === '/api/winds/chat/stream' ? new Promise(res => { finish = () => res(stream([{ from: 'user', text: r.body.message }, { from: 'assistant', text: 'Fet' }])); }) : null });
+  assert.match(soloRows(f)[1].textContent, /Organitza la setmana/);
+  await byText(f.page.querySelector('.vw-start-recent'), 'button', 'Organitza la setmana').click(); await settle();
+  f.page.querySelector('textarea').value = 'I el dilluns?';
+  const sent = f.page.querySelector('.vw-composer').requestSubmit();
+  await settle();
+  const rows = soloRows(f);
+  assert.equal(rows.length, 2, 'no extra row');
+  assert.match(rows[0].querySelector('.vw-thread-label').textContent, /Organitza la setmana/, 'it keeps its title and goes first');
+  assert.ok(working(rows[0]) && !working(rows[1]));
+  finish(); await sent; await settle();
+  assert.ok(!soloRows(f).some(working));
+});
+
+test('a conversation another client is running (the server says working) shows the working mark too', async () => {
+  const f = await boot({ api: r => r.url === '/api/winds/threads' ? { ok: true, status: 200, json: async () => ({ threads: [{ ...threads[1], working: true, at: new Date().toISOString() }, threads[0]] }) } : null });
+  const rows = soloRows(f);
+  assert.match(rows[0].textContent, /Organitza la setmana/);
+  assert.ok(working(rows[0]), 'the server’s working flag is shown');
+  assert.ok(!working(rows[1]));
+});
