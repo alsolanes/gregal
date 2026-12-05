@@ -614,7 +614,11 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 		if tools.BrowserCallSegura(full) && !browserWantsChrome(full) {
 			return "allow", ""
 		}
-		return "ask", "navegador: actua sobre la pàgina (" + a.Action + ")"
+		// La targeta diu en paraules què farà i on (el nom visible de
+		// l'element, no la ref interna). Aquí no se sap la sessió: es
+		// resol contra el navegador global (TUI); el web la torna a fer
+		// amb el de la sessió (BrowserAskReason).
+		return "ask", BrowserAskPrefix + tools.BrowserCallText("", full, false)
 	case "bash", "bash_background":
 		var a struct {
 			Command string `json:"command"`

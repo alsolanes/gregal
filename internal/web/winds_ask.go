@@ -375,7 +375,12 @@ func (s *Server) windApprove(ctx context.Context, emit func(kind, text string), 
 // windApproveCall és windApprove amb els arguments de la crida, que lliguen
 // l'aprovació a l'efecte exacte.
 func (s *Server) windApproveCall(ctx context.Context, emit func(kind, text string), name, args, kind, what, reason string) (bool, string) {
-	ans, out := s.windAskWait(ctx, emit, &windAskReq{Type: "approve", Name: name, Kind: kind, What: what, Detail: windAskArgsFull(args), Reason: reason}, args)
+	detail := windAskArgsFull(args)
+	if name == "browser" {
+		// El detall seria la ref interna (e142): la descripció ja ho diu tot.
+		detail = what
+	}
+	ans, out := s.windAskWait(ctx, emit, &windAskReq{Type: "approve", Name: name, Kind: kind, What: what, Detail: detail, Reason: reason}, args)
 	switch {
 	case out == askParked:
 		return false, "NOT RUN YET: waiting for the user's decision."
