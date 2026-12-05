@@ -1446,6 +1446,56 @@ subagents: fora d'un worktree són de només lectura. Els topalls continuen sent
 4 per crida i 8 vius. `/agents` al terminal i la pàgina Agents (pestanya
 Equip, «Agents definits») els llisten; el taller mostra el nom del subagent.
 
+### Tipus de subagent a `config.yaml`
+
+A més dels fitxers Markdown, `agent.subagents` defineix tipus amb nom que
+l'agent tria amb `agent: <nom>` en una tasca de `delegate`. Cadascun té el seu
+model, eines, mode, passos i límit de temps. El model pot ser de qualsevol
+proveïdor configurat (compatible amb OpenAI, local o remot): dona un `role` o
+un `model` (`proveïdor/model` o només un model del mateix proveïdor). Sense cap
+dels dos fa servir el rol `delegate`, o `code`. Un fitxer de `.gregal/agents/`
+amb el mateix nom substitueix l'entrada del config.
+
+```yaml
+agent:
+  subagents:
+    explore:                       # llegeix i informa
+      description: Mapeja codi i respon preguntes sobre ell
+      model: local/small-model     # proveïdor/model: aquí un de local de context curt
+      tools: [read, grep, glob, symbols]
+      max_steps: 10
+      timeout_s: 120
+    implement:
+      description: Escriu els fitxers que li donen
+      role: code
+      mode: code                   # escriu (worktree aïllat o la teva aprovació)
+      max_steps: 25
+      timeout_s: 600
+    review:
+      description: Revisa un diff i en llista els problemes
+      role: reviewer
+      tools: [read, grep, glob, bash]
+```
+
+Un rol amb `context_window: 122000` manté un model de context curt dins de la
+seva finestra: cada subagent compacta al pressupost del seu propi rol.
+
+**Servidors lents.** Quan els subagents fan servir un servidor local, els
+valors per defecte són conservadors, perquè un fill corre al mateix slot que el
+pare i només hi afegeix una volta: una crida `delegate` amb una sola tasca
+genèrica de lectura es rebutja («fes-ho tu»; dues o més tasques
+independents, un tipus amb nom o `files` passen), cada subagent s'atura als
+240 s amb el que ha reunit, i un que ha trigat més de 90 s fa que el pare vegi
+una nota `[SLOW: …]` al resultat (la sala hi mostra «slow»). Els proveïdors
+remots tenen 480 s, cap nota i cap rebuig. Es canvia amb:
+
+| Clau | Significat |
+| --- | --- |
+| `agent.subagent_timeout_s` | Segons per subagent; `0` automàtic, negatiu sense límit. El `timeout_s` d'un tipus mana. |
+| `agent.subagent_warn_s` | Segons abans d'avisar el pare; `0` automàtic, negatiu mai. |
+| `agent.subagent_single` | `auto` (rebutja només amb servidor local), `allow` o `decline`. |
+| `agent.parallel_subagents` | Subagents alhora; `0` automàtic (1 en local, 4 en remot). |
+
 ### Equip amb eines
 
 A la pàgina Agents, pestanya Equip, «Els rols fan servir eines» (activat per

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"gopkg.in/yaml.v3"
 
@@ -33,8 +34,10 @@ type SubagentDef struct {
 	Tools       []string `json:"tools,omitempty"`
 	Mode        string   `json:"mode"`
 	MaxSteps    int      `json:"max_steps"`
-	Prompt      string   `json:"-"`
-	// Source és "project" o "user"; Path, el fitxer d'on surt.
+	// TimeoutS és el temps màxim d'aquest subagent (0 = el general).
+	TimeoutS int    `json:"timeout_s,omitempty"`
+	Prompt   string `json:"-"`
+	// Source és "project", "user" o "config"; Path, el fitxer d'on surt.
 	Source   string   `json:"source"`
 	Path     string   `json:"path"`
 	Warnings []string `json:"warnings,omitempty"`
@@ -73,6 +76,12 @@ func DirsSubagents(cwd string) []string {
 func LoadSubagents(cwd string) []SubagentDef {
 	dirs := DirsSubagents(cwd)
 	per := map[string]SubagentDef{}
+	// Els del config.yaml són la base: qualsevol fitxer amb el mateix nom els tapa.
+	if cd := configSubagents.Load(); cd != nil {
+		for _, d := range *cd {
+			per[d.Name] = d
+		}
+	}
 	for i, dir := range dirs {
 		source := "user"
 		if strings.TrimSpace(cwd) != "" && i == len(dirs)-1 {
@@ -99,6 +108,40 @@ func LoadSubagents(cwd string) []SubagentDef {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// configSubagents són els tipus de subagent d'agent.subagents (config.yaml),
+// fixats per SetupDelegate i WithDelegateRunner.
+var configSubagents atomic.Pointer[[]SubagentDef]
+
+// SubagentsFromConfig converteix agent.subagents en definicions vàlides, per
+// ordre de nom; les invàlides s'ometen (Validate ja les rebutja en carregar).
+func SubagentsFromConfig(cfg *config.Config) []SubagentDef {
+	if cfg == nil {
+		return nil
+	}
+	names := make([]string, 0, len(cfg.Agent.Subagents))
+	for n := range cfg.Agent.Subagents {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var out []SubagentDef
+	for _, n := range names {
+		s := cfg.Agent.Subagents[n]
+		def, err := buildSubagent(SubagentDef{Name: n, Description: s.Description, Model: s.Model, Role: s.Role,
+			Mode: s.Mode, MaxSteps: s.MaxSteps, TimeoutS: s.TimeoutS, Prompt: s.Prompt}, s.Tools)
+		if err != nil {
+			continue
+		}
+		def.Source = "config"
+		out = append(out, def)
+	}
+	return out
+}
+
+func setConfigSubagents(cfg *config.Config) {
+	defs := SubagentsFromConfig(cfg)
+	configSubagents.Store(&defs)
 }
 
 // FindSubagent busca una definició pel nom (sense distingir majúscules).
@@ -142,21 +185,44 @@ func ParseSubagent(raw string) (SubagentDef, error) {
 		Tools       yaml.Node `yaml:"tools"`
 		Mode        string    `yaml:"mode"`
 		MaxSteps    int       `yaml:"max_steps"`
+		TimeoutS    int       `yaml:"timeout_s"`
 	}
 	if err := yaml.Unmarshal([]byte(head), &fm); err != nil {
 		return SubagentDef{}, fmt.Errorf("invalid YAML front matter: %w", err)
 	}
-	def := SubagentDef{
-		Name:        strings.ToLower(strings.TrimSpace(fm.Name)),
-		Description: strings.Join(strings.Fields(fm.Description), " "),
-		Model:       strings.TrimSpace(fm.Model),
-		Role:        strings.TrimSpace(fm.Role),
-		Mode:        strings.ToLower(strings.TrimSpace(fm.Mode)),
-		MaxSteps:    fm.MaxSteps,
-		Prompt:      body,
+	var requested []string
+	switch fm.Tools.Kind {
+	case yaml.ScalarNode:
+		requested = strings.Split(fm.Tools.Value, ",")
+	case yaml.SequenceNode:
+		for _, n := range fm.Tools.Content {
+			requested = append(requested, n.Value)
+		}
 	}
+	return buildSubagent(SubagentDef{
+		Name:        fm.Name,
+		Description: fm.Description,
+		Model:       fm.Model,
+		Role:        fm.Role,
+		Mode:        fm.Mode,
+		MaxSteps:    fm.MaxSteps,
+		TimeoutS:    fm.TimeoutS,
+		Prompt:      body,
+	}, requested)
+}
+
+// buildSubagent normalitza una definició (nom, descripció, mode, passos,
+// eines, prompt), vingui d'un fitxer o del config.
+func buildSubagent(def SubagentDef, requested []string) (SubagentDef, error) {
+	rawName := def.Name
+	def.Name = strings.ToLower(strings.TrimSpace(def.Name))
+	def.Description = strings.Join(strings.Fields(def.Description), " ")
+	def.Model = strings.TrimSpace(def.Model)
+	def.Role = strings.TrimSpace(def.Role)
+	def.Mode = strings.ToLower(strings.TrimSpace(def.Mode))
+	def.Prompt = strings.TrimSpace(def.Prompt)
 	if !subagentNameRe.MatchString(def.Name) {
-		return SubagentDef{}, fmt.Errorf("invalid name %q (lowercase letters, digits, - and _)", fm.Name)
+		return SubagentDef{}, fmt.Errorf("invalid name %q (lowercase letters, digits, - and _)", rawName)
 	}
 	if def.Description == "" {
 		return SubagentDef{}, fmt.Errorf("subagent %q needs a description", def.Name)
@@ -179,21 +245,24 @@ func ParseSubagent(raw string) (SubagentDef, error) {
 		def.Warnings = append(def.Warnings, fmt.Sprintf("max_steps capped at %d", maxSubagentSteps))
 		def.MaxSteps = maxSubagentSteps
 	}
+	if def.TimeoutS < 0 {
+		def.TimeoutS = 0
+	}
 	if r := []rune(def.Prompt); len(r) > maxSubagentPrompt {
 		def.Prompt = string(r[:maxSubagentPrompt])
 		def.Warnings = append(def.Warnings, fmt.Sprintf("prompt truncated to %d characters", maxSubagentPrompt))
 	}
-	var requested []string
-	switch fm.Tools.Kind {
-	case yaml.ScalarNode:
-		for _, t := range strings.Split(fm.Tools.Value, ",") {
-			requested = append(requested, t)
-		}
-	case yaml.SequenceNode:
-		for _, n := range fm.Tools.Content {
-			requested = append(requested, n.Value)
-		}
+	var err error
+	if def.Tools, def.Warnings, err = usableTools(def.Name, requested, def.Warnings); err != nil {
+		return SubagentDef{}, err
 	}
+	return def, nil
+}
+
+// usableTools filtra les eines demanades: només les natives que un fill pot
+// fer servir; les altres són un avís. Una llista sense cap d'usable és un error.
+func usableTools(name string, requested, warnings []string) ([]string, []string, error) {
+	var out []string
 	seen := map[string]bool{}
 	for _, t := range requested {
 		t = strings.ToLower(strings.TrimSpace(t))
@@ -202,15 +271,15 @@ func ParseSubagent(raw string) (SubagentDef, error) {
 		}
 		seen[t] = true
 		if !tools.EsNativa(t) || subagentBannedTools[t] {
-			def.Warnings = append(def.Warnings, fmt.Sprintf("tool %q is not available to subagents", t))
+			warnings = append(warnings, fmt.Sprintf("tool %q is not available to subagents", t))
 			continue
 		}
-		def.Tools = append(def.Tools, t)
+		out = append(out, t)
 	}
-	if len(requested) > 0 && len(def.Tools) == 0 {
-		return SubagentDef{}, fmt.Errorf("subagent %q lists no usable tools", def.Name)
+	if len(requested) > 0 && len(out) == 0 {
+		return nil, warnings, fmt.Errorf("subagent %q lists no usable tools", name)
 	}
-	return def, nil
+	return out, warnings, nil
 }
 
 // IndexSubagents és el bloc compacte del prompt del pare: un subagent per
