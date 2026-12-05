@@ -13,17 +13,17 @@
                 <gradient android:type="linear"
                     android:startX="810" android:startY="100"
                     android:endX="70" android:endY="880">
-                    <item android:offset="0" android:color="#FFA3B0FF" />
-                    <item android:offset="0.55" android:color="#FF8193FF" />
-                    <item android:offset="1" android:color="#FF6F7FF0" />
+                    <item android:offset="0" android:color="#FFEDBE7E" />
+                    <item android:offset="0.55" android:color="#FFE0A458" />
+                    <item android:offset="1" android:color="#FFC98A3A" />
                 </gradient>
             </aapt:attr>
         </path>
         <group android:rotation="18" android:pivotX="675" android:pivotY="530">
-            <path android:fillColor="#13151B" android:pathData="M646,530a29,53 0 1,0 58,0a29,53 0 1,0 -58,0Z" />
+            <path android:fillColor="#0D1417" android:pathData="M646,530a29,53 0 1,0 58,0a29,53 0 1,0 -58,0Z" />
         </group>
         <group android:rotation="18" android:pivotX="792" android:pivotY="518">
-            <path android:fillColor="#13151B" android:pathData="M765,518a27,51 0 1,0 54,0a27,51 0 1,0 -54,0Z" />
+            <path android:fillColor="#0D1417" android:pathData="M765,518a27,51 0 1,0 54,0a27,51 0 1,0 -54,0Z" />
         </group>
     </group>
 </vector>

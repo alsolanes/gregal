@@ -116,8 +116,8 @@ func chartColors(t Tema) []string {
 	return out
 }
 
-// soft és el fons dels estats seleccionats. Al tema de casa és neutre (la
-// llima al 10% sobre el grafit feia oliva); l'accent queda per a la icona o
+// soft és el fons dels estats seleccionats. Al tema de casa és neutre
+// (l'ocre al 10% sobre el mar feia fang); l'accent queda per a la icona o
 // el text. Els altres temes el tenyeixen amb la seva marca, com sempre.
 func soft(t Tema, alfa string) string {
 	if t.Nom == "fosc" || t.Nom == "negre" {
@@ -157,7 +157,7 @@ func CSSRoot() string {
 		}
 		b.WriteString(fileta(CSSColors(t)))
 		if i == 0 {
-			b.WriteString("  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,\"Liberation Mono\",monospace;\n")
+			b.WriteString("  --mono:\"IBM Plex Mono\",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,\"Liberation Mono\",monospace;\n")
 			b.WriteString("  /* L'única capa de tokens: colors (a dalt), lletra, espais i radis.\n")
 			b.WriteString("     Lletra: t1 peus i etiquetes · t2 la interfície · t3 text destacat ·\n")
 			b.WriteString("     t4 títols de targeta · t5 títols de pantalla · t6 portades. --fs és el\n")
@@ -167,9 +167,9 @@ func CSSRoot() string {
 			b.WriteString("  --fs:15px; --gap:20px; --pad:24px;\n")
 			b.WriteString("  /* Espais: separen les coses en lloc de vores i ombres. */\n")
 			b.WriteString("  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;\n")
-			b.WriteString("  /* Dos radis: petit per als controls, gran per a les superfícies.\n")
-			b.WriteString("     --r-pill és la forma rodona (xips, botons d'icona, avatars). */\n")
-			b.WriteString("  --r-sm:8px; --r-lg:16px; --r-pill:999px;\n")
+			b.WriteString("  /* Dos radis, d'instrument: 6 px als controls i 8 px a les\n")
+			b.WriteString("     superfícies. --r-pill és la forma rodona (avatars, punts d'estat). */\n")
+			b.WriteString("  --r-sm:6px; --r-lg:8px; --r-pill:999px;\n")
 		}
 		b.WriteString("}\n")
 	}

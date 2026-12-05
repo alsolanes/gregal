@@ -11,8 +11,8 @@ Les mides petites (16-32 px) no són una reducció de la gran: cada una té la
 rajola, el gruix i els ulls ajustats i encaixats al píxel. El .ico s'escriu a mà
 (BMP de 32 bits fins a 128 px i PNG a 256 px) perquè Windows tria el marc exacte.
 
-Colors de docs/identitat.md: escumaClara #A3B0FF → escuma #8193FF → #6F7FF0 al cos,
-fons #13151B als ulls, abisme/superficieAlta a la rajola.
+Colors de docs/identitat.md (Instrument): escumaClara #EDBE7E → escuma #E0A458 →
+ocre torrat #C98A3A al cos, fons #0D1417 als ulls, grafit a la rajola.
 """
 from pathlib import Path
 import io
@@ -37,10 +37,10 @@ CURVES = [
 ROUND = 30          # radi del traç que engreixa i arrodoneix les puntes (vista 1024)
 EYES = [(668, 548, 38, 64), (800, 530, 36, 61)]  # cx, cy, rx, ry; girats 18°
 EYE_TILT = 18
-BODY = ('#A3B0FF', '#8193FF', '#6F7FF0')
-EYE = '#13151B'
-TILE = ('#262B3A', '#161922', '#0E1015')  # radial des de dalt a la dreta
-TILE_EDGE = (163, 176, 255, 46)             # filet d'escumaClara, perquè la rajola es vegi a la barra fosca
+BODY = ('#EDBE7E', '#E0A458', '#C98A3A')
+EYE = '#0D1417'
+TILE = ('#1C282E', '#151F24', '#0D1417')  # radial des de dalt a la dreta
+TILE_EDGE = (237,190,126, 46)             # filet d'escumaClara, perquè la rajola es vegi a la barra fosca
 
 
 def outline(steps=48):

@@ -171,7 +171,7 @@ private fun kindTint(kind: String): Color {
     return when (kind) {
         "sheet" -> if (dark) Color(0xFF7FD6C2) else Color(0xFF0E7C66)
         "deck" -> if (dark) Color(0xFFF2B48E) else Color(0xFFC4622D)
-        else -> if (dark) Color(0xFF8A9BF0) else Color(0xFF2F6FD6)
+        else -> if (dark) Color(0xFF8FBBD9) else Color(0xFF1F5A85)
     }
 }
 

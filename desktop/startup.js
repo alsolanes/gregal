@@ -14,8 +14,8 @@ const FILE = 'startup-theme.json';
 
 // Els de calma.css (fosc) i index.html (clar): docs/identitat.md.
 const FALLBACK = {
-    dark: { bg: '#0B0D12', bar: '#0E1117', ink: '#F2F4F7', accent: '#8A9BF0' },
-    light: { bg: '#EEF1EC', bar: '#E4E9E3', ink: '#10202A', accent: '#17323D' },
+    dark: { bg: '#0D1417', bar: '#10181C', ink: '#F3F5F4', accent: '#E0A458' },
+    light: { bg: '#F5F7F7', bar: '#ECEFF0', ink: '#0D1417', accent: '#855614' },
 };
 // Temes de Preferències → Tema que són clars; la resta són foscos.
 const LIGHT_THEMES = new Set(['light', 'gpt', 'claude', 'mistral', 'gemini']);

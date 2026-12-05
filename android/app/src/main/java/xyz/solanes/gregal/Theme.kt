@@ -67,62 +67,62 @@ data class GregalPalette(
     val pillDark: Color get() = surface
     val bubbleDark: Color get() = surface
     val codeDark: Color get() = surfaceHi
-    /** Enviar: en fosc, el blau suau amb el glif fosc; en clar, el cercle de mar amb el glif blau clar. */
+    /** Enviar: l'accent amb el glif de sobre l'accent (grafit en fosc, blanc en clar). */
     val sendBg: Color get() = sea
-    val sendFg: Color get() = if (dark) onSea else Color(0xFFB0BCF7)
+    val sendFg: Color get() = onSea
     /** Colors de les sèries dels gràfics: vius en tots dos temes (girar el to
      *  de l'accent donava grisos amb el mar del tema clar). */
     val chart: List<Color> get() = if (dark)
-        listOf(Color(0xFF8A9BF0), Color(0xFF7FD6C2), Color(0xFFF2B48E), Color(0xFFC9B2FF), Color(0xFF8FC7FF), Color(0xFFFF9FB2))
+        listOf(Color(0xFFE0A458), Color(0xFF7FC9C9), Color(0xFFF29A74), Color(0xFFC3ACF5), Color(0xFF8FBBD9), Color(0xFFFF9FB2))
         else listOf(Color(0xFF0E7C66), Color(0xFFC4622D), Color(0xFF5E8000), Color(0xFF7444D6), Color(0xFF2F6FD6), Color(0xFFC2335E))
 }
 
 val DarkPal = GregalPalette(
-    sea = Color(0xFF8A9BF0),        // escuma: blau suau Gregal
-    seaClara = Color(0xFFB0BCF7),   // escumaClara
-    sand = Color(0xFFF2B48E),       // arena (avís)
-    onada = Color(0xFF7FD6C2),      // aqua juganer
-    algua = Color(0xFF2C3137),
-    deepTop = Color(0xFF000000),    // fons: negre de debò (AMOLED)
-    deepBottom = Color(0xFF000000), // abisme: sidebar/panells
-    surface = Color(0xFF121417),    // night
-    surfaceHi = Color(0xFF1C1F23),  // superficieAlta
-    ink = Color(0xFFF2F4F7),
-    text = Color(0xFFDEE2E7),
-    muted = Color(0xFFA7AEB8),
-    faint = Color(0xFF9098A3),
-    green = Color(0xFF86E3A6),
-    red = Color(0xFFFF8F86),
-    lila = Color(0xFFC9B2FF),
-    lilaFons = Color(0xFF2A2645),
-    line = Color(0x1ACFD6E0),       // gris fred #CFD6E0 al 10%
-    lineHi = Color(0x33CFD6E0),     // gris fred al 20%
-    abyss = Color(0xFF000000),
-    onSea = Color(0xFF000000),      // sobre l'accent: text fosc (fons)
+    sea = Color(0xFFE0A458),        // escuma: l'ocre de la marca (Instrument)
+    seaClara = Color(0xFFEDBE7E),   // escumaClara
+    sand = Color(0xFFF29A74),       // arena (avís): corall
+    onada = Color(0xFF7FC9C9),      // aigua de vidre de mar, el toc juganer
+    algua = Color(0xFF22303A),
+    deepTop = Color(0xFF0D1417),    // fons: grafit
+    deepBottom = Color(0xFF10181C), // abisme: sidebar/panells
+    surface = Color(0xFF151F24),    // night
+    surfaceHi = Color(0xFF1C282E),  // superficieAlta
+    ink = Color(0xFFF3F5F4),
+    text = Color(0xFFD9DEDF),
+    muted = Color(0xFF95A2A8),
+    faint = Color(0xFF8A989F),
+    green = Color(0xFF7FCF9E),
+    red = Color(0xFFF08A8A),
+    lila = Color(0xFFC3ACF5),
+    lilaFons = Color(0xFF2A2840),
+    line = Color(0x1A9AA9B0),       // gris fred #9AA9B0 al 10%
+    lineHi = Color(0x339AA9B0),     // gris fred al 20%
+    abyss = Color(0xFF10181C),
+    onSea = Color(0xFF0D1417),      // sobre l'accent: el grafit del fons
     dark = true,
 )
 
 val LightPal = GregalPalette(
-    sea = Color(0xFF17323D),
-    seaClara = Color(0xFF0D232C),
-    sand = Color(0xFF9A4E1E),
-    onada = Color(0xFF0A6E62),
-    algua = Color(0xFFD2DBD3),
-    deepTop = Color(0xFFEEF1EC),
-    deepBottom = Color(0xFFE4E9E3),
+    sea = Color(0xFF855614),        // ocre fosc
+    seaClara = Color(0xFF6F470F),
+    sand = Color(0xFFA3461C),
+    onada = Color(0xFF0E6670),
+    algua = Color(0xFFD5DCDF),
+    deepTop = Color(0xFFF5F7F7),    // gris clar
+    deepBottom = Color(0xFFECEFF0),
     surface = Color(0xFFFFFFFF),
-    surfaceHi = Color(0xFFDEE5DE),
-    ink = Color(0xFF10202A),
-    text = Color(0xFF1C2D35),
-    muted = Color(0xFF4C5F5C),
-    faint = Color(0xFF52645E),
-    green = Color(0xFF2F6B1F),
-    red = Color(0xFFC2332E),
-    lila = Color(0xFF7444D6),
+    surfaceHi = Color(0xFFE3E8EA),
+    ink = Color(0xFF0D1417),
+    text = Color(0xFF1B2428),
+    muted = Color(0xFF4A575D),
+    faint = Color(0xFF4E5B61),
+    green = Color(0xFF2D6A3F),
+    red = Color(0xFFB0283F),
+    lila = Color(0xFF6B3FC7),
     lilaFons = Color(0xFFEEE8FD),
-    line = Color(0x2410202A),       // navy #1E2A4A al 14%
-    lineHi = Color(0x4710202A),     // navy al 28%
-    abyss = Color(0xFFE4E9E3),
+    line = Color(0x240D1417),       // tinta de grafit #0D1417 al 14%
+    lineHi = Color(0x470D1417),     // tinta de grafit al 28%
+    abyss = Color(0xFFECEFF0),
     onSea = Color(0xFFFFFFFF),      // sobre l'accent: blanc
     dark = false,
 )
@@ -183,7 +183,7 @@ fun GregalPalette.scheme(): ColorScheme {
     val errorBox = lerp(surface, red, if (dark) 0.20f else 0.12f)
     return if (dark) darkColorScheme(
         primary = sea, onPrimary = onSea, secondary = onada, onSecondary = deepTop,
-        tertiary = lila, outline = Color(0xFF66726C), outlineVariant = algua, // outline = boxIdle (3:1)
+        tertiary = lila, outline = Color(0xFF55676F), outlineVariant = algua, // outline = boxIdle (3:1)
         background = deepTop, surface = surface, surfaceVariant = surfaceHi,
         onBackground = ink, onSurface = ink, onSurfaceVariant = muted, error = red,
         primaryContainer = primaryBox, onPrimaryContainer = ink,
@@ -196,7 +196,7 @@ fun GregalPalette.scheme(): ColorScheme {
         surfaceContainerHigh = high, surfaceContainerHighest = surfaceHi,
     ) else lightColorScheme(
         primary = sea, onPrimary = onSea, secondary = onada, onSecondary = Color.White,
-        tertiary = lila, outline = Color(0xFF7A8A86), outlineVariant = algua, // outline = boxIdle (3:1)
+        tertiary = lila, outline = Color(0xFF7D8A90), outlineVariant = algua, // outline = boxIdle (3:1)
         background = deepTop, surface = surface, surfaceVariant = surfaceHi,
         onBackground = ink, onSurface = ink, onSurfaceVariant = muted, error = red,
         primaryContainer = primaryBox, onPrimaryContainer = ink,
@@ -467,7 +467,7 @@ val AtmosferaFosc = paleta(
     ink = Color(0xFFF4F5FA), text = Color(0xFFEDEEF4),
     muted = Color(0xFFA3A9BA), faint = Color(0xFF8D94A6),
     green = Color(0xFF86E3A6), red = Color(0xFFFF8F86),
-    lila = Color(0xFFC9B2FF), lilaFons = Color(0xFF26243F),
+    lila = Color(0xFFC3ACF5), lilaFons = Color(0xFF26243F),
     onAccent = Color(0xFF101218),
 )
 val AtmosferaClar = paleta(
@@ -488,14 +488,15 @@ data class GregalTema(val id: String, val clar: GregalPalette, val fosc: GregalP
     fun perMode(fosc_: Boolean): GregalPalette = if (fosc_) fosc else clar
 }
 
-/** El tema de qui no n'ha triat cap: Atmosfera. «gregal» (la paleta de
- *  `docs/identitat.md`, amb el negre AMOLED) continua sent-hi per a qui el vulgui. */
-const val TemaPerDefecte = "atmosfera"
+/** El tema de qui no n'ha triat cap: «gregal», l'Instrument de
+ *  `docs/identitat.md` (grafit i ocre), la mateixa que la web i el TUI.
+ *  Atmosfera (el fons blavós amb l'accent lavanda) continua sent-hi. */
+const val TemaPerDefecte = "gregal"
 
-/** Tots els temes, el per defecte primer i després el de sempre. */
+/** Tots els temes, el per defecte primer. */
 val GregalTemes: List<GregalTema> = listOf(
-    GregalTema("atmosfera", AtmosferaClar, AtmosferaFosc),
     GregalTema("gregal", LightPal, DarkPal),
+    GregalTema("atmosfera", AtmosferaClar, AtmosferaFosc),
     GregalTema("nit", NitClar, NitFosc),
     GregalTema("calma", CalmaClar, CalmaFosc),
     GregalTema("paper", PaperClar, PaperFosc),

@@ -352,6 +352,8 @@ document.addEventListener('gregal:workpane', e => {
 
 window.gregalDocs = {
   open,
+  // L'inici de Gregal Docs (la barra d'icones, rail.js, hi porta).
+  home,
   changed(d) {
     if (window.gregalDocView.onDocChanged(state, d) === 'open') open(d.id, d.scope || '');
     else list();

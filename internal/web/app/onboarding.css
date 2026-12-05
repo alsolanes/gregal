@@ -49,7 +49,7 @@ dialog.ob::backdrop { background:color-mix(in srgb, var(--bg) 60%, transparent);
 .ob-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; }
 /* Tria d'idioma, a l'esquerra del peu (com els segments de Preferències). */
 .ob-lang { display:flex; margin-right:auto; padding:2px; border-radius:var(--r-sm, 8px); background:var(--hover); }
-.ob-lang button { min-height:28px; padding:0 10px; border:0; border-radius:6px; background:transparent; color:var(--muted); font:inherit; font-size:var(--t1, 12px); cursor:pointer; }
+.ob-lang button { min-height:28px; padding:0 10px; border:0; border-radius:var(--r-sm); background:transparent; color:var(--muted); font:inherit; font-size:var(--t1, 12px); cursor:pointer; }
 .ob-lang button:hover { color:var(--ink); }
 .ob-lang button.on { background:var(--surface); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.18), 0 0 0 1px var(--line-hi); }
 .ob-primary, .ob-ghost { min-height:36px; padding:0 16px; border-radius:var(--r-sm, 8px); font:inherit; font-size:var(--t2, 13px); font-weight:600; cursor:pointer; }

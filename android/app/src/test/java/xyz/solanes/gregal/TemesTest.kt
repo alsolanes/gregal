@@ -25,12 +25,12 @@ class TemesTest {
     }
 
     @Test
-    fun `Atmosfera és el per defecte i el de sempre hi continua`() {
+    fun `l'Instrument (gregal) és el per defecte i Atmosfera hi continua`() {
         assertEquals(TemaPerDefecte, GregalTemes.first().id)
-        assertEquals("atmosfera", temaPerId(null).id)
-        assertEquals("atmosfera", temaPerId("no-existeix").id)
-        // Qui el va triar s'hi queda: l'id no canvia.
-        assertEquals("gregal", temaPerId("gregal").id)
+        assertEquals("gregal", temaPerId(null).id)
+        assertEquals("gregal", temaPerId("no-existeix").id)
+        // Qui la va triar s'hi queda: l'id no canvia.
+        assertEquals("atmosfera", temaPerId("atmosfera").id)
         assertEquals(6, GregalTemes.size)
         assertEquals(GregalTemes.size, GregalTemes.map { it.id }.toSet().size)
     }
@@ -48,8 +48,10 @@ class TemesTest {
         // El tema de sempre, en mode sistema fosc, ha de ser exactament DarkPal.
         assertEquals(DarkPal, paletteFor("gregal", "sistema", systemDark = true))
         assertEquals(LightPal, paletteFor("gregal", "sistema", systemDark = false))
-        // Sense tema triat: Atmosfera.
-        assertEquals(AtmosferaFosc, paletteFor(null, "sistema", systemDark = true))
-        assertEquals(AtmosferaClar, paletteFor(null, "sistema", systemDark = false))
+        // Sense tema triat: el de casa (gregal); Atmosfera només si la tries.
+        assertEquals(DarkPal, paletteFor(null, "sistema", systemDark = true))
+        assertEquals(LightPal, paletteFor(null, "sistema", systemDark = false))
+        assertEquals(AtmosferaFosc, paletteFor("atmosfera", "sistema", systemDark = true))
+        assertEquals(AtmosferaClar, paletteFor("atmosfera", "sistema", systemDark = false))
     }
 }
