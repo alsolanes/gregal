@@ -20,7 +20,7 @@ func TestMostreigDelPerfilArribaAlCable(t *testing.T) {
 		cos = nil
 		_ = json.Unmarshal(b, &cos)
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
 	}))
 	defer srv.Close()
 
