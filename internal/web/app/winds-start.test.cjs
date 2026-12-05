@@ -838,6 +838,55 @@ test('a wind chat with a document has a header toggle that closes the side pane 
 
 
 
+test('the computer closed with its × stays closed when a later turn uses it again; the header toggle and Esc close it too', async () => {
+  const f = await paneChat();
+  const browse = ['activity', { phase: 'tool', tool: 'browser' }];
+  await f.turn(browse);
+  assert.ok(f.computer(), 'a turn that uses the computer opens it');
+  await f.computer().querySelector('.vw-close').click();
+  assert.equal(f.computer(), null, 'the × closes it');
+  await f.turn(browse);
+  assert.equal(f.computer(), null, 'it does not reopen by itself on the next turn');
+  assert.equal(f.toggle().dataset.fresh, 'true', 'the toggle marks there is something new');
+  await f.toggle().click();
+  assert.ok(f.computer(), 'the toggle brings it back');
+  await f.toggle().click();
+  assert.equal(f.computer(), null, 'and hides it again');
+  await f.toggle().click();
+  let prevented = false;
+  for (const fn of f.computer().listeners.keydown) fn({ key: 'Escape', defaultPrevented: false, preventDefault() { prevented = true; } });
+  assert.equal(f.computer(), null, 'Esc closes it');
+  assert.ok(prevented);
+  await f.turn(browse);
+  assert.equal(f.computer(), null, 'closed with Esc, it stays closed too');
+});
+
+test('the computer opened from the header menu gets the header toggle, which closes it', async () => {
+  const f = await boot({ extra: { open: () => null }, api: r => r.url === '/api/ordinador/viewer' ? { ok: false, status: 404, text: async () => 'no_viewer' } : null });
+  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
+  await settle();
+  const pc = byText(f.page.querySelector('.vw-more-list'), 'button', 'computer');
+  await pc.click();
+  await settle();
+  const pane = () => f.doc.getElementById('workbench').querySelector('.vw-computer-pane');
+  assert.ok(pane(), 'the pane opens');
+  const tg = f.page.querySelector('.vw-pane-toggle');
+  assert.ok(tg && !tg.hidden, 'the toggle is in the header');
+  assert.equal(tg.getAttribute('aria-pressed'), 'true');
+  await tg.click();
+  assert.equal(pane(), null, 'the toggle closes it');
+});
+
+test('desktop app: the header touching the right edge leaves room for the window buttons the system draws there', () => {
+  const rules = cssRules('winds-workspace.css');
+  const pad = sel => prop(rules.find(r => r.sel.replace(/\s+/g, ' ') === sel), 'padding-right');
+  assert.equal(pad('body.desktop:not(.mac) .vw-top'), '148px', 'the chat header, with no side pane');
+  assert.equal(pad('body.desktop.shell-winds:not(.mac) #workbench > :is(.vw-computer-pane, #docsPanel, #agentBrowser, #livePreview) > header'), '148px', 'the side pane header, so its × is not under the window close');
+  assert.equal(pad('body.desktop.shell-winds:not(.mac) #workbench:has(> .vw-computer-pane, > :is(#docsPanel, #agentBrowser, #livePreview):not([hidden])) .vw-top'), '30px', 'with a side pane the chat header is not at the edge');
+  const main = fs.readFileSync(path.join(__dirname, '../../../desktop/main.js'), 'utf8');
+  assert.match(main, /const TITLEBAR_H = 48;/, 'the window buttons band these rules leave room for');
+});
+
 test('the side pane width is dragged within a minimum for chat and pane, and remembered', async () => {
   const storage = {};
   const f = await paneChat(storage);
