@@ -21,6 +21,10 @@ type Theme struct {
 	Light       string // fons clar suau (capçaleres de taula, caixes)
 	Text        string // text de cos
 	Muted       string // text secundari
+	// Rules fa decorar amb Accent2: una ratlla curta sota el títol de
+	// cada diapositiva, una ratlla sota el títol del docx i els subtítols
+	// de les diapositives fosques (on Accent no es llegeix prou).
+	Rules bool
 	// Logo és la imatge del branding (PNG o JPEG; buit = cap). Va a la
 	// capçalera dels docx i a la cantonada de les diapositives.
 	Logo    []byte
@@ -85,6 +89,13 @@ func lookupTheme(name string) (Theme, bool) {
 var themes = map[string]Theme{
 	"default": {Name: "default", HeadingFont: "Calibri", BodyFont: "Calibri",
 		Dark: "1F2A44", Primary: "1F4E79", Accent: "2E86AB", Accent2: "F18F01", Light: "EAF1F8", Text: "222222", Muted: "6B7280"},
+	// gregal és la identitat «Instrument» (docs/identitat.md) feta document:
+	// grafit i ocre, títols amb serif i cos net. L'ocre clar (Accent2) només
+	// decora (gràfics, filets); els enllaços i les cites porten l'ocre fosc,
+	// que es llegeix sobre blanc (5,2:1). Tipus de lletra de SafeFonts: el
+	// Word i el PowerPoint de qualsevol ordinador els tenen.
+	"gregal": {Name: "gregal", HeadingFont: "Georgia", BodyFont: "Calibri",
+		Dark: "0D1417", Primary: "1E3640", Accent: "9A5F1B", Accent2: "E0A458", Light: "F5EFE4", Text: "1C2326", Muted: "646E73", Rules: true},
 	"modern": {Name: "modern", HeadingFont: "Arial", BodyFont: "Arial",
 		Dark: "1E1E24", Primary: "2B2D42", Accent: "EF476F", Accent2: "06D6A0", Light: "F1F1F4", Text: "202124", Muted: "6E6E7A"},
 	"nature": {Name: "nature", HeadingFont: "Calibri", BodyFont: "Calibri",
