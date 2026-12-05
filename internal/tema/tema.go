@@ -70,20 +70,21 @@ type Tema struct {
 	Sintaxi Sintaxi
 }
 
-// Fosc és el tema de casa: negre de debò (a les pantalles AMOLED el negre
-// apaga el píxel), superfícies a penes aixecades i un accent blau suau (el del logo,
-// una mica més apagat) que només surt on hi ha acció (enviar, botons, focus,
-// navegació activa i enllaços). Abans era llima, i cridava massa. El préssec (arena) i l'aigua (onada) són els tocs
-// càlid i juganer, i surten poc.
-// L'aigua (onada) és el toc juganer i surt poc: mascota, celebracions,
-// reaccions. L'elevació es fa amb superfícies més clares, no amb ombres.
+// Fosc és el tema de casa: una nit de pissarra freda (no negre pur: el
+// negre pla apagava la llum ambiental i feia l'app plana), superfícies a
+// penes aixecades i un accent blau suau (el del logo, una mica més apagat)
+// que només surt on hi ha acció (enviar, botons, focus, navegació activa i
+// enllaços). El préssec (arena) i l'aigua (onada) són els tocs càlid i
+// juganer, i surten poc: mascota, celebracions, reaccions. L'elevació es fa
+// amb superfícies més clares, no amb ombres. Qui vulgui el negre de debò
+// (AMOLED) el té a Negre().
 func Fosc() Tema {
 	return Tema{
 		Nom:            "fosc",
-		Fons:           "#000000",
-		Abisme:         "#000000",
-		Night:          "#121417",
-		SuperficieAlta: "#1C1F23",
+		Fons:           "#0B0D12",
+		Abisme:         "#0E1117",
+		Night:          "#151921",
+		SuperficieAlta: "#1E232C",
 		Ink:            "#F2F4F7",
 		Text:           "#DEE2E7",
 		Slate:          "#A7AEB8",
@@ -110,6 +111,19 @@ func Fosc() Tema {
 			Nom:       "#E2E6EB", // text
 		},
 	}
+}
+
+// Negre és el fosc amb el negre de debò: a les pantalles AMOLED el negre
+// apaga el píxel. Tot és igual que Fosc() llevat de les superfícies, i
+// sense la llum ambiental (al web, :root[data-theme="negre"]).
+func Negre() Tema {
+	t := Fosc()
+	t.Nom = "negre"
+	t.Fons = "#000000"
+	t.Abisme = "#000000"
+	t.Night = "#121417"
+	t.SuperficieAlta = "#1C1F23"
+	return t
 }
 
 // Clar és el mateix cel de dia. Els accents s'enfosqueixen fins que el
@@ -380,6 +394,8 @@ func Descripcio(nom string) string {
 	switch nom {
 	case "fosc":
 		return "fosc  (el gregal: pissarra freda i blau de vent)"
+	case "negre":
+		return "negre  (el fosc amb negre pur, per a pantalles AMOLED)"
 	case "clar":
 		return "clar  (cel de gregal: claror freda i blau)"
 	case "gpt":
@@ -401,7 +417,7 @@ func Descripcio(nom string) string {
 // Tots són els temes en l'ordre en què es generen al CSS i es mostren
 // als menús: primer els de casa, després els inspirats.
 func Tots() []Tema {
-	return []Tema{Fosc(), Clar(), Gpt(), Claude(), Opencode(), Mistral(), Gemini(), Grok()}
+	return []Tema{Fosc(), Negre(), Clar(), Gpt(), Claude(), Opencode(), Mistral(), Gemini(), Grok()}
 }
 
 // PrefixBrand és el prefix del nom de tema d'un paquet de branding
@@ -489,6 +505,8 @@ func Per(nom string) Tema {
 		return Gemini()
 	case "grok":
 		return Grok()
+	case "negre":
+		return Negre()
 	}
 	return Fosc()
 }

@@ -182,7 +182,8 @@
 }
 
 /* A calm atelier: editorial type, a shelf of characters and one working sheet. */
-#ventsPage { background:radial-gradient(ellipse at 95% 0%,color-mix(in srgb,var(--accent) 6%,transparent),transparent 48%),var(--bg); }
+/* La llum ambiental (--llum, calma.css); l'espai dels vents la porta a winds-workspace.css. */
+#ventsPage { background:radial-gradient(64% 48% at 50% -12%,color-mix(in srgb,var(--accent) var(--llum,0%),transparent),transparent 72%),var(--bg); }
 .winds-page { width:min(1080px,100%); margin:0 auto; }
 .winds-heading { position:relative; align-items:flex-end; padding:4px 0 22px; margin-bottom:0; border-bottom:1px solid var(--line-hi); }
 .winds-heading .page-kicker, .wind-desk .page-kicker, .winds-conversation-heading .page-kicker { font-size:var(--t1); font-weight:600; letter-spacing:.14em; color:var(--muted); }

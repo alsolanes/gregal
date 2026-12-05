@@ -120,7 +120,7 @@ func chartColors(t Tema) []string {
 // llima al 10% sobre el grafit feia oliva); l'accent queda per a la icona o
 // el text. Els altres temes el tenyeixen amb la seva marca, com sempre.
 func soft(t Tema, alfa string) string {
-	if t.Nom == "fosc" {
+	if t.Nom == "fosc" || t.Nom == "negre" {
 		if alfa == ".10" {
 			return vel(t.Ink, ".07")
 		}

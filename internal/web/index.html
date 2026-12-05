@@ -48,8 +48,8 @@
 /* GENERAT des d'internal/tema (go test ./internal/web -run TestCSSAlDia -update).
    No l'editis a mà: canvia la paleta a internal/tema/tema.go. */
 :root {
-  --bg:#000000; --sidebar:#000000; --panel:#000000;
-  --surface:#121417; --surface-hi:#1C1F23; --line:rgba(207,214,224,.10);
+  --bg:#0B0D12; --sidebar:#0E1117; --panel:#0E1117;
+  --surface:#151921; --surface-hi:#1E232C; --line:rgba(207,214,224,.10);
   --line-hi:rgba(207,214,224,.20); --ink:#F2F4F7; --text:#DEE2E7;
   --muted:#A7AEB8; --faint:#9098A3; --accent:#8A9BF0;
   --accent-hi:#B0BCF7; --green:#86E3A6; --amber:#F2B48E;
@@ -57,7 +57,7 @@
   --lila-fons:#2A2645; --hover:rgba(255,255,255,.05); --hover-alt:rgba(255,255,255,.08);
   --raised:rgba(255,255,255,.02); --edge:rgba(255,255,255,.12); --accent-soft:rgba(242,244,247,.07);
   --accent-soft-hi:rgba(242,244,247,.12); --ok-soft:rgba(134,227,166,.12); --ombra:rgba(0,0,0,.45);
-  --amber-soft:rgba(242,180,142,.14); --red-soft:rgba(255,143,134,.12); --codi-fons:#000000;
+  --amber-soft:rgba(242,180,142,.14); --red-soft:rgba(255,143,134,.12); --codi-fons:#0E1117;
   --codi-vora:rgba(207,214,224,.20); --chart-1:#8A9BF0; --chart-2:#7FD6C2;
   --chart-3:#F2B48E; --chart-4:#C9B2FF; --chart-5:#86E3A6;
   --chart-6:#FF8F86;
@@ -74,6 +74,21 @@
   /* Dos radis: petit per als controls, gran per a les superfícies.
      --r-pill és la forma rodona (xips, botons d'icona, avatars). */
   --r-sm:8px; --r-lg:16px; --r-pill:999px;
+}
+:root[data-theme="negre"] {
+  --bg:#000000; --sidebar:#000000; --panel:#000000;
+  --surface:#121417; --surface-hi:#1C1F23; --line:rgba(207,214,224,.10);
+  --line-hi:rgba(207,214,224,.20); --ink:#F2F4F7; --text:#DEE2E7;
+  --muted:#A7AEB8; --faint:#9098A3; --accent:#8A9BF0;
+  --accent-hi:#B0BCF7; --green:#86E3A6; --amber:#F2B48E;
+  --red:#FF8F86; --onada:#7FD6C2; --lila:#C9B2FF;
+  --lila-fons:#2A2645; --hover:rgba(255,255,255,.05); --hover-alt:rgba(255,255,255,.08);
+  --raised:rgba(255,255,255,.02); --edge:rgba(255,255,255,.12); --accent-soft:rgba(242,244,247,.07);
+  --accent-soft-hi:rgba(242,244,247,.12); --ok-soft:rgba(134,227,166,.12); --ombra:rgba(0,0,0,.45);
+  --amber-soft:rgba(242,180,142,.14); --red-soft:rgba(255,143,134,.12); --codi-fons:#000000;
+  --codi-vora:rgba(207,214,224,.20); --chart-1:#8A9BF0; --chart-2:#7FD6C2;
+  --chart-3:#F2B48E; --chart-4:#C9B2FF; --chart-5:#86E3A6;
+  --chart-6:#FF8F86;
 }
 :root[data-theme="light"] {
   --bg:#EEF1EC; --sidebar:#E4E9E3; --panel:#E4E9E3;
@@ -180,6 +195,7 @@
   --chart-3:#D9A441; --chart-4:#C4B5FD; --chart-5:#4ADE80;
   --chart-6:#F97066;
 }
+
 
 
 
@@ -2557,7 +2573,7 @@ function temaActual() {
   const t = document.documentElement.getAttribute('data-theme');
   if (t === 'light') return 'clar';
   if (t === 'dark') return 'fosc';
-  if (t === 'gpt' || t === 'claude' || t === 'opencode' || t === 'mistral' || t === 'gemini' || t === 'grok') return t;
+  if (t === 'gpt' || t === 'claude' || t === 'opencode' || t === 'mistral' || t === 'gemini' || t === 'grok' || t === 'negre') return t;
   return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'clar' : 'fosc';
 }
 // Text que encara arriba: només es refà el bloc que creix (app/md.js).

@@ -22,7 +22,9 @@ focus rings, the active navigation item and links. Semantic colors (success,
 warning, danger, info) are reserved for state. The playful aqua (`onada`) is
 the rare fun touch: mascot, celebrations, retro reactions, autonomous mode.
 In the dark theme elevation is expressed with lighter surfaces
-(`abisme` = `fons` (black) < `night` < `superficieAlta`), not heavy shadows. Body
+(`fons` < `abisme` < `night` < `superficieAlta`), not heavy shadows, and a soft
+ambient light of the accent (or of the wind you are talking to) at the top of
+the conversation. Body
 text is at least 4.5:1 (WCAG 2.2 AA) and APCA Lc ≥ 90; even `faint` passes
 4.5:1 on every surface; borders that matter (`boxIdle`) reach 3:1.
 
@@ -33,10 +35,10 @@ text is at least 4.5:1 (WCAG 2.2 AA) and APCA Lc ≥ 90; even `faint` passes
 | `arena` | `#F2B48E` | **warning**, CODE mode |
 | `onada` | `#7FD6C2` | **playful secondary** (aqua): weathervane gusts, celebrations, autonomous mode, diff hunks |
 | `algua` | `#2C3137` | subdued lines, rails and decorative borders |
-| `fons` | `#000000` | main background: true black, so AMOLED screens switch the pixels off |
-| `abisme` | `#000000` | sidebar, panels and code blocks: the same black, set apart by hairlines |
-| `night` | `#121417` | raised surfaces: cards, inputs and menus |
-| `superficieAlta` | `#1C1F23` | hovered or selected surface (highest elevation) |
+| `fons` | `#0B0D12` | main background: night slate, so the ambient light has something to glow on |
+| `abisme` | `#0E1117` | sidebar, panels and code blocks: a step above the background, plus hairlines |
+| `night` | `#151921` | raised surfaces: cards, inputs and menus |
+| `superficieAlta` | `#1E232C` | hovered or selected surface (highest elevation) |
 | `text` | `#DEE2E7` | primary text, including assistant responses |
 | `ink` | `#F2F4F7` | strong text: headings and brand name |
 | `slate` | `#A7AEB8` | muted text: metadata and descriptions |
@@ -77,6 +79,12 @@ darker so they read on white and white text reads on them (all ≥4.5:1).
 
 The light theme's hairlines use a deep navy (`#1E2A4A`) at 14% and 28%
 opacity. On the accent, text is white or `fonsClar` (5.3:1 / 4.9:1).
+
+**Pure black (`negre`).** The dark theme with true black, for AMOLED screens
+that switch the pixels off: `fons` and `abisme` `#000000`, `night` `#121417`,
+`superficieAlta` `#1C1F23`, everything else as the dark theme and no ambient
+light. It is `Negre()` in `internal/tema/tema.go`, *Negre pur (AMOLED)* in
+Preferences → Appearance and `theme: negre` in the TUI.
 
 ## Temes inspirats
 
