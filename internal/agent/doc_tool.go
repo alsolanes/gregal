@@ -376,3 +376,7 @@ func NotaDocsIn(s *gdocs.Store, session string) (string, func()) {
 		}
 	}
 }
+
+// DocToolSpec és l'eina doc per als bucles de fora del paquet (l'assistent
+// de Gregal Docs, internal/web/docs_ask.go).
+func DocToolSpec() llm.ToolSpec { return docToolSpec() }
