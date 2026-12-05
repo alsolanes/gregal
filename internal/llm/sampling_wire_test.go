@@ -53,3 +53,27 @@ func TestMostreigDelPerfilArribaAlCable(t *testing.T) {
 		}
 	}
 }
+
+// `local:` del config mana sobre l'adreça: un llama-server propi amb domini
+// rep el perfil, i una adreça de LAN marcada com a remota no.
+func TestRegisterLocalMana(t *testing.T) {
+	pub, lan := "https://llm.exemple.test/v1", "http://192.168.7.7:8080/v1"
+	si, no := true, false
+	RegisterLocal(pub, &si)
+	RegisterLocal(lan, &no)
+	defer RegisterLocal(pub, nil)
+	defer RegisterLocal(lan, nil)
+	if !IsLocalBase(pub+"/") || IsLocalBase(lan) {
+		t.Fatal("la tria del config ha de manar sobre l'adreça")
+	}
+	if r := applyProfile(normBase(pub), chatRequest{Model: "qwen3.8-flash"}); r.TopK != 20 {
+		t.Fatalf("local: true ha d'aplicar el perfil: %+v", r)
+	}
+	if r := applyProfile(normBase(lan), chatRequest{Model: "qwen3.8-flash"}); r.TopK != 0 {
+		t.Fatalf("local: false no l'ha d'aplicar: %+v", r)
+	}
+	RegisterLocal(lan, nil)
+	if !IsLocalBase(lan) {
+		t.Fatal("sense tria, l'adreça de LAN torna a ser local")
+	}
+}
