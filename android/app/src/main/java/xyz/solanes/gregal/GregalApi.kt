@@ -508,7 +508,7 @@ class GregalApi(val base: String, val token: String) {
 
     fun getSessions(): List<SessionInfo> = getAs<List<SessionDto>>("/api/sessions").map { o ->
         SessionInfo(o.name, o.msgs, o.whenText, o.title, o.at, o.current, o.workspace,
-            projectDir = o.projectDir, parent = o.parent, pinned = o.pinned)
+            projectDir = o.projectDir, parent = o.parent, pinned = o.pinned, missing = o.missing)
     }
 
     // ---- Contracte de torns v2 (cua + events durables) ----
@@ -1747,7 +1747,7 @@ internal class SessionDto(
     val title: String = "", val at: String = "", val current: Boolean = false, val workspace: String = "",
     /** El projecte de la conversa a la llista; null amb un servidor que encara no el dona. */
     @SerialName("project_dir") val projectDir: String? = null,
-    val parent: String = "", val pinned: Boolean = false,
+    val parent: String = "", val pinned: Boolean = false, val missing: Boolean = false,
 )
 
 @Serializable

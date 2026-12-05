@@ -122,6 +122,26 @@ class CodiDrawerTest {
         assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), drawerRecentSessions(all.map { it.copy(current = false) }, "").map { it.name })
     }
 
+    // Una conversa d'una carpeta que ja no existeix no surt al calaix (obrir-la fallaria).
+    @Test fun recentConversationsSkipFoldersThatNoLongerExist() {
+        val all = listOf(
+            SessionInfo("a", 2, "", workspace = "C:/botiga"),
+            SessionInfo("b", 2, "", workspace = "C:/botiga", missing = true),
+            SessionInfo("c", 2, "", workspace = "C:/botiga"),
+        )
+        assertEquals(listOf("a", "c"), drawerRecentSessions(all, "C:/botiga").map { it.name })
+    }
+
+    // Cap fila surt en blanc: un títol buit o que comença per un salt de línia cau a la primera línia amb text, al nom o a «sense títol».
+    @Test fun drawerTitlesAreNeverBlank() {
+        assertEquals("Segona", drawerSessionTitle(SessionInfo("n", 1, "", title = "
+  
+Segona
+res"), "ca"))
+        assertEquals("conversa-x", drawerSessionTitle(SessionInfo("conversa-x", 1, "", title = "   "), "ca"))
+        assertEquals(tr("ca", "app.sess.untitled"), drawerSessionTitle(SessionInfo(" ", 1, "", title = ""), "ca"))
+    }
+
     // Una notificació d'un job obre Activitat: el calaix hi marca Automatitzacions.
     @Test fun automationsIsSelectedOnActivityAndGraphs() {
         val vm = vm()

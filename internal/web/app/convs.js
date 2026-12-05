@@ -184,8 +184,9 @@ function saveOpen(state) {
   try { localStorage.setItem(openKey, JSON.stringify(state)); } catch (e) {}
 }
 
-function titolVisible(c) {
-  const title = String(c.title || c.name || '');
+export function titolVisible(c) {
+  // Primera línia amb text: un títol en blanc o que comença per un salt de línia deixava la fila buida.
+  const title = String(c.title || '').split('\n').map(l => l.trim()).find(Boolean) || String(c.name || '');
   if (!/^sessio-\d{8}/i.test(title)) return title;
   const d = new Date(c.at);
   if (isNaN(d)) return gregalT('conv.previousSession') || 'Previous session';

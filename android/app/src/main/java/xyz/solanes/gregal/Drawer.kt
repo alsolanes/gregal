@@ -131,7 +131,7 @@ fun GregalDrawerContent(
                 LaunchedEffect(st.cwd, screen) { vm.loadSessions(quiet = true) }
                 val recents = remember(sessions, st.cwd) { drawerRecentSessions(sessions, st.cwd) }
                 recents.forEach { s ->
-                    DrawerRow(s.displayTitle(), screen == Screen.Chat && s.current, { if (s.current) nav(Screen.Chat) else { close(); vm.resumeSession(s.name) } }, Icons.Rounded.ChatBubbleOutline)
+                    DrawerRow(drawerSessionTitle(s, lang), screen == Screen.Chat && s.current, { if (s.current) nav(Screen.Chat) else { close(); vm.resumeSession(s.name) } }, Icons.Rounded.ChatBubbleOutline)
                 }
                 DrawerRow(tr(lang, "app.drawer.allConversations"), screen == Screen.Sessions, { nav(Screen.Sessions); vm.loadSessions() }, Icons.Rounded.Forum, muted = recents.isNotEmpty())
                 Spacer(Modifier.height(10.dp))
@@ -180,9 +180,12 @@ fun GregalDrawerContent(
     }
 }
 
+/** El títol d'una fila del calaix: mai en blanc (una conversa sense text es diu «Conversa sense títol»). */
+internal fun drawerSessionTitle(s: SessionInfo, lang: String): String = s.displayTitle().ifBlank { tr(lang, "app.sess.untitled") }
+
 /** Les converses del calaix de Codi: les cinc més noves del projecte obert (com la portada del xat) i l'oberta, si és més vella. */
 internal fun drawerRecentSessions(sessions: List<SessionInfo>, project: String, max: Int = 5): List<SessionInfo> {
-    val mine = sessions.filter { sameProject(it.workspace, project) }
+    val mine = sessions.filter { !it.missing && sameProject(it.workspace, project) }
     val top = mine.take(max)
     val open = mine.drop(max).firstOrNull { it.current }
     return if (open != null) top + open else top

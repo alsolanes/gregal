@@ -234,8 +234,15 @@ data class SessionInfo(val name: String, val msgs: Int, val moment: String,
                        val projectDir: String? = null,
                        /** El nom de la conversa mare (una subsessió); buit si no en té. */
                        val parent: String = "",
-                       val pinned: Boolean = false) {
-    fun displayTitle(): String = title.ifBlank { name }
+                       val pinned: Boolean = false,
+                       /** La carpeta de la conversa ja no existeix: obrir-la fallaria (com `missing` a la web). */
+                       val missing: Boolean = false) {
+    /**
+     * El títol que es veu: la primera línia amb text (un títol que comença per
+     * un salt de línia sortia en blanc a les files d'una sola línia), o el nom.
+     */
+    fun displayTitle(): String =
+        title.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: name.trim()
 }
 
 /** Tipus d'una conversa a la llista: xat amb un vent, rotllana o agent. */
