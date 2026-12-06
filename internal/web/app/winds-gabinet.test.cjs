@@ -14,6 +14,7 @@ class Node {
   append(...ns) { for (const n of ns) { n.parent = this; this.children.push(n); } }
   replaceChildren(...ns) { this.children = []; this.append(...ns); }
   before(n) { const i = this.parent.children.indexOf(this); n.parent = this.parent; this.parent.children.splice(i, 0, n); }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
   setAttribute(k, v) { this.attrs[k] = v; }
   get isConnected() { let n = this; while (n.parent) n = n.parent; return n.root === true; }
   get classList() { const self = this; return { toggle(c, on) { const set = new Set(self.className.split(' ').filter(Boolean)); if (on) set.add(c); else set.delete(c); self.className = [...set].join(' '); } }; }
@@ -109,5 +110,35 @@ test('el resultat d’un treballador surt plegat, net i sempre el mateix node', 
   assert.match(row.text(), /Ratxa Recerca\s+He trobat 3 opcions/);
   assert.doesNotMatch(row.text(), /Ratxa: /);
   assert.equal(G.workerRow(item, 'fil-1'), row);
+  page.root = false;
+});
+
+test('un fil amb els teus vents pot posar-se cap de gabinet i treure-se’l', async () => {
+  let chief = false;
+  const { G, calls } = load((url, opts) => {
+    if (opts.method === 'POST') { chief = JSON.parse(opts.body).chief; return { rotllana: { id: 'fil-2', members: chief ? ['llevantada', 'gregal'] : ['llevantada', 'gregal'] } }; }
+    return chief ? { gabinet: { run: 'idle', workers: [] }, history: [], busy: false } : { status: 404 };
+  });
+  const page = Object.assign(new Node('main'), { root: true }), messages = new Node('div');
+  page.append(messages);
+  const chat = { id: 'fil-2', members: ['llevantada'] };
+  const hooks = { input: () => null, busy: () => false, onHistory() {} };
+  await G.mount(messages, chat, hooks);
+  let bar = page.children[0];
+  assert.equal(bar.className, 'vw-gabinet vw-gabinet-off');
+  assert.match(bar.text(), /Afegeix el cap de gabinet/);
+  await bar.all(n => n.tagName === 'button')[0].onclick();
+  await tick();
+  assert.deepEqual(calls.find(c => c[1] === 'POST'), ['/api/winds/gabinet', 'POST', { rotllana: 'fil-2', chief: true }]);
+  assert.deepEqual(chat.members, ['llevantada', 'gregal'], 'el cap entra al fil');
+  bar = page.children[0];
+  assert.equal(bar.className, 'vw-gabinet');
+  const leave = bar.all(n => n.className === 'vw-gabinet-leave')[0];
+  assert.ok(leave, 'amb el cap, es pot treure');
+  leave.onclick();
+  await tick();
+  assert.deepEqual(calls.filter(c => c[1] === 'POST')[1], ['/api/winds/gabinet', 'POST', { rotllana: 'fil-2', chief: false }]);
+  assert.equal(page.children[0].className, 'vw-gabinet vw-gabinet-off', 'torna el botó per posar-lo');
+  assert.equal(G.has('fil-2'), false);
   page.root = false;
 });

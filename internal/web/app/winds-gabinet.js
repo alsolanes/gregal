@@ -2,7 +2,8 @@
 // feina entre treballadors per rol. Aquí: el botó «Amb equip» del quadre
 // d'escriure (i la tria automàtica per als encàrrecs grans), la barra de
 // l'equip a dalt del fil (cara, ofici i estat de cadascú; tocar-ne un hi
-// escriu @nom) i el resultat de cada treballador plegat al fil.
+// escriu @nom), el resultat de cada treballador plegat al fil, i posar o
+// treure el cap de qualsevol fil amb els teus vents.
 (function (root) {
   'use strict';
   const ca = () => document.documentElement.lang === 'ca', t = (a, b) => ca() ? a : b;
@@ -61,11 +62,18 @@
     return c;
   }
 
-  function paintBar(bar, g, input) {
+  function paintBar(bar, g, input, leave) {
     bar.replaceChildren();
     const head = el('div', 'vw-gabinet-head');
     const r = runs[g.run] || ['', ''];
     head.append(el('strong', '', t('El teu equip', 'Your team')), el('span', 'vw-gabinet-run' + (running(g.run) ? ' is-live' : ''), g.run === 'idle' ? '' : t(r[0], r[1])));
+    if (leave && !running(g.run)) {
+      const off = el('button', 'vw-gabinet-leave', t('Treu el cap', 'Remove the chief'));
+      off.type = 'button';
+      off.title = t('El fil torna a ser una conversa amb els teus vents; el que s’hi ha fet s’hi queda.', 'The thread goes back to a chat with your winds; what was done stays in it.');
+      off.onclick = () => { off.disabled = true; leave().catch(() => { off.disabled = false; }); };
+      head.append(off);
+    }
     bar.append(head);
     const row = el('div', 'vw-gabinet-row');
     for (const w of g.workers || []) row.append(chip(w, input));
@@ -73,12 +81,31 @@
     bar.append(row);
   }
 
-  // mount: la barra de l'equip a dalt del fil, si és un fil del cap. Mentre
-  // treballa sense flux obert (has tornat al fil), es posa al dia sola.
+  // Un fil sense cap: un botó discret per posar-n'hi. Els vents del fil s'hi
+  // queden i el cap els pot fer treballar.
+  function offer(messages, chat, hooks) {
+    const bar = el('section', 'vw-gabinet vw-gabinet-off'), b = el('button', 'vw-gabinet-toggle');
+    b.type = 'button';
+    b.append(el('span', 'vw-gabinet-dots'), el('span', '', t('Afegeix el cap de gabinet', 'Add the chief of staff')));
+    b.title = t('Gregal reparteix la feina d’aquest fil entre treballadors per rol i te la torna feta', 'Gregal splits this thread’s work between role workers and brings it back done');
+    b.onclick = async () => {
+      b.disabled = true;
+      try { const out = await call('/api/winds/gabinet', 'POST', { rotllana: chat.id, chief: true }); Object.assign(chat, out.rotllana); bar.remove(); await mount(messages, chat, hooks); } catch (_) { b.disabled = false; }
+    };
+    bar.append(b);
+    messages.before(bar);
+  }
+
+  // mount: la barra de l'equip a dalt del fil, si és un fil del cap (si no,
+  // el botó per posar-n'hi). Mentre treballa sense flux obert (has tornat al
+  // fil), es posa al dia sola.
   async function mount(messages, chat, hooks) {
     if (!chat || chat.legacyWind) return;
     let data;
-    try { data = await call('/api/winds/gabinet?rotllana=' + encodeURIComponent(chat.id)); } catch (_) { return; }
+    try { data = await call('/api/winds/gabinet?rotllana=' + encodeURIComponent(chat.id)); } catch (e) {
+      if (e.status === 404 && Array.isArray(chat.members) && messages.isConnected) offer(messages, chat, hooks);
+      return;
+    }
     if (!messages.isConnected) return;
     const bar = el('section', 'vw-gabinet');
     bar.setAttribute('aria-label', t('Equip del cap de gabinet', 'Chief of staff team'));
@@ -87,12 +114,13 @@
     messages.before(bar);
     let seen = -1; // el primer cop es repinta: els resultats ja surten amb la cara i l'ofici
     for (const k of rows.keys()) if (k.startsWith(chat.id + '|')) rows.delete(k);
+    const leave = async () => { await call('/api/winds/gabinet', 'POST', { rotllana: chat.id, chief: false }); roster.delete(chat.id); bar.remove(); offer(messages, chat, hooks); };
     const tick = async () => {
       if (!bar.isConnected) return;
       roster.set(chat.id, data.gabinet);
       const follow = end || atEnd();
       end = false;
-      paintBar(bar, data.gabinet, hooks.input);
+      paintBar(bar, data.gabinet, hooks.input, leave);
       // També mentre el flux és obert: cada resultat apareix plegat tan bon punt arriba.
       if ((data.history || []).length !== seen) { seen = data.history.length; hooks.onHistory(data.history); }
       if (follow) messages.scrollTop = messages.scrollHeight; // la barra o un resultat nou no et treuen del final

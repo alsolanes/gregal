@@ -33,3 +33,5 @@
 .vw-gabinet-dots { width:14px; height:10px; background:radial-gradient(circle at 3px 5px, currentColor 2px, transparent 2.5px), radial-gradient(circle at 7px 5px, currentColor 2px, transparent 2.5px), radial-gradient(circle at 11px 5px, currentColor 2px, transparent 2.5px); }
 @media (max-width: 640px) { .vw-gabinet-result { margin-left:0; } .vw-gabinet-chip { min-width:132px; } }
 @media (prefers-reduced-motion: reduce) { .vw-gabinet-chip.is-working .vw-gabinet-state::before { animation:none; } }
+.vw-gabinet.vw-gabinet-off { padding:2px 0; border:0; background:none; }
+.vw-gabinet-leave { margin-left:auto; padding:0; border:0; background:none; color:var(--muted); font:inherit; font-size:var(--t1); text-decoration:underline; cursor:pointer; }
