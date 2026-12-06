@@ -18,7 +18,8 @@ class PrefsNavigationTest {
         vm.openPreferences(PrefsPage.CalendarMail)
         vm.openPreferences(PrefsPage.Mail)
         assertEquals(listOf(Screen.Company), vm.backStack.value)
-        for (expected in listOf(PrefsPage.CalendarMail, PrefsPage.Connections, PrefsPage.Index)) {
+        // L'índex és Configuració: des de Connexions, Enrere surt de Preferències.
+        for (expected in listOf(PrefsPage.CalendarMail, PrefsPage.Connections)) {
             assertTrue(vm.back())
             assertEquals(Screen.Prefs, vm.screen.value)
             assertEquals(expected, vm.prefsPage.value)
@@ -34,8 +35,9 @@ class PrefsNavigationTest {
         vm.go(Screen.Prefs)
         assertEquals(PrefsPage.Index, vm.prefsPage.value)
         vm.openPreferences(PrefsPage.Models)
+        // L'índex de Preferències és la pàgina de Configuració.
         vm.openPreferences()
-        assertEquals(PrefsPage.Index, vm.prefsPage.value)
+        assertEquals(Screen.Settings, vm.screen.value)
     }
 
     @Test fun personalSettingsDoNotDependOnServerAdministration() {
