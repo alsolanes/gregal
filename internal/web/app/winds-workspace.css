@@ -1880,6 +1880,10 @@ html body .vw-nav-channel > .vw-news-dot { position:static; flex:none; margin-le
 /* Converses de la barra: la cara sobre el seu color i quan, a la dreta. */
 html body .vw-thread-solo > .winds-face, html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-thread-solo > .winds-face { width:28px; height:28px; padding:0; flex:0 0 28px; margin-left:-5px; }
 .vw-thread-when { flex:none; margin-left:auto; color:var(--faint); font-size:var(--t1); font-variant-numeric:tabular-nums; }
+/* Una conversa on el vent treballa: tres punts de l'accent on hi havia l'hora i la cara que respira, fins que el torn acaba. */
+.vw-thread-working { flex:none; margin-left:auto; height:auto; padding-right:4px; }
+.vw-thread.is-working > .vw-thread-label { color:var(--text); }
+@media(prefers-reduced-motion:no-preference) { .vw-thread.is-working > .winds-face { transform-origin:50% 100%; animation:vw-face-breathe 1.8s ease-in-out infinite; } }
 /* Barra estreta (finestra de ~900 px, la barra fa 210 px): fora la data, que deixava
    el títol en deu lletres; el títol diu més que «1 de des.». */
 .vw-nav { container:vwnav / inline-size; }
