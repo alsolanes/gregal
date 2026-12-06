@@ -1059,8 +1059,12 @@ ordres de shell; `/checkpoints` llista les fotos com a `gN` i `/rewind gN` (o
 i s'esborren els creats després que no són ignorats. Els ignorats no es toquen
 mai. Fora de git, el journal de canvis funciona com sempre. Configuració:
 `git.checkpoints: on|off` (per defecte on) i `git.checkpoint_keep` (refs que es
-guarden per repo, per defecte 50). No es fa foto si hi ha massa fitxers nous
-(més de 5000, o un de més de 50 MB): afegeix-los al `.gitignore`.
+guarden per repo, per defecte 50). Les carpetes de dependències (`.venv`,
+`venv`, `node_modules`, `__pycache__` i memòries cau semblants) no entren mai a
+la foto, i desfer no les esborra, encara que el `.gitignore` no les esmenti. Si
+la foto igualment no es pot fer (més de 5000 fitxers nous més, o un de més de
+50 MB), la feina continua sense i el missatge diu quina carpeta cal afegir al
+`.gitignore`.
 
 **Sessions aïllades (worktrees).** A les pestanyes de sessió de la web, `⎇＋`
 obre una sessió nova a `<repo>/.gregal/worktrees/<nom>` en una branca nova

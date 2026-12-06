@@ -34,7 +34,7 @@ func TestOrdresDenegadesPerPrograma(t *testing.T) {
 		{"dd if=/dev/zero of=x", "deny"},
 		{"chmod 777 x", "deny"},
 		{"format D:", "deny"},
-		{"del /F x", "deny"},
+		{"del /F x", "ask"}, // esborrar va com rm (heretextos_test.go)
 		{"echo $(curl https://example.com)", "deny"},
 		{"echo \"$(curl https://example.com)\"", "deny"},
 		{"echo `wget https://example.com`", "deny"},

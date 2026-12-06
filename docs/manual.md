@@ -1050,8 +1050,12 @@ index: HEAD, your index, branches and the stash are never touched. Undo
 and files created afterwards that are not ignored are deleted. Ignored files
 are never touched. Outside git the change journal works as before. Settings:
 `git.checkpoints: on|off` (default on) and `git.checkpoint_keep` (refs kept per
-repository, default 50). Snapshots skip huge sets of new files (more than 5000,
-or a new file over 50 MB): add them to `.gitignore`.
+repository, default 50). Dependency folders (`.venv`, `venv`, `node_modules`,
+`__pycache__` and similar caches) are never part of a snapshot, and undoing
+never deletes them, even if `.gitignore` does not list them. If a snapshot
+still cannot be taken (more than 5000 other new files, or a new file over
+50 MB), the work goes on without it and the message names the folder to add to
+`.gitignore`.
 
 **Isolated sessions (worktrees).** In the web session tabs, `⎇＋` opens a new
 session in `<repo>/.gregal/worktrees/<name>` on a new branch `gregal/<name>`

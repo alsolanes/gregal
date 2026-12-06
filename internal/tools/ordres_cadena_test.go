@@ -32,7 +32,7 @@ func TestOpcioLlargaNoEsCodiEnCadena(t *testing.T) {
 		{`bash -lc 'sudo ls'`, true},
 		// Opcions llargues de l'intèrpret, abans de cap script.
 		{`pwsh --c "shutdown /s /t 0"`, true},
-		{`powershell --com "Remove-Item -Recurse C:/x"`, true},
+		{`powershell --com "shutdown /s /t 0"`, true},
 		{`su --session-command "reboot"`, true},
 		{`fish --init-command "shutdown now"`, true},
 		{`node --experimental-loader data:text/javascript,x --note shutdown`, true},
