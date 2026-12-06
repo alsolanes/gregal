@@ -387,7 +387,11 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 						plans[i] = CallPlan{}
 						continue
 					} else {
-						plans[i] = CallPlan{Fixed: "TOOL DENIED by the user", Reason: "denied by the user"}
+						// L'aprovador només diu sí o no: un «no» pot ser la
+						// persona o una pregunta que ningú no ha contestat a
+						// temps. Abans es deia sempre «by the user», i el
+						// model li atribuïa una negativa que no havia fet.
+						plans[i] = CallPlan{Fixed: "TOOL NOT RUN: the approval for this subagent action was declined, or nobody answered in time (" + plans[i].Reason + "). Do not retry it; say what you could not do.", Reason: "not approved (declined or no answer in time): " + plans[i].Reason}
 					}
 				}
 				// Hooks pre_tool: també manen dins dels subagents.

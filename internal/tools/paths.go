@@ -3,6 +3,7 @@ package tools
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -58,12 +59,34 @@ func GitBashDrive(p string) string {
 	return p
 }
 
-// GitBashArgs aplica GitBashDrive als camins dels arguments d'una eina de
-// fitxers ("path", "dir", "out" i la llista "paths"): el mateix JSON el
-// llegeixen el permís i l'eina, i tots dos han de veure el mateix camí.
-// Sense res a canviar torna argsJSON tal qual.
+// ExpandHome torna ~ i ~/x (o ~\x) com a la carpeta de l'usuari. Abans
+// l'eina rebia «~/x» tal qual: el permís el veia fora del projecte (bé),
+// però resolArgs l'enganxava al projecte i s'escrivia <projecte>/~/x, un
+// fitxer diferent del que la targeta d'aprovació havia ensenyat.
+func ExpandHome(p string) string {
+	if p != "~" && !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, `~\`) {
+		return p
+	}
+	home := homeDir()
+	if home == "" {
+		return p
+	}
+	return filepath.Join(home, p[1:])
+}
+
+// homeDir es pot canviar als tests.
+var homeDir = func() string {
+	h, _ := os.UserHomeDir()
+	return h
+}
+
+// GitBashArgs aplica GitBashDrive i ExpandHome als camins dels arguments
+// d'una eina de fitxers ("path", "dir", "out" i la llista "paths"): el
+// mateix JSON el llegeixen el permís i l'eina, i tots dos han de veure el
+// mateix camí. Sense res a canviar torna argsJSON tal qual.
 func GitBashArgs(argsJSON string) string {
-	if !gitBashWindows || !strings.Contains(argsJSON, `"/`) {
+	gitBash := gitBashWindows && strings.Contains(argsJSON, `"/`)
+	if !gitBash && !strings.Contains(argsJSON, `"~`) {
 		return argsJSON
 	}
 	var m map[string]any
@@ -75,7 +98,7 @@ func GitBashArgs(argsJSON string) string {
 	canviat := false
 	for _, k := range []string{"path", "dir", "out"} {
 		if p, ok := m[k].(string); ok {
-			if q := GitBashDrive(strings.TrimSpace(p)); q != strings.TrimSpace(p) {
+			if q := ExpandHome(GitBashDrive(strings.TrimSpace(p))); q != strings.TrimSpace(p) {
 				m[k], canviat = q, true
 			}
 		}
@@ -83,7 +106,7 @@ func GitBashArgs(argsJSON string) string {
 	if ps, ok := m["paths"].([]any); ok {
 		for i, v := range ps {
 			if p, ok := v.(string); ok {
-				if q := GitBashDrive(strings.TrimSpace(p)); q != strings.TrimSpace(p) {
+				if q := ExpandHome(GitBashDrive(strings.TrimSpace(p))); q != strings.TrimSpace(p) {
 					ps[i], canviat = q, true
 				}
 			}

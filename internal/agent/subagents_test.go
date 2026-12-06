@@ -175,3 +175,28 @@ func TestRunOptsToolsAndApprove(t *testing.T) {
 		t.Fatalf("write inside the project should pass under the code policy: %v (asked=%v)", err, asked)
 	}
 }
+
+// Quan l'aprovació d'un subagent no arriba, el model no ha de llegir que la
+// persona ha dit que no: pot ser que ningú no hagi contestat a temps.
+func TestDelegateNegativaNoCulpaLaPersona(t *testing.T) {
+	bodies := make(chan string, 8)
+	server := fakeChild(t, bodies)
+	defer server.Close()
+	previousParallel := delegateParallelDefault.Load()
+	SetupDelegate(testCfg(server.URL), llm.New())
+	t.Cleanup(func() {
+		delegateParallelDefault.Store(previousParallel)
+		SetDelegateRunner(nil)
+	})
+	ws := t.TempDir()
+	writeSubagent(t, ws, "writer", "---\nname: writer\ndescription: Writes files\nmode: code\ntools: [read, write]\nmax_steps: 3\n---\nWrite what is asked.")
+	ctx := WithDelegateApprover(context.Background(), func(context.Context, llm.ToolCall, string) bool { return false })
+	if _, _, err := ExecCtx(ctx, "s", ws, "delegate", `{"tasks":[{"prompt":"make a file","agent":"writer"}]}`); err != nil {
+		t.Fatal(err)
+	}
+	<-bodies
+	second := <-bodies
+	if strings.Contains(second, "by the user") || !strings.Contains(second, "no answer in time") {
+		t.Fatalf("el model ha de saber que pot ser una pregunta sense resposta: %s", second)
+	}
+}
