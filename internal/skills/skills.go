@@ -182,6 +182,10 @@ func DeDir(dir string) []Skill {
 	carpetes, _ := filepath.Glob(filepath.Join(dir, "*", "SKILL.md"))
 	mes, _ := filepath.Glob(filepath.Join(dir, "*", "*", "SKILL.md"))
 	for _, r := range append(carpetes, mes...) {
+		// Res de dins d'una carpeta amagada (còpies de seguretat, arxivades).
+		if rel, _ := filepath.Rel(dir, r); strings.HasPrefix(rel, ".") || strings.Contains(rel, string(filepath.Separator)+".") {
+			continue
+		}
 		raw, err := os.ReadFile(r)
 		if err != nil {
 			continue
