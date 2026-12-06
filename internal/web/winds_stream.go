@@ -670,6 +670,14 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		return
 	}
 	msg := strings.TrimSpace(req.Message)
+	// Un fil del cap de gabinet: el cap reparteix la feina (winds_gabinet_run.go).
+	if st, ok := gabinetLoad(s, rot.ID); ok && !req.Continue && msg != "" {
+		if wk := st.worker(strings.TrimSpace(req.Wind)); wk != nil {
+			msg = "@" + wk.Name + " " + msg
+		}
+		s.gabinetChat(w, r, rot, msg, stream)
+		return
+	}
 	if wanted := strings.TrimSpace(req.Wind); wanted != "" {
 		if _, err := s.nextWindInHistory(rot, wanted, nil); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)

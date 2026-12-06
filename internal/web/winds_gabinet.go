@@ -164,7 +164,7 @@ func (s *Server) gabinetIDs() []string {
 
 func (s *Server) handleGabinet(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "GET required", http.StatusMethodNotAllowed)
+		s.handleGabinetStart(w, r)
 		return
 	}
 	id := strings.TrimSpace(r.URL.Query().Get("rotllana"))
