@@ -145,6 +145,9 @@ type layoutDef struct {
 	Name, Type string
 	Dark       bool
 	Shapes     func() string
+	// RuleY és on va la ratlla d'un tema amb Rules: 0, sota el títol del
+	// màster; -1, cap.
+	RuleY int
 }
 
 func noBullets(sz int, color string, algn string, bold bool) string {
@@ -155,8 +158,13 @@ func noBullets(sz int, color string, algn string, bold bool) string {
 	return fmt.Sprintf(`<a:lstStyle><a:lvl1pPr marL="0" indent="0" algn="%s"><a:buNone/><a:defRPr sz="%d"%s><a:solidFill><a:schemeClr val="%s"/></a:solidFill></a:defRPr></a:lvl1pPr></a:lstStyle>`, algn, sz, b, color)
 }
 
-func layoutDefs() []layoutDef {
+func layoutDefs(t Theme) []layoutDef {
 	ph := phSp
+	// El subtítol d'una diapositiva fosca.
+	sub := "accent2"
+	if t.Rules {
+		sub = "accent3"
+	}
 	body := func(lst string, anchor string) string {
 		if anchor == "" {
 			anchor = "t"
@@ -173,15 +181,15 @@ func layoutDefs() []layoutDef {
 	return []layoutDef{
 		{Name: "Title Slide", Type: "title", Dark: true, Shapes: func() string {
 			return ph(2, "Title 1", "ctrTitle", "", mX+457200, 1900000, contW-914400, 1700000, title(noBullets(4400, "bg1", "l", true), "b")) +
-				ph(3, "Subtitle 2", "subTitle", "1", mX+457200, 3750000, contW-914400, 1100000, body(noBullets(2000, "accent2", "l", false), "t"))
-		}},
+				ph(3, "Subtitle 2", "subTitle", "1", mX+457200, 3750000, contW-914400, 1100000, body(noBullets(2000, sub, "l", false), "t"))
+		}, RuleY: 3640000},
 		{Name: "Title and Content", Type: "obj", Shapes: func() string {
 			return ph(2, "Title 1", "title", "", 0, 0, 0, 0, "") + ph(3, "Content 2", "body", "1", 0, 0, 0, 0, "") + sldNum
 		}},
 		{Name: "Section Header", Type: "secHead", Dark: true, Shapes: func() string {
 			return ph(2, "Title 1", "title", "", mX+457200, 2300000, contW-914400, 1300000, title(noBullets(4000, "bg1", "l", true), "b")) +
-				ph(3, "Text 2", "body", "1", mX+457200, 3700000, contW-914400, 900000, body(noBullets(1800, "accent2", "l", false), "t"))
-		}},
+				ph(3, "Text 2", "body", "1", mX+457200, 3700000, contW-914400, 900000, body(noBullets(1800, sub, "l", false), "t"))
+		}, RuleY: 3615000},
 		{Name: "Two Content", Type: "twoObj", Shapes: func() string {
 			return ph(2, "Title 1", "title", "", 0, 0, 0, 0, "") +
 				ph(3, "Content 2", "body", "1", mX, bodyY, halfW, bodyH, body("<a:lstStyle/>", "t")) +
@@ -208,17 +216,26 @@ func layoutDefs() []layoutDef {
 		{Name: "Title Only", Type: "titleOnly", Shapes: func() string {
 			return ph(2, "Title 1", "title", "", 0, 0, 0, 0, "") + sldNum
 		}},
-		{Name: "Blank", Type: "blank", Shapes: func() string { return sldNum }},
+		{Name: "Blank", Type: "blank", Shapes: func() string { return sldNum }, RuleY: -1},
 	}
 }
 
-func layoutXML(l layoutDef) string {
+func layoutXML(l layoutDef, t Theme) string {
 	bg := ""
 	if l.Dark {
 		bg = `<p:bg><p:bgPr><a:solidFill><a:schemeClr val="tx2"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>`
 	}
+	rule := ""
+	if t.Rules && l.RuleY >= 0 {
+		// Una ratlla curta d'Accent2 entre el títol i el que ve després.
+		x, y := mX, titleY+titleH+40000
+		if l.RuleY > 0 {
+			x, y = mX+457200, l.RuleY
+		}
+		rule = fmt.Sprintf(`<p:sp><p:nvSpPr><p:cNvPr id="10" name="Rule"/><p:cNvSpPr/><p:nvPr userDrawn="1"/></p:nvSpPr><p:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="731520" cy="45720"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent3"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>`, x, y)
+	}
 	return xmlHead + `<p:sldLayout xmlns:a="` + nsA + `" xmlns:r="` + nsR + `" xmlns:p="` + nsP + `" type="` + l.Type + `" preserve="1"><p:cSld name="` + Esc(l.Name) + `">` + bg +
-		`<p:spTree>` + spTreeHead + l.Shapes() + `</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`
+		`<p:spTree>` + spTreeHead + l.Shapes() + rule + `</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`
 }
 
 func notesMasterXML() string {
@@ -252,11 +269,11 @@ func NewPptxPackage(t Theme, title string) *Package {
 	pk.Put("ppt/theme/theme1.xml", []byte(themeXML(t, "Gregal")))
 	pk.SetOverride("ppt/theme/theme1.xml", ctTheme)
 	master := "ppt/slideMasters/slideMaster1.xml"
-	defs := layoutDefs()
+	defs := layoutDefs(t)
 	var rids []string
 	for i, l := range defs {
 		lp := fmt.Sprintf("ppt/slideLayouts/slideLayout%d.xml", i+1)
-		pk.Put(lp, []byte(layoutXML(l)))
+		pk.Put(lp, []byte(layoutXML(l, t)))
 		pk.SetOverride(lp, ctSlideLayout)
 		pk.AddRel(lp, RelSlideMaster, master)
 		rids = append(rids, pk.AddRel(master, RelSlideLayout, lp))

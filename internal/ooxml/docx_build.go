@@ -293,13 +293,17 @@ func defaultStylesXML(t Theme) string {
 			`<w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="` + strconv.Itoa(before) + `" w:after="` + strconv.Itoa(after) + `"/><w:outlineLvl w:val="` + strconv.Itoa(lvl) + `"/></w:pPr>` +
 			`<w:rPr>` + font(t.HeadingFont) + b + i + `<w:color w:val="` + color + `"/><w:sz w:val="` + strconv.Itoa(sz) + `"/><w:szCs w:val="` + strconv.Itoa(sz) + `"/></w:rPr></w:style>`
 	}
+	titleRule := `<w:spacing w:after="80"/>`
+	if t.Rules {
+		titleRule = `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="10" w:color="` + t.Accent2 + `"/></w:pBdr><w:spacing w:after="360"/>`
+	}
 	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n" +
 		`<w:styles xmlns:w="` + nsW + `">` +
 		`<w:docDefaults><w:rPrDefault><w:rPr>` + font(t.BodyFont) + `<w:color w:val="` + t.Text + `"/><w:sz w:val="` + strconv.Itoa(szBody) + `"/><w:szCs w:val="` + strconv.Itoa(szBody) + `"/><w:lang w:val="ca-ES" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>` +
 		`<w:pPrDefault><w:pPr><w:spacing w:after="` + strconv.Itoa(spaceAfter) + `" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
 		`<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>` +
 		`<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style>` +
-		`<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="80"/><w:contextualSpacing/></w:pPr><w:rPr>` + font(t.HeadingFont) + `<w:b/><w:color w:val="` + t.Dark + `"/><w:sz w:val="56"/><w:szCs w:val="56"/></w:rPr></w:style>` +
+		`<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr>` + titleRule + `<w:contextualSpacing/></w:pPr><w:rPr>` + font(t.HeadingFont) + `<w:b/><w:color w:val="` + t.Dark + `"/><w:sz w:val="56"/><w:szCs w:val="56"/></w:rPr></w:style>` +
 		`<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="360"/><w:pBdr><w:bottom w:val="single" w:sz="8" w:space="8" w:color="` + t.Accent + `"/></w:pBdr></w:pPr><w:rPr><w:color w:val="` + t.Muted + `"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>` +
 		h("Heading1", "heading 1", 0, szH1, t.Primary, true, false, 400, 140) +
 		h("Heading2", "heading 2", 1, szH2, t.Primary, true, false, 300, 100) +

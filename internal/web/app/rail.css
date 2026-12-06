@@ -62,6 +62,11 @@ body.desktop.mac #appRail { padding-top: 38px; }
 @media (min-width: 761px) {
   /* El canvi Codi | Vents ja és a la barra. */
   #productSwitch { display: none !important; }
+  /* La barra lateral tancada llisca cap a l'esquerra per sota de la barra
+     d'icones: la barra ha de quedar per sobre (#side porta z-index 20), i un
+     cop amagada no s'hi ha de poder arribar amb el tabulador. */
+  #appRail { z-index: 30; }
+  #side.closed { visibility: hidden; transition: margin .16s ease, width .16s ease, visibility 0s linear .16s; }
   /* La marca ja és dalt de la barra d'icones: a la barra lateral només el nom. */
   #side .brand a.rail-brand img { display: none; }
 }

@@ -33,7 +33,7 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "format: a " + d.Kind + " exports only as " + format})
 		return
 	}
-	// Sense tema, NewDocx i NewPptx fan servir el per defecte, que és la marca activa.
+	// El tema el tria la persona a Gregal Docs (?theme=); sense, docsTheme.
 	// Les imatges només surten de la carpeta del document.
 	images := func(src string) (string, error) { return st.ImagePath(d.ID, src) }
 	var pkg *ooxml.Package
@@ -49,7 +49,7 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 		for _, b := range d.Blocks {
 			spec.Slides = append(spec.Slides, *b.Slide)
 		}
-		p := ooxml.NewPptx(ooxml.Theme{}, d.Title)
+		p := ooxml.NewPptx(docsTheme(r.URL.Query().Get("theme")), d.Title)
 		p.ResolveImage = images
 		warns, err := p.BuildSlides(spec)
 		if err != nil {
@@ -63,9 +63,9 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 		pkg = p.Pkg
 		ctype = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 	default:
-		x := ooxml.NewDocx(ooxml.DocxOptions{Title: d.Title, PageNumbers: true})
+		x := ooxml.NewDocx(ooxml.DocxOptions{Title: d.Title, PageNumbers: true, Theme: docsTheme(r.URL.Query().Get("theme"))})
 		x.ResolveImage = images
-		x.AppendMarkdown(d.Markdown())
+		x.AppendMarkdown(withoutTitleHeading(d.Markdown(), d.Title))
 		pkg = x.Pkg
 	}
 	if pkg != nil {
@@ -210,16 +210,50 @@ func (s *Server) handleDoc(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleDocTheme dona les propietats CSS de la pàgina d'un document de
-// text, tretes del tema amb què s'exporta a Word (el branding actiu), perquè
-// la pàgina del web i el docx s'assemblin.
+// text, tretes del tema amb què s'exporta a Word (docsTheme), perquè la
+// pàgina del web i el docx s'assemblin, i els temes que es poden triar.
 //
-//	GET /api/docs/theme
+//	GET /api/docs/theme?theme=<nom>
 func (s *Server) handleDocTheme(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "GET required", http.StatusMethodNotAllowed)
 		return
 	}
-	writeJSON(w, map[string]any{"vars": ooxml.PageCSS(ooxml.GetTheme(""))})
+	t := docsTheme(r.URL.Query().Get("theme"))
+	var list []map[string]string
+	for _, n := range ooxml.ThemeNames() {
+		x := ooxml.GetTheme(n)
+		list = append(list, map[string]string{"name": n, "heading_font": x.HeadingFont, "body_font": x.BodyFont,
+			"dark": "#" + x.Dark, "primary": "#" + x.Primary, "accent": "#" + x.Accent, "accent2": "#" + x.Accent2, "light": "#" + x.Light,
+			"text": "#" + x.Text, "muted": "#" + x.Muted, "rules": map[bool]string{true: "1"}[x.Rules]})
+	}
+	writeJSON(w, map[string]any{"vars": ooxml.PageCSS(t), "name": t.Name, "default": docsTheme("").Name, "themes": list})
+}
+
+// withoutTitleHeading treu el «# Títol» del principi de md si és el títol
+// del document: el docx ja el posa a dalt, amb l'estil Title.
+func withoutTitleHeading(md, title string) string {
+	first, rest, _ := strings.Cut(strings.TrimLeft(md, "\n"), "\n")
+	if h, ok := strings.CutPrefix(first, "# "); ok && strings.EqualFold(strings.TrimSpace(h), strings.TrimSpace(title)) {
+		return strings.TrimLeft(rest, "\n")
+	}
+	return md
+}
+
+// docsTheme és el tema d'un document de Gregal Docs: el que s'hagi triat
+// (un nom de ooxml.ThemeNames) o, sense, la marca activa si n'hi ha una i,
+// si no, «gregal». Un nom desconegut és com no triar-ne cap.
+func docsTheme(name string) ooxml.Theme {
+	name = strings.ToLower(strings.TrimSpace(name))
+	for _, n := range ooxml.ThemeNames() {
+		if n == name {
+			return ooxml.GetTheme(n)
+		}
+	}
+	if ooxml.DefaultThemeName() != "default" {
+		return ooxml.GetTheme("")
+	}
+	return ooxml.GetTheme("gregal")
 }
 
 // handleDocStream envia un event `block` per cada canvi del document des
