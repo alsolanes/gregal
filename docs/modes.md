@@ -43,8 +43,15 @@ or updating a site that is already public, goes ahead alone. What
 the policy denies stays denied. The winds keep their own limits on top: in a
 rotllana only the first speaker can change things (the others, a review
 request and a peer reviewer are read-only; the first speaker can still apply
-the fix a peer review asks for), shared chats can only search the web, and a study
-writes only in its own practice folder.
+the fix a peer review asks for; a read-only turn can still run commands that
+only read, such as `ls`, `grep` or `git status`), shared chats can only search
+the web, and a study writes only in its own practice folder. In Full autonomy
+the winds do not ask for ordinary work either: writing in a folder you named,
+or running the project's commands, goes ahead on its own (also in a task
+Gregal hands them, which cannot ask). The winds' hard gates still ask: deleting
+outside the project, installing, downloading programs, system services,
+publishing, sending a file from outside or opening a tunnel, and your "Ask me"
+rules.
 
 The mode is Codi's alone. A wind turn always runs in Act, whatever mode Codi
 is in: Ask or Plan in Codi do not make the winds read-only, and crews start and

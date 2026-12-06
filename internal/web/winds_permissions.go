@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"gregal/internal/agent"
@@ -148,7 +149,7 @@ func windSpecs() []llm.ToolSpec {
 // windNotRun és el que rep el model quan una acció necessita una aprovació
 // que el xat del vent no pot demanar. Ha de seguir treballant per una altra
 // via, no aturar-se ni demanar a la persona que vagi al xat principal.
-const windNotRun = "NOT RUN: this needs the user's explicit approval and wind chat cannot ask for it. Do not retry it and do not stop: find another way inside the project folder (servers: the app tool; stopping something you started: bash_kill or app stop; downloads: web_fetch or a CDN link; files: only inside the project)."
+const windNotRun = "NOT RUN: this needs the user's explicit approval and nobody can approve it in this turn (it runs in the background or was handed over by another agent). Do not retry it and do not stop: find another way inside the project folder (servers: the app tool; stopping something you started: bash_kill or app stop; downloads: web_fetch or a CDN link; files: only inside the project)."
 
 // windSkippedNote és la línia que va al final de la resposta quan alguna
 // acció no s'ha fet, en la llengua de la persona. Les comprovacions que el vent
@@ -188,4 +189,92 @@ func windSkippedNote(en bool, reasons []string) string {
 		note += ": " + strings.Join(uniq, "; ")
 	}
 	return note + ".)"
+}
+
+// windAccessFull: el permís d'Actua és «Autonomia total». Els vents sempre
+// actuen, així que compta el permís d'Actua encara que Codi ara sigui a
+// Pregunta o Planifica.
+func (s *Server) windAccessFull() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return agent.AccessOf(s.currentActMode(), s.cfg.Permissions.AskEdits()) == agent.AccessFull
+}
+
+// windFullAccess: amb l'accés complet de Codi (permissiveNow), un vent no
+// pregunta per la feina normal. Abans els vents l'ignoraven: escriure a la
+// carpeta que la persona havia anomenat preguntava cada vegada, i una tasca
+// passada per Gregal (que no pot preguntar) no es feia. Continuen demanant
+// el sí: esborrar fora, instal·lar, baixar programes, serveis del sistema,
+// publicar o enviar un fitxer (windRuleHardGate), una regla «Pregunta'm» de
+// la persona i el navegador, que té el seu propi permís per lloc.
+func windFullAccess(full bool, ruleKind, name, argsJSON, workspace string) bool {
+	if !full || ruleKind == "ask" || name == "browser" || name == "tunnel" {
+		return false
+	}
+	return !windRuleHardGate(name, argsJSON, workspace)
+}
+
+// windReadOnlyShell: un torn de només lectura («revisa…») pot executar les
+// ordres que només llegeixen (ls, cat, grep, git status…). Abans hi
+// estava prohibida tota la shell, i el vent no podia ni mirar quins fitxers
+// hi havia per revisar-los. La llista segura general no serveix: hi ha
+// ordres com `go test` que poden escriure.
+func windReadOnlyShell(pol *agent.Policy, argsJSON string, tr func(ca, en string) string) (string, string) {
+	var a struct {
+		Command string `json:"command"`
+	}
+	_ = json.Unmarshal([]byte(argsJSON), &a)
+	if pol != nil && nomesLlegeix(a.Command) {
+		if d, _ := pol.Decide(agent.ModeInspect, "bash", argsJSON); d == "allow" {
+			return "allow", tr("ordre de lectura", "read-only command")
+		}
+	}
+	return "deny", tr("torn de només lectura: només s'executen ordres que llegeixen (ls, cat, grep, git status…)",
+		"read-only turn: only commands that read run here (ls, cat, grep, git status…)")
+}
+
+var programesDeLectura = map[string]bool{
+	"ls": true, "dir": true, "cat": true, "type": true, "head": true, "tail": true, "grep": true,
+	"rg": true, "wc": true, "file": true, "stat": true, "tree": true, "pwd": true, "du": true,
+	"df": true, "sort": true, "uniq": true, "cut": true, "find": true, "realpath": true,
+}
+
+var gitDeLectura = map[string]bool{
+	"status": true, "log": true, "diff": true, "show": true, "branch": true, "ls-files": true,
+	"blame": true, "rev-parse": true, "remote": true, "tag": true,
+}
+
+// nomesLlegeix: cada etapa de l'ordre és un programa que només llegeix.
+func nomesLlegeix(cmd string) bool {
+	if strings.TrimSpace(cmd) == "" || strings.ContainsAny(cmd, "<>`$") {
+		return false
+	}
+	etapes := strings.FieldsFunc(cmd, func(r rune) bool { return r == '|' || r == ';' || r == '&' || r == '\n' })
+	for _, e := range etapes {
+		if !etapaNomesLlegeix(e) {
+			return false
+		}
+	}
+	return true
+}
+
+// etapaNomesLlegeix: una etapa buida, o un programa que només llegeix.
+func etapaNomesLlegeix(e string) bool {
+	f := strings.Fields(e)
+	if len(f) == 0 {
+		return true
+	}
+	switch prog := strings.ToLower(f[0]); prog {
+	case "git":
+		return len(f) > 1 && gitDeLectura[f[1]]
+	case "find":
+		for _, op := range []string{"-exec", "-delete", "-ok", "-fprint"} {
+			if strings.Contains(e, op) {
+				return false
+			}
+		}
+		return true
+	default:
+		return programesDeLectura[prog]
+	}
 }
