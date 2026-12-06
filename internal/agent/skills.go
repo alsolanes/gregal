@@ -3,8 +3,11 @@ package agent
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"time"
 
 	"gregal/internal/config"
 	"gregal/internal/knowledge"
@@ -135,4 +138,83 @@ func ContextProjecteExtra(cwd, session string, extraDirs ...string) string {
 		parts = append(parts, idx)
 	}
 	return strings.Join(parts, "\n\n")
+}
+
+var nomSkillDesable = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`)
+
+// DesaSkill és l'acció save de l'eina `skill`: el que fa Hermes quan aprèn
+// una manera de fer. Escriu <nom>.md (o el SKILL.md d'una skill en carpeta
+// que ja hi era) a la primera carpeta extra del
+// context (la de l'usuari en un servidor amb usuaris, la del vent per a un
+// vent) o, sense, a les skills de la persona. Marca la skill amb
+// `created_by: agent` i només en torna a escriure una que també ho porti:
+// les de la persona no es toquen, ni les integrades es tapen.
+func DesaSkill(extra []string, nom, desc, cos string) (string, error) {
+	nom = skills.Normalitza(nom)
+	desc = strings.Join(strings.Fields(desc), " ")
+	cos = strings.TrimSpace(cos)
+	if err := validaSkill(nom, desc, cos); err != nil {
+		return "", err
+	}
+	path, err := destiSkill(extra, nom)
+	if err != nil {
+		return "", err
+	}
+	text := "---\nname: " + nom + "\ndescription: " + desc + "\ncreated_by: agent\nupdated: " + time.Now().Format("2006-01-02") + "\n---\n\n" + cos + "\n"
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(text), 0o644); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	return "Saved the skill " + nom + " (" + path + "). It is in the index from the next message.", nil
+}
+
+func validaSkill(nom, desc, cos string) error {
+	switch {
+	case !nomSkillDesable.MatchString(nom):
+		return fmt.Errorf("name: lowercase letters, digits and hyphens, 3 to 64 characters")
+	case desc == "" || len(desc) > 300:
+		return fmt.Errorf("description: one line, up to 300 characters, saying when to use the skill")
+	case cos == "" || len(cos) > 20000:
+		return fmt.Errorf("body: the steps, traps and checks, up to 20000 characters")
+	}
+	for _, s := range skills.Integrades() {
+		if s.Nom == nom {
+			return fmt.Errorf("%q is a built-in skill: save yours under another name", nom)
+		}
+	}
+	return nil
+}
+
+// destiSkill és el fitxer on va la skill: la que l'agent ja havia desat
+// amb aquest nom o un <nom>.md nou, pla com els coneixements dels vents i
+// les skills d'usuari (les pantalles que les llisten el veuen igual).
+func destiSkill(extra []string, nom string) (string, error) {
+	dir := ""
+	if len(extra) > 0 {
+		dir = extra[0]
+	} else if ds := DirsSkills(""); len(ds) > 0 {
+		dir = ds[0]
+	}
+	if dir == "" {
+		return "", fmt.Errorf("no folder for skills")
+	}
+	path := filepath.Join(dir, nom+".md")
+	for _, s := range skills.DeDir(dir) {
+		if s.Nom != nom {
+			continue
+		}
+		raw, _ := os.ReadFile(s.Font)
+		if !strings.Contains(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\ncreated_by: agent\n") {
+			return "", fmt.Errorf("the person wrote the skill %q: save yours under another name, or tell them what to change", nom)
+		}
+		path = s.Font
+	}
+	return path, nil
 }
