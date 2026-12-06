@@ -38,6 +38,24 @@ Both header keys are required (`nom:` and `descripcio:` are also
 accepted). A file without a header is ignored, so that random READMEs do
 not end up in the prompt index.
 
+## Skills in a folder
+
+A skill can also be a folder with a `SKILL.md` and its own files, the
+format Hermes Agent, Claude Code and Agent Skills use:
+
+```
+skills/
+  research/benchmarks/
+    SKILL.md
+    references/checklist.md
+```
+
+`SKILL.md` has the same header (`name` may be left out: the folder name
+is used). Folders can sit one level down, in a category folder. When you
+open such a skill, its body ends with the list of its files; open one with
+the `skill` tool and `file` set to its path (`references/checklist.md`).
+The winds see the person's skills too, not only their own knowledge.
+
 The description decides whether the skill gets opened: it must say when
 the skill is useful, not what it contains. "how to deploy to production
 and who must approve it" is useful; "deployment notes" is not.
