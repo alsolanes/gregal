@@ -45,6 +45,7 @@ func (s *Server) handleGabinetStart(w http.ResponseWriter, r *http.Request) {
 		Name      string `json:"name"`
 		Workspace string `json:"workspace"`
 		Rotllana  string `json:"rotllana"`
+		Shared    string `json:"shared"`
 		Chief     *bool  `json:"chief"`
 	}
 	if !decodeSmall(w, r, &req) {
@@ -53,6 +54,10 @@ func (s *Server) handleGabinetStart(w http.ResponseWriter, r *http.Request) {
 	msg := strings.TrimSpace(req.Message)
 	if id := strings.TrimSpace(req.Rotllana); req.Chief != nil && id != "" && msg == "" {
 		s.handleGabinetChief(w, id, *req.Chief) // winds_gabinet_chief.go
+		return
+	}
+	if id := strings.TrimSpace(req.Shared); req.Chief != nil && id != "" {
+		s.handleSharedChief(w, id, *req.Chief) // winds_shared_gabinet.go
 		return
 	}
 	name := strings.TrimSpace(req.Name)
