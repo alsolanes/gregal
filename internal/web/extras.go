@@ -87,6 +87,7 @@ func (h *Hub) extraRoutes(handle func(string, http.HandlerFunc)) {
 	handle("/api/voice/speech", h.global((*Server).handleVoiceSpeech))
 	handle("/api/winds/crew/start", h.route((*Server).handleCrewStart))
 	handle("/api/winds/crew/status", h.route((*Server).handleCrewStatus))
+	handle("/api/winds/gabinet", h.route((*Server).handleGabinet))
 	handle("/api/v2/calls", h.route((*Server).handleCalls))
 	handle("/api/v2/calls/answer", h.route((*Server).handleCallAnswer))
 	handle("/api/v2/calls/scan", h.route((*Server).handleCallScan))
