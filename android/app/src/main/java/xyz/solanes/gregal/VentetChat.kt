@@ -47,7 +47,6 @@ internal fun VentetConversation(vm: GregalViewModel, lang: String, winds: List<W
     val accent = Color(st.argb)
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     var profile by remember { mutableStateOf(false) }
-    var work by remember { mutableStateOf(false) }
     var computer by remember { mutableStateOf(false) }
     val tasks by vm.windTasks.collectAsState()
     val running = tasks.orEmpty().count { it.running }
@@ -81,14 +80,13 @@ internal fun VentetConversation(vm: GregalViewModel, lang: String, winds: List<W
             VentsComposer(lang, field, { field = it }, tr(lang, "app.cap.hint", st.name),
                 canSend = field.text.isNotBlank() && !ui.busy,
                 busy = ui.busy || ui.going, accent = accent,
-                workCount = running, onWork = { work = true }) {
+                workCount = running, onWork = { vm.go(Screen.Feina) }) {
                 follow.send(); vm.askCap(field.text); field = TextFieldValue("")
             }
         }
     }
     if (profile) VentetProfile(vm, lang) { profile = false }
     if (computer) OrdinadorSheet(vm.conn.collectAsState().value, lang, accent) { computer = false }
-    if (work) FeinesDialog(vm, lang, onOpenThread = { vm.openVentsChat("rot:$it") }) { work = false }
 }
 
 /**

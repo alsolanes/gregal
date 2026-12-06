@@ -746,7 +746,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     )
                 }
                 // Una conversa de Codi és un xat més: la barra hi marca Xats.
-                if (!typing) GregalBottomBar(lang, NavDest.Chats, onSelect = { dest -> vm.openTab(dest) }, windsName = VentNom.plural.replaceFirstChar { it.uppercase() })
+                if (!typing) GregalBottomBar(lang, NavDest.Chats, onSelect = { dest -> vm.openTab(dest) },
+                    work = feinaBadge(vm.windAsks.collectAsState().value.size, vm.windTasks.collectAsState().value), windsName = VentNom.plural.replaceFirstChar { it.uppercase() })
             }
         },
     ) { pad ->
