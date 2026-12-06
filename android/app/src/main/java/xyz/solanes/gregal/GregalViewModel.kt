@@ -7196,6 +7196,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         "office" -> Screen.Office
         "jobs" -> Screen.Jobs
         "vents", "company" -> Screen.Company
+        "feina" -> Screen.Feina
         else -> null
     }
 
