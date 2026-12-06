@@ -45,7 +45,7 @@ func TestGabinetStatePersistsAndRestartIsInterrupted(t *testing.T) {
 	if _, err := os.Stat(gabinetPath(s, "fil-1")); err != nil {
 		t.Fatal(err)
 	}
-	gabinetStates.Delete(gabinetKey(s, "fil-1")) // com un reinici
+	gabinetStates.Delete(gabinetPath(s, "fil-1")) // com un reinici
 	st, ok := gabinetLoad(s, "fil-1")
 	if w := st.worker("gab-1"); !ok || st.Run != "interrupted" || w == nil || w.State != "idle" || w.Step != "" || st.worker("gab-9") != nil {
 		t.Fatalf("després del reinici: %v %+v", ok, st)

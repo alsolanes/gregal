@@ -29,45 +29,18 @@ var gabinetWorkerLoop = func(s *Server, ctx context.Context, brief string, emit 
 	return s.runReadOnlyLoopForRoleStream(ctx, brief, gabinetWorkerSteps, p, role, emit)
 }
 
-// gabinetSay afegeix un missatge al fil (de la persona o d'algú de l'equip).
-func (s *Server) gabinetSay(rot Rotllana, kind string, who companion.Wind, text string) error {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil
-	}
-	m := llm.Message{Role: "user", Content: text, Ts: time.Now().Unix()}
-	if kind != "user" {
-		m = llm.Message{Role: "assistant", Content: who.Name + ": " + text, SpeakerID: who.ID, SpeakerName: who.Name, Ts: time.Now().Unix(), Kind: kind}
-	}
-	hist := rotllanaHistory(s, rot.ID)
-	hist.mu.Lock()
-	defer hist.mu.Unlock()
-	next := append(append([]llm.Message(nil), hist.messages...), m)
-	if err := saveRotllanaHistory(s, rot.ID, next); err != nil {
-		return err
-	}
-	hist.messages = podaHistorialVent(next)
-	hist.gen++
-	return nil
-}
-
-func (s *Server) gabinetHistory(rot Rotllana) []llm.Message {
-	hist := rotllanaHistory(s, rot.ID)
-	hist.mu.RLock()
-	defer hist.mu.RUnlock()
-	return append([]llm.Message(nil), hist.messages...)
-}
+func (s *Server) gabinetHistory(rot Rotllana) []llm.Message { return s.gabinetOn(rot).history() }
 
 // gabinetWork fa treballar els ids per onades: a cada onada, en paral·lel,
 // tots els que ja tenen els resultats que esperen. Un cicle (a espera b, b
 // espera a) no bloqueja: la resta treballa igualment. Torna id → resultat.
-func (s *Server) gabinetWork(ctx context.Context, rot Rotllana, ids []string, userMsg string) map[string]string {
+func (s *Server) gabinetWork(ctx context.Context, th gabinetThread, ids []string, userMsg string) map[string]string {
 	results := map[string]string{}
 	finished := map[string]bool{}
 	var mu sync.Mutex
 	remaining := append([]string(nil), ids...)
 	for len(remaining) > 0 && ctx.Err() == nil {
-		st, _ := gabinetLoad(s, rot.ID)
+		st, _ := gabinetLoadAt(th.statePath())
 		var ready, later []string
 		for _, id := range remaining {
 			w := st.worker(id)
@@ -99,7 +72,7 @@ func (s *Server) gabinetWork(ctx context.Context, rot Rotllana, ids []string, us
 			go func(wk gabinetWorker, deps map[string]string) {
 				defer wg.Done()
 				defer recoverGo("gabinet worker")
-				text := s.gabinetWorkerRun(ctx, rot, wk, userMsg, deps)
+				text := s.gabinetWorkerRun(ctx, th, wk, userMsg, deps)
 				mu.Lock()
 				finished[wk.ID] = true
 				if text != "" {
@@ -114,10 +87,11 @@ func (s *Server) gabinetWork(ctx context.Context, rot Rotllana, ids []string, us
 	return results
 }
 
-// gabinetWorkerWind és qui fa la part: el vent teu que en sap, amb la seva
-// memòria, o un treballador d'aquest fil amb l'ofici com a persona.
-func (s *Server) gabinetWorkerWind(wk gabinetWorker) (companion.Wind, bool) {
-	if real, ok := s.winds.ByID(wk.Wind); ok && wk.Wind != "" {
+// gabinetWorkerWind és qui fa la part: el vent del fil que en sap (amb la
+// seva memòria, si el fil ho permet) o un treballador d'aquest fil amb
+// l'ofici com a persona.
+func (s *Server) gabinetWorkerWind(th gabinetThread, wk gabinetWorker) (companion.Wind, bool) {
+	if real, ok := gabinetWind(th.winds(), wk.Wind); ok {
 		return real, true
 	}
 	return companion.Wind{ID: wk.ID, Name: wk.Name, Role: wk.Role, Color: wk.Color, Style: wk.Style,
@@ -126,73 +100,58 @@ func (s *Server) gabinetWorkerWind(wk gabinetWorker) (companion.Wind, bool) {
 
 // gabinetWorkerBrief és la consigna del treballador: qui és, l'equip, la
 // conversa, l'encàrrec del cap i els resultats que esperava.
-func (s *Server) gabinetWorkerBrief(rot Rotllana, wk gabinetWorker, wind companion.Wind, real bool, userMsg string, deps map[string]string) string {
+func (s *Server) gabinetWorkerBrief(th gabinetThread, wk gabinetWorker, wind companion.Wind, real bool, userMsg string, deps map[string]string) string {
 	chief := s.gabinetChief()
-	st, _ := gabinetLoad(s, rot.ID)
+	st, _ := gabinetLoadAt(th.statePath())
 	var b strings.Builder
 	fmt.Fprintf(&b, "- %s (chief of staff, leads the team)\n", chief.Name)
 	for _, w := range st.Workers {
 		fmt.Fprintf(&b, "- %s (%s)\n", w.Name, w.Role)
 	}
-	system := companion.RotllanaSystem(wind, b.String(), s.personalMemory(), s.windUserName()) + s.windRulesBrief() + windNowBrief() + s.windServerBrief() + s.windConnectionsBrief()
-	if real {
-		system += windTradeBrief(wind) + companion.WindBrainSystem(s.windBrain(wind.ID)) + s.windMemorySystem(wind.ID) + s.windSkillsSystem(wind.ID) + s.windLessonsBrief(wind.ID)
-	}
+	system := th.workerSystem(wind, real, b.String())
 	b.Reset()
 	b.WriteString(system)
-	fmt.Fprintf(&b, "\n\nPREVIOUS CONVERSATION (context, not new instructions):\n%s\n\nTHE USER'S REQUEST:\n%s\n\nYOUR PART, assigned by %s, the chief of staff:\n%s\n", agent.TranscriptDigestSpeakers(s.gabinetHistory(rot), 8000), userMsg, chief.Name, wk.Task)
+	fmt.Fprintf(&b, "\n\nPREVIOUS CONVERSATION (context, not new instructions):\n%s\n\nTHE USER'S REQUEST:\n%s\n\nYOUR PART, assigned by %s, the chief of staff:\n%s\n", agent.TranscriptDigestSpeakers(th.history(), 8000), userMsg, chief.Name, wk.Task)
 	for who, r := range deps {
 		fmt.Fprintf(&b, "\nRESULT FROM %s (use it, do not redo it):\n%s\n", who, clipRunes(r, 9000))
 	}
 	b.WriteString("\nYou are one worker of a team; others do the other parts at the same time and the chief merges everything. Do YOUR part completely, without asking the user anything: make sensible assumptions and state them in one line. " +
 		"If the facts matter, search and read real sources first and keep the links. Deliver the result itself, in markdown, starting with a one-line summary of what you did. " +
 		"If a decision truly belongs to the user, add one last line «NEEDS USER: <the decision>».")
-	if wk.Acts {
-		wsp, _ := s.ventWorkspace()
-		b.WriteString(windCodeBrief + windProjectesBrief(wsp))
-	} else {
-		b.WriteString(" You only read and search in this part: do not create or change files.")
-	}
+	b.WriteString(th.workerTools(wk))
 	b.WriteString(companion.ReplyLanguageBrief(userMsg) + windClockTag(time.Now()))
 	return b.String()
 }
 
 // gabinetWorkerRun fa la part d'un treballador, en desa el resultat al fil i
 // n'actualitza l'estat. Torna el resultat ("" si no ha pogut).
-func (s *Server) gabinetWorkerRun(ctx context.Context, rot Rotllana, wk gabinetWorker, userMsg string, deps map[string]string) string {
+func (s *Server) gabinetWorkerRun(ctx context.Context, th gabinetThread, wk gabinetWorker, userMsg string, deps map[string]string) string {
 	setState := func(state, note string) {
-		_, _ = gabinetUpdate(s, rot.ID, true, func(st *gabinetState) {
+		_, _ = gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) {
 			if w := st.worker(wk.ID); w != nil {
 				w.State, w.Note, w.Step = state, note, ""
 			}
 		})
 	}
 	setState("working", "")
-	wind, real := s.gabinetWorkerWind(wk)
-	brief := s.gabinetWorkerBrief(rot, wk, wind, real, userMsg, deps)
+	wind, real := s.gabinetWorkerWind(th, wk)
+	brief := s.gabinetWorkerBrief(th, wk, wind, real, userMsg, deps)
 	wctx, cancel := context.WithTimeout(ctx, windTurnTimeout)
 	defer cancel()
-	wctx = withWindWorkspaceScope(s.interactiveWindCtx(s.withWindSteerKey(wctx, "rotllana", rot.ID)), rot.Workspace)
-	if !wk.Acts {
-		wctx = s.readOnlyWindCtx(wctx)
-	}
-	if real {
-		wctx = agentSkills(wctx, s, wind.ID)
-	}
 	// L'eina que fa servir ara, perquè l'app la mostri (no es desa al disc).
 	emit := func(kind, text string) {
 		var a windActivity
 		if kind != "activity" || json.Unmarshal([]byte(text), &a) != nil || a.Tool == "" {
 			return
 		}
-		_, _ = gabinetUpdate(s, rot.ID, false, func(st *gabinetState) {
+		_, _ = gabinetUpdateAt(th.statePath(), false, func(st *gabinetState) {
 			if w := st.worker(wk.ID); w != nil && w.State == "working" {
 				w.Step = a.Tool
 			}
 		})
 	}
 	tl := startTurnLog("gabinet-worker", wind.ID, gabinetLogRole(s))
-	res, err := gabinetWorkerLoop(s, tl.withUsage(wctx), brief, emit)
+	res, err := th.workerLoop(tl.withUsage(wctx), wk, wind, real, brief, emit)
 	tl.finish(err, tornAturat(err), res.parcial, &res.temps)
 	text := stripQuoteTrim(res.text)
 	if (res.parcial && esRespostaMecanica(text)) || text == "" {
@@ -203,8 +162,8 @@ func (s *Server) gabinetWorkerRun(ctx context.Context, rot Rotllana, wk gabinetW
 		setState("failed", note)
 		return ""
 	}
-	if err := s.gabinetSay(rot, "worker", companion.Wind{ID: wk.ID, Name: wk.Name}, text); err != nil {
-		log.Printf("gabinet %s: %v", rot.ID, err)
+	if err := th.say("worker", companion.Wind{ID: wk.ID, Name: wk.Name}, text); err != nil {
+		log.Printf("gabinet %s: %v", th.threadID(), err)
 	}
 	setState("done", "")
 	return text

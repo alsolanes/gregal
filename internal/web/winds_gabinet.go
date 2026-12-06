@@ -68,7 +68,7 @@ func gabinetRunning(run string) bool {
 	return run == "planning" || run == "working" || run == "merging"
 }
 
-// gabinetStates: rotllana (per sessió) → estat viu. El disc és la veritat
+// gabinetStates: fitxer de l'estat → estat viu. El disc és la veritat
 // en arrencar; la memòria, mentre treballen.
 var (
 	gabinetStates sync.Map
@@ -81,18 +81,26 @@ func gabinetPath(s *Server, rotID string) string {
 	return filepath.Join(gabinetDir(s), filepath.Base(rotID)+".json")
 }
 
-func gabinetKey(s *Server, rotID string) string { return s.sessDir() + "\x00" + rotID }
-
 // gabinetLoad torna una còpia de l'estat del fil, o false si no és gabinet.
-// Un fil que constava treballant però no té cap feina viva (el servidor es
-// va reiniciar) surt com a interromput.
 func gabinetLoad(s *Server, rotID string) (gabinetState, bool) {
+	return gabinetLoadAt(gabinetPath(s, rotID))
+}
+
+// gabinetUpdate canvia l'estat del cap d'una rotllana (gabinetUpdateAt).
+func gabinetUpdate(s *Server, rotID string, persist bool, fn func(st *gabinetState)) (gabinetState, error) {
+	return gabinetUpdateAt(gabinetPath(s, rotID), persist, fn)
+}
+
+// gabinetLoadAt torna una còpia de l'estat desat a path (el fitxer és també
+// la clau en memòria). Un fil que constava treballant però no té cap feina
+// viva (el servidor es va reiniciar) surt com a interromput.
+func gabinetLoadAt(path string) (gabinetState, bool) {
 	gabinetMu.Lock()
 	defer gabinetMu.Unlock()
-	if v, ok := gabinetStates.Load(gabinetKey(s, rotID)); ok {
+	if v, ok := gabinetStates.Load(path); ok {
 		return cloneGabinet(v.(*gabinetState)), true
 	}
-	raw, err := os.ReadFile(gabinetPath(s, rotID))
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return gabinetState{}, false
 	}
@@ -108,21 +116,21 @@ func gabinetLoad(s *Server, rotID string) (gabinetState, bool) {
 			}
 		}
 	}
-	gabinetStates.Store(gabinetKey(s, rotID), &st)
+	gabinetStates.Store(path, &st)
 	return cloneGabinet(&st), true
 }
 
-// gabinetUpdate canvia l'estat sota el bloqueig i el desa. Els canvis de pas
-// (eina) són freqüents: només es desen al disc els canvis d'estat.
-func gabinetUpdate(s *Server, rotID string, persist bool, fn func(st *gabinetState)) (gabinetState, error) {
-	if _, ok := gabinetLoad(s, rotID); !ok {
+// gabinetUpdateAt canvia l'estat sota el bloqueig i el desa. Els canvis de
+// pas (eina) són freqüents: només es desen al disc els canvis d'estat.
+func gabinetUpdateAt(path string, persist bool, fn func(st *gabinetState)) (gabinetState, error) {
+	if _, ok := gabinetLoadAt(path); !ok {
 		gabinetMu.Lock()
-		gabinetStates.LoadOrStore(gabinetKey(s, rotID), &gabinetState{Run: "idle"})
+		gabinetStates.LoadOrStore(path, &gabinetState{Run: "idle"})
 		gabinetMu.Unlock()
 	}
 	gabinetMu.Lock()
 	defer gabinetMu.Unlock()
-	v, _ := gabinetStates.Load(gabinetKey(s, rotID))
+	v, _ := gabinetStates.Load(path)
 	st := v.(*gabinetState)
 	fn(st)
 	st.Updated = time.Now().Unix()
@@ -130,15 +138,26 @@ func gabinetUpdate(s *Server, rotID string, persist bool, fn func(st *gabinetSta
 	if !persist {
 		return out, nil
 	}
-	if err := os.MkdirAll(gabinetDir(s), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return out, err
 	}
 	b, _ := json.MarshalIndent(out, "", "  ")
-	tmp := gabinetPath(s, rotID) + ".tmp"
+	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return out, err
 	}
-	return out, os.Rename(tmp, gabinetPath(s, rotID))
+	return out, os.Rename(tmp, path)
+}
+
+// gabinetForget treu el cap d'un fil: l'estat surt de la memòria i del disc.
+func gabinetForget(path string) error {
+	gabinetMu.Lock()
+	defer gabinetMu.Unlock()
+	gabinetStates.Delete(path)
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 func cloneGabinet(st *gabinetState) gabinetState {
