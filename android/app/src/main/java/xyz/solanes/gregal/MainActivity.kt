@@ -378,6 +378,7 @@ class MainActivity : ComponentActivity() {
                         GregalBg {
                             // Visor a pantalla completa (Viewer.kt): fotos, webs i gràfics.
                             ViewerOverlay(lang)
+                            WideNavFrame(lang, onSelect = { vm.openTab(it) }, onSettings = { nav(Screen.Settings) }) {
                             ScreenSwitcher(screenState, backDepth.size) { s ->
                                 when (s) {
                                     Screen.Chat -> ChatScreen(vm) { scope.launch { drawer.open() } }
@@ -405,6 +406,7 @@ class MainActivity : ComponentActivity() {
                                     Screen.Retro -> RetroScreen(vm, { scope.launch { drawer.open() } }) { nav(Screen.Chat) }
                                     Screen.Pairing -> ChatScreen(vm) { scope.launch { drawer.open() } }
                                 }
+                            }
                             }
                         }
                     }
