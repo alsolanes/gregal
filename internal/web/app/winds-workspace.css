@@ -1926,3 +1926,10 @@ body.desktop:not(.mac) .vw-top { padding-right:148px; }
   body.desktop.shell-winds:not(.mac) #workbench:has(> .vw-computer-pane, > :is(#docsPanel, #agentBrowser, #livePreview):not([hidden])) .vw-top { padding-right:30px; }
   body.desktop.shell-winds:not(.mac) #workbench > :is(.vw-computer-pane, #docsPanel, #agentBrowser, #livePreview) > header { padding-right:148px; }
 }
+
+/* Un vent que treballa (aquí, en un altre fil seu o en un altre client): «Treballant…» en ocre on hi ha la seva
+   especialitat, i els mateixos punts que la conversa al final de la fila. Abans no es veia quin vent treballava,
+   i mentre un responia semblava que tots estaven ocupats. */
+html body .vw-nav-channel.is-working .vw-nav-role { color:var(--accent); font-weight:500; }
+html body .vw-nav .vw-nav-channel.is-working > .vw-news-dot { display:none; }
+@media(prefers-reduced-motion:no-preference) { .vw-nav-channel.is-working > .winds-face { transform-origin:50% 100%; animation:vw-face-breathe 1.8s ease-in-out infinite; } }

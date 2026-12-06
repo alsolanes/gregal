@@ -1259,3 +1259,60 @@ test('a conversation another client is running (the server says working) shows t
   assert.ok(working(rows[0]), 'the server’s working flag is shown');
   assert.ok(!working(rows[1]));
 });
+
+// Un torn per vent: mentre un vent respon, el xat d'un altre envia igual, i la barra diu exactament qui treballa.
+// Abans hi havia un sol «ocupat» per a tots els Vents: el botó d'enviar dels altres vents era el d'aturar.
+test('while one wind answers, another wind can still be sent to; the sidebar marks exactly the winds that work', async () => {
+  const finish = {};
+  const f = await boot({ api: r => r.url === '/api/winds/chat/stream' ? new Promise(res => { finish[r.body.wind] = () => res(stream([{ from: 'user', text: r.body.message }, { from: 'assistant', text: 'Fet' }])); }) : null });
+  const channel = name => byText(f.nav, '.vw-nav-channel', name);
+  const working = name => channel(name).classList.contains('is-working') && !!channel(name).querySelector('.vw-thread-working');
+  f.page.querySelector('textarea').value = 'Primera';
+  const first = f.page.querySelector('.vw-composer').requestSubmit();
+  await settle();
+  assert.ok(finish.gregal, 'Gregal got the first message');
+  assert.ok(working('Gregal') && !working('Xaloc'), 'only Gregal is marked as working');
+  assert.match(channel('Gregal').textContent, /Working…/, 'its row says so in words, where its role was');
+
+  await channel('Xaloc').click();
+  await settle();
+  const send = f.page.querySelector('.vw-send');
+  assert.notEqual(send.dataset.busy, 'true', 'Xaloc’s send button is not Gregal’s stop button');
+  f.page.querySelector('textarea').value = 'Segona';
+  const second = f.page.querySelector('.vw-composer').requestSubmit();
+  await settle();
+  assert.ok(finish.xaloc, 'Xaloc got its own message while Gregal was still answering');
+  assert.equal(f.requests.filter(r => r.url === '/api/winds/chat/stream').length, 2);
+  assert.ok(working('Gregal') && working('Xaloc'), 'both are marked while both work');
+
+  finish.gregal();
+  await first;
+  await settle();
+  assert.ok(!working('Gregal') && working('Xaloc'), 'Gregal’s mark goes when its turn ends; Xaloc’s stays');
+  assert.equal(f.page.querySelector('.vw-send').dataset.busy, 'true', 'Xaloc’s own turn still owns its composer');
+  finish.xaloc();
+  await second;
+  await settle();
+  assert.ok(!working('Xaloc'));
+  assert.match(css(), /\.vw-nav-channel\.is-working \.vw-nav-role \{[^}]*color:var\(--accent\)/, 'the words are in the ochre accent');
+});
+
+test('a turn is one per wind on its own and one per group, as on the server', () => {
+  const window = { document: { createElementNS() {}, createElement() {} } };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'winds-workspace.js'), 'utf8'), { window, setTimeout, clearTimeout, document: { documentElement: { lang: 'en' }, addEventListener() {} } });
+  const { turnKeyOf, turnFor, workingWinds } = window.gregalWindChat;
+  const a1 = { id: 'company-xaloc', wind: 'xaloc', legacyWind: true }, a2 = { id: 'company-xaloc-s2', wind: 'xaloc', legacyWind: true };
+  const g = { id: 'r1', members: ['xaloc', 'gregal'] }, b = { id: 'company-gregal', wind: 'gregal', legacyWind: true };
+  assert.equal(turnKeyOf(a1), 'wind:xaloc');
+  assert.equal(turnKeyOf(g), 'rotllana:r1');
+  const reg = new Map([[a1.id, { thread: a1.id, key: turnKeyOf(a1), pending: { wind: 'xaloc' }, turn: {} }]]);
+  assert.equal(turnFor(reg, a1).thread, a1.id, 'its own conversation is busy');
+  assert.equal(turnFor(reg, a2).thread, a1.id, 'another thread of the same wind waits: a new turn would stop this one');
+  assert.equal(turnFor(reg, b), null, 'another wind is free');
+  assert.equal(turnFor(reg, g), null, 'a group with that wind is free: it is its own turn');
+  // Un torn que només es mira (un fil represo, un vent convidat) es pinta, però no ocupa el compositor.
+  reg.set('r1', { thread: 'r1', key: '', pending: { wind: null }, turn: null });
+  assert.equal(turnFor(reg, g), null);
+  reg.set('company-gregal', { thread: 'company-gregal', key: 'wind:gregal', pending: { wind: null }, turn: {} });
+  assert.deepEqual([...workingWinds(reg)].sort(), ['gregal', 'xaloc']);
+});
