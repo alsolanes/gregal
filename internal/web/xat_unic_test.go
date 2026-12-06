@@ -1,8 +1,8 @@
 package web
 
-// Proves de caracterització dels xats amb més d'un participant als Vents:
-// què fan avui les rotllanes, els xats compartits, les colles de plantilla
-// (squads) i el cap de gabinet, abans d'ajuntar-los en un sol model de xat.
+// Proves dels xats amb més d'un participant als Vents: què fan les
+// rotllanes, els xats compartits, les colles de plantilla (squads) i el cap
+// de gabinet, perquè quedi clar que tots fan el mateix sobre un sol model.
 // Les colles (crew), Tempesta i els fluxos ja tenen les seves proves
 // (winds_crew_*_test.go, winds_tempesta_test.go, flows_api_test.go).
 
@@ -82,16 +82,40 @@ func TestUnicRotllanaRouting(t *testing.T) {
 
 // --- Xats compartits entre persones ---
 
-func TestUnicSharedWithoutWindsIsRejectedToday(t *testing.T) {
+// Sense vents, un xat compartit és un xat normal entre persones; el
+// propietari hi afegeix un vent quan vol i llavors respon.
+func TestUnicSharedWithoutWindsIsAPlainChat(t *testing.T) {
 	rig := sharedTestRig(t)
-	code, _ := sharedCall(t, rig.aleix, (*Server).handleSharedChats, "POST", "/", `{"name":"Només persones","winds":[],"people":["carla"]}`)
-	if code != http.StatusBadRequest {
-		t.Fatalf("avui un xat compartit sense vents no es pot crear: %d", code)
+	code, out := sharedCall(t, rig.aleix, (*Server).handleSharedChats, "POST", "/", `{"name":"Només persones","winds":[],"people":["carla"]}`)
+	if code != 200 {
+		t.Fatalf("un xat sense vents: %d %v", code, out)
+	}
+	id := out["chat"].(map[string]any)["id"].(string)
+	sharedCall(t, rig.carla, (*Server).handleSharedAnswer, "POST", "/", `{"id":"`+id+`","accept":true}`)
+	for _, m := range []struct {
+		s    *Server
+		text string
+	}{{rig.aleix, "Quin temps farà dissabte?"}, {rig.carla, "Ni idea, ho mirem?"}} {
+		if code, out := sharedCall(t, m.s, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"`+m.text+`"}`); code != 200 || out["silenci"] != true {
+			t.Fatalf("sense vents ningú més respon: %d %v", code, out)
+		}
+	}
+	if len(rig.briefs) != 0 {
+		t.Fatalf("cap vent no ha d'haver parlat: %d", len(rig.briefs))
+	}
+	body := `{"id":"` + id + `","name":"Només persones","winds":["` + rig.mestral.ID + `"],"people":["carla"]}`
+	if code, _ := sharedCall(t, rig.aleix, (*Server).handleSharedChats, "POST", "/", body); code != 200 {
+		t.Fatalf("afegir un vent: %d", code)
+	}
+	_, out = sharedCall(t, rig.carla, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Mestral, quin temps farà dissabte al Montseny?"}`)
+	if out["silenci"] == true || len(rig.briefs) != 1 {
+		t.Fatalf("el vent afegit respon quan el nomenen: %v", out)
 	}
 }
 
-// Les persones parlen entre elles: «@carla …» no fa parlar cap vent, i els
-// dos veuen el mateix fil amb l'autor de cada missatge.
+// Les persones parlen entre elles: «@carla …» o respondre una altra persona
+// no fa parlar cap vent, i els dos veuen el mateix fil amb l'autor de cada
+// missatge.
 func TestUnicSharedPeopleTalkToEachOther(t *testing.T) {
 	rig := sharedTestRig(t)
 	id := rig.create(t, "carla")
@@ -102,9 +126,12 @@ func TestUnicSharedPeopleTalkToEachOther(t *testing.T) {
 	if code != 200 || out["silenci"] != true || len(rig.briefs) != 0 {
 		t.Fatalf("un missatge per a una persona no fa parlar els vents: %d %v %d", code, out, len(rig.briefs))
 	}
+	if _, out := sharedCall(t, rig.carla, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Sí, a les nou"}`); out["silenci"] != true || len(rig.briefs) != 0 {
+		t.Fatalf("la Carla respon l'Aleix: els vents callen: %v", out)
+	}
 	_, out = sharedCall(t, rig.carla, (*Server).handleSharedChat, "GET", "/?id="+id, "")
 	hist := out["history"].([]any)
-	if len(hist) != 1 || hist[0].(map[string]any)["author"] != "aleix" || hist[0].(map[string]any)["mine"] != false {
+	if len(hist) != 2 || hist[0].(map[string]any)["author"] != "aleix" || hist[0].(map[string]any)["mine"] != false {
 		t.Fatalf("la Carla veu el missatge de l'Aleix: %v", hist)
 	}
 }
@@ -120,8 +147,17 @@ func TestUnicSharedSpeakers(t *testing.T) {
 	if got := unicIDs(sharedSpeakers(c, members, "i ara?", hist)); got != "marinada" {
 		t.Errorf("el que menys ha parlat: %s", got)
 	}
-	if got := sharedSpeakers(c, members, "@carla i tu?", nil); len(got) != 0 {
-		t.Errorf("per a una persona, cap vent: %v", got)
+	for _, msg := range []string{"@carla i tu?", "Carla, què et sembla?", "doncs sí, @Carla"} {
+		if got := sharedSpeakers(c, members, msg, nil); len(got) != 0 {
+			t.Errorf("%q és per a una persona: %v", msg, got)
+		}
+	}
+	answer := []sharedMsg{{Kind: "human", Author: "carla"}, {Kind: "human", Author: "aleix"}}
+	if got := sharedSpeakers(c, members, "d'acord", answer); len(got) != 0 {
+		t.Errorf("qui respon una altra persona no fa parlar els vents: %v", got)
+	}
+	if got := unicIDs(sharedSpeakers(c, members, "d'acord, Mestral?", answer)); got != "mestral" {
+		t.Errorf("nomenar un vent el fa parlar igualment: %s", got)
 	}
 }
 

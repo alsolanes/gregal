@@ -33,7 +33,7 @@ import (
 // només poden buscar al web.
 //
 //	GET  /api/winds/shared                 → {me, chats:[…], invites:[…]}
-//	POST /api/winds/shared                 → crea/actualitza {id?,name,winds:[id],people:[nom]} (propietari)
+//	POST /api/winds/shared                 → crea/actualitza {id?,name,winds:[id] (pot ser buit),people:[nom]} (propietari)
 //	GET  /api/winds/shared/people          → {people:[nom]} altres comptes del servidor
 //	POST /api/winds/shared/answer          → {id,accept:bool} respon una invitació
 //	POST /api/winds/shared/leave           → {id} surt (el propietari l'esborra)
@@ -344,14 +344,17 @@ func (s *Server) sharedSave(me, id, name string, windIDs, people []string) (Shar
 	seenW := map[string]bool{}
 	for _, wid := range windIDs {
 		wid = strings.TrimSpace(wid)
-		if _, ok := s.winds.ByID(wid); ok && !seenW[wid] {
+		if _, ok := s.winds.ByID(wid); !ok {
+			// Només els vents propis: un id d'un altre compte no s'ignora.
+			return SharedChat{}, errConst(s.tr("aquest vent no és teu: ", "not one of your winds: ") + wid)
+		}
+		if !seenW[wid] {
 			seenW[wid] = true
 			winds = append(winds, wid)
 		}
 	}
-	if len(winds) == 0 {
-		return SharedChat{}, errNoMembers
-	}
+	// Sense vents és un xat normal entre persones; el propietari n'hi pot
+	// afegir quan vulgui.
 	accounts := map[string]bool{}
 	if s.users != nil {
 		for _, n := range s.users.Noms() {
@@ -666,48 +669,61 @@ func (s *Server) handleSharedChat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"history": sharedHistoryJSON(hist, me, 0), "silenci": len(replies) == 0})
 }
 
-// sharedSpeakers tria qui respon: els vents nomenats (dos com a màxim); si el
-// missatge va només per a una persona («@carla …»), ningú; si no, un vent per
-// torn (el que menys ha parlat últimament), que pot fer parlar el grup.
+// sharedSpeakers tria qui respon, amb les regles d'una rotllana
+// (winds_router.go): els vents nomenats (dos com a màxim) i, si no, el que
+// menys ha parlat. Al xat compartit les persones també parlen entre elles: un
+// missatge per a una persona («@carla …», «Carla, …») o que respon una altra
+// persona no fa parlar cap vent, tret que se'n nomeni un. Sense vents és un
+// xat normal entre persones.
 func sharedSpeakers(c SharedChat, members []companion.Wind, msg string, hist []sharedMsg) []companion.Wind {
 	if len(members) == 0 {
 		return nil
 	}
-	low := strings.ToLower(msg)
-	var named []companion.Wind
-	for _, w := range members {
-		if sharedMentions(low, strings.ToLower(w.Name)) {
-			named = append(named, w)
-			if len(named) == 2 {
-				break
-			}
+	if named := windsNamedIn(members, msg); len(named) > 0 {
+		if len(named) > 2 {
+			named = named[:2]
 		}
-	}
-	if len(named) > 0 {
 		return named
 	}
-	for _, h := range sharedHumans(c) {
-		if strings.HasPrefix(low, "@"+strings.ToLower(h)) {
-			return nil
-		}
+	if sharedForPerson(c, msg) || sharedAnswersPerson(hist) {
+		return nil
 	}
-	tail := hist
-	if len(tail) > 6 {
-		tail = tail[len(tail)-6:]
-	}
-	counts := map[string]int{}
-	for _, m := range tail {
+	tail := make([]llm.Message, 0, len(hist))
+	for _, m := range hist {
 		if m.Kind == "wind" {
-			counts[m.Author]++
+			tail = append(tail, llm.Message{Role: "assistant", SpeakerID: m.Author})
+		} else {
+			tail = append(tail, llm.Message{Role: "user"})
 		}
 	}
-	best := members[0]
-	for _, w := range members[1:] {
-		if counts[w.ID] < counts[best.ID] {
-			best = w
+	return classicRotllanaSpeaker(members, tail)
+}
+
+// sharedForPerson: el missatge va per a una persona del xat, amb @nom a
+// qualsevol lloc o el seu nom per començar («Carla, …»).
+func sharedForPerson(c SharedChat, msg string) bool {
+	low := strings.ToLower(strings.TrimSpace(msg))
+	for _, h := range sharedHumans(c) {
+		h = strings.ToLower(strings.TrimSpace(h))
+		if h == "" {
+			continue
+		}
+		if sharedMentions(low, "@"+h) || strings.HasPrefix(low, h+",") || strings.HasPrefix(low, h+":") {
+			return true
 		}
 	}
-	return []companion.Wind{best}
+	return false
+}
+
+// sharedAnswersPerson: l'últim missatge (el que acaba d'arribar) respon el
+// d'una altra persona; les persones conversen i els vents callen.
+func sharedAnswersPerson(hist []sharedMsg) bool {
+	n := len(hist)
+	if n < 2 || hist[n-1].Kind != "human" {
+		return false
+	}
+	prev := hist[n-2]
+	return prev.Kind == "human" && prev.Author != hist[n-1].Author
 }
 
 // sharedMentions: el nom del vent com a paraula sencera (o amb @).

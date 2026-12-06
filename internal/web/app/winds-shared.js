@@ -76,24 +76,38 @@
     if (!state.chats.length) navEl.append(el('p', 'vw-nav-empty', t('Xats amb altres persones del servidor.', 'Chats with other people on this server.')));
   }
 
+  // Cada opció és una targeta: la persona amb la seva inicial, el vent amb la seva cara.
+  function checks(d, title, items, on = []) {
+    const box = el('fieldset', 'vw-shared-pick'); box.append(el('legend', '', title)); const out = [];
+    for (const [value, label, look] of items) { const l = el('label', 'vw-check vw-pick-card'), c = el('input'); c.type = 'checkbox'; c.value = value; c.checked = on.includes(value); out.push(c); l.append(c, look || el('span', 'vw-shared-person', label.slice(0, 1).toUpperCase()), el('span', '', label)); box.append(l); }
+    if (!items.length) box.append(el('p', 'vw-muted', t('No n’hi ha cap.', 'None available.')));
+    d.append(box); return out;
+  }
+  const windChecks = (d, winds, on) => checks(d, t('Vents que hi parlen (opcional)', 'Winds who talk in it (optional)'), winds.map(w => [w.id, w.name, root.gregalWinds?.face(w, false, 'idle', 26)]), on);
+  // El propietari canvia els vents d'un xat ja fet: n'hi afegeix o en treu.
+  async function windsEditor(chat, done) {
+    const d = dialog(t('Vents del xat', 'Chat winds'));
+    d.append(el('p', 'vw-muted', t('Els vents parlen quan els nomenes o quan algú escriu al grup sense adreçar-se a una persona.', 'Winds speak when you name them or when someone writes to the group without addressing a person.')));
+    const wc = windChecks(d, (await call('/api/winds')).winds || [], (chat.winds || []).map(w => w.id));
+    d.append(el('p', 'vw-error'));
+    d.append(btn(t('Desa', 'Save'), async () => {
+      const people = (chat.people || []).filter(p => p.status === 'invited' || p.status === 'accepted').map(p => p.name);
+      const saved = await call('/api/winds/shared', 'POST', { id: chat.id, name: chat.name, people, winds: wc.filter(c => c.checked).map(c => c.value) });
+      d.close(); await refresh(); done(saved.chat);
+    }, 'vw-primary'));
+  }
+
   async function creator() {
     const d = dialog(t('Nou xat compartit', 'New shared chat'));
-    d.append(el('p', 'vw-muted', t('Un xat de grup amb altres persones d’aquest servidor i els teus vents. Cadascú rep una invitació i hi entra quan l’accepta. Aquí els vents només saben el que es diu en aquest xat.', 'A group chat with other people on this server and your winds. Each person gets an invitation and joins when they accept. Here the winds only know what is said in this chat.')));
+    d.append(el('p', 'vw-muted', t('Un xat de grup amb altres persones d’aquest servidor. Cadascú rep una invitació i hi entra quan l’accepta. Els teus vents hi poden parlar (ara o quan vulguis) i només saben el que es diu en aquest xat; sense vents és un xat normal entre persones.', 'A group chat with other people on this server. Each person gets an invitation and joins when they accept. Your winds can talk in it (now or whenever you like) and only know what is said in this chat; without winds it is a plain chat between people.')));
     const wrap = el('label', 'vw-field', t('Nom del xat', 'Chat name')), name = el('input'); wrap.append(name); d.append(wrap);
-    const checks = (title, items) => {
-      const box = el('fieldset', 'vw-shared-pick'); box.append(el('legend', '', title)); const out = [];
-      // Cada opció és una targeta: la persona amb la seva inicial, el vent amb la seva cara.
-      for (const [value, label, look] of items) { const l = el('label', 'vw-check vw-pick-card'), c = el('input'); c.type = 'checkbox'; c.value = value; out.push(c); l.append(c, look || el('span', 'vw-shared-person', label.slice(0, 1).toUpperCase()), el('span', '', label)); box.append(l); }
-      if (!items.length) box.append(el('p', 'vw-muted', t('No n’hi ha cap.', 'None available.')));
-      d.append(box); return out;
-    };
     const [people, winds] = await Promise.all([call('/api/winds/shared/people').then(x => x.people || []), call('/api/winds').then(x => x.winds || [])]);
-    const pc = checks(t('Persones', 'People'), people.map(p => [p, p]));
-    const wc = checks(t('Vents que hi parlen', 'Winds who talk in it'), winds.map(w => [w.id, w.name, root.gregalWinds?.face(w, false, 'idle', 26)]));
+    const pc = checks(d, t('Persones', 'People'), people.map(p => [p, p]));
+    const wc = windChecks(d, winds, []);
     d.append(el('p', 'vw-error'));
     d.append(btn(t('Convida', 'Invite'), async () => {
       const body = { name: name.value.trim(), people: pc.filter(c => c.checked).map(c => c.value), winds: wc.filter(c => c.checked).map(c => c.value) };
-      if (!body.name || !body.people.length || !body.winds.length) throw new Error(t('Cal un nom, almenys una persona i un vent.', 'A name, at least one person and one wind are needed.'));
+      if (!body.name || !body.people.length) throw new Error(t('Cal un nom i almenys una persona.', 'A name and at least one person are needed.'));
       const saved = await call('/api/winds/shared', 'POST', body); d.close(); await refresh();
       state.ctx?.open(state.chats.find(c => c.id === saved.chat?.id) || saved.chat);
     }, 'vw-primary'));
@@ -105,7 +119,9 @@
     const chat = ctx.chat; state.open = chat; const epoch = ++viewEpoch; clearTimeout(timer);
     content.classList.add('vw-thread-view');
     const info = el('div', 'vw-shared-info');
-    info.append(el('span', 'vw-muted', humans(chat).join(', ') + ' · ' + (chat.winds || []).map(w => w.name).join(', ')));
+    const who = () => humans(chat).join(', ') + ' · ' + ((chat.winds || []).map(w => w.name).join(', ') || t('sense vents', 'no winds'));
+    const roster = el('span', 'vw-muted', who()); info.append(roster);
+    if (chat.mine) info.append(btn(t('Vents', 'Winds'), () => windsEditor(chat, c => { if (c) { Object.assign(chat, c); roster.textContent = who(); } }), 'vw-small'));
     info.append(btn(chat.mine ? t('Esborra el xat', 'Delete chat') : t('Surt del xat', 'Leave chat'), async () => {
       if (!confirm(chat.mine ? t('Esborrar-lo per a tothom, amb tota la conversa?', 'Delete it for everyone, with the whole conversation?') : t('Sortir del xat? No el veuràs fins que et tornin a convidar.', 'Leave the chat? You won’t see it until you’re invited again.'))) return;
       await call('/api/winds/shared/leave', 'POST', { id: chat.id }); state.open = null; await refresh(); ctx.back();
@@ -132,7 +148,7 @@
         if (root.gregalMD) body.innerHTML = root.gregalMD.render(text); else body.textContent = text;
         copy.append(el('strong', '', mine ? t('Tu', 'You') : (m.speaker_name || '')), body); row.append(copy); messages.append(row);
       }
-      if (state.busy) messages.append(el('p', 'vw-muted', t('Els vents hi pensen…', 'The winds are thinking…')));
+      if (state.busy && (chat.winds || []).length) messages.append(el('p', 'vw-muted', t('Els vents hi pensen…', 'The winds are thinking…')));
       if (atEnd || state.sending) messages.scrollTop = messages.scrollHeight;
     };
     const poll = async () => {

@@ -1,5 +1,5 @@
 // Xats compartits entre persones a la web (winds-shared.js): com es veu qui
-// parla (tu, una altra persona, un vent) i què demana el formulari de crear.
+// parla (tu, una altra persona, un vent), un xat sense vents i afegir-n'hi.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -87,24 +87,50 @@ test('escriure al grup envia el missatge i pinta la resposta', async () => {
   assert.match(content.text(), /Bon dia/);
 });
 
-test('avui crear un xat compartit demana almenys un vent', async () => {
-  const { S, calls, body } = load(url => (url === '/api/winds/shared' ? { me: 'aleix', chats: [], invites: [] }
+function catalog(extra = () => ({})) {
+  return (url, opts) => (url === '/api/winds/shared' && opts.method !== 'POST' ? { me: 'aleix', chats: [], invites: [] }
     : url === '/api/winds/shared/people' ? { people: ['carla'] }
-      : url === '/api/winds' ? { winds: [{ id: 'mestral', name: 'Mestral' }] } : {}));
+      : url === '/api/winds' ? { winds: [{ id: 'mestral', name: 'Mestral' }, { id: 'xaloc', name: 'Xaloc' }] }
+        : extra(url, opts));
+}
+
+test('es pot crear un xat compartit sense vents: és un xat entre persones', async () => {
+  const { S, calls, body } = load(catalog(url => (url === '/api/winds/shared' ? { chat: { id: 'nou' } } : {})));
   await S.refresh();
   const nav = new Node('nav');
   S.nav(nav, { open() {}, active: null });
-  const add = nav.all(n => n.attrs['aria-label'] === 'Nou xat compartit')[0];
-  add.onclick();
+  nav.all(n => n.attrs['aria-label'] === 'Nou xat compartit')[0].onclick();
   await tick();
   const dialog = body.children.find(n => n.tagName === 'dialog');
-  assert.ok(dialog, 's’obre el formulari');
+  assert.match(dialog.text(), /Vents que hi parlen \(opcional\)/);
   dialog.all(n => n.tagName === 'input' && !n.type)[0].value = 'Només persones';
-  const boxes = dialog.all(n => n.type === 'checkbox');
-  boxes.find(b => b.value === 'carla').checked = true;
-  const invite = dialog.all(n => n.tagName === 'button' && n.textContent === 'Convida')[0];
-  invite.onclick();
+  dialog.all(n => n.type === 'checkbox').find(b => b.value === 'carla').checked = true;
+  dialog.all(n => n.tagName === 'button' && n.textContent === 'Convida')[0].onclick();
   await tick();
-  assert.match(dialog.text(), /almenys una persona i un vent/);
-  assert.equal(calls.filter(c => c[1] === 'POST').length, 0);
+  assert.deepEqual(calls.find(c => c[1] === 'POST'), ['/api/winds/shared', 'POST', { name: 'Només persones', people: ['carla'], winds: [] }]);
+});
+
+test('el propietari hi afegeix vents quan vol, des del mateix xat', async () => {
+  const saved = { ...chat, winds: [{ id: 'mestral', name: 'Mestral' }, { id: 'xaloc', name: 'Xaloc' }] };
+  const { S, calls, body } = load(catalog((url, opts) => (opts.method === 'POST' ? { chat: saved } : { history: [] })));
+  const content = new Node('section');
+  S.view(content, { chat: { ...chat, winds: [] }, back() {} });
+  await tick();
+  assert.match(content.text(), /aleix, carla · sense vents/);
+  content.all(n => n.tagName === 'button' && n.textContent === 'Vents')[0].onclick();
+  await tick();
+  const dialog = body.children.find(n => n.tagName === 'dialog');
+  dialog.all(n => n.type === 'checkbox').forEach(b => { b.checked = true; });
+  dialog.all(n => n.tagName === 'button' && n.textContent === 'Desa')[0].onclick();
+  await tick();
+  assert.deepEqual(calls.find(c => c[1] === 'POST'), ['/api/winds/shared', 'POST', { id: 'xat-1', name: 'Excursió', people: ['carla', 'pere'], winds: ['mestral', 'xaloc'] }]);
+  assert.match(content.text(), /aleix, carla · Mestral, Xaloc/);
+});
+
+test('un convidat no pot canviar els vents', async () => {
+  const { S } = load(() => ({ history: [] }));
+  const content = new Node('section');
+  S.view(content, { chat: { ...chat, mine: false }, back() {} });
+  await tick();
+  assert.equal(content.all(n => n.tagName === 'button' && n.textContent === 'Vents').length, 0);
 });
