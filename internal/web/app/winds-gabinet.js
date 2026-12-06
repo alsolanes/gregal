@@ -62,11 +62,11 @@
     return c;
   }
 
-  function paintBar(bar, g, input, leave) {
+  function paintBar(bar, g, input, leave, title) {
     bar.replaceChildren();
     const head = el('div', 'vw-gabinet-head');
     const r = runs[g.run] || ['', ''];
-    head.append(el('strong', '', t('El teu equip', 'Your team')), el('span', 'vw-gabinet-run' + (running(g.run) ? ' is-live' : ''), g.run === 'idle' ? '' : t(r[0], r[1])));
+    head.append(el('strong', '', title || t('El teu equip', 'Your team')), el('span', 'vw-gabinet-run' + (running(g.run) ? ' is-live' : ''), g.run === 'idle' ? '' : t(r[0], r[1])));
     if (leave && !running(g.run)) {
       const off = el('button', 'vw-gabinet-leave', t('Treu el cap', 'Remove the chief'));
       off.type = 'button';
@@ -162,6 +162,11 @@
     return d;
   }
 
+  // bar: la barra de l'equip en un fil que no és una rotllana (un xat
+  // compartit, winds-shared.js), que en porta l'estat ell mateix. leave, si
+  // qui mira pot treure el cap.
+  function bar(node, threadID, g, input, leave, title) { roster.set(threadID, g); paintBar(node, g, input, leave, title); }
+
   const has = id => roster.has(id);
-  root.gregalGabinet = { big, wants, create, toggle, mount, workerRow, has };
+  root.gregalGabinet = { big, wants, create, toggle, mount, workerRow, has, bar };
 })(window);
