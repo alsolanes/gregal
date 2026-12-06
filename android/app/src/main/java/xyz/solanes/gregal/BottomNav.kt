@@ -63,7 +63,7 @@ internal fun navLabel(lang: String, dest: String, winds: String = ""): String {
     }
 }
 
-private fun navIcon(dest: String): ImageVector = when (dest) {
+internal fun navIcon(dest: String): ImageVector = when (dest) {
     NavDest.Today -> Icons.Rounded.WbSunny
     NavDest.Chats -> Icons.Rounded.ChatBubbleOutline
     NavDest.Winds -> Icons.Rounded.Groups
@@ -86,6 +86,8 @@ internal fun GregalBottomBar(
     work: Int = 0,
     windsName: String = "",
 ) {
+    // En ample, la barra d'icones de l'esquerra (NavRail.kt) en fa les vegades.
+    if (publishToRail(NavBarArgs(current, onSelect, unread, today, work, windsName))) return
     val line = Line
     Row(
         modifier.fillMaxWidth().background(Pagina)
