@@ -135,6 +135,10 @@ func Main(b Build) {
 		runMCP(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "skills" {
+		runSkills(os.Args[2:])
+		return
+	}
 
 	verFlag := flag.Bool("version", false, "show version and exit")
 	checkFlag := flag.Bool("check-config", false, "validate configuration and exit")

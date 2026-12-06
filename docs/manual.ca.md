@@ -1601,6 +1601,20 @@ necessitar Python ni Office:
 - **Seguretat**: cada escriptura passa pel journal (`/rewind` la desfà) i una
   edició que deixaria el paquet trencat es rebutja.
 
+Una skill és coneixement que l'agent obre quan li cal: al prompt només hi
+va el nom i una línia. Les teves són a `~/.config/gregal/skills/` (per a tots
+els projectes; les veuen Codi i els vents) i les d'un projecte a
+`.gregal/skills/`. Pot ser un fitxer `nom.md` o una carpeta amb `SKILL.md` i
+els seus fitxers (`references/`, `templates/`), el format de Hermes Agent,
+Claude Code i Agent Skills; l'agent obre aquests fitxers amb l'eina `skill`
+quan la skill els esmenta. **Portar-les de Hermes:** `gregal skills import`
+troba Hermes (`$HERMES_HOME`, `%LOCALAPPDATA%\hermes`, `~/.hermes` o
+`--from CARPETA`) i copia a les teves les que Hermes ha après sol i les que
+hi has instal·lat, amb els seus fitxers; les que venen amb Hermes, només amb
+`--all`. Les arxivades i els noms que ja tens es salten; a Hermes no es toca
+res i no s'escriu res fins que ho confirmes (`--only a,b`, `--dry-run`,
+`--yes`).
+
 Les skills integrades `office-docx`, `office-pptx` i `office-xlsx` porten
 les regles de format i disseny que segueix l'agent.
 

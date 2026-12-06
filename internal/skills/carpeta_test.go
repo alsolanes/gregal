@@ -32,6 +32,11 @@ func hermesSkills(t *testing.T) (dir, sk string) {
 	}
 	write(filepath.Join(dir, "plain", "SKILL.md"), "---\ndescription: \"A skill without a name\"\n---\nBody.")
 	write(filepath.Join(dir, "flat.md"), "---\nname: flat\ndescription: a flat one\n---\nFlat body.")
+	// Res de dins d'una carpeta amagada (còpies, arxivades).
+	if err := os.MkdirAll(filepath.Join(dir, ".archive", "gone"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(dir, ".archive", "gone", "SKILL.md"), "---\nname: gone\ndescription: archived\n---\nNo.")
 	return dir, sk
 }
 

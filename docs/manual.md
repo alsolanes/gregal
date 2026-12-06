@@ -1592,6 +1592,24 @@ without Python or Office installed:
 Built-in skills `office-docx`, `office-pptx` and `office-xlsx` carry the
 formatting and design rules the agent follows.
 
+## Skills
+
+A skill is knowledge the agent opens when it needs it: the prompt carries
+only its name and one line. Yours live in `~/.config/gregal/skills/` (for
+every project, seen by Codi and by the winds) and a project's in
+`.gregal/skills/`. A skill is a `name.md` file or a folder with a
+`SKILL.md` and its own files (`references/`, `templates/`), the format
+Hermes Agent, Claude Code and Agent Skills use; the agent opens those files
+with the `skill` tool when the skill points to them.
+
+- **Bring them from Hermes.** `gregal skills import` finds Hermes
+  (`$HERMES_HOME`, `%LOCALAPPDATA%\hermes` or `~/.hermes`, or `--from DIR`)
+  and copies into your skills the ones Hermes learned on its own and the
+  ones you installed there, with their files. The ones that come with Hermes
+  only with `--all`. Archived skills and names you already have are skipped;
+  nothing in Hermes changes and nothing is written until you confirm
+  (`--only a,b`, `--dry-run`, `--yes`).
+
 ## Knowledge Collections
 
 The **Knowledge** page (sidebar, after Files) holds searchable collections of
