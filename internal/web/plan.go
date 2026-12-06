@@ -472,7 +472,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			// Els vents poden programar avisos (remind, eina validada); la
 			// resta usa la política compartida i el mode del torn.
 			if agent.ReadOnlyMode(scope.mode) && (name == "bash" || name == "bash_background") {
-				return "deny", s.tr("mode de només lectura: no s'executa cap ordre de shell", "read-only mode: shell execution is disabled")
+				return windReadOnlyShell(scope.policy, argsJSON, s.tr)
 			}
 			if name == "remind" {
 				if agent.ReadOnlyMode(scope.mode) {
@@ -552,6 +552,12 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			// primer cop) continuen preguntant; sense torn interactiu, també.
 			if decision == "ask" && rv.Kind == "alone" && !windRuleHardGate(name, argsJSON, scope.workspace) {
 				decision, reason = "allow", s.tr("la teva regla: «"+rv.Rule+"»", "your rule: «"+rv.Rule+"»")
+			}
+			// Accés complet (el mateix interruptor que Codi): un vent fa la
+			// feina sense preguntar cada pas, també en una carpeta que la
+			// persona ha anomenat. Les portes dures continuen preguntant.
+			if decision == "ask" && windFullAccess(s.windAccessFull(), rv.Kind, name, argsJSON, scope.workspace) {
+				decision, reason = "allow", s.tr("accés complet", "full access")
 			}
 			// Porta dura: instal·lar programari, baixar paquets, esborrar fora del
 			// projecte o tocar serveis del sistema NO es fa sense el sí de la

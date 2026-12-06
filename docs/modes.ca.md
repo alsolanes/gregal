@@ -42,8 +42,15 @@ amb l'Autonomia total). Publicar una carpeta del projecte amb un enllaç privat,
 actualitzar una web que ja és pública, passa sol. El que la política
 denega continua denegat. Els vents mantenen els seus límits propis: a la
 rotllana només pot canviar coses el primer que parla (els altres, i una petició
-de revisió, són de només lectura), els xats compartits només cerquen a la web, i
-un estudi només escriu a la seva carpeta de pràctiques.
+de revisió, són de només lectura; en un torn de només lectura s'hi poden executar
+les ordres que només llegeixen, com `ls`, `grep` o `git status`), els xats
+compartits només cerquen a la web, i un estudi només escriu a la seva carpeta de
+pràctiques. Amb l'Autonomia total, els vents tampoc no pregunten per la feina
+normal: escriure en una carpeta que has anomenat, o executar les ordres del
+projecte, passa sol (també en una tasca que Gregal els passa, que no pot
+preguntar). Les portes dures del vent continuen preguntant: esborrar fora del
+projecte, instal·lar, baixar programes, serveis del sistema, publicar, enviar un
+fitxer de fora o obrir un túnel, i les teves regles «Pregunta'm».
 
 On es tria: el botó del cadenat al costat del compositor (web, escriptori),
 `/permissions` o `/permissions ask|edits|full` (TUI), **+ → Permís d'Actua**

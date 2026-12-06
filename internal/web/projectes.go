@@ -119,5 +119,33 @@ func windProjectesBrief(ws string) string {
 	} else {
 		out += "\nPROJECTS FOLDER: this is it — a new project is a folder inside it"
 	}
+	return out + carpetesRecentsBrief(ws, dir)
+}
+
+// carpetesRecentsBrief: les carpetes on la persona ha treballat fa poc. Quan
+// parla d'uns fitxers o d'un projecte que no són a la carpeta del torn, el
+// vent els ha de buscar allà (i a la seva carpeta d'usuari) i treballar-hi,
+// no demanar-li on són ni tornar «no ho trobo».
+func carpetesRecentsBrief(ws, projectes string) string {
+	wsMu.Lock()
+	list := loadWorkspaces()
+	wsMu.Unlock()
+	var dirs []string
+	for _, e := range list {
+		if len(dirs) == 8 {
+			break
+		}
+		if e.Path == ws || e.Path == projectes {
+			continue
+		}
+		if fi, err := os.Stat(e.Path); err == nil && fi.IsDir() {
+			dirs = append(dirs, e.Path)
+		}
+	}
+	out := "\nFINDING FILES: if the user talks about files, a folder or a project that is not in the working folder, find it yourself first (glob or grep"
+	if len(dirs) > 0 {
+		out += " in these recent folders: " + strings.Join(dirs, "; ") + ", then"
+	}
+	out += " in the user's home folder), work there, and say in one line which folder you used. Ask only if you cannot find it."
 	return out
 }
