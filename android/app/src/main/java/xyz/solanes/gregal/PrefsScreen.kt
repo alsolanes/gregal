@@ -374,7 +374,7 @@ private fun PrefsGroup(modifier: Modifier = Modifier, padding: PaddingValues = P
 }
 
 @Composable
-private fun PrefsLink(page: PrefsPage, lang: String, detail: String, open: (PrefsPage) -> Unit) {
+internal fun PrefsLink(page: PrefsPage, lang: String, detail: String, open: (PrefsPage) -> Unit) {
     val icon = when (page) {
         PrefsPage.Appearance, PrefsPage.Palette, PrefsPage.Theme -> Icons.Rounded.Palette
         PrefsPage.Models -> Icons.Rounded.AutoAwesome
@@ -397,7 +397,7 @@ private fun PrefsLink(page: PrefsPage, lang: String, detail: String, open: (Pref
 }
 /** Títol de secció de preferències: el mateix estil discret de tota l'app. */
 @Composable
-private fun PrefsSection(text: String) {
+internal fun PrefsSection(text: String) {
     Text(
         text, style = GregalType.overline, color = Muted,
         modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 4.dp),

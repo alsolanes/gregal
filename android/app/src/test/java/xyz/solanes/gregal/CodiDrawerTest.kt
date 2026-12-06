@@ -98,11 +98,12 @@ class CodiDrawerTest {
         ui.onNodeWithText("Converses de codi").assertIsSelected()
     }
 
-    // El peu: Configuració, canviar de servidor i tu (l'avatar porta al teu nom).
-    @Test fun theFootHoldsSettingsTheServerAndYou() {
+    // El peu: Configuració (el servidor hi és a dins) i tu (l'avatar porta al teu nom).
+    @Test fun theFootHoldsSettingsAndYou() {
         val vm = vm()
         drawer(vm)
-        ui.onNodeWithText(tr("ca", "app.server.switch")).assertExists()
+        ui.onNodeWithText(tr("ca", "app.settings.title")).assertExists()
+        ui.onNodeWithText(tr("ca", "app.server.switch")).assertDoesNotExist()
         ui.onNodeWithTag("user-avatar").performClick()
         ui.runOnIdle {
             assertEquals(Screen.Prefs, vm.screen.value)

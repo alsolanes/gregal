@@ -97,15 +97,22 @@ class SettingsPageTest {
     @Test fun `each section of the page has a name and a line and opens what the drawer opened`() {
         val vm = settings("ca")
         fun open(title: String, about: String) {
-            ui.onNodeWithText(about).assertExists()
+            ui.onNodeWithText(about).performScrollTo().assertExists()
             ui.onNodeWithText(title).performScrollTo().performClick()
         }
-        open(tr("ca", "prefs.title"), tr("ca", "app.settings.prefsAbout"))
-        ui.runOnIdle { assertEquals(Screen.Prefs, vm.screen.value); vm.back() }
+        // Les pàgines de Preferències ja no tenen índex propi: s'obren d'aquí mateix.
+        for (page in listOf(PrefsPage.General, PrefsPage.Appearance, PrefsPage.Models, PrefsPage.Permissions, PrefsPage.Connections)) {
+            ui.onNodeWithText(page.title("ca")).performScrollTo().performClick()
+            ui.runOnIdle {
+                assertEquals(Screen.Prefs, vm.screen.value)
+                assertEquals(page, vm.prefsPage.value)
+                assertTrue(vm.back())
+                assertEquals(Screen.Settings, vm.screen.value)
+            }
+        }
         for ((title, about, panel) in listOf(
             Triple(tr("ca", "app.computer.name"), tr("ca", "app.settings.computerAbout"), "computer"),
             Triple(guideIntro("ca").first, tr("ca", "app.settings.guideAbout"), "guide"),
-            Triple(tr("ca", "app.vents.myWinds"), tr("ca", "app.settings.myWindsAbout"), "directory"),
         )) {
             open(title, about)
             ui.runOnIdle {
@@ -120,16 +127,31 @@ class SettingsPageTest {
             assertEquals("local", vm.ventsPanel.value)
             vm.back()
         }
-        ui.onNodeWithText(tr("ca", "app.nav.codeChat")).assertDoesNotExist()
-        open(tr("ca", "app.nav.sectionCode"), tr("ca", "app.settings.codeAbout"))
-        ui.onNodeWithText(tr("ca", "app.nav.codeChat")).performScrollTo().performClick()
-        ui.runOnIdle { assertEquals(Screen.Chat, vm.screen.value) }
+        // Els vents i Programar ja tenen lloc propi (la barra i el calaix): aquí no es repeteixen.
+        ui.onNodeWithText(tr("ca", "app.vents.myWinds")).assertDoesNotExist()
+        ui.onNodeWithText(tr("ca", "app.nav.sectionCode")).assertDoesNotExist()
+        // El servidor és aquí: canviar-lo torna a la pantalla de connexió.
+        ui.onNodeWithText(tr("ca", "app.server.switch")).performScrollTo().performClick()
+        ui.runOnIdle { assertEquals(Screen.Pairing, vm.screen.value) }
+    }
+
+    @Test fun `the preferences index is the settings page`() {
+        val vm = vm()
+        vm.openPreferences()
+        assertEquals(Screen.Settings, vm.screen.value)
+        vm.openPreferences(PrefsPage.Theme)
+        assertEquals(Screen.Prefs, vm.screen.value)
+        // Una subpàgina torna a la seva pàgina; la pàgina, a Configuració.
+        assertTrue(vm.back())
+        assertEquals(PrefsPage.Appearance, vm.prefsPage.value)
+        assertTrue(vm.back())
+        assertEquals(Screen.Settings, vm.screen.value)
     }
 
     @Test fun `back from every section returns to the settings page`() {
         val vm = vm()
         vm.go(Screen.Settings)
-        vm.openPreferences()
+        vm.openPreferences(PrefsPage.General)
         assertTrue(vm.back())
         assertEquals(Screen.Settings, vm.screen.value)
         for (panel in listOf("computer", "guide", "directory")) {
