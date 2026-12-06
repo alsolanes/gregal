@@ -96,6 +96,17 @@ button.vw-model:hover,button.vw-model:focus-visible { color:var(--ink); backgrou
 .vw-folder-under { margin:6px 18px 0; font-size:var(--t1); opacity:.8; }
 .vw-folder-under .vw-folder { width:13px; height:13px; }
 .vw-folder-under span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Xip de la carpeta sota el compositor: on treballen els vents; clic = canviar-la. */
+.vw-folder-chip { display:inline-flex; align-items:center; gap:6px; align-self:center; max-width:min(560px, calc(100% - 36px)); min-width:0; margin:8px auto 0;
+  padding:3px 10px; border:1px solid var(--line-hi); border-radius:99px; background:var(--surface); color:var(--muted); font:inherit; font-size:var(--t1);
+  opacity:1; cursor:pointer; }
+.vw-folder-chip .vw-folder { color:var(--accent-hi); }
+.vw-folder-chip b { color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.vw-folder-chip .vw-folder-chip-where { color:var(--faint); font-family:var(--mono); }
+.vw-folder-chip .vw-folder-chip-caret { color:var(--faint); overflow:visible; }
+.vw-folder-chip:hover { border-color:var(--accent); color:var(--text); }
+.vw-folder-chip:focus-visible { outline:2px solid var(--accent-hi); outline-offset:2px; }
+@media (max-width:480px) { .vw-folder-chip .vw-folder-chip-where { display:none; } }
 .vw-folder-hint,.vw-project-path { display:flex; align-items:center; gap:7px; font-size:var(--t1); color:var(--faint); overflow-wrap:anywhere; margin-top:10px; }
 .vw-prompts { display:flex; flex-wrap:wrap; gap:9px; justify-content:center; margin:19px 0 36px; }
 /* Botons: el principal i el secundari de Codi (button.primary i .raco-actions button a polish.css).

@@ -56,16 +56,22 @@
 .hf-act:focus-visible { outline:2px solid var(--accent-hi); outline-offset:2px; }
 .hf-act:disabled { opacity:.5; cursor:default; }
 
-/* Peu del compositor: «· a <carpeta>», discret. */
-.hint-folder { display:inline-flex; align-items:center; gap:4px; max-width:260px; padding:0 2px; border:0; background:none;
-  color:inherit; font:inherit; cursor:pointer; }
+/* Peu del compositor (i inici): xip «📁 Treballant a <carpeta> · C:\…\pare ▾».
+   Abans era «· a <carpeta>» en gris i costava veure on treballava. */
+/* On el xip hi és tot sol (mode simple, inici), sense l'opacitat de les pistes. */
+html.mode-simple #composer #hint, #conversationPane:has(#hero:not([hidden])) #hint { opacity:1; }
+.hint-folder { display:inline-flex; align-items:center; gap:6px; max-width:min(520px, 100%); min-width:0; padding:3px 10px; border:1px solid var(--line-hi);
+  border-radius:99px; background:var(--surface); color:var(--muted); font:inherit; cursor:pointer; }
 .hint-folder[hidden] { display:none; }
-.hint-folder > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.hint-folder .folder-ico { width:12px; height:12px; }
-.hint-folder b { color:var(--muted); font-weight:600; }
-.hint-folder:hover b, .hint-folder:hover { color:var(--accent-hi); }
-.hint-folder:focus-visible { outline:2px solid var(--accent-hi); outline-offset:2px; border-radius:4px; }
-.hint-folder-sep { margin-right:2px; }
+.hint-folder-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hint-folder .folder-ico { width:13px; height:13px; color:var(--accent-hi); }
+.hint-folder b { color:var(--ink); font-weight:600; }
+.hint-folder-where { margin-left:6px; color:var(--faint); font-family:var(--mono); }
+.hint-folder-caret { color:var(--faint); }
+.hint-folder:hover { border-color:var(--accent); color:var(--text); }
+.hint-folder:focus-visible { outline:2px solid var(--accent-hi); outline-offset:2px; }
+.hint-folder-sep { display:none; }
+@media (max-width:480px) { .hint-folder-where { display:none; } }
 
 @media (max-width:760px) {
   .hdr-worktree { display:none; }
