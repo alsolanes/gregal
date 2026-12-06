@@ -1,5 +1,6 @@
 // Rotllanes compartides a la web: xats de grup amb altres persones del mateix
-// servidor i els vents de qui el crea. Invitació (Accepta / Rebutja) en obrir
+// servidor i els vents de qui el crea; el propietari hi pot posar el cap de
+// gabinet, i tothom en veu l'equip amb la barra de winds-gabinet.js. Invitació (Accepta / Rebutja) en obrir
 // l'app; després el xat surt a la barra dels vents. Servidor: winds_shared.go.
 // winds-workspace.js crida nav() i view(); tot el text remot va per textContent
 // (o pel renderitzador de markdown segur, com els altres xats).
@@ -122,6 +123,20 @@
     const who = () => humans(chat).join(', ') + ' · ' + ((chat.winds || []).map(w => w.name).join(', ') || t('sense vents', 'no winds'));
     const roster = el('span', 'vw-muted', who()); info.append(roster);
     if (chat.mine) info.append(btn(t('Vents', 'Winds'), () => windsEditor(chat, c => { if (c) { Object.assign(chat, c); roster.textContent = who(); } }), 'vw-small'));
+    // El cap de gabinet: el propietari el posa (aquí) o el treu (a la barra de l'equip).
+    let gabinet = null;
+    const team = el('section', 'vw-gabinet'); team.setAttribute('aria-label', t('Equip del cap de gabinet', 'Chief of staff team')); team.hidden = true;
+    const setChief = async on => {
+      const out = await call('/api/winds/gabinet', 'POST', { shared: chat.id, chief: on });
+      chat.chief = out.chat?.chief; gabinet = out.gabinet || null; paintTeam();
+    };
+    const addChief = chat.mine ? btn(t('Afegeix el cap de gabinet', 'Add the chief of staff'), () => setChief(true), 'vw-small') : null;
+    if (addChief) { addChief.title = t('Gregal reparteix els encàrrecs del grup entre treballadors per rol; tothom els veu treballar. Només busquen al web.', 'Gregal splits the group’s requests between role workers that everyone sees at work. They only search the web.'); info.append(addChief); }
+    const paintTeam = () => {
+      if (addChief) addChief.hidden = !!gabinet;
+      team.hidden = !gabinet;
+      if (gabinet && root.gregalGabinet) root.gregalGabinet.bar(team, chat.id, gabinet, () => input, chat.mine ? () => setChief(false) : null, t('L’equip del grup', 'The group’s team'));
+    };
     info.append(btn(chat.mine ? t('Esborra el xat', 'Delete chat') : t('Surt del xat', 'Leave chat'), async () => {
       if (!confirm(chat.mine ? t('Esborrar-lo per a tothom, amb tota la conversa?', 'Delete it for everyone, with the whole conversation?') : t('Sortir del xat? No el veuràs fins que et tornin a convidar.', 'Leave the chat? You won’t see it until you’re invited again.'))) return;
       await call('/api/winds/shared/leave', 'POST', { id: chat.id }); state.open = null; await refresh(); ctx.back();
@@ -134,13 +149,15 @@
     arrow.setAttribute('viewBox', '0 0 24 24'); arrow.setAttribute('aria-hidden', 'true');
     for (const [key, value] of Object.entries({ d: 'M12 19V5M5 12l7-7 7 7', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) stem.setAttribute(key, value);
     arrow.append(stem); send.append(arrow); foot.append(send); form.append(input, foot);
-    content.append(info, messages, form);
+    content.append(info, team, messages, form);
     const paint = () => {
       const atEnd = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 40;
       messages.replaceChildren();
       if (!state.history.length) messages.append(el('p', 'vw-empty', t('Encara no hi ha res. Saluda!', 'Nothing here yet. Say hi!')));
       for (const m of state.history) {
-        const mine = !!m.mine, w = (chat.winds || []).find(w => w.id === m.speaker_id);
+        // El resultat d'un treballador del cap, plegat com en un fil del cap.
+        if (m.kind === 'worker' && root.gregalGabinet) { messages.append(root.gregalGabinet.workerRow(m, chat.id)); continue; }
+        const mine = !!m.mine, w = (chat.winds || []).find(w => w.id === m.speaker_id) || (chat.chief && chat.chief.id === m.speaker_id ? chat.chief : null);
         const row = el('article', mine ? 'vw-message vw-user' : 'vw-message');
         if (!mine) row.append(w ? root.gregalWinds.face(w, false) : el('span', 'vw-shared-person', (m.speaker_name || '?').slice(0, 1).toUpperCase()));
         const copy = el('div'), body = el('div', 'vw-message-text');
@@ -148,12 +165,12 @@
         if (root.gregalMD) body.innerHTML = root.gregalMD.render(text); else body.textContent = text;
         copy.append(el('strong', '', mine ? t('Tu', 'You') : (m.speaker_name || '')), body); row.append(copy); messages.append(row);
       }
-      if (state.busy && (chat.winds || []).length) messages.append(el('p', 'vw-muted', t('Els vents hi pensen…', 'The winds are thinking…')));
+      if (state.busy && (chat.winds || []).length && !gabinet) messages.append(el('p', 'vw-muted', t('Els vents hi pensen…', 'The winds are thinking…')));
       if (atEnd || state.sending) messages.scrollTop = messages.scrollHeight;
     };
     const poll = async () => {
       if (epoch !== viewEpoch || !messages.isConnected) return;
-      try { const d = await call('/api/winds/shared/chat?id=' + encodeURIComponent(chat.id)); if (epoch !== viewEpoch) return; state.history = d.history || []; state.busy = !!d.busy || state.sending; paint(); }
+      try { const d = await call('/api/winds/shared/chat?id=' + encodeURIComponent(chat.id)); if (epoch !== viewEpoch) return; state.history = d.history || []; state.busy = !!d.busy || state.sending; gabinet = d.gabinet || null; if (d.chat) chat.chief = d.chat.chief; paintTeam(); paint(); }
       catch (e) { fail(e); }
       timer = setTimeout(poll, state.busy ? 2000 : 4000);
     };
@@ -161,7 +178,10 @@
       e.preventDefault(); const text = input.value.trim(); if (!text || state.sending) return;
       state.sending = true; state.busy = true; input.value = ''; send.disabled = true;
       state.history = [...state.history, { from: 'user', mine: true, text, speaker_name: state.me }]; paint();
-      try { const d = await call('/api/winds/shared/chat', 'POST', { id: chat.id, message: text }); if (epoch === viewEpoch) state.history = d.history || state.history; }
+      try {
+        const d = await call('/api/winds/shared/chat', 'POST', { id: chat.id, message: text });
+        if (epoch === viewEpoch) { state.history = d.history || state.history; if (d.gabinet) { gabinet = d.gabinet; paintTeam(); clearTimeout(timer); timer = setTimeout(poll, 1500); } }
+      }
       catch (err) { input.value = text; fail(err); }
       finally { state.sending = false; state.busy = false; send.disabled = false; if (epoch === viewEpoch) { paint(); input.focus(); } }
     };
