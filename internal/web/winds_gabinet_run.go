@@ -45,11 +45,16 @@ func (s *Server) handleGabinetStart(w http.ResponseWriter, r *http.Request) {
 		Name      string `json:"name"`
 		Workspace string `json:"workspace"`
 		Rotllana  string `json:"rotllana"`
+		Chief     *bool  `json:"chief"`
 	}
 	if !decodeSmall(w, r, &req) {
 		return
 	}
 	msg := strings.TrimSpace(req.Message)
+	if id := strings.TrimSpace(req.Rotllana); req.Chief != nil && id != "" && msg == "" {
+		s.handleGabinetChief(w, id, *req.Chief) // winds_gabinet_chief.go
+		return
+	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		name = msg
