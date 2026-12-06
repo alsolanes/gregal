@@ -93,8 +93,10 @@ class RedissenyLookTest {
         ui.onNodeWithTag("nav-chats").assertIsSelected()
         ui.onNodeWithTag("nav-home").assertIsNotSelected()
         ui.onNodeWithTag("nav-badge-chats", useUnmergedTree = true).assertExists()
-        ui.onNodeWithTag("nav-code").performClick()
-        assertEquals(NavDest.Code, got)
+        // Codi ja no és una pestanya: les seves converses són a Xats.
+        ui.onNodeWithTag("nav-code").assertDoesNotExist()
+        ui.onNodeWithTag("nav-winds").performClick()
+        assertEquals(NavDest.Winds, got)
         for (d in NavDest.all) {
             val b = ui.onNodeWithTag("nav-$d").getBoundsInRoot()
             assertTrue("$d massa petit", b.bottom - b.top >= 48.dp)

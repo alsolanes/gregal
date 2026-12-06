@@ -583,11 +583,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _backStack.value = emptyList()
         _ventsOpen.value = null
         _screen.value = Screen.Company
-        _ventsPanel.value = when (dest) {
-            NavDest.Home -> null
-            NavDest.Winds -> "directory"
-            else -> dest
-        }
+        _ventsPanel.value = if (dest == NavDest.Winds) "directory" else dest
     }
 
     fun go(s: Screen) {

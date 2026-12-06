@@ -60,7 +60,7 @@ internal fun VentsInboxFilters(lang: String, selected: String, unread: Int = 0, 
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        listOf("all", "unread", "groups").forEach { key ->
+        listOf("all", "unread", "groups", "code").forEach { key ->
             val active = selected == key
             // Quants missatges esperen, al mateix filtre: si no n'hi ha cap, la
             // pastilla queda com sempre. FilterChip M3 com la resta de filtres.
@@ -170,6 +170,8 @@ internal fun EmptyInboxFilter(lang: String, filter: String, actionLabel: String?
         Text(
             if (filter == "groups") {
                 if (lang == "en") "Group conversations will appear here." else "Les converses de grup apareixeran aquí."
+            } else if (filter == "code") {
+                if (lang == "en") "Code conversations, each in its folder, will appear here." else "Les converses de codi, cadascuna a la seva carpeta, apareixeran aquí."
             } else {
                 if (lang == "en") "You are caught up. New proactive updates will appear here." else "Estàs al dia. Els avisos nous apareixeran aquí."
             },

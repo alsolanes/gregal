@@ -110,8 +110,11 @@ internal fun screenTransition(dir: NavDirection): ContentTransform {
  */
 @Composable
 internal fun ScreenSwitcher(screen: Screen, depth: Int, content: @Composable (Screen) -> Unit) {
+    // Cada pantalla guarda el seu estat (la pestanya, on eres de la llista):
+    // Enrere des d'una conversa de Codi torna a Xats, no a la portada de nou.
+    val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     if (!windMotionEnabled()) {
-        content(screen)
+        saved.SaveableStateProvider(screen.name) { content(screen) }
         return
     }
     AnimatedContent(
@@ -119,7 +122,7 @@ internal fun ScreenSwitcher(screen: Screen, depth: Int, content: @Composable (Sc
         transitionSpec = { screenTransition(navDirection(initialState.second, targetState.second)) },
         contentKey = { it.first },
         label = "pantalla",
-    ) { (s, _) -> content(s) }
+    ) { (s, _) -> saved.SaveableStateProvider(s.name) { content(s) } }
 }
 
 /** Connexió desada (SharedPreferences: host, port, token). */
