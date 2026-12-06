@@ -36,7 +36,6 @@ class CodiDrawerTest {
     // Un servidor que no respon: les pantalles carreguen i no hi arriba res de real.
     private fun vm(local: Boolean = false): GregalViewModel = GregalViewModel(app).also {
         it.attachPrefs(Prefs(app))
-        it.setSimpleVents(false)
         it.setIdioma("ca")
         it.setConn(Conn("127.0.0.1", "9", "", local = local))
     }
@@ -58,62 +57,57 @@ class CodiDrawerTest {
                 n.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
             }
 
-    @Test fun theCodiDrawerHasOneRowPerPlaceAndNoWindsSection() {
+    private fun openCode() = ui.onNodeWithText(tr("ca", "app.nav.sectionCode")).performScrollTo().performClick()
+
+    @Test fun theDrawerHasOneRowPerPlace() {
         drawer(vm())
-        // Amb Feina i Eines oberts, totes les files i les dues opcions del selector:
-        // «Vents» només hi ha de ser una vegada.
-        for (key in listOf("app.drawer.work", "app.nav.sectionTools")) ui.onNodeWithText(tr("ca", key)).performScrollTo().performClick()
+        // Amb Programar obert, totes les files: cap es repeteix.
+        openCode()
         val labels = rowLabels()
         assertEquals("cap fila repetida: $labels", labels.distinct(), labels)
-        ui.onNodeWithText("Els teus vents").assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "app.nav.ventet")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "nav.activity")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "graphs.title")).assertDoesNotExist()
         assertEquals(1, labels.count { it == tr("ca", "nav.automations") })
     }
 
-    @Test fun notesStaysReachableFromCodiUnderTools() {
+    // Abans Notes era dins d'«Eines», només al calaix de Codi: ara és a la vista per a tothom.
+    @Test fun notesIsInTheDrawerWithoutUnfoldingAnything() {
         val vm = vm()
         drawer(vm)
-        // «Eines» va plegat: Notes hi és a dins.
-        ui.onNodeWithText(tr("ca", "nav.notes")).assertDoesNotExist()
-        ui.onNodeWithText(tr("ca", "app.nav.sectionTools")).performScrollTo().performClick()
         ui.onNodeWithText(tr("ca", "nav.notes")).performScrollTo().performClick()
         ui.runOnIdle { assertEquals(Screen.Notes, vm.screen.value) }
     }
 
-    // Barra neta (2026-12-04): la conversa nova, les converses i «Totes les
-    // converses»; Feina i Eines plegats; cap fila «Xat» ni Preferències a la vista.
-    @Test fun theCodiDrawerShowsConversationsWorkAndToolsFolded() {
+    // Programar va plegat: encarregar i el backlog hi són a dins.
+    @Test fun theCodeGroupHoldsDelegateAndBacklogFolded() {
         drawer(vm())
-        for (key in listOf("nav.new", "nav.convs", "app.drawer.allConversations", "app.drawer.work", "app.nav.sectionTools"))
-            ui.onNodeWithText(tr("ca", key)).assertExists()
-        for (key in listOf("app.nav.chat", "nav.backlog", "app.carpeta.title", "prefs.title", "app.server.switch"))
-            ui.onNodeWithText(tr("ca", key)).assertDoesNotExist()
-        ui.onNodeWithText(tr("ca", "app.drawer.work")).performScrollTo().performClick()
+        for (key in listOf("app.drawer.delegate", "nav.backlog", "nav.new")) ui.onNodeWithText(tr("ca", key)).assertDoesNotExist()
+        openCode()
         ui.onNodeWithText(tr("ca", "app.drawer.delegate")).assertExists()
         ui.onNodeWithText(tr("ca", "nav.backlog")).performScrollTo().performClick()
         ui.onNodeWithText(tr("ca", "nav.backlog")).assertIsSelected()
     }
 
-    @Test fun allConversationsOpensTheList() {
+    @Test fun codeConversationsOpensTheProjectTree() {
         val vm = vm()
         drawer(vm)
-        ui.onNodeWithText(tr("ca", "app.drawer.allConversations")).performClick()
+        openCode()
+        ui.onNodeWithText("Converses de codi").performScrollTo().performClick()
         ui.runOnIdle { assertEquals(Screen.Sessions, vm.screen.value) }
-        ui.onNodeWithText(tr("ca", "app.drawer.allConversations")).assertIsSelected()
+        ui.onNodeWithText("Converses de codi").assertIsSelected()
     }
 
-    // El peu és l'avatar: el seu menú porta Preferències i canviar de servidor.
-    @Test fun theAvatarMenuHoldsPreferencesAndSwitchServer() {
+    // El peu: Configuració, canviar de servidor i tu (l'avatar porta al teu nom).
+    @Test fun theFootHoldsSettingsTheServerAndYou() {
         val vm = vm()
         drawer(vm)
-        ui.onNodeWithTag("user-avatar").performClick()
-        ui.onNodeWithText(tr("ca", "app.drawer.profile")).assertExists()
         ui.onNodeWithText(tr("ca", "app.server.switch")).assertExists()
-        ui.onNodeWithText(tr("ca", "prefs.title")).performClick()
-        ui.runOnIdle { assertEquals(Screen.Prefs, vm.screen.value) }
-        ui.onNodeWithText(tr("ca", "app.server.switch")).assertDoesNotExist()
+        ui.onNodeWithTag("user-avatar").performClick()
+        ui.runOnIdle {
+            assertEquals(Screen.Prefs, vm.screen.value)
+            assertEquals(PrefsPage.General, vm.prefsPage.value)
+        }
     }
 
     @Test fun recentConversationsAreTheFiveNewestOfTheProjectPlusTheOpenOne() {

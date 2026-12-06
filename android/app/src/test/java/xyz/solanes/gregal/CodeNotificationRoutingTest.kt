@@ -30,16 +30,12 @@ class CodeNotificationRoutingTest {
 
     private fun vm() = GregalViewModel(app).apply { attachPrefs(Prefs(app)) }
 
-    @Test fun `avis de Codi en fred porta a la conversa en connectar, encara que fossis als Vents`() {
+    @Test fun `avis de Codi en fred porta a la conversa en connectar`() {
         val vm = vm()
-        vm.switchArea(AppArea.Vents)
-        assertTrue(vm.simpleVents.value)
         // L'app encara no està connectada: l'avís es guarda per després.
         vm.openCodeConversationFromNotification("2026-12-03-app")
         assertEquals(Screen.Chat, vm.landing())
-        assertFalse(vm.simpleVents.value)
-        // Consumit: una altra connexió ja no hi torna.
-        vm.switchArea(AppArea.Vents)
+        // Consumit: una altra connexió ja torna a la portada.
         assertEquals(Screen.Company, vm.landing())
     }
 
@@ -69,7 +65,6 @@ class CodeNotificationRoutingTest {
         val vm = vm()
         vm.setConn(Conn("127.0.0.1", server.port, "t"))
         (vm.connected as kotlinx.coroutines.flow.MutableStateFlow).value = true
-        vm.switchArea(AppArea.Vents)
         vm.go(Screen.Company)
         vm.go(Screen.Prefs)
         vm.go(Screen.Company)
@@ -77,31 +72,29 @@ class CodeNotificationRoutingTest {
         return vm
     }
 
-    @Test fun `l'avis de la conversa oberta passa a Codi sense la pila dels Vents`() {
+    @Test fun `l'avis de la conversa oberta s'obre a sobre i Enrere torna on eres`() {
         FakeGregal { "{}" }.use { server ->
             val vm = atVents(server)
             vm.onSse(SseEvent("done", """{"conversation":"conv-1"}"""))
             assertTrue(vm.isCurrentCodeConversation("conv-1"))
             vm.openCodeConversationFromNotification("conv-1")
-            assertFalse(vm.simpleVents.value)
             assertEquals(Screen.Chat, vm.screen.value)
-            assertEquals(emptyList<Screen>(), vm.backStack.value)
-            // Enrere ja no torna a una pantalla dels Vents en mode Codi.
-            assertFalse(vm.back())
-            assertEquals(Screen.Chat, vm.screen.value)
+            assertEquals(listOf(Screen.Company, Screen.Prefs, Screen.Company), vm.backStack.value)
+            // No hi ha modes: Enrere torna a la pantalla d'on venies.
+            assertTrue(vm.back())
+            assertEquals(Screen.Company, vm.screen.value)
         }
     }
 
-    @Test fun `l'avis d'una altra conversa la repren i llavors passa a Codi`() {
+    @Test fun `l'avis d'una altra conversa la repren i l'obre a sobre`() {
         FakeGregal { """{"transcript":[{"role":"user","content":"hola"}],"msgs":1}""" }.use { server ->
             val vm = atVents(server)
             vm.openCodeConversationFromNotification("conv-2")
             idleUntil(10) { vm.screen.value == Screen.Chat }
             assertTrue(server.requests.any { it.startsWith("POST /api/resume") })
-            assertFalse(vm.simpleVents.value)
             assertEquals(Screen.Chat, vm.screen.value)
             assertTrue(vm.isCurrentCodeConversation("conv-2"))
-            assertEquals(emptyList<Screen>(), vm.backStack.value)
+            assertEquals(listOf(Screen.Company, Screen.Prefs, Screen.Company), vm.backStack.value)
         }
     }
 
@@ -112,8 +105,7 @@ class CodeNotificationRoutingTest {
             vm.openCodeConversationFromNotification("esborrada")
             idleUntil(10) { vm.notice.value.isNotBlank() }
             assertTrue(vm.notice.value.isNotBlank())
-            // Ni mode Codi sobre una pantalla dels Vents, ni la pila perduda.
-            assertTrue(vm.simpleVents.value)
+            // Ni una pantalla buida, ni la pila perduda.
             assertEquals(Screen.Company, vm.screen.value)
             assertEquals(listOf(Screen.Company, Screen.Prefs), vm.backStack.value)
         }

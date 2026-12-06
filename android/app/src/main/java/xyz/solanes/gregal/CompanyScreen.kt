@@ -223,12 +223,10 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     }
     val summaries by vm.summaries.collectAsState()
     val capUi by vm.cap.collectAsState()
-    var whereOpen by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var exploreOpen by remember { mutableStateOf(false) }
     // Vents net: la capçalera només porta el menú, el títol i el «+»; el
     // directori i Explora s'obren des del calaix (o des de les cares de la portada).
-    val simple by vm.simpleVents.collectAsState()
     val panel by vm.ventsPanel.collectAsState()
     var panelShown by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(panel) {
@@ -339,7 +337,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     lang, if (manage) NavDest.Winds else tab,
                     onSelect = { dest ->
                         when (dest) {
-                            NavDest.Code -> vm.switchArea(AppArea.Code)
+                            NavDest.Code -> vm.openTab(dest)
                             NavDest.Winds -> { searching = false; exploreOpen = false; manage = true }
                             else -> { manage = false; searching = false; query = ""; tab = dest }
                         }
@@ -371,8 +369,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         onBack = null,
                         actions = {
                             // On estàs connectat ja ho diu el calaix; la cerca, a «Xats».
-                            if (!manage && !simple) WhereChip(vm, lang) { whereOpen = true }
-                            if (!manage && (!simple || searching || tab == "chats")) {
+                            if (!manage && (searching || tab == "chats")) {
                                 IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
                                     Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search,
                                         tr(lang, if (searching) "app.vents.closeSearch" else "app.vents.search"), tint = Ink)
@@ -411,42 +408,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         )
                     }
                     if (!manage && !searching) {
-                        // Els tres filtres deixen espai a la dreta per a les dues
-                        // accions que abans omplien la capçalera: així el títol
-                        // («Vents») hi cap sencer en lloc de quedar tallat.
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                // Inici, Avui i Xats ara són a la barra de baix.
-                            }
-                            if (!simple) {
-                                IconButton(onClick = { exploreOpen = !exploreOpen }) {
-                                    Icon(Icons.Rounded.AutoAwesome, ventsCopy(lang, "explore"), tint = if (exploreOpen) Sea else Ink)
-                                }
-                                IconButton(onClick = { manage = true }, modifier = Modifier.padding(end = 6.dp)) {
-                                    Icon(Icons.Rounded.Groups, tr(lang, "app.vents.directory"), tint = Ink)
-                                }
-                            }
-                        }
                         if (tab == "chats") VentsInboxFilters(lang, inboxFilter, unread = newsCount.values.sum()) { inboxFilter = it }
-                        // Explora puja des de baix, a sobre de la portada: abans
-                        // s'obria enmig de la capçalera i empenyia tot cap avall.
-                        if (exploreOpen) ModalBottomSheet(onDismissRequest = { exploreOpen = false }, containerColor = SuperficieOpaca) {
-                            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp).testTag("explore-sheet")) {
-                                VentsExploreSheet(lang, pluginOn("corner"), pluginOn("games"),
-                                    onCorner = { cornerOpen = true; exploreOpen = false },
-                                    onGames = { gamesOpen = true; exploreOpen = false },
-                                    onLibrary = { libraryOpen = true; openLibrary(); exploreOpen = false },
-                                    onActivity = { exploreOpen = false; vm.go(Screen.Automatitzacions) },
-                                    onSaved = { exploreOpen = false; vm.go(Screen.Desat) },
-                                    onWiki = { wikiOpen = true; exploreOpen = false },
-                                    onFeines = { feinesOpen = true; exploreOpen = false },
-                                    onRules = { rulesOpen = true; exploreOpen = false },
-                                    onFes = { fesOpen = true; exploreOpen = false },
-                                    onApres = { apresOpen = true; exploreOpen = false },
-                                    onCrew = { vm.openCrew(); exploreOpen = false },
-                                    onWorkspace = if (vm.simpleVents.value) null else ({ exploreOpen = false; vm.go(Screen.Carpeta) }))
-                            }
-                        }
                     }
                 }
             },
@@ -640,6 +602,25 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             }
         }
     }
+    // Explora puja des de baix, a sobre de qualsevol part (ara s'obre des del calaix): abans
+    // s'obria enmig de la capçalera i empenyia tot cap avall.
+    if (exploreOpen) ModalBottomSheet(onDismissRequest = { exploreOpen = false }, containerColor = SuperficieOpaca) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp).testTag("explore-sheet")) {
+            VentsExploreSheet(lang, pluginOn("corner"), pluginOn("games"),
+                onCorner = { cornerOpen = true; exploreOpen = false },
+                onGames = { gamesOpen = true; exploreOpen = false },
+                onLibrary = { libraryOpen = true; openLibrary(); exploreOpen = false },
+                onActivity = { exploreOpen = false; vm.go(Screen.Automatitzacions) },
+                onSaved = { exploreOpen = false; vm.go(Screen.Desat) },
+                onWiki = { wikiOpen = true; exploreOpen = false },
+                onFeines = { feinesOpen = true; exploreOpen = false },
+                onRules = { rulesOpen = true; exploreOpen = false },
+                onFes = { fesOpen = true; exploreOpen = false },
+                onApres = { apresOpen = true; exploreOpen = false },
+                onCrew = { vm.openCrew(); exploreOpen = false },
+                onWorkspace = { exploreOpen = false; vm.go(Screen.Carpeta) })
+        }
+    }
     if (libraryOpen) WindLibraryDialog(vm, lang) { libraryOpen = false }
     if (sharedCreate) SharedChatCreator(vm, lang, winds, onClose = { sharedCreate = false }) { vm.openVentsChat("shared:$it") }
     if (tidyOpen) TidySheet(vm, lang) { tidyOpen = false }
@@ -687,7 +668,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         )
     }
     profile?.let { w -> WindProfileDialog(vm, lang, w) { profile = null } }
-    if (whereOpen) WhereDialog(vm, lang) { whereOpen = false }
     rowTarget?.let { t ->
         ChatRowDialog(vm, lang, t, onToSection = { key -> sectionTargetKey = key; sectionPicker = true }) { rowTarget = null }
     }
@@ -1485,7 +1465,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             onAttachDoc = { pickDocs.launch("*/*") },
             onAttachImage = { pickPhoto.launch("image/*") },
             onPerm = { showPerm = true },
-            onWorkspace = if (vm.simpleVents.value) null else ({ vm.go(Screen.Carpeta) }),
+            onWorkspace = { vm.go(Screen.Carpeta) },
             onStop = if (busy.contains(wind.id)) ({ vm.cancelWindTurn(wind.id) }) else null,
             onPreview = { vm.openPreview() },
             onVoiceTalk = voiceConv?.let { c -> { c.before = replyKey; c.toggle() } }) {
@@ -1774,7 +1754,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             onAttachDoc = { pickDocs.launch("*/*") },
             onAttachImage = { pickPhoto.launch("image/*") },
             onPerm = { showPerm = true },
-            onWorkspace = if (vm.simpleVents.value) null else ({ vm.go(Screen.Carpeta) }),
+            onWorkspace = { vm.go(Screen.Carpeta) },
             onStop = if (busy.contains(rot.id)) ({ vm.cancelRotllanaTurn(rot.id) }) else null,
             onPreview = { vm.openPreview() }) {
             val body = field.text

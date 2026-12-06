@@ -746,12 +746,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     )
                 }
                 if (!typing) GregalBottomBar(lang, NavDest.Code, onSelect = { dest ->
-                    when (dest) {
-                        NavDest.Code -> Unit
-                        NavDest.Home -> vm.switchArea(AppArea.Vents)
-                        NavDest.Winds -> { vm.switchArea(AppArea.Vents); vm.openVentsPanel("directory") }
-                        else -> { vm.switchArea(AppArea.Vents); vm.openVentsPanel(dest) }
-                    }
+                    if (dest != NavDest.Code) vm.openTab(dest)
                 }, windsName = VentNom.plural.replaceFirstChar { it.uppercase() })
             }
         },

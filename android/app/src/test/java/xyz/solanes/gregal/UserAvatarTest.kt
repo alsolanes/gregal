@@ -62,11 +62,10 @@ class UserAvatarTest {
         }
     }
 
-    private fun connected(server: FakeGregal, simple: Boolean): GregalViewModel {
+    private fun connected(server: FakeGregal): GregalViewModel {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val vm = GregalViewModel(app)
         vm.attachPrefs(Prefs(app))
-        vm.setSimpleVents(simple)
         vm.setConn(Conn("127.0.0.1", server.port, "token", "alice"))
         vm.connect()
         idleUntil { server.requests.any { it.startsWith("GET /api/profile") } && vm.connected.value }
@@ -83,25 +82,23 @@ class UserAvatarTest {
         }
     }
 
-    private fun opensPreferencesAtTheName(simple: Boolean) {
+    private fun opensPreferencesAtTheName() {
         server().use { server ->
-            val vm = connected(server, simple)
+            val vm = connected(server)
             drawer(vm)
             idleUntil { ui.onAllNodes(hasTestTag("user-avatar") and hasText("alice")).fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithTag("user-avatar").assert(hasText("alice")).performClick()
-            // A Codi l'avatar obre el seu menú (Drawer.kt): «Nom i foto» porta al mateix lloc.
-            if (!simple) ui.onNodeWithText(tr("ca", "app.drawer.profile")).performClick()
             assertEquals(Screen.Prefs, vm.screen.value)
             assertEquals(PrefsPage.General, vm.prefsPage.value)
         }
     }
 
-    @Test fun `the Codi drawer shows the account name when none is saved and the row opens Preferences at the name`() =
-        opensPreferencesAtTheName(simple = false)
+    @Test fun `the drawer shows the account name when none is saved and the row opens Preferences at the name`() =
+        opensPreferencesAtTheName()
 
     @Test fun `a name saved in the profile wins over the account name`() {
         server("""{"prefs":{"gregal_user_name":{"v":"Maria del Mar Puig","t":1},"gregal_user_color":{"v":"#EFA68F","t":1}}}""").use { server ->
-            val vm = connected(server, true)
+            val vm = connected(server)
             idleUntil { vm.userName.value.isNotEmpty() }
             assertEquals("#EFA68F", vm.userColor.value)
             drawer(vm)
@@ -111,7 +108,7 @@ class UserAvatarTest {
 
     @Test fun `Com et dius and the avatar colour are saved to the profile in one POST`() {
         server().use { server ->
-            val vm = connected(server, false)
+            val vm = connected(server)
             prefsScreen(vm)
             val lang = vm.idioma.value
             ui.onNodeWithText(tr(lang, "app.prefs.userName")).performTextInput("Maria del Mar Puig")
@@ -128,7 +125,7 @@ class UserAvatarTest {
 
     @Test fun `changing only the name leaves the colour out of the POST so a newer one from the web is kept`() {
         server("""{"prefs":{"gregal_user_color":{"v":"#EFA68F","t":1}}}""").use { server ->
-            val vm = connected(server, false)
+            val vm = connected(server)
             idleUntil { vm.userColor.value == "#EFA68F" }
             prefsScreen(vm)
             val lang = vm.idioma.value
@@ -167,7 +164,7 @@ class UserAvatarTest {
     @Test fun `a chosen photo is posted raw to the profile and the drawer shows it`() {
         server().use { server ->
             server.bytes = { path -> if (path.startsWith("/api/profile/photo") && server.requests.last().startsWith("GET ")) png() else null }
-            val vm = connected(server, false)
+            val vm = connected(server)
             drawer(vm)
             val photo = png()
             vm.uploadUserPhoto(photo)
@@ -183,7 +180,7 @@ class UserAvatarTest {
     @Test fun `Treu la foto sends DELETE and the initials come back`() {
         server(photo = "/api/profile/photo?v=1").use { server ->
             server.bytes = { path -> if (path.startsWith("/api/profile/photo") && server.requests.last().startsWith("GET ")) png() else null }
-            val vm = connected(server, false)
+            val vm = connected(server)
             idleUntil { vm.userPhoto.value != null }
             prefsScreen(vm)
             val lang = vm.idioma.value
@@ -232,7 +229,7 @@ class UserAvatarTest {
     @Test fun `the drawer shows the photo from api me round instead of the initials`() {
         server(photo = "/api/profile/photo?v=1").use { server ->
             server.bytes = { path -> if (path.startsWith("/api/profile/photo") && server.requests.last().startsWith("GET ")) png() else null }
-            val vm = connected(server, true)
+            val vm = connected(server)
             drawer(vm)
             idleUntil { ui.onAllNodesWithTag("user-avatar-photo", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithTag("user-avatar-photo", useUnmergedTree = true).assertExists()

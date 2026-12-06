@@ -39,7 +39,6 @@ class CodeModeLookTest {
     // Un servidor que no respon: res de real hi arriba.
     private fun vm(): GregalViewModel = GregalViewModel(app).also {
         it.attachPrefs(Prefs(app))
-        it.setSimpleVents(false)
         it.setIdioma("ca")
         it.setConn(Conn("127.0.0.1", "9", "", local = true))
     }

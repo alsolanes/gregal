@@ -31,12 +31,11 @@ class VentsNoModeTest {
     private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
     private val ponent = Wind("ponent", "Ponent", "#29ADFF", "Webs")
 
-    private fun vm(simple: Boolean) = GregalViewModel(app).also {
+    private fun vm() = GregalViewModel(app).also {
         it.attachPrefs(Prefs(app))
         it.setIdioma("ca")
         // Un servidor que no respon: el mode és el de per defecte, que es veia com «Actua».
         it.setConn(Conn("127.0.0.1", "9", "", local = true))
-        it.setSimpleVents(simple)
     }
 
     private fun show(content: @Composable () -> Unit) {
@@ -65,18 +64,18 @@ class VentsNoModeTest {
         assertNoMode()
     }
 
-    private fun windChat(simple: Boolean) {
-        val vm = vm(simple)
+    private fun windChat() {
+        val vm = vm()
         show { WindConversation(vm, "ca", xaloc, onBack = {}) }
         assertNoModeInChatOrPlus()
     }
 
-    private fun rotllanaChat(simple: Boolean) {
-        val vm = vm(simple)
+    private fun rotllanaChat() {
+        val vm = vm()
         show { RotllanaConversation(vm, "ca", Rotllana("r1", "Colla", listOf("xaloc", "ponent")), listOf(xaloc, ponent), onBack = {}) }
         assertNoModeInChatOrPlus()
     }
 
-    @Test fun `el xat d'un vent no té mode`() = windChat(simple = false)
-    @Test fun `el xat d'una rotllana no té mode`() = rotllanaChat(simple = false)
+    @Test fun `el xat d'un vent no té mode`() = windChat()
+    @Test fun `el xat d'una rotllana no té mode`() = rotllanaChat()
 }

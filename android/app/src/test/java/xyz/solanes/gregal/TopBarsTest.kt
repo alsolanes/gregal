@@ -40,7 +40,6 @@ class TopBarsTest {
     // Un servidor que no respon: les pantalles carreguen i no hi arriba res de real.
     private fun vm(): GregalViewModel = GregalViewModel(app).also {
         it.attachPrefs(Prefs(app))
-        it.setSimpleVents(false)
         it.setIdioma("ca")
         it.setConn(Conn("127.0.0.1", "9", "", local = true))
     }

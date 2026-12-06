@@ -111,10 +111,10 @@ class VentsExperienceTest {
         // La portada és el fil de Gregal; cerca, «Crea» i directori són a «Xats» (menú).
         ui.waitForIdle()
         if (vm.winds.value.isNotEmpty()) ui.onNodeWithTag("home-menu").assertExists()
-        ui.runOnIdle { vm.openVentsPanel("chats") }
+        // Explora s'obre des del calaix (un sol calaix, sense modes): el panell «explore».
+        ui.runOnIdle { vm.openVentsPanel("explore") }
         ui.waitForIdle()
         val lang = vm.idioma.value
-        ui.onNodeWithContentDescription(ventsCopy(lang, "explore")).performClick()
         // L'acció de clic directa: l'avís d'error (sense servidor a la prova) pot tapar el final del menú.
         ui.onNodeWithText(ventsCopy(lang, "library")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         ui.onNodeWithText(tr(lang, "app.library.about")).assertExists()

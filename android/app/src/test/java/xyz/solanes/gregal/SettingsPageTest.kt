@@ -31,7 +31,6 @@ class SettingsPageTest {
     private fun vm(): GregalViewModel {
         val vm = GregalViewModel(app)
         vm.attachPrefs(Prefs(app))
-        vm.setSimpleVents(true)
         vm.go(Screen.Company)
         vm.resetBackStackForTest()
         return vm

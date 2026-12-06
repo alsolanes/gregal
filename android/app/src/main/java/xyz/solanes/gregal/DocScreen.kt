@@ -110,8 +110,8 @@ fun DocScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val docs by vm.docs.collectAsState()
     val st by vm.state.collectAsState()
     val conn by vm.conn.collectAsState()
-    val vents by vm.simpleVents.collectAsState()
-    val project = docsProjectName(st.cwd, st.project, vents)
+    // Sense modes: els documents del projecte obert, si n'hi ha un.
+    val project = docsProjectName(st.cwd, st.project, vents = false)
     // Torna a llegir les llistes en obrir un document: el que s'acaba de crear hi surt.
     LaunchedEffect(project != null, ref?.id) { vm.loadDocs(project != null) }
     LaunchedEffect(ref) { ref?.let { vm.followDoc(it) } }
