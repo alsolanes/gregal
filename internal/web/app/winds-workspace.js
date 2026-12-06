@@ -343,7 +343,27 @@
   composer.onsubmit=e=>{e.preventDefault();submit().catch(fail);};content.append(composer);paintVoice();
   // La carpeta va fora del quadre d'escriure, a sota i més petita: dins ocupava
   // una línia sencera i semblava un camp més del missatge.
-  if(workspace){const line=el('div','vw-folder-hint vw-folder-under');line.title=state.workspace;line.append(folder(),el('span','',state.workspace));content.append(line);}
+  // Ara hi és sempre (abans només als projectes, en gris i sense poder-la
+  // canviar): un xip «Treballant a <carpeta> · C:\…\pare ▾» que obre el
+  // selector. Els vents treballen a la carpeta de la sessió, la mateixa que Codi.
+  const ws=(workspace&&(state.active?.workspace||state.active?.path))||root.gregal?.state?.cwd||state.workspace;
+  if(ws)content.append(folderChip(ws,workspace));
+ }
+ function folderChip(ws,project){
+  const F=root.gregalFolder,chip=el('button','vw-folder-chip vw-folder-under');chip.type='button';
+  const where=F?.shortParent?F.shortParent(ws):'';
+  chip.title=t('Els vents treballen a ','The winds work in ')+ws+' — '+t('fes-hi clic per canviar-la','click to change it');chip.setAttribute('aria-label',chip.title);chip.setAttribute('aria-haspopup','dialog');
+  chip.append(folder(),el('span','vw-folder-chip-text',t('Treballant a ','Working in ')),el('b','',F?.folderName?F.folderName(ws):ws.split(/[\\/]/).pop()));
+  if(where)chip.append(el('span','vw-folder-chip-where',where));
+  chip.append(el('span','vw-folder-chip-caret','▾'));
+  // En un projecte, canviar de carpeta vol dir obrir-ne un altre; si no, la
+  // conversa segueix i el proper missatge ja treballa a la nova carpeta.
+  chip.onclick=()=>(project?chooseFolder():changeFolderHere()).catch(fail);
+  return chip;
+ }
+ async function changeFolderHere(){
+  if(!root.gregalPanels?.workspaces?.pick)return chooseFolder();
+  return root.gregalPanels.workspaces.pick({title:t('On han de treballar els vents?','Where should the winds work?'),onChoose:async path=>{try{await switchFolder(path);await refreshProjects();render();return true;}catch(e){fail(e);return false;}}});
  }
  // En tocar «A fons», una línia que diu què fa i se'n va sola en 2,5 s: qui
  // ja ho coneix no l'ha de tancar ni li tapa res.

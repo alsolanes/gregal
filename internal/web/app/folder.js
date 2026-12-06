@@ -47,7 +47,21 @@
     return 'folder.openFiles';
   }
 
-  const pure = { folderName, folderInfo, worktreeLabel, openLabelKey };
+  // On és la carpeta, curt: la unitat i els dos trossos de sobre del nom
+  // («C:\…\clients\acme» per a C:\Users\ana\feina\clients\acme\web). El xip
+  // de la carpeta ho ensenya al costat del nom; la ruta sencera, al títol.
+  function shortParent(p) {
+    const raw = String(p || '').trim();
+    const sep = raw.includes('\\') ? '\\' : '/';
+    const parts = raw.split(/[\\/]+/).filter(Boolean).slice(0, -1);
+    const fromRoot = /^[\\/]/.test(raw);
+    if (!parts.length) return fromRoot && raw.length > 1 ? sep : '';
+    const root = /^[A-Za-z]:$/.test(parts[0]) ? parts.shift() + sep : fromRoot ? sep : '';
+    if (parts.length <= 2) return root + parts.join(sep);
+    return root + '…' + sep + parts.slice(-2).join(sep);
+  }
+
+  const pure = { folderName, folderInfo, worktreeLabel, openLabelKey, shortParent };
   if (typeof module !== 'undefined' && module.exports) module.exports = pure;
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
@@ -217,8 +231,13 @@
     const el = $('hintFolder');
     if (!el) return;
     el.hidden = !info.name;
-    el.innerHTML = info.name ? '<span class="hint-folder-sep">·</span>' + ICON + '<span>' + esc(T('folder.in', 'in')) + ' <b>' + esc(info.name) + '</b></span>' : '';
-    const title = T('folder.hintTitle', 'Gregal is working in {path}').replace('{path}', info.path);
+    // Un xip ben visible (també a l'inici): «📁 Treballant a web · C:\…\acme ▾».
+    // Abans era «· a web» en gris i l'inici no l'ensenyava.
+    const where = shortParent(info.path);
+    el.innerHTML = info.name ? '<span class="hint-folder-sep">·</span>' + ICON + '<span class="hint-folder-text">' + esc(T('folder.workingIn', 'Working in')) + ' <b>' + esc(info.name) + '</b>' +
+      (where ? '<span class="hint-folder-where">' + esc(where) + '</span>' : '') + '</span><span class="hint-folder-caret" aria-hidden="true">▾</span>' : '';
+    el.setAttribute('aria-haspopup', 'menu');
+    const title = T('folder.hintTitle', 'Gregal is working in {path}').replace('{path}', info.path) + ' — ' + T('folder.hintChange', 'click to change it');
     el.title = title;
     el.setAttribute('aria-label', title);
   }

@@ -180,7 +180,10 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
    el mateix espai buit a la dreta (logo + separació) compensa la caixa. */
 #hero h1 { padding-right:48px; }
 :root[data-theme="calma"] #hero h1::before, :root[data-theme="calma"] #side .brand .rail-brand img { filter:hue-rotate(160deg) saturate(.8) brightness(1.02); }
-#conversationPane:has(#hero:not([hidden])) #hint { display:none; }
+/* A l'inici, sota el camp només hi queda la carpeta on treballarà la conversa. */
+#conversationPane:has(#hero:not([hidden])) #hint { font-size:0; justify-content:center; }
+#conversationPane:has(#hero:not([hidden])) #hint > :not(#hintFolder) { display:none; }
+#conversationPane:has(#hero:not([hidden])) #hint #hintFolder { font-size:var(--t1); }
 #heroMore .home-recent { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; border:0; }
 #heroMore .home-recent-head { grid-column:1 / -1; padding:8px 4px 0; font-size:var(--t2); color:var(--faint); }
 #heroMore .home-recent-row { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:10px; min-height:84px;
