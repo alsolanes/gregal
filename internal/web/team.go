@@ -250,7 +250,14 @@ func (s *Server) runTeamFlow(ctx context.Context, run teamFlowRun, emit func(str
 				seat.System += s.windMemorySystem(node.Wind) + companion.WindBrainSystem(s.windBrain(node.Wind)) + s.windSkillsSystem(node.Wind)
 				ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(node.Wind))
 			}
-			out, model, err := s.runTeamSeat(ctx, cfg, role, seat, seatWorkspace, language, name, task, run.winds, emit, run.steer)
+			// Cada eina que fa el membre és un senyal de vida: abans el gos
+			// guardià només els veia arrencar i acabar, i un constructor que
+			// treballava més de 8 minuts seguits es tallava com a «encallat».
+			seatEmit := func(kind string, v any) {
+				toca()
+				emit(kind, v)
+			}
+			out, model, err := s.runTeamSeat(ctx, cfg, role, seat, seatWorkspace, language, name, task, run.winds, seatEmit, run.steer)
 			if err == nil && node.CrewAssigned {
 				if readOnly() {
 					return "", errors.New("read-only session denied crew file integration")
@@ -433,7 +440,14 @@ func teamFailureReason(err error, ctx context.Context) string {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return "timeout"
 	}
-	return ""
+	// La resta (un fitxer assignat que algú ha canviat mentrestant, un
+	// permís que no deixa integrar, el proveïdor que falla): abans tornava
+	// "" i la colla deia «No hem pogut acabar la feina (failed)» sense cap
+	// motiu. Va sanejat, sense adreces amb credencials.
+	if err == nil || ctx.Err() != nil {
+		return ""
+	}
+	return oneLine(redactError(err), 240)
 }
 
 func teamErrorKind(err error, ctx context.Context) string {
