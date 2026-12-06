@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
  * La barra de baix: les quatre parts dels Vents (Inici, Avui, Xats i l'equip
  * de vents) i Codi, l'altre mode, a un toc. Abans Avui i Xats només eren al
  * calaix des de la portada i canviar a Codi demanava obrir el calaix i el
- * selector de mode. La mateixa barra surt a la portada de Codi, amb Codi triat,
- * perquè tornar sigui el mateix gest.
+ * selector de mode. La mateixa barra surt al xat de Codi (portada i converses),
+ * amb Codi triat, perquè tornar sigui el mateix gest.
  */
 internal object NavDest {
     const val Home = "home"

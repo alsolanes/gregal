@@ -1,0 +1,124 @@
+package xyz.solanes.gregal
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+import java.io.File
+
+/**
+ * El mode Codi és una part de l'app com les altres: la barra de baix hi és
+ * també dins d'una conversa (abans només a la portada buida, i el toc a Codi
+ * et deixava a l'última conversa sense camí de tornada) i la capçalera és la
+ * de la resta de pantalles. Captures a `build/code-mode/`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+class CodeModeLookTest {
+    @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private val app get() = ApplicationProvider.getApplicationContext<Application>()
+
+    // Un servidor que no respon: res de real hi arriba.
+    private fun vm(): GregalViewModel = GregalViewModel(app).also {
+        it.attachPrefs(Prefs(app))
+        it.setSimpleVents(false)
+        it.setIdioma("ca")
+        it.setConn(Conn("127.0.0.1", "9", "", local = true))
+    }
+
+    private fun GregalViewModel.putMsgs(list: List<ChatMsg>) {
+        val f = GregalViewModel::class.java.getDeclaredField("_msgs").apply { isAccessible = true }
+        (f.get(this) as MutableStateFlow<List<ChatMsg>>).value = list
+    }
+
+    private val conversa = listOf(
+        ChatMsg("user", "Per què falla el login amb tokens caducats?"),
+        ChatMsg("assistant", "El middleware compara `exp` amb l'hora local sense marge. He afegit 30 s de tolerància a `auth/token.go` i un test que ho cobreix.\n\n```go\nif now.After(exp.Add(30 * time.Second)) {\n    return ErrExpired\n}\n```\n\nEls tests passen."),
+        ChatMsg("user", "Perfecte, fes-ne el commit"),
+    )
+
+    private fun show(pal: GregalPalette, content: @Composable () -> Unit) {
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = pal.scheme()) { GregalBg { content() } }
+            }
+        }
+        ui.mainClock.advanceTimeBy(800)
+    }
+
+    private fun save(name: String) {
+        val view = ui.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
+        File("build/code-mode/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun `dins d'una conversa de Codi la barra de baix hi es, amb Codi triat`() {
+        val vm = vm()
+        vm.putMsgs(conversa)
+        show(DarkPal) { ChatScreen(vm) {} }
+        save("codi-conversa-fosc")
+        ui.onNodeWithTag("bottom-bar").assertExists()
+        ui.onNodeWithTag("nav-code").assertIsSelected()
+        ui.onNodeWithTag("chat-composer-area").assertExists()
+        // La capçalera de totes les pantalles: sense projecte, «Codi».
+        ui.onNodeWithTag(GregalTopBarTitle, useUnmergedTree = true).assertTextEquals("Codi")
+        ui.onNodeWithTag("top-bar-title-button").assertExists()
+    }
+
+    @Test fun `el titol es el projecte obert, o Codi`() {
+        assertEquals("botiga", codeChatTitle("ca", "botiga"))
+        assertEquals("botiga", codeChatTitle("ca", "/home/anna/botiga/"))
+        assertEquals("botiga", codeChatTitle("ca", "C:\\dev\\botiga"))
+        assertEquals("Codi", codeChatTitle("ca", " "))
+        assertEquals("Code", codeChatTitle("en", ""))
+    }
+
+    @Test fun `la teva bombolla es la mateixa que als Vents`() {
+        assertEquals(DarkPal.ink.copy(alpha = .10f), userBubbleColor(DarkPal))
+        assertEquals(LightPal.ink.copy(alpha = .06f), userBubbleColor(LightPal))
+    }
+
+    @Test fun `la portada de Codi porta la barra de baix`() {
+        val vm = vm()
+        show(DarkPal) { ChatScreen(vm) {} }
+        save("codi-portada-fosc")
+        ui.onNodeWithTag("bottom-bar").assertExists()
+        ui.onNodeWithTag("nav-code").assertIsSelected()
+    }
+
+    @Test fun `conversa de Codi en clar`() {
+        val vm = vm()
+        vm.putMsgs(conversa)
+        show(LightPal) { ChatScreen(vm) {} }
+        save("codi-conversa-clar")
+        ui.onNodeWithTag("bottom-bar").assertExists()
+    }
+
+    // La referència: l'inici dels Vents, amb la mateixa barra.
+    @Test fun `els vents de referencia`() {
+        val vm = vm()
+        show(DarkPal) { CompanyScreen(vm) {} }
+        save("vents-fosc")
+        ui.onNodeWithTag("bottom-bar").assertExists()
+    }
+}

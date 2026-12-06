@@ -367,6 +367,10 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
     }
 }
 
+/** El títol de la capçalera del xat de Codi: el projecte obert o, sense, «Codi» (pur: testejable). */
+internal fun codeChatTitle(lang: String, project: String): String =
+    project.trim().trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { navLabel(lang, NavDest.Code) }
+
 /** Els marges de la llista del xat: fora (s'atura a les barres) o, amb vidre
  *  esmerilat, dins (passa per sota de les barres i s'hi veu desenfocada). */
 internal fun chatListPadding(bars: PaddingValues, frosted: Boolean): Pair<PaddingValues, PaddingValues> =
@@ -694,74 +698,62 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val frost = rememberFrost()
 
     Scaffold(
-        containerColor = Color.Transparent,
+        // El full pla de la resta de l'app (com els Vents): sense el vel de dalt
+        // ni el degradat del fons, que feien de Codi una altra app. Amb Vidre,
+        // transparent perquè el fons esmerilat hi passi.
+        containerColor = if (frost != null) Color.Transparent else Pagina,
         topBar = {
-            TopAppBar(
-                modifier = Modifier.frostGlass(frost).testTag("chat-top-bar"),
-                navigationIcon = {
-                    IconButton(onClick = onMenu) { Icon(Icons.Rounded.Menu, tr(lang, "app.nav.menu"), tint = Ink) }
-                },
-                title = {
-                    // Estil ChatGPT: el títol és el model, centrat, i prou.
-                    // El projecte és al capdamunt del calaix.
-                    CappedFontScale(1.3f) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = { showModelMenu = true }) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        st.modelName.ifEmpty { prettyModelName(st.model) }.ifEmpty { st.currentRole.ifEmpty { "Gregal" } },
-                                        color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Muted, modifier = Modifier.size(18.dp))
-                                }
-                                if (st.project.isNotBlank()) {
-                                    Text(
-                                        st.project + if (st.branch.isNotBlank()) " · " + st.branch else "",
-                                        color = Faint, fontSize = GregalSize.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
+            // La capçalera de totes les pantalles (GregalTopBar): el projecte de
+            // títol i, a sota, el model (tocar-lo el canvia) i la branca.
+            val model = st.modelName.ifEmpty { prettyModelName(st.model) }.ifEmpty { st.currentRole.ifEmpty { "Gregal" } }
+            CappedFontScale(1.3f) {
+                GregalTopBar(
+                    title = codeChatTitle(lang, st.project),
+                    lang = lang,
+                    onMenu = onMenu,
+                    subtitle = listOf(model, st.branch).filter { it.isNotBlank() }.joinToString(" · "),
+                    modifier = Modifier.frostGlass(frost).testTag("chat-top-bar"),
+                    onTitleClick = { showModelMenu = true },
+                    titleAnchor = { ModelMenu(vm, st, showModelMenu, { showModelMenu = false }) },
+                    actions = {
+                        // Una sola acció: conversa nova. Desfés i GitHub són al
+                        // calaix; pla i comparació al desplegable.
+                        IconButton(onClick = { if (busy) confirmNew = true else { vm.newSession(); vm.go(Screen.Chat) } }) {
+                            Icon(Icons.Rounded.Add, tr(lang, "nav.new"), tint = Ink, modifier = Modifier.size(24.dp))
                         }
-                        ModelMenu(vm, st, showModelMenu, { showModelMenu = false })
-                    }
-                    }
-                },
-                actions = {
-                    // Una sola acció, com ChatGPT: conversa nova. Desfés i
-                    // GitHub són al calaix; pla i comparació al desplegable.
-                    IconButton(onClick = { if (busy) confirmNew = true else { vm.newSession(); vm.go(Screen.Chat) } }) {
-                        Icon(Icons.Rounded.Add, tr(lang, "nav.new"), tint = Ink, modifier = Modifier.size(24.dp))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
+                    },
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
-            // Mentre falta el proveïdor no hi ha res a enviar, i amb el
-            // teclat obert el composer tapava «Desa i comença».
-            // A la tauleta, el composer té la mateixa amplada de lectura que el xat.
-            if (!(msgs.isEmpty() && needsProvider) && !opening) Box(Modifier.frostGlass(frost).testTag("chat-composer-area")) {
-                composerArea(
-                    Modifier.imePadding().fillMaxWidth()
-                        .wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = ChatMaxWidth)
-                        .landing(flip, flipScope, motion),
-                )
-            }
-            // La portada de Codi porta la mateixa barra que els Vents (BottomNav.kt), amb Codi triat:
-            // tornar als vents és un toc. Dins d'una conversa, no hi és (el compositor mana).
+            // La barra de baix (BottomNav.kt), amb Codi triat, també dins d'una
+            // conversa: Codi és una part de l'app com Inici o Xats, i en tocar
+            // Codi s'obre l'última conversa, d'on abans no hi havia camí de
+            // tornada sense el calaix. Fora mentre escrius (el teclat hi és),
+            // com als Vents.
             @OptIn(ExperimentalLayoutApi::class)
             val typing = WindowInsets.isImeVisible
-            if (opening && !typing) GregalBottomBar(lang, NavDest.Code, onSelect = { dest ->
-                when (dest) {
-                    NavDest.Code -> Unit
-                    NavDest.Home -> vm.switchArea(AppArea.Vents)
-                    NavDest.Winds -> { vm.switchArea(AppArea.Vents); vm.openVentsPanel("directory") }
-                    else -> { vm.switchArea(AppArea.Vents); vm.openVentsPanel(dest) }
+            Column {
+                // Mentre falta el proveïdor no hi ha res a enviar, i amb el
+                // teclat obert el composer tapava «Desa i comença».
+                // A la tauleta, el composer té la mateixa amplada de lectura que el xat.
+                if (!(msgs.isEmpty() && needsProvider) && !opening) Box(Modifier.frostGlass(frost).testTag("chat-composer-area")) {
+                    composerArea(
+                        Modifier.imePadding().fillMaxWidth()
+                            .wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = ChatMaxWidth)
+                            .landing(flip, flipScope, motion),
+                    )
                 }
-            }, windsName = VentNom.plural.replaceFirstChar { it.uppercase() })
+                if (!typing) GregalBottomBar(lang, NavDest.Code, onSelect = { dest ->
+                    when (dest) {
+                        NavDest.Code -> Unit
+                        NavDest.Home -> vm.switchArea(AppArea.Vents)
+                        NavDest.Winds -> { vm.switchArea(AppArea.Vents); vm.openVentsPanel("directory") }
+                        else -> { vm.switchArea(AppArea.Vents); vm.openVentsPanel(dest) }
+                    }
+                }, windsName = VentNom.plural.replaceFirstChar { it.uppercase() })
+            }
         },
     ) { pad ->
         if (msgs.isEmpty() && needsProvider) {
@@ -1397,18 +1389,15 @@ fun MsgRow(m: ChatMsg, stable: Int, lang: String = "ca", onCopyNotice: () -> Uni
     when {
         m.role == "user" -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.End) {
-            // La bombolla de l'usuari, tenyida de l'accent, fins al 85 % de
-            // l'amplada i amb la cantonada de baix a la dreta més tancada: amb
-            // `Superficie` en fosc es confonia amb el fons i, si el text era
-            // llarg, semblava una línia més de la resposta.
+            // La mateixa bombolla que als Vents: un vel de tinta (l'accent queda
+            // per a l'acció), la forma, l'ample i el cos del fil comuns.
             Surface(
-                shape = RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp),
-                color = Sea.copy(alpha = if (LocalPal.current.dark) 0.18f else 0.12f),
-                modifier = Modifier.fillMaxWidth(0.85f).wrapContentWidth(Alignment.End).testTag("user-bubble"),
+                shape = GregalShape.bubble,
+                color = userBubbleColor(LocalPal.current),
+                modifier = Modifier.fillMaxWidth(GregalChat.userWidth).wrapContentWidth(Alignment.End).testTag("user-bubble"),
             ) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                    Text(m.text, color = Ink, style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = GregalSize.body, lineHeight = 22.sp))
+                Column(Modifier.padding(horizontal = GregalChat.bubblePadH, vertical = GregalChat.bubblePadV)) {
+                    Text(m.text, color = Ink, style = GregalType.chatBody)
                 }
             }
         }
