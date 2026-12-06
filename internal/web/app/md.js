@@ -17,6 +17,11 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  // Una foto de la web que no carrega (404, un servidor que no la deixa
+  // enllaçar) o que és un píxel de mostra se'n va del tot: abans quedava una
+  // capsa buida a la galeria o a la targeta. El CSS tanca el forat que deixa.
+  const PHOTO_GUARD = ' onerror="this.remove()" onload="if(this.naturalWidth&&this.naturalWidth<40)this.remove()"';
+
   // inline aplica codi, enllaços, negreta, cursiva i ratllat a una línia ja
   // escapada. El codi va primer i es protegeix perquè dins no s'hi apliqui res.
   function inline(t) {
@@ -28,7 +33,7 @@
     // (winds_card_images.go): mentre arriba la resposta, no es veu.
     t = t.replace(/!\[[^\]\n]*\]\(\s*image:[^)\n]*(?:\)|$)/g, "");
     // ![alt](http://…) — imatge; abans que l'enllaç perquè el prefix ! el distingeix.
-    t = t.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, alt, src) => '<img class="md-img" src="' + src + '" alt="' + esc(alt) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">');
+    t = t.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, alt, src) => '<img class="md-img" src="' + src + '" alt="' + esc(alt) + '" loading="lazy" referrerpolicy="no-referrer"' + PHOTO_GUARD + '>');
     // ![alt](/api/winds/image?id=…) — una imatge que ha fet un vent: l'API vol
     // la clau, així que l'app la baixa i hi posa el src (attach.js).
     t = t.replace(/!\[([^\]\n]*)\]\((\/api\/winds\/image\?id=[a-f0-9]{24}\.(?:jpg|png|webp))\)/g, '<img class="md-img gregal-img" data-gregal-img="$2" alt="$1" loading="lazy">');
@@ -123,7 +128,7 @@
     const a = esc(String(alt || "").trim());
     if (WIND_IMG.test(u)) return '<img class="gc-hero gregal-img" data-gregal-img="' + esc(u) + '" alt="' + a + '" loading="lazy">';
     const url = safeUrl(u);
-    return url ? '<img class="gc-hero" src="' + url + '" alt="' + a + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : "";
+    return url ? '<img class="gc-hero" src="' + url + '" alt="' + a + '" loading="lazy" referrerpolicy="no-referrer"' + PHOTO_GUARD + '>' : "";
   }
   const str = (v) => esc(String(v == null ? "" : v).trim());
   function parseCard(code) {
@@ -404,7 +409,7 @@
     const pics = [[x.image, "gx-photo"]].concat((Array.isArray(x.images) ? x.images : []).map((u) => [u, "gx-photo"]), [[x.logo, "gx-logo"]])
       .filter(([u], i, all) => safeUrl(u) && all.findIndex(([v]) => v === u) === i).slice(0, max);
     return '<div class="gx-media" data-initial="' + esc(name.trim().charAt(0).toUpperCase()) + '">' +
-      pics.map(([u, cls]) => '<img class="' + cls + '" src="' + safeUrl(u) + '" alt="' + esc(name) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">').join("") + "</div>";
+      pics.map(([u, cls]) => '<img class="' + cls + '" src="' + safeUrl(u) + '" alt="' + esc(name) + '" loading="lazy" referrerpolicy="no-referrer"' + (cls === "gx-photo" ? PHOTO_GUARD : ' onerror="this.remove()"') + '>').join("") + "</div>";
   }
   function compareCard(code) {
     const o = parseCard(code);
@@ -418,12 +423,14 @@
     const keys = [];
     facts.forEach((f) => f.forEach(([k]) => { if (!keys.includes(k)) keys.push(k); }));
     const shown = keys.slice(0, 8);
+    // Cap foto ni logo a cap fitxa: sense la capsa grisa amb la inicial.
+    const media = items.some((x) => [x.image, x.logo].concat(Array.isArray(x.images) ? x.images : []).some(safeUrl));
     let h = '<div class="gregal-card gregal-compare ' + (paged ? "gx-paged" : "gx-row") + '"><div class="gc-body">' + (title ? '<strong class="gc-title">' + esc(title) + "</strong>" : "") +
       (o.subtitle ? '<span class="gc-subtitle">' + str(o.subtitle) + "</span>" : "") +
-      '<div class="gx-carousel"><div class="gx-track" tabindex="0" role="region" aria-label="' + esc(title) + '" style="--gx-rows:' + (shown.length + (paged ? 3 : 2)) + '">';
+      '<div class="gx-carousel"><div class="gx-track" tabindex="0" role="region" aria-label="' + esc(title) + '" style="--gx-rows:' + (shown.length + (paged ? 3 : 2) - (media ? 0 : 1)) + '">';
     items.forEach((x, i) => {
       const url = safeUrl(x.url);
-      h += '<article class="gx-item' + (x.pick ? " gx-pick" : "") + '" aria-label="' + (i + 1) + " / " + items.length + '">' + compareMedia(x, paged ? 2 : 1) +
+      h += '<article class="gx-item' + (x.pick ? " gx-pick" : "") + '" aria-label="' + (i + 1) + " / " + items.length + '">' + (media ? compareMedia(x, paged ? 2 : 1) : "") +
         '<div class="gx-name"><b>' + (url ? '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + str(x.name) + "</a>" : str(x.name)) + "</b>" +
         (x.pick ? '<em class="gx-badge">' + label("card.pick", "La tria") + "</em>" : "") + "</div>";
       if (paged) {
