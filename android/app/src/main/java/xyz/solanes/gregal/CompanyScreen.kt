@@ -2082,7 +2082,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
     val displayName = speakerName.ifBlank { speaker?.name.orEmpty() }
     // La teva, una bombolla discreta (les respostes ja no en porten): un vel de tinta,
     // perquè la superfície alta en fosc gairebé no es distingia del fons del xat.
-    val ownBackground = LocalPal.current.let { it.ink.copy(alpha = if (it.dark) .10f else .06f) }
+    val ownBackground = userBubbleColor(LocalPal.current)
     val ownText = Ink
     // L'hora arriba del backend en segons Unix; els missatges creats en aquesta
     // sessió (enviats per l'app) són en millis. Unificat a millis una sola volta.

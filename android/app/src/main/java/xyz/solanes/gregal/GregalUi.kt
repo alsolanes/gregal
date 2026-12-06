@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,8 +85,14 @@ fun GregalTopBar(
     onBack: (() -> Unit)? = null,
     subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    modifier: Modifier = Modifier,
+    /** El títol es pot tocar (amb ⌄): el xat de Codi hi obre el model. */
+    onTitleClick: (() -> Unit)? = null,
+    /** El que penja del títol (un desplegable ancorat a sota). */
+    titleAnchor: @Composable () -> Unit = {},
 ) {
     TopAppBar(
+        modifier = modifier,
         navigationIcon = {
             when {
                 onBack != null -> IconButton(onClick = onBack) {
@@ -97,17 +104,29 @@ fun GregalTopBar(
             }
         },
         title = {
-            Column {
-                // Amb tres accions i la lletra gran, un títol llarg s'encongeix
-                // fins a 14 sp abans de tallar-se.
-                BasicText(
-                    title, style = GregalType.title.copy(color = Ink),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }.testTag(GregalTopBarTitle),
-                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = GregalType.title.fontSize),
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(subtitle, style = GregalType.caption, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box {
+                Row(
+                    if (onTitleClick == null) Modifier
+                    else Modifier.clip(GregalShape.small).clickable(role = Role.Button, onClick = onTitleClick)
+                        .padding(end = 4.dp).testTag("top-bar-title-button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f, fill = false)) {
+                        // Amb tres accions i la lletra gran, un títol llarg s'encongeix
+                        // fins a 14 sp abans de tallar-se.
+                        BasicText(
+                            title, style = GregalType.title.copy(color = Ink),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }.testTag(GregalTopBarTitle),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = GregalType.title.fontSize),
+                        )
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(subtitle, style = GregalType.caption, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("top-bar-subtitle"))
+                        }
+                    }
+                    if (onTitleClick != null) Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Muted, modifier = Modifier.size(18.dp))
                 }
+                titleAnchor()
             }
         },
         actions = actions,

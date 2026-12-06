@@ -25,8 +25,8 @@ import org.robolectric.annotation.LooperMode
 
 /**
  * Totes les pantalles dels dos calaixos fan servir la mateixa capçalera
- * (`GregalTopBar`): el mateix títol, la mateixa mida. Excepcions: els xats
- * (Codi i la conversa amb un vent), amb capçalera pròpia.
+ * (`GregalTopBar`): el mateix títol, la mateixa mida. També el xat de Codi
+ * (CodeModeLookTest). Excepció: la conversa amb un vent, amb capçalera pròpia.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h1600dp")

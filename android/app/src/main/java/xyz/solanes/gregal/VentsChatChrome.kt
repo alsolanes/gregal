@@ -169,6 +169,10 @@ internal val ChatHeaderInset = 62.dp
 /** El fons de la conversa d'un vent: la superfície amb un vel suau del seu color. */
 internal fun windWash(accent: Color, surface: Color): Color = accent.copy(alpha = 0.06f).compositeOver(surface)
 
+/** La teva bombolla, als Vents i a Codi: un vel de tinta (10 % en fosc, 6 % en clar);
+ *  la superfície alta en fosc gairebé no es distingia del fons del xat. */
+internal fun userBubbleColor(pal: GregalPalette): Color = pal.ink.copy(alpha = if (pal.dark) .10f else .06f)
+
 /** Les bombolles del vent, tenyides del seu color com els punts d'escriure (16 %). */
 internal fun windBubbleColor(accent: Color, background: Color): Color = accent.copy(alpha = 0.16f).compositeOver(background)
 
