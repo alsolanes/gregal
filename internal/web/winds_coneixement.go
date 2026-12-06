@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/companion"
 	"gregal/internal/llm"
 	"gregal/internal/skills"
@@ -45,7 +46,7 @@ func (s *Server) windSkills(windID string) []skills.Skill {
 // windSkillsSystem és l'índex que va al prompt del vent: només noms i
 // descripcions. El cos només arriba via l'eina `skill`.
 func (s *Server) windSkillsSystem(windID string) string {
-	idx := skills.Index(s.windSkills(windID))
+	idx := skills.Index(windAndPersonalSkills(s.windSkills(windID), agent.DirsSkills("")))
 	if idx == "" {
 		return ""
 	}
@@ -326,4 +327,26 @@ func (s *Server) handleWindsResum(w http.ResponseWriter, r *http.Request) {
 		out = append(out, map[string]any{"id": wind.ID, "nom": wind.Name, "rol": wind.Role, "coneixements": breus})
 	}
 	writeJSON(w, map[string]any{"vents": out})
+}
+
+// windAndPersonalSkills ajunta els coneixements del vent amb les skills de
+// la persona (~/.config/gregal/skills, també les importades de Hermes): els
+// vents les han de veure com Codi. Amb el mateix nom mana la de la persona,
+// com quan l'eina `skill` en busca una (agent.DirsSkillsWith).
+func windAndPersonalSkills(wind []skills.Skill, personal []string) []skills.Skill {
+	per := map[string]skills.Skill{}
+	for _, sk := range wind {
+		per[sk.Nom] = sk
+	}
+	for _, d := range personal {
+		for _, sk := range skills.DeDir(d) {
+			per[sk.Nom] = sk
+		}
+	}
+	out := make([]skills.Skill, 0, len(per))
+	for _, sk := range per {
+		out = append(out, sk)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Nom < out[j].Nom })
+	return out
 }

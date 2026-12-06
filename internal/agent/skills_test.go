@@ -58,3 +58,30 @@ func TestSkillEsDeLectura(t *testing.T) {
 		t.Fatalf("hauria de ser allow: %s", d)
 	}
 }
+
+// Una skill en carpeta (format de Hermes) diu quins fitxers té, i l'eina
+// n'obre un amb `file`; un camí cap a fora es refusa.
+func TestEinaSkillFitxers(t *testing.T) {
+	dir := t.TempDir()
+	sk := filepath.Join(dir, ".gregal", "skills", "recerca", "benchmarks")
+	if err := os.MkdirAll(filepath.Join(sk, "references"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sk, "SKILL.md"), []byte("---\nname: benchmarks\ndescription: rigorous benchmarks\n---\nSee references/checklist.md.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sk, "references", "checklist.md"), []byte("1. Fix the seed."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := ExecIn("", dir, "skill", `{"name":"benchmarks"}`)
+	if err != nil || !strings.Contains(out, "FILES in this skill") || !strings.Contains(out, "references/checklist.md") {
+		t.Fatalf("%q %v", out, err)
+	}
+	out, _, err = ExecIn("", dir, "skill", `{"name":"benchmarks","file":"references/checklist.md"}`)
+	if err != nil || !strings.Contains(out, "Fix the seed") {
+		t.Fatalf("%q %v", out, err)
+	}
+	if _, _, err := ExecIn("", dir, "skill", `{"name":"benchmarks","file":"../../../../x"}`); err == nil {
+		t.Fatal("un camí fora de la skill s'ha de refusar")
+	}
+}

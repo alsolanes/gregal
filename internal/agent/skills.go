@@ -73,6 +73,13 @@ func LlegeixSkill(cwd, nom string) (string, []string, error) {
 // LlegeixSkillDirs és LlegeixSkill amb directoris extra al davant (p. ex.
 // les skills d'un usuari d'un servidor multiusuari).
 func LlegeixSkillDirs(cwd, nom string, extra ...string) (string, []string, error) {
+	return LlegeixSkillFitxer(cwd, nom, "", extra...)
+}
+
+// LlegeixSkillFitxer és LlegeixSkillDirs que, amb fitxer, torna un fitxer
+// de referència d'una skill en carpeta (com `skill_view` de Hermes) en
+// comptes del cos. Sense fitxer, el cos acaba dient quins fitxers té.
+func LlegeixSkillFitxer(cwd, nom, fitxer string, extra ...string) (string, []string, error) {
 	dirs := DirsSkillsWith(extra, cwd)
 	s, ok := skills.Per(nom, dirs...)
 	if ok && !skills.Habilitada(s.Nom) {
@@ -85,7 +92,18 @@ func LlegeixSkillDirs(cwd, nom string, extra ...string) (string, []string, error
 		}
 		return "", nil, fmt.Errorf("no hi ha cap skill que es digui %q; les que hi ha: %s", nom, strings.Join(disponibles, ", "))
 	}
-	return "SKILL " + s.Nom + "\n\n" + s.Cos, nil, nil
+	if fitxer = strings.TrimSpace(fitxer); fitxer != "" {
+		text, err := skills.Fitxer(s, fitxer)
+		if err != nil {
+			return "", nil, err
+		}
+		return "SKILL " + s.Nom + " · " + fitxer + "\n\n" + text, nil, nil
+	}
+	out := "SKILL " + s.Nom + "\n\n" + s.Cos
+	if fs := skills.Fitxers(s); len(fs) > 0 {
+		out += "\n\nFILES in this skill (open one with the skill tool: name and file): " + strings.Join(fs, ", ")
+	}
+	return out, nil, nil
 }
 
 // ContextProjecte és el que se sap del lloc on es treballa: la memòria

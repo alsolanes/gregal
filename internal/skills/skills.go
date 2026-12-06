@@ -48,6 +48,10 @@ type Skill struct {
 	Cos        string
 	// Font diu d'on surt: "integrada" o la ruta del fitxer.
 	Font string
+	// Dir és la carpeta d'una skill en carpeta (<nom>/SKILL.md, el format de
+	// Hermes, Claude Code i Agent Skills), amb els seus fitxers de referència;
+	// buit per a una skill d'un sol fitxer.
+	Dir string
 }
 
 // Curades són les habilitats especialistes del producte que l'usuari pot
@@ -158,27 +162,86 @@ func Integrades() []Skill {
 	return out
 }
 
-// DeDir llegeix els *.md d'un directori. Un directori que no hi és no és
-// cap error: la majoria de projectes no en tindran.
+// DeDir llegeix els *.md d'un directori i les skills en carpeta
+// (<nom>/SKILL.md, i també <categoria>/<nom>/SKILL.md com les desa Hermes).
+// Un directori que no hi és no és cap error: la majoria de projectes no en
+// tindran.
 func DeDir(dir string) []Skill {
 	if strings.TrimSpace(dir) == "" {
 		return nil
 	}
-	rutes, err := filepath.Glob(filepath.Join(dir, "*.md"))
-	if err != nil {
-		return nil
-	}
 	var out []Skill
+	rutes, _ := filepath.Glob(filepath.Join(dir, "*.md"))
 	for _, r := range rutes {
+		if raw, err := os.ReadFile(r); err == nil {
+			if s, ok := Parse(string(raw), r); ok {
+				out = append(out, s)
+			}
+		}
+	}
+	carpetes, _ := filepath.Glob(filepath.Join(dir, "*", "SKILL.md"))
+	mes, _ := filepath.Glob(filepath.Join(dir, "*", "*", "SKILL.md"))
+	for _, r := range append(carpetes, mes...) {
 		raw, err := os.ReadFile(r)
 		if err != nil {
 			continue
 		}
-		if s, ok := Parse(string(raw), r); ok {
+		folder := filepath.Dir(r)
+		if s, ok := ParseNamed(string(raw), r, filepath.Base(folder)); ok {
+			s.Dir = folder
 			out = append(out, s)
 		}
 	}
 	return out
+}
+
+// Fitxers són els fitxers de referència d'una skill en carpeta (camins
+// relatius amb «/», sense SKILL.md ni res d'amagat), fins a 50.
+func Fitxers(s Skill) []string {
+	if s.Dir == "" {
+		return nil
+	}
+	var out []string
+	_ = filepath.WalkDir(s.Dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil || len(out) >= 50 {
+			return filepath.SkipDir
+		}
+		if p != s.Dir && strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if rel, _ := filepath.Rel(s.Dir, p); !d.IsDir() && rel != "SKILL.md" {
+			out = append(out, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	return out
+}
+
+// Fitxer llegeix un fitxer de referència d'una skill en carpeta. El camí
+// ha de quedar dins la carpeta (sense «..» ni enllaços cap a fora).
+func Fitxer(s Skill, rel string) (string, error) {
+	if s.Dir == "" {
+		return "", fmt.Errorf("la skill %q no té fitxers", s.Nom)
+	}
+	base, err := filepath.EvalSymlinks(s.Dir)
+	if err != nil {
+		return "", err
+	}
+	p, err := filepath.EvalSymlinks(filepath.Join(s.Dir, filepath.FromSlash(rel)))
+	if err != nil {
+		return "", fmt.Errorf("la skill %q no té el fitxer %q; té: %s", s.Nom, rel, strings.Join(Fitxers(s), ", "))
+	}
+	if r, err := filepath.Rel(base, p); err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("%q és fora de la skill", rel)
+	}
+	if fi, err := os.Stat(p); err != nil || fi.IsDir() || fi.Size() > 256<<10 {
+		return "", fmt.Errorf("%q no és un fitxer de text de la skill (fins a 256 KB)", rel)
+	}
+	raw, err := os.ReadFile(p)
+	return string(raw), err
 }
 
 // Cataleg són les integrades més les dels directoris donats, per nom.
@@ -252,7 +315,13 @@ func Normalitza(nom string) string {
 // Parse llegeix un fitxer de skill: capçalera entre «---» amb nom i
 // descripcio, i la resta és el cos. Sense capçalera no és una skill: val
 // més ignorar-la que posar un README qualsevol a l'índex del prompt.
-func Parse(raw, font string) (Skill, bool) {
+func Parse(raw, font string) (Skill, bool) { return ParseNamed(raw, font, "") }
+
+// ParseNamed és Parse amb un nom per defecte (el de la carpeta d'una skill
+// en carpeta) per a una capçalera sense `name`. Només compten les claus de
+// primer nivell: les de dins de `metadata:` (Hermes) no tapen les bones, i
+// una descripció en diverses línies (`description: >`) s'ajunta.
+func ParseNamed(raw, font, defName string) (Skill, bool) {
 	text := strings.ReplaceAll(raw, "\r\n", "\n")
 	if !strings.HasPrefix(text, "---\n") {
 		return Skill{}, false
@@ -263,13 +332,14 @@ func Parse(raw, font string) (Skill, bool) {
 	}
 	cap := text[4 : 4+fi]
 	cos := strings.TrimLeft(text[4+fi+len("\n---"):], "\n")
-	s := Skill{Font: font, Cos: strings.TrimSpace(cos)}
-	for _, linia := range strings.Split(cap, "\n") {
+	s := Skill{Font: font, Cos: strings.TrimSpace(cos), Nom: Normalitza(defName)}
+	linies := strings.Split(cap, "\n")
+	for i, linia := range linies {
 		clau, valor, tallat := strings.Cut(linia, ":")
-		if !tallat {
+		if !tallat || strings.HasPrefix(linia, " ") || strings.HasPrefix(linia, "\t") {
 			continue
 		}
-		valor = strings.Trim(strings.TrimSpace(valor), `"'`)
+		valor = valorCapcalera(strings.TrimSpace(valor), linies[i+1:])
 		switch strings.ToLower(strings.TrimSpace(clau)) {
 		case "nom", "name":
 			s.Nom = Normalitza(valor)
@@ -283,4 +353,21 @@ func Parse(raw, font string) (Skill, bool) {
 		return Skill{}, false
 	}
 	return s, true
+}
+
+// valorCapcalera treu les cometes d'un valor i, si és plegat (`>` o `|`),
+// l'ajunta amb les línies sagnades que el segueixen.
+func valorCapcalera(valor string, seguents []string) string {
+	switch valor {
+	case ">", "|", ">-", "|-":
+		var parts []string
+		for _, seg := range seguents {
+			if seg != "" && !strings.HasPrefix(seg, " ") {
+				break
+			}
+			parts = append(parts, strings.TrimSpace(seg))
+		}
+		valor = strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
+	}
+	return strings.Trim(valor, `"'`)
 }

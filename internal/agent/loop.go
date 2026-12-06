@@ -266,9 +266,9 @@ func Specs() []llm.ToolSpec {
 		{Name: "browser", Description: tools.BrowserToolDescription, Parameters: tools.BrowserToolParameters()},
 		{Name: "todoread", Description: "Read the published list of steps (progress checks).",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{}}},
-		{Name: "skill", Description: "Open a skill by name and return its full content. Skills are knowledge about gregal itself, your project, or specialist workflows. Check the short index in your prompt and open a skill only when the task materially benefits from it; do not open unrelated skills. Specialist skills disabled in settings are unavailable. Read a relevant skill before acting when it provides a workflow for the task.",
+		{Name: "skill", Description: "Open a skill by name and return its full content. Skills are knowledge about gregal itself, your project, or specialist workflows. Check the short index in your prompt and open a skill only when the task materially benefits from it; do not open unrelated skills. Specialist skills disabled in settings are unavailable. Read a relevant skill before acting when it provides a workflow for the task. A skill that lists FILES (references, templates) opens one of them with file set to its path.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
-				"name": str,
+				"name": str, "file": str,
 			}, "required": []string{"name"}}},
 		{Name: "knowledge_search", Description: "Search the user's knowledge collections (documents indexed from folders: markdown, text, code, PDF, Word, Excel, PowerPoint, HTML, plus saved notes) by keywords. Returns the best passages with their source path and location (page, sheet, slide, heading or lines). Use it when a question may be answered by the collections listed in your prompt, before answering from memory, and cite the sources you rely on as path · location. collection (name or id) narrows the search; k is the number of passages (default 6, max 20). If nothing relevant comes back, retry once with the exact terms the documents would use.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
@@ -1452,11 +1452,12 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		var a struct {
 			Name string `json:"name"`
 			Nom  string `json:"nom"`
+			File string `json:"file"`
 		}
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
-		return LlegeixSkillDirs(dir, firstOf(a.Name, a.Nom), SkillsDirsOf(ctx)...)
+		return LlegeixSkillFitxer(dir, firstOf(a.Name, a.Nom), a.File, SkillsDirsOf(ctx)...)
 	case "knowledge_search":
 		out, err := knowledge.SearchTool(ctx, knowledge.Where{Project: procDirOr(dir), Session: session}, argsJSON)
 		return out, nil, err
