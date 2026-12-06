@@ -274,9 +274,15 @@ func TestGlob(t *testing.T) {
 }
 
 func TestClassifyWindows(t *testing.T) {
-	for _, cmd := range []string{"format D:", "del /f prova.txt", "rmdir /s dir", "Remove-Item x", "diskpart"} {
+	for _, cmd := range []string{"format D:", "diskpart"} {
 		if d, _ := Classify(cmd); d != "deny" {
 			t.Fatalf("%s=%s, volia deny", cmd, d)
+		}
+	}
+	// Esborrar va com rm: pregunta (i fora del projecte, Risky ho diu).
+	for _, cmd := range []string{"del /f prova.txt", "rmdir /s dir", "Remove-Item x"} {
+		if d, _ := Classify(cmd); d != "ask" {
+			t.Fatalf("%s=%s, volia ask", cmd, d)
 		}
 	}
 	for _, cmd := range []string{"dir", "dir C:\\temp", "type fitxer.txt"} {

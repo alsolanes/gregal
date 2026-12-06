@@ -255,7 +255,7 @@ func cpPathspec(prefix string) []string {
 	if prefix != "" {
 		pos = prefix
 	}
-	return []string{pos, ":(exclude)" + worktreesRel}
+	return append([]string{pos, ":(exclude)" + worktreesRel}, excloureDependencies()...)
 }
 
 // addPathspec és cpPathspec per a `git add`, que falla («paths are ignored»)
@@ -265,10 +265,10 @@ func cpPathspec(prefix string) []string {
 func addPathspec(root, prefix string) []string {
 	spec := cpPathspec(prefix)
 	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(worktreesRel))); err != nil {
-		return spec[:1]
+		return append(spec[:1:1], spec[2:]...)
 	}
 	if _, err := gitRun(root, nil, nil, "check-ignore", "-q", worktreesRel+"/"); err == nil {
-		return spec[:1]
+		return append(spec[:1:1], spec[2:]...)
 	}
 	return spec
 }
@@ -299,8 +299,11 @@ func tempIndex(root string, seed bool) (string, func(), error) {
 }
 
 // checkUntracked rebutja fotos desmesurades: milers de fitxers nous no
-// ignorats (un node_modules sense .gitignore) o binaris enormes acabarien
-// a la base d'objectes del repo.
+// ignorats o binaris enormes acabarien a la base d'objectes del repo. Les
+// carpetes de dependències (.venv, node_modules…) ja no hi compten mai
+// (depdirs.go). El missatge diu què passa en paraules i quina carpeta cal
+// posar al .gitignore: abans era «massa fitxers nous sense ignorar», sense
+// dir de quina foto parlava ni que la feina continuava igualment.
 func checkUntracked(root, prefix string) error {
 	out, err := gitRun(root, nil, nil, append([]string{"ls-files", "--others", "--exclude-standard", "-z", "--"}, cpPathspec(prefix)...)...)
 	if err != nil {
@@ -313,13 +316,22 @@ func checkUntracked(root, prefix string) error {
 		}
 		n++
 		if n > gitCPMaxUntracked {
-			return fmt.Errorf("massa fitxers nous sense ignorar (> %d): afegeix-los al .gitignore", gitCPMaxUntracked)
+			return fmt.Errorf("no s'ha pogut guardar el punt per desfer canvis: hi ha més de %d fitxers nous que git no ignora (per exemple a «%s»). La feina continua; per poder desfer-la, afegeix aquesta carpeta al .gitignore", gitCPMaxUntracked, carpetaDe(rel))
 		}
 		if st, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && st.Size() > gitCPMaxFileBytes {
-			return fmt.Errorf("fitxer nou massa gran per a la foto: %s (%d MB)", rel, st.Size()>>20)
+			return fmt.Errorf("no s'ha pogut guardar el punt per desfer canvis: el fitxer nou «%s» fa %d MB (el límit és %d MB). La feina continua; per poder desfer-la, afegeix-lo al .gitignore", rel, st.Size()>>20, gitCPMaxFileBytes>>20)
 		}
 	}
 	return nil
+}
+
+// carpetaDe: la primera carpeta d'un camí relatiu («build/x/y» → «build/»),
+// o el fitxer si és a l'arrel.
+func carpetaDe(rel string) string {
+	if i := strings.IndexByte(rel, '/'); i > 0 {
+		return rel[:i+1]
+	}
+	return rel
 }
 
 // SnapshotTree escriu el working tree (dins del prefix) com un tree de git

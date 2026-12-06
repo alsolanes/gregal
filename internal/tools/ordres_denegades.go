@@ -29,10 +29,13 @@ var programesDenegats = []struct{ prog, arg, patro string }{
 	{"shutdown", "", "shutdown"}, {"reboot", "", "reboot"},
 	{"curl", "", "curl"}, {"wget", "", "wget"}, {"ssh", "", "ssh "},
 	{"chmod", "777", "chmod 777"}, {"mkswap", "", "mkswap"},
-	// Windows perilloses (també bloquegen al TUI/serve de Windows)
-	{"format", "", "format "}, {"del", "/f", "del /f"}, {"del", "/s", "del /s"},
-	{"rmdir", "/s", "rmdir /s"}, {"rd", "/s", "rd /s"}, {"remove-item", "", "remove-item"},
-	{"diskpart", "", "diskpart"}, {"cipher", "/w", "cipher /w"}, {"takeown", "", "takeown"},
+	// Windows perilloses (també bloquegen al TUI/serve de Windows). Esborrar
+	// (del /s, rd /s, Remove-Item) ja no hi és: era prohibit en tots els
+	// modes mentre `rm -rf` a la mateixa carpeta passava, i a Windows el
+	// model no podia ni netejar un .venv trencat del projecte. Ara va com
+	// rm: dins del projecte és feina normal, fora pregunta (risky.go), i
+	// als camins crítics es denega (caminsCritics).
+	{"format", "", "format "}, {"diskpart", "", "diskpart"}, {"cipher", "/w", "cipher /w"}, {"takeown", "", "takeown"},
 	{"icacls", "", "icacls "},
 }
 
@@ -90,10 +93,13 @@ func ordreDenegadaAmb(cmd string, internet bool) string {
 			return s
 		}
 	}
+	if net, ok := senseHeretextos(cmd); ok {
+		cmd, lower = net, strings.ToLower(net)
+	}
 	paraules, codiEnCadena := parteixOrdre(cmd)
 	if codiEnCadena {
 		for _, d := range programesDenegats {
-			if strings.Contains(lower, d.patro) {
+			if contePatroEnCodi(lower, d.patro) {
 				return d.patro
 			}
 		}
@@ -223,6 +229,9 @@ func ordreDenegadaOn(cmd string, internet bool) (patro string, enCadena bool) {
 			return patro, false
 		}
 	}
+	if net, ok := senseHeretextos(cmd); ok {
+		cmd = net
+	}
 	_, enCadena = parteixOrdre(cmd)
 	return patro, enCadena
 }
@@ -318,9 +327,12 @@ func parteixOrdre(s string) (paraules []paraulaOrdre, codiEnCadena bool) {
 			prefix = true
 		case (esOrdre || prefix) && (nom == "eval" || nom == "source" || nom == "." || nom == "alias"):
 			codiEnCadena = true
-		case ordre && !esAssignacio(lw) && !nomNet(w) && !paraulesControl[lw] && w != "[" && w != "[[":
+		case ordre && !esAssignacio(lw) && !nomNet(w) && !literalEntreCometes(w, cometa) && !paraulesControl[lw] && w != "[" && w != "[[":
 			// Una ordre que la shell encara ha de transformar ($X, ${IFS},
-			// {a,b}, comodins, ~): no se sap quin programa serà.
+			// {a,b}, comodins, ~): no se sap quin programa serà. Un camí
+			// entre cometes amb espais ("C:/Program Files/…/blender.exe") sí
+			// que se sap: abans passava tota la comanda a la subcadena, i el
+			// «-format» d'un magick posterior es denegava com a «format ».
 			codiEnCadena = true
 		case interprets[progEtap] && !esOrdre && opcioDeCodi(lw, script):
 			// bash -c, python -c, node -e, perl -e, pwsh -command, cmd /c…
@@ -409,6 +421,12 @@ func parteixOrdre(s string) (paraules []paraulaOrdre, codiEnCadena bool) {
 	}
 	tanca()
 	return paraules, codiEnCadena
+}
+
+// literalEntreCometes: una paraula entre cometes sense $ ni ` és un text
+// que la shell no toca (ni comodins, ni ~, ni espais que parteixin).
+func literalEntreCometes(w string, cometa bool) bool {
+	return cometa && w != "" && !strings.ContainsAny(w, "$`")
 }
 
 // nomNet: un nom o camí d'executable tal qual, sense res que la shell hagi

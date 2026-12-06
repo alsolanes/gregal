@@ -337,7 +337,7 @@ func Grep(pattern, dir, include string, maxMatches int) (string, error) {
 		}
 		if d.IsDir() {
 			base := d.Name()
-			if base == ".git" || base == "node_modules" || base == "dist" || base == "target" {
+			if base == ".git" || base == "dist" || base == "target" || (path != dir && CarpetaDependencies(base)) {
 				return filepath.SkipDir
 			}
 			// Una carpeta de núvol només es recorre si la cerca és a dins:
@@ -599,10 +599,13 @@ func Glob(pattern, dir string, max int) (string, error) {
 			}
 			if d.IsDir() {
 				switch d.Name() {
-				case ".git", "node_modules", "dist", "target":
+				case ".git", "dist", "target":
 					if full != dir {
 						return filepath.SkipDir
 					}
+				}
+				if full != dir && CarpetaDependencies(d.Name()) {
+					return filepath.SkipDir
 				}
 				if full != dir && (isCloudDir(d.Name()) || isWorktreesDir(full)) {
 					return filepath.SkipDir
@@ -832,6 +835,8 @@ var caminsCritics = []string{
 	"/mnt/backups", "/mnt/backups2", "/srv/storage",
 	"/etc", "/boot", "/usr", "/bin", "/sbin", "/lib", "/var/lib",
 	"~/.ssh", "~/.gnupg", "~/.config/gregal", "~/.config/gregal-jocs", "~/.hermes",
+	// Windows: el sistema i els programes instal·lats.
+	`c:\windows`, "c:/windows", "/c/windows", `c:\program files`, "c:/program files", "/c/program files",
 }
 
 // verbsEscriptura són els verbs que poden fer mal si apunten a un camí
@@ -839,6 +844,7 @@ var caminsCritics = []string{
 var verbsEscriptura = []string{
 	"rm ", "mv ", "truncate", "shred", "dd ", "mkfs", "mkswap",
 	"chmod ", "chown ", "cp ", "ln ", "install ", "tee ", "sed -i",
+	"del ", "erase ", "rd ", "rmdir ", "remove-item", "move ", "copy ",
 }
 
 // camiCriticA retorna el camí crític que apareix a la comanda (ja en
@@ -858,7 +864,7 @@ func camiCriticA(lower string) string {
 // `/mnt/backups/current`, i `/etc/hosts` compta com a `/etc`).
 func conteCami(lower, cami string) bool {
 	const davant = "./-_~abcdefghijklmnopqrstuvwxyz0123456789$"
-	const darrere = "/ \t\"';&|<>()`$=:"
+	const darrere = "/\\ \t\"';&|<>()`$=:"
 	for i := 0; i+len(cami) <= len(lower); {
 		j := strings.Index(lower[i:], cami)
 		if j < 0 {

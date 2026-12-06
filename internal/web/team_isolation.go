@@ -203,6 +203,18 @@ func copyProject(src, dst string) error {
 			return filepath.SkipDir
 		}
 		to := filepath.Join(dst, rel)
+		if d.IsDir() && tools.CarpetaDependencies(base) {
+			// Un .venv o un node_modules no es copia per a cada
+			// constructor (eren desenes de GB a la carpeta temporal): la
+			// còpia hi apunta amb un enllaç, i si el sistema no en deixa
+			// fer, es queda sense. Integrar només porta els fitxers
+			// assignats, mai aquestes carpetes.
+			if e := os.MkdirAll(filepath.Dir(to), 0o755); e != nil {
+				return e
+			}
+			_ = os.Symlink(path, to)
+			return filepath.SkipDir
+		}
 		if d.IsDir() {
 			return os.MkdirAll(to, 0o755)
 		}
