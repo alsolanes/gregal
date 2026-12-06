@@ -184,6 +184,11 @@ type RunOpts struct {
 	// Approve decideix les accions que demanen permís (nil = denegades,
 	// com sempre sense terminal). La web hi penja el seu approve_request.
 	Approve func(ctx context.Context, call llm.ToolCall, reason string) bool
+	// DenyReason, si hi és, diu per què Approve ha dit que no. Una colla no
+	// pregunta a la persona (decideix un revisor automàtic o el repartiment
+	// de fitxers), i el membre llegia «TOOL DENIED by the user»: ho explicava
+	// com una negativa de la persona i el motiu de debò no sortia enlloc.
+	DenyReason func(call llm.ToolCall) string
 	// ToolExecutor overrides the normal dispatcher for a single run. It is
 	// used by crew workspaces to put the actual execution behind a per-run
 	// boundary; approvals alone do not constrain execution.
@@ -646,6 +651,11 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 					avisa(p.Passos, torn.RepAprovacio(true))
 				} else {
 					motiu := "TOOL DENIED by the user."
+					if o.DenyReason != nil {
+						if why := o.DenyReason(p.Call); why != "" {
+							motiu = "TOOL DENIED: " + why + " Do not retry the same action; find another way or report it."
+						}
+					}
 					marca(p.Call.ID, motiu)
 					avisa(p.Passos, torn.RepAprovacio(false, motiu))
 				}

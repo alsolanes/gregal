@@ -189,24 +189,39 @@ func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role confi
 			return out, imgs, nil
 		}
 	}
+	// Per què s'ha dit que no a cada crida: el membre ho llegeix (DenyReason)
+	// en lloc de «TOOL DENIED by the user», que en una colla no és mai cert.
+	var deniedMu sync.Mutex
+	denied := map[string]string{}
+	nega := func(call llm.ToolCall, why string) bool {
+		deniedMu.Lock()
+		denied[call.ID] = why
+		deniedMu.Unlock()
+		return false
+	}
+	denyReason := func(call llm.ToolCall) string {
+		deniedMu.Lock()
+		defer deniedMu.Unlock()
+		return denied[call.ID]
+	}
 	approve := func(ctx context.Context, call llm.ToolCall, reason string) bool {
 		policy := agent.PolicyFromConfig(cfg, workspace)
 		if decision, why := policy.Decide(seat.Mode, call.Function.Name, call.Function.Arguments); decision == "deny" {
 			emit("team", team.Event{Type: "review", Agent: nodeID, Activity: call.Function.Name,
 				Message: teamBoundaryError(fmt.Errorf("user permissions deny this action: %s", why), language)})
-			return false
+			return nega(call, "the user's permission rules forbid this action ("+why+").")
 		}
 		if seat.EnforceFiles && isTeamOtherWrite(call.Function.Name) {
 			emit("team", team.Event{Type: "review", Agent: nodeID, Activity: call.Function.Name,
 				Message: teamBoundaryError(errors.New("use an assigned project-file write tool"), language)})
-			return false
+			return nega(call, "in this crew round, project files are written only with the write, edit or patch tools on your assigned files.")
 		}
 		if seat.EnforceFiles && isTeamFileWrite(call.Function.Name) {
 			path := teamWritePath(workspace, call.Function.Name, call.Function.Arguments)
 			if !teamFileAssignmentAllows(path, seat.AllowedFiles) {
 				emit("team", team.Event{Type: "review", Agent: nodeID, Activity: call.Function.Name,
 					Message: teamBoundaryError(errors.New("this file is not assigned to this builder"), language)})
-				return false
+				return nega(call, "this file is not assigned to you in this round (yours: "+strings.Join(seat.AllowedFiles, ", ")+"); another member owns it.")
 			}
 		}
 		// Team builder file edits inside the selected workspace are part of
@@ -230,10 +245,20 @@ func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role confi
 			emit("team", team.Event{Type: "review", Agent: nodeID, Activity: call.Function.Name, Message: message})
 			// Unclear or rejected actions are refused without waking the user;
 			// the wind can choose another local approach or explain the limit.
-			return d.Decision == agent.ReviewAllow
+			if d.Decision != agent.ReviewAllow {
+				why := strings.TrimSpace(d.Reason)
+				if why == "" {
+					why = "it could not tell whether this is safe"
+				}
+				return nega(call, "the crew's automatic reviewer did not allow it (nobody asked the user): "+why+".")
+			}
+			return true
 		}
 		emit("team", team.Event{Type: "approval", Agent: nodeID, Activity: call.Function.Name, Message: teamArgsPreview(call.Function.Arguments)})
-		ok, _ := s.waitApproval(ctx, emit, call.ID, call.Function.Name, call.Function.Arguments, sig, true)
+		ok, timedOut := s.waitApproval(ctx, emit, call.ID, call.Function.Name, call.Function.Arguments, sig, true)
+		if !ok && timedOut {
+			return nega(call, "the user did not answer the approval in time (they did not press Deny).")
+		}
 		return ok
 	}
 	toolPaths := map[string]string{}
@@ -241,7 +266,7 @@ func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role confi
 	var progressErr error
 	res, err := agent.RunNonInteractiveOpts(agent.WithExtrasGate(ctx, s.mcpGate()), s.client, &local, agent.RunOpts{
 		Task: prompt, Mode: seat.Mode, MaxSteps: seat.MaxSteps, HardStepLimit: true,
-		Dir: workspace, Role: "team", Tools: seat.Tools, System: system, Approve: approve, ToolExecutor: toolExecutor,
+		Dir: workspace, Role: "team", Tools: seat.Tools, System: system, Approve: approve, DenyReason: denyReason, ToolExecutor: toolExecutor,
 		Steer: steer,
 		OnEvent: func(e agent.Event) {
 			if e.Tipus == agent.EvCrida {

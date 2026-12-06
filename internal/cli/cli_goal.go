@@ -84,6 +84,11 @@ func finishItem(cwd string, id int, res agent.GoalResult) {
 		if que == "" {
 			que = last.Verdict.Reason
 		}
+		// Una ronda que ha fallat (el model, un permís) no té veredicte: el
+		// motiu és al resum, i abans el log acabava en «: » sense res.
+		if strings.TrimSpace(que) == "" {
+			que = strings.TrimSpace(res.Summary)
+		}
 		_, _ = st.AddLog(id, fmt.Sprintf("gregal --goal stopped (%s) after %d round(s): %s", res.Stop, len(res.Rounds), que), "gregal --goal")
 		return
 	}

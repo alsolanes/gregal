@@ -1154,8 +1154,13 @@ func crewFailureMessage(say func(caText, enText string) string, err error, durac
 	// No prometem represes que no existeixen: el que sí que funciona és
 	// tornar a engegar la colla (aprofita el que ja hi ha al disc) o demanar
 	// un encàrrec més petit.
-	msg += say("\n\nJa he intentat reprendre-la un cop. Pots tornar a engegar la colla amb el mateix encàrrec (repren des del que ja hi ha fet) o partir-ho en encàrrecs més petits.",
-		"\n\nI already retried once. You can start the crew again with the same task (it resumes from what is already done) or split it into smaller tasks.")
+	// «Ja he intentat reprendre-la» només és cert quan s'ha encallat o s'ha
+	// quedat sense temps (la colla ho reprèn un cop); abans es deia sempre.
+	if e := err.Error(); e == "timeout" || e == "stalled" {
+		msg += say("\n\nJa he intentat reprendre-la un cop.", "\n\nI already retried once.")
+	}
+	msg += say("\n\nPots tornar a engegar la colla amb el mateix encàrrec (repren des del que ja hi ha fet) o partir-ho en encàrrecs més petits.",
+		"\n\nYou can start the crew again with the same task (it resumes from what is already done) or split it into smaller tasks.")
 	return msg
 }
 

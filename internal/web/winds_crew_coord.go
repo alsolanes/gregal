@@ -538,6 +538,11 @@ func (s *Server) publishCrewStateResult(rot Rotllana, st *crewState, lead compan
 
 func (s *Server) finishCrewRun(rot Rotllana, st *crewState, lead companion.Wind, job *crewJob, step, msg string) error {
 	if err := s.publishCrewStateResult(rot, st, lead, step, msg); err != nil {
+		// Sense això la feina es quedava «treballant» a la memòria fins a
+		// reiniciar el servidor, i cada missatge nou al fil rebia un 409.
+		if job != nil {
+			job.fail(err)
+		}
 		return err
 	}
 	s.crewNotify(rot, lead, st.Task, msg)
