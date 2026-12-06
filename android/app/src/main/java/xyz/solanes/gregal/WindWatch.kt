@@ -309,7 +309,11 @@ class WindWatchService : Service() {
                 for (w in NoticeDedupe.readWinds(noves)) WindNotifications.cancelWind(this, source, w)
                 val candidates = WindWatchLogic.toRing(OfflineLogic.notYetShown(noves, shown)).filter { it.ts > desDe }
                 WindWatch.saveTs(this, nouTs)
-                aviat = try { api.windTasks().any { it.running } } catch (_: Exception) { false }
+                val tasks = try { api.windTasks() } catch (_: Exception) { null }
+                aviat = tasks?.any { it.running } ?: false
+                // Les feines llargues i els permisos que esperen (TaskWatch.kt).
+                if (tasks != null) TaskWatch.tasks(this, source, tasks, notify = !AppVisibility.foreground)
+                try { TaskWatch.asks(this, source, api.getWindAsks(), notify = !AppVisibility.foreground) } catch (_: Exception) {}
                 // Un sol registre per a push i sondeig: el que ja ha sonat no torna a sonar.
                 // Amb l'app oberta tampoc no sona: la novetat ja és al fil (stream).
                 val fresh = NoticeLedger.claim(this, source, candidates, p.usuari)
