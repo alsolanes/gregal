@@ -568,7 +568,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private val _prefsPage = MutableStateFlow(PrefsPage.Index)
     val prefsPage: StateFlow<PrefsPage> = _prefsPage
 
+    /** Preferències: l'índex és la pàgina de Configuració (un sol lloc); les pàgines s'hi apilen. */
     fun openPreferences(page: PrefsPage = PrefsPage.Index) {
+        if (page == PrefsPage.Index) { go(Screen.Settings); return }
         go(Screen.Prefs)
         _prefsPage.value = page
     }
@@ -658,7 +660,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * ets a la portada i no hi ha on tornar (l'app pot sortir).
      */
     fun back(): Boolean {
-        if (_screen.value == Screen.Prefs && _prefsPage.value != PrefsPage.Index) {
+        if (_screen.value == Screen.Prefs && _prefsPage.value.parent != PrefsPage.Index) {
             _prefsPage.value = _prefsPage.value.parent
             return true
         }
