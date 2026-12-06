@@ -301,7 +301,7 @@ func Index(cat []Skill) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("SKILLS (knowledge you can open when you need it: call the `skill` tool with the name to read it in full, and do it BEFORE saying you don't know something or guessing it):\n")
+	b.WriteString("SKILLS (knowledge you can open when you need it: call the `skill` tool with the name to read it in full, and do it BEFORE saying you don't know something or guessing it; after a hard task, save what worked with the `skill` tool, action save):\n")
 	for _, s := range cat {
 		if !Habilitada(s.Nom) {
 			continue
