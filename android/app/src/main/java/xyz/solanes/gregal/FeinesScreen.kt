@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Schedule
 
 /**
  * Feines: el que els vents fan al servidor (o al mòbil) en una tasca llarga
@@ -62,6 +64,9 @@ data class WindTask(
         if (file.startsWith("/") || (file.length > 1 && file[1] == ':')) file
         else workspace.trimEnd('/', '\\') + "/" + file
 }
+
+/** La insígnia de Feina a la barra: el que t'espera més el que corre (pura). */
+internal fun feinaBadge(asks: Int, tasks: List<WindTask>?): Int = asks + tasks.orEmpty().count { it.running }
 
 /** Canvis d'estat entre dues lectures: les feines que han acabat. */
 internal fun feinesAcabades(abans: List<WindTask>, ara: List<WindTask>): List<WindTask> {
@@ -93,28 +98,44 @@ internal fun FeinesButton(lang: String, running: Int, onClick: () -> Unit) {
 }
 
 /**
- * Feina, com la pantalla de tasques de Duet: tot el que Gregal fa per tu.
+ * Feina, una destinació de la barra de baix: tot el que Gregal fa per tu.
  * T'espera (permisos i preguntes, les mateixes targetes del fil), Ara (el que
  * corre), Programat (vigilàncies, recordatoris i rutines amb la propera hora) i
- * Fet (feines acabades amb els fitxers). Abans només hi sortien les feines de
- * la colla; un permís pendent no es veia enlloc si no eres al fil.
+ * Fet (feines acabades amb els fitxers). Abans era un diàleg amagat a Explora
+ * o darrere la franja «en marxa»; ara es mira en directe, com qualsevol part.
  */
 @Composable
-internal fun FeinesDialog(vm: GregalViewModel, lang: String, onOpenThread: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
+    val lang by vm.idioma.collectAsState()
     val tasks by vm.windTasks.collectAsState()
     val tasksError by vm.windTasksError.collectAsState()
     val asks by vm.windAsks.collectAsState()
     val autos by vm.automations.collectAsState()
     val winds by vm.winds.collectAsState()
     var file by remember { mutableStateOf<Pair<WindTask, String>?>(null) }
-    LaunchedEffect(Unit) { vm.loadWindTasks(); vm.loadWindAsks(); vm.loadAutomations("") }
-    GregalDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(top = 16.dp)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(lang, "app.feines.title"), color = Ink, fontWeight = FontWeight.Bold, fontSize = GregalSize.large, modifier = Modifier.weight(1f))
-                    IconButton(onClick = onDismiss) { Text("✕", color = Muted, fontSize = GregalSize.large) }
-                }
+    LaunchedEffect(Unit) { vm.loadAutomations("") }
+    // En directe mentre la mires: amb feina en marxa cada 4 s, si no cada 20 s.
+    LifecyclePoll(vm.conn.collectAsState().value) {
+        while (true) {
+            vm.loadWindTasks(); vm.loadWindAsks()
+            kotlinx.coroutines.delay(if (vm.windTasks.value.orEmpty().any { it.running }) 4_000 else 20_000)
+        }
+    }
+    val onOpenThread: (String) -> Unit = { vm.openVentsChat("rot:$it") }
+    @OptIn(ExperimentalLayoutApi::class)
+    val typing = WindowInsets.isImeVisible
+    Scaffold(containerColor = Pagina, snackbarHost = { NoticeHost(vm) },
+        topBar = {
+            GregalTopBar(tr(lang, "app.feines.title"), lang, onMenu = onMenu, actions = {
+                // El que es repeteix (rutines, feines programades i grafs) i el que han fet els vents.
+                IconButton(onClick = { vm.go(Screen.Automatitzacions) }) { Icon(Icons.Rounded.Schedule, tr(lang, "nav.automations"), tint = Ink) }
+                IconButton(onClick = { vm.openWindActivity("") }) { Icon(Icons.Rounded.History, tr(lang, "winds.activity.title"), tint = Ink) }
+            })
+        },
+        bottomBar = { if (!typing) GregalBottomBar(lang, NavDest.Work, onSelect = { vm.openTab(it) }, work = feinaBadge(asks.size, tasks)) },
+    ) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad)) {
+            Column(Modifier.fillMaxSize().testTag("feina-screen")) {
                 val list = tasks
                 val programat = autos[""]?.items.orEmpty()
                 val running = list.orEmpty().filter { it.running }
@@ -146,7 +167,7 @@ internal fun FeinesDialog(vm: GregalViewModel, lang: String, onOpenThread: (Stri
                             item(key = "h-now") { FeinesSection(tr(lang, "app.feines.sec.now"), running.size) }
                             items(running, key = { "r-" + it.id }) { t ->
                                 FeinaCard(lang, t, winds.firstOrNull { it.name == t.agents.firstOrNull() },
-                                    onFile = { f -> file = t to f }, onThread = { onDismiss(); onOpenThread(t.thread) })
+                                    onFile = { f -> file = t to f }, onThread = { onOpenThread(t.thread) })
                             }
                         }
                         if (programat.isNotEmpty()) {
@@ -163,7 +184,7 @@ internal fun FeinesDialog(vm: GregalViewModel, lang: String, onOpenThread: (Stri
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                         }
                         items(done, key = { "d-" + it.id }) { t ->
-                            FeinaRow(lang, t, onFile = { f -> file = t to f }, onThread = { onDismiss(); onOpenThread(t.thread) })
+                            FeinaRow(lang, t, onFile = { f -> file = t to f }, onThread = { onOpenThread(t.thread) })
                         }
                     }
                 }
