@@ -3,7 +3,6 @@ package web
 import (
 	"errors"
 	"net/http"
-	"os"
 )
 
 // El cap de gabinet a qualsevol fil: una rotllana feta amb els teus vents
@@ -42,13 +41,7 @@ func (s *Server) gabinetSetChief(rot Rotllana, on bool) (Rotllana, error) {
 		return rot, errGabinetBusy
 	}
 	if !on {
-		gabinetMu.Lock()
-		defer gabinetMu.Unlock()
-		gabinetStates.Delete(gabinetKey(s, rot.ID))
-		if err := os.Remove(gabinetPath(s, rot.ID)); err != nil && !os.IsNotExist(err) {
-			return rot, err
-		}
-		return rot, nil
+		return rot, gabinetForget(gabinetPath(s, rot.ID))
 	}
 	if chief := s.gabinetChief(); !containsString(rot.Members, chief.ID) {
 		rot.Members = append(rot.Members, chief.ID)

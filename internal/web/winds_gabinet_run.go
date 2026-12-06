@@ -87,7 +87,7 @@ func (s *Server) handleGabinetStart(w http.ResponseWriter, r *http.Request) {
 	// Sense missatge només es crea el fil: l'app hi envia el missatge pel camí
 	// de la rotllana i en segueix la feina en directe.
 	if msg != "" {
-		if err := s.gabinetStart(rot, msg); err != nil {
+		if err := s.gabinetStart(s.gabinetOn(rot), msg); err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return
 		}
@@ -97,20 +97,20 @@ func (s *Server) handleGabinetStart(w http.ResponseWriter, r *http.Request) {
 }
 
 // gabinetStart desa el missatge i engega la feina en segon pla. El torn
-// queda registrat com el de la rotllana: el botó d'aturar i «busy» ja hi van.
-func (s *Server) gabinetStart(rot Rotllana, msg string) error {
+// queda registrat com el del fil: el botó d'aturar i «busy» ja hi van.
+func (s *Server) gabinetStart(th gabinetThread, msg string) error {
 	gabinetMu.Lock()
-	if s.windTurnBusy("rotllana", rot.ID) {
+	if th.busy() {
 		gabinetMu.Unlock()
 		return errGabinetBusy
 	}
-	ctx, done := s.beginWindTurn("rotllana", rot.ID, context.Background())
+	ctx, done := th.begin()
 	gabinetMu.Unlock()
-	if err := s.gabinetSay(rot, "user", companion.Wind{}, msg); err != nil {
+	if err := th.say("user", companion.Wind{}, msg); err != nil {
 		done()
 		return err
 	}
-	if _, err := gabinetUpdate(s, rot.ID, true, func(st *gabinetState) {
+	if _, err := gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) {
 		st.Lang, st.Run, st.Question = gabinetLang(s, msg), "planning", ""
 	}); err != nil {
 		done()
@@ -118,13 +118,13 @@ func (s *Server) gabinetStart(rot Rotllana, msg string) error {
 	}
 	goBackground(func() {
 		defer done()
-		s.gabinetRun(ctx, rot, msg)
+		s.gabinetRun(ctx, th, msg)
 	})
 	return nil
 }
 
-func (s *Server) gabinetSetRun(rot Rotllana, run string, fn ...func(*gabinetState)) gabinetState {
-	st, err := gabinetUpdate(s, rot.ID, true, func(st *gabinetState) {
+func (s *Server) gabinetSetRun(th gabinetThread, run string, fn ...func(*gabinetState)) gabinetState {
+	st, err := gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) {
 		st.Run = run
 		if !gabinetRunning(run) {
 			for i := range st.Workers {
@@ -138,7 +138,7 @@ func (s *Server) gabinetSetRun(rot Rotllana, run string, fn ...func(*gabinetStat
 		}
 	})
 	if err != nil {
-		log.Printf("gabinet %s: no s'ha pogut desar l'estat: %v", rot.ID, err)
+		log.Printf("gabinet %s: no s'ha pogut desar l'estat: %v", th.threadID(), err)
 	}
 	return st
 }
@@ -146,43 +146,43 @@ func (s *Server) gabinetSetRun(rot Rotllana, run string, fn ...func(*gabinetStat
 // gabinetRun és la feina d'un missatge: el treballador que s'ha nomenat amb
 // @, o el cap amb voltes (fins a gabinetMaxRounds) que acaben, pregunten o
 // continuen soles. Acabi com acabi, l'estat final queda desat.
-func (s *Server) gabinetRun(ctx context.Context, rot Rotllana, msg string) {
-	st, _ := gabinetLoad(s, rot.ID)
+func (s *Server) gabinetRun(ctx context.Context, th gabinetThread, msg string) {
+	st, _ := gabinetLoadAt(th.statePath())
 	run := "done"
 	if wk, rest := gabinetMention(st, msg); wk != nil {
-		run = s.gabinetRunMention(ctx, rot, wk.ID, rest, msg)
+		run = s.gabinetRunMention(ctx, th, wk.ID, rest, msg)
 	} else {
-		previous := s.gabinetHistory(rot)
+		previous := th.history()
 		if n := len(previous); n > 0 && previous[n-1].Role == "user" {
 			previous = previous[:n-1]
 		}
 		for round := 1; round <= gabinetMaxRounds; round++ {
 			next := ""
-			run, next = s.gabinetRound(ctx, rot, round, previous, msg)
+			run, next = s.gabinetRound(ctx, th, round, previous, msg)
 			if next == "" || round == gabinetMaxRounds {
 				break
 			}
 			// Una altra volta, sense esperar la persona: el cap diu què falta.
-			previous, msg = s.gabinetHistory(rot), next
+			previous, msg = th.history(), next
 		}
 	}
 	if ctx.Err() != nil {
 		run = "cancelled"
 	}
-	s.gabinetSetRun(rot, run)
+	s.gabinetSetRun(th, run)
 }
 
 // gabinetRunMention: @nom o @ofici, aquell treballador respon directament.
-func (s *Server) gabinetRunMention(ctx context.Context, rot Rotllana, id, rest, msg string) string {
+func (s *Server) gabinetRunMention(ctx context.Context, th gabinetThread, id, rest, msg string) string {
 	task := rest
 	if task == "" {
 		task = msg
 	}
-	s.gabinetSetRun(rot, "working", func(st *gabinetState) {
+	s.gabinetSetRun(th, "working", func(st *gabinetState) {
 		w := st.worker(id)
 		w.Task, w.After, w.State = task, nil, "waiting"
 	})
-	if res := s.gabinetWork(ctx, rot, []string{id}, msg); res[id] == "" {
+	if res := s.gabinetWork(ctx, th, []string{id}, msg); res[id] == "" {
 		return "failed"
 	}
 	return "done"
@@ -191,35 +191,35 @@ func (s *Server) gabinetRunMention(ctx context.Context, rot Rotllana, id, rest, 
 // gabinetRound és una volta del cap: planificar, fer treballar l'equip i
 // ajuntar-ho. Torna l'estat amb què acaba i, si cal, què ha de fer la volta
 // següent.
-func (s *Server) gabinetRound(ctx context.Context, rot Rotllana, round int, previous []llm.Message, msg string) (run, next string) {
+func (s *Server) gabinetRound(ctx context.Context, th gabinetThread, round int, previous []llm.Message, msg string) (run, next string) {
 	chief := s.gabinetChief()
-	st := s.gabinetSetRun(rot, "planning", func(st *gabinetState) { st.Round, st.Question = round, "" })
+	st := s.gabinetSetRun(th, "planning", func(st *gabinetState) { st.Round, st.Question = round, "" })
 	ask := func(q string, options []string) (string, string) {
-		_ = s.gabinetSay(rot, "question", chief, crewQuestionText(q, options))
-		s.gabinetSetRun(rot, "waiting", func(st *gabinetState) { st.Question = q })
+		_ = th.say("question", chief, crewQuestionText(q, options))
+		s.gabinetSetRun(th, "waiting", func(st *gabinetState) { st.Question = q })
 		return "waiting", ""
 	}
-	plan := s.gabinetPlanFor(ctx, st, previous, msg)
+	plan := s.gabinetPlanFor(ctx, th, st, previous, msg)
 	switch {
 	case ctx.Err() != nil:
 		return "cancelled", ""
 	case plan.Mode == "ask" && strings.TrimSpace(plan.Question) != "":
 		return ask(strings.TrimSpace(plan.Question), plan.Options)
 	case plan.Mode == "answer" && strings.TrimSpace(plan.Answer) != "" && len(plan.Workers) == 0:
-		_ = s.gabinetSay(rot, "", chief, plan.Answer)
+		_ = th.say("", chief, plan.Answer)
 		return "done", ""
 	}
 	var ids []string
-	st, _ = gabinetUpdate(s, rot.ID, true, func(st *gabinetState) {
-		ids = s.gabinetRoster(st, plan, msg)
+	st, _ = gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) {
+		ids = s.gabinetRoster(th.winds(), st, plan, msg)
 		st.Run = "working"
 	})
 	say := strings.TrimSpace(plan.Say)
 	if say == "" {
 		say = gabinetDefaultSay(st, ids, st.Lang == "ca")
 	}
-	_ = s.gabinetSay(rot, "gabinet-plan", chief, say)
-	results := s.gabinetWork(ctx, rot, ids, msg)
+	_ = th.say("gabinet-plan", chief, say)
+	results := s.gabinetWork(ctx, th, ids, msg)
 	if ctx.Err() != nil {
 		return "cancelled", ""
 	}
@@ -228,15 +228,15 @@ func (s *Server) gabinetRound(ctx context.Context, rot Rotllana, round int, prev
 		if st.Lang == "ca" {
 			text = "L'equip no ha pogut acabar cap part. Torna-m'ho a demanar d'aquí a una estona."
 		}
-		_ = s.gabinetSay(rot, "", chief, text)
+		_ = th.say("", chief, text)
 		return "failed", ""
 	}
-	st = s.gabinetSetRun(rot, "merging")
-	text, next, question, options := s.gabinetMerge(ctx, st, previous, msg, ids, results)
+	st = s.gabinetSetRun(th, "merging")
+	text, next, question, options := s.gabinetMerge(ctx, th, st, previous, msg, ids, results)
 	if ctx.Err() != nil {
 		return "cancelled", ""
 	}
-	_ = s.gabinetSay(rot, "", chief, text)
+	_ = th.say("", chief, text)
 	if question != "" {
 		return ask(question, options)
 	}
@@ -279,7 +279,7 @@ func gabinetTempesta(st gabinetState) []tempestaAgent {
 func (s *Server) gabinetChat(w http.ResponseWriter, r *http.Request, rot Rotllana, msg string, stream bool) {
 	before := len(s.gabinetHistory(rot)) + 1 // el missatge de la persona no es repeteix
 	chief := s.gabinetChief()
-	if err := s.gabinetStart(rot, msg); err != nil {
+	if err := s.gabinetStart(s.gabinetOn(rot), msg); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}

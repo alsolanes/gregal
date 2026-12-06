@@ -28,7 +28,7 @@ func TestGabinetRosterPicksRolesKeepsMembersAndLinksDependencies(t *testing.T) {
 		{"role":"recerca","task":"duplicat"},
 		{"role":"Cuina","task":"Proposa el menú","wind":"llevantada"},
 		{"role":"","task":"sense ofici"}]}`)
-	ids := s.gabinetRoster(st, plan, "encàrrec")
+	ids := s.gabinetRoster(mustWinds(s), st, plan, "encàrrec")
 	if len(ids) != 3 || len(st.Workers) != 3 {
 		t.Fatalf("ids=%v workers=%+v", ids, st.Workers)
 	}
@@ -50,10 +50,10 @@ func TestGabinetRosterPicksRolesKeepsMembersAndLinksDependencies(t *testing.T) {
 func TestGabinetRosterKeepsTheSameWorkerNextRound(t *testing.T) {
 	s := gabinetTestServer(t)
 	st := &gabinetState{Lang: "ca"}
-	s.gabinetRoster(st, gabinetPlanJSON(t, `{"workers":[{"role":"Recerca","task":"Busca"},{"role":"Redacció","task":"Escriu"}]}`), "encàrrec")
+	s.gabinetRoster(mustWinds(s), st, gabinetPlanJSON(t, `{"workers":[{"role":"Recerca","task":"Busca"},{"role":"Redacció","task":"Escriu"}]}`), "encàrrec")
 	research := st.Workers[0]
 	// Segona volta: la recerca torna amb el mateix nom; qui no hi és queda en repòs.
-	ids := s.gabinetRoster(st, gabinetPlanJSON(t, `{"workers":[{"role":"RECERCA","task":"Una altra cerca"}]}`), "més")
+	ids := s.gabinetRoster(mustWinds(s), st, gabinetPlanJSON(t, `{"workers":[{"role":"RECERCA","task":"Una altra cerca"}]}`), "més")
 	if len(ids) != 1 || ids[0] != research.ID || st.Workers[0].Name != research.Name || st.Workers[0].Task != "Una altra cerca" {
 		t.Errorf("hauria de reaprofitar la recerca: ids=%v %+v", ids, st.Workers[0])
 	}
@@ -65,7 +65,7 @@ func TestGabinetRosterKeepsTheSameWorkerNextRound(t *testing.T) {
 func TestGabinetRosterFallsBackToOneHelper(t *testing.T) {
 	s := gabinetTestServer(t)
 	st := &gabinetState{Lang: "en"}
-	ids := s.gabinetRoster(st, gabinetPlan{}, "write a poem")
+	ids := s.gabinetRoster(mustWinds(s), st, gabinetPlan{}, "write a poem")
 	if len(ids) != 1 || st.Workers[0].Role != "Assistant" || st.Workers[0].Task != "write a poem" {
 		t.Fatalf("fallback: %v %+v", ids, st.Workers)
 	}
@@ -80,7 +80,7 @@ func TestGabinetPlanReadsModelJSON(t *testing.T) {
 		system = msgs[0].Content + msgs[1].Content
 		return "Aquí va:\n```json\n{\"mode\":\"team\",\"say\":\"Ho reparteixo.\",\"workers\":[{\"role\":\"Anàlisi\",\"task\":\"Mira les xifres\"}]}\n```", nil
 	}
-	plan := s.gabinetPlanFor(context.Background(), gabinetState{}, nil, "analitza les vendes")
+	plan := s.gabinetPlanFor(context.Background(), s.gabinetOn(Rotllana{}), gabinetState{}, nil, "analitza les vendes")
 	if plan.Mode != "team" || len(plan.Workers) != 1 || plan.Say != "Ho reparteixo." {
 		t.Fatalf("pla: %+v", plan)
 	}

@@ -89,7 +89,7 @@ func TestGabinetWorkRunsWavesAndSavesResults(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	res := s.gabinetWork(context.Background(), rot, []string{"gab-1", "gab-2"}, "informe")
+	res := s.gabinetWork(context.Background(), s.gabinetOn(rot), []string{"gab-1", "gab-2"}, "informe")
 	st, _ := gabinetLoad(s, rot.ID)
 	if res["gab-1"] != "" || res["gab-2"] != "Text escrit" || st.Workers[0].State != "failed" || st.Workers[0].Note == "" || st.Workers[1].State != "done" {
 		t.Fatalf("un treballador caigut no atura qui l'esperava: %v %+v", res, st.Workers)
@@ -118,10 +118,10 @@ func TestGabinetMergeFallsBackWithoutTheModel(t *testing.T) {
 	s := gabinetTestServer(t)
 	(&gabinetFake{}).install(t) // la síntesi torna buit
 	st := gabinetState{Lang: "ca", Workers: []gabinetWorker{{ID: "gab-1", Name: "Ratxa", Role: "Recerca"}, {ID: "gab-2", Name: "Brisa", Role: "Redacció"}}}
-	if text, _, _, _ := s.gabinetMerge(context.Background(), st, nil, "x", []string{"gab-1"}, map[string]string{"gab-1": "Només jo"}); text != "Només jo" {
+	if text, _, _, _ := s.gabinetMerge(context.Background(), s.gabinetOn(Rotllana{}), st, nil, "x", []string{"gab-1"}, map[string]string{"gab-1": "Només jo"}); text != "Només jo" {
 		t.Errorf("amb un sol resultat, és la resposta: %q", text)
 	}
-	text, next, q, _ := s.gabinetMerge(context.Background(), st, nil, "x", []string{"gab-1", "gab-2"}, map[string]string{"gab-1": "a", "gab-2": "b"})
+	text, next, q, _ := s.gabinetMerge(context.Background(), s.gabinetOn(Rotllana{}), st, nil, "x", []string{"gab-1", "gab-2"}, map[string]string{"gab-1": "a", "gab-2": "b"})
 	if !strings.Contains(text, "cada part") || next != "" || q != "" {
 		t.Errorf("sense síntesi: %q %q %q", text, next, q)
 	}

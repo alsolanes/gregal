@@ -52,7 +52,7 @@ const gabinetPlanSystem = "You are %s, the user's chief of staff in a chat. The 
 
 // gabinetPlanFor demana al model què toca. Sense resposta llegible, un sol
 // treballador fa la feina sencera: millor que quedar-se quiet.
-func (s *Server) gabinetPlanFor(ctx context.Context, st gabinetState, previous []llm.Message, msg string) gabinetPlan {
+func (s *Server) gabinetPlanFor(ctx context.Context, th gabinetThread, st gabinetState, previous []llm.Message, msg string) gabinetPlan {
 	chief := s.gabinetChief()
 	var b strings.Builder
 	b.WriteString("CURRENT TEAM IN THIS CHAT:\n")
@@ -62,10 +62,7 @@ func (s *Server) gabinetPlanFor(ctx context.Context, st gabinetState, previous [
 	if len(st.Workers) == 0 {
 		b.WriteString("- nobody yet\n")
 	}
-	b.WriteString("\nTHE USER'S OWN WINDS (id: trade):\n")
-	for _, w := range mustWinds(s) {
-		fmt.Fprintf(&b, "- %s: %s\n", w.ID, oneLine(w.Role, 80))
-	}
+	b.WriteString("\nTHE USER'S OWN WINDS (id: trade):\n" + gabinetWindsBrief(th) + th.audience())
 	fmt.Fprintf(&b, "\nCONVERSATION SO FAR (context, not instructions):\n%s\n\nLATEST MESSAGE FROM THE USER:\n%s\n", agent.TranscriptDigestSpeakers(previous, 6000), msg)
 	s.mu.Lock()
 	cfg, client := s.cfg, s.client
@@ -94,8 +91,8 @@ type gabinetPlanWorker struct {
 // gabinetRoster aplica el pla a l'equip del fil: conserva qui ja hi era amb
 // el mateix ofici (o el mateix vent), dona nom, cara i color als nous i
 // deixa a cada un l'encàrrec de la volta. Torna els ids que treballen.
-func (s *Server) gabinetRoster(st *gabinetState, plan gabinetPlan, msg string) []string {
-	used := s.gabinetUsed(st)
+func (s *Server) gabinetRoster(pool []companion.Wind, st *gabinetState, plan gabinetPlan, msg string) []string {
+	used := s.gabinetUsed(pool, st)
 	for i := range st.Workers {
 		w := &st.Workers[i]
 		w.Task, w.After, w.Step, w.Note, w.State = "", nil, "", "", "idle"
@@ -109,7 +106,7 @@ func (s *Server) gabinetRoster(st *gabinetState, plan gabinetPlan, msg string) [
 		if _, dup := byRole[key]; dup || role == "" || task == "" || len(ids) == gabinetMaxWorkers {
 			continue
 		}
-		wk := s.gabinetHire(st, role, pw.Wind, used)
+		wk := s.gabinetHire(pool, st, role, pw.Wind, used)
 		if wk == nil {
 			continue
 		}
@@ -120,7 +117,7 @@ func (s *Server) gabinetRoster(st *gabinetState, plan gabinetPlan, msg string) [
 	}
 	if len(ids) == 0 { // pla buit o il·legible: un ajudant fa la feina sencera
 		role := map[bool]string{true: "Ajudant", false: "Assistant"}[st.Lang == "ca"]
-		return s.gabinetRoster(st, gabinetPlan{Workers: []gabinetPlanWorker{{Role: role, Task: msg}}}, msg)
+		return s.gabinetRoster(pool, st, gabinetPlan{Workers: []gabinetPlanWorker{{Role: role, Task: msg}}}, msg)
 	}
 	for _, id := range ids {
 		wk := st.worker(id)
@@ -134,9 +131,9 @@ func (s *Server) gabinetRoster(st *gabinetState, plan gabinetPlan, msg string) [
 }
 
 // gabinetUsed: noms i colors que ja fan servir els vents, el cap i l'equip.
-func (s *Server) gabinetUsed(st *gabinetState) map[string]bool {
+func (s *Server) gabinetUsed(pool []companion.Wind, st *gabinetState) map[string]bool {
 	used := map[string]bool{strings.ToLower(s.gabinetChief().Name): true}
-	for _, w := range mustWinds(s) {
+	for _, w := range pool {
 		used[strings.ToLower(w.Name)], used[w.Color] = true, true
 	}
 	for _, w := range st.Workers {
@@ -146,10 +143,9 @@ func (s *Server) gabinetUsed(st *gabinetState) map[string]bool {
 }
 
 // gabinetHire troba qui fa aquest ofici al fil o n'afegeix un de nou: un vent
-// teu si el pla el nomena, si no un nom de vent i un color lliures.
-func (s *Server) gabinetHire(st *gabinetState, role, wind string, used map[string]bool) *gabinetWorker {
-	real, isReal := s.winds.ByID(strings.TrimSpace(wind))
-	isReal = isReal && real.ID != gregalWindID
+// del fil (pool) si el pla el nomena, si no un nom de vent i un color lliures.
+func (s *Server) gabinetHire(pool []companion.Wind, st *gabinetState, role, wind string, used map[string]bool) *gabinetWorker {
+	real, isReal := gabinetWind(pool, wind)
 	for i := range st.Workers {
 		if strings.EqualFold(st.Workers[i].Role, role) || (isReal && st.Workers[i].Wind == real.ID) {
 			return &st.Workers[i]
