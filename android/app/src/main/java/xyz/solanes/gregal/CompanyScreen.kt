@@ -246,6 +246,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 "directory" -> { exploreOpen = false; searching = false; manage = true }
                 "explore" -> { manage = false; searching = false; exploreOpen = true }
                 "today", "chats" -> { manage = false; searching = false; exploreOpen = false; tab = panel ?: "home" }
+                // Inici des d'una altra pantalla: la portada, i el panell es buida de seguida.
+                "home" -> { manage = false; searching = false; exploreOpen = false; tab = "home"; vm.openVentsPanel(null) }
                 "new" -> { creation = "chat" }
                 "guide" -> { guideOpen = true }
                 "work" -> { feinesOpen = true }
@@ -274,6 +276,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     androidx.activity.compose.BackHandler(enabled = exploreOpen && !manage && open == null && !creator.first) { exploreOpen = false }
     var libraryOpen by remember { mutableStateOf(false) }
     var inboxFilter by rememberSaveable { mutableStateOf("all") }
+    val sessions by vm.sessions.collectAsState()
+    LaunchedEffect(tab, conn) { if (tab == "chats") vm.loadSessions(quiet = true) }
     androidx.activity.compose.BackHandler(enabled = manage && open == null && !creator.first) { manage = false }
     androidx.activity.compose.BackHandler(enabled = searching && !manage && open == null && !creator.first && creation == null) {
         searching = false; query = ""
@@ -337,7 +341,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     lang, if (manage) NavDest.Winds else tab,
                     onSelect = { dest ->
                         when (dest) {
-                            NavDest.Code -> vm.openTab(dest)
                             NavDest.Winds -> { searching = false; exploreOpen = false; manage = true }
                             else -> { manage = false; searching = false; query = ""; tab = dest }
                         }
@@ -386,6 +389,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                     DropdownMenuItem(text = { Text(tr(lang, "app.vents.newChat")) }, onClick = { menu = false; creation = "chat" })
                                     DropdownMenuItem(text = { Text(tr(lang, "app.company.rotllanaNew")) }, onClick = { menu = false; creation = "group" })
+                                    // Codi a la carpeta de treball (la que diu el calaix): una conversa més.
+                                    DropdownMenuItem(text = { Text(codeNewLabel(lang)) }, onClick = { menu = false; vm.newSession() })
                                     DropdownMenuItem(text = { Text(tr(lang, "app.shared.new")) }, onClick = { menu = false; sharedCreate = true })
                                     DropdownMenuItem(text = { Text(tr(lang, "app.company.windNew")) }, onClick = { menu = false; vm.showWindCreator(true) })
                                     DropdownMenuItem(text = { Text(tr(lang, "app.crew.title")) }, onClick = { menu = false; vm.openCrew() })
@@ -557,11 +562,15 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         when (inboxFilter) {
                             "unread" -> row.key.startsWith("wind:") && row.key.substringAfter(':') in news
                             "groups" -> row.key.startsWith("rot:")
+                            "code" -> false
                             else -> true
                         }
                     }
-                    if (rows.isEmpty()) item {
+                    // Les converses de Codi, a la mateixa llista (abans en un altre mode).
+                    val codeRows = if (inboxFilter == "all" || inboxFilter == "code") codeInbox(sessions, query) else emptyList()
+                    if (rows.isEmpty() && codeRows.isEmpty()) item {
                         if (query.isBlank() && inboxFilter == "unread") EmptyInboxFilter(lang, "unread", ventsCopy(lang, "all")) { inboxFilter = "all" }
+                        else if (query.isBlank() && inboxFilter == "code") EmptyInboxFilter(lang, "code", codeNewLabel(lang)) { vm.newSession() }
                         else if (query.isBlank() && inboxFilter == "groups") EmptyInboxFilter(lang, "groups", tr(lang, "app.shared.new")) { sharedCreate = true }
                         // Compte nou, sense cap vent: la benvinguda amb la colla del dia a dia.
                         else if (query.isBlank() && winds.isEmpty()) VentsWelcome(vm, lang)
@@ -574,9 +583,11 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     // Les converses de veritat primer; els vents amb qui encara no
                     // has parlat, a sota amb el seu títol. Abans tot anava barrejat i
                     // una fila «Xaloc · Música» semblava una conversa buida.
-                    if (inboxFilter != "unread") sharedChatRows(
+                    if (inboxFilter != "unread" && inboxFilter != "code") sharedChatRows(
                         sharedChats.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) },
                         sharedBusy, lang) { vm.openVentsChat("shared:$it") }
+                    codeChatRows(codeRows, lang, max = if (inboxFilter == "code") Int.MAX_VALUE else 5,
+                        onOpen = { vm.resumeSession(it) }, onAll = { vm.go(Screen.Sessions); vm.loadSessions() })
                     val firstIdle = rows.indexOfFirst { !it.hasMessages }
                     val idleKey = if (query.isBlank() && firstIdle > 0) rows[firstIdle].key else null
                     // Grups: favorits a dalt, després les seccions temàtiques, i la

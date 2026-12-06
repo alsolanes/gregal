@@ -71,13 +71,14 @@ class CodeModeLookTest {
         File("build/code-mode/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun `dins d'una conversa de Codi la barra de baix hi es, amb Codi triat`() {
+    @Test fun `dins d'una conversa de Codi la barra de baix hi es, amb Xats triat`() {
         val vm = vm()
         vm.putMsgs(conversa)
         show(DarkPal) { ChatScreen(vm) {} }
         save("codi-conversa-fosc")
         ui.onNodeWithTag("bottom-bar").assertExists()
-        ui.onNodeWithTag("nav-code").assertIsSelected()
+        ui.onNodeWithTag("nav-chats").assertIsSelected()
+        ui.onNodeWithTag("nav-code").assertDoesNotExist()
         ui.onNodeWithTag("chat-composer-area").assertExists()
         // La capçalera de totes les pantalles: sense projecte, «Codi».
         ui.onNodeWithTag(GregalTopBarTitle, useUnmergedTree = true).assertTextEquals("Codi")
@@ -102,7 +103,8 @@ class CodeModeLookTest {
         show(DarkPal) { ChatScreen(vm) {} }
         save("codi-portada-fosc")
         ui.onNodeWithTag("bottom-bar").assertExists()
-        ui.onNodeWithTag("nav-code").assertIsSelected()
+        ui.onNodeWithTag("nav-chats").assertIsSelected()
+        ui.onNodeWithTag("nav-code").assertDoesNotExist()
     }
 
     @Test fun `conversa de Codi en clar`() {

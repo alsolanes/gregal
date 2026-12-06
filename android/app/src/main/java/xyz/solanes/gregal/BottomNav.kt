@@ -43,7 +43,8 @@ internal object NavDest {
     const val Chats = "chats"
     const val Winds = "winds"
     const val Code = "code"
-    val all = listOf(Home, Today, Chats, Winds, Code)
+    /** Codi ja no és una pestanya: les seves converses són a Xats. */
+    val all = listOf(Home, Today, Chats, Winds)
 }
 
 /** El nom de cada destinació (pur: testejable). [winds] és com l'usuari anomena els vents. */

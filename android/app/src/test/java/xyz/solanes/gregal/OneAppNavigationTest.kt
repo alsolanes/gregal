@@ -153,7 +153,8 @@ class OneAppNavigationTest {
         vm.go(Screen.Chat)
         vm.openTab(NavDest.Home)
         assertEquals(Screen.Company, vm.screen.value)
-        assertNull(vm.ventsPanel.value)
+        // Una petició d'un sol cop: la portada torna a Inici (la pestanya desada era una altra) i la buida.
+        assertEquals("home", vm.ventsPanel.value)
         assertNull(vm.ventsOpen.value)
     }
 
