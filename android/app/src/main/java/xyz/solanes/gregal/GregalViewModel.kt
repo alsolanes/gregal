@@ -393,9 +393,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _idiomaChoice.value = p.idiomaChoice
         _expressiveMotion.value = p.expressiveMotion
         _glass.value = p.glass
-        _simpleVents.value = p.simpleVents
-        lastVentsScreen = parseRememberedScreen(p.lastVentsScreen, AppArea.Vents, Screen.Company)
-        lastCodeScreen = parseRememberedScreen(p.lastCodeScreen, AppArea.Code, Screen.Chat)
         _usuari.value = p.usuari
         if (p.esborrany.isNotEmpty()) _draft.value = p.esborrany
         // A partir d'aquí totes les peticions van a la sessió del mòbil, no a
@@ -482,14 +479,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun setTema(v: String) {
         _tema.value = v
         if (::prefsStore.isInitialized) prefsStore.tema = v
-    }
-
-    private val _simpleVents = MutableStateFlow(false)
-    /** Vents net: el menú i el xat només ensenyen el que és dels vents. */
-    val simpleVents: StateFlow<Boolean> = _simpleVents
-    fun setSimpleVents(v: Boolean) {
-        _simpleVents.value = v
-        if (::prefsStore.isInitialized) prefsStore.simpleVents = v
     }
 
     private val _ventsPanel = MutableStateFlow<String?>(null)
@@ -584,32 +573,21 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _prefsPage.value = page
     }
 
-    private var lastVentsScreen = Screen.Company
-    private var lastCodeScreen = Screen.Chat
-
-    private fun rememberAreaScreen(screen: Screen) {
-        when (screen.appArea()) {
-            AppArea.Vents -> {
-                lastVentsScreen = screen
-                if (::prefsStore.isInitialized) prefsStore.lastVentsScreen = screen.name
-            }
-            AppArea.Code -> {
-                lastCodeScreen = screen
-                if (::prefsStore.isInitialized) prefsStore.lastCodeScreen = screen.name
-            }
-            null -> Unit
-        }
-    }
-
-    internal fun switchArea(area: AppArea) {
-        if (activeAppArea(_screen.value, _simpleVents.value) == area && _simpleVents.value == (area == AppArea.Vents)) return
-        val destination = modeDestination(area, lastVentsScreen, lastCodeScreen)
-        setSimpleVents(area == AppArea.Vents)
+    /**
+     * Una part de la barra de baix (BottomNav.kt) des de qualsevol pantalla:
+     * torna a la portada, l'arrel, amb aquella part oberta. Ja no hi ha modes
+     * Codi i Vents: una conversa de Codi és una conversa més i Enrere hi porta.
+     */
+    internal fun openTab(dest: String) {
+        if (dest == NavDest.Code) { go(Screen.Chat); return }
         _backStack.value = emptyList()
         _ventsOpen.value = null
-        _ventsPanel.value = null
-        _screen.value = destination
-        rememberAreaScreen(destination)
+        _screen.value = Screen.Company
+        _ventsPanel.value = when (dest) {
+            NavDest.Home -> null
+            NavDest.Winds -> "directory"
+            else -> dest
+        }
     }
 
     fun go(s: Screen) {
@@ -618,15 +596,14 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             if (s == Screen.Prefs) _prefsPage.value = PrefsPage.Index
             _backStack.value = if (cur == Screen.Pairing || s == Screen.Pairing) emptyList() else _backStack.value + cur
             _screen.value = s
-            rememberAreaScreen(s)
         }
     }
 
     /** Hi ha alguna pantalla a la qual tornar (o no som a l'arrel)? */
     val canGoBack: Boolean get() = _backStack.value.isNotEmpty() || _screen.value != home
 
-    /** La portada del mode triat al selector: els vents o el xat de Codi. */
-    private val home: Screen get() = if (_simpleVents.value) Screen.Company else Screen.Chat
+    /** L'arrel: la portada (Inici). Tota la resta s'hi apila. */
+    private val home: Screen get() = Screen.Company
 
     /** Neteja la pila (només per a proves). */
     fun resetBackStackForTest() { _backStack.value = emptyList() }
@@ -648,7 +625,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _ventsOpen.value = "cap"
         if (_screen.value == Screen.Ventet) {
             _screen.value = Screen.Company
-            rememberAreaScreen(Screen.Company)
         } else go(Screen.Company)
     }
 
@@ -696,12 +672,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (stack.isNotEmpty()) {
             _screen.value = stack.last()
             _backStack.value = stack.dropLast(1)
-            rememberAreaScreen(_screen.value)
             return true
         }
         if (_screen.value != home) {
             _screen.value = home
-            rememberAreaScreen(home)
             return true
         }
         return false
@@ -3176,8 +3150,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal fun codiTarget(): String = codiConversa.takeIf { it.isNotBlank() }?.let { "code:$it" }
         ?: _codeChat.value.takeIf { it.startsWith("code:") && !it.startsWith("code:new") }.orEmpty()
 
-    /** [enterCode]: ve d'un avís tocat des dels Vents; passa a Codi un cop la conversa s'ha pogut obrir. */
-    fun resumeSession(name: String, navigate: Boolean = true, enterCode: Boolean = false) {
+    fun resumeSession(name: String, navigate: Boolean = true) {
         if (_conn.value.local) prefsStore.localSession = name
         viewModelScope.launch {
             try {
@@ -3202,7 +3175,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     notify(appText("app.status.sessionHidden", serverMsgs))
                 }
                 refresh()
-                if (enterCode) enterCodeArea()
                 if (navigate) go(Screen.Chat)
             } catch (e: Exception) { notify(appText("app.status.sessionResume", e.message.orEmpty())) }
         }
@@ -7270,41 +7242,24 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun openCodeConversationFromNotification(name: String) {
         if (name.isBlank()) { openScreenFromNotification("chat"); return }
         if (!_connected.value) { _openCode.value = name; return }
-        // Una altra conversa es reprèn primer i el mode canvia quan ja hi és:
-        // si no es pot obrir (esborrada, sense xarxa) et quedes on eres, no en
-        // mode Codi sobre una pantalla dels Vents.
-        if (isCurrentCodeConversation(name)) { enterCodeArea(); go(Screen.Chat) } else resumeSession(name, enterCode = true)
+        // Una altra conversa es reprèn primer: si no es pot obrir (esborrada,
+        // sense xarxa) et quedes on eres. Enrere torna on eres abans.
+        if (isCurrentCodeConversation(name)) go(Screen.Chat) else resumeSession(name)
     }
 
     /** La conversa de Codi que es veu ara és [name]? */
     internal fun isCurrentCodeConversation(name: String): Boolean =
         name.isNotBlank() && (name == codiConversa || _codeChat.value == "code:$name")
 
-    /** Passa a Codi sense la pila ni la conversa dels Vents (l'avís mana). */
-    private fun enterCodeArea() {
-        if (_simpleVents.value) setSimpleVents(false)
-        _ventsOpen.value = null
-        _ventsPanel.value = null
-        _backStack.value = emptyList()
-        // go() apilaria la pantalla dels Vents que es deixa, i Enrere hi
-        // tornaria en mode Codi: el xat de Codi passa a ser l'arrel.
-        if (_screen.value.appArea() == AppArea.Vents) {
-            _screen.value = Screen.Chat
-            rememberAreaScreen(Screen.Chat)
-        }
-    }
-
     fun openRunShown() { _openRun.value = null }
 
     /** Després de connectar: la pantalla de la notificació tocada o, per
-     *  defecte, on es comença a xerrar: la portada dels vents en mode Vents i
-     *  el xat general en mode Codi. */
+     *  defecte, la portada (Inici). */
     internal fun landing(): Screen {
         // Avís d'una conversa de Codi tocat amb l'app tancada: un cop connectat, aquella.
         _openCode.value?.let { name ->
             _openCode.value = null
             _openScreen.value = null
-            enterCodeArea()
             if (!isCurrentCodeConversation(name)) resumeSession(name, navigate = false)
             return Screen.Chat
         }

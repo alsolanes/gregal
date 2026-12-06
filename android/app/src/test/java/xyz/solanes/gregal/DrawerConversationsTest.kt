@@ -46,7 +46,6 @@ class DrawerConversationsTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val vm = GregalViewModel(app)
         vm.attachPrefs(Prefs(app))
-        vm.setSimpleVents(true)
         vm.go(Screen.Company)
         fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as MutableStateFlow<T>
         flow<List<Wind>>("_winds").value = winds

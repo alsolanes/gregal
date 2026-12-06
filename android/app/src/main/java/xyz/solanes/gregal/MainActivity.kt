@@ -196,19 +196,6 @@ class Prefs(val ctx: Context) {
         // Android «Elimina les animacions» continua aturant-ho (windMotionEnabled).
         get() = p.getBoolean("expressiveMotion", true)
         set(v) { p.edit().putBoolean("expressiveMotion", v).apply() }
-    /**
-     * Vents net: només els vents, sense les eines de programació (agent,
-     * objectius, gràfics, Office…). Per defecte a la build de Vents.
-     */
-    var simpleVents: Boolean
-        get() = p.getBoolean("simpleVents", ctx.packageName.endsWith(".vents"))
-        set(v) { p.edit().putBoolean("simpleVents", v).apply() }
-    var lastVentsScreen: String
-        get() = p.getString("lastVentsScreen", Screen.Company.name) ?: Screen.Company.name
-        set(v) { p.edit().putString("lastVentsScreen", v).apply() }
-    var lastCodeScreen: String
-        get() = p.getString("lastCodeScreen", Screen.Chat.name) ?: Screen.Chat.name
-        set(v) { p.edit().putString("lastCodeScreen", v).apply() }
     /** Esborrany del composer: el que havies escrit no es perd. */
     var esborrany: String
         get() = p.getString("esborrany", "") ?: ""
@@ -356,9 +343,8 @@ class MainActivity : ComponentActivity() {
                     val screenState by vm.screen.collectAsState()
                     val ventsOpen by vm.ventsOpen.collectAsState()
                     val ventsPanel by vm.ventsPanel.collectAsState()
-                    // L'arrel és la portada del mode (com `vm.back()`): des d'allà Enrere surt.
-                    val simple by vm.simpleVents.collectAsState()
-                    val home = if (simple) Screen.Company else Screen.Chat
+                    // L'arrel és la portada (com `vm.back()`): des d'allà Enrere surt.
+                    val home = Screen.Company
                     BackHandler(
                         enabled = drawer.isOpen || (screenState == Screen.Company && (ventsOpen != null || ventsPanel != null)) || backDepth.isNotEmpty() || screenState != home,
                     ) {

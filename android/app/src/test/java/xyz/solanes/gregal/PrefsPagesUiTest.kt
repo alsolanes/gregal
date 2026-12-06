@@ -22,10 +22,9 @@ import org.robolectric.annotation.LooperMode
 class PrefsPagesUiTest {
     @get:Rule val ui = createComposeRule()
 
-    private fun host(simple: Boolean = false, prefs: Prefs? = null): GregalViewModel {
+    private fun host(prefs: Prefs? = null): GregalViewModel {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
         prefs?.let { vm.attachPrefs(it) }
-        vm.setSimpleVents(simple)
         vm.openPreferences()
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal) {
@@ -36,7 +35,7 @@ class PrefsPagesUiTest {
     }
 
     @Test fun settingsIndexRoutesToConnectionsWithoutShowingCredentialForms() {
-        val vm = host(simple = true)
+        val vm = host()
         // The permission rule is shared by Codi and Vents, so Vents shows it too.
         ui.onNodeWithText(PrefsPage.Permissions.title(vm.idioma.value)).assertExists()
         // This host uses the local server, whose owner is an administrator.
