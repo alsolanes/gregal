@@ -24,6 +24,10 @@ window.gregal = {
   api: (url, opts = {}) => fetch(url, { ...opts, headers: { ...opts.headers, 'X-Gregal-Session': session, ...(token ? { Authorization: 'Bearer ' + token } : {}) } }),
   sys: m => { status.textContent = m; document.body.prepend(status); },
 };
+// La finestra pròpia és Gregal Docs a pantalla completa (el mode studio).
+window.gregalDocsStandalone = true;
+// A l'app d'Android la barra de dalt (enrere, títol, descàrrega) és la seva (DocScreen.kt): aquí no se'n posa cap altra.
+if (window.GregalAndroid) document.body.classList.toggle('docs-embedded', true);
 await import('./docs-panel.js');
 window.gregalDocs.open(id, scope);
 const r = await window.gregal.api('/api/docs/' + encodeURIComponent(id) + (scope ? '?scope=' + scope : ''));

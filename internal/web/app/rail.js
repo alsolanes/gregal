@@ -25,14 +25,19 @@
     config: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M12 2v3 M12 19v3 M4.2 4.2l2.1 2.1 M17.7 17.7l2.1 2.1 M2 12h3 M19 12h3 M4.2 19.8l2.1-2.1 M17.7 6.3l2.1-2.1',
   };
 
+  // Gregal Docs a pantalla completa (docs-panel.js, mode studio) és un espai
+  // més: mentre hi és, és el botó actiu, i Codi o Vents el tanquen.
+  const docsOn = () => document.body.classList.contains('docs-studio-on');
+  const tancaDocs = () => { if (docsOn() && window.gregalDocs && window.gregalDocs.close) { window.gregalDocs.close(); return true; } return false; };
+
   // Cada element: id, clau i18n + text per defecte, acció i (opcional) estat actiu.
   function elements() {
     const llista = [
-      { id: 'codi', key: 'product.codi', alt: 'Codi', actiu: () => PRODUCT_ACTUAL === 'codi',
-        clic: () => { if (PRODUCT_ACTUAL !== 'codi') location.href = '/'; } },
-      { id: 'vents', key: 'product.vents', alt: 'Vents', actiu: () => PRODUCT_ACTUAL === 'vents',
-        clic: () => { if (PRODUCT_ACTUAL !== 'vents') location.href = '/vents/'; } },
-      { id: 'docs', key: 'nav.docs', alt: 'Docs',
+      { id: 'codi', key: 'product.codi', alt: 'Codi', actiu: () => PRODUCT_ACTUAL === 'codi' && !docsOn(),
+        clic: () => { if (PRODUCT_ACTUAL !== 'codi') location.href = '/'; else tancaDocs(); } },
+      { id: 'vents', key: 'product.vents', alt: 'Vents', actiu: () => PRODUCT_ACTUAL === 'vents' && !docsOn(),
+        clic: () => { if (PRODUCT_ACTUAL !== 'vents') location.href = '/vents/'; else tancaDocs(); } },
+      { id: 'docs', key: 'nav.docs', alt: 'Docs', actiu: docsOn,
         clic: () => window.gregalDocs && window.gregalDocs.home && window.gregalDocs.home() },
       { id: 'notes', key: 'notes.title', alt: 'Notes', premut: () => document.body.classList.contains('qn-on'),
         clic: () => window.gregalQuickNotes && window.gregalQuickNotes.toggle() },
