@@ -110,7 +110,6 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     var nomsDesats by remember { mutableStateOf(false) }
     val conn by vm.conn.collectAsState()
     val admin by vm.isAdmin.collectAsState()
-    val simple by vm.simpleVents.collectAsState()
     val requestedPage by vm.prefsPage.collectAsState()
     val page = requestedPage.takeIf { it.available(admin) } ?: PrefsPage.Index
     val scroll = androidx.compose.runtime.key(page) { rememberScrollState() }
@@ -287,7 +286,8 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         SettingsRow(Icons.Rounded.AutoAwesome, t("app.prefs.model"),
                             st.provider.ifBlank { "—" } + if (st.model.isNotBlank()) " · " + st.model else "")
                         if (conn.local || admin) PrefsLink(PrefsPage.Provider, idioma, st.provider, ::open)
-                        if (!simple) {
+                        // Abans només en mode Codi; ara no hi ha modes.
+                        Column {
                             PrefsSection(t("prefs.verify"))
                             PrefsGroup(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 4.dp)) {
                                 Row(

@@ -60,7 +60,6 @@ class VentsWebParityTest {
     private fun drawer(lang: String): GregalViewModel {
         val vm = GregalViewModel(app)
         vm.attachPrefs(Prefs(app))
-        vm.setSimpleVents(true)
         vm.setIdioma(lang)
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal) {

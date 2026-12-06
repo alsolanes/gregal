@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -79,12 +80,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * El calaix de Codi, com la barra de l'escriptori i el calaix de Vents: la
- * conversa nova, les cinc converses recents del projecte i «Totes les
- * converses»; «Feina» (encarregar, Backlog, Automatitzacions) i «Eines»
- * (Carpeta, Notes, Docs, GitHub) plegables; i al peu només l'avatar, que obre
- * Preferències, el canvi de servidor i Surt. Els vents no hi són: el selector
- * Codi | Vents ja hi porta. La capçalera diu on estàs connectat i en quin projecte.
+ * L'únic calaix de l'app (abans n'hi havia dos, un per mode, i un selector
+ * Codi | Vents al capdamunt). La carpeta de treball a dalt, perquè sempre
+ * se sàpiga on treballen; començar i Avui; les converses i els vents, com
+ * l'escriptori (renderNav a winds-workspace.js); Codi plegable; les eines; i
+ * al peu Configuració, el canvi de servidor i tu.
  */
 @Composable
 fun GregalDrawerContent(
@@ -98,11 +98,8 @@ fun GregalDrawerContent(
     nav: (Screen) -> Unit,
     close: () -> Unit,
 ) {
-    val simple by vm.simpleVents.collectAsState()
-    if (simple) { SimpleVentsDrawer(vm, lang, screen, local, server, nav, close); return }
-    val windBusy by vm.windBusy.collectAsState()
-    val windNews by vm.windNews.collectAsState()
-    val windAttention = windBusy.isNotEmpty() || windNews.isNotEmpty()
+    val user by vm.usuari.collectAsState()
+    val panel by vm.ventsPanel.collectAsState()
     CappedFontScale(1.5f) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -111,124 +108,19 @@ fun GregalDrawerContent(
                     Spacer(Modifier.width(12.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Gregal", fontSize = GregalSize.title, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-0.3).sp)
-                        Text(if (local) tr(lang, "app.server.thisDevice") else server, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Box(Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(50)).clickable { nav(Screen.Carpeta) }) {
-                    ProjectPill(project.ifEmpty { tr(lang, "app.nav.project") }, branch)
-                }
-                Spacer(Modifier.height(12.dp))
-                ModeSwitcher(lang, activeAppArea(screen, simple), windAttention, { area -> close(); vm.switchArea(area) },
-                    Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("area-switcher"))
-                Spacer(Modifier.height(12.dp))
-                DrawerRow(tr(lang, "nav.new"), false, { vm.newSession(); nav(Screen.Chat) }) { Icon(Icons.Rounded.Add, null, tint = Sea, modifier = Modifier.size(22.dp)) }
-                // Les converses del projecte, de la més nova, com a la portada del xat: la
-                // que tens oberta es marca. Ja no hi ha fila «Xat»: tocar-ne una hi porta.
-                DrawerSection(tr(lang, "nav.convs"))
-                val sessions by vm.sessions.collectAsState()
-                val st by vm.state.collectAsState()
-                LaunchedEffect(st.cwd, screen) { vm.loadSessions(quiet = true) }
-                val recents = remember(sessions, st.cwd) { drawerRecentSessions(sessions, st.cwd) }
-                recents.forEach { s ->
-                    DrawerRow(drawerSessionTitle(s, lang), screen == Screen.Chat && s.current, { if (s.current) nav(Screen.Chat) else { close(); vm.resumeSession(s.name) } }, Icons.Rounded.ChatBubbleOutline)
-                }
-                DrawerRow(tr(lang, "app.drawer.allConversations"), screen == Screen.Sessions, { nav(Screen.Sessions); vm.loadSessions() }, Icons.Rounded.Forum, muted = recents.isNotEmpty())
-                Spacer(Modifier.height(10.dp))
-                // Feina i Eines, plegables; s'obren soles si ets en una de les seves pantalles.
-                val workScreens = setOf(Screen.Work, Screen.Backlog, Screen.Automatitzacions, Screen.Jobs, Screen.Flows)
-                val toolScreens = setOf(Screen.Carpeta, Screen.Notes, Screen.Docs)
-                var workOpen by rememberSaveable { mutableStateOf(screen in workScreens) }
-                var toolsOpen by rememberSaveable { mutableStateOf(screen in toolScreens) }
-                LaunchedEffect(screen) {
-                    if (screen in workScreens) workOpen = true
-                    if (screen in toolScreens) toolsOpen = true
-                }
-                DrawerGroup(tr(lang, "app.drawer.work"), Icons.Rounded.Construction, workOpen, { workOpen = !workOpen }) {
-                    DrawerRow(tr(lang, "app.drawer.delegate"), screen == Screen.Work, { nav(Screen.Work) }, Icons.Rounded.Flag)
-                    DrawerRow(tr(lang, "nav.backlog"), screen == Screen.Backlog, { nav(Screen.Backlog); vm.loadBacklog() }, Icons.Rounded.Checklist)
-                    DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), {
-                        nav(Screen.Automatitzacions); vm.loadAutomations(""); vm.loadJobs(); vm.loadFlows()
-                    }, Icons.Rounded.Schedule)
-                }
-                DrawerGroup(tr(lang, "app.nav.sectionTools"), Icons.Rounded.Folder, toolsOpen, { toolsOpen = !toolsOpen }) {
-                    DrawerRow(tr(lang, "app.carpeta.title"), screen == Screen.Carpeta, { nav(Screen.Carpeta) }, Icons.Rounded.FolderOpen)
-                    DrawerRow(tr(lang, "nav.notes"), screen == Screen.Notes, { nav(Screen.Notes); vm.loadNotes() }, Icons.Rounded.EditNote)
-                    DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
-                    // GitHub és de l'administrador del servidor (un altre compte rebria 403),
-                    // i al dispositiu no hi ha la CLI gh: només en remot.
-                    val admin by vm.isAdmin.collectAsState()
-                    if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
-                }
-            }
-            HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = Line)
-            // Al peu, només tu: el teu menú porta el nom i la foto, Preferències, canviar de servidor i sortir.
-            var menu by remember { mutableStateOf(false) }
-            Box {
-                UserAvatarRow(vm, lang) { menu = true }
-                DropdownMenu(menu, { menu = false }, containerColor = SuperficieOpaca) {
-                    @Composable fun item(label: String, icon: ImageVector, go: () -> Unit) =
-                        DropdownMenuItem(text = { Text(label, color = Tinta) }, leadingIcon = { Icon(icon, null, tint = Muted) }, onClick = { menu = false; go() })
-                    item(tr(lang, "app.drawer.profile"), Icons.Rounded.Person) { nav(Screen.Prefs); vm.openPreferences(PrefsPage.General) }
-                    item(tr(lang, "prefs.title"), Icons.Rounded.Settings) { nav(Screen.Prefs); vm.openPreferences() }
-                    item(tr(lang, "app.server.switch"), Icons.Rounded.Dns) { close(); vm.switchServer() }
-                    // Amb compte (el servidor de casa), sortir de debò: el token es tanca al servidor.
-                    if (vm.signedInWithAccount()) item(tr(lang, "app.server.signOut", vm.usuari.value), Icons.AutoMirrored.Rounded.Logout) { close(); vm.signOut() }
-                }
-            }
-        }
-    }
-}
-
-/** El títol d'una fila del calaix: mai en blanc (una conversa sense text es diu «Conversa sense títol»). */
-internal fun drawerSessionTitle(s: SessionInfo, lang: String): String = s.displayTitle().ifBlank { tr(lang, "app.sess.untitled") }
-
-/** Les converses del calaix de Codi: les cinc més noves del projecte obert (com la portada del xat) i l'oberta, si és més vella. */
-internal fun drawerRecentSessions(sessions: List<SessionInfo>, project: String, max: Int = 5): List<SessionInfo> {
-    val mine = sessions.filter { !it.missing && sameProject(it.workspace, project) }
-    val top = mine.take(max)
-    val open = mine.drop(max).firstOrNull { it.current }
-    return if (open != null) top + open else top
-}
-
-/**
- * Vents net: quatre llocs, com les apps de companys. Els vents (la portada),
- * el directori dels teus vents, Explora (programats, desats, wiki, biblioteca,
- * feines…) i les notes. El Ventet és la mateixa portada. Programar des del
- * mòbil continua a mà, a la pàgina de Configuració, perquè no competeixi amb els vents.
- */
-@Composable
-private fun SimpleVentsDrawer(
-    vm: GregalViewModel, lang: String, screen: Screen, local: Boolean, server: String,
-    nav: (Screen) -> Unit, close: () -> Unit,
-) {
-    val user by vm.usuari.collectAsState()
-    val panel by vm.ventsPanel.collectAsState()
-    val windBusy by vm.windBusy.collectAsState()
-    val windNews by vm.windNews.collectAsState()
-    val windAttention = windBusy.isNotEmpty() || windNews.isNotEmpty()
-    CappedFontScale(1.5f) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp)) {
-                    GregalMark(36.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Gregal Vents", fontSize = GregalSize.title, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-0.3).sp)
                         Text(if (local) tr(lang, "app.server.thisDevice") else if (user.isNotBlank()) "$user · $server" else server, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Spacer(Modifier.height(18.dp))
-                ModeSwitcher(lang, activeAppArea(screen, true), windAttention, { area -> close(); vm.switchArea(area) },
-                    Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("area-switcher"))
+                Spacer(Modifier.height(14.dp))
+                // On llegeixen, escriuen i executen ordres (els vents i Codi): sempre a la vista.
+                Box(Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(50)).clickable { nav(Screen.Carpeta) }.testTag("drawer-folder")) {
+                    ProjectPill(project.ifEmpty { tr(lang, "app.nav.project") }, branch)
+                }
                 Spacer(Modifier.height(12.dp))
                 val home = screen == Screen.Company || screen == Screen.Ventet
                 val winds by vm.winds.collectAsState()
                 val tasks by vm.windTasks.collectAsState()
                 val en = lang == "en"
-                // Un sol nivell, igual que l'escriptori (renderNav a winds-workspace.js):
-                // començar i Avui; les converses, a dalt perquè no calgui baixar-hi;
-                // els vents; la resta d'espais; i Configuració al peu, com a pàgina.
                 val gregal = winds.firstOrNull { it.id == "gregal" }
                 DrawerRow(if (en) "New conversation" else "Nova conversa", false, { close(); vm.openVentsPanel(null); vm.openVentsChat(null); nav(Screen.Company) }) {
                     Icon(Icons.Rounded.Add, null, tint = Sea, modifier = Modifier.size(22.dp))
@@ -261,13 +153,10 @@ private fun SimpleVentsDrawer(
                     else if (hidden > 0) DrawerRow(tr(lang, "app.drawer.showMore", hidden), false, { allConvs = true }, Icons.Rounded.ExpandMore, muted = true)
                 }
                 DrawerRow(tr(lang, "app.drawer.allConversations"), false, { close(); vm.openVentsPanel("chats") }, Icons.Rounded.Forum)
-                // Els vents: Gregal primer i tots els especialistes (abans només cinc).
+                // Els vents: Gregal primer i els cinc amb qui has parlat fa menys; la resta, a «Tots els vents».
                 DrawerSection(if (en) "Winds" else "Vents")
-                // Marcada a la portada, o amb el fil de Gregal obert si no surt a Converses: una sola fila marcada.
                 val gregalHere = openConv == null || (openConv == "wind:gregal" && shownConvs.none { it.key == openConv })
                 DrawerRow(gregal?.name ?: tr(lang, "nav.company"), home && panel == null && gregalHere, { close(); vm.openVentsPanel(null); vm.openVentsChat(if (gregal != null) "wind:gregal" else null); nav(Screen.Company) }) { DrawerWindIcon(vm) }
-                // Gregal i els cinc amb qui has parlat fa menys (com l'escriptori); la
-                // resta, a «Tots els vents»: amb 20 o 30 vents el calaix no s'acabava.
                 val newsCount by vm.windNewsCount.collectAsState()
                 val arrival by vm.windArrival.collectAsState()
                 val recent = drawerRecentWinds(winds, chats, newsCount)
@@ -282,10 +171,27 @@ private fun SimpleVentsDrawer(
                 if (winds.size > recent.size + 1) DrawerRow((if (en) "All winds · " else "Tots els vents · ") + winds.size, home && panel == "directory",
                     { close(); vm.openVentsPanel("directory") }, Icons.Rounded.Groups, muted = true)
                 Spacer(Modifier.height(12.dp))
+                // Codi: l'agent de programació a la carpeta de dalt. Plegat, s'obre sol si ets en una de les seves pantalles.
+                val codeScreens = setOf(Screen.Chat, Screen.Sessions, Screen.Work, Screen.Backlog)
+                var codeOpen by rememberSaveable { mutableStateOf(screen in codeScreens) }
+                LaunchedEffect(screen) { if (screen in codeScreens) codeOpen = true }
+                DrawerGroup(tr(lang, "app.nav.sectionCode"), Icons.Rounded.Code, codeOpen, { codeOpen = !codeOpen }) {
+                    DrawerRow(tr(lang, "nav.new"), false, { close(); vm.newSession() }, Icons.Rounded.Add)
+                    DrawerRow(tr(lang, "app.nav.codeChat"), screen == Screen.Chat, { nav(Screen.Chat) }, Icons.Rounded.ChatBubbleOutline)
+                    DrawerRow(if (en) "Code conversations" else "Converses de codi", screen == Screen.Sessions, { nav(Screen.Sessions); vm.loadSessions() }, Icons.Rounded.Forum)
+                    DrawerRow(tr(lang, "app.drawer.delegate"), screen == Screen.Work, { nav(Screen.Work) }, Icons.Rounded.Flag)
+                    DrawerRow(tr(lang, "nav.backlog"), screen == Screen.Backlog, { nav(Screen.Backlog); vm.loadBacklog() }, Icons.Rounded.Checklist)
+                    // GitHub és de l'administrador del servidor, i al dispositiu no hi ha la CLI gh: només en remot.
+                    val admin by vm.isAdmin.collectAsState()
+                    if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
+                }
                 val running = tasks.orEmpty().count { it.running }
                 DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
-                DrawerRow(tr(lang, "nav.automations"), screen == Screen.Automatitzacions, { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
+                DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
                 DrawerRow(if (en) "Saved" else "Desat", screen == Screen.Desat, { nav(Screen.Desat) }, Icons.Rounded.Bookmark)
+                DrawerRow(tr(lang, "nav.notes"), screen == Screen.Notes, { nav(Screen.Notes); vm.loadNotes() }, Icons.Rounded.EditNote)
+                // Explora (biblioteca, wiki, regles, el que ha après…): abans només en mode Codi.
+                DrawerRow(ventsCopy(lang, "explore"), home && panel == "explore", { close(); vm.openVentsPanel("explore") }, Icons.Rounded.AutoAwesome)
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = Line)
             DrawerRow(tr(lang, "app.settings.title"), screen == Screen.Settings || screen == Screen.Prefs, { nav(Screen.Settings) }, Icons.Rounded.Settings)
@@ -294,6 +200,17 @@ private fun SimpleVentsDrawer(
             UserAvatarRow(vm, lang) { nav(Screen.Prefs); vm.openPreferences(PrefsPage.General) }
         }
     }
+}
+
+/** El títol d'una fila del calaix: mai en blanc (una conversa sense text es diu «Conversa sense títol»). */
+internal fun drawerSessionTitle(s: SessionInfo, lang: String): String = s.displayTitle().ifBlank { tr(lang, "app.sess.untitled") }
+
+/** Les converses del calaix de Codi: les cinc més noves del projecte obert (com la portada del xat) i l'oberta, si és més vella. */
+internal fun drawerRecentSessions(sessions: List<SessionInfo>, project: String, max: Int = 5): List<SessionInfo> {
+    val mine = sessions.filter { !it.missing && sameProject(it.workspace, project) }
+    val top = mine.take(max)
+    val open = mine.drop(max).firstOrNull { it.current }
+    return if (open != null) top + open else top
 }
 
 /** Un grup plegable de la barra (Feina, Desat): una fila i, obert, les seves files. */
