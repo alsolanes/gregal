@@ -568,7 +568,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				if json.Unmarshal([]byte(argsJSON), &a) == nil {
 					if r, risky := windRisky(a.Command, scope.workspace, projectesDir(), serviceHome()); risky {
 						if decision == "allow" {
-							decision, reason = "ask", "needs your approval: "+r.Kind
+							decision, reason = "ask", agent.MotiuRisc(r)
 						}
 						kind, what, command = r.Kind, r.What, a.Command
 					}

@@ -3,6 +3,7 @@ package agent
 import (
 	"encoding/json"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"gregal/internal/tools"
@@ -45,10 +46,11 @@ func toolPath(name, argsJSON string) string {
 
 // InsideProject diu si path queda dins projectDir (contenció real, no prefix
 // de cadena). Les relatives es resolen contra el projecte; "~", buides i
-// escapes ".." queden fora (demanaran permís, no pas automàtic).
+// escapes ".." queden fora (demanaran permís, no pas automàtic). ~/x és
+// la carpeta de l'usuari: compta com a dins si el projecte la conté.
 func InsideProject(projectDir, path string) bool {
 	dir := strings.TrimSpace(projectDir)
-	p := strings.TrimSpace(path)
+	p := tools.ExpandHome(strings.TrimSpace(path))
 	if dir == "" || p == "" || strings.HasPrefix(p, "~") {
 		return false
 	}
@@ -79,6 +81,12 @@ func InsideProject(projectDir, path string) bool {
 	// primer avantpassat existent i s'hi reenganxa la resta. Sense això,
 	// comparar l'escrit amb el resolt falla i tot demana permís.
 	abs = resolveInexistent(abs)
+	if runtime.GOOS == "windows" {
+		// A Windows C:\Dev i c:\dev són la mateixa carpeta. Resoldre
+		// enllaços no ho arregla si el fitxer (o el projecte) encara no
+		// existeix: llavors un write al projecte demanava permís.
+		abs, absDir = strings.ToLower(abs), strings.ToLower(absDir)
+	}
 	return abs == absDir || strings.HasPrefix(abs, absDir+string(filepath.Separator))
 }
 

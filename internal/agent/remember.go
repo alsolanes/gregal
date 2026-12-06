@@ -2,11 +2,14 @@ package agent
 
 import (
 	"encoding/json"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
+
+	"gregal/internal/tools"
 )
 
 // Sig resumeix una crida en una signatura estable per recordar aprovacions
@@ -104,13 +107,35 @@ func (r *Remember) durableFor(scope string) Durable {
 }
 
 // dirOf normalitza el directori d'una ruta per a signatures ("", "." i
-// buits col·lapsen a ".").
+// buits col·lapsen a "."). /c/dev de Git Bash i ~ es tradueixen com fa
+// l'eina: abans «sempre» per a /c/dev/x no cobria C:/dev/x.
 func dirOf(p string) string {
-	p = strings.TrimSpace(p)
+	p = tools.ExpandHome(tools.GitBashDrive(strings.TrimSpace(p)))
 	if p == "" {
 		return "."
 	}
 	return filepath.Clean(filepath.Dir(p))
+}
+
+// sigsAvantpassats: «sempre» en una carpeta cobreix també les de dins. Abans
+// la signatura era la carpeta exacta, i aprovar D:\docs\a\x.txt tornava a
+// preguntar per D:\docs\a\sub\y.txt. No es puja mai fins a l'arrel d'un
+// disc ni fins a la carpeta de l'usuari: un «sempre» d'un fitxer solt
+// d'allà no ha d'obrir tot el disc.
+func sigsAvantpassats(sig string) []string {
+	name, dir, ok := strings.Cut(sig, "\x00")
+	if !ok || (name != "write" && name != "edit" && name != "read") || !filepath.IsAbs(dir) {
+		return nil
+	}
+	home, _ := os.UserHomeDir()
+	var out []string
+	for d := filepath.Dir(dir); d != dir; dir, d = d, filepath.Dir(d) {
+		if d == filepath.Dir(d) || (home != "" && strings.EqualFold(filepath.Clean(d), filepath.Clean(home))) {
+			break
+		}
+		out = append(out, name+"\x00"+d)
+	}
+	return out
 }
 
 func (r *Remember) Allow(scope, sig string) {
@@ -140,14 +165,21 @@ func (r *Remember) Allowed(scope, sig string) bool {
 	if r == nil || scope == "" || sig == "" {
 		return false
 	}
+	sigs := append([]string{sig}, sigsAvantpassats(sig)...)
 	r.mu.Lock()
-	ok := r.scopes[scope][sig]
-	r.mu.Unlock()
-	if ok {
-		return true
+	for _, s := range sigs {
+		if r.scopes[scope][s] {
+			r.mu.Unlock()
+			return true
+		}
 	}
+	r.mu.Unlock()
 	if st := r.durableFor(scope); st != nil {
-		return st.Has(sig)
+		for _, s := range sigs {
+			if st.Has(s) {
+				return true
+			}
+		}
 	}
 	return false
 }

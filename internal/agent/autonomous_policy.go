@@ -47,6 +47,11 @@ var perillosa = regexp.MustCompile(`(?i)` + strings.Join([]string{
 var verbEscriptura = regexp.MustCompile(`(?i)(^|[\s;&|(])(rm|rmdir|mv|cp|tee|touch|mkdir|ln|del|erase|move|copy|xcopy|robocopy|Remove-Item|Move-Item|Copy-Item|Set-Content|Out-File)\b|>{1,2}`)
 var camiCandidat = regexp.MustCompile(`(?:^|[\s"'=>])((?:[A-Za-z]:[\\/]|/|~|\.\.[\\/])[^\s"'|;&<>]*)`)
 
+// camiEntreCometes: un camí entre cometes pot portar espais (OneDrive,
+// «Program Files», un nom d'usuari amb espai). camiCandidat el tallava a
+// l'espai i «C:/Users/Anna» semblava una escriptura fora del projecte.
+var camiEntreCometes = regexp.MustCompile(`"((?:[A-Za-z]:[\\/]|/|~|\.\.[\\/])[^"]*)"|'((?:[A-Za-z]:[\\/]|/|~|\.\.[\\/])[^']*)'`)
+
 func (p *Policy) decideAutonomous(name, argsJSON string) (string, string, bool) {
 	if p != nil && name != "bash" && name != "bash_background" {
 		if d, why, ok := p.ruleDecision(name, argsJSON); ok {
@@ -317,8 +322,15 @@ func escriuFora(cmd, projecte string) bool {
 	if !verbEscriptura.MatchString(cmd) {
 		return false
 	}
-	for _, m := range camiCandidat.FindAllStringSubmatch(cmd, -1) {
-		c := strings.TrimSpace(m[1])
+	var cands []string
+	for _, m := range camiEntreCometes.FindAllStringSubmatch(cmd, -1) {
+		cands = append(cands, m[1]+m[2])
+	}
+	for _, m := range camiCandidat.FindAllStringSubmatch(camiEntreCometes.ReplaceAllString(cmd, " "), -1) {
+		cands = append(cands, m[1])
+	}
+	for _, c := range cands {
+		c = strings.TrimSpace(c)
 		if c == "" || c == "/" && strings.Contains(cmd, "//") {
 			continue
 		}

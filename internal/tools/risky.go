@@ -180,15 +180,38 @@ func stripHeredocs(cmd string) string {
 	return strings.Join(out, "\n")
 }
 
+// fields parteix en paraules com la shell: un camí entre cometes amb espais
+// ("C:/Users/Anna Puig/proj/tmp") és una sola paraula. Abans es partia per
+// l'espai, «C:/Users/Anna» semblava fora del projecte i esborrar-hi un
+// fitxer temporal demanava permís (i no es podia recordar).
 func fields(seg string) []string {
-	// Treu cometes i claus senzilles: el que importa són les paraules.
-	f := strings.Fields(seg)
-	out := make([]string, 0, len(f))
-	for _, w := range f {
-		w = strings.Trim(w, `"'`+"`")
-		if w != "" {
-			out = append(out, w)
+	var out []string
+	var cur strings.Builder
+	var cometa rune
+	enCurs := false
+	for _, c := range seg {
+		switch {
+		case cometa != 0:
+			if c == cometa {
+				cometa = 0
+			} else {
+				cur.WriteRune(c)
+			}
+		case c == '"' || c == '\'' || c == '`':
+			cometa, enCurs = c, true
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
+			if enCurs && cur.Len() > 0 {
+				out = append(out, cur.String())
+			}
+			cur.Reset()
+			enCurs = false
+		default:
+			cur.WriteRune(c)
+			enCurs = true
 		}
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
 	}
 	return out
 }

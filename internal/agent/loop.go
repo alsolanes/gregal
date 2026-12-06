@@ -653,7 +653,7 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 		// (llevat d'un permissions.tools explícit, que ja s'ha mirat a dalt).
 		return "ask", "git: confirma (" + name + ")"
 	default: // write, edit
-		return "ask", "escriptura: confirma"
+		return "ask", p.motiuEscriptura(name, argsJSON)
 	}
 }
 
@@ -873,7 +873,7 @@ func (p *Policy) actRule(name, argsJSON, d, reason string) (string, string) {
 		if json.Unmarshal([]byte(argsJSON), &a) == nil {
 			home, _ := os.UserHomeDir()
 			if r, risky := tools.Risky(a.Command, p.ProjectDir, home); risky {
-				return "ask", "needs your approval: " + r.Kind
+				return "ask", MotiuRisc(r)
 			}
 		}
 	}
