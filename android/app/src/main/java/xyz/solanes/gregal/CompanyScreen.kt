@@ -118,7 +118,6 @@ fun CompanyScreen(vm: GregalViewModel, openDrawer: () -> Unit) {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLibrary: () -> Unit = {}, openPet: (Pet?) -> Unit) {
-    var feinesOpen by remember { mutableStateOf(false) }
     var rulesOpen by remember { mutableStateOf(false) }
     var fesOpen by remember { mutableStateOf(false) }
     var apresOpen by remember { mutableStateOf(false) }
@@ -237,7 +236,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 "today", "chats" -> tab = "home"
                 "new" -> creation = null
                 "guide" -> guideOpen = false
-                "work" -> feinesOpen = false
                 "watch" -> watchHome = false
                 "computer" -> homeComputer = false
             }
@@ -250,7 +248,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 "home" -> { manage = false; searching = false; exploreOpen = false; tab = "home"; vm.openVentsPanel(null) }
                 "new" -> { creation = "chat" }
                 "guide" -> { guideOpen = true }
-                "work" -> { feinesOpen = true }
                 "watch" -> { watchHome = true }
                 "computer" -> { homeComputer = true }
             }
@@ -259,14 +256,13 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     }
     // El calaix i els fills poden tancar la vista. No esborrem el panell mentre
     // la secció demanada encara és oberta (p. ex. «Chats» o «Feina»).
-    LaunchedEffect(manage, exploreOpen, tab, feinesOpen, watchHome, homeComputer, guideOpen, creation, panelShown) {
+    LaunchedEffect(manage, exploreOpen, tab, watchHome, homeComputer, guideOpen, creation, panelShown) {
         val stillOpen = when (panelShown) {
             "directory" -> manage
             "explore" -> exploreOpen
             "today", "chats" -> tab == panelShown
             "new" -> creation != null
             "guide" -> guideOpen
-            "work" -> feinesOpen
             "watch" -> watchHome
             "computer" -> homeComputer
             else -> false
@@ -342,10 +338,12 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     onSelect = { dest ->
                         when (dest) {
                             NavDest.Winds -> { searching = false; exploreOpen = false; manage = true }
+                            NavDest.Work -> vm.openTab(dest)
                             else -> { manage = false; searching = false; query = ""; tab = dest }
                         }
                     },
                     unread = newsCount.values.sum(), today = avui?.now?.count { it.state == "open" } ?: 0,
+                    work = feinaBadge(vm.windAsks.collectAsState().value.size, windTasks),
                     windsName = VentNom.plural.replaceFirstChar { it.uppercase() },
                 )
             },
@@ -481,7 +479,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     assistant = capSt.name.ifBlank { "Gregal" },
                     aboveComposer = {
                         val running = windTasks.orEmpty().count { it.running }
-                        if (running > 0) WorkStrip(lang, running) { feinesOpen = true }
+                        if (running > 0) WorkStrip(lang, running) { vm.go(Screen.Feina) }
                     },
                 )
             } else if (!manage && !searching && tab == "today") {
@@ -523,7 +521,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     if (query.isBlank() && capHome) item { VentetRow(lang, capUi, summaries["cap"]) { vm.openVentsChat("cap") } }
                     // El Racó: la pàgina que fan els vents sols.
                     if (query.isBlank() && anyRunning) item {
-                        RunningWorkLine(lang, windTasks.orEmpty().count { it.running }) { feinesOpen = true }
+                        RunningWorkLine(lang, windTasks.orEmpty().count { it.running }) { vm.go(Screen.Feina) }
                     }
                     /** Fila amb favorit: estrella viva si hi és, i el menú llarg la marca. */
                     @Composable
@@ -624,7 +622,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 onActivity = { exploreOpen = false; vm.go(Screen.Automatitzacions) },
                 onSaved = { exploreOpen = false; vm.go(Screen.Desat) },
                 onWiki = { wikiOpen = true; exploreOpen = false },
-                onFeines = { feinesOpen = true; exploreOpen = false },
                 onRules = { rulesOpen = true; exploreOpen = false },
                 onFes = { fesOpen = true; exploreOpen = false },
                 onApres = { apresOpen = true; exploreOpen = false },
@@ -641,7 +638,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     if (apresOpen) ApresDialog(conn, lang) { apresOpen = false }
     // Fes: la plantilla va a Gregal en el seu fil (com quan hi escrius).
     if (fesOpen) FesDialog(lang, onSend = { msg -> vm.openVentsChat("wind:gregal"); vm.sendWindMessage("gregal", msg) }) { fesOpen = false }
-    if (feinesOpen) FeinesDialog(vm, lang, onOpenThread = { vm.openVentsChat("rot:$it") }) { feinesOpen = false }
     if (watchHome) ResponsabilitatsSheet(conn, lang, winds) { watchHome = false }
     if (homeProfile) VentetProfile(vm, lang) { homeProfile = false }
     // «Què pot fer Gregal»: la primera vegada que hi ha Gregal, i des del menú.

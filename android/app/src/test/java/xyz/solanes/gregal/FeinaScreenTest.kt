@@ -18,19 +18,20 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class FeinesDialogTest {
+class FeinaScreenTest {
     @get:Rule val ui = createComposeRule()
 
     @Test fun aPendingApprovalShowsUnderWaitingForYou() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+        vm.attachPrefs(Prefs(ApplicationProvider.getApplicationContext())); vm.setIdioma("ca")
         vm.handleWindAskEvent(GregalApi.WindStreamEvent.Ask(GregalApi.WindAsk("k1", "approve", name = "bash", kind = "delete",
             what = "rm \"C:/tmp/vell/pendent.txt\"", detail = "cd \"C:/tmp/vell\" && rm -f pendent.txt")))
         ui.setContent {
             CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = DarkPal.scheme()) { FeinesDialog(vm, "ca", onOpenThread = {}) {} }
+                MaterialTheme(colorScheme = DarkPal.scheme()) { FeinaScreen(vm) {} }
             }
         }
-        ui.onNodeWithText("Feina").assertExists()
+        ui.onNodeWithTag(GregalTopBarTitle, useUnmergedTree = true).assertTextEquals("Feina")
         ui.onNodeWithText("T'espera").assertExists()
         ui.onNodeWithText("Vols que esborri pendent.txt?").assertExists()
         ui.onNodeWithText("Permet").assertExists()
@@ -42,15 +43,14 @@ class FeinesDialogTest {
     // 153: com al web (136), la feina en marxa és una targeta amb la cara de qui la porta, que s'obre al lloc.
     @Test fun aRunningTaskIsACardWithItsOwnersFaceThatOpensInPlace() {
         val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música")
-        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")) }
+        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")); attachPrefs(Prefs(ApplicationProvider.getApplicationContext())); setIdioma("ca") }
         fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<T>
         flow<List<Wind>>("_winds").value = listOf(xaloc)
         flow<List<WindTask>?>("_windTasks").value = listOf(WindTask("t1", "Prepara la llista de concerts", "/w", "rotllana-1", 0, 0, "running",
             listOf("Xaloc"), listOf("concerts.md"), "", ""))
-        var opened = ""
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = LightPal.scheme()) { FeinesDialog(vm, "ca", onOpenThread = { opened = it }) {} }
+                MaterialTheme(colorScheme = LightPal.scheme()) { FeinaScreen(vm) {} }
             }
         }
         val card = hasAnyAncestor(hasTestTag("feina-card"))
@@ -61,6 +61,44 @@ class FeinesDialogTest {
         ui.onNode(hasTestTag("feina-card-head")).performClick()
         ui.onNodeWithText("concerts.md").assertExists()
         ui.onNodeWithText("Obre el fil").performClick()
-        assertEquals("rotllana-1", opened)
+        assertEquals("rot:rotllana-1", vm.ventsOpen.value)
+    }
+
+    // Feina és una part de l'app, a la barra de baix, amb la insígnia del que t'espera i del que corre.
+    @Test fun workIsADestinationWithItsBadge() {
+        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")) }
+        fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<T>
+        flow<List<WindTask>?>("_windTasks").value = listOf(
+            WindTask("t1", "Una web", "/w", "r1", 0, 0, "running", emptyList(), emptyList(), "", ""),
+            WindTask("t2", "Un informe", "/w", "r2", 0, 0, "done", emptyList(), emptyList(), "", ""))
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = LightPal.scheme()) { FeinaScreen(vm) {} }
+            }
+        }
+        ui.onNodeWithTag("nav-work").assertIsSelected()
+        ui.onNodeWithTag("nav-badge-work", useUnmergedTree = true).assertExists()
+        ui.onNodeWithTag("nav-chats").performClick()
+        ui.runOnIdle {
+            assertEquals(Screen.Company, vm.screen.value)
+            assertEquals("chats", vm.ventsPanel.value)
+        }
+    }
+
+    @Test fun theWorkTabOpensWorkAndBackGoesHome() {
+        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+        vm.go(Screen.Company)
+        vm.go(Screen.Notes)
+        vm.openTab(NavDest.Work)
+        assertEquals(Screen.Feina, vm.screen.value)
+        assertEquals(emptyList<Screen>(), vm.backStack.value)
+        assertEquals(true, vm.back())
+        assertEquals(Screen.Company, vm.screen.value)
+    }
+
+    @Test fun theBadgeCountsWhatWaitsForYouAndWhatRuns() {
+        val running = WindTask("a", "", "", "", 0, 0, "running", emptyList(), emptyList(), "", "")
+        assertEquals(0, feinaBadge(0, null))
+        assertEquals(3, feinaBadge(2, listOf(running, running.copy(id = "b", status = "done"))))
     }
 }

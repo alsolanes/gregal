@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.WbSunny
@@ -42,9 +43,10 @@ internal object NavDest {
     const val Today = "today"
     const val Chats = "chats"
     const val Winds = "winds"
+    const val Work = "work"
     const val Code = "code"
     /** Codi ja no és una pestanya: les seves converses són a Xats. */
-    val all = listOf(Home, Today, Chats, Winds)
+    val all = listOf(Home, Today, Chats, Work, Winds)
 }
 
 /** El nom de cada destinació (pur: testejable). [winds] és com l'usuari anomena els vents. */
@@ -55,6 +57,7 @@ internal fun navLabel(lang: String, dest: String, winds: String = ""): String {
         NavDest.Today -> if (en) "Today" else "Avui"
         NavDest.Chats -> if (en) "Chats" else "Xats"
         NavDest.Winds -> winds.ifBlank { if (en) "Winds" else "Vents" }
+        NavDest.Work -> if (en) "Work" else "Feina"
         NavDest.Code -> if (en) "Code" else "Codi"
         else -> dest
     }
@@ -64,6 +67,7 @@ private fun navIcon(dest: String): ImageVector = when (dest) {
     NavDest.Today -> Icons.Rounded.WbSunny
     NavDest.Chats -> Icons.Rounded.ChatBubbleOutline
     NavDest.Winds -> Icons.Rounded.Groups
+    NavDest.Work -> Icons.Rounded.Construction
     NavDest.Code -> Icons.Rounded.Code
     else -> Icons.Rounded.Home
 }
@@ -78,6 +82,8 @@ internal fun GregalBottomBar(
     unread: Int = 0,
     /** Coses d'avui per decidir (insígnia a Avui). */
     today: Int = 0,
+    /** Feines que t'esperen o que corren (insígnia a Feina). */
+    work: Int = 0,
     windsName: String = "",
 ) {
     val line = Line
@@ -91,7 +97,7 @@ internal fun GregalBottomBar(
     ) {
         NavDest.all.forEach { dest ->
             val on = dest == current
-            val badge = when (dest) { NavDest.Chats -> unread; NavDest.Today -> today; else -> 0 }
+            val badge = when (dest) { NavDest.Chats -> unread; NavDest.Today -> today; NavDest.Work -> work; else -> 0 }
             val tint by animateColorAsState(if (on) Ink else Muted, label = "nav-tint")
             val pill by animateColorAsState(if (on) SeaSoft(.16f) else Color.Transparent, label = "nav-pill")
             Column(
