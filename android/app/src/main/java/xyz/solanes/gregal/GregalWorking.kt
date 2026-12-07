@@ -24,6 +24,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * el mode Codi fa feina, com a la web. Sense animació possible (Android < 9,
  * moviment reduït o el decodificador falla) hi queden les barres de sempre.
  */
+@android.annotation.SuppressLint("NewApi") // tot el decodificador és darrere de SDK_INT >= P (vegeu `failed`)
 @Composable
 internal fun GregalWorkingMark(sizeDp: Int, fallback: Color, modifier: Modifier = Modifier) {
     val motion = windMotionEnabled()

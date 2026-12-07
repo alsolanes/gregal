@@ -1711,6 +1711,8 @@ fun saveToDownloads(ctx: android.content.Context, name: String, bytes: ByteArray
 
 /** Desa a Descàrregues escrivint a trossos (write rep el flux de sortida). */
 fun saveStreamToDownloads(ctx: android.content.Context, name: String, lang: String = "ca", write: (java.io.OutputStream) -> Unit): String {
+    // MediaStore.Downloads és d'Android 10; abans no hi ha aquesta via sense permisos.
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return tr(lang, "app.off.downloadCreateError")
     return try {
         val safe = if (name.isBlank()) "gregal-office" else name.substringAfterLast('/').take(120)
         val values = android.content.ContentValues().apply {
