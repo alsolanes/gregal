@@ -169,3 +169,81 @@ func TestThinkReasoningEffortAndGLMForcedThinking(t *testing.T) {
 		t.Fatalf("ordinary model should retain template disable: %v", got)
 	}
 }
+
+// Un model que no deixa apagar el raonament respon 400 sense dir quin camp:
+// la crida «sense pensar» ha de cedir (treient tots els camps que ho
+// demanen), recordar-ho, i no tocar res a qui no demana apagar-lo.
+func TestPensarObligatoriCedeIEsRecorda(t *testing.T) {
+	var peticions atomic.Int32
+	var ultim map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		peticions.Add(1)
+		b, _ := io.ReadAll(r.Body)
+		var cos map[string]any
+		_ = json.Unmarshal(b, &cos)
+		_, ek := cos["enable_thinking"]
+		_, ck := cos["chat_template_kwargs"]
+		_, tk := cos["thinking"]
+		if ek || ck || tk || cos["reasoning_effort"] == "none" {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"Upstream request failed: [unsupported_value] Thinking cannot be disabled for this model.","type":"server_error","param":null,"code":"upstream_error"}}`))
+			return
+		}
+		ultim = cos
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+	}))
+	defer srv.Close()
+
+	c := New()
+	msgs := []Message{{Role: "user", Content: "hola"}}
+	no := WithThink(context.Background(), "no")
+	if _, err := c.Chat(no, srv.URL, "", "m", msgs, 0, 16); err != nil {
+		t.Fatalf("la crida ha de cedir: %v", err)
+	}
+	if n := peticions.Load(); n < 2 {
+		t.Fatalf("la primera crida ha de passar pel 400: %d peticions", n)
+	}
+	peticions.Store(0)
+	if _, err := c.Chat(no, srv.URL, "", "m", msgs, 0, 16); err != nil {
+		t.Fatal(err)
+	}
+	if n := peticions.Load(); n != 1 {
+		t.Fatalf("la segona crida no ha de pagar el 400: %d peticions", n)
+	}
+	for _, camp := range []string{"enable_thinking", "chat_template_kwargs", "thinking", "reasoning_effort"} {
+		if _, hi := ultim[camp]; hi {
+			t.Fatalf("no ha de quedar cap ordre de no pensar: %s a %v", camp, ultim)
+		}
+	}
+
+	// Qui no demana apagar el raonament rep el 400 tal qual, sense reintents.
+	req := chatRequest{Model: "m", ReasoningEffort: "low"}
+	if demanaNoPensar(req) {
+		t.Fatal("un esforç «low» no és una ordre de no pensar")
+	}
+	if got := senseNoPensar(req); got.ReasoningEffort != "low" {
+		t.Fatalf("senseNoPensar no ha de tocar un esforç «low»: %q", got.ReasoningEffort)
+	}
+	fals := false
+	tots := senseNoPensar(chatRequest{EnableThinking: &fals, Thinking: &thinkingSwitch{Type: "disabled"},
+		ChatTemplateKwargs: map[string]any{"enable_thinking": false}, ReasoningEffort: "none"})
+	if demanaNoPensar(tots) || tots.ChatTemplateKwargs != nil {
+		t.Fatalf("han de caure tots els camps: %+v", tots)
+	}
+}
+
+func TestPensarObligatoriNoTocaUnAltre400(t *testing.T) {
+	var peticions atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		peticions.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":{"message":"Thinking cannot be disabled for this model."}}`))
+	}))
+	defer srv.Close()
+	// Sense cap think a la petició no hi ha res a treure: el 400 torna tal qual.
+	_, err := New().Chat(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "x"}}, 0, 16)
+	if err == nil || peticions.Load() != 1 {
+		t.Fatalf("el 400 s'ha de tornar sense reintents: err=%v peticions=%d", err, peticions.Load())
+	}
+}

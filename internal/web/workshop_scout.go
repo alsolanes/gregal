@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gregal/internal/agent"
+	"gregal/internal/config"
 	"gregal/internal/llm"
 )
 
@@ -15,8 +16,8 @@ import (
 // deixa rastre a la sala: un carril de l'investigador mentre treballa i un
 // relleu cap al coordinador amb el resum. Torna la conversa amb el resum
 // injectat a la tasca, o la mateixa si no n'hi ha, i si n'hi ha posat.
-func (s *Server) runScout(ctx context.Context, generation uint64, mode, task, workspace string, convo []llm.Message, maxSteps int, uso *llm.UsageMeter, provider string, emit func(string, any)) ([]llm.Message, bool) {
-	brief, ok := s.runScoutBrief(ctx, generation, mode, task, workspace, maxSteps, uso, provider, false, emit)
+func (s *Server) runScout(ctx context.Context, cfg *config.Config, generation uint64, mode, task, workspace string, convo []llm.Message, maxSteps int, uso *llm.UsageMeter, provider string, emit func(string, any)) ([]llm.Message, bool) {
+	brief, ok := s.runScoutBrief(ctx, cfg, generation, mode, task, workspace, maxSteps, uso, provider, false, emit)
 	if !ok {
 		return convo, false
 	}
@@ -27,11 +28,11 @@ func (s *Server) runScout(ctx context.Context, generation uint64, mode, task, wo
 // la conversa. Així el mateix codi serveix per al camí bloquejant (les
 // preguntes de mode inspect, on el resum ÉS la resposta) i per al camí
 // paral·lel, que el lliura al torn en curs pel canal de steering.
-func (s *Server) runScoutBrief(ctx context.Context, generation uint64, mode, task, workspace string, maxSteps int, uso *llm.UsageMeter, provider string, parallel bool, emit func(string, any)) (string, bool) {
+func (s *Server) runScoutBrief(ctx context.Context, cfg *config.Config, generation uint64, mode, task, workspace string, maxSteps int, uso *llm.UsageMeter, provider string, parallel bool, emit func(string, any)) (string, bool) {
 	if mode == agent.ModeInspect {
 		emit("status", map[string]string{"message": s.tr("Un subagent explorador busca la resposta al codi abans que el coordinador respongui…",
 			"An explorer subagent is searching the code for the answer before the coordinator replies…")})
-	} else if n := len(agent.ScoutFocuses(task)); n > 1 && agent.ParallelSubagents(s.cfg) > 1 {
+	} else if n := len(agent.ScoutFocuses(task)); n > 1 && agent.ParallelSubagents(cfg) > 1 {
 		emit("status", map[string]string{"message": s.tr(fmt.Sprintf("%d subagents investigadors revisen la tasca en paral·lel, un per àrea…", n),
 			fmt.Sprintf("%d researcher subagents are investigating the task in parallel, one per area…", n))})
 	} else {
@@ -47,7 +48,7 @@ func (s *Server) runScoutBrief(ctx context.Context, generation uint64, mode, tas
 	if lane.Seq > 0 {
 		emit("lane", lanePayload(lane))
 	}
-	res := agent.RunScouts(ctx, agent.ScoutOptions{ID: id, Cfg: s.cfg, Task: task, Workspace: workspace, Session: s.id, Mode: mode})
+	res := agent.RunScouts(ctx, agent.ScoutOptions{ID: id, Cfg: cfg, Task: task, Workspace: workspace, Session: s.id, Mode: mode})
 	// Els tokens del scout van a l'investigador abans que el torn canviï de mans.
 	s.noteUsage(generation, uso, provider)
 	result := "ok"
@@ -85,7 +86,7 @@ func (s *Server) runScoutBrief(ctx context.Context, generation uint64, mode, tas
 // per al primer pas: cal quan el coordinador ja ha començat a moure's. Si el
 // torn s'acaba abans que l'investigador, el brief es descarta (queueSteer
 // torna false) i no queda res penjat.
-func (s *Server) scoutAlDarrere(ctx context.Context, mu *sync.Mutex, generation uint64, mode, task, workspace string, maxSteps int, uso *llm.UsageMeter, provider string, emit func(string, any)) {
+func (s *Server) scoutAlDarrere(ctx context.Context, cfg *config.Config, mu *sync.Mutex, generation uint64, mode, task, workspace string, maxSteps int, uso *llm.UsageMeter, provider string, emit func(string, any)) {
 	t0 := time.Now()
 	// Els events del scout surten per la mateixa connexió SSE que els del
 	// coordinador: es serialitzen amb el mateix pany que els del delegate.
@@ -94,7 +95,7 @@ func (s *Server) scoutAlDarrere(ctx context.Context, mu *sync.Mutex, generation 
 		defer mu.Unlock()
 		emit(ev, v)
 	}
-	brief, ok := s.runScoutBrief(ctx, generation, mode, task, workspace, maxSteps, uso, provider, true, emitSegur)
+	brief, ok := s.runScoutBrief(ctx, cfg, generation, mode, task, workspace, maxSteps, uso, provider, true, emitSegur)
 	if !ok || brief == "" {
 		return
 	}

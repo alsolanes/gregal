@@ -183,6 +183,9 @@ func TestGoalLoopLimits(t *testing.T) {
 }
 
 func TestGoalLoopVerifierAndRunErrors(t *testing.T) {
+	wait := GoalRetryWait
+	GoalRetryWait = time.Millisecond
+	t.Cleanup(func() { GoalRetryWait = wait })
 	o := GoalLoopOpts{Goal: testGoal(), Run: RunOpts{Dir: t.TempDir()},
 		runRound: func(context.Context, RunOpts) (RunResult, error) { return RunResult{Answer: "a", Steps: 1}, nil },
 		verifier: func(context.Context, string) (RunResult, error) { return RunResult{}, errors.New("model down") },

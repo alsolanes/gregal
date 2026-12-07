@@ -254,6 +254,13 @@ func SafeCut(hist []llm.Message, keep int) int {
 // el resum pot parafrasejar-la i el model ha de tenir la petició exacta.
 // Les guies i capçaleres es reconeixen en anglès i en el català d'abans
 // (sessions desades abans que els prompts passessin a l'anglès).
+//
+// Una tirada llarga compacta més d'una vegada, i a la segona la consigna ja
+// no és cap missatge: viu dins del resum anterior (o sota la capçalera d'un
+// retall). Es recupera d'allà; abans es perdia la literal i només en quedava
+// la paràfrasi del resum. I entre la consigna i el tall hi ha missatges
+// d'usuari que no ho són (checkpoints autònoms, guies, interjeccions): no
+// poden passar per la tasca.
 func tascaDe(cap []llm.Message) string {
 	for i := len(cap) - 1; i >= 0; i-- {
 		m := cap[i]
@@ -261,14 +268,59 @@ func tascaDe(cap []llm.Message) string {
 			continue
 		}
 		c := strings.TrimSpace(m.Content)
-		if c == "" || c == GuiaTodosPendents || c == GuiaEinaText ||
-			strings.HasPrefix(c, PrefixErrorServidor) || strings.HasPrefix(c, "La crida al model ha fallat") ||
-			strings.HasPrefix(c, "[Summary") || strings.HasPrefix(c, "[Resum") || strings.HasPrefix(c, MarcaResum) {
+		if t, ok := tascaDinsResum(c); ok {
+			if t != "" {
+				return t
+			}
+			continue
+		}
+		if c == "" || esGuiaInterna(c) || strings.HasPrefix(c, "[Summary") || strings.HasPrefix(c, "[Resum") {
 			continue
 		}
 		return c
 	}
 	return ""
+}
+
+const (
+	capTascaResum  = "\n\nOriginal user task:\n"
+	capTascaRetall = "[Task in progress — earlier steps were trimmed to fit the context]\n"
+)
+
+// tascaDinsResum llegeix la consigna que CompactHist o TrimKeepSafe van
+// deixar escrita. ok diu si c és un d'aquests missatges; la tasca pot ser
+// buida (un resum de sessió, que no en porta).
+func tascaDinsResum(c string) (tasca string, ok bool) {
+	if t, hi := strings.CutPrefix(c, strings.TrimSpace(capTascaRetall)); hi {
+		return strings.TrimSpace(t), true
+	}
+	if !strings.HasPrefix(c, MarcaResum) {
+		return "", false
+	}
+	_, t, hi := strings.Cut(c, capTascaResum)
+	if !hi {
+		return "", true
+	}
+	t, _, _ = strings.Cut(t, "\n"+MarcaResumFinal)
+	return strings.TrimSpace(t), true
+}
+
+// guiesInternes són els missatges d'usuari que escriu el motor, no la
+// persona, reconeguts pel principi (uns quants porten dades al final).
+var guiesInternes = []string{
+	GuiaTodosPendents, GuiaEinaText, GuiaVerificacioFallida, DoomGuide, GuiaFracasRepetit, AvisRespondre,
+	PrefixErrorServidor, "La crida al model ha fallat", prefixCridaTallada,
+	"STEP BUDGET:", "AUTONOMOUS CHECKPOINT:", "DEBUG MODE CHECK:",
+	"The user sent this message while you were working:", "A stop hook asked you to keep working",
+}
+
+func esGuiaInterna(c string) bool {
+	for _, g := range guiesInternes {
+		if strings.HasPrefix(c, g) {
+			return true
+		}
+	}
+	return false
 }
 
 // CompactHist resumeix tot menys els últims keep missatges i torna
@@ -295,7 +347,7 @@ func CompactHist(ctx context.Context, client *llm.Client, prim llm.Target, fb *l
 	if t := tascaDe(capçalera); t != "" {
 		// La tasca va sencera: retallada a 1.500 caràcters, una consigna
 		// llarga perdia els requisits del final just en compactar.
-		b.WriteString("\n\nOriginal user task:\n" + SenseMapa(t))
+		b.WriteString(capTascaResum + SenseMapa(t))
 	}
 	b.WriteString("\n" + MarcaResumFinal)
 	out := make([]llm.Message, 0, len(hist)-cut+2)
@@ -321,7 +373,7 @@ func TrimKeepSafe(hist []llm.Message, keep int) []llm.Message {
 	out = append(out, hist[:inici]...)
 	if t := tascaDe(hist[inici:cut]); t != "" && !teUser(hist[cut:]) {
 		// Sencera, com a CompactHist: la tasca és el que no es pot perdre.
-		out = append(out, llm.Message{Role: "user", Content: "[Task in progress — earlier steps were trimmed to fit the context]\n" + t})
+		out = append(out, llm.Message{Role: "user", Content: capTascaRetall + t})
 	}
 	return append(out, hist[cut:]...)
 }

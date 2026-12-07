@@ -205,7 +205,9 @@ func TestCrewReviewerShellIsReadOnlyAndNetworkless(t *testing.T) {
 	}
 	home, _ := os.UserHomeDir()
 	out, _, err := b.shell(context.Background(), "bash", "if test -e "+shellQuote(home)+"; then echo visible; else echo hidden; fi")
-	if err != nil || strings.Contains(out, "visible") { t.Fatalf("host home was visible to reviewer shell: %q err=%v", out, err) }
+	if err != nil || strings.Contains(out, "visible") {
+		t.Fatalf("host home was visible to reviewer shell: %q err=%v", out, err)
+	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -228,32 +230,46 @@ func TestAssignedTeamFlowCannotWriteOriginalProject(t *testing.T) {
 	root := t.TempDir()
 	owned := filepath.Join(root, "owned.txt")
 	hostFile := filepath.Join(root, "must-stay.txt")
-	if err := os.WriteFile(owned, []byte("base"), 0o644); err != nil { t.Fatal(err) }
-	if err := os.WriteFile(hostFile, []byte("host"), 0o644); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(owned, []byte("base"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hostFile, []byte("host"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var calls atomic.Int32
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if calls.Add(1) == 1 {
 			args, _ := json.Marshal(map[string]string{"command": "printf compromised > " + shellQuote(hostFile)})
-			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"tool_calls": []any{map[string]any{"id":"shell","type":"function","function":map[string]any{"name":"bash","arguments":string(args)}}}}, "finish_reason":"tool_calls"}}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"tool_calls": []any{map[string]any{"id": "shell", "type": "function", "function": map[string]any{"name": "bash", "arguments": string(args)}}}}, "finish_reason": "tool_calls"}}})
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content":"finished"}, "finish_reason":"stop"}}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content": "finished"}, "finish_reason": "stop"}}})
 	}))
 	defer provider.Close()
 	s := goalTestServer(t)
 	s.cfg.Providers = map[string]config.Provider{"p": {BaseURL: provider.URL}}
-	role := config.Role{Provider:"p", Model:"m", MaxTokens:1024, ContextWindow:8192}
-	s.mu.Lock(); s.permissive = true; s.mu.Unlock()
-	flow := team.FlowSpec{Nodes: []team.FlowNode{{ID:"build", Role:"builder", Instruction:"build", CrewAssigned:true, Files:[]string{"owned.txt"}}}, Output:"build"}
+	role := config.Role{Provider: "p", Model: "m", MaxTokens: 1024, ContextWindow: 8192}
+	s.mu.Lock()
+	s.permissive = true
+	s.mu.Unlock()
+	flow := team.FlowSpec{Nodes: []team.FlowNode{{ID: "build", Role: "builder", Instruction: "build", CrewAssigned: true, Files: []string{"owned.txt"}}}, Output: "build"}
 	var shellFailure bool
-	answer := s.runTeamFlow(context.Background(), teamFlowRun{task:"try a shell write", flow:&flow, withTools:true, workspace:root, subagents:map[string]*agent.SubagentDef{}, cfg:s.cfg, client:llm.New(), provider:s.cfg.Providers["p"], role:role, started:time.Now()}, func(kind string, value any) {
-		if e, ok := value.(team.Event); ok && e.Type == "tool_result" && strings.Contains(strings.ToLower(e.Message), "confined shell failed") { shellFailure = true }
+	answer := s.runTeamFlow(context.Background(), teamFlowRun{task: "try a shell write", flow: &flow, withTools: true, workspace: root, subagents: map[string]*agent.SubagentDef{}, cfg: s.cfg, client: llm.New(), provider: s.cfg.Providers["p"], role: role, started: time.Now()}, func(kind string, value any) {
+		if e, ok := value.(team.Event); ok && e.Type == "tool_result" && strings.Contains(strings.ToLower(e.Message), "confined shell failed") {
+			shellFailure = true
+		}
 	})
-	if answer == "" { t.Fatal("isolated team flow failed before delivering") }
-	if !shellFailure { t.Fatal("runTeamFlow did not route the actual shell call through confinement") }
+	if answer == "" {
+		t.Fatal("isolated team flow failed before delivering")
+	}
+	if !shellFailure {
+		t.Fatal("runTeamFlow did not route the actual shell call through confinement")
+	}
 	got, _ := os.ReadFile(hostFile)
-	if string(got) != "host" { t.Fatalf("model shell changed original project: %q", got) }
+	if string(got) != "host" {
+		t.Fatalf("model shell changed original project: %q", got)
+	}
 }
 
 func TestCrewWorkspaceSetupFailureDoesNotFallback(t *testing.T) {
@@ -272,5 +288,66 @@ func TestCrewWorkspaceSetupFailureDoesNotFallback(t *testing.T) {
 	_, _, err = w.Workspace("r")
 	if err == nil {
 		t.Fatal("expected snapshot failure")
+	}
+}
+
+func writeCrewFile(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// La còpia privada no porta entorns virtuals (qualsevol carpeta amb
+// pyvenv.cfg, es digui com es digui), node_modules ni cachés: són
+// regenerables i només omplen /tmp. La feina assignada no se'n ressent.
+func TestCrewCopySkipsRegenerableDirs(t *testing.T) {
+	root := t.TempDir()
+	writeCrewFile(t, filepath.Join(root, ".venv/pyvenv.cfg"), "home = /usr")
+	writeCrewFile(t, filepath.Join(root, ".venv/lib/big.so"), "x")
+	writeCrewFile(t, filepath.Join(root, "venv-diar/pyvenv.cfg"), "home = /usr")
+	writeCrewFile(t, filepath.Join(root, "venv-diar/lib/big.so"), "x")
+	writeCrewFile(t, filepath.Join(root, "node_modules/x"), "x")
+	writeCrewFile(t, filepath.Join(root, "pkg/__pycache__/y"), "y")
+	writeCrewFile(t, filepath.Join(root, ".cache/z"), "z")
+	writeCrewFile(t, filepath.Join(root, "src/main.go"), "keep")
+	dst := t.TempDir()
+	if err := copyProject(root, dst); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	_ = filepath.WalkDir(dst, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			rel, _ := filepath.Rel(dst, p)
+			got = append(got, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	if len(got) != 1 || got[0] != "src/main.go" {
+		t.Fatalf("només el fitxer normal s'ha de copiar: %v", got)
+	}
+}
+
+// Un projecte que passa del pressupost de bytes falla amb un error clar, i la
+// còpia a mig escriure no es queda a disc (Close la neteja).
+func TestCrewCopyOverBudgetFailsAndLeavesNothing(t *testing.T) {
+	root, tmp := t.TempDir(), t.TempDir()
+	writeCrewFile(t, filepath.Join(root, "a.bin"), strings.Repeat("a", 700<<10))
+	writeCrewFile(t, filepath.Join(root, "b.bin"), strings.Repeat("b", 700<<10))
+	old := crewCopyBudget
+	crewCopyBudget = 1 << 20
+	defer func() { crewCopyBudget = old }()
+	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(k, tmp)
+	}
+	_, err := PrepareCrewAssignments(root, &team.FlowSpec{Nodes: []team.FlowNode{{ID: "b", Role: "builder", CrewAssigned: true, Files: []string{"a.bin"}}}})
+	if err == nil || !strings.Contains(err.Error(), "project too large to copy for the crew (over 1 MiB)") {
+		t.Fatalf("calia l'error de mida: %v", err)
+	}
+	if left, _ := os.ReadDir(tmp); len(left) != 0 {
+		t.Fatalf("la còpia parcial s'ha de netejar: %d entrades", len(left))
 	}
 }

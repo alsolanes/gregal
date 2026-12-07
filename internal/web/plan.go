@@ -718,7 +718,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		case first:
 			out, _, err = loop.Run(ctx, brief)
 		default:
-			out, _, err = loop.Continua(ctx, loop.Hist)
+			// Auto-continuació: no hi ha cap resposta parcial ni s'està
+			// explorant, així que no es diu res al model (Loop.Segueix).
+			out, _, err = loop.Segueix(ctx)
 		}
 		first = false
 		if errors.Is(err, errWindParked) {

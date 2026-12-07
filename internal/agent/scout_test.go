@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"gregal/internal/config"
 	"gregal/internal/llm"
@@ -179,5 +180,51 @@ func TestRunScoutWithFakeModel(t *testing.T) {
 	}
 	if u, calls, _ := meter.Total(); calls != 2 || u.PromptTokens != 30 {
 		t.Fatalf("scout tokens must count in the turn meter: %+v calls=%d", u, calls)
+	}
+}
+
+// El rellotge del scout comença quan treballa, no mentre espera un lloc: un
+// scout en cua no pot morir abans d'arrencar.
+func TestRunScoutTimeoutStartsAfterSlot(t *testing.T) {
+	old := scoutTimeout
+	scoutTimeout = 60 * time.Millisecond
+	t.Cleanup(func() { scoutTimeout = old })
+	sem := make(chan struct{}, 1)
+	sem <- struct{}{}
+	var ranOK atomic.Bool
+	runner := func(ctx context.Context, prompt string) (string, error) {
+		ranOK.Store(ctx.Err() == nil)
+		return "brief", ctx.Err()
+	}
+	rec := &scoutEvents{}
+	ctx := context.WithValue(WithDelegateHook(context.Background(), rec.hook), delegateRunnerContextKey{}, delegateRunnerContext{run: runner, semaphore: sem})
+	done := make(chan ScoutResult, 1)
+	go func() { done <- RunScout(ctx, ScoutOptions{Task: "investigate the thing", Workspace: t.TempDir()}) }()
+	time.Sleep(200 * time.Millisecond) // més que el timeout
+	<-sem
+	res := <-done
+	if res.Err != nil || res.Brief != "brief" || !ranOK.Load() {
+		t.Fatalf("el scout en cua no havia de morir: res=%+v", res)
+	}
+	if got := strings.Join(rec.statuses(), ","); got != DelegateQueued+","+DelegateWorking+","+DelegateCompleted {
+		t.Fatalf("events = %s", got)
+	}
+}
+
+// Cancel·lar el torn mentre el scout fa cua el tanca amb un event final.
+func TestRunScoutCancelledWhileQueued(t *testing.T) {
+	sem := make(chan struct{}, 1)
+	sem <- struct{}{}
+	rec := &scoutEvents{}
+	base, cancel := context.WithCancel(WithDelegateHook(context.Background(), rec.hook))
+	ctx := context.WithValue(base, delegateRunnerContextKey{}, delegateRunnerContext{run: func(context.Context, string) (string, error) { return "x", nil }, semaphore: sem})
+	go func() { time.Sleep(50 * time.Millisecond); cancel() }()
+	res := RunScout(ctx, ScoutOptions{Task: "investigate the thing", Workspace: t.TempDir()})
+	if res.Err == nil || res.Brief != "" {
+		t.Fatalf("res=%+v", res)
+	}
+	st := rec.statuses()
+	if len(st) != 2 || st[0] != DelegateQueued || st[1] == DelegateWorking {
+		t.Fatalf("events = %v", st)
 	}
 }

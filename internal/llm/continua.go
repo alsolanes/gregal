@@ -303,7 +303,25 @@ func alSostre(ctx context.Context, acc string, err error, n, budget int, trencad
 		nota = fmt.Sprintf("\n\n[resposta tallada: la crida a %s ha quedat incompleta per max_tokens i no s'ha executat]", trencada)
 	}
 	emet(nota)
+	if trencada != "" {
+		// Un èxit sense crides el llegiria el bucle de l'agent com la
+		// resposta final i acabaria la tasca amb una eina a mitges.
+		return acc + nota, nil, &CallTruncatedError{Tool: trencada, MaxTokens: budget}
+	}
 	return acc + nota, nil, nil
+}
+
+// CallTruncatedError diu que una crida d'eina continuava tallada per
+// max_tokens després de totes les continuacions: no s'ha executat. Es puja
+// com a error (i no com a resposta sense crides) perquè qui crida no la
+// confongui amb la resposta final del model.
+type CallTruncatedError struct {
+	Tool      string
+	MaxTokens int
+}
+
+func (e *CallTruncatedError) Error() string {
+	return fmt.Sprintf("the call to %s was cut by the output limit (max_tokens %d) and was not executed", e.Tool, e.MaxTokens)
 }
 
 // MaxEmptyRetries és quants cops es torna a demanar una resposta buida

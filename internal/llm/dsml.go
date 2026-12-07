@@ -52,7 +52,7 @@ func parseDSML(content string) (string, []ToolCall) {
 			}
 		}
 		raw, _ := json.Marshal(args)
-		tc := ToolCall{ID: fmt.Sprintf("dsml-%d", len(calls)+1), Type: "function"}
+		tc := ToolCall{ID: idSintetic("dsml"), Type: "function"}
 		tc.Function.Name = inv[1]
 		tc.Function.Arguments = string(raw)
 		calls = append(calls, tc)

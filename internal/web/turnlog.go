@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"gregal/internal/config"
 	"gregal/internal/llm"
+	"gregal/internal/runs"
 	"gregal/internal/session"
 )
 
@@ -41,7 +43,7 @@ type turnRecord struct {
 	ModelCalls   int    `json:"model_calls,omitempty"`
 	UsageCalls   int    `json:"usage_calls,omitempty"`
 	UsageSource  string `json:"usage_source,omitempty"`
-	Outcome      string `json:"outcome"` // ok, partial, stopped, error
+	Outcome      string `json:"outcome"` // ok, partial, stopped, waiting, error
 	Error        string `json:"error,omitempty"`
 }
 
@@ -241,6 +243,11 @@ func (t *turnLog) finish(err error, stopped, partial bool, tt *tempsTorn) {
 	switch {
 	case stopped:
 		rec.Outcome = "stopped"
+	case tornAparcat(err):
+		// Aparcat en un punt segur esperant la persona (o l'ordinador) i es
+		// represa després: no és cap fallada, i comptar-lo com a error
+		// embrutaria la taxa d'errors.
+		rec.Outcome = "waiting"
 	case err != nil:
 		rec.Outcome = "error"
 		rec.Error = workshopText(redactError(err), 200)
@@ -250,6 +257,12 @@ func (t *turnLog) finish(err error, stopped, partial bool, tt *tempsTorn) {
 		rec.Outcome = "ok"
 	}
 	appendTurnLog(rec)
+}
+
+// tornAparcat diu si l'error és el d'un torn que s'ha aturat a esperar una
+// decisió o l'ordinador, no una fallada.
+func tornAparcat(err error) bool {
+	return errors.Is(err, errWindParked) || errors.Is(err, runs.ErrWaitingUser) || errors.Is(err, runs.ErrWaitingComputer)
 }
 
 func appendTurnLog(rec turnRecord) {

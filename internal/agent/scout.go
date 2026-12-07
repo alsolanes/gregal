@@ -37,9 +37,12 @@ const (
 	// podia menjar-se el torn sencer. Amb 4 passos i el model local, 90 s ja
 	// és molt per sobre del que s'ha vist; si no hi arriba, el coordinador
 	// continua sense brief, que és el que ja fa quan l'investigador falla.
-	scoutTimeout = 90 * time.Second
 	scoutMaxTask = 1500
 )
+
+// scoutTimeout és el rellotge de la feina del scout; és var perquè els tests
+// el puguin escurçar.
+var scoutTimeout = 90 * time.Second
 
 // scoutGreeting: cortesia o confirmacions curtes que mai no demanen
 // investigar («hola», «gràcies», «ok, fes-ho»).
@@ -201,26 +204,29 @@ func RunScout(ctx context.Context, o ScoutOptions) ScoutResult {
 		id = nextDelegateID()
 	}
 	res := ScoutResult{ID: id, Agent: def.Name}
-	childCtx, cancel := context.WithTimeout(withDelegateScope(ctx, o.Session, o.Workspace), scoutTimeout)
-	defer cancel()
-	childCtx = withDelegateIdentity(childCtx, id, label, time.Now())
-	childCtx = withSubagentDef(childCtx, def)
-	childCtx = llm.WithUsage(childCtx, &llm.UsageMeter{})
+	// Els llocs s'esperen amb el context del torn, sense el rellotge: el del
+	// fill comença quan treballa, no mentre fa cua (com a delegateExec). Si
+	// no, un scout que espera un slot cremava el seu temps abans d'arrencar.
+	waitCtx := withDelegateIdentity(withDelegateScope(ctx, o.Session, o.Workspace), id, label, time.Now())
+	waitCtx = withSubagentDef(waitCtx, def)
 	fail := func(err error) ScoutResult {
-		emitDelegateEvent(childCtx, DelegateEvent{Status: delegateTerminalStatus(err, ctx.Err()), Message: err.Error(), MaxSteps: def.MaxSteps})
+		emitDelegateEvent(waitCtx, DelegateEvent{Status: delegateTerminalStatus(err, ctx.Err()), Message: err.Error(), MaxSteps: def.MaxSteps})
 		res.Err = err
 		return res
 	}
-	if !acquireSlot(childCtx, semaphore, def.MaxSteps) {
-		return fail(childCtx.Err())
+	if !acquireSlot(waitCtx, semaphore, def.MaxSteps) {
+		return fail(waitCtx.Err())
 	}
 	if semaphore != nil {
 		defer func() { <-semaphore }()
 	}
-	if !acquireSlot(childCtx, delegateGlobalLive, def.MaxSteps) {
-		return fail(childCtx.Err())
+	if !acquireSlot(waitCtx, delegateGlobalLive, def.MaxSteps) {
+		return fail(waitCtx.Err())
 	}
 	defer func() { <-delegateGlobalLive }()
+	childCtx, cancel := context.WithTimeout(waitCtx, scoutTimeout)
+	defer cancel()
+	childCtx = llm.WithUsage(childCtx, &llm.UsageMeter{})
 	emitDelegateEvent(childCtx, DelegateEvent{Status: DelegateWorking, Message: "started", MaxSteps: def.MaxSteps})
 	out, err := runDelegateSafely(runner, childCtx, prompt)
 	if err != nil {

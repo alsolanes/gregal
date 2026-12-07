@@ -450,3 +450,29 @@ func TestProbeLocalServerILocalWindow(t *testing.T) {
 		t.Fatalf("kind=%q", k)
 	}
 }
+
+// KnownSlots només diu el que ja s'ha sondejat: no fa cap crida pròpia.
+func TestKnownSlotsNoSondeja(t *testing.T) {
+	resetSlots()
+	f := &fakeLlama{props: propsDosSlots}
+	srv := f.server(t)
+	base := srv.URL + "/v1"
+	RegisterProviderType(base, ProviderLlamaCpp)
+	t.Cleanup(func() { RegisterProviderType(base, "") })
+	if got := KnownSlots(base); got != 0 {
+		t.Fatalf("abans de cap petició = %d, volia 0", got)
+	}
+	if _, err := New().Chat(context.Background(), base, "", "qwen3", []Message{{Role: "user", Content: "hola"}}, 0, 100); err != nil {
+		t.Fatal(err)
+	}
+	if got := KnownSlots(base); got != 2 {
+		t.Fatalf("després del /props = %d, volia 2", got)
+	}
+	SetKnownSlots(base, 5)
+	if got := KnownSlots(base); got != 5 {
+		t.Fatalf("SetKnownSlots = %d", got)
+	}
+	if got := KnownSlots("http://127.0.0.1:1/v1"); got != 0 {
+		t.Fatalf("endpoint desconegut = %d", got)
+	}
+}

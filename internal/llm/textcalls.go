@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 // Crides d'eina escrites com a text (models locals).
@@ -61,7 +62,7 @@ func parseTextCalls(text string, specs []ToolSpec) (string, []ToolCall) {
 			return
 		}
 		raw, _ := json.Marshal(args)
-		tc := ToolCall{ID: fmt.Sprintf("txt-%d", len(calls)+1), Type: "function"}
+		tc := ToolCall{ID: idSintetic("txt"), Type: "function"}
 		tc.Function.Name = name
 		tc.Function.Arguments = string(raw)
 		calls = append(calls, tc)
@@ -78,9 +79,22 @@ func parseTextCalls(text string, specs []ToolSpec) (string, []ToolCall) {
 		for _, body := range bodies {
 			if fs := qwenFunc.FindAllStringSubmatch(body, -1); len(fs) > 0 {
 				for _, f := range fs {
+					// Paràmetre obert i no tancat: la resposta es va tallar
+					// (max_tokens) i la crida executaria amb arguments que
+					// falten (un write sense content). Millor no recuperar-la.
+					if strings.LastIndex(f[2], "<parameter") > strings.LastIndex(f[2], "</parameter>") {
+						continue
+					}
 					args := map[string]any{}
-					for _, p := range qwenParam.FindAllStringSubmatch(f[2], -1) {
+					ps := qwenParam.FindAllStringSubmatch(f[2], -1)
+					for _, p := range ps {
 						args[p[1]] = paramValue(p[2])
+					}
+					// Estil Llama 3.1: <function=read>{"path":"a.go"}</function>.
+					if len(ps) == 0 {
+						if obj, ok := jsonObjecte(f[2]); ok {
+							args = obj
+						}
 					}
 					add(f[1], args)
 				}
@@ -106,6 +120,30 @@ func parseTextCalls(text string, specs []ToolSpec) (string, []ToolCall) {
 		return text, nil
 	}
 	return strings.TrimSpace(clean), calls
+}
+
+// comptadorID fa els ids sintètics únics per procés: reiniciats a cada
+// resposta es repetien entre passos d'una mateixa conversa, i la neteja de
+// l'historial va per id.
+var comptadorID atomic.Int64
+
+func idSintetic(prefix string) string {
+	return fmt.Sprintf("%s-%d", prefix, comptadorID.Add(1))
+}
+
+// jsonObjecte llegeix s com un objecte JSON (reparant-lo amb fixJSON si cal).
+func jsonObjecte(s string) (map[string]any, bool) {
+	t := strings.TrimSpace(s)
+	if !strings.HasPrefix(t, "{") {
+		return nil, false
+	}
+	var obj map[string]any
+	if json.Unmarshal([]byte(t), &obj) != nil {
+		if json.Unmarshal([]byte(fixJSON(t)), &obj) != nil {
+			return nil, false
+		}
+	}
+	return obj, obj != nil
 }
 
 // paramValue: els paràmetres XML són text; objectes, llistes i booleans en

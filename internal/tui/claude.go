@@ -167,12 +167,12 @@ func thinkingBox(think string, width int) string {
 func (m Model) extensioCmd(hist []llm.Message) (tea.Cmd, context.CancelFunc) {
 	r := m.rolAgent()
 	p := m.cfg.Providers[r.Provider]
-	c := m.client
-	// CONTINUA o FINAL no demana raonar (think: auto el treu).
-	ctx, cancel := context.WithTimeout(llm.WithThink(context.Background(), agent.ThinkPerPas(r.Think, agent.Pas{Ordre: agent.OrdreAmplia})), agent.TimeoutDecisio)
+	cond := m.conductor(p, r)
+	// CONTINUA o FINAL no demana raonar (think: auto el treu, pel Pas).
+	ctx, cancel := context.WithCancel(context.Background())
 	return func() tea.Msg {
 		defer cancel()
-		out, _, err := c.ChatFO(ctx, m.cfg.PrimTarget(p, r), m.cfg.FallbackTarget(r), hist, r.Temperature, r.MaxTokens, nil)
+		out, err := cond.Decisio(ctx, agent.Pas{Ordre: agent.OrdreAmplia, Hist: hist}, nil)
 		if err != nil {
 			return agentExtensioMsg{err: err}
 		}
@@ -185,12 +185,12 @@ func (m Model) extensioCmd(hist []llm.Message) (tea.Cmd, context.CancelFunc) {
 func (m Model) sintesiCmd(hist []llm.Message) (tea.Cmd, context.CancelFunc) {
 	r := m.rolAgent()
 	p := m.cfg.Providers[r.Provider]
-	c := m.client
-	// Resumir la feina feta no demana raonar (think: auto el treu).
-	ctx, cancel := context.WithTimeout(llm.WithThink(context.Background(), agent.ThinkPerPas(r.Think, agent.Pas{Ordre: agent.OrdreSintesi})), agent.TimeoutDecisio)
+	cond := m.conductor(p, r)
+	// Resumir la feina feta no demana raonar (think: auto el treu, pel Pas).
+	ctx, cancel := context.WithCancel(context.Background())
 	return func() tea.Msg {
 		defer cancel()
-		out, _, err := c.ChatFO(ctx, m.cfg.PrimTarget(p, r), m.cfg.FallbackTarget(r), hist, r.Temperature, r.MaxTokens, nil)
+		out, err := cond.Decisio(ctx, agent.Pas{Ordre: agent.OrdreSintesi, Hist: hist}, nil)
 		if err != nil {
 			return agentSintesiMsg{err: err}
 		}

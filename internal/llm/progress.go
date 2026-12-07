@@ -29,6 +29,9 @@ const (
 	ProgressReasoning = "reasoning"
 	ProgressText      = "text"
 	ProgressTool      = "tool"
+	// ProgressAlive (n=0) és qualsevol línia no buida del stream, comentaris
+	// SSE (": ping") inclosos: el servidor és viu encara que no hi hagi delta.
+	ProgressAlive = "alive"
 )
 
 type streamProgressKey struct{}
@@ -112,6 +115,14 @@ func (p *progresResposta) tros() {
 	}
 	p.vist = true
 	p.fn(ProgressFirst, 0)
+}
+
+// viu avisa que ha arribat una línia del stream, sigui delta o no.
+func (p *progresResposta) viu() {
+	if p == nil {
+		return
+	}
+	p.fn(ProgressAlive, 0)
 }
 
 // delta avisa d'un delta no buit del tipus donat, en caràcters.

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -251,7 +252,7 @@ func doJSON(ctx context.Context, method, url, apiKey string, body any, out any) 
 // faria cua darrere de l'altra, i sense, el servidor tria un slot lliure.
 type slotsEndpoint struct {
 	once  sync.Once
-	total int
+	total atomic.Int32 // escrit dins once.Do i llegit des de KnownSlots sense pany
 	mu    sync.Mutex
 	vol   map[int]int // slot → peticions en vol
 }
@@ -267,10 +268,31 @@ func slotsFor(ctx context.Context, baseURL, apiKey string) *slotsEndpoint {
 		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
 		if p, err := ProbeLlamaProps(pctx, baseURL, apiKey); err == nil {
-			s.total = p.TotalSlots
+			s.total.Store(int32(p.TotalSlots))
 		}
 	})
 	return s
+}
+
+// KnownSlots diu quants slots té el llama-server d'aquest endpoint, tal com
+// els va dir /props. No fa cap crida: 0 vol dir que encara no se sap (no s'ha
+// fet cap petició, no és llama.cpp o no ha contestat). Així qui decideix
+// quants subagents llançar no paga una sonda de xarxa ni la inventa.
+func KnownSlots(baseURL string) int {
+	v, ok := slotsPerBase.Load(normBase(baseURL))
+	if !ok {
+		return 0
+	}
+	return int(v.(*slotsEndpoint).total.Load())
+}
+
+// SetKnownSlots fixa els slots d'un endpoint sense sondejar-lo (tests i
+// qui ja ho sap per una altra via). n <= 0 ho oblida.
+func SetKnownSlots(baseURL string, n int) {
+	v, _ := slotsPerBase.LoadOrStore(normBase(baseURL), &slotsEndpoint{vol: map[int]int{}})
+	s := v.(*slotsEndpoint)
+	s.once.Do(func() {})
+	s.total.Store(int32(max(n, 0)))
 }
 
 // resetSlots oblida els slots coneguts (tests).
@@ -291,8 +313,8 @@ func prenSlot(ctx context.Context, baseURL, apiKey string) (slot int, ok bool, a
 		switch {
 		case explicit:
 			want = *o.SideSlot
-		case s.total > 1:
-			want = s.total - 1
+		case s.total.Load() > 1:
+			want = int(s.total.Load()) - 1
 		default:
 			want = -1
 		}
@@ -300,12 +322,12 @@ func prenSlot(ctx context.Context, baseURL, apiKey string) (slot int, ok bool, a
 	switch {
 	case want < 0:
 		return 0, false, func() {}
-	case s.total == 0 && explicit:
+	case s.total.Load() == 0 && explicit:
 		// El servidor no diu quants slots té (un gateway davant del motor
 		// sense /props): es fa cas del config. Sense id_slot, el gateway
 		// reparteix les peticions i de tant en tant una cau en un altre slot
 		// i torna a processar tot el prompt.
-	case s.total < 2 || want >= s.total:
+	case s.total.Load() < 2 || want >= int(s.total.Load()):
 		// Amb un sol slot (o sense saber-ne res) fixar-lo no aporta res i
 		// un id fora de rang és un error del servidor.
 		return 0, false, func() {}

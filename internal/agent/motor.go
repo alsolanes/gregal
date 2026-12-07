@@ -257,7 +257,9 @@ type Torn struct {
 
 	serverRetries int
 	// stallRetries: passos tornats a demanar després d'un tall per
-	// inactivitat (ModelStallError), com a molt un per torn.
+	// inactivitat (ModelStallError), com a molt un de seguit: un pas que
+	// respon el torna a zero. Per torn, una tirada de dues hores moria al
+	// segon tall encara que entremig hagués fet cent passos bons.
 	stallRetries int
 	// cridesWeb: crides web (cerca i lectura) del torn; avisRecerca: ja
 	// s'ha donat la guia del pressupost (research_budget.go).
@@ -266,9 +268,17 @@ type Torn struct {
 	// reasoningRetries: el 400 «reasoning_content must be passed back»
 	// s'ha reintentat (una vegada com a molt).
 	reasoningRetries int
-	textRetries      int
-	todosRetries     int
-	verifRetries     int
+	// streamRetries: passos tornats a demanar perquè el stream s'ha tallat
+	// abans del senyal final (llm.StreamInterruptedError), dos de seguits.
+	streamRetries int
+	// cridaTallada: passos seguits on la crida d'eina ha quedat tallada per
+	// max_tokens després de totes les continuacions (llm.CallTruncatedError).
+	cridaTallada int
+	// textRetries: crides d'eina escrites com a text SEGUIDES (un pas amb
+	// crides estructurades el torna a zero, pel mateix motiu que stallRetries).
+	textRetries  int
+	todosRetries int
+	verifRetries int
 	// visualDemanat: ja s'ha demanat mirar el resultat (visual_gate.go).
 	visualDemanat  bool
 	compactatAlPas int
@@ -823,11 +833,15 @@ func (t *Torn) RepPasRaonat(content, reasoning string, calls []llm.ToolCall, err
 	t.calibraDelComptador()
 	t.serverRetries = 0
 	t.reasoningRetries = 0
+	t.stallRetries = 0
+	t.streamRetries = 0
 	t.recuperacions = 0
 	t.mecanic = false // fins que RepExecucions digui el contrari
 	msg := llm.Message{Role: "assistant", Content: content, ToolCalls: calls}
 	if len(calls) > 0 {
 		msg.ReasoningContent = reasoning
+		t.textRetries = 0
+		t.cridaTallada = 0
 	}
 	t.Hist = append(t.Hist, msg)
 	if len(calls) == 0 {
@@ -883,9 +897,31 @@ func (t *Torn) repError(err error) []Event {
 	// Pas tallat per inactivitat: el proveïdor no ha enviat res (una
 	// petició encallada al servidor, vist el 2026-10-28: 12 minuts sense
 	// cap byte; la mateixa ordre tornada a llançar va anar bé). Es torna a
-	// demanar el mateix pas una vegada, sense guia i sense gastar pas.
+	// demanar el mateix pas una vegada seguida, sense guia i sense gastar pas.
 	if IsModelStall(err) && t.stallRetries < 1 && !t.cancellat(err) {
 		t.stallRetries++
+		if t.passos > 0 {
+			t.passos--
+		}
+		return []Event{avis("agent: " + err.Error() + "; ho torno a demanar")}
+	}
+	// Crida d'eina tallada per max_tokens fins i tot després de continuar-la:
+	// no s'ha executat res. El model ha de saber per què i com fer-ho (per
+	// parts); tornar-li a demanar el mateix la tallaria al mateix lloc. El pas
+	// compta: s'ha gastat de debò.
+	var tallada *llm.CallTruncatedError
+	if errors.As(err, &tallada) && t.cridaTallada < 2 {
+		t.cridaTallada++
+		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaCridaTallada(tallada.Tool)})
+		return []Event{avis("agent: " + err.Error())}
+	}
+	// Stream tallat abans del senyal final (connexió caiguda a mitja
+	// resposta): res d'aquell pas s'ha executat, es torna a demanar. El client
+	// ja ho fa quan ningú ha vist el text; això cobreix els que el pinten en
+	// directe, on abans una connexió caiguda tancava el torn amb un resum.
+	var tall *llm.StreamInterruptedError
+	if errors.As(err, &tall) && t.streamRetries < 2 && !t.cancellat(err) {
+		t.streamRetries++
 		if t.passos > 0 {
 			t.passos--
 		}

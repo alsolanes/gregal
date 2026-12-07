@@ -449,6 +449,11 @@ func (b *Bot) turnRun(ctx context.Context, chatID int64, st *chatState, text str
 	}
 
 	// Separate timer: a blocked model/tool must not block liveness notices.
+	cond := &agent.Conductor{Client: b.client, Cfg: b.cfg, Torn: torn, Dir: b.dirOf(st), Rol: rolActual, OnFallback: avisaFallback,
+		OnEspera: func(espera time.Duration, err error) {
+			traca("↻ " + b.tr("proveïdor caigut, hi torno d'aquí a ", "provider down, retrying in ") + espera.String() + " · " + truncate(err.Error(), 80))
+		}}
+
 	var visibleSteps atomic.Int64
 	stopHeartbeat := b.startTurnHeartbeat(tctx, chatID, &visibleSteps)
 	defer stopHeartbeat()
@@ -462,23 +467,25 @@ bucle:
 		visibleSteps.Store(int64(torn.Passos()))
 		p := torn.Seguent()
 		pinta(p.Events)
-		pr, r := rolActual()
 		switch p.Ordre {
 		case agent.OrdrePasModel:
-			modelCtx, stopModel := context.WithTimeout(tctx, b.cfg.ModelTimeout(mode))
-			content, calls, _, err := b.client.ChatWithToolsFO(llm.WithThink(modelCtx, agent.ThinkPerPas(r.Think, p)), b.cfg.PrimTarget(pr, r), b.cfg.FallbackTarget(r), p.Hist,
-				r.Temperature, r.MaxTokens, agent.SpecsForHist(mode, b.cfg.CompactFor(r), p.Hist), avisaFallback)
-			stopModel()
+			// Pel conductor, com el headless: en streaming i amb el límit
+			// d'inactivitat del motor. Abans era una crida sense streaming amb
+			// un sostre de durada (20 minuts en autònom): un proveïdor penjat
+			// no es detectava fins al final, i un model lent que encara
+			// escrivia es tallava igualment.
+			_, r := rolActual()
+			content, raonament, calls, err := cond.PasModel(tctx, p, agent.SpecsForHist(mode, b.cfg.CompactFor(r), p.Hist), nil, nil)
 			// El text que acompanya crides d'eina també es publica: és el
 			// model explicant què farà. La resposta final arriba per EvResposta.
 			if err == nil && len(calls) > 0 && strings.TrimSpace(content) != "" {
 				b.streamAnswer(tctx, chatID, &answerID, &answer, content)
 			}
-			pinta(torn.RepPas(content, calls, err))
+			pinta(torn.RepPasRaonat(content, raonament, calls, err))
 
 		case agent.OrdreCompacta:
-			room := agent.MakeRoom(tctx, b.client, b.cfg.PrimTarget(pr, r), b.cfg.FallbackTarget(r), sys, torn.Hist, p.Budget)
-			pinta(torn.RepCompactacio(room))
+			_, evs := cond.Compacta(tctx, p, sys)
+			pinta(evs)
 
 		case agent.OrdreExecuta:
 			outs := agent.RunCalls(p.Calls, nil, func(_ int, c llm.ToolCall) agent.Execucio {
@@ -490,11 +497,15 @@ bucle:
 					o, imgs, err = agent.ExecCtx(tctx, "", b.dirOf(st), c.Function.Name, c.Function.Arguments)
 				}
 				if err != nil {
-					o = "ERROR: " + err.Error()
+					o = agent.ErrorAmbSortida(err, o)
 				}
 				return agent.Execucio{Call: c, Sortida: o, Imatges: imgs}
 			})
-			pinta(torn.RepExecucions(outs))
+			// Torn aturat (/stop) mentre corrien les eines: els resultats
+			// serien «context canceled» i quedarien desats a la conversa.
+			if tctx.Err() == nil {
+				pinta(torn.RepExecucions(outs))
+			}
 
 		case agent.OrdreAprova:
 			c := p.Call
@@ -506,21 +517,16 @@ bucle:
 			pinta(torn.RepPregunta(agent.PreguntaSenseUI))
 
 		case agent.OrdreAmplia:
-			actx, cancelA := context.WithTimeout(llm.WithThink(tctx, agent.ThinkPerPas(r.Think, p)), agent.TimeoutDecisio)
-			resp, _, aerr := b.client.ChatFO(actx, b.cfg.PrimTarget(pr, r), b.cfg.FallbackTarget(r), p.Hist, r.Temperature, r.MaxTokens, avisaFallback)
-			cancelA()
-			pinta(torn.RepAmpliacio(resp, aerr))
+			pinta(cond.Amplia(tctx, p))
 
 		case agent.OrdreSintesi:
-			fctx, cancelF := context.WithTimeout(llm.WithThink(tctx, agent.ThinkPerPas(r.Think, p)), agent.TimeoutDecisio)
-			final, _, ferr := b.client.ChatFO(fctx, b.cfg.PrimTarget(pr, r), b.cfg.FallbackTarget(r), p.Hist, r.Temperature, r.MaxTokens, avisaFallback)
-			cancelF()
-			pinta(torn.RepSintesi(final, ferr))
+			pinta(cond.Sintesi(tctx, p, nil))
 
 		case agent.OrdreCheckpoint:
-			// El bot no corre comprovacions pròpies: el checkpoint es marca
-			// i el torn continua.
-			pinta(torn.RepCheckpoint("", ""))
+			// Les comprovacions i la revisió del config, com a les altres
+			// superfícies (abans el bot marcava el checkpoint sense passar-lo).
+			_, _, evs := cond.Checkpoint(tctx)
+			pinta(evs)
 
 		case agent.OrdreError:
 			if reportedError != p.Text {

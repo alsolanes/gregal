@@ -19,10 +19,50 @@ import (
 // Code). v1: exploració read-only (mode inspect); els subagents no poden
 // escriure ni delegar (sense recursió).
 func delegateToolSpec() llm.ToolSpec {
+	return delegateToolSpecFor(int(delegateParallelDefault.Load()))
+}
+
+// delegateIntro és el començament de la descripció de l'eina segons quants
+// subagents corren alhora. En un servidor d'un sol slot no es diu «en
+// paral·lel»: un model petit n'obre quatre i res no s'estalvia, cada fill és
+// un torn de model sencer.
+func delegateIntro(parallel int) string {
+	if parallel == 1 {
+		return "Run 1-4 read-only subagents. On this model server they run ONE AT A TIME, so delegating does not save time: use it only to keep a large investigation out of your own context, never for something you can read in a step or two. Each returns a summary. To IMPLEMENT"
+	}
+	return "Run 1-4 subagents AT THE SAME TIME. By default they only read (read, grep, glob, web_*): when the work splits into independent parts (mapping several areas or modules, reviewing several files, web/docs research next to reading the code), put them all in ONE call: they run in parallel and each returns a summary. To IMPLEMENT in parallel"
+}
+
+// delegateSpecsForTurn posa a l'eina delegate el text que toca als subagents
+// d'AQUEST torn: a la web el semàfor del torn (WithDelegateRunner) porta el
+// ParallelSubagents del rol triat, que no és el del config global amb què
+// SetupDelegate va fixar delegateParallelDefault. Sense semàfor de torn (TUI,
+// headless, Telegram) es queda el text global.
+func delegateSpecsForTurn(ctx context.Context, specs []llm.ToolSpec) []llm.ToolSpec {
+	if ctx == nil {
+		return specs
+	}
+	scoped, ok := ctx.Value(delegateRunnerContextKey{}).(delegateRunnerContext)
+	if !ok || scoped.semaphore == nil {
+		return specs
+	}
+	out := make([]llm.ToolSpec, len(specs))
+	for i, s := range specs {
+		if s.Name == "delegate" {
+			s = delegateToolSpecFor(cap(scoped.semaphore))
+		}
+		out[i] = s
+	}
+	return out
+}
+
+// delegateToolSpecFor és delegateToolSpec per a un nombre de subagents alhora
+// (1 = un a un).
+func delegateToolSpecFor(parallel int) llm.ToolSpec {
 	str := map[string]any{"type": "string"}
 	return llm.ToolSpec{
 		Name:        "delegate",
-		Description: "Run 1-4 subagents AT THE SAME TIME. By default they only read (read, grep, glob, web_*): when the work splits into independent parts (mapping several areas or modules, reviewing several files, web/docs research next to reading the code), put them all in ONE call: they run in parallel and each returns a summary. To IMPLEMENT in parallel (code, autonomous and debug modes), give each task `files`: the files that subagent alone may create or edit (never the same file in two tasks); it writes only those, cannot run commands, and you integrate and run the checks afterwards. Make every task self-contained (paths, the shared interface, what to return). Not for a single lookup, a step that needs another's result, or work you are doing yourself. Use the summaries; do not redo the work. Optional `agent` picks a named subagent type (see SUBAGENTS in the system prompt) with its own tools, model, mode, steps and time limit. On a slow local model server a lone generic read-only task is declined (do it yourself) and each subagent has a time limit; a slow one is flagged. Limits: 4 per call, 8 alive per process, 12 files per subagent, task text 2000 characters (6000 with files); the rest wait in a queue.",
+		Description: delegateIntro(parallel) + " (code, autonomous and debug modes), give each task `files`: the files that subagent alone may create or edit (never the same file in two tasks); it writes only those, cannot run commands, and you integrate and run the checks afterwards. Make every task self-contained (paths, the shared interface, what to return). Not for a single lookup, a step that needs another's result, or work you are doing yourself. Use the summaries; do not redo the work. Optional `agent` picks a named subagent type (see SUBAGENTS in the system prompt) with its own tools, model, mode, steps and time limit. On a slow local model server a lone generic read-only task is declined (do it yourself) and each subagent has a time limit; a slow one is flagged. Limits: 4 per call, 8 alive per process, 12 files per subagent, task text 2000 characters (6000 with files); the rest wait in a queue.",
 		Parameters: map[string]any{"type": "object", "properties": map[string]any{
 			"tasks": map[string]any{"type": "array", "items": map[string]any{"type": "object",
 				"properties": map[string]any{"prompt": str, "agent": str,

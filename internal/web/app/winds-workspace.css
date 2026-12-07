@@ -1672,6 +1672,7 @@ dialog.gc-prev-full .gc-prev-frame { height:calc(100% - 40px) !important; resize
 .vw-tempesta-done .vw-tempesta-dot { background:var(--green); }
 .vw-tempesta-failed .vw-tempesta-dot { background:var(--red); }
 .vw-tempesta-state { color:var(--muted); font-size:var(--t2); }
+.vw-crew-progress { flex:none; align-self:center; width:min(520px,calc(100% - 40px)); margin:0 0 6px; box-sizing:border-box; max-height:30vh; overflow:auto; }
 .vw-tempesta-done .vw-tempesta-state { color:var(--green); }
 @keyframes vwTempestaPulse { 50% { opacity:.35; } }
 @media (prefers-reduced-motion: reduce) { .vw-tempesta-working .vw-tempesta-dot { animation:none; } }

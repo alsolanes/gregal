@@ -11,6 +11,15 @@ import (
 // Peces que el motor necessita i que abans vivien repartides entre el
 // TUI i el bucle del headless.
 
+// GuiaCridaTallada és la guia després d'una crida que no ha cabut al límit
+// de sortida (llm.CallTruncatedError).
+func GuiaCridaTallada(eina string) string {
+	return fmt.Sprintf(prefixCridaTallada+": your %s call was cut off by the output token limit and was NOT executed. Do not send the same call again: it will be cut at the same place. Do the work in smaller pieces: for a large file, write the first part with write and add the rest with write and append: true, each call under ~8,000 tokens; for a large change, use several small edit calls.", eina)
+}
+
+// prefixCridaTallada encapçala GuiaCridaTallada.
+const prefixCridaTallada = "TOOL CALL CUT OFF"
+
 // GuiaErrorServidor és el que rep el model quan la crida ha petat amb un
 // error de servidor i encara queden reintents. tascaDe reconeix el prefix
 // (PrefixErrorServidor, i el català d'abans) per no prendre-la per la
