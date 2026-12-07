@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v1.131.0 - 2026-12-07 - Selector de model amb pistes, raonament i imatges
+
+- **El selector de model només mostra models de xat.** Els models d'imatge i d'embeddings sortien barrejats amb els de xat, i triar-ne un trencava la conversa. Ara cada model diu de quina mena és (`/api/models` porta `kinds`) i el selector, a la web i a Android, només llista els que poden xatejar, amb pistes curtes del que saben fer: «veu imatges», «raona» i quant context aguanten (`caps`).
+- **El raonament torna a ser a la vista.** La pastilla de raonament s'amagava quan era «Per defecte» i semblava que el model de pensar havia desaparegut. Ara surt sempre que el model raona, i el selector de model porta els nivells com a botons.
+- **Imatges amb un clic.** El selector de model (web) i Configuració › Models › Imatges (Android) llisten els models d'imatge que serveixen els teus proveïdors i deixen triar-ne un, tornar a l'Automàtic (servei gratuït) o apagar-les. `/api/providers` diu d'on surten (`images`) i l'acció `rol` accepta el rol `image`.
+- **Un xat més llegible.** A la web, les respostes van en una columna de lectura amb la lletra una mica més gran, la teva bombolla porta un toc del color d'accent, el codi surt en una targeta amb la llengua i «Copia», i el compositor s'encén quan hi escrius.
+
 ## v1.130.0 - 2026-12-07 - Color d'accent, xats d'Android amb fons i foto, i «Treballa sol»
 
 - **Tria el color d'accent.** A Configuració › Aparença, a la web, a l'escriptori i a Android, hi ha un selector de color, a part del tema: «Del tema» o un de vuit (Escuma, Mar, Ambre, Argila, Sàlvia, Pervinca, Os i Rosa antic). Pinta els botons, els enllaços i el que està actiu, amb una tinta per als temes foscos i una de més fosca per als clars. Tots passen el contrast AA damunt de cada tema i del botó d'enviar.
