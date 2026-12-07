@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **La barra lateral es pot fer més ampla o més estreta.** A la web i a l'escriptori, arrossega la vora dreta de la barra (o fes-hi focus i fes servir les fletxes); l'amplada es recorda i un doble clic torna a la del tema.
+
 ## v1.129.0 - 2026-12-07 - Tasques llargues que acaben, servidors d'un sol slot i progrés de les colles
 
 - **Les tasques llargues dels vents ja no es queden a mitges.** Quan el stream del model es tallava, una crida d'eina quedava tallada pel límit de sortida o el servidor queia uns segons, el vent donava la feina per acabada o s'aturava amb un error. Ara torna a demanar el pas (fins a dues vegades, amb la consigna de partir la crida si era massa llarga), espera que el servidor torni, i quan reprèn una feina ho fa en silenci, sense tornar a explorar el projecte.
