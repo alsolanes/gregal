@@ -343,6 +343,23 @@ class GregalApi(val base: String, val token: String) {
         return JSONObject(read(r)).optString("photo")
     }
 
+    /** POST /api/winds/photo?wind=… amb la imatge crua → la ruta nova de la foto del vent. */
+    fun uploadWindPhoto(windId: String, bytes: ByteArray, type: String): String {
+        val path = "/api/winds/photo?wind=" + URLEncoder.encode(windId, "UTF-8")
+        val r = http.newCall(request(path, "POST", bytes.toRequestBody(type.toMediaType()))).execute()
+        return JSONObject(read(r)).optString("photo")
+    }
+
+    /** DELETE /api/winds/photo?wind=…: el vent torna a la cara dibuixada. */
+    fun deleteWindPhoto(windId: String): String =
+        JSONObject(read("/api/winds/photo?wind=" + URLEncoder.encode(windId, "UTF-8"), "DELETE")).optString("photo")
+
+    /** La foto d'un vent (la ruta de GET /api/winds), amb la clau. */
+    fun windPhoto(path: String): ByteArray {
+        if (!path.startsWith("/api/winds/photo?")) throw ApiException("not a wind photo link")
+        return download(path)
+    }
+
     /** DELETE /api/profile/photo: torna la ruta buida. */
     fun deleteProfilePhoto(): String = JSONObject(read("/api/profile/photo", "DELETE")).optString("photo")
 
@@ -866,8 +883,8 @@ class GregalApi(val base: String, val token: String) {
         read("/api/winds", "DELETE", JSONObject().put("id", id).toString())
     }
 
-    fun windChat(windId: String, message: String, cont: Boolean = false, session: String = ""): WindReply =
-        windReplyOf(read(windThreadPath("/api/winds/chat", session), "POST", windChatPayload(windId, message, cont).toString()))
+    fun windChat(windId: String, message: String, cont: Boolean = false, session: String = "", autonomous: Boolean = false): WindReply =
+        windReplyOf(read(windThreadPath("/api/winds/chat", session), "POST", windChatPayload(windId, message, cont, autonomous = autonomous).toString()))
 
     /** Sessions d'un vent: fils separats d'un mateix vent (com /api/sessions del xat general). */
     fun windSessions(windId: String): List<WindSessionInfo> =
@@ -1194,8 +1211,8 @@ class GregalApi(val base: String, val token: String) {
      * servidor no té /stream (antic) o cau abans del done, llança i el
      * cridant cau al clàssic.
      */
-    private fun windChatPayload(windId: String, message: String, cont: Boolean, tempesta: Boolean = false): JSONObject =
-        JSONObject(if (cont) WindRequests.chatContinue(windId) else WindRequests.chat(windId, message, tempesta))
+    private fun windChatPayload(windId: String, message: String, cont: Boolean, tempesta: Boolean = false, autonomous: Boolean = false): JSONObject =
+        JSONObject(if (cont) WindRequests.chatContinue(windId) else WindRequests.chat(windId, message, tempesta, autonomous))
 
     // Older servers ignore this query parameter, but reject unknown JSON fields.
     private fun windThreadPath(path: String, session: String): String {
@@ -1204,9 +1221,9 @@ class GregalApi(val base: String, val token: String) {
         return path + separator + "session=" + URLEncoder.encode(session, "UTF-8")
     }
 
-    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, onEvent: (WindStreamEvent) -> Unit): WindReply {
+    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, onEvent: (WindStreamEvent) -> Unit): WindReply {
         var done: WindReply? = null
-        streamPost(windThreadPath("/api/winds/chat/stream", session), windChatPayload(windId, message, cont, tempesta)) { e ->
+        streamPost(windThreadPath("/api/winds/chat/stream", session), windChatPayload(windId, message, cont, tempesta, autonomous)) { e ->
             if (e is WindStreamEvent.DoneWind) done = e.reply else onEvent(e)
         }
         return done ?: throw StreamLost(null)

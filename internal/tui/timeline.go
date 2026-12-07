@@ -53,6 +53,7 @@ func (m *Model) pushToolCall(name, args string) {
 	// files per eina és la diferència entre veure el torn sencer i no.
 	m.timeline = append(m.timeline, timelineEvent{name: name, args: args, linia: len(m.lines) - 1})
 	m.timelineSel = len(m.timeline) - 1
+	m.syncColumna()
 }
 
 func (m *Model) pushToolResult(name, output string, failed bool) {
@@ -74,6 +75,7 @@ func (m *Model) pushToolResult(name, output string, failed bool) {
 		m.timeline = append(m.timeline, timelineEvent{name: name, output: output, failed: failed, done: true, linia: -1})
 	}
 	m.timelineSel = len(m.timeline) - 1
+	m.syncColumna()
 	// La crida ja té la seva fila: s'hi escriu el resultat a sobre.
 	if linia >= 0 && linia < len(m.lines) {
 		m.lines[linia] = toolEstatLine(name, args, output, failed)
@@ -322,47 +324,61 @@ func (m Model) cockpitColumna(ample, alt int) string {
 			}
 		}
 		if e := m.einaEnCurs(); e != "" {
-			files = append(files, warnStyle.Render(timelineOneLine("▸ "+e, w)))
+			prefix := "▸ "
+			if m.animacions {
+				prefix = windSpinnerFrames[m.visualFrame()%len(windSpinnerFrames)] + " "
+			}
+			files = append(files, warnStyle.Render(timelineOneLine(prefix+e, w)))
 		}
 		files = append(files, "")
 	}
 
 	done, total := tools.TodoStats()
-	// Sense pla, «tasca 0/0» no diu res: només el títol.
-	if total == 0 {
-		files = append(files, titol(T("timeline.tasca")))
-	} else {
+	if total > 0 {
 		files = append(files, titol(fmt.Sprintf(T("timeline.tasca")+"  %d/%d", done, total)))
-	}
-	if total == 0 {
-		files = append(files, dimStyle.Render(T("timeline.capPasCurt")))
-	} else {
 		for _, it := range tools.TodoList() {
 			it.Title = timelineOneLine(it.Title, w-2)
 			files = append(files, todoFila(it))
 		}
+		files = append(files, "")
 	}
 
 	d := m.cockpitDades()
-	files = append(files, "", titol(fmt.Sprintf(T("timeline.canvis")+"  %d", len(d.fitxers))))
-	for i, f := range d.fitxers {
-		if i == 5 {
-			files = append(files, dimStyle.Render(fmt.Sprintf(T("timeline.iMes"), len(d.fitxers)-5)))
-			break
+	if len(d.fitxers) > 0 {
+		files = append(files, titol(fmt.Sprintf(T("timeline.canvis")+"  %d", len(d.fitxers))))
+		for i, f := range d.fitxers {
+			if i == 5 {
+				files = append(files, dimStyle.Render(fmt.Sprintf(T("timeline.iMes"), len(d.fitxers)-5)))
+				break
+			}
+			files = append(files, m.rutaCurta(f, w))
 		}
-		files = append(files, m.rutaCurta(f, w))
+		files = append(files, "")
 	}
 
 	if len(m.queued) > 0 {
-		files = append(files, "", titol(fmt.Sprintf(T("timeline.cua")+"  %d", len(m.queued))))
+		files = append(files, titol(fmt.Sprintf(T("timeline.cua")+"  %d", len(m.queued))))
 		for i := max(0, len(m.queued)-3); i < len(m.queued); i++ {
 			files = append(files, dimStyle.Render(timelineOneLine(m.queued[i], w)))
 		}
+		files = append(files, "")
+	}
+
+	// En repòs i sense tasques ni canvis, ensenya el resum de sessió en lloc
+	// de seccions buides («cap pas», «canvis 0», «validació pendent»).
+	if m.turnStart.IsZero() && total == 0 && len(d.fitxers) == 0 {
+		r := m.rolAgent()
+		files = append(files, titol(m.role))
+		files = append(files, dimStyle.Render(timelineOneLine(r.Provider+"/"+r.Model, w)))
+		if m.branch != "" {
+			files = append(files, branchStyle.Render(timelineOneLine(m.branch, w)))
+		}
+		files = append(files, "")
 	}
 
 	// El context, aquí sí amb mesurador: a la barra només hi ha el tant
 	// per cent. Sense animacions la marea és quieta.
-	files = append(files, "", titol("context"))
+	files = append(files, titol("context"))
 	if fin := m.finestraAgent(); fin > 0 {
 		pct := m.promptEst * 100 / fin
 		frame := 0
@@ -381,14 +397,13 @@ func (m Model) cockpitColumna(ample, alt int) string {
 		files = append(files, dimStyle.Render(T("timeline.finestraDesc")))
 	}
 
-	files = append(files, "", titol(T("timeline.validacio")))
-	switch {
-	case d.validacio == "pendent":
-		files = append(files, dimStyle.Render(T("timeline.pendent")))
-	case d.fallada:
-		files = append(files, badStyle.Render("✗ "+d.validacio))
-	default:
-		files = append(files, okStyle.Render("✓ "+d.validacio))
+	if d.validacio != "pendent" {
+		files = append(files, "", titol(T("timeline.validacio")))
+		if d.fallada {
+			files = append(files, badStyle.Render("✗ "+d.validacio))
+		} else {
+			files = append(files, okStyle.Render("✓ "+d.validacio))
+		}
 	}
 
 	if m.autoVerify() {

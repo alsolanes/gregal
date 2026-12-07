@@ -306,6 +306,8 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		Continue bool   `json:"continue"` // reprèn l'última resposta parcial
 		// Tempesta: diversos agents a la vegada i una sola resposta (winds_tempesta.go).
 		Tempesta bool `json:"tempesta"`
+		// «Treballa sol»: el torn no demana permís per a cada pas (autonomousWindCtx).
+		Autonomous bool `json:"autonomous"`
 	}
 	if !decodeSmall(w, r, &req) {
 		return
@@ -361,6 +363,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	ctx, doneTurn := s.beginWindTurn("wind", wind.ID, ctx)
 	defer doneTurn()
 	ctx = s.interactiveWindCtx(s.withWindSteerKey(withLinkBase(ctx, r), "wind", wind.ID))
+	if req.Autonomous {
+		ctx = autonomousWindCtx(ctx)
+	}
 	steerKey := turnKey{scope: s.sessDir(), kind: "wind", id: wind.ID}
 	// El que li has escrit mentre treballava i ja no ha arribat a llegir
 	// torna al client, que l'envia com a missatge nou.

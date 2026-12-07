@@ -54,4 +54,25 @@ class TemesTest {
         assertEquals(AtmosferaFosc, paletteFor("atmosfera", "sistema", systemDark = true))
         assertEquals(AtmosferaClar, paletteFor("atmosfera", "sistema", systemDark = false))
     }
+
+    @Test
+    fun `cada accent es llegeix damunt de cada tema i del seu botó`() {
+        for (t in GregalTemes) for (fosc in listOf(true, false)) for (a in GregalAccents) {
+            val p = t.perMode(fosc).withAccent(a.id)
+            val c = contrast(p.sea, p.deepTop)
+            assertTrue("${a.id} damunt de ${t.id} (fosc=$fosc): $c", c >= 4.5)
+            val b = contrast(p.sendFg, p.sendBg)
+            assertTrue("glif d'enviar ${a.id} a ${t.id} (fosc=$fosc): $b", b >= 4.5)
+        }
+    }
+
+    @Test
+    fun `l'accent del tema deixa la paleta intacta`() {
+        for (t in GregalTemes) {
+            assertEquals(t.fosc, t.fosc.withAccent("tema"))
+            assertEquals(t.clar, t.clar.withAccent(null))
+            assertEquals(t.clar, t.clar.withAccent("no-existeix"))
+        }
+        assertEquals(GregalAccents.size, GregalAccents.map { it.id }.toSet().size)
+    }
 }

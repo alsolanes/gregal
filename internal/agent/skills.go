@@ -73,6 +73,9 @@ func LlegeixSkill(cwd, nom string) (string, []string, error) {
 	return LlegeixSkillDirs(cwd, nom)
 }
 
+// maxAdjuntsSkill és quants fitxers adjunts es llisten en obrir una skill.
+const maxAdjuntsSkill = 40
+
 // LlegeixSkillDirs és LlegeixSkill amb directoris extra al davant (p. ex.
 // les skills d'un usuari d'un servidor multiusuari).
 func LlegeixSkillDirs(cwd, nom string, extra ...string) (string, []string, error) {

@@ -79,6 +79,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,6 +93,8 @@ import androidx.compose.ui.unit.sp
 fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val tema by vm.tema.collectAsState()
     val temaApp by vm.temaApp.collectAsState()
+    val accent by vm.accent.collectAsState()
+    val chatLook by vm.chatLook.collectAsState()
     val idioma by vm.idioma.collectAsState()
     val idiomaChoice by vm.idiomaChoice.collectAsState()
     val capHome by vm.capHome.collectAsState()
@@ -217,6 +222,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         PrefsLink(PrefsPage.Names, idioma,
                             listOf(VentNom.singular, VentNom.plural).filter { it.isNotBlank() }.joinToString(" · ")
                                 .ifBlank { t("prefs.ventsNameHelp") }, ::open)
+                        PrefsLink(PrefsPage.Chats, idioma, t("app.look.wallpaper.${chatLook.wallpaper}") + " · " + t("app.look.text.${chatLook.text}"), ::open)
                         PreferenceSwitchRow(t("prefs.capHome"), t("prefs.capHomeHelp"), capHome) { vm.setCapHome(it) }
                         PreferenceSwitchRow(t("prefs.glass"), t("prefs.glassHelp"), glass) { vm.setGlass(it) }
                         PreferenceSwitchRow(t("prefs.motion"), t("prefs.motionHelp"), expressiveMotion) { vm.setExpressiveMotion(it) }
@@ -226,6 +232,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         Spacer(Modifier.height(10.dp))
                         AvatarPackChoices(avatarTheme, { t(avatarLabelKey(it)) }, { vm.setAvatarTheme(it) })
                     }
+                    PrefsPage.Chats -> ChatLookPrefs(vm, idioma)
                     PrefsPage.Theme -> {
                         Text(t("prefs.theme"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(10.dp))
@@ -252,6 +259,12 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 ) { vm.setTemaApp(tem.id) }
                             }
                         }
+                        Spacer(Modifier.height(18.dp))
+                        Text(t("prefs.accent"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        Text(t("prefs.accentHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+                        Spacer(Modifier.height(10.dp))
+                        AccentTria(accent, foscAra, { t("prefs.accent." + it) }) { vm.setAccent(it) }
                         Spacer(Modifier.height(18.dp))
                     }
                     PrefsPage.Names -> {
@@ -417,6 +430,47 @@ private fun PreferenceSwitchRow(title: String, help: String, checked: Boolean, o
 }
 
 /** Un quadre del selector de temes: mini conversa amb la paleta de debò. */
+/** El selector de color: «Del tema» i una rodona per color, amb la tinta
+ *  (clara o fosca) que es veurà amb el mode d'ara. */
+@Composable
+private fun AccentTria(triat: String, fosc: Boolean, nom: (String) -> String, onPick: (String) -> Unit) {
+    val pal = LocalPal.current
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val delTema = accentPerId(triat) == null
+        Box(
+            Modifier.height(36.dp).clip(RoundedCornerShape(999.dp))
+                .background(pal.surface)
+                .border(if (delTema) 2.dp else 1.dp, if (delTema) pal.sea else pal.lineHi, RoundedCornerShape(999.dp))
+                .selectable(delTema, role = Role.RadioButton) { onPick("tema") }
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(nom("tema"), color = if (delTema) pal.ink else pal.text, fontSize = GregalSize.caption,
+                fontWeight = if (delTema) FontWeight.SemiBold else FontWeight.Normal)
+        }
+        for (a in GregalAccents) {
+            val on = a.id == triat
+            Box(
+                Modifier.size(44.dp)
+                    .semantics { contentDescription = nom(a.id) }
+                    .selectable(on, role = Role.RadioButton) { onPick(a.id) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape)
+                        .border(2.dp, if (on) pal.ink else Color.Transparent, CircleShape)
+                        .padding(if (on) 5.dp else 2.dp).clip(CircleShape)
+                        .background(a.perMode(fosc)),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun TemaMostra(tem: GregalTema, fosc: Boolean, triat: Boolean, nom: String, onPick: () -> Unit) {
     val p = tem.perMode(fosc)

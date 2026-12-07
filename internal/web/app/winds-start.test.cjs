@@ -1188,8 +1188,12 @@ test('on desktop a reply uses the reading column of Codi (--llegible, not ch, wh
   const rules = cssRules('winds-workspace.css');
   const measure = rules.filter(r => r.sel === '.wind-workspace').map(r => prop(r, '--vw-measure')).filter(Boolean).at(-1);
   assert.equal(measure, 'var(--llegible)', 'reply measure, got ' + measure);
-  const view = rules.filter(r => r.sel === '.wind-workspace .vw-thread-view').map(r => prop(r, 'padding-left')).filter(Boolean).at(-1);
+  // El fil ocupa tota l'amplada (la barra de desplaçament queda a la vora dreta)
+  // i el centra un marge, --vw-gut, calculat amb la columna de lectura.
+  const view = rules.filter(r => r.sel === '.wind-workspace .vw-thread-view').map(r => prop(r, '--vw-gut')).filter(Boolean).at(-1);
   assert.match(view || '', /var\(--llegible\)/, 'thread centred on the column, got ' + view);
+  const msgs = rules.filter(r => r.sel.includes('.vw-thread-view > :is(.vw-messages')).map(r => prop(r, 'padding-left')).filter(Boolean).at(-1);
+  assert.equal(msgs, 'var(--vw-gut)', 'messages padded by the gutter, got ' + msgs);
   const bubble = rules.filter(r => r.sel === '.vw-messages .vw-user > div').map(r => prop(r, 'max-width')).filter(Boolean).at(-1);
   assert.match(bubble || '', /^min\(80%, ?(4[8-9]|[5-9]\d)rem\)$/, 'user bubble, got ' + bubble);
 });

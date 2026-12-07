@@ -37,6 +37,7 @@ var profileKeys = map[string]bool{
 	"gregal_idioma":            true, // idioma
 	"gregal_tema":              true, // tema (clar, fosc, marca…)
 	"gregal_densitat":          true,
+	"gregal_accent":            true, // color d'accent
 	"gregal_mida":              true, // mida de la lletra
 	"gregal_view":              true, // vista normal/compacta
 	"gregal_doc_ample":         true,

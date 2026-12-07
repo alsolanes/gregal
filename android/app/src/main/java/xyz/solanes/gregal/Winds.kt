@@ -77,6 +77,8 @@ data class Wind(
     val followups: String = "on",
     /** El paquet d'avatar propi ("cares", "esperit", "cap", "rosa"; buit és Cares): mana només amb el tema «free». */
     val avatar: String = "",
+    /** La foto que la persona hi ha posat (/api/winds/photo?wind=…&v=…), o buit: la cara dibuixada. */
+    val photo: String = "",
 ) {
     /** Color ARGB per a Compose. */
     val argb: Long get() = run {
@@ -95,7 +97,7 @@ data class Wind(
             val a = o.optJSONArray("winds") ?: JSONArray()
             return (0 until a.length()).mapNotNull { i ->
                 val w = a.optJSONObject(i) ?: return@mapNotNull null
-                Wind(w.optString("id"), w.optString("name"), w.optString("color"), w.optString("role"), w.optString("style").ifBlank { "pso" }, w.optString("persona"), w.optString("specialty"), w.optString("kit"), w.optString("squad"), w.optString("followups").ifBlank { "on" }, w.optString("avatar"))
+                Wind(w.optString("id"), w.optString("name"), w.optString("color"), w.optString("role"), w.optString("style").ifBlank { "pso" }, w.optString("persona"), w.optString("specialty"), w.optString("kit"), w.optString("squad"), w.optString("followups").ifBlank { "on" }, w.optString("avatar"), w.optString("photo"))
             }
         }
     }
@@ -241,9 +243,13 @@ object WindRequests {
         JSONObject().put("name", name).put("color", color).put("role", role).put("style", style)
             .put("persona", persona).apply { if (id.isNotEmpty()) put("id", id); if (avatar.isNotEmpty()) put("avatar", avatar) }.toString()
 
-    /** [tempesta]: diversos vents alhora i una sola resposta (winds_tempesta.go). */
-    fun chat(windId: String, message: String, tempesta: Boolean = false): String =
-        JSONObject().put("wind", windId).put("message", message).apply { if (tempesta) put("tempesta", true) }.toString()
+    /** [tempesta]: diversos vents alhora i una sola resposta (winds_tempesta.go).
+     *  [autonomous]: «Treballa sol», sense demanar permís per a cada pas (WindAutonomy). Només s'envia quan és cert. */
+    fun chat(windId: String, message: String, tempesta: Boolean = false, autonomous: Boolean = false): String =
+        JSONObject().put("wind", windId).put("message", message).apply {
+            if (tempesta) put("tempesta", true)
+            if (autonomous) put("autonomous", true)
+        }.toString()
 
     /** Reprèn l'última resposta parcial del vent (sense text nou). */
     fun chatContinue(windId: String): String =

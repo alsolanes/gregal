@@ -27,6 +27,9 @@
     const v = llegeix(k);
     if (v && v !== 'normal') r.setAttribute(a, v);
   }
+  // L'accent triat (accents.css); amb un branding (t ja ve d'ell) mana el seu color.
+  const acc = llegeix('gregal_accent');
+  if (acc && acc !== 'tema' && !t) r.setAttribute('data-accent', acc);
   if (!t || t === 'sistema') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   r.setAttribute('data-theme', t);
   addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove('booting'))));
@@ -1675,6 +1678,7 @@ body.sense-inspector #inspector { display:none; }
 <link rel="stylesheet" href="/app/knowledge.css">
 <link rel="stylesheet" href="/app/folder.css">
 <link rel="stylesheet" href="/app/calma.css">
+<link rel="stylesheet" href="/app/accents.css">
 <link rel="stylesheet" href="/app/settings.css">
 <!-- Abans eren al final del body i s'aplicaven tard (salt en obrir Vents). -->
 <link rel="stylesheet" href="/app/winds.css">

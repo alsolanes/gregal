@@ -360,6 +360,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Quin tema (paleta) vol l'usuari: gregal, nit, calma, paper o grafit. */
     private val _temaApp = MutableStateFlow(TemaPerDefecte)
     val temaApp: StateFlow<String> = _temaApp
+    /** El color d'accent: «tema» (el del tema) o un id de `GregalAccents`. */
+    private val _accent = MutableStateFlow("tema")
+    val accent: StateFlow<String> = _accent
     private val _idioma = MutableStateFlow("en")
     val idioma: StateFlow<String> = _idioma
     private val _idiomaChoice = MutableStateFlow("system")
@@ -389,6 +392,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _capHome.value = p.capHome
         _tema.value = p.tema
         _temaApp.value = p.temaApp
+        _accent.value = p.accent
+        _chatLook.value = p.chatLook
+        _windAutonomous.value = p.windAutonomous
         _idioma.value = p.idioma
         _idiomaChoice.value = p.idiomaChoice
         _expressiveMotion.value = p.expressiveMotion
@@ -516,6 +522,64 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun setTemaApp(v: String) {
         _temaApp.value = v
         if (::prefsStore.isInitialized) prefsStore.temaApp = v
+    }
+
+    /** Canvia el color d'accent sense tocar el tema ni el mode. */
+    fun setAccent(v: String) {
+        _accent.value = v
+        if (::prefsStore.isInitialized) prefsStore.accent = v
+    }
+
+    // --- Com es veuen els xats dels vents i qui treballa sol (WindChatLook.kt, WindAutonomy.kt) ---
+
+    private val _chatLook = MutableStateFlow(ChatLook())
+    /** Fons, vel, bombolles, mida del text i aire dels xats dels vents; es desa al mòbil. */
+    val chatLook: StateFlow<ChatLook> = _chatLook
+    private val _wallpaperStamp = MutableStateFlow(0L)
+    /** Canvia cada cop que es desa una foto de fons nova: el xat la torna a llegir. */
+    val wallpaperStamp: StateFlow<Long> = _wallpaperStamp
+
+    fun setChatLook(v: ChatLook) {
+        val s = ChatLooks.sanitize(v)
+        _chatLook.value = s
+        if (::prefsStore.isInitialized) prefsStore.chatLook = s
+    }
+
+    /** El fons d'un sol vent; buit torna al de tots els xats. */
+    fun setWindWallpaper(windId: String, id: String) = setChatLook(ChatLooks.withWindWallpaper(_chatLook.value, windId, id))
+
+    /**
+     * Desa a l'app una foto de la galeria com a fons (la de tots amb [windId]
+     * null, o la d'un vent) i la tria. La foto no surt del mòbil.
+     */
+    fun setWallpaperPhoto(uri: Uri, windId: String?) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                val bmp = decodePickedPhoto(appContext, uri) ?: return@withContext false
+                val file = ChatLooks.photoFile(appContext.filesDir, windId)
+                runCatching {
+                    file.parentFile?.mkdirs()
+                    val tmp = java.io.File(file.path + ".tmp")
+                    tmp.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
+                    if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+                    file.exists()
+                }.getOrDefault(false)
+            }
+            if (!ok) { notify(appText("app.prefs.userPhotoBad")); return@launch }
+            _wallpaperStamp.value = System.currentTimeMillis()
+            if (windId == null) setChatLook(_chatLook.value.copy(wallpaper = "photo"))
+            else setWindWallpaper(windId, "photo")
+        }
+    }
+
+    private val _windAutonomous = MutableStateFlow<Set<String>>(emptySet())
+    /** Els vents que treballen sols: els seus torns van amb autonomous:true. */
+    val windAutonomous: StateFlow<Set<String>> = _windAutonomous
+
+    fun setWindAutonomous(windId: String, on: Boolean) {
+        val next = WindAutonomy.toggle(_windAutonomous.value, windId, on)
+        _windAutonomous.value = next
+        if (::prefsStore.isInitialized) prefsStore.windAutonomous = next
     }
 
     /** Local UI preference is authoritative, never replaced by server defaults. */
@@ -3761,6 +3825,72 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Vents: companions personals amb nom de vent ----
     private val _winds = MutableStateFlow<List<Wind>>(emptyList())
     val winds: StateFlow<List<Wind>> = _winds
+
+    // --- La foto de cada vent (/api/winds/photo, WindPhoto.kt) ---
+
+    private val _windPhotos = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    /** Les fotos dels vents ja baixades (id → imatge); WindFace les pinta en lloc de la cara. */
+    val windPhotos: StateFlow<Map<String, ImageBitmap>> = _windPhotos
+    /** La ruta (amb ?v=) de cada foto baixada: només es torna a baixar si canvia. */
+    private val windPhotoPaths = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    init {
+        // Cada cop que arriba el catàleg, les fotos noves o canviades es baixen i les que ja no hi són es treuen.
+        viewModelScope.launch { _winds.collect { syncWindPhotos(it) } }
+    }
+
+    private suspend fun syncWindPhotos(list: List<Wind>) {
+        val c = _conn.value
+        val want = list.filter { it.photo.isNotEmpty() }.associate { it.id to it.photo }
+        if (list.isEmpty() || want.isEmpty()) {
+            if (_windPhotos.value.isNotEmpty() && (list.isEmpty() || want.isEmpty())) { _windPhotos.value = emptyMap(); windPhotoPaths.clear() }
+            return
+        }
+        var next = _windPhotos.value.filterKeys { it in want }
+        windPhotoPaths.keys.retainAll(want.keys)
+        for ((id, path) in want) {
+            if (windPhotoPaths[id] == path && next.containsKey(id)) continue
+            val img = try {
+                withContext(Dispatchers.IO) { decodeChatBytes(c.api().windPhoto(path)) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                null
+            }
+            if (_conn.value != c) return
+            if (img != null) { next = next + (id to img); windPhotoPaths[id] = path }
+        }
+        _windPhotos.value = next
+    }
+
+    /** Puja la foto retallada d'un vent i la posa al catàleg (i a la cara, a tot arreu). */
+    fun uploadWindPhoto(windId: String, bytes: ByteArray) {
+        val c = _conn.value
+        changeWindPhoto(c, windId) {
+            val ready = try { photoForUpload(bytes) } catch (_: OutOfMemoryError) { null }
+            val (body, type) = ready ?: throw ApiException(appText("app.prefs.userPhotoBad"))
+            c.api().uploadWindPhoto(windId, body, type)
+        }
+    }
+
+    /** Treu la foto d'un vent: torna la cara dibuixada. */
+    fun removeWindPhoto(windId: String) {
+        val c = _conn.value
+        changeWindPhoto(c, windId) { c.api().deleteWindPhoto(windId) }
+    }
+
+    private fun changeWindPhoto(c: Conn, windId: String, call: () -> String) {
+        viewModelScope.launch {
+            try {
+                val path = withContext(Dispatchers.IO) { call() }
+                if (_conn.value != c) return@launch
+                if (path.isEmpty()) { _windPhotos.value = _windPhotos.value - windId; windPhotoPaths.remove(windId) }
+                _winds.value = _winds.value.map { if (it.id == windId) it.copy(photo = path) else it }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                notify(appText("app.photo.failed", e.message.orEmpty().take(120)))
+            }
+        }
+    }
     private val _avatarTheme = MutableStateFlow("folk")
     /** El tema d'avatars del compte (`avatarTheme` de GET /api/winds): un paquet per a tots els vents, o "free". */
     val avatarTheme: StateFlow<String> = _avatarTheme
@@ -6458,7 +6588,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     // servidor no té /stream (o cau), clàssic de reserva.
                     val buf = WindStreamText()
                     val r = withContext(Dispatchers.IO) {
-                        source.api().windChatStream(windId, msg, session = thread, tempesta = _tempesta.value) { e ->
+                        source.api().windChatStream(windId, msg, session = thread, tempesta = _tempesta.value, autonomous = windId in _windAutonomous.value) { e ->
                             reached = true
                             if (!isCompanionOrigin(source, epoch)) return@windChatStream
                             when (e) {
@@ -6508,7 +6638,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 } catch (_: WindStreamUnavailable) {
                     dropStreamingBubble(windId)
-                    val r = withContext(Dispatchers.IO) { source.api().windChat(windId, msg, session = thread) }
+                    val r = withContext(Dispatchers.IO) { source.api().windChat(windId, msg, session = thread, autonomous = windId in _windAutonomous.value) }
                     if (isCompanionOrigin(source, epoch)) {
                         _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId,
                             _windChat.value[windId].orEmpty() + PetMsg("pet", r.text, parcial = r.parcial, ts = System.currentTimeMillis()), System.currentTimeMillis()))
