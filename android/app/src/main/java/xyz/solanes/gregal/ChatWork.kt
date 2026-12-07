@@ -597,9 +597,13 @@ fun SendStopButton(busy: Boolean, canSend: Boolean, voice: Boolean, lang: String
     // Camp buit i veu disponible -> micròfon: el botó fa el que mostra.
     // Sense veu, manté Send (apagat) perquè no hi ha res més a tocar.
     val mode = when { busy && !canSend -> 2; canSend -> 1; voice -> 0; else -> 1 }
+    // Sense res a fer (buit, no treballa i sense veu) el botó queda apagat:
+    // abans tocava igual i acabava en un intent de veu que no existia.
+    val enabled = busy || canSend || voice
     Box(
         Modifier.size(48.dp).clip(CircleShape).combinedClickable(
-            onClick = { when (mode) { 2 -> onStop(); 1 -> if (canSend) onSend(); else -> onVoice() } },
+            enabled = enabled,
+            onClick = { when (mode) { 2 -> onStop(); 1 -> if (canSend) onSend() else if (voice) onVoice() } },
             // Mentre treballa: mantenir premut interromp i li diu ara.
             onLongClick = if (busy && canSend && onInterrupt != null) onInterrupt else null,
         ).semantics {
@@ -628,13 +632,13 @@ fun SendStopButton(busy: Boolean, canSend: Boolean, voice: Boolean, lang: String
     }
 }
 
-/** Menú «+»: adjuntar, comparar models, modes avançats i permisos. */
+/** Menú «+»: adjuntar, comparar models i modes avançats. Els permisos són al cadenat del costat. */
 @Composable
 fun ComposerPlusMenu(
     expanded: Boolean, onClose: () -> Unit, lang: String, st: ServerState,
     canUseInput: Boolean, canAttach: Boolean,
     onAttach: () -> Unit, onCompare: () -> Unit,
-    onMode: (String) -> Unit, onPerm: () -> Unit,
+    onMode: (String) -> Unit,
     onAttachDoc: () -> Unit = {},
 ) {
     androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
@@ -664,8 +668,6 @@ fun ComposerPlusMenu(
         item(tr(lang, "app.mode.goal"), tr(lang, "app.mode.goalHelp"), checked = st.mode == "goal") { onMode("goal") }
         item(tr(lang, "app.mode.debug"), tr(lang, "app.mode.debugHelp"), checked = st.mode == "debug") { onMode("debug") }
         if (st.mode in setOf("goal", "debug")) item(tr(lang, "app.mode.exit")) { onMode("act") }
-        androidx.compose.material3.HorizontalDivider(color = Line)
-        item(tr(lang, "app.perm.title") + " · " + tr(lang, "app.perm." + permSelected(st.mode, st.access)), onClick = onPerm)
     }
 }
 

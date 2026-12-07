@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Android: APK de debug en una ordre.** `android/apk-debug.sh` fa `./gradlew :app:assembleDebug`, que es signa amb el `debug.keystore` autogenerat: no cal la keystore de release per provar canvis al mòbil. Accepta propietats extra (`-Pgregal.abi=arm64-v8a`, `-Pgregal.skipBackend`).
+- **Android: menú «+» del xat de Codi més curt.** Ja no hi surt «Permisos»: el cadenat del costat del compositor obre el mateix diàleg, i els xips de mode també.
+- **Android: el botó d'enviar no fa res quan no hi ha res a fer.** Amb el camp buit, sense feina en curs i sense reconeixement de veu al dispositiu, quedava apagat en lloc d'obrir un intent de veu que acabava en error.
+
 ## v1.131.0 - 2026-12-07 - Selector de model amb pistes, raonament i imatges
 
 - **El selector de model només mostra models de xat.** Els models d'imatge i d'embeddings sortien barrejats amb els de xat, i triar-ne un trencava la conversa. Ara cada model diu de quina mena és (`/api/models` porta `kinds`) i el selector, a la web i a Android, només llista els que poden xatejar, amb pistes curtes del que saben fer: «veu imatges», «raona» i quant context aguanten (`caps`).

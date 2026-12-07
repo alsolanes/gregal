@@ -629,7 +629,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                     onAttachDoc = { pickDocs.launch("*/*") },
                                     onCompare = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.parallel(consumeInput()) },
                                     onMode = { vm.setMode(it) },
-                                    onPerm = { showPerm = true },
                                 )
                             }
                             Spacer(Modifier.width(2.dp))
