@@ -5,6 +5,7 @@
 ### Android
 
 - **El xat de Codi que s'està fent ja surt a Xats.** Fins ara la llista només ensenyava les converses de Codi desades, i l'autosave només escriu en acabar el torn: mentre l'agent treballava, el xat no apareixia enlloc. Ara surt al capdamunt de Xats amb la tasca com a títol, la carpeta on treballa i «està treballant…», i en tocar-lo s'obre el xat viu (sense reprendre cap fitxer que encara no existeix). Mentre Xats és obert la llista es refresca cada cinc segons, així que en acabar el torn el xat passa a la llista de desats sense duplicar-se.
+- **Android: el compositor, més net.** La pastilla «Autonomia total» damunt del camp d'escriure repetia el cadenat i es menjava una línia; ara només queda el cadenat, que ja ensenya si el permís és obert o tancat. També s'ha tret el commutador «Planifica primer»: el model decideix quan cal planificar.
 
 ## v1.131.0 - 2026-12-07 - Selector de model amb pistes, raonament i imatges
 

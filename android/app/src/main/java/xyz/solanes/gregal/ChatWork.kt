@@ -49,7 +49,6 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
@@ -539,27 +538,6 @@ fun LiveAnswer(text: String, lang: String) {
 }
 
 // --- Composer: Pregunta/Planifica/Actua, modes avançats i permisos ---
-
-/**
- * «Planifica primer» (com els agents actuals i la web): un sol mode, i una
- * pastilla que, encesa, fa que proposi un pla i no toqui res fins que
- * l'aprovis. S'amaga a només lectura.
- */
-@Composable
-fun PlanFirstToggle(on: Boolean, enabled: Boolean, lang: String, onToggle: () -> Unit) {
-    Row(
-        Modifier.height(36.dp).clip(RoundedCornerShape(50))
-            .background(if (on) SeaSoft(0.14f) else Color.Transparent)
-            .clickable(enabled = enabled, role = Role.Switch, onClick = onToggle)
-            .semantics { contentDescription = tr(lang, "app.mode.planFirst") + " · " + tr(lang, "app.mode.planFirstHelp") }
-            .padding(horizontal = 11.dp).testTag("plan-first"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(Icons.Rounded.Checklist, null, tint = if (on) Sea else Muted, modifier = Modifier.size(16.dp))
-        Text(tr(lang, "app.mode.planFirst"), color = if (on) Sea else Tinta, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
 
 /** Xip damunt del composer per a un mode especial o uns permisos no habituals. */
 @Composable

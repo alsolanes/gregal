@@ -533,9 +533,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 // competien amb tots dos.
                 val modeChips: @Composable () -> Unit = {
                     val special = st.mode in setOf("goal", "debug")
-                    val full = st.access == "full" && uiModeOf(st.mode) == "act"
                     val readOnly = uiModeOf(st.mode) == "chat"
-                    if (special || full || st.autoReview || readOnly) {
+                    if (special || st.autoReview || readOnly) {
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -553,11 +552,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                     tr(lang, "app.perm.readonly"), Sea,
                                     { PermIcon(false, Sea) }, onClick = { showPerm = true },
                                     onClose = { vm.setMode("act") },
-                                )
-                            } else if (full) {
-                                ComposerChip(
-                                    tr(lang, "app.perm.full"), Sand,
-                                    { PermIcon(true, Sand) }, onClick = { showPerm = true }, onClose = null,
                                 )
                             } else if (st.autoReview) {
                                 ComposerChip(
@@ -634,8 +628,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             }
                             Spacer(Modifier.width(2.dp))
                             CappedFontScale(1.3f) {
-                                // Un sol mode, com els agents actuals: «Planifica primer» i el
-                                // cadenat dels permisos (que inclou «Només lectura»).
+                                // Un sol mode: el cadenat dels permisos (que inclou
+                                // «Només lectura»).
                                 val readOnly = uiModeOf(st.mode) == "chat"
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = { showPerm = true }, enabled = !sending, modifier = Modifier.size(44.dp).testTag("perm-button")) {
@@ -646,13 +640,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                             modifier = Modifier.size(19.dp),
                                         )
                                     }
-                                    if (!readOnly) PlanFirstToggle(
-                                        on = uiModeOf(st.mode) == "plan", enabled = !sending, lang = lang,
-                                        onToggle = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            vm.setMode(planFirstTarget(st.mode))
-                                        },
-                                    )
                                 }
                             }
                             Spacer(Modifier.weight(1f))
