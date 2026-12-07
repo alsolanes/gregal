@@ -85,6 +85,9 @@ func (c *Client) postCompatNeg(ctx context.Context, baseURL, apiKey string, req 
 			req = senseCamp(req, camp)
 		}
 	}
+	if demanaNoPensar(req) && c.campOff(base+"|"+req.Model, campPensarObligatori) {
+		req = senseNoPensar(req)
+	}
 	for intent := 0; intent < len(campsOpcionals)+len(ajustosModel)+3; intent++ {
 		resp, err := c.postRetry(ctx, baseURL, apiKey, req)
 		if err != nil || (resp.StatusCode != http.StatusBadRequest && resp.StatusCode != http.StatusUnprocessableEntity) {
@@ -105,6 +108,14 @@ func (c *Client) postCompatNeg(ctx context.Context, baseURL, apiKey string, req 
 		if nou, fix, ok := ajustaEsforc(string(raw), req); ok {
 			c.setEffortFix(clauEsforc(base, req), fix)
 			req = nou
+			continue
+		}
+		// El model no deixa apagar el raonament: es treuen tots els camps que
+		// ho demanen, i es recorda (si no, cada crida «sense pensar» —
+		// proposta, coordinador, torns— pagaria el 400 abans de cedir).
+		if demanaNoPensar(req) && exigeixPensar(string(raw)) {
+			req = senseNoPensar(req)
+			c.setCampOff(base+"|"+req.Model, campPensarObligatori)
 			continue
 		}
 		rebutjats := campsRebutjats(string(raw), req)
@@ -159,6 +170,58 @@ func campsRebutjats(body string, req chatRequest) []string {
 		return presents
 	}
 	return nil
+}
+
+// campPensarObligatori és la marca (per endpoint i model) dels models que
+// rebutgen qualsevol ordre de no raonar: no és cap camp concret, perquè
+// segons el servidor l'ordre viaja per enable_thinking, thinking,
+// chat_template_kwargs o reasoning_effort.
+const campPensarObligatori = "pensar_obligatori"
+
+// demanaNoPensar diu si la petició porta alguna ordre d'apagar el raonament.
+func demanaNoPensar(req chatRequest) bool {
+	return thinkingOff(req) || req.Thinking != nil
+}
+
+// exigeixPensar reconeix els 400 de «aquest model no es pot fer pensar menys»,
+// que no anomenen cap camp i per això campsRebutjats no els sap llegir.
+func exigeixPensar(body string) bool {
+	b := strings.ToLower(body)
+	for _, s := range []string{
+		"thinking cannot be disabled", "cannot disable thinking", "cannot be turned off",
+		"reasoning cannot be disabled", "cannot disable reasoning",
+		"thinking is required", "reasoning is required", "thinking is mandatory", "reasoning is mandatory",
+	} {
+		if strings.Contains(b, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// senseNoPensar treu de la petició totes les ordres de no raonar.
+// chat_template_kwargs només porta enable_thinking (thinkKwargs), però
+// s'esborra només aquesta clau per no dependre'n. reasoning_effort només
+// cau si és «none»: un «low» és una petició de raonar, no de no fer-ho.
+func senseNoPensar(req chatRequest) chatRequest {
+	req.EnableThinking = nil
+	req.Thinking = nil
+	if _, hi := req.ChatTemplateKwargs["enable_thinking"]; hi {
+		resta := map[string]any{}
+		for k, v := range req.ChatTemplateKwargs {
+			if k != "enable_thinking" {
+				resta[k] = v
+			}
+		}
+		req.ChatTemplateKwargs = nil
+		if len(resta) > 0 {
+			req.ChatTemplateKwargs = resta
+		}
+	}
+	if req.ReasoningEffort == "none" {
+		req.ReasoningEffort = ""
+	}
+	return req
 }
 
 func campsPresents(req chatRequest) []string {

@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"gregal/internal/config"
+	"gregal/internal/runs"
 )
 
 func readTurnLog(t *testing.T) []turnRecord {
@@ -88,5 +90,29 @@ func TestTurnLogRotates(t *testing.T) {
 	}
 	if _, err := os.Stat(turnLogPath() + ".1"); err != nil {
 		t.Fatal("old log not kept as turns.jsonl.1")
+	}
+}
+
+// Un torn aparcat esperant una decisió (o l'ordinador) es reprendrà: s'apunta
+// com a «waiting» i sense error, no com una fallada.
+func TestTurnLogParkedTurnIsWaitingNotError(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	role := config.Role{Provider: "zen", Model: "m"}
+	for _, err := range []error{errWindParked, fmt.Errorf("wrap: %w", errWindParked), runs.ErrWaitingUser, runs.ErrWaitingComputer} {
+		startTurnLog("wind", "espurna", role).finish(err, false, false, nil)
+	}
+	// Si a més l'usuari l'ha aturat, mana l'aturada.
+	startTurnLog("wind", "espurna", role).finish(errWindParked, true, false, nil)
+	recs := readTurnLog(t)
+	if len(recs) != 5 {
+		t.Fatalf("want 5 records, got %d", len(recs))
+	}
+	for _, r := range recs[:4] {
+		if r.Outcome != "waiting" || r.Error != "" {
+			t.Fatalf("parked turn must be waiting without error: %+v", r)
+		}
+	}
+	if recs[4].Outcome != "stopped" {
+		t.Fatalf("a stop wins over parked: %+v", recs[4])
 	}
 }

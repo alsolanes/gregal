@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -434,6 +435,12 @@ type crewJob struct {
 	// es veia una línia de pla per volta i l'estat de la colla sencera.
 	agents    []tempestaAgent
 	agentsVer int
+	// Progrés de la feina (winds_crew_progress.go): volta en curs i inici de la
+	// tirada, sota mu; l'últim senyal és atòmic perquè el toca el goroutine del
+	// stream del model moltes vegades per segon.
+	round  int
+	inici  time.Time
+	senyal atomic.Int64
 }
 
 // crewFlowAgents diu qui treballa en una volta: una fila per seient, amb els
@@ -464,6 +471,9 @@ func (j *crewJob) setAgents(agents []tempestaAgent) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.agents = append([]tempestaAgent(nil), agents...)
+	for i := range j.agents {
+		j.agents[i].NowCa, j.agents[i].NowEn, j.agents[i].Steps = "", "", 0 // cada volta compta de zero
+	}
 	j.agentsVer++
 }
 
@@ -477,6 +487,9 @@ func (j *crewJob) agentState(node, state string) {
 	for i := range j.agents {
 		if j.agents[i].Angle == node && j.agents[i].State != state {
 			j.agents[i].State = state
+			if state != "working" {
+				j.agents[i].NowCa, j.agents[i].NowEn = "", ""
+			}
 			j.agentsVer++
 		}
 	}
@@ -492,6 +505,7 @@ func (j *crewJob) settleAgents() {
 	for i := range j.agents {
 		if j.agents[i].State == "working" {
 			j.agents[i].State = "failed"
+			j.agents[i].NowCa, j.agents[i].NowEn = "", ""
 			j.agentsVer++
 		}
 	}
@@ -857,8 +871,13 @@ func (s *Server) handleCrewStart(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCrewStatus(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.URL.Query().Get("rotllana"))
 	if v, ok := crewJobs.Load(crewRegistryKey(s, id)); ok {
-		step := v.(*crewJob).get()
-		writeJSON(w, map[string]any{"running": step != "done" && step != "failed" && step != "cancelled", "step": step})
+		job := v.(*crewJob)
+		step := job.get()
+		out := map[string]any{"running": step != "done" && step != "failed" && step != "cancelled", "step": step}
+		if out["running"] == true {
+			job.addProgress(out, crewWriteSnapshot(s, id), time.Now())
+		}
+		writeJSON(w, out)
 		return
 	}
 	writeJSON(w, map[string]any{"running": false, "step": crewStepDesat(s, id)})
@@ -967,12 +986,16 @@ var crewWork = func(s *Server, ctx context.Context, rot Rotllana, task string, f
 		// Steer: missatges escrits mentre la colla treballa (bústia del torn
 		// "rotllana" que crewLoop ha obert amb beginWindTurn).
 		steer: func() []string { return windSteerDrain(turnKey{scope: s.sessDir(), kind: "rotllana", id: rot.ID}) },
+		// Progrés visible a l'estat de la colla (job.touch: un sol store atòmic).
+		senyal: job.touch,
 	}, func(kind string, value any) {
 		e, ok := value.(team.Event)
 		if !ok {
 			return
 		}
 		switch e.Type {
+		case "tool":
+			job.agentTool(e.Agent, e.Activity, e.Message)
 		case "working":
 			job.agentState(e.Agent, "working")
 		case "completed":
@@ -1080,6 +1103,7 @@ func (s *Server) runCrew(rot Rotllana, task string, ca bool, job *crewJob) {
 
 func (s *Server) runCrewContext(ctx context.Context, rot Rotllana, task string, ca bool, job *crewJob) {
 	inici := time.Now()
+	job.iniciaRun()
 	members := s.rotMembersOf(rot)
 	if len(members) == 0 {
 		crewJobFailed(job)

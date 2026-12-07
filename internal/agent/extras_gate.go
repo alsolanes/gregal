@@ -69,6 +69,7 @@ func ExtraAllowed(ctx context.Context, session, name string) bool {
 
 // GateSpecs treu de specs les eines MCP globals que el torn no pot fer servir.
 func GateSpecs(ctx context.Context, session string, specs []llm.ToolSpec) []llm.ToolSpec {
+	specs = delegateSpecsForTurn(ctx, specs)
 	allow := gateOf(ctx, session)
 	if allow == nil {
 		return specs

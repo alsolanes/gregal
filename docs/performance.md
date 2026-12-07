@@ -111,7 +111,7 @@ file is kept.
 | `model_ms`, `tools_ms` | Time inside the model calls of the turn's steps, and time running tools. For the agent, automatic review, bets, the final summary, compaction and hooks are in neither: they are what is left of `total_ms` |
 | `wait_ms` | Agent only: time stopped waiting for the person to answer an approval or a question |
 | `prompt_tokens`, `completion_tokens` | Agent only, when the provider reports usage |
-| `outcome` | `ok`, `partial`, `stopped` or `error` (with a short redacted `error`) |
+| `outcome` | `ok`, `partial`, `stopped`, `waiting` (parked at a safe point until the person decides; it resumes, so it is not a failure and has no `error`) or `error` (with a short redacted `error`) |
 
 The log records only times, counts and the model name. It never records
 conversation text or tool arguments. To compare days, take the median per day

@@ -149,6 +149,12 @@ func (p *progresTorn) delta(kind string, n int) {
 		p.mu.Unlock()
 		return
 	}
+	// Un senyal de vida (un comentari SSE mentre el servidor encara omple
+	// el prompt) no és cap tros de resposta: l'estat no canvia.
+	if kind == llm.ProgressAlive {
+		p.mu.Unlock()
+		return
+	}
 	canviEstat := false
 	switch kind {
 	case llm.ProgressFirst:

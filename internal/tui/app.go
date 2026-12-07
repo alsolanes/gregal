@@ -103,6 +103,9 @@ type agentStepMsg struct {
 	calls   []llm.ToolCall
 	err     error
 	fb      string // model fallback que ha respost ("" = primari)
+	// raonament és el reasoning_content del pas: torna al proveïdor amb les
+	// crides d'eina (els models que l'exigeixen rebutjaven l'historial).
+	raonament string
 	// promptTokens és el consum real declarat pel proveïdor (0 = no el
 	// declara): si hi és, val més que l'heurístic per al mesurador.
 	promptTokens int
@@ -1198,31 +1201,12 @@ func (m Model) sendVerify() (tea.Cmd, context.CancelFunc) {
 // nombre de checkpoints, una revisió curta del diff. El missatge s'afegeix a
 // l'historial perquè el mateix agent pugui corregir o replanificar.
 func (m Model) autonomousCheckpointCmd() (tea.Cmd, context.CancelFunc) {
-	a := m.cfg.AutonomousConfig()
 	hist := append([]llm.Message(nil), m.histAgent()...)
-	cwd := m.cwd
-	torn := m.torn
-	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	cwd, num, torn := m.cwd, m.checkpointNum()+1, m.torn
+	ctx, cancel := context.WithCancel(context.Background())
 	return func() tea.Msg {
 		defer cancel()
-		checks := agent.RunAutonomousChecks(ctx, cwd, a.Verify)
-		verdictText := ""
-		diff, nou := "", false
-		if a.ReviewEvery > 0 && (m.checkpointNum()+1)%a.ReviewEvery == 0 && torn != nil {
-			diff, nou = torn.CheckpointDiff(cwd)
-		}
-		if nou {
-			vctx, vcancel := context.WithTimeout(ctx, 60*time.Second)
-			v, _, err := agent.AutonomousReview(vctx, m.client, m.cfg, agent.AutonomousTranscript(hist), diff)
-			vcancel()
-			if err != nil {
-				verdictText = "error: " + err.Error()
-			} else if v.Approved {
-				verdictText = "APROVAT"
-			} else {
-				verdictText = "CAL REVISAR: " + v.Summary
-			}
-		}
+		checks, verdictText := agent.CheckpointAutonom(ctx, m.client, m.cfg, cwd, torn, hist, num)
 		return autonomousCheckpointMsg{checks: checks, verdict: verdictText}
 	}, cancel
 }
@@ -1238,23 +1222,36 @@ func (m Model) agentStepCmd(hist []llm.Message, s *streamer) (tea.Cmd, context.C
 	}
 	p := m.cfg.Providers[r.Provider]
 	c := m.client
-	var ctx context.Context
-	var cancel context.CancelFunc
-	if m.torn != nil {
-		ctx, cancel = m.torn.ModelContext(context.Background())
-	} else {
-		ctx, cancel = context.WithTimeout(context.Background(), m.cfg.ModelTimeout(m.mode))
-	}
-	ctx = ambAvisReintent(ctx, s)
 	// think del rol (sense això només el headless el respectava), pas a
 	// pas amb think: auto: m.pasMecanic el posa avanca amb el Pas.
-	ctx = llm.WithThink(ctx, agent.ThinkPerPas(r.Think, agent.Pas{Ordre: agent.OrdrePasModel, Mecanic: m.pasMecanic}))
+	pas := agent.Pas{Ordre: agent.OrdrePasModel, Mecanic: m.pasMecanic, Hist: hist}
+	specs := agent.SpecsForHist(m.mode, m.cfg.CompactFor(r), hist)
+	ctx, cancel := context.WithCancel(ambAvisReintent(context.Background(), s))
+	if m.torn == nil {
+		// Sense motor (un pas solt): la crida directa amb el sostre del mode.
+		cancel()
+		ctx, cancel = context.WithTimeout(ambAvisReintent(context.Background(), s), m.cfg.ModelTimeout(m.mode))
+		ctx = llm.WithThink(ctx, agent.ThinkPerPas(r.Think, pas))
+	}
+	cond := m.conductor(p, r)
 	return func() tea.Msg {
 		defer cancel()
-		var fb string
-		content, calls, _, err := c.ChatStreamWithToolsFO(ctx, m.cfg.PrimTarget(p, r), m.cfg.FallbackTarget(r), hist, r.Temperature, r.MaxTokens, agent.SpecsForHist(m.mode, m.cfg.CompactFor(r), hist),
-			s.add, s.addThink, func(model string) { fb = model })
-		err = agent.ModelError(ctx, err)
+		var fb, raonament, content string
+		var calls []llm.ToolCall
+		var err error
+		if cond.Torn != nil {
+			// Pel conductor: límit d'inactivitat, raonament capturat i
+			// espera si el proveïdor cau a mig torn.
+			cond.OnFallback = func(model string) { fb = model }
+			cond.OnEspera = func(espera time.Duration, cerr error) {
+				s.setNote(fmt.Sprintf("%s · %s", llm.RetryNote(1, 1, espera, cerr), espera))
+			}
+			content, raonament, calls, err = cond.PasModel(ctx, pas, specs, s.add, s.addThink)
+		} else {
+			content, calls, _, err = c.ChatStreamWithToolsFO(ctx, m.cfg.PrimTarget(p, r), m.cfg.FallbackTarget(r), hist, r.Temperature, r.MaxTokens, specs,
+				s.add, s.addThink, func(model string) { fb = model })
+			err = agent.ModelError(ctx, err)
+		}
 		s.finish()
 		prompt := 0
 		cached := 0
@@ -1262,7 +1259,7 @@ func (m Model) agentStepCmd(hist []llm.Message, s *streamer) (tea.Cmd, context.C
 			prompt = u.PromptTokens
 			cached = u.PromptTokensDetails.CachedTokens
 		}
-		return agentStepMsg{content: content, calls: calls, err: err, fb: fb, promptTokens: prompt, cachedTokens: cached}
+		return agentStepMsg{content: content, calls: calls, err: err, fb: fb, raonament: raonament, promptTokens: prompt, cachedTokens: cached}
 	}, cancel
 }
 
@@ -1295,14 +1292,13 @@ func (m Model) detectWindowsCmd() tea.Cmd {
 func (m Model) agentCompactCmd(budget int) (tea.Cmd, context.CancelFunc) {
 	r := m.rolAgent()
 	p := m.cfg.Providers[r.Provider]
-	c := m.client
 	sys := m.sysPrompt()
 	hist := append([]llm.Message(nil), m.histAgent()...)
-	prim, fb := m.cfg.PrimTarget(p, r), m.cfg.FallbackTarget(r)
-	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	cond := m.conductor(p, r)
+	ctx, cancel := context.WithCancel(context.Background())
 	return func() tea.Msg {
 		defer cancel()
-		return agentCompactMsg{room: agent.MakeRoom(ctx, c, prim, fb, sys, hist, budget)}
+		return agentCompactMsg{room: cond.FesLloc(ctx, agent.Pas{Budget: budget}, sys, hist)}
 	}, cancel
 }
 
@@ -2129,7 +2125,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.lines[m.streamLine] = m.md(msg.content)
 			}
 		}
-		m.pinta(m.torn.RepPas(msg.content, msg.calls, msg.err))
+		m.pinta(m.torn.RepPasRaonat(msg.content, msg.raonament, msg.calls, msg.err))
 		return m.avanca()
 
 	case windowsMsg:

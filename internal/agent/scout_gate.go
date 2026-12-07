@@ -32,6 +32,13 @@ func ScoutWantedIn(cfg *config.Config, mode, task, workspace string) bool {
 	if strings.EqualFold(strings.TrimSpace(cfg.Agent.Scout), "always") {
 		return true
 	}
+	// Amb un servidor d'un sol slot (llama-server, Ollama) el scout i el
+	// coordinador es disputen el motlle: mesurat, el primer pas esperava els
+	// 90 s del scout. Si la tasca ja diu el fitxer, el coordinador el llegeix
+	// igual.
+	if unSoloSlot(cfg, task) {
+		return false
+	}
 	// Una consulta («on es desa X?») o una tasca que ja diu el fitxer no
 	// necessita un explorador: el primer grep del coordinador hi arriba
 	// igual, i el scout costava 45-55 s (71-87% del torn) per endavant.
@@ -39,6 +46,11 @@ func ScoutWantedIn(cfg *config.Config, mode, task, workspace string) bool {
 		return false
 	}
 	return !projectePetit(workspace)
+}
+
+// unSoloSlot: els subagents van d'un en un i la tasca ja anomena un fitxer.
+func unSoloSlot(cfg *config.Config, task string) bool {
+	return ParallelSubagents(cfg) < 2 && TaskNamesFile(task)
 }
 
 // projectePetit diu si el workspace té menys de scoutMinFitxers fitxers
@@ -51,6 +63,7 @@ func projectePetit(workspace string) bool {
 	fitxers, _ := repomap.ListFiles(workspace)
 	return len(fitxers) < scoutMinFitxers
 }
+
 var scoutFitxer = regexp.MustCompile(`[\w./-]+\.(go|kt|kts|py|js|ts|tsx|jsx|json|ya?ml|md|sh|css|html|toml|xml|sql|java|rs|c|cpp|h)\b`)
 
 // Els verbs d'implementar hi són en català I en anglès (l'app i les tasques
@@ -84,6 +97,7 @@ func tascaJaDiuOnMirar(task string) bool {
 	}
 	return strings.Contains(t, "`") || scoutFitxer.MatchString(t)
 }
+
 // ScoutReason diu en una línia per què el scout ha corregut o no. Sense això
 // el journal no distingeix «no calia» de «s'ha saltat per error», i qualsevol
 // mesura de quant temps es perd amb l'explorador queda a cegues.
@@ -99,6 +113,9 @@ func ScoutReason(cfg *config.Config, mode, task, workspace string) string {
 	}
 	if strings.EqualFold(strings.TrimSpace(cfg.Agent.Scout), "always") {
 		return "always (configurat a la força)"
+	}
+	if unSoloSlot(cfg, task) {
+		return "servidor d'un sol slot i la tasca ja diu el fitxer"
 	}
 	if tascaJaDiuOnMirar(task) {
 		return "la tasca ja diu on mirar (fitxer o codi)"

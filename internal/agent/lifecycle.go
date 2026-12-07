@@ -362,6 +362,15 @@ func hookScopeDe(ctx context.Context) (string, string) {
 // Després de l'eina hi passen els hooks post_tool: el que diguin
 // s'enganxa al resultat perquè el model ho llegeixi.
 func ExecCtx(ctx context.Context, session, dir, name, argsJSON string) (out string, images []string, err error) {
+	// Un pànic dins una eina es torna com a error d'eina. Les lectures d'un
+	// mateix pas corren en goroutines (RunCalls): sense això, un pànic allà
+	// tombava el procés sencer, amb totes les sessions, perquè el recover del
+	// servidor és en una altra goroutine.
+	defer func() {
+		if p := recover(); p != nil {
+			out, images, err = "", nil, fmt.Errorf("the %s tool failed unexpectedly: %v", name, p)
+		}
+	}()
 	out, images, err = execCtxEina(ctx, session, dir, name, argsJSON)
 	// Notes per camí (pathnotes.go): si l'eina ha tocat un fitxer, el
 	// resultat porta el que ja sabem d'aquell fitxer. Context tardà i sense

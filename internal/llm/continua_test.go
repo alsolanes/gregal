@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -332,14 +333,16 @@ func TestTallCridaLentaNoDoblaElLimit(t *testing.T) {
 }
 
 // Una crida que es torna a tallar després de la consigna de partir-la no es
-// reintenta una tercera vegada: es lliura la nota i el torn acaba.
+// reintenta una tercera vegada: es lliura la nota i puja com a error
+// (CallTruncatedError), perquè el bucle no la prengui per la resposta final.
 func TestTallCridaTallada2CopsNoEsReintentaMes(t *testing.T) {
 	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
 		sse(w, deltaCall("bad", "write", `{"path":"a.go","content":"package a\nfunc`), fi("length"))
 	})
 	out, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes-ho"}}, 0, 1000, specsProva, nil, nil)
-	if err != nil {
-		t.Fatal(err)
+	var ct *CallTruncatedError
+	if !errors.As(err, &ct) {
+		t.Fatalf("volia CallTruncatedError, err=%v", err)
 	}
 	if len(calls) != 0 || !strings.Contains(out, "no s'ha executat") {
 		t.Fatalf("out=%q calls=%+v", out, calls)

@@ -3,7 +3,7 @@
  'use strict';
  const $=id=>document.getElementById(id), ca=()=>document.documentElement.lang==='ca', t=(a,b)=>{const v=ca()?a:b;return window.gregalCollective?window.gregalCollective.apply(v):v;};
  const state={asks:[],winds:[],squads:[],chats:[],tasks:[],projects:[],workspace:'',view:'home',squad:'daily',active:null,history:[],working:false,draft:'',snapshot:null,events:[],library:[],filter:'all',meta:null};
- let mounted=false, threadsOpen=false, page, nav, content, messages, asksBox=null, composer, input, status, loadVersion=0, soloTimer=0, pendingTimer=0, pendingTick=0, revealTimer=0, flyFrom=null;
+ let mounted=false, threadsOpen=false, page, nav, content, messages, asksBox=null, crewBox=null, composer, input, status, loadVersion=0, soloTimer=0, pendingTimer=0, pendingTick=0, revealTimer=0, flyFrom=null;
  // Torns en marxa d'aquest client, un per fil: fil → {thread,key,pending,turn}. El servidor en porta un per vent
  // (converses a soles, «wind:<id>») o per conversa en grup («rotllana:<id>»), i un torn nou amb la mateixa clau
  // atura el vell (winds_cancel.go). Abans n'hi havia un de sol (state.busy): mentre un vent responia, cap altre
@@ -592,7 +592,7 @@
  const workSteps=list=>{const out=[];for(const x of list||[]){const label=stepLabel(x.tool,x.winds),last=out[out.length-1];if(last&&last.label===label&&last.done&&x.done)last.n++;else out.push({label,done:!!x.done,n:1,winds:x.winds});}return out;};
  const nearChatEnd=box=>box.scrollHeight-box.clientHeight-box.scrollTop<64;
  // Un agent de la Tempesta: nom, model, estat i, a sota, què fa (desc_ca/desc_en; les veus d'una rotllana no en porten).
- function tempestaAgentRow(a){const r=el('div','vw-tempesta-agent vw-tempesta-'+a.state);r.append(el('span','vw-tempesta-dot'),el('strong','',a.ca?t(a.ca,a.en):a.label),el('small','',String(a.model||'').replace(/^.*\//,'')),el('span','vw-tempesta-state',a.state==='working'?t('treballant','working'):a.state==='done'?'✓':a.state==='waiting'?t('espera','waiting'):t('no ha pogut','failed')));const desc=a.desc_ca?t(a.desc_ca,a.desc_en):'';if(desc){r.title=desc;r.append(el('span','vw-tempesta-desc',desc));}return r;}
+ function tempestaAgentRow(a){const r=el('div','vw-tempesta-agent vw-tempesta-'+a.state);r.append(el('span','vw-tempesta-dot'),el('strong','',a.ca?t(a.ca,a.en):a.label),el('small','',String(a.model||'').replace(/^.*\//,'')),el('span','vw-tempesta-state',a.state==='working'?t('treballant','working'):a.state==='done'?'✓':a.state==='waiting'?t('espera','waiting'):t('no ha pogut','failed')));const lang=ca()?'ca':'en',desc=root.gregalCrewProgress?root.gregalCrewProgress.agentLine(a,lang):a.desc_ca?t(a.desc_ca,a.desc_en):'';if(desc){r.title=desc;r.append(el('span','vw-tempesta-desc',desc));}return r;}
  root.gregalWindChat.tempestaAgentRow=tempestaAgentRow;
  // 144: la resposta en directe és un sol node que creix al seu lloc. Abans es refeia sencer a cada tanda de
  // tokens (la cara i els punts tornaven a començar i l'alçada saltava). El que només hi és mentre treballa
@@ -1284,8 +1284,16 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
  // La icona de l'ofici a la pastilla, una per a cada kit de winds.js (`kits`), amb el mateix traç que navIcon.
  function kitIcon(kit){const d=root.gregalWinds.kitIcon(kit);return d?strokeIcon(d,'vw-tag-ic'):null;}
  async function openChat(chat){if(state.preparing)return;const ticket=state.chatEpoch=(state.chatEpoch||0)+1;const data=await call('/api/winds/rotllana?rotlla='+encodeURIComponent(chat.id));if(ticket!==state.chatEpoch)return;state.replyTo=null;state.active=chat;state.history=data.history||[];state.squad=state.winds.find(w=>chat.members.includes(w.id))?.squad||state.squad;state.view='chat';state.draft='';render();followCrew(chat);if(data.inflight)watchResumed({inflight:true});}
+ // Progrés de la colla en curs (crew-progress.js), sobre l'estat. Si la tempesta en directe ja pinta els membres d'aquest
+ // fil, només hi afegim les línies de resum; no hi ha mai dues llistes. S'esborra quan la colla para.
+ function paintCrewProgress(chat,st){
+  const live=(turns.get(chat.id)?.pending?.tempesta?.length||0)>0,lines=root.gregalCrewProgress?.caption(st,ca()?'ca':'en')||[],agents=live||!Array.isArray(st.agents)?[]:st.agents;
+  if(!st.running||(!lines.length&&!agents.length)){crewBox?.remove();crewBox=null;return;}
+  if(!crewBox?.isConnected){crewBox=el('div','vw-tempesta vw-crew-progress');crewBox.setAttribute('aria-live','off');status.before(crewBox);}
+  crewBox.replaceChildren(...lines.map(l=>el('div','vw-tempesta-head',l)),...agents.map(tempestaAgentRow));
+ }
  // Una colla convocada treballa al servidor: el fil s'actualitza sol mentre parlen i fan la feina.
- function followCrew(chat){root.gregalCrew?.follow(chat.id,async st=>{if(state.view!=='chat'||state.active?.id!==chat.id)return false;const steps={discussing:t('El grup prepara el pla…','The group is planning…'),waiting:t('El grup espera torn…','The group is waiting…'),working:t('El grup hi treballa…','The group is working…')};status.textContent=st.running?steps[st.step]||'':st.step==='interrupted'?t('La feina es va aturar: el servidor es va reiniciar. Torna-la a demanar si cal.','The work stopped: the server restarted. Ask for it again if needed.'):'';const data=await call('/api/winds/rotllana?rotlla='+encodeURIComponent(chat.id));if(state.active?.id!==chat.id)return false;if((data.history||[]).length!==state.history.length){state.history=data.history||[];paintHistory();}});}
+ function followCrew(chat){root.gregalCrew?.follow(chat.id,async st=>{if(state.view!=='chat'||state.active?.id!==chat.id)return false;const steps={discussing:t('El grup prepara el pla…','The group is planning…'),waiting:t('El grup espera torn…','The group is waiting…'),working:t('El grup hi treballa…','The group is working…')};paintCrewProgress(chat,st);status.textContent=st.running?steps[st.step]||'':st.step==='interrupted'?t('La feina es va aturar: el servidor es va reiniciar. Torna-la a demanar si cal.','The work stopped: the server restarted. Ask for it again if needed.'):'';const data=await call('/api/winds/rotllana?rotlla='+encodeURIComponent(chat.id));if(state.active?.id!==chat.id)return false;if((data.history||[]).length!==state.history.length){state.history=data.history||[];paintHistory();}});}
  // «La Marinada en sap més de compres»: el pas el fas tu, no hi ha cap canvi de veu per sorpresa. «Pregunta-li»
  // la convida al mateix fil (/api/winds/invite): respon a sota, amb el context, sense canviar de conversa.
  function suggestRow(s){const w=state.winds.find(w=>w.id===s.wind);const row=el('div','vw-suggest');if(!w)return row;const copy=el('span','');copy.append(el('strong','',w.name),document.createTextNode(' '+t('en sap més de ','knows more about ')+(roleName(w)||t('això','this')).toLowerCase()+'.'));

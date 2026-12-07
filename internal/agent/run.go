@@ -357,7 +357,6 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 	ctx = llm.WithUsage(ctx, meter)
 	tRun := time.Now()
 	tm := &res.Timings
-	autoCfg := cfg.AutonomousConfig()
 	pol := PolicyFromConfig(cfg, dir)
 	pol = restrictPolicy(pol, o.Tools)
 	var hist []llm.Message
@@ -543,6 +542,15 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 		}
 	}
 
+	cond := &Conductor{Client: client, Cfg: cfg, Torn: torn, Dir: dir,
+		Rol:        func() (config.Provider, config.Role) { return pp, r },
+		OnFallback: func(model string) { res.FallbackModel = model },
+		OnEspera: func(espera time.Duration, err error) {
+			tm.RetryWait += espera.Milliseconds()
+			if onStep != nil {
+				onStep(0, []string{fmt.Sprintf("reintent: proveïdor caigut, hi torno d'aquí a %s (%s)", espera, retallaText(err.Error(), 80))})
+			}
+		}}
 	tm.Setup = ms(tRun)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -575,21 +583,11 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 		}
 		switch p.Ordre {
 		case OrdrePasModel:
-			stepCtx, cancel := torn.ModelContext(ctx)
-			pctx := llm.WithThink(stepCtx, ThinkPerPas(r.Think, p))
-			raonament := &llm.ReasoningCapture{}
-			pctx = llm.WithReasoningCapture(pctx, raonament)
-			content, calls, _, err := perfilCrida(pctx, p.Passos, p.Hist, func() (string, []llm.ToolCall, error) {
-				// Streaming sense callbacks: el text no es pinta, però cada
-				// delta arriba a ModelContext i el límit d'inactivitat mesura
-				// silenci de debò. Sense streaming, el pas només donava senyal
-				// en acabar i el límit era un sostre de durada.
-				c, cs, _, e := client.ChatStreamWithToolsFO(pctx, cfg.PrimTarget(pp, r), cfg.FallbackTarget(r), p.Hist,
-					r.Temperature, r.MaxTokens, specs, nil, nil, func(model string) { res.FallbackModel = model })
+			var raonament string
+			content, calls, _, err := perfilCrida(ctx, p.Passos, p.Hist, func() (c string, cs []llm.ToolCall, e error) {
+				c, raonament, cs, e = cond.PasModel(ctx, p, specs, nil, nil)
 				return c, cs, e
 			})
-			err = ModelError(stepCtx, err)
-			cancel()
 			d := ms(t0)
 			tm.Model += d
 			tm.ModelCalls++
@@ -607,12 +605,11 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				}
 				onStep(p.Passos, noms)
 			}
-			avisa(p.Passos, torn.RepPasRaonat(content, raonament.Text(), calls, err))
+			avisa(p.Passos, torn.RepPasRaonat(content, raonament, calls, err))
 
 		case OrdreCompacta:
-			room := MakeRoom(ctx, client, cfg.PrimTarget(pp, r), cfg.FallbackTarget(r), sys, torn.Hist, p.Budget)
+			room, _ := cond.Compacta(ctx, p, sys)
 			tm.Compact += ms(t0)
-			torn.RepCompactacio(room)
 			if room.Changed() {
 				res.Compactions++
 			}
@@ -678,51 +675,19 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 			torn.RepPregunta(NoUIQuestionReply)
 
 		case OrdreAmplia:
-			actx, cancel := context.WithTimeout(llm.WithThink(ctx, ThinkPerPas(r.Think, p)), TimeoutDecisio)
-			resp, _, aerr := client.ChatFO(actx, cfg.PrimTarget(pp, r), cfg.FallbackTarget(r), p.Hist,
-				r.Temperature, r.MaxTokens, func(model string) { res.FallbackModel = model })
-			cancel()
+			cond.Amplia(ctx, p)
 			tm.Extend += ms(t0)
-			torn.RepAmpliacio(resp, aerr)
 			if onStep != nil {
 				onStep(p.Passos, []string{"ampliacio"})
 			}
 
 		case OrdreSintesi:
-			fctx, cancel := context.WithTimeout(llm.WithThink(ctx, ThinkPerPas(r.Think, p)), TimeoutDecisio)
-			final, _, ferr := client.ChatFO(fctx, cfg.PrimTarget(pp, r), cfg.FallbackTarget(r), p.Hist,
-				r.Temperature, r.MaxTokens, func(model string) { res.FallbackModel = model })
-			cancel()
+			cond.Sintesi(ctx, p, nil)
 			tm.Synth += ms(t0)
-			torn.RepSintesi(final, ferr)
 
 		case OrdreCheckpoint:
-			var checks []AutonomousCheck
-			if len(autoCfg.Verify) > 0 {
-				checkCtx, cancel := context.WithTimeout(ctx, verifyTimeout)
-				checks = RunAutonomousChecks(checkCtx, dir, autoCfg.Verify)
-				cancel()
-			}
-			veredicte := ""
-			diff, nou := "", false
-			if autoCfg.ReviewEvery > 0 && (torn.CheckpointNum()+1)%autoCfg.ReviewEvery == 0 {
-				diff, nou = torn.CheckpointDiff(dir)
-			}
-			if nou {
-				reviewCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
-				v, _, rerr := AutonomousReview(reviewCtx, client, cfg, AutonomousTranscript(torn.Hist), diff)
-				cancel()
-				switch {
-				case rerr != nil:
-					veredicte = "error: " + rerr.Error()
-				case v.Approved:
-					veredicte = "APROVAT"
-				default:
-					veredicte = "CAL REVISAR: " + v.Summary
-				}
-			}
+			_, veredicte, _ := cond.Checkpoint(ctx)
 			tm.Checkpoint += ms(t0)
-			torn.RepCheckpoint(RenderCheckpoint(checks, veredicte), veredicte)
 			if onStep != nil {
 				tag := fmt.Sprintf("autonom: checkpoint %d", torn.CheckpointNum())
 				if veredicte != "" {

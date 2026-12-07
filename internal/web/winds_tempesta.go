@@ -104,10 +104,15 @@ type tempestaAgent struct {
 	Model  string `json:"model"`
 	State  string `json:"state"` // working | done | failed
 	Chars  int    `json:"chars,omitempty"`
-	Error  string `json:"error,omitempty"`
-	p      config.Provider
-	role   config.Role
-	text   string
+	// Què fa ara mateix i quantes crides d'eina porta en aquesta volta: només
+	// text fix i noms de fitxer, mai ordres ni continguts (crewNowText).
+	NowCa string `json:"now_ca,omitempty"`
+	NowEn string `json:"now_en,omitempty"`
+	Steps int    `json:"steps,omitempty"`
+	Error string `json:"error,omitempty"`
+	p     config.Provider
+	role  config.Role
+	text  string
 }
 
 // tempestaModels: models diferents dels rols que hi ha configurats, el del vent

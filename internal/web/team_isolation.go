@@ -180,7 +180,38 @@ func fileDigest(path string) (string, bool, error) {
 	return hex.EncodeToString(h[:]), true, nil
 }
 
+// crewCopyBudget és el màxim de bytes que una còpia privada pot ocupar. Les
+// còpies viuen a /tmp (sovint en RAM) i hi ha un projecte amb entorns de 30 GB
+// que van omplir la quota abans de començar la feina. És una variable perquè
+// les proves puguin reduir-lo.
+var crewCopyBudget int64 = 2 << 30
+
+// crewSkipDirs són carpetes regenerables i pesades que la còpia no porta. No
+// es poden confondre amb «esborrades»: Integrate només toca els fitxers
+// assignats al membre, i un d'absent de la còpia es deixa com estava al
+// projecte (mai s'hi esborra res).
+var crewSkipDirs = map[string]bool{".git": true, ".gregal": true, ".hermes": true, ".codex": true,
+	"node_modules": true, "__pycache__": true, ".cache": true}
+
+// skipCrewDir diu si una carpeta no s'ha de copiar: les de la llista i
+// qualsevol entorn virtual de Python (pyvenv.cfg), sigui quin sigui el nom.
+func skipCrewDir(path, base string) bool {
+	if crewSkipDirs[base] {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(path, "pyvenv.cfg"))
+	return err == nil
+}
+
+func crewBudgetError() error {
+	if crewCopyBudget%(1<<30) == 0 {
+		return fmt.Errorf("project too large to copy for the crew (over %d GiB)", crewCopyBudget>>30)
+	}
+	return fmt.Errorf("project too large to copy for the crew (over %d MiB)", crewCopyBudget>>20)
+}
+
 func copyProject(src, dst string) error {
+	var copied int64
 	return filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -199,7 +230,7 @@ func copyProject(src, dst string) error {
 			}
 			return nil
 		}
-		if d.IsDir() && (base == ".git" || base == ".gregal" || base == ".hermes" || base == ".codex") {
+		if d.IsDir() && skipCrewDir(path, base) {
 			return filepath.SkipDir
 		}
 		to := filepath.Join(dst, rel)
@@ -224,6 +255,9 @@ func copyProject(src, dst string) error {
 		}
 		if !info.Mode().IsRegular() {
 			return nil
+		}
+		if copied += info.Size(); copied > crewCopyBudget {
+			return crewBudgetError()
 		}
 		if e = os.MkdirAll(filepath.Dir(to), 0o755); e != nil {
 			return e

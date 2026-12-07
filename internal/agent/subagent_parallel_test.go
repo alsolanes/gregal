@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gregal/internal/config"
+	"gregal/internal/llm"
 )
 
 func TestScoutFocuses(t *testing.T) {
@@ -193,5 +194,113 @@ func TestDelegateQueuesChildrenOverTheCap(t *testing.T) {
 		if s == DelegateQueued && i > firstDone {
 			t.Fatalf("a child appeared only after another finished: %v", st)
 		}
+	}
+}
+
+// Un servidor propi és d'un sol slot encara que el domini sigui públic:
+// pel tipus del proveïdor, pel registre de llm o pels slots que ha dit /props.
+func TestParallelSubagentsSelfHosted(t *testing.T) {
+	const base = "https://llm.example.com/v1"
+	cfgOf := func(p config.Provider) *config.Config {
+		return &config.Config{
+			Providers: map[string]config.Provider{"p": p},
+			Roles:     map[string]config.Role{"code": {Provider: "p", Model: "m"}},
+		}
+	}
+	t.Run("tipus llamacpp en un domini públic", func(t *testing.T) {
+		if got := ParallelSubagents(cfgOf(config.Provider{Type: "llamacpp", BaseURL: base})); got != 1 {
+			t.Fatalf("got %d, want 1", got)
+		}
+	})
+	t.Run("registrat com a llama.cpp sense tipus a la config", func(t *testing.T) {
+		llm.RegisterProviderType(base, "llamacpp")
+		t.Cleanup(func() { llm.RegisterProviderType(base, "") })
+		if got := ParallelSubagents(cfgOf(config.Provider{BaseURL: base})); got != 1 {
+			t.Fatalf("got %d, want 1", got)
+		}
+	})
+	t.Run("slots coneguts", func(t *testing.T) {
+		cfg := cfgOf(config.Provider{Type: "llamacpp", BaseURL: base})
+		for _, c := range []struct{ slots, want int }{{0, 1}, {1, 1}, {2, 2}, {4, 4}, {16, MaxDelegateTasks}} {
+			llm.SetKnownSlots(base, c.slots)
+			if got := ParallelSubagents(cfg); got != c.want {
+				t.Errorf("slots=%d: got %d, want %d", c.slots, got, c.want)
+			}
+		}
+		llm.SetKnownSlots(base, 0)
+	})
+	t.Run("el rol petit propi fa baixar el nombre", func(t *testing.T) {
+		llm.SetKnownSlots("http://127.0.0.1:1", 2)
+		t.Cleanup(func() { llm.SetKnownSlots("http://127.0.0.1:1", 0) })
+		cfg := &config.Config{
+			Providers: map[string]config.Provider{
+				"cloud": {BaseURL: "https://api.exemple.com/v1"},
+				"small": {Type: "llamacpp", BaseURL: "http://127.0.0.1:1"},
+			},
+			Roles: map[string]config.Role{
+				"code":  {Provider: "cloud", Model: "m"},
+				"small": {Provider: "small", Model: "s"},
+			},
+		}
+		if _, _, _, ok := SmallRole(cfg); !ok {
+			t.Skip("aquest config no defineix rol petit")
+		}
+		if got := ParallelSubagents(cfg); got != 2 {
+			t.Fatalf("got %d, want 2", got)
+		}
+	})
+	t.Run("parallel_subagents explícit guanya", func(t *testing.T) {
+		cfg := cfgOf(config.Provider{Type: "llamacpp", BaseURL: base})
+		cfg.Agent.ParallelSubagents = 3
+		if got := ParallelSubagents(cfg); got != 3 {
+			t.Fatalf("got %d, want 3", got)
+		}
+	})
+	t.Run("núvol", func(t *testing.T) {
+		if got := ParallelSubagents(cfgOf(config.Provider{BaseURL: "https://api.exemple.com/v1"})); got != MaxDelegateTasks {
+			t.Fatalf("got %d, want %d", got, MaxDelegateTasks)
+		}
+	})
+}
+
+// Amb un sol slot, una tasca que ja diu el fitxer no vol scout; al núvol sí.
+func TestScoutWantedInUnSoloSlot(t *testing.T) {
+	task := "Fix the off-by-one in parser.go so the tests pass again"
+	propi := &config.Config{
+		Providers: map[string]config.Provider{"p": {Type: "llamacpp", BaseURL: "https://llm.example.com/v1"}},
+		Roles:     map[string]config.Role{"code": {Provider: "p", Model: "m"}},
+	}
+	if ScoutWantedIn(propi, ModeCode, task, "") {
+		t.Fatal("servidor d'un sol slot i fitxer anomenat: no hi ha d'haver scout")
+	}
+	if got := ScoutReason(propi, ModeCode, task, ""); !strings.Contains(got, "sol slot") {
+		t.Fatalf("ScoutReason = %q", got)
+	}
+	propi.Agent.Scout = "always"
+	if !ScoutWantedIn(propi, ModeCode, task, "") {
+		t.Fatal("scout: always ho força")
+	}
+	nuvol := &config.Config{
+		Providers: map[string]config.Provider{"p": {BaseURL: "https://api.exemple.com/v1"}},
+		Roles:     map[string]config.Role{"code": {Provider: "p", Model: "m"}},
+	}
+	if !ScoutWantedIn(nuvol, ModeCode, task, "") {
+		t.Fatal("al núvol el comportament no canvia")
+	}
+}
+
+// El text de l'eina delegate no promet paral·lelisme quan van d'un en un.
+func TestDelegateToolSpecWording(t *testing.T) {
+	if d := delegateToolSpecFor(1).Description; !strings.Contains(d, "ONE AT A TIME") || strings.Contains(d, "AT THE SAME TIME") {
+		t.Fatalf("un a un: %q", d)
+	}
+	if d := delegateToolSpecFor(4).Description; !strings.Contains(d, "AT THE SAME TIME") {
+		t.Fatalf("paral·lel: %q", d)
+	}
+	sem := make(chan struct{}, 1)
+	ctx := context.WithValue(context.Background(), delegateRunnerContextKey{}, delegateRunnerContext{semaphore: sem})
+	got := GateSpecs(ctx, "", []llm.ToolSpec{delegateToolSpecFor(4)})
+	if !strings.Contains(got[0].Description, "ONE AT A TIME") {
+		t.Fatal("el semàfor del torn ha de decidir el text")
 	}
 }

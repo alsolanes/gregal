@@ -323,6 +323,39 @@ type streamEvent struct {
 	Usage Usage `json:"usage"`
 	// llama-server posa timings a l'últim event.
 	Timings *llamaTimings `json:"timings"`
+	// Error: alguns proveïdors informen d'un error a mig stream amb HTTP 200,
+	// com a objecte ({"message":...}) o com a text.
+	Error json.RawMessage `json:"error"`
+}
+
+// streamErr torna l'error d'un event d'stream que porta "error", o nil si no
+// n'hi ha. Sense això l'error es perdia i el stream sortia buit o interromput.
+func streamErr(baseURL string, ev *streamEvent) error {
+	raw := bytes.TrimSpace(ev.Error)
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	msg := string(raw)
+	var obj struct {
+		Message string `json:"message"`
+	}
+	var s string
+	if json.Unmarshal(raw, &obj) == nil && obj.Message != "" {
+		msg = obj.Message
+	} else if json.Unmarshal(raw, &s) == nil && s != "" {
+		msg = s
+	}
+	return fmt.Errorf("provider %s: stream error: %s", baseURL, truncate(msg, 500))
+}
+
+// ssePayload torna el contingut d'una línia "data:" (amb o sense l'espai
+// després dels dos punts, tots dos són SSE vàlid).
+func ssePayload(t string) (string, bool) {
+	rest, ok := strings.CutPrefix(t, "data:")
+	if !ok {
+		return "", false
+	}
+	return strings.TrimSpace(rest), true
 }
 
 // Client és un client HTTP minimalista OpenAI-compatible (/chat/completions).
@@ -425,7 +458,10 @@ func New() *Client {
 	// 1200 s i no 600: una sola generació llarga (un write de 32k tokens a
 	// ~35-40 t/s) pot durar 10-13 min. Amb 600 el client avortava el pas
 	// just quan el write gegant anava ple i el reintent començava de zero.
-	return &Client{hc: &http.Client{Timeout: 1200 * time.Second}, cache: map[string]promptCacheConfig{}}
+	// 60 min i no 1200 s: el que acota un pas és el context del pas (fins a
+	// 30 min, 60 en autònom); això és només un sostre d'últim recurs per a qui
+	// crida sense deadline, i no pot quedar per sota del límit de l'agent.
+	return &Client{hc: &http.Client{Timeout: 60 * time.Minute}, cache: map[string]promptCacheConfig{}}
 }
 
 // SetPromptCache activa els camps opcionals de prompt caching per a un
@@ -867,15 +903,25 @@ func (c *Client) chatStreamInner(ctx context.Context, baseURL, apiKey, model str
 	repetit := false
 	for {
 		line, rerr := br.ReadString('\n')
-		if t := strings.TrimSpace(line); strings.HasPrefix(t, "data: ") {
-			payload := strings.TrimPrefix(t, "data: ")
+		t := strings.TrimSpace(line)
+		payload, isData := ssePayload(t)
+		if isData {
 			prog.tros()
+		}
+		if t != "" {
+			// Cada línia (comentaris SSE inclosos) prova que el servidor és viu.
+			prog.viu()
+		}
+		if isData {
 			if payload == "[DONE]" {
 				sawDone = true
 				break
 			}
 			var ev streamEvent
 			if jerr := json.Unmarshal([]byte(payload), &ev); jerr == nil {
+				if err := streamErr(baseURL, &ev); err != nil {
+					return "", err
+				}
 				rec.timings(ev.Timings)
 				rec.see(ev.Usage)
 				for _, ch := range ev.Choices {
@@ -1013,7 +1059,8 @@ func (c *Client) chatStreamWithToolsOnce(ctx context.Context, baseURL, apiKey, m
 	shown := false // l'intent en curs ja ha ensenyat text
 	var reasoned strings.Builder
 	err := retryFit(ctx, maxTokens, func(budget int) error {
-		return retryInterruptedStream(ctx, buffer || restart != nil, func() error {
+		// Sense callbacks (agent headless) no s'ha ensenyat res a ningú: reintentar és igual de segur.
+		return retryInterruptedStream(ctx, buffer || restart != nil || (onToken == nil && onReason == nil), func() error {
 			var err error
 			if buffer {
 				reasoned.Reset()
@@ -1134,15 +1181,24 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 	repetit := false
 	for {
 		line, rerr := br.ReadString('\n')
-		if t := strings.TrimSpace(line); strings.HasPrefix(t, "data: ") {
-			payload := strings.TrimPrefix(t, "data: ")
+		t := strings.TrimSpace(line)
+		payload, isData := ssePayload(t)
+		if isData {
 			prog.tros()
+		}
+		if t != "" {
+			prog.viu()
+		}
+		if isData {
 			if payload == "[DONE]" {
 				sawDone = true
 				break
 			}
 			var ev streamEvent
 			if jerr := json.Unmarshal([]byte(payload), &ev); jerr == nil {
+				if err := streamErr(baseURL, &ev); err != nil {
+					return "", nil, err
+				}
 				rec.timings(ev.Timings)
 				rec.see(ev.Usage)
 				for _, ch := range ev.Choices {

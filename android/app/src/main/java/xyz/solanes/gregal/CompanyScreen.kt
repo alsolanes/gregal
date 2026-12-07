@@ -1639,6 +1639,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         Column(Modifier.fillMaxSize()) {
         val crewSteps by vm.crewStep.collectAsState()
         val crewStep = crewSteps[rot.id]
+        val crewProgress = vm.crewProgress.collectAsState().value[rot.id]
         val scope = rememberCoroutineScope()
         Box(Modifier.weight(1f)) {
         LazyColumn(
@@ -1720,7 +1721,9 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             }
             // Un sol lloc per «què està fent» la colla: els punts al final del
             // fil, amb el pas o l'acció al costat. La capçalera només diu qui hi és.
-            if (busy.contains(rot.id) && msgs.lastOrNull()?.streaming != true) {
+            // També quan la colla treballa sense flux obert (app reoberta, xarxa
+            // tallada): el sondeig diu que hi és i abans aquí no es pintava res.
+            if ((busy.contains(rot.id) || crewStep != null || crewProgress != null) && msgs.lastOrNull()?.streaming != true) {
                 val liveRot = live[rot.id]
                 item {
                     // El rellotge del silenci només pot córrer dins del composable.
@@ -1735,7 +1738,16 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
                         if (what != null) Text("  " + what, fontSize = GregalSize.caption, color = rotAccent)
                     }
                     // El grup treballa alhora: què fa cada vent (winds_stream.go).
-                    liveRot?.tempesta?.let { TempestaPanel(lang, it) }
+                    // Capçalera de progrés (volta, temps, silenci, fitxers) si el servidor ho ha dit per sondeig.
+                    crewProgress?.let { p ->
+                        crewProgressCaption(lang, p.round, p.maxRounds, p.elapsedS, p.idleS, p.files).forEach { line ->
+                            Text(line, fontSize = GregalSize.caption, color = Muted, textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("crew-progress"))
+                        }
+                    }
+                    // Un sol tauler de membres: el del flux en directe si hi és; sense flux (colla començada
+                    // en un altre lloc, xarxa tallada, app reoberta) el dels agents sondejats.
+                    (liveRot?.tempesta?.takeIf { it.isNotEmpty() } ?: crewProgress?.agents)?.let { TempestaPanel(lang, it) }
                 }
             }
             chatReserve(follow)

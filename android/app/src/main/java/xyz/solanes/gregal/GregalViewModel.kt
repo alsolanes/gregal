@@ -720,6 +720,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         crewPolling.values.toList().forEach { it.cancel() }
         crewPolling.clear()
         _crewStep.value = emptyMap()
+        _crewProgress.value = emptyMap()
         windHistoryRequests.clear()
         selectedWindThreads.clear()
         rotllanaHistoryRequests.clear()
@@ -4421,6 +4422,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (!isCompanionOrigin(source, epoch)) return@launch
                 crewPolling.remove(id)?.cancel()
                 _crewStep.value = _crewStep.value - id
+                _crewProgress.value = _crewProgress.value - id
                 _rotllanes.value = _rotllanes.value.filterNot { it.id == id }
                 ventsRecency.clear(source, "rot", id)
                 _rotllanaChat.value = _rotllanaChat.value - id
@@ -5691,6 +5693,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Pas de les colles convocades que treballen ara (id de rotllana -> pas). */
     private val _crewStep = MutableStateFlow<Map<String, String>>(emptyMap())
     val crewStep: StateFlow<Map<String, String>> = _crewStep
+    /** Progrés (volta, temps, silenci, agents, fitxers) de les colles que treballen, per sondeig; s'esborra amb el pas. */
+    private val _crewProgress = MutableStateFlow<Map<String, CrewProgress>>(emptyMap())
+    val crewProgress: StateFlow<Map<String, CrewProgress>> = _crewProgress
 
     fun openCrew(task: String = "") { _crew.value = CrewUi(task) }
     fun closeCrew() { _crew.value = null }
@@ -5782,19 +5787,22 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                     if (!isCompanionOrigin(source, epoch)) return@launch
                     if (status != null) {
-                        val step = status.second
+                        val step = status.step
                         // Mentre la colla treballa el pas no s'esborra: si el
                         // servidor en diu un sense text propi (o encara no en
                         // diu cap) es queda l'últim conegut. Esborrar-lo feia
                         // caure la capçalera a «hi pensa» i tornar al pas, un
                         // flaix cada pols.
                         _crewStep.value = when {
-                            !status.first -> _crewStep.value - id
+                            !status.running -> _crewStep.value - id
                             step in setOf("discussing", "waiting", "working") -> _crewStep.value + (id to step)
                             else -> _crewStep.value
                         }
+                        _crewProgress.value = if (status.running)
+                            _crewProgress.value + (id to CrewProgress(status.round, status.maxRounds, status.elapsedS, status.idleS, status.agents, status.files))
+                        else _crewProgress.value - id
                         loadRotllanaChat(id)
-                        if (!status.first) return@launch
+                        if (!status.running) return@launch
                     }
                     delay(4000)
                 }

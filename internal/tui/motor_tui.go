@@ -98,6 +98,15 @@ func (m Model) limitAgent() int {
 	return m.torn.Limit()
 }
 
+// conductor són les crides de model del torn (agent/conductor.go), les
+// mateixes del headless, la web i Telegram. El TUI en fa servir les formes
+// que no toquen el Torn: corren fora del bucle d'esdeveniments, i el motor
+// s'alimenta a Update quan torna el missatge.
+func (m Model) conductor(p config.Provider, r config.Role) *agent.Conductor {
+	return &agent.Conductor{Client: m.client, Cfg: m.cfg, Torn: m.torn, Dir: m.cwd,
+		Rol: func() (config.Provider, config.Role) { return p, r }}
+}
+
 // nouTorn construeix el motor per a una tasca.
 func (m *Model) nouTorn(task string) *agent.Torn {
 	hist := append(append([]llm.Message{}, m.convo...), llm.Message{Role: "user", Content: task})

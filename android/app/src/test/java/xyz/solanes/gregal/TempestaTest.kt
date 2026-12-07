@@ -1,5 +1,6 @@
 package xyz.solanes.gregal
 
+import kotlinx.serialization.decodeFromString
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,47 @@ class TempestaTest {
         assertEquals("done", a.state)
         assertEquals("", a.desc("ca"))
         assertEquals("", a.desc("en"))
+    }
+
+    @Test fun llegeixQueFaAraIElsPassosISenseElsFuncionaIgual() {
+        val data = """{"agents":[{"index":0,"angle":"build-1","label":"Pixel","state":"working","now_ca":"escriu styles.css","now_en":"writing styles.css","steps":7},
+            {"index":1,"angle":"build-2","ca":"Nova","en":"Nova","state":"working"}]}"""
+        val (a, b) = TempestaAgent.listOf(data)
+        assertEquals("escriu styles.css", a.now("ca"))
+        assertEquals("writing styles.css", a.now("en"))
+        assertEquals(7, a.steps)
+        assertEquals("", b.now("ca"))
+        assertEquals(0, b.steps)
+    }
+
+    @Test fun elsPartsDEstatAbsentsPrenenValorsPerDefecte() {
+        // Servidor vell: només running i step.
+        val old = GregalJson.decodeFromString<CrewStatusDto>("""{"running":true,"step":"working"}""").toStatus()
+        assertEquals(CrewStatus(true, "working"), old)
+        val full = GregalJson.decodeFromString<CrewStatusDto>("""{"running":true,"step":"working","round":2,"max_rounds":6,"elapsed_s":312,"idle_s":14,
+            "agents":[{"index":0,"angle":"build-1","ca":"Pixel","en":"Pixel","state":"working","now_ca":"escriu styles.css","steps":7}],
+            "files":["cites/index.html","cites/styles.css"]}""").toStatus()
+        assertEquals(2, full.round); assertEquals(6, full.maxRounds); assertEquals(312, full.elapsedS); assertEquals(14, full.idleS)
+        assertEquals("escriu styles.css", full.agents.single().now("ca"))
+        assertEquals(7, full.agents.single().steps)
+        assertEquals(listOf("cites/index.html", "cites/styles.css"), full.files)
+        // running continua sent estricte.
+        assertThrows(IllegalArgumentException::class.java) { GregalJson.decodeFromString<CrewStatusDto>("""{"step":"working"}""").toStatus() }
+        assertThrows(IllegalArgumentException::class.java) { GregalJson.decodeFromString<CrewStatusDto>("""{"running":"true"}""").toStatus() }
+    }
+
+    @Test fun laCapcaleraDeProgresDeLaColla() {
+        assertEquals(listOf("Volta 2"), crewProgressCaption("ca", 2, 0, 0, 0, emptyList()))
+        assertEquals(listOf("Volta 2 de 6 · 5 min"), crewProgressCaption("ca", 2, 6, 312, 14, emptyList()))
+        assertEquals(listOf("Round 2 of 6 · 5 min"), crewProgressCaption("en", 2, 6, 312, 119, emptyList()))
+        assertEquals(listOf("Volta 2 de 6 · 5 min · sense senyal fa 3 min"), crewProgressCaption("ca", 2, 6, 312, 180, emptyList()))
+        assertEquals(listOf("Round 2 of 6 · 5 min · no signal for 2 min"), crewProgressCaption("en", 2, 6, 312, 120, emptyList()))
+        assertEquals(emptyList<String>(), crewProgressCaption("ca", 0, 0, 0, 0, emptyList()))
+        assertEquals(listOf("1 fitxer: a.html"), crewProgressCaption("ca", 0, 0, 0, 0, listOf("x/a.html")))
+        assertEquals(listOf("Volta 1", "2 fitxers: index.html, styles.css"),
+            crewProgressCaption("ca", 1, 0, 0, 0, listOf("cites/index.html", "cites/styles.css")))
+        assertEquals(listOf("5 files: c.js, d.js, e.js"),
+            crewProgressCaption("en", 0, 0, 0, 0, listOf("a/a.js", "b.js", "c.js", "d/d.js", "e\\e.js")))
     }
 
     @Test fun elsModelsDAFonsEsLlegeixenIEsDesen() {

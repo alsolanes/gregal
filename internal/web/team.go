@@ -155,6 +155,10 @@ type teamFlowRun struct {
 	// colla treballa (winds_steer.go): cada seient la buida a cada volta
 	// i els missatges entren com a interjecció de l'usuari.
 	steer func() []string
+	// senyal, si no és nil, es crida a cada senyal de progrés (els mateixos que
+	// reinicien el vigilant d'estancament): la colla hi pinta el «fa Ns que no
+	// diu res». Ha de ser barata: els deltes del model hi arriben sovint.
+	senyal func()
 }
 
 // runTeamFlow runs a pipeline and emits its events, ending with done,
@@ -165,12 +169,20 @@ func (s *Server) runTeamFlow(ctx context.Context, run teamFlowRun, emit func(str
 	started := run.started
 	// The team run owns this session's room: publish it as shared activity
 	// so the single 2D room renders pipeline runs next to agent sessions.
-	// El run viu mentre arribin senyals de progrés: cada node que arrenca i
-	// cada esdeveniment del pipeline reinicien el comptador. Sense això, un
+	// El run viu mentre arribin senyals de progrés: cada node que arrenca,
+	// cada esdeveniment del pipeline, cada event d'eina i cada delta del
+	// stream del model (text, raonament, arguments d'una crida llarga,
+	// keep-alives) reinicien el comptador. Sense això, un
 	// model penjat cremava el pressupost sencer i una feina llarga i
 	// productiva queia pel rellotge.
-	ctx, toca, atura := vigilaEstanc(ctx, teamIdleTimeout)
+	ctx, toca, atura := vigilaEstancModel(ctx, teamIdleTimeout)
 	defer atura()
+	if run.senyal != nil {
+		// Mateixos punts que el vigilant, sense un segon rellotge pel mig.
+		base := toca
+		toca = func() { base(); run.senyal() }
+		ctx = llm.WithStreamProgress(ctx, func(string, int) { run.senyal() })
+	}
 	generation := s.beginWorkshop(run.task, role.Model, 0)
 	flow := run.flow
 	if flow == nil {
@@ -378,12 +390,24 @@ var teamRunTimeout = 45 * time.Minute
 
 // teamIdleTimeout és el temps màxim sense cap senyal de progrés abans de donar
 // el run per encallat: si el model no diu res en aquest temps, està penjat i no
-// val la pena esperar més.
+// val la pena esperar més. Compten com a senyal l'arrencada d'un node, els
+// events del pipeline i d'eina, i qualsevol delta o keep-alive del stream del
+// model (vegeu vigilaEstancModel): un model lent però viu, que triga minuts a
+// donar el primer token o escriu un fitxer gran en una sola crida, no és un
+// model penjat. Les crides sense streaming no donen cap senyal fins que acaben.
 var teamIdleTimeout = 8 * time.Minute
 
 // errTeamEstancat marca un run cancel·lat per falta de progrés. No és un stop
 // de l'usuari i no s'ha de reportar com a cancel·lació.
 var errTeamEstancat = errors.New("el run s'ha encallat sense cap senyal de progrés")
+
+// vigilaEstancModel és vigilaEstanc alimentat també pel stream del model: cada
+// delta crida el toc (és una escriptura atòmica, prou barata per al goroutine
+// que llegeix el stream). S'encadena amb altres observadors del context.
+func vigilaEstancModel(ctx context.Context, limit time.Duration) (context.Context, func(), func()) {
+	cctx, toc, atura := vigilaEstanc(ctx, limit)
+	return llm.WithStreamProgress(cctx, func(string, int) { toc() }), toc, atura
+}
 
 // vigilaEstanc embolcalla ctx amb un gos guardià: si passen `limit` sense que
 // ningú cridi el toc, cancel·la el context amb errTeamEstancat. Retorna el

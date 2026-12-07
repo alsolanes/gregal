@@ -61,6 +61,10 @@ const (
 // inspect, que només deixa les ordres de lectura.
 var goalVerifierTools = []string{"read", "grep", "glob", "symbols", "lsp", "bash"}
 
+// GoalRetryWait és l'espera abans de repetir una ronda que ha fallat.
+// Variable perquè els tests l'escurcin.
+var GoalRetryWait = 30 * time.Second
+
 // GoalRound és el que va passar en una ronda.
 type GoalRound struct {
 	N        int                `json:"n"`
@@ -174,6 +178,7 @@ func RunGoalLoop(ctx context.Context, client *llm.Client, cfg *config.Config, o 
 	var cost costSum
 	task := goal.Task(o.Goal)
 	lastDigest := ""
+	fallada := false // l'última ronda ha acabat amb error
 	finish := func(stop string) GoalResult {
 		res.Stop, res.Met = stop, stop == GoalMet
 		res.CostUSD = cost.ptr()
@@ -227,10 +232,24 @@ func RunGoalLoop(ctx context.Context, client *llm.Client, cfg *config.Config, o 
 			if rctx.Err() != nil {
 				return finish(stopFromCtx(ctx, rctx))
 			}
+			// Una ronda que peta (el proveïdor ha caigut i el torn no ha pogut
+			// ni resumir) no llença l'objectiu: la feina és al disc i la ronda
+			// següent la reprèn amb la mateixa consigna. Dues de seguides, sí.
+			if !fallada {
+				fallada = true
+				progress(fmt.Sprintf("goal round %d failed (%v): retrying", n, err))
+				select {
+				case <-rctx.Done():
+					return finish(stopFromCtx(ctx, rctx))
+				case <-time.After(GoalRetryWait):
+				}
+				continue
+			}
 			out := finish(GoalStopError)
 			out.Summary = fmt.Sprintf("round %d failed: %v\n\n%s", n, err, out.Summary)
 			return out
 		}
+		fallada = false
 		if rctx.Err() != nil { // el temps s'ha acabat durant la ronda: sense verificar, es para
 			res.Rounds = append(res.Rounds, round)
 			return finish(stopFromCtx(ctx, rctx))

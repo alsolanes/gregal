@@ -4,12 +4,13 @@ package agent
 // lloc sense quedar invisible i com es parteix la investigació d'inici de
 // torn en àrees independents (un scout per àrea, tots alhora).
 //
-// Els límits: MaxDelegateTasks per torn (o agent.parallel_subagents),
-// MaxDelegateLiveTotal per procés, i 1 quan els subagents van a un
-// servidor local: Ollama, llama.cpp o LM Studio tenen sovint un sol slot, i
-// quatre fills alhora només hi farien cua (i cremarien el temps d'espera
-// de cadascun).
-
+// Una sola regla per saber-ho: agent.parallel_subagents si hi és; si no,
+// MaxDelegateTasks al núvol, i en un servidor propi (Ollama, llama.cpp, LM
+// Studio, o qualsevol base de xarxa local) tants com slots hi ha CONEGUTS
+// (/props de llama-server, llm.KnownSlots) o 1 si no se sap. Un servidor
+// propi té sovint un sol slot: quatre fills alhora només hi farien cua,
+// trepitjarien la caché del prompt i cremarien el temps d'espera de
+// cadascun. El tope global és MaxDelegateLiveTotal per procés.
 import (
 	"context"
 	"regexp"
@@ -35,17 +36,53 @@ func ParallelSubagents(cfg *config.Config) int {
 		}
 		return cfg.Agent.ParallelSubagents
 	}
-	if subagentsLocal(cfg) {
-		return 1
+	n := MaxDelegateTasks
+	for _, p := range subagentProviders(cfg) {
+		if selfHostedProvider(p) {
+			n = min(n, slotsOfSelfHosted(p.BaseURL))
+		}
 	}
-	return MaxDelegateTasks
+	return n
 }
 
-// subagentsLocal diu si els subagents (el rol delegate, o code, i el rol
-// petit que fa servir el scout) van a un servidor local.
+// subagentsLocal diu si algun dels subagents va a un servidor propi: els
+// límits de temps i el rebuig d'una tasca sola (delegate_limits.go) en
+// depenen.
 func subagentsLocal(cfg *config.Config) bool {
+	for _, p := range subagentProviders(cfg) {
+		if selfHostedProvider(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// slotsOfSelfHosted: els slots que es poden fer servir alhora en un
+// servidor propi. Sense /props conegut (o amb un sol slot) és 1: pitjor
+// anar d'un en un que fer cua amb el coordinador.
+func slotsOfSelfHosted(base string) int {
+	if k := llm.KnownSlots(base); k > 1 {
+		return min(k, MaxDelegateTasks)
+	}
+	return 1
+}
+
+// selfHostedProvider diu si el proveïdor és un servidor propi: de tipus
+// ollama/llamacpp, registrat com a tal (pot ser darrere d'un domini públic)
+// o amb una base de xarxa local.
+func selfHostedProvider(p config.Provider) bool {
+	switch strings.ToLower(strings.TrimSpace(p.Type)) {
+	case "ollama", "llamacpp":
+		return true
+	}
+	return llm.IsLocalBase(p.BaseURL) || llm.SelfHosted(p.BaseURL)
+}
+
+// subagentProviders són els proveïdors on van els subagents: el del rol
+// delegate (o code) i el del rol petit que fa servir el scout.
+func subagentProviders(cfg *config.Config) []config.Provider {
 	if cfg == nil {
-		return false
+		return nil
 	}
 	names := []string{"code"}
 	if _, ok := cfg.Roles["delegate"]; ok {
@@ -54,24 +91,13 @@ func subagentsLocal(cfg *config.Config) bool {
 	if name, _, _, ok := SmallRole(cfg); ok {
 		names = append(names, name)
 	}
+	var out []config.Provider
 	for _, name := range names {
-		r, ok := cfg.Roles[name]
-		if !ok {
-			continue
-		}
-		p, ok := cfg.Providers[r.Provider]
-		if !ok {
-			continue
-		}
-		switch strings.ToLower(strings.TrimSpace(p.Type)) {
-		case "ollama", "llamacpp":
-			return true
-		}
-		if llm.IsLocalBase(p.BaseURL) {
-			return true
+		if p, ok := cfg.Providers[cfg.Roles[name].Provider]; ok {
+			out = append(out, p)
 		}
 	}
-	return false
+	return out
 }
 
 // acquireSlot pren un lloc de sem (nil = sense sostre). Si li toca esperar,

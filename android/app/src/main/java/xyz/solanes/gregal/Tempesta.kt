@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONArray
 import org.json.JSONObject
 
 /*
@@ -37,24 +38,53 @@ import org.json.JSONObject
  */
 
 data class TempestaAgent(val index: Int, val angle: String, val ca: String, val en: String, val model: String, val state: String,
-                         val descCa: String = "", val descEn: String = "") {
+                         val descCa: String = "", val descEn: String = "",
+                         /** Què fa ara mateix (només una colla que treballa) i quants passos porta; buit/0 si el servidor no ho envia. */
+                         val nowCa: String = "", val nowEn: String = "", val steps: Int = 0) {
     fun label(lang: String) = (if (lang == "en") en else ca).ifBlank { angle }
     /** Què fa l'agent; buit en una rotllana o amb un servidor que no l'envia. */
     fun desc(lang: String) = if (lang == "en") descEn else descCa
+    fun now(lang: String) = if (lang == "en") nowEn else nowCa
 
     companion object {
-        /** L'esdeveniment «tempesta»: {agents:[{index, angle, ca, en, desc_ca?, desc_en?, model, state}]}. */
+        /** L'esdeveniment «tempesta»: {agents:[{index, angle, ca, en, desc_ca?, desc_en?, now_ca?, now_en?, steps?, model, state}]}. */
         fun listOf(data: String): List<TempestaAgent> = try {
-            val arr = JSONObject(data).optJSONArray("agents")
+            fromJson(JSONObject(data).optJSONArray("agents"))
+        } catch (_: Exception) { emptyList() }
+
+        /** Els agents d'una llista JSON; també els de /api/winds/crew/status (mateix format que l'esdeveniment). */
+        fun fromJson(arr: JSONArray?): List<TempestaAgent> =
             if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { i ->
                 arr.optJSONObject(i)?.let {
                     TempestaAgent(it.optInt("index", i), it.optString("angle"), it.optString("ca").ifBlank { it.optString("label") },
                         it.optString("en").ifBlank { it.optString("label") }, it.optString("model").substringAfterLast('/'), it.optString("state", "working"),
-                        it.optString("desc_ca"), it.optString("desc_en"))
+                        it.optString("desc_ca"), it.optString("desc_en"), it.optString("now_ca"), it.optString("now_en"), it.optInt("steps", 0))
                 }
             }
-        } catch (_: Exception) { emptyList() }
     }
+}
+
+/** Progrés d'una colla que el servidor ha dit per sondeig (crewStatus), sense el pas ni el running. */
+data class CrewProgress(val round: Int = 0, val maxRounds: Int = 0, val elapsedS: Int = 0, val idleS: Int = 0,
+                        val agents: List<TempestaAgent> = emptyList(), val files: List<String> = emptyList())
+
+/** Passada de silenci a partir de la qual ho diem: un model lent no ha de semblar mort, ni un de mort viu. */
+internal const val CREW_IDLE_NOTE_S = 120
+
+/**
+ * Les línies de la capçalera de progrés d'una colla: «Volta 2 de 6 · 5 min [· sense senyal fa 3 min]» i,
+ * si hi ha fitxers, «3 fitxers: a.html, b.css, c.js». Cada part que no es sap es salta; sense res, llista buida.
+ */
+internal fun crewProgressCaption(lang: String, round: Int, maxRounds: Int, elapsedS: Int, idleS: Int, files: List<String>): List<String> {
+    val head = buildList {
+        if (round > 0) add(if (maxRounds > 0) tr(lang, "app.crew.prog.roundOf", round, maxRounds) else tr(lang, "app.crew.prog.round", round))
+        if (elapsedS > 0) add(if (elapsedS < 60) tr(lang, "app.crew.prog.lessMin") else tr(lang, "app.crew.prog.min", elapsedS / 60))
+        if (idleS >= CREW_IDLE_NOTE_S) add(tr(lang, "app.crew.prog.idle", idleS / 60))
+    }.joinToString(" · ")
+    val names = files.map { it.substringAfterLast('/').substringAfterLast('\\') }.filter { it.isNotBlank() }
+    val filesLine = if (names.isEmpty()) "" else
+        tr(lang, if (names.size == 1) "app.crew.prog.file1" else "app.crew.prog.files", names.size, names.takeLast(3).joinToString(", "))
+    return listOf(head, filesLine).filter { it.isNotEmpty() }
 }
 
 /** Els models d'«A fons» (/api/winds/tempesta/models): "provider/model" per agent i síntesi, "" = automàtic. */
@@ -134,7 +164,10 @@ internal fun TempestaPanel(lang: String, agents: List<TempestaAgent>) {
                     else -> if (lang == "en") "working" else "treballant"
                 }, color = if (a.state == "done") Green else Muted, fontSize = GregalSize.caption)
             }
-            a.desc(lang).takeIf { it.isNotBlank() }?.let {
+            // Treballant, «què fa ara» val més que la descripció fixa; amb els passos al costat, discret.
+            val line = (if (a.state == "working") a.now(lang).takeIf { it.isNotBlank() } else null) ?: a.desc(lang)
+            val shown = if (a.steps > 0) listOf(line, tr(lang, "app.work.steps", a.steps)).filter { it.isNotBlank() }.joinToString(" · ") else line
+            shown.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp,
                     modifier = Modifier.padding(start = 16.dp).offset(y = (-4).dp).testTag("tempesta-desc"))
             }

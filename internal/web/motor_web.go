@@ -45,14 +45,18 @@ func maxTokensPerTorn(mode string, role config.Role, window int) int {
 // disputen el motlle i es trepitgen el prefix cache, i el coordinador, sense
 // el brief a la primera volta, explora el doble. Amb un proveïdor que pot
 // servir crides concurrents (núvol) sí que estalvia el temps del brief.
-func (s *Server) scoutEnParallel(mode string) bool {
+//
+// cfg és la config DEL TORN (amb el rol code triat), no la global: si
+// l'usuari tria un model propi i el rol code del config és al núvol, el que
+// compta és on corren els fills d'aquest torn.
+func (s *Server) scoutEnParallel(cfg *config.Config, mode string) bool {
 	if mode == agent.ModeInspect {
 		return false
 	}
-	if !s.cfg.ScoutParallelOn() {
+	if !cfg.ScoutParallelOn() {
 		return false
 	}
-	return agent.ParallelSubagents(s.cfg) > 1
+	return agent.ParallelSubagents(cfg) > 1
 }
 
 // conduirTorn fa córrer el torn d'agent de la web sobre el motor compartit
@@ -163,22 +167,13 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	// lectura investiga abans del primer pas i el seu resum entra a la
 	// tasca. Si falla, el torn continua igual.
 	respondreAl := 0
-	scout := agent.ScoutWantedIn(s.cfg, mode, task, workspace)
-	// Amb un servidor propi (llama-server, Ollama) l'explorador en paral·lel
-	// fa cua amb el coordinador a la mateixa màquina: mesurat amb Qwen3.8 a
-	// halogen, el primer pas del coordinador esperava els 90 s del scout. Si
-	// la tasca ja diu el fitxer, el coordinador el llegeix igual.
-	if scout && mode != agent.ModeInspect && !strings.EqualFold(strings.TrimSpace(s.cfg.Agent.Scout), "always") &&
-		llm.SelfHosted(p.BaseURL) && agent.TaskNamesFile(task) {
-		scout = false
-		log.Printf("scout: saltat (servidor propi i la tasca ja diu el fitxer)")
-	}
+	scout := agent.ScoutWantedIn(&delegateCfg, mode, task, workspace)
 	if scout {
-		if !s.scoutEnParallel(mode) {
+		if !s.scoutEnParallel(&delegateCfg, mode) {
 			// Mode inspect (el resum ÉS la resposta), scout_parallel: off, o
 			// proveïdor d'una sola ranura: el torn l'espera, com sempre.
 			var ambResum bool
-			convo, ambResum = s.runScout(runCtx, generation, mode, task, workspace, convo, maxSteps, uso, role.Provider, emit)
+			convo, ambResum = s.runScout(runCtx, &delegateCfg, generation, mode, task, workspace, convo, maxSteps, uso, role.Provider, emit)
 			if ambResum && mode == agent.ModeInspect {
 				respondreAl = agent.ExploreRespondreAl
 			}
@@ -189,10 +184,10 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			scoutCtx, tallaScout := context.WithCancel(runCtx)
 			defer tallaScout() // en acabar el torn, el scout es talla
 			log.Printf("scout: engegat en paral·lel amb el coordinador")
-			go s.scoutAlDarrere(scoutCtx, &delegateEmitMu, generation, mode, task, workspace, maxSteps, uso, role.Provider, emit)
+			go s.scoutAlDarrere(scoutCtx, &delegateCfg, &delegateEmitMu, generation, mode, task, workspace, maxSteps, uso, role.Provider, emit)
 		}
 	} else {
-		log.Printf("scout: saltat (%s)", agent.ScoutReason(s.cfg, mode, task, workspace))
+		log.Printf("scout: saltat (%s)", agent.ScoutReason(&delegateCfg, mode, task, workspace))
 	}
 	torn := agent.NouTorn(agent.OpcionsTorn{
 		Cfg: s.cfg, Pol: pol, Mode: mode, Tasca: task, MaxSteps: maxSteps, Usage: uso,
@@ -328,6 +323,16 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	// Senyal de vida del torn (event `progress`): fase, estat i comptadors
 	// de la crida al model en curs.
 	progres := nouProgresTorn(emit)
+	// Les crides al model, la compactació i el checkpoint són les de tots
+	// els conductors (agent/conductor.go); aquí hi ha el que és de la web.
+	cond := &agent.Conductor{Client: s.client, Cfg: s.cfg, Torn: torn, Dir: workspace,
+		Rol:        func() (config.Provider, config.Role) { return p, role },
+		OnFallback: onFallback,
+		OnEspera: func(espera time.Duration, err error) {
+			msg := s.tr("Proveïdor caigut: hi torno d'aquí a ", "Provider down: retrying in ") + espera.String()
+			emit("status", map[string]string{"message": msg})
+			progres.esperaModel()
+		}}
 
 	avisatEsgotat := false
 	// La traça viva és la que llegeix /btw mentre el torn corre.
@@ -366,12 +371,9 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		}
 		s.updateWorkshop(generation, state, pas.Passos, pas.Limit, tool, "")
 		s.noteUsage(generation, uso, role.Provider)
-		prim, fb := s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role)
 		switch pas.Ordre {
 		case agent.OrdrePasModel:
-			ctx, cancel := torn.ModelContext(runCtx)
-			ctx = llm.WithThink(ctx, agent.ThinkPerPas(role.Think, pas))
-			ctx = llm.WithRetryHook(ctx, func(attempt, total int, wait time.Duration, err error) {
+			ctx := llm.WithRetryHook(runCtx, func(attempt, total int, wait time.Duration, err error) {
 				s.updateWorkshop(generation, "thinking", pas.Passos, pas.Limit, "", llm.RetryNote(attempt, total, wait, err))
 				emit("status", map[string]string{"message": llm.RetryNote(attempt, total, wait, err)})
 				progres.esperaModel()
@@ -385,29 +387,22 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			// Velocitat de la crida (pp/tg) per a l'indicador de la UI.
 			velocitat := newSpeedProbe(uso)
 			ctx = llm.WithStreamProgress(ctx, velocitat.delta)
-			// El reasoning_content de les crides d'eina torna al proveïdor
-			// dins del torn (llm/reasoning.go).
-			raonament := &llm.ReasoningCapture{}
-			ctx = llm.WithReasoningCapture(ctx, raonament)
 			// Un missatge amb «interromp» talla aquesta crida (i només
 			// aquesta): el pas es refà amb el missatge ja a l'historial.
 			ctx, tallaPas := context.WithCancel(ctx)
 			fiCrida := s.steerModelCall(tallaPas)
-			content, calls, _, err := s.client.ChatStreamWithToolsFO(ctx, prim, fb, pas.Hist, role.Temperature, role.MaxTokens, agent.GateSpecs(ctx, s.id, agent.SpecsForHist(mode, s.cfg.CompactFor(role), pas.Hist)),
-				func(tok string) { emit("token", map[string]string{"text": tok}) }, nil, onFallback)
+			content, raonament, calls, err := cond.PasModel(ctx, pas, agent.GateSpecs(ctx, s.id, agent.SpecsForHist(mode, s.cfg.CompactFor(role), pas.Hist)),
+				func(tok string) { emit("token", map[string]string{"text": tok}) }, nil)
 			interromput := fiCrida()
 			tallaPas()
 			if interromput && runCtx.Err() == nil {
-				cancel()
 				progres.fiModel()
 				emit("steer_restart", map[string]string{})
 				continue
 			}
-			err = agent.ModelError(ctx, err)
-			cancel()
 			progres.fiModel()
 			if ev := velocitat.result(time.Now(), llm.EstimateTokens(pas.Hist)); ev != nil && err == nil {
-				ev["model"] = prim.Model
+				ev["model"] = s.cfg.PrimTarget(p, role).Model
 				emit("speed", ev)
 				if p, ok := ev["prompt"].(int); ok && p > 0 {
 					s.lastPrompt.Store(int64(p))
@@ -418,17 +413,15 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			if err == nil && len(calls) > 0 && strings.TrimSpace(content) != "" {
 				emit("thinking", map[string]string{"text": content})
 			}
-			pinta(torn.RepPasRaonat(content, raonament.Text(), calls, err))
+			pinta(torn.RepPasRaonat(content, raonament, calls, err))
 
 		case agent.OrdreCompacta:
 			progres.faseNova(faseCompacta, nil)
-			ctx, cancel := context.WithTimeout(runCtx, 600*time.Second)
-			room := agent.MakeRoom(ctx, s.client, prim, fb, sys, torn.Hist, pas.Budget)
-			cancel()
+			room, evs := cond.Compacta(runCtx, pas, sys)
 			if room.Changed() {
 				emit("compact", map[string]int{"abans": room.Before, "despres": room.After})
 			}
-			pinta(torn.RepCompactacio(room))
+			pinta(evs)
 
 		case agent.OrdreExecuta:
 			noms := make([]string, 0, len(pas.Calls))
@@ -521,11 +514,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		case agent.OrdreAmplia:
 			// Decidir si val la pena continuar és una revisió del progrés.
 			progres.faseNova(faseRevisio, nil)
-			ctx, cancel := context.WithTimeout(runCtx, agent.TimeoutDecisio)
-			ctx = llm.WithThink(ctx, agent.ThinkPerPas(role.Think, pas))
-			resp, _, err := s.client.ChatFO(ctx, prim, fb, pas.Hist, role.Temperature, role.MaxTokens, onFallback)
-			cancel()
-			evs := torn.RepAmpliacio(resp, err)
+			evs := cond.Amplia(runCtx, pas)
 			// FINAL amb el resum ja escrit: el resum és la resposta (no hi
 			// haurà OrdreSintesi). L'avís va abans, com a la síntesi.
 			if torn.Acabat() && torn.Esgotat() && !avisatEsgotat {
@@ -542,12 +531,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				emit("steps_exhausted", map[string]any{"max": maxSteps})
 			}
 			progres.faseNova(faseRevisio, nil)
-			ctx, cancel := context.WithTimeout(runCtx, agent.TimeoutDecisio)
-			ctx = llm.WithThink(ctx, agent.ThinkPerPas(role.Think, pas))
-			final, _, _, err := s.client.ChatStreamWithToolsFO(ctx, prim, fb, pas.Hist, role.Temperature, role.MaxTokens, nil,
-				func(tok string) { emit("token", map[string]string{"text": tok}) }, nil, onFallback)
-			cancel()
-			pinta(torn.RepSintesi(final, err))
+			pinta(cond.Sintesi(runCtx, pas, func(tok string) { emit("token", map[string]string{"text": tok}) }))
 
 		case agent.OrdreCheckpoint:
 			progres.faseNova(faseRevisio, nil)
@@ -602,34 +586,8 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 // del mode autònom (com el bucle antic i el headless) i torna la nota per
 // al model i el veredicte.
 func (s *Server) checkpointAutonom(runCtx context.Context, torn *agent.Torn, emit func(string, any), workspace string) (string, string) {
-	autoCfg := s.cfg.AutonomousConfig()
 	num := torn.CheckpointNum() + 1
-	var checks []agent.AutonomousCheck
-	if len(autoCfg.Verify) > 0 {
-		ctx, cancel := context.WithTimeout(runCtx, 120*time.Second)
-		checks = agent.RunAutonomousChecks(ctx, workspace, autoCfg.Verify)
-		cancel()
-	}
-	veredicte := ""
-	diff, nou := "", false
-	if autoCfg.ReviewEvery > 0 && num%autoCfg.ReviewEvery == 0 {
-		// Només el que ha fet aquest torn, i res si no ha canviat des de
-		// l'última revisió: tornar-hi repetia la mateixa queixa.
-		diff, nou = torn.CheckpointDiff(workspace)
-	}
-	if nou {
-		ctx, cancel := context.WithTimeout(runCtx, 60*time.Second)
-		v, _, err := agent.AutonomousReview(ctx, s.client, s.cfg, agent.AutonomousTranscript(torn.Hist), diff)
-		cancel()
-		switch {
-		case err != nil:
-			veredicte = "error: " + err.Error()
-		case v.Approved:
-			veredicte = "APROVAT"
-		default:
-			veredicte = "CAL REVISAR: " + v.Summary
-		}
-	}
+	checks, veredicte := agent.CheckpointAutonom(runCtx, s.client, s.cfg, workspace, torn, torn.Hist, num)
 	// checks sempre és una llista (buida si no n'hi ha de configurades): els
 	// clients la recorren i un null els obligava a un cas especial.
 	if checks == nil {

@@ -844,13 +844,9 @@ class GregalApi(val base: String, val token: String) {
         return postAs<CrewStartDto>("/api/winds/crew/start", body).rotllana?.id.orEmpty()
     }
 
-    /** Pas de la feina d'una colla convocada: discussing, waiting, working, done, failed. */
-    fun crewStatus(rotllanaId: String): Pair<Boolean, String> {
-        val o = getAs<CrewStatusDto>("/api/winds/crew/status?rotllana=" + URLEncoder.encode(rotllanaId, "UTF-8"))
-        val running = (o.running as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
-        require(running != null) { "Invalid crew status" }
-        return running to o.step
-    }
+    /** Pas i progrés de la feina d'una colla convocada (step: discussing, waiting, working, done, failed). */
+    fun crewStatus(rotllanaId: String): CrewStatus =
+        getAs<CrewStatusDto>("/api/winds/crew/status?rotllana=" + URLEncoder.encode(rotllanaId, "UTF-8")).toStatus()
 
     /** Activa una colla: crea els especialistes que falten (idempotent). */
     fun activateSquad(id: String, lang: String): Boolean =
@@ -1908,9 +1904,35 @@ internal class SquadDto(val id: String = "", val ca: String = "", val en: String
 
 @Serializable internal class SquadsDto(val squads: List<SquadDto> = emptyList())
 
+internal fun CrewStatusDto.toStatus(): CrewStatus {
+    val running = (running as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+    require(running != null) { "Invalid crew status" }
+    val names = (files as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+    // Un sol analitzador d'agents: el mateix que l'esdeveniment SSE «tempesta».
+    val list = (agents as? JsonArray)?.let { TempestaAgent.fromJson(JSONArray(it.toString())) }.orEmpty()
+    return CrewStatus(running, step, round, maxRounds, elapsedS, idleS, list, names)
+}
+
+/** Estat d'una colla segons el servidor; tot el que no és running/step pot faltar (valors per defecte). */
+data class CrewStatus(
+    val running: Boolean, val step: String,
+    val round: Int = 0, val maxRounds: Int = 0, val elapsedS: Int = 0, val idleS: Int = 0,
+    val agents: List<TempestaAgent> = emptyList(), val files: List<String> = emptyList(),
+)
+
 @Serializable internal class IdDto(val id: String = "")
 @Serializable internal class CrewStartDto(val rotllana: IdDto? = null)
-@Serializable internal class CrewStatusDto(val running: JsonElement? = null, val step: String = "")
+// Els camps de progrés són additius: un servidor vell només envia running i step.
+// agents i files com a JsonElement perquè una forma inesperada no tombi l'estat sencer.
+@Serializable internal class CrewStatusDto(
+    val running: JsonElement? = null, val step: String = "",
+    val round: Int = 0,
+    @SerialName("max_rounds") val maxRounds: Int = 0,
+    @SerialName("elapsed_s") val elapsedS: Int = 0,
+    @SerialName("idle_s") val idleS: Int = 0,
+    val agents: JsonElement? = null,
+    val files: JsonElement? = null,
+)
 
 @Serializable
 internal class WindSessionDto(

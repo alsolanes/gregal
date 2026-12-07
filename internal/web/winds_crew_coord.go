@@ -922,6 +922,7 @@ func (s *Server) crewLoopContext(ctx context.Context, rot Rotllana, st *crewStat
 		return
 	}
 	lead := members[0]
+	job.setRound(st.Round) // una colla represa després d'una resposta ja porta voltes
 	say := func(c, e string) string {
 		if st.Ca {
 			return c
@@ -1032,6 +1033,7 @@ func (s *Server) crewLoopContext(ctx context.Context, rot Rotllana, st *crewStat
 			return
 		}
 		st.Round++
+		job.setRound(st.Round)
 		if err := saveCrewState(s, rot.ID, st); err != nil {
 			log.Printf("crew round state persistence rotllana=%s: %s", rot.ID, redactError(err))
 			crewJobFailed(job)
@@ -1228,6 +1230,7 @@ func (s *Server) crewTakeAnswer(rot Rotllana, msg string) crewAnswerResult {
 		log.Printf("crew resume completion persistence rotllana=%s: %s", rot.ID, redactError(err))
 		return crewAnswerFailed
 	}
+	job.iniciaRun() // el temps compta des que la colla es reprèn
 	goBackground(func() { s.crewLoop(rot, st, job) })
 	return crewAnswerConsumed
 }

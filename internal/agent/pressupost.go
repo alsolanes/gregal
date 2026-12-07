@@ -84,6 +84,11 @@ func PromptFinalExploracio(lang string) string {
 // i la conversa intacta.
 const PromptContinuaExploracio = "Continue the exploration where you left off, with a fresh step budget. Do not re-read what you already read: focus on what your previous answer listed as not checked yet, then give the complete answer in the requested format."
 
+// PromptSegueixFeina és la consigna neutra d'una auto-continuació quan
+// l'historial no acaba en resultats d'eina (Loop.Segueix): no parla
+// d'explorar ni de cap resposta parcial, perquè no n'hi ha.
+const PromptSegueixFeina = "Keep working on the same task from where you left off; you have a fresh step budget. Do not redo what is already done. When it is complete and checked, give the final answer."
+
 // NetejaFinal treu de la resposta final qualsevol crida d'eina escrita com
 // a text (la crida final va sense eines i res no s'executa).
 func NetejaFinal(s string) string {
