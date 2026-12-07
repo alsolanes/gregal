@@ -85,7 +85,7 @@ fun WindShelfList(lang: String, items: List<WindOutput>, onOpen: (WindOutput) ->
 internal fun WindShelfSection(vm: GregalViewModel, lang: String, wind: String, onLeave: () -> Unit) {
     var items by remember(wind) { mutableStateOf<List<WindOutput>?>(null) }
     var error by remember(wind) { mutableStateOf<String?>(null) }
-    val conn = vm.conn.value
+    val conn = vm.conn.collectAsState().value
     val uri = LocalUriHandler.current
     val ctx = LocalContext.current
     LaunchedEffect(wind) {

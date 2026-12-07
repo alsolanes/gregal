@@ -111,6 +111,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val conn by vm.conn.collectAsState()
     val admin by vm.isAdmin.collectAsState()
     val simple by vm.simpleVents.collectAsState()
+    val bottomNav by vm.bottomNav.collectAsState()
     val requestedPage by vm.prefsPage.collectAsState()
     val page = requestedPage.takeIf { it.available(admin) } ?: PrefsPage.Index
     val scroll = androidx.compose.runtime.key(page) { rememberScrollState() }
@@ -217,6 +218,9 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             listOf(VentNom.singular, VentNom.plural).filter { it.isNotBlank() }.joinToString(" · ")
                                 .ifBlank { t("prefs.ventsNameHelp") }, ::open)
                         PreferenceSwitchRow(t("prefs.capHome"), t("prefs.capHomeHelp"), capHome) { vm.setCapHome(it) }
+                        PreferenceSwitchRow(if (idioma == "en") "Bottom bar" else "Barra inferior",
+                            if (idioma == "en") "Home, Winds and More at the bottom, and a cleaner home screen" else "Inici, Vents i Més a baix, i una portada més neta",
+                            bottomNav) { vm.setBottomNav(it) }
                         PreferenceSwitchRow(t("prefs.glass"), t("prefs.glassHelp"), glass) { vm.setGlass(it) }
                         PreferenceSwitchRow(t("prefs.motion"), t("prefs.motionHelp"), expressiveMotion) { vm.setExpressiveMotion(it) }
                         Spacer(Modifier.height(14.dp))

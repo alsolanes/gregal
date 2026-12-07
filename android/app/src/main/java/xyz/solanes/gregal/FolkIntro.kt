@@ -103,7 +103,7 @@ internal fun FolkIntro(lang: String, play: Boolean, onDone: () -> Unit, modifier
     }
     DisposableEffect(Unit) {
         if (finished) done()
-        onDispose { (view?.drawable as? AnimatedImageDrawable)?.stop() }
+        onDispose { if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) (view?.drawable as? AnimatedImageDrawable)?.stop() }
     }
 }
 

@@ -394,6 +394,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _expressiveMotion.value = p.expressiveMotion
         _glass.value = p.glass
         _simpleVents.value = p.simpleVents
+        _bottomNav.value = p.bottomNav
         lastVentsScreen = parseRememberedScreen(p.lastVentsScreen, AppArea.Vents, Screen.Company)
         lastCodeScreen = parseRememberedScreen(p.lastCodeScreen, AppArea.Code, Screen.Chat)
         _usuari.value = p.usuari
@@ -482,6 +483,14 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun setTema(v: String) {
         _tema.value = v
         if (::prefsStore.isInitialized) prefsStore.tema = v
+    }
+
+    private val _bottomNav = MutableStateFlow(true)
+    /** Portada neta amb barra inferior Inici | Vents | Més; apagada, la d'abans. */
+    val bottomNav: StateFlow<Boolean> = _bottomNav
+    fun setBottomNav(v: Boolean) {
+        _bottomNav.value = v
+        if (::prefsStore.isInitialized) prefsStore.bottomNav = v
     }
 
     private val _simpleVents = MutableStateFlow(false)

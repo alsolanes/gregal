@@ -325,6 +325,8 @@ internal fun VentsOpening(
     halo: Boolean = true,
     /** Just a sobre del camp: la franja «2 feines en marxa». */
     aboveComposer: @Composable () -> Unit = {},
+    /** Portada neta: només la salutació i els suggeriments (les cares i les recents són a la barra inferior). */
+    compact: Boolean = false,
 ) {
     val p = LocalPal.current
     var focused by remember { mutableStateOf(false) }
@@ -341,7 +343,7 @@ internal fun VentsOpening(
             chatHeader?.invoke()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (chat != null) chat()
-                else OpeningIntro(lang, name, assistant, showBelow = !focused && text.isBlank(), onPick = { send(it) }, below = below)
+                else OpeningIntro(lang, name, assistant, showBelow = !focused && text.isBlank(), compact = compact, onPick = { send(it) }, below = below)
             }
             aboveComposer()
             AskComposer(
@@ -363,7 +365,7 @@ internal fun openingSuggestions(lang: String): List<String> =
  * Es llegeix de baix a dalt com qualsevol xat (enganxat al camp).
  */
 @Composable
-private fun OpeningIntro(lang: String, name: String, assistant: String, showBelow: Boolean,
+private fun OpeningIntro(lang: String, name: String, assistant: String, showBelow: Boolean, compact: Boolean = false,
     onPick: (String) -> Unit, below: @Composable ColumnScope.() -> Unit) {
     val hello = askGreeting(lang, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), name)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -376,7 +378,7 @@ private fun OpeningIntro(lang: String, name: String, assistant: String, showBelo
         if (showBelow) below()
         Spacer(Modifier.height(GregalChat.gapBetween))
         WindBubble(GregalViewModel.PetMsg("pet", hello), Sea, lang = lang, tail = false, showMeta = false)
-        WindBubble(GregalViewModel.PetMsg("pet", threadCopy(lang, "intro").format(assistant)), Sea, lang = lang, showMeta = false)
+        if (!compact) WindBubble(GregalViewModel.PetMsg("pet", threadCopy(lang, "intro").format(assistant)), Sea, lang = lang, showMeta = false)
         Spacer(Modifier.height(GregalChat.gapBetween))
         // Suggeriments a l'esquerra, com a xips de contorn fi amb una icona:
         // a la dreta i amb forma de bafarada semblaven missatges teus ja enviats.

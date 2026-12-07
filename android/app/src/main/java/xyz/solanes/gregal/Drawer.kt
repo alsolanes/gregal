@@ -161,6 +161,8 @@ private fun SimpleVentsDrawer(
     val windBusy by vm.windBusy.collectAsState()
     val windNews by vm.windNews.collectAsState()
     val windAttention = windBusy.isNotEmpty() || windNews.isNotEmpty()
+    // Amb la barra inferior, els vents, Avui, Automatitzacions i Desat hi són (Vents, Més): el calaix queda en converses i compte.
+    val bar by vm.bottomNav.collectAsState()
     CappedFontScale(1.5f) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -188,7 +190,7 @@ private fun SimpleVentsDrawer(
                     Icon(Icons.Rounded.Add, null, tint = Sea, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.height(4.dp))
-                DrawerRow(if (en) "Today" else "Avui", home && panel == "today", { close(); vm.openVentsPanel("today"); nav(Screen.Company) }, Icons.Rounded.WbSunny)
+                if (!bar) DrawerRow(if (en) "Today" else "Avui", home && panel == "today", { close(); vm.openVentsPanel("today"); nav(Screen.Company) }, Icons.Rounded.WbSunny)
                 DrawerSection(if (en) "Conversations" else "Converses")
                 // Les converses, a soles i en grup, de la més nova (com renderThreads a la web):
                 // cinc, i la resta plegada sota «Mostra'n més». La que tens oberta sempre es veu.
@@ -215,31 +217,35 @@ private fun SimpleVentsDrawer(
                     else if (hidden > 0) DrawerRow(tr(lang, "app.drawer.showMore", hidden), false, { allConvs = true }, Icons.Rounded.ExpandMore, muted = true)
                 }
                 DrawerRow(tr(lang, "app.drawer.allConversations"), false, { close(); vm.openVentsPanel("chats") }, Icons.Rounded.Forum)
-                // Els vents: Gregal primer i tots els especialistes (abans només cinc).
-                DrawerSection(if (en) "Winds" else "Vents")
-                // Marcada a la portada, o amb el fil de Gregal obert si no surt a Converses: una sola fila marcada.
-                val gregalHere = openConv == null || (openConv == "wind:gregal" && shownConvs.none { it.key == openConv })
-                DrawerRow(gregal?.name ?: tr(lang, "nav.company"), home && panel == null && gregalHere, { close(); vm.openVentsPanel(null); vm.openVentsChat(if (gregal != null) "wind:gregal" else null); nav(Screen.Company) }) { DrawerWindIcon(vm) }
-                // Gregal i els cinc amb qui has parlat fa menys (com l'escriptori); la
-                // resta, a «Tots els vents»: amb 20 o 30 vents el calaix no s'acabava.
-                val newsCount by vm.windNewsCount.collectAsState()
-                val arrival by vm.windArrival.collectAsState()
-                val recent = drawerRecentWinds(winds, chats, newsCount)
-                recent.forEach { w ->
-                    DrawerRow(w.name + if (w.role.isNotBlank()) " · " + w.role else "", false, { close(); vm.openVentsPanel(null); vm.openVentsChat("wind:" + w.id) },
-                        badge = newsCount[w.id] ?: 0) {
-                        NewsBounce(arrival?.takeIf { it.wind == w.id }) {
-                            WindHalo(Color(w.argb), w.faceStyle, size = 24, online = false, showKit = false)
+                if (!bar) {
+                    // Els vents: Gregal primer i tots els especialistes (abans només cinc).
+                    DrawerSection(if (en) "Winds" else "Vents")
+                    // Marcada a la portada, o amb el fil de Gregal obert si no surt a Converses: una sola fila marcada.
+                    val gregalHere = openConv == null || (openConv == "wind:gregal" && shownConvs.none { it.key == openConv })
+                    DrawerRow(gregal?.name ?: tr(lang, "nav.company"), home && panel == null && gregalHere, { close(); vm.openVentsPanel(null); vm.openVentsChat(if (gregal != null) "wind:gregal" else null); nav(Screen.Company) }) { DrawerWindIcon(vm) }
+                    // Gregal i els cinc amb qui has parlat fa menys (com l'escriptori); la
+                    // resta, a «Tots els vents»: amb 20 o 30 vents el calaix no s'acabava.
+                    val newsCount by vm.windNewsCount.collectAsState()
+                    val arrival by vm.windArrival.collectAsState()
+                    val recent = drawerRecentWinds(winds, chats, newsCount)
+                    recent.forEach { w ->
+                        DrawerRow(w.name + if (w.role.isNotBlank()) " · " + w.role else "", false, { close(); vm.openVentsPanel(null); vm.openVentsChat("wind:" + w.id) },
+                            badge = newsCount[w.id] ?: 0) {
+                            NewsBounce(arrival?.takeIf { it.wind == w.id }) {
+                                WindHalo(Color(w.argb), w.faceStyle, size = 24, online = false, showKit = false)
+                            }
                         }
                     }
+                    if (winds.size > recent.size + 1) DrawerRow((if (en) "All winds · " else "Tots els vents · ") + winds.size, home && panel == "directory",
+                        { close(); vm.openVentsPanel("directory") }, Icons.Rounded.Groups, muted = true)
                 }
-                if (winds.size > recent.size + 1) DrawerRow((if (en) "All winds · " else "Tots els vents · ") + winds.size, home && panel == "directory",
-                    { close(); vm.openVentsPanel("directory") }, Icons.Rounded.Groups, muted = true)
                 Spacer(Modifier.height(12.dp))
                 val running = tasks.orEmpty().count { it.running }
                 DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
-                DrawerRow(tr(lang, "nav.automations"), screen == Screen.Automatitzacions, { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
-                DrawerRow(if (en) "Saved" else "Desat", screen == Screen.Desat, { nav(Screen.Desat) }, Icons.Rounded.Bookmark)
+                if (!bar) {
+                    DrawerRow(tr(lang, "nav.automations"), screen == Screen.Automatitzacions, { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
+                    DrawerRow(if (en) "Saved" else "Desat", screen == Screen.Desat, { nav(Screen.Desat) }, Icons.Rounded.Bookmark)
+                }
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = Line)
             DrawerRow(tr(lang, "app.settings.title"), screen == Screen.Settings || screen == Screen.Prefs, { nav(Screen.Settings) }, Icons.Rounded.Settings)

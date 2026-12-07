@@ -77,28 +77,32 @@ internal fun VentsStartPage(
     waiting: Set<String> = emptySet(),
     /** «Tots els vents · N»: el directori. Només surt si n'hi ha més dels que caben a la fila. */
     onAllWinds: (() -> Unit)? = null,
+    /** Portada neta (barra inferior): sense cares ni recents; són a «Vents» i al calaix. */
+    clean: Boolean = false,
 ) {
     val usual = startWinds(winds, threads)
     VentsOpening(
         lang, name, text, onText, busy, onPhoto = null, onDoc = null, onSend = onSend,
-        modifier = modifier, halo = false,
+        modifier = modifier, halo = false, compact = clean,
         below = {
-            StartFaces(lang, usual, news, bounce, working, waiting, onWind)
-            if (onAllWinds != null && winds.size > usual.size) Text(
-                (if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›",
-                color = Muted, fontSize = GregalSize.caption,
-                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50))
-                    .clickable(role = Role.Button, onClick = onAllWinds).padding(horizontal = 12.dp, vertical = 6.dp)
-                    .testTag("start-all-winds"),
-            )
-            Spacer(Modifier.height(12.dp))
-            if (threads.isNotEmpty()) StartRecents(lang) {
-                threads.forEach { t ->
-                    val wind = winds.firstOrNull { it.id == t.wind }
-                    RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
-                        listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
-                        onClick = { onThread(t) }) {
-                        if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 26, online = false, showKit = false)
+            if (!clean) {
+                StartFaces(lang, usual, news, bounce, working, waiting, onWind)
+                if (onAllWinds != null && winds.size > usual.size) Text(
+                    (if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›",
+                    color = Muted, fontSize = GregalSize.caption,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50))
+                        .clickable(role = Role.Button, onClick = onAllWinds).padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("start-all-winds"),
+                )
+                Spacer(Modifier.height(12.dp))
+                if (threads.isNotEmpty()) StartRecents(lang) {
+                    threads.forEach { t ->
+                        val wind = winds.firstOrNull { it.id == t.wind }
+                        RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
+                            listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
+                            onClick = { onThread(t) }) {
+                            if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 26, online = false, showKit = false)
+                        }
                     }
                 }
             }

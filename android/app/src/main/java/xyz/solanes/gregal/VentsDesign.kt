@@ -29,6 +29,8 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material3.FilterChip
@@ -129,6 +131,8 @@ internal fun VentsExploreSheet(
     onGames: () -> Unit,
     onLibrary: () -> Unit,
     onProgramats: (() -> Unit)? = null,
+    onToday: (() -> Unit)? = null,
+    onChats: (() -> Unit)? = null,
     onActivity: (() -> Unit)? = null,
     onSaved: (() -> Unit)? = null,
     onWiki: (() -> Unit)? = null,
@@ -147,6 +151,8 @@ internal fun VentsExploreSheet(
             Spacer(Modifier.weight(1f))
             Text(ventsCopy(lang, "exploreHelp"), color = Muted, fontSize = GregalSize.caption)
         }
+        if (onToday != null) ExploreRow(lang, askCopy(lang, "today"), if (en) "What is waiting for you today" else "El que t'espera avui", Icons.Rounded.WbSunny, onToday)
+        if (onChats != null) ExploreRow(lang, askCopy(lang, "chats"), if (en) "All your conversations" else "Totes les teves converses", Icons.Rounded.Forum, onChats)
         if (onFes != null) ExploreRow(lang, if (en) "Do" else "Fes", if (en) "Templates: today list, email triage, compare prices…" else "Plantilles: llista del dia, triatge del correu, compara preus…", Icons.Rounded.Bolt, onFes)
         if (onActivity != null) ExploreRow(lang, tr(lang, "act.title"), tr(lang, "explore.activity"), Icons.Rounded.Schedule, onActivity)
         if (onSaved != null) ExploreRow(lang, tr(lang, "saved.title"), tr(lang, "explore.saved"), Icons.Rounded.Folder, onSaved)

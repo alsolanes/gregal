@@ -1722,6 +1722,8 @@ fun ActiveAgentCard(run: ActiveAgent, lang: String = "ca") {
 
 /** Desa bytes a Descàrregues via MediaStore (scoped storage, sense permisos). Torna missatge. */
 fun saveToDownloads(ctx: android.content.Context, name: String, bytes: ByteArray, lang: String = "ca"): String {
+    // MediaStore.Downloads és d'Android 10; abans no hi ha aquesta via sense permisos.
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return tr(lang, "app.off.downloadCreateError")
     return try {
         val safe = if (name.isBlank()) "gregal-office" else name.substringAfterLast('/').take(120)
         val values = android.content.ContentValues().apply {

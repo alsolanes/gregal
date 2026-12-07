@@ -203,6 +203,10 @@ class Prefs(val ctx: Context) {
     var simpleVents: Boolean
         get() = p.getBoolean("simpleVents", ctx.packageName.endsWith(".vents"))
         set(v) { p.edit().putBoolean("simpleVents", v).apply() }
+    /** Barra inferior Inici | Vents | Més a la portada dels Vents (per defecte sí). */
+    var bottomNav: Boolean
+        get() = p.getBoolean("bottomNav", true)
+        set(v) { p.edit().putBoolean("bottomNav", v).apply() }
     var lastVentsScreen: String
         get() = p.getString("lastVentsScreen", Screen.Company.name) ?: Screen.Company.name
         set(v) { p.edit().putString("lastVentsScreen", v).apply() }
