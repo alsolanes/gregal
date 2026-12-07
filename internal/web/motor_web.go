@@ -138,6 +138,10 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		if s.permissiveNow() || s.recordat(workspace, call.Function.Name, call.Function.Arguments) {
 			return true
 		}
+		// «Edicions automàtiques» ja cobreix el que escriu dins del workspace.
+		if s.edicioAutoAprovada(call.Function.Name, call.Function.Arguments, workspace, reason) {
+			return true
+		}
 		if s.autoReviewNow() && mode != agent.ModeAutonomous {
 			d := agent.Review(ctx, s.client, s.cfg, agent.ReviewRequest{Task: task, Mode: mode, Dir: workspace, Call: call, Reason: reason})
 			delegateEmitMu.Lock()
@@ -479,6 +483,12 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			if c.Function.Name == "browser" {
 				extra = map[string]any{"reason": agent.BrowserAskReason(s.id, c.Function.Arguments, s.browserReason(torn.Motiu(c.ID)), s.tr("ca", "en") == "en"), "forced": forced}
 			}
+			// «Edicions automàtiques»: escriure un fitxer del workspace no
+			// passa per la finestra d'aprovació; la resta, igual que abans.
+			if s.edicioAutoAprovada(c.Function.Name, c.Function.Arguments, workspace, torn.Motiu(c.ID)) {
+				pinta(torn.RepAprovacio(true))
+				continue
+			}
 			ok, caducada := s.waitApproval(runCtx, emit, c.ID, c.Function.Name, c.Function.Arguments, agent.Sig(c.Function.Name, c.Function.Arguments), mode != agent.ModeAutonomous && !forced, extra)
 			if runCtx.Err() != nil {
 				continue
@@ -702,6 +712,35 @@ func retallaRunes(s string, n int) string {
 		return string(r[:n]) + "…"
 	}
 	return s
+}
+
+// autoEdicioEditaFitxer llista les eines que canvien un fitxer.
+func autoEdicioEditaFitxer(name string) bool {
+	switch name {
+	case "write", "edit", "patch", "office_edit", "office_create", "pdf_edit", "pdf_create":
+		return true
+	}
+	return false
+}
+
+// edicioAutoAprovada diu si una petició d'aprovació és la feina que
+// «Edicions automàtiques» ja promet: escriure un fitxer dins del workspace del
+// torn sense preguntar cada canvi. El que surt del workspace continua
+// preguntant, un «deny» ni tan sols arriba aquí, i una regla de ruta del
+// config que demani permís es respecta: és una restricció volguda, no la
+// plantilla `write/edit: ask` que porten tots els configs.
+func (s *Server) edicioAutoAprovada(name, args, workspace, reason string) bool {
+	if !autoEdicioEditaFitxer(name) || strings.HasPrefix(reason, "permissions rule ") {
+		return false
+	}
+	s.mu.Lock()
+	askEdits := s.cfg.Permissions.AskEdits()
+	s.mu.Unlock()
+	if askEdits {
+		return false // «Demana abans de canviar»
+	}
+	path := agent.ToolPath(name, args)
+	return path != "" && agent.InsideProject(workspace, path)
 }
 
 // maxToolResultImage topa la imatge que viatja a la targeta de l'eina (data

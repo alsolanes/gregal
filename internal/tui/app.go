@@ -841,17 +841,45 @@ const (
 	ampleColumna    = 34
 )
 
+// margeEsquerre deixa 2 columnes d'aire a banda i banda.
+func (m Model) margeEsquerre() int { return 2 }
+
+// cockpitTeDades diu si hi ha activitat real per mostrar a la columna
+// dreta (torn en marxa, tasca, fitxers tocats o cua). En repòs sense
+// dades no ocupa 34 columnes buides.
+func (m Model) cockpitTeDades() bool {
+	if !m.turnStart.IsZero() || len(m.queued) > 0 {
+		return true
+	}
+	if _, total := tools.TodoStats(); total > 0 {
+		return true
+	}
+	return len(m.cockpitDades().fitxers) > 0
+}
+
 // columnaActiva diu si el cockpit es pinta com a columna ara mateix.
 func (m Model) columnaActiva() bool {
-	return m.cockpit && m.ample >= ampleAmbColumna
+	return m.cockpit && m.ample >= ampleAmbColumna && m.cockpitTeDades()
 }
 
 // midaViewport és vpSize tenint en compte la columna del cockpit.
 func (m Model) midaViewport(w, h int) (int, int) {
-	if m.cockpit && w >= ampleAmbColumna {
+	if m.cockpit && w >= ampleAmbColumna && m.cockpitTeDades() {
 		w -= ampleColumna
 	}
 	return vpSize(w, h)
+}
+
+// syncColumna ajusta l'amplada del viewport si la columna ha aparegut o
+// s'ha amagat des de l'últim càlcul.
+func (m *Model) syncColumna() {
+	if !m.ready || m.ample == 0 {
+		return
+	}
+	vw, _ := m.midaViewport(m.ample, m.alt)
+	if vw != m.vp.Width {
+		m.redimensiona()
+	}
 }
 
 // redimensiona recalcula el viewport i el composer amb la mida coneguda
@@ -869,10 +897,8 @@ func (m *Model) redimensiona() {
 func vpSize(w, h int) (int, int) {
 	w -= 4
 	// Files fixes que View() pinta al voltant del viewport:
-	// capçalera(1)+onada(1)+blanc(1)+blanc(1)+composer(4)+barra(1) = 9.
-	// Reserves 11 deixaven dues files mortes sota la barra: el viewport no
-	// arribava mai al final del terminal i la barra quedava penjada.
-	h -= 9
+	// capçalera(1)+onada(1)+blanc(1)+composer(3) = 6.
+	h -= 6
 	if w < 20 {
 		w = 20
 	}
@@ -1322,6 +1348,11 @@ func (m Model) visualFrame() int {
 	if m.reducedMotion {
 		return 0
 	}
+	if m.busy || m.agentActive {
+		// El tick de streaming corre a 60 ms: dividir per 4 deixa les
+		// animacions a ~4 fps (calmat, sense nerviosisme).
+		return m.spin / 4
+	}
 	return m.spin
 }
 
@@ -1692,7 +1723,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Ctrl+T mostra/amaga el cockpit. En un terminal ample és la
 			// columna de la dreta, i l'elecció es desa al config; en un
 			// d'estret és la caixa sobre el composer, i no es desa.
-			if m.ample >= ampleAmbColumna {
+			if m.ample >= ampleAmbColumna && m.cockpitTeDades() {
 				m.cockpit = !m.cockpit
 				m.cfg.Cockpit = "off"
 				if m.cockpit {
@@ -1718,6 +1749,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "shift+tab":
 			// Cicle explícit de mode (estil Claude: Shift+Tab).
 			m.cycleMode()
+			return m, nil
+		case "alt+p":
+			// Cicle de permisos (ask → edits → full), també a mig torn.
+			next := m.cycleAccess()
+			m.push(systemLine("◆ " + accessLabel(next)))
+			if m.pending != nil && m.permissive {
+				return m.answerPending("s")
+			}
 			return m, nil
 		case "?":
 			// Amb el composer buit, ? és l'ajuda; amb text, és un signe
@@ -1926,11 +1965,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.turnStart.IsZero() {
 				m.turnStart = time.Now()
 				m.intencio = ""
+				m.syncColumna()
 			}
 			return m, tick()
 		}
-		m.turnStart = time.Time{}
-		m.intencio = ""
+		if !m.turnStart.IsZero() {
+			m.turnStart = time.Time{}
+			m.intencio = ""
+			m.syncColumna()
+		}
 		// Missatges encuats mentre hi havia feina: s'envien ara.
 		if mm, cmd := m.drainQueue(); cmd != nil {
 			return mm, tea.Batch(cmd, tickIdle())
@@ -2785,7 +2828,7 @@ var reFilaSessio = regexp.MustCompile(`^\s*(\d+)\s*·`)
 // al tractament comú). Mai en feina ni amb popups: ni roba torns ni
 // encerta files mogudes.
 func (m *Model) clicSessio(x, y int) bool {
-	if x < 0 || y < 0 {
+	if x < m.margeEsquerre() || y < 0 {
 		return false
 	}
 	if m.busy || m.agentActive || m.planning || m.flow != nil {
@@ -3947,7 +3990,8 @@ func (m Model) inputBox() string {
 		if !m.columnaActiva() && m.intencio != "" {
 			what = m.intencio
 		}
-		esquerra = spinnerStyle.Render(spinnerFrames[m.visualFrame()%len(spinnerFrames)]) + " " + spinnerStyle.Render(what)
+		glyph := windSpinnerFrames[m.visualFrame()%len(windSpinnerFrames)]
+		esquerra = roleStyle.Render(glyph) + " " + spinnerStyle.Render(what)
 		dreta = ""
 		if !m.turnStart.IsZero() {
 			dreta = faintStyle.Render(elapsedShort(time.Since(m.turnStart)))
@@ -3970,22 +4014,30 @@ func (m Model) inputBox() string {
 			dimStyle.Render(strings.Repeat("•", len([]rune(m.keyBuf))))
 	}
 
-	innerW := max(m.vp.Width-4, 10)
+	w := max(m.vp.Width, 10)
+	innerW := max(w-2, 8)
 	peu := esquerra
-	if gap := innerW - lipgloss.Width(esquerra) - lipgloss.Width(dreta); gap > 1 && dreta != "" {
-		peu = esquerra + strings.Repeat(" ", gap) + dreta
-	} else if dreta != "" {
-		peu = esquerra + " " + dreta
+	if dreta != "" {
+		if gap := innerW - lipgloss.Width(esquerra) - lipgloss.Width(dreta); gap > 1 {
+			peu = esquerra + strings.Repeat(" ", gap) + dreta
+		} else {
+			maxE := max(innerW-lipgloss.Width(dreta)-1, 0)
+			if maxE > 0 {
+				peu = lipgloss.NewStyle().MaxWidth(maxE).Render(esquerra) + " " + dreta
+			} else {
+				peu = lipgloss.NewStyle().MaxWidth(innerW).Render(dreta)
+			}
+		}
+	} else {
+		peu = lipgloss.NewStyle().MaxWidth(innerW).Render(esquerra)
 	}
-	return lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(c).
+	hairline := lipgloss.NewStyle().Foreground(c).Render(strings.Repeat("▔", w))
+	surface := lipgloss.NewStyle().
 		Background(night).
-		// Width és el contingut; la vora hi suma 2. Sense restar-los, el
-		// marc sortia dues columnes més ample que la capçalera.
-		Width(max(m.vp.Width-2, 10)).
+		Width(w).
 		Padding(0, 1).
 		Render(cos + "\n" + peu)
+	return hairline + "\n" + surface
 }
 
 func (m Model) headerLine() string {
@@ -4027,15 +4079,6 @@ func (m Model) headerLine() string {
 	gap := m.vp.Width - lipgloss.Width(left) - lipgloss.Width(right)
 	if gap < 1 {
 		return left
-	}
-	// Mar de fons en feina: el buit entre projecte i versió porta aigua
-	// que viatja (swellLine fa exactament gap cel·les). Només amb feina
-	// en marxa; en repòs, mar plana (espais). És l'únic moviment de la
-	// capçalera: el ritme el posa el tick (60 ms amb feina).
-	if m.animacions && (m.busy || m.agentActive) && gap >= 6 {
-		// Un espai a banda i banda: sense ells la mar sortia enganxada a
-		// la branca («git:main~≈≈≋≋») i semblava part del nom.
-		return left + " " + waveStyle.Render(swellLine(gap-2, m.visualFrame())) + " " + right
 	}
 	return left + strings.Repeat(" ", gap) + right
 }
@@ -4240,9 +4283,13 @@ func (m Model) View() string {
 	if caixa := m.dialegObert(); caixa != "" {
 		conversa = superposa(conversa, caixa, m.vp.Width)
 	}
+	horiz := waveLine(m.vp.Width)
+	if m.animacions && (m.busy || m.agentActive) {
+		horiz = windWaveLine(m.vp.Width, m.visualFrame())
+	}
 	out := fmt.Sprintf("%s\n%s\n\n%s\n\n%s%s%s%s%s\n%s",
 		m.headerLine(),
-		waveLine(m.vp.Width),
+		horiz,
 		conversa,
 		sugg,
 		todos,
@@ -4251,6 +4298,8 @@ func (m Model) View() string {
 		ib,
 		bar,
 	)
+	// Centrat dins l'espai disponible (mínim 2 columnes a l'esquerra).
+	out = lipgloss.NewStyle().PaddingLeft(m.margeEsquerre()).Render(out)
 	// La columna del cockpit va a la dreta de tot, de dalt a baix: la
 	// vista de l'esquerra ja fa `ample − 34` i això hi afegeix les 34.
 	if m.columnaActiva() {
@@ -4319,9 +4368,6 @@ func (m Model) composicio(suggHL lipgloss.Style) (vp viewport.Model, sugg, todos
 			}
 			rows = append(rows, row)
 		}
-		for len(rows) < maxSugg {
-			rows = append(rows, "")
-		}
 		sugg = strings.Join(rows, "\n") + "\n"
 	}
 	// El selector, l'aprovació, la pregunta, la cerca i l'ajuda ja no
@@ -4357,9 +4403,9 @@ func (m Model) composicio(suggHL lipgloss.Style) (vp viewport.Model, sugg, todos
 	ib = m.inputBox()
 	vp.Height -= filesVisuals(sugg) + filesVisuals(todos) + filesVisuals(timeline) + filesVisuals(queue)
 	// El composer creix en escriure (multilínia o línies llargues que
-	// s'embolcalla): el viewport ha de cedir l'excés sobre la base 4 que
+	// s'embolcalla): el viewport ha de cedir l'excés sobre la base 3 que
 	// ja descompta vpSize, o el total desborda i tot salta.
-	if exc := lipgloss.Height(ib) - 4; exc > 0 {
+	if exc := lipgloss.Height(ib) - 3; exc > 0 {
 		vp.Height -= exc
 	}
 	if vp.Height < 3 {

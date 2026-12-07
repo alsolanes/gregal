@@ -57,6 +57,7 @@ var selStyle = lipgloss.NewStyle().Reverse(true)
 func (m Model) puntSota(x, y int) (p puntSel, dins bool) {
 	vp, _, _, _, _, _ := m.composicio(dimStyle)
 	rel := y - filaConversa
+	x -= m.margeEsquerre()
 	dins = rel >= 0 && rel < vp.Height && x >= 0 && x < vp.Width
 	rel = max(0, min(rel, vp.Height-1))
 	x = max(0, min(x, vp.Width-1))

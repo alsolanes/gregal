@@ -17,18 +17,13 @@ import (
 // (agent.ModeFromWord). Torna "" si no el coneix.
 func modeFromWord(w string) string { return agent.ModeFromWord(w) }
 
-// cycleMode passa al mode següent (Pregunta → Planifica → Actua) i el desa.
+// cycleMode commuta entre Planifica i Actua i el desa. Si ets a Actua va
+// a Planifica; des de qualsevol altre mode torna a Actua (conservant code,
+// autonomous o debug).
 func (m *Model) cycleMode() string {
-	seguent := agent.UIModes[0]
-	for i, nom := range agent.UIModes {
-		if nom == agent.UIMode(m.mode) {
-			seguent = agent.UIModes[(i+1)%len(agent.UIModes)]
-			break
-		}
-	}
-	mode := agent.ModeFor(seguent, "")
-	if seguent == agent.UIModeAct {
-		mode = m.currentActMode()
+	mode := m.currentActMode()
+	if agent.UIMode(m.mode) == agent.UIModeAct {
+		mode = agent.ModePlan
 	}
 	m.setMode(mode)
 	return mode
@@ -73,6 +68,21 @@ func (m *Model) setMode(mode string) {
 	}
 }
 
+// cycleAccess passa al nivell de permís següent (ask → edits → full) i
+// l'aplica al moment, també a mig torn.
+func (m *Model) cycleAccess() string {
+	ara := m.access()
+	seguent := agent.Accesses[0]
+	for i, a := range agent.Accesses {
+		if a == ara {
+			seguent = agent.Accesses[(i+1)%len(agent.Accesses)]
+			break
+		}
+	}
+	m.setAccess(seguent)
+	return seguent
+}
+
 // setAccess tria el permís d'Actua i hi passa. ask i edits queden al config
 // (permissions.access); full és el mode autònom. La depuració és Actua:
 // amb ask o edits s'hi queda.
@@ -84,9 +94,9 @@ func (m *Model) setAccess(a string) {
 		m.cfg.Permissions.Access = ""
 	}
 	if m.policy != nil {
-		cp := *m.policy
-		cp.AskEdits = m.cfg.Permissions.AskEdits()
-		m.policy = &cp
+		// Actualitza al lloc perquè un torn en marxa (m.torn.Pol) vegi el
+		// canvi immediatament sense haver de cancel·lar-lo.
+		m.policy.AskEdits = m.cfg.Permissions.AskEdits()
 	}
 	mode := agent.ModeFor(agent.UIModeAct, a)
 	if a != agent.AccessFull && m.currentActMode() == agent.ModeDebug {

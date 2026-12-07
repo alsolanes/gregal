@@ -338,6 +338,15 @@ func (m Model) cancellaTorn() (tea.Model, tea.Cmd) {
 	m.streamShown = ""
 	m.pending = nil
 	m.pendingQ = nil
+	for i := range m.timeline {
+		if !m.timeline[i].done {
+			m.timeline[i].done = true
+			m.timeline[i].failed = true
+			if l := m.timeline[i].linia; l >= 0 && l < len(m.lines) {
+				m.lines[l] = workRail(dimStyle.Render("· " + m.timeline[i].name + " " + humanArgs(m.timeline[i].name, m.timeline[i].args, 90)))
+			}
+		}
+	}
 	if m.torn != nil {
 		evs := m.torn.Cancella()
 		if m.streamLine >= 0 && m.streamLine < len(m.lines) {

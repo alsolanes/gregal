@@ -21,7 +21,7 @@ func renderMD(text string, width int) string {
 		glamour.WithStyles(estilMD()),
 	}
 	if width > 20 {
-		opts = append(opts, glamour.WithWordWrap(width))
+		opts = append(opts, glamour.WithWordWrap(min(width, 96)))
 	} else {
 		opts = append(opts, glamour.WithWordWrap(0))
 	}

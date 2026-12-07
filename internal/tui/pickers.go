@@ -106,16 +106,13 @@ func roleMenu(m *Model) *menuState {
 	}}
 }
 
-// modeMenu tria el mode amb fletxes (i desa): els tres de totes les
-// interfícies (agent/access.go). Objectiu i Depuració són avançats: /goal i
-// /mode debug. Triar-lo només canvia el mode.
+// modeMenu tria el mode amb fletxes (i desa): Actua o Planifica.
 func modeMenu() *menuState {
 	// Cada fila diu què fa el mode: és aquí on s'expliquen, no a la
 	// benvinguda.
 	return &menuState{title: "mode", items: []menuItem{
-		{text: T("mode.chat.badge") + "  " + T("mode.chat.desc"), val: agent.UIModeAsk},
-		{text: T("mode.plan.badge") + "  " + T("mode.plan.desc"), val: agent.UIModePlan},
 		{text: T("mode.code.badge") + "  " + T("mode.code.desc"), val: agent.UIModeAct},
+		{text: T("mode.plan.badge") + "  " + T("mode.plan.desc"), val: agent.UIModePlan},
 	}, run: func(m *Model, val string) (string, *menuState) {
 		if val == agent.UIModeAct {
 			m.setMode(m.currentActMode())
