@@ -225,9 +225,11 @@ class GregalApi(val base: String, val token: String) {
         return pickUnlimitedModel(o.models, o.current, o.unlimited)
     }
 
-    fun getModels(): Triple<Map<String, List<String>>, String, String> {
-        val o = getAs<ModelsDto>("/api/models?configured_only=1")
-        return Triple(o.models, o.current, o.ventsSelected)
+    /** Models configurats, amb el tipus i les capacitats de cadascun (si el servidor els diu). */
+    fun getModels(): ModelsInfo {
+        val raw = read("/api/models?configured_only=1")
+        val o = GregalJson.decodeFromString<ModelsDto>(raw)
+        return ModelsInfo(o.models, o.current, o.ventsSelected, parseModelMeta(raw))
     }
 
     /** Model per defecte dels vents (xat, rotllana i cor), sense tocar el de la feina. */
@@ -477,12 +479,24 @@ class GregalApi(val base: String, val token: String) {
     fun windImage(path: String): ByteArray = download(path)
 
     /** Proveïdors: llista del servidor amb estat de clau (emmascarada). */
-    fun getProviders(): List<ProviderInfo> {
+    fun getProviders(): List<ProviderInfo> = getProvidersAndImages().first
+
+    /** Proveïdors i d'on surten les imatges (null si el servidor no ho diu). */
+    fun getProvidersAndImages(): Pair<List<ProviderInfo>, ImagesSetting?> {
         val r = exec("/api/providers", "GET")
         if (r.code == 401) { r.close(); throw ApiException("HTTP 401: server requires a valid token") }
         if (r.code !in 200..299) { val code = r.code; r.close(); throw ApiException("HTTP $code listing providers") }
-        return parseProviders(read(r))
+        val raw = read(r)
+        return parseProviders(raw) to parseImagesSetting(raw)
     }
+
+    /**
+     * Tria el model de les imatges (rol «image»): "provider"+"model", model "off"
+     * per desactivar-les, o tots dos buits per tornar a l'automàtic.
+     */
+    fun setImageModel(provider: String, model: String): String =
+        postAs<MsgDto>("/api/providers", JSONObject().put("action", "rol").put("role", "image")
+            .put("provider", provider).put("model", model)).msg.ifBlank { "ok" }
 
     /** JSON cru de /api/providers (hi ha el catàleg per al primer ús). */
     fun providersJson(): String = read("/api/providers")

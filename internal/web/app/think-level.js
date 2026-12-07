@@ -79,8 +79,9 @@
   function paint(r) {
     last = r; ensure(); if (!pill) return;
     const opts = r.think_options || [];
-    // Al compositor només quan no és «Per defecte»; si no, es tria des del «+».
-    pill.hidden = opts.length === 0 || (r.think || 'default') === 'default';
+    // Sempre que el model raona: amagada amb «Per defecte» semblava que el
+    // raonament havia desaparegut. Sense opcions (model que no raona), fora.
+    pill.hidden = opts.length === 0;
     pill.innerHTML = '<b></b> <span class="mp-caret">▾</span>';
     pill.firstElementChild.textContent = pillText(r);
     pill.title = title();
@@ -93,6 +94,12 @@
     title,
     current: () => label((last && last.think) || 'default'),
     open: at => { ensure(); open(at); },
+    // Per al selector de model (panels.js): els nivells com a botons.
+    options: () => ((last && last.think_options) || []).slice(),
+    level: () => (last && last.think) || 'default',
+    label,
+    help: l => HELP[lang()][l] || '',
+    choose,
   };
 
   document.addEventListener('gregal:state', e => paint(e.detail || {}));

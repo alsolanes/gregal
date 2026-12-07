@@ -13,6 +13,7 @@ enum class PrefsPage(val ca: String, val en: String) {
     Notifications("Avisos", "Notifications"),
     Models("Models", "Models"),
     Provider("Proveïdor i clau", "Provider and key"),
+    Images("Imatges", "Images"),
     Permissions("Permisos", "Permissions"),
     Connections("Connexions", "Connections"),
     Accounts("Comptes connectats", "Connected accounts"),
@@ -29,7 +30,7 @@ enum class PrefsPage(val ca: String, val en: String) {
         Calendar, Mail, Briefing -> CalendarMail
         Theme, Palette, Names, Chats -> Appearance
         About, Notifications -> General
-        Provider -> Models
+        Provider, Images -> Models
         else -> Index
     }
 

@@ -1451,11 +1451,12 @@ fun ModelMenu(
     val lang by vm.idioma.collectAsState()
     val models by vm.models.collectAsState()
     val providers by vm.providers.collectAsState()
+    val meta by vm.modelMeta.collectAsState()
     LaunchedEffect(expanded) { if (expanded) { vm.loadProviders(); vm.loadModels() } }
     DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
         ModelPickerContent(lang, providers, models, st,
             onSelect = { vm.setModel(it); onClose() },
-            onSettings = { onClose(); vm.go(Screen.Prefs) })
+            onSettings = { onClose(); vm.go(Screen.Prefs) }, meta = meta)
         HorizontalDivider(color = Line)
         if (st.thinkOptions.isNotEmpty()) {
             Text(tr(lang, "app.think.title"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),

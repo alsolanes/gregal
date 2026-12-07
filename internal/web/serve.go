@@ -2345,7 +2345,7 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 		for rn, r := range s.cfg.Roles {
 			roles[rn] = map[string]any{"provider": r.Provider, "model": r.Model, "long_run": r.LongRunsAllowed()}
 		}
-		writeJSON(w, map[string]any{"providers": out, "roles": roles, "autonomous": s.cfg.AutonomousConfig(), "catalog": config.Cataleg()})
+		writeJSON(w, map[string]any{"providers": out, "roles": roles, "autonomous": s.cfg.AutonomousConfig(), "catalog": config.Cataleg(), "images": s.imagesInfo()})
 		return
 	}
 	var req struct {
@@ -2394,6 +2394,12 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 		}
 		roles := make(map[string]config.Role, len(oldRoles))
 		for n, r := range oldRoles {
+			// Imatges, visió i veu es queden com eren: el model de xat del
+			// preset no dibuixa, no parla i potser no veu.
+			if optionalRoles[n] {
+				roles[n] = r
+				continue
+			}
 			r.Provider, r.Model = preset.Nom, preset.DefaultModel
 			r.ContextWindow, r.FallbackProvider, r.FallbackModel, r.Think = 0, "", "", ""
 			roles[n] = r
@@ -2480,27 +2486,69 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 		}
 		return s.tr("provider "+name+" esborrat", "Provider "+name+" deleted"), nil
 	case "rol":
+		provider, model = strings.TrimSpace(provider), strings.TrimSpace(model)
+		if role == "image" && provider == "" && model == "" {
+			// Sense rol image, les imatges tornen al de franc (pollinations).
+			old, had := s.cfg.Roles["image"]
+			delete(s.cfg.Roles, "image")
+			if err := save(); err != nil {
+				if had {
+					s.cfg.Roles["image"] = old
+				}
+				return "", err
+			}
+			return s.tr("imatges: automàtiques (pollinations, sense clau)", "Pictures: automatic (pollinations, no key)"), nil
+		}
 		r, ok := s.cfg.Roles[role]
-		if !ok {
+		if !ok && !optionalRoles[role] {
 			return "", errors.New(s.tr("rol desconegut: ", "unknown role: ") + role)
+		}
+		if role == "image" && strings.EqualFold(model, "off") {
+			// Imatges apagades: no cal provider (imageBackend no el mira).
+			if provider != "" {
+				if _, ok := s.cfg.Providers[provider]; !ok {
+					return "", errors.New(s.tr("provider desconegut: ", "unknown provider: ") + provider)
+				}
+				r.Provider = provider
+			}
+			r.Model = "off"
+			if s.cfg.Roles == nil {
+				s.cfg.Roles = map[string]config.Role{}
+			}
+			s.cfg.Roles[role] = r
+			if err := save(); err != nil {
+				return "", err
+			}
+			return s.tr("imatges apagades", "Pictures switched off"), nil
 		}
 		if _, ok := s.cfg.Providers[provider]; !ok {
 			return "", errors.New(s.tr("provider desconegut: ", "unknown provider: ") + provider)
 		}
+		if model == "" && !ok {
+			return "", errors.New(s.tr("cal un model per al rol ", "a model is needed for role ") + role)
+		}
 		r.Provider = provider
-		if strings.TrimSpace(model) != "" {
-			r.Model = strings.TrimSpace(model)
-		} else if ids, err := fetchModelIDs(s.cfg.Providers[provider].BaseURL, s.cfg.Providers[provider].APIKey); err == nil && len(ids) > 0 {
-			found := false
-			for _, id := range ids {
-				if id == r.Model {
-					found = true
-					break
+		if model != "" {
+			r.Model = model
+		}
+		// Una sola consulta al provider: si respon, el model ha d'existir
+		// (quan no s'ha dit quin) i ha de ser de la classe del rol. Si no
+		// respon, es desa igualment, com sempre.
+		if infos, err := fetchModelInfo(s.cfg.Providers[provider].BaseURL, s.cfg.Providers[provider].APIKey); err == nil && len(infos) > 0 {
+			kind := modelKindIn(infos, r.Model)
+			if model == "" && kind == "" {
+				ids := make([]string, 0, len(infos))
+				for _, m := range infos {
+					ids = append(ids, m.ID)
 				}
-			}
-			if !found {
 				return "", fmt.Errorf(s.tr("%s no té el model %s — disponibles: %s", "%s does not offer model %s — available: %s"), provider, r.Model, shortIDs(ids))
 			}
+			if err := s.roleKindError(role, r.Model, kind); err != nil {
+				return "", err
+			}
+		}
+		if s.cfg.Roles == nil {
+			s.cfg.Roles = map[string]config.Role{}
 		}
 		s.cfg.Roles[role] = r
 		if err := save(); err != nil {
@@ -2615,6 +2663,89 @@ func forgetStoredKey(name string) error {
 // fetchModelIDs retorna els IDs de GET <base>/models.
 func fetchModelIDs(base, key string) ([]string, error) {
 	return llm.ProbeModels(base, key)
+}
+
+// fetchModelInfo és el mateix GET amb la classe i les capacitats de cada
+// model (xat, imatges, embeddings, veu, rerank).
+func fetchModelInfo(base, key string) ([]llm.ModelInfo, error) {
+	return llm.ProbeModelInfo(base, key)
+}
+
+// modelCaps és el que /api/models diu d'un model a caps (només si en sap
+// alguna cosa).
+type modelCaps struct {
+	Vision    bool `json:"vision"`
+	Reasoning bool `json:"reasoning"`
+	Context   int  `json:"context"`
+}
+
+// modelKindIn torna la classe d'id dins la llista, o "" si no hi és.
+func modelKindIn(infos []llm.ModelInfo, id string) string {
+	for _, m := range infos {
+		if m.ID == id {
+			return m.Kind
+		}
+	}
+	return ""
+}
+
+// optionalRoles són els rols que no són de text: no hi són per defecte, la
+// UI els pot crear i un preset de provider no els toca (el model de xat
+// del preset no fa imatges ni parla).
+var optionalRoles = map[string]bool{"image": true, "vision": true, "speech": true, "transcribe": true}
+
+// notChatModel explica per què un model no serveix per xatejar i on es tria.
+func (s *Server) notChatModel(model, kind string) string {
+	switch kind {
+	case llm.ModelKindImage:
+		return fmt.Sprintf(s.tr("%s genera imatges: tria'l a Configuració → Imatges", "%s makes pictures: choose it in Settings → Images"), model)
+	case llm.ModelKindEmbedding:
+		return fmt.Sprintf(s.tr("%s és un model d'embeddings, no de xat", "%s is an embedding model, not a chat model"), model)
+	case llm.ModelKindAudio:
+		return fmt.Sprintf(s.tr("%s és un model de veu, no de xat", "%s is a speech model, not a chat model"), model)
+	case llm.ModelKindRerank:
+		return fmt.Sprintf(s.tr("%s és un model de reordenació (rerank), no de xat", "%s is a rerank model, not a chat model"), model)
+	}
+	return fmt.Sprintf(s.tr("%s no és un model de xat", "%s is not a chat model"), model)
+}
+
+// roleKindError diu si un model de classe kind no serveix per al rol: image
+// vol un model d'imatges; speech i transcribe, un de veu (el nom sovint no
+// ho delata, així que només es refusa el que segur que no ho és); la resta,
+// vision inclòs, un de xat. kind buit (no se sap) no refusa res.
+func (s *Server) roleKindError(role, model, kind string) error {
+	if kind == "" {
+		return nil
+	}
+	switch role {
+	case "image":
+		if kind != llm.ModelKindImage {
+			return fmt.Errorf(s.tr("%s no genera imatges: per a Imatges tria un model d'imatges (flux, gpt-image…)", "%s does not make pictures: for Images choose an image model (flux, gpt-image…)"), model)
+		}
+	case "speech", "transcribe":
+		if kind != llm.ModelKindAudio && kind != llm.ModelKindChat {
+			return errors.New(s.notChatModel(model, kind))
+		}
+	default:
+		if kind != llm.ModelKindChat {
+			return errors.New(s.notChatModel(model, kind))
+		}
+	}
+	return nil
+}
+
+// imagesInfo diu d'on surten les imatges (el mateix que imageBackend):
+// auto = pollinations, gratuït i sense clau; off = apagades; model = el rol
+// image del config.
+func (s *Server) imagesInfo() map[string]string {
+	role, _, kind := s.imageBackend()
+	switch kind {
+	case "off":
+		return map[string]string{"mode": "off", "provider": "", "model": ""}
+	case "role":
+		return map[string]string{"mode": "model", "provider": role.Provider, "model": role.Model}
+	}
+	return map[string]string{"mode": "auto", "provider": "", "model": ""}
 }
 
 func shortIDs(ids []string) string { return llm.ShortIDs(ids) }
@@ -3962,20 +4093,20 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "provider o model desconegut", http.StatusBadRequest)
 		return
 	}
-	ids, err := fetchModelIDs(provider.BaseURL, provider.APIKey)
+	infos, err := fetchModelInfo(provider.BaseURL, provider.APIKey)
 	if err != nil {
 		http.Error(w, "no puc validar els models del provider: "+err.Error(), http.StatusBadGateway)
 		return
 	}
-	valid := false
-	for _, id := range ids {
-		if id == modelName {
-			valid = true
-			break
-		}
-	}
-	if !valid {
+	kind := modelKindIn(infos, modelName)
+	if kind == "" {
 		http.Error(w, "model no disponible al provider", http.StatusBadRequest)
+		return
+	}
+	// El model de la feina (i el dels vents) és de xat: un model d'imatges
+	// o d'embeddings triat aquí fallaria al primer torn.
+	if kind != llm.ModelKindChat {
+		http.Error(w, s.notChatModel(modelName, kind), http.StatusBadRequest)
 		return
 	}
 	selection := providerName + "/" + modelName
@@ -4013,11 +4144,12 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 	configuredRole, roleConfigured := s.cfg.Roles[role]
 	s.mu.Unlock()
 
-	// Llistat en paral·lel (cada provider té el seu timeout de 10 s).
+	// Llistat en paral·lel (cada provider té el seu timeout de 4 s). Una
+	// sola petició per provider dona els IDs i la classe de cada model.
 	type res struct {
-		name string
-		ids  []string
-		err  string
+		name  string
+		infos []llm.ModelInfo
+		err   string
 	}
 	out := make(chan res, len(provs))
 	for _, pr := range provs {
@@ -4030,8 +4162,8 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			ids, err := fetchModelIDs(pr.base, pr.key)
-			r := res{name: pr.name, ids: ids}
+			infos, err := fetchModelInfo(pr.base, pr.key)
+			r := res{name: pr.name, infos: infos}
 			if err != nil {
 				r.err = err.Error()
 			}
@@ -4040,9 +4172,25 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 	}
 	models := map[string][]string{}
 	errs := map[string]string{}
+	// kinds i caps van per "provider/id": els clients que ja llegien models
+	// no canvien, i els nous saben què és cada model sense endevinar-ho.
+	kinds := map[string]string{}
+	caps := map[string]modelCaps{}
 	for range provs {
 		r := <-out
-		models[r.name] = r.ids
+		var ids []string
+		if r.infos != nil {
+			ids = make([]string, 0, len(r.infos))
+		}
+		for _, m := range r.infos {
+			ids = append(ids, m.ID)
+			key := r.name + "/" + m.ID
+			kinds[key] = m.Kind
+			if m.Vision || m.Reasoning || m.Context > 0 {
+				caps[key] = modelCaps{Vision: m.Vision, Reasoning: m.Reasoning, Context: m.Context}
+			}
+		}
+		models[r.name] = ids
 		if r.err != "" {
 			errs[r.name] = r.err
 		}
@@ -4095,7 +4243,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, map[string]any{
-		"models": models, "errors": errs, "current": cur, "role": role,
+		"models": models, "kinds": kinds, "caps": caps, "errors": errs, "current": cur, "role": role,
 		"selected_override": selected, "selected_available": selectedAvailable,
 		"fallback":       fallback,
 		"vents_selected": ventsSel,

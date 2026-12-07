@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Toys
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -299,6 +300,9 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         SettingsRow(Icons.Rounded.AutoAwesome, t("app.prefs.model"),
                             st.provider.ifBlank { "—" } + if (st.model.isNotBlank()) " · " + st.model else "")
                         if (conn.local || admin) PrefsLink(PrefsPage.Provider, idioma, st.provider, ::open)
+                        // Imatges: d'on surten (servei gratuït, un model triat o cap). Només si el servidor ho diu.
+                        val images by vm.imagesSetting.collectAsState()
+                        images?.let { PrefsLink(PrefsPage.Images, idioma, imagesSourceLabel(idioma, it), ::open) }
                         // Abans només en mode Codi; ara no hi ha modes.
                         Column {
                             PrefsSection(t("prefs.verify"))
@@ -320,11 +324,20 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         }
                         val tempestaModels by vm.tempestaModels.collectAsState()
                         val models by vm.models.collectAsState()
-                        LaunchedEffect(Unit) { vm.loadModels(); vm.loadTempestaModels() }
+                        val meta by vm.modelMeta.collectAsState()
+                        LaunchedEffect(Unit) { vm.loadModels(); vm.loadTempestaModels(); vm.loadProviders() }
                         tempestaModels?.let {
                             PrefsSection(t("app.tempesta.title"))
-                            TempestaModelsSection(idioma, it, models, vm::setTempestaModel)
+                            TempestaModelsSection(idioma, it, chatModelsOnly(models, meta), vm::setTempestaModel)
                         }
+                    }
+                    PrefsPage.Images -> {
+                        val models by vm.models.collectAsState()
+                        val meta by vm.modelMeta.collectAsState()
+                        val images by vm.imagesSetting.collectAsState()
+                        LaunchedEffect(Unit) { vm.loadModels(); vm.loadProviders() }
+                        ImagesPrefsContent(idioma, images ?: ImagesSetting(), imageModelChoices(models, meta),
+                            canEdit = conn.local || admin, onPick = vm::setImageModel)
                     }
                     PrefsPage.Permissions -> {
                         PrefsGroup(Modifier.fillMaxWidth()) {
@@ -391,6 +404,7 @@ internal fun PrefsLink(page: PrefsPage, lang: String, detail: String, open: (Pre
     val icon = when (page) {
         PrefsPage.Appearance, PrefsPage.Palette, PrefsPage.Theme -> Icons.Rounded.Palette
         PrefsPage.Models -> Icons.Rounded.AutoAwesome
+        PrefsPage.Images -> Icons.Rounded.Image
         PrefsPage.Permissions -> Icons.Rounded.Lock
         PrefsPage.Connections, PrefsPage.Accounts -> Icons.Rounded.Link
         PrefsPage.CalendarMail, PrefsPage.Calendar -> Icons.Rounded.CalendarMonth
