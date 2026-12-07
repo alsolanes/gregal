@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.131.1 - 2026-12-07 - Xats de Codi en directe i compositor més net
+
 ### Android
 
 - **El xat de Codi que s'està fent ja surt a Xats.** Fins ara la llista només ensenyava les converses de Codi desades, i l'autosave només escriu en acabar el torn: mentre l'agent treballava, el xat no apareixia enlloc. Ara surt al capdamunt de Xats amb la tasca com a títol, la carpeta on treballa i «està treballant…», i en tocar-lo s'obre el xat viu (sense reprendre cap fitxer que encara no existeix). Mentre Xats és obert la llista es refresca cada cinc segons, així que en acabar el torn el xat passa a la llista de desats sense duplicar-se.
