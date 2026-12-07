@@ -108,6 +108,15 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                 Text(wind.name, color = Ink, fontWeight = FontWeight.Bold, fontSize = GregalSize.display, textAlign = TextAlign.Center)
                 Text(wind.role.ifBlank { tr(lang, "app.vents.noPersonality") }, color = Muted, fontSize = GregalSize.body,
                     lineHeight = 19.sp, textAlign = TextAlign.Center)
+                // La seva foto (galeria, retall quadrat) i el fons del seu xat.
+                var wallpaperOpen by remember(wind.id) { mutableStateOf(false) }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WindPhotoRow(vm, lang, wind)
+                    TextButton(onClick = { wallpaperOpen = true }, modifier = Modifier.testTag("wind-wallpaper")) {
+                        Text(tr(lang, "app.look.wallpaperMenu"))
+                    }
+                }
+                if (wallpaperOpen) WindWallpaperSheet(vm, lang, wind) { wallpaperOpen = false }
             }
             }
             // El temps, a dalt de tot, si és el vent del temps i té un lloc principal.

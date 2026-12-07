@@ -844,17 +844,45 @@ const (
 	ampleColumna    = 34
 )
 
+// margeEsquerre deixa 2 columnes d'aire a banda i banda.
+func (m Model) margeEsquerre() int { return 2 }
+
+// cockpitTeDades diu si hi ha activitat real per mostrar a la columna
+// dreta (torn en marxa, tasca, fitxers tocats o cua). En repòs sense
+// dades no ocupa 34 columnes buides.
+func (m Model) cockpitTeDades() bool {
+	if !m.turnStart.IsZero() || len(m.queued) > 0 {
+		return true
+	}
+	if _, total := tools.TodoStats(); total > 0 {
+		return true
+	}
+	return len(m.cockpitDades().fitxers) > 0
+}
+
 // columnaActiva diu si el cockpit es pinta com a columna ara mateix.
 func (m Model) columnaActiva() bool {
-	return m.cockpit && m.ample >= ampleAmbColumna
+	return m.cockpit && m.ample >= ampleAmbColumna && m.cockpitTeDades()
 }
 
 // midaViewport és vpSize tenint en compte la columna del cockpit.
 func (m Model) midaViewport(w, h int) (int, int) {
-	if m.cockpit && w >= ampleAmbColumna {
+	if m.cockpit && w >= ampleAmbColumna && m.cockpitTeDades() {
 		w -= ampleColumna
 	}
 	return vpSize(w, h)
+}
+
+// syncColumna ajusta l'amplada del viewport si la columna ha aparegut o
+// s'ha amagat des de l'últim càlcul.
+func (m *Model) syncColumna() {
+	if !m.ready || m.ample == 0 {
+		return
+	}
+	vw, _ := m.midaViewport(m.ample, m.alt)
+	if vw != m.vp.Width {
+		m.redimensiona()
+	}
 }
 
 // redimensiona recalcula el viewport i el composer amb la mida coneguda
@@ -872,10 +900,8 @@ func (m *Model) redimensiona() {
 func vpSize(w, h int) (int, int) {
 	w -= 4
 	// Files fixes que View() pinta al voltant del viewport:
-	// capçalera(1)+onada(1)+blanc(1)+blanc(1)+composer(4)+barra(1) = 9.
-	// Reserves 11 deixaven dues files mortes sota la barra: el viewport no
-	// arribava mai al final del terminal i la barra quedava penjada.
-	h -= 9
+	// capçalera(1)+onada(1)+blanc(1)+composer(3) = 6.
+	h -= 6
 	if w < 20 {
 		w = 20
 	}
@@ -1318,6 +1344,11 @@ func (m Model) visualFrame() int {
 	if m.reducedMotion {
 		return 0
 	}
+	if m.busy || m.agentActive {
+		// El tick de streaming corre a 60 ms: dividir per 4 deixa les
+		// animacions a ~4 fps (calmat, sense nerviosisme).
+		return m.spin / 4
+	}
 	return m.spin
 }
 
@@ -1688,7 +1719,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Ctrl+T mostra/amaga el cockpit. En un terminal ample és la
 			// columna de la dreta, i l'elecció es desa al config; en un
 			// d'estret és la caixa sobre el composer, i no es desa.
-			if m.ample >= ampleAmbColumna {
+			if m.ample >= ampleAmbColumna && m.cockpitTeDades() {
 				m.cockpit = !m.cockpit
 				m.cfg.Cockpit = "off"
 				if m.cockpit {
@@ -1714,6 +1745,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "shift+tab":
 			// Cicle explícit de mode (estil Claude: Shift+Tab).
 			m.cycleMode()
+			return m, nil
+		case "alt+p":
+			// Cicle de permisos (ask → edits → full), també a mig torn.
+			next := m.cycleAccess()
+			m.push(systemLine("◆ " + accessLabel(next)))
+			if m.pending != nil && m.permissive {
+				return m.answerPending("s")
+			}
 			return m, nil
 		case "?":
 			// Amb el composer buit, ? és l'ajuda; amb text, és un signe
@@ -1922,11 +1961,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.turnStart.IsZero() {
 				m.turnStart = time.Now()
 				m.intencio = ""
+				m.syncColumna()
 			}
 			return m, tick()
 		}
-		m.turnStart = time.Time{}
-		m.intencio = ""
+		if !m.turnStart.IsZero() {
+			m.turnStart = time.Time{}
+			m.intencio = ""
+			m.syncColumna()
+		}
 		// Missatges encuats mentre hi havia feina: s'envien ara.
 		if mm, cmd := m.drainQueue(); cmd != nil {
 			return mm, tea.Batch(cmd, tickIdle())
@@ -2781,7 +2824,7 @@ var reFilaSessio = regexp.MustCompile(`^\s*(\d+)\s*·`)
 // al tractament comú). Mai en feina ni amb popups: ni roba torns ni
 // encerta files mogudes.
 func (m *Model) clicSessio(x, y int) bool {
-	if x < 0 || y < 0 {
+	if x < m.margeEsquerre() || y < 0 {
 		return false
 	}
 	if m.busy || m.agentActive || m.planning || m.flow != nil {
@@ -3899,25 +3942,51 @@ func (m Model) inputBox() string {
 	// a la vint-i-cinquena vegada, ja no diu res a ningú.
 	c := boxIdle
 	badge := composerChat
+	nom := T("composer.xat")
 	switch m.mode {
 	case "code":
-		c, badge = amber, composerCode
+		c, badge, nom = amber, composerCode, T("composer.actua")
 	case agent.ModeInspect:
-		c, badge = blue, modeInspectStyle
+		c, badge, nom = blue, modeInspectStyle, T("composer.consulta")
 	case agent.ModeGoal:
-		c, badge = lilaFons, composerGoal
+		c, badge, nom = lilaFons, composerGoal, T("composer.objectiu")
 	case agent.ModePlan:
-		c, badge = lilaFons, composerGoal
+		c, badge, nom = lilaFons, composerGoal, T("composer.plan")
 	case agent.ModeAutonomous:
-		c, badge = teal, composerAuto
+		c, badge, nom = teal, composerAuto, T("composer.autonomous")
 	case agent.ModeDebug:
-		c, badge = amber, composerCode
+		c, badge, nom = amber, composerCode, T("composer.debug")
 	}
 	r := m.rolAgent()
-	// El mode ja és a la barra d'estat, just a sota, i el diu el color de
-	// la vora: aquí només el punt del color del mode i el model.
-	esquerra := badge.Render("●") + dimStyle.Render(" "+r.Provider+"/"+r.Model)
-	dreta := faintStyle.Render(T("composer.ajuda"))
+	esquerra := badge.Render("● "+nom) + dimStyle.Render(" · "+r.Provider+"/"+r.Model)
+	if m.permissive {
+		esquerra += "  " + warnStyle.Render(T("barra.abastTot"))
+	}
+	if w := m.finestraAgent(); w > 0 {
+		pct := m.promptEst * 100 / w
+		ctxSt := dimStyle
+		if pct >= 80 {
+			ctxSt = badStyle
+		} else if pct >= 50 {
+			ctxSt = warnStyle
+		}
+		esquerra += "  " + ctxSt.Render(fmt.Sprintf("ctx %d%%", pct))
+	}
+	permisos := dimStyle.Render("■")
+	if m.permissive {
+		permisos = warnStyle.Render("□")
+	}
+	mascota := mascotFrames[0]
+	if m.animacions {
+		mascota = mascotFrames[m.visualFrame()%len(mascotFrames)]
+	}
+	dreta := faintStyle.Render(T("composer.ajuda")) + "  " + roleStyle.Render(mascota) + "  " + permisos
+	if !m.vp.AtBottom() {
+		dreta = projectStyle.Render(fmt.Sprintf("↕ %d%%", int(m.vp.ScrollPercent()*100))) + "  " + dreta
+	}
+	if n := len(m.mcp.Connecting()); n > 0 {
+		dreta = dimStyle.Render(fmt.Sprintf(T("mcp.connectant"), n)) + "  " + dreta
+	}
 
 	switch {
 	case m.histCerca != nil:
@@ -3930,7 +3999,7 @@ func (m Model) inputBox() string {
 		esquerra, dreta = faintStyle.Render(T("composer.selector")), ""
 	case m.pending != nil:
 		c = amber
-		esquerra, dreta = warnStyle.Render(T("composer.confirma")), ""
+		esquerra, dreta = warnStyle.Render(T("composer.confirma")), permisos
 	case m.busy:
 		// Amb feina, el peu és l'únic lloc on hi ha moviment: el spinner,
 		// què fa, quant fa que hi és i com aturar-ho.
@@ -3943,7 +4012,8 @@ func (m Model) inputBox() string {
 		if !m.columnaActiva() && m.intencio != "" {
 			what = m.intencio
 		}
-		esquerra = spinnerStyle.Render(spinnerFrames[m.visualFrame()%len(spinnerFrames)]) + " " + spinnerStyle.Render(what)
+		glyph := windSpinnerFrames[m.visualFrame()%len(windSpinnerFrames)]
+		esquerra = roleStyle.Render(glyph) + " " + spinnerStyle.Render(what)
 		dreta = ""
 		if !m.turnStart.IsZero() {
 			dreta = faintStyle.Render(elapsedShort(time.Since(m.turnStart)))
@@ -3954,6 +4024,7 @@ func (m Model) inputBox() string {
 			}
 			dreta += faintStyle.Render(T("est.escAtura"))
 		}
+		dreta += "  " + logoStyle.Render(mascota) + "  " + permisos
 	}
 
 	cos := m.input.View()
@@ -3966,22 +4037,30 @@ func (m Model) inputBox() string {
 			dimStyle.Render(strings.Repeat("•", len([]rune(m.keyBuf))))
 	}
 
-	innerW := max(m.vp.Width-4, 10)
+	w := max(m.vp.Width, 10)
+	innerW := max(w-2, 8)
 	peu := esquerra
-	if gap := innerW - lipgloss.Width(esquerra) - lipgloss.Width(dreta); gap > 1 && dreta != "" {
-		peu = esquerra + strings.Repeat(" ", gap) + dreta
-	} else if dreta != "" {
-		peu = esquerra + " " + dreta
+	if dreta != "" {
+		if gap := innerW - lipgloss.Width(esquerra) - lipgloss.Width(dreta); gap > 1 {
+			peu = esquerra + strings.Repeat(" ", gap) + dreta
+		} else {
+			maxE := max(innerW-lipgloss.Width(dreta)-1, 0)
+			if maxE > 0 {
+				peu = lipgloss.NewStyle().MaxWidth(maxE).Render(esquerra) + " " + dreta
+			} else {
+				peu = lipgloss.NewStyle().MaxWidth(innerW).Render(dreta)
+			}
+		}
+	} else {
+		peu = lipgloss.NewStyle().MaxWidth(innerW).Render(esquerra)
 	}
-	return lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(c).
+	hairline := lipgloss.NewStyle().Foreground(c).Render(strings.Repeat("▔", w))
+	surface := lipgloss.NewStyle().
 		Background(night).
-		// Width és el contingut; la vora hi suma 2. Sense restar-los, el
-		// marc sortia dues columnes més ample que la capçalera.
-		Width(max(m.vp.Width-2, 10)).
+		Width(w).
 		Padding(0, 1).
 		Render(cos + "\n" + peu)
+	return hairline + "\n" + surface
 }
 
 func (m Model) headerLine() string {
@@ -4023,15 +4102,6 @@ func (m Model) headerLine() string {
 	gap := m.vp.Width - lipgloss.Width(left) - lipgloss.Width(right)
 	if gap < 1 {
 		return left
-	}
-	// Mar de fons en feina: el buit entre projecte i versió porta aigua
-	// que viatja (swellLine fa exactament gap cel·les). Només amb feina
-	// en marxa; en repòs, mar plana (espais). És l'únic moviment de la
-	// capçalera: el ritme el posa el tick (60 ms amb feina).
-	if m.animacions && (m.busy || m.agentActive) && gap >= 6 {
-		// Un espai a banda i banda: sense ells la mar sortia enganxada a
-		// la branca («git:main~≈≈≋≋») i semblava part del nom.
-		return left + " " + waveStyle.Render(swellLine(gap-2, m.visualFrame())) + " " + right
 	}
 	return left + strings.Repeat(" ", gap) + right
 }
@@ -4134,119 +4204,30 @@ func (m Model) View() string {
 		return T("app.carregant")
 	}
 	suggHL := dimStyle
-	// Quatre segments i prou: mode, context, estat i permisos. Els
-	// comptadors ↑↓ i el cost són a /stats; el checklist, la cua i la
-	// verificació al cockpit (Ctrl+T); les tecles a ?. Abans hi havia nou
-	// senyals i tres jocs de pistes competint per una fila.
-	ctxSeg := ""
-	ctxStyle := okStyle
-	if w := m.finestraAgent(); w > 0 {
-		pct := m.promptEst * 100 / w
-		ctxSeg = fmt.Sprintf("ctx %d%%", pct)
-		if m.animacions && m.vp.Width >= 96 {
-			ctxSeg += " " + tideGauge(pct, 8, m.visualFrame())
-		}
-		switch {
-		case pct >= 80:
-			ctxStyle = badStyle
-			suggHL = warnStyle
-		case pct >= 50:
-			ctxStyle = warnStyle
-		}
-	}
-	estat := m.status
-	estatStyle := okStyle
-	mascota := mascotFrames[0]
-	if m.animacions {
-		mascota = mascotFrames[m.visualFrame()%len(mascotFrames)]
-	}
-	switch {
-	case m.pendingQ != nil:
-		estat = "? " + fmt.Sprintf(T("est.triaOpcio"), len(m.pendingQ.options))
-		estatStyle = warnStyle
-	case m.pending != nil:
-		// Curt: les tecles ja són al diàleg.
-		estat = "◌ " + T("est.aprovacio")
-		estatStyle = warnStyle
-	case m.agentActive:
-		estat = fmt.Sprintf("◈ agent %d/%d", m.passosAgent(), m.limitAgent())
-		estatStyle = warnStyle
-	case m.busy:
-		estat = "◈ " + m.status
-		estatStyle = warnStyle
-	}
-	// En repòs la barra no diu «llest» ni hi balla la mascota: com a
-	// Claude Code o Codex, el que no canvia no ocupa la vista.
-	if estat == T("barra.llest") && !m.busy && !m.agentActive {
-		estat = ""
-	} else {
-		estat = estatStyle.Render(mascota + " " + estat)
-	}
-	if n := len(m.mcp.Connecting()); n > 0 {
-		// Les eines d'aquests servidors encara no hi són: un torn ara no
-		// les veurà. Ho diu la barra fins que acaben.
-		estat = dimStyle.Render(fmt.Sprintf(T("mcp.connectant"), n)) + "  " + estat
-	}
-	// Quadrat ple = cada eina delicada demana permís; buit = permissiu.
-	permisos := dimStyle.Render("■")
-	if m.permissive {
-		permisos = warnStyle.Render("□")
-	}
-	rightBar := permisos
-	if estat != "" {
-		rightBar = estat + "  " + permisos
-	}
-	if !m.vp.AtBottom() {
-		rightBar = projectStyle.Render(fmt.Sprintf("↕ %d%%", int(m.vp.ScrollPercent()*100))) + "  " + rightBar
-	}
-	ctxPart := ""
-	if ctxSeg != "" {
-		ctxPart = "  " + ctxStyle.Render(ctxSeg)
-	}
-	// La carpeta és l'única cosa de la pantalla que diu on treballa
-	// l'agent. Si la barra va ampla, el camí sencer; si no, el final del
-	// camí (la part que distingeix un projecte d'un altre) i l'abast. Però
-	// s'adapta a l'espai que deixen el mode, el context i l'estat (amb una
-	// columna de marge entre esquerra i dreta), mai al revés.
-	leftBar := modeBadge(m.mode)
-	disponible := m.vp.Width - lipgloss.Width(leftBar) - lipgloss.Width(ctxPart) - lipgloss.Width(rightBar) - 1
-	dirSeg, abastSeg := m.dirSegment(disponible)
-	if dirSeg != "" {
-		leftBar += "  " + dirStyle.Render(dirSeg)
-		if abastSeg != "" {
-			// Tot el disc s'ha de veure; sense ⚠, que Windows Terminal pinta
-			// de dues columnes i feia saltar una fila tota la pantalla.
-			abastStyle := dimStyle
-			if m.permissive {
-				abastStyle = warnStyle
-			}
-			leftBar += " " + abastStyle.Render(abastSeg)
-		}
-	}
-	leftBar += ctxPart
-	gap := m.vp.Width - lipgloss.Width(leftBar) - lipgloss.Width(rightBar)
-	bar := leftBar + " " + rightBar
-	if gap > 0 {
-		bar = leftBar + strings.Repeat(" ", gap) + rightBar
-	} else {
-		bar = lipgloss.NewStyle().MaxWidth(m.vp.Width).Render(bar)
+	if w := m.finestraAgent(); w > 0 && m.promptEst*100/w >= 80 {
+		suggHL = warnStyle
 	}
 	vp, sugg, todos, timeline, queue, ib := m.composicio(suggHL)
 	conversa := m.pintaSeleccio(vp.View(), vp.YOffset, vp.Width)
 	if caixa := m.dialegObert(); caixa != "" {
 		conversa = superposa(conversa, caixa, m.vp.Width)
 	}
-	out := fmt.Sprintf("%s\n%s\n\n%s\n\n%s%s%s%s%s\n%s",
+	horiz := waveLine(m.vp.Width)
+	if m.animacions && (m.busy || m.agentActive) {
+		horiz = windWaveLine(m.vp.Width, m.visualFrame())
+	}
+	out := fmt.Sprintf("%s\n%s\n\n%s\n%s%s%s%s%s",
 		m.headerLine(),
-		waveLine(m.vp.Width),
+		horiz,
 		conversa,
 		sugg,
 		todos,
 		timeline,
 		queue,
 		ib,
-		bar,
 	)
+	// Centrat dins l'espai disponible (mínim 2 columnes a l'esquerra).
+	out = lipgloss.NewStyle().PaddingLeft(m.margeEsquerre()).Render(out)
 	// La columna del cockpit va a la dreta de tot, de dalt a baix: la
 	// vista de l'esquerra ja fa `ample − 34` i això hi afegeix les 34.
 	if m.columnaActiva() {
@@ -4315,9 +4296,6 @@ func (m Model) composicio(suggHL lipgloss.Style) (vp viewport.Model, sugg, todos
 			}
 			rows = append(rows, row)
 		}
-		for len(rows) < maxSugg {
-			rows = append(rows, "")
-		}
 		sugg = strings.Join(rows, "\n") + "\n"
 	}
 	// El selector, l'aprovació, la pregunta, la cerca i l'ajuda ja no
@@ -4353,9 +4331,9 @@ func (m Model) composicio(suggHL lipgloss.Style) (vp viewport.Model, sugg, todos
 	ib = m.inputBox()
 	vp.Height -= filesVisuals(sugg) + filesVisuals(todos) + filesVisuals(timeline) + filesVisuals(queue)
 	// El composer creix en escriure (multilínia o línies llargues que
-	// s'embolcalla): el viewport ha de cedir l'excés sobre la base 4 que
+	// s'embolcalla): el viewport ha de cedir l'excés sobre la base 3 que
 	// ja descompta vpSize, o el total desborda i tot salta.
-	if exc := lipgloss.Height(ib) - 4; exc > 0 {
+	if exc := lipgloss.Height(ib) - 3; exc > 0 {
 		vp.Height -= exc
 	}
 	if vp.Height < 3 {

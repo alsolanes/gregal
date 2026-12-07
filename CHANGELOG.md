@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## v1.130.0 - 2026-12-07 - Color d'accent, xats d'Android amb fons i foto, i «Treballa sol»
+
+- **Tria el color d'accent.** A Configuració › Aparença, a la web, a l'escriptori i a Android, hi ha un selector de color, a part del tema: «Del tema» o un de vuit (Escuma, Mar, Ambre, Argila, Sàlvia, Pervinca, Os i Rosa antic). Pinta els botons, els enllaços i el que està actiu, amb una tinta per als temes foscos i una de més fosca per als clars. Tots passen el contrast AA damunt de cada tema i del botó d'enviar.
+- **Calma, ara amb verd d'aigua.** L'accent del tema Calma era ambre i es confonia amb els avisos. Ara és verd d'aigua (Mar), amb el blau cel com a segon color, igual a la web i a Android.
+- **Android: xats dels vents més bonics i més teus.** Cada xat pot tenir fons de pantalla: cinc de predefinits (marea, alba, posta, nit i sorra) o una foto teva, amb un vel perquè el text es llegeixi. Les bombolles s'agrupen per ratxes i es poden pintar del color del vent, i la mida del text es pot triar (Aparença › Xats o el «…» del xat). Pots posar una foto a cada vent: es retalla quadrada i surt a tot arreu on surt el vent (`/api/winds/photo`).
+- **Android: «Treballa sol».** Des del «…» del xat, un vent pot fer tot un projecte sense que l'hagis d'aprovar a cada pas: no et fa preguntes, tria ell i t'ho diu al final. Una franja ho indica i té un botó «Atura». Les portes dures (esborrar fora del projecte, publicar, els túnels i les teves regles «Mai» i «Pregunta'm») continuen preguntant. `POST /api/winds/chat` accepta `autonomous`.
+- **Edicions automàtiques vol dir automàtiques.** Amb l'opció activada, escriure o editar un fitxer dins del projecte (també documents d'Office i PDF) ja no obre la finestra d'aprovació. El que surt del projecte continua preguntant. En mode autònom, un `Remove-Item` de PowerShell sobre tot el projecte es tracta com un `rm -rf .`.
+- **Vents: sense l'enllaç a Gregal Docs.** A Vents, Gregal Docs ja és a la barra lateral, i el botó repetit de la barra de dalt i de l'inici ha desaparegut.
+- **Vents: la barra de desplaçament, a la vora.** El fil ocupa tota l'amplada i la barra de desplaçament queda a la dreta de la finestra, no enganxada a la columna de text.
+- **TUI: compositor i entrada nous.** El compositor diu el mode, el context, els permisos i el vent, i la barra d'estat queda mínima. Mentre treballa, una cresta de vent llisca per l'horitzó. En terminals amples, l'entrada té una rosa dels vents.
+- **Per dins.** Hi ha un banc de proves de permisos (`docs/banc-proves.ca.md`) que comprova a Codi, als vents i a les colles que la feina normal d'un projecte passa sola i que el que no es pot desfer continua preguntant.
+
 ## v1.129.1 - 2026-12-07 - Barra lateral redimensionable
 
 - **La barra lateral es pot fer més ampla o més estreta.** A la web i a l'escriptori, arrossega la vora dreta de la barra (o fes-hi focus i fes servir les fletxes); l'amplada es recorda i un doble clic torna a la del tema.

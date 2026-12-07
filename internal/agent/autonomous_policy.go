@@ -40,6 +40,8 @@ var perillosa = regexp.MustCompile(`(?i)` + strings.Join([]string{
 	`\b(reg\s+(add|delete)|Set-ItemProperty|New-ItemProperty|setx)\b`,
 	`\bchmod\s+-R\b|\bchown\b`,
 	`\brm\s+(-[a-zA-Z]*r[a-zA-Z]*|--recursive)\b[^|;&]*(\s|^)(\.|\*|\./\*|\.\.[/\\]?\S*)(\s|$)`,
+	// Remove-Item (PowerShell) sobre tot el projecte, a dalt o amb comodí.
+	`\bRemove-Item\b[^|;&]*\s(\.|\*|\./\*|\.\\\*|\.\.[/\\]?\S*)(\s|$)`,
 }, "|"))
 
 // escripturaFora: verbs que escriuen o esborren, amb un camí absolut, ~ o

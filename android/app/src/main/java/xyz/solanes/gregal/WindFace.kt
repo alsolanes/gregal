@@ -454,6 +454,11 @@ fun WindFace(
     /** False for the chat's corner wind, which shakes its head on a failed turn instead (WindPresence), as on the web. */
     shrugs: Boolean = true,
 ) {
+    // La foto que la persona hi ha posat (WindPhoto.kt, /api/winds/photo) mana sobre qualsevol pack.
+    if (style.windId.isNotEmpty()) LocalWindPhotos.current[style.windId]?.let { photo ->
+        WindPhotoFace(photo, size, mood, accent, modifier.semantics { set(WindFaceKey, accent) }, onClick)
+        return
+    }
     val compact = size < 64
     val motionAllowed = windMotionEnabled()
     val motion = (!compact || tappable) && motionAllowed

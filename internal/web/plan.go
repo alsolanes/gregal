@@ -422,6 +422,11 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			}
 			// La pregunta es fa aquí, abans d'executar res del lot: si s'ha
 			// d'aparcar, el punt segur no té cap eina a mig fer.
+			// Treballant sol (autonomousWindCtx) no es pregunta: el vent tria
+			// i diu al final què ha suposat, com el mode autònom de Codi.
+			if name == "question" && windAutonomous(ctx) {
+				return "deny", "autonomous mode: do not ask the user; make a reasonable choice, keep going and list your assumptions in the final answer"
+			}
 			if name == "question" && canAsk {
 				if q, opts, err := tools.ParseQuestion(argsJSON); err == nil {
 					ans, parked := s.windQuestionCall(ctx, emit, q, opts, argsJSON)

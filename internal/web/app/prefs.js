@@ -167,6 +167,16 @@ const OPCIONS = {
     titol: 'prefs.density', ajuda: 'prefs.density.help',
     valors: [['compacta', 'prefs.density.compact'], ['normal', 'prefs.density.normal'], ['comoda', 'prefs.density.cosy']],
   },
+  // Color d'accent: «tema» és el de cada tema. Cada color té una tinta per
+  // als temes foscos i una per als clars (accents.css); aquí només les rodones.
+  accent: {
+    clau: 'gregal_accent', defecte: 'tema', attr: 'data-accent',
+    titol: 'prefs.accent', ajuda: 'prefs.accent.help',
+    valors: [['tema', 'prefs.accent.theme'], ['escuma', 'prefs.accent.escuma'], ['mar', 'prefs.accent.mar'], ['ambre', 'prefs.accent.ambre'],
+      ['argila', 'prefs.accent.argila'], ['salvia', 'prefs.accent.salvia'], ['pervinca', 'prefs.accent.pervinca'], ['os', 'prefs.accent.os'], ['rosa', 'prefs.accent.rosa']],
+    tintes: { escuma: ['#8A9BF0', '#3E4DBA'], mar: ['#7FC2B4', '#0C675D'], ambre: ['#E8A96B', '#8A500C'], argila: ['#D98B6A', '#96421F'],
+      salvia: ['#A6C09C', '#45633D'], pervinca: ['#A8A6E2', '#524DAE'], os: ['#E6DCCB', '#4A4339'], rosa: ['#D9A2AC', '#9A3C51'] },
+  },
   mida: {
     clau: 'gregal_mida', defecte: 'normal', attr: 'data-size',
     titol: 'prefs.size', ajuda: '',
@@ -192,6 +202,8 @@ function aplica(k) {
     const b = brands.active();
     if (b) { arrel.setAttribute('data-theme', b.theme); return; }
   }
+  // Un branding porta el seu color: l'accent triat no el trepitja.
+  if (k === 'accent' && brands.active()) { arrel.removeAttribute(o.attr); return; }
   if (v === o.defecte) {
     if (k === 'tema') {
       // Seguir el sistema: mirem la preferència del SO i l'escoltem.
@@ -272,7 +284,7 @@ export const prefs = {
     pintaBarraTitol();
     brands.init().then(pintaBarraTitol);
     // Quan es treu el branding, torna el tema que hi hagués triat.
-    document.addEventListener('gregal:brand', () => { aplica('tema'); pintaBarraTitol(); });
+    document.addEventListener('gregal:brand', () => { aplica('tema'); aplica('accent'); pintaBarraTitol(); });
     document.addEventListener('gregal:titlebar', pintaBarraTitol);
     // Si segueixes el sistema i el sistema canvia, la finestra el segueix.
     if (window.matchMedia) {
@@ -400,6 +412,20 @@ export const prefs = {
       o.valors.map(([v, txt]) => '<button type="button" class="' + (v === ara ? 'on' : '') + '" aria-pressed="' + (v === ara) + '" data-v="' + v + '">' + T(txt) + '</button>').join('') +
       '</div></div>';
   },
+  // accents pinta el color d'accent com a rodones (la tinta clara o fosca la
+  // tria el CSS segons el tema) i un botó «Del tema» al davant.
+  accents(k) {
+    const o = OPCIONS[k];
+    const ara = llegeix(k);
+    return '<div class="pf-row"><div class="pf-lab"><b>' + T(o.titol) + '</b><span>' + T(o.ajuda) + '</span></div>' +
+      '<div class="pf-accents" data-k="' + k + '" role="group" aria-label="' + esc(T(o.titol)) + '">' +
+      o.valors.map(([v, txt]) => {
+        const t = o.tintes[v];
+        return t
+          ? '<button type="button" class="pf-swatch" data-v="' + v + '" style="--sw-d:' + t[0] + ';--sw-l:' + t[1] + '" aria-pressed="' + (v === ara) + '" aria-label="' + esc(T(txt)) + '" title="' + esc(T(txt)) + '"></button>'
+          : '<button type="button" class="pf-acc-theme" data-v="' + v + '" aria-pressed="' + (v === ara) + '">' + T(txt) + '</button>';
+      }).join('') + '</div></div>';
+  },
   select(k) {
     const o = OPCIONS[k];
     const actiu = k === 'tema' ? brands.active() : null;
@@ -446,7 +472,7 @@ export const prefs = {
         fila('prefs.sync', 'prefs.sync.help', check('prefsSync', profileSync.enabled(), T('prefs.sync'))) +
         '<h3 class="pf-sec">' + esc(L('Ajuda i aplicació', 'Help and application')) + '</h3>' +
         fila('prefs.shortcuts', 'prefs.shortcuts.help', '<button type="button" class="pf-open" id="prefsKeys">' + esc(L('Mostra', 'Show')) + '</button>') + desktopUpdates.section()],
-      ['appearance', 'palette', this.select('tema') + this.segment('densitat') + this.segment('mida') +
+      ['appearance', 'palette', this.select('tema') + this.accents('accent') + this.segment('densitat') + this.segment('mida') +
         '<h3 class="pf-sec">' + esc(L('Personalització', 'Personalization')) + '</h3>' + collective.section() +
         // Avatars dels vents: winds.js l'omple amb el tema del compte.
         '<div id="prefsAvatars" class="pf-row" hidden></div>' + funPrefs.section()],
@@ -506,6 +532,14 @@ export const prefs = {
             this.repinta();
           }
           if (k === 'idioma') this.posaIdioma(v);
+        };
+      });
+    });
+    cos.querySelectorAll('.pf-accents').forEach(grup => {
+      grup.querySelectorAll('button').forEach(b => {
+        b.onclick = () => {
+          grup.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+          desa(grup.dataset.k, b.dataset.v); aplica(grup.dataset.k);
         };
       });
     });

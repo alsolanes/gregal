@@ -243,10 +243,28 @@ func waveLine(width int) string {
 		out[i] = '─'
 	}
 	start := width/2 - len(waveCrest)/2
+	crestStart, crestEnd := width, -1
 	for i, r := range waveCrest {
 		if idx := start + i; idx >= 0 && idx < width {
 			out[idx] = r
+			if idx < crestStart {
+				crestStart = idx
+			}
+			if idx+1 > crestEnd {
+				crestEnd = idx + 1
+			}
 		}
+	}
+	if crestStart < crestEnd {
+		var b strings.Builder
+		if crestStart > 0 {
+			b.WriteString(waveStyle.Render(string(out[:crestStart])))
+		}
+		b.WriteString(projectStyle.Render(string(out[crestStart:crestEnd])))
+		if crestEnd < width {
+			b.WriteString(waveStyle.Render(string(out[crestEnd:])))
+		}
+		return b.String()
 	}
 	return waveStyle.Render(string(out))
 }
@@ -275,19 +293,50 @@ func modeBadge(mode string) string {
 	return modeCodeStyle.Render(T("mode.code.badge"))
 }
 
-// welcome és l'entrada: sis files i sense caixa. La marca amb el vent
-// [45° NE], una frase, tres exemples d'instrucció i les tres tecles que
-// cal saber. Abans era una targeta de tretze files amb els cinc modes
-// explicats: els modes s'expliquen al selector de mode i a ?, i la
-// conversa comença a dalt.
+// welcome és l'entrada: compacta i sense caixa. En terminals amples (≥72
+// col.) pinta una figura ASCII del vent amb la rosa [45° NE] a l'esquerra
+// i les pistes a la dreta; en estrets, una sola columna.
 func welcome(role string, width int) string {
-	brand := Logo() + " " + faintStyle.Render("[45° NE]")
-	var b strings.Builder
-	b.WriteString("  " + brand + "  " + dimStyle.Render(T("benvinguda.llest")) + "\n\n")
-	for _, k := range []string{"benvinguda.exemple1", "benvinguda.exemple2", "benvinguda.exemple3"} {
-		b.WriteString("  " + faintStyle.Render("›") + " " + dimStyle.Render(T(k)) + "\n")
+	if width < 72 {
+		brand := Logo() + " " + faintStyle.Render("[45° NE]")
+		var b strings.Builder
+		b.WriteString("  " + brand + "  " + dimStyle.Render(T("benvinguda.llest")) + "\n\n")
+		for _, k := range []string{"benvinguda.exemple1", "benvinguda.exemple2", "benvinguda.exemple3"} {
+			b.WriteString("  " + faintStyle.Render("›") + " " + dimStyle.Render(T(k)) + "\n")
+		}
+		b.WriteString("  " + faintStyle.Render(T("benvinguda.pista")) + roleStyle.Render(role))
+		return b.String()
 	}
-	b.WriteString("  " + faintStyle.Render(T("benvinguda.pista")) + roleStyle.Render(role))
+	art := []string{
+		"      " + dimStyle.Render("N") + "        " + roleStyle.Render("NE"),
+		"    " + waveStyle.Render("╲ │ ╱") + "     " + logoStyle.Render("↙"),
+		"  " + dimStyle.Render("W") + " " + waveStyle.Render("──") + logoStyle.Render("◈") + waveStyle.Render("──") + " " + dimStyle.Render("E"),
+		"    " + waveStyle.Render("╱ │ ╲") + "    " + faintStyle.Render("45°"),
+		"      " + dimStyle.Render("S"),
+	}
+	const artW = 19
+	info := []string{
+		Logo() + "  " + dimStyle.Render(T("benvinguda.llest")),
+		"",
+		faintStyle.Render("›") + " " + dimStyle.Render(T("benvinguda.exemple1")),
+		faintStyle.Render("›") + " " + dimStyle.Render(T("benvinguda.exemple2")),
+		faintStyle.Render("›") + " " + dimStyle.Render(T("benvinguda.exemple3")),
+		faintStyle.Render(T("benvinguda.pista")) + roleStyle.Render(role),
+	}
+	var b strings.Builder
+	for i, line := range info {
+		left := ""
+		if i < len(art) {
+			left = art[i]
+		}
+		if pad := artW - lipgloss.Width(left); pad > 0 {
+			left += strings.Repeat(" ", pad)
+		}
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString("  " + left + "   " + line)
+	}
 	return b.String()
 }
 
@@ -322,12 +371,19 @@ func userLine(s string) string {
 	out := make([]string, 0, len(lines)+1)
 	// Una línia en blanc abans: és el que separa un torn de l'anterior.
 	out = append(out, "")
-	for i, l := range lines {
-		tag := "  "
-		if i == 0 {
-			tag = userStyle.Render(T("tu"))
+	maxW := 0
+	for _, l := range lines {
+		if w := lipgloss.Width(l); w > maxW {
+			maxW = w
 		}
-		out = append(out, tag+" "+userTextStyle.Render(l))
+	}
+	bar := userBarStyle.Render("┃")
+	for _, l := range lines {
+		padded := l
+		if pad := maxW - lipgloss.Width(l); pad > 0 {
+			padded += strings.Repeat(" ", pad)
+		}
+		out = append(out, bar+userTextStyle.Render(" "+padded+" "))
 	}
 	return strings.Join(out, "\n")
 }
@@ -791,6 +847,7 @@ var ajudaGrups = []struct {
 	}},
 	{"ajuda.tecles", [][2]string{
 		{"help.shifttab.cmd", "help.shifttab"},
+		{"help.altp.cmd", "help.altp"},
 		{"help.ctrlt.cmd", "help.ctrlt"},
 		{"help.ctrll.cmd", "help.ctrll"},
 		{"help.select.cmd", "help.select"},

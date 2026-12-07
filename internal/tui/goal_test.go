@@ -171,9 +171,9 @@ func TestTabCyclesQuatreModes(t *testing.T) {
 		t.Fatalf("mode inicial=%q, volia code", m.mode)
 	}
 	// Tab ja no canvia de mode sol (provocava caure a "goal" sense eines i
-	// semblava que l'agent no acabava). El cicle explícit és Shift+Tab.
-	// Pregunta → Planifica → Actua, com a la web i l'Android.
-	modes := []string{"chat", "plan", "code"}
+	// semblava que l'agent no acabava). El cicle explícit és Shift+Tab:
+	// Planifica ↔ Actua.
+	modes := []string{"plan", "code"}
 	for i, volia := range modes {
 		m.cycleMode()
 		if m.mode != volia {
@@ -196,11 +196,10 @@ func TestPermisDActua(t *testing.T) {
 	if m.mode != "autonomous" || !m.permissive {
 		t.Fatalf("full: mode=%q permissive=%v", m.mode, m.permissive)
 	}
-	m.cycleMode() // → Pregunta
-	if m.mode != "chat" || m.permissive {
-		t.Fatalf("Pregunta: mode=%q permissive=%v", m.mode, m.permissive)
-	}
 	m.cycleMode() // → Planifica
+	if m.mode != "plan" || m.permissive {
+		t.Fatalf("Planifica: mode=%q permissive=%v", m.mode, m.permissive)
+	}
 	m.cycleMode() // → Actua
 	if m.mode != "autonomous" {
 		t.Fatalf("tornar a Actua = %q, volia autonomous", m.mode)

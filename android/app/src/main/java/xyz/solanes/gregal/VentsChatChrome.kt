@@ -49,6 +49,9 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.ui.draw.scale
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,6 +110,11 @@ internal fun VentsChatHeader(
     wind: Wind? = null,
     /** Xat d'un vent: la cara no és aquí sinó un forat on hi vola la del xat (109), que és una de sola. */
     faceSlot: Modifier? = null,
+    /** «Fons del xat» al «…» (WindChatLook.kt). */
+    onWallpaper: (() -> Unit)? = null,
+    /** «Treballa sol» al «…» (WindAutonomy.kt); [autonomous] diu si ja hi és. */
+    autonomous: Boolean = false,
+    onAutonomy: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (centered) {
@@ -131,6 +139,8 @@ internal fun VentsChatHeader(
                     // El nom es mesura primer: la pastilla es queda amb el que sobra.
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(title, color = Ink, fontSize = GregalSize.body, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (autonomous) Icon(Icons.Rounded.Bolt, tr(lang, "app.autonomous.menu"), tint = Sand,
+                            modifier = Modifier.size(16.dp).testTag("chat-header-autonomous"))
                         if (wind != null) WindRolePill(wind)
                     }
                     if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = GregalSize.label, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -139,7 +149,7 @@ internal fun VentsChatHeader(
         }
         // Una sola acció a la dreta, amb noms, la mateixa per a tots els vents (Gregal inclòs) i en
         // l'ordre del web: Perfil, Fils, Desa a la wiki, l'ordinador. El perfil també és a la cara.
-        if (onWiki != null || onSessions != null || onTransfer != null || onComputer != null) {
+        if (onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null) {
             var more by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { more = true }, modifier = Modifier.softBacking(SuperficieAlta).testTag("chat-more")) {
@@ -156,6 +166,13 @@ internal fun VentsChatHeader(
                         text = { Text(tr(lang, "app.vents.menu.wiki")) }, onClick = { more = false; onWiki() })
                     if (onComputer != null) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Computer, null) },
                         text = { Text(tr(lang, "app.computer.name")) }, onClick = { more = false; onComputer() })
+                    if (onWallpaper != null) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Wallpaper, null) },
+                        text = { Text(tr(lang, "app.look.wallpaperMenu")) }, onClick = { more = false; onWallpaper() },
+                        modifier = Modifier.testTag("chat-menu-wallpaper"))
+                    if (onAutonomy != null) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Bolt, null, tint = if (autonomous) Sand else LocalContentColor.current) },
+                        text = { Text(tr(lang, "app.autonomous.menu")) },
+                        trailingIcon = { Switch(autonomous, null, modifier = Modifier.scale(.8f)) },
+                        onClick = { more = false; onAutonomy() }, modifier = Modifier.testTag("chat-menu-autonomous"))
                     if (onTransfer != null) DropdownMenuItem(text = { Text(tr(lang, "app.vents.transferToServer")) }, onClick = { more = false; onTransfer() })
                 }
             }

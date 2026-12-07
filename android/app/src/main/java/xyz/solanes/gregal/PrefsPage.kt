@@ -8,6 +8,7 @@ enum class PrefsPage(val ca: String, val en: String) {
     Theme("Mode clar/fosc", "Light/dark mode"),
     Palette("Paleta", "Palette"),
     Names("Noms dels ajudants", "Helper names"),
+    Chats("Xats", "Chats"),
     About("Versió i actualitzacions", "Version and updates"),
     Notifications("Avisos", "Notifications"),
     Models("Models", "Models"),
@@ -26,7 +27,7 @@ enum class PrefsPage(val ca: String, val en: String) {
     val parent: PrefsPage get() = when (this) {
         Accounts, CalendarMail -> Connections
         Calendar, Mail, Briefing -> CalendarMail
-        Theme, Palette, Names -> Appearance
+        Theme, Palette, Names, Chats -> Appearance
         About, Notifications -> General
         Provider -> Models
         else -> Index

@@ -374,13 +374,14 @@ val NitClar = paleta(
     onAccent = Color(0xFFFFFFFF),
 )
 
-/** Calma: la variant càlida de l'escriptori (grafit càlid i ambre), la
- *  mateixa que `:root[data-theme="calma"]` de `calma.css`. Abans aquí era un
- *  verd salvi i el mateix nom volia dir dues coses segons on miraves. */
+/** Calma: la variant càlida de l'escriptori (grafit càlid i verd d'aigua),
+ *  la mateixa que `:root[data-theme="calma"]` de `calma.css`. L'accent era
+ *  ambre i es confonia amb l'ambre dels avisos; l'aqua passa a blau cel
+ *  perquè no coincideixi amb l'accent. */
 val CalmaClar = paleta(
     dark = false,
-    accent = Color(0xFFA2581C), accentSoft = Color(0xFF8A4A17),
-    aqua = Color(0xFF0F766E), sand = Color(0xFF92620A),
+    accent = Color(0xFF0C675D), accentSoft = Color(0xFF08524A),
+    aqua = Color(0xFF2B6CB0), sand = Color(0xFF92620A),
     bg = Color(0xFFFAF8F5), abyss = Color(0xFFF2EEE9),
     surface = Color(0xFFFFFFFF), surfaceHi = Color(0xFFEEE9E3),
     ink = Color(0xFF1C1916), text = Color(0xFF2A2622),
@@ -391,8 +392,8 @@ val CalmaClar = paleta(
 )
 val CalmaFosc = paleta(
     dark = true,
-    accent = Color(0xFFE8A96B), accentSoft = Color(0xFFF2BE88),
-    aqua = Color(0xFF7FC8B8), sand = Color(0xFFE8B75A),
+    accent = Color(0xFF7FC2B4), accentSoft = Color(0xFFA3D6CB),
+    aqua = Color(0xFF8FB8E8), sand = Color(0xFFE8B75A),
     bg = Color(0xFF1B1A19), abyss = Color(0xFF151413),
     surface = Color(0xFF252322), surfaceHi = Color(0xFF2F2C2A),
     ink = Color(0xFFF2EFE9), text = Color(0xFFDCD7D0),
@@ -505,6 +506,35 @@ val GregalTemes: List<GregalTema> = listOf(
 
 fun temaPerId(id: String?): GregalTema =
     GregalTemes.firstOrNull { it.id == id } ?: GregalTemes.first { it.id == TemaPerDefecte }
+
+/** Un color d'accent triat a part del tema, com `data-accent` de la web
+ *  (`internal/web/app/accents.css`, els mateixos valors): una tinta per als
+ *  temes foscos i una de més fosca per als clars, amb el seu to d'hover. */
+data class GregalAccent(val id: String, val fosc: Color, val foscHi: Color, val clar: Color, val clarHi: Color) {
+    fun perMode(fosc_: Boolean): Color = if (fosc_) fosc else clar
+}
+
+/** Els accents, en l'ordre del selector. «tema» (cap d'aquests) vol dir el del tema. */
+val GregalAccents: List<GregalAccent> = listOf(
+    GregalAccent("escuma", Color(0xFF8A9BF0), Color(0xFFB0BCF7), Color(0xFF3E4DBA), Color(0xFF2F3C9C)),
+    GregalAccent("mar", Color(0xFF7FC2B4), Color(0xFFA3D6CB), Color(0xFF0C675D), Color(0xFF08524A)),
+    GregalAccent("ambre", Color(0xFFE8A96B), Color(0xFFF2BE88), Color(0xFF8A500C), Color(0xFF6E3F08)),
+    GregalAccent("argila", Color(0xFFD98B6A), Color(0xFFE8A58A), Color(0xFF96421F), Color(0xFF7A3417)),
+    GregalAccent("salvia", Color(0xFFA6C09C), Color(0xFFC0D4B8), Color(0xFF45633D), Color(0xFF354E2F)),
+    GregalAccent("pervinca", Color(0xFFA8A6E2), Color(0xFFC4C2EE), Color(0xFF524DAE), Color(0xFF413C93)),
+    GregalAccent("os", Color(0xFFE6DCCB), Color(0xFFF3ECDF), Color(0xFF4A4339), Color(0xFF2F2A23)),
+    GregalAccent("rosa", Color(0xFFD9A2AC), Color(0xFFE8BCC4), Color(0xFF9A3C51), Color(0xFF7E2F41)),
+)
+
+fun accentPerId(id: String?): GregalAccent? = GregalAccents.firstOrNull { it.id == id }
+
+/** La paleta amb l'accent triat; amb «tema» o un id desconegut, tal qual.
+ *  Damunt de l'accent hi va el fons en fosc i el blanc en clar. */
+fun GregalPalette.withAccent(id: String?): GregalPalette {
+    val a = accentPerId(id) ?: return this
+    return if (dark) copy(sea = a.fosc, seaClara = a.foscHi, onSea = deepTop)
+    else copy(sea = a.clar, seaClara = a.clarHi, onSea = Color.White)
+}
 
 /** Tria la paleta: el tema triat ([TemaPerDefecte] si no n'hi ha) i el mode
  *  ('clar', 'fosc' o 'sistema', com la web). */

@@ -175,6 +175,30 @@ class Prefs(val ctx: Context) {
     var temaApp: String
         get() = p.getString("temaApp", TemaPerDefecte) ?: TemaPerDefecte
         set(v) { p.edit().putString("temaApp", v).apply() }
+    /** Color d'accent: un id de `GregalAccents`, o «tema» per al del tema. */
+    var accent: String
+        get() = p.getString("accent", "tema") ?: "tema"
+        set(v) { p.edit().putString("accent", v).apply() }
+    /** Com es veuen els xats dels vents: fons, vel, bombolles, text i aire (WindChatLook.kt). */
+    var chatLook: ChatLook
+        get() = ChatLooks.sanitize(ChatLook(
+            wallpaper = p.getString("chatWallpaper", "none") ?: "none",
+            veil = p.getFloat("chatVeil", ChatLooks.DEFAULT_VEIL),
+            bubbles = p.getString("chatBubbles", "suau") ?: "suau",
+            text = p.getString("chatText", "normal") ?: "normal",
+            dense = p.getBoolean("chatDense", false),
+            perWind = ChatLooks.decodePerWind(p.getString("chatWallpaperWinds", "{}")),
+        ))
+        set(v) {
+            val s = ChatLooks.sanitize(v)
+            p.edit().putString("chatWallpaper", s.wallpaper).putFloat("chatVeil", s.veil).putString("chatBubbles", s.bubbles)
+                .putString("chatText", s.text).putBoolean("chatDense", s.dense)
+                .putString("chatWallpaperWinds", ChatLooks.encodePerWind(s.perWind)).apply()
+        }
+    /** Els vents que treballen sols, sense demanar permís per a cada pas (WindAutonomy). */
+    var windAutonomous: Set<String>
+        get() = p.getStringSet("windAutonomous", emptySet())?.toSet() ?: emptySet()
+        set(v) { p.edit().putStringSet("windAutonomous", v.toSet()).apply() }
     /** Missing/automatic preference follows only the device's primary locale. */
     val idiomaChoice: String
         get() = p.getString("idioma", "system").let { if (it == "ca" || it == "en") it else "system" }
@@ -277,7 +301,8 @@ class MainActivity : ComponentActivity() {
             val temaApp by vm.temaApp.collectAsState()
             val foscSistema = isSystemInDarkTheme()
             val glass by vm.glass.collectAsState()
-            val pal = paletteFor(temaApp, tema, foscSistema).let { if (glass) it.glassy() else it }
+            val accent by vm.accent.collectAsState()
+            val pal = paletteFor(temaApp, tema, foscSistema).withAccent(accent).let { if (glass) it.glassy() else it }
             val scheme = pal.scheme()
             val dark = esFosc(tema, foscSistema)
             val view = LocalView.current
@@ -306,7 +331,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides vm.expressiveMotion.collectAsState().value, LocalAvatarTheme provides vm.avatarTheme.collectAsState().value, androidx.compose.ui.platform.LocalUriHandler provides uris) {
+            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides vm.expressiveMotion.collectAsState().value, LocalAvatarTheme provides vm.avatarTheme.collectAsState().value, LocalWindPhotos provides vm.windPhotos.collectAsState().value, androidx.compose.ui.platform.LocalUriHandler provides uris) {
             MaterialTheme(colorScheme = scheme, typography = gregalTypography(), shapes = gregalShapes()) {
                 val screen by vm.screen.collectAsState()
                 val connected by vm.connected.collectAsState()

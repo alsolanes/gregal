@@ -18,6 +18,49 @@ import (
 // animacions vistoses només s'encenen quan hi ha alguna cosa a dir. En repòs
 // el TUI es queda quiet a posta, que és una eina de treball i no una demo.
 
+// windSpinnerFrames és el pols del vent quan l'agent treballa.
+var windSpinnerFrames = []string{"·", "~", "≈", "≋", "≈", "~"}
+
+// windWaveLine pinta la línia d'horitzó animada: la cresta de vent
+// (·~≈≋≋≋≈~·) llisca suaument de dreta a esquerra (vent de gregal, NE)
+// mentre hi ha feina en marxa. Sempre fa exactament width cel·les.
+func windWaveLine(width, frame int) string {
+	if width < 4 {
+		return ""
+	}
+	period := width + len(waveCrest)
+	// De dreta a esquerra: el vent bufa del nord-est.
+	start := width - (frame % period)
+	out := make([]rune, width)
+	for i := range out {
+		out[i] = '─'
+	}
+	var b strings.Builder
+	crestStart, crestEnd := width, -1
+	for i, r := range waveCrest {
+		if idx := start + i; idx >= 0 && idx < width {
+			out[idx] = r
+			if idx < crestStart {
+				crestStart = idx
+			}
+			if idx+1 > crestEnd {
+				crestEnd = idx + 1
+			}
+		}
+	}
+	if crestStart < crestEnd {
+		if crestStart > 0 {
+			b.WriteString(waveStyle.Render(string(out[:crestStart])))
+		}
+		b.WriteString(projectStyle.Render(string(out[crestStart:crestEnd])))
+		if crestEnd < width {
+			b.WriteString(waveStyle.Render(string(out[crestEnd:])))
+		}
+		return b.String()
+	}
+	return waveStyle.Render(string(out))
+}
+
 // tideCrest són els glifs de l'onada segons com de lluny queden del cim:
 // cim, vessant, cua i escuma. Omplir tot el buit de patró repetit semblava
 // soroll; una sola onada que passa es llegeix com el que és.

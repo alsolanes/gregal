@@ -1651,6 +1651,11 @@ dialog.gc-prev-full .gc-prev-frame { height:calc(100% - 40px) !important; resize
 :root[data-product="vents"] #side :is(button,a)[data-view="vents"],
 :root[data-product="vents"] #side :is(button,a)[data-view="raco"],
 :root[data-product="vents"] #side :is(button,a)[data-view="automatitzacions"] { display:none !important; }
+/* Gregal Docs és de Codi: a Vents la fila quedava sola a dalt de la barra,
+   damunt de «Nova conversa». El panell de documents que obre un vent en
+   escriure'n un continua sortint al costat del xat. */
+:root[data-product="vents"] #side #docsHomeBtn,
+:root[data-product="vents"] #topDocsBtn { display:none !important; }
 
 /* Tempesta (winds_tempesta.go): el botó «A fons» i el tauler dels agents mentre treballen. */
 .vw-tempesta-toggle { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border:0; background:transparent; color:var(--muted); font:inherit; padding:0; border-radius:999px; cursor:pointer; }
@@ -1877,7 +1882,18 @@ button.vw-toast-close .ui-icon { width:16px; height:16px; }
    en text i punts, no en píndoles. */
 /* La columna es queda ampla (--vw-measure de 64rem, com Claude o Codex), però
    centrada i amb marge als costats: en una finestra gran ja no toca les vores. */
-.wind-workspace .vw-thread-view { padding-left:max(24px, calc((100% - var(--llegible)) / 2)); padding-right:max(24px, calc((100% - var(--llegible)) / 2)); }
+/* El marge va dins de cada peça, no a la vista: la llista que fa scroll ocupa tota
+   l'amplada i la seva barra queda a la vora dreta de la finestra, no enganxada a la columna. */
+.wind-workspace .vw-thread-view { --vw-gut:max(24px, calc((100% - var(--llegible)) / 2)); padding-left:0; padding-right:0; }
+.wind-workspace .vw-thread-view > :not(.vw-messages, .vw-work, .pnav, .pnav-tip, .vw-voice-strip) { margin-left:var(--vw-gut); margin-right:var(--vw-gut); }
+.wind-workspace .vw-thread-view > :is(.vw-messages, .vw-work) { padding-left:var(--vw-gut); padding-right:var(--vw-gut); }
+@media(min-width:761px) { .wind-workspace .vw-thread-view > .vw-messages.pnav-on { padding-right:max(var(--vw-gut), 36px); } }
+@media(min-width:900px) {
+  .wind-workspace.vw-corner-active .vw-thread-view:has(> .vw-corner-spot) > .vw-messages { padding-right:calc(var(--vw-gut) + 108px); }
+}
+@media(min-width:900px) and (max-width:1199.98px) {
+  .wind-workspace.vw-corner-active #workbench:has(> .vw-computer-pane, > #docsPanel:not([hidden])) .vw-thread-view > .vw-messages { padding-right:var(--vw-gut); }
+}
 .vw-messages .vw-message-text table { border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; background:var(--surface); margin:10px 0 14px; }
 .vw-messages .vw-message-text table :is(th,td) { border:0; border-bottom:1px solid var(--line); padding:9px 14px; }
 .vw-messages .vw-message-text table tr:last-child td { border-bottom:0; }

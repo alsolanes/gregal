@@ -42,19 +42,19 @@ func ratoli(m Model, x, y int, accio tea.MouseAction, boto tea.MouseButton) (Mod
 func TestSeleccioArrossegarCopiaElRang(t *testing.T) {
 	m := modelAmbText(t, "alfa beta gamma", "delta epsilon", "zeta")
 	y0, y1 := filaPantalla(t, m, "alfa"), filaPantalla(t, m, "delta")
-	m, cmd := ratoli(m, strings.Index("alfa beta gamma", "beta"), y0, tea.MouseActionPress, tea.MouseButtonLeft)
+	m, cmd := ratoli(m, m.margeEsquerre()+strings.Index("alfa beta gamma", "beta"), y0, tea.MouseActionPress, tea.MouseButtonLeft)
 	if cmd != nil || !m.sel.arrossega {
 		t.Fatalf("el clic a la conversa ha d'iniciar la selecció: %+v", m.sel)
 	}
-	m, _ = ratoli(m, 10, y0, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m, _ = ratoli(m, len("delta")-1, y1, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m, _ = ratoli(m, m.margeEsquerre()+10, y0, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m, _ = ratoli(m, m.margeEsquerre()+len("delta")-1, y1, tea.MouseActionMotion, tea.MouseButtonLeft)
 	if !m.sel.actiu {
 		t.Fatal("arrossegar ha de deixar una selecció activa")
 	}
 	if got := m.textSeleccionat(); got != "beta gamma\ndelta" {
 		t.Fatalf("text=%q", got)
 	}
-	m, cmd = ratoli(m, len("delta")-1, y1, tea.MouseActionRelease, tea.MouseButtonLeft)
+	m, cmd = ratoli(m, m.margeEsquerre()+len("delta")-1, y1, tea.MouseActionRelease, tea.MouseButtonLeft)
 	if cmd == nil || m.sel.arrossega || !m.sel.actiu {
 		t.Fatalf("en deixar anar s'ha de copiar i mantenir el ressaltat: cmd=%v sel=%+v", cmd != nil, m.sel)
 	}
@@ -70,9 +70,9 @@ func TestSeleccioArrossegarCopiaElRang(t *testing.T) {
 func TestSeleccioAlliberamentPerdut(t *testing.T) {
 	m := modelAmbText(t, "alfa beta gamma")
 	y := filaPantalla(t, m, "alfa")
-	m, _ = ratoli(m, 0, y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m, _ = ratoli(m, 3, y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m, cmd := ratoli(m, 9, y, tea.MouseActionMotion, tea.MouseButtonNone)
+	m, _ = ratoli(m, m.margeEsquerre(), y, tea.MouseActionPress, tea.MouseButtonLeft)
+	m, _ = ratoli(m, m.margeEsquerre()+3, y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m, cmd := ratoli(m, m.margeEsquerre()+9, y, tea.MouseActionMotion, tea.MouseButtonNone)
 	if cmd == nil || m.sel.arrossega || m.textSeleccionat() != "alfa" {
 		t.Fatalf("cmd=%v sel=%+v text=%q", cmd != nil, m.sel, m.textSeleccionat())
 	}

@@ -69,3 +69,26 @@ func TestLaBarraAdverteixDeLAbastTotal(t *testing.T) {
 		t.Fatalf("cal l'avís d'abast total:\n%s", linia)
 	}
 }
+
+func TestAltPCanviaPermisosAMigTorn(t *testing.T) {
+	m := modelDeBarra(t, 120)
+	m.busy = true
+	m.agentActive = true
+	pol := m.policy
+	// Per defecte: edits -> Alt+P -> full -> Alt+P -> ask -> Alt+P -> edits.
+	mod, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}, Alt: true})
+	m1 := mod.(Model)
+	if !m1.permissive || m1.mode != "autonomous" {
+		t.Fatalf("esperat full/autonomous, got permissive=%v mode=%s", m1.permissive, m1.mode)
+	}
+	mod, _ = m1.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}, Alt: true})
+	m2 := mod.(Model)
+	if m2.permissive || !m2.policy.AskEdits || pol != m2.policy {
+		t.Fatalf("esperat ask al mateix punter policy: permissive=%v askEdits=%v samePtr=%v", m2.permissive, m2.policy.AskEdits, pol == m2.policy)
+	}
+	mod, _ = m2.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}, Alt: true})
+	m3 := mod.(Model)
+	if m3.permissive || m3.policy.AskEdits {
+		t.Fatalf("esperat edits: permissive=%v askEdits=%v", m3.permissive, m3.policy.AskEdits)
+	}
+}

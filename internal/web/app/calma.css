@@ -6,7 +6,7 @@
    - Inici: salutació, compositor gran i el que pots continuar en targetes.
    Paletes: el fosc és l'«Instrument» (grafit i ocre); «Negre pur»
    és el mateix amb negre de debò (AMOLED) i «Calma» la variant càlida
-   (grafit i ambre), totes dues a Preferències → Tema. */
+   (grafit i mar), totes dues a Preferències → Tema. */
 
 /* ---------- Paletes ---------- */
 :root, :root[data-theme="dark"] {
@@ -35,15 +35,19 @@
   --bg:#1B1A19; --sidebar:#151413; --panel:#151413;
   --surface:#252322; --surface-hi:#2F2C2A; --line:rgba(255,240,225,.07);
   --line-hi:rgba(255,240,225,.14); --ink:#F2EFE9; --text:#DCD7D0;
-  --muted:#A29D94; --faint:#948F87; --accent:#E8A96B; --accent-hi:#F2BE88;
-  --green:#8FCB8A; --amber:#E8B75A; --red:#EE8E80; --onada:#7FC8B8; --lila:#C9A8E8;
+  --muted:#A29D94; --faint:#948F87; --accent:#7FC2B4; --accent-hi:#A3D6CB;
+  /* L'accent és el verd d'aigua del gregal: l'ambre d'abans es confonia amb
+     l'ambre dels avisos. --onada passa a blau cel perquè no coincideixi amb
+     l'accent (tauler: «a punt» és onada i «en curs» és l'accent). */
+  --green:#8FCB8A; --amber:#E8B75A; --red:#EE8E80; --onada:#8FB8E8; --lila:#C9A8E8;
   --lila-fons:#2E2638; --hover:rgba(255,240,225,.05); --hover-alt:rgba(255,240,225,.08);
   --raised:rgba(255,255,255,.02); --edge:rgba(255,240,225,.12);
-  --accent-soft:rgba(232,169,107,.12); --accent-soft-hi:rgba(232,169,107,.22);
+  --accent-soft:rgba(127,194,180,.12); --accent-soft-hi:rgba(127,194,180,.22);
   --ok-soft:rgba(143,203,138,.12); --ombra:rgba(0,0,0,.45);
   --amber-soft:rgba(232,183,90,.14); --red-soft:rgba(238,142,128,.12);
   --codi-fons:#151413; --codi-vora:rgba(255,240,225,.16);
   --composer:#252322; --on-accent:#1B1A19;
+  --send-glow:rgba(127,194,180,.22);
 }
 :root[data-theme="light"] { --composer:#FFFFFF; --on-accent:#FFFFFF;
   --user-bubble:var(--surface-hi); --on-user-bubble:var(--ink); --peach:#A3461C; --sage:#5E726D; --lime:#EDBE7E;
@@ -179,7 +183,7 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 /* Centrat òptic: el text (el que pesa) va sobre l'eix del compositor i el logo penja a l'esquerra;
    el mateix espai buit a la dreta (logo + separació) compensa la caixa. */
 #hero h1 { padding-right:48px; }
-:root[data-theme="calma"] #hero h1::before, :root[data-theme="calma"] #side .brand .rail-brand img { filter:hue-rotate(160deg) saturate(.8) brightness(1.02); }
+:root[data-theme="calma"] #hero h1::before, :root[data-theme="calma"] #side .brand .rail-brand img { filter:hue-rotate(-63deg) saturate(.8) brightness(1.02); }
 /* A l'inici, sota el camp només hi queda la carpeta on treballarà la conversa. */
 #conversationPane:has(#hero:not([hidden])) #hint { font-size:0; justify-content:center; }
 #conversationPane:has(#hero:not([hidden])) #hint > :not(#hintFolder) { display:none; }

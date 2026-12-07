@@ -112,6 +112,27 @@ func withWindWorkspaceScope(ctx context.Context, ws string) context.Context {
 	return context.WithValue(ctx, interactiveWindKey{}, scope)
 }
 
+// autonomousWindCtx: «Treballa sol» (el client envia autonomous:true). El torn
+// fa servir el mode autònom de l'agent: el que els altres torns preguntarien
+// passa sol i, en lloc de fer preguntes, el vent tria i ho diu al final. Les
+// portes dures (ordres perilloses, la primera publicació pública, els túnels,
+// les regles «Mai» i «Pregunta'm» de la persona) continuen preguntant.
+// Només un torn que actua (code) es fa autònom; un de només lectura, no.
+func autonomousWindCtx(ctx context.Context) context.Context {
+	scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope)
+	if !ok || scope.mode != agent.ModeCode {
+		return ctx
+	}
+	scope.mode = agent.ModeAutonomous
+	return context.WithValue(ctx, interactiveWindKey{}, scope)
+}
+
+// windAutonomous diu si el torn treballa sol (autonomousWindCtx).
+func windAutonomous(ctx context.Context) bool {
+	scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope)
+	return ok && scope.mode == agent.ModeAutonomous
+}
+
 func (s *Server) readOnlyWindCtx(ctx context.Context) context.Context {
 	scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope)
 	if !ok {
