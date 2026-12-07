@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Android
+
+- **APK de prova que conviu amb el Gregal instal·lat.** `./gradlew assembleDebug -Pgregal.testInstall` dona un APK amb el paquet `xyz.solanes.gregal.test`, el nom «Gregal Proves» i el fitxer `Gregal-Proves-<versió>.apk`. Abans, un APK signat amb una clau different de la de les releases no es podia instal·lar a sobre de l'app publicata: calia esborrar-la i es perdien els ajustos. Ara s'instal·la al costat i l'altre Gregal segueix igual (dades separades; aquest no rep actualitzacions per OTA).
+
 ## v1.131.1 - 2026-12-07 - Xats de Codi en directe i compositor més net
 
 ### Android

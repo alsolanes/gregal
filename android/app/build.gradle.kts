@@ -60,13 +60,23 @@ val fcmConfig: Map<String, String> = run {
 }
 val fcmOn = fcmConfig.isNotEmpty()
 
+// Build de prova que conviu amb el Gregal instal·lat. Les APK es poden signar
+// amb claus diferents (la de debug, aquí), i Android no deixa instal·lar damunt
+// d'una app signada d'una altra manera: caldria esborrar-la i es perdrien els
+// ajustos. Amb altre paquet el sistema les tracta com dues apps, així que
+// `-Pgregal.testInstall` dona un APK que s'instal·la AL VORET del de sempre,
+// sense esborrar res. Dades i ajustos són separats i no rep OTA.
+val testInstall = project.hasProperty("gregal.testInstall")
+
 android {
     namespace = "xyz.solanes.gregal"
     compileSdk = 36
 
     defaultConfig {
         applicationId = if (project.hasProperty("gregal.plotsPreview")) "xyz.solanes.gregal.vents" else "xyz.solanes.gregal"
-        manifestPlaceholders["gregalAppLabel"] = if (project.hasProperty("gregal.plotsPreview")) "Gregal Vents" else "Gregal"
+        manifestPlaceholders["gregalAppLabel"] =
+            if (project.hasProperty("gregal.plotsPreview")) "Gregal Vents"
+            else if (testInstall) "Gregal Proves" else "Gregal"
         minSdk = 26
         targetSdk = 34
         versionCode = if (project.hasProperty("gregal.plotsPreview")) 270 else 68
@@ -79,7 +89,11 @@ android {
     // L'APK surt amb el nom de l'app i la versió: «Gregal-Vents-<versió>-arm64-v8a.apk» no
     // deia ni quina app era ni quina versió, i al mòbil totes es deien igual.
     applicationVariants.all {
-        val etiqueta = if (project.hasProperty("gregal.plotsPreview")) "Gregal-Vents-" else "Gregal-Android-"
+        val etiqueta = when {
+            project.hasProperty("gregal.plotsPreview") -> "Gregal-Vents-"
+            testInstall -> "Gregal-Proves-"
+            else -> "Gregal-Android-"
+        }
         val base = etiqueta + versionName.orEmpty().removeSuffix("-vents")
         outputs.all {
             val abi = filters.joinToString("-") { it.identifier }
@@ -110,7 +124,8 @@ android {
 
     buildTypes {
         debug {
-            if (project.hasProperty("gregal.scrollTest")) applicationIdSuffix = ".scrolltest"
+            if (testInstall) applicationIdSuffix = ".test"
+            else if (project.hasProperty("gregal.scrollTest")) applicationIdSuffix = ".scrolltest"
         }
         // La build que es publica. Abans sortia l'APK de debug: una app
         // «debuggable» corre Compose sense R8 ni els perfils de referència de
@@ -118,6 +133,7 @@ android {
         // Signa amb la mateixa clau que les de debug perquè l'OTA s'instal·li
         // damunt de les versions que ja hi ha als mòbils.
         release {
+            if (testInstall) applicationIdSuffix = ".test"
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
