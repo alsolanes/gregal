@@ -1,0 +1,16 @@
+/* Barra lateral a mida (side-resize.js). --side-w només hi és quan la persona
+   l'ha arrossegada; sense, mana l'amplada de cada tema. Només a l'escriptori:
+   per sota de 761 px la barra és un calaix amb la seva amplada. */
+.side-resizer { display:none; }
+@media (min-width:761px) {
+  #side .side-resizer { display:block; position:absolute; top:0; right:-3px; bottom:0; width:7px; z-index:25; cursor:col-resize; touch-action:none; }
+  #side .side-resizer::after { content:""; position:absolute; top:0; bottom:0; left:3px; width:1px; background:transparent; transition:background .12s; }
+  #side .side-resizer:hover::after, #side .side-resizer:focus-visible::after, body.side-dragging #side .side-resizer::after { background:var(--accent, var(--line)); width:2px; left:2px; }
+  #side .side-resizer:focus-visible { outline:none; }
+  #side.compact .side-resizer, #side.closed .side-resizer { display:none; }
+  html body.side-sized #side:not(.compact) { width:var(--side-w) !important; min-width:var(--side-w) !important; }
+  html body.side-sized #side.closed:not(.compact) { margin-left:calc(-1 * var(--side-w)) !important; }
+  body.side-dragging { cursor:col-resize; user-select:none; }
+  body.side-dragging #side { transition:none !important; }
+  body.side-dragging iframe, body.side-dragging webview { pointer-events:none; }
+}
