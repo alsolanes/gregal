@@ -98,6 +98,11 @@ server is found changes.
   other.
 - `-Pgregal.skipBackend` builds a remote-only APK. The app then hides
   "This device".
+- Debug APK (no release keystore needed: the debug variant is signed with the
+  auto-generated `~/.android/debug.keystore`): `./apk-debug.sh`, which runs
+  `./gradlew :app:assembleDebug`. Extra Gradle properties pass straight
+  through, e.g. `./apk-debug.sh -Pgregal.abi=arm64-v8a` for a single-ABI build
+  or `./apk-debug.sh -Pgregal.skipBackend` to skip the Go backend.
 
 ### Process and storage (`LocalServer.kt`)
 
