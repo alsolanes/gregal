@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.129.1 - 2026-12-07 - Barra lateral redimensionable
+
 - **La barra lateral es pot fer més ampla o més estreta.** A la web i a l'escriptori, arrossega la vora dreta de la barra (o fes-hi focus i fes servir les fletxes); l'amplada es recorda i un doble clic torna a la del tema.
 
 ## v1.129.0 - 2026-12-07 - Tasques llargues que acaben, servidors d'un sol slot i progrés de les colles
