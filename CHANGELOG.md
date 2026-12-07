@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Android
+
+- **El xat de Codi que s'està fent ja surt a Xats.** Fins ara la llista només ensenyava les converses de Codi desades, i l'autosave només escriu en acabar el torn: mentre l'agent treballava, el xat no apareixia enlloc. Ara surt al capdamunt de Xats amb la tasca com a títol, la carpeta on treballa i «està treballant…», i en tocar-lo s'obre el xat viu (sense reprendre cap fitxer que encara no existeix). Mentre Xats és obert la llista es refresca cada cinc segons, així que en acabar el torn el xat passa a la llista de desats sense duplicar-se.
+
 ## v1.131.0 - 2026-12-07 - Selector de model amb pistes, raonament i imatges
 
 - **El selector de model només mostra models de xat.** Els models d'imatge i d'embeddings sortien barrejats amb els de xat, i triar-ne un trencava la conversa. Ara cada model diu de quina mena és (`/api/models` porta `kinds`) i el selector, a la web i a Android, només llista els que poden xatejar, amb pistes curtes del que saben fer: «veu imatges», «raona» i quant context aguanten (`caps`).

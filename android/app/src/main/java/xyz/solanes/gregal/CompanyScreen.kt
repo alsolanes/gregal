@@ -273,7 +273,17 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var libraryOpen by remember { mutableStateOf(false) }
     var inboxFilter by rememberSaveable { mutableStateOf("all") }
     val sessions by vm.sessions.collectAsState()
+    val liveRun by vm.active.collectAsState()
     LaunchedEffect(tab, conn) { if (tab == "chats") vm.loadSessions(quiet = true) }
+    // Amb Xats obert, el torn en marxa es refresca sol: si acaba, la fila deixa
+    // de dir que treballa i la conversa ja hi és desada; si en comença un altre,
+    // apareix sense haver de canviar de pestanya.
+    LaunchedEffect(tab, conn) {
+        while (tab == "chats") {
+            kotlinx.coroutines.delay(5_000)
+            if (vm.active.value != null) vm.loadSessions(quiet = true)
+        }
+    }
     androidx.activity.compose.BackHandler(enabled = manage && open == null && !creator.first) { manage = false }
     androidx.activity.compose.BackHandler(enabled = searching && !manage && open == null && !creator.first && creation == null) {
         searching = false; query = ""
@@ -565,7 +575,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         }
                     }
                     // Les converses de Codi, a la mateixa llista (abans en un altre mode).
-                    val codeRows = if (inboxFilter == "all" || inboxFilter == "code") codeInbox(sessions, query) else emptyList()
+                    val codeRows = if (inboxFilter == "all" || inboxFilter == "code") codeInboxWithLive(sessions, liveRun, query) else emptyList()
                     if (rows.isEmpty() && codeRows.isEmpty()) item {
                         if (query.isBlank() && inboxFilter == "unread") EmptyInboxFilter(lang, "unread", ventsCopy(lang, "all")) { inboxFilter = "all" }
                         else if (query.isBlank() && inboxFilter == "code") EmptyInboxFilter(lang, "code", codeNewLabel(lang)) { vm.newSession() }
@@ -585,7 +595,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         sharedChats.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) },
                         sharedBusy, lang) { vm.openVentsChat("shared:$it") }
                     codeChatRows(codeRows, lang, max = if (inboxFilter == "code") Int.MAX_VALUE else 5,
-                        onOpen = { vm.resumeSession(it) }, onAll = { vm.go(Screen.Sessions); vm.loadSessions() })
+                        onOpen = { vm.resumeSession(it) }, onLive = { vm.go(Screen.Chat) },
+                        onAll = { vm.go(Screen.Sessions); vm.loadSessions() })
                     val firstIdle = rows.indexOfFirst { !it.hasMessages }
                     val idleKey = if (query.isBlank() && firstIdle > 0) rows[firstIdle].key else null
                     // Grups: favorits a dalt, després les seccions temàtiques, i la

@@ -57,6 +57,33 @@ class CodeInboxTest {
         assertEquals(listOf("s9"), codeInbox(sessions, "api").map { it.name })
     }
 
+    private fun run(task: String = "Arregla el parser\nsegona línia", project: String = "gregal-live") =
+        ActiveAgent(1, task, "2026-12-07T21:00:00+01:00", "code", "code", project, emptyList())
+
+    @Test fun theRunningConversationWithoutAFileYetComesFirst() {
+        val rows = codeInboxWithLive(sessions, run())
+        assertEquals("Arregla el parser", rows[0].title)
+        assertEquals("gregal-live", rows[0].folder)
+        assertEquals("", rows[0].name)
+        assertTrue(rows[0].working)
+        assertEquals(listOf("s3", "s9"), rows.drop(1).map { it.name })
+        // La cerca també el troba, i el descarta si no hi toca.
+        assertEquals("", codeInboxWithLive(sessions, run(), "parser").first().name)
+        assertEquals(listOf("s3"), codeInboxWithLive(sessions, run(), "tokens").map { it.name })
+    }
+
+    @Test fun aSavedConversationThatIsRunningIsMarkedAndNotDuplicated() {
+        val saved = sessions.map { if (it.name == "s3") it.copy(current = true) else it }
+        val rows = codeInboxWithLive(saved, run())
+        assertEquals(listOf("s3", "s9"), rows.map { it.name })
+        assertTrue(rows[0].working)
+        assertTrue(!rows[1].working)
+    }
+
+    @Test fun withoutARunTheListIsTheSavedOne() {
+        assertEquals(codeInbox(sessions), codeInboxWithLive(sessions, null))
+    }
+
     @Test fun folderNamesAndTimesAreRead() {
         assertEquals("botiga", folderName("/home/anna/botiga/"))
         assertEquals("web", folderName("C:\\dev\\web"))
@@ -114,6 +141,28 @@ class CodeInboxTest {
             idleUntil { vm.screen.value == Screen.Chat }
             assertTrue(server.requests.any { it.startsWith("POST /api/resume") })
             assertEquals(Screen.Chat, vm.screen.value)
+        }
+    }
+
+    @Test fun aRunningCodeChatShowsInTheListSayingItIsWorkingAndOpensTheChat() {
+        FakeGregal { path ->
+            when {
+                path.startsWith("/api/sessions") -> sessionsJson
+                path.startsWith("/api/active") -> """{"active":{"id":7,"task":"Arregla el parser\nsegona línia",
+                    "started_at":"2026-12-07T21:00:00Z","role":"code","mode":"code",
+                    "project":"gregal-live","events":[]}}"""
+                path.startsWith("/api/resume") -> """{"transcript":[{"role":"user","content":"hola"}],"msgs":1}"""
+                else -> "{}"
+            }
+        }.use { server ->
+            val vm = chats(server)
+            // El xat que s'està fent encara no té fitxer: surt a dalt i diu que treballa.
+            ui.onNodeWithText("Arregla el parser").assertExists()
+            ui.onNodeWithText("està treballant…").assertExists()
+            ui.onNodeWithText("Arregla el parser").performClick()
+            idleUntil { vm.screen.value == Screen.Chat }
+            // És el xat viu de l'app: no es reprèn cap fitxer que encara no existeix.
+            assertTrue(server.requests.none { it.startsWith("POST /api/resume") })
         }
     }
 
