@@ -164,6 +164,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _models = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val models: StateFlow<Map<String, List<String>>> = _models
+    /** Tipus i capacitats dels models (buit amb servidors antics: tot és xat). */
+    private val _modelMeta = MutableStateFlow(ModelMeta())
+    val modelMeta: StateFlow<ModelMeta> = _modelMeta
+    /** D'on surten les imatges; null si el servidor no ho diu (antic). */
+    private val _imagesSetting = MutableStateFlow<ImagesSetting?>(null)
+    val imagesSetting: StateFlow<ImagesSetting?> = _imagesSetting
 
     /** «A fons»: el model de cada agent i la síntesi ("" = automàtic); null mentre no se sap. */
     private val _tempestaModels = MutableStateFlow<Map<String, String>?>(null)
@@ -856,6 +862,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _jobs.value = emptyList()
         _runs.value = emptyList()
         _models.value = emptyMap()
+        _modelMeta.value = ModelMeta()
+        _imagesSetting.value = null
         _tempestaModels.value = null
         _providers.value = emptyList()
         _catalog.value = emptyList()
@@ -2566,9 +2574,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val c = _conn.value
         viewModelScope.launch {
             try {
-                val entries = withContext(Dispatchers.IO) { c.api().getProviders() }
+                val (entries, images) = withContext(Dispatchers.IO) { c.api().getProvidersAndImages() }
                 if (_conn.value == c) {
                     _providers.value = entries
+                    _imagesSetting.value = images
                     _needsProvider.value = entries.none { it.hasKey() }
                 }
             } catch (e: Exception) {
@@ -2590,6 +2599,38 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 if (_conn.value == c) _provMsg.value = appText("app.menu.providerSaveError", e.message.orEmpty())
             }
+        }
+    }
+
+    /**
+     * Tria d'on surten les imatges: "" = automàtic (treu el rol), "off" =
+     * desactivades, o «proveïdor/model» d'un model d'imatges.
+     */
+    fun setImageModel(ref: String) {
+        val c = _conn.value
+        val (provider, model) = when (ref) {
+            "" -> "" to ""
+            // «off» no necessita proveïdor, però se n'envia un de conegut per si el servidor el demana.
+            "off" -> (_imagesSetting.value?.provider?.ifBlank { null }
+                ?: _providers.value.firstOrNull()?.name.orEmpty()) to "off"
+            else -> ref.substringBefore('/') to ref.substringAfter('/')
+        }
+        // Optimista: la fila canvia de seguida; la recàrrega diu la veritat.
+        _imagesSetting.value?.let { prev ->
+            _imagesSetting.value = when (ref) {
+                "" -> ImagesSetting("auto")
+                "off" -> ImagesSetting("off")
+                else -> prev.copy(mode = "model", provider = provider, model = model)
+            }
+        }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { if (_conn.value == c) c.api().setImageModel(provider, model) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (_conn.value == c) notify(appText("app.images.saveError", e.message.orEmpty()))
+            }
+            if (_conn.value == c) loadProviders()
         }
     }
 
@@ -3615,10 +3656,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val c = _conn.value
         viewModelScope.launch {
             try {
-                val (m, _, winds) = withContext(Dispatchers.IO) { c.api().getModels() }
+                val info = withContext(Dispatchers.IO) { c.api().getModels() }
                 if (_conn.value == c) {
-                    _models.value = m
-                    _windsModel.value = winds
+                    _models.value = info.models
+                    _modelMeta.value = info.meta
+                    _windsModel.value = info.windsSelected
                 }
             } catch (e: Exception) {
                 if (_conn.value == c) notify(appText("app.status.models", e.message.orEmpty()))

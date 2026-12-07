@@ -994,6 +994,9 @@ export const models = {
         '</div>' +
         '<div class="mp-list" role="listbox"></div>' +
       '</div>' +
+      // Raonament i imatges: els dos ajustos que van amb el model, a la vista.
+      '<div class="mp-think" hidden></div>' +
+      '<div class="mp-images" hidden></div>' +
       '<details class="mp-advanced-roles">' +
         '<summary>' + T('models.advancedRoles') + '</summary>' +
         '<div class="mp-advanced-body">' +
@@ -1037,9 +1040,18 @@ export const models = {
       return;
     }
     const cur = String(this.data.current || '').replace(/ \(override\)$/, '');
+    // kinds/caps (servidors nous): les imatges i els embeddings no són models
+    // de xat; abans sortien barrejats i triar-ne un trencava la conversa.
+    const kinds = this.data.kinds || {}, caps = this.data.caps || {};
     this.all = [];
+    this.images = [];
     Object.keys(this.data.models || {}).sort().forEach(p => {
-      (this.data.models[p] || []).forEach(m => this.all.push({ prov: p, id: m, sel: p + '/' + m, cur: p + '/' + m === cur }));
+      (this.data.models[p] || []).forEach(m => {
+        const sel = p + '/' + m, kind = kinds[sel] || 'chat';
+        const item = { prov: p, id: m, sel, cur: sel === cur, caps: caps[sel] || {} };
+        if (kind === 'chat') this.all.push(item);
+        else if (kind === 'image') this.images.push(item);
+      });
     });
     const recents = this.recents();
     this.all.forEach(m => { m.recent = recents.indexOf(m.sel); });
@@ -1076,8 +1088,82 @@ export const models = {
     this.box.querySelector('.mp-foot').innerHTML = footHTML;
 
     this.idx = Math.max(0, this.all.findIndex(m => m.cur));
+    this.drawThink();
+    this.drawImages();
     await this.dibuixaRols();
     this.draw();
+  },
+
+  // nice: el nom bonic d'un model (catàleg o derivat de l'id).
+  nice(id) {
+    return (this.data?.names && this.data.names[id]) || (window.gregalModelName ? window.gregalModelName(id) : id);
+  },
+
+  // capsHTML: pistes curtes del que sap fer el model (veu imatges, raona, context).
+  capsHTML(c) {
+    const out = [];
+    if (c.vision) out.push('<span class="mp-cap" title="' + esc(T('models.capVisionHelp')) + '">' + esc(T('models.capVision')) + '</span>');
+    if (c.reasoning) out.push('<span class="mp-cap" title="' + esc(T('models.capReasonHelp')) + '">' + esc(T('models.capReason')) + '</span>');
+    if (c.context >= 1000) out.push('<span class="mp-cap mp-ctx" title="' + esc(T('models.capContextHelp')) + '">' + Math.round(c.context / 1024) + 'k</span>');
+    return out.join('');
+  },
+
+  // drawThink: el nivell de raonament com a botons, si el model raona.
+  drawThink() {
+    const box = this.box.querySelector('.mp-think');
+    const th = window.gregalThink;
+    const opts = th && th.options ? th.options() : [];
+    box.hidden = !opts.length;
+    if (!opts.length) { box.innerHTML = ''; return; }
+    const cur = th.level();
+    box.innerHTML = '<div class="mp-sec-head">' + esc(T('models.thinking')) + '</div>' +
+      '<div class="mp-seg" role="radiogroup" aria-label="' + esc(T('models.thinking')) + '">' +
+      opts.map(l => '<button type="button" role="radio" aria-checked="' + (l === cur) + '" class="' + (l === cur ? 'on' : '') +
+        '" data-l="' + esc(l) + '" title="' + esc(th.help(l)) + '">' + esc(th.label(l)) + '</button>').join('') + '</div>';
+    box.querySelectorAll('[data-l]').forEach(b => b.onclick = async e => {
+      e.stopPropagation();
+      box.querySelectorAll('[data-l]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
+      await th.choose(b.dataset.l);
+    });
+  },
+
+  // drawImages: d'on surten les imatges i, plegat, per canviar-ho.
+  async drawImages() {
+    const box = this.box.querySelector('.mp-images');
+    let info = null;
+    try { info = (await j('/api/providers')).images || null; } catch (e) {}
+    // Servidors antics no diuen res de les imatges: la fila no surt.
+    if (!info) { box.hidden = true; return; }
+    box.hidden = false;
+    const now = info.mode === 'off' ? T('models.imagesOff')
+      : info.mode === 'model' ? this.nice(info.model)
+      : T('models.imagesAuto');
+    const row = (prov, model, title, sub, on) =>
+      '<button type="button" class="mp-img-opt' + (on ? ' on' : '') + '" data-prov="' + esc(prov) + '" data-model="' + esc(model) + '">' +
+      '<span class="mp-mark">' + (on ? '✓' : '') + '</span><span class="mp-img-name">' + esc(title) + '</span>' +
+      (sub ? '<span class="mp-img-sub">' + esc(sub) + '</span>' : '') + '</button>';
+    let opts = row('', '', T('models.imagesAuto'), T('models.imagesAutoHelp'), info.mode === 'auto');
+    this.images.forEach(m => {
+      opts += row(m.prov, m.id, this.nice(m.id), m.prov, info.mode === 'model' && info.provider === m.prov && info.model === m.id);
+    });
+    if (!this.images.length) opts += '<div class="mp-img-none">' + esc(T('models.imagesNone')) + '</div>';
+    opts += row('-', 'off', T('models.imagesOff'), '', info.mode === 'off');
+    box.innerHTML = '<details class="mp-img"><summary><span class="mp-sec-head">' + esc(T('models.images')) + '</span>' +
+      '<span class="mp-img-now">' + esc(now) + '</span><span class="mp-img-caret" aria-hidden="true">›</span></summary>' +
+      '<div class="mp-img-list">' + opts + '</div><div class="mp-img-msg" role="status"></div></details>';
+    box.querySelectorAll('.mp-img-opt').forEach(b => b.onclick = async e => {
+      e.stopPropagation();
+      const msg = box.querySelector('.mp-img-msg');
+      const off = b.dataset.model === 'off';
+      // «Desactivades» deixa el rol amb model off; «Automàtic» el treu.
+      const body = { action: 'rol', role: 'image', provider: off ? (info.provider || this.images[0]?.prov || Object.keys(this.data.models || {})[0] || '') : b.dataset.prov, model: b.dataset.model };
+      try {
+        const r = await G().api('/api/providers', { method: 'POST', body: JSON.stringify(body) });
+        if (!r.ok) throw new Error(await r.text());
+        await this.drawImages();
+        this.box.querySelector('.mp-img')?.setAttribute('open', '');
+      } catch (err) { msg.textContent = String(err.message || err); }
+    });
   },
 
   // NOMS tradueix el rol del config a què vol dir per a qui el fa servir.
@@ -1139,15 +1225,17 @@ export const models = {
     }
     if (this.idx >= this.filtered.length) this.idx = 0;
     let html = '';
-    const itemHTML = (m, i) =>
+    const itemHTML = (m, i, showProv) =>
       '<div class="mp-item' + (i === this.idx ? ' on' : '') + (m.cur ? ' cur' : '') + '" data-i="' + i + '" role="option" aria-selected="' + (m.cur) + '">' +
         '<span class="mp-mark">' + (m.cur ? '✓' : '') + '</span>' +
-        '<span class="mp-id" title="' + esc(m.id) + '">' + esc((this.data.names && this.data.names[m.id]) || (window.gregalModelName ? window.gregalModelName(m.id) : m.id)) + '</span>' +
+        '<span class="mp-id" title="' + esc(m.sel) + '">' + esc(this.nice(m.id)) +
+          (showProv ? '<small class="mp-from">' + esc(m.prov) + '</small>' : '') + '</span>' +
+        '<span class="mp-caps">' + this.capsHTML(m.caps || {}) + '</span>' +
       '</div>';
     const recent = this.filtered.filter(m => m.recent >= 0);
     if (recent.length) {
       html += '<div class="mp-prov">' + T('models.recent') + '</div>';
-      recent.forEach(m => html += itemHTML(m, this.filtered.indexOf(m)));
+      recent.forEach(m => html += itemHTML(m, this.filtered.indexOf(m), true));
     }
     const rest = this.filtered.filter(m => m.recent < 0);
     let lastProv = '';

@@ -934,6 +934,7 @@ private fun WindsModelRow(vm: GregalViewModel, lang: String) {
 private fun WindsModelDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Unit) {
     val providers by vm.providers.collectAsState()
     val models by vm.models.collectAsState()
+    val meta by vm.modelMeta.collectAsState()
     var query by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { vm.loadProviders(); vm.loadModels() }
     GregalDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -945,7 +946,7 @@ private fun WindsModelDialog(vm: GregalViewModel, lang: String, onDismiss: () ->
                     placeholder = { Text(tr(lang, "app.picker.search"), fontSize = GregalSize.body) },
                     shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
                 )
-                val groups = configuredModelChoices(providers, models, query)
+                val groups = configuredModelChoices(providers, models, query, meta)
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                     if (groups.isEmpty()) item {
                         Text(tr(lang, "app.picker.noModels"), Modifier.padding(12.dp), color = Muted)
@@ -964,6 +965,7 @@ private fun WindsModelDialog(vm: GregalViewModel, lang: String, onDismiss: () ->
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(c.model, color = Ink, fontSize = GregalSize.body, modifier = Modifier.weight(1f))
+                                ModelHints(lang, meta.capsOf(c.provider, c.model))
                             }
                         }
                     }
