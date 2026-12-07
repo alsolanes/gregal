@@ -196,10 +196,19 @@ func (m Model) avanca() (tea.Model, tea.Cmd) {
 		// La fila de la crida ja l'ha pintada el motor (EvCrida) quan ha
 		// decidit que calia permís: tornar-la a pintar en feia dues i
 		// desquadrava la vista d'activitat.
-		if m.permissive {
+		// Una confirmació forçada (una credencial de la persona, una acció
+		// del navegador que no es desfà) la respon ella: ni el mode
+		// permissiu ni el revisor la contesten.
+		forcada := m.torn.Forcada(call.ID)
+		if forcada {
+			if motiu := m.torn.Motiu(call.ID); motiu != "" {
+				m.pending.desc += "\n" + motiu
+			}
+		}
+		if m.permissive && !forcada {
 			return m.answerPending("s")
 		}
-		if m.autoReview && m.mode != agent.ModeAutonomous {
+		if m.autoReview && m.mode != agent.ModeAutonomous && !forcada {
 			// Mode auto-review: el revisor decideix fora del bucle de la
 			// UI (una crida al model pot trigar segons); Esc el cancel·la.
 			m.busy = true

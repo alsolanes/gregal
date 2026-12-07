@@ -299,6 +299,17 @@ func escurça(s string, n int) string {
 // nom de fitxer (p. ex. "*.go"; buit = tot). Omet .git, binaris i dirs
 // pesants. Topall de 50 coincidències.
 func Grep(pattern, dir, include string, maxMatches int) (string, error) {
+	return grepGuardat(pattern, dir, include, maxMatches, "", false)
+}
+
+// GrepProjecte és Grep sabent quin és el projecte de la sessió: a més dels
+// magatzems de claus, se salta els .env de fora del projecte (els de dins
+// són feina del dia). projecte buit = el directori del procés.
+func GrepProjecte(pattern, dir, include string, maxMatches int, projecte string) (string, error) {
+	return grepGuardat(pattern, dir, include, maxMatches, projecte, true)
+}
+
+func grepGuardat(pattern, dir, include string, maxMatches int, projecte string, miraEnv bool) (string, error) {
 	if strings.TrimSpace(pattern) == "" {
 		return "", fmt.Errorf("grep: empty pattern")
 	}
@@ -310,6 +321,10 @@ func Grep(pattern, dir, include string, maxMatches int) (string, error) {
 	}
 	casa := coincidencia(pattern)
 	var out []string
+	// Una cerca recursiva no ha de ser la manera de llegir una clau: els
+	// magatzems i les credencials se salten (secrets.go).
+	guarda := novaGuardaGrep(dir, projecte, miraEnv)
+	saltats := 0
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // continua amb la resta
@@ -325,6 +340,10 @@ func Grep(pattern, dir, include string, maxMatches int) (string, error) {
 			if ok, _ := filepath.Match(include, d.Name()); !ok {
 				return nil
 			}
+		}
+		if guarda.secret(path, d) {
+			saltats++
+			return nil
 		}
 		// Lectura limitada a la font: abans os.ReadFile carregava el
 		// fitxer sencer (un model de 39 GB a l'arbre i prou per OOM)
@@ -352,10 +371,14 @@ func Grep(pattern, dir, include string, maxMatches int) (string, error) {
 	if err != nil && !errors.Is(err, errStop) {
 		return "", err
 	}
-	if len(out) == 0 {
-		return "no matches", nil
+	nota := ""
+	if saltats > 0 {
+		nota = fmt.Sprintf("\n(%d credential file(s) skipped: grep never searches key stores or credential files)", saltats)
 	}
-	return strings.Join(out, "\n"), nil
+	if len(out) == 0 {
+		return "no matches" + nota, nil
+	}
+	return strings.Join(out, "\n") + nota, nil
 }
 
 var errStop = errors.New("topall")

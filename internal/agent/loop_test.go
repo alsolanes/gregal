@@ -189,7 +189,8 @@ func TestMCPTools(t *testing.T) {
 		t.Fatalf("specs=%d", got)
 	}
 	out, _, err := Exec("mcp_srv_eco", `{"x":1}`)
-	if err != nil || out != `EXTRA:{"x":1}` {
+	// El que torna un servidor MCP arriba marcat com a contingut extern.
+	if err != nil || out == `EXTRA:{"x":1}` || SenseMarcaExterna(out) != `EXTRA:{"x":1}` {
 		t.Fatalf("exec=%q err=%v", out, err)
 	}
 }

@@ -17,6 +17,26 @@ test('el títol de l’enllaç no pot injectar HTML', () => {
   assert.match(html, /data-note="a&quot; onclick=&quot;x"/);
 });
 
+test('un [[…]] dins de l’adreça d’un enllaç o d’una imatge no es toca', () => {
+  // Abans s’hi ficava un <a …> a dins de l’atribut, i les seves cometes el tancaven.
+  for (const src of [
+    '[a](https://x.invalid/[[n|t]])',
+    '![alt [[n|t]]](https://x.invalid/i.png)',
+    '![a](https://x.invalid/[[n]].png)',
+    'https://x.invalid/[[n|t]]',
+  ]) {
+    const html = N.linkNotes(md.render(src));
+    for (const tag of html.match(/<[^>]*>/g) || []) {
+      assert.doesNotMatch(tag.slice(1), /</, src + ' → ' + html);
+      if (/note-link/.test(tag)) assert.match(tag, /^<a href="#" class="note-link" data-note="[^"<>]*">$/, src + ' → ' + html);
+    }
+  }
+  assert.match(N.linkNotes(md.render('[a](https://x.invalid/[[n|t]])')), /<a href="https:\/\/x\.invalid\/\[\[n\|t\]\]" /);
+  // I fora de les etiquetes continua funcionant, també al costat d’un enllaç.
+  const html = N.linkNotes(md.render('[a](https://x.invalid/) i [[nota]]'));
+  assert.match(html, /<a href="https:\/\/x\.invalid\/" [^>]*>a<\/a> i <a href="#" class="note-link" data-note="nota">nota<\/a>/);
+});
+
 test('toggleTask marca només la tasca que toca i salta els blocs de codi', () => {
   const body = '- [ ] pa\n```\n- [ ] no\n```\n- [x] llet\n* [ ] ous';
   assert.equal(N.toggleTask(body, 0), '- [x] pa\n```\n- [ ] no\n```\n- [x] llet\n* [ ] ous');

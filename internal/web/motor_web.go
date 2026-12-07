@@ -429,7 +429,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				continue
 			}
 			for _, o := range outs {
-				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": o.Sortida}
+				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": agent.SenseMarcaExterna(o.Sortida)}
 				if img := toolResultImage(o.Call.Function.Name, o.Imatges); img != "" {
 					ev["image"] = img
 				}
@@ -443,11 +443,8 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		case agent.OrdreAprova:
 			c := pas.Call
 			emetCrida(c.ID, c.Function.Name, c.Function.Arguments)
-			var extra map[string]any
 			forced := torn.Forcada(c.ID)
-			if c.Function.Name == "browser" {
-				extra = map[string]any{"reason": s.browserReason(torn.Motiu(c.ID)), "forced": forced}
-			}
+			extra := s.approvalExtra(c.Function.Name, torn.Motiu(c.ID), forced)
 			ok, caducada := s.waitApproval(runCtx, emit, c.ID, c.Function.Name, c.Function.Arguments, agent.Sig(c.Function.Name, c.Function.Arguments), mode != agent.ModeAutonomous && !forced, extra)
 			if runCtx.Err() != nil {
 				continue

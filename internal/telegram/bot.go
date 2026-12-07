@@ -410,9 +410,11 @@ func (b *Bot) authorized(u *User, chat Chat) bool {
 	if _, ok := b.tgUsers[u.ID]; ok {
 		return chat.Type == "private" || b.allowGroups
 	}
-	if len(b.allowed) == 0 {
-		return chat.Type == "private"
-	}
+	// Tancat per defecte: sense llista (i sense compte lligat) no hi entra
+	// ningú. Abans, amb `allowed_users` buit, hi entrava en privat qualsevol
+	// que trobés el bot —i un bot de Telegram es troba pel nom—, amb les
+	// eines de lectura sobre aquesta màquina. Qui escriu rep el seu id i on
+	// s'ha d'afegir (handleMessage).
 	if !b.allowed[u.ID] {
 		return false
 	}

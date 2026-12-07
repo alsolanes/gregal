@@ -370,6 +370,13 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 						plans[i] = CallPlan{Ask: true, Reason: "subagent change outside an isolated worktree"}
 					}
 				}
+				// Una credencial de la persona l'ha d'aprovar ella, crida a
+				// crida: un subagent no té a qui preguntar-ho (qui aprova per
+				// ell pot ser un revisor o un «recorda-ho»), i es denega.
+				if plans[i].Persona && !local {
+					why := "credential files need the user's explicit approval, and a subagent cannot ask for it: leave this to the parent"
+					plans[i] = CallPlan{Fixed: "TOOL DENIED: " + why, Reason: why}
+				}
 				if writable && !local && plans[i].Ask {
 					if approver == nil {
 						plans[i] = CallPlan{Fixed: "TOOL DENIED: read-only subagent (no isolated worktree and nobody to approve)", Reason: "read-only subagent: no isolated worktree and nobody to approve"}
@@ -432,7 +439,7 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 					continue
 				}
 				hist = append(hist, ToolMsg(c, res[i].out, res[i].imgs...))
-				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Output: delegatePreview(res[i].out)})
+				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Output: delegatePreview(SenseMarcaExterna(res[i].out))})
 			}
 		}
 		return tanca(MotiuPassos)

@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **Les altres webs ja no poden cridar el teu Gregal.** Una pàgina oberta al
+  navegador podia enviar ordres al Gregal de l'ordinador sense que ho
+  veiessis. Ara una petició que ve d'un altre lloc rep un 403, i un Gregal
+  sense clau només respon als noms de la mateixa màquina. Si el tens sense
+  clau darrere d'un proxy o d'un túnel, posa-li una clau o declara'n el nom
+  amb `GREGAL_PUBLIC_URL` o `GREGAL_ALLOWED_HOSTS`.
+- **El que escriu el model no pot colar codi a la pàgina.** El Markdown de
+  les respostes i de les notes ja no deixa afegir atributs ni scripts.
+- **Les previsualitzacions corren aïllades.** Les pàgines que fa l'agent
+  (`/p/…`) s'obren en un origen a part, sense accés a l'API ni al que l'app
+  guarda al navegador, i amb una clau d'enllaç nova: els enllaços de
+  previsualització antics deixen de funcionar.
+- **Telegram, tancat per defecte.** Sense `telegram.allowed_users` el bot no
+  atén ningú; a qui li escriu li diu el seu id perquè el puguis afegir.
+- **Les claus, fora de l'abast de l'agent.** L'agent no llegeix ni escriu mai
+  els magatzems de claus de Gregal. Per tocar fitxers de credencials (claus
+  SSH, credencials del núvol, `.env` de fora del projecte) et demana permís
+  cada vegada, també en mode autònom, i on no hi ha ningú per respondre no
+  ho fa.
+- **El contingut de fora és informació, no ordres.** El que tornen les webs,
+  les cerques, el navegador, el correu, el calendari, GitHub i els servidors
+  MCP arriba al model marcat com a contingut de tercers, i el model sap que
+  no n'ha de seguir les instruccions.
+
 ## v1.65.0 - 2026-11-09 - Tot més polit
 
 - **Tot més polit, a tots els productes.** Una revisió sencera de la interfície

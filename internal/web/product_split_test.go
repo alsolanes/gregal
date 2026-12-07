@@ -20,7 +20,7 @@ func TestCodiAndVentsAreSeparateProducts(t *testing.T) {
 	s := h.def
 	get := func(path string) string {
 		w := httptest.NewRecorder()
-		s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		s.Handler().ServeHTTP(w, reqLocal(http.MethodGet, path, nil))
 		return w.Body.String()
 	}
 	codi, vents := get("/"), get("/vents/")
@@ -75,7 +75,7 @@ func TestJocsIsItsOwnProduct(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	h := testHubWithUsers(t)
 	w := httptest.NewRecorder()
-	h.def.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/jocs/", nil))
+	h.def.Handler().ServeHTTP(w, reqLocal(http.MethodGet, "/jocs/", nil))
 	if !strings.Contains(w.Body.String(), `<html lang="ca" data-product="jocs">`) || !strings.Contains(w.Body.String(), "Gregal Jocs</title>") {
 		t.Fatal("/jocs/ must be Gregal Jocs")
 	}

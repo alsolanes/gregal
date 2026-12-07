@@ -133,6 +133,11 @@ func (p *Policy) decideAutonomous(name, argsJSON string) (string, string, bool) 
 // escriure fora del projecte, commits i PRs, serveis externs (MCP) i notes
 // globals. Per a això cal el xat principal.
 func (p *Policy) WindAutoAllow(name, argsJSON string) bool {
+	// Una credencial de la persona (o un magatzem de claus del Gregal) no
+	// s'aprova mai sola: l'ordre del xat no hi arriba.
+	if s, _ := p.SecretDeLaCrida(name, argsJSON); s != tools.SecretCap {
+		return false
+	}
 	projecte := ""
 	var allow, deny []string
 	if p != nil {

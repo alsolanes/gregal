@@ -335,7 +335,19 @@ workspace roots.
   (`sessions/<user>/`); users cannot view or resume another user's sessions.
 - File routes (tree, files, diffs, directories, execution and Office) are
   restricted to the user's configured `roots`; paths outside them return 403.
-- With no users and no token configured, the server remains open for local use.
+- With no users and no token configured, the server remains open for local
+  use, and only answers requests whose `Host` is one of this machine's own
+  names (`localhost`, `127.0.0.1`, `::1`) or a host declared in
+  `GREGAL_PUBLIC_URL` or `GREGAL_ALLOWED_HOSTS` (comma-separated); any other
+  `Host` gets a 403.
+- In every mode, a request to `/api/*` that a browser marks as coming from
+  another site gets a 403 (`{"error":"cross-origin request refused"}`):
+  `Sec-Fetch-Site: cross-site` or `same-site`, or, without that header, an
+  `Origin` other than the server's own. An `Origin` whose host is declared in
+  `GREGAL_PUBLIC_URL` or `GREGAL_ALLOWED_HOSTS` is accepted. Clients that are
+  not browsers send neither header and are unaffected; `chrome-extension://`
+  origins are accepted for the Gregal extension. The MCP OAuth callback and
+  the extension websocket are exempt.
 
 | Route | Method | Request and response |
 |---|---|---|

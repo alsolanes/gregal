@@ -619,6 +619,8 @@ type BrowserCfg struct {
 // El token s'escriu al config (0600) o s'hi posa ${GREGAL_TELEGRAM_TOKEN}.
 // allowed_users és la llista d'usuaris que poden fer servir el bot i aprovar
 // eines; allow_groups permet fer-lo servir en grups on el bot sigui present.
+// Amb la llista buida (i cap compte amb `telegram_id`) el bot no respon a
+// ningú: a qui li escriu li diu el seu id perquè el pugui afegir aquí.
 type TelegramCfg struct {
 	Token        string  `yaml:"token"`
 	AllowedUsers []int64 `yaml:"allowed_users"`
@@ -945,6 +947,9 @@ func Load(path string) (*Config, string, error) {
 	if path == "" {
 		path = DefaultPath()
 	}
+	// El config pot dur claus i la seva carpeta guarda les connexions: l'agent
+	// ha de saber on és també quan no és al lloc de sempre (tools/secrets.go).
+	tools.RegistraConfigSecret(path)
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return nil, path, err

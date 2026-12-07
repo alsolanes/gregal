@@ -486,6 +486,10 @@ type CallPlan struct {
 	// ForceAsk: un hook pre_tool ha demanat confirmació; una aprovació
 	// recordada de la sessió no la salta.
 	ForceAsk bool
+	// Persona: la crida toca una credencial de la persona (secrets.go). El
+	// permís només el pot donar ella: ni recordat, ni aprovació automàtica,
+	// ni revisor, ni un hook «allow».
+	Persona bool
 }
 
 // PlanCalls aplica, en ordre i d'una sola manera per a tots els bucles, la
@@ -495,13 +499,13 @@ type CallPlan struct {
 func PlanCalls(pol *Policy, mode string, doom *DoomTracker, calls []llm.ToolCall) []CallPlan {
 	out := make([]CallPlan, len(calls))
 	for i, c := range calls {
-		dec, reason := pol.Decide(mode, c.Function.Name, c.Function.Arguments)
+		dec, reason, persona := pol.DecideAmbPersona(mode, c.Function.Name, c.Function.Arguments)
 		switch dec {
 		case "deny":
 			out[i] = CallPlan{Fixed: "TOOL BLOCKED: " + reason, Reason: reason}
 			continue
 		case "ask":
-			out[i] = CallPlan{Ask: true, Reason: reason}
+			out[i] = CallPlan{Ask: true, Reason: reason, ForceAsk: persona, Persona: persona}
 		}
 		if doom != nil && doom.Note(DoomSig(c.Function.Name, c.Function.Arguments)) {
 			out[i] = CallPlan{Fixed: DoomGuide, Reason: "repetida"}

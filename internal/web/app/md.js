@@ -17,20 +17,40 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  // attr deixa un text ja escapat segur dins d'un atribut entre cometes
+  // dobles, sense tornar a escapar els «&» que ja ho estan.
+  function attr(s) {
+    return String(s).replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
   // inline aplica codi, enllaços, negreta, cursiva i ratllat a una línia ja
-  // escapada. El codi va primer i es protegeix perquè dins no s'hi apliqui res.
+  // escapada.
+  //
+  // Tot el que es genera amb text del model dins d'un atribut (src, href,
+  // alt) i tot el codi es desa a part, i al text hi queda un marcador
+  // «<<H3>>». El model no el pot escriure —els seus «<» i «>» ja són «&lt;» i
+  // «&gt;»— i les passades de després no veuen l'etiqueta. Abans sí que la
+  // veien: una URL dins de l'alt d'una imatge es convertia en un <a href="…">
+  // a dins de l'atribut, les cometes del href el tancaven i el que venia
+  // darrere passava a ser un atribut nou (onerror=…), que executava codi a la
+  // pàgina. Cap passada no ha de tornar a mirar mai una etiqueta ja feta.
   function inline(t) {
-    const codes = [];
-    t = t.replace(/`([^`\n]+)`/g, (m, c) => { codes.push("<code>" + c + "</code>"); return "<<C" + (codes.length - 1) + "<<C"; });
+    const stash = [];
+    const keep = (html) => { stash.push(html); return "<<H" + (stash.length - 1) + ">>"; };
+    // Un marcador dins d'un atribut (codi dins de l'alt) hi queda com a text.
+    const plain = (s) => attr(s.replace(/<<H(\d+)>>/g, (m, i) => (stash[+i] || "").replace(/<[^>]*>/g, "")));
+    // El codi va primer: dins no s'hi aplica res.
+    t = t.replace(/`([^`\n]+)`/g, (m, c) => keep("<code>" + c + "</code>"));
     // ![alt](http://…) — imatge; abans que l'enllaç perquè el prefix ! el distingeix.
-    t = t.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, alt, src) => '<img class="md-img" src="' + src + '" alt="' + esc(alt) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">');
+    t = t.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, alt, src) => keep('<img class="md-img" src="' + plain(src) + '" alt="' + plain(alt) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">'));
     // [text](/api/winds/doc?…) — un document que ha fet un vent (o un adjunt
-    // editat): l'app el baixa amb la seva autenticació (attach.js).
-    t = t.replace(/\[([^\]\n]+)\]\((\/api\/(?:winds\/doc|office\/download)\?[^\s)"<]+)\)/g, '<a href="$2" class="gregal-doc" data-gregal-doc="1">$1</a>');
+    // editat): l'app el baixa amb la seva autenticació (attach.js). El text
+    // de l'enllaç es queda fora del marcador: pot portar negreta o cursiva.
+    t = t.replace(/\[([^\]\n]+)\]\((\/api\/(?:winds\/doc|office\/download)\?[^\s)"<]+)\)/g, (m, text, href) => keep('<a href="' + plain(href) + '" class="gregal-doc" data-gregal-doc="1">') + text + keep("</a>"));
     // [text](http://…) — només http/https; la resta es deixa com a text.
-    t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, text, href) => keep('<a href="' + plain(href) + '" target="_blank" rel="noopener noreferrer">') + text + keep("</a>"));
     // URL sola.
-    t = t.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+    t = t.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, pre, url) => pre + keep('<a href="' + attr(url) + '" target="_blank" rel="noopener noreferrer">' + url + "</a>"));
     t = t.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
     t = t.replace(/__([^_\n]+)__/g, "<b>$1</b>");
     // L'asterisc obre cursiva només si l'enganxa text a banda i banda:
@@ -38,7 +58,11 @@
     t = t.replace(/(^|[^*\w])\*(\S(?:[^*\n]*\S)?)\*(?!\w)/g, "$1<i>$2</i>");
     t = t.replace(/(^|[^_\w])_(\S(?:[^_\n]*\S)?)_(?!\w)/g, "$1<i>$2</i>");
     t = t.replace(/~~([^~\n]+)~~/g, "<s>$1</s>");
-    return t.replace(/<<C(\d+)<<C/g, (m, i) => codes[+i]);
+    // Els marcadors tornen al final, quan ja no queda cap passada.
+    for (let n = 0; n <= stash.length && /<<H\d+>>/.test(t); n++) {
+      t = t.replace(/<<H(\d+)>>/g, (m, i) => stash[+i] || "");
+    }
+    return t;
   }
 
   // Ressaltat de sintaxi mínim: comentaris, cadenes, números i paraules

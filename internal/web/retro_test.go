@@ -225,7 +225,7 @@ func waitRunsSettled(s *Server, max time.Duration) {
 func retroPost(t *testing.T, s *Server, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+	s.Handler().ServeHTTP(rec, reqLocal(http.MethodPost, path, strings.NewReader(body)))
 	return rec
 }
 
@@ -290,7 +290,7 @@ func TestRetroStandupGroundedAndPersisted(t *testing.T) {
 		t.Fatalf("channel not persisted: %+v", again)
 	}
 	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/retro", nil))
+	s.Handler().ServeHTTP(w, reqLocal(http.MethodGet, "/api/retro", nil))
 	if !strings.Contains(w.Body.String(), `"key":"run-5"`) || retroChannelFrom(t, w).Key != "run-5" {
 		t.Fatalf("GET: %s", w.Body.String())
 	}
@@ -449,7 +449,7 @@ func TestRetroWebhookAndValidation(t *testing.T) {
 		t.Fatalf("empty message: %d", rec.Code)
 	}
 	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/retro/start", nil))
+	s.Handler().ServeHTTP(w, reqLocal(http.MethodGet, "/api/retro/start", nil))
 	if w.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET start: %d", w.Code)
 	}

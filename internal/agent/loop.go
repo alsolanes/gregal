@@ -601,12 +601,35 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 // el classificador de shell (sudo, rm -rf /, curl | sh…), les regles «deny»
 // del config i l'eina question. Demanat el 2026-10-16: «si estem en autònom
 // … que decideixi ell les coses i que no demani permisos i ho faci tot».
+//
+// Els secrets van abans que tot això (secrets.go): els magatzems de claus del
+// Gregal es deneguen en tots els modes, i una credencial de la persona només
+// passa amb el seu sí, també en autònom.
 func (p *Policy) Decide(mode, name, argsJSON string) (string, string) {
-	d, reason := p.decide(mode, name, argsJSON)
-	if mode == ModeAutonomous && d == "ask" {
-		return "allow", reason
-	}
+	d, reason, _ := p.DecideAmbPersona(mode, name, argsJSON)
 	return d, reason
+}
+
+// DecideAmbPersona és Decide i, a més, diu si l'«ask» que en surt només el
+// pot respondre la persona (una credencial seva): qui executa no l'ha
+// d'aprovar sol ni recordar-lo.
+func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string, persona bool) {
+	classe, motiu := p.secretGate(name, argsJSON)
+	if classe == tools.SecretPropi {
+		return "deny", motiu, false
+	}
+	d, reason = p.decide(mode, name, argsJSON)
+	if classe == tools.SecretPersonal && d != "deny" {
+		// Consulta no pregunta mai: allà una credencial és un no.
+		if mode == ModeInspect {
+			return "deny", MotiuNingu, false
+		}
+		return "ask", motiu, true
+	}
+	if mode == ModeAutonomous && d == "ask" {
+		return "allow", reason, false
+	}
+	return d, reason, false
 }
 
 func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
@@ -771,6 +794,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 	if err := ctx.Err(); err != nil {
 		return "", nil, err
 	}
+	// El que ve de fora (web, navegador, GitHub, MCP) arriba al model marcat
+	// com a dades (extern.go). El text de l'error no: és del Gregal.
+	defer func() { out = MarcaExtern(name, out) }()
 	// Foto git abans d'una ordre de shell que pot escriure (gitcheckpoint.go):
 	// el propietari és el de MarkConvoFor ("" al TUI i al Telegram).
 	checkpointAbansDe(session, dir, name, argsJSON)
@@ -779,6 +805,11 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		session = procSession
 	}
 	argsJSON = resolArgs(dir, argsJSON)
+	// Última porta dels magatzems de claus del Gregal (secrets.go): val per
+	// a tot executor, també els que no passen per la política.
+	if err := BlocaSecretPropi(dir, name, argsJSON); err != nil {
+		return "", nil, err
+	}
 	// Què ha llegit i editat el model (tools/seguiment.go): la guarda de
 	// lectura abans d'editar i el «sense canvis» de les relectures.
 	seg := tools.SeguimentDe(session)
@@ -1133,7 +1164,8 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
-		out, err := tools.Grep(a.Pattern, a.Dir, a.Include, 50)
+		// Els .env del projecte es busquen; els de fora, no (tools/secrets.go).
+		out, err := tools.GrepProjecte(a.Pattern, a.Dir, a.Include, 50, procDirOr(dir))
 		return tools.CaminsRelatius(out, dir), nil, err
 	case "glob":
 		var a struct {

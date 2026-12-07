@@ -1,6 +1,8 @@
 package web
 
 import (
+	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -9,13 +11,17 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"gregal/internal/session"
 )
 
 // Previsualitzar el que el vent ha fet.
@@ -39,11 +45,66 @@ func (s *Server) previewSig() string {
 	secret := s.Token
 	if secret == "" {
 		// Mode local sense token: la clau ha de ser estable entre arrencades
-		// però no endevinable des de fora.
-		secret = "gregal-local-preview|" + s.previewRoot()
+		// però no endevinable des de fora. Abans sortia només de la ruta de la
+		// carpeta, que qualsevol pàgina pot encertar (C:\Users\<nom>\…).
+		local := previewLocalSecret()
+		if local == "" {
+			return "" // sense atzar no hi ha clau, i previewOK no n'accepta cap
+		}
+		secret = "gregal-local-preview|" + local + "|" + s.previewRoot()
 	}
 	sum := sha256.Sum256([]byte(secret + "|preview|v1"))
 	return hex.EncodeToString(sum[:])[:16]
+}
+
+// previewLocal guarda el secret de la previsualització d'un servidor sense
+// token. dir hi és perquè la carpeta de dades pot canviar (proves).
+var previewLocal struct {
+	sync.Mutex
+	dir, secret string
+}
+
+// previewLocalSecret és un secret aleatori desat al costat de les altres
+// claus del servidor (tokens.json), perquè els enllaços aguantin entre
+// arrencades. Si no es pot desar, val per a aquesta arrencada i prou.
+func previewLocalSecret() string {
+	dir := filepath.Dir(session.DefaultDir())
+	previewLocal.Lock()
+	defer previewLocal.Unlock()
+	if previewLocal.secret != "" && previewLocal.dir == dir {
+		return previewLocal.secret
+	}
+	p := filepath.Join(dir, "preview-key")
+	llegeix := func() string {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return ""
+		}
+		if k := strings.TrimSpace(string(b)); len(k) >= 32 {
+			return k
+		}
+		return ""
+	}
+	k := llegeix()
+	if k == "" {
+		buf := make([]byte, 32)
+		if _, err := rand.Read(buf); err != nil {
+			// Sense atzar no hi ha clau: millor cap previsualització que una
+			// d'endevinable.
+			return ""
+		}
+		k = hex.EncodeToString(buf)
+		_ = os.MkdirAll(dir, 0o700)
+		// O_EXCL: si un altre Gregal l'acaba de crear, es fa servir la seva.
+		if f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600); err == nil {
+			_, _ = f.WriteString(k + "\n")
+			_ = f.Close()
+		} else if altre := llegeix(); altre != "" {
+			k = altre
+		}
+	}
+	previewLocal.dir, previewLocal.secret = dir, k
+	return k
 }
 
 // previewBase és el camí arrel de la previsualització (sense host).
@@ -51,15 +112,19 @@ func (s *Server) previewBase() string { return previewPrefix + s.previewSig() + 
 
 // previewOK comprova la clau de l'enllaç.
 func (s *Server) previewOK(r *http.Request) (string, bool) {
+	sig := s.previewSig()
+	if sig == "" {
+		return "", false
+	}
 	rest := strings.TrimPrefix(r.URL.Path, previewPrefix)
 	if i := strings.IndexByte(rest, '/'); i >= 0 {
 		got, rel := rest[:i], rest[i+1:]
-		if subtle.ConstantTimeCompare([]byte(got), []byte(s.previewSig())) == 1 {
+		if subtle.ConstantTimeCompare([]byte(got), []byte(sig)) == 1 {
 			return rel, true
 		}
 		return "", false
 	}
-	if subtle.ConstantTimeCompare([]byte(rest), []byte(s.previewSig())) == 1 {
+	if subtle.ConstantTimeCompare([]byte(rest), []byte(sig)) == 1 {
 		return "", true
 	}
 	return "", false
@@ -196,10 +261,21 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	// Els fitxers sempre frescos: mentre es prova una web, una còpia vella és
 	// pitjor que cap còpia.
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if ct := mime.TypeByExtension(strings.ToLower(filepath.Ext(full))); ct != "" {
+	previewHeaders(w)
+	ct := mime.TypeByExtension(strings.ToLower(filepath.Ext(full)))
+	if ct != "" {
 		w.Header().Set("Content-Type", ct)
+	}
+	if strings.HasPrefix(ct, "text/html") && info.Size() <= previewShimMax {
+		// Origen opac: sense el shim, una web que desa a localStorage peta en
+		// carregar (apps.go).
+		raw, err := os.ReadFile(full)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		http.ServeContent(w, r, filepath.Base(full), info.ModTime(), bytes.NewReader(injectStorageShim(raw)))
+		return
 	}
 	f, err := os.Open(full)
 	if err != nil {
@@ -208,6 +284,30 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	http.ServeContent(w, r, filepath.Base(full), info.ModTime(), f)
+}
+
+// previewShimMax: per sobre d'això l'HTML se serveix tal qual, sense llegir-lo
+// sencer a memòria.
+const previewShimMax = 8 << 20
+
+// previewHeaders aïlla el que se serveix sota /p/. El que hi ha en aquesta
+// carpeta ho ha escrit un model (o ve d'un repo clonat) i fins ara corria amb
+// el mateix origen que l'API: una web feta pel vent podia cridar /api/exec o
+// llegir la clau desada al navegador. Amb el CSP «sandbox» la pàgina té un
+// origen propi i opac: funciona com a qualsevol hosting, però per al Gregal
+// és una desconeguda (i la guarda d'origen li tanca l'API).
+//
+// Access-Control-Allow-Origin: amb l'origen opac, els mòduls (<script
+// type=module>), els fetch() als seus propis fitxers i les fonts són
+// peticions «d'un altre origen» i el navegador només les deixa llegir amb
+// aquesta capçalera. No obre res: qui té l'enllaç ja ho pot llegir tot.
+func previewHeaders(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", siteCSP)
+	h.Set("Access-Control-Allow-Origin", "*")
+	h.Set("Referrer-Policy", "no-referrer") // l'enllaç porta la clau
 }
 
 // previewIndex pinta un índex senzill de la carpeta (o de la carpeta pare).
@@ -230,8 +330,8 @@ func (s *Server) previewIndex(w http.ResponseWriter, r *http.Request, rel, full 
 			s.writePreviewList(&b, base+root.Slug+"/", root.Dir)
 			b.WriteString("</ul>")
 		}
+		previewHeaders(w)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
 		w.Write([]byte(b.String()))
 		return
 	}
@@ -253,12 +353,18 @@ func (s *Server) previewIndex(w http.ResponseWriter, r *http.Request, rel, full 
 	if up == "." {
 		up = ""
 	}
-	b.WriteString("<li><a href='" + base + up + "'>↑ ..</a></li>")
+	b.WriteString("<li><a href='" + html.EscapeString(previewHref(base+up)) + "'>↑ ..</a></li>")
 	s.writePreviewEntries(&b, base+neta+"/", ents)
 	b.WriteString("</ul>")
+	previewHeaders(w)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
 	w.Write([]byte(b.String()))
+}
+
+// previewHref escriu una ruta com a URL: un nom de fitxer amb «#», «?» o
+// cometes ha de continuar sent un nom, no un tros d'HTML ni de consulta.
+func previewHref(p string) string {
+	return (&url.URL{Path: p}).EscapedPath()
 }
 
 // writePreviewList pinta el contingut d'una carpeta (per a l'arrel múltiple).
@@ -288,7 +394,7 @@ func (s *Server) writePreviewEntries(b *strings.Builder, linkBase string, ents [
 		}
 		link := linkBase + name
 		if e.IsDir() {
-			b.WriteString("<li>📁 <a href='" + link + "/'>" + html.EscapeString(name) + "/</a></li>")
+			b.WriteString("<li>📁 <a href='" + html.EscapeString(previewHref(link+"/")) + "'>" + html.EscapeString(name) + "/</a></li>")
 			shown++
 			continue
 		}
@@ -296,7 +402,7 @@ func (s *Server) writePreviewEntries(b *strings.Builder, linkBase string, ents [
 		if info, err := e.Info(); err == nil {
 			size = " <code>" + strconv.FormatInt(info.Size(), 10) + " B</code>"
 		}
-		b.WriteString("<li>📄 <a href='" + link + "'>" + html.EscapeString(name) + "</a>" + size + "</li>")
+		b.WriteString("<li>📄 <a href='" + html.EscapeString(previewHref(link)) + "'>" + html.EscapeString(name) + "</a>" + size + "</li>")
 		shown++
 	}
 	if shown == 0 {

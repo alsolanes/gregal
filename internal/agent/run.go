@@ -656,6 +656,15 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 			if mode == ModeAutonomous {
 				motiu = "TOOL DENIED: autonomous mode needs interactive approval for this action."
 			}
+			// Una confirmació que només pot donar la persona (una credencial
+			// seva, una acció del navegador que no es desfà): --auto-approve
+			// no hi arriba, i dir-li que el posi seria enganyar el model.
+			if torn.Forcada(p.Call.ID) {
+				motiu = "TOOL DENIED: " + MotiuNingu + "."
+				if why := torn.Motiu(p.Call.ID); why != "" {
+					motiu = "TOOL DENIED: " + why + ". Nobody can confirm it in a non-interactive run."
+				}
+			}
 			marca(p.Call.ID, motiu)
 			torn.RepAprovacio(false, motiu)
 			if onStep != nil {

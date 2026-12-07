@@ -987,6 +987,7 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 	for i, c := range calls {
 		evs = append(evs, Event{Tipus: EvCrida, Eina: c.Function.Name, EinaArgs: c.Function.Arguments, ID: c.ID})
 		pl := plans[i]
+		motiuPersona := pl.Reason
 		if c.Function.Name == "browser" && pl.Fixed == "" {
 			t.browserGate(c, &pl)
 		}
@@ -998,6 +999,16 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 		}
 		if pl.Fixed == "" {
 			evs = append(evs, t.hookPreTool(c, &pl)...)
+		}
+		// Una credencial de la persona la confirma ella: ni la porta del
+		// navegador ni un hook «allow» la deixen passar sola, i després
+		// tampoc l'aprovació automàtica ni el revisor (forcats).
+		if pl.Persona && pl.Fixed == "" {
+			pl.Ask, pl.ForceAsk, pl.Reason = true, true, motiuPersona
+			if t.forcats == nil {
+				t.forcats = map[string]bool{}
+			}
+			t.forcats[c.ID] = true
 		}
 		if pl.Fixed != "" {
 			vista := "bloquejada: " + pl.Reason
@@ -1152,7 +1163,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 		t.ultSortida = r.Sortida
 		t.Hist = append(t.Hist, ToolMsg(r.Call, sortida, r.Imatges...))
 		evs = append(evs, Event{
-			Tipus: EvResultat, Eina: r.Call.Function.Name, Text: r.Sortida,
+			Tipus: EvResultat, Eina: r.Call.Function.Name, Text: SenseMarcaExterna(r.Sortida),
 			Fallada: strings.HasPrefix(r.Sortida, "ERROR:"), ID: r.Call.ID, Executada: true,
 		})
 		if r.Diff != "" {

@@ -146,7 +146,7 @@ func TestStatsAndReplayEndpoints(t *testing.T) {
 	}
 	get := func(path string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
-		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		s.Handler().ServeHTTP(rec, reqLocal(http.MethodGet, path, nil))
 		return rec
 	}
 	rec := get("/api/stats?range=week")

@@ -372,17 +372,22 @@ func (h *Hub) Handler() http.Handler {
 	var handler http.Handler = mux
 	// Amb token únic o amb usuaris, /api/* queda tancat: la diferència és
 	// que amb usuaris cadascú entra amb el seu nom i veu les seves coses.
-	if s.Token != "" || (s.users != nil && s.users.Actiu()) {
+	ambAuth := s.Token != "" || (s.users != nil && s.users.Actiu())
+	if ambAuth {
 		handler = s.requireUser(mux)
 	}
-	return ambCapcaleresSegures(handler)
+	// La guarda d'origen va per fora de tot: una pàgina d'un altre lloc no
+	// ha d'arribar ni al login ni a cap handler.
+	return ambCapcaleresSegures(ambGuardaOrigen(handler, !ambAuth))
 }
 
 // HandlerWithIdentity delegates authentication to an embedding application's
 // verified identity provider. The callback must never trust unverified headers.
 func (s *Server) HandlerWithIdentity(auth func(*http.Request) (*User, error)) http.Handler {
 	mux := s.Hub().mux()
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	// La identitat que verifica l'aplicació de fora pot ser ambiental (una
+	// galeta de sessió): la guarda d'origen és el que para el CSRF.
+	return ambGuardaOrigen(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != mcp.OAuthCallbackPath {
 			u, err := auth(r)
 			if err != nil || u == nil || u.Name == "" {
@@ -392,7 +397,7 @@ func (s *Server) HandlerWithIdentity(auth func(*http.Request) (*User, error)) ht
 			r = r.WithContext(context.WithValue(r.Context(), ctxKeyUser{}, u))
 		}
 		mux.ServeHTTP(w, r)
-	})
+	}), false)
 }
 
 // StartBackground starts the scheduler and returns a channel closed when it

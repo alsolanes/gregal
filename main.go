@@ -402,10 +402,29 @@ func runTelegram(cfg *config.Config, cfgPath, dir string) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	fmt.Printf("gregal telegram: en marxa · projecte %s · log %s\n", cwd, telegramLogPath())
+	if !telegramTeAlgu(cfg) {
+		// Tancat per defecte: sense llista no hi entra ningú (abans hi entrava
+		// qualsevol que trobés el bot).
+		fmt.Fprintln(os.Stderr, "gregal telegram: ningú autoritzat. Escriu al bot i et dirà el teu id; afegeix-lo a telegram.allowed_users del config i torna'l a engegar.")
+	}
 	if err := bot.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		fmt.Fprintln(os.Stderr, "gregal telegram:", err)
 		os.Exit(1)
 	}
+}
+
+// telegramTeAlgu diu si hi ha algú que pugui fer servir el bot: un id a
+// telegram.allowed_users o un compte amb telegram_id.
+func telegramTeAlgu(cfg *config.Config) bool {
+	if len(cfg.Telegram.AllowedUsers) > 0 {
+		return true
+	}
+	for _, u := range cfg.Users {
+		if u.TelegramID != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // telegramLogPath retorna ~/.local/share/gregal/telegram.log.
