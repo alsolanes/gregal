@@ -152,6 +152,7 @@ private fun SweepLine(colors: List<Color>) {
  * («Ha treballat 32s · 5 eines») que es desplega en una línia de temps.
  */
 @Composable
+@android.annotation.SuppressLint("UnusedContentLambdaTargetStateParameter")
 fun WorkGroupCard(work: WorkGroup, activity: Activity?, statusLine: String, lang: String, onRetro: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) {
     val running = work.running
     // Com a la web: obert mentre treballa (s'hi veu la narració i les eines
