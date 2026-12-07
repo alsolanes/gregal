@@ -75,6 +75,12 @@ type appTransport struct {
 	client *http.Client
 	mu     sync.Mutex
 	dead   bool
+	// gone: el pont ha dit 410, el webview de l'agent ja no hi és (la
+	// finestra s'ha recarregat o ha canviat de pàgina, p. ex. de Codi a
+	// Vents). sent compta les ordres CDP que han arribat al webview: si n'hi
+	// ha cap de nova, l'acció no ha tocat cap pàgina i es pot repetir.
+	gone bool
+	sent int
 }
 
 // parseAppBridge valida l'adreça del pont: només http a loopback i amb token.
@@ -138,6 +144,11 @@ func (t *appTransport) post(ctx context.Context, path string, body any) ([]byte,
 	}
 	defer resp.Body.Close()
 	out, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	if resp.StatusCode == http.StatusGone {
+		t.mu.Lock()
+		t.gone = true
+		t.mu.Unlock()
+	}
 	if resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusUnauthorized {
 		t.markDead()
 	}
@@ -165,6 +176,9 @@ func (t *appTransport) Call(ctx context.Context, method string, params any) (jso
 		}
 		return nil, fmt.Errorf("browser: %s: %v", method, err)
 	}
+	t.mu.Lock()
+	t.sent++
+	t.mu.Unlock()
 	var m cdpMsg
 	if err := json.Unmarshal(out, &m); err != nil {
 		return nil, fmt.Errorf("browser: %s: invalid bridge reply", method)
@@ -176,6 +190,37 @@ func (t *appTransport) Call(ctx context.Context, method string, params any) (jso
 		m.Result = json.RawMessage(`{}`)
 	}
 	return m.Result, nil
+}
+
+// transport és el canal CDP actual de b.
+func (b *Browser) transport() cdpTransport {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.t
+}
+
+// appSent és el nombre d'ordres que el panell de l'app de b ha rebut
+// (false si b no és al panell de l'app).
+func appSent(b *Browser) (int, bool) {
+	t, ok := b.transport().(*appTransport)
+	if !ok {
+		return 0, false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.sent, true
+}
+
+// appPaneLostUntouched diu si el panell de l'app de b ha desaparegut (410)
+// sense que cap ordre hi hagi arribat des que n'hi havia before.
+func appPaneLostUntouched(b *Browser, before int) bool {
+	t, ok := b.transport().(*appTransport)
+	if !ok {
+		return false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.gone && t.sent == before
 }
 
 func (t *appTransport) markDead() {

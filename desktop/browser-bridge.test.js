@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 const { createRequire } = require('node:module');
-const { createBrowserBridge, validGuest, isLoopbackAddress, allowedMethod, navigableURL } = require('./browser-bridge');
+const { createBrowserBridge, validGuest, isLoopbackAddress, allowedMethod, navigableURL, ownBackendURL, loopbackHostname, guestWindowOpen } = require('./browser-bridge');
 
 // fakeGuest imita el webContents d'un webview amb el seu debugger.
 function fakeGuest(extra = {}) {
@@ -114,7 +114,7 @@ test('bridge relays page CDP only and guards navigation', async t => {
   }
   const nav = await request(port, { token, body: { method: 'Page.navigate', params: { url: 'http://localhost:3000/' } } });
   assert.deepEqual(nav.body, { result: { frameId: 'F1' } });
-  assert.deepEqual(states, ['active', 'show'], 'navigating brings the pane into view');
+  assert.deepEqual(states, ['active', 'blocked', 'blocked', 'blocked', 'blocked', 'show'], 'each blocked navigation tells the pane; navigating brings it into view');
   const failing = await request(port, { token, body: { method: 'DOM.getDocument' } });
   assert.match(failing.body.error.message, /unexpected DOM.getDocument/);
   assert.deepEqual(guest.debugger.calls, ['attach:1.3', 'Page.navigate', 'DOM.getDocument']);
@@ -302,4 +302,55 @@ test('links that open windows navigate the pane; sized popups get a window', () 
   for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'http://127.0.0.1:8097/api', 'https://u:p@example.org/']) {
     assert.equal(guestWindowOpen({ url, features: 'width=1' }, base), 'deny', url);
   }
+});
+
+test('the app backend is blocked under every loopback name, other local ports are not', () => {
+  const base = () => 'http://127.0.0.1:8097';
+  for (const url of [
+    'http://127.0.0.1:8097/', 'http://localhost:8097/api/state', 'http://LOCALHOST:8097/', 'http://localhost.:8097/',
+    'http://app.localhost:8097/', 'http://[::1]:8097/', 'http://127.0.0.2:8097/', 'http://0x7f000001:8097/',
+    'http://2130706433:8097/', 'http://127.1:8097/', 'http://0.0.0.0:8097/', 'http://[::ffff:127.0.0.1]:8097/',
+    'https://localhost:8097/',
+  ]) {
+    assert.equal(ownBackendURL(url, base), true, url);
+    assert.equal(navigableURL(url, base), false, url);
+    assert.equal(guestWindowOpen({ url, features: '' }, base), 'deny', url);
+  }
+  // L'usuari vol que l'agent miri les seves UI locals: els altres ports passen.
+  for (const url of ['http://localhost:3000/', 'http://127.0.0.1:8098/', 'http://[::1]:5173/', 'https://example.org/', 'http://192.168.1.10:8097/']) {
+    assert.equal(ownBackendURL(url, base), false, url);
+    assert.equal(navigableURL(url, base), true, url);
+  }
+  // Sense backend conegut no es bloqueja res per origen.
+  assert.equal(navigableURL('http://localhost:8097/', () => ''), true);
+  assert.equal(loopbackHostname('example.org'), false);
+  assert.equal(loopbackHostname('127.0.0.1.example.org'), false);
+});
+
+test('a blocked navigation tells the pane why and gives the model a way out', async t => {
+  const { bridge, states, port, token } = await startedBridge(t);
+  const guest = fakeGuest();
+  bridge.setTarget(guest);
+  await request(port, { pathName: '/attach', token, body: {} });
+  const own = await request(port, { token, body: { method: 'Page.navigate', params: { url: 'http://localhost:8097/' } } });
+  assert.match(own.body.error.message, /navigation blocked by the app bridge/);
+  assert.match(own.body.error.message, /Gregal's own interface/);
+  assert.match(own.body.error.message, /different port/);
+  assert.equal(guest.debugger.calls.includes('Page.navigate'), false, 'nothing reaches the page');
+  assert.deepEqual(states, ['active', 'blocked']);
+  const other = await request(port, { token, body: { method: 'Page.navigate', params: { url: 'file:///etc/passwd' } } });
+  assert.match(other.body.error.message, /only http\(s\)/);
+});
+
+test('blocked links and redirects reach the pane of the session that owns the webview', async t => {
+  const events = [];
+  const bridge = createBrowserBridge({ token: 't', notify: (s, extra) => events.push(typeof s === 'object' ? s : { ...(extra || {}), state: s }), blockedOrigin: () => 'http://127.0.0.1:8097' });
+  const alpha = fakeGuest(), manual = fakeGuest();
+  bridge.setTarget(alpha, 'alpha');
+  bridge.notifyBlocked(alpha, 'http://[::1]:8097/');
+  assert.deepEqual(events.pop(), { url: 'http://[::1]:8097/', own: true, state: 'blocked', session: 'alpha' });
+  // Una pestanya oberta a mà no és de cap sessió: va al panell que es veu.
+  bridge.notifyBlocked(manual, 'http://localhost:8097/');
+  assert.deepEqual(events.pop(), { url: 'http://localhost:8097/', own: true, state: 'blocked' });
+  bridge.close();
 });
