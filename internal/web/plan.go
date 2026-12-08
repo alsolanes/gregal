@@ -90,6 +90,35 @@ func (t *loopTemps) addEina(name string, d time.Duration) {
 	t.perEina[name] += d
 }
 
+// shotBudget compta les captures de pantalla d'un torn. Amb el navegador
+// funcionant, un vent comprovava una web de cafeteria amb quinze captures
+// (cada menú, cada secció, mòbil i escriptori): quinze passos i imatges que
+// pesaven a cada pas. A partir de la quarta, el resultat li recorda que ja
+// ha vist la pàgina; no se li prohibeix, perquè pot estar comprovant un arreglament.
+type shotBudget struct {
+	mu sync.Mutex
+	n  int
+}
+
+const shotBudgetFree = 3
+
+func (b *shotBudget) wrap(run func(context.Context, string, string) (string, []string, error)) func(context.Context, string, string) (string, []string, error) {
+	return func(ctx context.Context, name, argsJSON string) (string, []string, error) {
+		out, imgs, err := run(ctx, name, argsJSON)
+		if err != nil || len(imgs) == 0 || (name != "browser" && name != "screenshot") {
+			return out, imgs, err
+		}
+		b.mu.Lock()
+		b.n += len(imgs)
+		n := b.n
+		b.mu.Unlock()
+		if n > shotBudgetFree {
+			out += fmt.Sprintf("\n\n[Screenshot %d of this turn. You have already seen the page: take another only to check one specific fix, otherwise stop checking and give your answer.]", n)
+		}
+		return out, imgs, err
+	}
+}
+
 // toolTimeKey és el nom amb què es compta el temps d'una crida: el de l'eina,
 // i per al navegador també l'acció (un valor de la llista, mai text lliure).
 func toolTimeKey(name, argsJSON string) string {
@@ -226,6 +255,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	}
 	var step atomic.Int32
 	tracer := windTraceEmitter{on: traceOn && stream, step: func() int { return int(step.Load()) }, emit: emit}
+	shots := &shotBudget{}
 	activity := func(phase, tool string, winds ...string) {
 		if !stream {
 			return
@@ -329,7 +359,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			flushReason()
 			return out, err
 		},
-		RunTool: tracer.wrapRunTool(func(ctx context.Context, name, argsJSON string) (string, []string, error) {
+		RunTool: tracer.wrapRunTool(shots.wrap(func(ctx context.Context, name, argsJSON string) (string, []string, error) {
 			// Only known native tool NAMES are public. Never expose arguments,
 			// results or arbitrary model-supplied/MCP names as a summary.
 			if name == loadToolName && toolLoader != nil {
@@ -441,7 +471,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				s.noteWindOutput(ctx, name, argsJSON, out)
 			}
 			return out, imgs, err
-		}),
+		})),
 		Decide: func(name, argsJSON string) (string, string) {
 			// load_tool només mostra una definició: no demana res a ningú.
 			if name == loadToolName && toolLoader != nil {

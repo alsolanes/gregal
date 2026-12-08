@@ -41,3 +41,17 @@ func TestBrowserUnavailableTellsTheModelNotToImitateIt(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestEmulatedViewportKeepsTheProportionsOfEachDevice(t *testing.T) {
+	cases := []struct {
+		width  float64
+		w, h   int
+		mobile bool
+	}{{390, 390, 844, true}, {768, 768, 1024, true}, {1280, 1280, 800, false}}
+	for _, c := range cases {
+		w, h, m := viewportFor(c.width)
+		if w != c.w || h != c.h || m != c.mobile {
+			t.Errorf("%v → %dx%d mobile=%v, volia %dx%d mobile=%v", c.width, w, h, m, c.w, c.h, c.mobile)
+		}
+	}
+}

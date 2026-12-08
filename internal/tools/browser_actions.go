@@ -299,10 +299,8 @@ func (b *Browser) ScreenshotAtWidth(width float64) (string, string, error) {
 	if width < 240 || width > 2560 {
 		width = 390
 	}
-	w := int(width)
-	h := w * 844 / 390
-	mobile := w < 820
-	if _, err := b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": w, "height": h, "deviceScaleFactor": 2, "mobile": mobile}); err != nil {
+	w, h, mobile := viewportFor(width)
+	if _, err := b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": w, "height": h, "deviceScaleFactor": 1, "mobile": mobile}); err != nil {
 		return "", "", err
 	}
 	if mobile {
@@ -331,6 +329,22 @@ func (b *Browser) ScreenshotAtWidth(width float64) (string, string, error) {
 		note += " · nothing overflows horizontally"
 	}
 	return img, note + " · the browser is back to its normal size; do not click x/y from this image", nil
+}
+
+// viewportFor és la finestra que s'emula per a una amplada: un telèfon té
+// proporcions de telèfon, una tauleta de tauleta en vertical i un escriptori
+// d'escriptori. Abans tot tenia proporcions de telèfon: a 1280 px la captura
+// feia 1280×2770 i, a densitat 2, 560 KB per imatge.
+func viewportFor(width float64) (w, h int, mobile bool) {
+	w = int(width)
+	switch {
+	case w < 600:
+		return w, w * 844 / 390, true
+	case w < 1024:
+		return w, w * 4 / 3, w < 820
+	default:
+		return w, w * 10 / 16, false
+	}
 }
 
 // ScreenshotRegion fa la captura (o un tros ampliat) i recorda l'escala
