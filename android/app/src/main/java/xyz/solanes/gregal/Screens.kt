@@ -443,7 +443,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val activity by vm.activity.collectAsState()
     var showPlus by remember { mutableStateOf(false) }
     var showPerm by remember { mutableStateOf(false) }
-    var confirmNew by remember { mutableStateOf(false) }
     val pickImgs = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         uris.take(3).forEach { vm.addImage(it) }
     }
@@ -726,7 +725,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     actions = {
                         // Una sola acció: conversa nova. Desfés i GitHub són al
                         // calaix; pla i comparació al desplegable.
-                        IconButton(onClick = { if (busy) confirmNew = true else { vm.newSession(); vm.go(Screen.Chat) } }) {
+                        IconButton(onClick = { vm.codeInVents() }) {
                             Icon(Icons.Rounded.Add, tr(lang, "nav.new"), tint = Ink, modifier = Modifier.size(24.dp))
                         }
                     },
@@ -921,19 +920,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     // Pregunta de l'agent (`question_request`): la web i el TUI l'esperen i
     // el mòbil ni la veia — el torn es quedava 120 s aturat sense dir res.
     question?.let { q -> QuestionSheet(lang, q) { ans -> vm.answerQuestion(q.key, ans) } }
-
-    if (confirmNew) {
-        AlertDialog(
-            onDismissRequest = { confirmNew = false },
-            text = { Text(tr(lang, "app.chat.newConfirm"), color = Ink) },
-            confirmButton = {
-                Button(onClick = { confirmNew = false; vm.newSession(); vm.go(Screen.Chat) }) {
-                    Text(tr(lang, "app.chat.newConfirmOk"))
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text(tr(lang, "btn.close")) } },
-        )
-    }
 
     if (showPerm) {
         PermissionDialog(st, lang, onPick = { vm.pickPermission(it); showPerm = false },
@@ -1596,7 +1582,7 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             containerColor = Color.Transparent,
             topBar = { GregalTopBar(tr(lang, "nav.convs"), lang, onMenu = onMenu, actions = {
                 RefreshAction(lang, carregant) { vm.loadSessions() }
-                IconButton(onClick = { vm.newSession(); vm.go(Screen.Chat) }) {
+                IconButton(onClick = { vm.codeInVents() }) {
                     Icon(Icons.Rounded.Add, tr(lang, "nav.new"), tint = Sea)
                 }
             }) },

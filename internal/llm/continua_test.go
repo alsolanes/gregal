@@ -351,3 +351,74 @@ func TestTallCridaTallada2CopsNoEsReintentaMes(t *testing.T) {
 		t.Fatalf("peticions=%d, volia 2 (original + un reintent)", srv.n())
 	}
 }
+
+// Un pas d'agent sense límit al rol demana un límit explícit des del primer
+// intent (el per defecte del servidor tallava cada fitxer llarg).
+func TestPasAmbEinesSenseLimitDemanaLimitExplicit(t *testing.T) {
+	limitsAcceptats = sync.Map{}
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		sse(w, deltaCall("good", "write", `{"path":"index.html","content":"<html></html>"}`), fi("tool_calls"))
+	})
+	if _, _, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes una web"}}, 0, 0, specsProva, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if srv.req(0).MaxTokens != PresupostSenseLimit {
+		t.Fatalf("max_tokens = %d", srv.req(0).MaxTokens)
+	}
+	// Sense eines (un resum, un títol) no es toca: el servidor decideix.
+	if _, err := New().Chat(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "hola"}}, 0, 0); err == nil && srv.req(1).MaxTokens != 0 {
+		t.Fatalf("sense eines max_tokens = %d", srv.req(1).MaxTokens)
+	}
+}
+
+// Sense clau (cap límit posat), un tall d'una crida es reintenta amb un límit
+// explícit i la consigna de fer la crida sencera.
+func TestTallSenseLimitReintentaAmbLimitExplicit(t *testing.T) {
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		if n == 1 {
+			sse(w, deltaCall("bad", "write", `{"path":"index.html","content":"<html>`), fi("length"))
+			return
+		}
+		sse(w, deltaCall("good", "write", `{"path":"index.html","content":"<html></html>"}`), fi("tool_calls"))
+	})
+	c := New()
+	_, calls, err := continuaTallat(context.Background(), []Message{{Role: "user", Content: "fes una web"}}, 0, true, nil, func(ctx context.Context, msgs []Message, budget int, onToken func(string)) (string, []ToolCall, error) {
+		return c.chatStreamWithToolsOnce(ctx, srv.URL, "", "m", msgs, 0, budget, specsProva, onToken, nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 || calls[0].ID != "good" {
+		t.Fatalf("calls=%+v", calls)
+	}
+	if srv.n() != 2 || srv.req(0).MaxTokens != 0 || srv.req(1).MaxTokens != PresupostSenseLimit {
+		t.Fatalf("peticions=%d, pressupostos %d→%d", srv.n(), srv.req(0).MaxTokens, srv.req(1).MaxTokens)
+	}
+	seg := srv.req(1).Messages
+	if last := seg[len(seg)-1]; !strings.Contains(last.Content, "complete") || strings.Contains(last.Content, "smaller") {
+		t.Fatalf("la consigna ha de demanar la crida sencera: %q", last.Content)
+	}
+}
+
+// Si el proveïdor rebutja el límit posat i diu el seu màxim (DeepSeek), es
+// torna a provar amb aquest màxim i es recorda per a les crides següents.
+func TestLimitPosatRebutjatBaixaAlMaximIRecorda(t *testing.T) {
+	limitsAcceptats = sync.Map{}
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		if n == 1 {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"Invalid max_tokens value, the valid range of max_tokens is [1, 8192]"}}`))
+			return
+		}
+		sse(w, deltaCall("good", "write", `{"path":"a.txt","content":"abc"}`), fi("tool_calls"))
+	})
+	for i := 0; i < 2; i++ {
+		_, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes-ho"}}, 0, 0, specsProva, nil, nil)
+		if err != nil || len(calls) != 1 {
+			t.Fatalf("crida %d: %v %+v", i, err, calls)
+		}
+	}
+	if srv.n() != 3 || srv.req(0).MaxTokens != PresupostSenseLimit || srv.req(1).MaxTokens != 8192 || srv.req(2).MaxTokens != 8192 {
+		t.Fatalf("peticions=%d: %d, %d, %d", srv.n(), srv.req(0).MaxTokens, srv.req(1).MaxTokens, srv.req(2).MaxTokens)
+	}
+}

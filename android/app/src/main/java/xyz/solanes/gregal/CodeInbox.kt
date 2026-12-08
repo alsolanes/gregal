@@ -75,4 +75,5 @@ internal fun CodeChatAvatar(size: Int = 44) {
 }
 
 /** «Conversa de codi» al menú «+» i al filtre buit. */
-internal fun codeNewLabel(lang: String): String = if (lang == "en") "Code conversation" else "Conversa de codi"
+/** Programar ara és un xat amb un vent a una carpeta (GregalViewModel.codeInVents). */
+internal fun codeNewLabel(lang: String): String = if (lang == "en") "Code in a folder" else "Programar en una carpeta"

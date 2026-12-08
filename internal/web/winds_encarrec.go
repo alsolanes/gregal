@@ -456,7 +456,7 @@ func listOr(xs []string, empty string) string {
 }
 
 // encarrecContinuePrompt és el missatge amb què comença cada tram de fons.
-const encarrecContinuePrompt = "[TASK MODE] Continue the task where you left off, with a fresh step budget. Do not redo what is already done: check the current state (files, last build) and carry on. When it is finished and checked, deliver it (send_file or publish) and give the final answer with the link; if you need the user, start the final answer with BLOCKED:."
+const encarrecContinuePrompt = "[TASK MODE] Continue the task where you left off, with a fresh step budget. Do not redo, re-read or re-test what this conversation already shows as done or checked: carry on from the last step. If the work was already finished and checked, deliver it now. When it is finished and checked, deliver it (send_file or publish) and give the final answer with the link; if you need the user, start the final answer with BLOCKED:."
 
 // encarrecInterrupted posa un resultat «interrompuda» a les crides que
 // esperaven al punt segur: després d'un reinici no se sap si s'havien fet, i
@@ -586,11 +586,38 @@ func (s *Server) runEncarrec(ctx context.Context, id, decision string) error {
 	}
 }
 
+// dropUnloadableEncarrec: l'encàrrec que acaba de passar a segon pla no es
+// pot llegir del disc. Abans el vent quedava marcat «treballant» per sempre i
+// responia «apuntat» a cada missatge sense fer res: ara se'n treu la marca i
+// el fil diu que no ha pogut continuar.
+func (s *Server) dropUnloadableEncarrec(id string) {
+	windEncarrecsLive.Range(func(k, v any) bool {
+		e := v.(*windEncarrec)
+		if e.id() != id || !windEncarrecsLive.CompareAndDelete(k, e) {
+			return true
+		}
+		cur := e.snapshot()
+		log.Printf("encàrrec %s: no s'ha pogut llegir del disc; s'allibera el vent %s", id, cur.Wind)
+		if wind, ok := s.winds.ByID(cur.Wind); ok {
+			_ = s.appendWindThread(wind, windHistoryFor(s, cur.Thread), llm.Message{
+				Role: "assistant", Kind: turnErrorKind, ID: newMessageID(), Ts: time.Now().Unix(),
+				Content: s.tr("No he pogut continuar l'encàrrec en segon pla. Torna-m'ho a demanar i el reprenc.",
+					"I couldn't carry on with the task in the background. Ask me again and I'll pick it up."),
+			})
+		}
+		return false
+	})
+}
+
 // startEncarrecRun carrega l'encàrrec i el fa el torn del vent. nil si no
 // s'ha de córrer (acabat, d'un altre compte, vent esborrat).
 func (s *Server) startEncarrecRun(ctx context.Context, id string) *encarrecRun {
 	rec := s.loadEncarrec(id)
-	if rec == nil || encarrecTerminal(rec.State) || rec.Owner != s.remindOwner() {
+	if rec == nil {
+		s.dropUnloadableEncarrec(id)
+		return nil
+	}
+	if encarrecTerminal(rec.State) || rec.Owner != s.remindOwner() {
 		return nil
 	}
 	wind, ok := s.winds.ByID(rec.Wind)

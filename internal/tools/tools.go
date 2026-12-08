@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -744,12 +745,24 @@ func cometesTancades(s string) bool {
 // senseRedirSegura treu les redireccions que no escriuen enlloc: fondre
 // stderr a stdout (`2>&1`, `>&2`) o llençar (`>/dev/null`). La resta de
 // `>`/`<` escriu o llegeix fitxers i continua demanant permís.
+//
+// A Windows, `nul` és el dispositiu nul: amb cmd.exe ja ho és, i amb el sh
+// del Git el shell (shell.NormalitzaPathsWindows) el converteix en /dev/null
+// abans d'executar (allà `> nul` creava un fitxer «nul»). Un model petit hi
+// escriu `2>nul` sovint, i cada ordre així demanava una aprovació.
 func senseRedirSegura(s string) string {
-	for _, r := range []string{"2>&1", "1>/dev/null", "2>/dev/null", ">/dev/null", ">&2"} {
-		s = strings.ReplaceAll(s, r, " ")
+	s = redirNullRe.ReplaceAllString(s, " $1")
+	if runtime.GOOS == "windows" {
+		s = redirNulRe.ReplaceAllString(s, " $1")
 	}
-	return s
+	return redirDupRe.ReplaceAllString(s, " ")
 }
+
+var (
+	redirNullRe = regexp.MustCompile(`(?i)(?:&>|\d?>>?)\s*/dev/null(\s|$|[;|&)])`)
+	redirNulRe  = regexp.MustCompile(`(?i)(?:&>|\d?>>?)\s*nul(\s|$|[;|&)])`)
+	redirDupRe  = regexp.MustCompile(`\d?>&\d`)
+)
 
 // etapaSegura classifica un tros sense encadenaments ni canonades.
 func etapaSegura(etapa string, extraAllow []string) (string, string) {
@@ -1150,7 +1163,7 @@ func bashRun(ctx context.Context, dir, cmd string, timeout time.Duration, stdin 
 		// «timeout (30s)» sol no diu què fer, i el que fa el model és
 		// tornar-hi igual i tornar-se a menjar els trenta segons. La
 		// sortida d'abans del tall també hi va: sovint ja diu prou.
-		return text, fmt.Errorf("timeout (%s): the command was still running and was cut off. Do not repeat it as is: a build or test run that needs more time goes again with a larger timeout (up to 600 seconds), and a server or anything that does not end by itself goes in bash_background (read it with bash_output)", timeout)
+		return text, fmt.Errorf("timeout (%s): the command was still running and was cut off. Do not repeat it as is: a build that needs more time goes again with a larger timeout (up to 600 seconds); tests that do not finish usually leave a server or a handle open, so fix that instead of waiting longer; a server or anything that does not end by itself goes in bash_background (read it with bash_output)", timeout)
 	}
 	if err != nil {
 		return text, fmt.Errorf("exit: %v\n%s", err, text)

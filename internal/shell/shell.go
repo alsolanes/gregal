@@ -69,6 +69,8 @@ func Argv(cmd string) (string, []string) {
 // reWinPath detecta rutes absolutes Windows (C:\..., C:/...) dins una
 // ordre. El \b evita esquemes com https:// (allà la lletra va precedida
 // de lletra) i el dígit inicial evita coses com "3:4".
+var reNulRedir = regexp.MustCompile(`(?i)(&>|\d?>>?)\s*nul(\s|$|[;|&)])`)
+
 var reWinPath = regexp.MustCompile(`\b([A-Za-z]):[\\/][^\s"'` + "`" + `]*`)
 
 // NormalitzaPathsWindows tradueix C:\... → /c/... a l'ordre. Git Bash no
@@ -76,10 +78,15 @@ var reWinPath = regexp.MustCompile(`\b([A-Za-z]):[\\/][^\s"'` + "`" + `]*`)
 // això cada ls/type amb ruta absoluta fallava. S'aplica a les ordres de
 // l'agent (bash, processos), NO als hooks (allà {file} és literal).
 // Fora de Windows+POSIX no es toca res.
+//
+// També tradueix les redireccions a `nul` (el dispositiu nul de Windows, que
+// el model escriu sovint) a /dev/null: el sh del Git hi creava un fitxer
+// anomenat «nul», difícil d'esborrar des de l'Explorador.
 func NormalitzaPathsWindows(cmd string) string {
 	if runtime.GOOS != "windows" || !IsPOSIX() {
 		return cmd
 	}
+	cmd = reNulRedir.ReplaceAllString(cmd, "${1}/dev/null${2}")
 	return reWinPath.ReplaceAllStringFunc(cmd, func(tok string) string {
 		lletra := strings.ToLower(tok[:1])
 		rest := tok[2:]

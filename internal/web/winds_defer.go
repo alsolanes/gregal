@@ -21,10 +21,12 @@ import (
 
 const loadToolName = "load_tool"
 
-// windCoreTools són les que sempre porten l'esquema complet.
+// windCoreTools són les que sempre porten l'esquema complet. patch hi és
+// perquè els models l'usen per editar tant com edit: diferida, la primera
+// edició de cada feina canviava la llista d'eines i trencava la caché.
 var windCoreTools = map[string]bool{
 	"web_search": true, "web_fetch": true, "web_images": true, "read": true, "write": true,
-	"edit": true, "glob": true, "grep": true, "bash": true, "bash_output": true,
+	"edit": true, "patch": true, "glob": true, "grep": true, "bash": true, "bash_output": true, "bash_kill": true,
 	"question": true, "secret": true, "todowrite": true, "todoread": true,
 	"remind": true, "send_file": true, "skill": true, "wind": true, loadToolName: true,
 }
@@ -137,6 +139,26 @@ func (l *windToolLoader) Load(argsJSON string) string {
 		return "Pass names, e.g. {\"names\":[\"browser\"]}."
 	}
 	return strings.Join(out, "\n\n") + "\n\nThe tool(s) are now available: call them directly with these parameters."
+}
+
+// windPreloadBuild són les eines diferides que gairebé tota feina de construir
+// acaba fent servir (veure-la, publicar-la, servir-la, mirar una captura).
+var windPreloadBuild = []string{"browser", "publish", "app", "read_image"}
+
+// Preload carrega des del primer pas les eines que el torn segur que farà
+// servir. Carregar-les a mig torn canvia la llista d'eines, i molts models
+// (Qwen, DeepSeek) la pinten al principi del prompt: cada load_tool feia
+// tornar a processar tot l'historial (en una web de 60 passos, un terç dels
+// tokens del prompt no es treien de la caché).
+func (l *windToolLoader) Preload(names ...string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, n := range names {
+		if t, ok := l.deferred[n]; ok && !l.loaded[n] {
+			l.loaded[n] = true
+			l.extra = append(l.extra, t)
+		}
+	}
 }
 
 // Needs diu si la crida és a una eina diferida que encara no s'ha carregat;

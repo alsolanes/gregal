@@ -43,3 +43,21 @@ func TestNormalitzaPathsWindows(t *testing.T) {
 		}
 	}
 }
+
+func TestNulRedirectionsBecomeDevNullOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" || !IsPOSIX() {
+		t.Skip("només amb el sh del Git a Windows")
+	}
+	cases := map[string]string{
+		`node --version && ls x 2>nul`: `node --version && ls x 2>/dev/null`,
+		`echo a > NUL && echo b`:       `echo a >/dev/null && echo b`,
+		`dir &>nul; echo fet`:          `dir &>/dev/null; echo fet`,
+		`cat nul.txt`:                  `cat nul.txt`,
+		`echo a >nulles`:               `echo a >nulles`,
+	}
+	for in, want := range cases {
+		if got := NormalitzaPathsWindows(in); got != want {
+			t.Errorf("%q → %q, volia %q", in, got, want)
+		}
+	}
+}

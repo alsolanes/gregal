@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -64,22 +65,121 @@ type tempsTorn struct {
 	passos int
 	model  time.Duration
 	eines  time.Duration
+	// perEina reparteix el temps d'eines per nom (browser per acció):
+	// «on se'n va el temps» sense guardar cap argument.
+	perEina map[string]time.Duration
 }
 
 // loopTemps compta passos i temps d'un loop de lectura, per saber on s'espera.
 type loopTemps struct {
-	mu     sync.Mutex
-	passos int
-	model  time.Duration
-	eines  time.Duration
+	mu      sync.Mutex
+	passos  int
+	model   time.Duration
+	eines   time.Duration
+	perEina map[string]time.Duration
 }
 
 func (t *loopTemps) addModel(d time.Duration) { t.mu.Lock(); t.passos++; t.model += d; t.mu.Unlock() }
-func (t *loopTemps) addEina(d time.Duration)  { t.mu.Lock(); t.eines += d; t.mu.Unlock() }
+func (t *loopTemps) addEina(name string, d time.Duration) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.eines += d
+	if t.perEina == nil {
+		t.perEina = map[string]time.Duration{}
+	}
+	t.perEina[name] += d
+}
+
+// shotBudget compta les captures de pantalla d'un torn. Amb el navegador
+// funcionant, un vent comprovava una web de cafeteria amb quinze captures
+// (cada menú, cada secció, mòbil i escriptori): quinze passos i imatges que
+// pesaven a cada pas. A partir de la quarta, el resultat li recorda que ja
+// ha vist la pàgina; no se li prohibeix, perquè pot estar comprovant un arreglament.
+//
+// El mateix amb les crides al navegador de qualsevol mena: una web de
+// cafeteria acabava amb deu crides de clicar pestanyes i omplir el formulari
+// tres i quatre vegades (62 passos; un altre agent la feia en 14). A partir
+// de la setena, el resultat li recorda que la pàgina ja està provada.
+type shotBudget struct {
+	mu    sync.Mutex
+	n     int
+	calls int
+}
+
+const (
+	shotBudgetFree    = 3
+	browserBudgetFree = 6
+)
+
+func (b *shotBudget) wrap(run func(context.Context, string, string) (string, []string, error)) func(context.Context, string, string) (string, []string, error) {
+	return func(ctx context.Context, name, argsJSON string) (string, []string, error) {
+		out, imgs, err := run(ctx, name, argsJSON)
+		if err != nil || (name != "browser" && name != "screenshot") {
+			return out, imgs, err
+		}
+		b.mu.Lock()
+		b.n += len(imgs)
+		if name == "browser" {
+			b.calls++
+		}
+		n, calls := b.n, b.calls
+		b.mu.Unlock()
+		switch {
+		case calls > browserBudgetFree:
+			out += fmt.Sprintf("\n\n[Browser call %d of this turn. The page has been tested enough: use the browser again only to check one specific fix you just made, otherwise stop testing and give your answer.]", calls)
+		case len(imgs) > 0 && n > shotBudgetFree:
+			out += fmt.Sprintf("\n\n[Screenshot %d of this turn. You have already seen the page: take another only to check one specific fix, otherwise stop checking and give your answer.]", n)
+		}
+		return out, imgs, err
+	}
+}
+
+// toolTimeKey és el nom amb què es compta el temps d'una crida: el de l'eina,
+// i per al navegador també l'acció (un valor de la llista, mai text lliure).
+func toolTimeKey(name, argsJSON string) string {
+	if name != "browser" {
+		return name
+	}
+	var a struct {
+		Action string `json:"action"`
+	}
+	_ = json.Unmarshal([]byte(argsJSON), &a)
+	for _, ok := range tools.BrowserActions {
+		if a.Action == ok {
+			return name + "." + ok
+		}
+	}
+	return name
+}
 
 // String resumeix el torn: «3 passos · model 21.4s · eines 9.8s».
 func (t tempsTorn) String() string {
-	return fmt.Sprintf("%d passos · model %.1fs · eines %.1fs", t.passos, t.model.Seconds(), t.eines.Seconds())
+	out := fmt.Sprintf("%d passos · model %.1fs · eines %.1fs", t.passos, t.model.Seconds(), t.eines.Seconds())
+	if top := t.topEines(4); top != "" {
+		out += " (" + top + ")"
+	}
+	return out
+}
+
+// topEines diu les n eines que més temps s'han endut: «browser.screenshot 41.2s, bash 30.0s».
+func (t tempsTorn) topEines(n int) string {
+	type kv struct {
+		k string
+		d time.Duration
+	}
+	var all []kv
+	for k, d := range t.perEina {
+		all = append(all, kv{k, d})
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].d > all[j].d || (all[i].d == all[j].d && all[i].k < all[j].k) })
+	var parts []string
+	for i, e := range all {
+		if i == n || e.d < time.Second {
+			break
+		}
+		parts = append(parts, fmt.Sprintf("%s %.1fs", e.k, e.d.Seconds()))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // runReadOnlyLoop fa un loop d'exploració (decisions inspect: escriure queda
@@ -107,6 +207,8 @@ func (s *Server) runReadOnlyLoopForRole(ctx context.Context, brief string, maxSt
 // són les clàssiques (comportament idèntic al d'abans).
 func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string, maxSteps int, p config.Provider, role config.Role, emit func(kind, text string), prev ...[]llm.Message) (exploracio, error) {
 	scope, interactive := ctx.Value(interactiveWindKey{}).(windTurnScope)
+	// El rastre (winds_trace.go) és d'aquest bucle: els de dins no l'hereten.
+	ctx, traceOn := takeWindTrace(ctx)
 	// El mode Pla fa servir aquest mateix bucle, però no és un xat de vent:
 	// només eines de lectura i els seus propis missatges.
 	planTurn := isPlanTurn(ctx)
@@ -125,6 +227,19 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	if !planTurn && windDeferTools() {
 		if active, def := deferWindSpecs(specs); def != nil {
 			specs, toolLoader = active, newWindToolLoader(def)
+			// Una feina de construir (encàrrec): les eines de construir hi
+			// són des del primer pas, i la llista ja no canvia a mig torn.
+			if windEncarrecOf(ctx) != nil {
+				toolLoader.Preload(windPreloadBuild...)
+			}
+		}
+	}
+	// bash pot deixar en segon pla una ordre que no acaba (agent/bash_fg.go)
+	// només si el model la pot llegir i aturar després.
+	bashDetach := false
+	for _, sp := range specs {
+		if sp.Name == "bash_output" {
+			bashDetach = true
 		}
 	}
 	specsNow := func() []llm.ToolSpec {
@@ -162,6 +277,8 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		rawEmit(kind, text)
 	}
 	var step atomic.Int32
+	tracer := windTraceEmitter{on: traceOn && stream, step: func() int { return int(step.Load()) }, emit: emit}
+	shots := &shotBudget{}
 	activity := func(phase, tool string, winds ...string) {
 		if !stream {
 			return
@@ -234,9 +351,13 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			}
 			if !stream {
 				content, calls, _, err := s.client.ChatWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, specsNow(), nil)
+				snapProjectesCalls(calls)
 				return content, calls, err
 			}
-			content, calls, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, specsNow(), func(tok string) { emit("token", tok) }, nil, nil)
+			onReason, flushReason := tracer.thinking()
+			content, calls, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, specsNow(), func(tok string) { emit("token", tok) }, onReason, nil)
+			flushReason()
+			snapProjectesCalls(calls)
 			if err == nil && len(calls) > 0 {
 				names := make([]string, 0, len(calls))
 				for _, c := range calls {
@@ -258,12 +379,17 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				out, _, err := s.client.ChatFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil)
 				return out, err
 			}
-			out, _, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil, func(tok string) { emit("token", tok) }, nil, nil)
+			onReason, flushReason := tracer.thinking()
+			out, _, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil, func(tok string) { emit("token", tok) }, onReason, nil)
+			flushReason()
 			return out, err
 		},
-		RunTool: func(ctx context.Context, name, argsJSON string) (string, []string, error) {
+		RunTool: tracer.wrapRunTool(shots.wrap(func(ctx context.Context, name, argsJSON string) (string, []string, error) {
 			// Only known native tool NAMES are public. Never expose arguments,
 			// results or arbitrary model-supplied/MCP names as a summary.
+			if name == "bash" && bashDetach {
+				ctx = agent.WithBashDetach(ctx)
+			}
 			if name == loadToolName && toolLoader != nil {
 				return toolLoader.Load(argsJSON), nil, nil
 			}
@@ -323,7 +449,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 					return s.connexioWaitText(ctx, res), nil, nil
 				}
 			}
-			defer func(t0 time.Time) { temps.addEina(time.Since(t0)) }(time.Now())
+			defer func(t0 time.Time) { temps.addEina(toolTimeKey(name, argsJSON), time.Since(t0)) }(time.Now())
 			// Gregal consulta un especialista: el torn del vent corre a part.
 			if name == "wind" && windIsMainCtx(ctx) {
 				out, err := gregalWindTool(s, ctx, argsJSON)
@@ -373,7 +499,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				s.noteWindOutput(ctx, name, argsJSON, out)
 			}
 			return out, imgs, err
-		},
+		})),
 		Decide: func(name, argsJSON string) (string, string) {
 			// load_tool només mostra una definició: no demana res a ningú.
 			if name == loadToolName && toolLoader != nil {
@@ -735,6 +861,12 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			// Caiguda passatgera del proveïdor abans de fer res: un reintent.
 			if !retried && !errors.Is(ctx.Err(), context.Canceled) && ctx.Err() == nil && motiuPassatger(err.Error()) {
 				retried = true
+				// Si encara no havia fet res, es torna a fer la mateixa
+				// crida: dir-li «continua on ho havies deixat» a un model
+				// petit que no ha començat el confon.
+				if !windLoopDidWork(loop.Hist) {
+					first = true
+				}
 				continue
 			}
 			break
@@ -752,7 +884,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	}
 	res := exploracio{text: strings.TrimSpace(out), parcial: loop.Parcial, motiu: loop.Motiu, hist: loop.Hist, esgotat: enc != nil && loop.Esgotat}
 	temps.mu.Lock()
-	res.temps = tempsTorn{passos: temps.passos, model: temps.model, eines: temps.eines}
+	res.temps = tempsTorn{passos: temps.passos, model: temps.model, eines: temps.eines, perEina: temps.perEina}
 	temps.mu.Unlock()
 	return res, err
 }
@@ -1010,6 +1142,18 @@ func loopbackURL(raw string) bool {
 	switch strings.ToLower(u.Hostname()) {
 	case "127.0.0.1", "localhost", "::1":
 		return true
+	}
+	return false
+}
+
+// windLoopDidWork diu si l'historial del bucle ja té alguna resposta de
+// l'assistent (text o crides): llavors un reintent ha de continuar, no
+// tornar a començar.
+func windLoopDidWork(h []llm.Message) bool {
+	for _, m := range h {
+		if m.Role == "assistant" {
+			return true
+		}
 	}
 	return false
 }

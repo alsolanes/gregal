@@ -1058,6 +1058,15 @@ class GregalApi(val base: String, val token: String) {
         data class SteerUnread(val texts: List<String>) : WindStreamEvent
         /** El vent ha escrit un document (066): du el seu scope ("mine"). */
         data class DocChanged(val doc: DocRef) : WindStreamEvent
+        /**
+         * El rastre del torn (winds_trace.go): raonament ([kind] thinking, [text]),
+         * l'inici d'una crida (tool: [id], [tool], [args]) i el seu resultat
+         * (tool_result: [ok], [result]). Servidor antic: no n'arriba cap.
+         */
+        data class Trace(
+            val kind: String, val step: Int = 0, val id: String = "", val tool: String = "",
+            val args: String = "", val text: String = "", val result: String = "", val ok: Boolean? = null,
+        ) : WindStreamEvent
     }
 
     /** Una aprovació («approve») o una pregunta amb opcions («question») d'un vent. */
@@ -1196,6 +1205,9 @@ class GregalApi(val base: String, val token: String) {
                 ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.takeIf(String::isNotEmpty) }
                 ?.takeIf { it.isNotEmpty() }?.let { WindStreamEvent.SteerUnread(it) }
             "doc_changed" -> DocsJson.changed(data)?.let { WindStreamEvent.DocChanged(it) }
+            "trace" -> GregalJson.decodeFromJsonElement<TraceDto>(o).takeIf { it.kind.isNotBlank() }?.let { t ->
+                WindStreamEvent.Trace(t.kind, t.step.coerceAtLeast(0), t.id, t.tool.take(64), t.args, t.text, t.result, t.ok)
+            }
             else -> null
         }
     }
@@ -1869,6 +1881,9 @@ internal class TurnActionDto(
 
 @Serializable
 internal class WindReplyDto(val reply: String = "", val parcial: Boolean = false, val actions: List<TurnActionDto> = emptyList())
+
+@Serializable internal class TraceDto(val kind: String = "", val step: Int = 0, val id: String = "", val tool: String = "",
+    val args: String = "", val text: String = "", val result: String = "", val ok: Boolean? = null)
 
 @Serializable internal class ActivityDto(val phase: String = "working", val tool: String = "", val step: Int = 0, val winds: List<String> = emptyList())
 

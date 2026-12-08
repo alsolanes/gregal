@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -76,6 +79,21 @@ func promptCridaTallada(tool string, raonat bool) string {
 	return p
 }
 
+// promptLimitPujat és la consigna quan el reintent ja porta un límit més alt:
+// no cal partir res, només tornar a fer la crida sencera.
+func promptLimitPujat(tool string, raonat bool) string {
+	p := "Your previous reply hit the output token limit and was cut off; nothing from it was executed. The limit is higher for this reply: "
+	if tool != "" {
+		p += fmt.Sprintf("issue the call to `%s` again, complete, without repeating the text you already wrote.", tool)
+	} else {
+		p += "act now (write the file or make the call) instead of planning it in your thinking."
+	}
+	if raonat {
+		p += " Do not draft the file (or any large argument) in your thinking: write it directly in the call."
+	}
+	return p
+}
+
 const promptRaonamentTallat = "Your previous reply hit the output token limit while you were still thinking: nothing was written and no tool call was made. Do not draft the file (or any large argument) in your thinking. Act now: if you need to write a large file, write the first part now with `write`, then the rest with `write` and `append: true`, each call under ~3,000 tokens."
 
 // raonatSobretot diu si el tall s'ha menjat el pressupost pensant: el
@@ -112,15 +130,33 @@ func (e *LengthError) raonatSobretot() bool {
 // Un tall que se l'ha menjat el pensament es reintenta amb un graó menys
 // de raonament (menysRaonament): el do rep el context de cada intent.
 func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bool, onToken func(string), do cridaModel) (string, []ToolCall, error) {
+	return continuaTallatDe(ctx, "", msgs, maxTokens, eines, onToken, do)
+}
+
+// continuaTallatDe és continuaTallat amb la clau del proveïdor i el model
+// (clau): un pas d'agent (amb eines) sense límit al rol demana des del primer
+// intent el límit que aquest proveïdor accepta (limitPerDefecte), en comptes
+// del límit per defecte del servidor (4.096 tokens a DeepSeek, el que tingui
+// configurat un llama.cpp), que tallava cada fitxer llarg al primer intent.
+func continuaTallatDe(ctx context.Context, clau string, msgs []Message, maxTokens int, eines bool, onToken func(string), do cridaModel) (string, []ToolCall, error) {
 	do = reintentaBuida(do)
 	var acc strings.Builder
 	cur, budget, dctx := msgs, maxTokens, ctx
+	posat := false
+	if budget <= 0 && eines && clau != "" {
+		if d := limitPerDefecte(clau); d > 0 {
+			budget, posat = d, true
+		}
+	}
 	emet := func(s string) {
 		if s != "" && onToken != nil {
 			onToken(s)
 		}
 	}
 	trencades := 0
+	// posat: el pressupost de l'intent l'hem posat nosaltres (el rol no en
+	// tenia), no el rol; si el proveïdor el rebutja, es baixa al que diu
+	// que accepta o es torna a 0, i es recorda per a la clau.
 	for n := 0; ; n++ {
 		// Una continuació que comença un bloc nou a dins del bloc que el tall
 		// ha deixat obert el tancaria a mitja paraula (vegeu juntaTros).
@@ -136,6 +172,14 @@ func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bo
 		}
 		inici := time.Now()
 		text, calls, err := do(dctx, cur, budget, tok)
+		if err != nil && posat && budget > 0 && !hiHaTall(err) && ctx.Err() == nil {
+			// El proveïdor no accepta el pressupost que hi hem posat nosaltres
+			// (un model amb sortida més curta): es baixa al màxim que diu
+			// l'error o, si no en diu cap, es torna al seu límit.
+			posat, budget = false, limitDeLError(err, budget)
+			recordaLimit(clau, budget)
+			text, calls, err = do(dctx, cur, budget, tok)
+		}
 		durada := time.Since(inici)
 		buida()
 		if err == nil {
@@ -166,7 +210,9 @@ func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bo
 			return alSostre(ctx, acc.String(), err, n, budget, trencada, emet)
 		}
 		var prompt string
+		abans := budget
 		prompt, budget = reintent(le, trencada, budget, durada)
+		posat = abans <= 0 && budget > 0
 		if le.raonatSobretot() {
 			dctx = menysRaonament(ctx)
 		}
@@ -175,6 +221,65 @@ func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bo
 		}
 		cur = conversaReintent(msgs, acc.String(), prompt)
 	}
+}
+
+// PresupostSenseLimit és el max_tokens del reintent d'un tall quan el rol no
+// en té cap.
+const PresupostSenseLimit = 16384
+
+// clauLimit és la clau de limitsAcceptats, o "" (no posar cap límit) per als
+// protocols natius, que ja tenen el seu per defecte (Anthropic, 8.192).
+func clauLimit(baseURL, model string) string {
+	switch ProviderTypeFor(baseURL) {
+	case ProviderAnthropic, ProviderOpenAIResponses, ProviderOllama:
+		return ""
+	}
+	return baseURL + "|" + model
+}
+
+// limitsAcceptats recorda, per proveïdor i model, el max_tokens que es posa
+// quan el rol no en té: PresupostSenseLimit si no s'ha rebutjat mai, el
+// màxim que ha dit l'error, o -1 (no posar-ne cap).
+var limitsAcceptats sync.Map
+
+func limitPerDefecte(clau string) int {
+	if v, ok := limitsAcceptats.Load(clau); ok {
+		return v.(int)
+	}
+	return PresupostSenseLimit
+}
+
+func recordaLimit(clau string, budget int) {
+	if clau == "" {
+		return
+	}
+	if budget <= 0 {
+		budget = -1
+	}
+	limitsAcceptats.Store(clau, budget)
+}
+
+// reMaxSortida treu el màxim de sortida que diu l'error d'un proveïdor:
+// DeepSeek «the valid range of max_tokens is [1, 8192]», OpenAI «supports at
+// most 4096 completion tokens», Anthropic «> 8192, which is the maximum».
+var reMaxSortida = regexp.MustCompile(`(?i)(?:range of max_tokens is \[\s*1\s*,\s*(\d+)\s*\]|at most (\d+) (?:completion|output) tokens|> ?(\d+), which is the maximum)`)
+
+// limitDeLError és el pressupost per tornar a provar després que el
+// proveïdor rebutgi el nostre: el que diu que accepta, o 0 (el seu límit).
+func limitDeLError(err error, provat int) int {
+	m := reMaxSortida.FindStringSubmatch(err.Error())
+	for _, g := range m[min(1, len(m)):] {
+		if n, e := strconv.Atoi(g); e == nil && n > 0 && n < provat {
+			return n
+		}
+	}
+	return 0
+}
+
+// hiHaTall diu si l'error és un tall per longitud.
+func hiHaTall(err error) bool {
+	_, ok := AsLengthError(err)
+	return ok
 }
 
 // cridaModel és una crida al model amb el context, la conversa i el
@@ -233,6 +338,13 @@ func reintent(le *LengthError, trencada string, budget int, durada time.Duration
 		prompt = promptRaonamentTallat
 	default:
 		return prompt, budget
+	}
+	// Sense límit al rol, el tall l'ha posat el servidor (llama.cpp, un
+	// proxy o DeepSeek tenen un límit per defecte quan no se'n demana cap):
+	// doblar 0 és 0 i el model havia de partir el fitxer en quatre crides.
+	// Es demana un límit explícit, com fan altres agents.
+	if budget <= 0 && (trencada != "" || le.nomesRaonat()) {
+		return promptLimitPujat(trencada, le.raonatSobretot()), PresupostSenseLimit
 	}
 	// Doblar el límit només té sentit si l'intent doblat és ràpid: a un
 	// model local de 30 tokens/s, 16384 tokens són vuit minuts i el model

@@ -1242,7 +1242,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .gregal-result .gr-sources a { color:var(--muted); text-decoration:none; }
 :is(.gregal-result,.gregal-card) .gr-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin:0 4px 0 6px; vertical-align:middle; }
 /* Els punts de les fonts, amb els colors de la paleta (abans vermell, verd i blau saturats). */
-.gr-dot0{background:var(--chart-1,#E0A458)}.gr-dot1{background:var(--chart-2,#7FC9C9)}.gr-dot2{background:var(--chart-3,#F29A74)}.gr-dot3{background:var(--chart-4,#C3ACF5)}.gr-dot4{background:var(--chart-5,#7FCF9E)}.gr-dot5{background:var(--chart-6,#F08A8A)}
+.gr-dot0{background:var(--chart-1,#7FB2E5)}.gr-dot1{background:var(--chart-2,#7FC9C9)}.gr-dot2{background:var(--chart-3,#F29A74)}.gr-dot3{background:var(--chart-4,#C3ACF5)}.gr-dot4{background:var(--chart-5,#7FCF9E)}.gr-dot5{background:var(--chart-6,#F08A8A)}
 :is(.gregal-result,.gregal-card) .gr-more { color:var(--accent); font-weight:650; text-decoration:none; white-space:nowrap; }
 /* Canals (especialistes) al menú: cara petita i nom, com a Android. */
 .vw-nav-item.vw-nav-channel { display:flex; align-items:center; gap:9px; }

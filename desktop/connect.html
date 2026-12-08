@@ -15,14 +15,14 @@
     const r = document.documentElement;
     const light = q.get('scheme') === 'light';
     r.dataset.scheme = light ? 'light' : 'dark';
-    for (const [k, v] of [['bg', light ? '#F5F7F7' : '#0D1417'], ['ink', light ? '#0D1417' : '#F3F5F4'], ['accent', light ? '#855614' : '#E0A458']]) {
+    for (const [k, v] of [['bg', light ? '#F5F7F7' : '#0D1417'], ['ink', light ? '#0D1417' : '#F3F5F4'], ['accent', light ? '#245C9E' : '#7FB2E5']]) {
       r.style.setProperty('--' + k, hex(q.get(k)) || v);
     }
     r.lang = q.get('lang') === 'ca' ? 'ca' : 'en';
   })();
 </script>
 <style>
-  :root { --bg:#0D1417; --ink:#F3F5F4; --accent:#E0A458; color-scheme:dark;
+  :root { --bg:#0D1417; --ink:#F3F5F4; --accent:#7FB2E5; color-scheme:dark;
     --muted:color-mix(in srgb, var(--ink) 62%, var(--bg));
     --faint:color-mix(in srgb, var(--ink) 42%, var(--bg));
     --surface:color-mix(in srgb, var(--ink) 4.5%, var(--bg));

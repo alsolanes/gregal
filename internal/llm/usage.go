@@ -159,6 +159,7 @@ func (r *usageCall) local(t *LocalTimings) {
 func (r *usageCall) done() {
 	r.m.Add(r.last)
 	r.m.AddTimings(r.t)
+	traceCacheUsage(r.last, r.t)
 }
 
 // streamOptions demana l'usage a l'últim event d'un stream (OpenAI i la

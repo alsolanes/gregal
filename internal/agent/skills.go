@@ -186,6 +186,10 @@ func validaSkill(nom, desc, cos string) error {
 		return fmt.Errorf("description: one line, up to 300 characters, saying when to use the skill")
 	case cos == "" || len(cos) > 20000:
 		return fmt.Errorf("body: the steps, traps and checks, up to 20000 characters")
+	case AppPrefixWorkaround(nom + " " + desc):
+		return fmt.Errorf("not saved: Gregal itself adds and strips the /apps/<id>/ prefix of an app (links, fetch calls and redirects), so a skill about handling it would make you write code for a prefix the server never receives")
+	case toolDownWorkaround(nom + " " + desc):
+		return fmt.Errorf("not saved: a skill must not be a workaround for a tool that failed this time (the browser, search): those failures are temporary and the skill would keep you off the tool once it works again. Say in your answer what could not be checked instead")
 	}
 	for _, s := range skills.Integrades() {
 		if s.Nom == nom {
@@ -193,6 +197,46 @@ func validaSkill(nom, desc, cos string) error {
 		}
 	}
 	return nil
+}
+
+// toolDownWorkaround: el nom o la descripció diuen que és per quan el
+// navegador o la cerca no funcionen. Un vent que no podia obrir Chrome es va
+// desar «web-sense-navegador» (provar amb jsdom) i la va seguir quan el
+// navegador ja funcionava: cada web, vint passos de més.
+func toolDownWorkaround(text string) bool {
+	l := strings.ToLower(text)
+	tool := false
+	for _, t := range []string{"browser", "navegador", "web_search", "web_fetch", "web_images", "cerca", "search"} {
+		tool = tool || strings.Contains(l, t)
+	}
+	if !tool {
+		return false
+	}
+	for _, d := range []string{"no respon", "doesn't respond", "does not respond", "not responding", "no funciona", "doesn't work", "does not work", "unavailable", "not available", "no està disponible", "sense navegador", "sense-navegador", "without a browser", "without-browser", "no-browser", "bloquejad", "blocked"} {
+		if strings.Contains(l, d) {
+			return true
+		}
+	}
+	return false
+}
+
+// AppPrefixWorkaround: el nom o la descripció parlen de fer que una app
+// entengui el prefix amb què Gregal la serveix (/apps/<id>/, /share/…).
+// Gregal ja l'hi treu a les peticions i l'hi posa a les pàgines: un vent
+// que s'havia desat «node-app-sota-prefix-gregal» (tallar el prefix del
+// req.url, que el servidor no rep mai) la carregava a cada app i hi
+// escrivia codi de més.
+func AppPrefixWorkaround(text string) bool {
+	l := strings.ToLower(text)
+	if !strings.Contains(l, "prefix") && !strings.Contains(l, "base_path") {
+		return false
+	}
+	for _, t := range []string{"/apps/", "/share/", "proxi", "proxy", "gregal", "base_path"} {
+		if strings.Contains(l, t) {
+			return true
+		}
+	}
+	return false
 }
 
 // destiSkill és el fitxer on va la skill: la que l'agent ja havia desat

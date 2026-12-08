@@ -27,6 +27,7 @@ quaderna/
 
 # Local data and publication artifacts
 /output/
+/android/output/
 /public-release/
 .env
 .env.*

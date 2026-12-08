@@ -175,6 +175,10 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		if !l.SenseTancarPassos {
 			hist = AmbAvisPassos(hist, i+1, max)
 		}
+		// Les captures que el model ja ha vist no es tornen a enviar: en una
+		// web amb el navegador, cada captura quedava a l'historial i el prompt
+		// arribava a 4 MB, amb passos de més d'un minut (images_seen.go).
+		hist = DropSeenToolImages(hist)
 		hist = l.podaPreventiva(hist)
 		content, calls, err := l.Step(ctx, hist)
 		if err == nil {

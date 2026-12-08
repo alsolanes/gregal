@@ -806,7 +806,7 @@ func handleAppProxy(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					return err
 				}
-				body = injectStorageShim(body)
+				body = injectSiteShims(body, prefix)
 				res.Body = io.NopCloser(bytes.NewReader(body))
 				res.ContentLength = int64(len(body))
 				res.Header.Set("Content-Length", strconv.Itoa(len(body)))

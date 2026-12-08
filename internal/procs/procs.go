@@ -447,3 +447,43 @@ func (p *Proc) conte(s string) bool {
 	}
 	return false
 }
+
+// Total és quantes línies ha escrit el procés fins ara.
+func (p *Proc) Total() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.total
+}
+
+// Done es tanca quan el procés ha acabat.
+func (p *Proc) Done() <-chan struct{} { return p.done }
+
+// Text és la sortida guardada en text pla, stdout i stderr barrejats en
+// l'ordre en què han arribat, com la de l'eina bash.
+func (p *Proc) Text() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var b strings.Builder
+	for _, l := range p.lines {
+		b.WriteString(l.Text)
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+// Forget treu un procés acabat de la llista (bash el fa servir per a les
+// ordres que acaben mentre les espera: no són processos en segon pla).
+func (s *Store) Forget(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p := s.procs[id]; p == nil || p.IsRunning() {
+		return
+	}
+	delete(s.procs, id)
+	for i, x := range s.order {
+		if x == id {
+			s.order = append(s.order[:i], s.order[i+1:]...)
+			break
+		}
+	}
+}

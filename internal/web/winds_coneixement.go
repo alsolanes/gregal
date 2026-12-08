@@ -46,7 +46,38 @@ func (s *Server) windSkills(windID string) []skills.Skill {
 // windSkillsSystem és l'índex que va al prompt del vent: només noms i
 // descripcions. El cos només arriba via l'eina `skill`.
 func (s *Server) windSkillsSystem(windID string) string {
-	idx := skills.Index(windAndPersonalSkills(s.windSkills(windID), agent.DirsSkills("")))
+	return s.windSkillsIndex(windID, false)
+}
+
+// windSkillsSystemNoLessons és l'índex per a un prompt que ja porta les
+// lliçons senceres (windLessonsBrief): la seva habilitat no hi surt, perquè
+// deia «llegeix abans de construir» i el vent gastava un pas a llegir el que
+// ja tenia al prompt.
+func (s *Server) windSkillsSystemNoLessons(windID string) string {
+	return s.windSkillsIndex(windID, true)
+}
+
+func (s *Server) windSkillsIndex(windID string, noLessons bool) string {
+	own := s.windSkills(windID)
+	// Les que el vent es va desar per esquivar el prefix de les apps ja no
+	// valen: Gregal el posa i el treu sol (agent.AppPrefixWorkaround).
+	kept := own[:0:0]
+	for _, sk := range own {
+		if !agent.AppPrefixWorkaround(sk.Nom + " " + sk.Descripcio) {
+			kept = append(kept, sk)
+		}
+	}
+	own = kept
+	if noLessons {
+		kept := own[:0:0]
+		for _, sk := range own {
+			if sk.Nom != windLessonsSkill {
+				kept = append(kept, sk)
+			}
+		}
+		own = kept
+	}
+	idx := skills.Index(windAndPersonalSkills(own, agent.DirsSkills("")))
 	if idx == "" {
 		return ""
 	}

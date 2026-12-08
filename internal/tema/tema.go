@@ -73,7 +73,7 @@ type Tema struct {
 // Fosc és el tema de casa, «Instrument»: el grafit d'un quadre de comandament
 // (un gris amb un fil de verd, no el blau-negre fred que pinten per defecte
 // totes les eines d'IA), quatre superfícies que pugen de to sense vores ni
-// halos i un sol accent ocre, el color del gregal a la marca, que només surt
+// halos i un sol accent blau calmat, el cel net que deixa el gregal, que només surt
 // on hi ha acció (enviar, el mode, el focus i la fila activa). Res de blau
 // pervinca ni de llum ambiental. L'aigua (onada) és el toc juganer i el
 // corall (arena), l'avís. Qui vulgui el negre de debò (AMOLED) el té a
@@ -89,8 +89,8 @@ func Fosc() Tema {
 		Text:           "#D9DEDF",
 		Slate:          "#95A2A8",
 		Faint:          "#8A989F",
-		Escuma:         "#E0A458",
-		EscumaClara:    "#EDBE7E",
+		Escuma:         "#7FB2E5",
+		EscumaClara:    "#A6CBF0",
 		Arena:          "#F29A74",
 		Onada:          "#7FC9C9",
 		Algua:          "#22303A",
@@ -101,7 +101,7 @@ func Fosc() Tema {
 		BoxIdle:        "#55676F",
 		Vora:           "#9AA9B0",
 		Sintaxi: Sintaxi{
-			Paraula:   "#E0A458", // escuma (ocre)
+			Paraula:   "#E0A458", // ocre: fa contrast amb el blau de l'accent i de les funcions
 			Cadena:    "#7FCF9E", // green
 			Numero:    "#F29A74", // arena
 			Comentari: "#8A989F",
@@ -127,7 +127,7 @@ func Negre() Tema {
 }
 
 // Clar és el mateix instrument de dia: gris clar amb superfícies blanques,
-// tinta de grafit i l'ocre enfosquit fins que el text clar s'hi llegeix a
+// tinta de grafit i el blau enfosquit fins que el text clar s'hi llegeix a
 // sobre (≥4,5:1) i ell es llegeix sobre el fons.
 func Clar() Tema {
 	return Tema{
@@ -142,8 +142,8 @@ func Clar() Tema {
 		Slate:          "#4A575D",
 		// Faint passa AA (≥4,5:1) fins i tot sobre la superfície alta.
 		Faint:       "#4E5B61",
-		Escuma:      "#855614",
-		EscumaClara: "#6F470F",
+		Escuma:      "#245C9E",
+		EscumaClara: "#1B4A82",
 		Arena:       "#A3461C",
 		Onada:       "#0E6670",
 		Algua:       "#D5DCDF",
@@ -154,7 +154,7 @@ func Clar() Tema {
 		BoxIdle:     "#7D8A90",
 		Vora:        "#0D1417",
 		Sintaxi: Sintaxi{
-			Paraula:   "#855614", // escuma clar
+			Paraula:   "#855614", // ocre fosc (contrasta amb l'aigua fosca)
 			Cadena:    "#2D6A3F", // green clar
 			Numero:    "#A3461C", // arena clar
 			Comentari: "#4E5B61", // faint clar
@@ -394,11 +394,11 @@ func Grok() Tema {
 func Descripcio(nom string) string {
 	switch nom {
 	case "fosc":
-		return "fosc  (el gregal: instrument, grafit i ocre)"
+		return "fosc  (el gregal: instrument, grafit i blau)"
 	case "negre":
 		return "negre  (el fosc amb negre pur, per a pantalles AMOLED)"
 	case "clar":
-		return "clar  (l'instrument de dia: gris clar i ocre)"
+		return "clar  (l'instrument de dia: gris clar i blau)"
 	case "gpt":
 		return "gpt  (blanc i verd, aire ChatGPT)"
 	case "claude":

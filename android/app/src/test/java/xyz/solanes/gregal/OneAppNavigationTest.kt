@@ -73,22 +73,6 @@ class OneAppNavigationTest {
         ui.runOnIdle { assertEquals(Screen.Carpeta, vm.screen.value) }
     }
 
-    @Test fun codeLivesInAFoldedGroupOfTheSameDrawer() {
-        val vm = vm()
-        drawer(vm)
-        ui.onNodeWithText(tr("ca", "app.nav.codeChat")).assertDoesNotExist()
-        ui.onNodeWithText(tr("ca", "app.nav.sectionCode")).performScrollTo().performClick()
-        ui.onNodeWithText("Converses de codi").performScrollTo().performClick()
-        ui.runOnIdle { assertEquals(Screen.Sessions, vm.screen.value) }
-    }
-
-    @Test fun theCodeGroupOpensByItselfOnACodeScreen() {
-        val vm = vm()
-        vm.go(Screen.Chat)
-        drawer(vm)
-        ui.onNodeWithText(tr("ca", "app.nav.codeChat")).performScrollTo().assertIsSelected()
-    }
-
     @Test fun exploreIsInTheDrawerAndOpensOnTheHome() {
         val vm = vm()
         vm.go(Screen.Notes)
@@ -158,11 +142,12 @@ class OneAppNavigationTest {
         assertNull(vm.ventsOpen.value)
     }
 
-    @Test fun theCodeTabOpensTheCodeChatOnTopOfTheHome() {
+    // Codi ja no és un mode: programar obre la carpeta damunt d'un xat amb un vent.
+    @Test fun theCodeTabOpensTheFolderOverAWindChat() {
         val vm = vm()
         vm.go(Screen.Company)
         vm.openTab(NavDest.Code)
-        assertEquals(Screen.Chat, vm.screen.value)
+        assertEquals(Screen.Carpeta, vm.screen.value)
         assertTrue(vm.back())
         assertEquals(Screen.Company, vm.screen.value)
     }

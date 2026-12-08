@@ -55,6 +55,10 @@ func gateServer(t *testing.T, tool string, args map[string]any) (*Server, func()
 	data := t.TempDir()
 	t.Setenv("GREGAL_DATA_DIR", data)
 	t.Setenv("GREGAL_PROJECTES", filepath.Join(t.TempDir(), "projectes"))
+	// El que el torn deixa en segon pla (aprendre, desar l'encàrrec) acaba
+	// abans que s'esborrin les carpetes: a Windows, un fitxer a mig escriure
+	// feia fallar la neteja del TempDir.
+	t.Cleanup(waitBackground)
 	if err := setServerPowers(true); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +75,23 @@ func gateServer(t *testing.T, tool string, args map[string]any) (*Server, func()
 		return "ok", nil, nil
 	}
 	t.Cleanup(func() { windToolExec = old })
+	// Un torn que escriu sense provar-ho passa a segon pla (encàrrec) a la
+	// cua del hub: s'atura i s'espera abans que s'esborrin les carpetes.
+	t.Cleanup(func() { drainEncarrecs(s) })
 	return s, seen, ran
+}
+
+func drainEncarrecs(s *Server) {
+	for _, rec := range s.listEncarrecs() {
+		for _, r := range s.Hub().Queue().ListSession("encarrec:" + rec.ID) {
+			s.Hub().Queue().Cancel(r.ID)
+			select {
+			case <-s.Hub().Queue().Done(r.ID):
+			case <-time.After(5 * time.Second):
+			}
+		}
+	}
+	waitBackground()
 }
 
 // Posar un servei a internet és decisió de la persona, també amb poders de

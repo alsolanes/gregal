@@ -53,3 +53,30 @@ func messagesPrefix(a, b []llm.Message) bool {
 	}
 	return true
 }
+
+// El que canvia d'una conversa a l'altra va al primer missatge de l'usuari:
+// el system (i les eines, que van després) és igual encara que el vent hagi
+// après alguna cosa, i dins la conversa el prefix continua sent el mateix.
+func TestWindContextLeavesTheSystemStable(t *testing.T) {
+	blocks := []promptBlock{{"base", "BASE"}, {"code", " CODE"}, {"projects", "\n\nPROJECTS FOLDER: /p"}, {"memory", "\n\nMEMORY: a"}, {"lessons", "\n\nLESSONS: b"}}
+	sys, ctx := splitWindContext(blocks)
+	if got := joinPromptBlocks(sys); got != "BASE CODE" {
+		t.Fatalf("system: %q", got)
+	}
+	if ctx != "PROJECTS FOLDER: /p\n\nMEMORY: a\n\nLESSONS: b" {
+		t.Fatalf("context: %q", ctx)
+	}
+	start := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+	history := []llm.Message{{Role: "user", Content: "fes una web", Ts: start.Unix()}, {Role: "assistant", Content: "feta"}}
+	first := windTurnMessagesCtx("BASE CODE", ctx, nil, "fes una web", start)
+	second := windTurnMessagesCtx("BASE CODE", ctx, history, "canvia el color", start.Add(time.Minute))
+	if first[0].Content != "BASE CODE" || !strings.HasPrefix(first[1].Content, windContextOpen+ctx+windContextClose+"fes una web") {
+		t.Fatalf("primer torn: %#v", first)
+	}
+	if !messagesPrefix(first, second) || strings.Contains(second[3].Content, "MEMORY") {
+		t.Fatalf("segon torn: %#v", second)
+	}
+	if history[0].Content != "fes una web" {
+		t.Fatalf("l'historial desat ha canviat: %q", history[0].Content)
+	}
+}

@@ -31,6 +31,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -189,6 +190,43 @@ var (
 	ordinadorAttachUsers = map[string]int{}
 )
 
+// chromeEnv és l'entorn del Chrome que engega el gregal. A Windows, amb un
+// USERPROFILE que no és el de l'usuari (una instal·lació portable, unes proves
+// que aïllen la carpeta de configuració), Chrome rebutja la depuració remota
+// («requires a non-default data directory») i el navegador no arrenca mai: es
+// torna el perfil de Windows de l'usuari (HOMEDRIVE+HOMEPATH) només al Chrome.
+func chromeEnv(env []string) []string {
+	if runtime.GOOS != "windows" {
+		return env
+	}
+	var drive, path, profile string
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		switch strings.ToUpper(k) {
+		case "HOMEDRIVE":
+			drive = v
+		case "HOMEPATH":
+			path = v
+		case "USERPROFILE":
+			profile = v
+		}
+	}
+	real := drive + path
+	if drive == "" || path == "" || strings.EqualFold(filepath.Clean(real), filepath.Clean(profile)) {
+		return env
+	}
+	if st, err := os.Stat(real); err != nil || !st.IsDir() {
+		return env
+	}
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		if k, _, _ := strings.Cut(kv, "="); !strings.EqualFold(k, "USERPROFILE") {
+			out = append(out, kv)
+		}
+	}
+	return append(out, "USERPROFILE="+real)
+}
+
 // startOwnerChrome engega el procés. És variable perquè els tests hi posin
 // un CDP fals (cap test engega un navegador de debò).
 var startOwnerChrome = func(exe, profileDir string, headless bool) (*ownerChrome, error) {
@@ -209,6 +247,7 @@ var startOwnerChrome = func(exe, profileDir string, headless bool) (*ownerChrome
 	}
 	args = append(args, "about:blank")
 	cmd := exec.Command(exe, args...)
+	cmd.Env = chromeEnv(os.Environ())
 	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("browser: no s'ha pogut engegar %s: %v", filepath.Base(exe), err)

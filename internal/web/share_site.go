@@ -371,7 +371,7 @@ func handleShareSitePage(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(ct, "text/html") {
 		// Origen opac: sense el shim, un joc que desa el rècord a
 		// localStorage peta en carregar (apps.go).
-		raw = injectStorageShim(raw)
+		raw = injectSiteShims(raw, "/share/"+id)
 	}
 	h := w.Header()
 	h.Set("Content-Type", ct)
