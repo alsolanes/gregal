@@ -332,6 +332,10 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// torn serialitza les escriptures d'aquest vent; mu queda lliure per
 	// als GET (RLock), que mai no esperen el model.
 	turn := windDirectTurn(s, wind.ID)
+	// Fins que comença, el torn compta com a «treballant» (windTurnQueued),
+	// i se'n desmarca només quan ja s'ha registrat com a torn en marxa.
+	unqueue := s.windTurnQueued("wind", wind.ID)
+	defer unqueue()
 	turn.Lock()
 	defer turn.Unlock()
 	// Un encàrrec treballa en segon pla per a aquest vent: el que li escrius
@@ -349,6 +353,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	base := append([]llm.Message(nil), hist.messages...)
 	gotGen := hist.gen
 	hist.mu.RUnlock()
+	if !req.Continue {
+		base = trimFailedRetry(base, msg)
+	}
 	previous := base
 	if len(previous) > 40 {
 		previous = previous[len(previous)-40:]
@@ -362,6 +369,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	defer cancel()
 	ctx, doneTurn := s.beginWindTurn("wind", wind.ID, ctx)
 	defer doneTurn()
+	unqueue()
 	ctx = s.interactiveWindCtx(s.withWindSteerKey(withLinkBase(ctx, r), "wind", wind.ID))
 	if req.Autonomous {
 		ctx = autonomousWindCtx(ctx)
@@ -548,6 +556,17 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		return
 	}
 	if err != nil {
+		// El teu missatge i el que ja havia escrit es queden al fil (i, si ha
+		// fallat, l'avís): abans es perdia tot en recarregar.
+		note := ""
+		if !tornAturat(err) {
+			note = s.windTurnFailedNote(err)
+		}
+		if failed := windFailedTurnHistory(base, msg, isContinue, turnStart, tornTexte.narracions(""), windSteerTaken(steerKey), note); len(failed) > len(base) {
+			if _, cerr := s.commitWindTurn(wind, hist, gotGen, failed); cerr != nil {
+				log.Printf("vents xat %s: no s'ha pogut desar el torn fallat: %v", wind.ID, cerr)
+			}
+		}
 		if tornAturat(err) {
 			emit("error", map[string]any{"error": "aturat", "cancelat": true})
 			return

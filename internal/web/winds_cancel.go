@@ -24,7 +24,30 @@ type turnKey struct{ scope, kind, id string }
 var windTurnRegistry = struct {
 	sync.Mutex
 	turns map[turnKey]*turnHandle
-}{turns: map[turnKey]*turnHandle{}}
+	// queued compta els torns que esperen el torn d'un altre al mateix vent:
+	// també «treballen». Si no, el mòbil que ha perdut el flux veu busy=false,
+	// dona el missatge per fallat i el torn s'executa igualment després.
+	queued map[turnKey]int
+}{turns: map[turnKey]*turnHandle{}, queued: map[turnKey]int{}}
+
+// windTurnQueued marca un torn que espera el seu lloc; la funció que torna
+// el desmarca (quan ja té el lloc o si plega abans).
+func (s *Server) windTurnQueued(kind, id string) func() {
+	key := turnKey{scope: s.sessDir(), kind: kind, id: id}
+	windTurnRegistry.Lock()
+	windTurnRegistry.queued[key]++
+	windTurnRegistry.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			windTurnRegistry.Lock()
+			if windTurnRegistry.queued[key]--; windTurnRegistry.queued[key] <= 0 {
+				delete(windTurnRegistry.queued, key)
+			}
+			windTurnRegistry.Unlock()
+		})
+	}
+}
 
 // turnHandle identifica un torn concret: tancar un torn vell no ha de
 // desregistrar el que l'ha substituït (es compara el punter).
@@ -63,7 +86,8 @@ func (s *Server) beginWindTurn(kind, id string, parent context.Context) (context
 func (s *Server) windTurnBusy(kind, id string) bool {
 	windTurnRegistry.Lock()
 	defer windTurnRegistry.Unlock()
-	return windTurnRegistry.turns[turnKey{scope: s.sessDir(), kind: kind, id: id}] != nil
+	key := turnKey{scope: s.sessDir(), kind: kind, id: id}
+	return windTurnRegistry.turns[key] != nil || windTurnRegistry.queued[key] > 0
 }
 
 // cancelWindTurn atura el torn en curs d'un vent o rotllana. Torna fals si no

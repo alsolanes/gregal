@@ -11,6 +11,12 @@ object DetachedTurn {
     const val POLL_MS = 3_000L
     /** Preguntes seguides sense xarxa abans de rendir-se (~3 min). */
     const val MAX_MISSES = 60
+    /**
+     * Cops seguits que el servidor diu «lliure» sense la resposta abans de
+     * donar el torn per fallat: un de sol pot ser el pas entre el torn
+     * anterior i el teu, que esperava el lloc.
+     */
+    const val IDLE_POLLS = 2
 
     /**
      * Hi ha la resposta d'aquest torn al fil del servidor? Després del

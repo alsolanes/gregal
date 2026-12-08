@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Vents: el teu missatge ja no desapareix quan el torn falla.** Si el model queia o tallava la connexió a mitja feina, no es desava res: ni el teu missatge, ni el que el vent ja havia escrit, ni que havia fallat. En tornar a l'app (o recarregar el fil) era com si no l'haguessis enviat mai, encara que ja hagués tocat fitxers. Ara queden al fil el missatge, el que havia escrit i un avís d'error (que el model no llegeix); «Torna-ho a provar» substitueix l'intent fallat en lloc de duplicar el missatge. Aturar un torn tampoc no esborra el teu missatge.
+- **Android: escriure mentre un vent treballa ja no entra en bucle.** Si el servidor encara no tenia el torn en marxa (o ja l'havia acabat), el mòbil tornava a enviar el missatge com a steer una vegada i una altra, amb bombolles i avisos repetits, fins que el torn acabava. Ara el missatge espera que acabi el torn i surt una sola vegada.
+- **Un missatge en cua ja no es dona per fallat.** Un torn que espera que n'acabi un altre al mateix vent compta com a «treballant» (`GET /api/winds/chat` → `busy`), i el mòbil que ha perdut el flux espera dues respostes «lliure» seguides abans de dir que ha fallat: abans podia avisar d'un error i el torn s'executava igualment després.
+
 ## v1.131.1 - 2026-12-08 - El navegador de l'agent ja no surt buit
 
 - **El navegador i l'ordinador de l'agent ja no surten buits.** A l'escriptori, passar de Codi a Vents o recarregar la finestra crea un panell nou, i l'agent continuava parlant amb el vell: la primera acció fallava (HTTP 410) i el panell es quedava en blanc. Ara es torna a enganxar al panell nou i repeteix l'acció un cop.

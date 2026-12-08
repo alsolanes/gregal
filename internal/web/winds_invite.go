@@ -101,7 +101,7 @@ func inviteBrief(host companion.Wind, recent []llm.Message, question string) str
 	b.WriteString("Do not repeat what " + host.Name + " already said; if you agree, say so in a few words and add what is missing.]\n\nCONVERSATION SO FAR:\n")
 	for _, m := range recent {
 		text := strings.TrimSpace(m.Content)
-		if text == "" || (m.Role != "user" && m.Role != "assistant") || m.Kind == memoryKind {
+		if text == "" || (m.Role != "user" && m.Role != "assistant") || m.Kind == memoryKind || m.Kind == turnErrorKind {
 			continue
 		}
 		if r := []rune(text); len(r) > 1500 {
