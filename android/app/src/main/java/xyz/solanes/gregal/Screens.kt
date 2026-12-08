@@ -1464,10 +1464,9 @@ fun ModelMenu(
         ModelPickerContent(lang, providers, models, st,
             onSelect = { vm.setModel(it); onClose() },
             onSettings = { onClose(); vm.go(Screen.Prefs) }, meta = meta)
-        HorizontalDivider(color = Line)
+        MenuDivider()
         if (st.thinkOptions.isNotEmpty()) {
-            Text(tr(lang, "app.think.title"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                color = Muted, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.caption)
+            MenuLabel(tr(lang, "app.think.title"))
             val shown = st.think.ifEmpty { "default" }
             st.thinkOptions.forEach { level ->
                 DropdownMenuItem(
@@ -1478,7 +1477,7 @@ fun ModelMenu(
                     trailingIcon = { if (shown == level) Icon(Icons.Rounded.Check, null, tint = Sea) },
                     onClick = { vm.setThink(level); onClose() })
             }
-            HorizontalDivider(color = Line)
+            MenuDivider()
         }
         st.roles.forEach { role ->
             DropdownMenuItem(text = { Text(roleLabel(role, lang)) },

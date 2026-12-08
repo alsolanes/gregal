@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Add
@@ -50,7 +51,6 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -149,43 +149,86 @@ internal fun VentsChatHeader(
             }
         }
         // Una sola acció a la dreta, amb noms, la mateixa per a tots els vents (Gregal inclòs) i en
-        // l'ordre del web: Perfil, Fils, Desa a la wiki, l'ordinador. El perfil també és a la cara.
+        // l'ordre del web: el fil (perfil, fils, wiki, ordinador), els ajustos i, al final, el
+        // trasllat al servidor. El menú és el mateix que el de la portada (ChatActionsMenu).
         if (onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
             var more by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { more = true }, modifier = Modifier.softBacking(SuperficieAlta).testTag("chat-more")) {
                     Icon(Icons.Rounded.MoreHoriz, tr(lang, "app.vents.more"), tint = Ink)
                 }
-                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                    DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Person, null) },
-                        text = { Text(tr(lang, "app.vents.menu.profile")) }, onClick = { more = false; onProfile() })
-                    if (onSessions != null) DropdownMenuItem(
-                        leadingIcon = { Icon(Icons.Rounded.Forum, null) },
-                        text = { Text(tr(lang, "app.vents.menu.threads")) }, onClick = { more = false; onSessions() })
-                    if (onWiki != null) DropdownMenuItem(
-                        leadingIcon = { Icon(Icons.Rounded.AutoStories, null) },
-                        text = { Text(tr(lang, "app.vents.menu.wiki")) }, onClick = { more = false; onWiki() })
-                    if (onComputer != null) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Computer, null) },
-                        text = { Text(tr(lang, "app.computer.name")) }, onClick = { more = false; onComputer() })
-                    if (onWallpaper != null) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Wallpaper, null) },
-                        text = { Text(tr(lang, "app.look.wallpaperMenu")) }, onClick = { more = false; onWallpaper() },
-                        modifier = Modifier.testTag("chat-menu-wallpaper"))
-                    if (onAutonomy != null) DropdownMenuItem(leadingIcon = { Icon(Icons.Rounded.Bolt, null, tint = if (autonomous) Sand else LocalContentColor.current) },
-                        text = { Text(tr(lang, "app.autonomous.menu")) },
-                        trailingIcon = { Switch(autonomous, null, modifier = Modifier.scale(.8f)) },
-                        onClick = { more = false; onAutonomy() }, modifier = Modifier.testTag("chat-menu-autonomous"))
-                    // El permís del que el vent pot fer sense preguntar: era al «+»
-                    // del compositor i hi competia amb adjuntar una foto o un document.
-                    if (onPerm != null && access != null) {
-                        DropdownMenuItem(
-                            leadingIcon = { Icon(if (access == "full") Icons.Rounded.LockOpen else Icons.Rounded.Lock, null) },
-                            text = { Text(tr(lang, "app.perm.title") + " · " + tr(lang, "app.perm." + access)) },
-                            onClick = { more = false; onPerm() }, modifier = Modifier.testTag("chat-menu-perm"))
-                    }
-                    if (onTransfer != null) DropdownMenuItem(text = { Text(tr(lang, "app.vents.transferToServer")) }, onClick = { more = false; onTransfer() })
-                }
+                ChatActionsMenu(lang, more, { more = false }, onProfile,
+                    onSessions = onSessions, onWiki = onWiki, onComputer = onComputer, onWallpaper = onWallpaper,
+                    autonomous = autonomous, onAutonomy = onAutonomy, access = access, onPerm = onPerm,
+                    onTransfer = onTransfer)
             }
         }
+    }
+}
+
+/**
+ * El «…» d'un xat, per a tots els vents (i la portada): primer el fil (perfil,
+ * fils, wiki, ordinador), després els ajustos (fons, treballa sol, permisos) i al
+ * final el trasllat al servidor. Cada fila diu el seu estat a la dreta: el nivell
+ * de permís en paraules i l'interruptor de «treballa sol».
+ */
+@Composable
+internal fun ChatActionsMenu(
+    lang: String, expanded: Boolean, onDismiss: () -> Unit,
+    onProfile: () -> Unit,
+    onSessions: (() -> Unit)? = null,
+    onWiki: (() -> Unit)? = null,
+    onComputer: (() -> Unit)? = null,
+    onWallpaper: (() -> Unit)? = null,
+    autonomous: Boolean = false,
+    onAutonomy: (() -> Unit)? = null,
+    access: String? = null,
+    onPerm: (() -> Unit)? = null,
+    onTransfer: (() -> Unit)? = null,
+) {
+    val settings = onWallpaper != null || onAutonomy != null || (onPerm != null && access != null)
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        // Les files tanquen el menú elles mateixes: DropdownMenuItem no ho fa sol.
+        ChatActionsItems(lang, onDismiss, onProfile, onSessions, onWiki, onComputer, onWallpaper,
+            autonomous, onAutonomy, access, onPerm, onTransfer)
+    }
+}
+
+/** Les files del «…» (a part del desplegable, per poder-les provar i retratar). */
+@Composable
+internal fun ChatActionsItems(
+    lang: String, close: () -> Unit,
+    onProfile: () -> Unit,
+    onSessions: (() -> Unit)? = null,
+    onWiki: (() -> Unit)? = null,
+    onComputer: (() -> Unit)? = null,
+    onWallpaper: (() -> Unit)? = null,
+    autonomous: Boolean = false,
+    onAutonomy: (() -> Unit)? = null,
+    access: String? = null,
+    onPerm: (() -> Unit)? = null,
+    onTransfer: (() -> Unit)? = null,
+) {
+    val settings = onWallpaper != null || onAutonomy != null || (onPerm != null && access != null)
+    GregalMenuItem(tr(lang, "app.vents.menu.profile"), { close(); onProfile() }, icon = Icons.Rounded.Person)
+    if (onSessions != null) GregalMenuItem(tr(lang, "app.vents.menu.threads"), { close(); onSessions() }, icon = Icons.Rounded.Forum)
+    if (onWiki != null) GregalMenuItem(tr(lang, "app.vents.menu.wiki"), { close(); onWiki() }, icon = Icons.Rounded.AutoStories)
+    if (onComputer != null) GregalMenuItem(tr(lang, "app.computer.name"), { close(); onComputer() }, icon = Icons.Rounded.Computer)
+    // El permís passa a «Permisos» amb el nivell a la dreta: «Permís d'Actua ·
+    // Edicions automàtiques» era una frase sencera dins d'una fila.
+    if (settings || onTransfer != null) MenuDivider()
+    if (onWallpaper != null) GregalMenuItem(tr(lang, "app.look.wallpaperMenu"), { close(); onWallpaper() },
+        icon = Icons.Rounded.Wallpaper, modifier = Modifier.testTag("chat-menu-wallpaper"))
+    if (onAutonomy != null) GregalMenuItem(tr(lang, "app.autonomous.menu"), { close(); onAutonomy() }, icon = Icons.Rounded.Bolt,
+        toggle = autonomous, tone = if (autonomous) MenuTone.Warning else MenuTone.Normal,
+        modifier = Modifier.testTag("chat-menu-autonomous"))
+    if (onPerm != null && access != null) GregalMenuItem(tr(lang, "app.perm.menu"), { close(); onPerm() },
+        icon = if (access == "full") Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+        value = tr(lang, "app.perm." + access + "Short"),
+        modifier = Modifier.testTag("chat-menu-perm"))
+    if (onTransfer != null) {
+        if (settings) MenuDivider()
+        GregalMenuItem(tr(lang, "app.vents.transferToServer"), { close(); onTransfer() }, icon = Icons.Rounded.CloudUpload)
     }
 }
 
@@ -489,12 +532,8 @@ private fun CenteredChatHeader(
                     var more by remember { mutableStateOf(false) }
                     Box {
                         ChatCircleButton(Icons.Rounded.MoreHoriz, tr(lang, "app.vents.more"), Modifier.testTag("chat-more")) { more = true }
-                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                            DropdownMenuItem(text = { Text(tr(lang, "app.vents.profile")) }, onClick = { more = false; onProfile() })
-                            if (onSessions != null) DropdownMenuItem(text = { Text(tr(lang, "app.wind.sessions")) }, onClick = { more = false; onSessions() })
-                            if (onWiki != null) DropdownMenuItem(text = { Text(tr(lang, "app.wiki.summarize")) }, onClick = { more = false; onWiki() })
-                            if (onTransfer != null) DropdownMenuItem(text = { Text(tr(lang, "app.vents.transferToServer")) }, onClick = { more = false; onTransfer() })
-                        }
+                        ChatActionsMenu(lang, more, { more = false }, onProfile,
+                            onSessions = onSessions, onWiki = onWiki, onTransfer = onTransfer)
                     }
                 }
             }
@@ -600,56 +639,24 @@ internal fun VentsComposer(
                         Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Muted, modifier = Modifier.size(23.dp))
                     }
                     DropdownMenu(expanded = showPlus, onDismissRequest = { showPlus = false }) {
-                        if (onAttachImage != null) {
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Image, null, tint = Sea) },
-                                text = { Text(tr(lang, "app.composer.attachImage"), color = Ink, fontSize = GregalSize.body) },
-                                onClick = { showPlus = false; onAttachImage() },
-                            )
-                        }
-                        if (onAttachDoc != null) {
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Description, null, tint = Sea) },
-                                text = { Text(tr(lang, "app.composer.attachDoc"), color = Ink, fontSize = GregalSize.body) },
-                                onClick = { showPlus = false; onAttachDoc() },
-                            )
-                        }
-                        if (onWorkspace != null) {
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.FolderOpen, null, tint = Sea) },
-                                text = {
-                                    Column {
-                                        Text(tr(lang, "app.carpeta.title"), color = Ink, fontSize = GregalSize.body)
-                                        if (st != null && st.project.isNotBlank()) {
-                                            Text(st.project + if (st.branch.isNotBlank()) " · " + st.branch else "", color = Muted, fontSize = GregalSize.caption)
-                                        }
-                                    }
-                                },
-                                onClick = { showPlus = false; onWorkspace() },
-                            )
-                        }
-                        if (onVoiceTalk != null) {
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.GraphicEq, null, tint = Sea) },
-                                text = { Text(voiceTalkCopy(lang, "talk"), color = Ink, fontSize = GregalSize.body) },
-                                onClick = { showPlus = false; onVoiceTalk() },
-                                modifier = Modifier.testTag("voice-talk"),
-                            )
-                        }
-                        if (onTempesta != null) {
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, tint = if (tempesta) Sea else LocalContentColor.current) },
-                                text = {
-                                    Column {
-                                        Text(tr(lang, "app.tempesta.title"), color = Ink, fontSize = GregalSize.body)
-                                        Text(tr(lang, "app.tempesta.composerHelp"), color = Muted, fontSize = GregalSize.caption, maxLines = 1)
-                                    }
-                                },
-                                trailingIcon = { Switch(tempesta, null, modifier = Modifier.scale(.8f)) },
-                                onClick = { showPlus = false; onTempesta() },
-                                modifier = Modifier.testTag("tempesta-toggle"),
-                            )
-                        }
+                        // El que va dins d'un missatge, i després on treballa i com.
+                        if (onAttachImage != null) GregalMenuItem(tr(lang, "app.composer.attachImage"), { showPlus = false; onAttachImage() },
+                            icon = Icons.Rounded.Image)
+                        if (onAttachDoc != null) GregalMenuItem(tr(lang, "app.composer.attachDoc"), { showPlus = false; onAttachDoc() },
+                            icon = Icons.Rounded.Description)
+                        if (onWorkspace != null || onVoiceTalk != null || onTempesta != null) MenuDivider()
+                        if (onWorkspace != null) GregalMenuItem(tr(lang, "app.carpeta.title"), { showPlus = false; onWorkspace() },
+                            icon = Icons.Rounded.FolderOpen,
+                            // El projecte i la branca on treballarà, com a segona línia.
+                            help = st?.takeIf { it.project.isNotBlank() }?.let { s ->
+                                s.project + if (s.branch.isNotBlank()) " · " + s.branch else ""
+                            })
+                        if (onVoiceTalk != null) GregalMenuItem(voiceTalkCopy(lang, "talk"), { showPlus = false; onVoiceTalk() },
+                            icon = Icons.Rounded.GraphicEq, modifier = Modifier.testTag("voice-talk"))
+                        if (onTempesta != null) GregalMenuItem(tr(lang, "app.tempesta.title"), { showPlus = false; onTempesta() },
+                            icon = Icons.Rounded.AutoAwesome, help = tr(lang, "app.tempesta.composerHelp"),
+                            toggle = tempesta, tone = if (tempesta) MenuTone.Accent else MenuTone.Normal,
+                            modifier = Modifier.testTag("tempesta-toggle"))
                     }
                 }
             }

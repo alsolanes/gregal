@@ -85,7 +85,7 @@ class VentsChatChromeTest {
         }
         ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
         ui.onNodeWithText(tr("ca", "app.preview.open")).assertDoesNotExist()
-        ui.onNodeWithText(tr("ca", "app.perm.title") + " · " + tr("ca", "app.perm.edits")).assertDoesNotExist()
+        ui.onNodeWithText(tr("ca", "app.perm.menu")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "app.composer.attachImage")).assertIsDisplayed()
         ui.onNodeWithText(tr("ca", "app.composer.attachDoc")).assertIsDisplayed()
     }
@@ -124,7 +124,9 @@ class VentsChatChromeTest {
             }
         }
         ui.onNodeWithContentDescription(tr("ca", "app.vents.more")).performClick()
-        ui.onNodeWithText(tr("ca", "app.perm.title") + " · " + tr("ca", "app.perm.edits")).performClick()
+        // El nivell actual va a la dreta de «Permisos», en paraules curtes.
+        ui.onNodeWithText(tr("ca", "app.perm.editsShort")).assertIsDisplayed()
+        ui.onNodeWithText(tr("ca", "app.perm.menu")).performClick()
         ui.runOnIdle { assertTrue(openedPerm) }
     }
 

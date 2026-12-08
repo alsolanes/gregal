@@ -41,9 +41,13 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Diversity3
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Search
@@ -53,6 +57,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderShared
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalUriHandler
@@ -384,13 +389,22 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                                     Icon(Icons.Rounded.Add, tr(lang, "app.vents.create"), tint = Ink)
                                 }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                    DropdownMenuItem(text = { Text(tr(lang, "app.vents.newChat")) }, onClick = { menu = false; creation = "chat" })
-                                    DropdownMenuItem(text = { Text(tr(lang, "app.company.rotllanaNew")) }, onClick = { menu = false; creation = "group" })
+                                    // Primer les converses, després el que crea un vent: el
+                                    // mateix ordre que el calaix.
+                                    GregalMenuItem(tr(lang, "app.vents.newChat"), { menu = false; creation = "chat" },
+                                        icon = Icons.Rounded.ChatBubbleOutline)
+                                    GregalMenuItem(tr(lang, "app.company.rotllanaNew"), { menu = false; creation = "group" },
+                                        icon = Icons.Rounded.Groups)
                                     // Codi a la carpeta de treball (la que diu el calaix): una conversa més.
-                                    DropdownMenuItem(text = { Text(codeNewLabel(lang)) }, onClick = { menu = false; vm.newSession() })
-                                    DropdownMenuItem(text = { Text(tr(lang, "app.shared.new")) }, onClick = { menu = false; sharedCreate = true })
-                                    DropdownMenuItem(text = { Text(tr(lang, "app.company.windNew")) }, onClick = { menu = false; vm.showWindCreator(true) })
-                                    DropdownMenuItem(text = { Text(tr(lang, "app.crew.title")) }, onClick = { menu = false; vm.openCrew() })
+                                    GregalMenuItem(codeNewLabel(lang), { menu = false; vm.newSession() },
+                                        icon = Icons.Rounded.Terminal)
+                                    GregalMenuItem(tr(lang, "app.shared.new"), { menu = false; sharedCreate = true },
+                                        icon = Icons.Rounded.FolderShared)
+                                    MenuDivider()
+                                    GregalMenuItem(tr(lang, "app.company.windNew"), { menu = false; vm.showWindCreator(true) },
+                                        icon = Icons.Rounded.Air)
+                                    GregalMenuItem(tr(lang, "app.crew.title"), { menu = false; vm.openCrew() },
+                                        icon = Icons.Rounded.Diversity3)
                                 }
                             }
                         },
@@ -618,7 +632,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 onCorner = { cornerOpen = true; exploreOpen = false },
                 onGames = { gamesOpen = true; exploreOpen = false },
                 onLibrary = { libraryOpen = true; openLibrary(); exploreOpen = false },
-                onActivity = { exploreOpen = false; vm.go(Screen.Automatitzacions) },
                 onSaved = { exploreOpen = false; vm.go(Screen.Desat) },
                 onWiki = { wikiOpen = true; exploreOpen = false },
                 onRules = { rulesOpen = true; exploreOpen = false },

@@ -4,6 +4,23 @@
 
 ### Android
 
+- **Els menús, amb la mateixa llei.** Tots els desplegables passen per un sol
+  patró (`GregalMenuItem`): la icona diu què és, el títol què fa, una segona
+  línia ho explica quan cal i l'estat —una marca, un interruptor o el valor
+  actual— va a la dreta. El «…» del xat s'ordena en tres blocs (el fil, els
+  ajustos i el trasllat al servidor) i «Permisos» hi diu el nivell en paraules
+  curtes («Edicions», «Demana»…), en lloc de la frase sencera «Permís d'Actua ·
+  Edicions automàtiques». Esborrar una feina o una conversa va en vermell, i
+  els menús de model, de disposició de diapositives, de projecte de les notes i
+  de proveïdor marquen amb un ✓ el que ja hi és. El «…» de la portada i el dels
+  vents són ara el mateix codi (abans duien noms diferents per a les mateixes
+  coses). I el «+» del compositor agrupa adjuntar a part de carpeta, veu i «A
+  fons».
+- **El calaix, amb les eines sota un títol.** «Gregal Docs», «Automatitzacions»,
+  «Desat» i «Notes» queien una rere l'altra després del bloc de Codi i semblaven
+  converses; ara van sota «Eines», amb menys aire entre seccions i un respir
+  abans del peu. «Automatitzacions», que ja era a Explora, hi deixa de sortir:
+  una sola porta per lloc.
 - **La caixa del xat, més neta.** El compositor dels vents torna a ser una sola
   barra amb el «+», el camp i el botó de la dreta. «A fons» era una icona de
   brillantor sense nom dins la pastilla; ara és al «+» i, encès, surt com un

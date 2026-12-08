@@ -638,42 +638,32 @@ fun ComposerPlusMenu(
     onAttachDoc: () -> Unit = {},
 ) {
     androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
-        @Composable
-        fun item(label: String, help: String = "", enabled: Boolean = true, checked: Boolean = false,
-            icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
-            androidx.compose.material3.DropdownMenuItem(
-                enabled = enabled,
-                // Les mateixes icones que el «+» de Vents (VentsComposer): dibuixades, no emoji.
-                leadingIcon = icon?.let { { Icon(it, null, tint = if (enabled) Sea else Faint) } },
-                text = {
-                    Column {
-                        Text(label, color = if (enabled) Ink else Faint, fontSize = GregalSize.body)
-                        if (help.isNotEmpty()) Text(help, color = Faint, fontSize = GregalSize.caption, maxLines = 2)
-                    }
-                },
-                trailingIcon = if (checked) ({ Icon(Icons.Rounded.Check, null, tint = Sea) }) else null,
-                onClick = { onClick(); onClose() },
-            )
-        }
-        item(tr(lang, "app.composer.attach"), enabled = canAttach, icon = Icons.Rounded.Image, onClick = onAttach)
-        item(tr(lang, "app.composer.attachDoc"), tr(lang, "app.composer.attachDocHelp"), icon = Icons.Rounded.Description, onClick = onAttachDoc)
-        item(tr(lang, "app.composer.compare"), enabled = canUseInput, icon = Icons.AutoMirrored.Rounded.CompareArrows, onClick = onCompare)
-        androidx.compose.material3.HorizontalDivider(color = Line)
-        Text(tr(lang, "app.mode.more"), Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-            color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.Bold)
+        GregalMenuItem(tr(lang, "app.composer.attach"), { onAttach(); onClose() },
+            enabled = canAttach, icon = Icons.Rounded.Image)
+        GregalMenuItem(tr(lang, "app.composer.attachDoc"), { onAttachDoc(); onClose() },
+            icon = Icons.Rounded.Description, help = tr(lang, "app.composer.attachDocHelp"))
+        GregalMenuItem(tr(lang, "app.composer.compare"), { onCompare(); onClose() },
+            enabled = canUseInput, icon = Icons.AutoMirrored.Rounded.CompareArrows)
+        MenuDivider()
+        MenuLabel(tr(lang, "app.mode.more"))
         // «Planifica primer» viu aquí: al compositor només surt quan és encès.
-        if (uiModeOf(st.mode) != "chat") item(tr(lang, "app.mode.planFirst"), tr(lang, "app.mode.planFirstHelp"),
-            checked = uiModeOf(st.mode) == "plan", icon = Icons.Rounded.Checklist) { onMode(planFirstTarget(st.mode)) }
-        item(tr(lang, "app.mode.goal"), tr(lang, "app.mode.goalHelp"), checked = st.mode == "goal") { onMode("goal") }
-        item(tr(lang, "app.mode.debug"), tr(lang, "app.mode.debugHelp"), checked = st.mode == "debug") { onMode("debug") }
-        if (st.mode in setOf("goal", "debug")) item(tr(lang, "app.mode.exit")) { onMode("act") }
-        androidx.compose.material3.HorizontalDivider(color = Line)
+        if (uiModeOf(st.mode) != "chat") GregalMenuItem(tr(lang, "app.mode.planFirst"),
+            { onMode(planFirstTarget(st.mode)); onClose() },
+            checked = uiModeOf(st.mode) == "plan", icon = Icons.Rounded.Checklist, help = tr(lang, "app.mode.planFirstHelp"))
+        GregalMenuItem(tr(lang, "app.mode.goal"), { onMode("goal"); onClose() },
+            checked = st.mode == "goal", help = tr(lang, "app.mode.goalHelp"))
+        GregalMenuItem(tr(lang, "app.mode.debug"), { onMode("debug"); onClose() },
+            checked = st.mode == "debug", help = tr(lang, "app.mode.debugHelp"))
+        if (st.mode in setOf("goal", "debug")) GregalMenuItem(tr(lang, "app.mode.exit"), { onMode("act"); onClose() })
+        MenuDivider()
         // El permís en curs i el revisor viuen aquí (i al cadenat), no en una
-        // pastilla fixa sobre el camp.
+        // pastilla fixa sobre el camp. El nivell, a la dreta i en paraules curtes.
         val readOnly = uiModeOf(st.mode) == "chat"
-        item(tr(lang, "app.perm.title") + " · " + tr(lang, "app.perm." + permSelected(st.mode, st.access)),
-            if (st.autoReview && !readOnly) tr(lang, "prefs.reviewer") else "",
-            icon = if (st.access == "full" && !readOnly) Icons.Rounded.LockOpen else Icons.Rounded.Lock, onClick = onPerm)
+        val perm = permSelected(st.mode, st.access)
+        GregalMenuItem(tr(lang, "app.perm.menu"), { onPerm(); onClose() },
+            icon = if (perm == "full") Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+            value = tr(lang, "app.perm." + perm + "Short"),
+            help = if (st.autoReview && !readOnly) tr(lang, "prefs.reviewer") else null)
     }
 }
 
