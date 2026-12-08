@@ -14,6 +14,12 @@
   de 80, la cara del vent deixa de respirar mentre llisques la llista i, quan
   el fons és pla, el vel de la capçalera es pinta amb el mateix color en
   comptes de dibuixar la llista en una capa fora de pantalla a cada fotograma.
+- **Tocar un avís porta al missatge.** L'avís de «torn acabat» (i el que
+  demana una aprovació) no duia el missatge de la resposta, i obrir el fil hi
+  anava pel final: amb converses llargues, el que t'avisaven quedava enlaire.
+  Ara l'avís en porta l'id quan el fil ja el té, i obrir una conversa des d'un
+  avís amb missatge ja no la posa al final abans que el salt hi arribi (les
+  dues coses es trepitjaven).
 - **La caixa del xat ja no fa una franja.** El compositor pintava el fons de la
   pàgina (negre en fosc, blanc en clar) en lloc del fons del xat: amb el vel del
   vent o un fons de xat, a sota dels missatges hi havia un rectangle d'un altre

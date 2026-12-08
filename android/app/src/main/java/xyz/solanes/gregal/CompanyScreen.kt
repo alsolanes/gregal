@@ -2701,6 +2701,10 @@ internal fun rememberChatList(id: String, ready: Boolean, firstNew: Int? = null)
     LaunchedEffect(id, ready) {
         if (!ready || id in ChatPositions.saved) return@LaunchedEffect
         snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > 0 }
+        // Un avís vol un missatge concret: obrir pel final el taparia i el
+        // focus (FocusMessageEffect) hi ha de poder arribar. Abans, qui tocava
+        // un avís d'una novetat vella acabava al final del fil.
+        if (MessageFocus.request.value?.target == id) return@LaunchedEffect
         if (firstNew != null) list.scrollToItem(firstNew) else list.scrollToLatest()
         ChatPositions.saved[id] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
     }
