@@ -19,7 +19,7 @@ const { loadState, saveState, fitBounds } = require("./window-state");
 const { allowed, loadPreferences, savePreferences, keys: preferenceKeys } = require("./preferences");
 const { sameOrigin, externalURL, backendURLError, localServiceURL, trustedPage } = require('./navigation');
 const { createUpdater } = require('./updater');
-const { createBrowserBridge, validGuest, guestWindowOpen, AGENT_BROWSER_PARTITION } = require('./browser-bridge');
+const { createBrowserBridge, validGuest, guestWindowOpen, ownBackendURL, AGENT_BROWSER_PARTITION } = require('./browser-bridge');
 const { createMascotWindow, PREF_KEY: MASCOT_PREF, DOCK_PREF_KEY: MASCOT_DOCK_PREF } = require('./mascot-window');
 const { createDocWindows } = require('./doc-window');
 const chromeExtension = require('./chrome-extension');
@@ -191,6 +191,18 @@ function docWindowsController() {
         openExternal: url => { if (externalURL(url) && !sameOrigin(url, BASE)) shell.openExternal(url).catch(() => {}); },
     });
     return docWindows;
+}
+
+// guardAgentPartition: cap petició de la partició del navegador de l'agent
+// (marcs, iframes, fetch, redireccions, finestres emergents) arriba al
+// backend de l'app, escrit amb el nom de loopback que sigui. Un sol oient per
+// sessió: tornar-lo a posar el substitueix.
+function guardAgentPartition() {
+    session.fromPartition(AGENT_BROWSER_PARTITION).webRequest.onBeforeRequest((details, callback) => {
+        if (!ownBackendURL(details.url, () => BASE)) return callback({});
+        if (details.resourceType === 'mainFrame' && details.webContents) browserBridge?.notifyBlocked(details.webContents, details.url);
+        callback({ cancel: true });
+    });
 }
 
 function notifyAgentBrowser(state, extra) {
@@ -826,14 +838,24 @@ async function createWindow() {
                 webPreferences: { partition: AGENT_BROWSER_PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false },
             } };
         });
+        const agentGuest = guest.session === session.fromPartition(AGENT_BROWSER_PARTITION);
         guest.on('did-create-window', child => {
             child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-            child.webContents.on('will-navigate', (event, url) => { if (!externalURL(url)) event.preventDefault(); });
+            child.webContents.on('will-navigate', (event, url) => { if (!externalURL(url) || ownBackendURL(url, () => BASE)) event.preventDefault(); });
+            child.webContents.on('will-redirect', (event, url) => { if (ownBackendURL(url, () => BASE)) event.preventDefault(); });
         });
         guest.on('will-navigate', (event, url) => {
-            if (!externalURL(url) && url !== 'about:blank') event.preventDefault();
+            if (!externalURL(url) && url !== 'about:blank') { event.preventDefault(); return; }
+            // La interfície de l'app mateixa (amb qualsevol nom de loopback)
+            // no s'obre al navegador de l'agent: ni amb un enllaç ni amb una
+            // redirecció. El panell diu per què en lloc de quedar-se en blanc.
+            if (agentGuest && ownBackendURL(url, () => BASE)) { event.preventDefault(); browserBridge?.notifyBlocked(guest, url); }
+        });
+        guest.on('will-redirect', (event, url) => {
+            if (agentGuest && ownBackendURL(url, () => BASE)) { event.preventDefault(); browserBridge?.notifyBlocked(guest, url); }
         });
     });
+    guardAgentPartition();
     // Mida i posició normals, i si era maximitzada: una finestra que tancaves
     // maximitzada tornava a sortir petita. Es desa la mida del contingut
     // (getNormalBounds menys el marc): a Windows, amb la barra amagada, la

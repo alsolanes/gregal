@@ -58,16 +58,54 @@ function allowedMethod(method) {
   return ALLOWED_DOMAINS.has(method.split('.')[0]);
 }
 
+// loopbackHostname: tots els noms d'aquest ordinador (127.0.0.0/8,
+// localhost i *.localhost, ::1, 0.0.0.0 i l'IPv4 dins d'IPv6). L'URL ja
+// normalitza 0x7f000001, 2130706433 o 127.1 a 127.0.0.1.
+function loopbackHostname(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h === '::1' || h === '0.0.0.0' || h === '::') return true;
+  if (/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+  // ::ffff:127.x.y.z, que l'URL escriu en hexadecimal (::ffff:7f00:1).
+  return /^::ffff:(127\.\d{1,3}\.\d{1,3}\.\d{1,3}|7f[0-9a-f]{2}:[0-9a-f]{1,4})$/.test(h);
+}
+
+function urlPort(u) {
+  return u.port || (u.protocol === 'https:' ? '443' : u.protocol === 'http:' ? '80' : '');
+}
+
+// ownBackendURL diu si url és la interfície del mateix backend de l'app
+// (blockedOrigin), també escrita amb un altre nom de loopback: abans
+// http://localhost:8097 o http://[::1]:8097 passaven perquè només es
+// comparava l'origen exacte (http://127.0.0.1:8097). El backend gestionat
+// escolta a loopback sense token: una pàgina seva al navegador de l'agent
+// podria aprovar els seus propis permisos o canviar la configuració.
+function ownBackendURL(url, blockedOrigin) {
+  const blocked = blockedOrigin ? blockedOrigin() : '';
+  if (!blocked) return false;
+  let u, b;
+  try { u = new URL(url); b = new URL(blocked); } catch (e) { return false; }
+  if (!['http:', 'https:'].includes(u.protocol)) return false;
+  if (u.origin === b.origin) return true;
+  return loopbackHostname(u.hostname) && loopbackHostname(b.hostname) && urlPort(u) === urlPort(b);
+}
+
 function navigableURL(url, blockedOrigin) {
   try {
     const u = new URL(url);
     if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return false;
-    const blocked = blockedOrigin ? blockedOrigin() : '';
-    if (blocked) {
-      try { if (new URL(blocked).origin === u.origin) return false; } catch (e) {}
-    }
-    return true;
+    return !ownBackendURL(url, blockedOrigin);
   } catch (e) { return false; }
+}
+
+// blockedMessage és el que llegeix el model quan el pont no navega: el motiu
+// i què pot fer en lloc d'això.
+function blockedMessage(url, blockedOrigin) {
+  if (ownBackendURL(url, blockedOrigin)) {
+    return 'navigation blocked by the app bridge: ' + String(url).slice(0, 200) + ' is Gregal\'s own interface (the backend of this desktop app), '
+      + 'which the agent browser never opens, because from there it could approve its own permissions or change settings. '
+      + 'To look at a Gregal UI, start another Gregal instance on a different port (for example: gregal --serve --port 8123) and open that address instead.';
+  }
+  return 'navigation blocked by the app bridge: only http(s) addresses without user:password are allowed';
 }
 
 // createBrowserBridge: notify(state, extra) avisa la finestra ('show'
@@ -225,7 +263,11 @@ function createBrowserBridge(options = {}) {
       const method = body && body.method;
       const params = body && body.params && typeof body.params === 'object' ? body.params : {};
       if (!allowedMethod(method)) return send(res, 200, { error: { message: 'CDP method not allowed by the app bridge: ' + String(method).slice(0, 80) } });
-      if (method === 'Page.navigate' && !navigableURL(params.url, blockedOrigin)) return send(res, 200, { error: { message: 'navigation blocked by the app bridge' } });
+      if (method === 'Page.navigate' && !navigableURL(params.url, blockedOrigin)) {
+        // El panell ho diu en lloc de quedar-se en blanc.
+        notify('blocked', { url: String(params.url || '').slice(0, 300), own: ownBackendURL(params.url, blockedOrigin) });
+        return send(res, 200, { error: { message: blockedMessage(params.url, blockedOrigin) } });
+      }
       if (!alive()) return send(res, 410, { error: 'the app browser pane was closed' });
       try { ensureAttached(); } catch (e) { return send(res, 409, { error: 'cannot attach to the app browser: ' + e.message }); }
       // L'usuari ha de veure on va l'agent: navegar o capturar porta el
@@ -269,6 +311,16 @@ function createBrowserBridge(options = {}) {
     server = null;
   }
 
+  // notifyBlocked: main.js ha aturat una navegació del webview wc (un enllaç,
+  // una redirecció o un iframe cap al backend). Avisa el panell de la sessió
+  // que el fa servir; una pestanya manual va al panell que es veu.
+  function notifyBlocked(wc, url, onlyIfMine = false) {
+    for (const child of scoped.values()) if (child.notifyBlocked(wc, url, true)) return true;
+    if (onlyIfMine && (!wc || wc !== target)) return false;
+    notify('blocked', { url: String(url || '').slice(0, 300), own: ownBackendURL(url, blockedOrigin) });
+    return true;
+  }
+
   // resolveHandoff: la resposta de l'usuari (des de la finestra de confiança).
   function resolveHandoff(id, done) {
     const finish = handoffs.get(String(id));
@@ -278,7 +330,7 @@ function createBrowserBridge(options = {}) {
   }
 
   return {
-    start, close, envValue, handle, dispatch, setTarget, clearTarget, resolveHandoff,
+    start, close, envValue, handle, dispatch, setTarget, clearTarget, resolveHandoff, notifyBlocked,
     pendingHandoffs: () => handoffs.size,
     isAttached: () => attached,
     hasTarget: alive,
@@ -313,4 +365,4 @@ function validGuest(guest, hostWebContents, partitionSession) {
   return true;
 }
 
-module.exports = { createBrowserBridge, validGuest, isLoopbackAddress, allowedMethod, navigableURL, handoffSeconds, guestWindowOpen, AGENT_BROWSER_PARTITION: 'persist:gregal-browser' };
+module.exports = { createBrowserBridge, validGuest, isLoopbackAddress, allowedMethod, navigableURL, ownBackendURL, loopbackHostname, blockedMessage, handoffSeconds, guestWindowOpen, AGENT_BROWSER_PARTITION: 'persist:gregal-browser' };

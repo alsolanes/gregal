@@ -132,6 +132,10 @@ const CSS = `
 #agentBrowser .ab-done:hover{filter:brightness(1.1)}
 #agentBrowser .ab-cancel{border:1px solid var(--line-hi);background:transparent;color:var(--ink)}
 #agentBrowser .ab-cancel:hover{background:var(--surface-hi)}
+#agentBrowser .ab-blocked{display:flex;flex-direction:column;gap:3px;margin:8px 10px 0;padding:10px 12px;border:1px solid var(--line-hi);border-left:3px solid var(--red,#ff8a85);border-radius:10px;background:var(--surface);font-size:var(--t2,12.5px);line-height:1.4}
+#agentBrowser .ab-blocked b{color:var(--ink);font-weight:620}
+#agentBrowser .ab-blocked span{color:var(--text)}
+#agentBrowser .ab-blocked code{font:var(--t1) var(--mono);color:var(--muted);overflow-wrap:anywhere}
 #agentBrowser .ab-view{flex:1;min-height:0;margin:4px 10px 8px;border:1px solid var(--line-hi);border-radius:12px;overflow:hidden;background:var(--bg);position:relative}
 #agentBrowser.handoff .ab-view{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-soft)}
 .agent-browser-view{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -238,6 +242,13 @@ function init() {
     $('agentBrowserHandoffHint').textContent = T('agentBrowser.handoffHint');
     $('agentBrowserHandoffDone').textContent = T('agentBrowser.handoffDone');
     $('agentBrowserHandoffCancel').textContent = T('agentBrowser.handoffCancel');
+    // Una navegació aturada pel pont (la interfície de l'app mateixa): es diu
+    // per què, en lloc d'un panell en blanc.
+    const blocked = owner?.blocked || null;
+    $('agentBrowserBlocked').hidden = !blocked;
+    $('agentBrowserBlockedTitle').textContent = T(blocked?.own === false ? 'agentBrowser.blockedOther' : 'agentBrowser.blockedTitle');
+    $('agentBrowserBlockedHint').textContent = blocked?.own === false ? '' : T('agentBrowser.blockedHint');
+    $('agentBrowserBlockedUrl').textContent = blocked?.url || '';
     pane.querySelector('small.ab-note').textContent = T('agentBrowser.note');
     // Píndola del panell minimitzat.
     const mini = $('agentBrowserRestore');
@@ -402,6 +413,7 @@ function init() {
       + '<div class="ab-handoff" id="agentBrowserHandoff" role="alert" hidden><span class="ab-key">' + icon('key') + '</span>'
       + '<div class="ab-handoff-text"><b id="agentBrowserHandoffTitle"></b><span id="agentBrowserHandoffMsg"></span><small id="agentBrowserHandoffHint"></small></div>'
       + '<div class="ab-handoff-actions"><button id="agentBrowserHandoffCancel" class="ab-cancel" type="button"></button><button id="agentBrowserHandoffDone" class="ab-done" type="button"></button></div></div>'
+      + '<div class="ab-blocked" id="agentBrowserBlocked" role="status" hidden><b id="agentBrowserBlockedTitle"></b><span id="agentBrowserBlockedHint"></span><code id="agentBrowserBlockedUrl"></code></div>'
       + '<div class="ab-view"></div><small class="ab-note"></small>'
       + '<button id="agentBrowserRestore" class="ab-mini" type="button"><i></i><span class="ab-logo">' + icon('globe') + '</span><b></b><span class="ab-mini-page"></span></button>';
     $('workbench').append(pane);
@@ -440,6 +452,8 @@ function init() {
       const item = currentItem();
       if (!target || !item) return;
       url.value = target; url.blur();
+      const owner = views.get(selected);
+      if (owner) owner.blocked = null;
       try { item.view.loadURL(target); } catch (x) {}
     });
     $('agentBrowserHandoffDone').onclick = () => answerHandoff(true);
@@ -464,14 +478,19 @@ function init() {
     const view = document.createElement('webview'); view.className = 'agent-browser-view';
     view.setAttribute('partition', 'persist:gregal-browser'); view.setAttribute('src', 'about:blank');
     view.setAttribute('allowpopups', '');
-    const item = { view, scope, reported: 0, url: '', title: '', state: 'active', open: false, loading: false, canBack: false, canForward: false, handoff: null };
+    const item = { view, scope, reported: 0, url: '', title: '', state: 'active', open: false, loading: false, canBack: false, canForward: false, handoff: null, blocked: null };
     pane.querySelector('.ab-view').append(view);
     const refresh = () => { if (id === selected) render(); };
     const syncHistory = () => {
       try { item.canBack = view.canGoBack(); item.canForward = view.canGoForward(); } catch (e) {}
     };
     view.addEventListener('dom-ready', () => { if (item.scope !== undefined) report(item); applyZoom(item); syncHistory(); refresh(); });
-    const setURL = e => { item.url = e.url === 'about:blank' ? '' : e.url; syncHistory(); refresh(); };
+    const setURL = e => {
+      item.url = e.url === 'about:blank' ? '' : e.url;
+      const owner = views.get(id) || item;
+      if (owner.blocked && item.url && item.url !== owner.blocked.url) owner.blocked = null;
+      syncHistory(); refresh();
+    };
     view.addEventListener('did-navigate', e => { setURL(e); applyZoom(item); });
     view.addEventListener('did-navigate-in-page', setURL);
     view.addEventListener('did-start-loading', () => { item.loading = true; refresh(); });
@@ -496,6 +515,12 @@ function init() {
       if (typeof D.notify === 'function' && !document.hasFocus?.()) D.notify(T('agentBrowser.handoffTitle'), item.handoff.message);
     } else if (state === 'handoff-end') {
       if (!next.id || item.handoff?.id === String(next.id)) item.handoff = null;
+    }
+    if (state === 'blocked') {
+      item.blocked = { url: String(next.url || ''), own: next.own !== false };
+      item.open = true;
+      item.activeTab = item;
+      if (id === selected && size === 'min') size = 'normal';
     }
     if (state === 'show' || state === 'active') item.open = true;
     render(); report(item);

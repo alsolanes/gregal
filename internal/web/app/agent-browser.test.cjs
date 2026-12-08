@@ -247,3 +247,28 @@ test('addresses and states', () => {
   assert.equal(ctx.state('show', 'released'), 'released');
 });
 
+
+test('a navigation the bridge blocks shows why instead of a blank pane', () => {
+  let push;
+  const desktop = { onAgentBrowser: cb => { push = cb; }, agentBrowserReady() {} };
+  const { elements } = fixture(desktop);
+  push('active');
+  push({ state: 'blocked', url: 'http://localhost:8097/', own: true });
+  const pane = elements.get('agentBrowser');
+  assert.equal(pane.hidden, false);
+  assert.equal(elements.get('agentBrowserBlocked').hidden, false);
+  assert.equal(elements.get('agentBrowserBlockedTitle').textContent, 'T:agentBrowser.blockedTitle');
+  assert.equal(elements.get('agentBrowserBlockedHint').textContent, 'T:agentBrowser.blockedHint');
+  assert.equal(elements.get('agentBrowserBlockedUrl').textContent, 'http://localhost:8097/');
+  assert.equal(pane.querySelector('.ab-state').querySelector('span').textContent, 'T:agentBrowser.active', 'still the agent\'s pane');
+  // Un error de la mateixa adreça no l'amaga; una pàgina de debò, sí.
+  const view = elements.get('agentBrowserView');
+  view.events['did-navigate']({ url: 'http://localhost:8097/' });
+  assert.equal(elements.get('agentBrowserBlocked').hidden, false);
+  view.events['did-navigate']({ url: 'http://localhost:3000/' });
+  assert.equal(elements.get('agentBrowserBlocked').hidden, true);
+  // Una adreça que no és la interfície de l'app diu una altra cosa.
+  push({ state: 'blocked', url: 'file:///etc/passwd', own: false });
+  assert.equal(elements.get('agentBrowserBlockedTitle').textContent, 'T:agentBrowser.blockedOther');
+  assert.equal(elements.get('agentBrowserBlockedHint').textContent, '');
+});

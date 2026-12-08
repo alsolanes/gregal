@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v1.131.1 - 2026-12-08 - El navegador de l'agent ja no surt buit
+
+- **El navegador i l'ordinador de l'agent ja no surten buits.** A l'escriptori, passar de Codi a Vents o recarregar la finestra crea un panell nou, i l'agent continuava parlant amb el vell: la primera acció fallava (HTTP 410) i el panell es quedava en blanc. Ara es torna a enganxar al panell nou i repeteix l'acció un cop.
+- **Un avís quan una pàgina està bloquejada.** Si l'agent intenta obrir la interfície del mateix Gregal, el panell diu «El Gregal no pot obrir la seva pròpia interfície aquí» en lloc de quedar-se en blanc, i el model rep el motiu i l'alternativa (una altra instància en un altre port).
+- **El navegador de l'agent no pot tocar la interfície del Gregal per cap camí.** El bloqueig només mirava l'adreça exacta: `localhost`, `[::1]`, `127.x` i altres noms de loopback amb el port del backend passaven, igual que els enllaços, les redireccions, els iframes i els `fetch`. Ara tots queden aturats; els altres ports locals continuen oberts.
+
 ## v1.131.0 - 2026-12-07 - Selector de model amb pistes, raonament i imatges
 
 - **El selector de model només mostra models de xat.** Els models d'imatge i d'embeddings sortien barrejats amb els de xat, i triar-ne un trencava la conversa. Ara cada model diu de quina mena és (`/api/models` porta `kinds`) i el selector, a la web i a Android, només llista els que poden xatejar, amb pistes curtes del que saben fer: «veu imatges», «raona» i quant context aguanten (`caps`).

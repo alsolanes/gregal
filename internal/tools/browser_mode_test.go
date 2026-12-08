@@ -1,7 +1,9 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -112,12 +114,17 @@ func TestBrowserModeAppWithoutBridgeFallsBack(t *testing.T) {
 // pontFals és el pont HTTP de l'app d'escriptori sobre la pàgina falsa.
 type pontFals struct {
 	*fakeCDP
-	srv      *httptest.Server
-	mu       sync.Mutex
-	attach   int
-	release  int
-	noAuth   int
-	gone     bool
+	srv     *httptest.Server
+	mu      sync.Mutex
+	attach  int
+	release int
+	noAuth  int
+	gone    bool
+	// paneGone imita el pont de debò quan la finestra s'ha recarregat: el
+	// webview vell ja no hi és (/cdp → 410) fins que /attach n'enganxa un de
+	// nou; stayGone fa que /attach tampoc no el trobi.
+	paneGone bool
+	stayGone bool
 	ordresOK []string
 	// handoff: el que ha demanat l'agent i el que respon «l'usuari».
 	handoff      map[string]any
@@ -143,10 +150,22 @@ func newPontFals(t *testing.T, token string) *pontFals {
 			http.Error(w, `{"error":"browser view closed"}`, http.StatusGone)
 			return
 		}
+		p.mu.Lock()
+		paneGone, stayGone := p.paneGone, p.stayGone
+		p.mu.Unlock()
+		if paneGone && (r.URL.Path == "/cdp" || (r.URL.Path == "/attach" && stayGone)) {
+			if r.URL.Path == "/attach" {
+				http.Error(w, `{"error":"the app browser pane is not ready"}`, http.StatusServiceUnavailable)
+				return
+			}
+			http.Error(w, `{"error":"the app browser pane was closed"}`, http.StatusGone)
+			return
+		}
 		switch r.URL.Path {
 		case "/attach":
 			p.mu.Lock()
 			p.attach++
+			p.paneGone = false
 			p.mu.Unlock()
 			w.Write([]byte(`{"ok":true}`))
 		case "/release":
@@ -240,6 +259,8 @@ func TestBrowserAppTransportDrivesTheAppView(t *testing.T) {
 func TestBrowserAppTransportReattachesAfterViewGone(t *testing.T) {
 	p := newPontFals(t, "tok")
 	ambModeNet(t, "app", p.srv.URL+"/?token=tok")
+	// Sense pont, el recanvi és headless: aquí no n'hi ha cap.
+	launchChrome = func(bool) (*Browser, error) { return nil, errors.New("no chrome here") }
 	if _, _, err := BrowserAction(nil, "open", map[string]any{"url": "http://exemple.cat/"}); err != nil {
 		t.Fatal(err)
 	}
@@ -260,6 +281,68 @@ func TestBrowserAppTransportReattachesAfterViewGone(t *testing.T) {
 	p.mu.Unlock()
 	if attach != 2 {
 		t.Fatalf("attach calls: %d", attach)
+	}
+}
+
+// La finestra de l'app s'ha recarregat (o ha passat de Codi a Vents): el
+// webview on treballava l'agent ja no hi és i el pont diu 410. L'acció no ha
+// de fallar ni deixar el panell nou en blanc: es torna a enganxar al webview
+// nou i es repeteix, i la pàgina hi surt.
+func TestBrowserAppActionSurvivesWindowReload(t *testing.T) {
+	p := newPontFals(t, "tok")
+	ambModeNet(t, "app", p.srv.URL+"/?token=tok")
+	launchChrome = func(bool) (*Browser, error) {
+		t.Fatal("a reloaded window must not fall back to headless Chrome")
+		return nil, nil
+	}
+	if _, _, err := BrowserAction(context.Background(), "open", map[string]any{"url": "http://exemple.cat/"}); err != nil {
+		t.Fatal(err)
+	}
+	p.mu.Lock()
+	p.paneGone = true
+	p.url = ""
+	p.mu.Unlock()
+	out, _, err := BrowserAction(context.Background(), "open", map[string]any{"url": "http://exemple.cat/inici"})
+	if err != nil {
+		t.Fatalf("the action must reattach to the new pane and run: %v", err)
+	}
+	if !strings.Contains(out, "Benvingut") {
+		t.Fatalf("read after reattach: %s", out)
+	}
+	p.mu.Lock()
+	attach, navegat := p.attach, p.url
+	p.mu.Unlock()
+	if attach != 2 || navegat != "http://exemple.cat/inici" {
+		t.Fatalf("attach=%d url=%q: the page must open in the new pane", attach, navegat)
+	}
+	// La vista en directe (el panell de l'ordinador) captura aquest mateix
+	// navegador, ja enganxat al webview nou.
+	if lb, _ := liveBrowser(); lb == nil || lb.Mode() != BrowserModeApp {
+		t.Fatalf("live view must follow the reattached pane: %v", lb)
+	}
+}
+
+// Si el panell tampoc no torna (finestra tancada), l'error arriba al model i
+// no es reintenta més d'un cop.
+func TestBrowserAppReloadRetriesOnce(t *testing.T) {
+	p := newPontFals(t, "tok")
+	ambModeNet(t, "app", p.srv.URL+"/?token=tok")
+	launches := 0
+	launchChrome = func(bool) (*Browser, error) {
+		launches++
+		return nil, errors.New("no chrome here")
+	}
+	if _, _, err := BrowserAction(context.Background(), "open", map[string]any{"url": "http://exemple.cat/"}); err != nil {
+		t.Fatal(err)
+	}
+	p.mu.Lock()
+	p.paneGone, p.stayGone = true, true
+	p.mu.Unlock()
+	if _, _, err := BrowserAction(context.Background(), "read", nil); err == nil {
+		t.Fatal("a pane that never comes back must fail the action")
+	}
+	if launches != 1 {
+		t.Fatalf("one reopen only (with the headless fallback): %d", launches)
 	}
 }
 

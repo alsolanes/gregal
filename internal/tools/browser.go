@@ -909,24 +909,15 @@ func BrowserActionFor(ctx context.Context, scope, action string, args map[string
 	actx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	ctx = actx
-	b, err := GetBrowserWant(scope, wantFromArgs(scope, a))
-	if err != nil {
-		return "", nil, err
+	b, hosts, out, imgs, retry, err := browserRun(ctx, scope, action, a, args)
+	// El panell de l'app d'escriptori ha desaparegut (la finestra s'ha
+	// recarregat o ha passat de Codi a Vents: el webview és nou) i cap ordre
+	// no ha arribat a la pàgina: es torna a obrir el panell i es repeteix un
+	// cop. Abans l'acció fallava amb «the app browser pane was closed», el
+	// panell nou es quedava en blanc i el model sovint ho deixava córrer.
+	if retry && ctx.Err() == nil {
+		b, hosts, out, imgs, _, err = browserRun(ctx, scope, action, a, args)
 	}
-	// El context del pas viu al browser: totes les crides CDP posteriors
-	// (navigate, read, click…) queden limitades pel topall del pas.
-	b.mu.Lock()
-	b.actx = ctx
-	b.actScope = scope
-	b.mu.Unlock()
-	defer func() {
-		b.mu.Lock()
-		b.actx = nil
-		b.actScope = ""
-		b.mu.Unlock()
-	}()
-	hosts := callHosts(b.host(), args)
-	out, imgs, err := browserDo(b, action, a, false)
 	if err == nil {
 		// Executar ja és el permís (l'usuari ho ha aprovat o no calia):
 		// el lloc queda permès per a aquesta sessió (browser_gate.go).
@@ -942,6 +933,33 @@ func BrowserActionFor(ctx context.Context, scope, action string, args map[string
 		noteTurnShot(ctx, b, action)
 	}
 	return out, imgs, err
+}
+
+// browserRun obre (o reprèn) el navegador de scope i hi fa l'acció. retry
+// diu que ha fallat perquè el panell de l'app ja no hi era abans que cap
+// ordre arribés a la pàgina: repetir-la és segur.
+func browserRun(ctx context.Context, scope, action string, a browserArgs, args map[string]any) (b *Browser, hosts []string, out string, imgs []string, retry bool, err error) {
+	b, err = GetBrowserWant(scope, wantFromArgs(scope, a))
+	if err != nil {
+		return nil, nil, "", nil, false, err
+	}
+	// El context del pas viu al browser: totes les crides CDP posteriors
+	// (navigate, read, click…) queden limitades pel topall del pas.
+	b.mu.Lock()
+	b.actx = ctx
+	b.actScope = scope
+	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		b.actx = nil
+		b.actScope = ""
+		b.mu.Unlock()
+	}()
+	sent, app := appSent(b)
+	hosts = callHosts(b.host(), args)
+	out, imgs, err = browserDo(b, action, a, false)
+	retry = err != nil && app && appPaneLostUntouched(b, sent)
+	return b, hosts, out, imgs, retry, err
 }
 
 // takeNote torna la nota pendent (un sol cop).
