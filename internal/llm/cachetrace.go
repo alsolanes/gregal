@@ -110,3 +110,19 @@ func traceCachePrefix(model string, msgs []json.RawMessage, tools []any) {
 	}
 	log.Printf("cache-trace model=%s msgs=%d prev=%d stable_chars=%d/%d %s", model, len(msgs), len(prev), stable, total, what)
 }
+
+// traceCacheUsage diu, per a cada crida, quant del prompt ha sortit de la
+// caché segons el servidor. «append-only» només vol dir que Gregal no ha
+// canviat el prefix: si el servidor el torna a processar igualment (un altre
+// slot, una imatge, la caché plena), aquí es veu.
+func traceCacheUsage(u Usage, t *LocalTimings) {
+	if !cacheTrace.on || u.Buida() {
+		return
+	}
+	cached := u.PromptTokensDetails.CachedTokens
+	line := "cache-trace usage prompt=" + itoa(u.PromptTokens) + " cached=" + itoa(cached) + " new=" + itoa(u.PromptTokens-cached) + " out=" + itoa(u.CompletionTokens)
+	if t != nil && t.PromptPerSecond > 0 {
+		line += " prefill_tps=" + itoa(int(t.PromptPerSecond)) + " gen_tps=" + itoa(int(t.PredictedPerSecond))
+	}
+	log.Print(line)
+}

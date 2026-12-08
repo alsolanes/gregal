@@ -75,3 +75,30 @@ func TestBrowserDownLessonsAreNotApplied(t *testing.T) {
 		t.Error("una lliçó d'ús del navegador s'ha de quedar")
 	}
 }
+
+func TestHarnessWorkaroundLessonsAreDropped(t *testing.T) {
+	drop := []string{
+		"- Quan la primera crida a `patch` retorna \"TOOL BLOCKED: NOT RUN: load this tool first\", torna a cridar-la immediatament amb els mateixos paràmetres.",
+		"- Per crear pàgines HTML llargues, combina `write` (head + estructura inicial) amb múltiples `cat >> fitxer << 'EOF'` per afegir seccions; és més fiable i no trunca.",
+		"- Write long files in parts and append the rest with a heredoc, so the output is not cut off.",
+	}
+	for _, l := range drop {
+		if !workaroundLesson(l) {
+			t.Errorf("s'havia de descartar: %s", l)
+		}
+	}
+	keep := []string{
+		"- Per a tasques de generació de text llarg, utilitza `patch` per a edicions parcials en lloc de reescriure el fitxer sencer; evita errors de truncament.",
+		"- Per publicar una web estàtica completa, usa `publish {\"dir\":\"...\"}`.",
+		"- Afegeix línies a un CSV amb `>>` en lloc de reescriure'l.",
+	}
+	for _, l := range keep {
+		if workaroundLesson(l) {
+			t.Errorf("s'havia de quedar: %s", l)
+		}
+	}
+	got := lessonLines(drop[0] + "\n" + keep[1] + "\n" + drop[1])
+	if len(got) != 1 || got[0] != keep[1] {
+		t.Fatalf("lessonLines = %q", got)
+	}
+}
