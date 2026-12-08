@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Android: més pantalla per al xat.** A Codi ja no hi ha la pastilla fixa «Autonomia total» (ni la del revisor) sobre el camp: el permís el diu el cadenat del compositor i el «+» → Permisos. La barra de baix (Inici, Avui, Xats…) ara s'amaga de debò mentre escrius, a Codi i als Vents: el teclat es detectava d'una manera que sempre el donava per tancat. Als vents, la fila de la carpeta i la branca passa al «+» → Carpeta, i la franja de «Treballa sol» només surt mentre el vent treballa (parat, ho diuen el llamp al costat del nom i el «…» del xat). A Xats, les converses de codi porten el símbol de codi en un cercle neutre en lloc d'un vent sense cara.
+- **Android: més pantalla per al xat.** A Codi ja no hi ha la pastilla fixa «Autonomia total» (ni la del revisor) sobre el camp: el permís el diu el cadenat del compositor i el «+» → Permisos. La barra de baix (Inici, Avui, Xats…) ara s'amaga de debò mentre escrius, a Codi i als Vents: el teclat es detectava d'una manera que sempre el donava per tancat. Als vents, la fila de la carpeta i la branca passa al «+» → Carpeta, i la franja de «Treballa sol» només surt mentre el vent treballa (parat, ho diuen el llamp al costat del nom i el «…» del xat). A Xats, les converses de codi porten el símbol de codi en un cercle neutre en lloc d'un vent sense cara. «Planifica primer» passa al «+» del compositor de Codi i només surt al costat del camp quan és encès.
 
 ## v1.131.2 - 2026-12-08 - Vents: el missatge no es perd si el torn falla
 

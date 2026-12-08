@@ -653,7 +653,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                             modifier = Modifier.size(19.dp),
                                         )
                                     }
-                                    if (!readOnly) PlanFirstToggle(
+                                    // Només quan és encès (per veure-ho i apagar-ho); s'encén des del «+».
+                                    if (!readOnly && uiModeOf(st.mode) == "plan") PlanFirstToggle(
                                         on = uiModeOf(st.mode) == "plan", enabled = !sending, lang = lang,
                                         onToggle = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

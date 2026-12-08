@@ -661,6 +661,9 @@ fun ComposerPlusMenu(
         androidx.compose.material3.HorizontalDivider(color = Line)
         Text(tr(lang, "app.mode.more"), Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.Bold)
+        // «Planifica primer» viu aquí: al compositor només surt quan és encès.
+        if (uiModeOf(st.mode) != "chat") item(tr(lang, "app.mode.planFirst"), tr(lang, "app.mode.planFirstHelp"),
+            checked = uiModeOf(st.mode) == "plan", icon = Icons.Rounded.Checklist) { onMode(planFirstTarget(st.mode)) }
         item(tr(lang, "app.mode.goal"), tr(lang, "app.mode.goalHelp"), checked = st.mode == "goal") { onMode("goal") }
         item(tr(lang, "app.mode.debug"), tr(lang, "app.mode.debugHelp"), checked = st.mode == "debug") { onMode("debug") }
         if (st.mode in setOf("goal", "debug")) item(tr(lang, "app.mode.exit")) { onMode("act") }
