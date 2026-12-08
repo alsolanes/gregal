@@ -47,8 +47,8 @@ type lecturaRang struct {
 }
 
 // finestraRelectura és quantes crides d'eina enrere es considera que una
-// lectura encara és sencera a l'historial. La poda de sortides velles
-// (agent.KeepRecentToolOutputs, 6) en deixa sempre senceres les últimes sis;
+// lectura encara és sencera a l'historial. L'emmascarament de sortides velles
+// (agent.MinKeepHisteresi, 6) en deixa sempre senceres les últimes sis;
 // més enllà, la lectura pot haver quedat retallada i dir «sense canvis»
 // deixaria el model sense el text.
 const finestraRelectura = 5

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Menys passos i més caché als torns de codi.** Les sortides d'eina velles ja no es retallen abans de cada pas (`MaskOldToolOutputs`, de la v1.103.1). Aquell retall movia la frontera a cada crida, i per això trencava la caché de prefix del proveïdor a cada pas. A més, el model tornava a cridar eines per recuperar el que s'havia arxivat, i `read` li podia respondre «sense canvis» d'una lectura que ja no tenia. L'emmascarament per blocs i amb histèresi de la compactació continua actiu quan l'historial passa el llindar. Amb deepseek-v4.1-flash a OpenCode Zen, en tres tasques de codi i 9 execucions per variant:
+  - les trencades de caché passen d'1–10 per execució a cap;
+  - la mediana de peticions passa de 14 a 11;
+  - el cost de llista total baixa d'un 19%.
+
 ## v1.133.0 - 2026-12-08 - Vents més àgils amb models oberts: menys passos, més caché i apps que funcionen al seu enllaç
 
 - **La primera crida de cada conversa surt de la caché.** El que el vent aprèn després de cada torn (coneixement, memòria, habilitats, lliçons) anava al final del system, i les plantilles posen les fitxes de les eines després del system: una memòria nova feia tornar a processar unes 15.000 fitxes a la primera crida de cada conversa (en un llama.cpp, `cached=0` a cada torn nou). Ara aquestes notes, les carpetes i la llista de projectes van al principi del primer missatge de l'usuari, i el system i les eines són idèntics de conversa en conversa: DeepSeek i llama.cpp en reaprofiten el prefix sencer.
