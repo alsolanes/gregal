@@ -20,8 +20,9 @@ cool slate, a single periwinkle accent, an accent glow at the top, 20 px cards
 with 10% borders, Inter) is exactly what Gregal must not be. Gregal is an
 engineering tool and dresses like one: the ground is **graphite** (a gray
 with a thread of green, not blue-black), four surfaces rise in tone without
-halos, and the one confident accent is **ochre**, the colour of the gust in
-the mark. The accent appears only where there is something to do: send, the
+halos, and the one confident accent is a **calm, clear blue**, the clean sky
+the gregal leaves behind (it used to be ochre, which made the whole app read
+yellowish). The accent appears only where there is something to do: send, the
 active mode, focus and the dot of the active row. Semantic colours (success,
 warning, danger, info) are reserved for state. The sea-glass aqua (`onada`)
 is the rare playful touch. There is **no ambient glow**: elevation is tone
@@ -32,8 +33,8 @@ checks these tables against `tema.go` and the contrast of every text token.
 
 | name | hex | role |
 |---|---|---|
-| `escuma` | `#E0A458` | **primary accent** (ochre): send, active mode, focus, active row, links |
-| `escumaClara` | `#EDBE7E` | primary hover and animation highlight |
+| `escuma` | `#7FB2E5` | **primary accent** (calm blue): send, active mode, focus, active row, links |
+| `escumaClara` | `#A6CBF0` | primary hover and animation highlight |
 | `arena` | `#F29A74` | **warning** (coral), CODE mode |
 | `onada` | `#7FC9C9` | **playful secondary** (sea glass): weathervane gusts, celebrations, autonomous mode, diff hunks |
 | `algua` | `#22303A` | solid rules, rails and decorative borders |
@@ -52,7 +53,7 @@ checks these tables against `tema.go` and the contrast of every text token.
 
 Web hairlines (`--line`, `--line-hi`, `--codi-vora`) are a cool gray
 (`#9AA9B0`) at 10% and 20% opacity, not the accent: the accent stays scarce.
-On the accent, text is `fons` (graphite on ochre, 8.5:1).
+On the accent, text is `fons` (graphite on blue, 8.3:1).
 
 The «Negre pur» theme (`negre`) is the same palette with true black for
 `fons` and `abisme` (AMOLED) and surfaces `#0F171B` / `#182226`.
@@ -60,13 +61,13 @@ The «Negre pur» theme (`negre`) is the same palette with true black for
 ## Paleta clara (Light Palette)
 
 The same instrument by day: a light gray ground, white surfaces, graphite
-ink and a darker ochre. Token roles remain the same. Accents are darker so
+ink and a darker blue. Token roles remain the same. Accents are darker so
 they read on light surfaces and light text reads on them (all ≥4.5:1).
 
 | name | hex | role |
 |---|---|---|
-| `escumaClar` | `#855614` | **primary accent** on light backgrounds |
-| `escumaClaraClar` | `#6F470F` | primary hover |
+| `escumaClar` | `#245C9E` | **primary accent** on light backgrounds (6.8:1 on white) |
+| `escumaClaraClar` | `#1B4A82` | primary hover |
 | `arenaClar` | `#A3461C` | **warning**, CODE mode |
 | `onadaClar` | `#0E6670` | playful secondary (deep sea glass) |
 | `fonsClar` | `#F5F7F7` | main background: light gray |
@@ -101,9 +102,9 @@ opacity. On the accent, text is `nightClar` (white).
 - **Shape:** 4–6 px radius for controls (`--r-sm`), 8–10 px for boxes
   (`--r-lg`, the composer 10 px); solid 1 px rules; no glow, no translucent
   coloured halos. The inspired themes keep their own rounder shapes.
-- **Gesture: the ochre dot.** The active row in a list carries a small
-  ochre dot, and the active mode is an ochre badge. Nothing else is ochre
-  unless it can be pressed.
+- **Gesture: the accent dot.** The active row in a list carries a small
+  blue dot, and the active mode is a blue badge. Nothing else is the accent
+  colour unless it can be pressed.
 
 ## Temes inspirats
 
@@ -134,7 +135,7 @@ chroma i el de glamour.
 
 | categoria | fosc | clar | ve de |
 |---|---|---|---|
-| paraula clau | `#E0A458` | `#855614` | `escuma` |
+| paraula clau | `#E0A458` | `#855614` | ocre (l'antic accent: contrasta amb el blau de les funcions) |
 | cadena | `#7FCF9E` | `#2D6A3F` | `green` |
 | número | `#F29A74` | `#A3461C` | `arena` |
 | comentari | `#8A989F` | `#4E5B61` | `faint` |
@@ -201,12 +202,13 @@ La sortida de diagnòstic conserva el glif `≋`.
 ## Marca
 
 - **Gràfica: la ratxa de vent amb dos ulls** (Ventet, `internal/web/app/ventet.svg`,
-  vista 1024): l'ocre, amb un degradat suau d'`escumaClara` a un ocre torrat, i
+  vista 1024): l'ocre (`#EDBE7E` → `#E0A458` → un ocre torrat; la marca conserva el to càlid
+  d'abans, tot i que l'accent de l'app ara és blau), i
   els ulls en `fons`. És la icona de l'escriptori, la web (favicon i `.brand-mark`), VS
   Code, el complement d'Office i el llançador d'Android (aquí sobre un fons
   `abisme`→`superficieAlta`). Allà on es pugui pintar una imatge, és aquesta.
 - **Icona d'app**: la mateixa marca sobre la rajola fosca del llançador
-  d'Android (radial `#1C282E`→`#0D1417`, grafit, amb un filet d'`escumaClara`), perquè
+  d'Android (radial `#1C282E`→`#0D1417`, grafit, amb un filet ocre clar `#EDBE7E`), perquè
   contrasti a barres clares i fosques. És l'icona de Windows (`.ico` amb marcs
   de 16 a 256 px, els petits ajustats al píxel), Linux, el favicon, el manifest,
   l'extensió de Chrome i el complement d'Office. Tot surt de `desktop/icon.py`.

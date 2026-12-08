@@ -13,9 +13,9 @@ import (
 	"gregal/internal/tema"
 )
 
-// Identitat Gregal — «Instrument»: grafit i ocre.
+// Identitat Gregal — «Instrument»: grafit i blau.
 // Fosc per defecte, pensat per terminals dark. Cap color genèric:
-// el primari és escuma (#E0A458, l'ocre de la marca) i l'avís és arena (#F29A74).
+// el primari és escuma (#7FB2E5, el blau calmat de la marca) i l'avís és arena (#F29A74).
 
 // Els colors no porten valor a la declaració: amb un valor aquí es
 // congelen en carregar-se el paquet i el tema ja no es pot canviar. Els

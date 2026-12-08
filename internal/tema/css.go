@@ -117,7 +117,7 @@ func chartColors(t Tema) []string {
 }
 
 // soft és el fons dels estats seleccionats. Al tema de casa és neutre
-// (l'ocre al 10% sobre el mar feia fang); l'accent queda per a la icona o
+// (l'accent al 10% sobre el grafit feia fang); l'accent queda per a la icona o
 // el text. Els altres temes el tenyeixen amb la seva marca, com sempre.
 func soft(t Tema, alfa string) string {
 	if t.Nom == "fosc" || t.Nom == "negre" {
