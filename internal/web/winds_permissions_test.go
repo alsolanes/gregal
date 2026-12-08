@@ -259,3 +259,40 @@ func TestWriteMarker(t *testing.T) { if err := os.WriteFile("marker.txt", []byte
 		t.Fatalf("read-only wind turn executed safe-classified shell that wrote marker (stat err %v); reply=%s", err, out.text)
 	}
 }
+
+// El rol compacte no ha de veure 59 eines: el xat en fa servir una colla, i la
+// resta dilueix la tria. El joc complet es queda igual per a qui no el demana.
+func TestWindSpecsCompactKeepsTheChatTools(t *testing.T) {
+	size := func(sp []llm.ToolSpec) int {
+		n := 0
+		for _, s := range sp {
+			b, _ := json.Marshal(s.Parameters)
+			n += len(s.Name) + len(s.Description) + len(b)
+		}
+		return n
+	}
+	full, core := windSpecsFor(false), windSpecsFor(true)
+	if len(full) < 50 {
+		t.Fatalf("el joc complet hauria de ser llarg, és de %d", len(full))
+	}
+	// El que compta no és el nombre sinó el que ocupa: les famílies que es
+	// deixen fora (office, pdf, navegador, MCP) són les de descripcions llargues.
+	if size(core)*2 > size(full) {
+		t.Fatalf("el joc compacte ocupa massa: %d de %d caràcters", size(core), size(full))
+	}
+	has := map[string]bool{}
+	for _, s := range core {
+		has[s.Name] = true
+	}
+	for _, must := range []string{"read", "bash", "grep", "web_search", "memory", "question", "skill", "secret"} {
+		if !has[must] {
+			t.Fatalf("al joc compacte hi falta %q", must)
+		}
+	}
+	for _, never := range []string{"office_create", "browser", "gh_pr", "mail", "pdf_create", "wind"} {
+		if has[never] {
+			t.Fatalf("al joc compacte no hi ha de ser %q", never)
+		}
+	}
+	t.Logf("eines: %d (%d caràcters) plenes · %d (%d caràcters) compactes", len(full), size(full), len(core), size(core))
+}

@@ -110,7 +110,10 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	// El mode Pla fa servir aquest mateix bucle, però no és un xat de vent:
 	// només eines de lectura i els seus propis missatges.
 	planTurn := isPlanTurn(ctx)
-	specs, notRun := windSpecs(), windNotRun
+	// El rol pot demanar el joc compacte (`prompt: compact`): 59 eines al
+	// davant d'un model mitjà són una font de tria dolenta, i el xat en fa
+	// servir mitja dotzena.
+	specs, notRun := windSpecsFor(s.cfg.CompactFor(role)), windNotRun
 	// Gregal (l'assistent principal, B14) té, a més, l'eina wind per consultar
 	// els especialistes.
 	if windIsMainCtx(ctx) {

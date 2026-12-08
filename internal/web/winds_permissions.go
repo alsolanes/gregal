@@ -154,15 +154,37 @@ func (s *Server) windStudyCtx(ctx context.Context, dir string) context.Context {
 	return context.WithValue(ctx, interactiveWindKey{}, scope)
 }
 
+// windCore és el joc d'eines d'un torn de vent quan el rol demana el mode
+// compacte (`prompt: compact`): parlar, mirar i tocar el projecte, cercar a la
+// web, recordar i entregar. Fora queden les famílies que el xat fa servir un
+// cop cada cent torns (office, pdf, navegador, GitHub, calendar/mail, MCP), que
+// són les que dilueixen la tria d'un model mitjà amb 59 eines al davant.
+var windCore = map[string]bool{
+	"read": true, "write": true, "edit": true, "patch": true, "glob": true, "grep": true, "symbols": true,
+	"bash": true, "bash_background": true, "bash_output": true, "bash_kill": true,
+	"web_search": true, "web_fetch": true, "web_images": true, "read_image": true, "screenshot": true,
+	"question": true, "decide": true, "todowrite": true, "todoread": true,
+	"skill": true, "knowledge_search": true, "knowledge_note": true, "memory": true, "notes": true, "doc": true,
+	"preview": true, "send_file": true,
+}
+
 // windSpecs són les eines dels torns de vent: totes menys `wind` (un vent no
 // n'invoca un altre: ho fan les colles i l'agent principal).
-func windSpecs() []llm.ToolSpec {
+func windSpecs() []llm.ToolSpec { return windSpecsFor(false) }
+
+// windSpecsFor és windSpecs amb el mode compacte del rol: només les eines de
+// windCore (més el secret), perquè el model no hagi de triar entre 59.
+func windSpecsFor(compact bool) []llm.ToolSpec {
 	all := agent.SpecsAll()
 	out := make([]llm.ToolSpec, 0, len(all))
 	for _, t := range all {
-		if t.Name != "wind" {
-			out = append(out, t)
+		if t.Name == "wind" {
+			continue
 		}
+		if compact && !windCore[t.Name] {
+			continue
+		}
+		out = append(out, t)
 	}
 	return append(out, windSecretSpec())
 }
