@@ -118,11 +118,11 @@ func TestGmailAndGoogleCalendarForWinds(t *testing.T) {
 	h := testHubWithUsers(t)
 	s := h.def
 
-	if w := connPost(t, s, `{"mail":{"user":"aleix@gmail.com","password":"wrong-pass"}}`); w.Code != 400 || !strings.Contains(w.Body.String(), "app password") {
+	if w := connPost(t, s, `{"mail":{"user":"you@example.com","password":"wrong-pass"}}`); w.Code != 400 || !strings.Contains(w.Body.String(), "app password") {
 		t.Fatalf("a wrong Gmail password must explain app passwords: %d %s", w.Code, w.Body.String())
 	}
 	// Google mostra la contrasenya d'aplicació en grups de 4: els espais fora.
-	if w := connPost(t, s, `{"mail":{"user":"aleix@gmail.com","password":"abcd efgh ijkl mnop"}}`); w.Code != 200 {
+	if w := connPost(t, s, `{"mail":{"user":"you@example.com","password":"abcd efgh ijkl mnop"}}`); w.Code != 200 {
 		t.Fatalf("save gmail: %d %s", w.Code, w.Body.String())
 	}
 	if w := connPost(t, s, `{"add_calendar":{"name":"Personal","url":"https://calendar.google.com/calendar/ical/x%40gmail.com/private-secret123/basic.ics"}}`); w.Code != 200 {

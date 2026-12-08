@@ -706,7 +706,7 @@ export const prefs = {
       mailRow.append(boto(L('Desconnecta', 'Disconnect'), () => post({ remove_mail: true }, L('Gmail desconnectat.', 'Gmail disconnected.'))));
     } else {
       mailRow.classList.add('pf-row-stack');
-      const mailUser = entrada(L('el.teu@gmail.com', 'you@gmail.com'), 'email', m.user || '');
+      const mailUser = entrada(L('el.teu@example.com', 'you@example.com'), 'email', m.user || '');
       const mailPass = entrada(L('Contrasenya d’aplicació (16 lletres)', 'App password (16 letters)'), 'password');
       mailPass.autocomplete = 'new-password';
       const mailForm = el('form', 'pf-inline');

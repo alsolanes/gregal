@@ -19,6 +19,9 @@ for (const marker of markers) {
 // (see .gitignore); anything else in it belongs to this machine: worktrees,
 // launch configs, local skills, settings.local.json.
 const sharedClaude = /^\.claude\/(?:settings\.json|hooks|agents|skills(?:\/(?:task-new|task-run|writing-tests))?)$/;
+// Of .gregal/ only the project's path notes are versioned (see .gitignore and
+// docs/notes.md); the rest, notes.local.yaml included, is this machine's runtime data.
+const sharedGregal = '.gregal/notes.yaml';
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -28,13 +31,17 @@ function walk(dir) {
       findings.push(`${relative}: local Claude Code data`);
       continue;
     }
+    if (parent === '.gregal' && !(relative === sharedGregal && entry.isFile())) {
+      findings.push(`${relative}: local runtime ${entry.isDirectory() ? 'directory' : 'data'}`);
+      continue;
+    }
     if (entry.isSymbolicLink()) {
       findings.push(`${relative}: symlink requires review`);
       continue;
     }
     if (entry.isDirectory()) {
-      if (['.gregal', '.hermes', '.playwright-cli', '.venv', '__pycache__'].includes(entry.name)
-        || (entry.name === '.claude' && relative !== '.claude')) {
+      if (['.hermes', '.playwright-cli', '.venv', '__pycache__'].includes(entry.name)
+        || (['.claude', '.gregal'].includes(entry.name) && relative !== entry.name)) {
         findings.push(`${relative}: local runtime directory`);
         continue;
       }

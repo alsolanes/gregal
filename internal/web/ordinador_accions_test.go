@@ -19,7 +19,11 @@ import (
 // s'injecten pel mateix receptor que fan servir les eines (el Hub el
 // connecta en crear-se) i el visor és el de B3 amb els seus dobles.
 
-const fakeGitHubToken = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+// fakeGitHubToken té la forma d'un token clàssic de GitHub perquè el redactor
+// l'ha d'enxampar, però es munta en dos trossos: el literal no té la forma
+// d'una clau i ni scripts/audit-public.cjs ni els escàners de secrets el
+// prenen per filtrat (com fake() a internal/transcript).
+const fakeGitHubToken = "ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789"
 
 func accioDe(scope, kind, target, text string) tools.ComputerAction {
 	return tools.ComputerAction{
