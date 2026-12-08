@@ -65,8 +65,8 @@ func petHistoryJSON(history []llm.Message) []map[string]any {
 		}
 		row := map[string]any{"id": messageID(m), "from": from, "text": m.Content}
 		// «📝 Ho recordaré»: el que ha après d'aquest torn (winds_apres.go).
-		if m.Kind == memoryKind {
-			row["kind"] = memoryKind
+		if m.Kind == memoryKind || m.Kind == turnErrorKind {
+			row["kind"] = m.Kind
 		}
 		// Un altre vent convidat al fil (winds_invite.go) o consultat (winds_consult.go): la seva cara i el seu nom.
 		if m.Kind == guestKind || m.Kind == consultKind {

@@ -6478,11 +6478,31 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (!isCompanionOrigin(source, companionEpoch)) return@launch
             if (delivered) notify(appText("app.vents.steerSent"))
-            else {
-                notify(appText("app.vents.steerFailed"))
-                sendWindMessage(windId, msg, queuedTs)
-            }
+            else steerNotTaken(windId, msg, rotllana = false) { sendWindMessage(windId, msg, queuedTs) }
         }
+    }
+
+    /**
+     * El servidor no té cap torn viu que pugui llegir el missatge (encara no
+     * ha començat, o ja ha acabat i el mòbil no ho sap). Si el torn encara
+     * corre aquí, el missatge espera que acabi i surt com a missatge nou
+     * (flushLateSteer); abans es tornava a enviar com a steer, rebia un altre
+     * 409 i el bucle afegia bombolles i avisos fins que el torn acabava.
+     */
+    internal fun steerNotTaken(id: String, msg: String, rotllana: Boolean, sendNow: () -> Unit) {
+        val busy = if (rotllana) _rotllanaBusy.value else _windBusy.value
+        if (id in busy) {
+            val k = (if (rotllana) "rot:" else "wind:") + id
+            lateSteer[k] = lateSteer[k].orEmpty() + msg
+            return
+        }
+        // Ja ha acabat: surt ara com a missatge nou, sense la bombolla del steer
+        // (el missatge nou en posa una altra).
+        val store = if (rotllana) _rotllanaChat else _windChat
+        val cur = store.value[id].orEmpty()
+        val i = cur.indexOfLast { it.from == "user" && it.kind == "steer" && it.text == msg }
+        if (i >= 0) store.value = store.value + (id to cur.filterIndexed { j, _ -> j != i })
+        sendNow()
     }
 
     private fun steerRotllana(rotllanaId: String, msg: String) {
@@ -6494,10 +6514,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (!isCompanionOrigin(source, companionEpoch)) return@launch
             if (delivered) notify(appText("app.vents.steerSent"))
-            else {
-                notify(appText("app.vents.steerFailed"))
-                sendRotllanaMessage(rotllanaId, msg)
-            }
+            else steerNotTaken(rotllanaId, msg, rotllana = true) { sendRotllanaMessage(rotllanaId, msg) }
         }
     }
 
@@ -6557,6 +6574,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (!source.local) WindWatch.schedule(appContext, WindWatch.SOON_MS)
         val deadline = System.currentTimeMillis() + DetachedTurn.WAIT_MS
         var misses = 0
+        var idle = 0
         while (System.currentTimeMillis() < deadline) {
             kotlinx.coroutines.delay(DetachedTurn.POLL_MS)
             if (!isCompanionOrigin(source, epoch)) return null
@@ -6569,7 +6587,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
             misses = 0
             if (DetachedTurn.answered(hist, known, sent)) return hist
-            if (!busy) return null
+            // Un sol «lliure» pot ser l'instant entre dos torns (el teu
+            // esperava el lloc): no es dona per fallat fins que es repeteix.
+            if (busy) idle = 0 else if (++idle >= DetachedTurn.IDLE_POLLS) return null
         }
         return null
     }
