@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Android: Codi s'uneix als Vents.** Programar ja no és un mode a part: «Programar en una carpeta» (al «+» de la llista de xats, al calaix i al «+» d'una conversa de Codi vella) obre el xat amb Gregal i, a sobre, la tria de carpeta. El calaix perd el grup Codi; les converses de Codi velles continuen a la llista de xats, amb la icona </>.
+- **Android: un punt discret mostra què fa el vent.** Mentre treballa, al lloc on sortirà la resposta hi ha un punt de l'accent que respira i una línia curta («Llegint index.html», «Executant npm test», «Pensant…»), en lloc de la bombolla de punts. Un toc obre el que ha anat fent en aquest torn: el que ha pensat (plegat), cada eina amb la seva icona, els arguments, el resultat i si ha fallat, i el text que escriu; un altre toc ho tanca. En acabar, la resposta duu «N passos», que ho torna a obrir. El servidor ho envia amb un event nou del flux, `trace`, només a qui ha enviat el missatge (arguments i resultats retallats a 2 KB; els clients antics l'ignoren).
 
 ## v1.132.0 - 2026-12-08 - Més pantalla al xat d'Android i correccions a mig torn
 

@@ -107,6 +107,8 @@ func (s *Server) runReadOnlyLoopForRole(ctx context.Context, brief string, maxSt
 // són les clàssiques (comportament idèntic al d'abans).
 func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string, maxSteps int, p config.Provider, role config.Role, emit func(kind, text string), prev ...[]llm.Message) (exploracio, error) {
 	scope, interactive := ctx.Value(interactiveWindKey{}).(windTurnScope)
+	// El rastre (winds_trace.go) és d'aquest bucle: els de dins no l'hereten.
+	ctx, traceOn := takeWindTrace(ctx)
 	// El mode Pla fa servir aquest mateix bucle, però no és un xat de vent:
 	// només eines de lectura i els seus propis missatges.
 	planTurn := isPlanTurn(ctx)
@@ -162,6 +164,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		rawEmit(kind, text)
 	}
 	var step atomic.Int32
+	tracer := windTraceEmitter{on: traceOn && stream, step: func() int { return int(step.Load()) }, emit: emit}
 	activity := func(phase, tool string, winds ...string) {
 		if !stream {
 			return
@@ -236,7 +239,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				content, calls, _, err := s.client.ChatWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, specsNow(), nil)
 				return content, calls, err
 			}
-			content, calls, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, specsNow(), func(tok string) { emit("token", tok) }, nil, nil)
+			onReason, flushReason := tracer.thinking()
+			content, calls, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, specsNow(), func(tok string) { emit("token", tok) }, onReason, nil)
+			flushReason()
 			if err == nil && len(calls) > 0 {
 				names := make([]string, 0, len(calls))
 				for _, c := range calls {
@@ -258,10 +263,12 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				out, _, err := s.client.ChatFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil)
 				return out, err
 			}
-			out, _, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil, func(tok string) { emit("token", tok) }, nil, nil)
+			onReason, flushReason := tracer.thinking()
+			out, _, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil, func(tok string) { emit("token", tok) }, onReason, nil)
+			flushReason()
 			return out, err
 		},
-		RunTool: func(ctx context.Context, name, argsJSON string) (string, []string, error) {
+		RunTool: tracer.wrapRunTool(func(ctx context.Context, name, argsJSON string) (string, []string, error) {
 			// Only known native tool NAMES are public. Never expose arguments,
 			// results or arbitrary model-supplied/MCP names as a summary.
 			if name == loadToolName && toolLoader != nil {
@@ -373,7 +380,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				s.noteWindOutput(ctx, name, argsJSON, out)
 			}
 			return out, imgs, err
-		},
+		}),
 		Decide: func(name, argsJSON string) (string, string) {
 			// load_tool només mostra una definició: no demana res a ningú.
 			if name == loadToolName && toolLoader != nil {

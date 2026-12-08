@@ -1210,6 +1210,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val busy by vm.windBusy.collectAsState()
     val resuming by vm.windResuming.collectAsState()
     val live by vm.windLive.collectAsState()
+    val traces by vm.windTrace.collectAsState()
+    val tracesDone by vm.windTraceDone.collectAsState()
     val tempestaOn by vm.tempesta.collectAsState()
     val turnActionsAll by vm.turnActions.collectAsState()
     val msgs = chats[wind.id].orEmpty()
@@ -1284,6 +1286,9 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     LaunchedEffect(wind.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = msgs.size }
     // Tirades de respostes consultades obertes; clau: l'índex del primer missatge.
     val openConsults = remember(wind.id) { mutableStateListOf<Int>() }
+    // Rastres oberts (el punt o «N passos»); clau: l'id del torn, que és el mateix en directe i acabat.
+    val openTraces = remember(wind.id) { mutableStateListOf<Long>() }
+    val toggleTrace = { id: Long -> if (id in openTraces) openTraces.remove(id) else openTraces.add(id); Unit }
 
     val isBusy = busy.contains(wind.id)
     val asks by vm.windAsks.collectAsState()
@@ -1323,7 +1328,20 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         // l'acció en marxa al costat («Cercant al web…»); l'humor el porta la
         // cara del xat. La capçalera i la franja de dalt ja no en diuen res.
         val liveNow = live[wind.id]
+        val traceNow = traces[wind.id]
         val rows = withPendingReply(msgs, busy.contains(wind.id) || resuming.contains(wind.id))
+        // «N passos» va a l'última resposta amb aquell text (si es repeteix, no a totes).
+        val traceAt = remember(rows, tracesDone) {
+            val at = HashMap<Int, TurnTrace>()
+            val seen = HashSet<String>()
+            for (i in rows.indices.reversed()) {
+                val r = rows[i]
+                if (r.from != "pet" || r.streaming || r.kind == "consult") continue
+                val k = TurnTraceLogic.key(wind.id, r.text)
+                if (seen.add(k)) tracesDone[k]?.let { at[i] = it }
+            }
+            at
+        }
         LazyColumn(
             Modifier.fillMaxSize().fadeUnderChatHeader(),
             state = listState,
@@ -1399,11 +1417,14 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     // Un torn que no ha arribat també el diu el vent (WindBubble).
                     if ((m.from == "pet" || m.kind == "error") && m.kind != "consult" && firstOfRun) WindByline(m.speakerName.ifBlank { wind.name }, accent, modifier = Modifier.padding(start = 6.dp))
                     BubbleIn("dm#$idx", animate = idx >= liveFrom, mine = m.from == "user") {
-                        // Abans del primer fragment, els punts i què fa, a la mateixa fila on creixerà el text.
+                        // Abans del primer fragment, el punt i què fa, a la mateixa fila on creixerà el text.
                         if (m.streaming && m.text.isBlank()) Column {
-                            WindTypingBubble(lang, wind, accent,
-                                label = liveNow?.let { l -> windVisibleWork(lang, l) ?: windStallNote(lang, l, quietNow(true)) },
-                            asking = liveNow?.takeIf { it.phase == "tool" && it.tool.lowercase() == "wind" && !it.writing }?.asking?.firstOrNull())
+                            val traceId = traceNow?.id ?: 0L
+                            WindWorkDot(lang, wind, accent,
+                                label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow, quietNow(true)),
+                                open = traceId in openTraces, onToggle = { toggleTrace(traceId) },
+                                asking = liveNow?.takeIf { it.phase == "tool" && it.tool.lowercase() == "wind" && !it.writing }?.asking?.firstOrNull())
+                            if (traceNow != null && traceId in openTraces) TurnTracePanel(lang, accent, traceNow, live = true)
                             // Tempesta: què fa cada agent mentre treballen.
                             liveNow?.tempesta?.let { TempestaPanel(lang, it) }
                         } else Box(if (m.from != "user") cap.modifier else Modifier) {
@@ -1433,6 +1454,19 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     }
                     // Captures del que ha fet a l'ordinador en aquest torn.
                     if (m.from != "user" && m.shots.isNotEmpty()) TurnShotsStrip(chatConn, lang, accent, m.shots)
+                    // Mentre escriu, el punt es queda sota el text si el torn ja ha fet passos (en acabar
+                    // hi va «N passos», de la mateixa alçada: el fil no salta).
+                    if (m.streaming && m.text.isNotBlank() && traceNow != null && (traceNow.steps > 0 || traceNow.id in openTraces)) {
+                        WindWorkDot(lang, wind, accent, label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow),
+                            open = traceNow.id in openTraces, onToggle = { toggleTrace(traceNow.id) },
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+                        if (traceNow.id in openTraces) TurnTracePanel(lang, accent, traceNow, live = true)
+                    }
+                    // El que va fer per arribar a aquesta resposta: «N passos» el torna a obrir.
+                    traceAt[idx]?.let { t ->
+                        TurnStepsChip(lang, accent, t.steps, open = t.id in openTraces) { toggleTrace(t.id) }
+                        if (t.id in openTraces) TurnTracePanel(lang, accent, t, live = false)
+                    }
                 }
             }
             // Respostes ràpides que el vent proposa al final del seu missatge.

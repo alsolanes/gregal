@@ -4008,6 +4008,28 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     }
     private fun endLive(id: String) { _windLive.value = _windLive.value - id }
 
+    /** El rastre del torn en marxa per vent (TurnTrace.kt): el que s'obre tocant el punt. */
+    private val _windTrace = MutableStateFlow<Map<String, TurnTrace>>(emptyMap())
+    val windTrace: StateFlow<Map<String, TurnTrace>> = _windTrace
+    /** El rastre de les respostes acabades (TurnTraceLogic.key): «N passos». Només a memòria. */
+    private val _windTraceDone = MutableStateFlow<Map<String, TurnTrace>>(emptyMap())
+    val windTraceDone: StateFlow<Map<String, TurnTrace>> = _windTraceDone
+
+    private fun traceStart(id: String) { _windTrace.value = _windTrace.value + (id to TurnTraceLogic.start()) }
+    private fun traceEvent(id: String, e: GregalApi.WindStreamEvent) {
+        val cur = _windTrace.value[id] ?: return
+        val next = TurnTraceLogic.reduce(cur, e)
+        if (next !== cur) _windTrace.value = _windTrace.value + (id to next)
+    }
+    /** La resposta ha arribat: el rastre queda lligat al seu text (els 40 últims torns). */
+    private fun traceDone(id: String, reply: String) {
+        val t = _windTrace.value[id] ?: return
+        if (t.steps == 0 || reply.isBlank()) return
+        val all = _windTraceDone.value + (TurnTraceLogic.key(id, reply) to TurnTraceLogic.finish(t))
+        _windTraceDone.value = if (all.size > 40) all.entries.drop(all.size - 40).associate { it.key to it.value } else all
+    }
+    private fun traceEnd(id: String) { _windTrace.value = _windTrace.value - id }
+
     private val _lastWindReply = MutableStateFlow<Pair<String, Long>?>(null)
     internal val lastWindReply = _lastWindReply.asStateFlow()
 
@@ -6651,6 +6673,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _windChat.value = _windChat.value + (windId to (_windChat.value[windId].orEmpty() + PetMsg("user", msg, ts = System.currentTimeMillis())))
         _windBusy.value = _windBusy.value + windId
         live(windId) { WindLive() }
+        traceStart(windId)
         viewModelScope.launch {
             var answered = false
             var answer = ""
@@ -6670,16 +6693,20 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                             if (!isCompanionOrigin(source, epoch)) return@windChatStream
                             when (e) {
                                 is GregalApi.WindStreamEvent.Phase -> {
+                                    traceEvent(windId, e)
                                     // Una eina pel mig no esborra el que ja s'ha llegit.
                                     commitWindStreamBubble(windId, buf.take())
                                     live(windId) { it.copy(phase = e.phase, writing = false, receivedText = false, tool = "") }
                                     dropStreamingBubble(windId)
                                 }
                                 is GregalApi.WindStreamEvent.Activity -> {
+                                    traceEvent(windId, e)
                                     val asking = e.winds.mapNotNull { id -> _winds.value.firstOrNull { it.id == id } }
                                     live(windId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false, asking = asking) }
                                 }
+                                is GregalApi.WindStreamEvent.Trace -> traceEvent(windId, e)
                                 is GregalApi.WindStreamEvent.Token -> {
+                                    traceEvent(windId, e)
                                     buf.append(e.token)?.let { text ->
                                         live(windId) { it.copy(writing = true, receivedText = true) }
                                         setStreamingBubble(windId, text)
@@ -6691,6 +6718,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     if (isCompanionOrigin(source, epoch)) {
+                        traceDone(windId, r.text)
                         dropStreamingBubble(windId)
                         _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId,
                             _windChat.value[windId].orEmpty() + PetMsg("pet", r.text, parcial = r.parcial, ts = System.currentTimeMillis()), System.currentTimeMillis()))
@@ -6708,6 +6736,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     if (isCompanionOrigin(source, epoch)) {
                         _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId, hist, System.currentTimeMillis()))
                         val last = hist.lastOrNull { it.from == "pet" }
+                        traceDone(windId, last?.text.orEmpty())
                         partial = last?.parcial == true
                         answered = !last?.text.isNullOrBlank()
                         answer = last?.text.orEmpty()
@@ -6741,6 +6770,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 } else turnError = turnFailed(source, epoch, windId, false, e)
             } finally {
                 aturats.remove(windId) // un «atura» que arriba tard no amaga el proper error
+                traceEnd(windId)
                 if (isCompanionOrigin(source, epoch)) endWindReply(windId, answered && !partial && turnError.isEmpty())
                 if (answered && isCompanionOrigin(source, epoch)) cacheChat(source, windId)
                 if (isCompanionOrigin(source, epoch) && !_offline.value) flushOutbox()
@@ -6762,6 +6792,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
         _windBusy.value = _windBusy.value + windId
         live(windId) { WindLive() }
+        traceStart(windId)
         viewModelScope.launch {
             var answered = false
             var answer = ""
@@ -6778,16 +6809,20 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                             if (!isCompanionOrigin(source, epoch)) return@windChatStream
                             when (e) {
                                 is GregalApi.WindStreamEvent.Phase -> {
+                                    traceEvent(windId, e)
                                     // Una eina pel mig no esborra el que ja s'ha llegit.
                                     commitWindStreamBubble(windId, buf.take())
                                     live(windId) { it.copy(phase = e.phase, writing = false, receivedText = false, tool = "") }
                                     dropStreamingBubble(windId)
                                 }
                                 is GregalApi.WindStreamEvent.Activity -> {
+                                    traceEvent(windId, e)
                                     val asking = e.winds.mapNotNull { id -> _winds.value.firstOrNull { it.id == id } }
                                     live(windId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false, asking = asking) }
                                 }
+                                is GregalApi.WindStreamEvent.Trace -> traceEvent(windId, e)
                                 is GregalApi.WindStreamEvent.Token -> {
+                                    traceEvent(windId, e)
                                     buf.append(e.token)?.let { text ->
                                         live(windId) { it.copy(writing = true, receivedText = true) }
                                         setStreamingBubble(windId, text)
@@ -6805,6 +6840,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                         val merged = if (idx >= 0) {
                             cur.toMutableList().also { it[idx] = it[idx].copy(text = it[idx].text + r.text, parcial = r.parcial) }
                         } else cur + PetMsg("pet", r.text, parcial = r.parcial)
+                        if (r.text.isNotBlank()) traceDone(windId, merged.lastOrNull { it.from == "pet" && !it.streaming && it.kind != "doc" }?.text.orEmpty())
                         _windChat.value = _windChat.value + (windId to if (r.text.isBlank()) merged else
                             ventsRecency.completed(source, "wind", windId, merged, System.currentTimeMillis()))
                         partial = r.parcial
@@ -6817,6 +6853,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     if (isCompanionOrigin(source, epoch)) {
                         _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId, hist, System.currentTimeMillis()))
                         val last = hist.lastOrNull { it.from == "pet" }
+                        traceDone(windId, last?.text.orEmpty())
                         partial = last?.parcial == true
                         if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
                         detachedNoticeSeen(last, target)
@@ -6844,6 +6881,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 turnError = turnFailed(source, epoch, windId, false, e)
             } finally {
                 aturats.remove(windId) // un «atura» que arriba tard no amaga el proper error
+                traceEnd(windId)
                 if (isCompanionOrigin(source, epoch)) endWindReply(windId, answered && !partial && turnError.isEmpty())
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
                     target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "")
