@@ -207,6 +207,9 @@ internal fun RunningWorkLine(lang: String, running: Int, onClick: () -> Unit) {
 /** Una fila del directori: el vent, el seu ofici i «Parla-hi». */
 @Composable
 internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: () -> Unit) {
+    // L'ofici per al lector de pantalla: el rol si n'hi ha, l'especialitat
+    // traduida si el vent no en porta.
+    val trade = windRoleLabel(lang, w)
     Row(
         Modifier.fillMaxWidth().clickable(
             onClick = onProfile,
@@ -214,7 +217,7 @@ internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: 
         ).padding(horizontal = 16.dp, vertical = 10.dp)
             .semantics {
                 role = Role.Button
-                contentDescription = "${w.name}: ${w.role}"
+                contentDescription = w.name + if (trade.isBlank()) "" else ": $trade"
             }.testTag("dir-${w.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -222,7 +225,7 @@ internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: 
         // El nom es mesura primer: la pastilla es queda amb el que sobra.
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(w.name, color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            WindRolePill(w)
+            WindRolePill(lang, w)
         }
         OutlinedButton(
             onClick = onTalk,
@@ -355,14 +358,50 @@ internal fun windKitIcon(kit: String): ImageVector? = when (kit) {
     else -> null
 }
 
+/** Etiquetes curtes dels oficis del paquet (claus de `windKits`), en català i anglès. */
+private val tradeLabelsCa = mapOf(
+    "shopping" to "compres", "books" to "llibres", "sports" to "esports", "music" to "música",
+    "organisation" to "organització", "quality" to "qualitat", "regression" to "regressions",
+    "ml" to "aprenentatge automàtic", "timeseries" to "sèries temporals", "research" to "recerca",
+    "tech" to "tecnologia", "review" to "revisió", "ux" to "UX", "frontend" to "frontend",
+    "backend" to "backend", "testing" to "testeig", "security" to "seguretat", "delivery" to "entregues",
+    "cooking" to "cuina", "weather" to "el temps", "travel" to "viatges", "fitness" to "forma física",
+    "finance" to "finances", "movies" to "pel·lícules",
+)
+
+private val tradeLabelsEn = mapOf(
+    "shopping" to "shopping", "books" to "books", "sports" to "sports", "music" to "music",
+    "organisation" to "organisation", "quality" to "quality", "regression" to "regression",
+    "ml" to "machine learning", "timeseries" to "time series", "research" to "research",
+    "tech" to "tech", "review" to "review", "ux" to "UX", "frontend" to "frontend",
+    "backend" to "backend", "testing" to "testing", "security" to "security", "delivery" to "delivery",
+    "cooking" to "cooking", "weather" to "weather", "travel" to "travel", "fitness" to "fitness",
+    "finance" to "finance", "movies" to "movies",
+)
+
+/**
+ * L'ofici d'un vent dit amb paraules, per a la pastilla. Mana el `role` que
+ * escriu la gent; si el vent no en té (els del paquet que només porten
+ * l'especialitat), es tradueix la clau de l'especialitat o, si no, la del kit.
+ */
+internal fun windRoleLabel(lang: String, wind: Wind): String {
+    val rol = wind.role.trim()
+    if (rol.isNotBlank()) return rol
+    val key = wind.specialty.trim().ifBlank { wind.kit.trim() }
+    if (key.isBlank()) return ""
+    return (if (lang.startsWith("en")) tradeLabelsEn else tradeLabelsCa)[key] ?: key
+}
+
 /**
  * La pastilla de l'ofici al costat del nom, com `.tag` a la maqueta: el `role`
  * tenyit amb el color del vent i el text mig color mig tinta, perquè es llegeixi
  * en tots dos temes. Es talla amb «…» abans d'empènyer el nom fora de la fila.
+ * Si el vent no té `role`, l'ofici surt de l'especialitat o del kit traduïts.
  */
 @Composable
-internal fun WindRolePill(wind: Wind, modifier: Modifier = Modifier) {
-    if (wind.role.isBlank()) return
+internal fun WindRolePill(lang: String, wind: Wind, modifier: Modifier = Modifier) {
+    val label = windRoleLabel(lang, wind)
+    if (label.isBlank()) return
     val accent = Color(wind.argb)
     val tint = lerp(accent, Ink, .5f)
     Row(
@@ -371,7 +410,7 @@ internal fun WindRolePill(wind: Wind, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         windKitIcon(wind.faceStyle.kit)?.let { Icon(it, null, tint = tint, modifier = Modifier.size(12.dp).testTag("role-pill-icon")) }
-        Text(wind.role, color = tint, fontSize = GregalSize.label, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
+        Text(label, color = tint, fontSize = GregalSize.label, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

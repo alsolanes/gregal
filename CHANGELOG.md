@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Android
+
+- **Tots els vents diuen el seu ofici.** La pastilla del rol (la del directori
+  i la de la capçalera del xat) només sortia si algú havia escrit el rol a
+  mà; els vents del paquet que només porten l'especialitat no en duien cap.
+  Ara l'ofici surt de l'especialitat o del kit traduïts («compres», «cuina»,
+  «el temps»…), en català i en anglès. I les targetes d'Avui també porten la
+  pastilla: la cara de 30 dp no duu l'eina, i la paraula és l'única manera de
+  saber de qui és la novetat.
+
 ## v1.132.0 - 2026-12-08 - Més pantalla al xat d'Android i correccions a mig torn
 
 - **Android: més pantalla per al xat.** A Codi ja no hi ha la pastilla fixa «Autonomia total» (ni la del revisor) sobre el camp: el permís el diu el cadenat del compositor i el «+» → Permisos. La barra de baix (Inici, Avui, Xats…) ara s'amaga de debò mentre escrius, a Codi i als Vents: el teclat es detectava d'una manera que sempre el donava per tancat. Als vents, la fila de la carpeta i la branca passa al «+» → Carpeta, i la franja de «Treballa sol» només surt mentre el vent treballa (parat, ho diuen el llamp al costat del nom i el «…» del xat). A Xats, les converses de codi porten el símbol de codi en un cercle neutre en lloc d'un vent sense cara. «Planifica primer» passa al «+» del compositor de Codi i només surt al costat del camp quan és encès.

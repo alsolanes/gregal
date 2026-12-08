@@ -141,7 +141,7 @@ internal fun VentsChatHeader(
                         Text(title, color = Ink, fontSize = GregalSize.body, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (autonomous) Icon(Icons.Rounded.Bolt, tr(lang, "app.autonomous.menu"), tint = Sand,
                             modifier = Modifier.size(16.dp).testTag("chat-header-autonomous"))
-                        if (wind != null) WindRolePill(wind)
+                        if (wind != null) WindRolePill(lang, wind)
                     }
                     if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = GregalSize.label, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
