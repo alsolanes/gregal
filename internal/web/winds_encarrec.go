@@ -456,7 +456,7 @@ func listOr(xs []string, empty string) string {
 }
 
 // encarrecContinuePrompt és el missatge amb què comença cada tram de fons.
-const encarrecContinuePrompt = "[TASK MODE] Continue the task where you left off, with a fresh step budget. Do not redo what is already done: check the current state (files, last build) and carry on. When it is finished and checked, deliver it (send_file or publish) and give the final answer with the link; if you need the user, start the final answer with BLOCKED:."
+const encarrecContinuePrompt = "[TASK MODE] Continue the task where you left off, with a fresh step budget. Do not redo, re-read or re-test what this conversation already shows as done or checked: carry on from the last step. If the work was already finished and checked, deliver it now. When it is finished and checked, deliver it (send_file or publish) and give the final answer with the link; if you need the user, start the final answer with BLOCKED:."
 
 // encarrecInterrupted posa un resultat «interrompuda» a les crides que
 // esperaven al punt segur: després d'un reinici no se sap si s'havien fet, i

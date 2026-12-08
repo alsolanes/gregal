@@ -48,3 +48,17 @@ func TestScreenshotBudgetNudgesAfterThreeShots(t *testing.T) {
 		t.Fatalf("les altres eines no es toquen: %q", out)
 	}
 }
+
+func TestBrowserBudgetNudgesAfterSixCalls(t *testing.T) {
+	b := &shotBudget{}
+	run := b.wrap(func(_ context.Context, _, _ string) (string, []string, error) {
+		return "fet", nil, nil
+	})
+	for i := 1; i <= browserBudgetFree+1; i++ {
+		out, _, _ := run(context.Background(), "browser", `{"action":"click"}`)
+		nudged := strings.Contains(out, "tested enough")
+		if nudged != (i > browserBudgetFree) {
+			t.Fatalf("crida %d: avís=%v (%q)", i, nudged, out)
+		}
+	}
+}
