@@ -81,6 +81,7 @@ func TestHarnessWorkaroundLessonsAreDropped(t *testing.T) {
 		"- Quan la primera crida a `patch` retorna \"TOOL BLOCKED: NOT RUN: load this tool first\", torna a cridar-la immediatament amb els mateixos paràmetres.",
 		"- Per crear pàgines HTML llargues, combina `write` (head + estructura inicial) amb múltiples `cat >> fitxer << 'EOF'` per afegir seccions; és més fiable i no trunca.",
 		"- Write long files in parts and append the rest with a heredoc, so the output is not cut off.",
+		"- Les apps de Gregal van sota el prefix /apps/<id>/: talla-li el prefix al req.url abans de mirar la ruta.",
 	}
 	for _, l := range drop {
 		if !workaroundLesson(l) {

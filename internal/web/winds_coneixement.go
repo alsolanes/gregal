@@ -59,6 +59,15 @@ func (s *Server) windSkillsSystemNoLessons(windID string) string {
 
 func (s *Server) windSkillsIndex(windID string, noLessons bool) string {
 	own := s.windSkills(windID)
+	// Les que el vent es va desar per esquivar el prefix de les apps ja no
+	// valen: Gregal el posa i el treu sol (agent.AppPrefixWorkaround).
+	kept := own[:0:0]
+	for _, sk := range own {
+		if !agent.AppPrefixWorkaround(sk.Nom + " " + sk.Descripcio) {
+			kept = append(kept, sk)
+		}
+	}
+	own = kept
 	if noLessons {
 		kept := own[:0:0]
 		for _, sk := range own {

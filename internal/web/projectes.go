@@ -1,8 +1,10 @@
 package web
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"gregal/internal/profile"
@@ -119,7 +121,49 @@ func windProjectesBrief(ws string) string {
 	} else {
 		out += "\nPROJECTS FOLDER: this is it — a new project is a folder inside it"
 	}
-	return out + carpetesRecentsBrief(ws, dir)
+	return out + projectesExistentsBrief(dir) + carpetesRecentsBrief(ws, dir)
+}
+
+// projectesExistentsBrief: les carpetes que ja hi ha a la de projectes, les
+// més recents primer. El vent obria cada feina amb un ls per triar un nom
+// que no hi fos; amb la llista al context (que va per conversa, no al
+// system) se l'estalvia.
+func projectesExistentsBrief(dir string) string {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return ""
+	}
+	type proj struct {
+		name string
+		at   int64
+	}
+	var ps []proj
+	for _, e := range ents {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		var at int64
+		if fi, err := e.Info(); err == nil {
+			at = fi.ModTime().UnixNano()
+		}
+		ps = append(ps, proj{e.Name(), at})
+	}
+	if len(ps) == 0 {
+		return "\nThe projects folder is empty."
+	}
+	sort.Slice(ps, func(i, j int) bool { return ps[i].at > ps[j].at })
+	names := make([]string, 0, 40)
+	for _, p := range ps {
+		if len(names) == 40 {
+			break
+		}
+		names = append(names, p.name)
+	}
+	more := ""
+	if len(ps) > len(names) {
+		more = fmt.Sprintf(" (and %d older)", len(ps)-len(names))
+	}
+	return "\nExisting projects (newest first): " + strings.Join(names, ", ") + more + "."
 }
 
 // carpetesRecentsBrief: les carpetes on la persona ha treballat fa poc. Quan

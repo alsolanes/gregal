@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/companion"
 	"gregal/internal/llm"
 	"gregal/internal/skills"
@@ -308,6 +309,9 @@ func blockedToolLesson(line string) bool {
 // resol, i la lliçó feia que cada web llarga costés cinc o sis passos més.
 func workaroundLesson(line string) bool {
 	l := strings.ToLower(line)
+	if agent.AppPrefixWorkaround(l) {
+		return true
+	}
 	for _, t := range []string{"tool blocked", "load this tool first", "load_tool"} {
 		if strings.Contains(l, t) {
 			return true

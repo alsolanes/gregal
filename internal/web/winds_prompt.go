@@ -181,6 +181,61 @@ func windTurnID(m llm.Message, text string) string {
 	return strconv.FormatInt(m.Ts, 10) + ":" + strconv.FormatUint(h.Sum64(), 36)
 }
 
+// El que canvia d'una conversa a l'altra (les carpetes, la feina, el que el
+// vent sap de la persona i el que ha après) no va al system sinó al principi
+// del primer missatge de l'usuari. Les eines van després del system a les
+// plantilles (Qwen, DeepSeek): una memòria nova al final del system feia
+// tornar a processar també les ~8.000 fitxes d'eines a la primera crida de
+// cada conversa (mesurat: cached=0 de 14.800 tokens a cada torn nou contra un
+// llama.cpp). Amb el system i les eines iguals de conversa en conversa, el
+// servidor en reaprofita el prefix sencer, i un llama.cpp amb un model híbrid
+// té el punt de control just on comença el missatge de l'usuari.
+var windContextBlocks = map[string]bool{
+	"projects": true, "work": true, "about": true, "drawer": true,
+	"brain": true, "memory": true, "skills": true, "lessons": true,
+}
+
+// splitWindContext separa els blocs del system dels de context, en el
+// mateix ordre.
+func splitWindContext(blocks []promptBlock) ([]promptBlock, string) {
+	var sys []promptBlock
+	var ctx strings.Builder
+	for _, b := range blocks {
+		if windContextBlocks[b.Name] {
+			ctx.WriteString(b.Text)
+			continue
+		}
+		sys = append(sys, b)
+	}
+	return sys, strings.TrimSpace(ctx.String())
+}
+
+const (
+	windContextOpen  = "<context>\nNotes for this conversation: your folders, what you know about the person and what you have learned. Background, not a request.\n\n"
+	windContextClose = "\n</context>\n\n"
+)
+
+// withWindContext posa el context al principi del primer missatge de
+// l'usuari. Els missatges són còpies (windChatTurns): l'historial desat no
+// canvia.
+func withWindContext(msgs []llm.Message, ctx string) []llm.Message {
+	if ctx == "" {
+		return msgs
+	}
+	for i := range msgs {
+		if msgs[i].Role == "user" {
+			msgs[i].Content = windContextOpen + ctx + windContextClose + msgs[i].Content
+			break
+		}
+	}
+	return msgs
+}
+
+// windTurnMessagesCtx és windTurnMessagesAt amb el context de la conversa.
+func windTurnMessagesCtx(system, ctx string, previous []llm.Message, msg string, now time.Time) []llm.Message {
+	return withWindContext(windTurnMessagesAt(system, previous, msg, now), ctx)
+}
+
 // windTurnMessages munta system + torns + missatge nou. Si l'últim torn desat
 // ja és de l'usuari (un missatge sense resposta), s'hi enganxa el nou.
 func windTurnMessages(system string, previous []llm.Message, msg string) []llm.Message {
@@ -216,5 +271,6 @@ func windContinueHistory(s *Server, wind companion.Wind, previous []llm.Message)
 	if n, m := len(turns), len(previous); n > 0 && m > 0 && turns[n-1].Role == "assistant" && previous[m-1].Role == "assistant" {
 		turns[n-1].Content = strings.TrimSpace(previous[m-1].Content)
 	}
-	return append([]llm.Message{{Role: "system", Content: windChatSystemPrompt(s, wind, last, previous)}}, turns...)
+	sys, ctx := splitWindContext(windChatSystemBlocks(s, wind, last, previous))
+	return withWindContext(append([]llm.Message{{Role: "system", Content: joinPromptBlocks(sys)}}, turns...), ctx)
 }
