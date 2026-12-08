@@ -601,7 +601,10 @@ internal fun VentsComposer(
     var focused by remember { mutableStateOf(false) }
     val ringColor = if (accent != Color.Unspecified) accent else Sea
     // Fotos adjuntes: miniatures a sobre i el camp només amb el que escrius (ImageRefs.kt).
-    LaunchedEffect(field.text) { ImageRefs.normalize(field).let { if (it !== field) onChange(it) } }
+    // Només cal mirar-ho quan el text comença amb una foto: a cada tecla, res.
+    LaunchedEffect(field.text) {
+        if (field.text.startsWith("![")) ImageRefs.normalize(field).let { if (it !== field) onChange(it) }
+    }
     Column(Modifier.fillMaxWidth().background(Pagina)) {
         if (workCount > 0 && onWork != null) WorkStrip(lang, workCount, onWork)
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })

@@ -42,6 +42,8 @@ internal object ImageRefs {
 
     /** Les referències del principi: (llargada amagada, [(id, inici, fi)]). */
     fun leading(text: String): Pair<Int, List<Triple<String, Int, Int>>> {
+        // El 99 % de les tecles no són una foto: ni substring ni regex.
+        if (text.length < 4 || text[0] != '!' || !text.startsWith("![")) return 0 to emptyList()
         var at = 0
         val out = mutableListOf<Triple<String, Int, Int>>()
         while (true) {

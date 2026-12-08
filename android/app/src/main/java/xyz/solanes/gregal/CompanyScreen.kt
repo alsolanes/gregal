@@ -1308,7 +1308,11 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val scope = rememberCoroutineScope()
     // El vent reacciona amb el cos: assenteix quan envies i, en acabar el torn, s'hi acosta o fa que no.
     fun react(event: WindEvent) { scope.launch { perch.react(windReaction(event)) } }
-    val sent = { follow.send(); react(WindEvent.SENT) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val sent = {
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        follow.send(); react(WindEvent.SENT)
+    }
     LaunchedEffect(wind.id, isBusy) {
         if (wasBusy && !isBusy) { done = true; windTurnEvent(msgs)?.let { react(it) } }
         if (isBusy) done = false
@@ -2623,7 +2627,13 @@ internal class ChatFollowState(private val list: LazyListState) {
      */
     internal var stick = false
     fun send() { armed = true }
-    suspend fun toEnd() { stick = true; dragged = true; list.scrollToLatest() }
+    // La píndola «Ves al final» glissa: un salt sec a mitja conversa desorienta.
+    // [animate] és per a qui ha de saber on és quan torna (les proves): amb el
+    // rellotge aturat, una animació no acaba mai.
+    suspend fun toEnd(animate: Boolean = true) {
+        stick = true; dragged = true
+        if (animate) list.animateToLatest() else list.scrollToLatest()
+    }
     private var room = 0
     private var atBottom = false
 
@@ -2663,7 +2673,7 @@ internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): 
         if (!follow.armed || lastSent == null) return@LaunchedEffect
         follow.armed = false; follow.dragged = false; follow.stick = false
         // Al final, on és el que acabes d'enviar, encara que haguessis pujat a llegir.
-        list.scrollToLatest()
+        if (list.canScrollForward) list.scrollToLatest()
         follow.pinned = lastSent
     }
     LaunchedEffect(list, follow) {
@@ -2708,6 +2718,12 @@ internal fun rememberChatList(id: String, ready: Boolean, firstNew: Int? = null)
 internal suspend fun LazyListState.scrollToLatest() {
     val last = layoutInfo.totalItemsCount - 1
     if (last >= 0) scrollToItem(last, Int.MAX_VALUE)
+}
+
+/** Com [scrollToLatest], però amb el moviment que fa un missatger en tornar-hi. */
+internal suspend fun LazyListState.animateToLatest() {
+    val last = layoutInfo.totalItemsCount - 1
+    if (last >= 0) animateScrollToItem(last, Int.MAX_VALUE)
 }
 
 /** Píndola que apareix quan has pujat a llegir: un toc i tornes a l'últim missatge. */

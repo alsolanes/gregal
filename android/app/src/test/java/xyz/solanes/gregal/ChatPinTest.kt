@@ -171,7 +171,7 @@ class ChatPinTest {
         send()
         set("a-reply", 1500)
         ui.runOnIdle { assertTrue(follow.behind) }
-        runBlocking { follow.toEnd() }
+        runBlocking { follow.toEnd(animate = false) }
         ui.waitForIdle()
         ui.runOnIdle { assertFalse("al final", list.canScrollForward) }
         ui.mainClock.autoAdvance = false
@@ -192,7 +192,7 @@ class ChatPinTest {
         host()
         send()
         set("a-reply", 1500)
-        runBlocking { follow.toEnd() }
+        runBlocking { follow.toEnd(animate = false) }
         ui.waitForIdle()
         ui.onNodeWithTag("list").performTouchInput {
             down(center)
