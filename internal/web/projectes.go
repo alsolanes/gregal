@@ -186,7 +186,7 @@ func carpetesRecentsBrief(ws, projectes string) string {
 			dirs = append(dirs, e.Path)
 		}
 	}
-	out := "\nFINDING FILES: if the user talks about files, a folder or a project that is not in the working folder, find it yourself first (glob or grep"
+	out := "\nFINDING FILES: a request to make something new (a report, a web, a game) needs no search for an older one: make it. If the user talks about existing files, a folder or a project that is not in the working folder, find it yourself first (glob or grep"
 	if len(dirs) > 0 {
 		out += " in these recent folders: " + strings.Join(dirs, "; ") + ", then"
 	}
