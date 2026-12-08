@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Marca de Gregal Vents: la mateixa ratxa de vent amb ulls de sempre, però en
+  el blau de mar de l'app sobre el paper clar: entre totes les icones fosques,
+  aquesta es troba d'un cop d'ull. Coordenades del mestre (vista 1024) dins la
+  zona segura de 66 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.058" android:scaleY="0.058"
+        android:translateX="24.4" android:translateY="24.6">
+        <path android:pathData="M810,100C950,360 900,640 640,795C470,900 240,915 70,880C300,870 490,795 565,705C460,765 340,800 225,810C490,665 535,575 225,510C510,425 770,340 810,100Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="810" android:startY="100"
+                    android:endX="70" android:endY="880">
+                    <item android:offset="0" android:color="#FF7FA8CE" />
+                    <item android:offset="0.55" android:color="#FF4A7BA6" />
+                    <item android:offset="1" android:color="#FF25557C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <group android:rotation="18" android:pivotX="675" android:pivotY="530">
+            <path android:fillColor="#FFF6E9D2" android:pathData="M646,530a29,53 0 1,0 58,0a29,53 0 1,0 -58,0Z" />
+        </group>
+        <group android:rotation="18" android:pivotX="792" android:pivotY="518">
+            <path android:fillColor="#FFF6E9D2" android:pathData="M765,518a27,51 0 1,0 54,0a27,51 0 1,0 -54,0Z" />
+        </group>
+    </group>
+</vector>

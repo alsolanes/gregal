@@ -66,10 +66,14 @@ android {
 
     defaultConfig {
         applicationId = if (project.hasProperty("gregal.plotsPreview")) "xyz.solanes.gregal.vents" else "xyz.solanes.gregal"
-        manifestPlaceholders["gregalAppLabel"] = if (project.hasProperty("gregal.plotsPreview")) "Gregal Vents" else "Gregal"
+        val preview = project.hasProperty("gregal.plotsPreview")
+        manifestPlaceholders["gregalAppLabel"] = if (preview) "Gregal Vents" else "Gregal"
+        // Dues apps alhora, dues icones: «Gregal» (mar de nit) i «Gregal Vents»
+        // (mar blau i una segona ratxa petita) es distingeixen a la pantalla.
+        manifestPlaceholders["gregalIcon"] = if (preview) "@mipmap/ic_gregal_vents" else "@mipmap/ic_gregal"
         minSdk = 26
         targetSdk = 34
-        versionCode = if (project.hasProperty("gregal.plotsPreview")) 272 else 69
+        versionCode = if (project.hasProperty("gregal.plotsPreview")) 273 else 69
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionName = if (project.hasProperty("gregal.plotsPreview")) "1.132.0-vents" else "1.81.0"
         manifestPlaceholders["gregalFcm"] = fcmOn.toString()

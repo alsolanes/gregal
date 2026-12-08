@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Marca monocroma de Gregal Vents per a icones temàtiques (API 33+): la
+  mateixa ratxa, amb els ulls foradats (evenOdd). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.058" android:scaleY="0.058"
+        android:translateX="24.4" android:translateY="24.6">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M810,100C950,360 900,640 640,795C470,900 240,915 70,880C300,870 490,795 565,705C460,765 340,800 225,810C490,665 535,575 225,510C510,425 770,340 810,100ZM646,530a29,53 0 1,0 58,0a29,53 0 1,0 -58,0ZM765,518a27,51 0 1,0 54,0a27,51 0 1,0 -54,0Z" />
+    </group>
+</vector>

@@ -30,8 +30,8 @@
 
     <application
         android:label="${gregalAppLabel}"
-        android:icon="@mipmap/ic_gregal"
-        android:roundIcon="@mipmap/ic_gregal"
+        android:icon="${gregalIcon}"
+        android:roundIcon="${gregalIcon}"
         android:theme="@style/Theme.Gregal"
         android:usesCleartextTraffic="true"
         android:allowBackup="false">

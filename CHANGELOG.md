@@ -4,6 +4,10 @@
 
 ### Android
 
+- **Gregal Vents té icona pròpia.** Per no confondre les dues apps a la
+  pantalla d'inici, la de Vents és la mateixa ratxa amb ulls, però en blau de
+  mar sobre paper clar (la de «Gregal» és daurada sobre mar de nit). El
+  llançador, a més, en treu la versió monocroma per a les icones temàtiques.
 - **Els menús, amb la mateixa llei.** Tots els desplegables passen per un sol
   patró (`GregalMenuItem`): la icona diu què és, el títol què fa, una segona
   línia ho explica quan cal i l'estat —una marca, un interruptor o el valor
