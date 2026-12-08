@@ -699,6 +699,7 @@ func marshalChatRequest(req chatRequest) ([]byte, error) {
 		RepetitionPenalty *float64 `json:"repetition_penalty,omitempty"`
 		RepeatPenalty     *float64 `json:"repeat_penalty,omitempty"`
 	}
+	traceCachePrefix(req.Model, messages, req.Tools)
 	return json.Marshal(requestWire{
 		Model: req.Model, Messages: messages, Temperature: req.Temperature,
 		MaxTokens: req.MaxTokens, MaxCompletionTokens: req.MaxCompletionTokens, Stream: req.Stream, Tools: req.Tools,

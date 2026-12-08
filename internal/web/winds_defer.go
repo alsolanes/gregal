@@ -139,6 +139,26 @@ func (l *windToolLoader) Load(argsJSON string) string {
 	return strings.Join(out, "\n\n") + "\n\nThe tool(s) are now available: call them directly with these parameters."
 }
 
+// windPreloadBuild són les eines diferides que gairebé tota feina de construir
+// acaba fent servir (veure-la, publicar-la, servir-la, mirar una captura).
+var windPreloadBuild = []string{"browser", "publish", "app", "read_image"}
+
+// Preload carrega des del primer pas les eines que el torn segur que farà
+// servir. Carregar-les a mig torn canvia la llista d'eines, i molts models
+// (Qwen, DeepSeek) la pinten al principi del prompt: cada load_tool feia
+// tornar a processar tot l'historial (en una web de 60 passos, un terç dels
+// tokens del prompt no es treien de la caché).
+func (l *windToolLoader) Preload(names ...string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, n := range names {
+		if t, ok := l.deferred[n]; ok && !l.loaded[n] {
+			l.loaded[n] = true
+			l.extra = append(l.extra, t)
+		}
+	}
+}
+
 // Needs diu si la crida és a una eina diferida que encara no s'ha carregat;
 // en aquest cas retorna la definició perquè el model repeteixi la crida bé.
 func (l *windToolLoader) Needs(name string) (string, bool) {
