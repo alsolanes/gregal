@@ -60,3 +60,18 @@ func TestLessonsSkillIsNotListedWhenTheLessonsAreInThePrompt(t *testing.T) {
 		t.Fatal("les lliçons han de ser al prompt")
 	}
 }
+
+func TestBrowserDownLessonsAreNotApplied(t *testing.T) {
+	for _, l := range []string{
+		"- Quan el tool `browser` no respon (\"no respon al port de depuració\"), fes servir curl i node --check.",
+		"- The browser tool is unavailable on this server: use curl instead.",
+		"- El navegador no funciona en aquest servidor.",
+	} {
+		if !blockedToolLesson(l) {
+			t.Errorf("hauria de caure: %s", l)
+		}
+	}
+	if blockedToolLesson("- Per veure una web al mòbil, fes browser screenshot mobile:true.") {
+		t.Error("una lliçó d'ús del navegador s'ha de quedar")
+	}
+}

@@ -186,6 +186,8 @@ func validaSkill(nom, desc, cos string) error {
 		return fmt.Errorf("description: one line, up to 300 characters, saying when to use the skill")
 	case cos == "" || len(cos) > 20000:
 		return fmt.Errorf("body: the steps, traps and checks, up to 20000 characters")
+	case toolDownWorkaround(nom + " " + desc):
+		return fmt.Errorf("not saved: a skill must not be a workaround for a tool that failed this time (the browser, search): those failures are temporary and the skill would keep you off the tool once it works again. Say in your answer what could not be checked instead")
 	}
 	for _, s := range skills.Integrades() {
 		if s.Nom == nom {
@@ -193,6 +195,27 @@ func validaSkill(nom, desc, cos string) error {
 		}
 	}
 	return nil
+}
+
+// toolDownWorkaround: el nom o la descripció diuen que és per quan el
+// navegador o la cerca no funcionen. Un vent que no podia obrir Chrome es va
+// desar «web-sense-navegador» (provar amb jsdom) i la va seguir quan el
+// navegador ja funcionava: cada web, vint passos de més.
+func toolDownWorkaround(text string) bool {
+	l := strings.ToLower(text)
+	tool := false
+	for _, t := range []string{"browser", "navegador", "web_search", "web_fetch", "web_images", "cerca", "search"} {
+		tool = tool || strings.Contains(l, t)
+	}
+	if !tool {
+		return false
+	}
+	for _, d := range []string{"no respon", "doesn't respond", "does not respond", "not responding", "no funciona", "doesn't work", "does not work", "unavailable", "not available", "no està disponible", "sense navegador", "sense-navegador", "without a browser", "without-browser", "no-browser", "bloquejad", "blocked"} {
+		if strings.Contains(l, d) {
+			return true
+		}
+	}
+	return false
 }
 
 // destiSkill és el fitxer on va la skill: la que l'agent ja havia desat

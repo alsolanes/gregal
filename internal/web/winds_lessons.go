@@ -274,15 +274,17 @@ func staleRemindLesson(line string) bool {
 	return false
 }
 
-// blockedToolLesson: una lliçó que diu que una eina de recerca o d'imatges
-// està bloquejada o desactivada. Aquestes eines sempre hi són (només lectura):
-// si un dia van fallar, era un error de xarxa o el pressupost de recerca del
-// torn. Un vent que es va apuntar «web_images està bloquejada» no tornava a
-// buscar mai cap foto i feia webs amb SVG en lloc d'imatges.
+// blockedToolLesson: una lliçó que diu que una eina de recerca, d'imatges o
+// el navegador està bloquejada, desactivada o no respon. Aquestes eines sempre
+// hi són: si un dia van fallar, era un error de xarxa, el pressupost de
+// recerca del torn o un Chrome que no arrencava. Un vent que es va apuntar
+// «web_images està bloquejada» no tornava a buscar mai cap foto i feia webs
+// amb SVG; un que es va apuntar «el navegador no respon» provava cada web amb
+// jsdom encara que el navegador ja funcionés.
 func blockedToolLesson(line string) bool {
 	l := strings.ToLower(line)
 	tool := false
-	for _, t := range []string{"web_images", "web_search", "web_fetch", "cercador d'imatges", "cerca d'imatges", "image search", "`image`"} {
+	for _, t := range []string{"web_images", "web_search", "web_fetch", "cercador d'imatges", "cerca d'imatges", "image search", "`image`", "browser", "navegador"} {
 		if strings.Contains(l, t) {
 			tool = true
 			break
@@ -291,7 +293,7 @@ func blockedToolLesson(line string) bool {
 	if !tool {
 		return false
 	}
-	for _, bad := range []string{"bloquejad", "blocked", "desactivad", "disabled", "no està disponible", "not available", "no funciona", "doesn't work", "does not work", "no es pot fer servir", "unavailable"} {
+	for _, bad := range []string{"bloquejad", "blocked", "desactivad", "disabled", "no està disponible", "not available", "no funciona", "doesn't work", "does not work", "no es pot fer servir", "unavailable", "no respon", "doesn't respond", "does not respond", "not responding", "sense navegador", "without a browser"} {
 		if strings.Contains(l, bad) {
 			return true
 		}
