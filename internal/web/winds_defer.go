@@ -64,7 +64,7 @@ func deferWindSpecs(all []llm.ToolSpec) (active []llm.ToolSpec, deferred map[str
 	}
 	sort.Strings(names)
 	var b strings.Builder
-	b.WriteString("Load the full definition of one or more extra tools before you use them. A tool in this list cannot be called until you have loaded it, and loading is quick: when the person's request needs one of them (documents, spreadsheets, PDFs, browser, notes, calendar, mail, apps, publishing, routines, delegation...), load it first and then call it. Available tools:\n")
+	b.WriteString("Load the full definition of extra tools before you use them. A tool in this list cannot be called until you have loaded it. Two ways: by name (`names`) when you see it in the list below, or by intent (`query`, e.g. \"spreadsheet\", \"github issue\", \"browser\") when you know what you want to do but not which tool does it. Loading is quick: then call the tool with the parameters you got back. Available tools:\n")
 	for _, n := range names {
 		fmt.Fprintf(&b, "- %s: %s\n", n, firstSentence(deferred[n].Description, 110))
 	}
@@ -79,8 +79,11 @@ func deferWindSpecs(all []llm.ToolSpec) (active []llm.ToolSpec, deferred map[str
 					"items":       map[string]any{"type": "string"},
 					"description": "Names of the tools to load, from the list in this tool's description",
 				},
+				"query": map[string]any{
+					"type":        "string",
+					"description": "What you want to do, in a few words (e.g. \"spreadsheet\", \"browser\", \"github issue\"). Returns the tools that match, with their parameters",
+				},
 			},
-			"required": []string{"names"},
 		},
 	})
 	return active, deferred
@@ -108,6 +111,7 @@ func (l *windToolLoader) Load(argsJSON string) string {
 	var in struct {
 		Names []string `json:"names"`
 		Name  string   `json:"name"`
+		Query string   `json:"query"`
 	}
 	_ = json.Unmarshal([]byte(argsJSON), &in)
 	if in.Name != "" {
@@ -115,6 +119,11 @@ func (l *windToolLoader) Load(argsJSON string) string {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	// Per intenció: el model sap què vol fer encara que no reconegui el nom de
+	// l'eina («spreadsheet», «github issue»). Es queda amb les millors.
+	if q := strings.TrimSpace(in.Query); q != "" && len(in.Names) == 0 {
+		in.Names = l.byQuery(q)
+	}
 	var out []string
 	for _, n := range in.Names {
 		n = strings.TrimSpace(n)
@@ -164,4 +173,58 @@ func (l *windToolLoader) With(base []llm.ToolSpec) []llm.ToolSpec {
 		return base
 	}
 	return append(append([]llm.ToolSpec(nil), base...), l.extra...)
+}
+
+// byQuery troba eines diferides pel que fan, no pel nom: el model demana
+// «spreadsheet» i en surt office_create; «github issue» i en surt gh_issue.
+// La puntuació és senzilla a posta (cada paraula de la consulta que surt al
+// nom o a la descripció suma; el nom pesa més), i les paraules curtes o buides
+// no compten.
+func (l *windToolLoader) byQuery(q string) []string {
+	words := strings.Fields(strings.ToLower(q))
+	type hit struct {
+		name  string
+		score int
+	}
+	var hits []hit
+	for name, t := range l.deferred {
+		desc := strings.ToLower(t.Description)
+		low := strings.ToLower(name)
+		score := 0
+		for _, w := range words {
+			if len([]rune(w)) < 3 || stopWords[w] {
+				continue
+			}
+			if strings.Contains(low, w) {
+				score += 3
+			}
+			if strings.Contains(desc, w) {
+				score++
+			}
+		}
+		if score > 0 {
+			hits = append(hits, hit{name, score})
+		}
+	}
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].score != hits[j].score {
+			return hits[i].score > hits[j].score
+		}
+		return hits[i].name < hits[j].name
+	})
+	const max = 4
+	var names []string
+	for _, h := range hits {
+		if len(names) == max {
+			break
+		}
+		names = append(names, h.name)
+	}
+	return names
+}
+
+var stopWords = map[string]bool{
+	"the": true, "and": true, "for": true, "with": true, "that": true, "this": true,
+	"una": true, "uns": true, "amb": true, "per": true, "que": true, "els": true, "les": true, "del": true,
+	"los": true, "las": true, "con": true, "por": true, "para": true,
 }

@@ -14,6 +14,13 @@
   de 80, la cara del vent deixa de respirar mentre llisques la llista i, quan
   el fons és pla, el vel de la capçalera es pinta amb el mateix color en
   comptes de dibuixar la llista en una capa fora de pantalla a cada fotograma.
+- **El vent pot buscar una eina pel que fa.** Les eines ja anaven per `load_tool`
+  (divuit completes i la resta per nom), però calia encertar-ne el nom. Ara
+  `load_tool` també accepta una consulta («full de càlcul», «github issue»,
+  «navegador») i torna les eines que hi encaixen amb els seus paràmetres: el
+  model no ha de saber si es diu `office_create` o `pdf_create` per demanar-ho.
+  El catàleg no s'envia mai sencer: el prompt porta les eines de cada dia i la
+  llista de la resta en una línia.
 - **Les eines es veuen com a opencode.** Cada crida és una fila plana —icona,
   verb en gris («Llegeix», «Cerca», «Prova»), destí en tinta i, a la dreta, com
   ha anat— en lloc d'una pastilla amb vora i fons dins d'un embolcall que

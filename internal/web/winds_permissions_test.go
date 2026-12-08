@@ -259,3 +259,23 @@ func TestWriteMarker(t *testing.T) { if err := os.WriteFile("marker.txt", []byte
 		t.Fatalf("read-only wind turn executed safe-classified shell that wrote marker (stat err %v); reply=%s", err, out.text)
 	}
 }
+
+// load_tool també ha de trobar eines pel que fan, no només pel nom: el model
+// sovint sap què vol fer («spreadsheet») però no com es diu l'eina.
+func TestLoadToolFindsByIntent(t *testing.T) {
+	_, deferred := deferWindSpecs(windSpecs())
+	l := newWindToolLoader(deferred)
+	out := l.Load(`{"query":"spreadsheet"}`)
+	if !strings.Contains(out, "office_") {
+		t.Fatalf("«spreadsheet» hauria de trobar les eines d'office:\n%s", out)
+	}
+	l2 := newWindToolLoader(deferred)
+	out2 := l2.Load(`{"query":"github issue"}`)
+	if !strings.Contains(out2, "gh_issue") {
+		t.Fatalf("«github issue» hauria de trobar gh_issue:\n%s", out2)
+	}
+	l3 := newWindToolLoader(deferred)
+	if out3 := l3.Load(`{"query":"zzzz"}`); strings.Contains(out3, "\"parameters\"") {
+		t.Fatalf("una consulta sense coincidències no ha de tornar definicions:\n%s", out3)
+	}
+}
