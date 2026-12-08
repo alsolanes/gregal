@@ -454,6 +454,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		switch kind {
 		case "activity":
 			emitWindActivity(emit, text)
+		case "trace":
+			// Només el demana aquest torn (withWindTrace): ja és JSON.
+			emit("trace", json.RawMessage(text))
 		case "token":
 			tl.token()
 			tornTexte.token(text)
@@ -471,7 +474,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		s.mu.Unlock()
 		messages := windContinueHistory(s, wind, previous)
 		if stream {
-			res, err = s.runReadOnlyLoopForRoleStream(ctx, "", windTurnSteps, p, role, emitTokens, messages)
+			res, err = s.runReadOnlyLoopForRoleStream(withWindTrace(ctx), "", windTurnSteps, p, role, emitTokens, messages)
 		} else {
 			res, err = s.runReadOnlyLoopForRole(ctx, "", windTurnSteps, p, role, messages)
 		}
@@ -489,6 +492,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			ctx = withWindEncarrec(ctx, enc)
 		}
 		ctx = withWindPrompt(agent.WithSkillsDirs(ctx, s.windSkillsDir(wind.ID)), prompt)
+		if stream {
+			ctx = withWindTrace(ctx)
+		}
 		var routed *routedRole
 		if p, role, routeWhy := s.windRouteRole(msg); routeWhy != "" {
 			log.Printf("vents router %s: %s", wind.ID, routeWhy)
