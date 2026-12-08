@@ -32,3 +32,18 @@ func TestBuildTaskPreloadKeepsToolListStable(t *testing.T) {
 		t.Fatalf("carregar una eina ja precarregada no ha de canviar la llista: %d → %d", len(first), len(got))
 	}
 }
+
+// patch s'usa tant com edit: és de les de sempre, no es carrega a mig torn.
+func TestPatchIsACoreWindTool(t *testing.T) {
+	active, def := deferWindSpecs([]llm.ToolSpec{{Name: "edit"}, {Name: "patch"}, {Name: "docx"}})
+	if _, deferred := def["patch"]; deferred {
+		t.Fatal("patch no ha de ser diferida")
+	}
+	found := false
+	for _, s := range active {
+		found = found || s.Name == "patch"
+	}
+	if !found {
+		t.Fatal("patch ha de ser a la llista des del primer pas")
+	}
+}

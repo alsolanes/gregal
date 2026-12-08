@@ -1,6 +1,12 @@
 package web
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"gregal/internal/companion"
+	"gregal/internal/skills"
+)
 
 func TestLessonsThatAddChecksAreDropped(t *testing.T) {
 	drop := []string{
@@ -29,5 +35,28 @@ func TestLessonsThatAddChecksAreDropped(t *testing.T) {
 	got := lessonLines("# Lliçons\n" + drop[0] + "\n" + keep[0] + "\n")
 	if len(got) != 1 || got[0] != keep[0] {
 		t.Fatalf("lessonLines = %v", got)
+	}
+}
+
+func TestLessonsSkillIsNotListedWhenTheLessonsAreInThePrompt(t *testing.T) {
+	s, _ := companionTestServer(t)
+	if _, err := s.winds.Save(companion.Wind{Name: "Marinada"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.saveWindSkill("marinada", skills.Skill{Nom: "guide", Titol: "Guide", Descripcio: "When researching", Cos: "Check sources."}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.addWindLessons("marinada", []string{"- Fes servir `npm ci` en lloc de `npm install` en aquest servidor."}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s.windSkillsSystem("marinada"), windLessonsSkill) {
+		t.Fatal("l'índex general (feines, equips) ha de seguir llistant les lliçons")
+	}
+	idx := s.windSkillsSystemNoLessons("marinada")
+	if strings.Contains(idx, windLessonsSkill) || !strings.Contains(idx, "guide") {
+		t.Fatalf("índex amb les lliçons al prompt = %q", idx)
+	}
+	if !strings.Contains(s.windLessonsBrief("marinada"), "npm ci") {
+		t.Fatal("les lliçons han de ser al prompt")
 	}
 }

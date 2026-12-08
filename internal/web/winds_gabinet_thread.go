@@ -97,7 +97,7 @@ func (g gabinetRot) workerSystem(wind companion.Wind, real bool, team string) st
 	s := g.s
 	system := companion.RotllanaSystem(wind, team, s.personalMemory(), s.windUserName()) + s.windRulesBrief() + windNowBrief() + s.windServerBrief() + s.windConnectionsBrief()
 	if real {
-		system += windTradeBrief(wind) + companion.WindBrainSystem(s.windBrain(wind.ID)) + s.windMemorySystem(wind.ID) + s.windSkillsSystem(wind.ID) + s.windLessonsBrief(wind.ID)
+		system += windTradeBrief(wind) + companion.WindBrainSystem(s.windBrain(wind.ID)) + s.windMemorySystem(wind.ID) + s.windSkillsSystemNoLessons(wind.ID) + s.windLessonsBrief(wind.ID)
 	}
 	return system
 }
