@@ -126,14 +126,15 @@ class CodeInboxTest {
         }
     }
 
-    @Test fun thePlusMenuStartsACodeConversation() {
+    // Programar ja no obre una conversa de Codi: un xat amb un vent i, a sobre, la carpeta.
+    @Test fun thePlusMenuCodesWithAWindInAFolder() {
         server().use { server ->
             val vm = chats(server)
             ui.onNodeWithContentDescription(tr("ca", "app.vents.create")).performClick()
             ui.onNodeWithText(codeNewLabel("ca")).performClick()
-            idleUntil { vm.screen.value == Screen.Chat }
-            assertTrue(server.requests.any { it.startsWith("POST /api/new") })
-            assertEquals(Screen.Chat, vm.screen.value)
+            idleUntil { vm.screen.value == Screen.Carpeta }
+            assertTrue(server.requests.none { it.startsWith("POST /api/new") })
+            assertEquals(Screen.Carpeta, vm.screen.value)
         }
     }
 }

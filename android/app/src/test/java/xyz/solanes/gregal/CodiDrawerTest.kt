@@ -11,6 +11,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,12 +58,10 @@ class CodiDrawerTest {
                 n.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
             }
 
-    private fun openCode() = ui.onNodeWithText(tr("ca", "app.nav.sectionCode")).performScrollTo().performClick()
 
     @Test fun theDrawerHasOneRowPerPlace() {
         drawer(vm())
-        // Amb Programar obert, totes les files: cap es repeteix.
-        openCode()
+        // Totes les files (Codi ja no és un grup plegat): cap es repeteix.
         val labels = rowLabels()
         assertEquals("cap fila repetida: $labels", labels.distinct(), labels)
         ui.onNodeWithText(tr("ca", "app.nav.ventet")).assertDoesNotExist()
@@ -79,23 +78,16 @@ class CodiDrawerTest {
         ui.runOnIdle { assertEquals(Screen.Notes, vm.screen.value) }
     }
 
-    // Programar va plegat: encarregar i el backlog hi són a dins.
-    @Test fun theCodeGroupHoldsDelegateAndBacklogFolded() {
-        drawer(vm())
-        for (key in listOf("app.drawer.delegate", "nav.backlog", "nav.new")) ui.onNodeWithText(tr("ca", key)).assertDoesNotExist()
-        openCode()
-        ui.onNodeWithText(tr("ca", "app.drawer.delegate")).assertExists()
-        ui.onNodeWithText(tr("ca", "nav.backlog")).performScrollTo().performClick()
-        ui.onNodeWithText(tr("ca", "nav.backlog")).assertIsSelected()
-    }
-
-    @Test fun codeConversationsOpensTheProjectTree() {
+    // Ja no hi ha mode Codi: una sola fila porta a programar amb un vent a una carpeta.
+    @Test fun codingIsOneRowThatOpensTheFolderOverAWindChat() {
         val vm = vm()
         drawer(vm)
-        openCode()
-        ui.onNodeWithText("Converses de codi").performScrollTo().performClick()
-        ui.runOnIdle { assertEquals(Screen.Sessions, vm.screen.value) }
-        ui.onNodeWithText("Converses de codi").assertIsSelected()
+        for (key in listOf("app.drawer.delegate", "nav.backlog", "app.nav.sectionCode", "app.nav.codeChat")) ui.onNodeWithText(tr("ca", key)).assertDoesNotExist()
+        ui.onNodeWithText("Converses de codi").assertDoesNotExist()
+        ui.onNodeWithText(codeNewLabel("ca")).performScrollTo().performClick()
+        ui.runOnIdle { assertEquals(Screen.Carpeta, vm.screen.value) }
+        assertTrue(vm.back())
+        assertEquals(Screen.Company, vm.screen.value)
     }
 
     // El peu: Configuració (el servidor hi és a dins) i tu (l'avatar porta al teu nom).

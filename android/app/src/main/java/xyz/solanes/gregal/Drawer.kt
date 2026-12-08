@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.Icons
@@ -32,11 +31,9 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Today
@@ -171,20 +168,12 @@ fun GregalDrawerContent(
                 if (winds.size > recent.size + 1) DrawerRow((if (en) "All winds · " else "Tots els vents · ") + winds.size, home && panel == "directory",
                     { close(); vm.openVentsPanel("directory") }, Icons.Rounded.Groups, muted = true)
                 Spacer(Modifier.height(12.dp))
-                // Codi: l'agent de programació a la carpeta de dalt. Plegat, s'obre sol si ets en una de les seves pantalles.
-                val codeScreens = setOf(Screen.Chat, Screen.Sessions, Screen.Work, Screen.Backlog)
-                var codeOpen by rememberSaveable { mutableStateOf(screen in codeScreens) }
-                LaunchedEffect(screen) { if (screen in codeScreens) codeOpen = true }
-                DrawerGroup(tr(lang, "app.nav.sectionCode"), Icons.Rounded.Code, codeOpen, { codeOpen = !codeOpen }) {
-                    DrawerRow(tr(lang, "nav.new"), false, { close(); vm.newSession() }, Icons.Rounded.Add)
-                    DrawerRow(tr(lang, "app.nav.codeChat"), screen == Screen.Chat, { nav(Screen.Chat) }, Icons.Rounded.ChatBubbleOutline)
-                    DrawerRow(if (en) "Code conversations" else "Converses de codi", screen == Screen.Sessions, { nav(Screen.Sessions); vm.loadSessions() }, Icons.Rounded.Forum)
-                    DrawerRow(tr(lang, "app.drawer.delegate"), screen == Screen.Work, { nav(Screen.Work) }, Icons.Rounded.Flag)
-                    DrawerRow(tr(lang, "nav.backlog"), screen == Screen.Backlog, { nav(Screen.Backlog); vm.loadBacklog() }, Icons.Rounded.Checklist)
-                    // GitHub és de l'administrador del servidor, i al dispositiu no hi ha la CLI gh: només en remot.
-                    val admin by vm.isAdmin.collectAsState()
-                    if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
-                }
+                // Codi ja no és un mode a part: programar és un xat amb un vent a una carpeta
+                // (les converses de Codi velles són a la llista de xats, amb la icona </>).
+                DrawerRow(codeNewLabel(lang), false, { close(); vm.codeInVents() }, Icons.Rounded.Code)
+                // GitHub és de l'administrador del servidor, i al dispositiu no hi ha la CLI gh: només en remot.
+                val admin by vm.isAdmin.collectAsState()
+                if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
                 val running = tasks.orEmpty().count { it.running }
                 DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
                 DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
@@ -210,23 +199,6 @@ internal fun drawerRecentSessions(sessions: List<SessionInfo>, project: String, 
     val top = mine.take(max)
     val open = mine.drop(max).firstOrNull { it.current }
     return if (open != null) top + open else top
-}
-
-/** Un grup plegable de la barra (Feina, Desat): una fila i, obert, les seves files. */
-@Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun DrawerGroup(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: Boolean, toggle: () -> Unit, badge: Int = 0, content: @Composable () -> Unit) {
-    // En obrir-lo tu, el calaix baixa fins a les opcions: Feina i Desat són
-    // a baix de tot i, si no, s'obrien fora de la pantalla i semblaven morts.
-    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    var openedByTap by remember { mutableStateOf(false) }
-    // La fletxa diu que es plega: sense, «Feina» i «Eines» semblaven pantalles.
-    DrawerRow(label, false, { openedByTap = !open; toggle() }, badge = badge, icon = { Icon(icon, null, modifier = Modifier.size(22.dp)) },
-        trailing = { Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Faint, modifier = Modifier.size(20.dp)) })
-    if (open) Column(Modifier.padding(start = 14.dp).bringIntoViewRequester(bring)) { content() }
-    LaunchedEffect(open, openedByTap) {
-        if (open && openedByTap) { kotlinx.coroutines.delay(60); bring.bringIntoView(); openedByTap = false }
-    }
 }
 
 @Composable

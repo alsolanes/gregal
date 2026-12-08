@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Android: Codi s'uneix als Vents.** Programar ja no és un mode a part: «Programar en una carpeta» (al «+» de la llista de xats, al calaix i al «+» d'una conversa de Codi vella) obre el xat amb Gregal i, a sobre, la tria de carpeta. El calaix perd el grup Codi; les converses de Codi velles continuen a la llista de xats, amb la icona </>.
+
 ## v1.132.0 - 2026-12-08 - Més pantalla al xat d'Android i correccions a mig torn
 
 - **Android: més pantalla per al xat.** A Codi ja no hi ha la pastilla fixa «Autonomia total» (ni la del revisor) sobre el camp: el permís el diu el cadenat del compositor i el «+» → Permisos. La barra de baix (Inici, Avui, Xats…) ara s'amaga de debò mentre escrius, a Codi i als Vents: el teclat es detectava d'una manera que sempre el donava per tancat. Als vents, la fila de la carpeta i la branca passa al «+» → Carpeta, i la franja de «Treballa sol» només surt mentre el vent treballa (parat, ho diuen el llamp al costat del nom i el «…» del xat). A Xats, les converses de codi porten el símbol de codi en un cercle neutre en lloc d'un vent sense cara. «Planifica primer» passa al «+» del compositor de Codi i només surt al costat del camp quan és encès.

@@ -651,13 +651,28 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * Codi i Vents: una conversa de Codi és una conversa més i Enrere hi porta.
      */
     internal fun openTab(dest: String) {
-        if (dest == NavDest.Code) { go(Screen.Chat); return }
+        if (dest == NavDest.Code) { codeInVents(); return }
         _backStack.value = emptyList()
         // Feina és una pantalla pròpia; la resta són parts de la portada.
         if (dest == NavDest.Work) { _screen.value = Screen.Feina; return }
         _ventsOpen.value = null
         _screen.value = Screen.Company
         _ventsPanel.value = if (dest == NavDest.Winds) "directory" else dest
+    }
+
+    /**
+     * Codi ja no és un mode a part: programar és parlar amb un vent (Gregal,
+     * si hi és) a la carpeta triada. Obre el seu xat i, a sobre, la carpeta;
+     * Enrere hi torna. Les converses de Codi velles es poden continuar obrint.
+     */
+    fun codeInVents() {
+        val ws = _winds.value
+        val wind = (ws.firstOrNull { it.id == "gregal" } ?: ws.firstOrNull())?.id
+        _backStack.value = emptyList()
+        _ventsPanel.value = null
+        _screen.value = Screen.Company
+        openVentsChat(wind?.let { "wind:$it" })
+        go(Screen.Carpeta)
     }
 
     fun go(s: Screen) {

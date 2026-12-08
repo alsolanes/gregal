@@ -386,8 +386,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                     DropdownMenuItem(text = { Text(tr(lang, "app.vents.newChat")) }, onClick = { menu = false; creation = "chat" })
                                     DropdownMenuItem(text = { Text(tr(lang, "app.company.rotllanaNew")) }, onClick = { menu = false; creation = "group" })
-                                    // Codi a la carpeta de treball (la que diu el calaix): una conversa més.
-                                    DropdownMenuItem(text = { Text(codeNewLabel(lang)) }, onClick = { menu = false; vm.newSession() })
+                                    // Programar: un xat amb Gregal a la carpeta que triïs (ja no hi ha mode Codi).
+                                    DropdownMenuItem(text = { Text(codeNewLabel(lang)) }, onClick = { menu = false; vm.codeInVents() })
                                     DropdownMenuItem(text = { Text(tr(lang, "app.shared.new")) }, onClick = { menu = false; sharedCreate = true })
                                     DropdownMenuItem(text = { Text(tr(lang, "app.company.windNew")) }, onClick = { menu = false; vm.showWindCreator(true) })
                                     DropdownMenuItem(text = { Text(tr(lang, "app.crew.title")) }, onClick = { menu = false; vm.openCrew() })
@@ -567,7 +567,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     val codeRows = if (inboxFilter == "all" || inboxFilter == "code") codeInbox(sessions, query) else emptyList()
                     if (rows.isEmpty() && codeRows.isEmpty()) item {
                         if (query.isBlank() && inboxFilter == "unread") EmptyInboxFilter(lang, "unread", ventsCopy(lang, "all")) { inboxFilter = "all" }
-                        else if (query.isBlank() && inboxFilter == "code") EmptyInboxFilter(lang, "code", codeNewLabel(lang)) { vm.newSession() }
+                        else if (query.isBlank() && inboxFilter == "code") EmptyInboxFilter(lang, "code", codeNewLabel(lang)) { vm.codeInVents() }
                         else if (query.isBlank() && inboxFilter == "groups") EmptyInboxFilter(lang, "groups", tr(lang, "app.shared.new")) { sharedCreate = true }
                         // Compte nou, sense cap vent: la benvinguda amb la colla del dia a dia.
                         else if (query.isBlank() && winds.isEmpty()) VentsWelcome(vm, lang)
