@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -127,18 +130,33 @@ func (e *LengthError) raonatSobretot() bool {
 // Un tall que se l'ha menjat el pensament es reintenta amb un graó menys
 // de raonament (menysRaonament): el do rep el context de cada intent.
 func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bool, onToken func(string), do cridaModel) (string, []ToolCall, error) {
+	return continuaTallatDe(ctx, "", msgs, maxTokens, eines, onToken, do)
+}
+
+// continuaTallatDe és continuaTallat amb la clau del proveïdor i el model
+// (clau): un pas d'agent (amb eines) sense límit al rol demana des del primer
+// intent el límit que aquest proveïdor accepta (limitPerDefecte), en comptes
+// del límit per defecte del servidor (4.096 tokens a DeepSeek, el que tingui
+// configurat un llama.cpp), que tallava cada fitxer llarg al primer intent.
+func continuaTallatDe(ctx context.Context, clau string, msgs []Message, maxTokens int, eines bool, onToken func(string), do cridaModel) (string, []ToolCall, error) {
 	do = reintentaBuida(do)
 	var acc strings.Builder
 	cur, budget, dctx := msgs, maxTokens, ctx
+	posat := false
+	if budget <= 0 && eines && clau != "" {
+		if d := limitPerDefecte(clau); d > 0 {
+			budget, posat = d, true
+		}
+	}
 	emet := func(s string) {
 		if s != "" && onToken != nil {
 			onToken(s)
 		}
 	}
 	trencades := 0
-	// posat: el pressupost de l'intent l'ha posat el reintent (el rol no en
-	// tenia), no el rol; si el proveïdor el rebutja, es torna a 0.
-	posat := false
+	// posat: el pressupost de l'intent l'hem posat nosaltres (el rol no en
+	// tenia), no el rol; si el proveïdor el rebutja, es baixa al que diu
+	// que accepta o es torna a 0, i es recorda per a la clau.
 	for n := 0; ; n++ {
 		// Una continuació que comença un bloc nou a dins del bloc que el tall
 		// ha deixat obert el tancaria a mitja paraula (vegeu juntaTros).
@@ -156,8 +174,10 @@ func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bo
 		text, calls, err := do(dctx, cur, budget, tok)
 		if err != nil && posat && budget > 0 && !hiHaTall(err) && ctx.Err() == nil {
 			// El proveïdor no accepta el pressupost que hi hem posat nosaltres
-			// (un model amb sortida més curta): es torna al seu límit.
-			posat, budget = false, 0
+			// (un model amb sortida més curta): es baixa al màxim que diu
+			// l'error o, si no en diu cap, es torna al seu límit.
+			posat, budget = false, limitDeLError(err, budget)
+			recordaLimit(clau, budget)
 			text, calls, err = do(dctx, cur, budget, tok)
 		}
 		durada := time.Since(inici)
@@ -206,6 +226,55 @@ func continuaTallat(ctx context.Context, msgs []Message, maxTokens int, eines bo
 // PresupostSenseLimit és el max_tokens del reintent d'un tall quan el rol no
 // en té cap.
 const PresupostSenseLimit = 16384
+
+// clauLimit és la clau de limitsAcceptats, o "" (no posar cap límit) per als
+// protocols natius, que ja tenen el seu per defecte (Anthropic, 8.192).
+func clauLimit(baseURL, model string) string {
+	switch ProviderTypeFor(baseURL) {
+	case ProviderAnthropic, ProviderOpenAIResponses, ProviderOllama:
+		return ""
+	}
+	return baseURL + "|" + model
+}
+
+// limitsAcceptats recorda, per proveïdor i model, el max_tokens que es posa
+// quan el rol no en té: PresupostSenseLimit si no s'ha rebutjat mai, el
+// màxim que ha dit l'error, o -1 (no posar-ne cap).
+var limitsAcceptats sync.Map
+
+func limitPerDefecte(clau string) int {
+	if v, ok := limitsAcceptats.Load(clau); ok {
+		return v.(int)
+	}
+	return PresupostSenseLimit
+}
+
+func recordaLimit(clau string, budget int) {
+	if clau == "" {
+		return
+	}
+	if budget <= 0 {
+		budget = -1
+	}
+	limitsAcceptats.Store(clau, budget)
+}
+
+// reMaxSortida treu el màxim de sortida que diu l'error d'un proveïdor:
+// DeepSeek «the valid range of max_tokens is [1, 8192]», OpenAI «supports at
+// most 4096 completion tokens», Anthropic «> 8192, which is the maximum».
+var reMaxSortida = regexp.MustCompile(`(?i)(?:range of max_tokens is \[\s*1\s*,\s*(\d+)\s*\]|at most (\d+) (?:completion|output) tokens|> ?(\d+), which is the maximum)`)
+
+// limitDeLError és el pressupost per tornar a provar després que el
+// proveïdor rebutgi el nostre: el que diu que accepta, o 0 (el seu límit).
+func limitDeLError(err error, provat int) int {
+	m := reMaxSortida.FindStringSubmatch(err.Error())
+	for _, g := range m[min(1, len(m)):] {
+		if n, e := strconv.Atoi(g); e == nil && n > 0 && n < provat {
+			return n
+		}
+	}
+	return 0
+}
 
 // hiHaTall diu si l'error és un tall per longitud.
 func hiHaTall(err error) bool {

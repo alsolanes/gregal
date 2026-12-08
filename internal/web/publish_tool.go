@@ -46,12 +46,16 @@ func (s *Server) runPublishTool(ctx context.Context, workspace, argsJSON string)
 		return "", err
 	}
 	link := absLink(linkBaseOf(ctx), "/share/"+m.ID+"/")
+	live := ""
+	if u := s.livePreviewPath(dir); u != "" {
+		live = "\nTo check a fix, open the live copy with the browser instead of publishing again: " + absLink(linkBaseOf(ctx), u) + " (it always shows the current files). Publish again only once, after the last change."
+	}
 	if publicBase() == "" && linkIsPrivate(link) {
 		// Sense adreça pública (GREGAL_PUBLIC_URL), l'enllaç és el de casa:
 		// el vent ho ha de dir, no prometre que s'obre a tot arreu.
-		return fmt.Sprintf("Published %q (%d files, %d KB).\nLink: %s\nIt only opens on the same network as the server (home Wi-Fi or the VPN): this server has no public address yet. Tell the user that plainly; to open it from anywhere the server needs a public URL (a Cloudflare tunnel, in Webs i apps).\nFolder: %s\nPublishing this folder again updates the same link.", m.Title, m.Files, (m.Bytes+1023)/1024, link, dir), nil
+		return fmt.Sprintf("Published %q (%d files, %d KB).\nLink: %s\nIt only opens on the same network as the server (home Wi-Fi or the VPN): this server has no public address yet. Tell the user that plainly; to open it from anywhere the server needs a public URL (a Cloudflare tunnel, in Webs i apps).\nFolder: %s\nPublishing this folder again updates the same link.%s", m.Title, m.Files, (m.Bytes+1023)/1024, link, dir, live), nil
 	}
-	return fmt.Sprintf("Published %q (%d files, %d KB).\nPublic link (opens on any device, also the phone): %s\nFolder: %s\nPublishing this folder again updates the same link.", m.Title, m.Files, (m.Bytes+1023)/1024, link, dir), nil
+	return fmt.Sprintf("Published %q (%d files, %d KB).\nPublic link (opens on any device, also the phone): %s\nFolder: %s\nPublishing this folder again updates the same link.%s", m.Title, m.Files, (m.Bytes+1023)/1024, link, dir, live), nil
 }
 
 // publishDir publica (o republica) una carpeta com a web.
@@ -169,4 +173,27 @@ func linkIsPrivate(link string) bool {
 	}
 	h := strings.ToLower(host)
 	return !strings.Contains(h, ".") || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".lan") || strings.HasSuffix(h, ".home") || strings.HasSuffix(h, ".internal")
+}
+
+// livePreviewPath és el camí de la previsualització en directe (preview.go)
+// d'una carpeta publicada, si és dins d'una de les carpetes previsualitzades.
+// Publicar fa una còpia: el vent comprovava cada arreglament publicant de nou
+// (quatre publish en una web); la còpia en directe no ho necessita.
+func (s *Server) livePreviewPath(dir string) string {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	for _, root := range s.previewRoots() {
+		rootAbs, err := filepath.Abs(root.Dir)
+		if err != nil {
+			continue
+		}
+		rel, err := filepath.Rel(rootAbs, abs)
+		if err != nil || rel == "." || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+			continue
+		}
+		return s.previewBase() + root.Slug + "/" + filepath.ToSlash(rel) + "/"
+	}
+	return ""
 }

@@ -352,9 +352,28 @@ func TestTallCridaTallada2CopsNoEsReintentaMes(t *testing.T) {
 	}
 }
 
-// Sense límit al rol, el tall l'ha posat el servidor: el reintent demana un
-// límit explícit i la crida sencera, sense partir-la.
-func TestTallSenseLimitAlRolReintentaAmbLimitExplicit(t *testing.T) {
+// Un pas d'agent sense límit al rol demana un límit explícit des del primer
+// intent (el per defecte del servidor tallava cada fitxer llarg).
+func TestPasAmbEinesSenseLimitDemanaLimitExplicit(t *testing.T) {
+	limitsAcceptats = sync.Map{}
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		sse(w, deltaCall("good", "write", `{"path":"index.html","content":"<html></html>"}`), fi("tool_calls"))
+	})
+	if _, _, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes una web"}}, 0, 0, specsProva, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if srv.req(0).MaxTokens != PresupostSenseLimit {
+		t.Fatalf("max_tokens = %d", srv.req(0).MaxTokens)
+	}
+	// Sense eines (un resum, un títol) no es toca: el servidor decideix.
+	if _, err := New().Chat(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "hola"}}, 0, 0); err == nil && srv.req(1).MaxTokens != 0 {
+		t.Fatalf("sense eines max_tokens = %d", srv.req(1).MaxTokens)
+	}
+}
+
+// Sense clau (cap límit posat), un tall d'una crida es reintenta amb un límit
+// explícit i la consigna de fer la crida sencera.
+func TestTallSenseLimitReintentaAmbLimitExplicit(t *testing.T) {
 	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
 		if n == 1 {
 			sse(w, deltaCall("bad", "write", `{"path":"index.html","content":"<html>`), fi("length"))
@@ -362,7 +381,10 @@ func TestTallSenseLimitAlRolReintentaAmbLimitExplicit(t *testing.T) {
 		}
 		sse(w, deltaCall("good", "write", `{"path":"index.html","content":"<html></html>"}`), fi("tool_calls"))
 	})
-	_, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes una web"}}, 0, 0, specsProva, nil, nil)
+	c := New()
+	_, calls, err := continuaTallat(context.Background(), []Message{{Role: "user", Content: "fes una web"}}, 0, true, nil, func(ctx context.Context, msgs []Message, budget int, onToken func(string)) (string, []ToolCall, error) {
+		return c.chatStreamWithToolsOnce(ctx, srv.URL, "", "m", msgs, 0, budget, specsProva, onToken, nil)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,28 +400,25 @@ func TestTallSenseLimitAlRolReintentaAmbLimitExplicit(t *testing.T) {
 	}
 }
 
-// Si el proveïdor rebutja el límit que hi ha posat el reintent (un model amb
-// sortida més curta), es torna a provar sense límit.
-func TestTallLimitPosatRebutjatEsTornaSenseLimit(t *testing.T) {
+// Si el proveïdor rebutja el límit posat i diu el seu màxim (DeepSeek), es
+// torna a provar amb aquest màxim i es recorda per a les crides següents.
+func TestLimitPosatRebutjatBaixaAlMaximIRecorda(t *testing.T) {
+	limitsAcceptats = sync.Map{}
 	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
-		switch n {
-		case 1:
-			sse(w, deltaCall("bad", "write", `{"path":"a.txt","content":"ab`), fi("length"))
-		case 2:
+		if n == 1 {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"error":{"message":"Invalid max_tokens value, the valid range of max_tokens is [1, 8192]"}}`))
-		default:
-			sse(w, deltaCall("good", "write", `{"path":"a.txt","content":"abc"}`), fi("tool_calls"))
+			return
 		}
+		sse(w, deltaCall("good", "write", `{"path":"a.txt","content":"abc"}`), fi("tool_calls"))
 	})
-	_, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes-ho"}}, 0, 0, specsProva, nil, nil)
-	if err != nil {
-		t.Fatal(err)
+	for i := 0; i < 2; i++ {
+		_, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes-ho"}}, 0, 0, specsProva, nil, nil)
+		if err != nil || len(calls) != 1 {
+			t.Fatalf("crida %d: %v %+v", i, err, calls)
+		}
 	}
-	if len(calls) != 1 || calls[0].ID != "good" {
-		t.Fatalf("calls=%+v", calls)
-	}
-	if n := srv.n(); n < 3 || srv.req(n-1).MaxTokens != 0 {
-		t.Fatalf("peticions=%d, l'última amb max_tokens=%d", n, srv.req(n-1).MaxTokens)
+	if srv.n() != 3 || srv.req(0).MaxTokens != PresupostSenseLimit || srv.req(1).MaxTokens != 8192 || srv.req(2).MaxTokens != 8192 {
+		t.Fatalf("peticions=%d: %d, %d, %d", srv.n(), srv.req(0).MaxTokens, srv.req(1).MaxTokens, srv.req(2).MaxTokens)
 	}
 }

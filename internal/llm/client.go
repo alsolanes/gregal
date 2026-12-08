@@ -810,7 +810,7 @@ func (c *Client) chatInner(ctx context.Context, baseURL, apiKey, model string, m
 // ChatWithTools crida amb specs d'eines i retorna contingut + tool_calls.
 // Amb el mateix reintent per length que Chat.
 func (c *Client) ChatWithTools(ctx context.Context, baseURL, apiKey, model string, msgs []Message, temp float64, maxTokens int, specs []ToolSpec) (string, []ToolCall, error) {
-	return continuaTallat(ctx, msgs, maxTokens, len(specs) > 0, nil, func(ctx context.Context, msgs []Message, maxTokens int, _ func(string)) (string, []ToolCall, error) {
+	return continuaTallatDe(ctx, clauLimit(baseURL, model), msgs, maxTokens, len(specs) > 0, nil, func(ctx context.Context, msgs []Message, maxTokens int, _ func(string)) (string, []ToolCall, error) {
 		return c.chatWithToolsOnce(ctx, baseURL, apiKey, model, msgs, temp, maxTokens, specs)
 	})
 }
@@ -1093,7 +1093,7 @@ func toolsWire(specs []ToolSpec) []any {
 // anava sense `tools` per poder fer streaming, i DeepSeek escrivia la crida
 // en DSML com a text.
 func (c *Client) ChatStreamWithTools(ctx context.Context, baseURL, apiKey, model string, msgs []Message, temp float64, maxTokens int, specs []ToolSpec, onToken, onReason func(string)) (string, []ToolCall, error) {
-	return continuaTallat(ctx, msgs, maxTokens, len(specs) > 0, onToken, func(ctx context.Context, msgs []Message, maxTokens int, onToken func(string)) (string, []ToolCall, error) {
+	return continuaTallatDe(ctx, clauLimit(baseURL, model), msgs, maxTokens, len(specs) > 0, onToken, func(ctx context.Context, msgs []Message, maxTokens int, onToken func(string)) (string, []ToolCall, error) {
 		return c.chatStreamWithToolsOnce(ctx, baseURL, apiKey, model, msgs, temp, maxTokens, specs, onToken, onReason)
 	})
 }
