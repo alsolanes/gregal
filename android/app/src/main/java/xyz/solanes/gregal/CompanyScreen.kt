@@ -329,11 +329,10 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         val gregalWind = winds.firstOrNull { it.id == "gregal" }
         // La barra de baix (BottomNav.kt): Inici, Avui, Xats, l'equip i Codi. Fora
         // mentre cerques o escrius, que el teclat ja ocupa aquest lloc.
-        @OptIn(ExperimentalLayoutApi::class)
-        val typing = WindowInsets.isImeVisible
+        val typing = rememberKeyboardOpen()
         Scaffold(containerColor = Pagina,
             bottomBar = {
-                if (!searching && !typing) GregalBottomBar(
+                if (bottomBarShown(typing, searching)) GregalBottomBar(
                     lang, if (manage) NavDest.Winds else tab,
                     onSelect = { dest ->
                         when (dest) {
@@ -1132,6 +1131,8 @@ internal fun ConversationRow(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     lang: String = "ca",
+    /** Un altre avatar en lloc de la cara del vent (les converses de codi, CodeChatAvatar). */
+    avatar: (@Composable () -> Unit)? = null,
 ) {
     val unread = mood == WindMood.NEWS
     val state = if (unread) null else windStateLabel(lang, mood ?: WindMood.IDLE, busy)
@@ -1150,7 +1151,9 @@ internal fun ConversationRow(
     ) {
         // Un vent sol porta l'eina del seu ofici també a la llista: és com es
         // distingeixen els especialistes d'un cop d'ull, no només pel color.
-        WindHalo(accent, style, size = 44, stacked = stacked, online = false,
+        // Amb la mateixa amplada que la cara amb halo: els títols queden alineats.
+        if (avatar != null) Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) { avatar() }
+        else WindHalo(accent, style, size = 44, stacked = stacked, online = false,
             mood = mood ?: if (busy) WindMood.THINKING else WindMood.IDLE, showKit = faces.size <= 1)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1485,8 +1488,11 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             VoiceConversationEffects(voiceConv, lang, isBusy, replyKey, lastReply?.text.orEmpty())
             VoiceConversationStrip(voiceConv, lang, accent)
         }
-        // Treballant sol: l'avís i «Atura» sempre a la vista, damunt del camp.
-        if (auto) AutonomyStrip(lang, accent, working = isBusy || resuming.contains(wind.id),
+        // Treballant sol: mentre treballa, l'avís i «Atura» a la vista, damunt
+        // del camp. Parat, la franja no hi és (ocupava una fila a cada xat): el
+        // llamp al costat del nom diu que treballa sol i «…» → «Treballa sol» ho treu.
+        val autoWorking = isBusy || resuming.contains(wind.id)
+        if (autonomyStripShown(auto, autoWorking)) AutonomyStrip(lang, accent, working = autoWorking,
             onStop = { vm.cancelWindTurn(wind.id) }, onOff = { vm.setWindAutonomous(wind.id, false) })
         VentsComposer(lang, field, { field = it }, tr(lang, "app.company.windChatHint", wind.name), canSend,
             busy = busy.contains(wind.id), accent = accent, st = st,

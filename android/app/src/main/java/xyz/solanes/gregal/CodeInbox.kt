@@ -1,7 +1,20 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 
 /**
  * Les converses de Codi a la llista de Xats, al costat de les dels vents:
@@ -38,11 +51,26 @@ internal fun LazyListScope.codeChatRows(rows: List<CodeInboxRow>, lang: String, 
     item(key = "code-hdr") { InboxHeader(tr(lang, "app.nav.sectionCode"), count = rows.size, lang = lang) }
     items(rows.take(max), key = { "code:" + it.name }) { r ->
         val where = if (r.folder.isNotBlank()) (if (en) "in " else "a ") + r.folder else ""
-        ConversationRow(r.title, where, Sea, WindStyle(), timestamp = r.timestamp, onClick = { onOpen(r.name) }, lang = lang)
+        // Una conversa de codi no és cap vent: el símbol de codi en un cercle
+        // neutre, no un vent genèric sense cara que semblava trencat.
+        ConversationRow(r.title, where, Sea, WindStyle(), timestamp = r.timestamp, onClick = { onOpen(r.name) }, lang = lang,
+            avatar = { CodeChatAvatar() })
     }
     if (rows.size > max) item(key = "code-all") {
         ConversationRow(if (en) "All code conversations" else "Totes les converses de codi",
-            (rows.size - max).toString() + (if (en) " more" else " més"), Muted, WindStyle(), onClick = onAll, lang = lang)
+            (rows.size - max).toString() + (if (en) " more" else " més"), Muted, WindStyle(), onClick = onAll, lang = lang,
+            avatar = { CodeChatAvatar() })
+    }
+}
+
+/** L'avatar d'una conversa de codi a la llista de Xats: `</>` en un cercle neutre, de la mida d'una cara (44 dp). */
+@Composable
+internal fun CodeChatAvatar(size: Int = 44) {
+    Box(
+        Modifier.size(size.dp).clip(CircleShape).background(SuperficieAlta).testTag("code-chat-avatar"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Rounded.Code, null, tint = Tinta, modifier = Modifier.size((size / 2).dp))
     }
 }
 

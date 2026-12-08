@@ -57,9 +57,16 @@ internal fun AutonomyConfirmDialog(lang: String, windName: String, onConfirm: ()
 }
 
 /**
- * La franja fixa sobre el compositor mentre el vent treballa sol: diu que
- * treballa sense preguntar i porta sempre a la vista «Atura» (amb un torn en
- * marxa) o «Desactiva» (sense).
+ * Si la franja de «Treballa sol» va sobre el compositor (pur: testejable):
+ * només amb un torn en marxa, quan «Atura» cal a la vista. Parat, el llamp de
+ * la capçalera ja diu que treballa sol i el «…» del xat ho desactiva.
+ */
+internal fun autonomyStripShown(autonomous: Boolean, working: Boolean): Boolean = autonomous && working
+
+/**
+ * La franja sobre el compositor mentre el vent treballa sol: diu que
+ * treballa sense preguntar i porta a la vista «Atura» (amb un torn en
+ * marxa) o «Desactiva» (sense; al xat només surt treballant, autonomyStripShown).
  */
 @Composable
 internal fun AutonomyStrip(lang: String, accent: Color, working: Boolean, onStop: () -> Unit, onOff: () -> Unit) {

@@ -61,7 +61,11 @@ class VentsChatChromeTest {
                 }
             }
         }
-        ui.onNodeWithText("gregal-live · main").assertIsDisplayed().performClick()
+        // La carpeta ja no fa una fila fixa sobre el camp: és al «+» → Carpeta, amb el projecte i la branca.
+        ui.onNodeWithText("gregal-live · main").assertDoesNotExist()
+        ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
+        ui.onNodeWithText("gregal-live · main").assertIsDisplayed()
+        ui.onNodeWithText(tr("ca", "app.carpeta.title")).performClick()
         ui.runOnIdle { assertTrue(openedWs) }
         ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
         ui.onNodeWithText(tr("ca", "app.composer.attachDoc")).assertIsDisplayed().performClick()

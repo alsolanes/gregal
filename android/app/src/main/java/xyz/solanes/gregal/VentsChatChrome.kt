@@ -515,8 +515,8 @@ internal fun WorkStrip(lang: String, count: Int, onClick: () -> Unit) {
 /**
  * Shared text composer (estil Grok), amb dictat pel micròfon; @mention routing stays
  * in the owning conversation. Quan es passen les accions d'eines ([onAttachDoc],
- * [onPerm], [onWorkspace]), apareix el botó «+» amb funcionalitats i una
- * píndola compacta del projecte. Sense mode: els vents treballen sempre en
+ * [onPerm], [onWorkspace]), apareix el botó «+» amb funcionalitats (el
+ * projecte i la branca, a «Carpeta»). Sense mode: els vents treballen sempre en
  * Actua i el que demanen permís ho decideix el nivell d'accés.
  */
 @Composable
@@ -554,31 +554,8 @@ internal fun VentsComposer(
     Column(Modifier.fillMaxWidth().background(Pagina)) {
         if (workCount > 0 && onWork != null) WorkStrip(lang, workCount, onWork)
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
-        if (st != null && onWorkspace != null && st.project.isNotBlank()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Surface(
-                    onClick = onWorkspace,
-                    shape = RoundedCornerShape(999.dp),
-                    color = SuperficieAlta.copy(alpha = 0.45f),
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(Icons.Rounded.FolderOpen, null, tint = Muted, modifier = Modifier.size(13.dp))
-                        Text(
-                            st.project + if (st.branch.isNotBlank()) " · " + st.branch else "",
-                            color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
+        // La carpeta i la branca ja no fan una fila fixa sobre el camp (ocupava
+        // pantalla a cada xat amb projecte): són al «+» → Carpeta, amb el nom a sota.
         // Una sola pastilla, com l'inici: «+», el camp i un botó rodó que és
         // el micròfon (camp buit), enviar (amb text) o aturar (vent treballant).
         val dictate = rememberDictation(lang) { said ->

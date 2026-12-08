@@ -661,11 +661,19 @@ fun ComposerPlusMenu(
         androidx.compose.material3.HorizontalDivider(color = Line)
         Text(tr(lang, "app.mode.more"), Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.Bold)
+        // «Planifica primer» viu aquí: al compositor només surt quan és encès.
+        if (uiModeOf(st.mode) != "chat") item(tr(lang, "app.mode.planFirst"), tr(lang, "app.mode.planFirstHelp"),
+            checked = uiModeOf(st.mode) == "plan", icon = Icons.Rounded.Checklist) { onMode(planFirstTarget(st.mode)) }
         item(tr(lang, "app.mode.goal"), tr(lang, "app.mode.goalHelp"), checked = st.mode == "goal") { onMode("goal") }
         item(tr(lang, "app.mode.debug"), tr(lang, "app.mode.debugHelp"), checked = st.mode == "debug") { onMode("debug") }
         if (st.mode in setOf("goal", "debug")) item(tr(lang, "app.mode.exit")) { onMode("act") }
         androidx.compose.material3.HorizontalDivider(color = Line)
-        item(tr(lang, "app.perm.title") + " · " + tr(lang, "app.perm." + permSelected(st.mode, st.access)), onClick = onPerm)
+        // El permís en curs i el revisor viuen aquí (i al cadenat), no en una
+        // pastilla fixa sobre el camp.
+        val readOnly = uiModeOf(st.mode) == "chat"
+        item(tr(lang, "app.perm.title") + " · " + tr(lang, "app.perm." + permSelected(st.mode, st.access)),
+            if (st.autoReview && !readOnly) tr(lang, "prefs.reviewer") else "",
+            icon = if (st.access == "full" && !readOnly) Icons.Rounded.LockOpen else Icons.Rounded.Lock, onClick = onPerm)
     }
 }
 
