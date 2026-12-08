@@ -26,7 +26,7 @@ const loadToolName = "load_tool"
 // edició de cada feina canviava la llista d'eines i trencava la caché.
 var windCoreTools = map[string]bool{
 	"web_search": true, "web_fetch": true, "web_images": true, "read": true, "write": true,
-	"edit": true, "patch": true, "glob": true, "grep": true, "bash": true, "bash_output": true,
+	"edit": true, "patch": true, "glob": true, "grep": true, "bash": true, "bash_output": true, "bash_kill": true,
 	"question": true, "secret": true, "todowrite": true, "todoread": true,
 	"remind": true, "send_file": true, "skill": true, "wind": true, loadToolName: true,
 }

@@ -219,6 +219,14 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			}
 		}
 	}
+	// bash pot deixar en segon pla una ordre que no acaba (agent/bash_fg.go)
+	// només si el model la pot llegir i aturar després.
+	bashDetach := false
+	for _, sp := range specs {
+		if sp.Name == "bash_output" {
+			bashDetach = true
+		}
+	}
 	specsNow := func() []llm.ToolSpec {
 		if toolLoader == nil {
 			return specs
@@ -362,6 +370,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		RunTool: tracer.wrapRunTool(shots.wrap(func(ctx context.Context, name, argsJSON string) (string, []string, error) {
 			// Only known native tool NAMES are public. Never expose arguments,
 			// results or arbitrary model-supplied/MCP names as a summary.
+			if name == "bash" && bashDetach {
+				ctx = agent.WithBashDetach(ctx)
+			}
 			if name == loadToolName && toolLoader != nil {
 				return toolLoader.Load(argsJSON), nil, nil
 			}

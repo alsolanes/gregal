@@ -294,6 +294,10 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
+		if bashDetachOn(ctx) {
+			out, err := bashForeground(ctx, session, dir, a.Command, BashTimeout(a.Timeout))
+			return out, nil, err
+		}
 		out, err := tools.BashCtx(ctx, dir, a.Command, BashTimeout(a.Timeout))
 		return out, nil, err
 	case "bash_background":

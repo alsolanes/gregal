@@ -38,7 +38,7 @@ func Specs() []llm.ToolSpec {
 				"offset": map[string]any{"type": "integer"},
 				"limit":  map[string]any{"type": "integer"},
 			}, "required": []string{"path"}}},
-		{Name: "bash", Description: "Run a shell command and return its output. It waits up to timeout seconds (default 120, at most 600): for a build or a test run that can take minutes (a first cargo build, gradle, a big npm install) pass a larger timeout, e.g. 600, instead of letting it be cut off and starting again. Do NOT use it for anything that does not end by itself (a server, a watcher): use bash_background for that.",
+		{Name: "bash", Description: "Run a shell command and return its output. It waits up to timeout seconds (default 120, at most 600): for a build or a test run that can take minutes (a first cargo build, gradle, a big npm install) pass a larger timeout, e.g. 600, instead of letting it be cut off and starting again. Do NOT use it for anything that does not end by itself (a server, a watcher): use bash_background for that. When bash_output is available, a command still running when the wait ends (or silent for 30 seconds, or a server that says it is listening) is not killed: it moves to the background with an id for bash_output and bash_kill.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"command": str,
 				"timeout": map[string]any{"type": "integer", "description": "seconds to wait (default 120, max 600)"},
