@@ -351,3 +351,55 @@ func TestTallCridaTallada2CopsNoEsReintentaMes(t *testing.T) {
 		t.Fatalf("peticions=%d, volia 2 (original + un reintent)", srv.n())
 	}
 }
+
+// Sense límit al rol, el tall l'ha posat el servidor: el reintent demana un
+// límit explícit i la crida sencera, sense partir-la.
+func TestTallSenseLimitAlRolReintentaAmbLimitExplicit(t *testing.T) {
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		if n == 1 {
+			sse(w, deltaCall("bad", "write", `{"path":"index.html","content":"<html>`), fi("length"))
+			return
+		}
+		sse(w, deltaCall("good", "write", `{"path":"index.html","content":"<html></html>"}`), fi("tool_calls"))
+	})
+	_, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes una web"}}, 0, 0, specsProva, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 || calls[0].ID != "good" {
+		t.Fatalf("calls=%+v", calls)
+	}
+	if srv.n() != 2 || srv.req(0).MaxTokens != 0 || srv.req(1).MaxTokens != PresupostSenseLimit {
+		t.Fatalf("peticions=%d, pressupostos %d→%d", srv.n(), srv.req(0).MaxTokens, srv.req(1).MaxTokens)
+	}
+	seg := srv.req(1).Messages
+	if last := seg[len(seg)-1]; !strings.Contains(last.Content, "complete") || strings.Contains(last.Content, "smaller") {
+		t.Fatalf("la consigna ha de demanar la crida sencera: %q", last.Content)
+	}
+}
+
+// Si el proveïdor rebutja el límit que hi ha posat el reintent (un model amb
+// sortida més curta), es torna a provar sense límit.
+func TestTallLimitPosatRebutjatEsTornaSenseLimit(t *testing.T) {
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		switch n {
+		case 1:
+			sse(w, deltaCall("bad", "write", `{"path":"a.txt","content":"ab`), fi("length"))
+		case 2:
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"Invalid max_tokens value, the valid range of max_tokens is [1, 8192]"}}`))
+		default:
+			sse(w, deltaCall("good", "write", `{"path":"a.txt","content":"abc"}`), fi("tool_calls"))
+		}
+	})
+	_, calls, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes-ho"}}, 0, 0, specsProva, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 || calls[0].ID != "good" {
+		t.Fatalf("calls=%+v", calls)
+	}
+	if n := srv.n(); n < 3 || srv.req(n-1).MaxTokens != 0 {
+		t.Fatalf("peticions=%d, l'última amb max_tokens=%d", n, srv.req(n-1).MaxTokens)
+	}
+}
