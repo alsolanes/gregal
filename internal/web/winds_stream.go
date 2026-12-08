@@ -1,6 +1,7 @@
 package web
 
 import (
+	"regexp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -123,6 +124,33 @@ func streamPhase(names string) string {
 	}
 }
 
+// codeBriefFor torna les regles de construir si la conversa (el que s'ha
+// dit i el que diu ara) parla de codi, fitxers, projecte o proves; si no,
+// res. És estable dins d'un fil: quan hi entra, s'hi queda.
+func codeBriefFor(previous []llm.Message, msg string) string {
+	if codeAlHist(previous, msg) {
+		return windCodeBrief
+	}
+	return ""
+}
+
+var codeRe = regexp.MustCompile(`(?i)\.(go|kt|kts|java|py|js|ts|tsx|jsx|rs|c|cc|cpp|h|hpp|cs|rb|php|swift|sh|sql|html|css|scss|json|ya?ml|toml|xml|md|txt)\b|` +
+	`\b(codi|code|funci[oó]n|function|test|tests|compil\w*|build|error|bug|projecte|project|fitxer\w*|file\w*|carpeta|folder|repo\w*|git|commit|terminal|script|api|servidor|server|web|app|programa|refactor\w*|arregla\w*|trencat|deploy|npm|go test|pytest|gradle|cargo)\b`)
+
+// codeAlHist diu si algun missatge de la persona (l'actual o els d'abans)
+// demana feina de construir o tocar codi.
+func codeAlHist(previous []llm.Message, msg string) bool {
+	if codeRe.MatchString(msg) {
+		return true
+	}
+	for _, m := range previous {
+		if m.Role == "user" && codeRe.MatchString(m.Content) {
+			return true
+		}
+	}
+	return false
+}
+
 // windCodeBrief orienta els vents quan se'ls demana feina de construir: una
 // web, un joc, un programa. Són especialistes que acaben la feina sense que
 // la persona els ho hagi de demanar pas a pas: «fes una web X» vol dir fer-la
@@ -187,7 +215,11 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		{"base", companion.WindChatCore(wind, s.windUserName())},
 		{"trade", windTradeBrief(wind)},
 		{"docs", windDocsBrief},
-		{"code", windCodeBrief},
+		// Les regles de construir (web, joc, programa) només van als fils que
+		// en parlen: 3.768 caràcters a cada torn d'una conversa de cuina són
+		// soroll que el model ha de llegir i que dilueix la resta. Un cop el
+		// fil hi entra, s'hi queden (el prefix no canvia a cada torn).
+		{"code", codeBriefFor(previous, msg)},
 		{"style", windEstilBrief},
 		{"remind", windRemindBrief(wind.ID)},
 		{"followup", windFollowupBrief(wind)},

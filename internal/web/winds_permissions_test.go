@@ -279,3 +279,21 @@ func TestLoadToolFindsByIntent(t *testing.T) {
 		t.Fatalf("una consulta sense coincidències no ha de tornar definicions:\n%s", out3)
 	}
 }
+
+// Les regles de construir només van als fils que en parlen, i un cop hi són
+// s'hi queden (el system no pot canviar a cada torn: trencaria el prefix).
+func TestCodeBriefOnlyInCodeConversations(t *testing.T) {
+	cook := codeBriefFor(nil, "Què puc fer per sopar amb el que tinc?")
+	if cook != "" {
+		t.Fatal("una conversa de cuina no ha de portar les regles de construir")
+	}
+	first := codeBriefFor(nil, "Fes-me una web per a la botiga")
+	if first == "" {
+		t.Fatal("una petició de fer una web sí")
+	}
+	// El segon missatge no parla de codi, però el fil sí: es queda.
+	later := codeBriefFor([]llm.Message{{Role: "user", Content: "fes-me una web"}}, "i ara posa-hi un formulari")
+	if later != first {
+		t.Fatal("un cop el fil és de codi, el bloc s'hi ha de quedar")
+	}
+}
