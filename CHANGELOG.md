@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.132.0 - 2026-12-08 - Més pantalla al xat d'Android i correccions a mig torn
+
 - **Android: més pantalla per al xat.** A Codi ja no hi ha la pastilla fixa «Autonomia total» (ni la del revisor) sobre el camp: el permís el diu el cadenat del compositor i el «+» → Permisos. La barra de baix (Inici, Avui, Xats…) ara s'amaga de debò mentre escrius, a Codi i als Vents: el teclat es detectava d'una manera que sempre el donava per tancat. Als vents, la fila de la carpeta i la branca passa al «+» → Carpeta, i la franja de «Treballa sol» només surt mentre el vent treballa (parat, ho diuen el llamp al costat del nom i el «…» del xat). A Xats, les converses de codi porten el símbol de codi en un cercle neutre en lloc d'un vent sense cara. «Planifica primer» passa al «+» del compositor de Codi i només surt al costat del camp quan és encès.
 - **El que escrius mentre treballa ara corregeix la feina feta.** Si a mig torn deies «que siguin vegetarianes» i el fitxer ja era escrit, el vent ho llegia però el deixava igual, perquè la consigna li deia que no refés feina. Ara, quan el missatge corregeix una cosa ja feta, la canvia i diu què ha canviat (provat tres vegades amb Qwen 4: totes tres bé; abans, malament).
 
