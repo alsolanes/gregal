@@ -108,6 +108,21 @@ android {
         jniLibs.useLegacyPackaging = true
     }
 
+    // Signatura d'aquesta build. Per defecte, el keystore de depuració de la
+    // màquina (`~/.android/debug.keystore`), que és el de les versions
+    // publicades. `-Pgregal.keystore=/camí/al/keystore` el canvia sense tocar
+    // el de tot el sistema: útil si el `debug.keystore` s'ha regenerat i vols
+    // que l'APK s'instal·li damunt de l'app que ja tens al mòbil (Android
+    // rebutja una actualització signada amb una altra clau).
+    (findProperty("gregal.keystore") as String?)?.takeIf { it.isNotBlank() }?.let { path ->
+        signingConfigs.getByName("debug").apply {
+            storeFile = File(path)
+            storePassword = (findProperty("gregal.keystore.password") as String?) ?: "android"
+            keyAlias = (findProperty("gregal.keystore.alias") as String?) ?: "androiddebugkey"
+            keyPassword = (findProperty("gregal.keystore.keyPassword") as String?) ?: storePassword
+        }
+    }
+
     buildTypes {
         debug {
             if (project.hasProperty("gregal.scrollTest")) applicationIdSuffix = ".scrolltest"
