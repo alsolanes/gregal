@@ -53,3 +53,14 @@ func TestCacheTraceIgnoresSideCallsBetweenSteps(t *testing.T) {
 		t.Fatalf("traça = %q", got)
 	}
 }
+
+func TestCacheTraceListsTheStepCalls(t *testing.T) {
+	msgs := []json.RawMessage{
+		json.RawMessage(`{"role":"assistant","content":"","tool_calls":[{"id":"1","type":"function","function":{"name":"write","arguments":"{\"path\": \"a.md\",\n \"content\": \"x\"}"}},{"id":"2","type":"function","function":{"name":"bash","arguments":"{\"command\":\"ls\"}"}}]}`),
+		json.RawMessage(`{"role":"tool","tool_call_id":"1","content":"ok"}`),
+	}
+	got := traceStepCalls(msgs)
+	if got != `write {"path": "a.md", "content": "x"} | bash {"command":"ls"}` {
+		t.Fatalf("calls: %s", got)
+	}
+}

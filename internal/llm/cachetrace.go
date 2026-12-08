@@ -134,6 +134,39 @@ func traceCachePrefix(model string, msgs []json.RawMessage, tools []any) {
 		what = "REWROTE msg " + itoa(diff) + " (" + role + ")"
 	}
 	log.Printf("cache-trace model=%s msgs=%d prev=%d stable_chars=%d/%d %s", model, len(msgs), len(prev), stable, total, what)
+	if diff >= len(prev) {
+		if c := traceStepCalls(msgs[len(prev):]); c != "" {
+			log.Print("cache-trace calls " + c)
+		}
+	}
+}
+
+// traceStepCalls: les crides d'eines dels missatges nous (el pas que s'acaba
+// de fer), amb el principi dels arguments, per llegir un torn pas a pas.
+func traceStepCalls(msgs []json.RawMessage) string {
+	var out []string
+	for _, raw := range msgs {
+		var m struct {
+			Role      string `json:"role"`
+			ToolCalls []struct {
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
+		}
+		if json.Unmarshal(raw, &m) != nil || m.Role != "assistant" {
+			continue
+		}
+		for _, c := range m.ToolCalls {
+			a := strings.Join(strings.Fields(c.Function.Arguments), " ")
+			if r := []rune(a); len(r) > 140 {
+				a = string(r[:140]) + "…"
+			}
+			out = append(out, c.Function.Name+" "+a)
+		}
+	}
+	return strings.Join(out, " | ")
 }
 
 // traceCacheUsage diu, per a cada crida, quant del prompt ha sortit de la
