@@ -274,6 +274,65 @@ func (b *Browser) ClickXY(x, y float64, button string, count int) (string, error
 	return fmt.Sprintf("clicked at (%.0f, %.0f)", x, y), nil
 }
 
+// jsOverflow diu quins elements surten per la dreta de la pantalla (el que
+// fa aparèixer la barra horitzontal al mòbil). Buit si no n'hi ha cap.
+const jsOverflow = `(() => {
+  const w = document.documentElement.clientWidth, out = [];
+  for (const e of document.querySelectorAll('body *')) {
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && r.right > w + 1) {
+      const c = typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : '';
+      out.push(e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + c + ' (' + Math.round(r.right) + 'px)');
+      if (out.length >= 8) break;
+    }
+  }
+  const sw = document.documentElement.scrollWidth;
+  return out.length || sw > w + 1 ? 'page ' + sw + 'px wide for a ' + w + 'px screen; wider elements: ' + (out.join(', ') || 'none found') : '';
+})()`
+
+// ScreenshotAtWidth mostra la pàgina com un mòbil (o l'amplada que es
+// demani) amb l'emulació del mateix Chrome, en fa la captura i diu què hi
+// sobresurt; després torna la mida d'abans. Sense això, per comprovar una
+// web al mòbil el model instal·lava puppeteer i escrivia scripts de mesura
+// (desenes de passos en una web senzilla).
+func (b *Browser) ScreenshotAtWidth(width float64) (string, string, error) {
+	if width < 240 || width > 2560 {
+		width = 390
+	}
+	w := int(width)
+	h := w * 844 / 390
+	mobile := w < 820
+	if _, err := b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": w, "height": h, "deviceScaleFactor": 2, "mobile": mobile}); err != nil {
+		return "", "", err
+	}
+	if mobile {
+		_, _ = b.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": true, "maxTouchPoints": 5})
+	}
+	defer func() {
+		_, _ = b.call("Emulation.clearDeviceMetricsOverride", map[string]any{})
+		_, _ = b.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": false})
+		b.mu.Lock()
+		b.shotScale = 0
+		b.mu.Unlock()
+	}()
+	time.Sleep(350 * time.Millisecond) // el reflow i les media queries
+	over, _ := b.evalString(jsOverflow)
+	img, _, err := b.ScreenshotRegion(nil)
+	if err != nil {
+		return "", "", err
+	}
+	note := fmt.Sprintf(" at %d px wide", w)
+	if mobile {
+		note += " (phone emulation)"
+	}
+	if over != "" {
+		note += " · OVERFLOW: " + over
+	} else {
+		note += " · nothing overflows horizontally"
+	}
+	return img, note + " · the browser is back to its normal size; do not click x/y from this image", nil
+}
+
 // ScreenshotRegion fa la captura (o un tros ampliat) i recorda l'escala
 // perquè click_xy pugui fer servir les coordenades de la imatge.
 func (b *Browser) ScreenshotRegion(region []float64) (string, string, error) {
@@ -628,6 +687,13 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 					region = append(region, f)
 				}
 			}
+		}
+		if w := a.num("width"); w > 0 || a.boolean("mobile") {
+			img, note, err := b.ScreenshotAtWidth(w)
+			if err != nil {
+				return "", nil, err
+			}
+			return "screenshot attached" + note + " · " + b.On(), []string{img}, nil
 		}
 		img, note, err := b.ScreenshotRegion(region)
 		if err != nil {
