@@ -237,7 +237,6 @@ internal fun VentetThread(
                 TextButton(onClick = { vm.capRetry() }) { Text(tr(lang, "app.cap.retry"), color = Sea) }
             }
         }
-        chatReserve(follow)
     }
     if (follow.behind) LatestPill(lang) { scope.launch { follow.toEnd() } }
     }

@@ -473,6 +473,19 @@ internal fun Modifier.fadeUnderChatHeader(): Modifier =
         )
     }
 
+/**
+ * El vel sota la capçalera flotant, amb el color del fons: el fil hi passa per
+ * sota i s'esvaeix. Amb un fons de color (el cas de sempre) n'hi ha prou de
+ * pintar-hi el mateix color en degradat; així la llista no s'ha de dibuixar en
+ * una capa fora de pantalla a cada fotograma (el que feia [fadeUnderChatHeader]).
+ */
+@Composable
+internal fun ChatHeaderScrim(color: Color) {
+    Box(Modifier.fillMaxWidth().height(ChatHeaderInset).background(
+        Brush.verticalGradient(0f to color, 0.87f to color, 1f to color.copy(alpha = 0f)),
+    ))
+}
+
 /** Un botó rodó de 44 dp amb vora fina (el target tàctil arriba als 48). */
 @Composable
 internal fun ChatCircleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String,

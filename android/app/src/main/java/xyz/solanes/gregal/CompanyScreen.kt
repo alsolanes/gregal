@@ -1319,6 +1319,9 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         wasBusy = isBusy
     }
     val wash = windWash(accent, Pagina)
+    // Fons pla (sense imatge): el vel de la capçalera es fa amb el mateix color i
+    // la llista estalvia la capa fora de pantalla a cada fotograma.
+    val flatWall = wallId == "none" || wallId == "photo" && wallPhoto == null
     val chatState = windChatState(wind.id, busy, asks, done, failed = msgs.lastOrNull()?.kind == "error")
     // El vent present a la cantonada; amb el fil buit ja hi ha la cara gran de benvinguda.
     val present = msgs.isNotEmpty()
@@ -1342,7 +1345,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         val liveNow = live[wind.id]
         val rows = withPendingReply(msgs, busy.contains(wind.id) || resuming.contains(wind.id))
         LazyColumn(
-            Modifier.fillMaxSize().fadeUnderChatHeader(),
+            Modifier.fillMaxSize().then(if (flatWall) Modifier else Modifier.fadeUnderChatHeader()),
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = if (present) (WindPresenceSize + 10).dp else 10.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -1466,9 +1469,9 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     for (a in turnActs) TurnActionCard(lang, a, accent) { vm.undoTurnAction(wind.id, a) }
                 }
             }
-            chatReserve(follow)
         }
         }
+        if (flatWall) ChatHeaderScrim(wash)
         // A l'esquerra, on parla el vent; la dreta és per a «Últims». La cara hi vola (WindPresence).
         if (present) Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp).size(WindPresenceSize.dp)
             .onGloballyPositioned { perch.corner = it.positionInRoot() }.testTag("wind-presence-corner"))
@@ -1556,8 +1559,10 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             access = st.access, onPerm = { showPerm = true },
             modifier = Modifier.align(Alignment.TopCenter))
         // Mentre la cara de la portada hi vola, la del xat l'espera amagada al forat i després baixa al seu lloc.
-        if (present) WindPresence(perch, up = up, mood = turnMood, accent = accent, style = wind.faceStyle,
-            label = tr(lang, "app.vents.profile"), hidden = landFrom != null) { profile = true }
+        if (present) QuietWhileScrolling(listState) {
+            WindPresence(perch, up = up, mood = turnMood, accent = accent, style = wind.faceStyle,
+                label = tr(lang, "app.vents.profile"), hidden = landFrom != null) { profile = true }
+        }
         if (landFrom != null) FaceLanding(perch, landFrom, accent, wind.faceStyle, onLanded)
     }
     if (profile) WindProfileDialog(vm, lang, wind) { profile = false }
@@ -1701,7 +1706,8 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         val scope = rememberCoroutineScope()
         Box(Modifier.weight(1f)) {
         LazyColumn(
-            Modifier.fillMaxSize().fadeUnderChatHeader(),
+            // El fons de la colla és pla: el vel es pinta amb el seu color, sense capa.
+            Modifier.fillMaxSize(),
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -1808,8 +1814,8 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
                     (liveRot?.tempesta?.takeIf { it.isNotEmpty() } ?: crewProgress?.agents)?.let { TempestaPanel(lang, it) }
                 }
             }
-            chatReserve(follow)
         }
+        ChatHeaderScrim(Pagina)
         if (follow.behind) LatestPill(lang) {
             scope.launch { follow.toEnd() }
         }
@@ -2598,6 +2604,14 @@ private fun DebateHeader(lang: String, msgs: List<GregalViewModel.PetMsg>, start
     }
 }
 
+/** Les cares es queden quietes mentre el dit llisca el fil: el dibuix no canvia i
+ *  no cal repintar-lo a cada fotograma just quan la llista necessita el marge. */
+@Composable
+private fun QuietWhileScrolling(list: LazyListState, content: @Composable () -> Unit) {
+    val motion = LocalWindMotion.current && !list.isScrollInProgress
+    CompositionLocalProvider(LocalWindMotion provides motion) { content() }
+}
+
 /** La colla ha preguntat i espera: la resposta del camp de sota la reprèn. */
 @Composable
 private fun CrewQuestionCard(lang: String, accent: Color) {
@@ -2608,56 +2622,45 @@ private fun CrewQuestionCard(lang: String, accent: Color) {
     }
 }
 
-/** Com a les apps de xat amb IA: en enviar, el teu missatge puja a dalt i la resposta creix a
- *  sota, dins l'espai de [chatReserve]; mentre s'escriu la llista no es mou sola i el dit mana. */
+/**
+ * El final del fil, com a qualsevol missatgeria: **enviar hi porta**, i mentre la
+ * resposta creix la vista baixa amb ella fins que el dit la mou.
+ *
+ * Abans el missatge enviat pujava a dalt de tot i la llista es quedava quieta
+ * (una llista de l'espai reservat sota). Eren dos salts instantanis seguits
+ * —baixar al final i tornar a pujar— i això és el que es notava com a relliscós.
+ */
 internal class ChatFollowState(private val list: LazyListState) {
-    /** S'ha enviat: el proper missatge teu que entri es fixa a dalt. */
+    /** S'ha enviat: en entrar el teu missatge, la vista hi va. */
     internal var armed = false
-    internal var pinned by mutableStateOf<Any?>(null)
-    /** Alçada (px) de l'espai final: prou perquè el missatge fixat pugui quedar a dalt. */
-    internal var reserve by mutableIntStateOf(0)
     /** Has arrossegat des que vas enviar: la llista ja no es mou sola. */
     internal var dragged = false
+    /** Has tocat «Ves al final» o has enviat: la vista segueix el que creix a baix. */
+    internal var stick = false
     /** El fil passa de la pantalla: surt el botó per anar al final. */
     val behind: Boolean get() = list.canScrollForward
-    /**
-     * Has tocat «Ves al final»: la llista s'hi queda mentre la resposta creix, fins que el dit la
-     * torna a moure. Abans s'hi anava un sol cop i el text en viu, una imatge o una eina que
-     * s'obria la tornaven a deixar a mig camí (o el missatge fixat la feia saltar amunt).
-     */
-    internal var stick = false
+
     fun send() { armed = true }
+
     // La píndola «Ves al final» glissa: un salt sec a mitja conversa desorienta.
     // [animate] és per a qui ha de saber on és quan torna (les proves): amb el
     // rellotge aturat, una animació no acaba mai.
     suspend fun toEnd(animate: Boolean = true) {
-        stick = true; dragged = true
+        stick = true; dragged = false
         if (animate) list.animateToLatest() else list.scrollToLatest()
     }
+
     private var room = 0
     private var atBottom = false
 
+    /** El contingut ha crescut: si seguim el final, la vista hi baixa. */
     internal suspend fun keepPinned(info: androidx.compose.foundation.lazy.LazyListLayoutInfo) {
-        keepPinnedMessage(info)
-        if (stick && list.canScrollForward && !list.isScrollInProgress) list.scrollToLatest()
-    }
-
-    private suspend fun keepPinnedMessage(info: androidx.compose.foundation.lazy.LazyListLayoutInfo) {
         val was = room.also { room = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding }
-        val bottom = atBottom.also { atBottom = !list.canScrollForward }
-        val pin = info.visibleItemsInfo.firstOrNull { it.key == pinned }
-        // El teclat s'obre amb el final a la vista: l'últim missatge no queda tapat.
-        if ((pin == null || reserve <= 0) && bottom && room < was) return list.scrollToLatest()
-        if (pin == null) return
-        val last = info.visibleItemsInfo.last()
-        val atEnd = last.index == info.totalItemsCount - 1
-        if (atEnd) reserve = room - (last.offset - pin.offset) else if (pin.offset <= 0) reserve = 0
-        if (dragged || list.isScrollInProgress || pin.offset == 0 || reserve <= 0) return
-        // L'espai encara no és al layout: tocaria el final i no arribaria a dalt.
-        if (atEnd && last.size < reserve - 1) return
-        // En enviar, o quan alguna cosa de sota s'encongeix (la resposta passa a
-        // definitiva, una fase d'eina) i la llista, sense prou contingut, ha baixat.
-        list.scrollBy(pin.offset.toFloat())
+        val wasBottom = atBottom.also { atBottom = !list.canScrollForward }
+        // El teclat s'obre (o es plega) amb el final a la vista: l'últim missatge no queda tapat.
+        if (wasBottom && room < was) return list.scrollToLatest()
+        if (!stick || dragged || list.isScrollInProgress) return
+        if (list.canScrollForward) list.scrollToLatest()
     }
 }
 
@@ -2671,25 +2674,18 @@ internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): 
     }
     LaunchedEffect(follow, lastSent) {
         if (!follow.armed || lastSent == null) return@LaunchedEffect
-        follow.armed = false; follow.dragged = false; follow.stick = false
-        // Al final, on és el que acabes d'enviar, encara que haguessis pujat a llegir.
+        follow.armed = false; follow.dragged = false; follow.stick = true
+        // Enviar des de dalt et porta al final, com a WhatsApp; si ja hi ets, res es mou.
         if (list.canScrollForward) list.scrollToLatest()
-        follow.pinned = lastSent
     }
     LaunchedEffect(list, follow) {
-        snapshotFlow { list.layoutInfo to follow.pinned }.collect { (info, _) ->
+        snapshotFlow { list.layoutInfo }.collect { info ->
             // Un dit atura el moviment sense acabar amb aquest observador.
             kotlinx.coroutines.coroutineScope { launch { follow.keepPinned(info) }.join() }
         }
     }
     return follow
 }
-
-/** L'últim element del xat: l'espai on creix la resposta, sota el missatge enviat. */
-internal fun androidx.compose.foundation.lazy.LazyListScope.chatReserve(follow: ChatFollowState) =
-    item(key = "reserve", contentType = "reserve") {
-        Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { follow.reserve.toDp() }.coerceAtLeast(8.dp)))
-    }
 
 /** On era cada conversa (primer element visible i desplaçament) mentre l'app viu. */
 internal object ChatPositions { val saved = mutableMapOf<String, Pair<Int, Int>>() }

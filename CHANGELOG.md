@@ -4,6 +4,16 @@
 
 ### Android
 
+- **El xat es toca com un missatger.** Enviar ja no fa dos salts: abans la vista
+  baixava al final i tot seguit tornava a pujar per deixar el missatge a dalt
+  (amb una llista d'espai reservat a sota). Ara, com a WhatsApp: enviar hi
+  porta i, mentre la resposta creix, la vista baixa amb ella fins que el dit la
+  mou. La píndola «Ves al final» glissa en lloc de fer un salt sec, enviar dona
+  un pols tàctil i escriure fa menys feina (cap substring ni regex per tecla
+  quan no hi ha cap foto). El text en directe s'actualitza cada 33 ms en lloc
+  de 80, la cara del vent deixa de respirar mentre llisques la llista i, quan
+  el fons és pla, el vel de la capçalera es pinta amb el mateix color en
+  comptes de dibuixar la llista en una capa fora de pantalla a cada fotograma.
 - **Gregal Vents té icona pròpia.** Per no confondre les dues apps a la
   pantalla d'inici, la de Vents és la mateixa ratxa amb ulls, però en blau de
   mar sobre paper clar (la de «Gregal» és daurada sobre mar de nit). El

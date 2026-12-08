@@ -843,7 +843,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     }
                     // La mateixa clau que el missatge en què es tancarà: en acabar no salta.
                     if (live.isNotEmpty() && msgs.none { it.id == liveId }) item(key = liveId, contentType = "live") { LiveAnswer(live, lang) }
-                    chatReserve(follow)
                 }
                 if (follow.behind) {
                     Surface(

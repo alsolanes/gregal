@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.geometry.Offset
@@ -32,10 +33,10 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 
 /**
- * El xat com a les apps de xat amb IA: en enviar, el missatge puja a dalt i la
- * resposta hi creix a sota sense que la llista es mogui. El fil és el de
- * qualsevol xat (missatges amb clau, la targeta de feina, la resposta en
- * directe i l'espai final), amb alçades fixes perquè la posició sigui exacta.
+ * El final del fil com a qualsevol missatgeria: en enviar, la vista hi va; i
+ * mentre la resposta creix, baixa amb ella fins que el dit la mou. El fil és el
+ * de qualsevol xat (missatges amb clau, la targeta de feina i la resposta en
+ * directe), amb alçades fixes perquè la posició sigui exacta.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp")
@@ -58,7 +59,6 @@ class ChatPinTest {
             LazyColumn(Modifier.fillMaxWidth().height(viewport.dp).testTag("list"), state = list,
                 contentPadding = PaddingValues(top = 56.dp, bottom = composer.dp)) {
                 items(rows, key = { it.first }) { Box(Modifier.fillMaxWidth().height(it.second.dp).testTag(it.first)) }
-                chatReserve(follow)
             }
         }
         ui.waitForIdle()
@@ -79,12 +79,15 @@ class ChatPinTest {
     private fun position() = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
     private fun px(dp: Int) = dp * ui.density.density
 
-    @Test fun `enviar despres d'haver pujat a llegir porta el missatge a dalt`() {
+    @Test fun `enviar despres d'haver pujat a llegir porta al final`() {
         host()
         runBlocking { list.scrollToItem(5) }
         ui.waitForIdle()
         send()
-        ui.runOnIdle { assertEquals(0, offsetOf("u-sent")) }
+        ui.runOnIdle {
+            assertFalse("el final a la vista", list.canScrollForward)
+            ui.onNodeWithTag("u-sent").assertIsDisplayed()
+        }
     }
 
     @Test fun `si el teclat encongeix la llista al final, el final continua a la vista`() {
@@ -95,54 +98,57 @@ class ChatPinTest {
         ui.runOnIdle { assertFalse("l'últim missatge sencer a la vista", list.canScrollForward) }
     }
 
-    @Test fun `en enviar, el missatge puja a dalt sota la capcalera`() {
+    @Test fun `en enviar des del final no es mou res`() {
         host()
+        val before = ui.runOnIdle { position() }
         send()
-        ui.runOnIdle { assertEquals(0, offsetOf("u-sent")) }
-        val top = ui.onNodeWithTag("u-sent").fetchSemanticsNode().boundsInRoot.top
-        assertEquals("just sota la capçalera", px(56), top, 1f)
+        ui.runOnIdle {
+            assertFalse("el final a la vista", list.canScrollForward)
+            assertTrue("la llista no ha saltat", position().first >= before.first)
+        }
     }
 
-    @Test fun `mentre la resposta creix la llista no es mou encara que passi de la pantalla`() {
+    @Test fun `mentre la resposta creix la vista baixa amb ella`() {
         host()
         send()
-        val pinned = ui.runOnIdle { position() }
         ui.mainClock.autoAdvance = false
         for (h in 20..1600 step 20) {
             ui.runOnIdle { set("a-reply", h) }
             ui.mainClock.advanceTimeByFrame()
-            ui.runOnIdle { assertEquals("alçada $h", pinned, position()) }
+            ui.mainClock.advanceTimeByFrame()
+            ui.runOnIdle { assertFalse("alçada $h: el final a la vista", list.canScrollForward) }
         }
         ui.mainClock.autoAdvance = true
-        ui.runOnIdle { assertTrue("la resposta passa de la pantalla", list.canScrollForward) }
+        ui.waitForIdle()
+        ui.runOnIdle { assertFalse("el final continua a la vista", list.canScrollForward) }
     }
 
-    @Test fun `quan la resposta passa de la pantalla surt el boto per anar al final`() {
+    @Test fun `si el dit puja, surt el boto per tornar al final`() {
         host()
         send()
-        set("a-reply", 200)
-        ui.runOnIdle { assertFalse("hi cap: res a baix", follow.behind) }
-        val pinned = ui.runOnIdle { position() }
         set("a-reply", 1500)
-        ui.runOnIdle {
-            assertTrue("surt «↓»", follow.behind)
-            assertEquals("però no hi va sol", pinned, position())
+        ui.waitForIdle()
+        ui.onNodeWithTag("list").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 20f)) }
+            up()
         }
+        ui.waitForIdle()
+        ui.runOnIdle { assertTrue("surt «↓»", follow.behind) }
     }
 
-    @Test fun `en passar a definitiva el que es veia no salta`() {
+    @Test fun `en passar a definitiva el final no salta`() {
         host()
         send()
         set("w-work", 96)
         set("a-reply", 300)
-        val before = ui.runOnIdle { offsetOf("a-reply") }
         // La definitiva és més baixa (el directe duia el cursor) i la targeta de
-        // feina perd la línia d'activitat.
+        // feina perd la línia d'activitat: el final s'hi queda enganxat.
         ui.runOnIdle { set("a-reply", 270); set("w-work", 94) }
         ui.waitForIdle()
         ui.runOnIdle {
-            assertEquals("el missatge enviat continua a dalt", 0f, offsetOf("u-sent").toFloat(), px(2))
-            assertEquals("la resposta no es mou", before.toFloat(), offsetOf("a-reply").toFloat(), px(2))
+            assertFalse("el final a la vista", list.canScrollForward)
+            ui.onNodeWithTag("a-reply").assertIsDisplayed()
         }
     }
 
@@ -158,7 +164,7 @@ class ChatPinTest {
         }
         ui.waitForIdle()
         val read = ui.runOnIdle { position() }
-        ui.runOnIdle { assertTrue("el missatge enviat ha baixat", offsetOf("u-sent") > 0) }
+        ui.runOnIdle { assertTrue("has pujat a llegir", follow.behind) }
         ui.runOnIdle { set("a-reply", 100) }
         ui.waitForIdle()
         ui.runOnIdle { set("a-reply", 900) }
@@ -170,6 +176,14 @@ class ChatPinTest {
         host()
         send()
         set("a-reply", 1500)
+        ui.waitForIdle()
+        // El dit puja a llegir: des d'aleshores la llista ja no el segueix.
+        ui.onNodeWithTag("list").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 20f)) }
+            up()
+        }
+        ui.waitForIdle()
         ui.runOnIdle { assertTrue(follow.behind) }
         runBlocking { follow.toEnd(animate = false) }
         ui.waitForIdle()
