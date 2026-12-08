@@ -1499,10 +1499,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             tempesta = tempestaOn, onTempesta = { vm.toggleTempesta() },
             onAttachDoc = { pickDocs.launch("*/*") },
             onAttachImage = { pickPhoto.launch("image/*") },
-            onPerm = { showPerm = true },
             onWorkspace = { vm.go(Screen.Carpeta) },
             onStop = if (busy.contains(wind.id)) ({ vm.cancelWindTurn(wind.id) }) else null,
-            onPreview = { vm.openPreview() },
             onVoiceTalk = voiceConv?.let { c -> { c.before = replyKey; c.toggle() } }) {
             val body = field.text
             val target = resolveMention(body, winds)
@@ -1538,6 +1536,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             onWallpaper = { wallpaperOpen = true },
             autonomous = auto,
             onAutonomy = { if (auto) vm.setWindAutonomous(wind.id, false) else askAuto = true },
+            access = st.access, onPerm = { showPerm = true },
             modifier = Modifier.align(Alignment.TopCenter))
         // Mentre la cara de la portada hi vola, la del xat l'espera amagada al forat i després baixa al seu lloc.
         if (present) WindPresence(perch, up = up, mood = turnMood, accent = accent, style = wind.faceStyle,
@@ -1814,10 +1813,8 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             busy = busy.contains(rot.id), accent = rotAccent, st = st,
             onAttachDoc = { pickDocs.launch("*/*") },
             onAttachImage = { pickPhoto.launch("image/*") },
-            onPerm = { showPerm = true },
             onWorkspace = { vm.go(Screen.Carpeta) },
-            onStop = if (busy.contains(rot.id)) ({ vm.cancelRotllanaTurn(rot.id) }) else null,
-            onPreview = { vm.openPreview() }) {
+            onStop = if (busy.contains(rot.id)) ({ vm.cancelRotllanaTurn(rot.id) }) else null) {
             val body = field.text
             val target = resolveMention(body, faces)
             follow.send(); vm.sendRotllanaMessage(rot.id, body, target?.id.orEmpty()); field = TextFieldValue("")
@@ -1832,6 +1829,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             onBack = onBack, onProfile = { groupProfile = true },
             onWiki = onWiki,
             onTransfer = if (vm.canTransferToServer()) ({ askTransfer = true }) else null,
+            access = st.access, onPerm = { showPerm = true },
             modifier = Modifier.align(Alignment.TopCenter))
     }
     if (groupProfile) GroupProfileDialog(vm, lang, rot, winds) { groupProfile = false }

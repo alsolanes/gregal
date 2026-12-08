@@ -4,6 +4,14 @@
 
 ### Android
 
+- **La caixa del xat, més neta.** El compositor dels vents torna a ser una sola
+  barra amb el «+», el camp i el botó de la dreta. «A fons» era una icona de
+  brillantor sense nom dins la pastilla; ara és al «+» i, encès, surt com un
+  xip a sobre del camp que es treu d'un toc. El «+» només porta el que va dins
+  d'un missatge (foto, document, carpeta i conversa per veu): «Webs» ja és a
+  Carpeta i «Permisos» passa al «…» del xat, amb el nivell d'accés a la vista.
+  La fletxa d'enviar és la de la portada i la maqueta (no un avió de paper
+  girat), la vora s'encén en escriure i la barra és 6 dp més curta.
 - **Tots els vents diuen el seu ofici.** La pastilla del rol (la del directori
   i la de la capçalera del xat) només sortia si algú havia escrit el rol a
   mà; els vents del paquet que només porten l'especialitat no en duien cap.

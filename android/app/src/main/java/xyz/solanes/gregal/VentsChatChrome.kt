@@ -32,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -43,8 +42,8 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Forum
@@ -52,6 +51,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,9 +75,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -115,6 +112,10 @@ internal fun VentsChatHeader(
     /** «Treballa sol» al «…» (WindAutonomy.kt); [autonomous] diu si ja hi és. */
     autonomous: Boolean = false,
     onAutonomy: (() -> Unit)? = null,
+    /** El permís d'Actua (el mateix per a tots els xats), al «…»: edicions, només
+     *  lectura… Abans era una fila del «+» del compositor, que hi anava ple. */
+    access: String? = null,
+    onPerm: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (centered) {
@@ -149,7 +150,7 @@ internal fun VentsChatHeader(
         }
         // Una sola acció a la dreta, amb noms, la mateixa per a tots els vents (Gregal inclòs) i en
         // l'ordre del web: Perfil, Fils, Desa a la wiki, l'ordinador. El perfil també és a la cara.
-        if (onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null) {
+        if (onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
             var more by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { more = true }, modifier = Modifier.softBacking(SuperficieAlta).testTag("chat-more")) {
@@ -173,6 +174,14 @@ internal fun VentsChatHeader(
                         text = { Text(tr(lang, "app.autonomous.menu")) },
                         trailingIcon = { Switch(autonomous, null, modifier = Modifier.scale(.8f)) },
                         onClick = { more = false; onAutonomy() }, modifier = Modifier.testTag("chat-menu-autonomous"))
+                    // El permís del que el vent pot fer sense preguntar: era al «+»
+                    // del compositor i hi competia amb adjuntar una foto o un document.
+                    if (onPerm != null && access != null) {
+                        DropdownMenuItem(
+                            leadingIcon = { Icon(if (access == "full") Icons.Rounded.LockOpen else Icons.Rounded.Lock, null) },
+                            text = { Text(tr(lang, "app.perm.title") + " · " + tr(lang, "app.perm." + access)) },
+                            onClick = { more = false; onPerm() }, modifier = Modifier.testTag("chat-menu-perm"))
+                    }
                     if (onTransfer != null) DropdownMenuItem(text = { Text(tr(lang, "app.vents.transferToServer")) }, onClick = { more = false; onTransfer() })
                 }
             }
@@ -515,9 +524,14 @@ internal fun WorkStrip(lang: String, count: Int, onClick: () -> Unit) {
 /**
  * Shared text composer (estil Grok), amb dictat pel micròfon; @mention routing stays
  * in the owning conversation. Quan es passen les accions d'eines ([onAttachDoc],
- * [onPerm], [onWorkspace]), apareix el botó «+» amb funcionalitats (el
+ * [onWorkspace], [onVoiceTalk]), apareix el botó «+» amb funcionalitats (el
  * projecte i la branca, a «Carpeta»). Sense mode: els vents treballen sempre en
- * Actua i el que demanen permís ho decideix el nivell d'accés.
+ * Actua i el que demanen permís ho decideix el nivell d'accés, que viu al «…»
+ * de la capçalera.
+ *
+ * A la barra només hi ha el «+», el camp i el botó de la dreta (enviar, dictar
+ * o aturar): el mateix dibuix que el compositor de la portada. «A fons» i la
+ * resta d'accions són al «+»; el mode encès, en un xip a sobre de la barra.
  */
 @Composable
 internal fun VentsComposer(
@@ -530,12 +544,9 @@ internal fun VentsComposer(
     st: ServerState? = null,
     onAttachDoc: (() -> Unit)? = null,
     onAttachImage: (() -> Unit)? = null,
-    onPerm: (() -> Unit)? = null,
     onWorkspace: (() -> Unit)? = null,
     /** Amb un torn en marxa, el botó d'enviar es converteix en «atura». */
     onStop: (() -> Unit)? = null,
-    /** Obre la previsualització de la carpeta (la web que el vent ha fet). */
-    onPreview: (() -> Unit)? = null,
     /** Feines en marxa: la franja de 32 dp sobre el camp, que les obre. */
     workCount: Int = 0,
     onWork: (() -> Unit)? = null,
@@ -546,14 +557,22 @@ internal fun VentsComposer(
     onTempesta: (() -> Unit)? = null,
     onSend: () -> Unit,
 ) {
-    val hasTools = onAttachDoc != null || onAttachImage != null || onPerm != null || onWorkspace != null || onPreview != null || onVoiceTalk != null
+    val hasTools = onAttachDoc != null || onAttachImage != null || onWorkspace != null || onVoiceTalk != null || onTempesta != null
     var showPlus by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     val ringColor = if (accent != Color.Unspecified) accent else Sea
     // Fotos adjuntes: miniatures a sobre i el camp només amb el que escrius (ImageRefs.kt).
     LaunchedEffect(field.text) { ImageRefs.normalize(field).let { if (it !== field) onChange(it) } }
     Column(Modifier.fillMaxWidth().background(Pagina)) {
         if (workCount > 0 && onWork != null) WorkStrip(lang, workCount, onWork)
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
+        // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
+        if (tempesta && onTempesta != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
+            .testTag("tempesta-chip")) {
+            ComposerChip(tr(lang, "app.tempesta.title"), ringColor,
+                { Icon(Icons.Rounded.AutoAwesome, null, tint = ringColor, modifier = Modifier.size(15.dp)) },
+                onClick = onTempesta, onClose = onTempesta)
+        }
         // La carpeta i la branca ja no fan una fila fixa sobre el camp (ocupava
         // pantalla a cada xat amb projecte): són al «+» → Carpeta, amb el nom a sota.
         // Una sola pastilla, com l'inici: «+», el camp i un botó rodó que és
@@ -563,11 +582,12 @@ internal fun VentsComposer(
             onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length)))
         }
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
                 .workingRing(active = busy, corner = 28.dp, color = ringColor)
                 .clip(RoundedCornerShape(28.dp)).background(Superficie)
-                .border(1.dp, LineHi, RoundedCornerShape(28.dp))
-                .padding(start = if (hasTools) 4.dp else 18.dp, end = 5.dp, top = 5.dp, bottom = 5.dp)
+                // En escriure, la vora en l'accent: el mateix senyal que a la portada.
+                .border(1.dp, if (focused) Sea else LineHi, RoundedCornerShape(28.dp))
+                .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .testTag("vents-composer-bar"),
             verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -575,33 +595,23 @@ internal fun VentsComposer(
                 Box {
                     IconButton(
                         onClick = { showPlus = true },
-                        modifier = Modifier.size(48.dp).clip(CircleShape),
+                        modifier = Modifier.size(44.dp).clip(CircleShape),
                     ) {
-                        Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Ink, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Muted, modifier = Modifier.size(23.dp))
                     }
                     DropdownMenu(expanded = showPlus, onDismissRequest = { showPlus = false }) {
-                        if (onAttachDoc != null) {
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Description, null, tint = Sea) },
-                                text = {
-                                    Column {
-                                        Text(tr(lang, "app.composer.attachDoc"), color = Ink, fontSize = GregalSize.body)
-                                        Text(tr(lang, "app.composer.attachDocHelp"), color = Muted, fontSize = GregalSize.caption, maxLines = 2)
-                                    }
-                                },
-                                onClick = { showPlus = false; onAttachDoc() },
-                            )
-                        }
                         if (onAttachImage != null) {
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Image, null, tint = Sea) },
-                                text = {
-                                    Column {
-                                        Text(tr(lang, "app.composer.attachImage"), color = Ink, fontSize = GregalSize.body)
-                                        Text(tr(lang, "app.composer.attachImageHelp"), color = Muted, fontSize = GregalSize.caption, maxLines = 2)
-                                    }
-                                },
+                                text = { Text(tr(lang, "app.composer.attachImage"), color = Ink, fontSize = GregalSize.body) },
                                 onClick = { showPlus = false; onAttachImage() },
+                            )
+                        }
+                        if (onAttachDoc != null) {
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.Description, null, tint = Sea) },
+                                text = { Text(tr(lang, "app.composer.attachDoc"), color = Ink, fontSize = GregalSize.body) },
+                                onClick = { showPlus = false; onAttachDoc() },
                             )
                         }
                         if (onWorkspace != null) {
@@ -618,18 +628,6 @@ internal fun VentsComposer(
                                 onClick = { showPlus = false; onWorkspace() },
                             )
                         }
-                        if (onPreview != null) {
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Language, null, tint = Sea) },
-                                text = {
-                                    Column {
-                                        Text(tr(lang, "app.preview.open"), color = Ink, fontSize = GregalSize.body)
-                                        Text(tr(lang, "app.preview.webs"), color = Muted, fontSize = GregalSize.caption, maxLines = 1)
-                                    }
-                                },
-                                onClick = { showPlus = false; onPreview() },
-                            )
-                        }
                         if (onVoiceTalk != null) {
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.GraphicEq, null, tint = Sea) },
@@ -638,12 +636,18 @@ internal fun VentsComposer(
                                 modifier = Modifier.testTag("voice-talk"),
                             )
                         }
-                        if (onPerm != null && st != null) {
-                            HorizontalDivider(color = Line)
+                        if (onTempesta != null) {
                             DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = Sand) },
-                                text = { Text(tr(lang, "app.perm.title") + " · " + tr(lang, "app.perm." + st.access), color = Ink, fontSize = GregalSize.body) },
-                                onClick = { showPlus = false; onPerm() },
+                                leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, tint = if (tempesta) Sea else LocalContentColor.current) },
+                                text = {
+                                    Column {
+                                        Text(tr(lang, "app.tempesta.title"), color = Ink, fontSize = GregalSize.body)
+                                        Text(tr(lang, "app.tempesta.composerHelp"), color = Muted, fontSize = GregalSize.caption, maxLines = 1)
+                                    }
+                                },
+                                trailingIcon = { Switch(tempesta, null, modifier = Modifier.scale(.8f)) },
+                                onClick = { showPlus = false; onTempesta() },
+                                modifier = Modifier.testTag("tempesta-toggle"),
                             )
                         }
                     }
@@ -658,8 +662,9 @@ internal fun VentsComposer(
                     visualTransformation = ImageRefs.hide,
                     textStyle = GregalType.chatBody.copy(color = Ink),
                     cursorBrush = SolidColor(Ink),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrect = true, keyboardType = KeyboardType.Text),
-                    modifier = Modifier.fillMaxWidth().testTag("vents-composer-field"),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true, keyboardType = KeyboardType.Text),
+                    modifier = Modifier.fillMaxWidth().testTag("vents-composer-field")
+                        .onFocusChanged { focused = it.isFocused },
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (ImageRefs.visibleEmpty(field.text)) Text(hint, color = Muted, style = GregalType.chatBody, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -667,28 +672,6 @@ internal fun VentsComposer(
                         }
                     },
                 )
-            }
-            // «A fons»: només una icona dins la pastilla (no una fila sencera);
-            // activada, s'il·lumina amb el color del vent.
-            if (onTempesta != null) {
-                val deepLabel = if (lang == "en") "Deep" else "A fons"
-                // En tocar-lo, una línia que diu què fa i se'n va sola en
-                // 2,5 s: no tapa res ni s'ha de tancar.
-                var hintFor by remember { mutableStateOf<Boolean?>(null) }
-                var hintSeq by remember { mutableStateOf(0) }
-                LaunchedEffect(hintSeq) {
-                    if (hintSeq > 0) { kotlinx.coroutines.delay(2500); hintFor = null }
-                }
-                Box {
-                hintFor?.let { on -> TempestaHint(on, lang) }
-                IconButton(onClick = { hintFor = !tempesta; hintSeq++; onTempesta() },
-                    modifier = Modifier.size(48.dp).clip(CircleShape)
-                        .background(if (tempesta) ringColor.copy(alpha = .18f) else Color.Transparent)
-                        .testTag("tempesta-toggle")
-                        .semantics { contentDescription = deepLabel; stateDescription = if (tempesta) "on" else "off" }) {
-                    Icon(Icons.Rounded.AutoAwesome, null, tint = if (tempesta) Sea else Muted, modifier = Modifier.size(20.dp))
-                }
-                }
             }
             // Mentre el vent treballa: amb text, enviar (el missatge entra
             // com a steer, sense aturar el torn); sense text, «atura».
@@ -698,14 +681,15 @@ internal fun VentsComposer(
                     Icon(Icons.Rounded.Stop, tr(lang, "app.vents.stop"), tint = SendFg, modifier = Modifier.size(20.dp))
                 }
                 field.text.isBlank() && dictate != null -> IconButton(onClick = dictate,
-                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(Ink.copy(alpha = .08f))) {
+                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(Ink.copy(alpha = .07f))) {
                     Icon(Icons.Rounded.Mic, voiceCopy(lang, "dictate"), tint = Ink, modifier = Modifier.size(21.dp))
                 }
                 else -> IconButton(onClick = onSend, enabled = canSend,
-                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(if (canSend) SendBg else SuperficieAlta)) {
-                    // Avió de paper, com al tauler de marca (abans una fletxa amunt).
-                    Icon(Icons.AutoMirrored.Rounded.Send, tr(lang, "app.vents.send"), tint = if (canSend) SendFg else Muted,
-                        modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = -30f; translationX = 1.5f })
+                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape)
+                        .background(if (canSend) SendBg else Ink.copy(alpha = .12f))) {
+                    // La fletxa de la maqueta i de la portada, no un avió de paper girat.
+                    Icon(Icons.Rounded.ArrowUpward, tr(lang, "app.vents.send"), tint = if (canSend) SendFg else Muted,
+                        modifier = Modifier.size(21.dp))
                 }
             }
         }
@@ -745,37 +729,6 @@ internal fun GregalFloatingHeader(lang: String, accent: Color, style: WindStyle,
 /** Com un botó flotant: un cercle del color de fons, semitransparent, darrere de
  *  l'avatar i de cada botó. La barra no és una franja; només ells es llegeixen
  *  sobre el fil que passa per sota. */
-/** «A fons»: avís curt a sobre del botó, alineat a la seva dreta; no agafa el focus ni els tocs. */
-@Composable
-internal fun TempestaHint(on: Boolean, lang: String) {
-    val text = when {
-        lang == "en" && on -> "Deep: several winds work on it and give you one answer, slower"
-        lang == "en" -> "Deep off"
-        on -> "A fons: diversos vents hi treballen i et donen una sola resposta, més lenta"
-        else -> "A fons desactivat"
-    }
-    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
-    val above = remember(gap) {
-        object : androidx.compose.ui.window.PopupPositionProvider {
-            override fun calculatePosition(
-                anchorBounds: androidx.compose.ui.unit.IntRect,
-                windowSize: androidx.compose.ui.unit.IntSize,
-                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                popupContentSize: androidx.compose.ui.unit.IntSize,
-            ) = androidx.compose.ui.unit.IntOffset(
-                (anchorBounds.right - popupContentSize.width).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
-                (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(0),
-            )
-        }
-    }
-    androidx.compose.ui.window.Popup(popupPositionProvider = above, properties = androidx.compose.ui.window.PopupProperties(focusable = false)) {
-        Text(text, color = Ink, fontSize = GregalSize.caption, lineHeight = 17.sp,
-            modifier = Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(14.dp)).background(SuperficieAlta)
-                .padding(horizontal = 12.dp, vertical = 7.dp).testTag("tempesta-hint")
-                .semantics { liveRegion = LiveRegionMode.Polite })
-    }
-}
-
 /** El cercle de darrere d'un botó flotant: 36 dp com a molt, encara que el target tàctil en faci 48
  *  (els de 48 dibuixats sencers pesaven massa damunt del fil). */
 private fun Modifier.softBacking(bg: Color): Modifier = drawBehind {
