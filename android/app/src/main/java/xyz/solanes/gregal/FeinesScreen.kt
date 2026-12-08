@@ -122,8 +122,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         }
     }
     val onOpenThread: (String) -> Unit = { vm.openVentsChat("rot:$it") }
-    @OptIn(ExperimentalLayoutApi::class)
-    val typing = WindowInsets.isImeVisible
+    val typing = rememberKeyboardOpen()
     Scaffold(containerColor = Pagina, snackbarHost = { NoticeHost(vm) },
         topBar = {
             GregalTopBar(tr(lang, "app.feines.title"), lang, onMenu = onMenu, actions = {
@@ -132,7 +131,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 IconButton(onClick = { vm.openWindActivity("") }) { Icon(Icons.Rounded.History, tr(lang, "winds.activity.title"), tint = Ink) }
             })
         },
-        bottomBar = { if (!typing) GregalBottomBar(lang, NavDest.Work, onSelect = { vm.openTab(it) }, work = feinaBadge(asks.size, tasks)) },
+        bottomBar = { if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Work, onSelect = { vm.openTab(it) }, work = feinaBadge(asks.size, tasks)) },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             Column(Modifier.fillMaxSize().testTag("feina-screen")) {

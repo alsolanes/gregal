@@ -665,7 +665,12 @@ fun ComposerPlusMenu(
         item(tr(lang, "app.mode.debug"), tr(lang, "app.mode.debugHelp"), checked = st.mode == "debug") { onMode("debug") }
         if (st.mode in setOf("goal", "debug")) item(tr(lang, "app.mode.exit")) { onMode("act") }
         androidx.compose.material3.HorizontalDivider(color = Line)
-        item(tr(lang, "app.perm.title") + " · " + tr(lang, "app.perm." + permSelected(st.mode, st.access)), onClick = onPerm)
+        // El permís en curs i el revisor viuen aquí (i al cadenat), no en una
+        // pastilla fixa sobre el camp.
+        val readOnly = uiModeOf(st.mode) == "chat"
+        item(tr(lang, "app.perm.title") + " · " + tr(lang, "app.perm." + permSelected(st.mode, st.access)),
+            if (st.autoReview && !readOnly) tr(lang, "prefs.reviewer") else "",
+            icon = if (st.access == "full" && !readOnly) Icons.Rounded.LockOpen else Icons.Rounded.Lock, onClick = onPerm)
     }
 }
 

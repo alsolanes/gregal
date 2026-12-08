@@ -16,7 +16,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +69,48 @@ internal fun navLabel(lang: String, dest: String, winds: String = ""): String {
         NavDest.Code -> if (en) "Code" else "Codi"
         else -> dest
     }
+}
+
+/**
+ * Per als tests (i les captures): força el teclat obert (`true`) o tancat
+ * (`false`); `null` és el teclat de debò.
+ */
+internal val LocalKeyboardOpen = staticCompositionLocalOf<Boolean?> { null }
+
+/** El teclat hi és segons les insercions de la finestra (pur: testejable). */
+internal fun imeShown(insets: WindowInsetsCompat?): Boolean =
+    insets?.isVisible(WindowInsetsCompat.Type.ime()) == true
+
+/**
+ * La barra de baix només surt quan no escrius (el teclat ja ocupa aquest lloc)
+ * ni cerques. Pur: testejable.
+ */
+internal fun bottomBarShown(keyboardOpen: Boolean, searching: Boolean = false): Boolean =
+    !keyboardOpen && !searching
+
+/**
+ * Si el teclat és obert. `WindowInsets.isImeVisible` sol no n'hi ha prou: sense
+ * edge-to-edge (MainActivity no ho és, `adjustResize`) la decoració es menja
+ * les insercions i sempre deia «tancat», i la barra de baix sortia damunt del
+ * teclat mentre escrivies. Les insercions de l'arrel de la finestra sí que el
+ * veuen; es tornen a llegir a cada canvi de mida (el teclat redimensiona).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun rememberKeyboardOpen(): Boolean {
+    val forced = LocalKeyboardOpen.current
+    val compose = WindowInsets.isImeVisible
+    val view = LocalView.current
+    var root by remember(view) { mutableStateOf(imeShown(ViewCompat.getRootWindowInsets(view))) }
+    DisposableEffect(view) {
+        val read = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            root = imeShown(ViewCompat.getRootWindowInsets(view))
+        }
+        val obs = view.viewTreeObserver
+        obs.addOnGlobalLayoutListener(read)
+        onDispose { if (obs.isAlive) obs.removeOnGlobalLayoutListener(read) else view.viewTreeObserver.removeOnGlobalLayoutListener(read) }
+    }
+    return forced ?: (compose || root)
 }
 
 internal fun navIcon(dest: String): ImageVector = when (dest) {

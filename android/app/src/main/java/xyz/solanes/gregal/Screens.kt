@@ -6,8 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material.icons.rounded.Close
@@ -367,6 +365,21 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
     }
 }
 
+/**
+ * Els xips sobre el compositor de Codi (pur: testejable): «special» (mode
+ * objectiu o depuració) i «readonly» (només lectura), que es desfan d'un toc.
+ * Mai l'autonomia total ni el revisor: ja els diu el cadenat del compositor.
+ */
+internal fun codeModeChips(mode: String): List<String> = buildList {
+    if (mode in setOf("goal", "debug")) add("special")
+    if (uiModeOf(mode) == "chat") add("readonly")
+}
+
+/** El que diu el cadenat del compositor de Codi: el permís i, si hi és, el revisor (pur). */
+internal fun permButtonLabel(lang: String, st: ServerState): String =
+    tr(lang, "app.perm.title") + ": " + tr(lang, "app.perm." + permSelected(st.mode, st.access)) +
+        if (st.autoReview && uiModeOf(st.mode) != "chat") " · " + tr(lang, "prefs.reviewer") else ""
+
 /** El títol de la capçalera del xat de Codi: el projecte obert o, sense, «Codi» (pur: testejable). */
 internal fun codeChatTitle(lang: String, project: String): String =
     project.trim().trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { navLabel(lang, NavDest.Code) }
@@ -527,15 +540,17 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         }) { Text(tr(lang, if (published.site == null) "app.publish.action" else "app.publish.link"), fontSize = GregalSize.small) }
                     }
                 }
-                // Xips del que no és el normal: mode avançat, autonomia total
-                // i revisor de permisos.
+                // Xips del que no és el normal i es desfà d'un toc: mode avançat i
+                // només lectura (codeModeChips). L'autonomia total i el revisor ja
+                // no hi són: ocupaven una fila sencera sempre i ja es veuen al
+                // cadenat (obert i en sorra) i al «+» → Permisos.
                 // A la portada van sota el compositor: entre la salutació i el camp
                 // competien amb tots dos.
                 val modeChips: @Composable () -> Unit = {
-                    val special = st.mode in setOf("goal", "debug")
-                    val full = st.access == "full" && uiModeOf(st.mode) == "act"
-                    val readOnly = uiModeOf(st.mode) == "chat"
-                    if (special || full || st.autoReview || readOnly) {
+                    val chips = codeModeChips(st.mode)
+                    val special = "special" in chips
+                    val readOnly = "readonly" in chips
+                    if (chips.isNotEmpty()) {
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -553,16 +568,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                     tr(lang, "app.perm.readonly"), Sea,
                                     { PermIcon(false, Sea) }, onClick = { showPerm = true },
                                     onClose = { vm.setMode("act") },
-                                )
-                            } else if (full) {
-                                ComposerChip(
-                                    tr(lang, "app.perm.full"), Sand,
-                                    { PermIcon(true, Sand) }, onClick = { showPerm = true }, onClose = null,
-                                )
-                            } else if (st.autoReview) {
-                                ComposerChip(
-                                    tr(lang, "prefs.reviewer"), Sand,
-                                    { PermIcon(false, Sand) }, onClick = { showPerm = true }, onClose = null,
                                 )
                             }
                         }
@@ -639,10 +644,12 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 val readOnly = uiModeOf(st.mode) == "chat"
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = { showPerm = true }, enabled = !sending, modifier = Modifier.size(44.dp).testTag("perm-button")) {
+                                        // El cadenat diu el permís (abans també una pastilla
+                                        // «Autonomia total» o «Revisor» a sobre del camp).
                                         Icon(
                                             if (st.access == "full" && !readOnly) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                                            tr(lang, "app.perm.title") + ": " + tr(lang, "app.perm." + permSelected(st.mode, st.access)),
-                                            tint = if (readOnly) Sea else if (st.access == "full") Sand else Muted,
+                                            permButtonLabel(lang, st),
+                                            tint = if (readOnly) Sea else if (st.access == "full" || st.autoReview) Sand else Muted,
                                             modifier = Modifier.size(19.dp),
                                         )
                                     }
@@ -732,8 +739,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             // Codi s'obre l'última conversa, d'on abans no hi havia camí de
             // tornada sense el calaix. Fora mentre escrius (el teclat hi és),
             // com als Vents.
-            @OptIn(ExperimentalLayoutApi::class)
-            val typing = WindowInsets.isImeVisible
+            val typing = rememberKeyboardOpen()
             Column {
                 // Mentre falta el proveïdor no hi ha res a enviar, i amb el
                 // teclat obert el composer tapava «Desa i comença».
@@ -746,7 +752,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     )
                 }
                 // Una conversa de Codi és un xat més: la barra hi marca Xats.
-                if (!typing) GregalBottomBar(lang, NavDest.Chats, onSelect = { dest -> vm.openTab(dest) },
+                if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Chats, onSelect = { dest -> vm.openTab(dest) },
                     work = feinaBadge(vm.windAsks.collectAsState().value.size, vm.windTasks.collectAsState().value), windsName = VentNom.plural.replaceFirstChar { it.uppercase() })
             }
         },

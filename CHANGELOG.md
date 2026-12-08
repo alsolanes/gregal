@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Android: més pantalla per al xat.** A Codi ja no hi ha la pastilla fixa «Autonomia total» (ni la del revisor) sobre el camp: el permís el diu el cadenat del compositor i el «+» → Permisos. La barra de baix (Inici, Avui, Xats…) ara s'amaga de debò mentre escrius, a Codi i als Vents: el teclat es detectava d'una manera que sempre el donava per tancat. Als vents, la fila de la carpeta i la branca passa al «+» → Carpeta, i la franja de «Treballa sol» només surt mentre el vent treballa (parat, ho diuen el llamp al costat del nom i el «…» del xat). A Xats, les converses de codi porten el símbol de codi en un cercle neutre en lloc d'un vent sense cara.
+
 ## v1.131.2 - 2026-12-08 - Vents: el missatge no es perd si el torn falla
 
 - **Vents: el teu missatge ja no desapareix quan el torn falla.** Si el model queia o tallava la connexió a mitja feina, no es desava res: ni el teu missatge, ni el que el vent ja havia escrit, ni que havia fallat. En tornar a l'app (o recarregar el fil) era com si no l'haguessis enviat mai, encara que ja hagués tocat fitxers. Ara queden al fil el missatge, el que havia escrit i un avís d'error (que el model no llegeix); «Torna-ho a provar» substitueix l'intent fallat en lloc de duplicar el missatge. Aturar un torn tampoc no esborra el teu missatge.
