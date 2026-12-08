@@ -618,7 +618,9 @@ internal fun VentsComposer(
     LaunchedEffect(field.text) {
         if (field.text.startsWith("![")) ImageRefs.normalize(field).let { if (it !== field) onChange(it) }
     }
-    Column(Modifier.fillMaxWidth().background(Pagina)) {
+    // Sense fons propi: el del xat (el vel del vent o el paper) segueix fins a
+    // baix. Amb Pagina quedava una franja negra o blanca al voltant del camp.
+    Column(Modifier.fillMaxWidth()) {
         if (workCount > 0 && onWork != null) WorkStrip(lang, workCount, onWork)
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
