@@ -1,6 +1,13 @@
 package llm
 
-import "testing"
+import (
+	"bytes"
+	"encoding/json"
+	"log"
+	"os"
+	"strings"
+	"testing"
+)
 
 func TestCacheTraceNamesTheToolsThatChanged(t *testing.T) {
 	tb := []byte(`[{"type":"function","function":{"name":"read"}},{"type":"function","function":{"name":"browser"}}]`)
@@ -13,5 +20,36 @@ func TestCacheTraceNamesTheToolsThatChanged(t *testing.T) {
 	}
 	if got := namesDiff(names, names); got != "same names, new schema or order" {
 		t.Fatalf("diff = %q", got)
+	}
+}
+
+func TestCacheTraceIgnoresSideCallsBetweenSteps(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	on := cacheTrace.on
+	cacheTrace.on = true
+	defer func() { cacheTrace.on = on }()
+	raw := func(s ...string) []json.RawMessage {
+		out := make([]json.RawMessage, len(s))
+		for i, x := range s {
+			out[i] = json.RawMessage(`{"role":"user","content":"` + x + `"}`)
+		}
+		return out
+	}
+	eines := []any{map[string]any{"type": "function", "function": map[string]any{"name": "bash"}}}
+	const m = "trace-side-model"
+	traceCachePrefix(m, raw("sys", "fes una web"), eines)
+	traceCachePrefix(m, raw("sys", "fes una web", "pas 1"), eines)
+	traceCachePrefix(m, raw("lliçons", "resumeix"), nil)
+	buf.Reset()
+	traceCachePrefix(m, raw("sys", "fes una web", "pas 1", "pas 2"), eines)
+	if got := buf.String(); !strings.Contains(got, "append-only") || strings.Contains(got, "TOOLS CHANGED") {
+		t.Fatalf("traça = %q", got)
+	}
+	buf.Reset()
+	traceCachePrefix(m, raw("sys", "fes una web", "canviat"), eines)
+	if got := buf.String(); !strings.Contains(got, "REWROTE msg 2") {
+		t.Fatalf("traça = %q", got)
 	}
 }

@@ -17,11 +17,28 @@ import (
 // tornar a processar tot el que ve després.
 var cacheTrace = struct {
 	sync.Mutex
-	on    bool
-	last  map[string][]json.RawMessage
-	tools map[string][32]byte
-	names map[string][]string
-}{on: os.Getenv("GREGAL_CACHE_TRACE") != "", last: map[string][]json.RawMessage{}, tools: map[string][32]byte{}, names: map[string][]string{}}
+	on   bool
+	ring map[string][]traceEntry
+}{on: os.Getenv("GREGAL_CACHE_TRACE") != "", ring: map[string][]traceEntry{}}
+
+// traceEntry és una petició recent d'un model (traceRing per model).
+type traceEntry struct {
+	msgs  []json.RawMessage
+	tools [32]byte
+	names []string
+}
+
+const traceRing = 4
+
+// commonPrefix diu quants missatges comparteixen dues peticions des del
+// principi i quants caràcters fan.
+func commonPrefix(a, b []json.RawMessage) (n, chars int) {
+	for n < len(a) && n < len(b) && bytes.Equal(a[n], b[n]) {
+		chars += len(a[n])
+		n++
+	}
+	return n, chars
+}
 
 // toolNames treu els noms de les eines tal com van al servidor.
 func toolNames(tb []byte) []string {
@@ -71,28 +88,36 @@ func traceCachePrefix(model string, msgs []json.RawMessage, tools []any) {
 	th := sha256.Sum256(tb)
 	cacheTrace.Lock()
 	defer cacheTrace.Unlock()
-	prev, seen := cacheTrace.last[model]
-	prevTools, prevNames := cacheTrace.tools[model], cacheTrace.names[model]
 	names := toolNames(tb)
-	cacheTrace.last[model] = msgs
-	cacheTrace.tools[model] = th
-	cacheTrace.names[model] = names
+	now := traceEntry{msgs: msgs, tools: th, names: names}
 	total := 0
 	for _, m := range msgs {
 		total += len(m)
 	}
-	if !seen {
+	// Es compara amb la petició recent més semblant, no amb l'última: les
+	// crides laterals (lliçons, títol, resum) van al mateix model enmig d'un
+	// torn i, comparades amb el pas següent, semblaven un canvi d'eines.
+	ring := cacheTrace.ring[model]
+	best, bestDiff, bestStable := -1, -1, 0
+	for i, e := range ring {
+		d, st := commonPrefix(msgs, e.msgs)
+		if d > bestDiff || (d == bestDiff && e.tools == th) {
+			best, bestDiff, bestStable = i, d, st
+		}
+	}
+	if best < 0 || bestDiff == 0 {
+		ring = append(ring, now)
+		if len(ring) > traceRing {
+			ring = ring[1:]
+		}
+		cacheTrace.ring[model] = ring
 		log.Printf("cache-trace model=%s msgs=%d chars=%d first", model, len(msgs), total)
 		return
 	}
-	diff, stable := len(msgs), 0
-	for i, m := range msgs {
-		if i >= len(prev) || !bytes.Equal(m, prev[i]) {
-			diff = i
-			break
-		}
-		stable += len(m)
-	}
+	pe := ring[best]
+	ring[best] = now
+	prev, prevTools, prevNames := pe.msgs, pe.tools, pe.names
+	diff, stable := bestDiff, bestStable
 	toolsChanged := th != prevTools
 	what := "append-only"
 	switch {
