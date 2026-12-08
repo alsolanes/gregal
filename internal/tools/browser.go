@@ -324,9 +324,16 @@ func (b *Browser) httpBase() string { return fmt.Sprintf("http://127.0.0.1:%d", 
 // (mesurat: 15 min de pas «browser» sense cap error).
 var cdpHTTP = &http.Client{Timeout: 10 * time.Second}
 
+// BrowserUnavailableAdvice és el que el model ha de fer sense navegador. Sense
+// això, un vent que no podia obrir Chrome escrivia una bateria de tests amb
+// jsdom (vint passos de més) per imitar-lo.
+const BrowserUnavailableAdvice = "Do not imitate it with jsdom, puppeteer, playwright or your own scripts: check the code with a syntax check (node --check) and curl, finish the job, and say in one line that the visual check could not be done."
+
 // esperaCDP espera que el port de depuració respongui (arrencada).
-func (b *Browser) esperaCDP() error {
-	dl := time.Now().Add(15 * time.Second)
+func (b *Browser) esperaCDP() error { return b.esperaCDPFor(15 * time.Second) }
+
+func (b *Browser) esperaCDPFor(max time.Duration) error {
+	dl := time.Now().Add(max)
 	for time.Now().Before(dl) {
 		resp, err := cdpHTTP.Get(b.httpBase() + "/json/version")
 		if err == nil {
@@ -337,7 +344,7 @@ func (b *Browser) esperaCDP() error {
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
-	return fmt.Errorf("browser: el navegador no respon al port de depuració %d", b.port)
+	return fmt.Errorf("browser: Chrome did not open its debugging port %d, so the browser is not available on this machine for now. %s", b.port, BrowserUnavailableAdvice)
 }
 
 // connectaPagina obre (o reutilitza) una pestanya i s'hi connecta.

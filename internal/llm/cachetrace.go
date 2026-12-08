@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+	"strings"
 	"sync"
 )
 
@@ -19,7 +20,48 @@ var cacheTrace = struct {
 	on    bool
 	last  map[string][]json.RawMessage
 	tools map[string][32]byte
-}{on: os.Getenv("GREGAL_CACHE_TRACE") != "", last: map[string][]json.RawMessage{}, tools: map[string][32]byte{}}
+	names map[string][]string
+}{on: os.Getenv("GREGAL_CACHE_TRACE") != "", last: map[string][]json.RawMessage{}, tools: map[string][32]byte{}, names: map[string][]string{}}
+
+// toolNames treu els noms de les eines tal com van al servidor.
+func toolNames(tb []byte) []string {
+	var ts []struct {
+		Function struct {
+			Name string `json:"name"`
+		} `json:"function"`
+	}
+	_ = json.Unmarshal(tb, &ts)
+	out := make([]string, 0, len(ts))
+	for _, t := range ts {
+		out = append(out, t.Function.Name)
+	}
+	return out
+}
+
+// namesDiff diu quines eines hi ha de més (+) i de menys (-).
+func namesDiff(prev, now []string) string {
+	had := map[string]bool{}
+	for _, n := range prev {
+		had[n] = true
+	}
+	has := map[string]bool{}
+	var out []string
+	for _, n := range now {
+		has[n] = true
+		if !had[n] {
+			out = append(out, "+"+n)
+		}
+	}
+	for _, n := range prev {
+		if !has[n] {
+			out = append(out, "-"+n)
+		}
+	}
+	if len(out) == 0 {
+		return "same names, new schema or order"
+	}
+	return strings.Join(out, " ")
+}
 
 func traceCachePrefix(model string, msgs []json.RawMessage, tools []any) {
 	if !cacheTrace.on {
@@ -30,9 +72,11 @@ func traceCachePrefix(model string, msgs []json.RawMessage, tools []any) {
 	cacheTrace.Lock()
 	defer cacheTrace.Unlock()
 	prev, seen := cacheTrace.last[model]
-	prevTools := cacheTrace.tools[model]
+	prevTools, prevNames := cacheTrace.tools[model], cacheTrace.names[model]
+	names := toolNames(tb)
 	cacheTrace.last[model] = msgs
 	cacheTrace.tools[model] = th
+	cacheTrace.names[model] = names
 	total := 0
 	for _, m := range msgs {
 		total += len(m)
@@ -53,7 +97,7 @@ func traceCachePrefix(model string, msgs []json.RawMessage, tools []any) {
 	what := "append-only"
 	switch {
 	case toolsChanged:
-		what = "TOOLS CHANGED (whole prompt recomputed on most templates)"
+		what = "TOOLS CHANGED (" + namesDiff(prevNames, names) + "; whole prompt recomputed on most templates)"
 	case diff < len(prev):
 		role := ""
 		var r struct {

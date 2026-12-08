@@ -51,7 +51,7 @@ func lessonLines(body string) []string {
 	var out []string
 	for _, l := range strings.Split(body, "\n") {
 		l = strings.TrimSpace(l)
-		if strings.HasPrefix(l, "- ") && len(l) > 4 && !staleRemindLesson(l) && !blockedToolLesson(l) {
+		if strings.HasPrefix(l, "- ") && len(l) > 4 && !staleRemindLesson(l) && !blockedToolLesson(l) && !extraCheckLesson(l) {
 			out = append(out, l)
 		}
 	}
@@ -87,7 +87,7 @@ func (s *Server) addWindLessons(windID string, nous []string) (int, error) {
 		if !strings.HasPrefix(l, "- ") {
 			l = "- " + strings.TrimLeft(l, "-*• ")
 		}
-		if len([]rune(l)) > 260 || len(l) < 8 || blockedToolLesson(l) {
+		if len([]rune(l)) > 260 || len(l) < 8 || blockedToolLesson(l) || extraCheckLesson(l) {
 			continue
 		}
 		k := lessonKey(l)
@@ -203,7 +203,7 @@ func (s *Server) windLessonsLearn(w companion.Wind, task, reply, trace string) {
 	b.WriteString("You keep the work playbook of " + w.Name + ", a specialist helper whose trade is: " + w.Role + ".\n")
 	b.WriteString("Below is the trace of a job it just did on this server (tool calls, what failed, what worked) and its final answer.\n")
 	b.WriteString("Write 0-3 NEW lessons that will make the next similar job faster or avoid a repeated error: facts about this environment (which commands and tools exist and work here, which commands are blocked and the alternative that worked; never that web_search, web_fetch, web_images or image are blocked or disabled: a failure or a research-budget cut there is temporary), fixes to errors that happened, steps that proved necessary, patterns that worked well.\n")
-	b.WriteString("Rules: each lesson is ONE line starting with '- ', imperative and concrete (a command, a flag, a file name), at most 200 characters, in the user's language (Catalan if unsure). Nothing specific to this one project's content. No lesson that repeats a known one. If there is nothing new worth keeping, reply exactly NONE.\n")
+	b.WriteString("Rules: each lesson is ONE line starting with '- ', imperative and concrete (a command, a flag, a file name), at most 200 characters, in the user's language (Catalan if unsure). Nothing specific to this one project's content. Never a lesson that adds checking steps (re-reading or grepping a file after write/edit/patch, a second verification pass, a separate script to validate the output): the tools already say whether they worked, and every extra check makes every later job slower. Lessons that save steps are the valuable ones. No lesson that repeats a known one. If there is nothing new worth keeping, reply exactly NONE.\n")
 	if len(known) > 0 {
 		b.WriteString("\nKnown lessons (do NOT repeat):\n" + strings.Join(known, "\n") + "\n")
 	}
@@ -228,6 +228,32 @@ func (s *Server) windLessonsLearn(w companion.Wind, task, reply, trace string) {
 		}
 	}
 	_, _ = s.addWindLessons(w.ID, nous)
+}
+
+// extraCheckLesson: una lliçó que afegeix comprovacions a cada feina («verifica
+// el patch amb grep», «fes una segona passada amb un script separat»). El
+// model lateral les apuntava com a «passos que han funcionat» i el vent les
+// seguia totes: una web de cafeteria acabava amb grep després de cada edició
+// i una bateria de tests amb jsdom, el doble de passos que un altre agent amb
+// el mateix model. Les eines ja diuen si han anat bé.
+func extraCheckLesson(line string) bool {
+	l := strings.ToLower(line)
+	check := false
+	for _, w := range []string{"verific", "comprov", "valida", "revisa", "confirm", "verify", "check", "double-check"} {
+		if strings.Contains(l, w) {
+			check = true
+			break
+		}
+	}
+	if !check {
+		return false
+	}
+	for _, how := range []string{"grep", "segona passada", "second pass", "script separat", "separate script", "un altre script", "another script", "jsdom", "puppeteer", "playwright", "torna a llegir", "rellegeix", "re-read", "read it again", "node -e", "python -c"} {
+		if strings.Contains(l, how) {
+			return true
+		}
+	}
+	return false
 }
 
 // staleRemindLesson: abans de la v1.55 la política de la sessió denegava

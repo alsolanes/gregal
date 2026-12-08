@@ -36,15 +36,17 @@ type turnRecord struct {
 	Steps        int    `json:"steps,omitempty"`
 	ModelMs      int64  `json:"model_ms,omitempty"`
 	ToolsMs      int64  `json:"tools_ms,omitempty"`
-	WaitMs       int64  `json:"wait_ms,omitempty"` // esperant la persona (permís o pregunta); només als torns d'agent
-	Prompt       int    `json:"prompt_tokens,omitempty"`
-	Completion   int    `json:"completion_tokens,omitempty"`
-	Cached       int    `json:"cached_prompt_tokens,omitempty"`
-	ModelCalls   int    `json:"model_calls,omitempty"`
-	UsageCalls   int    `json:"usage_calls,omitempty"`
-	UsageSource  string `json:"usage_source,omitempty"`
-	Outcome      string `json:"outcome"` // ok, partial, stopped, waiting, error
-	Error        string `json:"error,omitempty"`
+	// ToolsByMs reparteix ToolsMs per eina (el navegador, per acció).
+	ToolsByMs   map[string]int64 `json:"tools_by_ms,omitempty"`
+	WaitMs      int64            `json:"wait_ms,omitempty"` // esperant la persona (permís o pregunta); només als torns d'agent
+	Prompt      int              `json:"prompt_tokens,omitempty"`
+	Completion  int              `json:"completion_tokens,omitempty"`
+	Cached      int              `json:"cached_prompt_tokens,omitempty"`
+	ModelCalls  int              `json:"model_calls,omitempty"`
+	UsageCalls  int              `json:"usage_calls,omitempty"`
+	UsageSource string           `json:"usage_source,omitempty"`
+	Outcome     string           `json:"outcome"` // ok, partial, stopped, waiting, error
+	Error       string           `json:"error,omitempty"`
 }
 
 // turnLogMaxBytes: en passar-ho, el fitxer es mou a turns.jsonl.1 (només es
@@ -223,6 +225,12 @@ func (t *turnLog) finish(err error, stopped, partial bool, tt *tempsTorn) {
 	if tt != nil {
 		rec.Steps = tt.passos
 		rec.ModelMs, rec.ToolsMs = tt.model.Milliseconds(), tt.eines.Milliseconds()
+		for k, d := range tt.perEina {
+			if rec.ToolsByMs == nil {
+				rec.ToolsByMs = map[string]int64{}
+			}
+			rec.ToolsByMs[k] = d.Milliseconds()
+		}
 	}
 	if t.meter != nil {
 		u, calls, measured := t.meter.Total()

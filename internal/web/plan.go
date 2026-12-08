@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -64,22 +65,77 @@ type tempsTorn struct {
 	passos int
 	model  time.Duration
 	eines  time.Duration
+	// perEina reparteix el temps d'eines per nom (browser per acció):
+	// «on se'n va el temps» sense guardar cap argument.
+	perEina map[string]time.Duration
 }
 
 // loopTemps compta passos i temps d'un loop de lectura, per saber on s'espera.
 type loopTemps struct {
-	mu     sync.Mutex
-	passos int
-	model  time.Duration
-	eines  time.Duration
+	mu      sync.Mutex
+	passos  int
+	model   time.Duration
+	eines   time.Duration
+	perEina map[string]time.Duration
 }
 
 func (t *loopTemps) addModel(d time.Duration) { t.mu.Lock(); t.passos++; t.model += d; t.mu.Unlock() }
-func (t *loopTemps) addEina(d time.Duration)  { t.mu.Lock(); t.eines += d; t.mu.Unlock() }
+func (t *loopTemps) addEina(name string, d time.Duration) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.eines += d
+	if t.perEina == nil {
+		t.perEina = map[string]time.Duration{}
+	}
+	t.perEina[name] += d
+}
+
+// toolTimeKey és el nom amb què es compta el temps d'una crida: el de l'eina,
+// i per al navegador també l'acció (un valor de la llista, mai text lliure).
+func toolTimeKey(name, argsJSON string) string {
+	if name != "browser" {
+		return name
+	}
+	var a struct {
+		Action string `json:"action"`
+	}
+	_ = json.Unmarshal([]byte(argsJSON), &a)
+	for _, ok := range tools.BrowserActions {
+		if a.Action == ok {
+			return name + "." + ok
+		}
+	}
+	return name
+}
 
 // String resumeix el torn: «3 passos · model 21.4s · eines 9.8s».
 func (t tempsTorn) String() string {
-	return fmt.Sprintf("%d passos · model %.1fs · eines %.1fs", t.passos, t.model.Seconds(), t.eines.Seconds())
+	out := fmt.Sprintf("%d passos · model %.1fs · eines %.1fs", t.passos, t.model.Seconds(), t.eines.Seconds())
+	if top := t.topEines(4); top != "" {
+		out += " (" + top + ")"
+	}
+	return out
+}
+
+// topEines diu les n eines que més temps s'han endut: «browser.screenshot 41.2s, bash 30.0s».
+func (t tempsTorn) topEines(n int) string {
+	type kv struct {
+		k string
+		d time.Duration
+	}
+	var all []kv
+	for k, d := range t.perEina {
+		all = append(all, kv{k, d})
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].d > all[j].d || (all[i].d == all[j].d && all[i].k < all[j].k) })
+	var parts []string
+	for i, e := range all {
+		if i == n || e.d < time.Second {
+			break
+		}
+		parts = append(parts, fmt.Sprintf("%s %.1fs", e.k, e.d.Seconds()))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // runReadOnlyLoop fa un loop d'exploració (decisions inspect: escriure queda
@@ -335,7 +391,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 					return s.connexioWaitText(ctx, res), nil, nil
 				}
 			}
-			defer func(t0 time.Time) { temps.addEina(time.Since(t0)) }(time.Now())
+			defer func(t0 time.Time) { temps.addEina(toolTimeKey(name, argsJSON), time.Since(t0)) }(time.Now())
 			// Gregal consulta un especialista: el torn del vent corre a part.
 			if name == "wind" && windIsMainCtx(ctx) {
 				out, err := gregalWindTool(s, ctx, argsJSON)
@@ -770,7 +826,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	}
 	res := exploracio{text: strings.TrimSpace(out), parcial: loop.Parcial, motiu: loop.Motiu, hist: loop.Hist, esgotat: enc != nil && loop.Esgotat}
 	temps.mu.Lock()
-	res.temps = tempsTorn{passos: temps.passos, model: temps.model, eines: temps.eines}
+	res.temps = tempsTorn{passos: temps.passos, model: temps.model, eines: temps.eines, perEina: temps.perEina}
 	temps.mu.Unlock()
 	return res, err
 }
