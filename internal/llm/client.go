@@ -88,6 +88,52 @@ func (m Message) MarshalJSON() ([]byte, error) {
 	return marshalMessage(m, false)
 }
 
+// UnmarshalJSON llegeix el que MarshalJSON escriu: el content com a text o,
+// quan el missatge porta imatges, com a parts (text + image_url). Abans
+// només s'acceptava el text, i un encàrrec que havia mirat una captura
+// (read_image) ja no es podia tornar a llegir del disc: no arrencava en
+// segon pla i el vent responia «apuntat» a tot sense fer res.
+func (m *Message) UnmarshalJSON(b []byte) error {
+	type wire Message
+	var aux struct {
+		*wire
+		Content json.RawMessage `json:"content,omitempty"`
+	}
+	aux.wire = (*wire)(m)
+	if err := json.Unmarshal(b, &aux); err != nil {
+		return err
+	}
+	m.Content, m.Images = "", nil
+	raw := bytes.TrimSpace(aux.Content)
+	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
+		return nil
+	}
+	if raw[0] == '"' {
+		return json.Unmarshal(raw, &m.Content)
+	}
+	var parts []struct {
+		Type     string `json:"type"`
+		Text     string `json:"text"`
+		ImageURL *struct {
+			URL string `json:"url"`
+		} `json:"image_url"`
+	}
+	if err := json.Unmarshal(raw, &parts); err != nil {
+		return err
+	}
+	var texts []string
+	for _, p := range parts {
+		switch {
+		case p.ImageURL != nil && p.ImageURL.URL != "":
+			m.Images = append(m.Images, p.ImageURL.URL)
+		case p.Text != "":
+			texts = append(texts, p.Text)
+		}
+	}
+	m.Content = strings.Join(texts, "\n")
+	return nil
+}
+
 // marshalMessage construeix el missatge wire. sanitize només s'activa per a
 // la petició al provider; la persistència de sessions ha de conservar els
 // arguments originals encara que siguin invàlids.
