@@ -34,42 +34,41 @@ class ExploreFoldUiTest {
         ui.onAllNodes(hasClickAction())[0].performClick()
     }
 
-    // Les crides van dins de frases (tasca 009): la fila «Explorat» és una pastilla i s'obre en tocar-la.
-    @Test fun consecutiveExplorationFoldsIntoOneChipThatOpensAndCloses() {
+    // Com a opencode: les crides es veuen sempre, una fila plana per crida (sense
+    // caixes), i les d'exploració seguides es pleguen en una sola fila.
+    @Test fun consecutiveExplorationFoldsIntoOneRowAndOpensOnTap() {
         show(
             tool("1", "read", """{"path":"a.go"}"""),
             tool("2", "bash", """{"command":"ls src"}"""),
             tool("3", "edit", """{"path":"a.go","old_string":"x","new_string":"y"}"""),
         )
-        // Sense narració, la frase la posa Gregal en una sola línia; les pastilles surten en tocar-la.
-        ui.onNodeWithText("Ha editat fitxers").assertIsDisplayed()
-        ui.onNodeWithText("a.go +1 −1").assertDoesNotExist()
-        ui.onNodeWithText("Ha editat fitxers").performClick()
+        // Sense narració no s'inventa cap frase: es veuen les crides.
+        ui.onNodeWithText("Ha editat fitxers").assertDoesNotExist()
         ui.onNodeWithText("1 fitxer · 1 llistat").assertIsDisplayed()
         ui.onNodeWithText("a.go +1 −1").assertIsDisplayed()
-        ui.onNodeWithText("Explorat").assertDoesNotExist()
-        ui.onNodeWithText("Edita").assertDoesNotExist()
-        ui.onNodeWithText("1 fitxer · 1 llistat").performClick()
-        ui.onNodeWithText("Explorat").assertIsDisplayed()
-        ui.onNodeWithText("Llista").assertIsDisplayed()
+        // Obrir la fila plegada ensenya les crides de dins.
+        ui.onAllNodesWithTag("tool-row")[0].performClick()
+        // Les crides de dins, cadascuna amb el seu verb.
         ui.onNodeWithText("src").assertIsDisplayed()
-        ui.onAllNodesWithText("1 fitxer · 1 llistat")[0].performClick()
-        ui.onNodeWithText("Explorat").assertDoesNotExist()
+        ui.onNodeWithText("Llegeix").assertIsDisplayed()
+        // I tancar-la, les amaga.
+        ui.onAllNodesWithTag("tool-row")[0].performClick()
+        ui.onNodeWithText("src").assertDoesNotExist()
+        // La sortida d'una crida, a sota.
         ui.onNodeWithText("a.go +1 −1").performClick()
         ui.onNodeWithText("Edita").assertIsDisplayed()
         ui.onNodeWithText("sortida").assertIsDisplayed()
         ui.onNodeWithText("a.go +1 −1").performClick()
-        ui.onNodeWithText("Edita").assertDoesNotExist()
+        ui.onNodeWithText("sortida").assertDoesNotExist()
     }
 
-    @Test fun narrationOwnsTheChipsAfterIt() {
+    @Test fun narrationGoesAboveAndTheCallsAreStillVisible() {
         show(
             WorkStep("n", StepKind.Note, "Busco on es valida", detail = "Busco on es valida"),
             tool("1", "read", """{"path":"src/login.go"}"""),
         )
         ui.onNodeWithText("Busco on es valida").assertIsDisplayed()
-        ui.onNodeWithText("Busco on es valida").performClick()
-        ui.onNodeWithText("login.go").assertIsDisplayed()
+        ui.onNodeWithText("src/login.go").assertIsDisplayed()
         ui.onNodeWithText("Ha mirat els fitxers").assertDoesNotExist()
     }
 
@@ -80,7 +79,7 @@ class ExploreFoldUiTest {
         ui.setContent { MaterialTheme { WorkGroupCard(work, null, "", "ca") } }
         ui.onAllNodes(hasClickAction())[0].performClick()
         ui.onNodeWithText("TS2304: x").assertIsDisplayed()
-        ui.onNodeWithText("npm run build · codi 2").performClick()
+        ui.onNodeWithText("npm run build").performClick()
         ui.onNodeWithText("TS2304: x").assertDoesNotExist()
         work = work.add(tool("2", "bash", """{"command":"go vet ./..."}""", StepState.Failed, "ERROR: exit: exit status 1\nvet: y"))
         ui.onNodeWithText("vet: y").assertIsDisplayed()
@@ -98,7 +97,7 @@ class ExploreFoldUiTest {
         ui.mainClock.autoAdvance = false
         ui.setContent { MaterialTheme { WorkGroupCard(work, null, "", "ca") } }
         ui.onNodeWithText("Busco on es valida").assertIsDisplayed()
-        ui.onNodeWithText("login.go").assertIsDisplayed()
+        ui.onNodeWithText("src/login.go").assertIsDisplayed()
         work = work.close(9_000L, failed = false)
         // Acabat, ja no hi ha res que corri: el rellotge pot avançar (plegar-se és animat).
         ui.mainClock.autoAdvance = true
@@ -110,9 +109,9 @@ class ExploreFoldUiTest {
             tool("1", "bash", """{"command":"grep -rn foo src"}""", out = "ERROR: exit: exit status 1\n"),
             tool("2", "bash", """{"command":"npm run build"}""", StepState.Failed, "ERROR: exit: exit status 2\nTS2304: x"),
         )
-        ui.onNodeWithText("\"foo\" · sense resultats").assertIsDisplayed()
-        ui.onNodeWithText("Cerca").assertDoesNotExist()
-        ui.onNodeWithText("npm run build · codi 2").assertIsDisplayed()
+        ui.onNodeWithText("\"foo\"").assertIsDisplayed()
+        ui.onNodeWithText("sense resultats").assertIsDisplayed()
+        ui.onNodeWithText("codi 2").assertIsDisplayed()
         // Obert sol, i la línia del codi de sortida no es repeteix a la sortida.
         ui.onNodeWithText("TS2304: x").assertIsDisplayed()
         ui.onNodeWithText("ERROR: exit", substring = true).assertDoesNotExist()

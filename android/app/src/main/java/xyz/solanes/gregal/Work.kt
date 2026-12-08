@@ -504,7 +504,9 @@ fun toolSentence(calls: List<Pair<String, String>>, lang: String = "ca", running
     return t["${k}used"]!!.replace("{x}", MCP_SERVER.find(name)?.groupValues?.get(1) ?: t[name] ?: name)
 }
 
-data class ToolChip(val icon: String, val text: String)
+data class ToolChip(val icon: String, val text: String,
+    /** El verb traduït («Llegeix», «Cerca», «Ordre»): a la fila va abans del destí, en gris. */
+    val verb: String = "")
 
 private val CHIP_ICONS = setOf("search", "read", "edit", "test", "run", "git", "web", "browser")
 private val WEB_HOST = Regex("^[a-z]+://([^/?#]+)", RegexOption.IGNORE_CASE)
@@ -515,10 +517,17 @@ fun toolChip(name: String, args: String, lang: String = "ca"): ToolChip {
     val s = summarizeTool(name, args, lang)
     val o = MiniJson.obj(args).orEmpty()
     fun base(p: String) = p.replace(Regex("[/\\\\]+$"), "").split('/', '\\').last()
+    // El camí, però amb el nom del fitxer sempre visible: «…/agent/loop.go».
+    fun shortPath(p: String): String {
+        val parts = p.replace(Regex("[/\\\\]+$"), "").split('/', '\\').filter { it.isNotEmpty() }
+        return if (parts.size <= 2) p else parts.takeLast(2).joinToString("/")
+    }
     val text = when {
-        name == "edit" || name == "patch" -> base(s.target) + if (s.meta.isNotEmpty()) " ${s.meta}" else ""
-        name == "write" -> lineCount(o["content"] as? String ?: "").let { n -> base(s.target) + if (n > 0) " +$n" else "" }
-        name == "read" || name == "read_image" || name.startsWith("office_") || name.startsWith("pdf_") -> base(s.target)
+        // El camí sencer (com opencode), no només el nom: amb tres «index.ts»
+        // no se sap de quin projecte és.
+        name == "edit" || name == "patch" -> shortPath(s.target) + if (s.meta.isNotEmpty()) " ${s.meta}" else ""
+        name == "write" -> lineCount(o["content"] as? String ?: "").let { n -> shortPath(s.target) + if (n > 0) " +$n" else "" }
+        name == "read" || name == "read_image" || name.startsWith("office_") || name.startsWith("pdf_") -> shortPath(s.target)
         name == "web_fetch" -> WEB_HOST.find(s.target)?.groupValues?.get(1) ?: s.target
         f == "git" && name == "bash" -> "git ${s.target}"
         f == "test" || f == "run" -> (o["command"] as? String ?: "").replace(CD_PREFIX, "")
@@ -527,7 +536,7 @@ fun toolChip(name: String, args: String, lang: String = "ca"): ToolChip {
             .filter { it.isNotEmpty() }.joinToString(" · ")
         else -> s.target.ifEmpty { s.label }
     }
-    return ToolChip(if (f in CHIP_ICONS) f else "tool", oneLine(text.ifEmpty { s.label }, 48))
+    return ToolChip(if (f in CHIP_ICONS) f else "tool", oneLine(text.ifEmpty { s.target.ifEmpty { s.label } }, 80), s.label)
 }
 
 /** Com ha anat una crida: state és done, failed o quiet (o running, per a una pastilla en curs). */
@@ -563,7 +572,8 @@ fun stepChip(row: List<WorkStep>, lang: String = "ca"): Pair<ToolChip, ToolOutco
             row.any { it.state == StepState.Running } -> "running"
             else -> "done"
         }
-        return ToolChip("search", exploreSummary(row.map { it.explore }, lang).target) to ToolOutcome(state)
+        val sum = exploreSummary(row.map { it.explore }, lang)
+        return ToolChip("search", sum.target, sum.label) to ToolOutcome(state)
     }
     val s = row[0]
     val res = toolOutcome(s.tool, s.args, s.detail, lang)

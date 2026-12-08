@@ -369,17 +369,22 @@ private fun StepRow(s: WorkStep, last: Boolean, lang: String, fold: List<WorkSte
                 Column(Modifier.padding(top = 6.dp)) {
                     fold.forEachIndexed { j, c -> StepRow(c, last = j == fold.lastIndex, lang = lang) }
                 }
-            } else if (showDetail) {
-                Surface(shape = RoundedCornerShape(8.dp), color = CodeDark,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text(
-                        toolOutputShown(s.tool, s.detail).take(2500), color = Tinta, fontSize = GregalSize.caption, lineHeight = 16.sp,
-                        fontFamily = FontFamily.Monospace, maxLines = 24, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.heightIn(max = 360.dp).horizontalScroll(rememberScrollState()).padding(10.dp),
-                    )
-                }
-            }
+            } else if (showDetail) ToolOutputBlock(toolOutputShown(s.tool, s.detail))
         }
+    }
+}
+
+/** La sortida d'una crida, en monospace i amb scroll: el que s'obre sota la fila. */
+@Composable
+private fun ToolOutputBlock(text: String) {
+    if (text.isBlank()) return
+    Surface(shape = RoundedCornerShape(8.dp), color = CodeDark,
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text(
+            text.take(2500), color = Tinta, fontSize = GregalSize.caption, lineHeight = 16.sp,
+            fontFamily = FontFamily.Monospace, maxLines = 24, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.heightIn(max = 360.dp).horizontalScroll(rememberScrollState()).padding(10.dp),
+        )
     }
 }
 
@@ -409,64 +414,53 @@ private fun TimelineRow(color: Color, running: Boolean, last: Boolean, content: 
  * d'una crida s'obre a sota en tocar-ne la pastilla; les que fallen ja hi
  * surten obertes.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SentenceRow(line: WorkLine, last: Boolean, lang: String) {
     val chips = line.calls.map { stepChip(it, lang) }
-    val failed = line.calls.filterIndexed { j, _ -> chips[j].second.state == "failed" }.map { it[0].id }.toSet()
-    var opened by remember { mutableStateOf(failed) }
-    var unfolded by remember { mutableStateOf(false) }
-    // Només les que fallen de nou s'obren soles: una que ja has tancat es queda tancada.
-    var seenFailed by remember { mutableStateOf(failed) }
-    LaunchedEffect(failed) {
-        opened = opened + (failed - seenFailed)
-        seenFailed = seenFailed + failed
+    var opened by remember { mutableStateOf(setOf<String>()) }
+    // Les que fallen s'obren soles (allà hi ha el que s'ha de llegir) UNA vegada:
+    // una que has tancat es queda tancada, i les de després s'obren igualment.
+    var seenFailed by remember { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(line) {
+        val failed = line.calls.filterIndexed { j, row ->
+            chips.getOrNull(j)?.second?.state == "failed" && row.any { toolOutputShown(it.tool, it.detail).isNotBlank() }
+        }.map { it[0].id }.toSet()
+        val fresh = failed - seenFailed
+        if (fresh.isNotEmpty()) { opened = opened + fresh; seenFailed = seenFailed + fresh }
     }
     val running = chips.any { it.second.state == "running" }
+    val failed = chips.any { it.second.state == "failed" }
     val note = line.step
     val color = when {
         running -> Sea
-        failed.isNotEmpty() -> Red
+        failed -> Red
         note != null -> Lila
         else -> Muted
     }
     TimelineRow(color, running = running, last = last) {
-        Column(Modifier.weight(1f).padding(start = 6.dp, end = 4.dp, top = 2.dp, bottom = 8.dp)) {
-            val showChips = unfolded || running || failed.isNotEmpty()
-            val arrow = if (running || failed.isNotEmpty()) "" else if (showChips) "⌄" else "›"
-            Row(Modifier.clickable(role = Role.Button) { unfolded = !unfolded }.testTag("work-sentence"),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (note != null) Text(note.detail.ifBlank { note.label }, color = Ink, fontSize = GregalSize.small, modifier = Modifier.weight(1f, fill = false))
-                else Text(toolSentence(line.calls.flatten().map { it.tool to it.args }, lang, running), color = Muted, fontSize = GregalSize.small, modifier = Modifier.weight(1f, fill = false))
-                if (arrow.isNotEmpty()) Text(arrow, color = Muted, fontSize = GregalSize.small)
+        Column(Modifier.weight(1f).padding(start = 4.dp, end = 4.dp, bottom = 6.dp)) {
+            // La narració del model, si n'hi ha: una línia en gris sobre les
+            // eines. Si no en va dir cap, no s'inventa cap frase: es veuen les crides.
+            if (note != null && note.detail.ifBlank { note.label }.isNotBlank()) {
+                Text(note.detail.ifBlank { note.label }, color = Muted, fontSize = GregalSize.small,
+                    modifier = Modifier.padding(start = 6.dp, top = 2.dp, bottom = 2.dp))
             }
-            if (showChips) FlowRow(
-                Modifier.padding(top = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                line.calls.forEachIndexed { j, row ->
-                    val id = row[0].id
-                    StepChip(chips[j].first, chips[j].second, open = id in opened) {
-                        opened = if (id in opened) opened - id else opened + id
-                    }
+            line.calls.forEachIndexed { j, row ->
+                val id = row[0].id
+                val (chip, res) = chips[j]
+                val hasOutput = row.any { toolOutputShown(it.tool, it.detail).isNotBlank() }
+                ToolRow(chip, res, open = id in opened && hasOutput) {
+                    opened = if (id in opened) opened - id else opened + id
                 }
-            }
-            val shown = if (showChips) line.calls.indices.filter { line.calls[it][0].id in opened } else emptyList()
-            shown.forEachIndexed { j, k ->
-                val row = line.calls[k]
-                key(row[0].id) {
-                    Box(Modifier.padding(top = 6.dp)) {
-                        if (row.size == 1) StepRow(row[0], last = j == shown.lastIndex, lang = lang, open = true)
-                        else {
-                            val sum = exploreSummary(row.map { it.explore }, lang)
-                            val state = when (chips[k].second.state) {
-                                "running" -> StepState.Running
-                                "failed" -> StepState.Failed
-                                else -> StepState.Ok
+                // Sense sortida no hi ha res a desplegar: la nota de la fila ja ho diu tot.
+                if (id in opened && hasOutput) {
+                    key(id) {
+                        Box(Modifier.padding(start = 26.dp, top = 2.dp, bottom = 4.dp)) {
+                            if (row.size == 1) ToolOutputBlock(toolOutputShown(row[0].tool, row[0].detail))
+                            else Column {
+                                // Les crides de dins, cadascuna amb el seu detall.
+                                row.forEachIndexed { k, c -> StepRow(c, last = k == row.lastIndex, lang = lang) }
                             }
-                            StepRow(WorkStep("fold-" + row[0].id, StepKind.Tool, sum.label, sum.target, state = state),
-                                last = j == shown.lastIndex, lang = lang, fold = row, open = true)
                         }
                     }
                 }
@@ -475,28 +469,42 @@ private fun SentenceRow(line: WorkLine, last: Boolean, lang: String) {
     }
 }
 
+/**
+ * Una crida, com a opencode: una fila plana, sense caixa ni fons (que amb deu
+ * eines són deu requadres). La icona petita, el verb en gris, el destí en tinta
+ * i, a la dreta, com ha anat. Tocar-la obre la sortida a sota.
+ */
 @Composable
-private fun StepChip(chip: ToolChip, res: ToolOutcome, open: Boolean, onClick: () -> Unit) {
+private fun ToolRow(chip: ToolChip, res: ToolOutcome, open: Boolean, onClick: () -> Unit) {
     val color = when (res.state) {
         "running" -> Sea
         "failed" -> Red
         "quiet" -> Faint
         else -> Muted
     }
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (open) color.copy(alpha = 0.16f) else Superficie,
-        border = BorderStroke(1.dp, color.copy(alpha = if (open) 0.45f else 0.22f)),
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick),
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .background(if (open) color.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp).testTag("tool-row"),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(chipIcon(chip.icon), null, tint = color, modifier = Modifier.size(13.dp))
+        Icon(chipIcon(chip.icon), null, tint = color, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(8.dp))
+        if (chip.verb.isNotEmpty()) {
+            Text(chip.verb, color = Muted, fontSize = GregalSize.caption, maxLines = 1)
             Spacer(Modifier.width(6.dp))
-            Text(
-                chip.text + if (res.note.isNotEmpty()) " · ${res.note}" else "",
-                color = if (res.state == "done") Tinta else color, fontSize = GregalSize.caption,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+        }
+        Text(chip.text, color = if (res.state == "done") Tinta else color, fontSize = GregalSize.caption,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (res.note.isNotEmpty()) {
+            Spacer(Modifier.width(6.dp))
+            Text(res.note, color = Faint, fontSize = GregalSize.label, maxLines = 1)
+        }
+        when (res.state) {
+            "running" -> PulsingDot(Sea)
+            "failed" -> { Spacer(Modifier.width(8.dp)); Text("✕", color = Red, fontSize = GregalSize.caption) }
+            else -> Unit
         }
     }
 }

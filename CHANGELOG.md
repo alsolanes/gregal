@@ -14,6 +14,14 @@
   de 80, la cara del vent deixa de respirar mentre llisques la llista i, quan
   el fons és pla, el vel de la capçalera es pinta amb el mateix color en
   comptes de dibuixar la llista en una capa fora de pantalla a cada fotograma.
+- **Les eines es veuen com a opencode.** Cada crida és una fila plana —icona,
+  verb en gris («Llegeix», «Cerca», «Prova»), destí en tinta i, a la dreta, com
+  ha anat— en lloc d'una pastilla amb vora i fons dins d'un embolcall que
+  s'havia de desplegar. Les crides d'exploració seguides es continuen plegant
+  en una fila, però ara es veuen sempre (abans només mentre treballava o si
+  fallaven), la que falla surt en vermell amb el codi de sortida i s'obre sola,
+  i el camí dels fitxers no es perd («agent/loop.go» en comptes de «loop.go»).
+  Captures a `build/tools/` (`ToolRowLookTest`).
 - **Tocar un avís porta al missatge.** L'avís de «torn acabat» (i el que
   demana una aprovació) no duia el missatge de la resposta, i obrir el fil hi
   anava pel final: amb converses llargues, el que t'avisaven quedava enlaire.
