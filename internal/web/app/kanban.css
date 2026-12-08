@@ -103,7 +103,7 @@
    var(--ansi-N) (internal/vterm/html.go): aquí es posa la paleta de cada tema. */
 .shell-term-wrap {
   --term-bg:#0D1013; --term-head:#14181D; --term-fg:#D5DAE1; --term-dim:#8E97A3; --term-line:rgba(213,218,225,.08);
-  --term-cursor:#E8ECF1; --term-sel:rgba(224,164,88,.30);
+  --term-cursor:#E8ECF1; --term-sel:rgba(127,178,229,.30);
   --ansi-0:#3A414B; --ansi-1:#F07178; --ansi-2:#9BD88F; --ansi-3:#EBC774; --ansi-4:#82AAFF; --ansi-5:#C9A2F5; --ansi-6:#6DD3D9; --ansi-7:#C3CAD3;
   --ansi-8:#7D8693; --ansi-9:#FF9B9F; --ansi-10:#B8EBAD; --ansi-11:#F6DB9A; --ansi-12:#A9C4FF; --ansi-13:#DEC2FF; --ansi-14:#98E6EA; --ansi-15:#F5F7FA;
   position:relative; display:flex; flex-direction:column; margin:4px 0 18px; overflow:hidden;

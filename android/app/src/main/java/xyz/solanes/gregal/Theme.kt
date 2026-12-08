@@ -73,13 +73,13 @@ data class GregalPalette(
     /** Colors de les sèries dels gràfics: vius en tots dos temes (girar el to
      *  de l'accent donava grisos amb el mar del tema clar). */
     val chart: List<Color> get() = if (dark)
-        listOf(Color(0xFFE0A458), Color(0xFF7FC9C9), Color(0xFFF29A74), Color(0xFFC3ACF5), Color(0xFF8FBBD9), Color(0xFFFF9FB2))
+        listOf(Color(0xFF7FB2E5), Color(0xFF7FC9C9), Color(0xFFF29A74), Color(0xFFC3ACF5), Color(0xFF7FCF9E), Color(0xFFFF9FB2))
         else listOf(Color(0xFF0E7C66), Color(0xFFC4622D), Color(0xFF5E8000), Color(0xFF7444D6), Color(0xFF2F6FD6), Color(0xFFC2335E))
 }
 
 val DarkPal = GregalPalette(
-    sea = Color(0xFFE0A458),        // escuma: l'ocre de la marca (Instrument)
-    seaClara = Color(0xFFEDBE7E),   // escumaClara
+    sea = Color(0xFF7FB2E5),        // escuma: el blau calmat de la marca (Instrument)
+    seaClara = Color(0xFFA6CBF0),   // escumaClara
     sand = Color(0xFFF29A74),       // arena (avís): corall
     onada = Color(0xFF7FC9C9),      // aigua de vidre de mar, el toc juganer
     algua = Color(0xFF22303A),
@@ -103,8 +103,8 @@ val DarkPal = GregalPalette(
 )
 
 val LightPal = GregalPalette(
-    sea = Color(0xFF855614),        // ocre fosc
-    seaClara = Color(0xFF6F470F),
+    sea = Color(0xFF245C9E),        // blau fosc (6,8:1 sobre blanc)
+    seaClara = Color(0xFF1B4A82),
     sand = Color(0xFFA3461C),
     onada = Color(0xFF0E6670),
     algua = Color(0xFFD5DCDF),
@@ -490,7 +490,7 @@ data class GregalTema(val id: String, val clar: GregalPalette, val fosc: GregalP
 }
 
 /** El tema de qui no n'ha triat cap: «gregal», l'Instrument de
- *  `docs/identitat.md` (grafit i ocre), la mateixa que la web i el TUI.
+ *  `docs/identitat.md` (grafit i blau), la mateixa que la web i el TUI.
  *  Atmosfera (el fons blavós amb l'accent lavanda) continua sent-hi. */
 const val TemaPerDefecte = "gregal"
 

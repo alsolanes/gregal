@@ -3,7 +3,7 @@
 6 de desembre de 2026. Objectiu: menys pantalles i cap mode, sense perdre potència. Amb només els vents s'han de poder
 fer feines llargues i bones: encarregar-les, marxar, tornar, veure com van i saber quan acaben o et necessiten.
 
-Identitat sense canvis: «Instrument» (grafit #0D1417, ocre #E0A458, IBM Plex). A les pantalles amples, la barra d'icones
+Identitat sense canvis: «Instrument» (grafit #0D1417, blau #7FB2E5, IBM Plex). A les pantalles amples, la barra d'icones
 de 52 px de la web en lloc de la barra de baix.
 
 ## 1. Abans (v1.127)

@@ -6,12 +6,12 @@
    canvia el color. */
 :root {
   --panel:#151F24; --line-hi:rgba(154,169,176,.20); --ink:#F3F5F4; --muted:#95A2A8;
-  --accent:#E0A458; --amber:#F29A74; --green:#7FCF9E; --red:#F08A8A; --onada:#7FC9C9; --ombra:rgba(0,0,0,.45);
+  --accent:#7FB2E5; --amber:#F29A74; --green:#7FCF9E; --red:#F08A8A; --onada:#7FC9C9; --ombra:rgba(0,0,0,.45);
 }
 @media (prefers-color-scheme: light) {
   :root {
     --panel:#FFFFFF; --line-hi:rgba(13,20,23,.28); --ink:#0D1417; --muted:#4A575D;
-    --accent:#855614; --amber:#A3461C; --green:#2D6A3F; --red:#B0283F; --onada:#0E6670; --ombra:rgba(14,18,32,.25);
+    --accent:#245C9E; --amber:#A3461C; --green:#2D6A3F; --red:#B0283F; --onada:#0E6670; --ombra:rgba(14,18,32,.25);
   }
 }
 html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:transparent; user-select:none; }
