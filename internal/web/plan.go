@@ -747,6 +747,12 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			// Caiguda passatgera del proveïdor abans de fer res: un reintent.
 			if !retried && !errors.Is(ctx.Err(), context.Canceled) && ctx.Err() == nil && motiuPassatger(err.Error()) {
 				retried = true
+				// Si encara no havia fet res, es torna a fer la mateixa
+				// crida: dir-li «continua on ho havies deixat» a un model
+				// petit que no ha començat el confon.
+				if !windLoopDidWork(loop.Hist) {
+					first = true
+				}
 				continue
 			}
 			break
@@ -1022,6 +1028,18 @@ func loopbackURL(raw string) bool {
 	switch strings.ToLower(u.Hostname()) {
 	case "127.0.0.1", "localhost", "::1":
 		return true
+	}
+	return false
+}
+
+// windLoopDidWork diu si l'historial del bucle ja té alguna resposta de
+// l'assistent (text o crides): llavors un reintent ha de continuar, no
+// tornar a començar.
+func windLoopDidWork(h []llm.Message) bool {
+	for _, m := range h {
+		if m.Role == "assistant" {
+			return true
+		}
 	}
 	return false
 }
