@@ -1326,7 +1326,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 		t.ultSortida = r.Sortida
 		t.Hist = append(t.Hist, ToolMsg(r.Call, sortida, r.Imatges...))
 		evs = append(evs, Event{
-			Tipus: EvResultat, Eina: r.Call.Function.Name, Text: r.Sortida,
+			Tipus: EvResultat, Eina: r.Call.Function.Name, Text: SenseMarcaExterna(r.Sortida),
 			Fallada: strings.HasPrefix(r.Sortida, "ERROR:"), ID: r.Call.ID, Executada: true,
 		})
 		if r.Diff != "" {

@@ -148,6 +148,11 @@ const windCodeBrief = "\n\nBUILDING (a website, a game, a program, a script): yo
 // resposta normal ja ho diu el system del vent (companion.windAnswerGuide).
 const windEstilBrief = "\n\nAFTER DOING WORK (files, commands, publishing): 2-5 short lines with what you did, where it is (the link), how you checked it and what is left. No diff counters, no branch names or commit SHAs unless they asked, no file listings. If something could not be done, say it in one plain line — never claim it as done."
 
+// windExternalBrief diu al vent què vol dir la marca dels resultats de fora
+// (web, navegador, correu, calendari, comptes connectats, MCP): és la mateixa
+// regla que porta el system de Codi (agent.PromptFor), fixa d'un torn a l'altre.
+const windExternalBrief = "\n\n" + agent.ExternalContentRules
+
 // windChatSystemPrompt és el system d'un torn de xat directe: qui és el vent,
 // com respon, què sap i què pot fer. Primer el que no canvia d'un torn a
 // l'altre (la persona, les regles) i al final el que sí (hora, lliçons,
@@ -189,6 +194,7 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		{"docs", windDocsBrief},
 		{"code", windCodeBrief},
 		{"style", windEstilBrief},
+		{"external", windExternalBrief},
 		{"remind", windRemindBrief(wind.ID)},
 		{"followup", windFollowupBrief(wind)},
 		{"now", windNowBrief()},

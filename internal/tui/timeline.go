@@ -57,6 +57,8 @@ func (m *Model) pushToolCall(name, args string) {
 }
 
 func (m *Model) pushToolResult(name, output string, failed bool) {
+	// La marca de contingut extern és per al model (agent/extern.go).
+	output = agent.SenseMarcaExterna(output)
 	// Les eines poden acabar fora d'ordre. Casa el resultat amb l'última crida
 	// pendent del mateix nom; si no hi és, conserva'l igualment com a esdeveniment.
 	linia, args := -1, ""

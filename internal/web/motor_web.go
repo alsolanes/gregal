@@ -454,7 +454,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				continue
 			}
 			for _, o := range outs {
-				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": o.Sortida}
+				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": agent.SenseMarcaExterna(o.Sortida)}
 				if img := toolResultImage(o.Call.Function.Name, o.Imatges); img != "" {
 					ev["image"] = img
 				}

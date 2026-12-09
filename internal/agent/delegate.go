@@ -484,7 +484,7 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 					continue
 				}
 				hist = append(hist, ToolMsg(c, res[i].out, res[i].imgs...))
-				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Output: delegatePreview(res[i].out)})
+				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Output: delegatePreview(SenseMarcaExterna(res[i].out))})
 			}
 		}
 		return tanca(MotiuPassos)

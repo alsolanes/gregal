@@ -2944,8 +2944,12 @@ func transcriptView(convo []llm.Message, n int) []map[string]any {
 		// El mapa del projecte és per al model: a la bombolla, el que va
 		// escriure la persona.
 		content := m.Content
-		if m.Role == "user" {
+		switch m.Role {
+		case "user":
 			content = agent.SenseMapa(content)
+		case "tool":
+			// La marca de contingut extern és per al model (agent/extern.go).
+			content = agent.SenseMarcaExterna(content)
 		}
 		item := map[string]any{"role": m.Role, "content": content}
 		if len(m.ToolCalls) > 0 {
@@ -2973,8 +2977,11 @@ func resumeTranscript(convo []llm.Message) []llm.Message {
 			// El resum de compactació i les notes de torn són per al model.
 			continue
 		}
-		if m.Role == "user" {
+		switch m.Role {
+		case "user":
 			m.Content = agent.SenseMapa(m.Content)
+		case "tool":
+			m.Content = agent.SenseMarcaExterna(m.Content)
 		}
 		out = append(out, m)
 	}

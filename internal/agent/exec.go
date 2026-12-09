@@ -54,6 +54,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 	if err := ctx.Err(); err != nil {
 		return "", nil, err
 	}
+	// El que ve de fora (web, navegador, GitHub, MCP) arriba al model marcat
+	// com a dades (extern.go). El text de l'error no: és del Gregal.
+	defer func() { out = MarcaExtern(name, out) }()
 	// Foto git abans d'una ordre de shell que pot escriure (gitcheckpoint.go):
 	// el propietari és el de MarkConvoFor ("" al TUI i al Telegram).
 	checkpointAbansDe(session, dir, name, argsJSON)

@@ -462,13 +462,19 @@ func (s *Server) runBuildTool(ctx context.Context, workspace, name, argsJSON str
 	case "tunnel":
 		return s.runTunnelTool(ctx, workspace, argsJSON)
 	case "calendar":
-		return s.runCalendarTool(ctx, argsJSON)
+		// Els títols i les descripcions d'una cita, el que porta un correu i
+		// el que torna un compte connectat els ha escrit algú altre: al model
+		// li arriben marcats com a dades (agent/extern.go).
+		out, err := s.runCalendarTool(ctx, argsJSON)
+		return agent.MarcaExtern(name, out), err
 	case "mail":
-		return s.runMailTool(argsJSON)
+		out, err := s.runMailTool(argsJSON)
+		return agent.MarcaExtern(name, out), err
 	case "notes":
 		return s.runNotesTool(argsJSON)
 	case "connector":
-		return s.runConnectorTool(ctx, argsJSON)
+		out, err := s.runConnectorTool(ctx, argsJSON)
+		return agent.MarcaExtern(name, out), err
 	}
 	return "", fmt.Errorf("unknown tool %q", name)
 }
