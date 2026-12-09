@@ -4769,7 +4769,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     flushLateSteer(rotllanaId, rotllana = true)
                 }
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), message, answer,
-                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "")
+                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
+                    messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.from == "pet" }?.id.orEmpty())
             }
         }
     }
@@ -6775,7 +6776,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (answered && isCompanionOrigin(source, epoch)) cacheChat(source, windId)
                 if (isCompanionOrigin(source, epoch) && !_offline.value) flushOutbox()
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), msg, answer,
-                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "")
+                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
+                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.from == "pet" }?.id.orEmpty())
             }
         }
     }
@@ -6884,7 +6886,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 traceEnd(windId)
                 if (isCompanionOrigin(source, epoch)) endWindReply(windId, answered && !partial && turnError.isEmpty())
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
-                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "")
+                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
+                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.from == "pet" }?.id.orEmpty())
             }
         }
     }
@@ -6967,7 +6970,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 aturats.remove(rotllanaId) // un «atura» que arriba tard no amaga el proper error
                 if (isCompanionOrigin(source, epoch)) { _rotllanaBusy.value = _rotllanaBusy.value - rotllanaId; endLive(rotllanaId); flushLateSteer(rotllanaId, rotllana = true) }
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
-                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "")
+                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
+                    messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.from == "pet" }?.id.orEmpty())
             }
         }
     }

@@ -72,6 +72,23 @@ class AvuiTrayUiTest {
         assertEquals(listOf("garbi:Explica'm"), runs)
     }
 
+    @Test fun laTargetaDiuLOficiDelVentQueHiPortaLaNovetat() {
+        // La cara de la targeta d'Avui és de 30 dp i no porta l'eina de l'ofici:
+        // un vent del paquet sense rol es reconeix per l'especialitat traduïda.
+        val oreig = Wind("oreig", "Oreig", "#EFA68F", "", specialty = "music")
+        val view = AvuiView("2026-11-10",
+            listOf(AvuiCard("c9", "oreig", "Oreig", "brief", "now", "Concert de nit al pavelló", why = "Porta la jaqueta")),
+            emptyList(), emptyList(), emptyList(), 0, AvuiSettings())
+        ui.setContent {
+            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides DarkPal) {
+                AvuiTray("ca", view, winds + oreig, false,
+                    onAct = { _, _ -> }, onRun = { _, _ -> }, onSettings = { _, _ -> }, onRetry = {})
+            }
+        }
+        ui.onNode(hasText("música") and hasAnyAncestor(hasTestTag("avui-card-c9")), useUnmergedTree = true).assertExists()
+        ui.onNode(hasText("Oreig") and hasAnyAncestor(hasTestTag("avui-card-c9")), useUnmergedTree = true).assertExists()
+    }
+
     @Test fun laVigilanciaPausadaEsRepren() {
         val pausa = AvuiCard("p1", "xaloc", "Xaloc", "pausa", "now", "He deixat de mirar: preus del lloguer",
             actions = listOf(AvuiAction("Torna a mirar-ho", "Torna a vigilar: preus del lloguer")))

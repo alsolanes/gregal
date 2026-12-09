@@ -119,11 +119,11 @@ internal fun TempestaModelsSection(lang: String, chosen: Map<String, String>, mo
                         Text(current.ifBlank { tr(lang, "app.tempesta.auto") }, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     DropdownMenu(open, { open = false }) {
-                        DropdownMenuItem(text = { Text(tr(lang, "app.tempesta.auto")) }, onClick = { open = false; onPick(slot, "") },
-                            modifier = Modifier.testTag("tempesta-option-auto"))
+                        GregalMenuItem(tr(lang, "app.tempesta.auto"), { open = false; onPick(slot, "") },
+                            checked = current.isBlank(), modifier = Modifier.testTag("tempesta-option-auto"))
                         // Un model triat que el proveïdor ja no llista segueix sortint: el servidor fa servir l'automàtic.
                         (if (current.isNotBlank() && current !in all) listOf(current) + all else all).forEach { m ->
-                            DropdownMenuItem(text = { Text(m, fontSize = GregalSize.body) }, onClick = { open = false; onPick(slot, m) })
+                            GregalMenuItem(m, { open = false; onPick(slot, m) }, checked = m == current)
                         }
                     }
                 }

@@ -175,12 +175,17 @@ fun GregalDrawerContent(
                 val admin by vm.isAdmin.collectAsState()
                 if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
                 val running = tasks.orEmpty().count { it.running }
+                // Les eines, totes sota un sol títol: abans queien una rere l'altra
+                // després del bloc de Codi i semblaven converses.
+                DrawerSection(if (en) "Tools" else "Eines")
                 DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
                 DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
-                DrawerRow(if (en) "Saved" else "Desat", screen == Screen.Desat, { nav(Screen.Desat) }, Icons.Rounded.Bookmark)
+                DrawerRow(tr(lang, "saved.title"), screen == Screen.Desat, { nav(Screen.Desat) }, Icons.Rounded.Bookmark)
                 DrawerRow(tr(lang, "nav.notes"), screen == Screen.Notes, { nav(Screen.Notes); vm.loadNotes() }, Icons.Rounded.EditNote)
                 // Explora (biblioteca, wiki, regles, el que ha après…): abans només en mode Codi.
                 DrawerRow(ventsCopy(lang, "explore"), home && panel == "explore", { close(); vm.openVentsPanel("explore") }, Icons.Rounded.AutoAwesome)
+                // Un respir abans del peu: l'última fila no queda enganxada a la ratlla.
+                Spacer(Modifier.height(8.dp))
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = Line)
             // Configuració (també el servidor i sortir) és un sol lloc: una fila.
@@ -205,7 +210,7 @@ internal fun drawerRecentSessions(sessions: List<SessionInfo>, project: String, 
 private fun DrawerSection(label: String) {
     Text(
         label, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, color = Faint,
-        modifier = Modifier.padding(start = 14.dp, top = 20.dp, bottom = 6.dp),
+        modifier = Modifier.padding(start = 14.dp, top = 16.dp, bottom = 4.dp),
     )
 }
 

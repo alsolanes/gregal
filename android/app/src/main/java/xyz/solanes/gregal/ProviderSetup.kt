@@ -20,6 +20,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -139,6 +142,8 @@ fun ProviderSetup(
                 DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                     choices.forEach { c ->
                         DropdownMenuItem(text = { Text(c.label) },
+                            // El proveïdor que ja hi és (o el triat) porta el ✓.
+                            trailingIcon = { if (c.name == chosen) Icon(Icons.Rounded.Check, null, tint = Sea) },
                             onClick = { chosen = c.name; key = ""; expanded = false })
                     }
                 }

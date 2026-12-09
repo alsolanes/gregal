@@ -43,7 +43,6 @@ class VentsChatChromeTest {
     }
 
     @Test fun composerWithToolsExposesWorkspaceAndPlusMenu() {
-        var openedPerm = false
         var openedWs = false
         var attached = false
         val st = ServerState(mode = "code", access = "edits", project = "gregal-live", branch = "main")
@@ -55,7 +54,6 @@ class VentsChatChromeTest {
                         "ca", field, { field = it }, "Escriu…", false,
                         busy = true, accent = Color(0xFFEFA68F), st = st,
                         onAttachDoc = { attached = true },
-                        onPerm = { openedPerm = true },
                         onWorkspace = { openedWs = true },
                     ) {}
                 }
@@ -70,8 +68,65 @@ class VentsChatChromeTest {
         ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
         ui.onNodeWithText(tr("ca", "app.composer.attachDoc")).assertIsDisplayed().performClick()
         ui.runOnIdle { assertTrue(attached) }
+    }
+
+    @Test fun thePlusMenuKeepsSettingsOutOfTheComposer() {
+        // El «+» és per al que va dins d'un missatge. Els permisos són al «…» de
+        // la capçalera i les webs, a la carpeta: al «+» competien amb adjuntar.
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = DarkPal.scheme()) {
+                    var field by remember { mutableStateOf(TextFieldValue("")) }
+                    VentsComposer("ca", field, { field = it }, "Escriu…", false,
+                        accent = Color(0xFFEFA68F), st = ServerState(mode = "act", access = "edits"),
+                        onAttachDoc = {}, onAttachImage = {}, onWorkspace = {}, onVoiceTalk = {}) {}
+                }
+            }
+        }
         ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
-        ui.onNodeWithText(tr("ca", "app.perm.title") + " · " + tr("ca", "app.perm.edits")).performClick()
+        ui.onNodeWithText(tr("ca", "app.preview.open")).assertDoesNotExist()
+        ui.onNodeWithText(tr("ca", "app.perm.menu")).assertDoesNotExist()
+        ui.onNodeWithText(tr("ca", "app.composer.attachImage")).assertIsDisplayed()
+        ui.onNodeWithText(tr("ca", "app.composer.attachDoc")).assertIsDisplayed()
+    }
+
+    @Test fun thePlusMenuTurnsDeepOnAndTheChipTurnsItOff() {
+        val deep = mutableStateOf(false)
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = DarkPal.scheme()) {
+                    var field by remember { mutableStateOf(TextFieldValue("")) }
+                    VentsComposer("ca", field, { field = it }, "Escriu…", false,
+                        accent = Color(0xFFEFA68F), tempesta = deep.value, onTempesta = { deep.value = !deep.value }) {}
+                }
+            }
+        }
+        // Al «+», amb el nom i què fa; la barra no hi porta cap icona misteriosa.
+        ui.onAllNodesWithText(tr("ca", "app.tempesta.title")).assertCountEquals(0)
+        ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
+        ui.onNodeWithText(tr("ca", "app.tempesta.title")).assertIsDisplayed().performClick()
+        ui.runOnIdle { assertTrue(deep.value) }
+        ui.waitForIdle()
+        // Encès, es veu en un xip i es treu d'un toc.
+        ui.onNodeWithTag("tempesta-chip").assertIsDisplayed().performClick()
+        ui.runOnIdle { assertFalse(deep.value) }
+    }
+
+    @Test fun theChatMenuCarriesThePermission() {
+        var openedPerm = false
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = LightPal.scheme()) {
+                    VentsChatHeader("ca", "Xaloc", "", Color(0xFFEFA68F), WindStyle(),
+                        WindMood.IDLE, onBack = {}, onProfile = {},
+                        access = "edits", onPerm = { openedPerm = true })
+                }
+            }
+        }
+        ui.onNodeWithContentDescription(tr("ca", "app.vents.more")).performClick()
+        // El nivell actual va a la dreta de «Permisos», en paraules curtes.
+        ui.onNodeWithText(tr("ca", "app.perm.editsShort")).assertIsDisplayed()
+        ui.onNodeWithText(tr("ca", "app.perm.menu")).performClick()
         ui.runOnIdle { assertTrue(openedPerm) }
     }
 
@@ -111,22 +166,6 @@ class VentsChatChromeTest {
                 .getSystemService(android.content.ClipboardManager::class.java)
             assertEquals(url, cm.primaryClip?.getItemAt(0)?.text?.toString())
         }
-    }
-
-    @Test fun thePlusMenuOffersTheWebPreview() {
-        var previewed = false
-        ui.setContent {
-            CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = DarkPal.scheme()) {
-                    var field by remember { mutableStateOf(TextFieldValue("")) }
-                    VentsComposer("ca", field, { field = it }, "Escriu…", false,
-                        accent = Color(0xFFEFA68F), onPreview = { previewed = true }) { }
-                }
-            }
-        }
-        ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
-        ui.onNodeWithText(tr("ca", "app.preview.open")).assertIsDisplayed().performClick()
-        ui.runOnIdle { assertTrue("el menú + ha d'obrir la previsualització", previewed) }
     }
 
     @Test fun whileTheWindWorksTheSendButtonBecomesStop() {

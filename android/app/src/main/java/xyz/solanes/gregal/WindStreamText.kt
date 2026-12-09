@@ -1,7 +1,16 @@
 package xyz.solanes.gregal
 
-/** Keep all the text, but only copy it for Compose at most once per interval. */
+/**
+ * El text en directe, pintat com a molt cada [CADENCE_NS]: el servidor envia
+ * fragments molt més petits que un fotograma i repintar-los tots fa suar la
+ * llista sense que es noti cap diferència.
+ *
+ * A 33 ms (~30 fps) el text creix tan fi com el d'un xat amb IA; a 80 ms es
+ * notava a esglaons. El que queda entre pintades no es perd: [take] ho arrossega.
+ */
 internal class WindStreamText(private val now: () -> Long = System::nanoTime) {
+    companion object { internal const val CADENCE_NS = 33_000_000L }
+
     private val text = StringBuilder()
     private var lastShown: Long? = null
 
@@ -9,7 +18,7 @@ internal class WindStreamText(private val now: () -> Long = System::nanoTime) {
         if (token.isEmpty()) return null
         text.append(token)
         val time = now()
-        if (lastShown?.let { time - it < 80_000_000L } == true) return null
+        if (lastShown?.let { time - it < CADENCE_NS } == true) return null
         lastShown = time
         return text.toString()
     }

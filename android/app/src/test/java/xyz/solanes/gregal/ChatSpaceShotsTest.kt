@@ -85,7 +85,7 @@ class ChatSpaceShotsTest {
                 Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
                     VentsComposer("ca", TextFieldValue(""), {}, "Parla amb Xaloc…", canSend = false,
                         accent = Color(0xFFEFA68F), st = ServerState(project = "botiga", branch = "main"),
-                        onAttachDoc = {}, onPerm = {}, onWorkspace = {}) {}
+                        onAttachDoc = {}, onWorkspace = {}) {}
                 }
             }
         }

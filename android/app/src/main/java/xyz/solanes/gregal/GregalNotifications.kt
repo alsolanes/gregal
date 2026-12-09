@@ -169,6 +169,8 @@ object GregalNotifications {
         origin: String = "",
         /** On porta l'avís si no és [target] (que també aparella workStarted): «code:<conversa>». */
         openTarget: String = "",
+        /** Missatge de la resposta (id del servidor): tocar l'avís hi porta, no al final del fil. */
+        messageId: String = "",
     ) {
         val source = NotificationOrigins.effective(context, origin)
         val key = WorkKey(source, target)
@@ -208,7 +210,7 @@ object GregalNotifications {
         val b = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)
             .setContentTitle(NotificationOrigins.label(context, source) + " · " + if (displayName.isBlank()) title else "${displayName.take(60)} · $title")
-            .setContentIntent(openApp(context, SCREEN_CHAT, openTarget.ifBlank { target }, source))
+            .setContentIntent(openApp(context, SCREEN_CHAT, openTarget.ifBlank { target }, source, messageId))
             .setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicNotice(context, title))
@@ -302,8 +304,8 @@ object GregalNotifications {
         .setContentTitle("Gregal")
         .build()
 
-    private fun openApp(context: Context, screen: String = "", target: String = "", origin: String = ""): PendingIntent =
-        NotificationNavigation.pending(context, origin, target.ifBlank { "screen:$screen" })
+    private fun openApp(context: Context, screen: String = "", target: String = "", origin: String = "", message: String = ""): PendingIntent =
+        NotificationNavigation.pending(context, origin, target.ifBlank { "screen:$screen" }, message)
 
     /** Pantalla que obre l'avís: el xat, que és on viu la conversa. */
     const val SCREEN_CHAT = "chat"

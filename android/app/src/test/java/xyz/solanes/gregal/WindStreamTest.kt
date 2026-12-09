@@ -21,7 +21,8 @@ class WindStreamTest {
                 clock += 1_000_000L
             }
         }
-        assertEquals(7, visible.size)
+        // La primera pintada és immediata; la resta, una cada CADENCE_NS.
+        assertEquals(1 + (499 * 1_000_000L / WindStreamText.CADENCE_NS).toInt(), visible.size)
         assertEquals("a", visible.first())
         assertEquals("a".repeat(500), text.take())
         assertEquals("New voice", text.append("New voice"))

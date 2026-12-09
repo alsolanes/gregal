@@ -78,6 +78,15 @@ class CodiDrawerTest {
         ui.runOnIdle { assertEquals(Screen.Notes, vm.screen.value) }
     }
 
+    // Les eines (Docs, automatitzacions, Desat, Notes) van sota un sol títol:
+    // abans queien després del bloc de Codi i semblaven converses.
+    @Test fun toolsLiveUnderOneHeading() {
+        drawer(vm())
+        ui.onNodeWithText("Eines").assertExists()
+        ui.onNodeWithText(tr("ca", "saved.title")).assertExists()
+        ui.onNodeWithText(ventsCopy("ca", "explore")).performScrollTo().assertExists()
+    }
+
     // Ja no hi ha mode Codi: una sola fila porta a programar amb un vent a una carpeta.
     @Test fun codingIsOneRowThatOpensTheFolderOverAWindChat() {
         val vm = vm()

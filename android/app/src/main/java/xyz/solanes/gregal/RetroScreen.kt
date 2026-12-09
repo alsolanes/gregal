@@ -195,7 +195,6 @@ fun RetroScreen(vm: GregalViewModel, onMenu: () -> Unit, onBack: () -> Unit) {
                     if (state.isNotBlank() && state !in setOf("loading", "starting", "replying", "rewriting")) item {
                         Text(state, color = Red, fontSize = GregalSize.small, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                     }
-                    chatReserve(follow)
                 }
             }
         }

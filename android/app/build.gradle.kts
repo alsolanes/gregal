@@ -66,10 +66,14 @@ android {
 
     defaultConfig {
         applicationId = if (project.hasProperty("gregal.plotsPreview")) "xyz.solanes.gregal.vents" else "xyz.solanes.gregal"
-        manifestPlaceholders["gregalAppLabel"] = if (project.hasProperty("gregal.plotsPreview")) "Gregal Vents" else "Gregal"
+        val preview = project.hasProperty("gregal.plotsPreview")
+        manifestPlaceholders["gregalAppLabel"] = if (preview) "Gregal Vents" else "Gregal"
+        // Dues apps alhora, dues icones: «Gregal» (mar de nit) i «Gregal Vents»
+        // (mar blau i una segona ratxa petita) es distingeixen a la pantalla.
+        manifestPlaceholders["gregalIcon"] = if (preview) "@mipmap/ic_gregal_vents" else "@mipmap/ic_gregal"
         minSdk = 26
         targetSdk = 34
-        versionCode = if (project.hasProperty("gregal.plotsPreview")) 273 else 70
+        versionCode = if (project.hasProperty("gregal.plotsPreview")) 275 else 72
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionName = if (project.hasProperty("gregal.plotsPreview")) "1.133.0-vents" else "1.82.0"
         manifestPlaceholders["gregalFcm"] = fcmOn.toString()
@@ -106,6 +110,21 @@ android {
         // Extretes al disc (nativeLibraryDir): és l'únic lloc des d'on el
         // sistema deixa fer exec del backend.
         jniLibs.useLegacyPackaging = true
+    }
+
+    // Signatura d'aquesta build. Per defecte, el keystore de depuració de la
+    // màquina (`~/.android/debug.keystore`), que és el de les versions
+    // publicades. `-Pgregal.keystore=/camí/al/keystore` el canvia sense tocar
+    // el de tot el sistema: útil si el `debug.keystore` s'ha regenerat i vols
+    // que l'APK s'instal·li damunt de l'app que ja tens al mòbil (Android
+    // rebutja una actualització signada amb una altra clau).
+    (findProperty("gregal.keystore") as String?)?.takeIf { it.isNotBlank() }?.let { path ->
+        signingConfigs.getByName("debug").apply {
+            storeFile = File(path)
+            storePassword = (findProperty("gregal.keystore.password") as String?) ?: "android"
+            keyAlias = (findProperty("gregal.keystore.alias") as String?) ?: "androiddebugkey"
+            keyPassword = (findProperty("gregal.keystore.keyPassword") as String?) ?: storePassword
+        }
     }
 
     buildTypes {
