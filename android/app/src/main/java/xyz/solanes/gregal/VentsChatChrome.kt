@@ -597,9 +597,8 @@ internal fun VentsComposer(
     val hasTools = onAttachDoc != null || onAttachImage != null || onWorkspace != null || onVoiceTalk != null || onTempesta != null
     var showPlus by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    // En repòs, només el camp i el botó rodó: el «+» surt en tocar el camp i
-    // se'n torna quan perd el focus buit (com el compositor de la web).
-    val open = focused || showPlus || !ImageRefs.visibleEmpty(field.text)
+    // El «+» sempre a la vista, com a Grok, als dots o a iMessage: adjuntar, la
+    // carpeta o parlar no s'han de descobrir tocant el camp.
     val ringColor = if (accent != Color.Unspecified) accent else Sea
     // Fotos adjuntes: miniatures a sobre i el camp només amb el que escrius (ImageRefs.kt).
     // Només cal mirar-ho quan el text comença amb una foto: a cada tecla, res.
@@ -646,12 +645,12 @@ internal fun VentsComposer(
                 .clip(RoundedCornerShape(28.dp)).background(Superficie)
                 // En escriure, la vora en l'accent: el mateix senyal que a la portada.
                 .border(1.dp, if (focused) Sea else LineHi, RoundedCornerShape(28.dp))
-                .padding(start = if (hasTools && open) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),
             verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (hasTools && open) {
+            if (hasTools) {
                 Box {
                     IconButton(
                         onClick = { showPlus = true },

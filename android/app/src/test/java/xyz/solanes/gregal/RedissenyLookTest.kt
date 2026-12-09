@@ -46,6 +46,14 @@ class RedissenyLookTest {
         WindThread(wind = "marinada", name = "c", title = "Menú de la setmana", at = "2026-12-02T10:00:00Z"),
     )
 
+    private val team = System.currentTimeMillis().let { now ->
+        listOf(
+            VentsInboxRow("wind:llam", "Llam", "Han sortit tres models nous: te'n deixo la comparativa.", listOf(winds[1]), now - 1_800_000),
+            VentsInboxRow("wind:gregal", "Gregal", "Auriculars: et recomano els que pesen menys.", listOf(winds[0]), now - 5_400_000),
+            VentsInboxRow("wind:marinada", "Marinada", "Menú de la setmana fet i llista de la compra a punt.", listOf(winds[2]), now - 90_000_000),
+        )
+    }
+
     private fun save(name: String) {
         val view = ui.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -62,7 +70,7 @@ class RedissenyLookTest {
                         GregalFloatingHeader("ca", Color(0xFF8193FF), WindStyle(), WindMood.IDLE, false, {}, {}, {})
                         VentsStartPage("ca", "Anna", winds, threads, text.value, { text.value = it }, busy = false,
                             onSend = {}, onWind = { _, _ -> }, onThread = {}, onAllWinds = {}, onAllThreads = {},
-                            modifier = Modifier.weight(1f), news = mapOf("llam" to 2))
+                            modifier = Modifier.weight(1f), news = mapOf("llam" to 2), team = team)
                         GregalBottomBar("ca", NavDest.Home, {}, unread = 2, today = 1)
                     }
                 }

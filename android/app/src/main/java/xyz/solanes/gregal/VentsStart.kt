@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -87,8 +88,16 @@ internal fun VentsStartPage(
     onAllWinds: (() -> Unit)? = null,
     /** «Veure tot» de l'activitat recent: la llista de xats. */
     onAllThreads: (() -> Unit)? = null,
+    /**
+     * L'última notícia de cada vent (les files de Xats, ventsInbox): la portada
+     * les ensenya com un equip que t'explica què ha fet, una fila per vent.
+     * Buida (encara cap missatge), surten les converses recents com abans.
+     */
+    team: List<VentsInboxRow> = emptyList(),
+    onTeamRow: (VentsInboxRow) -> Unit = {},
 ) {
     val usual = startWinds(winds, threads)
+    val feed = startFeed(team)
     VentsOpening(
         lang, name, text, onText, busy, onPhoto = null, onDoc = null, onSend = onSend,
         modifier = modifier, halo = false,
@@ -99,30 +108,62 @@ internal fun VentsStartPage(
                 // Sense lluïssor, com la portada de Codi: l'atmosfera la porta la paleta.
                 Modifier.fillMaxSize()
                     .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp).testTag("start-home"),
+                    .padding(vertical = 8.dp).testTag("start-home"),
             ) {
+                val side = Modifier.padding(horizontal = 20.dp)
                 Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 32.sp),
-                    modifier = Modifier.testTag("start-greeting"))
-                Text(startCopy(lang, "ask"), color = Muted, style = GregalType.title.copy(fontWeight = FontWeight.Normal))
-                Spacer(Modifier.height(20.dp))
+                    modifier = side.testTag("start-greeting"))
+                Text(startCopy(lang, "ask"), color = Muted, style = GregalType.title.copy(fontWeight = FontWeight.Normal), modifier = side)
+                Spacer(Modifier.height(14.dp))
+                // Els començaments, en una fila de pastilles: ajuden a arrencar però
+                // no ocupen la portada, que és de l'equip.
                 StartActions(lang, prefill)
-                Spacer(Modifier.height(22.dp))
-                StartSection(startCopy(lang, "team"),
-                    action = if (onAllWinds != null && winds.size > usual.size)
-                        ((if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›") to onAllWinds else null,
-                    actionTag = "start-all-winds")
+                Spacer(Modifier.height(18.dp))
+                Box(side) {
+                    StartSection(startCopy(lang, "team"),
+                        action = if (onAllWinds != null && winds.size > usual.size)
+                            ((if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›") to onAllWinds else null,
+                        actionTag = "start-all-winds")
+                }
                 StartFaces(lang, usual, news, bounce, working, waiting, onWind)
-                if (threads.isNotEmpty()) {
+                if (feed.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    Box(side) {
+                        StartSection(startCopy(lang, "news"),
+                            action = onAllThreads?.let { startCopy(lang, "seeAll") to it }, actionTag = "start-see-all")
+                    }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("start-news")) {
+                        feed.forEach { row ->
+                            val id = row.key.substringAfter(':')
+                            val face = row.members.firstOrNull()
+                            val group = row.key.startsWith("rot:")
+                            val unread = !group && (news[id] ?: 0) > 0
+                            val busyNow = !group && id in working
+                            Box(Modifier.testTag("start-news-" + id)) {
+                                ConversationRow(row.title, row.preview, face?.let { Color(it.argb) } ?: Sea,
+                                    face?.faceStyle ?: WindStyle(), faces = if (group) row.members else emptyList(),
+                                    busy = busyNow,
+                                    mood = when { busyNow -> null; unread -> WindMood.NEWS; !group && id in waiting -> WindMood.WAITING; else -> null },
+                                    unreadCount = if (unread) news[id] ?: 1 else 0,
+                                    timestamp = row.timestamp, onClick = { onTeamRow(row) }, lang = lang)
+                            }
+                        }
+                    }
+                } else if (threads.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
-                    StartSection(tr(lang, "app.vents.start.recent"),
-                        action = onAllThreads?.let { startCopy(lang, "seeAll") to it }, actionTag = "start-see-all")
-                    StartRecents(lang, titled = false) {
-                        threads.take(StartRecentsMax).forEach { t ->
-                            val wind = winds.firstOrNull { it.id == t.wind }
-                            RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
-                                listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
-                                onClick = { onThread(t) }) {
-                                if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 28, online = false, showKit = false)
+                    Box(side) {
+                        StartSection(tr(lang, "app.vents.start.recent"),
+                            action = onAllThreads?.let { startCopy(lang, "seeAll") to it }, actionTag = "start-see-all")
+                    }
+                    Box(side) {
+                        StartRecents(lang, titled = false) {
+                            threads.take(StartRecentsMax).forEach { t ->
+                                val wind = winds.firstOrNull { it.id == t.wind }
+                                RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
+                                    listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
+                                    onClick = { onThread(t) }) {
+                                    if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 28, online = false, showKit = false)
+                                }
                             }
                         }
                     }
@@ -132,6 +173,10 @@ internal fun VentsStartPage(
         },
     )
 }
+
+/** Les files de l'equip que surten a la portada: les que tenen missatges, de la més nova a la més vella (pura: testejable). */
+internal fun startFeed(team: List<VentsInboxRow>, max: Int = StartRecentsMax): List<VentsInboxRow> =
+    team.filter { it.hasMessages }.sortedByDescending { it.timestamp }.take(max)
 
 /** Quantes converses recents surten a la portada: la resta, a «Veure tot». */
 internal const val StartRecentsMax = 4
@@ -143,6 +188,7 @@ internal fun startCopy(lang: String, key: String): String {
         "ask" -> if (en) "What shall we do today?" else "Què fem avui?"
         "team" -> if (en) "Your team" else "El teu equip"
         "seeAll" -> if (en) "See all" else "Veure tot"
+        "news" -> if (en) "What your team did" else "Què ha fet l'equip"
         else -> key
     }
 }
@@ -171,30 +217,26 @@ private fun StartActions(lang: String, prefill: (String) -> Unit) {
         "organize" to (Icons.Rounded.EventNote to p.sea), "research" to (Icons.Rounded.TravelExplore to p.onada),
         "watch" to (Icons.Rounded.NotificationsActive to p.sand), "create" to (Icons.Rounded.AutoAwesome to p.lila),
     )
-    Column(Modifier.fillMaxWidth().testTag("start-actions"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        acts.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { a ->
-                    val (icon, tint) = looks.getValue(a.key)
-                    // Compactes (icona al costat): les quatre caben en dues files baixes i
-                    // l'equip i les recents queden a la vista.
-                    Row(
-                        Modifier.weight(1f).fillMaxHeight().clip(GregalShape.lg).background(Superficie)
-                            .border(1.dp, Line, GregalShape.lg)
-                            .clickable(role = Role.Button, onClickLabel = a.title) { prefill(a.prefill) }
-                            .padding(horizontal = 12.dp, vertical = 12.dp).testTag("start-action-" + a.key),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(Modifier.size(32.dp).background(tint.copy(alpha = if (p.dark) .16f else .12f), CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(a.title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.body, lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(a.sub, color = Muted, style = GregalType.caption, maxLines = 2)
-                        }
-                    }
-                }
+    // Una fila de pastilles que llisca: les quatre ocupaven mitja pantalla en dues
+    // files de targetes, i la portada és de l'equip.
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(horizontal = 20.dp).testTag("start-actions"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        acts.forEach { a ->
+            val (icon, tint) = looks.getValue(a.key)
+            Row(
+                Modifier.clip(CircleShape).background(tint.copy(alpha = if (p.dark) .14f else .09f))
+                    .clickable(role = Role.Button, onClickLabel = a.sub) { prefill(a.prefill) }
+                    .heightIn(min = 40.dp).padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
+                    .semantics { contentDescription = a.title + " · " + a.sub }
+                    .testTag("start-action-" + a.key),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+                Text(a.title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.small, lineHeight = 18.sp), maxLines = 1)
             }
         }
     }
@@ -250,7 +292,7 @@ private fun StartFaces(lang: String, winds: List<Wind>, news: Map<String, Int>, 
         state = list,
         flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Start),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        // Cinc cares de 60 dp han de cabre a 360 dp sense lliscar.
+        // Cinc cares de 64 dp han de cabre a 360 dp sense lliscar.
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
         itemsIndexed(winds, key = { _, w -> w.id }) { i, w ->
@@ -260,7 +302,7 @@ private fun StartFaces(lang: String, winds: List<Wind>, news: Map<String, Int>, 
             val state = if (waits) tr(lang, "winds.state.waiting") else if (busy) tr(lang, "winds.state.working") else ""
             Column(
                 // Sense la pastilla de l'ofici: el nom sol, i l'ofici per al lector de pantalla.
-                Modifier.widthIn(min = 60.dp, max = 84.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onWind(w, face) }
+                Modifier.widthIn(min = 64.dp, max = 84.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onWind(w, face) }
                     .semantics { stateDescription = state; if (w.role.isNotBlank()) contentDescription = w.name + " · " + w.role }
                     .padding(vertical = 4.dp).testTag("start-wind-" + w.id),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -270,7 +312,7 @@ private fun StartFaces(lang: String, winds: List<Wind>, news: Map<String, Int>, 
                     Box(Modifier.onGloballyPositioned { face = it.boundsInRoot() }.graphicsLayer {
                         clock?.let { c -> startFaceBreath(c.value, i).let { scaleX = it; scaleY = it } }
                     }) {
-                        WindHalo(Color(w.argb), w.faceStyle, size = 40, mood = if (waits) WindMood.WAITING else WindMood.IDLE, online = false, showKit = false, clay = true)
+                        WindHalo(Color(w.argb), w.faceStyle, size = 46, mood = if (waits) WindMood.WAITING else WindMood.IDLE, online = false, showKit = false, clay = true)
                         NewsBadge(news[w.id] ?: 0, Modifier.align(Alignment.TopEnd).testTag("start-wind-badge-" + w.id))
                         if (busy) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(12.dp)
                             .border(2.dp, Superficie, CircleShape).padding(2.dp).background(Color(w.argb), CircleShape)
@@ -299,17 +341,17 @@ internal fun BoxScope.FaceLanding(perch: WindPerch, from: Rect, accent: Color, s
         onLanded()
     }
     if (!motion) return
-    // La de la portada fa 48 dp (WindHalo de 40); la de la capçalera, 38 al mig del forat de 44.
-    WindFace(size = 48, accent = accent, style = style, clay = true, modifier = Modifier.align(Alignment.TopStart).graphicsLayer {
+    // La de la portada fa 55 dp (WindHalo de 46); la de la capçalera, 38 al mig del forat de 44.
+    WindFace(size = 55, accent = accent, style = style, clay = true, modifier = Modifier.align(Alignment.TopStart).graphicsLayer {
         val root = perch.root
         if (!root.isSpecified) { alpha = 0f; return@graphicsLayer }
         val start = from.center - root
         val end = if (perch.header.isSpecified) perch.header + Offset(22.dp.toPx(), 22.dp.toPx()) - root else start
         val f = flight.value
-        val half = 24.dp.toPx()
+        val half = 27.5f.dp.toPx()
         translationX = start.x + (end.x - start.x) * f - half
         translationY = start.y + (end.y - start.y) * f - half
-        scaleX = 1f + (38f / 48f - 1f) * f
+        scaleX = 1f + (38f / 55f - 1f) * f
         scaleY = scaleX
     }.testTag("face-landing"))
 }

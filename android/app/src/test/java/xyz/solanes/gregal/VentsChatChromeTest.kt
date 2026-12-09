@@ -32,9 +32,9 @@ class VentsChatChromeTest {
         ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
     }
 
-    // En repòs, el compositor és només el camp i el botó rodó: el «+» surt en
-    // tocar-lo, s'hi queda amb text i se'n va quan perd el focus buit.
-    @Test fun atRestOnlyTheFieldShowsAndThePlusComesWithFocus() {
+    // El «+» és sempre a la vista (com a Grok o als dots): en repòs, amb focus i
+    // buit després d'haver escrit; amb eines, adjuntar no s'ha de descobrir.
+    @Test fun thePlusIsAlwaysThereWhenThereAreTools() {
         var focus: androidx.compose.ui.focus.FocusManager? = null
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
@@ -46,17 +46,13 @@ class VentsChatChromeTest {
             }
         }
         val plus = hasContentDescription(tr("ca", "app.mode.more"))
-        ui.onAllNodes(plus).assertCountEquals(0)
+        ui.onNode(plus).assertIsDisplayed()
         ui.onNodeWithTag("vents-composer-field").performClick()
         ui.onNode(plus).assertIsDisplayed()
-        // Amb text, s'hi queda encara que el camp perdi el focus.
         ui.onNodeWithTag("vents-composer-field").performTextInput("hola")
-        ui.runOnIdle { focus!!.clearFocus() }
-        ui.onNode(plus).assertIsDisplayed()
-        // Buit i sense focus, torna a amagar-se.
         ui.onNodeWithTag("vents-composer-field").performTextClearance()
         ui.runOnIdle { focus!!.clearFocus() }
-        ui.onAllNodes(plus).assertCountEquals(0)
+        ui.onNode(plus).assertIsDisplayed()
     }
 
     @Test fun composerRetainsDraftAndOnlySendsNonBlankText() {
