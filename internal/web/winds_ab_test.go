@@ -1,11 +1,14 @@
 package web
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"gregal/internal/agent"
 )
 
 // L'A/B del 9-12 (Vents contra Codi i OpenCode en repos de veritat): el que
@@ -98,5 +101,23 @@ func TestEncarrecLiveWaitIsNotActiveTime(t *testing.T) {
 	none.pause()()
 	if none.waitedNow() != 0 {
 		t.Fatal("sense rastre viu no hi ha espera")
+	}
+}
+
+// Treballar a la carpeta de proves (cd … && python -) no demana permís; fora, sí.
+func TestWindScratchPolicyCoversOnlyTheScratchDir(t *testing.T) {
+	pol := &agent.Policy{ProjectDir: t.TempDir(), AskEdits: true}
+	sd := filepath.ToSlash(windScratchDir())
+	in, _ := json.Marshal(map[string]string{"command": `cd "` + sd + `" && rm -f dep_check.py && python - <<'PY'` + "\nprint(1)\nPY"})
+	if sp := windScratchPolicy(pol, "bash", string(in)); sp == pol || sp.ProjectDir != windScratchDir() || sp.AskEdits {
+		t.Fatalf("una ordre a la carpeta de proves no té la seva política: %+v", sp)
+	}
+	out, _ := json.Marshal(map[string]string{"command": "cd /etc && cat passwd"})
+	if sp := windScratchPolicy(pol, "bash", string(out)); sp != pol {
+		t.Fatal("una ordre fora de la carpeta de proves no hi té permís")
+	}
+	w, _ := json.Marshal(map[string]string{"path": filepath.Join(windScratchDir(), "repro.py"), "content": "x"})
+	if sp := windScratchPolicy(pol, "write", string(w)); sp == pol {
+		t.Fatal("escriure a la carpeta de proves no hi té permís")
 	}
 }

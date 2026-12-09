@@ -675,6 +675,17 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 					decision, reason = pol.Decide(scope.mode, name, argsJSON)
 				}
 			}
+			// La carpeta de proves del vent (windScratchDir) també és seva: una
+			// còpia per comparar o un script de repro s'hi fa sense preguntar.
+			// Abans «cd …/gregal-scratch && python -» deixava el torn en una
+			// targeta, ja amb la feina feta.
+			if decision == "ask" && interactive && !agent.ReadOnlyMode(scope.mode) {
+				if sp := windScratchPolicy(pol, name, argsJSON); sp != pol {
+					if d, r := sp.Decide(scope.mode, name, argsJSON); d == "allow" {
+						pol, decision, reason = sp, d, r
+					}
+				}
+			}
 			// Provar la seva pròpia web: clicar o escriure en una pàgina local
 			// (127.0.0.1, la previsualització o l'app que ha fet) no demana
 			// permís. Abans cada clic de prova esperava i acabava caducant.
@@ -1105,6 +1116,34 @@ func windProjectesPolicy(pol *agent.Policy, name, argsJSON string) *agent.Policy
 	cp := *pol
 	cp.ProjectDir = pd
 	return windProjectesAccess(&cp, pd)
+}
+
+// windScratchPolicy: la mateixa política amb la carpeta de proves del vent com
+// a projecte, si l'eina hi treballa (una ruta absoluta a dins o una ordre que
+// hi fa cd). Si no, torna pol.
+func windScratchPolicy(pol *agent.Policy, name, argsJSON string) *agent.Policy {
+	sd := windScratchDir()
+	if pol == nil {
+		return pol
+	}
+	in := false
+	if name == "bash" || name == "bash_background" {
+		var a struct {
+			Command string `json:"command"`
+		}
+		_ = json.Unmarshal([]byte(argsJSON), &a)
+		in = ordreAProjectes(a.Command, sd)
+	} else if tp := agent.ToolPath(name, argsJSON); tp != "" && filepath.IsAbs(tp) {
+		in = agent.InsideProject(sd, tp)
+	}
+	if !in {
+		return pol
+	}
+	_ = os.MkdirAll(sd, 0o755)
+	cp := *pol
+	cp.ProjectDir = sd
+	cp.AskEdits = false
+	return &cp
 }
 
 // ordreAProjectes diu si una ordre de shell treballa a la carpeta de projectes,
