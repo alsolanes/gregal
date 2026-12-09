@@ -790,7 +790,7 @@ func (run *encarrecRun) leg(decision string) encarrecLegOut {
 	}
 	run.e.update(func(r *windEncarrecRec) {
 		r.Steps += out.res.temps.passos
-		r.Active += time.Since(legStart)
+		r.Active += max(time.Since(legStart)-live.waitedNow(), 0)
 		r.Legs++
 	})
 	return out

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -134,6 +136,47 @@ func codeBriefFor(previous []llm.Message, msg string) string {
 	return ""
 }
 
+// codeBriefIn: si la carpeta de treball ja és un projecte de codi (un repo,
+// un go.mod, un package.json…), les regles de tocar codi que ja existeix en
+// lloc de les de construir de zero. A l'A/B del 9-12 les de construir feien
+// que el vent posés les proves fora de la carpeta (i després demanés permís
+// per esborrar-les), enviés un .patch amb send_file i deixés notes del nom
+// antic en un refactor: 12/18 contra 16/18 de Codi, amb el doble de passos.
+func codeBriefIn(ws string, previous []llm.Message, msg string) string {
+	b := codeBriefFor(previous, msg)
+	if b == "" || !windCodeProject(ws) {
+		return b
+	}
+	return windRepoBrief(ws)
+}
+
+// windCodeProject diu si una carpeta és un projecte de codi que ja existeix (no
+// la de projectes dels vents ni la carpeta personal).
+func windCodeProject(ws string) bool {
+	if ws == "" || filepath.Clean(ws) == filepath.Clean(projectesDir()) {
+		return false
+	}
+	if home, err := os.UserHomeDir(); err == nil && filepath.Clean(ws) == filepath.Clean(home) {
+		return false
+	}
+	for _, f := range []string{".git", "go.mod", "package.json", "pyproject.toml", "setup.py", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts", "CMakeLists.txt", "Makefile", "Gemfile", "composer.json"} {
+		if _, err := os.Stat(filepath.Join(ws, f)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// windRepoBrief: canviar codi que ja existeix, com ho fa Codi.
+func windRepoBrief(ws string) string {
+	return "\n\nCHANGING EXISTING CODE (the working folder " + ws + " is a project: a bug, a feature, a refactor, a review). Work like a careful engineer, IN the working folder:" +
+		"\n1. READ with read/grep/glob, several files in the same step; do not read files with bash cat/sed/head/grep." +
+		"\n2. CHANGE only what was asked, in the project's own style. No changelog, docs or usage notes unless asked. When you rename or move something, update every reference, then grep for the old name: the only mentions left are the ones the task itself asks for (a compatibility shim, say). No comments or docstrings about the old name or the move (no «previously named …», no «the old path keeps working»)." +
+		"\n3. CHECK with the project's own build and tests (go test ./..., npm test, pytest…), run once and again only for what failed. Do not install linters or type checkers just to check, never into a shared or system environment. A throwaway repro or a copy to compare goes in " + windScratchDir() + " (you may delete it there without asking); never next to the project or in other folders." +
+		"\n4. The change stays in the working folder: no publish, no send_file of a patch, no commits or branches unless they asked." +
+		"\n5. FINISH what was asked in this turn, then the summary (what changed, how you checked it). Something NEW and separate (a new site, game or program) is not built here: it gets its own folder in the projects folder."
+}
+
 var codeRe = regexp.MustCompile(`(?i)\.(go|kt|kts|java|py|js|ts|tsx|jsx|rs|c|cc|cpp|h|hpp|cs|rb|php|swift|sh|sql|html|css|scss|json|ya?ml|toml|xml|md|txt)\b|` +
 	`\b(codi|code|funci[oó]n|function|test|tests|compil\w*|build|error|bug|projecte|project|fitxer\w*|file\w*|carpeta|folder|repo\w*|git|commit|terminal|script|api|servidor|server|web|app|programa|refactor\w*|arregla\w*|trencat|deploy|npm|go test|pytest|gradle|cargo)\b`)
 
@@ -225,7 +268,7 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		// en parlen: 3.768 caràcters a cada torn d'una conversa de cuina són
 		// soroll que el model ha de llegir i que dilueix la resta. Un cop el
 		// fil hi entra, s'hi queden (el prefix no canvia a cada torn).
-		{"code", codeBriefFor(previous, msg)},
+		{"code", codeBriefIn(ws, previous, msg)},
 		{"style", windEstilBrief},
 		{"external", windExternalBrief},
 		{"remind", windRemindBrief(wind.ID)},
@@ -599,7 +642,20 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	}
 	if parked := spot.parkedRec(); parked != nil && errors.Is(err, errWindParked) {
 		if enc != nil {
-			enc.update(func(r *windEncarrecRec) { r.State, r.Committed = encWaiting, true })
+			// Els passos i el temps del torn en directe passen al registre: abans
+			// l'encàrrec aparcat quedava a 0 passos i 0 s, i l'espera comptava.
+			steps, active := 0, time.Since(turnStart)-encLive.waitedNow()
+			if encLive != nil {
+				if st := encLive.state(); st.ok {
+					steps = st.steps
+				}
+			}
+			enc.update(func(r *windEncarrecRec) {
+				r.State, r.Committed = encWaiting, true
+				r.Steps += steps
+				r.Active += max(active, 0)
+				r.Legs++
+			})
 		}
 		// Aparcat: al fil hi queda el missatge i l'avís d'espera; la resposta
 		// continuarà el torn com un run (parked.RunID).
@@ -648,7 +704,11 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	log.Printf("vents xat %s: %.1fs (%s)", wind.ID, time.Since(turnStart).Seconds(), res.temps)
 	reply := stripQuoteTrim(res.text)
 	if handoff {
-		enc.update(func(r *windEncarrecRec) { r.Steps += res.temps.passos; r.Active += time.Since(turnStart); r.Legs++ })
+		enc.update(func(r *windEncarrecRec) {
+			r.Steps += res.temps.passos
+			r.Active += max(time.Since(turnStart)-encLive.waitedNow(), 0)
+			r.Legs++
+		})
 		reply = s.encarrecHandoff(enc)
 	} else if enc != nil && !res.parcial {
 		// Ha acabat en directe: el que ha construït i no ha enviat, també.

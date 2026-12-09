@@ -366,6 +366,9 @@ func TestEncarrecWaitingForApprovalCarriesOnWhenAnswered(t *testing.T) {
 	}
 	if rec := waitEncarrec(t, s, false); rec.State != encWaiting {
 		t.Fatalf("l'encàrrec espera la decisió: %+v", rec)
+	} else if rec.Steps == 0 || rec.Legs == 0 {
+		// Abans l'encàrrec aparcat quedava a 0 passos i 0 trams (A/B del 9-12).
+		t.Fatalf("l'encàrrec aparcat ha perdut els passos del torn: steps=%d legs=%d", rec.Steps, rec.Legs)
 	}
 	d := pendingWindAsks(s)[0]
 	if rec := answerWindAsk(t, s, `{"key":"`+d.ID+`","approve":true}`); rec.Code != 200 {

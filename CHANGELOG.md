@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v1.139.0 - 2026-12-09 - Vents més fins en projectes de codi, feina plegada i un sol logo
+
+- **Els vents treballen millor en un projecte que ja existeix.** A l'A/B contra Codi i OpenCode en repos de veritat, els vents en feien 12 de 18 (Codi 16, OpenCode 17), amb el doble de passos i de temps. En una carpeta que ja és un projecte (git, go.mod, package.json…), ara segueixen regles de canviar codi en lloc de les de construir de zero:
+  - llegeixen amb les eines de llegir, no amb `cat`;
+  - canvien només el que s'ha demanat, sense notes del nom antic en un refactor;
+  - proven amb els tests del projecte;
+  - deixen el que és d'usar i llençar a una carpeta de proves pròpia, on poden esborrar sense permís;
+  - no envien cap pegat.
+  Abans, 4 de 18 torns acabaven en una targeta per esborrar les seves pròpies proves, i la resposta amb la feina feta es perdia.
+- **«Refactorització: mou el mòdul…» és feina.** Abans es classificava com a conversa i no tenia les xarxes d'un encàrrec.
+- **Els comptadors d'un encàrrec que espera són correctes.** Un encàrrec aparcat per una targeta es quedava a 0 passos i 0 s, i el temps esperant la persona comptava com a feina.
 - **El que fa un vent es veu com a Claude o Codex.** Mentre treballa, una sola línia diu què fa ara («Executant: npm test · 4 passos»), amb un reflex de llum que hi passa; si la toques, s'obren els passos amb els arguments i el resultat. Quan acaba, la resposta porta la feina plegada i discreta («Ha treballat 12s · 6 passos») i s'obre igual. Abans el rastre desapareixia en acabar el torn; ara es desa amb la resposta (les últimes 80 eines, retallades, i mai no s'envia al model) i surt també en tornar a obrir el xat i a Android.
 - **Els avatars ja no semblen tions.** Els vents es dibuixen per defecte com a Peluts, del color de cada vent. Les Llegendes de feltre (minairó, dona d'aigua i tió) eren quasi totes marrons i amb barretina, i en petit semblaven tots iguals. Si n'havies triat un altre a Preferències, es manté.
 - **El logo és el mateix a tot arreu.** El Ventet ambre de la icona ara també surt així a la barra i a la portada (abans es girava segons l'accent: rosa amb «Mar»), a la pantalla d'arrencada de l'escriptori (era blava), a l'animació de «treballant» (era lila), a la marca de dins l'app d'Android (seguia el color del tema) i a la icona de Gregal Vents (era blava).
