@@ -51,6 +51,18 @@ test('only the shared parts of .claude are allowed', () => {
   assert.equal(scan({ '.claude/hooks/x.py': 'sk-' + 'synthetic'.repeat(4) }).status, 1);
 });
 
+test('of .gregal only the versioned path notes are allowed', () => {
+  const shared = { '.gregal/notes.yaml': 'notes: []' };
+  assert.equal(scan(shared).status, 0);
+  for (const local of ['.gregal/notes.local.yaml', '.gregal/config.yaml', '.gregal/sessions/a.json', 'internal/.gregal/notes.yaml']) {
+    const result = scan({ ...shared, [local]: 'local' });
+    assert.equal(result.status, 1, local);
+    assert.match(result.stderr, /local runtime (?:data|directory)/);
+  }
+  assert.equal(scan({ '.gregal/notes.yaml/x': 'local' }).status, 1);
+  assert.equal(scan({ '.gregal/notes.yaml': 'sk-' + 'synthetic'.repeat(4) }).status, 1);
+});
+
 test('audit utilities retain credential checks', () => {
   const result = scan({ 'scripts/prepare-public.cjs': 'sk-' + 'synthetic'.repeat(4) });
   assert.equal(result.status, 1);
