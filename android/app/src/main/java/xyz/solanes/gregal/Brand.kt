@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.sp
 private const val MARK_D = "M810,100C950,360 900,640 640,795C470,900 240,915 70,880C300,870 490,795 565,705" +
     "C460,765 340,800 225,810C490,665 535,575 225,510C510,425 770,340 810,100Z"
 
+private val VentetTop = Color(0xFFEDBE7E)
+private val VentetMid = Color(0xFFE0A458)
+private val VentetEye = Color(0xFF0D1417)
+
 /**
  * La marca Gregal. `alive`: sura suaument i parpelleja (estats buits i
  * benvinguda); si no, és estàtica (capçaleres).
@@ -50,9 +54,10 @@ private const val MARK_D = "M810,100C950,360 900,640 640,795C470,900 240,915 70,
 @Composable
 fun GregalMark(size: Dp, modifier: Modifier = Modifier, alive: Boolean = false) {
     val path = remember { PathParser().parsePathString(MARK_D).toPath() }
-    val top = SeaClara
-    val mid = Sea
-    val eye = DeepTop
+    // Sempre el Ventet ambre de la icona (ventet.svg): no segueix el tema.
+    val top = VentetTop
+    val mid = VentetMid
+    val eye = VentetEye
     // Els valors animats es llegeixen dins el Canvas (fase de dibuix): llegits
     // a la composició, la marca es recomponia a cada fotograma.
     var float: State<Float>? = null
@@ -71,7 +76,7 @@ fun GregalMark(size: Dp, modifier: Modifier = Modifier, alive: Boolean = false) 
         val s = this.size.minDimension / 1024f
         translate(top = float * this.size.height * 0.025f) {
             scale(s, s, pivot = Offset.Zero) {
-                drawPath(path, Brush.linearGradient(listOf(top, mid, mid.copy(alpha = 0.92f)), Offset(810f, 100f), Offset(70f, 880f)))
+                drawPath(path, Brush.linearGradient(listOf(top, mid, Color(0xFFC98A3A)), Offset(810f, 100f), Offset(70f, 880f)))
                 // Ulls: el·lipses girades 18° (com el mestre SVG).
                 rotate(18f, Offset(675f, 530f)) {
                     drawOval(eye, topLeft = Offset(646f, 530f - 53f * blink), size = androidx.compose.ui.geometry.Size(58f, 106f * blink))

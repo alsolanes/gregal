@@ -34,8 +34,9 @@
   main { height:100%; display:grid; place-items:center; }
   .stack { display:grid; justify-items:center; gap:18px; transform:translateY(-12px); }
   .mark { width:56px; height:56px; }
-  .mark .gust { fill:var(--accent); }
-  .mark .eye { fill:var(--bg); }
+  /* El logo és sempre el Ventet ambre, com la icona (no segueix l'accent). */
+  .mark .gust { fill:url(#ventet); }
+  .mark .eye { fill:#0D1417; }
   .track { width:72px; height:2px; border-radius:2px; overflow:hidden; background:color-mix(in srgb, var(--ink) 10%, transparent); }
   .track i { display:block; width:40%; height:100%; border-radius:2px; background:var(--accent); opacity:.85; }
   .msg { position:relative; width:340px; min-height:1.45em; margin:0; font-size:13px; text-align:center;
@@ -72,6 +73,7 @@
 <main role="status" aria-live="polite">
   <div class="stack">
     <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="ventet" gradientUnits="userSpaceOnUse" x1="800" y1="118" x2="95" y2="865"><stop offset="0" stop-color="#EDBE7E"/><stop offset=".55" stop-color="#E0A458"/><stop offset="1" stop-color="#C98A3A"/></linearGradient></defs>
       <path class="gust" d="M810 100C950 360 900 640 640 795C470 900 240 915 70 880C300 870 490 795 565 705C460 765 340 800 225 810C490 665 535 575 225 510C510 425 770 340 810 100Z"/>
       <ellipse cx="675" cy="530" rx="29" ry="53" transform="rotate(18 675 530)" class="eye"/>
       <ellipse cx="792" cy="518" rx="27" ry="51" transform="rotate(18 792 518)" class="eye"/>

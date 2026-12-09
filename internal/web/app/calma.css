@@ -183,7 +183,6 @@ html[data-product="vents"] #sessionTabs > *, html[data-product="jocs"] #sessionT
 /* Centrat òptic: el text (el que pesa) va sobre l'eix del compositor i el logo penja a l'esquerra;
    el mateix espai buit a la dreta (logo + separació) compensa la caixa. */
 #hero h1 { padding-right:48px; }
-:root[data-theme="calma"] #hero h1::before, :root[data-theme="calma"] #side .brand .rail-brand img { filter:hue-rotate(-63deg) saturate(.8) brightness(1.02); }
 /* A l'inici, sota el camp només hi queda la carpeta on treballarà la conversa. */
 #conversationPane:has(#hero:not([hidden])) #hint { font-size:0; justify-content:center; }
 #conversationPane:has(#hero:not([hidden])) #hint > :not(#hintFolder) { display:none; }

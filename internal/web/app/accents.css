@@ -5,14 +5,14 @@
    del seu grup de temes, i el glif del botó d'enviar també.
    html:root guanya els blocs :root[data-theme] de l'index i de calma.css. */
 
-html:root[data-accent="escuma"]   { --accent:#8A9BF0; --accent-hi:#B0BCF7; --acc-rgb:138,155,240; --logo-filter:none; }
-html:root[data-accent="mar"]      { --accent:#7FC2B4; --accent-hi:#A3D6CB; --acc-rgb:127,194,180; --logo-filter:hue-rotate(-63deg) saturate(.8); }
-html:root[data-accent="ambre"]    { --accent:#E8A96B; --accent-hi:#F2BE88; --acc-rgb:232,169,107; --logo-filter:hue-rotate(160deg) saturate(.8); }
-html:root[data-accent="argila"]   { --accent:#D98B6A; --accent-hi:#E8A58A; --acc-rgb:217,139,106; --logo-filter:hue-rotate(148deg) saturate(.75); }
-html:root[data-accent="salvia"]   { --accent:#A6C09C; --accent-hi:#C0D4B8; --acc-rgb:166,192,156; --logo-filter:hue-rotate(-127deg) saturate(.55); }
-html:root[data-accent="pervinca"] { --accent:#A8A6E2; --accent-hi:#C4C2EE; --acc-rgb:168,166,226; --logo-filter:hue-rotate(12deg) saturate(.7); }
-html:root[data-accent="os"]       { --accent:#E6DCCB; --accent-hi:#F3ECDF; --acc-rgb:230,220,203; --logo-filter:saturate(.12) brightness(1.1); }
-html:root[data-accent="rosa"]     { --accent:#D9A2AC; --accent-hi:#E8BCC4; --acc-rgb:217,162,172; --logo-filter:hue-rotate(119deg) saturate(.65); }
+html:root[data-accent="escuma"]   { --accent:#8A9BF0; --accent-hi:#B0BCF7; --acc-rgb:138,155,240; }
+html:root[data-accent="mar"]      { --accent:#7FC2B4; --accent-hi:#A3D6CB; --acc-rgb:127,194,180; }
+html:root[data-accent="ambre"]    { --accent:#E8A96B; --accent-hi:#F2BE88; --acc-rgb:232,169,107; }
+html:root[data-accent="argila"]   { --accent:#D98B6A; --accent-hi:#E8A58A; --acc-rgb:217,139,106; }
+html:root[data-accent="salvia"]   { --accent:#A6C09C; --accent-hi:#C0D4B8; --acc-rgb:166,192,156; }
+html:root[data-accent="pervinca"] { --accent:#A8A6E2; --accent-hi:#C4C2EE; --acc-rgb:168,166,226; }
+html:root[data-accent="os"]       { --accent:#E6DCCB; --accent-hi:#F3ECDF; --acc-rgb:230,220,203; }
+html:root[data-accent="rosa"]     { --accent:#D9A2AC; --accent-hi:#E8BCC4; --acc-rgb:217,162,172; }
 
 /* Temes clars: la tinta fosca del mateix color. */
 html:root[data-accent="escuma"]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"])   { --accent:#3E4DBA; --accent-hi:#2F3C9C; --acc-rgb:62,77,186; }
@@ -37,11 +37,8 @@ html:root[data-accent]:not([data-theme="light"]):not([data-theme="gpt"]):not([da
   --on-accent:var(--bg);
 }
 
-/* El logo és blau: es gira cap a l'accent als temes foscos (com feia Calma). */
-html:root[data-accent]:not([data-theme="light"]):not([data-theme="gpt"]):not([data-theme="claude"]):not([data-theme="mistral"]):not([data-theme="gemini"]) #hero h1::before,
-html:root[data-accent]:not([data-theme="light"]):not([data-theme="gpt"]):not([data-theme="claude"]):not([data-theme="mistral"]):not([data-theme="gemini"]) #side .brand .rail-brand img {
-  filter:var(--logo-filter, none);
-}
+/* El logo no canvia amb l'accent ni amb el tema: és sempre el Ventet ambre
+   (el mateix de la icona, l'escriptori i Android). */
 
 /* El selector de Preferències: rodones amb el color tal com es veurà. */
 .pf-accents { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
