@@ -22,7 +22,7 @@ import (
 
 // Risk descriu una ordre arriscada.
 type Risk struct {
-	Kind string // install | download | delete | system | public
+	Kind string // install | download | delete | system | public | push
 	What string // l'ordre o la part que ho és, curta
 }
 
@@ -97,6 +97,22 @@ func riskyEach(seg, projectDir, workDir, home string, depth int, fn func(Risk) b
 		return fn(r)
 	}
 	return true
+}
+
+// gitSubcommand és la subordre de git, saltant les opcions globals
+// (-C <dir>, -c <clau=valor>, --git-dir=…).
+func gitSubcommand(args []string) string {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "-C" || a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace":
+			i++
+		case strings.HasPrefix(a, "-"):
+		default:
+			return strings.ToLower(a)
+		}
+	}
+	return ""
 }
 
 // cdTarget torna la carpeta d'un «cd x» (o pushd, Set-Location, chdir).
@@ -307,6 +323,12 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 			case "-i", "--install", "-u", "--upgrade", "-ivh", "-uvh", "/i", "/package":
 				return Risk{"install", short()}, true
 			}
+		}
+	case "git":
+		// Pujar al remot surt de l'ordinador i ho veu qui té accés al
+		// repositori: sempre ho decideix la persona, també en autònom.
+		if gitSubcommand(args) == "push" {
+			return Risk{"push", short()}, true
 		}
 	case "rm", "rmdir", "del", "erase", "rd", "remove-item", "shred", "unlink":
 		// Qualsevol objectiu fora del projecte (o el projecte sencer) demana permís;

@@ -60,8 +60,8 @@ func TestModeConsultaNoDemanaPermisosPerLectura(t *testing.T) {
 }
 
 // El mode autònom treballa sol (programar, instal·lar dependències del
-// projecte, escriure dins del workspace) i només pregunta pel que és
-// perillós; el que el classificador denega continua denegat.
+// projecte, escriure dins del workspace) i només pregunta per les portes
+// dures (serveis, esborrar fora del projecte…); el que el classificador denega continua denegat.
 func TestModeAutonomConservaPermisosPendents(t *testing.T) {
 	p := DefaultPolicy()
 	casos := []struct {
@@ -76,8 +76,8 @@ func TestModeAutonomConservaPermisosPendents(t *testing.T) {
 		{"formatejar", ModeAutonomous, "bash", `{"command":"mkfs.ext4 /dev/sdb"}`, "deny"},
 		{"esborrar l'arrel", ModeAutonomous, "bash", `{"command":"rm -rf /"}`, "deny"},
 		{"instal·lar", ModeAutonomous, "bash", `{"command":"npm install"}`, "allow"},
-		{"reiniciar un servei", ModeAutonomous, "bash", `{"command":"systemctl restart foo"}`, "allow"},
-		{"esborrar una carpeta concreta", ModeAutonomous, "bash", `{"command":"rm -rf /tmp/x"}`, "allow"},
+		{"reiniciar un servei", ModeAutonomous, "bash", `{"command":"systemctl restart foo"}`, "ask"},
+		{"esborrar una carpeta concreta", ModeAutonomous, "bash", `{"command":"rm -rf /tmp/x"}`, "ask"},
 		{"escriure fora del projecte", ModeAutonomous, "write", `{"path":"/tmp/fora.txt","content":"x"}`, "allow"},
 		{"instal·lar al mode code", ModeCode, "bash", `{"command":"npm install"}`, "ask"},
 		{"reiniciar al mode code", ModeCode, "bash", `{"command":"systemctl restart foo"}`, "ask"},

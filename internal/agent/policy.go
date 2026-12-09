@@ -244,6 +244,11 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 // del config i l'eina question. Demanat el 2026-10-16: «si estem en autònom
 // … que decideixi ell les coses i que no demani permisos i ho faci tot».
 //
+// Les portes dures sí que pregunten també en autònom (demanat el
+// 2026-12-09): esborrar fora del projecte o el projecte sencer, instal·lar
+// al sistema, baixar paquets, tocar serveis, posar res a internet, git push
+// i obrir un PR. La resta de la feina continua passant sola.
+//
 // Els secrets van abans que tot això (secrets.go): els magatzems de claus del
 // Gregal es deneguen en tots els modes, i una credencial de la persona només
 // passa amb el seu sí, també en autònom.
@@ -271,6 +276,11 @@ func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string
 		}
 		return "ask", motiu, true
 	}
+	if mode == ModeAutonomous && d != "deny" {
+		if why, gate := p.hardGate(name, argsJSON); gate {
+			return "ask", why, false
+		}
+	}
 	if mode == ModeAutonomous && d == "ask" {
 		// Enviar un fitxer de fora fa un enllaç públic: si ningú no pot dir
 		// que sí, no es fa. La negativa no diu com esquivar-la: «copia'l al
@@ -281,6 +291,35 @@ func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string
 		return "allow", reason, false
 	}
 	return d, reason, false
+}
+
+// hardGate diu si una crida és d'aquelles que mai es fan sense el sí de la
+// persona, en cap mode: les de tools.Risky, buidar el projecte sencer i
+// obrir un PR.
+func (p *Policy) hardGate(name, argsJSON string) (string, bool) {
+	switch name {
+	case "gh_pr_create":
+		return "needs your approval: pull request", true
+	case "bash", "bash_background":
+		var a struct {
+			Command string `json:"command"`
+		}
+		if json.Unmarshal([]byte(argsJSON), &a) != nil {
+			return "", false
+		}
+		project := ""
+		if p != nil {
+			project = p.ProjectDir
+		}
+		home, _ := os.UserHomeDir()
+		if r, risky := tools.Risky(a.Command, project, home); risky {
+			return "needs your approval: " + r.Kind, true
+		}
+		if esborraElProjecte.MatchString(treuDades(a.Command)) {
+			return "needs your approval: delete the whole project", true
+		}
+	}
+	return "", false
 }
 
 func (p *Policy) decide(mode, name, argsJSON string) (string, string) {

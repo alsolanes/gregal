@@ -183,9 +183,9 @@ func TestAutoReviewInactiuIAutonom(t *testing.T) {
 		Hist: []llm.Message{{Role: "user", Content: "x"}}, Revisor: NewReviewer(llm.New(), cfg, nil),
 	})
 	auto.Seguent()
-	// En autònom no es pregunta mai (tampoc per un git push) i no passa
-	// pel revisor: s'executa.
-	auto.RepPas("", []llm.ToolCall{cridaProva("1", "bash", `{"command":"git push origin main"}`)}, nil)
+	// En autònom el que no és una porta dura no passa pel revisor:
+	// s'executa.
+	auto.RepPas("", []llm.ToolCall{cridaProva("1", "bash", `{"command":"git reset --hard HEAD~1"}`)}, nil)
 	if p := auto.Seguent(); p.Ordre != OrdreExecuta {
 		t.Fatalf("autònom ha d'executar sense preguntar: %v", p.Ordre)
 	}

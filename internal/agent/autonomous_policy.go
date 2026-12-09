@@ -39,10 +39,15 @@ var perillosa = regexp.MustCompile(`(?i)` + strings.Join([]string{
 	`\b(docker|podman|kubectl)\b`,
 	`\b(reg\s+(add|delete)|Set-ItemProperty|New-ItemProperty|setx)\b`,
 	`\bchmod\s+-R\b|\bchown\b`,
-	`\brm\s+(-[a-zA-Z]*r[a-zA-Z]*|--recursive)\b[^|;&]*(\s|^)(\.|\*|\./\*|\.\.[/\\]?\S*)(\s|$)`,
-	// Remove-Item (PowerShell) sobre tot el projecte, a dalt o amb comodí.
-	`\bRemove-Item\b[^|;&]*\s(\.|\*|\./\*|\.\\\*|\.\.[/\\]?\S*)(\s|$)`,
+	esborraElProjecteRe,
 }, "|"))
+
+// esborraElProjecteRe: esborrar recursivament el projecte sencer (., *, ./*)
+// o la carpeta de sobre (..), amb rm o amb Remove-Item (PowerShell).
+const esborraElProjecteRe = `\brm\s+(-[a-zA-Z]*r[a-zA-Z]*|--recursive)\b[^|;&]*(\s|^)(\.|\*|\./\*|\.\.[/\\]?\S*)(\s|$)|` +
+	`\bRemove-Item\b[^|;&]*\s(\.|\*|\./\*|\.\\\*|\.\.[/\\]?\S*)(\s|$)`
+
+var esborraElProjecte = regexp.MustCompile(`(?i)` + esborraElProjecteRe)
 
 // escripturaFora: verbs que escriuen o esborren, amb un camí absolut, ~ o
 // .. que surt del projecte. `sed -i` i `perl -i` reescriuen el fitxer que
