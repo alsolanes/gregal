@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -53,11 +54,20 @@ func mcpPromptRows(m *mcp.Manager) []map[string]any {
 }
 
 // oauthRedirect és l'URL de callback tal com el navegador veu aquest
-// servidor (el desktop i la web obren la UI pel mateix host).
+// servidor (el desktop i la web obren la UI pel mateix host). Google i la
+// majoria de proveïdors només accepten https amb un nom o el loopback: si
+// s'hi entra per una IP de la xarxa (http://192.168.1.20:8080 des del
+// mòbil) o per http a un nom que no és d'aquesta màquina, i el servidor té
+// GREGAL_PUBLIC_URL, la tornada va al domini públic. És el mateix servidor
+// i la connexió pendent es desa al servidor, no al navegador, així que
+// s'acaba igual.
 func oauthRedirect(r *http.Request) string {
 	scheme := "http"
 	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
 		scheme = "https"
+	}
+	if pub := publicBase(); pub != "" && !hostLocal(r.Host) && (scheme == "http" || net.ParseIP(nomHost(r.Host)) != nil) {
+		return pub + mcp.OAuthCallbackPath
 	}
 	return scheme + "://" + r.Host + mcp.OAuthCallbackPath
 }

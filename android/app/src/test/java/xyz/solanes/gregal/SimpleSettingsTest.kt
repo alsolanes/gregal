@@ -61,6 +61,16 @@ class SimpleSettingsTest {
         assertEquals(1, without)
     }
 
+    @Test fun onThisDeviceGoogleAsksToConnectTheServerNotToConfigureAnything() {
+        var server = 0
+        show { GoogleCardContent("ca", ConnexionsState(loaded = true), "", Modifier, onNoGoogle = {}, onConnect = {}, onConnectServer = { server++ }) { _, _ -> } }
+        ui.onNodeWithText("Google es connecta al teu servidor", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("client_id", substring = true).assertDoesNotExist()
+        ui.onNodeWithTag("google-none").assertDoesNotExist()
+        ui.onNodeWithTag("google-server").performClick()
+        assertEquals(1, server)
+    }
+
     @Test fun everyPageIsOneStepFromConfiguracio() {
         val deeper = PrefsPage.entries.filter { it != PrefsPage.Index && it.parent != PrefsPage.Index }
         assertEquals("only the calendar and email without Google go one level further", setOf(PrefsPage.Calendar, PrefsPage.Mail), deeper.toSet())

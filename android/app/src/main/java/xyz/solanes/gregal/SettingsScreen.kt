@@ -60,7 +60,8 @@ fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             UserAvatarRow(vm, lang) { open(PrefsPage.General) }
 
             PrefsSection(if (en) "Accounts" else "Comptes")
-            GoogleCard(conn, lang, onNoGoogle = { open(PrefsPage.CalendarMail) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            GoogleCard(conn, lang, onNoGoogle = { open(PrefsPage.CalendarMail) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                onConnectServer = { vm.switchServer() })
             OtherAccountsRow(conn, lang)
             SettingsRow(Icons.Rounded.Computer, t("app.computer.name"), t("app.settings.computerAbout"), onClick = { vm.openVentsPanel("computer") })
             SettingsRow(Icons.Rounded.WbSunny, PrefsPage.Briefing.title(lang), t("app.conn.briefHelp"), onClick = { open(PrefsPage.Briefing) })

@@ -83,7 +83,11 @@ internal fun connexioCopy(lang: String, key: String): String {
         "googleNone" -> if (en) "Calendar and email without Google" else "Calendari i correu sense Google"
         "others" -> if (en) "Other accounts" else "Altres comptes"
         "othersHelp" -> if (en) "Connectors, mailboxes and sessions on the computer" else "Connectors, bústies i sessions a l'ordinador"
-        "googleSetup" -> if (en) "Google needs the administrator to add google.client_id and google.client_secret (docs/google.md)." else "Per a Google, l'administrador hi ha de posar google.client_id i google.client_secret (docs/google.md)."
+        "googleSetup" -> if (en) "To connect Google, the server needs a Google client: google.client_id and google.client_secret in config.yaml (docs/google.md)."
+            else "Per connectar Google, al servidor li falta el client de Google: google.client_id i google.client_secret al config.yaml (docs/google.md)."
+        "googleServer" -> if (en) "Google connects to your server: connect the app to it and you will find it here, and on the computer too."
+            else "Google es connecta al teu servidor: connecta-hi l'app i el trobaràs aquí, i també a l'ordinador."
+        "connectServer" -> if (en) "Connect to a server" else "Connecta a un servidor"
         "svc.calendar-ics" -> if (en) "Calendar (iCal)" else "Calendari (iCal)"
         "svc.mail-imap" -> if (en) "Email (IMAP)" else "Correu (IMAP)"
         "svc.browser" -> if (en) "Session on the computer's browser" else "Sessió al navegador de l'ordinador"
@@ -329,10 +333,12 @@ private fun ConnButton(label: String, primary: Boolean, modifier: Modifier = Mod
  * Google Calendar (iCal i contrasenya d'aplicació) que semblava el lloc bo.
  * Sense compte, el botó; connectat, el compte, què hi poden fer i les
  * accions; i si el servidor no té Google configurat, què falta i el camí
- * sense Google ([onNoGoogle]).
+ * sense Google ([onNoGoogle]). El compte es desa al servidor, no a l'app:
+ * en mode «Aquest dispositiu» ([onConnectServer]) no es demana configurar
+ * res al mòbil, sinó connectar l'app al servidor.
  */
 @Composable
-internal fun GoogleCard(conn: Conn, lang: String, onNoGoogle: () -> Unit, modifier: Modifier = Modifier) {
+internal fun GoogleCard(conn: Conn, lang: String, onNoGoogle: () -> Unit, modifier: Modifier = Modifier, onConnectServer: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf(ConnexionsState()) }
@@ -361,7 +367,8 @@ internal fun GoogleCard(conn: Conn, lang: String, onNoGoogle: () -> Unit, modifi
             reload()
         } catch (e: Exception) { if (e is CancellationException) throw e; msg = connexioConnectError(lang, e.message.orEmpty()) }
     }
-    GoogleCardContent(lang, state, msg, modifier, onNoGoogle, onConnect = { connect(JSONObject().put("service", "google")) }) { account, a ->
+    GoogleCardContent(lang, state, msg, modifier, onNoGoogle, onConnect = { connect(JSONObject().put("service", "google")) },
+        onConnectServer = onConnectServer.takeIf { conn.local }) { account, a ->
         val id = JSONObject().put("id", account.id)
         when (a) {
             "reconnect" -> connect(id)
@@ -376,7 +383,7 @@ internal fun GoogleCard(conn: Conn, lang: String, onNoGoogle: () -> Unit, modifi
 /** El que es veu de la targeta de Google (pur de dades: les proves el pinten sense servidor). */
 @Composable
 internal fun GoogleCardContent(lang: String, state: ConnexionsState, msg: String, modifier: Modifier, onNoGoogle: () -> Unit,
-    onConnect: () -> Unit, onAction: (ConnexioItem, String) -> Unit) {
+    onConnect: () -> Unit, onConnectServer: (() -> Unit)? = null, onAction: (ConnexioItem, String) -> Unit) {
     val account = state.items.firstOrNull { it.service == "google" && it.status != "disconnected" }
     val offered = state.catalogue.firstOrNull { it.service == "google" }
     Column(
@@ -410,6 +417,10 @@ internal fun GoogleCardContent(lang: String, state: ConnexionsState, msg: String
             offered?.available == true -> {
                 Text(connexioCopy(lang, "googleWhy"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
                 ConnButton(connexioCopy(lang, "connectWithGoogle"), primary = true, modifier = Modifier.fillMaxWidth().testTag("google-connect"), onClick = onConnect)
+            }
+            onConnectServer != null -> {
+                Text(connexioCopy(lang, "googleServer"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+                ConnButton(connexioCopy(lang, "connectServer"), primary = true, modifier = Modifier.fillMaxWidth().testTag("google-server"), onClick = onConnectServer)
             }
             state.loaded -> {
                 Text(connexioCopy(lang, "googleSetup"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)

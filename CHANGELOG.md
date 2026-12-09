@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Google es connecta al servidor.** El compte de Google es desa al servidor, no a l'app. Per això, a l'escriptori en mode «Aquest ordinador» i al mòbil en mode «Aquest dispositiu», si no hi ha client de Google la targeta ja no demana configurar res: diu que Google es connecta al teu servidor i té un botó per connectar-hi l'app. Un cop connectat des d'un lloc, el veuen el mòbil, l'escriptori i la web. Connectat a un servidor sense Google, el text diu què li falta al servidor (abans només sortia en passar el ratolí per sobre del botó desactivat).
+
+- **Google des de la IP de casa.** Si obres Gregal per una IP de la xarxa (el mòbil a `http://192.168.1.20:8080`, per exemple) o per `http` a un nom que no és local, Google rebutjava l'adreça de tornada. Ara, si el servidor té `GREGAL_PUBLIC_URL`, Gregal envia a Google l'adreça pública i la connexió s'acaba igual. Des de `localhost` i `127.0.0.1` (l'app d'escriptori) no canvia res.
+
 ## v1.136.0 - 2026-12-09 - Google a dalt i una Configuració senzilla a l'Android
 
 - **Android: Google, a dalt de tot de Configuració.** Una targeta «Google · calendari, correu i Drive» amb el botó «Connecta amb Google»; si ja hi estàs connectat, diu quin compte, què hi poden fer els vents i hi pots deixar-los actuar o desconnectar-lo. Abans era a quatre tocs i al costat d'unes pàgines velles de Google Calendar (enllaç iCal i contrasenya d'aplicació) que semblaven el lloc bo; ara aquestes pàgines només hi surten si el servidor no té Google configurat.
