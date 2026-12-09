@@ -103,17 +103,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val avatarTheme by vm.avatarTheme.collectAsState()
     val glass by vm.glass.collectAsState()
     val st by vm.state.collectAsState()
-    val updateMsg by vm.updateMsg.collectAsState()
-    val info by vm.update.collectAsState()
-    val prog by vm.updateProg.collectAsState()
-    // Només s'ensenya la targeta si el manifest és més nou que el
-    // versionCode instal·lat (si no, seria un botó que no fa res).
-    val teNova = info?.takeIf { it.isAvailable }
     fun t(k: String, vararg args: Any?) = tr(idioma, k, *args)
-    // Com es diuen els vents: el camp comença amb el que hi ha desat.
-    var nomSing by remember { mutableStateOf(VentNom.singular) }
-    var nomPlur by remember { mutableStateOf(VentNom.plural) }
-    var nomsDesats by remember { mutableStateOf(false) }
     val conn by vm.conn.collectAsState()
     val admin by vm.isAdmin.collectAsState()
     val requestedPage by vm.prefsPage.collectAsState()
@@ -134,96 +124,21 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 .padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
                 when (page) {
                     PrefsPage.Index -> {
-                        PrefsLink(PrefsPage.General, idioma, if (idioma == "en") "Language, connection, notifications and updates" else "Idioma, connexió, avisos i actualitzacions", ::open)
-                        PrefsLink(PrefsPage.Appearance, idioma, if (idioma == "en") "Theme and personalisation" else "Tema i personalització", ::open)
+                        // Normalment no es veu: l'índex és Configuració (SettingsScreen). Queda com a recurs.
+                        PrefsLink(PrefsPage.General, idioma, if (idioma == "en") "Name and photo" else "Nom i foto", ::open)
+                        PrefsLink(PrefsPage.Appearance, idioma, if (idioma == "en") "Avatars, names and effects" else "Avatars, noms i efectes", ::open)
                         PrefsSection("Agent")
                         PrefsLink(PrefsPage.Models, idioma, if (idioma == "en") "Current model and provider" else "Model actual i proveïdor", ::open)
                         PrefsLink(PrefsPage.Permissions, idioma, if (idioma == "en") "Approvals and reviewer" else "Aprovacions i revisor", ::open)
                         PrefsSection(if (idioma == "en") "Application" else "Aplicació")
-                        PrefsLink(PrefsPage.Connections, idioma, if (idioma == "en") "Accounts, calendar and email" else "Comptes, calendari i correu", ::open)
+                        PrefsLink(PrefsPage.Connections, idioma, if (idioma == "en") "Google and other accounts" else "Google i altres comptes", ::open)
                         if (admin) PrefsLink(PrefsPage.Server, idioma, if (idioma == "en") "Server administration" else "Administració del servidor", ::open)
                     }
-                    PrefsPage.General -> {
-                        PrefsGroup(Modifier.fillMaxWidth()) { UserProfileFields(vm, idioma) }
-                        Spacer(Modifier.height(12.dp))
-                        PrefsGroup(Modifier.fillMaxWidth()) {
-                            Text(t("prefs.lang"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(10.dp))
-                            ChoicePills(listOf("system" to t("app.prefs.languageSystem"), "ca" to "Català", "en" to "English"), idiomaChoice, { vm.setIdioma(it) })
-                        }
-                        PrefsSection(t("app.prefs.server"))
-                        // L'adreça té tota la fila i el botó va a sota: al costat, a 360 dp
-                        // i amb la lletra gran, l'adreça es partia en tres trossos.
-                        SettingsRow(Icons.Rounded.Dns, if (conn.local) t("app.server.thisDevice") else "${conn.host}:${conn.port}")
-                        TextButton(onClick = { vm.switchServer() }, modifier = Modifier.padding(start = 54.dp)) { Text(t("app.server.switch")) }
-                        if (!conn.local) PrefsLink(PrefsPage.Notifications, idioma, if (idioma == "en") "Device notification status" else "Estat dels avisos del dispositiu", ::open)
-                        PrefsLink(PrefsPage.About, idioma, "Gregal Android ${vm.versionNameInstalada()}", ::open)
-                    }
-                    PrefsPage.About -> {
-                        PrefsSection(t("app.settings.version"))
-                        // Targeta de versió: capçalera (icona + versió), estat a ample
-                        // complet i el botó a sota, perquè el text mai quedi encaixonat.
-                        PrefsGroup(Modifier.fillMaxWidth()) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Box(Modifier.size(44.dp).background(Lila.copy(alpha = 0.14f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.SystemUpdate, null, tint = Lila, modifier = Modifier.size(24.dp))
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text("Gregal Android", color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
-                                    Text("${vm.versionNameInstalada()} · vc${vm.versionCodeInstalada()}", color = Muted, fontSize = GregalSize.small)
-                                }
-                            }
-                            if (updateMsg.isNotBlank()) {
-                                Spacer(Modifier.height(12.dp))
-                                Text(updateMsg, color = Tinta, fontSize = GregalSize.small, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth())
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            OutlinedButton(onClick = { vm.checkUpdate() }, modifier = Modifier.fillMaxWidth()) {
-                                Text(t("app.settings.checkUpdates"), color = Sea, maxLines = 1)
-                            }
-                        }
-                        teNova?.let { r ->
-                            Spacer(Modifier.height(12.dp))
-                            GlassCard(Modifier.fillMaxWidth(), hi = true) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text(t("app.update.install", r.latestVersion), color = Sea, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
-                                    if (r.changelog.isNotEmpty()) {
-                                        Spacer(Modifier.height(6.dp))
-                                        Text(r.changelog, color = Tinta, fontSize = GregalSize.small, lineHeight = 19.sp)
-                                    }
-                                    Spacer(Modifier.height(14.dp))
-                                    if (prog >= 0) {
-                                        // Baixant: barra + percentatge, sense botons.
-                                        LinearProgressIndicator(
-                                            progress = { prog / 100f },
-                                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                                            color = Sea, trackColor = Line,
-                                        )
-                                        Spacer(Modifier.height(6.dp))
-                                        Text(t("app.update.downloadProgress", prog), color = Muted, fontSize = GregalSize.caption)
-                                    } else {
-                                        Button(onClick = { vm.baixaIInstalla() }, modifier = Modifier.fillMaxWidth()) {
-                                            Text(t("app.update.downloadInstall"), maxLines = 1)
-                                        }
-                                        TextButton(onClick = { vm.ignoraAquestaVersio() }, modifier = Modifier.fillMaxWidth()) {
-                                            Text(t("app.update.silence"), maxLines = 1)
-                                        }
-                                        Text(
-                                            t("app.update.shaHelp"),
-                                            color = Faint, fontSize = GregalSize.label, lineHeight = 16.sp,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // El perfil (nom i foto). L'idioma, el servidor, els avisos i la versió són a Configuració.
+                    PrefsPage.General -> PrefsGroup(Modifier.fillMaxWidth()) { UserProfileFields(vm, idioma) }
+                    PrefsPage.About -> AppVersionBlock(vm, idioma)
                     PrefsPage.Appearance -> {
-                        PrefsLink(PrefsPage.Theme, idioma, t("prefs.theme.system"), ::open)
-                        PrefsLink(PrefsPage.Palette, idioma, t("prefs.tema." + temaApp), ::open)
-                        PrefsLink(PrefsPage.Names, idioma,
-                            listOf(VentNom.singular, VentNom.plural).filter { it.isNotBlank() }.joinToString(" · ")
-                                .ifBlank { t("prefs.ventsNameHelp") }, ::open)
-                        PrefsLink(PrefsPage.Chats, idioma, t("app.look.wallpaper.${chatLook.wallpaper}") + " · " + t("app.look.text.${chatLook.text}"), ::open)
+                        // Tot en una pàgina: el tema, la paleta i el fons del xat són a Configuració.
                         PreferenceSwitchRow(t("prefs.capHome"), t("prefs.capHomeHelp"), capHome) { vm.setCapHome(it) }
                         PreferenceSwitchRow(t("prefs.glass"), t("prefs.glassHelp"), glass) { vm.setGlass(it) }
                         PreferenceSwitchRow(t("prefs.motion"), t("prefs.motionHelp"), expressiveMotion) { vm.setExpressiveMotion(it) }
@@ -232,6 +147,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         Text(t("winds.avatarsHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
                         Spacer(Modifier.height(10.dp))
                         AvatarPackChoices(avatarTheme, { t(avatarLabelKey(it)) }, { vm.setAvatarTheme(it) })
+                        VentNamesForm(vm, idioma)
                     }
                     PrefsPage.Chats -> ChatLookPrefs(vm, idioma)
                     PrefsPage.Theme -> {
@@ -268,28 +184,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         AccentTria(accent, foscAra, { t("prefs.accent." + it) }) { vm.setAccent(it) }
                         Spacer(Modifier.height(18.dp))
                     }
-                    PrefsPage.Names -> {
-                        PrefsSection(t("prefs.ventsName"))
-                        PrefsGroup(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 10.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(t("prefs.ventsNameHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    androidx.compose.material3.OutlinedTextField(nomSing, { nomSing = it.take(20) }, singleLine = true,
-                                        label = { Text(t("prefs.ventsNameSing")) }, modifier = Modifier.weight(1f))
-                                    androidx.compose.material3.OutlinedTextField(nomPlur, { nomPlur = it.take(20) }, singleLine = true,
-                                        label = { Text(t("prefs.ventsNamePlur")) }, modifier = Modifier.weight(1f))
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Button(onClick = { vm.desaNomsDelVent(nomSing, nomPlur); nomsDesats = true }) { Text(t("prefs.ventsNameSave")) }
-                                    if (nomsDesats) Text(t("prefs.ventsNameSaved"), color = Sea, fontSize = GregalSize.caption)
-                                    Spacer(Modifier.weight(1f))
-                                    TextButton(onClick = { nomSing = ""; nomPlur = ""; vm.desaNomsDelVent("", ""); nomsDesats = false }) {
-                                        Text(t("prefs.ventsNameReset"))
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    PrefsPage.Names -> VentNamesForm(vm, idioma)
                     PrefsPage.Notifications -> {
                         if (!conn.local) PushStatusRow(conn, idioma)
                     }
@@ -373,8 +268,9 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         }
                     }
                     PrefsPage.Connections -> {
-                        PrefsLink(PrefsPage.Accounts, idioma, if (idioma == "en") "Services, status and permissions" else "Serveis, estat i permisos", ::open)
-                        PrefsLink(PrefsPage.CalendarMail, idioma, "Google Calendar · Gmail", ::open)
+                        GoogleCard(conn, idioma, onNoGoogle = { open(PrefsPage.CalendarMail) })
+                        Spacer(Modifier.height(8.dp))
+                        OtherAccountsRow(conn, idioma)
                     }
                     PrefsPage.Accounts -> ConnexionsEntry(conn, idioma)
                     PrefsPage.CalendarMail -> {
@@ -432,7 +328,7 @@ internal fun PrefsSection(text: String) {
 }
 
 @Composable
-private fun PreferenceSwitchRow(title: String, help: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+internal fun PreferenceSwitchRow(title: String, help: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChecked).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -716,6 +612,104 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { vm.testConnections() }) { Text(tr(lang, "app.conn.test"), color = Sea) }
             if (msg.isNotBlank()) Text(msg, color = Muted, fontSize = GregalSize.caption, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** La versió instal·lada, «Comprova actualitzacions» i, si n'hi ha una de nova, la targeta per baixar-la: a Configuració, sense entrar enlloc. */
+@Composable
+internal fun AppVersionBlock(vm: GregalViewModel, idioma: String) {
+    val updateMsg by vm.updateMsg.collectAsState()
+    val info by vm.update.collectAsState()
+    val prog by vm.updateProg.collectAsState()
+    val teNova = info?.takeIf { it.isAvailable }
+    fun t(k: String, vararg args: Any?) = tr(idioma, k, *args)
+    Column(Modifier.fillMaxWidth().testTag("app-version")) {
+        // Targeta de versió: capçalera (icona + versió), estat a ample
+        // complet i el botó a sota, perquè el text mai quedi encaixonat.
+        PrefsGroup(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(44.dp).background(Lila.copy(alpha = 0.14f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.SystemUpdate, null, tint = Lila, modifier = Modifier.size(24.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Gregal Android", color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
+                    Text("${vm.versionNameInstalada()} · vc${vm.versionCodeInstalada()}", color = Muted, fontSize = GregalSize.small)
+                }
+            }
+            if (updateMsg.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(updateMsg, color = Tinta, fontSize = GregalSize.small, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(14.dp))
+            OutlinedButton(onClick = { vm.checkUpdate() }, modifier = Modifier.fillMaxWidth()) {
+                Text(t("app.settings.checkUpdates"), color = Sea, maxLines = 1)
+            }
+        }
+        teNova?.let { r ->
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth(), hi = true) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(t("app.update.install", r.latestVersion), color = Sea, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
+                    if (r.changelog.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(r.changelog, color = Tinta, fontSize = GregalSize.small, lineHeight = 19.sp)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    if (prog >= 0) {
+                        // Baixant: barra + percentatge, sense botons.
+                        LinearProgressIndicator(
+                            progress = { prog / 100f },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                            color = Sea, trackColor = Line,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(t("app.update.downloadProgress", prog), color = Muted, fontSize = GregalSize.caption)
+                    } else {
+                        Button(onClick = { vm.baixaIInstalla() }, modifier = Modifier.fillMaxWidth()) {
+                            Text(t("app.update.downloadInstall"), maxLines = 1)
+                        }
+                        TextButton(onClick = { vm.ignoraAquestaVersio() }, modifier = Modifier.fillMaxWidth()) {
+                            Text(t("app.update.silence"), maxLines = 1)
+                        }
+                        Text(
+                            t("app.update.shaHelp"),
+                            color = Faint, fontSize = GregalSize.label, lineHeight = 16.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Com es diuen els vents (singular i plural): a Personalització. */
+@Composable
+private fun VentNamesForm(vm: GregalViewModel, idioma: String) {
+    fun t(k: String, vararg args: Any?) = tr(idioma, k, *args)
+    var nomSing by remember { mutableStateOf(VentNom.singular) }
+    var nomPlur by remember { mutableStateOf(VentNom.plural) }
+    var nomsDesats by remember { mutableStateOf(false) }
+    Column {
+        PrefsSection(t("prefs.ventsName"))
+        PrefsGroup(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(t("prefs.ventsNameHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.OutlinedTextField(nomSing, { nomSing = it.take(20) }, singleLine = true,
+                        label = { Text(t("prefs.ventsNameSing")) }, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.OutlinedTextField(nomPlur, { nomPlur = it.take(20) }, singleLine = true,
+                        label = { Text(t("prefs.ventsNamePlur")) }, modifier = Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { vm.desaNomsDelVent(nomSing, nomPlur); nomsDesats = true }) { Text(t("prefs.ventsNameSave")) }
+                    if (nomsDesats) Text(t("prefs.ventsNameSaved"), color = Sea, fontSize = GregalSize.caption)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { nomSing = ""; nomPlur = ""; vm.desaNomsDelVent("", ""); nomsDesats = false }) {
+                        Text(t("prefs.ventsNameReset"))
+                    }
+                }
+            }
         }
     }
 }

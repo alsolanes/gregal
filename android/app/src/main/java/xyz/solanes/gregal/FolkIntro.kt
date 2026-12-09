@@ -1,11 +1,6 @@
 package xyz.solanes.gregal
 
-import android.graphics.ImageDecoder
-import android.graphics.drawable.Animatable2
-import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.Drawable
 import android.os.Build
-import android.widget.ImageView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -19,7 +14,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -46,64 +42,46 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.systemBarsPadding
 
 /**
- * The welcome of the server setup (PairingScreen): the felt winds hop in,
- * gather round a little server whose light turns green, cheer, and the Gregal
- * mark rises behind them (tools/characters/intro.py, res/raw/intro_folk.webp).
- * It plays once each time the setup opens (first run or reconfiguring); a
- * still of its last frame stands in without motion, before Android 9, or once
- * it has played. [onDone] tells the screen to bring in the form.
+ * The welcome of the server setup (PairingScreen) and of the first run: one
+ * felt wind, large and centred on the app's own background, springs in and
+ * gives a hop of hello, a little over a second in all. It used to be a Blender film
+ * (res/raw/intro_folk.webp): three small characters on black, crowding each
+ * other, and a blue crescent rising behind them for the Gregal mark. The wind
+ * is the tió, the character of Gregal itself under Llegendes, so the face of
+ * the welcome is the one waiting in the chat. Without motion, or once it has
+ * played, it stands still; [onDone] tells the screen to bring in what follows.
  */
 @Composable
 internal fun FolkIntro(lang: String, play: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val done by rememberUpdatedState(onDone)
-    var finished by remember { mutableStateOf(!play || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) }
-    var view by remember { mutableStateOf<ImageView?>(null) }
-    fun showEnd() {
-        view?.setImageResource(R.drawable.intro_folk_end)
-        if (!finished) {
-            finished = true
-            done()
-        }
+    var finished by remember { mutableStateOf(!play) }
+    val enter = remember { androidx.compose.animation.core.Animatable(if (play) 0f else 1f) }
+    val hop = remember { androidx.compose.animation.core.Animatable(if (play) 0f else 1f) }
+    fun finish() {
+        if (finished) return
+        finished = true
+        done()
     }
-    Box(modifier.fillMaxWidth().aspectRatio(1f).testTag("folk-intro"), contentAlignment = Alignment.BottomEnd) {
-        AndroidView(
-            factory = { ctx ->
-                ImageView(ctx).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = null
-                    importantForAccessibility = ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    view = this
-                    if (finished) setImageResource(R.drawable.intro_folk_end)
-                    else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        // Decoded at the size it is shown (a raw resource would be scaled by the
-                        // screen density and overflow the view): the width it gets, at most 480 dp.
-                        val dm = ctx.resources.displayMetrics
-                        val side = minOf(dm.widthPixels, (480 * dm.density).toInt()).coerceAtLeast(1)
-                        val anim = runCatching {
-                            ImageDecoder.decodeDrawable(ImageDecoder.createSource(ctx.resources, R.raw.intro_folk)) { decoder, _, _ ->
-                                decoder.setTargetSize(side, side)
-                            }
-                        }.getOrNull()
-                        if (anim is AnimatedImageDrawable) {
-                            anim.repeatCount = 0 // once
-                            anim.registerAnimationCallback(object : Animatable2.AnimationCallback() {
-                                override fun onAnimationEnd(drawable: Drawable?) { post { showEnd() } }
-                            })
-                            setImageDrawable(anim)
-                            anim.start()
-                        } else post { showEnd() }
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-        )
-        if (!finished) TextButton(onClick = { showEnd() }, modifier = Modifier.padding(4.dp).testTag("folk-intro-skip")) {
+    LaunchedEffect(Unit) {
+        if (!play) { done(); return@LaunchedEffect }
+        enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .55f, stiffness = 420f))
+        hop.animateTo(1f, androidx.compose.animation.core.tween(750, easing = androidx.compose.animation.core.LinearEasing))
+        finish()
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1f).testTag("folk-intro"), contentAlignment = Alignment.Center) {
+        val side = maxWidth * .62f
+        Box(Modifier.size(side).graphicsLayer {
+            val e = enter.value
+            val (y, sx, sy) = windDoneHop(hop.value)
+            transformOrigin = TransformOrigin(.5f, 1f)
+            alpha = e.coerceIn(0f, 1f)
+            translationY = y / 80f * size.height + (1f - e) * size.height * .25f
+            scaleX = (.6f + .4f * e) * sx
+            scaleY = (.6f + .4f * e) * sy
+        }) { FolkPortrait("tio", side.value.toInt()) }
+        if (!finished) TextButton(onClick = { finish() }, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).testTag("folk-intro-skip")) {
             Text(tr(lang, "app.intro.skip"), color = Muted, fontSize = GregalSize.small)
         }
-    }
-    DisposableEffect(Unit) {
-        if (finished) done()
-        onDispose { if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) (view?.drawable as? AnimatedImageDrawable)?.stop() }
     }
 }
 
@@ -120,7 +98,7 @@ internal fun FolkSays(who: String, text: String, modifier: Modifier = Modifier) 
 }
 
 /**
- * The first time the app opens: the 3D welcome and the tour, full screen over
+ * The first time the app opens: the welcome and the tour, full screen over
  * whatever is behind (the app may already have connected on its own). The
  * server setup (PairingScreen) plays the same welcome when it is opened later.
  */
@@ -129,7 +107,7 @@ internal fun FolkWelcome(lang: String, onDone: () -> Unit) {
     var stage by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.activity.compose.BackHandler(onBack = onDone)
     GregalBg {
-        // The film fills the screen; then the tour takes the whole height, its
+        // The welcome in the middle; then the tour takes the whole height, its
         // buttons always in view at the bottom (no scrolling to find Next).
         Column(Modifier.fillMaxWidth().fillMaxHeight().systemBarsPadding()
             .padding(horizontal = 20.dp, vertical = 16.dp).testTag("folk-welcome"),

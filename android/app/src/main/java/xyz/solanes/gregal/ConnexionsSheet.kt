@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -74,6 +76,13 @@ internal fun connexioCopy(lang: String, key: String): String {
         "svc.mcp" -> if (en) "Connector" else "Connector"
         "svc.google" -> if (en) "Google · calendar, email and Drive" else "Google · calendari, correu i Drive"
         "connectGoogle" -> if (en) "Connect a Google account" else "Connecta un compte de Google"
+        "googleSub" -> if (en) "Calendar, email and Drive" else "Calendari, correu i Drive"
+        "googleWhy" -> if (en) "Your winds read your agenda, your email and your files, and act only when you let them."
+            else "Els teus vents llegeixen l'agenda, el correu i els fitxers, i només actuen quan tu els hi deixes."
+        "connectWithGoogle" -> if (en) "Connect with Google" else "Connecta amb Google"
+        "googleNone" -> if (en) "Calendar and email without Google" else "Calendari i correu sense Google"
+        "others" -> if (en) "Other accounts" else "Altres comptes"
+        "othersHelp" -> if (en) "Connectors, mailboxes and sessions on the computer" else "Connectors, bústies i sessions a l'ordinador"
         "googleSetup" -> if (en) "Google needs the administrator to add google.client_id and google.client_secret (docs/google.md)." else "Per a Google, l'administrador hi ha de posar google.client_id i google.client_secret (docs/google.md)."
         "svc.calendar-ics" -> if (en) "Calendar (iCal)" else "Calendari (iCal)"
         "svc.mail-imap" -> if (en) "Email (IMAP)" else "Correu (IMAP)"
@@ -312,6 +321,120 @@ private fun ConnButton(label: String, primary: Boolean, modifier: Modifier = Mod
             .semantics { role = Role.Button }.clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = if (primary) OnSea else Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold) }
+}
+
+/**
+ * Google, a dalt de tot de Configuració: era a quatre tocs (Connexions →
+ * Comptes connectats → el full → el botó) i al costat d'una pàgina vella de
+ * Google Calendar (iCal i contrasenya d'aplicació) que semblava el lloc bo.
+ * Sense compte, el botó; connectat, el compte, què hi poden fer i les
+ * accions; i si el servidor no té Google configurat, què falta i el camí
+ * sense Google ([onNoGoogle]).
+ */
+@Composable
+internal fun GoogleCard(conn: Conn, lang: String, onNoGoogle: () -> Unit, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf(ConnexionsState()) }
+    var msg by remember { mutableStateOf("") }
+    suspend fun reload() {
+        try { state = withContext(Dispatchers.IO) { conn.api().connexions() } }
+        catch (e: Exception) { if (e is CancellationException) throw e; msg = connexioCopy(lang, "failed") + e.message.orEmpty().take(160) }
+    }
+    LifecyclePoll(Unit) {
+        reload()
+        while (state.items.any { it.service == "google" && it.status == "connecting" }) { delay(3_000); reload() }
+    }
+    fun act(path: String, body: JSONObject) = scope.launch {
+        msg = "…"
+        try {
+            val r = withContext(Dispatchers.IO) { conn.api().post(path, body) }
+            msg = r.optString("note")
+            reload()
+        } catch (e: Exception) { if (e is CancellationException) throw e; msg = connexioCopy(lang, "failed") + e.message.orEmpty().take(160) }
+    }
+    fun connect(body: JSONObject) = scope.launch {
+        msg = "…"
+        try {
+            val url = withContext(Dispatchers.IO) { conn.api().connectConnexio(body.put("returnTo", connexioReturnTo(ctx))) }
+            if (url.isNotBlank()) { openInBrowser(ctx, url); msg = connexioCopy(lang, "opening") }
+            reload()
+        } catch (e: Exception) { if (e is CancellationException) throw e; msg = connexioConnectError(lang, e.message.orEmpty()) }
+    }
+    GoogleCardContent(lang, state, msg, modifier, onNoGoogle, onConnect = { connect(JSONObject().put("service", "google")) }) { account, a ->
+        val id = JSONObject().put("id", account.id)
+        when (a) {
+            "reconnect" -> connect(id)
+            "grantActions" -> connect(id.put("grant", "actions"))
+            "disconnect" -> act("/api/connexions/disconnect", id)
+            "allowSend" -> act("/api/connexions/update", id.put("allowed", JSONArray((account.allowed + "send").distinct())))
+            "readOnly" -> act("/api/connexions/update", id.put("allowed", JSONArray(account.allowed.filter { it != "send" })))
+        }
+    }
+}
+
+/** El que es veu de la targeta de Google (pur de dades: les proves el pinten sense servidor). */
+@Composable
+internal fun GoogleCardContent(lang: String, state: ConnexionsState, msg: String, modifier: Modifier, onNoGoogle: () -> Unit,
+    onConnect: () -> Unit, onAction: (ConnexioItem, String) -> Unit) {
+    val account = state.items.firstOrNull { it.service == "google" && it.status != "disconnected" }
+    val offered = state.catalogue.firstOrNull { it.service == "google" }
+    Column(
+        modifier.fillMaxWidth().clip(GregalShape.lg).background(SuperficieAlta)
+            .border(1.dp, if (account?.status == "needs_session" || account?.status == "error") Sea.copy(alpha = .6f) else Line, GregalShape.lg)
+            .padding(16.dp).testTag("google-card"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GoogleMark()
+            Column(Modifier.weight(1f)) {
+                Text("Google", color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
+                Text(if (account != null) account.accountLabel.ifBlank { connexioCopy(lang, "googleSub") } else connexioCopy(lang, "googleSub"),
+                    color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (account != null) StatusPill(connexioCopy(lang, account.status), if (account.status == "connected") Green else Sand)
+        }
+        when {
+            account != null -> {
+                Text(connexioPermsText(lang, account), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+                if (account.error.isNotBlank()) Text(account.error, color = Ink, fontSize = GregalSize.caption)
+                val actions = connexioActions(account).filter { it != "remove" && it != "check" }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    actions.forEach { a ->
+                        ConnButton(connexioCopy(lang, a), primary = a == "reconnect" || a == "grantActions", modifier = Modifier.testTag("google-$a")) {
+                            onAction(account, a)
+                        }
+                    }
+                }
+            }
+            offered?.available == true -> {
+                Text(connexioCopy(lang, "googleWhy"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+                ConnButton(connexioCopy(lang, "connectWithGoogle"), primary = true, modifier = Modifier.fillMaxWidth().testTag("google-connect"), onClick = onConnect)
+            }
+            state.loaded -> {
+                Text(connexioCopy(lang, "googleSetup"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+                ConnButton(connexioCopy(lang, "googleNone"), primary = false, modifier = Modifier.fillMaxWidth().testTag("google-none"), onClick = onNoGoogle)
+            }
+        }
+        if (msg.isNotBlank() && msg != "…") Text(msg, color = Muted, fontSize = GregalSize.caption,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("google-msg"))
+    }
+}
+
+/** La «G» de Google, sense el logotip: una lletra en un cercle amb els quatre colors. */
+@Composable
+private fun GoogleMark() {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).border(1.dp, Line, CircleShape), contentAlignment = Alignment.Center) {
+        Text("G", color = Color(0xFF4285F4), fontSize = GregalSize.large, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Fila de Configuració que obre el full de la resta de comptes connectats. */
+@Composable
+internal fun OtherAccountsRow(conn: Conn, lang: String) {
+    var open by remember { mutableStateOf(false) }
+    SettingsRow(Icons.Rounded.Link, connexioCopy(lang, "others"), connexioCopy(lang, "othersHelp"), onClick = { open = true })
+    if (open) ConnexionsSheet(conn, lang) { open = false }
 }
 
 /** Fila de Preferències que obre el full de comptes connectats. */

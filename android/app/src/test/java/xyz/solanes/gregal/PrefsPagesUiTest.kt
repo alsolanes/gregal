@@ -42,30 +42,31 @@ class PrefsPagesUiTest {
         ui.onNodeWithText(PrefsPage.Server.title(vm.idioma.value)).assertExists()
         ui.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         ui.onNodeWithText(PrefsPage.Connections.title(vm.idioma.value)).performClick()
-        ui.onNodeWithText(PrefsPage.CalendarMail.title(vm.idioma.value)).performClick()
+        // Google first; the iCal and app-password pages are not on the way any more.
+        ui.onNodeWithTag("google-card").assertExists()
+        ui.onNodeWithText(PrefsPage.CalendarMail.title(vm.idioma.value)).assertDoesNotExist()
+        ui.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        // Without Google on the server, the card leads to them.
+        ui.runOnIdle { vm.openPreferences(PrefsPage.CalendarMail) }
         ui.onNodeWithText("Google Calendar").assertIsDisplayed()
         ui.onNodeWithText("Gmail").assertIsDisplayed()
         ui.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-        ui.runOnIdle { vm.back() }
-        ui.onNodeWithText(PrefsPage.Accounts.title(vm.idioma.value)).assertIsDisplayed()
     }
 
     @Test fun generalPageHasNoCodingToolsSwitchBecauseTheDrawerSelectorReplacesIt() {
         val vm = host()
         ui.onNodeWithText(PrefsPage.General.title(vm.idioma.value)).performClick()
-        ui.onNodeWithText(PrefsPage.About.title(vm.idioma.value), substring = true).assertExists()
+        ui.runOnIdle { assertEquals(PrefsPage.General, vm.prefsPage.value) }
         ui.onNodeWithText("Eines de programació").assertDoesNotExist()
         ui.onNodeWithText("Coding tools").assertDoesNotExist()
     }
 
-    @Test fun themeChoiceStillUpdatesTheExistingPreferenceAndReturnsToAppearance() {
+    @Test fun personalisationIsOnePageWithTheNamesOnIt() {
         val vm = host()
         ui.onNodeWithText(PrefsPage.Appearance.title(vm.idioma.value)).performClick()
-        ui.onNodeWithText(PrefsPage.Theme.title(vm.idioma.value)).performClick()
-        ui.onNodeWithText(tr(vm.idioma.value, "prefs.theme.light")).performClick()
-        ui.runOnIdle { assertEquals("clar", vm.tema.value); vm.back() }
-        ui.onNodeWithText(PrefsPage.Names.title(vm.idioma.value)).assertIsDisplayed()
-        ui.onNodeWithText(PrefsPage.Palette.title(vm.idioma.value)).assertIsDisplayed()
+        ui.onNodeWithText(tr(vm.idioma.value, "prefs.ventsName")).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText(PrefsPage.Theme.title(vm.idioma.value)).assertDoesNotExist()
+        ui.onNodeWithText(PrefsPage.Palette.title(vm.idioma.value)).assertDoesNotExist()
     }
 
     @Test fun glassSwitchIsOffByDefaultAndPersistsWhenTurnedOn() {
