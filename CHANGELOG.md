@@ -14,6 +14,13 @@
   de 80, la cara del vent deixa de respirar mentre llisques la llista i, quan
   el fons és pla, el vel de la capçalera es pinta amb el mateix color en
   comptes de dibuixar la llista en una capa fora de pantalla a cada fotograma.
+- **Els encàrrecs llargs surten al tauler de Feina.** La feina que els vents
+  fan tota sola en segon pla (fins a 8 hores, represa després d'un reinici,
+  espera d'aprovacions) existia però el mòbil no la veia enlloc: el tauler
+  només llegia les feines del vigilant. Ara hi surten amb el nom del vent, el
+  projecte, l'estat (en marxa, esperant una decisió, acabat) i el fil que toca:
+  tocar-la obre el xat del vent, no una rotllana. Així es poden tenir diversos
+  projectes treballant alhora i veure'ls de cop.
 - **Una web, sencera i amb fotos mentre es fa.** Les regles de construir ja
   demanaven acabar la feina, provar-la i publicar-la; ara també demanen obrir-la
   al navegador i fer una captura quan hi ha la primera versió, després de cada

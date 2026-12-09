@@ -117,6 +117,55 @@ func summarizeWindTask(rec windTaskRecord, updated time.Time) windTaskSummary {
 	return out
 }
 
+// encarrecSummaries posa els encàrrecs dels vents a la llista de feines del
+// tauler, amb la mateixa forma que les feines de les colles: el mòbil ja sap
+// pintar-les. Estat: running (treballant o esperant una decisió), done,
+// failed o cancelled; el fil és «wind:<id>» perquè el toc obri el xat del vent
+// i no una rotllana.
+func (s *Server) encarrecSummaries() []windTaskSummary {
+	out := []windTaskSummary{}
+	for _, rec := range s.listEncarrecs() {
+		if rec.Owner != s.remindOwner() {
+			continue
+		}
+		status := "running"
+		switch rec.State {
+		case encLive, encRunning, encWaiting, encBlocked:
+			status = "running"
+		case encDone:
+			status = "done"
+		case encStopped:
+			status = "cancelled"
+		default:
+			status = "failed"
+		}
+		name := rec.Wind
+		if s.winds != nil {
+			if w, ok := s.winds.ByID(rec.Wind); ok && strings.TrimSpace(w.Name) != "" {
+				name = w.Name
+			}
+		}
+		task := oneLine(rec.Goal, 200)
+		errText := ""
+		if rec.State == encBlocked || rec.State == encFailed {
+			errText = oneLine(rec.Reason, 300)
+		}
+		out = append(out, windTaskSummary{
+			ID:        "enc-" + rec.ID,
+			Task:      task,
+			Workspace: rec.Workspace,
+			Thread:    "wind:" + rec.Wind,
+			Created:   rec.Created,
+			Updated:   rec.Updated,
+			Status:    status,
+			Agents:    map[string]string{rec.Wind: name},
+			Files:     []string{},
+			Error:     errText,
+		})
+	}
+	return out
+}
+
 func (s *Server) handleWindTasks(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "GET required", 405)
@@ -130,6 +179,9 @@ func (s *Server) handleWindTasks(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("summary") == "1" {
 		out := s.windTaskSummaries(records)
 		out = append(s.crewTasksInDiscussion(out), out...)
+		// Els encàrrecs duradors (hores de feina en segon pla) són al mateix
+		// tauler: des del mòbil no n'hi havia cap manera de veure'ls.
+		out = append(s.encarrecSummaries(), out...)
 		writeJSON(w, map[string]any{"tasks": out})
 		return
 	}
