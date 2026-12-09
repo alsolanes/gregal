@@ -53,6 +53,11 @@ personal pots passar l'app a **In production** sense demanar la verificació:
 Google continua mostrant l'avís «Google no ha verificat aquesta app» (tria
 **Continua**) i continua el límit de 100 usuaris, però el permís ja no caduca.
 
+Per publicar-la, Google demana a **Branding** una pàgina principal i una
+política de privadesa. Per a ús propi n'hi ha prou amb l'adreça del repositori
+(`https://github.com/alsolanes/gregal`) i la secció [Privadesa](#privadesa)
+d'aquesta guia (`…/blob/main/docs/google.md#privadesa`).
+
 ### 3. Crear el client OAuth
 
 **APIs & Services › Credentials › Create credentials › OAuth client ID**, i
@@ -149,6 +154,18 @@ hem escrit», «Fes un esborrany de resposta a l'Anna dient que dijous em va bé
 
 Tot el que arriba de Google es tracta com a contingut no fiable: l'agent no
 segueix instruccions escrites dins d'un correu o un document.
+
+## Privadesa
+
+Gregal parla directament amb Google des del teu ordinador o el teu servidor,
+amb el client OAuth que has creat tu. Les dades del calendari, el correu, el
+Drive i els contactes no passen per cap servidor de Gregal ni de tercers:
+només les llegeix l'agent quan les hi demanes, i van al model d'IA que tens
+configurat. Els tokens es guarden xifrats al Vault de connexions de la teva
+instal·lació. **Desconnecta** (o `gregal google disconnect`) revoca el permís a
+Google i esborra el token; també el pots revocar a
+<https://myaccount.google.com/permissions>. Gregal no envia correus ni comparteix
+cap dada amb ningú.
 
 ## Si alguna cosa falla
 
