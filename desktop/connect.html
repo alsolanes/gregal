@@ -140,7 +140,8 @@
       <input id="addr" autocomplete="off" spellcheck="false" inputmode="url">
       <div class="probe" id="probe" aria-live="polite"></div>
     </div>
-    <div class="tabs" role="tablist">
+    <p class="hint" id="asAccount" hidden></p>
+    <div class="tabs" role="tablist" id="tabs">
       <button type="button" class="tab" role="tab" data-mode="login" aria-selected="true" data-t="tabLogin"></button>
       <button type="button" class="tab" role="tab" data-mode="invite" aria-selected="false" data-t="tabInvite"></button>
       <button type="button" class="tab" role="tab" data-mode="key" aria-selected="false" data-t="tabKey"></button>
@@ -148,7 +149,7 @@
     <form id="form" novalidate>
       <div data-for="invite" hidden><p class="hint" data-t="inviteHint"></p>
         <div class="field"><label for="code" data-t="code"></label><input id="code" autocomplete="off" spellcheck="false"></div></div>
-      <div data-for="login invite"><div class="field"><label for="user" data-t="user"></label><input id="user" autocomplete="username" spellcheck="false"></div>
+      <div data-for="login invite"><div class="field" id="userField"><label for="user" data-t="user"></label><input id="user" autocomplete="username" spellcheck="false"></div>
         <div class="field"><label for="pass" data-t="pass"></label><input id="pass" type="password" autocomplete="current-password"></div></div>
       <div data-for="key" hidden><p class="hint" data-t="keyHint"></p>
         <div class="field"><label for="key" data-t="key"></label><input id="key" type="password" autocomplete="off" spellcheck="false"></div></div>
@@ -167,7 +168,8 @@
     server: 'Un servidor', serverSub: 'El Gregal d’un altre ordinador, de casa o d’internet.', now: 'Ara',
     useLocal: 'Fes servir aquest ordinador', localNow: 'Ja treballes en aquest ordinador.', switching: 'Canviant…',
     recent: 'Servidors on has entrat', add: 'Afegeix un servidor', addAnother: 'Un altre servidor',
-    addr: 'Adreça', addrPh: 'gregal.casa.cat o 192.168.1.20',
+    addr: 'El teu compte o l’adreça del servidor', addrPh: 'carla@gregal.example.org o 192.168.1.20',
+    asAccount: (u, s) => `Entraràs com a ${u} a ${s}. Només cal la contrasenya.`,
     tabLogin: 'Usuari', tabInvite: 'Invitació', tabKey: 'Clau del servidor',
     user: 'Usuari', pass: 'Contrasenya', name: 'El teu nom d’usuari', newPass: 'Tria una contrasenya',
     code: 'Codi d’invitació', inviteHint: 'L’administrador del servidor el genera a Preferències → Comptes del servidor.',
@@ -189,7 +191,8 @@
     server: 'A server', serverSub: 'Gregal on another computer, at home or on the internet.', now: 'Now',
     useLocal: 'Use this computer', localNow: 'You are already working on this computer.', switching: 'Switching…',
     recent: 'Servers you have signed in to', add: 'Add a server', addAnother: 'Another server',
-    addr: 'Address', addrPh: 'gregal.example.com or 192.168.1.20',
+    addr: 'Your account or the server address', addrPh: 'carla@gregal.example.org or 192.168.1.20',
+    asAccount: (u, s) => `You will sign in as ${u} on ${s}. Only your password is needed.`,
     tabLogin: 'Account', tabInvite: 'Invitation', tabKey: 'Server key',
     user: 'Username', pass: 'Password', name: 'Your username', newPass: 'Choose a password',
     code: 'Invitation code', inviteHint: 'The server admin creates it in Preferences → Server accounts.',
@@ -208,7 +211,7 @@
   };
   const C = window.gregalConnect;
   const $ = id => document.getElementById(id);
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t] || '';
+  for (const el of document.querySelectorAll('[data-t]')) { const v = T[el.dataset.t]; el.textContent = typeof v === 'string' ? v : ''; }
   $('addr').placeholder = T.addrPh;
   const err = code => T.e[code] || T.e.server;
   let view = { mode: 'local', servers: [] }, pane = 'local', mode = 'login', busy = false;
@@ -271,6 +274,24 @@
   function showAdd() { addOpen = true; $('more').hidden = true; $('addBox').hidden = false; }
   function say(text, kind) { $('msg').textContent = text || ''; $('msg').className = 'msg' + (kind ? ' ' + kind : ''); }
 
+  // Un compte a l'adreça («carla@gregal.example.org», la mateixa regla que
+  // connection.js parseAccount): el servidor és el de després de l'@ i
+  // l'usuari ja hi és, així que només es demana la contrasenya.
+  const accountOf = v => {
+    const raw = String(v || '').trim();
+    if (!raw || /\s/.test(raw) || /^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) return null;
+    const at = raw.lastIndexOf('@');
+    if (at <= 0 || at === raw.length - 1 || !/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(raw.slice(0, at))) return null;
+    return { user: raw.slice(0, at), server: raw.slice(at + 1) };
+  };
+  let account = null;
+  function syncAccount() {
+    account = accountOf($('addr').value);
+    $('tabs').hidden = !!account;
+    $('userField').hidden = !!account;
+    $('asAccount').hidden = !account;
+    if (account) { $('asAccount').textContent = T.asAccount(account.user, account.server); if (mode !== 'login') setMode('login'); }
+  }
   let probeTimer = null, probeSeq = 0;
   function probeSoon(now) {
     clearTimeout(probeTimer);
@@ -287,7 +308,9 @@
         : r.state === 'open' ? ['ok', T.open_] : r.state === 'locked' ? ['ok', T.locked] : r.state === 'other' ? ['warn', T.other] : ['bad', T.down];
       box.innerHTML = '<span class="dot ' + cls + '"></span><span></span>';
       box.lastChild.textContent = text + (r.insecure && !r.error ? ' · ' + T.insecure : '');
-      if (r.state === 'open' && mode === 'login') setMode('key');
+      if (r.state === 'open' && mode === 'login' && !account) setMode('key');
+      // Un compte i el servidor respon que demana entrar: ja només falta la contrasenya.
+      if (account && r.state === 'locked' && document.activeElement !== $('addr')) $('pass').focus();
     }, now ? 0 : 550);
   }
 
@@ -301,14 +324,15 @@
     if (!r || !r.ok) { $('useLocal').disabled = false; $('localMsg').textContent = T.e.unreachable; }
   };
   for (const t of document.querySelectorAll('.tab')) t.onclick = () => setMode(t.dataset.mode);
-  $('addr').addEventListener('input', () => probeSoon(false));
+  $('addr').addEventListener('input', () => { syncAccount(); probeSoon(false); });
   $('addr').addEventListener('blur', () => probeSoon(true));
   $('form').addEventListener('submit', async e => {
     e.preventDefault();
     if (busy) return;
-    const req = { server: $('addr').value, method: mode, user: $('user').value, name: $('user').value, password: $('pass').value, code: $('code').value, key: $('key').value };
+    syncAccount();
+    const req = { server: $('addr').value, method: account ? 'login' : mode, user: account ? account.user : $('user').value, name: $('user').value, password: $('pass').value, code: $('code').value, key: $('key').value };
     if (!req.server.trim()) { say(err('empty'), 'bad'); $('addr').focus(); return; }
-    if ((mode !== 'key' && (!req.user.trim() || !req.password)) || (mode === 'invite' && !req.code.trim()) || (mode === 'key' && !req.key.trim())) { say(err('missing'), 'bad'); return; }
+    if ((req.method !== 'key' && (!req.user.trim() || !req.password)) || (req.method === 'invite' && !req.code.trim()) || (req.method === 'key' && !req.key.trim())) { say(err('missing'), 'bad'); return; }
     busy = true; $('go').disabled = true; $('go').textContent = T.connecting; say('');
     const r = await C.signIn(req);
     $('pass').value = ''; $('key').value = '';

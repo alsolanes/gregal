@@ -1832,6 +1832,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * hi ha comptes): es queda el camp de token de sempre.
      */
     fun entra(host: String, port: String, usuari: String, contrasenya: String) {
+        if (_signingIn.value) return
+        _signingIn.value = true
         viewModelScope.launch {
             try {
                 val api = GregalApi(baseUrlOf(host, port), "")
@@ -1848,7 +1850,41 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 val m = e.message ?: ""
                 notify(if (m.contains("401")) appText("app.status.loginInvalid")
                     else appText("app.status.loginFailed", m.take(120)))
+            } finally {
+                _signingIn.value = false
             }
+        }
+    }
+
+    private val _signingIn = MutableStateFlow(false)
+    /** S'està entrant amb usuari i contrasenya (el botó «Entra» espera). */
+    val signingIn: StateFlow<Boolean> = _signingIn
+
+    /**
+     * Respon el servidor abans d'entrar? (GET /api/health sense token, com la
+     * finestra Connexió de l'escriptori): «locked» un Gregal amb comptes (401),
+     * «open» un Gregal sense comptes, «other» respon però no és un Gregal,
+     * «down» no respon.
+     */
+    suspend fun probeServer(host: String, port: String): String = withContext(Dispatchers.IO) {
+        try {
+            val c = java.net.URL(baseUrlOf(host, port) + "/api/health").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 5_000
+            c.readTimeout = 5_000
+            c.instanceFollowRedirects = false
+            try {
+                when (c.responseCode) {
+                    401 -> "locked"
+                    200 -> {
+                        val o = runCatching { JSONObject(c.inputStream.bufferedReader().use { it.readText() }) }.getOrNull()
+                        if (o?.optString("status") == "ok" && o.optString("protocol") == "gregal.v1") "open" else "other"
+                    }
+                    else -> "other"
+                }
+            } finally { c.disconnect() }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            "down"
         }
     }
 

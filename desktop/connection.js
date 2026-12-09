@@ -45,6 +45,32 @@ function normalizeServer(input) {
     return { url, insecure: u.protocol === 'http:' && !['localhost', '127.0.0.1', '::1', '[::1]'].includes(u.hostname) };
 }
 
+// parseAccount llegeix un identificador de compte, «carla@gregal.example.org»:
+// l'usuari és el que va abans de l'última @ i el servidor, el que va després
+// (tal com l'ha escrit la persona: el normalitza normalizeServer, amb la
+// mateixa regla de sempre). Torna { user, server } o null si no és un compte.
+// Una URL amb usuari («https://carla@host») no és un compte: normalizeServer
+// la rebutja.
+const ACCOUNT_USER = /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/;
+function parseAccount(input) {
+    const raw = String(input || '').trim();
+    if (!raw || /\s/.test(raw) || /^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) return null;
+    const at = raw.lastIndexOf('@');
+    if (at <= 0 || at === raw.length - 1) return null;
+    const user = raw.slice(0, at), server = raw.slice(at + 1);
+    if (!ACCOUNT_USER.test(user)) return null;
+    return { user, server };
+}
+
+// resolveServer accepta una adreça o un compte i torna { url, insecure } (amb
+// user si era un compte) o { error }, com normalizeServer.
+function resolveServer(input) {
+    const account = parseAccount(input);
+    const n = normalizeServer(account ? account.server : input);
+    if (n.error || !account) return n;
+    return { ...n, user: account.user };
+}
+
 // El nom que es veu a la llista: el host sense el port per defecte.
 function serverLabel(url) {
     try {
@@ -133,4 +159,4 @@ function createConnectionStore({ dir, safeStorage }) {
     };
 }
 
-module.exports = { createConnectionStore, normalizeServer, serverLabel, privateHost };
+module.exports = { createConnectionStore, normalizeServer, serverLabel, privateHost, parseAccount, resolveServer };

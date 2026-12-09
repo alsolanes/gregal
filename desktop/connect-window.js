@@ -4,7 +4,7 @@
 // amb el servidor i el token es fa aquí (procés principal); la finestra
 // només rep el que ha de pintar (connection.js view()).
 const path = require('node:path');
-const { normalizeServer } = require('./connection');
+const { normalizeServer, resolveServer } = require('./connection');
 const api = require('./connection-api');
 
 function createConnectWindow({ BrowserWindow, ipcMain, getMainWin, store, fetchImpl, pageOptions, theme, envLocked, switchTo, dir }) {
@@ -44,16 +44,18 @@ function createConnectWindow({ BrowserWindow, ipcMain, getMainWin, store, fetchI
     ipcMain.handle('gregal:conn-view', event => fromMe(event) ? { ...store.view(), envLocked } : null);
     ipcMain.handle('gregal:conn-probe', async (event, input) => {
         if (!fromMe(event)) return null;
-        const n = normalizeServer(str(input, 300));
+        // Una adreça o un compte («carla@gregal.example.org»): del compte en surt el servidor.
+        const n = resolveServer(str(input, 300));
         if (n.error) return { error: n.error };
-        return { url: n.url, insecure: n.insecure, ...(await api.probe(fetchImpl, n.url)) };
+        return { url: n.url, insecure: n.insecure, ...(n.user ? { user: n.user } : {}), ...(await api.probe(fetchImpl, n.url)) };
     });
     ipcMain.handle('gregal:conn-signin', async (event, req) => {
         if (!fromMe(event) || !req || typeof req !== 'object' || envLocked) return { ok: false, error: 'invalid' };
-        const n = normalizeServer(str(req.server, 300));
+        const n = resolveServer(str(req.server, 300));
         if (n.error) return { ok: false, error: n.error };
         let r;
-        if (req.method === 'login') r = await api.login(fetchImpl, n.url, str(req.user, 80).trim(), str(req.password, 512));
+        // Amb un compte a l'adreça, l'usuari és el del compte: només cal la contrasenya.
+        if (req.method === 'login') r = await api.login(fetchImpl, n.url, (n.user || str(req.user, 80)).trim(), str(req.password, 512));
         else if (req.method === 'invite') r = await api.register(fetchImpl, n.url, str(req.code, 128).trim(), str(req.name, 80).trim(), str(req.password, 512));
         else if (req.method === 'key') r = await api.withKey(fetchImpl, n.url, str(req.key, 512).trim());
         else return { ok: false, error: 'invalid' };
