@@ -754,14 +754,16 @@ function wireIPC(getWin = () => mainWin) {
     updateAction('gregal:update-page', () => updateController?.openPage() || null);
 }
 
-// Dos productes al mateix servidor: Gregal Codi (/) i Gregal Vents (/vents/).
-// L'app obre Codi i el desplegable del peu passa d'un producte a l'altre.
-// Aquest repositori només empaqueta Gregal (Codi i Vents). Gregal Jocs viu a
+// Gregal són els Vents (/vents/): des del PR #166 Codi ja no és un producte a
+// part i es programa des d'un xat amb un vent a una carpeta (code-in-vents.js).
+// L'app obre els Vents. / encara serveix les converses de Codi d'abans
+// (/?conv=<nom>), però el menú ja no hi porta.
+// Aquest repositori només empaqueta Gregal. Gregal Jocs viu a
 // alsolanes/gregal-jocs, amb una còpia d'aquesta app que posa
 // gregalEdition = "jocs" al package.json; sense, és Gregal.
 const EDITION = (() => { try { return require("./package.json").gregalEdition === "jocs" ? "jocs" : "gregal"; } catch (e) { return "gregal"; } })();
 const PRODUCT = EDITION === "jocs" ? "Gregal Jocs" : "Gregal";
-const appPath = () => EDITION === "jocs" ? "/jocs/" : "/";
+const appPath = () => EDITION === "jocs" ? "/jocs/" : "/vents/";
 
 // La finestra principal no pot ser més gran que la pantalla on surt: en un
 // portàtil de 1366×768 al 125 % l'àrea útil fa menys de 600 d'alt.
@@ -984,8 +986,6 @@ async function createWindow() {
                     },
                     // La drecera és global (registerQuickNote): aquí només es mostra.
                     { label: L.nota, accelerator: QUICK_NOTE_ACCELERATOR, registerAccelerator: false, click: () => showQuickNote(win) },
-                    { label: "Gregal Codi", click: () => win.loadURL(BASE + "/").catch(() => {}) },
-                    { label: "Gregal Vents", click: () => win.loadURL(BASE + "/vents/").catch(() => {}) },
                     { type: "separator" },
                 ]),
                 { label: L.connexio, click: () => openConnection() },

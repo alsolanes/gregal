@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **L'escriptori s'obre als Vents.** Des que Codi és dins dels Vents (es programa amb «Programar en una carpeta»), l'app d'escriptori encara arrencava a l'antiga pàgina de Codi, sense cap manera de tornar-hi un cop anaves als Vents. Ara s'obre directament als Vents, i el menú de l'app ja no té les entrades «Gregal Codi» i «Gregal Vents».
+
 ## v1.138.0 - 2026-12-09 - Catàleg de connexions, invitacions amb QR i notificacions amb la resposta
 
 - **La notificació diu la resposta, no la memòria.** Quan un vent acabava un torn amb l'app tancada, la notificació mostrava l'avís «Memòria actualitzada» (el que havia après) en lloc del que havia respost, perquè l'avís arriba just després. Ara diu la resposta, i el mateix a la llista de Xats i a «Què ha fet l'equip».

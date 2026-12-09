@@ -44,7 +44,7 @@ test('the Windows installer adds no separate Vents shortcut and removes the old 
   assert.ok(install.includes(String.raw`Delete "$DESKTOP\Gregal Vents.lnk"`));
 });
 
-test('the app opens Codi even when started with the old --vents switch', () => {
+test('the app opens the Vents, also when started with the old --vents switch', () => {
   const vm = require('node:vm');
   const { createRequire } = require('node:module');
   const electron = {
@@ -59,5 +59,7 @@ test('the app opens Codi even when started with the old --vents switch', () => {
     __dirname, URL, console, setTimeout, clearTimeout,
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8') + '\nthis.testAppPath = appPath;', context);
-  assert.equal(context.testAppPath(), '/');
+  assert.equal(context.testAppPath(), '/vents/');
+  // Codi ja no és un producte a part (PR #166): el menú no hi porta.
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8'), /label: "Gregal Codi"/);
 });
