@@ -16,7 +16,9 @@
    *  arriba escapat (md.js no deixa passar cap < > " &), així que va tal qual
    *  a l'atribut i el navegador el torna a llegir com el títol original. */
   function linkNotes(html) {
-    return String(html).split(/(<pre[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>)/).map((part, i) => i % 2 ? part : part.replace(LINK, (m, title, label) =>
+    // Només es toca el text: ni el codi ni l'interior de cap etiqueta. Un
+    // [[…]] dins del href d'un enllaç hi posava un <a> a dins de l'atribut.
+    return String(html).split(/(<pre[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>|<[^>]*>)/).map((part, i) => i % 2 ? part : part.replace(LINK, (m, title, label) =>
       '<a href="#" class="note-link" data-note="' + title.trim() + '">' + (label || title).trim() + '</a>')).join('');
   }
 
