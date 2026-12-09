@@ -230,59 +230,79 @@ func arrelsSecretes() *arrelsSecret {
 	if arrelsCache.a != nil && arrelsCache.clau == clau {
 		return arrelsCache.a
 	}
+	a := novesArrels(home, registrats)
+	arrelsCache.clau, arrelsCache.a = clau, a
+	return a
+}
+
+// novesArrels calcula on són els secrets amb l'entorn d'ara.
+func novesArrels(home string, registrats []string) *arrelsSecret {
 	a := &arrelsSecret{}
-	posa := func(dst *[]string, p string) {
-		for _, v := range variantsSecret(p) {
-			// Una arrel buida o que és l'arrel del disc ho taparia tot.
-			if v == "" || v == "/" || (len(v) == 2 && v[1] == ':') || conteText(*dst, v) {
-				continue
-			}
-			*dst = append(*dst, v)
-		}
-	}
 	for _, h := range []string{home, os.Getenv("HOME"), os.Getenv("USERPROFILE")} {
-		if strings.TrimSpace(h) == "" {
-			continue
-		}
-		posa(&a.cases, h)
-		// Els llocs per defecte compten sempre, encara que GREGAL_AUTH o
-		// GREGAL_DATA_DIR apuntin a un altre lloc: una segona instància de
-		// proves no ha de poder llegir les claus de la de debò.
-		for _, nom := range nomsPerfil() {
-			posa(&a.auth, filepath.Join(h, ".config", nom, "auth.yaml"))
-			posa(&a.dades, filepath.Join(h, ".local", "share", nom))
-			posa(&a.cfg, filepath.Join(h, ".config", nom))
-			posa(&a.configs, filepath.Join(h, ".config", nom, "config.yaml"))
+		if strings.TrimSpace(h) != "" {
+			a.afegeixCasa(h)
 		}
 	}
-	if p := strings.TrimSpace(os.Getenv("GREGAL_AUTH")); p != "" {
-		posa(&a.auth, p)
-	}
-	if p := strings.TrimSpace(os.Getenv("GREGAL_FCM_CREDENTIALS")); p != "" {
-		posa(&a.auth, p)
-	}
-	if p := strings.TrimSpace(os.Getenv("GREGAL_DATA_DIR")); p != "" {
-		posa(&a.dades, p)
+	for _, env := range []struct {
+		dst *[]string
+		nom string
+	}{{&a.auth, "GREGAL_AUTH"}, {&a.auth, "GREGAL_FCM_CREDENTIALS"}, {&a.dades, "GREGAL_DATA_DIR"}} {
+		if p := strings.TrimSpace(os.Getenv(env.nom)); p != "" {
+			posaArrel(env.dst, p)
+		}
 	}
 	if d, err := os.UserConfigDir(); err == nil && d != "" {
 		for _, nom := range nomsPerfil() {
-			posa(&a.cfg, filepath.Join(d, nom))
+			posaArrel(&a.cfg, filepath.Join(d, nom))
 		}
 	}
 	for _, f := range registrats {
-		posa(&a.configs, f)
+		posaArrel(&a.configs, f)
 		// La carpeta d'un --config pot ser el mateix projecte: només hi
 		// compten els fitxers exactes, no la carpeta sencera (`git add .`).
-		posa(&a.cfgAlt, filepath.Dir(f))
+		posaArrel(&a.cfgAlt, filepath.Dir(f))
 	}
 	a.prepara()
-	arrelsCache.clau, arrelsCache.a = clau, a
 	return a
+}
+
+// afegeixCasa apunta una casa i els llocs per defecte del Gregal a dins. Els
+// llocs per defecte compten sempre, encara que GREGAL_AUTH o GREGAL_DATA_DIR
+// apuntin a un altre lloc: una segona instància de proves no ha de poder
+// llegir les claus de la de debò.
+func (a *arrelsSecret) afegeixCasa(h string) {
+	posaArrel(&a.cases, h)
+	for _, nom := range nomsPerfil() {
+		posaArrel(&a.auth, filepath.Join(h, ".config", nom, "auth.yaml"))
+		posaArrel(&a.dades, filepath.Join(h, ".local", "share", nom))
+		posaArrel(&a.cfg, filepath.Join(h, ".config", nom))
+		posaArrel(&a.configs, filepath.Join(h, ".config", nom, "config.yaml"))
+	}
+}
+
+// posaArrel afegeix les formes d'un camí (tal com s'escriu i tal com és al
+// disc) a una llista d'arrels, sense repetir-les.
+func posaArrel(dst *[]string, p string) {
+	for _, v := range variantsSecret(p) {
+		// Una arrel buida o que és l'arrel del disc ho taparia tot.
+		if v == "" || v == "/" || (len(v) == 2 && v[1] == ':') || conteText(*dst, v) {
+			continue
+		}
+		*dst = append(*dst, v)
+	}
 }
 
 // prepara deriva el que fa servir l'escàner de shell: els secrets coneguts
 // (per als comodins), les carpetes que es poden escombrar i les agulles.
 func (a *arrelsSecret) prepara() {
+	a.preparaGregal()
+	for _, h := range a.cases {
+		a.preparaCasa(h)
+	}
+}
+
+// preparaGregal: els magatzems del Gregal (claus, dades, configuració).
+func (a *arrelsSecret) preparaGregal() {
 	for _, f := range a.auth {
 		a.coneguts = append(a.coneguts, secretConegut{f, SecretPropi})
 		a.agulles = append(a.agulles, f)
@@ -312,31 +332,30 @@ func (a *arrelsSecret) prepara() {
 	for _, f := range a.configs {
 		a.coneguts = append(a.coneguts, secretConegut{f, SecretPersonal})
 	}
-	for _, h := range a.cases {
-		for _, pat := range secretsACasa {
-			if !strings.ContainsAny(pat, "*?[") {
-				a.coneguts = append(a.coneguts, secretConegut{h + "/" + pat, SecretPersonal})
-			}
+}
+
+// preparaCasa: les credencials de la persona a la seva casa.
+func (a *arrelsSecret) preparaCasa(h string) {
+	for _, pat := range secretsACasa {
+		if !strings.ContainsAny(pat, "*?[") {
+			a.coneguts = append(a.coneguts, secretConegut{h + "/" + pat, SecretPersonal})
 		}
-		for nom := range clausSSH {
-			a.coneguts = append(a.coneguts, secretConegut{h + "/.ssh/" + nom, SecretPersonal})
-		}
-		for _, d := range []string{".ssh", ".gnupg", ".aws"} {
-			a.contenidors = append(a.contenidors, contenidor{h + "/" + d, SecretPersonal, "personal"})
-		}
-		for _, d := range perfilsNavegador {
-			a.contenidors = append(a.contenidors, contenidor{h + "/" + d, SecretPersonal, "personal"})
-		}
-		for _, d := range []string{"", "/.config", "/.local", "/.local/share", "/appdata", "/appdata/roaming", "/appdata/local"} {
-			a.contenidors = append(a.contenidors, contenidor{h + d, SecretPersonal, "ample"})
-		}
-		// Escrit des de casa (~/…, $HOME/…, %USERPROFILE%\…) sempre acaba igual.
-		for _, perfil := range nomsPerfil() {
-			a.agulles = append(a.agulles, ".config/"+perfil+"/auth.yaml", ".config/"+perfil+"/connections.json",
-				".local/share/"+perfil+"/"+carpetaCaixa+"/")
-			for nom := range magatzemsDades {
-				a.agulles = append(a.agulles, ".local/share/"+perfil+"/"+nom)
-			}
+	}
+	for nom := range clausSSH {
+		a.coneguts = append(a.coneguts, secretConegut{h + "/.ssh/" + nom, SecretPersonal})
+	}
+	for _, d := range append([]string{".ssh", ".gnupg", ".aws"}, perfilsNavegador...) {
+		a.contenidors = append(a.contenidors, contenidor{h + "/" + d, SecretPersonal, "personal"})
+	}
+	for _, d := range []string{"", "/.config", "/.local", "/.local/share", "/appdata", "/appdata/roaming", "/appdata/local"} {
+		a.contenidors = append(a.contenidors, contenidor{h + d, SecretPersonal, "ample"})
+	}
+	// Escrit des de casa (~/…, $HOME/…, %USERPROFILE%\…) sempre acaba igual.
+	for _, perfil := range nomsPerfil() {
+		a.agulles = append(a.agulles, ".config/"+perfil+"/auth.yaml", ".config/"+perfil+"/connections.json",
+			".local/share/"+perfil+"/"+carpetaCaixa+"/")
+		for nom := range magatzemsDades {
+			a.agulles = append(a.agulles, ".local/share/"+perfil+"/"+nom)
 		}
 	}
 }
@@ -393,42 +412,57 @@ func normSecret(p string) string {
 	if p == "" {
 		return ""
 	}
-	p = strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
-	for _, pre := range []string{"//?/unc/", "//?/", "//./"} {
-		if strings.HasPrefix(p, pre) {
-			if pre == "//?/unc/" {
-				p = "//" + p[len(pre):]
-			} else {
-				p = p[len(pre):]
-			}
-			break
-		}
-	}
-	// El recurs administratiu de la mateixa màquina és el mateix disc.
-	if strings.HasPrefix(p, "//") {
-		host, rest, _ := strings.Cut(p[2:], "/")
-		if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host == nomMaquina()) &&
-			len(rest) >= 2 && rest[1] == '$' && (len(rest) == 2 || rest[2] == '/') {
-			p = rest[:1] + ":" + rest[2:]
-		}
-	}
+	p = senseRecursLocal(senseprefixDispositiu(strings.ToLower(strings.ReplaceAll(p, `\`, "/"))))
 	p = expandeixCasa(p)
 	if esWindows {
-		for _, pre := range []string{"/cygdrive/", "/mnt/"} {
-			if strings.HasPrefix(p, pre) && len(p) > len(pre) && (len(p) == len(pre)+1 || p[len(pre)+1] == '/') {
-				p = p[len(pre)-1:]
-				break
-			}
-		}
-		if len(p) >= 2 && p[0] == '/' && p[1] >= 'a' && p[1] <= 'z' && (len(p) == 2 || p[2] == '/') {
-			p = p[1:2] + ":" + p[2:]
-		}
-		p = senseDisfressa(p)
+		p = senseDisfressa(unitatDeGitBash(p))
 	}
 	if p == "" {
 		return ""
 	}
 	return path.Clean(p)
+}
+
+// senseprefixDispositiu treu els prefixos de dispositiu de Windows
+// (//?/, //./, //?/unc/). p ja ve en minúscules i amb barres endavant.
+func senseprefixDispositiu(p string) string {
+	if rest, ok := strings.CutPrefix(p, "//?/unc/"); ok {
+		return "//" + rest
+	}
+	for _, pre := range []string{"//?/", "//./"} {
+		if rest, ok := strings.CutPrefix(p, pre); ok {
+			return rest
+		}
+	}
+	return p
+}
+
+// senseRecursLocal: el recurs administratiu de la mateixa màquina
+// (//localhost/c$/…) és el mateix disc.
+func senseRecursLocal(p string) string {
+	if !strings.HasPrefix(p, "//") {
+		return p
+	}
+	host, rest, _ := strings.Cut(p[2:], "/")
+	local := host == "localhost" || host == "127.0.0.1" || host == "::1" || host == nomMaquina()
+	if local && len(rest) >= 2 && rest[1] == '$' && (len(rest) == 2 || rest[2] == '/') {
+		return rest[:1] + ":" + rest[2:]
+	}
+	return p
+}
+
+// unitatDeGitBash passa /c/…, /cygdrive/c/… i /mnt/c/… a c:/….
+func unitatDeGitBash(p string) string {
+	for _, pre := range []string{"/cygdrive/", "/mnt/"} {
+		if strings.HasPrefix(p, pre) && len(p) > len(pre) && (len(p) == len(pre)+1 || p[len(pre)+1] == '/') {
+			p = p[len(pre)-1:]
+			break
+		}
+	}
+	if len(p) >= 2 && p[0] == '/' && p[1] >= 'a' && p[1] <= 'z' && (len(p) == 2 || p[2] == '/') {
+		p = p[1:2] + ":" + p[2:]
+	}
+	return p
 }
 
 func nomMaquina() string {
@@ -479,7 +513,7 @@ func senseDisfressa(p string) string {
 		if s == "." || s == ".." {
 			continue
 		}
-		if !(i == 0 && len(s) == 2 && s[1] == ':') {
+		if i != 0 || len(s) != 2 || s[1] != ':' {
 			if j := strings.IndexByte(s, ':'); j >= 0 {
 				s = s[:j]
 			}
@@ -512,32 +546,10 @@ func casaPatro(pat, rel string) bool {
 
 // classe classifica un camí absolut ja normalitzat.
 func (a *arrelsSecret) classe(p string) Secret {
-	for _, f := range a.auth {
-		if p == f {
-			return SecretPropi
-		}
+	if a.propi(p) {
+		return SecretPropi
 	}
-	dir, base := path.Dir(p), path.Base(p)
-	for _, d := range a.dades {
-		if dir == d && magatzemsDades[base] {
-			return SecretPropi
-		}
-		if _, ok := sotaDe(p, d+"/"+carpetaCaixa); ok {
-			return SecretPropi
-		}
-	}
-	for _, c := range append(append([]string(nil), a.cfg...), a.cfgAlt...) {
-		rel, ok := sotaDe(p, c)
-		if !ok {
-			continue
-		}
-		if rel == "connections.json" {
-			return SecretPropi
-		}
-		if ok, _ := path.Match("users/.identity-v1/*/connections.json", rel); ok {
-			return SecretPropi
-		}
-	}
+	base := path.Base(p)
 	for _, f := range a.configs {
 		if p == f {
 			return SecretPersonal
@@ -554,6 +566,38 @@ func (a *arrelsSecret) classe(p string) Secret {
 	return SecretCap
 }
 
+// propi diu si p és un magatzem de claus del Gregal.
+func (a *arrelsSecret) propi(p string) bool {
+	if conteText(a.auth, p) {
+		return true
+	}
+	dir, base := path.Dir(p), path.Base(p)
+	for _, d := range a.dades {
+		if dir == d && magatzemsDades[base] {
+			return true
+		}
+		if _, ok := sotaDe(p, d+"/"+carpetaCaixa); ok {
+			return true
+		}
+	}
+	for _, c := range append(append([]string(nil), a.cfg...), a.cfgAlt...) {
+		if rel, ok := sotaDe(p, c); ok && connexionsDelGregal(rel) {
+			return true
+		}
+	}
+	return false
+}
+
+// connexionsDelGregal: les connexions dels vents, al costat del config o per
+// usuari (rel és relatiu a la carpeta del config).
+func connexionsDelGregal(rel string) bool {
+	if rel == "connections.json" {
+		return true
+	}
+	ok, _ := path.Match("users/.identity-v1/*/connections.json", rel)
+	return ok
+}
+
 // personalACasa diu si rel (relatiu a casa) és una credencial de la persona.
 func personalACasa(rel string) bool {
 	if primer, _, _ := strings.Cut(rel, "/"); !primersTrossos[primer] {
@@ -562,8 +606,8 @@ func personalACasa(rel string) bool {
 	if strings.HasPrefix(rel, ".ssh/") {
 		// A ~/.ssh tot és clau tret del que és públic o configuració.
 		b := path.Base(rel)
-		return !(strings.HasSuffix(b, ".pub") || strings.HasPrefix(b, "known_hosts") ||
-			b == "config" || b == "authorized_keys")
+		return !strings.HasSuffix(b, ".pub") && !strings.HasPrefix(b, "known_hosts") &&
+			b != "config" && b != "authorized_keys"
 	}
 	for _, pat := range secretsACasa {
 		if casaPatro(pat, rel) {
@@ -847,24 +891,12 @@ func (e *escanerSecrets) ordre(cmd string, fondo int) {
 	}
 }
 
+// programesCd canvien la carpeta on corre la resta de l'ordre.
+var programesCd = map[string]bool{"cd": true, "pushd": true, "set-location": true, "sl": true}
+
 func (e *escanerSecrets) etapa(ws []paraulaSecret, fondo int) {
-	prog, pi := "", -1
-	for i, w := range ws {
-		if !w.redir && !esAssignacio(strings.ToLower(w.text)) {
-			prog, pi = nomPrograma(w.text), i
-			break
-		}
-	}
-	senseLectura := programesSenseLectura[prog]
-	if prog == "find" {
-		for _, w := range ws {
-			switch w.text {
-			case "-exec", "-execdir", "-ok", "-okdir", "-delete":
-				senseLectura = false
-			}
-		}
-	}
-	nomesText := prog == "echo" || prog == "printf"
+	prog, pi := programaDeLEtapa(ws)
+	senseLectura := etapaSenseLectura(prog, ws)
 	for i, w := range ws {
 		prev := ""
 		if i > 0 {
@@ -874,34 +906,71 @@ func (e *escanerSecrets) etapa(ws []paraulaSecret, fondo int) {
 		if !w.redir && (prev == "-m" || prev == "--message" || prev == "--grep") {
 			continue
 		}
-		us := programesTotClau[prog] || programesAmbClau[prog][prev]
-		for _, t := range trossosDeParaula(w.text) {
-			// On escriu o d'on llegeix una redirecció compta sempre, també
-			// darrere d'un `echo`.
-			s := e.classifica(t.text, senseLectura && !w.redir)
-			if s == SecretPersonal && (us || clauDUs(t.clau)) {
-				s = SecretCap
-			}
-			e.apunta(s, t.text)
-		}
-		// Una ordre dins d'una cadena (`bash -c "…"`, `ssh host '…'`,
-		// GIT_SSH_COMMAND="ssh -i …", "$(cat …)") es mira com una ordre més.
-		// El text d'un echo només si porta una substitució.
-		dins := strings.Contains(w.text, "$(") || strings.Contains(w.text, "`")
-		if !nomesText {
-			dins = dins || strings.ContainsAny(w.text, " \t\n;|&<>")
-		}
-		if fondo < 3 && dins {
-			if _, valor, ok := clauValor(w.text); ok {
-				e.ordre(valor, fondo+1)
-			} else {
-				e.ordre(w.text, fondo+1)
-			}
-		}
-		if (prog == "cd" || prog == "pushd" || prog == "set-location" || prog == "sl") && i == pi+1 {
+		e.paraula(w, prog, prev, senseLectura)
+		e.ordreDins(w.text, prog, fondo)
+		if programesCd[prog] && i == pi+1 {
 			e.canviaDir(w.text)
 		}
 	}
+}
+
+// programaDeLEtapa torna el programa d'una etapa i on és (-1 si no n'hi ha):
+// la primera paraula que no és una redirecció ni una assignació.
+func programaDeLEtapa(ws []paraulaSecret) (string, int) {
+	for i, w := range ws {
+		if !w.redir && !esAssignacio(strings.ToLower(w.text)) {
+			return nomPrograma(w.text), i
+		}
+	}
+	return "", -1
+}
+
+// etapaSenseLectura diu si el programa no llegeix el que anomena (ls, cd…).
+// Un find que executa o esborra sí que hi toca.
+func etapaSenseLectura(prog string, ws []paraulaSecret) bool {
+	if !programesSenseLectura[prog] {
+		return false
+	}
+	if prog == "find" {
+		for _, w := range ws {
+			switch w.text {
+			case "-exec", "-execdir", "-ok", "-okdir", "-delete":
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// paraula classifica els llocs d'una paraula on hi pot haver un camí.
+func (e *escanerSecrets) paraula(w paraulaSecret, prog, prev string, senseLectura bool) {
+	us := programesTotClau[prog] || programesAmbClau[prog][prev]
+	for _, t := range trossosDeParaula(w.text) {
+		// On escriu o d'on llegeix una redirecció compta sempre, també
+		// darrere d'un `echo`.
+		s := e.classifica(t.text, senseLectura && !w.redir)
+		if s == SecretPersonal && (us || clauDUs(t.clau)) {
+			s = SecretCap
+		}
+		e.apunta(s, t.text)
+	}
+}
+
+// ordreDins mira una ordre dins d'una cadena (`bash -c "…"`, `ssh host '…'`,
+// GIT_SSH_COMMAND="ssh -i …", "$(cat …)") com una ordre més. El text d'un
+// echo només si porta una substitució.
+func (e *escanerSecrets) ordreDins(text, prog string, fondo int) {
+	dins := strings.Contains(text, "$(") || strings.Contains(text, "`")
+	if prog != "echo" && prog != "printf" {
+		dins = dins || strings.ContainsAny(text, " \t\n;|&<>")
+	}
+	if fondo >= 3 || !dins {
+		return
+	}
+	if _, valor, ok := clauValor(text); ok {
+		text = valor
+	}
+	e.ordre(text, fondo+1)
 }
 
 // clauValor parteix un «clau=valor» (A=1, core.sshCommand=…, --opt=…).
@@ -911,11 +980,16 @@ func clauValor(w string) (string, string, bool) {
 		return "", "", false
 	}
 	for _, c := range w[:i] {
-		if !(c == '_' || c == '.' || c == '-' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
+		if !lletraDeClau(c) {
 			return "", "", false
 		}
 	}
 	return strings.ToLower(strings.TrimLeft(w[:i], "-")), w[i+1:], true
+}
+
+// lletraDeClau: el que pot dur el nom d'un «clau=valor».
+func lletraDeClau(c rune) bool {
+	return c == '_' || c == '.' || c == '-' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
 func (e *escanerSecrets) canviaDir(w string) {
@@ -933,21 +1007,8 @@ func (e *escanerSecrets) canviaDir(w string) {
 
 // classifica mira un tros de paraula com a camí.
 func (e *escanerSecrets) classifica(text string, senseLectura bool) Secret {
-	t := strings.Trim(strings.TrimSpace(text), `"'`)
-	if low := strings.ToLower(t); strings.HasPrefix(low, "file://") {
-		// curl file:///home/…: és un fitxer d'aquí.
-		t = t[len("file://"):]
-		if len(t) >= 3 && t[0] == '/' && t[2] == ':' {
-			t = t[1:]
-		}
-	}
-	if t == "" || strings.HasPrefix(t, "-") || strings.Contains(t, "://") || senseLectura {
-		return SecretCap
-	}
-	// Una paraula amb espais només és un camí si comença com un camí
-	// («C:\Users\x\User Data»); si no, és una ordre dins d'una cadena, que
-	// es mira a part.
-	if strings.ContainsAny(t, " \t\n") && !comencaComCami(t) {
+	t, ok := paraulaCami(text)
+	if !ok || senseLectura {
 		return SecretCap
 	}
 	n := normSecret(t)
@@ -969,20 +1030,54 @@ func (e *escanerSecrets) classifica(text string, senseLectura bool) Secret {
 		}
 	}
 	if s == SecretCap && EsFitxerEnv(n) && !strings.ContainsAny(n, "*?[") {
-		// A Windows el disc no distingeix majúscules i n ja val; a la resta
-		// cal el camí tal com s'ha escrit.
-		env := n
-		if !esWindows {
-			env = t
-			if relativa {
-				env = filepath.Join(e.cwdOS, t)
-			}
-		}
-		if !conteText(e.envs, env) {
-			e.envs = append(e.envs, env)
-		}
+		e.apuntaEnv(n, t, relativa)
 	}
 	return s
+}
+
+// paraulaCami deixa un tros de paraula a punt per mirar-lo com a camí, o diu
+// que no n'és cap (una opció, una URL, una ordre dins d'una cadena).
+func paraulaCami(text string) (string, bool) {
+	t := strings.Trim(strings.TrimSpace(text), `"'`)
+	if low := strings.ToLower(t); strings.HasPrefix(low, "file://") {
+		// curl file:///home/…: és un fitxer d'aquí.
+		t = treuFileURL(t)
+	}
+	if t == "" || strings.HasPrefix(t, "-") || strings.Contains(t, "://") {
+		return "", false
+	}
+	// Una paraula amb espais només és un camí si comença com un camí
+	// («C:\Users\x\User Data»); si no, és una ordre dins d'una cadena, que
+	// es mira a part.
+	if strings.ContainsAny(t, " \t\n") && !comencaComCami(t) {
+		return "", false
+	}
+	return t, true
+}
+
+// treuFileURL deixa «file:///C:/x» i «file:///home/x» com a camins.
+func treuFileURL(t string) string {
+	t = t[len("file://"):]
+	if len(t) >= 3 && t[0] == '/' && t[2] == ':' {
+		t = t[1:]
+	}
+	return t
+}
+
+// apuntaEnv apunta un .env que surt a l'ordre (qui crida decideix si és del
+// projecte). A Windows el disc no distingeix majúscules i n ja val; a la
+// resta cal el camí tal com s'ha escrit.
+func (e *escanerSecrets) apuntaEnv(n, t string, relativa bool) {
+	env := n
+	if !esWindows {
+		env = t
+		if relativa {
+			env = filepath.Join(e.cwdOS, t)
+		}
+	}
+	if !conteText(e.envs, env) {
+		e.envs = append(e.envs, env)
+	}
 }
 
 func comencaComCami(t string) bool {
@@ -995,61 +1090,77 @@ func comencaComCami(t string) bool {
 // classeOrdre classifica un camí normalitzat que surt en una ordre de shell:
 // a més del fitxer exacte, entén els comodins i les carpetes senceres.
 func (a *arrelsSecret) classeOrdre(n string, amples bool) Secret {
-	if !strings.ContainsAny(n, "*?[") {
-		if s := a.classe(n); s != SecretCap {
-			return s
-		}
-		for _, c := range a.contenidors {
-			if n == c.cami && (amples || c.mena != "ample") {
-				return c.classe
-			}
-		}
-		return SecretCap
+	if strings.ContainsAny(n, "*?[") {
+		return a.classeComodi(n, amples)
 	}
+	if s := a.classe(n); s != SecretCap {
+		return s
+	}
+	for _, c := range a.contenidors {
+		if n == c.cami && (amples || c.mena != "ample") {
+			return c.classe
+		}
+	}
+	return SecretCap
+}
+
+// classeComodi és classeOrdre per a un camí amb comodins: la classe més
+// greu de tot el que el comodí pot agafar.
+func (a *arrelsSecret) classeComodi(n string, amples bool) Secret {
 	millor := SecretCap
-	puja := func(s Secret) {
-		if s > millor {
-			millor = s
-		}
-	}
 	for _, k := range a.coneguts {
-		if ok, _ := path.Match(n, k.cami); ok {
-			puja(k.classe)
+		if ok, _ := path.Match(n, k.cami); ok && k.classe > millor {
+			millor = k.classe
 		}
 	}
 	for _, c := range a.contenidors {
-		if ok, _ := path.Match(n, c.cami); ok && (amples || c.mena != "ample") {
-			puja(c.classe)
-			continue
-		}
-		rest, ok := sotaDe(n, c.cami)
-		if !ok {
-			continue
-		}
-		switch c.mena {
-		case "personal":
-			if !strings.HasSuffix(rest, ".pub") {
-				puja(c.classe)
-			}
-		case "gregal":
-			for _, nom := range []string{"auth.yaml", "connections.json", "users", carpetaCaixa} {
-				if ok, _ := path.Match(rest, nom); ok {
-					puja(c.classe)
-				}
-			}
-			for nom := range magatzemsDades {
-				if ok, _ := path.Match(rest, nom); ok {
-					puja(c.classe)
-				}
-			}
-			if strings.HasPrefix(rest, "users/") {
-				if ok, _ := path.Match(path.Base(rest), "connections.json"); ok {
-					puja(c.classe)
-				}
-			}
+		if s := c.classeComodi(n, amples); s > millor {
+			millor = s
 		}
 	}
 	return millor
+}
+
+// classeComodi diu què agafa d'aquest contenidor un camí amb comodins: el
+// contenidor sencer o, a dins, el que hi compta segons la mena.
+func (c contenidor) classeComodi(n string, amples bool) Secret {
+	if ok, _ := path.Match(n, c.cami); ok && (amples || c.mena != "ample") {
+		return c.classe
+	}
+	rest, ok := sotaDe(n, c.cami)
+	if !ok {
+		return SecretCap
+	}
+	switch c.mena {
+	case "personal":
+		if !strings.HasSuffix(rest, ".pub") {
+			return c.classe
+		}
+	case "gregal":
+		if magatzemGregalComodi(rest) {
+			return c.classe
+		}
+	}
+	return SecretCap
+}
+
+// magatzemGregalComodi diu si un patró relatiu a una carpeta del Gregal pot
+// agafar-ne un magatzem de claus.
+func magatzemGregalComodi(rest string) bool {
+	noms := []string{"auth.yaml", "connections.json", "users", carpetaCaixa}
+	for nom := range magatzemsDades {
+		noms = append(noms, nom)
+	}
+	for _, nom := range noms {
+		if ok, _ := path.Match(rest, nom); ok {
+			return true
+		}
+	}
+	if strings.HasPrefix(rest, "users/") {
+		ok, _ := path.Match(path.Base(rest), "connections.json")
+		return ok
+	}
+	return false
 }
 
 type trosParaula struct{ text, clau string }
@@ -1113,81 +1224,114 @@ type paraulaSecret struct {
 // separadors de la shell, i treu les cometes. No és un parser de shell: n'hi
 // ha prou per trobar-hi camins.
 func etapesDeLOrdre(cmd string) [][]paraulaSecret {
-	var etapes [][]paraulaSecret
-	var actual []paraulaSecret
-	var w strings.Builder
-	teW, redir := false, false
-	tancaW := func() {
-		if teW {
-			actual = append(actual, paraulaSecret{text: w.String(), redir: redir})
-			w.Reset()
-			teW, redir = false, false
+	l := &lexOrdre{rs: []rune(cmd)}
+	for i := 0; i < len(l.rs); i++ {
+		if l.cometa != 0 {
+			i = l.dinsCometa(i)
+		} else {
+			i = l.fora(i)
 		}
 	}
-	tancaE := func() {
-		tancaW()
-		redir = false
-		if len(actual) > 0 {
-			etapes = append(etapes, actual)
-			actual = nil
-		}
+	l.tancaEtapa()
+	return l.etapes
+}
+
+// lexOrdre és l'estat de etapesDeLOrdre mentre llegeix l'ordre lletra a
+// lletra. Cada mètode rep on és i torna l'última lletra que ha fet servir.
+type lexOrdre struct {
+	rs     []rune
+	etapes [][]paraulaSecret
+	actual []paraulaSecret
+	w      strings.Builder
+	teW    bool // hi ha una paraula a mig fer (també "" entre cometes)
+	redir  bool // la paraula a mig fer és el fitxer d'una redirecció
+	cometa rune // la cometa oberta, o 0
+}
+
+func (l *lexOrdre) tancaParaula() {
+	if l.teW {
+		l.actual = append(l.actual, paraulaSecret{text: l.w.String(), redir: l.redir})
+		l.w.Reset()
+		l.teW, l.redir = false, false
 	}
-	var cometa rune
-	rs := []rune(cmd)
-	for i := 0; i < len(rs); i++ {
-		r := rs[i]
-		if cometa != 0 {
-			if r == cometa {
-				cometa = 0
-				continue
-			}
-			if cometa == '"' && r == '\\' && i+1 < len(rs) && strings.ContainsRune("\"\\$`", rs[i+1]) {
-				i++
-				r = rs[i]
-			}
-			w.WriteRune(r)
-			continue
-		}
-		switch r {
-		case '\'', '"':
-			cometa, teW = r, true
-		case ' ', '\t':
-			tancaW()
-		case '<', '>':
-			tancaW()
-			redir = true
-		case '\n', '\r', ';', '|', '&', '(', ')', '`', '{', '}':
-			tancaE()
-		case '\\':
-			if i+1 < len(rs) && rs[i+1] == '\n' { // continuació de línia
-				i++
-				continue
-			}
-			w.WriteRune(r)
-			teW = true
-		case '$':
-			if i+1 < len(rs) && rs[i+1] == '(' { // $( … ): una altra ordre
-				tancaE()
-				i++
-				continue
-			}
-			if i+1 < len(rs) && rs[i+1] == '{' { // ${VAR}: forma part de la paraula
-				for ; i < len(rs); i++ {
-					w.WriteRune(rs[i])
-					if rs[i] == '}' {
-						break
-					}
-				}
-				teW = true
-				continue
-			}
-			w.WriteRune(r)
-			teW = true
-		default:
-			w.WriteRune(r)
-			teW = true
-		}
+}
+
+func (l *lexOrdre) tancaEtapa() {
+	l.tancaParaula()
+	l.redir = false
+	if len(l.actual) > 0 {
+		l.etapes = append(l.etapes, l.actual)
+		l.actual = nil
 	}
-	tancaE()
-	return etapes
+}
+
+func (l *lexOrdre) escriu(r rune) {
+	l.w.WriteRune(r)
+	l.teW = true
+}
+
+// seguent diu si la lletra de després de i és r.
+func (l *lexOrdre) seguent(i int, r rune) bool {
+	return i+1 < len(l.rs) && l.rs[i+1] == r
+}
+
+// dinsCometa: entre cometes tot és paraula; entre les dobles, la barra
+// escapa « " \ $ ` ».
+func (l *lexOrdre) dinsCometa(i int) int {
+	r := l.rs[i]
+	if r == l.cometa {
+		l.cometa = 0
+		return i
+	}
+	if l.cometa == '"' && r == '\\' && i+1 < len(l.rs) && strings.ContainsRune("\"\\$`", l.rs[i+1]) {
+		i++
+		r = l.rs[i]
+	}
+	l.w.WriteRune(r)
+	return i
+}
+
+// fora tracta una lletra de fora de cometes.
+func (l *lexOrdre) fora(i int) int {
+	switch r := l.rs[i]; r {
+	case '\'', '"':
+		l.cometa, l.teW = r, true
+	case ' ', '\t':
+		l.tancaParaula()
+	case '<', '>':
+		l.tancaParaula()
+		l.redir = true
+	case '\n', '\r', ';', '|', '&', '(', ')', '`', '{', '}':
+		l.tancaEtapa()
+	case '\\':
+		if l.seguent(i, '\n') { // continuació de línia
+			return i + 1
+		}
+		l.escriu(r)
+	case '$':
+		return l.dolar(i)
+	default:
+		l.escriu(r)
+	}
+	return i
+}
+
+// dolar: «$(» obre una altra ordre; «${VAR}» forma part de la paraula.
+func (l *lexOrdre) dolar(i int) int {
+	switch {
+	case l.seguent(i, '('):
+		l.tancaEtapa()
+		return i + 1
+	case l.seguent(i, '{'):
+		for ; i < len(l.rs); i++ {
+			l.w.WriteRune(l.rs[i])
+			if l.rs[i] == '}' {
+				break
+			}
+		}
+		l.teW = true
+		return i
+	}
+	l.escriu('$')
+	return i
 }

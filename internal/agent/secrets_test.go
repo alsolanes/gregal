@@ -127,28 +127,7 @@ func TestPersonalCredentialsNeedThePerson(t *testing.T) {
 		{"publish", argsDe(t, map[string]any{"dir": filepath.Join(home, ".ssh")})},
 	}
 	for _, c := range crides {
-		for _, mode := range []string{ModeCode, ModeDebug, ModeAutonomous} {
-			d, why, persona := p.DecideAmbPersona(mode, c.eina, c.args)
-			if d != "ask" || !persona || !strings.Contains(why, "explicit approval") {
-				t.Errorf("%s %s en mode %s = %s persona=%v (%s), volia ask de la persona", c.eina, c.args, mode, d, persona, why)
-			}
-			if d2, _ := p.Decide(mode, c.eina, c.args); d2 != "ask" {
-				t.Errorf("Decide(%s, %s) = %s, volia ask", mode, c.eina, d2)
-			}
-		}
-		if d, why := p.Decide(ModeInspect, c.eina, c.args); d != "deny" {
-			t.Errorf("%s %s en consulta = %s (%s), volia deny", c.eina, c.args, d, why)
-		}
-		if !p.NomesLaPersona(c.eina, c.args) {
-			t.Errorf("NomesLaPersona(%s %s) = false", c.eina, c.args)
-		}
-		if p.WindAutoAllow(c.eina, c.args) {
-			t.Errorf("l'ordre del xat d'un vent no pot aprovar %s %s", c.eina, c.args)
-		}
-		// L'execució només tanca els magatzems del Gregal: això ho decideix la persona.
-		if err := BlocaSecretPropi(proj, c.eina, c.args); err != nil {
-			t.Errorf("BlocaSecretPropi no ha de blocar una credencial aprovada: %v", err)
-		}
+		comprovaCredencial(t, p, proj, c.eina, c.args)
 	}
 	// send_file ja tenia la seva porta dura (sendfile_policy.go): una clau no
 	// es publica mai, ni amb permís.
@@ -166,6 +145,34 @@ func TestPersonalCredentialsNeedThePerson(t *testing.T) {
 	// Llegir-la en xat es pot demanar: allà hi ha la persona.
 	if d, _, persona := p.DecideAmbPersona(ModeChat, "read", crides[0].args); d != "ask" || !persona {
 		t.Errorf("read d'una clau en xat = %s persona=%v, volia ask de la persona", d, persona)
+	}
+}
+
+// comprovaCredencial: una crida que toca una credencial de la persona
+// pregunta (a ella) a tots els modes on hi és, i es denega on no.
+func comprovaCredencial(t *testing.T, p *Policy, proj, eina, args string) {
+	t.Helper()
+	for _, mode := range []string{ModeCode, ModeDebug, ModeAutonomous} {
+		d, why, persona := p.DecideAmbPersona(mode, eina, args)
+		if d != "ask" || !persona || !strings.Contains(why, "explicit approval") {
+			t.Errorf("%s %s en mode %s = %s persona=%v (%s), volia ask de la persona", eina, args, mode, d, persona, why)
+		}
+		if d2, _ := p.Decide(mode, eina, args); d2 != "ask" {
+			t.Errorf("Decide(%s, %s) = %s, volia ask", mode, eina, d2)
+		}
+	}
+	if d, why := p.Decide(ModeInspect, eina, args); d != "deny" {
+		t.Errorf("%s %s en consulta = %s (%s), volia deny", eina, args, d, why)
+	}
+	if !p.NomesLaPersona(eina, args) {
+		t.Errorf("NomesLaPersona(%s %s) = false", eina, args)
+	}
+	if p.WindAutoAllow(eina, args) {
+		t.Errorf("l'ordre del xat d'un vent no pot aprovar %s %s", eina, args)
+	}
+	// L'execució només tanca els magatzems del Gregal: això ho decideix la persona.
+	if err := BlocaSecretPropi(proj, eina, args); err != nil {
+		t.Errorf("BlocaSecretPropi no ha de blocar una credencial aprovada: %v", err)
 	}
 }
 

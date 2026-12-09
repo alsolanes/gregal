@@ -44,29 +44,7 @@ func TestPreviewRunsInItsOwnOpaqueOrigin(t *testing.T) {
 		if rec.Code != 200 {
 			t.Fatalf("%q: %d %s", rel, rec.Code, rec.Body.String())
 		}
-		csp := rec.Header().Get("Content-Security-Policy")
-		if !strings.HasPrefix(csp, "sandbox ") || !strings.Contains(csp, "allow-scripts") {
-			t.Fatalf("%q: ha de sortir amb CSP sandbox, té %q", rel, csp)
-		}
-		if strings.Contains(csp, "allow-same-origin") {
-			t.Fatalf("%q: allow-same-origin li tornaria l'origen de l'API: %q", rel, csp)
-		}
-		// El xat posa la web d'un vent en un iframe (md-preview.js): el mateix
-		// origen la pot enquadrar, i ningú més.
-		if !strings.Contains(csp, "frame-ancestors 'self'") {
-			t.Fatalf("%q: el xat del Gregal ha de poder enquadrar la previsualització: %q", rel, csp)
-		}
-		// Sense això, amb l'origen opac, no carregarien ni els mòduls ni els
-		// fetch() als seus propis fitxers.
-		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "*" {
-			t.Fatalf("%q: Access-Control-Allow-Origin = %q", rel, got)
-		}
-		if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Cache-Control") != "no-store" {
-			t.Fatalf("%q: capçaleres = %v", rel, rec.Header())
-		}
-		if rec.Header().Get("Referrer-Policy") != "no-referrer" {
-			t.Fatalf("%q: l'enllaç porta la clau i no ha de sortir en cap Referer", rel)
-		}
+		comprovaCapcaleresPreview(t, rel, rec)
 	}
 	// localStorage peta als orígens opacs: la pàgina amb scripts rep el shim,
 	// just després del <head>; la que no en té queda idèntica.
@@ -82,6 +60,35 @@ func TestPreviewRunsInItsOwnOpaqueOrigin(t *testing.T) {
 	}
 	if got := previewGet(t, s, base+"joc.js").Body.String(); got != "export const a = 1;" {
 		t.Fatalf("el que no és HTML no es toca: %q", got)
+	}
+}
+
+// comprovaCapcaleresPreview: una previsualització surt en un origen opac que
+// només el Gregal pot enquadrar, sense memòria cau ni Referer.
+func comprovaCapcaleresPreview(t *testing.T, rel string, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	csp := rec.Header().Get("Content-Security-Policy")
+	if !strings.HasPrefix(csp, "sandbox ") || !strings.Contains(csp, "allow-scripts") {
+		t.Fatalf("%q: ha de sortir amb CSP sandbox, té %q", rel, csp)
+	}
+	if strings.Contains(csp, "allow-same-origin") {
+		t.Fatalf("%q: allow-same-origin li tornaria l'origen de l'API: %q", rel, csp)
+	}
+	// El xat posa la web d'un vent en un iframe (md-preview.js): el mateix
+	// origen la pot enquadrar, i ningú més.
+	if !strings.Contains(csp, "frame-ancestors 'self'") {
+		t.Fatalf("%q: el xat del Gregal ha de poder enquadrar la previsualització: %q", rel, csp)
+	}
+	// Sense això, amb l'origen opac, no carregarien ni els mòduls ni els
+	// fetch() als seus propis fitxers.
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "*" {
+		t.Fatalf("%q: Access-Control-Allow-Origin = %q", rel, got)
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("%q: capçaleres = %v", rel, rec.Header())
+	}
+	if rec.Header().Get("Referrer-Policy") != "no-referrer" {
+		t.Fatalf("%q: l'enllaç porta la clau i no ha de sortir en cap Referer", rel)
 	}
 }
 

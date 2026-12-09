@@ -229,14 +229,18 @@ func TestClasseSecretResolvesSymlinks(t *testing.T) {
 	home, proj := casaDeProva(t)
 	link := filepath.Join(proj, "innocent.txt")
 	if err := os.Symlink(filepath.Join(home, ".config", "gregal", "auth.yaml"), link); err != nil {
-		t.Skipf("no es poden crear enllaços aquí: %v", err)
+		// Sense permís per fer enllaços (Windows sense mode de
+		// desenvolupador) no hi ha res a provar: el CI de Linux ho prova.
+		t.Logf("no es poden crear enllaços aquí: %v", err)
+		return
 	}
 	if got := ClasseSecret(link, proj); got != SecretPropi {
 		t.Errorf("un enllaç al fitxer de claus: %s", nomClasse(got))
 	}
 	dirLink := filepath.Join(proj, "claus")
 	if err := os.Symlink(filepath.Join(home, ".ssh"), dirLink); err != nil {
-		t.Skipf("no es poden crear enllaços de carpeta: %v", err)
+		t.Logf("no es poden crear enllaços de carpeta: %v", err)
+		return
 	}
 	if got := ClasseSecret(filepath.Join(dirLink, "id_ed25519"), proj); got != SecretPersonal {
 		t.Errorf("una carpeta enllaçada a ~/.ssh: %s", nomClasse(got))
