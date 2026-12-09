@@ -1677,6 +1677,25 @@ dialog.gc-prev-full .gc-prev-frame { height:calc(100% - 40px) !important; resize
 .vw-encarrec .vw-trace { margin-top:4px; }
 .vw-encarrec:has(.vw-trace[open]) { align-items:flex-start; }
 @media (prefers-reduced-motion: reduce) { .vw-trace-item.is-running .vw-trace-icon { animation:none; } .vw-trace-head::before { transition:none; } }
+/* Com Claude o Codex. En directe, la línia que diu què fa és el botó que obre
+   els passos: sense píndola, el text brilla (vw-text-sheen) i el compte de
+   passos i la fletxa van al costat. Acabat, la resposta porta la mateixa
+   línia plegada i discreta («Ha treballat 12s · 6 passos»). */
+.vw-trace-live, .vw-trace-done { margin-top:0; }
+.vw-trace-live > .vw-trace-head, .vw-trace-done > .vw-trace-head { display:inline-flex; max-width:100%; min-width:0; padding:2px 6px 2px 0; background:none; border-radius:var(--r-sm); gap:6px; }
+.vw-trace-live > .vw-trace-head::before, .vw-trace-done > .vw-trace-head::before { content:none; }
+.vw-trace-live > .vw-trace-head::after, .vw-trace-done > .vw-trace-head::after { content:""; flex:none; width:5px; height:5px; margin-left:2px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); opacity:.7; transition:transform .15s; }
+.vw-trace-live[open] > .vw-trace-head::after, .vw-trace-done[open] > .vw-trace-head::after { transform:rotate(45deg); }
+.vw-trace-live > .vw-trace-head:hover, .vw-trace-done > .vw-trace-head:hover { color:var(--ink); }
+.vw-trace-now { min-width:0; overflow:hidden; }
+.vw-trace-now > .vw-thinking { min-height:0; }
+.vw-trace-now > .vw-thinking > span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vw-trace-live .vw-trace-count, .vw-trace-done .vw-trace-count { flex:none; color:var(--muted); }
+.vw-trace-live .vw-trace-count::before, .vw-trace-done .vw-trace-count::before { content:"· "; }
+.vw-trace-done { font-size:var(--t1, .8125rem); margin:0 0 4px; }
+.vw-trace-done .vw-trace-label { color:var(--muted); }
+@media (prefers-reduced-motion: reduce) { .vw-trace-live > .vw-trace-head::after, .vw-trace-done > .vw-trace-head::after { transition:none; } }
+
 
 /* La web d'un vent (gregal-web): capçalera amb el nom i «Obre», i la pàgina funcionant. */
 .gregal-card.gregal-web { padding:0; overflow:hidden; }

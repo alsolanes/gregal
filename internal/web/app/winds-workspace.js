@@ -645,7 +645,7 @@
   const follow=nearChatEnd(messages),wind=state.winds.find(w=>w.id===pending.wind);
   if(!row){row=el('article','vw-message vw-pending');const copy=el('div','vw-pending-copy'),activity=el('div','vw-thinking'),dots=el('span','vw-thinking-dots');dots.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)dots.append(el('i'));activity.append(el('span'),dots);copy.append(el('strong'),activity);row.append(copy);if(asksBox?.parentNode===messages)asksBox.before(row);else messages.append(row);}
   // El rastre va just després de l'estat: copy.lastChild ja no és l'estat (l'etiqueta es quedava al primer pas).
-  const copy=row.lastChild,activity=copy.querySelector(':scope > .vw-thinking');
+  const copy=row.lastChild,activity=copy.querySelector('.vw-thinking'),lineOf=()=>activity.closest('.vw-trace')||activity;
   // La cara només es refà si parla un altre vent o li canvia l'humor.
   const who=soloWind()?'':(wind?.id||'')+' '+(root.gregalWinds.moodOf?.(pending)||'');
   if(row.dataset.face!==who){row.dataset.face=who;if(row.firstChild!==copy)row.firstChild.remove();if(who)row.prepend(face(wind,pending,20));}
@@ -680,20 +680,21 @@
    const key=JSON.stringify(said);if(saidBox.shown!==key){saidBox.shown=key;saidBox.replaceChildren(...said.map(x=>{const n=el('div','vw-message-text vw-narration');md(n,x);return n;}));}}
   let body=copy.querySelector('.vw-stream-text');
   if(!writing)body?.remove();
-  else{if(!body){body=el('div','vw-message-text vw-stream-text');activity.before(body);}
+  else{if(!body){body=el('div','vw-message-text vw-stream-text');lineOf().before(body);}
    // A ritme (stream-reveal.js): el text avança suau, no a les tandes en què arriba.
    const st=pending.reveal||(pending.reveal={}),vis=root.gregalReveal?root.gregalReveal(st,pending.text):pending.text;
    if(st.more&&!revealTimer)revealTimer=setTimeout(()=>{revealTimer=0;schedulePending();},33);
    const shown=liveText(vis);
    if(body.shown!==shown){body.shown=shown;md(body,shown);}}
   // Tempesta (winds_tempesta.go): què fa cada agent, i quan escriu la síntesi, que les ajunta.
-  if(Array.isArray(pending.tempesta)&&pending.tempesta.length&&!root.gregalGabinet?.has(pending.thread)){const box=el('div','vw-tempesta');const n=pending.tempesta.length,done=pending.tempesta.filter(a=>a.state!=='working').length;box.append(el('div','vw-tempesta-head',done<n?t(n+' vents hi treballen alhora','The '+n+' winds are on it at once'):t('Ajuntant el que han trobat','Merging what they found')));for(const a of pending.tempesta)box.append(tempestaAgentRow(a));activity.before(box);}
+  if(Array.isArray(pending.tempesta)&&pending.tempesta.length&&!root.gregalGabinet?.has(pending.thread)){const box=el('div','vw-tempesta');const n=pending.tempesta.length,done=pending.tempesta.filter(a=>a.state!=='working').length;box.append(el('div','vw-tempesta-head',done<n?t(n+' vents hi treballen alhora','The '+n+' winds are on it at once'):t('Ajuntant el que han trobat','Merging what they found')));for(const a of pending.tempesta)box.append(tempestaAgentRow(a));lineOf().before(box);}
   // Com dots o Duet: el que ja ha fet, en una línia discreta.
   // Amb el rastre, el bloc que s'obre (el mateix que el d'un encàrrec en segon pla) fa de línia de passos.
+  // Com Claude o Codex: la línia que diu què fa ara és la mateixa que, clicada, obre els passos.
   let traceBox=copy.querySelector(':scope > .vw-trace');const traced=!!(T&&pending.trace?.items.length);
-  if(!traced)traceBox?.remove();else{if(!traceBox){traceBox=T.block();activity.after(traceBox);}T.paint(traceBox,pending.trace);}
+  if(!traced){if(traceBox)traceBox.replaceWith(activity);}else{if(!traceBox){traceBox=T.block({live:true});activity.replaceWith(traceBox);traceBox.querySelector('.vw-trace-now').append(activity);}T.paint(traceBox,pending.trace);}
   const doneSteps=traced?[]:steps.filter(x=>x.done);
-  if(doneSteps.length){const trail=el('div','vw-steps');trail.setAttribute('aria-label',t('Passos fets','Steps done'));for(const x of doneSteps.slice(-4))trail.append(el('span','vw-step',x.label+(x.n>1?' ×'+x.n:'')));if(doneSteps.length>4)trail.prepend(el('span','vw-step vw-step-more','+'+(doneSteps.length-4)));activity.before(trail);}
+  if(doneSteps.length){const trail=el('div','vw-steps');trail.setAttribute('aria-label',t('Passos fets','Steps done'));for(const x of doneSteps.slice(-4))trail.append(el('span','vw-step',x.label+(x.n>1?' ×'+x.n:'')));if(doneSteps.length>4)trail.prepend(el('span','vw-step vw-step-more','+'+(doneSteps.length-4)));lineOf().before(trail);}
   if(follow)messages.scrollTop=messages.scrollHeight;
  }
  // Un cop per fotograma: les tandes de tokens que arriben entre dos es pinten juntes.
@@ -1675,6 +1676,8 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   if(user)asked=true;else if(!state.active?.legacyWind){const id=item.speaker_id||'';if(voice&&id&&id!==voice&&asked){const who=state.winds.find(w=>w.id===id);if(who)add(el('p','vw-handoff',t('→ '+who.name+' agafa el fil','→ '+who.name+' takes over')));}if(id)voice=id;asked=false;}const w=state.winds.find(w=>w.id===item.speaker_id||w.id===item.from||w.name===item.from)||(state.active?.legacyWind?state.winds.find(w=>w.id===state.active.wind):null);const row=el('article',user?'vw-message vw-user':'vw-message');if(item.id)row.dataset.messageId=item.id;// Ratxes (B1): la cara i el nom un sol cop; la cua només a l'última. Una sola forma per a cada qui parla, curt o llarg.
   // Amb un sol vent, la seva cara és només la de dalt (108); en un grup, la primera resposta de cada ratxa diu qui parla.
   const cont=who(H[hi-1])===who(item);if(cont)row.classList.add('vw-run-cont');if(who(H[hi+1])!==who(item))row.classList.add('vw-run-last');if(!user&&!solo&&!cont)row.append(face(w,null,20));const copy=el('div'),body=el('div','vw-message-text'),text=user?item.text:choicesStrip(withoutSpeaker(item.text,w?.name||item.speaker_name));if(root.gregalMD){body.innerHTML=root.gregalMD.render(text);if(item.ts&&root.gregalMD.stamp)root.gregalMD.stamp(body,item.ts);}else body.textContent=text;copy.append(el('strong','',user?t('Tu','You'):w?.name||item.speaker_name||t('Els teus vents','Your winds')),body);
+  // El que ha fet per arribar-hi (winds_work.go), plegat damunt la resposta: «Ha treballat 12s · 6 passos».
+  if(!user&&item.work?.total&&root.gregalWindTrace)body.before(root.gregalWindTrace.workBlock(item.work));
   // Desa i Comparteix (share-msg.js): desar-la com a nota; text per a WhatsApp/Telegram, a algú de l'app o enllaç públic.
   if(item.streaming)row.dataset.streaming='true';
   if(!user&&root.gregalShare&&!item.streaming){const sh=root.gregalShare.button(()=>text,{from:w?.name||item.speaker_name||''});row.append(root.gregalShare.saveButton(()=>text,openSaved),sh);root.gregalShare.keepChips(body,()=>text,openSaved);}
@@ -1683,7 +1686,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   // Un missatge proactiu (B6, amb run o resultat): «per què ho has fet?».
   const R=root.gregalResponsabilitats;if(!user&&R&&R.isProactive(item)&&item.id){const why=btn(R.whyLabel(),()=>R.openWhy(item.id),'vw-why');why.dataset.message=item.id;row.dataset.proactive='1';copy.append(why);}
   row.append(copy);if(!user&&w&&hex6(w.color))row.style.setProperty('--vw-wind',w.color);
-  row.key=JSON.stringify([item.from,item.speaker_id,item.text,item.kind,item.steer,item.streaming,item.id,item.ts,item.shots?.length]);const same=reuse.get(row.key)?.shift();
+  row.key=JSON.stringify([item.from,item.speaker_id,item.text,item.kind,item.steer,item.streaming,item.id,item.ts,item.shots?.length,item.work?.total]);const same=reuse.get(row.key)?.shift();
   if(same){same.className=row.className;add(same);}
   else if(live&&!user&&hi===lastAt){live.className=row.className;for(const k of Object.keys(live.dataset))delete live.dataset[k];Object.assign(live.dataset,row.dataset,{grown:'true'});if(w&&hex6(w.color))live.style.setProperty('--vw-wind',w.color);live.key=row.key;live.replaceChildren(...row.children);add(live);live=null;}
   else add(row);}

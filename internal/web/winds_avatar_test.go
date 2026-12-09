@@ -45,11 +45,11 @@ func setAvatarTheme(t *testing.T, s *Server, theme string) int {
 	return postJSON(t, s.handleWindsAvatarTheme, `{"theme":"`+theme+`"}`).Code
 }
 
-// Sense triar res, les Llegendes de feltre (folk); el tema es desa i un pack que no
-// existeix no.
-func TestAvatarThemeDefaultsToFolkAndRejectsUnknownPacks(t *testing.T) {
+// Sense triar res, els Peluts (les Llegendes de feltre semblaven tions); el tema
+// es desa i un pack que no existeix no.
+func TestAvatarThemeDefaultsToPelutAndRejectsUnknownPacks(t *testing.T) {
 	s := rutinaTestServer(t)
-	if got := getWinds(t, s).AvatarTheme; got != "folk" {
+	if got := getWinds(t, s).AvatarTheme; got != "pelut" {
 		t.Fatalf("tema per defecte: %q", got)
 	}
 	for _, theme := range []string{"esperit", "free", "cares"} {
@@ -101,7 +101,7 @@ func TestAvatarThemeIsPerAccount(t *testing.T) {
 	if code := setAvatarTheme(t, anna, "esperit"); code != 200 {
 		t.Fatalf("anna: %d", code)
 	}
-	if got := getWinds(t, bert).AvatarTheme; got != "folk" {
+	if got := getWinds(t, bert).AvatarTheme; got != "pelut" {
 		t.Fatalf("en Bert veu el tema de l'Anna: %q", got)
 	}
 	if got := getWinds(t, anna).AvatarTheme; got != "esperit" {

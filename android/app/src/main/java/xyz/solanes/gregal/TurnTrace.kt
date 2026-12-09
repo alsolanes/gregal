@@ -2,6 +2,7 @@ package xyz.solanes.gregal
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -49,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -89,6 +92,15 @@ data class TurnTrace(val id: Long, val items: List<TraceItem> = emptyList(), val
     val steps: Int get() = items.count { it.kind != TraceKind.Text }
     val running: TraceItem? get() = items.lastOrNull()?.takeIf { it.state == StepState.Running }
 }
+
+/**
+ * La feina desada amb una resposta (servidor: winds_work.go): quant ha trigat,
+ * quantes eines ha cridat i les últimes amb els arguments i el resultat
+ * retallats. Fa que «Ha treballat 12s · 6 passos» surti també després de
+ * tornar a obrir el xat o des d'un altre dispositiu.
+ */
+data class MsgWork(val ms: Long, val total: Int, val steps: List<MsgWorkStep> = emptyList())
+data class MsgWorkStep(val tool: String, val args: String = "", val result: String = "", val failed: Boolean = false)
 
 object TurnTraceLogic {
     /** El raonament que es guarda per bloc (el servidor ja en limita 8 KB per pas). */
@@ -242,6 +254,32 @@ object TurnTraceLogic {
         }
     }
 
+    /** La feina desada com un rastre acabat (només eines: el raonament no es desa). */
+    fun fromWork(key: String, w: MsgWork): TurnTrace = TurnTrace(
+        id = key.hashCode().toLong(),
+        items = w.steps.mapIndexed { i, s ->
+            TraceItem("w$i", TraceKind.Tool, tool = s.tool, args = s.args, text = s.result,
+                state = if (s.failed) StepState.Failed else StepState.Ok)
+        },
+        rich = true,
+    )
+
+    /** «12s», «3m 05s», «1h 02m» (com elapsed a winds-trace.js). */
+    fun elapsed(ms: Long): String {
+        val s = (ms.coerceAtLeast(0) / 1000)
+        return when {
+            s < 60 -> "${s}s"
+            s < 3600 -> "${s / 60}m ${(s % 60).toString().padStart(2, '0')}s"
+            else -> "${s / 3600}h ${(s % 3600 / 60).toString().padStart(2, '0')}m"
+        }
+    }
+
+    /** «Ha treballat 12s · 6 passos»: la línia plegada d'una resposta acabada. */
+    fun workedLabel(lang: String, ms: Long, steps: Int): String {
+        val head = if (ms < 1000) traceCopy(lang, "worked") else traceCopy(lang, "workedFor").replace("%s", elapsed(ms))
+        return head + " · " + stepsLabel(lang, steps)
+    }
+
     fun stepsLabel(lang: String, n: Int): String =
         if (n == 1) traceCopy(lang, "step1") else traceCopy(lang, "steps").replace("%d", n.toString())
 }
@@ -265,6 +303,8 @@ internal fun traceCopy(lang: String, key: String): String {
         "open" -> if (en) "open" else "obert"
         "closed" -> if (en) "closed" else "tancat"
         "failed" -> if (en) "failed" else "ha fallat"
+        "worked" -> if (en) "Worked" else "Ha treballat"
+        "workedFor" -> if (en) "Worked for %s" else "Ha treballat %s"
         "step1" -> if (en) "1 step" else "1 pas"
         "steps" -> if (en) "%d steps" else "%d passos"
         "p_read" -> if (en) "Reading" else "Llegint"
@@ -351,7 +391,15 @@ internal fun WindWorkDot(
         WorkPulse(accent, Modifier.testTag("wind-work-dot"))
         if (asking != null) WindFace(size = 16, accent = Color(asking.argb), style = asking.faceStyle,
             modifier = Modifier.testTag("wind-asking-face"))
-        Text(label, color = Muted, style = GregalType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        // Com Claude o Codex: un reflex de llum passa per la lletra mentre treballa (quiet sense moviment).
+        val sheen = if (windMotionEnabled()) rememberInfiniteTransition(label = "work-sheen").animateFloat(
+            0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "sheen") else null
+        val style = sheen?.let { a ->
+            val x = -300f + 900f * a.value
+            GregalType.caption.copy(brush = Brush.linearGradient(listOf(Muted, Muted, Tinta, Muted, Muted),
+                start = Offset(x - 160f, 0f), end = Offset(x + 160f, 0f)))
+        } ?: GregalType.caption
+        Text(label, color = Muted, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).testTag("wind-work-label"))
         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Faint,
             modifier = Modifier.size(14.dp).rotate(if (open) 180f else 0f))
@@ -360,11 +408,14 @@ internal fun WindWorkDot(
 
 /** Sota una resposta acabada: «N passos», que torna a obrir el que va fer en aquell torn. */
 @Composable
-internal fun TurnStepsChip(lang: String, accent: Color, steps: Int, open: Boolean, onToggle: () -> Unit) {
+internal fun TurnStepsChip(lang: String, accent: Color, steps: Int, open: Boolean,
+    /** Amb la feina desada: «Ha treballat 12s · N passos» en lloc de només «N passos». */
+    workedMs: Long? = null, onToggle: () -> Unit) {
+    val label = if (workedMs != null) TurnTraceLogic.workedLabel(lang, workedMs, steps) else TurnTraceLogic.stepsLabel(lang, steps)
     Row(
         Modifier.padding(start = 4.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onToggle)
             .semantics(mergeDescendants = true) {
-                contentDescription = TurnTraceLogic.stepsLabel(lang, steps) + ". " + traceCopy(lang, if (open) "hide" else "show")
+                contentDescription = label + ". " + traceCopy(lang, if (open) "hide" else "show")
                 role = Role.Button
             }
             .padding(horizontal = 6.dp, vertical = 3.dp).testTag("turn-steps"),
@@ -372,7 +423,7 @@ internal fun TurnStepsChip(lang: String, accent: Color, steps: Int, open: Boolea
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = .55f)))
-        Text(TurnTraceLogic.stepsLabel(lang, steps), color = Faint, style = GregalType.caption)
+        Text(label, color = Faint, style = GregalType.caption)
         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Faint, modifier = Modifier.size(13.dp).rotate(if (open) 180f else 0f))
     }
 }

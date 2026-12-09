@@ -84,7 +84,7 @@ internal fun WindEditor(
     var kit by rememberSaveable(edit?.id) { mutableStateOf("") }
     var kitRole by rememberSaveable(edit?.id) { mutableStateOf("") }
     val theme = LocalAvatarTheme.current
-    var avatar by rememberSaveable(edit?.id) { mutableStateOf(edit?.avatar.takeIf { it in windPacks } ?: "folk") }
+    var avatar by rememberSaveable(edit?.id) { mutableStateOf(edit?.avatar.takeIf { it in windPacks } ?: "pelut") }
     var gallery by rememberSaveable(edit?.id) { mutableStateOf(false) }
     var customize by rememberSaveable(edit?.id) { mutableStateOf(false) }
     var personalityOpen by rememberSaveable(edit?.id) { mutableStateOf(false) }

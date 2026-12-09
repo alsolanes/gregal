@@ -149,8 +149,50 @@ test('el bloc: un pas per event, es posa al dia al seu lloc i un pas obert es qu
 test('live status label is found by class, not as the last child', () => {
   const ws = fs.readFileSync(path.join(__dirname, 'winds-workspace.js'), 'utf8');
   assert.doesNotMatch(ws, /activity=copy\.lastChild/);
-  assert.match(ws, /activity=copy\.querySelector\(':scope > \.vw-thinking'\)/);
-  assert.match(ws, /traceBox=T\.block\(\);activity\.after\(traceBox\)/);
+  assert.match(ws, /activity=copy\.querySelector\('\.vw-thinking'\)/);
+  // Com Claude o Codex: la línia de l'estat va dins el resum del rastre (una sola línia que s'obre).
+  assert.match(ws, /traceBox=T\.block\(\{live:true\}\);activity\.replaceWith\(traceBox\);traceBox\.querySelector\('\.vw-trace-now'\)\.append\(activity\)/);
+  // La resposta acabada porta la feina plegada damunt del text.
+  assert.match(ws, /item\.work\?\.total&&root\.gregalWindTrace\)body\.before\(root\.gregalWindTrace\.workBlock\(item\.work\)\)/);
+});
+
+test('la feina desada amb una resposta: «Ha treballat 12s · 3 passos», plegada, i els passos en obrir-la', () => {
+  const T = load('ca');
+  const work = { ms: 12400, total: 3, steps: [
+    { tool: 'bash', args: '{"command":"npm test"}', result: '12 passing' },
+    { tool: 'write', args: '{"path":"a.txt","content":"x"}', result: 'ERROR: exists', failed: true },
+    { tool: 'read', args: '{"path":"a.txt"}', result: 'x' },
+  ] };
+  const box = T.workBlock(work);
+  assert.equal(box.tagName, 'details');
+  assert.match(box.className, /vw-trace-done/);
+  assert.equal(box.open, false);
+  assert.match(box.firstChild.textContent, /^Ha treballat 12s3 passos$/);
+  assert.equal(box.lastChild.children.length, 0, 'els passos no es pinten fins que s’obre');
+  box.open = true;
+  box.listeners.toggle();
+  const list = box.lastChild;
+  assert.equal(list.children.length, 3);
+  assert.match(list.children[0].textContent, /Ha executat.*npm test.*12 passing/s);
+  assert.match(list.children[1].className, /is-failed/);
+  assert.match(list.children[1].textContent, /Ha escrit.*a\.txt.*ha fallat/s);
+  assert.match(box.firstChild.textContent, /Ha treballat 12s/, 'oberta, segueix dient quant ha treballat');
+  // Si se'n van desar menys dels que n'hi ha hagut, el compte diu el total.
+  const many = T.workBlock({ ms: 500, total: 140, steps: work.steps });
+  assert.match(many.firstChild.textContent, /^Ha treballat140 passos$/);
+  assert.equal(T.workedLabel('en', 65000), 'Worked for 1m 05s');
+});
+
+test('en directe: la línia de què fa és el resum, sense «Mostra què fa»', () => {
+  const T = load('ca');
+  const box = T.block({ live: true });
+  const s = T.create();
+  T.apply(s, { kind: 'tool', step: 1, id: 't1', tool: 'bash', args: '{"command":"ls"}' });
+  T.paint(box, s);
+  assert.match(box.className, /vw-trace-live/);
+  assert.equal(box.firstChild.firstChild.className, 'vw-trace-now');
+  assert.doesNotMatch(box.firstChild.textContent, /Mostra què fa/);
+  assert.match(box.firstChild.textContent, /1 pas/);
 });
 
 // Mentre un encàrrec treballa en segon pla la capçalera no diu «Fet».

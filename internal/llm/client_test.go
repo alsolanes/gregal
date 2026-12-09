@@ -162,3 +162,20 @@ func TestMessageMarshalPreservesMalformedToolArgumentsForPersistence(t *testing.
 		t.Fatalf("la serialització de la sessió ha de conservar els arguments originals: %s", b)
 	}
 }
+
+// La feina d'un torn (Work) es desa amb la conversa però no viatja mai al provider.
+func TestMessageWorkIsSavedButNeverSentToTheProvider(t *testing.T) {
+	m := Message{Role: "assistant", Content: "Fet", Work: &MessageWork{Ms: 1200, Total: 1, Steps: []WorkStep{{Tool: "bash", Args: `{"command":"ls"}`, Result: "a.txt"}}}}
+	saved, err := json.Marshal(m)
+	if err != nil || !strings.Contains(string(saved), `"work":{"ms":1200`) {
+		t.Fatalf("persistència sense la feina: %s %v", saved, err)
+	}
+	wire, err := marshalMessage(m, true)
+	if err != nil || strings.Contains(string(wire), "work") || strings.Contains(string(wire), "a.txt") {
+		t.Fatalf("la feina ha anat al provider: %s %v", wire, err)
+	}
+	var back Message
+	if err := json.Unmarshal(saved, &back); err != nil || back.Work == nil || back.Work.Steps[0].Tool != "bash" {
+		t.Fatalf("no es llegeix de tornada: %+v %v", back.Work, err)
+	}
+}

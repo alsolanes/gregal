@@ -476,6 +476,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// El que faci al navegador torna al fil amb la resposta (captures).
 	turnShots := &tools.TurnShots{}
 	ctx = tools.WithTurnShots(ctx, turnShots)
+	// I les eines que ha cridat, plegades damunt la resposta (winds_work.go).
+	turnWork := newWindWork()
+	ctx = withWindWork(ctx, turnWork)
 	consults := &windConsults{}
 	ctx = withWindConsults(ctx, consults)
 	isContinue := req.Continue && len(previous) > 0
@@ -610,7 +613,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			history = append(history, llm.Message{Role: "assistant", Content: n, Ts: time.Now().Unix()})
 		}
 		history = append(history, windSteerTaken(steerKey)...)
-		history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: msgID, Shots: s.turnShotsFor(turnShots)})
+		history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: msgID, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
 		history, err = s.commitWindTurn(wind, hist, gotGen, history)
 		if err != nil {
 			fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
@@ -680,7 +683,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	history = append(history, windSteerTaken(steerKey)...)
 	history = append(history, consults.taken()...)
 	replyID := newMessageID()
-	history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: replyID, Shots: s.turnShotsFor(turnShots)})
+	history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: replyID, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
 	history, err = s.commitWindTurn(wind, hist, gotGen, history)
 	if err != nil {
 		fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")

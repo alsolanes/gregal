@@ -143,19 +143,46 @@
 
   // block crea el <details> buit; paint el posa al dia sense refer el que ja hi és
   // (un pas obert es queda obert, i la llista segueix el final si hi era).
-  function block() {
+  // Tres formes, com Claude o Codex: la d'un encàrrec («Mostra què fa · N passos»),
+  // la del torn en directe (opts.live: la línia que diu què fa ara, que brilla, i
+  // en clicar-la s'obren els passos) i la d'una resposta acabada (opts.worked:
+  // «Ha treballat 12s · 6 passos», plegada).
+  function block(opts = {}) {
     const box = el('details', 'vw-trace');
     const sum = el('summary', 'vw-trace-head');
-    sum.append(el('span', 'vw-trace-label'), el('span', 'vw-trace-count'));
+    if (opts.live) { box.className += ' vw-trace-live'; sum.append(el('span', 'vw-trace-now')); }
+    else sum.append(el('span', 'vw-trace-label'));
+    sum.append(el('span', 'vw-trace-count'));
+    if (opts.worked !== undefined) { box.className += ' vw-trace-done'; box._worked = opts.worked; box._total = opts.total; }
     box.append(sum, el('ol', 'vw-trace-list'));
     box._nodes = new Map();
     box.addEventListener?.('toggle', () => paintHead(box));
     return box;
   }
+  const workedLabel = (lang, ms) => (ms || 0) < 1000 ? tr(lang, 'Ha treballat', 'Worked') : tr(lang, 'Ha treballat ', 'Worked for ') + elapsed(ms);
   function paintHead(box) {
-    const lang = langNow(), sum = box.firstChild;
-    sum.firstChild.textContent = box.open ? tr(lang, 'Amaga què fa', 'Hide what it’s doing') : tr(lang, 'Mostra què fa', 'Show what it’s doing');
-    sum.lastChild.textContent = stepsLabel(lang, box._steps || 0);
+    const lang = langNow(), sum = box.firstChild, n = box._steps || 0;
+    if (sum.firstChild.className === 'vw-trace-label')
+      sum.firstChild.textContent = box._worked !== undefined ? workedLabel(lang, box._worked)
+        : box.open ? tr(lang, 'Amaga què fa', 'Hide what it’s doing') : tr(lang, 'Mostra què fa', 'Show what it’s doing');
+    // Si n'hi havia més dels que es desen, el compte diu el total.
+    sum.lastChild.textContent = stepsLabel(lang, Math.max(n, box._total || 0));
+  }
+  // La feina desada amb una resposta (llm.MessageWork) com a rastre acabat.
+  function fromWork(work) {
+    const s = create();
+    for (const [i, x] of (work?.steps || []).entries())
+      s.items.push({ key: 'w' + i, kind: 'tool', tool: String(x.tool || ''), args: String(x.args || ''), result: String(x.result || ''), state: x.failed ? 'failed' : 'ok' });
+    s.n = s.items.length;
+    return s;
+  }
+  // El bloc plegat d'una resposta: els passos es pinten només quan s'obre.
+  function workBlock(work) {
+    const box = block({ worked: work?.ms || 0, total: work?.total || 0 });
+    box._steps = (work?.steps || []).length;
+    paintHead(box);
+    box.addEventListener?.('toggle', () => { if (box.open && !box._painted) { box._painted = true; paint(box, fromWork(work)); } });
+    return box;
   }
   function itemNode() {
     const li = el('li', 'vw-trace-item'), d = el('details'), s = el('summary', 'vw-trace-sum');
@@ -211,5 +238,5 @@
     if (follow && list.scrollHeight) list.scrollTop = list.scrollHeight;
   }
 
-  root.gregalWindTrace = { create, reset, apply, finish, running, steps, target, family, verb, nowLabel, elapsed, taskNow, stepsLabel, argsText, block, paint };
+  root.gregalWindTrace = { create, reset, apply, finish, running, steps, target, family, verb, nowLabel, elapsed, taskNow, stepsLabel, argsText, block, paint, fromWork, workBlock, workedLabel };
 })(typeof window !== 'undefined' ? window : globalThis);

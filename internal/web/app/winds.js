@@ -422,11 +422,13 @@
   const num = value => +value.toFixed(2);
   // Avatar packs: the account's theme draws every wind with one pack, or 'free'
   // lets each wind use its own `avatar` (empty is Cares). The server keeps both.
-  // 'folk' (Llegendes) is the default: felt minairons, dones d'aigua and tions.
+  // 'pelut' (Peluts, the wind's colour) is the default: 'folk' (Llegendes, felt
+  // minairons, dones d'aigua and tions) was mostly brown with a barretina, and
+  // small in a list every wind looked like a tió.
   const packs = ['folk', 'cares', 'esperit', 'cap', 'rosa', 'mapa', 'minairo', 'pelut'];
-  let theme = 'folk';
-  function setAvatarTheme(value) { theme = value === 'free' || packs.includes(value) ? value : 'folk'; }
-  function avatarPack(w) { return theme !== 'free' ? theme : packs.includes(w.avatar) ? w.avatar : 'folk'; }
+  let theme = 'pelut';
+  function setAvatarTheme(value) { theme = value === 'free' || packs.includes(value) ? value : 'pelut'; }
+  function avatarPack(w) { return theme !== 'free' ? theme : packs.includes(w.avatar) ? w.avatar : 'pelut'; }
   // Compass bearing (0 = N) a wind blows from: the eight Catalan winds by name,
   // case and accents aside; any other wind one of the eight from its id.
   // Android's WindFace mirrors both: h = h * 31 + each UTF-16 unit, unsigned 32
@@ -1036,7 +1038,7 @@
       pick(packs[(packs.indexOf(group.value) + step + packs.length) % packs.length], true);
     });
     group.append(...radios); wrap.append(title, group); parent.append(wrap);
-    pick(packs.includes(w?.avatar) ? w.avatar : 'folk');
+    pick(packs.includes(w?.avatar) ? w.avatar : 'pelut');
     return group;
   }
   // The Vents workspace editors' barretina picker; empty is the automatic colour.

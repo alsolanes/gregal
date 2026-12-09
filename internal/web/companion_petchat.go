@@ -97,6 +97,10 @@ func petHistoryJSON(history []llm.Message) []map[string]any {
 			}
 			row["shots"] = shots
 		}
+		// El que ha fet per arribar-hi (winds_work.go): plegat damunt la resposta.
+		if m.Work != nil {
+			row["work"] = m.Work
+		}
 		out = append(out, row)
 	}
 	return out
