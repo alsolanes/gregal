@@ -231,15 +231,21 @@ internal fun WindClayFace(size: Int, mood: WindMood, accent: Color, barretina: C
     val assets = LocalContext.current.assets
     val dir = LocalWindClay.current
     val sheet = remember(dir, family, mood) { WindClay.sheet(assets, dir, family, windClayMood(mood)) } ?: return false
-    // 169: a large idle face with motion looks toward the finger while it is down.
-    // Its sheet is decoded at the first touch, not for every face that nobody touches.
-    val touch = if (motion && mood == WindMood.IDLE && size >= 64) windTouch.value else null
-    val look = if (touch != null) remember(dir, family) { WindClay.sheet(assets, dir, family, "look") } else null
+    // 169: a large idle face with motion looks toward the finger while it is down, and
+    // (Vida, WindLife.kt) at the composer while you type and now and then any way on its own.
+    // The look sheet is decoded the first time it looks, not for every face that never does.
+    val lively = motion && mood == WindMood.IDLE && size >= 64
+    val seed = remember(accent, family) { accent.toArgb() * 31 + family.hashCode() }
+    val lifeLook = remember { mutableIntStateOf(-1) }
+    val touch = if (lively) windTouch.value ?: windAttention.value else null
     val centre = remember { object { var at = Offset.Zero } }
     val near = size * LocalDensity.current.density / 4
-    val gaze = if (look != null && touch != null) windLookFrame(touch.x - centre.at.x, touch.y - centre.at.y, near) else null
+    val wanted = if (touch != null) windLookFrame(touch.x - centre.at.x, touch.y - centre.at.y, near).takeIf { it != 4 }
+        else if (lively) lifeLook.intValue.takeIf { it >= 0 } else null
+    val look = if (wanted != null) remember(dir, family) { WindClay.sheet(assets, dir, family, "look") } else null
+    val gaze = if (look != null) wanted else null
     val icon = badge?.let { rememberVectorPainter(it) }
-    val shown = remember { object { var sheet: WindClaySheet? = null; var frame = 0 } }
+    val shown = remember { object { var sheet: WindClaySheet? = null; var frame = 0; var drawn: Pair<WindClaySheet, Int>? = null } }
     // Built in composition so the first frame of the new mood already fades in over the old one.
     val change = remember(sheet) {
         val from = shown.sheet?.takeIf { motion && it !== sheet }?.let { it to shown.frame }
@@ -248,6 +254,12 @@ internal fun WindClayFace(size: Int, mood: WindMood, accent: Color, barretina: C
     }
     val (from, fade) = change
     if (from != null) LaunchedEffect(change) { fade.animateTo(1f, tween(220)) }
+    // A look and back is a quick crossfade from what was on screen, not a jump.
+    val glance = remember(gaze) {
+        val was = shown.drawn?.takeIf { motion }
+        was to Animatable(if (was == null) 1f else 0f)
+    }
+    if (glance.first != null) LaunchedEffect(glance) { glance.second.animateTo(1f, tween(WindSaccadeMs + 30)) }
     val frame = remember(sheet) { mutableIntStateOf(if (motion) 0 else sheet.still) }
     var started by remember { mutableStateOf(true) }
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -262,9 +274,13 @@ internal fun WindClayFace(size: Int, mood: WindMood, accent: Color, barretina: C
         // A looping sheet never ends: like an infinite transition, tests and idling do not wait for it.
         suspend fun <R> tick(f: (Long) -> R) = if (sheet.loop) withInfiniteAnimationFrameNanos(f) else withFrameNanos(f)
         val start = tick { it } - frame.intValue * nanos
+        // At rest each 2 s turn of the sheet blinks or glances only when it wants to (windIdleFrame).
+        val idle = sheet.loop && sheet.name.endsWith("/idle")
+        val glances = if (idle && size >= 64) windLifeGlances(seed) else null
         while (true) {
-            val n = tick { ((it - start) / nanos).toInt() }
-            frame.intValue = if (sheet.loop) n % sheet.frames else minOf(n, sheet.frames - 1)
+            val (n, ms) = tick { ((it - start) / nanos).toInt() to ((it - start) / 1_000_000L % WindLifeLoopMs).toInt() }
+            frame.intValue = if (idle) windIdleFrame(n, seed, sheet.frames) else if (sheet.loop) n % sheet.frames else minOf(n, sheet.frames - 1)
+            if (glances != null) lifeLook.intValue = windLookFrameOf(windLifeGazeAt(ms, glances)) ?: -1
             if (!sheet.loop && n >= sheet.frames - 1) break
         }
     }
@@ -274,8 +290,16 @@ internal fun WindClayFace(size: Int, mood: WindMood, accent: Color, barretina: C
         shown.frame = f
         val mix = fade.value
         if (from != null && mix < 1f) drawClay(from.first, from.second, accent, barretina, 1f - mix, false)
-        if (look != null && gaze != null) drawClay(look, gaze, accent, barretina, 1f, false)
-        else drawClay(sheet, f, accent, barretina, mix, !motion)
+        val (was, back) = glance
+        val turn = back.value
+        if (was != null && turn < 1f) drawClay(was.first, was.second, accent, barretina, 1f - turn, false)
+        if (look != null && gaze != null) {
+            drawClay(look, gaze, accent, barretina, turn, false)
+            shown.drawn = look to gaze
+        } else {
+            drawClay(sheet, f, accent, barretina, if (was != null) minOf(mix, turn) else mix, !motion)
+            shown.drawn = sheet to f
+        }
         if (icon != null) drawBadge(icon, accent)
         if (mood == WindMood.WAITING) drawWaiting(accent)
     }

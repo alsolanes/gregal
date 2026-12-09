@@ -60,6 +60,10 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -309,6 +313,10 @@ internal fun windPresenceMood(state: String?, live: WindMood?): WindMood = when 
     else -> WindMood.IDLE
 }
 
+/** L'humor del vent del xat mentre llegeix en veu alta: parla, si no és enmig d'una feina o esperant-te. */
+internal fun windSpeakingMood(mood: WindMood, reading: Boolean): WindMood =
+    if (reading && mood !in windWorkMoods && mood != WindMood.WAITING) WindMood.TALKING else mood
+
 /** Quant (ms) es manté com a mínim un humor de feina: canviar d'eina cada pocs segons no reinicia la cara. */
 internal const val WindMoodHoldMs = 1200L
 
@@ -394,7 +402,10 @@ internal class WindPerch {
 internal fun BoxScope.WindPresence(perch: WindPerch, mood: WindMood, accent: Color, style: WindStyle,
     label: String, hidden: Boolean, onClick: () -> Unit) {
     val motion = windMotionEnabled()
-    WindFace(size = WindPresenceSize, mood = rememberHeldMood(mood), accent = accent, style = style, showKit = true, tappable = true,
+    // Vida: mentre et llegeix una resposta en veu alta, parla (la boca es mou amb les paraules).
+    val reading by VentsSpeaker.speaking.collectAsState()
+    val held = rememberHeldMood(mood)
+    WindFace(size = WindPresenceSize, mood = windSpeakingMood(held, reading != null), accent = accent, style = style, showKit = true, tappable = true,
         onClick = onClick, clay = true, shrugs = false,
         modifier = Modifier.align(Alignment.TopStart).graphicsLayer {
             val root = perch.root
@@ -595,6 +606,20 @@ internal fun VentsComposer(
     LaunchedEffect(field.text) {
         if (field.text.startsWith("![")) ImageRefs.normalize(field).let { if (it !== field) onChange(it) }
     }
+    // Vida: mentre escrius, el vent de la capçalera mira el camp; deixa de mirar-lo
+    // una estona després de l'última tecla, en enviar o en sortir del camp.
+    val bar = remember { object { var centre = Offset.Unspecified } }
+    LaunchedEffect(field.text, focused) {
+        val at = bar.centre
+        if (!focused || field.text.isBlank() || !at.isSpecified) {
+            if (windAttention.value == at) windAttention.value = null
+            return@LaunchedEffect
+        }
+        windAttention.value = at
+        delay(WindAttentionMs)
+        if (windAttention.value == at) windAttention.value = null
+    }
+    DisposableEffect(Unit) { onDispose { windAttention.value = null } }
     // Sense fons propi: el del xat (el vel del vent o el paper) segueix fins a
     // baix. Amb Pagina quedava una franja negra o blanca al voltant del camp.
     Column(Modifier.fillMaxWidth()) {
@@ -622,6 +647,7 @@ internal fun VentsComposer(
                 // En escriure, la vora en l'accent: el mateix senyal que a la portada.
                 .border(1.dp, if (focused) Sea else LineHi, RoundedCornerShape(28.dp))
                 .padding(start = if (hasTools && open) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),
             verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
