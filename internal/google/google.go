@@ -1,11 +1,17 @@
 // Package google connecta un compte de Google d'una persona (OAuth 2.0 amb
-// PKCE, accés offline) i en llegeix el calendari, el correu i el Drive, i hi
-// prepara esdeveniments i esborranys. No guarda res: qui el fa servir li
-// passa com carregar i desar el token (el Vault xifrat de connexions).
+// PKCE, accés offline) i en llegeix el calendari, el correu, el Drive i els
+// contactes, i hi prepara esdeveniments i esborranys. No guarda res: qui el
+// fa servir li passa com carregar i desar el token (el Vault xifrat de
+// connexions).
 //
-// El client OAuth el registra qui instal·la Gregal (Google Cloud Console,
-// tipus «Web application», en mode de prova per a ús personal): Google no té
-// registre dinàmic de clients. Vegeu docs/google.md.
+// El consentiment és gradual: en connectar només es demana lectura
+// (ReadScopes); els permisos d'escriptura (ActionScopes) es demanen a part,
+// quan la persona permet accions, i el compte ha de ser el mateix.
+//
+// El client OAuth el registra qui instal·la Gregal (Google Cloud Console, en
+// mode de prova per a ús personal): «Desktop app» per a l'escriptori i el
+// terminal (qualsevol port del loopback), «Web application» per a un servidor
+// amb domini. Google no té registre dinàmic de clients. Vegeu docs/google.md.
 package google
 
 import (
@@ -21,6 +27,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -36,17 +43,32 @@ var (
 	gmailBase   = "https://gmail.googleapis.com"
 )
 
-// Scopes per defecte: identitat, calendari (llegir i crear), correu (llegir
-// i fer esborranys, mai enviar) i Drive en lectura. Gmail i Drive són àmbits
-// «restringits»: una app en mode de prova (ús personal, <100 usuaris) els pot
-// demanar sense l'avaluació CASA.
-var DefaultScopes = []string{
+// Els àmbits que fa servir Gregal.
+const (
+	scopeCalendarRead = "https://www.googleapis.com/auth/calendar.readonly"
+	scopeCalendarAll  = "https://www.googleapis.com/auth/calendar"
+	scopeEvents       = "https://www.googleapis.com/auth/calendar.events"
+	scopeEventsRead   = "https://www.googleapis.com/auth/calendar.events.readonly"
+	scopeGmailRead    = "https://www.googleapis.com/auth/gmail.readonly"
+	scopeGmailModify  = "https://www.googleapis.com/auth/gmail.modify"
+	scopeGmailCompose = "https://www.googleapis.com/auth/gmail.compose"
+	scopeMailAll      = "https://mail.google.com/"
+	scopeDriveRead    = "https://www.googleapis.com/auth/drive.readonly"
+	scopeDriveAll     = "https://www.googleapis.com/auth/drive"
+)
+
+// ReadScopes és el que es demana en connectar un compte: identitat i lectura
+// del calendari, el correu i el Drive. Gmail i Drive són
+// àmbits «restringits»: una app en mode de prova (ús personal, <100 usuaris)
+// els pot demanar sense l'avaluació CASA.
+var ReadScopes = []string{
 	"openid", "email", "profile",
-	"https://www.googleapis.com/auth/calendar.events",
-	"https://www.googleapis.com/auth/gmail.readonly",
-	"https://www.googleapis.com/auth/gmail.compose",
-	"https://www.googleapis.com/auth/drive.readonly",
+	scopeCalendarRead, scopeGmailRead, scopeDriveRead,
 }
+
+// ActionScopes és el que es demana a més quan la persona permet accions:
+// crear esdeveniments i fer esborranys. Mai gmail.send: Gregal no envia.
+var ActionScopes = []string{scopeEvents, scopeGmailCompose}
 
 // Doer fa peticions HTTP (un *http.Client, o el del servidor amb els seus límits).
 type Doer interface {
@@ -59,11 +81,15 @@ var ErrNotConfigured = errors.New("google: no OAuth client configured (google.cl
 // ErrRevoked: Google ja no accepta el token (revocat, caducat o sense refresh).
 var ErrRevoked = errors.New("google: the account needs to be connected again")
 
-// Config és el client OAuth. ClientSecret pot ser ${VAR}: s'expandeix en fer-lo servir.
+// Config és el client OAuth. ClientSecret pot ser ${VAR}: s'expandeix en
+// fer-lo servir. Scopes substitueix ReadScopes (el que es demana en
+// connectar); LoopbackPort fixa el port del loopback del terminal (0 = un de
+// lliure, que és el que vol un client «Desktop app»).
 type Config struct {
 	ClientID     string   `yaml:"client_id,omitempty"`
 	ClientSecret string   `yaml:"client_secret,omitempty"`
 	Scopes       []string `yaml:"scopes,omitempty"`
+	LoopbackPort int      `yaml:"loopback_port,omitempty"`
 }
 
 func (c Config) id() string     { return strings.TrimSpace(os.ExpandEnv(c.ClientID)) }
@@ -72,18 +98,38 @@ func (c Config) secret() string { return strings.TrimSpace(os.ExpandEnv(c.Client
 // Configured diu si hi ha un client OAuth complet.
 func (c Config) Configured() bool { return c.id() != "" && c.secret() != "" }
 
-func (c Config) scopes() []string {
+// scopes és el que es demana: la lectura (o els del config) i, per permetre
+// accions, també ActionScopes.
+func (c Config) scopes(actions bool) []string {
+	base := ReadScopes
 	if len(c.Scopes) > 0 {
-		return c.Scopes
+		base = c.Scopes
 	}
-	return DefaultScopes
+	out := append([]string(nil), base...)
+	if actions {
+		for _, s := range ActionScopes {
+			if !slices.Contains(out, s) {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }
 
 // Pending és el que cal recordar entre el consentiment i el callback.
+// Actions: és l'ampliació per permetre accions d'un compte ja connectat.
 type Pending struct {
 	State    string `json:"state"`
 	Verifier string `json:"verifier"`
 	Redirect string `json:"redirect"`
+	Actions  bool   `json:"actions,omitempty"`
+}
+
+// BeginOpts: Actions demana també ActionScopes; LoginHint preselecciona el
+// compte (el correu de la connexió que s'amplia).
+type BeginOpts struct {
+	Actions   bool
+	LoginHint string
 }
 
 // Token és el que es desa xifrat per compte.
@@ -95,14 +141,35 @@ type Token struct {
 	Email        string    `json:"email,omitempty"`
 }
 
-// Has diu si el token porta l'àmbit (o un de més ample).
+// Has diu si el token porta l'àmbit.
 func (t Token) Has(scope string) bool {
-	for _, s := range strings.Fields(t.Scope) {
-		if s == scope {
+	return slices.Contains(strings.Fields(t.Scope), scope)
+}
+
+// HasAny diu si el token porta algun dels àmbits. Un token sense la llista
+// d'àmbits (Google no l'ha dita) no es pot jutjar: compta com que sí.
+func (t Token) HasAny(scopes []string) bool {
+	if strings.TrimSpace(t.Scope) == "" {
+		return true
+	}
+	for _, s := range scopes {
+		if t.Has(s) {
 			return true
 		}
 	}
 	return false
+}
+
+// Capabilities és el que el token permet fer, en el vocabulari de les
+// connexions: «read» sempre, «send» si porta l'àmbit d'alguna acció.
+func (t Token) Capabilities() []string {
+	caps := []string{"read"}
+	for _, tool := range Tools {
+		if !tool.Read && t.HasAny(tool.Scopes) {
+			return append(caps, "send")
+		}
+	}
+	return caps
 }
 
 func random() (string, error) {
@@ -114,7 +181,7 @@ func random() (string, error) {
 }
 
 // Begin prepara el consentiment: l'adreça on enviar la persona i el pendent.
-func Begin(cfg Config, redirect string) (string, Pending, error) {
+func Begin(cfg Config, redirect string, opt BeginOpts) (string, Pending, error) {
 	if !cfg.Configured() {
 		return "", Pending{}, ErrNotConfigured
 	}
@@ -131,7 +198,7 @@ func Begin(cfg Config, redirect string) (string, Pending, error) {
 		"client_id":              {cfg.id()},
 		"redirect_uri":           {redirect},
 		"response_type":          {"code"},
-		"scope":                  {strings.Join(cfg.scopes(), " ")},
+		"scope":                  {strings.Join(cfg.scopes(opt.Actions), " ")},
 		"state":                  {state},
 		"code_challenge":         {base64.RawURLEncoding.EncodeToString(sum[:])},
 		"code_challenge_method":  {"S256"},
@@ -139,7 +206,10 @@ func Begin(cfg Config, redirect string) (string, Pending, error) {
 		"prompt":                 {"consent"},
 		"include_granted_scopes": {"true"},
 	}
-	return authURL + "?" + q.Encode(), Pending{State: state, Verifier: verifier, Redirect: redirect}, nil
+	if h := strings.TrimSpace(opt.LoginHint); h != "" {
+		q.Set("login_hint", h)
+	}
+	return authURL + "?" + q.Encode(), Pending{State: state, Verifier: verifier, Redirect: redirect, Actions: opt.Actions}, nil
 }
 
 type tokenResponse struct {
@@ -178,7 +248,17 @@ func postToken(ctx context.Context, hc Doer, form url.Values) (tokenResponse, er
 	return tr, nil
 }
 
-// Exchange canvia el codi del callback per tokens i hi afegeix el correu del compte.
+// ErrNoOffline: Google ha donat accés però cap token de refresc. En ampliar
+// els permisos d'un compte ja connectat passa i es queda el d'abans (Upgrade);
+// en un compte nou vol dir que cal treure Gregal de l'accés de tercers.
+var ErrNoOffline = errors.New("google did not give offline access; remove Gregal from your Google account's third-party access and connect again")
+
+// ErrNoActions: la persona ha tornat de l'ampliació sense concedir els
+// àmbits d'escriptura (els ha desmarcat a la pàgina de Google).
+var ErrNoActions = errors.New("google did not grant the permissions to create events and drafts; tick them on the consent page")
+
+// Exchange canvia el codi del callback per tokens i hi afegeix el correu del
+// compte. Sense token de refresc torna el token i ErrNoOffline: vegeu Upgrade.
 func Exchange(ctx context.Context, hc Doer, cfg Config, p Pending, code string) (Token, error) {
 	if !cfg.Configured() {
 		return Token{}, ErrNotConfigured
@@ -192,16 +272,38 @@ func Exchange(ctx context.Context, hc Doer, cfg Config, p Pending, code string) 
 	}
 	t := Token{AccessToken: tr.AccessToken, RefreshToken: tr.RefreshToken, Scope: tr.Scope,
 		Expiry: time.Now().Add(time.Duration(tr.ExpiresIn) * time.Second)}
-	if t.RefreshToken == "" {
-		return t, errors.New("google did not give offline access; remove Gregal from your Google account's third-party access and connect again")
-	}
 	var who struct {
 		Email string `json:"email"`
 	}
 	if err := getJSON(ctx, hc, t.AccessToken, userinfoURL, &who); err == nil {
 		t.Email = who.Email
 	}
+	if t.RefreshToken == "" {
+		return t, ErrNoOffline
+	}
 	return t, nil
+}
+
+// Upgrade combina el resultat d'Exchange amb el token que la connexió ja
+// tenia (zero si és nova): ha de ser el mateix compte de Google, i si Google
+// no ha tornat un refresc nou (una ampliació de permisos), es queda l'anterior.
+func Upgrade(prev, next Token, err error) (Token, error) {
+	if err != nil && !errors.Is(err, ErrNoOffline) {
+		return next, err
+	}
+	if prev.Email != "" && next.Email != "" && !strings.EqualFold(prev.Email, next.Email) {
+		return next, fmt.Errorf("you chose another Google account (%s); this connection is %s: choose that one, or connect the other as a new account", next.Email, prev.Email)
+	}
+	if next.RefreshToken == "" {
+		next.RefreshToken = prev.RefreshToken
+	}
+	if next.RefreshToken == "" {
+		return next, ErrNoOffline
+	}
+	if next.Email == "" {
+		next.Email = prev.Email
+	}
+	return next, nil
 }
 
 // Refresh renova el token d'accés amb el de refresc.
@@ -262,6 +364,15 @@ type apiError struct {
 }
 
 func (e *apiError) Error() string { return fmt.Sprintf("google api %d: %s", e.Status, e.Msg) }
+
+// AccountError diu si l'error ve del compte o de Google (token rebutjat,
+// resposta d'error de l'API, xarxa) i no d'uns arguments o d'un permís de
+// Gregal: només aquests diuen alguna cosa de l'estat de la connexió.
+func AccountError(err error) bool {
+	var ae *apiError
+	var ue *url.Error
+	return errors.Is(err, ErrRevoked) || errors.As(err, &ae) || errors.As(err, &ue)
+}
 
 func doJSON(ctx context.Context, hc Doer, access, method, u string, body any, out any) error {
 	var rd io.Reader
@@ -361,7 +472,7 @@ func (c *Client) call(ctx context.Context, method, u string, body, out any) erro
 		err = doJSON(ctx, c.HTTP, t.AccessToken, method, u, body, out)
 	}
 	if errors.As(err, &ae) && ae.Status == http.StatusForbidden && strings.Contains(strings.ToLower(ae.Msg), "insufficient") {
-		return fmt.Errorf("google: this account did not grant the permission for that (%s); connect it again and tick it", ae.Msg)
+		return fmt.Errorf("google: this account did not grant the permission for that (%s); the user disconnects it and connects it again in Connections", ae.Msg)
 	}
 	return err
 }
@@ -378,9 +489,10 @@ func (c *Client) Whoami(ctx context.Context) (string, error) {
 }
 
 // UseEndpoints apunta el paquet a un servidor fals (tests d'altres paquets):
-// base serveix /auth, /token, /userinfo, i les API (calendar, gmail, drive).
+// base serveix /auth, /token, /revoke, /userinfo i les API (calendar, gmail,
+// drive).
 func UseEndpoints(base string) (restore func()) {
-	a, t, u, api, g := authURL, tokenURL, userinfoURL, apiBase, gmailBase
-	authURL, tokenURL, userinfoURL, apiBase, gmailBase = base+"/auth", base+"/token", base+"/userinfo", base, base
-	return func() { authURL, tokenURL, userinfoURL, apiBase, gmailBase = a, t, u, api, g }
+	a, t, r, u, api, g := authURL, tokenURL, revokeURL, userinfoURL, apiBase, gmailBase
+	authURL, tokenURL, revokeURL, userinfoURL, apiBase, gmailBase = base+"/auth", base+"/token", base+"/revoke", base+"/userinfo", base, base
+	return func() { authURL, tokenURL, revokeURL, userinfoURL, apiBase, gmailBase = a, t, r, u, api, g }
 }

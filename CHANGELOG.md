@@ -19,6 +19,7 @@
   - Si en un navegador s'havia triat un tema per a un document, es passa al document la primera vegada que s'obre.
 - **Gregal Docs: les diapositives es componen a mà.** El títol, el text, les columnes, la xifra, la imatge i el gràfic es poden arrossegar i redimensionar des de les vores. La caixa es desa a la diapositiva (`boxes`) i el PowerPoint exportat la col·loca al mateix lloc.
 - **Gregal Docs: imatges enganxades o arrossegades.** Una imatge enganxada o deixada anar en un document de text o en una diapositiva es puja i hi queda posada. En una presentació també es pot pujar des del disc o començar una diapositiva d'imatge.
+- **Google: primer només lectura.** En connectar un compte de Google, Google només demana llegir el calendari, el correu i el Drive. «Deixa actuar» (web, escriptori i Android) és un segon consentiment del mateix compte per crear esdeveniments i esborranys; cada acció continua demanant la teva aprovació i Gregal mai envia correus. Si a l'ampliació tries un altre compte, o la rebutges, el compte continua llegint com abans.
 
 ## v1.133.0 - 2026-12-08 - Vents més àgils amb models oberts: menys passos, més caché i apps que funcionen al seu enllaç
 

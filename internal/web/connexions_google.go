@@ -18,6 +18,11 @@ import (
 // token al Vault de connexions com els de MCP, i les accions a través de
 // l'eina connector (google.Tools) amb el mateix model de permisos: read
 // sempre que la lectura no estigui pausada; act només amb «send» permès.
+//
+// Consentiment gradual: connectar demana només lectura (capabilities
+// [read]); «Deixa actuar» és un segon consentiment del mateix compte
+// (grant:"actions") que hi afegeix els àmbits d'escriptura i, si Google els
+// concedeix, «send» a capabilities i a allowed.
 
 func (s *Server) googleConfig() google.Config {
 	if s.cfg == nil {
@@ -50,21 +55,26 @@ func (s *Server) googleClient(conn connexions.Connexio) *google.Client {
 }
 
 // connectGoogleAccount comença el consentiment d'un compte de Google (nou, o
-// el d'una connexió que cal tornar a iniciar).
-func (s *Server) connectGoogleAccount(r *http.Request, id, label, returnTo string) (connexions.Connexio, string, error) {
+// el d'una connexió que cal tornar a iniciar). Amb actions és l'ampliació
+// per permetre accions d'una connexió que ja té compte: no en canvia l'estat
+// (continua llegint mentre la persona decideix).
+func (s *Server) connectGoogleAccount(r *http.Request, id, label, returnTo string, actions bool) (connexions.Connexio, string, error) {
 	cfg := s.googleConfig()
 	if !cfg.Configured() {
 		return connexions.Connexio{}, "", google.ErrNotConfigured
 	}
 	st := s.connexioStore()
 	conn := connexions.Connexio{Method: connexions.MethodAPI, Service: connexions.ServiceGoogle, Provider: "google",
-		Capabilities: []string{connexions.CapRead, connexions.CapSend}, Allowed: []string{connexions.CapRead}}
+		Capabilities: []string{connexions.CapRead}, Allowed: []string{connexions.CapRead}}
+	var prev google.Token
 	if id != "" {
-		cur, ok := st.Get(id)
-		if !ok || cur.Service != connexions.ServiceGoogle {
-			return conn, "", os.ErrNotExist
+		cur, tok, err := s.googleConnexio(id, actions)
+		if err != nil {
+			return cur, "", err
 		}
-		conn = cur
+		conn, prev = cur, tok
+	} else if actions {
+		return conn, "", errNoGoogleAccount
 	}
 	if l := strings.TrimSpace(label); l != "" {
 		conn.AccountLabel = l
@@ -72,11 +82,13 @@ func (s *Server) connectGoogleAccount(r *http.Request, id, label, returnTo strin
 	if conn.AccountLabel == "" {
 		conn.AccountLabel = "Google"
 	}
-	authURL, pending, err := google.Begin(cfg, oauthRedirect(r))
+	authURL, pending, err := google.Begin(cfg, oauthRedirect(r), google.BeginOpts{Actions: actions, LoginHint: prev.Email})
 	if err != nil {
 		return conn, "", err
 	}
-	conn.Status, conn.Error = connexions.Connecting, ""
+	if !actions {
+		conn.Status, conn.Error = connexions.Connecting, ""
+	}
 	saved, err := st.Put(conn)
 	if err != nil {
 		return conn, "", err
@@ -87,14 +99,39 @@ func (s *Server) connectGoogleAccount(r *http.Request, id, label, returnTo strin
 	if err := s.vault().PutPending(pending.State, pendingConnexio{Owner: s.remindOwner(), ConnID: saved.ID, Provider: "google", ReturnTo: returnTo, Google: &pending}); err != nil {
 		return saved, "", err
 	}
-	log.Printf("connexions: %s comença l'autorització (google)", saved.ID)
+	what := "l'autorització"
+	if actions {
+		what = "l'ampliació per actuar"
+	}
+	log.Printf("connexions: %s comença %s (google)", saved.ID, what)
 	return saved, authURL, nil
 }
 
-// finishGoogleAuth canvia el codi per tokens, els desa xifrats i comprova el compte.
+var errNoGoogleAccount = errors.New("connect the Google account first; actions are allowed on a connected account")
+
+// googleConnexio és la connexió de Google id i el seu token (per ampliar-la,
+// ha de tenir compte).
+func (s *Server) googleConnexio(id string, actions bool) (connexions.Connexio, google.Token, error) {
+	var tok google.Token
+	cur, ok := s.connexioStore().Get(id)
+	if !ok || cur.Service != connexions.ServiceGoogle {
+		return cur, tok, os.ErrNotExist
+	}
+	_ = s.vault().GetJSON(s.remindOwner(), cur.AuthRef, &tok)
+	if actions && tok.RefreshToken == "" {
+		return cur, tok, errNoGoogleAccount
+	}
+	return cur, tok, nil
+}
+
+// finishGoogleAuth canvia el codi per tokens, els desa xifrats i comprova el
+// compte. Si la connexió ja tenia compte, ha de ser el mateix (google.Upgrade).
 func (s *Server) finishGoogleAuth(ctx context.Context, p pendingConnexio, conn connexions.Connexio, code string,
 	fail func(error) (connexions.Connexio, error)) (connexions.Connexio, error) {
-	tok, err := google.Exchange(ctx, s.mcpManager().HTTP(), s.googleConfig(), *p.Google, code)
+	var prev google.Token
+	_ = s.vault().GetJSON(p.Owner, conn.AuthRef, &prev)
+	next, err := google.Exchange(ctx, s.mcpManager().HTTP(), s.googleConfig(), *p.Google, code)
+	tok, err := google.Upgrade(prev, next, err)
 	if err != nil {
 		return fail(err)
 	}
@@ -102,13 +139,22 @@ func (s *Server) finishGoogleAuth(ctx context.Context, p pendingConnexio, conn c
 		return fail(errors.New("cannot store the account securely"))
 	}
 	st := s.connexioStore()
-	if tok.Email != "" {
-		conn, _ = st.Modify(conn.ID, func(c *connexions.Connexio) error {
-			if c.AccountLabel == "" || c.AccountLabel == "Google" {
-				c.AccountLabel = tok.Email
+	caps := tok.Capabilities()
+	conn, _ = st.Modify(conn.ID, func(c *connexions.Connexio) error {
+		if tok.Email != "" && (c.AccountLabel == "" || c.AccountLabel == "Google") {
+			c.AccountLabel = tok.Email
+		}
+		c.Capabilities = caps
+		if p.Google.Actions {
+			c.Error = ""
+			if containsString(caps, connexions.CapSend) && !containsString(c.Allowed, connexions.CapSend) {
+				c.Allowed = append(c.Allowed, connexions.CapSend)
 			}
-			return nil
-		})
+		}
+		return nil
+	})
+	if p.Google.Actions && !containsString(caps, connexions.CapSend) {
+		return fail(google.ErrNoActions)
 	}
 	out, err := s.checkConnexio(ctx, conn.ID)
 	if err != nil {
@@ -149,7 +195,9 @@ func (s *Server) runGoogleTool(ctx context.Context, conn connexions.Connexio, ac
 		return "", fmt.Errorf("the user has not allowed actions on %s; they can allow it in Connections. Tell them what you would do instead", conn.ID)
 	}
 	out, err := s.googleClient(conn).Run(ctx, tool.Name, args)
-	s.noteConnexioUse(conn, err)
+	if err == nil || google.AccountError(err) {
+		s.noteConnexioUse(conn, err)
+	}
 	if err != nil {
 		if st, _ := s.connexioStatusFor(err); st == connexions.NeedsSession {
 			return "", fmt.Errorf("%s needs the user to sign in again: use connector request with this connection", conn.ID)
