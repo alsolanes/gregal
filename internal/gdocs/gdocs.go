@@ -209,19 +209,13 @@ func (s *Store) Get(id string) (Doc, error) {
 // que va al markdown, images/<nom>. Només PNG, JPEG o GIF: les que el Word i
 // el PowerPoint saben posar.
 func (s *Store) AddImage(id string, data []byte) (string, error) {
-	_, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
+	if _, _, err := image.DecodeConfig(bytes.NewReader(data)); err != nil {
 		return "", invalid{errors.New("image: only PNG, JPEG or GIF images")}
 	}
 	if _, err := s.Get(id); err != nil {
 		return "", err
 	}
-	dir := filepath.Join(s.Dir, id, "images")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
-	}
-	name := newID(16) + "." + format
-	return "images/" + name, os.WriteFile(filepath.Join(dir, name), data, 0o600)
+	return s.saveImage(id, data)
 }
 
 // ImagePath és on és al disc la imatge src (images/<nom>) del document id.
@@ -286,13 +280,19 @@ func (s *Store) CreateSheet(title, name, author string) (Doc, error) {
 }
 
 func (s *Store) create(title, kind string, mk func(at time.Time) []Block) (Doc, error) {
+	return s.createWithID(newID(12), title, kind, "", mk)
+}
+
+// createWithID fa el document id: un document que s'importa o es duplica
+// té les imatges a la carpeta abans de néixer.
+func (s *Store) createWithID(id, title, kind, theme string, mk func(at time.Time) []Block) (Doc, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
 		return Doc{}, errors.New("a document needs a title")
 	}
 	defer s.lock()()
 	now := time.Now().UTC()
-	d := Doc{ID: newID(12), Title: title, Kind: kind, Blocks: mk(now), Version: 1, Created: now, Updated: now}
+	d := Doc{ID: id, Title: title, Kind: kind, Theme: theme, Blocks: mk(now), Version: 1, Created: now, Updated: now}
 	if err := calc(&d); err != nil {
 		return Doc{}, err
 	}
@@ -311,7 +311,13 @@ func sameKind(d *Doc, kind string) error {
 // coneix: una presentació viva no té plantilla amb layouts propis.
 func checkSlide(sl ooxml.SlideSpec) error {
 	if !ooxml.SlideLayout(sl.Layout) {
-		return invalid{fmt.Errorf("slide layout %q: use title, section, content, two_columns, comparison, big_number, image, title_only, blank or closing", sl.Layout)}
+		return invalid{fmt.Errorf("slide layout %q: use %s", sl.Layout, strings.Join(ooxml.DeckLayouts, ", "))}
+	}
+	if err := ooxml.CheckShapes(sl.Shapes); err != nil {
+		return invalid{err}
+	}
+	if err := ooxml.CheckBackground(sl.Background); err != nil {
+		return invalid{err}
 	}
 	if sl.Chart != nil {
 		if err := ooxml.CheckChart(*sl.Chart); err != nil {
@@ -398,10 +404,12 @@ func (s *Store) SetTheme(id, theme, author string) (Doc, error) {
 // Change és el canvi d'un bloc tal com el reben els que miren el document.
 // Un bloc esborrat només porta l'id; l'autor surt de la seva làpida.
 type Change struct {
-	Op    string `json:"op"` // insert, replace, delete o theme
+	Op    string `json:"op"` // insert, replace, delete, theme, title o remove
 	Block Block  `json:"block"`
 	// Theme és el tema nou d'un canvi «theme» ("" = el per defecte).
-	Theme   string `json:"theme,omitempty"`
+	Theme string `json:"theme,omitempty"`
+	// Title és el títol nou d'un canvi «title».
+	Title   string `json:"title,omitempty"`
 	After   string `json:"after,omitempty"`
 	Version int    `json:"version"`
 	Author  string `json:"author"`

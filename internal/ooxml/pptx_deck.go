@@ -16,9 +16,8 @@ type DeckSpec struct {
 	Slides []SlideSpec `json:"slides"`
 }
 
-// SlideSpec és una diapositiva. Layout: title, section, content,
-// two_columns, comparison, big_number, image, title_only, blank,
-// closing (o el nom/índex d'un layout de la plantilla).
+// SlideSpec és una diapositiva. Layout: un de DeckLayouts (o el
+// nom/índex d'un layout de la plantilla).
 type SlideSpec struct {
 	Layout     string     `json:"layout,omitempty"`
 	Title      string     `json:"title,omitempty"`
@@ -39,6 +38,12 @@ type SlideSpec struct {
 	// redimensionats a l'editor), per rol: SlideBoxRoles. Un element sense
 	// caixa va on el posa el layout.
 	Boxes map[string]SlideBox `json:"boxes,omitempty"`
+	// Background és el fons propi de la diapositiva (color o imatge); sense,
+	// el del layout.
+	Background *SlideBackground `json:"background,omitempty"`
+	// Shapes són formes bàsiques (rectangles, el·lipses, fletxes, línies)
+	// posades a mà, cadascuna amb la seva caixa.
+	Shapes []SlideShape `json:"shapes,omitempty"`
 }
 
 // SlideBox és la posició i la mida d'un element d'una diapositiva en
@@ -202,11 +207,24 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 			kind = "content"
 		}
 	}
-	l, err := p.PickLayout(kind)
+	base := kind
+	if b, ok := drawnBase[kind]; ok {
+		base = b
+	}
+	l, err := p.PickLayout(base)
 	if err != nil {
 		return nil, err
 	}
 	slide := p.AddSlide(l, -1)
+	if s.Background != nil {
+		if w := p.setBackground(slide, *s.Background); w != "" {
+			warns = append(warns, w)
+		}
+	} else if kind == "quote" {
+		p.setBackground(slide, SlideBackground{Color: "light"})
+	} else if kind == "hero" {
+		p.setBackground(slide, SlideBackground{Color: "dark"})
+	}
 	phs := map[string][]PhInfo{}
 	for _, ph := range l.Phs {
 		key := ph.Type
@@ -236,6 +254,54 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 			return m
 		}
 		return b
+	}
+	// Els layouts dibuixats: el fons del layout (la imatge del hero), les
+	// formes del darrere i el contingut a les caixes de LayoutBoxes.
+	if _, drawn := drawnBase[kind]; drawn {
+		def := LayoutBoxes[kind]
+		box := func(role string) Box {
+			if m, ok := manual[role]; ok {
+				return m
+			}
+			return p.emuBox(def[role])
+		}
+		if kind == "hero" {
+			// La imatge i el vel van primer, perquè les formes del darrere s'hi vegin a sobre.
+			warns = append(warns, p.heroBackdrop(slide, s, box("image"))...)
+		}
+		if err := p.addShapes(slide, s, false); err != nil {
+			return nil, err
+		}
+		if t := phs["title"]; s.Title != "" && len(t) > 0 && kind != "quote" && kind != "hero" {
+			sp, err := setPh(t[0], s.Title, TextOpts{NoBullet: true})
+			if err != nil {
+				return nil, err
+			}
+			if b, ok := manual["title"]; ok {
+				setGeom(sp, b)
+			}
+			s.Title = ""
+		} else if s.Title != "" && (kind == "steps" || kind == "cards") {
+			p.AddTextBox(slide, box("title"), s.Title, TextOpts{Size: 3600, Bold: true, Color: p.Theme.Dark, Anchor: "b"})
+			s.Title = ""
+		}
+		w, err := p.buildDrawn(slide, kind, s, box)
+		if err != nil {
+			return nil, err
+		}
+		warns = append(warns, w...)
+		if err := p.addShapes(slide, s, true); err != nil {
+			return nil, err
+		}
+		if s.Notes != "" {
+			if err := p.SetNotes(slide, s.Notes); err != nil {
+				warns = append(warns, err.Error())
+			}
+		}
+		return warns, nil
+	}
+	if err := p.addShapes(slide, s, false); err != nil {
+		return nil, err
 	}
 	if s.Title != "" {
 		if t := phs["title"]; len(t) > 0 {
@@ -423,6 +489,9 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 		if b, ok := manual[role]; ok && sp != nil {
 			setGeom(sp, b)
 		}
+	}
+	if err := p.addShapes(slide, s, true); err != nil {
+		return nil, err
 	}
 	if s.Notes != "" {
 		if err := p.SetNotes(slide, s.Notes); err != nil {

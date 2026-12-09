@@ -148,7 +148,7 @@ test('«New slide» adds one after the current slide with the chosen layout and 
   const v = view(box, DECK, window.gregalMD.render, ed);
   const bar = box.children[1];
   const select = bar.all('select')[0];
-  assert.equal(select.children.length, 10);
+  assert.equal(select.children.length, 14);
   assert.ok(select.children.some(o => o.value === 'big_number' && o.textContent === 'Big number'));
   v.open('a');
   select.value = 'big_number';
@@ -188,7 +188,7 @@ test('the form changes the slide\'s layout: the fields follow it and Save sends 
   v.open('b');
   const layout = b.all('select')[0];
   assert.equal(layout.value, 'content');
-  assert.equal(layout.children.length, 10);
+  assert.equal(layout.children.length, 14);
   v.editing.fields.title.value = 'Usuaris';
   layout.value = 'big_number';
   layout.onchange();
@@ -296,4 +296,94 @@ test('the form takes a pasted image, switching to the image layout if needed, an
   assert.equal(button(a, 'Reset positions'), undefined);
   await button(a, 'Save').onclick();
   assert.deepEqual(ed.calls.at(-1), ['put', 'a', { layout: 'image', title: 'Portada', image: 'images/shot.png' }, 1]);
+});
+
+const { chartSVG, fmtNumber, niceScale, slideItems, cardGrid, color, LAYOUT_BOXES } = require('./deck-view.js');
+
+test('a chart is drawn as the pptx draws it: bars per series and category, labels, axis, legend and title', () => {
+  const c = { type: 'column', title: 'Cost', categories: ['A', 'B', 'C'], series: [{ name: 'Any 1', values: [120, 85, 200] }, { name: 'Any 2', values: [90, 60, 150] }] };
+  const svg = chartSVG(c, 925, 388.6);
+  assert.match(svg, /^<svg class="slide-chart-svg" viewBox="0 0 925 388.6"/);
+  const rects = svg.match(/<rect [^>]*style="fill:var\(--deck-(primary|accent),[^>]*>/g) || [];
+  assert.equal(rects.filter(r => !r.includes('width="7.29"')).length, 6, 'one bar per value, the theme colours in the pptx order');
+  assert.equal(rects.length - 6, 2, 'and one legend key per series');
+  for (const t of ['Cost', 'Any 1', 'Any 2', '>200<', '>A<', '>C<']) assert.ok(svg.includes(t), t);
+  const pie = chartSVG({ type: 'doughnut', categories: ['Infra', 'Equip'], series: [{ name: 'P', values: [75, 25] }] }, 925, 388.6);
+  assert.equal((pie.match(/<path /g) || []).length, 2);
+  assert.match(pie, />75%</);
+  assert.match(pie, />Equip</, 'a pie has the categories as its legend');
+  const line = chartSVG({ type: 'line', categories: ['T1', 'T2'], series: [{ name: 'V', values: [1, -2] }] }, 500, 300);
+  assert.match(line, /<polyline /);
+  assert.doesNotMatch(line, />V</, 'one series has no legend');
+  const bar = chartSVG({ type: 'bar', categories: ['x'], series: [{ name: 'V', values: [3] }], num_format: '0.0' }, 500, 300);
+  assert.match(bar, />3[.,]0</);
+  assert.equal(fmtNumber('0%')(0.25), '25%');
+  assert.equal(fmtNumber('#,##0 "€"')(5), '5 €');
+  assert.deepEqual(niceScale(3, 200), { min: 0, max: 250, ticks: [0, 50, 100, 150, 200, 250] }, 'room above the data, as Office leaves');
+  assert.deepEqual(niceScale(0, 31).ticks.at(-1), 35);
+  assert.deepEqual(niceScale(0, 0.42, 8).ticks.at(-1), 0.45);
+  const html = slideHTML(DECK.blocks[1].slide, render);
+  assert.match(html, /data-box="visual" class="slide-chart"><svg/, 'the slide shows the chart, not only its title');
+  assert.match(slideHTML({ ...DECK.blocks[1].slide, boxes: { visual: { x: 0, y: 0, w: 0.5, h: 0.5 } } }, render), /viewBox="0 0 500 281.25"/, 'a placed chart is drawn for its box');
+});
+
+test('shapes and backgrounds are drawn behind or in front of the layout, each shape movable as shape:<i>', () => {
+  const s = {
+    layout: 'content', title: 'T', background: { color: 'dark', image: 'images/fons.png' },
+    shapes: [
+      { type: 'rect', x: 0.1, y: 0.2, w: 0.3, h: 0.1, fill: '#112233', text: 'Hola' },
+      { type: 'line', x: 0.1, y: 0.9, w: 0.8, h: 0, line: 'muted', front: true },
+      { type: 'arrow', x: 0.5, y: 0.5, w: 0.2, h: 0.1, rotate: 45 },
+    ],
+  };
+  const html = slideHTML(s, render);
+  assert.match(html, /^<div class="slide slide-content slide-bg-image" style="background-color:var\(--deck-dark,#1F2A44\)" data-doc-bg="images\/fons.png">/);
+  assert.match(html, /data-box="shape:0" class="slide-box slide-shape slide-shape-rect" style="left:10%;top:20%;width:30%;height:10%">.*fill:#112233.*Hola/);
+  assert.match(html, /data-box="shape:2" [^>]*transform:rotate\(45deg\)"><svg[^>]*><polygon /);
+  assert.ok(html.indexOf('shape:0') < html.indexOf('data-box="title"') && html.indexOf('data-box="title"') < html.indexOf('shape:1'), 'behind shapes first, front ones last');
+  assert.match(html, /shape:1[^>]*><svg class="slide-shape-svg" aria-hidden="true"><line x1="0" y1="0" x2="100%" y2="0" style="stroke:var\(--deck-muted/);
+  assert.equal(color('accent2'), 'var(--deck-accent2,#F18F01)');
+  assert.equal(color('none'), '');
+  assert.equal(color('red;x'), '', 'only theme names and hex');
+});
+
+test('the drawn layouts put each element in the box ooxml.LayoutBoxes gives it', () => {
+  const hero = slideHTML({ layout: 'hero', title: 'Gran', subtitle: 'Sub', image: 'images/a.png' }, render);
+  assert.match(hero, /data-box="image" class="slide-cover slide-box" style="left:0%;top:0%;width:100%;height:100%"><img/);
+  assert.match(hero, /<div class="slide-scrim"><\/div><h2 data-box="title" class="slide-anchor-b slide-box" style="left:7.5%;top:40%;width:75%;height:32%">Gran/);
+  const quote = slideHTML({ layout: 'quote', body: 'Cita', caption: 'Algú' }, render);
+  assert.match(quote, /data-box="body" class="slide-quote-text slide-box" style="left:10%;top:16%;width:80%;height:52%"><span class="slide-quote-mark"/);
+  assert.match(quote, /— Algú/);
+  const steps = slideHTML({ layout: 'steps', title: 'P', bullets: ['Pilot: un equip', 'Fi'] }, render);
+  assert.match(steps, /data-box="body" class="slide-stepbar slide-box" style="left:3.75%;top:30%;width:92.5%;height:55%;--d:7cqw">/);
+  assert.match(steps, /slide-step-dot">1<\/span><b>Pilot<\/b><span>un equip<\/span>.*slide-step-dot">2<\/span><b>Fi<\/b><\/div>/);
+  const cards = slideHTML({ layout: 'cards', bullets: ['A: u', 'B', 'C', 'D'] }, render);
+  assert.match(cards, /grid-template-columns:repeat\(2,1fr\);grid-template-rows:repeat\(2,1fr\)/);
+  assert.deepEqual(slideItems({ body: '- A: u\n\nB' }), [['A', 'u'], ['B', '']]);
+  assert.deepEqual([cardGrid(3), cardGrid(4), cardGrid(5)], [[3, 1], [2, 2], [3, 2]]);
+  assert.deepEqual(Object.keys(LAYOUT_BOXES), ['hero', 'quote', 'steps', 'cards']);
+});
+
+test('the form edits the background and the shapes; untouched, it saves nothing; a dragged shape keeps its own box', async () => {
+  const box = new Node(fakeDocument), ed = fakeEdit();
+  const deck = { ...DECK, blocks: [{ id: 'a', md: '', slide: { layout: 'content', title: 'X', shapes: [{ type: 'rect', x: 0.1, y: 0.1, w: 0.2, h: 0.2 }], background: { color: '#102030' } }, version: 1 }] };
+  const v = view(box, deck, render, ed);
+  const a = slidesOf(box).children[0];
+  v.open('a');
+  await button(a, 'Save').onclick();
+  assert.deepEqual(ed.calls, [], 'an untouched form with shapes and a background saves nothing');
+  v.open('a');
+  assert.ok(a.all('fieldset').length === 2, 'a background and a shapes section');
+  button(a, '+ Ellipse').onclick();
+  button(a, '+ Line').onclick();
+  const rows = a.all('div').filter(d => d.className === 'deck-shape');
+  assert.equal(rows.length, 3);
+  button(rows[0], 'Remove').onclick();
+  await button(a, 'Save').onclick();
+  const saved = ed.calls.at(-1)[2];
+  assert.deepEqual(saved.shapes, [{ type: 'ellipse', x: 0.4, y: 0.32, w: 0.2, h: 0.3556 }, { type: 'line', x: 0.3, y: 0.5, w: 0.4, h: 0, line: 'dark' }]);
+  assert.deepEqual(saved.background, { color: '#102030' });
+  await v.place('a', 'shape:1', { x: 0.2, y: 0.6, w: 0.5, h: 0 });
+  assert.deepEqual(ed.calls.at(-1)[2].shapes[1], { type: 'line', x: 0.2, y: 0.6, w: 0.5, h: 0, line: 'dark' });
+  assert.equal(ed.calls.at(-1)[2].boxes, undefined, 'a shape is not a layout box');
 });

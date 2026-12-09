@@ -2,6 +2,7 @@ package ooxml
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -196,5 +197,107 @@ func TestCheckBoxes(t *testing.T) {
 		if CheckBoxes(b) == nil {
 			t.Errorf("%s: s'havia de refusar", name)
 		}
+	}
+}
+
+// Formes, fons i layouts dibuixats: el pptx és vàlid, cada forma és a la
+// seva caixa i els layouts dibuixats posen els elements a LayoutBoxes.
+func TestBuildSlideShapesBackgroundsAndDrawnLayouts(t *testing.T) {
+	dir := t.TempDir()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 40, 20))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "foto.png"), buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	spec := DeckSpec{Slides: []SlideSpec{
+		{Layout: "content", Title: "Formes", Body: "Text", Background: &SlideBackground{Color: "#102030"}, Shapes: []SlideShape{
+			{Type: "rect", X: 0.1, Y: 0.1, W: 0.2, H: 0.1, Fill: "accent", Text: "Hola"},
+			{Type: "ellipse", X: 0.5, Y: 0.5, W: 0.1, H: 0.1, Fill: "none", Line: "primary", Front: true},
+			{Type: "arrow", X: 0.3, Y: 0.6, W: 0.2, H: 0.1, Rotate: 90},
+			{Type: "line", X: 0.1, Y: 0.9, W: 0.8, H: 0, Line: "muted"},
+			{Type: "rounded", X: 0.6, Y: 0.2, W: 0.3, H: 0.2},
+		}},
+		{Layout: "blank", Background: &SlideBackground{Image: "foto.png"}},
+		{Layout: "hero", Title: "Gran", Subtitle: "Sub", Image: "foto.png"},
+		{Layout: "quote", Body: "La cita", Caption: "Algú"},
+		{Layout: "steps", Title: "Passos", Bullets: []string{"Pilot: un equip", "Migració", "Tancament: fi"}},
+		{Layout: "cards", Title: "Targetes", Bullets: []string{"A: u", "B: dos", "C", "D: quatre"}, Boxes: map[string]SlideBox{"body": {X: 0.1, Y: 0.3, W: 0.8, H: 0.6}}},
+	}}
+	for _, s := range spec.Slides {
+		if err := CheckShapes(s.Shapes); err != nil {
+			t.Fatal(err)
+		}
+		if !SlideLayout(s.Layout) {
+			t.Fatalf("layout %s", s.Layout)
+		}
+	}
+	p := NewPptx(GetTheme(""), "Formes")
+	p.BaseDir = dir
+	if warns, err := p.BuildSlides(spec); err != nil || len(warns) > 0 {
+		t.Fatal(err, warns)
+	}
+	slides := p.SlideParts()
+	raw := func(i int) string { b, _ := p.Pkg.Raw(slides[i]); return string(b) }
+	frac := func(b SlideBox) Box { return p.emuBox(b) }
+	has := func(i int, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(raw(i), w) {
+				t.Errorf("diapositiva %d sense %s", i+1, w)
+			}
+		}
+	}
+	r := frac(SlideBox{0.1, 0.1, 0.2, 0.1})
+	has(0, `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="102030"/>`, `prst="roundRect"`, `prst="ellipse"`, `prst="rightArrow"`, `rot="5400000"`, `<p:cxnSp>`,
+		fmt.Sprintf(`<a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/>`, r.X, r.Y, r.CX, r.CY), `Hola`)
+	// Les formes del darrere van abans del text i la del davant, després.
+	x := raw(0)
+	if !(strings.Index(x, `prst="rect"`) < strings.Index(x, ">Text<") && strings.Index(x, ">Text<") < strings.Index(x, `prst="ellipse"`)) {
+		t.Error("ordre de les formes")
+	}
+	// Una imatge de fons 2:1 en una diapositiva 16:9 es retalla pels costats.
+	has(1, `<a:blipFill dpi="0" rotWithShape="1">`, `<a:fillRect l="-`)
+	has(2, `<a:srcRect l="`, `Gran`, `alpha val="70000"`)
+	has(3, `“`, `La cita`, `— Algú`, `<a:srgbClr val="EAF1F8"/>`)
+	has(4, `<p:grpSp>`, `>1<`, `>3<`, `Pilot`, `un equip`, `Tancament`)
+	has(5, `<p:grpSp>`, `prst="roundRect"`)
+	g := frac(SlideBox{0.1, 0.3, 0.8, 0.6})
+	has(5, fmt.Sprintf(`<a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/><a:chOff`, g.X, g.Y, g.CX, g.CY))
+	q := frac(LayoutBoxes["quote"]["body"])
+	has(3, fmt.Sprintf(`<a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/>`, q.X, q.Y, q.CX, q.CY))
+	data, err := p.Pkg.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pk, _ := OpenBytes(data)
+	if iss := Validate(pk); len(iss) > 0 {
+		t.Fatalf("problemes: %v", iss)
+	}
+	if out := os.Getenv("GREGAL_OOXML_OUT"); out != "" {
+		os.WriteFile(filepath.Join(out, "formes.pptx"), data, 0o644)
+	}
+}
+
+func TestCheckShapes(t *testing.T) {
+	ok := []SlideShape{{Type: "line", X: 0, Y: 0.5, W: 1, H: 0}, {Type: "rect", X: 0, Y: 0, W: 1, H: 1, Fill: "#aabbcc", Line: "none", Color: "white"}}
+	if err := CheckShapes(ok); err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range map[string]SlideShape{
+		"tipus":  {Type: "star", W: 0.1, H: 0.1},
+		"fora":   {Type: "rect", X: 0.95, W: 0.1, H: 0.1},
+		"buida":  {Type: "rect", W: 0, H: 0.1},
+		"color":  {Type: "rect", W: 0.1, H: 0.1, Fill: "vermell"},
+		"text":   {Type: "rect", W: 0.1, H: 0.1, Color: "none"},
+		"girada": {Type: "rect", W: 0.1, H: 0.1, Rotate: 720},
+	} {
+		if CheckShapes([]SlideShape{s}) == nil {
+			t.Errorf("%s: s'havia de refusar", name)
+		}
+	}
+	if CheckBackground(&SlideBackground{Color: "nope"}) == nil || CheckBackground(&SlideBackground{Color: "dark", Image: "images/a.png"}) != nil {
+		t.Error("fons")
 	}
 }

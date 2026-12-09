@@ -258,10 +258,16 @@ var layoutKinds = map[string]struct {
 	"blank":       {[]string{"blank"}, []string{"blank", "en blanc"}},
 }
 
+// DeckLayouts són els tipus de layout que BuildSlides coneix, en l'ordre
+// en què es mostren: els de la plantilla i els dibuixats (hero, quote,
+// steps, cards; vegeu LayoutBoxes).
+var DeckLayouts = []string{"title", "section", "content", "two_columns", "comparison", "big_number", "image", "title_only", "blank", "closing", "hero", "quote", "steps", "cards"}
+
 // SlideLayout diu si k és un dels tipus de layout que BuildSlides coneix.
 func SlideLayout(k string) bool {
 	_, ok := layoutKinds[k]
-	return ok
+	_, drawn := drawnBase[k]
+	return ok || drawn
 }
 
 // PickLayout tria el layout que millor encaixa amb un tipus semàntic.
@@ -590,6 +596,8 @@ type TextOpts struct {
 	Color    string // hex
 	Align    string // l, ctr, r
 	NoBullet bool
+	Italic   bool
+	Anchor   string // t, ctr, b: on va el text dins del quadre (AddTextBox; buit = t)
 }
 
 // SetText posa contingut markdown dins d'una forma amb txBody,
@@ -633,7 +641,7 @@ func runPr(in Inline, o TextOpts) *Node {
 	if in.Bold || o.Bold {
 		rpr.Set("b", "1")
 	}
-	if in.Italic {
+	if in.Italic || o.Italic {
 		rpr.Set("i", "1")
 	}
 	if in.Underline {
@@ -752,10 +760,11 @@ func (p *Pptx) AddTextBox(slide string, b Box, md string, o TextOpts) (*Node, er
 	if err != nil {
 		return nil, err
 	}
+	anchor := firstNonEmpty(o.Anchor, "t")
 	id := p.nextShapeID(tree)
 	frag, err := ParseFragment(`<p:sp xmlns:p="` + nsP + `" xmlns:a="` + nsA + `">` +
 		fmt.Sprintf(`<p:nvSpPr><p:cNvPr id="%d" name="TextBox %d"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>`, id, id, b.X, b.Y, b.CX, b.CY) +
-		`<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:normAutofit/></a:bodyPr><a:lstStyle/><a:p/></p:txBody></p:sp>`)
+		`<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="` + anchor + `"><a:normAutofit/></a:bodyPr><a:lstStyle/><a:p/></p:txBody></p:sp>`)
 	if err != nil {
 		return nil, err
 	}
@@ -770,11 +779,17 @@ func (p *Pptx) AddTextBox(slide string, b Box, md string, o TextOpts) (*Node, er
 
 // AddPicture posa una imatge encaixada (sense deformar) dins del box.
 func (p *Pptx) AddPicture(slide, src string, b Box) error {
+	return p.addPicture(slide, src, b, false)
+}
+
+// imageData llegeix una imatge (png, jpeg o gif) per posar-la a la
+// presentació: el camí on és, les dades, la mida i el format.
+func (p *Pptx) imageData(src string) (string, []byte, image.Config, string, error) {
 	path := src
 	if p.ResolveImage != nil {
 		var err error
 		if path, err = p.ResolveImage(src); err != nil {
-			return err
+			return "", nil, image.Config{}, "", err
 		}
 	} else if !filepath.IsAbs(path) && p.BaseDir != "" {
 		if _, err := os.Stat(filepath.Join(p.BaseDir, path)); err == nil {
@@ -783,36 +798,76 @@ func (p *Pptx) AddPicture(slide, src string, b Box) error {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return "", nil, image.Config{}, "", err
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return fmt.Errorf("imatge no reconeguda (png/jpeg/gif): %v", err)
+		return "", nil, image.Config{}, "", fmt.Errorf("imatge no reconeguda (png/jpeg/gif): %v", err)
+	}
+	return path, data, cfg, format, nil
+}
+
+// embedImage posa una imatge al paquet, lligada a la diapositiva, i en
+// torna la relació, la mida i el nom del fitxer.
+func (p *Pptx) embedImage(slide, src string) (rid string, cfg image.Config, name string, err error) {
+	path, data, cfg, format, err := p.imageData(src)
+	if err != nil {
+		return "", cfg, "", err
 	}
 	ext := map[string]string{"png": ".png", "jpeg": ".jpeg", "gif": ".gif"}[format]
 	media := p.Pkg.NextPartName("ppt/media", "image", ext)
 	p.Pkg.Put(media, data)
 	p.Pkg.EnsureDefault(strings.TrimPrefix(ext, "."), "image/"+format)
-	rid := p.Pkg.AddRel(slide, RelImage, media)
+	return p.Pkg.AddRel(slide, RelImage, media), cfg, filepath.Base(path), nil
+}
+
+// coverCrop és el retall (srcRect) que fa que una imatge ompli una caixa
+// sense deformar-se, centrada, com object-fit: cover; buit si ja encaixa.
+func coverCrop(cfg image.Config, b Box) string {
+	if cfg.Width <= 0 || cfg.Height <= 0 || b.CX <= 0 || b.CY <= 0 {
+		return ""
+	}
+	ar, box := float64(cfg.Width)/float64(cfg.Height), float64(b.CX)/float64(b.CY)
+	if ar > box {
+		c := int((1 - box/ar) / 2 * 100000)
+		if c > 0 {
+			return fmt.Sprintf(`<a:srcRect l="%d" r="%d"/>`, c, c)
+		}
+	} else if c := int((1 - ar/box) / 2 * 100000); c > 0 {
+		return fmt.Sprintf(`<a:srcRect t="%d" b="%d"/>`, c, c)
+	}
+	return ""
+}
+
+// addPicture posa una imatge al box: encaixada sense deformar (contain) o,
+// amb cover, omplint-lo i retallant el que en sobra.
+func (p *Pptx) addPicture(slide, src string, b Box, cover bool) error {
+	rid, cfg, name, err := p.embedImage(slide, src)
+	if err != nil {
+		return err
+	}
 	// Encaixa conservant proporcions, centrada.
-	cx, cy := b.CX, b.CY
-	if cfg.Width > 0 && cfg.Height > 0 {
+	x, y, cx, cy := b.X, b.Y, b.CX, b.CY
+	crop := ""
+	if cover {
+		crop = coverCrop(cfg, b)
+	} else if cfg.Width > 0 && cfg.Height > 0 {
 		ar := float64(cfg.Width) / float64(cfg.Height)
 		if float64(b.CX)/float64(b.CY) > ar {
 			cx = int(float64(b.CY) * ar)
 		} else {
 			cy = int(float64(b.CX) / ar)
 		}
+		x, y = b.X+(b.CX-cx)/2, b.Y+(b.CY-cy)/2
 	}
-	x, y := b.X+(b.CX-cx)/2, b.Y+(b.CY-cy)/2
 	tree, err := p.slideTree(slide)
 	if err != nil {
 		return err
 	}
 	id := p.nextShapeID(tree)
 	frag, err := ParseFragment(`<p:pic xmlns:p="` + nsP + `" xmlns:a="` + nsA + `" xmlns:r="` + nsR + `">` +
-		fmt.Sprintf(`<p:nvPicPr><p:cNvPr id="%d" name="Picture %d" descr="%s"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="%s"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`,
-			id, id, Esc(filepath.Base(path)), rid, x, y, cx, cy))
+		fmt.Sprintf(`<p:nvPicPr><p:cNvPr id="%d" name="Picture %d" descr="%s"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="%s"/>%s<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`,
+			id, id, Esc(name), rid, crop, x, y, cx, cy))
 	if err != nil {
 		return err
 	}
