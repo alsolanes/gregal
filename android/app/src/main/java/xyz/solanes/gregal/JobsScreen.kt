@@ -208,16 +208,10 @@ fun JobCard(j: JobItem, vm: GregalViewModel, onEdit: (JobItem) -> Unit, lang: St
                             Icon(Icons.Rounded.MoreVert, tr(lang, "app.jobs.more"), tint = Muted)
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(tr(lang, "app.jobs.edit"), color = Ink) },
-                                leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = Muted) },
-                                onClick = { menu = false; onEdit(j) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(tr(lang, "btn.delete"), color = Ink) },
-                                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = Muted) },
-                                onClick = { menu = false; vm.deleteJob(j.id) },
-                            )
+                            GregalMenuItem(tr(lang, "app.jobs.edit"), { menu = false; onEdit(j) }, icon = Icons.Rounded.Edit)
+                            // Esborrar una feina és definitiu: en vermell, que no es toqui per error.
+                            GregalMenuItem(tr(lang, "btn.delete"), { menu = false; vm.deleteJob(j.id) },
+                                icon = Icons.Rounded.Delete, tone = MenuTone.Danger)
                         }
                     }
                 }

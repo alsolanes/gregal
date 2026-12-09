@@ -106,6 +106,7 @@ class WindRolePillTest {
                 DirectoryRow("ca", Wind("kit", "Xaloc", "#EFA68F", "Concerts", kit = "music"), onProfile = {}, onTalk = {})
                 DirectoryRow("ca", Wind("bare", "Marinada", "#EFC69A", "calma"), onProfile = {}, onTalk = {})
                 DirectoryRow("ca", Wind("none", "Ponent", "#EACF87", ""), onProfile = {}, onTalk = {})
+                DirectoryRow("ca", Wind("spec", "Llevant", "#EFC69A", "", specialty = "shopping"), onProfile = {}, onTalk = {})
             }
         }
         save("kits-light")
@@ -114,5 +115,10 @@ class WindRolePillTest {
         pillIcon("dir-bare").assertDoesNotExist()
         pill("dir-none").assertDoesNotExist()
         name("dir-none", "Ponent").assertIsDisplayed()
+        // Sense rol, l'ofici surt de l'especialitat traduïda, i la icona també.
+        pillText("dir-spec", "compres").assertExists()
+        pillIcon("dir-spec").assertExists()
+        ui.onNodeWithTag("dir-spec").assertContentDescriptionContains("Llevant: compres")
+        ui.onNodeWithTag("dir-none").assertContentDescriptionContains("Ponent")
     }
 }

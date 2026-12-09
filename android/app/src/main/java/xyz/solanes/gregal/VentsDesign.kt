@@ -129,7 +129,6 @@ internal fun VentsExploreSheet(
     onGames: () -> Unit,
     onLibrary: () -> Unit,
     onProgramats: (() -> Unit)? = null,
-    onActivity: (() -> Unit)? = null,
     onSaved: (() -> Unit)? = null,
     onWiki: (() -> Unit)? = null,
     onFeines: (() -> Unit)? = null,
@@ -148,7 +147,6 @@ internal fun VentsExploreSheet(
             Text(ventsCopy(lang, "exploreHelp"), color = Muted, fontSize = GregalSize.caption)
         }
         if (onFes != null) ExploreRow(lang, if (en) "Do" else "Fes", if (en) "Templates: today list, email triage, compare prices…" else "Plantilles: llista del dia, triatge del correu, compara preus…", Icons.Rounded.Bolt, onFes)
-        if (onActivity != null) ExploreRow(lang, tr(lang, "act.title"), tr(lang, "explore.activity"), Icons.Rounded.Schedule, onActivity)
         if (onSaved != null) ExploreRow(lang, tr(lang, "saved.title"), tr(lang, "explore.saved"), Icons.Rounded.Folder, onSaved)
         if (onCrew != null) ExploreRow(lang, tr(lang, "app.crew.title"), ventsCopy(lang, "explore.crew"), Icons.Rounded.Groups, onCrew)
         if (onFeines != null) ExploreRow(lang, tr(lang, "app.feines.title"), ventsCopy(lang, "explore.feines"), Icons.Rounded.Construction, onFeines)

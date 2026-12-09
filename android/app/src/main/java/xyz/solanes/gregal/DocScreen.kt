@@ -253,7 +253,9 @@ private fun NewSlideRow(vm: GregalViewModel, lang: String) {
                     }
                 }
                 DropdownMenu(menu, { menu = false }) {
-                    for (k in slideLayouts) DropdownMenuItem(text = { Text(tr(lang, "docs.layout.$k")) }, onClick = { layout = k; menu = false })
+                    // La disposició triada es marca amb un ✓, com als menús de model.
+                    for (k in slideLayouts) GregalMenuItem(tr(lang, "docs.layout.$k"), { layout = k; menu = false },
+                        checked = k == layout)
                 }
             }
             Button(onClick = { vm.addSlide(layout) }, modifier = Modifier.padding(start = 8.dp).testTag("deck-add")) {
@@ -340,7 +342,8 @@ private fun SlideForm(vm: GregalViewModel, e: DocEdit, lang: String) {
                 Text(tr(lang, "docs.layout.$layout").takeIf { layout in slideLayouts } ?: layout)
             }
             DropdownMenu(menu, { menu = false }) {
-                for (k in slideLayouts) DropdownMenuItem(text = { Text(tr(lang, "docs.layout.$k")) }, onClick = { vm.chooseSlideLayout(k); menu = false })
+                for (k in slideLayouts) GregalMenuItem(tr(lang, "docs.layout.$k"), { vm.chooseSlideLayout(k); menu = false },
+                    checked = k == layout)
             }
         }
         for ((k, v) in e.fields) {

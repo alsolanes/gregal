@@ -22,6 +22,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Diversity3
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -348,19 +351,24 @@ internal fun CapDecisionRow(vm: GregalViewModel, lang: String, p: GregalViewMode
             Box {
                 OutlinedButton(onClick = { other = true }, enabled = !going, modifier = Modifier.testTag("cap-other")) { Text(tr(lang, "app.cap.other"), color = Ink) }
                 DropdownMenu(expanded = other, onDismissRequest = { other = false }) {
-                    DropdownMenuItem(text = { Text(tr(lang, "app.cap.self")) }, onClick = { other = false; vm.askCap(p.message, "self") })
+                    GregalMenuItem(tr(lang, "app.cap.self"), { other = false; vm.askCap(p.message, "self") },
+                        icon = Icons.Rounded.Person)
+                    // A qui el passes: la cara del vent al davant, com als fils.
                     winds.filter { w -> !(d.action == "wind" && w.id in d.winds) }.forEach { w ->
                         DropdownMenuItem(
                             leadingIcon = { WindFace(size = 24, accent = Color(w.argb), style = w.faceStyle) },
-                            text = { Text(tr(lang, "app.cap.passTo", w.name)) },
+                            text = { Text(tr(lang, "app.cap.passTo", w.name), color = Ink, fontSize = GregalSize.body) },
                             onClick = { other = false; vm.askCap(p.message, "wind:" + w.id) },
                         )
                     }
+                    if ((winds.size >= 2 && d.action != "rotllana") || d.action != "crew") MenuDivider()
                     if (winds.size >= 2 && d.action != "rotllana") {
-                        DropdownMenuItem(text = { Text(tr(lang, "app.cap.group")) }, onClick = { other = false; vm.askCap(p.message, "rotllana") })
+                        GregalMenuItem(tr(lang, "app.cap.group"), { other = false; vm.askCap(p.message, "rotllana") },
+                            icon = Icons.Rounded.Groups)
                     }
                     if (d.action != "crew") {
-                        DropdownMenuItem(text = { Text(tr(lang, "app.cap.crew")) }, onClick = { other = false; vm.askCap(p.message, "crew") })
+                        GregalMenuItem(tr(lang, "app.cap.crew"), { other = false; vm.askCap(p.message, "crew") },
+                            icon = Icons.Rounded.Diversity3)
                     }
                 }
             }

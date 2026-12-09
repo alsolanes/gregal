@@ -338,14 +338,12 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
                     Modifier.size(44.dp).clip(CircleShape).clickable { menu = true }.semantics { contentDescription = askCopy(lang, "attach") }.testTag("ask-attach"),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Add, null, tint = Muted, modifier = Modifier.size(24.dp)) }
+                // Les mateixes files que el «+» del xat (Menus.kt).
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (onPhoto != null) DropdownMenuItem(
-                        leadingIcon = { Icon(Icons.Rounded.AddPhotoAlternate, null, tint = Sea) },
-                        text = { Text(askCopy(lang, "photo")) }, onClick = { menu = false; onPhoto() })
-                    if (onDoc != null) DropdownMenuItem(
-                        leadingIcon = { Icon(Icons.Rounded.Description, null, tint = Sea) },
-                        text = { Column { Text(askCopy(lang, "document")); Text(askCopy(lang, "documentHelp"), color = Muted, style = GregalType.caption) } },
-                        onClick = { menu = false; onDoc() })
+                    if (onPhoto != null) GregalMenuItem(askCopy(lang, "photo"), { menu = false; onPhoto() },
+                        icon = Icons.Rounded.AddPhotoAlternate)
+                    if (onDoc != null) GregalMenuItem(askCopy(lang, "document"), { menu = false; onDoc() },
+                        icon = Icons.Rounded.Description, help = askCopy(lang, "documentHelp"))
                 }
             }
             Spacer(Modifier.width(4.dp))

@@ -121,7 +121,10 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             kotlinx.coroutines.delay(if (vm.windTasks.value.orEmpty().any { it.running }) 4_000 else 20_000)
         }
     }
-    val onOpenThread: (String) -> Unit = { vm.openVentsChat("rot:$it") }
+    // Encàrrecs d'un vent: el fil ja ve amb «wind:<id>»; la resta són rotllanes.
+    val onOpenThread: (String) -> Unit = { id ->
+        vm.openVentsChat(if (id.startsWith("wind:") || id.startsWith("rot:")) id else "rot:$id")
+    }
     val typing = rememberKeyboardOpen()
     Scaffold(containerColor = Pagina, snackbarHost = { NoticeHost(vm) },
         topBar = {

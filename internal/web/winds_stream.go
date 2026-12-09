@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -123,6 +124,33 @@ func streamPhase(names string) string {
 	}
 }
 
+// codeBriefFor torna les regles de construir si la conversa (el que s'ha
+// dit i el que diu ara) parla de codi, fitxers, projecte o proves; si no,
+// res. És estable dins d'un fil: quan hi entra, s'hi queda.
+func codeBriefFor(previous []llm.Message, msg string) string {
+	if codeAlHist(previous, msg) {
+		return windCodeBrief
+	}
+	return ""
+}
+
+var codeRe = regexp.MustCompile(`(?i)\.(go|kt|kts|java|py|js|ts|tsx|jsx|rs|c|cc|cpp|h|hpp|cs|rb|php|swift|sh|sql|html|css|scss|json|ya?ml|toml|xml|md|txt)\b|` +
+	`\b(codi|code|funci[oó]n|function|test|tests|compil\w*|build|error|bug|projecte|project|fitxer\w*|file\w*|carpeta|folder|repo\w*|git|commit|terminal|script|api|servidor|server|web|app|programa|refactor\w*|arregla\w*|trencat|deploy|npm|go test|pytest|gradle|cargo)\b`)
+
+// codeAlHist diu si algun missatge de la persona (l'actual o els d'abans)
+// demana feina de construir o tocar codi.
+func codeAlHist(previous []llm.Message, msg string) bool {
+	if codeRe.MatchString(msg) {
+		return true
+	}
+	for _, m := range previous {
+		if m.Role == "user" && codeRe.MatchString(m.Content) {
+			return true
+		}
+	}
+	return false
+}
+
 // windCodeBrief orienta els vents quan se'ls demana feina de construir: una
 // web, un joc, un programa. Són especialistes que acaben la feina sense que
 // la persona els ho hagi de demanar pas a pas: «fes una web X» vol dir fer-la
@@ -137,6 +165,7 @@ const windCodeBrief = "\n\nBUILDING (a website, a game, a program, a script): yo
 	"\n3. BUILD with read/grep/glob/write/edit/patch, and run commands with bash inside the project (python, node, npm install, go build: all fine there; Python packages go in a venv inside the project, never in a shared or system environment). curl only against 127.0.0.1/localhost to test your own app; to read a web page use web_fetch; browser libraries from a CDN <script src> or installed inside the project. Each step is a full model call, so put independent calls in the SAME step: write index.html, styles.css and script.js together, read several files at once. write creates the folders it needs and takes a whole file in one call, however long (never split a file with cat >>)." +
 	"\n3b. ROOT: only if a step truly needs root (a system package, a service, a file under /etc), run it as its own bash call that starts with sudo and is ONE simple command — nothing before or after it, no pipes, redirections, &&, ;, heredocs or $VARIABLES (e.g. «sudo apt-get install -y ffmpeg»). To write a root-owned file, write it in the project and copy it: «sudo cp <file> /etc/…»; to read the output, run the command as is. The person approves that exact command and types the password in a secure card; you never see it. Never ask for passwords in chat, never use sudo for work inside the project, and if sudo is not available say so and give the command." +
 	"\n4. CHECK ONCE, in proportion, before saying it works: a page or game → browser open (it reports page errors) and one screenshot mobile:true (it lists what overflows the phone screen); a script or program → a syntax check (node --check, python -m py_compile, cargo check) and one real run; a server → start it with app (it reports a crash with its log, so no separate syntax check) and test every endpoint in ONE bash call (the curls one after another in the same command, each printing its status); existing tests → run them. Do not write test suites or jsdom/puppeteer/playwright/measuring scripts unless they asked for tests, do not re-read or grep a file you just wrote to confirm it (write/edit already say whether it worked), and never use browser eval (it waits for the user). Fix what fails and re-check only that. A first build that downloads and compiles dependencies (cargo, gradle, a big npm install) takes minutes: run it with bash and timeout 600, once, instead of in pieces or polling." +
+	"\n4b. SHOW THE PROGRESS WITH SCREENSHOTS: as soon as there is something to look at (the first page working, a layout change, a feature finished) open it in the browser and take a screenshot with browser {action:screenshot} — on localhost start it with app {action:start} first. Do it again after each visible change, and once on the published/private link at the end. Every screenshot is attached to your message in the chat automatically, so the person sees how it is going without asking; you do not need to describe every pixel. 2-4 good screenshots per build (start, middle, final) are better than one at the end or twenty in a row." +
 	"\n5. SHOW IT: a static site or game → publish {dir, title} WITHOUT name (a private, unguessable link: no question needed) and give the link; publishing the same folder again updates it. Something that needs a server (an API, data saved on the server, a multiplayer game) → app {action:start, name, dir, command}; it must listen on 127.0.0.1 at $PORT (links and fetch('/api/x') in its pages work under the app's link as they are); test it and give the link. Never start servers with bash, nohup or a trailing &." +
 	"\n6. PUBLIC only when they ask for it: a named site with visibility public (open on the internet) is their decision — the server asks them to confirm the first time; offer it in one line at the end, do not do it on your own." +
 	"\n7. Browser code: wrap localStorage in try/catch (published pages run sandboxed)." +
@@ -192,7 +221,11 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		{"base", companion.WindChatCore(wind, s.windUserName())},
 		{"trade", windTradeBrief(wind)},
 		{"docs", windDocsBrief},
-		{"code", windCodeBrief},
+		// Les regles de construir (web, joc, programa) només van als fils que
+		// en parlen: 3.768 caràcters a cada torn d'una conversa de cuina són
+		// soroll que el model ha de llegir i que dilueix la resta. Un cop el
+		// fil hi entra, s'hi queden (el prefix no canvia a cada torn).
+		{"code", codeBriefFor(previous, msg)},
 		{"style", windEstilBrief},
 		{"external", windExternalBrief},
 		{"remind", windRemindBrief(wind.ID)},

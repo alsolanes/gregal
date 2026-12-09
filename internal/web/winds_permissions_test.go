@@ -259,3 +259,41 @@ func TestWriteMarker(t *testing.T) { if err := os.WriteFile("marker.txt", []byte
 		t.Fatalf("read-only wind turn executed safe-classified shell that wrote marker (stat err %v); reply=%s", err, out.text)
 	}
 }
+
+// load_tool també ha de trobar eines pel que fan, no només pel nom: el model
+// sovint sap què vol fer («spreadsheet») però no com es diu l'eina.
+func TestLoadToolFindsByIntent(t *testing.T) {
+	_, deferred := deferWindSpecs(windSpecs())
+	l := newWindToolLoader(deferred)
+	out := l.Load(`{"query":"spreadsheet"}`)
+	if !strings.Contains(out, "office_") {
+		t.Fatalf("«spreadsheet» hauria de trobar les eines d'office:\n%s", out)
+	}
+	l2 := newWindToolLoader(deferred)
+	out2 := l2.Load(`{"query":"github issue"}`)
+	if !strings.Contains(out2, "gh_issue") {
+		t.Fatalf("«github issue» hauria de trobar gh_issue:\n%s", out2)
+	}
+	l3 := newWindToolLoader(deferred)
+	if out3 := l3.Load(`{"query":"zzzz"}`); strings.Contains(out3, "\"parameters\"") {
+		t.Fatalf("una consulta sense coincidències no ha de tornar definicions:\n%s", out3)
+	}
+}
+
+// Les regles de construir només van als fils que en parlen, i un cop hi són
+// s'hi queden (el system no pot canviar a cada torn: trencaria el prefix).
+func TestCodeBriefOnlyInCodeConversations(t *testing.T) {
+	cook := codeBriefFor(nil, "Què puc fer per sopar amb el que tinc?")
+	if cook != "" {
+		t.Fatal("una conversa de cuina no ha de portar les regles de construir")
+	}
+	first := codeBriefFor(nil, "Fes-me una web per a la botiga")
+	if first == "" {
+		t.Fatal("una petició de fer una web sí")
+	}
+	// El segon missatge no parla de codi, però el fil sí: es queda.
+	later := codeBriefFor([]llm.Message{{Role: "user", Content: "fes-me una web"}}, "i ara posa-hi un formulari")
+	if later != first {
+		t.Fatal("un cop el fil és de codi, el bloc s'hi ha de quedar")
+	}
+}

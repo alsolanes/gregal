@@ -23,6 +23,98 @@
 - **Google: més coses a llegir.** Tots els teus calendaris (`calendar_list`, i `calendar` per veure i crear esdeveniments a qualsevol, no només al principal), els contactes (`contacts_search`, cal activar la People API) i el text d'un Doc, unes Diapositives, un Full o un fitxer de text del Drive (`drive_read`).
 - **Google també al terminal.** `gregal google connect` i `/google connect` al TUI connecten un compte de Google amb OAuth (PKCE i retorn a `127.0.0.1`), sense servidor web. El compte va al mateix registre i al mateix Vault xifrat que l'app d'escriptori, així que es veu als dos llocs, i l'agent el fa servir amb l'eina `connector` al TUI i a Telegram (les accions, amb la teva aprovació). També hi ha `list`, `actions <compte> on|off` (el segon consentiment) i `disconnect` (revoca a Google i esborra el token). Un client OAuth «Desktop app» serveix per a l'escriptori i el terminal; [docs/google.md](docs/google.md) explica com crear-lo un sol cop i com evitar que el permís caduqui cada setmana.
 
+### Android
+
+- **El xat es toca com un missatger.** Enviar ja no fa dos salts: abans la vista
+  baixava al final i tot seguit tornava a pujar per deixar el missatge a dalt
+  (amb una llista d'espai reservat a sota). Ara, com a WhatsApp: enviar hi
+  porta i, mentre la resposta creix, la vista baixa amb ella fins que el dit la
+  mou. La píndola «Ves al final» glissa en lloc de fer un salt sec, enviar dona
+  un pols tàctil i escriure fa menys feina (cap substring ni regex per tecla
+  quan no hi ha cap foto). El text en directe s'actualitza cada 33 ms en lloc
+  de 80, la cara del vent deixa de respirar mentre llisques la llista i, quan
+  el fons és pla, el vel de la capçalera es pinta amb el mateix color en
+  comptes de dibuixar la llista en una capa fora de pantalla a cada fotograma.
+- **Els encàrrecs llargs surten al tauler de Feina.** La feina que els vents
+  fan tota sola en segon pla (fins a 8 hores, represa després d'un reinici,
+  espera d'aprovacions) existia però el mòbil no la veia enlloc: el tauler
+  només llegia les feines del vigilant. Ara hi surten amb el nom del vent, el
+  projecte, l'estat (en marxa, esperant una decisió, acabat) i el fil que toca:
+  tocar-la obre el xat del vent, no una rotllana. Així es poden tenir diversos
+  projectes treballant alhora i veure'ls de cop.
+- **Una web, sencera i amb fotos mentre es fa.** Les regles de construir ja
+  demanaven acabar la feina, provar-la i publicar-la; ara també demanen obrir-la
+  al navegador i fer una captura quan hi ha la primera versió, després de cada
+  canvi visible i de la versió publicada. Cada captura s'adjunta sola al
+  missatge del vent i surt al xat (la tira de miniatures amb el visor), així la
+  persona veu com va quedant sense haver-ho de demanar.
+- **Les regles de construir, només als fils que en parlen.** Un vent de cuina
+  rebia a cada torn 3.768 caràcters de regles per fer webs, jocs i programes
+  (gairebé 950 tokens) que no li servien de res i li diluïen les instruccions.
+  Ara el bloc hi entra quan el fil parla de codi, fitxers, projecte o proves (i
+  s'hi queda: el system d'un torn no canvia a cada missatge, perquè el proveïdor
+  pugui reaprofitar el prefix).
+- **El vent pot buscar una eina pel que fa.** Les eines ja anaven per `load_tool`
+  (divuit completes i la resta per nom), però calia encertar-ne el nom. Ara
+  `load_tool` també accepta una consulta («full de càlcul», «github issue»,
+  «navegador») i torna les eines que hi encaixen amb els seus paràmetres: el
+  model no ha de saber si es diu `office_create` o `pdf_create` per demanar-ho.
+  El catàleg no s'envia mai sencer: el prompt porta les eines de cada dia i la
+  llista de la resta en una línia.
+- **Les eines es veuen com a opencode.** Cada crida és una fila plana —icona,
+  verb en gris («Llegeix», «Cerca», «Prova»), destí en tinta i, a la dreta, com
+  ha anat— en lloc d'una pastilla amb vora i fons dins d'un embolcall que
+  s'havia de desplegar. Les crides d'exploració seguides es continuen plegant
+  en una fila, però ara es veuen sempre (abans només mentre treballava o si
+  fallaven), la que falla surt en vermell amb el codi de sortida i s'obre sola,
+  i el camí dels fitxers no es perd («agent/loop.go» en comptes de «loop.go»).
+  Captures a `build/tools/` (`ToolRowLookTest`).
+- **Tocar un avís porta al missatge.** L'avís de «torn acabat» (i el que
+  demana una aprovació) no duia el missatge de la resposta, i obrir el fil hi
+  anava pel final: amb converses llargues, el que t'avisaven quedava enlaire.
+  Ara l'avís en porta l'id quan el fil ja el té, i obrir una conversa des d'un
+  avís amb missatge ja no la posa al final abans que el salt hi arribi (les
+  dues coses es trepitjaven).
+- **La caixa del xat ja no fa una franja.** El compositor pintava el fons de la
+  pàgina (negre en fosc, blanc en clar) en lloc del fons del xat: amb el vel del
+  vent o un fons de xat, a sota dels missatges hi havia un rectangle d'un altre
+  color. Ara és transparent i el fons del fil arriba fins a baix.
+- **Gregal Vents té icona pròpia.** Per no confondre les dues apps a la
+  pantalla d'inici, la de Vents és la mateixa ratxa amb ulls, però en blau de
+  mar sobre paper clar (la de «Gregal» és daurada sobre mar de nit). El
+  llançador, a més, en treu la versió monocroma per a les icones temàtiques.
+- **Els menús, amb la mateixa llei.** Tots els desplegables passen per un sol
+  patró (`GregalMenuItem`): la icona diu què és, el títol què fa, una segona
+  línia ho explica quan cal i l'estat —una marca, un interruptor o el valor
+  actual— va a la dreta. El «…» del xat s'ordena en tres blocs (el fil, els
+  ajustos i el trasllat al servidor) i «Permisos» hi diu el nivell en paraules
+  curtes («Edicions», «Demana»…), en lloc de la frase sencera «Permís d'Actua ·
+  Edicions automàtiques». Esborrar una feina o una conversa va en vermell, i
+  els menús de model, de disposició de diapositives, de projecte de les notes i
+  de proveïdor marquen amb un ✓ el que ja hi és. El «…» de la portada i el dels
+  vents són ara el mateix codi (abans duien noms diferents per a les mateixes
+  coses). I el «+» del compositor agrupa adjuntar a part de carpeta, veu i «A
+  fons».
+- **El calaix, amb les eines sota un títol.** «Gregal Docs», «Automatitzacions»,
+  «Desat» i «Notes» queien una rere l'altra després del bloc de Codi i semblaven
+  converses; ara van sota «Eines», amb menys aire entre seccions i un respir
+  abans del peu. «Automatitzacions», que ja era a Explora, hi deixa de sortir:
+  una sola porta per lloc.
+- **La caixa del xat, més neta.** El compositor dels vents torna a ser una sola
+  barra amb el «+», el camp i el botó de la dreta. «A fons» era una icona de
+  brillantor sense nom dins la pastilla; ara és al «+» i, encès, surt com un
+  xip a sobre del camp que es treu d'un toc. El «+» només porta el que va dins
+  d'un missatge (foto, document, carpeta i conversa per veu): «Webs» ja és a
+  Carpeta i «Permisos» passa al «…» del xat, amb el nivell d'accés a la vista.
+  La fletxa d'enviar és la de la portada i la maqueta (no un avió de paper
+  girat), la vora s'encén en escriure i la barra és 6 dp més curta.
+- **Tots els vents diuen el seu ofici.** La pastilla del rol (la del directori
+  i la de la capçalera del xat) només sortia si algú havia escrit el rol a
+  mà; els vents del paquet que només porten l'especialitat no en duien cap.
+  Ara l'ofici surt de l'especialitat o del kit traduïts («compres», «cuina»,
+  «el temps»…), en català i en anglès. I les targetes d'Avui també porten la
+  pastilla: la cara de 30 dp no duu l'eina, i la paraula és l'única manera de
+  saber de qui és la novetat.
 ## v1.133.0 - 2026-12-08 - Vents més àgils amb models oberts: menys passos, més caché i apps que funcionen al seu enllaç
 
 - **La primera crida de cada conversa surt de la caché.** El que el vent aprèn després de cada torn (coneixement, memòria, habilitats, lliçons) anava al final del system, i les plantilles posen les fitxes de les eines després del system: una memòria nova feia tornar a processar unes 15.000 fitxes a la primera crida de cada conversa (en un llama.cpp, `cached=0` a cada torn nou). Ara aquestes notes, les carpetes i la llista de projectes van al principi del primer missatge de l'usuari, i el system i les eines són idèntics de conversa en conversa: DeepSeek i llama.cpp en reaprofiten el prefix sencer.

@@ -70,8 +70,8 @@ class TurnTraceTest {
 
     @Test fun `la línia del punt diu què fa ara en paraules`() {
         val reading = run(tool("t1", "read", """{"path":"web/index.html"}"""))
-        assertEquals("Llegint index.html", TurnTraceLogic.nowLabel("ca", reading, WindLive(phase = "tool", tool = "read")))
-        assertEquals("Reading index.html", TurnTraceLogic.nowLabel("en", reading, WindLive(phase = "tool", tool = "read")))
+        assertEquals("Llegint web/index.html", TurnTraceLogic.nowLabel("ca", reading, WindLive(phase = "tool", tool = "read")))
+        assertEquals("Reading web/index.html", TurnTraceLogic.nowLabel("en", reading, WindLive(phase = "tool", tool = "read")))
         val testing = run(tool("t2", "bash", """{"command":"npm test"}"""))
         assertEquals("Executant npm test", TurnTraceLogic.nowLabel("ca", testing, WindLive(phase = "tool", tool = "bash")))
         assertEquals("Pensant…", TurnTraceLogic.nowLabel("ca", run(think("hmm")), WindLive(phase = "thinking")))

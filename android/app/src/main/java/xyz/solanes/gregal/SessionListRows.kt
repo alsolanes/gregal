@@ -186,9 +186,9 @@ internal fun SessionConvRow(
                 Icon(Icons.Rounded.MoreVert, tr(lang, "app.goals.more"), tint = Muted)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(tr(lang, "app.sess.delete")) },
-                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                    onClick = { menu = false; onDelete() })
+                // Esborrar una conversa no es desfà: en vermell.
+                GregalMenuItem(tr(lang, "app.sess.delete"), { menu = false; onDelete() },
+                    icon = Icons.Rounded.Delete, tone = MenuTone.Danger)
             }
         }
     }

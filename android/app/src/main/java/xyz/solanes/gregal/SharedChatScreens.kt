@@ -230,7 +230,6 @@ internal fun SharedChatConversation(vm: GregalViewModel, lang: String, chat: Sha
                     Text("  " + tr(lang, "app.company.groupThinking"), fontSize = GregalSize.caption, color = accent)
                 }
             }
-            chatReserve(follow)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(field, { field = it }, modifier = Modifier.weight(1f), maxLines = 5,
