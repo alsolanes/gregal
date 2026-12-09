@@ -70,9 +70,12 @@ type Block struct {
 
 // Doc és un document viu.
 type Doc struct {
-	ID     string  `json:"id"`
-	Title  string  `json:"title"`
-	Kind   string  `json:"kind"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Kind  string `json:"kind"`
+	// Theme és el tema amb què es pinta i s'exporta (ooxml.GetTheme): buit
+	// és el per defecte, la marca activa.
+	Theme  string  `json:"theme,omitempty"`
 	Blocks []Block `json:"blocks"`
 	// Deleted són les làpides dels blocs esborrats: la versió i l'autor
 	// de l'esborrat, perquè l'agent sàpiga que la persona n'ha tret un.
@@ -315,6 +318,9 @@ func checkSlide(sl ooxml.SlideSpec) error {
 			return invalid{err}
 		}
 	}
+	if err := ooxml.CheckBoxes(sl.Boxes); err != nil {
+		return invalid{err}
+	}
 	return nil
 }
 
@@ -345,11 +351,57 @@ func (s *Store) change(id string, fn func(d *Doc, v int, at time.Time) error) (D
 	return d, nil
 }
 
+// DefaultTheme és el tema d'un document que no n'ha triat cap: la marca
+// activa si n'hi ha una i, si no, «gregal».
+func DefaultTheme() string {
+	if n := ooxml.DefaultThemeName(); n != "default" {
+		return n
+	}
+	return "gregal"
+}
+
+// ThemeOf és el tema amb què es pinta i s'exporta un document que té el
+// tema name: un nom buit o desconegut és DefaultTheme.
+func ThemeOf(name string) ooxml.Theme {
+	if name = strings.ToLower(strings.TrimSpace(name)); name != "" && ooxml.HasTheme(name) {
+		return ooxml.GetTheme(name)
+	}
+	return ooxml.GetTheme(DefaultTheme())
+}
+
+// SetTheme canvia el tema del document ("" = el per defecte). Qui mira
+// el document rep un canvi «theme» sense bloc.
+func (s *Store) SetTheme(id, theme, author string) (Doc, error) {
+	theme = strings.TrimSpace(theme)
+	if theme != "" && !ooxml.HasTheme(theme) {
+		return Doc{}, invalid{fmt.Errorf("there is no theme %q (see the themes list)", theme)}
+	}
+	theme = strings.ToLower(theme)
+	defer s.lock()()
+	d, err := s.read(id)
+	if err != nil {
+		return d, err
+	}
+	if d.Theme == theme {
+		return d, nil
+	}
+	d.Theme = theme
+	d.Version++
+	d.Updated = time.Now().UTC()
+	if err := s.write(d); err != nil {
+		return d, err
+	}
+	s.notify(id, []Change{{Op: "theme", Theme: theme, Version: d.Version, Author: author}})
+	return d, nil
+}
+
 // Change és el canvi d'un bloc tal com el reben els que miren el document.
 // Un bloc esborrat només porta l'id; l'autor surt de la seva làpida.
 type Change struct {
-	Op      string `json:"op"` // insert, replace o delete
-	Block   Block  `json:"block"`
+	Op    string `json:"op"` // insert, replace, delete o theme
+	Block Block  `json:"block"`
+	// Theme és el tema nou d'un canvi «theme» ("" = el per defecte).
+	Theme   string `json:"theme,omitempty"`
 	After   string `json:"after,omitempty"`
 	Version int    `json:"version"`
 	Author  string `json:"author"`

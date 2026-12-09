@@ -125,6 +125,11 @@ func NewDocx(o DocxOptions) *Docx {
 	pk.AddRel("word/document.xml", RelStyles, "word/styles.xml")
 	pk.AddRel("word/document.xml", RelNumbering, "word/numbering.xml")
 	pk.AddRel("word/document.xml", RelSettings, "word/settings.xml")
+	// El tema d'Office: Word ensenya els colors i tipus de lletra del tema
+	// a «Disseny», i el que s'hi afegeix a mà encaixa amb el document.
+	pk.Put("word/theme/theme1.xml", []byte(OfficeThemeXML(o.Theme)))
+	pk.SetOverride("word/theme/theme1.xml", ctTheme)
+	pk.AddRel("word/document.xml", RelTheme, "word/theme/theme1.xml")
 
 	w, h := a4W, a4H
 	if strings.EqualFold(o.Page, "letter") {
@@ -205,7 +210,20 @@ func DocxFromTemplate(tpl string) (*Docx, error) {
 // colors de títols del document, perquè el que s'hi afegeix encaixi
 // amb la plantilla.
 func (d *Docx) ThemeFromStyles() Theme {
-	t := GetTheme("")
+	base := GetTheme("")
+	if part, _ := officeThemePart(d.Pkg); part != "" {
+		if doc, err := d.Pkg.XML(part); err == nil {
+			if t, ok := ThemeFromXML(doc); ok {
+				base = t
+			}
+		}
+	}
+	return d.stylesOver(base)
+}
+
+// stylesOver posa a sobre de t els colors dels títols que els estils del
+// document fixen ells mateixos.
+func (d *Docx) stylesOver(t Theme) Theme {
 	sd, err := d.Pkg.XML(d.stylesPart())
 	if err != nil {
 		return t

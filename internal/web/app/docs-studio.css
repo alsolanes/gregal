@@ -55,15 +55,17 @@ body.docs-embedded #docsPanel > header { display: none; }
   -webkit-mask: var(--kind-icon) center / contain no-repeat; mask: var(--kind-icon) center / contain no-repeat; }
 #docsPanel.studio #docsList { flex: 0 1 auto; max-width: min(46ch, 40vw); font-size: var(--t4); height: 36px; }
 #docsPanel.studio .ds-spacer { flex: 1; }
+/* El tema: el nom i una mostra del que es veu; obre el selector (#docsThemes). */
 #docsTheme {
   height: 32px; max-width: 13em; padding: 0 26px 0 30px; border: 1px solid var(--line-hi); border-radius: var(--r-sm, 6px);
-  appearance: none; -webkit-appearance: none; cursor: pointer; color: var(--ink); font: 500 var(--t2) / 1 inherit; font-family: inherit;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  cursor: pointer; color: var(--ink); font: 500 var(--t2) / 1 inherit; font-family: inherit;
   background:
     linear-gradient(90deg, var(--ds-sw1, #0D1417) 0 50%, var(--ds-sw2, #E0A458) 50% 100%) 10px 50% / 12px 12px no-repeat,
     var(--ds-chevron) right 8px center / 12px 12px no-repeat,
     var(--surface);
 }
-#docsTheme option { background: var(--panel); color: var(--ink); }
+#docsTheme[aria-expanded="true"] { border-color: var(--muted); }
 #docsAIBtn { color: var(--ink); border: 1px solid var(--line-hi); }
 #docsAIBtn::before { content: ""; width: 14px; height: 14px; background: var(--accent);
   -webkit-mask: var(--ds-i-spark) center / contain no-repeat; mask: var(--ds-i-spark) center / contain no-repeat; }

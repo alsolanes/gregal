@@ -316,6 +316,11 @@
   // imageName torna el nom d'una imatge de la carpeta del document
   // (images/<nom>), o null: cap altra ruta no es mostra.
   const imageName = src => /^images\/([^/\\:]+)$/.exec(src)?.[1].replace(/^\.\.?$/, '') || null;
+  // imageFiles són les imatges que l'exportació sap posar (PNG, JPEG, GIF)
+  // d'una llista de fitxers enganxats o arrossegats; imageAlt, el peu que
+  // en surt: el nom sense extensió, menys el genèric d'una captura enganxada.
+  const imageFiles = list => [...(list || [])].filter(f => /^image\/(png|jpeg|gif)$/.test(f.type || ''));
+  const imageAlt = name => { const n = String(name || '').replace(/\.\w+$/, ''); return /^(image|imatge|imagen)$/i.test(n) ? '' : n; };
   // active diu quins botons de la barra estan premuts a la selecció: les
   // marques que la cobreixen i el tipus de bloc on és el cursor.
   const MARKS = { bold: M.strong, italic: M.em, underline: M.underline, strike: M.strike, code: M.code, link: M.link };
@@ -734,6 +739,21 @@
       pv.focus();
       ed.run(image(r.body.path, caption));
     };
+    // Les imatges enganxades o arrossegades al text es pugen i van, cadascuna
+    // en el seu bloc, darrere del bloc on és el cursor (o on s'han deixat anar).
+    const putImages = async files => {
+      for (const f of files) {
+        let r;
+        try {
+          r = await edit.upload(f);
+        } catch (err) {
+          return edit.error(err.message || String(err));
+        }
+        if (r.status !== 200) return edit.error(r.body.error || String(r.status));
+        pv.focus();
+        ed.run(image(r.body.path, imageAlt(f.name)));
+      }
+    };
     const cellTools = [];
     for (const [name, label, ca, en] of INSERT) {
       const b = button(label, edit.tx(ca, en), async () => {
@@ -758,6 +778,19 @@
     const pv = new pm.EditorView(page, {
       state: ed.state, dispatchTransaction: tr => ed.dispatch(tr), decorations: empty,
       handleDOMEvents: { focus: () => { ed.focused = true; }, blur: () => { ed.focused = false; } },
+      handlePaste: (v, ev) => {
+        const files = imageFiles(ev.clipboardData?.files);
+        if (files.length) putImages(files);
+        return files.length > 0;
+      },
+      handleDrop: (v, ev) => {
+        const files = imageFiles(ev.dataTransfer?.files);
+        if (!files.length) return false;
+        const at = v.posAtCoords({ left: ev.clientX, top: ev.clientY });
+        if (at) ed.run((st, d) => { d(st.tr.setSelection(pm.TextSelection.near(st.doc.resolve(at.pos)))); return true; });
+        putImages(files);
+        return true;
+      },
       // Una imatge només es carrega de la carpeta del document; qualsevol altra ruta es queda en el peu.
       nodeViews: {
         image: n => {
@@ -783,5 +816,5 @@
     return { apply: ed.apply, focus: () => pv.focus(), get version() { return ed.version; } };
   }
 
-  return { view, ask, editor, onDocChanged, commands, keys, link, style, align, current, active, table, image, imageName, toDoc, toMd };
+  return { view, ask, editor, onDocChanged, commands, keys, link, style, align, current, active, table, image, imageName, imageFiles, imageAlt, toDoc, toMd };
 });

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window = global;
 require('./md.js');
-const { view } = require('./deck-view.js');
+const { view, slideHTML, moveBox, boxOf, edgeAt, imageFiles } = require('./deck-view.js');
 
 // Prou DOM per a la vista: fills en ordre, insertBefore, remove i innerHTML
 // amb un comptador d'escriptures per saber què s'ha tornat a pintar.
@@ -44,6 +44,8 @@ function fakeEdit() {
     async put(id, slide, base) { e.calls.push(['put', id, slide, base]); return e.take({ version: 9, block: { id, slide, version: 9 } }); },
     async post(after, slide) { e.calls.push(['post', after, slide]); return e.take({ version: 9, blocks: [{ id: 'n', slide, version: 9 }] }); },
     async del(id, base) { e.calls.push(['del', id, base]); return e.take({ version: 9 }); },
+    async upload(file) { e.calls.push(['upload', file.name]); return e.take({ path: 'images/' + file.name }); },
+    image: async name => 'blob:' + name,
     take(body) { const r = e.next || { status: 200, body }; e.next = null; return r; },
     tx: (ca, en) => en,
     error: m => e.errors.push(m),
@@ -88,7 +90,7 @@ test('clicking a slide opens the form of its layout; saving sends the whole slid
   const v = view(box, DECK, window.gregalMD.render, ed);
   const b = slidesOf(box).children[1];
   b.onclick({ target: {} });
-  assert.deepEqual(Object.keys(v.editing.fields), ['title', 'body', 'bullets', 'notes']);
+  assert.deepEqual(Object.keys(v.editing.fields), ['title', 'body', 'bullets', 'image', 'notes']);
   assert.equal(v.editing.fields.bullets.value, 'Beta\nObert');
   assert.match(b.text, /Bullets, one per line/);
   await button(b, 'Save').onclick();
@@ -200,5 +202,98 @@ test('the form changes the slide\'s layout: the fields follow it and Save sends 
 });
 
 
+const render = window.gregalMD.render;
 
+test('every element a person can move carries its role, and a placed one its box as percentages of the slide', () => {
+  const html = slideHTML({ layout: 'content', title: 'Fases', body: 'Text', image: 'images/ab.png', boxes: { title: { x: 0.1, y: 0.2, w: 0.5, h: 0.15 } } }, render);
+  assert.match(html, /<h2 data-box="title" class="slide-box" style="left:10%;top:20%;width:50%;height:15%">Fases<\/h2>/);
+  assert.match(html, /<div data-box="body"><p>Text<\/p>/);
+  assert.match(html, /data-box="image" class="slide-pic"><img alt="" draggable="false" data-doc-image="images\/ab.png">/, 'a document image is loaded later with the session');
+  const img = slideHTML({ layout: 'image', title: 'Foto', image: 'images/ab.png', body: 'Peu' }, render);
+  assert.ok(img.indexOf('data-box="image"') < img.indexOf('data-box="body"'), 'the picture is on the left, as in the pptx');
+  assert.match(slideHTML({ layout: 'image', image: '/etc/x.png' }, render), /<p>\/etc\/x.png<\/p>/, 'any other path is only named');
+  const cols = slideHTML({ layout: 'comparison', left_title: 'A', left: 'u', table: [['Fase', 'Mes'], ['Beta', 'Gen']] }, render);
+  assert.match(cols, /data-box="left"><h3>A<\/h3>/);
+  assert.match(cols, /data-box="visual" class="slide-table"><table><tr><th>Fase<\/th><th>Mes<\/th><\/tr><tr><td>Beta<\/td>/, 'a table goes where the pptx puts it');
+  assert.match(slideHTML({ layout: 'big_number', number: '12', caption: 'usuaris' }, render), /data-box="number" class="slide-number">12<\/div><p data-box="caption">usuaris/);
+  assert.doesNotMatch(slideHTML({ layout: 'title', title: 'x', boxes: { title: { x: '1;color:red', y: 0, w: 0.5, h: 0.5 } } }, render), /color:red/, 'a box is only numbers');
+});
 
+test('moving or resizing a box keeps it inside the slide, snaps it to the centre and never makes it vanish', () => {
+  const b = { x: 0.1, y: 0.1, w: 0.4, h: 0.2 };
+  assert.deepEqual(moveBox(b, 0.2, 0.1, ''), { x: 0.3, y: 0.2, w: 0.4, h: 0.2 });
+  assert.deepEqual(moveBox(b, 0.9, -0.5, ''), { x: 0.6, y: 0, w: 0.4, h: 0.2 });
+  assert.deepEqual(moveBox(b, 0.195, 0, ''), { x: 0.3, y: 0.1, w: 0.4, h: 0.2 }, 'the centre snaps to the middle');
+  assert.deepEqual(moveBox(b, 0.1, 0.05, 'se'), { x: 0.1, y: 0.1, w: 0.5, h: 0.25 });
+  assert.deepEqual(moveBox(b, 0.9, 0, 'e'), { x: 0.1, y: 0.1, w: 0.9, h: 0.2 });
+  assert.deepEqual(moveBox(b, 0.5, 0, 'w'), { x: 0.47, y: 0.1, w: 0.03, h: 0.2 });
+  assert.deepEqual(moveBox(b, 0, -0.3, 'n'), { x: 0.1, y: 0, w: 0.4, h: 0.3 });
+  const S = { left: 100, top: 50, width: 800, height: 450 };
+  assert.deepEqual(boxOf({ left: 180, top: 95, width: 400, height: 90 }, S), { x: 0.1, y: 0.1, w: 0.5, h: 0.2 });
+  const r = { left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100 };
+  assert.equal(edgeAt(100, 50, r), '');
+  assert.equal(edgeAt(197, 98, r), 'se');
+  assert.equal(edgeAt(2, 50, r), 'w');
+  assert.deepEqual(imageFiles([{ type: 'image/png' }, { type: 'text/plain' }, { type: 'image/webp' }, { type: 'image/gif' }]).map(f => f.type), ['image/png', 'image/gif']);
+});
+
+test('a moved element is saved in slide.boxes with its base_version, one save after the other; a 409 shows the agent slide', async () => {
+  const box = new Node(fakeDocument), ed = fakeEdit();
+  const v = view(box, DECK, render, ed);
+  const b = slidesOf(box).children[1];
+  const first = v.place('b', 'title', { x: 0.1, y: 0.6, w: 0.5, h: 0.15 });
+  const second = v.place('b', 'body', { x: 0.5, y: 0.1, w: 0.4, h: 0.4 });
+  await first;
+  assert.match(b.innerHTML, /data-box="title" class="slide-box" style="left:10%;top:60%/);
+  await second;
+  assert.deepEqual(ed.calls[0], ['put', 'b', { ...DECK.blocks[1].slide, boxes: { title: { x: 0.1, y: 0.6, w: 0.5, h: 0.15 } } }, 2]);
+  assert.deepEqual(ed.calls[1][2].boxes, { title: { x: 0.1, y: 0.6, w: 0.5, h: 0.15 }, body: { x: 0.5, y: 0.1, w: 0.4, h: 0.4 } });
+  assert.equal(ed.calls[1][3], 9, 'the second save starts from the version the first one left');
+
+  ed.reply({ status: 409, body: { error: 'changed', block: { id: 'c', slide: { layout: 'two_columns', title: 'Riscos (agent)' }, version: 12 } } });
+  await v.place('c', 'left', { x: 0, y: 0, w: 0.5, h: 0.5 });
+  assert.match(slidesOf(box).children[2].text, /Riscos \(agent\)/);
+  assert.doesNotMatch(slidesOf(box).children[2].innerHTML, /slide-box/);
+  assert.match(ed.errors.at(-1), /The agent had changed this slide/);
+
+  ed.reply({ status: 400, body: { error: 'slide box' } });
+  await v.place('a', 'title', { x: 0, y: 0, w: 0.5, h: 0.5 });
+  assert.doesNotMatch(slidesOf(box).children[0].innerHTML, /slide-box/, 'a refused box goes back');
+  assert.match(ed.errors.at(-1), /Could not move the element: slide box/);
+});
+
+test('an image dropped on a slide is uploaded and goes in it, or in a new image slide after it if its layout has none', async () => {
+  const box = new Node(fakeDocument), ed = fakeEdit();
+  const v = view(box, DECK, render, ed);
+  await v.addImage('b', { name: 'foto.png', type: 'image/png' });
+  assert.deepEqual(ed.calls.slice(0, 2), [['upload', 'foto.png'], ['put', 'b', { ...DECK.blocks[1].slide, image: 'images/foto.png' }, 2]]);
+  await v.addImage('a', { name: 'logo.png', type: 'image/png' });
+  assert.deepEqual(ed.calls.at(-1), ['post', 'a', { layout: 'image', image: 'images/logo.png' }]);
+  assert.deepEqual(ids(box), ['a', 'n', 'b', 'c']);
+  assert.equal(v.editing, null, 'no form opens: the image is on the slide');
+  ed.reply({ status: 400, body: { error: 'image: only PNG, JPEG or GIF images' } });
+  await v.addImage('b', { name: 'x.png', type: 'image/png' });
+  assert.match(ed.errors.at(-1), /only PNG/);
+  assert.equal(ed.calls.at(-1)[0], 'upload', 'nothing is saved after a failed upload');
+});
+
+test('the form takes a pasted image, switching to the image layout if needed, and can reset the positions', async () => {
+  const box = new Node(fakeDocument), ed = fakeEdit();
+  const deck = { ...DECK, blocks: [{ id: 'a', md: '', slide: { layout: 'title', title: 'Portada', boxes: { title: { x: 0, y: 0, w: 0.5, h: 0.2 } } }, version: 1 }] };
+  const v = view(box, deck, render, ed);
+  const a = slidesOf(box).children[0];
+  v.open('a');
+  let prevented = false;
+  v.editing.form.onpaste({ clipboardData: { files: [{ name: 'shot.png', type: 'image/png' }] }, preventDefault() { prevented = true; } });
+  assert.ok(prevented);
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(v.editing.layout, 'image');
+  assert.deepEqual(Object.keys(v.editing.fields), ['title', 'image', 'body', 'notes']);
+  assert.equal(v.editing.fields.image.value, 'images/shot.png');
+  assert.equal(v.editing.fields.title.value, 'Portada');
+  assert.ok(button(a, 'Upload an image…'), 'the image field has an upload button');
+  button(a, 'Reset positions').onclick();
+  assert.equal(button(a, 'Reset positions'), undefined);
+  await button(a, 'Save').onclick();
+  assert.deepEqual(ed.calls.at(-1), ['put', 'a', { layout: 'image', title: 'Portada', image: 'images/shot.png' }, 1]);
+});

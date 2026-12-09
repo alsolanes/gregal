@@ -180,6 +180,15 @@ func TestDeckRefusaLayoutIContingutDAltreTipus(t *testing.T) {
 	if _, err := s.InsertSlide(d.ID, "", ooxml.SlideSpec{Layout: "content", Title: "x", Chart: buit}, AuthorAgent); err == nil {
 		t.Fatal("gràfic sense dades acceptat")
 	}
+	// Les caixes manuals han de ser rols coneguts i dins de la diapositiva.
+	fora := map[string]ooxml.SlideBox{"title": {X: 0.7, Y: 0, W: 0.5, H: 0.2}}
+	if _, err := s.InsertSlide(d.ID, "", ooxml.SlideSpec{Layout: "content", Title: "x", Boxes: fora}, AuthorAgent); err == nil {
+		t.Fatal("caixa fora de la diapositiva acceptada")
+	}
+	dins := map[string]ooxml.SlideBox{"title": {X: 0.1, Y: 0.6, W: 0.5, H: 0.2}}
+	if d2, err := s.InsertSlide(d.ID, "", ooxml.SlideSpec{Layout: "content", Title: "x", Boxes: dins}, AuthorUser); err != nil || d2.Blocks[0].Slide.Boxes["title"] != dins["title"] {
+		t.Fatalf("caixa vàlida: %v", err)
+	}
 	if _, err := s.Insert(d.ID, "", "# text", AuthorAgent); err == nil {
 		t.Fatal("markdown a una presentació")
 	}
@@ -357,5 +366,30 @@ func TestFullReferenciaCircular(t *testing.T) {
 	}
 	if v := d.Blocks[1].Values; v["A1"] != "#REF!" || v["B1"] != "2" {
 		t.Fatalf("valors de Resum %v", v)
+	}
+}
+
+// El tema del document es desa, avisa qui mira i refusa un tema que no hi és.
+func TestSetTheme(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	s := obre(t)
+	d, _ := s.Create("Plan", "a", AuthorAgent)
+	ch, stop := s.Watch(d.ID)
+	defer stop()
+	d2, err := s.SetTheme(d.ID, "Ocean", AuthorUser)
+	if err != nil || d2.Theme != "ocean" || d2.Version != d.Version+1 {
+		t.Fatalf("%+v %v", d2, err)
+	}
+	if c := <-ch; c.Op != "theme" || c.Theme != "ocean" || c.Author != AuthorUser || c.Version != d2.Version {
+		t.Fatalf("canvi %+v", c)
+	}
+	if g, _ := s.Get(d.ID); g.Theme != "ocean" {
+		t.Fatalf("no desat: %q", g.Theme)
+	}
+	if _, err := s.SetTheme(d.ID, "no-existeix", AuthorUser); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("tema desconegut: %v", err)
+	}
+	if d3, err := s.SetTheme(d.ID, "", AuthorUser); err != nil || d3.Theme != "" {
+		t.Fatalf("tornar al per defecte: %+v %v", d3, err)
 	}
 }

@@ -6,6 +6,13 @@
   - les trencades de caché passen d'1–10 per execució a cap;
   - la mediana de peticions passa de 14 a 11;
   - el cost de llista total baixa d'un 19%.
+- **Gregal Docs: cada document té el seu tema, i es poden importar temes d'Office.** El tema es desa al document (abans era una tria del navegador que només viatjava a la descàrrega), i el veuen igual la pàgina, les diapositives, l'exportació, les altres finestres i l'app d'Android. El tria la persona al selector de la capçalera o el vent amb l'eina `doc` (`themes` i `theme`).
+  - Hi ha 23 temes de sèrie, amb Gregal com a tema per defecte (o la marca activa, si n'hi ha), i les marques instal·lades.
+  - «Importa d'Office…» porta la paleta i els tipus de lletra d'un `.thmx`, `.dotx`, `.potx` o `.xltx`. D'un Word o un PowerPoint també se'n desa el fitxer, que fa de plantilla de l'exportació (capçaleres, peus, màsters i layouts). «Baixa per a Office» dona el tema com a `.thmx` per a Word, PowerPoint i Excel.
+  - El Word exportat porta el tema com a tema d'Office: la pestanya Disseny de Word en mostra els colors i els tipus de lletra.
+  - Si en un navegador s'havia triat un tema per a un document, es passa al document la primera vegada que s'obre.
+- **Gregal Docs: les diapositives es componen a mà.** El títol, el text, les columnes, la xifra, la imatge i el gràfic es poden arrossegar i redimensionar des de les vores. La caixa es desa a la diapositiva (`boxes`) i el PowerPoint exportat la col·loca al mateix lloc.
+- **Gregal Docs: imatges enganxades o arrossegades.** Una imatge enganxada o deixada anar en un document de text o en una diapositiva es puja i hi queda posada. En una presentació també es pot pujar des del disc o començar una diapositiva d'imatge.
 
 ## v1.133.0 - 2026-12-08 - Vents més àgils amb models oberts: menys passos, més caché i apps que funcionen al seu enllaç
 

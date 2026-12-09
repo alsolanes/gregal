@@ -18,7 +18,10 @@ description: Word documents with real styles, templates, tracked changes and com
   are on by default. `page: letter` for US, `landscape: true` for wide tables.
 - Leave `theme` empty unless the user asks for a particular look: empty uses
   the user's active branding (colours, fonts and logo in the header) or the
-  default. Otherwise: default, modern, nature, elegant, mono.
+  default. Otherwise a theme name: gregal, default, mono, minimal, slate, graphite,
+  academic, editorial, regal, modern, tech, ocean, teal, nature, forest, citrus,
+  elegant, lavender, berry, coral, sunset, terracotta, sand, or one imported from
+  Office (the `doc` tool's `themes` action lists them all).
 - Do not use `#` for the document title if you passed `title` (it would be
   repeated). Start sections with `##` in that case.
 

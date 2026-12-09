@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"gregal/internal/brand"
 	"gregal/internal/gdocs"
 	"gregal/internal/ooxml"
 	"gregal/internal/tema"
@@ -33,7 +34,12 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "format: a " + d.Kind + " exports only as " + format})
 		return
 	}
-	// El tema el tria la persona a Gregal Docs (?theme=); sense, docsTheme.
+	// El tema: el del document (Doc.Theme) o, sense, docsTheme. ?theme= el
+	// canvia només per a aquesta baixada (els clients que encara el passen).
+	theme := d.Theme
+	if q := r.URL.Query().Get("theme"); q != "" {
+		theme = q
+	}
 	// Les imatges només surten de la carpeta del document.
 	images := func(src string) (string, error) { return st.ImagePath(d.ID, src) }
 	var pkg *ooxml.Package
@@ -49,7 +55,11 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 		for _, b := range d.Blocks {
 			spec.Slides = append(spec.Slides, *b.Slide)
 		}
-		p := ooxml.NewPptx(docsTheme(r.URL.Query().Get("theme")), d.Title)
+		p, err := deckPptx(d, theme)
+		if err != nil {
+			writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
 		p.ResolveImage = images
 		warns, err := p.BuildSlides(spec)
 		if err != nil {
@@ -63,7 +73,11 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 		pkg = p.Pkg
 		ctype = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 	default:
-		x := ooxml.NewDocx(ooxml.DocxOptions{Title: d.Title, PageNumbers: true, Theme: docsTheme(r.URL.Query().Get("theme"))})
+		x, err := docDocx(d, theme)
+		if err != nil {
+			writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
 		x.ResolveImage = images
 		x.AppendMarkdown(withoutTitleHeading(d.Markdown(), d.Title))
 		pkg = x.Pkg
@@ -79,6 +93,40 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+senseEspais(name)+"\"; filename*=UTF-8''"+url.PathEscape(name))
 	_, _ = w.Write(data)
+}
+
+// docDocx és el Word buit on va un document de text amb el tema theme: la
+// plantilla del tema, si és un tema importat d'un Word (sense el cos de la
+// plantilla), o un de nou amb el tema (docsTheme).
+func docDocx(d gdocs.Doc, theme string) (*ooxml.Docx, error) {
+	if tpl := brand.OfficeTemplate(theme, "docx"); tpl != "" {
+		x, err := ooxml.DocxFromTemplate(tpl)
+		if err != nil {
+			return nil, err
+		}
+		x.ReplaceBody("")
+		return x, nil
+	}
+	return ooxml.NewDocx(ooxml.DocxOptions{Title: d.Title, PageNumbers: true, Theme: docsTheme(theme)}), nil
+}
+
+// deckPptx és el PowerPoint buit on va una presentació amb el tema theme:
+// la plantilla del tema sense les diapositives, si és un tema importat
+// d'un PowerPoint, o un de nou amb el tema (docsTheme).
+func deckPptx(d gdocs.Doc, theme string) (*ooxml.Pptx, error) {
+	if tpl := brand.OfficeTemplate(theme, "pptx"); tpl != "" {
+		p, err := ooxml.PptxFromTemplate(tpl)
+		if err != nil {
+			return nil, err
+		}
+		for i := len(p.SlideParts()) - 1; i >= 0; i-- {
+			if err := p.DeleteSlide(i); err != nil {
+				return nil, err
+			}
+		}
+		return p, nil
+	}
+	return ooxml.NewPptx(docsTheme(theme), d.Title), nil
 }
 
 // sheetXlsx és el llibre d'Excel d'un full de càlcul, amb les fórmules.
@@ -209,17 +257,21 @@ func (s *Server) handleDoc(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleDocTheme dona les propietats CSS de la pàgina d'un document de
-// text, tretes del tema amb què s'exporta a Word (docsTheme), perquè la
-// pàgina del web i el docx s'assemblin, i els temes que es poden triar.
+// handleDocTheme dona les propietats CSS de la pàgina d'un document, tretes
+// del tema amb què s'exporta (docsTheme), perquè la pàgina del web i el
+// docx o el pptx s'assemblin, i els temes que es poden triar.
 //
-//	GET /api/docs/theme?theme=<nom>
+//	GET /api/docs/theme?name=<nom> (o ?theme=, el nom d'abans)
 func (s *Server) handleDocTheme(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "GET required", http.StatusMethodNotAllowed)
 		return
 	}
-	t := docsTheme(r.URL.Query().Get("theme"))
+	name := r.URL.Query().Get("name")
+	if name == "" {
+		name = r.URL.Query().Get("theme")
+	}
+	t := docsTheme(name)
 	var list []map[string]string
 	for _, n := range ooxml.ThemeNames() {
 		x := ooxml.GetTheme(n)
@@ -240,21 +292,10 @@ func withoutTitleHeading(md, title string) string {
 	return md
 }
 
-// docsTheme és el tema d'un document de Gregal Docs: el que s'hagi triat
-// (un nom de ooxml.ThemeNames) o, sense, la marca activa si n'hi ha una i,
-// si no, «gregal». Un nom desconegut és com no triar-ne cap.
-func docsTheme(name string) ooxml.Theme {
-	name = strings.ToLower(strings.TrimSpace(name))
-	for _, n := range ooxml.ThemeNames() {
-		if n == name {
-			return ooxml.GetTheme(n)
-		}
-	}
-	if ooxml.DefaultThemeName() != "default" {
-		return ooxml.GetTheme("")
-	}
-	return ooxml.GetTheme("gregal")
-}
+// docsTheme és el tema d'un document de Gregal Docs (gdocs.ThemeOf): el
+// que s'hagi triat o, sense, la marca activa si n'hi ha una i, si no,
+// «gregal». Un nom desconegut és com no triar-ne cap.
+func docsTheme(name string) ooxml.Theme { return gdocs.ThemeOf(name) }
 
 // handleDocStream envia un event `block` per cada canvi del document des
 // que s'obre. Les capçaleres surten de seguida, ja subscrit, perquè el
