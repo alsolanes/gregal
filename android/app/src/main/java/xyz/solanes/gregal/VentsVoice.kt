@@ -70,6 +70,9 @@ internal object VentsSpeaker {
     private val _speaking = MutableStateFlow<String?>(null)
     /** La clau del missatge que s'està llegint (null si cap). */
     val speaking: StateFlow<String?> = _speaking
+    private val _wordAt = MutableStateFlow<Long?>(null)
+    /** Quan (uptime, ms) ha començat l'última paraula que llegeix; null si el motor encara no n'ha anunciada cap. La boca del vent hi va. */
+    val wordAt: StateFlow<Long?> = _wordAt
 
     private fun engine(ctx: Context): TextToSpeech? {
         tts?.let { return it }
@@ -80,6 +83,9 @@ internal object VentsSpeaker {
         }
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
+            override fun onRangeStart(id: String?, start: Int, end: Int, frame: Int) {
+                _wordAt.value = android.os.SystemClock.uptimeMillis()
+            }
             override fun onDone(id: String?) { if (_speaking.value == id) _speaking.value = null }
             @Deprecated("Deprecated in Java") override fun onError(id: String?) { if (_speaking.value == id) _speaking.value = null }
         })
@@ -92,6 +98,7 @@ internal object VentsSpeaker {
         if (clean.isBlank()) return
         val t = engine(ctx) ?: return
         _speaking.value = key
+        _wordAt.value = null
         val go = {
             val loc = speechLocale(lang)
             // Sense veu catalana instal·lada, la del telèfon (millor que res).
