@@ -2,9 +2,14 @@
 
 ## Unreleased
 
+## v1.134.1 - 2026-12-09 - Codi dins dels Vents, un xat més net i ordres de projecte sense targeta
+
+- **Les ordres normals dins de la carpeta de projectes ja no demanen permís.** Un vent que fa una web o un joc a `~/gregal/projectes` edita amb `sed -i`, escriu amb `> fitxer` i ho prova sense targeta, escrigui la carpeta com l'escrigui (`C:\Users\…`, `/c/Users/…`, `~/gregal/projectes`, `$HOME/…`). L'script d'un `sed` (com `'/<script>/,/<\/script>/p'`) ja no es pren per un camí fora del projecte: a la prova del joc, un `sed -i` i un `node --check` de la mateixa carpeta demanaven permís. Esborrar-ho tot, escriure fora de la carpeta i les portes dures continuen preguntant.
+- **`sed -i` fora del projecte pregunta.** `sed -i` i `perl -i` reescriuen el fitxer que reben, però no comptaven com a escriptura: `sed -i … ~/.bashrc` passava sense preguntar. Ara fora del projecte demanen permís com qualsevol escriptura, i `$HOME/…` es mira com `~/…`.
 - **Xat net: una sola barra fins que hi escrius.** En repòs, el xat només ensenya els missatges i el camp amb el botó d'enviar. El model, «A fons», l'equip, la veu i a qui parles (web) i el «+», el cadenat i «Planifica primer» (Android) surten en tocar el camp, i se'n tornen quan perd el focus i és buit. Web i Android fan el mateix.
 - **Android: un sol botó per als permisos al xat de Codi.** El «+» ja no repeteix «Permisos»: és al cadenat del costat, que obre el mateix diàleg.
 - **Web: Codi dins dels Vents.** Com a Android, programar ja no és un producte a part: als Vents, la secció «Codi» té «Programar en una carpeta», que et fa triar la carpeta i obre el xat amb Gregal treballant-hi (el xip «Treballant a» la mostra i la canvia). Les converses de Codi d'abans surten a la mateixa secció amb la seva carpeta i s'obren on eren (`/?conv=<nom>`). La barra d'icones i el commutador de productes ja no ofereixen Codi.
+- **Android: el vent viu a la capçalera del xat.** Al costat del nom, amb l'humor del torn i les reaccions; a la cantonada de baix tapava l'última resposta i les respostes ràpides. Les transicions, la barra inferior i el compositor es mouen amb més sentit, i tot respecta el «sense moviment».
 
 ## v1.134.0 - 2026-12-09 - Google al calendari, el correu i el Drive, i un Android més net
 
