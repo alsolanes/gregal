@@ -210,6 +210,8 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	scope, interactive := ctx.Value(interactiveWindKey{}).(windTurnScope)
 	// El rastre (winds_trace.go) és d'aquest bucle: els de dins no l'hereten.
 	ctx, traceOn := takeWindTrace(ctx)
+	// La feina que es desa amb la resposta (winds_work.go): també és d'aquest bucle.
+	ctx, work := takeWindWork(ctx)
 	// El mode Pla fa servir aquest mateix bucle, però no és un xat de vent:
 	// només eines de lectura i els seus propis missatges.
 	planTurn := isPlanTurn(ctx)
@@ -385,7 +387,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			flushReason()
 			return out, err
 		},
-		RunTool: tracer.wrapRunTool(shots.wrap(func(ctx context.Context, name, argsJSON string) (string, []string, error) {
+		RunTool: tracer.wrapRunTool(work.wrap(shots.wrap(func(ctx context.Context, name, argsJSON string) (string, []string, error) {
 			// Only known native tool NAMES are public. Never expose arguments,
 			// results or arbitrary model-supplied/MCP names as a summary.
 			if name == "bash" && bashDetach {
@@ -500,7 +502,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				s.noteWindOutput(ctx, name, argsJSON, out)
 			}
 			return out, imgs, err
-		})),
+		}))),
 		Decide: func(name, argsJSON string) (string, string) {
 			// load_tool només mostra una definició: no demana res a ningú.
 			if name == loadToolName && toolLoader != nil {

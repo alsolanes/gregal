@@ -62,6 +62,10 @@ type Message struct {
 	// aquest torn (la UI les ensenya sota la resposta). Com ResultRefs, no
 	// viatgen mai al provider.
 	Shots []MessageShot `json:"shots,omitempty"`
+	// Work és el que l'assistent ha fet en aquest torn (cada eina amb els
+	// arguments i el resultat retallats, i quant ha trigat): la UI el mostra
+	// plegat damunt la resposta. Com Shots, no viatja mai al provider.
+	Work *MessageWork `json:"work,omitempty"`
 	// ReasoningContent és el raonament que el proveïdor ha tornat amb
 	// aquesta crida d'eina (reasoning_content). Els models de raonament que
 	// criden eines l'exigeixen de tornada dins de la mateixa cadena de
@@ -69,6 +73,23 @@ type Message struct {
 	// persistència (MarshalJSON) no el desa. Buit = el proveïdor no en fa
 	// servir i el camp no s'envia mai.
 	ReasoningContent string `json:"reasoning_content,omitempty"`
+}
+
+// MessageWork és la feina d'un torn: quant ha durat, les eines que ha cridat
+// (les últimes, si eren moltes) i quantes n'ha cridat en total.
+type MessageWork struct {
+	Ms    int64      `json:"ms"`
+	Total int        `json:"total"`
+	Steps []WorkStep `json:"steps,omitempty"`
+}
+
+// WorkStep és una crida d'eina tal com es pot ensenyar: el nom, els
+// arguments i el resultat retallats, i si ha fallat.
+type WorkStep struct {
+	Tool   string `json:"tool"`
+	Args   string `json:"args,omitempty"`
+	Result string `json:"result,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
 }
 
 // MessageShot és una captura d'un torn: l'identificador (servit a
@@ -147,6 +168,7 @@ func marshalMessage(m Message, sanitize bool) ([]byte, error) {
 		w.RelatedRunID = 0
 		w.ResultRefs = nil
 		w.Shots = nil
+		w.Work = nil
 		w.Kind = ""
 		w.CrewRunID = ""
 		w.ToolCalls = safeToolCalls(m.ToolCalls)

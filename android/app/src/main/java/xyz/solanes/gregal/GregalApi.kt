@@ -1886,11 +1886,17 @@ internal class PetMsgDto(
     val relatedRunId: Long = 0L, val resultRefs: List<String> = emptyList(),
     val shots: List<MsgShotDto> = emptyList(),
     val by: MsgByDto? = null,
+    val work: MsgWorkDto? = null,
 ) {
     fun toPetMsg() = GregalViewModel.PetMsg(from, text, speakerId, speakerName, ts = msgMillis(ts), kind = kind, id = id,
         relatedRunId = relatedRunId, resultRefs = resultRefs, by = by?.let { MsgBy(it.id, it.name) },
-        shots = shots.filter { it.shotUrl.startsWith("/api/ordinador/accions/captura?id=") }.map { MsgShot(it.id, it.title, it.url, it.shotUrl) })
+        shots = shots.filter { it.shotUrl.startsWith("/api/ordinador/accions/captura?id=") }.map { MsgShot(it.id, it.title, it.url, it.shotUrl) },
+        work = work?.takeIf { it.total > 0 }?.let { w -> MsgWork(w.ms, w.total, w.steps.map { MsgWorkStep(it.tool, it.args, it.result, it.failed) }) })
 }
+
+/** El que el vent ha fet per arribar a la resposta (winds_work.go). */
+@Serializable internal class MsgWorkDto(val ms: Long = 0L, val total: Int = 0, val steps: List<MsgWorkStepDto> = emptyList())
+@Serializable internal class MsgWorkStepDto(val tool: String = "", val args: String = "", val result: String = "", val failed: Boolean = false)
 
 /** El vent que ha passat l'encàrrec (task 160). */
 @Serializable internal class MsgByDto(val id: String = "", val name: String = "")

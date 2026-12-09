@@ -1378,7 +1378,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 val r = rows[i]
                 if (r.from != "pet" || r.streaming || r.kind == "consult") continue
                 val k = TurnTraceLogic.key(wind.id, r.text)
-                if (seen.add(k)) tracesDone[k]?.let { at[i] = it }
+                // El d'aquest dispositiu (amb el raonament) o, si no hi és, la feina que el servidor desa amb la resposta.
+                if (seen.add(k)) (tracesDone[k] ?: r.work?.let { TurnTraceLogic.fromWork(k + "|work", it) })?.let { at[i] = it }
             }
             at
         }
@@ -1505,7 +1506,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     }
                     // El que va fer per arribar a aquesta resposta: «N passos» el torna a obrir.
                     traceAt[idx]?.let { t ->
-                        TurnStepsChip(lang, accent, t.steps, open = t.id in openTraces) { toggleTrace(t.id) }
+                        val w = m.work
+                        TurnStepsChip(lang, accent, maxOf(t.steps, w?.total ?: 0), open = t.id in openTraces, workedMs = w?.ms) { toggleTrace(t.id) }
                         if (t.id in openTraces) TurnTracePanel(lang, accent, t, live = false)
                     }
                 }
