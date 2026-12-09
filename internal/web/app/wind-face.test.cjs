@@ -117,11 +117,11 @@ test('with a theme every face uses its pack; in free mode each wind uses its own
   assert.equal(pack(winds.face(plain, true)), 'esperit');
   winds.setAvatarTheme('free');
   assert.equal(pack(winds.face(xaloc)), 'esperit');
-  assert.equal(pack(winds.face(plain)), 'folk', 'no avatar of its own: Llegendes');
+  assert.equal(pack(winds.face(plain)), 'pelut', 'no avatar of its own: Peluts');
   winds.setAvatarTheme('cares');
   assert.equal(pack(winds.face(xaloc)), null);
   winds.setAvatarTheme('bufador');
-  assert.equal(winds.avatarTheme(), 'folk', 'an unknown theme falls back to Llegendes');
+  assert.equal(winds.avatarTheme(), 'pelut', 'an unknown theme falls back to Peluts');
 });
 
 // 101: what a block of CSS holds, braces matched.
@@ -271,9 +271,10 @@ test('a small Cares face is handed to the clay player as a still face; large one
   assert.deepEqual(played, []);
 });
 
-test('Llegendes (folk) is the default pack: a felt character per wind, tinted, with its own eyes', () => {
+test('Peluts is the default pack; Llegendes (folk): a felt character per wind, tinted, with its own eyes', () => {
   const { winds } = load({ folk:true });
-  assert.equal(winds.avatarTheme(), 'folk');
+  assert.equal(winds.avatarTheme(), 'pelut', 'the felt tions looked alike and brown: Peluts by default');
+  winds.setAvatarTheme('folk');
   const cast = new Set();
   for (const id of ['gregal', 'xaloc', 'mestral', 'ponent', 'garbi', 'rierol']) {
     const svg = winds.face({ id, name:id, color:'#EFC69A' });

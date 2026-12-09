@@ -158,10 +158,10 @@ internal fun windPackSample(pack: String, size: Int): Int = if (pack == "rosa" |
 val LocalAvatarTheme = compositionLocalOf { "cares" }
 
 internal fun avatarThemeOf(raw: String): String =
-    org.json.JSONObject(raw).optString("avatarTheme").takeIf { it == "free" || it in windPacks } ?: "folk"
+    org.json.JSONObject(raw).optString("avatarTheme").takeIf { it == "free" || it in windPacks } ?: "pelut"
 
 internal fun windPack(theme: String, style: WindStyle): String =
-    if (theme != "free") theme else style.pack.takeIf { it in windPacks } ?: "folk"
+    if (theme != "free") theme else style.pack.takeIf { it in windPacks } ?: "pelut"
 
 /** "winds.avatarCares", "winds.avatarEsperit", "winds.avatarCap", "winds.avatarRosa", "winds.avatarMinairo", "winds.avatarPelut", "winds.avatarFree". */
 internal fun avatarLabelKey(pack: String) = "winds.avatar" + pack.replaceFirstChar { it.uppercase() }

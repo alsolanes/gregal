@@ -899,7 +899,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         selectedWindThreads.clear()
         rotllanaHistoryRequests.clear()
         _winds.value = emptyList()
-        _avatarTheme.value = "folk"
+        _avatarTheme.value = "pelut"
         _me.value = MeInfo()
         _userName.value = ""
         _userColor.value = USER_DEFAULT_COLOR
@@ -4162,7 +4162,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-    private val _avatarTheme = MutableStateFlow("folk")
+    private val _avatarTheme = MutableStateFlow("pelut")
     /** El tema d'avatars del compte (`avatarTheme` de GET /api/winds): un paquet per a tots els vents, o "free". */
     val avatarTheme: StateFlow<String> = _avatarTheme
 
@@ -7320,7 +7320,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                       /** kind "doc": el document que el vent ha escrit, per a la targeta. */
                       val doc: DocRef? = null,
                       /** Un encàrrec que un altre vent ha passat a aquest: qui el demana. */
-                      val by: MsgBy? = null) {
+                      val by: MsgBy? = null,
+                      /** El que ha fet per arribar a la resposta: «Ha treballat 12s · 6 passos». */
+                      val work: MsgWork? = null) {
         val proactive: Boolean get() = from != "user" && id.isNotBlank() && (relatedRunId > 0 || resultRefs.isNotEmpty())
         /**
          * La resposta d'un vent, no l'avís «Memòria actualitzada» que arriba just

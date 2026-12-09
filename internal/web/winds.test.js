@@ -108,7 +108,7 @@ test('«Avatars» in Preferences offers every pack and Free, and a pack draws ev
   assert.equal(byText(box,'button','Cares').getAttribute('aria-pressed'),'false');
   assert.deepEqual(packsOf(f,state),['esperit','esperit']);
   await byText(box,'button','Lliure').click();
-  assert.deepEqual(packsOf(f,state),['folk','esperit'],'Free: each wind with its own avatar (none chosen is Llegendes)');
+  assert.deepEqual(packsOf(f,state),['pelut','esperit'],'Free: each wind with its own avatar (none chosen is Peluts)');
 });
 
 
