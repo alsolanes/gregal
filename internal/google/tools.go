@@ -14,29 +14,35 @@ import (
 )
 
 // Tool és una acció que l'agent pot fer amb el compte. Read: només llegeix;
-// la resta (Act) necessiten el permís «send» de la connexió.
+// la resta (Act) necessiten el permís «send» de la connexió, els àmbits
+// d'ActionScopes i l'aprovació de la persona a cada crida.
 type Tool struct {
 	Name        string
 	Read        bool
 	Description string
-	Arguments   string // esquema JSON curt, per al model
-	Scope       string // l'àmbit que cal haver concedit
+	Arguments   string   // esquema JSON curt, per al model
+	Scopes      []string // n'hi ha prou amb un d'aquests àmbits concedit
 }
+
+var (
+	calendarReadScopes = []string{scopeCalendarRead, scopeCalendarAll, scopeEvents, scopeEventsRead}
+	gmailReadScopes    = []string{scopeGmailRead, scopeGmailModify, scopeMailAll}
+)
 
 // Tools són les accions que ofereix un compte de Google.
 var Tools = []Tool{
 	{"calendar_events", true, "Events of the primary calendar between two dates (RFC 3339 or YYYY-MM-DD; default: the next 7 days). Optional text query.",
-		`{"from":"2026-12-01","to":"2026-12-08","query":"","max":25}`, "https://www.googleapis.com/auth/calendar.events"},
+		`{"from":"2026-12-01","to":"2026-12-08","query":"","max":25}`, calendarReadScopes},
 	{"gmail_search", true, "Search the mailbox with Gmail syntax (from:, subject:, is:unread, newer_than:2d…). Returns id, date, from, subject and snippet.",
-		`{"query":"is:unread newer_than:1d","max":15}`, "https://www.googleapis.com/auth/gmail.readonly"},
+		`{"query":"is:unread newer_than:1d","max":15}`, gmailReadScopes},
 	{"gmail_read", true, "Read one message by id (from gmail_search): headers and plain-text body.",
-		`{"id":"18c…"}`, "https://www.googleapis.com/auth/gmail.readonly"},
+		`{"id":"18c…"}`, gmailReadScopes},
 	{"drive_search", true, "Search Google Drive files by name or content. Returns name, type, date and link.",
-		`{"query":"pressupost 2026","max":15}`, "https://www.googleapis.com/auth/drive.readonly"},
+		`{"query":"pressupost 2026","max":15}`, []string{scopeDriveRead, scopeDriveAll}},
 	{"calendar_create", false, "Create an event in the primary calendar. start/end RFC 3339 (or YYYY-MM-DD for all-day).",
-		`{"summary":"Dentista","start":"2026-12-03T10:00:00+01:00","end":"2026-12-03T10:30:00+01:00","location":"","description":""}`, "https://www.googleapis.com/auth/calendar.events"},
+		`{"summary":"Dentista","start":"2026-12-03T10:00:00+01:00","end":"2026-12-03T10:30:00+01:00","location":"","description":""}`, []string{scopeEvents, scopeCalendarAll}},
 	{"gmail_draft", false, "Prepare a draft (never sends: the user sends it from Gmail). to, subject and plain-text body.",
-		`{"to":"anna@example.com","subject":"…","body":"…"}`, "https://www.googleapis.com/auth/gmail.compose"},
+		`{"to":"anna@example.com","subject":"…","body":"…"}`, []string{scopeGmailCompose, scopeGmailModify, scopeMailAll}},
 }
 
 // FindTool torna l'acció pel nom.
@@ -47,6 +53,17 @@ func FindTool(name string) (Tool, bool) {
 		}
 	}
 	return Tool{}, false
+}
+
+// ScopeError: el compte no ha concedit l'àmbit que l'acció necessita. Per a
+// una acció vol dir que la persona encara no ha permès accions a Google.
+type ScopeError struct{ Tool Tool }
+
+func (e *ScopeError) Error() string {
+	if !e.Tool.Read {
+		return "this Google account has not granted actions yet: the user allows them with «Allow actions» in Connections, and Google asks them. Tell them what you would do instead"
+	}
+	return "this Google account did not grant " + e.Tool.Name + " (it was connected before Gregal asked for it): the user disconnects it and connects it again in Connections"
 }
 
 func clamp(n, def, max int) int {
@@ -73,12 +90,24 @@ func parseWhen(s string, def time.Time) (time.Time, bool, error) {
 	return def, false, fmt.Errorf("unreadable date %q (use RFC 3339 or YYYY-MM-DD)", s)
 }
 
-// Run executa una acció amb els arguments JSON i en torna el text per al model.
+// Run executa una acció amb els arguments JSON i en torna el text per al
+// model. Abans de cridar Google comprova que el compte n'hagi concedit l'àmbit.
 func (c *Client) Run(ctx context.Context, name, args string) (string, error) {
-	if strings.TrimSpace(args) == "" {
+	tool, ok := FindTool(name)
+	if !ok {
+		return "", fmt.Errorf("unknown Google action %q", name)
+	}
+	t, err := c.Token(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !t.HasAny(tool.Scopes) {
+		return "", &ScopeError{Tool: tool}
+	}
+	if strings.TrimSpace(args) == "" || strings.TrimSpace(args) == "null" {
 		args = "{}"
 	}
-	switch name {
+	switch tool.Name {
 	case "calendar_events":
 		var a struct {
 			From, To, Query string

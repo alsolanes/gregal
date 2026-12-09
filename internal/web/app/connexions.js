@@ -97,7 +97,14 @@ export const connexions = {
       }
       if (c.status !== 'disconnected') {
         acts.append(boto(L('Comprova', 'Check'), () => fes(() => api('/api/connexions/check', { id: c.id }), L('Comprovat.', 'Checked.'))));
-        if ((c.capabilities || []).includes('send')) {
+        if (c.service === 'google' && c.status === 'connected' && !(c.capabilities || []).includes('send')) {
+          // Consentiment gradual: el compte només llegeix; actuar (crear
+          // esdeveniments i esborranys) és un segon consentiment de Google.
+          const abans = c.error || '';
+          acts.append(boto(L('Deixa actuar', 'Allow actions'), () => this.connecta({ id: c.id, grant: 'actions' }, diu, torna,
+            x => ((x.capabilities || []).includes('send') && (x.allowed || []).includes('send')) || (x.error || '') !== abans,
+            x => (x.allowed || []).includes('send') ? L('Ara pot crear esdeveniments i esborranys (et demanarà permís cada vegada).', 'It can now create events and drafts (it will ask you each time).') : x.error)));
+        } else if ((c.capabilities || []).includes('send')) {
           const pot = (c.allowed || []).includes('send');
           acts.append(boto(pot ? L('Només llegir', 'Read only') : L('Deixa actuar', 'Allow actions'), () => fes(() => api('/api/connexions/update', {
             id: c.id, allowed: pot ? (c.allowed || []).filter(a => a !== 'send') : [...new Set([...(c.allowed || []), 'send'])],
@@ -137,8 +144,10 @@ export const connexions = {
   },
 
   // connecta obre el consentiment en una finestra nova (oberta al clic perquè
-  // el navegador no la bloquegi) i va mirant l'estat fins que acaba.
-  async connecta(body, diu, torna) {
+  // el navegador no la bloquegi) i va mirant l'estat fins que acaba. fet diu
+  // quan ha acabat (per defecte, quan deixa de connectar) i text què dir-ne.
+  async connecta(body, diu, torna, fet, text) {
+    fet = fet || (c => c.status !== 'connecting');
     const win = window.open('about:blank', 'gregal-connexio');
     diu(L('Obrint el consentiment…', 'Opening the consent page…'));
     try {
@@ -149,8 +158,8 @@ export const connexions = {
         await new Promise(res => setTimeout(res, 3000));
         const d = await api('/api/connexions').catch(() => null);
         const c = d && (d.connexions || []).find(x => x.id === id);
-        if (c && c.status !== 'connecting') {
-          await torna(c.status === 'connected' ? L('Connectat com ', 'Connected as ') + c.accountLabel + '.' : (c.error || statusText(c.status)));
+        if (c && fet(c)) {
+          await torna(text ? text(c) : c.status === 'connected' ? L('Connectat com ', 'Connected as ') + c.accountLabel + '.' : (c.error || statusText(c.status)));
           return;
         }
       }

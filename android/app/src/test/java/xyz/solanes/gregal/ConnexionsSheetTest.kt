@@ -63,6 +63,10 @@ class ConnexionsSheetTest {
         assertEquals(listOf("reconnect", "check", "readOnly", "disconnect", "remove"), connexioActions(st.items[1]))
         // Desconnectat: no es comprova ni es desconnecta altra vegada.
         assertEquals(listOf("remove"), connexioActions(st.items[2]))
+        // Google només de lectura: «Deixa actuar» és un segon consentiment.
+        val g = st.items[0].copy(service = "google", provider = "google", status = "connected", capabilities = listOf("read"), allowed = listOf("read"))
+        assertEquals(listOf("check", "grantActions", "disconnect", "remove"), connexioActions(g))
+        assertEquals(listOf("check", "allowSend", "disconnect", "remove"), connexioActions(g.copy(capabilities = listOf("read", "send"))))
     }
 
     @Test fun permissionsSayWhatReallyHolds() {
@@ -82,7 +86,7 @@ class ConnexionsSheetTest {
     @Test fun copyExistsInBothLanguages() {
         val keys = listOf("title", "help", "open", "openHelp", "empty", "available", "connecting", "connected", "needs_session", "error",
             "disconnected", "notChecked", "checkedAt", "svc.mcp", "svc.calendar-ics", "svc.mail-imap", "svc.browser", "canRead", "canPrepare",
-            "canSend", "paused", "check", "reconnect", "disconnect", "remove", "allowSend", "readOnly", "connectOf", "browserHelp", "noBrowser",
+            "canSend", "paused", "check", "reconnect", "disconnect", "remove", "allowSend", "grantActions", "readOnly", "connectOf", "browserHelp", "noBrowser",
             "needsClientId", "opening", "done", "failed", "close", "waitTitle", "waitSub", "waitOpen", "cancel")
         for (k in keys) {
             val ca = connexioCopy("ca", k)

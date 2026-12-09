@@ -583,6 +583,17 @@ func (s *Server) finishConnexioAuth(ctx context.Context, p pendingConnexio, code
 		})
 		return out, err
 	}
+	if p.Google != nil && p.Google.Actions {
+		// L'ampliació per actuar d'un compte que ja llegeix: si no surt bé,
+		// el compte continua llegint com abans; només es diu què ha passat.
+		fail = func(err error) (connexions.Connexio, error) {
+			out, _ := st.Modify(conn.ID, func(c *connexions.Connexio) error {
+				c.Error = "actions not allowed: " + err.Error()
+				return nil
+			})
+			return out, err
+		}
+	}
 	if oerr != "" {
 		msg := oerr
 		if odesc != "" {
@@ -777,6 +788,8 @@ type connexioReq struct {
 	Label    string   `json:"label"`
 	ReturnTo string   `json:"returnTo"`
 	Allowed  []string `json:"allowed"`
+	// Grant "actions": l'ampliació d'un compte de Google per poder actuar.
+	Grant string `json:"grant"`
 }
 
 func readConnexioReq(w http.ResponseWriter, r *http.Request) (connexioReq, bool) {
@@ -796,8 +809,9 @@ func (s *Server) connexioNotFound(w http.ResponseWriter) {
 	http.Error(w, "unknown connection", http.StatusNotFound)
 }
 
-// handleConnexioConnect: POST {service:"mcp", provider, id?, label?, returnTo?}
-// → {connexio, authUrl}. Calendaris i correu es connecten amb /api/connections;
+// handleConnexioConnect: POST {service:"mcp"|"google", provider, id?, label?,
+// returnTo?, grant?} → {connexio, authUrl}. grant:"actions" (Google, amb id)
+// és el consentiment incremental per permetre accions. Calendaris i correu es connecten amb /api/connections;
 // la sessió al navegador, des del visor de l'ordinador.
 func (s *Server) handleConnexioConnect(w http.ResponseWriter, r *http.Request) {
 	req, ok := readConnexioReq(w, r)
@@ -820,7 +834,7 @@ func (s *Server) handleConnexioConnect(w http.ResponseWriter, r *http.Request) {
 	switch service {
 	case connexions.ServiceMCP:
 	case connexions.ServiceGoogle:
-		conn, authURL, err := s.connectGoogleAccount(r, req.ID, req.Label, strings.TrimSpace(req.ReturnTo))
+		conn, authURL, err := s.connectGoogleAccount(r, req.ID, req.Label, strings.TrimSpace(req.ReturnTo), req.Grant == "actions")
 		if errors.Is(err, os.ErrNotExist) {
 			s.connexioNotFound(w)
 			return

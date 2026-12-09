@@ -86,7 +86,7 @@ internal fun connexioCopy(lang: String, key: String): String {
         "reconnect" -> if (en) "Reconnect" else "Torna a connectar"
         "disconnect" -> if (en) "Disconnect" else "Desconnecta"
         "remove" -> if (en) "Remove" else "Treu"
-        "allowSend" -> if (en) "Allow actions" else "Deixa actuar"
+        "allowSend", "grantActions" -> if (en) "Allow actions" else "Deixa actuar"
         "readOnly" -> if (en) "Read only" else "Només llegir"
         "connectOf" -> if (en) "Connect an account of " else "Connecta un compte de "
         "browserHelp" -> if (en) "For sites without a connector: ask a wind and sign in yourself on the computer's browser; the session stays here and the next task reuses it."
@@ -180,7 +180,9 @@ internal fun connexioActions(c: ConnexioItem): List<String> = buildList {
     if ((c.service == "mcp" || c.service == "google") && c.status in setOf("needs_session", "disconnected", "error")) add("reconnect")
     if (c.status != "disconnected") {
         add("check")
-        if ("send" in c.capabilities) add(if ("send" in c.allowed) "readOnly" else "allowSend")
+        // Google connecta només per llegir: actuar és un segon consentiment del mateix compte.
+        if (c.service == "google" && c.status == "connected" && "send" !in c.capabilities) add("grantActions")
+        else if ("send" in c.capabilities) add(if ("send" in c.allowed) "readOnly" else "allowSend")
         add("disconnect")
     }
     add("remove")
@@ -250,6 +252,7 @@ internal fun ConnexionsSheet(conn: Conn, lang: String, onClose: () -> Unit) {
                     val id = JSONObject().put("id", c.id)
                     when (action) {
                         "reconnect" -> connect(id)
+                        "grantActions" -> connect(id.put("grant", "actions"))
                         "check" -> act("/api/connexions/check", id)
                         "disconnect" -> act("/api/connexions/disconnect", id)
                         "remove" -> act("/api/connexions/remove", id)
