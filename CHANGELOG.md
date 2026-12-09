@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.136.0 - 2026-12-09 - Google a dalt i una Configuració senzilla a l'Android
+
 - **Android: Google, a dalt de tot de Configuració.** Una targeta «Google · calendari, correu i Drive» amb el botó «Connecta amb Google»; si ja hi estàs connectat, diu quin compte, què hi poden fer els vents i hi pots deixar-los actuar o desconnectar-lo. Abans era a quatre tocs i al costat d'unes pàgines velles de Google Calendar (enllaç iCal i contrasenya d'aplicació) que semblaven el lloc bo; ara aquestes pàgines només hi surten si el servidor no té Google configurat.
 - **Android: una sola Configuració, sense submenús.** Comptes, Gregal (model i permisos), Aparença, App (idioma, avisos i versió) i Servidor, en una pàgina. El tema, l'idioma i els permisos es trien allà mateix d'un toc, i «Comprova actualitzacions» també hi és. Només el model, la paleta, el fons del xat i la resta de personalització obren una pàgina, i cap pàgina en té d'altres a dins.
 - **Android: el menú lateral, curt.** Només hi ha el que no és a la barra de baix: Nova conversa, Programar en una carpeta, Docs, Automatitzacions, Desat, Notes, Explora i Configuració. Avui, les converses i els vents ja no s'hi repeteixen.
