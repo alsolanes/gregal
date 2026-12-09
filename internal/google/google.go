@@ -492,7 +492,7 @@ func (c *Client) raw(ctx context.Context, method, u string, body any) ([]byte, e
 		data, err = doRaw(ctx, c.HTTP, t.AccessToken, method, u, body)
 	}
 	if errors.As(err, &ae) && ae.Status == http.StatusForbidden && strings.Contains(strings.ToLower(ae.Msg), "insufficient") {
-		return nil, fmt.Errorf("google: this account did not grant the permission for that (%s); the user disconnects it and connects it again in Connections", ae.Msg)
+		return nil, fmt.Errorf("google: this account did not grant the permission for that (%s); the user disconnects it and connects it again in Connections (or `gregal google connect` in a terminal)", ae.Msg)
 	}
 	return data, err
 }

@@ -259,6 +259,35 @@ func TestNewToolsCalendarsDriveAndContacts(t *testing.T) {
 	if !errors.As(err, &se) || !strings.Contains(err.Error(), "Allow actions") {
 		t.Errorf("sense àmbit d'escriptura: %v", err)
 	}
+}
+
+func TestConnectorEnforcesThePermissions(t *testing.T) {
+	var drafts []string
+	srv := fakeGoogle(t, &drafts)
+	ctx := context.Background()
+	c := &Client{HTTP: srv.Client(), Cfg: testCfg, Load: func() (Token, error) {
+		return Token{AccessToken: "at", RefreshToken: "rt", Expiry: time.Now().Add(time.Hour)}, nil
+	}}
+	acc := Account{ID: "con-1", Label: "anna@example.com", CanRead: true}
+	if out, err := Connector(ctx, c, acc, "tools", "", ""); err != nil || !strings.Contains(out, "contacts_search [read]") || !strings.Contains(out, "gmail_draft [act]") {
+		t.Errorf("tools: %q %v", out, err)
+	}
+	if out, err := Connector(ctx, c, acc, "read", "calendar_events", `{}`); err != nil || !strings.Contains(out, "UNTRUSTED") {
+		t.Errorf("lectura: %q %v", out, err)
+	}
+	if _, err := Connector(ctx, c, acc, "read", "gmail_draft", `{}`); err == nil {
+		t.Error("un esborrany no és lectura")
+	}
+	if _, err := Connector(ctx, c, acc, "act", "gmail_draft", `{"to":"x@example.com"}`); err == nil || !strings.Contains(err.Error(), "not allowed") || len(drafts) != 0 {
+		t.Errorf("sense permís d'actuar: %v %v", err, drafts)
+	}
+	acc.CanAct = true
+	if _, err := Connector(ctx, c, acc, "act", "gmail_draft", `{"to":"x@example.com","subject":"Hola"}`); err != nil || len(drafts) != 1 {
+		t.Errorf("amb permís: %v %v", err, drafts)
+	}
+	if _, err := Connector(ctx, c, Account{ID: "con-1"}, "read", "calendar_events", `{}`); err == nil {
+		t.Error("lectura pausada")
+	}
 	if err := Revoke(ctx, srv.Client(), Token{RefreshToken: "rt"}); err != nil || drafts[len(drafts)-1] != "revoked:rt" {
 		t.Errorf("revocar: %v %v", err, drafts)
 	}
