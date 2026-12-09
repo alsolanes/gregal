@@ -30,7 +30,9 @@ func summaryOf(key string, history []map[string]any) convoSummary {
 	for i := len(history) - 1; i >= 0; i-- {
 		m := history[i]
 		text, _ := m["text"].(string)
-		if strings.TrimSpace(text) == "" {
+		// L'avís «Ho recordaré» (memoryKind) arriba just després de la
+		// resposta: la llista i «Què ha fet l'equip» han de dir la resposta.
+		if kind, _ := m["kind"].(string); strings.TrimSpace(text) == "" || kind == memoryKind {
 			continue
 		}
 		out.Text = oneLine(text, 160)
