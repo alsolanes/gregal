@@ -4,6 +4,7 @@
 
 - **Xat net: una sola barra fins que hi escrius.** En repòs, el xat només ensenya els missatges i el camp amb el botó d'enviar. El model, «A fons», l'equip, la veu i a qui parles (web) i el «+», el cadenat i «Planifica primer» (Android) surten en tocar el camp, i se'n tornen quan perd el focus i és buit. Web i Android fan el mateix.
 - **Android: un sol botó per als permisos al xat de Codi.** El «+» ja no repeteix «Permisos»: és al cadenat del costat, que obre el mateix diàleg.
+- **Web: Codi dins dels Vents.** Com a Android, programar ja no és un producte a part: als Vents, la secció «Codi» té «Programar en una carpeta», que et fa triar la carpeta i obre el xat amb Gregal treballant-hi (el xip «Treballant a» la mostra i la canvia). Les converses de Codi d'abans surten a la mateixa secció amb la seva carpeta i s'obren on eren (`/?conv=<nom>`). La barra d'icones i el commutador de productes ja no ofereixen Codi.
 
 ## v1.134.0 - 2026-12-09 - Google al calendari, el correu i el Drive, i un Android més net
 
