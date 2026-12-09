@@ -1,5 +1,5 @@
 // Package googlelocal porta els comptes de Google als agents que corren dins
-// del procés, sense servidor web (el TUI, Telegram). Fa servir el mateix
+// del procés, sense servidor web: el TUI i Telegram. Fa servir el mateix
 // registre de connexions (connexions.json al costat del config) i el mateix
 // Vault xifrat que l'app d'escriptori i la web d'un sol usuari, de manera que
 // un compte connectat en un lloc es veu a l'altre.
@@ -16,6 +16,7 @@ package googlelocal
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -334,4 +335,135 @@ func Describe(c connexions.Connexio) string {
 		line += " · " + c.Error
 	}
 	return line
+}
+
+// --- l'eina connector dins del procés ---
+
+// connectorArgs són els arguments de l'eina connector.
+type connectorArgs struct {
+	Action     string          `json:"action"`
+	Connection string          `json:"connection"`
+	Provider   string          `json:"provider"`
+	Tool       string          `json:"tool"`
+	Arguments  json.RawMessage `json:"arguments"`
+}
+
+// RunConnector és l'eina connector per a l'agent del procés: list, request
+// i, amb els comptes de Google, tools, read i act. Els altres connectors
+// (MCP, calendaris iCal, bústies, sessions al navegador) passen per l'app.
+func (a *Accounts) RunConnector(ctx context.Context, argsJSON string) (string, error) {
+	var args connectorArgs
+	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+		return "", errors.New("unreadable arguments")
+	}
+	switch act := strings.ToLower(strings.TrimSpace(args.Action)); act {
+	case "", "list":
+		return a.listText(), nil
+	case "request":
+		return a.requestText(args.Connection), nil
+	case "tools", "read", "act":
+		return a.runGoogle(ctx, act, args)
+	}
+	return "", fmt.Errorf("unknown action %q (list, tools, read, act, request)", args.Action)
+}
+
+// requestText: aquí no es pot esperar que la persona connecti el compte.
+func (a *Accounts) requestText(id string) string {
+	for _, c := range a.List() {
+		if (c.ID == id || id == "") && c.Status == connexions.Connected {
+			return c.ID + " (" + c.AccountLabel + ") is already connected: use it."
+		}
+	}
+	return "The Google account is not connected and this run cannot wait for it. Tell the user to connect it with /google connect (in the terminal) or in Connections in the Gregal app, then ask again. Never ask for passwords or tokens in chat."
+}
+
+// connection troba la connexió per id (o, si és de Google, pel correu).
+func (a *Accounts) connection(ref string) (connexions.Connexio, error) {
+	ref = strings.TrimSpace(ref)
+	for _, c := range a.Store.List() {
+		if c.ID == ref || (c.Service == connexions.ServiceGoogle && strings.EqualFold(c.AccountLabel, ref)) {
+			if c.Service != connexions.ServiceGoogle {
+				return c, fmt.Errorf("%s is a %s connection: here only Google accounts run; the others work through the Gregal app or server", c.ID, c.Service)
+			}
+			return c, nil
+		}
+	}
+	return connexions.Connexio{}, fmt.Errorf("no connection %q; use list", ref)
+}
+
+func (a *Accounts) runGoogle(ctx context.Context, act string, args connectorArgs) (string, error) {
+	conn, err := a.connection(args.Connection)
+	if err != nil {
+		return "", err
+	}
+	if conn.Status == connexions.Disconnected || conn.Status == connexions.NeedsSession {
+		return "", fmt.Errorf("%s is %s: the user connects it again with /google connect %s (or in Connections in the app)", conn.ID, conn.Status, conn.ID)
+	}
+	acc := google.Account{ID: conn.ID, Label: conn.AccountLabel, CanRead: conn.Can(connexions.CapRead), CanAct: conn.Can(connexions.CapSend)}
+	out, err := google.Connector(ctx, a.Client(conn), acc, act, args.Tool, string(args.Arguments))
+	if act != "tools" && (err == nil || google.AccountError(err)) {
+		a.noteUse(conn, err)
+	}
+	if errors.Is(err, google.ErrRevoked) {
+		return "", fmt.Errorf("%s needs the user to sign in again: /google connect %s (or Connections in the app)", conn.ID, conn.ID)
+	}
+	return out, err
+}
+
+// noteUse desa el resultat real d'una crida com a estat (com a molt un cop
+// cada 5 minuts si no canvia res).
+func (a *Accounts) noteUse(c connexions.Connexio, err error) {
+	status, msg := connexions.Connected, ""
+	if err != nil {
+		status, msg = connexions.Error, err.Error()
+		if errors.Is(err, google.ErrRevoked) {
+			status = connexions.NeedsSession
+		}
+	}
+	if c.Status == status && c.Error == msg {
+		if t, perr := time.Parse(time.RFC3339, c.LastCheckedAt); perr == nil && time.Since(t) < 5*time.Minute {
+			return
+		}
+	}
+	_, _ = a.Store.Modify(c.ID, func(x *connexions.Connexio) error {
+		if x.Status != connexions.Disconnected {
+			x.MarkChecked(status, msg, time.Now())
+		}
+		return nil
+	})
+}
+
+func (a *Accounts) listText() string {
+	all := a.Store.List()
+	var b strings.Builder
+	if len(all) == 0 {
+		b.WriteString("No connected accounts.")
+	} else {
+		b.WriteString("Connected accounts (status is the last real check):\n")
+		others := false
+		for _, c := range all {
+			what := c.Service
+			if c.Provider != "" && c.Provider != c.Service {
+				what += ":" + c.Provider
+			}
+			eff := strings.Join(c.Effective(), ", ")
+			if eff == "" {
+				eff = "nothing (paused by the user)"
+			}
+			note := ""
+			if c.Service != connexions.ServiceGoogle {
+				note, others = " · only through the Gregal app", true
+			}
+			fmt.Fprintf(&b, "- %s · %s · %s · %s · can: %s%s\n", c.ID, c.AccountLabel, what, c.Status, eff, note)
+		}
+		if others {
+			b.WriteString("Here (terminal) only Google accounts run; the others work through the Gregal app or server.\n")
+		}
+	}
+	if a.Cfg.Configured() {
+		b.WriteString("\nThe user connects a Google account with /google connect in the terminal (or Connections in the app). Google accounts: calendar, Gmail, Drive and contacts (tools lists them).")
+	} else {
+		b.WriteString("\nGoogle is not set up on this installation (google.client_id in config.yaml; docs/google.md).")
+	}
+	return b.String()
 }

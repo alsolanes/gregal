@@ -11,6 +11,7 @@ import (
 	"gregal/internal/agent"
 	"gregal/internal/config"
 	"gregal/internal/goal"
+	"gregal/internal/googlelocal"
 	"gregal/internal/llm"
 	"gregal/internal/runs"
 	"gregal/internal/session"
@@ -168,6 +169,9 @@ func New(o Options) *Bot {
 	b.loadModelsOv()
 	agent.SetupDelegate(o.Cfg, b.client)
 	agent.SetupBacklogReview(o.Cfg, b.client)
+	// L'eina connector al bot: els comptes de Google connectats des del
+	// terminal o l'app (el mateix registre); les accions demanen aprovació.
+	agent.SetLocalConnector(googlelocal.Open(o.Cfg, o.CfgPath).RunConnector)
 	// Els objectius desats abans ara són tasques del backlog.
 	if b.goalsDir != "" {
 		if n, err := goal.MigrateToBacklog(b.goalsDir); n > 0 || err != nil {

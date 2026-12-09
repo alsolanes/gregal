@@ -79,7 +79,13 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		return previewRequest(argsJSON)
 	case "dashboard_save":
 		return "", nil, fmt.Errorf("dashboard_save requires the Gregal web server (web, desktop or Android), not the CLI; show the charts as gregal-plot blocks instead")
-	case "app", "publish", "wind", "tunnel", "calendar", "mail", "notes", "connector":
+	case "connector":
+		// Al procés (TUI, Telegram): els comptes de Google locals.
+		if out, ok, err := runLocalConnector(ctx, argsJSON); ok {
+			return out, nil, err
+		}
+		return "", nil, fmt.Errorf("%s requires the Gregal web server (web, desktop or Android), not the CLI", name)
+	case "app", "publish", "wind", "tunnel", "calendar", "mail", "notes":
 		return "", nil, fmt.Errorf("%s requires the Gregal web server (web, desktop or Android), not the CLI", name)
 	case "read":
 		var a struct {

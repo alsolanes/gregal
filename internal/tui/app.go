@@ -23,6 +23,7 @@ import (
 	"gregal/internal/brand"
 	serviceclient "gregal/internal/client"
 	"gregal/internal/config"
+	"gregal/internal/googlelocal"
 	"gregal/internal/llm"
 	"gregal/internal/mcp"
 	"gregal/internal/session"
@@ -536,6 +537,8 @@ func New(cfg *config.Config, cfgPath string, c *llm.Client, v string) Model {
 	agent.SetupPrices(cfg)
 	agent.SetupDelegate(cfg, c)
 	agent.SetupBacklogReview(cfg, c)
+	// L'eina connector al TUI: els comptes de Google del mateix registre que l'app.
+	agent.SetLocalConnector(googlelocal.Open(cfg, cfgPath).RunConnector)
 	m.prefix = &agent.PrefixEstable{}
 	m.refreshGitBranch()
 	return m

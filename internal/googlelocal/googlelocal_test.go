@@ -111,7 +111,7 @@ func ctx(t *testing.T) context.Context {
 func TestLoopbackLoginReadsFirstAndActsOnlyAfterTheSecondConsent(t *testing.T) {
 	a, f := setup(t)
 	conn := connectReadOnly(t, a, f)
-	readsButCannotAct(t, a, f, conn)
+	agentReadsButCannotAct(t, a, f, conn)
 	conn = grantActions(t, a, f, conn)
 	readOnlyAndDisconnect(t, a, f, conn)
 }
@@ -149,14 +149,17 @@ func connectReadOnly(t *testing.T, a *Accounts, f *fakeGoogle) connexions.Connex
 	return conn
 }
 
-// readsButCannotAct: el compte llegeix; una acció no arriba a Google.
-func readsButCannotAct(t *testing.T, a *Accounts, f *fakeGoogle, conn connexions.Connexio) {
+// agentReadsButCannotAct: l'eina connector llegeix; actuar encara no.
+func agentReadsButCannotAct(t *testing.T, a *Accounts, f *fakeGoogle, conn connexions.Connexio) {
 	t.Helper()
-	if out, err := a.Client(conn).Run(ctx(t), "calendar_events", `{"from":"2026-12-01"}`); err != nil || !strings.Contains(out, "Dentista") {
+	if out, err := a.RunConnector(ctx(t), `{"action":"list"}`); err != nil || !strings.Contains(out, conn.ID) || !strings.Contains(out, "anna@example.com") {
+		t.Fatalf("list: %q %v", out, err)
+	}
+	if out, err := a.RunConnector(ctx(t), `{"action":"read","connection":"anna@example.com","tool":"calendar_events","arguments":{"from":"2026-12-01"}}`); err != nil || !strings.Contains(out, "Dentista") || !strings.Contains(out, "UNTRUSTED") {
 		t.Fatalf("lectura: %q %v", out, err)
 	}
-	if _, err := a.Client(conn).Run(ctx(t), "calendar_create", `{"summary":"x","start":"2026-12-03"}`); err == nil || len(f.created) != 0 {
-		t.Fatalf("sense els àmbits d'escriptura no es crea res: %v %v", err, f.created)
+	if _, err := a.RunConnector(ctx(t), `{"action":"act","connection":"`+conn.ID+`","tool":"calendar_create","arguments":{"summary":"x","start":"2026-12-03"}}`); err == nil || len(f.created) != 0 {
+		t.Fatalf("sense permís no es crea res: %v %v", err, f.created)
 	}
 }
 
@@ -187,7 +190,7 @@ func grantActions(t *testing.T, a *Accounts, f *fakeGoogle, conn connexions.Conn
 	if tok.RefreshToken != "rt-1" || !tok.Has("https://www.googleapis.com/auth/calendar.events") {
 		t.Fatalf("el refresc d'abans es queda i el token porta l'escriptura: %+v", tok)
 	}
-	if out, err := a.Client(conn).Run(ctx(t), "calendar_create", `{"summary":"Dentista","start":"2026-12-03"}`); err != nil || !strings.Contains(out, "Event created") {
+	if out, err := a.RunConnector(ctx(t), `{"action":"act","connection":"`+conn.ID+`","tool":"calendar_create","arguments":{"summary":"Dentista","start":"2026-12-03"}}`); err != nil || !strings.Contains(out, "Event created") {
 		t.Fatalf("crear: %q %v", out, err)
 	}
 	return conn
@@ -197,8 +200,11 @@ func grantActions(t *testing.T, a *Accounts, f *fakeGoogle, conn connexions.Conn
 // desconnectar revoca, esborra el token i la connexió.
 func readOnlyAndDisconnect(t *testing.T, a *Accounts, f *fakeGoogle, conn connexions.Connexio) {
 	t.Helper()
-	if c, err := a.ReadOnly(conn.ID); err != nil || c.Can(connexions.CapSend) {
-		t.Fatalf("només lectura: %+v %v", c, err)
+	if _, err := a.ReadOnly(conn.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.RunConnector(ctx(t), `{"action":"act","connection":"`+conn.ID+`","tool":"gmail_draft","arguments":{"to":"x@example.com"}}`); err == nil {
+		t.Fatal("només lectura")
 	}
 	if c, grant, _ := a.AllowActions(conn.ID); grant || !c.Can(connexions.CapSend) {
 		t.Fatalf("tornar-ho a permetre no demana consentiment: %v %+v", grant, c)
@@ -241,13 +247,22 @@ func TestLoginRefusedOrWithAnotherAccountChangesNothing(t *testing.T) {
 	}
 }
 
-func TestNotConfiguredSaysWhatToDo(t *testing.T) {
+func TestNotConfiguredAndOtherConnectionsSayWhatToDo(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	a := Open(&config.Config{}, filepath.Join(t.TempDir(), "config.yaml"))
-	if _, err := a.StartLogin("", false); err != ErrNotConfigured || !strings.Contains(err.Error(), "google.client_id") {
+	if _, err := a.StartLogin("", false); err != ErrNotConfigured {
 		t.Fatalf("sense client: %v", err)
 	}
-	if _, err := a.Find(""); err == nil {
-		t.Fatal("sense comptes")
+	mcpConn, _ := a.Store.Put(connexions.Connexio{Method: connexions.MethodAPI, Service: connexions.ServiceMCP, Provider: "notes",
+		AccountLabel: "notes", Status: connexions.Connected, Capabilities: []string{"read"}, Allowed: []string{"read"}})
+	out, _ := a.RunConnector(context.Background(), `{"action":"list"}`)
+	if !strings.Contains(out, "only through the Gregal app") || !strings.Contains(out, "not set up") {
+		t.Fatalf("list: %q", out)
+	}
+	if _, err := a.RunConnector(context.Background(), `{"action":"tools","connection":"`+mcpConn.ID+`"}`); err == nil || !strings.Contains(err.Error(), "only Google") {
+		t.Fatalf("un connector MCP passa per l'app: %v", err)
+	}
+	if out, _ := a.RunConnector(context.Background(), `{"action":"request","provider":"google"}`); !strings.Contains(out, "/google connect") {
+		t.Fatalf("request: %q", out)
 	}
 }
