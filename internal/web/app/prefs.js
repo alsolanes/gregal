@@ -15,6 +15,7 @@ import { brands } from './brands.js';
 import { plugins } from './plugins.js';
 import { voicePrefs } from './voice-prefs.js';
 import { collective } from './collective.js';
+import { qrSvg } from './qr-svg.js';
 import { profileSync } from './profile-sync.js';
 import { onboarding } from './onboarding.js';
 import { tempestaPrefs } from './tempesta-prefs.js';
@@ -912,10 +913,22 @@ export const prefs = {
       const invite = boto(L('Genera un codi', 'Generate a code'), async () => {
         invite.disabled = true; diu(inviteOut, '');
         try {
-          const r = await window.api('/api/server/invitations', { method: 'POST' });
+          // L'adreça per on es veu el servidor: l'enllaç i el QR la porten.
+          const r = await window.api('/api/server/invitations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ server: location.origin }) });
           if (!r.ok) throw new Error(await r.text());
           const result = await r.json();
           inviteOut.replaceChildren(L('Codi d’un sol ús (caduca en 30 minuts): ', 'One-use code (expires in 30 minutes): '), el('code', '', result.code));
+          if (result.link) {
+            const link = el('div', 'pf-invite-link');
+            const a = el('a', '', result.link); a.href = result.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            const copia = boto(L('Copia l’enllaç', 'Copy link'), async () => {
+              try { await navigator.clipboard.writeText(result.link); copia.textContent = L('Copiat', 'Copied'); } catch (e) {}
+            });
+            link.append(el('span', '', L('Enllaç (porta el servidor i el codi): ', 'Link (carries the server and the code): ')), a, copia);
+            inviteOut.append(link);
+            const qr = qrSvg(result.qr);
+            if (qr) { qr.setAttribute('aria-label', L('QR de l’enllaç d’invitació', 'QR of the invitation link')); inviteOut.append(qr); }
+          }
         } catch (err) { diu(inviteOut, L('No s’ha pogut generar la invitació: ', 'Could not generate invitation: ') + err.message, true); }
         finally { invite.disabled = false; }
       });

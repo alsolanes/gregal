@@ -196,7 +196,21 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
     // el motiu: la benvinguda de primer cop el tapava. El motiu arriba després
     // (la pantalla ja és a dalt mentre connecta), per això es mira cada cop.
     var welcomed by rememberSaveable { mutableStateOf(!intro) }
-    if (!welcomed && reason.isBlank()) {
+    // Una invitació oberta des d'un enllaç (gregal://invite…): el servidor, la
+    // pestanya «Tinc invitació» i el codi ja hi són; només falten el nom i la contrasenya.
+    val invite by vm.pendingInvite.collectAsState()
+    LaunchedEffect(invite) {
+        val inv = invite ?: return@LaunchedEffect
+        host = inv.server.host
+        port = inv.server.port.ifEmpty { "8097" }
+        ambUsuari = true
+        registre = true
+        invitacio = inv.code
+        usuari = ""
+        remot = true
+        welcomed = true
+    }
+    if (!welcomed && reason.isBlank() && invite == null) {
         FolkWelcome(lang) { welcomed = true }
         return
     }
@@ -257,6 +271,15 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                 }
             }
             if (remot) {
+                invite?.let { inv ->
+                    Surface(shape = RoundedCornerShape(16.dp), color = SeaSoft(0.12f), modifier = Modifier.fillMaxWidth().testTag("pair-invite")) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(tr(lang, "app.pair.inviteFor", baseUrlOf(inv.server.host, inv.server.port).substringAfter("://")), color = Ink, fontSize = GregalSize.body)
+                            if (vm.connected.collectAsState().value) TextButton(onClick = { vm.dismissInvite() }) { Text(tr(lang, "app.pair.inviteLater"), color = Muted) }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
                 if (reason.isNotEmpty()) {
                     Surface(shape = RoundedCornerShape(16.dp), color = SeaSoft(0.12f), modifier = Modifier.fillMaxWidth()) {
                         Text(reason, color = Ink, fontSize = GregalSize.body, modifier = Modifier.padding(14.dp))
@@ -272,7 +295,7 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                 // «carla@gregal.example.org»: el servidor surt del que va després de l'@
                 // (AccountId, la regla de l'escriptori) i només cal la contrasenya.
                 val account = remember(host) { AccountId.parse(host) }
-                OutlinedTextField(host, { host = it }, label = { Text(tr(lang, "app.pair.host")) },
+                OutlinedTextField(host, { v -> InviteLinks.parse(v)?.let(vm::openInvite) ?: run { host = v } }, label = { Text(tr(lang, "app.pair.host")) },
                     leadingIcon = { Icon(if (account != null) Icons.Rounded.Person else Icons.Rounded.Dns, null, tint = Muted) }, shape = field,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth().testTag("pair-host"), singleLine = true)

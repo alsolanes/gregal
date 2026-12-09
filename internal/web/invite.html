@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Gregal</title>
+<!-- La pàgina de l'enllaç d'invitació (invite_link.go): https://servidor/invite#<codi>.
+     El codi és al fragment, que no arriba mai al servidor ni als registres.
+     Amb l'app d'Android, «Obre l'app» la deixa connectada a aquest servidor i
+     a punt per crear el compte; sense, explica com instal·lar-la i continuar,
+     o crea el compte aquí mateix (POST /api/register). -->
+<style>
+  :root { --bg:#0D1417; --ink:#F3F5F4; --accent:#7FB2E5; color-scheme:dark;
+    --muted:color-mix(in srgb, var(--ink) 64%, var(--bg)); --surface:color-mix(in srgb, var(--ink) 5%, var(--bg));
+    --line:color-mix(in srgb, var(--ink) 12%, transparent); --bad:#EF6B6B; --ok:#4CC38A; }
+  @media (prefers-color-scheme: light) { :root { --bg:#F5F7F7; --ink:#0D1417; --accent:#245C9E; color-scheme:light; --surface:#FFFFFF; --bad:#D24343; --ok:#1F9D63; } }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); }
+  body { font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; }
+  main { width:min(520px, calc(100vw - 32px)); margin:0 auto; padding:40px 0 48px; }
+  .mark { width:40px; height:40px; display:block; margin-bottom:16px; }
+  .mark .gust { fill:var(--accent); } .mark .eye { fill:var(--bg); }
+  h1 { margin:0 0 6px; font-size:24px; letter-spacing:-.015em; }
+  h2 { margin:0 0 8px; font-size:16px; }
+  p { margin:0 0 12px; }
+  .lead { color:var(--muted); margin-bottom:22px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px; }
+  .btn { display:block; width:100%; text-align:center; font:inherit; font-weight:600; text-decoration:none; color:var(--bg); background:var(--accent); border:0; border-radius:12px; padding:12px 16px; cursor:pointer; }
+  .btn.ghost { color:var(--ink); background:transparent; border:1px solid var(--line); }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .muted { color:var(--muted); font-size:13.5px; }
+  .kv { display:grid; grid-template-columns:auto 1fr auto; gap:8px 10px; align-items:center; margin:10px 0 4px; }
+  .kv b { font-weight:600; font-size:13px; color:var(--muted); }
+  .kv code { font:13px ui-monospace, Consolas, monospace; word-break:break-all; }
+  .copy { font:inherit; font-size:12.5px; color:var(--accent); background:none; border:0; cursor:pointer; padding:2px 4px; }
+  ol { margin:0 0 4px; padding-left:20px; } li { margin-bottom:6px; }
+  label { display:block; font-size:13px; font-weight:600; margin:10px 0 5px; }
+  input { width:100%; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .msg { min-height:20px; margin-top:10px; font-size:13.5px; }
+  .msg.bad { color:var(--bad); } .msg.ok { color:var(--ok); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true">
+    <path class="gust" d="M810 100C950 360 900 640 640 795C470 900 240 915 70 880C300 870 490 795 565 705C460 765 340 800 225 810C490 665 535 575 225 510C510 425 770 340 810 100Z"/>
+    <ellipse cx="675" cy="530" rx="29" ry="53" transform="rotate(18 675 530)" class="eye"/>
+    <ellipse cx="792" cy="518" rx="27" ry="51" transform="rotate(18 792 518)" class="eye"/>
+  </svg>
+  <h1 data-t="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div class="card" id="noCode" hidden><p data-t="noCode"></p></div>
+  <div id="withCode" hidden>
+    <div class="card" id="appCard" hidden>
+      <h2 data-t="haveApp"></h2>
+      <p class="muted" data-t="haveAppHelp"></p>
+      <a class="btn" id="openApp" data-t="openApp"></a>
+    </div>
+    <div class="card">
+      <h2 data-t="install"></h2>
+      <ol>
+        <li><span data-t="step1"></span> <a id="download" target="_blank" rel="noopener noreferrer" data-t="download"></a></li>
+        <li data-t="step2"></li>
+        <li data-t="step3"></li>
+      </ol>
+      <div class="kv">
+        <b data-t="server"></b><code id="server"></code><button class="copy" type="button" data-copy="server" data-t="copy"></button>
+        <b data-t="code"></b><code id="code"></code><button class="copy" type="button" data-copy="code" data-t="copy"></button>
+      </div>
+    </div>
+    <div class="card">
+      <h2 data-t="browser"></h2>
+      <p class="muted" data-t="browserHelp"></p>
+      <form id="form" novalidate>
+        <label for="name" data-t="name"></label>
+        <input id="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
+        <label for="pass" data-t="pass"></label>
+        <input id="pass" type="password" autocomplete="new-password" minlength="8">
+        <p class="muted" data-t="passHelp" style="margin:6px 0 12px"></p>
+        <button class="btn" id="create" type="submit" data-t="create"></button>
+        <div class="msg" id="msg" role="status"></div>
+      </form>
+    </div>
+    <p class="muted" data-t="expires"></p>
+  </div>
+</main>
+<script>
+(() => {
+  const ca = /^ca\b/i.test(navigator.language || '');
+  document.documentElement.lang = ca ? 'ca' : 'en';
+  const RELEASES = 'https://github.com/alsolanes/gregal/releases/latest';
+  const T = ca ? {
+    title: 'T’han convidat a Gregal', lead: s => `Algú t’ha fet un compte nou al servidor Gregal ${s}. Tria com vols continuar.`,
+    noCode: 'Aquest enllaç no porta cap codi d’invitació. Demana’n un de nou a qui t’ha convidat.',
+    haveApp: 'Ja tens l’app al mòbil?', haveAppHelp: 'Obre-la amb aquest enllaç: quedarà connectada a aquest servidor i et demanarà el nom i la contrasenya del compte nou.',
+    openApp: 'Obre l’app Gregal',
+    install: 'Encara no tens l’app?', step1: 'Instal·la Gregal al mòbil o a l’ordinador:', download: 'baixa-la aquí',
+    step2: 'Torna a obrir aquest enllaç al mòbil, o a l’app ves a «Un servidor» → «Tinc invitació».',
+    step3: 'Escriu-hi aquest servidor i aquest codi, el teu nom i una contrasenya.',
+    server: 'Servidor', code: 'Codi', copy: 'Copia', copied: 'Copiat',
+    browser: 'O fes-te el compte aquí mateix', browserHelp: 'Es crea al servidor i entres a la web de Gregal. Després pots entrar amb el mateix nom des de l’app.',
+    name: 'El teu nom d’usuari', pass: 'Tria una contrasenya', passHelp: 'Com a mínim 8 caràcters. El nom: lletres, xifres, - i _, començant per una lletra.',
+    create: 'Crea el compte', creating: 'Creant…', done: 'Compte creat. Entrant…',
+    expires: 'El codi només val una vegada i caduca 30 minuts després que el facin.',
+    e: { invalid: 'Revisa el nom (lletres, xifres, - i _) i que la contrasenya tingui 8 caràcters.', expired: 'El codi no és vàlid o ha caducat. Demana’n un de nou.', taken: 'Aquest nom ja existeix: tria’n un altre.', many: 'Massa intents. Espera uns minuts.', off: 'Aquest servidor no deixa crear comptes.', net: 'No s’ha pogut connectar amb el servidor.' },
+  } : {
+    title: 'You’re invited to Gregal', lead: s => `Someone set up a new account for you on the Gregal server ${s}. Choose how to continue.`,
+    noCode: 'This link has no invitation code. Ask whoever invited you for a new one.',
+    haveApp: 'Already have the app on your phone?', haveAppHelp: 'Open it with this link: it connects to this server and asks you for the new account’s name and password.',
+    openApp: 'Open the Gregal app',
+    install: 'Don’t have the app yet?', step1: 'Install Gregal on your phone or computer:', download: 'download it here',
+    step2: 'Open this link again on your phone, or in the app go to “A server” → “I have an invitation”.',
+    step3: 'Type in this server and this code, your name and a password.',
+    server: 'Server', code: 'Code', copy: 'Copy', copied: 'Copied',
+    browser: 'Or create the account right here', browserHelp: 'It is created on the server and you sign in to Gregal on the web. Later you can sign in with the same name from the app.',
+    name: 'Your username', pass: 'Choose a password', passHelp: 'At least 8 characters. Name: letters, digits, - and _, starting with a letter.',
+    create: 'Create account', creating: 'Creating…', done: 'Account created. Signing in…',
+    expires: 'The code works once and expires 30 minutes after it was made.',
+    e: { invalid: 'Check the name (letters, digits, - and _) and that the password has 8 characters.', expired: 'The code is not valid or has expired. Ask for a new one.', taken: 'That name is taken: choose another.', many: 'Too many attempts. Wait a few minutes.', off: 'This server does not allow new accounts.', net: 'Could not reach the server.' },
+  };
+  const $ = id => document.getElementById(id);
+  for (const el of document.querySelectorAll('[data-t]')) { const v = T[el.dataset.t]; if (typeof v === 'string') el.textContent = v; }
+  const server = location.origin;
+  const host = location.host;
+  $('lead').textContent = T.lead(host);
+  // El fragment: «#<codi>» (o «#code=<codi>»).
+  const code = (location.hash.replace(/^#/, '').replace(/^code=/, '').match(/^[0-9a-f]{32}$/i) || [''])[0].toLowerCase();
+  if (!code) { $('noCode').hidden = false; return; }
+  $('withCode').hidden = false;
+  $('server').textContent = server;
+  $('code').textContent = code;
+  $('download').href = RELEASES;
+  const q = 'server=' + encodeURIComponent(server) + '&code=' + code;
+  // A l'Android, Chrome obre l'app amb un intent:// (sense app, va a la pàgina de baixada).
+  if (/Android/i.test(navigator.userAgent || '')) {
+    $('appCard').hidden = false;
+    $('openApp').href = 'intent://invite?' + q + '#Intent;scheme=gregal;S.browser_fallback_url=' + encodeURIComponent(RELEASES) + ';end';
+  }
+  for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy === 'code' ? code : server); b.textContent = T.copied; setTimeout(() => { b.textContent = T.copy; }, 1500); } catch (e) {}
+  };
+  const say = (t, kind) => { $('msg').textContent = t || ''; $('msg').className = 'msg' + (kind ? ' ' + kind : ''); };
+  const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit' });
+  $('form').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const name = $('name').value.trim(), password = $('pass').value;
+    if (!/^[a-zA-Z][a-zA-Z0-9_-]{1,31}$/.test(name) || password.length < 8) { say(T.e.invalid, 'bad'); return; }
+    $('create').disabled = true; $('create').textContent = T.creating; say('');
+    try {
+      const r = await post('/api/register', { code, name, password });
+      if (!r.ok) {
+        say(r.status === 409 ? T.e.taken : r.status === 429 ? T.e.many : r.status === 503 ? T.e.off : r.status === 400 ? T.e.invalid : T.e.expired, 'bad');
+        return;
+      }
+      say(T.done, 'ok');
+      const l = await post('/api/login', { user: name, password });
+      if (l.ok) {
+        const d = await l.json();
+        try { localStorage.setItem('gregal_token', d.token); } catch (e) {}
+      }
+      location.replace('/');
+    } catch (e) {
+      say(T.e.net, 'bad');
+    } finally {
+      $('create').disabled = false; $('create').textContent = T.create;
+    }
+  });
+})();
+</script>
+</body>
+</html>

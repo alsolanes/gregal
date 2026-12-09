@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Invitacions amb enllaç i QR.** Quan l'administrador fa una invitació (Configuració › Servidor a l'Android, Preferències › Comptes del servidor a la web i l'escriptori), ara rep un enllaç que porta el servidor i el codi, i un QR del mateix enllaç. Obert al mòbil amb l'app, l'enllaç l'obre ja connectada a aquell servidor i a punt per crear el compte: només cal triar el nom i la contrasenya. Sense l'app, l'enllaç obre una pàgina del servidor que explica com instal·lar-la i continuar, i que també deixa crear el compte al navegador. Enganxar l'enllaç al camp del servidor (Android) o de l'adreça (escriptori) també ho omple tot. Els codis continuen sent d'un sol ús, caduquen en 30 minuts i el servidor només en desa el hash; el codi va després del `#` de l'enllaç, així que no surt als registres del servidor.
+
 ## v1.137.0 - 2026-12-09 - Portada de l'equip, login amb usuari@servidor i preferències al compte
 
 - **Entra amb `usuari@servidor`.** A la pantalla de connexió de l'Android i a la finestra Connexió de l'escriptori, el camp del servidor accepta el teu compte sencer, com `carla@gregal.example.org`. L'app en treu el servidor (https per a un nom públic; http i el port 8097 per a una adreça de casa, com `192.168.1.20`), comprova que respon i només et demana la contrasenya. Escriure el servidor i l'usuari per separat, la invitació i la clau continuen funcionant igual.

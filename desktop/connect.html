@@ -284,8 +284,20 @@
     if (at <= 0 || at === raw.length - 1 || !/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(raw.slice(0, at))) return null;
     return { user: raw.slice(0, at), server: raw.slice(at + 1) };
   };
+  // L'enllaç d'una invitació (el que porta el QR, connection.js parseInvite):
+  // l'adreça es queda el servidor i la pestanya Invitació, el codi.
+  const inviteOf = v => {
+    let u;
+    try { u = new URL(String(v || '').trim()); } catch (e) { return null; }
+    const ok = c => /^[0-9a-f]{32}$/i.test(c) ? c.toLowerCase() : '';
+    if (u.protocol === 'gregal:' && u.host === 'invite') { const code = ok(u.searchParams.get('code') || ''); const server = u.searchParams.get('server') || ''; return code && server ? { server, code } : null; }
+    if ((u.protocol === 'https:' || u.protocol === 'http:') && u.pathname.replace(/\/+$/, '') === '/invite') { const code = ok(u.hash.replace(/^#/, '').replace(/^code=/, '')); return code ? { server: u.origin, code } : null; }
+    return null;
+  };
   let account = null;
   function syncAccount() {
+    const inv = inviteOf($('addr').value);
+    if (inv) { $('addr').value = inv.server; $('code').value = inv.code; setMode('invite'); setTimeout(() => $('user').focus(), 30); }
     account = accountOf($('addr').value);
     $('tabs').hidden = !!account;
     $('userField').hidden = !!account;
