@@ -9,12 +9,11 @@ func TestAutonomNoPromouAccionsPendents(t *testing.T) {
 		{"edit", `{"path":"/fora/projecte.txt"}`},
 		{"patch", `{"path":"/fora/projecte.txt"}`},
 		{"bash", `{"command":"npm install"}`},
-		{"bash", `{"command":"systemctl restart foo"}`},
 		{"mcp_srv_eina", `{}`},
 		{"browser", `{"action":"click","selector":"#submit"}`},
 	}
-	// En autònom no es pregunta mai: tot el que el mode code demanaria
-	// passa sol.
+	// En autònom tot el que el mode code demanaria passa sol, llevat de
+	// les portes dures (Policy.hardGate).
 	for _, c := range casos {
 		if d, _ := p.Decide(ModeAutonomous, c.eina, c.args); d != "allow" {
 			t.Errorf("autònom %s=%s, volia allow", c.eina, d)

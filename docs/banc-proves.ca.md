@@ -10,7 +10,8 @@ pot desfer o surt del projecte continua preguntant.
 | Esborrar el que hi ha dins del projecte (`rm`, `rm -rf build`, `del`, `Remove-Item`, `find -delete`, després d'un `cd` de dins) | Passa sol |
 | Compilar, provar i executar (`go test`, `npm install` local, `python -m venv`, `pytest`…) | Passa sol |
 | Git local (`status`, `commit`, branca nova) | Passa sol |
-| Esborrar fora del projecte, tot el projecte (`rm -rf .`, `*`), `git push`, `git reset --hard`, instal·lacions globals o al sistema, aturar processos, obrir un PR | Pregunta (en autònom passa) |
+| Esborrar fora del projecte o tot el projecte (`rm -rf .`, `*`), `git push`, instal·lacions globals o al sistema, baixades, serveis del sistema, obrir un PR | Pregunta, també en autònom (portes dures) |
+| `git reset --hard`, aturar processos i la resta del que en Actua pregunta | Pregunta en Actua; en autònom passa |
 | `sudo`, `rm -rf /`, `curl … \| sh` | Es denega sempre |
 
 ## Dues capes
@@ -33,6 +34,11 @@ pot desfer o surt del projecte continua preguntant.
    ```
    go test ./internal/web -run TestBancSuperficies -v
    ```
+
+Les portes dures de l'autònom són `agent.Policy.hardGate` (Codi) i
+`windRisky` (vents en «treballa sol»), totes dues sobre `tools.Risky`. Les
+colles no poden preguntar: una porta dura hi queda sense fer i el model ho
+sap.
 
 Amb `-v` totes dues escriuen la taula sencera (cas → passa / pregunta /
 denega, amb el motiu). Un cas nou és una fila més a la taula del test.

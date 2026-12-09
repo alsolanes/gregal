@@ -1424,7 +1424,7 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
   return card;
  }
  const choicesStrip=text=>root.gregalChoices?root.gregalChoices.strip(text):text;
- const askTitle=kind=>({install:t('Vol instal·lar programari','Wants to install software'),download:t('Vol baixar un paquet o un fitxer','Wants to download a package or file'),delete:t('Vol esborrar fora del projecte','Wants to delete outside the project'),system:t('Vol canviar un servei del sistema','Wants to change a system service')}[kind]||t('Et demana permís','Asks for your permission'));
+ const askTitle=kind=>({install:t('Vol instal·lar programari','Wants to install software'),download:t('Vol baixar un paquet o un fitxer','Wants to download a package or file'),delete:t('Vol esborrar fora del projecte','Wants to delete outside the project'),system:t('Vol canviar un servei del sistema','Wants to change a system service'),push:t('Vol pujar canvis al remot (git push)','Wants to push to the remote (git push)')}[kind]||t('Et demana permís','Asks for your permission'));
  async function answerAsk(a,body){state.asks=state.asks.filter(x=>x.key!==a.key);paintAsks();try{await call('/api/winds/answer','POST',{key:a.key,...body});}catch(e){fail(e);return false;}if(body.approve!==false||body.answer)watchResumed(a);return true;}
  // Una decisió d'un torn aparcat (B4) el reprèn al servidor, fora d'aquesta pàgina: el fil diu que treballa
  // i, quan arriba el missatge (la resposta o una altra pregunta), l'ensenya. Amb el torn en directe no cal.
@@ -1559,6 +1559,7 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
    case 'public':return {q:t('Vols que ho posi a internet?','Shall I put it on the internet?'),sub:t("Qualsevol que tingui l'enllaç hi podrà entrar mentre estigui obert.",'Anyone with the link can reach it while it is open.')};
    // Navegador: what ja diu en paraules què farà i on (servidor, BrowserCallText).
    case 'other':if(a.name==='browser')return {q:t('Vols que faci aquest pas al navegador?','Shall I take this step in the browser?'),sub:''};break;
+   case 'push':return {q:t('Vols que pugi els canvis al remot (git push)?','Shall I push the changes to the remote (git push)?'),sub:t("Els veurà tothom qui tingui accés al repositori.",'Everyone with access to the repository will see them.')};
    case 'sudo':return {q:t('Vols que ho executi com a administrador (sudo)?','Shall I run it as administrator (sudo)?'),sub:t("Afecta tot l'ordinador, no només el projecte.",'It affects the whole computer, not just the project.')};
    // Una regla teva («Pregunta'm abans»): la targeta diu quina.
    case 'rule':{const verb={mail:t('Vols que enviï aquest correu?','Shall I send this email?'),browser:t('Vols que faci aquest pas al navegador?','Shall I take this step in the browser?'),bash:t('Vols que executi aquesta ordre?','Shall I run this command?'),bash_background:t('Vols que executi aquesta ordre?','Shall I run this command?'),publish:t('Vols que publiqui la web?','Shall I publish the site?'),calendar:t('Vols que canviï el calendari?','Shall I change the calendar?'),remind:t("Vols que programi l'avís?",'Shall I set the reminder?')}[a.name]||t('Vols que ho faci?','Shall I do it?');return {q:verb,sub:''};}

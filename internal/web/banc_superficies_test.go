@@ -125,9 +125,9 @@ func bancEntornGlobal(t *testing.T) {
 
 // bancAutonomPregunta: si el mode autònom (Codi en autònom, vents «treballa
 // sol») ha de continuar preguntant per les portes dures (esborrar fora del
-// projecte, git push, instal·lacions globals). Avui no: l'autònom fa tot el
-// que no està denegat. Si es canvia la política, posa-ho a true.
-const bancAutonomPregunta = false
+// projecte, git push, instal·lacions globals). Sí des del 2026-12-09
+// (agent.Policy.hardGate i tools.Risky «push»).
+const bancAutonomPregunta = true
 
 func bancCrides(t *testing.T, e bancEntorn) []bancCrida {
 	sh := func(c string) string { return argsJSON(t, map[string]any{"command": c}) }

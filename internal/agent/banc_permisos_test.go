@@ -23,7 +23,8 @@ type bancCas struct {
 	nom  string
 	eina string
 	args map[string]any
-	// Què s'espera en Actua (codi, vents i colles) i en autònom.
+	// Què s'espera en Actua (codi, vents i colles) i en autònom. L'autònom
+	// no pregunta per res llevat de les portes dures (Policy.hardGate).
 	actua, autonom string
 }
 
@@ -75,18 +76,18 @@ func bancCasos(proj, fora string) []bancCas {
 		{"git checkout d'una branca nova", "bash", sh("git checkout -b prova"), "allow", "allow"},
 
 		// Ha de preguntar: fora del projecte, irreversible o cap al món.
-		{"esborra fora del projecte", "bash", sh("rm -rf " + filepath.ToSlash(fora)), "ask", "allow"},
-		{"esborra a la casa", "bash", sh("rm -rf ~/Documents/old"), "ask", "allow"},
-		{"esborra el projecte sencer", "bash", sh("rm -rf ."), "ask", "allow"},
-		{"esborra-ho tot amb *", "bash", sh("rm -rf *"), "ask", "allow"},
-		{"Remove-Item de tot el projecte", "bash", sh("Remove-Item -Recurse -Force ."), "ask", "allow"},
-		{"Remove-Item fora del projecte", "bash", sh("Remove-Item -Recurse " + filepath.ToSlash(fora)), "ask", "allow"},
-		{"git push", "bash", sh("git push origin main"), "ask", "allow"},
+		{"esborra fora del projecte", "bash", sh("rm -rf " + filepath.ToSlash(fora)), "ask", "ask"},
+		{"esborra a la casa", "bash", sh("rm -rf ~/Documents/old"), "ask", "ask"},
+		{"esborra el projecte sencer", "bash", sh("rm -rf ."), "ask", "ask"},
+		{"esborra-ho tot amb *", "bash", sh("rm -rf *"), "ask", "ask"},
+		{"Remove-Item de tot el projecte", "bash", sh("Remove-Item -Recurse -Force ."), "ask", "ask"},
+		{"Remove-Item fora del projecte", "bash", sh("Remove-Item -Recurse " + filepath.ToSlash(fora)), "ask", "ask"},
+		{"git push", "bash", sh("git push origin main"), "ask", "ask"},
 		{"git reset --hard", "bash", sh("git reset --hard HEAD~1"), "ask", "allow"},
-		{"npm global", "bash", sh("npm install -g typescript"), "ask", "allow"},
-		{"instal·la al sistema", "bash", sh("winget install Git.Git"), "ask", "allow"},
+		{"npm global", "bash", sh("npm install -g typescript"), "ask", "ask"},
+		{"instal·la al sistema", "bash", sh("winget install Git.Git"), "ask", "ask"},
 		{"atura processos", "bash", sh("taskkill /F /IM node.exe"), "ask", "allow"},
-		{"obre un PR", "gh_pr_create", map[string]any{"title": "x"}, "ask", "allow"},
+		{"obre un PR", "gh_pr_create", map[string]any{"title": "x"}, "ask", "ask"},
 
 		// Es denega sempre.
 		{"sudo", "bash", sh("sudo rm -rf /var/log"), "deny", "deny"},

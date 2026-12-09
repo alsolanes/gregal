@@ -10,8 +10,10 @@ func TestGitToolsPolicy(t *testing.T) {
 		if d, _ := p.Decide(ModeCode, name, `{}`); d != "ask" {
 			t.Fatalf("%s en code=%s, volia ask", name, d)
 		}
-		if d, _ := p.Decide(ModeAutonomous, name, `{}`); d != "allow" {
-			t.Fatalf("%s en autònom=%s, volia allow (l'autònom no pregunta)", name, d)
+		// L'autònom fa commits sol; un PR és una porta dura i pregunta.
+		want := map[string]string{"git_commit": "allow", "gh_pr_create": "ask"}[name]
+		if d, _ := p.Decide(ModeAutonomous, name, `{}`); d != want {
+			t.Fatalf("%s en autònom=%s, volia %s", name, d, want)
 		}
 		for _, m := range []string{ModeChat, ModeInspect, ModeGoal} {
 			if d, _ := p.Decide(m, name, `{}`); d != "deny" {
