@@ -1018,8 +1018,8 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .wind-workspace.vw-wind-chat .vw-top { border-bottom-color:transparent; }
 .vw-wind-mark { flex:none; padding:1px 9px; border-radius:999px; font-size:var(--t2); line-height:18px; font-weight:600; color:var(--ink);
   background:color-mix(in srgb, var(--vw-wind, var(--accent)) 22%, transparent); border:1px solid color-mix(in srgb, var(--vw-wind, var(--accent)) 45%, transparent); }
-.vw-wind-mark[data-mark="working"]::before { content:""; display:inline-block; width:6px; height:6px; margin-right:6px; border-radius:50%; background:currentColor; vertical-align:1px; }
-@media(prefers-reduced-motion:no-preference) { .vw-wind-mark[data-mark="working"]::before { animation:vw-thinking 1.4s ease-in-out infinite; } }
+.vw-wind-mark[data-mark="working"]::before, .vw-wind-mark[data-mark="background"]::before { content:""; display:inline-block; width:6px; height:6px; margin-right:6px; border-radius:50%; background:currentColor; vertical-align:1px; }
+@media(prefers-reduced-motion:no-preference) { .vw-wind-mark[data-mark="working"]::before, .vw-wind-mark[data-mark="background"]::before { animation:vw-thinking 1.4s ease-in-out infinite; } }
 
 /* ---- El vent, un de sol (087, 108) ----
    Un sol element: té casa a la capçalera, al costat del nom (.vw-owner-slot), i baixa a la cantonada del
@@ -1647,6 +1647,36 @@ dialog.gc-prev-full .gc-prev-frame { height:calc(100% - 40px) !important; resize
 .vw-encarrec-act:disabled { opacity:.5; cursor:default; }
 @keyframes vw-encarrec-pulse { 50% { opacity:.35; } }
 @media (prefers-reduced-motion: reduce) { .vw-encarrec-dot { animation:none !important; } }
+.vw-encarrec-copy small.vw-encarrec-now { color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vw-encarrec-copy small.vw-encarrec-now[hidden] { display:none; }
+/* El rastre (winds-trace.js): què pensa i cada eina amb arguments i resultat, en un bloc que s'obre.
+   El mateix al torn en directe (sota els punts) i a l'encàrrec en segon pla (a la franja). */
+.vw-trace { margin-top:6px; font-size:var(--t2); color:var(--muted); min-width:0; }
+.vw-trace-head { display:inline-flex; align-items:center; gap:8px; cursor:pointer; list-style:none; padding:2px 10px 2px 8px; border-radius:999px; background:color-mix(in srgb, var(--ink) 6%, transparent); user-select:none; }
+.vw-trace-head::-webkit-details-marker { display:none; }
+.vw-trace-head::before { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); transition:transform .15s; }
+.vw-trace[open] > .vw-trace-head::before { transform:rotate(45deg); }
+.vw-trace-count { color:var(--ink); }
+.vw-trace-list { list-style:none; margin:6px 0 0; padding:0 0 0 8px; border-left:2px solid var(--line); max-height:min(48vh,420px); overflow:auto; display:flex; flex-direction:column; gap:2px; }
+.vw-trace-item > details > summary { display:flex; align-items:baseline; gap:6px; cursor:pointer; list-style:none; padding:2px 4px; border-radius:var(--r-sm); min-width:0; }
+.vw-trace-item > details > summary::-webkit-details-marker { display:none; }
+.vw-trace-item > details > summary:hover { background:color-mix(in srgb, var(--ink) 5%, transparent); }
+.vw-trace-icon { flex:none; width:7px; height:7px; border-radius:50%; background:var(--green, #3fa66b); align-self:center; }
+.vw-trace-item.is-thinking .vw-trace-icon { background:var(--muted); opacity:.6; }
+.vw-trace-item.is-running .vw-trace-icon { background:var(--vw-accent, var(--accent-hi)); animation:vw-encarrec-pulse 1.6s ease-in-out infinite; }
+.vw-trace-item.is-failed .vw-trace-icon { background:var(--danger, #d65a5a); }
+.vw-trace-what { flex:none; color:var(--ink); }
+.vw-trace-target { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono,ui-monospace,monospace); font-size:.95em; }
+.vw-trace-item.is-thinking .vw-trace-target { font-family:inherit; font-style:italic; }
+.vw-trace-state { flex:none; color:var(--danger, #d65a5a); }
+.vw-trace-body { margin:2px 0 6px 13px; display:grid; gap:6px; }
+.vw-trace-sec { display:grid; gap:2px; min-width:0; }
+.vw-trace-pre, .vw-trace-text { margin:0; padding:6px 8px; border-radius:var(--r-sm); background:color-mix(in srgb, var(--ink) 5%, transparent); color:var(--ink); white-space:pre-wrap; word-break:break-word; max-height:240px; overflow:auto; }
+.vw-trace-pre { font-family:var(--mono,ui-monospace,monospace); font-size:.95em; }
+.vw-trace-text { font-style:italic; line-height:1.5; }
+.vw-encarrec .vw-trace { margin-top:4px; }
+.vw-encarrec:has(.vw-trace[open]) { align-items:flex-start; }
+@media (prefers-reduced-motion: reduce) { .vw-trace-item.is-running .vw-trace-icon { animation:none; } .vw-trace-head::before { transition:none; } }
 
 /* La web d'un vent (gregal-web): capçalera amb el nom i «Obre», i la pàgina funcionant. */
 .gregal-card.gregal-web { padding:0; overflow:hidden; }
@@ -1957,7 +1987,7 @@ html body .vw-owner > .vw-tag { height:auto; padding:0; background:transparent; 
 html body .vw-owner > .vw-tag::before { content:'·'; margin-right:6px; color:var(--faint); }
 html body .vw-owner > .vw-tag .vw-tag-ic { display:none; }
 html body .vw-wind-mark { padding:0; border:0; background:transparent; color:var(--muted); font-weight:500; }
-html body .vw-wind-mark[data-mark="working"]::before { background:var(--vw-wind, var(--accent)); }
+html body .vw-wind-mark[data-mark="working"]::before, html body .vw-wind-mark[data-mark="background"]::before { background:var(--vw-wind, var(--accent)); }
 
 /* Escriptori (Windows/Linux): la finestra no té barra de títol i el sistema hi dibuixa minimitza/maximitza/tanca
    a dalt a la dreta (TITLEBAR_H de desktop/main.js, uns 140 px d'ample). Als vents no hi ha franja a sobre: la

@@ -30,15 +30,50 @@ data class WindEncarrec(
     val id: String = "", val wind: String = "", val goal: String = "", val state: String = "",
     val reason: String = "", val steps: Int = 0, @SerialName("active_s") val activeS: Long = 0,
     val updated: String = "", val resumable: Boolean = false,
+    /** L'eina que corre ara (bash, edit…); buida mentre treballa vol dir que pensa. */
+    @SerialName("now_tool") val nowTool: String = "",
+    /** Sobre què treballa: l'ordre, el fitxer… (pot ser buit). */
+    val now: String = "",
+    /** Des de quan (ISO). */
+    @SerialName("now_at") val nowAt: String = "",
+    /** El servidor en té el rastre (GET /api/winds/encarrecs/trace). */
+    val trace: Boolean = false,
 )
 
 @Serializable internal class EncarrecsDto(val items: List<WindEncarrec> = emptyList())
+
+/** Un tros del rastre d'un encàrrec: els events posteriors a `after`, ja com els del flux d'un torn. */
+data class EncarrecTracePage(
+    val state: String = "", val running: Boolean = false, val seq: Int = 0,
+    val events: List<GregalApi.WindStreamEvent.Trace> = emptyList(), val truncated: Boolean = false,
+)
+
+@Serializable internal class EncarrecTraceEventDto(val seq: Int = 0, val kind: String = "", val step: Int = 0, val id: String = "",
+    val tool: String = "", val args: String = "", val text: String = "", val result: String = "", val ok: Boolean? = null)
+
+@Serializable internal class EncarrecTraceDto(val id: String = "", val state: String = "", val running: Boolean = false, val seq: Int = 0,
+    val events: List<EncarrecTraceEventDto> = emptyList(), val truncated: Boolean = false) {
+    fun toPage() = EncarrecTracePage(state, running, maxOf(seq, events.maxOfOrNull { it.seq } ?: 0),
+        events.filter { it.kind.isNotBlank() }.sortedBy { it.seq }.map {
+            GregalApi.WindStreamEvent.Trace(it.kind, it.step.coerceAtLeast(0), it.id, it.tool.take(64), it.args, it.text, it.result, it.ok)
+        }, truncated)
+}
+
+/**
+ * El rastre d'un encàrrec que l'app ha anat llegint: [seq] és l'últim que té
+ * (el proper `after`), [ended] que l'encàrrec ja ha acabat i res no hi corre.
+ */
+data class EncarrecTrace(val id: String, val seq: Int = 0, val trace: TurnTrace = TurnTrace(id.hashCode().toLong()), val ended: Boolean = false)
 
 object EncarrecLogic {
     private const val RECENT_DONE = 3
     private const val RECENT_MS = 24 * 3600 * 1000L
 
     fun active(state: String) = state == "live" || state == "running" || state == "waiting"
+
+    /** Algun que abans treballava en segon pla ara ja no treballa (acabat, aturat, encallat…). */
+    fun justEnded(before: List<WindEncarrec>, now: List<WindEncarrec>): Boolean =
+        before.any { b -> b.state == "running" && now.any { it.id == b.id && !active(it.state) } }
 
     /** Tots els que treballen o esperen, i els acabats de les últimes 24 h (com a molt 3). */
     fun visible(items: List<WindEncarrec>, now: Long): List<WindEncarrec> {
@@ -76,6 +111,69 @@ object EncarrecLogic {
         return "$st$why · ${spent(e.activeS, lang)} · ${e.steps}" + if (en) " steps" else " passos"
     }
 
+    /**
+     * Què fa ara un encàrrec que treballa: el verb de l'eina i el que toca
+     * («Executant: ./gradlew assembleDebug», «Editant: app/src/Main.kt») o
+     * «Pensant…» sense eina. Null si no treballa (o espera la teva resposta).
+     */
+    fun nowLabel(e: WindEncarrec, lang: String): String? {
+        if (!active(e.state) || e.state == "waiting") return null
+        val tool = e.nowTool.trim()
+        if (tool.isEmpty()) return traceCopy(lang, "thinking")
+        val target = oneLine(e.now, 120)
+        // El servidor dona l'objectiu, no els arguments: se'n fan uns perquè la família (i el verb) sigui la del rastre.
+        val args = kotlinx.serialization.json.buildJsonObject {
+            put(if (tool == "bash" || tool == "bash_background") "command" else "path", kotlinx.serialization.json.JsonPrimitive(e.now))
+        }.toString()
+        val family = if (tool == "glob" || tool == "ls") "list" else TurnTraceLogic.family(tool, args)
+        return when {
+            family == "tool" -> traceCopy(lang, "p_tool").replace("%s", tool) + if (target.isNotBlank()) ": $target" else ""
+            target.isBlank() -> windProgressLabel(lang, WindLive(phase = "tool", tool = tool))
+            else -> traceCopy(lang, "p_$family") + ": " + target
+        }
+    }
+
+    /** Quanta estona fa que hi és: «40 s», «2 min» (null sense hora). */
+    fun since(nowAt: String, now: Long, lang: String): String? {
+        if (nowAt.isBlank()) return null
+        val at = try { java.time.Instant.parse(nowAt).toEpochMilli() } catch (_: Exception) { return null }
+        val s = ((now - at) / 1000).coerceAtLeast(0)
+        return if (s < 60) "$s s" else spent(s, lang)
+    }
+
+    /** La línia del punt: què fa i des de quan («Executant: npm test · des de fa 40 s»). */
+    fun nowLine(e: WindEncarrec, lang: String, now: Long): String? {
+        val label = nowLabel(e, lang) ?: return null
+        val t = since(e.nowAt, now, lang) ?: return label
+        return label + if (lang == "en") " · for $t" else " · des de fa $t"
+    }
+
+    /**
+     * Un tros nou del rastre sobre el que ja es tenia, pel mateix camí que els
+     * events `trace` d'un torn en directe (TurnTraceLogic.reduceStored).
+     * Si s'ha de començar de nou ([restart]), torna el rastre buit (seq 0)
+     * perquè es torni a demanar des del principi.
+     */
+    fun merge(cur: EncarrecTrace?, id: String, page: EncarrecTracePage): EncarrecTrace {
+        if (restart(cur, page)) return EncarrecTrace(id)
+        val base = cur ?: EncarrecTrace(id)
+        var t = base.trace
+        for (e in page.events) t = TurnTraceLogic.reduceStored(t, e)
+        val seq = maxOf(base.seq, page.seq)
+        return if (t === base.trace && seq == base.seq) base else base.copy(seq = seq, trace = t)
+    }
+
+    /**
+     * Cal tornar a llegir el rastre des del principi: s'han perdut events
+     * (`truncated`) o el comptador del servidor ha tornat enrere (s'ha
+     * reiniciat, o havia oblidat l'encàrrec i l'ha reprès de zero).
+     */
+    fun restart(cur: EncarrecTrace?, page: EncarrecTracePage): Boolean =
+        page.truncated || cur != null && page.seq < cur.seq
+
+    /** L'encàrrec ha acabat: res del rastre no queda «en marxa». */
+    fun end(t: EncarrecTrace): EncarrecTrace = if (t.ended) t else t.copy(ended = true, trace = TurnTraceLogic.finish(t.trace))
+
     /** L'acció del botó: "stop" si treballa, "resume" si es pot reprendre, null si cap. */
     fun action(e: WindEncarrec): String? = when {
         active(e.state) -> "stop"
@@ -84,32 +182,67 @@ object EncarrecLogic {
     }
 }
 
+/**
+ * La franja dels encàrrecs. Un que treballa diu, a sota, què fa ara i des de
+ * quan, amb el punt que respira del torn en directe; un toc obre el seu rastre
+ * (TurnTracePanel, el mateix que el d'un torn): el que pensa, cada eina amb
+ * els arguments i el resultat. Un d'acabat el torna a obrir amb «N passos».
+ * [streamShown]: aquest xat ja segueix el torn en directe (`live`) i el seu
+ * punt ja hi és; aquí no es repeteix.
+ */
 @Composable
-internal fun EncarrecsStrip(items: List<WindEncarrec>, lang: String, accent: Color, onAct: (WindEncarrec, String) -> Unit) {
+internal fun EncarrecsStrip(
+    items: List<WindEncarrec>, lang: String, accent: Color,
+    wind: Wind? = null,
+    traces: Map<String, EncarrecTrace> = emptyMap(),
+    open: List<String> = emptyList(),
+    onToggle: (WindEncarrec) -> Unit = {},
+    streamShown: Boolean = false,
+    onAct: (WindEncarrec, String) -> Unit,
+) {
     if (items.isEmpty()) return
+    // L'estona («des de fa 40 s») avança sola només mentre n'hi ha un que treballa.
+    val now = quietNow(items.any { EncarrecLogic.active(it.state) })
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("encarrecs"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (e in items) {
             val shape = RoundedCornerShape(14.dp)
-            Row(Modifier.fillMaxWidth().clip(shape).background(Superficie).border(1.dp, Line, shape).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val dot = when (e.state) {
-                    "live", "running" -> accent
-                    "done" -> Color(0xFF3FA66B)
-                    "failed" -> Color(0xFFD65A5A)
-                    "waiting", "blocked" -> Color(0xFFD9A441)
-                    else -> Muted
+            val trace = traces[e.id]?.trace
+            val isOpen = e.id in open
+            Column(Modifier.fillMaxWidth().clip(shape).background(Superficie).border(1.dp, Line, shape)
+                .padding(horizontal = 12.dp, vertical = 8.dp).testTag("encarrec")) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val dot = when (e.state) {
+                        "live", "running" -> accent
+                        "done" -> Color(0xFF3FA66B)
+                        "failed" -> Color(0xFFD65A5A)
+                        "waiting", "blocked" -> Color(0xFFD9A441)
+                        else -> Muted
+                    }
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+                    Column(Modifier.weight(1f)) {
+                        Text(e.goal.ifBlank { if (lang == "en") "Task" else "Encàrrec" }, color = Ink, fontSize = GregalSize.small,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(EncarrecLogic.line(e, lang), color = Muted, fontSize = GregalSize.caption, maxLines = 2)
+                    }
+                    EncarrecLogic.action(e)?.let { act ->
+                        val label = when (act) { "stop" -> if (lang == "en") "Stop" else "Atura"; else -> if (lang == "en") "Resume" else "Reprèn" }
+                        Text(label, color = accent, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(SuperficieAlta).clickable { onAct(e, act) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp).testTag("encarrec-$act"))
+                    }
                 }
-                Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-                Column(Modifier.weight(1f)) {
-                    Text(e.goal.ifBlank { if (lang == "en") "Task" else "Encàrrec" }, color = Ink, fontSize = GregalSize.small,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(EncarrecLogic.line(e, lang), color = Muted, fontSize = GregalSize.caption, maxLines = 2)
-                }
-                EncarrecLogic.action(e)?.let { act ->
-                    val label = when (act) { "stop" -> if (lang == "en") "Stop" else "Atura"; else -> if (lang == "en") "Resume" else "Reprèn" }
-                    Text(label, color = accent, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(SuperficieAlta).clickable { onAct(e, act) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp).testTag("encarrec-$act"))
+                val nowLine = EncarrecLogic.nowLine(e, lang, now)
+                if (streamShown && e.state == "live") {
+                    // El torn en directe ja ensenya el seu punt i el seu rastre al fil.
+                } else if (nowLine != null && wind != null) {
+                    // Treballa: el punt i què fa ara, com en un torn en directe.
+                    WindWorkDot(lang, wind, accent, label = nowLine, open = isOpen, onToggle = { onToggle(e) },
+                        modifier = Modifier.padding(top = 4.dp).testTag("encarrec-now"))
+                    if (isOpen) TurnTracePanel(lang, accent, trace ?: TurnTrace(e.id.hashCode().toLong()), live = true)
+                } else if (trace != null && trace.steps > 0) {
+                    // Espera o ha acabat: «N passos» torna a obrir el que ha fet.
+                    TurnStepsChip(lang, accent, trace.steps, open = isOpen) { onToggle(e) }
+                    if (isOpen) TurnTracePanel(lang, accent, trace, live = false)
                 }
             }
         }

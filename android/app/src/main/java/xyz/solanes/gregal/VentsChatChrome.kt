@@ -291,9 +291,12 @@ internal fun WindByline(name: String, accent: Color, face: Wind? = null, onClick
  * una pregunta per a tu, encara que el torn segueixi), treballant, fet (el torn
  * ha acabat i encara no has escrit ni has sortit) o res. Torna la clau del text.
  */
-internal fun windChatState(windId: String, busy: Set<String>, asks: List<GregalApi.WindAsk>, done: Boolean, failed: Boolean = false): String? = when {
+internal fun windChatState(windId: String, busy: Set<String>, asks: List<GregalApi.WindAsk>, done: Boolean, failed: Boolean = false,
+    background: Boolean = false): String? = when {
     asks.any { it.wind == windId } -> "winds.state.waiting"
     windId in busy -> "winds.state.working"
+    // Un encàrrec seu corre en segon pla: no és «Fet» encara que el torn en directe hagi acabat.
+    background -> "winds.state.background"
     // Un torn que ha acabat amb «Torn interromput» no està fet.
     done && !failed -> "winds.state.done"
     else -> null
@@ -308,6 +311,7 @@ internal const val WindPresenceSize = 72
  */
 internal fun windPresenceMood(state: String?, live: WindMood?): WindMood = when (state) {
     "winds.state.working" -> live?.takeIf { it in windWorkMoods } ?: WindMood.WORKING
+    "winds.state.background" -> WindMood.WORKING
     "winds.state.waiting" -> WindMood.WAITING
     "winds.state.done" -> WindMood.DONE
     else -> WindMood.IDLE

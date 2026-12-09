@@ -48,6 +48,12 @@ func encarrecModel(t *testing.T) *httptest.Server {
 		if edits(w, req.Messages) {
 			return
 		}
+		if n := len(req.Messages); n > 0 && strings.Contains(fmt.Sprint(req.Messages[n-1].Content), "[TASK CLOSING]") {
+			// L'avís final és una crida sense flux (ChatFO).
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": "La web ja és feta a projectes/app; no he pogut provar el joc amb clics."}, "finish_reason": "stop"}}})
+			return
+		}
 		tools, want, always := 0, 0, false
 		for _, m := range req.Messages {
 			c := fmt.Sprint(m.Content)
@@ -235,8 +241,9 @@ func TestEncarrecStopsWhenStuck(t *testing.T) {
 	if rec.State != encBlocked || rec.Reason != "stuck" {
 		t.Fatalf("s'havia d'aturar encallat: %+v", rec)
 	}
-	if !strings.Contains(threadText(s), s.tr("M'he encallat", "I'm stuck")) {
-		t.Fatalf("ho ha de dir al fil:\n%s", threadText(s))
+	// L'avís l'escriu el vent: què ha fet i què no, i per què para.
+	if th := threadText(s); !strings.Contains(th, "La web ja és feta") || !strings.Contains(th, s.tr("He parat aquí", "I stopped here")) {
+		t.Fatalf("ho ha de dir al fil, amb el que ha fet:\n%s", th)
 	}
 }
 
@@ -548,5 +555,52 @@ func TestBlockedEncarrecResumesFromItsSafePoint(t *testing.T) {
 	}
 	if w := post("resume"); w.Code != http.StatusConflict {
 		t.Fatalf("un d'acabat no es reprèn: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// «Ara posa-hi una secció de menús» no sembla una feina (no diu web ni app),
+// però si omple les rondes no s'ha de tancar a mitges: es fa encàrrec i acaba
+// en segon pla.
+func TestLongTurnThatDidNotLookLikeWorkCarriesOnInTheBackground(t *testing.T) {
+	shortEncarrec(t)
+	oldCont := windAutoContinues
+	windAutoContinues = 1
+	t.Cleanup(func() { windAutoContinues = oldCont })
+	tools := recordTools(t)
+	s := decisionServer(t, encarrecModel(t))
+	msg := "Ara posa-hi una secció de menús setmanals PASSOS=7"
+	if s.crewChatIntent(msg) == "work" || tempestaWantsWork(msg) {
+		t.Fatalf("la prova necessita un missatge que no sembli una feina: %q", msg)
+	}
+	raw := windChat(t, s, msg)
+	if !strings.Contains(raw, `"background"`) {
+		t.Fatalf("havia de passar a segon pla en lloc de tancar a mitges:\n%s", raw)
+	}
+	rec := waitEncarrec(t, s, true)
+	if rec.State != encDone {
+		t.Fatalf("encàrrec: %+v", rec)
+	}
+	if n := len(tools.commands()); n != 7 {
+		t.Fatalf("crides fetes: %d, volia 7 (cap de repetida)", n)
+	}
+	if thread := threadText(s); !strings.Contains(thread, "Llest: l'app ja funciona.") {
+		t.Fatalf("el fil ha d'acabar amb la resposta:\n%s", thread)
+	}
+}
+
+// Un torn curt que no és una feina no deixa cap encàrrec.
+func TestShortChatTurnLeavesNoEncarrec(t *testing.T) {
+	shortEncarrec(t)
+	oldCont := windAutoContinues
+	windAutoContinues = 1
+	t.Cleanup(func() { windAutoContinues = oldCont })
+	recordTools(t)
+	s := decisionServer(t, encarrecModel(t))
+	raw := windChat(t, s, "Ara posa-hi una secció de menús setmanals PASSOS=1")
+	if strings.Contains(raw, `"background"`) || !strings.Contains(raw, "Llest") {
+		t.Fatalf("hi cabia en directe:\n%s", raw)
+	}
+	if list := s.listEncarrecs(); len(list) != 0 {
+		t.Fatalf("un torn curt no deixa encàrrec: %+v", list)
 	}
 }

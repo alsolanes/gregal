@@ -35,4 +35,11 @@ class WindChatColorStateTest {
     // Un torn que acaba amb l'avís «Torn interromput» (kind "error") no està fet.
     @Test fun `un torn fallit no diu fet`() =
         assertNull(windChatState("xaloc", emptySet(), emptyList(), done = true, failed = true))
+
+    // Un encàrrec en segon pla: la capçalera no diu «Fet» mentre continua.
+    @Test fun aTaskInTheBackgroundIsNotDone() {
+        assertEquals("winds.state.background", windChatState("xaloc", emptySet(), emptyList(), done = true, background = true))
+        assertEquals("winds.state.working", windChatState("xaloc", setOf("xaloc"), emptyList(), done = false, background = true))
+        assertEquals(WindMood.WORKING, windPresenceMood("winds.state.background", null))
+    }
 }

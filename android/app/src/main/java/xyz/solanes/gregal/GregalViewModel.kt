@@ -1146,8 +1146,59 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val items = withContext(Dispatchers.IO) { c.api().windEncarrecs(wind) }
-                if (isCompanionOrigin(c, epoch)) _encarrecs.value = _encarrecs.value + (wind to items)
+                if (!isCompanionOrigin(c, epoch)) return@launch
+                val before = _encarrecs.value[wind].orEmpty()
+                _encarrecs.value = _encarrecs.value + (wind to items)
+                // Un que treballava i ja ha acabat: la seva resposta és al fil del
+                // servidor. Es torna a llegir (abans calia sortir i tornar a entrar).
+                if (EncarrecLogic.justEnded(before, items)) loadWindChat(wind)
+                // Un que s'acaba d'acabar: l'última lectura del rastre i res no hi queda en marxa.
+                for (e in items) {
+                    val t = _encarrecTraces.value[e.id] ?: continue
+                    if (!t.ended && !EncarrecLogic.active(e.state)) loadEncarrecTrace(e.id, last = true)
+                }
             } catch (e: Exception) { if (e is CancellationException) throw e }
+        }
+    }
+
+    /**
+     * El rastre de cada encàrrec que s'ha mirat, per id: el que pensa i les
+     * eines que fa servir mentre treballa en segon pla (Encarrecs.kt). Només a
+     * memòria; el servidor el guarda fins a 30 minuts després que acabi.
+     */
+    private val _encarrecTraces = MutableStateFlow<Map<String, EncarrecTrace>>(emptyMap())
+    val encarrecTraces: StateFlow<Map<String, EncarrecTrace>> = _encarrecTraces.asStateFlow()
+    private val encarrecTraceLoading = HashSet<String>()
+
+    /**
+     * Llegeix el que és nou del rastre d'un encàrrec (after = l'últim seq que
+     * es té) i ho afegeix. [last]: l'encàrrec ja ha acabat; després d'aquesta
+     * lectura res no hi queda «en marxa» i ja no se'n demana més.
+     */
+    fun loadEncarrecTrace(id: String, last: Boolean = false) {
+        val c = _conn.value; val epoch = companionEpoch
+        if (c.host.isBlank() && !c.local || id.isBlank()) return
+        // Un d'acabat ja no canvia (si es reprèn, torna a treballar i es torna a llegir).
+        if (last && _encarrecTraces.value[id]?.ended == true) return
+        if (!encarrecTraceLoading.add(id)) return
+        viewModelScope.launch {
+            try {
+                var cur = _encarrecTraces.value[id]
+                var page = withContext(Dispatchers.IO) { c.api().encarrecTrace(id, cur?.seq ?: 0) }
+                if (EncarrecLogic.restart(cur, page)) {
+                    // S'han perdut events o el servidor ha començat de nou: des del principi.
+                    cur = null
+                    page = withContext(Dispatchers.IO) { c.api().encarrecTrace(id, 0) }
+                }
+                if (!isCompanionOrigin(c, epoch)) return@launch
+                val merged = EncarrecLogic.merge(cur, id, page)
+                val next = if (last) EncarrecLogic.end(merged) else merged.copy(ended = false)
+                if (next != _encarrecTraces.value[id]) _encarrecTraces.update { it + (id to next) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                // Desconegut (404) o ja oblidat: si havia acabat, que no es torni a demanar.
+                if (last) _encarrecTraces.value[id]?.let { t -> _encarrecTraces.update { it + (id to EncarrecLogic.end(t)) } }
+            } finally { encarrecTraceLoading.remove(id) }
         }
     }
 
