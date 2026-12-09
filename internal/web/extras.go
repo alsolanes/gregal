@@ -115,6 +115,7 @@ func (h *Hub) extraRoutes(handle func(string, http.HandlerFunc)) {
 	handle("/api/winds/activity", h.route((*Server).handleWindsActivity))
 	handle("/api/winds/outputs", h.route((*Server).handleWindOutputs))
 	handle("/api/winds/encarrecs", h.route((*Server).handleWindEncarrecs))
+	handle("/api/winds/encarrecs/trace", h.route((*Server).handleWindEncarrecTrace))
 	handle("/api/winds/automations", h.route((*Server).handleWindsAutomations))
 	handle("/api/winds/saved", h.route((*Server).handleWindsSaved))
 	handle("/api/winds/clip", h.route((*Server).handleWindClip))

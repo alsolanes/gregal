@@ -1314,6 +1314,16 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     LifecyclePoll(wind.id, encarrecLive, isBusy) {
         while (true) { vm.loadEncarrecs(wind.id); kotlinx.coroutines.delay(if (encarrecLive || isBusy) 5_000 else 60_000) }
     }
+    // El rastre dels que treballen (què pensa, quines eines fa servir), cada 3 s
+    // i només el que és nou; el d'un d'acabat que encara en té, un cop.
+    val encarrecTraces by vm.encarrecTraces.collectAsState()
+    val openEncarrecs = remember(wind.id) { mutableStateListOf<String>() }
+    val tracedNow = encarrecs.filter { it.trace && EncarrecLogic.active(it.state) }.map { it.id }
+    LifecyclePoll(wind.id, tracedNow) {
+        if (tracedNow.isNotEmpty()) while (true) { tracedNow.forEach { vm.loadEncarrecTrace(it) }; kotlinx.coroutines.delay(3_000) }
+    }
+    val tracedDone = encarrecs.filter { it.trace && !EncarrecLogic.active(it.state) }.map { it.id }
+    LaunchedEffect(wind.id, tracedDone) { tracedDone.filter { it !in encarrecTraces }.forEach { vm.loadEncarrecTrace(it, last = true) } }
     // «Fet» des que acaba un torn fins que tornes a escriure (un torn nou) o surts.
     var done by remember(wind.id) { mutableStateOf(false) }
     var wasBusy by remember(wind.id) { mutableStateOf(isBusy) }
@@ -1336,7 +1346,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     // Fons pla (sense imatge): el vel de la capçalera es fa amb el mateix color i
     // la llista estalvia la capa fora de pantalla a cada fotograma.
     val flatWall = wallId == "none" || wallId == "photo" && wallPhoto == null
-    val chatState = windChatState(wind.id, busy, asks, done, failed = msgs.lastOrNull()?.kind == "error")
+    val chatState = windChatState(wind.id, busy, asks, done, failed = msgs.lastOrNull()?.kind == "error",
+        background = encarrecsAll[wind.id].orEmpty().any { it.state == "running" })
     // El vent present a la cantonada; amb el fil buit ja hi ha la cara gran de benvinguda.
     val present = msgs.isNotEmpty()
     // Un torn que acaba malament: la cara s'arronsa (FAILED) en lloc de celebrar-ho (DONE).
@@ -1507,7 +1518,13 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 }
             }
             if (encarrecs.isNotEmpty()) item(key = "encarrecs") {
-                EncarrecsStrip(encarrecs, lang, accent) { e, act -> vm.encarrecAction(wind.id, e.id, act) }
+                EncarrecsStrip(encarrecs, lang, accent, wind = wind, traces = encarrecTraces, open = openEncarrecs,
+                    onToggle = { e ->
+                        if (e.id in openEncarrecs) openEncarrecs.remove(e.id)
+                        else { openEncarrecs.add(e.id); vm.loadEncarrecTrace(e.id, last = !EncarrecLogic.active(e.state)) }
+                    },
+                    streamShown = isBusy && traces[wind.id] != null,
+                ) { e, act -> vm.encarrecAction(wind.id, e.id, act) }
             }
             // Prova del que el vent ha programat de debò en aquest torn, amb «Desfés».
             val turnActs = turnActionsAll[wind.id].orEmpty()

@@ -872,6 +872,18 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			}
 			break
 		}
+		// Un torn que no semblava una feina («afegeix-hi una secció») però que
+		// ha omplert totes les rondes menys l'última: abans l'última el tancava
+		// amb un resum a mitges. Ara es fa encàrrec i continua en segon pla des
+		// d'aquí, com si ho hagués estat des del principi.
+		if loop.Esgotat && !last && round+1 >= rounds && enc == nil && !planTurn && ctx.Err() == nil {
+			if escalate := windEscalateOf(ctx); escalate != nil && windLoopDidWork(loop.Hist) {
+				if enc = escalate(loop.Hist); enc != nil {
+					enc.checkpoint(loop.Hist)
+					break
+				}
+			}
+		}
 		if !loop.Esgotat || last || ctx.Err() != nil {
 			break
 		}

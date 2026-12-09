@@ -1292,6 +1292,10 @@ class GregalApi(val base: String, val token: String) {
     fun windEncarrecs(wind: String): List<WindEncarrec> =
         getAs<EncarrecsDto>("/api/winds/encarrecs?wind=" + URLEncoder.encode(wind, "UTF-8")).items
 
+    /** El rastre d'un encàrrec a partir de l'event [after] (GET /api/winds/encarrecs/trace). */
+    fun encarrecTrace(id: String, after: Int): EncarrecTracePage =
+        getAs<EncarrecTraceDto>("/api/winds/encarrecs/trace?id=" + URLEncoder.encode(id, "UTF-8") + "&after=" + after.coerceAtLeast(0)).toPage()
+
     /** Atura ("stop") o reprèn ("resume") un encàrrec. */
     fun encarrecAction(id: String, action: String) {
         read("/api/winds/encarrecs", "POST", JSONObject().put("id", id).put("action", action).toString())

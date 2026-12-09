@@ -60,6 +60,6 @@ test('the app opens the Vents, also when started with the old --vents switch', (
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8') + '\nthis.testAppPath = appPath;', context);
   assert.equal(context.testAppPath(), '/vents/');
-  // Codi ja no és un producte a part (PR #166): el menú no hi porta.
-  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8'), /label: "Gregal Codi"/);
+  // Codi continua sent l'espai de programar: el menú hi porta.
+  assert.match(fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8'), /label: "Gregal Codi"/);
 });

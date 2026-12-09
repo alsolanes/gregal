@@ -35,12 +35,15 @@ test('coding talks to Gregal when it exists, otherwise the first wind', () => {
   assert.equal(CV.coder([]), null);
 });
 
-test('one entry point: the rail has no Codi product and Vents offers coding in a folder', () => {
+test('Vents first, Codi still reachable, and Vents also offers coding in a folder', () => {
   const rail = fs.readFileSync(__dirname + '/rail.js', 'utf8');
-  assert.doesNotMatch(rail, /id: 'codi'/);
-  assert.match(rail, /id: 'vents'/);
+  assert.match(rail, /id: 'codi'/);
+  assert.ok(rail.indexOf("id: 'vents'") < rail.indexOf("id: 'codi'"), 'Vents is the first destination');
   const index = fs.readFileSync(__dirname + '/../index.html', 'utf8');
-  assert.doesNotMatch(index, /\['codi', '\/', 'product\.codi'/);
+  assert.match(index, /\['vents', '\/vents\/', 'product\.vents', 'Vents'\], \['codi', '\/', 'product\.codi'/);
+  // Ctrl+D / Ctrl+E des dels Vents porten a Codi en lloc de no fer res.
+  const panels = fs.readFileSync(__dirname + '/panels.js', 'utf8');
+  assert.match(panels, /gregal_obre_vista/);
   assert.ok(index.indexOf('/app/code-in-vents.js') < index.indexOf('/app/winds-workspace.js'));
   const vents = fs.readFileSync(__dirname + '/winds-workspace.js', 'utf8');
   assert.match(vents, /Programar en una carpeta/);

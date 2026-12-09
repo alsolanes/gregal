@@ -10,9 +10,16 @@ const source = fs.readFileSync(path.join(__dirname, 'winds-encarrecs.js'), 'utf8
 const tick = () => new Promise(r => setTimeout(r, 5));
 
 class Node {
-  constructor(tag) { this.tagName = tag; this.children = []; this.className = ''; this.textContent = ''; this.dataset = {}; this.attrs = {}; this.parent = null; this.hidden = false; }
-  append(...ns) { for (const n of ns) { n.parent = this; this.children.push(n); } }
-  replaceChildren(...ns) { this.children = []; this.append(...ns); }
+  constructor(tag) { this.tagName = tag; this.children = []; this.className = ''; this.textContent = ''; this.dataset = {}; this.attrs = {}; this.parent = null; this.hidden = false; this.open = false; }
+  get parentNode() { return this.parent; }
+  get firstChild() { return this.children[0] || null; }
+  get lastChild() { return this.children[this.children.length - 1] || null; }
+  get nextSibling() { const p = this.parent; return p ? p.children[p.children.indexOf(this) + 1] || null : null; }
+  append(...ns) { for (const n of ns) { n.remove(); n.parent = this; this.children.push(n); } }
+  insertBefore(n, ref) { n.remove(); n.parent = this; this.children.splice(this.children.indexOf(ref), 0, n); }
+  remove() { if (this.parent) { this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; } }
+  addEventListener() {}
+  replaceChildren(...ns) { for (const c of this.children) c.parent = null; this.children = []; this.append(...ns); }
   before(n) { const i = this.parent.children.indexOf(this); n.parent = this.parent; this.parent.children.splice(i, 0, n); }
   setAttribute(k, v) { this.attrs[k] = v; }
   get isConnected() { let n = this; while (n.parent) n = n.parent; return n.root === true; }
@@ -85,4 +92,83 @@ test('sense encàrrecs la franja queda amagada', async () => {
   E.mount(messages, 'xaloc');
   await tick();
   assert.equal(page.children[0].hidden, true);
+});
+
+// El que fa en segon pla: «què fa ara» a la fila i el bloc del rastre, llegit a trossos.
+function loadLive(state) {
+  const calls = [];
+  const window = {
+    api: async (url) => {
+      calls.push(url);
+      if (url.startsWith('/api/winds/encarrecs/trace')) {
+        const body = state.trace.shift() || { seq: state.lastSeq || 0, events: [] };
+        return { ok: true, status: 200, json: async () => body };
+      }
+      return { ok: true, status: 200, json: async () => ({ items: state.items }) };
+    },
+  };
+  const document = { documentElement: { lang: 'ca' }, createElement: tag => new Node(tag) };
+  const ctx = { window, document, setTimeout: () => 0, clearTimeout() {}, encodeURIComponent, JSON, Date, Math, String };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'winds-trace.js'), 'utf8'), ctx);
+  vm.runInNewContext(source, ctx);
+  return { E: window.gregalEncarrecs, calls };
+}
+
+test('en segon pla diu què fa ara i en segueix el rastre amb after fins que acaba', async () => {
+  const at = new Date(Date.now() - 65000).toISOString();
+  const state = {
+    items: [{ id: 'enc-7', goal: 'Una app', state: 'running', steps: 5, active_s: 300, updated: now, now_tool: 'bash', now: 'npm test', now_at: at, trace: true }],
+    trace: [{ id: 'enc-7', seq: 2, running: true, events: [
+      { seq: 1, kind: 'thinking', step: 5, text: 'Provo els tests' },
+      { seq: 2, kind: 'tool', step: 5, id: 't1', tool: 'bash', args: '{"command":"npm test"}' },
+    ] }],
+  };
+  const { E, calls } = loadLive(state);
+  const page = Object.assign(new Node('div'), { root: true });
+  const messages = new Node('div');
+  page.append(messages);
+  const strip = E.mount(messages, 'xaloc', { live: () => false });
+  await tick();
+  assert.deepEqual(calls.slice(0, 2), ['/api/winds/encarrecs?wind=xaloc', '/api/winds/encarrecs/trace?id=enc-7&after=0']);
+  const row = page.children[0].children[0];
+  assert.match(row.text(), /Treballant en segon pla.*Executant: npm test · 1m 0\ds/s);
+  const box = row.all(n => n.tagName === 'details' && n.className === 'vw-trace')[0];
+  assert.ok(box, 'hi ha el bloc');
+  assert.match(box.text(), /2 passos.*Provo els tests.*Executant.*npm test/s);
+
+  // La pròxima lectura demana només el que és nou; la fila i el bloc són els mateixos.
+  state.trace.push({ id: 'enc-7', seq: 3, running: true, events: [{ seq: 3, kind: 'tool_result', step: 5, id: 't1', tool: 'bash', ok: true, result: '12 passing' }] });
+  await strip.refresh();
+  assert.equal(calls.at(-1), '/api/winds/encarrecs/trace?id=enc-7&after=2');
+  assert.equal(page.children[0].children[0], row);
+  assert.match(box.text(), /Ha executat.*12 passing/s);
+
+  // Truncat: es torna a llegir des de zero.
+  state.trace.push({ seq: 9, truncated: true, events: [] }, { seq: 9, events: [{ seq: 9, kind: 'thinking', step: 8, text: 'de nou' }] });
+  await strip.refresh();
+  assert.deepEqual(calls.slice(-2), ['/api/winds/encarrecs/trace?id=enc-7&after=3', '/api/winds/encarrecs/trace?id=enc-7&after=0']);
+  assert.match(box.text(), /1 pas.*de nou/s);
+
+  // Acaba: una última lectura i prou; el bloc s'hi queda.
+  state.lastSeq = 9;
+  state.items = [{ ...state.items[0], state: 'done', now_tool: undefined, now: undefined, now_at: undefined }];
+  await strip.refresh();
+  assert.equal(calls.at(-1), '/api/winds/encarrecs/trace?id=enc-7&after=9');
+  const n = calls.length;
+  await strip.refresh();
+  assert.equal(calls.length, n + 1, 'només la llista');
+  assert.doesNotMatch(row.text(), /Executant/);
+  assert.ok(row.all(n => n === box).length, 'el bloc segueix a la fila');
+});
+
+test('el torn en directe d’aquesta pàgina ja ensenya el rastre: la franja no el llegeix', async () => {
+  const state = { items: [{ id: 'enc-8', goal: 'Una web', state: 'live', steps: 1, active_s: 10, updated: now }], trace: [] };
+  const { E, calls } = loadLive(state);
+  const page = Object.assign(new Node('div'), { root: true });
+  const messages = new Node('div');
+  page.append(messages);
+  E.mount(messages, 'xaloc', { live: () => true });
+  await tick();
+  assert.deepEqual(calls, ['/api/winds/encarrecs?wind=xaloc']);
+  assert.match(page.children[0].text(), /Treballant · .*Pensant…/s);
 });

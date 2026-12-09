@@ -489,7 +489,14 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// Torn de feina: és un encàrrec que es desa a cada pas i, si no hi cap,
 	// continua en segon pla (winds_encarrec.go).
 	var enc *windEncarrec
+	var encLive *encarrecLive
+	lateLeg := -1
 	emitTokens := func(kind, text string) {
+		// Un torn de feina també deixa el rastre a l'encàrrec: si passa a
+		// segon pla, qui torna al xat el continua veient (winds_encarrec_live.go).
+		if encLive != nil && (kind == "trace" || kind == "activity") {
+			encLive.emit(kind, text)
+		}
 		switch kind {
 		case "activity":
 			emitWindActivity(emit, text)
@@ -530,6 +537,17 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			}
 			enc = s.newWindEncarrec(ctx, wind, hist.name, msg, prompt)
 			ctx = withWindEncarrec(ctx, enc)
+			encLive = encarrecLiveFor(enc.id())
+			defer encLive.endLeg(encLive.startLeg(0))
+		} else if !req.Tempesta && intent != "review" {
+			// No semblava una feina, però si omple les rondes es fa encàrrec
+			// (plan.go) i el torn passa a segon pla en lloc de tancar a mitges.
+			ctx = withWindEscalate(ctx, func(h []llm.Message) *windEncarrec {
+				enc = s.newWindEncarrec(ctx, wind, hist.name, msg, h)
+				encLive = encarrecLiveFor(enc.id())
+				lateLeg = encLive.startLeg(0)
+				return enc
+			})
 		}
 		ctx = withWindPrompt(agent.WithSkillsDirs(ctx, s.windSkillsDir(wind.ID)), prompt)
 		if stream {
@@ -559,6 +577,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		default:
 			res, err = windLoop(s, ctx, brief, routed)
 		}
+	}
+	if lateLeg >= 0 {
+		defer encLive.endLeg(lateLeg)
 	}
 	tl.finish(err, tornAturat(err), res.parcial, &res.temps)
 	// L'encàrrec no hi ha cabut (rondes o temps esgotats amb feina a mitges):

@@ -1436,10 +1436,21 @@ export function boot() {
     else if (e.key === 'e') { e.preventDefault(); G().setView('fitxers'); files.load(); }
     else if (e.key === 'g') { e.preventDefault(); G().setView('grafs'); }
   });
+  // Canvis i Fitxers són de Codi: des dels Vents, la drecera hi porta i Codi
+  // obre la vista en arrencar (no es queda sense fer res).
+  const enCodi = () => !window.gregalProduct || window.gregalProduct === 'codi';
+  const aCodi = view => { try { sessionStorage.setItem('gregal_obre_vista', view); } catch (e) {} location.href = '/'; };
+  if (enCodi()) {
+    let vista = null;
+    try { vista = sessionStorage.getItem('gregal_obre_vista'); sessionStorage.removeItem('gregal_obre_vista'); } catch (e) {}
+    if (vista === 'canvis') { G().setView('canvis'); changes.load(); }
+    else if (vista === 'fitxers') { G().setView('fitxers'); files.load(); }
+  }
   // Dreceres del menú natiu de l'escriptori.
   if (window.gregalDesktop && window.gregalDesktop.onCommand) {
     window.gregalDesktop.onCommand(name => {
-      if (name === 'open-project') workspaces.pick();
+      if ((name === 'changes' || name === 'files') && !enCodi()) aCodi(name === 'changes' ? 'canvis' : 'fitxers');
+      else if (name === 'open-project') workspaces.pick();
       else if (name === 'new-session') sessions.open();
       else if (name === 'changes') { G().setView('canvis'); changes.load(); }
       else if (name === 'files') { G().setView('fitxers'); files.load(); }

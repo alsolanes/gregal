@@ -12,6 +12,7 @@ No cal cap botó nou als clients:
 
 - Si la feina hi cap en el torn (fins a 5 rondes de 12 passos, 15 minuts per ronda), acaba com sempre i no en queda res a disc.
 - Si no hi cap, el torn no tanca amb una resposta parcial i «Continua». El vent diu «segueixo treballant-hi en segon pla» i continua sol.
+- Un missatge que no semblava una feina («Ara posa-hi una secció de menús») també es pot fer encàrrec. Si el torn omple totes les rondes menys l'última, en lloc de tancar-lo amb un resum, l'última ronda es converteix en encàrrec (des del punt on era) i continua en segon pla. Si acaba abans, no en queda res.
 
 ## Com aguanta
 
@@ -28,7 +29,7 @@ No cal cap botó nou als clients:
 - **No acaba sense provar-ho.** Si el vent vol donar la resposta final però ha canviat fitxers (`write`, `edit`, `patch`) i després no ha executat cap ordre (build, tests), torna a la feina amb l'ordre de construir-ho, provar-ho i arreglar el que falli. En directe, el torn passa a segon pla. Ho fa com a màxim 2 vegades per encàrrec (`checks` al registre). No compta si només ha escrit text (`.md`, `.txt`) o si respon `BLOCKED:`.
 - **Acabat:** el vent dona la resposta final. Si ha construït un instal·lable (`.apk`, `.aab`, `.ipa`, `.exe`, `.msi`, `.dmg`, `.AppImage`, `.deb`) a la carpeta del projecte i no l'ha enviat, el servidor l'envia sol amb un enllaç `/f/` a la resposta i el posa al prestatge del vent.
 - **Bloquejat:** el vent comença la resposta amb `BLOCKED:` perquè et necessita (una decisió, un compte, un pagament). Al fil hi queda el que necessita, sense la marca.
-- **Encallat:** tres trams seguits sense escriure res (cap `write`, `edit`, `patch`, `publish`, `send_file`…).
+- **Encallat:** tres trams seguits sense avançar. Avançar és escriure alguna cosa (`write`, `edit`, `patch`, `publish`, `send_file`…) o executar una ordre que no havia executat mai en aquest encàrrec (un build nou, una instal·lació, els tests després d'un canvi fet amb `bash`). Tornar a llegir fitxers o tornar a llançar la mateixa ordre no compta. Abans de rendir-se, li demana una vegada que digui què el bloqueja i ho provi d'una altra manera (`nudged` al registre); si després d'això torna a avançar, ho pot tornar a demanar més endavant. Només para si el tram següent tampoc no avança.
 - **Pressupost:** 8 hores de feina activa o 400 passos. Les esperes d'aprovació no hi compten.
 - **Aturat:** «Atura» al xat (`/api/winds/cancel`) o `POST /api/winds/encarrecs {id, action:"stop"}`.
 
@@ -37,6 +38,7 @@ En tots els casos el vent ho diu al mateix fil, i l'avís arriba pel canal per o
 ## Mentre treballa
 
 - El vent surt ocupat (`busy:true` a `GET /api/winds/chat`) i «Atura» l'atura.
+- Es veu què fa. `GET /api/winds/encarrecs` dona els passos i el temps del tram en curs (no només els dels trams acabats) i, mentre treballa, l'eina que corre (`now_tool`), sobre què (`now`: l'ordre, el fitxer) i des de quan (`now_at`). `GET /api/winds/encarrecs/trace?id=` dona el rastre: el que pensa i les crides a eines amb els arguments i el resultat, el mateix que es veu en un torn en directe. Les apps el pinten al xat, desplegable, mentre l'encàrrec treballa en segon pla. El rastre és en memòria: es perd en reiniciar el servidor i es llença 30 minuts després d'acabar.
 - El que li escrius al mateix fil no és un torn nou, que l'aturaria. Es desa al fil, li arriba al moment (steer) i el vent respon «Apuntat». Si li escrius des d'una altra conversa, et diu que està ocupat amb un encàrrec.
 
 ## Eines de construir

@@ -754,10 +754,10 @@ function wireIPC(getWin = () => mainWin) {
     updateAction('gregal:update-page', () => updateController?.openPage() || null);
 }
 
-// Gregal són els Vents (/vents/): des del PR #166 Codi ja no és un producte a
-// part i es programa des d'un xat amb un vent a una carpeta (code-in-vents.js).
-// L'app obre els Vents. / encara serveix les converses de Codi d'abans
-// (/?conv=<nom>), però el menú ja no hi porta.
+// Dos productes al mateix servidor: Gregal Vents (/vents/), la portada, i
+// Gregal Codi (/), l'espai de programar amb canvis, fitxers i terminal.
+// L'app obre els Vents; la barra d'icones, les pestanyes de la barra lateral i
+// el menú passen d'un a l'altre.
 // Aquest repositori només empaqueta Gregal. Gregal Jocs viu a
 // alsolanes/gregal-jocs, amb una còpia d'aquesta app que posa
 // gregalEdition = "jocs" al package.json; sense, és Gregal.
@@ -986,6 +986,8 @@ async function createWindow() {
                     },
                     // La drecera és global (registerQuickNote): aquí només es mostra.
                     { label: L.nota, accelerator: QUICK_NOTE_ACCELERATOR, registerAccelerator: false, click: () => showQuickNote(win) },
+                    { label: "Gregal Vents", click: () => win.loadURL(BASE + "/vents/").catch(() => {}) },
+                    { label: "Gregal Codi", click: () => win.loadURL(BASE + "/").catch(() => {}) },
                     { type: "separator" },
                 ]),
                 { label: L.connexio, click: () => openConnection() },

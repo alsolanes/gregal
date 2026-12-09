@@ -2,12 +2,16 @@
 // la feina llarga que continua sola. A dalt del fil, una franja amb els que
 // treballen o esperen i els últims acabats, amb l'estat, el temps de feina,
 // «Atura» i, si es van quedar a mitges, «Reprèn». Mentre n'hi ha un en marxa
-// es posa al dia sola.
+// es posa al dia sola i diu què fa ara («Executant: npm test · 1m 05s»), i a
+// sota hi ha el bloc que s'obre amb el que pensa i les crides a eines
+// (winds-trace.js, el mateix d'un torn en directe), que llegeix de
+// /api/winds/encarrecs/trace a trossos (after = l'últim seq vist).
 (function (root) {
   'use strict';
   const ca = () => document.documentElement.lang === 'ca', t = (a, b) => ca() ? a : b;
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-  const RECENT_DONE = 3, RECENT_MS = 24 * 3600 * 1000;
+  const W = () => root.gregalWindTrace;
+  const RECENT_DONE = 3, RECENT_MS = 24 * 3600 * 1000, BUSY_MS = 3000, IDLE_MS = 60000;
   const states = {
     live: ['Treballant', 'Working'], running: ['Treballant en segon pla', 'Working in the background'],
     waiting: ['Espera la teva resposta', 'Waiting for you'], done: ['Fet', 'Done'], blocked: ['Et necessita', 'Needs you'],
@@ -15,6 +19,7 @@
   };
   const reasons = { budget: ['ha arribat al límit de temps o de passos', 'reached its time or step limit'], stuck: ['s’ha encallat', 'got stuck'] };
   const active = s => s === 'live' || s === 'running' || s === 'waiting';
+  const working = s => s === 'live' || s === 'running';
 
   // Quins es veuen: tots els que treballen o esperen, i els acabats de les
   // últimes 24 h (com a molt 3), del més nou al més vell.
@@ -31,23 +36,58 @@
     return h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min';
   }
 
-  function row(item, act) {
-    const r = el('div', 'vw-encarrec is-' + item.state);
-    r.dataset.id = item.id;
-    const copy = el('div', 'vw-encarrec-copy');
-    copy.append(el('strong', '', item.goal || t('Encàrrec', 'Task')));
+  function summary(item) {
     const st = states[item.state] || [item.state, item.state];
     let line = t(st[0], st[1]);
     const why = reasons[item.reason];
     if (why) line += ' · ' + t(why[0], why[1]);
-    line += ' · ' + spent(item.active_s) + ' · ' + (item.steps || 0) + t(' passos', ' steps');
-    copy.append(el('small', '', line));
-    r.append(el('span', 'vw-encarrec-dot'), copy);
-    const button = (label, action) => { const b = el('button', 'vw-encarrec-act', label); b.type = 'button'; b.onclick = () => { b.disabled = true; act(item.id, action); }; r.append(b); };
-    if (active(item.state)) button(t('Atura', 'Stop'), 'stop');
-    else if (item.resumable) button(t('Reprèn', 'Resume'), 'resume');
+    return line + ' · ' + spent(item.active_s) + ' · ' + (item.steps || 0) + t(' passos', ' steps');
+  }
+
+  // Què fa ara: l'eina i sobre què, o «Pensant…», i des de quan (es repinta cada segon).
+  function paintNow(r) {
+    const text = W() ? W().taskNow(r._item, ca() ? 'ca' : 'en', Date.now()) : '';
+    r._now.textContent = text;
+    r._now.hidden = !text;
+  }
+
+  // Una fila per encàrrec, que es reaprofita: el bloc obert, el focus a «Atura» i
+  // el desplaçament no es perden a cada repàs.
+  function makeRow(id, act) {
+    const r = el('div', 'vw-encarrec');
+    r.dataset.id = id;
+    r._dot = el('span', 'vw-encarrec-dot');
+    r._copy = el('div', 'vw-encarrec-copy');
+    r._goal = el('strong', '');
+    r._line = el('small', '');
+    r._now = el('small', 'vw-encarrec-now');
+    r._now.setAttribute('aria-live', 'polite');
+    r._copy.append(r._goal, r._line, r._now);
+    r._act = act;
+    r.append(r._dot, r._copy);
     return r;
   }
+  function fillRow(r, item, box) {
+    r._item = item;
+    r.className = 'vw-encarrec is-' + item.state;
+    r._goal.textContent = item.goal || t('Encàrrec', 'Task');
+    r._line.textContent = summary(item);
+    paintNow(r);
+    if (box && box.parentNode !== r._copy) r._copy.append(box);
+    const action = active(item.state) ? 'stop' : item.resumable ? 'resume' : '';
+    if (r._action === action) return;
+    r._action = action;
+    const kids = [r._dot, r._copy];
+    if (action) {
+      const b = el('button', 'vw-encarrec-act', action === 'stop' ? t('Atura', 'Stop') : t('Reprèn', 'Resume'));
+      b.type = 'button';
+      b.onclick = () => { b.disabled = true; r._act(item.id, action); };
+      kids.push(b);
+    }
+    r.replaceChildren(...kids);
+  }
+  // Compat: una fila sola, nova (la feien servir els que pintaven la franja a mà).
+  function row(item, act) { const r = makeRow(item.id, act); fillRow(r, item); return r; }
 
   async function list(wind) {
     const r = await root.api('/api/winds/encarrecs?wind=' + encodeURIComponent(wind));
@@ -55,14 +95,31 @@
     return (await r.json()).items || [];
   }
 
+  // pull porta el que hi ha de nou al rastre d'un encàrrec (after = l'últim seq).
+  // Si el servidor n'ha perdut un tros (truncated) o ha tornat a començar (un
+  // reinici: seq més petit), es torna a llegir des de zero.
+  async function pull(id, f, again = true) {
+    let r;
+    try { r = await root.api('/api/winds/encarrecs/trace?id=' + encodeURIComponent(id) + '&after=' + f.s.seq); } catch (_) { return; }
+    if (r.status === 404) { f.on = false; f.gone = true; return; }
+    if (!r.ok) return;
+    let d;
+    try { d = await r.json(); } catch (_) { return; }
+    if ((d.truncated || (typeof d.seq === 'number' && d.seq < f.s.seq)) && again) { W().reset(f.s); return pull(id, f, false); }
+    for (const e of d.events || []) W().apply(f.s, e);
+  }
+
   // mount posa la franja just abans del fil (com la barra de l'equip).
+  // hooks.live(): aquesta pàgina ja segueix el torn en directe (el rastre ja
+  // surt sota el missatge que s'escriu); el bloc de la franja és per al de fons.
   function mount(messages, wind, hooks = {}) {
     if (!messages || !wind) return null;
     const bar = el('section', 'vw-encarrecs');
     bar.setAttribute('aria-label', t('Encàrrecs', 'Tasks'));
     bar.hidden = true;
     messages.before(bar);
-    let timer = 0;
+    let timer = 0, ticker = 0;
+    const rows = new Map(), follow = new Map();
     const act = async (id, action) => {
       try {
         const r = await root.api('/api/winds/encarrecs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action }) });
@@ -71,6 +128,29 @@
       } catch (e) { hooks.onError?.(e); }
       refresh();
     };
+    const tick = () => {
+      clearTimeout(ticker);
+      if (!bar.isConnected) return;
+      let any = false;
+      for (const r of rows.values()) { paintNow(r); any = any || working(r._item?.state); }
+      if (any) ticker = setTimeout(tick, 1000);
+    };
+    // Quins rastres se segueixen: el que treballa en segon pla (o en directe en
+    // una altra pàgina). Quan acaba, una última lectura i prou.
+    const track = items => {
+      if (!W()) return [];
+      const seen = new Set();
+      for (const i of items) {
+        seen.add(i.id);
+        const want = i.state === 'running' || (i.state === 'live' && !hooks.live?.());
+        let f = follow.get(i.id);
+        if (want && !f) follow.set(i.id, f = { s: W().create(), box: null, on: true });
+        else if (want && f && !f.gone) f.on = true;
+        else if (f && f.on && !working(i.state)) { f.on = false; f.last = true; }
+      }
+      for (const id of [...follow.keys()]) if (!seen.has(id)) follow.delete(id);
+      return [...follow].filter(([, f]) => f.on || f.last);
+    };
     const refresh = async () => {
       clearTimeout(timer);
       if (!bar.isConnected) return;
@@ -78,18 +158,37 @@
       try { items = await list(wind); } catch (_) { items = null; }
       if (!bar.isConnected) return;
       if (items) {
+        const pulls = track(items);
+        await Promise.all(pulls.map(([id, f]) => pull(id, f)));
+        if (!bar.isConnected) return;
+        for (const [, f] of pulls) {
+          if (f.last) { f.last = false; W().finish(f.s); }
+          if (!f.box && f.s.items.length) f.box = W().block();
+          if (f.box) { W().paint(f.box, f.s); f.box.hidden = !f.s.items.length; }
+        }
         const shown = visible(items, Date.now());
-        bar.replaceChildren(...shown.map(i => row(i, act)));
+        const want = shown.map(i => {
+          let r = rows.get(i.id);
+          if (!r) rows.set(i.id, r = makeRow(i.id, act));
+          fillRow(r, i, follow.get(i.id)?.box);
+          return r;
+        });
+        for (const id of [...rows.keys()]) if (!shown.some(i => i.id === id)) rows.delete(id);
+        const now = Array.from(bar.children);
+        if (now.length !== want.length || want.some((r, k) => now[k] !== r)) bar.replaceChildren(...want);
         bar.hidden = !shown.length;
+        tick();
       }
-      // En marxa, cada 5 s; quiet, una ullada cada minut (un encàrrec nou
+      // En marxa, cada 3 s; quiet, una ullada cada minut (un encàrrec nou
       // neix d'un missatge teu, i en acabar el torn el xat ja es repinta).
       const busy = items && items.some(i => active(i.state));
-      timer = setTimeout(refresh, busy ? 5000 : 60000);
+      // Qui pinta la capçalera ho ha de saber: treballa en segon pla, no ha acabat.
+      if (items && hooks.onActive) hooks.onActive(wind, !!busy);
+      timer = setTimeout(refresh, busy ? BUSY_MS : IDLE_MS);
     };
     refresh();
     return { refresh };
   }
 
-  root.gregalEncarrecs = { mount, visible, spent };
+  root.gregalEncarrecs = { mount, visible, spent, row };
 })(typeof window !== 'undefined' ? window : globalThis);

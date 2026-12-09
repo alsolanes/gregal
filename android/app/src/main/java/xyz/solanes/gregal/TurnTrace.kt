@@ -127,6 +127,31 @@ object TurnTraceLogic {
         else -> t
     }
 
+    /**
+     * Un event del rastre desat d'un encàrrec (GET /api/winds/encarrecs/trace).
+     * Passa per [reduce], com el flux d'un torn, amb dues diferències: el
+     * raonament d'un pas arriba sencer cada vegada que creix (substitueix el
+     * d'aquell pas, no s'hi enganxa) i, com que un encàrrec fa molts trams, un
+     * id de crida que ja hi és és una crida nova (el seu resultat va a l'última).
+     */
+    fun reduceStored(t: TurnTrace, e: GregalApi.WindStreamEvent.Trace): TurnTrace = when (e.kind) {
+        "thinking" -> {
+            val i = t.items.indexOfLast { it.kind == TraceKind.Thinking && it.step == e.step }
+            val text = e.text.trimStart().take(THINK_MAX)
+            when {
+                i < 0 -> reduce(close(t), e)
+                text.isBlank() || t.items[i].text == text -> t
+                else -> t.copy(rich = true, items = t.items.toMutableList().also { it[i] = it[i].copy(text = text) })
+            }
+        }
+        "tool" -> if (e.id.isNotBlank() && t.items.any { it.key == e.id }) reduce(t, e.copy(id = e.id + "~" + t.seq)) else reduce(t, e)
+        "tool_result" -> {
+            val key = t.items.lastOrNull { it.kind == TraceKind.Tool && (it.key == e.id || it.key.startsWith(e.id + "~")) }?.key
+            reduce(t, if (key == null || key == e.id) e else e.copy(id = key))
+        }
+        else -> reduce(t, e)
+    }
+
     /** En acabar el torn: res no queda «en marxa». */
     fun finish(t: TurnTrace): TurnTrace =
         if (t.items.none { it.state == StepState.Running }) t

@@ -117,6 +117,9 @@ type windEncarrecRec struct {
 	// Checks: quantes vegades s'ha tornat a la feina perquè volia acabar
 	// sense haver construït ni provat el que havia canviat.
 	Checks int `json:"checks,omitempty"`
+	// Nudged: ja se li ha demanat un cop que canviï d'enfocament perquè no
+	// avançava. Si torna a avançar, es pot tornar a demanar.
+	Nudged bool `json:"nudged,omitempty"`
 }
 
 // windEncarrec és un encàrrec viu en aquest procés.
@@ -378,6 +381,19 @@ func windWantsEncarrec(intent, msg string) bool {
 	return intent == "work" || tempestaWantsWork(msg)
 }
 
+// windEscalateKey porta, en un torn que no ha començat com a encàrrec, la
+// manera de fer-ne un si la feina no hi cap (plan.go, abans de l'última ronda).
+type windEscalateKey struct{}
+
+func withWindEscalate(ctx context.Context, f func(hist []llm.Message) *windEncarrec) context.Context {
+	return context.WithValue(ctx, windEscalateKey{}, f)
+}
+
+func windEscalateOf(ctx context.Context) func(hist []llm.Message) *windEncarrec {
+	f, _ := ctx.Value(windEscalateKey{}).(func(hist []llm.Message) *windEncarrec)
+	return f
+}
+
 // newWindEncarrec crea l'encàrrec d'un torn en directe: el primer punt segur
 // és el prompt sencer del torn.
 func (s *Server) newWindEncarrec(ctx context.Context, wind companion.Wind, thread, goal string, prompt []llm.Message) *windEncarrec {
@@ -494,17 +510,48 @@ var encarrecWrites = map[string]bool{
 	"app": true, "office_create": true, "office_edit": true, "pdf_create": true, "pdf_edit": true, "doc": true,
 }
 
-// encarrecProgress diu si els missatges nous del tram tenen alguna escriptura.
-func encarrecProgress(msgs []llm.Message) bool {
-	for _, m := range msgs {
+// encarrecProgress diu si el tram ha avançat: ha escrit alguna cosa o ha
+// executat alguna ordre que no havia executat mai en aquest encàrrec (un build
+// nou, una instal·lació, els tests després d'un canvi fet amb bash…).
+// Tornar a llegir o tornar a llançar la mateixa ordre no és avançar.
+func encarrecProgress(prior, fresh []llm.Message) bool {
+	seen := map[string]bool{}
+	for _, m := range prior {
+		for _, c := range m.ToolCalls {
+			if k := encarrecCommandKey(c); k != "" {
+				seen[k] = true
+			}
+		}
+	}
+	for _, m := range fresh {
 		for _, c := range m.ToolCalls {
 			if encarrecWrites[c.Function.Name] {
+				return true
+			}
+			if k := encarrecCommandKey(c); k != "" && !seen[k] {
 				return true
 			}
 		}
 	}
 	return false
 }
+
+// encarrecCommandKey: l'ordre d'una crida a bash, normalitzada ("" si no ho és).
+func encarrecCommandKey(c llm.ToolCall) string {
+	if c.Function.Name != "bash" && c.Function.Name != "bash_background" {
+		return ""
+	}
+	var a struct {
+		Command string `json:"command"`
+	}
+	if json.Unmarshal([]byte(c.Function.Arguments), &a) != nil {
+		return ""
+	}
+	return strings.Join(strings.Fields(a.Command), " ")
+}
+
+// encarrecNudgePrompt: el que se li diu un cop abans de donar-lo per encallat.
+const encarrecNudgePrompt = "[TASK MODE] The last rounds made no progress: no file changed and no new command ran. Stop repeating what you already tried. Say in one line what is blocking you, then take a different approach (another command, another file, a smaller step). If you cannot go on without the user, give the final answer starting with BLOCKED: and say what you need."
 
 // encarrecHandoff passa un torn en directe a segon pla. Torna el text que es
 // desa al fil.
@@ -560,6 +607,7 @@ type encarrecLegOut struct {
 	err      error
 	deadline bool
 	fresh    []llm.Message
+	prior    []llm.Message // el punt de partida del tram
 	spot     *windParkSpot
 	shots    *tools.TurnShots
 	lctx     context.Context
@@ -681,6 +729,7 @@ func (run *encarrecRun) end(state, reason, text string, shots *tools.TurnShots) 
 		}
 	})
 	run.s.notifyEncarrec(run.e.snapshot(), run.wind, msgID, text)
+	forgetEncarrecLive(run.e.id())
 	return true, nil
 }
 
@@ -690,9 +739,9 @@ func (run *encarrecRun) overBudget() (bool, error) {
 		return false, nil
 	}
 	s := run.s
-	return run.end(encBlocked, "budget", s.tr(
+	return run.end(encBlocked, "budget", run.closing("budget", s.tr(
 		fmt.Sprintf("He arribat al límit d'aquest encàrrec (%d passos, %s de feina) sense acabar-lo. El que hi ha fet és a la carpeta del projecte. Digues-me si continuo.", cur.Steps, cur.Active.Round(time.Minute)),
-		fmt.Sprintf("I reached this task's limit (%d steps, %s of work) without finishing it. What is done is in the project folder. Tell me whether to carry on.", cur.Steps, cur.Active.Round(time.Minute))), nil)
+		fmt.Sprintf("I reached this task's limit (%d steps, %s of work) without finishing it. What is done is in the project folder. Tell me whether to carry on.", cur.Steps, cur.Active.Round(time.Minute)))), nil)
 }
 
 // legCtx és el context d'un tram: el del torn del vent, amb el rellotge de
@@ -709,6 +758,9 @@ func (run *encarrecRun) legCtx(cur windEncarrecRec, spot *windParkSpot, shots *t
 	}
 	lctx = s.windDocsCtx(agent.WithSkillsDirs(lctx, s.windSkillsDir(run.wind.ID)))
 	lctx = withWindEncarrec(withWindPark(lctx, spot), run.e)
+	// El rastre (winds_trace.go) va a encarrecLive: qui obre el xat veu els
+	// passos i les crides a eines encara que el torn sigui de fons.
+	lctx = withWindTrace(lctx)
 	return tools.WithTurnShots(lctx, shots), cancel
 }
 
@@ -719,7 +771,9 @@ func (run *encarrecRun) leg(decision string) encarrecLegOut {
 	legStart := time.Now()
 	lctx, cancel := run.legCtx(cur, out.spot, out.shots)
 	out.lctx = lctx
-	emit := func(kind, text string) {}
+	live := encarrecLiveFor(cur.ID)
+	defer live.endLeg(live.startLeg(cur.Steps))
+	emit := live.emit
 	var start []llm.Message
 	if dr := run.s.decisionRec(decision); decision != "" && dr != nil && dr.Resume != nil {
 		start = dr.Resume.Hist
@@ -730,6 +784,7 @@ func (run *encarrecRun) leg(decision string) encarrecLegOut {
 	}
 	out.deadline = errors.Is(lctx.Err(), context.DeadlineExceeded)
 	cancel()
+	out.prior = start
 	if len(out.res.hist) > len(start) {
 		out.fresh = out.res.hist[len(start):]
 	}
@@ -816,18 +871,62 @@ func (run *encarrecRun) park(leg encarrecLegOut) (bool, error) {
 
 // unfinished: el tram s'ha quedat sense passos o sense temps. Continua, tret
 // que faci encarrecStuckLegs trams que no escriu res.
+// Abans de rendir-se, li demana un cop que canviï d'enfocament.
 func (run *encarrecRun) unfinished(leg encarrecLegOut) (bool, error) {
-	stuck := 0
-	if !encarrecProgress(leg.fresh) {
-		stuck = run.e.snapshot().Stuck + 1
+	progress := encarrecProgress(leg.prior, leg.fresh)
+	snap := run.e.snapshot()
+	stuck, nudged := 0, snap.Nudged
+	if !progress {
+		stuck = snap.Stuck + 1
+	} else {
+		nudged = false
 	}
-	run.e.update(func(r *windEncarrecRec) { r.Stuck, r.Retries = stuck, 0 })
+	if stuck >= encarrecStuckLegs && !nudged {
+		run.e.update(func(r *windEncarrecRec) { r.Stuck, r.Retries, r.Nudged = encarrecStuckLegs-1, 0, true })
+		run.e.addPending(encarrecNudgePrompt)
+		return false, nil
+	}
+	run.e.update(func(r *windEncarrecRec) { r.Stuck, r.Retries, r.Nudged = stuck, 0, nudged })
 	if stuck < encarrecStuckLegs {
 		return false, nil
 	}
-	return run.end(encBlocked, "stuck", run.s.tr(
-		"M'he encallat: fa una bona estona que treballo sense avançar (no he canviat cap fitxer). Mira el que hi ha i digues-me per on tiro.",
-		"I'm stuck: I have been working for a while without getting anywhere (no file changed). Have a look and tell me which way to go."), leg.shots)
+	s := run.s
+	text := run.closing("stuck", s.tr(
+		"M'he encallat: fa una bona estona que treballo sense avançar (no he canviat cap fitxer ni he provat res de nou, tampoc quan li he donat un altre enfocament). Mira el que hi ha i digues-me per on tiro.",
+		"I'm stuck: I have been working for a while without getting anywhere (no file changed and nothing new tried, not even after changing approach). Have a look and tell me which way to go."))
+	return run.end(encBlocked, "stuck", text, leg.shots)
+}
+
+// encarrecClosingPrompt: l'últim missatge d'un encàrrec que s'atura sense
+// acabar. Sense eines: només explica com ho deixa.
+const encarrecClosingPrompt = "[TASK CLOSING] This task stops here: %s. Do not call tools. Write your last message to the user, short and in the language of the conversation: first what is done and where (paths, links), then what is not done and why, then what you need from the user to carry on. Do not start with BLOCKED:."
+
+// closing: l'avís final d'un encàrrec que s'atura sense acabar, escrit pel
+// vent amb el que ha fet i el que no. Un «m'he encallat» sol amagava que la
+// feina principal ja era feta. Si el model no respon, el text fix.
+func (run *encarrecRun) closing(reason, fallback string) string {
+	s := run.s
+	cur := run.e.snapshot()
+	if len(cur.Hist) == 0 {
+		return fallback
+	}
+	why := map[string]string{
+		"stuck":  "the last rounds made no progress, not even after trying another approach",
+		"budget": "it used up its budget of time and steps",
+	}[reason]
+	h := append(encarrecInterrupted(cur.Hist), llm.Message{Role: "user", Content: fmt.Sprintf(encarrecClosingPrompt, why)})
+	ctx, cancel := context.WithTimeout(run.tctx, agent.TimeoutDecisio)
+	defer cancel()
+	out, _, err := s.client.ChatFO(ctx, s.cfg.PrimTarget(run.p, run.role), s.cfg.FallbackTarget(run.role), h, run.role.Temperature, run.role.MaxTokens, nil)
+	out = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(stripQuoteTrim(out)), "BLOCKED:"))
+	if err != nil || out == "" || esRespostaMecanica(out) {
+		return fallback
+	}
+	note := map[string][2]string{
+		"stuck":  {"He parat aquí perquè feia una estona que no avançava. Digues-me per on tiro i continuo.", "I stopped here because I had not made progress for a while. Tell me which way to go and I will carry on."},
+		"budget": {fmt.Sprintf("He parat aquí perquè he arribat al límit de l'encàrrec (%d passos, %s de feina). Digues-me si continuo.", cur.Steps, cur.Active.Round(time.Minute)), fmt.Sprintf("I stopped here because I reached the task's limit (%d steps, %s of work). Tell me whether to carry on.", cur.Steps, cur.Active.Round(time.Minute))},
+	}[reason]
+	return out + "\n\n" + s.tr(note[0], note[1])
 }
 
 // decisionRec llegeix una decisió desada.
@@ -980,6 +1079,13 @@ type encarrecView struct {
 	Message string    `json:"messageId,omitempty"`
 	// Resumable: «Reprèn» el pot continuar (POST action:"resume").
 	Resumable bool `json:"resumable,omitempty"`
+	// El que fa ara (encarrecLive), mentre treballa: l'eina, sobre què
+	// (l'ordre, el fitxer…) i des de quan. Sense eina, pensa (el model).
+	NowTool string     `json:"now_tool,omitempty"`
+	Now     string     `json:"now,omitempty"`
+	NowAt   *time.Time `json:"now_at,omitempty"`
+	// Trace: hi ha rastre a GET /api/winds/encarrecs/trace?id=.
+	Trace bool `json:"trace,omitempty"`
 }
 
 // encarrecResumable: no s'ha acabat bé i en queda el punt segur.
@@ -992,9 +1098,23 @@ func encarrecResumable(r *windEncarrecRec) bool {
 }
 
 func encarrecViewOf(r *windEncarrecRec) encarrecView {
-	return encarrecView{ID: r.ID, Wind: r.Wind, Goal: oneLine(r.Goal, 200), State: r.State, Reason: r.Reason,
+	v := encarrecView{ID: r.ID, Wind: r.Wind, Goal: oneLine(r.Goal, 200), State: r.State, Reason: r.Reason,
 		Steps: r.Steps, Legs: r.Legs, Active: int64(r.Active.Seconds()), Created: r.Created, Updated: r.Updated, Message: r.MessageID,
 		Resumable: encarrecResumable(r)}
+	if l := encarrecLiveOf(r.ID); l != nil {
+		v.Trace = true
+		// El tram en curs encara no és al registre desat: s'hi suma.
+		if st := l.state(); st.ok && !encarrecTerminal(r.State) {
+			v.Steps += st.steps
+			v.Active += int64(st.active.Seconds())
+			v.NowTool, v.Now = st.nowTool, st.now
+			if !st.nowAt.IsZero() {
+				at := st.nowAt.UTC()
+				v.NowAt = &at
+			}
+		}
+	}
+	return v
 }
 
 // handleWindEncarrecs: GET ?wind= llista; POST {"id","action":"stop"} atura i
