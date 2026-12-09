@@ -52,6 +52,42 @@ export function permsText(c) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+const NEEDS_ADMIN = () => L("Només l'administrador del servidor pot afegir un servei nou. Demana-li que l'afegeixi i hi podràs connectar el teu compte.",
+  'Only the server administrator can add a new service. Ask them to add it, and you will be able to connect your account.');
+
+const CATEGORIES = ['productivity', 'design', 'dev', 'business'];
+
+export function categoriaText(k) {
+  return ({
+    featured: L('Destacats', 'Featured'), productivity: L('Productivitat', 'Productivity'), design: L('Disseny i web', 'Design and web'),
+    dev: L('Desenvolupament', 'Development'), business: L('Negoci i pagaments', 'Business and payments'),
+  })[k] || k;
+}
+
+const pla = t => (t || '').normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+
+// catalegSeccions: sense cerca, destacats i després cada categoria; amb cerca,
+// una sola secció ('search') pel nom, la descripció o el domini, sense accents.
+// El mateix que connexioSections a Android.
+export function catalegSeccions(dir, query) {
+  const q = pla(query.trim());
+  if (q) return [['search', dir.filter(s => pla([s.name, s.ca, s.en, s.host].join(' ')).includes(q))]];
+  const out = [];
+  const fav = dir.filter(s => s.featured);
+  if (fav.length) out.push(['featured', fav]);
+  for (const c of CATEGORIES) {
+    const l = dir.filter(s => s.category === c && !s.featured);
+    if (l.length) out.push([c, l]);
+  }
+  return out;
+}
+
+function clar(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62;
+}
+
 function quan(iso) {
   if (!iso) return L('encara no comprovat', 'not checked yet');
   const d = new Date(iso);
@@ -151,7 +187,56 @@ export const connexions = {
     box.append(add);
     if (ggNote) box.append(ggNote);
     box.append(help, msg);
+    if (data.directory && data.directory.length) box.append(this.cataleg(data.directory, diu, torna));
     if (missatge) diu(missatge);
+  },
+
+  // cataleg: serveis coneguts que es connecten d'un toc (GET /api/connexions →
+  // directory), amb cercador, destacats i categories, com ConnexioCatalog a
+  // Android. Sense logotips: la inicial sobre el color del servei.
+  cataleg(dir, diu, torna) {
+    const wrap = el('div', 'pf-cat');
+    wrap.append(el('h3', 'pf-sec', L('Afegeix connexions', 'Add connections')));
+    wrap.append(el('p', 'pf-skills-help', L('Serveis que els teus vents poden fer servir quan hi connectes el teu compte. Un toc: inicies sessió al servei i tornes.',
+      'Services your winds can use once you connect your account. One tap: you sign in on the service and come back.')));
+    const q = el('input', 'pf-cat-search');
+    q.type = 'search'; q.placeholder = L('Cerca serveis', 'Search services'); q.setAttribute('aria-label', q.placeholder);
+    const llista = el('div', 'pf-cat-list');
+    const pinta = () => {
+      llista.replaceChildren();
+      const secs = catalegSeccions(dir, q.value);
+      if (secs.every(([, l]) => !l.length)) llista.append(el('p', 'pf-skills-help', L('Cap servei coincideix.', 'No service matches.')));
+      for (const [titol, l] of secs) {
+        if (!l.length) continue;
+        if (titol !== 'search') llista.append(el('h4', 'pf-cat-head', categoriaText(titol)));
+        for (const svc of l) llista.append(this.servei(svc, diu, torna));
+      }
+    };
+    q.oninput = pinta;
+    wrap.append(q, llista);
+    pinta();
+    return wrap;
+  },
+
+  servei(svc, diu, torna) {
+    const row = el('div', 'pf-cat-row');
+    row.dataset.id = svc.id;
+    const tile = el('span', 'pf-cat-tile', (svc.name || svc.id).charAt(0).toUpperCase());
+    if (/^#[0-9a-f]{6}$/i.test(svc.color || '')) { tile.style.background = svc.color; tile.style.color = clar(svc.color) ? '#1b1b1b' : '#fff'; }
+    tile.setAttribute('aria-hidden', 'true');
+    const main = el('div', 'pf-list-main');
+    main.append(el('b', '', svc.name), el('small', '', (idioma() === 'en' ? svc.en : svc.ca) || svc.ca || svc.en || ''));
+    row.append(tile, main);
+    if (svc.added) {
+      row.append(el('span', 'pf-cat-added', L('Afegit', 'Added')));
+    } else if (svc.canAdd) {
+      const b = boto(L('Afegeix', 'Add'), () => this.connecta({ catalog: svc.id }, diu, torna), 'pf-cat-add');
+      b.setAttribute('aria-label', L('Afegeix ', 'Add ') + svc.name);
+      row.append(b);
+    } else {
+      row.append(boto(L('Demana-ho', 'Ask the admin'), () => diu(NEEDS_ADMIN(), true), 'pf-cat-ask'));
+    }
+    return row;
   },
 
   // connecta obre el consentiment en una finestra nova (oberta al clic perquè
@@ -180,7 +265,7 @@ export const connexions = {
       diu(e.code === 'needs_client_id'
         ? L("Aquest proveïdor necessita que l'administrador hi registri Gregal (client_id). Mentrestant, inicia sessió al navegador de l'ordinador.",
           "This provider needs the administrator to register Gregal with it (client_id). Meanwhile, sign in on the computer's browser.")
-        : e.message, true);
+        : e.code === 'needs_admin' ? NEEDS_ADMIN() : e.message, true);
     }
   },
 };
