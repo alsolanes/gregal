@@ -460,28 +460,51 @@ private fun AvatarPackChoices(selected: String, label: (String) -> String, onPic
 @Composable
 private fun InviteCard(vm: GregalViewModel, lang: String, server: String) {
     val ctx = LocalContext.current
-    var code by remember { mutableStateOf("") }
+    var inv by remember { mutableStateOf<Invitation?>(null) }
     var busy by remember { mutableStateOf(false) }
     PrefsGroup(Modifier.fillMaxWidth()) {
         Text(tr(lang, "app.invite.title"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Text(tr(lang, "app.invite.help"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
         Spacer(Modifier.height(10.dp))
-        if (code.isNotEmpty()) {
+        val i = inv
+        if (i != null) {
+            // L'enllaç porta el servidor i el codi; el QR és el mateix enllaç.
+            if (i.qr.isNotEmpty()) {
+                QrCode(i.qr, Modifier.align(Alignment.CenterHorizontally).size(208.dp).testTag("invite-qr"))
+                Spacer(Modifier.height(6.dp))
+                Text(tr(lang, "app.invite.scan"), color = Muted, fontSize = GregalSize.caption, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+            }
             androidx.compose.foundation.text.selection.SelectionContainer {
-                Text(code, color = Ink, fontSize = GregalSize.body, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Text(i.link.ifEmpty { i.code }, color = Ink, fontSize = GregalSize.small, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.testTag("invite-link"))
             }
             Spacer(Modifier.height(8.dp))
             androidx.compose.material3.Button(onClick = {
-                val text = tr(lang, "app.invite.share", server, code)
+                val text = if (i.link.isNotEmpty()) tr(lang, "app.invite.shareLink", i.link, server, i.code) else tr(lang, "app.invite.share", server, i.code)
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
                 ctx.startActivity(android.content.Intent.createChooser(send, tr(lang, "app.invite.title")))
             }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) { Text(tr(lang, "app.invite.shareButton")) }
         } else {
             androidx.compose.material3.OutlinedButton(onClick = {
                 busy = true
-                vm.createInvitation { code = it; busy = false }
+                vm.createInvitation { inv = it; busy = false }
             }, enabled = !busy, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) { Text(tr(lang, "app.invite.create")) }
+        }
+    }
+}
+
+/** Un QR (files de «0» i «1» del servidor) amb quatre mòduls de marge blanc. */
+@Composable
+internal fun QrCode(rows: List<String>, modifier: Modifier = Modifier) {
+    val n = rows.size
+    androidx.compose.foundation.Canvas(modifier.background(androidx.compose.ui.graphics.Color.White)) {
+        val cell = size.minDimension / (n + 8)
+        rows.forEachIndexed { y, row ->
+            row.forEachIndexed { x, ch ->
+                if (ch == '1') drawRect(androidx.compose.ui.graphics.Color.Black,
+                    androidx.compose.ui.geometry.Offset((x + 4) * cell, (y + 4) * cell), androidx.compose.ui.geometry.Size(cell + 0.5f, cell + 0.5f))
+            }
         }
     }
 }

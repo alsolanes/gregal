@@ -143,3 +143,17 @@ test('the Connection window signs in with the user from the account id and only 
   assert.deepEqual(login.body, { user: 'carla', password: 'secret-pass' });
   assert.deepEqual(remembered, [['https://gregal.example.org', 'carla']]);
 });
+
+// L'enllaç d'una invitació (el del QR) porta el servidor i el codi.
+test('an invitation link gives the server and the one-use code', () => {
+  const { parseInvite } = require('./connection');
+  const code = '0123456789abcdef0123456789ABCDEF';
+  assert.deepEqual(parseInvite('https://gregal.example.org/invite#' + code), { server: 'https://gregal.example.org', code: code.toLowerCase() });
+  assert.deepEqual(parseInvite('http://192.168.1.20:8097/invite#code=' + code), { server: 'http://192.168.1.20:8097', code: code.toLowerCase() });
+  assert.deepEqual(parseInvite('gregal://invite?server=' + encodeURIComponent('https://gregal.example.org') + '&code=' + code), { server: 'https://gregal.example.org', code: code.toLowerCase() });
+  assert.equal(parseInvite('https://gregal.example.org/invite'), null, 'no code');
+  assert.equal(parseInvite('https://gregal.example.org/other#' + code), null);
+  assert.equal(parseInvite('http://gregal.example.org/invite#' + code), null, 'http outside home');
+  assert.equal(parseInvite('gregal://invite?server=https%3A%2F%2Fgregal.example.org&code=xyz'), null);
+  assert.equal(parseInvite('carla@gregal.example.org'), null);
+});

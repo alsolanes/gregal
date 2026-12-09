@@ -316,7 +316,7 @@ class MainActivity : ComponentActivity() {
         }
         // Després d'attachPrefs: abans d'això l'origen de l'avís no es podia
         // resoldre (sense Prefs) i, amb l'app tancada, tocar-lo no obria res.
-        if (savedInstanceState == null) { openRunFrom(intent); captureFrom(intent) }
+        if (savedInstanceState == null) { openRunFrom(intent); captureFrom(intent); inviteFrom(intent) }
         setContent {
             val tema by vm.tema.collectAsState()
             val temaApp by vm.temaApp.collectAsState()
@@ -371,8 +371,10 @@ class MainActivity : ComponentActivity() {
                     (!prefs.welcomed).also { if (it) prefs.ctx.getSharedPreferences("gregal_guide", android.content.Context.MODE_PRIVATE).edit().putBoolean("seen", true).apply() }
                 }
                 var welcoming by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(firstLaunch) }
-                if (!connected) {
-                    PairingScreen(vm, prefs, intro = !firstLaunch)
+                // Una invitació oberta des d'un enllaç porta a la pantalla de connexió, encara que ja hi siguis.
+                val invite by vm.pendingInvite.collectAsState()
+                if (!connected || invite != null) {
+                    PairingScreen(vm, prefs, intro = !firstLaunch && invite == null)
                 } else {
                     val drawer = rememberDrawerState(DrawerValue.Closed)
                     val scope = rememberCoroutineScope()
@@ -468,6 +470,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         openRunFrom(intent)
         captureFrom(intent)
+        inviteFrom(intent)
+    }
+
+    /** L'enllaç d'una invitació (gregal://invite?server=…&code=…, InviteLink.kt). */
+    private fun inviteFrom(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        InviteLinks.parse(intent.dataString.orEmpty())?.let(vm::openInvite)
     }
 
     /** Text compartit des d'una altra app, o la drecera «Nota ràpida»: a Notes. */

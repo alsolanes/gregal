@@ -71,6 +71,31 @@ function resolveServer(input) {
     return { ...n, user: account.user };
 }
 
+// parseInvite llegeix l'enllaç d'una invitació: el que es comparteix i porta
+// el QR («https://gregal.example.org/invite#<codi>») o el que obre l'app
+// («gregal://invite?server=…&code=…»). Torna { server, code } (el servidor
+// ja normalitzat) o null.
+const INVITE_CODE = /^[0-9a-f]{32}$/i;
+function parseInvite(input) {
+    const raw = String(input || '').trim();
+    if (!raw || raw.length > 600 || /\s/.test(raw)) return null;
+    let u;
+    try { u = new URL(raw); } catch { return null; }
+    let server = '', code = '';
+    if (u.protocol === 'gregal:') {
+        if (u.host !== 'invite') return null;
+        server = u.searchParams.get('server') || '';
+        code = u.searchParams.get('code') || '';
+    } else if (u.protocol === 'https:' || u.protocol === 'http:') {
+        if (u.pathname.replace(/\/+$/, '') !== '/invite' || u.username || u.password) return null;
+        server = u.origin;
+        code = u.hash.replace(/^#/, '').replace(/^code=/, '');
+    } else return null;
+    const n = normalizeServer(server);
+    if (n.error || !INVITE_CODE.test(code)) return null;
+    return { server: n.url, code: code.toLowerCase() };
+}
+
 // El nom que es veu a la llista: el host sense el port per defecte.
 function serverLabel(url) {
     try {
@@ -159,4 +184,4 @@ function createConnectionStore({ dir, safeStorage }) {
     };
 }
 
-module.exports = { createConnectionStore, normalizeServer, serverLabel, privateHost, parseAccount, resolveServer };
+module.exports = { createConnectionStore, normalizeServer, serverLabel, privateHost, parseAccount, resolveServer, parseInvite };

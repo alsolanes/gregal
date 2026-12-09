@@ -760,6 +760,8 @@ func (h *Hub) mux() *http.ServeMux {
 	// Qui és qui: la porta (/api/login) és l'única /api que no demana
 	// token; la resta han d'anar identificades.
 	handle("/api/login", h.global((*Server).handleLogin))
+	// La pàgina de l'enllaç d'invitació (invite_link.go): sense token, el codi és al fragment.
+	handle(invitePath, handleInvitePage)
 	handle("/api/logout", h.route((*Server).handleLogout))
 	handle("/api/me", h.route((*Server).handleMe))
 	handle("/api/agent/cancel", h.route((*Server).handleCancel))

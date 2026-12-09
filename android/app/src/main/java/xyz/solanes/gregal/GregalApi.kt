@@ -315,7 +315,13 @@ class GregalApi(val base: String, val token: String) {
     }
 
     /** Codi d'invitació d'un sol ús (admin): POST /api/server/invitations. */
-    fun createInvitation(): String = postAs<InvitationDto>("/api/server/invitations", JSONObject()).code
+    /**
+     * Invitació d'un sol ús (admin): POST /api/server/invitations amb l'adreça per
+     * on aquest mòbil veu el servidor. Torna el codi, l'enllaç (servidor i codi) i el
+     * QR del mateix enllaç; un servidor antic només dona el codi.
+     */
+    fun createInvitation(server: String): Invitation =
+        postAs<InvitationDto>("/api/server/invitations", JSONObject().put("server", server)).let { Invitation(it.code, it.link, it.qr) }
 
     /** Tanca la sessió d'aquest token al servidor (POST /api/logout). */
     fun logout() { post("/api/logout", JSONObject()) }
@@ -1743,7 +1749,10 @@ internal fun pickUnlimitedModel(models: Map<String, List<String>>, current: Stri
 }
 
 @Serializable internal class TokenDto(val token: String = "")
-@Serializable internal class InvitationDto(val code: String = "")
+@Serializable internal class InvitationDto(val code: String = "", val link: String = "", val qr: List<String> = emptyList())
+
+/** Una invitació creada: el codi, l'enllaç que el porta amb el servidor i el QR de l'enllaç (files de 0 i 1). */
+data class Invitation(val code: String, val link: String = "", val qr: List<String> = emptyList())
 @Serializable internal class MsgDto(val msg: String = "")
 @Serializable internal class PlanDto(val plan: String = "")
 @Serializable internal class SummaryDto(val summary: String = "canvis desfets")

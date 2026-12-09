@@ -1580,12 +1580,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Crea un codi d'invitació (només l'admin d'un servidor amb comptes). */
-    fun createInvitation(onCode: (String) -> Unit) {
+    fun createInvitation(onCode: (Invitation) -> Unit) {
         val c = _conn.value
         viewModelScope.launch {
             try {
-                val code = withContext(Dispatchers.IO) { c.api().createInvitation() }
-                if (code.isNotBlank()) onCode(code) else notify(appText("app.invite.failed", ""))
+                val inv = withContext(Dispatchers.IO) { c.api().createInvitation(baseUrlOf(c.host, c.port)) }
+                if (inv.code.isNotBlank()) onCode(inv) else notify(appText("app.invite.failed", ""))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 notify(appText("app.invite.failed", if ((e.message ?: "").contains("404")) appText("app.invite.notConfigured") else e.message.orEmpty().take(120)))
@@ -1843,6 +1843,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 _usuari.value = usuari.trim()
+                // Ja hi ets: la invitació oberta des d'un enllaç (si n'hi havia) ha fet la seva feina.
+                _pendingInvite.value = null
                 prefsStore?.save(host, port, tok, usuari)
                 useRemote(Conn(host, port, tok, usuari.trim()))
                 connect { go(Screen.Company) }
@@ -1855,6 +1857,16 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    private val _pendingInvite = MutableStateFlow<InviteLink?>(null)
+    /** Una invitació oberta des d'un enllaç (gregal://invite…): la pantalla de connexió s'hi posa. */
+    val pendingInvite: StateFlow<InviteLink?> = _pendingInvite
+
+    /** L'enllaç d'una invitació: l'app es posa a aquell servidor, a punt per crear el compte amb el codi. */
+    fun openInvite(link: InviteLink) { _pendingInvite.value = link }
+
+    /** «Ara no»: es torna on eres (si ja estaves connectat). */
+    fun dismissInvite() { _pendingInvite.value = null }
 
     private val _signingIn = MutableStateFlow(false)
     /** S'està entrant amb usuari i contrasenya (el botó «Entra» espera). */

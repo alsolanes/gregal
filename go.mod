@@ -24,6 +24,7 @@ require (
 	golang.org/x/text v0.43.0
 	gopkg.in/yaml.v3 v3.0.1
 	mvdan.cc/sh/v3 v3.12.0
+	rsc.io/qr v0.2.0
 )
 
 require (

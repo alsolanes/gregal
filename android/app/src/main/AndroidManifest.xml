@@ -96,6 +96,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- L'enllaç d'una invitació: la pàgina /invite del servidor obre
+                 gregal://invite?server=…&code=… i l'app es posa a aquell servidor,
+                 a punt per crear el compte (InviteLink.kt). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="gregal" android:host="invite" />
+            </intent-filter>
             <!-- «Comparteix» text des de qualsevol app: es converteix en una nota. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

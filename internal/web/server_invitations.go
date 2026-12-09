@@ -29,6 +29,8 @@ func (s *Server) handleServerInvite(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "account management unavailable", 503)
 		return
 	}
+	// L'adreça per on el client veu el servidor (opcional), per a l'enllaç.
+	fromClient := decodeInviteRequest(w, r)
 	var raw [16]byte
 	if _, err := rand.Read(raw[:]); err != nil {
 		http.Error(w, "cannot create invitation", 500)
@@ -75,7 +77,8 @@ func (s *Server) handleServerInvite(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot create invitation", 500)
 		return
 	}
-	writeJSON(w, map[string]string{"code": code, "expires": until.Format(time.RFC3339)})
+	link := invitationLink(invitationBase(r, fromClient), code)
+	writeJSON(w, map[string]any{"code": code, "expires": until.Format(time.RFC3339), "link": link, "qr": qrRows(link)})
 }
 func (s *Server) handleServerRegister(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
