@@ -4823,7 +4823,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Últim text de vent: de l'historial si en porta, si no el text directe. */
     private fun lastPetText(hist: List<PetMsg>, fallback: String): String =
-        hist.lastOrNull { it.from == "pet" }?.text.orEmpty().ifBlank { fallback }
+        hist.lastOrNull { it.isReply }?.text.orEmpty().ifBlank { fallback }
 
     fun sendRotllanaMessage(rotllanaId: String, rawMessage: String, wind: String = "") {
         // Com al xat 1:1: sense salts ni espais de més (un Enter de més deixava
@@ -4897,13 +4897,13 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     dropStreamingBubble(rotllanaId, rotllana = true)
                     _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to ventsRecency.completed(source, "rot", rotllanaId,
                         hist.ifEmpty { sentHistory + if (replyText.isBlank()) emptyList() else listOf(PetMsg("pet", replyText)) }, System.currentTimeMillis(), sentHistory))
-                    partial = hist.lastOrNull { it.from == "pet" }?.parcial == true
+                    partial = hist.lastOrNull { it.isReply }?.parcial == true
                     replyText.let { if (it.isNotBlank()) { answered = true; answer = it } }
                 } catch (_: StreamLost) {
                     val hist = awaitDetachedTurn(source, epoch, rotllanaId, true, "", message) ?: throw ApiException(appText("app.chat.turnFailed"))
                     if (!isCompanionOrigin(source, epoch)) return@launch
                     _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to ventsRecency.completed(source, "rot", rotllanaId, hist, System.currentTimeMillis(), sentHistory))
-                    val last = hist.lastOrNull { it.from == "pet" }
+                    val last = hist.lastOrNull { it.isReply }
                     partial = last?.parcial == true
                     if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
                     detachedNoticeSeen(last, target)
@@ -4915,7 +4915,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to ventsRecency.completed(source, "rot", rotllanaId, hist.ifEmpty {
                         sentHistory + PetMsg("pet", text, wind, speaker?.name.orEmpty(), ts = System.currentTimeMillis())
                     }, System.currentTimeMillis(), sentHistory))
-                    partial = hist.lastOrNull { it.from == "pet" }?.parcial == true
+                    partial = hist.lastOrNull { it.isReply }?.parcial == true
                     text.let { if (it.isNotBlank()) { answered = true; answer = it } }
                 }
                 // El torn pot haver programat avisos (remind): posa al dia
@@ -4933,7 +4933,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), message, answer,
                     target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                    messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.from == "pet" }?.id.orEmpty())
+                    messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
             }
         }
     }
@@ -6899,7 +6899,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     val hist = awaitDetachedTurn(source, epoch, windId, false, thread, msg) ?: throw ApiException(appText("app.chat.turnFailed"))
                     if (isCompanionOrigin(source, epoch)) {
                         _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId, hist, System.currentTimeMillis()))
-                        val last = hist.lastOrNull { it.from == "pet" }
+                        val last = hist.lastOrNull { it.isReply }
                         traceDone(windId, last?.text.orEmpty())
                         partial = last?.parcial == true
                         answered = !last?.text.isNullOrBlank()
@@ -6940,7 +6940,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (isCompanionOrigin(source, epoch) && !_offline.value) flushOutbox()
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), msg, answer,
                     target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.from == "pet" }?.id.orEmpty())
+                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
             }
         }
     }
@@ -7017,7 +7017,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     val hist = awaitDetachedTurn(source, epoch, windId, false, thread, "") ?: throw ApiException(appText("app.chat.turnFailed"))
                     if (isCompanionOrigin(source, epoch)) {
                         _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId, hist, System.currentTimeMillis()))
-                        val last = hist.lastOrNull { it.from == "pet" }
+                        val last = hist.lastOrNull { it.isReply }
                         traceDone(windId, last?.text.orEmpty())
                         partial = last?.parcial == true
                         if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
@@ -7050,7 +7050,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (isCompanionOrigin(source, epoch)) endWindReply(windId, answered && !partial && turnError.isEmpty())
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
                     target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.from == "pet" }?.id.orEmpty())
+                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
             }
         }
     }
@@ -7105,13 +7105,13 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     dropStreamingBubble(rotllanaId, rotllana = true)
                     _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to if (hist.isEmpty()) _rotllanaChat.value[rotllanaId].orEmpty() else
                             ventsRecency.completed(source, "rot", rotllanaId, hist, System.currentTimeMillis(), before))
-                    partial = hist.lastOrNull { it.from == "pet" }?.parcial == true
+                    partial = hist.lastOrNull { it.isReply }?.parcial == true
                     replyText.let { if (it.isNotBlank()) { answered = true; answer = it } }
                 } catch (_: StreamLost) {
                     val hist = awaitDetachedTurn(source, epoch, rotllanaId, true, "", "") ?: throw ApiException(appText("app.chat.turnFailed"))
                     if (isCompanionOrigin(source, epoch)) {
                         _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to ventsRecency.completed(source, "rot", rotllanaId, hist, System.currentTimeMillis(), before))
-                        val last = hist.lastOrNull { it.from == "pet" }
+                        val last = hist.lastOrNull { it.isReply }
                         partial = last?.parcial == true
                         if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
                         detachedNoticeSeen(last, target)
@@ -7122,7 +7122,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     if (isCompanionOrigin(source, epoch))
                         _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to if (hist.isEmpty()) _rotllanaChat.value[rotllanaId].orEmpty() else
                             ventsRecency.completed(source, "rot", rotllanaId, hist, System.currentTimeMillis(), before))
-                    partial = hist.lastOrNull { it.from == "pet" }?.parcial == true
+                    partial = hist.lastOrNull { it.isReply }?.parcial == true
                     replyText.let { if (it.isNotBlank()) { answered = true; answer = it } }
                 }
                 if (isCompanionOrigin(source, epoch)) loadJobs()
@@ -7134,7 +7134,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (isCompanionOrigin(source, epoch)) { _rotllanaBusy.value = _rotllanaBusy.value - rotllanaId; endLive(rotllanaId); flushLateSteer(rotllanaId, rotllana = true) }
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
                     target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                    messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.from == "pet" }?.id.orEmpty())
+                    messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
             }
         }
     }
@@ -7271,6 +7271,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                       /** Un encàrrec que un altre vent ha passat a aquest: qui el demana. */
                       val by: MsgBy? = null) {
         val proactive: Boolean get() = from != "user" && id.isNotBlank() && (relatedRunId > 0 || resultRefs.isNotEmpty())
+        /**
+         * La resposta d'un vent, no l'avís «Memòria actualitzada» que arriba just
+         * després (kind "memory", winds_apres.go): és el que diu la notificació
+         * d'un torn acabat amb l'app tancada.
+         */
+        val isReply: Boolean get() = from == "pet" && kind != "memory"
     }
 
     private val _petChat = MutableStateFlow<Map<String, List<PetMsg>>>(emptyMap())
