@@ -14,6 +14,12 @@
   de 80, la cara del vent deixa de respirar mentre llisques la llista i, quan
   el fons és pla, el vel de la capçalera es pinta amb el mateix color en
   comptes de dibuixar la llista en una capa fora de pantalla a cada fotograma.
+- **Una web, sencera i amb fotos mentre es fa.** Les regles de construir ja
+  demanaven acabar la feina, provar-la i publicar-la; ara també demanen obrir-la
+  al navegador i fer una captura quan hi ha la primera versió, després de cada
+  canvi visible i de la versió publicada. Cada captura s'adjunta sola al
+  missatge del vent i surt al xat (la tira de miniatures amb el visor), així la
+  persona veu com va quedant sense haver-ho de demanar.
 - **Les regles de construir, només als fils que en parlen.** Un vent de cuina
   rebia a cada torn 3.768 caràcters de regles per fer webs, jocs i programes
   (gairebé 950 tokens) que no li servien de res i li diluïen les instruccions.
