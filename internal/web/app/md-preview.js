@@ -99,13 +99,14 @@
     pre.before(view);
   }
   // La web d'un vent (targeta gregal-web): la pàgina de debò, en un iframe
-  // sense origen; «Obre» la dona sencera en una pestanya.
+  // sense origen; ⤢ la posa a pantalla completa i «Obre» la dona sencera en
+  // una pestanya. També una app (/apps/) o una web amb nom (/w/).
   function mountWeb(card) {
     if (card.dataset.gcPrev) return;
     card.dataset.gcPrev = "web";
     const src = card.dataset.src || "";
     const slot = card.querySelector(".gw-frame");
-    if (!/^\/p\//.test(src) || !slot) return;
+    if (!/^\/(?:p|apps|w)\//.test(src) || !slot) return;
     const f = root.document.createElement("iframe");
     f.className = "gc-prev-frame";
     f.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups");
@@ -113,8 +114,11 @@
     f.setAttribute("loading", "lazy");
     f.setAttribute("title", card.querySelector("strong")?.textContent || "web");
     f.style.height = "420px";
+    f.setAttribute("allowfullscreen", "");
     f.src = src;
     slot.append(f);
+    const full = card.querySelector(".gw-full");
+    if (full) full.addEventListener("click", () => { (f.requestFullscreen ? f.requestFullscreen() : Promise.reject()).catch(() => root.open(src, "_blank", "noopener")); });
   }
   function scan(el) {
     (el || root.document).querySelectorAll(".gregal-web:not([data-gc-prev])").forEach((c) => {

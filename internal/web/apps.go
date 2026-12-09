@@ -796,7 +796,7 @@ func handleAppProxy(w http.ResponseWriter, r *http.Request) {
 		},
 		ModifyResponse: func(res *http.Response) error {
 			res.Header.Del("Set-Cookie")
-			res.Header.Set("Content-Security-Policy", siteCSP)
+			res.Header.Set("Content-Security-Policy", framedSiteCSP)
 			// ACAO ja és a la resposta (h.Set de dalt) i el proxy hi AFEGEIX
 			// les capçaleres de l'app: si l'app també el posa, sortiria «*, *»
 			// i el navegador rebutja la resposta.
