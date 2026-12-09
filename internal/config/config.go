@@ -891,13 +891,33 @@ type BrowserCfg struct {
 // eines; allow_groups permet fer-lo servir en grups on el bot sigui present.
 // Amb la llista buida (i cap compte amb `telegram_id`) el bot no respon a
 // ningú: a qui li escriu li diu el seu id perquè el pugui afegir aquí.
-// GoogleCfg: el client OAuth (tipus «Web application») que qui instal·la
-// Gregal crea a Google Cloud. El secret pot ser ${VAR}: s'expandeix en fer-lo
-// servir, així Save no el congela. Scopes buit = els de google.DefaultScopes.
+// GoogleCfg: el client OAuth que cada persona (o organització) crea un cop a
+// Google Cloud: «Desktop app» per a l'escriptori i el terminal, «Web
+// application» per a un servidor amb domini (docs/google.md). El secret pot
+// ser ${VAR}: s'expandeix en fer-lo servir, així Save no el congela. Scopes
+// buit = google.ReadScopes en connectar (les accions s'amplien a part).
+// LoopbackPort fixa el port del login des del terminal (0 = un de lliure).
 type GoogleCfg struct {
 	ClientID     string   `yaml:"client_id,omitempty"`
 	ClientSecret string   `yaml:"client_secret,omitempty"`
 	Scopes       []string `yaml:"scopes,omitempty"`
+	LoopbackPort int      `yaml:"loopback_port,omitempty"`
+}
+
+// StateDirFor és la carpeta d'estat compartit d'una instal·lació d'un sol
+// usuari (vents, objectius, connexions): la del config, o la de configuració
+// de l'usuari si no n'hi ha. El servidor web i el terminal hi comparteixen el
+// registre de connexions.
+func StateDirFor(cfgPath string) string {
+	if cfgPath != "" {
+		if dir := filepath.Dir(cfgPath); dir != "" && dir != "." {
+			return dir
+		}
+	}
+	if base, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(base, profile.DirName())
+	}
+	return "."
 }
 
 type TelegramCfg struct {

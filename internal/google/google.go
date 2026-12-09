@@ -9,8 +9,9 @@
 // quan la persona permet accions, i el compte ha de ser el mateix.
 //
 // El client OAuth el registra qui instal·la Gregal (Google Cloud Console, en
-// mode de prova per a ús personal): Google no té registre dinàmic de clients.
-// Vegeu docs/google.md.
+// mode de prova per a ús personal): «Desktop app» per a l'escriptori i el
+// terminal (qualsevol port del loopback), «Web application» per a un servidor
+// amb domini. Google no té registre dinàmic de clients. Vegeu docs/google.md.
 package google
 
 import (
@@ -84,11 +85,14 @@ var ErrNotConfigured = errors.New("google: no OAuth client configured (google.cl
 var ErrRevoked = errors.New("google: the account needs to be connected again")
 
 // Config és el client OAuth. ClientSecret pot ser ${VAR}: s'expandeix en
-// fer-lo servir. Scopes substitueix ReadScopes (el que es demana en connectar).
+// fer-lo servir. Scopes substitueix ReadScopes (el que es demana en
+// connectar); LoopbackPort fixa el port del loopback del terminal (0 = un de
+// lliure, que és el que vol un client «Desktop app»).
 type Config struct {
 	ClientID     string   `yaml:"client_id,omitempty"`
 	ClientSecret string   `yaml:"client_secret,omitempty"`
 	Scopes       []string `yaml:"scopes,omitempty"`
+	LoopbackPort int      `yaml:"loopback_port,omitempty"`
 }
 
 func (c Config) id() string     { return strings.TrimSpace(os.ExpandEnv(c.ClientID)) }
