@@ -46,7 +46,9 @@ function apksignerPath() {
   for (const env of [process.env.ANDROID_HOME, process.env.ANDROID_SDK_ROOT]) if (env) bases.push(env);
   try {
     const m = /^\s*sdk\.dir=(.+)$/m.exec(read(path.join('android', 'local.properties')));
-    if (m) bases.push(m[1].trim());
+    // Un fitxer .properties escapa els dos punts i les barres (C\:\Users\…,
+    // com l'escriu Android Studio i com el vol el lint): es treuen els escapaments.
+    if (m) bases.push(m[1].trim().replace(/\\(.)/g, '$1'));
   } catch { /* sense local.properties: es proven els llocs de sempre */ }
   bases.push(path.join(require('node:os').homedir(), 'Android'), path.join(require('node:os').homedir(), 'android-sdk'));
   for (const base of bases) {
