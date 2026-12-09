@@ -486,7 +486,33 @@ workspace roots.
   (`sessions/<user>/`); users cannot view or resume another user's sessions.
 - File routes (tree, files, diffs, directories, execution and Office) are
   restricted to the user's configured `roots`; paths outside them return 403.
-- With no users and no token configured, the server remains open for local use.
+- With no users and no token configured, the server remains open for local
+  use, and only answers requests whose `Host` is one of this machine's own
+  names (`localhost`, `127.0.0.1`, `::1`), a host declared in
+  `GREGAL_PUBLIC_URL` or `GREGAL_ALLOWED_HOSTS` (comma-separated), or a named
+  site of the publish domain; any other `Host` gets a 403
+  (`{"error":"host not allowed: …"}`).
+- In every mode, a request to `/api/*` that a browser marks as coming from
+  another site gets a 403 (`{"error":"cross-origin request refused"}`):
+  `Sec-Fetch-Site: cross-site` or `same-site`, or, without that header, an
+  `Origin` other than the server's own. An `Origin` whose host is declared in
+  `GREGAL_PUBLIC_URL` or `GREGAL_ALLOWED_HOSTS` is accepted. Clients that are
+  not browsers send neither header and are unaffected; `chrome-extension://`
+  origins are accepted for the Gregal extension. The MCP OAuth callback
+  (`/api/mcp/oauth/callback`), the extension websocket
+  (`/api/browser/extension`) and the GitHub webhook (`/api/v2/github/webhook`)
+  are exempt.
+- Previews (`/p/…`) are served with `Content-Security-Policy: sandbox …;
+  frame-ancestors 'self'` (an opaque origin: no cookies, no API, no app
+  storage; an in-memory `localStorage` stands in for pages that use it),
+  `Access-Control-Allow-Origin: *` for their own assets, and
+  `Referrer-Policy: no-referrer`. Without a token, preview links are signed
+  with a random key kept in `<data dir>/preview-key` (0600).
+- Tool results that bring third-party content (web, browser, GitHub, mail,
+  calendar, connectors, MCP) are stored for the model between
+  `[external content: …]` and `[end of external content]`. Every response
+  that shows them to a client (live `tool_result` events, transcripts and
+  resumed conversations) has the mark removed.
 
 | Route | Method | Request and response |
 |---|---|---|

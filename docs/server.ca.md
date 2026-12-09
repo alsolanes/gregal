@@ -330,6 +330,18 @@ els comptes ni les dades.
 - Capçaleres `X-Content-Type-Options`, `X-Frame-Options` i `Referrer-Policy` a
   totes les respostes; HSTS des de Caddy.
 - Límits de temps per a les capçaleres i les connexions inactives.
+- Les altres webs no poden cridar l'API: una petició a `/api/*` que el
+  navegador marca com d'un altre lloc rep un 403. La web del mateix Gregal
+  passa sempre, i també les apps, el terminal i l'extensió de Chrome. Si una
+  pàgina d'un altre domini teu ha de cridar l'API, declara aquell domini a
+  `GREGAL_ALLOWED_HOSTS` (hosts separats per comes, amb port o sense).
+- Un Gregal sense clau només respon als noms d'aquesta mateixa màquina
+  (`localhost`, `127.0.0.1`) i a les seves webs amb nom. Darrere d'un proxy o
+  d'un túnel li cal una clau, o el seu nom públic a `GREGAL_PUBLIC_URL` o
+  `GREGAL_ALLOWED_HOSTS`.
+- Les pàgines que fa l'agent (previsualitzacions `/p/…`) corren aïllades, en
+  un origen a part i lluny de la teva sessió: no poden cridar l'API ni llegir
+  el que l'app guarda al navegador.
 - Per canviar la clau, esborra la línia `GREGAL_API_TOKEN` de `/etc/gregal/env`,
   torna a executar l'instal·lador i reconnecta el mòbil.
 

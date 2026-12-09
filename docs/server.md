@@ -100,6 +100,18 @@ config, the accounts or the data.
 - `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` on every
   response; HSTS from Caddy.
 - Time limits for request headers and idle connections.
+- Other websites cannot call the API: a request to `/api/*` that the browser
+  marks as coming from another site gets a 403. Gregal's own web app always
+  passes, and so do the apps, the terminal and the Chrome extension. If a page
+  on another domain of yours has to call the API, declare that domain in
+  `GREGAL_ALLOWED_HOSTS` (hosts separated by commas, with or without port).
+- A Gregal without a key only answers to this machine's own names
+  (`localhost`, `127.0.0.1`) and to its named sites. Behind a proxy or a
+  tunnel it needs a key, or its public name in `GREGAL_PUBLIC_URL` or
+  `GREGAL_ALLOWED_HOSTS`.
+- Pages the agent builds (`/p/…` previews) run sandboxed on their own origin,
+  away from your session: they cannot call the API or read what the app keeps
+  in the browser.
 - To change the key, delete the `GREGAL_API_TOKEN` line from `/etc/gregal/env`,
   run the installer again and reconnect the phone.
 
