@@ -238,7 +238,7 @@ internal fun VentetThread(
             }
         }
     }
-    if (follow.behind) LatestPill(lang) { scope.launch { follow.toEnd() } }
+    LatestPill(lang, visible = follow.behind) { scope.launch { follow.toEnd() } }
     }
 }
 

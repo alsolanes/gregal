@@ -12,6 +12,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -89,14 +95,29 @@ internal fun navDirection(fromDepth: Int, toDepth: Int): NavDirection = when {
     else -> NavDirection.None
 }
 
-/** Endavant entra per la dreta, enrere per l'esquerra; amb la pila igual, només fos. */
+/** Les corbes «emphasized» de Material 3: arrenca ràpid i s'assenta a poc a poc (entrar), o al revés (sortir). */
+internal val EmphasizedDecelerate = CubicBezierEasing(.05f, .7f, .1f, 1f)
+internal val EmphasizedAccelerate = CubicBezierEasing(.3f, 0f, .8f, .15f)
+
+/**
+ * Endavant, la pantalla nova entra per la dreta (un terç, no sencera: llisca i
+ * s'assenta) i la vella recula una mica i s'apaga; enrere, al revés. Amb la pila
+ * igual (canviar de pestanya) és un «fade through»: la vella se'n va de pressa i
+ * la nova creix del 96 % mentre apareix, sense cap lliscament lateral que digui
+ * una direcció que no hi és.
+ */
 internal fun screenTransition(dir: NavDirection): ContentTransform {
+    val slide = tween<IntOffset>(380, easing = EmphasizedDecelerate)
     return when (dir) {
-        NavDirection.Forward -> (slideInHorizontally(tween(260)) { it } + fadeIn(tween(220))) togetherWith
-            (slideOutHorizontally(tween(260)) { -it / 6 } + fadeOut(tween(160)))
-        NavDirection.Back -> (slideInHorizontally(tween(260)) { -it } + fadeIn(tween(220))) togetherWith
-            (slideOutHorizontally(tween(260)) { it / 6 } + fadeOut(tween(160)))
-        NavDirection.None -> fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+        NavDirection.Forward -> (slideInHorizontally(slide) { it / 3 } + fadeIn(tween(220, 40, LinearOutSlowInEasing))) togetherWith
+            (slideOutHorizontally(tween(260, easing = EmphasizedAccelerate)) { -it / 10 } + fadeOut(tween(120)) +
+                scaleOut(tween(260, easing = EmphasizedAccelerate), targetScale = .97f))
+        NavDirection.Back -> (slideInHorizontally(slide) { -it / 4 } + fadeIn(tween(220, 40, LinearOutSlowInEasing)) +
+                scaleIn(tween(380, easing = EmphasizedDecelerate), initialScale = .97f)) togetherWith
+            (slideOutHorizontally(tween(260, easing = EmphasizedAccelerate)) { it / 3 } + fadeOut(tween(160)))
+        NavDirection.None -> (fadeIn(tween(210, 90, LinearOutSlowInEasing)) +
+                scaleIn(tween(300, 90, EmphasizedDecelerate), initialScale = .96f)) togetherWith
+            fadeOut(tween(90, easing = FastOutLinearInEasing))
     }
 }
 

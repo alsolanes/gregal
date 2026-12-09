@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 
-/** 109: al xat d'un vent el vent és un de sol; a l'últim missatge seu a la cantonada i vola a la capçalera quan puges. */
+/** 109: al xat d'un vent el vent és un de sol, assegut a la capçalera al costat del nom. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -47,7 +47,6 @@ class WindFlightTest {
     }
 
     private fun facesOf(w: Wind) = ui.onAllNodes(SemanticsMatcher.expectValue(WindFaceKey, Color(w.argb)), useUnmergedTree = true)
-    private fun corner() = ui.onNodeWithTag("wind-presence-corner", useUnmergedTree = true).getBoundsInRoot()
 
     private fun scrollUp() = ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
     private fun scrollDown() = ui.onNode(hasScrollToIndexAction()).performTouchInput { repeat(20) { swipeUp() } }
@@ -85,5 +84,6 @@ class WindFlightTest {
         ui.onNode(isDialog()).assertExists()
     }
 
-    @Test fun tappingTheFaceInTheCornerOpensTheProfile() = tapOpensProfile(up = false)
+    @Test fun tappingTheFaceOpensTheProfileAtTheEnd() = tapOpensProfile(up = false)
+    @Test fun tappingTheFaceOpensTheProfileHigherUp() = tapOpensProfile(up = true)
 }

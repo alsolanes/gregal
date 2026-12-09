@@ -8,6 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
@@ -1293,8 +1296,6 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     ThreadReadEffect(chatConn, wind.id, openNewsTs)
     FocusMessageEffect("wind:${wind.id}", listState, msgs.map { it.id })
     val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 })
-    // Amb marge: el vent no salta entre la cantonada i la capçalera a la mínima.
-    val windUp = rememberWindUp(listState)
     var liveFrom by remember(wind.id) { mutableIntStateOf(Int.MAX_VALUE) }
     LaunchedEffect(wind.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = msgs.size }
     // Tirades de respostes consultades obertes; clau: l'índex del primer missatge.
@@ -1365,7 +1366,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         LazyColumn(
             Modifier.fillMaxSize().then(if (flatWall) Modifier else Modifier.fadeUnderChatHeader()),
             state = listState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = if (present) (WindPresenceSize + 10).dp else 10.dp),
+            // El vent viu a la capçalera: el fil arriba fins al camp sense cap franja reservada a sota.
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (msgs.isEmpty()) {
@@ -1506,10 +1508,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
         }
         if (flatWall) ChatHeaderScrim(wash)
-        // A l'esquerra, on parla el vent; la dreta és per a «Últims». La cara hi vola (WindPresence).
-        if (present) Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp).size(WindPresenceSize.dp)
-            .onGloballyPositioned { perch.corner = it.positionInRoot() }.testTag("wind-presence-corner"))
-        if (follow.behind) LatestPill(lang) {
+        LatestPill(lang, visible = follow.behind) {
             scope.launch { follow.toEnd() }
         }
         }
@@ -1571,11 +1570,6 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
         }
         }
-        val up = windUp || landFrom != null
-        // Mentre el vent seu a la cantonada, el forat de la capçalera es plega i el nom no hi deixa un buit (com al web).
-        val slot by androidx.compose.animation.core.animateDpAsState(if (up) 44.dp else 0.dp,
-            if (windMotionEnabled()) androidx.compose.animation.core.spring(dampingRatio = .72f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
-            else androidx.compose.animation.core.snap(), label = "face-slot")
         // La capçalera flota: el fil passa per sota de les pastilles.
         VentsChatHeader(lang, wind.name, chatState?.let { tr(lang, it) }.orEmpty(),
             accent, wind.faceStyle,
@@ -1586,7 +1580,9 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             onTransfer = if (vm.canTransferToServer()) ({ askTransfer = true }) else null,
             onComputer = { computerOpen = true },
             wind = wind,
-            faceSlot = if (present || landFrom != null) Modifier.width(slot).onGloballyPositioned { perch.header = it.positionInRoot() } else null,
+            // El vent seu sempre aquí, al costat del nom: a la cantonada de baix tapava el fil
+            // i hi reservava una franja. Al forat hi aterra la cara de la portada (FaceLanding).
+            faceSlot = if (present || landFrom != null) Modifier.width(44.dp).onGloballyPositioned { perch.header = it.positionInRoot() } else null,
             onWallpaper = { wallpaperOpen = true },
             autonomous = auto,
             onAutonomy = { if (auto) vm.setWindAutonomous(wind.id, false) else askAuto = true },
@@ -1594,7 +1590,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             modifier = Modifier.align(Alignment.TopCenter))
         // Mentre la cara de la portada hi vola, la del xat l'espera amagada al forat i després baixa al seu lloc.
         if (present) QuietWhileScrolling(listState) {
-            WindPresence(perch, up = up, mood = turnMood, accent = accent, style = wind.faceStyle,
+            WindPresence(perch, mood = turnMood, accent = accent, style = wind.faceStyle,
                 label = tr(lang, "app.vents.profile"), hidden = landFrom != null) { profile = true }
         }
         if (landFrom != null) FaceLanding(perch, landFrom, accent, wind.faceStyle, onLanded)
@@ -1850,7 +1846,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             }
         }
         ChatHeaderScrim(Pagina)
-        if (follow.behind) LatestPill(lang) {
+        LatestPill(lang, visible = follow.behind) {
             scope.launch { follow.toEnd() }
         }
         }
@@ -2762,11 +2758,23 @@ internal suspend fun LazyListState.animateToLatest() {
 
 /** Píndola que apareix quan has pujat a llegir: un toc i tornes a l'últim missatge. */
 @Composable
-internal fun BoxScope.LatestPill(lang: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(999.dp), color = Ink,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp)) {
-        Text(tr(lang, "app.vents.latest"), color = Superficie, fontSize = GregalSize.caption,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
+internal fun BoxScope.LatestPill(lang: String, visible: Boolean, onClick: () -> Unit) {
+    // Puja des de sota amb una molla i se'n va fonent-se: aparèixer i desaparèixer de cop
+    // feia parpellejar la cantonada cada cop que el final del fil entrava i sortia de la vista.
+    val motion = windMotionEnabled()
+    AnimatedVisibility(visible,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
+        enter = if (motion) fadeIn(tween(160)) + slideInVertically(spring(dampingRatio = .7f, stiffness = 700f)) { it } +
+            androidx.compose.animation.scaleIn(spring(dampingRatio = .7f, stiffness = 700f), initialScale = .8f) else EnterTransition.None,
+        exit = if (motion) fadeOut(tween(120)) + androidx.compose.animation.scaleOut(tween(120), targetScale = .9f) else ExitTransition.None) {
+        Surface(onClick = onClick, shape = RoundedCornerShape(999.dp), color = Ink, shadowElevation = 3.dp,
+            modifier = Modifier.testTag("latest-pill")) {
+            Row(Modifier.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr(lang, "app.vents.latest").trimEnd('↓', ' '), color = Superficie, fontSize = GregalSize.caption)
+                Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Superficie, modifier = Modifier.size(16.dp))
+            }
+        }
     }
 }
 

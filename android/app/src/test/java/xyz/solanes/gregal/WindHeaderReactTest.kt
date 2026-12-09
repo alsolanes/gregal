@@ -63,8 +63,8 @@ class WindHeaderReactTest {
         ui.onNode(hasText(wind.name) and hasAnyAncestor(hasTestTag("chat-header-pill")), useUnmergedTree = true).assertExists()
         ui.onNode(hasText(wind.role) and hasAnyAncestor(hasTestTag("role-pill")) and hasAnyAncestor(hasTestTag("chat-header")),
             useUnmergedTree = true).assertExists()
-        // El vent és a la cantonada: el seu forat a la capçalera es plega i el nom no hi deixa un buit.
-        ui.onNodeWithTag("chat-header-face", useUnmergedTree = true).getBoundsInRoot().let { assertEquals(0f, (it.right - it.left).value, .5f) }
+        // El vent seu a la capçalera, al costat del nom: el seu forat hi és sempre.
+        ui.onNodeWithTag("chat-header-face", useUnmergedTree = true).getBoundsInRoot().let { assertEquals(44f, (it.right - it.left).value, .5f) }
         ui.mainClock.autoAdvance = true
         ui.onNodeWithTag("chat-more").performClick()
         ui.waitForIdle()
