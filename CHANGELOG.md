@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.139.0 - 2026-12-09 - Vents més fins en projectes de codi, feina plegada i un sol logo
+
 - **Els vents treballen millor en un projecte que ja existeix.** A l'A/B contra Codi i OpenCode en repos de veritat, els vents en feien 12 de 18 (Codi 16, OpenCode 17), amb el doble de passos i de temps. En una carpeta que ja és un projecte (git, go.mod, package.json…), ara segueixen regles de canviar codi en lloc de les de construir de zero:
   - llegeixen amb les eines de llegir, no amb `cat`;
   - canvien només el que s'ha demanat, sense notes del nom antic en un refactor;
