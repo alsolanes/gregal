@@ -81,7 +81,7 @@
  const tag=w=>{const role=roleName(w);if(!role)return [];const n=el('span','vw-tag');n.style.setProperty('--c',w.color);const ic=kitIcon(w.kit);if(ic)n.append(ic);n.append(el('span','',role));return [n];};
  function heading(title,copy){const h=el('div','vw-heading');h.append(el('h1','',title));if(copy)h.append(el('p','',copy));content.append(h);}
  function section(title,action){const h=el('div','vw-section-label');h.append(el('span','',title));if(action)h.append(action);nav.append(h);}
- function route(view,active=null){if(state.preparing)return;state.chatEpoch=(state.chatEpoch||0)+1;state.draft=input?.value??state.draft;state.view=view;state.active=active;state.history=[];state.failed=null;if(view!=='task'&&root.gregalPreview?.getState().open)$('previewClose')?.click();render();}
+ function route(view,active=null){if(state.preparing)return;state.chatEpoch=(state.chatEpoch||0)+1;state.draft=input?.value??state.draft;state.view=view;state.active=active;state.history=[];state.failed=null;if(view!=='task'&&view!=='chat'&&root.gregalPreview?.getState().open)$('previewClose')?.click();render();}
  const draftKey='gregal_vents_draft';
  function saveDraft(){
   try{sessionStorage.setItem(draftKey,JSON.stringify({draft:input?.value??state.draft,chat:state.view==='chat'?state.active?.id:null,wind:state.active?.legacyWind?state.active.wind:null}));}catch{}

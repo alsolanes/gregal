@@ -123,7 +123,8 @@ func TestWebsPublishByHostAndSecondAccount(t *testing.T) {
 		t.Fatalf("un host propi no necessita sandbox: %q", csp)
 	}
 	// Per camí, també (sense domini o a la LAN), amb origen opac.
-	if p := r.do("", "GET", "http://gregal.test/w/aliments/", "", nil); p.Code != 200 || !strings.Contains(p.Header().Get("Content-Security-Policy"), "sandbox") {
+	// La targeta del xat l'encasta: el mateix Gregal sí, una altra web no.
+	if p := r.do("", "GET", "http://gregal.test/w/aliments/", "", nil); p.Code != 200 || !strings.Contains(p.Header().Get("Content-Security-Policy"), "sandbox") || !strings.Contains(p.Header().Get("Content-Security-Policy"), "frame-ancestors 'self'") {
 		t.Fatalf("/w/: %d %q", p.Code, p.Header().Get("Content-Security-Policy"))
 	}
 	// Un segon compte no pot prendre ni sobreescriure el nom.

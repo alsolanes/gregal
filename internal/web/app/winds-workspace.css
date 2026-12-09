@@ -1639,7 +1639,8 @@ dialog.gc-prev-full .gc-prev-frame { height:calc(100% - 40px) !important; resize
 .gregal-web .gw-name strong { color:var(--ink); font-size:var(--t3); }
 .gregal-web .gw-name small { color:var(--muted); font-size:var(--t2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gregal-web .gw-open { color:var(--accent-hi); text-decoration:none; font-weight:600; font-size:var(--t2); padding:5px 10px; border-radius:999px; background:var(--surface-hi); flex:none; }
-.gregal-web .gw-open:hover { background:var(--hover-alt); }
+.gregal-web .gw-open:hover, .gregal-web .gw-full:hover { background:var(--hover-alt); }
+.gregal-web .gw-full { border:0; cursor:pointer; color:var(--accent-hi); font-size:var(--t3); width:30px; height:30px; border-radius:999px; background:var(--surface-hi); flex:none; }
 .gregal-web .gw-frame { background:#fff; }
 
 /* Barra d'un sol nivell (renderNav): començar i cercar a dalt, grups, vents, converses i configuració plegada. */

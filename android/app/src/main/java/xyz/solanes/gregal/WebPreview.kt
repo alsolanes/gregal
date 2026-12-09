@@ -41,9 +41,10 @@ import org.json.JSONObject
 
 data class WebSpec(val title: String, val path: String, val url: String)
 
-private val webUrlRe = Regex("""^/p/[a-f0-9]{8,}/[^\s"'<>]+$""")
+private val webUrlRe = Regex("""^/(?:p/[a-f0-9]{8,}/[^\s"'<>]+|apps/[0-9a-f]{40}/[^\s"'<>]*|w/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/[^\s"'<>]*)$""")
 
-/** Mateixa regla que md.js: només adreces /p/<clau>/ del servidor. */
+/** Mateixa regla que md.js: només adreces del servidor, /p/<clau>/ (una web
+ *  de les carpetes), /apps/<id>/ (una app engegada) i /w/<nom>/ (una web amb nom). */
 fun parseWebSpec(json: String): WebSpec? = try {
     val o = JSONObject(json)
     val url = o.optString("url").trim()
@@ -116,7 +117,7 @@ object WebPreviewLogic {
         val b = base.trimEnd('/')
         if (b.isEmpty()) return url
         if (url.startsWith("/") && !url.startsWith("//")) return b + url
-        val m = Regex("""^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(/(?:f|p|api/winds/image)(?:/|\?|$).*)$""", RegexOption.IGNORE_CASE).find(url)
+        val m = Regex("""^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(/(?:f|p|apps|w|api/winds/image)(?:/|\?|$).*)$""", RegexOption.IGNORE_CASE).find(url)
         return if (m != null) b + m.groupValues[3] else url
     }
 

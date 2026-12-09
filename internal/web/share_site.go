@@ -53,6 +53,12 @@ const (
 // formularis, recursos externs), però des d'un origen opac.
 const siteCSP = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads; frame-ancestors 'none'; base-uri 'self'"
 
+// framedSiteCSP és siteCSP per a les apps (/apps/<id>/) i les webs amb nom
+// servides pel camí (/w/<nom>/): la targeta del xat les encasta. Només el
+// mateix Gregal (frame-ancestors 'self'); el sandbox continua fent opac
+// l'origen, així que la pàgina no pot tocar l'app que l'encasta.
+const framedSiteCSP = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads; frame-ancestors 'self'; base-uri 'self'"
+
 // publicBase és l'adreça pública del servidor (l'instal·lador amb domini
 // la posa a GREGAL_PUBLIC_URL). Buida: el client fa servir la seva.
 func publicBase() string {

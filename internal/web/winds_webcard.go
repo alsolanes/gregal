@@ -19,6 +19,10 @@ import (
 // preview.go), la resposta porta una targeta ```gregal-web amb el nom i
 // l'adreça /p/<clau>/…: l'escriptori la pinta funcionant en un iframe aïllat i
 // l'Android en un WebView, com els artefactes de Claude o el canvas de Grok.
+//
+// També les apps que el torn ha engegat amb l'eina app (/apps/<id>/) i les
+// webs amb nom que ha publicat (/w/<nom>/): un joc amb servidor propi o una
+// web publicada es veuen funcionant al xat, no només com un enllaç.
 
 const webCardMax = 2
 
@@ -32,12 +36,15 @@ type webCard struct {
 // resposta encara no esmenta i que aquest torn ha escrit (hist): amb dos
 // torns alhora, la web de l'altre vent també és nova i no és d'aquesta resposta.
 func (s *Server) windWebCards(since time.Time, reply string, hist []llm.Message) string {
-	written := turnWrittenFiles(hist)
-	if len(written) == 0 {
+	if strings.Contains(reply, "```gregal-web") {
 		return ""
 	}
+	cards := turnLiveWebs(hist)
+	written := turnWrittenFiles(hist)
+	if len(written) == 0 {
+		return webCardsMarkdown(cards)
+	}
 	since = since.Add(-time.Second)
-	var cards []webCard
 	seenDir := map[string]bool{}
 	for _, root := range s.previewRoots() {
 		if len(cards) >= webCardMax {
@@ -56,7 +63,7 @@ func (s *Server) windWebCards(since time.Time, reply string, hist []llm.Message)
 			}
 			seenDir[dir] = true
 			u := s.previewBase() + rel
-			if strings.Contains(reply, u) || strings.Contains(reply, "```gregal-web") {
+			if strings.Contains(reply, u) {
 				continue
 			}
 			title := path.Base(dir)
@@ -69,6 +76,10 @@ func (s *Server) windWebCards(since time.Time, reply string, hist []llm.Message)
 			}
 		}
 	}
+	return webCardsMarkdown(cards)
+}
+
+func webCardsMarkdown(cards []webCard) string {
 	var b strings.Builder
 	for _, c := range cards {
 		raw, _ := json.Marshal(c)
@@ -77,6 +88,61 @@ func (s *Server) windWebCards(since time.Time, reply string, hist []llm.Message)
 		b.WriteString("\n```")
 	}
 	return b.String()
+}
+
+var (
+	reAppLink  = regexp.MustCompile(`/apps/([0-9a-f]{40})/`)
+	reAppTitle = regexp.MustCompile(`^App "([^"]+)" (?:is running|restarted: running)`)
+)
+
+// turnLiveWebs són les apps que el torn ha engegat (o reengegat) i les webs
+// amb nom que ha publicat de debò (ni la prèvia privada ni una publicació que
+// no ha passat la comprovació), en l'ordre del torn i sense repetir-ne cap.
+// La resposta de l'eina diu si ha anat bé; per això es busca pel ToolCallID.
+func turnLiveWebs(hist []llm.Message) []webCard {
+	results := map[string]string{}
+	for _, m := range hist {
+		if m.Role == "tool" && m.ToolCallID != "" {
+			results[m.ToolCallID] = m.Content
+		}
+	}
+	var cards []webCard
+	seen := map[string]bool{}
+	add := func(c webCard) {
+		if !seen[c.URL] && len(cards) < webCardMax {
+			seen[c.URL] = true
+			cards = append(cards, c)
+		}
+	}
+	for _, m := range hist {
+		for _, c := range m.ToolCalls {
+			out := results[c.ID]
+			switch c.Function.Name {
+			case "app":
+				t := reAppTitle.FindStringSubmatch(out)
+				id := reAppLink.FindStringSubmatch(out)
+				if t == nil || id == nil {
+					continue
+				}
+				u := appPrefix + id[1] + "/"
+				add(webCard{Title: webCardTitle(t[1]), Path: u, URL: u})
+			case "publish":
+				var a struct{ Name, Title string }
+				_ = json.Unmarshal([]byte(c.Function.Arguments), &a)
+				name := strings.ToLower(strings.TrimSpace(a.Name))
+				if validWebName(name) != nil || !strings.Contains(out, "\nLink: ") {
+					continue
+				}
+				title := strings.TrimSpace(a.Title)
+				if title == "" {
+					title = webCardTitle(name)
+				}
+				u := "/w/" + name + "/"
+				add(webCard{Title: title, Path: u, URL: u})
+			}
+		}
+	}
+	return cards
 }
 
 // htmlInCommand treu les rutes .html d'una ordre de shell (cat > x.html, cp …).

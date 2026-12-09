@@ -32,6 +32,13 @@ class WebPreviewTest {
         assertEquals("Calculadora propines", ok?.title)
         assertNull(parseWebSpec("""{"title":"x","url":"https://dolent.cat/x"}"""))
         assertNull(parseWebSpec("""{"title":"x","url":"/api/winds/doc?name=a"}"""))
+        // Una app engegada (/apps/<id de 40>/) i una web amb nom (/w/<nom>/) també.
+        val app = "/apps/" + "ab".repeat(20) + "/"
+        assertEquals(app, parseWebSpec("""{"title":"Escacs","path":"$app","url":"$app"}""")?.url)
+        assertEquals("/w/aliments/", parseWebSpec("""{"title":"Aliments","url":"/w/aliments/"}""")?.url)
+        assertNull(parseWebSpec("""{"title":"x","url":"/apps/curt/"}"""))
+        assertNull(parseWebSpec("""{"title":"x","url":"/w/Mal_Nom/"}"""))
+        assertEquals("http://10.0.0.2:8097/w/aliments/", WebPreviewLogic.serverLink("http://127.0.0.1:8097/w/aliments/", "http://10.0.0.2:8097"))
         val rich = groupRich(splitMd("Ja la tens:\n\n```gregal-web\n{\"title\":\"Joc\",\"path\":\"projectes/joc/index.html\",\"url\":\"/p/0123456789abcdef/projectes/joc/index.html\"}\n```"))
         assertTrue(rich.any { it is Rich.Card && it.card is RichCard.Web })
     }

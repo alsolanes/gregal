@@ -120,3 +120,15 @@ test('el paginador de les comparacions aguanta una fila sense fletxes (el resum 
   assert.strictEqual(dot['aria-current'], 'true', 'the dot still follows the scroll');
   assert.doesNotThrow(() => on.pointerover({ target: { closest: () => car } }));
 });
+
+test('la targeta de web accepta /p/, una app (/apps/<id>/) i una web amb nom (/w/<nom>/), i res de fora', () => {
+  const app = '/apps/' + 'ab'.repeat(20) + '/';
+  for (const url of ['/p/0123456789abcdef/projectes/joc/index.html', app, '/w/aliments/']) {
+    const h = md.render(block('gregal-web', { title: 'Joc', path: url, url }));
+    assert.ok(h.includes('class="gregal-card gregal-web" data-src="' + url + '"'), h);
+    assert.ok(h.includes('class="gw-full"'), 'full screen button');
+  }
+  for (const url of ['https://dolent.cat/x', '/apps/curt/', '/w/Mal_Nom/', '/api/winds/doc?name=a']) {
+    assert.ok(!md.render(block('gregal-web', { title: 'x', url })).includes('gregal-web" data-src'), url);
+  }
+});

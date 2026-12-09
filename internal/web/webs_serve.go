@@ -353,7 +353,7 @@ func serveWebFile(w http.ResponseWriter, r *http.Request, dir, rel, prefix strin
 		if strings.HasPrefix(ct, "text/html") {
 			raw = injectSiteShims(raw, prefix)
 		}
-		h.Set("Content-Security-Policy", siteCSP)
+		h.Set("Content-Security-Policy", framedSiteCSP)
 	}
 	h.Set("Content-Type", ct)
 	if apk {
