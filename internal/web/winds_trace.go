@@ -8,6 +8,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"unicode/utf8"
+
+	"gregal/internal/agent"
 )
 
 // El rastre d'un torn de vent («trace»): el que el vent pensa i fa, pas a
@@ -86,7 +88,7 @@ func windTraceTool(name, args string) windTrace {
 
 func windTraceResult(id, name, out string, err error) windTrace {
 	ok := err == nil
-	res := out
+	res := agent.SenseMarcaExterna(out)
 	if err != nil {
 		res = strings.TrimSpace("ERROR: " + err.Error() + "\n" + out)
 	}

@@ -29,6 +29,11 @@ func (b crewToolBoundary) shellInCopy(ctx context.Context, command string, timeo
 	if pat := tools.DeniedCommand(command); pat != "" {
 		return "", nil, fmt.Errorf("ordre prohibida a la colla (%s)", pat)
 	}
+	// Ni les claus del Gregal ni les credencials de la persona: aquest shell no
+	// està aïllat del disc, i a una colla ningú pot aprovar-ho.
+	if classe, on, _ := tools.SecretsDeLOrdre(command, b.workspace); classe != tools.SecretCap {
+		return "", nil, fmt.Errorf("NOT RUN: %s; a crew cannot ask for it: do without it or say what is missing", tools.MotiuSecret(classe, on))
+	}
 	home, _ := os.UserHomeDir()
 	if r, risky := tools.Risky(command, b.workspace, home); risky {
 		return "", nil, fmt.Errorf("NOT RUN: %s (%s) needs the user's approval and a crew cannot ask for it; do without it or say what is missing", r.Kind, r.What)

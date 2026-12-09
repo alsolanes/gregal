@@ -56,7 +56,7 @@ func TestSessionsCurrentFollowsCallerSession(t *testing.T) {
 		srv.autosaveLocked()
 		srv.mu.Unlock()
 	}
-	r := httptest.NewRequest(http.MethodGet, "/api/sessions", nil)
+	r := reqLocal(http.MethodGet, "/api/sessions", nil)
 	r.Header.Set("X-Gregal-Session", "mobil")
 	w := httptest.NewRecorder()
 	h.Handler().ServeHTTP(w, r)

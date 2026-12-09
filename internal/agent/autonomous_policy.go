@@ -136,6 +136,11 @@ func (p *Policy) decideAutonomous(name, argsJSON string) (string, string, bool) 
 // config), i queden fora: esborrats/perilloses, escriure fora del projecte,
 // pushos i PRs, serveis externs (MCP) i notes globals.
 func (p *Policy) WindAutoAllow(name, argsJSON string) bool {
+	// Una credencial de la persona (o un magatzem de claus del Gregal) no
+	// s'aprova mai sola: l'ordre del xat no hi arriba.
+	if s, _ := p.SecretDeLaCrida(name, tools.GitBashArgs(argsJSON)); s != tools.SecretCap {
+		return false
+	}
 	projecte := ""
 	var allow, deny []string
 	if p != nil {

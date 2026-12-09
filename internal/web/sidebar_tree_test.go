@@ -41,7 +41,7 @@ func TestProjectDirOf(t *testing.T) {
 func sidebarRows(t *testing.T, h *Hub) []map[string]any {
 	t.Helper()
 	w := httptest.NewRecorder()
-	h.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/sessions", nil))
+	h.Handler().ServeHTTP(w, reqLocal(http.MethodGet, "/api/sessions", nil))
 	if w.Code != 200 {
 		t.Fatalf("/api/sessions: %d %s", w.Code, w.Body.String())
 	}

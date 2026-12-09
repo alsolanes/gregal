@@ -61,9 +61,14 @@ func (a *AgentRunner) Tool(ctx context.Context, name, argsJSON string) (string, 
 	if mode == "" {
 		mode = "code"
 	}
-	dec, motiu := a.Policy.Decide(mode, name, argsJSON)
+	dec, motiu, persona := a.Policy.DecideAmbPersona(mode, name, argsJSON)
 	if dec == "deny" {
 		return "", fmt.Errorf("eina %q bloquejada: %s", name, motiu)
+	}
+	// Una credencial de la persona l'ha d'aprovar ella, i un flux corre sol:
+	// l'aprovació automàtica no hi arriba.
+	if persona {
+		return "", fmt.Errorf("eina %q bloquejada: %s; un flux corre sol i ningú la pot aprovar", name, motiu)
 	}
 	if dec == "ask" && !a.AutoApprove {
 		return "", fmt.Errorf("eina %q demana permís i el flux corre sol: marca-la com a permesa o executa el flux amb aprovació automàtica", name)

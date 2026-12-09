@@ -454,7 +454,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				continue
 			}
 			for _, o := range outs {
-				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": o.Sortida}
+				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": agent.SenseMarcaExterna(o.Sortida)}
 				if img := toolResultImage(o.Call.Function.Name, o.Imatges); img != "" {
 					ev["image"] = img
 				}
@@ -471,14 +471,12 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		case agent.OrdreAprova:
 			c := pas.Call
 			emetCrida(c.ID, c.Function.Name, c.Function.Arguments)
-			var extra map[string]any
 			forced := torn.Forcada(c.ID)
-			if c.Function.Name == "browser" {
-				extra = map[string]any{"reason": agent.BrowserAskReason(s.id, c.Function.Arguments, s.browserReason(torn.Motiu(c.ID)), s.tr("ca", "en") == "en"), "forced": forced}
-			}
+			extra := s.approvalExtra(c, torn.Motiu(c.ID), forced)
 			// «Edicions automàtiques»: escriure un fitxer del workspace no
 			// passa per la finestra d'aprovació; la resta, igual que abans.
-			if s.edicioAutoAprovada(c.Function.Name, c.Function.Arguments, workspace, torn.Motiu(c.ID)) {
+			// Una confirmació forçada (una credencial) la dona la persona.
+			if !forced && s.edicioAutoAprovada(c.Function.Name, c.Function.Arguments, workspace, torn.Motiu(c.ID)) {
 				pinta(torn.RepAprovacio(true))
 				continue
 			}

@@ -243,21 +243,44 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 // el classificador de shell (sudo, rm -rf /, curl | sh…), les regles «deny»
 // del config i l'eina question. Demanat el 2026-10-16: «si estem en autònom
 // … que decideixi ell les coses i que no demani permisos i ho faci tot».
+//
+// Els secrets van abans que tot això (secrets.go): els magatzems de claus del
+// Gregal es deneguen en tots els modes, i una credencial de la persona només
+// passa amb el seu sí, també en autònom.
 func (p *Policy) Decide(mode, name, argsJSON string) (string, string) {
+	d, reason, _ := p.DecideAmbPersona(mode, name, argsJSON)
+	return d, reason
+}
+
+// DecideAmbPersona és Decide i, a més, diu si l'«ask» que en surt només el
+// pot respondre la persona (una credencial seva): qui executa no l'ha
+// d'aprovar sol ni recordar-lo.
+func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string, persona bool) {
 	// El camí que es jutja és el que l'eina farà servir (resolArgs):
 	// /c/dev/x de Git Bash és C:/dev/x a Windows.
 	argsJSON = tools.GitBashArgs(argsJSON)
-	d, reason := p.decide(mode, name, argsJSON)
+	classe, motiu := p.secretGate(name, argsJSON)
+	if classe == tools.SecretPropi {
+		return "deny", motiu, false
+	}
+	d, reason = p.decide(mode, name, argsJSON)
+	if classe == tools.SecretPersonal && d != "deny" {
+		// Consulta no pregunta mai: allà una credencial és un no.
+		if mode == ModeInspect {
+			return "deny", MotiuNingu, false
+		}
+		return "ask", motiu, true
+	}
 	if mode == ModeAutonomous && d == "ask" {
 		// Enviar un fitxer de fora fa un enllaç públic: si ningú no pot dir
 		// que sí, no es fa. La negativa no diu com esquivar-la: «copia'l al
 		// projecte» és un cp que l'autònom fa sol, i la còpia sortiria.
 		if name == "send_file" {
-			return "deny", "autonomous: " + reason + " (sending a file from outside the work folders needs the user's approval, and nobody can give it in this mode)"
+			return "deny", "autonomous: " + reason + " (sending a file from outside the work folders needs the user's approval, and nobody can give it in this mode)", false
 		}
-		return "allow", reason
+		return "allow", reason, false
 	}
-	return d, reason
+	return d, reason, false
 }
 
 func (p *Policy) decide(mode, name, argsJSON string) (string, string) {

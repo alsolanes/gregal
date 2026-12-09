@@ -409,6 +409,13 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				case !subagentAllowed(def, c.Function.Name):
 					plans[i] = CallPlan{Fixed: "TOOL NOT AVAILABLE: not in this subagent's tools", Reason: "not in this subagent's tools: " + c.Function.Name}
 				}
+				// Una credencial de la persona l'ha d'aprovar ella, crida a
+				// crida: un subagent no té a qui preguntar-ho (qui aprova per
+				// ell pot ser un revisor o un «recorda-ho»), i es denega.
+				if plans[i].Persona {
+					why := "credential files need the user's explicit approval, and a subagent cannot ask for it: leave this to the parent"
+					plans[i] = CallPlan{Fixed: "TOOL DENIED: " + why, Reason: why}
+				}
 				// Fora d'un worktree, tota acció que no sigui lectura passa
 				// per l'usuari encara que la política la deixés passar sola.
 				if len(owned) > 0 && !local {
@@ -484,7 +491,7 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 					continue
 				}
 				hist = append(hist, ToolMsg(c, res[i].out, res[i].imgs...))
-				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Output: delegatePreview(res[i].out)})
+				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Output: delegatePreview(SenseMarcaExterna(res[i].out))})
 			}
 		}
 		return tanca(MotiuPassos)

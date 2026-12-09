@@ -320,38 +320,37 @@ func escurça(s string, n int) string {
 // nom de fitxer (p. ex. "*.go"; buit = tot). Omet .git, binaris i dirs
 // pesants. Topall de 50 coincidències.
 func Grep(pattern, dir, include string, maxMatches int) (string, error) {
+	return grepGuardat(pattern, dir, include, maxMatches, "", false)
+}
+
+// GrepProjecte és Grep sabent quin és el projecte de la sessió: a més dels
+// magatzems de claus, se salta els .env de fora del projecte (els de dins
+// són feina del dia). projecte buit = el directori del procés.
+func GrepProjecte(pattern, dir, include string, maxMatches int, projecte string) (string, error) {
+	return grepGuardat(pattern, dir, include, maxMatches, projecte, true)
+}
+
+func grepGuardat(pattern, dir, include string, maxMatches int, projecte string, miraEnv bool) (string, error) {
 	if strings.TrimSpace(pattern) == "" {
 		return "", fmt.Errorf("grep: empty pattern")
 	}
-	if dir == "" {
-		dir = "."
-	}
-	if maxMatches <= 0 || maxMatches > 200 {
-		maxMatches = 50
-	}
+	dir, maxMatches = limitsGrep(dir, maxMatches)
 	casa := coincidencia(pattern)
 	var out []string
 	budget := newWalkBudget()
+	// Una cerca recursiva no ha de ser la manera de llegir una clau: els
+	// magatzems i les credencials se salten (secrets.go).
+	guarda := novaGuardaGrep(dir, projecte, miraEnv)
+	saltats := 0
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // continua amb la resta
 		}
 		if d.IsDir() {
-			base := d.Name()
-			if base == ".git" || base == "dist" || base == "target" || (path != dir && CarpetaDependencies(base)) {
-				return filepath.SkipDir
-			}
-			// Una carpeta de núvol només es recorre si la cerca és a dins:
-			// obrir-ne els fitxers els baixa (walkguard.go).
-			if path != dir && (isCloudDir(base) || isWorktreesDir(path)) {
-				return filepath.SkipDir
-			}
-			return nil
+			return grepCarpeta(dir, path, d)
 		}
-		if include != "" {
-			if ok, _ := filepath.Match(include, d.Name()); !ok {
-				return nil
-			}
+		if ok, _ := filepath.Match(include, d.Name()); include != "" && !ok {
+			return nil
 		}
 		if !budget.spend() {
 			return errStop
@@ -360,40 +359,90 @@ func Grep(pattern, dir, include string, maxMatches int) (string, error) {
 		if skipRead(d) {
 			return nil
 		}
-		// Lectura limitada a la font: abans os.ReadFile carregava el
-		// fitxer sencer (un model de 39 GB a l'arbre i prou per OOM)
-		// només per descartar-lo com a binari o sense coincidències.
-		f, err := os.Open(path)
-		if err != nil {
+		if guarda.secret(path, d) {
+			saltats++
 			return nil
 		}
-		raw, readErr := io.ReadAll(io.LimitReader(f, MaxCaptureBytes))
-		f.Close()
-		if readErr != nil || bytes.IndexByte(raw, 0) >= 0 {
-			return nil // il·legible o binari
-		}
-		for i, line := range strings.Split(string(raw), "\n") {
-			line = strings.TrimSuffix(line, "\r")
-			if on := casa(line); on >= 0 {
-				out = append(out, fmt.Sprintf("%s:%d:%s", path, i+1, tallLinia(line, on)))
-				if len(out) >= maxMatches {
-					return errStop
-				}
-			}
+		out = append(out, grepFitxer(path, casa, maxMatches-len(out))...)
+		if len(out) >= maxMatches {
+			return errStop
 		}
 		return nil
 	})
 	if err != nil && !errors.Is(err, errStop) {
 		return "", err
 	}
-	more := ""
-	if budget.hit {
-		more = fmt.Sprintf("\n(search stopped after %d files or %s: narrow the folder or the include pattern)", walkMaxFiles, walkMaxTime)
-	}
+	more := notesGrep(budget.hit, saltats)
 	if len(out) == 0 {
 		return "no matches" + more, nil
 	}
 	return strings.Join(out, "\n") + more, nil
+}
+
+// limitsGrep: la carpeta per defecte és la de treball, i el topall va de 1
+// a 200 coincidències (50 si no se n'ha dit cap de vàlid).
+func limitsGrep(dir string, maxMatches int) (string, int) {
+	if dir == "" {
+		dir = "."
+	}
+	if maxMatches <= 0 || maxMatches > 200 {
+		maxMatches = 50
+	}
+	return dir, maxMatches
+}
+
+// notesGrep és el que s'afegeix al resultat: si la cerca s'ha aturat abans
+// d'acabar i quants fitxers de claus s'ha saltat.
+func notesGrep(aturada bool, saltats int) string {
+	more := ""
+	if aturada {
+		more = fmt.Sprintf("\n(search stopped after %d files or %s: narrow the folder or the include pattern)", walkMaxFiles, walkMaxTime)
+	}
+	if saltats > 0 {
+		more += fmt.Sprintf("\n(%d credential file(s) skipped: grep never searches key stores or credential files)", saltats)
+	}
+	return more
+}
+
+// grepCarpeta decideix si la cerca entra en una carpeta.
+func grepCarpeta(dir, path string, d fs.DirEntry) error {
+	base := d.Name()
+	if base == ".git" || base == "dist" || base == "target" || (path != dir && CarpetaDependencies(base)) {
+		return filepath.SkipDir
+	}
+	// Una carpeta de núvol només es recorre si la cerca és a dins:
+	// obrir-ne els fitxers els baixa (walkguard.go).
+	if path != dir && (isCloudDir(base) || isWorktreesDir(path)) {
+		return filepath.SkipDir
+	}
+	return nil
+}
+
+// grepFitxer torna fins a max coincidències d'un fitxer. La lectura es
+// limita a la font: abans os.ReadFile carregava el fitxer sencer (un model
+// de 39 GB a l'arbre i prou per OOM) només per descartar-lo com a binari o
+// sense coincidències.
+func grepFitxer(path string, casa func(string) int, max int) []string {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	raw, readErr := io.ReadAll(io.LimitReader(f, MaxCaptureBytes))
+	_ = f.Close()
+	if readErr != nil || bytes.IndexByte(raw, 0) >= 0 {
+		return nil // il·legible o binari
+	}
+	var out []string
+	for i, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSuffix(line, "\r")
+		if on := casa(line); on >= 0 {
+			out = append(out, fmt.Sprintf("%s:%d:%s", path, i+1, tallLinia(line, on)))
+			if len(out) >= max {
+				break
+			}
+		}
+	}
+	return out
 }
 
 var errStop = errors.New("topall")
