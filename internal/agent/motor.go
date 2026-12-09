@@ -469,9 +469,13 @@ func (t *Torn) histAmbSys() []llm.Message {
 	if t.notaDocs != "" {
 		sys = strings.TrimSpace(sys + "\n\n" + t.notaDocs)
 	}
-	// Les imatges d'eines que el model ja ha vist i les sortides antigues molt
-	// llargues s' alleugereixen abans d'enviar el pas al model.
-	base := MaskOldToolOutputs(DropSeenToolImages(llm.SanitizeHist(t.Hist)))
+	// Les imatges d'eines que el model ja ha vist no es tornen a enviar. Les
+	// sortides d'eina velles no es retallen aquí: fer-ho a cada pas movia la
+	// frontera del retall a cada crida i trencava la caché de prefix (zen,
+	// DeepSeek, llama.cpp) a cada pas, i el model tornava a cridar les eines
+	// per recuperar el que s'havia arxivat. Les emmascara histcompact, per
+	// blocs i amb histèresi, quan l'historial passa el llindar.
+	base := DropSeenToolImages(llm.SanitizeHist(t.Hist))
 	if sys == "" {
 		return append([]llm.Message{}, base...)
 	}
