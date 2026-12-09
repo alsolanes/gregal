@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -1065,8 +1066,7 @@ func windProjectesPolicy(pol *agent.Policy, name, argsJSON string) *agent.Policy
 			Command string `json:"command"`
 		}
 		_ = json.Unmarshal([]byte(argsJSON), &a)
-		norm := func(p string) string { return strings.ToLower(filepath.ToSlash(p)) }
-		if strings.Contains(norm(a.Command), norm(pd)+"/") {
+		if ordreAProjectes(a.Command, pd) {
 			cp := *pol
 			cp.ProjectDir = pd
 			return windProjectesAccess(&cp, pd)
@@ -1078,6 +1078,45 @@ func windProjectesPolicy(pol *agent.Policy, name, argsJSON string) *agent.Policy
 	cp := *pol
 	cp.ProjectDir = pd
 	return windProjectesAccess(&cp, pd)
+}
+
+// ordreAProjectes diu si una ordre de shell treballa a la carpeta de projectes,
+// l'escrigui com l'escrigui el model: C:\Users\…, C:/Users/…, /c/Users/… (Git
+// Bash), ~/gregal/projectes o $HOME/gregal/projectes. Abans només hi comptava
+// la primera forma, i `cd ~/gregal/projectes/joc && echo x > notes.txt`
+// demanava permís. Només tria contra quina carpeta es jutja l'ordre: escriure
+// fora d'aquella carpeta continua preguntant.
+func ordreAProjectes(cmd, pd string) bool {
+	norm := func(p string) string { return strings.ToLower(filepath.ToSlash(p)) }
+	base := strings.TrimRight(norm(pd), "/")
+	if base == "" {
+		return false
+	}
+	formes := []string{base}
+	if len(base) > 2 && base[1] == ':' {
+		formes = append(formes, "/"+base[:1]+base[2:])
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		if rel, err := filepath.Rel(home, pd); err == nil && rel != "." && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel) {
+			r := norm(rel)
+			formes = append(formes, "~/"+r, "$home/"+r, "${home}/"+r)
+		}
+	}
+	c := norm(cmd)
+	for _, f := range formes {
+		for i := strings.Index(c, f); i >= 0; {
+			fi := i + len(f)
+			if fi == len(c) || strings.ContainsRune(`/"' ;&|)`+"\t\n", rune(c[fi])) {
+				return true
+			}
+			j := strings.Index(c[fi:], f)
+			if j < 0 {
+				break
+			}
+			i = fi + j
+		}
+	}
+	return false
 }
 
 // localBrowserAction: l'acció del navegador només toca pàgines locals (la que
