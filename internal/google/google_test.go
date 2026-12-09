@@ -36,7 +36,7 @@ func TestBeginAsksForOfflineAccessWithPKCE(t *testing.T) {
 	}
 	// Consentiment gradual: en connectar, només lectura.
 	scope := q.Get("scope")
-	for _, want := range []string{"calendar.readonly", "gmail.readonly", "drive.readonly"} {
+	for _, want := range []string{"calendar.readonly", "gmail.readonly", "drive.readonly", "contacts.readonly"} {
 		if !strings.Contains(scope, want) {
 			t.Errorf("en connectar falta %s: %s", want, scope)
 		}
@@ -234,22 +234,32 @@ func TestEveryToolHasAScopeAndNeverSends(t *testing.T) {
 	}
 }
 
-func TestActionsNeedTheGrantedScopes(t *testing.T) {
+func TestNewToolsCalendarsDriveAndContacts(t *testing.T) {
 	var drafts []string
 	srv := fakeGoogle(t, &drafts, strings.Join(ReadScopes, " "))
+	ctx := context.Background()
 	c := &Client{HTTP: srv.Client(), Cfg: testCfg, Load: func() (Token, error) {
 		return Token{AccessToken: "at", RefreshToken: "rt", Expiry: time.Now().Add(time.Hour), Scope: strings.Join(ReadScopes, " ")}, nil
 	}}
-	if out, err := c.Run(context.Background(), "calendar_events", `{"from":"2026-12-01"}`); err != nil || !strings.Contains(out, "Dentista") {
-		t.Fatalf("lectura: %q %v", out, err)
+	for _, tc := range []struct{ tool, args, want string }{
+		{"calendar_list", `{}`, "id familia#x@group.calendar.google.com"},
+		{"calendar_events", `{"calendar":"familia#x@group.calendar.google.com","from":"2026-12-01"}`, "Sopar"},
+		{"drive_read", `{"id":"doc1"}`, "Total: 1.200 €"},
+		{"drive_read", `{"id":"img1"}`, "image/jpeg"},
+		{"contacts_search", `{"query":"Anna"}`, "Anna Puig · anna@example.com · Escola"},
+	} {
+		out, err := c.Run(ctx, tc.tool, tc.args)
+		if err != nil || !strings.Contains(out, tc.want) {
+			t.Errorf("%s %s: %q %v", tc.tool, tc.args, out, err)
+		}
 	}
 	// Només lectura concedida: crear un esdeveniment no arriba a Google.
-	_, err := c.Run(context.Background(), "calendar_create", `{"summary":"x","start":"2026-12-03"}`)
+	_, err := c.Run(ctx, "calendar_create", `{"summary":"x","start":"2026-12-03"}`)
 	var se *ScopeError
 	if !errors.As(err, &se) || !strings.Contains(err.Error(), "Allow actions") {
 		t.Errorf("sense àmbit d'escriptura: %v", err)
 	}
-	if err := Revoke(context.Background(), srv.Client(), Token{RefreshToken: "rt"}); err != nil || drafts[len(drafts)-1] != "revoked:rt" {
+	if err := Revoke(ctx, srv.Client(), Token{RefreshToken: "rt"}); err != nil || drafts[len(drafts)-1] != "revoked:rt" {
 		t.Errorf("revocar: %v %v", err, drafts)
 	}
 }
