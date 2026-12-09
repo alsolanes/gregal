@@ -3,6 +3,10 @@
 ## Unreleased
 
 - **L'aparença viatja amb el compte.** Entrant amb el teu usuari en un mòbil nou, l'app d'Android es posa sola el tema, la paleta, l'accent, l'idioma, el fons i la mida del text dels xats, les bombolles, el vidre i el moviment que tenies; quan en canvies un, es desa al teu compte del servidor i els altres dispositius el prenen en connectar-se. Si dos dispositius canvien la mateixa cosa, guanya l'últim canvi. La web i l'app d'escriptori ja ho feien amb les seves preferències, i ara també les apliquen just després d'entrar amb usuari i contrasenya, sense esperar al proper inici. L'idioma és el mateix a tot arreu. El servidor triat, la foto de fons i el que és del dispositiu (permisos d'avisos, l'esborrany) no surten del mòbil.
+- **Vents: la portada és de l'equip.** Sota la salutació, els vents en gran i, a sota, «Què ha fet l'equip»: una fila per vent amb el seu últim missatge, l'hora i els que t'esperen, com una safata de missatges. Els quatre començaments (Organitza'm, Investiga, Vigila, Crea) passen a ser una fila de pastilles i ja no ocupen mitja pantalla. Sense cap missatge encara, surten les converses recents com abans.
+- **Vents: el creador en una sola pantalla.** La cara gran i el nom a dalt, les sis formes a la vista en una fila (abans un carrusel que en tallava la meitat), els colors i, a sota, què fa i «Descriu el teu vent» amb el botó per proposar-lo. Un vent nou ja surt amb una forma pròpia (núvol, gota, sol, onada o espiral) en lloc de sempre la bola.
+- **Colles de plantilla amb personatges que es distingeixen.** Els vents de les colles (Dia a dia, Ciència de dades, Software) tenen colors vius i formes diferents dins de cada colla; els vents nous d'una colla convocada també poden sortir amb gota, sol o onada.
+- **Vents: el «+» del compositor sempre a la vista.** Adjuntar una foto o un document, la carpeta o parlar ja no s'han de descobrir tocant el camp.
 
 ## v1.136.1 - 2026-12-09 - Google des de la IP de casa i només a través del servidor
 

@@ -385,12 +385,12 @@ func colorDistance(a, b string) int {
 	return (ra-rb)*(ra-rb) + (ga-gb)*(ga-gb) + (ba-bb)*(ba-bb)
 }
 
-// crewStyle gives each new wind its own expression from its name.
+// crewStyle gives each new wind its own expression and shape from its name.
 func crewStyle(name string) string {
 	h := fnv.New32a()
 	h.Write([]byte(name))
 	v := h.Sum32()
-	return string("pbem"[v%4]) + string("sont"[(v/4)%4]) + string("ons"[(v/16)%3])
+	return string("pbem"[v%4]) + string("sont"[(v/4)%4]) + string("onsguw"[(v/16)%6])
 }
 
 func oneLine(s string, max int) string {

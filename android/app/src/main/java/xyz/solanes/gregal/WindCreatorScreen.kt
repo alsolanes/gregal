@@ -29,10 +29,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // Solid mascot colors; old pastel presets remain available in the optional gallery.
+/** Les formes amb què pot sortir un vent nou abans que en triïs cap. */
+internal val newWindShapes = listOf(WindShape.CLOUD, WindShape.DROP, WindShape.SUN, WindShape.WAVE, WindShape.SPIRAL)
+
 private val windEditorColors = listOf("#20BE92", "#1A9BEE", "#27292F", "#FF9F24", "#EB4EB4", "#EF5965", "#8C6CE8", "#EACF87")
 
 /** [avatar] is empty unless the account is in Free mode: then the server keeps the wind's own pack. */
@@ -71,7 +75,9 @@ internal fun WindEditor(
     var describedColor by rememberSaveable(edit?.id) { mutableStateOf<String?>(null) }
     val colorChoices = remember(edit?.id, describedColor) { (windEditorColors + listOfNotNull(edit?.color, describedColor)).distinct() }
     var role by rememberSaveable(edit?.id) { mutableStateOf(edit?.role.orEmpty()) }
-    var style by rememberSaveable(edit?.id) { mutableStateOf(windStyleOf(edit?.style).encode()) }
+    // Un vent nou ja surt amb una forma pròpia (no sempre la bola): com a Grok o
+    // als dots, cada personatge de l'equip es distingeix d'un cop d'ull.
+    var style by rememberSaveable(edit?.id) { mutableStateOf(edit?.let { windStyleOf(it.style).encode() } ?: WindStyle(shape = newWindShapes.random()).encode()) }
     var persona by rememberSaveable(edit?.id) { mutableStateOf(edit?.persona.orEmpty()) }
     var description by rememberSaveable(edit?.id) { mutableStateOf("") }
     // The preview wears the proposed trade while the role is still the proposed one, as on the web.
@@ -179,51 +185,25 @@ internal fun WindEditor(
             val face = windStyleOf(style).copy(pack = avatar, bearing = windDirection(edit?.id.orEmpty(), name), windId = windId(edit?.id.orEmpty(), name),
                 kit = if (role == kitRole) kit else "")
             val controlsEnabled = !saving && !suggesting
-            if (edit == null) {
-                OutlinedTextField(description, { description = it }, enabled = controlsEnabled,
-                    label = { Text(tr(lang, "app.vents.describe")) }, placeholder = { Text(tr(lang, "app.vents.describeHint")) }, maxLines = 3,
-                    shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = {
-                    suggesting = true; error = null
-                    onDescribe(description.trim(), { suggesting = false; error = tr(lang, "app.vents.suggestError") }) { w ->
-                        name = w.name; role = w.role; persona = w.persona
-                        color = w.color.uppercase(); describedColor = color
-                        style = windStyleOf(w.style).copy(barretina = face.barretina).encode()
-                        kit = w.kit; kitRole = w.role
-                        suggesting = false
-                    }
-                }, enabled = description.isNotBlank() && controlsEnabled, modifier = Modifier.fillMaxWidth().testTag("wind-describe-go")) {
-                    if (suggesting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp)); Text(tr(lang, "app.vents.describeGo"))
+            val tint = Color(Wind("", "", color, "").argb)
+            // Una sola pantalla, com un creador de personatges: la cara gran i el nom
+            // a dalt, la forma i el color a la vista, i la resta (què fa, proposar-lo
+            // a partir d'una frase, la personalitat) a sota.
+            Column(Modifier.fillMaxWidth().testTag("wind-editor-preview"), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(Modifier.size(156.dp).background(tint.copy(alpha = .10f), CircleShape), contentAlignment = Alignment.Center) {
+                    WindFace(size = 120, accent = tint, style = face, tappable = !saving)
                 }
-            }
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color(Wind("", "", color, "").argb).copy(alpha = .10f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(Wind("", "", color, "").argb).copy(alpha = .28f)),
-                modifier = Modifier.fillMaxWidth().testTag("wind-editor-preview"),
-            ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (lang == "en") "Identity preview" else "Previsualització de la identitat", color = Ink, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        WindFace(size = 118, accent = Color(Wind("", "", color, "").argb), style = face, tappable = !saving)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(name.ifBlank { tr(lang, "app.company.yourWind") }, color = Ink, fontSize = GregalSize.title, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(role.ifBlank { if (lang == "en") "A companion with a clear purpose" else "Un company amb un propòsit clar" }, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, maxLines = 3)
-                        }
-                    }
-                }
+                Spacer(Modifier.height(6.dp))
+                Text(name.ifBlank { tr(lang, "app.company.yourWind") }, color = Ink, fontSize = GregalSize.title, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(role.ifBlank { if (lang == "en") "A companion with a clear purpose" else "Un company amb un propòsit clar" }, color = Muted,
+                    fontSize = GregalSize.small, lineHeight = 18.sp, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
             }
             OutlinedTextField(name, { name = it }, enabled = controlsEnabled,
                 label = { Text(if (themed.size >= 2) tr(lang, "app.company.windNameLike", themed[0], themed[1]) else tr(lang, "app.company.windName")) }, singleLine = true,
                 shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().testTag("wind-editor-name"))
-            OutlinedTextField(role, { role = it }, enabled = controlsEnabled,
-                label = { Text(tr(lang, "app.company.windRole")) }, maxLines = 2,
-                shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-            FaceOptions(lang, "app.company.windFaceShape", WindShape.entries.map { it.key }, face.shape.key,
-                { style = face.copy(shape = WindShape.entries.first { e -> e.key == it }).encode() },
-                { "app.company.windShape_$it" }, { face.copy(shape = WindShape.entries.first { e -> e.key == it }) }, color, controlsEnabled)
+            ShapeGrid(lang, face, color, controlsEnabled) { style = face.copy(shape = it).encode() }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr(lang, "app.company.windColor"), color = Muted, fontSize = GregalSize.small)
                 // Two rows of five fixed columns: the palette plus a wind's own colour fits, and a short row lines up under the full one.
@@ -244,6 +224,31 @@ internal fun WindEditor(
                         repeat(5 - colors.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+            }
+            OutlinedTextField(role, { role = it }, enabled = controlsEnabled,
+                label = { Text(tr(lang, "app.company.windRole")) }, maxLines = 2,
+                shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+            if (edit == null) {
+                // Proposar-lo a partir d'una frase: la IA omple el nom, el rol, la cara i el color, i no crea res.
+                OutlinedTextField(description, { description = it }, enabled = controlsEnabled,
+                    label = { Text(tr(lang, "app.vents.describe")) }, placeholder = { Text(tr(lang, "app.vents.describeHint")) }, maxLines = 3,
+                    shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            suggesting = true; error = null
+                            onDescribe(description.trim(), { suggesting = false; error = tr(lang, "app.vents.suggestError") }) { w ->
+                                name = w.name; role = w.role; persona = w.persona
+                                color = w.color.uppercase(); describedColor = color
+                                style = windStyleOf(w.style).copy(barretina = face.barretina).encode()
+                                kit = w.kit; kitRole = w.role
+                                suggesting = false
+                            }
+                        }, enabled = description.isNotBlank() && controlsEnabled,
+                            modifier = Modifier.semantics { contentDescription = tr(lang, "app.vents.describeGo") }.testTag("wind-describe-go")) {
+                            if (suggesting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(20.dp), tint = if (description.isNotBlank()) Sea else Muted)
+                        }
+                    })
             }
             if (theme == "free") FaceOptions(lang, "winds.avatar", windPacks, avatar, { avatar = it },
                 ::avatarLabelKey, { face.copy(pack = it) }, color, controlsEnabled, clay = true)
@@ -280,6 +285,31 @@ internal fun WindEditor(
             TextButton(onClick = { gallery = true }, enabled = controlsEnabled, modifier = Modifier.fillMaxWidth()) {
                 Text(tr(lang, "app.vents.changePreset"))
             }
+            }
+        }
+    }
+}
+
+/** Les sis formes en una fila, totes a la vista: abans era un carrusel que en tallava la meitat. */
+@Composable
+private fun ShapeGrid(lang: String, face: WindStyle, color: String, enabled: Boolean, pick: (WindShape) -> Unit) {
+    val tint = Color(Wind("", "", color, "").argb)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(tr(lang, "app.company.windFaceShape"), color = Muted, fontSize = GregalSize.small)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            WindShape.entries.forEach { shape ->
+                val on = face.shape == shape
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                    .background(if (on) tint.copy(alpha = .16f) else Color.Transparent)
+                    .border(if (on) 1.5.dp else 0.dp, if (on) tint else Color.Transparent, RoundedCornerShape(14.dp))
+                    .selectable(selected = on, enabled = enabled, role = Role.RadioButton, onClick = { pick(shape) })
+                    .padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                        WindFace(size = windPackSample(windPack(LocalAvatarTheme.current, face.copy(shape = shape)), 38), accent = tint, style = face.copy(shape = shape))
+                    }
+                    Text(tr(lang, "app.company.windShape_" + shape.key), fontSize = GregalSize.label, lineHeight = 13.sp, color = Ink,
+                        textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
