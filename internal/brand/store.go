@@ -118,6 +118,7 @@ func Setup(active string) {
 	for _, p := range List() {
 		register(p)
 	}
+	registerOffice()
 	Activate(active)
 }
 

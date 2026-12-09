@@ -66,54 +66,17 @@ func PptxFromTemplate(tpl string) (*Pptx, error) {
 // LoadTheme llegeix colors i tipus de lletra del tema de la
 // plantilla (per a taules i gràfics que dibuixem nosaltres).
 func (p *Pptx) LoadTheme() Theme {
-	t := GetTheme("")
-	masters := p.Pkg.ByType(p.Main, RelSlideMaster)
-	if len(masters) == 0 {
-		return t
+	part, _ := officeThemePart(p.Pkg)
+	if part == "" {
+		return GetTheme("")
 	}
-	th := p.Pkg.ByType(masters[0], RelTheme)
-	if len(th) == 0 {
-		return t
-	}
-	doc, err := p.Pkg.XML(th[0])
+	doc, err := p.Pkg.XML(part)
 	if err != nil {
-		return t
+		return GetTheme("")
 	}
-	cs := doc.First("a:clrScheme")
-	get := func(name string) string {
-		if n := cs.Child(name); n != nil {
-			if c := n.Child("a:srgbClr"); c != nil {
-				return c.Get("val")
-			}
-			if c := n.Child("a:sysClr"); c != nil {
-				return c.Get("lastClr")
-			}
-		}
-		return ""
-	}
-	if cs != nil {
-		set := func(dst *string, v string) {
-			if v != "" {
-				*dst = v
-			}
-		}
-		set(&t.Text, get("a:dk1"))
-		set(&t.Dark, get("a:dk2"))
-		set(&t.Light, get("a:lt2"))
-		set(&t.Primary, get("a:accent1"))
-		set(&t.Accent, get("a:accent2"))
-		set(&t.Accent2, get("a:accent3"))
-		set(&t.Muted, get("a:accent4"))
-	}
-	if f := doc.First("a:majorFont"); f != nil {
-		if l := f.Child("a:latin"); l != nil && l.Get("typeface") != "" {
-			t.HeadingFont = l.Get("typeface")
-		}
-	}
-	if f := doc.First("a:minorFont"); f != nil {
-		if l := f.Child("a:latin"); l != nil && l.Get("typeface") != "" {
-			t.BodyFont = l.Get("typeface")
-		}
+	t, ok := ThemeFromXML(doc)
+	if !ok {
+		return GetTheme("")
 	}
 	t.Name = "template"
 	return t

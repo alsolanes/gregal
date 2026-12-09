@@ -218,7 +218,7 @@ type CreateOpts struct {
 	Path, Title, Content string
 	Spec                 string // JSON (pptx: diapositives; xlsx: fulls)
 	Template             string // .dotx/.docx, .potx/.pptx, .xltx/.xlsx
-	Theme                string // default, modern, nature, elegant, mono (+ «:primary=…»)
+	Theme                string // un tema d'ooxml.AllThemes (+ «:primary=…»)
 	Subtitle, Author     string
 	Page                 string // a4 / letter
 	Landscape            bool

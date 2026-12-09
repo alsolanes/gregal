@@ -9,7 +9,8 @@ const $ = id => document.getElementById(id);
 const tx = (ca, en) => (idioma() === 'en' ? en : ca);
 const G = () => window.gregal;
 // scope 'mine': un document de «Els meus documents», no del projecte.
-const state = { id: '', visible: false, scope: '', kind: '', title: '' };
+// theme: el tema del document obert ("" = el per defecte).
+const state = { id: '', visible: false, scope: '', kind: '', title: '', theme: '' };
 // studio: Gregal Docs a pantalla completa (docs-studio.js, docs-ai.js, docs-studio.css),
 // amb la portada i l'assistent al costat del document. Sense, el panell
 // lateral de sempre al costat del xat. La finestra pròpia (doc-page.js) hi
@@ -22,8 +23,9 @@ const pane = document.createElement('aside');
 pane.id = 'docsPanel';
 pane.hidden = true;
 pane.innerHTML = '<header><button id="docsHome" type="button"></button><span id="docsKind" aria-hidden="true"></span><select id="docsList"></select>' +
-  '<span class="ds-spacer"></span><select id="docsTheme"></select><a id="docsDownload"></a><button id="docsAIBtn" type="button"></button>' +
+  '<span class="ds-spacer"></span><button id="docsTheme" type="button" aria-haspopup="dialog" aria-expanded="false"></button><a id="docsDownload"></a><button id="docsAIBtn" type="button"></button>' +
   '<button id="docsExpand" type="button"></button><button id="docsWindow" type="button"></button><button id="docsClose" type="button">×</button></header>' +
+  '<div id="docsThemes" role="dialog" hidden></div><input id="docsThemeFile" type="file" hidden accept=".thmx,.dotx,.docx,.dotm,.docm,.potx,.pptx,.potm,.pptm,.xltx,.xlsx,.xml">' +
   '<div id="docsMain"><div id="docsBody" class="body"></div><aside id="docsAI" hidden></aside></div>';
 $('workbench').append(pane);
 const style = document.createElement('style');
@@ -38,6 +40,8 @@ const ICON = {
   window: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   close: 'M18 6 6 18M6 6l12 12',
   plus: 'M12 5v14M5 12h14',
+  upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
+  image: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM21 15l-5-5L5 21M10 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
 };
 const glyph = (d, size = 16) => 'content:"";flex:none;width:' + size + 'px;height:' + size + 'px;background:currentColor;-webkit-mask:' + mask(d) + ' center/contain no-repeat;mask:' + mask(d) + ' center/contain no-repeat';
 // Botó del panell: secundari (vora) o primari (color d'accent, com .ws-btn.primari).
@@ -53,6 +57,16 @@ style.textContent = '#docsPanel[hidden]{display:none}#docsPanel{flex:0 0 460px;w
   '#docsWindow,#docsClose{display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;font-size:0;transition:background-color .15s,color .15s}' +
   '#docsWindow::before{' + glyph(ICON.window) + '}#docsClose::before{' + glyph(ICON.close, 18) + '}#docsClose{margin-left:auto}' +
   '#docsBody{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px 20px}' +
+  // Selector de temes: un desplegable sota la capçalera amb una mostra de cada tema.
+  '#docsPanel{position:relative}' +
+  '#docsThemes{position:absolute;z-index:5;top:48px;right:8px;width:min(340px,calc(100% - 16px));max-height:min(70vh,560px);display:flex;flex-direction:column;box-sizing:border-box;border:1px solid var(--line-hi);border-radius:10px;background:var(--panel);box-shadow:0 12px 32px -10px rgba(0,0,0,.45);overflow:hidden}#docsThemes[hidden]{display:none}' +
+  '#docsThemes h3{margin:0;padding:10px 12px 6px;font-size:var(--t2);font-weight:600;color:var(--muted)}#docsThemes .themes-list{flex:1;overflow:auto;padding:0 6px 6px}' +
+  '#docsThemes .theme-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:2px 6px 2px 0;border-radius:8px}#docsThemes .theme-row[aria-current="true"]{background:var(--accent-soft-hi)}' +
+  '#docsThemes .theme-pick{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;grid-column:1/3;min-width:0;padding:4px 6px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer;font:inherit;font-size:var(--t2);text-align:left}#docsThemes .theme-pick small{display:block;color:var(--muted);font-size:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+  '#docsThemes .theme-swatch{display:grid;grid-template-columns:repeat(4,10px);grid-template-rows:14px 7px;width:40px;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}#docsThemes .theme-swatch i:first-child{grid-column:1/-1}' +
+  '#docsThemes .theme-del{width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;font-size:0}#docsThemes .theme-del::before{' + glyph(ICON.close, 14) + '}' +
+  '#docsThemes footer{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}#docsThemes footer button{' + BTN + ';height:28px;padding:0 9px}#docsThemes footer .theme-import::before{' + glyph(ICON.upload, 14) + '}#docsThemes footer .theme-thmx::before{' + glyph(ICON.download, 14) + '}' +
+  '@media(hover:hover){#docsThemes .theme-row:hover{background:var(--hover-alt)}#docsThemes .theme-del:hover{background:var(--hover);color:var(--ink)}#docsThemes footer button:hover{background:var(--surface-hi)}}' +
   '@media(hover:hover){#docsList:hover{border-color:var(--line-hi);background:var(--hover)}#docsDownload:hover{background:var(--surface-hi)}#docsWindow:hover,#docsClose:hover{background:var(--hover-alt);color:var(--ink)}}' +
   // Editor de text (doc-view.js): la barra d'eines queda a dalt en fer scroll,
   // en grups d'icones separats per una línia, i l'estil en desplegables compactes.
@@ -134,19 +148,22 @@ style.textContent = '#docsPanel[hidden]{display:none}#docsPanel{flex:0 0 460px;w
   '#docsBody .deck-slides{counter-reset:slide}' +
   '#docsBody .deck-slide{position:relative;margin:0 0 16px;padding-left:24px;container-type:inline-size;cursor:pointer;counter-increment:slide}' +
   '#docsBody .deck-slide::before{content:counter(slide);position:absolute;left:0;top:1px;width:16px;text-align:right;font-size:var(--t1);font-weight:600;font-variant-numeric:tabular-nums;color:var(--faint)}' +
-  '#docsBody .slide{aspect-ratio:16/9;box-sizing:border-box;overflow:hidden;padding:6cqw 7cqw;border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 1px 3px rgba(0,0,0,.14),0 10px 24px -12px rgba(0,0,0,.4);background:#fff;color:var(--deck-text,#222);font:3cqw/1.35 var(--deck-body-font,Calibri),system-ui,sans-serif;transition:box-shadow .15s}' +
+  '#docsBody .slide{position:relative;aspect-ratio:16/9;box-sizing:border-box;overflow:hidden;padding:6cqw 7cqw;border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 1px 3px rgba(0,0,0,.14),0 10px 24px -12px rgba(0,0,0,.4);background:#fff;color:var(--deck-text,#222);font:3cqw/1.35 var(--deck-body-font,Calibri),system-ui,sans-serif;transition:box-shadow .15s}' +
   '@media(hover:hover){#docsBody .deck-slide:hover .slide{box-shadow:0 0 0 2px var(--accent),0 1px 3px rgba(0,0,0,.14),0 10px 24px -12px rgba(0,0,0,.4)}#docsBody .deck-slide:hover::before{color:var(--ink)}}' +
   '#docsBody .slide h2{margin:0 0 3cqw;color:var(--deck-dark,#1F2A44);font-family:var(--deck-heading-font,Calibri),system-ui,sans-serif;font-size:5.5cqw;line-height:1.15}#docsBody .slide h2::after{content:"";display:block;width:6cqw;height:.4cqw;margin-top:1.2cqw;background:var(--deck-rule,transparent)}#docsBody .slide h3{margin:0 0 1cqw;font-size:3.4cqw;color:var(--deck-primary,#1F4E79)}' +
-  '#docsBody .slide p,#docsBody .slide ul{margin:0 0 1.5cqw}#docsBody .slide ul{padding-left:1.2em}#docsBody .slide-cols{display:flex;gap:5cqw}#docsBody .slide-cols>div{flex:1;min-width:0}#docsBody .slide img{max-width:100%;max-height:30cqw}' +
+  '#docsBody .slide p,#docsBody .slide ul{margin:0 0 1.5cqw}#docsBody .slide ul{padding-left:1.2em}#docsBody .slide-cols{display:flex;gap:5cqw}#docsBody .slide-cols>div{flex:1;min-width:0}#docsBody .slide-image .slide-cols>div{flex:42}#docsBody .slide-image .slide-cols>div:first-child{flex:58}#docsBody .slide img{max-width:100%;max-height:30cqw}' +
   '#docsBody .slide-title,#docsBody .slide-closing,#docsBody .slide-section{display:flex;flex-direction:column;justify-content:center;background:var(--deck-dark,#1F2A44);color:var(--deck-sub,#EAF1F8)}#docsBody .slide-section{background:var(--deck-dark,#1F2A44)}' +
   '#docsBody .slide-title h2,#docsBody .slide-closing h2,#docsBody .slide-section h2{border:0;color:#fff;font-size:7cqw}' +
   '#docsBody .slide-number{font-size:14cqw;font-weight:700;color:var(--deck-accent,#2E86AB);font-family:var(--deck-heading-font,Calibri),system-ui,sans-serif;line-height:1.1}#docsBody .slide-chart{color:var(--deck-muted,#6B7280);font-style:italic}' +
+  // Les caixes que la persona ha mogut o redimensionat (deck-view.js), les taules i el formulari d'imatge.
+  // La nansa de redimensionar és ::before: el ::after del títol és el filet del tema.
+  '#docsBody .slide [data-box]{position:relative}#docsBody .slide .slide-box{position:absolute;margin:0;box-sizing:border-box;overflow:hidden}#docsBody .slide .slide-box img{width:100%;height:100%;max-height:none;object-fit:contain}#docsBody .slide .slide-pic img{display:block;margin:0 auto}#docsBody .slide table{border-collapse:collapse;font-size:2.2cqw}#docsBody .slide th{background:var(--deck-primary,#1F4E79);color:#fff;text-align:left}#docsBody .slide th,#docsBody .slide td{padding:.5cqw 1cqw;border-bottom:1px solid #D0D0D0}#docsBody .slide .slide-moving{outline:1px solid var(--accent);opacity:.85;z-index:1}@media(hover:hover){#docsBody .deck-slide:hover .slide [data-box]:hover{outline:1px dashed var(--accent);outline-offset:2px}#docsBody .deck-slide:hover .slide [data-box]:hover::before{content:"";position:absolute;right:-5px;bottom:-5px;width:7px;height:7px;border:1px solid var(--accent);background:#fff;pointer-events:none}}#docsBody .deck-slide:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}#docsBody .deck-image-field{display:flex;gap:6px}#docsBody .deck-image-field input{flex:1}#docsBody .deck-image-field button{flex:none}' +
   '#docsBody .deck-form{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line-hi);border-radius:10px;background:var(--surface);cursor:auto}#docsBody .deck-form h3{margin:0;font-size:var(--t1);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}' +
   '#docsBody .deck-form label{display:flex;flex-direction:column;gap:4px;font-size:var(--t2);font-weight:500;color:var(--muted)}#docsBody .deck-form input,#docsBody .deck-form select,#docsBody .deck-form textarea{box-sizing:border-box;width:100%;padding:7px 9px;border:1px solid var(--line-hi);border-radius:6px;background:var(--bg);color:var(--ink);font:var(--t2)/1.5 system-ui,sans-serif}' +
   '#docsBody .deck-form-buttons,#docsBody .deck-add{display:flex;gap:6px;flex-wrap:wrap}#docsBody .deck-empty{margin:0 0 16px;padding:28px 18px;border:1px dashed var(--line-hi);border-radius:10px;color:var(--muted);text-align:center}' +
   '#docsBody .deck-form button,#docsBody .deck-add button,#docsBody .deck-add select{' + BTN + '}' +
   '#docsBody .deck-form-buttons button:first-child,#docsBody .deck-add button{' + PRIMARY + '}#docsBody .deck-form-buttons button:last-child{margin-left:auto;color:var(--red)}' +
-  '#docsBody .deck-add{align-items:center;justify-content:center;margin-left:24px;padding:12px;border:1px dashed var(--line-hi);border-radius:10px}#docsBody .deck-add button::before{' + glyph(ICON.plus, 14) + '}' +
+  '#docsBody .deck-add{align-items:center;justify-content:center;margin-left:24px;padding:12px;border:1px dashed var(--line-hi);border-radius:10px}#docsBody .deck-add button::before{' + glyph(ICON.plus, 14) + '}#docsBody .deck-add .deck-add-image{' + BTN + '}#docsBody .deck-add .deck-add-image::before{' + glyph(ICON.image, 14) + '}' +
   // Fulls de càlcul (sheet-view.js): les files fan 24px, com ROW_H.
   '#docsBody .sheet-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;border-bottom:1px solid var(--line)}' +
   '#docsBody .sheet-tabs button{display:inline-flex;align-items:center;gap:5px;margin-bottom:-1px;padding:7px 12px;border:0;border-bottom:2px solid transparent;border-radius:6px 6px 0 0;background:transparent;color:var(--muted);cursor:pointer;font-weight:500;font-size:var(--t2);line-height:1.2;font-family:inherit;transition:background-color .15s,color .15s}' +
@@ -197,32 +214,202 @@ $('docsAIBtn').onclick = () => {
   if (on) mountAI()?.focus();
   else { $('docsAI').hidden = true; $('docsAIBtn').setAttribute('aria-pressed', 'false'); }
 };
-$('docsTheme').onchange = e => {
-  store.set(themeKey(), e.target.value === themes.def ? '' : e.target.value);
-  if (state.id) open(state.id, state.scope);
-};
 // L'exportació vol la clau, que un enllaç no porta: es baixa amb G().api.
 // attach.js ho fa amb els enllaços del xat, però no és a la finestra pròpia.
-$('docsDownload').onclick = async e => {
+$('docsDownload').onclick = e => {
   e.preventDefault();
   const href = $('docsDownload').href;
+  return save(href, new URL(href, location.href).searchParams.get('name'));
+};
+async function save(href, name) {
   try {
     const r = await G().api(href);
     if (!r.ok) throw new Error((await r.text()) || ('HTTP ' + r.status));
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement('a');
     a.href = url;
-    a.download = new URL(href, location.href).searchParams.get('name');
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch (err) {
     G().sys(String(err.message || err));
   }
-};
+}
 // Una finestra pròpia per al document (/app/doc/{id}), i el panell es tanca.
 // A l'escriptori la crea el procés principal, una per document; al
 // navegador, el nom de la finestra fa el mateix.
 const withScope = (url, scope) => (scope ? url + (url.includes('?') ? '&' : '?') + 'scope=' + scope : url);
+
+// ---- Temes: els de sèrie, les marques i els importats d'Office ----
+// El tema es desa al document (PUT /api/docs/{id}/theme) i en surt la
+// pàgina, les diapositives i l'exportació. Un .thmx, .dotx, .potx… s'importa
+// com a tema per a tots els documents; d'un Word o un PowerPoint també se'n
+// fa servir la plantilla en exportar.
+const themes = { items: [], default: '' };
+
+function closeThemes() {
+  $('docsThemes').hidden = true;
+  $('docsTheme').setAttribute('aria-expanded', 'false');
+}
+
+// themeChanged pinta el tema nou sense tornar a obrir el document.
+async function themeChanged(name) {
+  state.theme = name;
+  if (!$('docsThemes').hidden) renderThemes();
+  themeButton();
+  if (state.kind === 'sheet') return;
+  try {
+    await paint($('docsBody'), state.scope, name);
+  } catch (err) {
+    G().sys(String(err.message || err));
+  }
+}
+
+async function loadThemes(signal) {
+  const r = await G().api('/api/doc-themes?lang=' + idioma(), { signal });
+  if (!r.ok) throw new Error(await r.text());
+  Object.assign(themes, await r.json());
+}
+
+async function chooseTheme(name) {
+  const r = await G().api(withScope('/api/docs/' + encodeURIComponent(state.id) + '/theme', state.scope), {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: name }),
+  });
+  if (!r.ok) { G().sys((await r.json().catch(() => ({}))).error || r.statusText); return; }
+  await themeChanged((await r.json()).theme || '');
+}
+
+function swatch(c) {
+  const el = document.createElement('span');
+  el.className = 'theme-swatch';
+  el.setAttribute('aria-hidden', 'true');
+  for (const k of ['primary', 'dark', 'accent', 'accent2', 'light']) {
+    const i = document.createElement('i');
+    i.style.background = c[k];
+    el.append(i);
+  }
+  return el;
+}
+
+// El tema que es veu: el del document, o el per defecte si no en té (o si l'han esborrat).
+const shownTheme = () => (themes.items.some(t => t.name === state.theme) ? state.theme : themes.default);
+
+// themeButton posa al botó de la capçalera el nom i la mostra del tema que es veu.
+function themeButton() {
+  const b = $('docsTheme'), cur = themes.items.find(t => t.name === shownTheme());
+  b.textContent = cur ? cur.label : tx('Tema', 'Theme');
+  b.title = tx('Tema del document: es veu aquí i a Word o PowerPoint', 'Document theme: as seen here and in Word or PowerPoint');
+  if (cur?.colors) { b.style.setProperty('--ds-sw1', cur.colors.primary); b.style.setProperty('--ds-sw2', cur.colors.accent2); }
+}
+
+function themeRow(t) {
+  const current = shownTheme() === t.name;
+  const row = document.createElement('div');
+  row.className = 'theme-row';
+  row.setAttribute('aria-current', String(current));
+  const pick = document.createElement('button');
+  pick.type = 'button';
+  pick.className = 'theme-pick';
+  const text = document.createElement('span');
+  const name = document.createElement('span');
+  name.textContent = t.label + (t.default ? ' · ' + tx('per defecte', 'default') : '');
+  const meta = document.createElement('small');
+  const fonts = t.heading_font === t.body_font ? t.heading_font : t.heading_font + ' / ' + t.body_font;
+  const tpl = { docx: tx('plantilla de Word', 'Word template'), pptx: tx('plantilla de PowerPoint', 'PowerPoint template') }[t.template];
+  meta.textContent = [fonts, t.source === 'brand' ? tx('marca', 'brand') : t.source === 'office' ? 'Office' : '', tpl].filter(Boolean).join(' · ');
+  text.append(name, meta);
+  pick.append(swatch(t.colors), text);
+  pick.onclick = () => chooseTheme(t.default && !state.theme ? '' : t.name);
+  row.append(pick);
+  if (t.source === 'office') {
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'theme-del';
+    del.textContent = del.title = tx('Esborra el tema importat', 'Remove the imported theme');
+    del.onclick = async () => {
+      if (!confirm(tx('Esborrar el tema «' + t.label + '»? Els documents que el fan servir tornaran al per defecte.', 'Remove the theme “' + t.label + '”? Documents using it go back to the default.'))) return;
+      const r = await G().api('/api/doc-themes/' + encodeURIComponent(t.name), { method: 'DELETE' });
+      if (!r.ok) { G().sys((await r.json().catch(() => ({}))).error || r.statusText); return; }
+      await loadThemes();
+      if (state.theme === t.name) await themeChanged('');
+      renderThemes();
+    };
+    row.append(del);
+  }
+  return row;
+}
+
+function renderThemes() {
+  const box = $('docsThemes');
+  const groups = [
+    ['builtin', tx('Temes', 'Themes')],
+    ['brand', tx('Marques', 'Brands')],
+    ['office', tx("Importats d'Office", 'Imported from Office')],
+  ];
+  const kids = [];
+  for (const [src, title] of groups) {
+    const items = themes.items.filter(t => t.source === src);
+    if (!items.length) continue;
+    const h = document.createElement('h3');
+    h.textContent = title;
+    kids.push(h, ...items.map(themeRow));
+  }
+  const list = document.createElement('div');
+  list.className = 'themes-list';
+  list.append(...kids);
+  const foot = document.createElement('footer');
+  const imp = document.createElement('button');
+  imp.type = 'button';
+  imp.className = 'theme-import';
+  imp.textContent = tx("Importa d'Office…", 'Import from Office…');
+  imp.title = tx('Un tema (.thmx) o una plantilla de Word, PowerPoint o Excel', 'A theme (.thmx) or a Word, PowerPoint or Excel template');
+  imp.onclick = () => $('docsThemeFile').click();
+  const thmx = document.createElement('button');
+  thmx.type = 'button';
+  thmx.className = 'theme-thmx';
+  thmx.textContent = tx('Baixa per a Office', 'Download for Office');
+  thmx.title = tx("El tema d'aquest document com a .thmx, per a Word, PowerPoint i Excel", "This document's theme as a .thmx, for Word, PowerPoint and Excel");
+  thmx.onclick = () => {
+    const cur = themes.items.find(t => t.name === shownTheme());
+    save('/api/doc-themes/' + encodeURIComponent(shownTheme()) + '/thmx?lang=' + idioma(), (cur?.label || 'Gregal') + '.thmx');
+  };
+  foot.append(imp, thmx);
+  box.replaceChildren(list, foot);
+  box.setAttribute('aria-label', tx('Tema del document', 'Document theme'));
+}
+
+$('docsTheme').onclick = async () => {
+  if (!$('docsThemes').hidden) { closeThemes(); return; }
+  try {
+    await loadThemes();
+  } catch (err) {
+    G().sys(String(err.message || err));
+    return;
+  }
+  renderThemes();
+  const b = $('docsTheme').getBoundingClientRect?.(), p = pane.getBoundingClientRect?.();
+  if (b && p && b.width) Object.assign($('docsThemes').style, { top: Math.round(b.bottom - p.top + 6) + 'px', right: Math.max(8, Math.round(p.right - b.right)) + 'px' });
+  $('docsThemes').hidden = false;
+  $('docsTheme').setAttribute('aria-expanded', 'true');
+  $('docsThemes').querySelector('[aria-current="true"] .theme-pick, .theme-pick')?.focus();
+};
+$('docsThemes').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeThemes(); $('docsTheme').focus(); }
+});
+document.addEventListener('pointerdown', e => {
+  if (!$('docsThemes').hidden && !$('docsThemes').contains(e.target) && e.target !== $('docsTheme')) closeThemes();
+});
+$('docsThemeFile').onchange = async e => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const r = await G().api('/api/doc-themes?lang=' + idioma() + '&filename=' + encodeURIComponent(file.name), { method: 'POST', body: file });
+  const body = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) { G().sys(body.error || r.statusText); return; }
+  await loadThemes();
+  await chooseTheme(body.name);
+  renderThemes();
+};
 
 $('docsWindow').onclick = () => {
   const s = window.gregalSession || 'default';
@@ -272,46 +459,6 @@ function blockEdits(id, scope, kind) {
   };
 }
 
-// Els temes de l'exportació (GET /api/docs/theme): el triat per a cada
-// document es desa al navegador i viatja a la descàrrega (&theme=). Un nom
-// desat que el servidor no coneix no compta.
-const themes = { list: [], def: '' };
-const themeKey = () => 'gregal_doc_theme:' + state.scope + ':' + state.id;
-function chosenTheme() {
-  const t = store.get(themeKey()) || '';
-  return themes.list.some(x => x.name === t) ? t : '';
-}
-const THEME_NAMES = { gregal: 'Gregal', default: ['Clàssic', 'Classic'], modern: 'Modern', nature: ['Natura', 'Nature'], elegant: 'Elegant', mono: 'Mono' };
-const themeLabel = n => { const l = THEME_NAMES[n]; return Array.isArray(l) ? tx(l[0], l[1]) : l || (n.charAt(0).toUpperCase() + n.slice(1)); };
-
-// theme llegeix el tema (el triat, o el de Gregal Docs) i el posa al cos:
-// la pàgina d'un document de text, els colors de les diapositives i el
-// selector de la capçalera. Torna el tema triat ('' = el per defecte).
-async function theme(body, scope, my, kind) {
-  const pick = chosenTheme();
-  const r = await G().api(withScope('/api/docs/theme' + (pick ? '?theme=' + encodeURIComponent(pick) : ''), scope), { signal: my.signal });
-  if (!r.ok) throw new Error(await r.text());
-  const t = await r.json();
-  if (Array.isArray(t.themes)) Object.assign(themes, { list: t.themes, def: t.default || '' });
-  if (kind === 'doc') for (const [k, v] of Object.entries(t.vars || {})) body.style.setProperty(k, v);
-  const cur = themes.list.find(x => x.name === t.name);
-  if (cur) {
-    const deck = { '--deck-dark': cur.dark, '--deck-primary': cur.primary, '--deck-accent': cur.accent, '--deck-accent2': cur.accent2, '--deck-light': cur.light,
-      '--deck-text': cur.text, '--deck-muted': cur.muted,
-      // Com a PowerPoint: un tema amb filets (rules) els posa sota els títols i fa servir accent2 als subtítols foscos.
-      '--deck-rule': cur.rules ? cur.accent2 : 'transparent', '--deck-sub': cur.rules ? cur.accent2 : cur.accent, '--deck-heading-font': '"' + cur.heading_font + '"', '--deck-body-font': '"' + cur.body_font + '"' };
-    for (const [k, v] of Object.entries(deck)) if (v && v !== '#') body.style.setProperty(k, v);
-    const sel = $('docsTheme');
-    sel.replaceChildren(...themes.list.map(x => new Option(themeLabel(x.name) + (x.name === themes.def ? ' · ' + tx('per defecte', 'default') : ''), x.name, false, x.name === t.name)));
-    sel.value = t.name;
-    sel.style.setProperty('--ds-sw1', cur.primary);
-    sel.style.setProperty('--ds-sw2', cur.accent2);
-  }
-  $('docsTheme').hidden = kind === 'sheet' || !themes.list.length;
-  $('docsTheme').title = tx('Tema del document: es veu aquí i a Word o PowerPoint', 'Document theme: as seen here and in Word or PowerPoint');
-  return pick;
-}
-
 // mountAI obre l'assistent (docs-ai.js) per al document obert, si
 // el mode studio hi és; no hi és als tests ni a l'app d'Android.
 function mountAI() {
@@ -345,11 +492,35 @@ const DOWNLOADS = {
 // page posa al cos la pàgina d'un document de text amb el tema de
 // l'exportació a Word, i a sobre el lloc de la barra d'eines, que queda
 // fix en desplaçar la pàgina. Torna l'element on es pinta el document.
-async function page(body, scope, my) {
-  await theme(body, scope, my, 'doc');
+async function page(body, scope, my, theme) {
+  await paint(body, scope, theme, my.signal);
   // L'editor (doc-view.js) hi posa la barra, fixa a dalt, i la pàgina .doc-editor.
   body.classList.toggle('doc-paper', true);
   return body;
+}
+
+// paint pinta el tema al cos: les propietats CSS de l'exportació a Word
+// (la pàgina d'un document de text) i els colors de les diapositives, del
+// tema theme ("" o un que ja no hi és = el per defecte).
+async function paint(body, scope, theme, signal) {
+  // Sense la llista de temes el document es veu igualment (sense el nom al botó).
+  const [r] = await Promise.all([
+    G().api(withScope('/api/docs/theme' + (theme ? '?name=' + encodeURIComponent(theme) : ''), scope), { signal }),
+    themes.items.length ? null : loadThemes(signal).catch(() => {}),
+  ]);
+  if (!r.ok) throw new Error(await r.text());
+  const t = await r.json();
+  for (const [k, v] of Object.entries(t.vars || {})) body.style.setProperty(k, v);
+  const cur = themes.items.find(x => x.name === (t.name || shownTheme()));
+  if (cur?.colors) {
+    const c = cur.colors;
+    const deck = { '--deck-dark': c.dark, '--deck-primary': c.primary, '--deck-accent': c.accent, '--deck-accent2': c.accent2, '--deck-light': c.light,
+      '--deck-text': c.text, '--deck-muted': c.muted,
+      // Com a PowerPoint: un tema amb filets (rules) els posa sota els títols i fa servir accent2 als subtítols foscos.
+      '--deck-rule': cur.rules ? c.accent2 : 'transparent', '--deck-sub': cur.rules ? c.accent2 : c.accent, '--deck-heading-font': '"' + cur.heading_font + '"', '--deck-body-font': '"' + cur.body_font + '"' };
+    for (const [k, v] of Object.entries(deck)) if (v && v !== '#') body.style.setProperty(k, v);
+  }
+  themeButton();
 }
 
 // write: el document és nou i s'obre amb el cursor al primer bloc.
@@ -364,12 +535,22 @@ async function follow(id, scope, my, write, ask) {
   $('docsKind').className = 'docs-kind-' + kind;
   const [format, label] = DOWNLOADS[doc.kind] || DOWNLOADS.doc;
   const view = { deck: window.gregalDeckView, sheet: window.gregalSheetView }[doc.kind] || window.gregalDocView;
+  // Només un nom de la llista: el que no s'hi troba no era un tema.
+  const before = 'gregal_doc_theme:' + scope + ':' + id, old = store.get(before);
+  if (old && !themes.items.length) await loadThemes(my.signal).catch(() => {});
+  if (old && themes.items.length) {
+    store.set(before, '');
+    if (!doc.theme && kind !== 'sheet' && themes.items.some(t => t.name === old)) {
+      const t = await G().api(at('/theme'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: old }), signal: my.signal });
+      if (t.ok) doc.theme = (await t.json()).theme || '';
+    }
+  }
+  state.theme = doc.theme || '';
+  $('docsTheme').hidden = kind === 'sheet';
   let box = $('docsBody');
-  let pick = '';
-  if (view === window.gregalDocView) { box = await page(box, scope, my); pick = chosenTheme(); }
-  else if (kind === 'deck') pick = await theme(box, scope, my, 'deck');
-  else $('docsTheme').hidden = true;
-  $('docsDownload').href = at('/export?format=' + format + '&name=' + encodeURIComponent(doc.title + '.' + format) + (pick ? '&theme=' + encodeURIComponent(pick) : ''));
+  if (view === window.gregalDocView) box = await page(box, scope, my, state.theme);
+  else if (kind === 'deck') await paint(box, scope, state.theme, my.signal);
+  $('docsDownload').href = at('/export?format=' + format + '&name=' + encodeURIComponent(doc.title + '.' + format));
   $('docsDownload').textContent = label();
   if (studio && (aiWanted() || ask)) mountAI();
   if (ask) state.ai?.send(ask);
@@ -386,7 +567,9 @@ async function follow(id, scope, my, write, ask) {
     while ((at = buf.indexOf('\n\n')) >= 0) {
       const f = parseFrame(buf.slice(0, at));
       buf = buf.slice(at + 2);
-      if (f?.name === 'block') v.apply(f.data);
+      // Un canvi de tema (de la persona en una altra finestra o de l'agent) no és de cap bloc.
+      if (f?.name === 'block' && f.data?.op === 'theme') themeChanged(f.data.theme || '');
+      else if (f?.name === 'block') v.apply(f.data);
     }
   }
 }
@@ -397,6 +580,7 @@ function show(home) {
   // Sense docs-ai.js (els tests, una pàgina que no el carrega) no hi ha assistent.
   if (!window.gregalDocAI) $('docsAIBtn').hidden = true;
   $('docsAI').hidden = true;
+  closeThemes();
   pane.classList.toggle('ds-at-home', home);
   $('docsBody').classList.toggle('doc-paper', false);
   $('workbench').append(pane);
@@ -423,6 +607,7 @@ function open(id, scope = '', write = false, opts = {}) {
   $('docsDownload').textContent = '';
   // Tots dos es veuen només amb la icona: el títol en diu el nom.
   $('docsWindow').textContent = $('docsWindow').title = tx('Obre en una finestra', 'Open in a window');
+  themeButton();
   $('docsClose').setAttribute('aria-label', $('docsClose').title = tx('Tanca el document', 'Close the document'));
   list();
   // Si el stream es talla (xarxa, o el servidor l'ha tancat perquè anàvem

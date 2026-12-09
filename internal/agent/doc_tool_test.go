@@ -310,3 +310,31 @@ func TestDocToolFaUnFullDeCalcul(t *testing.T) {
 		t.Fatal("markdown a un full de càlcul")
 	}
 }
+
+// L'agent llista els temes, en tria un en crear i el canvia després.
+func TestDocToolTemes(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	dir := t.TempDir()
+	out, err := docExec(dir, "s1", `{"action":"themes"}`)
+	if err != nil || !strings.Contains(out, "- ocean — Ocean · Calibri/Calibri") || !strings.Contains(out, "(default)") {
+		t.Fatalf("%s %v", out, err)
+	}
+	out, err = docExec(dir, "s1", `{"action":"create","title":"Informe","md":"# A","theme":"academic"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Fields(out)[2]
+	s, _ := gdocs.Open(dir)
+	if d, _ := s.Get(id); d.Theme != "academic" {
+		t.Fatalf("tema en crear: %q", d.Theme)
+	}
+	if out, err = docExec(dir, "s1", `{"action":"theme","id":"`+id+`","theme":"tech"}`); err != nil || !strings.HasPrefix(out, "Document "+id+" ") {
+		t.Fatalf("%s %v", out, err)
+	}
+	if d, _ := s.Get(id); d.Theme != "tech" {
+		t.Fatalf("tema canviat: %q", d.Theme)
+	}
+	if _, err := docExec(dir, "s1", `{"action":"create","title":"X","theme":"inventat"}`); err == nil {
+		t.Fatal("un tema que no hi és")
+	}
+}

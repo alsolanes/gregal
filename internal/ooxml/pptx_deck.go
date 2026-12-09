@@ -3,6 +3,8 @@ package ooxml
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -33,6 +35,56 @@ type SlideSpec struct {
 	Table      FlexTable  `json:"table,omitempty"`
 	Chart      *ChartSpec `json:"chart,omitempty"`
 	Notes      string     `json:"notes,omitempty"`
+	// Boxes són les posicions manuals dels elements (moguts o
+	// redimensionats a l'editor), per rol: SlideBoxRoles. Un element sense
+	// caixa va on el posa el layout.
+	Boxes map[string]SlideBox `json:"boxes,omitempty"`
+}
+
+// SlideBox és la posició i la mida d'un element d'una diapositiva en
+// fraccions de la diapositiva (0–1, des de dalt a l'esquerra): la mateixa
+// caixa a la vista web i al pptx, sigui quina sigui la mida de la diapositiva.
+type SlideBox struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+// SlideBoxRoles són els elements d'una diapositiva que es poden col·locar:
+// el títol, el subtítol (portada, secció, tancament), el text (body i
+// bullets), les columnes (amb el seu títol), la xifra i el seu peu, la
+// imatge i el gràfic o la taula (visual).
+var SlideBoxRoles = []string{"title", "subtitle", "body", "left", "right", "number", "caption", "image", "visual"}
+
+// CheckBoxes diu si les caixes manuals d'una diapositiva són vàlides: rols
+// coneguts i rectangles dins de la diapositiva amb una mida mínima.
+func CheckBoxes(boxes map[string]SlideBox) error {
+	keys := make([]string, 0, len(boxes))
+	for k := range boxes {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		b := boxes[k]
+		known := false
+		for _, r := range SlideBoxRoles {
+			known = known || r == k
+		}
+		if !known {
+			return fmt.Errorf("slide box %q: use %s", k, strings.Join(SlideBoxRoles, ", "))
+		}
+		const eps = 1e-6
+		for _, v := range []float64{b.X, b.Y, b.W, b.H} {
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return fmt.Errorf("slide box %q: not a number", k)
+			}
+		}
+		if b.W < 0.01 || b.H < 0.01 || b.X < -eps || b.Y < -eps || b.X+b.W > 1+eps || b.Y+b.H > 1+eps {
+			return fmt.Errorf("slide box %q: x, y, w, h are fractions of the slide (0–1), w and h at least 0.01, and the box inside the slide", k)
+		}
+	}
+	return nil
 }
 
 // ChartSpec és un gràfic natiu (editable a PowerPoint).
@@ -166,21 +218,34 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 		}
 		phs[key] = append(phs[key], ph)
 	}
-	setPh := func(ph PhInfo, md string, o TextOpts) error {
+	setPh := func(ph PhInfo, md string, o TextOpts) (*Node, error) {
 		sp, err := p.PlaceholderShape(slide, ph)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		SetText(sp, md, o)
-		return nil
+		return sp, nil
+	}
+	// Les caixes que la persona ha mogut a l'editor: el text es col·loca
+	// on diu el layout i després es mou (placed); una imatge, un gràfic o
+	// una taula es fan directament a la seva caixa.
+	manual := p.manualBoxes(s)
+	placed := map[string]*Node{}
+	at := func(role string, b Box) Box {
+		if m, ok := manual[role]; ok {
+			return m
+		}
+		return b
 	}
 	if s.Title != "" {
 		if t := phs["title"]; len(t) > 0 {
-			if err := setPh(t[0], s.Title, TextOpts{NoBullet: true}); err != nil {
+			sp, err := setPh(t[0], s.Title, TextOpts{NoBullet: true})
+			if err != nil {
 				return nil, err
 			}
-		} else if kind != "blank" {
-			p.AddTextBox(slide, Box{mX, titleY, contW, titleH}, s.Title, TextOpts{Size: 3200, Bold: true, Color: p.Theme.Dark})
+			placed["title"] = sp
+		} else if _, moved := manual["title"]; kind != "blank" || moved {
+			placed["title"], _ = p.AddTextBox(slide, Box{mX, titleY, contW, titleH}, s.Title, TextOpts{Size: 3200, Bold: true, Color: p.Theme.Dark})
 		}
 	}
 	bodies := phs["body"]
@@ -195,23 +260,23 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 		sub := firstNonEmpty(s.Subtitle, s.bodyMD())
 		if sub != "" {
 			if len(bodies) > 0 {
-				setPh(bodies[0], sub, TextOpts{NoBullet: true})
+				placed["subtitle"], _ = setPh(bodies[0], sub, TextOpts{NoBullet: true})
 			} else {
-				p.AddTextBox(slide, Box{mX, SlideH / 2, contW, 1000000}, sub, TextOpts{Size: 2000})
+				placed["subtitle"], _ = p.AddTextBox(slide, Box{mX, SlideH / 2, contW, 1000000}, sub, TextOpts{Size: 2000})
 			}
 		}
 	case "big_number":
 		cap := firstNonEmpty(s.Caption, s.Subtitle, s.bodyMD())
 		if len(bodies) >= 2 && l.Name == "Big Number" {
-			setPh(bodies[0], s.Number, TextOpts{NoBullet: true})
+			placed["number"], _ = setPh(bodies[0], s.Number, TextOpts{NoBullet: true})
 			if cap != "" {
-				setPh(bodies[1], cap, TextOpts{NoBullet: true})
+				placed["caption"], _ = setPh(bodies[1], cap, TextOpts{NoBullet: true})
 			}
 		} else {
 			// Plantilla sense layout de xifra: quadres de text propis.
-			p.AddTextBox(slide, Box{mX, 2000000, contW, 1900000}, s.Number, TextOpts{Size: 8800, Bold: true, Color: p.Theme.Accent, Align: "ctr"})
+			placed["number"], _ = p.AddTextBox(slide, Box{mX, 2000000, contW, 1900000}, s.Number, TextOpts{Size: 8800, Bold: true, Color: p.Theme.Accent, Align: "ctr"})
 			if cap != "" {
-				p.AddTextBox(slide, Box{mX + 914400, 4000000, contW - 1828800, 1200000}, cap, TextOpts{Size: 2000, Color: p.Theme.Muted, Align: "ctr"})
+				placed["caption"], _ = p.AddTextBox(slide, Box{mX + 914400, 4000000, contW - 1828800, 1200000}, cap, TextOpts{Size: 2000, Color: p.Theme.Muted, Align: "ctr"})
 			}
 		}
 	case "two_columns", "comparison":
@@ -223,13 +288,18 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 		} else if len(bodies) >= 2 {
 			lph, rph = []PhInfo{bodies[0]}, []PhInfo{bodies[1]}
 		}
-		fill := func(phl []PhInfo, head, md string, fallback Box) Box {
+		// fill posa una columna; una columna moguda a mà és una sola forma
+		// amb el seu títol a dins, perquè es mogui sencera.
+		fill := func(role string, phl []PhInfo, head, md string, fallback Box) Box {
+			if _, moved := manual[role]; moved && len(phl) == 2 {
+				phl = phl[1:]
+			}
 			if len(phl) == 2 {
 				if head != "" {
 					setPh(phl[0], head, TextOpts{NoBullet: true})
 				}
 				if md != "" {
-					setPh(phl[1], md, TextOpts{})
+					placed[role], _ = setPh(phl[1], md, TextOpts{})
 				}
 				return phl[1].Box
 			}
@@ -238,16 +308,16 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 			}
 			if len(phl) == 1 {
 				if md != "" {
-					setPh(phl[0], md, TextOpts{})
+					placed[role], _ = setPh(phl[0], md, TextOpts{})
 				}
 				return phl[0].Box
 			}
 			if md != "" {
-				p.AddTextBox(slide, fallback, md, TextOpts{Size: 1800})
+				placed[role], _ = p.AddTextBox(slide, fallback, md, TextOpts{Size: 1800})
 			}
 			return fallback
 		}
-		fill(lph, s.LeftTitle, left, Box{mX, bodyY, halfW, bodyH})
+		fill("left", lph, s.LeftTitle, left, Box{mX, bodyY, halfW, bodyH})
 		if visual && right == "" {
 			rb := Box{mX + halfW + gap, bodyY, halfW, bodyH}
 			if len(rph) > 0 && rph[len(rph)-1].Box.CX > 0 {
@@ -256,13 +326,13 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 			if s.RightTitle != "" && len(rph) == 2 {
 				setPh(rph[0], s.RightTitle, TextOpts{NoBullet: true})
 			}
-			if w, err := p.addVisual(slide, s, rb); err != nil {
+			if w, err := p.addVisual(slide, s, at(s.visualRole(), rb)); err != nil {
 				return nil, err
 			} else if w != "" {
 				warns = append(warns, w)
 			}
 		} else {
-			fill(rph, s.RightTitle, right, Box{mX + halfW + gap, bodyY, halfW, bodyH})
+			fill("right", rph, s.RightTitle, right, Box{mX + halfW + gap, bodyY, halfW, bodyH})
 		}
 	case "image":
 		var picBox, txtBox Box
@@ -277,21 +347,21 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 		if len(bodies) > 0 {
 			txtBox = bodies[0].Box
 			if md := s.bodyMD(); md != "" {
-				setPh(bodies[0], md, TextOpts{})
+				placed["body"], _ = setPh(bodies[0], md, TextOpts{})
 			}
 		} else if md := s.bodyMD(); md != "" {
 			txtBox = Box{picBox.X + picBox.CX + gap, bodyY, SlideW - mX - (picBox.X + picBox.CX + gap), bodyH}
-			p.AddTextBox(slide, txtBox, md, TextOpts{Size: 1800})
+			placed["body"], _ = p.AddTextBox(slide, txtBox, md, TextOpts{Size: 1800})
 		}
 		if s.Image != "" {
-			if err := p.AddPicture(slide, s.Image, picBox); err != nil {
+			if err := p.AddPicture(slide, s.Image, at("image", picBox)); err != nil {
 				warns = append(warns, "imatge: "+err.Error())
 			}
 		}
 		if s.Table != nil || s.Chart != nil {
 			s2 := s
 			s2.Image = ""
-			if w, err := p.addVisual(slide, s2, picBox); err == nil && w != "" {
+			if w, err := p.addVisual(slide, s2, at("visual", picBox)); err == nil && w != "" {
 				warns = append(warns, w)
 			}
 		}
@@ -303,11 +373,11 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 		}
 		if visual {
 			if md != "" {
-				p.AddTextBox(slide, Box{box.X, box.Y, box.CX, 700000}, md, TextOpts{Size: 1800})
+				placed["body"], _ = p.AddTextBox(slide, Box{box.X, box.Y, box.CX, 700000}, md, TextOpts{Size: 1800})
 				box.Y += 800000
 				box.CY -= 800000
 			}
-			w, err := p.addVisual(slide, s, box)
+			w, err := p.addVisual(slide, s, at(s.visualRole(), box))
 			if err != nil {
 				return nil, err
 			}
@@ -315,7 +385,7 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 				warns = append(warns, w)
 			}
 		} else if md != "" {
-			p.AddTextBox(slide, box, md, TextOpts{Size: 2000})
+			placed["body"], _ = p.AddTextBox(slide, box, md, TextOpts{Size: 2000})
 		}
 	default: // content
 		md := s.bodyMD()
@@ -327,11 +397,14 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 					sp, _ := p.PlaceholderShape(slide, bodies[0])
 					SetText(sp, md, TextOpts{})
 					setGeom(sp, Box{box.X, box.Y, box.CX, 900000})
+					placed["body"] = sp
+				} else if _, moved := manual["body"]; moved {
+					placed["body"], _ = p.AddTextBox(slide, Box{box.X, box.Y, box.CX, 900000}, md, TextOpts{Size: 2000})
 				}
 				box.Y += 1000000
 				box.CY -= 1000000
 			}
-			w, err := p.addVisual(slide, s, box)
+			w, err := p.addVisual(slide, s, at(s.visualRole(), box))
 			if err != nil {
 				return nil, err
 			}
@@ -340,10 +413,15 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 			}
 		} else if md != "" {
 			if len(bodies) > 0 {
-				setPh(bodies[0], md, TextOpts{})
+				placed["body"], _ = setPh(bodies[0], md, TextOpts{})
 			} else {
-				p.AddTextBox(slide, mainBox, md, TextOpts{Size: 2000})
+				placed["body"], _ = p.AddTextBox(slide, mainBox, md, TextOpts{Size: 2000})
 			}
+		}
+	}
+	for role, sp := range placed {
+		if b, ok := manual[role]; ok && sp != nil {
+			setGeom(sp, b)
 		}
 	}
 	if s.Notes != "" {
@@ -352,6 +430,42 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 		}
 	}
 	return warns, nil
+}
+
+// visualRole és el rol de la caixa del visual d'una diapositiva: una imatge
+// sola és «image»; un gràfic o una taula, «visual».
+func (s SlideSpec) visualRole() string {
+	if s.Table == nil && s.Chart == nil && s.Image != "" {
+		return "image"
+	}
+	return "visual"
+}
+
+// slideSize és la mida de les diapositives de la presentació, en EMU.
+func (p *Pptx) slideSize() (int, int) {
+	cx, cy := SlideW, SlideH
+	if sz := p.Pres.Child("p:sldSz"); sz != nil {
+		if v, err := strconv.Atoi(sz.Get("cx")); err == nil && v > 0 {
+			cx = v
+		}
+		if v, err := strconv.Atoi(sz.Get("cy")); err == nil && v > 0 {
+			cy = v
+		}
+	}
+	return cx, cy
+}
+
+// manualBoxes passa les caixes manuals d'una diapositiva (fraccions) a EMU.
+func (p *Pptx) manualBoxes(s SlideSpec) map[string]Box {
+	out := map[string]Box{}
+	if len(s.Boxes) == 0 {
+		return out
+	}
+	w, h := p.slideSize()
+	for k, b := range s.Boxes {
+		out[k] = Box{int(math.Round(b.X * float64(w))), int(math.Round(b.Y * float64(h))), int(math.Round(b.W * float64(w))), int(math.Round(b.H * float64(h)))}
+	}
+	return out
 }
 
 // setGeom fixa la posició/mida d'una forma (sobreescrivint l'herència).

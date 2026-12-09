@@ -1,6 +1,9 @@
 package ooxml
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,5 +101,100 @@ func TestTemplateDeckOps(t *testing.T) {
 	}
 	if out := os.Getenv("GREGAL_OOXML_OUT"); out != "" {
 		os.WriteFile(filepath.Join(out, "tpl.pptx"), data, 0o644)
+	}
+}
+
+// Les caixes manuals (fraccions de la diapositiva) van al pptx tal qual:
+// text, columnes, imatge i gràfic; el que no s'ha mogut es queda al layout.
+func TestBuildSlideManualBoxes(t *testing.T) {
+	dir := t.TempDir()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 40, 20))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "foto.png"), buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	frac := func(b Box) SlideBox {
+		return SlideBox{X: float64(b.X) / SlideW, Y: float64(b.Y) / SlideH, W: float64(b.CX) / SlideW, H: float64(b.CY) / SlideH}
+	}
+	title := Box{1000000, 500000, 6000000, 800000}
+	pic := Box{6000000, 2000000, 4000000, 4000000}
+	left := Box{600000, 3000000, 3000000, 2500000}
+	chart := Box{500000, 2500000, 5000000, 3000000}
+	spec := DeckSpec{Slides: []SlideSpec{
+		{Layout: "image", Title: "Foto", Body: "Peu", Image: "foto.png", Boxes: map[string]SlideBox{"title": frac(title), "image": frac(pic)}},
+		{Layout: "comparison", Title: "A o B", LeftTitle: "A", Left: "- u", RightTitle: "B", Right: "- dos", Boxes: map[string]SlideBox{"left": frac(left)}},
+		{Layout: "content", Title: "Xifres", Chart: &ChartSpec{Type: "bar", Categories: []string{"T1"}, Series: []ChartSeries{{Name: "V", Values: FlexNumbers{3}}}}, Boxes: map[string]SlideBox{"visual": frac(chart)}},
+		{Layout: "image", Title: "Foto", Body: "Peu", Image: "foto.png"},
+	}}
+	p := NewPptx(GetTheme(""), "Caixes")
+	p.BaseDir = dir
+	if warns, err := p.BuildSlides(spec); err != nil || len(warns) > 0 {
+		t.Fatal(err, warns)
+	}
+	find := func(slide int, ok func(ShapeInfo) bool) ShapeInfo {
+		for _, sh := range p.Shapes(p.SlideParts()[slide]) {
+			if ok(sh) {
+				return sh
+			}
+		}
+		t.Fatalf("diapositiva %d: forma no trobada", slide+1)
+		return ShapeInfo{}
+	}
+	text := func(s string) func(ShapeInfo) bool {
+		return func(sh ShapeInfo) bool { return sh.Kind == "text" && strings.Contains(sh.Text, s) }
+	}
+	kind := func(k string) func(ShapeInfo) bool { return func(sh ShapeInfo) bool { return sh.Kind == k } }
+	for _, c := range []struct {
+		name  string
+		slide int
+		ok    func(ShapeInfo) bool
+		want  Box
+	}{
+		{"títol", 0, text("Foto"), title},
+		// La imatge (2:1) s'encaixa centrada dins la seva caixa, com object-fit: contain.
+		{"imatge", 0, kind("picture"), Box{6000000, 3000000, 4000000, 2000000}},
+		// Una columna moguda va sencera, amb el seu títol.
+		{"columna", 1, func(sh ShapeInfo) bool { return text("u")(sh) && strings.Contains(sh.Text, "A") }, left},
+		{"gràfic", 2, kind("chart"), chart},
+	} {
+		if b := find(c.slide, c.ok).Box; !nearBox(b, c.want) {
+			t.Errorf("%s: %s, vol %s", c.name, b.In(), c.want.In())
+		}
+	}
+	// El text que no s'ha mogut és on el deixa la diapositiva sense caixes.
+	if a, b := find(0, text("Peu")).Box, find(3, text("Peu")).Box; a != b {
+		t.Errorf("el text sense caixa s'ha mogut: %s vs %s", a.In(), b.In())
+	}
+	data, err := p.Pkg.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pk, _ := OpenBytes(data)
+	if iss := Validate(pk); len(iss) > 0 {
+		t.Fatalf("problemes: %v", iss)
+	}
+}
+
+// nearBox diu si dues caixes són iguals llevat de l'arrodoniment de les fraccions.
+func nearBox(a, b Box) bool {
+	d := func(x, y int) bool { return x-y < 20 && y-x < 20 }
+	return d(a.X, b.X) && d(a.Y, b.Y) && d(a.CX, b.CX) && d(a.CY, b.CY)
+}
+
+func TestCheckBoxes(t *testing.T) {
+	if err := CheckBoxes(map[string]SlideBox{"title": {0.1, 0.1, 0.5, 0.2}, "image": {0, 0, 1, 1}}); err != nil {
+		t.Fatal(err)
+	}
+	for name, b := range map[string]map[string]SlideBox{
+		"rol":    {"logo": {0, 0, 0.5, 0.5}},
+		"fora":   {"title": {0.8, 0, 0.5, 0.2}},
+		"petita": {"body": {0.1, 0.1, 0, 0.2}},
+		"neg":    {"body": {-0.2, 0.1, 0.3, 0.2}},
+	} {
+		if CheckBoxes(b) == nil {
+			t.Errorf("%s: s'havia de refusar", name)
+		}
 	}
 }

@@ -31,18 +31,19 @@ func docToolSpec() llm.ToolSpec {
 		"A new text document (a report, a letter, notes, «a Word») is created here, not with office_create, and your reply gives the Word link create returns. " +
 		"After an edit, reuse that same /api/docs/<id>/export link or give none: never make up another address (no gregal:// or similar), the app cannot open it. " +
 		"Prefer it over office_create for a new presentation or a new spreadsheet too. Actions: " +
-		"create (title, kind doc, deck or sheet, optional md for a doc: split into blocks at headings and blank lines; a deck starts empty; a sheet starts with one empty sheet named sheet; returns the download link to give the person); list; " +
+		"create (title, kind doc, deck or sheet, optional theme, optional md for a doc: split into blocks at headings and blank lines; a deck starts empty; a sheet starts with one empty sheet named sheet; returns the download link to give the person); list; " +
 		"read (id, optional range like A1:D20 for a sheet; every block with its id and version, a sheet's cells with their input and computed value); insert (id, md or for a deck slide or for a sheet a new sheet name in sheet, after = block id, or omitted for the start); " +
-		"replace (id, block, md or slide); image (id, image = path of a PNG, JPEG or GIF file inside the project: copies it into the document and returns the images/<name> path to use as ![caption](images/<name>) in a block or as a slide's image); set_cells (id, block = the sheet, cells: {\"A1\": \"Sales\", \"B1\": \"1200\", \"B3\": \"=SUM(B1:B2)\"}, an empty value clears the cell); delete (id, block). A slide is {layout: title|section|content|two_columns|comparison|big_number|image|title_only|blank|closing, " +
-		"title, subtitle, bullets, body, left, right, left_title, right_title, number, caption, image, table, chart: {type, categories, series: [{name, values}]}, notes}. " +
+		"replace (id, block, md or slide); image (id, image = path of a PNG, JPEG or GIF file inside the project: copies it into the document and returns the images/<name> path to use as ![caption](images/<name>) in a block or as a slide's image); set_cells (id, block = the sheet, cells: {\"A1\": \"Sales\", \"B1\": \"1200\", \"B3\": \"=SUM(B1:B2)\"}, an empty value clears the cell); delete (id, block); themes (the themes a doc or deck can use: built-in ones, brands and themes imported from Office templates); theme (id, theme = a name from themes, or empty for the default: colours and fonts of the page and of the Word or PowerPoint export; an imported Word or PowerPoint template is also the base of the export). A slide is {layout: title|section|content|two_columns|comparison|big_number|image|title_only|blank|closing, " +
+		"title, subtitle, bullets, body, left, right, left_title, right_title, number, caption, image, table, chart: {type, categories, series: [{name, values}]}, notes, " +
+		"boxes: optional manual positions {title|subtitle|body|left|right|number|caption|image|visual: {x, y, w, h}} as fractions 0-1 of the slide, set when the person moves an element; keep them when you replace a slide unless asked to re-layout}. " +
 		"Edit one block or slide at a time instead of rewriting the document. " +
 		"Text blocks also take ++underline++, [text]{color=#rrggbb bg=#rrggbb font=\"Name\" size=N} (any of the keys, size in points) and a line {align=center} (left, center, right or justify) right after a paragraph or heading.",
 		Parameters: map[string]any{"type": "object", "properties": map[string]any{
-			"action": map[string]any{"type": "string", "enum": []string{"create", "list", "read", "insert", "replace", "image", "set_cells", "delete"}},
+			"action": map[string]any{"type": "string", "enum": []string{"create", "list", "read", "insert", "replace", "image", "set_cells", "delete", "themes", "theme"}},
 			"kind":   map[string]any{"type": "string", "enum": []string{gdocs.KindDoc, gdocs.KindDeck, gdocs.KindSheet}},
 			"slide":  map[string]any{"type": "object", "description": "One slide of a deck"},
 			"cells":  map[string]any{"type": "object", "description": "Cell name → input (a number, text or a formula starting with =)"},
-			"id":     str, "title": str, "md": str, "after": str, "block": str, "sheet": str, "range": str, "image": str,
+			"id":     str, "title": str, "md": str, "after": str, "block": str, "sheet": str, "range": str, "image": str, "theme": str,
 		}, "required": []string{"action"}}}
 }
 
@@ -58,9 +59,9 @@ func docExec(dir, session, argsJSON string) (string, error) {
 
 // docArgs són els arguments de l'eina doc.
 type docArgs struct {
-	Action, ID, Title, Kind, MD, After, Block, Sheet, Range, Image string
-	Slide                                                          *ooxml.SlideSpec
-	Cells                                                          map[string]string
+	Action, ID, Title, Kind, MD, After, Block, Sheet, Range, Image, Theme string
+	Slide                                                                 *ooxml.SlideSpec
+	Cells                                                                 map[string]string
 }
 
 // DocExecIn fa l'acció de doc sobre un magatzem ja obert (els vents hi
@@ -77,6 +78,15 @@ func DocExecIn(s *gdocs.Store, session, argsJSON string) (string, error) {
 		return docList(s)
 	case "image":
 		return docImage(s, a)
+	case "themes":
+		return docThemes(), nil
+	case "theme":
+		d, err := s.SetTheme(a.ID, a.Theme, gdocs.AuthorAgent)
+		if err != nil {
+			return "", err
+		}
+		marcaVist(s, session, d)
+		return fmt.Sprintf("Document %s now uses the theme %s.", d.ID, themeOr(d.Theme)), nil
 	}
 	d, err := docChange(s, session, a)
 	if err != nil {
@@ -86,8 +96,49 @@ func DocExecIn(s *gdocs.Store, session, argsJSON string) (string, error) {
 	return docRender(d, a.Range)
 }
 
+// docThemes és la llista de temes per a l'agent.
+func docThemes() string {
+	var b strings.Builder
+	def := gdocs.DefaultTheme()
+	b.WriteString("Themes (name — label · fonts):\n")
+	for _, t := range ooxml.AllThemes() {
+		fmt.Fprintf(&b, "- %s — %s · %s/%s", t.Name, ooxml.ThemeLabel(t, "en"), t.HeadingFont, t.BodyFont)
+		if t.Name == def {
+			b.WriteString(" (default)")
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func themeOr(t string) string {
+	if t == "" {
+		return "default (" + gdocs.DefaultTheme() + ")"
+	}
+	return t
+}
+
 // docCreate crea un document del tipus demanat i torna l'enllaç de baixada.
 func docCreate(s *gdocs.Store, session string, a docArgs) (string, error) {
+	if a.Theme != "" && !ooxml.HasTheme(a.Theme) {
+		return "", fmt.Errorf("there is no theme %q: see action themes", a.Theme)
+	}
+	out, err := docCreateKind(s, session, a)
+	if err != nil || a.Theme == "" {
+		return out, err
+	}
+	// L'id és la tercera paraula de «Created document <id> …».
+	if f := strings.Fields(out); len(f) > 2 {
+		d, err := s.SetTheme(f[2], a.Theme, gdocs.AuthorAgent)
+		if err != nil {
+			return "", err
+		}
+		marcaVist(s, session, d)
+	}
+	return out, nil
+}
+
+func docCreateKind(s *gdocs.Store, session string, a docArgs) (string, error) {
 	switch a.Kind {
 	case gdocs.KindDeck:
 		if strings.TrimSpace(a.MD) != "" {

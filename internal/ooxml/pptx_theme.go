@@ -34,7 +34,7 @@ const xmlHead = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n"
 
 // Geometria (EMU) compartida pels layouts.
 var (
-	mX     = 457200 * 1  // marge lateral 0,5"
+	mX     = 457200 * 1 // marge lateral 0,5"
 	contW  = SlideW - 2*mX
 	titleY = 380000
 	titleH = 1000000
@@ -47,15 +47,15 @@ var (
 func themeXML(t Theme, name string) string {
 	shade := func(hex string) string { return hex }
 	return xmlHead + `<a:theme xmlns:a="` + nsA + `" name="` + Esc(name) + `"><a:themeElements>` +
-		`<a:clrScheme name="Gregal ` + t.Name + `">` +
+		`<a:clrScheme name="Gregal ` + Esc(t.Name) + `">` +
 		`<a:dk1><a:srgbClr val="` + t.Text + `"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>` +
 		`<a:dk2><a:srgbClr val="` + t.Dark + `"/></a:dk2><a:lt2><a:srgbClr val="` + t.Light + `"/></a:lt2>` +
 		`<a:accent1><a:srgbClr val="` + t.Primary + `"/></a:accent1><a:accent2><a:srgbClr val="` + t.Accent + `"/></a:accent2>` +
 		`<a:accent3><a:srgbClr val="` + t.Accent2 + `"/></a:accent3><a:accent4><a:srgbClr val="` + t.Muted + `"/></a:accent4>` +
 		`<a:accent5><a:srgbClr val="` + shade(t.Dark) + `"/></a:accent5><a:accent6><a:srgbClr val="A5A5A5"/></a:accent6>` +
 		`<a:hlink><a:srgbClr val="` + t.Accent + `"/></a:hlink><a:folHlink><a:srgbClr val="` + t.Muted + `"/></a:folHlink></a:clrScheme>` +
-		`<a:fontScheme name="Gregal"><a:majorFont><a:latin typeface="` + t.HeadingFont + `"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>` +
-		`<a:minorFont><a:latin typeface="` + t.BodyFont + `"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>` +
+		`<a:fontScheme name="Gregal"><a:majorFont><a:latin typeface="` + Esc(t.HeadingFont) + `"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>` +
+		`<a:minorFont><a:latin typeface="` + Esc(t.BodyFont) + `"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>` +
 		`<a:fmtScheme name="Gregal"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>` +
 		`<a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>` +
 		`<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>` +

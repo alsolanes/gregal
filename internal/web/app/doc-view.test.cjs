@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const pm = require('./vendor/prosemirror.min.js');
-const { editor, commands, keys, style, align, current, image, imageName, toDoc, toMd } = require('./doc-view.js');
+const { editor, commands, keys, style, align, current, image, imageName, imageFiles, imageAlt, toDoc, toMd } = require('./doc-view.js');
 
 const DOC = {
   id: 'd1', version: 3,
@@ -354,4 +354,12 @@ test('the link, table and image questions are asked in the toolbar, since prompt
   bar.children[0].children[1].onkeydown({ key: 'Escape', preventDefault() {} });
   assert.equal(await third, null);
   assert.equal(bar.children.length, 0);
+});
+
+test('pasted or dropped files go in as images only if the export can place them, captioned by their name', () => {
+  const files = [{ name: 'pla.png', type: 'image/png' }, { name: 'notes.txt', type: 'text/plain' }, { name: 'foto.webp', type: 'image/webp' }, { name: 'gat.JPG', type: 'image/jpeg' }];
+  assert.deepEqual(imageFiles(files).map(f => f.name), ['pla.png', 'gat.JPG']);
+  assert.deepEqual(imageFiles(undefined), []);
+  assert.equal(imageAlt('Esquema final.png'), 'Esquema final');
+  assert.equal(imageAlt('image.png'), '', 'a pasted screenshot has no caption');
 });

@@ -20,6 +20,8 @@ class El {
   replaceChildren(...n) { this.children = n; }
   addEventListener(k, f) { if (k === 'click') this.onclick = f; }
   click() { return this.onclick?.({ target: this }); }
+  querySelector() { return null; }
+  contains() { return false; }
 }
 
 const els = new Map();
@@ -82,7 +84,8 @@ test('a wind document opens in the panel and every call carries scope=mine', asy
     assert.ok(urls.includes(want), want + ' in ' + urls.join(' '));
   }
   assert.match(urls.at(-1), /^\/api\/docs\/w1\/export\?format=docx&name=Carta\.docx&scope=mine$/);
-  for (const u of urls) assert.match(u, /[?&]scope=mine(&|$)/, u);
+  // La llista de temes és la mateixa per a tots els projectes: no porta scope.
+  for (const u of urls.filter(u => !u.startsWith('/api/doc-themes'))) assert.match(u, /[?&]scope=mine(&|$)/, u);
   assert.equal(win, '/app/doc/w1?session=default&lang=en&scope=mine', '«Open in a window» opens the personal document, in the app language');
   assert.equal(opened[0][1], 'gregal-doc-mine-w1', 'the personal document has its own window, apart from a project one with the same id');
 });
@@ -289,4 +292,45 @@ test('an attached Word file is a dark page in a dark theme too: its colours are 
   const rule = sel => (index.split(dark + sel + ' {')[1] || '').split('}')[0];
   assert.match(rule('.doc-text .gregal-docx-wrapper > section.gregal-docx'), /filter:invert\(\.9\) hue-rotate\(180deg\)/);
   assert.match(rule('.doc-text .gregal-docx-wrapper > section.gregal-docx :is(img,svg)'), /filter:invert\(1\) hue-rotate\(180deg\)/);
+});
+
+// El selector de temes: llista els temes, desa el triat al document i
+// torna a pintar la pàgina amb el tema nou; només els importats s'esborren.
+test('the theme picker saves the chosen theme and repaints the page with it', async () => {
+  await load;
+  const api = window.gregal.api;
+  const sent = [];
+  const colors = { primary: '#111111', dark: '#222222', accent: '#333333', accent2: '#444444', light: '#EEEEEE' };
+  window.gregal.api = async (url, opts = {}) => {
+    if (url.startsWith('/api/doc-themes')) {
+      return json({ default: 'default', items: [
+        { name: 'default', label: 'Corporate blue', source: 'builtin', heading_font: 'Calibri', body_font: 'Calibri', colors, default: true },
+        { name: 'office-informe', label: 'Informe', source: 'office', heading_font: 'Aptos', body_font: 'Aptos', colors, template: 'docx' },
+      ] });
+    }
+    if (opts.method === 'PUT' && url.includes('/theme')) {
+      sent.push([url, JSON.parse(opts.body)]);
+      return json({ id: 'w1', theme: 'office-informe' });
+    }
+    if (url.startsWith('/api/docs/theme?name=office-informe')) return json({ vars: { '--doc-h1-color': '#ABCDEF' } });
+    return api(url, opts);
+  };
+  try {
+    window.gregalDocs.open('w1', 'mine');
+    await settle();
+    const from = made.length;
+    await byId('docsTheme').onclick();
+    assert.equal(byId('docsThemes').hidden, false);
+    assert.equal(byId('docsTheme').attributes['aria-expanded'], 'true');
+    const picks = made.slice(from).filter(e => e.className === 'theme-pick');
+    assert.equal(picks.length, 2);
+    assert.equal(made.slice(from).filter(e => e.className === 'theme-del').length, 1, 'only the imported theme can be removed');
+    await picks[1].onclick();
+    await settle();
+    assert.deepEqual(sent, [['/api/docs/w1/theme?scope=mine', { theme: 'office-informe' }]]);
+    assert.equal(byId('docsBody').props['--doc-h1-color'], '#ABCDEF');
+  } finally {
+    window.gregal.api = api;
+    await byId('docsTheme').onclick();
+  }
 });
