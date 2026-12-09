@@ -889,6 +889,8 @@ type BrowserCfg struct {
 // El token s'escriu al config (0600) o s'hi posa ${GREGAL_TELEGRAM_TOKEN}.
 // allowed_users és la llista d'usuaris que poden fer servir el bot i aprovar
 // eines; allow_groups permet fer-lo servir en grups on el bot sigui present.
+// Amb la llista buida (i cap compte amb `telegram_id`) el bot no respon a
+// ningú: a qui li escriu li diu el seu id perquè el pugui afegir aquí.
 // GoogleCfg: el client OAuth (tipus «Web application») que qui instal·la
 // Gregal crea a Google Cloud. El secret pot ser ${VAR}: s'expandeix en fer-lo
 // servir, així Save no el congela. Scopes buit = els de google.DefaultScopes.
