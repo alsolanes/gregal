@@ -76,7 +76,7 @@ func workshopProviderResponse(w http.ResponseWriter, stream bool, content string
 
 func workshopLiveActivity(t *testing.T, handler http.Handler, sessionID string) *workshopActivity {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/api/sessions/live?session="+sessionID, nil)
+	req := reqLocal(http.MethodGet, "/api/sessions/live?session="+sessionID, nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -195,7 +195,7 @@ func TestWorkshopActivityTracksDelegatesThroughLiveSessionsHTTP(t *testing.T) {
 	handler := hub.Handler()
 	turnDone := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
-		req := httptest.NewRequest(http.MethodPost, "/api/agent", strings.NewReader(`{"task":"delegate twice and inspect the fixture"}`))
+		req := reqLocal(http.MethodPost, "/api/agent", strings.NewReader(`{"task":"delegate twice and inspect the fixture"}`))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Gregal-Session", sessionID)
 		rec := httptest.NewRecorder()
@@ -275,7 +275,7 @@ func TestWorkshopActivityTracksDelegatesThroughLiveSessionsHTTP(t *testing.T) {
 		}
 	}
 
-	secondReq := httptest.NewRequest(http.MethodPost, "/api/agent", strings.NewReader(`{"task":"start a second plain turn"}`))
+	secondReq := reqLocal(http.MethodPost, "/api/agent", strings.NewReader(`{"task":"start a second plain turn"}`))
 	secondReq.Header.Set("Content-Type", "application/json")
 	secondReq.Header.Set("X-Gregal-Session", sessionID)
 	secondRec := httptest.NewRecorder()
