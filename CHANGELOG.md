@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.136.1 - 2026-12-09 - Google des de la IP de casa i només a través del servidor
+
 - **Google es connecta al servidor.** El compte de Google es desa al servidor, no a l'app. Per això, a l'escriptori en mode «Aquest ordinador» i al mòbil en mode «Aquest dispositiu», si no hi ha client de Google la targeta ja no demana configurar res: diu que Google es connecta al teu servidor i té un botó per connectar-hi l'app. Un cop connectat des d'un lloc, el veuen el mòbil, l'escriptori i la web. Connectat a un servidor sense Google, el text diu què li falta al servidor (abans només sortia en passar el ratolí per sobre del botó desactivat).
 
 - **Google des de la IP de casa.** Si obres Gregal per una IP de la xarxa (el mòbil a `http://192.168.1.20:8080`, per exemple) o per `http` a un nom que no és local, Google rebutjava l'adreça de tornada. Ara, si el servidor té `GREGAL_PUBLIC_URL`, Gregal envia a Google l'adreça pública i la connexió s'acaba igual. Des de `localhost` i `127.0.0.1` (l'app d'escriptori) no canvia res.
