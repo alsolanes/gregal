@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.135.0 - 2026-12-09 - Un vent viu, el menú Fitxer de Docs i les webs dins del xat
+
 - **Android: el vent sembla viu.** Parpelleja a estones desiguals, de vegades dos cops seguits, i ja no tots els vents alhora; mira cap a qualsevol banda amb un cop d'ulls i el cap s'hi decanta. Mentre escrius mira el camp, i quan et llegeix una resposta en veu alta mou la boca amb les paraules (els personatges de feltre en tenen una de nova, només quan parlen).
 - **Gregal Docs: menú «Fitxer».** Des d'un document o des de l'inici pots obrir un Word, un PowerPoint o un Excel com a document viu, fer-ne una còpia, canviar-ne el nom, baixar-lo i esborrar-lo; les altres finestres obertes veuen el nom nou o que ja no hi és.
 - **Diapositives amb gràfics, formes i fons.** Els gràfics es dibuixen com al PowerPoint, i una diapositiva pot tenir formes (rectangles, fletxes, línies), un fons de color o d'imatge i els dissenys «portada amb imatge», «cita», «passos» i «targetes», iguals a la web i a l'exportació.
