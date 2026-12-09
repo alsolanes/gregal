@@ -1041,8 +1041,21 @@ func windRisky(cmd, workspace, projectes, home string) (tools.Risk, bool) {
 			return tools.Risk{}, false
 		}
 	}
+	// La carpeta de proves del vent (windScratchDir): el que hi deixa (una
+	// còpia per comparar, un script per reproduir un error) ho pot esborrar
+	// sense preguntar. Abans el torn acabava en una targeta per esborrar
+	// /tmp/baseline, ja amb la feina feta, i la resposta es perdia.
+	if risky && r.Kind == "delete" {
+		if _, again := tools.Risky(cmd, windScratchDir(), home); !again {
+			return tools.Risk{}, false
+		}
+	}
 	return r, risky
 }
+
+// windScratchDir és on un vent posa el que és d'usar i llençar quan treballa
+// en un projecte que ja existeix: fora del projecte, i esborrable sense permís.
+func windScratchDir() string { return filepath.Join(os.TempDir(), "gregal-scratch") }
 
 // tunnelAction: l'acció d'una crida a l'eina tunnel.
 func tunnelAction(argsJSON string) string {

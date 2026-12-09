@@ -337,6 +337,12 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 			if strings.HasPrefix(a, "-") || (strings.HasPrefix(a, "/") && len(a) <= 3) || a == "" {
 				continue
 			}
+			// «rm -rf build /dev/null 2>/dev/null»: el model hi posa /dev/null
+			// com si fos una redirecció. No esborra res (ni es pot) i abans feia
+			// parar el torn en una targeta per «esborrar fora del projecte».
+			if nullOutput(strings.ToLower(a)) || reRedirect.MatchString(a) {
+				continue
+			}
 			if target := enWorkDir(a, workDir); !insideDir(target, projectDir, home) {
 				if target != a {
 					// Després d'un cd, el camí sencer: la targeta ha de poder dir on és.
@@ -414,6 +420,9 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 // '%{http_code}', wget --spider) no és una baixada encara que la URL acabi en
 // .apk o .zip. Abans cada «la web respon?» contra un túnel demanava permís
 // de «download», i el vent el tornava a demanar a la comprovació següent.
+// reRedirect: una redirecció que fields() deixa com a paraula («2>/dev/null», «>out.txt»).
+var reRedirect = regexp.MustCompile(`^[0-9&]?>>?`)
+
 func discardsOutput(prog string, args []string) bool {
 	if prog == "wget" {
 		return slices.Contains(args, "--spider")

@@ -1,0 +1,102 @@
+package web
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// L'A/B del 9-12 (Vents contra Codi i OpenCode en repos de veritat): el que
+// feia que els vents treballessin pitjor en un projecte que ja existeix.
+
+func TestRefactorAndMoveRequestsAreWork(t *testing.T) {
+	s := rutinaTestServer(t)
+	for _, msg := range []string{
+		"Refactorització: mou el mòdul `tinydb/utils.py` a `tinydb/helpers.py` i actualitza totes les referències del paquet",
+		"Rename the module utils to helpers and update the imports",
+		"Troba la causa i arregla-la al codi de la llibreria, no als tests existents.",
+	} {
+		if got := s.crewChatIntent(msg); got != "work" {
+			t.Errorf("%q → %q, volia work", msg, got)
+		}
+	}
+	if got := s.crewChatIntent("Pregunta sobre aquest repositori. És només de lectura: no modifiquis ni creïs cap fitxer. Què rep una petició GET?"); got == "work" {
+		t.Errorf("una pregunta de només lectura és feina")
+	}
+}
+
+func TestWindMayDeleteItsOwnScratchButNothingElseOutside(t *testing.T) {
+	ws := t.TempDir()
+	home := t.TempDir()
+	scratch := filepath.ToSlash(windScratchDir())
+	for _, cmd := range []string{
+		"rm -rf " + scratch + "/baseline",
+		"rm -rf " + scratch + "/repro " + scratch + "/old-mux",
+		"rm -rf tinydb/__pycache__ /dev/null 2>/dev/null",
+	} {
+		if r, risky := windRisky(cmd, ws, "", home); risky {
+			t.Errorf("%q demana permís: %+v", cmd, r)
+		}
+	}
+	for _, cmd := range []string{
+		"rm -rf " + filepath.ToSlash(filepath.Dir(ws)) + "/altre",
+		"cd " + scratch + " && rm -rf " + filepath.ToSlash(home) + "/docs",
+	} {
+		if _, risky := windRisky(cmd, ws, "", home); !risky {
+			t.Errorf("%q passa sense permís", cmd)
+		}
+	}
+}
+
+func TestExistingCodeProjectGetsTheRepoRules(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b := codeBriefIn(repo, nil, "Arregla el bug del 405 a route.go")
+	if !strings.Contains(b, "CHANGING EXISTING CODE") || strings.Contains(b, "create a NEW folder") {
+		t.Fatalf("un repo rep les regles de construir de zero:\n%s", b)
+	}
+	for _, want := range []string{windScratchDir(), "no send_file", "previously named", "read/grep/glob"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("falta %q", want)
+		}
+	}
+	empty := t.TempDir()
+	if b := codeBriefIn(empty, nil, "Fes-me una web de receptes"); !strings.Contains(b, "create a NEW folder") {
+		t.Fatalf("una carpeta buida ha de tenir les regles de construir")
+	}
+	if b := codeBriefIn(repo, nil, "Què puc fer per sopar?"); b != "" {
+		t.Fatalf("una conversa sense codi no porta regles de codi")
+	}
+}
+
+// Esperar una targeta no és feina: active_s no hi corre (ni mentre s'espera ni després).
+func TestEncarrecLiveWaitIsNotActiveTime(t *testing.T) {
+	l := &encarrecLive{}
+	l.startLeg(0)
+	l.legStart = l.legStart.Add(-10 * time.Second)
+	done := l.pause()
+	l.waitSince = l.waitSince.Add(-5 * time.Second)
+	if a := l.state().active; a > 6*time.Second || a < 4*time.Second {
+		t.Fatalf("mentre espera, actiu = %s (volia ~5s)", a)
+	}
+	done()
+	if w := l.waitedNow(); w < 5*time.Second {
+		t.Fatalf("esperat = %s", w)
+	}
+	if a := l.state().active; a > 6*time.Second {
+		t.Fatalf("després d'esperar, actiu = %s", a)
+	}
+	l.startLeg(0)
+	if l.waitedNow() != 0 {
+		t.Fatal("un tram nou no arrossega l'espera de l'anterior")
+	}
+	var none *encarrecLive
+	none.pause()()
+	if none.waitedNow() != 0 {
+		t.Fatal("sense rastre viu no hi ha espera")
+	}
+}

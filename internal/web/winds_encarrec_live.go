@@ -45,11 +45,15 @@ type encarrecLive struct {
 	top      int // el pas més alt del rastre: un tram nou no hi torna a començar
 	steps    int // passos del tram en curs
 	legStart time.Time
-	nowTool  string
-	now      string
-	nowAt    time.Time
-	seq      int
-	events   []encarrecLiveEvent
+	// waited i waitSince: el temps del tram que ha passat esperant una
+	// targeta (permís, pregunta). No és feina: no compta a active_s.
+	waited    time.Duration
+	waitSince time.Time
+	nowTool   string
+	now       string
+	nowAt     time.Time
+	seq       int
+	events    []encarrecLiveEvent
 }
 
 // encarrecLives: rastre viu per id d'encàrrec.
@@ -83,8 +87,46 @@ func (l *encarrecLive) startLeg(base int) int {
 		base = l.top
 	}
 	l.running, l.base, l.steps, l.legStart = true, base, 0, time.Now()
+	l.waited, l.waitSince = 0, time.Time{}
 	l.nowTool, l.now, l.nowAt = "", "", time.Time{}
 	return l.gen
+}
+
+// pause marca que el tram espera la persona (una targeta); la funció que torna
+// ho tanca. Mentrestant el temps actiu no corre.
+func (l *encarrecLive) pause() func() {
+	if l == nil {
+		return func() {}
+	}
+	l.mu.Lock()
+	if !l.waitSince.IsZero() {
+		l.mu.Unlock()
+		return func() {}
+	}
+	l.waitSince = time.Now()
+	l.mu.Unlock()
+	return func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if !l.waitSince.IsZero() {
+			l.waited += time.Since(l.waitSince)
+			l.waitSince = time.Time{}
+		}
+	}
+}
+
+// waitedNow és el que el tram ha esperat fins ara (també l'espera en curs).
+func (l *encarrecLive) waitedNow() time.Duration {
+	if l == nil {
+		return 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	w := l.waited
+	if !l.waitSince.IsZero() {
+		w += time.Since(l.waitSince)
+	}
+	return w
 }
 
 // endLeg: el tram gen s'ha acabat; els seus passos ja són al registre desat.
@@ -215,7 +257,11 @@ func (l *encarrecLive) state() encarrecLiveState {
 	if !l.running {
 		return encarrecLiveState{}
 	}
-	return encarrecLiveState{steps: l.steps, active: time.Since(l.legStart), nowTool: l.nowTool, now: l.now, nowAt: l.nowAt, ok: true}
+	active := time.Since(l.legStart) - l.waited
+	if !l.waitSince.IsZero() {
+		active -= time.Since(l.waitSince)
+	}
+	return encarrecLiveState{steps: l.steps, active: max(active, 0), nowTool: l.nowTool, now: l.now, nowAt: l.nowAt, ok: true}
 }
 
 // since torna els events posteriors a after. truncated: n'hi havia que ja no
