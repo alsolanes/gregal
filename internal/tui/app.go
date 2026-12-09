@@ -426,6 +426,8 @@ type Model struct {
 	remembers *agent.Remember
 
 	mcp *mcp.Manager // servidors MCP (nil si inactiu)
+	// google són els comptes de Google locals (/google, eina connector).
+	google *googlelocal.Accounts
 	// serviceClient és la connexió negociada amb el backend compartit. Amb
 	// ell connectat, els torns es deleguen al servei: el TUI encua i pinta
 	// events, i l'executor local queda en pausa.
@@ -537,8 +539,10 @@ func New(cfg *config.Config, cfgPath string, c *llm.Client, v string) Model {
 	agent.SetupPrices(cfg)
 	agent.SetupDelegate(cfg, c)
 	agent.SetupBacklogReview(cfg, c)
-	// L'eina connector al TUI: els comptes de Google del mateix registre que l'app.
-	agent.SetLocalConnector(googlelocal.Open(cfg, cfgPath).RunConnector)
+	// L'eina connector al TUI: els comptes de Google del mateix registre que
+	// l'app (/google connecta, permet accions i desconnecta).
+	m.google = googlelocal.Open(cfg, cfgPath)
+	agent.SetLocalConnector(m.google.RunConnector)
 	m.prefix = &agent.PrefixEstable{}
 	m.refreshGitBranch()
 	return m
@@ -1851,6 +1855,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.flowTick()
 	case mcpAuthMsg:
 		return m.onMCPAuth(msg)
+	case googleDoneMsg:
+		return m.onGoogleDone(msg)
 	case mcpReadyMsg:
 		return m.onMCPReady(msg)
 	case mcpPromptMsg:
@@ -3526,6 +3532,9 @@ func (m Model) runCommand(text string) (tea.Model, tea.Cmd) {
 	case "/mcp":
 		// Estat, prompts i «/mcp connect <servidor>» (OAuth): mcp_tui.go.
 		return m.mcpCommand(parts[1:])
+	case "/google":
+		// Comptes de Google: connectar (loopback), accions i desconnectar: google_tui.go.
+		return m.googleCommand(parts[1:])
 	case "/connect":
 		m.push(systemLine(T("app.connectant")))
 		return m, func() tea.Msg {
