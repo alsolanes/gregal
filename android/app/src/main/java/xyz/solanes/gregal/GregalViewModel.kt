@@ -1047,6 +1047,31 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Encàrrecs de cada vent (la franja del seu xat, Encarrecs.kt).
+    private val _encarrecs = MutableStateFlow<Map<String, List<WindEncarrec>>>(emptyMap())
+    val encarrecs: StateFlow<Map<String, List<WindEncarrec>>> = _encarrecs.asStateFlow()
+
+    fun loadEncarrecs(wind: String) {
+        val c = _conn.value; val epoch = companionEpoch
+        if (c.host.isBlank() && !c.local) return
+        viewModelScope.launch {
+            try {
+                val items = withContext(Dispatchers.IO) { c.api().windEncarrecs(wind) }
+                if (isCompanionOrigin(c, epoch)) _encarrecs.value = _encarrecs.value + (wind to items)
+            } catch (e: Exception) { if (e is CancellationException) throw e }
+        }
+    }
+
+    /** Atura o reprèn un encàrrec i torna a llegir la llista (i el vent, que torna a treballar). */
+    fun encarrecAction(wind: String, id: String, action: String) {
+        val c = _conn.value
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { c.api().encarrecAction(id, action) }.isSuccess }
+            if (!ok) notify(appText("act.failed"))
+            loadEncarrecs(wind)
+        }
+    }
+
     /** Respon: aprovar o rebutjar, o triar una opció (o escriure-la). Desbloqueja el torn. */
     fun answerWindAsk(key: String, approve: Boolean = false, answer: String = "", secret: String = "", remember: Boolean = false) {
         val c = _conn.value

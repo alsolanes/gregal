@@ -669,11 +669,16 @@ func (run *encarrecRun) post(text string, shots *tools.TurnShots) string {
 	return msgID
 }
 
-// end tanca l'encàrrec: el missatge al fil, l'estat i l'avís.
+// end tanca l'encàrrec: el missatge al fil, l'estat i l'avís. Si no s'ha
+// acabat (bloquejat, aturat, fallat), el punt segur es conserva: «Reprèn» el
+// continua des d'allà.
 func (run *encarrecRun) end(state, reason, text string, shots *tools.TurnShots) (bool, error) {
 	msgID := run.post(text, shots)
 	run.e.update(func(r *windEncarrecRec) {
-		r.State, r.Reason, r.MessageID, r.Hist = state, reason, msgID, nil
+		r.State, r.Reason, r.MessageID = state, reason, msgID
+		if state == encDone {
+			r.Hist = nil
+		}
 	})
 	run.s.notifyEncarrec(run.e.snapshot(), run.wind, msgID, text)
 	return true, nil
@@ -973,14 +978,27 @@ type encarrecView struct {
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
 	Message string    `json:"messageId,omitempty"`
+	// Resumable: «Reprèn» el pot continuar (POST action:"resume").
+	Resumable bool `json:"resumable,omitempty"`
+}
+
+// encarrecResumable: no s'ha acabat bé i en queda el punt segur.
+func encarrecResumable(r *windEncarrecRec) bool {
+	switch r.State {
+	case encBlocked, encStopped, encFailed:
+		return len(r.Hist) > 0 && r.Reason != "wind deleted"
+	}
+	return false
 }
 
 func encarrecViewOf(r *windEncarrecRec) encarrecView {
 	return encarrecView{ID: r.ID, Wind: r.Wind, Goal: oneLine(r.Goal, 200), State: r.State, Reason: r.Reason,
-		Steps: r.Steps, Legs: r.Legs, Active: int64(r.Active.Seconds()), Created: r.Created, Updated: r.Updated, Message: r.MessageID}
+		Steps: r.Steps, Legs: r.Legs, Active: int64(r.Active.Seconds()), Created: r.Created, Updated: r.Updated, Message: r.MessageID,
+		Resumable: encarrecResumable(r)}
 }
 
-// handleWindEncarrecs: GET ?wind= llista; POST {"id","action":"stop"} atura.
+// handleWindEncarrecs: GET ?wind= llista; POST {"id","action":"stop"} atura i
+// {"id","action":"resume"} reprèn un de bloquejat, aturat o fallat.
 func (s *Server) handleWindEncarrecs(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -1006,6 +1024,10 @@ func (s *Server) handleWindEncarrecs(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "unknown task", http.StatusNotFound)
 			return
 		}
+		if req.Action == "resume" {
+			s.resumeEncarrecHTTP(w, rec)
+			return
+		}
 		if req.Action != "stop" {
 			http.Error(w, "unknown action", http.StatusBadRequest)
 			return
@@ -1019,6 +1041,28 @@ func (s *Server) handleWindEncarrecs(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Allow", "GET, POST")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+// resumeEncarrecHTTP torna a posar a treballar un encàrrec que no ha acabat,
+// des del seu punt segur i amb el pressupost sencer: la persona ha dit que
+// continuï. 409 si no es pot reprendre o si el vent ja té un encàrrec en marxa.
+func (s *Server) resumeEncarrecHTTP(w http.ResponseWriter, rec *windEncarrecRec) {
+	if !encarrecResumable(rec) {
+		http.Error(w, "this task cannot be resumed", http.StatusConflict)
+		return
+	}
+	if s.runningEncarrecFor(rec.Wind) != nil {
+		http.Error(w, "the wind is already working on a task", http.StatusConflict)
+		return
+	}
+	rec.State, rec.Reason = encRunning, ""
+	rec.Steps, rec.Active, rec.Stuck, rec.Retries, rec.Checks = 0, 0, 0, 0, 0
+	if err := s.saveEncarrec(rec); err != nil {
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
+	s.submitEncarrec(rec.ID, "")
+	writeJSON(w, map[string]any{"ok": true, "state": encRunning})
 }
 
 // stopEncarrec atura un encàrrec i en torna l'estat que veu el client.
@@ -1037,7 +1081,7 @@ func (s *Server) stopEncarrec(rec *windEncarrecRec) (string, error) {
 	if rec.State == encLive && s.cancelWindTurn("wind", rec.Wind) {
 		return encStopped, nil
 	}
-	rec.State, rec.Reason, rec.Hist = encStopped, "stopped", nil
+	rec.State, rec.Reason = encStopped, "stopped"
 	if err := s.saveEncarrec(rec); err != nil {
 		return "", err
 	}

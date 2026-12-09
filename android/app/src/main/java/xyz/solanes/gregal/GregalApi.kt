@@ -1265,6 +1265,15 @@ class GregalApi(val base: String, val token: String) {
         return Triple(d.wind, d.text, d.history)
     }
 
+    /** Encàrrecs d'un vent, del més nou al més vell (GET /api/winds/encarrecs). */
+    fun windEncarrecs(wind: String): List<WindEncarrec> =
+        getAs<EncarrecsDto>("/api/winds/encarrecs?wind=" + URLEncoder.encode(wind, "UTF-8")).items
+
+    /** Atura ("stop") o reprèn ("resume") un encàrrec. */
+    fun encarrecAction(id: String, action: String) {
+        read("/api/winds/encarrecs", "POST", JSONObject().put("id", id).put("action", action).toString())
+    }
+
     /** Atura el torn en curs d'un vent o d'una rotllana (POST /api/winds/cancel). */
     fun cancelTurn(windId: String = "", rotllanaId: String = "") {
         val body = JSONObject()

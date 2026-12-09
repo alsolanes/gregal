@@ -511,3 +511,42 @@ func TestStoppingALiveEncarrecStopsTheTurn(t *testing.T) {
 		t.Fatal("el torn en directe de l'encàrrec continua")
 	}
 }
+
+// Un encàrrec bloquejat conserva el punt segur i «Reprèn» el continua des
+// d'allà, amb el pressupost sencer; un d'acabat no es pot reprendre.
+func TestBlockedEncarrecResumesFromItsSafePoint(t *testing.T) {
+	shortEncarrec(t)
+	recordTools(t)
+	s := decisionServer(t, encarrecModel(t))
+	hist := windHistory(s, "xaloc")
+	s.Hub()
+	rec := &windEncarrecRec{ID: "enc-test-resume", Owner: s.remindOwner(), Session: s.id, Wind: "xaloc", Thread: hist.name,
+		Goal: "Fes-me una app PASSOS=1", Origin: "app", State: encBlocked, Reason: "budget", Steps: 400, Committed: true,
+		Created: time.Now().UTC(), Hist: []llm.Message{{Role: "system", Content: "sys"}, {Role: "user", Content: "Fes-me una app PASSOS=1"}}}
+	if err := s.saveEncarrec(rec); err != nil {
+		t.Fatal(err)
+	}
+	post := func(action string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		s.handleWindEncarrecs(w, httptest.NewRequest("POST", "/api/winds/encarrecs", strings.NewReader(`{"id":"`+rec.ID+`","action":"`+action+`"}`)))
+		return w
+	}
+	list := httptest.NewRecorder()
+	s.handleWindEncarrecs(list, httptest.NewRequest("GET", "/api/winds/encarrecs?wind=xaloc", nil))
+	if !strings.Contains(list.Body.String(), `"resumable":true`) {
+		t.Fatalf("un de bloquejat amb punt segur es pot reprendre: %s", list.Body.String())
+	}
+	if w := post("resume"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"running"`) {
+		t.Fatalf("resume: %d %s", w.Code, w.Body.String())
+	}
+	got := waitEncarrec(t, s, true)
+	if got.State != encDone || got.Hist != nil || got.Steps >= 400 {
+		t.Fatalf("havia de continuar fins acabar, amb el pressupost sencer: %+v", got)
+	}
+	if !strings.Contains(threadText(s), "Llest") {
+		t.Fatalf("la resposta final va al fil:\n%s", threadText(s))
+	}
+	if w := post("resume"); w.Code != http.StatusConflict {
+		t.Fatalf("un d'acabat no es reprèn: %d %s", w.Code, w.Body.String())
+	}
+}

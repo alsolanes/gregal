@@ -1306,6 +1306,13 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
 
     val isBusy = busy.contains(wind.id)
     val asks by vm.windAsks.collectAsState()
+    // Encàrrecs del vent: en marxa, cada 5 s; quiet, cada minut.
+    val encarrecsAll by vm.encarrecs.collectAsState()
+    val encarrecs = remember(encarrecsAll[wind.id]) { EncarrecLogic.visible(encarrecsAll[wind.id].orEmpty(), System.currentTimeMillis()) }
+    val encarrecLive = encarrecs.any { EncarrecLogic.active(it.state) }
+    LifecyclePoll(wind.id, encarrecLive, isBusy) {
+        while (true) { vm.loadEncarrecs(wind.id); kotlinx.coroutines.delay(if (encarrecLive || isBusy) 5_000 else 60_000) }
+    }
     // «Fet» des que acaba un torn fins que tornes a escriure (un torn nou) o surts.
     var done by remember(wind.id) { mutableStateOf(false) }
     var wasBusy by remember(wind.id) { mutableStateOf(isBusy) }
@@ -1497,6 +1504,9 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 if (quick.isNotEmpty()) item(key = "quick") {
                     ChoiceChips(quick, accent) { pick -> sent(); vm.sendWindMessage(wind.id, pick) }
                 }
+            }
+            if (encarrecs.isNotEmpty()) item(key = "encarrecs") {
+                EncarrecsStrip(encarrecs, lang, accent) { e, act -> vm.encarrecAction(wind.id, e.id, act) }
             }
             // Prova del que el vent ha programat de debò en aquest torn, amb «Desfés».
             val turnActs = turnActionsAll[wind.id].orEmpty()
