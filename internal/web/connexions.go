@@ -778,7 +778,7 @@ func (s *Server) handleConnexions(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
-	writeJSON(w, map[string]any{"connexions": publicConnexions(list), "catalogue": s.connexioCatalogue()})
+	writeJSON(w, map[string]any{"connexions": publicConnexions(list), "catalogue": s.connexioCatalogue(), "directory": s.connexioDirectory(r)})
 }
 
 type connexioReq struct {
@@ -790,6 +790,9 @@ type connexioReq struct {
 	Allowed  []string `json:"allowed"`
 	// Grant "actions": l'ampliació d'un compte de Google per poder actuar.
 	Grant string `json:"grant"`
+	// Catalog: un servei del catàleg (connexions_catalog.go); si encara no és
+	// al config, s'hi afegeix (administrador) abans de connectar el compte.
+	Catalog string `json:"catalog"`
 }
 
 func readConnexioReq(w http.ResponseWriter, r *http.Request) (connexioReq, bool) {
@@ -830,6 +833,23 @@ func (s *Server) handleConnexioConnect(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		service, req.Provider = cur.Service, cur.Provider
+	}
+	if req.ID == "" && strings.TrimSpace(req.Catalog) != "" {
+		e, ok := catalogByID(strings.TrimSpace(req.Catalog))
+		if !ok {
+			http.Error(w, "unknown catalog entry", http.StatusBadRequest)
+			return
+		}
+		name, code, msg := s.ensureCatalogServer(r.Context(), r, e)
+		if code == http.StatusForbidden {
+			writeJSONStatus(w, code, map[string]any{"error": "needs_admin: the server administrator has to add " + e.Name + " first", "code": "needs_admin"})
+			return
+		}
+		if code != 0 {
+			writeJSONStatus(w, code, map[string]any{"error": msg, "code": "error"})
+			return
+		}
+		service, req.Provider = connexions.ServiceMCP, name
 	}
 	switch service {
 	case connexions.ServiceMCP:

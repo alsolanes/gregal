@@ -66,6 +66,12 @@
 .pf-gbody h4 { margin:14px 0 4px; color:var(--ink); font-size:var(--t3); font-weight:600; }
 .pf-noresults { margin:32px 0; color:var(--muted); text-align:center; }
 .pf-sub[hidden], .pf-conn[hidden] { display:none; }
+.pf-cat { margin-top:18px; }
+.pf-cat-search { width:100%; box-sizing:border-box; margin:6px 0 4px; padding:9px 14px; border:1px solid var(--line); border-radius:var(--r-pill, 999px); background:var(--panel, transparent); color:inherit; font:inherit; }
+.pf-cat-head { margin:14px 0 4px; color:var(--muted); font-size:var(--t1); font-weight:600; }
+.pf-cat-row { display:flex; align-items:center; gap:12px; min-height:52px; }
+.pf-cat-tile { flex:none; width:36px; height:36px; border-radius:10px; display:grid; place-items:center; background:var(--accent); color:#fff; font-weight:700; }
+.pf-cat-added { flex:none; padding:3px 10px; border-radius:var(--r-pill, 999px); background:var(--accent-soft); color:var(--accent-hi); font-size:var(--t1); }
 .pf-row { min-height:52px; }
 .pf-row:focus-within { position:relative; }
 /* Una fila amb llista o formulari: l'etiqueta ocupa tota l'amplada. */

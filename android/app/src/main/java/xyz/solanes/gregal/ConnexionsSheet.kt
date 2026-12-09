@@ -11,6 +11,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -115,6 +122,21 @@ internal fun connexioCopy(lang: String, key: String): String {
         "waitSub" -> if (en) "The task is waiting" else "La feina espera"
         "waitOpen" -> if (en) "Open connected accounts" else "Obre els comptes connectats"
         "cancel" -> if (en) "Cancel" else "Cancel·la"
+        "catalog" -> if (en) "Add connections" else "Afegeix connexions"
+        "catalogHelp" -> if (en) "Services your winds can use once you connect your account. One tap: you sign in on the service and come back."
+            else "Serveis que els teus vents poden fer servir quan hi connectes el teu compte. Un toc: inicies sessió al servei i tornes."
+        "search" -> if (en) "Search services" else "Cerca serveis"
+        "featured" -> if (en) "Featured" else "Destacats"
+        "cat.productivity" -> if (en) "Productivity" else "Productivitat"
+        "cat.design" -> if (en) "Design and web" else "Disseny i web"
+        "cat.dev" -> if (en) "Development" else "Desenvolupament"
+        "cat.business" -> if (en) "Business and payments" else "Negoci i pagaments"
+        "add" -> if (en) "Add" else "Afegeix"
+        "added" -> if (en) "Added" else "Afegit"
+        "askAdmin" -> if (en) "Ask the admin" else "Demana-ho"
+        "needsAdmin" -> if (en) "Only the server administrator can add a new service. Ask them to add it, and you will be able to connect your account."
+            else "Només l'administrador del servidor pot afegir un servei nou. Demana-li que l'afegeixi i hi podràs connectar el teu compte."
+        "noResults" -> if (en) "No service matches." else "Cap servei coincideix."
         else -> key
     }
 }
@@ -134,11 +156,45 @@ internal data class ConnexioItem(
 
 internal data class ConnexioCatalogue(val service: String, val provider: String = "", val how: String = "", val available: Boolean = false)
 
+/** Un servei del catàleg (GET /api/connexions → directory): un MCP remot conegut que es connecta d'un toc. */
+internal data class ConnexioService(
+    val id: String, val name: String, val ca: String = "", val en: String = "", val category: String = "",
+    val featured: Boolean = false, val color: String = "", val host: String = "",
+    val configured: Boolean = false, val provider: String = "", val added: Boolean = false, val canAdd: Boolean = false,
+) {
+    fun description(lang: String) = if (lang == "en") en.ifBlank { ca } else ca.ifBlank { en }
+}
+
 internal data class ConnexionsState(
     val items: List<ConnexioItem> = emptyList(),
     val catalogue: List<ConnexioCatalogue> = emptyList(),
     val loaded: Boolean = false,
+    val directory: List<ConnexioService> = emptyList(),
 )
+
+/** Les categories del catàleg, en l'ordre en què surten. */
+internal val connexioCategories = listOf("productivity", "design", "dev", "business")
+
+/**
+ * Què ensenya el catàleg (pur: testejable): sense cerca, els destacats i
+ * després cada categoria; amb cerca, una sola secció amb els que coincideixen
+ * pel nom, la descripció o el domini, sense accents ni majúscules.
+ */
+internal fun connexioSections(directory: List<ConnexioService>, query: String): List<Pair<String, List<ConnexioService>>> {
+    fun plain(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").lowercase(java.util.Locale.ROOT)
+    val q = plain(query.trim())
+    if (q.isNotEmpty()) {
+        val hits = directory.filter { plain(it.name + " " + it.ca + " " + it.en + " " + it.host).contains(q) }
+        return listOf("search" to hits)
+    }
+    return buildList {
+        directory.filter { it.featured }.takeIf { it.isNotEmpty() }?.let { add("featured" to it) }
+        connexioCategories.forEach { c ->
+            directory.filter { it.category == c && !it.featured }.takeIf { it.isNotEmpty() }?.let { add("cat.$c" to it) }
+        }
+    }
+}
 
 private fun JSONArray?.strings(): List<String> {
     if (this == null) return emptyList()
@@ -169,7 +225,18 @@ internal fun parseConnexions(o: JSONObject): ConnexionsState {
             cat += ConnexioCatalogue(x.optString("service"), x.optString("provider"), x.optString("how"), x.optBoolean("available"))
         }
     }
-    return ConnexionsState(items, cat, loaded = true)
+    val dir = mutableListOf<ConnexioService>()
+    o.optJSONArray("directory")?.let { a ->
+        for (i in 0 until a.length()) {
+            val x = a.optJSONObject(i) ?: continue
+            val id = x.optString("id")
+            if (id.isBlank()) continue
+            dir += ConnexioService(id, x.optString("name", id), x.optString("ca"), x.optString("en"), x.optString("category"),
+                x.optBoolean("featured"), x.optString("color"), x.optString("host"), x.optBoolean("configured"),
+                x.optString("provider"), x.optBoolean("added"), x.optBoolean("canAdd"))
+        }
+    }
+    return ConnexionsState(items, cat, loaded = true, directory = dir)
 }
 
 internal fun connexioServiceText(lang: String, c: ConnexioItem): String {
@@ -205,8 +272,11 @@ internal fun connexioActions(c: ConnexioItem): List<String> = buildList {
 internal fun connexioReturnTo(ctx: Context): String = ctx.packageName + "://connexions"
 
 /** Text de l'error d'un «Connecta». */
-internal fun connexioConnectError(lang: String, message: String): String =
-    if (message.contains("needs_client_id")) connexioCopy(lang, "needsClientId") else connexioCopy(lang, "failed") + message.take(160)
+internal fun connexioConnectError(lang: String, message: String): String = when {
+    message.contains("needs_client_id") -> connexioCopy(lang, "needsClientId")
+    message.contains("needs_admin") -> connexioCopy(lang, "needsAdmin")
+    else -> connexioCopy(lang, "failed") + message.take(160)
+}
 
 internal fun GregalApi.connexions(): ConnexionsState = parseConnexions(get("/api/connexions"))
 
@@ -274,7 +344,8 @@ internal fun ConnexionsSheet(conn: Conn, lang: String, onClose: () -> Unit) {
                     }
                 }
             }
-            state.catalogue.filter { it.service == "mcp" && it.provider.isNotBlank() }.forEach { k ->
+            val inDirectory = state.directory.filter { it.configured }.map { it.provider }.toSet()
+            state.catalogue.filter { it.service == "mcp" && it.provider.isNotBlank() && it.provider !in inDirectory }.forEach { k ->
                 ConnButton(connexioCopy(lang, "connectOf") + k.provider, primary = true, modifier = Modifier.fillMaxWidth().testTag("connexio-connect-" + k.provider)) {
                     connect(JSONObject().put("service", "mcp").put("provider", k.provider))
                 }
@@ -289,7 +360,75 @@ internal fun ConnexionsSheet(conn: Conn, lang: String, onClose: () -> Unit) {
                 Text(connexioCopy(lang, if (b.available) "browserHelp" else "noBrowser"), color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp)
             }
             if (msg.isNotBlank()) Text(msg, color = Muted, fontSize = GregalSize.caption, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("connexions-msg"))
+            if (state.directory.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                ConnexioCatalog(lang, state.directory, onAdd = { svc ->
+                    if (svc.canAdd) connect(JSONObject().put("catalog", svc.id)) else msg = connexioCopy(lang, "needsAdmin")
+                })
+            }
             ConnButton(connexioCopy(lang, "close"), primary = false, modifier = Modifier.fillMaxWidth(), onClick = onClose)
+        }
+    }
+}
+
+/**
+ * El catàleg, com el de Grok o els dots: un cercador, els destacats i les
+ * categories; cada servei amb la seva rajola, què hi poden fer els vents i
+ * «Afegeix» (o «Afegit» quan ja hi tens el compte). Pur de dades.
+ */
+@Composable
+internal fun ConnexioCatalog(lang: String, directory: List<ConnexioService>, onAdd: (ConnexioService) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().testTag("connexio-catalog"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(connexioCopy(lang, "catalog"), color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
+        Text(connexioCopy(lang, "catalogHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(CircleShape).background(SuperficieAlta).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Rounded.Search, null, tint = Muted, modifier = Modifier.size(20.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) Text(connexioCopy(lang, "search"), color = Muted, fontSize = GregalSize.body)
+                BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = Ink, fontSize = GregalSize.body),
+                    cursorBrush = SolidColor(Ink), modifier = Modifier.fillMaxWidth().testTag("connexio-search")
+                        .semantics { contentDescription = connexioCopy(lang, "search") })
+            }
+        }
+        val sections = connexioSections(directory, query)
+        if (sections.all { it.second.isEmpty() }) Text(connexioCopy(lang, "noResults"), color = Muted, fontSize = GregalSize.small,
+            modifier = Modifier.padding(vertical = 8.dp))
+        sections.forEach { (title, list) ->
+            if (title != "search" && list.isNotEmpty()) Text(connexioCopy(lang, title), color = Muted, fontSize = GregalSize.small,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+            list.forEach { svc -> ConnexioServiceRow(lang, svc) { onAdd(svc) } }
+        }
+    }
+}
+
+@Composable
+private fun ConnexioServiceRow(lang: String, svc: ConnexioService, onAdd: () -> Unit) {
+    val tile = runCatching { Color(android.graphics.Color.parseColor(svc.color)) }.getOrDefault(Sea)
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("connexio-service-" + svc.id),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Sense logotips: la inicial sobre el color del servei.
+        Box(Modifier.size(40.dp).clip(GregalShape.sm).background(tile), contentAlignment = Alignment.Center) {
+            Text(svc.name.take(1).uppercase(), color = if (tile.luminance() > .6f) Color(0xFF1B1B1B) else Color.White,
+                fontSize = GregalSize.large, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(svc.name, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(svc.description(lang), color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        when {
+            svc.added -> StatusPill(connexioCopy(lang, "added"), Green, Modifier.testTag("connexio-added-" + svc.id))
+            svc.canAdd -> Box(
+                Modifier.heightIn(min = 40.dp).clip(CircleShape).background(SuperficieAlta).border(1.dp, Line, CircleShape)
+                    .semantics { role = Role.Button; contentDescription = connexioCopy(lang, "add") + " " + svc.name }
+                    .clickable(onClick = onAdd).padding(horizontal = 16.dp).testTag("connexio-add-" + svc.id),
+                contentAlignment = Alignment.Center,
+            ) { Text(connexioCopy(lang, "add"), color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold) }
+            else -> Text(connexioCopy(lang, "askAdmin"), color = Muted, fontSize = GregalSize.caption,
+                modifier = Modifier.clip(CircleShape).clickable(onClick = onAdd).padding(8.dp).testTag("connexio-ask-" + svc.id))
         }
     }
 }
