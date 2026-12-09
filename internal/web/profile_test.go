@@ -182,3 +182,66 @@ func TestProfilePhotoIsPerAccountSquareAndRemovable(t *testing.T) {
 		t.Fatalf("/api/me encara en dona: %q", got)
 	}
 }
+
+// Les preferències de l'app viatgen amb el compte: un mòbil nou les recupera,
+// i en una mateixa clau guanya l'últim canvi (updatedAt diu quin és).
+func TestProfileCarriesAppPreferencesLastWriteWins(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	t.Setenv("GREGAL_ACCOUNTS_DIR", t.TempDir()+"/accounts")
+	h := testHubWithUsers(t)
+	s := h.def
+	s.SetToken("admin-secret")
+	if w := accountsPost(t, s, `{"name":"carla","password":"12345678"}`); w.Code != 200 {
+		t.Fatalf("create: %d", w.Code)
+	}
+	tok, _, err := s.users.Login("carla", "12345678")
+	if err != nil {
+		t.Fatal(err)
+	}
+	perWind := `{` + strings.Repeat(`"vent-amb-un-nom-llarg":"marea",`, 30) + `"x":"alba"}`
+	body, _ := json.Marshal(map[string]any{"prefs": map[string]any{
+		"app_tema":           map[string]any{"v": "fosc", "t": 2000},
+		"app_paleta":         map[string]any{"v": "posta", "t": 2000},
+		"gregal_idioma":      map[string]any{"v": "en", "t": 2000},
+		"app_xat_fons":       map[string]any{"v": "marea", "t": 2000},
+		"app_xat_fons_vents": map[string]any{"v": perWind, "t": 2000},
+		"host":               map[string]any{"v": "gregal.example.org", "t": 2000},
+	}})
+	if code, _ := profileCall(t, s, tok, http.MethodPost, string(body)); code != 200 {
+		t.Fatalf("desa: %d", code)
+	}
+	// Un altre dispositiu amb un canvi més vell no trepitja; un de més nou sí.
+	profileCall(t, s, tok, http.MethodPost, `{"prefs":{"app_tema":{"v":"clar","t":1000},"app_paleta":{"v":"nit","t":3000}}}`)
+	req := httptest.NewRequest(http.MethodGet, "/api/profile", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, req)
+	var out struct {
+		Prefs map[string]struct {
+			V *string `json:"v"`
+			T int64   `json:"t"`
+		} `json:"prefs"`
+		UpdatedAt int64 `json:"updatedAt"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	val := func(k string) string {
+		if e, ok := out.Prefs[k]; ok && e.V != nil {
+			return *e.V
+		}
+		return ""
+	}
+	if val("app_tema") != "fosc" || val("app_paleta") != "nit" || val("gregal_idioma") != "en" || val("app_xat_fons") != "marea" {
+		t.Fatalf("última escriptura: %+v", out.Prefs)
+	}
+	if val("app_xat_fons_vents") != perWind {
+		t.Fatalf("el fons de cada vent (%d caràcters) s'ha de desar", len(perWind))
+	}
+	if _, ok := out.Prefs["host"]; ok {
+		t.Fatal("el servidor triat no és una preferència del compte")
+	}
+	if out.UpdatedAt != 3000 {
+		t.Fatalf("updatedAt = %d, vol 3000", out.UpdatedAt)
+	}
+}

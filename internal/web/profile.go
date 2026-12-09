@@ -54,7 +54,26 @@ var profileKeys = map[string]bool{
 	"gregal_user_name":         true, // el nom que es veu al peu de la barra lateral
 	"gregal_user_color":        true, // el color de l'avatar (un vent)
 	"arenaCC":                  true,
+	// L'app d'Android (les seves claus, perquè els temes de la web i els de
+	// l'app no són els mateixos). L'idioma és el mateix per a tothom
+	// (gregal_idioma); el nom dels vents i el tema dels avatars ja són del
+	// compte per altres camins (/api/winds/collective, /api/winds/avatar-theme).
+	"app_tema":           true, // sistema · clar · fosc
+	"app_paleta":         true, // un id de GregalTemes
+	"app_vidre":          true, // "1"/"0": superfícies de vidre
+	"app_moviment":       true, // "1"/"0": moviment expressiu de les cares
+	"app_ventet_inici":   true, // "1"/"0": el Ventet a dalt dels Vents
+	"app_xat_fons":       true, // fons dels xats (mai «photo»: la foto és del mòbil)
+	"app_xat_vel":        true, // vel damunt la foto (0.2–0.9)
+	"app_xat_bombolles":  true, // suau · color
+	"app_xat_text":       true, // petita · normal · gran
+	"app_xat_dens":       true, // "1"/"0"
+	"app_xat_fons_vents": true, // {idVent: fons} en JSON
 }
+
+// profileLongValues: les claus que poden passar de profileMaxValue (el fons de
+// cada vent, amb molts vents, no hi cap).
+var profileLongValues = map[string]int{"app_xat_fons_vents": 4096}
 
 const (
 	profileMaxValue = 512
@@ -106,7 +125,7 @@ func mergeProfile(cur profileDoc, in map[string]profileEntry, now int64) profile
 		if !profileKeys[k] {
 			continue
 		}
-		if e.V != nil && len(*e.V) > profileMaxValue {
+		if e.V != nil && len(*e.V) > max(profileMaxValue, profileLongValues[k]) {
 			continue
 		}
 		// Una hora al futur llunyà no pot guanyar per sempre: es talla a «ara».
@@ -276,13 +295,18 @@ func (s *Server) handleProfilePhoto(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// profileReply: el perfil i la llista de claus que la pàgina ha de sincronitzar
-// (així la llista només és en un lloc).
+// profileReply: el perfil, la llista de claus que la pàgina ha de sincronitzar
+// (així la llista només és en un lloc) i updatedAt, l'hora del canvi més nou
+// (ms; 0 sense cap preferència desada).
 func profileReply(d profileDoc) map[string]any {
 	keys := make([]string, 0, len(profileKeys))
 	for k := range profileKeys {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	return map[string]any{"prefs": d.Prefs, "keys": keys}
+	var updated int64
+	for _, e := range d.Prefs {
+		updated = max(updated, e.T)
+	}
+	return map[string]any{"prefs": d.Prefs, "keys": keys, "updatedAt": updated}
 }

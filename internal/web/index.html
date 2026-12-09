@@ -4111,6 +4111,8 @@ async function obreCredencials() {
         const d = await r.json();
         try { localStorage.setItem('gregal_token', d.token); } catch (e) {}
         tanca(d.token);
+        // Les preferències del compte (profile-sync.js) s'apliquen ara, no al proper inici.
+        document.dispatchEvent(new CustomEvent('gregal:login'));
       } catch (e) { err.textContent = t('auth.offline'); }
     });
     f_user = card.querySelector('input[name=user]');
