@@ -396,9 +396,20 @@ internal fun ChoiceChips(options: List<String>, accent: Color, onPick: (String) 
     if (options.isEmpty()) return
     FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("choice-chips"),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { o ->
+        val motion = windMotionEnabled()
+        options.forEachIndexed { i, o ->
+            // Entren en cascada (70 ms entre l'un i l'altre): pugen una mica i s'encenen,
+            // com si el vent te'ls anés oferint, en lloc d'aparèixer tots de cop sota la resposta.
+            val shown = remember(o) { Animatable(if (motion) 0f else 1f) }
+            LaunchedEffect(o) { if (shown.value < 1f) { delay(120L + 70L * i); shown.animateTo(1f, tween(320, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) } }
             Text(o, color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.Medium,
-                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(accent.copy(alpha = .14f))
+                modifier = Modifier.graphicsLayer {
+                        alpha = shown.value
+                        translationY = (1f - shown.value) * 10.dp.toPx()
+                        val sc = .94f + .06f * shown.value
+                        scaleX = sc; scaleY = sc
+                    }
+                    .clip(RoundedCornerShape(999.dp)).background(accent.copy(alpha = .14f))
                     .border(1.dp, accent.copy(alpha = .45f), RoundedCornerShape(999.dp)).clickable { onPick(o) }
                     .padding(horizontal = 14.dp, vertical = 9.dp).testTag("choice-chip"))
         }

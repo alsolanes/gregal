@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,10 +60,14 @@ class WindPresenceTest {
         }
     }
 
-    @Test fun theWindSitsInTheCornerOfItsChat() {
+    @Test fun theWindSitsInTheHeaderOfItsChat() {
         val vm = vmWith(2)
         show { WindConversation(vm, "ca", xaloc, onBack = {}) }
         ui.onNodeWithTag("wind-presence").assertIsDisplayed()
+        // Al costat del nom, dalt: mai a sobre de l'última resposta ni del camp.
+        val face = ui.onNodeWithTag("wind-presence").getBoundsInRoot()
+        val slot = ui.onNodeWithTag("chat-header-face", useUnmergedTree = true).getBoundsInRoot()
+        org.junit.Assert.assertTrue("face $face slot $slot", face.top < ChatHeaderInset && face.top >= slot.top - 1.dp && face.left >= slot.left - 1.dp)
     }
 
     @Test fun aRotllanaHasNoCornerWind() {

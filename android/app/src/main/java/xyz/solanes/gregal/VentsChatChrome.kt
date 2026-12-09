@@ -1,17 +1,23 @@
 package xyz.solanes.gregal
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.foundation.lazy.LazyListLayoutInfo
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
-import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -144,7 +150,18 @@ internal fun VentsChatHeader(
                             modifier = Modifier.size(16.dp).testTag("chat-header-autonomous"))
                         if (wind != null) WindRolePill(lang, wind)
                     }
-                    if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = GregalSize.label, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // «Pensant…», «Cercant al web…»: l'estat canvia sovint mentre treballa; llisca i es fon
+                    // en lloc de saltar, i la pastilla s'eixampla o s'encongeix suau.
+                    val subMotion = windMotionEnabled()
+                    AnimatedContent(subtitle, label = "chat-header-subtitle",
+                        transitionSpec = {
+                            if (!subMotion) EnterTransition.None togetherWith ExitTransition.None
+                            else ((slideInVertically(tween(260, easing = LinearOutSlowInEasing)) { it / 2 } + fadeIn(tween(200, 60))) togetherWith
+                                (slideOutVertically(tween(160)) { -it / 2 } + fadeOut(tween(120))))
+                                .using(SizeTransform(clip = false) { _, _ -> spring(dampingRatio = .8f, stiffness = 500f) })
+                        }) { sub ->
+                        if (sub.isNotBlank()) Text(sub, color = Muted, fontSize = GregalSize.label, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -278,7 +295,7 @@ internal fun windChatState(windId: String, busy: Set<String>, asks: List<GregalA
     else -> null
 }
 
-/** Mida (dp) del vent present a la cantonada del xat. */
+/** Mida (dp) a què es dibuixa el vent del xat; a la capçalera s'escala a [WindHeaderFace] (l'aura de feina hi cap sencera). */
 internal const val WindPresenceSize = 72
 
 /**
@@ -326,45 +343,6 @@ private fun rememberHeldMood(mood: WindMood): WindMood {
     return shown
 }
 
-/**
- * El vent puja a la capçalera quan t'has allunyat clarament del final (200 dp) i
- * només torna a baix quan hi tornes a ser a prop (40 dp); entremig es queda on és.
- * Que el final s'allunyi sol (la resposta creix) no el mou: cal que t'hagis desplaçat.
- */
-internal fun windFliesUp(up: Boolean, fromEndDp: Float, scrolled: Boolean): Boolean = when {
-    fromEndDp <= 40f -> false
-    scrolled && fromEndDp >= 200f -> true
-    else -> up
-}
-
-/**
- * Quants px falten per arribar al final de la llista. Els elements de sota que no
- * es veuen no tenen mida encara: compten com el més petit dels visibles, per
- * quedar curt i que el vent no pugi abans d'hora.
- */
-internal fun LazyListLayoutInfo.pxFromEnd(): Int {
-    val last = visibleItemsInfo.lastOrNull() ?: return 0
-    val unseen = (totalItemsCount - 1 - last.index) * visibleItemsInfo.minOf { it.size }
-    return (last.offset + last.size - (viewportEndOffset - afterContentPadding) + unseen).coerceAtLeast(0)
-}
-
-/** [windFliesUp] seguint la llista del xat. */
-@Composable
-internal fun rememberWindUp(list: LazyListState): Boolean {
-    val density = LocalDensity.current.density
-    var up by remember(list) { mutableStateOf(false) }
-    LaunchedEffect(list) {
-        var at = -1 to -1
-        snapshotFlow { Triple(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, list.layoutInfo.pxFromEnd()) }
-            .collect { (index, offset, px) ->
-                val moved = (index to offset) != at
-                at = index to offset
-                up = windFliesUp(up, px / density, moved)
-            }
-    }
-    return up
-}
-
 /** El que passa al xat i el vent nota amb el cos (128 al web). */
 internal enum class WindEvent { SENT, APPROVED, DECLINED, REPLY, FAILED }
 
@@ -387,10 +365,9 @@ internal fun windTurnEvent(msgs: List<GregalViewModel.PetMsg>): WindEvent? {
     }
 }
 
-/** On pot seure el vent al seu xat (a l'arrel): la conversa, la cantonada i el forat de la capçalera. */
+/** On seu el vent al seu xat (a l'arrel): la conversa i el forat de la capçalera, al costat del nom. */
 internal class WindPerch {
     var root by mutableStateOf(Offset.Unspecified)
-    var corner by mutableStateOf(Offset.Unspecified)
     var header by mutableStateOf(Offset.Unspecified)
     /** La reacció en marxa, de 0 a 1 en 0,9 s; a 1 el vent és quiet. */
     val act = Animatable(1f)
@@ -405,35 +382,30 @@ internal class WindPerch {
 }
 
 /**
- * El vent del xat, un de sol (109): a l'últim missatge seu a la cantonada i, quan
- * puges pel fil ([up]), vola al costat del nom i s'encongeix fins a la mida de la
- * capçalera. Una sola cara moguda a la capa amb una molla que es pot girar a mig
- * vol: cap fotograma recompon la cara ni el xat. Sense moviment, salta.
+ * El vent del xat, un de sol (109), assegut a la capçalera al costat del nom.
+ * Abans vivia a la cantonada de baix i volava amunt en pujar pel fil: tapava
+ * l'última resposta i els botons de resposta ràpida, i reservava una franja
+ * buida sobre el camp. Ara és sempre al mateix lloc, on la mirada ja hi va,
+ * i hi fa el que fa el vent: l'humor del torn (pensa, treballa, acaba) i les
+ * reaccions (assenteix, s'hi acosta, fa que no). Una sola cara moguda a la
+ * capa: cap fotograma recompon la cara ni el xat.
  */
 @Composable
-internal fun BoxScope.WindPresence(perch: WindPerch, up: Boolean, mood: WindMood, accent: Color, style: WindStyle,
+internal fun BoxScope.WindPresence(perch: WindPerch, mood: WindMood, accent: Color, style: WindStyle,
     label: String, hidden: Boolean, onClick: () -> Unit) {
     val motion = windMotionEnabled()
-    val flight = animateFloatAsState(if (up) 1f else 0f,
-        if (motion) spring(dampingRatio = .72f, stiffness = Spring.StiffnessMediumLow) else snap(), label = "wind-flight")
     WindFace(size = WindPresenceSize, mood = rememberHeldMood(mood), accent = accent, style = style, showKit = true, tappable = true,
         onClick = onClick, clay = true, shrugs = false,
         modifier = Modifier.align(Alignment.TopStart).graphicsLayer {
             val root = perch.root
-            val corner = perch.corner
             val header = perch.header
-            if (hidden || !root.isSpecified || !corner.isSpecified || !header.isSpecified) { alpha = 0f; return@graphicsLayer }
-            val f = flight.value
-            // La cara de la capçalera fa 38 dp (WindHalo de 30) al mig del forat de 44.
-            val to = header + Offset(3.dp.toPx(), 3.dp.toPx())
-            // Un arc cap a fora i una mica de gir: vola, no llisca.
-            val arc = sin(PI.toFloat() * f.coerceIn(0f, 1f))
+            if (hidden || !root.isSpecified || !header.isSpecified) { alpha = 0f; return@graphicsLayer }
+            // La cara de la capçalera fa 38 dp al mig del forat de 44.
             transformOrigin = TransformOrigin(0f, 0f)
-            translationX = corner.x + (to.x - corner.x) * f - root.x + arc * 28.dp.toPx()
-            translationY = corner.y + (to.y - corner.y) * f - root.y
-            scaleX = 1f + (38f / WindPresenceSize - 1f) * f
+            translationX = header.x + 3.dp.toPx() - root.x
+            translationY = header.y + 3.dp.toPx() - root.y
+            scaleX = WindHeaderFace.toFloat() / WindPresenceSize
             scaleY = scaleX
-            rotationZ = -10f * arc
         }.graphicsLayer {
             // La reacció, a una capa pròpia que gira des dels peus; l'esclat de la resposta el fa la cara en passar a DONE.
             val n = perch.act.value
@@ -443,19 +415,21 @@ internal fun BoxScope.WindPresence(perch: WindPerch, up: Boolean, mood: WindMood
             val swing = sin(n * 6f * PI.toFloat()) * (1f - n) * 7.dp.toPx()
             when (perch.reaction) {
                 WindReaction.NOD -> translationY = swing
-                // S'inclina cap al fil (a la seva dreta), una mica més gran, i torna.
+                // Un saltet cap al fil, una mica més gran, i torna: la resposta acaba d'arribar.
                 WindReaction.LEAN -> {
                     val lean = sin(PI.toFloat() * n)
-                    translationX = 7.dp.toPx() * lean
-                    translationY = -4.dp.toPx() * lean
-                    rotationZ = 8f * lean
-                    scaleX = 1f + .06f * lean
-                    scaleY = scaleX
+                    translationY = -8.dp.toPx() * lean
+                    rotationZ = -6f * sin(2f * PI.toFloat() * n) * (1f - n)
+                    scaleX = 1f + .12f * lean
+                    scaleY = 1f + .12f * lean
                 }
                 WindReaction.SHAKE -> translationX = swing
             }
         }.semantics { contentDescription = label }.testTag("wind-presence"))
 }
+
+/** Mida (dp) de la cara a la capçalera del xat. */
+internal const val WindHeaderFace = 38
 
 /**
  * El fil s'esvaeix sota la capçalera flotant: sense això el text es llegia
@@ -703,12 +677,30 @@ internal fun VentsComposer(
             }
             // Mentre el vent treballa: amb text, enviar (el missatge entra
             // com a steer, sense aturar el torn); sense text, «atura».
-            when {
-                busy && onStop != null && field.text.isBlank() -> IconButton(onClick = onStop,
+            // Micròfon, enviar i aturar es transformen l'un en l'altre (gira i creix amb una molla)
+            // en lloc de substituir-se de cop: és el botó que més es toca de l'app.
+            val action = when {
+                busy && onStop != null && field.text.isBlank() -> 0
+                field.text.isBlank() && dictate != null -> 1
+                else -> 2
+            }
+            val motion = windMotionEnabled()
+            AnimatedContent(action, label = "composer-action", contentAlignment = Alignment.Center,
+                transitionSpec = {
+                    if (!motion) EnterTransition.None togetherWith ExitTransition.None
+                    else (scaleIn(spring(dampingRatio = .55f, stiffness = 800f), initialScale = .4f) + fadeIn(tween(120)) +
+                        androidx.compose.animation.expandIn(expandFrom = Alignment.Center)) togetherWith
+                        (scaleOut(tween(110), targetScale = .4f) + fadeOut(tween(90)))
+                }) { which ->
+            val spin = remember { Animatable(if (motion) -90f else 0f) }
+            LaunchedEffect(Unit) { if (spin.value != 0f) spin.animateTo(0f, spring(dampingRatio = .6f, stiffness = 500f)) }
+            Box(Modifier.graphicsLayer { rotationZ = spin.value }) {
+            when (which) {
+                0 -> if (onStop != null) IconButton(onClick = onStop,
                     modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(SendBg)) {
                     Icon(Icons.Rounded.Stop, tr(lang, "app.vents.stop"), tint = SendFg, modifier = Modifier.size(20.dp))
                 }
-                field.text.isBlank() && dictate != null -> IconButton(onClick = dictate,
+                1 -> if (dictate != null) IconButton(onClick = dictate,
                     modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(Ink.copy(alpha = .07f))) {
                     Icon(Icons.Rounded.Mic, voiceCopy(lang, "dictate"), tint = Ink, modifier = Modifier.size(21.dp))
                 }
@@ -719,6 +711,8 @@ internal fun VentsComposer(
                     Icon(Icons.Rounded.ArrowUpward, tr(lang, "app.vents.send"), tint = if (canSend) SendFg else Muted,
                         modifier = Modifier.size(21.dp))
                 }
+            }
+            }
             }
         }
     }

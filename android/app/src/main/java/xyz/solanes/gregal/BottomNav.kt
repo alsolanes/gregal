@@ -1,6 +1,23 @@
 package xyz.solanes.gregal
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -150,8 +167,17 @@ internal fun GregalBottomBar(
         NavDest.all.forEach { dest ->
             val on = dest == current
             val badge = when (dest) { NavDest.Chats -> unread; NavDest.Today -> today; NavDest.Work -> work; else -> 0 }
+            val motion = windMotionEnabled()
             val tint by animateColorAsState(if (on) Ink else Muted, label = "nav-tint")
             val pill by animateColorAsState(if (on) SeaSoft(.16f) else Color.Transparent, label = "nav-pill")
+            // La píndola s'eixampla des del centre (com l'indicador de Material 3) i la icona fa
+            // un saltet amb molla: el toc es nota a la barra, no només a la pantalla que canvia.
+            val pillWidth by animateDpAsState(if (on) 56.dp else 28.dp,
+                if (motion) spring(dampingRatio = .6f, stiffness = 500f) else snap(), label = "nav-pill-width")
+            val pop = remember { Animatable(1f) }
+            LaunchedEffect(on) {
+                if (on && motion) { pop.snapTo(.82f); pop.animateTo(1f, spring(dampingRatio = .38f, stiffness = 600f)) }
+            }
             Column(
                 Modifier.weight(1f).clip(GregalShape.large)
                     .clickable(role = Role.Tab, onClick = { onSelect(dest) })
@@ -162,13 +188,25 @@ internal fun GregalBottomBar(
                 verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(width = 52.dp, height = 28.dp).background(pill, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                        Icon(navIcon(dest), null, tint = tint, modifier = Modifier.size(20.dp))
+                    Box(Modifier.size(width = 56.dp, height = 30.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(width = pillWidth, height = 30.dp).background(pill, RoundedCornerShape(50)))
+                        Icon(navIcon(dest), null, tint = tint, modifier = Modifier.size(21.dp)
+                            .graphicsLayer { scaleX = pop.value; scaleY = pop.value })
                     }
-                    if (badge > 0) Surface(shape = RoundedCornerShape(999.dp), color = Sea,
-                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-4).dp).testTag("nav-badge-$dest")) {
-                        Text(unreadBadge(badge), color = OnSea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 5.dp))
+                    // La insígnia apareix amb un bot i el número canvia rodant, no de cop.
+                    androidx.compose.animation.AnimatedVisibility(badge > 0, Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-4).dp),
+                        enter = if (motion) scaleIn(spring(dampingRatio = .45f, stiffness = 700f)) + fadeIn() else EnterTransition.None,
+                        exit = if (motion) scaleOut(tween(120)) + fadeOut(tween(120)) else ExitTransition.None) {
+                        Surface(shape = RoundedCornerShape(999.dp), color = Sea, modifier = Modifier.testTag("nav-badge-$dest")) {
+                            AnimatedContent(unreadBadge(badge.coerceAtLeast(1)), label = "nav-badge-count",
+                                transitionSpec = {
+                                    if (motion) (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
+                                    else EnterTransition.None togetherWith ExitTransition.None
+                                }) { n ->
+                                Text(n, color = OnSea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 5.dp))
+                            }
+                        }
                     }
                 }
                 Text(navLabel(lang, dest, if (dest == NavDest.Winds) windsName else ""), color = tint,
