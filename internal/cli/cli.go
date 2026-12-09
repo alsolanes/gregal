@@ -135,6 +135,10 @@ func Main(b Build) {
 		runMCP(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "google" {
+		runGoogle(os.Args[2:])
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "skills" {
 		runSkills(os.Args[2:])
 		return
