@@ -22,6 +22,8 @@ class El {
   click() { return this.onclick?.({ target: this }); }
   querySelector() { return null; }
   contains() { return false; }
+  focus() {}
+  select() {}
 }
 
 const els = new Map();
@@ -332,5 +334,166 @@ test('the theme picker saves the chosen theme and repaints the page with it', as
   } finally {
     window.gregal.api = api;
     await byId('docsTheme').onclick();
+  }
+});
+
+// El menú «Fitxer»: obre un fitxer d'Office com a document viu, en fa una
+// còpia, en canvia el nom al lloc del títol i l'esborra; tot amb l'scope
+// del document obert, i a l'inici només s'hi pot obrir un fitxer.
+test('the File menu opens an Office file, copies, renames and deletes the document', async () => {
+  await load;
+  const api = window.gregal.api;
+  const sent = [];
+  const homes = [];
+  const confirm = globalThis.confirm;
+  window.gregal.api = async (url, opts = {}) => {
+    if (opts.method && opts.method !== 'GET') sent.push([opts.method, url, typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body]);
+    if (url.startsWith('/api/docs/import')) return json({ id: 'n1', title: 'Informe', kind: 'doc', blocks: [] });
+    if (url.includes('/duplicate')) return json({ id: 'c1', title: 'Copy of Carta', kind: 'doc', blocks: [] });
+    if (opts.method === 'PATCH') return json({ id: 'w1', title: JSON.parse(opts.body).title });
+    if (opts.method === 'DELETE') return json({ ok: true });
+    return api(url, opts);
+  };
+  const menu = async () => {
+    const from = made.length;
+    await byId('docsFile').onclick();
+    assert.equal(byId('docsFileMenu').hidden, false);
+    assert.equal(byId('docsFile').attributes['aria-expanded'], 'true');
+    const items = made.slice(from).filter(e => e.className.startsWith('file-'));
+    return Object.fromEntries(items.map(e => [e.className.slice(5), e]));
+  };
+  try {
+    window.gregalDocs.open('w1', 'mine');
+    await settle();
+    assert.equal(byId('docsFile').textContent, 'File');
+    let m = await menu();
+    assert.deepEqual(Object.keys(m), ['open', 'dup', 'rename', 'download', 'delete']);
+    assert.ok(Object.values(m).every(e => !e.hidden), 'every action is there for an open document');
+    assert.equal(m.download.textContent, 'Download as Word (.docx)');
+
+    // Obre un fitxer d'Office: el cos és el fitxer, el nom va a ?filename=.
+    const file = { name: 'Informe 2027.docx' };
+    calls.length = 0;
+    await byId('docsImportFile').onchange({ target: { files: [file], value: 'C:\\fakepath\\Informe 2027.docx' } });
+    await settle();
+    assert.deepEqual(sent.at(-1), ['POST', '/api/docs/import?filename=Informe%202027.docx&scope=mine', file]);
+    assert.ok(calls.includes('/api/docs/n1/stream?scope=mine'), 'the imported document opens');
+
+    // Fes-ne una còpia: «Copy of …» en l'idioma de l'app, i s'obre la còpia.
+    window.gregalDocs.open('w1', 'mine');
+    await settle();
+    m = await menu();
+    calls.length = 0;
+    await m.dup.onclick();
+    await settle();
+    assert.equal(byId('docsFileMenu').hidden, true, 'choosing closes the menu');
+    assert.deepEqual(sent.at(-1), ['POST', '/api/docs/w1/duplicate?scope=mine', { title: 'Copy of Carta' }]);
+    assert.ok(calls.includes('/api/docs/c1/stream?scope=mine'), 'the copy opens');
+
+    // Canvia el nom: un camp al lloc del títol; Retorn el desa i la descàrrega pren el nom nou.
+    window.gregalDocs.open('w1', 'mine');
+    await settle();
+    m = await menu();
+    await m.rename.onclick();
+    assert.equal(byId('docsRename').hidden, false);
+    assert.equal(byId('docsList').hidden, true);
+    assert.equal(byId('docsRename').value, 'Carta');
+    byId('docsRename').value = '  Carta nova ';
+    byId('docsRename').onkeydown({ key: 'Enter', preventDefault() {} });
+    await settle();
+    assert.deepEqual(sent.at(-1), ['PATCH', '/api/docs/w1?scope=mine', { title: 'Carta nova' }]);
+    assert.equal(byId('docsRename').hidden, true);
+    assert.equal(byId('docsList').hidden, false);
+    assert.equal(byId('docsDownload').href, '/api/docs/w1/export?format=docx&name=Carta%20nova.docx&scope=mine');
+    // Esc no desa res.
+    m = await menu();
+    await m.rename.onclick();
+    byId('docsRename').value = 'Una altra';
+    const before = sent.length;
+    byId('docsRename').onkeydown({ key: 'Escape', preventDefault() {} });
+    byId('docsRename').onblur();
+    await settle();
+    assert.equal(sent.length, before, 'Escape leaves the name as it was');
+
+    // Esborra: només si la persona ho confirma, i després torna a l'inici.
+    window.gregalDocHome = { home: (box, lists) => homes.push(lists) };
+    globalThis.confirm = () => false;
+    m = await menu();
+    await m.delete.onclick();
+    assert.equal(sent.length, before, 'nothing is deleted without confirming');
+    globalThis.confirm = () => true;
+    m = await menu();
+    await m.delete.onclick();
+    await settle();
+    assert.deepEqual(sent.at(-1), ['DELETE', '/api/docs/w1?scope=mine', undefined]);
+    assert.equal(homes.length, 1, 'back to the home after deleting');
+
+    // A l'inici, només «Obre un fitxer d'Office», que va a «Els meus documents».
+    m = await menu();
+    assert.equal(m.open.hidden, false);
+    for (const k of ['dup', 'rename', 'download', 'delete']) assert.equal(m[k].hidden, true, k + ' is hidden in the home');
+    await byId('docsImportFile').onchange({ target: { files: [{ name: 'Pla.pptx' }], value: '' } });
+    assert.equal(sent.at(-1)[1], '/api/docs/import?filename=Pla.pptx&scope=mine');
+  } finally {
+    globalThis.confirm = confirm;
+    window.gregal.api = api;
+    delete window.gregalDocHome;
+    byId('docsClose').click();
+  }
+});
+
+// Si el document s'esborra en una altra finestra, el stream ho diu i el
+// panell torna a l'inici en lloc de tornar-lo a obrir.
+test('a document deleted elsewhere goes back to the home', async () => {
+  await load;
+  const api = window.gregal.api;
+  const homes = [];
+  window.gregalDocHome = { home: (box, lists) => homes.push(lists) };
+  let sent = false;
+  window.gregal.api = async (url, opts) => {
+    if (url.startsWith('/api/docs/r1/stream')) {
+      return { ok: true, body: { getReader: () => ({ read: () => {
+        if (sent) return new Promise(() => {});
+        sent = true;
+        return Promise.resolve({ done: false, value: new TextEncoder().encode('event: block\ndata: {"op":"remove","version":3,"author":"user"}\n\n') });
+      } }) } };
+    }
+    return api(url, opts);
+  };
+  try {
+    window.gregalDocs.open('r1', 'mine');
+    await settle();
+    await settle();
+    assert.equal(homes.length, 1);
+  } finally {
+    window.gregal.api = api;
+    delete window.gregalDocHome;
+    byId('docsClose').click();
+  }
+});
+
+// Un canvi de nom en una altra finestra arriba pel stream: la descàrrega pren el nom nou.
+test('a rename elsewhere updates the download name', async () => {
+  await load;
+  const api = window.gregal.api;
+  let sent = false;
+  window.gregal.api = async (url, opts) => {
+    if (url.startsWith('/api/docs/w1/stream')) {
+      return { ok: true, body: { getReader: () => ({ read: () => {
+        if (sent) return new Promise(() => {});
+        sent = true;
+        return Promise.resolve({ done: false, value: new TextEncoder().encode('event: block\ndata: {"op":"title","title":"Carta final","version":3,"author":"user"}\n\n') });
+      } }) } };
+    }
+    return api(url, opts);
+  };
+  try {
+    window.gregalDocs.open('w1', 'mine');
+    await settle();
+    await settle();
+    assert.equal(byId('docsDownload').href, '/api/docs/w1/export?format=docx&name=Carta%20final.docx&scope=mine');
+  } finally {
+    window.gregal.api = api;
+    byId('docsClose').click();
   }
 });

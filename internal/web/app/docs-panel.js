@@ -17,14 +17,18 @@ const state = { id: '', visible: false, scope: '', kind: '', title: '', theme: '
 // és sempre.
 const standalone = !!window.gregalDocsStandalone;
 let studio = false;
+// Els fitxers d'Office que «Fitxer → Obre» converteix en un document viu (POST /api/docs/import).
+const IMPORT_TYPES = '.docx,.docm,.dotx,.dotm,.pptx,.pptm,.potx,.potm,.xlsx,.xlsm,.xltx,.xltm';
 let ctrl = null;
 
 const pane = document.createElement('aside');
 pane.id = 'docsPanel';
 pane.hidden = true;
-pane.innerHTML = '<header><button id="docsHome" type="button"></button><span id="docsKind" aria-hidden="true"></span><select id="docsList"></select>' +
+pane.innerHTML = '<header><button id="docsHome" type="button"></button><button id="docsFile" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="docsFileMenu"></button>' +
+  '<span id="docsKind" aria-hidden="true"></span><select id="docsList"></select><input id="docsRename" type="text" maxlength="200" hidden>' +
   '<span class="ds-spacer"></span><button id="docsTheme" type="button" aria-haspopup="dialog" aria-expanded="false"></button><a id="docsDownload"></a><button id="docsAIBtn" type="button"></button>' +
   '<button id="docsExpand" type="button"></button><button id="docsWindow" type="button"></button><button id="docsClose" type="button">×</button></header>' +
+  '<div id="docsFileMenu" role="menu" hidden></div><input id="docsImportFile" type="file" hidden accept="' + IMPORT_TYPES + '">' +
   '<div id="docsThemes" role="dialog" hidden></div><input id="docsThemeFile" type="file" hidden accept=".thmx,.dotx,.docx,.dotm,.docm,.potx,.pptx,.potm,.pptm,.xltx,.xlsx,.xml">' +
   '<div id="docsMain"><div id="docsBody" class="body"></div><aside id="docsAI" hidden></aside></div>';
 $('workbench').append(pane);
@@ -41,6 +45,11 @@ const ICON = {
   close: 'M18 6 6 18M6 6l12 12',
   plus: 'M12 5v14M5 12h14',
   upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
+  chevron: 'M6 9l6 6 6-6',
+  folder: 'M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z',
+  copy: 'M8 8h12v12H8zM4 16V4h12',
+  pencil: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6',
   image: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM21 15l-5-5L5 21M10 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
 };
 const glyph = (d, size = 16) => 'content:"";flex:none;width:' + size + 'px;height:' + size + 'px;background:currentColor;-webkit-mask:' + mask(d) + ' center/contain no-repeat;mask:' + mask(d) + ' center/contain no-repeat';
@@ -50,10 +59,22 @@ const PRIMARY = 'background:var(--accent);border-color:var(--accent);color:var(-
 style.textContent = '#docsPanel[hidden]{display:none}#docsPanel{flex:0 0 460px;width:460px;min-width:0;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);overflow:hidden}' +
   '#docsPanel :is(button,a,select,input,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:1px}' +
   // Capçalera: el títol del document (la llista), la descàrrega i dues icones.
-  '#docsPanel header{display:flex;gap:4px;align-items:center;min-height:48px;box-sizing:border-box;padding:8px 8px 8px 10px;border-bottom:1px solid var(--line)}' +
-  '#docsList{flex:1;min-width:0;height:32px;padding:0 6px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);font-weight:600;font-size:var(--t3);line-height:1;font-family:inherit;text-overflow:ellipsis;cursor:pointer;transition:border-color .15s,background-color .15s}' +
+  // En un panell estret, els botons passen a una segona fila abans que el títol desaparegui.
+  '#docsPanel header{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:48px;box-sizing:border-box;padding:8px 8px 8px 10px;border-bottom:1px solid var(--line)}' +
+  '#docsList{flex:1 1 9em;min-width:7em;height:32px;padding:0 6px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);font-weight:600;font-size:var(--t3);line-height:1;font-family:inherit;text-overflow:ellipsis;cursor:pointer;transition:border-color .15s,background-color .15s}' +
   '#docsList option{background:var(--panel);color:var(--ink);font-weight:400}' +
-  '#docsDownload{' + BTN + '}#docsDownload::before{' + glyph(ICON.download, 15) + '}' +
+  // La descàrrega és un botó amb el format escrit, que no s'encongeix fins a quedar-se en una icona.
+  '#docsDownload{' + BTN + ';flex:none}#docsDownload::before{' + glyph(ICON.download, 15) + '}#docsDownload[hidden]{display:none}' +
+  // «Fitxer»: el menú del document (obre un fitxer d'Office, duplica, canvia el nom, baixa, esborra).
+  '#docsFile{' + BTN + ';flex:none;gap:4px;padding:0 8px 0 10px;border-color:transparent;background:transparent}#docsFile::after{' + glyph(ICON.chevron, 13) + ';opacity:.7}#docsFile[aria-expanded="true"]{background:var(--accent-soft-hi)}' +
+  '#docsRename{flex:1 1 9em;min-width:7em;height:32px;box-sizing:border-box;padding:0 9px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--ink);font-weight:600;font-size:var(--t3);font-family:inherit}#docsRename[hidden]{display:none}' +
+  '#docsFileMenu{position:absolute;z-index:6;top:48px;left:8px;width:min(290px,calc(100% - 16px));display:flex;flex-direction:column;box-sizing:border-box;padding:5px;border:1px solid var(--line-hi);border-radius:10px;background:var(--panel);box-shadow:0 12px 32px -10px rgba(0,0,0,.45)}#docsFileMenu[hidden]{display:none}' +
+  '#docsFileMenu button{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;column-gap:10px;width:100%;padding:7px 9px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer;font:inherit;font-size:var(--t2);text-align:left}#docsFileMenu button[hidden]{display:none}' +
+  '#docsFileMenu button::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;color:var(--muted)}#docsFileMenu small{grid-column:2;color:var(--muted);font-size:var(--t1)}' +
+  '#docsFileMenu hr{width:100%;margin:4px 0;border:0;border-top:1px solid var(--line)}#docsFileMenu hr[hidden]{display:none}' +
+  '#docsFileMenu .file-open{--icon:' + mask(ICON.folder) + '}#docsFileMenu .file-dup{--icon:' + mask(ICON.copy) + '}#docsFileMenu .file-rename{--icon:' + mask(ICON.pencil) + '}#docsFileMenu .file-download{--icon:' + mask(ICON.download) + '}' +
+  '#docsFileMenu .file-delete{--icon:' + mask(ICON.trash) + ';color:var(--red)}#docsFileMenu .file-delete::before{color:var(--red)}' +
+  '@media(hover:hover){#docsFile:hover{background:var(--hover-alt)}#docsFileMenu button:hover{background:var(--hover-alt)}}#docsFileMenu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}' +
   '#docsWindow,#docsClose{display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;font-size:0;transition:background-color .15s,color .15s}' +
   '#docsWindow::before{' + glyph(ICON.window) + '}#docsClose::before{' + glyph(ICON.close, 18) + '}#docsClose{margin-left:auto}' +
   '#docsBody{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px 20px}' +
@@ -158,6 +179,18 @@ style.textContent = '#docsPanel[hidden]{display:none}#docsPanel{flex:0 0 460px;w
   // Les caixes que la persona ha mogut o redimensionat (deck-view.js), les taules i el formulari d'imatge.
   // La nansa de redimensionar és ::before: el ::after del títol és el filet del tema.
   '#docsBody .slide [data-box]{position:relative}#docsBody .slide .slide-box{position:absolute;margin:0;box-sizing:border-box;overflow:hidden}#docsBody .slide .slide-box img{width:100%;height:100%;max-height:none;object-fit:contain}#docsBody .slide .slide-pic img{display:block;margin:0 auto}#docsBody .slide table{border-collapse:collapse;font-size:2.2cqw}#docsBody .slide th{background:var(--deck-primary,#1F4E79);color:#fff;text-align:left}#docsBody .slide th,#docsBody .slide td{padding:.5cqw 1cqw;border-bottom:1px solid #D0D0D0}#docsBody .slide .slide-moving{outline:1px solid var(--accent);opacity:.85;z-index:1}@media(hover:hover){#docsBody .deck-slide:hover .slide [data-box]:hover{outline:1px dashed var(--accent);outline-offset:2px}#docsBody .deck-slide:hover .slide [data-box]:hover::before{content:"";position:absolute;right:-5px;bottom:-5px;width:7px;height:7px;border:1px solid var(--accent);background:#fff;pointer-events:none}}#docsBody .deck-slide:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}#docsBody .deck-image-field{display:flex;gap:6px}#docsBody .deck-image-field input{flex:1}#docsBody .deck-image-field button{flex:none}' +
+  // Gràfics (SVG com el pptx), formes, fons i els layouts dibuixats (hero,
+  // quote, steps, cards): mides en cqw, 1 punt del pptx = 100/960 cqw.
+  '#docsBody .slide:has(.slide-chart){display:flex;flex-direction:column}#docsBody .slide>.slide-chart:not(.slide-box),#docsBody .slide-cols:has(>.slide-chart){flex:1;min-height:0}#docsBody .slide-chart{display:flex;min-height:0}#docsBody .slide-chart-svg{width:100%;height:100%;overflow:visible}#docsBody .slide-chart-svg text{font-family:var(--deck-body-font,Calibri),system-ui,sans-serif}' +
+  '#docsBody .slide .slide-shape{overflow:visible}#docsBody .slide-shape-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#docsBody .slide-shape-text{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:.375cqw .75cqw;overflow:hidden;text-align:center;font-size:1.875cqw;line-height:1.2}#docsBody .slide-shape-text p{margin:0}#docsBody .slide-shape-line .slide-shape-svg{min-width:1px;min-height:1px}#docsBody .slide-shape-line::before{content:"";position:absolute;inset:-6px}' +
+  '#docsBody .slide-bg-image{background-size:cover;background-position:center}' +
+  '#docsBody .slide-hero{background:var(--deck-dark,#1F2A44);color:#fff}#docsBody .slide .slide-cover img{width:100%;height:100%;max-height:none;object-fit:cover}#docsBody .slide-scrim{position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,0) 30%,rgba(0,0,0,.7));pointer-events:none}#docsBody .slide-hero h2{margin:0;padding:0;border:0;color:#fff;font-size:5cqw;line-height:1.1}#docsBody .slide-hero p{color:#F2F2F2;font-size:2.083cqw}#docsBody .slide-anchor-b{display:flex;flex-direction:column;justify-content:flex-end}#docsBody .slide h2.slide-drawn-title{margin:0;padding:0;border:0;font-size:3.75cqw;line-height:.95}' +
+  '#docsBody .slide-quote{background:var(--deck-light,#EAF1F8)}#docsBody .slide-quote-title{font-weight:700;font-size:2.083cqw;color:var(--deck-primary,#1F4E79)}#docsBody .slide-quote-text{display:flex;flex-direction:column;justify-content:center;text-align:center;font-style:italic;font-size:3.333cqw;line-height:1.2;color:var(--deck-dark,#1F2A44)}#docsBody .slide-quote-text p,#docsBody .slide-quote-text ul{margin:0}#docsBody .slide-quote-mark{font-style:normal;font-weight:700;font-size:10cqw;line-height:.6;color:var(--deck-accent,#2E86AB)}#docsBody .slide-quote-by{text-align:center;font-size:1.875cqw;color:var(--deck-muted,#6B7280)}' +
+  '#docsBody .slide-stepbar{display:flex;gap:2cqw;align-items:flex-start}#docsBody .slide-step{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.2}#docsBody .slide-step-dot{position:relative;z-index:1;display:flex;flex:none;align-items:center;justify-content:center;width:var(--d);height:var(--d);margin-bottom:2.5cqw;border-radius:50%;background:var(--deck-accent,#2E86AB);color:#fff;font-weight:700;font-size:2.083cqw}#docsBody .slide-step b{font-size:2.083cqw;color:var(--deck-dark,#1F2A44)}#docsBody .slide-step span:not(.slide-step-dot){margin-top:.6cqw;font-size:1.5625cqw;color:var(--deck-text,#222)}#docsBody .slide-steps-line{position:absolute;height:.156cqw;background:var(--deck-muted,#6B7280)}' +
+  '#docsBody .slide-cardgrid{display:grid;gap:2cqw}#docsBody .slide-card{display:flex;flex-direction:column;gap:.6cqw;min-width:0;min-height:0;overflow:hidden;box-sizing:border-box;padding:1.5cqw;border-radius:var(--r);background:var(--deck-light,#EAF1F8);line-height:1.2}#docsBody .slide-card b{font-size:2.083cqw;color:var(--deck-primary,#1F4E79)}#docsBody .slide-card span{font-size:1.5625cqw;color:var(--deck-text,#222)}' +
+  // El fons i les formes al formulari.
+  '#docsBody .deck-extra{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px}#docsBody .deck-extra legend{padding:0 4px;font-size:var(--t1);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}' +
+  '#docsBody .deck-color{display:flex;gap:6px;align-items:center}#docsBody .deck-form .deck-color input[type=color]{flex:none;width:40px;height:32px;padding:2px}#docsBody .deck-shape,#docsBody .deck-shape-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#docsBody .deck-shapes{display:flex;flex-direction:column;gap:6px}#docsBody .deck-form .deck-shape select{width:auto}#docsBody .deck-form .deck-shape>input{flex:1;width:auto;min-width:120px}#docsBody .deck-form .deck-shape-front{flex-direction:row;align-items:center;gap:4px}#docsBody .deck-form .deck-shape-front input{width:auto}' +
   '#docsBody .deck-form{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line-hi);border-radius:10px;background:var(--surface);cursor:auto}#docsBody .deck-form h3{margin:0;font-size:var(--t1);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}' +
   '#docsBody .deck-form label{display:flex;flex-direction:column;gap:4px;font-size:var(--t2);font-weight:500;color:var(--muted)}#docsBody .deck-form input,#docsBody .deck-form select,#docsBody .deck-form textarea{box-sizing:border-box;width:100%;padding:7px 9px;border:1px solid var(--line-hi);border-radius:6px;background:var(--bg);color:var(--ink);font:var(--t2)/1.5 system-ui,sans-serif}' +
   '#docsBody .deck-form-buttons,#docsBody .deck-add{display:flex;gap:6px;flex-wrap:wrap}#docsBody .deck-empty{margin:0 0 16px;padding:28px 18px;border:1px dashed var(--line-hi);border-radius:10px;color:var(--muted);text-align:center}' +
@@ -380,6 +413,7 @@ function renderThemes() {
 
 $('docsTheme').onclick = async () => {
   if (!$('docsThemes').hidden) { closeThemes(); return; }
+  closeFileMenu();
   try {
     await loadThemes();
   } catch (err) {
@@ -398,6 +432,7 @@ $('docsThemes').addEventListener('keydown', e => {
 });
 document.addEventListener('pointerdown', e => {
   if (!$('docsThemes').hidden && !$('docsThemes').contains(e.target) && e.target !== $('docsTheme')) closeThemes();
+  if (!$('docsFileMenu').hidden && !$('docsFileMenu').contains(e.target) && e.target !== $('docsFile')) closeFileMenu();
 });
 $('docsThemeFile').onchange = async e => {
   const file = e.target.files?.[0];
@@ -410,6 +445,153 @@ $('docsThemeFile').onchange = async e => {
   await chooseTheme(body.name);
   renderThemes();
 };
+
+// ---- «Fitxer»: obre un fitxer d'Office, duplica, canvia el nom, baixa, esborra ----
+// A l'inici (cap document obert) només s'hi pot obrir un fitxer, que va a «Els
+// meus documents»; amb un document obert, el nou va al mateix lloc que aquest.
+
+function closeFileMenu() {
+  $('docsFileMenu').hidden = true;
+  $('docsFile').setAttribute('aria-expanded', 'false');
+}
+
+const failed = async r => G().sys((await r.json().catch(() => ({}))).error || r.statusText || ('HTTP ' + r.status));
+
+function renderFileMenu() {
+  const doc = !!state.id;
+  const [format, label] = DOWNLOADS[state.kind] || DOWNLOADS.doc;
+  const item = (cls, text, act, hint) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.setAttribute('role', 'menuitem');
+    b.textContent = text;
+    if (hint) {
+      const s = document.createElement('small');
+      s.textContent = hint;
+      b.append(s);
+    }
+    b.hidden = !doc && cls !== 'file-open';
+    b.onclick = () => { closeFileMenu(); return act(); };
+    return b;
+  };
+  const sep = () => { const h = document.createElement('hr'); h.hidden = !doc; return h; };
+  const items = [
+    item('file-open', tx("Obre un fitxer d'Office…", 'Open an Office file…'), () => $('docsImportFile').click(), tx('Word, PowerPoint o Excel, com a document viu', 'Word, PowerPoint or Excel, as a live document')),
+    sep(),
+    item('file-dup', tx('Fes-ne una còpia', 'Make a copy'), duplicate),
+    item('file-rename', tx('Canvia el nom…', 'Rename…'), startRename),
+    item('file-download', label() + ' (.' + format + ')', () => $('docsDownload').onclick({ preventDefault() {} })),
+    sep(),
+    item('file-delete', tx('Esborra…', 'Delete…'), remove),
+  ];
+  $('docsFileMenu').replaceChildren(...items);
+  $('docsFileMenu').setAttribute('aria-label', tx('Fitxer', 'File'));
+  return items;
+}
+
+$('docsFile').onclick = () => {
+  if (!$('docsFileMenu').hidden) { closeFileMenu(); return; }
+  closeThemes();
+  const items = renderFileMenu();
+  // Just sota la capçalera, que en un panell estret fa dues files.
+  $('docsFileMenu').style.top = (pane.querySelector('header')?.offsetHeight || 48) + 'px';
+  $('docsFileMenu').hidden = false;
+  $('docsFile').setAttribute('aria-expanded', 'true');
+  items[0].focus?.();
+};
+// Fletxes amunt i avall entre les opcions; Esc tanca i torna al botó.
+$('docsFileMenu').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeFileMenu(); $('docsFile').focus(); return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const items = [...$('docsFileMenu').querySelectorAll('button:not([hidden])')];
+  const i = items.indexOf(document.activeElement);
+  items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+});
+
+$('docsImportFile').onchange = async e => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const scope = state.id ? state.scope : 'mine';
+  const r = await G().api(withScope('/api/docs/import?filename=' + encodeURIComponent(file.name), scope), { method: 'POST', body: file });
+  if (!r.ok) { await failed(r); return; }
+  open((await r.json()).id, scope);
+};
+
+async function duplicate() {
+  const { id, scope } = state;
+  const r = await G().api(withScope('/api/docs/' + encodeURIComponent(id) + '/duplicate', scope), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: tx(/^h?[aeiouàèéíòóú]/i.test(state.title) ? "Còpia d'" : 'Còpia de ', 'Copy of ') + state.title }),
+  });
+  if (!r.ok) { await failed(r); return; }
+  open((await r.json()).id, scope);
+}
+
+// El nom es canvia al lloc del títol: Retorn (o sortir del camp) el desa, Esc el deixa com era.
+function startRename() {
+  const input = $('docsRename');
+  input.value = state.title;
+  input.setAttribute('aria-label', tx('Nom del document', 'Document name'));
+  $('docsList').hidden = true;
+  input.hidden = false;
+  input.focus?.();
+  input.select?.();
+}
+
+function stopRename() {
+  $('docsRename').hidden = true;
+  $('docsList').hidden = !state.id;
+}
+
+async function rename() {
+  const input = $('docsRename');
+  if (input.hidden) return;
+  const title = input.value.trim();
+  stopRename();
+  if (!title || title === state.title) return;
+  const r = await G().api(withScope('/api/docs/' + encodeURIComponent(state.id), state.scope), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }),
+  });
+  if (!r.ok) { await failed(r); return; }
+  titleChanged((await r.json()).title);
+}
+$('docsRename').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); rename(); }
+  if (e.key === 'Escape') { e.preventDefault(); stopRename(); $('docsFile').focus(); }
+};
+$('docsRename').onblur = () => rename();
+
+// titleChanged posa el títol nou a la llista, a la descàrrega i a la finestra pròpia.
+function titleChanged(title) {
+  if (!title || !state.id) return;
+  state.title = title;
+  setDownload(state.id, state.scope, state.kind, title);
+  list();
+  if (location.pathname?.startsWith('/app/doc/')) document.title = title + ' · Gregal';
+}
+
+async function remove() {
+  const what = { deck: tx('la presentació', 'the presentation'), sheet: tx('el full de càlcul', 'the spreadsheet') }[state.kind] || tx('el document', 'the document');
+  if (!confirm(tx('Esborrar ' + what + ' «' + state.title + '»? Ja no sortirà a la llista.', 'Delete ' + what + ' “' + state.title + '”? It will no longer be listed.'))) return;
+  const r = await G().api(withScope('/api/docs/' + encodeURIComponent(state.id), state.scope), { method: 'DELETE' });
+  if (!r.ok) { await failed(r); return; }
+  removed();
+}
+
+// removed tanca un document que ja no hi és (esborrat aquí o en una altra
+// finestra): es torna a l'inici; a la finestra pròpia, que no en té, s'avisa.
+function removed() {
+  ctrl?.abort();
+  if (window.gregalDocStudio || window.gregalDocHome) { home(); return; }
+  state.id = '';
+  show(true);
+  const p = document.createElement('p');
+  p.className = 'docs-home-empty';
+  p.textContent = tx('Aquest document s’ha esborrat.', 'This document was deleted.');
+  $('docsBody').replaceChildren(p);
+}
 
 $('docsWindow').onclick = () => {
   const s = window.gregalSession || 'default';
@@ -489,6 +671,15 @@ const DOWNLOADS = {
   sheet: ['xlsx', () => tx('Descarrega en Excel', 'Download as Excel')],
 };
 
+// setDownload posa al botó de baixar l'exportació del document, amb el títol com a nom del fitxer.
+function setDownload(id, scope, kind, title) {
+  const [format, label] = DOWNLOADS[kind] || DOWNLOADS.doc;
+  const a = $('docsDownload');
+  a.href = withScope('/api/docs/' + encodeURIComponent(id) + '/export?format=' + format + '&name=' + encodeURIComponent(title + '.' + format), scope);
+  a.textContent = label();
+  a.title = label() + ' (.' + format + ')';
+}
+
 // page posa al cos la pàgina d'un document de text amb el tema de
 // l'exportació a Word, i a sobre el lloc de la barra d'eines, que queda
 // fix en desplaçar la pàgina. Torna l'element on es pinta el document.
@@ -533,7 +724,6 @@ async function follow(id, scope, my, write, ask) {
   const kind = doc.kind || 'doc';
   Object.assign(state, { kind, title: doc.title });
   $('docsKind').className = 'docs-kind-' + kind;
-  const [format, label] = DOWNLOADS[doc.kind] || DOWNLOADS.doc;
   const view = { deck: window.gregalDeckView, sheet: window.gregalSheetView }[doc.kind] || window.gregalDocView;
   // Només un nom de la llista: el que no s'hi troba no era un tema.
   const before = 'gregal_doc_theme:' + scope + ':' + id, old = store.get(before);
@@ -550,8 +740,7 @@ async function follow(id, scope, my, write, ask) {
   let box = $('docsBody');
   if (view === window.gregalDocView) box = await page(box, scope, my, state.theme);
   else if (kind === 'deck') await paint(box, scope, state.theme, my.signal);
-  $('docsDownload').href = at('/export?format=' + format + '&name=' + encodeURIComponent(doc.title + '.' + format));
-  $('docsDownload').textContent = label();
+  setDownload(id, scope, kind, doc.title);
   if (studio && (aiWanted() || ask)) mountAI();
   if (ask) state.ai?.send(ask);
   const v = view.view(box, doc, window.gregalMD.render, blockEdits(id, scope, doc.kind));
@@ -567,8 +756,11 @@ async function follow(id, scope, my, write, ask) {
     while ((at = buf.indexOf('\n\n')) >= 0) {
       const f = parseFrame(buf.slice(0, at));
       buf = buf.slice(at + 2);
-      // Un canvi de tema (de la persona en una altra finestra o de l'agent) no és de cap bloc.
+      // Un canvi de tema o de títol (de la persona en una altra finestra o de
+      // l'agent) no és de cap bloc; un document esborrat ja no hi és.
       if (f?.name === 'block' && f.data?.op === 'theme') themeChanged(f.data.theme || '');
+      else if (f?.name === 'block' && f.data?.op === 'title') titleChanged(f.data.title || '');
+      else if (f?.name === 'block' && f.data?.op === 'remove') { removed(); return; }
       else if (f?.name === 'block') v.apply(f.data);
     }
   }
@@ -581,6 +773,9 @@ function show(home) {
   if (!window.gregalDocAI) $('docsAIBtn').hidden = true;
   $('docsAI').hidden = true;
   closeThemes();
+  closeFileMenu();
+  stopRename();
+  $('docsFile').textContent = tx('Fitxer', 'File');
   pane.classList.toggle('ds-at-home', home);
   $('docsBody').classList.toggle('doc-paper', false);
   $('workbench').append(pane);
@@ -622,7 +817,7 @@ function open(id, scope = '', write = false, opts = {}) {
 async function home() {
   ctrl?.abort();
   const my = ctrl = new AbortController();
-  Object.assign(state, { id: '', visible: true, scope: '' });
+  Object.assign(state, { id: '', visible: true, scope: '', kind: '', title: '' });
   if (window.gregalDocStudio) setStudio(true);
   show(true);
   $('docsClose').setAttribute('aria-label', $('docsClose').title = tx('Tanca Gregal Docs', 'Close Gregal Docs'));

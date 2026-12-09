@@ -28,6 +28,15 @@ description: Professional PowerPoint decks: layouts, design rules, templates and
 - `big_number`: one key figure (`number`) + `caption`.
 - `image`: `image` on the left, `body` on the right.
 - `title_only`, `blank`.
+- `hero`: `image` filling the slide, `title` + `subtitle` over it.
+- `quote`: `body` is the quote, `caption` who said it.
+- `steps` / `cards`: `bullets` as a numbered process or as cards;
+  `"Heading: text"` gives each item a heading.
+
+Any slide also takes `background` (`{color, image}`) and `shapes`
+(`[{type: rect|rounded|ellipse|arrow|line, x, y, w, h, fill, line, text}]`,
+x/y/w/h as fractions 0–1 of the slide; colours `#RRGGBB` or `primary`,
+`dark`, `accent`, `accent2`, `light`, `text`, `muted`).
 
 Leave `theme` out unless the user asks for a look: without it the deck uses
 the user's active branding (colours, fonts, logo on every slide) or the

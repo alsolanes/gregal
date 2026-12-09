@@ -675,7 +675,9 @@ func (h *Hub) mux() *http.ServeMux {
 	// Documents vius del projecte (docs_api.go, internal/gdocs).
 	handle("/api/docs", h.route((*Server).handleDocs))
 	handle("/api/docs/theme", h.global((*Server).handleDocTheme))
+	handle("/api/docs/import", h.route((*Server).handleDocImport))
 	handle("/api/docs/{id}", h.route((*Server).handleDoc))
+	handle("/api/docs/{id}/duplicate", h.route((*Server).handleDocDuplicate))
 	handle("/api/docs/{id}/stream", h.route((*Server).handleDocStream))
 	handle("/api/docs/{id}/export", h.route((*Server).handleDocExport))
 	// L'assistent del costat del document a Gregal Docs (docs_ask.go).

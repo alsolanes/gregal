@@ -21,7 +21,12 @@
     two_columns: ['Dues columnes', 'Two columns'], comparison: ['Comparació', 'Comparison'],
     big_number: ['Xifra gran', 'Big number'], image: ['Imatge', 'Image'], title_only: ['Només títol', 'Title only'],
     blank: ['En blanc', 'Blank'], closing: ['Tancament', 'Closing'],
+    hero: ['Imatge a tota la diapositiva', 'Full-bleed image'], quote: ['Cita', 'Quote'], steps: ['Passos', 'Steps'], cards: ['Targetes', 'Cards'],
   };
+  // Les caixes on els layouts dibuixats (hero, quote, steps, cards) posen
+  // cada element, en fraccions de la diapositiva: les mateixes que
+  // ooxml.LayoutBoxes (un test de Go les compara).
+  const LAYOUT_BOXES = {"hero":{"image":{"x":0,"y":0,"w":1,"h":1},"title":{"x":0.075,"y":0.4,"w":0.75,"h":0.32},"subtitle":{"x":0.075,"y":0.74,"w":0.75,"h":0.14}},"quote":{"title":{"x":0.0375,"y":0.06,"w":0.925,"h":0.1},"body":{"x":0.1,"y":0.16,"w":0.8,"h":0.52},"caption":{"x":0.1,"y":0.72,"w":0.8,"h":0.1}},"steps":{"title":{"x":0.0375,"y":0.0554,"w":0.925,"h":0.1458},"body":{"x":0.0375,"y":0.3,"w":0.925,"h":0.55}},"cards":{"title":{"x":0.0375,"y":0.0554,"w":0.925,"h":0.1458},"body":{"x":0.0375,"y":0.2275,"w":0.925,"h":0.6908}}};
   const COLS = ['title', 'left_title', 'left', 'right_title', 'right'];
   // Els camps que el formulari ensenya per a cada layout, com els fa servir
   // el constructor (ooxml.buildSlide); les notes hi són sempre.
@@ -29,6 +34,7 @@
     title: ['title', 'subtitle'], section: ['title', 'subtitle'], closing: ['title', 'subtitle'],
     content: ['title', 'body', 'bullets', 'image'], two_columns: COLS, comparison: COLS,
     big_number: ['title', 'number', 'caption'], image: ['title', 'image', 'body'], title_only: ['title', 'image'], blank: ['image'],
+    hero: ['title', 'subtitle', 'image'], quote: ['title', 'body', 'caption'], steps: ['title', 'bullets'], cards: ['title', 'bullets'],
   };
   const LABELS = {
     title: ['Títol', 'Title'], subtitle: ['Subtítol', 'Subtitle'], body: ['Text', 'Text'],
@@ -37,6 +43,7 @@
     right: ['Columna dreta', 'Right column'], number: ['Xifra', 'Number'], caption: ['Peu', 'Caption'],
     image: ['Imatge (puja-la, enganxa-la o arrossega-la aquí; o una URL)', 'Image (upload, paste or drop it here; or a URL)'],
     notes: ['Notes del presentador', 'Speaker notes'],
+    items: ['Un per línia: «Títol: text»', 'One per line: “Heading: text”'],
   };
   const LONG = ['body', 'bullets', 'left', 'right', 'notes'];
 
@@ -93,16 +100,265 @@
   const pct = v => round(Number(v) * 100) + '%';
   const boxStyle = b => ({ left: pct(b.x), top: pct(b.y), width: pct(b.w), height: pct(b.h) });
 
+  // ---------- colors, formes i gràfics ----------
+
+  // Els colors amb nom del tema (ooxml.ThemeColors), amb els valors del
+  // tema per defecte si el document no en té.
+  const THEME = {
+    primary: 'var(--deck-primary,#1F4E79)', dark: 'var(--deck-dark,#1F2A44)', accent: 'var(--deck-accent,#2E86AB)',
+    accent2: 'var(--deck-accent2,#F18F01)', light: 'var(--deck-light,#EAF1F8)', text: 'var(--deck-text,#222222)',
+    muted: 'var(--deck-muted,#6B7280)', white: '#FFFFFF', black: '#000000',
+  };
+  // color torna el CSS d'un color d'una forma o d'un fons (un nom del tema o
+  // un hex RRGGBB), o '' si és «none», buit o no s'entén.
+  function color(c, def) {
+    c = String(c || def || '').trim();
+    if (!c || c.toLowerCase() === 'none') return '';
+    if (THEME[c.toLowerCase()]) return THEME[c.toLowerCase()];
+    return /^#?[0-9a-f]{6}$/i.test(c) ? '#' + c.replace('#', '').toUpperCase() : '';
+  }
+  // Una diapositiva fa 960 punts d'ample (13,333"): 1 punt són 100/960 cqw,
+  // i als SVG (1000 unitats per l'ample de la diapositiva), 1000/960.
+  const CQW = 100 / 960, PT = 1000 / 960;
+  const SLIDE_H = 562.5; // l'alçada de la diapositiva en unitats SVG (16:9)
+  const num = v => Math.round(v * 100) / 100;
+
+  // shapeHTML dibuixa la forma i de la diapositiva com ooxml.addShapes: la
+  // mateixa geometria preset (rect, roundRect, ellipse, rightArrow, line).
+  function shapeHTML(sh, i, render) {
+    const W = num(sh.w * 1000), H = num(sh.h * SLIDE_H);
+    const st = boxStyle(sh);
+    let css = Object.entries(st).map(([k, v]) => k + ':' + v).join(';');
+    if (sh.rotate) css += ';transform:rotate(' + Number(sh.rotate) + 'deg)';
+    let svg;
+    if (sh.type === 'line') {
+      // Un SVG sense alçada (o amplada) no es pinta: una línia recta en té 1px.
+      const [y1, y2] = !Number(sh.h) ? ['0', '0'] : sh.flip ? ['100%', '0'] : ['0', '100%'];
+      const x2 = Number(sh.w) ? '100%' : '0';
+      svg = '<svg class="slide-shape-svg" aria-hidden="true"><line x1="0" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" style="stroke:' + (color(sh.line, 'dark') || 'transparent') + ';stroke-width:' + num(2 * CQW * 1000) / 1000 + 'cqw"/></svg>';
+    } else {
+      const fill = color(sh.fill, 'accent') || 'none', line = color(sh.line);
+      const paint = ' style="fill:' + fill + ';stroke:' + (line || 'none') + ';stroke-width:' + num(PT) + '"';
+      let g;
+      if (sh.type === 'ellipse') g = '<ellipse cx="' + W / 2 + '" cy="' + H / 2 + '" rx="' + W / 2 + '" ry="' + H / 2 + '"' + paint + '/>';
+      else if (sh.type === 'arrow') {
+        // rightArrow: el tronc fa mitja alçada i la punta, mig costat curt.
+        const hl = Math.min(W, H) / 2, a = H / 4, b = H * 3 / 4, x = num(W - hl);
+        g = '<polygon points="0,' + a + ' ' + x + ',' + a + ' ' + x + ',0 ' + W + ',' + H / 2 + ' ' + x + ',' + H + ' ' + x + ',' + b + ' 0,' + b + '"' + paint + '/>';
+      } else {
+        const r = sh.type === 'rounded' ? num(Math.min(W, H) * 0.16667) : 0;
+        g = '<rect width="' + W + '" height="' + H + '" rx="' + r + '"' + paint + '/>';
+      }
+      svg = '<svg class="slide-shape-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + g + '</svg>';
+      if (sh.text) {
+        const tc = color(sh.color) || (fill === 'none' ? THEME.text : '#FFFFFF');
+        svg += '<div class="slide-shape-text" style="color:' + tc + '">' + render(sh.text) + '</div>';
+      }
+    }
+    return '<div data-box="shape:' + i + '" class="slide-box slide-shape slide-shape-' + esc(sh.type) + '" style="' + esc(css) + '">' + svg + '</div>';
+  }
+
+  // fmtNumber fa la funció que escriu un valor d'un gràfic amb el format
+  // numèric d'Excel de num_format (prou per a «0», «0.0», «#,##0», «0%»,
+  // «#,##0 "€"»…); sense format, com «General».
+  function fmtNumber(code) {
+    if (!code || /^general$/i.test(code)) return v => v.toLocaleString(undefined, { useGrouping: false, maximumFractionDigits: 6 });
+    code = String(code).split(';')[0];
+    const m = /[#0][#0,]*(\.[#0]+)?/.exec(code.replace(/"[^"]*"/g, x => ' '.repeat(x.length)));
+    if (!m) return v => String(v);
+    const lit = x => x.replace(/["\\]/g, '');
+    const pre = lit(code.slice(0, m.index)), post = lit(code.slice(m.index + m[0].length));
+    const dec = m[1] ? m[1].length - 1 : 0, pct = post.includes('%');
+    return v => pre + (pct ? v * 100 : v).toLocaleString(undefined, { useGrouping: m[0].includes(','), minimumFractionDigits: dec, maximumFractionDigits: dec }) + post;
+  }
+  // niceScale tria l'escala de l'eix de valors com l'automàtica d'Office:
+  // des del zero, un 5% d'aire més enllà de les dades i un pas rodó per a
+  // unes n divisions.
+  function niceScale(lo, hi, n = 5) {
+    lo = Math.min(0, lo);
+    hi = Math.max(0, hi);
+    if (hi === lo) hi = lo + 1;
+    const air = (hi - lo) * 0.05;
+    if (hi > 0) hi += air;
+    if (lo < 0) lo -= air;
+    const rough = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(rough))), f = rough / mag;
+    const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
+    const min = Math.floor(lo / step + 1e-9) * step, max = Math.ceil(hi / step - 1e-9) * step;
+    const ticks = [];
+    for (let v = min; v <= max + step / 2; v += step) ticks.push(+v.toFixed(10));
+    return { min, max, ticks };
+  }
+
+  // chartSVG dibuixa un gràfic com el del pptx (ooxml.chartXML): els
+  // mateixos tipus, colors, etiquetes de dades, eixos, llegenda i títol. W i
+  // H són la mida de la caixa en unitats de 1/1000 de l'ample de la
+  // diapositiva, de manera que les lletres fan els punts del pptx.
+  function chartSVG(c, W, H) {
+    const cats = c.categories || [], series = (c.series || []).filter(x => x && Array.isArray(x.values));
+    if (!cats.length || !series.length) return '<p>' + esc(c.title || c.type || '') + '</p>';
+    W = num(W);
+    H = num(H);
+    const type = String(c.type || 'column').toLowerCase(), pie = type === 'pie' || type === 'doughnut';
+    const pal = [THEME.primary, THEME.accent, THEME.accent2, THEME.muted, THEME.dark, '#A5A5A5'];
+    const fmt = fmtNumber(c.num_format);
+    const out = [];
+    const text = (x, y, t, size, fill, o = {}) => out.push('<text x="' + num(x) + '" y="' + num(y) + '" font-size="' + num(size * PT) + '"' +
+      (o.anchor ? ' text-anchor="' + o.anchor + '"' : '') + (o.bold ? ' font-weight="700"' : '') + (o.base ? ' dominant-baseline="' + o.base + '"' : '') +
+      ' style="fill:' + fill + '">' + esc(t) + '</text>');
+    const tw = (t, size) => String(t).length * 0.55 * size * PT;
+    const pad = 8 * PT;
+    let top = pad, bottom = H - pad;
+    if (c.title) {
+      text(W / 2, top, c.title, 16, THEME.dark, { anchor: 'middle', bold: true, base: 'hanging' });
+      top += 16 * PT * 1.6;
+    }
+    // La llegenda, a sota: les categories d'un pastís, o les sèries.
+    if (pie || series.length > 1) {
+      const names = pie ? cats : series.map(x => x.name || '');
+      const item = n => (7 + 4) * PT + tw(n, 14) + 12 * PT;
+      const rows = [[]];
+      let w = 0;
+      for (const [i, n] of names.entries()) {
+        if (w + item(n) > W - 2 * pad && rows.at(-1).length) { rows.push([]); w = 0; }
+        rows.at(-1).push(i);
+        w += item(n);
+      }
+      const lh = 14 * PT * 1.4;
+      bottom -= rows.length * lh + 4 * PT;
+      rows.forEach((r, k) => {
+        const total = r.reduce((a, i) => a + item(names[i]), 0) - 12 * PT;
+        let x = (W - total) / 2;
+        const y = bottom + 4 * PT + k * lh + lh / 2;
+        for (const i of r) {
+          out.push('<rect x="' + num(x) + '" y="' + num(y - 3.5 * PT) + '" width="' + num(7 * PT) + '" height="' + num(7 * PT) + '" style="fill:' + pal[i % pal.length] + '"/>');
+          text(x + 11 * PT, y, names[i], 14, THEME.text, { base: 'central' });
+          x += item(names[i]);
+        }
+      });
+    }
+    const labels = cats.length * series.length <= 12;
+    if (pie) {
+      const vals = series[0].values.map(v => Math.max(0, Number(v) || 0)), sum = vals.reduce((a, b) => a + b, 0) || 1;
+      const cx = W / 2, cy = (top + bottom) / 2, r = Math.max(1, Math.min(W - 2 * pad, bottom - top) / 2), r0 = type === 'doughnut' ? r * 0.55 : 0;
+      const pt = (a, rr) => num(cx + rr * Math.sin(a)) + ',' + num(cy - rr * Math.cos(a));
+      let a = 0;
+      vals.forEach((v, i) => {
+        const da = v / sum * 2 * Math.PI, b = a + da, big = da > Math.PI ? 1 : 0;
+        const st = ' style="fill:' + pal[i % pal.length] + ';stroke:#FFFFFF;stroke-width:' + num(PT) + '"';
+        if (da >= 2 * Math.PI - 1e-9) {
+          out.push(r0 ? '<path d="M' + pt(0, r) + 'A' + r + ',' + r + ' 0 1 1 ' + pt(Math.PI, r) + 'A' + r + ',' + r + ' 0 1 1 ' + pt(0, r) + 'M' + pt(0, r0) + 'A' + r0 + ',' + r0 + ' 0 1 0 ' + pt(Math.PI, r0) + 'A' + r0 + ',' + r0 + ' 0 1 0 ' + pt(0, r0) + 'Z" fill-rule="evenodd"' + st + '/>'
+            : '<circle cx="' + num(cx) + '" cy="' + num(cy) + '" r="' + num(r) + '"' + st + '/>');
+        } else if (da > 0) {
+          out.push('<path d="M' + (r0 ? pt(a, r0) : num(cx) + ',' + num(cy)) + 'L' + pt(a, r) + 'A' + num(r) + ',' + num(r) + ' 0 ' + big + ' 1 ' + pt(b, r) +
+            (r0 ? 'L' + pt(b, r0) + 'A' + num(r0) + ',' + num(r0) + ' 0 ' + big + ' 0 ' + pt(a, r0) : '') + 'Z"' + st + '/>');
+        }
+        if (cats.length <= 6 && v > 0) {
+          const m = a + da / 2, rr = r0 ? (r + r0) / 2 : r * 0.62;
+          text(cx + rr * Math.sin(m), cy - rr * Math.cos(m), Math.round(v / sum * 100) + '%', 14, '#FFFFFF', { anchor: 'middle', bold: true, base: 'central' });
+        }
+        a = b;
+      });
+      return '<svg class="slide-chart-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(c.title || type) + '">' + out.join('') + '</svg>';
+    }
+    const all = series.flatMap(x => x.values.map(Number).filter(Number.isFinite));
+    const bar = type === 'bar', line = type === 'line';
+    // L'eix de valors d'unes barres horitzontals és llarg: hi caben més divisions.
+    const sc = niceScale(Math.min(...all), Math.max(...all), bar ? 8 : 5);
+    // Eixos: les categories a sota (a l'esquerra en barres horitzontals), els valors a l'altre.
+    const valW = Math.max(...sc.ticks.map(v => tw(fmt(v), 13))) + 6 * PT;
+    const catW = bar ? Math.max(...cats.map(x => tw(x, 14))) + 6 * PT : 0;
+    const x0 = pad + (bar ? catW : valW), x1 = W - pad, y0 = top + (labels && !bar ? 14 * PT * 1.2 : 0), y1 = bottom - (bar ? 13 : 14) * PT * 1.4;
+    const span = sc.max - sc.min || 1;
+    const vx = v => x0 + (v - sc.min) / span * (x1 - x0), vy = v => y1 - (v - sc.min) / span * (y1 - y0);
+    for (const v of sc.ticks) {
+      if (bar) {
+        out.push('<line x1="' + num(vx(v)) + '" y1="' + num(y0) + '" x2="' + num(vx(v)) + '" y2="' + num(y1) + '" style="stroke:#E5E5E5;stroke-width:' + num(0.5 * PT) + '"/>');
+        text(vx(v), y1 + 4 * PT, fmt(v), 13, THEME.muted, { anchor: 'middle', base: 'hanging' });
+      } else {
+        out.push('<line x1="' + num(x0) + '" y1="' + num(vy(v)) + '" x2="' + num(x1) + '" y2="' + num(vy(v)) + '" style="stroke:#E5E5E5;stroke-width:' + num(0.5 * PT) + '"/>');
+        text(x0 - 4 * PT, vy(v), fmt(v), 13, THEME.muted, { anchor: 'end', base: 'central' });
+      }
+    }
+    const n = series.length, slot = ((bar ? y1 - y0 : x1 - x0)) / cats.length;
+    // Barres agrupades: gapWidth 80 i overlap -10, com el pptx.
+    const bw = slot / (n * 1.1 - 0.1 + 0.8);
+    cats.forEach((cat, i) => {
+      if (bar) text(x0 - 4 * PT, y1 - (i + 0.5) * slot, cat, 14, THEME.muted, { anchor: 'end', base: 'central' });
+      else text(x0 + (i + 0.5) * slot, y1 + 4 * PT, cat, 14, THEME.muted, { anchor: 'middle', base: 'hanging' });
+    });
+    series.forEach((ser, j) => {
+      const col = pal[j % pal.length], vals = ser.values.map(Number);
+      if (line) {
+        const pts = vals.map((v, i) => [x0 + (i + 0.5) * slot, vy(v)]);
+        out.push('<polyline points="' + pts.map(p => num(p[0]) + ',' + num(p[1])).join(' ') + '" style="fill:none;stroke:' + col + ';stroke-width:' + num(2.5 * PT) + ';stroke-linecap:round;stroke-linejoin:round"/>');
+        pts.forEach(([x, y], i) => {
+          out.push('<circle cx="' + num(x) + '" cy="' + num(y) + '" r="' + num(3 * PT) + '" style="fill:' + col + '"/>');
+          if (labels) text(x, y - 6 * PT, fmt(vals[i]), 14, THEME.text, { anchor: 'middle', bold: true });
+        });
+        return;
+      }
+      vals.forEach((v, i) => {
+        if (!Number.isFinite(v)) return;
+        const a = Math.min(0, v), b = Math.max(0, v);
+        if (bar) {
+          const y = y1 - i * slot - 0.4 * bw - (j + 1) * bw - j * 0.1 * bw;
+          out.push('<rect x="' + num(vx(a)) + '" y="' + num(y) + '" width="' + num(vx(b) - vx(a)) + '" height="' + num(bw) + '" style="fill:' + col + '"/>');
+          if (labels) text(v < 0 ? vx(v) - 4 * PT : vx(v) + 4 * PT, y + bw / 2, fmt(v), 14, THEME.text, { anchor: v < 0 ? 'end' : 'start', bold: true, base: 'central' });
+        } else {
+          const x = x0 + i * slot + 0.4 * bw + j * 1.1 * bw;
+          out.push('<rect x="' + num(x) + '" y="' + num(vy(b)) + '" width="' + num(bw) + '" height="' + num(vy(a) - vy(b)) + '" style="fill:' + col + '"/>');
+          if (labels) text(x + bw / 2, v < 0 ? vy(v) + 4 * PT : vy(v) - 4 * PT, fmt(v), 14, THEME.text, { anchor: 'middle', bold: true, base: v < 0 ? 'hanging' : 'auto' });
+        }
+      });
+    });
+    // L'eix de categories passa pel zero.
+    out.push(bar ? '<line x1="' + num(vx(0)) + '" y1="' + num(y0) + '" x2="' + num(vx(0)) + '" y2="' + num(y1) + '" style="stroke:#BFBFBF;stroke-width:' + num(0.75 * PT) + '"/>'
+      : '<line x1="' + num(x0) + '" y1="' + num(vy(0)) + '" x2="' + num(x1) + '" y2="' + num(vy(0)) + '" style="stroke:#BFBFBF;stroke-width:' + num(0.75 * PT) + '"/>');
+    return '<svg class="slide-chart-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(c.title || type) + '">' + out.join('') + '</svg>';
+  }
+
+  // chartSize és la mida (unitats SVG) que el pptx dona al gràfic d'una
+  // diapositiva: la seva caixa o la del layout (ooxml.buildSlide).
+  function chartSize(s) {
+    const b = s.boxes?.visual;
+    if (b) return [b.w * 1000, b.h * SLIDE_H];
+    const md = !!(s.body || s.bullets?.length), H = 388.6;
+    switch (s.layout) {
+      case 'two_columns': case 'comparison': return [443.8, H];
+      case 'image': return [536.5, H];
+      case 'title_only': return [925, md ? H - 65.6 : H];
+      case 'blank': return [925, md ? 422 : 487.5];
+      default: return [925, md ? H - 82 : H];
+    }
+  }
+
+  // slideItems són els elements d'una diapositiva steps o cards, com
+  // ooxml.SlideItems: [encapçalament, text], partits pel primer «: ».
+  function slideItems(s) {
+    const lines = s.bullets?.length ? s.bullets : String(s.body || '').split('\n');
+    return lines.map(l => l.trim().replace(/^(- |• )/, '').trim()).filter(Boolean).map(l => {
+      const i = l.indexOf(': ');
+      return i > 0 && l.slice(0, i).trim() ? [l.slice(0, i).trim(), l.slice(i + 2).trim()] : [l, ''];
+    });
+  }
+  // cardGrid són les columnes i les files de n targetes (ooxml.CardGrid).
+  function cardGrid(n) {
+    const cols = n <= 3 ? Math.max(n, 1) : n === 4 ? 2 : 3;
+    return [cols, Math.max(1, Math.ceil(n / cols))];
+  }
+
   // slideHTML dibuixa una diapositiva; render passa markdown a HTML. Cada
   // element que es pot moure porta data-box amb el seu rol (els de
-  // ooxml.SlideBoxRoles) i, si la persona l'ha col·locat, la seva caixa.
+  // ooxml.SlideBoxRoles, o shape:<i> per a les formes) i, si la persona l'ha
+  // col·locat (o el layout és dels dibuixats), la seva caixa.
   function slideHTML(s, render) {
     const boxes = s.boxes || {};
+    const drawn = LAYOUT_BOXES[s.layout];
     const md = x => (x ? render(x) : '');
-    const at = (role, tag, cls, inner) => {
-      const b = boxes[role];
+    const at = (role, tag, cls, inner, extra) => {
+      const b = boxes[role] || drawn?.[role];
       const c = [cls, b && 'slide-box'].filter(Boolean).join(' ');
-      const st = b ? ' style="' + Object.entries(boxStyle(b)).map(([k, v]) => k + ':' + v).join(';') + '"' : '';
+      const st = b || extra ? ' style="' + [...(b ? Object.entries(boxStyle(b)).map(([k, v]) => k + ':' + v) : []), ...(extra ? [extra] : [])].join(';') + '"' : '';
       return '<' + tag + ' data-box="' + role + '"' + (c ? ' class="' + c + '"' : '') + st + '>' + inner + '</' + tag + '>';
     };
     // slot deixa el lloc d'una columna moguda a mà, perquè l'altra no s'hi posi.
@@ -118,9 +374,10 @@
     const picture = () => (s.image ? at('image', 'div', 'slide-pic', img(s.image)) : '');
     const table = () => '<table>' + s.table.map((r, i) => '<tr>' + r.map(c => (i ? '<td>' : '<th>') + esc(c) + (i ? '</td>' : '</th>')).join('') + '</tr>').join('') + '</table>';
     // visual és el que el pptx posa a l'espai del contingut: un gràfic, una taula o una imatge.
-    const visual = () => (s.chart ? at('visual', 'div', 'slide-chart', esc(s.chart.title || s.chart.type))
+    const visual = () => (s.chart ? at('visual', 'div', 'slide-chart', chartSVG(s.chart, ...chartSize(s)))
       : s.table?.length ? at('visual', 'div', 'slide-table', table()) : picture());
-    let inner;
+    const shapes = front => (s.shapes || []).map((sh, i) => (!!sh.front === front ? shapeHTML(sh, i, render) : '')).join('');
+    let inner, backdrop = '';
     switch (s.layout) {
       case 'title': case 'section': case 'closing':
         inner = title + (s.subtitle || s.body ? at('subtitle', 'p', '', esc(s.subtitle || s.body)) : '');
@@ -139,10 +396,45 @@
         inner = title + '<div class="slide-cols">' + (pic || '<div></div>') + (bodyInner ? slot('body', body()) : '<div></div>') + '</div>';
         break;
       }
+      case 'hero': {
+        // La imatge omple la seva caixa (tota la diapositiva) i un vel fosc
+        // fa llegible el text, com ooxml.heroBackdrop.
+        backdrop = (s.image ? at('image', 'div', 'slide-cover', img(s.image)) : '') + '<div class="slide-scrim"></div>';
+        const sub = s.subtitle || s.body;
+        inner = (s.title ? at('title', 'h2', 'slide-anchor-b', esc(s.title)) : '') + (sub ? at('subtitle', 'p', '', esc(sub)) : '');
+        break;
+      }
+      case 'quote':
+        inner = (s.title ? at('title', 'p', 'slide-quote-title', esc(s.title)) : '') +
+          (bodyInner ? at('body', 'div', 'slide-quote-text', '<span class="slide-quote-mark" aria-hidden="true">“</span>' + bodyInner) : '') +
+          (s.caption ? at('caption', 'p', 'slide-quote-by', '— ' + esc(s.caption)) : '');
+        break;
+      case 'steps': case 'cards': {
+        // Com ooxml.buildDrawn: la geometria surt de la caixa, en cqw.
+        const items = slideItems(s), b = boxes.body || drawn.body, wc = b.w * 100, hc = b.h * 56.25;
+        let html = '', extra = '';
+        if (items.length && s.layout === 'steps') {
+          const n = items.length, cw = (wc - (n - 1) * 2) / n, d = Math.min(7, cw * 0.6);
+          extra = '--d:' + num(d) + 'cqw';
+          if (n > 1) html += '<i class="slide-steps-line" style="left:' + num(cw / 2) + 'cqw;right:' + num(cw / 2) + 'cqw;top:' + num(d / 2 - 0.078) + 'cqw"></i>';
+          html += items.map(([h, t], i) => '<div class="slide-step"><span class="slide-step-dot">' + (i + 1) + '</span><b>' + esc(h) + '</b>' + (t ? '<span>' + esc(t) + '</span>' : '') + '</div>').join('');
+        } else if (items.length) {
+          const [cols, rows] = cardGrid(items.length), cw = (wc - (cols - 1) * 2) / cols, ch = (hc - (rows - 1) * 2) / rows;
+          extra = 'grid-template-columns:repeat(' + cols + ',1fr);grid-template-rows:repeat(' + rows + ',1fr);--r:' + num(Math.min(cw, ch) * 0.08) + 'cqw';
+          html = items.map(([h, t]) => '<div class="slide-card"><b>' + esc(h) + '</b>' + (t ? '<span>' + esc(t) + '</span>' : '') + '</div>').join('');
+        }
+        // La classe no és slide-<layout>, que ja és la de la diapositiva.
+        inner = (s.title ? at('title', 'h2', 'slide-anchor-b slide-drawn-title', esc(s.title)) : '') + (html ? at('body', 'div', s.layout === 'steps' ? 'slide-stepbar' : 'slide-cardgrid', html, extra) : '');
+        break;
+      }
       default:
         inner = title + body() + visual();
     }
-    return '<div class="slide slide-' + esc(s.layout) + '">' + inner + '</div>';
+    // El fons propi: un color i, a sobre, una imatge que l'omple.
+    const bg = s.background || {};
+    const bgCSS = [color(bg.color) && 'background-color:' + color(bg.color), /^https?:\/\//.test(bg.image || '') && 'background-image:url(' + JSON.stringify(bg.image) + ')'].filter(Boolean).join(';');
+    const bgAttr = (bgCSS ? ' style="' + esc(bgCSS) + '"' : '') + (docImage(bg.image) ? ' data-doc-bg="' + esc(bg.image) + '"' : '');
+    return '<div class="slide slide-' + esc(s.layout) + (bg.image ? ' slide-bg-image' : '') + '"' + bgAttr + '>' + backdrop + shapes(false) + inner + shapes(true) + '</div>';
   }
 
   // view pinta la presentació doc dins box. edit desa els canvis com a
@@ -164,11 +456,14 @@
     const base = doc.version;
     let version = doc.version, editing = null, current = '', dragged = null;
     // images posa a les <img> d'una imatge del document l'URL que en dona edit.image.
+    // Els fons (data-doc-bg) igual, com a background-image.
     const images = e => {
-      for (const img of e.querySelectorAll?.('img[data-doc-image]') || []) {
-        const name = docImage(img.dataset.docImage);
-        if (name && edit.image) edit.image(name).then(url => { img.src = url; }, err => edit.error(err.message || String(err)));
-      }
+      const load = (src, set) => {
+        const name = docImage(src);
+        if (name && edit.image) edit.image(name).then(set, err => edit.error(err.message || String(err)));
+      };
+      for (const img of e.querySelectorAll?.('img[data-doc-image]') || []) load(img.dataset.docImage, url => { img.src = url; });
+      for (const sl of e.querySelectorAll?.('[data-doc-bg]') || []) load(sl.dataset.docBg, url => { sl.style.backgroundImage = 'url(' + JSON.stringify(url) + ')'; });
     };
     const paint = (e, id) => { e.innerHTML = slideHTML(slides.get(id).slide, render); images(e); };
     const repaint = id => { const e = els.get(id); if (e && slides.has(id) && editing?.el !== e) paint(e, id); };
@@ -268,14 +563,128 @@
         else delete s[k];
       }
       if (me.reset) delete s.boxes;
+      const bg = { color: me.bg.color(), image: me.bg.image.value.trim() };
+      for (const k of Object.keys(bg)) if (!bg[k]) delete bg[k];
+      if (Object.keys(bg).length) s.background = bg;
+      else delete s.background;
+      if (me.shapes.length) s.shapes = me.shapes.map(x => ({ ...x }));
+      else delete s.shapes;
       return s;
+    }
+
+    // colorPicker és un selector de color: els del tema (que segueixen el
+    // tema del document), «cap» si none, o un de lliure. get() en torna el
+    // valor del camp: un nom, un hex #RRGGBB o '' (el de per defecte).
+    function colorPicker(value, def, none) {
+      const wrap = el('span', 'deck-color');
+      const pick = el('select'), free = el('input');
+      Object.assign(free, { type: 'color', hidden: true });
+      const names = [['', def], ['primary', tx('Primari', 'Primary')], ['dark', tx('Fosc', 'Dark')], ['accent', tx('Accent', 'Accent')],
+        ['accent2', tx('Accent 2', 'Accent 2')], ['light', tx('Clar', 'Light')], ['text', tx('Text', 'Text')], ['muted', tx('Gris', 'Grey')],
+        ['white', tx('Blanc', 'White')], ['black', tx('Negre', 'Black')], ...(none ? [['none', tx('Cap', 'None')]] : []), ['custom', tx('Un altre…', 'Other…')]];
+      for (const [k, label] of names) {
+        const o = el('option', '', label);
+        o.value = k;
+        pick.append(o);
+      }
+      const v = String(value || '');
+      if (/^#?[0-9a-f]{6}$/i.test(v)) { pick.value = 'custom'; free.value = '#' + v.replace('#', '').toLowerCase(); free.hidden = false; }
+      else pick.value = names.some(([k]) => k === v.toLowerCase()) ? v.toLowerCase() : '';
+      pick.onchange = () => { free.hidden = pick.value !== 'custom'; wrap.onchange?.(); };
+      free.oninput = () => wrap.onchange?.();
+      wrap.append(pick, free);
+      wrap.get = () => (pick.value === 'custom' ? (free.value || '#000000').toUpperCase() : pick.value);
+      return wrap;
+    }
+
+    // SHAPES són les formes que el formulari afegeix, amb la seva caixa
+    // inicial al mig de la diapositiva (un cercle, per a l'el·lipse).
+    const SHAPES = {
+      rect: [tx('Rectangle', 'Rectangle'), { x: 0.35, y: 0.3, w: 0.3, h: 0.3 }],
+      rounded: [tx('Arrodonit', 'Rounded'), { x: 0.35, y: 0.3, w: 0.3, h: 0.3 }],
+      ellipse: [tx('El·lipse', 'Ellipse'), { x: 0.4, y: 0.32, w: 0.2, h: 0.3556 }],
+      arrow: [tx('Fletxa', 'Arrow'), { x: 0.4, y: 0.44, w: 0.2, h: 0.12 }],
+      line: [tx('Línia', 'Line'), { x: 0.3, y: 0.5, w: 0.4, h: 0 }],
+    };
+
+    // extras posa al formulari el fons de la diapositiva i les formes.
+    function extras(me, form, before, btn) {
+      const sec = (ca, en) => { const f = el('fieldset', 'deck-extra'); f.append(el('legend', '', tx(ca, en))); form.insertBefore(f, before); return f; };
+      const bgBox = sec('Fons', 'Background');
+      me.extrasAt = bgBox;
+      const bgColor = colorPicker(me.slide.background?.color, tx('El del layout', 'From the layout'), false);
+      const cl = el('label', '', tx('Color', 'Colour'));
+      cl.append(bgColor);
+      const image = el('input');
+      image.value = me.slide.background?.image || '';
+      const up = el('input');
+      Object.assign(up, { type: 'file', accept: 'image/png,image/jpeg,image/gif', hidden: true });
+      up.onchange = async () => {
+        const file = imageFiles(up.files)[0];
+        up.value = '';
+        const path = file && await upload(file);
+        if (path) image.value = path;
+      };
+      const il = el('label', '', tx('Imatge de fons (omple la diapositiva)', 'Background image (fills the slide)'));
+      const line = el('span', 'deck-image-field');
+      line.append(image, btn(tx('Puja una imatge…', 'Upload an image…'), () => up.click()), up);
+      il.append(line);
+      bgBox.append(cl, il);
+      me.bg = { color: bgColor.get, image };
+
+      const shBox = sec('Formes', 'Shapes');
+      const list = el('div', 'deck-shapes');
+      const rows = () => {
+        list.replaceChildren(...me.shapes.map((sh, i) => {
+          const row = el('div', 'deck-shape');
+          const kind = el('select');
+          kind.setAttribute('aria-label', tx('Tipus de forma', 'Shape type'));
+          for (const [k, [label]] of Object.entries(SHAPES)) { const o = el('option', '', label); o.value = k; kind.append(o); }
+          kind.value = sh.type;
+          kind.onchange = () => {
+            const was = sh.type;
+            sh.type = kind.value;
+            // Una línia no té farciment ni alçada mínima; una forma, sí.
+            if (sh.type === 'line' && was !== 'line') { delete sh.fill; delete sh.text; }
+            if (sh.type !== 'line' && was === 'line') { sh.h = Math.max(sh.h, 0.1); sh.w = Math.max(sh.w, 0.1); sh.y = Math.min(sh.y, 1 - sh.h); sh.x = Math.min(sh.x, 1 - sh.w); }
+            rows();
+          };
+          const isLine = sh.type === 'line';
+          const paint = colorPicker(isLine ? sh.line : sh.fill, isLine ? tx('Fosc', 'Dark') : tx('Accent', 'Accent'), !isLine);
+          paint.setAttribute?.('aria-label', isLine ? tx('Color de la línia', 'Line colour') : tx('Farciment', 'Fill'));
+          paint.onchange = () => { const v = paint.get(); const k = isLine ? 'line' : 'fill'; if (v) sh[k] = v; else delete sh[k]; };
+          row.append(kind, paint);
+          if (!isLine) {
+            const text = el('input');
+            text.placeholder = tx('Text', 'Text');
+            text.value = sh.text || '';
+            text.oninput = () => { if (text.value.trim()) sh.text = text.value; else delete sh.text; };
+            row.append(text);
+          }
+          const front = el('input');
+          front.type = 'checkbox';
+          front.checked = !!sh.front;
+          front.onchange = () => { if (front.checked) sh.front = true; else delete sh.front; };
+          const fl = el('label', 'deck-shape-front', tx('A sobre', 'In front'));
+          fl.append(front);
+          row.append(fl, btn(tx('Treu', 'Remove'), () => { me.shapes.splice(i, 1); rows(); }));
+          return row;
+        }));
+      };
+      const add = el('div', 'deck-shape-add');
+      for (const [k, [label, b]] of Object.entries(SHAPES)) {
+        add.append(btn('+ ' + label, () => { me.shapes.push(k === 'line' ? { type: k, ...b, line: 'dark' } : { type: k, ...b }); rows(); }));
+      }
+      rows();
+      shBox.append(list, add);
     }
 
     function open(id) {
       if (editing && !editing.saving) close(editing);
       current = id;
       const e = els.get(id), slide = slides.get(id).slide;
-      const me = { id, el: e, slide, layout: slide.layout, base: slides.get(id).version, fields: {}, conflict: false, saving: false, reset: false };
+      const me = { id, el: e, slide, layout: slide.layout, base: slides.get(id).version, fields: {}, conflict: false, saving: false, reset: false,
+        shapes: (slide.shapes || []).map(x => ({ ...x })) };
       const form = el('form', 'deck-form');
       const layout = el('select');
       for (const [k, [ca, en]] of Object.entries(LAYOUTS)) {
@@ -304,7 +713,7 @@
         for (const f of Object.values(old)) (f.closest?.('label') || f.parentNode).remove();
         me.fields = {};
         for (const k of [...(FIELDS[me.layout] || []), 'notes']) {
-          const label = el('label', '', tx(...LABELS[k]));
+          const label = el('label', '', tx(...LABELS[k === 'bullets' && LAYOUT_BOXES[me.layout] ? 'items' : k]));
           const f = el(LONG.includes(k) ? 'textarea' : 'input');
           f.value = old[k] ? old[k].value : k === 'bullets' ? (me.slide.bullets || []).join('\n') : me.slide[k] || '';
           if (LONG.includes(k)) f.rows = f.value.split('\n').length + 1;
@@ -320,10 +729,11 @@
             line.append(f, btn(tx('Puja una imatge…', 'Upload an image…'), () => up.click()), up);
             label.append(line);
           } else label.append(f);
-          form.insertBefore(label, row);
+          form.insertBefore(label, me.extrasAt || row);
           me.fields[k] = f;
         }
       };
+      extras(me, form, row, btn);
       me.relayout = v => { me.layout = layout.value = v; fill(); };
       layout.onchange = () => { me.layout = layout.value; fill(); };
       fill();
@@ -487,11 +897,15 @@
       return queue;
     }
 
-    // place desa la caixa b (fraccions de la diapositiva) de l'element role.
+    // place desa la caixa b (fraccions de la diapositiva) de l'element
+    // role; una forma (shape:<i>) la porta a la seva entrada de slide.shapes.
     function place(id, role, b) {
-      return update(id, s => ({ ...s, boxes: { ...(s.boxes || {}), [role]: b } }),
-        tx("No s'ha pogut moure l'element", 'Could not move the element'));
+      const i = shapeIndex(role);
+      return update(id, s => (i < 0 ? { ...s, boxes: { ...(s.boxes || {}), [role]: b } }
+        : { ...s, shapes: (s.shapes || []).map((x, k) => (k === i ? { ...x, ...b } : x)) }),
+      tx("No s'ha pogut moure l'element", 'Could not move the element'));
     }
+    const shapeIndex = role => (/^shape:\d+$/.test(role || '') ? Number(role.slice(6)) : -1);
 
     // addImage puja f i la posa a la diapositiva id si el seu layout té
     // imatge; si no (o sense id), fa una diapositiva d'imatge nova després.
@@ -513,8 +927,23 @@
       if (ev.button !== 0 || editing?.el === e) return;
       const t = ev.target?.closest?.('[data-box]'), sl = e.querySelector?.('.slide');
       if (!t || !sl) return;
-      const S = sl.getBoundingClientRect(), r = t.getBoundingClientRect();
-      const mode = edgeAt(ev.clientX, ev.clientY, r), start = boxOf(r, S), x0 = ev.clientX, y0 = ev.clientY;
+      const S = sl.getBoundingClientRect();
+      let r = t.getBoundingClientRect(), start = boxOf(r, S), mode;
+      // Una forma parteix de la seva caixa (girada, el rectangle de la
+      // pantalla és més gran); una línia s'agafa amb uns quants píxels de
+      // marge i, si és recta, no es fa més gruixuda.
+      const sh = slides.get(id).slide.shapes?.[shapeIndex(t.dataset.box)];
+      if (sh) {
+        start = { x: sh.x, y: sh.y, w: sh.w, h: sh.h };
+        if (sh.type === 'line') {
+          r = { left: r.left - 6, right: r.right + 6, top: r.top - 6, bottom: r.bottom + 6, width: r.width + 12, height: r.height + 12 };
+          mode = edgeAt(ev.clientX, ev.clientY, r);
+          if (!sh.h) mode = mode.replace(/[ns]/g, '');
+          if (!sh.w) mode = mode.replace(/[ew]/g, '');
+        }
+      }
+      mode ??= edgeAt(ev.clientX, ev.clientY, r);
+      const x0 = ev.clientX, y0 = ev.clientY;
       let b = null;
       ev.preventDefault();
       e.setPointerCapture?.(ev.pointerId);
@@ -574,5 +1003,5 @@
     return ctl;
   }
 
-  return { view, slideHTML, moveBox, boxOf, edgeAt, imageFiles, docImage };
+  return { view, slideHTML, moveBox, boxOf, edgeAt, imageFiles, docImage, chartSVG, fmtNumber, niceScale, slideItems, cardGrid, color, LAYOUT_BOXES };
 });

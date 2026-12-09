@@ -248,11 +248,102 @@ func (s *Server) handleDocCreate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, d)
 }
 
-// handleDoc torna un document sencer.
+// handleDoc torna un document sencer; amb PATCH la persona en canvia el
+// títol, i amb DELETE el treu de la llista (el document va a la paperera
+// de la carpeta dels documents).
 //
 //	GET /api/docs/{id}
+//	PATCH /api/docs/{id} {title}
+//	DELETE /api/docs/{id}
 func (s *Server) handleDoc(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodPatch:
+		var q struct {
+			Title string `json:"title"`
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&q) != nil {
+			writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			return
+		}
+		st, ok := s.docStore(w, r)
+		if !ok {
+			return
+		}
+		d, err := st.Rename(r.PathValue("id"), q.Title, gdocs.AuthorUser)
+		if !docWriteErr(w, err) {
+			writeJSON(w, d)
+		}
+		return
+	case http.MethodDelete:
+		st, ok := s.docStore(w, r)
+		if !ok {
+			return
+		}
+		if !docWriteErr(w, st.Remove(r.PathValue("id"), gdocs.AuthorUser)) {
+			writeJSON(w, map[string]bool{"ok": true})
+		}
+		return
+	}
 	if _, d, ok := s.sessionDoc(w, r); ok {
+		writeJSON(w, d)
+	}
+}
+
+// handleDocDuplicate fa una còpia del document, amb un altre id: els
+// mateixos blocs, el tema i les imatges.
+//
+//	POST /api/docs/{id}/duplicate {title?}
+func (s *Server) handleDocDuplicate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	var q struct {
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&q); err != nil && !errors.Is(err, io.EOF) {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+		return
+	}
+	st, ok := s.docStore(w, r)
+	if !ok {
+		return
+	}
+	d, err := st.Duplicate(r.PathValue("id"), q.Title)
+	if !docWriteErr(w, err) {
+		writeJSON(w, d)
+	}
+}
+
+// handleDocImport obre un fitxer d'Office com a document viu de la
+// persona: un Word (.docx) es torna un document de text, un PowerPoint
+// (.pptx) una presentació i un Excel (.xlsx) un full de càlcul. El cos és
+// el fitxer tal qual; ?filename= en dona el nom (i el tipus), ?title= el
+// títol (per defecte, el nom sense l'extensió).
+//
+//	POST /api/docs/import?filename=&title=
+func (s *Server) handleDocImport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, gdocs.MaxImport))
+	var big *http.MaxBytesError
+	if errors.As(err, &big) {
+		writeJSONStatus(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "file: 50 MB at most"})
+		return
+	}
+	if err != nil {
+		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	st, ok := s.docStore(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	d, err := st.Import(q.Get("filename"), data, q.Get("title"), gdocs.AuthorUser)
+	if !docWriteErr(w, err) {
 		writeJSON(w, d)
 	}
 }
@@ -380,7 +471,8 @@ func (s *Server) handleDocImage(w http.ResponseWriter, r *http.Request) {
 
 // handleDocPage serveix un document a pàgina sencera, la finestra pròpia
 // que s'obre des del panell: el mateix panell (docs-panel.js) sense la
-// resta de l'app. Sense comptes, un id que no és del projecte de la sessió
+// resta de l'app, amb el menú «Fitxer» i la descàrrega però sense «Obre en
+// una finestra» ni tancar (a Android, sense capçalera: l'app hi posa la seva). Sense comptes, un id que no és del projecte de la sessió
 // (?session=) és un 404. Amb comptes la navegació no porta el token i no
 // se sap de qui és la sessió (ni se'n crea cap): ho diu la pàgina en llegir
 // /api/docs/{id}.
@@ -396,9 +488,9 @@ func (h *Hub) handleDocPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	_, _ = io.WriteString(w, `<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gregal</title><style>`+tema.CSSRoot()+
 		`html,body{margin:0;height:100%;background:var(--panel);color:var(--ink);font:14px/1.55 system-ui,sans-serif}#workbench{display:flex;height:100%}`+
-		`body #docsPanel{position:static;flex:1;width:auto;border:0;box-shadow:none}</style>`+
+		`body #docsPanel{position:static;flex:1;width:auto;border:0;box-shadow:none}body #docsPanel :is(#docsWindow,#docsClose){display:none}html.android #docsPanel header{display:none}</style>`+
 		`<script>(()=>{let t='';try{t=(JSON.parse(localStorage.getItem('gregal_brand_cache')||'null')||{}).theme||localStorage.getItem('gregal_tema')||''}catch(e){}`+
-		`if(!t||t==='sistema')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)})()</script>`+
+		`if(!t||t==='sistema')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);if(window.GregalAndroid)document.documentElement.classList.add('android')})()</script>`+
 		`</head><body><div id="workbench"></div><script src="/app/md.js"></script><script src="/app/vendor/prosemirror.min.js"></script><script src="/app/doc-view.js"></script><script src="/app/deck-view.js"></script><script src="/app/sheet-view.js"></script><script src="/app/docs-studio.js"></script><script src="/app/docs-ai.js"></script>`+
 		`<script type="module" src="/app/doc-page.js"></script></body></html>`)
 }
