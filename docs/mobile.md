@@ -254,10 +254,11 @@ on each server, so they are listed and resumed per server.
 
 The backend is inside the APK, so the in-app updater (manifest, download,
 SHA-256 check, installer) updates the app and the backend together, and the
-two never drift. `node scripts/release.cjs apk` builds with
-`assembleDebug`, which now also needs Go and preferably an NDK on the
-release machine, and attaches the per-ABI APKs, the universal one and the
-manifest `gregal-android-version.json`. The manifest's `apks` object has
+two never drift. `node scripts/release.cjs apk X.Y.Z --vents` builds
+Gregal Vents with `assembleRelease`, which also needs Go and preferably an
+NDK on the release machine, and attaches the per-ABI APKs, the universal
+one and the manifest `gregal-vents-version.json` (since v1.136.0 only
+Vents is released; see `docs/release.md`). The manifest's `apks` object has
 one entry per ABI (`downloadUrl`, `sha256`, `sizeBytes`), and the app takes
 the first of `Build.SUPPORTED_ABIS` listed there. If none matches, or the
 manifest has no `apks`, it uses the top-level fields, which point to the

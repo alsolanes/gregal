@@ -10,13 +10,13 @@ that builds assets lives in `.github/workflows/release.yml`.
 2. **Bump** on a branch:
 
    ```
-   node scripts/release.cjs bump 1.9.1 --title "Short release title" [--android 0.9.9]
+   node scripts/release.cjs bump 1.9.1 --title "Short release title"
    ```
 
    This sets the version in `main.go`, `desktop/package.json` and its lock
    file, turns `## Unreleased` into `## v1.9.1 - <date> - <title>` (a fresh
-   empty `## Unreleased` stays on top) and, with `--android`, bumps the
-   Android `versionName` and `versionCode`. Open a PR; the Quality workflow
+   empty `## Unreleased` stays on top). If `android/` changed, bump the
+   Vents version by hand in the same PR (step 4). Open a PR; the Quality workflow
    runs `node scripts/release.cjs check`, which fails if any of these drift.
 3. **Merge, then tag** `main`:
 
@@ -30,24 +30,38 @@ that builds assets lives in `.github/workflows/release.yml`.
    macOS and Windows (amd64 and arm64) with
    `build.sh`, writes one `SHA256SUMS.txt`, and creates a **draft** release
    titled and described from the changelog section.
-4. **Attach the Android APKs** (built locally because they are signed with
-   this machine's key, so phones can update over the previous version):
+4. **Attach the Android APKs of Gregal Vents** (built locally because they
+   are signed with this machine's key, so phones can update over the
+   previous version):
 
    ```
-   node scripts/release.cjs apk 1.9.1
+   node scripts/release.cjs apk 1.9.1 --vents
    ```
+
+   The argument is the release's version (the tag), not the app's: the
+   command uploads to that release and points the manifest's URLs at it.
+   Vents (the `-Pgregal.plotsPreview` build) has its own version line, the
+   first branch of the `if` in `build.gradle.kts`; bump its `versionCode`
+   and `versionName` by hand in the release PR whenever `android/` changed.
+
+   Since v1.136.0 only Vents is published. The plain Gregal Android app
+   (`release.cjs apk` without `--vents`, `Gregal-Android-*.apk`,
+   `gregal-android-version.json`) did the same as Vents once coding moved
+   into the winds, and had no update URL of its own, so it is no longer
+   built for releases; `bump --android` is no longer needed either.
 
    The APKs include the Go backend for the "This device" mode, so this
    machine needs Go and, preferably, an Android NDK in the SDK (with an
    NDK the backend uses the system DNS resolver). See `docs/mobile.md`.
 
    Gradle builds one APK per ABI plus a universal one, and the command
-   attaches all three with `gregal-android-version.json`, the in-app
-   updater's manifest. Its top-level `downloadUrl`, `sha256` and
-   `sizeBytes` describe the universal APK (older apps read only those), and
-   `apks` has one entry per ABI; the app downloads the first of its
-   `Build.SUPPORTED_ABIS` listed there. All APKs share the `versionCode`
-   and the signing key, so any of them installs over any other.
+   attaches all three with `gregal-vents-version.json`, the in-app
+   updater's manifest, which the Vents app reads from the latest published
+   release. Its top-level `downloadUrl`, `sha256` and `sizeBytes` describe
+   the universal APK (older apps read only those), and `apks` has one entry
+   per ABI; the app downloads the first of its `Build.SUPPORTED_ABIS` listed
+   there. All APKs share the `versionCode` and the signing key, so any of
+   them installs over any other.
 
    That key is the debug keystore of the machine that runs the command
    (`~/.android/debug.keystore`), and it must stay the same forever: Android
@@ -57,15 +71,13 @@ that builds assets lives in `.github/workflows/release.yml`.
    in-app one-click updater. `release.cjs apk` checks each APK's certificate
    before uploading and stops if it is not the usual one (the fingerprint
    lives in `EXPECTED_CERT_SHA256`); `node scripts/release.cjs cert <apk>`
-   prints which key an APK carries. Keep a copy of the keystore outside the
-   machine: if it is regenerated, every installed app has to be uninstalled
-   once before it can be replaced.
+   prints which key an APK carries. It finds `apksigner` through
+   `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `sdk.dir` in
+   `android/local.properties`; if none leads to the SDK it cannot read the
+   certificate and stops with the same message. Keep a copy of the keystore
+   outside the machine: if it is regenerated, every installed app has to be
+   uninstalled once before it can be replaced.
 
-   **Gregal Vents** (the `-Pgregal.plotsPreview` build) has its own version
-   line, the first branch of the `if` in `build.gradle.kts`; bump it by hand.
-   `node scripts/release.cjs apk 1.9.1 --vents` builds it and attaches
-   `Gregal-Vents-*.apk` with `gregal-vents-version.json`, which the Vents
-   app reads from the latest published release to update itself.
    **Every release must carry `gregal-vents-version.json`**, because the app
    asks `releases/latest`: when Android does not change, upload the previous
    release's manifest (its URLs keep pointing at the older APKs) with
@@ -106,10 +118,10 @@ routes.
 | `Gregal-Setup-X.Y.Z-x64.exe` | Windows installer with automatic updates (`latest.yml` + `.blockmap`) |
 | `Gregal-Portable-X.Y.Z-x64.exe` | Portable Windows app |
 | `gregal-<os>-<arch>[.exe]` | Standalone backend/CLI (linux, darwin, windows × amd64, arm64) |
-| `Gregal-Android-A.B.C-arm64-v8a.apk` | Android app for phones (about 27 MB), attached by step 4 |
-| `Gregal-Android-A.B.C-x86_64.apk` | Android app for x86_64 emulators |
-| `Gregal-Android-A.B.C.apk` | Universal Android app, both backends (about 42 MB) |
-| `gregal-android-version.json` | In-app updater manifest for the APKs above |
+| `Gregal-Vents-A.B.C-arm64-v8a.apk` | Gregal Vents for Android phones, attached by step 4 |
+| `Gregal-Vents-A.B.C-x86_64.apk` | Gregal Vents for x86_64 emulators |
+| `Gregal-Vents-A.B.C.apk` | Universal Gregal Vents APK, both backends |
+| `gregal-vents-version.json` | In-app updater manifest for the APKs above (every release carries one) |
 | `SHA256SUMS.txt` | Checksums for every CI-built file |
 
 Windows packages are unsigned.
@@ -118,8 +130,9 @@ Windows packages are unsigned.
 
 - **Gregal** (CLI, server, desktop): `main.go` and `desktop/package.json`
   — always equal, checked by `node scripts/release.cjs check`.
-- **Android**: its own `versionName` in `android/app/build.gradle.kts`,
-  bumped with `--android` when the app changes.
+- **Gregal Vents (Android)**: its own `versionCode` and `versionName`
+  (`A.B.C-vents`) in the first branch of the `if` in
+  `android/app/build.gradle.kts`, bumped by hand when the app changes.
 
 ## Local files
 
