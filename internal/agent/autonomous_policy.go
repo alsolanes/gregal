@@ -45,8 +45,9 @@ var perillosa = regexp.MustCompile(`(?i)` + strings.Join([]string{
 }, "|"))
 
 // escripturaFora: verbs que escriuen o esborren, amb un camí absolut, ~ o
-// .. que surt del projecte.
-var verbEscriptura = regexp.MustCompile(`(?i)(^|[\s;&|(])(rm|rmdir|mv|cp|tee|touch|mkdir|ln|del|erase|move|copy|xcopy|robocopy|Remove-Item|Move-Item|Copy-Item|Set-Content|Out-File)\b|>{1,2}`)
+// .. que surt del projecte. `sed -i` i `perl -i` reescriuen el fitxer que
+// reben: abans no comptaven i `sed -i … ~/.bashrc` passava sense preguntar.
+var verbEscriptura = regexp.MustCompile(`(?i)(^|[\s;&|(])(rm|rmdir|mv|cp|tee|touch|mkdir|ln|del|erase|move|copy|xcopy|robocopy|Remove-Item|Move-Item|Copy-Item|Set-Content|Out-File)\b|>{1,2}|(^|[\s;&|(])(g?sed|perl)\b[^|;&\n]*\s-(-in-place|[a-z]*i)`)
 var camiCandidat = regexp.MustCompile(`(?:^|[\s"'=>])((?:[A-Za-z]:[\\/]|/|~|\.\.[\\/])[^\s"'|;&<>]*)`)
 
 // camiEntreCometes: un camí entre cometes pot portar espais (OneDrive,
@@ -324,8 +325,11 @@ func appActionReadOnly(argsJSON string) bool {
 var redireccioInofensiva = regexp.MustCompile(`\d*>&\d+|\d*>\s*/dev/null|\d*>\s*(?i:nul)`)
 
 func escriuFora(cmd, projecte string) bool {
-	cmd = treuDades(cmd)
+	cmd = treuScriptsSed(treuDades(cmd))
 	cmd = redireccioInofensiva.ReplaceAllString(cmd, " ")
+	// $HOME és la carpeta de l'usuari, com ~: sense això `> $HOME/.bashrc`
+	// no tenia cap camí candidat i passava sense preguntar.
+	cmd = varHome.ReplaceAllString(cmd, "~")
 	if !verbEscriptura.MatchString(cmd) {
 		return false
 	}
@@ -364,6 +368,114 @@ func escriuFora(cmd, projecte string) bool {
 		}
 	}
 	return false
+}
+
+var varHome = regexp.MustCompile(`\$(?:HOME\b|\{HOME\})`)
+
+// sedInici: on comença una crida a sed (al principi d'una ordre, després
+// d'un separador o dins d'una substitució `<(…)`).
+var sedInici = regexp.MustCompile(`(?:^|[\s;&|(])g?sed\s`)
+
+// sedToken: el següent argument d'una crida, entre cometes o sense. Un
+// separador (|, ;, &, ), < o >) acaba la crida.
+var sedToken = regexp.MustCompile(`^\s+('[^']*'|"(?:[^"\\]|\\.)*"|[^\s|;&'"<>()]+)`)
+
+// sedEscriu: un script de sed amb una ordre que escriu (w, W) o executa (e)
+// no és només dades: es mira sencer.
+var sedEscriu = regexp.MustCompile(`(?:^|[;{}\s/])[wWe](?:\s|$)`)
+
+// treuScriptsSed treu el script dels sed d'una ordre. Una adreça com
+// '/<script>/,/<\/script>/p' semblava un camí absolut fora del projecte:
+// `cd …/projectes/joc && sed -i 's/a/b/' index.html; node --check <(sed -n
+// '/<script>/,/<\/script>/p' index.html)` demanava permís per una feina del
+// mateix projecte. Els fitxers que rep sed es continuen mirant.
+func treuScriptsSed(cmd string) string {
+	var treure []trosSed
+	fet := 0
+	for _, l := range sedInici.FindAllStringIndex(cmd, -1) {
+		pos := l[1] - 1 // l'espai després de «sed»
+		if pos < fet {
+			continue
+		}
+		toks, fi := sedArgs(cmd, pos)
+		fet = fi
+		for _, t := range sedScripts(cmd, toks) {
+			if sedScriptDades(cmd[t.ini:t.fi]) {
+				treure = append(treure, t)
+			}
+		}
+	}
+	var b strings.Builder
+	last := 0
+	for _, t := range treure {
+		b.WriteString(cmd[last:t.ini])
+		b.WriteString("''")
+		last = t.fi
+	}
+	b.WriteString(cmd[last:])
+	return b.String()
+}
+
+// trosSed: on és un argument dins de l'ordre.
+type trosSed struct{ ini, fi int }
+
+// sedArgs: els arguments d'una crida a sed des de pos, fins al primer
+// separador, i on acaba la crida.
+func sedArgs(cmd string, pos int) ([]trosSed, int) {
+	var toks []trosSed
+	for {
+		m := sedToken.FindStringSubmatchIndex(cmd[pos:])
+		if m == nil {
+			return toks, pos
+		}
+		toks = append(toks, trosSed{pos + m[2], pos + m[3]})
+		pos += m[1]
+	}
+}
+
+// sedScripts: amb -e (o -f) els scripts són els arguments que el segueixen;
+// sense, el primer argument que no és una opció.
+func sedScripts(cmd string, toks []trosSed) []trosSed {
+	var scripts []trosSed
+	ambE := false
+	for i, t := range toks {
+		tok := cmd[t.ini:t.fi]
+		if strings.HasPrefix(tok, "--expression=") || strings.HasPrefix(tok, "--file=") {
+			ambE = true
+		}
+		if sedOpcioScript(tok) {
+			ambE = true
+			if i+1 < len(toks) {
+				scripts = append(scripts, toks[i+1])
+			}
+		}
+	}
+	if ambE {
+		return scripts
+	}
+	for _, t := range toks {
+		if !strings.HasPrefix(cmd[t.ini:t.fi], "-") {
+			return []trosSed{t}
+		}
+	}
+	return nil
+}
+
+// sedOpcioScript: -e, -f, --expression, --file o unes opcions juntes que hi
+// acaben (-ne): el següent argument és un script.
+func sedOpcioScript(tok string) bool {
+	if tok == "--expression" || tok == "--file" {
+		return true
+	}
+	return len(tok) > 1 && tok[0] == '-' && tok[1] != '-' && strings.ContainsAny(tok[len(tok)-1:], "ef")
+}
+
+// sedScriptDades: un script entre cometes que no escriu ni executa res.
+func sedScriptDades(tok string) bool {
+	if len(tok) < 2 || (tok[0] != '\'' && tok[0] != '"') {
+		return false
+	}
+	return !sedEscriu.MatchString(tok[1 : len(tok)-1])
 }
 
 // dinsTemporal diu si una ordre de shell escriu a /tmp/… o /var/tmp/… (un
