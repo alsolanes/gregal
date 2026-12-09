@@ -90,3 +90,56 @@ test('a server that does not answer says so', async () => {
   assert.deepEqual(await api.probe(fetchImpl, 'https://g'), { state: 'down', error: 'unreachable' });
   assert.deepEqual(await api.login(fetchImpl, 'https://g', 'a', 'b'), { ok: false, error: 'unreachable' });
 });
+
+// Un compte, «usuari@servidor»: el servidor surt del que va després de l'@,
+// amb la mateixa regla que una adreça (https per a noms públics; http i el
+// port 8097 per a casa).
+test('an account id gives the user and the server, with the address rule', () => {
+  const { parseAccount, resolveServer } = require('./connection');
+  assert.deepEqual(parseAccount('carla@gregal.example.org'), { user: 'carla', server: 'gregal.example.org' });
+  assert.deepEqual(resolveServer('carla@gregal.example.org'), { url: 'https://gregal.example.org', insecure: false, user: 'carla' });
+  assert.deepEqual(resolveServer(' pau@192.168.1.20 '), { url: 'http://192.168.1.20:8097', insecure: true, user: 'pau' });
+  assert.deepEqual(resolveServer('pau@192.168.1.20:9000'), { url: 'http://192.168.1.20:9000', insecure: true, user: 'pau' });
+  assert.deepEqual(resolveServer('carla@https://gregal.example.org/'), { url: 'https://gregal.example.org', insecure: false, user: 'carla' });
+  // Una adreça sola continua sent una adreça, sense usuari.
+  assert.deepEqual(resolveServer('gregal.example.org'), { url: 'https://gregal.example.org', insecure: false });
+  // No són comptes: una URL amb credencials (la rebutja normalizeServer), una @ sense res, espais.
+  assert.equal(parseAccount('https://carla@gregal.example.org'), null);
+  assert.equal(resolveServer('https://carla@gregal.example.org').error, 'credentials');
+  assert.equal(parseAccount('@gregal.example.org'), null);
+  assert.equal(parseAccount('carla@'), null);
+  assert.equal(parseAccount('car la@gregal.example.org'), null);
+  assert.equal(resolveServer('carla@http://gregal.example.org').error, 'https');
+});
+
+test('the Connection window signs in with the user from the account id and only the password', async () => {
+  const { createConnectWindow } = require('./connect-window');
+  const handlers = {};
+  const ipcMain = { handle: (name, fn) => { handlers[name] = fn; }, on: (name, fn) => { handlers[name] = fn; } };
+  const requests = [];
+  const fetchImpl = async (url, opts) => {
+    requests.push({ url, body: opts.body ? JSON.parse(opts.body) : null });
+    if (url.endsWith('/api/login')) return { status: 200, json: async () => ({ token: 'tok', user: 'carla', admin: false }) };
+    if (url.endsWith('/api/health') && opts.headers.Authorization) return { status: 200, json: async () => ({ status: 'ok', protocol: 'gregal.v1' }) };
+    return { status: 401, json: async () => ({}) };
+  };
+  const remembered = [];
+  const store = { view: () => ({ mode: 'local', servers: [] }), remember: (url, r) => remembered.push([url, r.user]), useServer() {}, token: () => '' };
+  // Només la finestra oberta pot parlar: se n'obre una de mentida.
+  const sender = { id: 1 };
+  const frame = {};
+  const win = { isDestroyed: () => false, webContents: Object.assign(sender, { mainFrame: frame, setWindowOpenHandler() {}, on() {} }), removeMenu() {}, once() {}, loadFile: () => Promise.resolve(), show() {}, focus() {}, close() {} };
+  const BW = function () { return win; };
+  const conn = createConnectWindow({ BrowserWindow: BW, ipcMain, getMainWin: () => null, store, fetchImpl, pageOptions: () => ({}), theme: () => ({}), envLocked: false, switchTo: async () => true, dir: __dirname });
+  conn.open();
+  const event = { sender, senderFrame: frame };
+  const probe = await handlers['gregal:conn-probe'](event, 'carla@gregal.example.org');
+  assert.equal(probe.url, 'https://gregal.example.org');
+  assert.equal(probe.user, 'carla');
+  assert.equal(probe.state, 'locked');
+  const r = await handlers['gregal:conn-signin'](event, { server: 'carla@gregal.example.org', method: 'login', user: '', password: 'secret-pass' });
+  assert.deepEqual(r, { ok: true });
+  const login = requests.find(q => q.url === 'https://gregal.example.org/api/login');
+  assert.deepEqual(login.body, { user: 'carla', password: 'secret-pass' });
+  assert.deepEqual(remembered, [['https://gregal.example.org', 'carla']]);
+});

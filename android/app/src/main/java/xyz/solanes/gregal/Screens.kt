@@ -269,9 +269,16 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                 Spacer(Modifier.height(10.dp))
                 ServerDiscovery(lang) { address, discoveredPort -> host = address; port = discoveredPort }
                 val field = RoundedCornerShape(14.dp)
+                // «carla@gregal.example.org»: el servidor surt del que va després de l'@
+                // (AccountId, la regla de l'escriptori) i només cal la contrasenya.
+                val account = remember(host) { AccountId.parse(host) }
                 OutlinedTextField(host, { host = it }, label = { Text(tr(lang, "app.pair.host")) },
-                    leadingIcon = { Icon(Icons.Rounded.Dns, null, tint = Muted) }, shape = field,
-                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    leadingIcon = { Icon(if (account != null) Icons.Rounded.Person else Icons.Rounded.Dns, null, tint = Muted) }, shape = field,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth().testTag("pair-host"), singleLine = true)
+                if (account != null) {
+                    AccountSignIn(vm, lang, account)
+                } else {
                 // Amb un domini https:// el port no cal: el camp només fa nosa.
                 if (!host.trim().startsWith("https://")) {
                     Spacer(Modifier.height(10.dp))
@@ -333,6 +340,7 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                         else vm.entra(host.trim(), port.trim(), usuari, contrasenya)
                     }
                 }
+                }
             }
             val ctx = LocalContext.current
             val ver = remember {
@@ -351,8 +359,10 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                 ConnectionNotice(notice, lang, onRetry = {
                     // Reintenta allò que s'havia triat: el dispositiu, el compte,
                     // la invitació o la clau (abans sempre era la clau).
+                    val account = AccountId.parse(host)
                     when {
                         prefs.target == Prefs.TARGET_LOCAL && localOk && !remot -> vm.useThisDevice()
+                        account != null -> vm.entra(account.server.host, account.server.port, account.user, contrasenya)
                         ambUsuari && registre -> vm.registerAccount(host.trim(), port.trim(), invitacio, usuari, contrasenya)
                         ambUsuari -> vm.entra(host.trim(), port.trim(), usuari, contrasenya)
                         else -> vm.connectRemote(host.trim(), port.trim(), token.replace(" ", "").trim())
@@ -362,6 +372,50 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
             }
             }
         }
+    }
+}
+
+/**
+ * Entrar amb un compte («carla@gregal.example.org»): l'app ja sap el servidor
+ * i l'usuari, comprova que el servidor respon i només demana la contrasenya.
+ */
+@Composable
+private fun AccountSignIn(vm: GregalViewModel, lang: String, account: AccountAddress) {
+    val field = RoundedCornerShape(14.dp)
+    var contrasenya by remember(account) { mutableStateOf("") }
+    var veure by remember { mutableStateOf(false) }
+    var probe by remember(account) { mutableStateOf("") }
+    val busy by vm.signingIn.collectAsState()
+    LaunchedEffect(account) {
+        probe = ""
+        kotlinx.coroutines.delay(450)
+        probe = vm.probeServer(account.server.host, account.server.port)
+    }
+    Spacer(Modifier.height(10.dp))
+    Surface(shape = RoundedCornerShape(14.dp), color = SeaSoft(0.10f), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text(tr(lang, "app.pair.asAccount", account.user, account.serverLabel), color = Ink, style = GregalType.body)
+            Spacer(Modifier.height(4.dp))
+            Text(tr(lang, "app.pair.probe." + probe.ifEmpty { "wait" }), color = if (probe == "locked" || probe.isEmpty()) Muted else Sand,
+                style = GregalType.caption, modifier = Modifier.testTag("pair-probe"))
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    FolkSays("dona", tr(lang, "app.pair.say.account"))
+    Spacer(Modifier.height(10.dp))
+    OutlinedTextField(contrasenya, { contrasenya = it }, label = { Text(tr(lang, "app.pair.password")) },
+        leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = Muted) }, shape = field,
+        trailingIcon = {
+            IconButton(onClick = { veure = !veure }) {
+                Icon(if (veure) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    tr(lang, if (veure) "app.pair.hidePassword" else "app.pair.showPassword"), tint = Muted)
+            }
+        },
+        modifier = Modifier.fillMaxWidth().testTag("pair-password"), singleLine = true,
+        visualTransformation = if (veure) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation())
+    Spacer(Modifier.height(14.dp))
+    PairButton(tr(lang, "app.pair.login"), primary = true, enabled = contrasenya.isNotEmpty() && probe != "open" && !busy, busy = busy) {
+        vm.entra(account.server.host, account.server.port, account.user, contrasenya)
     }
 }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Entra amb `usuari@servidor`.** A la pantalla de connexió de l'Android i a la finestra Connexió de l'escriptori, el camp del servidor accepta el teu compte sencer, com `carla@gregal.example.org`. L'app en treu el servidor (https per a un nom públic; http i el port 8097 per a una adreça de casa, com `192.168.1.20`), comprova que respon i només et demana la contrasenya. Escriure el servidor i l'usuari per separat, la invitació i la clau continuen funcionant igual.
+
 - **L'aparença viatja amb el compte.** Entrant amb el teu usuari en un mòbil nou, l'app d'Android es posa sola el tema, la paleta, l'accent, l'idioma, el fons i la mida del text dels xats, les bombolles, el vidre i el moviment que tenies; quan en canvies un, es desa al teu compte del servidor i els altres dispositius el prenen en connectar-se. Si dos dispositius canvien la mateixa cosa, guanya l'últim canvi. La web i l'app d'escriptori ja ho feien amb les seves preferències, i ara també les apliquen just després d'entrar amb usuari i contrasenya, sense esperar al proper inici. L'idioma és el mateix a tot arreu. El servidor triat, la foto de fons i el que és del dispositiu (permisos d'avisos, l'esborrany) no surten del mòbil.
 
 ## v1.136.1 - 2026-12-09 - Google des de la IP de casa i només a través del servidor
