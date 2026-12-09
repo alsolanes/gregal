@@ -2217,6 +2217,7 @@ body.sense-inspector #inspector { display:none; }
 <script defer src="/app/characters.js"></script>
 <script defer src="/app/voice-core.js"></script>
 <script defer src="/app/voice-server.js"></script>
+<script defer src="/app/code-in-vents.js"></script>
 <script defer src="/app/winds-workspace.js"></script>
 <script defer src="/app/winds-dock.js"></script>
 <script defer src="/app/winds-shared.js"></script>
@@ -3959,42 +3960,8 @@ document.querySelectorAll('[data-view]').forEach(button => button.addEventListen
 // Cada producte, el seu rail: el que és de l'altre no hi surt (display, no
 // hidden, perquè els plugins fan servir hidden per encendre i apagar-los).
 document.querySelectorAll('.side-view[data-view]').forEach(b => { if (!productAllows(b.dataset.view)) b.style.display = 'none'; });
-// Damunt de «Nova sessió», dues pestanyes —Codi i Vents— per canviar de
-// producte al mateix servidor. Jocs és una altra app i no hi surt.
-(() => {
-  const box = $('productSwitch');
-  if (!box) return;
-  // L'instal·lador de Jocs no mostra cap pestanya: és una app a part.
-  if (window.gregalDesktop?.edition === 'jocs') return;
-  const all = [['codi', '/', 'product.codi', 'Codi'], ['vents', '/vents/', 'product.vents', 'Vents']];
-  box.hidden = false;
-  const label = () => gregalT('product.switch') || 'Gregal';
-  const tabs = () => {
-    box.textContent = '';
-    box.title = label(); box.setAttribute('aria-label', label());
-    all.forEach(([p, href, key, fallback]) => {
-      const t = document.createElement('button');
-      t.type = 'button';
-      t.setAttribute('role', 'tab');
-      t.setAttribute('aria-selected', String(p === PRODUCT));
-      t.tabIndex = p === PRODUCT ? 0 : -1;
-      t.textContent = gregalT(key) || fallback;
-      if (p === PRODUCT) t.classList.add('active'); else t.onclick = () => { location.href = href; };
-      box.append(t);
-    });
-  };
-  tabs();
-  // Les fletxes mouen el focus entre les dues pestanyes, com un tablist.
-  box.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const items = [...box.querySelectorAll('[role="tab"]')];
-    const i = items.indexOf(document.activeElement);
-    if (i < 0) return;
-    e.preventDefault();
-    items[(i + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length].focus();
-  });
-  document.addEventListener('gregal:idioma', tabs);
-})();
+// Codi ja no és un producte a part (es programa des dels Vents, a
+// code-in-vents.js): no hi ha pestanyes per canviar-hi i #productSwitch queda amagat.
 // El menú «Més» és de les eines de codi (coneixement, agents, GitHub, Retro…).
 if (PRODUCT !== 'codi') { const more = $('sideMore'); if (more) more.style.display = 'none'; }
 // Quan els mòduls (vents, Arena) ja hi són: s'executen abans de DOMContentLoaded.

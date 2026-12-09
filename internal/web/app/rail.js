@@ -1,6 +1,7 @@
 // Barra d'icones de l'esquerra (#appRail): canvia de destí com la barra
-// d'activitat d'un IDE. Codi, Vents, Docs, Notes i Navegador a dalt;
-// la configuració a baix. Script clàssic, sense dependències.
+// d'activitat d'un IDE. Vents (el xat, on també es programa), Docs, Notes i
+// Navegador a dalt; la configuració a baix. Codi ja no hi és com a producte a
+// part: es programa en un xat amb un vent a una carpeta (code-in-vents.js). Script clàssic, sense dependències.
 (function () {
   'use strict';
   if (window.gregalDesktop && window.gregalDesktop.edition === 'jocs') return;
@@ -17,7 +18,6 @@
   };
 
   const ICONES = {
-    codi: 'M4 5h16v14H4z M8 9l3 3-3 3 M13 15h3',
     vents: 'M3 8h10a3 3 0 1 0-3-3 M3 12h15a3 3 0 1 1-3 3 M3 16h7',
     docs: 'M13 4v16 M17 4v16 M19 4h-9.5a4.5 4.5 0 0 0 0 9H13',
     notes: 'M5 4h14v10l-6 6H5z M13 20v-6h6',
@@ -33,9 +33,8 @@
   // Cada element: id, clau i18n + text per defecte, acció i (opcional) estat actiu.
   function elements() {
     const llista = [
-      { id: 'codi', key: 'product.codi', alt: 'Codi', actiu: () => PRODUCT_ACTUAL === 'codi' && !docsOn(),
-        clic: () => { if (PRODUCT_ACTUAL !== 'codi') location.href = '/'; else tancaDocs(); } },
-      { id: 'vents', key: 'product.vents', alt: 'Vents', actiu: () => PRODUCT_ACTUAL === 'vents' && !docsOn(),
+      // Una conversa de Codi d'abans (/?conv=) també és el xat: el mateix botó.
+      { id: 'vents', key: 'product.vents', alt: 'Vents', actiu: () => PRODUCT_ACTUAL !== 'jocs' && !docsOn(),
         clic: () => { if (PRODUCT_ACTUAL !== 'vents') location.href = '/vents/'; else tancaDocs(); } },
       { id: 'docs', key: 'nav.docs', alt: 'Docs', actiu: docsOn,
         clic: () => window.gregalDocs && window.gregalDocs.home && window.gregalDocs.home() },

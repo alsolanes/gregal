@@ -270,7 +270,15 @@ export const convs = {
     }
     // La llista es construeix aquí: en canviar d'idioma es torna a pintar.
     document.addEventListener('gregal:idioma', () => this.draw());
-    this.load();
+    // Les converses de Codi d'abans s'obren des de la llista dels Vents
+    // (code-in-vents.js) amb /?conv=<nom>: es reprenen aquí i el paràmetre se'n va.
+    const conv = new URLSearchParams(location.search).get('conv');
+    this.load().then(() => {
+      if (!conv) return;
+      history.replaceState(null, '', location.pathname + location.hash);
+      G().setView?.('agent');
+      return this.obre(conv);
+    }).catch(() => {});
   },
   async load() {
     this.loading = true;
