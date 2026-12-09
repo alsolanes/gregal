@@ -9,9 +9,8 @@
 // quan la persona permet accions, i el compte ha de ser el mateix.
 //
 // El client OAuth el registra qui instal·la Gregal (Google Cloud Console, en
-// mode de prova per a ús personal): «Desktop app» per a l'escriptori i el
-// terminal (qualsevol port del loopback), «Web application» per a un servidor
-// amb domini. Google no té registre dinàmic de clients. Vegeu docs/google.md.
+// mode de prova per a ús personal): Google no té registre dinàmic de clients.
+// Vegeu docs/google.md.
 package google
 
 import (
@@ -41,6 +40,7 @@ var (
 	userinfoURL = "https://openidconnect.googleapis.com/v1/userinfo"
 	apiBase     = "https://www.googleapis.com"
 	gmailBase   = "https://gmail.googleapis.com"
+	peopleBase  = "https://people.googleapis.com"
 )
 
 // Els àmbits que fa servir Gregal.
@@ -55,15 +55,17 @@ const (
 	scopeMailAll      = "https://mail.google.com/"
 	scopeDriveRead    = "https://www.googleapis.com/auth/drive.readonly"
 	scopeDriveAll     = "https://www.googleapis.com/auth/drive"
+	scopeContactsRead = "https://www.googleapis.com/auth/contacts.readonly"
+	scopeContactsAll  = "https://www.googleapis.com/auth/contacts"
 )
 
 // ReadScopes és el que es demana en connectar un compte: identitat i lectura
-// del calendari, el correu i el Drive. Gmail i Drive són
+// del calendari, el correu, el Drive i els contactes. Gmail i Drive són
 // àmbits «restringits»: una app en mode de prova (ús personal, <100 usuaris)
 // els pot demanar sense l'avaluació CASA.
 var ReadScopes = []string{
 	"openid", "email", "profile",
-	scopeCalendarRead, scopeGmailRead, scopeDriveRead,
+	scopeCalendarRead, scopeGmailRead, scopeDriveRead, scopeContactsRead,
 }
 
 // ActionScopes és el que es demana a més quan la persona permet accions:
@@ -82,14 +84,11 @@ var ErrNotConfigured = errors.New("google: no OAuth client configured (google.cl
 var ErrRevoked = errors.New("google: the account needs to be connected again")
 
 // Config és el client OAuth. ClientSecret pot ser ${VAR}: s'expandeix en
-// fer-lo servir. Scopes substitueix ReadScopes (el que es demana en
-// connectar); LoopbackPort fixa el port del loopback del terminal (0 = un de
-// lliure, que és el que vol un client «Desktop app»).
+// fer-lo servir. Scopes substitueix ReadScopes (el que es demana en connectar).
 type Config struct {
 	ClientID     string   `yaml:"client_id,omitempty"`
 	ClientSecret string   `yaml:"client_secret,omitempty"`
 	Scopes       []string `yaml:"scopes,omitempty"`
-	LoopbackPort int      `yaml:"loopback_port,omitempty"`
 }
 
 func (c Config) id() string     { return strings.TrimSpace(os.ExpandEnv(c.ClientID)) }
@@ -375,17 +374,27 @@ func AccountError(err error) bool {
 }
 
 func doJSON(ctx context.Context, hc Doer, access, method, u string, body any, out any) error {
+	data, err := doRaw(ctx, hc, access, method, u, body)
+	if err != nil || out == nil {
+		return err
+	}
+	return json.Unmarshal(data, out)
+}
+
+// doRaw fa la crida i en torna el cos (com a molt 8 MiB); un estat que no és
+// 2xx és un *apiError amb el missatge de Google.
+func doRaw(ctx context.Context, hc Doer, access, method, u string, body any) ([]byte, error) {
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		rd = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, rd)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+access)
 	if body != nil {
@@ -393,7 +402,7 @@ func doJSON(ctx context.Context, hc Doer, access, method, u string, body any, ou
 	}
 	res, err := hc.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer res.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(res.Body, 8<<20))
@@ -408,12 +417,9 @@ func doJSON(ctx context.Context, hc Doer, access, method, u string, body any, ou
 		if msg == "" {
 			msg = res.Status
 		}
-		return &apiError{res.StatusCode, msg}
+		return nil, &apiError{res.StatusCode, msg}
 	}
-	if out == nil {
-		return nil
-	}
-	return json.Unmarshal(data, out)
+	return data, nil
 }
 
 // Client fa crides en nom d'un compte i renova el token quan cal.
@@ -425,8 +431,9 @@ type Client struct {
 	// OnRevoked s'avisa quan Google ja no accepta el compte.
 	OnRevoked func(error)
 
-	mu  sync.Mutex
-	tok *Token
+	mu   sync.Mutex
+	tok  *Token
+	warm bool // la cerca de contactes ja s'ha escalfat (People API)
 }
 
 func (c *Client) token(ctx context.Context, force bool) (Token, error) {
@@ -459,22 +466,31 @@ func (c *Client) token(ctx context.Context, force bool) (Token, error) {
 func (c *Client) Token(ctx context.Context) (Token, error) { return c.token(ctx, false) }
 
 func (c *Client) call(ctx context.Context, method, u string, body, out any) error {
-	t, err := c.token(ctx, false)
-	if err != nil {
+	data, err := c.raw(ctx, method, u, body)
+	if err != nil || out == nil {
 		return err
 	}
-	err = doJSON(ctx, c.HTTP, t.AccessToken, method, u, body, out)
+	return json.Unmarshal(data, out)
+}
+
+// raw és call sense descodificar: torna el cos (exportacions del Drive).
+func (c *Client) raw(ctx context.Context, method, u string, body any) ([]byte, error) {
+	t, err := c.token(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	data, err := doRaw(ctx, c.HTTP, t.AccessToken, method, u, body)
 	var ae *apiError
 	if errors.As(err, &ae) && ae.Status == http.StatusUnauthorized {
 		if t, err = c.token(ctx, true); err != nil {
-			return err
+			return nil, err
 		}
-		err = doJSON(ctx, c.HTTP, t.AccessToken, method, u, body, out)
+		data, err = doRaw(ctx, c.HTTP, t.AccessToken, method, u, body)
 	}
 	if errors.As(err, &ae) && ae.Status == http.StatusForbidden && strings.Contains(strings.ToLower(ae.Msg), "insufficient") {
-		return fmt.Errorf("google: this account did not grant the permission for that (%s); the user disconnects it and connects it again in Connections", ae.Msg)
+		return nil, fmt.Errorf("google: this account did not grant the permission for that (%s); the user disconnects it and connects it again in Connections", ae.Msg)
 	}
-	return err
+	return data, err
 }
 
 // Whoami comprova que el compte respon i en torna el correu.
@@ -490,9 +506,11 @@ func (c *Client) Whoami(ctx context.Context) (string, error) {
 
 // UseEndpoints apunta el paquet a un servidor fals (tests d'altres paquets):
 // base serveix /auth, /token, /revoke, /userinfo i les API (calendar, gmail,
-// drive).
+// drive, people).
 func UseEndpoints(base string) (restore func()) {
-	a, t, r, u, api, g := authURL, tokenURL, revokeURL, userinfoURL, apiBase, gmailBase
-	authURL, tokenURL, revokeURL, userinfoURL, apiBase, gmailBase = base+"/auth", base+"/token", base+"/revoke", base+"/userinfo", base, base
-	return func() { authURL, tokenURL, revokeURL, userinfoURL, apiBase, gmailBase = a, t, r, u, api, g }
+	a, t, r, u, api, g, p := authURL, tokenURL, revokeURL, userinfoURL, apiBase, gmailBase, peopleBase
+	authURL, tokenURL, revokeURL, userinfoURL, apiBase, gmailBase, peopleBase = base+"/auth", base+"/token", base+"/revoke", base+"/userinfo", base, base, base
+	return func() {
+		authURL, tokenURL, revokeURL, userinfoURL, apiBase, gmailBase, peopleBase = a, t, r, u, api, g, p
+	}
 }

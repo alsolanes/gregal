@@ -27,20 +27,27 @@ type Tool struct {
 var (
 	calendarReadScopes = []string{scopeCalendarRead, scopeCalendarAll, scopeEvents, scopeEventsRead}
 	gmailReadScopes    = []string{scopeGmailRead, scopeGmailModify, scopeMailAll}
+	driveReadScopes    = []string{scopeDriveRead, scopeDriveAll}
 )
 
 // Tools són les accions que ofereix un compte de Google.
 var Tools = []Tool{
-	{"calendar_events", true, "Events of the primary calendar between two dates (RFC 3339 or YYYY-MM-DD; default: the next 7 days). Optional text query.",
-		`{"from":"2026-12-01","to":"2026-12-08","query":"","max":25}`, calendarReadScopes},
+	{"calendar_list", true, "The user's calendars (own, shared and subscribed): name, id and access. Use an id as calendar in calendar_events and calendar_create.",
+		`{}`, []string{scopeCalendarRead, scopeCalendarAll}},
+	{"calendar_events", true, "Events of one calendar (default: primary) between two dates (RFC 3339 or YYYY-MM-DD; default: the next 7 days). Optional text query.",
+		`{"from":"2026-12-01","to":"2026-12-08","query":"","calendar":"primary","max":25}`, calendarReadScopes},
 	{"gmail_search", true, "Search the mailbox with Gmail syntax (from:, subject:, is:unread, newer_than:2d…). Returns id, date, from, subject and snippet.",
 		`{"query":"is:unread newer_than:1d","max":15}`, gmailReadScopes},
 	{"gmail_read", true, "Read one message by id (from gmail_search): headers and plain-text body.",
 		`{"id":"18c…"}`, gmailReadScopes},
-	{"drive_search", true, "Search Google Drive files by name or content. Returns name, type, date and link.",
-		`{"query":"pressupost 2026","max":15}`, []string{scopeDriveRead, scopeDriveAll}},
-	{"calendar_create", false, "Create an event in the primary calendar. start/end RFC 3339 (or YYYY-MM-DD for all-day).",
-		`{"summary":"Dentista","start":"2026-12-03T10:00:00+01:00","end":"2026-12-03T10:30:00+01:00","location":"","description":""}`, []string{scopeEvents, scopeCalendarAll}},
+	{"drive_search", true, "Search Google Drive files by name or content. Returns name, type, date, id and link.",
+		`{"query":"pressupost 2026","max":15}`, driveReadScopes},
+	{"drive_read", true, "Read one Drive file by id (from drive_search) as text: Google Docs and Slides as plain text, Google Sheets as CSV (first sheet), and text files.",
+		`{"id":"1AbC…"}`, driveReadScopes},
+	{"contacts_search", true, "Search the user's Google Contacts by name, email or phone. Returns names, emails, phones and organization.",
+		`{"query":"Anna","max":10}`, []string{scopeContactsRead, scopeContactsAll}},
+	{"calendar_create", false, "Create an event in a calendar (default: primary). start/end RFC 3339 (or YYYY-MM-DD for all-day). Nobody is invited.",
+		`{"summary":"Dentista","start":"2026-12-03T10:00:00+01:00","end":"2026-12-03T10:30:00+01:00","location":"","description":"","calendar":"primary"}`, []string{scopeEvents, scopeCalendarAll}},
 	{"gmail_draft", false, "Prepare a draft (never sends: the user sends it from Gmail). to, subject and plain-text body.",
 		`{"to":"anna@example.com","subject":"…","body":"…"}`, []string{scopeGmailCompose, scopeGmailModify, scopeMailAll}},
 }
@@ -108,10 +115,12 @@ func (c *Client) Run(ctx context.Context, name, args string) (string, error) {
 		args = "{}"
 	}
 	switch tool.Name {
+	case "calendar_list":
+		return c.calendarList(ctx)
 	case "calendar_events":
 		var a struct {
-			From, To, Query string
-			Max             int
+			From, To, Query, Calendar string
+			Max                       int
 		}
 		if err := json.Unmarshal([]byte(args), &a); err != nil {
 			return "", errors.New("unreadable arguments")
@@ -125,7 +134,7 @@ func (c *Client) Run(ctx context.Context, name, args string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return c.calendarEvents(ctx, from, to, a.Query, clamp(a.Max, 25, 100))
+		return c.calendarEvents(ctx, calendarID(a.Calendar), from, to, a.Query, clamp(a.Max, 25, 100))
 	case "gmail_search":
 		var a struct {
 			Query string
@@ -150,12 +159,27 @@ func (c *Client) Run(ctx context.Context, name, args string) (string, error) {
 			return "", errors.New("unreadable arguments")
 		}
 		return c.driveSearch(ctx, a.Query, clamp(a.Max, 15, 50))
+	case "drive_read":
+		var a struct{ ID string }
+		if err := json.Unmarshal([]byte(args), &a); err != nil || strings.TrimSpace(a.ID) == "" {
+			return "", errors.New("drive_read needs an id from drive_search")
+		}
+		return c.driveRead(ctx, strings.TrimSpace(a.ID))
+	case "contacts_search":
+		var a struct {
+			Query string
+			Max   int
+		}
+		if err := json.Unmarshal([]byte(args), &a); err != nil || strings.TrimSpace(a.Query) == "" {
+			return "", errors.New("contacts_search needs a query (name, email or phone)")
+		}
+		return c.contactsSearch(ctx, a.Query, clamp(a.Max, 10, 30))
 	case "calendar_create":
-		var a struct{ Summary, Start, End, Location, Description string }
+		var a struct{ Summary, Start, End, Location, Description, Calendar string }
 		if err := json.Unmarshal([]byte(args), &a); err != nil {
 			return "", errors.New("unreadable arguments")
 		}
-		return c.calendarCreate(ctx, a.Summary, a.Start, a.End, a.Location, a.Description)
+		return c.calendarCreate(ctx, calendarID(a.Calendar), a.Summary, a.Start, a.End, a.Location, a.Description)
 	case "gmail_draft":
 		var a struct{ To, Subject, Body string }
 		if err := json.Unmarshal([]byte(args), &a); err != nil {
@@ -181,7 +205,42 @@ func (e eventTime) String() string {
 	return e.Date + " (all day)"
 }
 
-func (c *Client) calendarEvents(ctx context.Context, from, to time.Time, query string, max int) (string, error) {
+// calendarID és el calendari demanat (primary si no se'n diu cap).
+func calendarID(s string) string {
+	if s = strings.TrimSpace(s); s != "" {
+		return s
+	}
+	return "primary"
+}
+
+func (c *Client) calendarList(ctx context.Context) (string, error) {
+	var res struct {
+		Items []struct {
+			ID, Summary, SummaryOverride, AccessRole, TimeZone string
+			Primary                                            bool
+		}
+	}
+	if err := c.call(ctx, http.MethodGet, apiBase+"/calendar/v3/users/me/calendarList?maxResults=100", nil, &res); err != nil {
+		return "", err
+	}
+	if len(res.Items) == 0 {
+		return "No calendars.", nil
+	}
+	var b strings.Builder
+	for _, cal := range res.Items {
+		fmt.Fprintf(&b, "- %s · id %s · %s", firstNonEmpty(cal.SummaryOverride, cal.Summary, cal.ID), cal.ID, cal.AccessRole)
+		if cal.Primary {
+			b.WriteString(" · primary")
+		}
+		if cal.TimeZone != "" {
+			b.WriteString(" · " + cal.TimeZone)
+		}
+		b.WriteString("\n")
+	}
+	return b.String(), nil
+}
+
+func (c *Client) calendarEvents(ctx context.Context, cal string, from, to time.Time, query string, max int) (string, error) {
 	q := url.Values{"timeMin": {from.Format(time.RFC3339)}, "timeMax": {to.Format(time.RFC3339)},
 		"singleEvents": {"true"}, "orderBy": {"startTime"}, "maxResults": {fmt.Sprint(max)}}
 	if strings.TrimSpace(query) != "" {
@@ -194,7 +253,7 @@ func (c *Client) calendarEvents(ctx context.Context, from, to time.Time, query s
 			Attendees                 []struct{ Email string }
 		}
 	}
-	if err := c.call(ctx, http.MethodGet, apiBase+"/calendar/v3/calendars/primary/events?"+q.Encode(), nil, &res); err != nil {
+	if err := c.call(ctx, http.MethodGet, apiBase+"/calendar/v3/calendars/"+url.PathEscape(cal)+"/events?"+q.Encode(), nil, &res); err != nil {
 		return "", err
 	}
 	if len(res.Items) == 0 {
@@ -337,12 +396,108 @@ func (c *Client) driveSearch(ctx context.Context, query string, max int) (string
 	var b strings.Builder
 	for _, f := range res.Files {
 		kind := strings.TrimPrefix(f.MimeType, "application/vnd.google-apps.")
-		fmt.Fprintf(&b, "- %s · %s · %s · %s\n", f.Name, kind, f.ModifiedTime, f.WebViewLink)
+		fmt.Fprintf(&b, "- %s · %s · %s · id %s · %s\n", f.Name, kind, f.ModifiedTime, f.ID, f.WebViewLink)
 	}
 	return b.String(), nil
 }
 
-func (c *Client) calendarCreate(ctx context.Context, summary, start, end, location, description string) (string, error) {
+// driveExport és com es llegeix com a text cada tipus de Google.
+var driveExport = map[string]string{
+	"application/vnd.google-apps.document":     "text/plain",
+	"application/vnd.google-apps.presentation": "text/plain",
+	"application/vnd.google-apps.spreadsheet":  "text/csv",
+}
+
+// driveText diu si un fitxer normal del Drive es pot llegir com a text.
+func driveText(mimeType string) bool {
+	switch {
+	case strings.HasPrefix(mimeType, "text/"):
+		return true
+	case mimeType == "application/json", mimeType == "application/xml", mimeType == "application/x-yaml":
+		return true
+	}
+	return false
+}
+
+const driveMaxRunes = 20000
+
+func (c *Client) driveRead(ctx context.Context, id string) (string, error) {
+	var f struct{ ID, Name, MimeType, WebViewLink string }
+	base := apiBase + "/drive/v3/files/" + url.PathEscape(id)
+	if err := c.call(ctx, http.MethodGet, base+"?fields=id,name,mimeType,webViewLink&supportsAllDrives=true", nil, &f); err != nil {
+		return "", err
+	}
+	var u string
+	if exp, ok := driveExport[f.MimeType]; ok {
+		u = base + "/export?mimeType=" + url.QueryEscape(exp)
+	} else if driveText(f.MimeType) {
+		u = base + "?alt=media&supportsAllDrives=true"
+	} else {
+		return fmt.Sprintf("«%s» is a %s file: drive_read reads Google Docs, Sheets, Slides and text files. Link: %s", f.Name, f.MimeType, f.WebViewLink), nil
+	}
+	data, err := c.raw(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return "", err
+	}
+	text := strings.TrimSpace(strings.ToValidUTF8(string(data), "�"))
+	if r := []rune(text); len(r) > driveMaxRunes {
+		text = string(r[:driveMaxRunes]) + "\n… (truncated)"
+	}
+	return fmt.Sprintf("%s (%s) · %s\n\n%s", f.Name, strings.TrimPrefix(f.MimeType, "application/vnd.google-apps."), f.WebViewLink, text), nil
+}
+
+func (c *Client) contactsSearch(ctx context.Context, query string, max int) (string, error) {
+	// La People API demana una cerca buida abans de la primera per escalfar
+	// la memòria cau del compte; sense ella la primera pot tornar buida.
+	c.mu.Lock()
+	warm := c.warm
+	c.warm = true
+	c.mu.Unlock()
+	if !warm {
+		_ = c.call(ctx, http.MethodGet, peopleBase+"/v1/people:searchContacts?query=&readMask=names", nil, nil)
+	}
+	q := url.Values{"query": {query}, "pageSize": {fmt.Sprint(max)}, "readMask": {"names,emailAddresses,phoneNumbers,organizations"}}
+	var res struct {
+		Results []struct {
+			Person struct {
+				Names          []struct{ DisplayName string }
+				EmailAddresses []struct{ Value string }
+				PhoneNumbers   []struct{ Value string }
+				Organizations  []struct{ Name, Title string }
+			}
+		}
+	}
+	if err := c.call(ctx, http.MethodGet, peopleBase+"/v1/people:searchContacts?"+q.Encode(), nil, &res); err != nil {
+		return "", err
+	}
+	if len(res.Results) == 0 {
+		return "No contacts match.", nil
+	}
+	var b strings.Builder
+	for _, r := range res.Results {
+		p := r.Person
+		name := "(no name)"
+		if len(p.Names) > 0 && p.Names[0].DisplayName != "" {
+			name = p.Names[0].DisplayName
+		}
+		b.WriteString("- " + name)
+		for _, e := range p.EmailAddresses {
+			b.WriteString(" · " + e.Value)
+		}
+		for _, ph := range p.PhoneNumbers {
+			b.WriteString(" · " + ph.Value)
+		}
+		for _, o := range p.Organizations {
+			if org := strings.TrimSpace(strings.Join([]string{o.Title, o.Name}, " ")); org != "" {
+				b.WriteString(" · " + org)
+			}
+		}
+		b.WriteString("\n")
+	}
+	return b.String(), nil
+}
+
+func (c *Client) calendarCreate(ctx context.Context, cal, summary, start, end, location, description string) (string, error) {
 	if strings.TrimSpace(summary) == "" || strings.TrimSpace(start) == "" {
 		return "", errors.New("calendar_create needs at least summary and start")
 	}
@@ -370,7 +525,7 @@ func (c *Client) calendarCreate(ctx context.Context, summary, start, end, locati
 		ev["start"], ev["end"] = eventTime{DateTime: s.Format(time.RFC3339)}, eventTime{DateTime: e.Format(time.RFC3339)}
 	}
 	var out struct{ HTMLLink string }
-	if err := c.call(ctx, http.MethodPost, apiBase+"/calendar/v3/calendars/primary/events", ev, &out); err != nil {
+	if err := c.call(ctx, http.MethodPost, apiBase+"/calendar/v3/calendars/"+url.PathEscape(cal)+"/events", ev, &out); err != nil {
 		return "", err
 	}
 	return "Event created: " + summary + " · " + out.HTMLLink, nil

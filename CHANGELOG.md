@@ -20,6 +20,7 @@
 - **Gregal Docs: les diapositives es componen a mà.** El títol, el text, les columnes, la xifra, la imatge i el gràfic es poden arrossegar i redimensionar des de les vores. La caixa es desa a la diapositiva (`boxes`) i el PowerPoint exportat la col·loca al mateix lloc.
 - **Gregal Docs: imatges enganxades o arrossegades.** Una imatge enganxada o deixada anar en un document de text o en una diapositiva es puja i hi queda posada. En una presentació també es pot pujar des del disc o començar una diapositiva d'imatge.
 - **Google: primer només lectura.** En connectar un compte de Google, Google només demana llegir el calendari, el correu i el Drive. «Deixa actuar» (web, escriptori i Android) és un segon consentiment del mateix compte per crear esdeveniments i esborranys; cada acció continua demanant la teva aprovació i Gregal mai envia correus. Si a l'ampliació tries un altre compte, o la rebutges, el compte continua llegint com abans.
+- **Google: més coses a llegir.** Tots els teus calendaris (`calendar_list`, i `calendar` per veure i crear esdeveniments a qualsevol, no només al principal), els contactes (`contacts_search`, cal activar la People API) i el text d'un Doc, unes Diapositives, un Full o un fitxer de text del Drive (`drive_read`).
 
 ## v1.133.0 - 2026-12-08 - Vents més àgils amb models oberts: menys passos, més caché i apps que funcionen al seu enllaç
 
