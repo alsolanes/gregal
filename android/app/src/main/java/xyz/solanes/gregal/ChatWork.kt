@@ -636,13 +636,14 @@ fun SendStopButton(busy: Boolean, canSend: Boolean, voice: Boolean, lang: String
     }
 }
 
-/** Menú «+»: adjuntar, comparar models, modes avançats i permisos. */
+/** Menú «+»: adjuntar, comparar models i modes avançats. Els permisos són al
+ *  cadenat del costat (abans també aquí: dos botons per al mateix diàleg). */
 @Composable
 fun ComposerPlusMenu(
     expanded: Boolean, onClose: () -> Unit, lang: String, st: ServerState,
     canUseInput: Boolean, canAttach: Boolean,
     onAttach: () -> Unit, onCompare: () -> Unit,
-    onMode: (String) -> Unit, onPerm: () -> Unit,
+    onMode: (String) -> Unit,
     onAttachDoc: () -> Unit = {},
 ) {
     androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
@@ -663,15 +664,6 @@ fun ComposerPlusMenu(
         GregalMenuItem(tr(lang, "app.mode.debug"), { onMode("debug"); onClose() },
             checked = st.mode == "debug", help = tr(lang, "app.mode.debugHelp"))
         if (st.mode in setOf("goal", "debug")) GregalMenuItem(tr(lang, "app.mode.exit"), { onMode("act"); onClose() })
-        MenuDivider()
-        // El permís en curs i el revisor viuen aquí (i al cadenat), no en una
-        // pastilla fixa sobre el camp. El nivell, a la dreta i en paraules curtes.
-        val readOnly = uiModeOf(st.mode) == "chat"
-        val perm = permSelected(st.mode, st.access)
-        GregalMenuItem(tr(lang, "app.perm.menu"), { onPerm(); onClose() },
-            icon = if (perm == "full") Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-            value = tr(lang, "app.perm." + perm + "Short"),
-            help = if (st.autoReview && !readOnly) tr(lang, "prefs.reviewer") else null)
     }
 }
 

@@ -31,7 +31,7 @@ import org.robolectric.annotation.LooperMode
 
 /**
  * L'espai dels xats: res fix que no calgui. A Codi, cap pastilla «Autonomia
- * total» (la diu el cadenat i el «+»); la barra de baix fora mentre escrius;
+ * total» (la diu el cadenat, que surt en tocar el camp); la barra de baix fora mentre escrius;
  * als vents, la carpeta al «+» i la franja de «Treballa sol» només treballant;
  * i a Xats, les converses de codi amb el símbol de codi, no amb un vent.
  */
@@ -81,7 +81,13 @@ class ChatSpaceTest {
         show { ChatScreen(vm) {} }
         ui.onNodeWithText(tr("ca", "app.perm.full")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "prefs.reviewer")).assertDoesNotExist()
-        // El permís continua a la vista al cadenat i a un toc (el diàleg de permisos).
+        // En repòs, el compositor és el camp i enviar: el cadenat surt en tocar-lo.
+        ui.onNodeWithTag("perm-button").assertDoesNotExist()
+        ui.onNodeWithTag("chat-composer-controls").assertDoesNotExist()
+        ui.mainClock.autoAdvance = true
+        ui.onNodeWithTag("chat-composer-field").performClick()
+        ui.waitForIdle()
+        // El permís hi és al cadenat i a un toc (el diàleg de permisos).
         ui.onNodeWithContentDescription(permButtonLabel("ca", st)).assertExists()
         assertTrue(permButtonLabel("ca", st).contains(tr("ca", "app.perm.full")))
         assertTrue(permButtonLabel("ca", st).contains(tr("ca", "prefs.reviewer")))
@@ -140,6 +146,7 @@ class ChatSpaceTest {
         ui.onNodeWithText("botiga · main").assertDoesNotExist()
         // Continua al «+» → Carpeta, amb el projecte i la branca.
         ui.mainClock.autoAdvance = true
+        ui.onNodeWithTag("vents-composer-field").performClick()
         ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
         ui.waitForIdle()
         ui.onNodeWithText("botiga · main").assertExists()

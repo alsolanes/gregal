@@ -373,6 +373,13 @@
   const storm=state.view==='chat'&&state.active?.legacyWind?btn('',()=>{state.tempesta=!state.tempesta;storm.classList.toggle('on',!!state.tempesta);storm.setAttribute('aria-pressed',String(!!state.tempesta));stormHint(composer,!!state.tempesta);},'vw-tempesta-toggle'+(state.tempesta?' on':'')):null;
   if(storm){storm.append(icon('sparkles'));storm.setAttribute('aria-label',t('A fons','Deep'));storm.title=t('Pensa-ho a fons: diversos vents hi treballen alhora i t’arriba una sola resposta (més lent i gasta més)','Think it through: several winds work on it at once and you get one answer (slower and uses more)');storm.setAttribute('aria-pressed',String(!!state.tempesta));}
   pick.append(select);foot.append(pick);if(address)foot.append(address);foot.append(model);if(storm)foot.append(storm);const team=root.gregalGabinet?.toggle(state);if(team)foot.append(team);foot.append(...voiceButtons(),send);composer.append(input,foot);
+  // En repòs, una sola barra: el camp i el botó d'enviar. El model, «A fons», l'equip,
+  // la veu i a qui parles surten en tocar el camp i se'n tornen quan perd el focus
+  // buit (com a l'Android). El retard deixa arribar el clic a un botó del peu.
+  composer.dataset.open=String(!!input.value.trim());
+  composer.addEventListener('focusin',()=>{composer.dataset.open='true';});
+  composer.addEventListener('pointerdown',()=>{composer.dataset.open='true';});
+  composer.addEventListener('focusout',()=>setTimeout(()=>restComposer(composer),150));
   if(listenWith()&&!workspace)content.append(voiceStrip());
   composer.onsubmit=e=>{e.preventDefault();submit().catch(fail);};content.append(composer);paintVoice();
   // La carpeta va fora del quadre d'escriure, a sota i més petita: dins ocupava
@@ -433,7 +440,14 @@
   button.title=t('Model dels vents: ','Winds model: ')+(full||'—')+(models.current?'':t(' (el de la feina)',' (same as work)'));
   button.setAttribute('aria-label',button.title);button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded',String(!!document.querySelector('.vw-model-pop')));
  }
- function closeModelPicker(){document.querySelector('.vw-model-pop')?.remove();document.querySelectorAll('.vw-model').forEach(b=>b.setAttribute('aria-expanded','false'));document.removeEventListener('click',outsideModel,true);document.removeEventListener('keydown',escModel,true);}
+ // Plega el compositor si ja no s'hi fa res: sense focus a dins, sense text i sense el selector de model obert.
+ function restComposer(form){
+  if(!form||!form.dataset)return;
+  const area=form.querySelector('textarea'),active=document.activeElement;
+  const busy=(active&&form.contains?.(active))||!!area?.value.trim()||!!document.querySelector('.vw-model-pop');
+  form.dataset.open=String(busy);
+ }
+ function closeModelPicker(){document.querySelector('.vw-model-pop')?.remove();setTimeout(()=>restComposer(composer),0);document.querySelectorAll('.vw-model').forEach(b=>b.setAttribute('aria-expanded','false'));document.removeEventListener('click',outsideModel,true);document.removeEventListener('keydown',escModel,true);}
  function outsideModel(e){const pop=document.querySelector('.vw-model-pop');if(pop&&!pop.contains(e.target)&&!e.target.closest?.('.vw-model'))closeModelPicker();}
  function escModel(e){if(e.key==='Escape'){e.stopPropagation();closeModelPicker();}}
  async function openModelPicker(anchor){

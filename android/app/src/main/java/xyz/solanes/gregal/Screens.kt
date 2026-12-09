@@ -600,26 +600,64 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         if (composerFocused) Sea else LineHi,
                     ),
                 ) {
+                    // En repòs, una sola línia: el camp i el botó d'enviar. El «+», el
+                    // cadenat i «Planifica primer» surten en tocar el camp (com la web) i
+                    // se'n tornen quan perd el focus buit. El camp no canvia de lloc: si
+                    // es mogués en obrir-se, perdria el focus.
+                    val controls = composerFocused || input.isNotBlank() || showPlus || pendingImgs.isNotEmpty()
+                    val send: @Composable () -> Unit = {
+                        SendStopButton(
+                            busy = busy, canSend = input.isNotBlank(), voice = voiceOk, lang = lang,
+                            onSend = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                follow.send(); vm.submit(consumeInput())
+                            },
+                            onInterrupt = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                follow.send(); vm.submit(consumeInput(), interrupt = true)
+                            },
+                            onStop = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                vm.cancelCurrent()
+                            },
+                            onVoice = {
+                                try {
+                                    voice.launch(
+                                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang == "en") "en-US" else "ca-ES")
+                                            putExtra(RecognizerIntent.EXTRA_PROMPT, tr(lang, "app.chat.voicePrompt"))
+                                        },
+                                    )
+                                } catch (_: Exception) {
+                                    vm.notify(tr(lang, "app.chat.voiceUnavailable"))
+                                }
+                            },
+                        )
+                    }
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
-                        BasicTextField(
-                            value = input,
-                            onValueChange = { setInput(it) },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp)
-                                .onFocusChanged { composerFocused = it.isFocused },
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(Sea),
-                            maxLines = 6,
-                            decorationBox = { inner ->
-                                if (input.isEmpty()) Text(composerHint(st.mode, lang), color = Muted,
-                                    style = MaterialTheme.typography.bodyLarge, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis)
-                                inner()
-                            },
-                        )
-                        Row(
-                            Modifier.fillMaxWidth(),
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            BasicTextField(
+                                value = input,
+                                onValueChange = { setInput(it) },
+                                modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 10.dp).testTag("chat-composer-field")
+                                    .onFocusChanged { composerFocused = it.isFocused },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(Sea),
+                                maxLines = 6,
+                                decorationBox = { inner ->
+                                    if (input.isEmpty()) Text(composerHint(st.mode, lang), color = Muted,
+                                        style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis)
+                                    inner()
+                                },
+                            )
+                            if (!controls) send()
+                        }
+                        if (controls) Row(
+                            Modifier.fillMaxWidth().testTag("chat-composer-controls"),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box {
@@ -633,7 +671,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                     onAttachDoc = { pickDocs.launch("*/*") },
                                     onCompare = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.parallel(consumeInput()) },
                                     onMode = { vm.setMode(it) },
-                                    onPerm = { showPerm = true },
                                 )
                             }
                             Spacer(Modifier.width(2.dp))
@@ -663,34 +700,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 }
                             }
                             Spacer(Modifier.weight(1f))
-                            SendStopButton(
-                                busy = busy, canSend = input.isNotBlank(), voice = voiceOk, lang = lang,
-                                onSend = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    follow.send(); vm.submit(consumeInput())
-                                },
-                                onInterrupt = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    follow.send(); vm.submit(consumeInput(), interrupt = true)
-                                },
-                                onStop = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    vm.cancelCurrent()
-                                },
-                                onVoice = {
-                                    try {
-                                        voice.launch(
-                                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang == "en") "en-US" else "ca-ES")
-                                                putExtra(RecognizerIntent.EXTRA_PROMPT, tr(lang, "app.chat.voicePrompt"))
-                                            },
-                                        )
-                                    } catch (_: Exception) {
-                                        vm.notify(tr(lang, "app.chat.voiceUnavailable"))
-                                    }
-                                },
-                            )
+                            send()
                         }
                     }
                 }

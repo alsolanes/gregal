@@ -58,8 +58,10 @@ class VentsNoModeTest {
 
     private fun assertNoModeInChatOrPlus() {
         assertNoMode()
-        ui.onNode(hasContentDescription(tr("ca", "app.mode.more")) and !hasTestTag("chat-more")).performClick()
+        // El «+» surt en tocar el camp.
         ui.mainClock.autoAdvance = true
+        ui.onNode(hasTestTag("vents-composer-field")).performClick()
+        ui.onNode(hasContentDescription(tr("ca", "app.mode.more")) and !hasTestTag("chat-more")).performClick()
         ui.onNodeWithText(tr("ca", "app.composer.attachDoc")).assertIsDisplayed()
         assertNoMode()
     }

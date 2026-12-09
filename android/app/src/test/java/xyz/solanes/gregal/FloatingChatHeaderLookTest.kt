@@ -40,6 +40,7 @@ class FloatingChatHeaderLookTest {
         ui.mainClock.advanceTimeBy(300)
         // A la barra no hi ha cap icona d'«A fons»: només el «+» el pot encendre.
         ui.onAllNodesWithText(tr("ca", "app.tempesta.title")).assertCountEquals(0)
+        ui.onNodeWithTag("vents-composer-field").performClick()
         ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
         ui.onNodeWithText(tr("ca", "app.tempesta.title")).assertIsDisplayed().performClick()
         ui.runOnIdle { assertTrue(deep.value) }
