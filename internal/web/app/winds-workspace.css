@@ -51,6 +51,13 @@ body.shell-winds .side-scroll { overflow:auto; }
 .vw-composer textarea::placeholder { color:var(--faint); }
 .vw-composer textarea:focus,.vw-composer textarea:focus-visible { outline:none!important; border:0!important; box-shadow:none!important; }
 .vw-composer-foot { display:flex; align-items:center; gap:6px; margin-top:8px; min-width:0; min-height:40px; }
+/* En repòs, una sola barra: el camp i el botó d'enviar a la mateixa línia. La
+   resta del peu (model, «A fons», equip, veu, a qui parles) surt en tocar el
+   camp: winds-workspace.js posa data-open. */
+.vw-composer[data-open="false"] { display:flex; align-items:flex-end; gap:8px; padding:8px 8px 8px 18px; }
+.vw-composer[data-open="false"] textarea { flex:1 1 auto; min-width:0; align-self:center; }
+.vw-composer[data-open="false"] .vw-composer-foot { flex:none; margin-top:0; min-height:0; }
+.vw-composer[data-open="false"] .vw-composer-foot > :not(.vw-send) { display:none; }
 /* «Amb qui parles» i el model: les pastilles planes del peu del compositor de Codi (#modePicker i
    #modelPill a refine.css). La fletxa del desplegable és la compartida (--ico-chev, refine.css). */
 .vw-select { position:relative; display:inline-flex; min-width:0; max-width:42%; }

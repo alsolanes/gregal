@@ -1320,3 +1320,25 @@ test('a turn is one per wind on its own and one per group, as on the server', ()
   reg.set('company-gregal', { thread: 'company-gregal', key: 'wind:gregal', pending: { wind: null }, turn: {} });
   assert.deepEqual([...workingWinds(reg)].sort(), ['gregal', 'xaloc']);
 });
+test('at rest the composer is a single bar; tapping it shows the model and the rest, and leaving it empty folds them again', async () => {
+  const f = await boot();
+  const form = f.page.querySelector('.vw-composer'), area = form.querySelector('textarea');
+  const fire = async type => { for (const h of form.listeners[type] || []) h({ type }); await new Promise(r => setTimeout(r, 200)); };
+  assert.equal(form.dataset.open, 'false', 'at rest: only the field and send');
+  assert.ok(form.querySelector('.vw-model'), 'the model button is there, folded away by CSS');
+  await fire('focusin');
+  assert.equal(form.dataset.open, 'true', 'tapping the field opens the controls');
+  area.value = 'una idea';
+  await fire('focusout');
+  assert.equal(form.dataset.open, 'true', 'with text it stays open');
+  area.value = '';
+  await fire('focusout');
+  assert.equal(form.dataset.open, 'false', 'empty and without focus it folds again');
+  await fire('pointerdown');
+  assert.equal(form.dataset.open, 'true', 'a tap that does not move focus (mobile) opens it too');
+});
+
+test('the composer CSS hides everything in the foot except send while it rests', () => {
+  const css = fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8');
+  assert.match(css, /\.vw-composer\[data-open="false"\] \.vw-composer-foot > :not\(\.vw-send\) \{ display:none; \}/);
+});

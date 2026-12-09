@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Xat net: una sola barra fins que hi escrius.** En repòs, el xat només ensenya els missatges i el camp amb el botó d'enviar. El model, «A fons», l'equip, la veu i a qui parles (web) i el «+», el cadenat i «Planifica primer» (Android) surten en tocar el camp, i se'n tornen quan perd el focus i és buit. Web i Android fan el mateix.
+- **Android: un sol botó per als permisos al xat de Codi.** El «+» ja no repeteix «Permisos»: és al cadenat del costat, que obre el mateix diàleg.
+
 ## v1.134.0 - 2026-12-09 - Google al calendari, el correu i el Drive, i un Android més net
 
 - **Les altres webs ja no poden cridar el teu Gregal.** Una pàgina oberta al navegador podia enviar ordres al Gregal de l'ordinador sense que ho veiessis. Ara una petició a l'API que el navegador marca com d'un altre lloc rep un 403, i un Gregal sense clau només respon als noms de la mateixa màquina (i a les seves webs amb nom), cosa que tanca el DNS rebinding. La web, les apps d'escriptori i d'Android, el terminal, Telegram i l'extensió de Chrome funcionen com abans. Si tens el Gregal sense clau darrere d'un proxy o d'un túnel, posa-li una clau o declara'n el nom amb `GREGAL_PUBLIC_URL` o `GREGAL_ALLOWED_HOSTS`.

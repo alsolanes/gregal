@@ -26,6 +26,39 @@ import org.robolectric.annotation.LooperMode
 class VentsChatChromeTest {
     @get:Rule val ui = createComposeRule()
 
+    /** El «+» només hi és amb el camp tocat: primer el focus, després el botó. */
+    private fun openPlus() {
+        ui.onNodeWithTag("vents-composer-field").performClick()
+        ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
+    }
+
+    // En repòs, el compositor és només el camp i el botó rodó: el «+» surt en
+    // tocar-lo, s'hi queda amb text i se'n va quan perd el focus buit.
+    @Test fun atRestOnlyTheFieldShowsAndThePlusComesWithFocus() {
+        var focus: androidx.compose.ui.focus.FocusManager? = null
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = LightPal.scheme()) {
+                    var field by remember { mutableStateOf(TextFieldValue("")) }
+                    focus = androidx.compose.ui.platform.LocalFocusManager.current
+                    VentsComposer("ca", field, { field = it }, "Escriu…", false, onAttachDoc = {}) {}
+                }
+            }
+        }
+        val plus = hasContentDescription(tr("ca", "app.mode.more"))
+        ui.onAllNodes(plus).assertCountEquals(0)
+        ui.onNodeWithTag("vents-composer-field").performClick()
+        ui.onNode(plus).assertIsDisplayed()
+        // Amb text, s'hi queda encara que el camp perdi el focus.
+        ui.onNodeWithTag("vents-composer-field").performTextInput("hola")
+        ui.runOnIdle { focus!!.clearFocus() }
+        ui.onNode(plus).assertIsDisplayed()
+        // Buit i sense focus, torna a amagar-se.
+        ui.onNodeWithTag("vents-composer-field").performTextClearance()
+        ui.runOnIdle { focus!!.clearFocus() }
+        ui.onAllNodes(plus).assertCountEquals(0)
+    }
+
     @Test fun composerRetainsDraftAndOnlySendsNonBlankText() {
         var sent = ""
         ui.setContent {
@@ -61,11 +94,11 @@ class VentsChatChromeTest {
         }
         // La carpeta ja no fa una fila fixa sobre el camp: és al «+» → Carpeta, amb el projecte i la branca.
         ui.onNodeWithText("gregal-live · main").assertDoesNotExist()
-        ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
+        openPlus()
         ui.onNodeWithText("gregal-live · main").assertIsDisplayed()
         ui.onNodeWithText(tr("ca", "app.carpeta.title")).performClick()
         ui.runOnIdle { assertTrue(openedWs) }
-        ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
+        openPlus()
         ui.onNodeWithText(tr("ca", "app.composer.attachDoc")).assertIsDisplayed().performClick()
         ui.runOnIdle { assertTrue(attached) }
     }
@@ -83,7 +116,7 @@ class VentsChatChromeTest {
                 }
             }
         }
-        ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
+        openPlus()
         ui.onNodeWithText(tr("ca", "app.preview.open")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "app.perm.menu")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "app.composer.attachImage")).assertIsDisplayed()
@@ -103,7 +136,7 @@ class VentsChatChromeTest {
         }
         // Al «+», amb el nom i què fa; la barra no hi porta cap icona misteriosa.
         ui.onAllNodesWithText(tr("ca", "app.tempesta.title")).assertCountEquals(0)
-        ui.onNodeWithContentDescription(tr("ca", "app.mode.more")).performClick()
+        openPlus()
         ui.onNodeWithText(tr("ca", "app.tempesta.title")).assertIsDisplayed().performClick()
         ui.runOnIdle { assertTrue(deep.value) }
         ui.waitForIdle()
