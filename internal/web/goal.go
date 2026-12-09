@@ -4,29 +4,18 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
 
 	"gregal/internal/backlog"
+	"gregal/internal/config"
 	"gregal/internal/goal"
 	"gregal/internal/identity"
-	"gregal/internal/profile"
 )
 
 // goalDirFor retorna on es desen els objectius (al costat del config).
-func goalDirFor(cfgPath string) string {
-	if cfgPath != "" {
-		if dir := filepath.Dir(cfgPath); dir != "" && dir != "." {
-			return dir
-		}
-	}
-	if base, err := os.UserConfigDir(); err == nil {
-		return filepath.Join(base, profile.DirName())
-	}
-	return "."
-}
+func goalDirFor(cfgPath string) string { return config.StateDirFor(cfgPath) }
 
 // userStateDir és el directori d'estat personal d'un usuari: vents,
 // rotllanes, objectius. Al costat del config, dins users/.identity-v1/<hash>/. Sense

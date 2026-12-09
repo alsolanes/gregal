@@ -29,7 +29,7 @@ func (s *Server) googleConfig() google.Config {
 		return google.Config{}
 	}
 	g := s.cfg.Google
-	return google.Config{ClientID: g.ClientID, ClientSecret: g.ClientSecret, Scopes: g.Scopes}
+	return google.Config{ClientID: g.ClientID, ClientSecret: g.ClientSecret, Scopes: g.Scopes, LoopbackPort: g.LoopbackPort}
 }
 
 // googleClient fa crides en nom d'una connexió, amb el token del Vault.
