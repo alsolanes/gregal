@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.134.0 - 2026-12-09 - Google al calendari, el correu i el Drive, i un Android més net
+
 - **Les altres webs ja no poden cridar el teu Gregal.** Una pàgina oberta al navegador podia enviar ordres al Gregal de l'ordinador sense que ho veiessis. Ara una petició a l'API que el navegador marca com d'un altre lloc rep un 403, i un Gregal sense clau només respon als noms de la mateixa màquina (i a les seves webs amb nom), cosa que tanca el DNS rebinding. La web, les apps d'escriptori i d'Android, el terminal, Telegram i l'extensió de Chrome funcionen com abans. Si tens el Gregal sense clau darrere d'un proxy o d'un túnel, posa-li una clau o declara'n el nom amb `GREGAL_PUBLIC_URL` o `GREGAL_ALLOWED_HOSTS`.
 - **El que escriu el model no pot colar codi a la pàgina.** El Markdown de les respostes i de les notes ja no deixa afegir atributs ni scripts: un enllaç o una imatge amb cometes a l'adreça no surt de la seva etiqueta.
 - **Les previsualitzacions corren aïllades.** Les pàgines que fa l'agent (`/p/…`) s'obren en un origen a part, sense accés a l'API ni al que l'app guarda al navegador; només el Gregal les pot encastar, i una pàgina que fa servir `localStorage` continua funcionant (el que hi desa dura mentre és oberta). En un Gregal sense clau, els enllaços es signen amb una clau aleatòria (`preview-key`, al costat dels tokens) en lloc d'una que sortia de la ruta de la carpeta: els enllaços de previsualització antics d'aquests servidors deixen de funcionar.
