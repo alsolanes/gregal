@@ -39,7 +39,7 @@ class WindAvatarThemeTest {
             }
             val lang = vm.idioma.value
             ui.onNodeWithText(tr(lang, "winds.avatars")).performScrollTo().assertIsDisplayed()
-            ui.onNodeWithText(tr(lang, "winds.avatarFolk")).assertIsSelected()
+            ui.onNodeWithText(tr(lang, "winds.avatarPelut")).assertIsSelected()
             ui.onNodeWithText(tr(lang, "winds.avatarFree")).assertIsNotSelected()
             ui.onNodeWithText(tr(lang, "winds.avatarEsperit")).performScrollTo().performClick()
             repeat(150) { if (vm.avatarTheme.value != "esperit") { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(5) } }
@@ -58,7 +58,7 @@ class WindAvatarThemeTest {
             val wait = { repeat(150) { if (vm.notice.value.isEmpty()) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(5) } } }
             vm.setAvatarTheme("mapa"); wait()
             assertEquals(tr(vm.idioma.value, "winds.avatarServerOld"), vm.notice.value)
-            assertEquals("folk", vm.avatarTheme.value)
+            assertEquals("pelut", vm.avatarTheme.value)
             vm.clearNotice()
             vm.createWind("Ratxa", "#5B8DEF", "", avatar = "cap"); wait()
             assertEquals(tr(vm.idioma.value, "winds.avatarServerOld"), vm.notice.value)
@@ -73,7 +73,7 @@ class WindAvatarThemeTest {
             val wait = { repeat(150) { if (vm.notice.value.isEmpty()) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(5) } } }
             vm.setAvatarTheme("esperit"); wait()
             assertEquals(tr(vm.idioma.value, "winds.avatarServerOld"), vm.notice.value)
-            assertEquals("folk", vm.avatarTheme.value)
+            assertEquals("pelut", vm.avatarTheme.value)
         }
         FakeGregal(400) { "invalid request" }.use { server ->
             val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
@@ -97,7 +97,7 @@ class WindAvatarThemeTest {
     @Test fun `in Free mode the editor offers the pack and saves it with the wind`() {
         var saved: WindDraft? = null
         editor("free", Wind("bit", "Bit", "#29ADFF", "lectura")) { saved = it }
-        ui.onNodeWithText(tr("ca", "winds.avatarFolk")).performScrollTo().assertIsSelected()
+        ui.onNodeWithText(tr("ca", "winds.avatarPelut")).performScrollTo().assertIsSelected()
         ui.onNodeWithText(tr("ca", "winds.avatarEsperit")).performScrollTo().performClick()
         ui.onNodeWithText(tr("ca", "app.vents.saveChanges")).performClick()
         ui.runOnIdle { assertEquals("esperit", saved?.avatar) }
