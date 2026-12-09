@@ -339,6 +339,16 @@ class GregalApi(val base: String, val token: String) {
         return profilePrefs(post("/api/profile", JSONObject().put("prefs", prefs)))
     }
 
+    /** GET /api/profile amb les hores: les preferències del compte (AccountPrefs.kt). */
+    fun profileEntries(): Map<String, ProfileEntry> = profileEntriesOf(get("/api/profile"))
+
+    /** POST /api/profile amb cada clau a la seva hora; torna el perfil fusionat, amb hores. */
+    fun saveProfileEntries(entries: Map<String, ProfileEntry>): Map<String, ProfileEntry> {
+        val prefs = JSONObject()
+        entries.forEach { (k, e) -> prefs.put(k, JSONObject().put("v", e.v ?: JSONObject.NULL).put("t", e.t)) }
+        return profileEntriesOf(post("/api/profile", JSONObject().put("prefs", prefs)))
+    }
+
     /** POST /api/profile/photo amb la imatge crua (JPEG, PNG o WebP) → la ruta nova de la foto. */
     fun uploadProfilePhoto(bytes: ByteArray, type: String): String {
         val r = http.newCall(request("/api/profile/photo", "POST", bytes.toRequestBody(type.toMediaType()))).execute()
@@ -369,6 +379,13 @@ class GregalApi(val base: String, val token: String) {
     fun profilePhoto(path: String): ByteArray {
         if (!path.startsWith("/api/profile/photo")) throw ApiException("not a profile photo link")
         return download(path)
+    }
+
+    private fun profileEntriesOf(o: JSONObject): Map<String, ProfileEntry> {
+        val prefs = o.optJSONObject("prefs") ?: return emptyMap()
+        return prefs.keys().asSequence().mapNotNull { k ->
+            prefs.optJSONObject(k)?.let { e -> k to ProfileEntry(if (e.isNull("v")) null else e.optString("v"), e.optLong("t")) }
+        }.toMap()
     }
 
     private fun profilePrefs(o: JSONObject): Map<String, String> {

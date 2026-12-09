@@ -115,5 +115,7 @@ watch();
 // L'api i el login es munten durant l'arrencada: es lliga quan la pàgina és a punt.
 if (document.readyState === 'complete') setTimeout(sync, 800);
 else addEventListener('load', () => setTimeout(sync, 800), { once: true });
+// Just després d'entrar amb usuari i contrasenya: les del compte, de seguida.
+document.addEventListener('gregal:login', () => setTimeout(sync, 300));
 // En tornar a la pestanya (p. ex. després de canviar d'ordinador), es refresca.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });

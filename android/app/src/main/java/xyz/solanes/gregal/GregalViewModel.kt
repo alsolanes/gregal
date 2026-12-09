@@ -12,6 +12,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -405,6 +406,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _idiomaChoice.value = p.idiomaChoice
         _expressiveMotion.value = p.expressiveMotion
         _glass.value = p.glass
+        lookSnapshot = AccountPrefs.encode(currentLook())
         _usuari.value = p.usuari
         if (p.esborrany.isNotEmpty()) _draft.value = p.esborrany
         // A partir d'aquí totes les peticions van a la sessió del mòbil, no a
@@ -491,6 +493,83 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun setTema(v: String) {
         _tema.value = v
         if (::prefsStore.isInitialized) prefsStore.tema = v
+        lookChanged()
+    }
+
+    // --- Preferències del compte (AccountPrefs.kt): l'aparença viatja amb l'usuari ---
+
+    private val accountTimes by lazy { AccountPrefsTimes(appContext.getSharedPreferences("gregal_profile_meta", android.content.Context.MODE_PRIVATE)) }
+    /** Com era l'aparença l'últim cop que se'n va fer la foto: el que canvia d'aquí és un canvi teu. */
+    private var lookSnapshot: Map<String, String?> = emptyMap()
+    private var lookPush: kotlinx.coroutines.Job? = null
+    private val lookSync = kotlinx.coroutines.sync.Mutex()
+
+    private fun currentLook() = AccountLook(_tema.value, _temaApp.value, _accent.value, _idiomaChoice.value,
+        _glass.value, _expressiveMotion.value, _capHome.value, _chatLook.value)
+
+    /** De qui són les hores dels canvis: el servidor i el compte (un altre usuari comença de zero). */
+    private fun lookOwner(c: Conn) = baseUrlOf(c.host, c.port) + "|" + c.user
+
+    /**
+     * Has canviat l'aparença en aquest mòbil: les claus que han canviat porten
+     * l'hora d'ara i, al cap d'un moment, es desen al compte.
+     */
+    private fun lookChanged() {
+        val now = AccountPrefs.encode(currentLook())
+        val changed = AccountPrefs.changed(lookSnapshot, now)
+        lookSnapshot = now
+        val c = _conn.value
+        if (changed.isEmpty() || c.local || c.host.isBlank()) return
+        val owner = lookOwner(c)
+        val t = System.currentTimeMillis()
+        accountTimes.save(owner, accountTimes.forOwner(owner) + changed.associateWith { t })
+        lookPush?.cancel()
+        lookPush = viewModelScope.launch {
+            kotlinx.coroutines.delay(1500)
+            syncAccountLook()
+        }
+    }
+
+    /** Posa al mòbil l'aparença que arriba del compte, sense comptar-la com a canvi teu. */
+    private fun applyLook(l: AccountLook) {
+        if (::prefsStore.isInitialized) {
+            prefsStore.tema = l.tema; prefsStore.temaApp = l.paleta; prefsStore.accent = l.accent
+            prefsStore.glass = l.glass; prefsStore.expressiveMotion = l.motion; prefsStore.capHome = l.capHome
+            prefsStore.chatLook = l.chat
+        }
+        _tema.value = l.tema; _temaApp.value = l.paleta; _accent.value = l.accent
+        _glass.value = l.glass; _expressiveMotion.value = l.motion; _capHome.value = l.capHome
+        _chatLook.value = l.chat
+        if (::prefsStore.isInitialized && l.idioma != prefsStore.idiomaChoice) {
+            prefsStore.idioma = l.idioma
+            _idiomaChoice.value = prefsStore.idiomaChoice
+            _idioma.value = prefsStore.idioma
+            syncAgentLanguage()
+        }
+        lookSnapshot = AccountPrefs.encode(currentLook())
+    }
+
+    /**
+     * En entrar (i després de cada canvi): el que el compte té més nou s'aplica
+     * aquí, i el que aquest mòbil té més nou es desa al compte. Un servidor
+     * antic sense aquestes claus les ignora; sense xarxa, es reprova al proper cop.
+     */
+    internal suspend fun syncAccountLook() {
+        val c = _conn.value
+        if (c.local || c.host.isBlank() || !::prefsStore.isInitialized) return
+        lookSync.withLock {
+            try {
+                val owner = lookOwner(c)
+                val remote = withContext(Dispatchers.IO) { c.api().profileEntries() }
+                if (_conn.value != c) return
+                val plan = AccountPrefs.plan(AccountPrefs.encode(currentLook()), accountTimes.forOwner(owner), remote, System.currentTimeMillis())
+                if (plan.apply.isNotEmpty()) applyLook(AccountPrefs.apply(currentLook(), plan.apply))
+                accountTimes.save(owner, plan.times)
+                if (plan.push.isNotEmpty()) withContext(Dispatchers.IO) { c.api().saveProfileEntries(plan.push) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+            }
+        }
     }
 
     private val _ventsPanel = MutableStateFlow<String?>(null)
@@ -517,23 +596,27 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun setGlass(v: Boolean) {
         _glass.value = v
         if (::prefsStore.isInitialized) prefsStore.glass = v
+        lookChanged()
     }
 
     fun setExpressiveMotion(v: Boolean) {
         _expressiveMotion.value = v
         if (::prefsStore.isInitialized) prefsStore.expressiveMotion = v
+        lookChanged()
     }
 
     /** Canvia la paleta sense tocar el mode clar/fosc. */
     fun setTemaApp(v: String) {
         _temaApp.value = v
         if (::prefsStore.isInitialized) prefsStore.temaApp = v
+        lookChanged()
     }
 
     /** Canvia el color d'accent sense tocar el tema ni el mode. */
     fun setAccent(v: String) {
         _accent.value = v
         if (::prefsStore.isInitialized) prefsStore.accent = v
+        lookChanged()
     }
 
     // --- Com es veuen els xats dels vents i qui treballa sol (WindChatLook.kt, WindAutonomy.kt) ---
@@ -549,6 +632,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val s = ChatLooks.sanitize(v)
         _chatLook.value = s
         if (::prefsStore.isInitialized) prefsStore.chatLook = s
+        lookChanged()
     }
 
     /** El fons d'un sol vent; buit torna al de tots els xats. */
@@ -588,13 +672,17 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (::prefsStore.isInitialized) prefsStore.windAutonomous = next
     }
 
-    /** Local UI preference is authoritative, never replaced by server defaults. */
+    /**
+     * The person's choice, never replaced by the server's default language; it
+     * travels with the account (gregal_idioma), where the newest choice wins.
+     */
     fun setIdioma(v: String) {
         if (!::prefsStore.isInitialized) return
         prefsStore.idioma = v
         _idiomaChoice.value = prefsStore.idiomaChoice
         _idioma.value = prefsStore.idioma
         syncAgentLanguage()
+        lookChanged()
     }
 
     fun refreshSystemLanguage() {
@@ -701,6 +789,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun setCapHome(v: Boolean) {
         if (::prefsStore.isInitialized) prefsStore.capHome = v
         _capHome.value = v
+        lookChanged()
     }
 
     private val _ventsOpen = MutableStateFlow<String?>(null)
@@ -1883,6 +1972,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     // No bloquegen la portada: els vents es carreguen ja.
                     launch { syncCollective() }
                     launch { syncProfile() }
+                    launch { syncAccountLook() }
                     launch { syncUserPhoto() }
                     launch { syncJobAlarms() }
                     _offline.value = false
