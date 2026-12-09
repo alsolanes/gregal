@@ -1,6 +1,9 @@
 package xyz.solanes.gregal
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -8,23 +11,33 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Configuració: l'únic lloc per configurar l'app. Abans hi havia aquesta
- * pàgina, l'índex de Preferències a part i el servidor al peu del calaix (i a
- * la xapa de la portada). Ara: tu, l'app, l'agent, les connexions (comptes,
- * l'ordinador, a prop teu), el servidor i la guia. Cada fila obre el mateix
- * lloc que obria, i Enrere hi torna.
+ * Configuració: l'únic lloc per configurar l'app, en una sola pàgina i sense
+ * submenús (2026-12: abans hi havia Configuració i Preferències, i pàgines dins
+ * de pàgines fins a tres nivells). Cinc blocs: els comptes, amb Google a dalt
+ * de tot; Gregal (model i permisos); l'aparença; l'app (idioma, avisos i
+ * versió); i el servidor. El que es tria d'un toc es tria aquí mateix; només
+ * el que necessita espai (el model, la paleta, el fons del xat, la resta de
+ * personalització) obre una pàgina, i Enrere hi torna.
  */
 @Composable
 fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
@@ -32,33 +45,71 @@ fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val conn by vm.conn.collectAsState()
     val admin by vm.isAdmin.collectAsState()
     val user by vm.usuari.collectAsState()
+    val st by vm.state.collectAsState()
+    val tema by vm.tema.collectAsState()
+    val temaApp by vm.temaApp.collectAsState()
+    val chatLook by vm.chatLook.collectAsState()
+    val idiomaChoice by vm.idiomaChoice.collectAsState()
     val en = lang == "en"
+    fun t(k: String) = tr(lang, k)
     fun open(page: PrefsPage) = vm.openPreferences(page)
     Scaffold(containerColor = Color.Transparent, snackbarHost = { NoticeHost(vm) }, topBar = {
-        GregalTopBar(tr(lang, "app.settings.title"), lang, onMenu = onMenu)
+        GregalTopBar(t("app.settings.title"), lang, onMenu = onMenu)
     }) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp).testTag("settings")) {
             UserAvatarRow(vm, lang) { open(PrefsPage.General) }
-            PrefsSection(if (en) "Application" else "Aplicació")
-            PrefsLink(PrefsPage.General, lang, if (en) "Language, notifications and updates" else "Idioma, avisos i actualitzacions", ::open)
-            PrefsLink(PrefsPage.Appearance, lang, if (en) "Theme and personalisation" else "Tema i personalització", ::open)
-            PrefsSection("Agent")
-            PrefsLink(PrefsPage.Models, lang, if (en) "Current model and provider" else "Model actual i proveïdor", ::open)
-            PrefsLink(PrefsPage.Permissions, lang, if (en) "Approvals and reviewer" else "Aprovacions i revisor", ::open)
-            PrefsSection(if (en) "Connected to" else "Connectat amb")
-            PrefsLink(PrefsPage.Connections, lang, if (en) "Accounts, calendar and email" else "Comptes, calendari i correu", ::open)
-            SettingsRow(Icons.Rounded.Computer, tr(lang, "app.computer.name"), tr(lang, "app.settings.computerAbout"), onClick = { vm.openVentsPanel("computer") })
-            SettingsRow(Icons.Rounded.Place, tr(lang, "app.local.title"), tr(lang, "app.settings.localAbout"),
-                onClick = { vm.openVentsPanel("local"); vm.go(Screen.Automatitzacions) })
+
+            PrefsSection(if (en) "Accounts" else "Comptes")
+            GoogleCard(conn, lang, onNoGoogle = { open(PrefsPage.CalendarMail) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            OtherAccountsRow(conn, lang)
+            SettingsRow(Icons.Rounded.Computer, t("app.computer.name"), t("app.settings.computerAbout"), onClick = { vm.openVentsPanel("computer") })
+            SettingsRow(Icons.Rounded.WbSunny, PrefsPage.Briefing.title(lang), t("app.conn.briefHelp"), onClick = { open(PrefsPage.Briefing) })
+
+            PrefsSection("Gregal")
+            SettingsRow(Icons.Rounded.AutoAwesome, t("app.prefs.model"),
+                st.provider.ifBlank { "—" } + if (st.model.isNotBlank()) " · " + st.model else "", onClick = { open(PrefsPage.Models) })
+            InlineChoice(t("app.perm.menu"), listOf("ask", "edits", "full").map { it to t("app.perm.${it}Short") },
+                st.access.ifBlank { "edits" }, help = t("app.perm.${st.access.ifBlank { "edits" }}Help"), tag = "settings-perm") { vm.setAccess(it) }
+            PreferenceSwitchRow(t("prefs.reviewer"), t("prefs.reviewer.help"), st.autoReview) { vm.setReviewer(it) }
+
+            PrefsSection(if (en) "Appearance" else "Aparença")
+            InlineChoice(t("prefs.theme"), listOf("sistema" to t("prefs.theme.system"), "fosc" to t("prefs.theme.dark"), "clar" to t("prefs.theme.light")),
+                tema, tag = "settings-theme") { vm.setTema(it) }
+            SettingsRow(Icons.Rounded.Palette, PrefsPage.Palette.title(lang), t("prefs.tema." + temaApp), onClick = { open(PrefsPage.Palette) })
+            SettingsRow(Icons.Rounded.Wallpaper, PrefsPage.Chats.title(lang), t("app.look.wallpaper.${chatLook.wallpaper}") + " · " + t("app.look.text.${chatLook.text}"), onClick = { open(PrefsPage.Chats) })
+            SettingsRow(Icons.Rounded.Tune, PrefsPage.Appearance.title(lang), if (en) "Avatars, names and effects" else "Avatars, noms i efectes", onClick = { open(PrefsPage.Appearance) })
+
+            PrefsSection("App")
+            InlineChoice(t("prefs.lang"), listOf("system" to t("app.prefs.languageSystem"), "ca" to "Català", "en" to "English"),
+                idiomaChoice, tag = "settings-lang") { vm.setIdioma(it) }
+            if (!conn.local) PushStatusRow(conn, lang)
+            Spacer(Modifier.height(4.dp))
+            AppVersionBlock(vm, lang)
+
             // El servidor: on treballen, si respon (o la còpia del mòbil), canviar-lo i sortir.
             PrefsSection(if (en) "Server" else "Servidor")
             if (!conn.local) WhereStatus(vm, lang)
-            SettingsRow(Icons.Rounded.Dns, tr(lang, "app.server.switch"),
-                if (conn.local) tr(lang, "app.server.thisDevice") else "${conn.host}:${conn.port}", onClick = { vm.switchServer() })
-            if (admin) PrefsLink(PrefsPage.Server, lang, if (en) "Server administration" else "Administració del servidor", ::open)
+            SettingsRow(Icons.Rounded.Dns, t("app.server.switch"),
+                if (conn.local) t("app.server.thisDevice") else "${conn.host}:${conn.port}", onClick = { vm.switchServer() })
+            if (admin) SettingsRow(Icons.Rounded.AdminPanelSettings, if (en) "Administration" else "Administració", if (en) "Invite people and server powers" else "Convida gent i poders del servidor", onClick = { open(PrefsPage.Server) })
             if (vm.signedInWithAccount()) SettingsRow(Icons.AutoMirrored.Rounded.Logout, tr(lang, "app.server.signOut", user), onClick = { vm.signOut() })
+
             PrefsSection(if (en) "Help" else "Ajuda")
-            SettingsRow(Icons.Rounded.AutoAwesome, guideIntro(lang).first, tr(lang, "app.settings.guideAbout"), onClick = { vm.openVentsPanel("guide") })
+            SettingsRow(Icons.Rounded.AutoAwesome, guideIntro(lang).first, t("app.settings.guideAbout"), onClick = { vm.openVentsPanel("guide") })
+        }
+    }
+}
+
+/** Una tria d'un toc a Configuració: el títol, les pastilles i, a sota, què vol dir la triada. */
+@Composable
+private fun InlineChoice(title: String, options: List<Pair<String, String>>, selected: String, help: String? = null, tag: String, onSelect: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag(tag)) {
+        Text(title, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        ChoicePills(options, selected, onSelect)
+        if (!help.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(help, color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
         }
     }
 }

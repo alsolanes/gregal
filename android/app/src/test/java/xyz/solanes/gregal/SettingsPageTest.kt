@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 
-/** 182: al calaix de Vents les converses van a dalt i «Configuració» és una pàgina, no un desplegable. */
+/** 182 i 2026-12: el calaix només té el que no és a la barra de baix, i «Configuració» és una sola pàgina sense submenús. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -64,10 +64,11 @@ class SettingsPageTest {
     // positionInRoot: boundsInRoot is clipped to 0 for rows scrolled out of the drawer.
     private fun top(text: String) = ui.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
 
-    @Test fun `the drawer puts the conversations first, then the winds, the other spaces and Settings`() {
+    @Test fun `the drawer keeps only what the bottom bar does not have, and Settings at the foot`() {
         drawer("ca")
-        val order = listOf("Nova conversa", "Avui", "Converses", "Totes les converses",
-            "Gregal Docs", "Automatitzacions", "Desat")
+        // Avui, les converses i els vents són a la barra de baix.
+        for (gone in listOf("Avui", "Converses", "Totes les converses", "Tots els vents")) ui.onNodeWithText(gone).assertDoesNotExist()
+        val order = listOf("Nova conversa", "Gregal Docs", "Automatitzacions", "Desat")
         val tops = order.map(::top)
         for (i in 1 until order.size) assertTrue("${order[i - 1]} above ${order[i]}: $tops", tops[i - 1] < tops[i])
         // Configuració is pinned at the foot: scrolling to the last space leaves it below, where it was.
@@ -100,9 +101,12 @@ class SettingsPageTest {
             ui.onNodeWithText(about).performScrollTo().assertExists()
             ui.onNodeWithText(title).performScrollTo().performClick()
         }
-        // Les pàgines de Preferències ja no tenen índex propi: s'obren d'aquí mateix.
-        for (page in listOf(PrefsPage.General, PrefsPage.Appearance, PrefsPage.Models, PrefsPage.Permissions, PrefsPage.Connections)) {
-            ui.onNodeWithText(page.title("ca")).performScrollTo().performClick()
+        // Google, a dalt de tot.
+        ui.onNodeWithTag("google-card").assertExists()
+        // Només el que necessita espai obre una pàgina, i Enrere torna aquí.
+        for (page in listOf(PrefsPage.Models, PrefsPage.Palette, PrefsPage.Chats, PrefsPage.Appearance, PrefsPage.Briefing)) {
+            val label = if (page == PrefsPage.Models) tr("ca", "app.prefs.model") else page.title("ca")
+            ui.onNodeWithText(label).performScrollTo().performClick()
             ui.runOnIdle {
                 assertEquals(Screen.Prefs, vm.screen.value)
                 assertEquals(page, vm.prefsPage.value)
@@ -121,12 +125,6 @@ class SettingsPageTest {
                 vm.back()
             }
         }
-        open(tr("ca", "app.local.title"), tr("ca", "app.settings.localAbout"))
-        ui.runOnIdle {
-            assertEquals(Screen.Automatitzacions, vm.screen.value)
-            assertEquals("local", vm.ventsPanel.value)
-            vm.back()
-        }
         // Els vents i Programar ja tenen lloc propi (la barra i el calaix): aquí no es repeteixen.
         ui.onNodeWithText(tr("ca", "app.vents.myWinds")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "app.nav.sectionCode")).assertDoesNotExist()
@@ -135,15 +133,27 @@ class SettingsPageTest {
         ui.runOnIdle { assertEquals(Screen.Pairing, vm.screen.value) }
     }
 
+    @Test fun `one-tap settings are chosen on the page itself`() {
+        val vm = settings("ca")
+        ui.onNodeWithTag("settings-theme").performScrollTo()
+        ui.onNodeWithText(tr("ca", "prefs.theme.light")).performClick()
+        ui.onNodeWithTag("settings-perm").performScrollTo()
+        ui.onNodeWithText(tr("ca", "app.perm.fullShort")).performClick()
+        ui.onNodeWithText(tr("ca", "app.perm.fullHelp")).assertExists()
+        ui.onNodeWithTag("app-version").performScrollTo().assertExists()
+        ui.runOnIdle {
+            assertEquals("clar", vm.tema.value)
+            assertEquals(Screen.Settings, vm.screen.value)
+        }
+    }
+
     @Test fun `the preferences index is the settings page`() {
         val vm = vm()
         vm.openPreferences()
         assertEquals(Screen.Settings, vm.screen.value)
-        vm.openPreferences(PrefsPage.Theme)
+        vm.openPreferences(PrefsPage.Palette)
         assertEquals(Screen.Prefs, vm.screen.value)
-        // Una subpàgina torna a la seva pàgina; la pàgina, a Configuració.
-        assertTrue(vm.back())
-        assertEquals(PrefsPage.Appearance, vm.prefsPage.value)
+        // Cap submenú: la pàgina torna directament a Configuració.
         assertTrue(vm.back())
         assertEquals(Screen.Settings, vm.screen.value)
     }

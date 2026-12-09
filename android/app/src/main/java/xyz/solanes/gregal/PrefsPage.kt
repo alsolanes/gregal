@@ -1,14 +1,14 @@
 package xyz.solanes.gregal
 
-/** Native settings routes. Each child has an explicit parent for toolbar/system Back. */
+/** Native settings routes. Each child has an explicit parent for toolbar/system Back: Configuració (Index) for all but the calendar and email without Google. */
 enum class PrefsPage(val ca: String, val en: String) {
     Index("Preferències", "Preferences"),
-    General("General", "General"),
-    Appearance("Aparença", "Appearance"),
+    General("Perfil", "Profile"),
+    Appearance("Personalització", "Personalisation"),
     Theme("Mode clar/fosc", "Light/dark mode"),
-    Palette("Paleta", "Palette"),
+    Palette("Paleta i color", "Palette and colour"),
     Names("Noms dels ajudants", "Helper names"),
-    Chats("Xats", "Chats"),
+    Chats("Fons del xat", "Chat background"),
     About("Versió i actualitzacions", "Version and updates"),
     Notifications("Avisos", "Notifications"),
     Models("Models", "Models"),
@@ -25,12 +25,9 @@ enum class PrefsPage(val ca: String, val en: String) {
 
     fun title(lang: String) = if (lang == "en") en else ca
 
+    // Un sol nivell sota Configuració: només el calendari i el correu sense Google en tenen dos.
     val parent: PrefsPage get() = when (this) {
-        Accounts, CalendarMail -> Connections
-        Calendar, Mail, Briefing -> CalendarMail
-        Theme, Palette, Names, Chats -> Appearance
-        About, Notifications -> General
-        Provider, Images -> Models
+        Calendar, Mail -> CalendarMail
         else -> Index
     }
 

@@ -12,18 +12,15 @@ class PrefsNavigationTest {
         return GregalViewModel(app).also { it.go(Screen.Company); it.resetBackStackForTest() }
     }
 
-    @Test fun connectionsShortcutAndSystemBackStayWithinPreferencesBeforeLeaving() {
+    @Test fun calendarAndMailWithoutGoogleIsTheOnlyPageTwoStepsDownAndBackClimbsOut() {
         val vm = vm()
-        vm.openPreferences(PrefsPage.Connections)
         vm.openPreferences(PrefsPage.CalendarMail)
         vm.openPreferences(PrefsPage.Mail)
         assertEquals(listOf(Screen.Company), vm.backStack.value)
-        // L'índex és Configuració: des de Connexions, Enrere surt de Preferències.
-        for (expected in listOf(PrefsPage.CalendarMail, PrefsPage.Connections)) {
-            assertTrue(vm.back())
-            assertEquals(Screen.Prefs, vm.screen.value)
-            assertEquals(expected, vm.prefsPage.value)
-        }
+        // Gmail → Calendari i correu → fora de Preferències (Configuració és l'índex).
+        assertTrue(vm.back())
+        assertEquals(Screen.Prefs, vm.screen.value)
+        assertEquals(PrefsPage.CalendarMail, vm.prefsPage.value)
         assertTrue(vm.back())
         assertEquals(Screen.Company, vm.screen.value)
     }

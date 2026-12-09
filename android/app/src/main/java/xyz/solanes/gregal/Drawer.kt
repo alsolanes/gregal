@@ -77,11 +77,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * L'únic calaix de l'app (abans n'hi havia dos, un per mode, i un selector
- * Codi | Vents al capdamunt). La carpeta de treball a dalt, perquè sempre
- * se sàpiga on treballen; començar i Avui; les converses i els vents, com
- * l'escriptori (renderNav a winds-workspace.js); Codi plegable; les eines; i
- * al peu Configuració, el canvi de servidor i tu.
+ * L'únic calaix de l'app, curt: només el que no és a la barra de baix
+ * (Avui, les converses i els vents hi són; abans el calaix ho repetia, amb
+ * catorze files més). La carpeta de treball a dalt, perquè sempre se sàpiga
+ * on treballen; una conversa nova; programar en una carpeta; les eines; i al
+ * peu Configuració i tu.
  */
 @Composable
 fun GregalDrawerContent(
@@ -115,59 +115,13 @@ fun GregalDrawerContent(
                 }
                 Spacer(Modifier.height(12.dp))
                 val home = screen == Screen.Company || screen == Screen.Ventet
-                val winds by vm.winds.collectAsState()
                 val tasks by vm.windTasks.collectAsState()
                 val en = lang == "en"
-                val gregal = winds.firstOrNull { it.id == "gregal" }
                 DrawerRow(if (en) "New conversation" else "Nova conversa", false, { close(); vm.openVentsPanel(null); vm.openVentsChat(null); nav(Screen.Company) }) {
                     Icon(Icons.Rounded.Add, null, tint = Sea, modifier = Modifier.size(22.dp))
                 }
+                // Avui, les converses i els vents són a la barra de baix: aquí només el que no hi és (2026-12).
                 Spacer(Modifier.height(4.dp))
-                DrawerRow(if (en) "Today" else "Avui", home && panel == "today", { close(); vm.openVentsPanel("today"); nav(Screen.Company) }, Icons.Rounded.WbSunny)
-                DrawerSection(if (en) "Conversations" else "Converses")
-                // Les converses, a soles i en grup, de la més nova (com renderThreads a la web):
-                // cinc, i la resta plegada sota «Mostra'n més». La que tens oberta sempre es veu.
-                val chats by vm.windChat.collectAsState()
-                val groups by vm.rotllanes.collectAsState()
-                val groupChats by vm.rotllanaChat.collectAsState()
-                val summaries by vm.summaries.collectAsState()
-                val openConv by vm.ventsOpen.collectAsState()
-                val convs = remember(winds, groups, chats, groupChats, summaries) {
-                    ventsInbox(winds, groups, chats, groupChats, summaries = summaries).filter { it.hasMessages }
-                }
-                var allConvs by rememberSaveable { mutableStateOf(false) }
-                val shownConvs = if (allConvs) convs else convs.filterIndexed { i, c -> i < 5 || c.key == openConv }
-                shownConvs.forEach { c ->
-                    DrawerRow(c.title, home && panel == null && c.key == openConv, { close(); vm.openVentsPanel(null); vm.openVentsChat(c.key) }) {
-                        val w = c.members.singleOrNull()
-                        if (c.key.startsWith("wind:") && w != null) WindHalo(Color(w.argb), w.faceStyle, size = 24, online = false, showKit = false)
-                        else Icon(Icons.Rounded.Groups, null, modifier = Modifier.size(22.dp))
-                    }
-                }
-                if (convs.size > 5) {
-                    val hidden = convs.size - shownConvs.size
-                    if (allConvs) DrawerRow(tr(lang, "app.drawer.showLess"), false, { allConvs = false }, Icons.Rounded.ExpandLess, muted = true)
-                    else if (hidden > 0) DrawerRow(tr(lang, "app.drawer.showMore", hidden), false, { allConvs = true }, Icons.Rounded.ExpandMore, muted = true)
-                }
-                DrawerRow(tr(lang, "app.drawer.allConversations"), false, { close(); vm.openVentsPanel("chats") }, Icons.Rounded.Forum)
-                // Els vents: Gregal primer i els cinc amb qui has parlat fa menys; la resta, a «Tots els vents».
-                DrawerSection(if (en) "Winds" else "Vents")
-                val gregalHere = openConv == null || (openConv == "wind:gregal" && shownConvs.none { it.key == openConv })
-                DrawerRow(gregal?.name ?: tr(lang, "nav.company"), home && panel == null && gregalHere, { close(); vm.openVentsPanel(null); vm.openVentsChat(if (gregal != null) "wind:gregal" else null); nav(Screen.Company) }) { DrawerWindIcon(vm) }
-                val newsCount by vm.windNewsCount.collectAsState()
-                val arrival by vm.windArrival.collectAsState()
-                val recent = drawerRecentWinds(winds, chats, newsCount)
-                recent.forEach { w ->
-                    DrawerRow(w.name + if (w.role.isNotBlank()) " · " + w.role else "", false, { close(); vm.openVentsPanel(null); vm.openVentsChat("wind:" + w.id) },
-                        badge = newsCount[w.id] ?: 0) {
-                        NewsBounce(arrival?.takeIf { it.wind == w.id }) {
-                            WindHalo(Color(w.argb), w.faceStyle, size = 24, online = false, showKit = false)
-                        }
-                    }
-                }
-                if (winds.size > recent.size + 1) DrawerRow((if (en) "All winds · " else "Tots els vents · ") + winds.size, home && panel == "directory",
-                    { close(); vm.openVentsPanel("directory") }, Icons.Rounded.Groups, muted = true)
-                Spacer(Modifier.height(12.dp))
                 // Codi ja no és un mode a part: programar és un xat amb un vent a una carpeta
                 // (les converses de Codi velles són a la llista de xats, amb la icona </>).
                 DrawerRow(codeNewLabel(lang), false, { close(); vm.codeInVents() }, Icons.Rounded.Code)
