@@ -70,7 +70,15 @@ tria el tipus segons on facis servir Gregal:
 - **Web application** (un servidor amb domini). A **Authorized redirect URIs**
   hi va l'adreça del teu Gregal seguida de `/api/mcp/oauth/callback`, per
   exemple `https://gregal.example.org/api/mcp/oauth/callback`. Ha de coincidir
-  exactament (esquema, host, port) amb l'adreça des d'on obres Gregal. Si amb
+  exactament (esquema, host, port) amb l'adreça des d'on obres Gregal.
+  Google no accepta una IP de la xarxa de casa (`http://192.168.1.20:8080`)
+  ni `http` a un nom que no sigui `localhost`: si hi entres així (el mòbil a
+  casa, per exemple) i el servidor té `GREGAL_PUBLIC_URL`
+  (`https://gregal.example.org`), Gregal envia a Google l'adreça pública i
+  la connexió s'acaba igual. Sense `GREGAL_PUBLIC_URL`, connecta Google
+  entrant pel domini. També hi pots afegir
+  `http://127.0.0.1:8097/api/mcp/oauth/callback`, perquè el mateix client
+  serveixi per a la web local de l'app d'escriptori. Si amb
   aquest mateix client també vols connectar des del terminal, fixa un port
   (`google.loopback_port: 8765`) i afegeix `http://127.0.0.1:8765/` a les
   adreces autoritzades.
@@ -94,6 +102,13 @@ El secret pot anar escrit o com a `${VARIABLE}` d'entorn (recomanat). Reinicia
 Gregal i comprova-ho amb `gregal --check-config`.
 
 ## Connectar
+
+El compte es connecta **al servidor**, no a l'app: connecta'l una vegada i el
+veuen tots els clients connectats a aquell servidor (web, escriptori, mòbil).
+Per això n'hi ha prou de posar el client OAuth al servidor. L'app
+d'escriptori en mode «Aquest ordinador» i l'Android en mode «Aquest
+dispositiu» fan servir el seu propi Gregal: sense client de Google, la
+targeta ofereix connectar l'app al servidor en lloc de configurar-lo allà.
 
 ### A l'app (web, escriptori, Android)
 

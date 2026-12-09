@@ -268,7 +268,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         }
                     }
                     PrefsPage.Connections -> {
-                        GoogleCard(conn, idioma, onNoGoogle = { open(PrefsPage.CalendarMail) })
+                        GoogleCard(conn, idioma, onNoGoogle = { open(PrefsPage.CalendarMail) }, onConnectServer = { vm.switchServer() })
                         Spacer(Modifier.height(8.dp))
                         OtherAccountsRow(conn, idioma)
                     }

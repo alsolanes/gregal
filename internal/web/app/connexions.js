@@ -124,22 +124,33 @@ export const connexions = {
     for (const k of cat.filter(k => k.service === 'mcp')) {
       add.append(boto(L('Connecta un compte de ', 'Connect an account of ') + k.provider, () => this.connecta({ service: 'mcp', provider: k.provider }, diu, torna)));
     }
-    // Google: el seu propi OAuth (docs/google.md). Sense client configurat, el botó diu què falta.
+    // Google: el seu propi OAuth (docs/google.md). El compte es desa al
+    // servidor, no a l'app: a l'escriptori en mode «Aquest ordinador» sense
+    // client de Google, no es demana configurar res aquí, sinó connectar
+    // l'app al servidor (on els vents del mòbil també el veuran).
     const gg = cat.find(k => k.service === 'google');
-    if (gg) {
-      const b = boto(L('Connecta un compte de Google', 'Connect a Google account'), () => this.connecta({ service: 'google' }, diu, torna));
-      if (!gg.available) {
-        b.disabled = true;
-        b.title = L("Cal que l'administrador hi posi google.client_id i google.client_secret (docs/google.md).", 'The administrator has to add google.client_id and google.client_secret (docs/google.md).');
+    let ggNote = null;
+    if (gg && gg.available) {
+      add.append(boto(L('Connecta un compte de Google', 'Connect a Google account'), () => this.connecta({ service: 'google' }, diu, torna)));
+    } else if (gg) {
+      const D = window.gregalDesktop;
+      if (D && D.connection && D.connection.mode === 'local' && D.openConnection) {
+        ggNote = el('p', 'pf-skills-help', L("Google es connecta al teu servidor: connecta-hi l'app i el trobaràs aquí, i també al mòbil.",
+          'Google connects to your server: connect the app to it and you will find it here, and on your phone too.'));
+        add.append(boto(L('Connecta a un servidor', 'Connect to a server'), () => D.openConnection('server')));
+      } else {
+        ggNote = el('p', 'pf-skills-help', L("Per connectar Google, al servidor li falta el client de Google: google.client_id i google.client_secret al config.yaml (docs/google.md).",
+          'To connect Google, the server needs a Google client: google.client_id and google.client_secret in config.yaml (docs/google.md).'));
       }
-      add.append(b);
     }
     const br = cat.find(k => k.service === 'browser');
     const help = el('p', 'pf-skills-help', br && br.available
       ? L("Per a llocs sense connector: demana-ho a un vent i inicia sessió tu mateix al navegador de l'ordinador; la sessió queda aquí i la propera feina la reutilitza.",
         "For sites without a connector: ask a wind and sign in yourself on the computer's browser; the session stays here and the next task reuses it.")
       : L("Per a llocs sense connector cal un ordinador amb visor; aquest servidor encara no en té.", 'Sites without a connector need a computer with a viewer; this server has none yet.'));
-    box.append(add, help, msg);
+    box.append(add);
+    if (ggNote) box.append(ggNote);
+    box.append(help, msg);
     if (missatge) diu(missatge);
   },
 
