@@ -179,8 +179,14 @@ func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role confi
 			if !automaticReview && serverReadOnlyMode(s) && (name == "write" || name == "edit" || name == "patch") {
 				return "", nil, errors.New("read-only session denied this tool")
 			}
-			if decision, why := policy.Decide(agent.ModeCode, name, args); decision == "deny" {
+			decision, why, persona := policy.DecideAmbPersona(agent.ModeCode, name, args)
+			if decision == "deny" {
 				return "", nil, fmt.Errorf("user permissions deny %s: %s", name, why)
+			}
+			// Una credencial de la persona l'aprova ella, i des d'aquí no hi
+			// ha a qui preguntar-ho: la colla en passa sense.
+			if persona {
+				return "", nil, fmt.Errorf("%s; a crew member cannot ask for it", why)
 			}
 			out, imgs, err := boundary.execute(runCtx, name, args)
 			if err != nil {
@@ -206,10 +212,30 @@ func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role confi
 	}
 	approve := func(ctx context.Context, call llm.ToolCall, reason string) bool {
 		policy := agent.PolicyFromConfig(cfg, workspace)
-		if decision, why := policy.Decide(seat.Mode, call.Function.Name, call.Function.Arguments); decision == "deny" {
+		decision, why, persona := policy.DecideAmbPersona(seat.Mode, call.Function.Name, call.Function.Arguments)
+		if decision == "deny" {
 			emit("team", team.Event{Type: "review", Agent: nodeID, Activity: call.Function.Name,
 				Message: teamBoundaryError(fmt.Errorf("user permissions deny this action: %s", why), language)})
 			return nega(call, "the user's permission rules forbid this action ("+why+").")
+		}
+		// Una credencial de la persona: ni el permís de la carpeta, ni el
+		// mode permissiu, ni «recorda-ho», ni el revisor. O ho aprova ella a
+		// la targeta, o no es fa.
+		if persona {
+			// La colla aïllada tampoc l'executaria (toolExecutor): no es
+			// pregunta el que després no es farà.
+			if automaticReview || toolExecutor != nil {
+				emit("team", team.Event{Type: "review", Agent: nodeID, Activity: call.Function.Name,
+					Message: teamBoundaryError(fmt.Errorf("%s, and the automatic review cannot give it", why), language)})
+				return nega(call, why+"; the crew's automatic reviewer cannot give that approval.")
+			}
+			emit("team", team.Event{Type: "approval", Agent: nodeID, Activity: call.Function.Name, Message: teamArgsPreview(call.Function.Arguments)})
+			ok, timedOut := s.waitApproval(ctx, emit, call.ID, call.Function.Name, call.Function.Arguments,
+				agent.Sig(call.Function.Name, call.Function.Arguments), false, s.approvalExtra(call, why, true))
+			if !ok && timedOut {
+				return nega(call, "the user did not answer the approval in time (they did not press Deny).")
+			}
+			return ok
 		}
 		if seat.EnforceFiles && isTeamOtherWrite(call.Function.Name) {
 			emit("team", team.Event{Type: "review", Agent: nodeID, Activity: call.Function.Name,
@@ -397,8 +423,8 @@ func teamWorkspaceWriteCanAutoApprove(cfg *config.Config, workspace, name, args 
 		return false
 	}
 	policy := agent.PolicyFromConfig(cfg, workspace)
-	decision, reason := policy.Decide(agent.ModeCode, name, args)
-	if decision == "deny" {
+	decision, reason, persona := policy.DecideAmbPersona(agent.ModeCode, name, args)
+	if decision == "deny" || persona {
 		return false
 	}
 	// A path-specific ask is deliberate. The default `tools: {write: ask,

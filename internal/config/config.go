@@ -1220,6 +1220,9 @@ func Load(path string) (*Config, string, error) {
 	if path == "" {
 		path = DefaultPath()
 	}
+	// El config pot dur claus i la seva carpeta guarda les connexions: l'agent
+	// ha de saber on és també quan no és al lloc de sempre (tools/secrets.go).
+	tools.RegistraConfigSecret(path)
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return nil, path, err

@@ -320,6 +320,17 @@ func escurça(s string, n int) string {
 // nom de fitxer (p. ex. "*.go"; buit = tot). Omet .git, binaris i dirs
 // pesants. Topall de 50 coincidències.
 func Grep(pattern, dir, include string, maxMatches int) (string, error) {
+	return grepGuardat(pattern, dir, include, maxMatches, "", false)
+}
+
+// GrepProjecte és Grep sabent quin és el projecte de la sessió: a més dels
+// magatzems de claus, se salta els .env de fora del projecte (els de dins
+// són feina del dia). projecte buit = el directori del procés.
+func GrepProjecte(pattern, dir, include string, maxMatches int, projecte string) (string, error) {
+	return grepGuardat(pattern, dir, include, maxMatches, projecte, true)
+}
+
+func grepGuardat(pattern, dir, include string, maxMatches int, projecte string, miraEnv bool) (string, error) {
 	if strings.TrimSpace(pattern) == "" {
 		return "", fmt.Errorf("grep: empty pattern")
 	}
@@ -332,6 +343,10 @@ func Grep(pattern, dir, include string, maxMatches int) (string, error) {
 	casa := coincidencia(pattern)
 	var out []string
 	budget := newWalkBudget()
+	// Una cerca recursiva no ha de ser la manera de llegir una clau: els
+	// magatzems i les credencials se salten (secrets.go).
+	guarda := novaGuardaGrep(dir, projecte, miraEnv)
+	saltats := 0
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // continua amb la resta
@@ -358,6 +373,10 @@ func Grep(pattern, dir, include string, maxMatches int) (string, error) {
 		}
 		// Fotos, vídeos, binaris i fitxers només al núvol: no s'obren.
 		if skipRead(d) {
+			return nil
+		}
+		if guarda.secret(path, d) {
+			saltats++
 			return nil
 		}
 		// Lectura limitada a la font: abans os.ReadFile carregava el
@@ -389,6 +408,9 @@ func Grep(pattern, dir, include string, maxMatches int) (string, error) {
 	more := ""
 	if budget.hit {
 		more = fmt.Sprintf("\n(search stopped after %d files or %s: narrow the folder or the include pattern)", walkMaxFiles, walkMaxTime)
+	}
+	if saltats > 0 {
+		more += fmt.Sprintf("\n(%d credential file(s) skipped: grep never searches key stores or credential files)", saltats)
 	}
 	if len(out) == 0 {
 		return "no matches" + more, nil

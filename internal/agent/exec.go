@@ -65,6 +65,11 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		session = procSession
 	}
 	argsJSON = resolArgs(dir, argsJSON)
+	// Última porta dels magatzems de claus del Gregal (secrets.go): val per
+	// a tot executor, també els que no passen per la política.
+	if err := BlocaSecretPropi(dir, name, argsJSON); err != nil {
+		return "", nil, err
+	}
 	// Què ha llegit i editat el model (tools/seguiment.go): la guarda de
 	// lectura abans d'editar i el «sense canvis» de les relectures.
 	seg := tools.SeguimentDe(session)
@@ -457,7 +462,8 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
-		out, err := tools.Grep(a.Pattern, a.Dir, a.Include, 50)
+		// Els .env del projecte es busquen; els de fora, no (tools/secrets.go).
+		out, err := tools.GrepProjecte(a.Pattern, a.Dir, a.Include, 50, procDirOr(dir))
 		return tools.CaminsRelatius(out, dir), nil, err
 	case "glob":
 		var a struct {

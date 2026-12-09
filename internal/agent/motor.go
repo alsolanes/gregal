@@ -1124,6 +1124,7 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 	for i, c := range calls {
 		evs = append(evs, Event{Tipus: EvCrida, Eina: c.Function.Name, EinaArgs: c.Function.Arguments, ID: c.ID})
 		pl := plans[i]
+		motiuPersona := pl.Reason
 		if c.Function.Name == "browser" && pl.Fixed == "" {
 			t.browserGate(c, &pl)
 		}
@@ -1140,6 +1141,12 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 		}
 		if pl.Fixed == "" {
 			evs = append(evs, t.hookPreTool(c, &pl)...)
+		}
+		// Una credencial de la persona la confirma ella: ni la porta del
+		// navegador ni un hook «allow» la deixen passar sola, i després
+		// tampoc l'aprovació automàtica ni el revisor (forcats).
+		if pl.Persona && pl.Fixed == "" {
+			t.forcaPregunta(c.ID, &pl, motiuPersona)
 		}
 		if pl.Fixed != "" {
 			vista := "bloquejada: " + pl.Reason
