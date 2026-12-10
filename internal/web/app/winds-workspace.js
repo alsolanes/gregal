@@ -539,8 +539,17 @@
   let tries=0;const go=async()=>{if(state.view!=='chat'||state.active?.id!==thread){state.after.unshift(next);return;}if(busyHere()||state.preparing){if(++tries<40){setTimeout(go,250);return;}state.after.unshift(next);return;}const mine=state.preparing={};try{await submitRequest(next.text);}catch(e){fail(e);}finally{if(state.preparing===mine)state.preparing=false;}};setTimeout(go,0);
  }
  const actWhen=iso=>{const d=new Date(iso);if(isNaN(d))return '';return d.toLocaleString(t('ca','en'),{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});};
+ // El vent ha obert un xat (de grup, o el d'un sol vent): s'hi va i s'hi diu el que la persona hi volia dir,
+ // com si ho hagués escrit allà. Així el grup respon al seu fil, en directe, i si és feina se la reparteix.
+ async function followChatAct(a){const cut=String(a.link||'').indexOf(':');if(cut<0)return;const kind=a.link.slice(0,cut),id=a.link.slice(cut+1);
+  if(kind==='rot'){state.chats=(await call('/api/winds/rotllanes')).rotllanes||[];const chat=state.chats.find(c=>c.id===id);if(!chat)return;await openChat(chat);}
+  else{const w=state.winds.find(x=>x.id===id);if(!w)return;await talkTo(w);}
+  if(a.message&&input&&composer&&state.view==='chat'){input.value=a.message;state.draft=a.message;composer.requestSubmit();}
+ }
  function turnActsRow(acts){const box=el('div','vw-turn-acts');
   for(const a of acts.list){const card=el('div','vw-turn-act'),copy=el('div','vw-turn-act-copy');
+   // Un xat que el vent ha obert (eina wind, group/invite): la fitxa hi torna, sense repetir el missatge d'obertura.
+   if(a.kind==='chat'){card.append(el('span','vw-turn-act-icon','👥'));copy.append(el('strong','',t('Xat obert · ','Chat opened · ')+(a.name||'')));if(a.message)copy.append(el('span','',a.message));card.append(copy,btn(t('Obre','Open'),()=>followChatAct({...a,message:''}).catch(fail),'vw-turn-act-undo'));box.append(card);continue;}
    card.append(el('span','vw-turn-act-icon',a.kind==='followup'?'🔁':'🔔'));
    copy.append(el('strong','',(a.kind==='followup'?t('Hi tornarà ','Will check back '):t('Avís programat · ','Reminder set · '))+actWhen(a.at_iso||a.at)));
    if(a.text)copy.append(el('span','',a.text));card.append(copy);
@@ -1279,7 +1288,7 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
   head.append(face(w,null,20),el('span','',t('Encàrrec de '+name,'Task from '+name)));
   if(root.gregalMD){body.innerHTML=root.gregalMD.render(text);if(item.ts&&root.gregalMD.stamp)root.gregalMD.stamp(body,item.ts);}else body.textContent=text;
   row.key=JSON.stringify(['by',item.by.id,item.text,item.id,item.ts]);row.append(head,body);return row;}
- root.gregalWindChat.handoffRow=handoffRow;
+ root.gregalWindChat.handoffRow=handoffRow;root.gregalWindChat.turnActsRow=turnActsRow;
  // Un cop acabat el torn, la memòria s'aprèn en segon pla: es torna a mirar el fil per ensenyar «Ho recordaré».
  // En acabar un encàrrec de fons, la resposta final és al fil del servidor: es torna a llegir (abans calia recarregar la pàgina).
 function reloadThread(chat){if(!chat?.legacyWind||turns.has(chat.id))return;call('/api/winds/chat?'+new URLSearchParams(chat.id?{wind:chat.wind,session:chat.id}:{wind:chat.wind})).then(data=>{if(turns.has(chat.id)||state.view!=='chat'||state.active?.id!==chat.id)return;const h=data.history||[];if(h.length>state.history.length){state.history=h;paintHistory();}}).catch(()=>{});}
@@ -1824,6 +1833,8 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    else if(current()){landed=true;
     state.history=data.history||state.history;state.done=sentTo.id;state.cheer={thread:sentTo.id,kind:data.failed?.length?'shrug':'done'};
     state.turnActs=Array.isArray(data.actions)&&data.actions.length?{thread:sentTo.id,list:data.actions}:null;
+    // Acabat aquest torn (després del finally), la conversa salta al xat que el vent ha obert.
+    {const jump=(data.actions||[]).find(x=>x.kind==='chat'&&x.link);if(jump)setTimeout(()=>{if(current())followChatAct(jump).catch(fail);},0);}
     if(voice.on){const last=[...(data.history||[])].reverse().find(m=>m.from!=='user'&&m.kind!=='memory');voiceReply(last?.text||'');}
     suggestOther(sentTo,text);
     if(data.failed?.length)state.notice={thread:sentTo.id,text:t('No han pogut completar el torn: ','Could not complete the turn: ')+data.failed.join(', ')+(data.failed_reason?' · '+root.gregalFriendlyRunError(data.failed_reason):'')};

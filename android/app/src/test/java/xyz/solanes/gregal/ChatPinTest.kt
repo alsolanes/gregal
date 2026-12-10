@@ -56,7 +56,7 @@ class ChatPinTest {
         ui.setContent {
             list = rememberLazyListState()
             follow = rememberChatFollow(list, "fixture", rows.lastOrNull { it.first.startsWith("u") }?.first)
-            LazyColumn(Modifier.fillMaxWidth().height(viewport.dp).testTag("list"), state = list,
+            LazyColumn(Modifier.fillMaxWidth().height(viewport.dp).keepChatEnd(follow).testTag("list"), state = list,
                 contentPadding = PaddingValues(top = 56.dp, bottom = composer.dp)) {
                 items(rows, key = { it.first }) { Box(Modifier.fillMaxWidth().height(it.second.dp).testTag(it.first)) }
             }
@@ -96,6 +96,51 @@ class ChatPinTest {
         ui.runOnIdle { assertFalse(list.canScrollForward) }
         viewport = 400
         ui.runOnIdle { assertFalse("l'últim missatge sencer a la vista", list.canScrollForward) }
+    }
+
+    @Test fun `el final segueix el teclat en el mateix mesurament`() {
+        // Sense l'observador de després del layout: només la regla de dins del mesurament.
+        viewport = 700
+        ui.setContent {
+            list = rememberLazyListState()
+            follow = androidx.compose.runtime.remember { ChatFollowState(list) }
+            LazyColumn(Modifier.fillMaxWidth().height(viewport.dp).keepChatEnd(follow), state = list,
+                contentPadding = PaddingValues(top = 56.dp, bottom = composer.dp)) {
+                items(rows, key = { it.first }) { Box(Modifier.fillMaxWidth().height(it.second.dp).testTag(it.first)) }
+            }
+        }
+        ui.waitForIdle()
+        runBlocking { list.scrollToLatest() }
+        ui.waitForIdle()
+        // El teclat puja a trossos, un per fotograma.
+        for (h in 660 downTo 400 step 40) {
+            viewport = h
+            ui.runOnIdle { assertFalse("a $h dp l'últim missatge continua sencer", list.canScrollForward) }
+        }
+        // Si havies pujat a llegir, la llista no es mou sola.
+        runBlocking { list.scrollToItem(5) }
+        ui.waitForIdle()
+        viewport = 300
+        ui.runOnIdle { assertEquals(5 to 0, position()) }
+    }
+
+    @Test fun `en enviar des del final la bombolla nova entra lliscant, no d'un salt`() {
+        host()
+        ui.mainClock.autoAdvance = false
+        ui.runOnIdle { follow.send(); set("u-sent", 60) }
+        val seen = mutableListOf<Int>()
+        repeat(40) {
+            ui.mainClock.advanceTimeByFrame()
+            ui.runOnIdle {
+                list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "u-sent" }?.let { seen += it.offset }
+                assertFalse("«Ves al final» no parpelleja mentre llisca", follow.behind)
+            }
+        }
+        ui.mainClock.autoAdvance = true
+        ui.waitForIdle()
+        ui.runOnIdle { assertFalse("acaba al final", list.canScrollForward) }
+        assertTrue("passa per posicions intermèdies: $seen", seen.distinct().size > 4)
+        assertEquals("sempre cap amunt: $seen", seen.sortedDescending(), seen)
     }
 
     @Test fun `en enviar des del final no es mou res`() {

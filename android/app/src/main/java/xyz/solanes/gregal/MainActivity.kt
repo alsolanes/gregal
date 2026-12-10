@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -297,6 +300,9 @@ class MainActivity : ComponentActivity() {
         // flaix inicial.
         window.statusBarColor = AtmosferaFosc.deepTop.toArgb()
         window.navigationBarColor = AtmosferaFosc.deepTop.toArgb()
+        // El teclat no redimensiona la finestra de cop (abans s'hi veia el fons negre mentre pujava):
+        // els marges del sistema arriben al Compose, que els segueix fotograma a fotograma.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         // Context d'aplicació: el ViewModel sobreviu a l'activitat (girar).
         val prefs = Prefs(applicationContext)
         creaCanalActualitzacions(this)
@@ -361,7 +367,8 @@ class MainActivity : ComponentActivity() {
                 val st by vm.state.collectAsState()
                 // L'avis d'actualització viu per sobre de qualsevol pantalla:
                 // si l'has silenciada o no n'hi ha, no es veu res.
-                Box(Modifier.fillMaxSize().windTouch()) {
+                // Els marges de les barres i del teclat, un sol cop i per a totes les pantalles.
+                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).windTouch()) {
                 // El primer cop: la benvinguda dels vents (animació i recorregut) per
                 // sobre de tot, encara que l'app ja s'hagi connectat sola al mòbil.
                 // La configuració del servidor no la torna a fer en aquesta obertura.

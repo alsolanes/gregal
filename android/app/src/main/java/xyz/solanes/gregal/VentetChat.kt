@@ -169,7 +169,7 @@ internal fun VentetThread(
     LaunchedEffect(history.isNotEmpty()) { if (history.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = history.size }
     val scope = rememberCoroutineScope()
     Box(modifier.fillMaxWidth()) {
-    LazyColumn(Modifier.fillMaxSize(), state = listState,
+    LazyColumn(Modifier.fillMaxSize().keepChatEnd(follow), state = listState,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
         if (history.isEmpty() && showEmpty) item {
             if (ui.loadError) CapLoadError(lang) { vm.loadCap() }

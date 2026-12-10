@@ -1248,7 +1248,9 @@ class GregalApi(val base: String, val token: String) {
             runCatching { java.time.OffsetDateTime.parse(a.atIso).toInstant().toEpochMilli() }.getOrNull()
         }
         val actions = follow.map { a -> WindTurnAction(a.id, a.kind, a.atIso, a.text) }
-        return WindReply(d.reply, reminds, d.parcial, remindAt, actions)
+        val jump = d.actions.firstOrNull { it.kind == "chat" && (it.link.startsWith("rot:") || it.link.startsWith("wind:")) }
+            ?.let { WindChatJump(it.link, it.name, it.message) }
+        return WindReply(d.reply, reminds, d.parcial, remindAt, actions, jump)
     }
 
     /** Marca l'última resposta del vent com a parcial (botó «continua»). */
@@ -1925,6 +1927,8 @@ internal class RotllanaDoneDto(
 internal class TurnActionDto(
     val id: String = "", val kind: String = "", val at: String = "",
     @SerialName("at_iso") val atIso: String = "", val text: String = "",
+    /** kind "chat": el xat que el vent ha obert (rot:<id> o wind:<id>), el seu nom i el que hi volies dir. */
+    val link: String = "", val name: String = "", val message: String = "",
 )
 
 @Serializable

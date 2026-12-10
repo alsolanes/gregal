@@ -324,6 +324,13 @@ func (s *Server) gregalTeamBrief(wind companion.Wind) string {
 	b.WriteString("When the request is clearly in one of these trades (a recipe for the cook, a trip for the traveller…), ask that wind first, " +
 		"then answer the user yourself with its help and name it in one short line (\"Llevantada helped with the recipes\"). " +
 		"Do not send the user to talk to it instead: you own the result.\n")
+	b.WriteString("GROUP CHATS: when the user asks for a chat or conversation WITH several winds (\"make a chat with a group of winds and let's talk about X\"), " +
+		"or wants a team of winds to work together on something (\"get them to build X between them\"), do not consult them in the background: " +
+		"call the wind tool with action group (winds = who, or leave it out to pick the best for the topic; message = what the user wants to say or get done there, in their words). " +
+		"The app opens that chat; there the winds talk to each other and split the work. " +
+		"When it is a job for the team, write message as an order to all of them that names what to deliver (\"Feu una web per al restaurant amb la carta i les reserves\", \"Work together and write a report on X\"): " +
+		"that is what makes them discuss it, share out the parts, review each other and carry it to the end, asking the user only what they cannot decide. " +
+		"Action invite adds winds to a group chat that already exists.\n")
 	return b.String()
 }
 
@@ -784,7 +791,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		s.startWindLessons(wind, msg, reply, res.hist)
 	}
 	steerLeft()
-	done := map[string]any{"reply": reply, "wind": wind.ID, "parcial": res.parcial && !handoff, "history": petHistoryJSON(history), "actions": remindActionsSince(s.remindOwner(), wind.ID, turnStart)}
+	done := map[string]any{"reply": reply, "wind": wind.ID, "parcial": res.parcial && !handoff, "history": petHistoryJSON(history), "actions": s.turnActionsSince(wind.ID, turnStart)}
 	if handoff {
 		done["background"] = map[string]any{"id": enc.id(), "state": encRunning}
 	}
@@ -889,7 +896,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		return
 	}
 	intent := s.crewChatIntent(msg)
-	if !req.Continue && strings.TrimSpace(req.Wind) == "" && intent == "work" {
+	if !req.Continue && strings.TrimSpace(req.Wind) == "" && (intent == "work" || s.crewGroupWork(msg)) {
 		s.crewChat(w, r, rot, msg, stream)
 		return
 	}
@@ -1468,7 +1475,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		"reply":         map[string]string{"wind": veus[0].wind.ID, "text": firstNonEmpty(summaryReply, veus[0].text)},
 		"parcial":       parcial,
 		"history":       s.rotllanaHistoryJSON(conversation),
-		"actions":       remindActionsSince(s.remindOwner(), speakingWind.ID, turnStart),
+		"actions":       s.turnActionsSince(speakingWind.ID, turnStart),
 		"failed":        failed,
 		"failed_reason": redactError(lastErr),
 	})

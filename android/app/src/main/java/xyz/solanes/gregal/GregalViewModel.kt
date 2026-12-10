@@ -5059,12 +5059,42 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun showTurnActions(windId: String, r: WindReply) {
         _turnActions.value = _turnActions.value + (windId to r.actions)
+        r.chat?.let(::followChatJump)
         val name = _winds.value.firstOrNull { it.id == windId }?.name.orEmpty()
         mirrorReminders(_conn.value, r.actions.mapNotNull { a ->
             JobSchedule.parseInstant(a.atIso)?.let { MirroredReminder(a.id, windId, name, it, a.text) }
         }, null)
         if (r.actions.isNotEmpty()) refreshAutomations()
         else if (r.reminds.isNotEmpty()) notify(appText("app.vents.remindSet", r.reminds.joinToString(", ")))
+    }
+
+    /** El xat (`rot:id` / `wind:id`) on l'app acaba de dir el teu missatge en nom teu: la seva llista ha de seguir el final. */
+    private val _jumpSent = MutableStateFlow<String?>(null)
+    val jumpSent: StateFlow<String?> = _jumpSent
+    fun jumpSeen() { _jumpSent.value = null }
+
+    /**
+     * El vent ha obert un xat («fes un xat amb un grup de vents i parlem de…»): s'hi va i s'hi
+     * diu el que hi volies dir, com si ho haguessis escrit allà. El grup respon al seu fil i,
+     * si és feina, se la reparteix.
+     */
+    internal fun followChatJump(jump: WindChatJump) {
+        val source = _conn.value; val epoch = companionEpoch
+        viewModelScope.launch {
+            val bare = jump.link.substringAfter(':')
+            if (jump.link.startsWith("rot:")) {
+                val list = try { withContext(Dispatchers.IO) { source.api().getRotllanes() } } catch (_: Exception) { return@launch }
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                _rotllanes.value = list
+                if (list.none { it.id == bare }) return@launch
+            } else if (_winds.value.none { it.id == bare }) return@launch
+            // Si mentrestant has sortit dels Vents, no et mou de lloc: el xat queda a la llista.
+            if (_screen.value != Screen.Company) return@launch
+            openVentsChat(jump.link)
+            if (jump.message.isBlank()) return@launch
+            _jumpSent.value = jump.link
+            if (jump.link.startsWith("rot:")) sendRotllanaMessage(bare, jump.message) else sendWindMessage(bare, jump.message)
+        }
     }
 
     /** Desfà un avís o seguiment des de la seva targeta al xat. */

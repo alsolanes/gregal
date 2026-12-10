@@ -174,7 +174,7 @@ fun RetroScreen(vm: GregalViewModel, onMenu: () -> Unit, onBack: () -> Unit) {
                     EmptyBoard(Icons.Rounded.Tag, tr(lang, "app.retro.title"), state.ifBlank { tr(lang, "app.retro.none") })
                     androidx.compose.material3.OutlinedButton(onClick = { vm.openRetro() }) { Text(tr(lang, "app.chat.retry")) }
                 }
-                else -> LazyColumn(Modifier.fillMaxSize(), state = list) {
+                else -> LazyColumn(Modifier.fillMaxSize().keepChatEnd(follow), state = list) {
                     item {
                         Text(tr(lang, "app.retro.lead"), color = Faint, fontSize = GregalSize.caption, lineHeight = 18.sp,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
