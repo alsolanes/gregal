@@ -22,8 +22,7 @@ class AutomationErrorTest {
     @Test fun `la targeta d'error porta el motiu`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val vm = GregalViewModel(app).also { it.setConn(Conn("127.0.0.1", "9", "", local = true)) }
-        val state = GregalViewModel::class.java.getDeclaredField("_automations").apply { isAccessible = true }.get(vm)
-            as MutableStateFlow<Map<String, WindAutomations>>
+        val state = vm.work.automations
         ui.mainClock.autoAdvance = false
         ui.setContent { WindAutomationList(vm, "ca") }
         // Amb el rellotge aturat, la càrrega contra el port 9 no acaba: l'error es posa a mà.

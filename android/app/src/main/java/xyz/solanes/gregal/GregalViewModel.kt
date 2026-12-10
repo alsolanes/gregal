@@ -142,17 +142,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal val _active = MutableStateFlow<ActiveAgent?>(null)
     val active: StateFlow<ActiveAgent?> = _active
 
-    internal val _jobs = MutableStateFlow<List<JobItem>>(emptyList())
-    val jobs: StateFlow<List<JobItem>> = _jobs
-    internal val _programats = MutableStateFlow<WindsProgramats?>(null)
-    val programats: StateFlow<WindsProgramats?> = _programats
-    internal val _programatsError = MutableStateFlow<String?>(null)
-    val programatsError: StateFlow<String?> = _programatsError
     /** Salut del segon pla (mode local): alarmes exactes, notificacions, bateria. */
-    internal val _bgHealth = MutableStateFlow<BackgroundHealth?>(null)
-    val bgHealth: StateFlow<BackgroundHealth?> = _bgHealth
-    internal val _runs = MutableStateFlow<List<RunItem>>(emptyList())
-    val runs: StateFlow<List<RunItem>> = _runs
 
     internal val _models = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val models: StateFlow<Map<String, List<String>>> = _models
@@ -225,6 +215,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // exposa flows perquè el tema es repinti sol en canviar-lo.
     internal lateinit var prefsStore: Prefs
     internal val prefsAttached: Boolean get() = ::prefsStore.isInitialized
+    /** Feina de fons (F2b): l'estat viu a WorkState. */
+    internal val work = WorkState()
+
     /** Configuració i aparença (F2b): l'estat viu a SettingsState. */
     internal val settings by lazy {
         SettingsState(
@@ -518,23 +511,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Grafs: llista, detall, execució SSE i esborrat. ----
 
-    internal val _flows = MutableStateFlow<List<FlowSummary>>(emptyList())
-    val flows: StateFlow<List<FlowSummary>> = _flows
-    internal val _flow = MutableStateFlow<FlowDetail?>(null)
-    val flow: StateFlow<FlowDetail?> = _flow
-    internal val _flowLog = MutableStateFlow<List<FlowStep>>(emptyList())
-    val flowLog: StateFlow<List<FlowStep>> = _flowLog
-    internal val _flowRunning = MutableStateFlow(false)
-    val flowRunning: StateFlow<Boolean> = _flowRunning
-    internal val _flowAnswer = MutableStateFlow("")
-    val flowAnswer: StateFlow<String> = _flowAnswer
 
     // --- objectius ---
 
-    internal val _plan = MutableStateFlow<String?>(null)
-    val plan: StateFlow<String?> = _plan
-    internal val _planning = MutableStateFlow(false)
-    val planning: StateFlow<Boolean> = _planning
     // La tasca del pla: «Executa el pla» l'envia al davant perquè l'agent
     // d'Actua sàpiga què li van demanar (com al web).
     internal var planTask = ""
@@ -671,12 +650,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     val rotllanaBusy: StateFlow<Set<String>> = _rotllanaBusy
 
     /** Activitat dels vents (el que faran sols), per vent; "" = tots. */
-    internal val _automations = MutableStateFlow<Map<String, WindAutomations>>(emptyMap())
-    val automations: StateFlow<Map<String, WindAutomations>> = _automations.asStateFlow()
 
     /** Targetes de l'últim torn de cada vent: avisos i seguiments que ha programat de debò. */
-    internal val _turnActions = MutableStateFlow<Map<String, List<WindTurnAction>>>(emptyMap())
-    val turnActions: StateFlow<Map<String, List<WindTurnAction>>> = _turnActions.asStateFlow()
 
     /** El que han fet els vents (documents, webs, gràfics, imatges, fitxes, fonts). */
     internal val _saved = MutableStateFlow<Map<String, List<WindSaved>>>(emptyMap())
@@ -911,8 +886,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal var docsProject = false
 
     // Execució a obrir (s'ha tocat la notificació d'un job).
-    internal val _openRun = MutableStateFlow<String?>(null)
-    val openRun: StateFlow<String?> = _openRun
 
     /** Pantalla pendent que ha demanat una notificació. */
     internal val _openScreen = MutableStateFlow<String?>(null)
