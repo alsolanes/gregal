@@ -69,8 +69,9 @@ func GuiaVisual(fitxers []string) string {
 	}
 	llista, _ := json.Marshal(fitxers)
 	return "You changed files that people see (" + string(llista) + ") but never looked at the result. Before finishing, look at it: " +
-		"start or reload the app if needed (bash_background or app for a dev server), then take a capture — browser screenshot for a web page or localhost, " +
-		"screenshot for a desktop window, a terminal running a TUI or the Android emulator. Check what you changed is there and nothing else broke, fix what is off and look again. " +
+		"for a web page, one call does it: screenshot with target page and path (the .html file) or url (a dev server you started with bash_background); " +
+		"for a desktop window, a terminal running a TUI or the Android emulator, screenshot with that target (bash_background with capture starts an app and captures it). " +
+		"Check what you changed is there and nothing else broke, fix what is off and look again. Do not build your own capture scripts. " +
 		"If there is really no way to see it (no display, nothing that can run here), say so in your answer instead."
 }
 

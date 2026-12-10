@@ -324,9 +324,17 @@ var encarrecEdits = map[string]bool{"write": true, "edit": true, "patch": true}
 // encarrecProse: fitxers de text que no cal construir ni provar.
 var encarrecProse = map[string]bool{".md": true, ".txt": true, ".rst": true, ".adoc": true}
 
-// encarrecUnchecked diu si l'historial té canvis de fitxers sense cap ordre
-// executada després (build, tests): la feina no s'ha comprovat. Les notes i
-// els textos (.md, .txt) no compten.
+// encarrecChecks: eines que comproven el que s'ha fet. Una ordre (build,
+// tests) i també fer-la servir de debò: obrir-la al navegador, clicar-hi,
+// mirar-ne una captura. Abans només comptava la shell: una web provada al
+// navegador després de l'últim retoc es donava per no comprovada, el torn
+// acabat passava a segon pla («Encara no està») just després de dir «Fet»,
+// i el missatge següent s'hi quedava enganxat.
+var encarrecChecks = map[string]bool{"bash": true, "bash_background": true, "browser": true, "screenshot": true, "app": true}
+
+// encarrecUnchecked diu si l'historial té canvis de fitxers sense res que
+// els comprovi després (encarrecChecks): la feina no s'ha comprovat. Les
+// notes i els textos (.md, .txt) no compten.
 func encarrecUnchecked(h []llm.Message) bool {
 	edited := false
 	for _, m := range h {
@@ -336,7 +344,7 @@ func encarrecUnchecked(h []llm.Message) bool {
 				if !encarrecProse[strings.ToLower(filepath.Ext(agent.ToolPath(c.Function.Name, c.Function.Arguments)))] {
 					edited = true
 				}
-			case c.Function.Name == "bash" || c.Function.Name == "bash_background":
+			case encarrecChecks[c.Function.Name]:
 				edited = false
 			}
 		}

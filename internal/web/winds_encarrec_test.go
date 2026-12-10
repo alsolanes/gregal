@@ -427,6 +427,10 @@ func TestEncarrecUncheckedEdits(t *testing.T) {
 	code := encTC("1", "write", `{"path":"src/app.go","content":"x"}`)
 	notes := encTC("2", "write", `{"path":"NOTES.md","content":"x"}`)
 	build := encTC("3", "bash", `{"command":"go build ./..."}`)
+	web := encTC("4", "write", `{"path":"todo/styles.css","content":"x"}`)
+	obre := encTC("5", "browser", `{"action":"open","url":"http://127.0.0.1:8197/share/x/"}`)
+	captura := encTC("6", "screenshot", `{"target":"page","path":"todo/index.html"}`)
+	publica := encTC("7", "publish", `{"dir":"todo"}`)
 	cases := []struct {
 		name string
 		h    []llm.Message
@@ -436,6 +440,9 @@ func TestEncarrecUncheckedEdits(t *testing.T) {
 		{"codi sense provar", []llm.Message{msg(build), msg(code)}, true},
 		{"codi i després build", []llm.Message{msg(code), msg(build)}, false},
 		{"només notes", []llm.Message{msg(build), msg(notes)}, false},
+		{"web provada al navegador", []llm.Message{msg(web), msg(publica), msg(obre)}, false},
+		{"web mirada amb una captura", []llm.Message{msg(web), msg(captura)}, false},
+		{"publicar no és provar", []llm.Message{msg(build), msg(web), msg(publica)}, true},
 	}
 	for _, c := range cases {
 		if got := encarrecUnchecked(c.h); got != c.want {

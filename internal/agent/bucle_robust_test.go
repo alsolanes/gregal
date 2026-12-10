@@ -454,3 +454,41 @@ func TestLoopLotRepetit(t *testing.T) {
 		t.Fatalf("el mateix lot repetit ha de tancar aviat: parcial=%v out=%q passos=%d err=%v", l2.Parcial, out, n, err)
 	}
 }
+
+// Les ordres de test amb opcions de l'intèrpret o un embolcall compten com a
+// comprovació: abans un pytest verd amb «py -3 -m» no treia la porta de
+// «has canviat fitxers després d'un vermell» (t1 dels evals, 13 passos).
+func TestEsComprovacioAmbOpcionsIEmbolcalls(t *testing.T) {
+	si := []string{
+		"py -3 -m pytest -q 2>&1 | tail -5", "py -3 -B -m pytest -q -p no:cacheprovider",
+		"python -u -m unittest", "uv run pytest -q", "poetry run pytest", "npx jest", "npx vitest run",
+		"bun test", "deno test", "python -m pytest", "go test ./...", "timeout 60 npm test",
+	}
+	no := []string{"py -3 script.py", "python -c 'import pytest'", "uv run python app.py", "npx serve .", "ls -la", "py -3 --version"}
+	for _, c := range si {
+		if !EsComprovacio(c) {
+			t.Errorf("%q hauria de ser una comprovació", c)
+		}
+	}
+	for _, c := range no {
+		if EsComprovacio(c) {
+			t.Errorf("%q no és una comprovació", c)
+		}
+	}
+}
+
+// La seqüència de la t1: un vermell amb python -m, l'edició i un verd amb
+// py -3 -m. Acabar no ha de demanar tornar a comprovar.
+func TestVerdAmbPy3TreuLaPortaDeCanviSenseComprovar(t *testing.T) {
+	tn := tornRobust(t, "Corregeix mean() a calc.py i verifica amb pytest.")
+	lot(t, tn, []llm.ToolCall{mkCall("a", "bash", `{"command":"python -m pytest -q"}`)}, "ERROR: exit status 1\nFAILED test_calc.py::test_mean - assert 1.5 == 2\n2 failed, 1 passed")
+	lot(t, tn, []llm.ToolCall{mkCall("b", "edit", `{"path":"calc.py","old_string":"x","new_string":"y"}`)}, "edit aplicat a calc.py")
+	lot(t, tn, []llm.ToolCall{mkCall("c", "bash", `{"command":"py -3 -m pytest -q 2>&1 | tail -5"}`)}, "...  [100%]\n3 passed in 0.01s")
+	if p := tn.Seguent(); p.Ordre != OrdrePasModel {
+		t.Fatalf("%v", p.Ordre)
+	}
+	tn.RepPas("Fet: 3 passed.", nil, nil)
+	if teGuia(tn.Hist, GuiaCanviSenseComprovar) {
+		t.Fatal("amb el verd de py -3 -m pytest no s'ha de demanar tornar a comprovar")
+	}
+}

@@ -183,6 +183,10 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 	b.WriteString("You track what " + w.Name + " knows ABOUT THE USER (tastes, preferences, durable personal facts — never topic facts, never chit-chat).\n")
 	b.WriteString("From the exchange below, extract DURABLE facts about the user. Reply ONLY with bullet lines starting with '- ', one fact per line, max 3 lines, in the user's language.\n")
 	b.WriteString("If nothing is durable about the user, reply with nothing.\n")
+	// Amb DeepSeek, un informe sobre «un pis a Barcelona» que suposava 85 m²
+	// i gas va acabar desat com a «Té un pis de 85 m² amb calefacció de gas».
+	b.WriteString("Only what the USER said or confirmed in their own words counts. " + w.Name + "'s answer may contain examples, assumptions and estimates: never turn those into facts about the user. " +
+		"A single task they asked for (a script, a report, a fix) is not a durable fact about them.\n")
 	if known := companion.WindMemoryNotes(s.windStateDir(), w.ID); len(known) > 0 {
 		b.WriteString("\nAlready known (do NOT repeat these):\n")
 		for i, k := range known {
