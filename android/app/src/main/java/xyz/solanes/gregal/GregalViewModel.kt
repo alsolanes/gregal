@@ -5414,6 +5414,23 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Darrera carpeta demanada: el botó de reintentar-la torna a obrir. */
     private var ultimaCarpeta: String? = null
 
+    /** Treu una feina acabada, fallada o interrompuda del tauler i el torna a llegir. */
+    fun removeWindTask(t: WindTask) {
+        if (t.running) return
+        val source = _conn.value; val epoch = companionEpoch
+        _windTasks.value = _windTasks.value?.filterNot { it.id == t.id }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { source.api().deleteWindTask(t.id) }
+                if (isCompanionOrigin(source, epoch)) notify(appText("app.feines.removed"))
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (isCompanionOrigin(source, epoch)) notify(appText("app.feines.removeFailed", e.message.orEmpty().take(120)))
+            }
+            loadWindTasks()
+        }
+    }
+
     /**
      * Llegeix les feines. Si una que anava en marxa acaba, ho diu: el mateix
      * avís que el vigilant dona amb l'app tancada.

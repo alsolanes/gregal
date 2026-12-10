@@ -74,7 +74,12 @@ test('la franja surt abans del fil amb Atura per al que treballa i Reprèn per a
   assert.equal(rows.length, 3);
   assert.match(rows[0].text(), /Fes-me un joc.*Treballant en segon pla.*10 min.*12 passos.*Atura/s);
   assert.match(rows[1].text(), /Et necessita · ha arribat al límit.*Reprèn/s);
-  assert.equal(rows[2].all(n => n.tagName === 'button').length, 0, 'un de fet no té botons');
+  // Un de fet només té ×, per treure'l; el que treballa no en té.
+  const doneButtons = rows[2].all(n => n.tagName === 'button');
+  assert.equal(doneButtons.length, 1, 'un de fet només es pot treure');
+  assert.equal(doneButtons[0].className, 'vw-encarrec-x');
+  assert.equal(rows[0].all(n => n.className === 'vw-encarrec-x').length, 0, 'el que treballa no es pot treure');
+  assert.equal(rows[1].all(n => n.className === 'vw-encarrec-x').length, 1, 'un d’encallat sí');
 
   rows[1].all(n => n.tagName === 'button')[0].onclick();
   await tick();
@@ -82,6 +87,9 @@ test('la franja surt abans del fil amb Atura per al que treballa i Reprèn per a
   rows[0].all(n => n.tagName === 'button')[0].onclick();
   await tick();
   assert.deepEqual(calls.filter(c => c[1] === 'POST')[1][2], { id: 'enc-1', action: 'stop' });
+  doneButtons[0].onclick();
+  await tick();
+  assert.deepEqual(calls.find(c => c[1] === 'DELETE')?.slice(0, 2), ['/api/winds/tasks?id=enc-3', 'DELETE']);
 });
 
 test('sense encàrrecs la franja queda amagada', async () => {
