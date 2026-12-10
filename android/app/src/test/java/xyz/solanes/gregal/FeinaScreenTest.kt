@@ -101,4 +101,38 @@ class FeinaScreenTest {
         assertEquals(0, feinaBadge(0, null))
         assertEquals(3, feinaBadge(2, listOf(running, running.copy(id = "b", status = "done"))))
     }
+
+    // Una feina que ha fallat (o que es va quedar a mitges) es pot treure del tauler; la que corre, no.
+    @Test fun aFailedTaskCanBeRemovedFromTheBoard() {
+        // The screen polls the board: the server keeps the failed task until it gets the DELETE.
+        var removed = false
+        val failed = """{"id":"enc-enc-1","task":"Arregla la web","workspace":"/w","thread":"wind:xaloc","created":"2026-12-10T08:00:00Z","updated":"2026-12-10T08:00:00Z","status":"failed","agents":{"xaloc":"Xaloc"},"files":[],"error":"errors anteriors"}"""
+        FakeGregal { path ->
+            when {
+                path.startsWith("/api/winds/tasks?summary=1") -> if (removed) """{"tasks":[]}""" else """{"tasks":[$failed]}"""
+                path.startsWith("/api/winds/tasks?id=") -> { removed = true; """{"ok":true}""" }
+                else -> """{}"""
+            }
+        }.use { server ->
+            val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply {
+                setConn(Conn("127.0.0.1", server.port, "t")); attachPrefs(Prefs(ApplicationProvider.getApplicationContext())); setIdioma("ca")
+            }
+            fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<T>
+            flow<List<WindTask>?>("_windTasks").value = listOf(
+                WindTask("enc-enc-1", "Arregla la web", "/w", "wind:xaloc", 0, 0, "failed", listOf("Xaloc"), emptyList(), "", "errors anteriors"),
+                WindTask("t2", "Un joc", "/w", "r2", 0, 0, "running", emptyList(), emptyList(), "", ""))
+            ui.setContent {
+                CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
+                    MaterialTheme(colorScheme = LightPal.scheme()) { FeinaScreen(vm) {} }
+                }
+            }
+            ui.onNodeWithTag("feines-list").performScrollToNode(hasText("Arregla la web"))
+            ui.onAllNodesWithTag("feina-remove").assertCountEquals(1)
+            ui.onNodeWithTag("feina-remove").performClick()
+            ui.onNodeWithText("Treure aquesta feina?").assertExists()
+            ui.onNodeWithTag("feina-remove-confirm").performClick()
+            ui.waitUntil(5_000) { server.requests.any { it.startsWith("DELETE /api/winds/tasks?id=enc-enc-1") } }
+            ui.waitUntil(5_000) { ui.onAllNodesWithText("Arregla la web").fetchSemanticsNodes().isEmpty() }
+        }
+    }
 }

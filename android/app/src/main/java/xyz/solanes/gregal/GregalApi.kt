@@ -997,6 +997,9 @@ class GregalApi(val base: String, val token: String) {
         }
     }
 
+    /** Treu una feina que ja no treballa del tauler (DELETE /api/winds/tasks?id=). */
+    fun deleteWindTask(id: String) { read("/api/winds/tasks?id=" + URLEncoder.encode(id, "UTF-8"), "DELETE") }
+
     /** Text d'un fitxer (GET /api/file). null + motiu si és binari o massa gran. */
     fun readTextFile(path: String): Pair<String?, String?> {
         val o = getAs<FileDto>("/api/file?path=" + URLEncoder.encode(path, "UTF-8"))

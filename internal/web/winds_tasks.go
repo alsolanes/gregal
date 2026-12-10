@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -130,7 +131,9 @@ func (s *Server) encarrecSummaries() []windTaskSummary {
 		}
 		var status string
 		switch rec.State {
-		case encLive, encRunning, encWaiting, encBlocked:
+		// Encallat (encBlocked) ja no treballa: abans sortia «En marxa» per
+		// sempre, comptava al distintiu i no es podia treure del tauler.
+		case encLive, encRunning, encWaiting:
 			status = "running"
 		case encDone:
 			status = "done"
@@ -167,7 +170,17 @@ func (s *Server) encarrecSummaries() []windTaskSummary {
 }
 
 func (s *Server) handleWindTasks(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodDelete {
+		code, msg := s.deleteWindTask(strings.TrimSpace(r.URL.Query().Get("id")))
+		if code != http.StatusOK {
+			http.Error(w, msg, code)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+		return
+	}
 	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET, DELETE")
 		http.Error(w, "GET required", 405)
 		return
 	}
@@ -175,6 +188,15 @@ func (s *Server) handleWindTasks(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "could not read work history", 500)
 		return
+	}
+	// Una feina que el servidor va deixar a mitges (reinici, error) es queda
+	// «started» al disc: el client la pintava «En marxa» per sempre.
+	for i := range records {
+		if records[i].Status == "started" {
+			if _, live := liveWindTasks.Load(records[i].ID); !live {
+				records[i].Status = "interrupted"
+			}
+		}
 	}
 	if r.URL.Query().Get("summary") == "1" {
 		out := s.windTaskSummaries(records)
@@ -186,6 +208,56 @@ func (s *Server) handleWindTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"tasks": records})
+}
+
+var windTaskIDRe = regexp.MustCompile(`^[0-9a-f]{24}$`)
+
+// deleteWindTask treu una feina del tauler: un encàrrec («enc-…») o una feina
+// d'un vent o d'un equip (l'id del registre). Només si ja no treballa: el que
+// corre s'atura primer. Torna el codi HTTP i, si no és 200, el motiu.
+func (s *Server) deleteWindTask(id string) (int, string) {
+	switch {
+	case strings.HasPrefix(id, "crew-"):
+		return http.StatusConflict, "the crew is still discussing this task"
+	case strings.HasPrefix(id, "enc-"):
+		encID := strings.TrimPrefix(id, "enc-")
+		rec := s.loadEncarrec(encID)
+		if rec == nil {
+			// Els clients antics poden enviar l'id de l'encàrrec tal qual.
+			encID, rec = id, s.loadEncarrec(id)
+		}
+		if rec == nil || rec.Owner != s.remindOwner() {
+			return http.StatusNotFound, "unknown task"
+		}
+		if !encarrecTerminal(rec.State) {
+			return http.StatusConflict, "the task is still running: stop it first"
+		}
+		if e := s.runningEncarrecFor(rec.Wind); e != nil && e.id() == encID {
+			return http.StatusConflict, "the task is still running: stop it first"
+		}
+		encarrecFileMu.Lock()
+		err := os.Remove(s.encarrecPath(encID))
+		encarrecFileMu.Unlock()
+		if err != nil && !os.IsNotExist(err) {
+			return http.StatusInternalServerError, "could not delete the task"
+		}
+		encarrecLives.Delete(encID)
+		return http.StatusOK, ""
+	}
+	if !windTaskIDRe.MatchString(id) {
+		return http.StatusNotFound, "unknown task"
+	}
+	if _, live := liveWindTasks.Load(id); live {
+		return http.StatusConflict, "the task is still running: stop it first"
+	}
+	path := filepath.Join(s.windStateDir(), "wind-tasks", id+".json")
+	if err := os.Remove(path); err != nil {
+		if os.IsNotExist(err) {
+			return http.StatusNotFound, "unknown task"
+		}
+		return http.StatusInternalServerError, "could not delete the task"
+	}
+	return http.StatusOK, ""
 }
 
 // windTaskRecords són les feines d'aquest usuari, de la més nova a la més

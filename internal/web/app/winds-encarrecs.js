@@ -75,14 +75,25 @@
     paintNow(r);
     if (box && box.parentNode !== r._copy) r._copy.append(box);
     const action = active(item.state) ? 'stop' : item.resumable ? 'resume' : '';
-    if (r._action === action) return;
-    r._action = action;
+    // Un encàrrec que ja no treballa (acabat, encallat, fallat, aturat) es pot treure.
+    const removable = !active(item.state);
+    const key = action + (removable ? '+remove' : '');
+    if (r._action === key) return;
+    r._action = key;
     const kids = [r._dot, r._copy];
     if (action) {
       const b = el('button', 'vw-encarrec-act', action === 'stop' ? t('Atura', 'Stop') : t('Reprèn', 'Resume'));
       b.type = 'button';
       b.onclick = () => { b.disabled = true; r._act(item.id, action); };
       kids.push(b);
+    }
+    if (removable) {
+      const x = el('button', 'vw-encarrec-x', '×');
+      x.type = 'button';
+      x.title = t('Treu aquest encàrrec', 'Remove this task');
+      x.setAttribute('aria-label', x.title + ': ' + (item.goal || ''));
+      x.onclick = () => { x.disabled = true; r._act(item.id, 'remove'); };
+      kids.push(x);
     }
     r.replaceChildren(...kids);
   }
@@ -122,7 +133,9 @@
     const rows = new Map(), follow = new Map();
     const act = async (id, action) => {
       try {
-        const r = await root.api('/api/winds/encarrecs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action }) });
+        const r = action === 'remove'
+          ? await root.api('/api/winds/tasks?id=' + encodeURIComponent(id), { method: 'DELETE' })
+          : await root.api('/api/winds/encarrecs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action }) });
         if (!r.ok) throw new Error(await r.text());
         if (action === 'resume') hooks.onResume?.();
       } catch (e) { hooks.onError?.(e); }

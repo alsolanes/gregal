@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -113,6 +114,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val autos by vm.automations.collectAsState()
     val winds by vm.winds.collectAsState()
     var file by remember { mutableStateOf<Pair<WindTask, String>?>(null) }
+    var removing by remember { mutableStateOf<WindTask?>(null) }
     LaunchedEffect(Unit) { vm.loadAutomations("") }
     // En directe mentre la mires: amb feina en marxa cada 4 s, si no cada 20 s.
     LifecyclePoll(vm.conn.collectAsState().value) {
@@ -186,7 +188,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                         }
                         items(done, key = { "d-" + it.id }) { t ->
-                            FeinaRow(lang, t, onFile = { f -> file = t to f }, onThread = { onOpenThread(t.thread) })
+                            FeinaRow(lang, t, onFile = { f -> file = t to f }, onThread = { onOpenThread(t.thread) }, onRemove = { removing = t })
                         }
                     }
                 }
@@ -194,6 +196,19 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         }
     }
     file?.let { (t, f) -> FeinaFileDialog(vm, lang, t, f) { file = null } }
+    removing?.let { t ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(tr(lang, "app.feines.removeTitle")) },
+            text = { Text(tr(lang, "app.feines.removeAsk", oneLine(t.task, 80)), color = Muted) },
+            confirmButton = {
+                TextButton(onClick = { vm.removeWindTask(t); removing = null }, modifier = Modifier.testTag("feina-remove-confirm")) {
+                    Text(tr(lang, "app.feines.remove"), color = Red)
+                }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(tr(lang, "act.cancel"), color = Muted) } },
+        )
+    }
 }
 
 @Composable
@@ -239,7 +254,7 @@ private fun FeinaCard(lang: String, t: WindTask, owner: Wind?, onFile: (String) 
 }
 
 @Composable
-private fun FeinaRow(lang: String, t: WindTask, onFile: (String) -> Unit, onThread: () -> Unit) {
+private fun FeinaRow(lang: String, t: WindTask, onFile: (String) -> Unit, onThread: () -> Unit, onRemove: () -> Unit = {}) {
     val (label, color) = when (t.status) {
         "running" -> tr(lang, "app.feines.st.running") to Sea
         // Verd i vermell de la paleta: els fixos d'abans no es llegien sobre el tema clar.
@@ -257,7 +272,11 @@ private fun FeinaRow(lang: String, t: WindTask, onFile: (String) -> Unit, onThre
             Text(label, color = color, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(8.dp))
             Text(programatHora(java.time.Instant.ofEpochMilli(t.updated).toString(), lang = lang),
-                color = Muted, fontSize = GregalSize.caption, maxLines = 1)
+                color = Muted, fontSize = GregalSize.caption, maxLines = 1, modifier = Modifier.weight(1f))
+            // Una feina que ja no treballa es pot treure del tauler (sobretot les fallades).
+            if (!t.running) IconButton(onClick = onRemove, modifier = Modifier.size(32.dp).testTag("feina-remove")) {
+                Icon(Icons.Rounded.Close, tr(lang, "app.feines.remove") + ": " + t.task, tint = Muted, modifier = Modifier.size(18.dp))
+            }
         }
         Spacer(Modifier.height(3.dp))
         Text(t.task, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
