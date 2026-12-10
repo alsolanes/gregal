@@ -17,7 +17,7 @@ func TestPageTargetNomesLocal(t *testing.T) {
 			atura()
 		}
 	}
-	for _, u := range []string{"https://example.com/", "http://192.168.1.10/", "file:///etc/passwd", "localhost:3000"} {
+	for _, u := range []string{"https://example.com/", "http://10.0.0.5/", "file:///etc/passwd", "localhost:3000"} {
 		if _, _, err := pageTarget(ScreenshotArgs{URL: u}); err == nil {
 			t.Errorf("%s s'hauria de refusar", u)
 		}

@@ -6584,6 +6584,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         // Mentre la sessió es crea, el fil no es llegeix del servidor: encara
         // seria el de la sessió vella i el missatge podria acabar-hi.
         windNewPending += windId
+        // El missatge s'ha enviat des de la portada, no des d'aquest xat: sense
+        // això el xat no seguia el final i la resposta creixia per sota de la
+        // pantalla amb «Latest» (provat amb un model real).
+        if (pending.isNotEmpty()) _jumpSent.value = "wind:$windId"
         openVentsChat("wind:$windId")
         viewModelScope.launch {
             try {

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v2.0.1 - 2026-12-10 - Afinat amb un model de debò
+
+La 2.0 es va provar amb un model simulat. Aquesta s'ha afinat amb DeepSeek V4.1 Flash: les dues suites d'avaluació del repositori (18 tasques de Python, Go, web i documents d'oficina) i cinc encàrrecs fets als vents pel mateix camí que el mòbil (arreglar un error, un script de dades, un informe, una app web i un joc). Resultat: 17 de 18 a les suites (la que falla és un criteri del model, no del bucle) i les cinc feines dels vents fetes. El que es perdia o es contradeia:
+
+- **Mirar una web ja no costa 25 passos.** Quan l'agent toca fitxers que es veuen, abans d'acabar ha de mirar-ne el resultat. Sense navegador interactiu (encàrrecs, `gregal -p`, avaluacions) se'l feia a mà: Chrome sense finestra, scripts de depuració, servidors... Ara `screenshot` amb `target: page` fotografia un `.html` del projecte o un `localhost` d'una sola crida, a mida de mòbil i d'escriptori, i diu què desborda, quins errors hi ha a la consola i si falta el `viewport` per al mòbil. La tasca web de prova ha passat de 33 passos i 169 s a 6-9 passos i 23-40 s.
+- **Un test verd és un test verd encara que s'escrigui diferent.** `py -3 -m pytest`, `python -B -m unittest`, `uv run pytest`, `npx jest`, `bun test`... no comptaven com a comprovació. Amb la suite ja verda, l'agent rebia dues vegades «has canviat fitxers després d'un vermell» i repetia els tests (13 passos per canviar una línia).
+- **Un vent ja no diu «Fet» i «Encara no està» alhora.** Si havia provat la web al navegador després de l'últim retoc, no comptava com a provada: el torn acabat passava a segon pla, al fil quedaven els dos missatges seguits i el següent que li deies s'enganxava a aquella feina en lloc de fer-se. Ara obrir-la al navegador, mirar-ne una captura o arrencar-la compta com a prova, i quan sí que cal continuar no queda el «Fet» prematur.
+- **Les webs publicades i `localStorage`.** A l'enllaç publicat les pàgines van aïllades (perquè no puguin llegir les teves credencials) i el que desen es perd en recarregar. Ara l'eina ho diu en publicar i el vent no s'hi passa una dotzena de passos buscant l'error.
+- **El que recorda un vent és el que has dit tu.** Després d'un informe sobre «un pis a Barcelona», es va desar «Té un pis de 85 m² amb calefacció de gas»: eren suposicions de l'informe. Ara només es desa el que has dit o confirmat.
+- **Mòbil: la resposta a una pregunta feta des de la portada es segueix fins al final.** Amb l'enviament instantani de la 2.0, el xat s'obria amb la teva bombolla però no seguia la resposta: en passar de la pantalla quedava quieta amb «Latest». I mentre s'escriu una negreta ja no es veuen els `**` en cru.
+
 ## v2.0.0 - 2026-12-10 - Un agent que acaba les feines, i un xat que se sent com un xat
 
 Revisió sencera del bucle de l'agent (el que comparteixen Codi, els vents, el terminal i Telegram) amb proves que reprodueixen cada cas. Cada punt era un torn que acabava malament sense dir-ho.

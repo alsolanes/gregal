@@ -57,4 +57,13 @@ class LiveTextTest {
         assertSame(a[1], b[1])
         assertNotSame(a[2], b[2])
     }
+
+    @Test fun `una negreta a mig escriure no ensenya els asteriscs`() {
+        assertEquals("Hola Ass", liveHideOpenBold("Hola **Ass"))
+        assertEquals("Hola **Assolible** i ", liveHideOpenBold("Hola **Assolible** i "))
+        assertEquals("**a** i b", liveHideOpenBold("**a** i **b"))
+        // Dins d'un bloc de codi, «**» és codi.
+        assertEquals("```\nx ** y", liveHideOpenBold("```\nx ** y"))
+        assertEquals("```\nx ** y\n```\nz", liveHideOpenBold("```\nx ** y\n```\n**z"))
+    }
 }
