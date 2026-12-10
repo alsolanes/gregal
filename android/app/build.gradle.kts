@@ -73,9 +73,9 @@ android {
         manifestPlaceholders["gregalIcon"] = if (preview) "@mipmap/ic_gregal_vents" else "@mipmap/ic_gregal"
         minSdk = 26
         targetSdk = 34
-        versionCode = if (project.hasProperty("gregal.plotsPreview")) 283 else 76
+        versionCode = if (project.hasProperty("gregal.plotsPreview")) 284 else 76
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = if (project.hasProperty("gregal.plotsPreview")) "1.139.0-vents" else "1.85.0"
+        versionName = if (project.hasProperty("gregal.plotsPreview")) "1.140.0-vents" else "1.85.0"
         manifestPlaceholders["gregalFcm"] = fcmOn.toString()
         if (fcmOn) fcmConfig.forEach { (k, v) -> buildConfigField("String", "FCM_" + k.uppercase(), "\"" + v.replace("\"", "") + "\"") }
     }
