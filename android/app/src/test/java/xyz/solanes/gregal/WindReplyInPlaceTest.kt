@@ -38,7 +38,7 @@ import org.robolectric.annotation.LooperMode
 @LooperMode(LooperMode.Mode.PAUSED)
 class WindReplyInPlaceTest {
     @get:Rule val ui = createComposeRule()
-    private val wind = Wind("mestral", "Mestral", "#A8CDE2", "recerca")
+    private val wind = Vent("mestral", "Mestral", "#A8CDE2", "recerca")
     private lateinit var chats: MutableStateFlow<Map<String, List<GregalViewModel.PetMsg>>>
     private lateinit var busy: MutableStateFlow<Set<String>>
     private lateinit var history: List<GregalViewModel.PetMsg>

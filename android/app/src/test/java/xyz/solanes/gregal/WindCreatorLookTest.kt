@@ -33,7 +33,7 @@ import java.io.File
 class WindCreatorLookTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private fun show(pal: GregalPalette, edit: Wind? = null) {
+    private fun show(pal: GregalPalette, edit: Vent? = null) {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
@@ -64,7 +64,7 @@ class WindCreatorLookTest {
     }
 
     @Test fun editarUnVentEnConservaLaForma() {
-        show(AtmosferaFosc, Wind("brisa", "Brisa", "#8C6CE8", "Lectura", "pso"))
+        show(AtmosferaFosc, Vent("brisa", "Brisa", "#8C6CE8", "Lectura", "pso"))
         save("editar-fosc")
         ui.onNodeWithText(tr("ca", "app.company.windShape_o")).assertIsSelected()
     }

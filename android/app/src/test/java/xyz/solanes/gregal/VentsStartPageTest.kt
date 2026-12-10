@@ -30,15 +30,15 @@ import java.io.File
 class VentsStartPageTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private val gregal = Wind("gregal", "Gregal", "#8193FF", "Assistent")
-    private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
+    private val gregal = Vent("gregal", "Gregal", "#8193FF", "Assistent")
+    private val xaloc = Vent("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
     private val now = java.time.OffsetDateTime.now()
     private val threads = listOf(
         WindThread("xaloc", "company-xaloc-s2", "Concerts de dissabte a Girona", now.truncatedTo(java.time.temporal.ChronoUnit.DAYS).toString(), 6),
         WindThread("gregal", "company-gregal", "Prepara'm el viatge de divendres", now.minusDays(1).toString(), 40),
     )
 
-    private fun show(pal: GregalPalette, onWind: (Wind) -> Unit = {}, onThread: (WindThread) -> Unit = {},
+    private fun show(pal: GregalPalette, onWind: (Vent) -> Unit = {}, onThread: (WindThread) -> Unit = {},
         team: List<VentsInboxRow> = emptyList(), onTeamRow: (VentsInboxRow) -> Unit = {}, news: Map<String, Int> = emptyMap()) {
         ui.mainClock.autoAdvance = false
         ui.setContent {
@@ -75,7 +75,7 @@ class VentsStartPageTest {
     }
 
     @Test fun `tocar una cara obre aquell vent i tocar una conversa la repren`() {
-        var wind: Wind? = null
+        var wind: Vent? = null
         var thread: WindThread? = null
         show(LightPal, onWind = { wind = it }, onThread = { thread = it })
         save("light")

@@ -84,7 +84,7 @@ internal fun respCopy(lang: String, key: String): String {
         "pending" -> if (en) "changes waiting" else "canvis pendents"
         "checked" -> if (en) "checked" else "comprovat"
         "new" -> if (en) "New responsibility" else "Nova responsabilitat"
-        "wind" -> if (en) "Wind" else "Vent"
+        "wind" -> if (en) "Vent" else "Vent"
         "url" -> if (en) "Public page to watch (https://…)" else "Pàgina pública a vigilar (https://…)"
         "agenda" -> if (en) "My reminders and calendar" else "Els meus recordatoris i calendari"
         "every" -> if (en) "Check every (minutes)" else "Comprova cada (minuts)"
@@ -217,7 +217,7 @@ internal fun GregalApi.respWhy(messageId: String): RespWhy? =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ResponsabilitatsSheet(conn: Conn, lang: String, winds: List<Wind>, accent: Color = Color.Unspecified, onClose: () -> Unit) {
+internal fun ResponsabilitatsSheet(conn: Conn, lang: String, winds: List<Vent>, accent: Color = Color.Unspecified, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<RespItem>?>(null) }
     var error by remember { mutableStateOf("") }
@@ -326,7 +326,7 @@ private fun RespButton(label: String, primary: Boolean, accent: Color, modifier:
 }
 
 @Composable
-private fun RespCreateForm(lang: String, winds: List<Wind>, accent: Color, onCancel: () -> Unit,
+private fun RespCreateForm(lang: String, winds: List<Vent>, accent: Color, onCancel: () -> Unit,
                            onCreate: (wind: String, objective: String, url: String, agenda: Boolean, every: Int) -> Unit) {
     var wind by remember { mutableStateOf(winds.firstOrNull()?.id.orEmpty()) }
     var objective by remember { mutableStateOf("") }

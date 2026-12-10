@@ -37,7 +37,7 @@ import java.util.UUID
     internal fun GregalViewModel.reloadOutbox(source: Conn = _conn.value) { _outbox.value = offlineStore(source)?.outbox().orEmpty() }
 
     internal fun GregalViewModel.showCachedWinds(raw: String) {
-        val list = try { Wind.parse(raw) } catch (_: Exception) { return }
+        val list = try { Vent.parse(raw) } catch (_: Exception) { return }
         _winds.value = list
         _avatarTheme.value = avatarThemeOf(raw)
         _activeWind.value = list.firstOrNull { it.id == _activeWind.value?.id } ?: list.firstOrNull()
@@ -200,7 +200,7 @@ import java.util.UUID
         viewModelScope.launch {
             try {
                 val raw = withContext(Dispatchers.IO) { source.api().getWindsRaw() }
-                val list = Wind.parse(raw)
+                val list = Vent.parse(raw)
                 if (!isCompanionOrigin(source, epoch) || request != windsRequest) return@launch
                 _winds.value = list
                 _avatarTheme.value = avatarThemeOf(raw)
@@ -239,11 +239,11 @@ import java.util.UUID
     internal fun GregalViewModel.restoreWindLibrary(item: GregalApi.WindLibraryItem, onDone: (Boolean) -> Unit = {}) =
         mutateWindLibrary(item, null, true, true, onDone)
 
-    internal fun GregalViewModel.assignWindLibrary(item: GregalApi.WindLibraryItem, target: Wind, memory: Boolean,
+    internal fun GregalViewModel.assignWindLibrary(item: GregalApi.WindLibraryItem, target: Vent, memory: Boolean,
                           knowledge: Boolean, onDone: (Boolean) -> Unit = {}) =
         mutateWindLibrary(item, target, memory, knowledge, onDone)
 
-    internal fun GregalViewModel.mutateWindLibrary(item: GregalApi.WindLibraryItem, target: Wind?, memory: Boolean,
+    internal fun GregalViewModel.mutateWindLibrary(item: GregalApi.WindLibraryItem, target: Vent?, memory: Boolean,
                                   knowledge: Boolean, onDone: (Boolean) -> Unit) {
         if (_windLibrary.value.pending != null) { onDone(false); return }
         val source = _conn.value; val epoch = companionEpoch; val request = ++libraryRequest

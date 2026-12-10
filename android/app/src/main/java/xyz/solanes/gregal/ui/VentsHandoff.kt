@@ -27,8 +27,8 @@ internal fun handoffBody(text: String, name: String): String {
 
 /** Un encàrrec d'un altre vent: la seva cara i «Encàrrec de A», no una bombolla teva (handoffRow a la web). */
 @Composable
-internal fun HandoffRow(m: GregalViewModel.PetMsg, by: MsgBy, asker: Wind?, lang: String, onCopy: (() -> Unit)? = null) {
-    val w = asker ?: Wind(by.id, by.name, "", "")
+internal fun HandoffRow(m: GregalViewModel.PetMsg, by: MsgBy, asker: Vent?, lang: String, onCopy: (() -> Unit)? = null) {
+    val w = asker ?: Vent(by.id, by.name, "", "")
     val accent = Color(w.argb)
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),

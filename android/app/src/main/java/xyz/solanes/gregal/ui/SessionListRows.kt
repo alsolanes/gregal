@@ -132,7 +132,7 @@ internal fun sessionMeta(s: SessionInfo, kind: ConvKind, isSub: Boolean, lang: S
 
 @Composable
 internal fun SessionConvRow(
-    row: SessionRow.Conv, lang: String, wind: Wind?,
+    row: SessionRow.Conv, lang: String, wind: Vent?,
     onOpen: () -> Unit, onToggle: () -> Unit, onDelete: () -> Unit,
 ) {
     val s = row.s

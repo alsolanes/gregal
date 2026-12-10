@@ -33,7 +33,7 @@ internal class CompanyStateHolder {
     val crewProgress = MutableStateFlow<Map<String, CrewProgress>>(emptyMap())
     val calaix = MutableStateFlow<Map<String, List<CalaixShelf>>>(emptyMap())
     val weather = MutableStateFlow<Map<String, WeatherForecast>>(emptyMap())
-    val windCreator = MutableStateFlow<Pair<Boolean, Wind?>>(false to null)
+    val windCreator = MutableStateFlow<Pair<Boolean, Vent?>>(false to null)
     val tempesta = MutableStateFlow<Boolean>(false)
     val transferBusy = MutableStateFlow<Boolean>(false)
     val pets = MutableStateFlow<List<Pet>>(emptyList())
@@ -79,7 +79,7 @@ val GregalViewModel.calaix: StateFlow<Map<String, List<CalaixShelf>>> get() = co
 internal val GregalViewModel._weather get() = companyState.weather
 val GregalViewModel.weather: StateFlow<Map<String, WeatherForecast>> get() = companyState.weather
 internal val GregalViewModel._windCreator get() = companyState.windCreator
-val GregalViewModel.windCreator: StateFlow<Pair<Boolean, Wind?>> get() = companyState.windCreator
+val GregalViewModel.windCreator: StateFlow<Pair<Boolean, Vent?>> get() = companyState.windCreator
 internal val GregalViewModel._tempesta get() = companyState.tempesta
 val GregalViewModel.tempesta: StateFlow<Boolean> get() = companyState.tempesta
 internal val GregalViewModel._transferBusy get() = companyState.transferBusy

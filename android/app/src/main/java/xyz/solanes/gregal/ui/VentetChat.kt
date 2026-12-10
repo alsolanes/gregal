@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
  * són al seu perfil (tocant la capçalera).
  */
 @Composable
-internal fun VentetConversation(vm: GregalViewModel, lang: String, winds: List<Wind>, onBack: () -> Unit) {
+internal fun VentetConversation(vm: GregalViewModel, lang: String, winds: List<Vent>, onBack: () -> Unit) {
     val ui by vm.cap.collectAsState()
     val st = ui.state
     val accent = Color(st.argb)
@@ -146,7 +146,7 @@ private fun rememberUnreadIndex(thread: String, history: List<CapMsg>): Int? {
 internal fun VentetThread(
     vm: GregalViewModel,
     lang: String,
-    winds: List<Wind>,
+    winds: List<Vent>,
     listState: LazyListState,
     follow: ChatFollowState,
     accent: Color,
@@ -259,7 +259,7 @@ private fun CapLoadError(lang: String, onRetry: () -> Unit) {
 
 /** Una proposta ja resolta (o deixada): qui la feia, en petit. */
 @Composable
-private fun CapDecisionDone(lang: String, m: CapMsg, winds: List<Wind>) {
+private fun CapDecisionDone(lang: String, m: CapMsg, winds: List<Vent>) {
     val who = m.winds.mapNotNull { id -> winds.firstOrNull { it.id == id } }
     val names = who.map { it.name } + m.create.map { it.name }
     // Propostes antigues (abans es desava menys) o vents que ja no hi són: res a dir.
@@ -277,7 +277,7 @@ private fun CapDecisionDone(lang: String, m: CapMsg, winds: List<Wind>) {
 
 /** On ha anat a parar una delegació: un resultat del fil que obre aquella conversa. */
 @Composable
-private fun CapLinkCard(lang: String, m: CapMsg, accent: Color, winds: List<Wind>, rotllanes: List<Rotllana>, onOpen: () -> Unit) {
+private fun CapLinkCard(lang: String, m: CapMsg, accent: Color, winds: List<Vent>, rotllanes: List<Rotllana>, onOpen: () -> Unit) {
     val id = m.link.substringAfter(':')
     val wind = if (m.link.startsWith("wind:")) winds.firstOrNull { it.id == id } else null
     val rot = if (m.link.startsWith("rot:")) rotllanes.firstOrNull { it.id == id } else null

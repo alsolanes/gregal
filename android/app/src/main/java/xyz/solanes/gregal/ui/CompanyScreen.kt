@@ -212,7 +212,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var manage by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var profile by remember { mutableStateOf<Wind?>(null) }
+    var profile by remember { mutableStateOf<Vent?>(null) }
     var rowTarget by remember { mutableStateOf<RowTarget?>(null) }
     var sectionPicker by remember { mutableStateOf(false) }
     var sectionTargetKey by remember { mutableStateOf<String?>(null) }
@@ -713,8 +713,8 @@ internal fun windStateLabel(lang: String, mood: WindMood, busy: Boolean): String
 /** Una sola fila de mascotes: les converses sempre queden al primer viewport. */
 @Composable
 internal fun VentsCrew(
-    lang: String, winds: List<Wind>, busy: Set<String>,
-    live: Map<String, WindLive> = emptyMap(), news: Set<String> = emptySet(), onOpen: (Wind) -> Unit,
+    lang: String, winds: List<Vent>, busy: Set<String>,
+    live: Map<String, WindLive> = emptyMap(), news: Set<String> = emptySet(), onOpen: (Vent) -> Unit,
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth().testTag("vents-strip"),
@@ -996,7 +996,7 @@ private fun WindsModelDialog(vm: GregalViewModel, lang: String, onDismiss: () ->
 
 /** Quina fila de la llista s'està editant: DM amb un vent o rotllana. */
 private sealed interface RowTarget {
-    data class Dm(val wind: Wind) : RowTarget
+    data class Dm(val wind: Vent) : RowTarget
     data class Rot(val rot: Rotllana) : RowTarget
 }
 
@@ -1142,7 +1142,7 @@ internal fun ConversationRow(
     style: WindStyle,
     busy: Boolean = false,
     mood: WindMood? = null,
-    faces: List<Wind> = emptyList(),
+    faces: List<Vent> = emptyList(),
     timestamp: Long = 0L,
     favorite: Boolean = false,
     onFavorite: (() -> Unit)? = null,
@@ -1222,7 +1222,7 @@ internal fun ConversationRow(
 
 /** El xat d'un vent a pantalla completa: capçalera amb la cara, bombolles, input. */
 @Composable
-internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onBack: () -> Unit,
+internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onBack: () -> Unit,
     /** D'on surt la cara si s'ha obert tocant-la a la portada (FaceLanding). */
     landFrom: androidx.compose.ui.geometry.Rect? = null, onLanded: () -> Unit = {}, onWiki: () -> Unit = {}) {
     val chats by vm.windChat.collectAsState()
@@ -1633,7 +1633,7 @@ internal fun chatRowGap(idx: Int, firstOfRun: Boolean, dense: Boolean): Dp = whe
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Wind, onClose: () -> Unit) {
+internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Vent, onClose: () -> Unit) {
     val sessions by vm.windSessions.collectAsState()
     val loading by vm.windSessionsLoading.collectAsState()
     val list = sessions[wind.id].orEmpty()
@@ -1691,7 +1691,7 @@ internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Wind, on
 
 /** El xat d'una rotllana a pantalla completa. */
 @Composable
-internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotllana, winds: List<Wind>, onBack: () -> Unit, onWiki: () -> Unit = {}) {
+internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotllana, winds: List<Vent>, onBack: () -> Unit, onWiki: () -> Unit = {}) {
     val chats by vm.rotllanaChat.collectAsState()
     val loadingChat by vm.rotllanaChatLoading.collectAsState()
     val busy by vm.rotllanaBusy.collectAsState()
@@ -1705,7 +1705,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
     shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
     var showPerm by remember(rot.id) { mutableStateOf(false) }
-    var speakerProfile by remember(rot.id) { mutableStateOf<Wind?>(null) }
+    var speakerProfile by remember(rot.id) { mutableStateOf<Vent?>(null) }
     val st by vm.state.collectAsState()
     val pickDocs = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()
@@ -1908,7 +1908,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
 /** Desplegable de @mencions: cares candidates sobre el camp de text.
  *  Compartit pel xat directe i la rotllana. */
 @Composable
-private fun MentionSuggestions(lang: String, q: MentionQuery, accent: Color, onPick: (Wind) -> Unit) {
+private fun MentionSuggestions(lang: String, q: MentionQuery, accent: Color, onPick: (Vent) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -2139,7 +2139,7 @@ private fun BubbleIn(key: String, animate: Boolean = true, mine: Boolean = false
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String = "ca", speaker: Wind? = null,
+internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String = "ca", speaker: Vent? = null,
     speakerName: String = "", onSpeakerClick: (() -> Unit)? = null, indent: Dp = 0.dp,
     onCopy: (() -> Unit)? = null, onContinue: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null, onTransfer: (() -> Unit)? = null,
@@ -2419,7 +2419,7 @@ fun DrawerWindIcon(vm: GregalViewModel) {
  * en acceptar, s'obre la rotllana on en parlen i després el fan.
  */
 @Composable
-private fun CrewSheet(vm: GregalViewModel, lang: String, ui: GregalViewModel.CrewUi, winds: List<Wind>) {
+private fun CrewSheet(vm: GregalViewModel, lang: String, ui: GregalViewModel.CrewUi, winds: List<Vent>) {
     var task by remember(ui.task) { mutableStateOf(ui.task) }
     GregalDialog(onDismissRequest = { if (!ui.starting) vm.closeCrew() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = RoundedCornerShape(28.dp), color = Superficie, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -2443,7 +2443,7 @@ private fun CrewSheet(vm: GregalViewModel, lang: String, ui: GregalViewModel.Cre
                 } else {
                     if (p.plan.isNotBlank()) Text(p.plan, color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp)
                     p.reuse.forEach { r ->
-                        val w = winds.firstOrNull { it.id == r.id } ?: Wind(r.id, r.name, "#BFCCA8", r.role)
+                        val w = winds.firstOrNull { it.id == r.id } ?: Vent(r.id, r.name, "#BFCCA8", r.role)
                         CrewMemberRow(lang, w, r.why, isNew = false)
                     }
                     p.create.forEach { c -> CrewMemberRow(lang, c.wind, c.why, isNew = true) }
@@ -2461,7 +2461,7 @@ private fun CrewSheet(vm: GregalViewModel, lang: String, ui: GregalViewModel.Cre
 }
 
 @Composable
-private fun CrewMemberRow(lang: String, w: Wind, why: String, isNew: Boolean) {
+private fun CrewMemberRow(lang: String, w: Vent, why: String, isNew: Boolean) {
     val accent = Color(w.argb)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
@@ -2622,7 +2622,7 @@ private fun debateRunEnd(msgs: List<GregalViewModel.PetMsg>, start: Int): Int {
 
 /** La línia d'un debat plegat: qui hi ha parlat, quantes intervencions i l'última. */
 @Composable
-private fun DebateHeader(lang: String, msgs: List<GregalViewModel.PetMsg>, start: Int, faces: List<Wind>, open: Boolean, onToggle: () -> Unit) {
+private fun DebateHeader(lang: String, msgs: List<GregalViewModel.PetMsg>, start: Int, faces: List<Vent>, open: Boolean, onToggle: () -> Unit) {
     val run = msgs.subList(start, debateRunEnd(msgs, start) + 1)
     val who = run.mapNotNull { m -> faces.firstOrNull { it.id == m.speakerId } }.distinctBy { it.id }
     val consult = run[0].kind == "consult"

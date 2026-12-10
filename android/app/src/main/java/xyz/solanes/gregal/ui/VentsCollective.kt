@@ -29,7 +29,7 @@ data class CollectiveOption(val singular: String, val plural: String, val hint: 
 
 object CollectiveOptions {
     fun of(lang: String): List<CollectiveOption> = if (lang == "en") listOf(
-        CollectiveOption("Wind", "Winds", "Zephyr, Gust, Squall…"),
+        CollectiveOption("Vent", "Winds", "Zephyr, Gust, Squall…"),
         CollectiveOption("Sprite", "Sprites", "Acorn, Moss, Bramble…"),
         CollectiveOption("Helper", "Helpers", "Tinker, Pinch, Spool…"),
         CollectiveOption("Spirit", "Spirits", "Mist, Ember, Echo…"),

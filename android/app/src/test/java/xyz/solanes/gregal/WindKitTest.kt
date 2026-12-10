@@ -26,11 +26,11 @@ class WindKitTest {
 
     @Test fun faceStylePrioritzaKitDelServidor() {
         // Kit explícit del servidor mana; després specialty; al final la inferència del rol.
-        val delServidor = Wind("a", "X", "#111111", "música", kit = "tech")
+        val delServidor = Vent("a", "X", "#111111", "música", kit = "tech")
         assertEquals("tech", delServidor.faceStyle.kit)
-        val deColla = Wind("b", "Y", "#222222", "qualsevol", specialty = "review")
+        val deColla = Vent("b", "Y", "#222222", "qualsevol", specialty = "review")
         assertEquals("review", deColla.faceStyle.kit)
-        val propi = Wind("c", "Z", "#333333", "Futbol i Barça")
+        val propi = Vent("c", "Z", "#333333", "Futbol i Barça")
         assertEquals("sports", propi.faceStyle.kit)
     }
 }

@@ -3,10 +3,10 @@ import xyz.solanes.gregal.ui.*
 import xyz.solanes.gregal.data.*
 import xyz.solanes.gregal.state.*
 
-internal data class ResolvedWindMessage(val message: GregalViewModel.PetMsg, val wind: Wind?, val name: String)
+internal data class ResolvedWindMessage(val message: GregalViewModel.PetMsg, val wind: Vent?, val name: String)
 
 /** Only strip a legacy speaker prefix when it identifies a real member; URLs and ordinary colons survive. */
-internal fun resolveWindMessage(message: GregalViewModel.PetMsg, members: List<Wind>): ResolvedWindMessage {
+internal fun resolveWindMessage(message: GregalViewModel.PetMsg, members: List<Vent>): ResolvedWindMessage {
     if (message.from == "user") return ResolvedWindMessage(message, null, "")
     val explicit = members.firstOrNull { it.id == message.speakerId }
         ?: members.firstOrNull { message.speakerName.isNotBlank() && it.name.equals(message.speakerName, ignoreCase = true) }
@@ -24,11 +24,11 @@ internal fun runKeyOf(r: ResolvedWindMessage): String =
     (if (r.message.from == "user") "user" else "w") + "|" + (r.wind?.id ?: r.name)
 
 /** L'@menció que s'està escrivint: posició de l'@, fragment i candidates. */
-internal data class MentionQuery(val at: Int, val frag: String, val cands: List<Wind>)
+internal data class MentionQuery(val at: Int, val frag: String, val cands: List<Vent>)
 
 /** Troba l'@menció activa (cursor al final del token) per al desplegable.
  *  Pura: testejable. */
-internal fun activeMention(text: String, cursor: Int, winds: List<Wind>): MentionQuery? {
+internal fun activeMention(text: String, cursor: Int, winds: List<Vent>): MentionQuery? {
     if (cursor <= 0 || cursor > text.length) return null
     val at = text.lastIndexOf('@', cursor - 1)
     if (at < 0) return null
@@ -43,7 +43,7 @@ internal fun activeMention(text: String, cursor: Int, winds: List<Wind>): Mentio
 /** Resol l'@Nom d'un missatge enviat al vent corresponent (primer que
  *  coincideixi, insensible a majúscules). La menció es queda visible
  *  al text: fa de testimoni del traspàs. Pura: testejable. */
-internal fun resolveMention(text: String, winds: List<Wind>): Wind? {
+internal fun resolveMention(text: String, winds: List<Vent>): Vent? {
     val re = Regex("@([\\p{L}][\\p{L}\\-']*)")
     for (m in re.findAll(text)) {
         winds.firstOrNull { it.name.equals(m.groupValues[1], ignoreCase = true) }?.let { return it }

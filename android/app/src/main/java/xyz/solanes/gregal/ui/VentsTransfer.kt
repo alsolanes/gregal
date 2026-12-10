@@ -24,7 +24,7 @@ internal fun TransferConfirmDialog(vm: GregalViewModel, lang: String, kind: Stri
     var knowledge by remember(kind, id) { mutableStateOf(false) }
     var skills by remember(kind, id) { mutableStateOf(false) }
     // Ja hi ha un vent amb aquest nom al servidor: per defecte, la conversa s'hi afegeix.
-    var namesake by remember(kind, id) { mutableStateOf<Wind?>(null) }
+    var namesake by remember(kind, id) { mutableStateOf<Vent?>(null) }
     var join by remember(kind, id) { mutableStateOf(true) }
     LaunchedEffect(kind, id) { namesake = vm.serverNamesake(kind, id) }
     val server = vm.savedServerName().ifBlank { tr(lang, "app.where.server") }

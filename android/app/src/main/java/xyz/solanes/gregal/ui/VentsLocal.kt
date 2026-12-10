@@ -282,7 +282,7 @@ internal fun LocalInfoSection(vm: GregalViewModel, lang: String, startOpen: Bool
 internal fun LocalInfoCard(
     lang: String,
     info: LocalInfo?,
-    winds: List<Wind>,
+    winds: List<Vent>,
     message: String?,
     found: LocalPlace?,
     onSave: (LocalInfo) -> Unit,

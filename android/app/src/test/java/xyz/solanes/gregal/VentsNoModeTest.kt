@@ -31,8 +31,8 @@ class VentsNoModeTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
-    private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
-    private val ponent = Wind("ponent", "Ponent", "#29ADFF", "Webs")
+    private val xaloc = Vent("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
+    private val ponent = Vent("ponent", "Ponent", "#29ADFF", "Webs")
 
     private fun vm() = GregalViewModel(app).also {
         it.attachPrefs(Prefs(app))

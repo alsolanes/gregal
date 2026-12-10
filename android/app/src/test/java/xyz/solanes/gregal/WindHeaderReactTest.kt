@@ -36,10 +36,10 @@ import java.io.File
 @LooperMode(LooperMode.Mode.PAUSED)
 class WindHeaderReactTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
-    private val gregal = Wind("gregal", "Gregal", "#5AA9E6", "Assistent")
-    private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
+    private val gregal = Vent("gregal", "Gregal", "#5AA9E6", "Assistent")
+    private val xaloc = Vent("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
 
-    private fun vmWith(wind: Wind, msgs: List<GregalViewModel.PetMsg>) =
+    private fun vmWith(wind: Vent, msgs: List<GregalViewModel.PetMsg>) =
         GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply {
             // Un servidor que no respon: res de dades reals.
             setConn(Conn("127.0.0.1", "9", "", local = true))
@@ -61,7 +61,7 @@ class WindHeaderReactTest {
     private fun menuItems(): List<String> = ui.onAllNodes(hasAnyAncestor(isPopup()) and hasClickAction()).fetchSemanticsNodes()
         .map { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty() }
 
-    private fun header(wind: Wind, lang: String): List<String> {
+    private fun header(wind: Vent, lang: String): List<String> {
         show { WindConversation(vmWith(wind, chat), lang, wind, onBack = {}) }
         ui.onNode(hasText(wind.name) and hasAnyAncestor(hasTestTag("chat-header-pill")), useUnmergedTree = true).assertExists()
         ui.onNode(hasText(wind.role) and hasAnyAncestor(hasTestTag("role-pill")) and hasAnyAncestor(hasTestTag("chat-header")),

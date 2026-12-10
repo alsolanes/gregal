@@ -8,8 +8,8 @@ import org.junit.Test
 
 class VentsInboxTest {
     private val winds = listOf(
-        Wind("a", "Marinada", "#EFC69A", "calma"),
-        Wind("b", "Xaloc", "#EFA68F", "música"),
+        Vent("a", "Marinada", "#EFC69A", "calma"),
+        Vent("b", "Xaloc", "#EFA68F", "música"),
     )
 
     @Test fun combinesGroupsAndDirectChatsByRealRecencyWithoutInventingTimes() {

@@ -27,7 +27,7 @@ import org.robolectric.annotation.LooperMode
 @LooperMode(LooperMode.Mode.PAUSED)
 class WindFlightTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
-    private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
+    private val xaloc = Vent("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
 
     // On era cada xat viu a tot el procés: cada prova obre el seu pel final i no deixa
     // a les altres classes el xat de Xaloc pujat a dalt.
@@ -49,7 +49,7 @@ class WindFlightTest {
         }
     }
 
-    private fun facesOf(w: Wind) = ui.onAllNodes(SemanticsMatcher.expectValue(WindFaceKey, Color(w.argb)), useUnmergedTree = true)
+    private fun facesOf(w: Vent) = ui.onAllNodes(SemanticsMatcher.expectValue(WindFaceKey, Color(w.argb)), useUnmergedTree = true)
 
     private fun scrollUp() = ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
     private fun scrollDown() = ui.onNode(hasScrollToIndexAction()).performTouchInput { repeat(20) { swipeUp() } }

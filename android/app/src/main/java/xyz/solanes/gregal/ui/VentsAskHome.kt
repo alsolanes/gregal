@@ -108,7 +108,7 @@ internal fun askGreeting(lang: String, hour: Int, name: String): String {
 /** Una targeta d'«Avui». */
 internal data class TodayCard(
     val key: String, val kicker: String, val title: String, val sub: String,
-    val wind: Wind? = null, val glyph: String = "", val soft: Boolean = false, val onClick: () -> Unit,
+    val wind: Vent? = null, val glyph: String = "", val soft: Boolean = false, val onClick: () -> Unit,
 )
 
 /** El que surt a «Avui», en ordre: avisos nous, feina en marxa, converses, recordatoris i el resum del matí. */
@@ -389,7 +389,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
 }
 
 @Composable
-internal fun TodaySection(lang: String, cards: List<TodayCard>, brief: GregalViewModel.TodayBrief? = null, briefWind: Wind? = null, onBrief: () -> Unit = {}) {
+internal fun TodaySection(lang: String, cards: List<TodayCard>, brief: GregalViewModel.TodayBrief? = null, briefWind: Vent? = null, onBrief: () -> Unit = {}) {
     if (cards.isEmpty() && brief == null) return
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp).testTag("ask-today"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -402,7 +402,7 @@ internal fun TodaySection(lang: String, cards: List<TodayCard>, brief: GregalVie
 
 /** El resum del matí, escrit pel vent, a dalt de tot: com el «què tens avui» dels grans assistents. */
 @Composable
-private fun TodayBriefView(lang: String, b: GregalViewModel.TodayBrief, wind: Wind?, onClick: () -> Unit) {
+private fun TodayBriefView(lang: String, b: GregalViewModel.TodayBrief, wind: Vent?, onClick: () -> Unit) {
     val accent = wind?.let { Color(it.argb) } ?: Sea
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))

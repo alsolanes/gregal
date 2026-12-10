@@ -40,7 +40,7 @@ class WindDescribeTest {
         val preview = hasAnyAncestor(hasTestTag("wind-editor-preview"))
         ui.onNode(preview and hasText("Fogó")).assertExists()
         ui.onNode(preview and hasText("Cuina de temporada")).assertExists()
-        ui.onNode(preview and SemanticsMatcher.expectValue(WindFaceKey, Color(Wind("", "", "#E8A040", "").argb))).assertExists()
+        ui.onNode(preview and SemanticsMatcher.expectValue(WindFaceKey, Color(Vent("", "", "#E8A040", "").argb))).assertExists()
         ui.onNode(hasText("Fogó") and hasSetTextAction()).assertExists()
         ui.onNodeWithText(tr("ca", "app.company.windShape_n")).assertIsSelected()
         ui.runOnIdle { assertNull(saved) }
@@ -66,7 +66,7 @@ class WindDescribeTest {
     }
 
     @Test fun editingAWindHasNoDescriptionAndTheFieldSuggestStillWorks() {
-        val original = Wind("brisa", "Brisa", "#123456", "lectura", "bto", "Persona original.")
+        val original = Vent("brisa", "Brisa", "#123456", "lectura", "bto", "Persona original.")
         var asked: Pair<String, String>? = null
         var done: ((String, String) -> Unit)? = null
         render(original, onSuggest = { name, role, _, ok -> asked = name to role; done = ok })
@@ -90,7 +90,7 @@ class WindDescribeTest {
     }
 
     private fun render(
-        wind: Wind?,
+        wind: Vent?,
         onSuggest: (String, String, () -> Unit, (String, String) -> Unit) -> Unit = { _, _, _, _ -> error("Unexpected suggestion") },
         onDescribe: (String, () -> Unit, (SuggestDto) -> Unit) -> Unit = { _, _, _ -> error("Unexpected description") },
         onSave: (WindDraft, (Boolean) -> Unit) -> Unit = { _, _ -> error("Unexpected save") },

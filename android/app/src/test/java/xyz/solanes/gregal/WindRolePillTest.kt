@@ -39,7 +39,7 @@ class WindRolePillTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
-    private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
+    private val xaloc = Vent("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
 
     private fun show(pal: GregalPalette = LightPal, fontScale: Float = 1f, content: @Composable () -> Unit) {
         ui.mainClock.autoAdvance = false
@@ -60,7 +60,7 @@ class WindRolePillTest {
         File("build/role-pill/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun conversation(pal: GregalPalette, wind: Wind, fontScale: Float = 1f) {
+    private fun conversation(pal: GregalPalette, wind: Vent, fontScale: Float = 1f) {
         val vm = GregalViewModel(app).also {
             it.attachPrefs(Prefs(app))
             it.setIdioma("ca")
@@ -86,7 +86,7 @@ class WindRolePillTest {
 
     // Portada tranquil·la: sota la cara, el nom sol; l'ofici, per al lector de pantalla.
     @Test fun `la portada no posa la pastilla de l'ofici sota les cares`() {
-        val ponent = Wind("ponent", "Ponent", "#EACF87", "Llibres", kit = "books")
+        val ponent = Vent("ponent", "Ponent", "#EACF87", "Llibres", kit = "books")
         show(DarkPal) {
             VentsStartPage("ca", "Anna", listOf(xaloc, ponent), emptyList(), "", {}, busy = false, onSend = {}, onWind = { _, _ -> }, onThread = {})
         }
@@ -106,10 +106,10 @@ class WindRolePillTest {
     @Test fun `amb kit la pastilla duu la icona, sense kit no, i sense rol no hi ha pastilla`() {
         show {
             Column {
-                DirectoryRow("ca", Wind("kit", "Xaloc", "#EFA68F", "Concerts", kit = "music"), onProfile = {}, onTalk = {})
-                DirectoryRow("ca", Wind("bare", "Marinada", "#EFC69A", "calma"), onProfile = {}, onTalk = {})
-                DirectoryRow("ca", Wind("none", "Ponent", "#EACF87", ""), onProfile = {}, onTalk = {})
-                DirectoryRow("ca", Wind("spec", "Llevant", "#EFC69A", "", specialty = "shopping"), onProfile = {}, onTalk = {})
+                DirectoryRow("ca", Vent("kit", "Xaloc", "#EFA68F", "Concerts", kit = "music"), onProfile = {}, onTalk = {})
+                DirectoryRow("ca", Vent("bare", "Marinada", "#EFC69A", "calma"), onProfile = {}, onTalk = {})
+                DirectoryRow("ca", Vent("none", "Ponent", "#EACF87", ""), onProfile = {}, onTalk = {})
+                DirectoryRow("ca", Vent("spec", "Llevant", "#EFC69A", "", specialty = "shopping"), onProfile = {}, onTalk = {})
             }
         }
         save("kits-light")

@@ -95,12 +95,12 @@ class CalaixLogicTest {
             GregalApi.SquadMember("shopping", "Garbí", "Compres", "Shopping", "#29BCA3", "pso"),
             GregalApi.SquadMember("cooking", "Llevantada", "Cuina i receptes", "Cooking", "#EFA68F", "pso"),
             GregalApi.SquadMember("weather", "Oreig", "El temps", "Weather", "#4F5BE8", "pso")))
-        val mine = listOf(Wind("w-1", "Garbí", "#29BCA3", "compres", specialty = "shopping", squad = "daily"))
+        val mine = listOf(Vent("w-1", "Garbí", "#29BCA3", "compres", specialty = "shopping", squad = "daily"))
         val (s, missing) = missingSquadMembers(listOf(daily), mine)!!
         assertEquals("daily", s.id)
         assertEquals(listOf("Llevantada", "Oreig"), missing.map { it.name })
         assertNull(missingSquadMembers(listOf(daily), emptyList()))
         assertNull(weatherWind(mine))
-        assertEquals("o", weatherWind(mine + Wind("o", "Oreig", "#4F5BE8", "temps", specialty = "weather"))?.id)
+        assertEquals("o", weatherWind(mine + Vent("o", "Oreig", "#4F5BE8", "temps", specialty = "weather"))?.id)
     }
 }

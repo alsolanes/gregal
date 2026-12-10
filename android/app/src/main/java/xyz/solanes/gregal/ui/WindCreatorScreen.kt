@@ -46,7 +46,7 @@ private val windEditorColors = listOf("#20BE92", "#1A9BEE", "#27292F", "#FF9F24"
 internal data class WindDraft(val name: String, val color: String, val role: String, val style: String, val persona: String, val id: String, val avatar: String = "")
 
 @Composable
-internal fun WindCreatorScreen(vm: GregalViewModel, lang: String, edit: Wind?) {
+internal fun WindCreatorScreen(vm: GregalViewModel, lang: String, edit: Vent?) {
     // Noms al gust del nom col·lectiu triat (fullets, minairons…): els de la
     // galeria i el que es posa sol en triar una plantilla.
     val themed by vm.suggestedNames.collectAsState()
@@ -63,7 +63,7 @@ internal fun WindCreatorScreen(vm: GregalViewModel, lang: String, edit: Wind?) {
 @Composable
 internal fun WindEditor(
     lang: String,
-    edit: Wind?,
+    edit: Vent?,
     onBack: () -> Unit,
     onSuggest: (String, String, () -> Unit, (String, String) -> Unit) -> Unit,
     onSave: (WindDraft, (Boolean) -> Unit) -> Unit,
@@ -136,7 +136,7 @@ internal fun WindEditor(
             Text(tr(lang, "app.vents.tplSection"), color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
             Text(tr(lang, "app.vents.tplSectionHelp"), color = Muted, fontSize = GregalSize.small)
             WindTemplates.all.forEach { tpl ->
-                Surface(shape = RoundedCornerShape(18.dp), color = Color(Wind("", "", tpl.color, "").argb).copy(alpha = .10f),
+                Surface(shape = RoundedCornerShape(18.dp), color = Color(Vent("", "", tpl.color, "").argb).copy(alpha = .10f),
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                         .clickable(enabled = !saving) {
                             role = tr(lang, "app.vents.tpl.${tpl.id}.role")
@@ -148,7 +148,7 @@ internal fun WindEditor(
                         }) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        WindFace(size = 46, accent = Color(Wind("", "", tpl.color, "").argb), style = windStyleOf(tpl.style))
+                        WindFace(size = 46, accent = Color(Vent("", "", tpl.color, "").argb), style = windStyleOf(tpl.style))
                         Column(Modifier.weight(1f)) {
                             Text(tr(lang, "app.vents.tpl.${tpl.id}.title"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
                             Text(tr(lang, "app.vents.tpl.${tpl.id}.desc"), color = Muted, fontSize = GregalSize.small)
@@ -164,7 +164,7 @@ internal fun WindEditor(
                         // el rol i la persona són els de la plantilla.
                         val shown = themed.getOrNull(i) ?: preset.name
                         val selected = name == shown && color == preset.color && style == preset.style
-                        Surface(shape = RoundedCornerShape(22.dp), color = Color(Wind("", "", preset.color, "").argb).copy(alpha = .10f),
+                        Surface(shape = RoundedCornerShape(22.dp), color = Color(Vent("", "", preset.color, "").argb).copy(alpha = .10f),
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
                                 .then(if (selected) Modifier.border(2.dp, Sea, RoundedCornerShape(22.dp)) else Modifier)
                                 .clickable(enabled = !saving) {
@@ -174,7 +174,7 @@ internal fun WindEditor(
                                     gallery = false
                                 }) {
                             Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                WindFace(size = 62, accent = Color(Wind("", "", preset.color, "").argb), style = windStyleOf(preset.style))
+                                WindFace(size = 62, accent = Color(Vent("", "", preset.color, "").argb), style = windStyleOf(preset.style))
                                 Text(shown, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
                                 Text(tr(lang, "app.vents.preset.${preset.name}.role"), color = Muted, fontSize = GregalSize.caption)
                             }
@@ -188,7 +188,7 @@ internal fun WindEditor(
             val face = windStyleOf(style).copy(pack = avatar, bearing = windDirection(edit?.id.orEmpty(), name), windId = windId(edit?.id.orEmpty(), name),
                 kit = if (role == kitRole) kit else "")
             val controlsEnabled = !saving && !suggesting
-            val tint = Color(Wind("", "", color, "").argb)
+            val tint = Color(Vent("", "", color, "").argb)
             // Una sola pantalla, com un creador de personatges: la cara gran i el nom
             // a dalt, la forma i el color a la vista, i la resta (què fa, proposar-lo
             // a partir d'una frase, la personalitat) a sota.
@@ -219,7 +219,7 @@ internal fun WindEditor(
                                     .semantics { contentDescription = tr(lang, "app.vents.colorChoice", (row * 5 + index + 1).toString()) },
                                     contentAlignment = Alignment.Center) {
                                     // Vora fina sempre: un color fosc no desapareix sobre el fons fosc.
-                                    Box(Modifier.size(34.dp).background(Color(Wind("", "", c, "").argb), CircleShape)
+                                    Box(Modifier.size(34.dp).background(Color(Vent("", "", c, "").argb), CircleShape)
                                         .border(if (color == c) 2.dp else 1.dp, if (color == c) Ink else LineHi, CircleShape))
                                 }
                             }
@@ -296,7 +296,7 @@ internal fun WindEditor(
 /** Les sis formes en una fila, totes a la vista: abans era un carrusel que en tallava la meitat. */
 @Composable
 private fun ShapeGrid(lang: String, face: WindStyle, color: String, enabled: Boolean, pick: (WindShape) -> Unit) {
-    val tint = Color(Wind("", "", color, "").argb)
+    val tint = Color(Vent("", "", color, "").argb)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(tr(lang, "app.company.windFaceShape"), color = Muted, fontSize = GregalSize.small)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -343,7 +343,7 @@ private fun FaceOptions(lang: String, label: String, options: List<String>, sele
                     .selectable(selected = option == selected, enabled = enabled, role = Role.RadioButton, onClick = { pick(option) })
                     .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                        WindFace(size = windPackSample(windPack(LocalAvatarTheme.current, face(option)), 42), accent = Color(Wind("", "", color, "").argb), style = face(option), clay = clay)
+                        WindFace(size = windPackSample(windPack(LocalAvatarTheme.current, face(option)), 42), accent = Color(Vent("", "", color, "").argb), style = face(option), clay = clay)
                     }
                     Text(tr(lang, optionLabel(option)), fontSize = GregalSize.caption, lineHeight = 15.sp, color = Ink, textAlign = TextAlign.Center, maxLines = 2)
                 }

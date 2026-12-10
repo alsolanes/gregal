@@ -28,7 +28,7 @@ class VentsMessengerTest {
 
     @Test fun groupDraftAndSelectedMembersSurviveThemeRecreation() {
         val restore = androidx.compose.ui.test.junit4.StateRestorationTester(ui)
-        val winds = listOf(Wind("a", "Marinada", "#20BE92", "calma"), Wind("b", "Xaloc", "#1A9BEE", "música"))
+        val winds = listOf(Vent("a", "Marinada", "#20BE92", "calma"), Vent("b", "Xaloc", "#1A9BEE", "música"))
         restore.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = LightPal.scheme()) { ConversationPicker("ca", winds, true, {}, onCreate = { _, _ -> }) }
@@ -44,7 +44,7 @@ class VentsMessengerTest {
 
     @Test fun directChatDraftSurvivesThemeRecreation() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
-        val wind = Wind("draft", "Xaloc", "#1A9BEE", "música")
+        val wind = Vent("draft", "Xaloc", "#1A9BEE", "música")
         val restore = androidx.compose.ui.test.junit4.StateRestorationTester(ui)
         restore.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {

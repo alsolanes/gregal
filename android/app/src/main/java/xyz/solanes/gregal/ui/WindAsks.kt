@@ -96,7 +96,7 @@ internal fun withoutChoices(text: String): String {
 
 /** Les targetes dels vents que esperen: se'n tornen a buscar mentre el vent treballa. */
 @Composable
-internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy: Boolean, wind: Wind? = null,
+internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy: Boolean, wind: Vent? = null,
     /** Xat de [wind]: la seva cara ja hi és, una de sola (109). No es repeteix a les targetes i és ella qui assenteix o fa que no. */
     onOwnAnswer: ((Boolean) -> Unit)? = null) {
     val asks by vm.windAsks.collectAsState()
@@ -256,7 +256,7 @@ private fun askStep(lang: String, a: GregalApi.WindAsk): String =
 
 /** Contestada: una línia, i la cara del vent assenteix (sí) o fa que no amb el cap (no). */
 @Composable
-private fun AnsweredLine(lang: String, a: GregalApi.WindAsk, ok: Boolean, face: Wind?) {
+private fun AnsweredLine(lang: String, a: GregalApi.WindAsk, ok: Boolean, face: Vent?) {
     val what = remember(a.key, lang) { askPreview(lang, a)?.title?.ifEmpty { null } ?: a.what.ifBlank { a.name } }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).semantics(mergeDescendants = true) {}.testTag("ask-answered"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -282,7 +282,7 @@ private fun AnsweredLine(lang: String, a: GregalApi.WindAsk, ok: Boolean, face: 
  * en què s'ha aturat.
  */
 @Composable
-private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face: Wind?, onAllow: () -> Unit, onDecline: () -> Unit,
+private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face: Vent?, onAllow: () -> Unit, onDecline: () -> Unit,
                         onAlways: () -> Unit = onAllow) {
     val plan = remember(a.key, lang) { approvePlan(lang, a.kind, a.what, a.name) }
     val preview = remember(a.key, lang) { askPreview(lang, a) }

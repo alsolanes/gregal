@@ -201,7 +201,7 @@ internal fun RunningWorkLine(lang: String, running: Int, onClick: () -> Unit) {
 
 /** Una fila del directori: el vent, el seu ofici i «Parla-hi». */
 @Composable
-internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: () -> Unit) {
+internal fun DirectoryRow(lang: String, w: Vent, onProfile: () -> Unit, onTalk: () -> Unit) {
     // L'ofici per al lector de pantalla: el rol si n'hi ha, l'especialitat
     // traduida si el vent no en porta.
     val trade = windRoleLabel(lang, w)
@@ -239,8 +239,8 @@ internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: 
  */
 @Composable
 internal fun HomeFacesRow(
-    lang: String, winds: List<Wind>, news: Set<String>, busy: Set<String>,
-    onTalk: (Wind) -> Unit, onAll: () -> Unit,
+    lang: String, winds: List<Vent>, news: Set<String>, busy: Set<String>,
+    onTalk: (Vent) -> Unit, onAll: () -> Unit,
 ) {
     if (winds.isEmpty()) return
     androidx.compose.foundation.lazy.LazyRow(
@@ -340,7 +340,7 @@ private val tradeLabelsEn = mapOf(
  * escriu la gent; si el vent no en té (els del paquet que només porten
  * l'especialitat), es tradueix la clau de l'especialitat o, si no, la del kit.
  */
-internal fun windRoleLabel(lang: String, wind: Wind): String {
+internal fun windRoleLabel(lang: String, wind: Vent): String {
     val rol = wind.role.trim()
     if (rol.isNotBlank()) return rol
     val key = wind.specialty.trim().ifBlank { wind.kit.trim() }
@@ -355,7 +355,7 @@ internal fun windRoleLabel(lang: String, wind: Wind): String {
  * Si el vent no té `role`, l'ofici surt de l'especialitat o del kit traduïts.
  */
 @Composable
-internal fun WindRolePill(lang: String, wind: Wind, modifier: Modifier = Modifier) {
+internal fun WindRolePill(lang: String, wind: Vent, modifier: Modifier = Modifier) {
     val label = windRoleLabel(lang, wind)
     if (label.isBlank()) return
     val accent = Color(wind.argb)

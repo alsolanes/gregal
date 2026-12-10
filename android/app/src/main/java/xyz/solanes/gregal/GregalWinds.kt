@@ -30,7 +30,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-    internal suspend fun GregalViewModel.syncWindPhotos(list: List<Wind>) {
+    internal suspend fun GregalViewModel.syncWindPhotos(list: List<Vent>) {
         val c = _conn.value
         val want = list.filter { it.photo.isNotEmpty() }.associate { it.id to it.photo }
         if (list.isEmpty() || want.isEmpty()) {

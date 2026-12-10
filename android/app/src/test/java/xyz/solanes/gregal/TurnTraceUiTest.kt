@@ -37,7 +37,7 @@ import java.io.File
 @LooperMode(LooperMode.Mode.PAUSED)
 class TurnTraceUiTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
-    private val wind = Wind("mestral", "Mestral", "#A8CDE2", "web")
+    private val wind = Vent("mestral", "Mestral", "#A8CDE2", "web")
     private lateinit var vm: GregalViewModel
 
     @Suppress("UNCHECKED_CAST")

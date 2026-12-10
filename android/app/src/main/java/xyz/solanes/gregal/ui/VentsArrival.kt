@@ -60,7 +60,7 @@ internal fun arrivalPreview(text: String): String =
  * missatge; lliscar-lo (amunt o de costat) el treu, i marxa sol als 8 s.
  */
 @Composable
-internal fun WindArrivalBanner(vm: GregalViewModel, lang: String, winds: List<Wind>, modifier: Modifier = Modifier) {
+internal fun WindArrivalBanner(vm: GregalViewModel, lang: String, winds: List<Vent>, modifier: Modifier = Modifier) {
     val arrival by vm.windArrival.collectAsState()
     // L'últim que s'ha ensenyat: perquè l'animació de sortida encara tingui què pintar.
     var shown by remember { mutableStateOf<WindArrival?>(null) }

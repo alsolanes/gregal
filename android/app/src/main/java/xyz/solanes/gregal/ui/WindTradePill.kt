@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
  * Mana el rol que escriu la gent; si un vent no en té (els del paquet que
  * només porten l'especialitat), es tradueix l'especialitat clau.
  */
-internal fun windTradeLabel(lang: String, wind: Wind): String {
+internal fun windTradeLabel(lang: String, wind: Vent): String {
     val rol = wind.role.trim()
     if (rol.isNotBlank()) return rol
     val key = wind.specialty.trim().ifBlank { wind.kit.trim() }
@@ -59,7 +59,7 @@ private val tradeLabelsEn = mapOf(
  * mateix servei: reconèixer el vent pel que sap fer.
  */
 @Composable
-internal fun WindTradePill(lang: String, wind: Wind, modifier: Modifier = Modifier) {
+internal fun WindTradePill(lang: String, wind: Vent, modifier: Modifier = Modifier) {
     val label = windTradeLabel(lang, wind)
     if (label.isBlank()) return
     val accent = Color(wind.argb)

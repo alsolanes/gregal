@@ -809,7 +809,7 @@ import java.util.UUID
      * distingir majúscules ni espais), per oferir d'afegir-hi la conversa en
      * lloc de crear-ne un segon. Null si no n'hi ha o el servidor no respon.
      */
-    internal suspend fun GregalViewModel.serverNamesake(kind: String, id: String): Wind? {
+    internal suspend fun GregalViewModel.serverNamesake(kind: String, id: String): Vent? {
         if (kind != "wind") return null
         val name = _winds.value.firstOrNull { it.id == id }?.name?.trim()?.lowercase().orEmpty()
         val prefs = prefsOrNull ?: return null

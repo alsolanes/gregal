@@ -356,7 +356,7 @@ import java.util.UUID
      *  tema (partit, llançament…): el primer cop corre ara i ell decideix
      *  quan mirar altra vegada. L'id el tria el backend (amb comptes, un cor
      *  per compte): aquí es fa servir el que torna. */
-    internal fun GregalViewModel.ensureWindHeartbeat(wind: Wind, on: Boolean, onDone: (Boolean) -> Unit = {}) {
+    internal fun GregalViewModel.ensureWindHeartbeat(wind: Vent, on: Boolean, onDone: (Boolean) -> Unit = {}) {
         val source = _conn.value; val epoch = companionEpoch
         viewModelScope.launch {
             try {

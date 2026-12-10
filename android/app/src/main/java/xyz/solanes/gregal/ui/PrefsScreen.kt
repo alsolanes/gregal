@@ -442,7 +442,7 @@ private fun AvatarPackChoices(selected: String, label: (String) -> String, onPic
                     for ((pack, wind) in samples) {
                         CompositionLocalProvider(LocalAvatarTheme provides pack) {
                             WindFace(
-                                size = windPackSample(pack, 48), accent = Color(Wind("", "", wind.color, "").argb), style = windStyleOf(wind.style).copy(bearing = windDirection("", wind.name)),
+                                size = windPackSample(pack, 48), accent = Color(Vent("", "", wind.color, "").argb), style = windStyleOf(wind.style).copy(bearing = windDirection("", wind.name)),
                                 modifier = Modifier.testTag("avatarSample-$pack"), clay = true,
                             )
                         }

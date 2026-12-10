@@ -217,7 +217,7 @@ private fun FeinesSection(title: String, count: Int) {
  * «En marxa»; en tocar-la s'obre al lloc amb els fitxers que n'han sortit i el fil.
  */
 @Composable
-private fun FeinaCard(lang: String, t: WindTask, owner: Wind?, onFile: (String) -> Unit, onThread: () -> Unit) {
+private fun FeinaCard(lang: String, t: WindTask, owner: Vent?, onFile: (String) -> Unit, onThread: () -> Unit) {
     var open by rememberSaveable(t.id) { mutableStateOf(false) }
     val color = owner?.let { Color(it.argb) } ?: Muted
     val shape = RoundedCornerShape(18.dp)

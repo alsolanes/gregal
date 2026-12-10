@@ -261,7 +261,7 @@ private fun phase(motion: Boolean, millis: Int, label: String): State<Float> =
  */
 @Composable
 internal fun AvuiGlanceSection(
-    lang: String, view: AvuiView, winds: List<Wind>,
+    lang: String, view: AvuiView, winds: List<Vent>,
     onFollow: (String, String) -> Unit, onUnfollow: (String) -> Unit, onPlace: (String) -> Unit,
     windWeather: (@Composable () -> Unit)?, message: String? = null,
 ) {
@@ -539,7 +539,7 @@ private fun GlanceEvents(lang: String, events: List<AvuiEvent>, now: ZonedDateTi
 
 @Composable
 private fun GlanceFollows(
-    lang: String, follows: List<AvuiFollow>, winds: List<Wind>, now: ZonedDateTime, motion: Boolean,
+    lang: String, follows: List<AvuiFollow>, winds: List<Vent>, now: ZonedDateTime, motion: Boolean,
     onUnfollow: (String) -> Unit, onAdd: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

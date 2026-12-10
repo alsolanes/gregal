@@ -296,7 +296,7 @@ class WindProfileApiTest {
         }.use { server ->
             val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
             vm.setConn(server.conn())
-            val wind = Wind("wind-2", "Marinada", "#AABBCC", "calma")
+            val wind = Vent("wind-2", "Marinada", "#AABBCC", "calma")
             var result: Boolean? = null
             vm.ensureWindHeartbeat(wind, true) { result = it }
             waitUntil { result != null }

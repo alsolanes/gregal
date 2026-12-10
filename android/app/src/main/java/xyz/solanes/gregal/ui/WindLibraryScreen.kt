@@ -33,7 +33,7 @@ internal fun WindLibraryDialog(vm: GregalViewModel, lang: String, onDismiss: () 
         var selected by remember { mutableStateOf<GregalApi.WindLibraryItem?>(null) }
         var filter by remember { mutableStateOf("archive") }
         var assigning by remember { mutableStateOf(false) }
-        var target by remember { mutableStateOf<Wind?>(null) }
+        var target by remember { mutableStateOf<Vent?>(null) }
         var memory by remember { mutableStateOf(false) }
         var knowledge by remember { mutableStateOf(false) }
         var confirm by remember { mutableStateOf(false) }

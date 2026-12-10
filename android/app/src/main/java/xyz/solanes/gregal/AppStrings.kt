@@ -1935,7 +1935,7 @@ val STR_APP_CA: Map<String, String> = mapOf(
 )
 
 val STR_APP_EN: Map<String, String> = mapOf(
-    // Wind chats: wallpaper, bubbles and text (WindChatLook.kt).
+    // Vent chats: wallpaper, bubbles and text (WindChatLook.kt).
     "app.look.wallpaper" to "Chat wallpaper",
     "app.look.wallpaperAllHelp" to "Behind every conversation with the winds. Each wind can have its own from its chat (… › Chat wallpaper).",
     "app.look.wallpaperMenu" to "Chat wallpaper",
@@ -1953,7 +1953,7 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "app.look.veilHelp" to "More veil: a softer photo and easier-to-read text.",
     "app.look.bubbles" to "Your bubbles",
     "app.look.bubbles.suau" to "Subtle",
-    "app.look.bubbles.color" to "Wind’s colour",
+    "app.look.bubbles.color" to "Vent’s colour",
     "app.look.text" to "Text size",
     "app.look.text.petita" to "Small",
     "app.look.text.normal" to "Normal",
@@ -2048,8 +2048,8 @@ val STR_APP_EN: Map<String, String> = mapOf(
         "app.rutines.createFail" to "I could not create the routine",
         "app.programats.loadFail" to "Could not load the schedule",
             "prefs.ventsName" to "What to call them",
-    "prefs.ventsNameHelp" to "If you would rather call them something else, write it here. Lowercase: sentences capitalise it when needed. Empty means “Wind” and “Winds”.",
-    "prefs.ventsNameSing" to "One (Wind)",
+    "prefs.ventsNameHelp" to "If you would rather call them something else, write it here. Lowercase: sentences capitalise it when needed. Empty means “Vent” and “Winds”.",
+    "prefs.ventsNameSing" to "One (Vent)",
     "prefs.ventsNamePlur" to "Many (Winds)",
     "prefs.ventsNameSave" to "Save the names",
     "prefs.ventsNameSaved" to "Saved.",
@@ -2085,10 +2085,10 @@ val STR_APP_EN: Map<String, String> = mapOf(
         "winds.avatar" to "Avatar",
         "winds.avatarFolk" to "Folklore",
         "winds.avatarCares" to "Faces",
-        "winds.avatarEsperit" to "Wind spirit",
-        "winds.avatarCap" to "Wind head",
+        "winds.avatarEsperit" to "Vent spirit",
+        "winds.avatarCap" to "Vent head",
         "winds.avatarRosa" to "Compass dial",
-        "winds.avatarMapa" to "Wind map",
+        "winds.avatarMapa" to "Vent map",
         "winds.avatarMinairo" to "Minairons",
         "winds.avatarPelut" to "Furry",
         "winds.avatarFree" to "Free",
@@ -2270,7 +2270,7 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "vnts.explore.library" to "Recover and reuse learned information",
     "vnts.raco" to "Corner",
     "vnts.games" to "Games",
-    "vnts.library" to "Wind library",
+    "vnts.library" to "Vent library",
     "vnts.addFavorite" to "Add to favorites",
     "vnts.removeFavorite" to "Remove from favorites",
     "app.vents.talkToNamed" to "Chat with %s",
@@ -2312,7 +2312,7 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "app.weather.sky.snow" to "Snow",
     "app.weather.sky.storm" to "Storm",
     "app.weather.feels" to "Feels like %s",
-    "app.weather.wind" to "Wind %d km/h",
+    "app.weather.wind" to "Vent %d km/h",
     "app.weather.today" to "Today",
     "app.vents.calaix" to "Drawer",
     "app.calaix.help" to "What %s keeps to look up instantly, without searching again.",
@@ -3862,7 +3862,7 @@ fun appStringsOk(): Boolean = STR_APP_CA.keys == STR_APP_EN.keys
 /** Text d'interfície en l'idioma actiu. Les claus app.* (només mòbil) van
  *  primer; la resta cauen a les taules generades de la web (Strings.kt). */
 /** Com vols dir-los. Buit vol dir el nom de sempre: «Vent/Vents» (o
- *  «Wind/Winds» en anglès). És estat de Compose a posta: així, quan el canvies,
+ *  «Vent/Winds» en anglès). És estat de Compose a posta: així, quan el canvies,
  *  totes les pantalles es refan soles amb el mot nou. */
 object VentNom {
     var singular by mutableStateOf("")
@@ -3883,7 +3883,7 @@ object VentNom {
      *  el mot que tria la persona s'hi posa amb la forma que demana la frase. */
     fun aplica(text: String, lang: String): String {
         if (!text.contains('{')) return text
-        val sing = singular.ifBlank { if (lang == "en") "Wind" else "Vent" }
+        val sing = singular.ifBlank { if (lang == "en") "Vent" else "Vent" }
         val plur = plural.ifBlank { if (lang == "en") "Winds" else "Vents" }
         return text
             .replace("{Vents}", plur.majuscula())

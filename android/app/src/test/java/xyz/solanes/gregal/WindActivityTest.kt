@@ -71,7 +71,7 @@ class WindActivityTest {
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = LightPal.scheme()) {
-                    WindActivityRow("ca", it, Wind("xaloc", "Xaloc", "#EFA68F", "Factures")) { opened = it }
+                    WindActivityRow("ca", it, Vent("xaloc", "Xaloc", "#EFA68F", "Factures")) { opened = it }
                 }
             }
         }

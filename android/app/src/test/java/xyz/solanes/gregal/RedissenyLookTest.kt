@@ -39,9 +39,9 @@ class RedissenyLookTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val winds = listOf(
-        Wind("gregal", "Gregal", "#8193FF", "Assistent"), Wind("llam", "Llam", "#E0A26B", "Recerca"),
-        Wind("marinada", "Marinada", "#7FC8A9", "Cuina"), Wind("brisa", "Brisa", "#C792EA", "Casa"),
-        Wind("garbi", "Garbí", "#F2C14E", "Viatges"), Wind("mestral", "Mestral", "#6EA8FE", "Esport"),
+        Vent("gregal", "Gregal", "#8193FF", "Assistent"), Vent("llam", "Llam", "#E0A26B", "Recerca"),
+        Vent("marinada", "Marinada", "#7FC8A9", "Cuina"), Vent("brisa", "Brisa", "#C792EA", "Casa"),
+        Vent("garbi", "Garbí", "#F2C14E", "Viatges"), Vent("mestral", "Mestral", "#6EA8FE", "Esport"),
     )
     private val threads = listOf(
         WindThread(wind = "gregal", name = "a", title = "Comparativa d'auriculars", at = java.time.OffsetDateTime.now().minusHours(1).toString()),

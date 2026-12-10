@@ -30,7 +30,7 @@ class HandoffThreadTest {
     @Test fun aHandoffIsDrawnAsTheAskersRowWithTheNewDivider() {
         // Un port tancat: sense connexió, el fil real de l'ordinador no substitueix el de la prova.
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")) }
-        val wind = Wind("mestral", "Mestral", "#A8CDE2", "recerca")
+        val wind = Vent("mestral", "Mestral", "#A8CDE2", "recerca")
         chats(vm).value = mapOf(wind.id to listOf(
             GregalViewModel.PetMsg("pet", "Hola, soc el Mestral", ts = 1L),
             GregalViewModel.PetMsg("user", "Encàrrec de Lluerna: mira el preu", ts = 2L, by = MsgBy("lluerna", "Lluerna")),

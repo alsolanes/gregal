@@ -692,7 +692,7 @@ class GregalApi(val base: String, val token: String) {
     fun getPetChat(petId: String): List<GregalViewModel.PetMsg> =
         getAs<HistoryDto>("/api/companion/chat?pet=$petId").history.map { it.toPetMsg() }
 
-    fun getWinds(): List<Wind> = Wind.parse(getWindsRaw())
+    fun getWinds(): List<Vent> = Vent.parse(getWindsRaw())
 
     /** La resposta tal qual: el mòbil la desa com a còpia per quan el servidor no respongui. */
     fun getWindsRaw(): String = read("/api/winds")
@@ -784,7 +784,7 @@ class GregalApi(val base: String, val token: String) {
 
     /** Information snapshots, not conversation backups. Record IDs are NOT wind IDs. */
     data class WindLibraryItem(
-        val id: String, val kind: String, val wind: Wind,
+        val id: String, val kind: String, val wind: Vent,
         val memory: String = "", val knowledge: String = "",
         val skills: List<Coneixement> = emptyList(), val created: String = "", val origin: String = "",
     ) {
@@ -830,7 +830,7 @@ class GregalApi(val base: String, val token: String) {
                 val id = requireNotNull(item.id) { "Invalid library identity" }
                 val kind = requireNotNull(item.kind) { "Invalid library kind" }
                 val windObj = requireNotNull(item.wind) { "Invalid library wind" }
-                val wind = Wind.parse(JsonObject(mapOf("winds" to JsonArray(listOf(windObj)))).toString()).single()
+                val wind = Vent.parse(JsonObject(mapOf("winds" to JsonArray(listOf(windObj)))).toString()).single()
                 require(id.isNotBlank() && wind.id.isNotBlank()) { "Invalid library identity" }
                 WindLibraryItem(id, kind, wind, item.memory, item.knowledge,
                     item.skills.map { sk ->

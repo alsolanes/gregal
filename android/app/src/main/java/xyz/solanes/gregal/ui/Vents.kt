@@ -63,7 +63,7 @@ internal fun quietNow(active: Boolean): Long {
 }
 
 /** Un vent del catàleg: id, nom, color (#RRGGBB), rol de la UI i cara. */
-data class Wind(
+data class Vent(
     val id: String,
     val name: String,
     val color: String,
@@ -95,12 +95,12 @@ data class Wind(
         pack = avatar, bearing = windDirection(id, name), windId = windId(id, name))
 
     companion object {
-        fun parse(raw: String): List<Wind> {
+        fun parse(raw: String): List<Vent> {
             val o = JSONObject(raw)
             val a = o.optJSONArray("winds") ?: JSONArray()
             return (0 until a.length()).mapNotNull { i ->
                 val w = a.optJSONObject(i) ?: return@mapNotNull null
-                Wind(w.optString("id"), w.optString("name"), w.optString("color"), w.optString("role"), w.optString("style").ifBlank { "pso" }, w.optString("persona"), w.optString("specialty"), w.optString("kit"), w.optString("squad"), w.optString("followups").ifBlank { "on" }, w.optString("avatar"), w.optString("photo"))
+                Vent(w.optString("id"), w.optString("name"), w.optString("color"), w.optString("role"), w.optString("style").ifBlank { "pso" }, w.optString("persona"), w.optString("specialty"), w.optString("kit"), w.optString("squad"), w.optString("followups").ifBlank { "on" }, w.optString("avatar"), w.optString("photo"))
             }
         }
     }
@@ -118,7 +118,7 @@ data class WindLive(
     /** Tempesta: l'estat de cada agent mentre treballen (buit en un torn normal). */
     val tempesta: List<TempestaAgent> = emptyList(),
     /** Els vents que l'eina wind consulta ara (163); buit si no en pregunta cap de concret. */
-    val asking: List<Wind> = emptyList(),
+    val asking: List<Vent> = emptyList(),
 ) {
     val mood: WindMood get() = if (phase == "tool" && tool.isNotBlank()) {
         windMoodOf(state = "working", activity = tool, writing = writing, voices = voices)
@@ -359,7 +359,7 @@ data class CrewReuse(val id: String, val name: String, val role: String, val why
 
 /** Un especialista nou per a l'encàrrec, amb color, cara i ofici propis. */
 data class CrewNew(val name: String, val role: String, val kit: String, val persona: String, val why: String, val color: String, val style: String) {
-    val wind: Wind get() = Wind("", name, color, role, style, specialty = kit)
+    val wind: Vent get() = Vent("", name, color, role, style, specialty = kit)
     fun json(): JSONObject = JSONObject().put("name", name).put("role", role).put("kit", kit)
         .put("persona", persona).put("why", why).put("color", color).put("style", style)
 }

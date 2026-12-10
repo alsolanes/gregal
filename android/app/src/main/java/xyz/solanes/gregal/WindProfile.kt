@@ -7,14 +7,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Authenticated profile. Topic knowledge and personal memory are distinct stores. */
-data class WindProfile(val wind: Wind, val knowledge: String, val personalMemory: String,
+data class WindProfile(val wind: Vent, val knowledge: String, val personalMemory: String,
     /** L'ofici del vent (null si el seu ofici no té kit al servidor). */
     val trade: WindTrade? = null) {
     companion object {
         fun parse(raw: String): WindProfile {
             val obj = JSONObject(raw)
             val wind = obj.getJSONObject("wind")
-            val parsed = Wind.parse(JSONObject().put("winds", JSONArray().put(wind)).toString()).first()
+            val parsed = Vent.parse(JSONObject().put("winds", JSONArray().put(wind)).toString()).first()
             return WindProfile(parsed, obj.optString("knowledge"), obj.optString("personal_memory"),
                 WindTrade.parse(obj.optJSONObject("trade")))
         }

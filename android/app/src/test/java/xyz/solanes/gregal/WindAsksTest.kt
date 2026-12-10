@@ -88,7 +88,7 @@ class WindAsksTest {
     }
 
     // Targetes per aprovar (103): la cara del vent hi seu a sobre, amb el pas i una vista prèvia.
-    private val zefir = Wind("zefir", "Zèfir", "#29BCA3", "web")
+    private val zefir = Vent("zefir", "Zèfir", "#29BCA3", "web")
     private fun offlineVm() = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
         .also { it.setConn(Conn("127.0.0.1", "9", "", local = true)) }
     private fun showAsk(vm: GregalViewModel, ask: GregalApi.WindAsk, lang: String = "en") {

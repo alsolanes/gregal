@@ -101,7 +101,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun VentsChatHeader(
     lang: String, title: String, subtitle: String, accent: Color, style: WindStyle,
-    mood: WindMood, faces: List<Wind> = emptyList(), onBack: () -> Unit, onProfile: () -> Unit,
+    mood: WindMood, faces: List<Vent> = emptyList(), onBack: () -> Unit, onProfile: () -> Unit,
     onWiki: (() -> Unit)? = null,
     /** Sessions (fils) d'aquest vent: «…» → llista de converses. */
     onSessions: (() -> Unit)? = null,
@@ -117,7 +117,7 @@ internal fun VentsChatHeader(
     /** Portada de Gregal: només la cara, petita i flotant, sense nom ni fons (B14). */
     compact: Boolean = false,
     /** El vent del xat: el seu ofici va en pastilla al costat del nom. */
-    wind: Wind? = null,
+    wind: Vent? = null,
     /** Xat d'un vent: la cara no és aquí sinó un forat on hi vola la del xat (109), que és una de sola. */
     faceSlot: Modifier? = null,
     /** «Fons del xat» al «…» (WindChatLook.kt). */
@@ -278,7 +278,7 @@ internal fun windNameColor(accent: Color, ink: Color): Color = androidx.compose.
  * són text corrent, sense bombolla; el color del vent és aquí i als accents.
  */
 @Composable
-internal fun WindByline(name: String, accent: Color, face: Wind? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+internal fun WindByline(name: String, accent: Color, face: Vent? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     Row(modifier.padding(top = 2.dp)
         .then(if (onClick != null) Modifier.heightIn(min = 32.dp).clickable(onClick = onClick) else Modifier)
         .testTag("wind-byline"),
@@ -501,7 +501,7 @@ internal fun ChatCircleButton(icon: androidx.compose.ui.graphics.vector.ImageVec
 @Composable
 private fun CenteredChatHeader(
     lang: String, title: String, subtitle: String, accent: Color, style: WindStyle, mood: WindMood,
-    faces: List<Wind>, onBack: () -> Unit, onProfile: () -> Unit, onComputer: (() -> Unit)?,
+    faces: List<Vent>, onBack: () -> Unit, onProfile: () -> Unit, onComputer: (() -> Unit)?,
     onWiki: (() -> Unit)?, onSessions: (() -> Unit)?, onTransfer: (() -> Unit)?,
     menu: Boolean = false,
     compact: Boolean = false,

@@ -40,7 +40,7 @@ class WindMinairoTest {
     private val six = listOf(
         "Tramuntana" to "#5B8DEF" to "pso", "Xaloc" to "#EFA68F" to "bss", "Bit" to "#29ADFF" to "eon",
         "Garbí" to "#F2C14E" to "mto", "Llevant" to "#3FAE73" to "pon", "Mestral" to "#8E6CD9" to "bts",
-    ).map { (nc, code) -> Wind(nc.first.lowercase(), nc.first, nc.second, "r", style = code, avatar = "minairo") }
+    ).map { (nc, code) -> Vent(nc.first.lowercase(), nc.first, nc.second, "r", style = code, avatar = "minairo") }
 
     @Test fun `a wind whose own avatar is minairo is drawn as one in Free mode`() {
         assertTrue("minairo" in windPacks)
@@ -95,7 +95,7 @@ class WindMinairoTest {
     private val rose = listOf(
         "tramuntana" to "#A8CDE2" to "pso", "xaloc" to "#EFA68F" to "eto", "llevant" to "#E8AEC2" to "pto", "mestral" to "#BFCFA4" to "esn",
         "gregal" to "#C1B4DE" to "mso", "ponent" to "#EACF87" to "mon", "migjorn" to "#9ED3C5" to "bss", "garbi" to "#F5B45D" to "pso",
-    ).map { (ic, code) -> Wind(ic.first, ic.first.replaceFirstChar { it.uppercase() }, ic.second, "r", style = code, avatar = "minairo") }
+    ).map { (ic, code) -> Vent(ic.first, ic.first.replaceFirstChar { it.uppercase() }, ic.second, "r", style = code, avatar = "minairo") }
 
     @Composable private fun sheet(bg: Color, tag: String) {
         Column(Modifier.testTag(tag).background(bg).padding(8.dp)) {

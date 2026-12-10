@@ -138,7 +138,7 @@ class VentsOfflineTest {
         a.saveWinds("""{"winds":[{"id":"xaloc","name":"Xaloc"}]}""")
         a.saveChat("xaloc", listOf(msg("user", "hola", 1), msg("pet", "ei", 2)))
         a.saveOutbox(listOf(OutboxItem("xaloc", "després", 3)))
-        assertEquals("xaloc", Wind.parse(a.windsRaw()!!).single().id)
+        assertEquals("xaloc", Vent.parse(a.windsRaw()!!).single().id)
         assertEquals(listOf("hola", "ei"), a.chat("xaloc")!!.map { it.text })
         assertEquals(1, a.outbox().size)
         assertTrue(a.savedAt() > 0)

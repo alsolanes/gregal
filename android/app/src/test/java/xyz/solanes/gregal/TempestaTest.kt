@@ -103,7 +103,7 @@ class MdEscapeTest {
 }
 
 class DrawerWindsTest {
-    private fun w(id: String) = Wind(id, id.replaceFirstChar { it.uppercase() }, "#8193FF", "")
+    private fun w(id: String) = Vent(id, id.replaceFirstChar { it.uppercase() }, "#8193FF", "")
 
     @org.junit.Test fun gregalAPartICincRecentsPrimer() {
         val winds = listOf(w("gregal"), w("a"), w("b"), w("c"), w("d"), w("e"), w("f"), w("g"))

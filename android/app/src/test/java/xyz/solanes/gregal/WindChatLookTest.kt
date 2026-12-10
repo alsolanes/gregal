@@ -102,7 +102,7 @@ class WindChatLookTest {
 
     @Test fun laFotoDelVentArribaAlCatàleg() {
         val raw = """{"winds":[{"id":"xaloc","name":"Xaloc","color":"#EFA68F","role":"r","photo":"/api/winds/photo?wind=xaloc&v=12"},{"id":"garbi","name":"Garbí","color":"#8193FF","role":"r"}]}"""
-        val ws = Wind.parse(raw)
+        val ws = Vent.parse(raw)
         assertEquals("/api/winds/photo?wind=xaloc&v=12", ws[0].photo)
         assertEquals("", ws[1].photo)
     }

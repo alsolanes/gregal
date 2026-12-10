@@ -284,10 +284,10 @@ fun GregalApi.searchWeatherPlaces(q: String): List<WeatherPlace> =
     WeatherJson.places(get("/api/winds/weather/places?q=" + java.net.URLEncoder.encode(q, "UTF-8")).toString())
 
 /** El vent del temps d'entre els teus (l'ofici «weather»). */
-fun weatherWind(winds: List<Wind>): Wind? = winds.firstOrNull { it.kit == "weather" || it.specialty == "weather" }
+fun weatherWind(winds: List<Vent>): Vent? = winds.firstOrNull { it.kit == "weather" || it.specialty == "weather" }
 
 /** Els membres d'una colla que ja tens (com a mínim un) però que encara no hi són tots. */
-fun missingSquadMembers(squads: List<GregalApi.Squad>, winds: List<Wind>): Pair<GregalApi.Squad, List<GregalApi.SquadMember>>? {
+fun missingSquadMembers(squads: List<GregalApi.Squad>, winds: List<Vent>): Pair<GregalApi.Squad, List<GregalApi.SquadMember>>? {
     for (s in squads) {
         val mine = winds.filter { it.squad == s.id }
         if (mine.isEmpty()) continue

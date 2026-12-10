@@ -147,7 +147,7 @@ class VentsRecencyTest {
         store.completed(conn, "wind", "a", history, 400L)
         store.completed(conn, "rot", "g", history, 900L)
         val recreated = VentsRecency(prefs)
-        val winds = listOf(Wind("a", "A", "#123456", ""), Wind("b", "B", "#123456", ""))
+        val winds = listOf(Vent("a", "A", "#123456", ""), Vent("b", "B", "#123456", ""))
         val rows = ventsInbox(winds, listOf(Rotllana("g", "G", listOf("a"))),
             mapOf("a" to recreated.restore(conn, "wind", "a", legacy()), "b" to recreated.restore(conn, "wind", "b", legacy())),
             mapOf("g" to recreated.restore(conn, "rot", "g", legacy())))

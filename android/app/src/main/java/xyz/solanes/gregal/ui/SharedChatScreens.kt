@@ -116,7 +116,7 @@ internal fun SharedInvitePopup(vm: GregalViewModel, lang: String, onAccepted: (S
 
 /** Crear un xat compartit: nom, els meus vents que hi parlen i les persones del servidor. */
 @Composable
-internal fun SharedChatCreator(vm: GregalViewModel, lang: String, winds: List<Wind>, onClose: () -> Unit, onOpened: (String) -> Unit) {
+internal fun SharedChatCreator(vm: GregalViewModel, lang: String, winds: List<Vent>, onClose: () -> Unit, onOpened: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     val pickedWinds = remember { mutableStateListOf<String>() }
     val pickedPeople = remember { mutableStateListOf<String>() }

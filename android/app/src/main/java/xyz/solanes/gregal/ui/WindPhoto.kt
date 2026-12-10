@@ -196,7 +196,7 @@ internal fun SquareCropDialog(lang: String, uri: Uri, accent: Color, onCancel: (
  * si ja en té, «Treu la foto» (torna la cara dibuixada).
  */
 @Composable
-internal fun WindPhotoRow(vm: GregalViewModel, lang: String, wind: Wind) {
+internal fun WindPhotoRow(vm: GregalViewModel, lang: String, wind: Vent) {
     val photos by vm.windPhotos.collectAsState()
     var picked by remember { mutableStateOf<Uri?>(null) }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(

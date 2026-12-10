@@ -41,7 +41,7 @@ class WindOriginStateTest {
     @Test fun changingAccountClearsAllCompanionStateEvenOnSameHost() {
         val v = vm()
         v.setConn(Conn("server.example", "8090", "token-a", "alice"))
-        val w = Wind("tramuntana", "Tramuntana", "#FF9F00", "música")
+        val w = Vent("tramuntana", "Tramuntana", "#FF9F00", "música")
         seed(v, "_winds", listOf(w))
         seed(v, "_windChat", mapOf(w.id to listOf(GregalViewModel.PetMsg("pet", "privat"))))
         seed(v, "_rotllanes", listOf(Rotllana("group", "Casa", listOf(w.id))))

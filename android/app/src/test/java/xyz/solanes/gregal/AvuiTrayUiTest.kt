@@ -27,9 +27,9 @@ class AvuiTrayUiTest {
     @get:Rule val ui = createComposeRule()
 
     private val winds = listOf(
-        Wind("xaloc", "Xaloc", "#EFA68F", "agenda"),
-        Wind("gregal", "Gregal", "#4F5BE8", "notícies"),
-        Wind("garbi", "Garbí", "#29BCA3", "casa"),
+        Vent("xaloc", "Xaloc", "#EFA68F", "agenda"),
+        Vent("gregal", "Gregal", "#4F5BE8", "notícies"),
+        Vent("garbi", "Garbí", "#29BCA3", "casa"),
     )
 
     private fun sample() = AvuiView(
@@ -78,7 +78,7 @@ class AvuiTrayUiTest {
     @Test fun laTargetaDiuLOficiDelVentQueHiPortaLaNovetat() {
         // La cara de la targeta d'Avui és de 30 dp i no porta l'eina de l'ofici:
         // un vent del paquet sense rol es reconeix per l'especialitat traduïda.
-        val oreig = Wind("oreig", "Oreig", "#EFA68F", "", specialty = "music")
+        val oreig = Vent("oreig", "Oreig", "#EFA68F", "", specialty = "music")
         val view = AvuiView("2026-11-10",
             listOf(AvuiCard("c9", "oreig", "Oreig", "brief", "now", "Concert de nit al pavelló", why = "Porta la jaqueta")),
             emptyList(), emptyList(), emptyList(), 0, AvuiSettings())

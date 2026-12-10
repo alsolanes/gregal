@@ -8,8 +8,8 @@ import org.junit.Test
 
 /** Mencions @Nom: desplegable mentre s'escriu i resolució en enviar. */
 class MentionTest {
-    private val xaloc = Wind("x", "Xaloc", "#EFA68F", "música")
-    private val marinada = Wind("m", "Marinada", "#EFC69A", "calma")
+    private val xaloc = Vent("x", "Xaloc", "#EFA68F", "música")
+    private val marinada = Vent("m", "Marinada", "#EFC69A", "calma")
     private val winds = listOf(xaloc, marinada)
 
     @Test fun `arroba sola ofereix tots`() {

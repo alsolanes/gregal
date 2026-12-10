@@ -290,7 +290,7 @@ private fun CapChip(icon: String, label: String, highlight: Boolean = false, ena
  * decidir res, va sola al cap d'uns segons.
  */
 @Composable
-internal fun CapDecisionRow(vm: GregalViewModel, lang: String, p: GregalViewModel.CapPending, winds: List<Wind>, course: Boolean, going: Boolean) {
+internal fun CapDecisionRow(vm: GregalViewModel, lang: String, p: GregalViewModel.CapPending, winds: List<Vent>, course: Boolean, going: Boolean) {
     val d = p.decision
     val who = d.winds.mapNotNull { id -> winds.firstOrNull { it.id == id } }
     var other by remember { mutableStateOf(false) }

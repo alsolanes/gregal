@@ -8,9 +8,9 @@ import org.junit.Test
 
 class GroupInboxTest {
     private val winds = listOf(
-        Wind("a", "Marinada", "#EFC69A", "calma"),
-        Wind("b", "Xaloc", "#EFA68F", "música"),
-        Wind("c", "Ponent", "#C9B8FF", "llibres"),
+        Vent("a", "Marinada", "#EFC69A", "calma"),
+        Vent("b", "Xaloc", "#EFA68F", "música"),
+        Vent("c", "Ponent", "#C9B8FF", "llibres"),
     )
     private val chats = mapOf(
         "a" to listOf(GregalViewModel.PetMsg("pet", "Coses", ts = 3000)),

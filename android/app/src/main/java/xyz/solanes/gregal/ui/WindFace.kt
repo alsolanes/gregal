@@ -118,10 +118,10 @@ internal fun windMotionEnabled(): Boolean {
  * Desat com a tres lletres al backend (p.ex. "pso" = punts/somriure/bola),
  * i una quarta si la persona tria el color de la barretina del minairó.
  * `kit` és l'especialitat d'un vent de colla ("shopping", "frontend"…): li dona
- * peus i l'eina del seu ofici. No es desa amb l'estil; ve de Wind.specialty.
+ * peus i l'eina del seu ofici. No es desa amb l'estil; ve de Vent.specialty.
  */
 data class WindStyle(val eyes: WindEyes = WindEyes.DOTS, val mouth: WindMouth = WindMouth.SMILE, val shape: WindShape = WindShape.BALL, val kit: String = "",
-    /** The wind's own avatar pack (Wind.avatar) and the bearing it blows from (windDirection): they come from the wind, not the style code. */
+    /** The wind's own avatar pack (Vent.avatar) and the bearing it blows from (windDirection): they come from the wind, not the style code. */
     val pack: String = "", val bearing: Int = 0,
     /** windId: what seeds the Mapa de vent picture, so the same wind always gets the same one. */
     val windId: String = "",
@@ -767,7 +767,7 @@ internal object WindFigure {
 }
 
 /** A wind's still face as a bitmap, for a notification's large icon: drawn without a window, as a list avatar. */
-internal fun windFaceBitmap(wind: Wind, theme: String, px: Int = 128): android.graphics.Bitmap {
+internal fun windFaceBitmap(wind: Vent, theme: String, px: Int = 128): android.graphics.Bitmap {
     val accent = Color(wind.argb)
     val style = wind.faceStyle
     val pack = windPack(theme, style)

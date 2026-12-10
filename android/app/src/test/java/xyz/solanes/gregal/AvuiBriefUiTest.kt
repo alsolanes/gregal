@@ -26,10 +26,10 @@ class AvuiBriefUiTest {
     @get:Rule val ui = createComposeRule()
 
     private val winds = listOf(
-        Wind("garbi", "Garbí", "#29BCA3", "casa"),
-        Wind("xaloc", "Xaloc", "#EFA68F", "futbol"),
-        Wind("oratge", "Oratge", "#4F5BE8", "temps", kit = "weather"),
-        Wind("mestral", "Mestral", "#B07CE8", "lectura"),
+        Vent("garbi", "Garbí", "#29BCA3", "casa"),
+        Vent("xaloc", "Xaloc", "#EFA68F", "futbol"),
+        Vent("oratge", "Oratge", "#4F5BE8", "temps", kit = "weather"),
+        Vent("mestral", "Mestral", "#B07CE8", "lectura"),
     )
 
     private fun sample() = AvuiView(

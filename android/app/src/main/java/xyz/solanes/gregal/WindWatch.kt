@@ -464,7 +464,7 @@ object WindNotifications {
     private fun windLook(ctx: Context, source: String, windId: String): Pair<Int, android.graphics.Bitmap>? {
         val raw = VentsOffline.store(ctx, source).windsRaw() ?: return null
         return try {
-            val wind = Wind.parse(raw).firstOrNull { it.id == windId } ?: return null
+            val wind = Vent.parse(raw).firstOrNull { it.id == windId } ?: return null
             wind.argb.toInt() to windFaceBitmap(wind, avatarThemeOf(raw))
         } catch (_: org.json.JSONException) {
             null

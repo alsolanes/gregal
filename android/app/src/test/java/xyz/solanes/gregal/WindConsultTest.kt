@@ -26,9 +26,9 @@ import org.robolectric.annotation.LooperMode
 @LooperMode(LooperMode.Mode.PAUSED)
 class WindConsultTest {
     @get:Rule val ui = createComposeRule()
-    private val mestral = Wind("mestral", "Mestral", "#A8CDE2", "recerca")
-    private val llevant = Wind("llevant", "Llevant", "#E2B8A8", "codi")
-    private val xaloc = Wind("xaloc", "Xaloc", "#B8E2A8", "dades")
+    private val mestral = Vent("mestral", "Mestral", "#A8CDE2", "recerca")
+    private val llevant = Vent("llevant", "Llevant", "#E2B8A8", "codi")
+    private val xaloc = Vent("xaloc", "Xaloc", "#B8E2A8", "dades")
     private val api = GregalApi("http://127.0.0.1:9", "")
 
     private fun <T> flow(vm: GregalViewModel, name: String) = when (name) {
@@ -41,7 +41,7 @@ class WindConsultTest {
     private fun open(msgs: List<GregalViewModel.PetMsg>, live: WindLive? = null, newFrom: Int? = null): GregalViewModel {
         // Un port tancat: el fil que el test hi posa no el substitueix cap servidor real.
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")) }
-        flow<List<Wind>>(vm, "_winds").value = listOf(mestral, llevant, xaloc)
+        flow<List<Vent>>(vm, "_winds").value = listOf(mestral, llevant, xaloc)
         flow<Map<String, List<GregalViewModel.PetMsg>>>(vm, "_windChat").value = mapOf(mestral.id to msgs)
         if (live != null) flow<Map<String, WindLive>>(vm, "_windLive").value = mapOf(mestral.id to live)
         if (newFrom != null) vm.windNew.at.value = mapOf(mestral.id to newFrom)
@@ -53,7 +53,7 @@ class WindConsultTest {
         return vm
     }
 
-    private fun consult(w: Wind, text: String) = GregalViewModel.PetMsg("pet", text, w.id, w.name, kind = "consult")
+    private fun consult(w: Vent, text: String) = GregalViewModel.PetMsg("pet", text, w.id, w.name, kind = "consult")
 
     @Test fun theActivityCarriesTheConsultedWinds() {
         val e = api.parseWindStreamEvent("activity", """{"phase":"tool","tool":"wind","step":2,"winds":["llevant"]}""")

@@ -8,7 +8,7 @@ internal data class VentsInboxRow(
     val key: String,
     val title: String,
     val preview: String,
-    val members: List<Wind>,
+    val members: List<Vent>,
     val timestamp: Long,
     /** Hi ha missatges, encara que siguin antics i sense hora. */
     val hasMessages: Boolean = timestamp > 0,
@@ -31,7 +31,7 @@ internal fun inboxPreview(text: String): String = stripMdInline(
 ).replace(WHITESPACE, " ").trim()
 
 internal fun ventsInbox(
-    winds: List<Wind>, groups: List<Rotllana>,
+    winds: List<Vent>, groups: List<Rotllana>,
     chats: Map<String, List<GregalViewModel.PetMsg>>,
     groupChats: Map<String, List<GregalViewModel.PetMsg>>,
     query: String = "",
@@ -42,7 +42,7 @@ internal fun ventsInbox(
         .replace(MARKS, "").lowercase(java.util.Locale.ROOT)
     val needle = searchable(query.trim())
     val rows = mutableListOf<VentsInboxRow>()
-    fun add(key: String, title: String, fallback: String, members: List<Wind>, messages: List<GregalViewModel.PetMsg>) {
+    fun add(key: String, title: String, fallback: String, members: List<Vent>, messages: List<GregalViewModel.PetMsg>) {
         val identityMatches = needle.isEmpty() || searchable(title + " " + fallback + " " + members.joinToString(" ") { it.name + " " + it.role }).contains(needle)
         val match = if (needle.isEmpty()) null else messages.lastOrNull { searchable(it.text).contains(needle) }
         if (!identityMatches && match == null) return

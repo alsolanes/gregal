@@ -34,7 +34,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun WindProfileDialog(vm: GregalViewModel, lang: String, wind: Wind, onDismiss: () -> Unit) {
+internal fun WindProfileDialog(vm: GregalViewModel, lang: String, wind: Vent, onDismiss: () -> Unit) {
     val profile by vm.windProfile.collectAsState()
     val busy by vm.windProfileBusy.collectAsState()
     val error by vm.windProfileError.collectAsState()
@@ -54,7 +54,7 @@ internal fun WindProfileDialog(vm: GregalViewModel, lang: String, wind: Wind, on
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, profile: WindProfile?, busy: Boolean, error: String?,
+internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Vent, profile: WindProfile?, busy: Boolean, error: String?,
     messages: List<GregalViewModel.PetMsg>, routines: List<GregalApi.WindRutina>, onDismiss: () -> Unit, onRetry: () -> Unit, onEdit: () -> Unit,
     onSaveKnowledge: (String, (Boolean) -> Unit) -> Unit, onChat: () -> Unit = {}) {
     var tab by remember(wind.id) { mutableStateOf(0) }
@@ -301,7 +301,7 @@ private fun bgHealthRow(lang: String, vm: GregalViewModel) {
  *  es reprograma ell sol per quan acabi el proper esdeveniment del tema
  *  (p. ex. un partit). */
 @Composable
-private fun heartbeatRow(lang: String, vm: GregalViewModel, wind: Wind) {
+private fun heartbeatRow(lang: String, vm: GregalViewModel, wind: Vent) {
     val jobs by vm.jobs.collectAsState()
     val job = jobs.firstOrNull { it.isHeartbeatOf(wind.id) }
     var pending by remember(wind.id) { mutableStateOf(false) }
@@ -325,7 +325,7 @@ private fun heartbeatRow(lang: String, vm: GregalViewModel, wind: Wind) {
 
 /** El que el vent recorda de tu (memòria pròpia, editable). */
 @Composable
-private fun VentMemorySection(vm: GregalViewModel, lang: String, wind: Wind) {
+private fun VentMemorySection(vm: GregalViewModel, lang: String, wind: Vent) {
     val detall by vm.ventDetall.collectAsState()
     val (mem, _) = detall[wind.id] ?: ("" to emptyList<GregalApi.Coneixement>())
     var editing by remember(wind.id) { mutableStateOf(false) }
@@ -354,7 +354,7 @@ private fun VentMemorySection(vm: GregalViewModel, lang: String, wind: Wind) {
  *  com a coneixement. La cara s'anima segons la fase (cercant → llegint →
  *  escrivint) i la barra mostra com en va. */
 @Composable
-private fun expertRow(vm: GregalViewModel, lang: String, wind: Wind) {
+private fun expertRow(vm: GregalViewModel, lang: String, wind: Vent) {
     val expert by vm.windExpert.collectAsState()
     val est = expert[wind.id]
     LaunchedEffect(wind.id) { vm.loadWindExpertOnce(wind.id) }
@@ -403,7 +403,7 @@ private fun expertRow(vm: GregalViewModel, lang: String, wind: Wind) {
 }
 
 @Composable
-private fun VentSkillsSection(vm: GregalViewModel, lang: String, wind: Wind) {
+private fun VentSkillsSection(vm: GregalViewModel, lang: String, wind: Vent) {
     val detall by vm.ventDetall.collectAsState()
     val (_, coneix) = detall[wind.id] ?: ("" to emptyList())
     var editor by remember(wind.id) { mutableStateOf<GregalApi.Coneixement?>(null) }
@@ -441,7 +441,7 @@ private fun VentSkillsSection(vm: GregalViewModel, lang: String, wind: Wind) {
 
 /** Editor d'un coneixement: nom + descripció (índex) + cos (markdown). */
 @Composable
-private fun ConeixementEditor(vm: GregalViewModel, lang: String, wind: Wind, existing: GregalApi.Coneixement?, onClose: () -> Unit, onDelete: () -> Unit = {}) {
+private fun ConeixementEditor(vm: GregalViewModel, lang: String, wind: Vent, existing: GregalApi.Coneixement?, onClose: () -> Unit, onDelete: () -> Unit = {}) {
     var nom by remember { mutableStateOf(existing?.nom.orEmpty()) }
     var titol by remember { mutableStateOf(existing?.titol.orEmpty()) }
     var desc by remember { mutableStateOf(existing?.descripcio.orEmpty()) }
@@ -484,7 +484,7 @@ private fun ConeixementEditor(vm: GregalViewModel, lang: String, wind: Wind, exi
 
 
 @Composable
-private fun WindCardsSection(vm: GregalViewModel, lang: String, wind: Wind) {
+private fun WindCardsSection(vm: GregalViewModel, lang: String, wind: Vent) {
     val scope = rememberCoroutineScope()
     var cards by remember(wind.id) { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var title by remember(wind.id) { mutableStateOf("") }; var prompt by remember(wind.id) { mutableStateOf("") }
@@ -512,7 +512,7 @@ private fun WindCardsSection(vm: GregalViewModel, lang: String, wind: Wind) {
 
 /** Interruptor dels seguiments proactius: el vent s'ofereix a tornar-hi. */
 @Composable
-private fun followupsRow(lang: String, vm: GregalViewModel, wind: Wind) {
+private fun followupsRow(lang: String, vm: GregalViewModel, wind: Vent) {
     val winds by vm.winds.collectAsState()
     val on = (winds.firstOrNull { it.id == wind.id } ?: wind).followups != "off"
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -532,7 +532,7 @@ private fun followupsRow(lang: String, vm: GregalViewModel, wind: Wind) {
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun WindTradePanel(vm: GregalViewModel?, lang: String, wind: Wind, trade: WindTrade,
+internal fun WindTradePanel(vm: GregalViewModel?, lang: String, wind: Vent, trade: WindTrade,
     onActivate: ((WindTradeWatch, (Boolean) -> Unit) -> Unit)? = null, onExpert: (() -> Unit)? = null,
     /** Nivell, xifres i fonts. La fitxa del vent les mostra plegades a «Instruccions i ofici». */
     showStats: Boolean = true) {
@@ -587,7 +587,7 @@ private fun TradeStats(lang: String, trade: WindTrade, accent: Color) {
 }
 
 @Composable
-private fun TradeWatchRow(vm: GregalViewModel?, lang: String, wind: Wind, w: WindTradeWatch, accent: Color,
+private fun TradeWatchRow(vm: GregalViewModel?, lang: String, wind: Vent, w: WindTradeWatch, accent: Color,
     onActivate: ((WindTradeWatch, (Boolean) -> Unit) -> Unit)?) {
     // null: sense tocar; true: activada; false: ha fallat (es pot tornar a provar).
     var state by remember(wind.id, w) { mutableStateOf<Boolean?>(null) }

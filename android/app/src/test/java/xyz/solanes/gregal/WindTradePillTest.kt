@@ -18,36 +18,36 @@ import androidx.compose.ui.test.junit4.createComposeRule
  */
 class WindTradePillTest {
     @Test fun rolManaSobreLEspecialitat() {
-        val w = Wind("w-1", "Garbí", "#29BCA3", "Compress i preus", specialty = "shopping")
+        val w = Vent("w-1", "Garbí", "#29BCA3", "Compress i preus", specialty = "shopping")
         assertEquals("Compress i preus", windTradeLabel("ca", w))
         assertEquals("Compress i preus", windTradeLabel("en", w))
     }
 
     @Test fun rolEsRetalla() {
-        val w = Wind("w-2", "Xaloc", "#29BCA3", "  música i cançons  ")
+        val w = Vent("w-2", "Xaloc", "#29BCA3", "  música i cançons  ")
         assertEquals("música i cançons", windTradeLabel("ca", w))
     }
 
     @Test fun senseRolTradueixLEspecialitat() {
-        val w = Wind("w-3", "Oreig", "#4F5BE8", "", specialty = "weather")
+        val w = Vent("w-3", "Oreig", "#4F5BE8", "", specialty = "weather")
         assertEquals("el temps", windTradeLabel("ca", w))
         assertEquals("weather", windTradeLabel("en", w))
     }
 
     @Test fun especialitatDesconegudaEsQuedaLaClau() {
-        val w = Wind("w-4", "Llevant", "#29BCA3", "", specialty = "cartografia")
+        val w = Vent("w-4", "Llevant", "#29BCA3", "", specialty = "cartografia")
         assertEquals("cartografia", windTradeLabel("ca", w))
     }
 
     @Test fun elKitFallaDarrereDeLEspecialitat() {
-        val w = Wind("w-5", "Migjorn", "#29BCA3", "", kit = "cooking")
+        val w = Vent("w-5", "Migjorn", "#29BCA3", "", kit = "cooking")
         assertEquals("cuina", windTradeLabel("ca", w))
         assertEquals("cooking", windTradeLabel("en", w))
     }
 
     @Test fun senseResNoDiuRes() {
-        assertEquals("", windTradeLabel("ca", Wind("w-6", "Brisa", "#29BCA3", "")))
-        assertEquals("", windTradeLabel("en", Wind("w-7", "Brisa", "#29BCA3", "   ")))
+        assertEquals("", windTradeLabel("ca", Vent("w-6", "Brisa", "#29BCA3", "")))
+        assertEquals("", windTradeLabel("en", Vent("w-7", "Brisa", "#29BCA3", "   ")))
     }
 
     @Test fun totsElsKitsTenenEtiqueta() {
@@ -57,7 +57,7 @@ class WindTradePillTest {
             "backend", "testing", "security", "delivery", "cooking", "weather", "travel",
             "fitness", "finance", "movies")
         for (k in kits) {
-            val w = Wind("w-$k", "V", "#29BCA3", "", specialty = k)
+            val w = Vent("w-$k", "V", "#29BCA3", "", specialty = k)
             assertTrue("$k sense etiqueta en català", windTradeLabel("ca", w).isNotBlank())
             assertTrue("$k sense etiqueta en anglès", windTradeLabel("en", w).isNotBlank())
         }
@@ -70,17 +70,17 @@ class WindTradePillTest {
 class WindTradePillUiTest {
     @get:Rule val ui = createComposeRule()
 
-    private fun pill(w: Wind) = ui.setContent { WindTradePill("ca", w) }
+    private fun pill(w: Vent) = ui.setContent { WindTradePill("ca", w) }
 
     @Test fun senseFeinaNoPintaCapPastilla() {
-        pill(Wind("w-8", "Brisa", "#29BCA3", ""))
+        pill(Vent("w-8", "Brisa", "#29BCA3", ""))
         var buides = -1
         ui.runOnIdle { buides = ui.onAllNodes(hasText("")).fetchSemanticsNodes().size }
         assertEquals(0, buides)
     }
 
     @Test fun pintaLaFeinaDelVent() {
-        pill(Wind("w-9", "Garbí", "#29BCA3", "Compres i preus"))
+        pill(Vent("w-9", "Garbí", "#29BCA3", "Compres i preus"))
         ui.runOnIdle { ui.onNodeWithText("Compres i preus").assertExists() }
     }
 }

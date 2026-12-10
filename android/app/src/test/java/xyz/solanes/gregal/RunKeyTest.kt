@@ -9,8 +9,8 @@ import org.junit.Test
 /** La cara i el nom només al primer missatge de cada ratxa del mateix
  *  parlant: si no, cada bombolla repetia cara + insígnia. */
 class RunKeyTest {
-    private val xaloc = Wind("x", "Xaloc", "#EFA68F", "música")
-    private val marinada = Wind("m", "Marinada", "#EFC69A", "calma")
+    private val xaloc = Vent("x", "Xaloc", "#EFA68F", "música")
+    private val marinada = Vent("m", "Marinada", "#EFC69A", "calma")
     private val members = listOf(xaloc, marinada)
 
     private fun pet(text: String, speakerId: String = "") =

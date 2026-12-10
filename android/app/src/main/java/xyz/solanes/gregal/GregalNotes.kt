@@ -230,7 +230,7 @@ import java.util.UUID
     }
 
     /** Seguiments proactius d'un vent: encès o apagat. */
-    internal fun GregalViewModel.setWindFollowups(wind: Wind, on: Boolean) {
+    internal fun GregalViewModel.setWindFollowups(wind: Vent, on: Boolean) {
         val source = _conn.value; val epoch = companionEpoch
         viewModelScope.launch {
             try {

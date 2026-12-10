@@ -78,7 +78,7 @@ fun windActivityTime(at: String, zone: ZoneId = ZoneId.systemDefault()): String 
 
 /** Un element: la cara del vent, l'hora, què ha fet i com ha anat. */
 @Composable
-fun WindActivityRow(lang: String, item: WindActivityItem, wind: Wind?, onOpen: (WindActivityItem) -> Unit) {
+fun WindActivityRow(lang: String, item: WindActivityItem, wind: Vent?, onOpen: (WindActivityItem) -> Unit) {
     val accent = Color(wind?.argb ?: 0xFFFF9F00)
     Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().clickable { onOpen(item) }) {

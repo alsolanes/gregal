@@ -287,7 +287,7 @@ internal fun WallpaperPicker(lang: String, current: String, accent: Color, own: 
 /** El full «Fons del xat» d'un vent, des del «…» del xat o de la seva fitxa. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WindWallpaperSheet(vm: GregalViewModel, lang: String, wind: Wind, onClose: () -> Unit) {
+internal fun WindWallpaperSheet(vm: GregalViewModel, lang: String, wind: Vent, onClose: () -> Unit) {
     val look by vm.chatLook.collectAsState()
     val accent = Color(wind.argb)
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(

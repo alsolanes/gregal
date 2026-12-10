@@ -310,9 +310,9 @@ internal fun WorkPulse(accent: Color, modifier: Modifier = Modifier, dot: Int = 
  */
 @Composable
 internal fun WindWorkDot(
-    lang: String, wind: Wind, accent: Color, label: String, open: Boolean, onToggle: () -> Unit,
+    lang: String, wind: Vent, accent: Color, label: String, open: Boolean, onToggle: () -> Unit,
     /** El vent a qui pregunta ara (163): la seva cara va al costat de l'etiqueta. */
-    asking: Wind? = null,
+    asking: Vent? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(

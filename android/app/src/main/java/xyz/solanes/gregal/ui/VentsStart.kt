@@ -70,14 +70,14 @@ import kotlin.math.sin
 internal fun VentsStartPage(
     lang: String,
     name: String,
-    winds: List<Wind>,
+    winds: List<Vent>,
     threads: List<WindThread>,
     text: String,
     onText: (String) -> Unit,
     busy: Boolean,
     onSend: (String) -> Unit,
     /** La cara tocada i on és (a l'arrel), perquè hi pugui volar fins a la capçalera del xat. */
-    onWind: (Wind, Rect) -> Unit,
+    onWind: (Vent, Rect) -> Unit,
     onThread: (WindThread) -> Unit,
     modifier: Modifier = Modifier,
     aboveComposer: @Composable () -> Unit = {},
@@ -260,9 +260,9 @@ private fun StartSection(title: String, action: Pair<String, () -> Unit>? = null
 internal const val StartWindsMax = 5
 
 /** Gregal i els vents amb qui has parlat fa menys (les recents, de la més nova a la més vella); si n'hi ha menys, la resta en ordre. */
-internal fun startWinds(winds: List<Wind>, threads: List<WindThread>, max: Int = StartWindsMax): List<Wind> {
-    val out = mutableListOf<Wind>()
-    fun add(w: Wind?) { if (w != null && w !in out && out.size < max) out += w }
+internal fun startWinds(winds: List<Vent>, threads: List<WindThread>, max: Int = StartWindsMax): List<Vent> {
+    val out = mutableListOf<Vent>()
+    fun add(w: Vent?) { if (w != null && w !in out && out.size < max) out += w }
     add(winds.firstOrNull { it.id == "gregal" })
     threads.forEach { t -> add(winds.firstOrNull { it.id == t.wind }) }
     winds.forEach { add(it) }
@@ -276,8 +276,8 @@ internal fun startFaceBreath(t: Float, index: Int): Float =
 internal const val StartFaceBreathPeriod = 3.6f
 
 @Composable
-private fun StartFaces(lang: String, winds: List<Wind>, news: Map<String, Int>, bounce: WindArrival?, working: Set<String>,
-    waiting: Set<String>, onWind: (Wind, Rect) -> Unit) {
+private fun StartFaces(lang: String, winds: List<Vent>, news: Map<String, Int>, bounce: WindArrival?, working: Set<String>,
+    waiting: Set<String>, onWind: (Vent, Rect) -> Unit) {
     val clock = if (windMotionEnabled()) rememberInfiniteTransition(label = "start-breath").animateFloat(0f, StartFaceBreathPeriod,
         infiniteRepeatable(tween((StartFaceBreathPeriod * 1000).toInt(), easing = LinearEasing)), label = "t") else null
     val list = rememberLazyListState()

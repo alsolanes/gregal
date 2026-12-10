@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class WindUiDataTest {
-    private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "música", persona = "Curiós i juganer")
+    private val xaloc = Vent("xaloc", "Xaloc", "#EFA68F", "música", persona = "Curiós i juganer")
 
     @Test fun speakerMetadataKeepsOrdinaryColonsAndUrls() {
         val message = GregalViewModel.PetMsg("pet", "https://example.org: una descoberta", "xaloc", "Xaloc")
@@ -44,11 +44,11 @@ class WindUiDataTest {
         val body = JSONObject(WindRequests.save("Nom nou", xaloc.color, xaloc.role, xaloc.style, xaloc.persona, xaloc.id))
         assertEquals("xaloc", body.getString("id"))
         assertEquals(xaloc.persona, body.getString("persona"))
-        val parsed = Wind.parse("""{"winds":[{"id":"xaloc","name":"Xaloc","color":"#EFA68F","role":"música","persona":"Curiós i juganer"}]}""").single()
+        val parsed = Vent.parse("""{"winds":[{"id":"xaloc","name":"Xaloc","color":"#EFA68F","role":"música","persona":"Curiós i juganer"}]}""").single()
         assertEquals(xaloc.persona, parsed.persona)
         assertFalse(JSONObject(WindRequests.save("Nou", "#EFA68F", "música")).has("id"))
     }
     @Test fun malformedColorDoesNotCrashUi() {
-        assertEquals(0xFFFF9F00L, Wind("x", "X", "#nope!!", "").argb)
+        assertEquals(0xFFFF9F00L, Vent("x", "X", "#nope!!", "").argb)
     }
 }

@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
  * Viu fora del ViewModel; el ViewModel hi delega i exposa els noms de sempre.
  */
 internal class VentsState {
-    val winds = MutableStateFlow<List<Wind>>(emptyList())
+    val winds = MutableStateFlow<List<Vent>>(emptyList())
     val windPhotos = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
     val avatarTheme = MutableStateFlow("folk")
     val windChat = MutableStateFlow<Map<String, List<PetMsg>>>(emptyMap())
@@ -32,7 +32,7 @@ internal class VentsState {
     val windNews = MutableStateFlow<Set<String>>(emptySet())
     val windNewsCount = MutableStateFlow<Map<String, Int>>(emptyMap())
     val windArrival = MutableStateFlow<WindArrival?>(null)
-    val activeWind = MutableStateFlow<Wind?>(null)
+    val activeWind = MutableStateFlow<Vent?>(null)
     val offline = MutableStateFlow(false)
     val offlineCopyAt = MutableStateFlow(0L)
     val outbox = MutableStateFlow<List<OutboxItem>>(emptyList())
@@ -51,7 +51,7 @@ internal class VentsState {
 }
 
 internal val GregalViewModel._winds get() = vents.winds
-val GregalViewModel.winds: StateFlow<List<Wind>> get() = vents.winds
+val GregalViewModel.winds: StateFlow<List<Vent>> get() = vents.winds
 internal val GregalViewModel._windPhotos get() = vents.windPhotos
 val GregalViewModel.windPhotos: StateFlow<Map<String, ImageBitmap>> get() = vents.windPhotos
 internal val GregalViewModel._avatarTheme get() = vents.avatarTheme
@@ -82,7 +82,7 @@ val GregalViewModel.windNewsCount: StateFlow<Map<String, Int>> get() = vents.win
 internal val GregalViewModel._windArrival get() = vents.windArrival
 val GregalViewModel.windArrival: StateFlow<WindArrival?> get() = vents.windArrival
 internal val GregalViewModel._activeWind get() = vents.activeWind
-val GregalViewModel.activeWind: StateFlow<Wind?> get() = vents.activeWind
+val GregalViewModel.activeWind: StateFlow<Vent?> get() = vents.activeWind
 internal val GregalViewModel._offline get() = vents.offline
 val GregalViewModel.offline: StateFlow<Boolean> get() = vents.offline
 internal val GregalViewModel._offlineCopyAt get() = vents.offlineCopyAt

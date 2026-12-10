@@ -100,7 +100,7 @@ class VentsExperienceTest {
         org.junit.Assert.assertEquals("wind:late", vm.ventsOpen.value)
         ui.runOnIdle {
             @Suppress("UNCHECKED_CAST")
-            vm.vents.winds.value = listOf(Wind("late", "Brisa tardana", "#A8CDE2", "Prova"))
+            vm.vents.winds.value = listOf(Vent("late", "Brisa tardana", "#A8CDE2", "Prova"))
         }
         ui.onNodeWithText("Brisa tardana").assertExists()
     }
@@ -123,7 +123,7 @@ class VentsExperienceTest {
     }
 
     @Test fun editingStartsWithExistingIdentityAndWaitsForConfirmedSave() {
-        val wind = Wind("same-id", "Marinada", "#EFC69A", "calma", persona = "Escolto amb calma.")
+        val wind = Vent("same-id", "Marinada", "#EFC69A", "calma", persona = "Escolto amb calma.")
         var closed = false
         var completion: ((Boolean) -> Unit)? = null
         var saved: WindDraft? = null
@@ -150,7 +150,7 @@ class VentsExperienceTest {
 
     @Test fun newChatAllowsOneMemberButGroupRequiresTwo() {
         // Compose excludes infinite transitions from idling; keep finite dialog setup advancing.
-        val winds = listOf(Wind("a", "Marinada", "#EFC69A", "calma"), Wind("b", "Xaloc", "#EFA68F", "música"))
+        val winds = listOf(Vent("a", "Marinada", "#EFC69A", "calma"), Vent("b", "Xaloc", "#EFA68F", "música"))
         var saved: List<String>? = null
         ui.setContent { CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
             MaterialTheme(colorScheme = LightPal.scheme()) { ConversationPicker("ca", winds, false, {}, onCreate = { _, members -> saved = members }) }
@@ -165,7 +165,7 @@ class VentsExperienceTest {
     }
 
     @Test fun profileShowsActualKnowledgeAndSeparatePersonalMemory() {
-        val wind = Wind("a", "Marinada", "#EFC69A", "calma", persona = "Escolto amb calma.")
+        val wind = Vent("a", "Marinada", "#EFC69A", "calma", persona = "Escolto amb calma.")
         val profile = WindProfile(wind, "Coneixement real del servidor", "Memòria personal real")
         ui.setContent { CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
             MaterialTheme(colorScheme = LightPal.scheme()) {
@@ -181,7 +181,7 @@ class VentsExperienceTest {
     }
 
     @Test fun groupBubbleLabelsItsActualSpeakerAndOpensTheirProfile() {
-        val wind = Wind("x", "Xaloc", "#EFA68F", "música")
+        val wind = Vent("x", "Xaloc", "#EFA68F", "música")
         var opened = false
         ui.setContent { CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
             MaterialTheme(colorScheme = LightPal.scheme()) {

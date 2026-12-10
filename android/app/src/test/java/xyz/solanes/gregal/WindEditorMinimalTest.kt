@@ -44,7 +44,7 @@ class WindEditorMinimalTest {
     }
 
     @Test fun choosingATemplateNeverDiscardsAnExistingHiddenPersona() {
-        val original = Wind("same-id", "Brisa", "#123456", "lectura", "bto", "Persona pròpia que cal conservar.")
+        val original = Vent("same-id", "Brisa", "#123456", "lectura", "bto", "Persona pròpia que cal conservar.")
         var saved: WindDraft? = null
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
@@ -71,7 +71,7 @@ class WindEditorMinimalTest {
     }
 
     @Test fun savingPreservesTheHiddenDraftAndWaitsForConfirmation() {
-        val original = Wind("stable-id", "Brisa", "#123456", "lectura", "bto", "Persona que no es pot perdre.")
+        val original = Vent("stable-id", "Brisa", "#123456", "lectura", "bto", "Persona que no es pot perdre.")
         var saved: WindDraft? = null
         var complete: ((Boolean) -> Unit)? = null
         var closed = false
@@ -94,7 +94,7 @@ class WindEditorMinimalTest {
     }
 
     @Test fun aiSuggestionKeepsTheRealCallbackErrorAndResultPaths() {
-        val original = Wind("suggest", "Brisa", "#123456", "lectura", "bto", "Persona original.")
+        val original = Vent("suggest", "Brisa", "#123456", "lectura", "bto", "Persona original.")
         var failure: (() -> Unit)? = null
         var suggestion: ((String, String) -> Unit)? = null
         var saved: WindDraft? = null
@@ -151,7 +151,7 @@ class WindEditorMinimalTest {
     }
 
     private fun render(
-        wind: Wind?,
+        wind: Vent?,
         onBack: () -> Unit = {},
         onSuggest: (String, String, () -> Unit, (String, String) -> Unit) -> Unit = { _, _, _, _ -> error("Unexpected suggestion") },
         onSave: (WindDraft, (Boolean) -> Unit) -> Unit = { _, _ -> error("Unexpected save") },

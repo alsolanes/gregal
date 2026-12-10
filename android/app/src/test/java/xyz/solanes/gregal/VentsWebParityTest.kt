@@ -128,7 +128,7 @@ class VentsWebParityTest {
     }
 
     @Test fun `a routine row draws an Esperit wind in Lliure with its own pack`() {
-        val teca = Wind("teca", "Teca", "#29ADFF", "r", avatar = "esperit")
+        val teca = Vent("teca", "Teca", "#29ADFF", "r", avatar = "esperit")
         // GET /api/winds/automations sends no avatar: only the style code.
         val routine = WindAutomation("a1", "routine", "teca", "Teca", "#29ADFF", "pso", "News at 8", "", "daily", "08:00",
             0.0, true, "", "", true)

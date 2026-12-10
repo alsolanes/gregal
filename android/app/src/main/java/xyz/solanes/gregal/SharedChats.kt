@@ -29,7 +29,7 @@ data class SharedChatInfo(
     val name: String,
     val owner: String,
     val mine: Boolean,
-    val winds: List<Wind>,
+    val winds: List<Vent>,
     val people: List<SharedPersonInfo>,
     val updated: Long = 0L,
     val lastAuthor: String = "",
@@ -53,7 +53,7 @@ object SharedChatsJson {
         val wa = o.optJSONArray("winds") ?: JSONArray()
         val winds = (0 until wa.length()).mapNotNull { i ->
             val w = wa.optJSONObject(i) ?: return@mapNotNull null
-            Wind(w.optString("id"), w.optString("name"), w.optString("color"), w.optString("role"), w.optString("style", "pso").ifBlank { "pso" })
+            Vent(w.optString("id"), w.optString("name"), w.optString("color"), w.optString("role"), w.optString("style", "pso").ifBlank { "pso" })
         }
         val pa = o.optJSONArray("people") ?: JSONArray()
         val people = (0 until pa.length()).mapNotNull { i ->

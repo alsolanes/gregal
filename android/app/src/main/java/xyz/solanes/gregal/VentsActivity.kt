@@ -135,7 +135,7 @@ fun GregalApi.windAutomationAction(id: String, action: String): Boolean = when (
 }
 
 /** Encén o apaga els seguiments que el vent s'ofereix a fer pel seu compte. */
-fun GregalApi.setWindFollowups(w: Wind, on: Boolean) {
+fun GregalApi.setWindFollowups(w: Vent, on: Boolean) {
     val payload = JSONObject(WindRequests.save(w.name, w.color, w.role, w.style, w.persona))
         .put("id", w.id).put("followups", if (on) "on" else "off")
     post("/api/winds", payload)
@@ -208,7 +208,7 @@ private fun KindBadge(lang: String, kind: String) {
  * [winds] perquè GET /api/winds/automations no porta el paquet propi del vent.
  */
 @Composable
-fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds: List<Wind>, onAction: (WindAutomation, String) -> Unit,
+fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds: List<Vent>, onAction: (WindAutomation, String) -> Unit,
                       extra: @Composable (WindAutomation) -> Unit = {}) {
     var open by remember(a.id) { mutableStateOf(false) }
     var confirmDelete by remember(a.id) { mutableStateOf(false) }

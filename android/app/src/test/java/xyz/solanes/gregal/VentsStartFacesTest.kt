@@ -34,13 +34,13 @@ class VentsStartFacesTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val winds = listOf(
-        Wind("gregal", "Gregal", "#8193FF", "Assistent"), Wind("xaloc", "Xaloc", "#EFA68F", "Música"),
-        Wind("ponent", "Ponent", "#7FC8A9", "Cuina"), Wind("garbi", "Garbí", "#F2C14E", "Viatges"),
-        Wind("mestral", "Mestral", "#6EA8FE", "Esport"), Wind("tramuntana", "Tramuntana", "#C792EA", "Casa"),
-        Wind("llevant", "Llevant", "#F78C6C", "Feina"), Wind("migjorn", "Migjorn", "#89DDFF", "Salut"),
+        Vent("gregal", "Gregal", "#8193FF", "Assistent"), Vent("xaloc", "Xaloc", "#EFA68F", "Música"),
+        Vent("ponent", "Ponent", "#7FC8A9", "Cuina"), Vent("garbi", "Garbí", "#F2C14E", "Viatges"),
+        Vent("mestral", "Mestral", "#6EA8FE", "Esport"), Vent("tramuntana", "Tramuntana", "#C792EA", "Casa"),
+        Vent("llevant", "Llevant", "#F78C6C", "Feina"), Vent("migjorn", "Migjorn", "#89DDFF", "Salut"),
     )
 
-    private fun show(pal: GregalPalette, motion: Boolean = false, onAll: (() -> Unit)? = null, onWind: (Wind, Rect) -> Unit = { _, _ -> }) {
+    private fun show(pal: GregalPalette, motion: Boolean = false, onAll: (() -> Unit)? = null, onWind: (Vent, Rect) -> Unit = { _, _ -> }) {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides motion) {
@@ -89,7 +89,7 @@ class VentsStartFacesTest {
     }
 
     @Test fun `tocar una cara diu quin vent i d'on surt la cara`() {
-        var got: Pair<Wind, Rect>? = null
+        var got: Pair<Vent, Rect>? = null
         show(LightPal) { w, r -> got = w to r }
         ui.onNodeWithTag("start-wind-xaloc").performClick()
         val (wind, from) = requireNotNull(got)

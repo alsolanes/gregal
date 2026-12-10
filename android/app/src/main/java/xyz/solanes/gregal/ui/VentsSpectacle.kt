@@ -59,7 +59,7 @@ fun WindHalo(
     size: Int = 48,
     mood: WindMood = WindMood.IDLE,
     online: Boolean = true,
-    stacked: List<Wind> = emptyList(),
+    stacked: List<Vent> = emptyList(),
     tappable: Boolean = false,
     showKit: Boolean = false,
     clay: Boolean = false,

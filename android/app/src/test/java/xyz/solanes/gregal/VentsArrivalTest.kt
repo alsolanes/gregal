@@ -38,8 +38,8 @@ import org.robolectric.annotation.LooperMode
 class VentsArrivalTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private val gregal = Wind("gregal", "Gregal", "#8193FF", "Assistent")
-    private val ponent = Wind("ponent", "Ponent", "#7FB3D5", "El temps")
+    private val gregal = Vent("gregal", "Gregal", "#8193FF", "Assistent")
+    private val ponent = Vent("ponent", "Ponent", "#7FB3D5", "El temps")
     private val nowS get() = System.currentTimeMillis() / 1000
 
     private val old = """{"ts":${System.currentTimeMillis() / 1000 - 60},"wind":"gregal","name":"Gregal","source":"heart","text":"Fa una estona","id":"n-old"}"""
@@ -142,7 +142,7 @@ class VentsArrivalTest {
     }
 
     @Test fun `al calaix el vent amb novetats surt encara que no hi hagis parlat`() {
-        val winds = listOf(gregal) + (1..6).map { Wind("v$it", "V$it", "#888888", "") } + ponent
+        val winds = listOf(gregal) + (1..6).map { Vent("v$it", "V$it", "#888888", "") } + ponent
         assertEquals(listOf("v1", "v2", "v3", "v4", "v5"), drawerRecentWinds(winds, emptyMap()).map { it.id })
         assertEquals("ponent", drawerRecentWinds(winds, emptyMap(), mapOf("ponent" to 2)).first().id)
     }

@@ -32,7 +32,7 @@ import org.robolectric.annotation.LooperMode
 class AvuiGlanceUiTest {
     @get:Rule val ui = createComposeRule()
 
-    private val winds = listOf(Wind("gregal", "Gregal", "#4F5BE8", "notícies"), Wind("xaloc", "Xaloc", "#EFA68F", "agenda"))
+    private val winds = listOf(Vent("gregal", "Gregal", "#4F5BE8", "notícies"), Vent("xaloc", "Xaloc", "#EFA68F", "agenda"))
 
     // Relatiu al rellotge: el compte enrere és el de veritat.
     private val inTwoHours = OffsetDateTime.now().plusHours(2).plusSeconds(30).truncatedTo(ChronoUnit.SECONDS).toString()

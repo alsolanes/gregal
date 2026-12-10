@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 
 /** Named single-wind chats use the same durable thread store as groups. */
 @Composable
-internal fun ConversationCreator(vm: GregalViewModel, lang: String, winds: List<Wind>, group: Boolean, onDone: () -> Unit) {
+internal fun ConversationCreator(vm: GregalViewModel, lang: String, winds: List<Vent>, group: Boolean, onDone: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val resum by vm.windsResum.collectAsState()
@@ -35,7 +35,7 @@ internal fun canCreateConversation(name: String, members: Collection<String>, gr
 
 /** Fila de membre amb cara, nom, rol i de què és expert (creació i edició). */
 @Composable
-internal fun WindMemberRow(lang: String, wind: Wind, resum: GregalApi.WindResum?,
+internal fun WindMemberRow(lang: String, wind: Vent, resum: GregalApi.WindResum?,
     checked: Boolean, onToggle: (Boolean) -> Unit, faceSize: Int = 48) {
     Row(Modifier.fillMaxWidth().clickable { onToggle(!checked) }
         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -55,7 +55,7 @@ internal fun WindMemberRow(lang: String, wind: Wind, resum: GregalApi.WindResum?
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ConversationPicker(lang: String, winds: List<Wind>, group: Boolean, onDismiss: () -> Unit,
+internal fun ConversationPicker(lang: String, winds: List<Vent>, group: Boolean, onDismiss: () -> Unit,
     resum: Map<String, GregalApi.WindResum> = emptyMap(),
     onCreate: (String, List<String>) -> Unit, busy: Boolean = false, error: Boolean = false) {
     var name by rememberSaveable { mutableStateOf("") }
@@ -114,11 +114,11 @@ internal fun GroupHelpCard(lang: String) {
 }
 
 @Composable
-internal fun GroupProfileDialog(vm: GregalViewModel, lang: String, rot: Rotllana, winds: List<Wind>, onDismiss: () -> Unit) {
+internal fun GroupProfileDialog(vm: GregalViewModel, lang: String, rot: Rotllana, winds: List<Vent>, onDismiss: () -> Unit) {
     var members by remember(rot.id) { mutableStateOf(rot.members.toSet()) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
-    var selectedProfile by remember { mutableStateOf<Wind?>(null) }
+    var selectedProfile by remember { mutableStateOf<Vent?>(null) }
     val minimum = if (rot.members.size > 1) 2 else 1
     AlertDialog(onDismissRequest = { if (!saving) onDismiss() }, containerColor = SuperficieOpaca,
         title = { Text(rot.name) },

@@ -36,7 +36,7 @@ import java.time.LocalTime
  */
 
 /** [did]: la feina que ha acabat; [proposes]: la primera targeta oberta que encara demana alguna cosa. */
-data class WindBrief(val wind: Wind, val did: AvuiCard?, val proposes: AvuiCard?) {
+data class WindBrief(val wind: Vent, val did: AvuiCard?, val proposes: AvuiCard?) {
     /**
      * El botó de la targeta: l'acció del que proposa o, si no, la del que ha fet.
      * Una vigilància pausada (`pausa`) no: el xat no la reprèn, ho fa «Torna-hi» a la seva targeta.
@@ -50,7 +50,7 @@ object AvuiBriefLogic {
     private fun worked(c: AvuiCard) = c.source.startsWith("feina:") || c.source == "job"
 
     /** Un per vent, en l'ordre de la safata (Ara toca primer) i després els que només han fet. */
-    fun briefs(v: AvuiView, winds: List<Wind>): List<WindBrief> {
+    fun briefs(v: AvuiView, winds: List<Vent>): List<WindBrief> {
         val open = v.all.filter { it.state == "open" }
         val cards = open + v.done
         return cards.map { it.wind }.distinct().mapNotNull { id ->
@@ -58,14 +58,14 @@ object AvuiBriefLogic {
             val did = mine.firstOrNull(::worked)
             val proposes = open.firstOrNull { it.wind == id && it != did }
             if (did == null && proposes == null) return@mapNotNull null
-            val wind = winds.firstOrNull { it.id == id } ?: Wind(id, mine.first().windName, "", "")
+            val wind = winds.firstOrNull { it.id == id } ?: Vent(id, mine.first().windName, "", "")
             WindBrief(wind, did, proposes)
         }
     }
 }
 
 @Composable
-internal fun AvuiBrief(lang: String, view: AvuiView, winds: List<Wind>, onRun: (AvuiCard, AvuiAction) -> Unit) {
+internal fun AvuiBrief(lang: String, view: AvuiView, winds: List<Vent>, onRun: (AvuiCard, AvuiAction) -> Unit) {
     val briefs = AvuiBriefLogic.briefs(view, winds)
     if (briefs.isEmpty()) return
     val motion = windMotionEnabled()

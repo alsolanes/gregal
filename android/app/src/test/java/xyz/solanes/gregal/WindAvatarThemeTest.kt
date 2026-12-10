@@ -87,7 +87,7 @@ class WindAvatarThemeTest {
         }
     }
 
-    private fun editor(theme: String, edit: Wind?, onSave: (WindDraft) -> Unit) {
+    private fun editor(theme: String, edit: Vent?, onSave: (WindDraft) -> Unit) {
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false, LocalAvatarTheme provides theme) {
                 MaterialTheme(colorScheme = LightPal.scheme()) {
@@ -99,7 +99,7 @@ class WindAvatarThemeTest {
 
     @Test fun `in Free mode the editor offers the pack and saves it with the wind`() {
         var saved: WindDraft? = null
-        editor("free", Wind("bit", "Bit", "#29ADFF", "lectura")) { saved = it }
+        editor("free", Vent("bit", "Bit", "#29ADFF", "lectura")) { saved = it }
         ui.onNodeWithText(tr("ca", "winds.avatarFolk")).performScrollTo().assertIsSelected()
         ui.onNodeWithText(tr("ca", "winds.avatarEsperit")).performScrollTo().performClick()
         ui.onNodeWithText(tr("ca", "app.vents.saveChanges")).performClick()
@@ -109,7 +109,7 @@ class WindAvatarThemeTest {
 
     @Test fun `with a theme the editor names it, offers no pack and keeps the wind's own`() {
         var saved: WindDraft? = null
-        editor("esperit", Wind("bit", "Bit", "#29ADFF", "lectura", avatar = "cares")) { saved = it }
+        editor("esperit", Vent("bit", "Bit", "#29ADFF", "lectura", avatar = "cares")) { saved = it }
         ui.onNodeWithText(tr("ca", "winds.avatarThemeInUse", tr("ca", "winds.avatarEsperit"))).performScrollTo().assertIsDisplayed()
         ui.onNodeWithText(tr("ca", "winds.avatarEsperit")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "winds.avatarCares")).assertDoesNotExist()

@@ -75,7 +75,7 @@ class CompanyModeTest {
 
     @Test fun windParsejaElCataleg() {
         // GET /api/winds → {winds:[{id,name,color,role}]} (la persona no viatja)
-        val winds = Wind.parse("""{"winds":[{"id":"tramuntana","name":"Tramuntana","color":"#29ADFF","role":"sistema"}]}""")
+        val winds = Vent.parse("""{"winds":[{"id":"tramuntana","name":"Tramuntana","color":"#29ADFF","role":"sistema"}]}""")
         assertEquals(1, winds.size)
         assertEquals("tramuntana", winds[0].id)
         assertEquals("#29ADFF", winds[0].color)

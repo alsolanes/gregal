@@ -9,8 +9,8 @@ import org.junit.Test
 
 /** L'inici «pregunta primer»: la salutació i les targetes d'«Avui». */
 class VentsAskHomeTest {
-    private val marinada = Wind("w-1", "Marinada", "#EFC69A", "calma")
-    private val ponent = Wind("w-2", "Ponent", "#E8D58A", "calma")
+    private val marinada = Vent("w-1", "Marinada", "#EFC69A", "calma")
+    private val ponent = Vent("w-2", "Ponent", "#E8D58A", "calma")
 
     @Test fun todayPutsNewsFirstThenWorkThenConversations() {
         val rows = listOf(

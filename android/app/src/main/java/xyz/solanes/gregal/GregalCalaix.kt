@@ -179,7 +179,7 @@ import java.util.UUID
     }
 
     /** Canvia el nom d'un vent (el xat es queda amb el mateix id). */
-    internal fun GregalViewModel.renameWind(wind: Wind, name: String) {
+    internal fun GregalViewModel.renameWind(wind: Vent, name: String) {
         val clean = name.trim()
         if (clean.isEmpty() || clean == wind.name) return
         val source = _conn.value; val epoch = companionEpoch
@@ -223,7 +223,7 @@ import java.util.UUID
         }
     }
 
-    internal fun GregalViewModel.setActiveWind(w: Wind?) { _activeWind.value = w }
+    internal fun GregalViewModel.setActiveWind(w: Vent?) { _activeWind.value = w }
 
-    internal fun GregalViewModel.showWindCreator(show: Boolean, wind: Wind? = null) { _windCreator.value = show to wind }
+    internal fun GregalViewModel.showWindCreator(show: Boolean, wind: Vent? = null) { _windCreator.value = show to wind }
 

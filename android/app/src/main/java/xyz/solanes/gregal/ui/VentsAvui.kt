@@ -126,7 +126,7 @@ object AvuiLogic {
 internal fun AvuiTray(
     lang: String,
     view: AvuiView?,
-    winds: List<Wind>,
+    winds: List<Vent>,
     error: Boolean,
     onAct: (String, String) -> Unit,
     onRun: (AvuiCard, AvuiAction) -> Unit,
@@ -186,7 +186,7 @@ internal fun AvuiTray(
 
 @Composable
 private fun AvuiSection(
-    lang: String, section: String, cards: List<AvuiCard>, winds: List<Wind>,
+    lang: String, section: String, cards: List<AvuiCard>, winds: List<Vent>,
     onAct: (String, String) -> Unit, onRun: (AvuiCard, AvuiAction) -> Unit,
 ) {
     val motion = LocalWindMotion.current
@@ -218,7 +218,7 @@ private fun AvuiSection(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AvuiCardView(
-    lang: String, c: AvuiCard, wind: Wind?, prominent: Boolean,
+    lang: String, c: AvuiCard, wind: Vent?, prominent: Boolean,
     onAct: (String, String) -> Unit, onRun: (AvuiCard, AvuiAction) -> Unit,
 ) {
     val accent = wind?.let { Color(it.argb) } ?: Sea

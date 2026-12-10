@@ -14,7 +14,7 @@ class InboxTimesTest {
     }
 
     @Test fun `la llista fa servir el resum si el fil no s'ha carregat`() {
-        val w = Wind("m1", "Marinada", "#EFC69A", "compres")
+        val w = Vent("m1", "Marinada", "#EFC69A", "compres")
         val sum = mapOf("wind:m1" to ConvoSummary("wind:m1", "pet", "", "Bon dia!", 5_000L, 2))
         val row = ventsInbox(listOf(w), emptyList(), emptyMap(), emptyMap(), "", sum).single()
         assertEquals("Bon dia!", row.preview)

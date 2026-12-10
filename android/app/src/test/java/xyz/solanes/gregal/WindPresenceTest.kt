@@ -33,7 +33,7 @@ class WindPresenceTest {
     // v2: amb el vent ocupat, el GregalWorkStrip consulta el servidor a Dispatchers.IO; la v1 hi
     // continuava els efectes, i el scrollToItem del xat mesurava fora del fil principal mentre la prova dibuixava.
     @get:Rule val ui =createAndroidComposeRule<androidx.activity.ComponentActivity>()
-    private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
+    private val xaloc = Vent("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
 
     @Test fun theMoodFollowsTheChatState() {
         assertEquals(WindMood.SEARCHING, windPresenceMood("winds.state.working", WindMood.SEARCHING))

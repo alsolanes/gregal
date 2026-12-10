@@ -210,9 +210,9 @@ private fun DrawerRow(label: String, selected: Boolean, onClick: () -> Unit, mut
  * cinc amb l'últim missatge més recent (sense Gregal, que va a part); si n'hi
  * ha menys, els primers de la llista.
  */
-internal fun drawerRecentWinds(winds: List<Wind>, chats: Map<String, List<GregalViewModel.PetMsg>>, news: Map<String, Int> = emptyMap(), max: Int = 5): List<Wind> {
+internal fun drawerRecentWinds(winds: List<Vent>, chats: Map<String, List<GregalViewModel.PetMsg>>, news: Map<String, Int> = emptyMap(), max: Int = 5): List<Vent> {
     val others = winds.filter { it.id != "gregal" }
-    val last = { w: Wind -> chats[w.id].orEmpty().maxOfOrNull { it.ts } ?: 0L }
+    val last = { w: Vent -> chats[w.id].orEmpty().maxOfOrNull { it.ts } ?: 0L }
     val fresh = others.filter { (news[it.id] ?: 0) > 0 }
     val used = others.filter { last(it) > 0 && it !in fresh }.sortedByDescending(last)
     return (fresh + used + others.filterNot { it in used || it in fresh }).take(max)
