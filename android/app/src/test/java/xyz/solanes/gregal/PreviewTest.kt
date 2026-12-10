@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.junit4.createComposeRule

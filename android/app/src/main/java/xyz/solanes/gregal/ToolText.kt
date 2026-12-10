@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /** Text humà per al diàleg d'aprovacions (pur, sense android.jar: testeable a JVM). */
 

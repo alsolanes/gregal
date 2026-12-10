@@ -16,7 +16,7 @@ if [[ ! -d "$src" ]]; then
   exit 1
 fi
 
-mapfile -t files < <(find "$src" -maxdepth 1 -name '*.kt' | sort)
+mapfile -t files < <(find "$src" -name '*.kt' | sort)
 if [[ ${#files[@]} -eq 0 ]]; then
   echo "Cap fitxer Kotlin a $src" >&2
   exit 1

@@ -1,4 +1,5 @@
-package xyz.solanes.gregal
+package xyz.solanes.gregal.data
+import xyz.solanes.gregal.*
 
 import java.io.IOException
 import java.net.Inet4Address

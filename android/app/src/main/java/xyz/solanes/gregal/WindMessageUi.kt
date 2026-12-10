@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 internal data class ResolvedWindMessage(val message: GregalViewModel.PetMsg, val wind: Wind?, val name: String)
 

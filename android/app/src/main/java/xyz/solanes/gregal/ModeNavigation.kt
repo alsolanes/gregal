@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /** The two top-level areas; auxiliary screens keep the currently selected area. */
 internal enum class AppArea { Vents, Code }

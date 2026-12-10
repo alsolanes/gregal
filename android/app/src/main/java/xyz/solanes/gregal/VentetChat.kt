@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility

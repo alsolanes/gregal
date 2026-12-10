@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /** Imatges dels vents: l'eina image del servidor les desa i el vent les posa a
  *  la resposta com ![títol](/api/winds/image?id=…). La ruta vol la clau, com

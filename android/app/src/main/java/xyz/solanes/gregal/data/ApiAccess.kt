@@ -1,4 +1,5 @@
-package xyz.solanes.gregal
+package xyz.solanes.gregal.data
+import xyz.solanes.gregal.*
 
 /**
  * L'única porta per construir un [GregalApi] (pla de refactor 2026-12-09, F1).

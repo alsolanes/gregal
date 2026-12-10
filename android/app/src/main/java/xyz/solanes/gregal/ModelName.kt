@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /**
  * Nom llegible d'un model: «deepseek-v4.1-flash» → «DeepSeek V4.1 Flash». La

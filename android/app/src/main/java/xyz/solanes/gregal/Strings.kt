@@ -1,6 +1,8 @@
 // Generat des d'internal/web/app/i18n.js — NO EDITAR A MÀ.
 // Paritat ca/en amb la web. Regenera amb: python3 android/regen-strings.py
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 val STR_CA: Map<String, String> = mapOf(
     "btn.allow" to "Permet",

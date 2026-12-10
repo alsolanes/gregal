@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 import android.webkit.JavascriptInterface
 import kotlinx.serialization.Serializable

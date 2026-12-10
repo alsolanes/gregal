@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 import android.app.Application
 import android.graphics.Bitmap
@@ -20,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
-import xyz.solanes.gregal.GregalApi.WindStreamEvent
+import xyz.solanes.gregal.data.GregalApi.WindStreamEvent
 import java.io.File
 
 /**

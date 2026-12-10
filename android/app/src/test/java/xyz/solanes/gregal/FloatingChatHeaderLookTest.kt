@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*

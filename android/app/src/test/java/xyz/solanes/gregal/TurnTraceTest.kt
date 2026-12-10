@@ -1,11 +1,13 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import xyz.solanes.gregal.GregalApi.WindStreamEvent
+import xyz.solanes.gregal.data.GregalApi.WindStreamEvent
 
 /** Del flux d'un torn al rastre del punt: què hi entra, en quin ordre i com es diu. */
 class TurnTraceTest {

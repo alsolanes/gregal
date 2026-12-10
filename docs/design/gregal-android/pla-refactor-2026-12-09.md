@@ -18,7 +18,7 @@ Base: **`origin/main`** (`dbb55c21`, 34 commits més nou que el `main` local ini
 | F1 · una sola porta a la xarxa | ✅ | `ApiAccess.kt`; construccions a mà → 0; cancel/steer per la connexió |
 | F2a · partir el fitxer per àmbits | ✅ | ViewModel **7.739 → 597 línies**; ~39 fitxers `Gregal*.kt` |
 | F2b · state holders | ✅ | **8 holders** (`Settings`, `Work`, `Vents`, `Chat`, `Shell`, `Connection`, `Content`, `Company`): **187 flows fora**; el ViewModel no en té cap |
-| F3 · paquets | ⬜ | — |
+| F3 · paquets | 🟡 | `data/` (xarxa) i `state/` (8 holders) creats; falten `ui/…` |
 | F4 · un sol vocabulari | ⬜ | — |
 | F5 · navegació | ✅ | `Navigator.kt` + `NavigatorTest` |
 | F6 · UI per àrea | ⬜ | Fora de l'abast |

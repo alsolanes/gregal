@@ -1,5 +1,7 @@
 package xyz.solanes.gregal
 import xyz.solanes.gregal.GregalViewModel.CapPending
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel

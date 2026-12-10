@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /** Native settings routes. Each child has an explicit parent for toolbar/system Back: Configuració (Index) for all but the calendar and email without Google. */
 enum class PrefsPage(val ca: String, val en: String) {

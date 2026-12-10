@@ -1,4 +1,6 @@
-package xyz.solanes.gregal
+package xyz.solanes.gregal.state
+import xyz.solanes.gregal.*
+import xyz.solanes.gregal.data.*
 
 import android.content.Context
 import android.net.Uri

@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /*
  * El treball d'un torn com a la web (beginWorkGroup a index.html): totes les

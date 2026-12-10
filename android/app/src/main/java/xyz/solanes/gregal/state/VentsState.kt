@@ -1,6 +1,8 @@
-package xyz.solanes.gregal
+package xyz.solanes.gregal.state
 import xyz.solanes.gregal.GregalViewModel.PetMsg
 import xyz.solanes.gregal.GregalViewModel.WindLibraryState
+import xyz.solanes.gregal.*
+import xyz.solanes.gregal.data.*
 
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.flow.MutableStateFlow

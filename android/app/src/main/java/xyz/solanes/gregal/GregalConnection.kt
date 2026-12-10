@@ -2,6 +2,8 @@ package xyz.solanes.gregal
 import xyz.solanes.gregal.GregalViewModel.PetMsg
 import xyz.solanes.gregal.GregalViewModel.TodayBrief
 import xyz.solanes.gregal.GregalViewModel.WindLibraryState
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel

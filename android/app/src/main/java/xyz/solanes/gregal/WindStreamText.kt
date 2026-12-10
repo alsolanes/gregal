@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /**
  * El text en directe, pintat com a molt cada [CADENCE_NS]: el servidor envia

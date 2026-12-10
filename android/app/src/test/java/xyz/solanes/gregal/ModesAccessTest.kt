@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

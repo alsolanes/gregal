@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 data class PlotSeries(val label: String, val values: List<Double>)
 data class PlotSpec(val title: String, val type: String, val labels: List<String>, val series: List<PlotSeries>)

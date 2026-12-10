@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /*
  * #retro: el xat tipus Slack/Teams amb els agents d'un torn acabat (la web:

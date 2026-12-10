@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /**
  * Un torn que ha perdut el flux (has sortit de l'app mentre el vent

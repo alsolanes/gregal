@@ -1,4 +1,6 @@
 package xyz.solanes.gregal
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
 
 /** Plain-data projection shared by home/search; timestamps are backend/client facts, never synthesized. */
 internal data class VentsInboxRow(
