@@ -63,6 +63,9 @@ class WindStreamTest {
         val live = WindLive(phase = "tool", tool = "read", step = 3, startedAt = 1000, lastEventAt = 11000)
         assertEquals("Llegint el projecte", windProgressLabel("ca", live))
         assertEquals("1:00 · Pas 3 · Sense novetats des de fa 50s", windProgressTiming("ca", live, 61000))
+        // Amb el batec cada 10 s, 20 s de silenci encara són dos batecs: no és un encallament.
+        assertNull(windStallNote("ca", live, 31000))
+        assertEquals("Sense novetats des de fa 35s", windStallNote("ca", live, 46000))
         assertEquals("Receiving the reply", windProgressLabel("en", live.copy(writing = true)))
         assertFalse(windProgressLabel("en", WindLive()).contains("queue position"))
     }
@@ -74,6 +77,19 @@ class WindStreamTest {
         assertNull(api.parseWindStreamEvent("token", ""))
         assertNull(api.parseWindStreamEvent("token", "no-json"))
         assertNull(api.parseWindStreamEvent("desconegut", """{"a":1}"""))
+    }
+
+    /**
+     * El batec del transport (ping, cada 10 s) ha d'arribar com a Ping: si es
+     * descartava, una eina llarga feia sortir «sense novetats des de fa N s»
+     * com si el torn s'hagués encallat.
+     */
+    @Test fun pingIsATransportBeatNotProgress() {
+        assertEquals(GregalApi.WindStreamEvent.Ping, api.parseWindStreamEvent("ping", "{}"))
+        // El batec no és progrés: no inventa cap fase ni cap eina.
+        val live = WindLive(phase = "tool", tool = "read", step = 2, startedAt = 1000, lastEventAt = 1000)
+        assertEquals("Llegint el projecte", windVisibleWork("ca", live))
+        assertNull(windVisibleWork("ca", live.copy(phase = "working")))
     }
 
     /** Diverses feines alhora: el que arriba tard torna perquè s'enviï després. */

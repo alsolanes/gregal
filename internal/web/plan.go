@@ -337,6 +337,14 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	loop := &agent.Loop{
 		MaxSteps: maxSteps,
 		Lang:     s.cfg.Lang(),
+		// Un vent que pot fer feina i diu què farà sense fer-ho rep un toc
+		// (agent.GuiaAnunciSenseFer); el mode Pla i els torns de només lectura, no.
+		GuiaAnunci: interactive && !planTurn && !agent.ReadOnlyMode(scope.mode),
+		EnGuia: func() {
+			if emit != nil {
+				emit("phase", "thinking")
+			}
+		},
 		// Poda preventiva de sortides velles abans de desbordar la finestra.
 		Finestra: agent.PromptBudget(agent.Window(s.cfg, role), role.MaxTokens),
 		Step: func(ctx context.Context, h []llm.Message) (string, []llm.ToolCall, error) {

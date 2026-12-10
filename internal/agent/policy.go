@@ -74,13 +74,31 @@ func bashPermissionOverride(p *Policy) string {
 	return decision
 }
 
+// motiuEinaDesconeguda és el motiu de la negativa quan el model crida una
+// eina que no existeix (el que veu la persona); el que rep el model és
+// GuiaEinaDesconeguda.
+const motiuEinaDesconeguda = "eina desconeguda: "
+
+// GuiaEinaDesconeguda és el resultat d'una crida a una eina que no existeix:
+// diu que el nom és el problema i quines són les de sempre, perquè el model
+// torni a provar amb una de bona en lloc de quedar-se sense sortida.
+func GuiaEinaDesconeguda(name string) string {
+	return "UNKNOWN TOOL: there is no tool named \"" + name + "\" here, so nothing ran. Use only the tools you were given in this request, with their exact names: read (a file), glob (list or find files), grep (search in files), edit and write (change files), bash (run a command). Make the call again with the right tool."
+}
+
+// GuiaArgumentsTrencats és el resultat d'una crida amb arguments que no són
+// JSON vàlid.
+func GuiaArgumentsTrencats(name string) string {
+	return "INVALID ARGUMENTS: the arguments of your call to " + name + " are not valid JSON (cut off or badly escaped), so nothing ran. Make the call again with one complete JSON object. If the content is long (a whole file), send it in smaller parts: write the first part, then add the rest with edit."
+}
+
 // For aplica overrides del config i després la base.
 func (p *Policy) For(name, argsJSON string) (string, string) {
 	// remind la registra el servidor (els vents): no és nativa ni MCP, però
 	// tampoc desconeguda. Abans, un torn amb la política de la sessió la
 	// denegava i el vent responia «no t'he pogut programar l'avís».
 	if !tools.EsNativa(name) && !isMCP(name) && name != "remind" && name != "remind_list" && name != "remind_edit" && name != "routine_teach" && name != "routine" && name != "watch" && name != "calaix" && name != "image" {
-		return "deny", "eina desconeguda: " + name
+		return "deny", motiuEinaDesconeguda + name
 	}
 	// Un fitxer de secrets no es publica mai, tampoc amb una regla del config.
 	if name == "send_file" {

@@ -90,6 +90,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -1220,7 +1221,11 @@ fun PulseDot() {
 fun AssistantResponse(text: String, lang: String = "ca", streaming: Boolean = false) {
     val codeBg = CodeDark
     val sea = Sea
-    val blocks = remember(text) { if (streaming) richBlocksLive(text) else richBlocks(text) }
+    // En directe el text es revela lletra a lletra (LiveText.kt) i els blocs ja
+    // vistos no es refan. Aquí cada `Rich.Inline` es pinta sencer, amb les seves
+    // línies en blanc: partit per paràgrafs, els paràgrafs quedarien enganxats.
+    val shown = rememberLiveText(text, streaming)
+    val blocks = rememberLiveBlocks(shown, streaming)
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
         blocks.forEach { b ->
             when (b) {
@@ -1231,11 +1236,13 @@ fun AssistantResponse(text: String, lang: String = "ca", streaming: Boolean = fa
                     BodyText(rich)
                 }
                 is Rich.Code -> if (WebPreviewLogic.kind(b.lang, b.code).isNotEmpty()) CodePreviewBlock(WebPreviewLogic.kind(b.lang, b.code), b.code, lang) else CodeBlock(b.lang, b.code, lang)
-                is Rich.Table -> MdTable(b.headers, b.rows, lang)
-                is Rich.Result -> GregalResultCard(b.spec, Sea)
-                is Rich.Chart -> ChartBlock(b.spec, Sea, false)
-                is Rich.Card -> RichCardBlock(b.card, Sea, lang)
-                is Rich.Image -> MdImage(b.url, b.alt, Sea, lang)
+                // Cada bloc va amb la seva clau: en créixer l'últim, els altres
+                // no es tornen a compondre ni a mesurar.
+                is Rich.Table -> key(b) { MdTable(b.headers, b.rows, lang) }
+                is Rich.Result -> key(b) { GregalResultCard(b.spec, Sea) }
+                is Rich.Chart -> key(b) { ChartBlock(b.spec, Sea, false) }
+                is Rich.Card -> key(b) { RichCardBlock(b.card, Sea, lang) }
+                is Rich.Image -> key(b) { MdImage(b.url, b.alt, Sea, lang) }
                 is Rich.Keep -> {}
             }
         }

@@ -20,13 +20,16 @@ class EncarrecsTest {
         assertEquals("Et necessita · ha arribat al límit de temps o de passos · 8 h · 400 passos", EncarrecLogic.line(e, "ca"))
     }
 
-    @Test fun esVeuenElsQueTreballenIElsAcabatsRecents() {
+    @Test fun esVeuenElsQueTreballenIElsQueNecessitenAtencio() {
         val items = listOf(
             WindEncarrec(id = "a", state = "running", updated = iso(now - 3 * 86_400_000L)),
             WindEncarrec(id = "b", state = "done", updated = iso(now - 60_000)),
             WindEncarrec(id = "c", state = "failed", updated = iso(now - 3 * 86_400_000L)),
+            WindEncarrec(id = "d", state = "failed", updated = iso(now - 60_000)),
+            WindEncarrec(id = "e", state = "blocked", updated = iso(now - 60_000)),
         )
-        assertEquals(listOf("a", "b"), EncarrecLogic.visible(items, now).map { it.id })
+        // Els «done» no es queden; els que necessiten atenció, sí (i els vells, no).
+        assertEquals(listOf("a", "d", "e"), EncarrecLogic.visible(items, now).map { it.id })
     }
 
     @Test fun elBotoSegonsLEstat() {

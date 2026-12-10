@@ -158,7 +158,10 @@ internal fun VentetThread(
     val entries = remember(history) { history.map { ThreadEntry(if (it.from == "user") "user" else "cap", it.ts) } }
     val slots = remember(entries) { threadSlots(entries) }
     // La pregunta en directe es pinta igual que quan arribi al fil (hora, separador, marge).
-    val askedAt = remember(ui.asked) { System.currentTimeMillis() }
+    // L'hora és la del toc (ui.askedAt), no la del moment en què això es compon:
+    // si no, l'hora de sota la teva pregunta saltava en acabar el torn.
+    val askedSeen = remember(ui.asked) { System.currentTimeMillis() }
+    val askedAt = if (ui.askedAt > 0) ui.askedAt else askedSeen
     val askedSlot = remember(entries, askedAt) { threadSlots(entries + ThreadEntry("user", askedAt)).last() }
     var streamed by remember { mutableStateOf(false) }
     LaunchedEffect(ui.busy) { if (ui.busy) streamed = true }

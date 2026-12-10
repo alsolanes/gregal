@@ -279,6 +279,19 @@ type Torn struct {
 	textRetries  int
 	todosRetries int
 	verifRetries int
+	// anunciRetries: torns tancats amb un anunci sense acció que s'han guiat.
+	anunciRetries int
+	// canvis: edicions aplicades en aquest torn; canviSenseComprovar: n'hi
+	// ha hagut després d'una comprovació vermella i encara no s'ha tornat
+	// a comprovar.
+	canvis              int
+	canviSenseComprovar bool
+	// edicionsFallides: edicions seguides que no s'han aplicat.
+	edicionsFallides int
+	// ultLot i lotCount: el mateix lot de crides amb les mateixes sortides,
+	// passos seguits.
+	ultLot   string
+	lotCount int
 	// visualDemanat: ja s'ha demanat mirar el resultat (visual_gate.go).
 	visualDemanat  bool
 	compactatAlPas int
@@ -456,6 +469,10 @@ func (t *Torn) EsperaUsuari() bool { return t.pregunta != nil || t.teActual }
 // autonom diu si el torn corre en mode autònom.
 func (t *Torn) autonom() bool { return t.o.Mode == ModeAutonomous }
 
+// potEscriure diu si el torn té eines per canviar fitxers: en un mode de
+// només lectura, anunciar no deixa cap feina a mitges.
+func (t *Torn) potEscriure() bool { return !ReadOnlyMode(t.o.Mode) }
+
 // histAmbSys posa el system prompt al davant i garanteix que l'històric
 // sigui enviable: si el torn ha quedat amb crides d'eina sense resposta
 // (pregunta ajornada, cancel·lació a mig pas), els proveïdors estrictes
@@ -543,6 +560,30 @@ func (t *Torn) Seguent() Pas {
 	if t.checkpointPendent {
 		t.checkpointPendent = false
 		return t.pas(Pas{Ordre: OrdreCheckpoint})
+	}
+	// Historial curt però pesant (tres lectures grosses al primer pas): no
+	// hi ha res a resumir, i abans s'enviava sencer fins que el proveïdor el
+	// rebutjava o, pitjor, en truncava el principi en silenci. S'emmascaren
+	// les sortides d'eina més antigues fins que hi cap; les dues més noves
+	// es queden senceres.
+	if t.o.Finestra != nil && len(t.Hist) > 0 && len(t.Hist) <= KeepRecentOnCompact+1 && t.compactatAlPas != t.passos+1 {
+		_, budget := t.o.Finestra()
+		if budget > 0 && NeedsCompact(t.estima(t.histAmbSys()), budget) {
+			t.compactatAlPas = t.passos + 1
+			sys := ""
+			if t.o.SysPrompt != nil {
+				sys = t.o.SysPrompt()
+			}
+			fits := func(h []llm.Message) bool {
+				if sys != "" {
+					h = append([]llm.Message{{Role: "system", Content: sys}}, h...)
+				}
+				return !NeedsCompact(t.estima(h), budget)
+			}
+			if podat, n := PruneToolOutputsUntil(t.Hist, fits); n > 0 {
+				t.Hist = podat
+			}
+		}
 	}
 	// Fer lloc també abans d'ampliar o sintetitzar: una tasca llarga pot
 	// haver cabut a cada pas i, tot i així, desbordar el context al resum.
@@ -1031,15 +1072,19 @@ func (t *Torn) repFinal(content string) []Event {
 	// Alguns models escriuen la crida d'eina al cos del missatge quan
 	// l'estructurada no els surt. El text mai s'executa: es guia el model
 	// perquè la refaci, amb topall.
-	net, hiEra := SenseEinaText(final)
+	_, hiEra := SenseEinaText(final)
 	if hiEra && t.textRetries < 2 {
 		t.textRetries++
 		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaEinaText})
 		return append(evs, nota(AvisEinaText))
 	}
 	if hiEra {
-		final = net
-		evs = append(evs, nota(AvisEinaText))
+		// Tercera vegada: aquest model no en sap. El que queda fora de la
+		// crida és el preàmbul («Let me edit it.»), no la resposta: abans
+		// sortia com a final d'un torn acabat bé. Síntesi honesta del que
+		// hi ha fet, i el torn queda com a no acabat.
+		t.sintesiDemanada, t.esgotat = true, true
+		return append(evs, nota(AvisEinaText))
 	}
 	if final == "" {
 		// Resposta buida (el proveïdor tanca sense contingut, o el model
@@ -1065,6 +1110,20 @@ func (t *Torn) repFinal(content string) []Event {
 		t.verifRetries++
 		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaVerificacioFallida})
 		return append(evs, notaClau("app.verifReintent"))
+	}
+	// Comprovació vermella, fitxers canviats després i «fet» sense tornar a
+	// comprovar: l'última eina és una edició verda i la porta d'abans no
+	// ho veia.
+	if t.canviSenseComprovar && t.verifRetries < 2 {
+		t.verifRetries++
+		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaCanviSenseComprovar})
+		return append(evs, notaClau("app.verifReintent"))
+	}
+	// Anunci sense acció: diu què farà i tanca sense haver canviat res.
+	if t.anunciRetries < 1 && t.canvis == 0 && t.potEscriure() && SemblaAnunci(final) {
+		t.anunciRetries++
+		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaAnunciSenseFer})
+		return append(evs, notaClau("app.anunciSenseFer"))
 	}
 	// Fitxers d'interfície tocats sense mirar mai com queden: una vegada.
 	if evsVis := t.visualGate(); evsVis != nil {
@@ -1304,6 +1363,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 	}
 	t.mecanic = lotMecanic(res)
 	guiaRatxa := false
+	encallat := false
 	for i, r := range res {
 		sortida := r.Sortida
 		t.execs++
@@ -1362,11 +1422,59 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 		if t.ratxa.Nota(r.Call, r.Sortida) {
 			guiaRatxa = true
 		}
+		// Edicions: les aplicades després d'un vermell demanen tornar a
+		// comprovar abans de dir «fet»; tres de fallades seguides, guia.
+		switch r.Call.Function.Name {
+		case "write", "edit", "patch":
+			if strings.HasPrefix(r.Sortida, "ERROR:") {
+				t.edicionsFallides++
+				if t.edicionsFallides%3 == 0 {
+					t.guies = append(t.guies, GuiaEdicioFallida)
+					encallat = t.edicionsFallides >= 9
+				}
+			} else {
+				t.edicionsFallides = 0
+				t.canvis++
+				if t.ratxa.N > 0 {
+					t.canviSenseComprovar = true
+				}
+			}
+		}
+		if t.ratxa.N == 0 {
+			t.canviSenseComprovar = false
+		}
 		if ev, ok := t.resolAposta(r); ok {
 			evs = append(evs, ev)
 		}
 	}
 	evs = append(evs, t.criticaContracte(res)...)
+	// El mateix lot (dues crides o més) amb les mateixes sortides, tres
+	// passos seguits: una crida sola ja la mira NoteOutCall.
+	if len(res) >= 2 {
+		var lot strings.Builder
+		for _, r := range res {
+			lot.WriteString(DoomSig(r.Call.Function.Name, r.Call.Function.Arguments) + "\x00" + r.Sortida + "\x00")
+		}
+		if lot.String() == t.ultLot {
+			t.lotCount++
+		} else {
+			t.ultLot, t.lotCount = lot.String(), 1
+		}
+		if t.lotCount >= 3 && t.lotCount%3 == 0 {
+			t.guies = append(t.guies, GuiaLotRepetit)
+			evs = append(evs, Event{Tipus: EvResultat, Eina: res[len(res)-1].Call.Function.Name, Text: GuiaLotRepetit, Fallada: true})
+			encallat = encallat || t.lotCount >= 6
+		}
+	} else {
+		t.ultLot, t.lotCount = "", 0
+	}
+	// Guies ignorades (nou edicions fallides seguides, o el mateix lot sis
+	// passos): prou. Síntesi honesta del que hi ha, i que decideixi la persona.
+	if encallat && !t.sintesiDemanada {
+		t.sintesiDemanada, t.esgotat = true, true
+		t.descartaPendents()
+		evs = append(evs, avisClau("app.senseAccionsNoves"))
+	}
 	if guiaRatxa {
 		// Tres guies ignorades (nou vermelles seguides) en interactiu: prou.
 		// Bloquejar l'ampliació no basta si el vermell no és de l'agent (un

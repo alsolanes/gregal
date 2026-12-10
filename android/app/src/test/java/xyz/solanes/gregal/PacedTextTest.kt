@@ -35,3 +35,33 @@ class PacedTextTest {
         }
     }
 }
+
+/**
+ * El text en directe es revela lletra a lletra (com WhatsApp): abans el tall
+ * només avançava en un espai i, amb paraules llargues o codi, el text quedava
+ * quiet i saltava de cop.
+ */
+class LiveTextRevealTest {
+    @Test fun `el tall avanca cada lletra, tambe a dins d'una paraula`() {
+        // La regla del tall (liveCut) és la que fa servir rememberLiveText: el
+        // comptador no s'atura a mitja paraula.
+        val t = "supercalifragilistic"
+        var shown = 0
+        for (n in 1..t.length) {
+            val cut = liveCut(t, n)
+            assertTrue("el tall ha d'avançar a n=$n", cut > shown)
+            shown = cut
+        }
+        assertEquals(t.length, shown)
+    }
+
+    @Test fun `no es parteix un emoji pel mig`() {
+        val t = "hola 😀 adeu"
+        val n = t.indexOf("😀") + 1 // a mig del parell de substitució
+        assertEquals(t.indexOf("😀"), liveCut(t, n))
+        // Sencer quan ja hi cap, i mai més enllà del text.
+        assertEquals(n + 1, liveCut(t, n + 1))
+        assertEquals(t.length, liveCut(t, t.length + 9))
+        assertEquals(0, liveCut(t, -1))
+    }
+}

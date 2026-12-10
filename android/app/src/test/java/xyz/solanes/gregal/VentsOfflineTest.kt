@@ -29,6 +29,15 @@ class VentsOfflineTest {
         assertNull(OfflineLogic.decodeChat("no és json"))
     }
 
+    @Test fun elPopupDeTornadaNomesSurtSiLEpisodiHaDuratDeDebo() {
+        // Un tall de dos segons no és cap notícia.
+        assertFalse(OfflineLogic.announceBack(waiting = 0, awayMs = 2_000))
+        assertFalse(OfflineLogic.announceBack(waiting = 0, awayMs = OfflineLogic.QUIET_MS - 1))
+        assertTrue(OfflineLogic.announceBack(waiting = 0, awayMs = OfflineLogic.QUIET_MS))
+        // Amb missatges que surten ara, es diu sempre: has de saber que s'envien.
+        assertTrue(OfflineLogic.announceBack(waiting = 2, awayMs = 0))
+    }
+
     private val carta = DocRef("w1", "Carta", "doc", "mine")
     private fun card() = GregalViewModel.PetMsg("pet", "Carta", kind = "doc", doc = carta)
 

@@ -243,7 +243,8 @@ func SafeCut(hist []llm.Message, keep int) int {
 	if cut < inici {
 		cut = inici
 	}
-	for cut > inici && hist[cut].Role == "tool" {
+	// keep 0 deixa la cua buida (cut == len(hist)): no hi ha res a mirar.
+	for cut > inici && cut < len(hist) && hist[cut].Role == "tool" {
 		cut--
 	}
 	return cut
@@ -309,6 +310,7 @@ func tascaDinsResum(c string) (tasca string, ok bool) {
 // persona, reconeguts pel principi (uns quants porten dades al final).
 var guiesInternes = []string{
 	GuiaTodosPendents, GuiaEinaText, GuiaVerificacioFallida, DoomGuide, GuiaFracasRepetit, AvisRespondre,
+	GuiaCanviSenseComprovar, GuiaAnunciSenseFer, GuiaEdicioFallida, GuiaLotRepetit,
 	PrefixErrorServidor, "La crida al model ha fallat", prefixCridaTallada,
 	"STEP BUDGET:", "AUTONOMOUS CHECKPOINT:", "DEBUG MODE CHECK:",
 	"The user sent this message while you were working:", "A stop hook asked you to keep working",
@@ -551,10 +553,23 @@ type CallPlan struct {
 func PlanCalls(pol *Policy, mode string, doom *DoomTracker, calls []llm.ToolCall) []CallPlan {
 	out := make([]CallPlan, len(calls))
 	for i, c := range calls {
+		// Arguments que no són JSON (tallats o mal escapats): cada eina en
+		// deia una cosa diferent («unexpected end of JSON input») i el model
+		// tornava a enviar el mateix. Res s'executa i se li diu què ha passat.
+		if raw := strings.TrimSpace(c.Function.Arguments); raw != "" && !json.Valid([]byte(raw)) {
+			out[i] = CallPlan{Fixed: GuiaArgumentsTrencats(c.Function.Name), Reason: "arguments que no són JSON"}
+			continue
+		}
 		dec, reason, persona := pol.DecideAmbPersona(mode, c.Function.Name, c.Function.Arguments)
 		switch dec {
 		case "deny":
 			out[i] = CallPlan{Fixed: "TOOL BLOCKED: " + reason, Reason: reason}
+			// Un nom que no existeix (d'un altre arnès, o inventat) no és
+			// una eina prohibida: «blocked» feia que el model busqués una
+			// altra manera de saltar-se el bloqueig en lloc de triar bé.
+			if strings.HasPrefix(reason, motiuEinaDesconeguda) {
+				out[i].Fixed = GuiaEinaDesconeguda(c.Function.Name)
+			}
 			continue
 		case "ask":
 			out[i] = CallPlan{Ask: true, Reason: reason, ForceAsk: persona, Persona: persona}
