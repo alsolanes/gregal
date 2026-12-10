@@ -1,6 +1,6 @@
 // Finestra nativa del Gregal. En local gestiona el backend automàticament;
 // GREGAL_URL continua permetent connectar-se a un servidor extern.
-const { app, BrowserWindow, Menu, Notification, dialog, globalShortcut, ipcMain, nativeTheme, powerMonitor, safeStorage, screen, shell, session, webContents: electronWebContents } = require("electron");
+const { app, BrowserWindow, Menu, Notification, clipboard, dialog, globalShortcut, ipcMain, nativeTheme, powerMonitor, safeStorage, screen, shell, session, webContents: electronWebContents } = require("electron");
 const { QUICK_NOTE_ACCELERATOR, showQuickNote, registerQuickNote } = require("./quick-note");
 
 // TITLEBAR_H ha de casar amb l'alçada de la fila de dalt de tot a
@@ -923,6 +923,8 @@ async function createWindow() {
         refes: isEn ? "Redo" : "Refés",
         talla: isEn ? "Cut" : "Talla",
         copia: isEn ? "Copy" : "Copia",
+        obreEnllac: isEn ? "Open Link" : "Obre l'enllaç",
+        copiaEnllac: isEn ? "Copy Link" : "Copia l'enllaç",
         enganxa: isEn ? "Paste" : "Enganxa",
         tot: isEn ? "Select All" : "Selecciona-ho tot",
         obre: isEn ? "Open Project…" : "Obre projecte…",
@@ -938,6 +940,16 @@ async function createWindow() {
     };
     win.webContents.on("context-menu", (_ev, p) => {
         const items = [];
+        // Un enllaç d'una resposta (Codi o Vents): obrir-lo fora o copiar-ne
+        // l'adreça. Abans el clic dret sobre un enllaç no oferia res.
+        const link = p.linkURL && externalURL(p.linkURL) && !sameOrigin(p.linkURL, BASE) ? p.linkURL : "";
+        if (link) {
+            items.push(
+                { label: L.obreEnllac, click: () => shell.openExternal(link).catch(() => {}) },
+                { label: L.copiaEnllac, click: () => clipboard.writeText(link) },
+            );
+            if (p.isEditable || p.selectionText) items.push({ type: "separator" });
+        }
         if (p.isEditable) {
             items.push({ label: L.desfes, role: "undo" }, { label: L.refes, role: "redo" }, { type: "separator" });
         }

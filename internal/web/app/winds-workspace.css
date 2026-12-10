@@ -73,6 +73,11 @@ button.vw-model { display:inline-flex; flex-wrap:wrap; align-content:flex-start;
 button.vw-model .ui-icon { flex:none; width:15px; height:15px; margin:8.5px 0; color:var(--accent-hi); }
 button.vw-model:hover,button.vw-model:focus-visible { color:var(--ink); background:var(--hover); }
 .vw-model-name { flex:none; }
+button.vw-model.is-picked { color:var(--vw-accent-text,var(--accent-hi)); }
+button.vw-model.is-picked .vw-model-chev { color:currentColor; }
+.vw-model-row.vw-model-default { border-bottom:1px solid var(--line); margin-bottom:4px; padding-bottom:8px; }
+.vw-model-make { align-self:flex-start; border:0; background:transparent; color:var(--accent-hi); font:inherit; font-size:var(--t1); padding:4px 10px 8px; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+.vw-model-make:hover { color:var(--ink); }
 .vw-model-chev { display:inline-block; flex:none; width:5px; height:5px; margin:0 1px 3px 7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); color:var(--faint); }
 .vw-model-pop { position:fixed; z-index:60; display:flex; flex-direction:column; gap:8px; padding:12px; background:var(--surface); border:1px solid var(--line-hi); border-radius:var(--r-lg); box-shadow:0 14px 36px color-mix(in srgb,var(--ombra) 35%,transparent); }
 .vw-model-head { margin:0; font-size:var(--t2); color:var(--muted); }

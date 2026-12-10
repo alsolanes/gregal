@@ -165,6 +165,15 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _models = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val models: StateFlow<Map<String, List<String>>> = _models
+    /** El model de la feina: el que fan servir els vents si no se n'ha triat cap per a ells. */
+    private val _workModel = MutableStateFlow("")
+    val workModel: StateFlow<String> = _workModel
+    /** Model triat al compositor per al xat amb cada vent (id del vent → «provider/model»). Buit = el per defecte. */
+    private val _windChatModel = MutableStateFlow<Map<String, String>>(emptyMap())
+    val windChatModel: StateFlow<Map<String, String>> = _windChatModel
+    fun setWindChatModel(windId: String, model: String) {
+        _windChatModel.value = if (model.isBlank()) _windChatModel.value - windId else _windChatModel.value + (windId to model)
+    }
     /** Tipus i capacitats dels models (buit amb servidors antics: tot és xat). */
     private val _modelMeta = MutableStateFlow(ModelMeta())
     val modelMeta: StateFlow<ModelMeta> = _modelMeta
@@ -3890,6 +3899,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     _models.value = info.models
                     _modelMeta.value = info.meta
                     _windsModel.value = info.windsSelected
+                    _workModel.value = info.current
                 }
             } catch (e: Exception) {
                 if (_conn.value == c) notify(appText("app.status.models", e.message.orEmpty()))
@@ -6920,7 +6930,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     // servidor no té /stream (o cau), clàssic de reserva.
                     val buf = WindStreamText()
                     val r = withContext(Dispatchers.IO) {
-                        source.api().windChatStream(windId, msg, session = thread, tempesta = _tempesta.value, autonomous = windId in _windAutonomous.value) { e ->
+                        source.api().windChatStream(windId, msg, session = thread, tempesta = _tempesta.value, autonomous = windId in _windAutonomous.value, model = _windChatModel.value[windId].orEmpty()) { e ->
                             reached = true
                             if (!isCompanionOrigin(source, epoch)) return@windChatStream
                             when (e) {
@@ -6976,7 +6986,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 } catch (_: WindStreamUnavailable) {
                     dropStreamingBubble(windId)
-                    val r = withContext(Dispatchers.IO) { source.api().windChat(windId, msg, session = thread, autonomous = windId in _windAutonomous.value) }
+                    val r = withContext(Dispatchers.IO) { source.api().windChat(windId, msg, session = thread, autonomous = windId in _windAutonomous.value, model = _windChatModel.value[windId].orEmpty()) }
                     if (isCompanionOrigin(source, epoch)) {
                         _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId,
                             _windChat.value[windId].orEmpty() + PetMsg("pet", r.text, parcial = r.parcial, ts = System.currentTimeMillis()), System.currentTimeMillis()))

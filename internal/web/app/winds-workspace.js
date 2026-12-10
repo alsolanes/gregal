@@ -10,6 +10,9 @@
  // fil no podia enviar res. `pending` és el que es pinta («Treballant…»); `turn`, el torn que aquest client fa
  // córrer i pot aturar (un torn represo o un vent convidat només es miren: key buida, sense turn).
  const turns=new Map();
+ // «Copia» dels blocs de codi d'una resposta d'un vent: el clic només s'escoltava
+ // dins del xat de Codi (#main), i aquí el botó no feia res.
+ if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('click',async e=>{const b=e.target?.closest?.('.copybtn');if(!b||b.closest('#main')||!b.closest('.vw-message-text,.vw-result-text,.vw-work,.vw-page,.vw-content'))return;const code=b.closest('.codeblock')?.querySelector('code');if(!code)return;const tr=k=>(root.gregalT&&root.gregalT(k))||(k==='md.copied'?t('Copiat','Copied'):t('Copia','Copy'));try{await navigator.clipboard.writeText(code.innerText);b.textContent=tr('md.copied');}catch(_){b.textContent=t('No s’ha pogut copiar','Couldn’t copy');}setTimeout(()=>{b.textContent=tr('md.copy');},1300);});
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  const accent=()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();return /^#[0-9a-f]{6}$/i.test(v)?v:'#8193FF';};
  const btn=(label,action,cls='vw-button')=>{const n=el('button',cls,label);n.type='button';n.onclick=()=>Promise.resolve().then(action).catch(fail);return n;};
@@ -81,7 +84,7 @@
  const tag=w=>{const role=roleName(w);if(!role)return [];const n=el('span','vw-tag');n.style.setProperty('--c',w.color);const ic=kitIcon(w.kit);if(ic)n.append(ic);n.append(el('span','',role));return [n];};
  function heading(title,copy){const h=el('div','vw-heading');h.append(el('h1','',title));if(copy)h.append(el('p','',copy));content.append(h);}
  function section(title,action){const h=el('div','vw-section-label');h.append(el('span','',title));if(action)h.append(action);nav.append(h);}
- function route(view,active=null){if(state.preparing)return;state.chatEpoch=(state.chatEpoch||0)+1;state.draft=input?.value??state.draft;state.view=view;state.active=active;state.history=[];state.failed=null;if(view!=='task'&&view!=='chat'&&root.gregalPreview?.getState().open)$('previewClose')?.click();render();}
+ function route(view,active=null){if(state.preparing)return;state.chatEpoch=(state.chatEpoch||0)+1;if(state.active?.id&&active?.id!==state.active.id)state.pickedModel='';state.draft=input?.value??state.draft;state.view=view;state.active=active;state.history=[];state.failed=null;if(view!=='task'&&view!=='chat'&&root.gregalPreview?.getState().open)$('previewClose')?.click();render();}
  const draftKey='gregal_vents_draft';
  function saveDraft(){
   try{sessionStorage.setItem(draftKey,JSON.stringify({draft:input?.value??state.draft,chat:state.view==='chat'?state.active?.id:null,wind:state.active?.legacyWind?state.active.wind:null}));}catch{}
@@ -387,6 +390,8 @@
    paint();}
   select.onchange=()=>{state.recipient=select.value;};state.recipient=select.value;
   const model=el('button','vw-model');model.type='button';paintModel(model);
+  // En una conversa en grup cada vent respon amb el seu: el selector és per a un vent sol.
+  if(state.view==='chat'&&state.active&&!state.active.legacyWind)model.hidden=true;
   // stopPropagation: el clic que l'obre no ha d'arribar al «clic fora» que el tanca.
   model.onclick=e=>{e.stopPropagation();openModelPicker(model).catch(fail);};
   loadModels().then(()=>paintModel(model)).catch(()=>{});
@@ -447,7 +452,9 @@
   models.list=d.models||{};models.work=d.fallback||d.current||'';models.current=d.vents_selected||'';models.loaded=true;
   return models;
  }
- const modelActual=()=>models.current||models.work||root.gregal?.state?.model||'';
+ // El model per defecte dels vents; state.pickedModel és el que has triat per a aquesta conversa.
+ const modelDefault=()=>models.current||models.work||root.gregal?.state?.model||'';
+ const modelActual=()=>state.pickedModel||modelDefault();
  // El nom bonic d'un model (model-name.js), al botó i a la llista (F8).
  const nomModel=id=>(root.gregalModelName&&root.gregalModelName(id))||id.replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();
  function paintModel(button){
@@ -460,7 +467,8 @@
   // La icona del joc de Codi (shell-icons.js), perquè el botó sigui el mateix.
   const ico=root.gregalIcon&&root.gregalIcon('model');
   if(ico)button.insertAdjacentHTML('afterbegin',ico);
-  button.title=t('Model dels vents: ','Winds model: ')+(full||'—')+(models.current?'':t(' (el de la feina)',' (same as work)'));
+  button.classList.toggle('is-picked',!!state.pickedModel);
+  button.title=state.pickedModel?t('Model d’aquesta conversa: ','Model for this conversation: ')+full:t('Model dels vents (per defecte): ','Winds model (default): ')+(full||'—')+(models.current?'':t(' (el de la feina)',' (same as work)'));
   button.setAttribute('aria-label',button.title);button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded',String(!!document.querySelector('.vw-model-pop')));
  }
  // Plega el compositor si ja no s'hi fa res: sense focus a dins, sense text i sense el selector de model obert.
@@ -475,8 +483,8 @@
  function escModel(e){if(e.key==='Escape'){e.stopPropagation();closeModelPicker();}}
  async function openModelPicker(anchor){
   if(document.querySelector('.vw-model-pop')){closeModelPicker();return;}
-  const pop=el('div','vw-model-pop');pop.setAttribute('role','dialog');pop.setAttribute('aria-label',t('Model dels vents','Winds model'));
-  const head=el('p','vw-model-head',t('Model amb què responen els vents','Model the winds answer with'));
+  const pop=el('div','vw-model-pop');pop.setAttribute('role','dialog');pop.setAttribute('aria-label',t('Model d’aquesta conversa','Model for this conversation'));
+  const head=el('p','vw-model-head',t('Qui et respon en aquesta conversa','Who answers you in this conversation'));
   const filter=el('input','vw-model-filter');filter.type='search';filter.placeholder=t('Filtra models…','Filter models…');filter.setAttribute('aria-label',filter.placeholder);
   const list=el('div','vw-model-list');list.setAttribute('role','listbox');list.append(el('p','vw-model-empty',t('Carregant…','Loading…')));
   pop.append(head,filter,list);document.body.append(pop);anchor.setAttribute('aria-expanded','true');
@@ -485,9 +493,14 @@
   try{await loadModels(true);}catch(e){list.replaceChildren(el('p','vw-model-empty',t('No s’han pogut llegir els models: ','Could not read the models: ')+e.message));return;}
   const all=[];for(const prov of Object.keys(models.list).sort())for(const id of models.list[prov]||[])all.push(prov+'/'+id);
   const draw=()=>{
-   const q=filter.value.trim().toLowerCase(),sel=modelActual();
+   const q=filter.value.trim().toLowerCase(),sel=state.pickedModel;
    const rows=all.filter(m=>!q||(m+' '+nomModel(m.split('/').slice(1).join('/'))).toLowerCase().includes(q)).slice(0,200);
    list.replaceChildren();
+   const repaint=()=>{closeModelPicker();document.querySelectorAll('.vw-model').forEach(paintModel);input?.focus();};
+   // Per defecte: el model dels vents, el que respon si no en tries cap.
+   if(!q){const def=modelDefault(),row=el('button','vw-model-row vw-model-default');row.type='button';row.setAttribute('role','option');row.setAttribute('aria-selected',String(!sel));row.append(el('span','',t('Per defecte','Default')),el('small','',def?nomModel(def.split('/').slice(1).join('/')||def):'—'));row.onclick=e=>{e.stopPropagation();state.pickedModel='';repaint();};list.append(row);}
+   // El triat només per a aquesta conversa també es pot fer el de tots els vents.
+   if(!q&&sel&&sel!==modelDefault()){const make=el('button','vw-model-make',t('Fes-lo el model per defecte dels vents','Make it the winds’ default model'));make.type='button';make.onclick=async e=>{e.stopPropagation();try{await call('/api/model','POST',{model:sel,scope:'vents'});models.current=sel;state.pickedModel='';repaint();}catch(err){fail(err);}};list.append(make);}
    if(!rows.length){list.append(el('p','vw-model-empty',all.length?t('Cap model coincideix','No model matches'):t('Cap proveïdor no llista models','No provider lists models')));return;}
    let prov='';
    for(const m of rows){
@@ -496,7 +509,8 @@
     // El nom, com al compositor de Codi; l'identificador queda al títol.
     row.append(el('span','',nomModel(m.slice(p.length+1))));row.title=m;
     if(m===models.work)row.append(el('small','',t('feina','work')));
-    row.onclick=async e=>{e.stopPropagation();try{await call('/api/model','POST',{model:m,scope:'vents'});models.current=m;closeModelPicker();document.querySelectorAll('.vw-model').forEach(paintModel);}catch(err){fail(err);}};
+    // Només per a aquesta conversa: el model per defecte no canvia.
+    row.onclick=e=>{e.stopPropagation();state.pickedModel=m===modelDefault()?'':m;repaint();};
     list.append(row);
    }
   };
@@ -713,7 +727,7 @@
   turn.destination=destination;paintSend(composer?.querySelector('.vw-send'));
   if(turn.stopping)return {cancelat:true};
   // Una proposta («choices») la continua qui l'ha feta, també en una conversa en grup.
-  const payload=destination.legacyWind?{wind:destination.wind,session:destination.id,message:text,...(state.tempesta?{tempesta:true}:{})}:{rotllana:destination.id,message:text,...((state.replyOnce||state.replyTo)?{wind:state.replyOnce||state.replyTo}:{})};state.replyOnce=null;
+  const payload=destination.legacyWind?{wind:destination.wind,session:destination.id,message:text,...(state.tempesta?{tempesta:true}:{}),...(state.pickedModel?{model:state.pickedModel}:{})}:{rotllana:destination.id,message:text,...((state.replyOnce||state.replyTo)?{wind:state.replyOnce||state.replyTo}:{})};state.replyOnce=null;
   const response=await root.api(destination.legacyWind?'/api/winds/chat/stream':'/api/winds/rotllana/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!response.ok||!response.body)throw new Error(t('No s’ha pogut iniciar la resposta.','Could not start the response.'));
   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',result=null;

@@ -38,6 +38,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -991,6 +993,83 @@ private fun WindsModelDialog(vm: GregalViewModel, lang: String, onDismiss: () ->
     }
 }
 
+/**
+ * Qui et respon en aquest xat: el model per defecte dels vents (primer) o un altre
+ * només per a aquesta conversa. El que tries aquí també es pot fer el per defecte.
+ */
+@Composable
+internal fun WindChatModelDialog(vm: GregalViewModel, lang: String, windId: String, windName: String, onDismiss: () -> Unit) {
+    val providers by vm.providers.collectAsState()
+    val models by vm.models.collectAsState()
+    val meta by vm.modelMeta.collectAsState()
+    val chatModels by vm.windChatModel.collectAsState()
+    val windsDefault by vm.windsModel.collectAsState()
+    val workModel by vm.workModel.collectAsState()
+    val default = windsDefault.ifBlank { workModel }
+    val picked = chatModels[windId].orEmpty()
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { vm.loadProviders(); vm.loadModels() }
+    GregalDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(shape = RoundedCornerShape(20.dp), color = Superficie, shadowElevation = 8.dp,
+            modifier = Modifier.padding(horizontal = 16.dp).testTag("vents-model-dialog")) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr(lang, "app.vents.chatModelTitle", windName), fontSize = GregalSize.large, fontWeight = FontWeight.Bold, color = Ink)
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    placeholder = { Text(tr(lang, "app.picker.search"), fontSize = GregalSize.body) },
+                    shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
+                )
+                val groups = configuredModelChoices(providers, models, query, meta)
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                    if (query.isBlank()) item(key = "default") {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = { vm.setWindChatModel(windId, ""); onDismiss() })
+                                .padding(horizontal = 12.dp, vertical = 10.dp).testTag("vents-model-default"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(tr(lang, "app.vents.chatModelDefaultRow"), color = Ink, fontSize = GregalSize.body,
+                                fontWeight = if (picked.isBlank()) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                            Text(prettyModelName(default), color = Muted, fontSize = GregalSize.caption, maxLines = 1)
+                            if (picked.isBlank()) Icon(Icons.Rounded.Check, null, tint = Sea, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    if (query.isBlank() && picked.isNotBlank() && picked != default) item(key = "make-default") {
+                        TextButton(onClick = { vm.setWindsModel(picked); vm.setWindChatModel(windId, ""); onDismiss() }) {
+                            Text(tr(lang, "app.vents.chatModelMakeDefault"), color = Sea, fontSize = GregalSize.caption)
+                        }
+                    }
+                    if (groups.isEmpty()) item {
+                        Text(tr(lang, "app.picker.noModels"), Modifier.padding(12.dp), color = Muted)
+                    }
+                    groups.forEach { (provider, choices) ->
+                        item(key = "provider:$provider") {
+                            Text(provider, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                color = Muted, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.caption)
+                        }
+                        items(choices, key = { "m:" + it.ref }) { c ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                    // Només per a aquest xat: el per defecte no canvia.
+                                    .clickable(onClick = { vm.setWindChatModel(windId, if (c.ref == default) "" else c.ref); onDismiss() })
+                                    .padding(horizontal = 12.dp, vertical = 10.dp).testTag("vents-model-row"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(c.model, color = Ink, fontSize = GregalSize.body, modifier = Modifier.weight(1f),
+                                    fontWeight = if (c.ref == picked) FontWeight.SemiBold else FontWeight.Normal)
+                                ModelHints(lang, meta.capsOf(c.provider, c.model))
+                                if (c.ref == picked) Icon(Icons.Rounded.Check, null, tint = Sea, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Quina fila de la llista s'està editant: DM amb un vent o rotllana. */
 private sealed interface RowTarget {
     data class Dm(val wind: Wind) : RowTarget
@@ -1577,9 +1656,18 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         val autoWorking = isBusy || resuming.contains(wind.id)
         if (autonomyStripShown(auto, autoWorking)) AutonomyStrip(lang, accent, working = autoWorking,
             onStop = { vm.cancelWindTurn(wind.id) }, onOff = { vm.setWindAutonomous(wind.id, false) })
+        // El model que respondrà en aquest xat: el per defecte dels vents, o el que hi has triat.
+        val chatModels by vm.windChatModel.collectAsState()
+        val windsDefault by vm.windsModel.collectAsState()
+        val workModel by vm.workModel.collectAsState()
+        var modelPicker by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { vm.loadModels() }
+        val pickedModel = chatModels[wind.id].orEmpty()
         VentsComposer(lang, field, { field = it }, tr(lang, "app.company.windChatHint", wind.name), canSend,
             busy = busy.contains(wind.id), accent = accent, st = st,
             tempesta = tempestaOn, onTempesta = { vm.toggleTempesta() },
+            modelLabel = prettyModelName(pickedModel.ifBlank { windsDefault.ifBlank { workModel } }),
+            modelPicked = pickedModel.isNotBlank(), onModel = { modelPicker = true },
             onAttachDoc = { pickDocs.launch("*/*") },
             onAttachImage = { pickPhoto.launch("image/*") },
             onWorkspace = { vm.go(Screen.Carpeta) },
@@ -1598,6 +1686,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 sent(); vm.sendWindMessage(wind.id, body); field = TextFieldValue("")
             }
         }
+        if (modelPicker) WindChatModelDialog(vm, lang, wind.id, wind.name) { modelPicker = false }
         }
         }
         // La capçalera flota: el fil passa per sota de les pastilles.
@@ -2344,19 +2433,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                                     },
                                 )
                             }
-                            is Rich.Code -> if (WebPreviewLogic.kind(b.lang, b.code).isNotEmpty()) CodePreviewBlock(WebPreviewLogic.kind(b.lang, b.code), b.code, lang) else Row(Modifier.horizontalScroll(rememberScrollState())) {
-                                Text(
-                                    b.code,
-                                    fontSize = GregalSize.small,
-                                    lineHeight = 20.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    softWrap = false,
-                                    color = Ink,
-                                    modifier = Modifier
-                                        .background(Ink.copy(alpha = if (dark) .10f else .06f), GregalShape.xs)
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                )
-                            }
+                            is Rich.Code -> if (WebPreviewLogic.kind(b.lang, b.code).isNotEmpty()) CodePreviewBlock(WebPreviewLogic.kind(b.lang, b.code), b.code, lang) else CopyableCode(b.code, lang, dark)
                             is Rich.Table -> MdTable(b.headers, b.rows, lang)
                             is Rich.Result -> GregalResultCard(b.spec, if (accent != Color.Unspecified) accent else Sea, lang, tsMillis)
                             is Rich.Chart -> ChartBlock(b.spec, accent, dark)
@@ -2839,5 +2916,45 @@ internal fun <T> chatRowKeys(items: List<T>, idOf: (T) -> String): List<String> 
             n++; seen[base] = n; key = "$base#$n"
         }
         key
+    }
+}
+
+/**
+ * Un bloc de codi d'una resposta, amb un botó discret per copiar-lo sencer
+ * (una ordre, una configuració): abans calia mantenir premuda la bombolla i
+ * retallar el text a mà. En copiar, la icona fa un «fet» un moment.
+ */
+@Composable
+internal fun CopyableCode(code: String, lang: String, dark: Boolean) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var copied by remember(code) { mutableStateOf(false) }
+    LaunchedEffect(copied) { if (copied) { kotlinx.coroutines.delay(1500); copied = false } }
+    Box(Modifier.fillMaxWidth().background(Ink.copy(alpha = if (dark) .10f else .06f), GregalShape.xs).testTag("code-block")) {
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            Text(
+                code,
+                fontSize = GregalSize.small,
+                lineHeight = 20.sp,
+                fontFamily = FontFamily.Monospace,
+                softWrap = false,
+                color = Ink,
+                modifier = Modifier.padding(start = 12.dp, end = 44.dp, top = 10.dp, bottom = 10.dp),
+            )
+        }
+        IconButton(
+            onClick = {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(code))
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                copied = true
+            },
+            modifier = Modifier.align(Alignment.TopEnd).size(36.dp).testTag("code-copy"),
+        ) {
+            Icon(
+                if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                tr(lang, if (copied) "app.vents.copied" else "app.vents.copyCode"),
+                tint = Muted, modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }

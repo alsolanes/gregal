@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -596,6 +598,11 @@ internal fun VentsComposer(
     /** «A fons» (Tempesta, winds_tempesta.go): diversos vents alhora i una sola resposta. */
     tempesta: Boolean = false,
     onTempesta: (() -> Unit)? = null,
+    /** El model que respondrà (nom curt) i el selector: com a OpenCode al mòbil, discret sobre el camp
+     *  mentre escrius; sempre a la vista si n'has triat un que no és el per defecte ([modelPicked]). */
+    modelLabel: String = "",
+    modelPicked: Boolean = false,
+    onModel: (() -> Unit)? = null,
     onSend: () -> Unit,
 ) {
     val hasTools = onAttachDoc != null || onAttachImage != null || onWorkspace != null || onVoiceTalk != null || onTempesta != null
@@ -629,11 +636,26 @@ internal fun VentsComposer(
         if (workCount > 0 && onWork != null) WorkStrip(lang, workCount, onWork)
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
-        if (tempesta && onTempesta != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
-            .testTag("tempesta-chip")) {
-            ComposerChip(tr(lang, "app.tempesta.title"), ringColor,
-                { Icon(Icons.Rounded.AutoAwesome, null, tint = ringColor, modifier = Modifier.size(15.dp)) },
-                onClick = onTempesta, onClose = onTempesta)
+        val showModel = onModel != null && modelLabel.isNotBlank() && (focused || field.text.isNotBlank() || modelPicked)
+        if ((tempesta && onTempesta != null) || showModel) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tempesta && onTempesta != null) Box(Modifier.testTag("tempesta-chip")) {
+                ComposerChip(tr(lang, "app.tempesta.title"), ringColor,
+                    { Icon(Icons.Rounded.AutoAwesome, null, tint = ringColor, modifier = Modifier.size(15.dp)) },
+                    onClick = onTempesta, onClose = onTempesta)
+            }
+            if (showModel && onModel != null) {
+                val tint = if (modelPicked) ringColor else Muted
+                Row(Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onModel)
+                    .padding(horizontal = 8.dp, vertical = 4.dp).testTag("vents-model-chip")
+                    .semantics { contentDescription = tr(lang, if (modelPicked) "app.vents.chatModelPicked" else "app.vents.chatModelDefault", modelLabel) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Rounded.Memory, null, tint = tint, modifier = Modifier.size(14.dp))
+                    Text(modelLabel, color = tint, fontSize = GregalSize.caption, fontWeight = if (modelPicked) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
+                    Icon(Icons.Rounded.ExpandMore, null, tint = tint, modifier = Modifier.size(14.dp))
+                }
+            }
         }
         // La carpeta i la branca ja no fan una fila fixa sobre el camp (ocupava
         // pantalla a cada xat amb projecte): són al «+» → Carpeta, amb el nom a sota.

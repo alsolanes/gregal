@@ -299,6 +299,22 @@ fun parseInline(src: String): List<Seg> {
                 }
             }
         }
+        // Una adreça crua («mira https://…»): també és un enllaç que s'obre en
+        // tocar-la, com a la web. Abans només ho eren les [text](url).
+        // Darrere de «](» no: és l'adreça d'un [](url) sense text, que es queda com a text.
+        if ((s[i] == 'h' || s[i] == 'H') && (i == 0 || s[i - 1].isWhitespace() || s[i - 1] in "(<«\"'") &&
+            !(i >= 2 && s[i - 1] == '(' && s[i - 2] == ']') &&
+            (s.startsWith("https://", i, ignoreCase = true) || s.startsWith("http://", i, ignoreCase = true))) {
+            var end = i
+            while (end < n && !s[end].isWhitespace() && s[end] !in "<>\"`") end++
+            val url = trimUrlTail(s.substring(i, end))
+            if (url.length > url.indexOf("://") + 3) {
+                flush()
+                out += Seg.Link(url, url)
+                i += url.length
+                continue
+            }
+        }
         buf.append(s[i])
         i++
     }

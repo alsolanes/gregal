@@ -52,8 +52,8 @@ test('local pages take the theme colours and product name from the query, and ig
   assert.match(ok.elements.errTitle.textContent, /^Gregal Jocs's local server stopped$/);
   const bad = fakePage('?bg=red;background:url(x)&ink=%23fff&reason=<b>');
   for (const script of scriptsOf('error.html')) vm.runInNewContext(script, bad.context);
-  assert.equal(bad.style['--bg'], '#14161B');
-  assert.equal(bad.style['--ink'], '#F2F4F8');
+  assert.equal(bad.style['--bg'], '#0D1417');
+  assert.equal(bad.style['--ink'], '#F3F5F4');
   assert.equal(bad.elements.errTitle.textContent, "Gregal couldn't start");
 });
 

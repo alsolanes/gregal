@@ -390,6 +390,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		Tempesta bool `json:"tempesta"`
 		// «Treballa sol»: el torn no demana permís per a cada pas (autonomousWindCtx).
 		Autonomous bool `json:"autonomous"`
+		// Model d'aquest torn («provider/model»), triat al compositor; buit = el
+		// model per defecte dels vents.
+		Model string `json:"model"`
 	}
 	if !decodeSmall(w, r, &req) {
 		return
@@ -398,6 +401,14 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	if !ok {
 		http.Error(w, "unknown wind", http.StatusBadRequest)
 		return
+	}
+	var picked *routedRole
+	if strings.TrimSpace(req.Model) != "" {
+		var perr error
+		if picked, perr = s.windTurnModel(req.Model); perr != nil {
+			http.Error(w, "model: "+perr.Error(), http.StatusBadRequest)
+			return
+		}
 	}
 	msg := strings.TrimSpace(req.Message)
 	if msg == "" && !req.Continue {
@@ -528,6 +539,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	s.mu.Lock()
 	_, logRole := s.windRoleRef()
 	s.mu.Unlock()
+	if picked != nil {
+		logRole = picked.role
+	}
 	tl := startTurnLog("wind", wind.ID, logRole)
 	ctx = tl.withUsage(ctx)
 	var res exploracio
@@ -564,6 +578,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		s.mu.Lock()
 		p, role := s.windRoleRef()
 		s.mu.Unlock()
+		if picked != nil {
+			p, role = picked.p, picked.role
+		}
 		messages := windContinueHistory(s, wind, previous)
 		if stream {
 			res, err = s.runReadOnlyLoopForRoleStream(withWindTrace(ctx), "", windTurnSteps, p, role, emitTokens, messages)
@@ -590,6 +607,10 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			// (plan.go) i el torn passa a segon pla en lloc de tancar a mitges.
 			ctx = withWindEscalate(ctx, func(h []llm.Message) *windEncarrec {
 				enc = s.newWindEncarrec(ctx, wind, hist.name, msg, h)
+				if picked != nil {
+					// La feina continua en segon pla amb el model triat.
+					enc.update(func(r *windEncarrecRec) { r.Model = strings.TrimSpace(req.Model) })
+				}
 				encLive = encarrecLiveFor(enc.id())
 				lateLeg = encLive.startLeg(0)
 				return enc
@@ -600,7 +621,10 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			ctx = withWindTrace(ctx)
 		}
 		var routed *routedRole
-		if p, role, routeWhy := s.windRouteRole(msg); routeWhy != "" {
+		if picked != nil {
+			// El model que la persona ha triat per a aquest missatge mana.
+			routed = picked
+		} else if p, role, routeWhy := s.windRouteRole(msg); routeWhy != "" {
 			log.Printf("vents router %s: %s", wind.ID, routeWhy)
 			routed = &routedRole{p: p, role: role}
 			tl.setRole(role)
