@@ -64,17 +64,10 @@ import java.util.UUID
         go(Screen.Carpeta)
     }
 
-    internal fun GregalViewModel.go(s: Screen) {
-        val cur = _screen.value
-        if (s != cur) {
-            if (s == Screen.Prefs) _prefsPage.value = PrefsPage.Index
-            _backStack.value = if (cur == Screen.Pairing || s == Screen.Pairing) emptyList() else _backStack.value + cur
-            _screen.value = s
-        }
-    }
+    internal fun GregalViewModel.go(s: Screen) = navigator.go(s)
 
     /** Neteja la pila (només per a proves). */
-    internal fun GregalViewModel.resetBackStackForTest() { _backStack.value = emptyList() }
+    internal fun GregalViewModel.resetBackStackForTest() = navigator.reset()
 
     internal fun GregalViewModel.setCapHome(v: Boolean) {
         if (prefsAttached) prefsStore.capHome = v
@@ -121,27 +114,7 @@ import java.util.UUID
      * la portada del mode (Vents o el xat de Codi); retorna false només quan ja
      * ets a la portada i no hi ha on tornar (l'app pot sortir).
      */
-    internal fun GregalViewModel.back(): Boolean {
-        if (_screen.value == Screen.Prefs && _prefsPage.value.parent != PrefsPage.Index) {
-            _prefsPage.value = _prefsPage.value.parent
-            return true
-        }
-        if (_screen.value == Screen.Company && _ventsPanel.value != null) {
-            closeVentsPanel()
-            return true
-        }
-        val stack = _backStack.value
-        if (stack.isNotEmpty()) {
-            _screen.value = stack.last()
-            _backStack.value = stack.dropLast(1)
-            return true
-        }
-        if (_screen.value != home) {
-            _screen.value = home
-            return true
-        }
-        return false
-    }
+    internal fun GregalViewModel.back(): Boolean = navigator.back()
 
     internal fun GregalViewModel.newChat() {
         _msgs.value = emptyList()

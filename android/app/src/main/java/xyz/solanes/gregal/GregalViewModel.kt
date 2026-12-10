@@ -312,6 +312,13 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** L'arrel: la portada (Inici). Tota la resta s'hi apila. */
     internal val home: Screen get() = Screen.Company
 
+    /** La navegació: l'estat viu aquí; la lògica, a Navigator.kt. */
+    internal val navigator by lazy {
+        Navigator(_screen, _backStack, _prefsPage, { home }, {
+            if (_ventsPanel.value != null) { closeVentsPanel(); true } else false
+        })
+    }
+
     /** Conversa oberta dins els Vents ("wind:<id>" / "rot:<id>"), perquè l'enrere la tanqui. */
     /** El Ventet a dalt dels Vents (a Preferències). Per defecte té secció pròpia. */
     internal val _capHome = MutableStateFlow(false)
