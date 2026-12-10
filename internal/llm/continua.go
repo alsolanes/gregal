@@ -438,12 +438,37 @@ func (e *CallTruncatedError) Error() string {
 
 // MaxEmptyRetries és quants cops es torna a demanar una resposta buida
 // (sense text ni crides d'eina, i no per pressupost) abans de rendir-s'hi.
-// EmptyRetryWait és la primera espera; es dobla a cada intent. Variables
-// perquè els tests les escurcin.
+// EmptyRetryWait és la primera espera; es dobla a cada intent, i entre totes
+// no passen d'EmptyRetryMaxWait: una resposta buida no és una caiguda del
+// servidor, i esperar-hi més no l'arregla (abans eren 2+4+8 s per acabar
+// tornant el mateix error). Variables perquè els tests les escurcin.
 var (
-	MaxEmptyRetries = 3
-	EmptyRetryWait  = 2 * time.Second
+	MaxEmptyRetries   = 3
+	EmptyRetryWait    = 500 * time.Millisecond
+	EmptyRetryMaxWait = 4 * time.Second
 )
+
+// promptBuida és la consigna dels reintents d'una resposta buida a partir
+// del segon: demanar exactament el mateix a un model que s'ha quedat pensant
+// i no ha escrit res sol donar el mateix.
+const promptBuida = "Your previous reply was empty. Answer now: either call a tool or write your reply."
+
+// esperaBuida espera d abans d'un reintent de resposta buida, o torna
+// l'error del context si es cancel·la abans. Variable perquè els tests no
+// dormin de debò.
+var esperaBuida = func(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
 
 // reintentaBuida torna a fer la crida quan el model torna una resposta
 // buida. Abans un sol stream tallat pel proveïdor («finish_reason ""»)
@@ -451,10 +476,18 @@ var (
 // res que l'usuari hagi vist: una resposta buida no ha emès cap text (el
 // pensament, si n'hi havia, sí que es pot repetir). Cada intent s'avisa
 // pel RetryHook, com la resta de reintents.
+//
+// El primer reintent és la mateixa petició (un tall del proveïdor es cura
+// sol). Els següents hi afegeixen promptBuida com a últim missatge d'usuari:
+// només a la petició del reintent, mai a la conversa de qui crida. Si el
+// servidor rebutja la petició amb la consigna (plantilles que no admeten dos
+// missatges d'usuari seguits), es deixa de posar i es conserva l'error de
+// resposta buida, que és el que qui crida sap tractar.
 func reintentaBuida(do cridaModel) cridaModel {
 	return func(ctx context.Context, msgs []Message, budget int, onToken func(string)) (string, []ToolCall, error) {
 		text, calls, err := do(ctx, msgs, budget, onToken)
-		wait := EmptyRetryWait
+		wait, esperat := EmptyRetryWait, time.Duration(0)
+		consigna := true
 		for i := 1; i <= MaxEmptyRetries; i++ {
 			var buida *EmptyReplyError
 			if err == nil || !errors.As(err, &buida) || ctx.Err() != nil {
@@ -466,16 +499,35 @@ func reintentaBuida(do cridaModel) cridaModel {
 			if f := strings.ToLower(buida.Finish); f == "tool_calls" || f == "function_call" {
 				break
 			}
+			if wait > EmptyRetryMaxWait-esperat {
+				wait = max(EmptyRetryMaxWait-esperat, 0)
+			}
 			if hook := retryHookFrom(ctx); hook != nil {
 				hook(i, MaxEmptyRetries+1, wait, err)
 			}
-			select {
-			case <-ctx.Done():
+			if esperaBuida(ctx, wait) != nil {
 				return text, calls, err
-			case <-time.After(wait):
 			}
+			esperat += wait
 			wait *= 2
-			text, calls, err = do(ctx, msgs, budget, onToken)
+			if i == 1 || !consigna {
+				text, calls, err = do(ctx, msgs, budget, onToken)
+				continue
+			}
+			vist, tok := false, onToken
+			if onToken != nil {
+				tok = func(s string) { vist = true; onToken(s) }
+			}
+			t, cs, e := do(ctx, conversaReintent(msgs, "", promptBuida), budget, tok)
+			if e != nil && !vist && ctx.Err() == nil && !hiHaTall(e) && !errors.As(e, &buida) {
+				// La petició amb la consigna ha fallat d'una altra manera i
+				// sense ensenyar res: pot ser la consigna mateixa, així que no
+				// es torna a posar i l'error que queda és el de la resposta
+				// buida.
+				consigna = false
+				continue
+			}
+			text, calls, err = t, cs, e
 		}
 		return text, calls, err
 	}

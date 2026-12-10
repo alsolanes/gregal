@@ -317,6 +317,27 @@ const GuiaTodosPendents = "Your checklist (todowrite) still has pending steps an
 // exigir-ho és demanar-li un bucle infinit.
 const GuiaVerificacioFallida = "The last tool you ran FAILED (see its output) and you ended the turn without fixing it: do not claim it works. Keep using tools until the check really passes, or explain exactly which error remains and what it would take to fix it. If the failure is pre-existing (it also fails without your changes: check with `git diff` or in a clean `git worktree` of HEAD, never with `git stash`), say so explicitly and stop: that failure is not yours."
 
+// GuiaCanviSenseComprovar: l'última comprovació (test, build, lint) va sortir
+// vermella, després s'han canviat fitxers i el torn es tanca sense tornar-la
+// a córrer. GuiaVerificacioFallida no ho veia: mirava només l'última eina, i
+// una edició aplicada entremig la deixava passar.
+const GuiaCanviSenseComprovar = "Your last check (test, build or lint) FAILED, you changed files after it and ended the turn without running it again: do not claim it works. Run the same check now. If it passes, say so; if it still fails, keep fixing it or explain exactly which error remains."
+
+// GuiaAnunciSenseFer: el model diu què farà («Now I will add the flag:») i
+// tanca el torn sense cap crida. Sense checklist pendent no hi havia cap
+// porta que ho veiés i l'anunci sortia com a resposta final.
+const GuiaAnunciSenseFer = "You said what you were going to do and ended the turn without doing it: nothing has been changed. Do it now with tool calls. If it is already done, or you need something from the user first, say exactly that instead."
+
+// GuiaEdicioFallida: tres edicions seguides que fallen (old_string que no hi
+// és, cada cop una variant diferent) no les veu el detector de repeticions,
+// perquè cap crida és igual que l'anterior.
+const GuiaEdicioFallida = "EDITS KEEP FAILING: your last 3 edits were not applied. Do not guess the text again: read the file with the read tool and copy the exact lines (whitespace included) into old_string, use a shorter unique old_string, or rewrite that section with write."
+
+// GuiaLotRepetit: el mateix lot de crides (lectura + cerca, per exemple) amb
+// les mateixes sortides, tres passos seguits. El detector d'una sola crida
+// no el veu perquè dins del lot cada crida és diferent de l'anterior.
+const GuiaLotRepetit = "REPEATED STEP: you have made exactly the same set of tool calls 3 steps in a row and got the same results. Nothing new will come out of it. Use what you already have: make the change, answer, or look somewhere different."
+
 // SemblaFracas diu si la sortida d'una eina sembla un fracàs (test en
 // vermell, error d'execució). Són marques estretes a posta: un grep que
 // troba la paraula "error" en un log no és un fracàs de l'eina. En canvi,
@@ -419,6 +440,42 @@ func TascaDeReparacio(tasca string) bool {
 	for _, v := range []string{"arregla", "fes que", "aconsegueix que", "fix", "repara", "soluciona", "fes passar", "afegeix", "canvia", "implementa",
 		"repair", "solve", "make it ", "make the ", "make sure", "make all", "get the tests", "add ", "change ", "implement", "update "} {
 		if strings.Contains(t, v) {
+			return true
+		}
+	}
+	return false
+}
+
+// anunciInici: com comença l'última frase d'un torn que anuncia feina en
+// lloc de fer-la. «let me know» no hi és: és una oferta, no un anunci.
+var anunciInici = []string{
+	"now i'll ", "now i will ", "now let me ", "next, i'll ", "next i'll ", "next, i will ", "next i will ",
+	"i'll now ", "i will now ", "i'm going to ", "i am going to ", "let me start ", "let me begin ", "let me now ",
+	"let me add ", "let me edit ", "let me update ", "let me create ", "let me write ", "let me fix ", "let me implement ", "let me change ", "let me run ",
+	"ara faré ", "ara afegiré ", "ara canviaré ", "ara crearé ", "ara escriuré ", "a continuació ", "tot seguit ", "vaig a ", "ara vaig a ",
+	"ahora voy a ", "voy a ", "a continuación ",
+}
+
+// SemblaAnunci diu si el text final d'un torn és un anunci del que es farà
+// i no una resposta: és curt i acaba amb dos punts, o la seva última frase
+// comença anunciant una acció. Deliberadament estret: una porta que salta
+// amb una resposta bona costa un pas, però molesta.
+func SemblaAnunci(text string) bool {
+	t := strings.TrimSpace(text)
+	if t == "" || len(t) > 600 || strings.HasSuffix(t, "?") {
+		return false
+	}
+	if strings.HasSuffix(t, ":") {
+		return true
+	}
+	linies := strings.Split(t, "\n")
+	ult := strings.ToLower(strings.TrimSpace(linies[len(linies)-1]))
+	// L'última frase de l'última línia.
+	if i := strings.LastIndex(strings.TrimRight(ult, ".…! "), ". "); i >= 0 {
+		ult = strings.TrimSpace(ult[i+2:])
+	}
+	for _, a := range anunciInici {
+		if strings.HasPrefix(ult, a) {
 			return true
 		}
 	}

@@ -58,6 +58,7 @@ func parseTextCalls(text string, specs []ToolSpec) (string, []ToolCall) {
 	known := specByName(specs)
 	var calls []ToolCall
 	add := func(name string, args map[string]any) {
+		name = nomOfert(name, known)
 		if _, ok := known[name]; !ok {
 			return
 		}
@@ -129,6 +130,33 @@ var comptadorID atomic.Int64
 
 func idSintetic(prefix string) string {
 	return fmt.Sprintf("%s-%d", prefix, comptadorID.Add(1))
+}
+
+// idsUnics dona un id propi a cada crida que arriba sense, o amb un que una
+// altra crida de la mateixa resposta ja porta. Hi ha servidors que envien
+// l'id buit (o el mateix per a totes), i qui executa les crides i neteja
+// l'historial les desa per id: dues crides amb el mateix id es trepitgen i
+// el resultat d'una acaba adjudicat a l'altra. L'id nou («call_N») surt del
+// mateix comptador de procés que els altres sintètics i ja no canvia: és el
+// que torna la resposta i el que portarà el missatge de l'eina.
+func idsUnics(calls []ToolCall) {
+	vistos := make(map[string]bool, len(calls))
+	for _, c := range calls {
+		vistos[c.ID] = true
+	}
+	posats := make(map[string]bool, len(calls))
+	for i := range calls {
+		id := calls[i].ID
+		if id != "" && !posats[id] {
+			posats[id] = true
+			continue
+		}
+		for id == "" || vistos[id] {
+			id = fmt.Sprintf("call_%d", comptadorID.Add(1))
+		}
+		vistos[id], posats[id] = true, true
+		calls[i].ID = id
+	}
 }
 
 // jsonObjecte llegeix s com un objecte JSON (reparant-lo amb fixJSON si cal).
@@ -224,13 +252,18 @@ func fixJSON(s string) string {
 // l'esquema deixa clara la intenció: JSON amb comes finals, objectes o
 // llistes passats com a cadena, «"20"» per a un enter, «"false"» per a un
 // booleà. Un argument que no es pot entendre es deixa tal qual (l'eina
-// donarà un error útil).
+// donarà un error útil). També posa al seu nom una eina cridada amb el nom
+// que té en un altre arnès (nomOfert) i dona un id a les crides que no en
+// porten o el repeteixen (idsUnics).
 func RepairCalls(calls []ToolCall, specs []ToolSpec) []ToolCall {
 	if len(calls) == 0 {
 		return calls
 	}
+	idsUnics(calls)
 	known := specByName(specs)
 	for i := range calls {
+		cridat := calls[i].Function.Name
+		calls[i].Function.Name = nomOfert(cridat, known)
 		raw := strings.TrimSpace(calls[i].Function.Arguments)
 		var args map[string]any
 		if json.Unmarshal([]byte(raw), &args) != nil {
@@ -244,6 +277,11 @@ func RepairCalls(calls []ToolCall, specs []ToolSpec) []ToolCall {
 		if ok {
 			changed = renombraAlies(args, spec.Parameters)
 			props, _ := spec.Parameters["properties"].(map[string]any)
+			// «ls» o «list_files» no porten patró: llisten la carpeta sencera.
+			if _, te := args["pattern"]; !te && props["pattern"] != nil && cridat != spec.Name && aliesLlistat[normClau(cridat)] {
+				args["pattern"] = "*"
+				changed = true
+			}
 			for k, v := range args {
 				p, _ := props[k].(map[string]any)
 				if p == nil {
@@ -273,6 +311,9 @@ func RepairCalls(calls []ToolCall, specs []ToolSpec) []ToolCall {
 // oldString, old_string i OLD-STRING són la mateixa.
 var aliesArgs = map[string][]string{
 	"path":        {"filepath", "file", "filename", "pathtofile", "targetfile", "filetoread", "absolutepath"},
+	"dir":         {"path", "directory", "folder", "searchpath", "dirpath"},
+	"pattern":     {"query", "regex", "searchterm", "globpattern"},
+	"include":     {"glob", "filepattern", "includepattern"},
 	"old_string":  {"old", "oldstr", "oldtext", "search", "find", "original"},
 	"new_string":  {"new", "newstr", "newtext", "replace", "replacement"},
 	"old":         {"oldstring", "oldstr", "oldtext", "search", "find", "original"},
@@ -280,6 +321,63 @@ var aliesArgs = map[string][]string{
 	"content":     {"contents", "text", "filetext", "filecontent", "body", "data"},
 	"command":     {"cmd", "script", "shellcommand"},
 	"replace_all": {"replaceall", "all", "global"},
+}
+
+// aliesEines són els noms que tenen les nostres eines en altres arnesos
+// (Claude Code, Cline, Cursor, Gemini CLI, els editors str_replace): un model
+// entrenat amb ells crida «read_file» o «run_command» encara que la petició
+// només ofereixi read i bash, i la crida moria amb «eina desconeguda» tot i
+// ser evident què volia. Els noms van normalitzats com a aliesArgs
+// (minúscules, sense _ ni -): «ReadFile», «read_file» i «read-file» són el
+// mateix. Cada àlies surt en una sola llista.
+var aliesEines = map[string][]string{
+	"read":       {"readfile", "view", "viewfile", "cat"},
+	"write":      {"writefile", "createfile", "writetofile"},
+	"edit":       {"strreplace", "strreplaceeditor", "editfile", "replaceinfile"},
+	"bash":       {"shell", "runcommand", "execute", "executecommand", "runshellcommand", "terminal", "runterminalcmd"},
+	"grep":       {"search", "searchfiles", "grepsearch", "searchfilecontent"},
+	"glob":       {"listfiles", "listdir", "ls", "findfiles", "listdirectory"},
+	"web_search": {"searchweb", "googlewebsearch"},
+	"web_fetch":  {"fetch", "fetchurl"},
+}
+
+// aliesLlistat són els àlies de glob que llisten una carpeta sense patró.
+var aliesLlistat = map[string]bool{"listfiles": true, "listdir": true, "ls": true, "listdirectory": true}
+
+// nomOfert torna el nom d'eina que s'ha ofert en aquesta petició per a un
+// nom que no s'hi ha ofert: el mateix nom amb una altra grafia («Read»,
+// «WebFetch») o un àlies conegut d'un altre arnès (aliesEines). Un nom que
+// ja s'ha ofert no es toca mai, i si l'eina de destí no s'ha ofert (o n'hi
+// ha dues que hi casen) el nom es deixa tal qual: no s'executa res que la
+// petició no portés.
+func nomOfert(name string, known map[string]ToolSpec) string {
+	if _, ofert := known[name]; ofert || name == "" || len(known) == 0 {
+		return name
+	}
+	n := normClau(name)
+	desti := ""
+	for k := range known {
+		if normClau(k) == n {
+			if desti != "" { // dos candidats: millor no endevinar
+				return name
+			}
+			desti = k
+		}
+	}
+	if desti != "" {
+		return desti
+	}
+	for eina, alies := range aliesEines {
+		if _, ofert := known[eina]; !ofert {
+			continue
+		}
+		for _, a := range alies {
+			if a == n {
+				return eina
+			}
+		}
+	}
+	return name
 }
 
 func normClau(k string) string {

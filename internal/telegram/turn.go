@@ -113,6 +113,8 @@ func (b *Bot) eventMessage(e agent.Event) string {
 			return fmt.Sprintf("the model ended the turn without a response (step %d/%d); try again or increase max_tokens", e.Args...)
 		case "app.verifReintent":
 			return "the last check failed; continuing…"
+		case "app.anunciSenseFer":
+			return "the model said what it would do and did not do it; asking it to do it…"
 		case "app.visualPendent":
 			return fmt.Sprintf("%d interface files changed without looking at them; asking for a capture…", e.Args...)
 		case "compact.fallida":

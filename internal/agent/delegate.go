@@ -331,6 +331,12 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 			}
 			return MarcaParcialSubagent(motiu, maxSteps) + "\n\n" + out, nil
 		}
+		// Les mateixes xarxes que el torn del pare: abans el fill no en
+		// tenia cap, i un subagent que repetia la mateixa crida cremava
+		// tots els seus passos, o tornava com a resposta una crida d'eina
+		// escrita com a text.
+		doom := &DoomTracker{}
+		textRetries := 0
 		for step := 1; step <= maxSteps; step++ {
 			if err := ctx.Err(); err != nil {
 				if step > 1 && !errors.Is(err, context.Canceled) {
@@ -383,19 +389,26 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 			}
 			hist = append(hist, llm.Message{Role: "assistant", Content: content, ToolCalls: calls})
 			if len(calls) == 0 {
+				if _, hiEra := SenseEinaText(strings.TrimSpace(content)); hiEra && textRetries < 2 {
+					textRetries++
+					hist = append(hist, llm.Message{Role: "user", Content: GuiaEinaText})
+					continue
+				}
 				setDelegateModel(ctx, model)
 				return content, nil
 			}
+			textRetries = 0
 			type resultat struct {
 				out  string
 				imgs []string
 			}
-			plans := PlanCalls(pol, ModeInspect, nil, calls)
+			// Mode code si pot escriure: la política normal; el que no passa
+			// sol es demana a qui aprova (o es denega sense ningú).
+			modeFill := ModeInspect
 			if writable {
-				// Mode code: la política normal; el que no passa sol es
-				// demana a qui aprova (o es denega sense ningú).
-				plans = PlanCalls(pol, ModeCode, nil, calls)
+				modeFill = ModeCode
 			}
+			plans := PlanCalls(pol, modeFill, doom, calls)
 			for i, c := range calls {
 				// El checklist del subagent és propi de la invocació: el
 				// runner l'executa aquí mateix (switch de sota) i no toca

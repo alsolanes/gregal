@@ -371,7 +371,8 @@ type streamEvent struct {
 			Thinking         string `json:"thinking"`
 			// ToolCalls arriba a trossos: el primer delta d'un índex porta id
 			// i nom, els següents afegeixen bocins d'arguments. S'acumula per
-			// Index, no per posició, que alguns proveïdors intercalen crides.
+			// Index, no per posició, que alguns proveïdors intercalen crides
+			// (i novaCrida separa les que comparteixen índex).
 			ToolCalls []struct {
 				Index    int    `json:"index"`
 				ID       string `json:"id"`
@@ -1243,8 +1244,10 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 	reasoned, finish := 0, ""
 	sawDone := false
 	// Acumulació per índex: l'ordre d'arribada no és l'ordre de les crides.
-	byIndex := map[int]*ToolCall{}
-	order := []int{}
+	// obertes diu quina crida de muntades s'està omplint a cada índex: un
+	// índex pot portar més d'una crida (vegeu novaCrida).
+	obertes := map[int]int{}
+	muntades := []*ToolCall{}
 	br := bufio.NewReader(resp.Body)
 	var guard repGuard
 	repetit := false
@@ -1290,12 +1293,13 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 					}
 					roundTrip.WriteString(ch.Delta.ReasoningContent)
 					for _, tc := range ch.Delta.ToolCalls {
-						cur, ok := byIndex[tc.Index]
-						if !ok {
-							cur = &ToolCall{Type: "function"}
-							byIndex[tc.Index] = cur
-							order = append(order, tc.Index)
+						pos, ok := obertes[tc.Index]
+						if !ok || novaCrida(muntades[pos], tc.ID, tc.Function.Name) {
+							muntades = append(muntades, &ToolCall{Type: "function"})
+							pos = len(muntades) - 1
+							obertes[tc.Index] = pos
 						}
+						cur := muntades[pos]
 						if tc.ID != "" {
 							cur.ID = tc.ID
 						}
@@ -1330,9 +1334,9 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 		}
 		return "", nil, &StreamInterruptedError{}
 	}
-	calls := make([]ToolCall, 0, len(order))
-	for _, i := range order {
-		calls = append(calls, *byIndex[i])
+	calls := make([]ToolCall, 0, len(muntades))
+	for _, tc := range muntades {
+		calls = append(calls, *tc)
 	}
 	text := full.String()
 	if repetit {
@@ -1369,6 +1373,33 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 	}
 	c.noteReasoning(ctx, calls, roundTrip.String())
 	return text, calls, nil
+}
+
+// novaCrida diu si un delta de tool_calls comença una crida nova encara que
+// porti l'índex d'una que ja s'està muntant. Hi ha servidors que posen
+// index 0 a totes les crides, o que no n'envien cap (i es llegeix com a 0):
+// acumulant només per índex, dues crides senceres es fonien en una de sola
+// amb els noms enganxats («readgrep») i dos objectes JSON seguits als
+// arguments, i sense cap error. És una crida nova quan:
+//
+//   - el delta porta un id diferent del que ja té la crida i, a més, un nom
+//     o la crida ja és sencera. Un id que canvia a mig argument, sense nom,
+//     és el mateix bocí de sempre (servidors que generen un id per tros);
+//   - el delta porta un nom i la crida ja té nom i arguments que són un
+//     objecte JSON sencer: no hi ha res més a afegir-hi. Amb el mateix id
+//     no: és la mateixa crida repetida, i partir-la l'executaria dos cops.
+//
+// Un stream normal (id i nom només al primer delta de cada índex, arguments
+// a trossos) no hi entra mai: els trossos següents no porten ni id ni nom.
+func novaCrida(cur *ToolCall, id, name string) bool {
+	if cur.Function.Name == "" && cur.Function.Arguments == "" {
+		return false // encara no hi ha res: aquest delta l'omple
+	}
+	sencera := cur.Function.Name != "" && argsComplets(cur.Function.Arguments)
+	if id != "" && cur.ID != "" {
+		return id != cur.ID && (name != "" || sencera)
+	}
+	return name != "" && sencera
 }
 
 // zenHint afegeix guia quan el Zen rebutja amb 500 genèric: el model

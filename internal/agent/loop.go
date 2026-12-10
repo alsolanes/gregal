@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"gregal/internal/llm"
 )
@@ -72,6 +73,24 @@ type Loop struct {
 	// Hist és l'historial sencer, amb la resposta final (per continuar).
 	Hist []llm.Message
 
+	// GuiaAnunci activa la porta de l'anunci sense acció: quan el model diu
+	// què farà («Now I will write the report:») i tanca el pas sense cap
+	// crida, se li demana que ho faci, un sol cop per torn. Només per a
+	// torns que poden fer feina (no el mode Pla ni els de només lectura).
+	GuiaAnunci bool
+	// EnGuia es crida quan el bucle torna a demanar el pas després d'un text
+	// sense crides: qui pinta en directe ha de descartar el text ja emès.
+	EnGuia func()
+
+	// Les mateixes xarxes que el motor (motor.go), que aquest bucle no tenia:
+	// anunciFet, edicions seguides que no s'apliquen, i el mateix lot de
+	// crides amb les mateixes sortides pas rere pas.
+	anunciFet        bool
+	edicionsFallides int
+	ultLot           string
+	lotCount         int
+	encallat         bool
+
 	// doom és el detector de crides repetides del torn. Viu a la Loop (i no a
 	// corre) perquè Segueix, que reprèn dins el mateix torn, vegi com a
 	// repetida una crida feta just abans del límit de la ronda.
@@ -80,6 +99,10 @@ type Loop struct {
 
 // MotiuPassos és el Motiu d'una resposta parcial per pressupost exhaurit.
 const MotiuPassos = "steps"
+
+// MotiuEncallat és el Motiu d'una resposta parcial perquè el model repetia
+// el mateix sense avançar (edicions que fallen, el mateix lot de crides).
+const MotiuEncallat = "stuck repeating the same calls without progress"
 
 // Run executa el loop sencer. Les ask es tracten com allow (headless).
 func (l *Loop) Run(ctx context.Context, task string) (string, []llm.Message, error) {
@@ -210,6 +233,14 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		}
 		hist = append(hist, llm.Message{Role: "assistant", Content: content, ToolCalls: calls})
 		if len(calls) == 0 {
+			if l.GuiaAnunci && !l.anunciFet && SemblaAnunci(content) {
+				l.anunciFet = true
+				hist = append(hist, llm.Message{Role: "user", Content: GuiaAnunciSenseFer})
+				if l.EnGuia != nil {
+					l.EnGuia()
+				}
+				continue
+			}
 			l.Hist = hist
 			return content, hist, nil
 		}
@@ -217,6 +248,10 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		if hist, perr = l.lot(ctx, hist, calls, l.doom); perr != nil {
 			l.Hist = hist
 			return "", hist, perr
+		}
+		if l.encallat {
+			l.encallat = false
+			return l.tanca(ctx, hist, MotiuEncallat)
 		}
 		if l.DespresLot != nil {
 			l.DespresLot(append([]llm.Message(nil), hist...))
@@ -251,6 +286,9 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 		dec, reason := l.Decide(c.Function.Name, c.Function.Arguments)
 		if dec == "deny" {
 			fixos[i] = "TOOL BLOCKED: " + reason
+			if strings.HasPrefix(reason, motiuEinaDesconeguda) {
+				fixos[i] = GuiaEinaDesconeguda(c.Function.Name)
+			}
 		} else if repetida {
 			fixos[i] = DoomGuide
 		}
@@ -286,7 +324,51 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 			ToolCallID: c.ID, Name: c.Function.Name,
 		})
 	}
-	return hist, nil
+	return l.vigila(hist, calls), nil
+}
+
+// vigila mira el lot que s'acaba d'executar (els seus resultats són els
+// últims len(calls) missatges) i, si el model s'està encallant, hi afegeix
+// la guia com a missatge d'usuari, després de tots els resultats. Tres
+// guies ignorades deixen l.encallat a cert i corre tanca amb una síntesi.
+func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall) []llm.Message {
+	res := hist[len(hist)-len(calls):]
+	var guies []string
+	for i, c := range calls {
+		switch c.Function.Name {
+		case "write", "edit", "patch":
+			if strings.HasPrefix(res[i].Content, "ERROR:") {
+				l.edicionsFallides++
+				if l.edicionsFallides%3 == 0 {
+					guies = append(guies, GuiaEdicioFallida)
+					l.encallat = l.encallat || l.edicionsFallides >= 9
+				}
+			} else if !strings.HasPrefix(res[i].Content, "TOOL BLOCKED") {
+				l.edicionsFallides = 0
+			}
+		}
+	}
+	if len(calls) >= 2 {
+		var lot strings.Builder
+		for i, c := range calls {
+			lot.WriteString(DoomSig(c.Function.Name, c.Function.Arguments) + "\x00" + res[i].Content + "\x00")
+		}
+		if lot.String() == l.ultLot {
+			l.lotCount++
+		} else {
+			l.ultLot, l.lotCount = lot.String(), 1
+		}
+		if l.lotCount >= 3 && l.lotCount%3 == 0 {
+			guies = append(guies, GuiaLotRepetit)
+			l.encallat = l.encallat || l.lotCount >= 6
+		}
+	} else {
+		l.ultLot, l.lotCount = "", 0
+	}
+	for _, g := range guies {
+		hist = append(hist, llm.Message{Role: "user", Content: g})
+	}
+	return hist
 }
 
 // tanca fa la crida final sense eines i torna la resposta parcial. Si la
