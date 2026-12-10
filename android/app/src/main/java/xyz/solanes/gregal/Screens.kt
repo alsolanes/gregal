@@ -892,7 +892,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 // A la tauleta les línies de tota l'amplada no es llegien: com a
                 // l'escriptori, una columna centrada d'amplada de lectura.
                 LazyColumn(
-                    Modifier.fillMaxHeight().align(Alignment.TopCenter).widthIn(max = ChatMaxWidth)
+                    Modifier.fillMaxHeight().keepChatEnd(follow).align(Alignment.TopCenter).widthIn(max = ChatMaxWidth)
                         .fillMaxWidth().padding(horizontal = 12.dp).testTag("chat-list"),
                     state = listState,
                     contentPadding = inner,

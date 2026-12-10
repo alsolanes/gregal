@@ -86,6 +86,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.input.TextFieldValue
@@ -1376,6 +1379,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     ThreadReadEffect(chatConn, wind.id, openNewsTs)
     FocusMessageEffect("wind:${wind.id}", listState, msgs.map { it.id })
     val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 })
+    FollowChatJump(vm, "wind:" + wind.id, follow)
     var liveFrom by remember(wind.id) { mutableIntStateOf(Int.MAX_VALUE) }
     LaunchedEffect(wind.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = msgs.size }
     // Tirades de respostes consultades obertes; clau: l'índex del primer missatge.
@@ -1463,7 +1467,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             at
         }
         LazyColumn(
-            Modifier.fillMaxSize().then(if (flatWall) Modifier else Modifier.fadeUnderChatHeader()),
+            Modifier.fillMaxSize().keepChatEnd(follow).then(if (flatWall) Modifier else Modifier.fadeUnderChatHeader()),
             state = listState,
             // El vent viu a la capçalera: el fil arriba fins al camp sense cap franja reservada a sota.
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = 10.dp),
@@ -1831,7 +1835,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             field = TextFieldValue(txt, TextRange(txt.length))
         }
     }
-    val listState = rememberLazyListState()
+    val listState = rememberChatList("rot:" + rot.id, msgs.isNotEmpty())
     val faces = rot.members.mapNotNull { mid -> winds.firstOrNull { it.id == mid } }
     // Mencions @Nom: etiquetar un membre dirigeix el torn (només respon ell).
     val mention = activeMention(field.text, field.selection.start, faces)
@@ -1839,6 +1843,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     val canSend = field.text.isNotBlank()
     LaunchedEffect(rot.id) { vm.loadRotllanaChat(rot.id) }
     val follow = rememberChatFollow(listState, rot.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 })
+    FollowChatJump(vm, "rot:" + rot.id, follow)
     var liveFrom by remember(rot.id) { mutableIntStateOf(Int.MAX_VALUE) }
     LaunchedEffect(rot.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = msgs.size }
 
@@ -1856,7 +1861,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         Box(Modifier.weight(1f)) {
         LazyColumn(
             // El fons de la colla és pla: el vel es pinta amb el seu color, sense capa.
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().keepChatEnd(follow),
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -2233,14 +2238,26 @@ private fun BubbleIn(key: String, animate: Boolean = true, mine: Boolean = false
         content()
         return
     }
-    var shown by remember(key) { mutableStateOf(false) }
-    LaunchedEffect(key) { shown = true }
-    AnimatedVisibility(
-        visible = shown,
-        enter = fadeIn(animationSpec = tween(200)) + androidx.compose.animation.scaleIn(
-            androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = 900f), initialScale = .86f,
-            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (mine) 1f else 0f, 1f)),
-    ) { content() }
+    // A la capa, sense AnimatedVisibility: aquesta no pintava res el primer fotograma (alçada
+    // zero) i la fila creixia al segon. La teva es veu de seguida (mig opaca, sencera en 90 ms):
+    // amb un fos de 200 ms des de zero, el que acabes d'enviar trigava a sortir.
+    // Només entra un cop: en tornar a la vista en desplaçar-te, ja hi és (abans tornava a fer el fos).
+    val seen = rememberSaveable(key) { mutableStateOf(false) }
+    val pop = remember(key) { androidx.compose.animation.core.Animatable(if (seen.value) 1f else 0f) }
+    val fade = remember(key) { androidx.compose.animation.core.Animatable(if (seen.value) 1f else if (mine) .6f else 0f) }
+    LaunchedEffect(key) {
+        if (seen.value) return@LaunchedEffect
+        seen.value = true
+        launch { fade.animateTo(1f, tween(if (mine) 90 else 200)) }
+        pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = 900f))
+    }
+    Box(Modifier.graphicsLayer {
+        alpha = fade.value
+        val scale = .86f + .14f * pop.value
+        scaleX = scale
+        scaleY = scale
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (mine) 1f else 0f, 1f)
+    }) { content() }
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -2774,10 +2791,49 @@ internal class ChatFollowState(private val list: LazyListState) {
     internal var dragged = false
     /** Has tocat «Ves al final» o has enviat: la vista segueix el que creix a baix. */
     internal var stick = false
+    /** Acabes d'enviar i la llista encara hi llisca: «Ves al final» no ha de parpellejar mentrestant. */
+    internal var settling by mutableStateOf(false)
+    internal var sends by mutableIntStateOf(0)
     /** El fil passa de la pantalla: surt el botó per anar al final. */
-    val behind: Boolean get() = list.canScrollForward
+    val behind: Boolean get() = list.canScrollForward && !settling
 
-    fun send() { armed = true }
+    fun send() { armed = true; settling = true; sends++ }
+
+    /** El que acabes d'enviar entra lliscant, un sol cop; seguir la resposta que creix és sec. */
+    internal var glide = false
+    private var tall = 0
+
+    /**
+     * La llista canvia d'alçada (el teclat puja fotograma a fotograma, el camp creix): si el
+     * final era a la vista, hi continua en aquest mateix mesurament, enganxat al compositor
+     * com a qualsevol missatgeria. [keepPinned] ho corregeix després del layout, un fotograma
+     * tard: mentre el teclat pujava, l'últim missatge anava mig tapat al darrere.
+     */
+    internal fun resized(height: Int) {
+        val was = tall.also { tall = height }
+        if (was == 0 || height >= was) return
+        androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+            val total = list.layoutInfo.totalItemsCount
+            if (total > 0 && !list.isScrollInProgress && !list.canScrollForward) list.requestScrollToItem(total - 1, Int.MAX_VALUE)
+        }
+    }
+
+    /**
+     * Cap al final després d'enviar. Des del final mateix, el missatge nou només queda una
+     * bombolla per sota: la llista hi llisca ([ChatGlideMs]) en lloc de saltar. Des de més
+     * amunt, o sense moviment, de cop.
+     */
+    internal suspend fun land() {
+        if (list.isScrollInProgress || !list.canScrollForward) return
+        val slide = glide.also { glide = false }
+        val info = list.layoutInfo
+        val last = info.visibleItemsInfo.lastOrNull()
+        val gap = if (last != null && last.index == info.totalItemsCount - 1)
+            last.offset + last.size - (info.viewportEndOffset - info.afterContentPadding) else 0
+        if (slide && gap in 1..info.viewportSize.height / 2)
+            list.animateScrollBy(gap.toFloat(), tween(ChatGlideMs, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        if (list.canScrollForward) list.scrollToLatest()
+    }
 
     // La píndola «Ves al final» glissa: un salt sec a mitja conversa desorienta.
     // [animate] és per a qui ha de saber on és quan torna (les proves): amb el
@@ -2797,13 +2853,14 @@ internal class ChatFollowState(private val list: LazyListState) {
         // El teclat s'obre (o es plega) amb el final a la vista: l'últim missatge no queda tapat.
         if (wasBottom && room < was) return list.scrollToLatest()
         if (!stick || dragged || list.isScrollInProgress) return
-        if (list.canScrollForward) list.scrollToLatest()
+        land()
     }
 }
 
 @Composable
 internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): ChatFollowState {
     val follow = remember(list, key) { ChatFollowState(list) }
+    val motion = windMotionEnabled()
     LaunchedEffect(list, follow) {
         list.interactionSource.interactions.collect {
             if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { follow.dragged = true; follow.stick = false }
@@ -2812,8 +2869,16 @@ internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): 
     LaunchedEffect(follow, lastSent) {
         if (!follow.armed || lastSent == null) return@LaunchedEffect
         follow.armed = false; follow.dragged = false; follow.stick = true
-        // Enviar des de dalt et porta al final, com a WhatsApp; si ja hi ets, res es mou.
-        if (list.canScrollForward) list.scrollToLatest()
+        // Enviar des de dalt et porta al final, com a WhatsApp; des del final, la bombolla nova hi entra lliscant.
+        follow.glide = motion
+        follow.land()
+    }
+    LaunchedEffect(follow, follow.sends) {
+        if (!follow.settling) return@LaunchedEffect
+        // Pel rellotge dels fotogrames (a les proves, el virtual): el temps de lliscar i una mica més.
+        val start = withFrameNanos { it }
+        while (withFrameNanos { it } - start < (ChatGlideMs + 300) * 1_000_000L) Unit
+        follow.settling = false
     }
     LaunchedEffect(list, follow) {
         snapshotFlow { list.layoutInfo }.collect { info ->
@@ -2824,17 +2889,62 @@ internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): 
     return follow
 }
 
+/**
+ * Un xat que en Gregal ha obert (eina `wind`, `group`) rep el teu primer missatge sense passar
+ * pel teclat: la llista segueix igualment el final, com si l'haguessis enviat tu.
+ */
+@Composable
+private fun FollowChatJump(vm: GregalViewModel, link: String, follow: ChatFollowState) {
+    val jumped by vm.jumpSent.collectAsState()
+    LaunchedEffect(follow, jumped) {
+        if (jumped != link) return@LaunchedEffect
+        vm.jumpSeen(); follow.toEnd(animate = false)
+    }
+}
+
 /** On era cada conversa (primer element visible i desplaçament) mentre l'app viu. */
 internal object ChatPositions { val saved = mutableMapOf<String, Pair<Int, Int>>() }
+
+/** Quant (ms) triga la bombolla enviada a entrar lliscant: prou per seguir-la amb la vista, sense fer esperar. */
+internal const val ChatGlideMs = 220
+
+/**
+ * [ChatFollowState.resized] a la llista d'un xat: el final del fil segueix el teclat en el
+ * mateix fotograma. Va just després de la mida de la llista (fillMaxSize, weight).
+ */
+internal fun Modifier.keepChatEnd(follow: ChatFollowState): Modifier = layout { measurable, constraints ->
+    if (constraints.hasBoundedHeight) follow.resized(constraints.maxHeight)
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+/** Índex inicial «pel final»: la llista el retalla a l'últim element i omple cap amunt. */
+private const val OpenAtEnd = Int.MAX_VALUE / 2
 
 /**
  * La llista d'una conversa: si ja hi has estat en aquesta execució, on la vas
  * deixar; si no, quan té contingut ([ready]), pel final o pel primer missatge
  * nou ([firstNew]), de cop.
+ *
+ * La llista neix ja al seu lloc. Abans naixia a dalt de tot i saltava al final un
+ * fotograma després: en obrir un xat es veia el principi del fil i es componien
+ * dues pantalles de missatges (les de dalt, per no res) en plena transició.
  */
 @Composable
 internal fun rememberChatList(id: String, ready: Boolean, firstNew: Int? = null): LazyListState {
-    val list = remember(id) { ChatPositions.saved[id]?.let { (i, o) -> LazyListState(i, o) } ?: LazyListState() }
+    val start = remember(id) { ChatPositions.saved[id] }
+    // Un cop té contingut ja no es torna a crear, encara que [ready] torni a caure.
+    val born = remember(id) { booleanArrayOf(false) }
+    if (ready) born[0] = true
+    val list = remember(id, start != null || born[0]) {
+        when {
+            start != null -> LazyListState(start.first, start.second)
+            ready -> LazyListState(firstNew ?: OpenAtEnd)
+            // La còpia del mòbil mentre el servidor diu quins són els nous: pel final, que és on arribaran.
+            else -> LazyListState(OpenAtEnd)
+        }
+    }
+    val current by rememberUpdatedState(list)
     LaunchedEffect(id, ready) {
         if (!ready || id in ChatPositions.saved) return@LaunchedEffect
         snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > 0 }
@@ -2846,7 +2956,7 @@ internal fun rememberChatList(id: String, ready: Boolean, firstNew: Int? = null)
         ChatPositions.saved[id] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
     }
     DisposableEffect(id) {
-        onDispose { if (id in ChatPositions.saved) ChatPositions.saved[id] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
+        onDispose { if (id in ChatPositions.saved) ChatPositions.saved[id] = current.firstVisibleItemIndex to current.firstVisibleItemScrollOffset }
     }
     return list
 }

@@ -52,6 +52,32 @@ func (s *Server) crewChatAllowed(msg string) bool {
 	return crewCodeAction.MatchString(m) && crewCodeObject.MatchString(m)
 }
 
+// Una ordre a tot el grup («feu», «prepareu», «entre tots», «as a team») amb
+// alguna cosa per lliurar també és feina de colla, encara que no sigui codi:
+// un informe, un pla, una presentació. Només val als xats de grup; al xat
+// d'un sol vent decideix crewChatIntent, que no canvia.
+var crewGroupAction = regexp.MustCompile(`(?i)(?:^|[^\pL])(feu|prepareu|creeu|munteu|escriviu|redacteu|organitzeu|dissenyeu|elaboreu|construïu|investigueu|compareu|analitzeu|resoleu|acabeu|haced|preparad|cread|montad|escribid|redactad|organizad|diseñad|elaborad|construid|investigad|comparad|analizad|resolved|acabad)(?:-(?:me|nos|ho|lo|la|los|les|me'n|nos-en))?(?:$|[^\pL])`)
+var crewTeamCue = regexp.MustCompile(`(?i)(?:^|[^\pL])(entre tots|entre totes|entre vosaltres|en equip|tots junts|plegats|repartiu-vos|reparteix-vos|repartiu la feina|dividiu-vos|poseu-vos d'acord|coordineu-vos|entre todos|entre vosotros|en equipo|repartíos|repartid el trabajo|as a team|work together|working together|together|between you|among you|split (?:up )?the work|divide the work|team up|all of you)(?:$|[^\pL])`)
+var crewMakeAction = regexp.MustCompile(`(?i)(?:^|[^\pL])(prepara|prepare|escriu|write|redacta|draft|organitza|organise|organize|dissenya|design|elabora|investiga|research|compara|compare|analitza|analyse|analyze|resol|solve|acaba|finish|produce|deliver|put together|come up with)(?:$|[^\pL])`)
+var crewDeliverable = regexp.MustCompile(`(?i)(?:^|[^\pL])(informe|document|doc|pla|presentaci[oó]|diapositives|guia|resum|estudi|comparativa|proposta|pressupost|llista|taula|full de c[aà]lcul|article|carta|manual|itinerari|viatge|men[uú]|calendari|horari|campanya|curs|dossier|an[aà]lisi|recerca|estrat[eè]gia|informe|documento|plan|presentación|guía|resumen|estudio|propuesta|presupuesto|lista|tabla|artículo|itinerario|viaje|calendario|campaña|curso|análisis|estrategia|report|slides|deck|guide|summary|study|comparison|proposal|budget|list|table|spreadsheet|letter|itinerary|trip|schedule|campaign|course|analysis|research|strategy|brief|essay)(?:$|[^\pL])`)
+
+// crewGroupWork diu si un missatge dit a un grup és un encàrrec per a tots:
+// la colla en parla, se'l reparteix i el porta fins al final.
+func (s *Server) crewGroupWork(msg string) bool {
+	if s.crewChatAllowed(msg) {
+		return true
+	}
+	m := strings.TrimLeft(strings.ToLower(strings.TrimSpace(msg)), "¿")
+	if strings.HasPrefix(m, "?") || strings.HasSuffix(m, "?") || crewQuestion.MatchString(m) || crewCodeNegation.MatchString(m) || crewExplanation.MatchString(m) || crewEmbeddedNegation.MatchString(m) || crewReview.MatchString(m) {
+		return false
+	}
+	thing := crewDeliverable.MatchString(m) || crewCodeObject.MatchString(m)
+	if crewGroupAction.MatchString(m) && thing {
+		return true
+	}
+	return crewTeamCue.MatchString(m) && thing && (crewCodeAction.MatchString(m) || crewMakeAction.MatchString(m) || crewGroupAction.MatchString(m))
+}
+
 func (s *Server) crewChatIntent(msg string) string {
 	if s.crewChatAllowed(msg) {
 		return "work"

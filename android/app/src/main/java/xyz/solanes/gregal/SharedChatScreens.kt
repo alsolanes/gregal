@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -186,7 +185,7 @@ internal fun SharedChatConversation(vm: GregalViewModel, lang: String, chat: Sha
     val scope = rememberCoroutineScope()
     var field by rememberSaveable(chat.id) { mutableStateOf("") }
     var info by remember(chat.id) { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    val listState = rememberChatList("shared:" + chat.id, msgs.isNotEmpty())
     val accent = chat.winds.firstOrNull()?.let { Color(it.argb) } ?: Sea
     // Les altres persones escriuen des dels seus mòbils: el fil es torna a llegir sovint,
     // però només mentre es mira (en segon pla no té sentit llegir-lo).
@@ -207,7 +206,7 @@ internal fun SharedChatConversation(vm: GregalViewModel, lang: String, chat: Sha
         val keys = remember(msgs) { chatRowKeys(msgs) { m -> "s" + m.ts + "|" + m.speakerId + "|" + m.author } }
         val follow = rememberChatFollow(listState, chat.id, msgs.indexOfLast { it.mine }.takeIf { it >= 0 }?.let { keys[it] })
 
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState,
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().keepChatEnd(follow), state = listState,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
             if (msgs.isEmpty()) item {
                 Text(tr(lang, "app.shared.empty", chat.humans.filter { it != SharedChatsStore.me.value }.joinToString(", ")), color = Muted, fontSize = GregalSize.body,

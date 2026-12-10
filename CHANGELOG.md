@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v1.141.0 - 2026-12-10 - Xats de l'Android més àgils, i grups de vents que es munten parlant
+
+- **Els xats de l'Android es mouen com una missatgeria.** A Vents i a Codi:
+  - Un xat s'obre directament pel final del fil. Abans es dibuixava pel principi i saltava avall, i en un fil llarg es veia el salt.
+  - El camp d'escriure puja enganxat al teclat i l'últim missatge no queda mai tapat al darrere mentre el teclat s'obre.
+  - El que envies surt a l'instant i la llista hi llisca en lloc de saltar; el botó «Ves al final» ja no parpelleja en enviar.
+  - L'app es dibuixa de vora a vora, i les bombolles noves entren sense tornar a animar les que ja hi eren.
+- **Digues-li a en Gregal que munti un xat de grup.** «Fes un xat amb un grup de vents i parlem de la Champions» ja no és una consulta en segon pla: en Gregal obre el xat de grup (amb els vents que li dius o, si no en dius cap, amb els que més hi entenen), l'app t'hi porta i hi diu el que volies dir. «Afegeix en Garbí al grup de la web» hi afegeix vents. Amb un sol vent, t'obre el seu xat. A la web, a l'escriptori i a l'Android.
+- **«Feu…» a un grup, i es reparteixen la feina fins a acabar-la.** La colla (parlen del que cal, un coordinador reparteix les parts, les fan alhora, un altre les revisa i hi tornen fins que està acabat, preguntant-te només el que no poden decidir) abans només s'engegava amb encàrrecs de codi. Ara també amb una ordre a tot el grup que tingui alguna cosa per lliurar: «Feu un informe comparant els tres mòbils», «Prepareu-me un pla de viatge de cinc dies», «Work together and write a report on…». Una conversa o una pregunta continua sent conversa. I quan li demanes a en Gregal un equip per a una feina, li passa l'encàrrec al grup amb aquesta forma.
+
 ## v1.140.0 - 2026-12-10 - Tria qui respon als vents, enllaços i codi a l'abast, i feines que es treuen
 
 - **Tria qui et respon al xat d'un vent.** Com a OpenCode al mòbil: en escriure, sobre el camp surt el model que respondrà, discret, i un toc obre la llista. El que hi tries és només per a aquella conversa (també si la feina continua en segon pla). El model per defecte dels vents no canvia, tot i que des de la mateixa llista el pots fer el per defecte. A la web i a l'escriptori el botó del compositor feia això, canviar el per defecte de tots els vents; ara també és per conversa.

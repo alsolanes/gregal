@@ -159,14 +159,23 @@ func (s *Server) handleWindSpecialists(w http.ResponseWriter, r *http.Request) {
 // runWindTool és l'eina `wind` del xat principal.
 func (s *Server) runWindTool(ctx context.Context, argsJSON string) (string, error) {
 	var a struct {
-		Action string `json:"action"`
-		Wind   string `json:"wind"`
-		Task   string `json:"task"`
+		Action  string          `json:"action"`
+		Wind    string          `json:"wind"`
+		Task    string          `json:"task"`
+		Winds   json.RawMessage `json:"winds"`
+		Name    string          `json:"name"`
+		Group   string          `json:"group"`
+		Message string          `json:"message"`
 	}
 	if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 		return "", errors.New("unreadable arguments")
 	}
 	switch strings.TrimSpace(a.Action) {
+	case "group":
+		// El que la persona vol dir-hi pot venir a message o, per costum, a task.
+		return s.runWindGroup(looseNames(a.Winds), a.Name, firstNonEmpty(a.Message, a.Task))
+	case "invite":
+		return s.runWindInvite(a.Group, looseNames(a.Winds), firstNonEmpty(a.Message, a.Task))
 	case "list", "":
 		cards := s.windSpecialists(a.Task)
 		if len(cards) == 0 {

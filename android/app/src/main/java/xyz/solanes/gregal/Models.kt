@@ -332,7 +332,12 @@ data class ActiveAgent(
  *  parcial = el backend s'ha quedat sense pressupost: el client ofereix
  *  «continua» per reprendre la resposta pel mateix fil. */
 /** remindAt: moments exactes (ms) dels avisos programats en aquest torn. */
-data class WindReply(val text: String, val reminds: List<String> = emptyList(), val parcial: Boolean = false, val remindAt: List<Long> = emptyList(), val actions: List<WindTurnAction> = emptyList())
+data class WindReply(val text: String, val reminds: List<String> = emptyList(), val parcial: Boolean = false, val remindAt: List<Long> = emptyList(), val actions: List<WindTurnAction> = emptyList(),
+    /** El vent ha obert un xat en aquest torn (un grup, o el d'un altre vent): l'app hi va. */
+    val chat: WindChatJump? = null)
+
+/** Un xat obert pel vent: [link] és `rot:<id>` o `wind:<id>`; [message], el que la persona hi volia dir. */
+data class WindChatJump(val link: String, val name: String, val message: String)
 
 /** Prova d'una acció real del torn (l'eina remind cridada): avís o seguiment, amb l'id per desfer-lo. */
 data class WindTurnAction(val id: String, val kind: String, val atIso: String, val text: String)
