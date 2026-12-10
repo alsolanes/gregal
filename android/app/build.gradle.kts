@@ -29,6 +29,26 @@ val backendAbis = if (onlyAbi == null) allBackendAbis
         require(it.isNotEmpty()) { "gregal.abi ha de ser un de: ${allBackendAbis.keys}" }
     }
 
+// El nom de l'APK ha de dir de quina branca surt: una build de feina no s'ha
+// de poder confondre amb la de main. La branca s'agafa de git (main, HEAD i
+// etiquetes de versió no porten sufix) i es pot forçar amb -Pgregal.apkSuffix.
+// Amb -Pgregal.testInstall, a més, l'app s'instal·la AL VORET de l'oficial
+// (paquet .test i «Gregal Proves»), sense esborrar res del mòbil.
+val testInstall = project.hasProperty("gregal.testInstall")
+val gitBranch: String = runCatching {
+    providers.exec {
+        commandLine("git", "-C", rootDir.parentFile.absolutePath, "rev-parse", "--abbrev-ref", "HEAD")
+    }.standardOutput.asText.get().trim()
+}.getOrDefault("")
+val branchSlug: String? = gitBranch
+    .takeIf { it.isNotEmpty() && it != "main" && it != "HEAD" && !it.startsWith("v") }
+    ?.lowercase()
+    ?.replace(Regex("[^a-z0-9]+"), "-")
+    ?.trim('-')
+    ?.takeIf { it.isNotEmpty() }
+val apkSuffix: String? = (findProperty("gregal.apkSuffix") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+    ?: branchSlug
+
 // Push FCM (B7), opcional i per a forks: una sola propietat de Gradle,
 // gregal.fcm.config = camí al google-services.json del teu projecte de
 // Firebase (a ~/.gradle/gradle.properties o -P; mai al repositori). Sense
@@ -67,7 +87,11 @@ android {
     defaultConfig {
         applicationId = if (project.hasProperty("gregal.plotsPreview")) "xyz.solanes.gregal.vents" else "xyz.solanes.gregal"
         val preview = project.hasProperty("gregal.plotsPreview")
-        manifestPlaceholders["gregalAppLabel"] = if (preview) "Gregal Vents" else "Gregal"
+        manifestPlaceholders["gregalAppLabel"] = when {
+            preview -> "Gregal Vents"
+            testInstall -> "Gregal Proves"
+            else -> "Gregal"
+        }
         // Dues apps alhora, dues icones: «Gregal» (mar de nit) i «Gregal Vents»
         // (mar blau i una segona ratxa petita) es distingeixen a la pantalla.
         manifestPlaceholders["gregalIcon"] = if (preview) "@mipmap/ic_gregal_vents" else "@mipmap/ic_gregal"
@@ -83,8 +107,15 @@ android {
     // L'APK surt amb el nom de l'app i la versió: «Gregal-Vents-<versió>-arm64-v8a.apk» no
     // deia ni quina app era ni quina versió, i al mòbil totes es deien igual.
     applicationVariants.all {
-        val etiqueta = if (project.hasProperty("gregal.plotsPreview")) "Gregal-Vents-" else "Gregal-Android-"
-        val base = etiqueta + versionName.orEmpty().removeSuffix("-vents")
+        val etiqueta = when {
+            project.hasProperty("gregal.plotsPreview") -> "Gregal-Vents-"
+            testInstall -> "Gregal-Proves-"
+            else -> "Gregal-Android-"
+        }
+        // Els debug d'una branca porten el nom de la branca; els release
+        // (i els de main) conserven el nom oficial.
+        val branca = if (buildType.name == "debug" && !testInstall) apkSuffix?.let { "-$it" }.orEmpty() else ""
+        val base = etiqueta + versionName.orEmpty().removeSuffix("-vents") + branca
         outputs.all {
             val abi = filters.joinToString("-") { it.identifier }
             (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
@@ -129,7 +160,8 @@ android {
 
     buildTypes {
         debug {
-            if (project.hasProperty("gregal.scrollTest")) applicationIdSuffix = ".scrolltest"
+            if (testInstall) applicationIdSuffix = ".test"
+            else if (project.hasProperty("gregal.scrollTest")) applicationIdSuffix = ".scrolltest"
         }
         // La build que es publica. Abans sortia l'APK de debug: una app
         // «debuggable» corre Compose sense R8 ni els perfils de referència de
@@ -137,6 +169,7 @@ android {
         // Signa amb la mateixa clau que les de debug perquè l'OTA s'instal·li
         // damunt de les versions que ja hi ha als mòbils.
         release {
+            if (testInstall) applicationIdSuffix = ".test"
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
