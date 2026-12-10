@@ -524,13 +524,13 @@ import java.util.UUID
     internal fun GregalViewModel.answerApprove(ok: Boolean, remember: Boolean = false) {
         val a = _approve.value ?: return
         _approve.value = null
-        val label = when {
-            ok && remember -> appText("app.chat.approvalAllowedAlways", a.name)
-            ok -> appText("app.chat.approvalAllowed", a.name)
-            else -> appText("app.chat.approvalDenied", a.name)
+        // Acceptar no deixa cap «permès» al fil: l'acció ja es veu pel resultat.
+        // El «no» sí que es deixa dit, perquè explica per què no s'ha fet res.
+        if (!ok) {
+            val label = appText("app.chat.approvalDenied", a.name)
+            if (workId != 0L) step(StepKind.Info, label, state = StepState.Failed)
+            else push(ChatMsg("assistant", label, "activity"))
         }
-        if (workId != 0L) step(StepKind.Info, label, state = if (ok) StepState.Ok else StepState.Failed)
-        else push(ChatMsg("assistant", label, "activity"))
         setActivity("model", appText("app.work.thinking"))
         viewModelScope.launch {
             try {

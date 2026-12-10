@@ -271,7 +271,8 @@ private fun AnsweredLine(lang: String, a: GregalApi.VentAsk, ok: Boolean, face: 
                     if (ok) translationY = swing else translationX = swing
                 }.testTag(if (ok) "ask-face-nod" else "ask-face-shake"))
         }
-        Text(askUi(lang, if (ok) "allowed" else "declined") + what, color = Muted, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // En acceptar, n'hi ha prou amb el gest de la cara: el text «Has permès» no cal que quedi.
+        if (!ok) Text(askUi(lang, "declined") + what, color = Muted, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
