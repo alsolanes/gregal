@@ -41,16 +41,7 @@ enum class Screen { Pairing, Chat, Sessions, Goals, Backlog, Jobs, Office, Flows
  * backend Go dins l'APK): el port i el token els posa LocalServer.
  */
 data class Conn(val host: String, val port: String, val token: String, val user: String = "",
-                val local: Boolean = false) {
-    /**
-     * L'API d'aquesta connexió, a l'adreça que toca: a casa la LAN, fora el
-     * domini del túnel (vegeu ServerPick).
-     */
-    fun api() = GregalApi(
-        ServerPick.base(host, port, ServerNet.lanIp, ServerNet.exteriorHost, ServerPick.deviceIpsCached()),
-        token,
-    )
-}
+                val local: Boolean = false)
 
 class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private val appContext = app.applicationContext
@@ -1836,7 +1827,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _signingIn.value = true
         viewModelScope.launch {
             try {
-                val api = GregalApi(baseUrlOf(host, port), "")
+                val api = apiDirecte(host, port, "")
                 val tok = withContext(Dispatchers.IO) { api.login(usuari, contrasenya) }
                 if (tok.isBlank()) {
                     notify(appText("app.status.loginNoToken"))
@@ -1907,7 +1898,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _registering.value = true
         viewModelScope.launch {
             try {
-                val api = GregalApi(baseUrlOf(host, port), "")
+                val api = apiDirecte(host, port, "")
                 withContext(Dispatchers.IO) { api.post("/api/register", org.json.JSONObject().put("code", code.trim()).put("name", user.trim()).put("password", password)) }
                 notify(if (_idioma.value == "ca") "Compte creat. Entrant…" else "Account created. Signing in…")
                 entra(host, port, user, password)
@@ -6655,7 +6646,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         aturats.add(id)
         viewModelScope.launch {
             runCatching {
-                GregalApi(baseUrlOf(source.host, source.port), source.token).cancelTurn(
+                source.api().cancelTurn(
                     windId = if (kind == "wind") id else "", rotllanaId = if (kind == "rotllana") id else "",
                 )
             }
@@ -6675,7 +6666,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _windChat.value = _windChat.value + (windId to (_windChat.value[windId].orEmpty() + PetMsg("user", msg, kind = "steer", ts = if (queuedTs > 0) queuedTs else System.currentTimeMillis())))
         viewModelScope.launch {
             val delivered = withContext(Dispatchers.IO) {
-                runCatching { GregalApi(baseUrlOf(source.host, source.port), source.token).steerTurn(windId = windId, text = msg) }.getOrDefault(false)
+                runCatching { source.api().steerTurn(windId = windId, text = msg) }.getOrDefault(false)
             }
             if (!isCompanionOrigin(source, companionEpoch)) return@launch
             if (delivered) notify(appText("app.vents.steerSent"))
@@ -6711,7 +6702,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to (_rotllanaChat.value[rotllanaId].orEmpty() + PetMsg("user", msg, kind = "steer", ts = System.currentTimeMillis())))
         viewModelScope.launch {
             val delivered = withContext(Dispatchers.IO) {
-                runCatching { GregalApi(baseUrlOf(source.host, source.port), source.token).steerTurn(rotllanaId = rotllanaId, text = msg) }.getOrDefault(false)
+                runCatching { source.api().steerTurn(rotllanaId = rotllanaId, text = msg) }.getOrDefault(false)
             }
             if (!isCompanionOrigin(source, companionEpoch)) return@launch
             if (delivered) notify(appText("app.vents.steerSent"))

@@ -1939,7 +1939,7 @@ internal fun gregalImageBytes(ctx: android.content.Context, id: String): ByteArr
         val host = p.getString("host", "").orEmpty()
         val port = p.getString("port", "8097").orEmpty()
         if (token.isBlank() || host.isBlank()) null
-        else GregalApi(baseUrlOf(host, port), token).officeDownload(id)
+        else apiDirecte(host, port, token).officeDownload(id)
     }
 } catch (_: Exception) { null }
 

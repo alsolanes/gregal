@@ -92,7 +92,7 @@ object VentsPush {
                     Log.i(TAG, "push: token ja registrat en aquest servidor")
                     return@Thread
                 }
-                val api = GregalApi(baseUrlOf(p.host, p.port), p.token)
+                val api = apiDirecte(p.host, p.port, p.token)
                 val r = api.post("/api/v2/push", JSONObject().put("token", token).put("platform", "android"))
                 val ok = r.optBoolean("enabled", false)
                 sp.edit().putString("token", token).putString("origin", origin)
@@ -125,7 +125,7 @@ object VentsPush {
         // després (el sondeig la trobarà apuntada).
         if (AppVisibility.foreground) { NoticeLedger.mark(app, origin, listOf(id)); return }
         val n = try {
-            AvuiJson.novetat(GregalApi(baseUrlOf(p.host, p.port), p.token).get("/api/winds/novetats?id=$id").toString())
+            AvuiJson.novetat(apiDirecte(p.host, p.port, p.token).get("/api/winds/novetats?id=$id").toString())
         } catch (_: Throwable) { null } ?: return // d'un altre compte (404), esborrada o sense xarxa
         // El torn acabat pot haver avisat ja des del fil (app en segon pla amb
         // la connexió viva): el push del servidor no ha de duplicar-lo.

@@ -240,7 +240,7 @@ object LocalServer {
 
     private fun healthy(port: Int, token: String, quick: Boolean = false): Boolean =
         if (quick) quickHealthy(port, token) else try {
-            GregalApi("http://127.0.0.1:$port", token).health().status == "ok"
+            apiLocal(port, token).health().status == "ok"
         } catch (_: Exception) { false }
 
     /**

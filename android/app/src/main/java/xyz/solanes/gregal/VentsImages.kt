@@ -15,6 +15,6 @@ internal fun windImageBytes(ctx: android.content.Context, url: String): ByteArra
         val host = p.getString("host", "").orEmpty()
         val port = p.getString("port", "8097").orEmpty()
         if (token.isBlank() || host.isBlank()) null
-        else GregalApi(baseUrlOf(host, port), token).windImage(url.trim())
+        else apiDirecte(host, port, token).windImage(url.trim())
     }
 } catch (_: Exception) { null }

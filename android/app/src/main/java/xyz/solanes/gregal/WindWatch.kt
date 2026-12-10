@@ -286,7 +286,7 @@ class WindWatchService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gregal:windwatch")
             wake.acquire(60_000L)
             try {
-                val api = GregalApi(baseUrlOf(p.host, p.port), p.token)
+                val api = apiDirecte(p.host, p.port, p.token)
                 // Invitacions a xats compartits: avisen una sola vegada (SharedChats.kt).
                 SharedInviteWatch.check(this, api, notify = !AppVisibility.foreground)
                 val desDe = WindWatch.lastTs(this)

@@ -301,7 +301,7 @@ class JobRunService : Service() {
                 JobAlarms.schedule(this)
                 return
             }
-            val api = GregalApi("http://127.0.0.1:${srv.port}", srv.token)
+            val api = apiLocal(srv.port, srv.token)
             var jobs = api.getJobs()
             // Un per un, com el jobLoop: el model del mòbil no fa dos butlletins alhora.
             for (job in JobSchedule.due(jobs, System.currentTimeMillis())) {
