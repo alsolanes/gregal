@@ -40,8 +40,11 @@ class WindReplyInPlaceTest {
     private lateinit var busy: MutableStateFlow<Set<String>>
     private lateinit var history: List<GregalViewModel.PetMsg>
 
-    private fun <T> flow(vm: GregalViewModel, name: String) = GregalViewModel::class.java.getDeclaredField(name)
-        .apply { isAccessible = true }.get(vm) as MutableStateFlow<T>
+    private fun <T> flow(vm: GregalViewModel, name: String) = when (name) {
+        "_windChat" -> vm.vents.windChat
+        "_windBusy" -> vm.vents.windBusy
+        else -> error("camp desconegut: $name")
+    } as MutableStateFlow<T>
 
     /** El xat obert amb [turns] torns i el vent treballant en la resposta a «I ara què?». */
     private fun open(turns: Int) {

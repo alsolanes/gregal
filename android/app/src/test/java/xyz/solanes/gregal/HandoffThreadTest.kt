@@ -22,8 +22,7 @@ import org.robolectric.annotation.LooperMode
 class HandoffThreadTest {
     @get:Rule val ui = createComposeRule()
 
-    private fun chats(vm: GregalViewModel) = GregalViewModel::class.java.getDeclaredField("_windChat")
-        .apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<Map<String, List<GregalViewModel.PetMsg>>>
+    private fun chats(vm: GregalViewModel) = vm.vents.windChat
 
     @Test fun aHandoffIsDrawnAsTheAskersRowWithTheNewDivider() {
         // Un port tancat: sense connexió, el fil real de l'ordinador no substitueix el de la prova.

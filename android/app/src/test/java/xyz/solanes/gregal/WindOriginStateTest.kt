@@ -22,8 +22,17 @@ class WindOriginStateTest {
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> seed(vm: GregalViewModel, field: String, value: T) {
-        val f = GregalViewModel::class.java.getDeclaredField(field).apply { isAccessible = true }
-        (f.get(vm) as MutableStateFlow<T>).value = value
+        @Suppress("UNCHECKED_CAST")
+        val flow = when (field) {
+            "_winds" -> vm.vents.winds
+            "_windChat" -> vm.vents.windChat
+            "_rotllanes" -> vm.vents.rotllanes
+            "_rotllanaChat" -> vm.vents.rotllanaChat
+            "_windLibrary" -> vm.vents.windLibrary
+            "_windProfile" -> vm.vents.windProfile
+            else -> error("camp desconegut: $field")
+        } as MutableStateFlow<T>
+        flow.value = value
     }
 
     @Test fun changingAccountClearsAllCompanionStateEvenOnSameHost() {

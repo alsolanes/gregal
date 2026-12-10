@@ -215,6 +215,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // exposa flows perquè el tema es repinti sol en canviar-lo.
     internal lateinit var prefsStore: Prefs
     internal val prefsAttached: Boolean get() = ::prefsStore.isInitialized
+    /** Vents (F2b): l'estat viu a VentsState. */
+    internal val vents = VentsState()
+
     /** Feina de fons (F2b): l'estat viu a WorkState. */
     internal val work = WorkState()
 
@@ -528,14 +531,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Mascotes del company ----
 
     // ---- Vents: companions personals amb nom de vent ----
-    internal val _winds = MutableStateFlow<List<Wind>>(emptyList())
-    val winds: StateFlow<List<Wind>> = _winds
 
     // --- La foto de cada vent (/api/winds/photo, WindPhoto.kt) ---
 
-    internal val _windPhotos = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
     /** Les fotos dels vents ja baixades (id → imatge); WindFace les pinta en lloc de la cara. */
-    val windPhotos: StateFlow<Map<String, ImageBitmap>> = _windPhotos
     /** La ruta (amb ?v=) de cada foto baixada: només es torna a baixar si canvia. */
     internal val windPhotoPaths = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -544,80 +543,45 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { _winds.collect { syncWindPhotos(it) } }
     }
 
-    internal val _avatarTheme = MutableStateFlow("folk")
     /** El tema d'avatars del compte (`avatarTheme` de GET /api/winds): un paquet per a tots els vents, o "free". */
-    val avatarTheme: StateFlow<String> = _avatarTheme
 
-    internal val _windChat = MutableStateFlow<Map<String, List<PetMsg>>>(emptyMap())
-    val windChat: StateFlow<Map<String, List<PetMsg>>> = _windChat
     /**
      * Fils que s'estan demanant al servidor sense cap missatge a la mà. És el
      * que permet obrir un xat amb l'esquelet en lloc d'un «comença la
      * conversa» fals que desapareix mig segon després.
      */
-    internal val _windChatLoading = MutableStateFlow<Set<String>>(emptySet())
-    val windChatLoading: StateFlow<Set<String>> = _windChatLoading
 
     /** Sessions (fils) de cada vent: llista + la que és oberta. */
-    internal val _windSessions = MutableStateFlow<Map<String, List<WindSessionInfo>>>(emptyMap())
-    val windSessions: StateFlow<Map<String, List<WindSessionInfo>>> = _windSessions
-    internal val _windSessionsLoading = MutableStateFlow<Set<String>>(emptySet())
-    val windSessionsLoading: StateFlow<Set<String>> = _windSessionsLoading
 
-    internal val _windBusy = MutableStateFlow<Set<String>>(emptySet())
-    val windBusy: StateFlow<Set<String>> = _windBusy
 
     /** Les converses recents de la portada d'inici de Vents. */
-    internal val _windThreads = MutableStateFlow<List<WindThread>>(emptyList())
-    val windThreads: StateFlow<List<WindThread>> = _windThreads
 
     /** Torn en directe per xat (id del vent o de la rotllana): la cara en mostra l'estat. */
-    internal val _windLive = MutableStateFlow<Map<String, WindLive>>(emptyMap())
-    val windLive: StateFlow<Map<String, WindLive>> = _windLive
     /** El rastre del torn en marxa per vent (TurnTrace.kt): el que s'obre tocant el punt. */
-    internal val _windTrace = MutableStateFlow<Map<String, TurnTrace>>(emptyMap())
-    val windTrace: StateFlow<Map<String, TurnTrace>> = _windTrace
     /** El rastre de les respostes acabades (TurnTraceLogic.key): «N passos». Només a memòria. */
-    internal val _windTraceDone = MutableStateFlow<Map<String, TurnTrace>>(emptyMap())
-    val windTraceDone: StateFlow<Map<String, TurnTrace>> = _windTraceDone
 
-    internal val _lastWindReply = MutableStateFlow<Pair<String, Long>?>(null)
     internal val lastWindReply = _lastWindReply.asStateFlow()
 
     /** Vents amb una veu proactiva que encara no has obert (cor, recordatoris). */
-    internal val _windNews = MutableStateFlow<Set<String>>(emptySet())
-    val windNews: StateFlow<Set<String>> = _windNews
     /** Quants missatges pendents té cada vent: la insígnia diu quants, no només que n'hi ha. */
-    internal val _windNewsCount = MutableStateFlow<Map<String, Int>>(emptyMap())
-    val windNewsCount: StateFlow<Map<String, Int>> = _windNewsCount
     internal val newsPrefs get() = getApplication<Application>().getSharedPreferences("gregal_winds_seen", android.content.Context.MODE_PRIVATE)
 
     /** Novetats pendents ja vistes per aquesta connexió; null fins a la primera lectura (les d'abans no fan bàner). */
     internal var knownNews: Set<String>? = null
-    internal val _windArrival = MutableStateFlow<WindArrival?>(null)
     /** L'última novetat arribada amb l'app oberta: el bàner de dalt i el salt de la cara del vent. */
-    val windArrival: StateFlow<WindArrival?> = _windArrival
 
     /** Les novetats que tenia cada vent just abans d'obrir-lo (i marcar-les llegides): el fil s'hi obre. */
     internal val windNew = WindNewMarks()
 
     /** El vent actiu al botó flotant (null = cap). */
-    internal val _activeWind = MutableStateFlow<Wind?>(null)
-    val activeWind: StateFlow<Wind?> = _activeWind
 
     internal var windsRequest = 0L
 
     // --- El servidor mana, el mòbil fa de reserva (VentsOffline.kt) ---
 
-    internal val _offline = MutableStateFlow(false)
     /** El servidor no respon: el que es veu és la còpia del mòbil. */
-    val offline: StateFlow<Boolean> = _offline.asStateFlow()
-    internal val _offlineCopyAt = MutableStateFlow(0L)
     /** Quan es va desar la còpia que es mostra (ms). */
-    val offlineCopyAt: StateFlow<Long> = _offlineCopyAt.asStateFlow()
-    internal val _outbox = MutableStateFlow<List<OutboxItem>>(emptyList())
     /** Missatges escrits sense connexió que esperen el servidor. */
-    val outbox: StateFlow<List<OutboxItem>> = _outbox.asStateFlow()
     internal var probeJob: Job? = null
     internal var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
 
@@ -627,39 +591,19 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val loading: Boolean = false, val pending: String? = null,
         val error: String? = null, val success: Boolean = false,
     )
-    internal val _windLibrary = MutableStateFlow(WindLibraryState())
-    val windLibrary: StateFlow<WindLibraryState> = _windLibrary
     internal var libraryRequest = 0L
 
-    internal val _windProfile = MutableStateFlow<WindProfile?>(null)
-    val windProfile: StateFlow<WindProfile?> = _windProfile
-    internal val _windProfileBusy = MutableStateFlow(false)
-    val windProfileBusy: StateFlow<Boolean> = _windProfileBusy
-    internal val _windProfileError = MutableStateFlow<String?>(null)
-    val windProfileError: StateFlow<String?> = _windProfileError
     internal var profileRequest = 0L
 
     // Named conversations: one member is an individual thread, 2+ a rotllana.
-    internal val _rotllanes = MutableStateFlow<List<Rotllana>>(emptyList())
-    val rotllanes: StateFlow<List<Rotllana>> = _rotllanes
-    internal val _rotllanaChat = MutableStateFlow<Map<String, List<PetMsg>>>(emptyMap())
-    val rotllanaChat: StateFlow<Map<String, List<PetMsg>>> = _rotllanaChat
-    internal val _rotllanaChatLoading = MutableStateFlow<Set<String>>(emptySet())
-    val rotllanaChatLoading: StateFlow<Set<String>> = _rotllanaChatLoading
-    internal val _rotllanaBusy = MutableStateFlow<Set<String>>(emptySet())
-    val rotllanaBusy: StateFlow<Set<String>> = _rotllanaBusy
 
     /** Activitat dels vents (el que faran sols), per vent; "" = tots. */
 
     /** Targetes de l'últim torn de cada vent: avisos i seguiments que ha programat de debò. */
 
     /** El que han fet els vents (documents, webs, gràfics, imatges, fitxes, fonts). */
-    internal val _saved = MutableStateFlow<Map<String, List<WindSaved>>>(emptyMap())
-    val saved: StateFlow<Map<String, List<WindSaved>>> = _saved.asStateFlow()
 
     /** El que els vents han fet en segon pla (WindActivityScreen.kt); `wind` buit = tots. */
-    internal val _windActivity = MutableStateFlow(WindActivityFeed())
-    val windActivity: StateFlow<WindActivityFeed> = _windActivity.asStateFlow()
 
     // ---- Notes (Notes.kt): el quadern de l'usuari, compartit amb els vents ----
     internal val _notes = MutableStateFlow<NotesPage?>(null)
@@ -694,11 +638,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Feines dels vents (servidor o mòbil) ---
 
-    internal val _windTasks = MutableStateFlow<List<WindTask>?>(null)
-    val windTasks: StateFlow<List<WindTask>?> = _windTasks.asStateFlow()
-    internal val _windTasksError = MutableStateFlow("")
     /** Per què no s'han pogut llegir les feines ("" si tot bé): una llista buida no ho ha d'amagar. */
-    val windTasksError: StateFlow<String> = _windTasksError.asStateFlow()
 
     // --- Carpeta de treball: on treballen els vents ---
     internal val _workspaces = MutableStateFlow<WorkspacesInfo?>(null)

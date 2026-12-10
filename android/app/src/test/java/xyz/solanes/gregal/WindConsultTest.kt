@@ -28,8 +28,12 @@ class WindConsultTest {
     private val xaloc = Wind("xaloc", "Xaloc", "#B8E2A8", "dades")
     private val api = GregalApi("http://127.0.0.1:9", "")
 
-    private fun <T> flow(vm: GregalViewModel, name: String) = GregalViewModel::class.java.getDeclaredField(name)
-        .apply { isAccessible = true }.get(vm) as MutableStateFlow<T>
+    private fun <T> flow(vm: GregalViewModel, name: String) = when (name) {
+        "_winds" -> vm.vents.winds
+        "_windChat" -> vm.vents.windChat
+        "_windLive" -> vm.vents.windLive
+        else -> error("camp desconegut: $name")
+    } as MutableStateFlow<T>
 
     private fun open(msgs: List<GregalViewModel.PetMsg>, live: WindLive? = null, newFrom: Int? = null): GregalViewModel {
         // Un port tancat: el fil que el test hi posa no el substitueix cap servidor real.

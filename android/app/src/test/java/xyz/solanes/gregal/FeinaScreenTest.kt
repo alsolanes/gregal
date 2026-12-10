@@ -44,7 +44,11 @@ class FeinaScreenTest {
     @Test fun aRunningTaskIsACardWithItsOwnersFaceThatOpensInPlace() {
         val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música")
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")); attachPrefs(Prefs(ApplicationProvider.getApplicationContext())); setIdioma("ca") }
-        fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<T>
+        fun <T> flow(name: String) = when (name) {
+            "_winds" -> vm.vents.winds
+            "_windTasks" -> vm.vents.windTasks
+            else -> error("camp desconegut: $name")
+        } as kotlinx.coroutines.flow.MutableStateFlow<T>
         flow<List<Wind>>("_winds").value = listOf(xaloc)
         flow<List<WindTask>?>("_windTasks").value = listOf(WindTask("t1", "Prepara la llista de concerts", "/w", "rotllana-1", 0, 0, "running",
             listOf("Xaloc"), listOf("concerts.md"), "", ""))
@@ -67,7 +71,11 @@ class FeinaScreenTest {
     // Feina és una part de l'app, a la barra de baix, amb la insígnia del que t'espera i del que corre.
     @Test fun workIsADestinationWithItsBadge() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")) }
-        fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<T>
+        fun <T> flow(name: String) = when (name) {
+            "_winds" -> vm.vents.winds
+            "_windTasks" -> vm.vents.windTasks
+            else -> error("camp desconegut: $name")
+        } as kotlinx.coroutines.flow.MutableStateFlow<T>
         flow<List<WindTask>?>("_windTasks").value = listOf(
             WindTask("t1", "Una web", "/w", "r1", 0, 0, "running", emptyList(), emptyList(), "", ""),
             WindTask("t2", "Un informe", "/w", "r2", 0, 0, "done", emptyList(), emptyList(), "", ""))

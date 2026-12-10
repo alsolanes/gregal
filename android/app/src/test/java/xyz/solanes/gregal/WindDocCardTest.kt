@@ -90,8 +90,7 @@ class WindDocCardTest {
         } finally { server.close(); worker.join(1000) }
     }
 
-    private fun chats(vm: GregalViewModel) = GregalViewModel::class.java.getDeclaredField("_windChat")
-        .apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<Map<String, List<GregalViewModel.PetMsg>>>
+    private fun chats(vm: GregalViewModel) = vm.vents.windChat
 
     @Test fun tappingTheCardOpensTheDocumentScreenWithMyScope() {
         // Un port tancat: sense connexió, WindConversation demanava l'historial a 127.0.0.1:8097, i si

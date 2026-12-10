@@ -38,8 +38,14 @@ class TurnTraceUiTest {
     private lateinit var vm: GregalViewModel
 
     @Suppress("UNCHECKED_CAST")
-    private fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name)
-        .apply { isAccessible = true }.get(vm) as MutableStateFlow<T>
+    private fun <T> flow(name: String) = when (name) {
+        "_windChat" -> vm.vents.windChat
+        "_windBusy" -> vm.vents.windBusy
+        "_windLive" -> vm.vents.windLive
+        "_windTrace" -> vm.vents.windTrace
+        "_windTraceDone" -> vm.vents.windTraceDone
+        else -> error("camp desconegut: $name")
+    } as MutableStateFlow<T>
 
     private val history = listOf(
         GregalViewModel.PetMsg("user", "Fes-me una pàgina per a la botiga i prova-la", ts = 1_764_000_000_000L),

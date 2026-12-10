@@ -97,8 +97,7 @@ class VentsExperienceTest {
         org.junit.Assert.assertEquals("wind:late", vm.ventsOpen.value)
         ui.runOnIdle {
             @Suppress("UNCHECKED_CAST")
-            (GregalViewModel::class.java.getDeclaredField("_winds").apply { isAccessible = true }.get(vm)
-                as kotlinx.coroutines.flow.MutableStateFlow<List<Wind>>).value = listOf(Wind("late", "Brisa tardana", "#A8CDE2", "Prova"))
+            vm.vents.winds.value = listOf(Wind("late", "Brisa tardana", "#A8CDE2", "Prova"))
         }
         ui.onNodeWithText("Brisa tardana").assertExists()
     }

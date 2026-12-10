@@ -224,7 +224,7 @@ class WindTransferTest {
         val conn = GregalViewModel::class.java.getDeclaredField("_conn").apply { isAccessible = true }.get(vm) as MutableStateFlow<Conn>
         conn.value = Conn("127.0.0.1", "1", "", local = true)
         @Suppress("UNCHECKED_CAST")
-        val chats = GregalViewModel::class.java.getDeclaredField("_windChat").apply { isAccessible = true }.get(vm) as MutableStateFlow<Map<String, List<GregalViewModel.PetMsg>>>
+        val chats = vm.vents.windChat
         chats.value = mapOf("w1" to listOf(GregalViewModel.PetMsg("user", "Hola", ts = 1_700_000_000_000L)))
         vm.retryLastWindTurn("w1")
         // El reenviament afegeix el mateix text d'usuari i, sense servidor,
