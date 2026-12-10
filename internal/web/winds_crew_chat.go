@@ -204,7 +204,7 @@ func (s *Server) followCrewJob(w http.ResponseWriter, r *http.Request, rot Rotll
 	var emit func(string, any)
 	if stream {
 		var stop func()
-		emit, stop = windSSE(w, r.Context(), 15*time.Second)
+		emit, stop = windSSE(w, r.Context(), windPingInterval)
 		defer stop()
 		emit("phase", map[string]string{"phase": "thinking"})
 	}

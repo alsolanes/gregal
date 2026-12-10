@@ -465,6 +465,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 UpdateAvis(vm)
+                // La baixada d'un fitxer, per sobre de qualsevol pantalla (xat,
+                // Docs, Office, Maleta): una targeta flotant a baix, com la
+                // barra de progrés d'Android.
+                TransferOverlay(vm)
                 if (welcoming) FolkWelcome(lang) { prefs.welcomed = true; welcoming = false }
                 }
             }

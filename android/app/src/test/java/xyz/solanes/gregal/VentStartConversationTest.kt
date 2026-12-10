@@ -57,6 +57,27 @@ class VentStartConversationTest {
         }
     }
 
+    @Test fun `el xat s'obre amb la teva bombolla abans que el servidor respongui`() {
+        Server().use { server ->
+            val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+            vm.setConn(Conn("127.0.0.1", server.port.toString(), "token", "alice"))
+            // El toc: sense cap idle del looper, com el fotograma del gest.
+            assertTrue(vm.startWindConversation("gregal", "Que faig dissabte?"))
+            assertEquals("wind:gregal", vm.ventsOpen.value)
+            val mine = vm.windChat.value["gregal"].orEmpty()
+            assertEquals("la bombolla ja hi és", 1, mine.size)
+            assertEquals("user", mine[0].from)
+            assertEquals("Que faig dissabte?", mine[0].text)
+            // I no es duplica quan el servidor confirma: el fil acaba amb una sola pregunta.
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (server.requests.none { it.startsWith("POST /api/winds/chat") } && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5)
+            }
+            repeat(20) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) }
+            assertEquals(1, vm.windChat.value["gregal"].orEmpty().count { it.from == "user" && it.text == "Que faig dissabte?" })
+        }
+    }
+
     @Test fun `tocar un vent a la portada repren el seu ultim fil, no en crea un de nou`() {
         Server().use { server ->
             val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())

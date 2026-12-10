@@ -36,6 +36,12 @@ import java.util.UUID
 
     internal fun GregalViewModel.reloadOutbox(source: Conn = _conn.value) { _outbox.value = offlineStore(source)?.outbox().orEmpty() }
 
+    /** Errors de xarxa seguits abans de passar a la còpia del mòbil. */
+    internal const val OFFLINE_STRIKES = 2
+
+    /** Un episodi més curt que això no mereix cap avís de «ja torno a ser aquí». */
+    internal const val OFFLINE_QUIET_MS = 20_000L
+
     internal fun GregalViewModel.showCachedWinds(raw: String) {
         val list = try { Vent.parse(raw) } catch (_: Exception) { return }
         _winds.value = list
@@ -75,15 +81,27 @@ import java.util.UUID
         notify(appText("app.status.company", e.message.orEmpty()))
     }
 
+    /**
+     * Un sol error de xarxa no és «el servidor no hi és»: el túnel, el WiFi que
+     * canvia a dades o un torn llarg fan fallar una petició i la següent ja va
+     * bé. Abans, aquell únic error passava a la còpia i, pocs segons després,
+     * el sondeig tornava a connectar: sortia el popup «el servidor torna a
+     * respondre» molt sovint. Ara calen dos errors seguits ([OFFLINE_STRIKES]).
+     */
     internal fun GregalViewModel.goOffline(source: Conn) {
         if (source.local || _conn.value != source) return
         if (!_offline.value) {
+            if (++offlineStrikes < OFFLINE_STRIKES) return
             _offline.value = true
             _serverReach.value = false
             _offlineCopyAt.value = offlineStore(source)?.savedAt() ?: 0L
+            offlineSince = System.currentTimeMillis()
         }
         startProbe(source)
     }
+
+    /** Una petició ha anat bé: el comptador d'errors seguits torna a zero. */
+    internal fun GregalViewModel.serverReached() { offlineStrikes = 0 }
 
     /** Reprova el servidor: de seguida i després cada cop més espaiat (fins a 1 min). */
     internal fun GregalViewModel.startProbe(source: Conn) {
@@ -131,6 +149,11 @@ import java.util.UUID
         try { connectOnce() } catch (e: CancellationException) { throw e } catch (_: Exception) { return false }
         _offline.value = false
         _serverReach.value = true
+        offlineStrikes = 0
+        // Un tall de dos segons no és cap notícia: el popup només surt si de
+        // debò has estat una estona amb la còpia del mòbil.
+        val away = if (offlineSince > 0) System.currentTimeMillis() - offlineSince else 0L
+        offlineSince = 0L
         syncAgentLanguage()
         syncJobAlarms()
         loadWinds()
@@ -140,7 +163,7 @@ import java.util.UUID
         reloadOutbox(source)
         val waiting = _outbox.value.size
         flushOutbox()
-        notify(if (waiting > 0) appText("app.offline.backSending", waiting) else appText("app.offline.back"))
+        if (waiting > 0 || away >= OFFLINE_QUIET_MS) notify(if (waiting > 0) appText("app.offline.backSending", waiting) else appText("app.offline.back"))
         return true
     }
 
@@ -534,6 +557,8 @@ import java.util.UUID
                         source.api().rotllanaChatStream(rotllanaId, message, wind) { e ->
                             if (!isCompanionOrigin(source, epoch)) return@rotllanaChatStream
                             when (e) {
+                                // Batec del transport: el servidor és viu, no és progrés.
+                                is GregalApi.VentStreamEvent.Ping -> live(rotllanaId) { it.copy(lastEventAt = System.currentTimeMillis()) }
                                 is GregalApi.VentStreamEvent.Phase -> {
                                     val sp = e.phase.removePrefix("speaker:")
                                     if (sp != e.phase) {

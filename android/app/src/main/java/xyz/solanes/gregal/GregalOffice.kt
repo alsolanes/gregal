@@ -164,15 +164,20 @@ import java.util.UUID
         val ctx = appContext
         // Un segon toc mentre es baixa no en comença una altra.
         if (!FileDelivery.begin(abs)) return
-        notify(appText("app.composer.docDownloading", shown))
+        // La barra integrada de sota la barra de dalt: el nom de seguida i el
+        // percentatge a mesura que arriba (abans eren toasts cada 10%).
+        _transfer.value = Transfer(shown)
         viewModelScope.launch {
             val msg = try {
                 val d = withContext(Dispatchers.IO) {
-                    FileDelivery.download(ctx, abs, token, if (token.isNotBlank()) sessioApp else "", fallback) { pct ->
-                        if (pct in 1..99 && pct % 10 == 0) notify(appText("app.files.progress", shown, pct))
+                    FileDelivery.download(ctx, abs, token, if (token.isNotBlank()) sessioApp else "", fallback) { pct, got ->
+                        val cur = _transfer.value
+                        if (cur != null && cur.name == shown) _transfer.value = cur.copy(pct = pct, bytes = got)
                     }
                 }
                 val saved = !FileLinks.isApk(d.name, d.mime) && withContext(Dispatchers.IO) { FileDelivery.copyToDownloads(ctx, d) }
+                // La barra s'omple i es queda un moment (la tanca TransferBar).
+                _transfer.value = Transfer(shown, pct = 100, bytes = d.file.length(), total = d.file.length(), done = true)
                 if (AppVisibility.foreground) openDelivered(ctx, d, saved) else {
                     // En segon pla Android no deixa obrir l'instal·lador ni el
                     // visor: s'obre en tornar a l'app (resumePendingInstall).
@@ -180,8 +185,11 @@ import java.util.UUID
                     appText("app.files.onReturn", d.name)
                 }
             } catch (e: CancellationException) {
+                _transfer.value = null
                 throw e
             } catch (e: Exception) {
+                // L'error es veu a la mateixa targeta (i al toast de sempre).
+                _transfer.value = Transfer(shown, done = true, error = e.message.orEmpty().ifBlank { "error" })
                 appText("app.files.downloadFailed", e.message.orEmpty())
             } finally {
                 FileDelivery.end(abs)

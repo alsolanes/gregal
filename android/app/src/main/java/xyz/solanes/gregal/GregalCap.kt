@@ -54,7 +54,10 @@ import java.util.UUID
         val message = rawMessage.trim()
         if (message.isEmpty() || _cap.value.busy) return
         val source = _conn.value; val epoch = companionEpoch
-        _cap.value = _cap.value.copy(busy = true, asked = message, pending = null, error = false, failedText = "", live = "")
+        // L'hora del toc: la teva bombolla la porta des del primer fotograma,
+        // no des que arriba la resposta (abans l'hora saltava en acabar).
+        _cap.value = _cap.value.copy(busy = true, asked = message, askedAt = System.currentTimeMillis(),
+            pending = null, error = false, failedText = "", live = "")
         viewModelScope.launch {
             try {
                 // En directe: la resposta creix a la bombolla mentre s'escriu

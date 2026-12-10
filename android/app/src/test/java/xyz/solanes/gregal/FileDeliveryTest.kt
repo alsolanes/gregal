@@ -142,12 +142,15 @@ class FileDeliveryTest {
         try {
             val url = "http://127.0.0.1:${srv.localPort}/f/0123456789abcdef01234567/app-debug.apk"
             val seen = mutableListOf<Int>()
-            val d = FileDelivery.download(ctx, url, "tok", "mobil", "fitxer") { seen += it }
+            val bytes = mutableListOf<Long>()
+            val d = FileDelivery.download(ctx, url, "tok", "mobil", "fitxer") { pct, got -> seen += pct; bytes += got }
             assertEquals("Bearer tok", auth.single())
             assertEquals("app-debug.apk", d.name)
             assertEquals("application/vnd.android.package-archive", d.mime)
             assertTrue(d.file.readBytes().contentEquals(body))
             assertEquals(100, seen.last())
+            // La barra també diu quants bytes han arribat (la línia «12,4 de 62,7 MB»).
+            assertEquals(body.size.toLong(), bytes.last())
             assertFalse(java.io.File(d.file.parentFile, "app-debug.apk.part").exists())
         } finally { srv.close() }
     }

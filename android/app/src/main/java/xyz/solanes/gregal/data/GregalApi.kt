@@ -1116,6 +1116,13 @@ class GregalApi(val base: String, val token: String) {
             val kind: String, val step: Int = 0, val id: String = "", val tool: String = "",
             val args: String = "", val text: String = "", val result: String = "", val ok: Boolean? = null,
         ) : VentStreamEvent
+        /**
+         * Batec del transport (winds_stream.go, cada 15 s): el servidor és viu
+         * i treballant, però no hi ha res de nou a ensenyar. No és progrés:
+         * només serveix perquè «sense novetats des de fa N s» no compti el
+         * silenci d'una eina llarga com si s'hagués encallat.
+         */
+        data object Ping : VentStreamEvent
     }
 
     /** Una aprovació («approve») o una pregunta amb opcions («question») d'un vent. */
@@ -1257,6 +1264,7 @@ class GregalApi(val base: String, val token: String) {
             "trace" -> GregalJson.decodeFromJsonElement<TraceDto>(o).takeIf { it.kind.isNotBlank() }?.let { t ->
                 VentStreamEvent.Trace(t.kind, t.step.coerceAtLeast(0), t.id, t.tool.take(64), t.args, t.text, t.result, t.ok)
             }
+            "ping" -> VentStreamEvent.Ping
             else -> null
         }
     }

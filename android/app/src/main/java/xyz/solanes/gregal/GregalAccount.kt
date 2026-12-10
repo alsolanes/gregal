@@ -221,6 +221,9 @@ import java.util.UUID
     internal fun GregalViewModel.notify(t: String) { _notice.value = if (rawNetworkError(t)) appText("app.status.unreachable") else t }
     internal fun GregalViewModel.clearNotice() { _notice.value = "" }
 
+    /** Amaga la barra de baixada (en acabar o en sortir de la pantalla). */
+    internal fun GregalViewModel.clearTransfer() { _transfer.value = null }
+
     /**
      * Si en obrir l'app aquesta sessió ja té un torn corrent (l'havies
      * començat abans o des de l'escriptori), el torna a mostrar en viu.
@@ -403,6 +406,8 @@ import java.util.UUID
         // Obrir l'app ha de mostrar la conversa on eres, no un xat buit.
         if (_msgs.value.isEmpty() && st.transcript.isNotEmpty()) _msgs.value = st.transcript
         _connected.value = true
+        // El servidor ha contestat: un error de xarxa anterior ja no compta.
+        serverReached()
         _signInReason.value = ""
         clearNotice()
         // El token de push es registra en connectar, no només quan algú encén

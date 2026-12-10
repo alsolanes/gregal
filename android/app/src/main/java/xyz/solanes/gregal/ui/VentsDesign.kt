@@ -104,6 +104,10 @@ internal fun ChatSkeleton(accent: Color, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Amb [modifier] a tota l'alçada (el xat obert), les bombolles s'ancoren
+        // a baix, com el fil que està arribant: el que es veu mentre espera és
+        // ja el final, no el principi.
+        Spacer(Modifier.weight(1f, fill = false))
         // Amplades i costats com una conversa de debò: la del vent a l'esquerra,
         // les teves a la dreta.
         listOf(

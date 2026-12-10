@@ -88,11 +88,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -470,7 +472,7 @@ internal fun chatListPadding(bars: PaddingValues, frosted: Boolean): Pair<Paddin
     if (frosted) PaddingValues(0.dp) to PaddingValues(top = bars.calculateTopPadding(), bottom = bars.calculateBottomPadding())
     else bars to PaddingValues(0.dp)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val lang by vm.idioma.collectAsState()
@@ -538,7 +540,12 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         } catch (_: Exception) { false }
     }
     val codeChat by vm.codeChat.collectAsState()
-    val listState = rememberChatList(codeChat, msgs.isNotEmpty())
+    // Codi no porta hora als missatges: «nou» és el que ha arribat des que vas
+    // sortir de la conversa (es compta en entrar-hi i es desa en sortir-ne).
+    val codeSeen = remember { CodeSeen() }
+    val newFrom = remember(codeChat, msgs.size) { codeSeen.firstNew(codeChat, msgs.size) }
+    val listState = rememberChatList(codeChat, msgs.isNotEmpty(), newFrom)
+    DisposableEffect(codeChat, msgs.size) { onDispose { codeSeen.mark(codeChat, msgs.size) } }
     val haptic = LocalHapticFeedback.current
     var composerFocused by remember { mutableStateOf(false) }
     val busy = sending || st.agentBusy
@@ -905,6 +912,9 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         key = { ri -> when (val r = rows[ri]) { is UiRow.Day -> "d:" + r.label + ri; is UiRow.Msg -> r.msg.id } },
                         contentType = { ri -> when (val r = rows[ri]) { is UiRow.Day -> 0; is UiRow.Msg -> r.msg.kind.hashCode() } },
                     ) { ri ->
+                        // La fila entra i creix amb la seva animació d'ítem: la
+                        // resposta en directe creix suau i la resta no salta.
+                        Box(Modifier.animateItem()) {
                         when (val r = rows[ri]) {
                             is UiRow.Day -> DayDivider(r.label)
                             is UiRow.Msg -> {
@@ -929,9 +939,12 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 }
                             }
                         }
+                        }
                     }
                     // La mateixa clau que el missatge en què es tancarà: en acabar no salta.
-                    if (live.isNotEmpty() && msgs.none { it.id == liveId }) item(key = liveId, contentType = "live") { LiveAnswer(live, lang) }
+                    if (live.isNotEmpty() && msgs.none { it.id == liveId }) item(key = liveId, contentType = "live") {
+                        Box(Modifier.animateItem()) { LiveAnswer(live, lang) }
+                    }
                 }
                 if (follow.behind) {
                     Surface(
@@ -1223,7 +1236,10 @@ fun PulseDot() {
 fun AssistantResponse(text: String, lang: String = "ca", streaming: Boolean = false) {
     val codeBg = CodeDark
     val sea = Sea
-    val blocks = remember(text) { if (streaming) richBlocksLive(text) else richBlocks(text) }
+    // En directe el text es revela a paraules senceres i els blocs ja vistos no es refan.
+    val shown = rememberLiveText(text, streaming)
+    // Un bloc per paràgraf: el que ja s'ha vist no es refà mentre creix l'últim.
+    val blocks = rememberLiveParagraphs(shown, streaming)
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
         blocks.forEach { b ->
             when (b) {
@@ -1234,11 +1250,11 @@ fun AssistantResponse(text: String, lang: String = "ca", streaming: Boolean = fa
                     BodyText(rich)
                 }
                 is Rich.Code -> if (WebPreviewLogic.kind(b.lang, b.code).isNotEmpty()) CodePreviewBlock(WebPreviewLogic.kind(b.lang, b.code), b.code, lang) else CodeBlock(b.lang, b.code, lang)
-                is Rich.Table -> MdTable(b.headers, b.rows, lang)
-                is Rich.Result -> GregalResultCard(b.spec, Sea)
-                is Rich.Chart -> ChartBlock(b.spec, Sea, false)
-                is Rich.Card -> RichCardBlock(b.card, Sea, lang)
-                is Rich.Image -> MdImage(b.url, b.alt, Sea, lang)
+                is Rich.Table -> key(b) { MdTable(b.headers, b.rows, lang) }
+                is Rich.Result -> key(b) { GregalResultCard(b.spec, Sea) }
+                is Rich.Chart -> key(b) { ChartBlock(b.spec, Sea, false) }
+                is Rich.Card -> key(b) { RichCardBlock(b.card, Sea, lang) }
+                is Rich.Image -> key(b) { MdImage(b.url, b.alt, Sea, lang) }
                 is Rich.Keep -> {}
             }
         }

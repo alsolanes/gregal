@@ -21,6 +21,8 @@ internal class ShellState {
     val update = MutableStateFlow<UpdateCheckResult?>(null)
     val updateMsg = MutableStateFlow<String>("")
     val updateProg = MutableStateFlow<Int>(-1)   // -1 aturat, 0..100 baixant
+    /** La baixada d'un fitxer en curs (la barra de sota la barra de dalt): null si no n'hi ha. */
+    val transfer = MutableStateFlow<Transfer?>(null)
     val avisObert = MutableStateFlow<Boolean>(false)
     val capHome = MutableStateFlow<Boolean>(false)
     val ventsOpen = MutableStateFlow<String?>(null)
@@ -49,6 +51,8 @@ internal val GregalViewModel._updateMsg get() = shell.updateMsg
 val GregalViewModel.updateMsg: StateFlow<String> get() = shell.updateMsg
 internal val GregalViewModel._updateProg get() = shell.updateProg
 val GregalViewModel.updateProg: StateFlow<Int> get() = shell.updateProg
+internal val GregalViewModel._transfer get() = shell.transfer
+val GregalViewModel.transfer: StateFlow<Transfer?> get() = shell.transfer
 internal val GregalViewModel._avisObert get() = shell.avisObert
 val GregalViewModel.avisObert: StateFlow<Boolean> get() = shell.avisObert
 internal val GregalViewModel._capHome get() = shell.capHome

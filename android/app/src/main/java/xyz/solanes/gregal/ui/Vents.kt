@@ -178,11 +178,17 @@ internal fun windVisibleWork(lang: String, live: VentLive): String? {
     }
 }
 
-/** Només si fa estona que no arriba res: «Sense novetats des de fa 25 s». */
+/**
+ * Només si fa estona que no arriba res: «Sense novetats des de fa 35 s».
+ * El servidor envia un batec cada 10 s, així que 30 s volen dir que tres
+ * batecs seguits no han arribat: un tall de debò, no una eina lenta.
+ */
+internal const val WIND_STALL_SECONDS = 30
+
 internal fun windStallNote(lang: String, live: VentLive, now: Long): String? {
     if (live.lastEventAt <= 0) return null
     val silent = (now - live.lastEventAt).coerceAtLeast(0) / 1000
-    return if (silent >= 20) (if (lang == "en") "No new activity for ${silent}s" else "Sense novetats des de fa ${silent}s") else null
+    return if (silent >= WIND_STALL_SECONDS) (if (lang == "en") "No new activity for ${silent}s" else "Sense novetats des de fa ${silent}s") else null
 }
 
 internal fun windProgressTiming(lang: String, live: VentLive, now: Long): String {
@@ -190,7 +196,7 @@ internal fun windProgressTiming(lang: String, live: VentLive, now: Long): String
     val silent = ((now - live.lastEventAt).coerceAtLeast(0) / 1000)
     val time = "${elapsed / 60}:" + (elapsed % 60).toString().padStart(2, '0')
     val step = if (live.step > 0) (if (lang == "en") " · Step ${live.step}" else " · Pas ${live.step}") else ""
-    val quiet = if (silent >= 20) (if (lang == "en") " · No new activity for ${silent}s" else " · Sense novetats des de fa ${silent}s") else ""
+    val quiet = if (silent >= WIND_STALL_SECONDS) (if (lang == "en") " · No new activity for ${silent}s" else " · Sense novetats des de fa ${silent}s") else ""
     return time + step + quiet
 }
 

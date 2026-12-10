@@ -123,6 +123,25 @@ object FileLinks {
 data class Delivered(val file: File, val name: String, val mime: String)
 
 /**
+ * Una baixada en curs, per a la barra integrada de sota la barra de dalt.
+ * [pct] és -1 mentre el servidor no ha dit la mida; [bytes] i [total] són per
+ * a la línia de sota («12,4 de 62,7 MB»). [done] i [error] són l'últim tram:
+ * la barra s'omple, diu què ha passat i s'amaga sola.
+ */
+data class Transfer(
+    val name: String,
+    val pct: Int = -1,
+    val bytes: Long = 0L,
+    val total: Long = -1L,
+    val done: Boolean = false,
+    val error: String = "",
+) {
+    /** La part que s'ha de pintar (0..1). Sense mida, una ona que no menteix. */
+    val fraction: Float get() = if (pct < 0) 0f else (pct / 100f).coerceIn(0f, 1f)
+    val indeterminate: Boolean get() = pct < 0 && !done && error.isEmpty()
+}
+
+/**
  * Un fitxer baixat que encara no s'ha obert: la baixada ha acabat amb l'app en
  * segon pla (Android no deixa obrir res des d'allà) o és un APK que espera el
  * permís d'instal·lar ([asked]: ja se n'han obert els ajustos). [saved]: ja
@@ -152,10 +171,11 @@ object FileDelivery {
     /**
      * Baixa [url] en streaming a la memòria cau. [token]: la clau de l'app,
      * només si l'enllaç és del servidor connectat. [onProgress] rep 0-100 (o -1
-     * si el servidor no diu la mida). Llença una excepció amb el codi HTTP.
+     * si el servidor no diu la mida) i els bytes que ja hi ha. Llença una
+     * excepció amb el codi HTTP.
      */
     fun download(ctx: Context, url: String, token: String, session: String, fallbackName: String,
-                 onProgress: (Int) -> Unit = {}): Delivered {
+                 onProgress: (Int, Long) -> Unit = { _, _ -> }): Delivered {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = 60_000
@@ -184,7 +204,7 @@ object FileDelivery {
                         if (got > FileLinks.MAX_BYTES) throw java.io.IOException("massa gran")
                         out.write(buf, 0, n)
                         val pct = if (total > 0) ((got * 100) / total).toInt() else -1
-                        if (pct != last) { last = pct; onProgress(pct) }
+                        if (pct != last) { last = pct; onProgress(pct, got) }
                     }
                     out.flush()
                     out.fd.sync()
@@ -193,7 +213,7 @@ object FileDelivery {
             if (got <= 0) { part.delete(); throw java.io.IOException("fitxer buit") }
             dest.delete()
             if (!part.renameTo(dest)) { part.delete(); throw java.io.IOException("no s'ha pogut desar") }
-            onProgress(100)
+            onProgress(100, got)
             return Delivered(dest, name, mime)
         } finally {
             c.disconnect()

@@ -478,7 +478,14 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 // lluïssor al darrere i el camp a baix— en lloc de saltar a una altra.
                 val capSt = capUi.state
                 val chatting = capSt.history.isNotEmpty() || capUi.busy
-                val homeList = rememberChatList("ventet-home", capSt.history.isNotEmpty())
+                // El mateix criteri que al xat del Ventet: on el vas deixar, o el
+                // primer que no hi era, o el final de cop (la llista ja neix a baix).
+                val homeSeen = remember { vm.capSeenAt() }
+                val homeNew = remember(capSt.history, homeSeen) { firstUnseenCap(capSt.history, homeSeen) }
+                val homeList = rememberChatList("ventet-home", capSt.history.isNotEmpty(), homeNew)
+                DisposableEffect(capSt.history.size) {
+                    onDispose { capSt.history.lastOrNull()?.let { if (it.ts > 0) vm.markCapSeen(it.ts) } }
+                }
                 val homeFollow = rememberChatFollow(homeList, "ventet-home", capSentKey(capUi))
                 // El missatge que no ha arribat torna al camp, també aquí.
                 LaunchedEffect(capUi.failedText) {
@@ -1221,6 +1228,7 @@ internal fun ConversationRow(
 }
 
 /** El xat d'un vent a pantalla completa: capçalera amb la cara, bombolles, input. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun VentConversation(vm: GregalViewModel, lang: String, wind: Vent, onBack: () -> Unit,
     /** D'on surt la cara si s'ha obert tocant-la a la portada (FaceLanding). */
@@ -1287,11 +1295,23 @@ internal fun VentConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
     // al moment (la consulta de novetats és cada 20 s), sense haver de sortir i tornar a entrar.
     val openNews by vm.windNewsCount.collectAsState()
     val openNewsTs = openNews[wind.id]
-    // Amb novetats, el fil s'obre pel primer missatge nou quan el servidor ja les ha donat.
-    val newMarks by vm.windNew.at.collectAsState()
-    val newFrom = newMarks[wind.id]
+    // El primer missatge que no havies vist quan vas sortir del fil (per hora, no
+    // per comptador: un missatge que ja hi era quan el vas obrir no és «nou»).
+    val seenAt = remember(wind.id) { vm.windSeenAt(wind.id) }
+    // Dues fonts de «què és nou»: l'hora (el que ha arribat des que vas sortir) i
+    // el comptador del servidor (el que el vent t'ha dit que espera, encara que
+    // el fil ja el tingués quan el vas obrir). La ratlla va davant del primer de
+    // tots dos; si el comptador ja no hi és (el fil s'ha escurçat), només l'hora.
+    val serverNew = vm.windNew.at.collectAsState().value[wind.id]
+    val newFrom = remember(msgs, seenAt, serverNew) {
+        listOfNotNull(firstUnseen(msgs, seenAt), serverNew?.takeIf { it in 1 until msgs.size }).minOrNull()
+    }
     val ready = msgs.isNotEmpty() && !vm.windNew.pending(wind.id)
     val listState = rememberChatList("wind:" + wind.id, ready, newFrom)
+    // En sortir, el fil queda vist fins a l'últim missatge que hi ha.
+    DisposableEffect(wind.id, msgs.size) {
+        onDispose { msgs.lastOrNull()?.let { vm.markWindSeen(wind.id, it.ts) } }
+    }
     LaunchedEffect(openNewsTs) { if (openNewsTs != null) { vm.loadWindChat(wind.id); vm.markWindNewsSeen(wind.id) } }
     // B7: fil visible = novetats llegides a tot arreu; obrir des d'un avís porta al missatge exacte.
     val chatConn by vm.conn.collectAsState()
@@ -1386,7 +1406,10 @@ internal fun VentConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
                 // «comença la conversa» un instant i treure'l de cop feia
                 // l'entrada pobra i el xat, buit.
                 item {
-                    if (wind.id in loadingChat) ChatSkeleton(accent)
+                    // L'esquelet només si no hi ha res a ensenyar: amb la teva
+                    // bombolla ja pintada (enviament optimista) taparia el que
+                    // acabes d'escriure.
+                    if (wind.id in loadingChat && msgs.isEmpty()) ChatSkeleton(accent, Modifier.fillParentMaxHeight())
                     else ChatEmptyState(
                         face = { VentHalo(size = 88, accent = accent, style = wind.faceStyle, mood = VentMood.HAPPY, tappable = true, clay = true) },
                         title = tr(lang, "app.vents.emptyChatTitle"),
@@ -1409,6 +1432,10 @@ internal fun VentConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
                     val open = fold in openConsults
                     // La ratlla «Nous» no pot quedar amagada dins d'una tirada plegada.
                     if (newFrom != null && (newFrom == idx || !open && newFrom in idx..debateRunEnd(rows, idx)))
+                        ThreadDivider(threadCopy(lang, "new"), accent = true)
+                    // La ratlla va davant del primer de nou encara que caigui dins
+                    // d'una tirada plegada (el cap de la tirada ja l'ha pintada).
+                    else if (newFrom != null && newFrom in idx..debateRunEnd(rows, idx))
                         ThreadDivider(threadCopy(lang, "new"), accent = true)
                     DebateHeader(lang, rows, idx, winds, open) {
                         if (open) openConsults.remove(fold) else openConsults.add(fold)
@@ -1441,7 +1468,7 @@ internal fun VentConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
                         clipboard.setText(AnnotatedString(stripMdInline(handoffBody(m.text, m.by.name))))
                         scope.launch { vm.notify(tr(lang, "app.vents.copied")) }
                     }
-                } else Column(Modifier.padding(top = gap).testTag("chat-row").then(if (!m.streaming) Modifier else Modifier
+                } else Column(Modifier.animateItem().padding(top = gap).testTag("chat-row").then(if (!m.streaming) Modifier else Modifier
                     .heightIn(min = with(androidx.compose.ui.platform.LocalDensity.current) { tallest.toDp() })
                     .onSizeChanged { tallest = maxOf(tallest, it.height) })) {
                     if (idx == newFrom && fold != idx) ThreadDivider(threadCopy(lang, "new"), accent = true)
@@ -1726,7 +1753,14 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             field = TextFieldValue(txt, TextRange(txt.length))
         }
     }
-    val listState = rememberLazyListState()
+    // Com a qualsevol xat: si ja hi has estat, on ho vas deixar; si no, pel
+    // primer missatge que no hi era quan vas sortir (o pel final, de cop).
+    val seenAt = remember(rot.id) { vm.rotllanaSeenAt(rot.id) }
+    val newFrom = remember(msgs, seenAt) { firstUnseen(msgs, seenAt) }
+    val listState = rememberChatList("rot:" + rot.id, msgs.isNotEmpty() && rot.id !in loadingChat, newFrom)
+    DisposableEffect(rot.id, msgs.size) {
+        onDispose { msgs.lastOrNull()?.let { if (it.ts > 0) vm.markRotllanaSeen(rot.id, it.ts) } }
+    }
     val faces = rot.members.mapNotNull { mid -> winds.firstOrNull { it.id == mid } }
     // Mencions @Nom: etiquetar un membre dirigeix el torn (només respon ell).
     val mention = activeMention(field.text, field.selection.start, faces)
@@ -1734,6 +1768,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     val canSend = field.text.isNotBlank()
     LaunchedEffect(rot.id) { vm.loadRotllanaChat(rot.id) }
     val follow = rememberChatFollow(listState, rot.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 })
+    FocusMessageEffect("rot:${rot.id}", listState, msgs.map { it.id })
     var liveFrom by remember(rot.id) { mutableIntStateOf(Int.MAX_VALUE) }
     LaunchedEffect(rot.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = msgs.size }
 
@@ -1757,7 +1792,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (msgs.isEmpty()) item {
-                if (rot.id in loadingChat) ChatSkeleton(rotAccent)
+                if (rot.id in loadingChat) ChatSkeleton(rotAccent, Modifier.fillParentMaxHeight())
                 else ChatEmptyState(
                     face = {
                         VentHalo(
@@ -2263,8 +2298,10 @@ internal fun VentBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
     // taules, el codi i les respostes llargues, a tot l'ample i sense caixa,
     // que dins d'una bombolla quedaven estretes i feixugues.
     // El text arriba a salts; es revela de forma contínua perquè la bombolla creixi suau.
-    val shownText = rememberPacedText(m.text, m.streaming)
-    val blocks = remember(shownText, m.streaming) { if (m.streaming) richBlocksLive(shownText) else richBlocks(shownText) }
+    val shownText = rememberLiveText(m.text, m.streaming)
+    // Blocs estables, un per paràgraf (com es pinta aquí): el que ja s'ha vist
+    // no es refà mentre només creix l'últim paràgraf.
+    val blocks = rememberLiveParagraphs(shownText, m.streaming)
     // Sempre superfície de lectura (sense bombolla): decidir-ho pel text feia que
     // la resposta nasqués en bombolla i, en passar de 900 caràcters o en arribar
     // una taula/codi, perdés la bombolla i canviés d'ample i de color a mig stream.
@@ -2317,7 +2354,7 @@ internal fun VentBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                     run { for (b in blocks) {
                         when (b) {
                             // Cada paràgraf és un bloc: una línia en blanc sencera feia més aire que entre una llista i el codi.
-                            is Rich.Inline -> for (rich in remember(b, link, codeBg) { mdParagraphs(b.segs).map { renderSegs(it, codeBg, link = link) } }) {
+                            is Rich.Inline -> for (rich in remember(b, link, codeBg) { renderSegs(b.segs, codeBg, link = link) }.let { listOf(it) }) {
                                 ClickableText(
                                     rich,
                                     style = MaterialTheme.typography.bodyMedium.merge(bodyStyle).copy(color = Tinta),
@@ -2341,15 +2378,14 @@ internal fun VentBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                 )
                             }
-                            is Rich.Table -> MdTable(b.headers, b.rows, lang)
-                            is Rich.Result -> GregalResultCard(b.spec, if (accent != Color.Unspecified) accent else Sea, lang, tsMillis)
-                            is Rich.Chart -> ChartBlock(b.spec, accent, dark)
-                            is Rich.Card -> RichCardBlock(b.card, if (accent != Color.Unspecified) accent else Sea, lang)
-                            is Rich.Image -> MdImage(
-                                b.url, b.alt,
-                                link, lang,
-                            )
-                            is Rich.Keep -> if (vm != null && !m.streaming) KeepChip(vm, lang, m.text, b, link)
+                            // Cada bloc va amb la seva clau: en créixer l'últim, els
+                            // altres no es tornen a compondre ni a mesurar.
+                            is Rich.Table -> key(b) { MdTable(b.headers, b.rows, lang) }
+                            is Rich.Result -> key(b) { GregalResultCard(b.spec, if (accent != Color.Unspecified) accent else Sea, lang, tsMillis) }
+                            is Rich.Chart -> key(b) { ChartBlock(b.spec, accent, dark) }
+                            is Rich.Card -> key(b) { RichCardBlock(b.card, if (accent != Color.Unspecified) accent else Sea, lang) }
+                            is Rich.Image -> key(b) { MdImage(b.url, b.alt, link, lang) }
+                            is Rich.Keep -> if (vm != null && !m.streaming) key(b) { KeepChip(vm, lang, m.text, b, link) }
                         }
                     }
                     }
@@ -2735,25 +2771,140 @@ internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): 
 internal object ChatPositions { val saved = mutableMapOf<String, Pair<Int, Int>>() }
 
 /**
- * La llista d'una conversa: si ja hi has estat en aquesta execució, on la vas
- * deixar; si no, quan té contingut ([ready]), pel final o pel primer missatge
- * nou ([firstNew]), de cop.
+ * On s'ha d'obrir un fil quan la llista encara no té contingut: al final, de
+ * cop, sense passar per dalt. És el que fa un missatger: obre el xat i ja hi
+ * ets a baix, no veus la llista recórrer el fil.
+ *
+ * Es fa servir com a `initialFirstVisibleItemIndex` d'un [LazyListState] creat
+ * amb `rememberSaveable`, així el primer fotograma ja surt al lloc bo. Un índex
+ * enorme és vàlid: la llista el limita a l'últim element quan en té.
+ */
+internal const val CHAT_OPEN_AT_END = Int.MAX_VALUE / 2
+
+/**
+ * On s'obre un fil quan hi entres. Una sola regla per a tots els xats (vents,
+ * Ventet, Codi, xats compartits), com a qualsevol missatgeria:
+ *
+ * - Si hi ha un avís que vol un missatge concret, al missatge: mana sobre tot
+ *   la resta, també sobre on el vas deixar (ho fa el focus, FocusMessageEffect).
+ * - Si ja hi has estat en aquesta execució, on el vas deixar.
+ * - Si hi ha missatges nous des de l'última vegada que el vas mirar, al primer
+ *   de nou: obrir pel final amagaria just el que t'ha fet entrar.
+ * - Si no, al final, de cop: el que t'ha dit el vent és l'últim que has de llegir.
+ *
+ * [firstNew] és l'índex del primer missatge nou, o null si no n'hi ha.
+ */
+internal object ChatOpen {
+    fun target(saved: Pair<Int, Int>?, focus: Boolean, firstNew: Int?): Int? = when {
+        focus -> null // el focus hi porta ell (FocusMessageEffect)
+        saved != null -> saved.first
+        firstNew != null -> firstNew
+        else -> -1 // el final
+    }
+}
+
+/**
+ * L'índex del primer missatge que no havies vist ([seenAt], ms; 0 = mai), o
+ * null si no n'hi ha cap. Els missatges sense hora no compten: no es pot
+ * saber si són nous i obrir a mitges sense motiu empipa més que obrir al final.
+ */
+internal fun firstUnseen(msgs: List<GregalViewModel.PetMsg>, seenAt: Long): Int? {
+    if (seenAt <= 0L) return null
+    val i = msgs.indexOfFirst { it.ts > seenAt }
+    return i.takeIf { it > 0 }
+}
+
+/** El mateix per al fil del Ventet ([CapMsg.ts] és en segons Unix). */
+internal fun firstUnseenCap(msgs: List<CapMsg>, seenAt: Long): Int? {
+    if (seenAt <= 0L) return null
+    val i = msgs.indexOfFirst { it.ts > 0 && it.ts * 1000 > seenAt }
+    return i.takeIf { it > 0 }
+}
+
+/** El mateix per al xat de Codi, que no té hora: el que hi havia en obrir-lo no és nou. */
+internal fun firstUnseenCount(before: Int, now: Int): Int? = if (before in 1 until now) before else null
+
+/**
+ * Quants missatges tenia el xat de Codi quan el vas deixar, per conversa. En
+ * tornar-hi, el primer de nou és el que ha arribat mentrestant; si la
+ * conversa s'ha escurçat (una sessió nova), no hi ha res de nou.
+ */
+internal class CodeSeen {
+    private val counts = mutableMapOf<String, Int>()
+    fun firstNew(chat: String, now: Int): Int? = firstUnseenCount(counts[chat] ?: 0, now)
+    fun mark(chat: String, count: Int) { counts[chat] = count }
+}
+
+/**
+ * La llista d'una conversa: si hi ha un avís que vol un missatge concret, el
+ * focus hi porta; si ja hi has estat en aquesta execució, on la vas deixar; si
+ * no, quan té contingut ([ready]), pel final o pel primer missatge nou
+ * ([firstNew]), de cop.
  */
 @Composable
 internal fun rememberChatList(id: String, ready: Boolean, firstNew: Int? = null): LazyListState {
-    val list = remember(id) { ChatPositions.saved[id]?.let { (i, o) -> LazyListState(i, o) } ?: LazyListState() }
+    // On el vas deixar es llegeix una sola vegada, en crear la llista: si es
+    // tornés a mirar a cada efecte, la posició desada en sortir guanyaria al
+    // primer missatge nou (i obriries on eres, no on t'espera el vent).
+    val start = remember(id) { ChatPositions.saved[id] }
+    // La llista neix ja al lloc on s'ha d'obrir: al final de cop si no hi ha on
+    // tornar ni res de nou (el cas de sempre), o a la posició desada. Abans
+    // naixia a dalt i saltava quan el contingut arribava, i es veia la llista
+    // recórrer el fil — com si anés carregant els missatges poc a poc.
+    //
+    // `rememberSaveable` i no `remember`: en tornar d'una altra pantalla (o
+    // després d'un canvi de configuració) la llista conserva on era, i no es
+    // torna a obrir pel final a sobre del que estaves llegint.
+    val list = rememberSaveable(id, saver = LazyListState.Saver) {
+        val at = ChatOpen.target(start, false, firstNew)
+        when {
+            at == null -> LazyListState()
+            at < 0 -> LazyListState(CHAT_OPEN_AT_END, 0)
+            else -> LazyListState(at, start?.takeIf { it.first == at }?.second ?: 0)
+        }
+    }
+    // El focus pot arribar un pèl després d'obrir (l'avís es llegeix abans de
+    // pintar): no s'ha de decidir «obre pel final» fins que se sàpiga.
+    val focus by MessageFocus.request.collectAsState()
+    // Un avís que vol un missatge d'aquest fil: no es decideix res (el focus hi
+    // porta). Es llegeix aquí, a cada recomposició, perquè la petició pot
+    // arribar abans que el contingut i desaparèixer just després del salt.
+    val focusHere = focus?.target == id
+    // La clau de l'efecte no porta el focus: si el focus s'esborra just després
+    // del salt, reiniciar-lo tornaria a decidir l'obertura amb la petició ja
+    // gastada i saltaria al final. El focus es mira dins, a cada moment.
     LaunchedEffect(id, ready) {
-        if (!ready || id in ChatPositions.saved) return@LaunchedEffect
-        snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > 0 }
+        if (!ready) return@LaunchedEffect
+        val saved = start
         // Un avís vol un missatge concret: obrir pel final el taparia i el
         // focus (FocusMessageEffect) hi ha de poder arribar. Abans, qui tocava
-        // un avís d'una novetat vella acabava al final del fil.
+        // un avís d'una novetat vella acabava al final del fil. Es mira la
+        // petició en aquest moment: pot haver arribat mentre esperàvem el
+        // contingut (i el focus l'esborra just després del salt).
+        // Si hi ha un avís per a aquest fil, no es decideix res: el focus
+        // (FocusMessageEffect) hi porta. Es mira la petició a cada moment
+        // perquè pot arribar abans que el contingut i esborrar-se just
+        // després del salt; si l'efecte es reiniciés en esborrar-se, tornaria
+        // a decidir amb la petició ja gastada i saltaria al final.
         if (MessageFocus.request.value?.target == id) return@LaunchedEffect
-        if (firstNew != null) list.scrollToItem(firstNew) else list.scrollToLatest()
-        ChatPositions.saved[id] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+        snapshotFlow { MessageFocus.request.value?.target to list.layoutInfo.totalItemsCount }
+            .first { (t, n) -> n > 0 || t == id }
+        if (MessageFocus.request.value?.target == id) return@LaunchedEffect
+        // Si la llista ja neix al lloc bo (el cas normal), això no mou res: el
+        // salt només fa falta quan el contingut ha canviat el que hi havia.
+        when (val at = ChatOpen.target(saved, focusHere, firstNew)) {
+            -1 -> if (list.canScrollForward) list.scrollToLatest()
+            null -> Unit
+            else -> if (list.firstVisibleItemIndex != at) list.scrollToItem(at, saved?.takeIf { it.first == at }?.second ?: 0)
+        }
+        // On queda el fil ho desa la sortida (onDispose): desar-ho aquí, abans
+        // que el contingut s'hagi pintat, desava (0, 0) i en tornar-hi obries pel principi.
     }
+    // En sortir es desa sempre on era: si només es desés quan ja hi havia una
+    // posició, la primera sortida d'un fil no deixava rastre i en tornar-hi
+    // s'obria pel final (o pel primer de nou) en lloc d'on eres.
     DisposableEffect(id) {
-        onDispose { if (id in ChatPositions.saved) ChatPositions.saved[id] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
+        onDispose { ChatPositions.saved[id] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
     }
     return list
 }

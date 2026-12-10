@@ -33,6 +33,13 @@ import java.util.UUID
 
     // --- sessions d'un vent: fils separats d'un mateix vent ---
 
+    /**
+     * Vents amb una sessió nova en curs (enviament optimista des de la portada):
+     * mentre hi són, obrir el xat no llegeix el fil del servidor, que encara és
+     * el de la sessió vella.
+     */
+    internal val windNewPending = mutableSetOf<String>()
+
     internal fun GregalViewModel.loadWindSessions(windId: String) {
         val source = _conn.value
         _windSessionsLoading.value = _windSessionsLoading.value + windId
@@ -60,12 +67,13 @@ import java.util.UUID
     }
 
     /**
-     * Una conversa nova des de la portada d'inici: es crea la sessió del vent,
-     * es fa l'activa, s'obre i, si hi ha text, s'hi envia. La conversa d'abans
-     * queda desada i a les recents. La conversa s'obre només quan la sessió ja
-     * és la seleccionada: si no, la càrrega del fil portaria l'antiga i el
-     * missatge podia acabar-hi. Torna false si no s'ha pogut començar (el vent
-     * treballa); si falla, [onFailed] torna el text perquè no es perdi.
+     * Una conversa nova des de la portada d'inici: el xat s'obre de seguida amb
+     * la teva bombolla, i la sessió es crea per darrere, es fa l'activa i s'hi
+     * envia el text. La conversa d'abans queda desada i a les recents. El
+     * missatge s'envia quan la sessió ja és la seleccionada: si no, la càrrega
+     * del fil portaria l'antiga i el missatge podia acabar-hi. Torna false si no
+     * s'ha pogut començar (el vent treballa); si falla, [onFailed] torna el text
+     * perquè no es perdi.
      */
     internal fun GregalViewModel.startWindConversation(windId: String, text: String?, onFailed: (String) -> Unit = {}): Boolean {
         if (windId in _windBusy.value) return false
@@ -77,17 +85,35 @@ import java.util.UUID
             openVentsChat("wind:$windId")
             return true
         }
+        // Com WhatsApp: el toc ha de fer alguna cosa al mateix fotograma. El
+        // xat s'obre amb la teva bombolla ja pintada i la sessió es crea per
+        // darrere; abans la pantalla no canviava fins que el servidor responia
+        // (tres viatges en sèrie) i això es notava com una web que carrega.
+        val pending = text?.trim().orEmpty()
+        if (pending.isNotEmpty()) {
+            _windChat.value = _windChat.value + (windId to listOf(PetMsg("user", pending, ts = System.currentTimeMillis())))
+        }
+        // Mentre la sessió es crea, el fil no es llegeix del servidor: encara
+        // seria el de la sessió vella i el missatge podria acabar-hi.
+        windNewPending += windId
+        openVentsChat("wind:$windId")
         viewModelScope.launch {
             try {
                 val name = withContext(Dispatchers.IO) { source.api().windSessionNew(windId) }
                 if (!isCompanionOrigin(source, epoch)) return@launch
+                // La sessió nova és buida: el fil passa a ser només el que has
+                // escrit, sense l'esquelet ni el fil vell.
                 selectWindThread(windId, name, emptyList())
-                openVentsChat("wind:$windId")
-                if (!text.isNullOrBlank()) sendWindMessage(windId, text)
+                if (pending.isNotEmpty()) sendWindMessage(windId, pending)
                 loadWindThreads()
             } catch (e: Exception) {
-                if (!text.isNullOrBlank()) onFailed(text)
+                // La bombolla optimista no pot quedar-se com si s'hagués enviat.
+                _windChat.value = _windChat.value + (windId to _windChat.value[windId].orEmpty()
+                    .filterNot { it.from == "user" && it.text == pending && it.kind.isBlank() })
+                if (pending.isNotEmpty()) onFailed(pending)
                 notify(appText("app.status.sessionNew", e.message.orEmpty()))
+            } finally {
+                windNewPending -= windId
             }
         }
         return true
@@ -172,6 +198,9 @@ import java.util.UUID
     internal fun GregalViewModel.loadWindChat(windId: String) {
         val source = _conn.value; val epoch = companionEpoch
         if (_windBusy.value.contains(windId)) { _windChatLoading.value = _windChatLoading.value - windId; return }
+        // La sessió nova encara s'està creant: el fil del servidor és el de la
+        // sessió vella i llegir-lo aquí tornaria a pintar la conversa d'abans.
+        if (windNewPending.contains(windId)) { _windChatLoading.value = _windChatLoading.value - windId; return }
         val request = (windHistoryRequests[windId] ?: 0L) + 1
         windHistoryRequests[windId] = request
         val skeleton = _windChat.value[windId].isNullOrEmpty()
@@ -488,6 +517,8 @@ import java.util.UUID
                             reached = true
                             if (!isCompanionOrigin(source, epoch)) return@windChatStream
                             when (e) {
+                                // Batec del transport: el servidor és viu, no és progrés.
+                                is GregalApi.VentStreamEvent.Ping -> live(windId) { it.copy(lastEventAt = System.currentTimeMillis()) }
                                 is GregalApi.VentStreamEvent.Phase -> {
                                     traceEvent(windId, e)
                                     // Una eina pel mig no esborra el que ja s'ha llegit.
@@ -605,6 +636,8 @@ import java.util.UUID
                         source.api().windChatStream(windId, "", cont = true, session = thread) { e ->
                             if (!isCompanionOrigin(source, epoch)) return@windChatStream
                             when (e) {
+                                // Batec del transport: el servidor és viu, no és progrés.
+                                is GregalApi.VentStreamEvent.Ping -> live(windId) { it.copy(lastEventAt = System.currentTimeMillis()) }
                                 is GregalApi.VentStreamEvent.Phase -> {
                                     traceEvent(windId, e)
                                     // Una eina pel mig no esborra el que ja s'ha llegit.
@@ -714,6 +747,8 @@ import java.util.UUID
                         source.api().rotllanaChatStream(rotllanaId, "", wind, cont = true) { e ->
                             if (!isCompanionOrigin(source, epoch)) return@rotllanaChatStream
                             when (e) {
+                                // Batec del transport: el servidor és viu, no és progrés.
+                                is GregalApi.VentStreamEvent.Ping -> live(rotllanaId) { it.copy(lastEventAt = System.currentTimeMillis()) }
                                 is GregalApi.VentStreamEvent.Phase -> {
                                     // Una eina pel mig no esborra el que ja s'ha llegit.
                                     commitRotllanaStreamBubble(rotllanaId, buf.take(), wind)

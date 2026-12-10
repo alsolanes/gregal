@@ -71,6 +71,7 @@ internal fun GregalViewModel.uploadMaleta(ctx: Context, uri: Uri) {
 /** Baixa i obre (o instal·la, si és un APK) un fitxer de la maleta. */
 internal fun GregalViewModel.openMaletaFile(f: MaletaFile) {
     val c = _conn.value
+    _transfer.value = Transfer(f.name)
     viewModelScope.launch {
         try {
             val d = withContext(Dispatchers.IO) {
@@ -80,11 +81,16 @@ internal fun GregalViewModel.openMaletaFile(f: MaletaFile) {
                     c.token,
                     sessioApp,
                     f.name,
-                )
+                ) { pct, got ->
+                    val cur = _transfer.value
+                    if (cur != null && cur.name == f.name) _transfer.value = cur.copy(pct = pct, bytes = got)
+                }
             }
+            _transfer.value = Transfer(f.name, pct = 100, bytes = d.file.length(), total = d.file.length(), done = true)
             FileDelivery.open(appContext, d)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
+            _transfer.value = Transfer(f.name, done = true, error = requestMessage(e))
             _maletaError.value = requestMessage(e)
         }
     }

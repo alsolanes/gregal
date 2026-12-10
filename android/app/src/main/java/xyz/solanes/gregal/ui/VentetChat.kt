@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +54,13 @@ internal fun VentetConversation(vm: GregalViewModel, lang: String, winds: List<V
     var computer by remember { mutableStateOf(false) }
     val tasks by vm.windTasks.collectAsState()
     val running = tasks.orEmpty().count { it.running }
-    val listState = rememberChatList("ventet", ui.state.history.isNotEmpty())
+    // El fil s'obre pel primer missatge que no havies vist en sortir-ne (o pel final).
+    val seenAt = remember { vm.capSeenAt() }
+    val newFrom = remember(st.history, seenAt) { firstUnseenCap(st.history, seenAt) }
+    val listState = rememberChatList("ventet", st.history.isNotEmpty(), newFrom)
+    DisposableEffect(st.history.size) {
+        onDispose { st.history.lastOrNull()?.let { if (it.ts > 0) vm.markCapSeen(it.ts) } }
+    }
     LaunchedEffect(Unit) { vm.loadCap() }
     // El missatge que no ha arribat torna al camp: no es perd res.
     LaunchedEffect(ui.failedText) {
@@ -103,6 +110,9 @@ internal fun VentetConversation(vm: GregalViewModel, lang: String, winds: List<V
 internal const val CAP_KEY_ASKED = "live:asked"
 internal const val CAP_KEY_LIVE = "live:reply"
 
+/** Els punts de «pensa» mentre no hi ha text: una clau fixa, perquè no es refaci. */
+internal const val CAP_KEY_THINKING = "live:thinking"
+
 /** La clau d'un missatge del fil del Ventet: l'id; l'índex només si el servidor no en dona. */
 internal fun capItemKey(history: List<CapMsg>, index: Int): String = threadItemKey(history[index].id, index)
 
@@ -142,6 +152,7 @@ private fun rememberUnreadIndex(thread: String, history: List<CapMsg>): Int? {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun VentetThread(
     vm: GregalViewModel,
@@ -161,7 +172,7 @@ internal fun VentetThread(
     val entries = remember(history) { history.map { ThreadEntry(if (it.from == "user") "user" else "cap", it.ts) } }
     val slots = remember(entries) { threadSlots(entries) }
     // La pregunta en directe es pinta igual que quan arribi al fil (hora, separador, marge).
-    val askedAt = remember(ui.asked) { System.currentTimeMillis() }
+    val askedAt = if (ui.askedAt > 0) ui.askedAt else remember(ui.asked) { System.currentTimeMillis() }
     val askedSlot = remember(entries, askedAt) { threadSlots(entries + ThreadEntry("user", askedAt)).last() }
     var streamed by remember { mutableStateOf(false) }
     LaunchedEffect(ui.busy) { if (ui.busy) streamed = true }
@@ -185,7 +196,9 @@ internal fun VentetThread(
         items(history.size, key = { keys[it] }, contentType = { history[it].from }) { i ->
             val m = history[i]
             val slot = slots[i]
-            Column(Modifier.padding(top = if (i == 0) 0.dp else if (slot.firstOfRun) GregalChat.gapBetween else GregalChat.gapInRun)) {
+            // Cada missatge entra amb la seva animació d'ítem (la llista anima
+            // el que s'afegeix i el que creix) sense moure la resta de cop.
+            Column(Modifier.animateItem().padding(top = if (i == 0) 0.dp else if (slot.firstOfRun) GregalChat.gapBetween else GregalChat.gapInRun)) {
                 if (i == unread) ThreadDivider(threadCopy(lang, "unread"), accent = true)
                 slot.separatorAt?.let { ThreadDivider(threadSeparatorLabel(lang, it)) }
                 MessageIn(animate = i >= liveFrom && keys[i] != CAP_KEY_ASKED && keys[i] != CAP_KEY_LIVE) {
@@ -222,11 +235,11 @@ internal fun VentetThread(
             }
         }
         if (ui.busy && ui.live.isNotBlank()) item(key = CAP_KEY_LIVE) {
-            Column(Modifier.padding(top = GregalChat.gapBetween)) {
+            Column(Modifier.animateItem().padding(top = GregalChat.gapBetween)) {
                 VentBubble(GregalViewModel.PetMsg("pet", ui.live, streaming = true), accent, lang = lang)
             }
         }
-        if ((ui.busy && ui.live.isBlank()) || ui.going) item {
+        if ((ui.busy && ui.live.isBlank()) || ui.going) item(key = CAP_KEY_THINKING) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 TypingDots(accent)

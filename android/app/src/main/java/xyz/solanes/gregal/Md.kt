@@ -562,34 +562,62 @@ fun renderSegs(segs: List<Seg>, codeBg: Color, activity: Boolean = false, link: 
     }
 }
 
+/** Una línia en blanc de debò: dues ratlles seguides (amb espais o tabulacions pel mig). */
 private val blankLineRe = Regex("\\n[ \\t]*\\n\\s*")
 
 /**
  * Un bloc de text partit pels seus paràgrafs (línia en blanc), sense els salts
- * de les vores: cada un es pinta com un bloc més de la resposta, amb el mateix
+ * de les vores: cada un es pinta com a bloc més de la resposta, amb el mateix
  * aire que una llista o el codi.
+ *
+ * El text arriba a trossos (una línia, un salt) i `splitBlockLines` deixa un
+ * `Seg.Text("\n")` entre línies: junts, una línia en blanc queda com a
+ * `"\n" + "\n"`. Per això els trossos de text es van acumulant en un buffer i
+ * només es talla quan el buffer conté una línia en blanc de debò (dues
+ * ratlles seguides, amb espais o tabulacions pel mig). Abans es partia cada
+ * tros pel seu compte i un `"\n"` sol no hi coincidia: tots els paràgrafs
+ * d'una resposta acabaven en un sol bloc i el xat es repintava sencer.
  */
 fun mdParagraphs(segs: List<Seg>): List<List<Seg>> {
-    // El text arriba a trossos (una línia, un salt): junts, una línia en blanc no queda partida entre dos.
-    val merged = mutableListOf<Seg>()
-    for (seg in segs) {
-        val prev = merged.lastOrNull()
-        if (seg is Seg.Text && prev is Seg.Text) merged[merged.lastIndex] = Seg.Text(prev.t + seg.t) else merged += seg
+    val out = mutableListOf<MutableList<Seg>>(mutableListOf())
+    val buf = StringBuilder()
+    // El tall d'un paràgraf s'ha menjat els salts del davant del següent: si
+    // el tros acaba just aquí, el que ve després no ha de començar amb una
+    // línia en blanc (si no, es tornaria a tallar i quedaria un paràgraf buit).
+    var cutPending = false
+    fun flush() {
+        if (buf.isEmpty()) return
+        val t = buf.toString().trim('\n')
+        buf.setLength(0)
+        if (t.isNotEmpty()) out.last() += Seg.Text(t)
     }
-    val out = mutableListOf(mutableListOf<Seg>())
-    for (seg in merged) {
-        if (seg !is Seg.Text) { out.last() += seg; continue }
-        seg.t.split(blankLineRe).forEachIndexed { i, part ->
-            if (i > 0) out += mutableListOf<Seg>()
-            if (part.isNotEmpty()) out.last() += Seg.Text(part)
+    for (seg in segs) {
+        if (seg !is Seg.Text) {
+            flush()
+            out.last() += seg
+            cutPending = false
+            continue
+        }
+        var rest = seg.t
+        if (cutPending) {
+            rest = rest.trimStart('\n')
+            cutPending = false
+        }
+        // Els trossos de text es van acumulant al buffer i es busca la línia en
+        // blanc al conjunt: `splitBlockLines` deixa un `Seg.Text("\n")` entre
+        // línies, i la línia en blanc només es veu quan els dos trossos són
+        // junts. Buscar-la a cada tros per separat no la trobava mai.
+        buf.append(rest)
+        while (true) {
+            val m = blankLineRe.find(buf) ?: break
+            val head = buf.substring(0, m.range.first).trim('\n')
+            buf.delete(0, m.range.last + 1)
+            if (head.isNotEmpty()) out.last() += Seg.Text(head)
+            out.add(mutableListOf())
         }
     }
-    return out.map { p ->
-        p.mapIndexed { i, s ->
-            if (s !is Seg.Text) s
-            else Seg.Text(s.t.let { if (i == 0) it.trimStart('\n') else it }.let { if (i == p.lastIndex) it.trimEnd('\n') else it })
-        }.filterNot { it is Seg.Text && it.t.isEmpty() }
-    }.filter { it.isNotEmpty() }
+    flush()
+    return out.filter { it.isNotEmpty() }
 }
 
 /** Render clàssic des de text (negreta, codi, títols, enllaços, taules). */

@@ -411,6 +411,32 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Quants missatges pendents té cada vent: la insígnia diu quants, no només que n'hi ha. */
     internal val newsPrefs get() = getApplication<Application>().getSharedPreferences("gregal_winds_seen", android.content.Context.MODE_PRIVATE)
 
+    /**
+     * Quan vas mirar per última vegada el fil d'un vent (ms). És el que fa que
+     * obrir-lo t'ensenyi el primer missatge nou i no el final: la insígnia
+     * només compta les novetats que el servidor encara no ha llegit, i un
+     * missatge que ja era al fil quan el vas obrir no en deixa cap.
+     */
+    internal fun windSeenAt(windId: String): Long = newsPrefs.getLong("t:$windId", 0L)
+
+    internal fun markWindSeen(windId: String, at: Long) {
+        if (at > windSeenAt(windId)) newsPrefs.edit().putLong("t:$windId", at).apply()
+    }
+
+    /** El mateix per al fil del Ventet (l'últim missatge que hi havia en sortir-ne). */
+    internal fun capSeenAt(): Long = newsPrefs.getLong("t:cap", 0L)
+
+    internal fun markCapSeen(at: Long) {
+        if (at > capSeenAt()) newsPrefs.edit().putLong("t:cap", at).apply()
+    }
+
+    /** I per a una rotllana: el fil de la colla s'obre pel primer missatge que no hi era. */
+    internal fun rotllanaSeenAt(id: String): Long = newsPrefs.getLong("t:rot:$id", 0L)
+
+    internal fun markRotllanaSeen(id: String, at: Long) {
+        if (at > rotllanaSeenAt(id)) newsPrefs.edit().putLong("t:rot:$id", at).apply()
+    }
+
     /** Novetats pendents ja vistes per aquesta connexió; null fins a la primera lectura (les d'abans no fan bàner). */
     internal var knownNews: Set<String>? = null
     /** L'última novetat arribada amb l'app oberta: el bàner de dalt i el salt de la cara del vent. */
@@ -429,6 +455,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Missatges escrits sense connexió que esperen el servidor. */
     internal var probeJob: Job? = null
     internal var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    /** Errors de xarxa seguits: calen dos per donar el servidor per perdut. */
+    internal var offlineStrikes = 0
+    /** Quan es va entrar en la còpia del mòbil (ms); 0 si no hi som. */
+    internal var offlineSince = 0L
 
     data class VentLibraryState(
         val generation: Long = 0L,
@@ -505,6 +535,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     data class CapPending(val message: String, val decision: CapDecision)
     data class CapUi(val state: CapState = CapState(), val loaded: Boolean = false, val busy: Boolean = false,
                      val pending: CapPending? = null, val asked: String = "", val error: Boolean = false,
+                     /** Quan vas enviar [asked]: la bombolla en directe porta la mateixa hora que al fil. */
+                     val askedAt: Long = 0L,
                      /** El que acaba de dir jugant (té prioritat uns segons a la bombolla). */
                      val say: String = "", val sayAt: Long = 0L,
                      /** Curs accelerat per als que no en saben (proposat, l'usuari el pot treure). */

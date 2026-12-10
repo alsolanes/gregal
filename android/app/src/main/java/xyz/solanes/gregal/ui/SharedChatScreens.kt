@@ -189,7 +189,8 @@ internal fun SharedChatConversation(vm: GregalViewModel, lang: String, chat: Sha
     val scope = rememberCoroutineScope()
     var field by rememberSaveable(chat.id) { mutableStateOf("") }
     var info by remember(chat.id) { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    // Com a qualsevol xat: si ja hi has estat, on ho vas deixar; si no, pel final.
+    val listState = rememberChatList("shared:" + chat.id, msgs.isNotEmpty())
     val accent = chat.winds.firstOrNull()?.let { Color(it.argb) } ?: Sea
     // Les altres persones escriuen des dels seus mòbils: el fil es torna a llegir sovint,
     // però només mentre es mira (en segon pla no té sentit llegir-lo).

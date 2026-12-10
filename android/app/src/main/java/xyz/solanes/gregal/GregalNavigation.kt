@@ -95,12 +95,20 @@ import java.util.UUID
             return
         }
         val bare = id.substringAfter(':')
+        // Si s'obre per un avís concret, el fil pot ser a la memòria però no
+        // tenir encara la resposta que l'avís anuncia: es refresca sempre.
+        val focus = MessageFocus.request.value?.takeIf { it.target == id }
         if (id.startsWith("wind:")) {
             windNew.opened(bare, _windNewsCount.value[bare] ?: 0)
             markWindNewsSeen(bare)
-            if (_windChat.value[bare].isNullOrEmpty()) _windChatLoading.value = _windChatLoading.value + bare
+            // Amb el fil a la mà no hi ha esquelet: refrescar-lo per darrere no ha
+            // de fer parpellejar la pantalla (era el «sembla que carrega» en
+            // tornar a un xat que ja tenies obert). El fil que s'està creant
+            // (enviament optimista) tampoc no en porta: la teva bombolla ja hi és.
+            if (_windChat.value[bare].isNullOrEmpty() && windNewPending.none { it == bare } || focus != null)
+                _windChatLoading.value = _windChatLoading.value + bare
         } else if (id.startsWith("rot:")) {
-            if (_rotllanaChat.value[bare].isNullOrEmpty()) _rotllanaChatLoading.value = _rotllanaChatLoading.value + bare
+            if (_rotllanaChat.value[bare].isNullOrEmpty() || focus != null) _rotllanaChatLoading.value = _rotllanaChatLoading.value + bare
         }
         _ventsOpen.value = id
         // Obrir una conversa és anar endavant: el panell que es tanca ara no torna a Configuració.
