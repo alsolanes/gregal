@@ -21,7 +21,7 @@ Base: **`origin/main`** (`dbb55c21`, 34 commits més nou que el `main` local ini
 | F3 · paquets | ✅ | `data/` (xarxa), `state/` (8 holders + Navigator) i `ui/` (118 fitxers Compose) |
 | F4 · un sol vocabulari | ✅ | `Wind` → `Vent`: 163 símbols i 62 fitxers, manifest inclòs |
 | F5 · navegació | ✅ | `Navigator.kt` + `NavigatorTest` |
-| F6 · UI per àrea | ⬜ | Fora de l'abast |
+| F6 · UI per àrea | 🟡 | V2 (salutació en text pla); V1/V3/V4/V5 ja eren al codi actual; V6–V8 depenen de disseny |
 
 F2 s'ha fet en dues etapes: **F2a** parteix el fitxer per àmbits amb extensions `internal`;
 **F2b** comença a convertir aquests àmbits en state holders amb estat propi (Settings ja hi és).
@@ -216,10 +216,14 @@ notificacions i enllaços.
 
 ---
 
-### F6 · UI per àrea (continu)
+### F6 · UI per àrea (parcial)
 
-Aplicar la resta de `vies-millora-ui` i les targetes de `docs/design/android/revisio-2026-12`.
-Fora de l'abast d'aquest pla; es planifica quan F2-F5 estiguin tancades.
+Auditat contra el codi actual (2026-12): **V3** (barra inferior) ja hi és i la càpsula `AskTabs`
+ja no existeix; **V4** (paleta d'acció) i **V5** (Desat) també estan resolts. **Fet:** V2, la
+salutació de la portada en text pla en lloc de bombolles d'assistent.
+
+Pendent: la resta de V2 (mida de la cara a la capçalera), V6 (estats buits), V7 (menú «…») i V8
+(Codi dins Vents). Són decisions de producte, no refactor.
 
 ---
 

@@ -265,8 +265,8 @@ private fun OpeningIntro(lang: String, name: String, assistant: String, showBelo
     ) {
         if (showBelow) below()
         Spacer(Modifier.height(GregalChat.gapBetween))
-        VentBubble(GregalViewModel.PetMsg("pet", hello), Sea, lang = lang, tail = false, showMeta = false)
-        VentBubble(GregalViewModel.PetMsg("pet", threadCopy(lang, "intro").format(assistant)), Sea, lang = lang, showMeta = false)
+        Text(hello, color = Ink, style = GregalType.title, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(threadCopy(lang, "intro").format(assistant), color = Muted, style = GregalType.body, modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(GregalChat.gapBetween))
         // Suggeriments a l'esquerra, com a xips de contorn fi amb una icona:
         // a la dreta i amb forma de bafarada semblaven missatges teus ja enviats.
