@@ -45,4 +45,9 @@ func TestLanguageDirectiveSplit(t *testing.T) {
 	if !strings.Contains(LanguageDirective("en"), "English") || !strings.Contains(LanguageDirective("ca"), "català") {
 		t.Error("each directive names its language")
 	}
+	// The user's own language wins; the interface language is only the fallback.
+	if !strings.Contains(LanguageDirective("en"), "the language they write their own messages in") ||
+		!strings.Contains(LanguageDirective("ca"), "la llengua en què escriu els seus missatges") {
+		t.Error("the directive follows the language the user writes in")
+	}
 }
