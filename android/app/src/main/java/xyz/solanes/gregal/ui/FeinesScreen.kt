@@ -1,0 +1,338 @@
+package xyz.solanes.gregal.ui
+import xyz.solanes.gregal.*
+import xyz.solanes.gregal.data.*
+import xyz.solanes.gregal.state.*
+
+import android.annotation.SuppressLint
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Construction
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Schedule
+
+/**
+ * Feines: el que els vents fan al servidor (o al mòbil) en una tasca llarga
+ * —una web, una anàlisi, la feina d'un equip—, amb l'estat, qui hi treballa i
+ * els fitxers que en surten. Abans només es veia dins del fil del grup i, si
+ * tancaves l'app, en tornar ja no se'n veia el progrés.
+ */
+data class WindTask(
+    val id: String,
+    val task: String,
+    val workspace: String,
+    val thread: String,
+    val created: Long,
+    val updated: Long,
+    val status: String, // running | done | failed | cancelled | interrupted
+    val agents: List<String>,
+    val files: List<String>,
+    val result: String,
+    val error: String,
+) {
+    val running get() = status == "running"
+
+    /** Ruta per a /api/file: el fitxer dins de la carpeta de la feina. */
+    fun pathOf(file: String): String =
+        if (file.startsWith("/") || (file.length > 1 && file[1] == ':')) file
+        else workspace.trimEnd('/', '\\') + "/" + file
+}
+
+/** La insígnia de Feina a la barra: el que t'espera més el que corre (pura). */
+internal fun feinaBadge(asks: Int, tasks: List<WindTask>?): Int = asks + tasks.orEmpty().count { it.running }
+
+/** Canvis d'estat entre dues lectures: les feines que han acabat. */
+internal fun feinesAcabades(abans: List<WindTask>, ara: List<WindTask>): List<WindTask> {
+    val enMarxa = abans.filter { it.running }.map { it.id }.toSet()
+    return ara.filter { it.id in enMarxa && !it.running }
+}
+
+@Composable
+internal fun FeinesButton(lang: String, running: Int, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = SuperficieAlta.copy(alpha = .30f),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Construction, null, tint = Sea, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(tr(lang, "app.feines.title"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body, modifier = Modifier.weight(1f))
+            if (running > 0) {
+                CircularProgressIndicator(Modifier.size(14.dp), color = Sea, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(tr(lang, "app.feines.running", running), color = Sea, fontSize = GregalSize.small)
+                Spacer(Modifier.width(8.dp))
+            }
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Muted, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/**
+ * Feina, una destinació de la barra de baix: tot el que Gregal fa per tu.
+ * T'espera (permisos i preguntes, les mateixes targetes del fil), Ara (el que
+ * corre), Programat (vigilàncies, recordatoris i rutines amb la propera hora) i
+ * Fet (feines acabades amb els fitxers). Abans era un diàleg amagat a Explora
+ * o darrere la franja «en marxa»; ara es mira en directe, com qualsevol part.
+ */
+@Composable
+internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
+    val lang by vm.idioma.collectAsState()
+    val tasks by vm.windTasks.collectAsState()
+    val tasksError by vm.windTasksError.collectAsState()
+    val asks by vm.windAsks.collectAsState()
+    val autos by vm.automations.collectAsState()
+    val winds by vm.winds.collectAsState()
+    var file by remember { mutableStateOf<Pair<WindTask, String>?>(null) }
+    LaunchedEffect(Unit) { vm.loadAutomations("") }
+    // En directe mentre la mires: amb feina en marxa cada 4 s, si no cada 20 s.
+    LifecyclePoll(vm.conn.collectAsState().value) {
+        while (true) {
+            vm.loadWindTasks(); vm.loadWindAsks()
+            kotlinx.coroutines.delay(if (vm.windTasks.value.orEmpty().any { it.running }) 4_000 else 20_000)
+        }
+    }
+    // Encàrrecs d'un vent: el fil ja ve amb «wind:<id>»; la resta són rotllanes.
+    val onOpenThread: (String) -> Unit = { id ->
+        vm.openVentsChat(if (id.startsWith("wind:") || id.startsWith("rot:")) id else "rot:$id")
+    }
+    val typing = rememberKeyboardOpen()
+    Scaffold(containerColor = Pagina, snackbarHost = { NoticeHost(vm) },
+        topBar = {
+            GregalTopBar(tr(lang, "app.feines.title"), lang, onMenu = onMenu, actions = {
+                // El que es repeteix (rutines, feines programades i grafs) i el que han fet els vents.
+                IconButton(onClick = { vm.go(Screen.Automatitzacions) }) { Icon(Icons.Rounded.Schedule, tr(lang, "nav.automations"), tint = Ink) }
+                IconButton(onClick = { vm.openWindActivity("") }) { Icon(Icons.Rounded.History, tr(lang, "winds.activity.title"), tint = Ink) }
+            })
+        },
+        bottomBar = { if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Work, onSelect = { vm.openTab(it) }, work = feinaBadge(asks.size, tasks)) },
+    ) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad)) {
+            Column(Modifier.fillMaxSize().testTag("feina-screen")) {
+                val list = tasks
+                val programat = autos[""]?.items.orEmpty()
+                val running = list.orEmpty().filter { it.running }
+                val done = list.orEmpty().filterNot { it.running }
+                when {
+                    list == null && asks.isEmpty() && programat.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Sea)
+                    }
+                    list.orEmpty().isEmpty() && tasksError.isNotEmpty() && asks.isEmpty() && programat.isEmpty() ->
+                        Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
+                            Text(tr(lang, "app.feines.loadFailed"), color = Ink, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(6.dp))
+                            Text(tasksError, color = Muted, fontSize = GregalSize.small)
+                            Spacer(Modifier.height(12.dp))
+                            androidx.compose.material3.OutlinedButton(onClick = { vm.loadWindTasks() }) { Text(tr(lang, "app.chat.retry")) }
+                        }
+                    list.orEmpty().isEmpty() && asks.isEmpty() && programat.isEmpty() ->
+                        Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
+                            Text(tr(lang, "app.feines.empty"), color = Ink, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(6.dp))
+                            Text(tr(lang, "app.feines.emptyHelp"), color = Muted, fontSize = GregalSize.body)
+                        }
+                    else -> LazyColumn(Modifier.fillMaxSize().testTag("feines-list"), contentPadding = PaddingValues(bottom = 20.dp)) {
+                        if (asks.isNotEmpty()) {
+                            item(key = "h-asks") { FeinesSection(tr(lang, "app.feines.sec.waiting"), asks.size) }
+                            item(key = "asks") { WindAskCards(vm, lang, Sea, busy = false) }
+                        }
+                        if (running.isNotEmpty()) {
+                            item(key = "h-now") { FeinesSection(tr(lang, "app.feines.sec.now"), running.size) }
+                            items(running, key = { "r-" + it.id }) { t ->
+                                FeinaCard(lang, t, winds.firstOrNull { it.name == t.agents.firstOrNull() },
+                                    onFile = { f -> file = t to f }, onThread = { onOpenThread(t.thread) })
+                            }
+                        }
+                        if (programat.isNotEmpty()) {
+                            item(key = "h-sched") { FeinesSection(tr(lang, "app.feines.sec.scheduled"), programat.size) }
+                            items(programat, key = { "a-" + it.id }) { a ->
+                                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                                    WindAutomationRow(lang, a, showWind = true, winds = winds, onAction = { item, action -> vm.automationAction(item, action, "") })
+                                }
+                            }
+                        }
+                        item(key = "h-done") { FeinesSection(tr(lang, "app.feines.sec.done"), done.size) }
+                        if (done.isEmpty()) item(key = "done-empty") {
+                            Text(tr(lang, "app.feines.doneEmpty"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                        }
+                        items(done, key = { "d-" + it.id }) { t ->
+                            FeinaRow(lang, t, onFile = { f -> file = t to f }, onThread = { onOpenThread(t.thread) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+    file?.let { (t, f) -> FeinaFileDialog(vm, lang, t, f) { file = null } }
+}
+
+@Composable
+private fun FeinesSection(title: String, count: Int) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
+        if (count > 0) {
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.clip(RoundedCornerShape(50)).background(Sea).padding(horizontal = 7.dp, vertical = 1.dp)) {
+                Text(count.toString(), color = OnSea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/**
+ * Una feina en marxa, com al web (136): una targeta del color de qui la porta, amb la seva cara, el títol i
+ * «En marxa»; en tocar-la s'obre al lloc amb els fitxers que n'han sortit i el fil.
+ */
+@Composable
+private fun FeinaCard(lang: String, t: WindTask, owner: Wind?, onFile: (String) -> Unit, onThread: () -> Unit) {
+    var open by rememberSaveable(t.id) { mutableStateOf(false) }
+    val color = owner?.let { Color(it.argb) } ?: Muted
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(shape).background(color.copy(alpha = .10f))
+        .border(1.dp, color.copy(alpha = .45f), shape).animateContentSize().testTag("feina-card")) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(12.dp).testTag("feina-card-head"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WindFace(size = 36, mood = WindMood.WORKING, accent = color, style = owner?.faceStyle ?: WindStyle())
+            Text(t.task, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f))
+            Text(tr(lang, "app.feines.st.running"), color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.rotate(if (open) 180f else 0f))
+        }
+        if (open) Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            t.files.take(4).forEach { f ->
+                AssistChip(onClick = { onFile(f) }, label = { Text(f.substringAfterLast('/'), fontSize = GregalSize.caption, maxLines = 1) })
+            }
+            if (t.thread.isNotBlank()) AssistChip(onClick = onThread, label = { Text(tr(lang, "app.feines.thread"), fontSize = GregalSize.caption) })
+        }
+    }
+}
+
+@Composable
+private fun FeinaRow(lang: String, t: WindTask, onFile: (String) -> Unit, onThread: () -> Unit) {
+    val (label, color) = when (t.status) {
+        "running" -> tr(lang, "app.feines.st.running") to Sea
+        // Verd i vermell de la paleta: els fixos d'abans no es llegien sobre el tema clar.
+        "done" -> tr(lang, "app.feines.st.done") to Green
+        "interrupted" -> tr(lang, "app.feines.st.interrupted") to Sand
+        "cancelled" -> tr(lang, "app.feines.st.cancelled") to Muted
+        else -> tr(lang, "app.feines.st.failed") to Red
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (t.running) {
+                CircularProgressIndicator(Modifier.size(12.dp), color = color, strokeWidth = 2.dp)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(label, color = color, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            Text(programatHora(java.time.Instant.ofEpochMilli(t.updated).toString(), lang = lang),
+                color = Muted, fontSize = GregalSize.caption, maxLines = 1)
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(t.task, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (t.agents.isNotEmpty()) {
+            Text(t.agents.joinToString(" · "), color = Muted, fontSize = GregalSize.caption, maxLines = 1)
+        }
+        val text = t.error.ifBlank { t.result }
+        if (text.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(stripMdInline(text).replace(Regex("\\s+"), " ").trim(), color = Muted, fontSize = GregalSize.small,
+                maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
+        }
+        if (t.files.isNotEmpty() || t.thread.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                t.files.take(8).forEach { f ->
+                    AssistChip(onClick = { onFile(f) }, label = { Text(f.substringAfterLast('/'), fontSize = GregalSize.caption, maxLines = 1) })
+                }
+                if (t.thread.isNotBlank()) {
+                    AssistChip(onClick = onThread, label = { Text(tr(lang, "app.feines.thread"), fontSize = GregalSize.caption) })
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(top = 10.dp), color = Line.copy(alpha = .5f))
+    }
+}
+
+/**
+ * Obre un fitxer de la feina: una web es mostra com a web (el que ha fet el
+ * vent, sense accés a l'app ni als fitxers del mòbil); la resta, en text.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun FeinaFileDialog(vm: GregalViewModel, lang: String, t: WindTask, file: String, onDismiss: () -> Unit) {
+    var content by remember { mutableStateOf<String?>(null) }
+    var err by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(t.id, file) {
+        vm.readTaskFile(t.pathOf(file)) { text, error -> content = text; err = error }
+    }
+    val html = file.endsWith(".html", true) || file.endsWith(".htm", true)
+    GregalDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(top = 12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(file.substringAfterLast('/'), color = Ink, fontWeight = FontWeight.Bold, fontSize = GregalSize.large,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss) { Text("✕", color = Muted, fontSize = GregalSize.large) }
+                }
+                val c = content
+                when {
+                    err != null -> Text(err.orEmpty(), color = Muted, modifier = Modifier.padding(20.dp))
+                    c == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Sea) }
+                    html -> AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                webViewClient = WebViewClient()
+                                // Mentre es pinta, blanc com una pàgina (no negre).
+                                setBackgroundColor(android.graphics.Color.WHITE)
+                                loadDataWithBaseURL("about:blank", c, "text/html", "utf-8", null)
+                            }
+                        },
+                    )
+                    else -> Text(c, color = Ink, fontFamily = FontFamily.Monospace, fontSize = GregalSize.caption,
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .horizontalScroll(rememberScrollState()).padding(16.dp))
+                }
+            }
+        }
+    }
+}

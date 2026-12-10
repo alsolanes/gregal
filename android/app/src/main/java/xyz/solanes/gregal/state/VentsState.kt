@@ -1,4 +1,5 @@
 package xyz.solanes.gregal.state
+import xyz.solanes.gregal.ui.*
 import xyz.solanes.gregal.GregalViewModel.PetMsg
 import xyz.solanes.gregal.GregalViewModel.WindLibraryState
 import xyz.solanes.gregal.*

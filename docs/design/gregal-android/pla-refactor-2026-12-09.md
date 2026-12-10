@@ -18,7 +18,7 @@ Base: **`origin/main`** (`dbb55c21`, 34 commits més nou que el `main` local ini
 | F1 · una sola porta a la xarxa | ✅ | `ApiAccess.kt`; construccions a mà → 0; cancel/steer per la connexió |
 | F2a · partir el fitxer per àmbits | ✅ | ViewModel **7.739 → 597 línies**; ~39 fitxers `Gregal*.kt` |
 | F2b · state holders | ✅ | **8 holders** (`Settings`, `Work`, `Vents`, `Chat`, `Shell`, `Connection`, `Content`, `Company`): **187 flows fora**; el ViewModel no en té cap |
-| F3 · paquets | 🟡 | `data/` (xarxa) i `state/` (8 holders) creats; falten `ui/…` |
+| F3 · paquets | ✅ | `data/` (xarxa), `state/` (8 holders + Navigator) i `ui/` (118 fitxers Compose) |
 | F4 · un sol vocabulari | ⬜ | — |
 | F5 · navegació | ✅ | `Navigator.kt` + `NavigatorTest` |
 | F6 · UI per àrea | ⬜ | Fora de l'abast |
@@ -160,12 +160,17 @@ commit independent i revertible.
 
 ---
 
-### F3 · Paquets (1 setmana, intercalat amb F2)
+### F3 · Paquets (fet)
 
-**Objectiu.** Trencar el paquet únic, un moviment per commit.
+**Objectiu.** Trencar el paquet únic.
 
-Ordre: `data/` (GregalApi + DTO + `GregalJson`; **34 fitxers** guanyen un import) → `state/` (F2)
-→ `ui/chat/`, `ui/vents/`, `ui/work/`, `ui/settings/`.
+Fet: `data/` (`GregalApi`, `ServerPick`, `ApiAccess`), `state/` (els 8 holders + `Navigator`) i
+`ui/` (118 fitxers Compose). Les activitats (`MainActivity`, `VentsActivity`) es queden a l'arrel
+perquè el manifest i els tests les referencien allà.
+
+`ui/` és un sol paquet, no `ui/chat`/`ui/vents`/…: els fitxers es criden entre ells i més
+profunditat hauria multiplicat els imports sense guanyar claredat; l'àmbit ja es llegeix pels noms
+(`VentsChat*`, `Wind*`, `Chat*`).
 
 **Regla.** Cada commit només mou fitxers i afegeix imports. Si cal tocar lògica, és un altre
 commit.
@@ -233,7 +238,7 @@ Fora de l'abast d'aquest pla; es planifica quan F2-F5 estiguin tancades.
 | `GregalViewModel.kt` | **914 línies (F2a ✅)** | < 1.500; F2b en treu l'estat |
 | Fitxers > 2.000 línies (sense `AppStrings`) | 3 | 2 (F2) |
 | `GregalApi(` fora de la fàbrica | 4 | 0 (F1) |
-| Paquets | 1 | 6-7 (F3) |
+| Paquets | 1 | 4 (`data`, `state`, `ui`, arrel) ✅ |
 | `Screen` | 23 i creixent | congelat a F0; consolidat a F5 |
 | Tests | 198 + 1 | sense baixar; +1 per comportament tocat |
 
