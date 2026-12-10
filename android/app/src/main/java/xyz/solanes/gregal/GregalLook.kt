@@ -28,9 +28,7 @@ import org.json.JSONObject
 import java.util.UUID
 
     internal fun GregalViewModel.setChatLook(v: ChatLook) {
-        val s = ChatLooks.sanitize(v)
-        _chatLook.value = s
-        if (prefsAttached) prefsStore.chatLook = s
+        settings.setChatLook(v)
         lookChanged()
     }
 
@@ -61,42 +59,19 @@ import java.util.UUID
         }
     }
 
-    internal fun GregalViewModel.setWindAutonomous(windId: String, on: Boolean) {
-        val next = WindAutonomy.toggle(_windAutonomous.value, windId, on)
-        _windAutonomous.value = next
-        if (prefsAttached) prefsStore.windAutonomous = next
-    }
+    internal fun GregalViewModel.setWindAutonomous(windId: String, on: Boolean) =
+        settings.setWindAutonomous(windId, on)
 
     /**
      * The person's choice, never replaced by the server's default language; it
      * travels with the account (gregal_idioma), where the newest choice wins.
      */
     internal fun GregalViewModel.setIdioma(v: String) {
-        if (!prefsAttached) return
-        prefsStore.idioma = v
-        _idiomaChoice.value = prefsStore.idiomaChoice
-        _idioma.value = prefsStore.idioma
-        syncAgentLanguage()
+        settings.setIdioma(v)
         lookChanged()
     }
 
-    internal fun GregalViewModel.refreshSystemLanguage() {
-        if (!prefsAttached || prefsStore.idiomaChoice != "system") return
-        val resolved = prefsStore.idioma
-        if (_idioma.value != resolved) {
-            _idioma.value = resolved
-            syncAgentLanguage()
-        }
-    }
+    internal fun GregalViewModel.refreshSystemLanguage() = settings.refreshSystemLanguage()
 
-    internal fun GregalViewModel.syncAgentLanguage() {
-        if (!_connected.value) return
-        val c = _conn.value
-        val language = _idioma.value
-        viewModelScope.launch {
-            try { withContext(Dispatchers.IO) {
-                if (_conn.value == c) c.api().post("/api/lang", JSONObject().put("lang", language))
-            } } catch (_: Exception) {}
-        }
-    }
+    internal fun GregalViewModel.syncAgentLanguage() = settings.syncAgentLanguage()
 

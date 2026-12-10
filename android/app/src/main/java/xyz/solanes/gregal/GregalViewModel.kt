@@ -225,22 +225,18 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // exposa flows perquè el tema es repinti sol en canviar-lo.
     internal lateinit var prefsStore: Prefs
     internal val prefsAttached: Boolean get() = ::prefsStore.isInitialized
-    internal val _tema = MutableStateFlow("sistema")
-    val tema: StateFlow<String> = _tema
-    /** Quin tema (paleta) vol l'usuari: gregal, nit, calma, paper o grafit. */
-    internal val _temaApp = MutableStateFlow(TemaPerDefecte)
-    val temaApp: StateFlow<String> = _temaApp
-    /** El color d'accent: «tema» (el del tema) o un id de `GregalAccents`. */
-    internal val _accent = MutableStateFlow("tema")
-    val accent: StateFlow<String> = _accent
-    internal val _idioma = MutableStateFlow("en")
-    val idioma: StateFlow<String> = _idioma
-    internal val _idiomaChoice = MutableStateFlow("system")
-    val idiomaChoice: StateFlow<String> = _idiomaChoice
-    internal val _glass = MutableStateFlow(false)
-    val glass: StateFlow<Boolean> = _glass
-    internal val _expressiveMotion = MutableStateFlow(true)
-    val expressiveMotion: StateFlow<Boolean> = _expressiveMotion
+    /** Configuració i aparença (F2b): l'estat viu a SettingsState. */
+    internal val settings by lazy {
+        SettingsState(
+            appContext = appContext,
+            scope = viewModelScope,
+            prefs = { if (prefsAttached) prefsStore else null },
+            conn = { _conn.value },
+            connected = { _connected.value },
+            notifyUser = { msg -> notify(msg) },
+            text = { key -> appText(key) },
+        )
+    }
 
     /**
      * L'arrencada (reconnexió automàtica) ja s'ha
@@ -248,14 +244,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * l'ha de repetir (ni treure't al Pairing si la reconnexió fallés).
      */
     var startupDone = false
-
-    internal val _askCollective = MutableStateFlow(false)
-    /** Cal preguntar (un sol cop) com es diuen els ajudants. */
-    val askCollective: StateFlow<Boolean> = _askCollective.asStateFlow()
-
-    internal val _suggestedNames = MutableStateFlow<List<String>>(emptyList())
-    /** Noms proposats al creador, al gust del nom col·lectiu (buit = els de sempre). */
-    val suggestedNames: StateFlow<List<String>> = _suggestedNames.asStateFlow()
 
     // --- Preferències del compte (AccountPrefs.kt): l'aparença viatja amb l'usuari ---
 
@@ -273,17 +261,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal var panelFromSettings = false
 
     // --- Com es veuen els xats dels vents i qui treballa sol (WindChatLook.kt, WindAutonomy.kt) ---
-
-    internal val _chatLook = MutableStateFlow(ChatLook())
-    /** Fons, vel, bombolles, mida del text i aire dels xats dels vents; es desa al mòbil. */
-    val chatLook: StateFlow<ChatLook> = _chatLook
-    internal val _wallpaperStamp = MutableStateFlow(0L)
-    /** Canvia cada cop que es desa una foto de fons nova: el xat la torna a llegir. */
-    val wallpaperStamp: StateFlow<Long> = _wallpaperStamp
-
-    internal val _windAutonomous = MutableStateFlow<Set<String>>(emptySet())
-    /** Els vents que treballen sols: els seus torns van amb autonomous:true. */
-    val windAutonomous: StateFlow<Set<String>> = _windAutonomous
 
     internal val _github = MutableStateFlow(GithubResult())
     val github: StateFlow<GithubResult> = _github
