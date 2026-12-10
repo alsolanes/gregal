@@ -47,6 +47,10 @@ class ChatSpaceShotsTest {
 
     @Suppress("UNCHECKED_CAST")
     private fun GregalViewModel.put(field: String, value: Any) {
+        if (field == "_msgs") {
+            (chat.msgs as MutableStateFlow<Any>).value = value
+            return
+        }
         val f = GregalViewModel::class.java.getDeclaredField(field).apply { isAccessible = true }
         (f.get(this) as MutableStateFlow<Any>).value = value
     }

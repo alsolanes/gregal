@@ -44,8 +44,7 @@ class CodeModeLookTest {
     }
 
     private fun GregalViewModel.putMsgs(list: List<ChatMsg>) {
-        val f = GregalViewModel::class.java.getDeclaredField("_msgs").apply { isAccessible = true }
-        (f.get(this) as MutableStateFlow<List<ChatMsg>>).value = list
+        chat.msgs.value = list
     }
 
     private val conversa = listOf(

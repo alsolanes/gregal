@@ -66,27 +66,15 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal val _state = MutableStateFlow(ServerState())
     val state: StateFlow<ServerState> = _state
 
-    internal val _msgs = MutableStateFlow<List<ChatMsg>>(emptyList())
-    val msgs: StateFlow<List<ChatMsg>> = _msgs
 
-    internal val _sending = MutableStateFlow(false)
-    val sending: StateFlow<Boolean> = _sending
 
-    internal val _approve = MutableStateFlow<ApproveReq?>(null)
-    val approve: StateFlow<ApproveReq?> = _approve
 
-    internal val _question = MutableStateFlow<QuestionReq?>(null)
-    val question: StateFlow<QuestionReq?> = _question
 
     /**
      * L'última preview que l'agent ha obert amb l'eina preview i si es veu.
      * Abans el mòbil la ignorava: el treball deia «Previsualitza» i no
      * s'obria res.
      */
-    internal val _preview = MutableStateFlow<PreviewReq?>(null)
-    val preview: StateFlow<PreviewReq?> = _preview
-    internal val _previewOpen = MutableStateFlow(false)
-    val previewOpen: StateFlow<Boolean> = _previewOpen
     /** Arguments de les crides preview en curs: el registre durable retalla la sortida. */
     internal val previewArgs = mutableMapOf<String, String>()
     fun showPreview(open: Boolean) { _previewOpen.value = open && _preview.value != null }
@@ -97,8 +85,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * l'app ni el token (share_site.go). Tornar a publicar fa servir el mateix
      * id: l'enllaç es queda, el contingut passa a ser el d'ara.
      */
-    internal val _published = MutableStateFlow(PublishState())
-    val published: StateFlow<PublishState> = _published
     fun showPublished(open: Boolean) { _published.value = _published.value.copy(dialog = open, error = if (open) _published.value.error else "") }
     fun publishPreview() {
         val req = _preview.value?.takeIf { it.kind != "url" } ?: return
@@ -136,11 +122,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         try { return block() } finally { _loading.value = _loading.value - key }
     }
 
-    internal val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
-    val sessions: StateFlow<List<SessionInfo>> = _sessions
 
-    internal val _active = MutableStateFlow<ActiveAgent?>(null)
-    val active: StateFlow<ActiveAgent?> = _active
 
     /** Salut del segon pla (mode local): alarmes exactes, notificacions, bateria. */
 
@@ -190,10 +172,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // Rellotge del torn i línia d'estat. La web i el TUI diuen quant fa que
     // l'agent hi és i què està passant (reintent, compactació, ampliació de
     // pressupost); el mòbil només deia «treballant…» i no s'hi veia res més.
-    internal val _turnStart = MutableStateFlow(0L)
-    val turnStart: StateFlow<Long> = _turnStart
-    internal val _statusLine = MutableStateFlow("")
-    val statusLine: StateFlow<String> = _statusLine
 
     // Esborrany del composer: el que has escrit sobreviu a girar el mòbil, a
     // canviar de pantalla i a morir el procés (com `gregal_draft` a la web).
@@ -215,6 +193,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // exposa flows perquè el tema es repinti sol en canviar-lo.
     internal lateinit var prefsStore: Prefs
     internal val prefsAttached: Boolean get() = ::prefsStore.isInitialized
+    /** Xat de l'agent (F2b): l'estat viu a ChatState. */
+    internal val chat = ChatState()
+
     /** Vents (F2b): l'estat viu a VentsState. */
     internal val vents = VentsState()
 
@@ -258,8 +239,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Com es veuen els xats dels vents i qui treballa sol (WindChatLook.kt, WindAutonomy.kt) ---
 
-    internal val _github = MutableStateFlow(GithubResult())
-    val github: StateFlow<GithubResult> = _github
 
     internal val _queued = MutableStateFlow(false)
     val queued: StateFlow<Boolean> = _queued
@@ -435,18 +414,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Aquest compte administra el servidor (en local i amb la clau, sempre). */
     val isAdmin: StateFlow<Boolean> = _isAdmin
 
-    internal val _pendingImgs = MutableStateFlow<List<String>>(emptyList())
-    val pendingImgs: StateFlow<List<String>> = _pendingImgs
 
     // --- #retro ---
 
-    internal val _retro = MutableStateFlow<RetroChannel?>(null)
-    val retro: StateFlow<RetroChannel?> = _retro
     /** "" en repòs; "loading" | "starting" | "replying"; o un avís per mostrar. */
-    internal val _retroState = MutableStateFlow("")
-    val retroState: StateFlow<String> = _retroState
-    internal val _retroEmojis = MutableStateFlow(RETRO_DEFAULT_EMOJIS)
-    val retroEmojis: StateFlow<List<String>> = _retroEmojis
     internal var retroKey = ""
 
     // --- office: puja, llegeix, edita, baixa (el fitxer viu al mòbil) ---
@@ -467,14 +438,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // --- Torn en curs: treball plegable, text en viu, activitat ---
 
     /** Text que el model escriu ara (fora de _msgs: no copia la llista a cada token). */
-    internal val _live = MutableStateFlow("")
-    val live: StateFlow<String> = _live
     /** L'id que tindrà el missatge quan el text en directe s'hi tanqui: la llista no canvia de clau. */
-    internal val _liveId = MutableStateFlow(nextMsgId())
-    val liveId: StateFlow<Long> = _liveId
     /** Què fa l'agent ara mateix, i des de quan (capçalera del treball). */
-    internal val _activity = MutableStateFlow<Activity?>(null)
-    val activity: StateFlow<Activity?> = _activity
     internal var workId = 0L          // ChatMsg "work" del torn en curs
     internal var answerId = 0L        // resposta pintada aquest torn (pot ser narració)
     internal var turnErrorShown = false
@@ -486,28 +451,16 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal var waiter: Job? = null
 
     /** La conversa de Codi que es veu (sessió reemprès o nova): la llista en recorda la posició. */
-    internal val _codeChat = MutableStateFlow("code")
-    val codeChat: StateFlow<String> = _codeChat
 
     // --- rewind: desfés canvis de l'agent (paritat amb el web) ---
 
-    internal val _checkpoints = MutableStateFlow<List<CheckpointInfo>>(emptyList())
-    val checkpoints: StateFlow<List<CheckpointInfo>> = _checkpoints
-    internal val _showRewind = MutableStateFlow(false)
-    val showRewind: StateFlow<Boolean> = _showRewind
     // Diàleg de GitHub: viu aquí perquè s'obre des del calaix (la barra de
     // dalt ja no té icones d'eines).
-    internal val _ghObert = MutableStateFlow(false)
-    val ghObert: StateFlow<Boolean> = _ghObert
 
     // El mode autònom itera sol i pot fer moltes crides: si el model és de
     // pagament per crida i n'hi ha un de local o sense límits, es recomana.
-    internal val _autonomyHint = MutableStateFlow<String?>(null)
-    val autonomyHint: StateFlow<String?> = _autonomyHint
 
     /** Cua de missatges escrits mentre l'agent treballa: surten sols en acabar el torn. */
-    internal val _queue = MutableStateFlow<List<String>>(emptyList())
-    val queue: StateFlow<List<String>> = _queue
 
     /** Missatges que el torn ja no ha pogut llegir: s'envien en acabar. */
     internal val afterTurn = mutableListOf<String>()
