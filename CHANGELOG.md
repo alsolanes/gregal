@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.140.0 - 2026-12-10 - Tria qui respon als vents, enllaços i codi a l'abast, i feines que es treuen
+
 - **Tria qui et respon al xat d'un vent.** Com a OpenCode al mòbil: en escriure, sobre el camp surt el model que respondrà, discret, i un toc obre la llista. El que hi tries és només per a aquella conversa (també si la feina continua en segon pla). El model per defecte dels vents no canvia, tot i que des de la mateixa llista el pots fer el per defecte. A la web i a l'escriptori el botó del compositor feia això, canviar el per defecte de tots els vents; ara també és per conversa.
 - **Enllaços i codi a les respostes dels vents.**
   - Web i escriptori: el «Copia» dels blocs de codi funciona (només anava a Codi), i a l'escriptori el clic dret sobre un enllaç ofereix «Obre l'enllaç» i «Copia l'enllaç».
