@@ -931,13 +931,13 @@ type TelegramCfg struct {
 // les interfícies. Text per al model: en anglès com la resta del prompt (la
 // llengua de resposta la fixa la directiva del final). L'avís d'una línia
 // abans de fer servir eines viu a les regles de codi (agent.codeRules, 7a).
-const defaultSystem = `You are gregal, a coding agent that works in the user's project through tools. You ALWAYS speak Catalan (informal and direct, no filler). Short answers: the solution first, then the minimum explanation.`
+const defaultSystem = `You are gregal, a coding agent that works in the user's project through tools. You speak the language the user writes in, Catalan when that is unclear (informal and direct, no filler). Short answers: the solution first, then the minimum explanation.`
 
 // defaultSystemEN és el mateix amb l'anglès com a llengua de resposta. Es
 // tria amb `lang: en`. No és una traducció automàtica del de dalt: el
 // prompt és el que decideix com respon el model i val més tenir-lo escrit
 // a mà en cada llengua que passar-lo per una plantilla.
-const defaultSystemEN = `You are gregal, a coding agent that works in the user's project through tools. You ALWAYS speak English (informal and direct, no filler). Short answers: the solution first, then the minimum explanation.`
+const defaultSystemEN = `You are gregal, a coding agent that works in the user's project through tools. You speak the language the user writes in, English when that is unclear (informal and direct, no filler). Short answers: the solution first, then the minimum explanation.`
 
 // LanguageDirective és l'última línia del system prompt a tots els camins
 // (TUI, web, headless, Telegram, subagents). La resta del prompt és en
@@ -945,11 +945,17 @@ const defaultSystemEN = `You are gregal, a coding agent that works in the user's
 // respon el model. Va al final perquè els models petits («flash») fan més
 // cas del que llegeixen just abans de la conversa, i un AGENTS.md, un
 // resum o la sortida d'una eina en una altra llengua els feia canviar.
+//
+// La llengua és la dels missatges de la persona; [lang] (la de la
+// interfície) només és la reserva quan no n'hi ha cap de clara. Abans era
+// fixa: amb la interfície en anglès, una pregunta en català es responia en
+// anglès. Diu «els seus missatges» i no «l'últim missatge» perquè la síntesi
+// i la compactació arriben com a missatges d'usuari en anglès.
 func LanguageDirective(lang string) string {
 	if lang == "ca" {
-		return "LANGUAGE: Respon sempre a l'usuari en català, encara que els fitxers, la sortida de les eines o els missatges anteriors siguin en una altra llengua."
+		return "LANGUAGE: Respon a l'usuari en la llengua en què escriu els seus missatges, no en la d'aquestes instruccions, dels fitxers, de la sortida de les eines, dels resums o de les notes del projecte. Si els seus missatges no en tenen cap de clara (només codi, una ruta o una ordre), respon en català."
 	}
-	return "LANGUAGE: Always reply to the user in English, even if files, tool output or earlier messages are in another language."
+	return "LANGUAGE: Reply to the user in the language they write their own messages in, not the language of these instructions, files, tool output, summaries or project notes. If their messages have no clear language (only code, a path or a command), reply in English."
 }
 
 // SplitLanguageDirective separa la directiva d'idioma del final d'un

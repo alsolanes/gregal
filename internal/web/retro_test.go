@@ -243,7 +243,7 @@ func TestRetroStandupGroundedAndPersisted(t *testing.T) {
 		t.Fatalf("agent reactions: %+v / %+v", c.Messages[0].Reactions, c.Messages[1].Reactions)
 	}
 	prompt := fake.body(t, "opening stand-up")
-	for _, want := range []string{"STRICT GROUNDING", "go test ./...", "e1 by coordinator", "calc.go", "implement the parser helper", "Always reply to the user in English"} {
+	for _, want := range []string{"STRICT GROUNDING", "go test ./...", "e1 by coordinator", "calc.go", "implement the parser helper", "If their messages have no clear language (only code, a path or a command), reply in English"} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("grounding prompt lacks %q", want)
 		}

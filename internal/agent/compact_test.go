@@ -82,7 +82,7 @@ func TestSummarizeAmbServidor(t *testing.T) {
 		t.Fatalf("el prompt ha de dur conversa + eines: %.120s", gotBody)
 	}
 	// El resum s'escriu en la llengua de la sessió (aquí, ca).
-	if !strings.Contains(gotBody, "Respon sempre a l'usuari en català") {
+	if !strings.Contains(gotBody, "respon en català") {
 		t.Fatalf("el resum ha de demanar la llengua de la sessió: %.400s", gotBody)
 	}
 }

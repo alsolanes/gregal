@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.0.2 - 2026-12-10 - Et respon en la llengua en què escrius
+
+- **La resposta va en la llengua del teu missatge.** Fins ara l'agent responia sempre en la llengua de la interfície: amb Gregal en anglès, una pregunta o una tasca en català tornava en anglès. Ara segueix la llengua en què escrius (provat amb DeepSeek en català, anglès i castellà, amb la interfície en anglès), i la de la interfície només fa de reserva quan el missatge no en té cap de clara (només codi, una ruta o una ordre). Val per a Codi, el terminal, `gregal -p` i Telegram; els vents ja ho feien.
+
 ## v2.0.1 - 2026-12-10 - Afinat amb un model de debò
 
 La 2.0 es va provar amb un model simulat. Aquesta s'ha afinat amb DeepSeek V4.1 Flash: les dues suites d'avaluació del repositori (18 tasques de Python, Go, web i documents d'oficina) i cinc encàrrecs fets als vents pel mateix camí que el mòbil (arreglar un error, un script de dades, un informe, una app web i un joc). Resultat: 17 de 18 a les suites (la que falla és un criteri del model, no del bucle) i les cinc feines dels vents fetes. El que es perdia o es contradeia:
