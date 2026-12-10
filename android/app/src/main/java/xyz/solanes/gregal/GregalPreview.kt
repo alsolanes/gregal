@@ -272,7 +272,7 @@ import java.util.UUID
         val m = _windsMeta.value
         val sections = m.sections.map { s ->
             if (s.id != sectionId) s
-            else GregalApi.WindSection(s.id, s.name, if (key in s.items) s.items - key else s.items + key)
+            else GregalApi.VentSection(s.id, s.name, if (key in s.items) s.items - key else s.items + key)
         }
         pushWindsMeta(GregalApi.WindsMeta(m.favorites, sections))
     }
@@ -283,7 +283,7 @@ import java.util.UUID
         val id = name.trim().lowercase().replace(Regex("[^a-z0-9àèéíòóúçñïü-]+"), "-").trim('-').take(40).ifBlank { "seccio" }
         if (m.sections.any { it.id == id }) { onDone(false); return }
         val items = if (firstItem != null) listOf(firstItem) else emptyList()
-        pushWindsMeta(GregalApi.WindsMeta(m.favorites, m.sections + GregalApi.WindSection(id, name.trim(), items)), onDone)
+        pushWindsMeta(GregalApi.WindsMeta(m.favorites, m.sections + GregalApi.VentSection(id, name.trim(), items)), onDone)
     }
 
     /** Esborra una secció sencera (les converses tornen a la llista general). */

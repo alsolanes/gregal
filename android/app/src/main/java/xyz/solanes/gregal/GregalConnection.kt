@@ -2,7 +2,7 @@ package xyz.solanes.gregal
 import xyz.solanes.gregal.ui.*
 import xyz.solanes.gregal.GregalViewModel.PetMsg
 import xyz.solanes.gregal.GregalViewModel.TodayBrief
-import xyz.solanes.gregal.GregalViewModel.WindLibraryState
+import xyz.solanes.gregal.GregalViewModel.VentLibraryState
 import xyz.solanes.gregal.data.*
 import xyz.solanes.gregal.state.*
 
@@ -61,7 +61,7 @@ import java.util.UUID
         _outbox.value = emptyList()
         _automations.value = emptyMap()
         _saved.value = emptyMap()
-        _windActivity.value = WindActivityFeed()
+        _windActivity.value = VentActivityFeed()
         _notes.value = null
         _openNote.value = null
         _savedNotes.value = null
@@ -86,7 +86,7 @@ import java.util.UUID
         _windProfileBusy.value = false
         _windProfileError.value = null
         libraryRequest++
-        _windLibrary.value = WindLibraryState(generation = companionEpoch)
+        _windLibrary.value = VentLibraryState(generation = companionEpoch)
         _company.value = CompanyState()
         _checkin.value = null
         _pets.value = emptyList()
@@ -141,7 +141,7 @@ import java.util.UUID
         // Feina en marxa al servidor: el vigilant hi torna en 3 minuts per
         // avisar quan acabi (sense, esperava la passada normal de 15).
         if (!_conn.value.local && _windTasks.value.orEmpty().any { it.running }) {
-            WindWatch.schedule(appContext, WindWatch.SOON_MS)
+            VentWatch.schedule(appContext, VentWatch.SOON_MS)
         }
         // Els sondeigs d'estat (agent lliure, expert, colla) viuen al
         // viewModelScope i sobrevivien al segon pla: amb l'app tancada la
@@ -190,7 +190,7 @@ import java.util.UUID
         prefsStore?.target = Prefs.TARGET_LOCAL
         // En local els jobs els dispara l'app; el vigilant segueix el
         // servidor desat (si n'hi ha) i cada avís porta el seu origen.
-        WindWatch.schedule(appContext)
+        VentWatch.schedule(appContext)
         setConn(Conn("127.0.0.1", "", "", local = true))
         LocalServer.resetCrashes()
         connect(retries) { go(landing()) }
@@ -203,7 +203,7 @@ import java.util.UUID
         // Al servidor remot els jobs els programa ell: res a despertar aquí,
         // però sí a vigilar les veus dels vents per avisar amb notificació.
         JobAlarms.clear(appContext)
-        WindWatch.schedule(appContext)
+        VentWatch.schedule(appContext)
         setConn(c)
         viewModelScope.launch { try { LocalServer.stop() } catch (_: Exception) {} }
     }
@@ -225,7 +225,7 @@ import java.util.UUID
             // Sense token (has sortit o la sessió ha caducat) toca entrar de nou.
             p.host.isNotBlank() && p.token.isNotBlank() -> {
                 setConn(Conn(p.host, p.port, p.token, p.usuari))
-                WindWatch.schedule(appContext)
+                VentWatch.schedule(appContext)
                 connect(retries = 8) { go(landing()) }
             }
         }
@@ -234,16 +234,16 @@ import java.util.UUID
     /** Torna a la pantalla de connexió per triar un altre servidor. */
     internal fun GregalViewModel.switchServer() = disconnect()
 
-    internal fun GregalViewModel.handleWindAskEvent(e: GregalApi.WindStreamEvent, threadId: String = "", rotllana: Boolean = false) {
+    internal fun GregalViewModel.handleWindAskEvent(e: GregalApi.VentStreamEvent, threadId: String = "", rotllana: Boolean = false) {
         when (e) {
-            is GregalApi.WindStreamEvent.SteerUnread -> if (threadId.isNotEmpty()) {
+            is GregalApi.VentStreamEvent.SteerUnread -> if (threadId.isNotEmpty()) {
                 val k = (if (rotllana) "rot:" else "wind:") + threadId
                 lateSteer[k] = lateSteer[k].orEmpty() + e.texts
             }
-            is GregalApi.WindStreamEvent.Ask -> _windAsks.value = _windAsks.value.filter { it.key != e.ask.key } + e.ask
-            is GregalApi.WindStreamEvent.AskResolved -> _windAsks.value = _windAsks.value.filter { it.key != e.key }
+            is GregalApi.VentStreamEvent.Ask -> _windAsks.value = _windAsks.value.filter { it.key != e.ask.key } + e.ask
+            is GregalApi.VentStreamEvent.AskResolved -> _windAsks.value = _windAsks.value.filter { it.key != e.key }
             // Una targeta per document, com a Codi; la bombolla en directe ha de quedar l'última.
-            is GregalApi.WindStreamEvent.DocChanged -> if (!rotllana) {
+            is GregalApi.VentStreamEvent.DocChanged -> if (!rotllana) {
                 _windChat.update { chats ->
                     val cur = chats[threadId].orEmpty()
                     if (cur.any { it.doc?.id == e.doc.id }) chats else {
@@ -253,7 +253,7 @@ import java.util.UUID
                 }
                 docsChanged()
             }
-            is GregalApi.WindStreamEvent.DoneRotllana -> if (e.failed.isNotEmpty()) {
+            is GregalApi.VentStreamEvent.DoneRotllana -> if (e.failed.isNotEmpty()) {
                 notify(appText("wind.turn.incomplete", e.failed.joinToString(", ")))
             }
             else -> {}

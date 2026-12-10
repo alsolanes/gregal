@@ -97,14 +97,14 @@ import java.util.UUID
         }
     }
 
-    internal fun GregalViewModel.live(id: String, change: (WindLive) -> WindLive) {
+    internal fun GregalViewModel.live(id: String, change: (VentLive) -> VentLive) {
         // Cada token del streaming passa per aquí. Si només canviava l'hora de
         // l'últim esdeveniment, publicar-ho feia recompondre tot el xat a cada
         // fragment: l'hora només serveix per a «sense novetats des de fa N s»,
         // i n'hi ha prou de refrescar-la un cop per segon.
         val now = System.currentTimeMillis()
         val cur = _windLive.value[id]
-        val next = change(cur ?: WindLive()).copy(lastEventAt = now)
+        val next = change(cur ?: VentLive()).copy(lastEventAt = now)
         val same = cur != null && cur == next.copy(lastEventAt = cur.lastEventAt)
         if (!same || now - cur!!.lastEventAt >= 1_000) _windLive.value = _windLive.value + (id to next)
         val target = if (id in _rotllanaBusy.value) "rot:$id" else "wind:$id"
@@ -113,7 +113,7 @@ import java.util.UUID
     internal fun GregalViewModel.endLive(id: String) { _windLive.value = _windLive.value - id }
 
     internal fun GregalViewModel.traceStart(id: String) { _windTrace.value = _windTrace.value + (id to TurnTraceLogic.start()) }
-    internal fun GregalViewModel.traceEvent(id: String, e: GregalApi.WindStreamEvent) {
+    internal fun GregalViewModel.traceEvent(id: String, e: GregalApi.VentStreamEvent) {
         val cur = _windTrace.value[id] ?: return
         val next = TurnTraceLogic.reduce(cur, e)
         if (next !== cur) _windTrace.value = _windTrace.value + (id to next)
@@ -179,20 +179,20 @@ import java.util.UUID
                 val prefs = newsPrefs
                 var floor = prefs.getLong("floor", 0L)
                 if (floor == 0L) {
-                    floor = System.currentTimeMillis() / 1000 - WindNewsLogic.FIRST_RUN_WINDOW
+                    floor = System.currentTimeMillis() / 1000 - VentNewsLogic.FIRST_RUN_WINDOW
                     prefs.edit().putLong("floor", floor).apply()
                 }
                 val list = withContext(Dispatchers.IO) { source.api().windNovetats(floor) }
                 val seen = prefs.all.mapNotNull { (k, v) -> if (k.startsWith("w:") && v is Long) k.removePrefix("w:") to v else null }.toMap()
                 if (isCompanionOrigin(source, epoch)) {
-                    _windNews.value = WindNewsLogic.unseen(list, seen, floor)
-                    _windNewsCount.value = WindNewsLogic.unseenCounts(list, seen, floor)
-                    val arrived = WindNewsLogic.arrived(list, seen, floor, knownNews)
-                    knownNews = WindNewsLogic.keys(list, seen, floor)
+                    _windNews.value = VentNewsLogic.unseen(list, seen, floor)
+                    _windNewsCount.value = VentNewsLogic.unseenCounts(list, seen, floor)
+                    val arrived = VentNewsLogic.arrived(list, seen, floor, knownNews)
+                    knownNews = VentNewsLogic.keys(list, seen, floor)
                     if (arrived.isNotEmpty()) {
                         loadWindThreads()
                         arrived.filter { _ventsOpen.value != "wind:" + it.wind }.maxByOrNull { it.ts }
-                            ?.let { _windArrival.value = WindArrival(it.wind, it.name, it.text, it.messageId, System.currentTimeMillis()) }
+                            ?.let { _windArrival.value = VentArrival(it.wind, it.name, it.text, it.messageId, System.currentTimeMillis()) }
                     }
                 }
             } catch (_: Exception) {
@@ -201,10 +201,10 @@ import java.util.UUID
         }
     }
 
-    internal fun GregalViewModel.dismissWindArrival(a: WindArrival) { _windArrival.compareAndSet(a, null) }
+    internal fun GregalViewModel.dismissWindArrival(a: VentArrival) { _windArrival.compareAndSet(a, null) }
 
     /** Tocar el bàner: el xat del vent, al missatge de la novetat. */
-    internal fun GregalViewModel.openWindArrival(a: WindArrival) {
+    internal fun GregalViewModel.openWindArrival(a: VentArrival) {
         _windArrival.compareAndSet(a, null)
         MessageFocus.open("wind:" + a.wind, a.messageId)
         openVentsChat("wind:" + a.wind)

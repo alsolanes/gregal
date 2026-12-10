@@ -178,7 +178,7 @@ class ChatSpaceTest {
         )
         show {
             LazyColumn(Modifier.fillMaxSize()) {
-                item { ConversationRow("Xaloc", "Fet", Color(0xFFEFA68F), WindStyle(), onClick = {}) }
+                item { ConversationRow("Xaloc", "Fet", Color(0xFFEFA68F), VentStyle(), onClick = {}) }
                 codeChatRows(rows, "ca", max = 5, onOpen = {}, onAll = {})
             }
         }

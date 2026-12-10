@@ -63,9 +63,9 @@ internal fun VentetConversation(vm: GregalViewModel, lang: String, winds: List<V
     val follow = rememberChatFollow(listState, "ventet", capSentKey(ui))
     // Sense «tens novetats» a la cara: les novetats ja són al fil, amb el seu separador.
     val mood = when {
-        ui.busy || ui.going -> WindMood.THINKING
-        ui.pending != null -> WindMood.HAPPY
-        else -> WindMood.IDLE
+        ui.busy || ui.going -> VentMood.THINKING
+        ui.pending != null -> VentMood.HAPPY
+        else -> VentMood.IDLE
     }
     Box(Modifier.fillMaxSize().background(Pagina).testTag("ventet-chat")) {
         Column(Modifier.fillMaxSize()) {
@@ -177,7 +177,7 @@ internal fun VentetThread(
         if (history.isEmpty() && showEmpty) item {
             if (ui.loadError) CapLoadError(lang) { vm.loadCap() }
             else ChatEmptyState(
-                face = { WindHalo(accent, st.faceStyle, size = 88, mood = WindMood.HAPPY, tappable = true) },
+                face = { VentHalo(accent, st.faceStyle, size = 88, mood = VentMood.HAPPY, tappable = true) },
                 title = st.name,
                 hint = tr(lang, "app.cap.hello"),
             )
@@ -192,7 +192,7 @@ internal fun VentetThread(
                     when {
                         m.action == "link" -> CapLinkCard(lang, m, accent, winds, rotllanes) { vm.openVentsChat(m.link) }
                         else -> Column {
-                            WindBubble(GregalViewModel.PetMsg(if (m.from == "user") "user" else "pet", m.text, ts = m.ts, id = m.id), accent, lang = lang,
+                            VentBubble(GregalViewModel.PetMsg(if (m.from == "user") "user" else "pet", m.text, ts = m.ts, id = m.id), accent, lang = lang,
                                 tail = slot.lastOfRun, showMeta = slot.lastOfRun)
                             if (m.delegates) {
                                 val pending = ui.pending
@@ -217,13 +217,13 @@ internal fun VentetThread(
             item(key = CAP_KEY_ASKED) {
                 Column(Modifier.padding(top = if (history.isEmpty()) 0.dp else if (askedSlot.firstOfRun) GregalChat.gapBetween else GregalChat.gapInRun)) {
                     askedSlot.separatorAt?.let { ThreadDivider(threadSeparatorLabel(lang, it)) }
-                    MessageIn(animate = true) { WindBubble(GregalViewModel.PetMsg("user", ui.asked, ts = askedAt), accent, lang = lang) }
+                    MessageIn(animate = true) { VentBubble(GregalViewModel.PetMsg("user", ui.asked, ts = askedAt), accent, lang = lang) }
                 }
             }
         }
         if (ui.busy && ui.live.isNotBlank()) item(key = CAP_KEY_LIVE) {
             Column(Modifier.padding(top = GregalChat.gapBetween)) {
-                WindBubble(GregalViewModel.PetMsg("pet", ui.live, streaming = true), accent, lang = lang)
+                VentBubble(GregalViewModel.PetMsg("pet", ui.live, streaming = true), accent, lang = lang)
             }
         }
         if ((ui.busy && ui.live.isBlank()) || ui.going) item {
@@ -266,7 +266,7 @@ private fun CapDecisionDone(lang: String, m: CapMsg, winds: List<Vent>) {
     if (names.isEmpty() && m.action != "crew") return
     Row(Modifier.padding(start = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        who.take(3).forEach { WindFace(size = 20, accent = Color(it.argb), style = it.faceStyle) }
+        who.take(3).forEach { VentFace(size = 20, accent = Color(it.argb), style = it.faceStyle) }
         Text(when (m.action) {
             "crew" -> tr(lang, "app.cap.toCrew")
             "rotllana" -> tr(lang, "app.cap.toGroup", capRotllanaName(names, lang))
@@ -289,8 +289,8 @@ private fun CapLinkCard(lang: String, m: CapMsg, accent: Color, winds: List<Vent
         kind = resultKindOf(m.link),
         enabled = exists,
         leading = {
-            faces.firstOrNull()?.let { WindHalo(Color(it.argb), it.faceStyle, size = 34, stacked = faces.drop(1), online = false) }
-                ?: WindHalo(accent, windStyleOf("pso"), size = 34, online = false)
+            faces.firstOrNull()?.let { VentHalo(Color(it.argb), it.faceStyle, size = 34, stacked = faces.drop(1), online = false) }
+                ?: VentHalo(accent, windStyleOf("pso"), size = 34, online = false)
         },
         modifier = Modifier.testTag("cap-link"),
         onOpen = onOpen,

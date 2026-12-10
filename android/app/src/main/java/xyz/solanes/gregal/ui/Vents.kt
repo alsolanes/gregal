@@ -20,7 +20,7 @@ import org.json.JSONObject
  * Vents de Gregal: companions personals amb nom de vent, color, cara i veu.
  *
  * El catàleg ve del backend (GET /api/winds); aquí hi ha el parseig
- * (testejat per WindModeTest) i els noms de vents suggerits per al creador.
+ * (testejat per VentModeTest) i els noms de vents suggerits per al creador.
  */
 
 /**
@@ -90,8 +90,8 @@ data class Vent(
         (0xFF000000L or v.toLong(16))
     }
 
-    /** L'estil de cara per a WindFace; l'objecte d'ofici (kit) manen el specialty i la inferència del rol. */
-    val faceStyle: WindStyle get() = windStyleOf(style).copy(kit = if (kit.isNotBlank()) kit else if (specialty.isNotBlank()) specialty else inferKit(role),
+    /** L'estil de cara per a VentFace; l'objecte d'ofici (kit) manen el specialty i la inferència del rol. */
+    val faceStyle: VentStyle get() = windStyleOf(style).copy(kit = if (kit.isNotBlank()) kit else if (specialty.isNotBlank()) specialty else inferKit(role),
         pack = avatar, bearing = windDirection(id, name), windId = windId(id, name))
 
     companion object {
@@ -111,7 +111,7 @@ data class Vent(
  * fase del servidor, si ja arriba text i quantes veus han parlat. Només viu
  * mentre el torn és en marxa; la cara la tradueix amb windMoodOf.
  */
-data class WindLive(
+data class VentLive(
     val phase: String = "waiting", val writing: Boolean = false, val voices: Int = 1,
     val startedAt: Long = System.currentTimeMillis(), val lastEventAt: Long = startedAt,
     val tool: String = "", val step: Int = 0, val receivedText: Boolean = false, val speaker: String = "",
@@ -120,13 +120,13 @@ data class WindLive(
     /** Els vents que l'eina wind consulta ara (163); buit si no en pregunta cap de concret. */
     val asking: List<Vent> = emptyList(),
 ) {
-    val mood: WindMood get() = if (phase == "tool" && tool.isNotBlank()) {
+    val mood: VentMood get() = if (phase == "tool" && tool.isNotBlank()) {
         windMoodOf(state = "working", activity = tool, writing = writing, voices = voices)
     } else windMoodOf(phase = phase, writing = writing, voices = voices)
 }
 
 /** Only report server-observed stages; no fabricated percentages or queue position. */
-internal fun windProgressLabel(lang: String, live: WindLive): String {
+internal fun windProgressLabel(lang: String, live: VentLive): String {
     val en = lang == "en"
     if (live.writing) return if (en) "Receiving the reply" else "Rebent la resposta"
     if (live.phase == "tool" && live.tool.lowercase() == "wind" && live.asking.isNotEmpty()) {
@@ -169,7 +169,7 @@ internal fun windProgressLabel(lang: String, live: WindLive): String {
  * torn o rebre la resposta no ho són: ja ho diuen la cara i «X hi pensa…».
  * null: no cal cap franja.
  */
-internal fun windVisibleWork(lang: String, live: WindLive): String? {
+internal fun windVisibleWork(lang: String, live: VentLive): String? {
     if (live.writing) return null
     if (live.phase == "tool") return windProgressLabel(lang, live)
     return when (live.phase) {
@@ -179,13 +179,13 @@ internal fun windVisibleWork(lang: String, live: WindLive): String? {
 }
 
 /** Només si fa estona que no arriba res: «Sense novetats des de fa 25 s». */
-internal fun windStallNote(lang: String, live: WindLive, now: Long): String? {
+internal fun windStallNote(lang: String, live: VentLive, now: Long): String? {
     if (live.lastEventAt <= 0) return null
     val silent = (now - live.lastEventAt).coerceAtLeast(0) / 1000
     return if (silent >= 20) (if (lang == "en") "No new activity for ${silent}s" else "Sense novetats des de fa ${silent}s") else null
 }
 
-internal fun windProgressTiming(lang: String, live: WindLive, now: Long): String {
+internal fun windProgressTiming(lang: String, live: VentLive, now: Long): String {
     val elapsed = ((now - live.startedAt).coerceAtLeast(0) / 1000)
     val silent = ((now - live.lastEventAt).coerceAtLeast(0) / 1000)
     val time = "${elapsed / 60}:" + (elapsed % 60).toString().padStart(2, '0')
@@ -200,9 +200,9 @@ internal fun windProgressTiming(lang: String, live: WindLive, now: Long): String
  * un historial vell no desperti tota la colla. Les llegides en un altre lloc
  * (fil obert al web o a un altre mòbil, «Avui») ja no compten (B7).
  */
-object WindNewsLogic {
+object VentNewsLogic {
     const val FIRST_RUN_WINDOW = 86_400L
-    fun unseen(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long): Set<String> =
+    fun unseen(novetats: List<VentNovetat>, seen: Map<String, Long>, floor: Long): Set<String> =
         novetats.filter { !it.read && it.wind.isNotBlank() && it.ts > maxOf(seen[it.wind] ?: 0L, floor) }.map { it.wind }.toSet()
 
     /**
@@ -211,22 +211,22 @@ object WindNewsLogic {
      * diu quanta. El servidor ja envia un element per veu, així que comptar-los
      * no costa cap crida més.
      */
-    fun unseenCounts(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long): Map<String, Int> =
+    fun unseenCounts(novetats: List<VentNovetat>, seen: Map<String, Long>, floor: Long): Map<String, Int> =
         novetats.filter { !it.read && it.wind.isNotBlank() && it.ts > maxOf(seen[it.wind] ?: 0L, floor) }
             .groupingBy { it.wind }.eachCount()
 
     /** Clau d'una novetat pendent: l'id (B7) o, en un servidor antic, vent i hora. */
-    fun keys(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long): Set<String> =
+    fun keys(novetats: List<VentNovetat>, seen: Map<String, Long>, floor: Long): Set<String> =
         pending(novetats, seen, floor).map(::key).toSet()
 
     /** Les pendents que no hi eren a la lectura d'abans; cap si encara no n'hi havia hagut cap ([known] null). */
-    fun arrived(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long, known: Set<String>?): List<WindNovetat> =
+    fun arrived(novetats: List<VentNovetat>, seen: Map<String, Long>, floor: Long, known: Set<String>?): List<VentNovetat> =
         if (known == null) emptyList() else pending(novetats, seen, floor).filter { key(it) !in known }
 
-    private fun pending(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long) =
+    private fun pending(novetats: List<VentNovetat>, seen: Map<String, Long>, floor: Long) =
         novetats.filter { !it.read && it.wind.isNotBlank() && it.ts > maxOf(seen[it.wind] ?: 0L, floor) }
 
-    private fun key(n: WindNovetat) = n.id.ifBlank { n.wind + ":" + n.ts }
+    private fun key(n: VentNovetat) = n.id.ifBlank { n.wind + ":" + n.ts }
 }
 
 /**
@@ -240,14 +240,14 @@ internal fun unreadBadge(n: Int): String = when {
 }
 
 /** Cossos de les peticions POST /api/winds i /api/winds/chat. */
-object WindRequests {
+object VentRequests {
     /** Un [avatar] buit no s'envia: el servidor conserva el que tenia el vent. */
     fun save(name: String, color: String, role: String, style: String = "pso", persona: String = "", id: String = "", avatar: String = ""): String =
         JSONObject().put("name", name).put("color", color).put("role", role).put("style", style)
             .put("persona", persona).apply { if (id.isNotEmpty()) put("id", id); if (avatar.isNotEmpty()) put("avatar", avatar) }.toString()
 
     /** [tempesta]: diversos vents alhora i una sola resposta (winds_tempesta.go).
-     *  [autonomous]: «Treballa sol», sense demanar permís per a cada pas (WindAutonomy). Només s'envia quan és cert. */
+     *  [autonomous]: «Treballa sol», sense demanar permís per a cada pas (VentAutonomy). Només s'envia quan és cert. */
     fun chat(windId: String, message: String, tempesta: Boolean = false, autonomous: Boolean = false): String =
         JSONObject().put("wind", windId).put("message", message).apply {
             if (tempesta) put("tempesta", true)
@@ -262,7 +262,7 @@ object WindRequests {
 /** Plantilles de feina (estil Redde): el tema i la manera de ser ja vénen
  *  fets; l'usuari hi posa el nom i la carona. Textos a AppStrings
  *  (app.vents.tpl.<id>.*), paritat ca/en. */
-object WindTemplates {
+object VentTemplates {
     data class Template(val id: String, val color: String, val style: String)
 
     val all = listOf(
@@ -280,7 +280,7 @@ object WindTemplates {
  * Conservador: si res no encaixa, cap objecte. Així el preview del creador i
  * la llista mostren la pilota o la proveta abans que el servidor digui res.
  */
-object WindKit {
+object VentKit {
     private val keywords = linkedMapOf(
         "security" to listOf("seguretat", "security", "hack", "vulnerab", "privacitat", "privacy"),
         "music" to listOf("música", "musica", "music", "canç", "song", "disc", "concert", "banda", "guitarra"),
@@ -305,11 +305,11 @@ object WindKit {
     }
 }
 
-/** L'objecte d'ofici d'un vent propi segons el seu rol (vegeu WindKit). */
-internal fun inferKit(role: String): String = WindKit.of(role)
+/** L'objecte d'ofici d'un vent propi segons el seu rol (vegeu VentKit). */
+internal fun inferKit(role: String): String = VentKit.of(role)
 
 /** Noms de vents suggerits al creador, amb color i cara proposades (paleta PICO-8). */
-object WindSuggestions {
+object VentSuggestions {
     data class Suggestion(val name: String, val color: String, val role: String, val style: String)
 
     val all = listOf(
@@ -383,10 +383,10 @@ data class CrewProposal(val plan: String, val reuse: List<CrewReuse>, val create
 
 /** Una conversa amb un vent, de la llista de recents (`/api/winds/threads`). `at` és RFC 3339. */
 @kotlinx.serialization.Serializable
-data class WindThread(val wind: String, val name: String, val title: String = "", val at: String = "", val msgs: Int = 0)
+data class VentThread(val wind: String, val name: String, val title: String = "", val at: String = "", val msgs: Int = 0)
 
 /** Una sessió (fil) d'un vent: títol, missatges i marca de temps, com les converses del xat general. */
-data class WindSessionInfo(
+data class VentSessionInfo(
     val name: String,
     val title: String,
     val msgs: Int,
@@ -400,7 +400,7 @@ data class WindSessionInfo(
  * el servidor (la còpia del mòbil encara no té les novetats); les recàrregues
  * de després (en acabar un torn, en tornar la xarxa) no la mouen.
  */
-internal class WindNewMarks {
+internal class VentNewMarks {
     private val unread = mutableMapOf<String, Int>()
     val at = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Int>>(emptyMap())
     fun opened(id: String, unread: Int) {

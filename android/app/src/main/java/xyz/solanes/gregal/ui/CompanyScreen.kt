@@ -156,7 +156,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     val windTasks by vm.windTasks.collectAsState()
     // Feines en marxa: es tornen a mirar cada 8 s (i cada minut si no n'hi ha
     // cap), així el progrés es reprèn en obrir l'app i l'avís arriba en acabar.
-    // Només amb la pantalla visible: en segon pla ja vigila WindWatch.
+    // Només amb la pantalla visible: en segon pla ja vigila VentWatch.
     val anyRunning = windTasks.orEmpty().any { it.running }
     LifecyclePoll(anyRunning) {
         while (true) {
@@ -177,7 +177,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     val newsCount by vm.windNewsCount.collectAsState()
     val conn by vm.conn.collectAsState()
     // Veus proactives per obrir: es consulten en obrir els Vents i, amb l'app
-    // oberta, cada 20 s (en segon pla, WindWatch cada 15 min). Un missatge nou
+    // oberta, cada 20 s (en segon pla, VentWatch cada 15 min). Un missatge nou
     // d'un vent arriba gairebé al moment, com als grans assistents.
     // B7: stream d'esdeveniments amb cursor (VentsStream.kt); si no hi és, sondeig de 20 s.
     NovetatsLive(conn) { vm.refreshWindNews() }
@@ -297,7 +297,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     val sharedBusy by SharedChatsStore.busy.collectAsState()
     var sharedCreate by remember { mutableStateOf(false) }
     if (creator.first) {
-        WindCreatorScreen(vm, lang, creator.second)
+        VentCreatorScreen(vm, lang, creator.second)
     } else if (creation != null) {
         ConversationCreator(vm, lang, winds, group = creation == "group") { creation = null }
     } else if (open != null) {
@@ -319,7 +319,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 key == "cap" -> VentetConversation(vm, lang, winds) { vm.openVentsChat(null) }
                 key.startsWith("shared:") && sharedChats.any { it.id == id } ->
                     SharedChatConversation(vm, lang, sharedChats.first { it.id == id }) { vm.openVentsChat(null) }
-                wind != null -> WindConversation(vm, lang, wind, { vm.openVentsChat(null) },
+                wind != null -> VentConversation(vm, lang, wind, { vm.openVentsChat(null) },
                     landFrom = landing?.takeIf { it.first == wind.id }?.second, onLanded = { landing = null }) {
                     wikiFromChat = ChatTarget(wind.name, wind.id, null)
                 }
@@ -368,7 +368,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             else -> ""
                         },
                         Color(st.argb), st.faceStyle,
-                        if (capUi.busy || capUi.going) WindMood.THINKING else WindMood.IDLE,
+                        if (capUi.busy || capUi.going) VentMood.THINKING else VentMood.IDLE,
                         onBack = openDrawer, onProfile = { homeProfile = true }, centered = true, menu = true,
                         onComputer = { homeComputer = true })
                 } else Column {
@@ -454,7 +454,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 Column(Modifier.fillMaxSize().padding(pad)) {
                     // Si Gregal encara treballa en una conversa, la cara ho diu.
                     GregalFloatingHeader(lang, Color(gregalWind.argb), gregalWind.faceStyle,
-                        if (gregalBusy) WindMood.THINKING else WindMood.IDLE, gregalBusy,
+                        if (gregalBusy) VentMood.THINKING else VentMood.IDLE, gregalBusy,
                         onMenu = openDrawer, onProfile = { gregalProfile = true }, onComputer = { homeComputer = true })
                     VentsStartPage(
                         lang, userName, winds, threads, askText.value, { askText.value = it }, busy = gregalBusy,
@@ -470,8 +470,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         team = inbox, onTeamRow = { vm.openVentsChat(it.key) },
                     )
                 }
-                WindArrivalBanner(vm, lang, winds, Modifier.padding(pad))
-                if (gregalProfile) WindProfileDialog(vm, lang, gregalWind) { gregalProfile = false }
+                VentArrivalBanner(vm, lang, winds, Modifier.padding(pad))
+                if (gregalProfile) VentProfileDialog(vm, lang, gregalWind) { gregalProfile = false }
             } else if (home) {
                 // La portada: salutació, lluïssor i el compositor al mig. Quan hi ha
                 // conversa, aquesta mateixa pantalla passa a ser el xat —amb la
@@ -561,9 +561,9 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                                 derivedStateOf(structuralEqualityPolicy()) { live.value[id]?.mood }
                             }
                             activeMood
-                        } else if (unread) WindMood.NEWS else null
+                        } else if (unread) VentMood.NEWS else null
                         ConversationRow(entry.title, entry.preview, face?.let { Color(it.argb) } ?: Sea,
-                            face?.faceStyle ?: WindStyle(), faces = if (group) entry.members else emptyList(),
+                            face?.faceStyle ?: VentStyle(), faces = if (group) entry.members else emptyList(),
                             busy = thinking, mood = mood,
                             unreadCount = if (unread) (newsCount[id] ?: 1) else 0,
                             timestamp = entry.timestamp,
@@ -648,7 +648,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 onWorkspace = { exploreOpen = false; vm.go(Screen.Carpeta) })
         }
     }
-    if (libraryOpen) WindLibraryDialog(vm, lang) { libraryOpen = false }
+    if (libraryOpen) VentLibraryDialog(vm, lang) { libraryOpen = false }
     if (sharedCreate) SharedChatCreator(vm, lang, winds, onClose = { sharedCreate = false }) { vm.openVentsChat("shared:$it") }
     if (tidyOpen) TidySheet(vm, lang) { tidyOpen = false }
     SharedInvitePopup(vm, lang) { vm.openVentsChat("shared:$it") }
@@ -693,20 +693,20 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             dismissButton = { TextButton(enabled = !wikiBusy, onClick = { wikiFromChat = null }) { Text("✕", color = Muted) } },
         )
     }
-    profile?.let { w -> WindProfileDialog(vm, lang, w) { profile = null } }
+    profile?.let { w -> VentProfileDialog(vm, lang, w) { profile = null } }
     rowTarget?.let { t ->
         ChatRowDialog(vm, lang, t, onToSection = { key -> sectionTargetKey = key; sectionPicker = true }) { rowTarget = null }
     }
 }
 
 /** L'estat d'un vent en paraules (mai només amb la insígnia); null si està en repòs. */
-internal fun windStateLabel(lang: String, mood: WindMood, busy: Boolean): String? = when (mood) {
-    WindMood.SEARCHING -> tr(lang, "app.vents.gridSearching")
-    WindMood.READING -> if (lang == "en") "reading…" else "està llegint…"
-    WindMood.WRITING -> tr(lang, "app.vents.gridWriting")
-    WindMood.WORKING -> tr(lang, "app.vents.gridWorking")
-    WindMood.DISCUSSING -> tr(lang, "app.vents.gridDiscussing")
-    WindMood.NEWS -> tr(lang, "app.vents.gridNews")
+internal fun windStateLabel(lang: String, mood: VentMood, busy: Boolean): String? = when (mood) {
+    VentMood.SEARCHING -> tr(lang, "app.vents.gridSearching")
+    VentMood.READING -> if (lang == "en") "reading…" else "està llegint…"
+    VentMood.WRITING -> tr(lang, "app.vents.gridWriting")
+    VentMood.WORKING -> tr(lang, "app.vents.gridWorking")
+    VentMood.DISCUSSING -> tr(lang, "app.vents.gridDiscussing")
+    VentMood.NEWS -> tr(lang, "app.vents.gridNews")
     else -> if (busy) tr(lang, "app.vents.gridThinking") else null
 }
 
@@ -714,7 +714,7 @@ internal fun windStateLabel(lang: String, mood: WindMood, busy: Boolean): String
 @Composable
 internal fun VentsCrew(
     lang: String, winds: List<Vent>, busy: Set<String>,
-    live: Map<String, WindLive> = emptyMap(), news: Set<String> = emptySet(), onOpen: (Vent) -> Unit,
+    live: Map<String, VentLive> = emptyMap(), news: Set<String> = emptySet(), onOpen: (Vent) -> Unit,
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth().testTag("vents-strip"),
@@ -726,9 +726,9 @@ internal fun VentsCrew(
         items(winds, key = { it.id }) { w ->
             val thinking = w.id in busy
             val mood = when {
-                thinking -> live[w.id]?.mood ?: WindMood.THINKING
-                w.id in news -> WindMood.NEWS
-                else -> WindMood.IDLE
+                thinking -> live[w.id]?.mood ?: VentMood.THINKING
+                w.id in news -> VentMood.NEWS
+                else -> VentMood.IDLE
             }
             Column(
                 Modifier.width(78.dp).clip(RoundedCornerShape(18.dp))
@@ -737,7 +737,7 @@ internal fun VentsCrew(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                WindHalo(Color(w.argb), w.faceStyle, size = 64, mood = mood, online = false, showKit = true)
+                VentHalo(Color(w.argb), w.faceStyle, size = 64, mood = mood, online = false, showKit = true)
                 Text(w.name, color = Ink, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 windStateLabel(lang, mood, thinking)?.let {
                     Text(it, color = Muted, fontSize = GregalSize.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -770,7 +770,7 @@ private fun VentsWelcome(vm: GregalViewModel, lang: String) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     daily.members.take(5).forEach { m ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            WindHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key), size = 50, mood = WindMood.HAPPY)
+                            VentHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key), size = 50, mood = VentMood.HAPPY)
                             Text(m.name, color = Ink, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
@@ -799,9 +799,9 @@ private fun VentsEmpty(lang: String, conversations: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             // Els colors del tema (accent, sorra i aqua): els pastels fixos
             // d'abans quedaven esvaïts damunt del tema clar.
-            Box(Modifier.offset(x = 12.dp)) { WindHalo(Sea, windStyleOf("esn"), size = 52) }
-            Box(Modifier.offset(y = (-10).dp)) { WindHalo(Sand, windStyleOf("bsn"), size = 72) }
-            Box(Modifier.offset(x = (-12).dp)) { WindHalo(Onada, windStyleOf("pso"), size = 52) }
+            Box(Modifier.offset(x = 12.dp)) { VentHalo(Sea, windStyleOf("esn"), size = 52) }
+            Box(Modifier.offset(y = (-10).dp)) { VentHalo(Sand, windStyleOf("bsn"), size = 72) }
+            Box(Modifier.offset(x = (-12).dp)) { VentHalo(Onada, windStyleOf("pso"), size = 52) }
         }
         Text(tr(lang, if (conversations) "app.vents.emptyTitle" else "app.company.windEmptyTitle"), color = Ink,
             fontSize = GregalSize.title, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
@@ -831,7 +831,7 @@ private fun NewCrewMembersCard(vm: GregalViewModel, lang: String) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
                 missing.take(3).forEach { m ->
-                    WindHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key), size = 34, mood = WindMood.HAPPY, showKit = false)
+                    VentHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key), size = 34, mood = VentMood.HAPPY, showKit = false)
                 }
             }
             Text(tr(lang, "app.crew.newMembers", joined), color = Ink, style = GregalType.bodySmall, modifier = Modifier.weight(1f))
@@ -890,7 +890,7 @@ private fun SquadsRow(vm: GregalViewModel, lang: String) {
                         // Mini preview de les cares dels membres.
                         Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
                             s.members.take(5).forEach { m ->
-                                WindHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key), size = 34, mood = WindMood.HAPPY)
+                                VentHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key), size = 34, mood = VentMood.HAPPY)
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -1139,9 +1139,9 @@ internal fun ConversationRow(
     title: String,
     subtitle: String,
     accent: Color,
-    style: WindStyle,
+    style: VentStyle,
     busy: Boolean = false,
-    mood: WindMood? = null,
+    mood: VentMood? = null,
     faces: List<Vent> = emptyList(),
     timestamp: Long = 0L,
     favorite: Boolean = false,
@@ -1154,8 +1154,8 @@ internal fun ConversationRow(
     /** Un altre avatar en lloc de la cara del vent (les converses de codi, CodeChatAvatar). */
     avatar: (@Composable () -> Unit)? = null,
 ) {
-    val unread = mood == WindMood.NEWS
-    val state = if (unread) null else windStateLabel(lang, mood ?: WindMood.IDLE, busy)
+    val unread = mood == VentMood.NEWS
+    val state = if (unread) null else windStateLabel(lang, mood ?: VentMood.IDLE, busy)
     val receipt = remember(timestamp, lang) {
         if (timestamp > 0L) inboxWhen(timestamp, lang) else ""
     }
@@ -1173,8 +1173,8 @@ internal fun ConversationRow(
         // distingeixen els especialistes d'un cop d'ull, no només pel color.
         // Amb la mateixa amplada que la cara amb halo: els títols queden alineats.
         if (avatar != null) Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) { avatar() }
-        else WindHalo(accent, style, size = 44, stacked = stacked, online = false,
-            mood = mood ?: if (busy) WindMood.THINKING else WindMood.IDLE, showKit = faces.size <= 1)
+        else VentHalo(accent, style, size = 44, stacked = stacked, online = false,
+            mood = mood ?: if (busy) VentMood.THINKING else VentMood.IDLE, showKit = faces.size <= 1)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(title, fontSize = GregalSize.body, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
@@ -1222,7 +1222,7 @@ internal fun ConversationRow(
 
 /** El xat d'un vent a pantalla completa: capçalera amb la cara, bombolles, input. */
 @Composable
-internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onBack: () -> Unit,
+internal fun VentConversation(vm: GregalViewModel, lang: String, wind: Vent, onBack: () -> Unit,
     /** D'on surt la cara si s'ha obert tocant-la a la portada (FaceLanding). */
     landFrom: androidx.compose.ui.geometry.Rect? = null, onLanded: () -> Unit = {}, onWiki: () -> Unit = {}) {
     val chats by vm.windChat.collectAsState()
@@ -1257,7 +1257,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
     val look by vm.chatLook.collectAsState()
     val wallStamp by vm.wallpaperStamp.collectAsState()
     val autoSet by vm.windAutonomous.collectAsState()
-    val auto = WindAutonomy.isOn(autoSet, wind.id)
+    val auto = VentAutonomy.isOn(autoSet, wind.id)
     var wallpaperOpen by remember(wind.id) { mutableStateOf(false) }
     var askAuto by remember(wind.id) { mutableStateOf(false) }
     val wallId = ChatLooks.wallpaperFor(look, wind.id)
@@ -1320,15 +1320,15 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
     // «Fet» des que acaba un torn fins que tornes a escriure (un torn nou) o surts.
     var done by remember(wind.id) { mutableStateOf(false) }
     var wasBusy by remember(wind.id) { mutableStateOf(isBusy) }
-    val perch = remember(wind.id) { WindPerch() }
+    val perch = remember(wind.id) { VentPerch() }
     // Fora dels efectes: si el torn torna a començar a mig gest, el gest acaba igualment i no queda glaçat.
     val scope = rememberCoroutineScope()
     // El vent reacciona amb el cos: assenteix quan envies i, en acabar el torn, s'hi acosta o fa que no.
-    fun react(event: WindEvent) { scope.launch { perch.react(windReaction(event)) } }
+    fun react(event: VentEvent) { scope.launch { perch.react(windReaction(event)) } }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val sent = {
         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-        follow.send(); react(WindEvent.SENT)
+        follow.send(); react(VentEvent.SENT)
     }
     LaunchedEffect(wind.id, isBusy) {
         if (wasBusy && !isBusy) { done = true; windTurnEvent(msgs)?.let { react(it) } }
@@ -1343,9 +1343,9 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
     // El vent present a la cantonada; amb el fil buit ja hi ha la cara gran de benvinguda.
     val present = msgs.isNotEmpty()
     // Un torn que acaba malament: la cara s'arronsa (FAILED) en lloc de celebrar-ho (DONE).
-    val turnMood = if (done && msgs.lastOrNull()?.kind == "error") WindMood.FAILED else windPresenceMood(chatState, live[wind.id]?.mood)
+    val turnMood = if (done && msgs.lastOrNull()?.kind == "error") VentMood.FAILED else windPresenceMood(chatState, live[wind.id]?.mood)
     Box(Modifier.fillMaxSize().background(wash).onGloballyPositioned { perch.root = it.positionInRoot() }) {
-        // El fons triat (WindChatLook.kt): cap, un predefinit o una foto amb vel.
+        // El fons triat (VentChatLook.kt): cap, un predefinit o una foto amb vel.
         if (wallId != "none") ChatWallpaper(wallId, accent, wallPhoto, look.veil)
         CompositionLocalProvider(LocalChatLook provides look, LocalChatOnWallpaper provides (wallId != "none" && (wallId != "photo" || wallPhoto != null))) {
         Column(Modifier.fillMaxSize()) {
@@ -1388,7 +1388,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
                 item {
                     if (wind.id in loadingChat) ChatSkeleton(accent)
                     else ChatEmptyState(
-                        face = { WindHalo(size = 88, accent = accent, style = wind.faceStyle, mood = WindMood.HAPPY, tappable = true, clay = true) },
+                        face = { VentHalo(size = 88, accent = accent, style = wind.faceStyle, mood = VentMood.HAPPY, tappable = true, clay = true) },
                         title = tr(lang, "app.vents.emptyChatTitle"),
                         hint = tr(lang, "app.company.windHello", wind.name),
                         // Com al Grok: tres primeres frases a un toc, segons l'ofici del vent.
@@ -1447,13 +1447,13 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
                     if (idx == newFrom && fold != idx) ThreadDivider(threadCopy(lang, "new"), accent = true)
                     if (m.kind == "guest" && m.speakerName.isNotBlank()) GuestJoinsLine(lang, m.speakerName)
                     val cap = rememberBubbleCapture()
-                    // Un torn que no ha arribat també el diu el vent (WindBubble).
-                    if ((m.from == "pet" || m.kind == "error") && m.kind != "consult" && firstOfRun) WindByline(m.speakerName.ifBlank { wind.name }, accent, modifier = Modifier.padding(start = 6.dp))
+                    // Un torn que no ha arribat també el diu el vent (VentBubble).
+                    if ((m.from == "pet" || m.kind == "error") && m.kind != "consult" && firstOfRun) VentByline(m.speakerName.ifBlank { wind.name }, accent, modifier = Modifier.padding(start = 6.dp))
                     BubbleIn("dm#$idx", animate = idx >= liveFrom, mine = m.from == "user") {
                         // Abans del primer fragment, el punt i què fa, a la mateixa fila on creixerà el text.
                         if (m.streaming && m.text.isBlank()) Column {
                             val traceId = traceNow?.id ?: 0L
-                            WindWorkDot(lang, wind, accent,
+                            VentWorkDot(lang, wind, accent,
                                 label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow, quietNow(true)),
                                 open = traceId in openTraces, onToggle = { toggleTrace(traceId) },
                                 asking = liveNow?.takeIf { it.phase == "tool" && it.tool.lowercase() == "wind" && !it.writing }?.asking?.firstOrNull())
@@ -1461,7 +1461,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
                             // Tempesta: què fa cada agent mentre treballen.
                             liveNow?.tempesta?.let { TempestaPanel(lang, it) }
                         } else Box(if (m.from != "user") cap.modifier else Modifier) {
-                        WindBubble(m, consulted?.let { Color(it.argb) } ?: accent, lang = lang,
+                        VentBubble(m, consulted?.let { Color(it.argb) } ?: accent, lang = lang,
                             speaker = if (firstOfRun) consulted else null,
                             speakerName = if (firstOfRun && m.kind == "consult") consulted?.name ?: m.speakerName else "",
                             onCopy = {
@@ -1490,7 +1490,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
                     // Mentre escriu, el punt es queda sota el text si el torn ja ha fet passos (en acabar
                     // hi va «N passos», de la mateixa alçada: el fil no salta).
                     if (m.streaming && m.text.isNotBlank() && traceNow != null && (traceNow.steps > 0 || traceNow.id in openTraces)) {
-                        WindWorkDot(lang, wind, accent, label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow),
+                        VentWorkDot(lang, wind, accent, label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow),
                             open = traceNow.id in openTraces, onToggle = { toggleTrace(traceNow.id) },
                             modifier = Modifier.padding(start = 4.dp, top = 2.dp))
                         if (traceNow.id in openTraces) TurnTracePanel(lang, accent, traceNow, live = true)
@@ -1527,8 +1527,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
         }
         }
         // Aprovacions i preguntes del vent: el torn espera aquí la teva resposta.
-        WindAskCards(vm, lang, accent, isBusy, wind, onOwnAnswer = if (present) ({ ok ->
-            scope.launch { perch.react(windReaction(if (ok) WindEvent.APPROVED else WindEvent.DECLINED)) }
+        VentAskCards(vm, lang, accent, isBusy, wind, onOwnAnswer = if (present) ({ ok ->
+            scope.launch { perch.react(windReaction(if (ok) VentEvent.APPROVED else VentEvent.DECLINED)) }
         }) else null)
         // Input píndola amb el color del vent + enviament amb resplendor.
         // El desplegable de mencions va just a sobre del camp.
@@ -1587,7 +1587,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
         // La capçalera flota: el fil passa per sota de les pastilles.
         VentsChatHeader(lang, wind.name, chatState?.let { tr(lang, it) }.orEmpty(),
             accent, wind.faceStyle,
-            if (isBusy) live[wind.id]?.mood ?: WindMood.THINKING else turnMood.takeIf { it == WindMood.DONE || it == WindMood.FAILED } ?: WindMood.IDLE,
+            if (isBusy) live[wind.id]?.mood ?: VentMood.THINKING else turnMood.takeIf { it == VentMood.DONE || it == VentMood.FAILED } ?: VentMood.IDLE,
             onBack = onBack, onProfile = { profile = true },
             onWiki = onWiki,
             onSessions = { sessionsOpen = true; vm.loadWindSessions(wind.id) },
@@ -1604,18 +1604,18 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Vent, onB
             modifier = Modifier.align(Alignment.TopCenter))
         // Mentre la cara de la portada hi vola, la del xat l'espera amagada al forat i després baixa al seu lloc.
         if (present) QuietWhileScrolling(listState) {
-            WindPresence(perch, mood = turnMood, accent = accent, style = wind.faceStyle,
+            VentPresence(perch, mood = turnMood, accent = accent, style = wind.faceStyle,
                 label = tr(lang, "app.vents.profile"), hidden = landFrom != null) { profile = true }
         }
         if (landFrom != null) FaceLanding(perch, landFrom, accent, wind.faceStyle, onLanded)
     }
-    if (profile) WindProfileDialog(vm, lang, wind) { profile = false }
+    if (profile) VentProfileDialog(vm, lang, wind) { profile = false }
     if (askTransfer) TransferConfirmDialog(vm, lang, "wind", wind.id) { askTransfer = false }
     if (showPerm) PermissionDialog(st, lang, onPick = { vm.setAccess(it); showPerm = false }, onClose = { showPerm = false })
-    if (sessionsOpen) WindSessionsSheet(vm, lang, wind) { sessionsOpen = false }
+    if (sessionsOpen) VentSessionsSheet(vm, lang, wind) { sessionsOpen = false }
     if (computerOpen) OrdinadorSheet(chatConn, lang, accent) { computerOpen = false }
     if (whyId.isNotBlank()) RespWhySheet(chatConn, lang, whyId) { whyId = "" }
-    if (wallpaperOpen) WindWallpaperSheet(vm, lang, wind) { wallpaperOpen = false }
+    if (wallpaperOpen) VentWallpaperSheet(vm, lang, wind) { wallpaperOpen = false }
     if (askAuto) AutonomyConfirmDialog(lang, wind.name,
         onConfirm = { vm.setWindAutonomous(wind.id, true); askAuto = false }, onDismiss = { askAuto = false })
 }
@@ -1633,7 +1633,7 @@ internal fun chatRowGap(idx: Int, firstOfRun: Boolean, dense: Boolean): Dp = whe
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Vent, onClose: () -> Unit) {
+internal fun VentSessionsSheet(vm: GregalViewModel, lang: String, wind: Vent, onClose: () -> Unit) {
     val sessions by vm.windSessions.collectAsState()
     val loading by vm.windSessionsLoading.collectAsState()
     val list = sessions[wind.id].orEmpty()
@@ -1642,7 +1642,7 @@ internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Vent, on
     ModalBottomSheet(onDismissRequest = onClose, containerColor = SuperficieOpaca) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WindHalo(accent, wind.faceStyle, size = 30, mood = WindMood.IDLE)
+                VentHalo(accent, wind.faceStyle, size = 30, mood = VentMood.IDLE)
                 Column(Modifier.weight(1f)) {
                     Text(wind.name, color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
                     Text(tr(lang, "app.wind.sessions"), color = Muted, fontSize = GregalSize.caption)
@@ -1760,10 +1760,10 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
                 if (rot.id in loadingChat) ChatSkeleton(rotAccent)
                 else ChatEmptyState(
                     face = {
-                        WindHalo(
+                        VentHalo(
                             size = 88, accent = rotAccent,
-                            style = faces.firstOrNull()?.faceStyle ?: WindStyle(),
-                            stacked = faces.drop(1), mood = WindMood.HAPPY, tappable = true,
+                            style = faces.firstOrNull()?.faceStyle ?: VentStyle(),
+                            stacked = faces.drop(1), mood = VentMood.HAPPY, tappable = true,
                         )
                     },
                     title = tr(lang, "app.vents.emptyThreadTitle"),
@@ -1797,7 +1797,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
                 val rm = resolved.message
                 BubbleIn("rot#$idx", animate = idx >= liveFrom) {
                 Box(if (rm.from != "user") cap.modifier else Modifier) {
-                WindBubble(resolved.message, if (resolved.message.from == "user") rotAccent else resolved.wind?.let { Color(it.argb) } ?: Sea,
+                VentBubble(resolved.message, if (resolved.message.from == "user") rotAccent else resolved.wind?.let { Color(it.argb) } ?: Sea,
                     lang = lang, speaker = if (firstOfRun) resolved.wind else null,
                     speakerName = if (firstOfRun) resolved.name.ifBlank { tr(lang, "app.vents.windSpeaker") } else "",
                     onSpeakerClick = { resolved.wind?.let { speakerProfile = it } },
@@ -1865,7 +1865,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         }
         }
         // Aprovacions i preguntes dels vents del grup: el torn espera aquí la teva resposta.
-        WindAskCards(vm, lang, rotAccent, busy.contains(rot.id))
+        VentAskCards(vm, lang, rotAccent, busy.contains(rot.id))
         mention?.let { q ->
             MentionSuggestions(lang, q, rotAccent) { w ->
                 val handle = "@" + w.name + " "
@@ -1891,8 +1891,8 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         VentsChatHeader(lang, rot.name,
             // El pas de la colla i «què està fent» es diuen al final del fil.
             faces.joinToString(", ") { it.name },
-            rotAccent, faces.firstOrNull()?.faceStyle ?: WindStyle(),
-            if (rotBusy) live[rot.id]?.mood ?: WindMood.THINKING else WindMood.IDLE, faces,
+            rotAccent, faces.firstOrNull()?.faceStyle ?: VentStyle(),
+            if (rotBusy) live[rot.id]?.mood ?: VentMood.THINKING else VentMood.IDLE, faces,
             onBack = onBack, onProfile = { groupProfile = true },
             onWiki = onWiki,
             onTransfer = if (vm.canTransferToServer()) ({ askTransfer = true }) else null,
@@ -1900,7 +1900,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             modifier = Modifier.align(Alignment.TopCenter))
     }
     if (groupProfile) GroupProfileDialog(vm, lang, rot, winds) { groupProfile = false }
-    speakerProfile?.let { WindProfileDialog(vm, lang, it) { speakerProfile = null } }
+    speakerProfile?.let { VentProfileDialog(vm, lang, it) { speakerProfile = null } }
     if (askTransfer) TransferConfirmDialog(vm, lang, "rot", rot.id) { askTransfer = false }
     if (showPerm) PermissionDialog(st, lang, onPick = { vm.setAccess(it); showPerm = false }, onClose = { showPerm = false })
 }
@@ -1926,7 +1926,7 @@ private fun MentionSuggestions(lang: String, q: MentionQuery, accent: Color, onP
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    WindFace(size = 22, accent = Color(w.argb), style = w.faceStyle)
+                    VentFace(size = 22, accent = Color(w.argb), style = w.faceStyle)
                     Text("@" + w.name, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold, color = Ink)
                 }
             }
@@ -2139,7 +2139,7 @@ private fun BubbleIn(key: String, animate: Boolean = true, mine: Boolean = false
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String = "ca", speaker: Vent? = null,
+internal fun VentBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String = "ca", speaker: Vent? = null,
     speakerName: String = "", onSpeakerClick: (() -> Unit)? = null, indent: Dp = 0.dp,
     onCopy: (() -> Unit)? = null, onContinue: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null, onTransfer: (() -> Unit)? = null,
@@ -2188,7 +2188,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
     val displayName = speakerName.ifBlank { speaker?.name.orEmpty() }
     // La teva, una bombolla discreta (les respostes ja no en porten): un vel de tinta,
     // perquè la superfície alta en fosc gairebé no es distingia del fons del xat.
-    // Amb fons (WindChatLook.kt) la bombolla es fa opaca perquè el text no hi competeixi;
+    // Amb fons (VentChatLook.kt) la bombolla es fa opaca perquè el text no hi competeixi;
     // «Del color del vent» la tenyeix amb el seu color.
     val look = LocalChatLook.current
     val onWall = LocalChatOnWallpaper.current
@@ -2306,7 +2306,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                     if (reading && !onWall) Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
                     else Modifier.padding(horizontal = GregalChat.bubblePadH, vertical = GregalChat.bubblePadV),
                     verticalArrangement = Arrangement.spacedBy(GregalChat.blockGap)) {
-                    if (displayName.isNotBlank()) WindByline(displayName, accent, speaker, onSpeakerClick)
+                    if (displayName.isNotBlank()) VentByline(displayName, accent, speaker, onSpeakerClick)
                     // En directe el markdown parcial es trencaria: text pla net
                     // (sense marques crues) fins al done. El cursor que
                     // pampallugueja diu «ho està escrivint ara».
@@ -2407,7 +2407,7 @@ fun DrawerWindIcon(vm: GregalViewModel) {
     val active by vm.activeWind.collectAsState()
     val wind = active ?: winds.firstOrNull()
     if (wind != null) {
-        WindFace(size = 24, accent = Color(wind.argb), style = wind.faceStyle)
+        VentFace(size = 24, accent = Color(wind.argb), style = wind.faceStyle)
     } else {
         Icon(Icons.Rounded.AutoAwesome, null)
     }
@@ -2470,7 +2470,7 @@ private fun CrewMemberRow(lang: String, w: Vent, why: String, isNew: Boolean) {
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        WindFace(size = 48, accent = accent, style = w.faceStyle, showKit = true)
+        VentFace(size = 48, accent = accent, style = w.faceStyle, showKit = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(w.name, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.Bold)
@@ -2638,7 +2638,7 @@ private fun DebateHeader(lang: String, msgs: List<GregalViewModel.PetMsg>, start
         modifier = Modifier.fillMaxWidth().padding(top = 10.dp).testTag("crew-debate")) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            who.take(4).forEach { WindFace(size = 22, accent = Color(it.argb), style = it.faceStyle) }
+            who.take(4).forEach { VentFace(size = 22, accent = Color(it.argb), style = it.faceStyle) }
             Column(Modifier.weight(1f)) {
                 Text(title, color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
                 if (!open) Text(last, color = Muted, fontSize = GregalSize.small, maxLines = 2, overflow = TextOverflow.Ellipsis)

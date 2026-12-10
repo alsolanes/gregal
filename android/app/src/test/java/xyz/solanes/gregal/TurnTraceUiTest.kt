@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
-import xyz.solanes.gregal.data.GregalApi.WindStreamEvent
+import xyz.solanes.gregal.data.GregalApi.VentStreamEvent
 import java.io.File
 
 /**
@@ -55,34 +55,34 @@ class TurnTraceUiTest {
     )
 
     private val working = listOf(
-        WindStreamEvent.Trace("thinking", 1, text = "La persona vol una pàgina senzilla. Primer miro què hi ha a la carpeta i si ja hi ha un index.html; després escric la pàgina i la provo amb npm test."),
-        WindStreamEvent.Trace("tool", 1, "t1", "glob", """{"pattern":"web/**"}"""),
-        WindStreamEvent.Trace("tool_result", 1, "t1", "glob", result = "web/index.html\nweb/styles.css", ok = true),
-        WindStreamEvent.Trace("tool", 2, "t2", "read", """{"path":"web/index.html"}"""),
-        WindStreamEvent.Trace("tool_result", 2, "t2", "read", result = "<!doctype html>\n<html lang=\"ca\">\n  <head><title>Botiga</title></head>\n  <body>…</body>\n</html>", ok = true),
-        WindStreamEvent.Trace("tool", 3, "t3", "write", """{"path":"web/index.html","content":"<!doctype html>\n<html lang=\"ca\">\n<body>\n<h1>Botiga</h1>\n</body>\n</html>"}"""),
-        WindStreamEvent.Trace("tool_result", 3, "t3", "write", result = "ok: 6 línies", ok = true),
-        WindStreamEvent.Trace("tool", 4, "t4", "bash", """{"command":"npm test"}"""),
+        VentStreamEvent.Trace("thinking", 1, text = "La persona vol una pàgina senzilla. Primer miro què hi ha a la carpeta i si ja hi ha un index.html; després escric la pàgina i la provo amb npm test."),
+        VentStreamEvent.Trace("tool", 1, "t1", "glob", """{"pattern":"web/**"}"""),
+        VentStreamEvent.Trace("tool_result", 1, "t1", "glob", result = "web/index.html\nweb/styles.css", ok = true),
+        VentStreamEvent.Trace("tool", 2, "t2", "read", """{"path":"web/index.html"}"""),
+        VentStreamEvent.Trace("tool_result", 2, "t2", "read", result = "<!doctype html>\n<html lang=\"ca\">\n  <head><title>Botiga</title></head>\n  <body>…</body>\n</html>", ok = true),
+        VentStreamEvent.Trace("tool", 3, "t3", "write", """{"path":"web/index.html","content":"<!doctype html>\n<html lang=\"ca\">\n<body>\n<h1>Botiga</h1>\n</body>\n</html>"}"""),
+        VentStreamEvent.Trace("tool_result", 3, "t3", "write", result = "ok: 6 línies", ok = true),
+        VentStreamEvent.Trace("tool", 4, "t4", "bash", """{"command":"npm test"}"""),
     )
 
-    private fun traceOf(events: List<WindStreamEvent>) = events.fold(TurnTraceLogic.start(42L)) { t, e -> TurnTraceLogic.reduce(t, e) }
+    private fun traceOf(events: List<VentStreamEvent>) = events.fold(TurnTraceLogic.start(42L)) { t, e -> TurnTraceLogic.reduce(t, e) }
 
     private fun open(dark: Boolean = false, chat: List<GregalViewModel.PetMsg> = history, busy: Boolean = true, trace: TurnTrace? = traceOf(working),
-                     live: WindLive = WindLive(phase = "tool", tool = "bash", step = 4)) {
+                     live: VentLive = VentLive(phase = "tool", tool = "bash", step = 4)) {
         // Sense posició desada el fil salta al final en obrir-se: aquí no cal (i en un test fa curses).
         ChatPositions.saved["wind:" + wind.id] = 0 to 0
         vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")) }
         flow<Map<String, List<GregalViewModel.PetMsg>>>("_windChat").value = mapOf(wind.id to chat)
         if (busy) {
             flow<Set<String>>("_windBusy").value = setOf(wind.id)
-            flow<Map<String, WindLive>>("_windLive").value = mapOf(wind.id to live)
+            flow<Map<String, VentLive>>("_windLive").value = mapOf(wind.id to live)
             if (trace != null) flow<Map<String, TurnTrace>>("_windTrace").value = mapOf(wind.id to trace)
         }
         val pal = if (dark) DarkPal else LightPal
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = pal.scheme()) { WindConversation(vm, "ca", wind, onBack = {}) }
+                MaterialTheme(colorScheme = pal.scheme()) { VentConversation(vm, "ca", wind, onBack = {}) }
             }
         }
         ui.mainClock.advanceTimeBy(800)
@@ -94,7 +94,7 @@ class TurnTraceUiTest {
             if (trace != null) flow<Map<String, TurnTrace>>("_windTraceDone").value = mapOf(TurnTraceLogic.key(wind.id, reply) to TurnTraceLogic.finish(trace))
             flow<Map<String, List<GregalViewModel.PetMsg>>>("_windChat").value = mapOf(wind.id to history + GregalViewModel.PetMsg("pet", reply, ts = 1_764_000_060_000L))
             flow<Set<String>>("_windBusy").value = emptySet()
-            flow<Map<String, WindLive>>("_windLive").value = emptyMap()
+            flow<Map<String, VentLive>>("_windLive").value = emptyMap()
         }
         ui.mainClock.advanceTimeBy(800)
     }
@@ -148,7 +148,7 @@ class TurnTraceUiTest {
     @Test fun `en acabar el punt marxa i la resposta du n passos que torna a obrir el rastre`() {
         open()
         val reply = "Fet: la pàgina és a web/index.html i els tests passen."
-        finish(reply, traceOf(working + WindStreamEvent.Trace("tool_result", 4, "t4", "bash", result = "4 passing", ok = true)))
+        finish(reply, traceOf(working + VentStreamEvent.Trace("tool_result", 4, "t4", "bash", result = "4 passing", ok = true)))
         ui.onNodeWithTag("wind-work-dot", useUnmergedTree = true).assertDoesNotExist()
         ui.onNodeWithTag("wind-typing").assertDoesNotExist()
         ui.onNodeWithText("5 passos", useUnmergedTree = true).assertExists()
@@ -160,9 +160,9 @@ class TurnTraceUiTest {
     }
 
     @Test fun `una resposta sense passos no du res`() {
-        open(trace = traceOf(listOf(WindStreamEvent.Token("Hola"))), live = WindLive(phase = "thinking"))
+        open(trace = traceOf(listOf(VentStreamEvent.Token("Hola"))), live = VentLive(phase = "thinking"))
         ui.onNodeWithText("Pensant…", useUnmergedTree = true).assertExists()
-        finish("Hola!", traceOf(listOf(WindStreamEvent.Token("Hola"))).takeIf { it.steps > 0 })
+        finish("Hola!", traceOf(listOf(VentStreamEvent.Token("Hola"))).takeIf { it.steps > 0 })
         ui.onNodeWithTag("turn-steps").assertDoesNotExist()
         ui.onNodeWithTag("wind-typing").assertDoesNotExist()
     }

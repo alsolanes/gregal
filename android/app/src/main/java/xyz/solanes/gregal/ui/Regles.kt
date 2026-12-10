@@ -41,21 +41,21 @@ import org.json.JSONObject
  * de cada torn i un revisor les comprova abans de cada acció
  * (internal/web/winds_rules.go). La web fa el mateix a rulesView.
  */
-data class WindRules(val alone: List<String> = emptyList(), val ask: List<String> = emptyList(), val never: List<String> = emptyList()) {
+data class VentRules(val alone: List<String> = emptyList(), val ask: List<String> = emptyList(), val never: List<String> = emptyList()) {
     fun of(kind: String) = when (kind) { "alone" -> alone; "ask" -> ask; else -> never }
     fun with(kind: String, list: List<String>) = when (kind) { "alone" -> copy(alone = list); "ask" -> copy(ask = list); else -> copy(never = list) }
     fun toJson(): JSONObject = JSONObject().put("alone", JSONArray(alone)).put("ask", JSONArray(ask)).put("never", JSONArray(never))
 
     companion object {
-        fun parse(o: JSONObject): WindRules {
+        fun parse(o: JSONObject): VentRules {
             fun list(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() } }.orEmpty()
-            return WindRules(list("alone"), list("ask"), list("never"))
+            return VentRules(list("alone"), list("ask"), list("never"))
         }
     }
 }
 
-fun GregalApi.getWindRules(): WindRules = WindRules.parse(get("/api/winds/regles"))
-fun GregalApi.saveWindRules(r: WindRules): WindRules = WindRules.parse(post("/api/winds/regles", r.toJson()))
+fun GregalApi.getWindRules(): VentRules = VentRules.parse(get("/api/winds/regles"))
+fun GregalApi.saveWindRules(r: VentRules): VentRules = VentRules.parse(post("/api/winds/regles", r.toJson()))
 
 internal val RULE_KINDS = listOf("alone", "ask", "never")
 
@@ -100,7 +100,7 @@ private fun ruleColor(kind: String) = when (kind) {
 
 @Composable
 internal fun RulesDialog(conn: Conn, lang: String, onDismiss: () -> Unit) {
-    var rules by remember { mutableStateOf<WindRules?>(null) }
+    var rules by remember { mutableStateOf<VentRules?>(null) }
     var error by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(conn) {
@@ -109,7 +109,7 @@ internal fun RulesDialog(conn: Conn, lang: String, onDismiss: () -> Unit) {
             error = true; null
         }
     }
-    val save: (WindRules) -> Unit = { next ->
+    val save: (VentRules) -> Unit = { next ->
         rules = next
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { conn.api().saveWindRules(next) } }.onSuccess { rules = it }
@@ -138,7 +138,7 @@ internal fun RulesDialog(conn: Conn, lang: String, onDismiss: () -> Unit) {
 
 /** Les tres llistes, editables. Pura respecte de la xarxa (RulesTest). */
 @Composable
-internal fun RulesContent(lang: String, rules: WindRules, onChange: (WindRules) -> Unit) {
+internal fun RulesContent(lang: String, rules: VentRules, onChange: (VentRules) -> Unit) {
     for (kind in RULE_KINDS) {
         val list = rules.of(kind)
         var draft by remember(kind) { mutableStateOf("") }

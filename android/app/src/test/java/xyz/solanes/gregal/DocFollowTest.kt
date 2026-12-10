@@ -79,7 +79,7 @@ class DocFollowTest {
             repeat(20) { idle(); Thread.sleep(5) }
             vm.openDocsHome()
             assertEquals(Screen.Docs, vm.screen.value)
-            vm.handleWindAskEvent(GregalApi.WindStreamEvent.DocChanged(DocRef("n1", "Nou", scope = "mine")), "mestral")
+            vm.handleWindAskEvent(GregalApi.VentStreamEvent.DocChanged(DocRef("n1", "Nou", scope = "mine")), "mestral")
             waitFor { vm.myDocs.value.isNotEmpty() }
             assertEquals(listOf("n1"), vm.myDocs.value.map { it.id })
         }

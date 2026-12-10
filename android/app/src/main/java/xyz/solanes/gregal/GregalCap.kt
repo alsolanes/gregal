@@ -61,14 +61,14 @@ import java.util.UUID
                 // (abans, 8-10 s de punts i el text sencer de cop). Un servidor
                 // sense la ruta respon pel POST de sempre.
                 val d = withContext(Dispatchers.IO) {
-                    val buf = WindStreamText()
+                    val buf = VentStreamText()
                     try {
                         source.api().capAskStream(message, idioma.value, force) { t ->
                             buf.append(t)?.let { text ->
                                 if (isCompanionOrigin(source, epoch)) _cap.update { if (it.busy) it.copy(live = text) else it }
                             }
                         }
-                    } catch (_: WindStreamUnavailable) {
+                    } catch (_: VentStreamUnavailable) {
                         source.api().capAsk(message, idioma.value, force)
                     }
                 }

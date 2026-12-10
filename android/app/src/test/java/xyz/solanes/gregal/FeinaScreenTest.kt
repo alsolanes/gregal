@@ -27,7 +27,7 @@ class FeinaScreenTest {
     @Test fun aPendingApprovalShowsUnderWaitingForYou() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
         vm.attachPrefs(Prefs(ApplicationProvider.getApplicationContext())); vm.setIdioma("ca")
-        vm.handleWindAskEvent(GregalApi.WindStreamEvent.Ask(GregalApi.WindAsk("k1", "approve", name = "bash", kind = "delete",
+        vm.handleWindAskEvent(GregalApi.VentStreamEvent.Ask(GregalApi.VentAsk("k1", "approve", name = "bash", kind = "delete",
             what = "rm \"C:/tmp/vell/pendent.txt\"", detail = "cd \"C:/tmp/vell\" && rm -f pendent.txt")))
         ui.setContent {
             CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
@@ -53,7 +53,7 @@ class FeinaScreenTest {
             else -> error("camp desconegut: $name")
         } as kotlinx.coroutines.flow.MutableStateFlow<T>
         flow<List<Vent>>("_winds").value = listOf(xaloc)
-        flow<List<WindTask>?>("_windTasks").value = listOf(WindTask("t1", "Prepara la llista de concerts", "/w", "rotllana-1", 0, 0, "running",
+        flow<List<VentTask>?>("_windTasks").value = listOf(VentTask("t1", "Prepara la llista de concerts", "/w", "rotllana-1", 0, 0, "running",
             listOf("Xaloc"), listOf("concerts.md"), "", ""))
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
@@ -63,7 +63,7 @@ class FeinaScreenTest {
         val card = hasAnyAncestor(hasTestTag("feina-card"))
         ui.onNode(hasText("Prepara la llista de concerts") and card, useUnmergedTree = true).assertExists()
         ui.onNode(hasText("En marxa") and card, useUnmergedTree = true).assertExists()
-        ui.onNode(SemanticsMatcher.expectValue(WindFaceKey, androidx.compose.ui.graphics.Color(xaloc.argb)) and card, useUnmergedTree = true).assertExists()
+        ui.onNode(SemanticsMatcher.expectValue(VentFaceKey, androidx.compose.ui.graphics.Color(xaloc.argb)) and card, useUnmergedTree = true).assertExists()
         ui.onNodeWithText("concerts.md").assertDoesNotExist()
         ui.onNode(hasTestTag("feina-card-head")).performClick()
         ui.onNodeWithText("concerts.md").assertExists()
@@ -79,9 +79,9 @@ class FeinaScreenTest {
             "_windTasks" -> vm.vents.windTasks
             else -> error("camp desconegut: $name")
         } as kotlinx.coroutines.flow.MutableStateFlow<T>
-        flow<List<WindTask>?>("_windTasks").value = listOf(
-            WindTask("t1", "Una web", "/w", "r1", 0, 0, "running", emptyList(), emptyList(), "", ""),
-            WindTask("t2", "Un informe", "/w", "r2", 0, 0, "done", emptyList(), emptyList(), "", ""))
+        flow<List<VentTask>?>("_windTasks").value = listOf(
+            VentTask("t1", "Una web", "/w", "r1", 0, 0, "running", emptyList(), emptyList(), "", ""),
+            VentTask("t2", "Un informe", "/w", "r2", 0, 0, "done", emptyList(), emptyList(), "", ""))
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = LightPal.scheme()) { FeinaScreen(vm) {} }
@@ -108,7 +108,7 @@ class FeinaScreenTest {
     }
 
     @Test fun theBadgeCountsWhatWaitsForYouAndWhatRuns() {
-        val running = WindTask("a", "", "", "", 0, 0, "running", emptyList(), emptyList(), "", "")
+        val running = VentTask("a", "", "", "", 0, 0, "running", emptyList(), emptyList(), "", "")
         assertEquals(0, feinaBadge(0, null))
         assertEquals(3, feinaBadge(2, listOf(running, running.copy(id = "b", status = "done"))))
     }

@@ -64,7 +64,7 @@ class OrdinadorSheetTest {
         ui.setContent {
             MaterialTheme {
                 HandoffCard(Conn("", "", ""), "ca",
-                    GregalApi.WindAsk(key = "wa-1", type = "handoff", name = "browser", kind = "login", what = "Inicia sessió a Exemple"),
+                    GregalApi.VentAsk(key = "wa-1", type = "handoff", name = "browser", kind = "login", what = "Inicia sessió a Exemple"),
                     Color(0xFF8193FF), onDone = { answered = "done" }, onCancel = { answered = "cancel" })
             }
         }

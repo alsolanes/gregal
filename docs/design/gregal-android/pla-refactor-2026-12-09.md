@@ -19,7 +19,7 @@ Base: **`origin/main`** (`dbb55c21`, 34 commits més nou que el `main` local ini
 | F2a · partir el fitxer per àmbits | ✅ | ViewModel **7.739 → 597 línies**; ~39 fitxers `Gregal*.kt` |
 | F2b · state holders | ✅ | **8 holders** (`Settings`, `Work`, `Vents`, `Chat`, `Shell`, `Connection`, `Content`, `Company`): **187 flows fora**; el ViewModel no en té cap |
 | F3 · paquets | ✅ | `data/` (xarxa), `state/` (8 holders + Navigator) i `ui/` (118 fitxers Compose) |
-| F4 · un sol vocabulari | ⬜ | — |
+| F4 · un sol vocabulari | ✅ | `Wind` → `Vent`: 163 símbols i 62 fitxers, manifest inclòs |
 | F5 · navegació | ✅ | `Navigator.kt` + `NavigatorTest` |
 | F6 · UI per àrea | ⬜ | Fora de l'abast |
 
@@ -181,14 +181,16 @@ commit.
 
 ---
 
-### F4 · Un sol vocabulari (paral·lel, 1 setmana)
+### F4 · Un sol vocabulari (fet al nucli)
 
-**Objectiu.** Un concepte, un nom. Avui «vent» és `Wind` al codi, «xat» és `Chat` en unes bandes i
-`Vents*` en unes altres.
+**Objectiu.** Un concepte, un nom.
 
-- Decidir el mapa (`Wind` → `Vent`, `Chat`/`VentsChat` → un sol prefix) i renombrar començant pels
-  fulls (fitxers sense dependents), després els símbols.
-- Els noms visibles a l'usuari no canvien en aquesta fase (això és F6).
+Fet: el tipus `Wind` passa a `Vent` i tots els símbols `Wind*` a `Vent*` (163 identificadors, 62
+fitxers, serveis del manifest inclosos). Els noms visibles a l'usuari no canvien.
+
+Es queden en minúscula els camps i variables interns (`windId`, `windChat`): canviar-los no aporta
+claredat i faria molt més soroll. `Chat` i `VentsChat` també es queden: són dos conceptes
+diferents (el xat de Codi i el xat dels vents).
 
 **Verificació.** Tests verds; cap `Wind*`/`Vents*` barrejat dins del mateix concepte.
 

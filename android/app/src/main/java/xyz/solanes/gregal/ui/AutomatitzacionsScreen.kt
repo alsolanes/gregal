@@ -59,7 +59,7 @@ internal data class GrupAutomatitzacio(
 internal fun agrupaAutomatitzacions(
     lang: String,
     jobs: List<JobItem>,
-    rutines: List<GregalApi.WindRutina>,
+    rutines: List<GregalApi.VentRutina>,
     fluxos: List<FlowSummary>,
     recordatoris: List<ProgramatReminder>,
 ): List<GrupAutomatitzacio> {
@@ -174,7 +174,7 @@ internal fun AutomatitzacionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 Text(tr(lang, "act.help"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp)
             }
             item(key = "local") { LocalInfoSection(vm, lang, startOpen = localOpen) }
-            item(key = "vents") { WindAutomationList(vm, lang) }
+            item(key = "vents") { VentAutomationList(vm, lang) }
             for (grup in altres) {
                 item(key = "cap-" + grup.clau) {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {

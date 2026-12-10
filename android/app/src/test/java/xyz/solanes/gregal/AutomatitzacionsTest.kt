@@ -20,7 +20,7 @@ class AutomatitzacionsTest {
             job("i1", "interval", "Mira el correu"),
             job("m1", "manual", "El que premo jo"),
         )
-        val rutines = listOf(GregalApi.WindRutina(id = "p1", wind = "xaloc", windName = "Xaloc", name = "Pla",
+        val rutines = listOf(GregalApi.VentRutina(id = "p1", wind = "xaloc", windName = "Xaloc", name = "Pla",
             kind = "daily", time = "07:00", intervalH = 24.0, prompt = "revisa", enabled = true,
             nextDue = "", nextDueAt = "dilluns", lastStatus = ""))
         val fluxos = listOf(FlowSummary(name = "Flux", slug = "flux", desc = "tres passos", steps = 3))

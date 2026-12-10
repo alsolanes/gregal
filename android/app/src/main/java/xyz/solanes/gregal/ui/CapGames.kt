@@ -67,7 +67,7 @@ fun CapCloudGame(lang: String, st: CapState, onDone: (Int) -> Unit) {
         Surface(shape = RoundedCornerShape(24.dp), color = Superficie) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WindFace(size = 40, accent = Color(st.argb), style = st.faceStyle, mood = if (over) WindMood.HAPPY else WindMood.TALKING)
+                    VentFace(size = 40, accent = Color(st.argb), style = st.faceStyle, mood = if (over) VentMood.HAPPY else VentMood.TALKING)
                     Column(Modifier.weight(1f)) {
                         Text(tr(lang, "app.cap.game.nuvols"), color = Ink, fontWeight = FontWeight.Bold)
                         Text(if (over) tr(lang, "app.cap.game.over", score) else tr(lang, "app.cap.game.nuvolsHelp"), color = Muted, fontSize = GregalSize.caption)
@@ -126,8 +126,8 @@ fun CapRpsGame(lang: String, st: CapState, onDone: (Int) -> Unit) {
                     Text(last?.let { hands[it.first] } ?: "❔", fontSize = 44.sp)
                     Text("vs", color = Muted)
                     Box(contentAlignment = Alignment.Center) {
-                        WindFace(size = 54, accent = Color(st.argb), style = st.faceStyle,
-                            mood = when { thinking -> WindMood.THINKING; last == null -> WindMood.IDLE; rpsWinner(last!!.first, last!!.second) < 0 -> WindMood.HAPPY; else -> WindMood.TALKING })
+                        VentFace(size = 54, accent = Color(st.argb), style = st.faceStyle,
+                            mood = when { thinking -> VentMood.THINKING; last == null -> VentMood.IDLE; rpsWinner(last!!.first, last!!.second) < 0 -> VentMood.HAPPY; else -> VentMood.TALKING })
                         if (!thinking) last?.let { Text(hands[it.second], fontSize = GregalSize.display, modifier = Modifier.align(Alignment.BottomEnd)) }
                     }
                 }
@@ -176,7 +176,7 @@ fun CapWardrobe(lang: String, st: CapState, fresh: List<String>, onWear: (String
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box {
-                        WindFace(size = 48, accent = Color(st.argb), style = st.faceStyle, mood = WindMood.HAPPY)
+                        VentFace(size = 48, accent = Color(st.argb), style = st.faceStyle, mood = VentMood.HAPPY)
                         capOutfitCatalog.firstOrNull { it.id == pet.outfit }?.let {
                             Text(it.emoji, fontSize = GregalSize.title, modifier = Modifier.align(if (it.spot == "top") Alignment.TopCenter else Alignment.BottomCenter))
                         }

@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
 /** Claus només-mòbil (aparellament, cua, avisos...). Manual: la web no les té.
  *  Paritat ca/en a mà, com exigeix la identitat. */
 val STR_APP_CA: Map<String, String> = mapOf(
-    // Xats dels vents: fons, bombolles i text (WindChatLook.kt).
+    // Xats dels vents: fons, bombolles i text (VentChatLook.kt).
     "app.look.wallpaper" to "Fons dels xats",
     "app.look.wallpaperAllHelp" to "Darrere de totes les converses amb els vents. Cada vent pot tenir el seu des del seu xat (… › Fons del xat).",
     "app.look.wallpaperMenu" to "Fons del xat",
@@ -35,7 +35,7 @@ val STR_APP_CA: Map<String, String> = mapOf(
     "app.look.text.gran" to "Gran",
     "app.look.dense" to "Compacte",
     "app.look.denseHelp" to "Menys aire entre missatges: hi caben més a la pantalla.",
-    // La foto d'un vent (WindPhoto.kt).
+    // La foto d'un vent (VentPhoto.kt).
     "app.photo.set" to "Posa-li una foto",
     "app.photo.change" to "Canvia la foto",
     "app.photo.remove" to "Treu la foto",
@@ -44,7 +44,7 @@ val STR_APP_CA: Map<String, String> = mapOf(
     "app.photo.cancel" to "Cancel·la",
     "app.photo.save" to "Desa",
     "app.photo.failed" to "No s’ha pogut canviar la foto del vent: %s",
-    // Treballa sol (WindAutonomy.kt).
+    // Treballa sol (VentAutonomy.kt).
     "app.autonomous.menu" to "Treballa sol",
     "app.autonomous.title" to "Deixar que %s treballi sol?",
     "app.autonomous.what" to "En aquesta conversa no et demanarà permís per a cada pas ni et farà preguntes: decidirà ell i al final et dirà què ha suposat. És per fer un projecte sencer d’una tirada.",
@@ -1935,7 +1935,7 @@ val STR_APP_CA: Map<String, String> = mapOf(
 )
 
 val STR_APP_EN: Map<String, String> = mapOf(
-    // Vent chats: wallpaper, bubbles and text (WindChatLook.kt).
+    // Vent chats: wallpaper, bubbles and text (VentChatLook.kt).
     "app.look.wallpaper" to "Chat wallpaper",
     "app.look.wallpaperAllHelp" to "Behind every conversation with the winds. Each wind can have its own from its chat (… › Chat wallpaper).",
     "app.look.wallpaperMenu" to "Chat wallpaper",
@@ -1960,7 +1960,7 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "app.look.text.gran" to "Large",
     "app.look.dense" to "Compact",
     "app.look.denseHelp" to "Less space between messages: more of them fit on screen.",
-    // A wind's photo (WindPhoto.kt).
+    // A wind's photo (VentPhoto.kt).
     "app.photo.set" to "Give it a photo",
     "app.photo.change" to "Change photo",
     "app.photo.remove" to "Remove photo",
@@ -1969,7 +1969,7 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "app.photo.cancel" to "Cancel",
     "app.photo.save" to "Save",
     "app.photo.failed" to "Could not change the wind’s photo: %s",
-    // Work on its own (WindAutonomy.kt).
+    // Work on its own (VentAutonomy.kt).
     "app.autonomous.menu" to "Work on its own",
     "app.autonomous.title" to "Let %s work on its own?",
     "app.autonomous.what" to "In this conversation it won’t ask your permission for each step or ask you questions: it decides, and at the end it tells you what it assumed. It’s for building a whole project in one go.",

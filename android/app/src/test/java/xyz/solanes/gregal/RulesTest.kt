@@ -24,15 +24,15 @@ class RulesTest {
     @get:Rule val ui = createComposeRule()
 
     @Test fun parseAndJson() {
-        val r = WindRules.parse(JSONObject("""{"alone":["a"," "],"ask":["Enviar correus"],"never":[]}"""))
+        val r = VentRules.parse(JSONObject("""{"alone":["a"," "],"ask":["Enviar correus"],"never":[]}"""))
         assertEquals(listOf("a"), r.alone)
         assertEquals(listOf("Enviar correus"), r.ask)
-        assertEquals("Enviar correus", WindRules.parse(r.toJson()).ask.single())
+        assertEquals("Enviar correus", VentRules.parse(r.toJson()).ask.single())
         for (k in listOf("title", "alone", "ask", "never", "add")) assertTrue(k, rulesCopy("ca", k) != rulesCopy("en", k))
     }
 
     @Test fun addAnExampleAndRemoveARule() {
-        var rules by mutableStateOf(WindRules(never = listOf("Esborrar res de Documents")))
+        var rules by mutableStateOf(VentRules(never = listOf("Esborrar res de Documents")))
         ui.setContent { MaterialTheme { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { RulesContent("ca", rules) { rules = it } } } }
         ui.onNodeWithText("Pregunta'm abans").assertExists()
         ui.onNodeWithText("+ Enviar qualsevol correu o missatge").performScrollTo().performClick()

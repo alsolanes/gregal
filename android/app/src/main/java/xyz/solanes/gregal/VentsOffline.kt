@@ -174,7 +174,7 @@ object OfflineLogic {
     } catch (_: Exception) { emptyList() }
 
     /** Avisos programats de la llista d'automatitzacions (només els d'un sol tret amb hora). */
-    fun remindersOf(items: List<WindAutomation>): List<MirroredReminder> = items
+    fun remindersOf(items: List<VentAutomation>): List<MirroredReminder> = items
         .filter { it.enabled && it.kind in setOf("reminder", "followup", "task") && it.repeat == "once" }
         .mapNotNull { a ->
             JobSchedule.parseInstant(a.nextAt)?.let { MirroredReminder(a.id, a.wind, a.windName, it, a.title) }
@@ -201,7 +201,7 @@ object OfflineLogic {
     fun pruneOnline(items: List<MirroredReminder>, now: Long): List<MirroredReminder> = items.filter { it.at > now }
 
     /** Les veus del servidor d'un recordatori que el mòbil ja ha avisat no tornen a sonar. */
-    fun notYetShown(novetats: List<WindNovetat>, shown: Map<String, Long>): List<WindNovetat> =
+    fun notYetShown(novetats: List<VentNovetat>, shown: Map<String, Long>): List<VentNovetat> =
         novetats.filter { it.job.isBlank() || it.job !in shown }
 
     fun pruneShown(shown: Map<String, Long>, now: Long): Map<String, Long> =
@@ -276,7 +276,7 @@ object VentsOffline {
     fun store(ctx: Context, originId: String): VentsOfflineStore =
         VentsOfflineStore(File(ctx.filesDir, "vents-offline/" + originId.replace(Regex("[^A-Za-z0-9_-]"), "_")))
 
-    /** La còpia del servidor desat (la que vigila el WindWatch), o null si no n'hi ha. */
+    /** La còpia del servidor desat (la que vigila el VentWatch), o null si no n'hi ha. */
     fun savedServer(ctx: Context): VentsOfflineStore? =
         NotificationOrigins.remote(Prefs(ctx))?.let { store(ctx, it.id) }
 }

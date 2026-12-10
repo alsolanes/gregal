@@ -25,17 +25,17 @@ class EncarrecsTest {
 
     @Test fun esVeuenElsQueTreballenIElsAcabatsRecents() {
         val items = listOf(
-            WindEncarrec(id = "a", state = "running", updated = iso(now - 3 * 86_400_000L)),
-            WindEncarrec(id = "b", state = "done", updated = iso(now - 60_000)),
-            WindEncarrec(id = "c", state = "failed", updated = iso(now - 3 * 86_400_000L)),
+            VentEncarrec(id = "a", state = "running", updated = iso(now - 3 * 86_400_000L)),
+            VentEncarrec(id = "b", state = "done", updated = iso(now - 60_000)),
+            VentEncarrec(id = "c", state = "failed", updated = iso(now - 3 * 86_400_000L)),
         )
         assertEquals(listOf("a", "b"), EncarrecLogic.visible(items, now).map { it.id })
     }
 
     @Test fun elBotoSegonsLEstat() {
-        assertEquals("stop", EncarrecLogic.action(WindEncarrec(state = "waiting")))
-        assertNull(EncarrecLogic.action(WindEncarrec(state = "done")))
-        assertNull(EncarrecLogic.action(WindEncarrec(state = "stopped", resumable = false)))
+        assertEquals("stop", EncarrecLogic.action(VentEncarrec(state = "waiting")))
+        assertNull(EncarrecLogic.action(VentEncarrec(state = "done")))
+        assertNull(EncarrecLogic.action(VentEncarrec(state = "stopped", resumable = false)))
         assertEquals("1 h 5 min", EncarrecLogic.spent(3900, "ca"))
         assertEquals("under a minute", EncarrecLogic.spent(20, "en"))
     }

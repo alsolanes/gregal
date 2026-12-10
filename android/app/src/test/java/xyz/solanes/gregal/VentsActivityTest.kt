@@ -16,7 +16,7 @@ class VentsActivityTest {
     private val zone = ZoneId.of("Europe/Madrid")
     private val today = LocalDate.of(2026, 11, 5)
 
-    private fun item(id: String, kind: String, next: String, enabled: Boolean = true) = WindAutomation(
+    private fun item(id: String, kind: String, next: String, enabled: Boolean = true) = VentAutomation(
         id = id, kind = kind, wind = "xaloc", windName = "Xaloc", windColor = "#EFA68F", windStyle = "pso",
         title = id, detail = "", repeat = if (kind == "routine") "daily" else "once", time = "08:00", intervalH = 0.0,
         enabled = enabled, nextAt = next, lastStatus = "", canPause = kind == "routine",
@@ -26,7 +26,7 @@ class VentsActivityTest {
         val raw = """{"items":[{"id":"remind-xaloc-1","kind":"followup","wind":"xaloc","wind_name":"Xaloc","title":"Com ha anat?",
             "repeat":"once","enabled":true,"next_at":"2026-11-05T18:00:00+01:00","can_pause":false}],
             "counts":{"total":1,"today":1,"week":1,"paused":0}}"""
-        val got = WindActivityJson.automations(raw)
+        val got = VentActivityJson.automations(raw)
         assertEquals(1, got.items.size)
         assertEquals("followup", got.items[0].kind)
         assertEquals(1, got.counts.today)
@@ -47,7 +47,7 @@ class VentsActivityTest {
 
     @Test fun desatParsejaIDiaRelatiu() {
         val raw = """{"items":[{"kind":"doc","title":"Informe.pdf","url":"/api/winds/doc?name=Informe.pdf","wind":"xaloc","wind_name":"Xaloc","ts":1762300000}]}"""
-        val got = WindActivityJson.saved(raw)
+        val got = VentActivityJson.saved(raw)
         assertEquals("doc", got[0].kind)
         assertTrue(isServerDocLink(got[0].url))
         val ts = today.atTime(10, 0).atZone(zone).toEpochSecond()

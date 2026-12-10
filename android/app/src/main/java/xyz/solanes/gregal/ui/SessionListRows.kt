@@ -150,7 +150,7 @@ internal fun SessionConvRow(
         // la de l'agent no en porta (era la mateixa bombolla a cada fila). El tipus, en paraules.
         if (wind != null || look.kind == ConvKind.GROUP) {
             Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                if (wind != null) WindFace(size = 28, accent = Color(wind.argb), style = wind.faceStyle)
+                if (wind != null) VentFace(size = 28, accent = Color(wind.argb), style = wind.faceStyle)
                 else Icon(Icons.Rounded.Forum, null, tint = Muted, modifier = Modifier.size(21.dp))
             }
             Spacer(Modifier.width(12.dp))

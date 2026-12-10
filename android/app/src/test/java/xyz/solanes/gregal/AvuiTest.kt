@@ -92,12 +92,12 @@ class AvuiLogicTest {
 
     @Test fun lesTranquillesNoFanSonarPeroElCursorAvanca() {
         val noves = listOf(
-            WindNovetat(10, "xaloc", "Xaloc", "heart", "fort", card = "c1"),
-            WindNovetat(20, "xaloc", "Xaloc", "heart", "fluix", card = "c2", quiet = true),
-            WindNovetat(30, "gregal", "Gregal", "heart", "nit", quiet = true),
+            VentNovetat(10, "xaloc", "Xaloc", "heart", "fort", card = "c1"),
+            VentNovetat(20, "xaloc", "Xaloc", "heart", "fluix", card = "c2", quiet = true),
+            VentNovetat(30, "gregal", "Gregal", "heart", "nit", quiet = true),
         )
-        val ts = WindWatchLogic.noves(noves, 0).second
-        val ring = WindWatchLogic.noves(WindWatchLogic.toRing(noves), 0).first
+        val ts = VentWatchLogic.noves(noves, 0).second
+        val ring = VentWatchLogic.noves(VentWatchLogic.toRing(noves), 0).first
         assertEquals(30L, ts)
         assertEquals(setOf("xaloc"), ring.keys)
         // La que sona és la que no era tranquil·la, encara que n'hi hagi una de més nova.

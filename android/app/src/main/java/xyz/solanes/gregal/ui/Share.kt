@@ -395,7 +395,7 @@ private fun Modifier.clip12() = this.then(Modifier.clip(RoundedCornerShape(12.dp
 
 /** El que algú de l'app t'ha enviat, a Desat: el missatge pintat com al xat. */
 @Composable
-fun ReceivedCard(vm: GregalViewModel, lang: String, s: WindSaved, onRemoved: () -> Unit) {
+fun ReceivedCard(vm: GregalViewModel, lang: String, s: VentSaved, onRemoved: () -> Unit) {
     var share by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,
@@ -410,7 +410,7 @@ fun ReceivedCard(vm: GregalViewModel, lang: String, s: WindSaved, onRemoved: () 
                         if (s.ts > 0) savedDay(lang, s.ts) else null).joinToString(" · "), color = Muted, fontSize = GregalSize.caption)
                 }
             }
-            WindBubble(GregalViewModel.PetMsg(from = s.windName.ifBlank { "gregal" }, text = s.text), Sea, lang = lang, showMeta = false,
+            VentBubble(GregalViewModel.PetMsg(from = s.windName.ifBlank { "gregal" }, text = s.text), Sea, lang = lang, showMeta = false,
                 onCopy = { share = true })
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { share = true }) { Text(ShareText.word(lang, "title"), color = Sea) }

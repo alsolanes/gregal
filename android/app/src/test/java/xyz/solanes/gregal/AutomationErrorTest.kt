@@ -27,9 +27,9 @@ class AutomationErrorTest {
         val vm = GregalViewModel(app).also { it.setConn(Conn("127.0.0.1", "9", "", local = true)) }
         val state = vm.work.automations
         ui.mainClock.autoAdvance = false
-        ui.setContent { WindAutomationList(vm, "ca") }
+        ui.setContent { VentAutomationList(vm, "ca") }
         // Amb el rellotge aturat, la càrrega contra el port 9 no acaba: l'error es posa a mà.
-        state.value = mapOf("" to WindAutomations(emptyList(), WindAutomationCounts(), "servidor apagat"))
+        state.value = mapOf("" to VentAutomations(emptyList(), VentAutomationCounts(), "servidor apagat"))
         ui.mainClock.advanceTimeBy(500)
         ui.onNodeWithText("servidor apagat", substring = true).assertExists()
         ui.onAllNodesWithText("%1", substring = true).assertCountEquals(0)

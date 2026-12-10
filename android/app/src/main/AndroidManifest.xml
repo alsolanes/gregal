@@ -44,20 +44,20 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service
-            android:name=".WindWatchService"
+            android:name=".VentWatchService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <receiver
             android:name=".JobAlarmReceiver"
             android:exported="false" />
         <receiver
-            android:name=".WindWatchReceiver"
+            android:name=".VentWatchReceiver"
             android:exported="false" />
         <receiver
             android:name=".AvuiActionReceiver"
             android:exported="false" />
         <receiver
-            android:name=".WindWatchBootReceiver"
+            android:name=".VentWatchBootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -137,7 +137,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- B7: push FCM amb id opac. La classe només existeix si l'APK es compila amb
              configuració de Firebase (gregal.fcm.*); si no, el servei queda desactivat
-             i l'app fa servir el sondeig de sempre (WindWatch). -->
+             i l'app fa servir el sondeig de sempre (VentWatch). -->
         <service
             android:name=".fcm.FcmService"
             android:enabled="${gregalFcm}"

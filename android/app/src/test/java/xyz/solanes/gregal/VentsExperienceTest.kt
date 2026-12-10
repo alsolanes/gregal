@@ -126,10 +126,10 @@ class VentsExperienceTest {
         val wind = Vent("same-id", "Marinada", "#EFC69A", "calma", persona = "Escolto amb calma.")
         var closed = false
         var completion: ((Boolean) -> Unit)? = null
-        var saved: WindDraft? = null
+        var saved: VentDraft? = null
         ui.setContent { CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
             MaterialTheme(colorScheme = LightPal.scheme()) {
-                WindEditor("ca", wind, { closed = true }, { _, _, _, _ -> error("unexpected suggestion") }, { draft, done -> saved = draft; completion = done })
+                VentEditor("ca", wind, { closed = true }, { _, _, _, _ -> error("unexpected suggestion") }, { draft, done -> saved = draft; completion = done })
             }
         } }
         ui.onNodeWithText(tr("ca", "app.vents.galleryTitle")).assertDoesNotExist()
@@ -166,10 +166,10 @@ class VentsExperienceTest {
 
     @Test fun profileShowsActualKnowledgeAndSeparatePersonalMemory() {
         val wind = Vent("a", "Marinada", "#EFC69A", "calma", persona = "Escolto amb calma.")
-        val profile = WindProfile(wind, "Coneixement real del servidor", "Memòria personal real")
+        val profile = VentProfile(wind, "Coneixement real del servidor", "Memòria personal real")
         ui.setContent { CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
             MaterialTheme(colorScheme = LightPal.scheme()) {
-                WindProfileContent(vm(), "ca", wind, profile, false, null, emptyList(), emptyList(), {}, {}, {}, { _, _ -> error("unexpected write") })
+                VentProfileContent(vm(), "ca", wind, profile, false, null, emptyList(), emptyList(), {}, {}, {}, { _, _ -> error("unexpected write") })
             }
         } }
         ui.onNodeWithText(tr("ca", "app.vents.memory")).performClick()
@@ -185,7 +185,7 @@ class VentsExperienceTest {
         var opened = false
         ui.setContent { CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
             MaterialTheme(colorScheme = LightPal.scheme()) {
-                WindBubble(GregalViewModel.PetMsg("pet", "https://example.org: una descoberta", "x", "Xaloc"),
+                VentBubble(GregalViewModel.PetMsg("pet", "https://example.org: una descoberta", "x", "Xaloc"),
                     androidx.compose.ui.graphics.Color(wind.argb), speaker = wind, speakerName = wind.name, onSpeakerClick = { opened = true })
             }
         } }

@@ -364,7 +364,7 @@ private fun OrdButton(label: String, primary: Boolean, modifier: Modifier = Modi
 
 /** Targeta de handoff al fil: la feina espera que la persona faci una cosa a l'ordinador. */
 @Composable
-internal fun HandoffCard(conn: Conn, lang: String, a: GregalApi.WindAsk, accent: Color, onDone: () -> Unit, onCancel: () -> Unit) {
+internal fun HandoffCard(conn: Conn, lang: String, a: GregalApi.VentAsk, accent: Color, onDone: () -> Unit, onCancel: () -> Unit) {
     var open by remember(a.key) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().clip(GregalShape.lg).background(Superficie).border(1.dp, accent.copy(alpha = .45f), GregalShape.lg)

@@ -113,7 +113,7 @@ class NotifPermissionActivity : ComponentActivity() {
         NotifPermission.pending = false
         if (granted) {
             // Ara sí que pot sonar: rearma el vigilant i el registre de push.
-            try { WindWatch.schedule(applicationContext) } catch (_: Exception) {}
+            try { VentWatch.schedule(applicationContext) } catch (_: Exception) {}
         }
         finish()
     }

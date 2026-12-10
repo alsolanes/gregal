@@ -698,15 +698,15 @@ class GregalApi(val base: String, val token: String) {
     fun getWindsRaw(): String = read("/api/winds")
 
     fun saveWind(name: String, color: String, role: String, style: String = "pso", persona: String = "", id: String = "", avatar: String = "") {
-        val payload = JSONObject(WindRequests.save(name, color, role, style, persona, avatar = avatar))
+        val payload = JSONObject(VentRequests.save(name, color, role, style, persona, avatar = avatar))
         if (id.isNotBlank()) payload.put("id", id)
         post("/api/winds", payload)
     }
 
-    fun getWindProfile(id: String): WindProfile = WindProfile.parse(
+    fun getWindProfile(id: String): VentProfile = VentProfile.parse(
         read("/api/winds/profile?wind=${URLEncoder.encode(id, "UTF-8")}"))
 
-    fun updateWindKnowledge(id: String, text: String): WindProfile = WindProfile.parse(
+    fun updateWindKnowledge(id: String, text: String): VentProfile = VentProfile.parse(
         read("/api/winds/memory", "POST", JSONObject().put("wind", id).put("text", text).toString()))
 
     /** Proposta de persona i cara per a un vent nou (feta amb la IA). */
@@ -783,14 +783,14 @@ class GregalApi(val base: String, val token: String) {
     }
 
     /** Information snapshots, not conversation backups. Record IDs are NOT wind IDs. */
-    data class WindLibraryItem(
+    data class VentLibraryItem(
         val id: String, val kind: String, val wind: Vent,
         val memory: String = "", val knowledge: String = "",
         val skills: List<Coneixement> = emptyList(), val created: String = "", val origin: String = "",
     ) {
         val restorable: Boolean get() = kind == "archived" || kind == "recovered"
         // Active/recovered snapshots get a new timestamp on every GET.
-        fun sameInformation(other: WindLibraryItem): Boolean =
+        fun sameInformation(other: VentLibraryItem): Boolean =
             id == other.id && kind == other.kind && wind == other.wind && memory == other.memory &&
                 knowledge == other.knowledge && skills.sortedBy { it.nom } == other.skills.sortedBy { it.nom }
     }
@@ -824,7 +824,7 @@ class GregalApi(val base: String, val token: String) {
         @Volatile
         var onUnauthorized: ((base: String, token: String) -> Unit)? = null
 
-        fun parseWindLibrary(raw: String): List<WindLibraryItem> {
+        fun parseWindLibrary(raw: String): List<VentLibraryItem> {
             val items = GregalJson.decodeFromString<LibraryDto>(raw).items ?: throw IllegalArgumentException("Invalid library: no items")
             return items.map { item ->
                 val id = requireNotNull(item.id) { "Invalid library identity" }
@@ -832,7 +832,7 @@ class GregalApi(val base: String, val token: String) {
                 val windObj = requireNotNull(item.wind) { "Invalid library wind" }
                 val wind = Vent.parse(JsonObject(mapOf("winds" to JsonArray(listOf(windObj)))).toString()).single()
                 require(id.isNotBlank() && wind.id.isNotBlank()) { "Invalid library identity" }
-                WindLibraryItem(id, kind, wind, item.memory, item.knowledge,
+                VentLibraryItem(id, kind, wind, item.memory, item.knowledge,
                     item.skills.map { sk ->
                         val name = sk.name
                         require(name.isNotBlank()) { "Invalid library skill" }
@@ -842,7 +842,7 @@ class GregalApi(val base: String, val token: String) {
         }
     }
 
-    fun getWindLibrary(): List<WindLibraryItem> = parseWindLibrary(read("/api/winds/library"))
+    fun getWindLibrary(): List<VentLibraryItem> = parseWindLibrary(read("/api/winds/library"))
 
     fun restoreWindLibrary(sourceId: String) {
         val result = postAs<OkDto>("/api/winds/library", JSONObject().put("action", "restore").put("source", sourceId))
@@ -856,10 +856,10 @@ class GregalApi(val base: String, val token: String) {
     }
 
     /** Resum de tots els vents: rol + índex de coneixements (selector de membres). */
-    data class WindResum(val id: String, val nom: String, val rol: String, val coneixements: List<Coneixement>)
+    data class VentResum(val id: String, val nom: String, val rol: String, val coneixements: List<Coneixement>)
 
     /** Estat d'una sessió d'estudi «fes-te expert» d'un vent. */
-    data class WindExpert(
+    data class VentExpert(
         val wind: String,
         val tema: String,
         val fase: String,      // "" | cerca | apren | fet | error
@@ -874,9 +874,9 @@ class GregalApi(val base: String, val token: String) {
         val progres: Float get() = if (passos <= 0) 0f else (pas.coerceIn(0, passos) / passos.toFloat()) * .9f + (if (exit) .1f else 0f)
     }
 
-    fun getWindsResum(): List<WindResum> =
+    fun getWindsResum(): List<VentResum> =
         getAs<ResumDto>("/api/winds/resum").vents.map { v ->
-            WindResum(v.id, v.nom, v.rol, v.coneixements.map { it.toConeixement(withBody = false) })
+            VentResum(v.id, v.nom, v.rol, v.coneixements.map { it.toConeixement(withBody = false) })
         }
 
     /** Colles predefinides (Dia a dia, Ciència de dades, Software i seguretat). */
@@ -922,17 +922,17 @@ class GregalApi(val base: String, val token: String) {
         read("/api/winds", "DELETE", JSONObject().put("id", id).toString())
     }
 
-    fun windChat(windId: String, message: String, cont: Boolean = false, session: String = "", autonomous: Boolean = false): WindReply =
+    fun windChat(windId: String, message: String, cont: Boolean = false, session: String = "", autonomous: Boolean = false): VentReply =
         windReplyOf(read(windThreadPath("/api/winds/chat", session), "POST", windChatPayload(windId, message, cont, autonomous = autonomous).toString()))
 
     /** Sessions d'un vent: fils separats d'un mateix vent (com /api/sessions del xat general). */
-    fun windSessions(windId: String): List<WindSessionInfo> =
-        getAs<WindSessionsDto>("/api/winds/sessions?wind=" + URLEncoder.encode(windId, "UTF-8")).sessions.map { s ->
-            WindSessionInfo(s.name, s.title, s.msgs, s.whenText, s.current)
+    fun windSessions(windId: String): List<VentSessionInfo> =
+        getAs<VentSessionsDto>("/api/winds/sessions?wind=" + URLEncoder.encode(windId, "UTF-8")).sessions.map { s ->
+            VentSessionInfo(s.name, s.title, s.msgs, s.whenText, s.current)
         }
 
     /** Les converses recents amb tots els vents, de la més nova a la més vella (màxim 12). */
-    fun windThreads(): List<WindThread> = getAs<WindThreadsDto>("/api/winds/threads").threads
+    fun windThreads(): List<VentThread> = getAs<VentThreadsDto>("/api/winds/threads").threads
 
     /** Crea una sessió nova del vent i l'activa (el fil del vent comença de zero). */
     fun windSessionNew(windId: String): String =
@@ -985,10 +985,10 @@ class GregalApi(val base: String, val token: String) {
         return CapState(name = o.name, color = o.color, style = o.style)
     }
 
-    fun windTasks(): List<WindTask> {
+    fun windTasks(): List<VentTask> {
         fun ms(s: String): Long = try { java.time.Instant.parse(s).toEpochMilli() } catch (_: Exception) { 0L }
-        return getAs<WindTasksDto>("/api/winds/tasks?summary=1").tasks.map { t ->
-            WindTask(
+        return getAs<VentTasksDto>("/api/winds/tasks?summary=1").tasks.map { t ->
+            VentTask(
                 id = t.id, task = t.task, workspace = t.workspace,
                 thread = t.thread, created = ms(t.created), updated = ms(t.updated),
                 status = t.status,
@@ -1011,7 +1011,7 @@ class GregalApi(val base: String, val token: String) {
 
     /** Veus proactives posteriors a desDe (unix). Lleuger: el vigilant ho
      *  crida en segon pla sense descarregar historials. */
-    fun windNovetats(desDe: Long): List<WindNovetat> =
+    fun windNovetats(desDe: Long): List<VentNovetat> =
         AvuiJson.novetats(read("/api/winds/novetats?des_de=$desDe"))
 
     /** La safata «Avui» (GET /api/winds/avui). */
@@ -1065,24 +1065,24 @@ class GregalApi(val base: String, val token: String) {
         LocalJson.located(read("/api/winds/local/locate", "POST", LocalJson.locateBody(lat, lon).toString()))
 
     /** Resposta d'un torn amb streaming (SSE per POST). */
-    sealed interface WindStreamEvent {
-        data class Phase(val phase: String) : WindStreamEvent
+    sealed interface VentStreamEvent {
+        data class Phase(val phase: String) : VentStreamEvent
         /** [winds]: els vents que l'eina wind consulta (ids ja resolts pel servidor). */
-        data class Activity(val phase: String, val tool: String = "", val step: Int = 0, val winds: List<String> = emptyList()) : WindStreamEvent
-        data class Token(val token: String) : WindStreamEvent
+        data class Activity(val phase: String, val tool: String = "", val step: Int = 0, val winds: List<String> = emptyList()) : VentStreamEvent
+        data class Token(val token: String) : VentStreamEvent
         /** Tempesta: l'estat de cada agent (winds_tempesta.go). */
-        data class Tempesta(val agents: List<TempestaAgent>) : WindStreamEvent
-        data class DoneWind(val reply: WindReply) : WindStreamEvent
-        data class DoneRotllana(val wind: String, val text: String, val history: List<GregalViewModel.PetMsg>, val parcial: Boolean = false, val silenci: Boolean = false, val failed: List<String> = emptyList()) : WindStreamEvent
-        data class Error(val message: String) : WindStreamEvent
+        data class Tempesta(val agents: List<TempestaAgent>) : VentStreamEvent
+        data class DoneWind(val reply: VentReply) : VentStreamEvent
+        data class DoneRotllana(val wind: String, val text: String, val history: List<GregalViewModel.PetMsg>, val parcial: Boolean = false, val silenci: Boolean = false, val failed: List<String> = emptyList()) : VentStreamEvent
+        data class Error(val message: String) : VentStreamEvent
         /** Un vent espera una resposta (aprovació o pregunta). */
-        data class Ask(val ask: WindAsk) : WindStreamEvent
+        data class Ask(val ask: VentAsk) : VentStreamEvent
         /** La petició ja no espera (contestada, caducada o torn aturat). */
-        data class AskResolved(val key: String) : WindStreamEvent
+        data class AskResolved(val key: String) : VentStreamEvent
         /** El que has escrit mentre treballava i ja no ha arribat a llegir: s'envia després. */
-        data class SteerUnread(val texts: List<String>) : WindStreamEvent
+        data class SteerUnread(val texts: List<String>) : VentStreamEvent
         /** El vent ha escrit un document (066): du el seu scope ("mine"). */
-        data class DocChanged(val doc: DocRef) : WindStreamEvent
+        data class DocChanged(val doc: DocRef) : VentStreamEvent
         /**
          * El rastre del torn (winds_trace.go): raonament ([kind] thinking, [text]),
          * l'inici d'una crida (tool: [id], [tool], [args]) i el seu resultat
@@ -1091,11 +1091,11 @@ class GregalApi(val base: String, val token: String) {
         data class Trace(
             val kind: String, val step: Int = 0, val id: String = "", val tool: String = "",
             val args: String = "", val text: String = "", val result: String = "", val ok: Boolean? = null,
-        ) : WindStreamEvent
+        ) : VentStreamEvent
     }
 
     /** Una aprovació («approve») o una pregunta amb opcions («question») d'un vent. */
-    data class WindAsk(
+    data class VentAsk(
         val key: String, val type: String, val query: String = "",
         val options: List<Pair<String, String>> = emptyList(),
         val name: String = "", val kind: String = "", val what: String = "", val reason: String = "",
@@ -1108,7 +1108,7 @@ class GregalApi(val base: String, val token: String) {
     )
 
     /** GET /api/winds/pending: el que els vents esperen (si l'app s'havia tancat). */
-    fun getWindAsks(): List<WindAsk> {
+    fun getWindAsks(): List<VentAsk> {
         val arr = getAs<PendingDto>("/api/winds/pending").pending ?: throw IOException("resposta sense pending (servidor antic?)")
         return arr.map { it.toAsk() }.filter { it.key.isNotBlank() }
     }
@@ -1126,18 +1126,18 @@ class GregalApi(val base: String, val token: String) {
      * Llegeix un SSE (event:/data:) cridant onEvent a mesura que arriba.
      * Pur excepte la lectura: parseWindStreamEvent es pot provar sol.
      */
-    fun streamPost(path: String, payload: JSONObject, onEvent: (WindStreamEvent) -> Unit) =
+    fun streamPost(path: String, payload: JSONObject, onEvent: (VentStreamEvent) -> Unit) =
         sseLoop(path, payload) { ev, data ->
             val e = parseWindStreamEvent(ev, data)
-            if (e is WindStreamEvent.Error) throw ApiException(e.message.ifBlank { "stream error" })
+            if (e is VentStreamEvent.Error) throw ApiException(e.message.ifBlank { "stream error" })
             if (e != null) onEvent(e)
-            e is WindStreamEvent.DoneWind || e is WindStreamEvent.DoneRotllana
+            e is VentStreamEvent.DoneWind || e is VentStreamEvent.DoneRotllana
         }
 
     /**
      * El Ventet en flux (POST /api/winds/cap/stream): onText rep el text de la
      * resposta a mesura que s'escriu; torna la decisió del done. Sense la ruta
-     * (servidor antic), WindStreamUnavailable i el POST de sempre.
+     * (servidor antic), VentStreamUnavailable i el POST de sempre.
      */
     fun capAskStream(message: String, lang: String, force: String = "", onText: (String) -> Unit): CapDecision {
         var done: CapDecision? = null
@@ -1160,9 +1160,9 @@ class GregalApi(val base: String, val token: String) {
             val code = r.code
             // Only an explicit unsupported route may be retried as a classic POST.
             // Timeout, server error, or EOF may mean tools have ALREADY run.
-            if (code in listOf(404, 405, 501)) throw WindStreamUnavailable()
+            if (code in listOf(404, 405, 501)) throw VentStreamUnavailable()
             if (code !in 200..299) throw ApiException("HTTP $code: ${bodyText(r).take(200)}")
-            if (r.header("Content-Type").orEmpty().startsWith("text/html")) throw WindStreamUnavailable()
+            if (r.header("Content-Type").orEmpty().startsWith("text/html")) throw VentStreamUnavailable()
             // El servidor ja ha acceptat el torn: si ara cau la xarxa (has
             // sortit de l'app, el mòbil l'ha congelada), el torn hi segueix.
             try {
@@ -1203,51 +1203,51 @@ class GregalApi(val base: String, val token: String) {
         failure?.let { throw it }
     }
 
-    fun parseWindStreamEvent(event: String?, data: String): WindStreamEvent? {
+    fun parseWindStreamEvent(event: String?, data: String): VentStreamEvent? {
         if (data.isEmpty()) return null
         val o = try { GregalJson.parseToJsonElement(data) as? JsonObject } catch (_: Exception) { null } ?: return null
         return when (event) {
-            "phase" -> WindStreamEvent.Phase(if (o.containsKey("phase")) o.str("phase") else "working")
+            "phase" -> VentStreamEvent.Phase(if (o.containsKey("phase")) o.str("phase") else "working")
             "activity" -> {
                 val a = GregalJson.decodeFromJsonElement<ActivityDto>(o)
-                WindStreamEvent.Activity(a.phase, a.tool.take(48), a.step.coerceAtLeast(0), a.winds)
+                VentStreamEvent.Activity(a.phase, a.tool.take(48), a.step.coerceAtLeast(0), a.winds)
             }
-            "token" -> WindStreamEvent.Token(o.str("token"))
-            "tempesta" -> WindStreamEvent.Tempesta(TempestaAgent.listOf(data))
+            "token" -> VentStreamEvent.Token(o.str("token"))
+            "tempesta" -> VentStreamEvent.Tempesta(TempestaAgent.listOf(data))
             "done" -> if (o.containsKey("history") && o["reply"] is JsonObject) {
                 val d = GregalJson.decodeFromJsonElement<RotllanaDoneDto>(o)
                 val hist = d.history.map { it.toPetMsg() }
-                WindStreamEvent.DoneRotllana(d.reply?.wind.orEmpty(), d.reply?.text.orEmpty(),
+                VentStreamEvent.DoneRotllana(d.reply?.wind.orEmpty(), d.reply?.text.orEmpty(),
                     if (d.parcial) markParcial(hist) else hist, d.parcial, d.silenci, d.failed)
             } else {
-                WindStreamEvent.DoneWind(windReplyOf(o))
+                VentStreamEvent.DoneWind(windReplyOf(o))
             }
-            "error" -> WindStreamEvent.Error(if (o.containsKey("error")) o.str("error") else "error")
+            "error" -> VentStreamEvent.Error(if (o.containsKey("error")) o.str("error") else "error")
             "approve_request", "question_request" ->
-                GregalJson.decodeFromJsonElement<WindAskDto>(o).toAsk().takeIf { it.key.isNotBlank() }?.let { WindStreamEvent.Ask(it) }
-            "ask_resolved" -> WindStreamEvent.AskResolved(o.str("key"))
+                GregalJson.decodeFromJsonElement<VentAskDto>(o).toAsk().takeIf { it.key.isNotBlank() }?.let { VentStreamEvent.Ask(it) }
+            "ask_resolved" -> VentStreamEvent.AskResolved(o.str("key"))
             "steer_unread" -> (o["texts"] as? kotlinx.serialization.json.JsonArray)
                 ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.takeIf(String::isNotEmpty) }
-                ?.takeIf { it.isNotEmpty() }?.let { WindStreamEvent.SteerUnread(it) }
-            "doc_changed" -> DocsJson.changed(data)?.let { WindStreamEvent.DocChanged(it) }
+                ?.takeIf { it.isNotEmpty() }?.let { VentStreamEvent.SteerUnread(it) }
+            "doc_changed" -> DocsJson.changed(data)?.let { VentStreamEvent.DocChanged(it) }
             "trace" -> GregalJson.decodeFromJsonElement<TraceDto>(o).takeIf { it.kind.isNotBlank() }?.let { t ->
-                WindStreamEvent.Trace(t.kind, t.step.coerceAtLeast(0), t.id, t.tool.take(64), t.args, t.text, t.result, t.ok)
+                VentStreamEvent.Trace(t.kind, t.step.coerceAtLeast(0), t.id, t.tool.take(64), t.args, t.text, t.result, t.ok)
             }
             else -> null
         }
     }
 
-    private fun windReplyOf(raw: String): WindReply = windReplyOf(GregalJson.parseToJsonElement(raw) as JsonObject)
+    private fun windReplyOf(raw: String): VentReply = windReplyOf(GregalJson.parseToJsonElement(raw) as JsonObject)
 
-    private fun windReplyOf(o: JsonObject): WindReply {
-        val d = GregalJson.decodeFromJsonElement<WindReplyDto>(o)
+    private fun windReplyOf(o: JsonObject): VentReply {
+        val d = GregalJson.decodeFromJsonElement<VentReplyDto>(o)
         val reminds = d.actions.filter { it.kind == "remind" }.map { it.at }.filter { it.isNotBlank() }
         val follow = d.actions.filter { it.kind == "remind" || it.kind == "followup" }
         val remindAt = follow.mapNotNull { a ->
             runCatching { java.time.OffsetDateTime.parse(a.atIso).toInstant().toEpochMilli() }.getOrNull()
         }
-        val actions = follow.map { a -> WindTurnAction(a.id, a.kind, a.atIso, a.text) }
-        return WindReply(d.reply, reminds, d.parcial, remindAt, actions)
+        val actions = follow.map { a -> VentTurnAction(a.id, a.kind, a.atIso, a.text) }
+        return VentReply(d.reply, reminds, d.parcial, remindAt, actions)
     }
 
     /** Marca l'última resposta del vent com a parcial (botó «continua»). */
@@ -1263,7 +1263,7 @@ class GregalApi(val base: String, val token: String) {
      * cridant cau al clàssic.
      */
     private fun windChatPayload(windId: String, message: String, cont: Boolean, tempesta: Boolean = false, autonomous: Boolean = false): JSONObject =
-        JSONObject(if (cont) WindRequests.chatContinue(windId) else WindRequests.chat(windId, message, tempesta, autonomous))
+        JSONObject(if (cont) VentRequests.chatContinue(windId) else VentRequests.chat(windId, message, tempesta, autonomous))
 
     // Older servers ignore this query parameter, but reject unknown JSON fields.
     private fun windThreadPath(path: String, session: String): String {
@@ -1272,18 +1272,18 @@ class GregalApi(val base: String, val token: String) {
         return path + separator + "session=" + URLEncoder.encode(session, "UTF-8")
     }
 
-    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, onEvent: (WindStreamEvent) -> Unit): WindReply {
-        var done: WindReply? = null
+    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, onEvent: (VentStreamEvent) -> Unit): VentReply {
+        var done: VentReply? = null
         streamPost(windThreadPath("/api/winds/chat/stream", session), windChatPayload(windId, message, cont, tempesta, autonomous)) { e ->
-            if (e is WindStreamEvent.DoneWind) done = e.reply else onEvent(e)
+            if (e is VentStreamEvent.DoneWind) done = e.reply else onEvent(e)
         }
         return done ?: throw StreamLost(null)
     }
 
-    fun rotllanaChatStream(rotllanaId: String, message: String, wind: String = "", cont: Boolean = false, onEvent: (WindStreamEvent) -> Unit): Triple<String, String, List<GregalViewModel.PetMsg>> {
-        var done: WindStreamEvent.DoneRotllana? = null
+    fun rotllanaChatStream(rotllanaId: String, message: String, wind: String = "", cont: Boolean = false, onEvent: (VentStreamEvent) -> Unit): Triple<String, String, List<GregalViewModel.PetMsg>> {
+        var done: VentStreamEvent.DoneRotllana? = null
         streamPost("/api/winds/rotllana/stream", JSONObject(if (cont) RotllanaRequests.chatContinue(rotllanaId, wind) else RotllanaRequests.chat(rotllanaId, message, wind))) { e ->
-            if (e is WindStreamEvent.DoneRotllana) done = e
+            if (e is VentStreamEvent.DoneRotllana) done = e
             onEvent(e)
         }
         val d = done ?: throw StreamLost(null)
@@ -1291,7 +1291,7 @@ class GregalApi(val base: String, val token: String) {
     }
 
     /** Encàrrecs d'un vent, del més nou al més vell (GET /api/winds/encarrecs). */
-    fun windEncarrecs(wind: String): List<WindEncarrec> =
+    fun windEncarrecs(wind: String): List<VentEncarrec> =
         getAs<EncarrecsDto>("/api/winds/encarrecs?wind=" + URLEncoder.encode(wind, "UTF-8")).items
 
     /** Atura ("stop") o reprèn ("resume") un encàrrec. */
@@ -1340,7 +1340,7 @@ class GregalApi(val base: String, val token: String) {
     }
 
     /** Rutina d'un vent: feina programada que corre el vent de veres (LLM + eines). */
-    data class WindRutina(
+    data class VentRutina(
         val id: String, val wind: String, val windName: String, val name: String,
         val kind: String, val time: String, val intervalH: Double, val prompt: String,
         val enabled: Boolean, val nextDue: String, val nextDueAt: String, val lastStatus: String,
@@ -1357,9 +1357,9 @@ class GregalApi(val base: String, val token: String) {
         return null
     }
 
-    fun getWindRutines(): List<WindRutina> =
+    fun getWindRutines(): List<VentRutina> =
         getAs<RutinesDto>("/api/winds/rutines").rutines.map { x ->
-            WindRutina(x.id, x.wind, x.windName, x.name, x.kind, x.time, x.intervalH, x.prompt,
+            VentRutina(x.id, x.wind, x.windName, x.name, x.kind, x.time, x.intervalH, x.prompt,
                 x.enabled, x.nextDue, x.nextDueAt, x.lastStatus)
         }
 
@@ -1376,16 +1376,16 @@ class GregalApi(val base: String, val token: String) {
         postAs<OkDto>("/api/winds/rutines/delete", JSONObject().put("id", id)).ok ?: false
 
     /** Preferència d'organització: una secció temàtica de la llista de converses. */
-    data class WindSection(
+    data class VentSection(
         val id: String, val name: String, val items: List<String>,
     )
 
     /** Favorits i seccions de la llista de converses; iguals a totes les pantalles. */
     data class WindsMeta(
-        val favorites: List<String>, val sections: List<WindSection>,
+        val favorites: List<String>, val sections: List<VentSection>,
     ) {
         fun isFavorite(key: String): Boolean = key in favorites
-        fun sectionOf(key: String): WindSection? = sections.firstOrNull { s -> key in s.items }
+        fun sectionOf(key: String): VentSection? = sections.firstOrNull { s -> key in s.items }
     }
 
     /**
@@ -1412,7 +1412,7 @@ class GregalApi(val base: String, val token: String) {
 
     fun getWindsMeta(): WindsMeta {
         val m = getAs<MetaDto>("/api/winds/meta").meta ?: MetaBodyDto()
-        return WindsMeta(m.favorites, m.sections.map { s -> WindSection(s.id, s.name, s.items) })
+        return WindsMeta(m.favorites, m.sections.map { s -> VentSection(s.id, s.name, s.items) })
     }
 
     /** Desa favorits i seccions sencers (la UI hi envia sempre l'estat complet). */
@@ -1473,9 +1473,9 @@ class GregalApi(val base: String, val token: String) {
         return postAs<WikiPageRefDto>("/api/winds/wiki/summary", body).page?.toPage()
     }
 
-    fun getWindExpert(windId: String): WindExpert {
+    fun getWindExpert(windId: String): VentExpert {
         val o = getAs<ExpertDto>("/api/winds/expert?wind=${URLEncoder.encode(windId, "UTF-8")}")
-        return WindExpert(o.wind, o.tema, o.fase, o.pas, o.passos, o.iniciat, o.acabat, o.error)
+        return VentExpert(o.wind, o.tema, o.fase, o.pas, o.passos, o.iniciat, o.acabat, o.error)
     }
 
     fun getJobs(): List<JobItem> =
@@ -1562,7 +1562,7 @@ class GregalApi(val base: String, val token: String) {
 class ApiException(msg: String) : Exception(msg)
 
 /** Known absent endpoint only: safe to fall back without executing work twice. */
-class WindStreamUnavailable : Exception("SSE endpoint unavailable")
+class VentStreamUnavailable : Exception("SSE endpoint unavailable")
 
 /**
  * El flux s'ha tallat després que el servidor acceptés el torn (sortir de
@@ -1631,14 +1631,14 @@ internal fun parseDirs(raw: String): DirsInfo {
 
 /** Lectura pura de les respostes de la safata «Avui» i de les novetats (es prova sense xarxa). */
 object AvuiJson {
-    fun novetats(raw: String): List<WindNovetat> =
+    fun novetats(raw: String): List<VentNovetat> =
         GregalJson.decodeFromString<NovetatsDto>(raw).novetats.mapNotNull(::novetat)
 
     /** Resposta de GET /api/winds/novetats?id=… (lectura d'un push). */
-    fun novetat(raw: String): WindNovetat? = GregalJson.decodeFromString<NovetatDto1>(raw).novetat?.let(::novetat)
+    fun novetat(raw: String): VentNovetat? = GregalJson.decodeFromString<NovetatDto1>(raw).novetat?.let(::novetat)
 
-    private fun novetat(j: NovetatDto): WindNovetat? =
-        if (j.text.isBlank()) null else WindNovetat(
+    private fun novetat(j: NovetatDto): VentNovetat? =
+        if (j.text.isBlank()) null else VentNovetat(
             ts = j.ts, wind = j.wind, name = j.name, source = j.source, text = j.text,
             job = j.job, card = j.card, quiet = j.quiet, messageId = j.messageId,
             id = j.id, owner = j.owner, read = j.read, conversation = j.conversation,
@@ -1899,11 +1899,11 @@ internal class MsgShotDto(val id: String = "", val title: String = "", val url: 
 
 @Serializable internal class HistoryDto(val history: List<PetMsgDto> = emptyList(), val session: String = "", val busy: Boolean = false)
 
-@Serializable internal class WindTextDto(val wind: String = "", val text: String = "")
+@Serializable internal class VentTextDto(val wind: String = "", val text: String = "")
 
 @Serializable
 internal class RotllanaDoneDto(
-    val reply: WindTextDto? = null,
+    val reply: VentTextDto? = null,
     val history: List<PetMsgDto> = emptyList(),
     val parcial: Boolean = false,
     val silenci: Boolean = false,
@@ -1917,7 +1917,7 @@ internal class TurnActionDto(
 )
 
 @Serializable
-internal class WindReplyDto(val reply: String = "", val parcial: Boolean = false, val actions: List<TurnActionDto> = emptyList())
+internal class VentReplyDto(val reply: String = "", val parcial: Boolean = false, val actions: List<TurnActionDto> = emptyList())
 
 @Serializable internal class TraceDto(val kind: String = "", val step: Int = 0, val id: String = "", val tool: String = "",
     val args: String = "", val text: String = "", val result: String = "", val ok: Boolean? = null)
@@ -1927,13 +1927,13 @@ internal class WindReplyDto(val reply: String = "", val parcial: Boolean = false
 @Serializable internal class AskOptionDto(val label: String = "", val description: String = "")
 
 @Serializable
-internal class WindAskDto(
+internal class VentAskDto(
     val key: String = "", val type: String = "", val query: String = "",
     val options: List<AskOptionDto> = emptyList(),
     val name: String = "", val kind: String = "", val what: String = "", val reason: String = "",
     val wind: String = "", val detail: String = "", val canRemember: Boolean = false,
 ) {
-    fun toAsk() = GregalApi.WindAsk(
+    fun toAsk() = GregalApi.VentAsk(
         key = key, type = type.ifBlank { "approve" }, query = query,
         options = options.map { it.label to it.description }.filter { it.first.isNotBlank() },
         name = name, kind = kind, what = what, reason = reason, wind = wind, detail = detail,
@@ -1941,7 +1941,7 @@ internal class WindAskDto(
     )
 }
 
-@Serializable internal class PendingDto(val pending: List<WindAskDto>? = null)
+@Serializable internal class PendingDto(val pending: List<VentAskDto>? = null)
 
 @Serializable
 internal class ConeixementDto(val nom: String = "", val titol: String = "", val descripcio: String = "", val cos: String = "") {
@@ -2018,14 +2018,14 @@ data class CrewStatus(
 )
 
 @Serializable
-internal class WindSessionDto(
+internal class VentSessionDto(
     val name: String = "", val title: String = "", val msgs: Int = 0,
     @SerialName("when") val whenText: String = "", val current: Boolean = false,
 )
 
-@Serializable internal class WindSessionsDto(val sessions: List<WindSessionDto> = emptyList())
+@Serializable internal class VentSessionsDto(val sessions: List<VentSessionDto> = emptyList())
 
-@Serializable internal class WindThreadsDto(val threads: List<WindThread> = emptyList())
+@Serializable internal class VentThreadsDto(val threads: List<VentThread> = emptyList())
 
 @Serializable
 internal class CapPlayDto(val pet: CapPet? = null, val say: String = "", val unlocked: List<String> = emptyList())
@@ -2045,14 +2045,14 @@ internal class SummaryItemDto(
 @Serializable internal class SummariesDto(val items: List<SummaryItemDto> = emptyList())
 
 @Serializable
-internal class WindTaskDto(
+internal class VentTaskDto(
     val id: String = "", val task: String = "", val workspace: String = "", val thread: String = "",
     val created: String = "", val updated: String = "", val status: String = "",
     val agents: Map<String, JsonElement> = emptyMap(), val files: List<String> = emptyList(),
     val result: String = "", val error: String = "",
 )
 
-@Serializable internal class WindTasksDto(val tasks: List<WindTaskDto> = emptyList())
+@Serializable internal class VentTasksDto(val tasks: List<VentTaskDto> = emptyList())
 
 @Serializable
 internal class FileDto(val binary: Boolean = false, @SerialName("too_big") val tooBig: Boolean = false, val content: String = "")

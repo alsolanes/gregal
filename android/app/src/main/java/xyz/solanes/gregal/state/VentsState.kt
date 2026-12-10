@@ -1,7 +1,7 @@
 package xyz.solanes.gregal.state
 import xyz.solanes.gregal.ui.*
 import xyz.solanes.gregal.GregalViewModel.PetMsg
-import xyz.solanes.gregal.GregalViewModel.WindLibraryState
+import xyz.solanes.gregal.GregalViewModel.VentLibraryState
 import xyz.solanes.gregal.*
 import xyz.solanes.gregal.data.*
 
@@ -21,32 +21,32 @@ internal class VentsState {
     val avatarTheme = MutableStateFlow("folk")
     val windChat = MutableStateFlow<Map<String, List<PetMsg>>>(emptyMap())
     val windChatLoading = MutableStateFlow<Set<String>>(emptySet())
-    val windSessions = MutableStateFlow<Map<String, List<WindSessionInfo>>>(emptyMap())
+    val windSessions = MutableStateFlow<Map<String, List<VentSessionInfo>>>(emptyMap())
     val windSessionsLoading = MutableStateFlow<Set<String>>(emptySet())
     val windBusy = MutableStateFlow<Set<String>>(emptySet())
-    val windThreads = MutableStateFlow<List<WindThread>>(emptyList())
-    val windLive = MutableStateFlow<Map<String, WindLive>>(emptyMap())
+    val windThreads = MutableStateFlow<List<VentThread>>(emptyList())
+    val windLive = MutableStateFlow<Map<String, VentLive>>(emptyMap())
     val windTrace = MutableStateFlow<Map<String, TurnTrace>>(emptyMap())
     val windTraceDone = MutableStateFlow<Map<String, TurnTrace>>(emptyMap())
     val lastWindReply = MutableStateFlow<Pair<String, Long>?>(null)
     val windNews = MutableStateFlow<Set<String>>(emptySet())
     val windNewsCount = MutableStateFlow<Map<String, Int>>(emptyMap())
-    val windArrival = MutableStateFlow<WindArrival?>(null)
+    val windArrival = MutableStateFlow<VentArrival?>(null)
     val activeWind = MutableStateFlow<Vent?>(null)
     val offline = MutableStateFlow(false)
     val offlineCopyAt = MutableStateFlow(0L)
     val outbox = MutableStateFlow<List<OutboxItem>>(emptyList())
-    val windLibrary = MutableStateFlow(WindLibraryState())
-    val windProfile = MutableStateFlow<WindProfile?>(null)
+    val windLibrary = MutableStateFlow(VentLibraryState())
+    val windProfile = MutableStateFlow<VentProfile?>(null)
     val windProfileBusy = MutableStateFlow(false)
     val windProfileError = MutableStateFlow<String?>(null)
     val rotllanes = MutableStateFlow<List<Rotllana>>(emptyList())
     val rotllanaChat = MutableStateFlow<Map<String, List<PetMsg>>>(emptyMap())
     val rotllanaChatLoading = MutableStateFlow<Set<String>>(emptySet())
     val rotllanaBusy = MutableStateFlow<Set<String>>(emptySet())
-    val saved = MutableStateFlow<Map<String, List<WindSaved>>>(emptyMap())
-    val windActivity = MutableStateFlow(WindActivityFeed())
-    val windTasks = MutableStateFlow<List<WindTask>?>(null)
+    val saved = MutableStateFlow<Map<String, List<VentSaved>>>(emptyMap())
+    val windActivity = MutableStateFlow(VentActivityFeed())
+    val windTasks = MutableStateFlow<List<VentTask>?>(null)
     val windTasksError = MutableStateFlow("")
 }
 
@@ -61,15 +61,15 @@ val GregalViewModel.windChat: StateFlow<Map<String, List<PetMsg>>> get() = vents
 internal val GregalViewModel._windChatLoading get() = vents.windChatLoading
 val GregalViewModel.windChatLoading: StateFlow<Set<String>> get() = vents.windChatLoading
 internal val GregalViewModel._windSessions get() = vents.windSessions
-val GregalViewModel.windSessions: StateFlow<Map<String, List<WindSessionInfo>>> get() = vents.windSessions
+val GregalViewModel.windSessions: StateFlow<Map<String, List<VentSessionInfo>>> get() = vents.windSessions
 internal val GregalViewModel._windSessionsLoading get() = vents.windSessionsLoading
 val GregalViewModel.windSessionsLoading: StateFlow<Set<String>> get() = vents.windSessionsLoading
 internal val GregalViewModel._windBusy get() = vents.windBusy
 val GregalViewModel.windBusy: StateFlow<Set<String>> get() = vents.windBusy
 internal val GregalViewModel._windThreads get() = vents.windThreads
-val GregalViewModel.windThreads: StateFlow<List<WindThread>> get() = vents.windThreads
+val GregalViewModel.windThreads: StateFlow<List<VentThread>> get() = vents.windThreads
 internal val GregalViewModel._windLive get() = vents.windLive
-val GregalViewModel.windLive: StateFlow<Map<String, WindLive>> get() = vents.windLive
+val GregalViewModel.windLive: StateFlow<Map<String, VentLive>> get() = vents.windLive
 internal val GregalViewModel._windTrace get() = vents.windTrace
 val GregalViewModel.windTrace: StateFlow<Map<String, TurnTrace>> get() = vents.windTrace
 internal val GregalViewModel._windTraceDone get() = vents.windTraceDone
@@ -80,7 +80,7 @@ val GregalViewModel.windNews: StateFlow<Set<String>> get() = vents.windNews
 internal val GregalViewModel._windNewsCount get() = vents.windNewsCount
 val GregalViewModel.windNewsCount: StateFlow<Map<String, Int>> get() = vents.windNewsCount
 internal val GregalViewModel._windArrival get() = vents.windArrival
-val GregalViewModel.windArrival: StateFlow<WindArrival?> get() = vents.windArrival
+val GregalViewModel.windArrival: StateFlow<VentArrival?> get() = vents.windArrival
 internal val GregalViewModel._activeWind get() = vents.activeWind
 val GregalViewModel.activeWind: StateFlow<Vent?> get() = vents.activeWind
 internal val GregalViewModel._offline get() = vents.offline
@@ -90,9 +90,9 @@ val GregalViewModel.offlineCopyAt: StateFlow<Long> get() = vents.offlineCopyAt
 internal val GregalViewModel._outbox get() = vents.outbox
 val GregalViewModel.outbox: StateFlow<List<OutboxItem>> get() = vents.outbox
 internal val GregalViewModel._windLibrary get() = vents.windLibrary
-val GregalViewModel.windLibrary: StateFlow<WindLibraryState> get() = vents.windLibrary
+val GregalViewModel.windLibrary: StateFlow<VentLibraryState> get() = vents.windLibrary
 internal val GregalViewModel._windProfile get() = vents.windProfile
-val GregalViewModel.windProfile: StateFlow<WindProfile?> get() = vents.windProfile
+val GregalViewModel.windProfile: StateFlow<VentProfile?> get() = vents.windProfile
 internal val GregalViewModel._windProfileBusy get() = vents.windProfileBusy
 val GregalViewModel.windProfileBusy: StateFlow<Boolean> get() = vents.windProfileBusy
 internal val GregalViewModel._windProfileError get() = vents.windProfileError
@@ -106,10 +106,10 @@ val GregalViewModel.rotllanaChatLoading: StateFlow<Set<String>> get() = vents.ro
 internal val GregalViewModel._rotllanaBusy get() = vents.rotllanaBusy
 val GregalViewModel.rotllanaBusy: StateFlow<Set<String>> get() = vents.rotllanaBusy
 internal val GregalViewModel._saved get() = vents.saved
-val GregalViewModel.saved: StateFlow<Map<String, List<WindSaved>>> get() = vents.saved
+val GregalViewModel.saved: StateFlow<Map<String, List<VentSaved>>> get() = vents.saved
 internal val GregalViewModel._windActivity get() = vents.windActivity
-val GregalViewModel.windActivity: StateFlow<WindActivityFeed> get() = vents.windActivity
+val GregalViewModel.windActivity: StateFlow<VentActivityFeed> get() = vents.windActivity
 internal val GregalViewModel._windTasks get() = vents.windTasks
-val GregalViewModel.windTasks: StateFlow<List<WindTask>?> get() = vents.windTasks
+val GregalViewModel.windTasks: StateFlow<List<VentTask>?> get() = vents.windTasks
 internal val GregalViewModel._windTasksError get() = vents.windTasksError
 val GregalViewModel.windTasksError: StateFlow<String> get() = vents.windTasksError

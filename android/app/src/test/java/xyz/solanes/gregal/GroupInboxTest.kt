@@ -38,7 +38,7 @@ class GroupInboxTest {
     }
 
     @Test fun sectionsSitBetweenFavoritesAndTheRestWithoutDuplicates() {
-        val sec = GregalApi.WindSection("mus", "Música i llibres", listOf("wind:b", "wind:c", "wind:zz"))
+        val sec = GregalApi.VentSection("mus", "Música i llibres", listOf("wind:b", "wind:c", "wind:zz"))
         val meta = GregalApi.WindsMeta(listOf("wind:b"), listOf(sec))
         val groups = groupInbox(rows(), meta)
         // Favorits → secció → resta; la fila favorita no es repeteix a la resta,

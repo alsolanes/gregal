@@ -154,7 +154,7 @@ class SavedRepliesTest {
                 CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides DarkPal) {
                     MaterialTheme(colorScheme = DarkPal.scheme()) {
                         Column {
-                            WindBubble(GregalViewModel.PetMsg("pet", reply, ts = 1, id = "m-1"), Sea, lang = "ca", vm = vm)
+                            VentBubble(GregalViewModel.PetMsg("pet", reply, ts = 1, id = "m-1"), Sea, lang = "ca", vm = vm)
                             ShareSheetBody(vm, "ca", ShareTarget(reply, "Xaloc"), onDismiss = {})
                         }
                     }

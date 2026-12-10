@@ -18,7 +18,7 @@ class VentsAskHomeTest {
             VentsInboxRow("wind:w-2", "Ponent", "A book for you", listOf(ponent), 1_000L),
             VentsInboxRow("wind:w-3", "Idle", "", emptyList(), 0L),
         )
-        val task = WindTask("t1", "Compare flights", "", "", 0, 0, "running", listOf("Marinada"), emptyList(), "", "")
+        val task = VentTask("t1", "Compare flights", "", "", 0, 0, "running", listOf("Marinada"), emptyList(), "", "")
         val rem = ProgramatReminder("r1", "Gregal", "2026-11-04T09:00:00", "Call the doctor")
         val conn = GregalApi.Connections(emptyList(), "", false, true, "07:30", "Gregal")
         val cards = todayCards("en", rows, setOf("w-1"), listOf(task), listOf(rem), conn, {}, {}, {}, {})

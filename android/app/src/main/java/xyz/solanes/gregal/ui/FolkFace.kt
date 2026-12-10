@@ -117,14 +117,14 @@ private val FolkInk = Color(0xFF3B3A3D)
 
 /**
  * A felt face, or false when the character's files are not in the APK (the caller draws Cares).
- * Vida (WindLife.kt): it blinks at uneven times, now and then twice; glances
+ * Vida (VentLife.kt): it blinks at uneven times, now and then twice; glances
  * any way with a quick move of the eyes and a lean of the head; a large one
  * looks at the finger and at the composer while you type; reading a reply
  * aloud it opens a felt mouth with the words. Time is read only while
  * drawing: nothing recomposes frame by frame.
  */
 @Composable
-internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, motion: Boolean, modifier: Modifier, character: String? = null): Boolean {
+internal fun FolkFace(size: Int, mood: VentMood, accent: Color, windId: String, motion: Boolean, modifier: Modifier, character: String? = null): Boolean {
     val assets = LocalContext.current.assets
     val who = remember(windId, character) { character?.takeIf { it in folkCast } ?: folkCharacter(windId) }
     val body = remember(who, accent) { FolkAssets.body(assets, who, accent) } ?: return false
@@ -137,16 +137,16 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
     // The whole figure moves too (as on the web, winds.css wf-folk-*): it breathes
     // when idle, sways when thinking, bobs when working and hops when done.
     val period = when (mood) {
-        WindMood.THINKING, WindMood.SEARCHING, WindMood.READING, WindMood.DISCUSSING -> 2600
-        WindMood.WORKING, WindMood.WRITING -> 900
-        WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> 800
+        VentMood.THINKING, VentMood.SEARCHING, VentMood.READING, VentMood.DISCUSSING -> 2600
+        VentMood.WORKING, VentMood.WRITING -> 900
+        VentMood.DONE, VentMood.HAPPY, VentMood.NEWS -> 800
         else -> 4200
     }
     val life: State<Float>?
     val figure: State<Float>?
     if (motion) {
         val loop = rememberInfiniteTransition(label = "folk")
-        life = loop.animateFloat(0f, WindLifeLoopMs.toFloat(), infiniteRepeatable(tween(WindLifeLoopMs, easing = LinearEasing),
+        life = loop.animateFloat(0f, VentLifeLoopMs.toFloat(), infiniteRepeatable(tween(VentLifeLoopMs, easing = LinearEasing),
             RepeatMode.Restart, StartOffset(phase * 9)), label = "life")
         figure = loop.animateFloat(0f, 1f, infiniteRepeatable(tween(period, easing = LinearEasing),
             RepeatMode.Restart, StartOffset(phase % period)), label = "figure-$period")
@@ -158,7 +158,7 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
     val target = if (motion && size >= 64) windTouch.value ?: windAttention.value else null
     val centre = remember { object { var at = Offset.Zero } }
     val near = size * LocalDensity.current.density / 4
-    val talking = motion && mood == WindMood.TALKING
+    val talking = motion && mood == VentMood.TALKING
     val wordAt = if (talking) VentsSpeaker.wordAt.collectAsState().value else null
     val speaking = if (talking) VentsSpeaker.speaking.collectAsState().value != null else false
     Canvas(modifier.size(size.dp).onGloballyPositioned { centre.at = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }) {
@@ -173,15 +173,15 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
         // Talking to a reply read aloud it opens with each word; shown as a talker (games) without a voice, it chats on its own.
         val open = if (talking) windMouthOpen(true, if (speaking) wordAt?.let { now - it } else null, now) else 0f
         val foot = Offset(px / 2f, px * .9f)
-        val calm = mood == WindMood.IDLE || mood == WindMood.HAPPY || mood == WindMood.TALKING || mood == WindMood.WAITING
+        val calm = mood == VentMood.IDLE || mood == VentMood.HAPPY || mood == VentMood.TALKING || mood == VentMood.WAITING
         // Breathe, sway, bob, hop or droop: one transform round the feet for body and eyes.
         val (sx, sy, rot, lift) = when (mood) {
-            WindMood.THINKING, WindMood.SEARCHING, WindMood.READING, WindMood.DISCUSSING -> listOf(1f, 1f, 3.5f * wave, 0f)
-            WindMood.WORKING, WindMood.WRITING -> listOf(1f - .02f * wave, 1f + .03f * wave, 0f, -.03f * kotlin.math.abs(wave))
-            WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> listOf(1f, 1f + .04f * wave, 0f, -.08f * kotlin.math.abs(wave))
-            WindMood.FAILED -> listOf(1.02f, .95f, -4f, 0f)
+            VentMood.THINKING, VentMood.SEARCHING, VentMood.READING, VentMood.DISCUSSING -> listOf(1f, 1f, 3.5f * wave, 0f)
+            VentMood.WORKING, VentMood.WRITING -> listOf(1f - .02f * wave, 1f + .03f * wave, 0f, -.03f * kotlin.math.abs(wave))
+            VentMood.DONE, VentMood.HAPPY, VentMood.NEWS -> listOf(1f, 1f + .04f * wave, 0f, -.08f * kotlin.math.abs(wave))
+            VentMood.FAILED -> listOf(1.02f, .95f, -4f, 0f)
             // Talking, the words lift it a little.
-            WindMood.TALKING -> listOf(1f - .015f * (wave + 1) / 2, 1f + .03f * (wave + 1) / 2 + .025f * open, 0f, -.01f * open)
+            VentMood.TALKING -> listOf(1f - .015f * (wave + 1) / 2, 1f + .03f * (wave + 1) / 2 + .025f * open, 0f, -.01f * open)
             else -> listOf(1f - .015f * (wave + 1) / 2, 1f + .03f * (wave + 1) / 2, 0f, 0f)
         }
         // The head goes a little with the eyes: a look aside is a lean, not two dots sliding.
@@ -194,13 +194,13 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
         drawImage(body, srcSize = IntSize(body.width, body.height), dstSize = whole, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         // Thinking looks up and aside, a failed turn looks down; otherwise where it is looking.
         val (dx, dy) = when (mood) {
-            WindMood.THINKING, WindMood.SEARCHING, WindMood.READING -> .015f to -.018f
-            WindMood.FAILED -> 0f to .02f
+            VentMood.THINKING, VentMood.SEARCHING, VentMood.READING -> .015f to -.018f
+            VentMood.FAILED -> 0f to .02f
             // Up and down only a little: further, the body's eye sockets show under the eyes.
             else -> .028f * gaze.x to .012f * gaze.y
         }
         val eyeY = folkEyeY[who] ?: .62f
-        val squeeze = if (mood == WindMood.DONE || mood == WindMood.HAPPY) minOf(blink, .55f) else blink
+        val squeeze = if (mood == VentMood.DONE || mood == VentMood.HAPPY) minOf(blink, .55f) else blink
         withTransform({
             translate(dx * px, dy * px)
             scale(1f, squeeze, Offset(px / 2f, px * eyeY))
@@ -226,5 +226,5 @@ private val folkOwnColour = mapOf("minairo" to Color(0xFFF2DCC0), "dona" to Colo
 /** One felt character by name, blinking, in its own colours. */
 @Composable
 internal fun FolkPortrait(who: String, size: Int, modifier: Modifier = Modifier) {
-    FolkFace(size, WindMood.IDLE, folkOwnColour[who] ?: Color.White, "folk-$who", windMotionEnabled(), modifier, character = who)
+    FolkFace(size, VentMood.IDLE, folkOwnColour[who] ?: Color.White, "folk-$who", windMotionEnabled(), modifier, character = who)
 }

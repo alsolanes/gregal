@@ -73,7 +73,7 @@ internal fun LazyListScope.sharedChatRows(chats: List<SharedChatInfo>, busy: Set
             c.lastText.isNotBlank() -> (if (c.lastAuthor.isNotBlank()) c.lastAuthor + ": " else "") + c.lastText.lineSequence().first()
             else -> c.humans.joinToString(", ")
         }
-        ConversationRow(c.name, preview, face?.let { Color(it.argb) } ?: Sea, face?.faceStyle ?: WindStyle(),
+        ConversationRow(c.name, preview, face?.let { Color(it.argb) } ?: Sea, face?.faceStyle ?: VentStyle(),
             busy = c.id in busy, faces = c.winds, timestamp = c.updated, onClick = { onOpen(c.id) }, lang = lang)
     }
 }
@@ -203,8 +203,8 @@ internal fun SharedChatConversation(vm: GregalViewModel, lang: String, chat: Sha
     Column(Modifier.fillMaxSize().background(Pagina).imePadding()) {
         VentsChatHeader(lang, chat.name,
             (chat.humans + chat.winds.map { it.name }).joinToString(", "),
-            accent, chat.winds.firstOrNull()?.faceStyle ?: WindStyle(),
-            if (busy) WindMood.THINKING else WindMood.IDLE, chat.winds,
+            accent, chat.winds.firstOrNull()?.faceStyle ?: VentStyle(),
+            if (busy) VentMood.THINKING else VentMood.IDLE, chat.winds,
             onBack = onBack, onProfile = { info = true })
         // Claus d'identitat: el fil es rellegeix sovint i les posicions ballen.
         val keys = remember(msgs) { chatRowKeys(msgs) { m -> "s" + m.ts + "|" + m.speakerId + "|" + m.author } }
@@ -222,7 +222,7 @@ internal fun SharedChatConversation(vm: GregalViewModel, lang: String, chat: Sha
                 val prev = msgs.getOrNull(idx - 1)
                 val firstOfRun = prev == null || prev.speakerId != m.speakerId
                 Column(Modifier.padding(top = if (firstOfRun && idx > 0) 14.dp else 4.dp)) {
-                    WindBubble(m.asPetMsg(), if (m.mine) accent else wind?.let { Color(it.argb) } ?: Muted, lang = lang,
+                    VentBubble(m.asPetMsg(), if (m.mine) accent else wind?.let { Color(it.argb) } ?: Muted, lang = lang,
                         speaker = if (firstOfRun) wind else null,
                         speakerName = if (firstOfRun && !m.mine) m.speakerName else "")
                 }

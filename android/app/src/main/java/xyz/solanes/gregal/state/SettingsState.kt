@@ -109,7 +109,7 @@ internal class SettingsState(
         val c = conn()
         scope.launch {
             try {
-                val names = withContext(Dispatchers.IO) { c.api().getWindNames(WindSuggestions.all.size, idioma.value) }
+                val names = withContext(Dispatchers.IO) { c.api().getWindNames(VentSuggestions.all.size, idioma.value) }
                 if (conn() == c) suggestedNames.value = names
             } catch (e: Exception) { if (e is CancellationException) throw e }
         }
@@ -155,7 +155,7 @@ internal class SettingsState(
     }
 
     fun setWindAutonomous(windId: String, on: Boolean) {
-        val next = WindAutonomy.toggle(windAutonomous.value, windId, on)
+        val next = VentAutonomy.toggle(windAutonomous.value, windId, on)
         windAutonomous.value = next
         prefs()?.let { it.windAutonomous = next }
     }

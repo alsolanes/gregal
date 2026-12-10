@@ -13,23 +13,23 @@ import android.content.Context
  * les d'un vent sol (/api/winds/tasks) i els permisos pendents
  * (/api/winds/pending) no, i abans només se'n sabia res amb l'app oberta.
  *
- * El vigilant (WindWatch.kt) ho mira a cada passada: es desa quines feines
+ * El vigilant (VentWatch.kt) ho mira a cada passada: es desa quines feines
  * anaven en marxa i quins permisos ja han sonat, per servidor.
  */
 object TaskWatchLogic {
-    fun running(tasks: List<WindTask>): Set<String> = tasks.filter { it.running }.map { it.id }.toSet()
+    fun running(tasks: List<VentTask>): Set<String> = tasks.filter { it.running }.map { it.id }.toSet()
 
     /** Les que anaven en marxa a la passada anterior i ja no. Pura. */
-    fun ended(before: Set<String>, tasks: List<WindTask>): List<WindTask> = tasks.filter { it.id in before && !it.running }
+    fun ended(before: Set<String>, tasks: List<VentTask>): List<VentTask> = tasks.filter { it.id in before && !it.running }
 
     /** Els permisos o preguntes que encara no han sonat. Pura. */
-    fun newAsks(seen: Set<String>, asks: List<GregalApi.WindAsk>): List<GregalApi.WindAsk> = asks.filter { it.key !in seen }
+    fun newAsks(seen: Set<String>, asks: List<GregalApi.VentAsk>): List<GregalApi.VentAsk> = asks.filter { it.key !in seen }
 
     /** On porta l'avís: el fil de la feina si en té, si no la Feina. Pura. */
-    fun targetOf(t: WindTask): String = if (t.thread.isNotBlank()) "rot:${t.thread}" else "screen:feina"
+    fun targetOf(t: VentTask): String = if (t.thread.isNotBlank()) "rot:${t.thread}" else "screen:feina"
 
     /** La frase de l'avís, amb els textos de la Feina. Pura. */
-    fun sentence(lang: String, t: WindTask): String = tr(lang, when (t.status) {
+    fun sentence(lang: String, t: VentTask): String = tr(lang, when (t.status) {
         "done" -> "app.feines.finished"
         "interrupted" -> "app.feines.interruptedNotice"
         else -> "app.feines.failedNotice"
@@ -44,17 +44,17 @@ object TaskWatch {
      * Una passada amb les feines del servidor [origin]. Amb l'app a primer
      * pla no sona (la Feina ja ho diu), però el que es desa avança igual.
      */
-    fun tasks(ctx: Context, origin: String, tasks: List<WindTask>, notify: Boolean) {
+    fun tasks(ctx: Context, origin: String, tasks: List<VentTask>, notify: Boolean) {
         val key = "running_$origin"
         val before = prefs(ctx).getStringSet(key, emptySet()).orEmpty()
         prefs(ctx).edit().putStringSet(key, TaskWatchLogic.running(tasks)).apply()
-        if (!notify || !WindNotifications.canNotify(ctx)) return
+        if (!notify || !VentNotifications.canNotify(ctx)) return
         val lang = Prefs(ctx).idioma
         for (t in TaskWatchLogic.ended(before, tasks)) {
-            WindNotifications.ensureChannel(ctx)
+            VentNotifications.ensureChannel(ctx)
             val target = TaskWatchLogic.targetOf(t)
             val body = t.result.ifBlank { t.error }.trim()
-            val b = Notification.Builder(ctx, WindNotifications.CHANNEL_ID)
+            val b = Notification.Builder(ctx, VentNotifications.CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_gregal)
                 .setContentTitle(TaskWatchLogic.sentence(lang, t))
                 .setContentText(body.lineSequence().firstOrNull().orEmpty())
@@ -62,14 +62,14 @@ object TaskWatch {
                 .setContentIntent(NotificationNavigation.pending(ctx, origin, target))
                 .setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setPublicVersion(Notification.Builder(ctx, WindNotifications.CHANNEL_ID)
+                .setPublicVersion(Notification.Builder(ctx, VentNotifications.CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_gregal).setContentTitle("Gregal").build())
             try { NotificationNavigation.post(ctx, origin, target, b) } catch (_: Exception) {}
         }
     }
 
     /** Permisos i preguntes pendents: un sol avís «Gregal t'espera», que obre la Feina. */
-    fun asks(ctx: Context, origin: String, asks: List<GregalApi.WindAsk>, notify: Boolean) {
+    fun asks(ctx: Context, origin: String, asks: List<GregalApi.VentAsk>, notify: Boolean) {
         val key = "asks_$origin"
         val seen = prefs(ctx).getStringSet(key, emptySet()).orEmpty()
         prefs(ctx).edit().putStringSet(key, asks.map { it.key }.toSet()).apply()

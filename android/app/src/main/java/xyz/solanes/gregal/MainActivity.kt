@@ -203,7 +203,7 @@ class Prefs(val ctx: Context) {
     var accent: String
         get() = p.getString("accent", "tema") ?: "tema"
         set(v) { p.edit().putString("accent", v).apply() }
-    /** Com es veuen els xats dels vents: fons, vel, bombolles, text i aire (WindChatLook.kt). */
+    /** Com es veuen els xats dels vents: fons, vel, bombolles, text i aire (VentChatLook.kt). */
     var chatLook: ChatLook
         get() = ChatLooks.sanitize(ChatLook(
             wallpaper = p.getString("chatWallpaper", "none") ?: "none",
@@ -219,7 +219,7 @@ class Prefs(val ctx: Context) {
                 .putString("chatText", s.text).putBoolean("chatDense", s.dense)
                 .putString("chatWallpaperWinds", ChatLooks.encodePerWind(s.perWind)).apply()
         }
-    /** Els vents que treballen sols, sense demanar permís per a cada pas (WindAutonomy). */
+    /** Els vents que treballen sols, sense demanar permís per a cada pas (VentAutonomy). */
     var windAutonomous: Set<String>
         get() = p.getStringSet("windAutonomous", emptySet())?.toSet() ?: emptySet()
         set(v) { p.edit().putStringSet("windAutonomous", v.toSet()).apply() }
@@ -445,7 +445,7 @@ class MainActivity : ComponentActivity() {
                                     Screen.Flows -> FlowsScreen(vm) { scope.launch { drawer.open() } }
                                     Screen.Automatitzacions -> AutomatitzacionsScreen(vm) { scope.launch { drawer.open() } }
                                     Screen.Desat -> DesatScreen(vm) { scope.launch { drawer.open() } }
-                                    Screen.Activitat -> WindActivityScreen(vm) { scope.launch { drawer.open() } }
+                                    Screen.Activitat -> VentActivityScreen(vm) { scope.launch { drawer.open() } }
                                     Screen.Notes -> NotesScreen(vm) { scope.launch { drawer.open() } }
                                     Screen.Webs -> WebsScreen(vm) { scope.launch { drawer.open() } }
                                     Screen.Docs -> DocScreen(vm) { scope.launch { drawer.open() } }

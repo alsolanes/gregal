@@ -44,9 +44,9 @@ class RedissenyLookTest {
         Vent("garbi", "Garbí", "#F2C14E", "Viatges"), Vent("mestral", "Mestral", "#6EA8FE", "Esport"),
     )
     private val threads = listOf(
-        WindThread(wind = "gregal", name = "a", title = "Comparativa d'auriculars", at = java.time.OffsetDateTime.now().minusHours(1).toString()),
-        WindThread(wind = "llam", name = "b", title = "Novetats dels models LLM", at = java.time.OffsetDateTime.now().minusHours(3).toString()),
-        WindThread(wind = "marinada", name = "c", title = "Menú de la setmana", at = "2026-12-02T10:00:00Z"),
+        VentThread(wind = "gregal", name = "a", title = "Comparativa d'auriculars", at = java.time.OffsetDateTime.now().minusHours(1).toString()),
+        VentThread(wind = "llam", name = "b", title = "Novetats dels models LLM", at = java.time.OffsetDateTime.now().minusHours(3).toString()),
+        VentThread(wind = "marinada", name = "c", title = "Menú de la setmana", at = "2026-12-02T10:00:00Z"),
     )
 
     private val team = System.currentTimeMillis().let { now ->
@@ -70,7 +70,7 @@ class RedissenyLookTest {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = pal.scheme()) {
                     Column(Modifier.fillMaxSize().background(pal.page)) {
-                        GregalFloatingHeader("ca", Color(0xFF8193FF), WindStyle(), WindMood.IDLE, false, {}, {}, {})
+                        GregalFloatingHeader("ca", Color(0xFF8193FF), VentStyle(), VentMood.IDLE, false, {}, {}, {})
                         VentsStartPage("ca", "Anna", winds, threads, text.value, { text.value = it }, busy = false,
                             onSend = {}, onWind = { _, _ -> }, onThread = {}, onAllWinds = {}, onAllThreads = {},
                             modifier = Modifier.weight(1f), news = mapOf("llam" to 2), team = team)
@@ -121,12 +121,12 @@ class RedissenyLookTest {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = pal.scheme()) {
                     Column(Modifier.fillMaxSize().background(pal.page)) {
-                        VentsChatHeader("ca", "Llam", "", Color(0xFFE0A26B), WindStyle(), WindMood.IDLE, onBack = {}, onProfile = {},
+                        VentsChatHeader("ca", "Llam", "", Color(0xFFE0A26B), VentStyle(), VentMood.IDLE, onBack = {}, onProfile = {},
                             onSessions = {}, wind = winds[1])
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                            WindBubble(GregalViewModel.PetMsg("user", "Quins models LLM han sortit aquesta setmana?"), Color(0xFFE0A26B), tail = true, showMeta = false)
+                            VentBubble(GregalViewModel.PetMsg("user", "Quins models LLM han sortit aquesta setmana?"), Color(0xFFE0A26B), tail = true, showMeta = false)
                             Spacer(Modifier.height(GregalChat.gapBetween))
-                            WindBubble(GregalViewModel.PetMsg("pet", "Aquesta setmana n'hi ha tres de destacats:\n\n- **Un model obert** de 70B amb llicència permissiva.\n- **Una versió petita** pensada per al mòbil.\n- **Una actualització** amb context més llarg.\n\nSi vols, te'n faig una comparativa."),
+                            VentBubble(GregalViewModel.PetMsg("pet", "Aquesta setmana n'hi ha tres de destacats:\n\n- **Un model obert** de 70B amb llicència permissiva.\n- **Una versió petita** pensada per al mòbil.\n- **Una actualització** amb context més llarg.\n\nSi vols, te'n faig una comparativa."),
                                 Color(0xFFE0A26B), tail = true, showMeta = true)
                             MemoryNotice("ca", listOf("Li interessen els models oberts", "Prefereix respostes curtes")) {}
                         }

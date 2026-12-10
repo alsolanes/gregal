@@ -177,7 +177,7 @@ import java.util.UUID
 
     /**
      * Els recordatoris del servidor desat també els vigila el mòbil: si a
-     * l'hora el servidor no respon, l'avís surt igualment (WindWatch).
+     * l'hora el servidor no respon, l'avís surt igualment (VentWatch).
      */
     internal fun GregalViewModel.mirrorReminders(source: Conn, fresh: List<MirroredReminder>, wind: String?) {
         if (source.local) return
@@ -185,7 +185,7 @@ import java.util.UUID
         if (NotificationOrigins.remote(Prefs(appContext))?.id != NotificationOrigins.of(source).id) return
         val merged = OfflineLogic.mergeReminders(store.reminders(), fresh, wind)
         store.saveReminders(merged)
-        WindWatch.expect(appContext, merged.map { it.at })
+        VentWatch.expect(appContext, merged.map { it.at })
     }
 
     internal fun GregalViewModel.forgetMirrored(source: Conn, id: String) {
@@ -236,14 +236,14 @@ import java.util.UUID
         }
     }
 
-    internal fun GregalViewModel.restoreWindLibrary(item: GregalApi.WindLibraryItem, onDone: (Boolean) -> Unit = {}) =
+    internal fun GregalViewModel.restoreWindLibrary(item: GregalApi.VentLibraryItem, onDone: (Boolean) -> Unit = {}) =
         mutateWindLibrary(item, null, true, true, onDone)
 
-    internal fun GregalViewModel.assignWindLibrary(item: GregalApi.WindLibraryItem, target: Vent, memory: Boolean,
+    internal fun GregalViewModel.assignWindLibrary(item: GregalApi.VentLibraryItem, target: Vent, memory: Boolean,
                           knowledge: Boolean, onDone: (Boolean) -> Unit = {}) =
         mutateWindLibrary(item, target, memory, knowledge, onDone)
 
-    internal fun GregalViewModel.mutateWindLibrary(item: GregalApi.WindLibraryItem, target: Vent?, memory: Boolean,
+    internal fun GregalViewModel.mutateWindLibrary(item: GregalApi.VentLibraryItem, target: Vent?, memory: Boolean,
                                   knowledge: Boolean, onDone: (Boolean) -> Unit) {
         if (_windLibrary.value.pending != null) { onDone(false); return }
         val source = _conn.value; val epoch = companionEpoch; val request = ++libraryRequest
@@ -298,14 +298,14 @@ import java.util.UUID
         }
     }
 
-    internal fun GregalViewModel.libraryRestoreMatches(source: GregalApi.WindLibraryItem, active: GregalApi.WindLibraryItem): Boolean =
+    internal fun GregalViewModel.libraryRestoreMatches(source: GregalApi.VentLibraryItem, active: GregalApi.VentLibraryItem): Boolean =
         source.wind.copy(kit = "") == active.wind.copy(kit = "") &&
             (source.memory.isBlank() || active.memory.contains(source.memory.trim())) &&
             (source.knowledge.isBlank() || active.knowledge.contains(source.knowledge.trim())) &&
             source.skills.all { sk -> active.skills.any { it == sk } }
 
-    internal fun GregalViewModel.libraryAssignmentMatches(source: GregalApi.WindLibraryItem, before: GregalApi.WindLibraryItem,
-                                         after: GregalApi.WindLibraryItem, memory: Boolean, knowledge: Boolean): Boolean {
+    internal fun GregalViewModel.libraryAssignmentMatches(source: GregalApi.VentLibraryItem, before: GregalApi.VentLibraryItem,
+                                         after: GregalApi.VentLibraryItem, memory: Boolean, knowledge: Boolean): Boolean {
         fun merge(old: String, incoming: String): String = when {
             incoming.isBlank() -> old
             old.isBlank() -> incoming
@@ -353,7 +353,7 @@ import java.util.UUID
     }
 
     /** Activa una vigilància de l'ofici: una rutina del vent (POST /api/winds/rutina), com a l'escriptori. */
-    internal fun GregalViewModel.activateTradeWatch(windId: String, watch: WindTradeWatch, lang: String, onDone: (Boolean) -> Unit = {}) {
+    internal fun GregalViewModel.activateTradeWatch(windId: String, watch: VentTradeWatch, lang: String, onDone: (Boolean) -> Unit = {}) {
         val source = _conn.value; val epoch = companionEpoch
         viewModelScope.launch {
             val ok = try {
@@ -514,7 +514,7 @@ import java.util.UUID
         rotllanaHistoryRequests[rotllanaId] = (rotllanaHistoryRequests[rotllanaId] ?: 0L) + 1
         val before = _rotllanaChat.value[rotllanaId].orEmpty()
         _rotllanaBusy.value = _rotllanaBusy.value + rotllanaId
-        live(rotllanaId) { WindLive() }
+        live(rotllanaId) { VentLive() }
         val sentHistory = before + PetMsg("user", message, ts = System.currentTimeMillis())
         _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to sentHistory)
         viewModelScope.launch {
@@ -528,13 +528,13 @@ import java.util.UUID
             try {
                 try {
                     // Directe primer; el done porta l'historial amb veus.
-                    val buf = WindStreamText()
+                    val buf = VentStreamText()
                     var streamSpeaker = ""
                     val (_, replyText, hist) = withContext(Dispatchers.IO) {
                         source.api().rotllanaChatStream(rotllanaId, message, wind) { e ->
                             if (!isCompanionOrigin(source, epoch)) return@rotllanaChatStream
                             when (e) {
-                                is GregalApi.WindStreamEvent.Phase -> {
+                                is GregalApi.VentStreamEvent.Phase -> {
                                     val sp = e.phase.removePrefix("speaker:")
                                     if (sp != e.phase) {
                                         // Una veu que respon una altra veu del mateix torn: discussió.
@@ -553,16 +553,16 @@ import java.util.UUID
                                         dropStreamingBubble(rotllanaId, rotllana = true)
                                     }
                                 }
-                                is GregalApi.WindStreamEvent.Activity -> {
+                                is GregalApi.VentStreamEvent.Activity -> {
                                     live(rotllanaId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false) }
                                 }
-                                is GregalApi.WindStreamEvent.Token -> {
+                                is GregalApi.VentStreamEvent.Token -> {
                                     buf.append(e.token)?.let { text ->
                                         live(rotllanaId) { it.copy(writing = true, receivedText = true) }
                                         setStreamingBubble(rotllanaId, text, rotllana = true)
                                     }
                                 }
-                                is GregalApi.WindStreamEvent.Tempesta -> live(rotllanaId) { it.copy(tempesta = e.agents) }
+                                is GregalApi.VentStreamEvent.Tempesta -> live(rotllanaId) { it.copy(tempesta = e.agents) }
                                 else -> handleWindAskEvent(e, rotllanaId, true)
                             }
                         }
@@ -581,7 +581,7 @@ import java.util.UUID
                     partial = last?.parcial == true
                     if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
                     detachedNoticeSeen(last, target)
-                } catch (_: WindStreamUnavailable) {
+                } catch (_: VentStreamUnavailable) {
                     dropStreamingBubble(rotllanaId, rotllana = true)
                     val (wind, text, hist) = withContext(Dispatchers.IO) { source.api().rotllanaChat(rotllanaId, message, wind) }
                     if (!isCompanionOrigin(source, epoch)) return@launch
@@ -640,14 +640,14 @@ import java.util.UUID
                 mirrorReminders(source, OfflineLogic.remindersOf(got.items), wind)
             } catch (e: Exception) {
                 if (!isCompanionOrigin(source, epoch)) return@launch
-                _automations.value = _automations.value + (wind to WindAutomations(emptyList(), WindAutomationCounts(), e.message ?: "error"))
+                _automations.value = _automations.value + (wind to VentAutomations(emptyList(), VentAutomationCounts(), e.message ?: "error"))
                 notify(appText("act.loadError", e.message.orEmpty()))
             }
         }
     }
 
     /** Fes-ho ara / pausa / reprèn / esborra; després refresca la llista global i la del vent. */
-    internal fun GregalViewModel.automationAction(item: WindAutomation, action: String, wind: String = "") {
+    internal fun GregalViewModel.automationAction(item: VentAutomation, action: String, wind: String = "") {
         val source = _conn.value; val epoch = companionEpoch
         viewModelScope.launch {
             try {
@@ -662,7 +662,7 @@ import java.util.UUID
         }
     }
 
-    internal fun GregalViewModel.showTurnActions(windId: String, r: WindReply) {
+    internal fun GregalViewModel.showTurnActions(windId: String, r: VentReply) {
         _turnActions.value = _turnActions.value + (windId to r.actions)
         val name = _winds.value.firstOrNull { it.id == windId }?.name.orEmpty()
         mirrorReminders(_conn.value, r.actions.mapNotNull { a ->
@@ -673,7 +673,7 @@ import java.util.UUID
     }
 
     /** Desfà un avís o seguiment des de la seva targeta al xat. */
-    internal fun GregalViewModel.undoTurnAction(windId: String, a: WindTurnAction) {
+    internal fun GregalViewModel.undoTurnAction(windId: String, a: VentTurnAction) {
         val source = _conn.value; val epoch = companionEpoch
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { source.api().windAutomationAction(a.id, "delete") }.getOrDefault(false) }
@@ -706,13 +706,13 @@ import java.util.UUID
     }
 
     internal fun GregalViewModel.openWindActivity(wind: String) {
-        _windActivity.value = WindActivityFeed(wind)
+        _windActivity.value = VentActivityFeed(wind)
         go(Screen.Activitat)
         loadWindActivity()
     }
 
     /** Obre el xat del vent; una novetat, pel seu missatge (com des de l'avís) i llegida a tot arreu. */
-    internal fun GregalViewModel.openWindActivityItem(item: WindActivityItem) {
+    internal fun GregalViewModel.openWindActivityItem(item: VentActivityItem) {
         if (item.kind == "news" && item.ref.isNotBlank()) {
             _windActivity.value = _windActivity.value.let { f -> f.copy(items = f.items.map { if (it == item) it.copy(status = "read") else it }) }
             val source = _conn.value

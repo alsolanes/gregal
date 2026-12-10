@@ -112,7 +112,7 @@ class ConnexionsSheetTest {
         ui.setContent {
             MaterialTheme {
                 ConnexioWaitCard(Conn("", "", ""), "ca",
-                    GregalApi.WindAsk(key = "wa-1", type = "connection", name = "connector", kind = "connect", what = "notes", reason = "Per llegir les notes"),
+                    GregalApi.VentAsk(key = "wa-1", type = "connection", name = "connector", kind = "connect", what = "notes", reason = "Per llegir les notes"),
                     Color(0xFF8193FF), onCancel = { cancelled = true })
             }
         }

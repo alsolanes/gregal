@@ -77,7 +77,7 @@ class VentsStartFacesTest {
     }
 
     @Test fun `els vents de sempre son gregal i els de les converses mes recents`() {
-        val threads = listOf(WindThread(wind = "migjorn", name = "a", title = "Concerts", at = "2026-12-01T10:00:00Z"), WindThread(wind = "ponent", name = "b", title = "Sopar", at = "2026-11-30T10:00:00Z"))
+        val threads = listOf(VentThread(wind = "migjorn", name = "a", title = "Concerts", at = "2026-12-01T10:00:00Z"), VentThread(wind = "ponent", name = "b", title = "Sopar", at = "2026-11-30T10:00:00Z"))
         assertEquals(listOf("gregal", "migjorn", "ponent", "xaloc", "garbi"), startWinds(winds, threads).map { it.id })
     }
 

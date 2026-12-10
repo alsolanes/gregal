@@ -95,21 +95,21 @@ class CompanyModeTest {
     @Test fun windRequestsCosExacte() {
         // El cos ara porta cara i persona (proposta de la IA o de l'usuari).
         assertEquals("""{"name":"Mestral","color":"#A3E24E","role":"codi","style":"pso","persona":""}""",
-            WindRequests.save("Mestral", "#A3E24E", "codi"))
+            VentRequests.save("Mestral", "#A3E24E", "codi"))
         assertEquals("""{"name":"Xaloc","color":"#FF9F00","role":"música","style":"eto","persona":"Sóc en Xaloc."}""",
-            WindRequests.save("Xaloc", "#FF9F00", "música", "eto", "Sóc en Xaloc."))
+            VentRequests.save("Xaloc", "#FF9F00", "música", "eto", "Sóc en Xaloc."))
         assertEquals("""{"wind":"mestral","message":"hola"}""",
-            WindRequests.chat("mestral", "hola"))
+            VentRequests.chat("mestral", "hola"))
     }
 
     @Test fun windStyleParsejaLesPeces() {
         // Codi de tres lletres: ulls/boca/forma; buit o invàlid → pso.
-        assertEquals(WindStyle(WindEyes.DOTS, WindMouth.SMILE, WindShape.BALL), windStyleOf("pso"))
-        assertEquals(WindStyle(WindEyes.STARRY, WindMouth.TONGUE, WindShape.CLOUD), windStyleOf("etn"))
-        assertEquals(WindStyle(WindEyes.DOTS, WindMouth.SMILE, WindShape.BALL), windStyleOf(""))
-        assertEquals(WindStyle(WindEyes.DOTS, WindMouth.SMILE, WindShape.BALL), windStyleOf("ZZ9"))
+        assertEquals(VentStyle(VentEyes.DOTS, VentMouth.SMILE, VentShape.BALL), windStyleOf("pso"))
+        assertEquals(VentStyle(VentEyes.STARRY, VentMouth.TONGUE, VentShape.CLOUD), windStyleOf("etn"))
+        assertEquals(VentStyle(VentEyes.DOTS, VentMouth.SMILE, VentShape.BALL), windStyleOf(""))
+        assertEquals(VentStyle(VentEyes.DOTS, VentMouth.SMILE, VentShape.BALL), windStyleOf("ZZ9"))
         assertEquals("etn", windStyleOf("etn").encode())
-        assertEquals("pso", WindStyle().encode())
+        assertEquals("pso", VentStyle().encode())
     }
     @Test fun rotllanaParsejaElCataleg() {
         val rots = RotllanaRequests.parse("""{"rotllanes":[{"id":"vesprada","name":"Vesprada","members":["tramuntana","xaloc"]}]}""")

@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FeinesTest {
-    private fun t(id: String, status: String) = WindTask(id, "t", "/w", "", 0, 0, status, emptyList(), emptyList(), "", "")
+    private fun t(id: String, status: String) = VentTask(id, "t", "/w", "", 0, 0, status, emptyList(), emptyList(), "", "")
 
     @Test fun `nomes avisa de les que anaven en marxa i ja no`() {
         val abans = listOf(t("a", "running"), t("b", "done"), t("c", "running"))

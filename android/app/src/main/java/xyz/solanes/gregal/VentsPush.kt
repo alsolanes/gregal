@@ -22,7 +22,7 @@ import org.json.JSONObject
  * El transport FCM només existeix si l'APK s'ha compilat amb configuració
  * de Firebase (propietats gregal.fcm.*, mai al repositori): llavors hi ha
  * la classe xyz.solanes.gregal.fcm.FcmTransport. Sense ella (o sense GMS,
- * o si el servidor no té credencials) el mode és el de sempre: WindWatch
+ * o si el servidor no té credencials) el mode és el de sempre: VentWatch
  * pregunta cada 15 minuts.
  */
 
@@ -138,8 +138,8 @@ object VentsPush {
         }
         if (n.quiet) return
         val fresh = NoticeLedger.claim(app, origin, listOf(n), p.usuari)
-        if (fresh.isEmpty() || !WindNotifications.canNotify(app)) return
-        WindNotifications.veu(app, fresh.first(), origin)
+        if (fresh.isEmpty() || !VentNotifications.canNotify(app)) return
+        VentNotifications.veu(app, fresh.first(), origin)
     }
 }
 

@@ -56,7 +56,7 @@ class ChatLookTest {
             LocalDensity provides Density(d.density, fontScale)) {
             MaterialTheme(colorScheme = pal.scheme()) {
                 Column(Modifier.width(width.dp).background(pal.surface)) {
-                    VentsChatHeader("ca", "Gregal", "Preparant l'itinerari", Color(0xFF8193FF), WindStyle(), WindMood.IDLE,
+                    VentsChatHeader("ca", "Gregal", "Preparant l'itinerari", Color(0xFF8193FF), VentStyle(), VentMood.IDLE,
                         onBack = {}, onProfile = {}, centered = true, onComputer = {})
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                         val slots = threadSlots(thread.map { ThreadEntry(it.from, it.ts) })
@@ -65,7 +65,7 @@ class ChatLookTest {
                             Column(Modifier.padding(top = if (i == 0) 0.dp else if (s.firstOfRun) GregalChat.gapBetween else GregalChat.gapInRun)) {
                                 if (i == 5) ThreadDivider(threadCopy("ca", "unread"), accent = true)
                                 s.separatorAt?.let { ThreadDivider(threadSeparatorLabel("ca", it)) }
-                                WindBubble(GregalViewModel.PetMsg(if (m.from == "user") "user" else "pet", m.text, ts = m.ts, id = m.id),
+                                VentBubble(GregalViewModel.PetMsg(if (m.from == "user") "user" else "pet", m.text, ts = m.ts, id = m.id),
                                     Color(0xFF8193FF), tail = s.lastOfRun, showMeta = s.lastOfRun)
                             }
                         }

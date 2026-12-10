@@ -421,7 +421,7 @@ private fun TemaMostra(tem: GregalTema, fosc: Boolean, triat: Boolean, nom: Stri
  */
 @Composable
 private fun AvatarPackChoices(selected: String, label: (String) -> String, onPick: (String) -> Unit) {
-    val (tramuntana, xaloc, mestral) = listOf(2, 1, 3).map { WindSuggestions.all[it] }
+    val (tramuntana, xaloc, mestral) = listOf(2, 1, 3).map { VentSuggestions.all[it] }
     Row(
         // One height for every card: a two-line name does not make its card taller than the others.
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(IntrinsicSize.Max).selectableGroup(),
@@ -441,7 +441,7 @@ private fun AvatarPackChoices(selected: String, label: (String) -> String, onPic
                 Row(Modifier.height(48.dp), horizontalArrangement = Arrangement.spacedBy((-12).dp), verticalAlignment = Alignment.CenterVertically) {
                     for ((pack, wind) in samples) {
                         CompositionLocalProvider(LocalAvatarTheme provides pack) {
-                            WindFace(
+                            VentFace(
                                 size = windPackSample(pack, 48), accent = Color(Vent("", "", wind.color, "").argb), style = windStyleOf(wind.style).copy(bearing = windDirection("", wind.name)),
                                 modifier = Modifier.testTag("avatarSample-$pack"), clay = true,
                             )

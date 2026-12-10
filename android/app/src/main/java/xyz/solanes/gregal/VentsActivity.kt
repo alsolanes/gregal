@@ -40,7 +40,7 @@ import java.time.ZoneId
 // pantalla global i per a les pestanyes del perfil de cada vent.
 
 /** Una cosa que un vent farà sol: recordatori, seguiment, vigilància o rutina. */
-data class WindAutomation(
+data class VentAutomation(
     val id: String,
     val kind: String,
     val wind: String,
@@ -63,12 +63,12 @@ data class WindAutomation(
     val refs: Int = 0,
 )
 
-data class WindAutomationCounts(val total: Int = 0, val today: Int = 0, val week: Int = 0, val paused: Int = 0)
+data class VentAutomationCounts(val total: Int = 0, val today: Int = 0, val week: Int = 0, val paused: Int = 0)
 
-data class WindAutomations(val items: List<WindAutomation>, val counts: WindAutomationCounts, val error: String? = null)
+data class VentAutomations(val items: List<VentAutomation>, val counts: VentAutomationCounts, val error: String? = null)
 
 /** Una cosa que un vent ha fet: document, web, gràfic, imatge, fitxa o font. */
-data class WindSaved(
+data class VentSaved(
     val kind: String,
     val title: String,
     val url: String,
@@ -84,13 +84,13 @@ data class WindSaved(
     val unread: Boolean = false,
 )
 
-object WindActivityJson {
-    fun automations(raw: String): WindAutomations {
+object VentActivityJson {
+    fun automations(raw: String): VentAutomations {
         val o = JSONObject(raw)
         val arr = o.optJSONArray("items") ?: JSONArray()
         val items = (0 until arr.length()).mapNotNull { i ->
             val x = arr.optJSONObject(i) ?: return@mapNotNull null
-            WindAutomation(
+            VentAutomation(
                 x.optString("id"), x.optString("kind"), x.optString("wind"), x.optString("wind_name"),
                 x.optString("wind_color"), x.optString("wind_style"), x.optString("title"), x.optString("detail"),
                 x.optString("repeat"), x.optString("time"), x.optDouble("interval_h", 0.0),
@@ -99,14 +99,14 @@ object WindActivityJson {
             )
         }
         val c = o.optJSONObject("counts") ?: JSONObject()
-        return WindAutomations(items, WindAutomationCounts(c.optInt("total"), c.optInt("today"), c.optInt("week"), c.optInt("paused")))
+        return VentAutomations(items, VentAutomationCounts(c.optInt("total"), c.optInt("today"), c.optInt("week"), c.optInt("paused")))
     }
 
-    fun saved(raw: String): List<WindSaved> {
+    fun saved(raw: String): List<VentSaved> {
         val arr = JSONObject(raw).optJSONArray("items") ?: JSONArray()
         return (0 until arr.length()).mapNotNull { i ->
             val x = arr.optJSONObject(i) ?: return@mapNotNull null
-            WindSaved(
+            VentSaved(
                 x.optString("kind"), x.optString("title"), x.optString("url"), x.optString("spec"), x.optString("id"),
                 x.optString("wind"), x.optString("wind_name"), x.optString("where"), x.optLong("ts"),
                 x.optString("text"), x.optString("from"), x.optBoolean("unread"),
@@ -115,14 +115,14 @@ object WindActivityJson {
     }
 }
 
-fun GregalApi.getWindAutomations(wind: String = ""): WindAutomations {
+fun GregalApi.getWindAutomations(wind: String = ""): VentAutomations {
     val q = if (wind.isBlank()) "" else "?wind=" + java.net.URLEncoder.encode(wind, "UTF-8")
-    return WindActivityJson.automations(get("/api/winds/automations$q").toString())
+    return VentActivityJson.automations(get("/api/winds/automations$q").toString())
 }
 
-fun GregalApi.getWindSaved(wind: String = ""): List<WindSaved> {
+fun GregalApi.getWindSaved(wind: String = ""): List<VentSaved> {
     val q = if (wind.isBlank()) "" else "?wind=" + java.net.URLEncoder.encode(wind, "UTF-8")
-    return WindActivityJson.saved(get("/api/winds/saved$q").toString())
+    return VentActivityJson.saved(get("/api/winds/saved$q").toString())
 }
 
 /** Fes-ho ara, pausa/reprèn o esborra una automatització pròpia. */
@@ -136,7 +136,7 @@ fun GregalApi.windAutomationAction(id: String, action: String): Boolean = when (
 
 /** Encén o apaga els seguiments que el vent s'ofereix a fer pel seu compte. */
 fun GregalApi.setWindFollowups(w: Vent, on: Boolean) {
-    val payload = JSONObject(WindRequests.save(w.name, w.color, w.role, w.style, w.persona))
+    val payload = JSONObject(VentRequests.save(w.name, w.color, w.role, w.style, w.persona))
         .put("id", w.id).put("followups", if (on) "on" else "off")
     post("/api/winds", payload)
 }
@@ -158,7 +158,7 @@ fun automationWhen(lang: String, iso: String, today: LocalDate = LocalDate.now()
 }
 
 /** La periodicitat en paraules. Pura. */
-fun automationRepeat(lang: String, a: WindAutomation): String = when (a.repeat) {
+fun automationRepeat(lang: String, a: VentAutomation): String = when (a.repeat) {
     "daily" -> tr(lang, "act.daily", a.time)
     "interval" -> tr(lang, "act.every", if (a.intervalH % 1.0 == 0.0) a.intervalH.toInt().toString() else a.intervalH.toString())
     "watch" -> tr(lang, "act.watchRepeat")
@@ -166,7 +166,7 @@ fun automationRepeat(lang: String, a: WindAutomation): String = when (a.repeat) 
 }
 
 /** Filtres de la pantalla d'activitat. Pura: els tests en comproven el tall. */
-fun filterAutomations(items: List<WindAutomation>, filter: String, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): List<WindAutomation> = when (filter) {
+fun filterAutomations(items: List<VentAutomation>, filter: String, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): List<VentAutomation> = when (filter) {
     "today" -> items.filter { a ->
         a.enabled && a.nextAt.isNotBlank() && runCatching { !OffsetDateTime.parse(a.nextAt).atZoneSameInstant(zone).toLocalDate().isAfter(today) }.getOrDefault(false)
     }
@@ -208,8 +208,8 @@ private fun KindBadge(lang: String, kind: String) {
  * [winds] perquè GET /api/winds/automations no porta el paquet propi del vent.
  */
 @Composable
-fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds: List<Vent>, onAction: (WindAutomation, String) -> Unit,
-                      extra: @Composable (WindAutomation) -> Unit = {}) {
+fun VentAutomationRow(lang: String, a: VentAutomation, showWind: Boolean, winds: List<Vent>, onAction: (VentAutomation, String) -> Unit,
+                      extra: @Composable (VentAutomation) -> Unit = {}) {
     var open by remember(a.id) { mutableStateOf(false) }
     var confirmDelete by remember(a.id) { mutableStateOf(false) }
     val accent = runCatching { Color(android.graphics.Color.parseColor(a.windColor)) }.getOrDefault(Color(0xFFFF9F00))
@@ -217,7 +217,7 @@ fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds:
         modifier = Modifier.fillMaxWidth().clickable { open = !open }) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (showWind) WindFace(size = 36, accent = accent,
+                if (showWind) VentFace(size = 36, accent = accent,
                     style = winds.firstOrNull { it.id == a.wind }?.faceStyle ?: windStyleOf(a.windStyle),
                     modifier = Modifier.testTag("automation-face"))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -266,7 +266,7 @@ fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds:
 
 /** Resum de dalt: què passarà avui, aquesta setmana i què hi ha en pausa. */
 @Composable
-fun WindAutomationSummary(lang: String, c: WindAutomationCounts) {
+fun VentAutomationSummary(lang: String, c: VentAutomationCounts) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((label, n) in listOf(tr(lang, "act.sumToday") to c.today, tr(lang, "act.sumWeek") to c.week, tr(lang, "act.sumPaused") to c.paused)) {
             Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f)) {
@@ -281,7 +281,7 @@ fun WindAutomationSummary(lang: String, c: WindAutomationCounts) {
 
 /** La llista d'activitat amb filtres; `wind` buit = tots els vents. */
 @Composable
-fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", showSummary: Boolean = true) {
+fun VentAutomationList(vm: GregalViewModel, lang: String, wind: String = "", showSummary: Boolean = true) {
     val data by vm.automations.collectAsState()
     val winds by vm.winds.collectAsState()
     LaunchedEffect(wind) { vm.loadAutomations(wind) }
@@ -309,7 +309,7 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", sho
             }
             return@Column
         }
-        if (showSummary) WindAutomationSummary(lang, got.counts)
+        if (showSummary) VentAutomationSummary(lang, got.counts)
         val kinds = got.items.map { it.kind }.toSet()
         val options = buildList {
             add("all" to tr(lang, "act.f.all"))
@@ -324,7 +324,7 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", sho
         val shown = filterAutomations(got.items, filter)
         if (shown.isEmpty()) Text(tr(lang, "act.noneHere"), color = Muted, fontSize = GregalSize.small)
         for (a in shown) {
-            key(a.id) { WindAutomationRow(lang, a, showWind = wind.isBlank(), winds = winds, onAction = { item, action -> vm.automationAction(item, action, wind) },
+            key(a.id) { VentAutomationRow(lang, a, showWind = wind.isBlank(), winds = winds, onAction = { item, action -> vm.automationAction(item, action, wind) },
                 extra = { AutomationB8Actions(vm, lang, it) }) }
         }
     }
@@ -332,7 +332,7 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", sho
 
 /** Galeria del que han fet els vents. `wind` buit = tots. */
 @Composable
-fun WindSavedGallery(vm: GregalViewModel, lang: String, wind: String = "", onOpenCard: ((WindSaved) -> Unit)? = null) {
+fun VentSavedGallery(vm: GregalViewModel, lang: String, wind: String = "", onOpenCard: ((VentSaved) -> Unit)? = null) {
     val data by vm.saved.collectAsState()
     LaunchedEffect(wind) { vm.loadSaved(wind) }
     var windFilter by remember { mutableStateOf("") }
@@ -384,7 +384,7 @@ fun WindSavedGallery(vm: GregalViewModel, lang: String, wind: String = "", onOpe
 }
 
 @Composable
-private fun SavedRow(lang: String, s: WindSaved, showWind: Boolean, onOpen: () -> Unit) {
+private fun SavedRow(lang: String, s: VentSaved, showWind: Boolean, onOpen: () -> Unit) {
     val dark = LocalPal.current.dark
     val chart = remember(s.spec) { if (s.kind == "chart") parseChartSpec(s.spec) else null }
     Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,
@@ -425,7 +425,7 @@ fun savedDay(lang: String, ts: Long, today: LocalDate = LocalDate.now(), zone: Z
 
 /** Targeta d'una acció real del torn: «🔔 Seguiment · dj. 21/11 18:00» + Desfés. */
 @Composable
-fun TurnActionCard(lang: String, a: WindTurnAction, accent: Color, onUndo: () -> Unit) {
+fun TurnActionCard(lang: String, a: VentTurnAction, accent: Color, onUndo: () -> Unit) {
     var undoing by remember(a.id) { mutableStateOf(false) }
     Surface(color = accent.copy(alpha = 0.10f), shape = RoundedCornerShape(14.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f))) {
@@ -465,7 +465,7 @@ internal fun DesatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 SavedNotes(lang, savedNotes, query, kind, onQuery = { query = it }, onKind = { kind = it }, onOpen = { vm.openSavedNote(it.id) })
             }
             item(key = "help") { Text(tr(lang, "saved.help"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp) }
-            item(key = "gallery") { WindSavedGallery(vm, lang) }
+            item(key = "gallery") { VentSavedGallery(vm, lang) }
         }
     }
 }

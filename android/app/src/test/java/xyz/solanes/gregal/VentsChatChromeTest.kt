@@ -149,8 +149,8 @@ class VentsChatChromeTest {
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = LightPal.scheme()) {
-                    VentsChatHeader("ca", "Xaloc", "", Color(0xFFEFA68F), WindStyle(),
-                        WindMood.IDLE, onBack = {}, onProfile = {},
+                    VentsChatHeader("ca", "Xaloc", "", Color(0xFFEFA68F), VentStyle(),
+                        VentMood.IDLE, onBack = {}, onProfile = {},
                         access = "edits", onPerm = { openedPerm = true })
                 }
             }

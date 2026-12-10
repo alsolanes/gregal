@@ -71,18 +71,18 @@ internal fun VentsStartPage(
     lang: String,
     name: String,
     winds: List<Vent>,
-    threads: List<WindThread>,
+    threads: List<VentThread>,
     text: String,
     onText: (String) -> Unit,
     busy: Boolean,
     onSend: (String) -> Unit,
     /** La cara tocada i on és (a l'arrel), perquè hi pugui volar fins a la capçalera del xat. */
     onWind: (Vent, Rect) -> Unit,
-    onThread: (WindThread) -> Unit,
+    onThread: (VentThread) -> Unit,
     modifier: Modifier = Modifier,
     aboveComposer: @Composable () -> Unit = {},
     news: Map<String, Int> = emptyMap(),
-    bounce: WindArrival? = null,
+    bounce: VentArrival? = null,
     /** Els vents que treballen ara: porten un punt a la cara. */
     working: Set<String> = emptySet(),
     /** 168: els vents que t'esperen (una pregunta o un permís pendents): cara d'espera, amb la seva marca. */
@@ -144,9 +144,9 @@ internal fun VentsStartPage(
                             val busyNow = !group && id in working
                             Box(Modifier.testTag("start-news-" + id)) {
                                 ConversationRow(row.title, row.preview, face?.let { Color(it.argb) } ?: Sea,
-                                    face?.faceStyle ?: WindStyle(), faces = if (group) row.members else emptyList(),
+                                    face?.faceStyle ?: VentStyle(), faces = if (group) row.members else emptyList(),
                                     busy = busyNow,
-                                    mood = when { busyNow -> null; unread -> WindMood.NEWS; !group && id in waiting -> WindMood.WAITING; else -> null },
+                                    mood = when { busyNow -> null; unread -> VentMood.NEWS; !group && id in waiting -> VentMood.WAITING; else -> null },
                                     unreadCount = if (unread) news[id] ?: 1 else 0,
                                     timestamp = row.timestamp, onClick = { onTeamRow(row) }, lang = lang)
                             }
@@ -165,7 +165,7 @@ internal fun VentsStartPage(
                                 RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
                                     listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
                                     onClick = { onThread(t) }) {
-                                    if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 28, online = false, showKit = false)
+                                    if (wind != null) VentHalo(Color(wind.argb), wind.faceStyle, size = 28, online = false, showKit = false)
                                 }
                             }
                         }
@@ -260,7 +260,7 @@ private fun StartSection(title: String, action: Pair<String, () -> Unit>? = null
 internal const val StartWindsMax = 5
 
 /** Gregal i els vents amb qui has parlat fa menys (les recents, de la més nova a la més vella); si n'hi ha menys, la resta en ordre. */
-internal fun startWinds(winds: List<Vent>, threads: List<WindThread>, max: Int = StartWindsMax): List<Vent> {
+internal fun startWinds(winds: List<Vent>, threads: List<VentThread>, max: Int = StartWindsMax): List<Vent> {
     val out = mutableListOf<Vent>()
     fun add(w: Vent?) { if (w != null && w !in out && out.size < max) out += w }
     add(winds.firstOrNull { it.id == "gregal" })
@@ -276,7 +276,7 @@ internal fun startFaceBreath(t: Float, index: Int): Float =
 internal const val StartFaceBreathPeriod = 3.6f
 
 @Composable
-private fun StartFaces(lang: String, winds: List<Vent>, news: Map<String, Int>, bounce: WindArrival?, working: Set<String>,
+private fun StartFaces(lang: String, winds: List<Vent>, news: Map<String, Int>, bounce: VentArrival?, working: Set<String>,
     waiting: Set<String>, onWind: (Vent, Rect) -> Unit) {
     val clock = if (windMotionEnabled()) rememberInfiniteTransition(label = "start-breath").animateFloat(0f, StartFaceBreathPeriod,
         infiniteRepeatable(tween((StartFaceBreathPeriod * 1000).toInt(), easing = LinearEasing)), label = "t") else null
@@ -315,7 +315,7 @@ private fun StartFaces(lang: String, winds: List<Vent>, news: Map<String, Int>, 
                     Box(Modifier.onGloballyPositioned { face = it.boundsInRoot() }.graphicsLayer {
                         clock?.let { c -> startFaceBreath(c.value, i).let { scaleX = it; scaleY = it } }
                     }) {
-                        WindHalo(Color(w.argb), w.faceStyle, size = 46, mood = if (waits) WindMood.WAITING else WindMood.IDLE, online = false, showKit = false, clay = true)
+                        VentHalo(Color(w.argb), w.faceStyle, size = 46, mood = if (waits) VentMood.WAITING else VentMood.IDLE, online = false, showKit = false, clay = true)
                         NewsBadge(news[w.id] ?: 0, Modifier.align(Alignment.TopEnd).testTag("start-wind-badge-" + w.id))
                         if (busy) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(12.dp)
                             .border(2.dp, Superficie, CircleShape).padding(2.dp).background(Color(w.argb), CircleShape)
@@ -334,7 +334,7 @@ private fun StartFaces(lang: String, winds: List<Vent>, news: Map<String, Int>, 
  * a pintar la seva. Sense moviment no vola: arriba de seguida.
  */
 @Composable
-internal fun BoxScope.FaceLanding(perch: WindPerch, from: Rect, accent: Color, style: WindStyle, onLanded: () -> Unit) {
+internal fun BoxScope.FaceLanding(perch: VentPerch, from: Rect, accent: Color, style: VentStyle, onLanded: () -> Unit) {
     val motion = windMotionEnabled()
     val flight = remember { Animatable(0f) }
     val ready = perch.root.isSpecified && perch.header.isSpecified
@@ -344,8 +344,8 @@ internal fun BoxScope.FaceLanding(perch: WindPerch, from: Rect, accent: Color, s
         onLanded()
     }
     if (!motion) return
-    // La de la portada fa 55 dp (WindHalo de 46); la de la capçalera, 38 al mig del forat de 44.
-    WindFace(size = 55, accent = accent, style = style, clay = true, modifier = Modifier.align(Alignment.TopStart).graphicsLayer {
+    // La de la portada fa 55 dp (VentHalo de 46); la de la capçalera, 38 al mig del forat de 44.
+    VentFace(size = 55, accent = accent, style = style, clay = true, modifier = Modifier.align(Alignment.TopStart).graphicsLayer {
         val root = perch.root
         if (!root.isSpecified) { alpha = 0f; return@graphicsLayer }
         val start = from.center - root
@@ -394,5 +394,5 @@ internal fun threadWhen(at: String, lang: String, nowMs: Long = System.currentTi
 }
 
 /** Les recents de la més nova a la més vella per l'instant, no pel text: «09:00+01:00» és abans que «08:30Z». */
-internal fun newestFirst(threads: List<WindThread>): List<WindThread> =
+internal fun newestFirst(threads: List<VentThread>): List<VentThread> =
     threads.sortedByDescending { runCatching { java.time.OffsetDateTime.parse(it.at).toInstant().toEpochMilli() }.getOrDefault(0L) }

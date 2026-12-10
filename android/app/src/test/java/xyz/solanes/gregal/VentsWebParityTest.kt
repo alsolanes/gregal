@@ -130,18 +130,18 @@ class VentsWebParityTest {
     @Test fun `a routine row draws an Esperit wind in Lliure with its own pack`() {
         val teca = Vent("teca", "Teca", "#29ADFF", "r", avatar = "esperit")
         // GET /api/winds/automations sends no avatar: only the style code.
-        val routine = WindAutomation("a1", "routine", "teca", "Teca", "#29ADFF", "pso", "News at 8", "", "daily", "08:00",
+        val routine = VentAutomation("a1", "routine", "teca", "Teca", "#29ADFF", "pso", "News at 8", "", "daily", "08:00",
             0.0, true, "", "", true)
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false, LocalAvatarTheme provides "free") {
                 MaterialTheme(colorScheme = LightPal.scheme()) {
                     Column(Modifier.background(Color.Black)) {
-                        WindAutomationRow("en", routine, showWind = true, winds = listOf(teca), onAction = { _, _ -> })
+                        VentAutomationRow("en", routine, showWind = true, winds = listOf(teca), onAction = { _, _ -> })
                         // On the row's own background, so only the face can differ.
                         Surface(color = Ink.copy(alpha = 0.04f)) {
                             Column {
-                                Box(Modifier.testTag("own")) { WindFace(size = 36, accent = Color(teca.argb), style = teca.faceStyle) }
-                                Box(Modifier.testTag("cares")) { WindFace(size = 36, accent = Color(teca.argb), style = windStyleOf("pso")) }
+                                Box(Modifier.testTag("own")) { VentFace(size = 36, accent = Color(teca.argb), style = teca.faceStyle) }
+                                Box(Modifier.testTag("cares")) { VentFace(size = 36, accent = Color(teca.argb), style = windStyleOf("pso")) }
                             }
                         }
                     }

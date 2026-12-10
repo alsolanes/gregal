@@ -8,29 +8,29 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import xyz.solanes.gregal.data.GregalApi.WindStreamEvent
+import xyz.solanes.gregal.data.GregalApi.VentStreamEvent
 
 /** Del flux d'un torn al rastre del punt: què hi entra, en quin ordre i com es diu. */
 class TurnTraceTest {
-    private fun run(vararg events: WindStreamEvent): TurnTrace =
+    private fun run(vararg events: VentStreamEvent): TurnTrace =
         events.fold(TurnTraceLogic.start(1L)) { t, e -> TurnTraceLogic.reduce(t, e) }
 
-    private fun think(text: String) = WindStreamEvent.Trace("thinking", step = 1, text = text)
-    private fun tool(id: String, name: String, args: String) = WindStreamEvent.Trace("tool", step = 1, id = id, tool = name, args = args)
+    private fun think(text: String) = VentStreamEvent.Trace("thinking", step = 1, text = text)
+    private fun tool(id: String, name: String, args: String) = VentStreamEvent.Trace("tool", step = 1, id = id, tool = name, args = args)
     private fun result(id: String, name: String, out: String, ok: Boolean = true) =
-        WindStreamEvent.Trace("tool_result", step = 1, id = id, tool = name, result = out, ok = ok)
+        VentStreamEvent.Trace("tool_result", step = 1, id = id, tool = name, result = out, ok = ok)
 
     @Test fun `el pensament, les eines i el text queden en ordre`() {
         val t = run(
-            WindStreamEvent.Activity("model", step = 1),
+            VentStreamEvent.Activity("model", step = 1),
             think("Primer miro "), think("l'índex."),
             tool("t1", "read", """{"path":"web/index.html"}"""),
-            WindStreamEvent.Activity("tool", "read", 1),
+            VentStreamEvent.Activity("tool", "read", 1),
             result("t1", "read", "<html>…</html>"),
-            WindStreamEvent.Activity("tool_done", "read", 1),
+            VentStreamEvent.Activity("tool_done", "read", 1),
             tool("t2", "bash", """{"command":"npm test"}"""),
             result("t2", "bash", "ERROR: exit status 1\n1 failing", ok = false),
-            WindStreamEvent.Token("Ho he "), WindStreamEvent.Token("mirat."),
+            VentStreamEvent.Token("Ho he "), VentStreamEvent.Token("mirat."),
         )
         assertEquals(listOf(TraceKind.Thinking, TraceKind.Tool, TraceKind.Tool, TraceKind.Text), t.items.map { it.kind })
         assertEquals("Primer miro l'índex.", t.items[0].text)
@@ -52,10 +52,10 @@ class TurnTraceTest {
 
     @Test fun `amb un servidor antic les eines surten de l'activity, sense arguments`() {
         val t = run(
-            WindStreamEvent.Activity("model", step = 1),
-            WindStreamEvent.Activity("tool", "web_search", 1),
-            WindStreamEvent.Activity("tool_done", "web_search", 1),
-            WindStreamEvent.Activity("tool", "web_fetch", 2),
+            VentStreamEvent.Activity("model", step = 1),
+            VentStreamEvent.Activity("tool", "web_search", 1),
+            VentStreamEvent.Activity("tool_done", "web_search", 1),
+            VentStreamEvent.Activity("tool", "web_fetch", 2),
         )
         assertEquals(listOf("web_search", "web_fetch"), t.items.map { it.tool })
         assertEquals(listOf(StepState.Ok, StepState.Running), t.items.map { it.state })
@@ -64,24 +64,24 @@ class TurnTraceTest {
     }
 
     @Test fun `una fase tanca el text especulatiu i el que no canvia no publica`() {
-        val t = run(WindStreamEvent.Token("{\"pa"), WindStreamEvent.Phase("working"))
+        val t = run(VentStreamEvent.Token("{\"pa"), VentStreamEvent.Phase("working"))
         assertEquals(StepState.Ok, t.items.single().state)
-        val long = run(WindStreamEvent.Token("x".repeat(TurnTraceLogic.TEXT_PREVIEW)))
-        assertSame("passat el començament, cap token més no fa una llista nova", long, TurnTraceLogic.reduce(long, WindStreamEvent.Token("més")))
-        assertSame(long, TurnTraceLogic.reduce(long, WindStreamEvent.Activity("responding", step = 2)))
+        val long = run(VentStreamEvent.Token("x".repeat(TurnTraceLogic.TEXT_PREVIEW)))
+        assertSame("passat el començament, cap token més no fa una llista nova", long, TurnTraceLogic.reduce(long, VentStreamEvent.Token("més")))
+        assertSame(long, TurnTraceLogic.reduce(long, VentStreamEvent.Activity("responding", step = 2)))
     }
 
     @Test fun `la línia del punt diu què fa ara en paraules`() {
         val reading = run(tool("t1", "read", """{"path":"web/index.html"}"""))
-        assertEquals("Llegint web/index.html", TurnTraceLogic.nowLabel("ca", reading, WindLive(phase = "tool", tool = "read")))
-        assertEquals("Reading web/index.html", TurnTraceLogic.nowLabel("en", reading, WindLive(phase = "tool", tool = "read")))
+        assertEquals("Llegint web/index.html", TurnTraceLogic.nowLabel("ca", reading, VentLive(phase = "tool", tool = "read")))
+        assertEquals("Reading web/index.html", TurnTraceLogic.nowLabel("en", reading, VentLive(phase = "tool", tool = "read")))
         val testing = run(tool("t2", "bash", """{"command":"npm test"}"""))
-        assertEquals("Executant npm test", TurnTraceLogic.nowLabel("ca", testing, WindLive(phase = "tool", tool = "bash")))
-        assertEquals("Pensant…", TurnTraceLogic.nowLabel("ca", run(think("hmm")), WindLive(phase = "thinking")))
-        assertEquals("Escrivint…", TurnTraceLogic.nowLabel("ca", reading, WindLive(writing = true)))
-        assertEquals("Esperant…", TurnTraceLogic.nowLabel("ca", run(), WindLive(phase = "waiting")))
+        assertEquals("Executant npm test", TurnTraceLogic.nowLabel("ca", testing, VentLive(phase = "tool", tool = "bash")))
+        assertEquals("Pensant…", TurnTraceLogic.nowLabel("ca", run(think("hmm")), VentLive(phase = "thinking")))
+        assertEquals("Escrivint…", TurnTraceLogic.nowLabel("ca", reading, VentLive(writing = true)))
+        assertEquals("Esperant…", TurnTraceLogic.nowLabel("ca", run(), VentLive(phase = "waiting")))
         // Servidor antic: només el nom de l'eina.
-        assertEquals("Cercant al web", TurnTraceLogic.nowLabel("ca", run(), WindLive(phase = "tool", tool = "web_search")))
+        assertEquals("Cercant al web", TurnTraceLogic.nowLabel("ca", run(), VentLive(phase = "tool", tool = "web_search")))
     }
 
     @Test fun `n passos`() {
@@ -94,7 +94,7 @@ class TurnTraceTest {
     @Test fun `l'event trace es llegeix del flux i el que no coneix s'ignora`() {
         val api = GregalApi("http://127.0.0.1:9", "")
         val e = api.parseWindStreamEvent("trace", """{"kind":"tool_result","step":2,"id":"t9","tool":"bash","ok":false,"result":"ERROR: x","extra":1}""")
-        assertEquals(WindStreamEvent.Trace("tool_result", 2, "t9", "bash", result = "ERROR: x", ok = false), e)
+        assertEquals(VentStreamEvent.Trace("tool_result", 2, "t9", "bash", result = "ERROR: x", ok = false), e)
         assertEquals(null, api.parseWindStreamEvent("trace", """{"step":1}"""))
         assertEquals(null, api.parseWindStreamEvent("una_cosa_nova", """{"a":1}"""))
     }

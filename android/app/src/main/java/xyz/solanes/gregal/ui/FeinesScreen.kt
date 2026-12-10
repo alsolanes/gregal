@@ -47,7 +47,7 @@ import androidx.compose.material.icons.rounded.Schedule
  * els fitxers que en surten. Abans només es veia dins del fil del grup i, si
  * tancaves l'app, en tornar ja no se'n veia el progrés.
  */
-data class WindTask(
+data class VentTask(
     val id: String,
     val task: String,
     val workspace: String,
@@ -69,10 +69,10 @@ data class WindTask(
 }
 
 /** La insígnia de Feina a la barra: el que t'espera més el que corre (pura). */
-internal fun feinaBadge(asks: Int, tasks: List<WindTask>?): Int = asks + tasks.orEmpty().count { it.running }
+internal fun feinaBadge(asks: Int, tasks: List<VentTask>?): Int = asks + tasks.orEmpty().count { it.running }
 
 /** Canvis d'estat entre dues lectures: les feines que han acabat. */
-internal fun feinesAcabades(abans: List<WindTask>, ara: List<WindTask>): List<WindTask> {
+internal fun feinesAcabades(abans: List<VentTask>, ara: List<VentTask>): List<VentTask> {
     val enMarxa = abans.filter { it.running }.map { it.id }.toSet()
     return ara.filter { it.id in enMarxa && !it.running }
 }
@@ -115,7 +115,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val asks by vm.windAsks.collectAsState()
     val autos by vm.automations.collectAsState()
     val winds by vm.winds.collectAsState()
-    var file by remember { mutableStateOf<Pair<WindTask, String>?>(null) }
+    var file by remember { mutableStateOf<Pair<VentTask, String>?>(null) }
     LaunchedEffect(Unit) { vm.loadAutomations("") }
     // En directe mentre la mires: amb feina en marxa cada 4 s, si no cada 20 s.
     LifecyclePoll(vm.conn.collectAsState().value) {
@@ -166,7 +166,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     else -> LazyColumn(Modifier.fillMaxSize().testTag("feines-list"), contentPadding = PaddingValues(bottom = 20.dp)) {
                         if (asks.isNotEmpty()) {
                             item(key = "h-asks") { FeinesSection(tr(lang, "app.feines.sec.waiting"), asks.size) }
-                            item(key = "asks") { WindAskCards(vm, lang, Sea, busy = false) }
+                            item(key = "asks") { VentAskCards(vm, lang, Sea, busy = false) }
                         }
                         if (running.isNotEmpty()) {
                             item(key = "h-now") { FeinesSection(tr(lang, "app.feines.sec.now"), running.size) }
@@ -179,7 +179,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             item(key = "h-sched") { FeinesSection(tr(lang, "app.feines.sec.scheduled"), programat.size) }
                             items(programat, key = { "a-" + it.id }) { a ->
                                 Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                                    WindAutomationRow(lang, a, showWind = true, winds = winds, onAction = { item, action -> vm.automationAction(item, action, "") })
+                                    VentAutomationRow(lang, a, showWind = true, winds = winds, onAction = { item, action -> vm.automationAction(item, action, "") })
                                 }
                             }
                         }
@@ -217,7 +217,7 @@ private fun FeinesSection(title: String, count: Int) {
  * «En marxa»; en tocar-la s'obre al lloc amb els fitxers que n'han sortit i el fil.
  */
 @Composable
-private fun FeinaCard(lang: String, t: WindTask, owner: Vent?, onFile: (String) -> Unit, onThread: () -> Unit) {
+private fun FeinaCard(lang: String, t: VentTask, owner: Vent?, onFile: (String) -> Unit, onThread: () -> Unit) {
     var open by rememberSaveable(t.id) { mutableStateOf(false) }
     val color = owner?.let { Color(it.argb) } ?: Muted
     val shape = RoundedCornerShape(18.dp)
@@ -225,7 +225,7 @@ private fun FeinaCard(lang: String, t: WindTask, owner: Vent?, onFile: (String) 
         .border(1.dp, color.copy(alpha = .45f), shape).animateContentSize().testTag("feina-card")) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(12.dp).testTag("feina-card-head"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WindFace(size = 36, mood = WindMood.WORKING, accent = color, style = owner?.faceStyle ?: WindStyle())
+            VentFace(size = 36, mood = VentMood.WORKING, accent = color, style = owner?.faceStyle ?: VentStyle())
             Text(t.task, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f))
             Text(tr(lang, "app.feines.st.running"), color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
@@ -242,7 +242,7 @@ private fun FeinaCard(lang: String, t: WindTask, owner: Vent?, onFile: (String) 
 }
 
 @Composable
-private fun FeinaRow(lang: String, t: WindTask, onFile: (String) -> Unit, onThread: () -> Unit) {
+private fun FeinaRow(lang: String, t: VentTask, onFile: (String) -> Unit, onThread: () -> Unit) {
     val (label, color) = when (t.status) {
         "running" -> tr(lang, "app.feines.st.running") to Sea
         // Verd i vermell de la paleta: els fixos d'abans no es llegien sobre el tema clar.
@@ -294,7 +294,7 @@ private fun FeinaRow(lang: String, t: WindTask, onFile: (String) -> Unit, onThre
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun FeinaFileDialog(vm: GregalViewModel, lang: String, t: WindTask, file: String, onDismiss: () -> Unit) {
+private fun FeinaFileDialog(vm: GregalViewModel, lang: String, t: VentTask, file: String, onDismiss: () -> Unit) {
     var content by remember { mutableStateOf<String?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(t.id, file) {

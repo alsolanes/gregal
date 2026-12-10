@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 
 /** Una novetat que acaba d'arribar amb l'app oberta; [at] distingeix dues novetats seguides del mateix vent. */
-data class WindArrival(val wind: String, val name: String, val text: String, val messageId: String, val at: Long)
+data class VentArrival(val wind: String, val name: String, val text: String, val messageId: String, val at: Long)
 
 /** La primera línia amb text, sense les marques de markdown: «# Butlletí» → «Butlletí». */
 internal fun arrivalPreview(text: String): String =
@@ -60,10 +60,10 @@ internal fun arrivalPreview(text: String): String =
  * missatge; lliscar-lo (amunt o de costat) el treu, i marxa sol als 8 s.
  */
 @Composable
-internal fun WindArrivalBanner(vm: GregalViewModel, lang: String, winds: List<Vent>, modifier: Modifier = Modifier) {
+internal fun VentArrivalBanner(vm: GregalViewModel, lang: String, winds: List<Vent>, modifier: Modifier = Modifier) {
     val arrival by vm.windArrival.collectAsState()
     // L'últim que s'ha ensenyat: perquè l'animació de sortida encara tingui què pintar.
-    var shown by remember { mutableStateOf<WindArrival?>(null) }
+    var shown by remember { mutableStateOf<VentArrival?>(null) }
     arrival?.let { shown = it }
     LaunchedEffect(arrival) {
         val a = arrival ?: return@LaunchedEffect
@@ -101,8 +101,8 @@ internal fun WindArrivalBanner(vm: GregalViewModel, lang: String, winds: List<Ve
             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NewsBounce(a) {
-                    WindHalo(wind?.let { Color(it.argb) } ?: Sea, wind?.faceStyle ?: windStyleOf("pso"), size = 30,
-                        mood = WindMood.HAPPY, online = false)
+                    VentHalo(wind?.let { Color(it.argb) } ?: Sea, wind?.faceStyle ?: windStyleOf("pso"), size = 30,
+                        mood = VentMood.HAPPY, online = false)
                 }
                 Text(tr(lang, "app.vents.arrival", name, arrivalPreview(a.text)), color = Ink, fontSize = GregalSize.body,
                     fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

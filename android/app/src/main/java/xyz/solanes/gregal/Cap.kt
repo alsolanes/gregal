@@ -56,7 +56,7 @@ data class CapState(
         return 0xFF000000L or (if (hex.matches(Regex("[0-9a-fA-F]{6}"))) hex else "FFC857").toLong(16)
     }
     /** La cara amb la carpeta del cap de gabinet. */
-    val faceStyle: WindStyle get() = windStyleOf(style).copy(kit = "organisation")
+    val faceStyle: VentStyle get() = windStyleOf(style).copy(kit = "organisation")
 
     companion object {
         /** GET /api/winds/cap (tots els camps opcionals). */

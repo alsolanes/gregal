@@ -15,7 +15,7 @@ class ContinueParseTest {
     @Test fun `done directe amb parcial`() {
         val e = api.parseWindStreamEvent("done",
             """{"reply":"primera meitat…","wind":"xaloc","parcial":true,"history":[]}""")
-        val done = e as GregalApi.WindStreamEvent.DoneWind
+        val done = e as GregalApi.VentStreamEvent.DoneWind
         assertTrue(done.reply.parcial)
     }
     @Test fun `done rotllana marca l'ultima veu`() {
@@ -23,13 +23,13 @@ class ContinueParseTest {
             """{"reply":{"wind":"marinada","text":"meitat…"},"parcial":true,"history":[
                 {"from":"user","text":"hola"},
                 {"from":"pet","text":"meitat…","speaker_id":"marinada","speaker_name":"Marinada"}]}""")
-        val done = e as GregalApi.WindStreamEvent.DoneRotllana
+        val done = e as GregalApi.VentStreamEvent.DoneRotllana
         assertTrue(done.parcial)
         assertTrue(done.history.last().parcial)
         assertFalse(done.history.first().parcial)
     }
     @Test fun `payloads continua`() {
-        val dm = org.json.JSONObject(WindRequests.chatContinue("xaloc"))
+        val dm = org.json.JSONObject(VentRequests.chatContinue("xaloc"))
         assertEquals("xaloc", dm.getString("wind"))
         assertTrue(dm.getBoolean("continue"))
         val rot = org.json.JSONObject(RotllanaRequests.chatContinue("passejades", "marinada"))

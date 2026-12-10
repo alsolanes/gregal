@@ -40,7 +40,7 @@ class HandoffThreadTest {
         vm.windNew.fromServer(wind.id, 2)
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = LightPal.scheme()) { WindConversation(vm, "ca", wind, onBack = {}) }
+                MaterialTheme(colorScheme = LightPal.scheme()) { VentConversation(vm, "ca", wind, onBack = {}) }
             }
         }
         ui.onNodeWithTag("handoff-from").assertTextEquals("Encàrrec de Lluerna")

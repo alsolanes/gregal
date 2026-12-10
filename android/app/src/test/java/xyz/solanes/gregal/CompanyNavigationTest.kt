@@ -58,12 +58,12 @@ class CompanyNavigationTest {
         val context = notificationContext()
         val prefs = Prefs(context)
         prefs.save("https://winds.example", "443", "fake-token", "test-user")
-        val voice = WindNovetat(10, "Aa", "Private wind", "remind", "private message")
+        val voice = VentNovetat(10, "Aa", "Private wind", "remind", "private message")
         val job = JobItem(id = "same-job", name = "Private job")
         val run = RunItem(id = "same-run", jobId = "same-job", jobName = "Private job", startedAt = "", finishedAt = "", status = "ok", output = "private result", error = "")
         for (mode in listOf(Prefs.TARGET_LOCAL, Prefs.TARGET_REMOTE)) {
             prefs.target = mode
-            WindNotifications.veu(context, voice)
+            VentNotifications.veu(context, voice)
             JobNotifications.result(context, job, run)
         }
         val notices = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.NotificationManager::class.java)).allNotifications
@@ -81,15 +81,15 @@ class CompanyNavigationTest {
         val prefs = Prefs(context)
         prefs.save("https://a.example", "443", "fake-a")
         prefs.target = Prefs.TARGET_REMOTE
-        WindWatch.saveTs(context, 100)
+        VentWatch.saveTs(context, 100)
         prefs.target = Prefs.TARGET_LOCAL
-        org.junit.Assert.assertTrue("saved remote watcher stays active while using local", WindWatch.wanted(context))
-        org.junit.Assert.assertEquals(100L, WindWatch.lastTs(context))
+        org.junit.Assert.assertTrue("saved remote watcher stays active while using local", VentWatch.wanted(context))
+        org.junit.Assert.assertEquals(100L, VentWatch.lastTs(context))
         prefs.save("https://b.example", "443", "fake-b")
-        org.junit.Assert.assertEquals("new server must not inherit the old high watermark", 0L, WindWatch.lastTs(context))
-        WindWatch.saveTs(context, 3)
+        org.junit.Assert.assertEquals("new server must not inherit the old high watermark", 0L, VentWatch.lastTs(context))
+        VentWatch.saveTs(context, 3)
         prefs.save("https://a.example", "443", "fake-a")
-        org.junit.Assert.assertEquals(100L, WindWatch.lastTs(context))
+        org.junit.Assert.assertEquals(100L, VentWatch.lastTs(context))
     }
 
     @Test
@@ -120,8 +120,8 @@ class CompanyNavigationTest {
             it.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString().contains("Resposta rebuda")
         })
         val intents = notifications.map { org.robolectric.Shadows.shadowOf(it.contentIntent).savedIntent }
-        org.junit.Assert.assertTrue(intents.any { it.getStringExtra(WindNotifications.EXTRA_WIND) == "xaloc" })
-        org.junit.Assert.assertTrue(intents.any { it.getStringExtra(WindNotifications.EXTRA_ROT) == "project" })
+        org.junit.Assert.assertTrue(intents.any { it.getStringExtra(VentNotifications.EXTRA_WIND) == "xaloc" })
+        org.junit.Assert.assertTrue(intents.any { it.getStringExtra(VentNotifications.EXTRA_ROT) == "project" })
         org.junit.Assert.assertTrue(intents.all { !it.hasExtra(GregalNotifications.EXTRA_SCREEN) })
     }
 
@@ -154,7 +154,7 @@ class CompanyNavigationTest {
             val manager = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.NotificationManager::class.java))
             val n = manager.getNotification(GregalNotifications.WORK_ID)
             org.junit.Assert.assertEquals("Cercant fonts", n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString())
-            org.junit.Assert.assertEquals("xaloc", org.robolectric.Shadows.shadowOf(n.contentIntent).savedIntent.getStringExtra(WindNotifications.EXTRA_WIND))
+            org.junit.Assert.assertEquals("xaloc", org.robolectric.Shadows.shadowOf(n.contentIntent).savedIntent.getStringExtra(VentNotifications.EXTRA_WIND))
             org.junit.Assert.assertTrue(n.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE != 0)
             org.junit.Assert.assertEquals(android.app.Notification.GROUP_ALERT_SUMMARY, n.groupAlertBehavior)
             org.junit.Assert.assertNotNull(n.publicVersion)
@@ -181,7 +181,7 @@ class CompanyNavigationTest {
         complete(context, "wind:BB")
         val notifications = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.NotificationManager::class.java)).allNotifications
         org.junit.Assert.assertEquals(2, notifications.size)
-        val targets = notifications.map { org.robolectric.Shadows.shadowOf(it.contentIntent).savedIntent.getStringExtra(WindNotifications.EXTRA_WIND) }.toSet()
+        val targets = notifications.map { org.robolectric.Shadows.shadowOf(it.contentIntent).savedIntent.getStringExtra(VentNotifications.EXTRA_WIND) }.toSet()
         org.junit.Assert.assertEquals(setOf("Aa", "BB"), targets)
     }
 
@@ -199,7 +199,7 @@ class CompanyNavigationTest {
             org.junit.Assert.assertTrue(GregalNotifications.serviceForegrounded())
             val n = GregalNotifications.working(context)
             org.junit.Assert.assertEquals("Revisant", n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString())
-            org.junit.Assert.assertEquals("b", org.robolectric.Shadows.shadowOf(n.contentIntent).savedIntent.getStringExtra(WindNotifications.EXTRA_ROT))
+            org.junit.Assert.assertEquals("b", org.robolectric.Shadows.shadowOf(n.contentIntent).savedIntent.getStringExtra(VentNotifications.EXTRA_ROT))
             complete(context, "rot:b")
             org.junit.Assert.assertFalse(GregalNotifications.serviceForegrounded())
         } finally {

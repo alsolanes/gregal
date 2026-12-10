@@ -61,7 +61,7 @@ internal const val USER_COLOR_KEY = "gregal_user_color"
 internal const val USER_DEFAULT_COLOR = "#C1B4DE"
 
 /** Els colors de l'avatar: els vuit dels vents, els mateixos de la web. */
-internal val userColors get() = WindSuggestions.all
+internal val userColors get() = VentSuggestions.all
 
 /** El nom desat; si no, el del compte; sense comptes, «Tu» / «You». */
 internal fun userDisplayName(saved: String, account: String, local: Boolean, lang: String): String {

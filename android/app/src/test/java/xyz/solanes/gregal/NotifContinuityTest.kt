@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class NotifContinuityTest {
     private fun n(id: String, msg: String = "", ts: Long = 100, wind: String = "xaloc", owner: String = "", read: Boolean = false) =
-        WindNovetat(ts, wind, "Xaloc", "remind", "text", messageId = msg, id = id, owner = owner, read = read)
+        VentNovetat(ts, wind, "Xaloc", "remind", "text", messageId = msg, id = id, owner = owner, read = read)
 
     // ---- política del permís ----
 
@@ -176,7 +176,7 @@ class NotifContinuityTest {
 
     @Test fun `insignies ignoren les llegides en un altre lloc`() {
         val list = listOf(n("n-1", ts = 100, read = true), n("n-2", ts = 100, wind = "mestral"))
-        assertEquals(setOf("mestral"), WindNewsLogic.unseen(list, emptyMap(), 0))
+        assertEquals(setOf("mestral"), VentNewsLogic.unseen(list, emptyMap(), 0))
     }
 
     @Test fun `lectura per id del push`() {

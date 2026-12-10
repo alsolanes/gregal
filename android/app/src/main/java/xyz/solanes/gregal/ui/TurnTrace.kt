@@ -105,14 +105,14 @@ object TurnTraceLogic {
     fun key(windId: String, reply: String): String = windId + "|" + reply.trim().hashCode()
 
     /** Un event del flux sobre el rastre. Torna la mateixa instància si no canvia res (no recompon). */
-    fun reduce(t: TurnTrace, e: GregalApi.WindStreamEvent): TurnTrace = when (e) {
-        is GregalApi.WindStreamEvent.Trace -> when (e.kind) {
+    fun reduce(t: TurnTrace, e: GregalApi.VentStreamEvent): TurnTrace = when (e) {
+        is GregalApi.VentStreamEvent.Trace -> when (e.kind) {
             "thinking" -> thinking(t.copy(rich = true), e.text, e.step)
             "tool" -> toolStart(t.copy(rich = true), e)
             "tool_result" -> toolResult(t.copy(rich = true), e)
             else -> t
         }
-        is GregalApi.WindStreamEvent.Activity -> when {
+        is GregalApi.VentStreamEvent.Activity -> when {
             t.rich -> t
             e.phase == "tool" && e.tool.isNotBlank() -> {
                 val last = t.items.lastOrNull()
@@ -125,8 +125,8 @@ object TurnTraceLogic {
             }
             else -> t
         }
-        is GregalApi.WindStreamEvent.Token -> token(t, e.token)
-        is GregalApi.WindStreamEvent.Phase -> close(t)
+        is GregalApi.VentStreamEvent.Token -> token(t, e.token)
+        is GregalApi.VentStreamEvent.Phase -> close(t)
         else -> t
     }
 
@@ -158,13 +158,13 @@ object TurnTraceLogic {
         return add(t, TraceItem("k${t.seq}", TraceKind.Thinking, text = text.trimStart().take(THINK_MAX), step = step))
     }
 
-    private fun toolStart(t: TurnTrace, e: GregalApi.WindStreamEvent.Trace): TurnTrace {
+    private fun toolStart(t: TurnTrace, e: GregalApi.VentStreamEvent.Trace): TurnTrace {
         val key = e.id.ifBlank { "c${t.seq}" }
         if (t.items.any { it.key == key }) return t
         return add(t, TraceItem(key, TraceKind.Tool, tool = e.tool, args = e.args, step = e.step))
     }
 
-    private fun toolResult(t: TurnTrace, e: GregalApi.WindStreamEvent.Trace): TurnTrace {
+    private fun toolResult(t: TurnTrace, e: GregalApi.VentStreamEvent.Trace): TurnTrace {
         val i = t.items.indexOfLast { it.key == e.id && it.kind == TraceKind.Tool }
         if (i < 0) return t
         val item = t.items[i]
@@ -190,7 +190,7 @@ object TurnTraceLogic {
      * La línia del costat del punt: què fa ara, en poques paraules
      * («Llegint index.html», «Executant npm test», «Pensant…»).
      */
-    fun nowLabel(lang: String, trace: TurnTrace?, live: WindLive?, now: Long = System.currentTimeMillis()): String {
+    fun nowLabel(lang: String, trace: TurnTrace?, live: VentLive?, now: Long = System.currentTimeMillis()): String {
         if (live?.writing == true) return traceCopy(lang, "writing")
         val run = trace?.running
         if (run?.kind == TraceKind.Tool && run.args.isNotBlank()) return toolLine(lang, run.tool, run.args, running = true)
@@ -309,7 +309,7 @@ internal fun WorkPulse(accent: Color, modifier: Modifier = Modifier, dot: Int = 
  * rastre a sota; un altre el tanca. Fa molt poc lloc i és on creixerà la resposta.
  */
 @Composable
-internal fun WindWorkDot(
+internal fun VentWorkDot(
     lang: String, wind: Vent, accent: Color, label: String, open: Boolean, onToggle: () -> Unit,
     /** El vent a qui pregunta ara (163): la seva cara va al costat de l'etiqueta. */
     asking: Vent? = null,
@@ -327,7 +327,7 @@ internal fun WindWorkDot(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         WorkPulse(accent, Modifier.testTag("wind-work-dot"))
-        if (asking != null) WindFace(size = 16, accent = Color(asking.argb), style = asking.faceStyle,
+        if (asking != null) VentFace(size = 16, accent = Color(asking.argb), style = asking.faceStyle,
             modifier = Modifier.testTag("wind-asking-face"))
         Text(label, color = Muted, style = GregalType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).testTag("wind-work-label"))
@@ -390,7 +390,7 @@ private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean
     val title = when (item.kind) {
         TraceKind.Thinking -> if (item.state == StepState.Running) traceCopy(lang, "thinking") else traceCopy(lang, "thought")
         TraceKind.Text -> traceCopy(lang, "wrote")
-        TraceKind.Tool -> if (item.args.isBlank()) windProgressLabel(lang, WindLive(phase = "tool", tool = item.tool))
+        TraceKind.Tool -> if (item.args.isBlank()) windProgressLabel(lang, VentLive(phase = "tool", tool = item.tool))
             else TurnTraceLogic.toolLine(lang, item.tool, item.args, running = item.state == StepState.Running)
     }
     // Plegat, el pensament i el text diuen com comencen, en una línia.

@@ -207,7 +207,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Obert des de Configuració: en tancar-lo, Enrere hi torna en lloc de quedar-se a la portada. */
     internal var panelFromSettings = false
 
-    // --- Com es veuen els xats dels vents i qui treballa sol (WindChatLook.kt, WindAutonomy.kt) ---
+    // --- Com es veuen els xats dels vents i qui treballa sol (VentChatLook.kt, VentAutonomy.kt) ---
 
 
 
@@ -377,9 +377,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Vents: companions personals amb nom de vent ----
 
-    // --- La foto de cada vent (/api/winds/photo, WindPhoto.kt) ---
+    // --- La foto de cada vent (/api/winds/photo, VentPhoto.kt) ---
 
-    /** Les fotos dels vents ja baixades (id → imatge); WindFace les pinta en lloc de la cara. */
+    /** Les fotos dels vents ja baixades (id → imatge); VentFace les pinta en lloc de la cara. */
     /** La ruta (amb ?v=) de cada foto baixada: només es torna a baixar si canvia. */
     internal val windPhotoPaths = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -416,7 +416,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** L'última novetat arribada amb l'app oberta: el bàner de dalt i el salt de la cara del vent. */
 
     /** Les novetats que tenia cada vent just abans d'obrir-lo (i marcar-les llegides): el fil s'hi obre. */
-    internal val windNew = WindNewMarks()
+    internal val windNew = VentNewMarks()
 
     /** El vent actiu al botó flotant (null = cap). */
 
@@ -430,9 +430,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal var probeJob: Job? = null
     internal var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
 
-    data class WindLibraryState(
+    data class VentLibraryState(
         val generation: Long = 0L,
-        val items: List<GregalApi.WindLibraryItem>? = null,
+        val items: List<GregalApi.VentLibraryItem>? = null,
         val loading: Boolean = false, val pending: String? = null,
         val error: String? = null, val success: Boolean = false,
     )
@@ -448,7 +448,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     /** El que han fet els vents (documents, webs, gràfics, imatges, fitxes, fonts). */
 
-    /** El que els vents han fet en segon pla (WindActivityScreen.kt); `wind` buit = tots. */
+    /** El que els vents han fet en segon pla (VentActivityScreen.kt); `wind` buit = tots. */
 
     // ---- Notes (Notes.kt): el quadern de l'usuari, compartit amb els vents ----
     var notesQuery = NotesQuery()
@@ -536,7 +536,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     internal val crewPolling = mutableMapOf<String, Job>()
 
-    // --- El calaix i el temps de cada vent (WindCalaix.kt) ---
+    // --- El calaix i el temps de cada vent (VentCalaix.kt) ---
 
     // Torns aturats per la persona: el que tanca no és cap error i no ha de
     // sortir la targeta de «torn interromput».

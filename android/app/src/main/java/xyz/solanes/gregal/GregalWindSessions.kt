@@ -407,7 +407,7 @@ import java.util.UUID
         val known = (if (rotllana) _rotllanaChat else _windChat).value[id].orEmpty().filterNot { it.streaming }
         dropStreamingBubble(id, rotllana = rotllana)
         live(id) { it.copy(phase = "detached", writing = false, tool = "") }
-        if (!source.local) WindWatch.schedule(appContext, WindWatch.SOON_MS)
+        if (!source.local) VentWatch.schedule(appContext, VentWatch.SOON_MS)
         val deadline = System.currentTimeMillis() + DetachedTurn.WAIT_MS
         var misses = 0
         var idle = 0
@@ -468,7 +468,7 @@ import java.util.UUID
         windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
         _windChat.value = _windChat.value + (windId to (_windChat.value[windId].orEmpty() + PetMsg("user", msg, ts = System.currentTimeMillis())))
         _windBusy.value = _windBusy.value + windId
-        live(windId) { WindLive() }
+        live(windId) { VentLive() }
         traceStart(windId)
         viewModelScope.launch {
             var answered = false
@@ -482,33 +482,33 @@ import java.util.UUID
                 try {
                     // Directe primer: el text creix a la bombolla; si el
                     // servidor no té /stream (o cau), clàssic de reserva.
-                    val buf = WindStreamText()
+                    val buf = VentStreamText()
                     val r = withContext(Dispatchers.IO) {
                         source.api().windChatStream(windId, msg, session = thread, tempesta = _tempesta.value, autonomous = windId in _windAutonomous.value) { e ->
                             reached = true
                             if (!isCompanionOrigin(source, epoch)) return@windChatStream
                             when (e) {
-                                is GregalApi.WindStreamEvent.Phase -> {
+                                is GregalApi.VentStreamEvent.Phase -> {
                                     traceEvent(windId, e)
                                     // Una eina pel mig no esborra el que ja s'ha llegit.
                                     commitWindStreamBubble(windId, buf.take())
                                     live(windId) { it.copy(phase = e.phase, writing = false, receivedText = false, tool = "") }
                                     dropStreamingBubble(windId)
                                 }
-                                is GregalApi.WindStreamEvent.Activity -> {
+                                is GregalApi.VentStreamEvent.Activity -> {
                                     traceEvent(windId, e)
                                     val asking = e.winds.mapNotNull { id -> _winds.value.firstOrNull { it.id == id } }
                                     live(windId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false, asking = asking) }
                                 }
-                                is GregalApi.WindStreamEvent.Trace -> traceEvent(windId, e)
-                                is GregalApi.WindStreamEvent.Token -> {
+                                is GregalApi.VentStreamEvent.Trace -> traceEvent(windId, e)
+                                is GregalApi.VentStreamEvent.Token -> {
                                     traceEvent(windId, e)
                                     buf.append(e.token)?.let { text ->
                                         live(windId) { it.copy(writing = true, receivedText = true) }
                                         setStreamingBubble(windId, text)
                                     }
                                 }
-                                is GregalApi.WindStreamEvent.Tempesta -> live(windId) { it.copy(tempesta = e.agents) }
+                                is GregalApi.VentStreamEvent.Tempesta -> live(windId) { it.copy(tempesta = e.agents) }
                                 else -> handleWindAskEvent(e, windId, false)
                             }
                         }
@@ -524,7 +524,7 @@ import java.util.UUID
                         // Prova visible que el vent ha actuat de debò: només sona
                         // quan l'eina remind s'ha cridat (mai d'una promesa buida).
                         showTurnActions(windId, r)
-                        WindWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
+                        VentWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
                     }
                 } catch (_: StreamLost) {
                     // Has sortit de l'app: el torn segueix al servidor.
@@ -538,7 +538,7 @@ import java.util.UUID
                         answer = last?.text.orEmpty()
                         detachedNoticeSeen(last, target)
                     }
-                } catch (_: WindStreamUnavailable) {
+                } catch (_: VentStreamUnavailable) {
                     dropStreamingBubble(windId)
                     val r = withContext(Dispatchers.IO) { source.api().windChat(windId, msg, session = thread, autonomous = windId in _windAutonomous.value) }
                     if (isCompanionOrigin(source, epoch)) {
@@ -548,7 +548,7 @@ import java.util.UUID
                         answered = r.text.isNotBlank()
                         answer = r.text
                         showTurnActions(windId, r)
-                        WindWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
+                        VentWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
                     }
                 }
                 // El vent pot haver programat un avís (remind): posa al dia
@@ -588,7 +588,7 @@ import java.util.UUID
         val thread = selectedWindThreads[windId].orEmpty()
         windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
         _windBusy.value = _windBusy.value + windId
-        live(windId) { WindLive() }
+        live(windId) { VentLive() }
         traceStart(windId)
         viewModelScope.launch {
             var answered = false
@@ -600,25 +600,25 @@ import java.util.UUID
             GregalNotifications.workStarted(appContext, target, displayName)
             try {
                 try {
-                    val buf = WindStreamText()
+                    val buf = VentStreamText()
                     val r = withContext(Dispatchers.IO) {
                         source.api().windChatStream(windId, "", cont = true, session = thread) { e ->
                             if (!isCompanionOrigin(source, epoch)) return@windChatStream
                             when (e) {
-                                is GregalApi.WindStreamEvent.Phase -> {
+                                is GregalApi.VentStreamEvent.Phase -> {
                                     traceEvent(windId, e)
                                     // Una eina pel mig no esborra el que ja s'ha llegit.
                                     commitWindStreamBubble(windId, buf.take())
                                     live(windId) { it.copy(phase = e.phase, writing = false, receivedText = false, tool = "") }
                                     dropStreamingBubble(windId)
                                 }
-                                is GregalApi.WindStreamEvent.Activity -> {
+                                is GregalApi.VentStreamEvent.Activity -> {
                                     traceEvent(windId, e)
                                     val asking = e.winds.mapNotNull { id -> _winds.value.firstOrNull { it.id == id } }
                                     live(windId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false, asking = asking) }
                                 }
-                                is GregalApi.WindStreamEvent.Trace -> traceEvent(windId, e)
-                                is GregalApi.WindStreamEvent.Token -> {
+                                is GregalApi.VentStreamEvent.Trace -> traceEvent(windId, e)
+                                is GregalApi.VentStreamEvent.Token -> {
                                     traceEvent(windId, e)
                                     buf.append(e.token)?.let { text ->
                                         live(windId) { it.copy(writing = true, receivedText = true) }
@@ -643,7 +643,7 @@ import java.util.UUID
                         partial = r.parcial
                         if (r.text.isNotBlank()) { answered = true; answer = r.text }
                         showTurnActions(windId, r)
-                        WindWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
+                        VentWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
                     }
                 } catch (_: StreamLost) {
                     val hist = awaitDetachedTurn(source, epoch, windId, false, thread, "") ?: throw ApiException(appText("app.chat.turnFailed"))
@@ -655,7 +655,7 @@ import java.util.UUID
                         if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
                         detachedNoticeSeen(last, target)
                     }
-                } catch (_: WindStreamUnavailable) {
+                } catch (_: VentStreamUnavailable) {
                     dropStreamingBubble(windId)
                     val r = withContext(Dispatchers.IO) { source.api().windChat(windId, "", cont = true, session = thread) }
                     if (isCompanionOrigin(source, epoch)) {
@@ -669,7 +669,7 @@ import java.util.UUID
                         partial = r.parcial
                         if (r.text.isNotBlank()) { answered = true; answer = r.text }
                         showTurnActions(windId, r)
-                        WindWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
+                        VentWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
                     }
                 }
                 if (isCompanionOrigin(source, epoch)) loadJobs()
@@ -698,7 +698,7 @@ import java.util.UUID
         val before = _rotllanaChat.value[rotllanaId].orEmpty()
         rotllanaHistoryRequests[rotllanaId] = (rotllanaHistoryRequests[rotllanaId] ?: 0L) + 1
         _rotllanaBusy.value = _rotllanaBusy.value + rotllanaId
-        live(rotllanaId) { WindLive() }
+        live(rotllanaId) { VentLive() }
         viewModelScope.launch {
             var answered = false
             var answer = ""
@@ -709,21 +709,21 @@ import java.util.UUID
             GregalNotifications.workStarted(appContext, target, displayName)
             try {
                 try {
-                    val buf = WindStreamText()
+                    val buf = VentStreamText()
                     val (_, replyText, hist) = withContext(Dispatchers.IO) {
                         source.api().rotllanaChatStream(rotllanaId, "", wind, cont = true) { e ->
                             if (!isCompanionOrigin(source, epoch)) return@rotllanaChatStream
                             when (e) {
-                                is GregalApi.WindStreamEvent.Phase -> {
+                                is GregalApi.VentStreamEvent.Phase -> {
                                     // Una eina pel mig no esborra el que ja s'ha llegit.
                                     commitRotllanaStreamBubble(rotllanaId, buf.take(), wind)
                                     live(rotllanaId) { it.copy(phase = e.phase, writing = false, receivedText = false, tool = "") }
                                     dropStreamingBubble(rotllanaId, rotllana = true)
                                 }
-                                is GregalApi.WindStreamEvent.Activity -> {
+                                is GregalApi.VentStreamEvent.Activity -> {
                                     live(rotllanaId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false) }
                                 }
-                                is GregalApi.WindStreamEvent.Token -> {
+                                is GregalApi.VentStreamEvent.Token -> {
                                     buf.append(e.token)?.let { text ->
                                         live(rotllanaId) { it.copy(writing = true, receivedText = true) }
                                         setStreamingBubble(rotllanaId, text, rotllana = true)
@@ -748,7 +748,7 @@ import java.util.UUID
                         if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
                         detachedNoticeSeen(last, target)
                     }
-                } catch (_: WindStreamUnavailable) {
+                } catch (_: VentStreamUnavailable) {
                     dropStreamingBubble(rotllanaId, rotllana = true)
                     val (_, replyText, hist) = withContext(Dispatchers.IO) { source.api().rotllanaChat(rotllanaId, "", wind, cont = true) }
                     if (isCompanionOrigin(source, epoch))

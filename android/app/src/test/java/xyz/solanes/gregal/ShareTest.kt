@@ -34,7 +34,7 @@ class ShareTest {
     }
 
     @Test fun desatLlegeixElQueTHanEnviat() {
-        val got = WindActivityJson.saved("""{"items":[{"kind":"received","title":"Dissabte a Girona","id":"abc","text":"**hola**","from":"carla","wind_name":"Gregal","ts":1794600000,"unread":true}]}""")
+        val got = VentActivityJson.saved("""{"items":[{"kind":"received","title":"Dissabte a Girona","id":"abc","text":"**hola**","from":"carla","wind_name":"Gregal","ts":1794600000,"unread":true}]}""")
         val r = got.single()
         assertEquals("received", r.kind)
         assertEquals("carla", r.from)

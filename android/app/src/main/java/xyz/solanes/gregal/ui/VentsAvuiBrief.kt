@@ -36,7 +36,7 @@ import java.time.LocalTime
  */
 
 /** [did]: la feina que ha acabat; [proposes]: la primera targeta oberta que encara demana alguna cosa. */
-data class WindBrief(val wind: Vent, val did: AvuiCard?, val proposes: AvuiCard?) {
+data class VentBrief(val wind: Vent, val did: AvuiCard?, val proposes: AvuiCard?) {
     /**
      * El botó de la targeta: l'acció del que proposa o, si no, la del que ha fet.
      * Una vigilància pausada (`pausa`) no: el xat no la reprèn, ho fa «Torna-hi» a la seva targeta.
@@ -50,7 +50,7 @@ object AvuiBriefLogic {
     private fun worked(c: AvuiCard) = c.source.startsWith("feina:") || c.source == "job"
 
     /** Un per vent, en l'ordre de la safata (Ara toca primer) i després els que només han fet. */
-    fun briefs(v: AvuiView, winds: List<Vent>): List<WindBrief> {
+    fun briefs(v: AvuiView, winds: List<Vent>): List<VentBrief> {
         val open = v.all.filter { it.state == "open" }
         val cards = open + v.done
         return cards.map { it.wind }.distinct().mapNotNull { id ->
@@ -59,7 +59,7 @@ object AvuiBriefLogic {
             val proposes = open.firstOrNull { it.wind == id && it != did }
             if (did == null && proposes == null) return@mapNotNull null
             val wind = winds.firstOrNull { it.id == id } ?: Vent(id, mine.first().windName, "", "")
-            WindBrief(wind, did, proposes)
+            VentBrief(wind, did, proposes)
         }
     }
 }
@@ -89,7 +89,7 @@ internal fun AvuiBrief(lang: String, view: AvuiView, winds: List<Vent>, onRun: (
 }
 
 @Composable
-private fun BriefCard(lang: String, b: WindBrief, onRun: (AvuiCard, AvuiAction) -> Unit, art: @Composable () -> Unit) {
+private fun BriefCard(lang: String, b: VentBrief, onRun: (AvuiCard, AvuiAction) -> Unit, art: @Composable () -> Unit) {
     val accent = Color(b.wind.argb)
     val shape = GregalShape.lg
     Column(
@@ -100,7 +100,7 @@ private fun BriefCard(lang: String, b: WindBrief, onRun: (AvuiCard, AvuiAction) 
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Superficie), contentAlignment = Alignment.Center) {
-                WindFace(size = 34, accent = accent, style = b.wind.faceStyle, showKit = false)
+                VentFace(size = 34, accent = accent, style = b.wind.faceStyle, showKit = false)
             }
             Text(b.wind.name, color = Ink, style = GregalType.heading, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             art()

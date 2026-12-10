@@ -13,8 +13,8 @@ import xyz.solanes.gregal.GregalViewModel.TodayBrief
  * el ViewModel hi delega i exposa els noms de sempre.
  */
 internal class ContentState {
-    val windAsks = MutableStateFlow<List<GregalApi.WindAsk>>(emptyList())
-    val encarrecs = MutableStateFlow<Map<String, List<WindEncarrec>>>(emptyMap())
+    val windAsks = MutableStateFlow<List<GregalApi.VentAsk>>(emptyList())
+    val encarrecs = MutableStateFlow<Map<String, List<VentEncarrec>>>(emptyMap())
     val windResuming = MutableStateFlow<Set<String>>(emptySet())
     val todayBrief = MutableStateFlow<TodayBrief?>(null)
     val avui = MutableStateFlow<AvuiView?>(null)
@@ -50,9 +50,9 @@ internal class ContentState {
 }
 
 internal val GregalViewModel._windAsks get() = content.windAsks
-val GregalViewModel.windAsks: StateFlow<List<GregalApi.WindAsk>> get() = content.windAsks
+val GregalViewModel.windAsks: StateFlow<List<GregalApi.VentAsk>> get() = content.windAsks
 internal val GregalViewModel._encarrecs get() = content.encarrecs
-val GregalViewModel.encarrecs: StateFlow<Map<String, List<WindEncarrec>>> get() = content.encarrecs
+val GregalViewModel.encarrecs: StateFlow<Map<String, List<VentEncarrec>>> get() = content.encarrecs
 internal val GregalViewModel._windResuming get() = content.windResuming
 val GregalViewModel.windResuming: StateFlow<Set<String>> get() = content.windResuming
 internal val GregalViewModel._todayBrief get() = content.todayBrief

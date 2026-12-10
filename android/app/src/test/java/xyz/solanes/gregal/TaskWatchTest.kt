@@ -32,9 +32,9 @@ class TaskWatchTest {
     }
 
     private fun task(id: String, status: String, thread: String = "", result: String = "") =
-        WindTask(id, "Revisa el contracte de lloguer", "/home/anna", thread, 0, 0, status, emptyList(), emptyList(), result, "")
+        VentTask(id, "Revisa el contracte de lloguer", "/home/anna", thread, 0, 0, status, emptyList(), emptyList(), result, "")
 
-    private fun ask(key: String) = GregalApi.WindAsk(key, "approve", name = "bash", what = "rm -rf build")
+    private fun ask(key: String) = GregalApi.VentAsk(key, "approve", name = "bash", what = "rm -rf build")
 
     @Test fun onlyTasksThatWereRunningEnd() {
         val before = setOf("a", "b")

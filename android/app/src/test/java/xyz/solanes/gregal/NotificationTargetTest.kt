@@ -26,17 +26,17 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class NotificationTargetTest {
     private fun novetat(wind: String = "gregal", source: String = "torn", conversation: String = "") =
-        WindNovetat(100, wind, "Gregal", source, "Espero el teu permís", id = "n-abcd1", conversation = conversation)
+        VentNovetat(100, wind, "Gregal", source, "Espero el teu permís", id = "n-abcd1", conversation = conversation)
 
     @Test fun `un torn de Codi porta a la seva conversa`() {
-        assertEquals("code:2026-12-03-app", WindNotifications.targetOf(novetat(conversation = "2026-12-03-app")))
+        assertEquals("code:2026-12-03-app", VentNotifications.targetOf(novetat(conversation = "2026-12-03-app")))
     }
 
     @Test fun `el permis d'un vent porta al seu xat i una rotllana a la seva`() {
-        assertEquals("wind:xaloc", WindNotifications.targetOf(novetat(wind = "xaloc")))
-        assertEquals("rot:colla1", WindNotifications.targetOf(novetat(wind = "xaloc", source = "feina:colla1")))
+        assertEquals("wind:xaloc", VentNotifications.targetOf(novetat(wind = "xaloc")))
+        assertEquals("rot:colla1", VentNotifications.targetOf(novetat(wind = "xaloc", source = "feina:colla1")))
         // La resposta d'un permís aparcat d'un xat 1:1 torna al xat del vent.
-        assertEquals("wind:xaloc", WindNotifications.targetOf(novetat(wind = "xaloc", source = "feina:decisio")))
+        assertEquals("wind:xaloc", VentNotifications.targetOf(novetat(wind = "xaloc", source = "feina:decisio")))
     }
 
     @Test fun `la novetat del servidor porta la conversa`() {
@@ -51,7 +51,7 @@ class NotificationTargetTest {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val origin = NotificationOrigins.local().id
-        WindNotifications.veu(ctx, novetat(conversation = "2026-12-03-app"), origin)
+        VentNotifications.veu(ctx, novetat(conversation = "2026-12-03-app"), origin)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val posted = nm.activeNotifications.single { it.tag?.contains("code:2026-12-03-app") == true }
         val intent = shadowOf(posted.notification.contentIntent).savedIntent
@@ -65,8 +65,8 @@ class NotificationTargetTest {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val origin = NotificationOrigins.local().id
-        WindNotifications.veu(ctx, novetat(conversation = "conv-a"), origin)
-        WindNotifications.veu(ctx, novetat(wind = "xaloc"), origin)
+        VentNotifications.veu(ctx, novetat(conversation = "conv-a"), origin)
+        VentNotifications.veu(ctx, novetat(wind = "xaloc"), origin)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val targets = nm.activeNotifications.map { NotificationNavigation.consume(shadowOf(it.notification.contentIntent).savedIntent)?.target }
         assertTrue(targets.containsAll(listOf("code:conv-a", "wind:xaloc")))

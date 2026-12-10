@@ -92,7 +92,7 @@ fun VentetProfile(vm: GregalViewModel, lang: String, onClose: () -> Unit) {
     val now = quietNow(saysSomething || levelUpLive)
     val asleep = (pet.tired || hour >= 23 || hour < 7) && now - ui.sayAt > 6_000
     LaunchedEffect(ui.levelUpAt) { if (ui.levelUpAt > 0 && now - ui.levelUpAt < 5_000) burst("🎉", 9) }
-    val mood = if (now - ui.sayAt < 4_000) WindMood.HAPPY else WindMood.IDLE
+    val mood = if (now - ui.sayAt < 4_000) VentMood.HAPPY else VentMood.IDLE
     val says = when {
         ui.say.isNotBlank() && now - ui.sayAt < 6_000 -> ui.say
         asleep -> tr(lang, "app.cap.sleepy")
@@ -151,7 +151,7 @@ data class CapBurst(val id: Long, val emoji: String, val dx: Float, val delayMs:
 /** La cara viva: respira, sura, salta, dorm, porta roba i treu partícules. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun CapCreature(st: CapState, mood: WindMood, asleep: Boolean, bursts: MutableList<CapBurst>,
+internal fun CapCreature(st: CapState, mood: VentMood, asleep: Boolean, bursts: MutableList<CapBurst>,
                         onTap: () -> Unit, onLongTap: () -> Unit) {
     val accent = Color(st.argb)
     val loop = rememberInfiniteTransition(label = "cap")
@@ -160,7 +160,7 @@ internal fun CapCreature(st: CapState, mood: WindMood, asleep: Boolean, bursts: 
     val zz by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "zz")
     val hop = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val style = if (asleep) st.faceStyle.copy(eyes = WindEyes.SLEEPY) else st.faceStyle
+    val style = if (asleep) st.faceStyle.copy(eyes = VentEyes.SLEEPY) else st.faceStyle
     val outfit = capOutfitCatalog.firstOrNull { it.id == st.pet.outfit }
     Box(Modifier.size(width = 84.dp, height = 96.dp), contentAlignment = Alignment.BottomCenter) {
         Box(
@@ -179,7 +179,7 @@ internal fun CapCreature(st: CapState, mood: WindMood, asleep: Boolean, bursts: 
                 }, onLongClick = onLongTap)
                 .semantics { contentDescription = st.name }.testTag("cap-face"),
         ) {
-            WindHalo(accent, style, size = 62, mood = mood, online = false, showKit = outfit == null)
+            VentHalo(accent, style, size = 62, mood = mood, online = false, showKit = outfit == null)
             outfit?.let { o ->
                 val (align, y) = when (o.spot) {
                     "eyes" -> Alignment.Center to (-4).dp
@@ -304,10 +304,10 @@ internal fun CapDecisionRow(vm: GregalViewModel, lang: String, p: GregalViewMode
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("cap-decision")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            who.take(3).forEach { WindFace(size = 30, accent = Color(it.argb), style = it.faceStyle) }
+            who.take(3).forEach { VentFace(size = 30, accent = Color(it.argb), style = it.faceStyle) }
             d.create.forEach { n ->
                 Box {
-                    WindFace(size = 30, accent = Color(n.argb), style = windStyleOf(n.style))
+                    VentFace(size = 30, accent = Color(n.argb), style = windStyleOf(n.style))
                     Text("✨", fontSize = GregalSize.label, modifier = Modifier.align(Alignment.TopEnd))
                 }
             }
@@ -359,7 +359,7 @@ internal fun CapDecisionRow(vm: GregalViewModel, lang: String, p: GregalViewMode
                     // A qui el passes: la cara del vent al davant, com als fils.
                     winds.filter { w -> !(d.action == "wind" && w.id in d.winds) }.forEach { w ->
                         DropdownMenuItem(
-                            leadingIcon = { WindFace(size = 24, accent = Color(w.argb), style = w.faceStyle) },
+                            leadingIcon = { VentFace(size = 24, accent = Color(w.argb), style = w.faceStyle) },
                             text = { Text(tr(lang, "app.cap.passTo", w.name), color = Ink, fontSize = GregalSize.body) },
                             onClick = { other = false; vm.askCap(p.message, "wind:" + w.id) },
                         )

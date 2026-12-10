@@ -80,7 +80,7 @@ class VentsArrivalTest {
                         Box {
                             VentsStartPage("ca", "Anna", listOf(gregal, ponent), emptyList(), "", {}, busy = false,
                                 onSend = {}, onWind = { _, _ -> }, onThread = {}, news = news, bounce = arrival)
-                            WindArrivalBanner(vm, "ca", listOf(gregal, ponent))
+                            VentArrivalBanner(vm, "ca", listOf(gregal, ponent))
                         }
                     }
                 }

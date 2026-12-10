@@ -25,8 +25,8 @@ internal class WorkState {
     val flowAnswer = MutableStateFlow("")
     val plan = MutableStateFlow<String?>(null)
     val planning = MutableStateFlow(false)
-    val automations = MutableStateFlow<Map<String, WindAutomations>>(emptyMap())
-    val turnActions = MutableStateFlow<Map<String, List<WindTurnAction>>>(emptyMap())
+    val automations = MutableStateFlow<Map<String, VentAutomations>>(emptyMap())
+    val turnActions = MutableStateFlow<Map<String, List<VentTurnAction>>>(emptyMap())
     val openRun = MutableStateFlow<String?>(null)
 }
 
@@ -55,8 +55,8 @@ val GregalViewModel.plan: StateFlow<String?> get() = work.plan
 internal val GregalViewModel._planning get() = work.planning
 val GregalViewModel.planning: StateFlow<Boolean> get() = work.planning
 internal val GregalViewModel._automations get() = work.automations
-val GregalViewModel.automations: StateFlow<Map<String, WindAutomations>> get() = work.automations
+val GregalViewModel.automations: StateFlow<Map<String, VentAutomations>> get() = work.automations
 internal val GregalViewModel._turnActions get() = work.turnActions
-val GregalViewModel.turnActions: StateFlow<Map<String, List<WindTurnAction>>> get() = work.turnActions
+val GregalViewModel.turnActions: StateFlow<Map<String, List<VentTurnAction>>> get() = work.turnActions
 internal val GregalViewModel._openRun get() = work.openRun
 val GregalViewModel.openRun: StateFlow<String?> get() = work.openRun

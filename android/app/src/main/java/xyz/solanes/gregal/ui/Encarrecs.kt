@@ -29,13 +29,13 @@ import kotlinx.serialization.Serializable
  * si es van quedar a mitges, «Reprèn». El mateix que la web (winds-encarrecs.js).
  */
 @Serializable
-data class WindEncarrec(
+data class VentEncarrec(
     val id: String = "", val wind: String = "", val goal: String = "", val state: String = "",
     val reason: String = "", val steps: Int = 0, @SerialName("active_s") val activeS: Long = 0,
     val updated: String = "", val resumable: Boolean = false,
 )
 
-@Serializable internal class EncarrecsDto(val items: List<WindEncarrec> = emptyList())
+@Serializable internal class EncarrecsDto(val items: List<VentEncarrec> = emptyList())
 
 object EncarrecLogic {
     private const val RECENT_DONE = 3
@@ -44,7 +44,7 @@ object EncarrecLogic {
     fun active(state: String) = state == "live" || state == "running" || state == "waiting"
 
     /** Tots els que treballen o esperen, i els acabats de les últimes 24 h (com a molt 3). */
-    fun visible(items: List<WindEncarrec>, now: Long): List<WindEncarrec> {
+    fun visible(items: List<VentEncarrec>, now: Long): List<VentEncarrec> {
         fun ms(s: String) = try { java.time.Instant.parse(s).toEpochMilli() } catch (_: Exception) { 0L }
         val on = items.filter { active(it.state) }
         val off = items.filter { !active(it.state) && now - ms(it.updated) < RECENT_MS }.take(RECENT_DONE)
@@ -59,7 +59,7 @@ object EncarrecLogic {
         return if (h > 0) "$h h" + (if (m > 0) " $m min" else "") else "$m min"
     }
 
-    fun line(e: WindEncarrec, lang: String): String {
+    fun line(e: VentEncarrec, lang: String): String {
         val en = lang == "en"
         val st = when (e.state) {
             "live" -> if (en) "Working" else "Treballant"
@@ -80,7 +80,7 @@ object EncarrecLogic {
     }
 
     /** L'acció del botó: "stop" si treballa, "resume" si es pot reprendre, null si cap. */
-    fun action(e: WindEncarrec): String? = when {
+    fun action(e: VentEncarrec): String? = when {
         active(e.state) -> "stop"
         e.resumable -> "resume"
         else -> null
@@ -88,7 +88,7 @@ object EncarrecLogic {
 }
 
 @Composable
-internal fun EncarrecsStrip(items: List<WindEncarrec>, lang: String, accent: Color, onAct: (WindEncarrec, String) -> Unit) {
+internal fun EncarrecsStrip(items: List<VentEncarrec>, lang: String, accent: Color, onAct: (VentEncarrec, String) -> Unit) {
     if (items.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("encarrecs"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (e in items) {

@@ -171,8 +171,8 @@ internal fun VentetRow(lang: String, ui: GregalViewModel.CapUi, summary: ConvoSu
         ConversationRow(st.name, stripMdInline(preview).replace(Regex("\\s+"), " ").trim(), Color(st.argb), st.faceStyle,
             busy = ui.busy,
             mood = when {
-                ui.busy -> WindMood.THINKING
-                ui.pending != null || st.briefCount > 0 -> WindMood.NEWS
+                ui.busy -> VentMood.THINKING
+                ui.pending != null || st.briefCount > 0 -> VentMood.NEWS
                 else -> null
             },
             timestamp = ts, onClick = onClick, lang = lang)
@@ -216,11 +216,11 @@ internal fun DirectoryRow(lang: String, w: Vent, onProfile: () -> Unit, onTalk: 
             }.testTag("dir-${w.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        WindHalo(Color(w.argb), w.faceStyle, size = 44, online = false, showKit = true)
+        VentHalo(Color(w.argb), w.faceStyle, size = 44, online = false, showKit = true)
         // El nom es mesura primer: la pastilla es queda amb el que sobra.
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(w.name, color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            WindRolePill(lang, w)
+            VentRolePill(lang, w)
         }
         OutlinedButton(
             onClick = onTalk,
@@ -258,8 +258,8 @@ internal fun HomeFacesRow(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                WindHalo(Color(w.argb), w.faceStyle, size = 46,
-                    mood = when { w.id in busy -> WindMood.THINKING; fresh -> WindMood.NEWS; else -> WindMood.IDLE },
+                VentHalo(Color(w.argb), w.faceStyle, size = 46,
+                    mood = when { w.id in busy -> VentMood.THINKING; fresh -> VentMood.NEWS; else -> VentMood.IDLE },
                     online = false)
                 Text(w.name, color = if (fresh) Ink else Muted, fontSize = GregalSize.caption,
                     fontWeight = if (fresh) FontWeight.SemiBold else FontWeight.Medium,
@@ -355,7 +355,7 @@ internal fun windRoleLabel(lang: String, wind: Vent): String {
  * Si el vent no té `role`, l'ofici surt de l'especialitat o del kit traduïts.
  */
 @Composable
-internal fun WindRolePill(lang: String, wind: Vent, modifier: Modifier = Modifier) {
+internal fun VentRolePill(lang: String, wind: Vent, modifier: Modifier = Modifier) {
     val label = windRoleLabel(lang, wind)
     if (label.isBlank()) return
     val accent = Color(wind.argb)

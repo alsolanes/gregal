@@ -465,7 +465,7 @@ internal fun ConnexionsEntry(conn: Conn, lang: String) {
 
 /** Targeta al fil: la feina espera que la persona connecti un compte (waiting_connection). */
 @Composable
-internal fun ConnexioWaitCard(conn: Conn, lang: String, a: GregalApi.WindAsk, accent: Color, onCancel: () -> Unit) {
+internal fun ConnexioWaitCard(conn: Conn, lang: String, a: GregalApi.VentAsk, accent: Color, onCancel: () -> Unit) {
     var open by remember(a.key) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().clip(GregalShape.lg).background(Superficie).border(1.dp, accent.copy(alpha = .45f), GregalShape.lg)

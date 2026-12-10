@@ -35,12 +35,12 @@ internal fun canCreateConversation(name: String, members: Collection<String>, gr
 
 /** Fila de membre amb cara, nom, rol i de què és expert (creació i edició). */
 @Composable
-internal fun WindMemberRow(lang: String, wind: Vent, resum: GregalApi.WindResum?,
+internal fun VentMemberRow(lang: String, wind: Vent, resum: GregalApi.VentResum?,
     checked: Boolean, onToggle: (Boolean) -> Unit, faceSize: Int = 48) {
     Row(Modifier.fillMaxWidth().clickable { onToggle(!checked) }
         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        WindFace(size = faceSize, accent = Color(wind.argb), style = wind.faceStyle)
+        VentFace(size = faceSize, accent = Color(wind.argb), style = wind.faceStyle)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(wind.name, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
             val rol = resum?.rol?.ifBlank { null } ?: wind.role
@@ -56,7 +56,7 @@ internal fun WindMemberRow(lang: String, wind: Vent, resum: GregalApi.WindResum?
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ConversationPicker(lang: String, winds: List<Vent>, group: Boolean, onDismiss: () -> Unit,
-    resum: Map<String, GregalApi.WindResum> = emptyMap(),
+    resum: Map<String, GregalApi.VentResum> = emptyMap(),
     onCreate: (String, List<String>) -> Unit, busy: Boolean = false, error: Boolean = false) {
     var name by rememberSaveable { mutableStateOf("") }
     var members by rememberSaveable { mutableStateOf(setOf<String>()) }
@@ -84,7 +84,7 @@ internal fun ConversationPicker(lang: String, winds: List<Vent>, group: Boolean,
             Text(tr(lang, if (group) "app.vents.pickGroup" else "app.vents.pickChat"), color = Muted)
             if (winds.isEmpty()) Text(tr(lang, "app.vents.needWind"), color = Ink)
             winds.forEach { wind ->
-                WindMemberRow(lang, wind, resum[wind.id],
+                VentMemberRow(lang, wind, resum[wind.id],
                     checked = wind.id in members,
                     onToggle = { checked -> members = if (group) {
                         if (checked) members + wind.id else members - wind.id
@@ -131,7 +131,7 @@ internal fun GroupProfileDialog(vm: GregalViewModel, lang: String, rot: Rotllana
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.weight(1f).clickable { selectedProfile = wind }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            WindFace(size = 40, accent = Color(wind.argb), style = wind.faceStyle)
+                            VentFace(size = 40, accent = Color(wind.argb), style = wind.faceStyle)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text(wind.name, color = Ink)
                                 val rol = resum[wind.id]?.rol?.ifBlank { null } ?: wind.role
@@ -157,5 +157,5 @@ internal fun GroupProfileDialog(vm: GregalViewModel, lang: String, rot: Rotllana
             Text(tr(lang, if (saving) "app.vents.saving" else "app.vents.saveChanges"))
         } },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(tr(lang, "app.vents.close")) } })
-    selectedProfile?.let { WindProfileDialog(vm, lang, it) { selectedProfile = null } }
+    selectedProfile?.let { VentProfileDialog(vm, lang, it) { selectedProfile = null } }
 }

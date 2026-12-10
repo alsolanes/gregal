@@ -120,8 +120,8 @@ object NotificationNavigation {
             if (messageId.isNotBlank()) putExtra(EXTRA_MESSAGE, messageId)
             // Keep old clients/tests compatible; new dispatch always consumes the source-bound target first.
             when {
-                target.startsWith("wind:") -> putExtra(WindNotifications.EXTRA_WIND, target.removePrefix("wind:"))
-                target.startsWith("rot:") -> putExtra(WindNotifications.EXTRA_ROT, target.removePrefix("rot:"))
+                target.startsWith("wind:") -> putExtra(VentNotifications.EXTRA_WIND, target.removePrefix("wind:"))
+                target.startsWith("rot:") -> putExtra(VentNotifications.EXTRA_ROT, target.removePrefix("rot:"))
                 target.startsWith("run:") -> putExtra(JobAlarms.EXTRA_RUN, target.removePrefix("run:"))
                 target.startsWith("screen:") -> putExtra(GregalNotifications.EXTRA_SCREEN, target.removePrefix("screen:"))
             }
@@ -131,7 +131,7 @@ object NotificationNavigation {
     /**
      * Publica l'avís d'una conversa amb una sola clau per (origen, fil): la
      * resposta que avisa el fil viu (GregalNotifications) i la que avisa el
-     * push o el vigilant (WindNotifications) es substitueixen en lloc de
+     * push o el vigilant (VentNotifications) es substitueixen en lloc de
      * sortir dues vegades. Si el mateix fil ja ha sonat fa poc, la
      * substitució no torna a sonar.
      */
@@ -166,14 +166,14 @@ object NotificationNavigation {
     fun consume(intent: Intent?): NotificationDestination? {
         if (intent == null) return null
         val target = intent.getStringExtra(EXTRA_TARGET)?.takeIf { it.isNotBlank() }
-            ?: intent.getStringExtra(WindNotifications.EXTRA_ROT)?.takeIf { it.isNotBlank() }?.let { "rot:$it" }
-            ?: intent.getStringExtra(WindNotifications.EXTRA_WIND)?.takeIf { it.isNotBlank() }?.let { "wind:$it" }
+            ?: intent.getStringExtra(VentNotifications.EXTRA_ROT)?.takeIf { it.isNotBlank() }?.let { "rot:$it" }
+            ?: intent.getStringExtra(VentNotifications.EXTRA_WIND)?.takeIf { it.isNotBlank() }?.let { "wind:$it" }
             ?: intent.getStringExtra(JobAlarms.EXTRA_RUN)?.takeIf { it.isNotBlank() }?.let { "run:$it" }
             ?: intent.getStringExtra(GregalNotifications.EXTRA_SCREEN)?.takeIf { it.isNotBlank() }?.let { "screen:$it" }
             ?: return null
         val origin = intent.getStringExtra(EXTRA_ORIGIN).orEmpty()
         val message = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
-        listOf(EXTRA_TARGET, EXTRA_ORIGIN, EXTRA_MESSAGE, WindNotifications.EXTRA_WIND, WindNotifications.EXTRA_ROT,
+        listOf(EXTRA_TARGET, EXTRA_ORIGIN, EXTRA_MESSAGE, VentNotifications.EXTRA_WIND, VentNotifications.EXTRA_ROT,
             JobAlarms.EXTRA_RUN, GregalNotifications.EXTRA_SCREEN).forEach(intent::removeExtra)
         // El fil que s'obrirà hi farà scroll (FocusMessageEffect).
         MessageFocus.open(target, message)

@@ -233,7 +233,7 @@ object GregalNotifications {
         } catch (_: Exception) {
         }
         try {
-            // Mateixa clau que WindNotifications.veu: si el push o el vigilant
+            // Mateixa clau que VentNotifications.veu: si el push o el vigilant
             // porten després la mateixa resposta, la substitueix (no en surten dues).
             NotificationNavigation.post(context, source, openTarget.ifBlank { target }.ifBlank { "screen:$SCREEN_CHAT" }, b)
             // Marcat per no avisar dues vegades si el servidor també envia el

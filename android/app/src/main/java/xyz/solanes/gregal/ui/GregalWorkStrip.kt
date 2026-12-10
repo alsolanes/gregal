@@ -61,12 +61,12 @@ internal fun GregalWorkStrip(conn: Conn, lang: String, accent: Color, working: B
         }
     }
     if (!active) return
-    WindWorkCard(lang, accent, shot, doc, onComputer = { opened = true; onOpen() }, onDoc = { opened = true; onDoc(it) })
+    VentWorkCard(lang, accent, shot, doc, onComputer = { opened = true; onOpen() }, onDoc = { opened = true; onDoc(it) })
 }
 
 /** La targeta: l'ordinador si hi ha una pàgina oberta, el document si n'escriu un; sense res, no surt. */
 @Composable
-internal fun WindWorkCard(lang: String, accent: Color, shot: OrdinadorLive?, doc: DocRef?, onComputer: () -> Unit, onDoc: (DocRef) -> Unit) {
+internal fun VentWorkCard(lang: String, accent: Color, shot: OrdinadorLive?, doc: DocRef?, onComputer: () -> Unit, onDoc: (DocRef) -> Unit) {
     val s = shot?.takeIf { it.live }
     if (s == null && doc == null) return
     // Entra pujant des del camp, amb molla; la capa la mou sense tornar-la a mesurar.

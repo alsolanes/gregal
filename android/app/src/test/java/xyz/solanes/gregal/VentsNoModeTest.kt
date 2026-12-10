@@ -71,7 +71,7 @@ class VentsNoModeTest {
 
     private fun windChat() {
         val vm = vm()
-        show { WindConversation(vm, "ca", xaloc, onBack = {}) }
+        show { VentConversation(vm, "ca", xaloc, onBack = {}) }
         assertNoModeInChatOrPlus()
     }
 

@@ -23,7 +23,7 @@ class SecretCardTest {
 
     @Test fun savesTheValueOnceAndClearsTheField() {
         var saved: String? = null
-        val a = GregalApi.WindAsk(key = "k1", type = "secret", query = "Clau de l'API d'OpenWeather", name = "openweather_key", reason = "Per mirar el temps")
+        val a = GregalApi.VentAsk(key = "k1", type = "secret", query = "Clau de l'API d'OpenWeather", name = "openweather_key", reason = "Per mirar el temps")
         ui.setContent { MaterialTheme { SecretCard("ca", a, Color(0xFF8193FF), onSave = { saved = it }, onDecline = {}) } }
         ui.onNodeWithText("Necessito: Clau de l'API d'OpenWeather").assertIsDisplayed()
         ui.onNodeWithTag("secret-save").assertIsNotEnabled()
@@ -38,7 +38,7 @@ class SecretCardTest {
     @Test fun declineSendsNothing() {
         var saved: String? = null
         var declined = false
-        val a = GregalApi.WindAsk(key = "k2", type = "secret", query = "Contrasenya")
+        val a = GregalApi.VentAsk(key = "k2", type = "secret", query = "Contrasenya")
         ui.setContent { MaterialTheme { SecretCard("ca", a, Color(0xFF8193FF), onSave = { saved = it }, onDecline = { declined = true }) } }
         ui.onNodeWithText("Ara no").performClick()
         assertNull(saved)

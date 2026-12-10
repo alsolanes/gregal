@@ -209,7 +209,7 @@ class LiveDocTest {
 
     @Test
     fun aWindDocumentUsesMyScopeAndACodiDocumentNever() {
-        // El doc_changed del flux d'un vent (WindDocCardTest) i el d'un xat de Codi.
+        // El doc_changed del flux d'un vent (VentDocCardTest) i el d'un xat de Codi.
         val wind = DocsJson.changed("""{"id":"w1","title":"Carta","scope":"mine"}""")!!
         val codi = DocsJson.changed("""{"id":"w1","title":"Carta"}""")!!
         // La llista on es marca el document obert (DocScreen compara id i scope).

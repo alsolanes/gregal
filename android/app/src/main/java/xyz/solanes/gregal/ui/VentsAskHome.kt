@@ -116,7 +116,7 @@ internal fun todayCards(
     lang: String,
     rows: List<VentsInboxRow>,
     news: Set<String>,
-    running: List<WindTask>,
+    running: List<VentTask>,
     reminders: List<ProgramatReminder>,
     conn: GregalApi.Connections?,
     onOpen: (String) -> Unit,
@@ -265,8 +265,8 @@ private fun OpeningIntro(lang: String, name: String, assistant: String, showBelo
     ) {
         if (showBelow) below()
         Spacer(Modifier.height(GregalChat.gapBetween))
-        WindBubble(GregalViewModel.PetMsg("pet", hello), Sea, lang = lang, tail = false, showMeta = false)
-        WindBubble(GregalViewModel.PetMsg("pet", threadCopy(lang, "intro").format(assistant)), Sea, lang = lang, showMeta = false)
+        VentBubble(GregalViewModel.PetMsg("pet", hello), Sea, lang = lang, tail = false, showMeta = false)
+        VentBubble(GregalViewModel.PetMsg("pet", threadCopy(lang, "intro").format(assistant)), Sea, lang = lang, showMeta = false)
         Spacer(Modifier.height(GregalChat.gapBetween))
         // Suggeriments a l'esquerra, com a xips de contorn fi amb una icona:
         // a la dreta i amb forma de bafarada semblaven missatges teus ja enviats.
@@ -292,13 +292,13 @@ private fun OpeningIntro(lang: String, name: String, assistant: String, showBelo
  * està fent. Discreta, perquè la lluïssor i el fil ja diuen on ets.
  */
 @Composable
-internal fun HomeThreadHeader(lang: String, name: String, accent: Color, style: WindStyle, working: Boolean) {
+internal fun HomeThreadHeader(lang: String, name: String, accent: Color, style: VentStyle, working: Boolean) {
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        WindHalo(accent, style, size = 30, mood = if (working) WindMood.THINKING else WindMood.IDLE, online = false)
+        VentHalo(accent, style, size = 30, mood = if (working) VentMood.THINKING else VentMood.IDLE, online = false)
         Column {
             Text(name, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
             Text(tr(lang, if (working) "app.cap.thinking" else "app.cap.role"), color = Muted, fontSize = GregalSize.caption)
@@ -411,7 +411,7 @@ private fun TodayBriefView(lang: String, b: GregalViewModel.TodayBrief, wind: Ve
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (wind != null) WindHalo(accent, wind.faceStyle, size = 26, mood = WindMood.HAPPY, online = false, showKit = false)
+            if (wind != null) VentHalo(accent, wind.faceStyle, size = 26, mood = VentMood.HAPPY, online = false, showKit = false)
             else Text("☀", fontSize = GregalSize.large)
             Column {
                 Text(askCopy(lang, "briefAt").format(b.at), color = Muted, fontSize = GregalSize.label)
@@ -433,7 +433,7 @@ private fun TodayCardView(c: TodayCard) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Superficie), contentAlignment = Alignment.Center) {
-            if (c.wind != null) WindHalo(Color(c.wind.argb), c.wind.faceStyle, size = 34, mood = WindMood.IDLE, online = false, showKit = false)
+            if (c.wind != null) VentHalo(Color(c.wind.argb), c.wind.faceStyle, size = 34, mood = VentMood.IDLE, online = false, showKit = false)
             else Text(c.glyph, fontSize = GregalSize.large, color = Ink)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {

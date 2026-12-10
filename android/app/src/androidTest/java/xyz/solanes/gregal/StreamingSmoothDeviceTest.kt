@@ -70,7 +70,7 @@ class StreamingSmoothDeviceTest {
                 items(msgs.size, key = { it }) { idx ->
                     val m = msgs[idx]
                     Box(Modifier.padding(top = 8.dp).then(if (idx == history.size + 1) Modifier.testTag("live") else Modifier)) {
-                        WindBubble(m, Color(0xFF3A7BD5))
+                        VentBubble(m, Color(0xFF3A7BD5))
                     }
                 }
                 chatReserve(follow)

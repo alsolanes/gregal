@@ -34,11 +34,11 @@ class VentsStartPageTest {
     private val xaloc = Vent("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
     private val now = java.time.OffsetDateTime.now()
     private val threads = listOf(
-        WindThread("xaloc", "company-xaloc-s2", "Concerts de dissabte a Girona", now.truncatedTo(java.time.temporal.ChronoUnit.DAYS).toString(), 6),
-        WindThread("gregal", "company-gregal", "Prepara'm el viatge de divendres", now.minusDays(1).toString(), 40),
+        VentThread("xaloc", "company-xaloc-s2", "Concerts de dissabte a Girona", now.truncatedTo(java.time.temporal.ChronoUnit.DAYS).toString(), 6),
+        VentThread("gregal", "company-gregal", "Prepara'm el viatge de divendres", now.minusDays(1).toString(), 40),
     )
 
-    private fun show(pal: GregalPalette, onWind: (Vent) -> Unit = {}, onThread: (WindThread) -> Unit = {},
+    private fun show(pal: GregalPalette, onWind: (Vent) -> Unit = {}, onThread: (VentThread) -> Unit = {},
         team: List<VentsInboxRow> = emptyList(), onTeamRow: (VentsInboxRow) -> Unit = {}, news: Map<String, Int> = emptyMap()) {
         ui.mainClock.autoAdvance = false
         ui.setContent {
@@ -76,7 +76,7 @@ class VentsStartPageTest {
 
     @Test fun `tocar una cara obre aquell vent i tocar una conversa la repren`() {
         var wind: Vent? = null
-        var thread: WindThread? = null
+        var thread: VentThread? = null
         show(LightPal, onWind = { wind = it }, onThread = { thread = it })
         save("light")
         ui.onNodeWithTag("start-wind-xaloc").performClick()

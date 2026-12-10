@@ -161,7 +161,7 @@ internal fun rememberB8Runner(vm: GregalViewModel, lang: String): (suspend (Greg
 
 /** Editar un recordatori: text i hora (en la zona del mòbil). */
 @Composable
-internal fun EditReminderDialog(vm: GregalViewModel, lang: String, a: WindAutomation, onDismiss: () -> Unit) {
+internal fun EditReminderDialog(vm: GregalViewModel, lang: String, a: VentAutomation, onDismiss: () -> Unit) {
     val run = rememberB8Runner(vm, lang)
     var text by remember(a.id) { mutableStateOf(a.text.ifBlank { a.title }) }
     var at by remember(a.id) { mutableStateOf("") }
@@ -188,12 +188,12 @@ internal fun EditReminderDialog(vm: GregalViewModel, lang: String, a: WindAutoma
 
 /** Editar una rutina: què fa, quan, i com ho vol l'usuari. */
 @Composable
-internal fun EditRoutineDialog(vm: GregalViewModel, lang: String, a: WindAutomation, onDismiss: () -> Unit) {
+internal fun EditRoutineDialog(vm: GregalViewModel, lang: String, a: VentAutomation, onDismiss: () -> Unit) {
     val run = rememberB8Runner(vm, lang)
     var prompt by remember(a.id) { mutableStateOf(a.text.ifBlank { a.detail }) }
     var howto by remember(a.id) { mutableStateOf(a.howto) }
     var time by remember(a.id) { mutableStateOf(a.time) }
-    var hours by remember(a.id) { mutableStateOf(if (a.intervalH > 0) WindTrade.hours(a.intervalH) else "") }
+    var hours by remember(a.id) { mutableStateOf(if (a.intervalH > 0) VentTrade.hours(a.intervalH) else "") }
     var clearRefs by remember(a.id) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -227,7 +227,7 @@ internal fun EditRoutineDialog(vm: GregalViewModel, lang: String, a: WindAutomat
 
 /** «Fes-ho així la propera vegada» des de la fila de la rutina. */
 @Composable
-internal fun TeachRoutineDialog(vm: GregalViewModel, lang: String, a: WindAutomation, onDismiss: () -> Unit) {
+internal fun TeachRoutineDialog(vm: GregalViewModel, lang: String, a: VentAutomation, onDismiss: () -> Unit) {
     val run = rememberB8Runner(vm, lang)
     var instruction by remember(a.id) { mutableStateOf("") }
     var useLast by remember(a.id) { mutableStateOf(a.lastStatus == "ok") }
@@ -255,7 +255,7 @@ internal fun TeachRoutineDialog(vm: GregalViewModel, lang: String, a: WindAutoma
 
 /** Accions de B8 dins la fila desplegada d'una automatització. */
 @Composable
-internal fun AutomationB8Actions(vm: GregalViewModel, lang: String, a: WindAutomation) {
+internal fun AutomationB8Actions(vm: GregalViewModel, lang: String, a: VentAutomation) {
     val run = rememberB8Runner(vm, lang)
     var dialog by remember(a.id) { mutableStateOf("") }
     val isReminder = a.kind == "reminder" || a.kind == "task" || a.kind == "followup"

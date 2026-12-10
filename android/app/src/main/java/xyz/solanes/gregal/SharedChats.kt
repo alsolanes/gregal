@@ -42,7 +42,7 @@ data class SharedChatInfo(
 /** Un missatge del fil: d'una persona (author = compte) o d'un vent (speakerId = id del vent). */
 data class SharedMsg(val from: String, val text: String, val ts: Long, val speakerId: String,
                      val speakerName: String, val author: String = "", val mine: Boolean = false) {
-    /** Per a WindBubble: el meu a la dreta; la resta (persones i vents) a l'esquerra amb el nom. */
+    /** Per a VentBubble: el meu a la dreta; la resta (persones i vents) a l'esquerra amb el nom. */
     fun asPetMsg(): GregalViewModel.PetMsg =
         GregalViewModel.PetMsg(if (mine) "user" else "pet", text, speakerId, speakerName, ts = ts * 1000)
 }
@@ -203,12 +203,12 @@ object SharedInviteWatch {
         val seen = prefs.getStringSet(KEY, emptySet()).orEmpty()
         val nous = fresh(invites, seen)
         prefs.edit().putStringSet(KEY, (seen + invites.map { it.id }).toList().takeLast(200).toSet()).apply()
-        if (!notify || nous.isEmpty() || !WindNotifications.canNotify(ctx)) return
-        WindNotifications.ensureChannel(ctx)
+        if (!notify || nous.isEmpty() || !VentNotifications.canNotify(ctx)) return
+        VentNotifications.ensureChannel(ctx)
         val lang = Prefs(ctx).idioma
         val source = NotificationOrigins.remote(Prefs(ctx))?.id.orEmpty()
         for (c in nous) {
-            val n = Notification.Builder(ctx, WindNotifications.CHANNEL_ID)
+            val n = Notification.Builder(ctx, VentNotifications.CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_gregal)
                 .setContentTitle(tr(lang, "app.shared.inviteTitle"))
                 .setContentText(tr(lang, "app.shared.inviteText", c.owner, c.name))

@@ -100,8 +100,8 @@ import androidx.compose.ui.unit.sp
 /** Same compact chrome for direct and group conversations. No invented online status. */
 @Composable
 internal fun VentsChatHeader(
-    lang: String, title: String, subtitle: String, accent: Color, style: WindStyle,
-    mood: WindMood, faces: List<Vent> = emptyList(), onBack: () -> Unit, onProfile: () -> Unit,
+    lang: String, title: String, subtitle: String, accent: Color, style: VentStyle,
+    mood: VentMood, faces: List<Vent> = emptyList(), onBack: () -> Unit, onProfile: () -> Unit,
     onWiki: (() -> Unit)? = null,
     /** Sessions (fils) d'aquest vent: «…» → llista de converses. */
     onSessions: (() -> Unit)? = null,
@@ -120,9 +120,9 @@ internal fun VentsChatHeader(
     wind: Vent? = null,
     /** Xat d'un vent: la cara no és aquí sinó un forat on hi vola la del xat (109), que és una de sola. */
     faceSlot: Modifier? = null,
-    /** «Fons del xat» al «…» (WindChatLook.kt). */
+    /** «Fons del xat» al «…» (VentChatLook.kt). */
     onWallpaper: (() -> Unit)? = null,
-    /** «Treballa sol» al «…» (WindAutonomy.kt); [autonomous] diu si ja hi és. */
+    /** «Treballa sol» al «…» (VentAutonomy.kt); [autonomous] diu si ja hi és. */
     autonomous: Boolean = false,
     onAutonomy: (() -> Unit)? = null,
     /** El permís d'Actua (el mateix per a tots els xats), al «…»: edicions, només
@@ -148,14 +148,14 @@ internal fun VentsChatHeader(
                 .padding(start = 6.dp, end = 14.dp, top = 3.dp, bottom = 3.dp).testTag("chat-header-pill"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (faceSlot != null) Box(faceSlot.height(44.dp).testTag("chat-header-face"))
-                else WindHalo(accent, style, size = 30, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
+                else VentHalo(accent, style, size = 30, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     // El nom es mesura primer: la pastilla es queda amb el que sobra.
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(title, color = Ink, fontSize = GregalSize.body, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (autonomous) Icon(Icons.Rounded.Bolt, tr(lang, "app.autonomous.menu"), tint = Sand,
                             modifier = Modifier.size(16.dp).testTag("chat-header-autonomous"))
-                        if (wind != null) WindRolePill(lang, wind)
+                        if (wind != null) VentRolePill(lang, wind)
                     }
                     // «Pensant…», «Cercant al web…»: l'estat canvia sovint mentre treballa; llisca i es fon
                     // en lloc de saltar, i la pastilla s'eixampla o s'encongeix suau.
@@ -278,12 +278,12 @@ internal fun windNameColor(accent: Color, ink: Color): Color = androidx.compose.
  * són text corrent, sense bombolla; el color del vent és aquí i als accents.
  */
 @Composable
-internal fun WindByline(name: String, accent: Color, face: Vent? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+internal fun VentByline(name: String, accent: Color, face: Vent? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     Row(modifier.padding(top = 2.dp)
         .then(if (onClick != null) Modifier.heightIn(min = 32.dp).clickable(onClick = onClick) else Modifier)
         .testTag("wind-byline"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (face != null) WindFace(size = 24, accent = Color(face.argb), style = face.faceStyle)
+        if (face != null) VentFace(size = 24, accent = Color(face.argb), style = face.faceStyle)
         Text(name, color = windNameColor(accent, Ink), style = GregalType.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
     }
@@ -294,7 +294,7 @@ internal fun WindByline(name: String, accent: Color, face: Vent? = null, onClick
  * una pregunta per a tu, encara que el torn segueixi), treballant, fet (el torn
  * ha acabat i encara no has escrit ni has sortit) o res. Torna la clau del text.
  */
-internal fun windChatState(windId: String, busy: Set<String>, asks: List<GregalApi.WindAsk>, done: Boolean, failed: Boolean = false): String? = when {
+internal fun windChatState(windId: String, busy: Set<String>, asks: List<GregalApi.VentAsk>, done: Boolean, failed: Boolean = false): String? = when {
     asks.any { it.wind == windId } -> "winds.state.waiting"
     windId in busy -> "winds.state.working"
     // Un torn que ha acabat amb «Torn interromput» no està fet.
@@ -302,44 +302,44 @@ internal fun windChatState(windId: String, busy: Set<String>, asks: List<GregalA
     else -> null
 }
 
-/** Mida (dp) a què es dibuixa el vent del xat; a la capçalera s'escala a [WindHeaderFace] (l'aura de feina hi cap sencera). */
-internal const val WindPresenceSize = 72
+/** Mida (dp) a què es dibuixa el vent del xat; a la capçalera s'escala a [VentHeaderFace] (l'aura de feina hi cap sencera). */
+internal const val VentPresenceSize = 72
 
 /**
  * L'humor del vent de la cantonada segons [windChatState]: treballant sempre és
  * un humor de feina (el que diu el flux en directe, si ho és) perquè hi surti l'aura.
  */
-internal fun windPresenceMood(state: String?, live: WindMood?): WindMood = when (state) {
-    "winds.state.working" -> live?.takeIf { it in windWorkMoods } ?: WindMood.WORKING
-    "winds.state.waiting" -> WindMood.WAITING
-    "winds.state.done" -> WindMood.DONE
-    else -> WindMood.IDLE
+internal fun windPresenceMood(state: String?, live: VentMood?): VentMood = when (state) {
+    "winds.state.working" -> live?.takeIf { it in windWorkMoods } ?: VentMood.WORKING
+    "winds.state.waiting" -> VentMood.WAITING
+    "winds.state.done" -> VentMood.DONE
+    else -> VentMood.IDLE
 }
 
 /** L'humor del vent del xat mentre llegeix en veu alta: parla, si no és enmig d'una feina o esperant-te. */
-internal fun windSpeakingMood(mood: WindMood, reading: Boolean): WindMood =
-    if (reading && mood !in windWorkMoods && mood != WindMood.WAITING) WindMood.TALKING else mood
+internal fun windSpeakingMood(mood: VentMood, reading: Boolean): VentMood =
+    if (reading && mood !in windWorkMoods && mood != VentMood.WAITING) VentMood.TALKING else mood
 
 /** Quant (ms) es manté com a mínim un humor de feina: canviar d'eina cada pocs segons no reinicia la cara. */
-internal const val WindMoodHoldMs = 1200L
+internal const val VentMoodHoldMs = 1200L
 
-/** L'humor que es veu: un de feina es queda [WindMoodHoldMs] abans de deixar pas al següent. El rellotge és qui el crida. */
-internal class WindMoodHold(private var shown: WindMood, private var since: Long) {
+/** L'humor que es veu: un de feina es queda [VentMoodHoldMs] abans de deixar pas al següent. El rellotge és qui el crida. */
+internal class VentMoodHold(private var shown: VentMood, private var since: Long) {
     private var wanted = shown
 
-    fun at(now: Long, want: WindMood): WindMood {
+    fun at(now: Long, want: VentMood): VentMood {
         wanted = want
-        if (want != shown && (shown !in windWorkMoods || now - since >= WindMoodHoldMs)) { shown = want; since = now }
+        if (want != shown && (shown !in windWorkMoods || now - since >= VentMoodHoldMs)) { shown = want; since = now }
         return shown
     }
 
     /** Quant falta perquè surti l'humor que espera; 0 si no n'espera cap. */
-    fun waitFor(now: Long): Long = if (wanted == shown) 0L else (since + WindMoodHoldMs - now).coerceAtLeast(0L)
+    fun waitFor(now: Long): Long = if (wanted == shown) 0L else (since + VentMoodHoldMs - now).coerceAtLeast(0L)
 }
 
 @Composable
-private fun rememberHeldMood(mood: WindMood): WindMood {
-    val hold = remember { WindMoodHold(mood, 0L) }
+private fun rememberHeldMood(mood: VentMood): VentMood {
+    val hold = remember { VentMoodHold(mood, 0L) }
     var shown by remember { mutableStateOf(mood) }
     LaunchedEffect(mood) {
         // El temps dels fotogrames: a les proves és el rellotge virtual.
@@ -355,37 +355,37 @@ private fun rememberHeldMood(mood: WindMood): WindMood {
 }
 
 /** El que passa al xat i el vent nota amb el cos (128 al web). */
-internal enum class WindEvent { SENT, APPROVED, DECLINED, REPLY, FAILED }
+internal enum class VentEvent { SENT, APPROVED, DECLINED, REPLY, FAILED }
 
 /** Com hi reacciona el vent: assenteix, s'hi acosta o fa que no. */
-internal enum class WindReaction { NOD, LEAN, SHAKE }
+internal enum class VentReaction { NOD, LEAN, SHAKE }
 
-internal fun windReaction(event: WindEvent): WindReaction = when (event) {
-    WindEvent.SENT, WindEvent.APPROVED -> WindReaction.NOD
-    WindEvent.REPLY -> WindReaction.LEAN
-    WindEvent.FAILED, WindEvent.DECLINED -> WindReaction.SHAKE
+internal fun windReaction(event: VentEvent): VentReaction = when (event) {
+    VentEvent.SENT, VentEvent.APPROVED -> VentReaction.NOD
+    VentEvent.REPLY -> VentReaction.LEAN
+    VentEvent.FAILED, VentEvent.DECLINED -> VentReaction.SHAKE
 }
 
 /** Com ha acabat un torn, pel seu últim missatge; null si l'has aturat abans que respongués. */
-internal fun windTurnEvent(msgs: List<GregalViewModel.PetMsg>): WindEvent? {
+internal fun windTurnEvent(msgs: List<GregalViewModel.PetMsg>): VentEvent? {
     val last = msgs.lastOrNull { it.kind != "memory" } ?: return null
     return when {
-        last.kind == "error" -> WindEvent.FAILED
+        last.kind == "error" -> VentEvent.FAILED
         last.from == "user" -> null
-        else -> WindEvent.REPLY
+        else -> VentEvent.REPLY
     }
 }
 
 /** On seu el vent al seu xat (a l'arrel): la conversa i el forat de la capçalera, al costat del nom. */
-internal class WindPerch {
+internal class VentPerch {
     var root by mutableStateOf(Offset.Unspecified)
     var header by mutableStateOf(Offset.Unspecified)
     /** La reacció en marxa, de 0 a 1 en 0,9 s; a 1 el vent és quiet. */
     val act = Animatable(1f)
-    var reaction by mutableStateOf(WindReaction.NOD)
+    var reaction by mutableStateOf(VentReaction.NOD)
         private set
 
-    suspend fun react(kind: WindReaction) {
+    suspend fun react(kind: VentReaction) {
         reaction = kind
         act.snapTo(0f)
         act.animateTo(1f, tween(900, easing = LinearEasing))
@@ -402,13 +402,13 @@ internal class WindPerch {
  * capa: cap fotograma recompon la cara ni el xat.
  */
 @Composable
-internal fun BoxScope.WindPresence(perch: WindPerch, mood: WindMood, accent: Color, style: WindStyle,
+internal fun BoxScope.VentPresence(perch: VentPerch, mood: VentMood, accent: Color, style: VentStyle,
     label: String, hidden: Boolean, onClick: () -> Unit) {
     val motion = windMotionEnabled()
     // Vida: mentre et llegeix una resposta en veu alta, parla (la boca es mou amb les paraules).
     val reading by VentsSpeaker.speaking.collectAsState()
     val held = rememberHeldMood(mood)
-    WindFace(size = WindPresenceSize, mood = windSpeakingMood(held, reading != null), accent = accent, style = style, showKit = true, tappable = true,
+    VentFace(size = VentPresenceSize, mood = windSpeakingMood(held, reading != null), accent = accent, style = style, showKit = true, tappable = true,
         onClick = onClick, clay = true, shrugs = false,
         modifier = Modifier.align(Alignment.TopStart).graphicsLayer {
             val root = perch.root
@@ -418,7 +418,7 @@ internal fun BoxScope.WindPresence(perch: WindPerch, mood: WindMood, accent: Col
             transformOrigin = TransformOrigin(0f, 0f)
             translationX = header.x + 3.dp.toPx() - root.x
             translationY = header.y + 3.dp.toPx() - root.y
-            scaleX = WindHeaderFace.toFloat() / WindPresenceSize
+            scaleX = VentHeaderFace.toFloat() / VentPresenceSize
             scaleY = scaleX
         }.graphicsLayer {
             // La reacció, a una capa pròpia que gira des dels peus; l'esclat de la resposta el fa la cara en passar a DONE.
@@ -428,22 +428,22 @@ internal fun BoxScope.WindPresence(perch: WindPerch, mood: WindMood, accent: Col
             // Tres cops que s'apaguen: amunt i avall per assentir, de costat per fer que no (103).
             val swing = sin(n * 6f * PI.toFloat()) * (1f - n) * 7.dp.toPx()
             when (perch.reaction) {
-                WindReaction.NOD -> translationY = swing
+                VentReaction.NOD -> translationY = swing
                 // Un saltet cap al fil, una mica més gran, i torna: la resposta acaba d'arribar.
-                WindReaction.LEAN -> {
+                VentReaction.LEAN -> {
                     val lean = sin(PI.toFloat() * n)
                     translationY = -8.dp.toPx() * lean
                     rotationZ = -6f * sin(2f * PI.toFloat() * n) * (1f - n)
                     scaleX = 1f + .12f * lean
                     scaleY = 1f + .12f * lean
                 }
-                WindReaction.SHAKE -> translationX = swing
+                VentReaction.SHAKE -> translationX = swing
             }
         }.semantics { contentDescription = label }.testTag("wind-presence"))
 }
 
 /** Mida (dp) de la cara a la capçalera del xat. */
-internal const val WindHeaderFace = 38
+internal const val VentHeaderFace = 38
 
 /**
  * El fil s'esvaeix sota la capçalera flotant: sense això el text es llegia
@@ -500,7 +500,7 @@ internal fun ChatCircleButton(icon: androidx.compose.ui.graphics.vector.ImageVec
  */
 @Composable
 private fun CenteredChatHeader(
-    lang: String, title: String, subtitle: String, accent: Color, style: WindStyle, mood: WindMood,
+    lang: String, title: String, subtitle: String, accent: Color, style: VentStyle, mood: VentMood,
     faces: List<Vent>, onBack: () -> Unit, onProfile: () -> Unit, onComputer: (() -> Unit)?,
     onWiki: (() -> Unit)?, onSessions: (() -> Unit)?, onTransfer: (() -> Unit)?,
     menu: Boolean = false,
@@ -520,7 +520,7 @@ private fun CenteredChatHeader(
                 .padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            WindHalo(accent, style, size = if (compact) 34 else GregalChat.headerAvatar, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
+            VentHalo(accent, style, size = if (compact) 34 else GregalChat.headerAvatar, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
             if (!compact) Text(title, color = Ink, fontSize = GregalSize.small, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) Text(subtitle, color = Muted, style = GregalType.chatMeta,
@@ -618,7 +618,7 @@ internal fun VentsComposer(
             return@LaunchedEffect
         }
         windAttention.value = at
-        delay(WindAttentionMs)
+        delay(VentAttentionMs)
         if (windAttention.value == at) windAttention.value = null
     }
     DisposableEffect(Unit) { onDispose { windAttention.value = null } }
@@ -753,7 +753,7 @@ internal fun VentsComposer(
  * al centre; sota la cara, una paraula d'estat només mentre treballa.
  */
 @Composable
-internal fun GregalFloatingHeader(lang: String, accent: Color, style: WindStyle, mood: WindMood, working: Boolean,
+internal fun GregalFloatingHeader(lang: String, accent: Color, style: VentStyle, mood: VentMood, working: Boolean,
     onMenu: () -> Unit, onProfile: () -> Unit, onComputer: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(if (working) 70.dp else 56.dp)
         .testTag("gregal-floating-header")) {
@@ -764,7 +764,7 @@ internal fun GregalFloatingHeader(lang: String, accent: Color, style: WindStyle,
             Column(Modifier.weight(1f).padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Sense clip rodó: el halo (feina, anells) sobrepassa la cara i es tallava.
                 Box(Modifier.clickable(onClick = onProfile, role = Role.Button).padding(4.dp)) {
-                    WindHalo(accent, style, size = 30, mood = mood, online = false, showKit = false)
+                    VentHalo(accent, style, size = 30, mood = mood, online = false, showKit = false)
                 }
                 if (working) Text(threadCopy(lang, "working"), color = Muted, fontSize = GregalSize.label, lineHeight = 14.sp,
                     modifier = Modifier.padding(top = 2.dp).testTag("gregal-working"))

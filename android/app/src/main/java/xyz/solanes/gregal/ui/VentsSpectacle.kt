@@ -53,11 +53,11 @@ import androidx.compose.ui.zIndex
 
 /** Shared mascot wrapper; source-compatible name, no halo or invented presence. */
 @Composable
-fun WindHalo(
+fun VentHalo(
     accent: Color,
-    style: WindStyle,
+    style: VentStyle,
     size: Int = 48,
-    mood: WindMood = WindMood.IDLE,
+    mood: VentMood = VentMood.IDLE,
     online: Boolean = true,
     stacked: List<Vent> = emptyList(),
     tappable: Boolean = false,
@@ -66,12 +66,12 @@ fun WindHalo(
 ) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size((size + 14).dp)) {
         // Same footprint as before, without rings or shadows around the silhouette.
-        WindFace(size = size + 8, mood = mood, accent = accent, style = style, tappable = tappable, showKit = showKit, clay = clay)
+        VentFace(size = size + 8, mood = mood, accent = accent, style = style, tappable = tappable, showKit = showKit, clay = clay)
         if (stacked.isNotEmpty()) {
             stacked.take(1).forEach {
                 Box(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp).zIndex(1f)) {
                     Surface(shape = CircleShape, color = Superficie) {
-                        WindFace(size = 26, accent = Color(it.argb), style = it.faceStyle)
+                        VentFace(size = 26, accent = Color(it.argb), style = it.faceStyle)
                     }
                 }
             }
@@ -98,7 +98,7 @@ fun WindHalo(
  * recompon la cara ni la llista on viu.
  */
 @Composable
-internal fun windTurnCue(mood: WindMood, accent: Color, shrugs: Boolean): Modifier {
+internal fun windTurnCue(mood: VentMood, accent: Color, shrugs: Boolean): Modifier {
     if (!windMotionEnabled()) return Modifier
     // 1 = acabat: res a dibuixar.
     val burst = remember { Animatable(1f) }
@@ -111,8 +111,8 @@ internal fun windTurnCue(mood: WindMood, accent: Color, shrugs: Boolean): Modifi
         last = mood
         if (before == mood) return@LaunchedEffect
         when (mood) {
-            WindMood.DONE -> scope.launch { burst.snapTo(0f); burst.animateTo(1f, tween(950, easing = LinearEasing)) }
-            WindMood.FAILED -> if (shrugs) scope.launch { shrug.snapTo(0f); shrug.animateTo(1f, tween(900, easing = LinearEasing)) }
+            VentMood.DONE -> scope.launch { burst.snapTo(0f); burst.animateTo(1f, tween(950, easing = LinearEasing)) }
+            VentMood.FAILED -> if (shrugs) scope.launch { shrug.snapTo(0f); shrug.animateTo(1f, tween(900, easing = LinearEasing)) }
             else -> {}
         }
     }

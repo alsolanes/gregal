@@ -85,8 +85,8 @@ class VentsOfflineTest {
         assertTrue(OfflineLogic.dueOffline(list, shown, now).isEmpty())
         // Quan el servidor torna i el dispara, la seva veu no torna a sonar.
         val noves = listOf(
-            WindNovetat(1, "xaloc", "Xaloc", "remind", "Truca al dentista", "remind-xaloc-1"),
-            WindNovetat(2, "xaloc", "Xaloc", "heartbeat", "Ei!"),
+            VentNovetat(1, "xaloc", "Xaloc", "remind", "Truca al dentista", "remind-xaloc-1"),
+            VentNovetat(2, "xaloc", "Xaloc", "heartbeat", "Ei!"),
         )
         assertEquals(listOf("Ei!"), OfflineLogic.notYetShown(noves, shown).map { it.text })
         assertEquals(listOf("remind-xaloc-2"), OfflineLogic.pruneOnline(list, now).map { it.id })
@@ -105,7 +105,7 @@ class VentsOfflineTest {
     }
 
     @Test fun nomesElsAvisosDunSolTretEsVigilen() {
-        fun item(id: String, kind: String, repeat: String, next: String, enabled: Boolean = true) = WindAutomation(
+        fun item(id: String, kind: String, repeat: String, next: String, enabled: Boolean = true) = VentAutomation(
             id = id, kind = kind, wind = "xaloc", windName = "Xaloc", windColor = "", windStyle = "pso",
             title = "t-$id", detail = "", repeat = repeat, time = "", intervalH = 0.0,
             enabled = enabled, nextAt = next, lastStatus = "", canPause = false,
@@ -150,7 +150,7 @@ class VentsOfflineTest {
     @Test fun ambMoltsRecordatorisEsVigilenElsMesPropers() {
         val now = 1_000_000L
         val times = (1..60).map { now + it * 60_000L }.reversed() + listOf(now - 3_600_000L)
-        val keep = WindWatchLogic.keepDue(times, now)
+        val keep = VentWatchLogic.keepDue(times, now)
         assertEquals(32, keep.size)
         assertEquals(now + 60_000L, keep.first())
         assertTrue(keep.none { it < now })

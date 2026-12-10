@@ -56,12 +56,12 @@ internal fun LazyListScope.codeChatRows(rows: List<CodeInboxRow>, lang: String, 
         val where = if (r.folder.isNotBlank()) (if (en) "in " else "a ") + r.folder else ""
         // Una conversa de codi no és cap vent: el símbol de codi en un cercle
         // neutre, no un vent genèric sense cara que semblava trencat.
-        ConversationRow(r.title, where, Sea, WindStyle(), timestamp = r.timestamp, onClick = { onOpen(r.name) }, lang = lang,
+        ConversationRow(r.title, where, Sea, VentStyle(), timestamp = r.timestamp, onClick = { onOpen(r.name) }, lang = lang,
             avatar = { CodeChatAvatar() })
     }
     if (rows.size > max) item(key = "code-all") {
         ConversationRow(if (en) "All code conversations" else "Totes les converses de codi",
-            (rows.size - max).toString() + (if (en) " more" else " més"), Muted, WindStyle(), onClick = onAll, lang = lang,
+            (rows.size - max).toString() + (if (en) " more" else " més"), Muted, VentStyle(), onClick = onAll, lang = lang,
             avatar = { CodeChatAvatar() })
     }
 }

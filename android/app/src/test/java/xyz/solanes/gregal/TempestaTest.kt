@@ -88,8 +88,8 @@ class TempestaTest {
     }
 
     @Test fun laPeticioPortaElFlagNomesSiCal() {
-        assertTrue(WindRequests.chat("gregal", "hola", tempesta = true).contains("\"tempesta\":true"))
-        assertFalse(WindRequests.chat("gregal", "hola").contains("tempesta"))
+        assertTrue(VentRequests.chat("gregal", "hola", tempesta = true).contains("\"tempesta\":true"))
+        assertFalse(VentRequests.chat("gregal", "hola").contains("tempesta"))
     }
 }
 

@@ -91,7 +91,7 @@ object NovetatsRead {
     /** Fil obert: totes les novetats del vent queden llegides i el seu avís fora. */
     fun wind(ctx: Context, conn: Conn, windId: String) {
         if (windId.isBlank()) return
-        WindNotifications.cancelWind(ctx, conn.notificationOrigin().id, windId)
+        VentNotifications.cancelWind(ctx, conn.notificationOrigin().id, windId)
         if (conn.local) return
         post(conn, JSONObject().put("wind", windId))
     }
@@ -203,7 +203,7 @@ private suspend fun apply(ctx: Context, conn: Conn, origin: String, batch: List<
     NoticeLedger.mark(ctx, origin, batch.filter { it.kind == "novetat" }.flatMap { it.ids })
     // Llegides en un altre dispositiu: fora l'avís d'aquí.
     batch.filter { it.kind == "novetat_read" }.flatMap { it.winds }.distinct()
-        .forEach { WindNotifications.cancelWind(ctx, origin, it) }
+        .forEach { VentNotifications.cancelWind(ctx, origin, it) }
     batch.maxOfOrNull { it.cursor }?.let { NovetatCursor.set(ctx, origin, it) }
 }
 
