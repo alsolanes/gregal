@@ -39,7 +39,7 @@ echo
 vm="$src/GregalViewModel.kt"
 if [[ -f "$vm" ]]; then
   funs=$(grep -c 'fun ' "$vm" || true)
-  flows=$(grep -c 'MutableStateFlow(' "$vm" || true)
+  flows=$(grep -cE '^    (private|internal) val _[A-Za-z0-9_]+ = MutableStateFlow' "$vm" || true)
   echo "GregalViewModel.kt: $(wc -l < "$vm") línies · $funs funcions · $flows StateFlow"
   echo
 fi

@@ -16,8 +16,8 @@ Base: **`origin/main`** (`dbb55c21`, 34 commits més nou que el `main` local ini
 |---|---|---|
 | F0 · fre i mesura | ✅ | `ScreenCatalogTest`, `scripts/android-metrics.sh` |
 | F1 · una sola porta a la xarxa | ✅ | `ApiAccess.kt`; construccions a mà → 0; cancel/steer per la connexió |
-| F2a · partir el fitxer per àmbits | ✅ | ViewModel **7.739 → 905 línies**; ~39 fitxers `Gregal*.kt` |
-| F2b · state holders | 🟡 | `SettingsState` i `WorkState` fets (26 flows fora); queden Vents i Chat |
+| F2a · partir el fitxer per àmbits | ✅ | ViewModel **7.739 → 798 línies**; ~39 fitxers `Gregal*.kt` |
+| F2b · state holders | ✅ | `SettingsState`, `WorkState`, `VentsState` i `ChatState` (84 flows fora del ViewModel) |
 | F3 · paquets | ⬜ | — |
 | F4 · un sol vocabulari | ⬜ | — |
 | F5 · navegació | ✅ | `Navigator.kt` + `NavigatorTest` |
@@ -129,9 +129,10 @@ mesurable: **per sota de 1.500 línies** al final de F2.
 `GregalViewModel`; l'estat (els 78 `StateFlow`) s'ha quedat al fitxer principal, que ha passat de
 7.519 a 914 línies. Els tests existents passen sense canvis de comportament.
 
-**F2b (pendent).** Convertir cada fitxer d'àmbit en un state holder amb el seu estat: el
-ViewModel només delegaria. És l'últim pas perquè el ViewModel deixi de ser un magatzem de 78
-flows. Es fa en el mateix ordre (Settings → Work → Vents → Chat) i cada àmbit és un commit.
+**F2b (fet als quatre àmbits del pla).** `SettingsState` (12 flows), `WorkState` (15),
+`VentsState` (32) i `ChatState` (25) ja tenen l'estat propi i el ViewModel només hi delega.
+Queden 104 flows d'altres àmbits (connexió, Avui, local, notes, fitxers, company, pets,
+calaix, docs/backlog) que es poden convertir amb el mateix patró.
 
 L'ordre d'extracció (de menys a més acoblament) continua sent el de sota.
 
