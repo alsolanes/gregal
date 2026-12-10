@@ -41,9 +41,7 @@ class PreviewTest {
     }
 
     private fun event(vm: GregalViewModel, kind: String, o: JSONObject) {
-        val m = GregalViewModel::class.java.getDeclaredMethod("onEvent", String::class.java, JSONObject::class.java, String::class.java)
-        m.isAccessible = true
-        m.invoke(vm, kind, o, "")
+        vm.onEvent(kind, o, "")
     }
 
     @Test fun elResultatDeLEinaObreLaPreview() {

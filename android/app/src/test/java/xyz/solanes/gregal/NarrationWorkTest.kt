@@ -16,21 +16,16 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class NarrationWorkTest {
-    private fun call(vm: GregalViewModel, name: String, vararg args: Any) {
-        val m = GregalViewModel::class.java.declaredMethods.first { it.name == name && it.parameterCount == args.size }
-        m.isAccessible = true
-        m.invoke(vm, *args)
-    }
-    private fun event(vm: GregalViewModel, kind: String, o: JSONObject) = call(vm, "onEvent", kind, o, "")
+    private fun event(vm: GregalViewModel, kind: String, o: JSONObject) = vm.onEvent(kind, o, "")
 
     @Test fun narrationBeforeAToolGoesIntoTheWorkGroup() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext())
-        call(vm, "beginTurn")
+        vm.beginTurn()
         event(vm, "token", JSONObject().put("text", "Busco on es valida la contrasenya."))
         event(vm, "tool_call", JSONObject().put("id", "c1").put("name", "read").put("args", JSONObject().put("path", "src/login.go")))
         event(vm, "tool_result", JSONObject().put("id", "c1").put("name", "read").put("output", "package login"))
         event(vm, "token", JSONObject().put("text", "Arreglat."))
-        call(vm, "endTurn", false)
+        vm.endTurn(false)
 
         val msgs = vm.msgs.value
         assertTrue(msgs.none { it.kind == "text" && it.text.contains("Busco on es valida") })
