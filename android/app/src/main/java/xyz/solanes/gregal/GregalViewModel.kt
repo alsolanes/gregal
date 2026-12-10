@@ -267,8 +267,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Vents amb un torn reprès al servidor després d'una decisió (B4): el fil diu que treballen. */
 
     /** «Webs i apps»: el que els vents han publicat, el que corre al servidor i els túnels. */
-    internal val _webs = MutableStateFlow(WebsState())
-    internal val webs: StateFlow<WebsState> = _webs.asStateFlow()
 
     /** El resum del matí d'avui, si ja ha sortit: va a dalt d'«Avui» a l'inici dels Vents. */
     data class TodayBrief(val windId: String, val windName: String, val at: String, val text: String)

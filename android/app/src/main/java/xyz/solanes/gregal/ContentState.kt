@@ -43,6 +43,7 @@ internal class ContentState {
     val myDocs = MutableStateFlow<List<DocRef>>(listOf<DocRef>())
     val docOpen = MutableStateFlow<DocRef?>(null)
     val doc = MutableStateFlow<LiveDoc?>(null)
+    val webs = MutableStateFlow<WebsState>(WebsState())
 }
 
 internal val GregalViewModel._windAsks get() = content.windAsks
@@ -111,3 +112,5 @@ internal val GregalViewModel._docOpen get() = content.docOpen
 val GregalViewModel.docOpen: StateFlow<DocRef?> get() = content.docOpen
 internal val GregalViewModel._doc get() = content.doc
 val GregalViewModel.doc: StateFlow<LiveDoc?> get() = content.doc
+internal val GregalViewModel._webs get() = content.webs
+internal val GregalViewModel.webs: StateFlow<WebsState> get() = content.webs
