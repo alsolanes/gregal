@@ -47,6 +47,10 @@ internal class ContentState {
     val docOpen = MutableStateFlow<DocRef?>(null)
     val doc = MutableStateFlow<LiveDoc?>(null)
     val webs = MutableStateFlow<WebsState>(WebsState())
+    val maletaOpen = MutableStateFlow(false)
+    val maleta = MutableStateFlow<List<MaletaFile>>(emptyList())
+    val maletaBusy = MutableStateFlow(false)
+    val maletaError = MutableStateFlow<String?>(null)
 }
 
 internal val GregalViewModel._windAsks get() = content.windAsks
@@ -117,3 +121,11 @@ internal val GregalViewModel._doc get() = content.doc
 val GregalViewModel.doc: StateFlow<LiveDoc?> get() = content.doc
 internal val GregalViewModel._webs get() = content.webs
 internal val GregalViewModel.webs: StateFlow<WebsState> get() = content.webs
+internal val GregalViewModel._maletaOpen get() = content.maletaOpen
+val GregalViewModel.maletaOpen: StateFlow<Boolean> get() = content.maletaOpen
+internal val GregalViewModel._maleta get() = content.maleta
+val GregalViewModel.maleta: StateFlow<List<MaletaFile>> get() = content.maleta
+internal val GregalViewModel._maletaBusy get() = content.maletaBusy
+val GregalViewModel.maletaBusy: StateFlow<Boolean> get() = content.maletaBusy
+internal val GregalViewModel._maletaError get() = content.maletaError
+val GregalViewModel.maletaError: StateFlow<String?> get() = content.maletaError

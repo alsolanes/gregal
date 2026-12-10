@@ -786,6 +786,10 @@ func (h *Hub) mux() *http.ServeMux {
 	// G3: arbre, fitxers i diffs del workspace.
 	handle("/api/tree", h.route((*Server).handleTree))
 	handle("/api/file", h.route((*Server).handleFile))
+	// Maleta: fitxers que l'usuari s'envia a si mateix des de l'app (un APK,
+	// un document…) sense cap servei extern. Per usuari i autenticat.
+	handle("/api/maleta", h.global((*Server).handleMaleta))
+	handle("/api/maleta/", h.global((*Server).handleMaletaFile))
 	handle("/api/plots", h.route((*Server).handlePlots))
 	// #retro: canal de debrief per torn acabat (retro.go).
 	handle("/api/retro", h.route((*Server).handleRetro))

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.Description
@@ -139,6 +140,8 @@ fun GregalDrawerContent(
                 DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
                 DrawerRow(tr(lang, "saved.title"), screen == Screen.Desat, { nav(Screen.Desat) }, Icons.Rounded.Bookmark)
                 DrawerRow(tr(lang, "nav.notes"), screen == Screen.Notes, { nav(Screen.Notes); vm.loadNotes() }, Icons.Rounded.EditNote)
+                // Maleta: enviar-se un APK o un document a si mateix pel servidor, sense serveis externs.
+                DrawerRow(if (en) "Send me a file" else "Enviar-me un fitxer", false, { close(); vm.openMaleta() }, Icons.Rounded.Upload)
                 // Explora (biblioteca, wiki, regles, el que ha après…): abans només en mode Codi.
                 DrawerRow(ventsCopy(lang, "explore"), home && panel == "explore", { close(); vm.openVentsPanel("explore") }, Icons.Rounded.AutoAwesome)
                 // Un respir abans del peu: l'última fila no queda enganxada a la ratlla.

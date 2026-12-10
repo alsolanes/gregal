@@ -24,6 +24,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
@@ -33,6 +34,7 @@ import okhttp3.sse.EventSources
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.io.File
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
@@ -369,6 +371,28 @@ class GregalApi(val base: String, val token: String) {
         val r = http.newCall(request(path, "POST", bytes.toRequestBody(type.toMediaType()))).execute()
         return JSONObject(read(r)).optString("photo")
     }
+
+    /** Maleta: els fitxers que l'usuari s'ha enviat a si mateix. */
+    fun listMaleta(): List<MaletaFile> {
+        val arr = get("/api/maleta").optJSONArray("files") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            arr.optJSONObject(i)?.let {
+                MaletaFile(it.optString("id"), it.optString("name"), it.optLong("size"), it.optLong("at"), it.optString("url"))
+            }
+        }
+    }
+
+    /** POST /api/maleta?name=… amb el fitxer cru → l'entrada creada. */
+    fun uploadMaleta(name: String, file: File, type: String = "application/octet-stream"): MaletaFile {
+        val path = "/api/maleta?name=" + URLEncoder.encode(name, "UTF-8")
+        val r = http.newCall(request(path, "POST", file.asRequestBody(type.toMediaType()))).execute()
+        val o = JSONObject(read(r))
+        return MaletaFile(o.optString("id"), o.optString("name"), o.optLong("size"), o.optLong("at"), o.optString("url"))
+    }
+
+    /** DELETE /api/maleta/<id>: esborra el fitxer de la maleta. */
+    fun deleteMaleta(id: String): Boolean =
+        JSONObject(read("/api/maleta/" + URLEncoder.encode(id, "UTF-8"), "DELETE")).optBoolean("ok", false)
 
     /** DELETE /api/winds/photo?wind=…: el vent torna a la cara dibuixada. */
     fun deleteWindPhoto(windId: String): String =
