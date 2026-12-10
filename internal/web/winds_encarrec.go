@@ -100,15 +100,17 @@ type windEncarrecRec struct {
 	// Committed: el missatge de la persona ja és al fil.
 	Committed bool `json:"committed,omitempty"`
 	// Hist és el punt segur: el bucle continua des d'aquí.
-	Hist      []llm.Message `json:"hist,omitempty"`
-	Steps     int           `json:"steps"`
-	Active    time.Duration `json:"active_ns"`
-	Legs      int           `json:"legs"`
-	Stuck     int           `json:"stuck,omitempty"`
-	Retries   int           `json:"retries,omitempty"`
-	Created   time.Time     `json:"created"`
-	Updated   time.Time     `json:"updated"`
-	MessageID string        `json:"message_id,omitempty"`
+	Hist   []llm.Message `json:"hist,omitempty"`
+	Steps  int           `json:"steps"`
+	Active time.Duration `json:"active_ns"`
+	Legs   int           `json:"legs"`
+	// Model: el que la persona va triar al compositor («provider/model»).
+	Model     string    `json:"model,omitempty"`
+	Stuck     int       `json:"stuck,omitempty"`
+	Retries   int       `json:"retries,omitempty"`
+	Created   time.Time `json:"created"`
+	Updated   time.Time `json:"updated"`
+	MessageID string    `json:"message_id,omitempty"`
 	// Delivered: fitxers ja enviats (no es tornen a lliurar).
 	Delivered []string `json:"delivered,omitempty"`
 	// Grants: tipus d'acció (install, download) que la persona ja ha aprovat
@@ -701,6 +703,11 @@ func (s *Server) startEncarrecRun(ctx context.Context, id string) *encarrecRun {
 		}
 	}
 	run.p, run.role, _ = s.windRouteRole(rec.Goal)
+	if rec.Model != "" {
+		if pk, err := s.windTurnModel(rec.Model); err == nil {
+			run.p, run.role = pk.p, pk.role
+		}
+	}
 	return run
 }
 

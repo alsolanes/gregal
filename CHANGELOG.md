@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Tria qui et respon al xat d'un vent.** Com a OpenCode al mòbil: en escriure, sobre el camp surt el model que respondrà, discret, i un toc obre la llista. El que hi tries és només per a aquella conversa (també si la feina continua en segon pla). El model per defecte dels vents no canvia, tot i que des de la mateixa llista el pots fer el per defecte. A la web i a l'escriptori el botó del compositor feia això, canviar el per defecte de tots els vents; ara també és per conversa.
+- **Enllaços i codi a les respostes dels vents.**
+  - Web i escriptori: el «Copia» dels blocs de codi funciona (només anava a Codi), i a l'escriptori el clic dret sobre un enllaç ofereix «Obre l'enllaç» i «Copia l'enllaç».
+  - Android: una adreça crua dins del text ja s'obre en tocar-la (abans només les [text](url)), i els blocs de codi tenen un botó per copiar-los.
 - **Les feines que ja no treballen es poden treure del tauler.** Al web, al desktop i a Android, una feina que ha fallat, que es va quedar a mitges o que ja està acabada té una × per treure-la; se n'esborra l'historial i els fitxers que ha fet es queden on són. Abans, una feina fallada per errors anteriors es quedava al tauler per sempre. A més, un encàrrec encallat ja no surt «En marxa», i una feina que el servidor va deixar a mitges surt «Interrompuda».
 
 ## v1.139.0 - 2026-12-09 - Vents més fins en projectes de codi, feina plegada i un sol logo

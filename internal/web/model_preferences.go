@@ -1,6 +1,9 @@
 package web
 
 import (
+	"fmt"
+	"strings"
+
 	"time"
 
 	"gregal/internal/config"
@@ -39,6 +42,27 @@ func (s *Server) windRouteRole(task string) (config.Provider, config.Role, strin
 	}
 	rp, rr := s.roleRefBase(rol)
 	return rp, rr, motiu
+}
+
+// windTurnModel és el model triat al compositor per a un sol torn d'un vent
+// («provider/model», com a /api/models): passa per davant del model per
+// defecte dels vents i del router. El provider ha d'existir al config; si el
+// model no hi és, el torn falla com amb qualsevol altre model caigut.
+func (s *Server) windTurnModel(sel string) (*routedRole, error) {
+	sel = strings.TrimSpace(sel)
+	pp, m, ok := splitModel(sel)
+	if !ok || strings.TrimSpace(m) == "" || len(sel) > 200 {
+		return nil, fmt.Errorf("cal provider/model")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prov, found := s.cfg.Providers[pp]
+	if !found {
+		return nil, fmt.Errorf("provider desconegut")
+	}
+	_, r := s.windRoleRef()
+	r.Provider, r.Model = pp, strings.TrimSpace(m)
+	return &routedRole{p: prov, role: r}, nil
 }
 
 func (s *Server) windRoleRef() (config.Provider, config.Role) {

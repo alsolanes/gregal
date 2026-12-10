@@ -1,0 +1,97 @@
+package xyz.solanes.gregal
+
+import android.app.Application
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Al xat d'un vent es pot triar qui respon (com a OpenCode al mòbil), sense tocar el model per
+ * defecte; els enllaços crus s'obren i el codi es copia d'un toc.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class VentsChatModelTest {
+    @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private val app get() = ApplicationProvider.getApplicationContext<Application>()
+
+    private fun show(content: @Composable () -> Unit) {
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = LightPal.scheme()) { content() }
+            }
+        }
+    }
+
+    @Test fun `the chat request carries the picked model only when there is one`() {
+        assertFalse(JSONObject(WindRequests.chat("xaloc", "hola")).has("model"))
+        assertEquals("zen/fast", JSONObject(WindRequests.chat("xaloc", "hola", model = "zen/fast")).getString("model"))
+    }
+
+    @Test fun `a bare address in a reply is a link`() {
+        val segs = parseInline("Mira https://example.org/guia, i ja està.")
+        val link = segs.filterIsInstance<Seg.Link>().single()
+        assertEquals("https://example.org/guia", link.url)
+        // La coma i el punt de la prosa no formen part de l'adreça.
+        assertTrue(segs.filterIsInstance<Seg.Text>().any { it.t.startsWith(",") })
+        assertTrue(parseInline("[docs](https://example.com/docs)").filterIsInstance<Seg.Link>().single().label == "docs")
+    }
+
+    @Test fun `the model chip shows while writing or when a model is picked, and opens the picker`() {
+        var opened = 0
+        val picked = androidx.compose.runtime.mutableStateOf(false)
+        show {
+            var field by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(TextFieldValue("")) }
+            VentsComposer("ca", field, { field = it }, "Parla amb Xaloc…", canSend = field.text.isNotBlank(),
+                modelLabel = "Fake Pro", modelPicked = picked.value, onModel = { opened++ }) {}
+        }
+        ui.onNodeWithTag("vents-model-chip").assertDoesNotExist()
+        picked.value = true
+        ui.waitForIdle()
+        ui.onNodeWithTag("vents-model-chip").performClick()
+        assertEquals(1, opened)
+        ui.onNodeWithText("Fake Pro").assertExists()
+    }
+
+    @Test fun `picking a model in the dialog is for this chat only`() {
+        val vm = GregalViewModel(app).also { it.attachPrefs(Prefs(app)); it.setIdioma("ca"); it.setConn(Conn("127.0.0.1", "9", "", local = true)) }
+        fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as MutableStateFlow<T>
+        flow<Map<String, List<String>>>("_models").value = mapOf("fals" to listOf("fake", "fake-pro"))
+        flow<List<ProviderInfo>>("_providers").value = listOf(ProviderInfo("fals", hasApiKey = true))
+        flow<String>("_workModel").value = "fals/fake"
+        show { WindChatModelDialog(vm, "ca", "xaloc", "Xaloc") {} }
+        ui.onNodeWithTag("vents-model-default").assertExists()
+        ui.onNodeWithText("fake-pro").performClick()
+        assertEquals("fals/fake-pro", vm.windChatModel.value["xaloc"])
+        assertEquals("", vm.windsModel.value)
+        vm.setWindChatModel("xaloc", "")
+        assertTrue(vm.windChatModel.value.isEmpty())
+    }
+
+    @Test fun `a code block in a reply has a copy button`() {
+        show { CopyableCode("npm install --save gregal-demo", "ca", dark = false) }
+        ui.onNodeWithTag("code-copy").performClick()
+        val clip = app.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+        assertEquals("npm install --save gregal-demo", clip?.getItemAt(0)?.text?.toString())
+    }
+}

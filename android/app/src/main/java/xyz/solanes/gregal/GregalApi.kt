@@ -920,8 +920,8 @@ class GregalApi(val base: String, val token: String) {
         read("/api/winds", "DELETE", JSONObject().put("id", id).toString())
     }
 
-    fun windChat(windId: String, message: String, cont: Boolean = false, session: String = "", autonomous: Boolean = false): WindReply =
-        windReplyOf(read(windThreadPath("/api/winds/chat", session), "POST", windChatPayload(windId, message, cont, autonomous = autonomous).toString()))
+    fun windChat(windId: String, message: String, cont: Boolean = false, session: String = "", autonomous: Boolean = false, model: String = ""): WindReply =
+        windReplyOf(read(windThreadPath("/api/winds/chat", session), "POST", windChatPayload(windId, message, cont, autonomous = autonomous, model = model).toString()))
 
     /** Sessions d'un vent: fils separats d'un mateix vent (com /api/sessions del xat general). */
     fun windSessions(windId: String): List<WindSessionInfo> =
@@ -1263,8 +1263,8 @@ class GregalApi(val base: String, val token: String) {
      * servidor no té /stream (antic) o cau abans del done, llança i el
      * cridant cau al clàssic.
      */
-    private fun windChatPayload(windId: String, message: String, cont: Boolean, tempesta: Boolean = false, autonomous: Boolean = false): JSONObject =
-        JSONObject(if (cont) WindRequests.chatContinue(windId) else WindRequests.chat(windId, message, tempesta, autonomous))
+    private fun windChatPayload(windId: String, message: String, cont: Boolean, tempesta: Boolean = false, autonomous: Boolean = false, model: String = ""): JSONObject =
+        JSONObject(if (cont) WindRequests.chatContinue(windId) else WindRequests.chat(windId, message, tempesta, autonomous, model))
 
     // Older servers ignore this query parameter, but reject unknown JSON fields.
     private fun windThreadPath(path: String, session: String): String {
@@ -1273,9 +1273,9 @@ class GregalApi(val base: String, val token: String) {
         return path + separator + "session=" + URLEncoder.encode(session, "UTF-8")
     }
 
-    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, onEvent: (WindStreamEvent) -> Unit): WindReply {
+    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, model: String = "", onEvent: (WindStreamEvent) -> Unit): WindReply {
         var done: WindReply? = null
-        streamPost(windThreadPath("/api/winds/chat/stream", session), windChatPayload(windId, message, cont, tempesta, autonomous)) { e ->
+        streamPost(windThreadPath("/api/winds/chat/stream", session), windChatPayload(windId, message, cont, tempesta, autonomous, model)) { e ->
             if (e is WindStreamEvent.DoneWind) done = e.reply else onEvent(e)
         }
         return done ?: throw StreamLost(null)

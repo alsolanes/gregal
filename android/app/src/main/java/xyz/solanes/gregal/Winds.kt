@@ -244,11 +244,14 @@ object WindRequests {
             .put("persona", persona).apply { if (id.isNotEmpty()) put("id", id); if (avatar.isNotEmpty()) put("avatar", avatar) }.toString()
 
     /** [tempesta]: diversos vents alhora i una sola resposta (winds_tempesta.go).
-     *  [autonomous]: «Treballa sol», sense demanar permís per a cada pas (WindAutonomy). Només s'envia quan és cert. */
-    fun chat(windId: String, message: String, tempesta: Boolean = false, autonomous: Boolean = false): String =
+     *  [autonomous]: «Treballa sol», sense demanar permís per a cada pas (WindAutonomy). Només s'envia quan és cert.
+     *  [model]: el model triat al compositor per a aquest xat («provider/model»); buit = el per defecte
+     *  dels vents, i llavors no s'envia (un servidor antic rebutja els camps que no coneix). */
+    fun chat(windId: String, message: String, tempesta: Boolean = false, autonomous: Boolean = false, model: String = ""): String =
         JSONObject().put("wind", windId).put("message", message).apply {
             if (tempesta) put("tempesta", true)
             if (autonomous) put("autonomous", true)
+            if (model.isNotBlank()) put("model", model)
         }.toString()
 
     /** Reprèn l'última resposta parcial del vent (sense text nou). */
