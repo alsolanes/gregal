@@ -46,25 +46,15 @@ data class Conn(val host: String, val port: String, val token: String, val user:
 class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal val appContext = app.applicationContext
     internal val ventsRecency = VentsRecency(app.getSharedPreferences("vents-observed-receipts", 0))
-    internal val _screen = MutableStateFlow(Screen.Pairing)
-    val screen: StateFlow<Screen> = _screen
 
-    internal val _conn = MutableStateFlow(Conn("", "", ""))
-    val conn: StateFlow<Conn> = _conn
 
-    internal val _connected = MutableStateFlow(false)
-    val connected: StateFlow<Boolean> = _connected
 
     // Negociació del protocol: la cua durable només s'activa si també pot
     // transportar interaccions estructurades; altrament /api/agent conserva
     // les aprovacions i preguntes SSE amb el payload complet.
-    internal val _v2Runs = MutableStateFlow(false)
-    val v2Runs: StateFlow<Boolean> = _v2Runs
     internal var eventCursor: Long = 0L
     internal var activeRunId: Long? = null
 
-    internal val _state = MutableStateFlow(ServerState())
-    val state: StateFlow<ServerState> = _state
 
 
 
@@ -115,8 +105,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     // Càrregues de llistes en curs ("sessions", "goals", "jobs", "runs",
     // "flows"): les pantalles no ensenyen el tauler buit mentre arriben.
-    internal val _loading = MutableStateFlow<Set<String>>(emptySet())
-    val loading: StateFlow<Set<String>> = _loading
     internal inline fun <T> loadingOf(key: String, block: () -> T): T {
         _loading.value = _loading.value + key
         try { return block() } finally { _loading.value = _loading.value - key }
@@ -126,39 +114,17 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Salut del segon pla (mode local): alarmes exactes, notificacions, bateria. */
 
-    internal val _models = MutableStateFlow<Map<String, List<String>>>(emptyMap())
-    val models: StateFlow<Map<String, List<String>>> = _models
     /** Tipus i capacitats dels models (buit amb servidors antics: tot és xat). */
-    internal val _modelMeta = MutableStateFlow(ModelMeta())
-    val modelMeta: StateFlow<ModelMeta> = _modelMeta
     /** D'on surten les imatges; null si el servidor no ho diu (antic). */
-    internal val _imagesSetting = MutableStateFlow<ImagesSetting?>(null)
-    val imagesSetting: StateFlow<ImagesSetting?> = _imagesSetting
 
     /** «A fons»: el model de cada agent i la síntesi ("" = automàtic); null mentre no se sap. */
-    internal val _tempestaModels = MutableStateFlow<Map<String, String>?>(null)
-    val tempestaModels: StateFlow<Map<String, String>?> = _tempestaModels
 
-    internal val _windsModel = MutableStateFlow("")
-    val windsModel: StateFlow<String> = _windsModel
 
-    internal val _usuari = MutableStateFlow("")
-    val usuari: StateFlow<String> = _usuari
 
-    internal val _notice = MutableStateFlow("")
-    val notice: StateFlow<String> = _notice
 
     // Actualitzacions (OTA). Sistema portat del de Marea: manifest públic →
     // caché 6 h → avís → descàrrega amb sha256 → instal·lador. La versió
     // silenciada es recorda i la comprovació de l'arrencada no molesta.
-    internal val _update = MutableStateFlow<UpdateCheckResult?>(null)
-    val update: StateFlow<UpdateCheckResult?> = _update
-    internal val _updateMsg = MutableStateFlow("")
-    val updateMsg: StateFlow<String> = _updateMsg
-    internal val _updateProg = MutableStateFlow(-1)   // -1 aturat, 0..100 baixant
-    val updateProg: StateFlow<Int> = _updateProg
-    internal val _avisObert = MutableStateFlow(false)
-    val avisObert: StateFlow<Boolean> = _avisObert
 
     /** versionCode instal·lat (per comparar amb el manifest). */
     /**
@@ -175,8 +141,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     // Esborrany del composer: el que has escrit sobreviu a girar el mòbil, a
     // canviar de pantalla i a morir el procés (com `gregal_draft` a la web).
-    internal val _draft = MutableStateFlow("")
-    val draft: StateFlow<String> = _draft
 
     /** Desa l'esborrany (cada tecla; SharedPreferences ja ho agrupa). */
     fun saveDraft(v: String) {
@@ -193,6 +157,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // exposa flows perquè el tema es repinti sol en canviar-lo.
     internal lateinit var prefsStore: Prefs
     internal val prefsAttached: Boolean get() = ::prefsStore.isInitialized
+    internal val shell = ShellState()
+    internal val connection = ConnectionState()
+    internal val content = ContentState()
+    internal val companyState = CompanyStateHolder()
+
     /** Xat de l'agent (F2b): l'estat viu a ChatState. */
     internal val chat = ChatState()
 
@@ -230,18 +199,14 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal var lookPush: kotlinx.coroutines.Job? = null
     internal val lookSync = kotlinx.coroutines.sync.Mutex()
 
-    internal val _ventsPanel = MutableStateFlow<String?>(null)
     /** Un panell de la portada dels Vents que s'ha demanat des de fora (el calaix):
      *  "directory" (els teus vents) o "explore". La portada l'obre i el buida. */
-    val ventsPanel: StateFlow<String?> = _ventsPanel
     /** Obert des de Configuració: en tancar-lo, Enrere hi torna en lloc de quedar-se a la portada. */
     internal var panelFromSettings = false
 
     // --- Com es veuen els xats dels vents i qui treballa sol (WindChatLook.kt, WindAutonomy.kt) ---
 
 
-    internal val _queued = MutableStateFlow(false)
-    val queued: StateFlow<Boolean> = _queued
 
     // El backend pot emetre molts tokens/segon: els agrupem a ~20 fps per no
     // fer saltar el LazyColumn mentre es llegeix una resposta llarga.
@@ -252,11 +217,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // --- Pila de navegació: enrere ha de tirar enrere, no matar l'app ---
 
     /** Pantalles per on has passat (sense l'actual). La primera és l'arrel (Vents). */
-    internal val _backStack = MutableStateFlow<List<Screen>>(emptyList())
-    val backStack: StateFlow<List<Screen>> = _backStack
 
-    internal val _prefsPage = MutableStateFlow(PrefsPage.Index)
-    val prefsPage: StateFlow<PrefsPage> = _prefsPage
 
     /** Hi ha alguna pantalla a la qual tornar (o no som a l'arrel)? */
     val canGoBack: Boolean get() = _backStack.value.isNotEmpty() || _screen.value != home
@@ -273,11 +234,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Conversa oberta dins els Vents ("wind:<id>" / "rot:<id>"), perquè l'enrere la tanqui. */
     /** El Ventet a dalt dels Vents (a Preferències). Per defecte té secció pròpia. */
-    internal val _capHome = MutableStateFlow(false)
-    val capHome: StateFlow<Boolean> = _capHome
 
-    internal val _ventsOpen = MutableStateFlow<String?>(null)
-    val ventsOpen: StateFlow<String?> = _ventsOpen
     // --- On corre Gregal: aquest dispositiu o un servidor remot ---
 
     /** Estat del backend local (per a la pantalla de connexió). */
@@ -294,30 +251,20 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal val selectedWindThreads = mutableMapOf<String, String>()
     internal val windHistoryRequests = mutableMapOf<String, Long>()
     internal val rotllanaHistoryRequests = mutableMapOf<String, Long>()
-    internal val _connections = MutableStateFlow<GregalApi.Connections?>(null)
     /** Calendari, correu i resum del matí d'aquest compte (null mentre carrega). */
-    val connections: StateFlow<GregalApi.Connections?> = _connections
-    internal val _connectionsMsg = MutableStateFlow("")
-    val connectionsMsg: StateFlow<String> = _connectionsMsg
 
     /**
      * Aprovacions i preguntes que els vents esperen (flux de la conversa +
      * /api/winds/pending). El torn del vent està aturat fins que respons.
      */
-    internal val _windAsks = MutableStateFlow<List<GregalApi.WindAsk>>(emptyList())
-    val windAsks: StateFlow<List<GregalApi.WindAsk>> = _windAsks.asStateFlow()
 
     // Diverses feines alhora: el que ha arribat tard al torn (steer_unread)
     // surt sol com a missatge nou quan el torn acaba (flushLateSteer).
     internal val lateSteer = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     // Encàrrecs de cada vent (la franja del seu xat, Encarrecs.kt).
-    internal val _encarrecs = MutableStateFlow<Map<String, List<WindEncarrec>>>(emptyMap())
-    val encarrecs: StateFlow<Map<String, List<WindEncarrec>>> = _encarrecs.asStateFlow()
 
     /** Vents amb un torn reprès al servidor després d'una decisió (B4): el fil diu que treballen. */
-    internal val _windResuming = MutableStateFlow<Set<String>>(emptySet())
-    val windResuming: StateFlow<Set<String>> = _windResuming
 
     /** «Webs i apps»: el que els vents han publicat, el que corre al servidor i els túnels. */
     internal val _webs = MutableStateFlow(WebsState())
@@ -325,43 +272,23 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     /** El resum del matí d'avui, si ja ha sortit: va a dalt d'«Avui» a l'inici dels Vents. */
     data class TodayBrief(val windId: String, val windName: String, val at: String, val text: String)
-    internal val _todayBrief = MutableStateFlow<TodayBrief?>(null)
-    val todayBrief: StateFlow<TodayBrief?> = _todayBrief.asStateFlow()
 
     // --- «Avui»: la safata dels vents (VentsAvui.kt) ---
-    internal val _avui = MutableStateFlow<AvuiView?>(null)
-    val avui: StateFlow<AvuiView?> = _avui.asStateFlow()
-    internal val _avuiError = MutableStateFlow(false)
-    val avuiError: StateFlow<Boolean> = _avuiError.asStateFlow()
 
-    internal val _avuiGlanceMsg = MutableStateFlow<String?>(null)
     /** Per què no s'ha pogut desar el lloc o un seguiment; null si l'últim canvi ha anat bé. */
-    val avuiGlanceMsg: StateFlow<String?> = _avuiGlanceMsg.asStateFlow()
     internal var avuiPoll: Job? = null
     internal var avuiPolls = 0
 
     // --- «A prop teu» (VentsLocal.kt) ---
-    internal val _local = MutableStateFlow<LocalInfo?>(null)
-    val local: StateFlow<LocalInfo?> = _local.asStateFlow()
-    internal val _localMsg = MutableStateFlow<String?>(null)
-    val localMsg: StateFlow<String?> = _localMsg.asStateFlow()
-    internal val _localFound = MutableStateFlow<LocalPlace?>(null)
-    val localFound: StateFlow<LocalPlace?> = _localFound.asStateFlow()
 
-    internal val _localTry = MutableStateFlow<LocalTryResult?>(null)
-    val localTry: StateFlow<LocalTryResult?> = _localTry.asStateFlow()
     internal var localTryJob: kotlinx.coroutines.Job? = null
 
-    internal val _serverPowers = MutableStateFlow<GregalApi.ServerPowers?>(null)
     /** Poders de servidor (només l'admin): null mentre no se sap o si no n'hi ha. */
-    val serverPowers: StateFlow<GregalApi.ServerPowers?> = _serverPowers
 
-    internal val _signInReason = MutableStateFlow("")
     /**
      * Per què tornes a la pantalla d'entrar (has sortit, la sessió ha caducat).
      * No va pel snackbar: la pantalla que marxa se l'enduia abans de mostrar-lo.
      */
-    val signInReason: StateFlow<String> = _signInReason
 
     // --- Mòbil o servidor, d'un toc ---
 
@@ -369,50 +296,24 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // MainActivity): el selector no ha de petar per això.
     internal val prefsOrNull: Prefs? get() = if (prefsAttached) prefsStore else null
 
-    internal val _serverReach = MutableStateFlow<Boolean?>(null)
     /** Si el servidor desat respon (null = no n'hi ha cap o encara no se sap). */
-    val serverReach: StateFlow<Boolean?> = _serverReach
-    internal val _switchingWhere = MutableStateFlow(false)
-    val switchingWhere: StateFlow<Boolean> = _switchingWhere
 
     // --- Primer ús: connectar un proveïdor ---
 
-    internal val _needsProvider = MutableStateFlow(false)
     /** En local i sense cap clau: el xat buit ensenya la configuració del proveïdor. */
-    val needsProvider: StateFlow<Boolean> = _needsProvider
-    internal val _catalog = MutableStateFlow<List<CatalogEntry>>(emptyList())
-    val catalog: StateFlow<List<CatalogEntry>> = _catalog
-    internal val _providerSetupBusy = MutableStateFlow(false)
-    val providerSetupBusy: StateFlow<Boolean> = _providerSetupBusy
 
-    internal val _pendingInvite = MutableStateFlow<InviteLink?>(null)
     /** Una invitació oberta des d'un enllaç (gregal://invite…): la pantalla de connexió s'hi posa. */
-    val pendingInvite: StateFlow<InviteLink?> = _pendingInvite
 
-    internal val _signingIn = MutableStateFlow(false)
     /** S'està entrant amb usuari i contrasenya (el botó «Entra» espera). */
-    val signingIn: StateFlow<Boolean> = _signingIn
 
-    internal val _registering = MutableStateFlow(false)
-    val registering: StateFlow<Boolean> = _registering
-    internal val _me = MutableStateFlow(MeInfo())
     /** Qui ets en aquest servidor (GET /api/me): el nom del compte, o cap sense comptes. */
-    val me: StateFlow<MeInfo> = _me
 
-    internal val _userName = MutableStateFlow("")
     /** El nom que t'has posat (`gregal_user_name` del perfil); buit = el del compte. */
-    val userName: StateFlow<String> = _userName
-    internal val _userColor = MutableStateFlow(USER_DEFAULT_COLOR)
     /** El color del teu avatar (`gregal_user_color`), un dels dels vents. */
-    val userColor: StateFlow<String> = _userColor
 
-    internal val _userPhoto = MutableStateFlow<ImageBitmap?>(null)
     /** La foto de l'avatar ja baixada; null = les inicials (sense foto, o no ha carregat). */
-    val userPhoto: StateFlow<ImageBitmap?> = _userPhoto
 
-    internal val _isAdmin = MutableStateFlow(true)
     /** Aquest compte administra el servidor (en local i amb la clau, sempre). */
-    val isAdmin: StateFlow<Boolean> = _isAdmin
 
 
     // --- #retro ---
@@ -422,18 +323,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- office: puja, llegeix, edita, baixa (el fitxer viu al mòbil) ---
 
-    internal val _office = MutableStateFlow(OfficeDoc())
-    val office: StateFlow<OfficeDoc> = _office
 
     /** El fitxer baixat que encara no s'ha pogut obrir (vegeu PendingOpen). */
     internal var pendingOpen: PendingOpen? = null
 
     // --- proveïdors: claus api ---
 
-    internal val _providers = MutableStateFlow(listOf<ProviderInfo>())
-    val providers: StateFlow<List<ProviderInfo>> = _providers
-    internal val _provMsg = MutableStateFlow("")
-    val provMsg: StateFlow<String> = _provMsg
 
     // --- Torn en curs: treball plegable, text en viu, activitat ---
 
@@ -476,10 +371,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Mode company (estil Dot): memòria personal + check-ins ----
 
-    internal val _company = MutableStateFlow(CompanyState())
-    val company: StateFlow<CompanyState> = _company
-    internal val _checkin = MutableStateFlow<CompanyCheckin?>(null)
-    val checkin: StateFlow<CompanyCheckin?> = _checkin
 
     // ---- Mascotes del company ----
 
@@ -559,54 +450,30 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** El que els vents han fet en segon pla (WindActivityScreen.kt); `wind` buit = tots. */
 
     // ---- Notes (Notes.kt): el quadern de l'usuari, compartit amb els vents ----
-    internal val _notes = MutableStateFlow<NotesPage?>(null)
-    val notes: StateFlow<NotesPage?> = _notes.asStateFlow()
-    internal val _openNote = MutableStateFlow<NoteDetail?>(null)
-    val openNote: StateFlow<NoteDetail?> = _openNote.asStateFlow()
     var notesQuery = NotesQuery()
         internal set
 
     // Desat: les respostes guardades són notes amb tipus (kind), a part del filtre de Notes.
-    internal val _savedNotes = MutableStateFlow<NotesPage?>(null)
-    val savedNotes: StateFlow<NotesPage?> = _savedNotes.asStateFlow()
     internal var savedNotesQuery = NotesQuery()
 
     /** Les respostes desades en aquesta sessió: «Desa» i el xip diuen «Desat ✓» tots dos. */
-    internal val _savedReplies = MutableStateFlow<Map<String, Note>>(emptyMap())
-    val savedReplies: StateFlow<Map<String, Note>> = _savedReplies.asStateFlow()
 
     /** Text que arriba de fora (Comparteix, drecera): Notes l'obre a l'editor. */
-    internal val _noteCapture = MutableStateFlow<String?>(null)
-    val noteCapture: StateFlow<String?> = _noteCapture.asStateFlow()
 
     /** Wiki de l'espai vents: pàgines de resum. */
-    internal val _wikiPages = MutableStateFlow<List<GregalApi.WikiPage>?>(null)
-    val wikiPages: StateFlow<List<GregalApi.WikiPage>?> = _wikiPages.asStateFlow()
-    internal val _wikiBusy = MutableStateFlow(false)
-    val wikiBusy: StateFlow<Boolean> = _wikiBusy.asStateFlow()
 
     /** Darrer error en carregar la wiki; null vol dir cap error conegut. */
-    internal val _wikiError = MutableStateFlow<String?>(null)
-    val wikiError: StateFlow<String?> = _wikiError.asStateFlow()
 
     // --- Feines dels vents (servidor o mòbil) ---
 
     /** Per què no s'han pogut llegir les feines ("" si tot bé): una llista buida no ho ha d'amagar. */
 
     // --- Carpeta de treball: on treballen els vents ---
-    internal val _workspaces = MutableStateFlow<WorkspacesInfo?>(null)
-    val workspaces: StateFlow<WorkspacesInfo?> = _workspaces.asStateFlow()
 
     /** La carpeta que s'està mirant al navegador (no és la triada fins que es toca). */
-    internal val _carpeta = MutableStateFlow<DirsInfo?>(null)
-    val carpeta: StateFlow<DirsInfo?> = _carpeta.asStateFlow()
 
-    internal val _carpetaBusy = MutableStateFlow(false)
-    val carpetaBusy: StateFlow<Boolean> = _carpetaBusy.asStateFlow()
 
     /** Error de l'última acció amb carpeta, amb el que cal repetir si es reintenta. */
-    internal val _carpetaError = MutableStateFlow<String?>(null)
-    val carpetaError: StateFlow<String?> = _carpetaError.asStateFlow()
 
     /** Darrera carpeta demanada: el botó de reintentar-la torna a obrir. */
     internal var ultimaCarpeta: String? = null
@@ -616,46 +483,20 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // munta la URL del servidor on ja s'està connectat (el mateix host que
     // fa servir l'API), així funciona igual a casa i al servidor.
 
-    internal val _webInfo = MutableStateFlow(PreviewInfo())
-    val webInfo: StateFlow<PreviewInfo> = _webInfo.asStateFlow()
-    internal val _webUrl = MutableStateFlow("")
-    val webUrl: StateFlow<String> = _webUrl.asStateFlow()
-    internal val _webTitle = MutableStateFlow("")
-    val webTitle: StateFlow<String> = _webTitle.asStateFlow()
-    internal val _webError = MutableStateFlow("")
-    val webError: StateFlow<String> = _webError.asStateFlow()
 
     /** Rutines de vent: feines programades que obren un torn real del vent. */
-    internal val _rutines = MutableStateFlow<List<GregalApi.WindRutina>?>(null)
-    val rutines: StateFlow<List<GregalApi.WindRutina>?> = _rutines.asStateFlow()
-    internal val _rutinesError = MutableStateFlow<String?>(null)
-    val rutinesError: StateFlow<String?> = _rutinesError.asStateFlow()
-    internal val _rutinaBusy = MutableStateFlow(false)
-    val rutinaBusy: StateFlow<Boolean> = _rutinaBusy.asStateFlow()
 
     /** Organització de la llista de converses: favorits i seccions (desades al servidor). */
     // Plugins del servidor: id → encès. Buit = no se sap (tot visible).
-    internal val _plugins = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    val plugins: StateFlow<Map<String, Boolean>> = _plugins.asStateFlow()
 
-    internal val _windsMeta = MutableStateFlow<GregalApi.WindsMeta>(GregalApi.WindsMeta(emptyList(), emptyList()))
-    val windsMeta: StateFlow<GregalApi.WindsMeta> = _windsMeta.asStateFlow()
 
     /** Estudi «fes-te expert»: estat per vent (fase, pas) i engegar-la. */
-    internal val _windExpert = MutableStateFlow<Map<String, GregalApi.WindExpert>>(emptyMap())
-    val windExpert: StateFlow<Map<String, GregalApi.WindExpert>> = _windExpert.asStateFlow()
     internal val expertPolling = mutableMapOf<String, Job>()
 
     /** Memòria del vent sobre l'usuari + els seus coneixements (perfil). */
-    internal val _ventDetall = MutableStateFlow<Map<String, Pair<String, List<GregalApi.Coneixement>>>>(emptyMap())
-    val ventDetall: StateFlow<Map<String, Pair<String, List<GregalApi.Coneixement>>>> = _ventDetall.asStateFlow()
 
     /** Resum de tots els vents (rol + de què és expert) per al selector de membres. */
-    internal val _windsResum = MutableStateFlow<Map<String, GregalApi.WindResum>>(emptyMap())
-    val windsResum: StateFlow<Map<String, GregalApi.WindResum>> = _windsResum.asStateFlow()
 
-    internal val _squads = MutableStateFlow<List<GregalApi.Squad>>(emptyList())
-    val squads: StateFlow<List<GregalApi.Squad>> = _squads.asStateFlow()
 
     // --- La mascota, cap de gabinet ---
 
@@ -677,51 +518,31 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                      val dismissedTs: Long = 0L,
                      /** La resposta que s'escriu en directe (buida fora del torn). */
                      val live: String = "")
-    internal val _cap = MutableStateFlow(CapUi())
-    val cap: StateFlow<CapUi> = _cap.asStateFlow()
 
     /** Una colla convocada des del Ventet: quan arrenca, el fil hi apunta l'enllaç. */
     internal var crewFromCap: String? = null
 
     // --- Resums de les converses (la llista de Vents) ---
 
-    internal val _summaries = MutableStateFlow<Map<String, ConvoSummary>>(emptyMap())
-    val summaries: StateFlow<Map<String, ConvoSummary>> = _summaries.asStateFlow()
 
     /** Full de «Convoca una colla»: encàrrec, proposta i estat. null = tancat. */
     data class CrewUi(val task: String = "", val loading: Boolean = false, val proposal: CrewProposal? = null,
                       val starting: Boolean = false, val error: Boolean = false,
                       /** Per què ha fallat (l'error del servidor o de la xarxa), per dir-ho a la pantalla. */
                       val errorText: String = "")
-    internal val _crew = MutableStateFlow<CrewUi?>(null)
-    val crew: StateFlow<CrewUi?> = _crew
     /** Pas de les colles convocades que treballen ara (id de rotllana -> pas). */
-    internal val _crewStep = MutableStateFlow<Map<String, String>>(emptyMap())
-    val crewStep: StateFlow<Map<String, String>> = _crewStep
     /** Progrés (volta, temps, silenci, agents, fitxers) de les colles que treballen, per sondeig; s'esborra amb el pas. */
-    internal val _crewProgress = MutableStateFlow<Map<String, CrewProgress>>(emptyMap())
-    val crewProgress: StateFlow<Map<String, CrewProgress>> = _crewProgress
 
     internal val crewPolling = mutableMapOf<String, Job>()
 
     // --- El calaix i el temps de cada vent (WindCalaix.kt) ---
-    internal val _calaix = MutableStateFlow<Map<String, List<CalaixShelf>>>(emptyMap())
-    val calaix: StateFlow<Map<String, List<CalaixShelf>>> = _calaix.asStateFlow()
-    internal val _weather = MutableStateFlow<Map<String, WeatherForecast>>(emptyMap())
-    val weather: StateFlow<Map<String, WeatherForecast>> = _weather.asStateFlow()
 
-    internal val _windCreator = MutableStateFlow<Pair<Boolean, Wind?>>(false to null)
-    val windCreator: StateFlow<Pair<Boolean, Wind?>> = _windCreator
     // Torns aturats per la persona: el que tanca no és cap error i no ha de
     // sortir la targeta de «torn interromput».
     internal val aturats = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     /** «A fons» (Tempesta): els missatges següents als vents els treballen diversos agents alhora. */
-    internal val _tempesta = MutableStateFlow(false)
-    val tempesta: StateFlow<Boolean> = _tempesta.asStateFlow()
-    internal val _transferBusy = MutableStateFlow(false)
     /** S'està copiant una conversa al servidor (export + import + verificació). */
-    val transferBusy: StateFlow<Boolean> = _transferBusy
 
     /**
      * La conversa clonada viu a l'altra banda: cap endavant, mai enrere.
@@ -730,11 +551,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      */
     internal val transferAttempts = mutableMapOf<String, Pair<String, String>>()
 
-    internal val _pets = MutableStateFlow<List<Pet>>(emptyList())
-    val pets: StateFlow<List<Pet>> = _pets
 
-    internal val _petCheckins = MutableStateFlow<Map<String, PetCheckin>>(emptyMap())
-    val petCheckins: StateFlow<Map<String, PetCheckin>> = _petCheckins
 
     // Xat amb mascota: missatges en memòria + enviament
     data class PetMsg(val from: String, val text: String, val speakerId: String = "", val speakerName: String = "", val streaming: Boolean = false, val parcial: Boolean = false, val ts: Long = 0L,
@@ -754,37 +571,21 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val proactive: Boolean get() = from != "user" && id.isNotBlank() && (relatedRunId > 0 || resultRefs.isNotEmpty())
     }
 
-    internal val _petChat = MutableStateFlow<Map<String, List<PetMsg>>>(emptyMap())
-    val petChat: StateFlow<Map<String, List<PetMsg>>> = _petChat
 
-    internal val _petChatBusy = MutableStateFlow<Set<String>>(emptySet())
-    val petChatBusy: StateFlow<Set<String>> = _petChatBusy
 
     // --- backlog del projecte (Backlog.kt, BacklogScreen.kt) ---
 
-    internal val _backlog = MutableStateFlow<BacklogState?>(null)
-    val backlog: StateFlow<BacklogState?> = _backlog
 
     // --- Gregal Docs: documents vius (Docs.kt, DocScreen.kt) ---
 
-    internal val _docs = MutableStateFlow(listOf<DocRef>())
-    val docs: StateFlow<List<DocRef>> = _docs
-    internal val _myDocs = MutableStateFlow(listOf<DocRef>())
-    val myDocs: StateFlow<List<DocRef>> = _myDocs
-    internal val _docOpen = MutableStateFlow<DocRef?>(null)
-    val docOpen: StateFlow<DocRef?> = _docOpen
-    internal val _doc = MutableStateFlow<LiveDoc?>(null)
-    val doc: StateFlow<LiveDoc?> = _doc
 
     internal var docsProject = false
 
     // Execució a obrir (s'ha tocat la notificació d'un job).
 
     /** Pantalla pendent que ha demanat una notificació. */
-    internal val _openScreen = MutableStateFlow<String?>(null)
 
     /** Conversa de Codi que ha demanat un avís tocat abans de connectar. */
-    internal val _openCode = MutableStateFlow<String?>(null)
 
 
     override fun onCleared() {

@@ -54,8 +54,15 @@ class ProviderConnectionTest {
     @Test fun changingConnectionClearsProviderChoicesCatalogAndErrors() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
         fun <T> seed(name: String, value: T) {
-            val field = vm.javaClass.getDeclaredField(name).apply { isAccessible = true }
-            (field.get(vm) as MutableStateFlow<T>).value = value
+            @Suppress("UNCHECKED_CAST")
+            val flow = when (name) {
+                "_providers" -> vm.connection.providers
+                "_catalog" -> vm.connection.catalog
+                "_models" -> vm.connection.models
+                "_provMsg" -> vm.connection.provMsg
+                else -> error("camp desconegut: $name")
+            } as MutableStateFlow<T>
+            flow.value = value
         }
         vm.setConn(Conn("old.invalid", "8097", ""))
         seed("_providers", listOf(ProviderInfo(name = "old", key = "sí")))

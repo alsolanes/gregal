@@ -110,8 +110,7 @@ class DocFollowTest {
     private fun vm(s: DocServer) = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
         .apply { setConn(Conn("127.0.0.1", s.port.toString(), "doc-follow")) }
 
-    private fun doc(vm: GregalViewModel) = GregalViewModel::class.java.getDeclaredField("_doc")
-        .apply { isAccessible = true }.get(vm) as MutableStateFlow<LiveDoc?>
+    private fun doc(vm: GregalViewModel) = vm.content.doc
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
 

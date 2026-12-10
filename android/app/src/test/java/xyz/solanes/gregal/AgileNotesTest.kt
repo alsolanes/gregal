@@ -128,8 +128,7 @@ class NotesOpeningUiTest {
         Note("c", "Reunió de dilluns", excerpt = "Repassar el pressupost i les dates")),
         emptyList(), emptyList(), 3)): GregalViewModel {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
-        (GregalViewModel::class.java.getDeclaredField("_notes").apply { isAccessible = true }.get(vm)
-            as kotlinx.coroutines.flow.MutableStateFlow<NotesPage?>).value = page
+        vm.content.notes.value = page
         return vm
     }
 

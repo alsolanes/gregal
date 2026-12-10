@@ -80,8 +80,7 @@ class ModelPickerHostUiTest {
         val vm = GregalViewModel(app)
         vm.attachPrefs(Prefs(app))
         vm.setConn(Conn("127.0.0.1", "1", ""))
-        val field = vm.javaClass.getDeclaredField("_providers").apply { isAccessible = true }
-        (field.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<List<ProviderInfo>>).value = listOf(
+        vm.connection.providers.value = listOf(
             ProviderInfo(name = "cloud", url = "https://example.invalid/v1", key = "sí"),
             ProviderInfo(name = "local", url = "http://localhost:8080"))
         ui.setContent { HostTheme { ProviderSetup(vm, current = "cloud", change = true) } }

@@ -51,6 +51,10 @@ class ChatSpaceShotsTest {
             (chat.msgs as MutableStateFlow<Any>).value = value
             return
         }
+        if (field == "_state") {
+            (connection.state as MutableStateFlow<Any>).value = value
+            return
+        }
         val f = GregalViewModel::class.java.getDeclaredField(field).apply { isAccessible = true }
         (f.get(this) as MutableStateFlow<Any>).value = value
     }

@@ -86,7 +86,7 @@ class WindTransferTest {
         prefs.save("127.0.0.1", dest.socket.localPort.toString(), "tok", "tester")
         GregalViewModel::class.java.getDeclaredField("prefsStore").apply { isAccessible = true }.set(vm, prefs)
         @Suppress("UNCHECKED_CAST")
-        val conn = GregalViewModel::class.java.getDeclaredField("_conn").apply { isAccessible = true }.get(vm) as MutableStateFlow<Conn>
+        val conn = vm.connection.conn
         conn.value = Conn("127.0.0.1", source.socket.localPort.toString(), "tok", "tester", local = true)
         return vm
     }
@@ -144,7 +144,7 @@ class WindTransferTest {
                 assertEquals(listOf(1), listOf(seenImport.size))
                 // El mode ha canviat al servidor desat per obrir el clon.
                 @Suppress("UNCHECKED_CAST")
-                val conn = GregalViewModel::class.java.getDeclaredField("_conn").apply { isAccessible = true }.get(vm) as MutableStateFlow<Conn>
+                val conn = vm.connection.conn
                 assertFalse(conn.value.local)
             }
         }
@@ -170,7 +170,7 @@ class WindTransferTest {
                 waitUntil { !vm.transferBusy.value }
                 // Torna al mòbil i reintenta el mateix traspàs: mateix transferId.
                 @Suppress("UNCHECKED_CAST")
-                val conn = GregalViewModel::class.java.getDeclaredField("_conn").apply { isAccessible = true }.get(vm) as MutableStateFlow<Conn>
+                val conn = vm.connection.conn
                 conn.value = Conn("127.0.0.1", source.socket.localPort.toString(), "tok", "tester", local = true)
                 vm.transferConversationToServer("wind", "breeze", false, false, false)
                 waitUntil { seenImport.size == 2 }
@@ -191,7 +191,7 @@ class WindTransferTest {
                 vm.transferConversationToServer("wind", "breeze", false, false, false)
                 waitUntil { !vm.transferBusy.value && vm.ventsOpen.value == null }
                 @Suppress("UNCHECKED_CAST")
-                val conn = GregalViewModel::class.java.getDeclaredField("_conn").apply { isAccessible = true }.get(vm) as MutableStateFlow<Conn>
+                val conn = vm.connection.conn
                 assertTrue(conn.value.local)
                 assertNull(vm.ventsOpen.value)
             }
@@ -211,7 +211,7 @@ class WindTransferTest {
                 shadowOf(Looper.getMainLooper()).idle()
                 assertNull(vm.ventsOpen.value)
                 @Suppress("UNCHECKED_CAST")
-                val conn = GregalViewModel::class.java.getDeclaredField("_conn").apply { isAccessible = true }.get(vm) as MutableStateFlow<Conn>
+                val conn = vm.connection.conn
                 assertTrue(conn.value.local)
             }
         }
@@ -221,7 +221,7 @@ class WindTransferTest {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         val vm = GregalViewModel(ctx)
         @Suppress("UNCHECKED_CAST")
-        val conn = GregalViewModel::class.java.getDeclaredField("_conn").apply { isAccessible = true }.get(vm) as MutableStateFlow<Conn>
+        val conn = vm.connection.conn
         conn.value = Conn("127.0.0.1", "1", "", local = true)
         @Suppress("UNCHECKED_CAST")
         val chats = vm.vents.windChat

@@ -251,8 +251,7 @@ class WindProfileApiTest {
             val app = ApplicationProvider.getApplicationContext<Application>()
             val vm = GregalViewModel(app)
             @Suppress("UNCHECKED_CAST")
-            (GregalViewModel::class.java.getDeclaredField("_conn").apply { isAccessible = true }
-                .get(vm) as kotlinx.coroutines.flow.MutableStateFlow<Conn>).value = connection
+            vm.connection.conn.value = connection
             vm.sendWindMessage("w", "Do this once")
             waitUntil { vm.windBusy.value.isEmpty() }
             vm.sendRotllanaMessage("r", "Do this once")
@@ -274,8 +273,7 @@ class WindProfileApiTest {
         }.use { server ->
             val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
             @Suppress("UNCHECKED_CAST")
-            (GregalViewModel::class.java.getDeclaredField("_conn").apply { isAccessible = true }
-                .get(vm) as kotlinx.coroutines.flow.MutableStateFlow<Conn>).value = server.conn()
+            vm.connection.conn.value = server.conn()
             vm.sendWindMessage("w", "One operation")
             waitUntil { vm.windBusy.value.isEmpty() }
             assertEquals(1, posts.get())
