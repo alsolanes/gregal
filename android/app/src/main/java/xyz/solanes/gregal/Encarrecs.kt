@@ -75,11 +75,11 @@ object EncarrecLogic {
     fun justEnded(before: List<WindEncarrec>, now: List<WindEncarrec>): Boolean =
         before.any { b -> b.state == "running" && now.any { it.id == b.id && !active(it.state) } }
 
-    /** Tots els que treballen o esperen, i els acabats de les últimes 24 h (com a molt 3). */
+    /** Tots els que treballen o esperen, i els que necessiten atenció de les últimes 24 h (com a molt 3). Els acabats ja no es queden: la resposta del xat ja ho diu. */
     fun visible(items: List<WindEncarrec>, now: Long): List<WindEncarrec> {
         fun ms(s: String) = try { java.time.Instant.parse(s).toEpochMilli() } catch (_: Exception) { 0L }
         val on = items.filter { active(it.state) }
-        val off = items.filter { !active(it.state) && now - ms(it.updated) < RECENT_MS }.take(RECENT_DONE)
+        val off = items.filter { !active(it.state) && it.state != "done" && now - ms(it.updated) < RECENT_MS }.take(RECENT_DONE)
         return on + off
     }
 

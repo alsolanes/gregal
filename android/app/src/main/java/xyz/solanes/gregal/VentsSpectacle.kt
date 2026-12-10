@@ -184,22 +184,14 @@ fun TypingDots(accent: Color = Sea) {
 }
 
 /**
- * Cursor que pampallugueja al final del text en directe: l'efecte «està
- * escrivint» dels xats de tota la vida. Estàtic (visible) sense animacions.
+ * El cursor del text en directe: una barra quieta al final del que s'escriu.
+ *
+ * Abans pampalluguejava amb una animació infinita just a sota del text que
+ * creixia: dues animacions alhora a la mateixa línia i, en un fil llarg, una
+ * recomposició constant que es notava com una pàgina web. Ara és estàtic: el
+ * que es mou és el text, que és el que mira l'ull.
  */
 @Composable
 fun TypingCursor(accent: Color = Sea) {
-    if (!windMotionEnabled()) {
-        Text("▍", color = accent, fontSize = GregalSize.body)
-        return
-    }
-    val t = rememberInfiniteTransition(label = "cursor")
-    val a by t.animateFloat(
-        initialValue = 0.15f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "blink"
-    )
-    // Fase de dibuixat: el parpelleig no recomposa la bombolla del missatge.
-    Text("▍", color = accent, fontSize = GregalSize.body,
-        modifier = Modifier.graphicsLayer { alpha = 0.15f + 0.85f * a })
+    Text("▍", color = accent.copy(alpha = 0.55f), fontSize = GregalSize.body)
 }

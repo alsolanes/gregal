@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+## v2.0.0 - 2026-12-10 - Un agent que acaba les feines, i un xat que se sent com un xat
+
+Revisió sencera del bucle de l'agent (el que comparteixen Codi, els vents, el terminal i Telegram) amb proves que reprodueixen cada cas. Cada punt era un torn que acabava malament sense dir-ho.
+
+- **«Fet» vol dir comprovat.** Si un test o una compilació sortia en vermell, l'agent canviava un fitxer i deia «arreglat» sense tornar-ho a comprovar, el torn es tancava igualment. Ara se li fa tornar a córrer la comprovació abans de donar-ho per bo.
+- **Un anunci no és la feina.** «Ara afegiré el flag i actualitzaré els tests:» i prou: abans això sortia com a resposta final. Ara, si no ha canviat res, se li demana que ho faci (un sol cop, i mai en els modes de només lectura).
+- **Ja no es queda encallat sense que es noti.**
+  - El mateix parell de crides (llegir + cercar) repetit pas rere pas amb el mateix resultat: avís al tercer cop i aturada al sisè. Abans només es veia la repetició d'una crida sola.
+  - Edicions que fallen una rere l'altra, cada cop amb un text diferent: al tercer cop se li diu que llegeixi el fitxer de debò, i al novè s'atura amb un resum honest.
+  - Els subagents (delegate) tenen ara les mateixes xarxes que el torn principal.
+- **Models que no són d'aquí.**
+  - Un nom d'eina d'un altre programa (`read_file`, `str_replace`, `run_command`, `list_dir`…) es tradueix a la d'aquí en lloc de fallar.
+  - Una eina que no existeix ja no rep «eina bloquejada»: se li diu que el nom és el problema i quines té.
+  - Arguments que no són JSON (tallats o mal escapats) no arriben a l'eina: se li diu què ha passat i que ho enviï per parts.
+  - Servidors que envien dues crides d'eina amb el mateix índex, o sense índex ni identificador: abans es fonien en una de sola amb els noms enganxats («readgrep») i no fallava res. Ara són dues crides.
+  - Una crida d'eina escrita com a text tres cops seguits ja no acaba amb el preàmbul («Let me edit it.») com a resposta d'un torn «acabat»: es fa un resum del que hi ha i el torn queda com a no acabat.
+- **El context ple no tomba el torn.**
+  - Recuperar-se d'un «el prompt no hi cap» podia petar (un pànic) quan ja no quedava res per retallar. Ara s'acaba amb l'error del servidor, que és el que cal veure.
+  - Un historial curt però molt pesat (quatre fitxers grossos llegits al primer pas) es retalla abans d'enviar-lo. Abans s'enviava sencer fins que el servidor el rebutjava o en tallava el principi en silenci.
+- **Una resposta buida es torna a demanar millor i més de pressa.** Abans eren tres reintents idèntics amb 2, 4 i 8 segons d'espera. Ara són 0,5, 1 i 2 segons, i a partir del segon se li diu al model que la resposta ha arribat buida.
+- **Els vents també.** El bucle propi dels vents (el dels xats i els encàrrecs) té ara les mateixes xarxes: l'anunci sense acció, les edicions que fallen seguides i el lot repetit.
+
+I el xat de l'Android, amb el millor de la branca d'agilitat:
+
+- **Enviar des de la portada és instantani.** El xat s'obre amb la teva bombolla al mateix toc i la conversa es crea per darrere. Abans la pantalla no canviava fins que el servidor havia respost tres vegades.
+- **El text arriba lletra a lletra.** Abans avançava paraula a paraula i, amb paraules llargues o codi, es quedava quiet i saltava de cop. El cursor ja no pampallugueja.
+- **Les feines acabades ja no es queden sota el fil.** Les targetes «Fet · 3 min · 12 passos» dels encàrrecs acabats s'hi quedaven fins a 24 hores; ara només hi ha les que treballen, esperen o han fallat.
+- **Sense parpelleigs ni soroll.**
+  - Tornar a un xat que ja tenies a la mà no ensenya l'esquelet de càrrega.
+  - L'hora de la teva pregunta al Ventet ja no salta en acabar el torn.
+  - En acceptar una aprovació no queda cap «permès» escrit al fil (el «no» sí, perquè explica per què no s'ha fet res).
+  - L'avís «torno a ser aquí» només surt si has estat de debò una estona sense servidor.
+  - La salutació de la portada és text, no dues bombolles.
+- **Una eina lenta no sembla un torn encallat.** El servidor envia un batec cada 10 segons (abans 15) i l'app només diu «Sense novetats» al cap de 30 segons sense rebre res.
+- **Una notificació et porta al missatge encara que el fil trigui a arribar.** Abans, si tocaves l'avís abans que el fil s'hagués refrescat, et deixava al final del fil vell.
+
 ## v1.141.0 - 2026-12-10 - Xats de l'Android més àgils, i grups de vents que es munten parlant
 
 - **Els xats de l'Android es mouen com una missatgeria.** A Vents i a Codi:

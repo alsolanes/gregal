@@ -53,6 +53,11 @@ func emitWindActivity(emit func(string, any), text string) {
 	}
 }
 
+// windPingInterval és el batec dels streams dels vents. És més curt que el
+// llindar de «sense novetats» de l'app (30 s) amb marge per a un parell de
+// paquets perduts: una eina lenta no ha de semblar un torn encallat.
+const windPingInterval = 10 * time.Second
+
 // windSSE keeps a silent model/lock wait connected without inventing progress.
 // Join the heartbeat goroutine before the handler returns: no ResponseWriter
 // writes may outlive the request. Disconnect stops pings, not the durable turn.
@@ -368,7 +373,7 @@ var windTurnTimeout = 25 * time.Minute
 // windTurnOutput keeps HTTP response framing out of the turn logic.
 func windTurnOutput(w http.ResponseWriter, r *http.Request, stream bool) (emit func(string, any), fail func(int, string), closeStream func()) {
 	if stream {
-		emit, closeStream = windSSE(w, r.Context(), 15*time.Second)
+		emit, closeStream = windSSE(w, r.Context(), windPingInterval)
 		return emit, func(_ int, message string) { emit("error", map[string]string{"error": message}) }, closeStream
 	}
 	return func(event string, payload any) {

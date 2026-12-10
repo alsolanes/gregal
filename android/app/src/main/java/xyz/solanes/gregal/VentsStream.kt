@@ -219,18 +219,41 @@ internal fun ThreadReadEffect(conn: Conn, windId: String, newsKey: Any?) {
  * Obrir des d'una notificació: quan el missatge [MessageFocus] d'aquest fil
  * ja és a la llista, hi fa scroll (una vegada). [ids] són els id dels
  * missatges en l'ordre de la llista; [offset] els elements que hi ha abans.
+ *
+ * El fil que arriba del servidor pot trigar uns segons a tenir el missatge
+ * de l'avís: abans, si la notificació es tocava abans que el fil s'hagués
+ * refrescat, el focus es donava per gastat i et deixava al final del fil
+ * vell, sense la resposta. Ara espera ([FOCUS_WAIT_MS]) que el missatge
+ * aparegui, i només es rendeix quan la petició caduca.
  */
 @Composable
 internal fun FocusMessageEffect(target: String, listState: LazyListState, ids: List<String>, offset: Int = 0) {
     val req by MessageFocus.request.collectAsState()
+    // L'última llista, també si canvia sense canviar de mida (un missatge que
+    // en substitueix un altre): l'espera mira sempre el fil d'ara.
+    val latest by rememberUpdatedState(ids)
     LaunchedEffect(req, ids.size, target) {
         val r = req ?: return@LaunchedEffect
-        val now = System.currentTimeMillis()
-        if (MessageFocusLogic.expired(r, now)) { MessageFocus.done(r); return@LaunchedEffect }
-        val idx = MessageFocusLogic.indexFor(r, target, ids, now) ?: return@LaunchedEffect
-        // Deixa passar el «segueix el final» de l'obertura del fil i després ves al missatge.
-        delay(150)
-        listState.scrollToItem(idx + offset)
-        MessageFocus.done(r)
+        val deadline = r.at + FOCUS_WAIT_MS
+        while (true) {
+            val now = System.currentTimeMillis()
+            if (MessageFocusLogic.expired(r, now)) { MessageFocus.done(r); return@LaunchedEffect }
+            // L'avís és d'un altre fil: aquí no hi ha res a esperar.
+            if (r.target != target) return@LaunchedEffect
+            val idx = MessageFocusLogic.indexFor(r, target, latest, now)
+            if (idx != null) {
+                // Deixa passar el «segueix el final» de l'obertura del fil i després ves al missatge.
+                delay(150)
+                listState.scrollToItem(idx + offset)
+                MessageFocus.done(r)
+                return@LaunchedEffect
+            }
+            // Encara no hi és: el fil s'està carregant. Espera que arribi.
+            if (now >= deadline) return@LaunchedEffect
+            delay(250)
+        }
     }
 }
+
+/** Quant s'espera el missatge d'un avís abans de deixar-ho córrer. */
+internal const val FOCUS_WAIT_MS = 12_000L

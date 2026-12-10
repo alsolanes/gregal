@@ -111,6 +111,21 @@ class NotifContinuityTest {
         assertEquals(0, MessageFocusLogic.indexFor(req, "wind:xaloc", listOf("m-1"), 1500))
     }
 
+    /**
+     * Tocar l'avís abans que el fil s'hagi refrescat: el missatge encara no hi
+     * és, però la petició segueix viva i el focus l'ha d'esperar (abans es
+     * donava per gastat i et deixava al final del fil vell, sense la resposta).
+     */
+    @Test fun `el focus espera el missatge que encara no ha arribat`() {
+        val req = FocusRequest("wind:xaloc", "m-9", at = 1000)
+        // El fil vell, sense la resposta de l'avís.
+        assertNull(MessageFocusLogic.indexFor(req, "wind:xaloc", listOf("m-1", "m-2"), 1000))
+        // Encara dins de la finestra d'espera: la petició no és morta.
+        assertFalse(MessageFocusLogic.expired(req, 1000 + FOCUS_WAIT_MS))
+        // Arriba el fil refrescat amb la resposta: hi va.
+        assertEquals(2, MessageFocusLogic.indexFor(req, "wind:xaloc", listOf("m-1", "m-2", "m-9"), 1000 + FOCUS_WAIT_MS))
+    }
+
     // ---- push ----
 
     @Test fun `el push nomes accepta l'id opac`() {

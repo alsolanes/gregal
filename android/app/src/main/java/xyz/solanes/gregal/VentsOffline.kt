@@ -106,6 +106,16 @@ object OfflineLogic {
     const val STALE_MS = 12 * 3600_000L
     /** Els ids avisats es recorden 3 dies (prou per deduplicar el que el servidor dispari tard). */
     const val SHOWN_KEEP_MS = 3 * 24 * 3600_000L
+    /** Un episodi sense servidor més curt que això no mereix cap avís de «ja torno a ser aquí». */
+    const val QUIET_MS = 20_000L
+
+    /**
+     * En tornar el servidor, si cal dir-ho: sempre que hi hagi missatges que
+     * surten ara ([waiting]); si no, només si l'episodi ha durat de debò
+     * ([awayMs]). Un tall de dos segons no és cap notícia i el popup sortia
+     * molt sovint (el túnel, el WiFi que passa a dades).
+     */
+    fun announceBack(waiting: Int, awayMs: Long): Boolean = waiting > 0 || awayMs >= QUIET_MS
 
     fun encodeChat(msgs: List<GregalViewModel.PetMsg>): String =
         GregalJson.encodeToString(ListSerializer(SavedMsg.serializer()),

@@ -245,8 +245,8 @@ internal fun openingSuggestions(lang: String): List<String> =
     listOf(threadCopy(lang, "suggest1"), threadCopy(lang, "suggest2"), threadCopy(lang, "suggest3"))
 
 /**
- * El fil buit d'una instal·lació nova: la salutació i la presentació com a
- * primer missatge de l'assistent, i tres suggeriments que s'envien d'un toc.
+ * El fil buit d'una instal·lació nova: la salutació i la presentació en text
+ * pla, i tres suggeriments que s'envien d'un toc.
  * Es llegeix de baix a dalt com qualsevol xat (enganxat al camp).
  */
 @Composable
@@ -262,8 +262,9 @@ private fun OpeningIntro(lang: String, name: String, assistant: String, showBelo
     ) {
         if (showBelow) below()
         Spacer(Modifier.height(GregalChat.gapBetween))
-        WindBubble(GregalViewModel.PetMsg("pet", hello), Sea, lang = lang, tail = false, showMeta = false)
-        WindBubble(GregalViewModel.PetMsg("pet", threadCopy(lang, "intro").format(assistant)), Sea, lang = lang, showMeta = false)
+        // En text pla, no en bombolles d'assistent: una salutació no és un missatge que t'hagin enviat.
+        Text(hello, color = Ink, style = GregalType.title, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(threadCopy(lang, "intro").format(assistant), color = Muted, style = GregalType.body, modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(GregalChat.gapBetween))
         // Suggeriments a l'esquerra, com a xips de contorn fi amb una icona:
         // a la dreta i amb forma de bafarada semblaven missatges teus ja enviats.

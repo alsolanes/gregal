@@ -54,6 +54,50 @@ class WindStartConversationTest {
         }
     }
 
+    @Test fun `el xat s'obre amb la teva bombolla abans que el servidor respongui`() {
+        Server().use { server ->
+            val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+            vm.setConn(Conn("127.0.0.1", server.port.toString(), "token", "alice"))
+            // El toc: sense cap idle del looper, com el fotograma del gest.
+            assertTrue(vm.startWindConversation("gregal", "Que faig dissabte?"))
+            assertEquals("wind:gregal", vm.ventsOpen.value)
+            val mine = vm.windChat.value["gregal"].orEmpty()
+            assertEquals("la bombolla ja hi és", 1, mine.size)
+            assertEquals("user", mine[0].from)
+            assertEquals("Que faig dissabte?", mine[0].text)
+            // Sense esquelet: taparia el que acabes d'escriure.
+            assertTrue("gregal" !in vm.windChatLoading.value)
+            // I no es duplica quan el servidor confirma: el fil acaba amb una sola pregunta.
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (server.requests.none { it.startsWith("POST /api/winds/chat") } && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5)
+            }
+            repeat(20) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) }
+            assertEquals(1, vm.windChat.value["gregal"].orEmpty().count { it.from == "user" && it.text == "Que faig dissabte?" })
+        }
+    }
+
+    @Test fun `si la sessio nova no es pot crear, la bombolla no es queda i el text torna`() {
+        Server(failSessions = true).use { server ->
+            val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+            vm.setConn(Conn("127.0.0.1", server.port.toString(), "token", "alice"))
+            var back = ""
+            assertTrue(vm.startWindConversation("gregal", "Que faig dissabte?") { back = it })
+            assertEquals(1, vm.windChat.value["gregal"].orEmpty().size)
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (back.isEmpty() && System.nanoTime() < deadline) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) }
+            assertEquals("Que faig dissabte?", back)
+            assertTrue("la bombolla optimista se'n va: ${vm.windChat.value["gregal"]}", vm.windChat.value["gregal"].orEmpty().isEmpty())
+            // Cap missatge enviat a la sessió d'abans.
+            assertTrue(server.requests.none { it.startsWith("POST /api/winds/chat") })
+            // I el fil es torna a poder llegir: la sessió nova ja no està pendent.
+            shadowOf(Looper.getMainLooper()).idle()
+            vm.loadWindChat("gregal")
+            while (server.requests.none { it.startsWith("GET /api/winds/chat?") } && System.nanoTime() < deadline) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) }
+            assertTrue("el fil es llegeix: ${server.requests}", server.requests.any { it.startsWith("GET /api/winds/chat?") })
+        }
+    }
+
     @Test fun `tocar un vent a la portada repren el seu ultim fil, no en crea un de nou`() {
         Server().use { server ->
             val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
@@ -79,7 +123,7 @@ class WindStartConversationTest {
     }
 
     /** Desa la primera línia de cada petició; la sessió nova i el torn tenen resposta, la resta un JSON buit. */
-    private class Server : AutoCloseable {
+    private class Server(private val failSessions: Boolean = false) : AutoCloseable {
         private val socket = ServerSocket(0)
         val port: Int get() = socket.localPort
         val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -104,6 +148,8 @@ class WindStartConversationTest {
             val out = client.getOutputStream()
             fun json(body: String) = out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n" + body).toByteArray())
             when {
+                failSessions && line.startsWith("POST /api/winds/sessions") ->
+                    out.write("HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: 16\r\nConnection: close\r\n\r\n{\"error\":\"boom\"}".toByteArray())
                 line.startsWith("POST /api/winds/sessions") -> json("""{"wind":"gregal","name":"company-gregal-s9","sessions":[]}""")
                 line.startsWith("POST /api/winds/chat/stream") -> {
                     out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n".toByteArray())

@@ -1478,7 +1478,10 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 // «comença la conversa» un instant i treure'l de cop feia
                 // l'entrada pobra i el xat, buit.
                 item {
-                    if (wind.id in loadingChat) ChatSkeleton(accent)
+                    // L'esquelet només si no hi ha res a ensenyar: amb la teva
+                    // bombolla ja pintada (enviament optimista) taparia el que
+                    // acabes d'escriure.
+                    if (wind.id in loadingChat && msgs.isEmpty()) ChatSkeleton(accent, Modifier.fillParentMaxHeight())
                     else ChatEmptyState(
                         face = { WindHalo(size = 88, accent = accent, style = wind.faceStyle, mood = WindMood.HAPPY, tappable = true, clay = true) },
                         title = tr(lang, "app.vents.emptyChatTitle"),
@@ -1867,7 +1870,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (msgs.isEmpty()) item {
-                if (rot.id in loadingChat) ChatSkeleton(rotAccent)
+                if (rot.id in loadingChat) ChatSkeleton(rotAccent, Modifier.fillParentMaxHeight())
                 else ChatEmptyState(
                     face = {
                         WindHalo(
@@ -2385,8 +2388,12 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
     // taules, el codi i les respostes llargues, a tot l'ample i sense caixa,
     // que dins d'una bombolla quedaven estretes i feixugues.
     // El text arriba a salts; es revela de forma contínua perquè la bombolla creixi suau.
-    val shownText = rememberPacedText(m.text, m.streaming)
-    val blocks = remember(shownText, m.streaming) { if (m.streaming) richBlocksLive(shownText) else richBlocks(shownText) }
+    // Lletra a lletra (LiveText.kt): amb el tall a paraules senceres, una paraula
+    // llarga o codi quedava quiet i saltava de cop.
+    val shownText = rememberLiveText(m.text, m.streaming)
+    // Blocs estables, un per paràgraf (com es pinta aquí): el que ja s'ha vist
+    // no es refà mentre només creix l'últim paràgraf.
+    val blocks = rememberLiveParagraphs(shownText, m.streaming)
     // Sempre superfície de lectura (sense bombolla): decidir-ho pel text feia que
     // la resposta nasqués en bombolla i, en passar de 900 caràcters o en arribar
     // una taula/codi, perdés la bombolla i canviés d'ample i de color a mig stream.
@@ -2439,7 +2446,8 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                     run { for (b in blocks) {
                         when (b) {
                             // Cada paràgraf és un bloc: una línia en blanc sencera feia més aire que entre una llista i el codi.
-                            is Rich.Inline -> for (rich in remember(b, link, codeBg) { mdParagraphs(b.segs).map { renderSegs(it, codeBg, link = link) } }) {
+                            // El bloc ja és un sol paràgraf (rememberLiveParagraphs).
+                            is Rich.Inline -> remember(b, link, codeBg) { renderSegs(b.segs, codeBg, link = link) }.let { rich ->
                                 ClickableText(
                                     rich,
                                     style = MaterialTheme.typography.bodyMedium.merge(bodyStyle).copy(color = Tinta),
@@ -2451,15 +2459,14 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                                 )
                             }
                             is Rich.Code -> if (WebPreviewLogic.kind(b.lang, b.code).isNotEmpty()) CodePreviewBlock(WebPreviewLogic.kind(b.lang, b.code), b.code, lang) else CopyableCode(b.code, lang, dark)
-                            is Rich.Table -> MdTable(b.headers, b.rows, lang)
-                            is Rich.Result -> GregalResultCard(b.spec, if (accent != Color.Unspecified) accent else Sea, lang, tsMillis)
-                            is Rich.Chart -> ChartBlock(b.spec, accent, dark)
-                            is Rich.Card -> RichCardBlock(b.card, if (accent != Color.Unspecified) accent else Sea, lang)
-                            is Rich.Image -> MdImage(
-                                b.url, b.alt,
-                                link, lang,
-                            )
-                            is Rich.Keep -> if (vm != null && !m.streaming) KeepChip(vm, lang, m.text, b, link)
+                            // Cada bloc va amb la seva clau: en créixer l'últim, els
+                            // altres no es tornen a compondre ni a mesurar.
+                            is Rich.Table -> key(b) { MdTable(b.headers, b.rows, lang) }
+                            is Rich.Result -> key(b) { GregalResultCard(b.spec, if (accent != Color.Unspecified) accent else Sea, lang, tsMillis) }
+                            is Rich.Chart -> key(b) { ChartBlock(b.spec, accent, dark) }
+                            is Rich.Card -> key(b) { RichCardBlock(b.card, if (accent != Color.Unspecified) accent else Sea, lang) }
+                            is Rich.Image -> key(b) { MdImage(b.url, b.alt, link, lang) }
+                            is Rich.Keep -> if (vm != null && !m.streaming) key(b) { KeepChip(vm, lang, m.text, b, link) }
                         }
                     }
                     }
