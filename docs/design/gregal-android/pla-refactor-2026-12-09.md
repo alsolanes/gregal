@@ -16,8 +16,8 @@ Base: **`origin/main`** (`dbb55c21`, 34 commits més nou que el `main` local ini
 |---|---|---|
 | F0 · fre i mesura | ✅ | `ScreenCatalogTest`, `scripts/android-metrics.sh` |
 | F1 · una sola porta a la xarxa | ✅ | `ApiAccess.kt`; construccions a mà → 0; cancel/steer per la connexió |
-| F2a · partir el fitxer per àmbits | ✅ | ViewModel **7.739 → 932 línies**; ~34 fitxers `Gregal*.kt` |
-| F2b · state holders | 🟡 | `SettingsState` fet (12 flows fora del ViewModel); queden Work, Vents i Chat |
+| F2a · partir el fitxer per àmbits | ✅ | ViewModel **7.739 → 905 línies**; ~39 fitxers `Gregal*.kt` |
+| F2b · state holders | 🟡 | `SettingsState` i `WorkState` fets (26 flows fora); queden Vents i Chat |
 | F3 · paquets | ⬜ | — |
 | F4 · un sol vocabulari | ⬜ | — |
 | F5 · navegació | ✅ | `Navigator.kt` + `NavigatorTest` |
