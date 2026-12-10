@@ -31,6 +31,12 @@ type ScreenshotArgs struct {
 	Window string `json:"window"`
 	// Device tria el dispositiu d'adb quan n'hi ha més d'un.
 	Device string `json:"device"`
+	// "page" (screenshot_page.go): Path, un .html o una carpeta del
+	// projecte, o URL, un servidor d'aquesta màquina; Width, l'amplada
+	// (0 = mòbil i escriptori).
+	Path  string `json:"path"`
+	URL   string `json:"url"`
+	Width int    `json:"width"`
 }
 
 // ScreenshotMaxWidth: més amplada només són tokens; el text d'una interfície
@@ -52,7 +58,7 @@ func Screenshot(ctx context.Context, a ScreenshotArgs) (string, error) {
 		case "screen", "":
 			return screenshotDesktop(ctx, "", "", out)
 		}
-		return fmt.Errorf("target desconegut %q (screen, window o android)", a.Target)
+		return fmt.Errorf("target desconegut %q (screen, window, android o page)", a.Target)
 	})
 }
 

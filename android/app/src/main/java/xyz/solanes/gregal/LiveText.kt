@@ -43,7 +43,27 @@ internal fun rememberLiveText(target: String, enabled: Boolean, settle: Boolean 
     }
     if (!enabled) return target
     if (settling && shown < target.length) return target
-    return target.take(shown.coerceAtMost(target.length))
+    return liveHideOpenBold(target.take(shown.coerceAtMost(target.length)))
+}
+
+/**
+ * Una negreta a mig escriure no ensenya els asteriscs: «**Ass» es veu «Ass» i
+ * passa a negreta quan arriba el «**» que la tanca. Abans, amb un model real,
+ * els marcadors en cru apareixien i desapareixien a cada negreta. Els blocs de
+ * codi no es toquen (allà «**» és codi). Pura: testejable.
+ */
+internal fun liveHideOpenBold(text: String): String {
+    var inFence = false
+    var open = -1
+    var i = 0
+    while (i < text.length) {
+        when {
+            text.startsWith("```", i) -> { inFence = !inFence; i += 3 }
+            !inFence && text.startsWith("**", i) -> { open = if (open >= 0) -1 else i; i += 2 }
+            else -> i++
+        }
+    }
+    return if (open >= 0 && !inFence) text.removeRange(open, open + 2) else text
 }
 
 /**

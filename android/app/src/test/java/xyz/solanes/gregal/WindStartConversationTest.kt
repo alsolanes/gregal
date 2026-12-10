@@ -67,6 +67,8 @@ class WindStartConversationTest {
             assertEquals("Que faig dissabte?", mine[0].text)
             // Sense esquelet: taparia el que acabes d'escriure.
             assertTrue("gregal" !in vm.windChatLoading.value)
+            // Enviat des de la portada: el xat ha de seguir la resposta (FollowChatJump).
+            assertEquals("wind:gregal", vm.jumpSent.value)
             // I no es duplica quan el servidor confirma: el fil acaba amb una sola pregunta.
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
             while (server.requests.none { it.startsWith("POST /api/winds/chat") } && System.nanoTime() < deadline) {

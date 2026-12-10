@@ -279,6 +279,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &sa); err != nil {
 			return "", nil, err
 		}
+		if sa.Target == "page" {
+			return tools.ScreenshotPage(ctx, sa)
+		}
 		path, err := tools.Screenshot(ctx, sa)
 		if err != nil {
 			return "", nil, err

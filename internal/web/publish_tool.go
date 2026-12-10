@@ -46,9 +46,12 @@ func (s *Server) runPublishTool(ctx context.Context, workspace, argsJSON string)
 		return "", err
 	}
 	link := absLink(linkBaseOf(ctx), "/share/"+m.ID+"/")
-	live := ""
+	// Les webs publicades corren en un origen aïllat (share_site.go): el
+	// localStorage hi és en memòria i es perd en recarregar. Un vent que ho
+	// provava al navegador s'hi passava una dotzena de passos buscant l'error.
+	live := "\nOn the published link pages run sandboxed: localStorage and sessionStorage work but live in memory and reset on reload. That is the link, not a bug in the page: do not debug it there; if saving matters, check it on the project's own files."
 	if u := s.livePreviewPath(dir); u != "" {
-		live = "\nTo check a fix, open the live copy with the browser instead of publishing again: " + absLink(linkBaseOf(ctx), u) + " (it always shows the current files). Publish again only once, after the last change."
+		live = "\nTo check a fix, open the live copy with the browser instead of publishing again: " + absLink(linkBaseOf(ctx), u) + " (it always shows the current files). Publish again only once, after the last change." + live
 	}
 	if publicBase() == "" && linkIsPrivate(link) {
 		// Sense adreça pública (GREGAL_PUBLIC_URL), l'enllaç és el de casa:

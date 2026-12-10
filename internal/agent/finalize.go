@@ -388,6 +388,8 @@ func EsComprovacio(cmd string) bool {
 		"yarn":   {"test", "run", "lint", "build"},
 		"python": {"-m"}, "python3": {"-m"}, "py": {"-m"},
 		"node": {"--test"},
+		"bun":  {"test", "run"},
+		"deno": {"test", "check"},
 	}
 	sols := map[string]bool{
 		"make": true, "pytest": true, "tsc": true, "eslint": true, "ruff": true,
@@ -408,6 +410,15 @@ func EsComprovacio(cmd string) bool {
 				f = f[1:]
 				continue
 			}
+			// Embolcalls que executen l'ordre de dins: uv run pytest, npx jest.
+			if len(f) > 2 && f[1] == "run" && embolcallsRun[f[0]] {
+				f = f[2:]
+				continue
+			}
+			if len(f) > 1 && (f[0] == "npx" || f[0] == "bunx" || f[0] == "pnpx") {
+				f = f[1:]
+				continue
+			}
 			break
 		}
 		if len(f) == 0 {
@@ -415,6 +426,20 @@ func EsComprovacio(cmd string) bool {
 		}
 		if sols[f[0]] {
 			return true
+		}
+		// L'intèrpret amb opcions abans del mòdul: py -3 -m pytest, python
+		// -B -m unittest. Abans només es mirava la segona paraula i aquests
+		// tests verds no comptaven: la porta «has canviat fitxers després
+		// d'un vermell» saltava amb la suite ja en verd.
+		if f[0] == "python" || f[0] == "python3" || f[0] == "py" {
+			for _, a := range f[1:] {
+				if a == "-m" {
+					return true
+				}
+				if !strings.HasPrefix(a, "-") {
+					break
+				}
+			}
 		}
 		if len(f) > 1 {
 			for _, s := range subs[f[0]] {
@@ -426,6 +451,9 @@ func EsComprovacio(cmd string) bool {
 	}
 	return false
 }
+
+// embolcallsRun: gestors que executen una ordre amb «<gestor> run <ordre>».
+var embolcallsRun = map[string]bool{"uv": true, "poetry": true, "pipenv": true, "pdm": true, "hatch": true, "rye": true}
 
 // TascaDeReparacio diu si la tasca demana canviar el codi (i per tant té
 // sentit exigir la verificació verda abans de tancar). Sense verb de

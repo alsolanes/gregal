@@ -772,7 +772,13 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	}
 	// El que el vent ha escrit abans de les eines també és conversa: si només
 	// es desa la resposta final, en recarregar el fil desapareix.
-	for _, n := range tornTexte.narracions(written) {
+	narrs := tornTexte.narracions(written)
+	if handoff {
+		// Passa a segon pla: el «Fet» que el vent havia escrit no ho és (falta
+		// provar-ho), i al fil quedava «Fet: …» i just després «Encara no està».
+		narrs = tornTexte.narracions(res.text)
+	}
+	for _, n := range narrs {
 		history = append(history, llm.Message{Role: "assistant", Content: n, Ts: time.Now().Unix()})
 	}
 	// El que has escrit mentre treballava, abans de la resposta que ja ho té en compte.
