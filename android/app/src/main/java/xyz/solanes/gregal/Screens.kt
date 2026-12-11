@@ -904,7 +904,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 val m = r.msg
                                 val index = r.index
                                 when {
-                                    m.kind == "work" && m.work != null -> WorkGroupCard(
+                                    m.kind == "work" && m.work != null -> CodiWorkGroup(
                                         m.work, if (m.work.running) activity else null,
                                         if (m.work.running) statusLine else "", lang,
                                         onRetro = if (m.work.runId > 0) ({ vm.openRetro(m.work.runId) }) else null,

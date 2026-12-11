@@ -1,0 +1,96 @@
+package xyz.solanes.gregal
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+import java.io.File
+
+/** Captures del mode Codi per a la revisió visual: la portada buida i el raonament (només amb GREGAL_SHOTS). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w393dp-h851dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+class CodiShotsTest {
+    @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private fun shot(name: String, pal: GregalPalette, tap: String? = null, content: @Composable () -> Unit) {
+        val dir = System.getenv("GREGAL_SHOTS") ?: return
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = pal.scheme()) {
+                    Box(Modifier.background(Pagina).fillMaxSize().testTag("shot")) { content() }
+                }
+            }
+        }
+        ui.mainClock.advanceTimeBy(1200)
+        tap?.let { ui.onNodeWithTag(it).performClick(); ui.mainClock.advanceTimeBy(600) }
+        val r = ui.onNodeWithTag("shot", useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
+        val view = ui.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
+        val cut = Bitmap.createBitmap(bmp, r.left.toInt(), r.top.toInt(), r.width.toInt(), r.height.toInt())
+        File(dir).mkdirs()
+        File(dir, "$name.png").outputStream().use { cut.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** El compositor tal com el pinta ChatScreen en repòs: la caixa, el text d'ajuda i el botó. */
+    @Composable
+    private fun composer(m: Modifier) = Surface(
+        m.padding(horizontal = 12.dp, vertical = 8.dp), shape = CodiComposerShape, color = PillDark, border = BorderStroke(1.dp, LineHi),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("ca", "app.chat.composerCode"), color = Muted, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            SendStopButton(busy = false, canSend = false, voice = true, lang = "ca", onSend = {}, onStop = {}, onVoice = {})
+        }
+    }
+
+    private fun opening(name: String, pal: GregalPalette) = shot(name, pal) {
+        val now = System.currentTimeMillis()
+        val recents = listOf(
+            SessionInfo("a", 6, "", title = "Afegeix la mitjana a calc.py", at = "2026-12-11T19:40:00Z"),
+            SessionInfo("b", 4, "", title = "Revisa els tests del parser", at = "2026-12-10T11:05:00Z"),
+        )
+        CodeOpening("ca", "Bon vespre", recents, onResume = {}, modifier = Modifier.fillMaxSize(), nowMs = now) { m -> composer(m) }
+    }
+
+    private fun thinking(name: String, pal: GregalPalette) = shot(name, pal, tap = "work-thinking") {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            val steps = listOf(
+                WorkStep("t", StepKind.Think, "Raonament", detail = "Primer miro com està feta la mitjana; si la llista és buida cal un ValueError abans de dividir."),
+                WorkStep("1", StepKind.Tool, "Llegeix", "calc.py", tool = "read", args = """{"path":"calc.py"}"""),
+            )
+            CodiWorkGroup(WorkGroup(steps, started = System.currentTimeMillis() - 7000), Activity("model", "Pensant", System.currentTimeMillis()), "", "ca")
+        }
+    }
+
+    @Test fun openingDark() = opening("codi-opening-fosc", CodiFosc)
+    @Test fun openingLight() = opening("codi-opening-clar", CodiClar)
+    @Test fun thinkingDark() = thinking("codi-thinking-fosc", CodiFosc)
+    @Test fun thinkingLight() = thinking("codi-thinking-clar", CodiClar)
+}

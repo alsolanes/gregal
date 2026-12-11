@@ -29,7 +29,7 @@ class ExploreFoldUiTest {
     }
 
     private fun show(vararg steps: WorkStep) {
-        ui.setContent { MaterialTheme { WorkGroupCard(WorkGroup(steps.toList(), started = 1L, ended = 9_000L), null, "", "ca") } }
+        ui.setContent { MaterialTheme { CodiWorkGroup(WorkGroup(steps.toList(), started = 1L, ended = 9_000L), null, "", "ca") } }
         // Obre la targeta del torn (la capçalera és el primer element tocable).
         ui.onAllNodes(hasClickAction())[0].performClick()
     }
@@ -45,7 +45,9 @@ class ExploreFoldUiTest {
         // Sense narració no s'inventa cap frase: es veuen les crides.
         ui.onNodeWithText("Ha editat fitxers").assertDoesNotExist()
         ui.onNodeWithText("1 fitxer · 1 llistat").assertIsDisplayed()
-        ui.onNodeWithText("a.go +1 −1").assertIsDisplayed()
+        // L'objectiu en mono i els comptes del diff a part (en verd i vermell).
+        ui.onNodeWithText("a.go").assertIsDisplayed()
+        ui.onNodeWithText("+1 −1").assertIsDisplayed()
         // Obrir la fila plegada ensenya les crides de dins.
         ui.onAllNodesWithTag("tool-row")[0].performClick()
         // Les crides de dins, cadascuna amb el seu verb.
@@ -55,10 +57,10 @@ class ExploreFoldUiTest {
         ui.onAllNodesWithTag("tool-row")[0].performClick()
         ui.onNodeWithText("src").assertDoesNotExist()
         // La sortida d'una crida, a sota.
-        ui.onNodeWithText("a.go +1 −1").performClick()
+        ui.onNodeWithText("+1 −1").performClick()
         ui.onNodeWithText("Edita").assertIsDisplayed()
         ui.onNodeWithText("sortida").assertIsDisplayed()
-        ui.onNodeWithText("a.go +1 −1").performClick()
+        ui.onNodeWithText("+1 −1").performClick()
         ui.onNodeWithText("sortida").assertDoesNotExist()
     }
 
@@ -76,7 +78,7 @@ class ExploreFoldUiTest {
         var work by mutableStateOf(WorkGroup(listOf(
             tool("1", "bash", """{"command":"npm run build"}""", StepState.Failed, "ERROR: exit: exit status 2\nTS2304: x"),
         ), started = 1L, ended = 9_000L))
-        ui.setContent { MaterialTheme { WorkGroupCard(work, null, "", "ca") } }
+        ui.setContent { MaterialTheme { CodiWorkGroup(work, null, "", "ca") } }
         ui.onAllNodes(hasClickAction())[0].performClick()
         ui.onNodeWithText("TS2304: x").assertIsDisplayed()
         ui.onNodeWithText("npm run build").performClick()
@@ -95,7 +97,7 @@ class ExploreFoldUiTest {
         ), started = 1L))
         // El rellotge i l'onada del torn en curs no s'aturen mai sols.
         ui.mainClock.autoAdvance = false
-        ui.setContent { MaterialTheme { WorkGroupCard(work, null, "", "ca") } }
+        ui.setContent { MaterialTheme { CodiWorkGroup(work, null, "", "ca") } }
         ui.onNodeWithText("Busco on es valida").assertIsDisplayed()
         ui.onNodeWithText("src/login.go").assertIsDisplayed()
         work = work.close(9_000L, failed = false)
