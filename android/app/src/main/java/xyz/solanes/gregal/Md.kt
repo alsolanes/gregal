@@ -526,7 +526,7 @@ fun renderSegs(segs: List<Seg>, codeBg: Color, activity: Boolean = false, link: 
                     val head = seg.headers.joinToString(" | ")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(head) }
                     append("\n")
-                    seg.rows.take(12).forEach { r -> append(r.joinToString(" | ") + "\n") }
+                    seg.rows.forEach { r -> append(r.joinToString(" | ") + "\n") }
                 }
                 // La targeta de resultat, en text pla: títol i files.
                 is Seg.Result -> {

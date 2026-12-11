@@ -1068,7 +1068,16 @@ export const prefs = {
     const box = $('prefsPlugins');
     if (!box) return;
     const pinta = () => { box.innerHTML = this.pluginsHTML(); this.lligaPlugins(); this.filtra(); };
-    if (!plugins.loaded()) { plugins.load().then(ok => { if (ok && $('prefsPlugins') === box) pinta(); }); return; }
+    if (!plugins.loaded()) {
+      plugins.load().then(ok => {
+        if ($('prefsPlugins') !== box) return;
+        if (ok) { pinta(); return; }
+        // Abans es quedava «Carregant els plugins…» per sempre (un servidor antic sense /api/plugins, un tall).
+        box.innerHTML = '<div class="pf-skills-status error">' + esc(T('prefs.plugins.loadError')) + ' <button type="button" class="pf-link" data-retry>' + esc(T('prefs.plugins.retry')) + '</button></div>';
+        box.querySelector('[data-retry]').onclick = () => { box.innerHTML = this.pluginsHTML(); this.lligaPlugins(); };
+      });
+      return;
+    }
     box.querySelectorAll('[data-open]').forEach(b => {
       b.onclick = () => { this.tanca(); G().setView(b.dataset.open); };
     });

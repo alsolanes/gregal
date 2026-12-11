@@ -469,7 +469,7 @@ html body:not(.shell-winds) #main > .msg.a .body p:has(+ ol) { margin-bottom:.3e
    lateral. El resum final conserva les accions amb un separador discret. */
 @media (min-width:761px) {
   html body:not(.shell-winds) #main { gap:22px; }
-  html body:not(.shell-winds) #main > .msg.a .body { font-size:15.5px; }
+  html body:not(.shell-winds) #main > .msg.a .body { font-size:calc(var(--fs) + .5px); }
   html body:not(.shell-winds) #main > .msg.u .msg-inner { border-color:transparent; padding:10px 16px; }
   html body:not(.shell-winds) #main .work-group:not(.failed):not(.running) { border-color:transparent; border-radius:var(--r-sm); }
   html body:not(.shell-winds) #main .work-group:not(.failed):not(.running) > summary { min-height:34px; padding:6px 10px; border:0; border-radius:var(--r-sm); }

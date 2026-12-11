@@ -1583,8 +1583,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun loadConnections() {
         val c = _conn.value
         viewModelScope.launch {
+            if (_connections.value == null) _connectionsMsg.value = ""
             _connections.value = try { withContext(Dispatchers.IO) { c.api().getConnections() } } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                // El motiu a la targeta: abans es quedava «Carregant connexions…» i «Torna-ho a provar» semblava no fer res.
+                _connectionsMsg.value = "⚠ " + serverReasonText(e.message.orEmpty()).take(240)
                 null
             }
         }
@@ -1989,7 +1992,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Un avís per a la persona: si porta l'excepció crua d'un servidor que no
      *  respon («failed to connect to /10.0.2.2 (port …) after 15000ms»), en
      *  paraules. Unes 60 crides hi passen `e.message`. */
-    fun notify(t: String) { _notice.value = if (rawNetworkError(t)) appText("app.status.unreachable") else t }
+    fun notify(t: String) { _notice.value = if (rawNetworkError(t)) appText("app.status.unreachable") else serverReasonText(t) }
     fun clearNotice() { _notice.value = "" }
 
     /**
@@ -5279,7 +5282,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 val got = withContext(Dispatchers.IO) { source.api().getNotes(query) }
                 if (isCompanionOrigin(source, epoch) && query == savedNotesQuery) _savedNotes.value = got
             } catch (e: Exception) {
-                if (isCompanionOrigin(source, epoch)) notify(appText("saved.loadError", e.message.orEmpty()))
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                // Una llista buida en lloc de null: si no, la barra de càrrega de Desat girava per sempre.
+                if (_savedNotes.value == null) _savedNotes.value = NotesPage(emptyList(), emptyList(), emptyList(), 0)
+                notify(appText("saved.loadError", e.message.orEmpty()))
             }
         }
     }
@@ -5329,8 +5335,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         return withContext(Dispatchers.IO) { source.api().saveNote(input) }
     }
 
-    /** Desa; onDone(false) si la nota ha canviat mentre s'editava. */
-    fun saveNote(input: NoteInput, onDone: (Boolean) -> Unit = {}) {
+    /** Desa; onDone(true) desada, (false) la nota ha canviat mentre s'editava, (null) no s'ha pogut desar
+     *  (massa llarga, esborrada, sense xarxa): l'editor es queda obert amb el text. Abans es tancava i es perdia. */
+    fun saveNote(input: NoteInput, onDone: (Boolean?) -> Unit = {}) {
         val source = _conn.value
         viewModelScope.launch {
             try {
@@ -5341,8 +5348,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 openNote(saved.id)
                 loadNotes()
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 notify(appText("notes.saveError", e.message.orEmpty()))
-                onDone(true)
+                onDone(null)
             }
         }
     }
@@ -5357,7 +5365,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun setNoteBody(n: Note, body: String) {
         _openNote.value = _openNote.value?.let { d -> if (d.note.id == n.id) d.copy(note = d.note.copy(body = body)) else d }
         saveNote(NoteInput(n.id, n.title, body, n.notebook, n.tags, n.private, n.locked, n.updated, n.noRemind)) { ok ->
-            if (!ok) { notify(appText("notes.changed")); openNote(n.id) }
+            if (ok == false) { notify(appText("notes.changed")); openNote(n.id) }
         }
     }
 
@@ -7625,6 +7633,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * es reinicia, torna a començar, i el que es mirava (pestanya, editor) es queda.
      * Un document de text el segueix la pàgina de la web amb el seu stream: aquí només es llegeix.
      */
+    /** Un document que no es pot obrir (esborrat, sense permís): torna a la llista, amb l'avís del motiu.
+     *  Abans es quedava «Obrint el document…» per sempre. */
+    private fun docGone(ref: DocRef) {
+        if (_docOpen.value?.id == ref.id) _docOpen.value = null
+    }
+
     suspend fun followDoc(ref: DocRef) {
         val job = currentCoroutineContext().job
         val id = ref.id
@@ -7656,10 +7670,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 // Un 502/503 és el servidor que es reinicia: es torna a provar. La resta no es resoldrà sola.
                 if (!e.message.orEmpty().startsWith("HTTP 5")) {
                     notify(appText("docs.error", e.message.orEmpty()))
+                    docGone(ref)
                     return
                 }
             } catch (e: Exception) {
                 notify(appText("docs.error", e.message.orEmpty()))
+                docGone(ref)
                 return
             }
             delay(2000)

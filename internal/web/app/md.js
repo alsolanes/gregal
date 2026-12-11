@@ -56,6 +56,9 @@
     // ![alt](/api/winds/image?id=…) — una imatge que ha fet un vent: l'API vol
     // la clau, així que l'app la baixa i hi posa el src (attach.js).
     t = t.replace(/!\[([^\]\n]*)\]\((\/api\/winds\/image\?id=[a-f0-9]{24}\.(?:jpg|png|webp))\)/g, (m, alt, src) => keep('<img class="md-img gregal-img" data-gregal-img="' + src + '" alt="' + plain(alt) + '" loading="lazy">'));
+    // ![foto](gregal-image:ID) — una foto que has enviat des del mòbil: es baixa d'/api/office/download
+    // com les dels vents (attach.js). Abans el web en deixava només el text «!foto».
+    t = t.replace(/!\[([^\]\n]*)\]\(gregal-image:([A-Za-z0-9_-]{4,80})\)/g, (m, alt, id) => keep('<img class="md-img gregal-img" data-gregal-img="/api/office/download?id=' + id + '" alt="' + plain(alt) + '" loading="lazy">'));
     // [text](/api/winds/doc?…) — un document que ha fet un vent (o un adjunt
     // editat, o el Word que torna l'eina doc): l'app el baixa amb la seva
     // autenticació (attach.js). El text de l'enllaç es queda fora del
