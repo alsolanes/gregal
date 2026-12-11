@@ -1,18 +1,20 @@
 /* Codi: l'aspecte del mode Codi (web i escriptori), l'última capa.
 
-   Referència: els agents de codi d'escriptori d'ara. Una sola idea guia
-   tot el full: la conversa és text, no targetes.
-   - Paleta neutra (grisos sense to blau), un fons i dues superfícies; les
-     vores són filets de 8 % i només hi són quan separen alguna cosa.
-   - Lletra del sistema per a la interfície i la conversa; mono només per
-     al codi, les rutes i les ordres.
-   - El teu missatge és una bombolla gris; la resposta, text pla.
-   - La feina d'un torn és una fila de text («Ha treballat 6s · 3 eines ›»);
-     oberta, una línia per eina. Cada eina s'obre en un bloc de sortida i
-     les edicions es veuen com un diff amb números i fons verd i vermell.
-   - Treballant: una línia amb un brill que hi passa per sobre.
-   - El compositor: una caixa arrodonida amb els selectors a dins i el
-     botó d'enviar del color de la tinta.
+   Referència: els agents de codi d'escriptori d'ara. Les idees que guien
+   el full:
+   - Superfícies càlides (gris carbó en fosc, paper en clar), un sol color
+     d'accent, el de la marca, per al botó d'enviar i el focus.
+   - La conversa és text: el teu missatge és una bombolla a la dreta; la
+     resposta, text pla ample, amb títols i llistes amb aire.
+   - La feina d'un torn és una fila («Ha treballat 26s · 4 eines ──── ›»);
+     oberta, una fila per eina amb la seva icona. Una eina oberta és una
+     targeta: la mateixa fila fa de capçalera i a sota hi ha la sortida o
+     el diff, amb números i fons verd i vermell.
+   - El compositor és una caixa gran i arrodonida que flota sobre el fil.
+   - La portada: una salutació gran amb lletra de llibre, el compositor i
+     suggeriments en pastilles.
+   - Moviment curt: els missatges entren, les files es pinten en passar-hi
+     per sobre i la línia de treball té un brill.
 
    Només el mode Codi: html.mode-dev / html.mode-simple (app/mode-simple.js)
    no existeixen a Vents ni a Jocs. Els temes de marca (gpt, claude…) i
@@ -22,265 +24,335 @@
 /* ---------- Paleta ---------- */
 :root:is(.mode-dev, .mode-simple):is([data-theme="dark"], :not([data-theme])) {
   color-scheme:dark;
-  --bg:#1C1C1B; --sidebar:#161615; --panel:#161615;
-  --surface:#262625; --surface-hi:#30302E; --composer:#262625;
-  --line:rgba(255,255,255,.08); --line-hi:rgba(255,255,255,.13); --edge:rgba(255,255,255,.13);
-  --ink:#F4F3F0; --text:#E2E1DC; --muted:#A8A6A0; --faint:#9A9891;
-  --hover:rgba(255,255,255,.055); --hover-alt:rgba(255,255,255,.085);
+  --bg:#262624; --sidebar:#1F1E1D; --panel:#1F1E1D;
+  --surface:#30302E; --surface-hi:#3A3936; --composer:#30302E;
+  --line:rgba(255,255,255,.08); --line-hi:rgba(255,255,255,.14); --edge:rgba(255,255,255,.14);
+  --ink:#FAF9F5; --text:#E8E6DE; --muted:#B0ADA3; --faint:#9C998F;
+  --hover:rgba(255,255,255,.05); --hover-alt:rgba(255,255,255,.085);
   --accent-soft:rgba(255,255,255,.07); --accent-soft-hi:rgba(255,255,255,.12);
-  --codi-fons:#1F1F1E; --codi-vora:var(--line);
-  --user-bubble:#30302E; --on-user-bubble:var(--ink);
-  --send-bg:#F4F3F0; --send-fg:#1C1C1B; --send-glow:transparent;
-  --diff-add:rgba(87,171,90,.11); --diff-add-ink:#7DD38A;
-  --diff-del:rgba(229,83,75,.12); --diff-del-ink:#F38B82;
-  --shimmer:rgba(255,255,255,.85);
+  --codi-fons:#1F1E1D; --codi-cap:#2A2927; --codi-vora:var(--line);
+  --user-bubble:#141413; --on-user-bubble:var(--ink);
+  --codi-accent:#E0803C; --codi-on-accent:#1F1E1D;
+  --accent:var(--codi-accent); --accent-hi:#EB9A63; --on-accent:var(--codi-on-accent);
+  --send-bg:var(--codi-accent); --send-fg:var(--codi-on-accent); --send-glow:transparent;
+  --diff-add:rgba(87,171,90,.14); --diff-add-ink:#86D993;
+  --diff-del:rgba(229,83,75,.15); --diff-del-ink:#F59A92;
+  --shimmer:rgba(255,255,255,.9);
+  --codi-mono-w:350;
+  --ombra:rgba(0,0,0,.45);
 }
 :root:is(.mode-dev, .mode-simple)[data-theme="light"] {
   color-scheme:light;
-  --bg:#FFFFFF; --sidebar:#F7F7F5; --panel:#F7F7F5;
-  --surface:#F3F3F1; --surface-hi:#EAEAE7; --composer:#FFFFFF;
-  --line:rgba(0,0,0,.08); --line-hi:rgba(0,0,0,.13); --edge:rgba(0,0,0,.13);
-  --ink:#1A1A19; --text:#2B2B29; --muted:#5E5D59; --faint:#6A6964;
-  --hover:rgba(0,0,0,.045); --hover-alt:rgba(0,0,0,.07);
-  --accent-soft:rgba(0,0,0,.05); --accent-soft-hi:rgba(0,0,0,.09);
-  --codi-fons:#F8F8F6; --codi-vora:var(--line);
-  --user-bubble:#F0F0EE; --on-user-bubble:var(--ink);
-  --send-bg:#1A1A19; --send-fg:#FFFFFF; --send-glow:transparent;
-  --diff-add:rgba(46,160,67,.12); --diff-add-ink:#1A7F37;
-  --diff-del:rgba(207,34,46,.10); --diff-del-ink:#CF222E;
-  --shimmer:rgba(0,0,0,.75);
-  --ombra:rgba(0,0,0,.10);
+  --bg:#FAF9F5; --sidebar:#F3F1EA; --panel:#F3F1EA;
+  --surface:#F0EEE6; --surface-hi:#E8E5DA; --composer:#FFFFFF;
+  --line:rgba(31,30,29,.10); --line-hi:rgba(31,30,29,.16); --edge:rgba(31,30,29,.16);
+  --ink:#141413; --text:#2F2E2B; --muted:#5F5D57; --faint:#6E6B63;
+  --hover:rgba(31,30,29,.05); --hover-alt:rgba(31,30,29,.08);
+  --accent-soft:rgba(31,30,29,.05); --accent-soft-hi:rgba(31,30,29,.09);
+  --codi-fons:#FFFFFF; --codi-cap:#F5F3EC; --codi-vora:var(--line);
+  --user-bubble:#EDEAE0; --on-user-bubble:var(--ink);
+  --codi-accent:#B5571F; --codi-on-accent:#FFFFFF;
+  --accent:var(--codi-accent); --accent-hi:#9E4A18; --on-accent:var(--codi-on-accent);
+  --send-bg:var(--codi-accent); --send-fg:var(--codi-on-accent); --send-glow:transparent;
+  --diff-add:rgba(46,160,67,.13); --diff-add-ink:#1A7F37;
+  --diff-del:rgba(207,34,46,.10); --diff-del-ink:#C4232D;
+  --shimmer:rgba(0,0,0,.8);
+  --ombra:rgba(31,30,29,.14);
 }
 /* Lletra del sistema als temes de casa (una marca o Preferències la poden
-   canviar amb --font, com abans). */
+   canviar amb --font, com abans); el codi, en Cascadia si hi és. */
 :root:is(.mode-dev, .mode-simple):is([data-theme="dark"], [data-theme="light"], [data-theme="negre"], :not([data-theme])) {
   --instr-text:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Inter",system-ui,"Helvetica Neue",sans-serif;
+  --codi-serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+  --mono:"Cascadia Mono","Cascadia Code","SF Mono",ui-monospace,Menlo,Consolas,monospace;
   --r-sm:8px; --r-lg:12px;
+  /* Icones de les eines (una màscara: prenen el color del text). */
+  --ico-file:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M4 1.75h5l3 3v9.5H4z M9 1.75v3h3'/%3E%3C/svg%3E");
+  --ico-edit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E");
+  --ico-run:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='1.75' y='2.75' width='12.5' height='10.5' rx='2'/%3E%3Cpath d='M4.75 6.25L6.75 8l-2 1.75 M8.5 10h2.75'/%3E%3C/svg%3E");
+  --ico-search:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.25'/%3E%3Cpath d='M10.25 10.25l3.25 3.25'/%3E%3C/svg%3E");
+  --ico-folder:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M1.75 4V12.5h12.5V5.5H8L6.5 4z'/%3E%3C/svg%3E");
+  --ico-web:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3'%3E%3Ccircle cx='8' cy='8' r='6.25'/%3E%3Cpath d='M1.75 8h12.5 M8 1.75c2.2 2.4 2.2 10.1 0 12.5 M8 1.75c-2.2 2.4-2.2 10.1 0 12.5'/%3E%3C/svg%3E");
+  --ico-tool:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'%3E%3Cpath d='M8 1.75l5.5 3.1v6.3L8 14.25l-5.5-3.1v-6.3z M2.5 4.85L8 8l5.5-3.15 M8 8v6.25'/%3E%3C/svg%3E");
+  --ico-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  --ico-x:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4.5 4.5l7 7 M11.5 4.5l-7 7'/%3E%3C/svg%3E");
 }
 
 /* Les capes d'abans (refine.css, polish.css) fan servir cadenes de fins a
    vuit classes; :not(#codi#codi) dona a tot aquest bloc el pes de dos ids
    perquè guanyi sense !important ni repetir selectors. */
 :root:is(.mode-dev, .mode-simple) body:not(.shell-winds):not(#codi#codi) {
-  /* ---------- Fil: cap element s'encongeix ----------
-     #main és una columna flex amb alçada fixa: un grup de feina (overflow
-     hidden) s'hi encongia i, obert, en quedava a la vista mitja línia. */
-  #main > * { flex-shrink:0; }
-  #main > .msg, #main > .wg-live { max-width:760px; }
+  background:var(--bg);
 
-  /* ---------- Barra lateral ---------- */
+  /* ---------- Rail i barra lateral: una sola columna de color ---------- */
+  #appRail { background:var(--sidebar); border-right:0; }
+  #appRail .rail-btn { border-radius:10px; color:var(--faint); transition:background-color .12s, color .12s; }
+  #appRail .rail-btn:hover { background:var(--hover); color:var(--ink); }
+  #appRail .rail-btn.active { background:var(--hover-alt); color:var(--ink); }
+  #appRail .rail-btn.active::before { display:none; }
   #side { background:var(--sidebar); border-right:1px solid var(--line); }
   #side .brand { border-bottom:0; }
-  #side .side-quick-btn.primary { min-height:34px; border:0; background:transparent; font-weight:500; font-size:var(--t2); color:var(--ink); }
+  #side .brand .brand-mark { display:none; }
+  #side .rail-brand { font-size:15px; font-weight:600; letter-spacing:-.01em; color:var(--ink); }
+  #side .side-quick-btn.primary { min-height:36px; border:0; border-radius:10px; background:transparent; font-weight:500; font-size:var(--t2); color:var(--ink); }
+  #side .side-quick-btn.primary > span:first-child { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--codi-accent); color:var(--codi-on-accent); }
+  #side .side-quick-btn.primary > span:first-child svg { width:14px; height:14px; stroke-width:2.2; }
   #side .side-quick-btn.primary:hover { background:var(--hover); }
-  #side .conv-search input, #side #convSearch { height:32px; border:0; border-radius:var(--r-sm); background:var(--hover); font-size:var(--t2); }
-  #side :is(.sidebar-section-head, .conv-head, .conv-grup) { font-size:var(--t1); font-weight:500; color:var(--faint); padding-top:14px; }
-  #side .conv { min-height:32px; padding:0 10px; border-radius:var(--r-sm); font-size:var(--t2); color:var(--text); }
+  #side .conv-search input, #side #convSearch { height:34px; border:0; border-radius:10px; background:var(--hover); font-size:var(--t2); }
+  #side :is(.sidebar-section-head, .conv-head, .conv-grup) { font-size:var(--t1); font-weight:500; color:var(--faint); padding-top:16px; letter-spacing:.01em; }
+  #side .conv { min-height:32px; padding:0 10px; border-radius:var(--r-sm); font-size:var(--t2); color:var(--text); transition:background-color .12s; }
   #side .conv::before { display:none; }
   #side .conv .conv-t { font-weight:400; }
   #side .conv:hover { background:var(--hover); }
   #side :is(.conv.active, .conv.current) { background:var(--hover-alt); color:var(--ink); }
   #side :is(.conv.active, .conv.current) .conv-t { font-weight:500; }
   #side .conv .conv-p { font-size:var(--t1); color:var(--faint); border:0; background:none; padding:0; }
-  /* La marca ja és al rail: a la barra, només el nom, alineat amb la resta. */
-  #side .brand .brand-mark { display:none; }
-  /* Les converses d'un projecte, sense la línia de l'arbre; «Mostra'n més»
-     alineat amb els títols. */
   #side .project-conversations { border-left:0; margin-left:14px; padding-left:0; }
   #side .conv-more { padding:4px 10px; color:var(--faint); font-size:var(--t1); }
   #side .conv-more:hover { color:var(--ink); }
 
-  /* ---------- Capçalera ---------- */
-  #top { min-height:48px; height:48px; border-bottom:1px solid transparent; background:var(--bg); gap:6px; }
-  #top .icon-btn { width:30px; height:30px; border-radius:var(--r-sm); color:var(--muted); }
+  /* ---------- Capçalera: prima i sense filet ---------- */
+  #top { min-height:46px; height:46px; border-bottom:0; background:var(--bg); gap:6px; }
+  #top .icon-btn { width:30px; height:30px; border-radius:var(--r-sm); color:var(--muted); transition:background-color .12s, color .12s; }
   #top .icon-btn:hover { background:var(--hover); color:var(--ink); }
   #top .folder-chip { border:0; border-radius:var(--r-sm); }
   #top .folder-chip:hover { background:var(--hover); }
   #top .folder-chip-main { font-family:inherit; font-size:var(--t2); font-weight:500; color:var(--text); }
   #top #branch { border:0; font-family:var(--mono); font-size:var(--t1); color:var(--faint); padding:0 4px; background:none; }
-  #top .top-session-title { font-size:var(--t2); font-weight:500; color:var(--ink); }
+  #top .top-session-title { font-size:var(--t2); font-weight:400; color:var(--muted); }
   #top .nav-badge { background:var(--surface-hi); color:var(--text); }
 
-  /* ---------- Missatges ---------- */
-  #main .msg.u .msg-inner { background:var(--user-bubble); color:var(--on-user-bubble); border:0; box-shadow:none;
-    border-radius:18px; padding:9px 16px; max-width:min(85%, 620px); }
-  #main .msg.u .body { font-size:var(--fs); line-height:1.55; }
+  /* ---------- Fil ---------- */
+  /* #main és una columna flex amb alçada fixa: un grup de feina (overflow
+     hidden) s'hi encongia i, obert, en quedava a la vista mitja línia. */
+  #main > * { flex-shrink:0; }
+  #main > .msg, #main > .wg-live { max-width:760px; }
+  #main { scrollbar-width:thin; scrollbar-color:var(--line-hi) transparent; }
+  #main > .msg { animation:codi-entra .22s cubic-bezier(.2,.7,.3,1) both; }
+  /* Ritme: cada torn comença amb aire; dins del torn, junt. */
+  #main > .msg.u { margin-top:28px; margin-bottom:6px; }
+  #main > .msg.u:first-child { margin-top:8px; }
+
+  /* El teu missatge: una bombolla a la dreta. */
+  #main .msg.u .msg-inner { margin-left:auto; background:var(--user-bubble); color:var(--on-user-bubble); border:0; box-shadow:none;
+    border-radius:20px; padding:10px 18px; max-width:min(80%, 600px); }
+  #main .msg.u .body { font-size:var(--fs); line-height:1.6; }
+  #main .msg.u .msg-acts { justify-content:flex-end; }
+  /* La resposta: text pla, ample. */
   #main .msg.a .agent-glyph { display:none; }
-  #main .msg.a .body { font-size:var(--fs); line-height:1.65; color:var(--text); }
-  #main .msg.a .body :is(strong, b, h1, h2, h3, h4) { color:var(--ink); }
+  #main .msg.a .body { font-size:15.5px; line-height:1.7; color:var(--text); }
+  #main .msg.a .body :is(strong, b) { color:var(--ink); font-weight:600; }
+  #main .msg.a .body :is(h1, h2, h3, h4) { color:var(--ink); font-weight:600; letter-spacing:-.01em; line-height:1.3; margin:1.3em 0 .5em; }
+  #main .msg.a .body h1 { font-size:21px; }
+  #main .msg.a .body h2 { font-size:18px; }
+  #main .msg.a .body :is(h3, h4) { font-size:15.5px; }
+  #main .msg.a .body > :first-child { margin-top:0; }
+  #main .msg.a .body :is(p, ul, ol) { margin:.55em 0 .75em; }
+  #main .msg.a .body li { margin:.3em 0; padding-left:2px; }
+  #main .msg.a .body li::marker { color:var(--faint); }
+  #main .msg.a .body a { color:var(--codi-accent); text-decoration:underline; text-decoration-color:color-mix(in srgb, var(--codi-accent) 40%, transparent); text-underline-offset:3px; }
+  #main .msg.a .body blockquote { margin:.8em 0; padding:0 0 0 14px; border-left:2px solid var(--line-hi); color:var(--muted); }
+  #main .msg.a .body hr { border:0; border-top:1px solid var(--line); margin:1.4em 0; }
+  #main .msg.a .body table { border-collapse:collapse; font-size:var(--t2); }
+  #main .msg.a .body :is(th, td) { border:0; border-bottom:1px solid var(--line); padding:6px 12px 6px 0; text-align:left; }
+  #main .msg.a .body th { color:var(--ink); font-weight:600; }
   #main .msg-acts .msg-act { color:var(--faint); border-radius:6px; }
   #main .msg-acts .msg-act:hover { background:var(--hover); color:var(--ink); }
 
-  /* Codi dins del text: gris, sense vora. */
-  #main .body :not(pre) > code { padding:.1em .36em; border:0; border-radius:5px; background:var(--hover-alt); color:var(--ink); font-size:.86em; }
-  #main .body code.fref { text-decoration:none; cursor:pointer; }
+  /* Codi dins del text: gris, sense vora, en Cascadia. */
+  #main .body :not(pre) > code { padding:.12em .38em; border:0; border-radius:5px; background:var(--hover-alt); color:var(--ink); font-family:var(--mono); font-size:.85em; }
+  #main .body code.fref { text-decoration:none; cursor:pointer; color:var(--codi-accent); }
   #main .body code.fref:hover { text-decoration:underline; text-underline-offset:2px; }
-  /* Blocs de codi: el fons del codi, un filet i la capçalera en línia. */
-  #main .body :has(> .codehead):has(> pre) { border:1px solid var(--line); border-radius:var(--r-lg); background:var(--codi-fons); }
-  #main .body :has(> .codehead) > .codehead { background:transparent; border-bottom:0; padding:7px 10px 0 14px; font-size:var(--t1); color:var(--faint); }
-  #main .body :has(> .codehead) > pre { border:0; background:transparent; padding:8px 14px 12px; font-size:var(--t2); line-height:1.55; }
-  #main .codehead .copybtn { border:0; background:transparent; color:var(--faint); font-size:var(--t1); border-radius:6px; padding:2px 6px; }
+  #main :is(pre, code) { tab-size:4; font-weight:var(--codi-mono-w, 400); }
+  /* Blocs de codi: una targeta amb capçalera. */
+  #main .body :has(> .codehead):has(> pre) { border:1px solid var(--line); border-radius:var(--r-lg); background:var(--codi-fons); overflow:hidden; }
+  #main .body :has(> .codehead) > .codehead { display:flex; align-items:center; min-height:34px; background:var(--codi-cap); border-bottom:1px solid var(--line);
+    padding:0 8px 0 14px; font-family:var(--mono); font-size:var(--t1); color:var(--muted); }
+  #main .body :has(> .codehead) > pre { border:0; background:transparent; padding:12px 14px 14px; font-family:var(--mono); font-size:13px; font-weight:var(--codi-mono-w, 400); line-height:1.6; }
+  #main .codehead .copybtn { margin-left:auto; border:0; background:transparent; color:var(--faint); font-family:var(--instr-text); font-size:var(--t1); border-radius:6px; padding:3px 8px; }
   #main .codehead .copybtn:hover { background:var(--hover); color:var(--ink); }
 
   /* ---------- Feina d'un torn ---------- */
-  #main .work-group, #main .work-group.running, #main .work-group.failed { border:0; border-radius:0; background:transparent; padding:0; overflow:visible; margin-top:2px; margin-bottom:2px; }
-  #main .work-group > summary { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 6px 0 0; margin:0;
-    border:0; border-radius:var(--r-sm); background:transparent; font-size:var(--t2); color:var(--muted); cursor:pointer; list-style:none; }
+  #main .work-group, #main .work-group.running, #main .work-group.failed { border:0; border-radius:0; background:transparent; padding:0; overflow:visible; margin-top:2px; margin-bottom:4px; }
+  /* Plegada: una fila amb un filet que arriba fins a la dreta. */
+  #main .work-group > summary { display:flex; align-items:center; gap:7px; min-height:30px; padding:0; margin:0; width:100%;
+    border:0; border-radius:0; background:transparent; font-size:var(--t2); color:var(--muted); cursor:pointer; list-style:none; }
   #main .work-group > summary::-webkit-details-marker { display:none; }
   #main .work-group > summary::before { display:none; }
-  #main .work-group > summary::after { content:""; display:inline-block; width:6px; height:6px; margin:0 0 1px 3px; border:solid currentColor;
-    border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); opacity:.7; transition:transform .15s; }
-  #main .work-group[open] > summary::after { transform:rotate(45deg); margin-bottom:3px; }
+  #main .work-group > summary .wg-logo { display:none; }
+  #main .work-group > summary .wg-now { order:3; display:block; flex:1 1 auto; min-width:24px; height:1px; margin:0 2px 0 6px; background:var(--line); font-size:0; }
+  #main .work-group > summary::after { order:4; content:""; flex:none; width:6px; height:6px; margin:0 4px 2px; border:solid currentColor;
+    border-width:0 1.5px 1.5px 0; transform:rotate(45deg); opacity:.7; transition:transform .18s; }
+  #main .work-group[open] > summary::after { transform:rotate(-135deg); margin-bottom:-3px; }
   #main .work-group > summary:hover { background:transparent; color:var(--ink); }
   #main .work-group[open] > summary { border-bottom:0; }
-  /* En marxa no hi ha capçalera: la feina es llegeix al fil i a baix hi ha la línia viva. */
   #main .work-group.running > summary { display:none; }
-  #main .work-group .wg-label { order:0; color:inherit; font-weight:400; }
+  #main .work-group .wg-label { order:0; color:inherit; font-weight:500; }
   #main .work-group :is(.wg-time, .wg-meta) { order:1; font-family:inherit; font-size:var(--t2); color:var(--faint); }
-  #main .work-group .wg-meta:not(:empty)::before { content:"·"; margin-right:6px; }
+  #main .work-group .wg-meta:not(:empty)::before { content:"·"; margin-right:7px; }
   #main .work-group .wg-time:empty, #main .work-group .wg-meta:empty { display:none; }
-  #main .work-group > summary :is(.retro-open, .replay-open) { opacity:0; transition:opacity .15s; }
+  #main .work-group > summary :is(.retro-open, .replay-open) { order:2; opacity:0; transition:opacity .15s; }
   #main .work-group > summary:hover :is(.retro-open, .replay-open), #main .work-group > summary :is(.retro-open, .replay-open):focus-visible { opacity:1; }
+  #main .work-group > summary:not(:hover):not(:focus-within) :is(.retro-open, .replay-open) { display:none; }
   #main .work-group.failed .wg-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--red); }
-  /* El cos: una línia vertical fina, sense caixa. */
-  #main .work-group .wg-body, #main .work-group:not(.running) .wg-body { display:flex; flex-direction:column; gap:2px;
-    margin:4px 0 6px 5px; padding:2px 0 2px 16px; border:0; border-left:1px solid var(--line-hi); }
-  #main .work-group.running .wg-body { margin-left:0; padding-left:0; border-left:0; }
+  /* Oberta: les eines, una sota l'altra, sense caixa. */
+  #main .work-group .wg-body, #main .work-group:not(.running) .wg-body { display:flex; flex-direction:column; gap:1px;
+    margin:4px 0 10px; padding:0; border:0; animation:codi-apareix .18s ease-out both; }
+  #main .work-group.running .wg-body { margin-left:0; padding-left:0; border-left:0; animation:none; }
   #main .wg-body > .msg { width:auto; max-width:none; margin:0; }
-  #main .wg-body > .msg.a .body, #main .wg-body > .msg.a.working .body { font-size:var(--t2); line-height:1.6; color:var(--muted); opacity:1; }
+  #main .wg-body > .msg.a .body, #main .wg-body > .msg.a.working .body { font-size:var(--t2); line-height:1.6; color:var(--muted); opacity:1; padding:2px 0 4px; }
   /* El resum automàtic («Ha editat fitxers» i les seves pastilles) repeteix
      les eines que ja hi ha a sota: només surt si no n'hi ha cap. */
   #main .wg-body:has(details.tool) > .msg.t.step-auto { display:none; }
   #main .wg-body:has(details.tool) .step-chips { display:none; }
-  #main .codeblock.diff > pre { padding:4px 0 6px; }
 
-  /* Una eina: una fila de text. Verb en tinta, l'objectiu en mono. */
-  #main .msg.t details.tool { border:0; border-radius:var(--r-sm); background:transparent; padding:0; margin:0; font-family:inherit; }
-  #main .msg.t details.tool > summary { display:flex; align-items:center; gap:8px; min-height:28px; padding:2px 8px; margin:0 0 0 -8px;
-    border-radius:var(--r-sm); font-size:var(--t2); color:var(--muted); cursor:pointer; list-style:none; }
+  /* Una eina: icona, verb i objectiu, en una fila. */
+  #main .msg.t details.tool { border:1px solid transparent; border-radius:var(--r-lg); background:transparent; padding:0; margin:0; font-family:inherit;
+    transition:background-color .15s, border-color .15s; }
+  #main .msg.t details.tool > summary { display:flex; align-items:center; gap:9px; min-height:30px; padding:3px 10px; margin:0 0 0 -11px;
+    border-radius:var(--r-sm); font-size:var(--t2); color:var(--muted); cursor:pointer; list-style:none; transition:background-color .12s; }
   #main .msg.t details.tool > summary::-webkit-details-marker, #main .msg.t details.tool > summary::before { display:none; content:none; }
   #main .msg.t details.tool > summary:hover { background:var(--hover); }
-  #main .msg.t details.tool > summary > b { font-weight:500; color:var(--text); }
-  #main .msg.t details.tool .targs { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); font-size:var(--t1); color:var(--muted); }
-  #main .msg.t details.tool .tmeta { font-family:var(--mono); font-size:var(--t1); color:var(--faint); }
-  #main .msg.t details.tool.done .tspin::before { background:var(--faint); }
-  #main .msg.t details.tool.failed .tspin, #main .msg.t details.tool.failed > summary > b { color:var(--red); }
-  /* +4 −1 en verd i vermell quan la fila ho diu així. */
+  #main .msg.t details.tool > summary > b { flex:none; font-weight:500; color:var(--text); }
+  #main .msg.t details.tool .targs { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); font-size:12.5px; color:var(--muted); }
+  #main .msg.t details.tool .tmeta { margin-left:auto; padding:0; border:0; background:none; font-family:var(--mono); font-size:var(--t1); color:var(--faint); white-space:nowrap; }
   #main .msg.t details.tool .tmeta .add { color:var(--diff-add-ink); }
   #main .msg.t details.tool .tmeta .del { color:var(--diff-del-ink); }
-  /* Oberta: els arguments i la sortida en un sol bloc. */
-  #main .msg.t details.tool[open] { background:transparent; border-radius:0; overflow:visible; }
-  #main .msg.t details.tool[open] > summary { background:transparent; padding:2px 8px; }
-  #main .msg.t details.tool .tmeta { border:0; background:none; padding:0; }
-  #main .msg.t details.tool > :is(.tool-args, .out) { margin:4px 0 8px; }
+  /* La icona: el tipus d'eina quan ha acabat; la roda mentre treballa. */
+  #main .msg.t details.tool:is(.done, .failed) .tspin { flex:none; width:15px; height:15px; font-size:0; color:var(--faint); animation:none; border:0;
+    background:currentColor; -webkit-mask:var(--ico, var(--ico-tool)) center/15px no-repeat; mask:var(--ico, var(--ico-tool)) center/15px no-repeat; }
+  #main .msg.t details.tool:is(.done, .failed) .tspin::before { content:none; display:none; }
+  #main .msg.t details.tool:has(> summary > b:is([title="read"], [title="read_image"], [title="office_read"], [title="todoread"])) { --ico:var(--ico-file); }
+  #main .msg.t details.tool:has(> summary > b:is([title="edit"], [title="patch"], [title="write"], [title="office_edit"], [title="office_create"], [title="todowrite"])) { --ico:var(--ico-edit); }
+  #main .msg.t details.tool:has(> summary > b:is([title="bash"], [title="bash_background"], [title="bash_output"], [title="bash_kill"], [title="git_commit"])) { --ico:var(--ico-run); }
+  #main .msg.t details.tool:has(> summary > b:is([title="grep"], [title="knowledge_search"])) { --ico:var(--ico-search); }
+  #main .msg.t details.tool:has(> summary > b:is([title="glob"], [title="ls"])) { --ico:var(--ico-folder); }
+  #main .msg.t details.tool:has(> summary > b:is([title="web_search"], [title="web_fetch"], [title="browser"])) { --ico:var(--ico-web); }
+  #main .msg.t details.tool.failed .tspin { color:var(--red); --ico:var(--ico-x); }
+  #main .msg.t details.tool.failed > summary > b { color:var(--red); }
+  /* Oberta: una targeta. La mateixa fila fa de capçalera i a sota hi ha la
+     sortida (o el diff, si és una edició). */
+  #main .msg.t details.tool[open] { margin:6px 0 8px; border-color:var(--line); background:var(--codi-fons); overflow:hidden; }
+  #main .msg.t details.tool[open] > summary { margin:0; padding:6px 12px; border-radius:0; background:var(--codi-cap); border-bottom:1px solid var(--line); }
+  #main .msg.t details.tool[open] > summary:hover { background:var(--codi-cap); }
+  /* «Explorat 3 fitxers» agrupa lectures i cerques: obert, és una llista
+     de files, no una targeta amb targetes a dins. */
+  #main .msg.t.explore-fold > .body > details.tool { --ico:var(--ico-search); }
+  #main .msg.t.explore-fold > .body > details.tool[open] { margin:0; border-color:transparent; background:transparent; overflow:visible; }
+  #main .msg.t.explore-fold > .body > details.tool[open] > summary { margin:0 0 0 -11px; padding:3px 10px; border:0; border-radius:var(--r-sm); background:transparent; }
+  #main .msg.t.explore-fold > .body > details.tool[open] > summary:hover { background:var(--hover); }
+  #main .msg.t.explore-fold .explore-list { margin:0 0 4px 6px; padding:0 0 0 14px; border-left:1px solid var(--line-hi); }
+  #main .msg.t details.tool > :is(.tool-args, .out) { margin:0; }
   #main .msg.t details.tool .tool-args { position:relative; padding:0; }
   /* Els arguments en JSON només si l'eina no ha tornat res: la fila ja diu
      el fitxer o l'ordre. */
   #main .msg.t details.tool:has(> .out:not(:empty)) > .tool-args { display:none; }
-  #main .msg.t details.tool .tool-args pre { margin:0; padding:8px 12px; border:1px solid var(--line); border-radius:var(--r-sm);
-    background:var(--codi-fons); font-size:var(--t1); line-height:1.5; max-height:160px; overflow:auto; }
-  #main .msg.t details.tool .tool-copy { top:4px; right:4px; border:0; background:transparent; color:var(--faint); font-size:var(--t1); }
-  #main .msg.t details.tool .out { max-height:360px; overflow:auto; padding:8px 12px; border:1px solid var(--line); border-radius:var(--r-sm);
-    background:var(--codi-fons); font-family:var(--mono); font-size:var(--t1); line-height:1.55; color:var(--text); }
+  #main .msg.t details.tool .tool-args pre { margin:0; padding:10px 14px; border:0; border-radius:0; background:transparent;
+    font-family:var(--mono); font-size:var(--t1); line-height:1.55; max-height:180px; overflow:auto; }
+  #main .msg.t details.tool .tool-copy { top:6px; right:6px; border:0; background:transparent; color:var(--faint); font-size:var(--t1); }
+  #main .msg.t details.tool .out { max-height:360px; overflow:auto; padding:10px 14px 12px; border:0; border-radius:0; background:transparent;
+    font-family:var(--mono); font-size:12.5px; font-weight:var(--codi-mono-w, 400); line-height:1.6; color:var(--text); scrollbar-width:thin; }
   #main .msg.t details.tool .out p { margin:0; white-space:pre-wrap; word-break:break-word; }
   #main .msg.t details.tool .out pre, #main .msg.t details.tool .out .tool-term { margin:0; padding:0; border:0; background:transparent; font-size:inherit; }
   /* Una edició: només el diff, sense la frase del servidor ni els
      arguments en JSON (el diff ja diu el mateix, millor). */
   #main .msg.t details.tool:has(.out .codeblock.diff) > .tool-args,
   #main .msg.t details.tool .out > p:has(+ .codeblock.diff) { display:none; }
-  #main .msg.t details.tool .out:has(> .codeblock.diff) { padding:0; overflow:hidden; }
+  #main .msg.t details.tool .out:has(> .codeblock.diff) { padding:0; }
   #main .msg.t details.tool .out > .codeblock.diff { margin:0; border:0; border-radius:0; background:transparent; }
 
   /* ---------- Diff ---------- */
   #main .codeblock.diff > .codehead { display:none; }
-  #main .codeblock.diff > pre { margin:0; padding:6px 0; border:0; background:transparent; overflow-x:auto; font-size:var(--t1); line-height:1.6; }
+  #main .codeblock.diff > pre { font-weight:var(--codi-mono-w, 400); margin:0; padding:6px 0; border:0; background:transparent; overflow-x:auto; font-family:var(--mono); font-size:12.5px; line-height:1.65; }
   #main .codeblock.diff code { display:block; min-width:max-content; }
-  #main .dl-l { display:flex; padding-right:14px; white-space:pre; }
-  #main .dl-n { flex:none; width:44px; padding-right:10px; text-align:right; color:var(--faint); opacity:.8; user-select:none; }
-  #main .dl-s { flex:none; width:16px; color:var(--faint); user-select:none; }
-  #main .dl-l.add { background:var(--diff-add); }
-  #main .dl-l.add .dl-s, #main .dl-l.add .dl-n { color:var(--diff-add-ink); }
-  #main .dl-l.del { background:var(--diff-del); }
-  #main .dl-l.del .dl-s, #main .dl-l.del .dl-n { color:var(--diff-del-ink); }
+  #main .dl-l { display:flex; padding-right:16px; white-space:pre; }
+  #main .dl-n { flex:none; width:48px; padding-right:12px; text-align:right; color:var(--faint); opacity:.75; user-select:none; }
+  #main .dl-s { flex:none; width:18px; color:var(--faint); user-select:none; }
+  #main .dl-l.add { background:var(--diff-add); box-shadow:inset 3px 0 0 var(--diff-add-ink); }
+  #main .dl-l.add .dl-s, #main .dl-l.add .dl-n { color:var(--diff-add-ink); opacity:1; }
+  #main .dl-l.del { background:var(--diff-del); box-shadow:inset 3px 0 0 var(--diff-del-ink); }
+  #main .dl-l.del .dl-s, #main .dl-l.del .dl-n { color:var(--diff-del-ink); opacity:1; }
   #main .dl-l.hunk { color:var(--faint); background:var(--hover); }
   #main .dl-l.more { color:var(--faint); }
 
   /* ---------- Pensant ---------- */
   #main .wg-think, #main .msg.t details.tool.thinking { border:0; background:transparent; padding:0; margin:0; }
-  #main .wg-think > .wg-think-head, #main .msg.t details.tool.thinking > summary { display:inline-flex; align-items:center; gap:6px; min-height:26px;
+  #main .wg-think > .wg-think-head, #main .msg.t details.tool.thinking > summary { display:inline-flex; align-items:center; gap:6px; min-height:28px;
     padding:0; margin:0; font-size:var(--t2); font-weight:400; color:var(--muted); background:none; cursor:pointer; list-style:none; }
   #main .wg-think > .wg-think-head:hover, #main .msg.t details.tool.thinking > summary:hover { color:var(--ink); background:none; }
+  #main .msg.t details.tool.thinking[open] > summary { border:0; padding:0; }
   #main .msg.t details.tool.thinking > summary > b { font-weight:400; color:inherit; }
   #main .wg-think-ico { display:none; }
-  #main .wg-think > .wg-think-body, #main .msg.t details.tool.thinking > .out { margin:2px 0 6px; padding:0 0 0 12px; max-height:240px; overflow:auto;
-    border:0; border-left:1px solid var(--line-hi); border-radius:0; background:transparent; font-family:inherit; font-size:var(--t2); line-height:1.6;
+  #main .wg-think > .wg-think-body, #main .msg.t details.tool.thinking > .out { margin:2px 0 8px; padding:0 0 0 14px; max-height:260px; overflow:auto;
+    border:0; border-left:2px solid var(--line-hi); border-radius:0; background:transparent; font-family:inherit; font-size:var(--t2); line-height:1.65;
     font-style:normal; color:var(--muted); white-space:pre-wrap; }
 
   /* ---------- Treballant ---------- */
-  #main .wg-live { width:min(760px, 100%); display:flex; align-items:center; gap:8px; min-height:28px; padding:0; margin:4px auto; border:0; background:none;
+  #main .wg-live { width:min(760px, 100%); display:flex; align-items:center; gap:9px; min-height:30px; padding:0; margin:6px auto; border:0; background:none;
     font-size:var(--t2); color:var(--muted); order:99; }
   #main .wg-live img { width:18px; height:18px; flex:none; }
-  #main .wg-live .wg-live-txt { background:linear-gradient(90deg, var(--muted) 0%, var(--muted) 40%, var(--shimmer) 50%, var(--muted) 60%, var(--muted) 100%);
-    background-size:300% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:codi-brill 2.4s linear infinite; }
+  #main .wg-live .wg-live-txt { font-weight:500; background:linear-gradient(90deg, var(--muted) 0%, var(--muted) 40%, var(--shimmer) 50%, var(--muted) 60%, var(--muted) 100%);
+    background-size:300% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:codi-brill 2.2s linear infinite; }
   #main .wg-live .wg-live-t { color:var(--faint); font-variant-numeric:tabular-nums; }
-  #main .wg-live .wg-live-t:not(:empty)::before { content:"·"; margin-right:8px; }
+  #main .wg-live .wg-live-t:not(:empty)::before { content:"·"; margin-right:9px; }
 
   /* ---------- Errors i avisos ---------- */
   #main .msg.sys { width:min(760px, 100%); }
   #main .msg.sys.err { padding:0; border:0; background:none; color:var(--text); opacity:1; font-family:inherit; }
-  #main .msg.sys.err .body { display:flex; gap:10px; align-items:flex-start; padding:10px 14px; border:1px solid color-mix(in srgb, var(--red) 28%, transparent);
-    border-radius:var(--r-lg); background:color-mix(in srgb, var(--red) 7%, transparent); color:var(--text); font-size:var(--t2); line-height:1.55; }
+  #main .msg.sys.err .body { display:flex; gap:12px; align-items:flex-start; padding:12px 16px; border:1px solid color-mix(in srgb, var(--red) 30%, transparent);
+    border-radius:var(--r-lg); background:color-mix(in srgb, var(--red) 8%, var(--bg)); color:var(--text); font-size:var(--t2); line-height:1.55; }
   #main .msg.sys.err .err-ico { flex:none; margin-top:1px; color:var(--red); }
   #main .msg.sys.err .err-text { min-width:0; }
-  #main .msg.sys.err .err-title { display:block; font-weight:500; color:var(--ink); }
+  #main .msg.sys.err .err-title { display:block; font-weight:600; color:var(--ink); }
   #main .msg.sys.err .err-detail { margin-top:4px; font-size:var(--t1); color:var(--muted); }
   #main .msg.sys.err .err-detail summary { cursor:pointer; color:var(--faint); list-style:none; }
   #main .msg.sys.err .err-detail summary::-webkit-details-marker { display:none; }
-  #main .msg.sys.err .err-detail pre { margin:6px 0 0; padding:8px 10px; border-radius:var(--r-sm); background:var(--hover); font-size:var(--t1); white-space:pre-wrap; word-break:break-word; }
+  #main .msg.sys.err .err-detail pre { margin:6px 0 0; padding:8px 10px; border-radius:var(--r-sm); background:var(--hover); font-family:var(--mono); font-size:var(--t1); white-space:pre-wrap; word-break:break-word; }
 
-  /* ---------- Resum del torn: una fila, no una targeta ---------- */
-  #main .run-summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:8px 12px; margin:2px 0;
-    border:1px solid var(--line); border-radius:var(--r-lg); background:transparent; font-size:var(--t2); }
-  #main .run-summary .run-summary-title { font-weight:500; color:var(--muted); font-size:var(--t2); }
-  #main .run-summary .run-summary-title::before { content:none; }
+  /* ---------- Resum del torn: la barra de canvis ---------- */
+  #main .run-summary { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:9px 10px 9px 14px; margin:8px 0 2px;
+    border:1px solid var(--line); border-radius:14px; background:var(--surface); font-size:var(--t2); }
+  #main .run-summary .run-summary-title { display:inline-flex; align-items:center; gap:8px; font-weight:500; color:var(--ink); font-size:var(--t2); }
+  #main .run-summary .run-summary-title::before { content:""; display:block; width:16px; height:16px; border-radius:50%; background:var(--diff-add-ink);
+    -webkit-mask:var(--ico-check) center/12px no-repeat, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask:var(--ico-check) center/12px no-repeat exclude, linear-gradient(#000 0 0); }
   #main .run-summary .run-summary-section { display:none; }
   #main .run-summary .run-summary-row { display:flex; flex-wrap:wrap; gap:4px; margin:0; width:auto; grid-template-columns:none; }
-  #main .run-summary .rsf-name { max-width:none; overflow:visible; }
-  #main .run-summary .run-summary-file { width:auto; min-width:0; min-height:26px; padding:0 8px; border:0; border-radius:6px; background:var(--hover); gap:6px; font-family:var(--mono); font-size:var(--t1); color:var(--text); }
-  #main .run-summary .run-summary-file:hover { background:var(--hover-alt); }
+  #main .run-summary .run-summary-file { display:inline-flex; align-items:center; grid-template-columns:none; width:auto; min-width:0; min-height:26px; padding:0 9px;
+    border:0; border-radius:7px; background:var(--hover-alt); gap:6px; font-family:var(--mono); font-size:var(--t1); color:var(--text); }
+  #main .run-summary .run-summary-file:hover { background:var(--surface-hi); color:var(--ink); }
   #main .run-summary .rsf-ext { display:none; }
+  #main .run-summary .rsf-name { width:auto; max-width:none; overflow:visible; white-space:nowrap; }
   #main .run-summary :is(.run-summary-title, .run-summary-actions) { flex:0 0 auto; margin:0; }
-  #main .run-summary .run-summary-file { display:inline-flex; align-items:center; grid-template-columns:none; }
-  #main .run-summary .rsf-name { width:auto; white-space:nowrap; }
   #main .run-summary .run-summary-actions { margin-left:auto; }
-  #main .run-summary .run-summary-action { min-height:26px; padding:0 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:transparent; color:var(--ink); font-size:var(--t1); font-weight:500; }
-  #main .run-summary .run-summary-action:hover { background:var(--hover); }
+  #main .run-summary .run-summary-action { min-height:30px; padding:0 14px; border:0; border-radius:9px; background:var(--ink); color:var(--bg); font-size:var(--t2); font-weight:500; transition:opacity .12s; }
+  #main .run-summary .run-summary-action:hover { opacity:.88; }
 
-  /* ---------- Compositor ---------- */
-  #composer { background:transparent; }
-  #composer #box { border-radius:18px; border:1px solid var(--line-hi); background:var(--composer); padding:12px 12px 8px 16px;
-    box-shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 24px -16px var(--ombra); }
-  #composer #box:focus-within { border-color:color-mix(in srgb, var(--ink) 22%, transparent); box-shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 24px -16px var(--ombra); }
-  #composer #in { font-size:var(--fs); line-height:1.5; padding:2px 0 6px; color:var(--ink); }
+  /* ---------- Compositor: una caixa gran que flota sobre el fil ---------- */
+  #composer { background:linear-gradient(to bottom, transparent, var(--bg) 22px); }
+  #composer #box { border-radius:22px; border:1px solid var(--line-hi); background:var(--composer); padding:14px 12px 10px 18px;
+    box-shadow:0 1px 2px rgba(0,0,0,.05), 0 12px 32px -18px var(--ombra); transition:border-color .15s, box-shadow .15s; }
+  #composer #box:focus-within { border-color:color-mix(in srgb, var(--ink) 26%, transparent); box-shadow:0 1px 2px rgba(0,0,0,.05), 0 14px 36px -18px var(--ombra); }
+  #composer #in { font-size:var(--fs); line-height:1.55; padding:2px 0 8px; min-height:26px; color:var(--ink); }
   #composer #in::placeholder { color:var(--faint); }
-  #composer .composer-row { gap:4px; min-height:32px; }
-  #composer .composer-row :is(.meta-pill, .perm-btn, .plan-first) { height:30px; padding:0 10px; border:0; border-radius:var(--r-sm); background:transparent;
-    font-family:inherit; font-size:var(--t2); font-weight:400; color:var(--muted); gap:6px; }
+  #composer .composer-row { gap:4px; min-height:34px; }
+  #composer .composer-row :is(.meta-pill, .perm-btn, .plan-first) { height:32px; padding:0 10px; border:0; border-radius:10px; background:transparent;
+    font-family:inherit; font-size:var(--t2); font-weight:400; color:var(--muted); gap:6px; transition:background-color .12s, color .12s; }
   #composer .composer-row :is(.meta-pill, .perm-btn, .plan-first):hover { background:var(--hover); color:var(--ink); }
   #composer .composer-row .meta-pill b { font-weight:500; color:inherit; font-family:inherit; }
   #composer #modelPill > svg { display:none; }
-  /* El mode de permisos, sempre a la vista al costat del «+» (abans només
-     sortia quan no era el per defecte i no sabies com treballava). */
-  #composer #permBtn, #composer #permBtn:not(.obert):not(.lectura) { display:inline-flex; order:1; }
+  /* El mode de permisos, sempre a la vista al costat del «+». */
+  #composer #permBtn, #composer #permBtn:not(.obert):not(.lectura) { display:inline-flex; order:1; border:1px solid var(--line-hi); height:30px; border-radius:999px; padding:0 12px; }
   #composer #permBtn .perm-icon { display:inline-flex; color:inherit; }
   #composer #permBtn::before { display:none; }
-  #composer #permBtn.obert { color:var(--amber); }
+  #composer #permBtn.obert { color:var(--amber); border-color:color-mix(in srgb, var(--amber) 40%, transparent); }
   #composer #thinkPill::before { content:none; }
-  #composer .composer-row .icon-btn { width:32px; height:32px; border-radius:var(--r-sm); color:var(--muted); }
+  #composer .composer-row .icon-btn { width:32px; height:32px; border-radius:10px; color:var(--muted); }
   #composer .composer-row .icon-btn:hover { background:var(--hover); color:var(--ink); }
-  #composer #send { width:32px; height:32px; border-radius:50%; background:var(--send-bg); color:var(--send-fg); box-shadow:none; }
-  #composer #send:disabled, #composer #send.empty { opacity:.35; }
-  #composer #send.stop, #composer #send.sending { background:var(--send-bg); color:var(--send-fg); }
+  /* Enviar: rodó, del color de la marca quan hi ha text; gris si és buit. */
+  #composer #send { width:34px; height:34px; border-radius:50%; background:var(--send-bg); color:var(--send-fg); box-shadow:none; transition:background-color .15s, transform .1s; }
+  #composer #send:active { transform:scale(.93); }
+  #composer:has(#in:placeholder-shown) #send:not(.stop):not(.sending), #composer #send:disabled { background:var(--surface-hi); color:var(--faint); opacity:1; }
+  #composer #send.stop, #composer #send.sending { background:var(--ink); color:var(--bg); }
   /* Sota el camp: els separadors els posa el CSS (a l'inici quedava un «·»
      solt quan s'amagaven les dreceres). */
   #composer #hint { color:var(--faint); font-size:0; gap:0; }
@@ -293,11 +365,26 @@
   #composer #hint .hint-folder-where { font-family:inherit; }
 
   /* ---------- Inici ---------- */
-  #hero h1, #hero #heroTitle { background:none; -webkit-text-fill-color:currentColor; font-size:var(--t6); font-weight:500; letter-spacing:-.02em; color:var(--ink); }
+  #hero h1, #hero #heroTitle { background:none; -webkit-text-fill-color:currentColor; font-family:var(--codi-serif); font-size:40px; font-weight:400;
+    letter-spacing:-.015em; line-height:1.15; color:var(--ink); }
   #hero .hero-inner > p { color:var(--muted); font-size:var(--t3); }
+  #heroMore .home-pill { border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--muted); font-size:var(--t1); transition:background-color .12s, color .12s; }
+  #heroMore .home-pill:hover { background:var(--hover); color:var(--ink); }
 }
+/* Els suggeriments de la portada, com a pastilles sota el compositor
+   (refine.css i mode-simple.css els amaguen amb !important). */
+:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips { display:flex !important; flex-wrap:wrap; justify-content:center; gap:8px; margin:18px auto 0; }
+:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card { display:inline-flex; align-items:center; min-height:34px; height:34px; padding:0 15px;
+  border:1px solid var(--line-hi); border-radius:999px; background:transparent; color:var(--text); transform:none; transition:background-color .12s, border-color .12s; }
+:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card:hover { background:var(--hover); border-color:var(--edge); }
+:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card b { font-weight:400; font-size:var(--t2); }
+:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card :is(small, .ico) { display:none; }
+:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card:nth-child(n+5) { display:none; }
 
 @keyframes codi-brill { from { background-position:100% 0; } to { background-position:0 0; } }
+@keyframes codi-entra { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@keyframes codi-apareix { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion:reduce) {
+  :root:is(.mode-dev, .mode-simple) body:not(.shell-winds):not(#codi#codi) :is(#main > .msg, #main .wg-body) { animation:none; }
   :root:is(.mode-dev, .mode-simple) body:not(.shell-winds):not(#codi#codi) #main .wg-live .wg-live-txt { animation:none; color:var(--muted); background:none; }
 }
