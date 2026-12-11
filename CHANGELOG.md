@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v2.0.20 - 2026-12-11 - El mode Codi, a l'alçada dels agents de codi d'escriptori
+
+- **Colors càlids i un sol accent.** Carbó en fosc i paper en clar; el taronja de la marca és al botó d'enviar, a «Nova sessió», als enllaços i als botons principals. Ja no queda el blau del rail ni dels avisos.
+- **El teu missatge, a la dreta.** És una bombolla; la resposta és text ample, amb títols, llistes i taules amb aire, i cada torn comença amb un marge.
+- **Cada eina té la seva icona.** Fitxer, edició, terminal, cerca, carpeta o web. Oberta, és una targeta: la fila fa de capçalera i a sota hi ha la sortida o el diff.
+- **Diffs més clars.** Filet verd o vermell a l'esquerra, tabuladors de 4 i lletra Cascadia.
+- **Compositor flotant.** És més gran; el botó d'enviar és gris si no hi ha res escrit i taronja quan n'hi ha. El mode de permisos és una pastilla.
+- **Portada nova.** Salutació gran amb lletra de llibre i suggeriments en pastilles sota el compositor.
+- **Moviment curt.** Els missatges entren suaument i les eines obertes apareixen; no es mou res si el sistema demana menys moviment.
+
 ## v2.0.19 - 2026-12-11 - Vents es llegeix com un assistent personal
 
 - **La barra de Vents només porta el títol de cada conversa.** Fora les cares i l'hora a cada fila; a la dreta, només la marca d'estat (t'espera, treballant o novetat).
