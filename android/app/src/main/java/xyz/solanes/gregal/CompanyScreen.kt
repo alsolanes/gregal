@@ -1443,6 +1443,10 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         // cara del xat. La capçalera i la franja de dalt ja no en diuen res.
         val liveNow = live[wind.id]
         val traceNow = traces[wind.id]
+        // L'encàrrec que treballa al fil obert no és una targeta: és el «treballant» del fil.
+        val here = EncarrecLogic.here(encarrecs, vm.openWindThread(wind.id))
+        val hereAt = here?.let { EncarrecLogic.startedAt(it) }?.takeIf { it > 0 }
+        val stopHere: () -> Unit = { here?.let { vm.encarrecAction(wind.id, it.id, "stop") } ?: vm.cancelWindTurn(wind.id) }
         val rows = withPendingReply(msgs, busy.contains(wind.id) || resuming.contains(wind.id))
         // «N passos» va a l'última resposta amb aquell text (si es repeteix, no a totes).
         val traceAt = remember(rows, tracesDone) {
@@ -1539,9 +1543,11 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                         // Abans del primer fragment, el punt i què fa, a la mateixa fila on creixerà el text.
                         if (m.streaming && m.text.isBlank()) Column {
                             val traceId = traceNow?.id ?: 0L
-                            WindWorkDot(lang, wind, accent,
+                            WindWorkingRow(lang, wind, accent,
                                 label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow, quietNow(true)),
-                                open = traceId in openTraces, onToggle = { toggleTrace(traceId) },
+                                startedAt = minOf(liveNow?.startedAt ?: System.currentTimeMillis(), hereAt ?: Long.MAX_VALUE),
+                                steps = traceNow?.tools ?: 0,
+                                open = traceId in openTraces, onToggle = { toggleTrace(traceId) }, onStop = stopHere,
                                 asking = liveNow?.takeIf { it.phase == "tool" && it.tool.lowercase() == "wind" && !it.writing }?.asking?.firstOrNull())
                             if (traceNow != null && traceId in openTraces) TurnTracePanel(lang, accent, traceNow, live = true)
                             // Tempesta: què fa cada agent mentre treballen.
@@ -1593,6 +1599,18 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     }
                 }
             }
+            // Fil reobert amb la feina en marxa (sense torn en directe en aquesta app): el mateix «treballant».
+            if (here != null && msgs.none { it.streaming }) item(key = "working") {
+                val t = encarrecTraces[here.id]?.trace
+                Column(Modifier.padding(start = 4.dp, top = 6.dp)) {
+                    WindWorkingRow(lang, wind, accent, label = EncarrecLogic.nowLabel(here, lang) ?: traceCopy(lang, "thinking"),
+                        startedAt = hereAt ?: System.currentTimeMillis(), steps = t?.tools ?: 0,
+                        open = here.id in openEncarrecs, onStop = stopHere, onToggle = {
+                            if (here.id in openEncarrecs) openEncarrecs.remove(here.id) else { openEncarrecs.add(here.id); vm.loadEncarrecTrace(here.id) }
+                        })
+                    if (here.id in openEncarrecs) TurnTracePanel(lang, accent, t ?: TurnTrace(here.id.hashCode().toLong()), live = true)
+                }
+            }
             // Respostes ràpides que el vent proposa al final del seu missatge.
             if (!isBusy) {
                 val quick = msgs.lastOrNull { it.kind != "memory" }?.takeIf { it.from != "user" && !it.streaming }?.let { extractChoices(it.text) }.orEmpty()
@@ -1600,8 +1618,9 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     ChoiceChips(quick, accent) { pick -> sent(); vm.sendWindMessage(wind.id, pick) }
                 }
             }
-            if (encarrecs.isNotEmpty()) item(key = "encarrecs") {
-                EncarrecsStrip(encarrecs, lang, accent, wind = wind, traces = encarrecTraces, open = openEncarrecs,
+            val strip = encarrecs.filter { it.id != here?.id }
+            if (strip.isNotEmpty()) item(key = "encarrecs") {
+                EncarrecsStrip(strip, lang, accent, wind = wind, traces = encarrecTraces, open = openEncarrecs,
                     onToggle = { e ->
                         if (e.id in openEncarrecs) openEncarrecs.remove(e.id)
                         else { openEncarrecs.add(e.id); vm.loadEncarrecTrace(e.id, last = !EncarrecLogic.active(e.state)) }

@@ -984,6 +984,20 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
    escriu: si es quedés a sota del text, en acabar marxaria i el fil, enganxat al final, baixaria. */
 .vw-messages .vw-stream-text { margin:0; }
 .vw-messages .vw-pending-copy > .vw-thinking { margin-top:4px; }
+/* El «treballant»: on sortirà la resposta i amb la seva forma (el nom; la cara en grup: en un xat
+   d'un sol vent ja és a la capçalera, i aquí hi ha un punt del seu color que respira), una sola línia
+   que diu què fa, des de quan i quants passos (s'obre), i «Atura» discret a la dreta del nom. */
+.vw-messages .vw-pending > .winds-face { border-radius:50%; }
+.vw-messages .vw-pending:not(:has(> .winds-face)) > .vw-pending-copy > strong::before { content:""; display:inline-block; width:8px; height:8px; margin:0 9px 1px 6px; border-radius:50%; background:var(--vw-wind, var(--accent)); vertical-align:middle; }
+.vw-messages .vw-pending > .vw-pending-copy > strong { padding-right:64px; }
+.vw-pending-stop { position:absolute; right:0; top:calc(var(--gap) * 1.4); height:24px; padding:0 10px; border:0; border-radius:999px; background:transparent; color:var(--muted); font:inherit; font-size:var(--t2); cursor:pointer; }
+.vw-pending-stop:hover, .vw-pending-stop:focus-visible { color:var(--ink); background:var(--hover); }
+.vw-pending-stop:disabled { opacity:.5; cursor:default; }
+.vw-messages .vw-pending .vw-trace-live > .vw-trace-head { font-size:var(--t2); }
+@media(prefers-reduced-motion:no-preference) {
+  .vw-messages .vw-pending > .winds-face, .vw-messages .vw-pending > .vw-pending-copy > strong::before { animation:vw-pending-halo 2.6s ease-in-out infinite; }
+  @keyframes vw-pending-halo { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--vw-wind, var(--accent)) 0%, transparent); } 50% { box-shadow:0 0 0 4px color-mix(in srgb, var(--vw-wind, var(--accent)) 22%, transparent); } }
+}
 .vw-messages .vw-stream-text ~ * { display:none; }
 /* El que el vent diu abans de les eines («Buscaré…»): visible però discret, com una acotació. */
 .vw-messages .vw-said { display:grid; gap:4px; margin:2px 0 6px; }

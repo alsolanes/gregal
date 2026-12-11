@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -44,6 +45,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -90,6 +93,8 @@ data class TraceItem(
 data class TurnTrace(val id: Long, val items: List<TraceItem> = emptyList(), val rich: Boolean = false, val seq: Int = 0) {
     /** Els passos que es compten a «N passos»: el que ha pensat i les eines (el text ja és a la bombolla). */
     val steps: Int get() = items.count { it.kind != TraceKind.Text }
+    /** Les crides a eines: el que diu «N passos», com la feina desada d'una resposta (i la web). */
+    val tools: Int get() = items.count { it.kind == TraceKind.Tool }
     val running: TraceItem? get() = items.lastOrNull()?.takeIf { it.state == StepState.Running }
 }
 
@@ -280,6 +285,10 @@ object TurnTraceLogic {
         return head + " · " + stepsLabel(lang, steps)
     }
 
+    /** El que va al costat de «què fa»: des de quan (a partir de 5 s) i quants passos n'hi ha. */
+    fun workingExtra(lang: String, ms: Long, steps: Int): String =
+        listOfNotNull(elapsed(ms).takeIf { ms >= 5_000 }, stepsLabel(lang, steps).takeIf { steps > 0 }).joinToString(" · ")
+
     fun stepsLabel(lang: String, n: Int): String =
         if (n == 1) traceCopy(lang, "step1") else traceCopy(lang, "steps").replace("%d", n.toString())
 }
@@ -376,6 +385,8 @@ internal fun WindWorkDot(
     /** El vent a qui pregunta ara (163): la seva cara va al costat de l'etiqueta. */
     asking: Wind? = null,
     modifier: Modifier = Modifier,
+    /** Al costat, discret: des de quan i quants passos («4m 10s · 12 passos»). */
+    extra: String = "",
 ) {
     Row(
         modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onToggle)
@@ -401,8 +412,36 @@ internal fun WindWorkDot(
         } ?: GregalType.caption
         Text(label, color = Muted, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).testTag("wind-work-label"))
+        if (extra.isNotEmpty()) Text("· $extra", color = Faint, style = GregalType.caption, maxLines = 1,
+            modifier = Modifier.testTag("wind-work-extra"))
         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Faint,
             modifier = Modifier.size(14.dp).rotate(if (open) 180f else 0f))
+    }
+}
+
+/**
+ * El «treballant» del fil, on sortirà la resposta (com la web): el punt del color
+ * del vent que respira (la cara ja és a la capçalera: un sol cop per xat), què fa
+ * ara, des de quan i quants passos (un toc els obre), i
+ * «Atura» discret a la dreta. Un sol lloc: ni targeta a dalt ni un segon compte.
+ */
+@Composable
+internal fun WindWorkingRow(
+    lang: String, wind: Wind, accent: Color, label: String, startedAt: Long, steps: Int,
+    open: Boolean, onToggle: () -> Unit, onStop: (() -> Unit)?, asking: Wind? = null,
+) {
+    val now = quietNow(true)
+    val extra = TurnTraceLogic.workingExtra(lang, now - startedAt, steps)
+    Row(Modifier.fillMaxWidth().testTag("wind-working"), verticalAlignment = Alignment.CenterVertically) {
+        WindWorkDot(lang, wind, accent, label, open, onToggle, asking = asking, extra = extra,
+            modifier = Modifier.weight(1f, fill = false))
+        Spacer(Modifier.weight(1f))
+        if (onStop != null) {
+            var sent by remember { mutableStateOf(false) }
+            Text(if (lang == "en") "Stop" else "Atura", color = Muted, style = GregalType.caption,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(enabled = !sent) { sent = true; onStop() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp).testTag("wind-working-stop"))
+        }
     }
 }
 

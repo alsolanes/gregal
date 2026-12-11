@@ -1142,8 +1142,11 @@ func (s *Server) recoverEncarrecsSession(sess *Server) {
 
 // encarrecView és el que tornen /api/winds/encarrecs.
 type encarrecView struct {
-	ID      string    `json:"id"`
-	Wind    string    `json:"wind"`
+	ID   string `json:"id"`
+	Wind string `json:"wind"`
+	// Thread: el fil on va néixer; el client hi dibuixa el «treballant» del
+	// torn en directe en lloc d'una targeta a part.
+	Thread  string    `json:"thread,omitempty"`
 	Goal    string    `json:"goal"`
 	State   string    `json:"state"`
 	Reason  string    `json:"reason,omitempty"`
@@ -1174,7 +1177,7 @@ func encarrecResumable(r *windEncarrecRec) bool {
 }
 
 func encarrecViewOf(r *windEncarrecRec) encarrecView {
-	v := encarrecView{ID: r.ID, Wind: r.Wind, Goal: oneLine(r.Goal, 200), State: r.State, Reason: r.Reason,
+	v := encarrecView{ID: r.ID, Wind: r.Wind, Thread: r.Thread, Goal: oneLine(r.Goal, 200), State: r.State, Reason: r.Reason,
 		Steps: r.Steps, Legs: r.Legs, Active: int64(r.Active.Seconds()), Created: r.Created, Updated: r.Updated, Message: r.MessageID,
 		Resumable: encarrecResumable(r)}
 	if l := encarrecLiveOf(r.ID); l != nil {

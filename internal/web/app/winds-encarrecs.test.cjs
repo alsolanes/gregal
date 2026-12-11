@@ -147,7 +147,9 @@ test('en segon pla diu què fa ara i en segueix el rastre amb after fins que aca
   assert.match(row.text(), /Treballant en segon pla.*Executant: npm test · 1m 0\ds/s);
   const box = row.all(n => n.tagName === 'details' && n.className === 'vw-trace')[0];
   assert.ok(box, 'hi ha el bloc');
-  assert.match(box.text(), /2 passos.*Provo els tests.*Executant.*npm test/s);
+  // Un pas és una crida a una eina (com a la resposta acabada): el que pensa no compta.
+  assert.match(box.text(), /1 pas.*Provo els tests.*Executant.*npm test/s);
+  assert.doesNotMatch(row.text(), /5 passos/, 'amb rastre, la línia no porta un segon compte');
 
   // La pròxima lectura demana només el que és nou; la fila i el bloc són els mateixos.
   state.trace.push({ id: 'enc-7', seq: 3, running: true, events: [{ seq: 3, kind: 'tool_result', step: 5, id: 't1', tool: 'bash', ok: true, result: '12 passing' }] });
@@ -160,7 +162,7 @@ test('en segon pla diu què fa ara i en segueix el rastre amb after fins que aca
   state.trace.push({ seq: 9, truncated: true, events: [] }, { seq: 9, events: [{ seq: 9, kind: 'thinking', step: 8, text: 'de nou' }] });
   await strip.refresh();
   assert.deepEqual(calls.slice(-2), ['/api/winds/encarrecs/trace?id=enc-7&after=3', '/api/winds/encarrecs/trace?id=enc-7&after=0']);
-  assert.match(box.text(), /1 pas.*de nou/s);
+  assert.match(box.text(), /0 passos.*de nou/s);
 
   // Acaba: una última lectura i prou; el bloc s'hi queda.
   state.lastSeq = 9;
@@ -184,4 +186,27 @@ test('el torn en directe d’aquesta pàgina ja ensenya el rastre: la franja no 
   await tick();
   assert.deepEqual(calls, ['/api/winds/encarrecs?wind=xaloc']);
   assert.match(page.children[0].text(), /Treballant · .*Pensant…/s);
+});
+
+test('el que treballa al fil obert no és una targeta: és el «treballant» del fil', async () => {
+  const state = { items: [
+    { id: 'enc-9', goal: 'Una web', state: 'live', thread: 'fil-1', steps: 57, active_s: 1560, created: now, updated: now, trace: true },
+    { id: 'enc-10', goal: 'Un altre fil', state: 'running', thread: 'fil-2', steps: 3, active_s: 60, updated: now },
+  ], trace: [{ id: 'enc-9', seq: 1, running: true, events: [{ seq: 1, kind: 'tool', step: 1, id: 't1', tool: 'bash', args: '{"command":"ls"}' }] }] };
+  const { E, calls } = loadLive(state);
+  const page = Object.assign(new Node('div'), { root: true });
+  const messages = new Node('div');
+  page.append(messages);
+  const seen = [];
+  E.mount(messages, 'xaloc', { live: () => true, here: () => 'fil-1', traced: () => false, onHere: (item, s, stop) => seen.push([item, s, stop]) });
+  await tick();
+  const text = page.children[0].text();
+  assert.doesNotMatch(text, /Una web/, 'cap targeta per al del fil obert');
+  assert.match(text, /Un altre fil/, 'el d’un altre fil, sí');
+  const [item, s, stop] = seen.at(-1);
+  assert.equal(item.id, 'enc-9');
+  assert.equal(s.items.length, 1, 'se’n segueix el rastre: la pàgina no en té de propi');
+  assert.ok(calls.includes('/api/winds/encarrecs/trace?id=enc-9&after=0'));
+  assert.equal(await stop(), true, '«Atura» del fil para l’encàrrec');
+  assert.ok(calls.includes('/api/winds/encarrecs'), 'POST stop');
 });

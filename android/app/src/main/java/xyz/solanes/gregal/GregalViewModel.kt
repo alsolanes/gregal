@@ -896,6 +896,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // Per conversation: each GET supersedes older GETs; sending invalidates them
     // before optimistic history is published, even if they arrive after busy clears.
     private val selectedWindThreads = mutableMapOf<String, String>()
+    /** El fil obert d'un vent (el seu `session`): per saber quin encàrrec és el «treballant» del xat. */
+    fun openWindThread(windId: String): String = selectedWindThreads[windId].orEmpty()
     private val windHistoryRequests = mutableMapOf<String, Long>()
     private val rotllanaHistoryRequests = mutableMapOf<String, Long>()
     private fun isCompanionOrigin(source: Conn, epoch: Long) =
