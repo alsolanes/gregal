@@ -58,6 +58,7 @@ internal fun askUi(lang: String, key: String): String {
         "other" -> if (en) "Something else…" else "Una altra cosa…"
         "send" -> if (en) "Send" else "Envia"
         "waiting" -> if (en) "Waiting for you" else "Espera la teva resposta"
+        "needs" -> if (en) "Needs your permission" else "Necessita el teu permís"
         "install" -> if (en) "Wants to install software" else "Vol instal·lar programari"
         "download" -> if (en) "Wants to download a package or file" else "Vol baixar un paquet o un fitxer"
         "delete" -> if (en) "Wants to delete outside the project" else "Vol esborrar fora del projecte"
@@ -91,12 +92,25 @@ internal fun withoutChoices(text: String): String {
     return (text.substring(0, start).trimEnd() + (if (tail.isBlank()) "" else "\n" + tail.trim())).trimEnd()
 }
 
+/** L'ambre de «t'espera», el mateix que al web: més fosc en el tema clar perquè es llegeixi. */
+internal val WaitAmber @Composable @ReadOnlyComposable get() = if (LocalPal.current.dark) Color(0xFFF2B84B) else Color(0xFFB26B00)
+
+/** Les decisions d'un fil: les que diuen aquest fil, o les que no en diuen cap (un grup, un servidor antic). Fora d'un fil, totes. Pura. */
+internal fun asksForThread(asks: List<GregalApi.WindAsk>, thread: String): List<GregalApi.WindAsk> =
+    if (thread.isBlank()) asks else asks.filter { it.thread.isBlank() || it.thread == thread }
+
+/** Els vents amb alguna decisió oberta: la seva fila de la llista diu «T'espera». Pura. */
+internal fun waitingWinds(asks: List<GregalApi.WindAsk>): Set<String> = asks.mapNotNull { it.wind.ifBlank { null } }.toSet()
+
 /** Les targetes dels vents que esperen: se'n tornen a buscar mentre el vent treballa. */
 @Composable
 internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy: Boolean, wind: Wind? = null,
+    /** El fil obert: només s'hi veuen les decisions seves (les d'un altre fil són a la seva conversa i a Feina). */
+    thread: String = "",
     /** Xat de [wind]: la seva cara ja hi és, una de sola (109). No es repeteix a les targetes i és ella qui assenteix o fa que no. */
     onOwnAnswer: ((Boolean) -> Unit)? = null) {
-    val asks by vm.windAsks.collectAsState()
+    val all by vm.windAsks.collectAsState()
+    val asks = remember(all, thread) { asksForThread(all, thread) }
     val winds by vm.winds.collectAsState()
     // Les aprovacions que ja has contestat queden plegades en una línia (sí o no).
     val answered = remember { mutableStateListOf<Pair<GregalApi.WindAsk, Boolean>>() }
@@ -247,10 +261,6 @@ private fun AskPreviewBox(p: AskPreview, accent: Color) {
     }
 }
 
-/** El pas en què és el vent quan s'atura a preguntar, amb les mateixes paraules que el directe. */
-private fun askStep(lang: String, a: GregalApi.WindAsk): String =
-    (if (a.name.isNotBlank()) windProgressLabel(lang, WindLive(phase = "tool", tool = a.name)) + " · " else "") + askUi(lang, "waiting")
-
 /** Contestada: una línia, i la cara del vent assenteix (sí) o fa que no amb el cap (no). */
 @Composable
 private fun AnsweredLine(lang: String, a: GregalApi.WindAsk, ok: Boolean, face: Wind?) {
@@ -287,30 +297,30 @@ private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face:
     var showCmd by remember(a.key) { mutableStateOf(false) }
     val full = a.detail.ifBlank { a.what }
     Box(Modifier.fillMaxWidth().padding(top = if (face != null) 16.dp else 0.dp)) {
-        AskShell(accent, "approve-card", edge = true) {
-            Text(askStep(lang, a), color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = if (face != null) 42.dp else 0.dp).testTag("ask-step"))
+        AskShell(WaitAmber, "approve-card", edge = true) {
+            // A dalt, en ambre: que espera el teu sí. Abans hi deia el pas («Executant…») i la targeta semblava un pas més.
+            Text(askUi(lang, "needs"), color = WaitAmber, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = if (face != null) 42.dp else 0.dp).testTag("ask-step"))
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // La cara del vent ja és a la targeta; l'escut, per a un vent que no coneixem (o el del xat, que és a la cantonada).
                 if (face == null) Icon(Icons.Rounded.Shield, null, tint = accent, modifier = Modifier.size(22.dp).testTag("ask-shield"))
                 Column {
                     Text(plan.question, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
                     if (plan.sub.isNotEmpty()) Text(plan.sub, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp)
-                    if (a.reason.isNotBlank()) Text(a.reason, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, maxLines = 1,
+                    if (a.reason.isNotBlank() && plan.sub.isEmpty()) Text(a.reason, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("ask-why"))
                 }
             }
             if (preview != null) AskPreviewBox(preview, accent)
-            else if (full.isNotBlank()) {
-                Text((if (showCmd) "▾ " else "▸ ") + if (lang == "en") "See the command" else "Veure l'ordre", color = Muted, fontSize = GregalSize.caption,
-                    modifier = Modifier.clickable { showCmd = !showCmd }.padding(vertical = 2.dp).testTag("ask-command-toggle"))
-                if (showCmd) Text(
-                    full, color = Ink, fontSize = GregalSize.caption, fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Superficie.copy(alpha = .7f)).padding(10.dp),
-                )
-            }
+            // L'ordre sencera, sempre a la vista: és el que s'aprova (abans quedava plegada darrere «Veure l'ordre»).
+            else if (full.isNotBlank()) Text(
+                full, color = Ink, fontSize = GregalSize.caption, fontFamily = FontFamily.Monospace, maxLines = if (showCmd) Int.MAX_VALUE else 6,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Superficie.copy(alpha = .7f))
+                    .clickable { showCmd = !showCmd }.padding(10.dp).testTag("ask-command"),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                AskButton(askUi(lang, "allow"), primary = true, accent = accent, modifier = Modifier.weight(1f).testTag("ask-allow"), onClick = onAllow)
+                AskButton(askUi(lang, "allow"), primary = true, accent = Ink, modifier = Modifier.weight(1f).testTag("ask-allow"), onClick = onAllow)
                 AskButton(askUi(lang, "no"), primary = false, modifier = Modifier.weight(1f).testTag("ask-decline"), onClick = onDecline)
             }
             // Una sola resposta per a la mateixa cosa en aquest projecte: el servidor

@@ -60,10 +60,10 @@ class WindAsksTest {
         } }
         ui.onNodeWithTag("approve-card").assertExists()
         ui.onNodeWithText("Shall I install software?").assertExists()
-        // L'ordre va plegada sota «See the command» i s'obre amb un toc.
-        ui.onNodeWithText("sdkmanager --licenses").assertDoesNotExist()
-        ui.onNodeWithTag("ask-command-toggle").performClick()
+        // Diu que espera el teu permís, i l'ordre que s'aprova és a la vista sense haver d'obrir res.
+        ui.onNodeWithText("Needs your permission").assertExists()
         ui.onNodeWithText("sdkmanager --licenses").assertExists()
+        ui.onNodeWithTag("ask-command").assertExists()
         ui.onNodeWithTag("ask-allow").performClick()
         ui.waitForIdle()
         ui.onNodeWithTag("approve-card").assertDoesNotExist()
@@ -103,6 +103,18 @@ class WindAsksTest {
         ui.onNodeWithText("Projectes › zefir").assertExists()
         ui.onNodeWithText("Permet").assertExists()
         ui.onNodeWithText("No").assertExists()
+    }
+
+    @Test fun aThreadSeesOnlyItsOwnDecisionsAndTheListKnowsWhoWaits() {
+        val here = GregalApi.WindAsk("a1", "approve", wind = "xaloc", thread = "company-xaloc-1")
+        val other = GregalApi.WindAsk("a2", "approve", wind = "xaloc", thread = "company-xaloc-2")
+        val old = GregalApi.WindAsk("a3", "approve", wind = "zefir")
+        val all = listOf(here, other, old)
+        assertEquals(listOf(here, old), asksForThread(all, "company-xaloc-1"))
+        assertEquals(all, asksForThread(all, ""))
+        assertEquals(setOf("xaloc", "zefir"), waitingWinds(all))
+        assertEquals("company-x-9",
+            api.parseWindStreamEvent("approve_request", """{"key":"k","type":"approve","thread":"company-x-9"}""").let { (it as GregalApi.WindStreamEvent.Ask).ask.thread })
     }
 
     @Test fun resolvedRequestsDisappearWithoutAnswering() {
