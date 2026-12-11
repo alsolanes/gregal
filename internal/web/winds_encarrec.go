@@ -409,6 +409,10 @@ func windEscalateOf(ctx context.Context) func(hist []llm.Message) *windEncarrec 
 // targetes que deien «Si», «Si» i «Fes» no deien de què eren. Llavors el títol
 // és el que el vent proposava: l'última pregunta (o, si no n'hi ha, l'última
 // frase) de la seva darrera resposta.
+//
+// Però si l'última resposta era un avís d'estat d'un encàrrec (segueix en segon pla, aturat, límit), un
+// «acaba-ho» o «continua» parla de la feina d'abans: el títol és el que la persona havia demanat. Abans, una
+// targeta deia «El que he fet fins ara és a la carpeta del projecte».
 func encarrecGoal(msg string, previous []llm.Message) string {
 	msg = strings.TrimSpace(msg)
 	if len(strings.Fields(msg)) > 3 || len([]rune(msg)) > 24 {
@@ -418,12 +422,38 @@ func encarrecGoal(msg string, previous []llm.Message) string {
 		if previous[i].Role != "assistant" {
 			continue
 		}
+		if encarrecStatusReply(previous[i].Content) {
+			break
+		}
 		if p := proposalOf(previous[i].Content); p != "" {
 			return p
 		}
-		break
+		return msg
+	}
+	for i := len(previous) - 1; i >= 0; i-- {
+		if m := strings.TrimSpace(previous[i].Content); previous[i].Role == "user" && (len(strings.Fields(m)) > 3 || len([]rune(m)) > 24) {
+			return oneLine(m, 200)
+		}
 	}
 	return msg
+}
+
+// encarrecStatusMarks: trossos dels avisos que escriu l'encàrrec mateix (encarrecHandoffText, l'aturada i
+// el límit). No proposen res: no fan de títol.
+var encarrecStatusMarks = []string{
+	"segueixo treballant-hi en segon pla", "I'm carrying on in the background",
+	"El que he fet fins ara és a la carpeta", "What I did so far is in the project folder",
+	"He arribat al límit d'aquest encàrrec", "I reached this task's limit",
+	"He parat aquí perquè he arribat al límit", "I stopped here because I reached the task's limit",
+}
+
+func encarrecStatusReply(reply string) bool {
+	for _, m := range encarrecStatusMarks {
+		if strings.Contains(reply, m) {
+			return true
+		}
+	}
+	return false
 }
 
 var proposalCleanRe = regexp.MustCompile("(?s)```.*?```|[*_`#>]+|\\[([^\\]]*)\\]\\([^)]*\\)")

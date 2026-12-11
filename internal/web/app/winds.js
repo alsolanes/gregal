@@ -326,7 +326,9 @@
   function watchNews(listener) {
     if (listener) onNews = listener;
     if (newsTimer) return;
-    newsTimer = root.setInterval?.(pollNews, 60000) || 1;
+    // Cada 15 s: un encàrrec que acaba en segon pla ho diu amb una novetat, i abans (60 s) el mòbil ja
+    // ho havia avisat i l'ordinador encara callava.
+    newsTimer = root.setInterval?.(pollNews, 15000) || 1;
     pollNews();
   }
   function seenNews(id) {

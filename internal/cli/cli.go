@@ -372,6 +372,7 @@ func Main(b Build) {
 		if *openFlag {
 			web.Open(strings.TrimSuffix(url, "/") + openPath)
 		}
+		web.BuildVersion = version
 		srv := web.New(cfg, path)
 		srv.SetToken(tok)
 		// Tenim el lock: cap altre procés pot estar executant els torns

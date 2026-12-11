@@ -119,9 +119,9 @@ object EncarrecLogic {
             "stuck" -> if (en) " · got stuck" else " · s’ha encallat"
             else -> ""
         }
-        // Amb rastre, els passos els compta el rastre (crides a eines): dos números diferents confonien.
-        if (e.trace) return "$st$why · ${spent(e.activeS, lang)}"
-        return "$st$why · ${spent(e.activeS, lang)} · ${e.steps}" + if (en) " steps" else " passos"
+        // Els passos són les crides a eines i els compta el rastre, com a la resposta acabada (i la web).
+        // e.steps són els passos del model, un altre número: no es mostra.
+        return "$st$why · ${spent(e.activeS, lang)}"
     }
 
     /**

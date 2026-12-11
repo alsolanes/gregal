@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.0.14 - 2026-12-11 - La targeta d'un encàrrec diu el que vas demanar
+
+- **El títol d'un encàrrec és el que vas demanar, encara que l'hagis reprès amb un «acaba-ho».** Abans, si responies curt a un avís de l'encàrrec, el títol agafava l'avís mateix. Per exemple, una targeta deia «El que he fet fins ara és a la carpeta del projecte». Ara aquests avisos (segueix en segon pla, aturat, límit) se salten i el títol torna a ser el teu encàrrec. Un «sí» a una proposta del vent continua prenent la proposta.
+- **Els passos d'un encàrrec ja no surten amb dos números diferents.** La línia de l'encàrrec diu l'estat i el temps. Els passos (crides a eines) els compta només «Mostra què fa», igual que a la resposta acabada. Abans, sense rastre, la línia deia «51 passos» al costat d'un torn de «64 passos». Passa igual a la web i a l'Android.
+- **L'escriptori i la web veuen les aprovacions noves sense haver de canviar de vista.** Abans les miraven només en obrir una vista o en acabar un torn. Per això, una aprovació que demanava un encàrrec en segon pla sortia al mòbil i a l'ordinador no deia res. Ara ho miren cada 8 segons mentre la finestra es veu. Si la finestra no està al davant, surt un avís del sistema («Gregal espera la teva resposta»).
+- **Quan un encàrrec acaba en segon pla, l'ordinador també se n'assabenta de seguida.** La web i l'escriptori miren les novetats cada 15 segons (abans, cada 60). Si tens oberta aquella conversa, la resposta hi surt sola, sense haver de tornar-hi a entrar.
+- **`/api/health` diu la versió del servidor** (`"version": "v2.0.14"`), perquè l'escriptori i el mòbil puguin saber si el servidor és més antic que l'app.
+
 ## v2.0.13 - 2026-12-11 - L'escriptori porta la interfície a dins
 
 - **L'escriptori ja no baixa la web del servidor: la porta a dins.** Connectat a un servidor remot, la pàgina i els fitxers de la interfície surten de l'app mateixa, i al servidor només es demana l'API (`/api/…`). Així, un túnel o un Cloudflare que serveixi un 404 guardat o una còpia vella ja no pot deixar l'escriptori trencat. La interfície és la de la versió de l'escriptori, que s'actualitza sola. Amb el servidor local tot continua igual.

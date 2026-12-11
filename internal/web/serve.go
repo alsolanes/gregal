@@ -1175,6 +1175,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{
 		"status":      "ok",
 		"protocol":    APIProtocol,
+		"version":     BuildVersion,
 		"instance_id": id,
 		"products":    prods,
 		// net: com arribar-hi des de fora i des de casa (l'app en tria una).

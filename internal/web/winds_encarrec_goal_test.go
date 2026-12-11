@@ -25,3 +25,19 @@ func TestEncarrecGoalFromProposal(t *testing.T) {
 		t.Fatalf("sense pregunta, l'última frase: %q", got)
 	}
 }
+
+// «acaba-ho» després d'un avís d'estat de l'encàrrec: el títol és el que la persona havia demanat.
+func TestEncarrecGoalSkipsTheTasksOwnStatus(t *testing.T) {
+	asked := "podem fer un upgrade a la app marea? vull suggeriments d'àlbums"
+	prev := []llm.Message{
+		{Role: "user", Content: asked},
+		{Role: "assistant", Content: "Encara no està: segueixo treballant-hi en segon pla, encara que tanquis l'app.\n\nAturat. El que he fet fins ara és a la carpeta del projecte."},
+	}
+	if got := encarrecGoal("acaba-ho", prev); got != asked {
+		t.Fatalf("títol: %q", got)
+	}
+	en := []llm.Message{{Role: "user", Content: "build the album suggestions page please"}, {Role: "assistant", Content: "Stopped. What I did so far is in the project folder."}}
+	if got := encarrecGoal("finish it", en); got != "build the album suggestions page please" {
+		t.Fatalf("en: %q", got)
+	}
+}
