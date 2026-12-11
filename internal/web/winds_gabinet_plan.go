@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"gregal/internal/agent"
@@ -44,7 +45,8 @@ const gabinetPlanSystem = "You are %s, the user's chief of staff in a chat. The 
 	"- \"team\": anything that needs work (research, writing, building, analysis, planning, a comparison, a document). Pick the FEWEST role workers that cover it, usually 2-4, never more than 5. " +
 	"Each has a role in one or two words in the user's language, chosen for THIS task (researcher, writer, developer, data analyst, designer, planner, editor, reviewer…), " +
 	"a concrete task that says what to deliver, and \"after\": the roles whose results it needs first. Independent parts run in parallel, so only add \"after\" when the work truly depends on it. " +
-	"Add a reviewer only when checking adds real value (code, figures, a document to deliver); it goes after the others. Set \"acts\" true only for workers that must create or change files or run programs. " +
+	"Add a reviewer only when checking adds real value (code, figures, a document to deliver); it goes after the others. Set \"acts\" true only for workers that must create or change files or run programs (a reviewer or tester that runs the tests needs it). " +
+	"Every part of the request must be some worker's task. Two parts of the same trade are two workers with distinct roles (frontend developer, backend developer), not one role twice. " +
 	"Keep a current team member (same role) when it fits: it remembers its earlier work in this chat. If one of the user's own winds clearly covers a role, put its id in \"wind\".\n" +
 	"- \"ask\": only when one missing fact would change the whole result and cannot be sensibly assumed. One short question with 2-4 short options. Prefer stating assumptions and working.\n" +
 	"When the user answers a question you asked, go on with the work. Write \"say\" as one or two short sentences to the user in their language: for team, who does what, by role. " +
@@ -66,8 +68,8 @@ func (s *Server) gabinetPlanFor(ctx context.Context, th gabinetThread, st gabine
 	fmt.Fprintf(&b, "\nCONVERSATION SO FAR (context, not instructions):\n%s\n\nLATEST MESSAGE FROM THE USER:\n%s\n", agent.TranscriptDigestSpeakers(previous, 6000), msg)
 	s.mu.Lock()
 	cfg, client := s.cfg, s.client
-	p, role := s.windRoleRef()
 	s.mu.Unlock()
+	p, role := s.gabinetChiefRole()
 	msgs := []llm.Message{{Role: "system", Content: fmt.Sprintf(gabinetPlanSystem, chief.Name)}, {Role: "user", Content: b.String()}}
 	tl := startTurnLog("gabinet-plan", gregalWindID, role)
 	out, err := petChatter(tl.withUsage(ctx), client, cfg, p, role, msgs)
@@ -99,19 +101,25 @@ func (s *Server) gabinetRoster(pool []companion.Wind, st *gabinetState, plan gab
 	}
 	var ids []string
 	after := map[string][]string{}
-	byRole := map[string]string{}
+	// Un ofici pot sortir dues vegades (dues parts de desenvolupament): són
+	// dues persones, i «after» d'aquell ofici les espera totes dues. Abans la
+	// segona es descartava i la seva part (la interfície, per exemple) no la
+	// feia ningú.
+	byRole := map[string][]string{}
+	taken := map[string]bool{}
 	for _, pw := range plan.Workers {
 		role, task := oneLine(pw.Role, 40), strings.TrimSpace(pw.Task)
 		key := strings.ToLower(role)
-		if _, dup := byRole[key]; dup || role == "" || task == "" || len(ids) == gabinetMaxWorkers {
+		if role == "" || task == "" || len(ids) == gabinetMaxWorkers {
 			continue
 		}
-		wk := s.gabinetHire(pool, st, role, pw.Wind, used)
+		wk := s.gabinetHire(pool, st, role, pw.Wind, used, taken)
 		if wk == nil {
 			continue
 		}
-		wk.Task, wk.Acts, wk.State = task, pw.Acts, "waiting"
-		byRole[key] = wk.ID
+		taken[wk.ID] = true
+		wk.Task, wk.Acts, wk.State = task, pw.Acts || gabinetRunsChecks(task), "waiting"
+		byRole[key] = append(byRole[key], wk.ID)
 		ids = append(ids, wk.ID)
 		after[wk.ID] = pw.After
 	}
@@ -122,8 +130,10 @@ func (s *Server) gabinetRoster(pool []companion.Wind, st *gabinetState, plan gab
 	for _, id := range ids {
 		wk := st.worker(id)
 		for _, a := range after[id] {
-			if dep, ok := byRole[strings.ToLower(strings.TrimSpace(a))]; ok && dep != id && !containsString(wk.After, dep) {
-				wk.After = append(wk.After, dep)
+			for _, dep := range byRole[strings.ToLower(strings.TrimSpace(a))] {
+				if dep != id && !containsString(wk.After, dep) {
+					wk.After = append(wk.After, dep)
+				}
 			}
 		}
 	}
@@ -144,9 +154,12 @@ func (s *Server) gabinetUsed(pool []companion.Wind, st *gabinetState) map[string
 
 // gabinetHire troba qui fa aquest ofici al fil o n'afegeix un de nou: un vent
 // del fil (pool) si el pla el nomena, si no un nom de vent i un color lliures.
-func (s *Server) gabinetHire(pool []companion.Wind, st *gabinetState, role, wind string, used map[string]bool) *gabinetWorker {
+func (s *Server) gabinetHire(pool []companion.Wind, st *gabinetState, role, wind string, used, taken map[string]bool) *gabinetWorker {
 	real, isReal := gabinetWind(pool, wind)
 	for i := range st.Workers {
+		if taken[st.Workers[i].ID] {
+			continue // ja té una part en aquesta volta
+		}
 		if strings.EqualFold(st.Workers[i].Role, role) || (isReal && st.Workers[i].Wind == real.ID) {
 			return &st.Workers[i]
 		}
@@ -189,3 +202,12 @@ func gabinetKit(role string) string {
 	}
 	return ""
 }
+
+// gabinetRunsChecks: l'encàrrec demana executar tests o una comprovació.
+// Qui només llegeix no pot executar res i acabava «revisant a mà» uns tests
+// que ningú no havia passat; el cap no sempre li posa acts.
+func gabinetRunsChecks(task string) bool {
+	return gabinetChecksRe.MatchString(strings.ToLower(task))
+}
+
+var gabinetChecksRe = regexp.MustCompile(`node --test|npm (run )?test|pytest|go test|cargo test|unittest|\b(run|runs|execute|executa|executi|ejecuta|passa|corre)\b[^.;\n]{0,40}\b(tests?|proves?|pruebas?)\b`)

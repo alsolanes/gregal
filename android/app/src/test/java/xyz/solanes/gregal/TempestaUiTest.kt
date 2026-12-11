@@ -36,4 +36,22 @@ class TempestaUiTest {
         ui.onNodeWithTag("tempesta-option-auto").performClick()
         assertEquals(listOf("direct" to "zen/deepseek-v4.1-flash", "sources" to ""), picked)
     }
+
+    /** Amb equip: un model per al pla (el cap) i un per a la feina (els treballadors). */
+    @Test fun ambEquipTriaElModelDelPlaIElDeLaFeina() {
+        val picked = mutableListOf<Pair<String, String>>()
+        val chosen = mapOf("chief" to "zen/glm-5.3-flash", "worker" to "")
+        show {
+            TempestaModelsSection("ca", chosen, mapOf("zen" to listOf("glm-5.3-flash", "deepseek-v4.1-flash")),
+                slots = GabinetModels.SLOTS, keys = "app.gabinet", tags = "gabinet") { s, m -> picked += s to m }
+        }
+        listOf("Pla i revisió", "Feina").forEach { ui.onNodeWithText(it).assertExists() }
+        ui.onNodeWithText("Cada treballador fa la seva part. Hi va bé un model ràpid.").assertExists()
+        ui.onNodeWithTag("gabinet-model-worker").performClick()
+        ui.onNodeWithText("zen/deepseek-v4.1-flash").performClick()
+        ui.onNodeWithTag("gabinet-model-chief").performClick()
+        ui.onNodeWithTag("gabinet-option-auto").performClick()
+        assertEquals(listOf("worker" to "zen/deepseek-v4.1-flash", "chief" to ""), picked)
+        assertEquals(mapOf("chief" to "zen/x", "worker" to ""), GabinetModels.parse("""{"models":{"chief":"zen/x","direct":"zen/y"}}"""))
+    }
 }

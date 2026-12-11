@@ -152,6 +152,7 @@ func (s *Server) gabinetSetRun(th gabinetThread, run string, fn ...func(*gabinet
 // @, o el cap amb voltes (fins a gabinetMaxRounds) que acaben, pregunten o
 // continuen soles. Acabi com acabi, l'estat final queda desat.
 func (s *Server) gabinetRun(ctx context.Context, th gabinetThread, msg string) {
+	s.refreshSlotModels(gabinetModelSlots)
 	st, _ := gabinetLoadAt(th.statePath())
 	run := "done"
 	if wk, rest := gabinetMention(st, msg); wk != nil {

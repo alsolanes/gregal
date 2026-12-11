@@ -184,6 +184,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** «A fons»: el model de cada agent i la síntesi ("" = automàtic); null mentre no se sap. */
     private val _tempestaModels = MutableStateFlow<Map<String, String>?>(null)
     val tempestaModels: StateFlow<Map<String, String>?> = _tempestaModels
+    private val _gabinetModels = MutableStateFlow<Map<String, String>?>(null)
+    val gabinetModels: StateFlow<Map<String, String>?> = _gabinetModels
 
     private val _windsModel = MutableStateFlow("")
     val windsModel: StateFlow<String> = _windsModel
@@ -981,6 +983,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _modelMeta.value = ModelMeta()
         _imagesSetting.value = null
         _tempestaModels.value = null
+        _gabinetModels.value = null
         _providers.value = emptyList()
         _catalog.value = emptyList()
         _provMsg.value = ""
@@ -3930,6 +3933,32 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val m = withContext(Dispatchers.IO) { c.api().setTempestaModel(slot, model) }
                 if (_conn.value == c) _tempestaModels.value = m
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                notify(appText("app.status.modelChange", e.message.orEmpty()))
+            }
+        }
+    }
+
+    fun loadGabinetModels() {
+        val c = _conn.value
+        viewModelScope.launch {
+            try {
+                val m = withContext(Dispatchers.IO) { c.api().getGabinetModels() }
+                if (_conn.value == c) _gabinetModels.value = m
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                // Un servidor d'abans de la 2.0.3 no en té: la secció no surt.
+            }
+        }
+    }
+
+    fun setGabinetModel(slot: String, model: String) {
+        val c = _conn.value
+        viewModelScope.launch {
+            try {
+                val m = withContext(Dispatchers.IO) { c.api().setGabinetModel(slot, model) }
+                if (_conn.value == c) _gabinetModels.value = m
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 notify(appText("app.status.modelChange", e.message.orEmpty()))

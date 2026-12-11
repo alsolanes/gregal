@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.0.3 - 2026-12-11 - Amb equip: el pla amb el bo, la feina amb els ràpids
+
+- **Un model per pensar el pla i un altre per fer la feina.** A «Amb equip» (el cap de gabinet dels vents), el xip «Pla · Feina» de la barra de l'equip obre dos selectors: el model que reparteix la feina i n'ajunta el resultat, i el que fa servir cada treballador. Al mòbil és a Preferències › Models. Els treballadors amb model propi van sense raonament ocult i amb almenys 16.384 tokens de sortida: amb DeepSeek V4.1 Flash, apagar el raonament fa cada crida unes dues vegades més ràpida. Cada targeta mostra el model amb què treballa. Sense triar res, tot va com abans.
+- **Les webs publicades ja carreguen mòduls de JavaScript.** Les pàgines publicades van aïllades (origen opac) i el navegador bloquejava `<script type="module">`, els tipus de lletra i els `fetch()` als seus propis fitxers. Ara aquests fitxers s'hi serveixen amb CORS obert (la pàgina en si continua sense). En una prova, un treballador va perdre més de cinc minuts muntant-se un empaquetador per esquivar-ho.
+- **Fer una captura d'una pàgina ja no demana permís.** `screenshot` amb `target: page` obre un Chrome propi sense res més: és com llegir-la. Abans preguntava com si fos la pantalla sencera, i un treballador de l'equip o un encàrrec es quedava esperant una aprovació que ningú no veia.
+- **Quan un treballador de l'equip espera el teu permís, la seva targeta ho diu.** Les aprovacions surten al xat del vent, i al fil de l'equip la targeta continuava dient «treballant» mentre el torn estava aturat esperant un sí. En una prova, una passada es va quedar així 15 minuts. Ara la targeta diu «espera el teu permís», què demana i a quin xat contestar.
+- **Mòbil: el model del xat va dins de la caixa d'escriure.** La píndola amb el model ocupava una fila sencera entre el xat i la caixa. Ara va dins de la caixa, al costat del botó d'enviar, i el xat arriba fins a la caixa.
+
 ## v2.0.2 - 2026-12-10 - Et respon en la llengua en què escrius
 
 - **La resposta va en la llengua del teu missatge.** Fins ara l'agent responia sempre en la llengua de la interfície: amb Gregal en anglès, una pregunta o una tasca en català tornava en anglès. Ara segueix la llengua en què escrius (provat amb DeepSeek en català, anglès i castellà, amb la interfície en anglès), i la de la interfície només fa de reserva quan el missatge no en té cap de clara (només codi, una ruta o una ordre). Val per a Codi, el terminal, `gregal -p` i Telegram; els vents ja ho feien.

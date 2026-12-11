@@ -25,22 +25,26 @@ func TestGabinetRosterPicksRolesKeepsMembersAndLinksDependencies(t *testing.T) {
 	plan := gabinetPlanJSON(t, `{"mode":"team","workers":[
 		{"role":"Recerca","task":"Busca tres opcions"},
 		{"role":"Redacció","task":"Escriu el resum","after":["recerca","ningú"]},
-		{"role":"recerca","task":"duplicat"},
+		{"role":"recerca","task":"Una segona cerca"},
 		{"role":"Cuina","task":"Proposa el menú","wind":"llevantada"},
 		{"role":"","task":"sense ofici"}]}`)
 	ids := s.gabinetRoster(mustWinds(s), st, plan, "encàrrec")
-	if len(ids) != 3 || len(st.Workers) != 3 {
+	// L'ofici repetit és una segona persona, no una part que es perd.
+	if len(ids) != 4 || len(st.Workers) != 4 {
 		t.Fatalf("ids=%v workers=%+v", ids, st.Workers)
 	}
-	research, writer, cook := st.Workers[0], st.Workers[1], st.Workers[2]
+	research, writer, research2, cook := st.Workers[0], st.Workers[1], st.Workers[2], st.Workers[3]
+	if research2.Task != "Una segona cerca" || research2.Name == research.Name {
+		t.Errorf("la segona part de recerca ha de ser d'una altra persona: %+v", research2)
+	}
 	if research.Name == "" || research.Color == "" || research.Style == "" || research.State != "waiting" {
 		t.Errorf("treballador nou sense cara o estat: %+v", research)
 	}
 	if research.Name == writer.Name || research.Color == writer.Color {
 		t.Errorf("dos treballadors amb el mateix nom o color: %+v %+v", research, writer)
 	}
-	if len(writer.After) != 1 || writer.After[0] != research.ID {
-		t.Errorf("la redacció ha d'esperar només la recerca: %v", writer.After)
+	if len(writer.After) != 2 || writer.After[0] != research.ID || writer.After[1] != research2.ID {
+		t.Errorf("la redacció ha d'esperar les dues parts de recerca: %v", writer.After)
 	}
 	if cook.Wind != "llevantada" || cook.Name != "Llevantada" || cook.Color != "#F6C7A1" {
 		t.Errorf("el vent que ja en sap hauria de fer la seva part: %+v", cook)
@@ -96,5 +100,26 @@ func TestGabinetKit(t *testing.T) {
 		if got := gabinetKit(role); got != want {
 			t.Errorf("%s → %q, want %q", role, got, want)
 		}
+	}
+}
+
+// Qui ha d'executar els tests els pot executar, encara que el cap no li hagi
+// posat acts: abans «revisava a mà» uns tests que ningú no havia passat.
+func TestGabinetRosterLetsTheTesterRunTheTests(t *testing.T) {
+	s := gabinetTestServer(t)
+	st := &gabinetState{Lang: "ca"}
+	s.gabinetRoster(mustWinds(s), st, gabinetPlanJSON(t, `{"workers":[
+		{"role":"Tester","task":"Executa els tests de calc.test.js amb node --test i revisa que passin"},
+		{"role":"Revisor","task":"Llegeix el text i digues si és clar"}]}`), "x")
+	if !st.Workers[0].Acts || st.Workers[1].Acts {
+		t.Fatalf("només qui executa tests actua: %+v", st.Workers)
+	}
+	for _, task := range []string{"Run the tests and report", "Executa les proves", "Revisa que passin els tests amb pytest"} {
+		if !gabinetRunsChecks(task) {
+			t.Errorf("%q hauria d'executar comprovacions", task)
+		}
+	}
+	if gabinetRunsChecks("Escriu un resum del test de personalitat") {
+		t.Error("un text sobre un test no és executar-ne")
 	}
 }

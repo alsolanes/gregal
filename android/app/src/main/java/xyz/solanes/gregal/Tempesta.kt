@@ -91,36 +91,50 @@ internal fun crewProgressCaption(lang: String, round: Int, maxRounds: Int, elaps
 object TempestaModels {
     val SLOTS = listOf("direct", "sources", "skeptic", "synth")
 
-    fun parse(body: String): Map<String, String> {
+    fun parse(body: String): Map<String, String> = parseSlots(body, SLOTS)
+
+    fun parseSlots(body: String, slots: List<String>): Map<String, String> {
         val m = JSONObject(body).optJSONObject("models") ?: JSONObject()
-        return SLOTS.associateWith { m.optString(it) }
+        return slots.associateWith { m.optString(it) }
     }
 
     fun payload(slot: String, model: String): String = JSONObject().put("slot", slot).put("model", model).toString()
 }
 
+/**
+ * Pla amb el bo, feina amb els ràpids (/api/winds/gabinet/models): el model
+ * del cap de gabinet, que reparteix la feina i ajunta el resultat, i el dels
+ * treballadors, que fan cada part sense raonament ocult. "" = automàtic.
+ */
+object GabinetModels {
+    val SLOTS = listOf("chief", "worker")
+
+    fun parse(body: String): Map<String, String> = TempestaModels.parseSlots(body, SLOTS)
+}
+
 /** Preferències › Models › «A fons»: un selector per a cada agent i la síntesi, amb «Automàtic». */
 @Composable
-internal fun TempestaModelsSection(lang: String, chosen: Map<String, String>, models: Map<String, List<String>>, onPick: (slot: String, model: String) -> Unit) {
+internal fun TempestaModelsSection(lang: String, chosen: Map<String, String>, models: Map<String, List<String>>,
+    slots: List<String> = TempestaModels.SLOTS, keys: String = "app.tempesta", tags: String = "tempesta", onPick: (slot: String, model: String) -> Unit) {
     val all = models.toSortedMap().flatMap { (provider, ids) -> ids.map { "$provider/$it" } }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(tr(lang, "app.tempesta.help"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
-        TempestaModels.SLOTS.forEach { slot ->
+        Text(tr(lang, "$keys.help"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+        slots.forEach { slot ->
             val current = chosen[slot].orEmpty()
             var open by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(tr(lang, "app.tempesta.$slot"), color = Ink, fontSize = GregalSize.body)
-                    Text(tr(lang, "app.tempesta.${slot}Help"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+                    Text(tr(lang, "$keys.$slot"), color = Ink, fontSize = GregalSize.body)
+                    Text(tr(lang, "$keys.${slot}Help"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
                 }
                 Box {
-                    OutlinedButton(onClick = { open = true }, modifier = Modifier.widthIn(max = 170.dp).testTag("tempesta-model-$slot")) {
-                        Text(current.ifBlank { tr(lang, "app.tempesta.auto") }, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    OutlinedButton(onClick = { open = true }, modifier = Modifier.widthIn(max = 170.dp).testTag("$tags-model-$slot")) {
+                        Text(current.ifBlank { tr(lang, "$keys.auto") }, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     DropdownMenu(open, { open = false }) {
-                        GregalMenuItem(tr(lang, "app.tempesta.auto"), { open = false; onPick(slot, "") },
-                            checked = current.isBlank(), modifier = Modifier.testTag("tempesta-option-auto"))
+                        GregalMenuItem(tr(lang, "$keys.auto"), { open = false; onPick(slot, "") },
+                            checked = current.isBlank(), modifier = Modifier.testTag("$tags-option-auto"))
                         // Un model triat que el proveïdor ja no llista segueix sortint: el servidor fa servir l'automàtic.
                         (if (current.isNotBlank() && current !in all) listOf(current) + all else all).forEach { m ->
                             GregalMenuItem(m, { open = false; onPick(slot, m) }, checked = m == current)

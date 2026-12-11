@@ -126,3 +126,38 @@ func TestGabinetMergeFallsBackWithoutTheModel(t *testing.T) {
 		t.Errorf("sense síntesi: %q %q %q", text, next, q)
 	}
 }
+
+// Un treballador que espera un permís ho diu a la seva targeta (què demana i
+// a qui contestar), i en resoldre's torna a «treballant». Abans la targeta
+// deia «treballant» mentre el torn estava aturat esperant un sí.
+func TestGabinetWorkerShowsTheApprovalItWaitsFor(t *testing.T) {
+	s := gabinetTestServer(t)
+	f := &gabinetFake{}
+	f.install(t)
+	rot := Rotllana{ID: "fil-permis"}
+	if _, err := gabinetUpdate(s, rot.ID, true, func(st *gabinetState) {
+		st.Lang = "ca"
+		st.Workers = []gabinetWorker{{ID: "gab-1", Name: "Ventolina", Role: "Desenvolupament", Task: "Fes-ho", State: "waiting", Acts: true}}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var seen gabinetWorker
+	gabinetWorkerLoop = func(_ *Server, _ context.Context, _ string, emit func(kind, text string)) (exploracio, error) {
+		emit("approve_request", `{"key":"k1","type":"approve","name":"bash","what":"npm install"}`)
+		st, _ := gabinetLoad(s, rot.ID)
+		seen = st.Workers[0]
+		emit("ask_resolved", `{"key":"k1"}`)
+		st, _ = gabinetLoad(s, rot.ID)
+		if st.Workers[0].Asks != "" || st.Workers[0].State != "working" {
+			t.Errorf("resolt, torna a treballar: %+v", st.Workers[0])
+		}
+		return exploracio{text: "Fet"}, nil
+	}
+	s.gabinetWork(context.Background(), s.gabinetOn(rot), []string{"gab-1"}, "fes-ho")
+	if seen.Asks != "npm install" || seen.AsksIn == "" || seen.State != "working" {
+		t.Fatalf("la targeta ha de dir què espera i a qui: %+v", seen)
+	}
+	if st, _ := gabinetLoad(s, rot.ID); st.Workers[0].Asks != "" || st.Workers[0].State != "done" {
+		t.Errorf("acabat, sense permís pendent: %+v", st.Workers[0])
+	}
+}

@@ -18,6 +18,58 @@
   const states = { idle: ['en repòs', 'idle'], waiting: ['espera', 'waiting'], working: ['treballant', 'working'], done: ['fet', 'done'], failed: ['no ha pogut', 'failed'] };
   const runs = { planning: ['Repartint la feina…', 'Splitting up the work…'], working: ['L’equip hi treballa…', 'The team is on it…'], merging: ['Ajuntant-ho…', 'Putting it together…'], waiting: ['Espera la teva resposta', 'Waiting for your answer'], done: ['Fet', 'Done'], failed: ['No s’ha pogut acabar', 'Could not finish'], cancelled: ['Aturat', 'Stopped'], interrupted: ['Es va aturar: el servidor es va reiniciar', 'Stopped: the server restarted'] };
   const faceOf = w => root.gregalWinds.face({ id: w.id, name: w.name, color: w.color, style: w.style, specialty: w.kit });
+  const short = m => String(m || '').split('/').pop();
+
+  // Pla amb el bo, feina amb els ràpids (/api/winds/gabinet/models): el model
+  // del cap, que reparteix i ajunta, i el dels treballadors, que fan cada
+  // part sense raonament ocult. Es llegeix un cop; el desplegable és el mateix
+  // node entre repintats, perquè no es tanqui mentre tries.
+  let chosen = null, all = [];
+  async function loadModels() {
+    if (chosen) return;
+    const [c, l] = await Promise.all([call('/api/winds/gabinet/models'), call('/api/models')]);
+    chosen = c.models || {};
+    all = [];
+    for (const p of Object.keys(l.models || {}).sort()) for (const id of l.models[p] || []) all.push(p + '/' + id);
+  }
+  const SLOTS = [
+    ['chief', ['Pla i revisió', 'Plan and review'], ['Gregal reparteix la feina i ajunta el resultat. Hi va bé el model més fort.', 'Gregal splits the work and merges the result. Your strongest model fits here.']],
+    ['worker', ['Feina', 'Work'], ['Cada treballador fa la seva part, sense raonament ocult i amb més espai per escriure. Hi va bé un model ràpid.', 'Each worker does its part, without hidden reasoning and with more room to write. A fast model fits here.']],
+  ];
+  function modelsBox() {
+    const d = el('details', 'vw-gabinet-models'), sum = el('summary');
+    const auto = () => t('automàtic', 'automatic');
+    const paint = () => {
+      sum.replaceChildren(el('span', 'vw-gabinet-models-k', t('Pla', 'Plan')), el('b', '', short(chosen.chief) || auto()), el('span', 'vw-gabinet-models-k', t('Feina', 'Work')), el('b', '', short(chosen.worker) || auto()));
+      sum.title = t('Tria el model del cap i el dels treballadors', 'Choose the chief’s model and the workers’ model');
+    };
+    const body = el('div', 'vw-gabinet-models-body'), status = el('p', 'vw-gabinet-models-status');
+    status.setAttribute('role', 'status');
+    for (const [slot, name, help] of SLOTS) {
+      const lab = el('label', 'vw-gabinet-models-row'), sel = el('select');
+      const opt = (v, txt) => { const o = el('option', '', txt); o.value = v; sel.append(o); };
+      opt('', t('Automàtic (el dels vents)', 'Automatic (the winds’ model)'));
+      for (const m of chosen[slot] && !all.includes(chosen[slot]) ? [chosen[slot], ...all] : all) opt(m, m);
+      sel.value = chosen[slot] || '';
+      sel.onchange = async () => {
+        status.textContent = t('Desant…', 'Saving…');
+        try {
+          chosen = (await call('/api/winds/gabinet/models', 'POST', { slot, model: sel.value })).models || {};
+          status.textContent = t('Desat: es fa servir a la propera feina.', 'Saved: used from the next task.');
+          paint();
+        } catch (err) {
+          sel.value = chosen[slot] || '';
+          status.textContent = t('No s’ha pogut desar: ', 'Could not save: ') + String(err.message || err).trim();
+        }
+      };
+      lab.append(el('b', '', t(name[0], name[1])), el('small', '', t(help[0], help[1])), sel);
+      body.append(lab);
+    }
+    body.append(status);
+    d.append(sum, body);
+    paint();
+    return d;
+  }
 
   // Encàrrecs grans (una llista de tres coses o més, o un text llarg) van a
   // l'equip encara que no s'hagi triat «Amb equip».
@@ -48,25 +100,30 @@
   }
 
   function chip(w, input) {
-    const c = el('button', 'vw-gabinet-chip is-' + (w.state || 'idle'));
+    const c = el('button', 'vw-gabinet-chip is-' + (w.state || 'idle') + (w.asks ? ' is-asks' : ''));
     c.type = 'button';
     c.style.setProperty('--vw-wind', w.color || '');
     const copy = el('span', 'vw-gabinet-copy');
     copy.append(el('strong', '', w.name), el('small', '', w.role));
+    if (w.model) copy.append(el('small', 'vw-gabinet-model', short(w.model)));
     const st = states[w.state] || states.idle;
-    const live = el('span', 'vw-gabinet-state', w.state === 'working' && w.step ? w.step.replace(/_/g, ' ') : t(st[0], st[1]));
+    // Espera un sí de la persona: el torn està aturat fins que contesti al xat del vent.
+    const live = el('span', 'vw-gabinet-state', w.asks ? t('espera el teu permís', 'needs your OK')
+      : w.state === 'working' && w.step ? w.step.replace(/_/g, ' ') : t(st[0], st[1]));
+    if (w.asks) copy.append(el('small', 'vw-gabinet-asks', w.asks_in ? t('Respon al xat de ', 'Answer in the chat with ') + w.asks_in : w.asks));
     c.append(faceOf(w), copy, live);
-    c.setAttribute('aria-label', w.name + ', ' + w.role + ', ' + live.textContent);
-    c.title = (w.task ? w.task + '\n' : '') + (w.note ? w.note + '\n' : '') + t('Toca per parlar-hi: @', 'Tap to talk to them: @') + w.name;
+    c.setAttribute('aria-label', w.name + ', ' + w.role + (w.model ? ', ' + short(w.model) : '') + ', ' + live.textContent);
+    c.title = (w.asks ? t('Demana: ', 'Asks for: ') + w.asks + '\n' : '') + (w.task ? w.task + '\n' : '') + (w.note ? w.note + '\n' : '') + t('Toca per parlar-hi: @', 'Tap to talk to them: @') + w.name;
     c.onclick = () => { const i = input(); if (!i) return; i.value = '@' + w.name + ' ' + i.value.replace(/^@\S+\s*/, ''); i.dispatchEvent(new Event('input')); i.focus(); };
     return c;
   }
 
-  function paintBar(bar, g, input, leave, title) {
+  function paintBar(bar, g, input, leave, title, models) {
     bar.replaceChildren();
     const head = el('div', 'vw-gabinet-head');
     const r = runs[g.run] || ['', ''];
     head.append(el('strong', '', title || t('El teu equip', 'Your team')), el('span', 'vw-gabinet-run' + (running(g.run) ? ' is-live' : ''), g.run === 'idle' ? '' : t(r[0], r[1])));
+    if (models) head.append(models);
     if (leave && !running(g.run)) {
       const off = el('button', 'vw-gabinet-leave', t('Treu el cap', 'Remove the chief'));
       off.type = 'button';
@@ -115,12 +172,14 @@
     let seen = -1; // el primer cop es repinta: els resultats ja surten amb la cara i l'ofici
     for (const k of rows.keys()) if (k.startsWith(chat.id + '|')) rows.delete(k);
     const leave = async () => { await call('/api/winds/gabinet', 'POST', { rotllana: chat.id, chief: false }); roster.delete(chat.id); bar.remove(); offer(messages, chat, hooks); };
+    let models = null;
+    loadModels().then(() => { models = modelsBox(); if (bar.isConnected) paintBar(bar, data.gabinet, hooks.input, leave, undefined, models); }).catch(() => { /* sense selector: el gabinet funciona igual */ });
     const tick = async () => {
       if (!bar.isConnected) return;
       roster.set(chat.id, data.gabinet);
       const follow = end || atEnd();
       end = false;
-      paintBar(bar, data.gabinet, hooks.input, leave);
+      paintBar(bar, data.gabinet, hooks.input, leave, undefined, models);
       // També mentre el flux és obert: cada resultat apareix plegat tan bon punt arriba.
       if ((data.history || []).length !== seen) { seen = data.history.length; hooks.onHistory(data.history); }
       if (follow) messages.scrollTop = messages.scrollHeight; // la barra o un resultat nou no et treuen del final
