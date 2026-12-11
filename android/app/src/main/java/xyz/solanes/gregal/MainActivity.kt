@@ -412,6 +412,8 @@ class MainActivity : ComponentActivity() {
                             else -> vm.back()
                         }
                     }
+                    val maletaOpen by vm.maletaOpen.collectAsState()
+                    if (maletaOpen) MaletaSheet(vm, lang) { vm.closeMaleta() }
                     ModalNavigationDrawer(
                         drawerState = drawer,
                         // El calaix s'obre amb ☰ i només es tanca lliscant. Amb el gest

@@ -53,7 +53,7 @@ data class Conn(val host: String, val port: String, val token: String, val user:
 }
 
 class GregalViewModel(app: Application) : AndroidViewModel(app) {
-    private val appContext = app.applicationContext
+    internal val appContext = app.applicationContext
     private val ventsRecency = VentsRecency(app.getSharedPreferences("vents-observed-receipts", 0))
     private val _screen = MutableStateFlow(Screen.Pairing)
     val screen: StateFlow<Screen> = _screen
@@ -1264,6 +1264,15 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     /** «Webs i apps»: el que els vents han publicat, el que corre al servidor i els túnels. */
     private val _webs = MutableStateFlow(WebsState())
+    // Maleta (GregalMaleta.kt): fitxers que t'envies a tu mateix pel servidor.
+    internal val _maletaOpen = MutableStateFlow(false)
+    val maletaOpen: StateFlow<Boolean> = _maletaOpen.asStateFlow()
+    internal val _maleta = MutableStateFlow<List<MaletaFile>>(emptyList())
+    val maleta: StateFlow<List<MaletaFile>> = _maleta.asStateFlow()
+    internal val _maletaBusy = MutableStateFlow(false)
+    val maletaBusy: StateFlow<Boolean> = _maletaBusy.asStateFlow()
+    internal val _maletaError = MutableStateFlow<String?>(null)
+    val maletaError: StateFlow<String?> = _maletaError.asStateFlow()
     internal val webs: StateFlow<WebsState> = _webs.asStateFlow()
 
     fun loadWebs() {
