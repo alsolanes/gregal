@@ -65,7 +65,7 @@ class TopBarsTest {
             tr("ca", "saved.title") to { DesatScreen(vm) {} },
             tr("ca", "app.off.title") to { OfficeScreen(vm, {}) {} },
             tr("ca", "app.retro.title") to { RetroScreen(vm, {}) {} },
-            tr("ca", "prefs.title") to { PrefsScreen(vm) {} },
+            PrefsPage.Index.title("ca") to { PrefsScreen(vm) {} },
             // Els vents sense servidor: la llista, no el fil de Gregal.
             tr("ca", "app.vents.title") to { CompanyScreen(vm) {} },
         )
