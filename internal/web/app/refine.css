@@ -905,15 +905,24 @@ html body:not(.shell-winds) #main .wg-body > :is(.msg.t[data-call], .explore-fol
 }
 
 /* --- Raonament (en viu i plegat) --- */
+/* El raonament en viu és un desplegable com a Claude: una línia «Pensant…» amb fletxa, sense caixa. */
 html body:not(.shell-winds) #main .wg-think {
-  margin:2px 0; padding:10px 14px;
-  border:1px solid color-mix(in srgb, var(--lila) 24%, var(--line));
-  border-radius:var(--r-lg); background:color-mix(in srgb, var(--lila) 6%, var(--surface));
-  border-left-width:1px; font-style:normal; max-height:none; overflow:visible;
+  margin:2px 0; padding:0; border:0; background:transparent; font-style:normal; max-height:none; overflow:visible;
 }
 #main .wg-think-head {
-  display:flex; align-items:center; gap:7px; margin-bottom:6px;
-  font-size:var(--t1); font-weight:600; color:var(--lila); letter-spacing:.01em;
+  display:flex; align-items:center; gap:7px; padding:3px 0; list-style:none; cursor:pointer;
+  font-size:var(--t2); font-weight:500; color:var(--muted); letter-spacing:.01em;
+}
+#main .wg-think-head::-webkit-details-marker { display:none; }
+#main .wg-think-head::after {
+  content:''; width:5px; height:5px; flex:none; margin-left:2px;
+  border:solid var(--faint); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); transition:transform .15s ease;
+}
+#main .wg-think[open] > .wg-think-head::after { transform:rotate(45deg) translate(-1px,-1px); }
+#main .wg-think:not([open]) > .wg-think-body { display:none; }
+#main .wg-think[open] > .wg-think-body {
+  margin:4px 0 6px 6px; padding-left:12px; border-left:2px solid color-mix(in srgb, var(--lila) 22%, var(--line));
+  max-height:240px; overflow:auto; -webkit-mask-image:none; mask-image:none;
 }
 #main .wg-think-ico {
   width:13px; height:13px; flex:none; background:currentColor;
