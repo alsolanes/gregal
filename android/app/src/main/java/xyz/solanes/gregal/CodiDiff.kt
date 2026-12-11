@@ -51,11 +51,13 @@ private val DiffText = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 1
 
 /** El diff amb números de línia i fons verd i vermell, desplaçable en horitzontal. */
 @Composable
-internal fun CodiDiff(lines: List<DiffLine>) {
+internal fun CodiDiff(lines: List<DiffLine>, framed: Boolean = true) {
     val pal = LocalPal.current
     val numWidth = remember(lines) { ((lines.maxOfOrNull { it.num ?: 0 } ?: 0).toString().length * 8 + 14).dp }
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp).clip(RoundedCornerShape(8.dp))
-        .background(pal.codiFons).border(1.dp, pal.line, RoundedCornerShape(8.dp)).testTag("tool-diff")) {
+    // Dins de la targeta dels fitxers, a tota l'amplada i sense una altra vora.
+    val frame = if (framed) Modifier.padding(top = 4.dp, bottom = 6.dp).clip(RoundedCornerShape(8.dp))
+        .border(1.dp, pal.line, RoundedCornerShape(8.dp)) else Modifier
+    Column(Modifier.fillMaxWidth().then(frame).background(pal.codiFons).testTag("tool-diff")) {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())
             .horizontalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
             lines.forEach { l ->
