@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v2.0.22 - 2026-12-11 - Vents: pàgines de targetes, grups que diuen qui hi és i un mòbil net
+
+- **La llista de converses de l'Android és de text.** Cada fila porta el títol, a sota què diu o què fa, i a la dreta una sola marca: punts si treballa, un punt ambre i «t'espera» si espera una decisió, un punt si hi ha novetat. Abans cada fila duia una cara gran, com una app de missatgeria.
+- **Els començaments de la portada de l'Android són neutres.** «Organitza'm», «Investiga», «Vigila» i «Crea» són pastilles amb vora fina i icona gris, no quatre colors.
+- **Un xat de l'Android ensenya només les decisions del seu fil.** Si no n'has triat cap, és el fil actual del vent. Abans hi sortien les de tots els fils.
+- **La pàgina Vents de la web és una graella de targetes.** Cada vent té la seva cara, el nom i l'ofici en text, i tota la targeta obre la conversa. «Crea un vent propi» és una targeta més.
+- **Vents, Feina i Desat tenen títol gran i pestanyes subratllades.** A Feina, cada tasca programada ensenya només «Fes-ho ara» fins que hi passes el ratolí. Les pàgines buides ho diuen en un requadre al mig.
+- **Un grup diu qui hi és.** Sota el nom del grup surten els vents que en formen part, i les cares són més grans. Als missatges es llegeix qui parla.
+- **Al mòbil, la web és el menú, el fil i la caixa.** S'ha tret la barra de sis pestanyes de baix, perquè els llocs ja són al calaix. Les estrelles només surten a les converses preferides.
+- **Obrir una conversa entra amb un fos curt.** Els missatges nous apareixen amb un fos, sense la molla d'abans. Si tens activat «redueix el moviment», res no es mou.
+
 ## v2.0.21 - 2026-12-11 - Una conversa de Codi a l'Android ocupa tota la pantalla
 
 - **Una conversa de Codi ocupa tota la pantalla.** A dins ja no hi ha la barra de baix de l'app (Inici, Avui, Xats…). S'hi torna amb la fletxa de dalt o amb el gest d'Enrere, com als agents de codi del mòbil.
