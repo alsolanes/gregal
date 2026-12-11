@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.0.10 - 2026-12-11 - La Maleta: envia't fitxers pel teu servidor
+
+- **Maleta: envia't un APK o un document a tu mateix pel teu servidor Gregal**, sense cap servei extern. A l'Android és al menú lateral, a «Enviar-me un fitxer»: puges, obres o instal·les, i esborres. Al servidor: `/api/maleta`, per usuari i amb autenticació. Ve de la branca d'agilitat del xat, que no havia entrat a cap release.
+
 ## v2.0.9 - 2026-12-11 - Tocar un avís obre la conversa on és el missatge
 
 - **Tocar un avís d'un vent obre la conversa on és el missatge.** Abans l'avís només deia quin vent era, i el mòbil obria la conversa que tenia triada d'aquell vent, que sovint era una altra. Ara l'avís porta la conversa exacta (`session`) i s'obre aquella.
