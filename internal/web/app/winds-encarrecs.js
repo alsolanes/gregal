@@ -41,7 +41,9 @@
     let line = t(st[0], st[1]);
     const why = reasons[item.reason];
     if (why) line += ' · ' + t(why[0], why[1]);
-    return line + ' · ' + spent(item.active_s) + ' · ' + (item.steps || 0) + t(' passos', ' steps');
+    line += ' · ' + spent(item.active_s);
+    // Amb rastre, els passos els compta el bloc (crides a eines): dos números diferents confonien.
+    return item.trace ? line : line + ' · ' + (item.steps || 0) + t(' passos', ' steps');
   }
 
   // Què fa ara: l'eina i sobre què, o «Pensant…», i des de quan (es repinta cada segon).
@@ -124,6 +126,10 @@
   // mount posa la franja just abans del fil (com la barra de l'equip).
   // hooks.live(): aquesta pàgina ja segueix el torn en directe (el rastre ja
   // surt sota el missatge que s'escriu); el bloc de la franja és per al de fons.
+  // hooks.here(): el fil obert. L'encàrrec que hi treballa (en directe o en segon
+  // pla) no és una targeta: és el «treballant» del fil, on sortirà la resposta, i
+  // hooks.onHere(item, rastre, atura) li passa el temps, els passos i «Atura»
+  // (hooks.traced(): el torn en directe ja porta rastre propi).
   function mount(messages, wind, hooks = {}) {
     if (!messages || !wind) return null;
     const bar = el('section', 'vw-encarrecs');
@@ -164,7 +170,7 @@
       const seen = new Set();
       for (const i of items) {
         seen.add(i.id);
-        const want = i.state === 'running' || (i.state === 'live' && !hooks.live?.());
+        const want = i.state === 'running' || (i.state === 'live' && !(isHere(i) ? hooks.traced?.() : hooks.live?.()));
         let f = follow.get(i.id);
         if (want && !f) follow.set(i.id, f = { s: W().create(), box: null, on: true });
         else if (want && f && !f.gone) f.on = true;
@@ -173,6 +179,7 @@
       for (const id of [...follow.keys()]) if (!seen.has(id)) follow.delete(id);
       return [...follow].filter(([, f]) => f.on || f.last);
     };
+    const isHere = i => working(i.state) && !!i.thread && hooks.here?.() === i.thread;
     const refresh = async () => {
       clearTimeout(timer);
       if (!bar.isConnected) return;
@@ -188,7 +195,9 @@
           if (!f.box && f.s.items.length) f.box = W().block();
           if (f.box) { W().paint(f.box, f.s); f.box.hidden = !f.s.items.length; }
         }
-        const shown = visible(items, Date.now());
+        const here = items.find(isHere) || null;
+        hooks.onHere?.(here, here && follow.get(here.id)?.s || null, here ? () => act(here.id, 'stop') : null);
+        const shown = visible(items, Date.now()).filter(i => i !== here);
         const rowOf = i => {
           let r = rows.get(i.id);
           if (!r) rows.set(i.id, r = makeRow(i.id, act));

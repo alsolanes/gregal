@@ -38,6 +38,10 @@ data class WindEncarrec(
     @SerialName("now_at") val nowAt: String = "",
     /** El servidor en té el rastre (GET /api/winds/encarrecs/trace). */
     val trace: Boolean = false,
+    /** El fil on va néixer: si és l'obert, és el «treballant» del fil i no una targeta. */
+    val thread: String = "",
+    /** Quan va començar (ISO): el temps del «treballant». */
+    val created: String = "",
 )
 
 @Serializable internal class EncarrecsDto(val items: List<WindEncarrec> = emptyList())
@@ -70,6 +74,13 @@ object EncarrecLogic {
     private const val RECENT_MS = 24 * 3600 * 1000L
 
     fun active(state: String) = state == "live" || state == "running" || state == "waiting"
+
+    /** El que treballa (en directe o en segon pla) al fil obert: va al fil, on sortirà la resposta. */
+    fun here(items: List<WindEncarrec>, thread: String): WindEncarrec? =
+        if (thread.isBlank()) null else items.firstOrNull { (it.state == "live" || it.state == "running") && it.thread == thread }
+
+    /** Quan va començar, en ms (0 si no se sap). */
+    fun startedAt(e: WindEncarrec): Long = try { java.time.Instant.parse(e.created).toEpochMilli() } catch (_: Exception) { 0L }
 
     /** Algun que abans treballava en segon pla ara ja no treballa (acabat, aturat, encallat…). */
     fun justEnded(before: List<WindEncarrec>, now: List<WindEncarrec>): Boolean =
@@ -108,6 +119,8 @@ object EncarrecLogic {
             "stuck" -> if (en) " · got stuck" else " · s’ha encallat"
             else -> ""
         }
+        // Amb rastre, els passos els compta el rastre (crides a eines): dos números diferents confonien.
+        if (e.trace) return "$st$why · ${spent(e.activeS, lang)}"
         return "$st$why · ${spent(e.activeS, lang)} · ${e.steps}" + if (en) " steps" else " passos"
     }
 
@@ -241,7 +254,7 @@ internal fun EncarrecsStrip(
                     if (isOpen) TurnTracePanel(lang, accent, trace ?: TurnTrace(e.id.hashCode().toLong()), live = true)
                 } else if (trace != null && trace.steps > 0) {
                     // Espera o ha acabat: «N passos» torna a obrir el que ha fet.
-                    TurnStepsChip(lang, accent, trace.steps, open = isOpen) { onToggle(e) }
+                    TurnStepsChip(lang, accent, trace.tools, open = isOpen) { onToggle(e) }
                     if (isOpen) TurnTracePanel(lang, accent, trace, live = false)
                 }
             }

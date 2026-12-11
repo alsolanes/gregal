@@ -63,7 +63,9 @@
   // En acabar: res no queda «en marxa».
   function finish(s) { for (const x of s?.items || []) if (x.state === 'running') x.state = x.kind === 'tool' ? 'ok' : 'done'; }
   const running = s => { const x = s?.items[s.items.length - 1]; return x && x.state === 'running' ? x : null; };
-  const steps = s => s?.items.length || 0;
+  // Un pas és una crida a una eina, com a la feina desada d'una resposta acabada
+  // (fromWork): el que pensa entre crida i crida no compta, i els comptes coincideixen.
+  const steps = s => (s?.items || []).filter(x => x.kind === 'tool').length;
 
   const oneLine = (v, max = TARGET_MAX) => { const x = String(v || '').replace(/\s+/g, ' ').trim(); return x.length > max ? x.slice(0, max - 1) + '…' : x; };
   // Sobre què treballa una crida: l'ordre, el fitxer, la cerca, l'adreça… (com encarrecNowTarget al servidor).
@@ -233,7 +235,7 @@
       fillItem(li, x, lang);
       prev = li;
     }
-    box._steps = s.items.length;
+    box._steps = steps(s);
     paintHead(box);
     if (follow && list.scrollHeight) list.scrollTop = list.scrollHeight;
   }

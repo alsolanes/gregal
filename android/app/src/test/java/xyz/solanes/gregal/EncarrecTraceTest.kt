@@ -122,7 +122,9 @@ class EncarrecTraceTest {
         assertEquals("go test ./...", e.now)
         assertEquals("2026-12-09T10:00:00Z", e.nowAt)
         assertTrue(e.trace)
-        assertEquals("Treballant en segon pla · 2 min · 12 passos", EncarrecLogic.line(e, "ca"))
+        // Amb rastre, els passos els compta el rastre: la línia no en porta un segon.
+        assertEquals("Treballant en segon pla · 2 min", EncarrecLogic.line(e, "ca"))
+        assertEquals("Treballant en segon pla · 2 min · 12 passos", EncarrecLogic.line(e.copy(trace = false), "ca"))
     }
 
     // Quan un que treballava en segon pla acaba, el xat es torna a llegir; un

@@ -48,7 +48,7 @@ test('el flux en directe: el raonament s’hi afegeix a trossos i les eines es t
   assert.equal(s.items[1].result, 'ERROR: 2 failing');
   assert.equal(T.running(s), null);
   T.apply(s, { kind: 'thinking', step: 2, text: 'Arreglo el test' });
-  assert.equal(T.steps(s), 3);
+  assert.equal(T.steps(s), 1, 'un pas és una crida a una eina; el que pensa no compta');
   T.finish(s);
   assert.ok(s.items.every(x => x.state !== 'running'));
 });
@@ -115,7 +115,7 @@ test('el bloc: un pas per event, es posa al dia al seu lloc i un pas obert es qu
   T.apply(s, { kind: 'tool', step: 1, id: 't1', tool: 'bash', args: '{"command":"npm test"}' });
   T.paint(box, s);
   assert.equal(box.tagName, 'details');
-  assert.match(box.firstChild.textContent, /Mostra què fa.*2 passos/);
+  assert.match(box.firstChild.textContent, /Mostra què fa.*1 pas/, 'un pas és una crida a una eina');
   const list = box.lastChild;
   assert.equal(list.children.length, 2);
   const tool = list.children[1];
@@ -134,7 +134,7 @@ test('el bloc: un pas per event, es posa al dia al seu lloc i un pas obert es qu
   assert.match(list.children[0].textContent, /Ha pensat.*Miro què hi ha/);
   box.open = true;
   box.listeners.toggle();
-  assert.match(box.firstChild.textContent, /Amaga què fa.*3 passos/);
+  assert.match(box.firstChild.textContent, /Amaga què fa.*1 pas$/);
   // Començar de nou (truncated): els nodes que ja no hi són se'n van.
   T.reset(s);
   T.apply(s, { seq: 1, kind: 'tool', step: 1, id: 'x1', tool: 'read', args: '{"path":"a.go"}' });
