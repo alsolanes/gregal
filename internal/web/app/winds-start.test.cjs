@@ -1375,3 +1375,30 @@ test('the composer CSS hides everything in the foot except send while it rests',
   const css = fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8');
   assert.match(css, /\.vw-composer\[data-open="false"\] \.vw-composer-foot > :not\(\.vw-send\) \{ display:none; \}/);
 });
+
+test('the winds page is a grid of cards with the create card in it, and a card opens its conversation', async () => {
+  const f = await boot();
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
+  const grids = f.page.querySelectorAll('.vw-crew-grid');
+  assert.ok(grids.length, 'the cards sit in a grid');
+  assert.equal(f.page.querySelectorAll('.vw-member').length, grids.flatMap(g => g.querySelectorAll('.vw-member')).length, 'every card is in a grid');
+  assert.ok(grids[0].querySelector('.vw-add'), 'creating a wind is a card of the grid');
+  const card = byText(f.page, '.vw-member', 'Gregal');
+  for (const h of card.listeners.click || []) await h({ target: { closest: () => null } });
+  await settle();
+  assert.ok(f.page.querySelector('.vw-messages'), 'tapping the card opens the conversation');
+});
+
+test('opening a conversation plays the entrance once; repainting the same one does not', async () => {
+  const f = await talkThenRepaint();
+  assert.deepEqual(f.seen, [true, false]);
+});
+async function talkThenRepaint() {
+  const f = await boot();
+  await talkFromCrew(f, 'Gregal'); await settle();
+  const seen = [f.page.querySelector('.vw-messages').classList.contains('vw-opening')];
+  f.page.querySelector('textarea').value = 'Hola';
+  await f.page.querySelector('.vw-composer').requestSubmit(); await settle();
+  seen.push(f.page.querySelector('.vw-messages').classList.contains('vw-opening'));
+  return { ...f, seen };
+}
