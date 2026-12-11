@@ -210,6 +210,23 @@ func TestWindDecisionSurvivesRestartAndAppliesOnce(t *testing.T) {
 	if d.State != "pending" || d.Revision != 1 || d.RunID == 0 || d.ProposedEffect == nil || d.ProposedEffect.Tool != "bash" || d.ProposedEffect.Hash == "" || d.MessageID == "" || d.ExpiresAt == "" {
 		t.Fatalf("decisió: %+v", d)
 	}
+	// La decisió diu en quina conversa espera: la notificació hi porta.
+	if d.Thread == "" || d.Thread != windHistory(s, "xaloc").name {
+		t.Fatalf("la decisió ha de portar el fil: %q", d.Thread)
+	}
+	// L'avís «espero el teu permís» porta al mateix fil (abans obria l'última conversa del vent).
+	torn := false
+	for _, n := range loadNovetats(s) {
+		if n.Source == "torn" && n.Wind == "xaloc" {
+			torn = true
+			if n.Session != d.Thread {
+				t.Fatalf("l'avís ha de portar al fil %q: %+v", d.Thread, n)
+			}
+		}
+	}
+	if !torn {
+		t.Fatal("cap avís del torn que espera")
+	}
 	if run, _ := s.Hub().Queue().Get(d.RunID); run.State != runs.WaitingUser {
 		t.Fatalf("el run ha d'esperar la persona: %+v", run)
 	}

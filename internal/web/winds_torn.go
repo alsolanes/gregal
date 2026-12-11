@@ -28,6 +28,9 @@ func (s *Server) recordTornAcabat(reply, conversa string) {
 type tornLloc struct {
 	Wind, Name string // el vent; buit, Gregal
 	Conversa   string // la conversa de Codi desada
+	// Session: el fil del vent on espera (company-…): l'avís hi porta, no a
+	// l'última conversa del vent.
+	Session string
 }
 
 // windLloc és el lloc d'un vent que espera, amb el seu nom per a l'avís.
@@ -92,6 +95,7 @@ func (s *Server) recordTornText(lloc tornLloc, reply string) string {
 		ID:           newNovetatID(),
 		Owner:        s.usuari(),
 		Conversation: lloc.Conversa,
+		Session:      lloc.Session,
 	}
 	if lloc.Wind != "" {
 		n.Wind, n.Name = lloc.Wind, firstNonEmpty(lloc.Name, lloc.Wind)

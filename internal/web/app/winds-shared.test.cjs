@@ -103,7 +103,8 @@ test('es pot crear un xat compartit sense vents: és un xat entre persones', asy
   await S.refresh();
   const nav = new Node('nav');
   S.nav(nav, { open() {}, active: null });
-  nav.all(n => n.attrs['aria-label'] === 'Nou xat compartit')[0].onclick();
+  assert.equal(nav.children.length, 0, 'sense xats compartits, la barra no en diu res');
+  S.create();
   await tick();
   const dialog = body.children.find(n => n.tagName === 'dialog');
   assert.match(dialog.text(), /Vents que hi parlen \(opcional\)/);

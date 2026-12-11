@@ -111,6 +111,7 @@ async function boot({ lang = 'en', api, storage = {}, css = () => '', extra = {}
       if (url === '/api/winds/threads') return json({ threads });
       if (url === '/api/winds/squads') return json({ squads: [] });
       if (url === '/api/winds/rotllanes') return json({ rotllanes: [] });
+      if (url === '/api/winds/tidy') return json({ groups: [], test: [], unused: [] });
       if (url.startsWith('/api/winds/chat?')) return json({ history: [{ from: 'assistant', text: 'Fil antic de Gregal' }] });
       if (url === '/api/winds/sessions' && req.method === 'POST') return json({ wind: req.body.wind, name: 'company-' + req.body.wind + '-s9', sessions: [] });
       if (url === '/api/winds/session/open') return json({ wind: req.body.wind, name: req.body.name, history: [{ from: 'user', text: 'Un concert per dissabte' }, { from: 'assistant', text: 'Hi ha jazz al Born' }] });
@@ -135,6 +136,8 @@ async function boot({ lang = 'en', api, storage = {}, css = () => '', extra = {}
 }
 const settle = () => new Promise(r => setTimeout(r, 5));
 const byText = (root, sel, text) => root.querySelectorAll(sel).find(n => n.textContent.includes(text));
+// Parlar amb un vent des de «Vents» (la barra ja no porta una fila per vent: les converses porten la seva cara).
+const talkFromCrew = async (f, name) => { await byText(f.nav, 'button', 'Winds').click(); await settle(); return byText(byText(f.page, '.vw-member', name), 'button', 'Talk').click(); };
 
 test('opening Vents shows the start page: faces of the winds and the recent conversations, newest first', async () => {
   const f = await boot();
@@ -198,8 +201,7 @@ test('the start page puts the composer first and only a few winds under it, with
   const all = f.page.querySelector('.vw-start-all');
   assert.ok(all, 'a link to every wind');
   assert.match(all.textContent, /All winds · 8/);
-  const channels = f.nav.querySelectorAll('.vw-nav-channel');
-  assert.ok(channels.length > 0 && !channels.some(n => n.querySelector('.vw-tag')), 'no pills in the sidebar either');
+  assert.ok(!f.nav.querySelector('.vw-tag') && !f.nav.querySelector('.vw-nav-channel'), 'no pills in the sidebar, and no row per wind: the conversations carry the faces');
 });
 
 // 132 (com 133 a l'Android): tocar una cara repren el fil més nou del vent, o el seu xat de sempre; no en crea cap.
@@ -286,7 +288,7 @@ const lastWindPost = f => f.requests.findLast(r => r.url === '/api/winds' && r.m
 
 test('in Free mode a wind’s profile and the create dialog let you pick its avatar pack', async () => {
   const f = await avatarBoot('free');
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
   await byText(byText(f.page, '.vw-member', 'Xaloc'), 'button', 'Profile').click(); await settle();
   const pick = f.doc.body.querySelector('#windAvatar');
   assert.equal(pick.value, 'esperit');
@@ -313,7 +315,7 @@ function creatorBoot(suggest) {
     : r.url === '/api/winds/tidy' ? ok({ groups: [], test: [], unused: [] }) : null });
 }
 async function openCreator(f) {
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
   await byText(f.page, 'button', 'Create your own wind').click(); await settle();
   return f.doc.body.children.at(-1);
 }
@@ -348,7 +350,9 @@ test('an old thread still loading cannot replace the new conversation from the s
   let release;
   const old = { ok: true, status: 200, json: async () => ({ history: [{ from: 'assistant', text: 'Fil antic de Gregal' }] }) };
   const f = await boot({ api: r => r.url === '/api/winds/chat?wind=gregal' ? new Promise(res => { release = () => res(old); }) : null });
-  const opening = byText(f.nav, '.vw-nav-channel', 'Gregal').click();
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
+  const opening = byText(byText(f.page, '.vw-member', 'Gregal'), 'button', 'Talk').click();
+  await byText(f.nav, 'button', 'New conversation').click();
   f.page.querySelector('textarea').value = 'Planeja el sopar';
   await f.page.querySelector('.vw-composer').requestSubmit();
   await settle();
@@ -379,11 +383,12 @@ test('a «Do» template starts one new Gregal conversation right away, even on a
 
 // 180: les converses, a dalt, just sota Avui; la configuració, una sola fila a baix de tot.
 // Les etiquetes de la barra en l'ordre del DOM (la fila de dalt, desplegada).
-const navOrder = nav => nav.querySelector('.vw-nav-top').parentNode.children.flatMap(n => n.classList.contains('vw-nav-top') ? n.children : [n]).map(n => n.classList.contains('vw-section-label') ? '§' + n.children[0].textContent : n.textContent);
+const navOrder = nav => nav.querySelector('.vw-nav-top').parentNode.children.flatMap(n => ['vw-nav-top', 'vw-nav-places', 'vw-nav-projects'].some(c => n.classList.contains(c)) ? n.children : [n]).map(n => n.classList.contains('vw-section-label') ? '§' + n.children[0].textContent : n.textContent);
 
-test('the sidebar reads Today, then the conversations, the winds, Work · Saved · Playground, the projects and Settings last', async () => {
-  for (const [lang, words] of [['en', ['New conversation', 'Search', 'Today', '§Conversations', 'Un concert per dissabte', '§Winds', 'Gregal', 'All winds', 'Work', 'Saved', 'Playground', '§Projects', 'Settings']],
-    ['ca', ['Nova conversa', 'Cerca', 'Avui', '§Converses', 'Un concert per dissabte', '§Vents', 'Gregal', 'Tots els vents', 'Feina', 'Desat', 'El pati', '§Projectes', 'Configuració']]]) {
+// Redisseny de Vents: quatre llocs i una sola llista de converses per dies; cap vent hi surt dues vegades.
+test('the sidebar reads Today · Winds · Work · Saved, then the conversations by day, the folded projects and Settings last', async () => {
+  for (const [lang, words] of [['en', ['New conversation', 'Search', 'Today', 'Winds', 'Work', 'Saved', '§Yesterday', 'Un concert per dissabte', '§Earlier', 'Organitza la setmana', '§Projects', 'Settings']],
+    ['ca', ['Nova conversa', 'Cerca', 'Avui', 'Vents', 'Feina', 'Desat', '§Ahir', 'Un concert per dissabte', '§Abans', 'Organitza la setmana', '§Projectes', 'Configuració']]]) {
     const f = await boot({ lang });
     const order = navOrder(f.nav);
     const at = words.map(w => order.findIndex(x => x.startsWith(w)));
@@ -500,8 +505,8 @@ test('inside a settings section the header reads Winds / Settings / section, and
   }
 });
 
-// Sota «Converses», les cinc darreres; la resta, darrere «Mostra'n més».
-const manyThreads = Array.from({ length: 7 }, (_, i) => ({ wind: i % 2 ? 'xaloc' : 'gregal', name: 'company-s' + i, title: 'Solo ' + i, at: new Date(Date.now() - i * 3600000).toISOString(), msgs: 2 }));
+// Les dotze darreres converses; la resta, darrere «Mostra'n més».
+const manyThreads = Array.from({ length: 15 }, (_, i) => ({ wind: i % 2 ? 'xaloc' : 'gregal', name: 'company-s' + i, title: 'Solo ' + i, at: new Date(Date.now() - i * 3600000).toISOString(), msgs: 2 }));
 const manyGroups = [{ id: 'fav', name: 'Favourite group', members: ['xaloc'] }, { id: 'g1', name: 'Group one', members: ['xaloc'] }, { id: 'g2', name: 'Group two', members: ['gregal'] }];
 const manyApi = r => r.url === '/api/winds/threads' ? { ok: true, status: 200, json: async () => ({ threads: manyThreads }) }
   : r.url === '/api/winds/rotllanes' ? { ok: true, status: 200, json: async () => ({ rotllanes: manyGroups }) }
@@ -509,36 +514,38 @@ const manyApi = r => r.url === '/api/winds/threads' ? { ok: true, status: 200, j
 // El títol de cada conversa (la fila porta també quan, a la dreta).
 const threadNames = f => f.nav.querySelectorAll('.vw-thread').map(n => (n.querySelector('.vw-thread-label') || n).textContent);
 
-test('Conversations shows the favourites and the five latest threads, and «Show more (N)» unfolds the rest in place', async () => {
+test('Conversations shows the favourites and the twelve latest threads, and «Show more (N)» unfolds the rest in place', async () => {
   const f = await boot({ api: manyApi });
-  assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Solo 1', 'Solo 2', 'Solo 3', 'Solo 4'], 'favourites as before, then the latest five');
+  assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Solo 1', 'Solo 2', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Solo 7', 'Solo 8', 'Solo 9', 'Solo 10', 'Solo 11'], 'favourites as before, then the latest twelve');
+  const order = navOrder(f.nav);
+  assert.ok(order.indexOf('§Starred') >= 0 && order.indexOf('§Starred') < order.findIndex(x => x.startsWith('Favourite group')), 'the favourites have their heading: ' + JSON.stringify(order));
   const more = byText(f.nav, 'button', 'Show more');
-  assert.equal(more.textContent, 'Show more (4)');
+  assert.equal(more.textContent, 'Show more (5)');
   assert.equal(more.getAttribute('aria-expanded'), 'false');
   let bubbled = true;
   await more.onclick({ stopPropagation() { bubbled = false; } }); await settle();
   assert.ok(!bubbled, 'the click stops here: unfolding does not close the drawer or leave the page');
-  assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Solo 1', 'Solo 2', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Group one', 'Group two']);
+  assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Solo 1', 'Solo 2', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Solo 7', 'Solo 8', 'Solo 9', 'Solo 10', 'Solo 11', 'Solo 12', 'Solo 13', 'Solo 14', 'Group one', 'Group two']);
   const less = byText(f.nav, 'button', 'Show less');
   assert.equal(less.getAttribute('aria-expanded'), 'true');
-  assert.ok(navOrder(f.nav).indexOf('Show less') < navOrder(f.nav).indexOf('§Winds'), 'the toggle stays under the conversations');
+  assert.ok(navOrder(f.nav).indexOf('Show less') < navOrder(f.nav).indexOf('§Projects'), 'the toggle stays under the conversations');
   await less.click(); await settle();
-  assert.equal(threadNames(f).length, 6, 'folded again');
+  assert.equal(threadNames(f).length, 13, 'folded again');
   const few = await boot();
-  assert.ok(!byText(few.nav, 'button', 'Show more'), 'with five or fewer there is nothing to unfold');
+  assert.ok(!byText(few.nav, 'button', 'Show more'), 'with twelve or fewer there is nothing to unfold');
   const ca = await boot({ lang: 'ca', api: manyApi });
-  await byText(ca.nav, 'button', 'Mostra’n més (4)').click(); await settle();
+  await byText(ca.nav, 'button', 'Mostra’n més (5)').click(); await settle();
   assert.ok(byText(ca.nav, 'button', 'Mostra’n menys'));
 });
 
-test('the open conversation stays in the sidebar when it is older than the latest five', async () => {
+test('the open conversation stays in the sidebar when it is older than the latest twelve', async () => {
   const f = await boot({ api: manyApi });
   await byText(f.nav, 'button', 'Show more').click(); await settle();
   await byText(f.nav, '.vw-thread', 'Group two').click(); await settle();
   await byText(f.nav, 'button', 'Show less').click(); await settle();
-  assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Solo 1', 'Solo 2', 'Solo 3', 'Solo 4', 'Group two']);
+  assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Solo 1', 'Solo 2', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Solo 7', 'Solo 8', 'Solo 9', 'Solo 10', 'Solo 11', 'Group two']);
   assert.equal(byText(f.nav, '.vw-thread', 'Group two').getAttribute('aria-current'), 'page');
-  assert.equal(byText(f.nav, 'button', 'Show more').textContent, 'Show more (3)', 'the count leaves out the one on show');
+  assert.equal(byText(f.nav, 'button', 'Show more').textContent, 'Show more (4)', 'the count leaves out the one on show');
 });
 
 // Els grups porten la data del seu últim missatge (ts de /api/winds/summaries, en segons) i es barregen amb les converses a soles.
@@ -548,7 +555,7 @@ test('under Conversations solo threads and groups are ordered together, newest f
     : r.url === '/api/winds/rotllanes' ? { ok: true, status: 200, json: async () => ({ rotllanes: [...manyGroups, { id: 'g3', name: 'Group three', members: ['gregal'] }] }) }
     : manyApi(r) });
   await byText(f.nav, 'button', 'Show more').click(); await settle();
-  assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Group one', 'Solo 1', 'Solo 2', 'Group two', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Group three']);
+  assert.deepEqual(threadNames(f), ['Favourite group', 'Solo 0', 'Group one', 'Solo 1', 'Solo 2', 'Group two', 'Solo 3', 'Solo 4', 'Solo 5', 'Solo 6', 'Solo 7', 'Solo 8', 'Solo 9', 'Solo 10', 'Solo 11', 'Solo 12', 'Solo 13', 'Solo 14', 'Group three']);
 });
 
 test('a conversation title is plain text: the markdown of the first line of a reply does not show (** ` # links)', async () => {
@@ -604,7 +611,7 @@ const buttons = card => card.querySelector('.vw-ask-actions').querySelectorAll('
 
 test('an approval for a command shows the step, the command itself and Allow / No, while the wind waits', async () => {
   const f = await askIn({ kind: 'install', name: 'bash', what: 'npm install -g serve', detail: 'npm install -g serve --prefix ~/.local' });
-  assert.equal(f.card.querySelector('.vw-ask-step').textContent, 'Getting the command ready…');
+  assert.equal(f.card.querySelector('.vw-ask-step').textContent, 'Xaloc · Needs your permission', 'who asks and that it waits for you');
   assert.equal(f.preview.dataset.kind, 'command');
   assert.equal(f.preview.querySelector('code').textContent, 'npm install -g serve --prefix ~/.local', 'the whole command, not the short one');
   assert.deepEqual(buttons(f.card), ['Allow', 'No']);
@@ -652,13 +659,13 @@ test('a wind with a pending ask waits on its faces on the start page, the crew l
     : r.url.startsWith('/api/winds/rotllana?') ? json({ history: [{ from: 'user', text: 'Anem-hi' }] }) : null });
   const moods = sel => Object.fromEntries(f.page.querySelector(sel).querySelectorAll('svg').map(s => [s.getAttribute('data-wind'), s.getAttribute('data-mood')]));
   assert.deepEqual(moods('.vw-start-faces'), { gregal: 'idle', xaloc: 'waiting' }, 'the start page');
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
   assert.deepEqual(f.page.querySelectorAll('.vw-member').map(r => r.firstChild.getAttribute('data-mood')), ['waiting', 'idle'], 'the crew list');
   await byText(f.nav, 'button', 'La colla del concert').click(); await settle();
   assert.deepEqual(moods('.vw-owner-faces'), { xaloc: 'waiting', gregal: 'idle' }, 'the group header');
   await byText(f.page.querySelector('.vw-ask'), 'button', 'Allow').click(); await settle();
   assert.deepEqual(moods('.vw-owner-faces'), { xaloc: 'idle', gregal: 'idle' }, 'answered: back to the mood it had');
-  await byText(f.nav, 'button', 'All winds').click(); await settle();
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
   assert.deepEqual(f.page.querySelectorAll('.vw-member').map(r => r.firstChild.getAttribute('data-mood')), ['idle', 'idle']);
 });
 
@@ -929,14 +936,14 @@ const prop = (rule, name) => rule?.body.match(new RegExp('(?:^|;)\\s*' + name + 
 
 test('the computer has one name: the settings row, the header menu entry and the pane it opens say the same', async () => {
   const f = await boot({ extra: { open: () => null }, api: r => r.url === '/api/ordinador/viewer' ? { ok: false, status: 404, text: async () => 'no_viewer' } : null });
-  await byText(f.nav, '.vw-nav-channel', 'Gregal').click();
+  await talkFromCrew(f, 'Gregal');
   await settle();
   const pc = byText(f.page.querySelector('.vw-more-list'), 'button', 'computer');
   const name = pc.textContent;
   await byText(f.nav, '.vw-nav-item', 'Settings').click();
   await settle();
   assert.ok(f.page.querySelector('.vw-content').querySelectorAll('.vw-settings-row').some(b => b.querySelector('strong').textContent === name), 'the settings row says «' + name + '»');
-  await byText(f.nav, '.vw-nav-channel', 'Gregal').click();
+  await talkFromCrew(f, 'Gregal');
   await settle();
   await pc.click();
   await settle();
@@ -1143,11 +1150,11 @@ test('a wind answering right now has a dot on its start face, in its colour and 
 
 
 
-// 132: El pati, a primera fila: a la barra lateral i a la de baix, amb el Racó a dins; l'inici té la seva pestanya.
-test('El pati sits in the sidebar and the bottom bar, not under «Settings & more», and the Racó is folded into it', async () => {
+// 132: El pati, a la barra de baix i a «Vents» (redisseny: a la barra lateral era una entrada més), amb el Racó a dins.
+test('El pati sits in the bottom bar and on the Winds page, not under «Settings & more», and the Racó is folded into it', async () => {
   const views = [];
   const f = await boot({ extra: { gregal: { setView: v => views.push(v) } } });
-  assert.ok(byText(f.nav, '.vw-nav-item', 'Playground') && !f.nav.querySelector('details'), 'the sidebar has El pati, in no menu');
+  assert.ok(!byText(f.nav, '.vw-nav-item', 'Playground') && !f.nav.querySelector('details'), 'the sidebar keeps to four places, in no menu');
   assert.ok(!byText(f.nav, '.vw-nav-item', 'The winds’ corner'), 'the Racó has no row of its own');
   const bottom = f.page.querySelector('.vw-mobile-nav');
   assert.deepEqual(bottom.querySelectorAll('button').map(b => b.textContent), ['Home', 'Today', 'Work', 'Saved', 'Play', 'Winds']);
@@ -1158,8 +1165,11 @@ test('El pati sits in the sidebar and the bottom bar, not under «Settings & mor
   await byText(bottom, 'button', 'Play').click();
   await settle();
   assert.equal(byText(f.page.querySelector('.vw-mobile-nav'), 'button', 'Play').dataset.selected, 'true');
-  assert.equal(byText(f.nav, '.vw-nav-item', 'Playground').getAttribute('aria-current'), 'page');
+  assert.equal(byText(f.nav, '.vw-nav-item', 'Winds').getAttribute('aria-current'), 'page', 'Winds is marked: the playground lives there');
   assert.equal(byText(f.nav, '.vw-nav-item', 'Settings').getAttribute('aria-current'), 'false', 'Settings is not marked for El pati');
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
+  assert.ok(byText(f.page.querySelector('.vw-crew-more'), 'button', 'Playground'), 'the Winds page opens El pati');
+  await byText(f.page.querySelector('.vw-crew-more'), 'button', 'Playground').click(); await settle();
   await byText(f.page.querySelector('.vw-content'), 'button', 'The winds’ corner').click();
   assert.deepEqual(views, ['raco'], 'the Racó opens from inside El pati');
 });
@@ -1177,7 +1187,8 @@ test('at 375 px no bottom-bar label is cut short, in English or Catalan', async 
     for (const label of labels) assert.ok(label.length <= 8, `«${label}» (${lang}) fits its column`);
   }
   const f = await boot();
-  assert.ok(byText(f.nav, '.vw-nav-item', 'Playground'), 'the sidebar keeps the full name');
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
+  assert.ok(byText(f.page, '.vw-crew-go', 'Playground'), 'the Winds page keeps the full name');
 });
 
 
@@ -1266,19 +1277,20 @@ test('a conversation another client is running (the server says working) shows t
 
 // Un torn per vent: mentre un vent respon, el xat d'un altre envia igual, i la barra diu exactament qui treballa.
 // Abans hi havia un sol «ocupat» per a tots els Vents: el botó d'enviar dels altres vents era el d'aturar.
-test('while one wind answers, another wind can still be sent to; the sidebar marks exactly the winds that work', async () => {
+test('while one wind answers, another wind can still be sent to; the sidebar marks exactly the conversations that work', async () => {
   const finish = {};
   const f = await boot({ api: r => r.url === '/api/winds/chat/stream' ? new Promise(res => { finish[r.body.wind] = () => res(stream([{ from: 'user', text: r.body.message }, { from: 'assistant', text: 'Fet' }])); }) : null });
-  const channel = name => byText(f.nav, '.vw-nav-channel', name);
-  const working = name => channel(name).classList.contains('is-working') && !!channel(name).querySelector('.vw-thread-working');
+  // Redisseny: la marca és a la fila de la conversa (una sola marca a la dreta), no a una fila per vent.
+  const row = title => byText(f.nav, '.vw-thread', title);
+  const working = title => !!row(title) && row(title).dataset.state === 'working' && !!row(title).querySelector('.vw-thread-working');
   f.page.querySelector('textarea').value = 'Primera';
   const first = f.page.querySelector('.vw-composer').requestSubmit();
   await settle();
   assert.ok(finish.gregal, 'Gregal got the first message');
-  assert.ok(working('Gregal') && !working('Xaloc'), 'only Gregal is marked as working');
-  assert.match(channel('Gregal').textContent, /Working…/, 'its row says so in words, where its role was');
+  assert.ok(working('Primera') && !working('Un concert per dissabte'), 'only the new conversation is marked as working');
+  assert.ok(!row('Primera').querySelector('.vw-thread-when'), 'the mark takes the place of the time');
 
-  await channel('Xaloc').click();
+  await byText(f.page.querySelector('.vw-start-faces') || f.nav, 'button', 'Un concert per dissabte').click();
   await settle();
   const send = f.page.querySelector('.vw-send');
   assert.notEqual(send.dataset.busy, 'true', 'Xaloc’s send button is not Gregal’s stop button');
@@ -1287,18 +1299,39 @@ test('while one wind answers, another wind can still be sent to; the sidebar mar
   await settle();
   assert.ok(finish.xaloc, 'Xaloc got its own message while Gregal was still answering');
   assert.equal(f.requests.filter(r => r.url === '/api/winds/chat/stream').length, 2);
-  assert.ok(working('Gregal') && working('Xaloc'), 'both are marked while both work');
+  assert.ok(working('Primera') && working('Un concert per dissabte'), 'both are marked while both work');
 
   finish.gregal();
   await first;
   await settle();
-  assert.ok(!working('Gregal') && working('Xaloc'), 'Gregal’s mark goes when its turn ends; Xaloc’s stays');
+  assert.ok(!working('Primera') && working('Un concert per dissabte'), 'Gregal’s mark goes when its turn ends; Xaloc’s stays');
   assert.equal(f.page.querySelector('.vw-send').dataset.busy, 'true', 'Xaloc’s own turn still owns its composer');
   finish.xaloc();
   await second;
   await settle();
-  assert.ok(!working('Xaloc'));
-  assert.match(css(), /\.vw-nav-channel\.is-working \.vw-nav-role \{[^}]*color:var\(--accent\)/, 'the words are in the ochre accent');
+  assert.ok(!working('Un concert per dissabte'));
+});
+
+// Una decisió diu el seu fil (thread): la fila d'aquella conversa diu «t'espera», només el seu fil ensenya la targeta,
+// Feina compta les que esperen i tocar l'avís porta a la conversa.
+test('a decision marks its own conversation as waiting, shows only in that thread, and Work counts it', async () => {
+  const json = data => ({ ok: true, status: 200, json: async () => data });
+  const pending = [{ key: 'k1', type: 'approve', wind: 'xaloc', thread: 'company-xaloc-s2', kind: 'delete', name: 'bash', what: 'rm -rf /tmp/vell', detail: 'rm -rf /tmp/vell' }];
+  const f = await boot({ api: r => r.url === '/api/winds/pending' ? json({ pending }) : null });
+  await byText(f.nav, 'button', 'Today').click(); await settle();
+  const row = byText(f.nav, '.vw-thread', 'Un concert per dissabte');
+  assert.equal(row.dataset.state, 'waiting');
+  assert.ok(row.querySelector('.vw-row-waiting'), 'one amber mark');
+  assert.equal(byText(f.nav, '.vw-thread', 'Organitza la setmana').dataset.state, 'idle');
+  assert.equal(byText(f.nav, 'button', 'Work').querySelector('.vw-nav-wait').textContent, '1');
+  await byText(f.nav, '.vw-thread', 'Organitza la setmana').click(); await settle();
+  assert.equal(f.page.querySelector('.vw-asks').querySelector('.vw-ask'), null, 'another thread does not show it');
+  await byText(f.nav, '.vw-thread', 'Un concert per dissabte').click(); await settle();
+  const card = f.page.querySelector('.vw-asks').querySelector('.vw-ask');
+  assert.ok(card, 'its own thread shows it');
+  assert.equal(card.querySelector('.vw-ask-step').textContent, 'Xaloc · Needs your permission');
+  assert.equal(card.querySelector('.vw-ask-preview').querySelector('code').textContent, 'rm -rf /tmp/vell');
+  assert.equal(card.querySelector('.vw-ask-why'), null, 'no classifier jargon under a question that explains itself');
 });
 
 test('a turn is one per wind on its own and one per group, as on the server', () => {
