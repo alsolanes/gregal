@@ -261,6 +261,7 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 	// pushNovetat no molesta.
 	// L'avís porta al xat del vent que espera, no al de Gregal.
 	lloc := s.windLloc(rec.Wind)
+	lloc.Session = rec.Thread
 	if r.Type == "question" {
 		rec.Notice = s.recordTornText(lloc, "Tinc una pregunta per tu: «"+firstNonEmpty(r.Query, r.What)+"». Obre l'app i contesta-la.")
 	} else {
