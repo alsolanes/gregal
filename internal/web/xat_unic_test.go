@@ -397,7 +397,7 @@ func TestUnicSharedChiefPersonMentionWakesNobody(t *testing.T) {
 	}
 	release := make(chan struct{})
 	f.mu.Lock()
-	f.plans = []string{`{"workers":[{"role":"Recerca","task":"Busca restaurants"}]}`}
+	f.plans = []string{`{"workers":[{"role":"Recerca","task":"Busca restaurants"}]}`, `{"mode":"answer","answer":"Demà fa sol."}`}
 	f.merges = []string{"Tres opcions."}
 	f.work = func(context.Context, string) (string, error) { <-release; return "Restaurants", nil }
 	f.mu.Unlock()
@@ -405,8 +405,9 @@ func TestUnicSharedChiefPersonMentionWakesNobody(t *testing.T) {
 		t.Fatalf("nomenar el cap el desperta encara que respongui una persona: %d %v", code, out)
 	}
 	before := len(rig.aleix.sharedHistory(id))
-	if code, _ := sharedCall(t, rig.aleix, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Gregal, mira també el temps"}`); code != http.StatusConflict || len(rig.aleix.sharedHistory(id)) != before {
-		t.Fatalf("mentre treballa, un altre encàrrec espera i no es desa: %d", code)
+	// Mentre treballa, un altre encàrrec es desa i va a la cua: el cap el respon en acabar (abans era 409).
+	if code, _ := sharedCall(t, rig.aleix, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Gregal, mira també el temps"}`); code != 200 || len(rig.aleix.sharedHistory(id)) != before+1 {
+		t.Fatalf("mentre treballa, un altre encàrrec es desa i espera: %d", code)
 	}
 	if code, out := sharedCall(t, rig.aleix, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"@carla vens?"}`); code != 200 || out["silenci"] != true {
 		t.Fatalf("les persones parlen mentre el cap treballa: %d %v", code, out)

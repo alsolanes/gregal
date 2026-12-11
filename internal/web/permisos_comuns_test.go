@@ -55,8 +55,9 @@ func TestMateixaReglaDePermisosACodiIVents(t *testing.T) {
 		{nom: "instal·lar (porta dura)", tool: "bash", args: fix(bash("go install example.com/eina@latest")), ask: "ask", edits: "ask"},
 		{nom: "esborrar fora", tool: "bash", args: fix(bash("rm -rf ../altre")), ask: "ask", edits: "ask"},
 		{nom: "denegat per la política", tool: "bash", args: fix(bash("sudo ls")), ask: "deny", edits: "deny"},
-		{nom: "publicar la carpeta del projecte (enllaç privat)", tool: "publish", args: privada, ask: "ask", edits: "allow",
-			fet: func(s *Server) bool { return len(listShares(s.usuari())) > 0 }},
+		// Sense nom, publicar va al domini amb el nom de la carpeta i és pública: la primera vegada es pregunta.
+		{nom: "publicar la carpeta del projecte (per defecte, pública al domini)", tool: "publish", args: privada, ask: "ask", edits: "ask",
+			fet: func(*Server) bool { return getWeb("web") != nil }},
 		{nom: "primera publicació pública (porta dura)", tool: "publish", args: publica, ask: "ask", edits: "ask",
 			fet: func(*Server) bool { return getWeb("receptes") != nil }},
 		{nom: "actualitzar una web ja pública", tool: "publish", args: publica, ask: "ask", edits: "allow", jaPublica: true,

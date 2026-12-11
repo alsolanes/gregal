@@ -72,7 +72,9 @@ func (s *Server) gabinetPlanFor(ctx context.Context, th gabinetThread, st gabine
 	p, role := s.gabinetChiefRole()
 	msgs := []llm.Message{{Role: "system", Content: fmt.Sprintf(gabinetPlanSystem, chief.Name)}, {Role: "user", Content: b.String()}}
 	tl := startTurnLog("gabinet-plan", gregalWindID, role)
-	out, err := petChatter(tl.withUsage(ctx), client, cfg, p, role, msgs)
+	pctx, cancel := context.WithTimeout(ctx, gabinetChiefTimeout)
+	defer cancel()
+	out, err := petChatter(tl.withUsage(pctx), client, cfg, p, role, msgs)
 	tl.finish(err, tornAturat(err), false, nil)
 	var plan gabinetPlan
 	if err == nil {

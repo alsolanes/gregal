@@ -41,18 +41,29 @@ func (s *Server) runPublishTool(ctx context.Context, workspace, argsJSON string)
 	if name := strings.ToLower(strings.TrimSpace(a.Name)); name != "" {
 		return s.runPublishNamed(ctx, dir, name, strings.ToLower(strings.TrimSpace(a.Visibility)), a.Title, a.Preview)
 	}
+	// Per defecte, a la carpeta del domini amb el nom de la carpeta del projecte (webs_share_path.go). Cal
+	// que el servidor sàpiga la seva adreça per comprovar-la; si no, l'enllaç aleatori d'abans.
+	vis := strings.ToLower(strings.TrimSpace(a.Visibility))
+	if vis == "" {
+		vis = webPublic
+	}
+	abs, _ := s.resolveToolPath(dir)
+	if name := webNameFromDir(abs); name != "" && s.canPublish() && s.webCheckURL(name, vis, linkBaseOf(ctx)) != "" {
+		if other := s.webOtherFolder(name, dir); other != "" {
+			return "", fmt.Errorf("the name %q is already the site of another folder (%s): call publish again with a different name", name, other)
+		}
+		out, err := s.runPublishNamed(ctx, dir, name, vis, a.Title, a.Preview)
+		if err != nil {
+			return "", err
+		}
+		return out + s.publishLiveHint(ctx, dir), nil
+	}
 	m, err := s.publishDir(dir, a.Title)
 	if err != nil {
 		return "", err
 	}
 	link := absLink(linkBaseOf(ctx), "/share/"+m.ID+"/")
-	// Les webs publicades corren en un origen aïllat (share_site.go): el
-	// localStorage hi és en memòria i es perd en recarregar. Un vent que ho
-	// provava al navegador s'hi passava una dotzena de passos buscant l'error.
-	live := "\nOn the published link pages run sandboxed: localStorage and sessionStorage work but live in memory and reset on reload. That is the link, not a bug in the page: do not debug it there; if saving matters, check it on the project's own files."
-	if u := s.livePreviewPath(dir); u != "" {
-		live = "\nTo check a fix, open the live copy with the browser instead of publishing again: " + absLink(linkBaseOf(ctx), u) + " (it always shows the current files). Publish again only once, after the last change." + live
-	}
+	live := s.publishLiveHint(ctx, dir)
 	if publicBase() == "" && linkIsPrivate(link) {
 		// Sense adreça pública (GREGAL_PUBLIC_URL), l'enllaç és el de casa:
 		// el vent ho ha de dir, no prometre que s'obre a tot arreu.
@@ -199,4 +210,30 @@ func (s *Server) livePreviewPath(dir string) string {
 		return s.previewBase() + root.Slug + "/" + filepath.ToSlash(rel) + "/"
 	}
 	return ""
+}
+
+// webOtherFolder: si la web name ja és teva però es va publicar d'una altra carpeta, quina; "" si no.
+// Un nom tret de la carpeta no pot trepitjar la web d'una altra carpeta que es digui igual.
+func (s *Server) webOtherFolder(name, dir string) string {
+	w := getWeb(name)
+	if w == nil || w.Owner != s.remindOwner() || len(w.Versions) == 0 {
+		return ""
+	}
+	prev := w.Versions[len(w.Versions)-1].Source
+	abs, err := s.resolveToolPath(dir)
+	if prev == "" || err != nil || filepath.Clean(prev) == filepath.Clean(abs) {
+		return ""
+	}
+	return prev
+}
+
+// publishLiveHint és el que es diu després de publicar: on veure els canvis en directe sense tornar a
+// publicar, i que a l'enllaç publicat el localStorage és de memòria. Les webs publicades corren en un
+// origen aïllat (share_site.go): un vent que ho provava al navegador s'hi passava una dotzena de passos.
+func (s *Server) publishLiveHint(ctx context.Context, dir string) string {
+	live := "\nOn the published link pages run sandboxed: localStorage and sessionStorage work but live in memory and reset on reload. That is the link, not a bug in the page: do not debug it there; if saving matters, check it on the project's own files."
+	if u := s.livePreviewPath(dir); u != "" {
+		live = "\nTo check a fix, open the live copy with the browser instead of publishing again: " + absLink(linkBaseOf(ctx), u) + " (it always shows the current files). Publish again only once, after the last change." + live
+	}
+	return live
 }

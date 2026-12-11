@@ -45,7 +45,9 @@ func (s *Server) gabinetMerge(ctx context.Context, th gabinetThread, st gabinetS
 	s.mu.Unlock()
 	p, role := s.gabinetChiefRole()
 	tl := startTurnLog("gabinet-merge", chief.ID, role)
-	out, err := petChatter(tl.withUsage(ctx), client, cfg, p, role, []llm.Message{
+	mctx, cancel := context.WithTimeout(ctx, gabinetChiefTimeout)
+	defer cancel()
+	out, err := petChatter(tl.withUsage(mctx), client, cfg, p, role, []llm.Message{
 		{Role: "system", Content: fmt.Sprintf(gabinetMergeSystem, chief.Name) + companion.ReplyLanguageBrief(msg)},
 		{Role: "user", Content: b.String()}})
 	tl.finish(err, tornAturat(err), false, nil)

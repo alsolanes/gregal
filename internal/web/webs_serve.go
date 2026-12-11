@@ -195,13 +195,17 @@ func (h *Hub) webHosts(next http.Handler) http.Handler {
 				return
 			}
 		}
-		for _, pre := range []string{"/w/", "/wp/"} {
+		for _, pre := range []string{"/w/", "/wp/", "/share/"} {
 			if !strings.HasPrefix(r.URL.Path, pre) {
 				continue
 			}
 			rest := strings.TrimPrefix(r.URL.Path, pre)
 			name, rel, slash := strings.Cut(rest, "/")
 			if validWebName(name) != nil {
+				break
+			}
+			// /share/ és també dels enllaços antics (share.go): només s'hi queda una web amb nom que existeixi.
+			if pre == "/share/" && getWeb(name) == nil {
 				break
 			}
 			if !slash {

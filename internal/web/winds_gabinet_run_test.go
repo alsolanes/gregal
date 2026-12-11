@@ -177,14 +177,54 @@ func TestGabinetCanBeCancelled(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("no ha començat")
 	}
-	if rec := postJSON(t, s.handleGabinet, `{"rotllana":"`+id+`","message":"una altra"}`); rec.Code != 409 {
-		t.Errorf("mentre treballa, un altre encàrrec és 409: %d", rec.Code)
+	// Mentre treballa, un altre missatge va al fil i a la cua (abans era 409).
+	if rec := postJSON(t, s.handleGabinet, `{"rotllana":"`+id+`","message":"una altra"}`); rec.Code != 200 {
+		t.Errorf("mentre treballa, un altre encàrrec va a la cua: %d %s", rec.Code, rec.Body.String())
 	}
 	if !s.cancelWindTurn("rotllana", id) {
 		t.Fatal("el botó d'aturar no troba el torn")
 	}
+	// Aturar-la també descarta la cua: no torna a començar sola.
 	if st := gabinetWait(t, s, id); st.Run != "cancelled" || st.Workers[0].State == "working" {
 		t.Errorf("aturat: %+v", st)
+	}
+	if got := gabinetKinds(s, id); got[len(got)-1] == "gregal/gabinet-plan" {
+		t.Errorf("després d'aturar, ha tornat a planificar: %v", got)
+	}
+}
+
+// Un missatge que arriba mentre la colla treballa es respon en una volta nova quan acaba la primera.
+func TestGabinetQueuesMessagesWhileWorking(t *testing.T) {
+	s := gabinetTestServer(t)
+	f := &gabinetFake{plans: []string{gabinetTwoWorkers, gabinetTwoWorkers}, merges: []string{"Primera.", "Segona."}}
+	release := make(chan struct{})
+	started := make(chan struct{}, 4)
+	f.work = func(ctx context.Context, _ string) (string, error) {
+		started <- struct{}{}
+		select {
+		case <-release:
+			return "part", nil
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}
+	f.install(t)
+	id := gabinetStartHTTP(t, s, "informe")
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("no ha començat")
+	}
+	if rec := postJSON(t, s.handleGabinet, `{"rotllana":"`+id+`","message":"i afegeix-hi un gràfic"}`); rec.Code != 200 {
+		t.Fatalf("a la cua: %d %s", rec.Code, rec.Body.String())
+	}
+	close(release)
+	if st := gabinetWait(t, s, id); st.Run != "done" {
+		t.Fatalf("estat final: %+v", st)
+	}
+	got := strings.Join(gabinetKinds(s, id), " ")
+	if strings.Count(got, "gregal/gabinet-plan") != 2 || !strings.HasSuffix(got, "gregal/") {
+		t.Fatalf("havia de fer dues voltes: %s", got)
 	}
 }
 

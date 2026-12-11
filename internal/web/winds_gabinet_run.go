@@ -17,6 +17,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"gregal/internal/companion"
@@ -103,14 +104,24 @@ func (s *Server) handleGabinetStart(w http.ResponseWriter, r *http.Request) {
 
 // gabinetStart desa el missatge i engega la feina en segon pla. El torn
 // queda registrat com el del fil: el botó d'aturar i «busy» ja hi van.
+//
+// Si la colla ja treballa, el missatge va al fil i a la cua: quan acaba la volta, en fa una altra amb el
+// que s'hi ha afegit. Abans tornava 409 («gabinet already working») i el missatge es perdia.
 func (s *Server) gabinetStart(th gabinetThread, msg string) error {
 	gabinetMu.Lock()
 	if th.busy() {
+		if err := th.say("user", companion.Wind{}, msg); err != nil {
+			gabinetMu.Unlock()
+			return err
+		}
+		gabinetQueue[th.statePath()] = append(gabinetQueue[th.statePath()], msg)
 		gabinetMu.Unlock()
-		return errGabinetBusy
+		return nil
 	}
-	ctx, done := th.begin()
+	ctx, endTurn := th.begin()
 	gabinetMu.Unlock()
+	var once sync.Once
+	done := func() { once.Do(endTurn) }
 	if err := th.say("user", companion.Wind{}, msg); err != nil {
 		done()
 		return err
@@ -123,10 +134,32 @@ func (s *Server) gabinetStart(th gabinetThread, msg string) error {
 	}
 	goBackground(func() {
 		defer done()
-		s.gabinetRun(ctx, th, msg)
+		for next := msg; next != ""; {
+			s.gabinetRun(ctx, th, next)
+			// La cua es mira i el torn es tanca sota el mateix bloqueig que la fa créixer: cap missatge no
+			// pot quedar a la cua d'una colla que ja no treballa.
+			gabinetMu.Lock()
+			queued := gabinetQueue[th.statePath()]
+			delete(gabinetQueue, th.statePath())
+			if ctx.Err() != nil || len(queued) == 0 {
+				done()
+				gabinetMu.Unlock()
+				return
+			}
+			gabinetMu.Unlock()
+			next = strings.Join(queued, "\n\n")
+			_, _ = gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) { st.Run, st.Question = "planning", "" })
+		}
 	})
 	return nil
 }
+
+// gabinetQueue: els missatges que han arribat mentre la colla treballava (fitxer d'estat → textos). Sota gabinetMu.
+var gabinetQueue = map[string][]string{}
+
+// gabinetChiefTimeout: el cap no pot esperar el model sense límit. Abans, un model que no responia deixava
+// la colla «treballant» per sempre, sense dir res, i cada missatge nou rebia un 409.
+var gabinetChiefTimeout = 5 * time.Minute
 
 func (s *Server) gabinetSetRun(th gabinetThread, run string, fn ...func(*gabinetState)) gabinetState {
 	st, err := gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) {

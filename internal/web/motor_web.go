@@ -487,7 +487,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			switch {
 			case ok:
 				if _, public := s.codiPortaDura(c.Function.Name, c.Function.Arguments); public {
-					grantWebPublic(s.remindOwner(), webArgName(c.Function.Arguments))
+					grantWebPublic(s.remindOwner(), s.webArgName(c.Function.Arguments))
 				}
 				pinta(torn.RepAprovacio(true))
 			case caducada:

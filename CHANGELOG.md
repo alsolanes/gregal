@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v2.0.12 - 2026-12-11 - Publicar una web la posa a /share/<carpeta>/ del teu domini
+
+- **Publicar una web, per defecte, la posa al teu domini en una carpeta: `<adreça del servidor>/share/<nom>/`.** El nom surt de la carpeta del projecte («Receptes de l'àvia» → `receptes-de-l-avia`), i també se'n pot triar un. Tornar a publicar actualitza la mateixa web. Abans, sense nom, l'enllaç era aleatori (`/share/<40 xifres>/`). Aquests enllaços antics i els `/w/<nom>/` continuen funcionant. La primera vegada que un nom es fa públic encara es pregunta, i una carpeta diferent amb el mateix nom no trepitja l'altra web.
+- **Una colla que treballa ja no respon 409 («Gabinet already working») a un missatge nou.** El missatge es desa al fil i, quan acaba la volta, la colla en fa una altra amb el que hi has afegit. Si l'atures, la cua es descarta.
+- **El cap d'una colla ja no es queda esperant el model per sempre.** Planificar i ajuntar els resultats tenen un límit de 5 minuts. Abans, un model que no responia deixava la colla «treballant» sense fer ni dir res.
+- **Escriptori: si un fitxer de la web arriba com a error guardat (un 404 que un intermediari com Cloudflare deixa a la memòria cau), l'app buida la memòria cau i recarrega sola, un cop per arrencada.** També hi ha «Recarrega sense memòria cau» (Ctrl+Shift+R). Abans, l'escriptori seguia trencat hores després d'arreglar el servidor, amb «root.gregalGreeting is not a function».
+
 ## v2.0.11 - 2026-12-11 - Saps sempre qui treballa, i un selector de model més net
 
 - **Els xats i els grups diuen sempre si treballen**, l'hagi engegat qui l'hagi engegat: un altre dispositiu, un recordatori, un encàrrec o la colla d'un grup. Abans el mòbil només marcava els torns que havia començat ell, i un grup que treballava semblava aturat. El servidor té una ruta nova, `GET /api/winds/working`, que diu quins vents, grups i converses de Codi tenen feina en marxa. El mòbil hi mira cada pocs segons mentre és obert: posa els punts a la llista, a la portada i dins el xat, i Atura ho para al servidor. A la web, els grups i les converses de Codi de la barra lateral també ho marquen.
