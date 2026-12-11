@@ -29,7 +29,7 @@
         [t("Vigila el preu del Zen 14 i avisa'm si baixa de 900 €", 'Watch the price of the Zen 14 and tell me if it drops under 900'),
           t('Cada matí mira la meva agenda i digues-me què he de preparar', 'Every morning look at my calendar and tell me what to prepare')]],
       ['🔗', t('Connecta els teus comptes', 'Connect your accounts'),
-        t('Correu, calendari i apps des de Preferències → Connexions. Les contrasenyes es guarden xifrades i Gregal no les veu mai.', 'Mail, calendar and apps from Preferences → Connections. Passwords are stored encrypted and Gregal never sees them.'),
+        t('Correu, calendari i apps des de Configuració → Connexions. Les contrasenyes es guarden xifrades i Gregal no les veu mai.', 'Mail, calendar and apps from Settings → Connections. Passwords are stored encrypted and Gregal never sees them.'),
         [t('Què tinc avui al calendari?', "What's on my calendar today?"),
           t("Tinc algun correu important d'aquesta setmana sense respondre?", 'Do I have any important unanswered email from this week?')]],
       ['🖥️', t('El seu ordinador', 'Its own computer'),

@@ -33,9 +33,10 @@ import androidx.compose.ui.unit.dp
 /**
  * Configuració: l'únic lloc per configurar l'app, en una sola pàgina i sense
  * submenús (2026-12: abans hi havia Configuració i Preferències, i pàgines dins
- * de pàgines fins a tres nivells). Cinc blocs: els comptes, amb Google a dalt
- * de tot; Gregal (model i permisos); l'aparença; l'app (idioma, avisos i
- * versió); i el servidor. El que es tria d'un toc es tria aquí mateix; només
+ * de pàgines fins a tres nivells). Primer el compte i la connexió (on treballa
+ * Gregal: aquest dispositiu o quin servidor); després els comptes connectats,
+ * amb Google; Gregal (model i permisos); l'aparença; i l'app (idioma, avisos,
+ * versió i administració). El que es tria d'un toc es tria aquí mateix; només
  * el que necessita espai (el model, la paleta, el fons del xat, la resta de
  * personalització) obre una pàgina, i Enrere hi torna.
  */
@@ -50,6 +51,7 @@ fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val temaApp by vm.temaApp.collectAsState()
     val chatLook by vm.chatLook.collectAsState()
     val idiomaChoice by vm.idiomaChoice.collectAsState()
+    val offline by vm.offline.collectAsState()
     val en = lang == "en"
     fun t(k: String) = tr(lang, k)
     fun open(page: PrefsPage) = vm.openPreferences(page)
@@ -57,9 +59,17 @@ fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         GregalTopBar(t("app.settings.title"), lang, onMenu = onMenu)
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp).testTag("settings")) {
+            // Primer qui ets i on treballes (com Configuració › Compte i connexió a la web):
+            // aquest dispositiu o quin servidor, i canviar-lo o afegir-ne un des d'aquí.
+            PrefsSection(t("app.settings.accountSection"))
+            PlaceCard(conn, lang)
+            if (!conn.local && offline) WhereStatus(vm, lang)
+            SettingsRow(Icons.Rounded.Dns, t(if (conn.local) "app.server.add" else "app.server.switch"),
+                if (conn.local) t("app.server.thisDevice") else "${conn.host}:${conn.port}", onClick = { vm.switchServer() })
+            if (vm.signedInWithAccount()) SettingsRow(Icons.AutoMirrored.Rounded.Logout, tr(lang, "app.server.signOut", user), onClick = { vm.signOut() })
             UserAvatarRow(vm, lang) { open(PrefsPage.General) }
 
-            PrefsSection(if (en) "Accounts" else "Comptes")
+            PrefsSection(t("app.settings.connected"))
             GoogleCard(conn, lang, onNoGoogle = { open(PrefsPage.CalendarMail) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 onConnectServer = { vm.switchServer() })
             OtherAccountsRow(conn, lang)
@@ -87,13 +97,8 @@ fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             AppVersionBlock(vm, lang)
 
-            // El servidor: on treballen, si respon (o la còpia del mòbil), canviar-lo i sortir.
-            PrefsSection(if (en) "Server" else "Servidor")
-            if (!conn.local) WhereStatus(vm, lang)
-            SettingsRow(Icons.Rounded.Dns, t("app.server.switch"),
-                if (conn.local) t("app.server.thisDevice") else "${conn.host}:${conn.port}", onClick = { vm.switchServer() })
+            // L'administració del servidor, com a la web: amb l'app, al final.
             if (admin) SettingsRow(Icons.Rounded.AdminPanelSettings, if (en) "Administration" else "Administració", if (en) "Invite people and server powers" else "Convida gent i poders del servidor", onClick = { open(PrefsPage.Server) })
-            if (vm.signedInWithAccount()) SettingsRow(Icons.AutoMirrored.Rounded.Logout, tr(lang, "app.server.signOut", user), onClick = { vm.signOut() })
 
             PrefsSection(if (en) "Help" else "Ajuda")
             SettingsRow(Icons.Rounded.AutoAwesome, guideIntro(lang).first, t("app.settings.guideAbout"), onClick = { vm.openVentsPanel("guide") })

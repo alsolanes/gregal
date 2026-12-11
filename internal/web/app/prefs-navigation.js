@@ -1,5 +1,7 @@
 // Routes remain stable when a page is renamed or opened from another screen.
 export const PREFS_PAGES = [
+  // Primer: qui ets i on treballa Gregal (aquest ordinador o un servidor).
+  { id: 'account', keywords: 'compte account connexió connection servidor server ordinador computer local lloc place perfil profile nom name avatar foto photo' },
   { id: 'general', keywords: 'advanced avançat shortcuts dreceres updates actualitzacions' },
   { id: 'appearance', keywords: 'extras extres appearance aparença personalization personalització' },
   { id: 'models', keywords: 'models i agent providers proveïdors' },
@@ -17,10 +19,10 @@ export const PREFS_PAGES = [
   { id: 'powers', parent: 'server', admin: true, capability: 'powers' },
 ];
 
-const aliases = { agent: 'models', integrations: 'connections', extras: 'appearance', advanced: 'general', voice: 'plugins', brands: 'identity' };
+const aliases = { name: 'account', profile: 'account', connection: 'account', places: 'account', agent: 'models', integrations: 'connections', extras: 'appearance', advanced: 'general', voice: 'plugins', brands: 'identity' };
 export function resolvePrefsPage(value) {
   const id = aliases[value] || value;
-  return PREFS_PAGES.some(page => page.id === id) ? id : 'general';
+  return PREFS_PAGES.some(page => page.id === id) ? id : 'account';
 }
 export function prefsNavPage(value) {
   const id = resolvePrefsPage(value);

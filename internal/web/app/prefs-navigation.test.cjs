@@ -8,7 +8,7 @@ test('old preference links resolve to the new pages and select their parent', as
   }
   assert.equal(prefsNavPage('calendar'), 'connections');
   assert.equal(prefsNavPage('accounts'), 'server');
-  assert.equal(resolvePrefsPage('missing'), 'general');
+  assert.equal(resolvePrefsPage('missing'), 'account');
 });
 
 test('server pages require admin rights and unavailable endpoints stay hidden', async () => {
@@ -36,4 +36,13 @@ test('global search finds page content, accents and former section names', async
   assert.deepEqual(searchPrefsPages('kanban', pages).map(p => p.id), ['plugins']);
   assert.deepEqual(searchPrefsPages('Models i agent', pages).map(p => p.id), ['permissions']);
   assert.deepEqual(searchPrefsPages('missing', pages), []);
+});
+
+test('account and connection is the first page and the old ways in land on it', async () => {
+  const { PREFS_PAGES, resolvePrefsPage, prefsNavPage, prefsPageAvailable, searchPrefsPages } = await import('./prefs-navigation.js');
+  assert.equal(PREFS_PAGES[0].id, 'account');
+  for (const old of ['name', 'profile', 'connection', 'places', 'account']) assert.equal(resolvePrefsPage(old), 'account');
+  assert.equal(prefsNavPage('account'), 'account');
+  assert.equal(prefsPageAvailable('account', {}), true);
+  assert.deepEqual(searchPrefsPages('servidor', [{ id: 'account', title: 'Compte i connexió' }]).map(p => p.id), ['account']);
 });

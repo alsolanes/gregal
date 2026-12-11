@@ -195,3 +195,15 @@
   #prefsModal .pf-select { max-width:100%; }
   .pf-list li { flex-wrap:wrap; }
 }
+/* On treballa Gregal (place.js): la targeta de Compte i connexió i la xapa
+   de la capçalera, verda en aquest ordinador i d'accent en un servidor. */
+.pf-place { display:flex; flex-direction:column; gap:4px; padding:14px 16px; margin-bottom:8px; border:1px solid var(--line-hi); border-left:4px solid var(--green); border-radius:var(--r-md, 10px); background:var(--ok-soft); }
+.pf-place.pf-place-server { border-left-color:var(--accent); background:var(--accent-soft-hi, var(--hover)); }
+.pf-place b { color:var(--ink); font-size:var(--t3); font-weight:600; }
+.pf-place span { color:var(--muted); font-size:var(--t1); line-height:1.45; }
+.pf-place .pf-conn-msg:empty { display:none; }
+.pf-place-here { flex:none; color:var(--green); font-size:var(--t1); font-weight:600; }
+.pf-place-chip { flex:none; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 10px 4px 22px; border:1px solid var(--line-hi); border-radius:999px; background:transparent; color:var(--text); font:inherit; font-size:var(--t1); cursor:pointer; position:relative; }
+.pf-place-chip::before { content:''; position:absolute; left:9px; top:50%; width:7px; height:7px; margin-top:-3.5px; border-radius:50%; background:var(--green); }
+.pf-place-chip.pf-place-server::before { background:var(--accent); }
+.pf-place-chip:hover { background:var(--hover); color:var(--ink); }

@@ -964,7 +964,7 @@ async function createWindow() {
         recarrega: isEn ? "Reload" : "Recarrega",
         eines: isEn ? "Developer Tools" : "Eines de desenvolupament",
         quant: isEn ? "About " + PRODUCT : "Quant a " + PRODUCT,
-        connexio: isEn ? "Connection…" : "Connexió…",
+        connexio: isEn ? "Settings…" : "Configuració…",
         surt: isEn ? "Quit" : "Surt",
     };
     win.webContents.on("context-menu", (_ev, p) => {
@@ -1031,7 +1031,9 @@ async function createWindow() {
                     { label: "Gregal Codi", click: () => win.loadURL(BASE + "/").catch(() => {}) },
                     { type: "separator" },
                 ]),
-                { label: L.connexio, click: () => openConnection() },
+                // Configuració › Compte i connexió, a la pàgina; sense pàgina de Gregal
+                // (la d'error), la finestra «Connexió».
+                { label: L.connexio, click: () => (sameOrigin(win.webContents.getURL(), BASE) ? win.webContents.send("gregal:command", "settings") : openConnection()) },
                 { label: L.recarrega, accelerator: "CmdOrCtrl+R", click: () => win.reload() },
                 {
                     label: L.eines,

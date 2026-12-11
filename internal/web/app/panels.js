@@ -1451,6 +1451,8 @@ export function boot() {
     window.gregalDesktop.onCommand(name => {
       if ((name === 'changes' || name === 'files') && !enCodi()) aCodi(name === 'changes' ? 'canvis' : 'fitxers');
       else if (name === 'open-project') workspaces.pick();
+      // Menú «Configuració…»: directament a Compte i connexió.
+      else if (name === 'settings') prefs.obre('account');
       else if (name === 'new-session') sessions.open();
       else if (name === 'changes') { G().setView('canvis'); changes.load(); }
       else if (name === 'files') { G().setView('fitxers'); files.load(); }
