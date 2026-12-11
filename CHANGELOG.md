@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v2.0.16 - 2026-12-11 - El mode Codi es llegeix com un agent de codi d'escriptori
+
+- **El mode Codi té un aspecte nou, a la web i a l'escriptori.** Colors neutres (grisos sense to blau) en fosc i en clar, i la lletra del sistema. El teu missatge és una bombolla gris i la resposta és text pla, sense caixes. Vents no canvia.
+- **La feina d'un torn és una línia: «Ha treballat 13s · 2 eines ›».** Oberta, hi ha una fila per eina (què fa i sobre quin fitxer o ordre) i cada fila s'obre en un bloc amb la sortida. Abans era una caixa amb vora i les eines sortien dues vegades (en pastilles i en files).
+- **Les edicions es veuen com un diff de debò.** Cada línia porta el seu número, el signe i un fons verd (afegit) o vermell (tret). Abans era text pla amb un «+» al davant, i l'edició sortia amb el JSON dels arguments i una frase amb la ruta sencera.
+- **«Pensant» ensenya el que pensa el model mentre pensa.** El servidor treia aquest text de l'esdeveniment de progrés, i el desplegable no sortia mai. Ara també arriba el nom del fitxer que el model escriu.
+- **Els errors es llegeixen.** Diuen, per exemple, «El proveïdor ha respost 401: Invalid API key», i el text sencer queda plegat a «Detalls». Abans sortia «Agent · error: ⚠️ agent: error: provider http://…: HTTP 401: {"error": …}».
+- **El grup de feina obert ja no es retalla.** Quan la conversa era llarga, el grup s'encongia i se'n veia mitja línia.
+- **El compositor ensenya sempre el mode de permisos**, al costat del «+», i el botó d'enviar és rodó i del color del text. El resum del torn és una sola fila amb els fitxers i «Revisa els canvis».
+
 ## v2.0.15 - 2026-12-11 - Clicar una novetat a l'ordinador porta a la seva conversa
 
 - **Codi respon les preguntes generals com un xat.** Si preguntes una cosa que no és d'aquest projecte (un concepte, com funciona alguna cosa, una comparació, un consell), et respon directament. Abans, la regla «comprova-ho, no ho endevinis» el feia posar-se a buscar codi per qualsevol pregunta. Quan la pregunta és sobre el projecte, continua mirant el codi.
