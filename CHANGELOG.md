@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v2.0.5 - 2026-12-11 - Enllaços, copiar i un xat que es queda al final
+
+- **Les adreces sempre són enllaços.** Al web, a l'escriptori i a l'Android, una adreça dins d'un missatge s'obre d'un toc també després de «:», entre «« »», en negreta o si comença per www. El punt o la coma del final de la frase ja no forma part de l'enllaç. A l'Android, les adreces dels missatges que escrius tu també s'obren.
+- **Copia d'un toc.** Cada missatge té un botó «Copia», també els teus. A l'Android, la resposta té «Copia» i «Comparteix» a sota, i prémer llarg el text permet seleccionar-ne un tros.
+- **Després d'enviar, el xat es queda al final.** Mentre el vent respon, encara que alguna cosa canviï d'alçada (una targeta d'encàrrec a dalt, una foto que carrega), la vista no se'n va. Es deixa anar quan puges tu.
+- **Els encàrrecs es diuen pel que fan.** Si respons «Sí» o «Fes-ho» a una proposta del vent, l'encàrrec pren el nom de la proposta en lloc de dir-se «Si».
+- **Totes les converses a la barra lateral.** L'escriptori només en rebia les 12 més recents de tots els vents junts; ara en rep fins a 150 (les cinc primeres a la vista i la resta a «Mostra'n més»), com al mòbil.
+- **La mida del text de Configuració canvia el xat.** Abans només movia la resta de la interfície. La lletra del xat per defecte és una mica més petita.
+
 ## v2.0.4 - 2026-12-11 - Canviar de lloc sense perdre res, i un xat que et segueix
 
 - **Torna a aquest ordinador d'un clic.** A l'app d'escriptori, Preferències › «On treballa Gregal» té ara «Torna a aquest ordinador» quan ets en un servidor, i «Ves a <servidor>» per a cada servidor on ja has entrat. Abans calia obrir la finestra Connexió, triar i confirmar. Canviar no esborra res: el que tens en local continua aquí i el del servidor, allà.

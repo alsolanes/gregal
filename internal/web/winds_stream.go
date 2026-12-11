@@ -610,7 +610,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {
 				prompt[n-1].Content += encarrecBrief(s.cfg.Lang() == "ca")
 			}
-			enc = s.newWindEncarrec(ctx, wind, hist.name, msg, prompt)
+			enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), prompt)
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
@@ -618,7 +618,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			// No semblava una feina, però si omple les rondes es fa encàrrec
 			// (plan.go) i el torn passa a segon pla en lloc de tancar a mitges.
 			ctx = withWindEscalate(ctx, func(h []llm.Message) *windEncarrec {
-				enc = s.newWindEncarrec(ctx, wind, hist.name, msg, h)
+				enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), h)
 				if picked != nil {
 					// La feina continua en segon pla amb el model triat.
 					enc.update(func(r *windEncarrecRec) { r.Model = strings.TrimSpace(req.Model) })

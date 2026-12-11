@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -1572,6 +1573,10 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                             onTransfer = if (vm.canTransferToServer() && !isBusy) ({ askTransfer = true }) else null,
                             onDiscard = if (m.kind == "queued") ({ vm.discardQueued(wind.id, m.ts) }) else null,
                             onCopied = { scope.launch { vm.notify(tr(lang, "app.vents.linkCopied")) } },
+                            onCopyText = if (m.from != "user" && !m.streaming) ({
+                                clipboard.setText(AnnotatedString(ShareText.plain(m.text, lang)))
+                                scope.launch { vm.notify(tr(lang, "app.vents.copied")) }
+                            }) else null,
                             tail = lastOfRun, showMeta = lastOfRun, vm = vm)
                         }
                     }
@@ -2270,6 +2275,8 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
     onRetry: (() -> Unit)? = null, onTransfer: (() -> Unit)? = null,
     /** Avís opcional en copiar un enllaç (p. ex. «Enllaç copiat»). */
     onCopied: (() -> Unit)? = null,
+    /** El botó «Copia» de sota la resposta; sense, no surt. */
+    onCopyText: (() -> Unit)? = null,
     /** Missatge a la cua sense connexió: treu-lo abans que surti. */
     onDiscard: (() -> Unit)? = null,
     /** Última bombolla de la seva ratxa (abans hi anava la cua; ara totes tenen la mateixa forma). */
@@ -2356,7 +2363,17 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     for (img in ownImages) MdImage(img.url, img.alt, ownText, lang)
-                    if (ownText2.isNotBlank()) Text(ownText2, style = bodyStyle, color = ownText)
+                    // Les adreces que escrius tu també s'obren d'un toc (com les del vent); sense cap
+                    // adreça, el text tal qual, i prémer llarg el continua copiant.
+                    val ownLinks = remember(ownText2, ownText) {
+                        val segs = parseInline(ownText2)
+                        if (segs.none { it is Seg.Link }) null else renderSegs(segs, ownText.copy(alpha = 0.12f), link = ownText)
+                    }
+                    val ownUri = LocalUriHandler.current
+                    if (ownLinks != null) ClickableText(ownLinks, style = bodyStyle.copy(color = ownText),
+                        modifier = Modifier.testTag("own-links"),
+                        onClick = { off -> ownLinks.getStringAnnotations("URL", off, off).firstOrNull()?.let { runCatching { ownUri.openUri(it.item) } } })
+                    else if (ownText2.isNotBlank()) Text(ownText2, style = bodyStyle, color = ownText)
                 }
             }
             }
@@ -2443,7 +2460,9 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                     // nou). Abans era text pla fins al done i, en canviar a
                     // markdown, títols, llistes i taules saltaven de mida de cop.
                     if (m.streaming && shownText.isBlank()) TypingCursor(accent)
-                    run { for (b in blocks) {
+                    // Prémer llarg el text el selecciona per copiar-ne un tros, com a qualsevol app de
+                    // missatges; abans obria Comparteix i no es podia triar res (Comparteix és a sota).
+                    androidx.compose.foundation.text.selection.SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(GregalChat.blockGap)) { for (b in blocks) {
                         when (b) {
                             // Cada paràgraf és un bloc: una línia en blanc sencera feia més aire que entre una llista i el codi.
                             // El bloc ja és un sol paràgraf (rememberLiveParagraphs).
@@ -2469,7 +2488,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                             is Rich.Keep -> if (vm != null && !m.streaming) key(b) { KeepChip(vm, lang, m.text, b, link) }
                         }
                     }
-                    }
+                    } }
                     if (m.streaming && shownText.isNotBlank()) TypingCursor(accent)
                     // Enllaços del missatge com a pastilles per copiar d'un toc:
                     // al mòbil, obrir-los al navegador és fàcil; copiar-los, no.
@@ -2488,6 +2507,15 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                     if (!m.streaming && showMeta) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                         if (tsMillis > 0L) Text(receipt, style = GregalType.chatMeta, color = Muted)
                         Spacer(Modifier.weight(1f, fill = false).widthIn(min = 8.dp))
+                        // Copia d'un toc, a la vista: abans només s'hi arribava prement llarg i triant-ho a Comparteix.
+                        if (onCopyText != null) IconButton(onClick = onCopyText, modifier = Modifier.size(36.dp).testTag("copy-reply")) {
+                            Icon(androidx.compose.material.icons.Icons.Rounded.ContentCopy, contentDescription = tr(lang, "app.vents.copy"),
+                                tint = Tinta.copy(alpha = 0.32f), modifier = Modifier.size(18.dp))
+                        }
+                        if (onCopyText != null && onCopy != null) IconButton(onClick = onCopy, modifier = Modifier.size(36.dp).testTag("share-reply")) {
+                            Icon(androidx.compose.material.icons.Icons.Rounded.Share, contentDescription = tr(lang, "app.vents.share"),
+                                tint = Tinta.copy(alpha = 0.32f), modifier = Modifier.size(18.dp))
+                        }
                         ReadAloudButton("msg:" + m.ts + ":" + m.text.hashCode(), m.text, lang, Tinta.copy(alpha = 0.32f))
                     }
                 }

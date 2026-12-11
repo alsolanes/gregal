@@ -965,7 +965,8 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .wind-workspace { --vw-bubble:20px; --vw-card:15px; --vw-measure:var(--llegible); }
 .vw-messages .vw-message { padding:28px 0 0; gap:0; }
 .vw-messages .vw-message.vw-run-cont { padding-top:16px; }
-.vw-messages .vw-message-text { font-size:var(--t4); line-height:1.6; }
+/* Una mica més petit que --t4 (17 px): a l'escriptori la conversa es llegia gran. Segueix la mida del text de Configuració. */
+.vw-messages .vw-message-text { font-size:calc((var(--t3) + var(--t4)) / 2); line-height:1.6; }
 .vw-messages .vw-message:not(.vw-user) { display:block; position:relative; }
 .vw-messages .vw-message:not(.vw-user) > div { max-width:min(100%, var(--vw-measure)); padding:0; background:none; border-radius:0; }
 .vw-messages .vw-message:not(.vw-user) > :is(.winds-face,.vw-shared-person) { position:absolute; left:0; top:30px; width:20px; height:20px; margin:0; font-size:var(--t1); }
@@ -975,7 +976,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-messages .vw-message.vw-run-cont:not(.vw-user) > div > strong { display:none; }
 .vw-messages .vw-message:not(.vw-user) .vw-message-text { color:var(--text); }
 .vw-messages .vw-user > div { background:var(--surface-hi); color:var(--ink); border:0; border-radius:var(--vw-bubble); padding:10px 16px; max-width:min(80%, 52rem); }
-.vw-messages .vw-user .vw-message-text { font-size:var(--t4); line-height:1.5; color:var(--ink); }
+.vw-messages .vw-user .vw-message-text { font-size:calc((var(--t3) + var(--t4)) / 2); line-height:1.5; color:var(--ink); }
 .vw-messages .vw-user .vw-message-text a { color:inherit; }
 /* En directe: el text creix al seu lloc. L'estat (punts, passos) només es veu mentre encara no
    escriu: si es quedés a sota del text, en acabar marxaria i el fil, enganxat al final, baixaria. */
@@ -1603,7 +1604,12 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .gshare-btn:hover { color:var(--ink); border-color:var(--accent); }
 @media (hover:none) { .gshare-btn { opacity:.7; } }
 /* Desa (share-msg.js): al costat de Comparteix; un cop desat (o si falla) es queda visible amb el text. */
-.gsave-btn { right:36px; }
+/* Copia, Desa i Comparteix, de dreta a esquerra; Desa s'eixampla cap a l'esquerra en dir «Desat ✓». */
+.gcopy-btn { right:36px; }
+.gsave-btn { right:72px; }
+/* Al teu missatge, a l'esquerra de la bombolla (la fila és flex cap a la dreta): a sobre la tapava. */
+.vw-message.vw-user > .gcopy-btn { position:static; order:-1; align-self:center; margin-right:8px; flex:none; }
+.gcopy-btn.gcopy-done { color:var(--accent-hi, var(--accent)); opacity:1; }
 .gsave-btn.gsave-text { width:auto; padding:0 10px; font:inherit; font-size:var(--t2); white-space:nowrap; color:var(--ink); opacity:1; }
 .gshare-menu { position:fixed; z-index:1000; width:270px; padding:6px; border-radius:var(--r-lg); background:var(--surface-hi, var(--surface)); border:1px solid var(--line); box-shadow:0 18px 50px rgba(0,0,0,.35); display:flex; flex-direction:column; gap:1px; }
 .gshare-item { display:flex; flex-direction:column; align-items:flex-start; gap:1px; text-align:left; padding:9px 11px; border:0; border-radius:var(--r-sm); background:none; color:var(--ink); font:inherit; font-size:var(--t3); cursor:pointer; }

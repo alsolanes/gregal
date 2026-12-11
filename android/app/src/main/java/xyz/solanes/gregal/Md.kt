@@ -302,15 +302,21 @@ fun parseInline(src: String): List<Seg> {
         // Una adreça crua («mira https://…»): també és un enllaç que s'obre en
         // tocar-la, com a la web. Abans només ho eren les [text](url).
         // Darrere de «](» no: és l'adreça d'un [](url) sense text, que es queda com a text.
-        if ((s[i] == 'h' || s[i] == 'H') && (i == 0 || s[i - 1].isWhitespace() || s[i - 1] in "(<«\"'") &&
+        // També «web:https://…», «**https://…**» i www.…, com al web (md.js); no
+        // enganxada a una lletra, «/», «=», «@» o «.» (dins d'una altra adreça).
+        val www = s.startsWith("www.", i, ignoreCase = true)
+        if ((s[i] == 'h' || s[i] == 'H' || www) && (i == 0 || !(s[i - 1].isLetterOrDigit() || s[i - 1] in "/=@.&_-")) &&
             !(i >= 2 && s[i - 1] == '(' && s[i - 2] == ']') &&
-            (s.startsWith("https://", i, ignoreCase = true) || s.startsWith("http://", i, ignoreCase = true))) {
+            (www || s.startsWith("https://", i, ignoreCase = true) || s.startsWith("http://", i, ignoreCase = true))) {
             var end = i
             while (end < n && !s[end].isWhitespace() && s[end] !in "<>\"`") end++
-            val url = trimUrlTail(s.substring(i, end))
-            if (url.length > url.indexOf("://") + 3) {
+            var url = trimUrlTail(s.substring(i, end))
+            // Un «)» final sense «(» a dins és de la frase: «(https://x.com)».
+            while (url.endsWith(")") && url.count { it == '(' } < url.count { it == ')' }) url = trimUrlTail(url.dropLast(1))
+            val ok = if (www) Regex("(?i)^www\\.[^.\\s]+\\.[a-z]").containsMatchIn(url) else url.length > url.indexOf("://") + 3
+            if (ok) {
                 flush()
-                out += Seg.Link(url, url)
+                out += Seg.Link(url, if (www) "https://$url" else url)
                 i += url.length
                 continue
             }

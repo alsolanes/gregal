@@ -139,6 +139,31 @@
   }
 
   const SAVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';
+  // copyButton(getText, plain): «Copia» d'un toc, sense obrir el menú de
+  // Comparteix. Copia el text net (les targetes com a text, com «Copia el
+  // text»); plain=true, el text tal qual (el missatge que has escrit tu).
+  const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+  const DONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function copyButton(getText, plain) {
+    const b = el("button", "gshare-btn gcopy-btn");
+    b.type = "button";
+    b.innerHTML = COPY;
+    b.title = tx("Copia", "Copy");
+    b.setAttribute("aria-label", b.title);
+    b.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const md = getText();
+      const ok = await copy(plain ? md : plainText(md, tx("ca", "en")));
+      b.innerHTML = ok ? DONE : COPY;
+      b.title = ok ? tx("Copiat", "Copied") : tx("No s'ha pogut copiar", "Couldn't copy");
+      b.setAttribute("aria-label", b.title);
+      b.classList.toggle("gcopy-done", ok);
+      clearTimeout(b.reset);
+      b.reset = setTimeout(() => { b.innerHTML = COPY; b.title = tx("Copia", "Copy"); b.setAttribute("aria-label", b.title); b.classList.remove("gcopy-done"); }, 1600);
+    });
+    return b;
+  }
+
   // saveButton(getText, openNote): «Desa» d'un missatge; un cop desat diu «Desat ✓» i openNote(id) obre la nota.
   function saveButton(getText, openNote) {
     const b = el("button", "gshare-btn gsave-btn");
@@ -255,7 +280,7 @@
     box.querySelector(".gshare-status").before(pick);
   }
 
-  const api_ = { plainText, cardText, button, saveButton, keepChips, saveReply, savedNote, close };
+  const api_ = { plainText, cardText, button, copyButton, saveButton, keepChips, saveReply, savedNote, close };
   root.gregalShare = api_;
   if (typeof module !== "undefined" && module.exports) module.exports = api_;
 })(typeof globalThis !== "undefined" ? globalThis : this);

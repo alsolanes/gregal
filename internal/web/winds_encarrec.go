@@ -404,6 +404,67 @@ func windEscalateOf(ctx context.Context) func(hist []llm.Message) *windEncarrec 
 	return f
 }
 
+// encarrecGoal és el títol de l'encàrrec. Normalment el missatge mateix; però
+// un «Sí», «Fes-ho» o «Endavant» respon a una proposta del vent, i tres
+// targetes que deien «Si», «Si» i «Fes» no deien de què eren. Llavors el títol
+// és el que el vent proposava: l'última pregunta (o, si no n'hi ha, l'última
+// frase) de la seva darrera resposta.
+func encarrecGoal(msg string, previous []llm.Message) string {
+	msg = strings.TrimSpace(msg)
+	if len(strings.Fields(msg)) > 3 || len([]rune(msg)) > 24 {
+		return msg
+	}
+	for i := len(previous) - 1; i >= 0; i-- {
+		if previous[i].Role != "assistant" {
+			continue
+		}
+		if p := proposalOf(previous[i].Content); p != "" {
+			return p
+		}
+		break
+	}
+	return msg
+}
+
+var proposalCleanRe = regexp.MustCompile("(?s)```.*?```|[*_`#>]+|\\[([^\\]]*)\\]\\([^)]*\\)")
+
+// proposalOf: l'última frase amb «?» d'una resposta (o l'última frase), en
+// text pla i curta, per fer de títol.
+func proposalOf(reply string) string {
+	text := proposalCleanRe.ReplaceAllStringFunc(reply, func(m string) string {
+		if strings.HasPrefix(m, "[") {
+			return m[1:strings.Index(m, "]")]
+		}
+		if strings.HasPrefix(m, "```") {
+			return " "
+		}
+		return ""
+	})
+	var sentences []string
+	start := 0
+	for i, r := range text {
+		if r == '.' || r == '?' || r == '!' || r == '\n' {
+			if s := strings.TrimSpace(text[start : i+1]); len([]rune(s)) > 3 {
+				sentences = append(sentences, s)
+			}
+			start = i + 1
+		}
+	}
+	if s := strings.TrimSpace(text[start:]); len([]rune(s)) > 3 {
+		sentences = append(sentences, s)
+	}
+	pick := ""
+	for _, s := range sentences {
+		if strings.HasSuffix(s, "?") {
+			pick = s
+		}
+	}
+	if pick == "" && len(sentences) > 0 {
+		pick = sentences[len(sentences)-1]
+	}
+	return oneLine(strings.TrimRight(pick, ".!"), 90)
+}
+
 // newWindEncarrec crea l'encàrrec d'un torn en directe: el primer punt segur
 // és el prompt sencer del torn.
 func (s *Server) newWindEncarrec(ctx context.Context, wind companion.Wind, thread, goal string, prompt []llm.Message) *windEncarrec {
