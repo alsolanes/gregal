@@ -72,6 +72,10 @@ func validWebName(name string) error {
 	if webReserved[name] {
 		return fmt.Errorf("the name %q is reserved", name)
 	}
+	// /share/<nom>/ conviu amb els enllaços antics /share/<id>/: un nom no pot tenir la forma d'un id.
+	if reShareID.MatchString(name) {
+		return errors.New("invalid name: 40 hexadecimal characters look like a share link id")
+	}
 	return nil
 }
 
@@ -357,8 +361,13 @@ func (s *Server) webNeedsPublicDecision(argsJSON string) (bool, string) {
 	if json.Unmarshal([]byte(argsJSON), &a) != nil {
 		return false, ""
 	}
-	name := strings.ToLower(strings.TrimSpace(a.Name))
-	if name == "" || strings.ToLower(strings.TrimSpace(a.Visibility)) != webPublic || validWebName(name) != nil {
+	name, vis, derived := s.publishArgs(argsJSON)
+	if name == "" || vis != webPublic || validWebName(name) != nil {
+		return false, ""
+	}
+	// Sense nom, l'eina només va a /share/<carpeta>/ si el servidor ho pot comprovar (publish_tool.go);
+	// si no, fa l'enllaç aleatori d'abans, que no es pregunta.
+	if derived && (!s.canPublish() || s.webCheckURL(name, vis, "") == "") {
 		return false, ""
 	}
 	w := getWeb(name)
@@ -366,7 +375,7 @@ func (s *Server) webNeedsPublicDecision(argsJSON string) (bool, string) {
 		// D'un altre: l'eina ja ho rebutjarà. Confirmat: és una actualització.
 		return false, ""
 	}
-	return true, s.webPublicURL(name, "")
+	return true, s.webMainURL(name, webPublic, "")
 }
 
 // codiPortaDura és el que a Codi pregunta sempre, encara que la política ho
@@ -674,8 +683,8 @@ func (s *Server) webURLs(w *webSite, base string) map[string]string {
 		base = publicBase()
 	}
 	out := map[string]string{
-		"url":         s.webPublicURL(w.Name, w.Visibility),
-		"path":        "/w/" + w.Name + "/",
+		"url":         s.webMainURL(w.Name, w.Visibility, base),
+		"path":        webSharePath(w.Name),
 		"previewPath": "/wp/" + w.Name + "/",
 		"previewUrl":  s.webPreviewURL(w.Name),
 	}
@@ -690,12 +699,12 @@ func (s *Server) webURLs(w *webSite, base string) map[string]string {
 
 // webHostLabel és el que es mostra a la persona: aliments.example.org o /w/aliments/.
 func (s *Server) webHostLabel(w *webSite) string {
-	if u := s.webPublicURL(w.Name, w.Visibility); u != "" {
+	if u := s.webMainURL(w.Name, w.Visibility, ""); u != "" {
 		if p, err := url.Parse(u); err == nil {
-			return p.Host
+			return p.Host + p.Path
 		}
 	}
-	return "/w/" + w.Name + "/"
+	return webSharePath(w.Name)
 }
 
 // webState resumeix l'estat per a la llista: live, draft o check_failed.
@@ -760,12 +769,9 @@ func (s *Server) webReceipt(r *webPublishResult) string {
 }
 
 // webArgName treu el nom dels arguments de l'eina publish.
-func webArgName(argsJSON string) string {
-	var a struct {
-		Name string `json:"name"`
-	}
-	_ = json.Unmarshal([]byte(argsJSON), &a)
-	return strings.ToLower(strings.TrimSpace(a.Name))
+func (s *Server) webArgName(argsJSON string) string {
+	name, _, _ := s.publishArgs(argsJSON)
+	return name
 }
 
 // --- regla d'ingress comodí ---

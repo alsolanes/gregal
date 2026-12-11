@@ -790,7 +790,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				if canAsk {
 					if ok, msg := s.windApproveCall(ctx, emit, name, argsJSON, kind, what, reason); ok {
 						if publicFirst {
-							grantWebPublic(s.remindOwner(), webArgName(argsJSON))
+							grantWebPublic(s.remindOwner(), s.webArgName(argsJSON))
 						}
 						taskEnc.grant(kind)
 						windGrant(grantKey, time.Now())

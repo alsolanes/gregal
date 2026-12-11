@@ -1,7 +1,7 @@
 {
   "name": "gregal-desktop",
   "productName": "Gregal",
-  "version": "2.0.11",
+  "version": "2.0.12",
   "description": "Gregal desktop application with an integrated local backend.",
   "license": "MIT",
   "main": "main.js",
@@ -33,6 +33,7 @@
     "files": [
       "main.js",
       "server-manager.js",
+      "stale-assets.js",
       "browser-bridge.js",
       "preload.js",
       "mascot-window.js",

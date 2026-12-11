@@ -16,6 +16,7 @@ const fs = require("fs");
 const path = require("path");
 const { startServer, stopServer, appBackendEnv, profileDirs, serviceFileName, defaultPort, backendName } = require("./server-manager");
 const { loadState, saveState, fitBounds } = require("./window-state");
+const staleAssets = require("./stale-assets");
 const { allowed, loadPreferences, savePreferences, keys: preferenceKeys } = require("./preferences");
 const { sameOrigin, externalURL, backendURLError, localServiceURL, trustedPage } = require('./navigation');
 const { createUpdater } = require('./updater');
@@ -844,6 +845,7 @@ async function createWindow() {
         },
     });
     mainWin = win;
+    staleAssets.watch(win, () => BASE);
     win.once('closed', () => { if (mainWin === win) mainWin = null; browserBridge?.clearTarget(); mascot?.close(); docWindows?.closeAll(); });
     wireIPC();
     win.webContents.on('will-attach-webview', (event, preferences, params) => {
@@ -962,6 +964,7 @@ async function createWindow() {
         nota: isEn ? "Quick Note" : "Nota ràpida",
         fitxers: isEn ? "Files" : "Fitxers",
         recarrega: isEn ? "Reload" : "Recarrega",
+        recarregaNet: isEn ? "Reload without cache" : "Recarrega sense memòria cau",
         eines: isEn ? "Developer Tools" : "Eines de desenvolupament",
         quant: isEn ? "About " + PRODUCT : "Quant a " + PRODUCT,
         connexio: isEn ? "Settings…" : "Configuració…",
@@ -1035,6 +1038,8 @@ async function createWindow() {
                 // (la d'error), la finestra «Connexió».
                 { label: L.connexio, click: () => (sameOrigin(win.webContents.getURL(), BASE) ? win.webContents.send("gregal:command", "settings") : openConnection()) },
                 { label: L.recarrega, accelerator: "CmdOrCtrl+R", click: () => win.reload() },
+                // Sense la còpia guardada: per quan un intermediari ha deixat fitxers vells o errors (stale-assets.js).
+                { label: L.recarregaNet, accelerator: "CmdOrCtrl+Shift+R", click: () => staleAssets.hardReload(win).catch(() => {}) },
                 {
                     label: L.eines,
                     accelerator: "CmdOrCtrl+Shift+I",
