@@ -137,7 +137,7 @@ class SettingsPageTest {
         settings("ca")
         ui.onNodeWithTag("settings-place").assertExists()
         ui.onNodeWithText(tr("ca", "app.place.help")).assertExists()
-        val order = listOf(tr("ca", "app.settings.accountSection"), tr("ca", "app.server.switch"), tr("ca", "app.settings.connected"), "Gregal", "App")
+        val order = listOf(tr("ca", "app.settings.accountSection"), tr("ca", "app.server.switch"), tr("ca", "app.settings.connected"), "Aparença", "App")
         val tops = order.map(::top)
         for (i in 1 until order.size) assertTrue("${order[i - 1]} above ${order[i]}: $tops", tops[i - 1] < tops[i])
     }
