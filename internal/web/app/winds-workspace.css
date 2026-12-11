@@ -2037,3 +2037,10 @@ body.desktop:not(.mac) .vw-top { padding-right:148px; }
 html body .vw-nav-channel.is-working .vw-nav-role { color:var(--accent); font-weight:500; }
 html body .vw-nav .vw-nav-channel.is-working > .vw-news-dot { display:none; }
 @media(prefers-reduced-motion:no-preference) { .vw-nav-channel.is-working > .winds-face { transform-origin:50% 100%; animation:vw-face-breathe 1.8s ease-in-out infinite; } }
+/* Els encàrrecs acabats, plegats en una línia: no es mengen el fil. */
+.vw-encarrecs-done > summary { cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:var(--t1); padding:4px 10px; border-radius:999px; background:var(--surface); border:1px solid var(--line); }
+.vw-encarrecs-done > summary::-webkit-details-marker { display:none; }
+.vw-encarrecs-done > summary::before { content:'✓'; color:var(--ok, #3fa66b); }
+.vw-encarrecs-done > summary:hover { color:var(--ink); }
+.vw-encarrecs-done[open] { display:flex; flex-direction:column; gap:6px; }
+.vw-encarrecs-done[open] > summary { align-self:flex-start; }

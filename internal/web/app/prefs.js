@@ -77,8 +77,15 @@ function connexioHTML() {
     : c.mode === 'server'
       ? L('Les converses, els projectes i els vents són al servidor ', 'Your conversations, projects and winds live on the server ') + c.label + who + '.'
       : L('Les converses, els projectes i els vents són en aquest ordinador.', 'Your conversations, projects and winds live on this computer.');
-  return '<div class="pf-row" id="prefsConnexioRow"><div class="pf-lab"><b>' + esc(L('On treballa Gregal', 'Where Gregal works')) + '</b><span>' + esc(help) + '</span></div>' +
-    '<div class="pf-btns"><button type="button" class="pf-open" id="prefsConnexio"' + (c.locked ? ' disabled' : '') + '>' + esc(L('Canvia…', 'Change…')) + '</button></div></div>';
+  // Canvi d'un toc: tornar a aquest ordinador o anar a un servidor on ja has
+  // entrat. El que tens a cada lloc s'hi queda: canviar no esborra res.
+  const quick = c.locked || typeof d.switchConnection !== 'function' ? [] :
+    (c.mode === 'server' ? [['local', L('Torna a aquest ordinador', 'Back to this computer')]] : [])
+      .concat((c.servers || []).map(s => [s.url, L('Ves a ', 'Go to ') + s.label]));
+  const quickHTML = quick.map(([to, label]) => '<button type="button" class="pf-open" data-conn-to="' + esc(to) + '">' + esc(label) + '</button>').join('');
+  return '<div class="pf-row" id="prefsConnexioRow"><div class="pf-lab"><b>' + esc(L('On treballa Gregal', 'Where Gregal works')) + '</b><span>' + esc(help) + '</span>' +
+    '<span class="pf-conn-msg" id="prefsConnexioMsg" role="status"></span></div>' +
+    '<div class="pf-btns">' + quickHTML + '<button type="button" class="pf-open" id="prefsConnexio"' + (c.locked ? ' disabled' : '') + '>' + esc(L('Canvia…', 'Change…')) + '</button></div></div>';
 }
 
 // Interruptor del mode desenvolupador (app/mode-simple.js). Només a Codi.
@@ -578,6 +585,18 @@ export const prefs = {
     if (k) k.onclick = () => { this.tanca(); this.obreDreceres(); };
     const cx = $('prefsConnexio');
     if (cx) cx.onclick = () => { try { window.gregalDesktop.openConnection(); } catch (e) {} };
+    for (const b of cos.querySelectorAll('[data-conn-to]')) b.onclick = async () => {
+      const msg = $('prefsConnexioMsg');
+      for (const x of cos.querySelectorAll('[data-conn-to]')) x.disabled = true;
+      if (msg) msg.textContent = L('Canviant…', 'Switching…');
+      let r = null;
+      try { r = await window.gregalDesktop.switchConnection(b.dataset.connTo); } catch (e) {}
+      // Si ha anat bé, la finestra es torna a carregar a l'altre lloc.
+      if (r && r.ok) return;
+      for (const x of cos.querySelectorAll('[data-conn-to]')) x.disabled = false;
+      if (msg) msg.textContent = r && r.error === 'expired' ? L('La sessió ha caducat: torna a entrar amb «Canvia…».', 'Your session expired: sign in again with «Change…».')
+        : L('No respon. Torna-ho a provar o tria «Canvia…».', 'It does not answer. Try again or choose «Change…».');
+    };
     this.lligaPlugins();
     voicePrefs.bind(cos);
     collective.bind(cos);

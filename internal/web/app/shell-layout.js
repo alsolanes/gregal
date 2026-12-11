@@ -165,6 +165,27 @@
     $('conversationNav').hidden=sideVents;
     $('windContextNav').hidden=!sideVents;
     $('toolDockTitle').textContent=tool?title(tool[1]):'';
+    if(tool) rememberTool(view);
+    const panel=$('inspToggle');
+    if(panel && tools[lastTool()]) panel.setAttribute('aria-pressed',tool?'true':'false');
+  }
+  // El panell dret (Fitxers, Canvis, Terminal…) es plega i es torna a obrir
+  // amb el botó ▥ de dalt a la dreta, com la barra esquerra amb el seu: abans
+  // només hi havia la × i, per tornar-lo a obrir, calia saber quina icona era.
+  // Torna a la pestanya on eres; si encara no n'has obert cap, ▥ fa el que
+  // feia (l'inspector de la sessió).
+  function lastTool() { try { return localStorage.getItem('gregal_last_tool')||''; } catch(e) { return ''; } }
+  function rememberTool(view) { try { localStorage.setItem('gregal_last_tool',view); } catch(e) {} }
+  const panelBtn=$('inspToggle');
+  if(panelBtn) {
+    const inspector=panelBtn.onclick;
+    panelBtn.onclick=e=>{
+      const now=root.gregal.viewActual();
+      if(tools[now]) { closeTool(); panelBtn.setAttribute('aria-pressed','false'); return; }
+      const last=lastTool();
+      if(tools[last]) { root.gregal.setView(last); return; }
+      if(inspector) inspector.call(panelBtn,e);
+    };
   }
   root.gregalShell={isTool:view=>!!tools[view],sync};
   function closeTool() { root.gregal.setView('agent'); if(opener?.isConnected) opener.focus(); }

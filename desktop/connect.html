@@ -35,6 +35,9 @@
   html, body { margin:0; min-height:100%; background:var(--bg); color:var(--ink); }
   body { font:14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; }
   .bar { position:fixed; inset:0 0 auto 0; height:40px; -webkit-app-region:drag; z-index:2; background:var(--bg); }
+  .close { position:absolute; top:4px; right:6px; width:34px; height:32px; -webkit-app-region:no-drag; border:0; border-radius:8px; background:transparent; color:var(--muted); font:20px/1 system-ui, sans-serif; cursor:pointer; }
+  .close:hover { background:var(--surface-hi); color:var(--ink); }
+  .close:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
   main { width:min(480px, calc(100vw - 40px)); margin:0 auto; padding:58px 0 32px; }
   .mark { width:34px; height:34px; display:block; margin-bottom:14px; }
   .mark .gust { fill:var(--accent); } .mark .eye { fill:var(--bg); }
@@ -99,7 +102,7 @@
 </style>
 </head>
 <body>
-<div class="bar" aria-hidden="true"></div>
+<div class="bar"><button type="button" class="close" id="closeWin" data-t-label="close">×</button></div>
 <main>
   <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true">
     <path class="gust" d="M810 100C950 360 900 640 640 795C470 900 240 915 70 880C300 870 490 795 565 705C460 765 340 800 225 810C490 665 535 575 225 510C510 425 770 340 810 100Z"/>
@@ -166,7 +169,7 @@
     title: 'On treballa Gregal?', lead: 'Tria on viuen les converses, els projectes i els vents. Pots canviar-ho quan vulguis.',
     local: 'Aquest ordinador', localSub: 'Gregal corre aquí mateix. El que fas no surt de la teva màquina.',
     server: 'Un servidor', serverSub: 'El Gregal d’un altre ordinador, de casa o d’internet.', now: 'Ara',
-    useLocal: 'Fes servir aquest ordinador', localNow: 'Ja treballes en aquest ordinador.', switching: 'Canviant…',
+    close: 'Tanca', useLocal: 'Fes servir aquest ordinador', localNow: 'Ja treballes en aquest ordinador.', switching: 'Canviant…',
     recent: 'Servidors on has entrat', add: 'Afegeix un servidor', addAnother: 'Un altre servidor',
     addr: 'El teu compte o l’adreça del servidor', addrPh: 'carla@gregal.example.org o 192.168.1.20',
     asAccount: (u, s) => `Entraràs com a ${u} a ${s}. Només cal la contrasenya.`,
@@ -189,7 +192,7 @@
     title: 'Where does Gregal work?', lead: 'Choose where your conversations, projects and winds live. You can change it any time.',
     local: 'This computer', localSub: 'Gregal runs right here. What you do stays on your machine.',
     server: 'A server', serverSub: 'Gregal on another computer, at home or on the internet.', now: 'Now',
-    useLocal: 'Use this computer', localNow: 'You are already working on this computer.', switching: 'Switching…',
+    close: 'Close', useLocal: 'Use this computer', localNow: 'You are already working on this computer.', switching: 'Switching…',
     recent: 'Servers you have signed in to', add: 'Add a server', addAnother: 'Another server',
     addr: 'Your account or the server address', addrPh: 'carla@gregal.example.org or 192.168.1.20',
     asAccount: (u, s) => `You will sign in as ${u} on ${s}. Only your password is needed.`,
@@ -212,6 +215,7 @@
   const C = window.gregalConnect;
   const $ = id => document.getElementById(id);
   for (const el of document.querySelectorAll('[data-t]')) { const v = T[el.dataset.t]; el.textContent = typeof v === 'string' ? v : ''; }
+  for (const el of document.querySelectorAll('[data-t-label]')) { const v = T[el.dataset.tLabel]; if (typeof v === 'string') { el.setAttribute('aria-label', v); el.title = v; } }
   $('addr').placeholder = T.addrPh;
   const err = code => T.e[code] || T.e.server;
   let view = { mode: 'local', servers: [] }, pane = 'local', mode = 'login', busy = false;
@@ -354,6 +358,7 @@
     await refresh();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') C.close(); });
+  $('closeWin').onclick = () => C.close();
   setMode('login');
   C.view().then(v => { view = v || view; paint(); pick(view.mode === 'server' || new URLSearchParams(location.search).get('pane') === 'server' ? 'server' : 'local'); });
 })();

@@ -12,17 +12,29 @@ function createConnectWindow({ BrowserWindow, ipcMain, getMainWin, store, fetchI
     const fromMe = event => !!win && !win.isDestroyed() && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame;
     const str = (v, max) => typeof v === 'string' && v.length <= max ? v : '';
 
+    function centredOn(parent, w, h) {
+        const b = parent && !parent.isDestroyed() && parent.getBounds ? parent.getBounds() : null;
+        if (!b) return { center: true };
+        return { x: Math.round(b.x + (b.width - w) / 2), y: Math.round(b.y + Math.max(0, (b.height - h) / 2)) };
+    }
+
     function open() {
         if (win && !win.isDestroyed()) { win.show(); win.focus(); return win; }
         const parent = getMainWin();
         const t = theme();
+        const W = 560, H = 680;
         win = new BrowserWindow({
             parent: parent && !parent.isDestroyed() ? parent : undefined,
             modal: false,
-            width: 560, height: 680, minWidth: 420, minHeight: 520,
+            width: W, height: H, minWidth: 420, minHeight: 520,
+            // Al mig de la finestra de Gregal (amb una finestra pare, Electron la
+            // deixava a la cantonada); sense, al mig de la pantalla.
+            ...centredOn(parent, W, H),
             show: false, resizable: true, minimizable: false, maximizable: false, fullscreenable: false,
             backgroundColor: t.bg, title: 'Gregal', autoHideMenuBar: true,
-            titleBarStyle: 'hidden', titleBarOverlay: { color: t.bg, symbolColor: t.ink, height: 40 },
+            // Sense la barra superposada: a Windows no hi sortia la × de tancar.
+            // La pàgina en porta una de pròpia (connect.html, #closeWin).
+            titleBarStyle: 'hidden',
             webPreferences: { preload: path.join(dir, 'connect-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
         });
         win.removeMenu?.();

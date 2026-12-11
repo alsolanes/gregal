@@ -17,7 +17,13 @@ contextBridge.exposeInMainWorld("gregalDesktop", {
         label: String(connection.connection.label || '').slice(0, 200),
         user: String(connection.connection.user || '').slice(0, 80),
         locked: !!connection.connection.locked,
+        // Servidors on ja has entrat (sense token), per canviar-hi d'un toc.
+        servers: Array.isArray(connection.connection.servers) ? connection.connection.servers.slice(0, 8).map(s => ({
+            url: String(s.url || '').slice(0, 300), label: String(s.label || '').slice(0, 200), user: String(s.user || '').slice(0, 80),
+        })) : [],
     } : null,
+    // Canvia d'un toc a 'local' (Aquest ordinador) o a l'adreça d'un servidor desat.
+    switchConnection: target => ipcRenderer.invoke('gregal:switch-connection', target === 'local' ? 'local' : String(target || '').slice(0, 300)),
     // Obre la finestra «Connexió» (Aquest ordinador o un servidor).
     openConnection: pane => ipcRenderer.send('gregal:open-connection', pane === 'server' ? 'server' : ''),
     savePreference: (key, value) => ipcRenderer.send('gregal:preference-save', key, value),
