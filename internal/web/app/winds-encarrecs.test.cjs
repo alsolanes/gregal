@@ -77,7 +77,7 @@ test('la franja surt abans del fil amb Atura per al que treballa i Reprèn per a
   assert.equal(folded.open, false);
   assert.equal(folded.children[0].textContent, '1 encàrrec acabat');
   const rows = [bar.children[0], bar.children[1], folded.children[1]];
-  assert.match(rows[0].text(), /Fes-me un joc.*Treballant en segon pla.*10 min.*12 passos.*Atura/s);
+  assert.match(rows[0].text(), /Fes-me un joc.*Treballant en segon pla · 10 min.*Atura/s);
   assert.match(rows[1].text(), /Et necessita · ha arribat al límit.*Reprèn/s);
   // Un de fet només té ×, per treure'l; el que treballa no en té.
   const doneButtons = rows[2].all(n => n.tagName === 'button');

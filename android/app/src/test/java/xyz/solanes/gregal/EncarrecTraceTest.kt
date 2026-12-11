@@ -124,7 +124,7 @@ class EncarrecTraceTest {
         assertTrue(e.trace)
         // Amb rastre, els passos els compta el rastre: la línia no en porta un segon.
         assertEquals("Treballant en segon pla · 2 min", EncarrecLogic.line(e, "ca"))
-        assertEquals("Treballant en segon pla · 2 min · 12 passos", EncarrecLogic.line(e.copy(trace = false), "ca"))
+        assertEquals("Treballant en segon pla · 2 min", EncarrecLogic.line(e.copy(trace = false), "ca"))
     }
 
     // Quan un que treballava en segon pla acaba, el xat es torna a llegir; un

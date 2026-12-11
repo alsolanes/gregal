@@ -42,8 +42,9 @@
     const why = reasons[item.reason];
     if (why) line += ' · ' + t(why[0], why[1]);
     line += ' · ' + spent(item.active_s);
-    // Amb rastre, els passos els compta el bloc (crides a eines): dos números diferents confonien.
-    return item.trace ? line : line + ' · ' + (item.steps || 0) + t(' passos', ' steps');
+    // Els passos són les crides a eines i els compta el rastre («Mostra què fa · N passos»), com a la
+    // resposta acabada. item.steps són els passos del model, un altre número: no es mostra.
+    return line;
   }
 
   // Què fa ara: l'eina i sobre què, o «Pensant…», i des de quan (es repinta cada segon).

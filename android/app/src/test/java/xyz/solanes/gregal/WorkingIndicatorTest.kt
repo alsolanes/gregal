@@ -21,7 +21,7 @@ class WorkingIndicatorTest {
 
     @Test fun `amb rastre, la línia no porta un segon compte de passos`() {
         assertEquals("Treballant · 26 min", EncarrecLogic.line(live, "ca"))
-        assertEquals("Treballant en segon pla · 1 min · 3 passos", EncarrecLogic.line(other, "ca"))
+        assertEquals("Treballant en segon pla · 1 min", EncarrecLogic.line(other, "ca"))
     }
 
     @Test fun `un pas és una crida a una eina, i al costat el temps`() {

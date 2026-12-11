@@ -1237,6 +1237,8 @@
   const winds=new Set(list.map(n=>n.wind));
   for(const b of [...nav.querySelectorAll('.vw-nav-channel'),...(content?.querySelectorAll('.vw-start-face')||[])])if(winds.has(b.dataset.wind)){b.classList.add('vw-bounce');setTimeout(()=>b.classList.remove('vw-bounce'),1200);}
   for(const n of list)alertNews(n);
+  // La novetat és de la conversa oberta (un encàrrec que ha acabat): la resposta hi surt ara, sense tornar-hi a entrar.
+  const open=state.view==='chat'&&state.active;if(open&&list.some(n=>n.wind===open.wind&&(!n.session||n.session===open.id)))reloadThread(open);
  }
  // Tocar l'avís de l'escriptori obre la novetat, com al navegador (abans no feia res).
  const notified=new Map();
@@ -1645,7 +1647,19 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   d.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(i-1);if(e.key==='ArrowRight')go(i+1);});go(i);}
  // Connecta el compte que una feina espera: el consentiment s'obre al clic (si no, el navegador el bloqueja).
  async function connectFor(a){const win=root.open('about:blank','gregal-connexio');const site=String(a.site||'');const body=site.startsWith('con-')?{id:site}:{service:'mcp',provider:site.replace(/^mcp:/,'')};try{const r=await call('/api/connexions/connect','POST',body);if(win)win.location.href=r.authUrl;}catch(e){if(win)win.close();const m=String(e&&e.message||'');fail(/needs_client_id/.test(m)?new Error(t("Aquest proveïdor necessita que l'administrador hi registri Gregal. Mentrestant, pots iniciar sessió al navegador de l'ordinador.","This provider needs the administrator to register Gregal with it. Meanwhile, you can sign in on the computer's browser.")):e);}}
- async function loadAsks(){try{state.asks=(await call('/api/winds/pending')).pending||[];paintAsks();}catch(e){}}
+ // Les aprovacions arriben quan un vent les demana, també d'un encàrrec en segon pla o d'una feina engegada
+ // des del mòbil. Abans només es miraven en obrir una vista o en acabar un torn: el mòbil ho preguntava i
+ // l'escriptori no deia res. Ara es miren cada 8 s mentre la finestra es veu, i una de nova avisa si no hi ets.
+ let asksSeen=null,asksTimer=null;
+ function watchAsks(){if(asksTimer||typeof setInterval!=='function')return;asksTimer=setInterval(()=>{if(!root.document?.hidden)loadAsks();},8000);asksTimer?.unref?.();}
+ function notifyAsks(list){
+  const fresh=asksSeen?list.filter(a=>a.key&&!asksSeen.has(a.key)):[];asksSeen=new Set(list.map(a=>a.key));
+  const away=root.document?.hidden||(typeof root.document?.hasFocus==='function'&&!root.document.hasFocus());
+  if(!fresh.length||!away||typeof root.Notification!=='function'||root.Notification.permission==='denied')return;
+  const a=fresh[0],w=state.winds.find(x=>x.id===a.wind),who=w?.name||'Gregal';
+  try{const n=new root.Notification(t(who+' espera la teva resposta',who+' is waiting for you'),{body:a.type==='question'?(a.query||''):askPlain(a),tag:'gregal-ask-'+a.key});n.onclick=()=>{root.focus?.();n.close();};}catch(e){}
+ }
+ async function loadAsks(){watchAsks();try{state.asks=(await call('/api/winds/pending')).pending||[];notifyAsks(state.asks);paintAsks();}catch(e){}}
  // Targetes d'aprovació i de pregunta: el torn del vent espera aquí.
  function askShield(){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','vw-ask-shield');const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d','M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z');p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.8');p.setAttribute('stroke-linejoin','round');svg.append(p);return svg;}
  // 130: la targeta del vent que pregunta porta el seu color (la vora i Permet); sense colors del tema en hex, Permet es queda amb l'accent.

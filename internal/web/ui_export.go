@@ -75,6 +75,10 @@ func uiContentType(name string) string {
 	return ""
 }
 
+// BuildVersion és la versió del binari (main.version), que la CLI hi posa en arrencar. /api/health la
+// diu perquè l'escriptori i el mòbil puguin avisar quan el servidor és més antic que l'app.
+var BuildVersion string
+
 // UIInfo és ui.json, al costat de la web exportada: de quin Gregal surt i quin protocol parla.
 type UIInfo struct {
 	Gregal   string `json:"gregal"`

@@ -21,6 +21,9 @@ func TestV2ContractHealthEventsAndInteraction(t *testing.T) {
 	s := hubTestServer(t)
 	h := s.Hub()
 
+	old := BuildVersion
+	BuildVersion = "v9.9.9"
+	t.Cleanup(func() { BuildVersion = old })
 	health := v2Do(t, s, http.MethodGet, "/api/health", "")
 	if health.Code != http.StatusOK {
 		t.Fatalf("health: %d %s", health.Code, health.Body.String())
@@ -28,11 +31,15 @@ func TestV2ContractHealthEventsAndInteraction(t *testing.T) {
 	var hp struct {
 		Status       string          `json:"status"`
 		Protocol     string          `json:"protocol"`
+		Version      string          `json:"version"`
 		InstanceID   string          `json:"instance_id"`
 		Capabilities map[string]bool `json:"capabilities"`
 	}
 	if err := json.Unmarshal(health.Body.Bytes(), &hp); err != nil {
 		t.Fatal(err)
+	}
+	if hp.Version != "v9.9.9" {
+		t.Errorf("health diu la versió del servidor: %q", hp.Version)
 	}
 	if hp.Status != "ok" || hp.Protocol == "" || hp.InstanceID == "" {
 		t.Fatalf("health incomplet: %+v", hp)

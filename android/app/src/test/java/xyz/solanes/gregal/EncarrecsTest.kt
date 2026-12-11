@@ -17,7 +17,7 @@ class EncarrecsTest {
         assertEquals(28800L, e.activeS)
         assertTrue(e.resumable)
         assertEquals("resume", EncarrecLogic.action(e))
-        assertEquals("Et necessita · ha arribat al límit de temps o de passos · 8 h · 400 passos", EncarrecLogic.line(e, "ca"))
+        assertEquals("Et necessita · ha arribat al límit de temps o de passos · 8 h", EncarrecLogic.line(e, "ca"))
     }
 
     @Test fun esVeuenElsQueTreballenIElsQueNecessitenAtencio() {
