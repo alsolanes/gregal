@@ -82,7 +82,13 @@
   #side :is(.conv.active, .conv.current) { background:var(--hover-alt); color:var(--ink); }
   #side :is(.conv.active, .conv.current) .conv-t { font-weight:500; }
   #side .conv .conv-p { font-size:var(--t1); color:var(--faint); border:0; background:none; padding:0; }
-  #side .shell-project, #side .conv-tree { border-left-color:transparent; }
+  /* La marca ja és al rail: a la barra, només el nom, alineat amb la resta. */
+  #side .brand .brand-mark { display:none; }
+  /* Les converses d'un projecte, sense la línia de l'arbre; «Mostra'n més»
+     alineat amb els títols. */
+  #side .project-conversations { border-left:0; margin-left:14px; padding-left:0; }
+  #side .conv-more { padding:4px 10px; color:var(--faint); font-size:var(--t1); }
+  #side .conv-more:hover { color:var(--ink); }
 
   /* ---------- Capçalera ---------- */
   #top { min-height:48px; height:48px; border-bottom:1px solid transparent; background:var(--bg); gap:6px; }
@@ -243,6 +249,9 @@
   #main .run-summary .run-summary-file { width:auto; min-width:0; min-height:26px; padding:0 8px; border:0; border-radius:6px; background:var(--hover); gap:6px; font-family:var(--mono); font-size:var(--t1); color:var(--text); }
   #main .run-summary .run-summary-file:hover { background:var(--hover-alt); }
   #main .run-summary .rsf-ext { display:none; }
+  #main .run-summary :is(.run-summary-title, .run-summary-actions) { flex:0 0 auto; margin:0; }
+  #main .run-summary .run-summary-file { display:inline-flex; align-items:center; grid-template-columns:none; }
+  #main .run-summary .rsf-name { width:auto; white-space:nowrap; }
   #main .run-summary .run-summary-actions { margin-left:auto; }
   #main .run-summary .run-summary-action { min-height:26px; padding:0 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:transparent; color:var(--ink); font-size:var(--t1); font-weight:500; }
   #main .run-summary .run-summary-action:hover { background:var(--hover); }
@@ -260,13 +269,24 @@
   #composer .composer-row :is(.meta-pill, .perm-btn, .plan-first):hover { background:var(--hover); color:var(--ink); }
   #composer .composer-row .meta-pill b { font-weight:500; color:inherit; font-family:inherit; }
   #composer #modelPill > svg { display:none; }
+  /* El mode de permisos, sempre a la vista al costat del «+» (abans només
+     sortia quan no era el per defecte i no sabies com treballava). */
+  #composer #permBtn, #composer #permBtn:not(.obert):not(.lectura) { display:inline-flex; order:1; }
+  #composer #permBtn .perm-icon { display:inline-flex; color:inherit; }
+  #composer #permBtn::before { display:none; }
+  #composer #permBtn.obert { color:var(--amber); }
   #composer #thinkPill::before { content:none; }
   #composer .composer-row .icon-btn { width:32px; height:32px; border-radius:var(--r-sm); color:var(--muted); }
   #composer .composer-row .icon-btn:hover { background:var(--hover); color:var(--ink); }
   #composer #send { width:32px; height:32px; border-radius:50%; background:var(--send-bg); color:var(--send-fg); box-shadow:none; }
   #composer #send:disabled, #composer #send.empty { opacity:.35; }
   #composer #send.stop, #composer #send.sending { background:var(--send-bg); color:var(--send-fg); }
-  #composer #hint { color:var(--faint); font-size:var(--t1); }
+  /* Sota el camp: els separadors els posa el CSS (a l'inici quedava un «·»
+     solt quan s'amagaven les dreceres). */
+  #composer #hint { color:var(--faint); font-size:0; gap:0; }
+  #composer #hint > * { font-size:var(--t1); }
+  #composer #hint > span:not(:empty) { margin:0 10px 0 4px; }
+  #composer #hint .hint-folder-sep { display:none; }
   #composer #hint b { color:var(--muted); font-weight:500; }
   #composer #hint .hint-folder { border:0; background:transparent; color:var(--faint); }
   #composer #hint .hint-folder:hover { background:var(--hover); color:var(--ink); }
