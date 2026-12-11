@@ -145,12 +145,14 @@ func (s *Server) handleBrandActive(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) setActiveBrand(id string) error {
 	s.mu.Lock()
+	unlockCfg := bloquejaConfig(s.cfg)
 	old := s.cfg.Brand
 	s.cfg.Brand = id
 	err := s.cfg.Save(s.cfgPath)
 	if err != nil {
 		s.cfg.Brand = old
 	}
+	unlockCfg()
 	s.mu.Unlock()
 	if err == nil {
 		brand.Activate(id)

@@ -1986,10 +1986,12 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 			if actualCtx > 0 {
 				agent.LearnWindow(p.BaseURL, role.Model, actualCtx)
 				role.ContextWindow = actualCtx
+				unlockCfg := bloquejaConfig(s.cfg)
 				if rcfg, ok := s.cfg.Roles[s.role]; ok {
 					rcfg.ContextWindow = actualCtx
-					s.cfg.Roles[s.role] = rcfg
+					s.cfg.Roles = ambClau(s.cfg.Roles, s.role, rcfg)
 				}
+				unlockCfg()
 			}
 			if len(s.convo) > 4 {
 				abans := len(s.convo)
@@ -2265,6 +2267,8 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) providerAction(action, name, url, key, role, provider, model string, longRun bool, maxMinutes, maxToolSteps int) (string, error) {
 	name = strings.TrimSpace(name)
+	// La config és de tot el Hub: un sol canvi alhora (config_shared.go).
+	defer bloquejaConfig(s.cfg)()
 	save := func() error { return s.cfg.Save(s.cfgPath) }
 	switch action {
 	case "preset":
@@ -2306,7 +2310,7 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 		if _, found := oldProviders[preset.Nom]; !found {
 			p := providers[preset.Nom]
 			p.APIKey = os.Getenv(preset.EnvVar)
-			providers[preset.Nom] = p
+			s.cfg.Providers = ambClau(s.cfg.Providers, preset.Nom, p)
 			s.cfg.SetRawKey(preset.Nom, "${"+preset.EnvVar+"}")
 		}
 		return "Provider preset selected: " + preset.Etiqueta, nil
@@ -2321,10 +2325,7 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 		if _, ok := s.cfg.Providers[name]; ok {
 			return "", errors.New(s.tr("ja existeix: ", "already exists: ") + name)
 		}
-		if s.cfg.Providers == nil {
-			s.cfg.Providers = map[string]config.Provider{}
-		}
-		s.cfg.Providers[name] = config.Provider{BaseURL: url, APIKey: os.ExpandEnv(strings.TrimSpace(key))}
+		s.cfg.Providers = ambClau(s.cfg.Providers, name, config.Provider{BaseURL: url, APIKey: os.ExpandEnv(strings.TrimSpace(key))})
 		s.cfg.SetRawKey(name, strings.TrimSpace(key))
 		// Una clau vella amb el mateix nom (d'un provider esborrat) no ha
 		// de tornar a aparèixer.
@@ -2354,7 +2355,7 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 			return "", errors.New(s.tr("url ha de començar per http:// o https://", "the URL must start with http:// or https://"))
 		}
 		p.BaseURL = url
-		s.cfg.Providers[name] = p
+		s.cfg.Providers = ambClau(s.cfg.Providers, name, p)
 		if err := save(); err != nil {
 			return "", err
 		}
@@ -2368,7 +2369,7 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 				return "", errors.New(s.tr("en ús pel rol ", "in use by role ") + rn)
 			}
 		}
-		delete(s.cfg.Providers, name)
+		s.cfg.Providers = senseClau(s.cfg.Providers, name)
 		if err := save(); err != nil {
 			return "", err
 		}
@@ -2380,12 +2381,10 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 		provider, model = strings.TrimSpace(provider), strings.TrimSpace(model)
 		if role == "image" && provider == "" && model == "" {
 			// Sense rol image, les imatges tornen al de franc (pollinations).
-			old, had := s.cfg.Roles["image"]
-			delete(s.cfg.Roles, "image")
+			old := s.cfg.Roles
+			s.cfg.Roles = senseClau(old, "image")
 			if err := save(); err != nil {
-				if had {
-					s.cfg.Roles["image"] = old
-				}
+				s.cfg.Roles = old
 				return "", err
 			}
 			return s.tr("imatges: automàtiques (pollinations, sense clau)", "Pictures: automatic (pollinations, no key)"), nil
@@ -2403,10 +2402,7 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 				r.Provider = provider
 			}
 			r.Model = "off"
-			if s.cfg.Roles == nil {
-				s.cfg.Roles = map[string]config.Role{}
-			}
-			s.cfg.Roles[role] = r
+			s.cfg.Roles = ambClau(s.cfg.Roles, role, r)
 			if err := save(); err != nil {
 				return "", err
 			}
@@ -2438,10 +2434,7 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 				return "", err
 			}
 		}
-		if s.cfg.Roles == nil {
-			s.cfg.Roles = map[string]config.Role{}
-		}
-		s.cfg.Roles[role] = r
+		s.cfg.Roles = ambClau(s.cfg.Roles, role, r)
 		if err := save(); err != nil {
 			return "", err
 		}
@@ -2452,7 +2445,7 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 			return "", errors.New(s.tr("rol desconegut: ", "unknown role: ") + role)
 		}
 		r.LongRun = &longRun
-		s.cfg.Roles[role] = r
+		s.cfg.Roles = ambClau(s.cfg.Roles, role, r)
 		if err := save(); err != nil {
 			return "", err
 		}
@@ -2483,7 +2476,7 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 			raw = ""
 		}
 		p.APIKey = os.ExpandEnv(raw)
-		s.cfg.Providers[name] = p
+		s.cfg.Providers = ambClau(s.cfg.Providers, name, p)
 		if strings.HasPrefix(raw, "${") || raw == "" {
 			s.cfg.SetRawKey(name, raw)
 			// Buidar-la o passar a ${VAR} vol dir que la clau desada ja no
@@ -3793,6 +3786,7 @@ func (s *Server) handleAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
+	unlockCfg := bloquejaConfig(s.cfg)
 	// Amb «full» també cal treure un «ask» desat: els vents segueixen AskEdits.
 	if access == agent.AccessAsk {
 		s.cfg.Permissions.Access = config.AccessAsk
@@ -3810,6 +3804,7 @@ func (s *Server) handleAccess(w http.ResponseWriter, r *http.Request) {
 		s.policy = &cp
 	}
 	err := s.cfg.Save(s.cfgPath)
+	unlockCfg()
 	s.mu.Unlock()
 	if err != nil {
 		http.Error(w, "permís aplicat però no desat: "+err.Error(), 500)
@@ -3837,11 +3832,13 @@ func (s *Server) handleMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
+	unlockCfg := bloquejaConfig(s.cfg)
 	if act {
 		req.Mode = s.currentActMode()
 	}
 	s.setModeLocked(req.Mode)
 	err := s.cfg.Save(s.cfgPath)
+	unlockCfg()
 	s.mu.Unlock()
 	if err != nil {
 		http.Error(w, "mode aplicat però no desat: "+err.Error(), 500)
@@ -3882,12 +3879,14 @@ func (s *Server) handleLang(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
+	unlockCfg := bloquejaConfig(s.cfg)
 	old := s.cfg.Language
 	s.cfg.Language = req.Lang
 	err := s.cfg.Save(s.cfgPath)
 	if err != nil {
 		s.cfg.Language = old
 	}
+	unlockCfg()
 	s.mu.Unlock()
 	if err != nil {
 		http.Error(w, "idioma no desat: "+err.Error(), 500)
@@ -3911,12 +3910,14 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
+	unlockCfg := bloquejaConfig(s.cfg)
 	old := s.cfg.Verify.Mode
 	s.cfg.Verify.Mode = req.Mode
 	err := s.cfg.Save(s.cfgPath)
 	if err != nil {
 		s.cfg.Verify.Mode = old
 	}
+	unlockCfg()
 	s.mu.Unlock()
 	if err != nil {
 		http.Error(w, "verify no desat: "+err.Error(), 500)

@@ -41,6 +41,7 @@ func (s *Server) AdoptModel(m config.ImportedModel) error {
 	if s.cfg == nil {
 		return errors.New("no configuration")
 	}
+	defer bloquejaConfig(s.cfg)()
 	oldProviders, oldRoles := s.cfg.Providers, s.cfg.Roles
 	providers := make(map[string]config.Provider, len(oldProviders)+1)
 	for n, p := range oldProviders {

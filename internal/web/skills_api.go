@@ -32,6 +32,7 @@ func (s *Server) handleSkills(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.mu.Lock()
+		unlockCfg := bloquejaConfig(s.cfg)
 		var old []string
 		if s.cfg.Skills.Enabled != nil {
 			old = append([]string{}, s.cfg.Skills.Enabled...)
@@ -39,6 +40,7 @@ func (s *Server) handleSkills(w http.ResponseWriter, r *http.Request) {
 		s.cfg.Skills.Enabled = append([]string{}, req.Enabled...)
 		if err := s.cfg.Save(s.cfgPath); err != nil {
 			s.cfg.Skills.Enabled = old
+			unlockCfg()
 			s.mu.Unlock()
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -46,10 +48,12 @@ func (s *Server) handleSkills(w http.ResponseWriter, r *http.Request) {
 		if err := skills.DefineixHabilitades(req.Enabled); err != nil {
 			s.cfg.Skills.Enabled = old
 			_ = s.cfg.Save(s.cfgPath)
+			unlockCfg()
 			s.mu.Unlock()
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		unlockCfg()
 		s.mu.Unlock()
 		writeJSON(w, s.skillsResponse())
 	default:

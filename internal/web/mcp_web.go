@@ -213,19 +213,14 @@ func (s *Server) handleMCPServers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.mu.Lock()
-		prev, had := s.cfg.MCP[req.Name]
-		if s.cfg.MCP == nil {
-			s.cfg.MCP = map[string]config.MCPServerCfg{}
-		}
-		s.cfg.MCP[req.Name] = sc
+		unlockCfg := bloquejaConfig(s.cfg)
+		old := s.cfg.MCP
+		s.cfg.MCP = ambClau(old, req.Name, sc)
 		err := s.cfg.Save(s.cfgPath)
 		if err != nil {
-			if had {
-				s.cfg.MCP[req.Name] = prev
-			} else {
-				delete(s.cfg.MCP, req.Name)
-			}
+			s.cfg.MCP = old
 		}
+		unlockCfg()
 		s.mu.Unlock()
 		if err != nil {
 			http.Error(w, "not saved: "+err.Error(), 500)
@@ -246,12 +241,14 @@ func (s *Server) handleMCPServers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.mu.Lock()
-		prev, had := s.cfg.MCP[name]
-		delete(s.cfg.MCP, name)
+		unlockCfg := bloquejaConfig(s.cfg)
+		old := s.cfg.MCP
+		s.cfg.MCP = senseClau(old, name)
 		err := s.cfg.Save(s.cfgPath)
-		if err != nil && had {
-			s.cfg.MCP[name] = prev
+		if err != nil {
+			s.cfg.MCP = old
 		}
+		unlockCfg()
 		s.mu.Unlock()
 		if err != nil {
 			http.Error(w, "not saved: "+err.Error(), 500)

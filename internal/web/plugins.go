@@ -239,20 +239,15 @@ func (h *Hub) SetPluginEnabled(id string, on bool) error {
 	s.mu.Lock()
 	var err error
 	if s.cfg != nil {
-		old, had := s.cfg.Plugins[id]
-		if s.cfg.Plugins == nil {
-			s.cfg.Plugins = map[string]bool{}
-		}
-		s.cfg.Plugins[id] = on
+		unlockCfg := bloquejaConfig(s.cfg)
+		old := s.cfg.Plugins
+		s.cfg.Plugins = ambClau(old, id, on)
 		if s.cfgPath != "" {
 			if err = s.cfg.Save(s.cfgPath); err != nil {
-				if had {
-					s.cfg.Plugins[id] = old
-				} else {
-					delete(s.cfg.Plugins, id)
-				}
+				s.cfg.Plugins = old
 			}
 		}
+		unlockCfg()
 	}
 	s.mu.Unlock()
 	if err != nil {

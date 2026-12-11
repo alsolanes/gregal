@@ -134,9 +134,7 @@ func (s *Server) ensureCatalogServer(ctx context.Context, r *http.Request, e cat
 		return "", http.StatusInternalServerError, err.Error()
 	}
 	s.mu.Lock()
-	if s.cfg.MCP == nil {
-		s.cfg.MCP = map[string]config.MCPServerCfg{}
-	}
+	unlockCfg := bloquejaConfig(s.cfg)
 	// Un altre servidor amb el mateix nom: «notion-2», «notion-3»…
 	name := e.ID
 	for i := 2; ; i++ {
@@ -145,11 +143,13 @@ func (s *Server) ensureCatalogServer(ctx context.Context, r *http.Request, e cat
 		}
 		name = e.ID + "-" + strconv.Itoa(i)
 	}
-	s.cfg.MCP[name] = sc
+	old := s.cfg.MCP
+	s.cfg.MCP = ambClau(old, name, sc)
 	err := s.cfg.Save(s.cfgPath)
 	if err != nil {
-		delete(s.cfg.MCP, name)
+		s.cfg.MCP = old
 	}
+	unlockCfg()
 	s.mu.Unlock()
 	if err != nil {
 		return "", http.StatusInternalServerError, "not saved: " + err.Error()
