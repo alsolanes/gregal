@@ -179,3 +179,20 @@ test("els enllaços i les imatges continuen sortint bé, amb format dins del tex
     '<p>un *literal* i <a href="https://example.com/a_b" target="_blank" rel="noopener noreferrer">a_b</a></p>');
   assert.doesNotMatch(render("**a** `b` [c](https://d.example) ![e](https://f.example/g.png) https://h.example"), /<<H|>>/);
 });
+
+test("un diff es pinta línia a línia, amb número i signe", () => {
+  const h = render("```diff\n 65|\tif x {\n-66|\t\told()\n+66|\t\tnew()\n…(3 more diff lines)\n```");
+  assert.match(h, /<div class="codeblock diff">/);
+  assert.match(h, /<span class="dl-l ctx"><span class="dl-n">65<\/span><span class="dl-s"><\/span>/);
+  assert.match(h, /<span class="dl-l del"><span class="dl-n">66<\/span><span class="dl-s">-<\/span>/);
+  assert.match(h, /<span class="dl-l add"><span class="dl-n">66<\/span><span class="dl-s">\+<\/span>/);
+  assert.match(h, /<span class="dl-l more">…\(3 more diff lines\)<\/span>/);
+});
+
+test("un diff unificat de git també", () => {
+  const h = render("```diff\n--- a/x.go\n+++ b/x.go\n@@ -1,2 +1,2 @@\n-a\n+b\n c\n```");
+  assert.match(h, /<span class="dl-l meta">--- a\/x.go<\/span>/);
+  assert.match(h, /<span class="dl-l hunk">@@ -1,2 \+1,2 @@<\/span>/);
+  assert.match(h, /<span class="dl-l del"><span class="dl-n"><\/span><span class="dl-s">-<\/span><span class="dl-t">a<\/span>/);
+  assert.match(h, /<span class="dl-l ctx"><span class="dl-n"><\/span><span class="dl-s"><\/span><span class="dl-t">c<\/span>/);
+});

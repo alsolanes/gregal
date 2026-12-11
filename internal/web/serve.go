@@ -1944,7 +1944,7 @@ func interactiveEventPayload(event string, value any) json.RawMessage {
 	case "autonomous_checkpoint":
 		allowed = []string{"number", "checks", "review"}
 	case "progress":
-		allowed = []string{"phase", "state", "reasoning", "text", "tool", "tools", "since"}
+		allowed = []string{"phase", "state", "reasoning", "text", "tool", "tools", "since", "tail", "tool_name", "tool_target"}
 	case "delegate":
 		allowed = []string{"id", "task", "agent", "status", "model", "step", "max_steps", "tool", "message", "output", "up_tokens", "down_tokens", "calls", "usage_known", "started_at", "updated_at"}
 	case "lane": // carrils de rol de la sala d'agents (workshop_roles.go)
