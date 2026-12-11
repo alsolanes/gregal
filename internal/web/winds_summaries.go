@@ -65,7 +65,9 @@ func (s *Server) handleWindsSummaries(w http.ResponseWriter, r *http.Request) {
 	items := []convoSummary{}
 	if winds, err := s.winds.List(); err == nil {
 		for _, wd := range winds {
-			saved, _ := session.Load(s.sessDir(), "company-"+wd.ID)
+			// El fil actiu del vent, el mateix que obre /api/winds/chat?wind=: abans era sempre el primer
+			// (company-<vent>) i la fila de la llista ensenyava una conversa i, en tocar-la, se n'obria una altra.
+			saved, _ := session.Load(s.sessDir(), s.windSessionName(wd.ID))
 			items = append(items, summaryOf("wind:"+wd.ID, petHistoryJSON(saved.Convo)))
 		}
 	}

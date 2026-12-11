@@ -58,6 +58,20 @@ class NotificationTargetTest {
         assertEquals(origin, dest.originId)
     }
 
+    @Test fun `l'avis d'un vent porta el fil on es el missatge`() {
+        val n = AvuiJson.novetat("""{"novetat":{"ts":1,"wind":"xaloc","name":"Xaloc","source":"remind","text":"Hola","id":"n-abcd3","message_id":"m1","session":"company-xaloc-s1765400000"}}""")
+        assertEquals("company-xaloc-s1765400000", n?.session)
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        WindNotifications.veu(ctx, n!!, NotificationOrigins.local().id)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val posted = nm.activeNotifications.single { it.tag?.contains("wind:xaloc") == true }
+        val dest = NotificationNavigation.consume(shadowOf(posted.notification.contentIntent).savedIntent)
+        assertEquals("wind:xaloc", dest?.target)
+        assertEquals("company-xaloc-s1765400000", dest?.session)
+        assertEquals("m1", dest?.messageId)
+    }
+
     @Test fun `dos avisos de converses diferents no es trepitgen`() {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)

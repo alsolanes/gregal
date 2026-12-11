@@ -359,7 +359,9 @@ data class WindNovetat(val ts: Long, val wind: String, val name: String, val sou
     /** Ja llegida (en aquest o en un altre dispositiu). */
     val read: Boolean = false,
     /** La conversa de Codi (nom desat) d'un torn acabat o que espera: l'avís hi porta. */
-    val conversation: String = "")
+    val conversation: String = "",
+    /** El fil del vent on és el missatge (company-<vent>[-s…]): tocar l'avís obre aquest fil. */
+    val session: String = "")
 
 /** Una decisió d'una targeta d'«Avui»: obre la conversa amb el vent i li diu [prompt], o reprèn el fil [thread] si en porta. */
 data class AvuiAction(val label: String, val prompt: String, val thread: String = "")

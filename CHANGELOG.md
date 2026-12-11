@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v2.0.9 - 2026-12-11 - Tocar un avís obre la conversa on és el missatge
+
+- **Tocar un avís d'un vent obre la conversa on és el missatge.** Abans l'avís només deia quin vent era, i el mòbil obria la conversa que tenia triada d'aquell vent, que sovint era una altra. Ara l'avís porta la conversa exacta (`session`) i s'obre aquella.
+- **La fila de cada vent a la llista de converses ensenya la mateixa conversa que s'obre en tocar-la.** Abans la vista prèvia sortia sempre de la primera conversa del vent.
+- **Mòbil: si el vent encara respon en una altra conversa, l'app ho diu.** Abans, quan tocaves una conversa seva, obria l'altra sense avisar.
+- **`/api/models` ja no torna `null` per un proveïdor que no respon.** Ara torna una llista buida: un sol `null` deixava l'app sense cap model.
+
 ## v2.0.8 - 2026-12-11 - Configuració en un lloc, adjuntar a Vents, «Continua» al web i /tmp sense preguntar
 
 **Nou al web**

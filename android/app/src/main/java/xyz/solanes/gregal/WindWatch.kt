@@ -421,7 +421,7 @@ object WindNotifications {
             .setContentText(cos.lineSequence().firstOrNull().orEmpty())
             .setStyle(Notification.BigTextStyle().bigText(cos))
             // Obre el missatge exacte del fil (message_id), no només el xat.
-            .setContentIntent(NotificationNavigation.pending(ctx, source, target, n.messageId))
+            .setContentIntent(NotificationNavigation.pending(ctx, source, target, n.messageId, n.session))
             .setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
         // Glif, color i insígnia segons el que diu el vent (resum del matí, recordatori, temps…).

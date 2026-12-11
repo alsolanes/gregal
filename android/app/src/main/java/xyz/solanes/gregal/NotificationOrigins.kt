@@ -61,7 +61,7 @@ object NotificationOrigins {
     else "This notification’s source is unknown or its connection is no longer saved. Open conversations and choose Local or Server; pair the server again if needed."
 }
 
-data class NotificationDestination(val originId: String, val target: String, val messageId: String = "")
+data class NotificationDestination(val originId: String, val target: String, val messageId: String = "", val session: String = "")
 
 /**
  * El missatge exacte que ha d'obrir una notificació tocada (B7). La
@@ -102,19 +102,22 @@ object NotificationNavigation {
     const val EXTRA_TARGET = "xyz.solanes.gregal.NOTIFICATION_TARGET"
     /** Missatge del fil al qual porta l'avís (message_id del contracte). */
     const val EXTRA_MESSAGE = "xyz.solanes.gregal.NOTIFICATION_MESSAGE"
+    /** El fil del vent on és el missatge: s'obre aquest, no el que el mòbil tenia triat. */
+    const val EXTRA_SESSION = "xyz.solanes.gregal.NOTIFICATION_SESSION"
 
     fun identity(origin: String, target: String): String = "${origin.length}:$origin:$target"
 
     fun uri(origin: String, target: String): Uri = Uri.Builder().scheme("gregal").authority("notification")
         .appendPath(origin.ifBlank { "unknown" }).appendPath(target).build()
 
-    fun pending(ctx: Context, origin: String, target: String, messageId: String = ""): PendingIntent = PendingIntent.getActivity(
+    fun pending(ctx: Context, origin: String, target: String, messageId: String = "", session: String = ""): PendingIntent = PendingIntent.getActivity(
         ctx, identity(origin, target).hashCode(), Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             data = uri(origin, target)
             putExtra(EXTRA_ORIGIN, origin)
             putExtra(EXTRA_TARGET, target)
             if (messageId.isNotBlank()) putExtra(EXTRA_MESSAGE, messageId)
+            if (session.isNotBlank()) putExtra(EXTRA_SESSION, session)
             // Keep old clients/tests compatible; new dispatch always consumes the source-bound target first.
             when {
                 target.startsWith("wind:") -> putExtra(WindNotifications.EXTRA_WIND, target.removePrefix("wind:"))
@@ -170,10 +173,11 @@ object NotificationNavigation {
             ?: return null
         val origin = intent.getStringExtra(EXTRA_ORIGIN).orEmpty()
         val message = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
-        listOf(EXTRA_TARGET, EXTRA_ORIGIN, EXTRA_MESSAGE, WindNotifications.EXTRA_WIND, WindNotifications.EXTRA_ROT,
+        val session = intent.getStringExtra(EXTRA_SESSION).orEmpty()
+        listOf(EXTRA_TARGET, EXTRA_ORIGIN, EXTRA_MESSAGE, EXTRA_SESSION, WindNotifications.EXTRA_WIND, WindNotifications.EXTRA_ROT,
             JobAlarms.EXTRA_RUN, GregalNotifications.EXTRA_SCREEN).forEach(intent::removeExtra)
         // El fil que s'obrirà hi farà scroll (FocusMessageEffect).
         MessageFocus.open(target, message)
-        return NotificationDestination(origin, target, message)
+        return NotificationDestination(origin, target, message, session)
     }
 }

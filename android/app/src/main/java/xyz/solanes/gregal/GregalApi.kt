@@ -1663,7 +1663,7 @@ object AvuiJson {
         if (j.text.isBlank()) null else WindNovetat(
             ts = j.ts, wind = j.wind, name = j.name, source = j.source, text = j.text,
             job = j.job, card = j.card, quiet = j.quiet, messageId = j.messageId,
-            id = j.id, owner = j.owner, read = j.read, conversation = j.conversation,
+            id = j.id, owner = j.owner, read = j.read, conversation = j.conversation, session = j.session,
         )
 
     private fun card(j: AvuiCardDto): AvuiCard = AvuiCard(
@@ -2199,7 +2199,7 @@ internal class NovetatDto(
     val job: String = "", val card: String = "", val quiet: Boolean = false,
     @SerialName("message_id") val messageId: String = "",
     val id: String = "", val owner: String = "", val read: Boolean = false,
-    val conversation: String = "",
+    val conversation: String = "", val session: String = "",
 )
 
 @Serializable internal class NovetatDto1(val novetat: NovetatDto? = null)

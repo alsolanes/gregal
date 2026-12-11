@@ -49,6 +49,9 @@ type windNovetat struct {
 	// una vista del missatge, no una còpia: la notificació i «Avui» hi
 	// apunten per obrir-lo al lloc exacte i no tornar-lo a anunciar.
 	MessageID string `json:"message_id,omitempty"`
+	// Session: el fil del vent on és el missatge (company-<vent>[-s…]). Tocar l'avís obre aquest fil:
+	// abans el mòbil obria el fil que tenia triat del vent, i sovint era una altra conversa.
+	Session string `json:"session,omitempty"`
 	// Conversation: la conversa de Codi (el nom desat, el que obre
 	// /api/resume) d'un torn acabat o que espera. Tocar l'avís hi porta;
 	// sense, l'app obria el xat del vent Gregal.
@@ -177,6 +180,7 @@ func recordNovetatMsgHold(s *Server, w companion.Wind, source, job, messageID, t
 		Card:      card,
 		Quiet:     !ring,
 		MessageID: messageID,
+		Session:   windSessionOfMessage(s, w.ID, messageID),
 		ID:        newNovetatID(),
 		Owner:     s.usuari(),
 	}
@@ -339,4 +343,29 @@ func (s *Server) readNovetats(match func(windNovetat) bool) []string {
 		s.appendNovetatEvent(eventNovetatRead, novetatEventPayload{IDs: marked, Winds: winds})
 	}
 	return marked
+}
+
+// windSessionOfMessage diu en quin fil del vent és el missatge, mirant els fils carregats a la memòria
+// (el que l'acaba d'escriure hi és). Un fil ocupat (TryRLock) se salta: millor sense fil que esperar un torn.
+func windSessionOfMessage(s *Server, windID, messageID string) string {
+	if messageID == "" {
+		return ""
+	}
+	found := ""
+	windHistories.Range(func(k, v any) bool {
+		key, ok := k.(conversationHistoryKey)
+		h, ok2 := v.(*windHistoryEntry)
+		if !ok || !ok2 || key != historyKey(s, "wind", h.name) || !isWindSessionOf(windID, h.name) || !h.mu.TryRLock() {
+			return true
+		}
+		defer h.mu.RUnlock()
+		for i := len(h.messages) - 1; i >= 0; i-- {
+			if h.messages[i].ID == messageID {
+				found = h.name
+				return false
+			}
+		}
+		return true
+	})
+	return found
 }
