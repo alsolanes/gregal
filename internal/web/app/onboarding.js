@@ -294,8 +294,8 @@ export const onboarding = {
     d.innerHTML = '<div class="ob-card ob-done">' +
       '<span class="ob-ok" aria-hidden="true">' + icon('check') + '</span>' +
       '<h2 id="obTitle">' + esc(L('Tot a punt', 'All set')) + '</h2>' +
-      '<p>' + esc(L(app() + ' farà servir ' + model + ' de ' + o.label + '. Ho pots canviar quan vulguis a Preferències → Models i agent.',
-        app() + ' will use ' + model + ' from ' + o.label + '. You can change it any time in Preferences → Models & agent.')) + '</p>' +
+      '<p>' + esc(L(app() + ' farà servir ' + model + ' de ' + o.label + '. Ho pots canviar quan vulguis a Configuració → Models.',
+        app() + ' will use ' + model + ' from ' + o.label + '. You can change it any time in Settings → Models.')) + '</p>' +
       '<footer class="ob-foot"><button type="button" class="ob-primary" id="obStart">' + esc(L('Comença', 'Start')) + '</button></footer></div>';
     const start = d.querySelector('#obStart');
     start.onclick = () => {

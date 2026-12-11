@@ -2,7 +2,7 @@ package xyz.solanes.gregal
 
 /** Native settings routes. Each child has an explicit parent for toolbar/system Back: Configuració (Index) for all but the calendar and email without Google. */
 enum class PrefsPage(val ca: String, val en: String) {
-    Index("Preferències", "Preferences"),
+    Index("Configuració", "Settings"),
     General("Perfil", "Profile"),
     Appearance("Personalització", "Personalisation"),
     Theme("Mode clar/fosc", "Light/dark mode"),

@@ -133,6 +133,15 @@ class SettingsPageTest {
         ui.runOnIdle { assertEquals(Screen.Pairing, vm.screen.value) }
     }
 
+    @Test fun `account and connection come first, with where Gregal works, then connected accounts and the rest`() {
+        settings("ca")
+        ui.onNodeWithTag("settings-place").assertExists()
+        ui.onNodeWithText(tr("ca", "app.place.help")).assertExists()
+        val order = listOf(tr("ca", "app.settings.accountSection"), tr("ca", "app.server.switch"), tr("ca", "app.settings.connected"), "Aparença", "App")
+        val tops = order.map(::top)
+        for (i in 1 until order.size) assertTrue("${order[i - 1]} above ${order[i]}: $tops", tops[i - 1] < tops[i])
+    }
+
     @Test fun `one-tap settings are chosen on the page itself`() {
         val vm = settings("ca")
         ui.onNodeWithTag("settings-theme").performScrollTo()

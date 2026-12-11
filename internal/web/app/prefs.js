@@ -19,6 +19,7 @@ import { qrSvg } from './qr-svg.js';
 import { profileSync } from './profile-sync.js';
 import { onboarding } from './onboarding.js';
 import { tempestaPrefs } from './tempesta-prefs.js';
+import { placeInfo, placeText } from './place.js';
 import { PREFS_PAGES, resolvePrefsPage, prefsNavPage, prefsPageAvailable, searchPrefsPages } from './prefs-navigation.js';
 
 const $ = id => document.getElementById(id);
@@ -50,6 +51,7 @@ const diu = (m, text, dolent) => { m.textContent = text || ''; m.classList.toggl
 // Títol i descripció de cada grup. Els que han canviat de contingut porten
 // el text aquí; la resta, el d'i18n.js.
 const GRUPS = {
+  account: () => [L('Compte i connexió', 'Account and connection'), L('Qui ets, on treballa Gregal i on són les teves converses.', 'Who you are, where Gregal works and where your conversations are.')],
   general: () => [T('prefs.group.general'), L('Idioma, conversa, dictat, sincronització i ús quotidià de Gregal.', 'Language, conversation, dictation, sync and everyday use of Gregal.')],
   appearance: () => [L('Aparença i personalització', 'Appearance and personalization'), L('Tema, mida del text i detalls personals de la interfície.', 'Theme, text size and personal touches in the interface.')],
   models: () => [L('Models', 'Models'), L('Proveïdors, models disponibles i segona opinió automàtica.', 'Providers, available models and automatic second opinions.')],
@@ -66,26 +68,23 @@ const GRUPS = {
   accounts: () => [L('Comptes del servidor', 'Server accounts'), L('Perfils, administradors i invitacions.', 'Profiles, administrators and invitations.')],
   powers: () => [L('Capacitats del servidor', 'Server capabilities'), L('Accions sobre la màquina i notes del servidor.', 'Actions on the machine and server notes.')],
 };
-// L'app d'escriptori: on treballa (Aquest ordinador o un servidor) i el botó
-// que obre la finestra «Connexió». Al navegador no hi és.
-function connexioHTML() {
-  const d = window.gregalDesktop;
-  if (!d || typeof d.openConnection !== 'function') return '';
-  const c = d.connection || { mode: 'local' };
-  const who = c.user ? ' (' + c.user + ')' : '';
-  const help = c.locked ? L('La fixa GREGAL_URL en obrir l’app.', 'Set by GREGAL_URL when the app opened.')
-    : c.mode === 'server'
-      ? L('Les converses, els projectes i els vents són al servidor ', 'Your conversations, projects and winds live on the server ') + c.label + who + '.'
-      : L('Les converses, els projectes i els vents són en aquest ordinador.', 'Your conversations, projects and winds live on this computer.');
-  // Canvi d'un toc: tornar a aquest ordinador o anar a un servidor on ja has
-  // entrat. El que tens a cada lloc s'hi queda: canviar no esborra res.
-  const quick = c.locked || typeof d.switchConnection !== 'function' ? [] :
-    (c.mode === 'server' ? [['local', L('Torna a aquest ordinador', 'Back to this computer')]] : [])
-      .concat((c.servers || []).map(s => [s.url, L('Ves a ', 'Go to ') + s.label]));
-  const quickHTML = quick.map(([to, label]) => '<button type="button" class="pf-open" data-conn-to="' + esc(to) + '">' + esc(label) + '</button>').join('');
-  return '<div class="pf-row" id="prefsConnexioRow"><div class="pf-lab"><b>' + esc(L('On treballa Gregal', 'Where Gregal works')) + '</b><span>' + esc(help) + '</span>' +
-    '<span class="pf-conn-msg" id="prefsConnexioMsg" role="status"></span></div>' +
-    '<div class="pf-btns">' + quickHTML + '<button type="button" class="pf-open" id="prefsConnexio"' + (c.locked ? ' disabled' : '') + '>' + esc(L('Canvia…', 'Change…')) + '</button></div></div>';
+// Compte i connexió: on treballa Gregal ara, els llocs on pots anar d'un
+// toc i, a l'escriptori, afegir un servidor (la finestra «Connexió» només fa
+// l'entrada). Al navegador només es diu on és: el lloc el tria l'adreça.
+const lloc = () => placeInfo(window.gregalDesktop, location);
+function placeHTML() {
+  const info = lloc(), txt = placeText(info, idioma() === 'en');
+  const fila = (b, sub, dins) => '<div class="pf-row"><div class="pf-lab"><b>' + esc(b) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div>' + dins + '</div>';
+  const places = info.places.map(p => fila(p.local ? L('Aquest ordinador', 'This computer') : p.label,
+    p.local ? L('El Gregal que arrenca aquesta app', 'The Gregal this app starts') : p.user ? L('Compte: ', 'Account: ') + p.user : '',
+    p.current ? '<span class="pf-place-here">' + esc(L('Ara aquí', 'You are here')) + '</span>'
+      : '<button type="button" class="pf-open" data-conn-to="' + esc(p.to) + '">' + esc(L('Ves-hi', 'Go there')) + '</button>')).join('');
+  return '<div class="pf-place pf-place-' + info.kind + '" id="prefsPlace" role="status"><b>' + esc(txt.where) + '</b><span>' + esc(txt.help) + '</span>' +
+    (txt.locked ? '<span>' + esc(txt.locked) + '</span>' : '') + '<span class="pf-conn-msg" id="prefsConnexioMsg"></span></div>' +
+    (info.places.length > 1 ? '<h3 class="pf-sec">' + esc(L('Llocs', 'Places')) + '</h3>' + places : '') +
+    (info.canAdd ? fila(L('Afegeix un servidor', 'Add a server'), L('Entra amb el teu compte, una invitació o una clau. Hi aniràs en acabar.', 'Sign in with your account, an invitation or a key. You will go there when done.'),
+      '<div class="pf-btns"><button type="button" class="pf-open pf-primary" id="prefsAddServer">' + esc(L('Afegeix…', 'Add…')) + '</button>' +
+      '<button type="button" class="pf-open" id="prefsConnexio">' + esc(L('Gestiona els servidors…', 'Manage servers…')) + '</button></div>') : '');
 }
 
 // Interruptor del mode desenvolupador (app/mode-simple.js). Només a Codi.
@@ -105,7 +104,7 @@ function lligaModeDev(cos) {
 }
 
 // Destins de prefs.obre() que no són un grup sencer.
-const ANCORES = { voice: 'prefsVoiceSec', models: 'prefsModelRow' };
+const ANCORES = { voice: 'prefsVoiceSec', models: 'prefsModelRow', places: 'prefsPlace' };
 
 // El teu nom i el color del teu avatar (el peu de la barra lateral, user-avatar.js).
 function perfilHTML() {
@@ -250,7 +249,7 @@ const tecla = k => (mac ? k.replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥') :
 function dreceres() {
   const arreu = [
     ['Ctrl+K', L("Paleta d'ordres: accions, converses i fitxers", 'Command palette: actions, conversations and files')],
-    ['Ctrl+,', L('Preferències', 'Preferences')],
+    ['Ctrl+,', L('Configuració', 'Settings')],
     ['Ctrl+Alt+N', L('Nota nova, des de qualsevol lloc', 'New note, from anywhere')],
     ['Esc', L('Tanca el diàleg o atura el torn en curs', 'Close the dialog or stop the running turn')],
   ];
@@ -282,7 +281,7 @@ function atrapa(e, box) {
 
 export const prefs = {
   tornaFocus: null,
-  activePage: 'general',
+  activePage: 'account',
   pendingPage: null,
   admin: null,
 
@@ -470,8 +469,10 @@ export const prefs = {
       '<button type="button" class="pf-page-card" data-prefs-page="' + id + '" data-prefs-card="' + id + '"><b>' + esc(GRUPS[id]()[0]) +
       '</b><span>' + esc(GRUPS[id]()[1]) + '</span></button>').join('') + '</div>';
     const grups = [
+      // Primer qui ets i on treballes: el que cal saber abans de tocar res més.
+      ['account', 'users', placeHTML() + '<h3 class="pf-sec">' + esc(L('El teu perfil', 'Your profile')) + '</h3>' + perfilHTML()],
       ['general', 'gear',
-        perfilHTML() + connexioHTML() + modeDevHTML() +
+        modeDevHTML() +
         fila('prefs.lang', 'prefs.lang.help', seg('idioma', idioma(), IDIOMES.map(([v, nom]) => [v, nom]), 'prefs.lang')) +
         fila('prefs.detail', 'prefs.detail.help', seg('vista', vista,
           [['summary', 'prefs.detail.summary'], ['normal', 'prefs.density.normal'], ['verbose', 'prefs.detail.verbose']], 'prefs.detail')) +
@@ -514,7 +515,7 @@ export const prefs = {
     cos.innerHTML =
       '<nav class="pf-nav" aria-label="' + T('prefs.title') + '">' +
       grups.filter(([id]) => !PREFS_PAGES.find(page => page.id === id)?.parent).map(([id, icona]) => {
-        const label = id === 'general' ? L('Personal', 'Personal') : id === 'models' ? L('Agent', 'Agent') : id === 'connections' ? L('Aplicació', 'Application') : '';
+        const label = id === 'account' ? L('Personal', 'Personal') : id === 'models' ? L('Agent', 'Agent') : id === 'connections' ? L('Aplicació', 'Application') : '';
         return (label ? '<div class="pf-nav-label">' + esc(label) + '</div>' : '') +
           '<button type="button" data-g="' + id + '" data-prefs-page="' + id + '"><span class="pf-nav-ic" aria-hidden="true">' + icon(icona) + '</span>' + esc(id === 'appearance' ? T('prefs.group.appearance') : GRUPS[id]()[0]) + '</button>';
       }).join('') +
@@ -527,6 +528,7 @@ export const prefs = {
       '<section id="prefsSearchResults" aria-live="polite" hidden><h3 class="pf-gtitle">' + esc(L('Resultats de la cerca', 'Search results')) + '</h3>' +
       '<div id="prefsSearchLinks"></div><p class="pf-noresults" id="prefsNoResults" hidden>' + T('prefs.search.empty') + '</p></section></div>';
 
+    this.pintaLloc();
     cos.querySelectorAll('.pf-seg').forEach(seg => {
       seg.querySelectorAll('button').forEach(b => {
         b.onclick = async () => {
@@ -583,8 +585,9 @@ export const prefs = {
     connexions.bind(cos).then(() => this.filtra());
     const k = $('prefsKeys');
     if (k) k.onclick = () => { this.tanca(); this.obreDreceres(); };
-    const cx = $('prefsConnexio');
+    const cx = $('prefsConnexio'), add = $('prefsAddServer');
     if (cx) cx.onclick = () => { try { window.gregalDesktop.openConnection(); } catch (e) {} };
+    if (add) add.onclick = () => { try { window.gregalDesktop.openConnection('server'); } catch (e) {} };
     for (const b of cos.querySelectorAll('[data-conn-to]')) b.onclick = async () => {
       const msg = $('prefsConnexioMsg');
       for (const x of cos.querySelectorAll('[data-conn-to]')) x.disabled = true;
@@ -594,8 +597,8 @@ export const prefs = {
       // Si ha anat bé, la finestra es torna a carregar a l'altre lloc.
       if (r && r.ok) return;
       for (const x of cos.querySelectorAll('[data-conn-to]')) x.disabled = false;
-      if (msg) msg.textContent = r && r.error === 'expired' ? L('La sessió ha caducat: torna a entrar amb «Canvia…».', 'Your session expired: sign in again with «Change…».')
-        : L('No respon. Torna-ho a provar o tria «Canvia…».', 'It does not answer. Try again or choose «Change…».');
+      if (msg) msg.textContent = r && r.error === 'expired' ? L('La sessió ha caducat: torna a entrar amb «Gestiona els servidors…».', 'Your session expired: sign in again with «Manage servers…».')
+        : L('No respon. Torna-ho a provar o tria «Gestiona els servidors…».', 'It does not answer. Try again or choose «Manage servers…».');
     };
     this.lligaPlugins();
     voicePrefs.bind(cos);
@@ -617,6 +620,25 @@ export const prefs = {
       $('prefsT-' + this.activePage)?.focus({ preventScroll: true });
     };
     this.filtra();
+  },
+
+  // pintaLloc: la xapa de la capçalera diu on treballes, sigui quina sigui
+  // la pàgina oberta; un clic porta a Compte i connexió.
+  pintaLloc() {
+    const head = document.querySelector('#prefsModal .pf-head');
+    if (!head) return;
+    const info = lloc(), txt = placeText(info, idioma() === 'en');
+    let chip = $('prefsPlaceChip');
+    if (!chip) {
+      chip = el('button', 'pf-place-chip');
+      chip.type = 'button'; chip.id = 'prefsPlaceChip';
+      chip.onclick = () => { this.ves('account'); $('prefsT-account')?.focus({ preventScroll: true }); };
+      head.querySelector('h2')?.after(chip);
+    }
+    chip.className = 'pf-place-chip pf-place-' + info.kind;
+    chip.textContent = txt.chip;
+    chip.title = txt.where;
+    chip.setAttribute('aria-label', txt.where);
   },
 
   // La fila del model: quin fa servir Gregal ara i, si no en pot fer servir
