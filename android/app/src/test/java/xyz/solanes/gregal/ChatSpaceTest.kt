@@ -73,7 +73,7 @@ class ChatSpaceTest {
 
     // --- Codi: sense la pastilla d'autonomia total ---
 
-    @Test fun `a Codi l'autonomia total no fa pastilla, la diu el cadenat`() {
+    @Test fun `a Codi l'autonomia total no fa pastilla sobre el camp, la diu la del permis`() {
         val vm = vm()
         vm.put("_msgs", conversa)
         val st = ServerState(mode = "act", access = "full", autoReview = true)
@@ -81,13 +81,10 @@ class ChatSpaceTest {
         show { ChatScreen(vm) {} }
         ui.onNodeWithText(tr("ca", "app.perm.full")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "prefs.reviewer")).assertDoesNotExist()
-        // En repòs, el compositor és el camp i enviar: el cadenat surt en tocar-lo.
-        ui.onNodeWithTag("perm-button").assertDoesNotExist()
-        ui.onNodeWithTag("chat-composer-controls").assertDoesNotExist()
-        ui.mainClock.autoAdvance = true
-        ui.onNodeWithTag("chat-composer-field").performClick()
-        ui.waitForIdle()
-        // El permís hi és al cadenat i a un toc (el diàleg de permisos).
+        // El compositor té sempre les dues files: el permís hi és, curt, en una pastilla.
+        ui.onNodeWithTag("chat-composer-controls").assertExists()
+        ui.onNodeWithText(tr("ca", "app.perm.short.full"), useUnmergedTree = true).assertExists()
+        // I sencer (amb el revisor) per a qui no hi veu, a un toc del diàleg.
         ui.onNodeWithContentDescription(permButtonLabel("ca", st)).assertExists()
         assertTrue(permButtonLabel("ca", st).contains(tr("ca", "app.perm.full")))
         assertTrue(permButtonLabel("ca", st).contains(tr("ca", "prefs.reviewer")))
@@ -123,11 +120,11 @@ class ChatSpaceTest {
         ui.onNodeWithTag("chat-composer-area").assertExists()
     }
 
-    @Test fun `sense teclat la barra de baix torna a Codi`() {
+    @Test fun `a Codi no hi ha barra de baix ni sense teclat`() {
         val vm = vm()
         vm.put("_msgs", conversa)
         show(keyboard = false) { ChatScreen(vm) {} }
-        ui.onNodeWithTag("bottom-bar").assertExists()
+        ui.onNodeWithTag("bottom-bar").assertDoesNotExist()
     }
 
     @Test fun `escrivint als Vents la barra de baix se'n va`() {

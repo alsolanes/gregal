@@ -71,18 +71,19 @@ class CodeModeLookTest {
         File("build/code-mode/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun `dins d'una conversa de Codi la barra de baix hi es, amb Xats triat`() {
+    // Com els agents de codi al mòbil: la conversa ocupa la pantalla, sense la
+    // barra de baix de l'app; s'hi torna amb la fletxa de la capçalera.
+    @Test fun `una conversa de Codi ocupa tota la pantalla`() {
         val vm = vm()
         vm.putMsgs(conversa)
-        show(DarkPal) { ChatScreen(vm) {} }
+        show(CodiFosc) { ChatScreen(vm) {} }
         save("codi-conversa-fosc")
-        ui.onNodeWithTag("bottom-bar").assertExists()
-        ui.onNodeWithTag("nav-chats").assertIsSelected()
-        ui.onNodeWithTag("nav-code").assertDoesNotExist()
+        ui.onNodeWithTag("bottom-bar").assertDoesNotExist()
         ui.onNodeWithTag("chat-composer-area").assertExists()
-        // La capçalera de totes les pantalles: sense projecte, «Codi».
+        // Sense projecte, «Codi»; el model és a la seva pastilla del compositor.
         ui.onNodeWithTag(GregalTopBarTitle, useUnmergedTree = true).assertTextEquals("Codi")
-        ui.onNodeWithTag("top-bar-title-button").assertExists()
+        ui.onNodeWithTag("model-pill").assertExists()
+        ui.onNodeWithTag("perm-button").assertExists()
     }
 
     @Test fun `el titol es el projecte obert, o Codi`() {
@@ -98,21 +99,26 @@ class CodeModeLookTest {
         assertEquals(LightPal.ink.copy(alpha = .06f), userBubbleColor(LightPal))
     }
 
-    @Test fun `la portada de Codi porta la barra de baix`() {
+    @Test fun `la portada de Codi tampoc porta la barra de baix`() {
         val vm = vm()
-        show(DarkPal) { ChatScreen(vm) {} }
+        show(CodiFosc) { ChatScreen(vm) {} }
         save("codi-portada-fosc")
-        ui.onNodeWithTag("bottom-bar").assertExists()
-        ui.onNodeWithTag("nav-chats").assertIsSelected()
-        ui.onNodeWithTag("nav-code").assertDoesNotExist()
+        ui.onNodeWithTag("bottom-bar").assertDoesNotExist()
+    }
+
+    @Test fun `la portada de Codi en clar`() {
+        val vm = vm()
+        show(CodiClar) { ChatScreen(vm) {} }
+        save("codi-portada-clar")
+        ui.onNodeWithTag("model-pill").assertExists()
     }
 
     @Test fun `conversa de Codi en clar`() {
         val vm = vm()
         vm.putMsgs(conversa)
-        show(LightPal) { ChatScreen(vm) {} }
+        show(CodiClar) { ChatScreen(vm) {} }
         save("codi-conversa-clar")
-        ui.onNodeWithTag("bottom-bar").assertExists()
+        ui.onNodeWithTag("bottom-bar").assertDoesNotExist()
     }
 
     // La referència: l'inici dels Vents, amb la mateixa barra.
