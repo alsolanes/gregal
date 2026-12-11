@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## v2.0.21 - 2026-12-11 - Una conversa de Codi a l'Android ocupa tota la pantalla
+
+- **Una conversa de Codi ocupa tota la pantalla.** A dins ja no hi ha la barra de baix de l'app (Inici, Avui, Xats…). S'hi torna amb la fletxa de dalt o amb el gest d'Enrere, com als agents de codi del mòbil.
+- **La capçalera és baixa i diu on treballes.** Porta la fletxa, el projecte i, a sota, la branca. A la dreta hi ha «+» i «⋯», que obre el calaix amb Desfés i GitHub.
+- **El compositor ensenya sempre el permís i el model.** A sota del camp hi ha el «+», el permís dit amb paraules («Autònom», «Demana permís», «Només lectura») i el model, cadascun en una pastilla que es toca. Abans el permís era només un cadenat, sortia només en tocar el camp, i el model es canviava tocant el títol.
+- **El context és un anell petit al costat d'enviar.** Només surt quan la conversa ja n'ha gastat un 20 %. Abans hi havia una barreta amb «2 %» sempre a sobre del compositor.
+- **Els fitxers canviats es veuen sense obrir res.** Sota «Ha treballat 10s · 3 eines», una targeta diu, per exemple, «2 fitxers canviats +11 −1», amb una fila per fitxer. Si toques un fitxer, se n'obre el diff amb els números de línia. Abans les edicions eren a dins del plegat, a dos tocs.
+  - Un fitxer nou també hi surt, amb tot el que s'hi ha escrit.
+  - Els números coincideixen amb els de les files de les eines.
+- **Cada eina porta una icona** segons el que fa: ordre, lectura, cerca, edició, web o pregunta.
+- **Mentre treballa, un cercle gira** davant de la línia que diu què fa.
+- **El codi dins del text té un fons més lleuger.**
+
 ## v2.0.20 - 2026-12-11 - El mode Codi, a l'alçada dels agents de codi d'escriptori
 
 - **Colors càlids i un sol accent.** Carbó en fosc i paper en clar; el taronja de la marca és al botó d'enviar, a «Nova sessió», als enllaços i als botons principals. Ja no queda el blau del rail ni dels avisos.
