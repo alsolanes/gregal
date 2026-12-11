@@ -333,12 +333,16 @@ class MainActivity : ComponentActivity() {
             val scheme = pal.scheme()
             val dark = esFosc(tema, foscSistema)
             val view = LocalView.current
+            // Codi té la seva paleta (CodiLook.kt): les barres del sistema, la del fil que hi ha a sota.
+            val codiPal = codiPaletteFor(temaApp, pal)
+            val inCode = vm.screen.collectAsState().value.appArea() == AppArea.Code
+            val barPal = if (inCode) codiPal else pal
             // Colors de barra i icones fora de la composició, i icones fosques
             // sobre el tema clar (abans quedaven blanques sobre blanc).
             SideEffect {
                 // El color del fil (direcció visual §2): cap franja entre la barra d'estat i la capçalera flotant.
-                window.statusBarColor = pal.page.compositeOver(pal.deepTop).toArgb()
-                window.navigationBarColor = pal.deepTop.toArgb()
+                window.statusBarColor = barPal.page.compositeOver(barPal.deepTop).toArgb()
+                window.navigationBarColor = barPal.deepTop.toArgb()
                 WindowCompat.getInsetsController(window, view).apply {
                     isAppearanceLightStatusBars = !dark
                     isAppearanceLightNavigationBars = !dark
@@ -438,11 +442,11 @@ class MainActivity : ComponentActivity() {
                             WideNavFrame(lang, onSelect = { vm.openTab(it) }, onSettings = { nav(Screen.Settings) }) {
                             ScreenSwitcher(screenState, backDepth.size) { s ->
                                 when (s) {
-                                    Screen.Chat -> ChatScreen(vm) { scope.launch { drawer.open() } }
+                                    Screen.Chat -> CodiTheme(codiPal) { ChatScreen(vm) { scope.launch { drawer.open() } } }
                                     Screen.Company -> androidx.compose.runtime.key(conn) { CompanyScreen(vm) { scope.launch { drawer.open() } } }
                                     Screen.Ventet -> VentetScreen(vm) { scope.launch { drawer.open() } }
-                                    Screen.Work -> WorkScreen(vm) { scope.launch { drawer.open() } }
-                                    Screen.Sessions -> SessionsScreen(vm) { scope.launch { drawer.open() } }
+                                    Screen.Work -> CodiTheme(codiPal) { WorkScreen(vm) { scope.launch { drawer.open() } } }
+                                    Screen.Sessions -> CodiTheme(codiPal) { SessionsScreen(vm) { scope.launch { drawer.open() } } }
                                     // Els objectius ara són tasques del backlog.
                                     Screen.Goals -> BacklogScreen(vm) { scope.launch { drawer.open() } }
                                     Screen.Backlog -> BacklogScreen(vm) { scope.launch { drawer.open() } }
@@ -458,7 +462,7 @@ class MainActivity : ComponentActivity() {
                                     Screen.Prefs -> PrefsScreen(vm) { scope.launch { drawer.open() } }
                                     Screen.Settings -> SettingsScreen(vm) { scope.launch { drawer.open() } }
                                     Screen.Feina -> FeinaScreen(vm) { scope.launch { drawer.open() } }
-                                    Screen.Carpeta -> CarpetaScreen(vm) { scope.launch { drawer.open() } }
+                                    Screen.Carpeta -> CodiTheme(codiPal) { CarpetaScreen(vm) { scope.launch { drawer.open() } } }
                                     Screen.Preview -> PreviewScreen(vm) { scope.launch { drawer.open() } }
                                     Screen.Retro -> RetroScreen(vm, { scope.launch { drawer.open() } }) { nav(Screen.Chat) }
                                     Screen.Pairing -> ChatScreen(vm) { scope.launch { drawer.open() } }

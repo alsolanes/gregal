@@ -664,19 +664,14 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     st.usedTokens, st.contextWindow, cells = 8,
                     modifier = Modifier.padding(start = 26.dp, bottom = 1.dp),
                 )
+                // Una caixa arrodonida (18 dp) amb un filet i una ombra que gairebé no es
+                // veu; en escriure, el filet s'enfosqueix una mica (com la web, codi.css).
+                // Abans: ombra de 10 dp i vora de l'accent, que la feien una targeta flotant.
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                        // Sense anell de llum mentre treballa: al mode Codi el senyal
-                        // és la targeta de feina (la marca de Gregal i la línia
-                        // animada); amb tots dos brillava el doble. El botó ja passa a aturar.
-                        // Amb Vidre, sense ombra: es veuria a través de la pastilla translúcida.
-                        .shadow(if (LocalPal.current.glass) 0.dp else if (composerFocused) 10.dp else 4.dp, GregalShape.xl),
-                    shape = GregalShape.xl, color = PillDark,
-                    border = BorderStroke(
-                        1.dp,
-                        // En escriure, la vora en l'accent: l'únic senyal, com l'escriptori.
-                        if (composerFocused) Sea else LineHi,
-                    ),
+                        .shadow(if (LocalPal.current.glass || LocalPal.current.dark) 0.dp else 2.dp, CodiComposerShape),
+                    shape = CodiComposerShape, color = PillDark,
+                    border = BorderStroke(1.dp, if (composerFocused) Ink.copy(alpha = 0.22f) else LineHi),
                 ) {
                     // En repòs, una sola línia: el camp i el botó d'enviar. El «+», el
                     // cadenat i «Planifica primer» surten en tocar el camp (com la web) i
@@ -1467,11 +1462,10 @@ fun MsgRow(m: ChatMsg, stable: Int, lang: String = "ca", onCopyNotice: () -> Uni
     when {
         m.role == "user" -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.End) {
-            // La mateixa bombolla que als Vents: un vel de tinta (l'accent queda
-            // per a l'acció), la forma, l'ample i el cos del fil comuns.
+            // Una bombolla gris sense vora, ben arrodonida; la resposta és text pla.
             Surface(
-                shape = GregalShape.bubble,
-                color = userBubbleColor(LocalPal.current),
+                shape = CodiBubbleShape,
+                color = LocalPal.current.userBubble,
                 modifier = Modifier.fillMaxWidth(GregalChat.userWidth).wrapContentWidth(Alignment.End).testTag("user-bubble"),
             ) {
                 Column(Modifier.padding(horizontal = GregalChat.bubblePadH, vertical = GregalChat.bubblePadV)) {
