@@ -23,7 +23,16 @@ func (h *Hub) Global(fn func(*Server, http.ResponseWriter, *http.Request)) http.
 // compara amb docs/api-contract.md.
 func (h *Hub) APIRoutes() []string {
 	h.mux()
-	return append([]string(nil), routes...)
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return append([]string(nil), h.apiRoutes...)
+}
+
+// setAPIRoutes desa les rutes /api de l'última construcció del router.
+func (h *Hub) setAPIRoutes(routes []string) {
+	h.mu.Lock()
+	h.apiRoutes = routes
+	h.mu.Unlock()
 }
 
 // UserFrom és l'usuari de la petició (nil en mode local, sense comptes, i
