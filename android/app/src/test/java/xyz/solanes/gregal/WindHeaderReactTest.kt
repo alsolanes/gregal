@@ -61,8 +61,8 @@ class WindHeaderReactTest {
     private fun header(wind: Wind, lang: String): List<String> {
         show { WindConversation(vmWith(wind, chat), lang, wind, onBack = {}) }
         ui.onNode(hasText(wind.name) and hasAnyAncestor(hasTestTag("chat-header-pill")), useUnmergedTree = true).assertExists()
-        ui.onNode(hasText(wind.role) and hasAnyAncestor(hasTestTag("role-pill")) and hasAnyAncestor(hasTestTag("chat-header")),
-            useUnmergedTree = true).assertExists()
+        // Només el nom i l'estat: l'ofici en pastilla de color sobrava a la capçalera.
+        ui.onNode(hasTestTag("role-pill") and hasAnyAncestor(hasTestTag("chat-header")), useUnmergedTree = true).assertDoesNotExist()
         // El vent seu a la capçalera, al costat del nom: el seu forat hi és sempre.
         ui.onNodeWithTag("chat-header-face", useUnmergedTree = true).getBoundsInRoot().let { assertEquals(44f, (it.right - it.left).value, .5f) }
         ui.mainClock.autoAdvance = true
