@@ -74,9 +74,33 @@ function connections() {
 }
 // Què veu la pàgina de la connexió (Preferències): mai el token.
 function connectionInfo() {
-    if (MANAGED) return { mode: 'local', label: '', user: '', locked: ENV_REMOTE };
+    // Els servidors on ja has entrat, per canviar-hi d'un toc (Preferències):
+    // només l'adreça, el nom i l'usuari, mai el token.
+    const v = ENV_REMOTE ? { servers: [], current: '' } : connections().view();
+    const servers = v.servers.filter(s => s.signedIn && !(s.url === v.current && !MANAGED)).map(s => ({ url: s.url, label: s.label, user: s.user }));
+    if (MANAGED) return { mode: 'local', label: '', user: '', locked: ENV_REMOTE, servers };
     const active = ENV_REMOTE ? null : connections().active();
-    return { mode: 'server', label: serverLabel(BASE), user: active?.user || '', locked: ENV_REMOTE };
+    return { mode: 'server', label: serverLabel(BASE), user: active?.user || '', locked: ENV_REMOTE, servers };
+}
+// Canvi d'un toc des de la pàgina: a Aquest ordinador o a un servidor desat.
+// El que tenies a l'altre lloc no es perd: és allà quan hi tornes.
+async function quickSwitch(target) {
+    if (ENV_REMOTE) return { ok: false, error: 'locked' };
+    if (target === 'local') {
+        connections().useLocal();
+        return { ok: await switchConnection({ local: true }) };
+    }
+    const url = typeof target === 'string' ? target.slice(0, 300) : '';
+    const saved = connections().view().servers.find(s => s.url === url && s.signedIn);
+    const token = saved ? connections().token(url) : '';
+    if (!token) return { ok: false, error: 'signed-out' };
+    const v = await require('./connection-api').verify((...a) => fetch(...a), url, token);
+    if (!v.ok) {
+        if (v.error === 'bad-key') { connections().signOut(url); return { ok: false, error: 'expired' }; }
+        return { ok: false, error: v.error || 'unreachable' };
+    }
+    connections().useServer(url);
+    return (await switchConnection({ url, token })) ? { ok: true } : { ok: false, error: 'unreachable' };
 }
 // applyConnection canvia BASE/TOKEN/MANAGED; switchConnection, a més,
 // comprova que respon i hi porta la finestra.
@@ -521,6 +545,11 @@ function wireIPC(getWin = () => mainWin) {
         // Les finestres dels documents també parlen amb el backend.
         const doc = docWindows?.isSender(event) && sameOrigin(event.senderFrame.url, BASE);
         event.returnValue = trusted(event) || doc ? { token: TOKEN, edition: EDITION, connection: connectionInfo() } : { token: '', edition: EDITION };
+    });
+    // Preferències: canvia a Aquest ordinador o a un servidor desat d'un toc.
+    ipcMain.handle('gregal:switch-connection', async (event, target) => {
+        if (!trusted(event)) return { ok: false, error: 'invalid' };
+        return quickSwitch(target === 'local' ? 'local' : String(target || ''));
     });
     // Preferències, error.html o el menú: obre la finestra «Connexió».
     ipcMain.on('gregal:open-connection', (event, pane) => {

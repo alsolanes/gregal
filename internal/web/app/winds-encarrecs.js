@@ -131,6 +131,11 @@
     messages.before(bar);
     let timer = 0, ticker = 0;
     const rows = new Map(), follow = new Map();
+    // Els acabats, plegats en una sola línia que s'obre: tres targetes altes
+    // a sobre del fil li menjaven mitja pantalla i tallaven el que llegies.
+    const done = el('details', 'vw-encarrecs-done');
+    const doneSum = el('summary', '');
+    done.append(doneSum);
     const act = async (id, action) => {
       try {
         const r = action === 'remove'
@@ -180,13 +185,23 @@
           if (f.box) { W().paint(f.box, f.s); f.box.hidden = !f.s.items.length; }
         }
         const shown = visible(items, Date.now());
-        const want = shown.map(i => {
+        const rowOf = i => {
           let r = rows.get(i.id);
           if (!r) rows.set(i.id, r = makeRow(i.id, act));
           fillRow(r, i, follow.get(i.id)?.box);
           return r;
-        });
+        };
+        // A la vista, el que treballa o et necessita; la resta, dins de «N acabats».
+        const open = i => active(i.state) || i.state === 'blocked';
+        const want = shown.filter(open).map(rowOf);
+        const finished = shown.filter(i => !open(i)).map(rowOf);
         for (const id of [...rows.keys()]) if (!shown.some(i => i.id === id)) rows.delete(id);
+        if (finished.length) {
+          doneSum.textContent = finished.length === 1 ? t('1 encàrrec acabat', '1 finished task') : finished.length + t(' encàrrecs acabats', ' finished tasks');
+          const inside = Array.from(done.children).slice(1);
+          if (inside.length !== finished.length || finished.some((r, k) => inside[k] !== r)) done.replaceChildren(doneSum, ...finished);
+          want.push(done);
+        }
         const now = Array.from(bar.children);
         if (now.length !== want.length || want.some((r, k) => now[k] !== r)) bar.replaceChildren(...want);
         bar.hidden = !shown.length;

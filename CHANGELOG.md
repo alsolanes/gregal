@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.0.4 - 2026-12-11 - Canviar de lloc sense perdre res, i un xat que et segueix
+
+- **Torna a aquest ordinador d'un clic.** A l'app d'escriptori, Preferències › «On treballa Gregal» té ara «Torna a aquest ordinador» quan ets en un servidor, i «Ves a <servidor>» per a cada servidor on ja has entrat. Abans calia obrir la finestra Connexió, triar i confirmar. Canviar no esborra res: el que tens en local continua aquí i el del servidor, allà.
+- **La finestra Connexió surt al mig i es pot tancar.** S'obre centrada sobre la finestra de Gregal i té una × a dalt a la dreta (a Windows no sortia el botó de tancar).
+- **En enviar, el xat baixa fins al teu missatge.** Al web i a l'escriptori, si havies pujat a llegir, el missatge que envies (també mentre el vent treballa) et porta al final. A l'Android ja ho feia.
+- **Els encàrrecs acabats ja no tapen el xat.** Cada encàrrec acabat era una targeta alta a sobre del fil, i amb tres el xat quedava reduït i tallat. Ara els que treballen o et necessiten continuen a la vista, i els acabats es pleguen en una línia «3 encàrrecs acabats» que s'obre.
+- **Codi: el panell de la dreta es plega i es torna a obrir.** El botó ▥ de dalt a la dreta plega Fitxers, Canvis, Terminal… i el torna a obrir a la pestanya on eres, com la barra esquerra amb el seu.
+
 ## v2.0.3 - 2026-12-11 - Amb equip: el pla amb el bo, la feina amb els ràpids
 
 - **Un model per pensar el pla i un altre per fer la feina.** A «Amb equip» (el cap de gabinet dels vents), el xip «Pla · Feina» de la barra de l'equip obre dos selectors: el model que reparteix la feina i n'ajunta el resultat, i el que fa servir cada treballador. Al mòbil és a Preferències › Models. Els treballadors amb model propi van sense raonament ocult i amb almenys 16.384 tokens de sortida: amb DeepSeek V4.1 Flash, apagar el raonament fa cada crida unes dues vegades més ràpida. Cada targeta mostra el model amb què treballa. Sense triar res, tot va com abans.

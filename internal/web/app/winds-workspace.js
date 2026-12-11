@@ -346,7 +346,8 @@
  }
  function render(){
   if(!mounted)return;
-  const savedScroll=state.view==='chat'&&messages&&messages.dataset.thread===state.active?.id&&!nearChatEnd(messages)?messages.scrollTop:null;
+  // Acabes d'enviar (state.toEnd): el xat baixa fins al teu missatge encara que estiguessis llegint més amunt.
+  const savedScroll=state.view==='chat'&&messages&&messages.dataset.thread===state.active?.id&&!state.toEnd&&!nearChatEnd(messages)?messages.scrollTop:null;
   if(state.done&&(state.view!=='chat'||state.active?.id!==state.done))state.done=null;
   if(paneThread&&state.view==='chat'&&state.active?.id!==paneThread&&paneOpen())document.dispatchEvent(new CustomEvent('gregal:workpane',{detail:'none'}));
   renderNav();page.replaceChildren();messages=null;asksBox=null;input=null;composer=null;
@@ -373,6 +374,7 @@
   root.gregalPromptNav?.attachVents(page.querySelector('.vw-messages'));
   pageNavs();
   if(messages)messages.scrollTop=savedScroll??messages.scrollHeight;
+  if(messages&&state.view==='chat')state.toEnd=false;
   state.cheer=null;
  }
  function addComposer(workspace=false){
@@ -524,7 +526,7 @@
  const busyElsewhere=()=>{if(state.view!=='chat')return null;const x=turnFor(turns,state.active);return x&&x.thread!==state.active.id?x:null;};
  async function steerChat(text){
   const dest=turnFor(turns,state.active).turn.destination;input.value='';state.draft='';
-  state.history.push({from:'user',text,steer:true,optimistic:true});paintHistory();paintSend(composer?.querySelector('.vw-send'));
+  state.history.push({from:'user',text,steer:true,optimistic:true});state.toEnd=true;paintHistory();paintSend(composer?.querySelector('.vw-send'));
   const body=dest.legacyWind?{kind:'wind',id:dest.wind,text}:{kind:'rotllana',id:dest.id,text};
   const r=await root.api('/api/winds/steer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>null);
   if(!r||!r.ok)queueAfter(dest.id,[text]);
@@ -1695,7 +1697,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
  }
  // 144: el fil es posa al dia al seu lloc. Els missatges que ja hi són es queden (el mateix node, sense
  // tornar a entrar) i la resposta en directe es converteix en el missatge que arriba, en lloc de canviar-la per una altra.
- function paintHistory(){const top=messages.scrollTop,follow=nearChatEnd(messages),out=[],add=n=>out.push(n),reuse=new Map();for(const n of [...messages.children])if(n.key)reuse.set(n.key,[...(reuse.get(n.key)||[]),n]);let live=messages.querySelector('.vw-pending');let voice='',asked=false;const solo=soloWind(),H=state.history,lastAt=H.findLastIndex(m=>m.kind!=='memory'),who=m=>m?(m.from==='user'?'user':(m.speaker_id||m.from||'')):null;for(let hi=0;hi<H.length;hi++){const item=H[hi];if(item.kind==='memory'){add(memoryRow(item));continue;}if(item.by){asked=true;const r=handoffRow(item);add(reuse.get(r.key)?.shift()||r);continue;}if(item.kind==='worker'&&root.gregalGabinet){add(root.gregalGabinet.workerRow(item,state.active?.id));continue;}if(item.kind==='debate'){let end=hi;while(end+1<H.length&&H[end+1].kind==='debate')end++;add(debateRun(H.slice(hi,end+1)));hi=end;continue;}const user=item.from==='user';
+ function paintHistory(){const top=messages.scrollTop,follow=state.toEnd||nearChatEnd(messages),out=[],add=n=>out.push(n),reuse=new Map();for(const n of [...messages.children])if(n.key)reuse.set(n.key,[...(reuse.get(n.key)||[]),n]);let live=messages.querySelector('.vw-pending');let voice='',asked=false;const solo=soloWind(),H=state.history,lastAt=H.findLastIndex(m=>m.kind!=='memory'),who=m=>m?(m.from==='user'?'user':(m.speaker_id||m.from||'')):null;for(let hi=0;hi<H.length;hi++){const item=H[hi];if(item.kind==='memory'){add(memoryRow(item));continue;}if(item.by){asked=true;const r=handoffRow(item);add(reuse.get(r.key)?.shift()||r);continue;}if(item.kind==='worker'&&root.gregalGabinet){add(root.gregalGabinet.workerRow(item,state.active?.id));continue;}if(item.kind==='debate'){let end=hi;while(end+1<H.length&&H[end+1].kind==='debate')end++;add(debateRun(H.slice(hi,end+1)));hi=end;continue;}const user=item.from==='user';
   // 162: el que han respost els vents que aquest ha consultat, plegat com una discussió.
   if(item.kind==='consult'){let end=hi;while(end+1<H.length&&H[end+1].kind==='consult')end++;const run=H.slice(hi,end+1),ids=[...new Set(run.map(m=>m.speaker_id))],one=state.winds.find(w=>w.id===ids[0])?.name||run[0].speaker_name;add(debateRun(run,ids.length===1?t('Ha preguntat a '+one,'Asked '+one):t('Ha preguntat a '+ids.length+' vents','Asked '+ids.length+' winds')));hi=end;continue;}
   // Un vent convidat amb «Pregunta-li»: una línia diu que s'hi afegeix.
@@ -1733,7 +1735,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   const keep=new Set(out);for(const n of [...messages.children])if(!keep.has(n))n.remove();
   out.forEach((n,i)=>{const at=messages.children[i];if(at!==n){if(at)at.before(n);else messages.append(n);}});
   paintPending();
-  messages.scrollTop=follow?messages.scrollHeight:top;}
+  messages.scrollTop=follow?messages.scrollHeight:top;state.toEnd=false;}
  // 128: un torn que no ha arribat el diu el vent, al fil, amb el motiu en petit i la manera de tornar-hi.
  function failedRow(f){
   const w=state.winds.find(x=>x.id===f.wind)||soloWind(),row=el('article','vw-message vw-failed');row.setAttribute('role','alert');if(w&&hex6(w.color))row.style.setProperty('--vw-wind',w.color);if(!soloWind())row.append(face(w));
@@ -1826,7 +1828,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    if(sentTo.legacyWind)soloTouch({wind:sentTo.wind,name:sentTo.id,title:text.replace(/\s+/g,' ').trim().slice(0,75),at:new Date().toISOString(),working:false});
    else state.groupTs={...state.groupTs,['rot:'+sentTo.id]:Date.now()/1000};
    if(epoch===(state.chatEpoch||0)){
-    state.history.push({from:'user',text,optimistic:true});state.draft=keep;state.view='chat';render();react(page.querySelector('.vw-wind-corner'),'nod');
+    state.history.push({from:'user',text,optimistic:true});state.draft=keep;state.view='chat';state.toEnd=true;render();react(page.querySelector('.vw-wind-corner'),'nod');
    }else renderNav();
    const data=await streamChat(sentTo,text,turn,progress);background=!!data.background;
    if(data.cancelat){restore();state.notice={thread:sentTo.id,text:t('Torn aturat','Turn stopped')};}

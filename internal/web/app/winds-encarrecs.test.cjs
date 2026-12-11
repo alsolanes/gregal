@@ -70,8 +70,13 @@ test('la franja surt abans del fil amb Atura per al que treballa i Reprèn per a
   const bar = page.children[0];
   assert.equal(bar.className, 'vw-encarrecs');
   assert.equal(bar.hidden, false);
-  const rows = bar.children;
-  assert.equal(rows.length, 3);
+  // El que treballa i el que et necessita, a la vista; el fet, plegat a «1 encàrrec acabat».
+  assert.equal(bar.children.length, 3);
+  const folded = bar.children[2];
+  assert.equal(folded.className, 'vw-encarrecs-done');
+  assert.equal(folded.open, false);
+  assert.equal(folded.children[0].textContent, '1 encàrrec acabat');
+  const rows = [bar.children[0], bar.children[1], folded.children[1]];
   assert.match(rows[0].text(), /Fes-me un joc.*Treballant en segon pla.*10 min.*12 passos.*Atura/s);
   assert.match(rows[1].text(), /Et necessita · ha arribat al límit.*Reprèn/s);
   // Un de fet només té ×, per treure'l; el que treballa no en té.
