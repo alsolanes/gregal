@@ -63,7 +63,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.OpenInBrowser
-import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.DropdownMenu
@@ -540,9 +540,9 @@ fun LiveAnswer(text: String, lang: String) {
         val a = t.animateFloat(1f, 0.15f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "a")
         // L'alfa es llegeix a la capa de dibuix: llegida a la composició,
         // el cursor recompondria la resposta sencera 60 cops per segon.
-        Box(Modifier.padding(start = 8.dp, bottom = 6.dp).size(9.dp, 16.dp)
+        Box(Modifier.padding(start = 2.dp, bottom = 6.dp).size(8.dp)
             .graphicsLayer { alpha = a.value }
-            .background(Sea, RoundedCornerShape(2.dp)))
+            .background(Ink, CircleShape))
     }
 }
 
@@ -621,14 +621,15 @@ fun SendStopButton(busy: Boolean, canSend: Boolean, voice: Boolean, lang: String
         }, label = "enviar") { m ->
             when (m) {
                 0 -> Icon(Icons.Rounded.Mic, tr(lang, "app.chat.dictate"), tint = Muted, modifier = Modifier.size(23.dp))
-                2 -> Surface(color = Ink, shape = CircleShape, modifier = Modifier.size(36.dp)) {
+                2 -> Surface(color = Ink, shape = CircleShape, modifier = Modifier.size(34.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Stop, tr(lang, "app.chat.stop"), tint = Superficie, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Stop, tr(lang, "app.chat.stop"), tint = Pagina, modifier = Modifier.size(16.dp))
                     }
                 }
-                else -> Surface(color = if (canSend) (if (busy) Sand else Sea) else CodeDark, shape = CircleShape, modifier = Modifier.size(36.dp)) {
+                // Rodó i del color de la tinta; buit, el mateix a un terç (com la web).
+                else -> Surface(color = Ink.copy(alpha = if (canSend) 1f else 0.35f), shape = CircleShape, modifier = Modifier.size(34.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Send, null, tint = if (canSend) OnSea else Muted, modifier = Modifier.size(17.dp))
+                        Icon(Icons.Rounded.ArrowUpward, null, tint = Pagina, modifier = Modifier.size(19.dp))
                     }
                 }
             }
