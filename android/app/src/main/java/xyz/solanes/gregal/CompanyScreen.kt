@@ -566,7 +566,10 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         val thinking = if (group) id in rBusy else id in busy
                         val unread = !group && id in news
                         val face = entry.members.firstOrNull()
-                        val mood = if (thinking) {
+                        // Un vent que espera el teu permís no «treballa»: la fila ho diu, com al web.
+                        val asksNow by vm.windAsks.collectAsState()
+                        val waiting = !group && id in remember(asksNow) { waitingWinds(asksNow) }
+                        val mood = if (waiting) WindMood.WAITING else if (thinking) {
                             // Only this row observes its mood, not the timestamps and progress of every turn.
                             val activeMood by remember(live, id) {
                                 derivedStateOf(structuralEqualityPolicy()) { live.value[id]?.mood }
@@ -575,7 +578,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         } else if (unread) WindMood.NEWS else null
                         ConversationRow(entry.title, entry.preview, face?.let { Color(it.argb) } ?: Sea,
                             face?.faceStyle ?: WindStyle(), faces = if (group) entry.members else emptyList(),
-                            busy = thinking, mood = mood,
+                            busy = thinking && !waiting, mood = mood,
                             unreadCount = if (unread) (newsCount[id] ?: 1) else 0,
                             timestamp = entry.timestamp,
                             favorite = entry.key in wmeta.favorites,
@@ -718,6 +721,7 @@ internal fun windStateLabel(lang: String, mood: WindMood, busy: Boolean): String
     WindMood.WORKING -> tr(lang, "app.vents.gridWorking")
     WindMood.DISCUSSING -> tr(lang, "app.vents.gridDiscussing")
     WindMood.NEWS -> tr(lang, "app.vents.gridNews")
+    WindMood.WAITING -> if (lang == "en") "waiting for you" else "t'espera"
     else -> if (busy) tr(lang, "app.vents.gridThinking") else null
 }
 
@@ -1643,7 +1647,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
         }
         // Aprovacions i preguntes del vent: el torn espera aquí la teva resposta.
-        WindAskCards(vm, lang, accent, isBusy, wind, onOwnAnswer = if (present) ({ ok ->
+        WindAskCards(vm, lang, accent, isBusy, wind, thread = vm.openWindThread(wind.id), onOwnAnswer = if (present) ({ ok ->
             scope.launch { perch.react(windReaction(if (ok) WindEvent.APPROVED else WindEvent.DECLINED)) }
         }) else null)
         // Input píndola amb el color del vent + enviament amb resplendor.

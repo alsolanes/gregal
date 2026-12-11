@@ -1144,6 +1144,8 @@ class GregalApi(val base: String, val token: String) {
         val detail: String = "",
         /** El servidor deixa respondre «sempre en aquest projecte». */
         val canRemember: Boolean = false,
+        /** La conversa (fil company-…) on el torn espera; buit en un grup o un servidor antic. */
+        val thread: String = "",
     )
 
     /** GET /api/winds/pending: el que els vents esperen (si l'app s'havia tancat). */
@@ -1995,12 +1997,13 @@ internal class WindAskDto(
     val options: List<AskOptionDto> = emptyList(),
     val name: String = "", val kind: String = "", val what: String = "", val reason: String = "",
     val wind: String = "", val detail: String = "", val canRemember: Boolean = false,
+    val thread: String = "",
 ) {
     fun toAsk() = GregalApi.WindAsk(
         key = key, type = type.ifBlank { "approve" }, query = query,
         options = options.map { it.label to it.description }.filter { it.first.isNotBlank() },
         name = name, kind = kind, what = what, reason = reason, wind = wind, detail = detail,
-        canRemember = canRemember,
+        canRemember = canRemember, thread = thread,
     )
 }
 
