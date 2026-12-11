@@ -217,7 +217,7 @@ func TestWindDecisionSurvivesRestartAndAppliesOnce(t *testing.T) {
 	// L'avís «espero el teu permís» porta al mateix fil (abans obria l'última conversa del vent).
 	torn := false
 	for _, n := range loadNovetats(s) {
-		if n.Source == "torn" {
+		if n.Source == "torn" && n.Wind == "xaloc" {
 			torn = true
 			if n.Session != d.Thread {
 				t.Fatalf("l'avís ha de portar al fil %q: %+v", d.Thread, n)
