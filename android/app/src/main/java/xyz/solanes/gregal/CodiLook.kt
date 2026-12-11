@@ -57,6 +57,10 @@ fun CodiTheme(pal: GregalPalette, content: @Composable () -> Unit) {
     }
 }
 
+/** Si és la paleta de Codi (per als components compartits amb Vents). */
+val GregalPalette.isCodi: Boolean get() = this == CodiFosc || this == CodiClar
+/** El fons del codi dins del text (Md.kt l'aplica a un 55 %). */
+val GregalPalette.inlineCode: Color get() = if (dark) Color(0x24FFFFFF) else Color(0x1A000000)
 /** El fons dels blocs de codi, de la sortida d'una eina i del diff: un pèl separat del fons. */
 val GregalPalette.codiFons: Color get() = if (dark) Color(0xFF1F1F1E) else Color(0xFFF8F8F6)
 /** La bombolla del teu missatge: gris, sense vora. */

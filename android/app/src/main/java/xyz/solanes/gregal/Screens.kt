@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -548,6 +549,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     // El compositor i el que l'acompanya (cua, pla, xips). Viu a baix o, amb
     // el xat buit, al mig de la portada; en enviar el primer missatge baixa.
     val opening = msgs.isEmpty() && !needsProvider
+    val model = st.modelName.ifEmpty { prettyModelName(st.model) }.ifEmpty { st.currentRole.ifEmpty { "Gregal" } }
     val composerArea: @Composable (Modifier) -> Unit = { areaModifier ->
             Column(areaModifier) {
                 // Avisos sobre el compositor: una línia gris, no una caixa de l'accent.
@@ -649,13 +651,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     Text(tr(lang, "app.steer.hint"), color = Faint, fontSize = GregalSize.label,
                         modifier = Modifier.padding(start = 26.dp, bottom = 2.dp))
                 }
-                // Mesurador de context fora de la pastilla (estil ChatGPT: el
-                // composer només té controls). S'amaga sol si no hi ha res
-                // gastat o el rol no declara finestra.
-                TideGaugeBar(
-                    st.usedTokens, st.contextWindow, cells = 8,
-                    modifier = Modifier.padding(start = 26.dp, bottom = 1.dp),
-                )
                 // Una caixa arrodonida (18 dp) amb un filet i una ombra que gairebé no es
                 // veu; en escriure, el filet s'enfosqueix una mica (com la web, codi.css).
                 // Abans: ombra de 10 dp i vora de l'accent, que la feien una targeta flotant.
@@ -665,11 +660,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     shape = CodiComposerShape, color = PillDark,
                     border = BorderStroke(1.dp, if (composerFocused) Ink.copy(alpha = 0.22f) else LineHi),
                 ) {
-                    // En repòs, una sola línia: el camp i el botó d'enviar. El «+», el
-                    // cadenat i «Planifica primer» surten en tocar el camp (com la web) i
-                    // se'n tornen quan perd el focus buit. El camp no canvia de lloc: si
-                    // es mogués en obrir-se, perdria el focus.
-                    val controls = composerFocused || input.isNotBlank() || showPlus || pendingImgs.isNotEmpty()
+                    // Dues files sempre, com els agents de codi: el camp i, a sota, el «+»,
+                    // el permís i el model en pastilles, el context i enviar.
                     val send: @Composable () -> Unit = {
                         SendStopButton(
                             busy = busy, canSend = input.isNotBlank(), voice = voiceOk, lang = lang,
@@ -719,9 +711,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                     inner()
                                 },
                             )
-                            if (!controls) send()
                         }
-                        if (controls) Row(
+                        Row(
                             Modifier.fillMaxWidth().testTag("chat-composer-controls"),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -744,16 +735,14 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 // cadenat dels permisos (que inclou «Només lectura»).
                                 val readOnly = uiModeOf(st.mode) == "chat"
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { showPerm = true }, enabled = !sending, modifier = Modifier.size(44.dp).testTag("perm-button")) {
-                                        // El cadenat diu el permís (abans també una pastilla
-                                        // «Autonomia total» o «Revisor» a sobre del camp).
-                                        Icon(
-                                            if (st.access == "full" && !readOnly) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                                            permButtonLabel(lang, st),
-                                            tint = if (readOnly) Sea else if (st.access == "full" || st.autoReview) Sand else Muted,
-                                            modifier = Modifier.size(19.dp),
-                                        )
-                                    }
+                                    // El permís, dit amb paraules (abans, només un cadenat).
+                                    CodiPill(
+                                        permPillLabel(lang, st.mode, st.access), { showPerm = true },
+                                        Modifier.testTag("perm-button"),
+                                        icon = if (st.access == "full" && !readOnly) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                                        tint = if (readOnly) Sea else if (st.access == "full" || st.autoReview) Sand else Muted,
+                                        enabled = !sending, describe = permButtonLabel(lang, st),
+                                    )
                                     // Només quan és encès (per veure-ho i apagar-ho); s'encén des del «+».
                                     if (!readOnly && uiModeOf(st.mode) == "plan") PlanFirstToggle(
                                         on = uiModeOf(st.mode) == "plan", enabled = !sending, lang = lang,
@@ -764,7 +753,13 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                     )
                                 }
                             }
-                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.width(6.dp))
+                            // El model, a la seva pastilla (abans es canviava tocant el títol).
+                            Box(Modifier.weight(1f)) {
+                                CodiPill(model, { showModelMenu = true }, Modifier.testTag("model-pill"))
+                                ModelMenu(vm, st, showModelMenu, { showModelMenu = false })
+                            }
+                            ContextRing(st.usedTokens, st.contextWindow, lang)
                             send()
                         }
                     }
@@ -785,50 +780,30 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         // transparent perquè el fons esmerilat hi passi.
         containerColor = if (frost != null) Color.Transparent else Pagina,
         topBar = {
-            // La capçalera de totes les pantalles (GregalTopBar): el projecte de
-            // títol i, a sota, el model (tocar-lo el canvia) i la branca.
-            val model = st.modelName.ifEmpty { prettyModelName(st.model) }.ifEmpty { st.currentRole.ifEmpty { "Gregal" } }
+            // Una capçalera baixa (CodiFrame.kt): Enrere, el projecte i la branca.
             CappedFontScale(1.3f) {
-                GregalTopBar(
-                    title = codeChatTitle(lang, st.project),
-                    lang = lang,
-                    onMenu = onMenu,
-                    subtitle = listOf(model, st.branch).filter { it.isNotBlank() }.joinToString(" · "),
-                    modifier = Modifier.frostGlass(frost).testTag("chat-top-bar"),
-                    onTitleClick = { showModelMenu = true },
-                    titleAnchor = { ModelMenu(vm, st, showModelMenu, { showModelMenu = false }) },
-                    actions = {
-                        // Una sola acció: conversa nova. Desfés i GitHub són al
-                        // calaix; pla i comparació al desplegable.
-                        IconButton(onClick = { vm.codeInVents() }) {
-                            Icon(Icons.Rounded.Add, tr(lang, "nav.new"), tint = Ink, modifier = Modifier.size(24.dp))
-                        }
-                    },
+                CodiTopBar(
+                    codeChatTitle(lang, st.project), st.branch, lang,
+                    onBack = { vm.back() }, onNew = { vm.codeInVents() }, onMore = onMenu,
+                    modifier = Modifier.frostGlass(frost),
                 )
             }
         },
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
-            // La barra de baix (BottomNav.kt), amb Codi triat, també dins d'una
-            // conversa: Codi és una part de l'app com Inici o Xats, i en tocar
-            // Codi s'obre l'última conversa, d'on abans no hi havia camí de
-            // tornada sense el calaix. Fora mentre escrius (el teclat hi és),
-            // com als Vents.
-            val typing = rememberKeyboardOpen()
+            // Sense la barra de baix de l'app: la conversa ocupa tota la pantalla,
+            // com els agents de codi; s'hi torna amb la fletxa o el gest d'Enrere.
             Column {
                 // Mentre falta el proveïdor no hi ha res a enviar, i amb el
                 // teclat obert el composer tapava «Desa i comença».
                 // A la tauleta, el composer té la mateixa amplada de lectura que el xat.
                 if (!(msgs.isEmpty() && needsProvider) && !opening) Box(Modifier.frostGlass(frost).testTag("chat-composer-area")) {
                     composerArea(
-                        Modifier.imePadding().fillMaxWidth()
+                        Modifier.navigationBarsPadding().imePadding().fillMaxWidth()
                             .wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = ChatMaxWidth)
                             .landing(flip, flipScope, motion),
                     )
                 }
-                // Una conversa de Codi és un xat més: la barra hi marca Xats.
-                if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Chats, onSelect = { dest -> vm.openTab(dest) },
-                    work = feinaBadge(vm.windAsks.collectAsState().value.size, vm.windTasks.collectAsState().value), windsName = VentNom.plural.replaceFirstChar { it.uppercase() })
             }
         },
     ) { pad ->
@@ -1181,7 +1156,8 @@ fun PulseDot() {
 
 @Composable
 fun AssistantResponse(text: String, lang: String = "ca", streaming: Boolean = false) {
-    val codeBg = CodeDark
+    // A Codi, el codi dins del text és una ombra lleugera, no una caixa.
+    val codeBg = LocalPal.current.let { if (it.isCodi) it.inlineCode else CodeDark }
     val sea = Sea
     // En directe el text es revela lletra a lletra (LiveText.kt) i els blocs ja
     // vistos no es refan. Aquí cada `Rich.Inline` es pinta sencer, amb les seves
