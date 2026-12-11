@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -139,6 +140,9 @@ fun CodiWorkGroup(work: WorkGroup, activity: Activity?, statusLine: String, lang
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onRetro).padding(vertical = 6.dp))
             }
         }
+        // Els fitxers que ha canviat, a la vista: el que més interessa del torn.
+        val changes = remember(work.steps) { fileChanges(work.steps) }
+        CodiChanges(changes, lang)
         if (work.failed && onRetry != null) Text(tr(lang, "app.chat.retry"), style = CodiRow, color = Ink, fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, LineHi, RoundedCornerShape(8.dp))
                 .clickable(onClick = onRetry).padding(horizontal = 12.dp, vertical = 6.dp))
@@ -159,6 +163,8 @@ internal fun workSummary(work: WorkGroup, totalMs: Long, lang: String): String {
 @Composable
 private fun CodiLiveLine(text: String, totalMs: Long, tail: String, stalled: Boolean) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("work-live"), verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(12.dp), color = if (stalled) Sand else Ink, strokeWidth = 1.5.dp, trackColor = LineHi)
+        Spacer(Modifier.width(10.dp))
         ShimmerText(text, Modifier.weight(1f, fill = false))
         if (totalMs >= 1000) Text("  ·  " + shortDuration(totalMs), style = CodiRow, color = Faint, maxLines = 1)
     }
@@ -190,6 +196,8 @@ private fun CodiStepLine(s: WorkStep, lang: String, live: Boolean) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                 .clickable(enabled = s.detail.isNotBlank()) { open = !open }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
+                // Alineat amb les eines (que porten icona).
+                Spacer(Modifier.width(24.dp))
                 Text(s.label, style = CodiRow, color = if (s.state == StepState.Failed) Red else Tinta, fontWeight = FontWeight.Medium, maxLines = 1)
                 if (s.target.isNotBlank()) {
                     Spacer(Modifier.width(8.dp))
@@ -217,7 +225,7 @@ private fun CodiThinking(text: String, live: Boolean, lang: String) {
 }
 
 /** «+4 −1» al final de la pastilla d'una edició, separat per pintar-lo en verd i vermell. */
-private val DIFF_COUNTS = Regex(" (\\+\\d+)(?: (−\\d+))?$")
+internal val DIFF_COUNTS = Regex(" (\\+\\d+)(?: (−\\d+))?$")
 
 /** Una crida (o una fila «Explorat» amb les seves): verb, objectiu en mono i com ha anat. */
 @Composable
@@ -240,7 +248,12 @@ private fun CodiToolCall(row: List<WorkStep>, lang: String) {
             .padding(vertical = 5.dp).testTag("tool-row"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (res.state == "running") CircularProgressIndicator(Modifier.size(11.dp), color = Muted, strokeWidth = 1.5.dp)
+        // Què fa (ordre, lectura, cerca, edició…), en una icona gris; en marxa, un cercle que gira.
+        Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+            if (res.state == "running") CircularProgressIndicator(Modifier.size(11.dp), color = Muted, strokeWidth = 1.5.dp)
+            else Icon(if (row.size > 1) Icons.Rounded.Search else toolIcon(row[0].tool), null,
+                tint = if (res.state == "failed") Red else Faint, modifier = Modifier.size(15.dp))
+        }
         Text(chip.verb.ifEmpty { chip.text }, style = CodiRow, fontWeight = FontWeight.Medium, maxLines = 1,
             color = if (res.state == "failed") Red else Tinta)
         if (chip.verb.isNotEmpty()) Text(target, style = CodiMono, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -251,7 +264,7 @@ private fun CodiToolCall(row: List<WorkStep>, lang: String) {
         }, style = CodiMono, maxLines = 1)
         if (res.note.isNotEmpty()) Text(res.note, style = CodiMono, color = Faint, maxLines = 1)
     }
-    if (open) Column(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
+    if (open) Column(Modifier.padding(start = 24.dp, bottom = 4.dp)) {
         if (row.size == 1) CodiOutput(row[0].tool, row[0].args, row[0].detail)
         else row.forEach { c -> CodiToolCall(listOf(c), lang) }
     }
