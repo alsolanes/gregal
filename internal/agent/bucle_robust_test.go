@@ -492,3 +492,18 @@ func TestVerdAmbPy3TreuLaPortaDeCanviSenseComprovar(t *testing.T) {
 		t.Fatal("amb el verd de py -3 -m pytest no s'ha de demanar tornar a comprovar")
 	}
 }
+
+// Mirar una pàgina (screenshot target page) és com llegir-la: sense permís.
+// Abans un treballador de l'equip es quedava esperant una aprovació que
+// ningú no veia. La pantalla sencera sí que es pregunta.
+func TestScreenshotDePaginaNoDemanaPermis(t *testing.T) {
+	p := &Policy{}
+	for _, mode := range []string{ModeCode, ModeInspect} {
+		if d, why := p.Decide(mode, "screenshot", `{"target":"page","path":"web/index.html"}`); d != "allow" {
+			t.Fatalf("%s: pàgina = %s (%s)", mode, d, why)
+		}
+	}
+	if d, _ := p.Decide(ModeCode, "screenshot", `{"target":"screen"}`); d != "ask" {
+		t.Fatalf("pantalla sencera = %s", d)
+	}
+}

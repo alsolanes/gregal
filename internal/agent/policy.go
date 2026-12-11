@@ -136,7 +136,11 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 			Target string `json:"target"`
 		}
 		_ = json.Unmarshal([]byte(argsJSON), &a)
-		if a.Target == "window" || a.Target == "android" {
+		// Una pàgina (un .html del projecte o un localhost) es fotografia en
+		// un Chrome propi sense res més obert: és com llegir-la. Abans
+		// preguntava com la pantalla sencera, i un treballador de l'equip o
+		// un encàrrec es quedava esperant un permís que ningú no veia.
+		if a.Target == "window" || a.Target == "android" || a.Target == "page" {
 			return "allow", ""
 		}
 		return "ask", "screenshot: captures the whole screen, whatever is open"

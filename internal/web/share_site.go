@@ -385,6 +385,14 @@ func handleShareSitePage(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Disposition", `attachment; filename="`+path.Base(clean)+`"`)
 	}
 	h.Set("Content-Security-Policy", siteCSP)
+	// La pàgina corre en un origen opac («null»): el navegador demana els
+	// seus mòduls (<script type="module">), fonts i fetch() amb CORS, i sense
+	// aquesta capçalera els bloqueja. Una web amb app.js com a mòdul quedava
+	// en blanc (vist amb un model real: el vent s'hi va fer un empaquetador
+	// per esquivar-ho). Els fitxers d'un enllaç publicat ja són públics.
+	if !strings.HasPrefix(ct, "text/html") {
+		h.Set("Access-Control-Allow-Origin", "*")
+	}
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Robots-Tag", "noindex, nofollow")

@@ -71,6 +71,10 @@ class VentsChatModelTest {
         ui.onNodeWithTag("vents-model-chip").performClick()
         assertEquals(1, opened)
         ui.onNodeWithText("Fake Pro").assertExists()
+        // Dins de la pastilla del camp, no en una fila a sobre: el xat arriba fins al camp.
+        val bar = ui.onNodeWithTag("vents-composer-bar").fetchSemanticsNode().boundsInRoot
+        val chip = ui.onNodeWithTag("vents-model-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("$chip fora de $bar", chip.top >= bar.top && chip.bottom <= bar.bottom)
     }
 
     @Test fun `picking a model in the dialog is for this chat only`() {
