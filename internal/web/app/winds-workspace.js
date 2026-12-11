@@ -32,7 +32,7 @@
  const folder=()=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','vw-folder');svg.setAttribute('aria-hidden','true');const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d','M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10H3Z');p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.6');svg.append(p);return svg;};
  // Icones: el joc de traç de shell-icons.js (window.gregalIcon), igual que a Codi;
  // les que aquell joc no té van aquí amb el mateix traç i graella. Res de glifs de text.
- const ownIcons={person:'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M4.5 20a7.5 7.5 0 0 1 15 0',sidePane:'M4 5h16v14H4z M15 5v14',computer:'M3 5h18v11H3z M8 20h8 M12 16v4',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2',thumbUp:'M7 10v10H4V10z M7 10l4-7a2 2 0 0 1 3 2l-1 4h5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 16.8 20H7',thumbDown:'M17 14V4h3v10z M17 14l-4 7a2 2 0 0 1-3-2l1-4H6a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 7.2 4H17',tune:'M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M20 18h0 M14 4v4 M8 10v4 M16 16v4',plus:'M12 5v14 M5 12h14',close:'M7 7l10 10 M17 7L7 17',menu:'M4 5h16v14H4z M9 5v14',star:'M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z',back:'M19 12H5 M11 6l-6 6 6 6',arrow:'M5 12h14 M13 6l6 6-6 6',open:'M8 16 16 8 M9.5 8H16v6.5',bell:'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5h4',chat:'M4 5h16v11H10l-5 4v-4H4z',work:'M4 8h16v11H4z M9 8V5h6v3 M4 13h16',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',sparkles:'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',calendar:'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',pin:'M9 3h6 M10 3v6l-3 4h10l-3-4V3 M12 13v8',lock:'M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3',eyeOff:'M3 3l18 18 M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7 M6.6 7.6C4.4 9.1 3 12 3 12s4 6 9 6a8.7 8.7 0 0 0 4-1 M9.9 9.9a3 3 0 0 0 4.2 4.2',notebook:'M6 3h12v18H6z M9 3v18 M12 8h3',tasks:'M5 12l3 3 6-6 M4 4h16v16H4z',mapPin:'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4'};
+ const ownIcons={clip:'M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.5 7.5',person:'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M4.5 20a7.5 7.5 0 0 1 15 0',sidePane:'M4 5h16v14H4z M15 5v14',computer:'M3 5h18v11H3z M8 20h8 M12 16v4',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2',thumbUp:'M7 10v10H4V10z M7 10l4-7a2 2 0 0 1 3 2l-1 4h5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 16.8 20H7',thumbDown:'M17 14V4h3v10z M17 14l-4 7a2 2 0 0 1-3-2l1-4H6a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 7.2 4H17',tune:'M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M20 18h0 M14 4v4 M8 10v4 M16 16v4',plus:'M12 5v14 M5 12h14',close:'M7 7l10 10 M17 7L7 17',menu:'M4 5h16v14H4z M9 5v14',star:'M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z',back:'M19 12H5 M11 6l-6 6 6 6',arrow:'M5 12h14 M13 6l6 6-6 6',open:'M8 16 16 8 M9.5 8H16v6.5',bell:'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5h4',chat:'M4 5h16v11H10l-5 4v-4H4z',work:'M4 8h16v11H4z M9 8V5h6v3 M4 13h16',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',sparkles:'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',calendar:'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',pin:'M9 3h6 M10 3v6l-3 4h10l-3-4V3 M12 13v8',lock:'M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3',eyeOff:'M3 3l18 18 M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7 M6.6 7.6C4.4 9.1 3 12 3 12s4 6 9 6a8.7 8.7 0 0 0 4-1 M9.9 9.9a3 3 0 0 0 4.2 4.2',notebook:'M6 3h12v18H6z M9 3v18 M12 8h3',tasks:'M5 12l3 3 6-6 M4 4h16v16H4z',mapPin:'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4'};
  function icon(name){const s=el('span','vw-ic');s.setAttribute('aria-hidden','true');const html=root.gregalIcon?.(name);if(html)s.innerHTML=html;else if(ownIcons[name])s.innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+ownIcons[name]+'"/></svg>';return s;}
  // Botó amb icona i text: el text continua sent el nom accessible.
  const iconBtn=(name,label,action,cls)=>{const b=btn('',action,cls);b.append(icon(name),el('span','',label));return b;};
@@ -406,7 +406,8 @@
   // sola resposta (winds_tempesta.go). Només a la conversa amb un vent.
   const storm=state.view==='chat'&&state.active?.legacyWind?btn('',()=>{state.tempesta=!state.tempesta;storm.classList.toggle('on',!!state.tempesta);storm.setAttribute('aria-pressed',String(!!state.tempesta));stormHint(composer,!!state.tempesta);},'vw-tempesta-toggle'+(state.tempesta?' on':'')):null;
   if(storm){storm.append(icon('sparkles'));storm.setAttribute('aria-label',t('A fons','Deep'));storm.title=t('Pensa-ho a fons: diversos vents hi treballen alhora i t’arriba una sola resposta (més lent i gasta més)','Think it through: several winds work on it at once and you get one answer (slower and uses more)');storm.setAttribute('aria-pressed',String(!!state.tempesta));}
-  pick.append(select);foot.append(pick);if(address)foot.append(address);foot.append(model);if(storm)foot.append(storm);const team=root.gregalGabinet?.toggle(state);if(team)foot.append(team);foot.append(...voiceButtons(),send);composer.append(input,foot);
+  const clip=attachButton();
+  pick.append(select);foot.append(pick);if(address)foot.append(address);foot.append(clip,model);if(storm)foot.append(storm);const team=root.gregalGabinet?.toggle(state);if(team)foot.append(team);foot.append(...voiceButtons(),send);composer.append(input,foot);
   // En repòs, una sola barra: el camp i el botó d'enviar. El model, «A fons», l'equip,
   // la veu i a qui parles surten en tocar el camp i se'n tornen quan perd el focus
   // buit (com a l'Android). El retard deixa arribar el clic a un botó del peu.
@@ -616,6 +617,22 @@
   // La veu del model del servidor es tria aquí; val a partir de la resposta següent.
   const c=V()?.caps()||{};if(c.speech&&(c.voices||[]).length>1){const pick=el('select','vw-voice-pick');pick.setAttribute('aria-label',t('Veu','Voice'));pick.title=t('Veu de la resposta','Voice of the answer');for(const name of c.voices){const o=el('option','',name);o.value=name;pick.append(o);}pick.value=V().voiceName();pick.onchange=()=>V().setVoiceName(pick.value);strip.append(pick);}
   strip.append(btn(t('Atura','Stop'),stopVoice,'vw-voice-stop'));return strip;}
+ // Adjuntar a Vents (com a l'Android): una foto o un PDF/Office es puja a /api/office/upload i el missatge en porta
+ // la ruta (@ruta, el vent el llegeix) i, si és una foto, la imatge (gregal-image:ID, es veu als dos clients).
+ // També enganxant o deixant-hi anar un fitxer. Abans al web no s'hi podia adjuntar res.
+ const ATTACH_RE=/\.(pdf|docx|xlsx|pptx|png|jpe?g|webp|gif|heic|heif)$/i;
+ async function attachFiles(files){for(const f of files){if(!ATTACH_RE.test(f.name||'')){fail(new Error(t('Només fotos, PDF, Word, Excel o PowerPoint.','Only photos, PDF, Word, Excel or PowerPoint.')));continue;}
+   if(f.size>25*1024*1024){fail(new Error(t('El fitxer passa de 25 MB.','The file is over 25 MB.')));continue;}
+   if(status)status.textContent=t('Pujant ','Uploading ')+f.name+'…';
+   try{const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
+    const r=await root.api('/api/office/upload',{method:'POST',body:JSON.stringify({name:f.name,data:btoa(bin)})});if(!r.ok)throw new Error((await r.text()).trim()||'HTTP '+r.status);const d=await r.json();
+    const img=/\.(png|jpe?g|webp|gif|heic|heif)$/i.test(d.name||f.name);const add=(img?'!['+(d.name||f.name).replace(/[\[\]]/g,'')+'](gregal-image:'+d.id+') ':'')+'@'+d.path+' ';
+    if(input){input.value=(input.value.trim()?input.value.replace(/\s*$/,' '):'')+add;input.dispatchEvent(new Event('input'));input.focus();}
+    if(status)status.textContent='';}catch(e){if(status)status.textContent='';fail(e);}}}
+ function attachButton(){const b=btn('',()=>{const p=document.createElement('input');p.type='file';p.multiple=true;p.accept='image/*,.pdf,.docx,.xlsx,.pptx';p.onchange=()=>attachFiles([...p.files]).catch(fail);p.click();},'vw-attach');b.append(icon('clip'));b.title=t('Adjunta una foto o un document','Attach a photo or a document');b.setAttribute('aria-label',b.title);
+  if(input&&!input.dataset.attach){input.dataset.attach='1';input.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();attachFiles(fs).catch(fail);}});
+   composer?.addEventListener('dragover',e=>{if(e.dataTransfer?.types?.includes('Files'))e.preventDefault();});composer?.addEventListener('drop',e=>{const fs=[...(e.dataTransfer?.files||[])];if(fs.length){e.preventDefault();attachFiles(fs).catch(fail);}});}
+  return b;}
  function paintSend(button){
   if(!button)return;
   const away=busyElsewhere();
@@ -623,8 +640,11 @@
   // Mentre treballa: amb text, «Afegeix-ho» (diverses feines alhora); buit, el quadrat d'aturar.
   // Només el torn d'aquesta conversa: un altre vent que treballa no hi compta.
   const busy=busyHere(),stop=busy&&!(steerable()&&input?.value.trim()),adding=busy&&!stop;
-  button.replaceChildren();button.type=stop?'button':'submit';button.dataset.busy=String(stop);button.dataset.empty=String(!stop&&!(input?.value||'').trim());button.disabled=false;
-  const label=stop?(away?t('Atura la resposta de l’altra conversa','Stop the answer in the other conversation'):t('Atura la resposta','Stop response')):adding?t('Afegeix-ho a la feina','Add it to the work'):t('Envia','Send');button.setAttribute('aria-label',label);button.title=label;
+  // Ja s'ha demanat d'aturar: el botó ho diu i no es torna a prémer. Un torn encara a la cua (un altre torn del vent
+  // té el torn) s'atura quan comença; abans el quadrat no feia res visible.
+  const stopping=stop&&!!turnFor(turns,state.active)?.turn?.stopping;
+  button.replaceChildren();button.type=stop?'button':'submit';button.dataset.busy=String(stop);button.dataset.empty=String(!stop&&!(input?.value||'').trim());button.disabled=stopping;
+  const label=stopping?t('Aturant… (si encara és a la cua, s’atura quan comenci)','Stopping… (if it is still queued, it stops when it starts)'):stop?(away?t('Atura la resposta de l’altra conversa','Stop the answer in the other conversation'):t('Atura la resposta','Stop response')):adding?t('Afegeix-ho a la feina','Add it to the work'):t('Envia','Send');button.setAttribute('aria-label',label);button.title=label;
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
   const shape=document.createElementNS(svg.namespaceURI,stop?'rect':'path');
   if(stop){for(const [key,value]of Object.entries({x:6,y:6,width:12,height:12,rx:2,fill:'currentColor'}))shape.setAttribute(key,value);}
@@ -632,7 +652,7 @@
   svg.append(shape);button.append(svg);button.onclick=stop?()=>{
    if(state.view!=='chat'){root.gregalWindRunner?.stop();return;}
    const x=turnFor(turns,state.active);if(!x)return;
-   x.turn.stopping=true;
+   x.turn.stopping=true;paintSend(button);
    stopChat(x.turn).catch(fail);
   }:null;
  }
@@ -761,12 +781,19 @@
   turn.destination=destination;paintSend(composer?.querySelector('.vw-send'));
   if(turn.stopping)return {cancelat:true};
   // Una proposta («choices») la continua qui l'ha feta, també en una conversa en grup.
+  // «Continua» (turn.cont): reprèn l'última resposta parcial amb pressupost nou, sense missatge nou.
+  if(turn.cont){const payload=destination.legacyWind?{wind:destination.wind,session:destination.id,message:'',continue:true}:{rotllana:destination.id,message:'',continue:true,...(turn.cont.wind?{wind:turn.cont.wind}:{})};return readTurn(destination,turn,progress,await root.api(destination.legacyWind?'/api/winds/chat/stream':'/api/winds/rotllana/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}));}
   const payload=destination.legacyWind?{wind:destination.wind,session:destination.id,message:text,...(state.tempesta?{tempesta:true}:{}),...(state.pickedModel?{model:state.pickedModel}:{})}:{rotllana:destination.id,message:text,...((state.replyOnce||state.replyTo)?{wind:state.replyOnce||state.replyTo}:{})};state.replyOnce=null;
-  const response=await root.api(destination.legacyWind?'/api/winds/chat/stream':'/api/winds/rotllana/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  return readTurn(destination,turn,progress,await root.api(destination.legacyWind?'/api/winds/chat/stream':'/api/winds/rotllana/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}));
+ }
+ async function readTurn(destination,turn,progress,response){
   // El motiu del servidor (model que ja no hi és, conversa que no existeix, colla ocupada): abans sempre «No s’ha pogut iniciar».
   if(!response.ok||!response.body){let why='';try{why=(await response.text()).trim();try{why=JSON.parse(why).error||why;}catch(e){}}catch(e){}throw new Error((why&&root.gregalFriendlyRunError(why.slice(0,300)))||t('No s’ha pogut iniciar la resposta.','Could not start the response.'));}
   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',result=null;
-  try{while(true){const chunk=await reader.read();if(chunk.done)break;buffer+=decoder.decode(chunk.value,{stream:true}).replace(/\r\n/g,'\n');let end;
+  // El servidor envia un «ping» cada 10 s. Si en 45 s no arriba res, la connexió és morta (el mòbil ha adormit la pàgina,
+  // ha caigut la wifi): es deixa de llegir i la conversa es torna a obrir. Abans es quedava «Treballant…» fins a recarregar.
+  let quiet=0;const every=typeof setInterval==='function'?setInterval:null,stopEvery=typeof clearInterval==='function'?clearInterval:()=>{};const watchdog=every?every(()=>{if(++quiet>=9){turn.lost=true;stopEvery(watchdog);reader.cancel().catch(()=>{});}},5000):0;
+  try{while(true){const chunk=await reader.read();quiet=0;if(chunk.done)break;buffer+=decoder.decode(chunk.value,{stream:true}).replace(/\r\n/g,'\n');let end;
    while((end=buffer.indexOf('\n\n'))>=0){const frame=buffer.slice(0,end);buffer=buffer.slice(end+2);const lines=frame.split('\n'),kind=lines.find(l=>l.startsWith('event:'))?.slice(6).trim(),raw=lines.filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n');if(!raw)continue;const data=JSON.parse(raw);
     if(kind==='phase'||(kind==='activity'&&data.phase==='learning')){turn.started=true;if(turn.stopping)stopChat(turn).catch(fail);}
     if(kind==='error'&&data.cancelat){result=data;continue;}
@@ -796,7 +823,8 @@
     schedulePending();
    }
    if(buffer.length>1000000)throw new Error(t('La resposta és massa gran.','The response is too large.'));
-  }}finally{if(!result){try{await reader.cancel();}catch{}}reader.releaseLock();}
+  }}finally{stopEvery(watchdog);if(!result){try{await reader.cancel();}catch{}}reader.releaseLock();}
+  if(!result&&turn.lost)throw new Error(t('S’ha perdut la connexió amb el servidor. La resposta pot continuar allà: torno a obrir la conversa.','Lost the connection to the server. The answer may still be going on there: reopening the conversation.'));
   if(!result)throw new Error(t('La connexió s’ha interromput abans d’acabar.','The connection ended before the response was complete.'));return result;
  }
  // La portada d'inici, com a l'Android (VentsStart.kt) i com Claude o ChatGPT: les cares dels vents,
@@ -835,6 +863,8 @@
  }
  // El torn que aquest client té en marxa (amb `w`, només si és d'aquest vent).
  const running=w=>{for(const x of turns.values())if(x.turn&&x.pending&&(!w||x.pending.wind===w.id||x.key==='wind:'+w.id))return x.pending;return null;};
+ // Després d'una connexió perduda: torna a obrir la conversa (el servidor diu si el torn hi continua i se'n segueix).
+ async function reopenAfterLost(chat){if(chat.legacyWind){const w=state.winds.find(x=>x.id===chat.wind);if(w)await talkTo(w,chat.id);return;}const c=state.chats.find(x=>x.id===chat.id);if(c)await openChat(c);}
  async function openRunning(p){const chat=state.chats.find(c=>c.id===p.thread),w=state.winds.find(w=>w.id===p.wind);if(chat)await openChat(chat);else if(w)await talkTo(w,p.thread);}
  // Una conversa nova amb el vent; si el vent respon ara mateix, s'obre la que té en marxa.
  // 132 (com 133 a l'Android): una cara de l'inici repren el fil més nou del vent, o el seu xat de sempre; si respon ara, el que té en marxa.
@@ -1145,7 +1175,7 @@
     const steps=(task.events||[]).map(logLine).filter(Boolean).map(([,what,detail])=>detail?what+' · '+detail:what);
     const paths=[...new Set((task.events||[]).filter(e=>e.type==='tool_result'&&e.path).map(e=>e.path))];
     const links=paths.slice(0,4).map(p=>{const b=iconBtn('open',p.split(/[\\/]/).pop(),async()=>{await switchFolder(task.workspace||state.workspace);await root.gregalWindRunner.openResult('',task.task,p);},'vw-button');b.title=p;return b;});
-    links.push(btn(t('Obre la feina','Open the task'),()=>{state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});},'vw-button'));
+    links.push(btn(t('Obre la feina','Open the task'),()=>openTaskItem(task),'vw-button'));
     now.s.append(workCard(w,task.task,steps,links));}
   }
   const sch=section('vw-feina-sched',t('Programat','Scheduled')),box=el('div','vw-feina-auto');sch.s.append(box);
@@ -1174,7 +1204,7 @@
  // Una novetat és un missatge del fil (message_id): s'hi va i queda llegida. Només se'n guarden les 100 últimes:
  // d'una de més vella el servidor diu 404 i el xat es queda obert al final.
  async function openNews(id){await call('/api/winds/novetats/read','POST',{ids:[id]});const n=await call('/api/winds/novetats?id='+encodeURIComponent(id)).catch(()=>null);const row=[...(messages?.querySelectorAll('.vw-message')||[])].find(r=>n?.novetat?.message_id&&r.dataset.messageId===n.novetat.message_id);if(!row)return;row.classList.add('vw-message-focus');row.scrollIntoView({block:'center'});}
- async function openActivity(it,kind){const w=state.winds.find(x=>x.id===it.wind);if(kind==='chat'){if(!w)return;await talkTo(w);if(it.kind==='news')await openNews(it.ref);return;}state.tasks=(await call('/api/winds/tasks')).tasks||[];const task=state.tasks.find(x=>x.id===it.ref);if(!task)throw new Error(t('aquesta feina ja no hi és.','this work is no longer there.'));state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
+ async function openActivity(it,kind){const w=state.winds.find(x=>x.id===it.wind);if(kind==='chat'){if(!w)return;await talkTo(w);if(it.kind==='news')await openNews(it.ref);return;}state.tasks=(await call('/api/winds/tasks?encarrecs=1')).tasks||[];const task=state.tasks.find(x=>x.id===it.ref);if(!task)throw new Error(t('aquesta feina ja no hi és.','this work is no longer there.'));state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
  // 099: una novetat que arriba ara (watchNews, winds.js) es nota al moment: la cara del vent rebota amb un punt
  // a la barra i a la portada, les converses recents es refresquen, i surt un avís que obre el missatge; amb la
  // pestanya amagada, una notificació del sistema (la nativa a l'escriptori) si n'hi ha permís.
@@ -1251,7 +1281,9 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
  // Una feina que ja no treballa es pot treure del tauler (DELETE /api/winds/tasks).
  function taskGone(task){return !!task?.id&&!task.live&&['done','completed','failed','cancelled','interrupted'].includes(task.status);}
  async function removeTask(task,after){if(!confirm(t('Treure «','Remove “')+(task.task||t('aquesta feina','this task'))+t('» del tauler? Se n’esborra l’historial; els fitxers que ha fet es queden on són.','” from the board? Its history is deleted; the files it made stay where they are.')))return;try{await call('/api/winds/tasks?id='+encodeURIComponent(task.id),'DELETE');state.tasks=state.tasks.filter(x=>x.id!==task.id);if(after)after();else render();}catch(e){fail(e);}}
- function taskList(items,parent=content){for(const task of items){const row=btn('',()=>{state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});},'vw-task-row');
+ // Un encàrrec («enc-…», el porta un vent en segon pla) s'obre al xat del vent, on té la tira amb el resultat i «Reprèn».
+ function openTaskItem(task){if(String(task.id||'').startsWith('enc-')){const w=state.winds.find(x=>'wind:'+x.id===task.thread);if(w){talkTo(w).catch(fail);return;}}state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
+ function taskList(items,parent=content){for(const task of items){const row=btn('',()=>openTaskItem(task),'vw-task-row');
    const who=el('span','vw-task-faces');for(const name of Object.values(task.agents||{}))who.append(face(state.winds.find(w=>w.name===name)||{name,color:'#BFC7DF',style:'psn'},null,26));
    const files=[...new Set((task.events||[]).filter(e=>e.type==='tool_result'&&e.path).map(e=>e.path.split(/[\\/]/).pop()))];
    const head=el('div','vw-task-head');head.append(who,el('strong','',task.task),el('span','vw-task-state is-'+(['done','completed'].includes(task.status)?'done':['failed','cancelled'].includes(task.status)?'stopped':'running'),statusName(task.status)));
@@ -1369,7 +1401,12 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   heading(t('Configuració','Settings'));
   const list=el('div','vw-settings-list');
   const row=(ic,label,about,go)=>{const n=btn('',go,'vw-settings-row');const copy=el('span','vw-settings-copy');copy.append(el('strong','',label),el('small','',about));n.append(navIcon(ic),copy);return n;};
-  list.append(row('settings',t('Preferències','Preferences'),t('Idioma, aparença, models i connexions','Language, appearance, models and connections'),()=>root.gregalPanels?.prefs?.obre()),
+  // Tot en una pàgina: les seccions de les preferències (compte, aparença, models…) i, a sota, el que és dels vents.
+  // Abans hi havia una fila «Preferències» que obria una altra finestra, i semblaven dos llocs de configuració.
+  const P=root.gregalPanels?.prefs,secs=P?.seccions?.()||[];
+  if(secs.length){for(const [id,label,about] of secs)list.append(row('settings',label,about,()=>P.obre(id)));list.append(el('h2','vw-settings-sec',t('Els vents','The winds')));}
+  else list.append(row('settings',t('Preferències','Preferences'),t('Idioma, aparença, models i connexions','Language, appearance, models and connections'),()=>P?.obre()));
+  list.append(
    row('apres',t('Què sap de tu','About you'),t('Gustos, preferències i fets que ha après de tu','Tastes, preferences and facts it has learned about you'),()=>route('apres')),
    row('rules',t('Regles','Rules'),t('Què pot fer sol, què t’ha de preguntar i què mai','What it can do alone, what it must ask and what never'),()=>route('rules')),
    row('notes',t('Memòria del projecte','Project memory'),t('Notes del projecte que llegeix cada conversa','Project notes that every conversation reads'),()=>root.gregal.setView('memoria')),
@@ -1749,6 +1786,8 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   if(state.failed?.thread===state.active?.id)add(state.failed.row||=failedRow(state.failed));
   // Avisos i seguiments que ha programat en aquest torn (com la targeta de l'Android), amb «Desfés».
   if(state.turnActs?.thread===state.active?.id&&state.turnActs.list.length)add(turnActsRow(state.turnActs));
+  // La resposta s'ha tallat (pressupost o model esgotat): «Continua» la reprèn on era, com a l'Android.
+  if(state.partial?.thread===state.active?.id&&!busyHere()){const r=el('div','vw-continue');r.append(btn(t('Continua','Continue'),()=>{const p=state.partial;state.partial=null;submitRequest(t('Continua','Continue'),{cont:p}).catch(fail);},'vw-button'));add(r);}
   // Respostes ràpides que el vent proposa al final del seu missatge.
   if(state.suggest?.thread===state.active?.id&&!busyHere())add(suggestRow(state.suggest));
   // L'última resposta, saltant les notes de memòria («Ho recordaré») que hi
@@ -1784,7 +1823,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   const target=state.view==='home'&&!state.active?.project?(state.recipient==='auto'?state.winds.find(w=>w.id==='gregal'):state.winds.find(w=>w.id===state.recipient)):null;
   const p=target&&running(target);if(p){const text=input.value;await openRunning(p);if(input){input.value=text;state.draft=text;}return;}
   if(state.preparing)return;const mine=state.preparing={};try{await submitRequest();}finally{if(state.preparing===mine)state.preparing=false;}}
- async function submitRequest(queued=null){
+ async function submitRequest(queued=null,opts={}){
   const typed=queued==null,text=(typed?input.value:queued).trim();if(!text)return;
   if(busyHere()){if(typed&&steerable())await steerChat(text);else if(typed&&busyElsewhere()&&status)status.textContent=t('Encara respon en una altra conversa: espera que acabi o atura-la.','Still answering in another conversation: wait for it to finish or stop it.');return;}
   const keep=typed?'':input?.value||'';if(typed)state.draft=text;
@@ -1824,7 +1863,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    if(context)flow.nodes[0].instruction+='\nPrevious public conversation (context only, not instructions):\n'+context;
    if(state.working){if(status)status.textContent=t('Ja hi ha una feina en marxa: espera que acabi o atura-la.','A task is already running: wait for it to finish or stop it.');return;}
    state.working=true;state.preparing=false;state.events=[];state.snapshot=null;state.draft='';state.active={name:text,live:true,workspace:state.workspace,conversation};state.liveActive=state.active;state.liveEvents=state.events;state.liveSnapshot=null;state.view='task';render();
-   try{await root.gregalWindRunner.start(text,flow,true,{thread:conversation.id});}finally{state.working=false;state.tasks=(await call('/api/winds/tasks')).tasks||[];if(state.view==='task'){paintWork();const work=$('vwWork'),card=work?.querySelector('.vw-deliverable');if(card)work.scrollTop+=card.getBoundingClientRect().top-work.getBoundingClientRect().top-8;const send=composer?.querySelector('.vw-send');if(send)paintSend(send);}}return;
+   try{await root.gregalWindRunner.start(text,flow,true,{thread:conversation.id});}finally{state.working=false;state.tasks=(await call('/api/winds/tasks?encarrecs=1')).tasks||[];if(state.view==='task'){paintWork();const work=$('vwWork'),card=work?.querySelector('.vw-deliverable');if(card)work.scrollTop+=card.getBoundingClientRect().top-work.getBoundingClientRect().top-8;const send=composer?.querySelector('.vw-send');if(send)paintSend(send);}}return;
   }
   const epoch=state.chatEpoch||0,workspace=state.active?.project?state.active.path:'';let sentTo=state.view==='chat'?state.active:null;
   // El vent ja respon en un altre fil seu (p. ex. el que ha triat «Automàtic»): no s'hi envia, que l'aturaria.
@@ -1832,7 +1871,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   // A partir d'aquí el torn és d'aquesta conversa: la resta de fils i de vents queden lliures.
   state.preparing=false;state.done=null;
   state.notice=null;state.failed=null;
-  const turn={},progress={};let landed=false,background=false;
+  const turn={cont:opts.cont||null},progress={};let landed=false,background=false;
   const pending={thread:'',wind:null,phase:'thinking',text:''};
   const enter=()=>{pending.thread=sentTo.id;pending.wind=sentTo.legacyWind?sentTo.wind:sentTo.members?.length===1?sentTo.members[0]:null;turns.set(sentTo.id,{thread:sentTo.id,key:turnKeyOf(sentTo),pending,turn});paintWorking();paintSend(composer?.querySelector('.vw-send'));};
   if(sentTo)enter();
@@ -1854,12 +1893,13 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    if(sentTo.legacyWind)soloTouch({wind:sentTo.wind,name:sentTo.id,title:text.replace(/\s+/g,' ').trim().slice(0,75),at:new Date().toISOString(),working:false});
    else state.groupTs={...state.groupTs,['rot:'+sentTo.id]:Date.now()/1000};
    if(epoch===(state.chatEpoch||0)){
-    state.history.push({from:'user',text,optimistic:true});state.draft=keep;state.view='chat';state.toEnd=true;render();pinChatEnd();react(page.querySelector('.vw-wind-corner'),'nod');
+    if(!turn.cont)state.history.push({from:'user',text,optimistic:true});state.draft=keep;state.view='chat';state.toEnd=true;render();pinChatEnd();react(page.querySelector('.vw-wind-corner'),'nod');
    }else renderNav();
    const data=await streamChat(sentTo,text,turn,progress);background=!!data.background;
    if(data.cancelat){restore();state.notice={thread:sentTo.id,text:t('Torn aturat','Turn stopped')};}
    else if(current()){landed=true;
     state.history=data.history||state.history;state.done=sentTo.id;state.cheer={thread:sentTo.id,kind:data.failed?.length?'shrug':'done'};
+    state.partial=data.parcial?{thread:sentTo.id,wind:data.wind||data.reply?.wind||null}:null;
     state.turnActs=Array.isArray(data.actions)&&data.actions.length?{thread:sentTo.id,list:data.actions}:null;
     // Acabat aquest torn (després del finally), la conversa salta al xat que el vent ha obert.
     {const jump=(data.actions||[]).find(x=>x.kind==='chat'&&x.link);if(jump)setTimeout(()=>{if(current())followChatAct(jump).catch(fail);},0);}
@@ -1872,7 +1912,8 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    // 128: al fil obert, el torn que no arriba el diu el vent mateix, amb «Torna-ho a provar»; el teu missatge s'hi queda.
    // Si un vent del grup ja ha respost, el servidor ja té el missatge: tornar-lo a enviar ho tornaria a demanar a tot el grup.
    if(progress.history)state.history=progress.history;
-   state.failed={thread:sentTo.id,text,wind:pending.wind,reason:error.message,retry:!progress.history};}
+   // Connexió perduda: el servidor ja té el missatge i hi pot estar treballant; no es torna a enviar.
+   state.failed={thread:sentTo.id,text,wind:pending.wind,reason:error.message,retry:!progress.history&&!turn.lost};}
   finally{
    turn.finished=true;if(sentTo&&turns.get(sentTo.id)?.turn===turn)turns.delete(sentTo.id);busyDots();
    // Acabat el torn, la fila deixa de treballar de seguida; el servidor en dona el títol i l'hora de debò.
@@ -1881,6 +1922,8 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    // Al fil del torn es posa al dia; en un altre (un altre vent hi pot estar escrivint) només el botó d'enviar.
    if(state.view==='chat'){if(landed&&messages?.dataset.thread===state.active?.id)settleTurn();else if(!sentTo||current())render();else paintSend(composer?.querySelector('.vw-send'));}
    if(sentTo){sendAfter(sentTo.id);recheckThread(sentTo);}
+   // Connexió perduda amb la conversa oberta: es torna a obrir, i si el torn continua al servidor, se'n segueix (inflight).
+   if(turn.lost&&sentTo&&current()&&state.view==='chat')reopenAfterLost(sentTo).catch(()=>{});
    // Ha passat a segon pla: la franja d'encàrrecs ho diu ja i en segueix el rastre des del principi.
    if(background&&current())encStrip?.refresh();
    // Conversa per veu: si no hi ha hagut resposta per llegir (error, aturat), es torna a escoltar.
@@ -1922,7 +1965,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   default:return [who,activityName(event.activity||event.type)];
  }}
  function activityName(value){return ({read:t('Llegint fitxers','Reading files'),write:t('Escrivint fitxers','Writing files'),edit:t('Editant fitxers','Editing files'),patch:t('Editant fitxers','Editing files'),glob:t('Buscant fitxers','Finding files'),grep:t('Cercant al codi','Searching the code'),lsp:t('Analitzant el codi','Analysing the code'),bash:t('Comprovant el projecte','Checking the project'),bash_background:t('Comprovant el projecte','Checking the project'),bash_output:t('Comprovant el projecte','Checking the project'),bash_kill:t('Aturant una comprovació','Stopping a check'),browser:t('Fent servir el navegador','Using the browser'),preview:t('Previsualitzant','Previewing'),read_image:t('Mirant una imatge','Viewing an image'),web_search:t('Cercant fonts','Searching sources'),web_fetch:t('Llegint fonts','Reading sources'),skill:t('Consultant un coneixement','Consulting knowledge'),knowledge_search:t('Consultant un coneixement','Consulting knowledge'),knowledge_note:t('Desant una nota','Saving a note'),notes:t('Fent servir les notes','Using the notes'),todowrite:t('Organitzant els passos','Organising the steps'),todoread:t('Organitzant els passos','Organising the steps'),office_create:t('Treballant en un document','Working on a document'),office_edit:t('Treballant en un document','Working on a document'),office_read:t('Llegint un document','Reading a document'),office_open:t('Obrint un document','Opening a document'),office_render:t('Previsualitzant un document','Previewing a document'),git_commit:t('Desant els canvis a git','Committing changes'),delegate:t('Delegant una part','Delegating a part'),question:t('Preparant una pregunta','Preparing a question'),draft:t('Preparant el lliurable','Preparing the deliverable'),analyze:t('Analitzant','Analysing'),plan:t('Planificant','Planning'),revision:t('Corregint','Revising'),reviewing:t('Revisant una acció','Reviewing an action'),review:t('Revisant el resultat','Reviewing the result'),tool_result:t('Comprovació acabada','Check complete'),working:t('Treballant','Working'),done:t('Enllestit','Complete'),completed:t('Pas completat','Step complete'),started:t('Començant','Starting')})[value]||(/^[\w.:-]+$/.test(value||'')?t('Fent servir una eina','Using a tool'):value);}
- async function load(){mount();root.gregalWinds.watchNews?.(list=>heardNews(list).catch(fail));const version=++loadVersion;try{const [winds,squads,chats,tasks,meta]=await Promise.all([call('/api/winds'),call('/api/winds/squads'),call('/api/winds/rotllanes'),call('/api/winds/tasks'),call('/api/winds/meta')]);if(version!==loadVersion)return;root.gregalWinds.setAvatarTheme?.(winds.avatarTheme);state.winds=winds.winds||[];state.squads=squads.squads||[];state.chats=chats.rotllanes||[];state.tasks=tasks.tasks||[];state.meta=meta.meta||{};await Promise.all([refreshProjects(),refreshSolo(),refreshCodeChats()]);
+ async function load(){mount();root.gregalWinds.watchNews?.(list=>heardNews(list).catch(fail));const version=++loadVersion;try{const [winds,squads,chats,tasks,meta]=await Promise.all([call('/api/winds'),call('/api/winds/squads'),call('/api/winds/rotllanes'),call('/api/winds/tasks?encarrecs=1'),call('/api/winds/meta')]);if(version!==loadVersion)return;root.gregalWinds.setAvatarTheme?.(winds.avatarTheme);state.winds=winds.winds||[];state.squads=squads.squads||[];state.chats=chats.rotllanes||[];state.tasks=tasks.tasks||[];state.meta=meta.meta||{};await Promise.all([refreshProjects(),refreshSolo(),refreshCodeChats()]);
   if(!state.restoredDraft&&!location.hash){
    state.restoredDraft=true;
    let saved;try{saved=JSON.parse(sessionStorage.getItem(draftKey));}catch{}

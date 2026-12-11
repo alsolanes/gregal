@@ -343,7 +343,7 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 			if nullOutput(strings.ToLower(a)) || reRedirect.MatchString(a) {
 				continue
 			}
-			if target := enWorkDir(a, workDir); !insideDir(target, projectDir, home) {
+			if target := enWorkDir(a, workDir); !insideDir(target, projectDir, home) && !insideTemp(target) {
 				if target != a {
 					// Després d'un cd, el camí sencer: la targeta ha de poder dir on és.
 					return Risk{"delete", prog + ` "` + filepath.ToSlash(target) + `"`}, true
@@ -354,7 +354,7 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 	case "find":
 		if has("-delete") || has("-exec") && strings.Contains(seg, " rm ") {
 			for _, a := range args {
-				if !strings.HasPrefix(a, "-") && !insideDirRoot(enWorkDir(a, workDir), projectDir, home, true) {
+				if !strings.HasPrefix(a, "-") && !insideDirRoot(enWorkDir(a, workDir), projectDir, home, true) && !insideTemp(enWorkDir(a, workDir)) {
 					return Risk{"delete", short()}, true
 				}
 				break
@@ -504,6 +504,45 @@ func localhostURL(args []string) bool {
 // insideDir diu si el camí p cau dins la carpeta del projecte. Camins amb
 // variables de shell, ~ o relatius amb .. que en surten, no.
 func insideDir(p, projectDir, home string) bool { return insideDirRoot(p, projectDir, home, false) }
+
+// insideTemp: un camí dins de la carpeta temporal (/tmp/prova, $TMPDIR/x, %TEMP%\x). Hi van
+// les proves que l'agent fa i en treu; abans cada «rm -rf /tmp/prova» parava el torn per demanar
+// permís. La carpeta temporal sencera o un glob al primer nivell (rm -rf /tmp/*) sí que pregunten:
+// esborrarien coses d'altres programes.
+func insideTemp(p string) bool {
+	p = strings.TrimSpace(strings.Trim(p, `"'`))
+	for _, v := range []string{"$TMPDIR", "${TMPDIR}", "$TEMP", "${TEMP}", "$TMP", "${TMP}", "%TEMP%", "%TMP%", "$env:TEMP", "$env:TMP"} {
+		if len(p) > len(v) && strings.EqualFold(p[:len(v)], v) && (p[len(v)] == '/' || p[len(v)] == '\\') {
+			return tempChild(p[len(v)+1:])
+		}
+	}
+	p = filepath.ToSlash(GitBashDrive(p))
+	// Només els noms de la carpeta temporal tal com els escriu el model (/tmp, $TMPDIR): un camí
+	// absolut qualsevol que hi vagi a parar (C:\Users\…\Temp\…) continua preguntant.
+	for _, r := range []string{"/tmp", "/var/tmp"} {
+		r = strings.TrimRight(r, "/")
+		if r == "" || len(p) <= len(r)+1 || !strings.EqualFold(p[:len(r)+1], r+"/") {
+			continue
+		}
+		return tempChild(p[len(r)+1:])
+	}
+	return false
+}
+
+// tempChild: el que hi ha sota la carpeta temporal és una cosa concreta, no tota la carpeta.
+func tempChild(rest string) bool {
+	rest = filepath.ToSlash(rest)
+	first, _, _ := strings.Cut(strings.TrimLeft(rest, "/"), "/")
+	if first == "" || first == "." || first == ".." || strings.ContainsAny(first, "*?[") {
+		return false
+	}
+	for _, part := range strings.Split(rest, "/") {
+		if part == ".." {
+			return false
+		}
+	}
+	return true
+}
 
 // insideDirRoot: amb allowRoot, la carpeta del projecte mateixa també compta com a dins
 // (un punt de cerca de find, no un esborrat).

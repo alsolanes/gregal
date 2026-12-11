@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## v2.0.8 - 2026-12-11 - Configuració en un lloc, adjuntar a Vents, «Continua» al web i /tmp sense preguntar
+
+**Nou al web**
+- **Pots adjuntar a Vents.** Hi ha un clip al costat del camp d'escriure, i també pots enganxar o deixar-hi anar el fitxer. Accepta fotos, PDF, Word, Excel o PowerPoint, com a l'Android.
+- **Les respostes tallades tenen «Continua».** Les que s'acaben a mitja feina, perquè s'ha esgotat el pressupost o el model, es reprenen on eren, com a l'Android.
+
+**El que es perdia**
+- **Feina (web) mostra els encàrrecs en segon pla.** Abans només sortien a la tira del xat del vent, i un d'acabat fa més d'un dia no es trobava enlloc. Si en cliques un, s'obre el xat del vent.
+- **Desat recull totes les converses de cada vent.** Abans només mirava la conversa activa, i el que s'havia fet a les anteriors no hi sortia.
+
+**Aturar i esperar**
+- **Aturar diu la veritat.** Si no s'ha pogut aturar res, l'app ho diu i la feina continua en marxa. Abans sortia «Aturat» igualment. Al web de Codi, si el servidor diu que no hi havia res en marxa, la pantalla es tanca.
+- **Vents (web): una connexió que cau ja no es queda «Treballant…» per sempre.** Si en 45 segons no arriba res del servidor, Vents torna a obrir la conversa i segueix la resposta si encara hi treballa.
+- **Vents (web): ■ respon de seguida.** Si la resposta encara és a la cua, el botó diu «Aturant…» i s'atura quan comença.
+
+**Permisos**
+- **Esborrar les proves de /tmp ja no demana permís.** Per exemple, `rm -rf /tmp/prova` o `$TMPDIR/x`. La carpeta temporal sencera, un `/tmp/*` o sortir-ne amb `..` encara el demanen.
+
+**Configuració**
+- **Configuració, tota en un lloc.** A Vents hi entres per «Configuració» de la barra lateral. A la pàgina hi surten totes les seccions: compte i connexió, general, aparença, models, permisos, habilitats, connexions, funcions opcionals i servidor, i a sota les dels vents. Abans hi havia tres botons de Configuració i una fila «Preferències» que obria una altra finestra.
+- **La densitat canvia l'espai entre missatges**, a Vents i a Codi. Abans era fix.
+
 ## v2.0.7 - 2026-12-11 - Repàs: el que no es veia, els errors amagats i les esperes sense fi
 
 **El que no es veia**

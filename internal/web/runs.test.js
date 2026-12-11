@@ -267,7 +267,8 @@ test("cancelOutcome només diu aturat amb un 2xx i cancelled:true", async () => 
   assert.equal(await cancelOutcome(res(true, { ok: true, cancelled: true })), true);
   // Torn encuat: el servidor respon ok però no l'atura.
   assert.equal(await cancelOutcome(res(true, { ok: true, cancelled: false })), false);
-  assert.equal(await cancelOutcome(res(false, { cancelled: true })), false);
-  assert.equal(await cancelOutcome(res(true)), false);
-  assert.equal(await cancelOutcome(null), false);
+  // No s'ha pogut demanar (error, sense resposta): null, el torn es queda ocupat.
+  assert.equal(await cancelOutcome(res(false, { cancelled: true })), null);
+  assert.equal(await cancelOutcome(res(true)), null);
+  assert.equal(await cancelOutcome(null), null);
 });
