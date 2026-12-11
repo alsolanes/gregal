@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v2.0.19 - 2026-12-11 - Vents es llegeix com un assistent personal
+
+- **La barra de Vents només porta el títol de cada conversa.** Fora les cares i l'hora a cada fila; a la dreta, només la marca d'estat (t'espera, treballant o novetat).
+- **El fil és una columna de lectura.** La resposta és text gran, sense el nom del vent quan en parla un de sol. Copia, desa i comparteix surten en passar-hi per sobre.
+- **Quan l'aprovació ja és al fil, el text «Espero el teu permís per continuar: …» no es repeteix.**
+- **Mentre treballa, una sola línia que brilla amb el que fa.** La capçalera diu «Treballant…» en gris i «T'espera» en ambre, i el botó d'aturar ja no fa pampallugues.
+- **La portada té la caixa oberta:** el model, adjuntar i la veu a la vista, i exemples per començar. Les converses recents ja són a la barra.
+- **A l'Android, Vents fa servir els mateixos grisos neutres que el web.** Abans era blau marí. El compositor ja no s'envolta d'un anell de llum de colors, la capçalera d'un vent diu el nom i l'estat (sense la pastilla de l'ofici) i «Atura» només és el botó del compositor.
+
 ## v2.0.18 - 2026-12-11 - Vents: una sola llista de converses i saps qui t'espera
 
 - **La barra lateral de Vents és una sola llista de converses.** Vents sols, grups i xats de codi, ordenats per dies (Avui, Ahir, Aquesta setmana, Abans), amb les preferides a dalt. Abans un vent sortia dues vegades (a «Converses» i a «Vents») i hi havia sis seccions que es trepitjaven.
