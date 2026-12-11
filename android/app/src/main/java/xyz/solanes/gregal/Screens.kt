@@ -550,17 +550,9 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val opening = msgs.isEmpty() && !needsProvider
     val composerArea: @Composable (Modifier) -> Unit = { areaModifier ->
             Column(areaModifier) {
-                if (st.agentBusy && !sending) AgentBusyStrip(lang)
-                if (queued) {
-                    Surface(
-                        color = CodeDark, shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp),
-                    ) {
-                        Text(tr(lang, "app.chat.queued"),
-                            color = Sea, fontSize = GregalSize.small, textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-                    }
-                }
+                // Avisos sobre el compositor: una línia gris, no una caixa de l'accent.
+                if (st.agentBusy && !sending) CodiNotice(tr(lang, "app.chat.busyNotice"))
+                if (queued) CodiNotice(tr(lang, "app.chat.queued"))
                 if (planning || plan != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -899,7 +891,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         contentType = { ri -> when (val r = rows[ri]) { is UiRow.Day -> 0; is UiRow.Msg -> r.msg.kind.hashCode() } },
                     ) { ri ->
                         when (val r = rows[ri]) {
-                            is UiRow.Day -> DayDivider(r.label)
+                            is UiRow.Day -> CodiDayDivider(r.label)
                             is UiRow.Msg -> {
                                 val m = r.msg
                                 val index = r.index
@@ -1131,16 +1123,6 @@ fun PairButton(label: String, primary: Boolean, enabled: Boolean, busy: Boolean 
 }
 
 @Composable
-fun AgentBusyStrip(lang: String) {
-    Surface(color = CodeDark, shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp)) {
-        Text(tr(lang, "app.chat.busyNotice"),
-            color = Sea, fontSize = GregalSize.small, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-    }
-}
-
-@Composable
 fun ModeBadge(mode: String, modifier: Modifier = Modifier, lang: String = "ca") {
     val label = tr(lang, when (mode) {
         "chat", "inspect" -> "app.modeBadgeChat"
@@ -1184,21 +1166,6 @@ fun chatRows(msgs: List<ChatMsg>, lang: String = "ca"): List<UiRow> {
         out += UiRow.Msg(m, i)
     }
     return out
-}
-
-/** Divisor de dia centrat amb filets. */
-@Composable
-fun DayDivider(label: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        HorizontalDivider(Modifier.weight(1f), color = Muted.copy(alpha = 0.35f))
-        Surface(color = CodeDark, shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.padding(horizontal = 8.dp)) {
-            Text(label, color = Muted, fontSize = GregalSize.label,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
-        }
-        HorizontalDivider(Modifier.weight(1f), color = Muted.copy(alpha = 0.35f))
-    }
 }
 
 /** Punt viu que respira per a l'agent actiu. */
@@ -1477,10 +1444,8 @@ fun MsgRow(m: ChatMsg, stable: Int, lang: String = "ca", onCopyNotice: () -> Uni
             m.text, Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp),
             color = Muted, fontSize = GregalSize.body, fontStyle = FontStyle.Italic,
         )
-        m.kind == "error" -> Text(
-            m.text, Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp),
-            color = if (LocalPal.current.dark) Red else LightPal.red, fontSize = GregalSize.body,
-        )
+        // Un títol que es llegeix i el text cru plegat (abans, tot en vermell).
+        m.kind == "error" -> CodiErrorCard(m.text, lang)
         // L'animació corre un sol cop per missatge nou (clau = posició):
         // el streaming actualitza el text al mateix índex sense rellançar-la.
         else -> {
@@ -1592,7 +1557,10 @@ internal fun CodeOpening(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.aligned(BiasAlignment.Vertical(-0.2f)),
             ) {
-                OpeningGreeting(greeting)
+                // La salutació, sobria: tinta, pes mitjà (com la portada de la web a Codi).
+                Text(greeting, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 32.sp, fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.4).sp), color = Ink, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 28.dp).testTag("opening-greeting"))
                 Spacer(Modifier.height(24.dp))
                 composer(Modifier.fillMaxWidth().widthIn(max = ChatMaxWidth))
                 if (mine.isNotEmpty()) {
