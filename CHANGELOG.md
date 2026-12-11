@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v2.0.17 - 2026-12-11 - El mode Codi de l'Android té l'aspecte nou
+
+- **El mode Codi de l'Android fa servir els mateixos colors neutres que la web.** Grisos sense to blau, en fosc i en clar, i la lletra del sistema. El teu missatge és una bombolla gris arrodonida i la resposta és text pla. Vents no canvia.
+- **El compositor és una caixa arrodonida amb el botó d'enviar rodó i del color del text.** Abans tenia una ombra gran, una vora de color i el botó de color.
+- **La feina d'un torn és una línia: «Ha treballat 6s · 3 eines ›».** Oberta, hi ha una fila per eina: el verb, el fitxer i, si l'ha editat, «+4 −1». Cada fila s'obre i ensenya la sortida. Mentre treballa, només surt una línia que brilla amb el que fa i el temps. Abans era una targeta amb vora, una franja animada i punts de colors.
+- **Les edicions es veuen com un diff.** Cada línia porta el número, el signe i un fons verd (afegit) o vermell (tret). Abans sortia el text del diff tal qual, amb les marques del bloc de codi.
+- **«Pensant» és un desplegable gris.** Obert, ensenya el que pensa el model amb una ratlla a l'esquerra.
+- **Els errors es llegeixen.** Diuen en una frase què ha passat, i el text tècnic queda plegat a «Mostra els detalls». Abans eren un bloc vermell de text cru.
+- **Els avisos (feina en curs, missatge a la cua) i el separador de dies són grisos i discrets.** La salutació de la portada és més petita.
+
 ## v2.0.16 - 2026-12-11 - El mode Codi es llegeix com un agent de codi d'escriptori
 
 - **El mode Codi té un aspecte nou, a la web i a l'escriptori.** Colors neutres (grisos sense to blau) en fosc i en clar, i la lletra del sistema. El teu missatge és una bombolla gris i la resposta és text pla, sense caixes. Vents no canvia.
