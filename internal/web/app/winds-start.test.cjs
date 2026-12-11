@@ -154,7 +154,7 @@ test('opening Vents shows the start page: faces of the winds and the recent conv
   assert.match(rows[0].textContent, /Xaloc · yesterday/);
   assert.match(rows[1].textContent, /Organitza la setmana/);
   assert.match(rows[1].textContent, /Gregal · /);
-  assert.ok(!f.page.querySelector('.vw-prompts'), 'recent conversations take the place of the examples');
+  assert.ok(f.page.querySelector('.vw-prompts'), 'the starting examples stay (on a phone, CSS lets the recent list take their place)');
   assert.ok(!f.requests.some(r => r.url === '/api/winds/avui'), '«Today» has its own page');
 });
 
@@ -1233,7 +1233,7 @@ test('a new conversation shows in the sidebar the moment it is sent, working, an
   assert.equal(rows.length, 3, 'the new conversation is listed with the old ones');
   assert.equal(rows[0].querySelector('.vw-thread-label').textContent, 'Planeja el sopar de divendres', 'on top, with the message as title');
   assert.equal(rows[0].getAttribute('aria-current'), 'page', 'and selected');
-  assert.equal(rows[0].querySelector('svg').getAttribute('data-wind'), 'gregal', 'with the wind’s face');
+  assert.ok(!rows[0].querySelector('svg, canvas'), 'text only: no face on the row');
   assert.ok(working(rows[0]), 'it says the wind is working');
   assert.match(rows[0].textContent, /Working…/);
   assert.ok(!rows[0].querySelector('.vw-thread-when'), 'the dots take the place of the time');
@@ -1247,7 +1247,7 @@ test('a new conversation shows in the sidebar the moment it is sent, working, an
   assert.equal(rows.length, 3, 'the server thread replaced the provisional one, no duplicate');
   assert.equal(rows[0].querySelector('.vw-thread-label').textContent, 'Planeja el sopar de divendres');
   assert.ok(!rows.some(working), 'the working mark is gone once the turn ends');
-  assert.ok(rows[0].querySelector('.vw-thread-when'), 'the time is back');
+  assert.equal(rows[0].dataset.state, 'idle', 'and the row is calm again');
   assert.ok(f.requests.filter(r => r.url === '/api/winds/threads').length >= 2, 'the list was asked again after the turn');
 });
 
