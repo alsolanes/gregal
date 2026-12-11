@@ -260,3 +260,14 @@ test('a broken event stream continues after its last delivered cursor', async ()
   assert.equal(seen.filter(([kind])=>kind==='token').length,1);
   assert.equal(requests.some(r=>r.opts?.method==='POST'),false);
 });
+
+test("cancelOutcome només diu aturat amb un 2xx i cancelled:true", async () => {
+  const { cancelOutcome } = await module();
+  const res = (ok, body) => ({ ok, json: async () => { if (body === undefined) throw new Error("no json"); return body; } });
+  assert.equal(await cancelOutcome(res(true, { ok: true, cancelled: true })), true);
+  // Torn encuat: el servidor respon ok però no l'atura.
+  assert.equal(await cancelOutcome(res(true, { ok: true, cancelled: false })), false);
+  assert.equal(await cancelOutcome(res(false, { cancelled: true })), false);
+  assert.equal(await cancelOutcome(res(true)), false);
+  assert.equal(await cancelOutcome(null), false);
+});

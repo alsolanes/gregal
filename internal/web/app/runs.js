@@ -157,9 +157,17 @@ function sessionHeaders(session) {
   return { 'X-Gregal-Session': session };
 }
 
+// cancelOutcome diu si una resposta de cancel·lació ha aturat res de debò:
+// només un 2xx amb cancelled:true. Un torn encuat o un error no ho és.
+export async function cancelOutcome(response) {
+  if (!response || !response.ok) return false;
+  const body = await response.json().catch(() => null);
+  return !!body && body.cancelled === true;
+}
+
 async function sendCancel(id, session) {
-  if (!id) return;
-  try { await G().api('/api/v2/runs/' + encodeURIComponent(id) + '/cancel', { method: 'POST', body: '{}', headers: sessionHeaders(session) }); } catch (e) {}
+  if (!id) return false;
+  try { return await cancelOutcome(await G().api('/api/v2/runs/' + encodeURIComponent(id) + '/cancel', { method: 'POST', body: '{}', headers: sessionHeaders(session) })); } catch (e) { return false; }
 }
 
 export function parseFrame(frame) {

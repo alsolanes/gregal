@@ -3597,23 +3597,43 @@ function onSessionSwitch(id, st) {
 }
 // El lector SSE viu mentre dura el torn per poder-lo avortar amb ■ o Esc.
 let currentReader = null, currentAbort = null;
-function stopTurn() {
-  if (turnGroup && turnGroup.isConnected) turnGroup.dataset.stopped = '1';
+// Mentre s'espera la resposta d'una aturada, una segona premuda no en llança una altra.
+let aturantTorn = false;
+async function stopTurn() {
+  if (aturantTorn) return;
+  aturantTorn = true;
+  const sessio = window.gregalSession || 'default';
+  const control = window.gregalRunControls?.get(sessio);
+  // El torn es marca aturat abans de preguntar: si el final arriba mentre
+  // s'espera la resposta, no ha de sortir com a interromput.
+  const grup = turnGroup && turnGroup.isConnected ? turnGroup : null;
+  if (grup) grup.dataset.stopped = '1';
+  // Primer es demana al servidor i només es fa veure aturat si ho diu:
+  // un error (401, xarxa) o cancelled:false (torn encuat) vol dir que el
+  // torn segueix, i la vista s'ha de quedar ocupada per tornar-ho a provar.
+  let aturat = false;
+  try {
+    if (control) aturat = await control.cancel();
+    else {
+      const resposta = await api('/api/agent/cancel', {method:'POST', body:'{}'});
+      const cos = resposta && resposta.ok ? await resposta.json().catch(() => null) : null;
+      aturat = !!cos && cos.cancelled === true;
+    }
+  } catch (e) { aturat = false; }
+  finally { aturantTorn = false; }
+  if (!aturat) {
+    if (grup) delete grup.dataset.stopped;
+    sys(gregalT('ui.noAturat'));
+    return;
+  }
   [...pendingApprovals].forEach(atura => atura());
-  activeTurnSummaryCancel.get(window.gregalSession || 'default')?.();
-  stopRunVisuals(window.gregalSession || 'default');
-  const control = window.gregalRunControls?.get(window.gregalSession || 'default');
+  activeTurnSummaryCancel.get(sessio)?.();
+  stopRunVisuals(sessio);
   if (!control) {
     try { if (currentAbort) currentAbort.abort(); } catch (e) {}
     try { if (currentReader) currentReader.cancel(); } catch (e) {}
   }
-  try {
-    if (control) {
-      control.cancel();
-      control.abort();
-    }
-    else api('/api/agent/cancel', {method:'POST', body:'{}'}).catch(() => {});
-  } catch (e) {}
+  try { if (control) control.abort(); } catch (e) {}
   // Aturar vol dir aturar-ho tot: si prems ■ perquè allò no anava, l'últim
   // que vols és que tot seguit s'engegui el següent missatge de la cua.
   const encuats = cua.length;
