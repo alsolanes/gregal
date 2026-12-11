@@ -213,11 +213,10 @@ internal fun startActions(lang: String): List<StartAction> = if (lang == "en") l
 
 @Composable
 private fun StartActions(lang: String, prefill: (String) -> Unit) {
-    val p = LocalPal.current
     val acts = startActions(lang)
     val looks = mapOf(
-        "organize" to (Icons.Rounded.EventNote to p.sea), "research" to (Icons.Rounded.TravelExplore to p.onada),
-        "watch" to (Icons.Rounded.NotificationsActive to p.sand), "create" to (Icons.Rounded.AutoAwesome to p.lila),
+        "organize" to Icons.Rounded.EventNote, "research" to Icons.Rounded.TravelExplore,
+        "watch" to Icons.Rounded.NotificationsActive, "create" to Icons.Rounded.AutoAwesome,
     )
     // Una fila de pastilles que llisca: les quatre ocupaven mitja pantalla en dues
     // files de targetes, i la portada és de l'equip.
@@ -227,9 +226,10 @@ private fun StartActions(lang: String, prefill: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         acts.forEach { a ->
-            val (icon, tint) = looks.getValue(a.key)
+            val icon = looks.getValue(a.key)
+            // Neutres, com els exemples dels assistents de referència: una vora fina i la icona en gris.
             Row(
-                Modifier.clip(CircleShape).background(tint.copy(alpha = if (p.dark) .14f else .09f))
+                Modifier.clip(CircleShape).border(1.dp, LineHi, CircleShape)
                     .clickable(role = Role.Button, onClickLabel = a.sub) { prefill(a.prefill) }
                     .heightIn(min = 40.dp).padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
                     .semantics { contentDescription = a.title + " · " + a.sub }
@@ -237,7 +237,7 @@ private fun StartActions(lang: String, prefill: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+                Icon(icon, null, tint = Muted, modifier = Modifier.size(17.dp))
                 Text(a.title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.small, lineHeight = 18.sp), maxLines = 1)
             }
         }

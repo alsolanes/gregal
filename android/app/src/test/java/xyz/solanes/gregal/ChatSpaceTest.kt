@@ -157,7 +157,7 @@ class ChatSpaceTest {
 
     // --- Xats: les converses de codi amb el símbol de codi ---
 
-    @Test fun `a Xats les converses de codi porten el simbol de codi i els vents la cara`() {
+    @Test fun `a Xats les converses de codi porten el simbol de codi`() {
         val rows = listOf(
             CodeInboxRow("s3", "Login rebutja tokens caducats", "botiga", 12, 1_796_551_200_000L, false),
             CodeInboxRow("s9", "Migració", "api", 7, 1_796_400_000_000L, false),
