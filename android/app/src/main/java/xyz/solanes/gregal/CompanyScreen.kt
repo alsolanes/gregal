@@ -114,11 +114,17 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun CompanyScreen(vm: GregalViewModel, openDrawer: () -> Unit) {
     val lang by vm.idioma.collectAsState()
+    // L'aspecte del xat (mida del text, compacte, color de les bombolles) val per a tots els
+    // xats: abans només el feia servir el xat amb un vent, i el de Gregal, els grups i els
+    // compartits sortien sempre amb el per defecte. El fons de pantalla és per vent i es queda allà.
+    val chatLook by vm.chatLook.collectAsState()
+    CompositionLocalProvider(LocalChatLook provides chatLook) {
     Box(Modifier.fillMaxSize()) {
         VentsHome(vm, lang, openDrawer, openPet = { })
         Box(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 88.dp)) {
             NoticeHost(vm)
         }
+    }
     }
 }
 

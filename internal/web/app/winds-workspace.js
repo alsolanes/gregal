@@ -147,11 +147,10 @@
  function threadRow(chat,fav){const row=el('div','vw-thread-row');row.append(threadButton(chat),threadStar('rot:'+chat.id,fav));return row;}
  function renderThreads(nav){
   const m=state.meta||{};const favs=new Set(m.favorites||[]);
-  // Els grups d'un projecte (fer una web, una app) també surten a la llista: abans només sortien
-  // dins del projecte, i només amb el projecte obert, i a l'escriptori semblava que s'havien perdut.
-  // Amb el seu projecte obert ja surten a sota, i no es repeteixen.
-  const openPath=state.active?.path||state.active?.workspace;
-  const free=state.chats.filter(c=>!c.workspace||c.workspace!==openPath);
+  // Tots els grups surten a la llista, també els d'un projecte (fer una web, una app): abans només
+  // sortien dins del projecte obert, fins a 8 i si el projecte era dels 12 de la barra; la resta
+  // no es trobava enlloc. Sota el projecte obert hi continuen com a drecera.
+  const free=state.chats;
   const favRows=free.filter(c=>favs.has('rot:'+c.id));
   const secRows=(m.sections||[]).map(s=>({s,rows:free.filter(c=>(s.items||[]).includes('rot:'+c.id))})).filter(x=>x.rows.length);
   const claimed=new Set([...favRows,...secRows.flatMap(x=>x.rows)].map(c=>'rot:'+c.id));
@@ -207,7 +206,8 @@
   nav.append(navRow(['tasks','Feina','Work'],['tasks','task','fes','activitat']),navRow(['saved','Desat','Saved'],['saved','notes']),navRow(['pati','El pati','Playground']));
   section(t('Projectes','Projects'),iconOnly('plus',t('Obre un projecte','Open a project'),chooseFolder,'vw-small'));
   // Dues carpetes amb el mateix nom («proj», «proj») es distingeixen per la carpeta pare.
-  const shown=state.projects.slice(0,12),sameName=name=>shown.filter(p=>p.name===name).length>1;
+  // Tots els recents (el servidor en guarda 20): abans en sortien 12 i la resta només navegant fins a la carpeta.
+  const shown=state.projects.slice(0,20),sameName=name=>shown.filter(p=>p.name===name).length>1;
   for(const project of shown){
    const n=btn('',()=>openProject(project),'vw-nav-item vw-project');n.append(folder(),el('span','',project.name));
    if(sameName(project.name)){const parent=String(project.path||'').replace(/[\\/]+$/,'').split(/[\\/]/).slice(-2,-1)[0];if(parent)n.append(el('small','vw-project-parent',parent));}
@@ -569,7 +569,9 @@
  // no es passa al navegador per darrere. Android: VentsVoice.kt (VoiceConversation), amb la veu del telèfon.
  const Rec=()=>window.SpeechRecognition||window.webkitSpeechRecognition||null;
  const V=()=>root.gregalVoice||null;
- const listenWith=()=>V()?V().listenEngine():(Rec()?'browser':'');
+ // «Entrada per veu» apagada a Configuració (gregal_fun_voice=0): ni dictat ni conversa per veu, com al Codi.
+ const voiceOff=()=>{try{return localStorage.getItem('gregal_fun_voice')==='0';}catch(e){return false;}};
+ const listenWith=()=>voiceOff()?'':V()?V().listenEngine():(Rec()?'browser':'');
  const speakWith=()=>V()?V().speakEngine():(window.speechSynthesis?'browser':'');
  const voice={on:false,phase:'',rec:null,play:null,empty:0};
  const voiceLang=()=>t('ca-ES','en-US');
@@ -761,7 +763,8 @@
   // Una proposta («choices») la continua qui l'ha feta, també en una conversa en grup.
   const payload=destination.legacyWind?{wind:destination.wind,session:destination.id,message:text,...(state.tempesta?{tempesta:true}:{}),...(state.pickedModel?{model:state.pickedModel}:{})}:{rotllana:destination.id,message:text,...((state.replyOnce||state.replyTo)?{wind:state.replyOnce||state.replyTo}:{})};state.replyOnce=null;
   const response=await root.api(destination.legacyWind?'/api/winds/chat/stream':'/api/winds/rotllana/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  if(!response.ok||!response.body)throw new Error(t('No s’ha pogut iniciar la resposta.','Could not start the response.'));
+  // El motiu del servidor (model que ja no hi és, conversa que no existeix, colla ocupada): abans sempre «No s’ha pogut iniciar».
+  if(!response.ok||!response.body){let why='';try{why=(await response.text()).trim();try{why=JSON.parse(why).error||why;}catch(e){}}catch(e){}throw new Error((why&&root.gregalFriendlyRunError(why.slice(0,300)))||t('No s’ha pogut iniciar la resposta.','Could not start the response.'));}
   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',result=null;
   try{while(true){const chunk=await reader.read();if(chunk.done)break;buffer+=decoder.decode(chunk.value,{stream:true}).replace(/\r\n/g,'\n');let end;
    while((end=buffer.indexOf('\n\n'))>=0){const frame=buffer.slice(0,end);buffer=buffer.slice(end+2);const lines=frame.split('\n'),kind=lines.find(l=>l.startsWith('event:'))?.slice(6).trim(),raw=lines.filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n');if(!raw)continue;const data=JSON.parse(raw);
@@ -1955,6 +1958,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
  };
  document.addEventListener('gregal:idioma',()=>{if(mounted){state.draft=input?.value??state.draft;render();}});
  // Ara se sap què pot fer el servidor amb la veu: els botons i la tira es tornen a pintar (no a mig torn).
+ document.addEventListener('gregal:fun-prefs',()=>{if(mounted&&!voice.on&&!voice.rec&&!busyHere()){state.draft=input?.value??state.draft;render();}});
  document.addEventListener('gregal:voice-caps',()=>{if(mounted&&!voice.on&&!voice.rec&&!busyHere()){state.draft=input?.value??state.draft;render();}});
  document.addEventListener('gregal:state',()=>{page?.querySelectorAll('.vw-model').forEach(paintModel);});
 })(window);

@@ -37,6 +37,16 @@ data class MirroredReminder(val id: String, val wind: String, val name: String, 
 /** El text d'una excepció de xarxa d'OkHttp/Java, que no s'ha d'ensenyar tal qual.
  *  Un error que el servidor ha contestat («HTTP 500: dial tcp …: connection
  *  refused», quan només ha caigut el model) no ho és: el servidor hi és. Pura. */
+/**
+ * «HTTP 404: {"error":"…"}» → «…»: el motiu del servidor en lloc de l'excepció crua amb el JSON.
+ * Un text que no és així es torna tal qual.
+ */
+fun serverReasonText(text: String): String {
+    val m = Regex("HTTP \\d{3}: (\\{.*\\})\\s*$", RegexOption.DOT_MATCHES_ALL).find(text) ?: return text
+    val why = runCatching { org.json.JSONObject(m.groupValues[1]).optString("error") }.getOrNull().orEmpty().trim()
+    return if (why.isEmpty()) text else text.substring(0, m.range.first) + why
+}
+
 fun rawNetworkError(text: String): Boolean = !SERVER_REPLY.containsMatchIn(text) && RAW_NET.containsMatchIn(text)
 
 private val RAW_NET = Regex(
@@ -313,6 +323,10 @@ fun turnFailureText(lang: String, error: String): String {
         "http 429" in e || "rate limit" in e ->
             if (en) "The model provider is limiting requests right now. Try again in a minute."
             else "El proveïdor del model està limitant les peticions ara mateix. Torna-ho a provar d'aquí a un minut."
+        // Una altra resposta del servidor (400 model desconegut, 404 conversa que no hi és, 500 amb el motiu):
+        // el motiu en paraules, no «Torn interromput… revisa la feina desada». Sense resposta (xarxa), el genèric.
+        Regex("^HTTP [45]\\d\\d").containsMatchIn(error.trim()) ->
+            friendlyError(serverReasonText(error.trim()).substringAfter(": ", "").ifBlank { error.trim() }, lang)
         else -> ""
     }
 }

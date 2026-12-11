@@ -1318,7 +1318,8 @@ fun CodeBlock(lang: String, code: String, uiLang: String = "ca") {
  */
 @Composable
 fun MdTable(headers: List<String>, rows: List<List<String>>, lang: String = "ca") {
-    val shown = rows.take(12)
+    // Totes les files: abans es tallava a 12 i no hi havia manera de veure la resta (el web les mostra totes).
+    val shown = rows
     val widths = remember(headers, shown) { if (headers.size <= 2) null else tableColumnWidths(headers, shown) }
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
@@ -1331,10 +1332,6 @@ fun MdTable(headers: List<String>, rows: List<List<String>>, lang: String = "ca"
                 HorizontalDivider(color = Muted.copy(alpha = 0.4f), modifier = Modifier.padding(vertical = 4.dp)
                     .then(if (widths != null) Modifier.width(widths.sum().dp) else Modifier))
                 shown.forEach { TableRow(it, header = false, widths = widths) }
-                if (rows.size > 12) {
-                    Text(tr(lang, "app.table.moreFiles", rows.size - 12), color = Muted, fontSize = GregalSize.caption,
-                        modifier = Modifier.padding(4.dp))
-                }
             }
         }
         if (widths == null) body() else {

@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -221,10 +222,21 @@ func decodeSmall(w http.ResponseWriter, r *http.Request, v any) bool {
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10))
 	d.DisallowUnknownFields()
 	if err := d.Decode(v); err != nil {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+		badBody(w, err, 256<<10)
 		return false
 	}
 	return true
+}
+
+// badBody respon a un cos que no es pot llegir. Un massa gran (un registre enganxat sencer) diu
+// que és massa llarg i fins on arriba: abans era «invalid request», i a l'app semblava que s'havia trencat alguna cosa.
+func badBody(w http.ResponseWriter, err error, limit int64) {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		http.Error(w, fmt.Sprintf("El missatge és massa llarg (màxim %d KB). Escurça'l o adjunta'l com a fitxer.", limit>>10), http.StatusRequestEntityTooLarge)
+		return
+	}
+	http.Error(w, "invalid request", http.StatusBadRequest)
 }
 
 // ---- subagents definits ----

@@ -208,4 +208,17 @@ class VentsOfflineTest {
         assertFalse(neverSent(ApiException("HTTP 500: dial tcp: failed to connect: ECONNREFUSED")))
         assertFalse(neverSent(null))
     }
+
+    @Test fun elMotiuDelServidorSurtSenseElJson() {
+        assertEquals("No s'ha pogut obrir: there is no document",
+            serverReasonText("No s'ha pogut obrir: HTTP 404: {\"error\":\"there is no document\"}"))
+        assertEquals("HTTP 500: boom", serverReasonText("HTTP 500: boom"))
+    }
+
+    @Test fun unTornQueElServidorRebutjaDiuPerQue() {
+        val t = turnFailureText("ca", "HTTP 400: model: provider desconegut")
+        assertTrue(t, t.contains("provider desconegut"))
+        // Sense resposta del servidor (xarxa): el text genèric.
+        assertEquals("", turnFailureText("ca", "stream closed"))
+    }
 }

@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+## v2.0.7 - 2026-12-11 - Repàs: el que no es veia, els errors amagats i les esperes sense fi
+
+**El que no es veia**
+- **Escriptori: tots els grups i projectes a la llista.** Abans un grup de projecte només sortia sota el projecte obert, fins a 8, i només si el projecte era un dels 12 primers. Ara els grups surten tots, i a la barra hi ha els 20 projectes recents.
+- **Les fotos que envies des del mòbil es veuen al web.** Abans en quedava el text «!foto.jpg».
+- **Mòbil: les taules es veuen senceres.** Abans es tallaven a 12 files.
+
+**Configuració que no s'aplicava**
+- **La mida del text també canvia les respostes de Codi** i el camp on escrius. Abans estaven fixades a 15,5 px.
+- **Mòbil: la mida del text, el mode compacte i el color de les bombolles valen per a tots els xats.** Abans només s'aplicaven al xat amb un vent, i no al de Gregal, als grups ni als compartits.
+- **Si apagues l'«Entrada per veu», el micròfon de Vents també desapareix.**
+
+**Errors amb el motiu de debò**
+- **Si una resposta no pot començar, Vents diu per què:** el model ja no hi és, la conversa no existeix, la colla està ocupada… Abans sempre deia «No s'ha pogut iniciar la resposta».
+- **Mòbil: els avisos diuen el motiu del servidor sense el JSON.** Un torn rebutjat ja no surt com a «Torn interromput… revisa la feina desada».
+- **Un missatge massa llarg diu que ho és i fins on arriba** (256 KB; les notes, 200 KB). Abans era «invalid request».
+- **Mòbil: si una nota no es pot desar, l'editor es queda obert amb el text.** Abans es tancava i el text es perdia.
+
+**Esperes que no acabaven**
+- **Mòbil:**
+  - **Desat** ja no es queda carregant si la primera càrrega falla.
+  - Un **document** que ja no hi és et torna a la llista.
+  - **Connexions** diu per què no carrega.
+- **Web:**
+  - **Plugins** diu que no ha pogut carregar i té «Torna-ho a provar».
+  - Els botons **Atura**, **Reprèn** i **×** d'un encàrrec tornen a funcionar si l'acció falla.
+
 ## v2.0.6 - 2026-12-11 - Escriure a una colla que treballa, i converses que no es perden
 
 - **Pots escriure a un grup on la colla treballa.** Abans el servidor responia 409 i el mòbil deia «Torn interromput… no l'he repetit». Ara el missatge li arriba a la colla, que el llegeix entre passos, i queda al fil. Si no hi pot arribar (la colla tot just comença o acaba), el mòbil diu el motiu i que el missatge no s'ha enviat.

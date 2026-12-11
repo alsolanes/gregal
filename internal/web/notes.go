@@ -757,7 +757,7 @@ func (s *Server) handleNotes(w http.ResponseWriter, r *http.Request) {
 		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, notesMaxBody+(16<<10)))
 		d.DisallowUnknownFields()
 		if err := d.Decode(&req); err != nil {
-			http.Error(w, "invalid request", 400)
+			badBody(w, err, notesMaxBody)
 			return
 		}
 		switch req.Action {

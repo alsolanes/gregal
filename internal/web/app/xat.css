@@ -58,7 +58,8 @@
 /* ---------- Xat ---------- */
 /* Una columna de lectura: amb la finestra ampla, les línies llargues cansaven. */
 #main > .msg { max-width:780px; margin-left:auto; margin-right:auto; }
-#main .msg.a .body { font-size:15.5px; line-height:1.68; }
+/* Segueix la mida del text de Configuració (--fs: 14/15/17 px); abans 15,5 px fixos. */
+#main .msg.a .body { font-size:calc(var(--fs) + .5px); line-height:1.68; }
 #main .msg.a .body :is(p, ul, ol) { margin-top:0; margin-bottom:.75em; }
 #main .msg.a .body li + li { margin-top:.25em; }
 #main .msg.a .body :is(h1, h2, h3) { line-height:1.25; letter-spacing:-.01em; color:var(--ink); }

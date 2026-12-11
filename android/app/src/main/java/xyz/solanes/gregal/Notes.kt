@@ -847,7 +847,7 @@ private fun NoteEditor(vm: GregalViewModel, lang: String, start: NoteInput, onDo
         saving = true
         vm.saveNote(input(force)) { ok ->
             saving = false
-            if (ok) onDone() else conflict = true
+            when (ok) { true -> onDone(); false -> conflict = true; null -> {} }
         }
     }
     Scaffold(containerColor = Color.Transparent, snackbarHost = { NoticeHost(vm) }, topBar = {
