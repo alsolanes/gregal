@@ -20,6 +20,7 @@ import { profileSync } from './profile-sync.js';
 import { onboarding } from './onboarding.js';
 import { tempestaPrefs } from './tempesta-prefs.js';
 import { placeInfo, placeText } from './place.js';
+import { placeSwitch } from './place-switch.js';
 import { PREFS_PAGES, resolvePrefsPage, prefsNavPage, prefsPageAvailable, searchPrefsPages } from './prefs-navigation.js';
 
 const $ = id => document.getElementById(id);
@@ -310,6 +311,7 @@ export const prefs = {
     const modal = $('prefsModal');
     if (modal) modal.onclick = e => { if (e.target.id === 'prefsModal') this.tanca(); };
     desktopUpdates.init();
+    placeSwitch.init();
     plugins.init();
     const cerca = $('prefsSearch');
     if (cerca) cerca.oninput = () => { this.filtra(); if ($('prefsMain')) $('prefsMain').scrollTop = 0; };

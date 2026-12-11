@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v2.0.13 - 2026-12-11 - L'escriptori porta la interfície a dins
+
+- **L'escriptori ja no baixa la web del servidor: la porta a dins.** Connectat a un servidor remot, la pàgina i els fitxers de la interfície surten de l'app mateixa, i al servidor només es demana l'API (`/api/…`). Així, un túnel o un Cloudflare que serveixi un 404 guardat o una còpia vella ja no pot deixar l'escriptori trencat. La interfície és la de la versió de l'escriptori, que s'actualitza sola. Amb el servidor local tot continua igual.
+- **La feina d'un vent es veu en un sol lloc, i més net.** Abans sortia tres vegades: una targeta a dalt del fil, el nom sol sota el missatge i la capçalera, amb dos comptes de passos diferents. Ara hi ha un sol indicador on sortirà la resposta, amb què fa ara, el temps, els passos (que es poden obrir) i «Atura». La web i l'Android es veuen igual.
+- **Escriptori: un selector discret per treballar en local o al servidor.** Al peu de la barra lateral, al costat del teu avatar, una xapa petita amb un punt (verd en aquest ordinador, blau en un servidor) diu on treballes. Si la cliques, surten aquest ordinador, els servidors on ja has entrat i «Connecta un servidor…». Abans, canviar de lloc només es podia fer des de Configuració.
+- **El servidor pot exportar la seva web: `gregal --export-ui <carpeta>`.** Escriu les pàgines i els fitxers exactament com els serveix, amb un `ui.json` que diu la versió i el protocol. L'escriptori ho fa servir una vegada per versió. `GREGAL_REMOTE_UI=1` fa que l'escriptori torni a baixar la web del servidor.
+
 ## v2.0.12 - 2026-12-11 - Publicar una web la posa a /share/<carpeta>/ del teu domini
 
 - **Publicar una web, per defecte, la posa al teu domini en una carpeta: `<adreça del servidor>/share/<nom>/`.** El nom surt de la carpeta del projecte («Receptes de l'àvia» → `receptes-de-l-avia`), i també se'n pot triar un. Tornar a publicar actualitza la mateixa web. Abans, sense nom, l'enllaç era aleatori (`/share/<40 xifres>/`). Aquests enllaços antics i els `/w/<nom>/` continuen funcionant. La primera vegada que un nom es fa públic encara es pregunta, i una carpeta diferent amb el mateix nom no trepitja l'altra web.

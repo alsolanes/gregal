@@ -207,3 +207,23 @@
 .pf-place-chip::before { content:''; position:absolute; left:9px; top:50%; width:7px; height:7px; margin-top:-3.5px; border-radius:50%; background:var(--green); }
 .pf-place-chip.pf-place-server::before { background:var(--accent); }
 .pf-place-chip:hover { background:var(--hover); color:var(--ink); }
+
+/* La xapa del lloc al peu de la barra lateral (place-switch.js): discreta, un punt i el nom. */
+.place-switch { position:relative; min-width:0; }
+.place-chip { display:inline-flex; align-items:center; gap:7px; max-width:100%; padding:3px 9px 3px 8px; border:1px solid transparent; border-radius:999px; background:transparent; color:var(--muted); font:inherit; font-size:var(--t1); cursor:pointer; }
+.place-chip:hover, .place-chip[aria-expanded="true"] { border-color:var(--line); background:var(--surface); color:var(--ink); }
+.place-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.place-caret { font-size:9px; opacity:.6; }
+.place-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--green); }
+.place-server .place-dot { background:var(--accent); }
+.place-pop { position:absolute; left:0; bottom:calc(100% + 6px); z-index:50; min-width:220px; max-width:300px; padding:5px; border:1px solid var(--line-hi); border-radius:var(--r-md, 10px); background:var(--surface); box-shadow:0 10px 30px rgba(0,0,0,.18); display:grid; gap:2px; }
+.place-pop[hidden] { display:none; }
+.place-item, .place-add { display:flex; align-items:center; gap:9px; width:100%; padding:7px 9px; border:0; border-radius:var(--r-sm); background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.place-item:hover, .place-add:hover { background:var(--hover); color:var(--ink); }
+.place-item.on { background:var(--accent-soft, var(--hover)); }
+.place-item.busy { opacity:.6; cursor:progress; }
+.place-txt { display:grid; min-width:0; }
+.place-txt b { font-weight:550; font-size:var(--t2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.place-txt small { color:var(--muted); font-size:var(--t1); }
+.place-add { color:var(--muted); font-size:var(--t1); border-top:1px solid var(--line); border-radius:0 0 var(--r-sm) var(--r-sm); margin-top:3px; padding-top:9px; }
+#side.compact .place-name, #side.compact .place-caret { display:none; }
