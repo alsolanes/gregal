@@ -4214,6 +4214,11 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 				caps[key] = modelCaps{Vision: m.Vision, Reasoning: m.Reasoning, Context: m.Context}
 			}
 		}
+		// Mai nil: un proveïdor caigut ha de sortir com a llista buida (els clients
+		// deserialitzen Map<String, List<String>> i un null trenca el JSON sencer).
+		if ids == nil {
+			ids = []string{}
+		}
 		models[r.name] = ids
 		if r.err != "" {
 			errs[r.name] = r.err
