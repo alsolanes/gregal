@@ -42,15 +42,15 @@ class WorkCardShotTest {
     private fun shot(name: String, running: Boolean) {
         val dir = System.getenv("GREGAL_SHOTS") ?: return
         ui.setContent {
-            CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = DarkPal.scheme()) {
+            CompositionLocalProvider(LocalPal provides CodiFosc, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = CodiFosc.scheme()) {
                     Box(Modifier.background(Pagina).fillMaxWidth().padding(12.dp).testTag("shot")) {
                         Column {
                             val todos = parseTodos(if (running) "✓ Llegir la capçalera\n✓ Treure els botons duplicats\n◌ Passar els tests\n☐ Unificar les icones"
                                 else "✓ Llegir la capçalera\n✓ Treure els botons duplicats\n✓ Passar els tests\n✓ Unificar les icones")
                             val w = WorkGroup(steps = if (running) steps else steps.map { it.copy(state = StepState.Ok) },
                                 started = now - 42_000, ended = if (running) 0L else now, todos = todos)
-                            WorkGroupCard(w, if (running) Activity("tool:0", "Executa go test ./internal/web", now - 3000) else null, "", "ca")
+                            CodiWorkGroup(w, if (running) Activity("tool:0", "Executa go test ./internal/web", now - 3000) else null, "", "ca")
                         }
                     }
                 }

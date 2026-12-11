@@ -47,7 +47,7 @@ class ToolRowLookTest {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = pal.scheme()) {
                     Column(Modifier.fillMaxSize().background(Pagina).padding(12.dp)) {
-                        WorkGroupCard(
+                        CodiWorkGroup(
                             WorkGroup(steps = steps, started = System.currentTimeMillis() - 9_000, ended = 0L),
                             activity = null, statusLine = "", lang = "ca",
                         )
@@ -63,7 +63,7 @@ class ToolRowLookTest {
             .use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun clar() = shot("clar", LightPal)
+    @Test fun clar() = shot("clar", CodiClar)
 
-    @Test fun fosc() = shot("fosc", DarkPal)
+    @Test fun fosc() = shot("fosc", CodiFosc)
 }
