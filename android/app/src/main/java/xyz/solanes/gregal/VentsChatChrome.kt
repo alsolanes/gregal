@@ -114,7 +114,7 @@ internal fun VentsChatHeader(
     menu: Boolean = false,
     /** Portada de Gregal: només la cara, petita i flotant, sense nom ni fons (B14). */
     compact: Boolean = false,
-    /** El vent del xat: el seu ofici va en pastilla al costat del nom. */
+    /** El vent del xat (l'ofici ja no hi va en pastilla: el nom i l'estat, com als assistents de referència). */
     wind: Wind? = null,
     /** Xat d'un vent: la cara no és aquí sinó un forat on hi vola la del xat (109), que és una de sola. */
     faceSlot: Modifier? = null,
@@ -153,7 +153,6 @@ internal fun VentsChatHeader(
                         Text(title, color = Ink, fontSize = GregalSize.body, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (autonomous) Icon(Icons.Rounded.Bolt, tr(lang, "app.autonomous.menu"), tint = Sand,
                             modifier = Modifier.size(16.dp).testTag("chat-header-autonomous"))
-                        if (wind != null) WindRolePill(lang, wind)
                     }
                     // «Pensant…», «Cercant al web…»: l'estat canvia sovint mentre treballa; llisca i es fon
                     // en lloc de saltar, i la pastilla s'eixampla o s'encongeix suau.
@@ -654,10 +653,10 @@ internal fun VentsComposer(
         }
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-                .workingRing(active = busy, corner = 28.dp, color = ringColor)
+                // Calma: ni anell de llum mentre treballa (ja ho diu la capçalera i la línia del fil)
+                // ni vora de color en escriure; com els assistents de referència.
                 .clip(RoundedCornerShape(28.dp)).background(Superficie)
-                // En escriure, la vora en l'accent: el mateix senyal que a la portada.
-                .border(1.dp, if (focused) Sea else LineHi, RoundedCornerShape(28.dp))
+                .border(1.dp, LineHi, RoundedCornerShape(28.dp))
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),

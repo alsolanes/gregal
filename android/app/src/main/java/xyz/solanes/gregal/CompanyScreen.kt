@@ -1551,7 +1551,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                                 label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow, quietNow(true)),
                                 startedAt = minOf(liveNow?.startedAt ?: System.currentTimeMillis(), hereAt ?: Long.MAX_VALUE),
                                 steps = traceNow?.tools ?: 0,
-                                open = traceId in openTraces, onToggle = { toggleTrace(traceId) }, onStop = stopHere,
+                                // Aturar és el botó rodó del compositor: l'«Atura» d'aquesta línia el repetia.
+                                open = traceId in openTraces, onToggle = { toggleTrace(traceId) }, onStop = null,
                                 asking = liveNow?.takeIf { it.phase == "tool" && it.tool.lowercase() == "wind" && !it.writing }?.asking?.firstOrNull())
                             if (traceNow != null && traceId in openTraces) TurnTracePanel(lang, accent, traceNow, live = true)
                             // Tempesta: què fa cada agent mentre treballen.

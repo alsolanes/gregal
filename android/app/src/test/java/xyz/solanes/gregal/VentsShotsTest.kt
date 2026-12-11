@@ -1,0 +1,100 @@
+package xyz.solanes.gregal
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+import java.io.File
+
+/**
+ * Captures de Vents a `build/vents/`: la llista de converses (amb un vent que
+ * treballa i un que t'espera) i una conversa amb una aprovació, en fosc i en
+ * clar. Només dibuixa: serveixen per comparar el disseny abans i després.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+class VentsShotsTest {
+    @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private val app get() = ApplicationProvider.getApplicationContext<Application>()
+    private val gregal = Wind("gregal", "Gregal", "#FFC857", "El teu assistent")
+    private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
+    private val mestral = Wind("mestral", "Mestral", "#A8CDE2", "Viatges")
+    private lateinit var vm: GregalViewModel
+
+    private fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name)
+        .apply { isAccessible = true }.get(vm) as MutableStateFlow<T>
+
+    private val ask = GregalApi.WindAsk("k1", "approve", name = "bash", kind = "delete", wind = "xaloc",
+        what = "rm -rf ~/Baixades/entrades-antigues", reason = "Fora del projecte")
+
+    private fun setUp() {
+        vm = GregalViewModel(app).also {
+            it.attachPrefs(Prefs(app))
+            it.setIdioma("ca")
+            it.setConn(Conn("127.0.0.1", "9", "", local = true))
+        }
+        val t = 1_796_551_200_000L
+        flow<List<Wind>>("_winds").value = listOf(gregal, xaloc, mestral)
+        flow<Map<String, List<GregalViewModel.PetMsg>>>("_windChat").value = mapOf(
+            "gregal" to listOf(GregalViewModel.PetMsg("user", "Organitza'm la setmana", ts = t),
+                GregalViewModel.PetMsg("pet", "Fet: dilluns gimnàs, dimecres sopar amb la Marta.", ts = t + 60_000)),
+            "xaloc" to listOf(GregalViewModel.PetMsg("user", "Neteja les entrades velles dels concerts", ts = t + 120_000),
+                GregalViewModel.PetMsg("pet", "Esborro les entrades que ja han passat.", ts = t + 130_000)),
+            "mestral" to listOf(GregalViewModel.PetMsg("user", "Busca vols a Lisboa per al pont", ts = t + 200_000)),
+        )
+        flow<Set<String>>("_windBusy").value = setOf("mestral")
+        flow<List<GregalApi.WindAsk>>("_windAsks").value = listOf(ask)
+    }
+
+    private fun show(dark: Boolean, content: @Composable () -> Unit) {
+        // La paleta que l'app fa servir amb el tema de casa (MainActivity → codiPaletteFor).
+        val pal = if (dark) CodiFosc else CodiClar
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = pal.scheme()) { GregalBg { content() } }
+            }
+        }
+        ui.mainClock.advanceTimeBy(800)
+    }
+
+    private fun save(name: String) {
+        val view = ui.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
+        File("build/vents/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun inici(dark: Boolean) {
+        setUp()
+        show(dark) { VentsHome(vm, "ca", openDrawer = {}, openPet = {}) }
+        save("inici-" + if (dark) "fosc" else "clar")
+    }
+
+    private fun aprovacio(dark: Boolean) {
+        setUp()
+        ChatPositions.saved["wind:xaloc"] = 0 to 0
+        flow<Set<String>>("_windBusy").value = setOf("xaloc")
+        show(dark) { WindConversation(vm, "ca", xaloc, onBack = {}) }
+        save("aprovacio-" + if (dark) "fosc" else "clar")
+    }
+
+    @Test fun iniciFosc() = inici(true)
+    @Test fun iniciClar() = inici(false)
+    @Test fun aprovacioFosc() = aprovacio(true)
+    @Test fun aprovacioClar() = aprovacio(false)
+}
