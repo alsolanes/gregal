@@ -32,6 +32,8 @@ type ActivityItem struct {
 	Title  string    `json:"title"`
 	Status string    `json:"status"`
 	Ref    string    `json:"ref"`
+	// Session: la conversa del vent on és (les novetats que en porten): obrir-la porta allà, no al fil actiu.
+	Session string `json:"session,omitempty"`
 }
 
 // parseActivityBefore accepta l'«at» d'un element (RFC 3339) o segons unix.
@@ -174,7 +176,7 @@ func (s *Server) newsActivity(winds map[string]companion.Wind) []ActivityItem {
 			status = "read"
 		}
 		items = append(items, ActivityItem{At: time.Unix(n.Ts, 0), Wind: n.Wind, Kind: "news",
-			Title: oneLine(n.Text, 160), Status: status, Ref: n.ID})
+			Title: oneLine(n.Text, 160), Status: status, Ref: n.ID, Session: n.Session})
 	}
 	return items
 }

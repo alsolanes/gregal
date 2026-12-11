@@ -2901,7 +2901,8 @@ function paintActivity() {
   g.classList.toggle('stalled', !!(turnActivity && turnActivity.key === 'model' && turnActivity.progress && Date.now() - turnActivity.since >= 90000));
 }
 // El final del raonament del model, en viu, dins el grup de feina mentre la
-// crida encara només pensa. Buit (o en acabar el grup) l'esborra.
+// crida encara només pensa. Buit (o en acabar el grup) l'esborra. Com a Claude,
+// és un desplegable plegat («Pensant…»): obert, s'hi queda mentre s'actualitza.
 function paintThinkTail(text) {
   const g = turnGroup && turnGroup.isConnected ? turnGroup : null;
   const body = g && g.querySelector('.wg-body');
@@ -2909,9 +2910,9 @@ function paintThinkTail(text) {
   let el = body.querySelector(':scope > .wg-think');
   if (!text) { if (el) el.remove(); return; }
   if (!el) {
-    el = document.createElement('div');
+    el = document.createElement('details');
     el.className = 'wg-think';
-    el.innerHTML = '<div class="wg-think-head"><span class="wg-think-ico" aria-hidden="true"></span><span></span></div><div class="wg-think-body"></div>';
+    el.innerHTML = '<summary class="wg-think-head"><span class="wg-think-ico" aria-hidden="true"></span><span></span></summary><div class="wg-think-body"></div>';
   }
   el.querySelector('.wg-think-head span:last-child').textContent = gregalT('act.now.thinking');
   el.querySelector('.wg-think-body').textContent = text.trim();

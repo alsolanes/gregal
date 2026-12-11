@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.0.15 - 2026-12-11 - Clicar una novetat a l'ordinador porta a la seva conversa
+
+- **Codi respon les preguntes generals com un xat.** Si preguntes una cosa que no és d'aquest projecte (un concepte, com funciona alguna cosa, una comparació, un consell), et respon directament. Abans, la regla «comprova-ho, no ho endevinis» el feia posar-se a buscar codi per qualsevol pregunta. Quan la pregunta és sobre el projecte, continua mirant el codi.
+- **El raonament en directe torna a ser un desplegable, com a Claude.** Surt una línia «Pensant…» amb una fletxa, plegada. Si l'obres, hi llegeixes el raonament mentre s'actualitza. Abans era un caixetí amb vora sempre obert.
+- **A l'escriptori i a la web, clicar un avís o una novetat d'un vent obre la conversa on va passar.** Abans s'obria la conversa que el vent tenia activa en aquell moment, i el missatge no hi era. Ara ho fa igual que l'Android des de la v2.0.9: la novetat i l'element de Feina porten la seva conversa (`session`).
+
 ## v2.0.14 - 2026-12-11 - La targeta d'un encàrrec diu el que vas demanar
 
 - **El títol d'un encàrrec és el que vas demanar, encara que l'hagis reprès amb un «acaba-ho».** Abans, si responies curt a un avís de l'encàrrec, el títol agafava l'avís mateix. Per exemple, una targeta deia «El que he fet fins ara és a la carpeta del projecte». Ara aquests avisos (segueix en segon pla, aturat, límit) se salten i el títol torna a ser el teu encàrrec. Un «sí» a una proposta del vent continua prenent la proposta.

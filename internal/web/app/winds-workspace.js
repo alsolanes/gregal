@@ -1222,14 +1222,14 @@
  // Una novetat és un missatge del fil (message_id): s'hi va i queda llegida. Només se'n guarden les 100 últimes:
  // d'una de més vella el servidor diu 404 i el xat es queda obert al final.
  async function openNews(id){await call('/api/winds/novetats/read','POST',{ids:[id]});const n=await call('/api/winds/novetats?id='+encodeURIComponent(id)).catch(()=>null);const row=[...(messages?.querySelectorAll('.vw-message')||[])].find(r=>n?.novetat?.message_id&&r.dataset.messageId===n.novetat.message_id);if(!row)return;row.classList.add('vw-message-focus');row.scrollIntoView({block:'center'});}
- async function openActivity(it,kind){const w=state.winds.find(x=>x.id===it.wind);if(kind==='chat'){if(!w)return;await talkTo(w);if(it.kind==='news')await openNews(it.ref);return;}state.tasks=(await call('/api/winds/tasks?encarrecs=1')).tasks||[];const task=state.tasks.find(x=>x.id===it.ref);if(!task)throw new Error(t('aquesta feina ja no hi és.','this work is no longer there.'));state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
+ async function openActivity(it,kind){const w=state.winds.find(x=>x.id===it.wind);if(kind==='chat'){if(!w)return;await talkTo(w,it.kind==='news'&&it.session||'');if(it.kind==='news')await openNews(it.ref);return;}state.tasks=(await call('/api/winds/tasks?encarrecs=1')).tasks||[];const task=state.tasks.find(x=>x.id===it.ref);if(!task)throw new Error(t('aquesta feina ja no hi és.','this work is no longer there.'));state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
  // 099: una novetat que arriba ara (watchNews, winds.js) es nota al moment: la cara del vent rebota amb un punt
  // a la barra i a la portada, les converses recents es refresquen, i surt un avís que obre el missatge; amb la
  // pestanya amagada, una notificació del sistema (la nativa a l'escriptori) si n'hi ha permís.
  const askKey='gregal.winds.notifyAsked';
  function newsDot(n,w){n.dataset.wind=w.id;if(root.gregalWinds.hasNews?.(w.id))n.append(el('span','vw-news-dot'));}
  const newsText=n=>clip(String(n.text||'').replace(/[#*_`>]+/g,' '),140);
- const openNovetat=n=>{if(root.gregal?.viewActual?.()!=='vents')root.gregal?.setView?.('vents');return openActivity({wind:n.wind,kind:'news',ref:n.id},'chat');};
+ const openNovetat=n=>{if(root.gregal?.viewActual?.()!=='vents')root.gregal?.setView?.('vents');return openActivity({wind:n.wind,kind:'news',ref:n.id,session:n.session||''},'chat');};
  async function heardNews(list){
   await refreshSolo();if(!mounted)return;renderNav();
   if(state.view==='home'&&content){const old=content.querySelector('.vw-start-recent')||content.querySelector('.vw-prompts');if(old&&startRecent())old.replaceWith(content.lastChild);
@@ -2027,7 +2027,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   const w=state.winds.find(x=>x.id===id);if(!w)return false;
   if(fresh){const thread=await call('/api/winds/sessions','POST',{wind:w.id});root.gregalWinds.seen?.(w.id);showWindThread(w,thread.name,[]);}
   // Amb novetats, com el toast: el xat del vent amb la novetat a la vista, i queda llegida.
-  else if(root.gregalWinds.hasNews?.(w.id)){const list=(await call('/api/winds/novetats?des_de=0')).novetats||[];const n=list.filter(x=>x.wind===w.id&&!x.read).pop();await openActivity({wind:w.id,kind:n?'news':'',ref:n?.id},'chat');}
+  else if(root.gregalWinds.hasNews?.(w.id)){const list=(await call('/api/winds/novetats?des_de=0')).novetats||[];const n=list.filter(x=>x.wind===w.id&&!x.read).pop();await openActivity({wind:w.id,kind:n?'news':'',ref:n?.id,session:n?.session||''},'chat');}
   else await openFromHome(w);
   input?.focus();return true;
  };
