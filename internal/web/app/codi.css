@@ -1,0 +1,283 @@
+/* Codi: l'aspecte del mode Codi (web i escriptori), l'última capa.
+
+   Referència: els agents de codi d'escriptori d'ara. Una sola idea guia
+   tot el full: la conversa és text, no targetes.
+   - Paleta neutra (grisos sense to blau), un fons i dues superfícies; les
+     vores són filets de 8 % i només hi són quan separen alguna cosa.
+   - Lletra del sistema per a la interfície i la conversa; mono només per
+     al codi, les rutes i les ordres.
+   - El teu missatge és una bombolla gris; la resposta, text pla.
+   - La feina d'un torn és una fila de text («Ha treballat 6s · 3 eines ›»);
+     oberta, una línia per eina. Cada eina s'obre en un bloc de sortida i
+     les edicions es veuen com un diff amb números i fons verd i vermell.
+   - Treballant: una línia amb un brill que hi passa per sobre.
+   - El compositor: una caixa arrodonida amb els selectors a dins i el
+     botó d'enviar del color de la tinta.
+
+   Només el mode Codi: html.mode-dev / html.mode-simple (app/mode-simple.js)
+   no existeixen a Vents ni a Jocs. Els temes de marca (gpt, claude…) i
+   Calma conserven la seva paleta: aquí només es repinten el fosc i el
+   clar de casa. */
+
+/* ---------- Paleta ---------- */
+:root:is(.mode-dev, .mode-simple):is([data-theme="dark"], :not([data-theme])) {
+  color-scheme:dark;
+  --bg:#1C1C1B; --sidebar:#161615; --panel:#161615;
+  --surface:#262625; --surface-hi:#30302E; --composer:#262625;
+  --line:rgba(255,255,255,.08); --line-hi:rgba(255,255,255,.13); --edge:rgba(255,255,255,.13);
+  --ink:#F4F3F0; --text:#E2E1DC; --muted:#A8A6A0; --faint:#9A9891;
+  --hover:rgba(255,255,255,.055); --hover-alt:rgba(255,255,255,.085);
+  --accent-soft:rgba(255,255,255,.07); --accent-soft-hi:rgba(255,255,255,.12);
+  --codi-fons:#1F1F1E; --codi-vora:var(--line);
+  --user-bubble:#30302E; --on-user-bubble:var(--ink);
+  --send-bg:#F4F3F0; --send-fg:#1C1C1B; --send-glow:transparent;
+  --diff-add:rgba(87,171,90,.11); --diff-add-ink:#7DD38A;
+  --diff-del:rgba(229,83,75,.12); --diff-del-ink:#F38B82;
+  --shimmer:rgba(255,255,255,.85);
+}
+:root:is(.mode-dev, .mode-simple)[data-theme="light"] {
+  color-scheme:light;
+  --bg:#FFFFFF; --sidebar:#F7F7F5; --panel:#F7F7F5;
+  --surface:#F3F3F1; --surface-hi:#EAEAE7; --composer:#FFFFFF;
+  --line:rgba(0,0,0,.08); --line-hi:rgba(0,0,0,.13); --edge:rgba(0,0,0,.13);
+  --ink:#1A1A19; --text:#2B2B29; --muted:#5E5D59; --faint:#6A6964;
+  --hover:rgba(0,0,0,.045); --hover-alt:rgba(0,0,0,.07);
+  --accent-soft:rgba(0,0,0,.05); --accent-soft-hi:rgba(0,0,0,.09);
+  --codi-fons:#F8F8F6; --codi-vora:var(--line);
+  --user-bubble:#F0F0EE; --on-user-bubble:var(--ink);
+  --send-bg:#1A1A19; --send-fg:#FFFFFF; --send-glow:transparent;
+  --diff-add:rgba(46,160,67,.12); --diff-add-ink:#1A7F37;
+  --diff-del:rgba(207,34,46,.10); --diff-del-ink:#CF222E;
+  --shimmer:rgba(0,0,0,.75);
+  --ombra:rgba(0,0,0,.10);
+}
+/* Lletra del sistema als temes de casa (una marca o Preferències la poden
+   canviar amb --font, com abans). */
+:root:is(.mode-dev, .mode-simple):is([data-theme="dark"], [data-theme="light"], [data-theme="negre"], :not([data-theme])) {
+  --instr-text:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Inter",system-ui,"Helvetica Neue",sans-serif;
+  --r-sm:8px; --r-lg:12px;
+}
+
+/* Les capes d'abans (refine.css, polish.css) fan servir cadenes de fins a
+   vuit classes; :not(#codi#codi) dona a tot aquest bloc el pes de dos ids
+   perquè guanyi sense !important ni repetir selectors. */
+:root:is(.mode-dev, .mode-simple) body:not(.shell-winds):not(#codi#codi) {
+  /* ---------- Fil: cap element s'encongeix ----------
+     #main és una columna flex amb alçada fixa: un grup de feina (overflow
+     hidden) s'hi encongia i, obert, en quedava a la vista mitja línia. */
+  #main > * { flex-shrink:0; }
+  #main > .msg, #main > .wg-live { max-width:760px; }
+
+  /* ---------- Barra lateral ---------- */
+  #side { background:var(--sidebar); border-right:1px solid var(--line); }
+  #side .brand { border-bottom:0; }
+  #side .side-quick-btn.primary { min-height:34px; border:0; background:transparent; font-weight:500; font-size:var(--t2); color:var(--ink); }
+  #side .side-quick-btn.primary:hover { background:var(--hover); }
+  #side .conv-search input, #side #convSearch { height:32px; border:0; border-radius:var(--r-sm); background:var(--hover); font-size:var(--t2); }
+  #side :is(.sidebar-section-head, .conv-head, .conv-grup) { font-size:var(--t1); font-weight:500; color:var(--faint); padding-top:14px; }
+  #side .conv { min-height:32px; padding:0 10px; border-radius:var(--r-sm); font-size:var(--t2); color:var(--text); }
+  #side .conv::before { display:none; }
+  #side .conv .conv-t { font-weight:400; }
+  #side .conv:hover { background:var(--hover); }
+  #side :is(.conv.active, .conv.current) { background:var(--hover-alt); color:var(--ink); }
+  #side :is(.conv.active, .conv.current) .conv-t { font-weight:500; }
+  #side .conv .conv-p { font-size:var(--t1); color:var(--faint); border:0; background:none; padding:0; }
+  #side .shell-project, #side .conv-tree { border-left-color:transparent; }
+
+  /* ---------- Capçalera ---------- */
+  #top { min-height:48px; height:48px; border-bottom:1px solid transparent; background:var(--bg); gap:6px; }
+  #top .icon-btn { width:30px; height:30px; border-radius:var(--r-sm); color:var(--muted); }
+  #top .icon-btn:hover { background:var(--hover); color:var(--ink); }
+  #top .folder-chip { border:0; border-radius:var(--r-sm); }
+  #top .folder-chip:hover { background:var(--hover); }
+  #top .folder-chip-main { font-family:inherit; font-size:var(--t2); font-weight:500; color:var(--text); }
+  #top #branch { border:0; font-family:var(--mono); font-size:var(--t1); color:var(--faint); padding:0 4px; background:none; }
+  #top .top-session-title { font-size:var(--t2); font-weight:500; color:var(--ink); }
+  #top .nav-badge { background:var(--surface-hi); color:var(--text); }
+
+  /* ---------- Missatges ---------- */
+  #main .msg.u .msg-inner { background:var(--user-bubble); color:var(--on-user-bubble); border:0; box-shadow:none;
+    border-radius:18px; padding:9px 16px; max-width:min(85%, 620px); }
+  #main .msg.u .body { font-size:var(--fs); line-height:1.55; }
+  #main .msg.a .agent-glyph { display:none; }
+  #main .msg.a .body { font-size:var(--fs); line-height:1.65; color:var(--text); }
+  #main .msg.a .body :is(strong, b, h1, h2, h3, h4) { color:var(--ink); }
+  #main .msg-acts .msg-act { color:var(--faint); border-radius:6px; }
+  #main .msg-acts .msg-act:hover { background:var(--hover); color:var(--ink); }
+
+  /* Codi dins del text: gris, sense vora. */
+  #main .body :not(pre) > code { padding:.1em .36em; border:0; border-radius:5px; background:var(--hover-alt); color:var(--ink); font-size:.86em; }
+  #main .body code.fref { text-decoration:none; cursor:pointer; }
+  #main .body code.fref:hover { text-decoration:underline; text-underline-offset:2px; }
+  /* Blocs de codi: el fons del codi, un filet i la capçalera en línia. */
+  #main .body :has(> .codehead):has(> pre) { border:1px solid var(--line); border-radius:var(--r-lg); background:var(--codi-fons); }
+  #main .body :has(> .codehead) > .codehead { background:transparent; border-bottom:0; padding:7px 10px 0 14px; font-size:var(--t1); color:var(--faint); }
+  #main .body :has(> .codehead) > pre { border:0; background:transparent; padding:8px 14px 12px; font-size:var(--t2); line-height:1.55; }
+  #main .codehead .copybtn { border:0; background:transparent; color:var(--faint); font-size:var(--t1); border-radius:6px; padding:2px 6px; }
+  #main .codehead .copybtn:hover { background:var(--hover); color:var(--ink); }
+
+  /* ---------- Feina d'un torn ---------- */
+  #main .work-group, #main .work-group.running, #main .work-group.failed { border:0; border-radius:0; background:transparent; padding:0; overflow:visible; margin-top:2px; margin-bottom:2px; }
+  #main .work-group > summary { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 6px 0 0; margin:0;
+    border:0; border-radius:var(--r-sm); background:transparent; font-size:var(--t2); color:var(--muted); cursor:pointer; list-style:none; }
+  #main .work-group > summary::-webkit-details-marker { display:none; }
+  #main .work-group > summary::before { display:none; }
+  #main .work-group > summary::after { content:""; display:inline-block; width:6px; height:6px; margin:0 0 1px 3px; border:solid currentColor;
+    border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); opacity:.7; transition:transform .15s; }
+  #main .work-group[open] > summary::after { transform:rotate(45deg); margin-bottom:3px; }
+  #main .work-group > summary:hover { background:transparent; color:var(--ink); }
+  #main .work-group[open] > summary { border-bottom:0; }
+  /* En marxa no hi ha capçalera: la feina es llegeix al fil i a baix hi ha la línia viva. */
+  #main .work-group.running > summary { display:none; }
+  #main .work-group .wg-label { order:0; color:inherit; font-weight:400; }
+  #main .work-group :is(.wg-time, .wg-meta) { order:1; font-family:inherit; font-size:var(--t2); color:var(--faint); }
+  #main .work-group .wg-meta:not(:empty)::before { content:"·"; margin-right:6px; }
+  #main .work-group .wg-time:empty, #main .work-group .wg-meta:empty { display:none; }
+  #main .work-group > summary :is(.retro-open, .replay-open) { opacity:0; transition:opacity .15s; }
+  #main .work-group > summary:hover :is(.retro-open, .replay-open), #main .work-group > summary :is(.retro-open, .replay-open):focus-visible { opacity:1; }
+  #main .work-group.failed .wg-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--red); }
+  /* El cos: una línia vertical fina, sense caixa. */
+  #main .work-group .wg-body, #main .work-group:not(.running) .wg-body { display:flex; flex-direction:column; gap:2px;
+    margin:4px 0 6px 5px; padding:2px 0 2px 16px; border:0; border-left:1px solid var(--line-hi); }
+  #main .work-group.running .wg-body { margin-left:0; padding-left:0; border-left:0; }
+  #main .wg-body > .msg { width:auto; max-width:none; margin:0; }
+  #main .wg-body > .msg.a .body, #main .wg-body > .msg.a.working .body { font-size:var(--t2); line-height:1.6; color:var(--muted); opacity:1; }
+  /* El resum automàtic («Ha editat fitxers» i les seves pastilles) repeteix
+     les eines que ja hi ha a sota: només surt si no n'hi ha cap. */
+  #main .wg-body:has(details.tool) > .msg.t.step-auto { display:none; }
+  #main .wg-body:has(details.tool) .step-chips { display:none; }
+  #main .codeblock.diff > pre { padding:4px 0 6px; }
+
+  /* Una eina: una fila de text. Verb en tinta, l'objectiu en mono. */
+  #main .msg.t details.tool { border:0; border-radius:var(--r-sm); background:transparent; padding:0; margin:0; font-family:inherit; }
+  #main .msg.t details.tool > summary { display:flex; align-items:center; gap:8px; min-height:28px; padding:2px 8px; margin:0 0 0 -8px;
+    border-radius:var(--r-sm); font-size:var(--t2); color:var(--muted); cursor:pointer; list-style:none; }
+  #main .msg.t details.tool > summary::-webkit-details-marker, #main .msg.t details.tool > summary::before { display:none; content:none; }
+  #main .msg.t details.tool > summary:hover { background:var(--hover); }
+  #main .msg.t details.tool > summary > b { font-weight:500; color:var(--text); }
+  #main .msg.t details.tool .targs { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); font-size:var(--t1); color:var(--muted); }
+  #main .msg.t details.tool .tmeta { font-family:var(--mono); font-size:var(--t1); color:var(--faint); }
+  #main .msg.t details.tool.done .tspin::before { background:var(--faint); }
+  #main .msg.t details.tool.failed .tspin, #main .msg.t details.tool.failed > summary > b { color:var(--red); }
+  /* +4 −1 en verd i vermell quan la fila ho diu així. */
+  #main .msg.t details.tool .tmeta .add { color:var(--diff-add-ink); }
+  #main .msg.t details.tool .tmeta .del { color:var(--diff-del-ink); }
+  /* Oberta: els arguments i la sortida en un sol bloc. */
+  #main .msg.t details.tool[open] { background:transparent; border-radius:0; overflow:visible; }
+  #main .msg.t details.tool[open] > summary { background:transparent; padding:2px 8px; }
+  #main .msg.t details.tool .tmeta { border:0; background:none; padding:0; }
+  #main .msg.t details.tool > :is(.tool-args, .out) { margin:4px 0 8px; }
+  #main .msg.t details.tool .tool-args { position:relative; padding:0; }
+  /* Els arguments en JSON només si l'eina no ha tornat res: la fila ja diu
+     el fitxer o l'ordre. */
+  #main .msg.t details.tool:has(> .out:not(:empty)) > .tool-args { display:none; }
+  #main .msg.t details.tool .tool-args pre { margin:0; padding:8px 12px; border:1px solid var(--line); border-radius:var(--r-sm);
+    background:var(--codi-fons); font-size:var(--t1); line-height:1.5; max-height:160px; overflow:auto; }
+  #main .msg.t details.tool .tool-copy { top:4px; right:4px; border:0; background:transparent; color:var(--faint); font-size:var(--t1); }
+  #main .msg.t details.tool .out { max-height:360px; overflow:auto; padding:8px 12px; border:1px solid var(--line); border-radius:var(--r-sm);
+    background:var(--codi-fons); font-family:var(--mono); font-size:var(--t1); line-height:1.55; color:var(--text); }
+  #main .msg.t details.tool .out p { margin:0; white-space:pre-wrap; word-break:break-word; }
+  #main .msg.t details.tool .out pre, #main .msg.t details.tool .out .tool-term { margin:0; padding:0; border:0; background:transparent; font-size:inherit; }
+  /* Una edició: només el diff, sense la frase del servidor ni els
+     arguments en JSON (el diff ja diu el mateix, millor). */
+  #main .msg.t details.tool:has(.out .codeblock.diff) > .tool-args,
+  #main .msg.t details.tool .out > p:has(+ .codeblock.diff) { display:none; }
+  #main .msg.t details.tool .out:has(> .codeblock.diff) { padding:0; overflow:hidden; }
+  #main .msg.t details.tool .out > .codeblock.diff { margin:0; border:0; border-radius:0; background:transparent; }
+
+  /* ---------- Diff ---------- */
+  #main .codeblock.diff > .codehead { display:none; }
+  #main .codeblock.diff > pre { margin:0; padding:6px 0; border:0; background:transparent; overflow-x:auto; font-size:var(--t1); line-height:1.6; }
+  #main .codeblock.diff code { display:block; min-width:max-content; }
+  #main .dl-l { display:flex; padding-right:14px; white-space:pre; }
+  #main .dl-n { flex:none; width:44px; padding-right:10px; text-align:right; color:var(--faint); opacity:.8; user-select:none; }
+  #main .dl-s { flex:none; width:16px; color:var(--faint); user-select:none; }
+  #main .dl-l.add { background:var(--diff-add); }
+  #main .dl-l.add .dl-s, #main .dl-l.add .dl-n { color:var(--diff-add-ink); }
+  #main .dl-l.del { background:var(--diff-del); }
+  #main .dl-l.del .dl-s, #main .dl-l.del .dl-n { color:var(--diff-del-ink); }
+  #main .dl-l.hunk { color:var(--faint); background:var(--hover); }
+  #main .dl-l.more { color:var(--faint); }
+
+  /* ---------- Pensant ---------- */
+  #main .wg-think, #main .msg.t details.tool.thinking { border:0; background:transparent; padding:0; margin:0; }
+  #main .wg-think > .wg-think-head, #main .msg.t details.tool.thinking > summary { display:inline-flex; align-items:center; gap:6px; min-height:26px;
+    padding:0; margin:0; font-size:var(--t2); font-weight:400; color:var(--muted); background:none; cursor:pointer; list-style:none; }
+  #main .wg-think > .wg-think-head:hover, #main .msg.t details.tool.thinking > summary:hover { color:var(--ink); background:none; }
+  #main .msg.t details.tool.thinking > summary > b { font-weight:400; color:inherit; }
+  #main .wg-think-ico { display:none; }
+  #main .wg-think > .wg-think-body, #main .msg.t details.tool.thinking > .out { margin:2px 0 6px; padding:0 0 0 12px; max-height:240px; overflow:auto;
+    border:0; border-left:1px solid var(--line-hi); border-radius:0; background:transparent; font-family:inherit; font-size:var(--t2); line-height:1.6;
+    font-style:normal; color:var(--muted); white-space:pre-wrap; }
+
+  /* ---------- Treballant ---------- */
+  #main .wg-live { width:min(760px, 100%); display:flex; align-items:center; gap:8px; min-height:28px; padding:0; margin:4px auto; border:0; background:none;
+    font-size:var(--t2); color:var(--muted); order:99; }
+  #main .wg-live img { width:18px; height:18px; flex:none; }
+  #main .wg-live .wg-live-txt { background:linear-gradient(90deg, var(--muted) 0%, var(--muted) 40%, var(--shimmer) 50%, var(--muted) 60%, var(--muted) 100%);
+    background-size:300% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:codi-brill 2.4s linear infinite; }
+  #main .wg-live .wg-live-t { color:var(--faint); font-variant-numeric:tabular-nums; }
+  #main .wg-live .wg-live-t:not(:empty)::before { content:"·"; margin-right:8px; }
+
+  /* ---------- Errors i avisos ---------- */
+  #main .msg.sys { width:min(760px, 100%); }
+  #main .msg.sys.err { padding:0; border:0; background:none; color:var(--text); opacity:1; font-family:inherit; }
+  #main .msg.sys.err .body { display:flex; gap:10px; align-items:flex-start; padding:10px 14px; border:1px solid color-mix(in srgb, var(--red) 28%, transparent);
+    border-radius:var(--r-lg); background:color-mix(in srgb, var(--red) 7%, transparent); color:var(--text); font-size:var(--t2); line-height:1.55; }
+  #main .msg.sys.err .err-ico { flex:none; margin-top:1px; color:var(--red); }
+  #main .msg.sys.err .err-text { min-width:0; }
+  #main .msg.sys.err .err-title { display:block; font-weight:500; color:var(--ink); }
+  #main .msg.sys.err .err-detail { margin-top:4px; font-size:var(--t1); color:var(--muted); }
+  #main .msg.sys.err .err-detail summary { cursor:pointer; color:var(--faint); list-style:none; }
+  #main .msg.sys.err .err-detail summary::-webkit-details-marker { display:none; }
+  #main .msg.sys.err .err-detail pre { margin:6px 0 0; padding:8px 10px; border-radius:var(--r-sm); background:var(--hover); font-size:var(--t1); white-space:pre-wrap; word-break:break-word; }
+
+  /* ---------- Resum del torn: una fila, no una targeta ---------- */
+  #main .run-summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:8px 12px; margin:2px 0;
+    border:1px solid var(--line); border-radius:var(--r-lg); background:transparent; font-size:var(--t2); }
+  #main .run-summary .run-summary-title { font-weight:500; color:var(--muted); font-size:var(--t2); }
+  #main .run-summary .run-summary-title::before { content:none; }
+  #main .run-summary .run-summary-section { display:none; }
+  #main .run-summary .run-summary-row { display:flex; flex-wrap:wrap; gap:4px; margin:0; width:auto; grid-template-columns:none; }
+  #main .run-summary .rsf-name { max-width:none; overflow:visible; }
+  #main .run-summary .run-summary-file { width:auto; min-width:0; min-height:26px; padding:0 8px; border:0; border-radius:6px; background:var(--hover); gap:6px; font-family:var(--mono); font-size:var(--t1); color:var(--text); }
+  #main .run-summary .run-summary-file:hover { background:var(--hover-alt); }
+  #main .run-summary .rsf-ext { display:none; }
+  #main .run-summary .run-summary-actions { margin-left:auto; }
+  #main .run-summary .run-summary-action { min-height:26px; padding:0 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:transparent; color:var(--ink); font-size:var(--t1); font-weight:500; }
+  #main .run-summary .run-summary-action:hover { background:var(--hover); }
+
+  /* ---------- Compositor ---------- */
+  #composer { background:transparent; }
+  #composer #box { border-radius:18px; border:1px solid var(--line-hi); background:var(--composer); padding:12px 12px 8px 16px;
+    box-shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 24px -16px var(--ombra); }
+  #composer #box:focus-within { border-color:color-mix(in srgb, var(--ink) 22%, transparent); box-shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 24px -16px var(--ombra); }
+  #composer #in { font-size:var(--fs); line-height:1.5; padding:2px 0 6px; color:var(--ink); }
+  #composer #in::placeholder { color:var(--faint); }
+  #composer .composer-row { gap:4px; min-height:32px; }
+  #composer .composer-row :is(.meta-pill, .perm-btn, .plan-first) { height:30px; padding:0 10px; border:0; border-radius:var(--r-sm); background:transparent;
+    font-family:inherit; font-size:var(--t2); font-weight:400; color:var(--muted); gap:6px; }
+  #composer .composer-row :is(.meta-pill, .perm-btn, .plan-first):hover { background:var(--hover); color:var(--ink); }
+  #composer .composer-row .meta-pill b { font-weight:500; color:inherit; font-family:inherit; }
+  #composer #modelPill > svg { display:none; }
+  #composer #thinkPill::before { content:none; }
+  #composer .composer-row .icon-btn { width:32px; height:32px; border-radius:var(--r-sm); color:var(--muted); }
+  #composer .composer-row .icon-btn:hover { background:var(--hover); color:var(--ink); }
+  #composer #send { width:32px; height:32px; border-radius:50%; background:var(--send-bg); color:var(--send-fg); box-shadow:none; }
+  #composer #send:disabled, #composer #send.empty { opacity:.35; }
+  #composer #send.stop, #composer #send.sending { background:var(--send-bg); color:var(--send-fg); }
+  #composer #hint { color:var(--faint); font-size:var(--t1); }
+  #composer #hint b { color:var(--muted); font-weight:500; }
+  #composer #hint .hint-folder { border:0; background:transparent; color:var(--faint); }
+  #composer #hint .hint-folder:hover { background:var(--hover); color:var(--ink); }
+  #composer #hint .hint-folder-where { font-family:inherit; }
+
+  /* ---------- Inici ---------- */
+  #hero h1, #hero #heroTitle { background:none; -webkit-text-fill-color:currentColor; font-size:var(--t6); font-weight:500; letter-spacing:-.02em; color:var(--ink); }
+  #hero .hero-inner > p { color:var(--muted); font-size:var(--t3); }
+}
+
+@keyframes codi-brill { from { background-position:100% 0; } to { background-position:0 0; } }
+@media (prefers-reduced-motion:reduce) {
+  :root:is(.mode-dev, .mode-simple) body:not(.shell-winds):not(#codi#codi) #main .wg-live .wg-live-txt { animation:none; color:var(--muted); background:none; }
+}

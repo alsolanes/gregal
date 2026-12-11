@@ -574,6 +574,26 @@
       : '<div class="gregal-card gc-fallback">' + label("card.broken", "This card could not be shown.") + "</div>";
   }
 
+  // Un diff: una línia per fila, amb el número, el signe i el fons verd o
+  // vermell (codi.css). Entén el format de les eines («+68|text», « 65|text»,
+  // «-12|text») i el diff unificat de git («@@ … @@», «+text», «-text»).
+  function diffLine(l) {
+    const m = /^([+\- ])(\d+)\|(.*)$/.exec(l);
+    const kind = (s) => (s === "+" ? "add" : s === "-" ? "del" : "ctx");
+    const fila = (k, n, s, t) => '<span class="dl-l ' + k + '"><span class="dl-n">' + n + '</span><span class="dl-s">' + s +
+      '</span><span class="dl-t">' + highlight(t, "") + "</span></span>";
+    if (m) return fila(kind(m[1]), m[2], m[1].trim(), m[3]);
+    if (/^@@/.test(l)) return '<span class="dl-l hunk">' + l + "</span>";
+    if (/^(\+\+\+|---|diff |index )/.test(l)) return '<span class="dl-l meta">' + l + "</span>";
+    if (/^[+\-]/.test(l)) return fila(kind(l[0]), "", l[0], l.slice(1));
+    if (/^…/.test(l)) return '<span class="dl-l more">' + l + "</span>";
+    return fila("ctx", "", "", l.replace(/^ /, ""));
+  }
+  function diffBlock(cos) {
+    return '<div class="codeblock diff"><div class="codehead"><span>diff</span><button class="copybtn" data-i18n="md.copy">' +
+      label("md.copy", "Copy") + '</button></div><pre><code>' + cos.replace(/^\n+/, "").split("\n").map(diffLine).join("") + "</code></pre></div>";
+  }
+
   function codeBlock(lang, code, open) {
     const cos = code.replace(/\n$/, "");
     const card = lang === "gregal-result" ? resultCard(cos)
@@ -587,6 +607,7 @@
     if (CARD_LANGS.includes(lang)) return cardFallback(open);
     // ```chart (el format dels vents i d'Android) i ```gregal-plot són el mateix gràfic.
     if (lang === 'gregal-plot' || lang === 'chart') return '<pre class="codeblock lang-gregal-plot"><code>' + cos + '</code></pre>';
+    if (lang === "diff") return diffBlock(cos);
     return '<div class="codeblock"><div class="codehead"><span>' + (lang || label("md.code", "code")) +
       '</span><button class="copybtn" data-i18n="md.copy">' + label("md.copy", "Copy") + '</button></div><pre><code>' + highlight(cos, lang) + "</code></pre></div>";
   }

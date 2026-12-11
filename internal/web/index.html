@@ -1704,6 +1704,8 @@ body.sense-inspector #inspector { display:none; }
 <link rel="stylesheet" href="/app/side-resize.css">
 <!-- El selector de model i la lectura del xat: l'última capa. -->
 <link rel="stylesheet" href="/app/xat.css">
+<!-- L'aspecte del mode Codi (paleta, fil, eines, diff, compositor): l'última capa. -->
+<link rel="stylesheet" href="/app/codi.css">
 </head>
 <body data-professional-shell="gregal-code-agent">
 <nav id="navRail" aria-label="Main navigation" data-i18n-aria="shell.navigation">
@@ -2259,6 +2261,7 @@ body.sense-inspector #inspector { display:none; }
 <script defer src="/app/palette.js"></script>
 <script src="/app/tool-summary.js"></script>
 <script src="/app/model-progress.js"></script>
+<script src="/app/error-card.js"></script>
 <script src="/app/msg-imgs.js"></script>
 <script src="/app/prompt-nav.js"></script>
 <script src="/app/connectors.js"></script>
@@ -2788,6 +2791,8 @@ function plegaLlarg(d) {
   cos.after(b);
 }
 function sys(t) { return add('sys', '', escapeHTML(t)); }
+// Un error del torn: títol curt i el text sencer a «Detalls» (app/error-card.js).
+function errSys(m) { const el = window.gregalErrorCard ? add('sys', '', window.gregalErrorCard.errorHTML(m, gregalT)) : sys(gregalT('ui.agent.error') + m); el.classList.add('err'); return el; }
 
 // Grup de feina d'un torn: la narració entre passos, les crides d'eina, el
 // pensament i els permisos ja resolts van plegats en un sol desplegable, i
@@ -4706,7 +4711,7 @@ async function doAgent(task, resumed) {
    if(window.gregalPanels){window.gregalPanels.changes.load();window.gregalPanels.sessions.render(); if(window.gregalPanels.office) window.gregalPanels.office.refresh();}
    if (goalMode) notify(notifyTitle(runSession, 'Gregal'), gregalT('goal.proposed'), 'session:' + runSession); else notifyDone(runSession, d.reply, gregalT('act.tasca.fet'));
  }
-      else if(ev==='error'){turnPhase='idle';turnNote='';pintaTurnBar();updateInspector(state);if(legacySummaryActive){legacySummary?.render?.({status:'interrupted'});legacySummaryDone=true;}sys(gregalT('ui.agent.error') + d.message).classList.add('err');activityItem('error',gregalT('act.interromput'),d.message,'bad');notify(notifyTitle(runSession,'Gregal')+' · error',d.message||gregalT('act.interromput'),'session:'+runSession);}
+      else if(ev==='error'){turnPhase='idle';turnNote='';pintaTurnBar();updateInspector(state);if(legacySummaryActive){legacySummary?.render?.({status:'interrupted'});legacySummaryDone=true;}errSys(d.message);activityItem('error',gregalT('act.interromput'),d.message,'bad');notify(notifyTitle(runSession,'Gregal')+' · error',d.message||gregalT('act.interromput'),'session:'+runSession);}
     };
     onRunEvent.flushPending = () => {
       const events = deferredEvents.splice(0);
@@ -4747,7 +4752,7 @@ async function doAgent(task, resumed) {
       return;
     }
     const msg = (e && e.message) ? e.message : String(e);
-    sys(gregalT('ui.agent.error') + msg).classList.add('err');
+    errSys(msg);
     if (legacySummaryActive) { legacySummary?.render?.({status:'interrupted'}); legacySummaryDone = true; }
     activityItem('error',gregalT('act.connexio'),msg,'bad');
     notify(gregalT('notify.connectionFailed'), msg);

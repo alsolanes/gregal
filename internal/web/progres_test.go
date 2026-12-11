@@ -178,3 +178,23 @@ func TestProgressDurableIForaDeLActivitat(t *testing.T) {
 		t.Fatalf("/api/active: %+v", act.Active)
 	}
 }
+
+// El contracte diu que el payload porta tots els camps de progress: la cua
+// del raonament i l'eina que s'escriu també (abans la llista blanca els
+// treia i la UI no podia ensenyar mai què pensava el model).
+func TestProgressPortaLaCuaILEina(t *testing.T) {
+	raw := interactiveEventPayload("progress", map[string]string{
+		"phase": "model", "state": "receiving", "reasoning": "120", "text": "0", "tool": "0",
+		"since": "2026-10-13T10:00:00Z", "tail": "llegeixo client.go", "tool_name": "write", "tool_target": "index.html", "secret": "no",
+	})
+	var got map[string]string
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["tail"] != "llegeixo client.go" || got["tool_name"] != "write" || got["tool_target"] != "index.html" {
+		t.Fatalf("falten camps de progress: %v", got)
+	}
+	if _, ok := got["secret"]; ok {
+		t.Fatalf("un camp fora del contracte ha passat: %v", got)
+	}
+}

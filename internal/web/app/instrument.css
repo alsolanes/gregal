@@ -77,8 +77,9 @@
 
 /* ---------- L'estructura d'«Instrument» (la maqueta P1) ----------
    Niat perquè no calgui repetir el selector dels temes de casa a cada
-   regla. Només forma i to: cap element canvia de lloc ni s'amaga. */
-:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) {
+   regla. Només forma i to: cap element canvia de lloc ni s'amaga.
+   El mode Codi en té un de propi (codi.css): aquí ja no hi entra. */
+:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]):not(.mode-dev, .mode-simple) {
   /* Capçalera (48 px a calma.css): la carpeta és una pastilla mono amb
      vora, com la branca de la maqueta. */
   #top .folder-chip { border:1px solid var(--line-hi); border-radius:4px; }
