@@ -227,10 +227,12 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		AprenFinestra: func(w int) {
 			role.ContextWindow = w
 			s.mu.Lock()
+			unlockCfg := bloquejaConfig(s.cfg)
 			if rc, ok := s.cfg.Roles[roleName]; ok {
 				rc.ContextWindow = w
-				s.cfg.Roles[roleName] = rc
+				s.cfg.Roles = ambClau(s.cfg.Roles, roleName, rc)
 			}
+			unlockCfg()
 			s.mu.Unlock()
 		},
 	})
