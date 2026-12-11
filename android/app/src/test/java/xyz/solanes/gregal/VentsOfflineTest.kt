@@ -166,6 +166,10 @@ class VentsOfflineTest {
         assertTrue(turnFailureText("ca", "provider [url] HTTP 401: You didn't provide an API key").contains("clau d'API"))
         assertTrue(turnFailureText("en", "HTTP 429 rate limit").contains("limiting"))
         assertEquals("", turnFailureText("ca", "context deadline exceeded"))
+        // 409: el motiu del servidor i que el missatge no ha sortit, no «torn interromput».
+        assertEquals("La colla ja està treballant en aquest fil; espera que acabi o atura-la. El teu missatge no s'ha enviat: torna'l a enviar quan acabi.",
+            turnFailureText("ca", "HTTP 409: La colla ja està treballant en aquest fil; espera que acabi o atura-la."))
+        assertTrue(turnFailureText("en", "HTTP 409: ").startsWith("This conversation is already working."))
     }
 
     @Test fun lExcepcioDeXarxaCruaNoEsMostraTalQual() {

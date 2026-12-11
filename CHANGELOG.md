@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.0.6 - 2026-12-11 - Escriure a una colla que treballa, i converses que no es perden
+
+- **Pots escriure a un grup on la colla treballa.** Abans el servidor responia 409 i el mòbil deia «Torn interromput… no l'he repetit». Ara el missatge li arriba a la colla, que el llegeix entre passos, i queda al fil. Si no hi pot arribar (la colla tot just comença o acaba), el mòbil diu el motiu i que el missatge no s'ha enviat.
+- **Els grups d'un projecte surten a la llista.** A l'escriptori, un grup amb carpeta (per fer una web, una app) només sortia dins del projecte i amb el projecte obert, i semblava perdut. Ara surt amb la resta de converses, com al mòbil.
+- **L'avís d'una conversa que no és aquí ja no es queda «esperant».** L'Android la torna a buscar tot sol i, si no hi és, ho diu clar: potser és a l'altre lloc (aquest mòbil o el servidor), amb «Torna als Vents» i «Torna-ho a provar».
+
 ## v2.0.5 - 2026-12-11 - Enllaços, copiar i un xat que es queda al final
 
 - **Les adreces sempre són enllaços.** Al web, a l'escriptori i a l'Android, una adreça dins d'un missatge s'obre d'un toc també després de «:», entre «« »», en negreta o si comença per www. El punt o la coma del final de la frase ja no forma part de l'enllaç. A l'Android, les adreces dels missatges que escrius tu també s'obren.

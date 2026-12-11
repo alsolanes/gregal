@@ -327,12 +327,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     wikiFromChat = ChatTarget(wind.name, wind.id, null)
                 }
                 rot != null -> RotllanaConversation(vm, lang, rot, winds, { vm.openVentsChat(null) }) { wikiFromChat = ChatTarget(rot.name, null, rot.id) }
-                else -> Column(Modifier.fillMaxSize().background(Pagina).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TextButton(onClick = { vm.openVentsChat(null) }) { Text(tr(lang, "app.vents.back")) }
-                    Text(if (lang == "en") "Waiting for the conversation data" else "Esperant les dades de la conversa", color = Ink)
-                    Text(if (lang == "en") "The notification's conversation will open when its data arrives. You can reload without sending the work again." else "El fil de l'avís s'obrirà quan arribin les dades. Pots recarregar sense tornar a enviar la feina.", color = Muted, fontSize = GregalSize.small)
-                    OutlinedButton(onClick = { vm.loadWinds(); vm.loadRotllanes() }) { Text(if (lang == "en") "Reload" else "Recarrega") }
-                }
+                else -> MissingConversation(vm, lang, key)
             }
         }
     } else {
@@ -2521,6 +2516,45 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                 }
             }
 
+        }
+    }
+}
+
+/**
+ * La conversa d'un avís (o d'un enllaç) que encara no és a la llista: abans deia «Esperant les dades»
+ * per sempre i «Recarrega» no feia res que es veiés (ni tornava a demanar les converses compartides).
+ * Ara ho torna a demanar tot sol, i si al cap d'uns segons no hi és, ho diu clar: sol ser una
+ * conversa de l'altre lloc (aquest mòbil o el servidor) o una que ja no existeix.
+ */
+@Composable
+internal fun MissingConversation(vm: GregalViewModel, lang: String, key: String) {
+    val en = lang == "en"
+    var tries by remember(key) { mutableIntStateOf(0) }
+    var waiting by remember(key) { mutableStateOf(true) }
+    val conn by vm.conn.collectAsState()
+    LaunchedEffect(key, tries) {
+        waiting = true
+        vm.loadWinds(); vm.loadRotllanes()
+        if (key.startsWith("shared:") && conn.host.isNotBlank()) runCatching { SharedChatsStore.refresh(conn.api()) }
+        kotlinx.coroutines.delay(5_000)
+        waiting = false
+    }
+    Column(Modifier.fillMaxSize().background(Pagina).padding(20.dp).testTag("missing-conversation"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TextButton(onClick = { vm.openVentsChat(null) }) { Text(tr(lang, "app.vents.back")) }
+        if (waiting) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text(if (en) "Opening the conversation…" else "Obrint la conversa…", color = Ink)
+            }
+        } else {
+            Text(if (en) "This conversation isn't here" else "Aquesta conversa no és aquí", color = Ink, fontWeight = FontWeight.SemiBold)
+            Text(if (en) (if (conn.local) "It may be on your server: open it from there, or switch in Settings. Nothing was sent again." else "It may be on this phone, or it no longer exists. Nothing was sent again.")
+                else (if (conn.local) "Potser és al servidor: obre-la des d'allà o canvia-hi a Configuració. No s'ha tornat a enviar res." else "Potser és en aquest mòbil, o ja no existeix. No s'ha tornat a enviar res."),
+                color = Muted, fontSize = GregalSize.small)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { vm.openVentsChat(null) }) { Text(if (en) "Back to Vents" else "Torna als Vents") }
+                OutlinedButton(onClick = { tries++ }, modifier = Modifier.testTag("missing-retry")) { Text(if (en) "Try again" else "Torna-ho a provar") }
+            }
         }
     }
 }

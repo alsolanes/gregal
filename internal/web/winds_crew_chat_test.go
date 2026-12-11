@@ -90,9 +90,10 @@ func TestCrewChatStreamProgressCancelAndHistory(t *testing.T) {
 	if invalid.Code != 400 {
 		t.Fatalf("invalid recipient: %d", invalid.Code)
 	}
+	// Un missatge mentre la colla treballa: li arriba a la bústia i queda al fil, no fa una feina nova.
 	busy := postJSON(t, s.handleRotllanaChat, `{"rotllana":"`+id+`","message":"hola"}`)
-	if busy.Code != 409 {
-		t.Fatalf("active crew accepted another message: %d", busy.Code)
+	if busy.Code != 200 || !strings.Contains(busy.Body.String(), `"queued":true`) {
+		t.Fatalf("a message to a working crew is queued for it: %d %s", busy.Code, busy.Body.String())
 	}
 	cancel := postJSON(t, s.handleWindCancel, `{"rotllana":"`+id+`"}`)
 	if cancel.Code != 200 {
@@ -117,6 +118,13 @@ func TestCrewChatStreamProgressCancelAndHistory(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("user message persisted %d times", n)
+	}
+	queued := false
+	for _, m := range hist {
+		queued = queued || (m.Role == "user" && m.Content == "hola")
+	}
+	if !queued {
+		t.Fatal("the message written while the crew worked stays in the thread")
 	}
 	v, _ := crewJobs.Load(crewRegistryKey(s, id))
 	if v.(*crewJob).get() != "cancelled" {

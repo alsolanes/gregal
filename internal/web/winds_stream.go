@@ -903,6 +903,15 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		}
 	}
 	if crewChatBusyFor(s, rot.ID) {
+		// La colla treballa: el que escrius li arriba a la bústia (la llegeix entre passos) i queda
+		// al fil, en lloc d'un 409 que el mòbil pintava com «Torn interromput».
+		if strings.TrimSpace(msg) != "" && !req.Continue && s.crewTakeMessage(rot, msg) {
+			emit, _, stopStream := windTurnOutput(w, r, stream)
+			defer stopStream()
+			emit("done", map[string]any{"reply": map[string]string{"wind": "", "text": ""}, "silenci": true, "queued": true,
+				"history": s.rotllanaHistoryJSON(s.crewHistory(rot))})
+			return
+		}
 		http.Error(w, s.crewBusyMessage(), http.StatusConflict)
 		return
 	}
