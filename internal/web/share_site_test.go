@@ -113,8 +113,16 @@ func TestSiteCarpetaEsUnaInstantania(t *testing.T) {
 	if r.Files != 2 {
 		t.Fatalf("fitxers: %d", r.Files)
 	}
-	if css := exportDo(h, "GET", r.Path+"css/a.css", ""); css.Code != 200 || !strings.HasPrefix(css.Header().Get("Content-Type"), "text/css") {
+	css := exportDo(h, "GET", r.Path+"css/a.css", "")
+	if css.Code != 200 || !strings.HasPrefix(css.Header().Get("Content-Type"), "text/css") {
 		t.Fatalf("css: %d %q", css.Code, css.Header().Get("Content-Type"))
+	}
+	// La pàgina té origen opac: els mòduls i les fonts es demanen amb CORS.
+	if css.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatal("els recursos d'una web publicada s'han de poder carregar des del seu origen opac")
+	}
+	if page := exportDo(h, "GET", r.Path, ""); page.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatal("la pàgina mateixa no necessita CORS")
 	}
 	for _, p := range []string{".env", ".git/config", "../" + r.ID + ".json", "%2e%2e/" + r.ID + ".json", "css"} {
 		if rec := exportDo(h, "GET", r.Path+p, ""); rec.Code == 200 {
