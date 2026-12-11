@@ -303,6 +303,13 @@ fun turnFailureText(lang: String, error: String): String {
         "http 402" in e || "insufficient" in e || "quota" in e || "credit" in e ->
             if (en) "The model provider says there is no credit or quota left on this key."
             else "El proveïdor del model diu que aquesta clau no té saldo o quota."
+        // 409: el fil ja treballa (una colla, un altre torn). El servidor diu per què; abans sortia
+        // «Torn interromput… no l'he repetit», com si s'hagués trencat alguna cosa.
+        "http 409" in e -> {
+            val why = error.substringAfter("HTTP 409", "").trimStart(':', ' ').trim().take(200)
+            (if (why.isNotEmpty()) why.trimEnd('.') + ". " else if (en) "This conversation is already working. " else "Aquesta conversa ja està treballant. ") +
+                (if (en) "Your message was not sent: send it again when it finishes." else "El teu missatge no s'ha enviat: torna'l a enviar quan acabi.")
+        }
         "http 429" in e || "rate limit" in e ->
             if (en) "The model provider is limiting requests right now. Try again in a minute."
             else "El proveïdor del model està limitant les peticions ara mateix. Torna-ho a provar d'aquí a un minut."

@@ -496,6 +496,26 @@ func (s *Server) crewSayKindRun(rot Rotllana, wind companion.Wind, kind, text, r
 	return nil
 }
 
+// crewTakeMessage deixa a la bústia de la colla que treballa el que la persona hi escriu, i ho desa
+// al fil com a missatge seu. false si la colla no té bústia oberta (encara no ha començat o ja
+// acaba): llavors el missatge no s'ha lliurat i el client ho ha de saber.
+func (s *Server) crewTakeMessage(rot Rotllana, msg string) bool {
+	msg = strings.TrimSpace(msg)
+	if !windSteerQueue(turnKey{scope: s.sessDir(), kind: "rotllana", id: rot.ID}, msg, false) {
+		return false
+	}
+	hist := rotllanaHistory(s, rot.ID)
+	hist.mu.Lock()
+	defer hist.mu.Unlock()
+	next := append(append([]llm.Message(nil), hist.messages...), llm.Message{Role: "user", Content: msg, Ts: time.Now().Unix(), ID: newMessageID()})
+	if err := saveRotllanaHistory(s, rot.ID, next); err != nil {
+		log.Printf("crew: no s'ha pogut desar el missatge per a la colla de %s: %v", rot.ID, err)
+		return true
+	}
+	hist.messages = podaHistorialVent(next)
+	return true
+}
+
 // publishCrewStateResult checkpoints the terminal message before writing it.
 // A restart can safely retry because crewSayKind deduplicates exact results.
 func (s *Server) publishCrewStateResult(rot Rotllana, st *crewState, lead companion.Wind, step, msg string) error {

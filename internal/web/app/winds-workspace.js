@@ -147,7 +147,11 @@
  function threadRow(chat,fav){const row=el('div','vw-thread-row');row.append(threadButton(chat),threadStar('rot:'+chat.id,fav));return row;}
  function renderThreads(nav){
   const m=state.meta||{};const favs=new Set(m.favorites||[]);
-  const free=state.chats.filter(c=>!c.workspace);
+  // Els grups d'un projecte (fer una web, una app) també surten a la llista: abans només sortien
+  // dins del projecte, i només amb el projecte obert, i a l'escriptori semblava que s'havien perdut.
+  // Amb el seu projecte obert ja surten a sota, i no es repeteixen.
+  const openPath=state.active?.path||state.active?.workspace;
+  const free=state.chats.filter(c=>!c.workspace||c.workspace!==openPath);
   const favRows=free.filter(c=>favs.has('rot:'+c.id));
   const secRows=(m.sections||[]).map(s=>({s,rows:free.filter(c=>(s.items||[]).includes('rot:'+c.id))})).filter(x=>x.rows.length);
   const claimed=new Set([...favRows,...secRows.flatMap(x=>x.rows)].map(c=>'rot:'+c.id));
