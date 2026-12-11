@@ -43,3 +43,17 @@ test('in the browser the address says where: loopback is this computer, anything
   assert.deepEqual([info.kind, info.label, info.canAdd, info.places.length], ['server', 'gregal.example.org', false, 0]);
   assert.equal(placeText(info, false).locked, '');
 });
+
+test('the sidebar place switch: this computer and the saved servers, only on the desktop', async () => {
+  const { placeMenu } = await import('./place-switch.js');
+  const { placeInfo } = await import('./place.js');
+  const home = placeMenu(placeInfo(desktop({ mode: 'local', servers: [{ url: 'https://gregal.example.org', label: 'gregal.example.org', user: 'carla' }] }), { hostname: '127.0.0.1' }), false);
+  assert.equal(home.chip, 'Aquest ordinador');
+  assert.deepEqual(home.items.map(i => [i.to, i.label, i.sub, i.current]), [['local', 'Aquest ordinador', 'Local', true], ['https://gregal.example.org', 'gregal.example.org', 'com a carla', false]]);
+  assert.equal(home.add, 'Connecta un servidor…');
+  const away = placeMenu(placeInfo(desktop({ mode: 'server', label: 'gregal.example.org', user: 'carla', servers: [] }), { hostname: 'gregal.example.org' }), true);
+  assert.equal(away.kind, 'server');
+  assert.deepEqual(away.items.map(i => [i.to, i.current]), [['local', false], ['', true]]);
+  assert.equal(placeMenu(placeInfo(null, { hostname: 'gregal.example.org' }), false), null);
+  assert.equal(placeMenu(placeInfo(desktop({ mode: 'server', label: 'x', locked: true, servers: [] }), {}), false), null);
+});
