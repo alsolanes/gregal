@@ -963,8 +963,10 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
    amb interlineat 1.6. El color del vent només a la cara, el nom i els
    accents (la barra de les cites). La resposta en directe té ja aquesta forma. */
 .wind-workspace { --vw-bubble:20px; --vw-card:15px; --vw-measure:var(--llegible); }
-.vw-messages .vw-message { padding:28px 0 0; gap:0; }
-.vw-messages .vw-message.vw-run-cont { padding-top:16px; }
+/* L'espai entre missatges segueix la densitat (--gap: 12/20/28 px → 17/28/39 px). */
+.vw-messages .vw-message { padding:calc(var(--gap) * 1.4) 0 0; gap:0; }
+.vw-messages .vw-message.vw-run-cont { padding-top:calc(var(--gap) * .8); }
+.vw-continue { display:flex; padding:10px 0 0; }
 /* Una mica més petit que --t4 (17 px): a l'escriptori la conversa es llegia gran. Segueix la mida del text de Configuració. */
 .vw-messages .vw-message-text { font-size:calc((var(--t3) + var(--t4)) / 2); line-height:1.6; }
 .vw-messages .vw-message:not(.vw-user) { display:block; position:relative; }
@@ -1753,6 +1755,9 @@ dialog.gc-prev-full .gc-prev-frame { height:calc(100% - 40px) !important; resize
 /* Tempesta (winds_tempesta.go): el botó «A fons» i el tauler dels agents mentre treballen. */
 .vw-tempesta-toggle { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border:0; background:transparent; color:var(--muted); font:inherit; padding:0; border-radius:999px; cursor:pointer; }
 .vw-tempesta-toggle svg { width:14px; height:14px; }
+.vw-attach { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border:0; background:transparent; color:var(--muted); padding:0; border-radius:999px; cursor:pointer; }
+.vw-attach:hover { color:var(--ink, inherit); background:color-mix(in srgb, currentColor 8%, transparent); }
+.vw-attach svg { width:15px; height:15px; }
 .vw-tempesta-toggle:hover { color:var(--ink); background:var(--hover); }
 .vw-tempesta-toggle.on { color:var(--accent-hi); background:var(--surface-hi); font-weight:600; }
 /* «A fons»: avís curt sobre el quadre d'escriure; desapareix sol. */
@@ -2050,3 +2055,8 @@ html body .vw-nav .vw-nav-channel.is-working > .vw-news-dot { display:none; }
 .vw-encarrecs-done > summary:hover { color:var(--ink); }
 .vw-encarrecs-done[open] { display:flex; flex-direction:column; gap:6px; }
 .vw-encarrecs-done[open] > summary { align-self:flex-start; }
+
+/* Configuració, un sol lloc: a Vents s'hi entra per «Configuració» de la barra lateral. L'engranatge del peu i
+   el de la columna d'espais hi portaven també (tres entrades al mateix lloc); a Vents s'amaguen. */
+html body.winds-side #prefsBtn, html body.winds-side .rail-btn.rail-bottom[data-rail="config"] { display:none !important; }
+.vw-settings-sec { margin:22px 0 6px; font-size:var(--t4, 13px); font-weight:600; color:var(--muted); }

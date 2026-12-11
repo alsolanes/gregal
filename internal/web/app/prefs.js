@@ -354,6 +354,13 @@ export const prefs = {
     onboarding.init();
   },
 
+  // Les seccions de primer nivell, per a la pàgina Configuració de Vents: cadascuna hi és una fila que
+  // obre la seva secció, en lloc d'una sola fila «Preferències» que obria una altra finestra.
+  seccions() {
+    return ['account', 'general', 'appearance', 'models', 'permissions', 'skills', 'connections', 'plugins', 'server']
+      .map(id => [id, GRUPS[id]()[0], GRUPS[id]()[1]]);
+  },
+
   // obre('plugins') hi entra directament al grup que demanis; obre('calendar')
   // (i les altres d'ANCORES), a la secció.
   obre(grup) {

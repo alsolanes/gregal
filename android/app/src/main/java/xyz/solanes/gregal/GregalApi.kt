@@ -1320,12 +1320,13 @@ class GregalApi(val base: String, val token: String) {
         read("/api/winds/encarrecs", "POST", JSONObject().put("id", id).put("action", action).toString())
     }
 
-    /** Atura el torn en curs d'un vent o d'una rotllana (POST /api/winds/cancel). */
-    fun cancelTurn(windId: String = "", rotllanaId: String = "") {
+    /** Atura el torn en curs d'un vent o d'una rotllana (POST /api/winds/cancel).
+     *  Torna si el servidor n'ha aturat cap; un error (401, xarxa) surt com a excepció. */
+    fun cancelTurn(windId: String = "", rotllanaId: String = ""): Boolean {
         val body = JSONObject()
         if (windId.isNotEmpty()) body.put("wind", windId)
         if (rotllanaId.isNotEmpty()) body.put("rotllana", rotllanaId)
-        read("/api/winds/cancel", "POST", body.toString())
+        return stopOutcome(read("/api/winds/cancel", "POST", body.toString()))
     }
 
     // Steer: missatge lliurat al torn que treballa (200) o rebutjat (409,
@@ -1781,6 +1782,14 @@ data class Invitation(val code: String, val link: String = "", val qr: List<Stri
 @Serializable internal class SummaryDto(val summary: String = "canvis desfets")
 @Serializable internal class OkDto(val ok: Boolean? = null)
 @Serializable internal class CancelDto(val cancelled: Boolean? = null, val ok: Boolean? = null)
+
+/** stopOutcome diu si la resposta de /api/winds/cancel ha aturat res de debò.
+ *  {"ok":true,"aturat":false} vol dir que no hi havia res per aturar des d'aquí
+ *  (un torn encuat, un xat compartit): no és un «aturat». */
+internal fun stopOutcome(json: String): Boolean =
+    runCatching { GregalJson.decodeFromString<WindCancelDto>(json).aturat == true }.getOrDefault(false)
+
+@Serializable internal class WindCancelDto(val aturat: Boolean? = null)
 @Serializable internal class ReplyTextDto(val reply: String = "")
 @Serializable internal class NotesDto(val notes: List<String> = emptyList())
 @Serializable internal class MemoriaDto(val memoria: String = "")

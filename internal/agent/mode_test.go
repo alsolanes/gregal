@@ -77,7 +77,10 @@ func TestModeAutonomConservaPermisosPendents(t *testing.T) {
 		{"esborrar l'arrel", ModeAutonomous, "bash", `{"command":"rm -rf /"}`, "deny"},
 		{"instal·lar", ModeAutonomous, "bash", `{"command":"npm install"}`, "allow"},
 		{"reiniciar un servei", ModeAutonomous, "bash", `{"command":"systemctl restart foo"}`, "ask"},
-		{"esborrar una carpeta concreta", ModeAutonomous, "bash", `{"command":"rm -rf /tmp/x"}`, "ask"},
+		{"esborrar una carpeta concreta", ModeAutonomous, "bash", `{"command":"rm -rf /srv/x"}`, "ask"},
+		// Les proves que l'agent deixa a /tmp les pot treure sense preguntar (com hi pot escriure).
+		{"esborrar una prova de /tmp", ModeAutonomous, "bash", `{"command":"rm -rf /tmp/x"}`, "allow"},
+		{"esborrar tot /tmp", ModeAutonomous, "bash", `{"command":"rm -rf /tmp/*"}`, "ask"},
 		{"escriure fora del projecte", ModeAutonomous, "write", `{"path":"/tmp/fora.txt","content":"x"}`, "allow"},
 		{"instal·lar al mode code", ModeCode, "bash", `{"command":"npm install"}`, "ask"},
 		{"reiniciar al mode code", ModeCode, "bash", `{"command":"systemctl restart foo"}`, "ask"},

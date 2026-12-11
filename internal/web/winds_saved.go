@@ -13,6 +13,7 @@ import (
 
 	"gregal/internal/companion"
 	"gregal/internal/llm"
+	"gregal/internal/session"
 )
 
 // Desat: tot el que els vents han fet per a l'usuari, recollit de les seves
@@ -142,12 +143,12 @@ func (s *Server) collectSaved(only string) ([]SavedItem, error) {
 			}
 		}
 	}
+	// Tots els fils propis del vent, no només l'actiu: una «Nova conversa» no
+	// ha de fer desaparèixer el que es va fer als fils d'abans.
 	for _, w := range winds {
-		h := windHistory(s, w.ID)
-		h.mu.Lock()
-		msgs := append([]llm.Message(nil), h.messages...)
-		h.mu.Unlock()
-		add(w, "", msgs)
+		for i, name := range s.windSavedThreads(w.ID) {
+			add(w, "", windThreadMessages(s, name, i == 0))
+		}
 	}
 	if rots, err := s.listRotllanes(); err == nil {
 		for _, rot := range rots {
@@ -215,6 +216,37 @@ func (s *Server) collectSaved(only string) ([]SavedItem, error) {
 		}
 	}
 	return out, nil
+}
+
+// windSavedThreads són els fils propis del vent: l'actiu primer (encara que
+// no s'hagi desat mai) i després tots els que hi ha al disc.
+func (s *Server) windSavedThreads(windID string) []string {
+	names := []string{s.windSessionName(windID)}
+	infos, _ := session.ListMatching(s.sessDir(), func(name string) bool { return isWindSessionOf(windID, name) })
+	for _, in := range infos {
+		if isWindSessionOf(windID, in.Name) && in.Name != names[0] {
+			names = append(names, in.Name)
+		}
+	}
+	return names
+}
+
+// windThreadMessages llegeix un fil del vent. Si ja és a la memòria es fa
+// servir aquesta còpia (pot tenir torns encara no desats); si no, es llegeix
+// del disc sense quedar-se a la memòria, que el Desat no ha de carregar
+// totes les converses antigues per sempre.
+func windThreadMessages(s *Server, name string, active bool) []llm.Message {
+	if _, ok := windHistories.Load(historyKey(s, "wind", name)); ok || active {
+		h := windHistoryFor(s, name)
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return append([]llm.Message(nil), h.messages...)
+	}
+	saved, err := session.Load(s.sessDir(), name)
+	if err != nil {
+		return nil
+	}
+	return saved.Convo
 }
 
 // savedTitleFromURL dona un títol a un element que no en porta.

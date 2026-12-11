@@ -6853,10 +6853,21 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val source = _conn.value
         aturats.add(id)
         viewModelScope.launch {
-            runCatching {
-                GregalApi(baseUrlOf(source.host, source.port), source.token).cancelTurn(
-                    windId = if (kind == "wind") id else "", rotllanaId = if (kind == "rotllana") id else "",
-                )
+            // Només és «aturat» si el servidor ho diu: un error (401, xarxa) o
+            // un aturat:false (torn encuat, xat compartit) no atura res.
+            val aturat = withContext(Dispatchers.IO) {
+                runCatching {
+                    GregalApi(baseUrlOf(source.host, source.port), source.token).cancelTurn(
+                        windId = if (kind == "wind") id else "", rotllanaId = if (kind == "rotllana") id else "",
+                    )
+                }.getOrDefault(false)
+            }
+            if (!aturat) {
+                // El torn segueix: la targeta d'error que vingui s'ha de veure
+                // i el vent continua ocupat perquè es pugui tornar a provar.
+                aturats.remove(id)
+                if (isCompanionOrigin(source, companionEpoch)) notify(appText("app.vents.notStopped"))
+                return@launch
             }
             if (isCompanionOrigin(source, companionEpoch)) {
                 if (kind == "wind") { _windBusy.value = _windBusy.value - id; endLive(id) }

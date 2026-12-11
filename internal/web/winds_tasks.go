@@ -207,6 +207,19 @@ func (s *Server) handleWindTasks(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"tasks": out})
 		return
 	}
+	if r.URL.Query().Get("encarrecs") == "1" {
+		// El tauler Feina del web: els encàrrecs en segon pla al costat de les feines. Abans només
+		// sortien a la tira del xat del vent, i un d'acabat fa més d'un dia no es trobava enlloc.
+		out := make([]any, 0, len(records))
+		for _, e := range s.encarrecSummaries() {
+			out = append(out, e)
+		}
+		for _, rec := range records {
+			out = append(out, rec)
+		}
+		writeJSON(w, map[string]any{"tasks": out})
+		return
+	}
 	writeJSON(w, map[string]any{"tasks": records})
 }
 

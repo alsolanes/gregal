@@ -1084,7 +1084,7 @@ test('a failed turn shakes the wind and shows in the thread as its bubble with a
 // el que han fet els vents és dins Fet, i Desat ja no ho repeteix.
 const running = { id: 't1', task: 'Build the club site', status: 'working', agents: { builder: 'Xaloc' }, workspace: 'C:/ws/club',
   events: [{ type: 'tool', agent: 'builder', activity: 'write', message: '{"file_path":"C:/ws/club/index.html"}' }, { type: 'tool_result', agent: 'builder', path: 'C:/ws/club/index.html' }] };
-const withTasks = list => r => r.url === '/api/winds/tasks' ? { ok: true, status: 200, json: async () => ({ tasks: list }) } : null;
+const withTasks = list => r => r.url.startsWith('/api/winds/tasks') ? { ok: true, status: 200, json: async () => ({ tasks: list }) } : null;
 
 test('a running task in Work is a card with its owner’s face that opens in place to its steps and links', async () => {
   const f = await boot({ api: withTasks([running]) });
