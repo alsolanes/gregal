@@ -6653,6 +6653,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Reprèn una conversa de les recents: la sessió passa a ser la del fil i després s'obre. */
     fun resumeWindThread(windId: String, name: String) {
         if (windId !in _windBusy.value) selectWindThread(windId, name, null)
+        else if (selectedWindThreads[windId].orEmpty().let { it.isNotEmpty() && it != name })
+            // Mentre respon en un altre fil, aquest no es pot obrir sense barrejar-hi la resposta: es diu, en lloc
+            // d'obrir l'altre fil com si fos el que has tocat.
+            notify(appText("app.vents.busyOtherThread"))
         openVentsChat("wind:$windId")
     }
 
@@ -7863,7 +7867,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * està desat no s'obre enlloc: s'avisa i prou, mai sota la instància
      * actual. Canviar d'instància amb feina en marxa s'avisa i s'espera.
      */
-    fun openConversationFromNotification(originId: String, target: String) {
+    fun openConversationFromNotification(originId: String, target: String, session: String = "") {
         val p = prefsOrNull
         val conn = p?.let { NotificationOrigins.resolve(it, originId) }
         if (conn == null) {
@@ -7877,6 +7881,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             if (conn.local) useThisDevice() else useRemote(conn)
         }
         when {
+            // L'avís d'un vent porta el fil on és el missatge: s'obre aquell. Abans s'obria el fil que el mòbil
+            // tenia triat del vent, i sovint era una altra conversa.
+            target.startsWith("wind:") && session.startsWith("company-") -> resumeWindThread(target.removePrefix("wind:"), session)
             target.startsWith("wind:") || target.startsWith("rot:") -> openVentsChat(target)
             target.startsWith("run:") -> openRunFromNotification(target.removePrefix("run:"))
             target.startsWith("screen:") -> openScreenFromNotification(target.removePrefix("screen:"))

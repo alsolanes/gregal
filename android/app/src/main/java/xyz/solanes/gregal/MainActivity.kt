@@ -497,7 +497,7 @@ class MainActivity : ComponentActivity() {
         // conversa a la instància que la va provocar, mai a l'actual per
         // defecte. Els avisos antics sense origen s'avisen i no s'obren.
         val dest = NotificationNavigation.consume(intent) ?: return
-        vm.openConversationFromNotification(dest.originId, dest.target)
+        vm.openConversationFromNotification(dest.originId, dest.target, dest.session)
     }
 
     override fun onStart() {
