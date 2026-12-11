@@ -1,20 +1,14 @@
 package xyz.solanes.gregal
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -24,83 +18,52 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ForkRight
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 /** Tres barres d'onada que pugen i baixen: l'agent és viu. */
 @Composable
@@ -117,101 +80,6 @@ fun WaveBars(color: Color, modifier: Modifier = Modifier) {
                 size = Size(w, h), cornerRadius = CornerRadius(w / 2f, w / 2f),
             )
         }
-    }
-}
-
-/**
- * Un pas de la línia de temps: punt d'estat, acció, objectiu i detall plegable.
- * Amb `fold`, és la fila «Explorat» i el que es desplega són els seus passos.
- */
-@Composable
-private fun StepRow(s: WorkStep, last: Boolean, lang: String, fold: List<WorkStep> = emptyList(), open: Boolean = false) {
-    var showDetail by remember(s.id) { mutableStateOf(open) }
-    // Els errors no s'amaguen, tampoc dins una fila «Explorat».
-    val foldFailed = fold.any { it.state == StepState.Failed }
-    LaunchedEffect(foldFailed) { if (foldFailed) showDetail = true }
-    val color = when {
-        s.state == StepState.Running -> Sea
-        s.state == StepState.Failed -> Red
-        s.kind == StepKind.User -> Sand
-        s.kind == StepKind.Warn -> Sand
-        s.kind == StepKind.Think || s.kind == StepKind.Note -> Lila
-        s.kind == StepKind.Delegate -> Onada
-        s.kind == StepKind.Tool -> Green
-        else -> Muted
-    }
-    TimelineRow(color, running = s.state == StepState.Running, last = last) {
-        Column(
-            Modifier.weight(1f)
-                .clip(RoundedCornerShape(8.dp))
-                .then(if (s.detail.isNotBlank() && fold.isEmpty()) Modifier.clickable { showDetail = !showDetail } else Modifier)
-                .padding(start = 6.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
-        ) {
-            // A la fila «Explorat» només la capçalera plega: tocar un pas de dins no la tanca.
-            Column(if (fold.isNotEmpty()) Modifier.fillMaxWidth().clickable(role = Role.Button) { showDetail = !showDetail } else Modifier) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.label, color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
-                        maxLines = if (s.kind == StepKind.Note || s.kind == StepKind.Info) 2 else 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (s.meta.isNotBlank()) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(s.meta, color = Faint, fontSize = GregalSize.caption, maxLines = 1)
-                    }
-                }
-                if (s.target.isNotBlank()) {
-                    Text(s.target, color = Muted, fontSize = GregalSize.caption,
-                        fontFamily = if (s.kind == StepKind.Tool && fold.isEmpty()) FontFamily.Monospace else FontFamily.Default,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            if (showDetail && fold.isNotEmpty()) {
-                Column(Modifier.padding(top = 6.dp)) {
-                    fold.forEachIndexed { j, c -> StepRow(c, last = j == fold.lastIndex, lang = lang) }
-                }
-            } else if (showDetail) ToolOutputBlock(toolOutputShown(s.tool, s.detail))
-        }
-    }
-}
-
-/** La sortida d'una crida, en monospace i amb scroll: el que s'obre sota la fila. */
-@Composable
-private fun ToolOutputBlock(text: String) {
-    if (text.isBlank()) return
-    Surface(shape = RoundedCornerShape(8.dp), color = CodeDark,
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        Text(
-            text.take(2500), color = Tinta, fontSize = GregalSize.caption, lineHeight = 16.sp,
-            fontFamily = FontFamily.Monospace, maxLines = 24, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.heightIn(max = 360.dp).horizontalScroll(rememberScrollState()).padding(10.dp),
-        )
-    }
-}
-
-/** La columna de la línia de temps (punt d'estat i traç cap al pas següent) i el contingut al costat. */
-@Composable
-private fun TimelineRow(color: Color, running: Boolean, last: Boolean, content: @Composable RowScope.() -> Unit) {
-    val lineColor = Line
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Box(Modifier.width(22.dp).fillMaxHeight()) {
-            if (!last) Canvas(Modifier.fillMaxHeight().width(22.dp)) {
-                drawLine(lineColor,Offset(size.width / 2, 18.dp.toPx()), Offset(size.width / 2, size.height), 1.5.dp.toPx())
-            }
-            Box(Modifier.padding(top = 5.dp).size(22.dp, 12.dp), contentAlignment = Alignment.Center) {
-                if (running) PulsingDot(color) else
-                    Box(Modifier.size(8.dp).background(color, CircleShape))
-            }
-        }
-        content()
-    }
-}
-
-@Composable
-private fun PulsingDot(color: Color) {
-    val t = rememberInfiniteTransition(label = "pols")
-    val r by t.animateFloat(0.6f, 1.25f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "r")
-    Canvas(Modifier.size(12.dp)) {
-        drawCircle(color.copy(alpha = 0.25f), radius = size.minDimension / 2 * r)
-        drawCircle(color, radius = size.minDimension / 4)
     }
 }
 
