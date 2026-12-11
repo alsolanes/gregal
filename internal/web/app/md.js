@@ -66,8 +66,24 @@
     // [text](gregal://…) o qualsevol altre esquema: un enllaç que el model
     // s'ha inventat. Queda el text, sense el markdown cru ni un enllaç viu.
     t = t.replace(/\[([^\]\n]+)\]\([a-z][a-z0-9+.-]*:[^\s)]*\)/gi, "$1");
-    // URL sola.
-    t = t.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, pre, url) => pre + keep('<a href="' + attr(url) + '" target="_blank" rel="noopener noreferrer">' + url + "</a>"));
+    // URL sola, també www.…: «web:https://…», ««https://…»», «<https://…>»
+    // i «**https://…**» també són enllaços. El punt, la coma o el parèntesi
+    // del final de la frase no hi entren (abans «https://x.com,» enllaçava
+    // amb la coma). No després d'una lletra, «/», «=» o «@» (dins d'una altra
+    // adreça), ni d'un «>» (el text d'un enllaç ja fet).
+    t = t.replace(/(^|[^\w/=@>.&-]|&lt;|&quot;|&#39;)((?:https?:\/\/|www\.)[^\s<]+)/gi, (m, pre, raw) => {
+      const cut = raw.search(/&(?:lt|gt|quot|#39);/);
+      let url = cut >= 0 ? raw.slice(0, cut) : raw;
+      for (;;) {
+        const last = url.slice(-1);
+        if (".,;:!?»”'\"*_]}".includes(last)) { url = url.slice(0, -1); continue; }
+        if (last === ")" && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length) { url = url.slice(0, -1); continue; }
+        break;
+      }
+      if (!/^(?:https?:\/\/[^/?#]|www\.[^.]+\.[a-z])/i.test(url)) return m;
+      const href = /^www\./i.test(url) ? "https://" + url : url;
+      return pre + keep('<a href="' + attr(href) + '" target="_blank" rel="noopener noreferrer">' + url + "</a>") + raw.slice(url.length);
+    });
     t = t.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
     t = t.replace(/__([^_\n]+)__/g, "<b>$1</b>");
     // L'asterisc obre cursiva només si l'enganxa text a banda i banda:

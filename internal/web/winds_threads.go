@@ -20,7 +20,12 @@ type windThread struct {
 }
 
 // maxWindThreads són les converses a soles que surten a la barra lateral.
-const maxWindThreads = 12
+const maxWindThreads = 150
+
+// freshTitles: les més noves agafen el títol de la història (el primer que vas
+// escriure); les de més avall, el desat, si en tenen. Llegir 150 històries a
+// cada refresc (cada 5 s mentre una conversa treballa) seria massa.
+const freshTitles = 12
 
 // recentWindThreads ajunta les converses a soles de tots els vents, de la més
 // recent a la més vella. Per defecte una conversa nova la porta un sol vent
@@ -54,6 +59,9 @@ func (s *Server) recentWindThreads() []windThread {
 		out = out[:maxWindThreads]
 	}
 	for i := range out {
+		if i >= freshTitles && strings.TrimSpace(out[i].Title) != "" {
+			continue
+		}
 		if first := threadTitle(s, out[i].Name); first != "" {
 			out[i].Title = first
 		} else if text := strings.TrimSpace(running[out[i].Name]); text != "" {

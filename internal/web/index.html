@@ -221,8 +221,10 @@
 
 :root[data-density="compacta"] { --gap:12px; --pad:16px; }
 :root[data-density="comoda"]   { --gap:28px; --pad:32px; }
-:root[data-size="petita"] { --fs:14px; }
-:root[data-size="gran"]   { --fs:17px; }
+/* La mida del text (Configuració › Aparença) mou tota l'escala: abans només --fs,
+   i el xat de Vents, que va amb --t3/--t4, no canviava gens. */
+:root[data-size="petita"] { --fs:14px; --t1:11px; --t2:12.5px; --t3:14px; --t4:15.5px; --t5:19px; --t6:25px; }
+:root[data-size="gran"]   { --fs:17px; --t1:13px; --t2:15px; --t3:16.5px; --t4:19px; --t5:23px; --t6:31px; }
 * { box-sizing:border-box; margin:0; padding:0; }
 /* El reset treia el margin:auto amb què el navegador centra els <dialog>:
    els modals sense regla pròpia (Arena, col·lectiu…) quedaven a la cantonada. */

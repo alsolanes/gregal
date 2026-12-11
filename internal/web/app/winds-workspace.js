@@ -526,7 +526,7 @@
  const busyElsewhere=()=>{if(state.view!=='chat')return null;const x=turnFor(turns,state.active);return x&&x.thread!==state.active.id?x:null;};
  async function steerChat(text){
   const dest=turnFor(turns,state.active).turn.destination;input.value='';state.draft='';
-  state.history.push({from:'user',text,steer:true,optimistic:true});state.toEnd=true;paintHistory();paintSend(composer?.querySelector('.vw-send'));
+  state.history.push({from:'user',text,steer:true,optimistic:true});state.toEnd=true;paintHistory();pinChatEnd();paintSend(composer?.querySelector('.vw-send'));
   const body=dest.legacyWind?{kind:'wind',id:dest.wind,text}:{kind:'rotllana',id:dest.id,text};
   const r=await root.api('/api/winds/steer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>null);
   if(!r||!r.ok)queueAfter(dest.id,[text]);
@@ -653,6 +653,23 @@
  // Passos seguits iguals es compten un cop («Llegint fitxers ×3»).
  const workSteps=list=>{const out=[];for(const x of list||[]){const label=stepLabel(x.tool,x.winds),last=out[out.length-1];if(last&&last.label===label&&last.done&&x.done)last.n++;else out.push({label,done:!!x.done,n:1,winds:x.winds});}return out;};
  const nearChatEnd=box=>box.scrollHeight-box.clientHeight-box.scrollTop<64;
+ // Acabes d'enviar: el xat es queda enganxat al final mentre el vent respon, encara que alguna cosa
+ // hi canviï d'alçada sense repintar el fil (la targeta d'un encàrrec a dalt, una foto que carrega, la
+ // resposta que creix). Abans només baixava en pintar i, en canviar l'alçada després, calia fer scroll.
+ // Es deixa anar quan puges tu (roda, dit, tecles), canvies de fil o fa una estona que no passa res.
+ let pinLoop=0,pinThread=null,pinQuiet=0;
+ function pinChatEnd(){pinThread=state.active?.id??null;pinQuiet=0;if(pinLoop)return;
+  let inStep=false;const step=()=>{if(inStep)return;inStep=true;try{pinStep();}finally{inStep=false;}};const pinStep=()=>{const box=messages;if(pinThread===null)pinThread=state.active?.id??null;if(!box?.isConnected||state.view!=='chat'||(state.active?.id??null)!==pinThread){pinLoop=0;pinThread=null;return;}
+   const gap=box.scrollHeight-box.clientHeight-box.scrollTop,now=Date.now();if(gap>1)box.scrollTop=box.scrollHeight;
+   if(gap>1||box.querySelector('.vw-pending'))pinQuiet=now;else if(!pinQuiet)pinQuiet=now;else if(now-pinQuiet>2500){pinLoop=0;pinThread=null;return;}
+   pinLoop=requestAnimationFrame(step);};
+  pinLoop=requestAnimationFrame(step);}
+ function unpinChatEnd(){if(pinLoop&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(pinLoop);pinLoop=0;pinThread=null;}
+ if(typeof document!=='undefined'&&document.addEventListener){const inChat=e=>e.target?.closest?.('.vw-messages');
+  document.addEventListener('wheel',e=>{if(e.deltaY<0&&inChat(e))unpinChatEnd();},{passive:true});
+  document.addEventListener('touchmove',e=>{if(inChat(e))unpinChatEnd();},{passive:true});
+  document.addEventListener('pointerdown',e=>{if(e.target?.classList?.contains('vw-messages'))unpinChatEnd();});
+  document.addEventListener('keydown',e=>{if(['PageUp','Home','ArrowUp'].includes(e.key)&&!e.target?.closest?.('textarea,input,[contenteditable]'))unpinChatEnd();});}
  // Un agent de la Tempesta: nom, model, estat i, a sota, què fa (desc_ca/desc_en; les veus d'una rotllana no en porten).
  function tempestaAgentRow(a){const r=el('div','vw-tempesta-agent vw-tempesta-'+a.state);r.append(el('span','vw-tempesta-dot'),el('strong','',a.ca?t(a.ca,a.en):a.label),el('small','',String(a.model||'').replace(/^.*\//,'')),el('span','vw-tempesta-state',a.state==='working'?t('treballant','working'):a.state==='done'?'✓':a.state==='waiting'?t('espera','waiting'):t('no ha pogut','failed')));const lang=ca()?'ca':'en',desc=root.gregalCrewProgress?root.gregalCrewProgress.agentLine(a,lang):a.desc_ca?t(a.desc_ca,a.desc_en):'';if(desc){r.title=desc;r.append(el('span','vw-tempesta-desc',desc));}return r;}
  root.gregalWindChat.tempestaAgentRow=tempestaAgentRow;
@@ -1710,7 +1727,9 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   if(!user&&item.work?.total&&root.gregalWindTrace)body.before(root.gregalWindTrace.workBlock(item.work));
   // Desa i Comparteix (share-msg.js): desar-la com a nota; text per a WhatsApp/Telegram, a algú de l'app o enllaç públic.
   if(item.streaming)row.dataset.streaming='true';
-  if(!user&&root.gregalShare&&!item.streaming){const sh=root.gregalShare.button(()=>text,{from:w?.name||item.speaker_name||''});row.append(root.gregalShare.saveButton(()=>text,openSaved),sh);root.gregalShare.keepChips(body,()=>text,openSaved);}
+  // «Copia» d'un toc a tots els missatges, també els teus: abans només s'hi arribava pel menú de Comparteix.
+  if(!user&&root.gregalShare&&!item.streaming){const sh=root.gregalShare.button(()=>text,{from:w?.name||item.speaker_name||''});row.append(...(root.gregalShare.copyButton?[root.gregalShare.copyButton(()=>text)]:[]),root.gregalShare.saveButton(()=>text,openSaved),sh);root.gregalShare.keepChips(body,()=>text,openSaved);}
+  if(user&&root.gregalShare?.copyButton&&!item.optimistic)row.append(root.gregalShare.copyButton(()=>text,true));
   if(!user&&Array.isArray(item.shots)&&item.shots.length)copy.append(shotStrip(item.shots));
   if(user&&item.steer)copy.append(el('span','vw-steer-tag',t('Ho afegeix a la feina en curs','Added to the work in progress')));
   // Un missatge proactiu (B6, amb run o resultat): «per què ho has fet?».
@@ -1828,7 +1847,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    if(sentTo.legacyWind)soloTouch({wind:sentTo.wind,name:sentTo.id,title:text.replace(/\s+/g,' ').trim().slice(0,75),at:new Date().toISOString(),working:false});
    else state.groupTs={...state.groupTs,['rot:'+sentTo.id]:Date.now()/1000};
    if(epoch===(state.chatEpoch||0)){
-    state.history.push({from:'user',text,optimistic:true});state.draft=keep;state.view='chat';state.toEnd=true;render();react(page.querySelector('.vw-wind-corner'),'nod');
+    state.history.push({from:'user',text,optimistic:true});state.draft=keep;state.view='chat';state.toEnd=true;render();pinChatEnd();react(page.querySelector('.vw-wind-corner'),'nod');
    }else renderNav();
    const data=await streamChat(sentTo,text,turn,progress);background=!!data.background;
    if(data.cancelat){restore();state.notice={thread:sentTo.id,text:t('Torn aturat','Turn stopped')};}
