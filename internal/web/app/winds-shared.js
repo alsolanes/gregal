@@ -68,13 +68,13 @@
     if (pendingOpen) { const c = state.chats.find(c => c.id === pendingOpen); if (c) { pendingOpen = ''; setTimeout(() => ctx.open(c), 0); } }
     const head = el('div', 'vw-section-label'); head.append(el('span', '', t('Compartits', 'Shared')));
     if (!state.off) { const add = btn('', creator, 'vw-small'); add.title = t('Nou xat compartit', 'New shared chat'); add.setAttribute('aria-label', add.title); add.append(root.gregalWindIcon ? root.gregalWindIcon('plus') : document.createTextNode('+')); head.append(add); }
-    if (state.off) return;
+    // Sense cap xat compartit, la barra no en diu res: el primer es crea des de «Vents».
+    if (state.off || !state.chats.length) return;
     navEl.append(head);
     for (const c of state.chats) {
       const n = btn(c.name, () => ctx.open(c), 'vw-nav-item vw-thread'); n.title = humans(c).join(', ');
       n.dataset.selected = String(state.open?.id === c.id && ctx.active?.id === c.id); navEl.append(n);
     }
-    if (!state.chats.length) navEl.append(el('p', 'vw-nav-empty', t('Xats amb altres persones del servidor.', 'Chats with other people on this server.')));
   }
 
   // Cada opció és una targeta: la persona amb la seva inicial, el vent amb la seva cara.
@@ -188,7 +188,7 @@
     state.history = []; paint(); poll(); input.focus();
   }
 
-  root.gregalShared = { nav, view, refresh, chats: () => state.chats };
+  root.gregalShared = { nav, view, refresh, create: () => { if (!state.off) creator(); }, off: () => !!state.off, chats: () => state.chats };
   // La llista i les invitacions es miren en obrir i cada 30 s.
   const start = () => {
     const wanted = new URLSearchParams(root.location.search).get('shared');

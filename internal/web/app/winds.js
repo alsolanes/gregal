@@ -277,6 +277,8 @@
   // How many unread voices each wind has (the desktop dock counts them), and
   // who wants to know when that changes.
   const newsCounts = new Map(), newsListeners = new Set();
+  // Which conversation each unread voice belongs to (session → wind): the sidebar marks that row, not every row of the wind.
+  const threadNews = new Map();
   let newsTimer = 0, onNews = null, newsPolled = false;
   function newsSeen() { try { return JSON.parse(root.localStorage?.getItem(newsKey) || '{}'); } catch (_) { return {}; } }
   function saveSeen(seen) { try { root.localStorage?.setItem(newsKey, JSON.stringify(seen)); } catch (_) {} }
@@ -313,6 +315,7 @@
         // Read elsewhere (opened on the phone, «Avui»): no bubble here either (B7).
         if (!n.wind || n.read || n.ts <= (seen[n.wind] || seen.since)) continue;
         news.set(n.wind, Math.max(n.ts, news.get(n.wind) || 0));
+        if (n.session) threadNews.set(n.session, n.wind);
         const key = n.id || n.wind + ':' + n.ts;
         if (!newsCounts.has(n.wind)) newsCounts.set(n.wind, new Set());
         newsCounts.get(n.wind).add(key);
@@ -335,7 +338,9 @@
     if (!id) return;
     const seen = newsSeen();
     seen[id] = Math.max(news.get(id) || 0, Math.floor(Date.now() / 1000), seen[id] || 0);
-    news.delete(id); newsCounts.delete(id); saveSeen(seen); refreshNews();
+    news.delete(id); newsCounts.delete(id);
+    for (const [session, wind] of threadNews) if (wind === id) threadNews.delete(session);
+    saveSeen(seen); refreshNews();
     // Same read state on every device: the phone drops its notification too (B7).
     if (typeof root.api === 'function') {
       root.api('/api/winds/novetats/read', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ wind:id }) }).catch(() => {});
@@ -1091,5 +1096,5 @@
     mark();
   }
   // The person's avatar in the sidebar foot (user-avatar.js) wears these too.
-  root.gregalWinds={kitIcon:kit => kitIcons[kit] || null, palette:presetDefaults.map(p => ({name:p.name, color:p.color})), inkOn, face, mood:setMood, moodOf, watchNews, hasNews:id => news.has(id), newsCount, onNewsChange, newsWinds:() => [...news.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]), seen:seenNews, direction, mapStart, mapStep, setAvatarTheme, avatarTheme:() => theme, avatarField, avatarPrefs, avatarPack, barretinaField};
+  root.gregalWinds={kitIcon:kit => kitIcons[kit] || null, palette:presetDefaults.map(p => ({name:p.name, color:p.color})), inkOn, face, mood:setMood, moodOf, watchNews, hasNews:id => news.has(id), hasThreadNews:session => threadNews.has(session), newsCount, onNewsChange, newsWinds:() => [...news.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]), seen:seenNews, direction, mapStart, mapStep, setAvatarTheme, avatarTheme:() => theme, avatarField, avatarPrefs, avatarPack, barretinaField};
 })(window);

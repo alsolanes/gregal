@@ -105,9 +105,12 @@ type windAskReq struct {
 	CanRemember bool `json:"canRemember,omitempty"`
 
 	// Contracte de decisió (docs/assistant-contract.ca.md).
-	ID             string      `json:"id"`
-	Owner          string      `json:"owner,omitempty"`
-	Wind           string      `json:"wind,omitempty"`
+	ID    string `json:"id"`
+	Owner string `json:"owner,omitempty"`
+	Wind  string `json:"wind,omitempty"`
+	// Thread és la conversa on el torn espera: la notificació i la barra
+	// porten allà, i el fil només ensenya les decisions que són seves.
+	Thread         string      `json:"thread,omitempty"`
 	RunID          int64       `json:"runId,omitempty"`
 	MessageID      string      `json:"messageId,omitempty"`
 	ProposedEffect *windEffect `json:"proposedEffect,omitempty"`
@@ -232,6 +235,7 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 			ttl = windHandoffTTL
 		}
 		rec.Wind = spot.wind
+		rec.Thread = spot.thread
 		rec.RunID = spot.runID
 		rec.Slot = spot.wind + "|" + spot.thread + "|" + effect.Tool + "|" + effect.Kind
 		rec.Resume = &windResume{Wind: spot.wind, Thread: spot.thread, UserMsg: spot.userMsg, Hist: spot.snapshot()}

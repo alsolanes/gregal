@@ -1,0 +1,132 @@
+/* Vents: l'aspecte de l'assistent personal (web i escriptori), l'última capa.
+
+   Referència: els assistents personals d'ara. La idea que guia el full és
+   la calma: una barra amb una sola llista, un fil de text i una sola marca
+   que diu què passa.
+   - Paleta neutra (la mateixa de Codi): un fons, dues superfícies i filets
+     de 8 %. El color és dels vents (les cares) i dels estats, no del marc.
+   - La barra: començar i cercar, quatre llocs, les converses per dies i,
+     a la dreta de cada fila, una sola marca: t'espera (ambre), treballant
+     (punts) o novetat (punt).
+   - El fil: el teu missatge en una bombolla; la resposta, text pla.
+   - Una aprovació és una targeta que es veu: «Necessita el teu permís», la
+     pregunta en pla, l'ordre sencera i dos botons, Permet en tinta.
+
+   Només Vents: :root[data-product="vents"] i body.shell-winds/.winds-side.
+   Els temes de marca i Calma conserven la seva paleta. */
+
+/* ---------- Paleta ---------- */
+:root[data-product="vents"]:is([data-theme="dark"], :not([data-theme])) {
+  color-scheme:dark;
+  --bg:#1C1C1B; --sidebar:#161615; --panel:#161615;
+  --surface:#262625; --surface-hi:#30302E; --composer:#262625;
+  --line:rgba(255,255,255,.08); --line-hi:rgba(255,255,255,.13); --edge:rgba(255,255,255,.13);
+  --ink:#F4F3F0; --text:#E2E1DC; --muted:#A8A6A0; --faint:#9A9891;
+  --hover:rgba(255,255,255,.055); --hover-alt:rgba(255,255,255,.085);
+  --accent-soft:rgba(255,255,255,.07); --accent-soft-hi:rgba(255,255,255,.12);
+  --user-bubble:#30302E; --on-user-bubble:var(--ink);
+  --vents-wait:#F2B84B; --vents-wait-soft:rgba(242,184,75,.12); --vents-wait-line:rgba(242,184,75,.45);
+  --vents-news:#7EB6FF; --vents-ok:#7DD38A;
+  --vents-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 8px 28px rgba(0,0,0,.28);
+}
+:root[data-product="vents"][data-theme="light"] {
+  color-scheme:light;
+  --bg:#FFFFFF; --sidebar:#F7F7F5; --panel:#F7F7F5;
+  --surface:#F3F3F1; --surface-hi:#EAEAE7; --composer:#FFFFFF;
+  --line:rgba(0,0,0,.08); --line-hi:rgba(0,0,0,.13); --edge:rgba(0,0,0,.13);
+  --ink:#1A1A19; --text:#2B2B29; --muted:#5E5D59; --faint:#6A6964;
+  --hover:rgba(0,0,0,.045); --hover-alt:rgba(0,0,0,.07);
+  --accent-soft:rgba(0,0,0,.05); --accent-soft-hi:rgba(0,0,0,.09);
+  --user-bubble:#F0F0EE; --on-user-bubble:var(--ink);
+  --vents-wait:#B26B00; --vents-wait-soft:rgba(214,140,20,.10); --vents-wait-line:rgba(178,107,0,.45);
+  --vents-news:#1F6FEB; --vents-ok:#1A7F37;
+  --vents-shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.07);
+}
+:root[data-product="vents"]:is([data-theme="dark"], [data-theme="light"], [data-theme="negre"], :not([data-theme])) {
+  --instr-text:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Inter",system-ui,"Helvetica Neue",sans-serif;
+  --r-sm:8px; --r-lg:14px;
+}
+
+/* ---------- Barra lateral ---------- */
+html body:is(.shell-winds,.winds-side) #side .vw-nav { gap:1px; padding:10px 8px 16px; }
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-new { height:36px; min-height:36px; margin-bottom:2px; color:var(--ink); font-weight:550; }
+html body:is(.shell-winds,.winds-side) #side .vw-nav :is(.vw-nav-item.vw-nav-icon,.vw-nav-item.vw-project,.vw-nav-item.vw-thread) { height:32px; min-height:32px; padding:0 10px; gap:10px; border-radius:var(--r-sm); }
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-nav-places { display:flex; flex-direction:column; gap:1px; padding-bottom:6px; }
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-nav-item[aria-current="page"] { background:var(--accent-soft-hi); color:var(--ink); }
+/* Les capçaleres de dia: petites, tranquil·les, sense majúscules cridaneres. */
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-section-label { height:auto; min-height:0; padding:14px 10px 4px; font-size:12px; font-weight:550; letter-spacing:0; text-transform:none; color:var(--faint); line-height:16px; }
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-section-toggle { width:100%; justify-content:flex-start; gap:6px; background:none; border:0; cursor:pointer; text-align:left; font:inherit; font-size:12px; }
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-section-toggle:hover { color:var(--ink); }
+html body:is(.shell-winds,.winds-side) #side .vw-section-chev { display:inline-block; transition:transform .15s ease; }
+html body:is(.shell-winds,.winds-side) #side .vw-section-toggle[aria-expanded="true"] .vw-section-chev { transform:rotate(90deg); }
+html body:is(.shell-winds,.winds-side) #side .vw-nav-projects { margin-top:6px; }
+/* Una fila de conversa: cara o glif, títol que s'escurça i, a la dreta, la marca o l'hora. */
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-thread { color:var(--text); font-size:13.5px!important; }
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-thread > .vw-thread-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .vw-thread-solo > .winds-face, html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-thread-solo > .winds-face { width:20px; height:20px; flex:0 0 20px; margin-left:-1px; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-glyph { flex:0 0 20px; width:20px; height:20px; display:inline-grid; place-items:center; border-radius:6px; background:var(--surface-hi); color:var(--muted); font:600 10px/1 ui-monospace,"Cascadia Mono",Consolas,monospace; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-when { flex:none; margin-left:auto; color:var(--faint); font-size:11.5px; }
+html body:is(.shell-winds,.winds-side) .vw-thread-row > .vw-thread-solo .vw-thread-when { margin-right:0; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-row > .vw-thread { padding-right:10px; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-row:is(:hover,:focus-within) > .vw-thread { padding-right:32px; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-row:is(:hover,:focus-within) > .vw-thread :is(.vw-thread-when,.vw-row-mark,.vw-thread-working) { visibility:hidden; }
+html body:is(.shell-winds,.winds-side) #side .vw-star { right:4px; }
+/* Les marques d'estat. */
+html body:is(.shell-winds,.winds-side) #side .vw-row-mark { flex:none; margin-left:auto; width:8px; height:8px; border-radius:50%; }
+html body:is(.shell-winds,.winds-side) #side .vw-row-waiting { background:var(--vents-wait); box-shadow:0 0 0 3px var(--vents-wait-soft); }
+html body:is(.shell-winds,.winds-side) #side .vw-row-news { background:var(--vents-news); }
+html body:is(.shell-winds,.winds-side) #side .vw-thread[data-state="waiting"] > .vw-thread-label { color:var(--ink); font-weight:550; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread[data-state="news"] > .vw-thread-label { color:var(--ink); font-weight:550; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-working { margin-left:auto; flex:none; }
+/* Feina diu quantes coses t'esperen (ambre) o estan en marxa. */
+html body:is(.shell-winds,.winds-side) #side .vw-nav-badge { margin-left:auto; min-width:18px; height:18px; padding:0 5px; box-sizing:border-box; border-radius:9px; display:inline-grid; place-items:center; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
+html body:is(.shell-winds,.winds-side) #side .vw-nav-wait { background:var(--vents-wait-soft); color:var(--vents-wait); }
+html body:is(.shell-winds,.winds-side) #side .vw-nav-live { background:var(--accent-soft-hi); color:var(--text); }
+html body:is(.shell-winds,.winds-side) #side .vw-nav-count { margin-left:auto; color:var(--faint); font-size:11.5px; }
+html body:is(.shell-winds,.winds-side) #side .vw-nav-empty { padding:8px 10px; color:var(--faint); font-size:12.5px; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-faces { flex:0 0 20px; position:relative; width:20px; height:20px; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-faces > .winds-face { position:absolute; width:14px; height:14px; flex:none; border-radius:50%; box-shadow:0 0 0 1.5px var(--sidebar); }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-faces > .winds-face:first-child { left:0; top:0; }
+html body:is(.shell-winds,.winds-side) #side .vw-thread-faces > .winds-face:nth-child(2) { right:0; bottom:0; }
+
+/* ---------- Aprovacions ----------
+   Una targeta que es veu i es llegeix sola: a dalt, en ambre, qui ho demana i
+   que necessita el teu permís; la pregunta en pla; l'ordre sencera en mono; i
+   Permet (tinta) / No. Abans la targeta prenia el color del vent i, amb un vent
+   verd o groc, només es veia un botó de color. */
+html body.shell-winds .vw-ask.vw-ask-approve, html body.shell-winds .vw-messages .vw-asks-inline .vw-ask.vw-ask-approve { gap:12px; padding:16px 18px; border:1px solid var(--vents-wait-line); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--vents-shadow); }
+html body.shell-winds .vw-ask .vw-ask-step { display:flex; align-items:center; gap:8px; margin:0; color:var(--vents-wait); font-size:12px; font-weight:600; letter-spacing:.01em; }
+html body.shell-winds .vw-ask .vw-ask-step::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--vents-wait); box-shadow:0 0 0 3px var(--vents-wait-soft); flex:none; }
+html body.shell-winds .vw-ask-head strong { font-size:15px; font-weight:600; color:var(--ink); }
+html body.shell-winds .vw-ask-head > .winds-face { width:28px; height:28px; flex:0 0 28px; }
+html body.shell-winds .vw-ask-sub { color:var(--muted); font-size:13px; }
+html body.shell-winds .vw-ask-why { color:var(--faint); font-size:12px; }
+html body.shell-winds .vw-ask-preview { padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+html body.shell-winds .vw-ask-preview code, html body.shell-winds .vw-ask code { padding:0; background:none; color:var(--ink); font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace; max-height:9em; }
+html body.shell-winds .vw-ask .vw-ask-actions { gap:8px; justify-content:flex-start; }
+html body.shell-winds .vw-ask .vw-ask-actions button { flex:0 0 auto; min-width:96px; height:36px; min-height:36px; padding:0 16px; border-radius:999px; border:1px solid var(--line-hi); background:transparent; color:var(--ink); font-size:14px; font-weight:550; }
+html body.shell-winds .vw-ask .vw-ask-actions button:hover { background:var(--hover-alt); border-color:var(--line-hi); }
+html body.shell-winds .vw-ask .vw-ask-actions .vw-ask-allow, html body.shell-winds .vw-ask-wind .vw-ask-actions .vw-ask-allow { background:var(--ink); border-color:var(--ink); color:var(--bg); box-shadow:none; }
+html body.shell-winds .vw-ask .vw-ask-actions .vw-ask-allow:hover, html body.shell-winds .vw-ask-wind .vw-ask-actions .vw-ask-allow:hover { background:var(--text); border-color:var(--text); color:var(--bg); box-shadow:none; }
+html body.shell-winds .vw-ask-done { color:var(--muted); font-size:13px; }
+
+/* ---------- El fil ---------- */
+html body.shell-winds .vw-messages .vw-user .vw-message-text { padding:10px 16px; border-radius:20px; background:var(--user-bubble); color:var(--on-user-bubble); }
+html body.shell-winds .vw-message:not(.vw-user) .vw-message-text { color:var(--text); font-size:15.5px; line-height:1.65; }
+html body.shell-winds .vw-message:not(.vw-user) > div > strong, html body.shell-winds .vw-pending-copy > strong { color:var(--muted); font-size:13px; font-weight:600; }
+
+/* ---------- Compositor ---------- */
+html body.shell-winds .vw-composer { border:1px solid var(--line-hi); border-radius:24px; background:var(--composer); box-shadow:var(--vents-shadow); }
+html body.shell-winds .vw-composer:focus-within { border-color:var(--edge); }
+html body.shell-winds .vw-send { width:36px; min-width:36px; height:36px; min-height:36px; flex:0 0 36px; border:0; border-radius:50%; background:var(--ink); color:var(--bg); }
+html body.shell-winds .vw-send:disabled { background:var(--surface-hi); color:var(--faint); }
+html body.shell-winds .vw-send:hover:not(:disabled) { background:var(--text); }
+
+/* ---------- Avui ---------- */
+html body.shell-winds .vw-avui-waiting h3 { color:var(--vents-wait); }
+html body.shell-winds .vw-avui-ask { display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--vents-wait-line); border-radius:var(--r-lg); background:var(--surface); }
+html body.shell-winds .vw-avui-ask > .winds-face { width:28px; height:28px; flex:0 0 28px; }
+html body.shell-winds .vw-avui-ask-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+html body.shell-winds .vw-avui-ask-copy strong { color:var(--ink); font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body.shell-winds .vw-avui-ask-copy small { color:var(--muted); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body.shell-winds .vw-avui-ask-go { flex:none; height:32px; padding:0 14px; border-radius:999px; border:0; background:var(--ink); color:var(--bg); font-weight:550; }

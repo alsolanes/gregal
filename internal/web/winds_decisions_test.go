@@ -210,6 +210,10 @@ func TestWindDecisionSurvivesRestartAndAppliesOnce(t *testing.T) {
 	if d.State != "pending" || d.Revision != 1 || d.RunID == 0 || d.ProposedEffect == nil || d.ProposedEffect.Tool != "bash" || d.ProposedEffect.Hash == "" || d.MessageID == "" || d.ExpiresAt == "" {
 		t.Fatalf("decisió: %+v", d)
 	}
+	// La decisió diu en quina conversa espera: la notificació hi porta.
+	if d.Thread == "" || d.Thread != windHistory(s, "xaloc").name {
+		t.Fatalf("la decisió ha de portar el fil: %q", d.Thread)
+	}
 	if run, _ := s.Hub().Queue().Get(d.RunID); run.State != runs.WaitingUser {
 		t.Fatalf("el run ha d'esperar la persona: %+v", run)
 	}
