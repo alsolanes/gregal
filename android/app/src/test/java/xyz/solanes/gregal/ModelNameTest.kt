@@ -28,4 +28,13 @@ class ModelNameTest {
         assertEquals("", prettyModelName(""))
         assertEquals("", prettyModelName(null))
     }
+
+    @Test
+    fun familyForTheBadge() {
+        assertEquals("DeepSeek", modelFamily("zen/deepseek-v4.1-flash"))
+        assertEquals("Claude", modelFamily("claude-sonnet-5-5"))
+        assertEquals("GPT", modelFamily("o3-mini"))
+        assertEquals("", modelFamily("beam-contributor"))
+        assertEquals("", modelFamily(null))
+    }
 }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.0.11 - 2026-12-11 - Saps sempre qui treballa, i un selector de model més net
+
+- **Els xats i els grups diuen sempre si treballen**, l'hagi engegat qui l'hagi engegat: un altre dispositiu, un recordatori, un encàrrec o la colla d'un grup. Abans el mòbil només marcava els torns que havia començat ell, i un grup que treballava semblava aturat. El servidor té una ruta nova, `GET /api/winds/working`, que diu quins vents, grups i converses de Codi tenen feina en marxa. El mòbil hi mira cada pocs segons mentre és obert: posa els punts a la llista, a la portada i dins el xat, i Atura ho para al servidor. A la web, els grups i les converses de Codi de la barra lateral també ho marquen.
+- **Selector de model més net.** Cada model porta una insígnia amb la inicial de la seva família, el nom llegible i, a sota, què sap fer. El proveïdor diu quants models té, i la llista ja no queda reduïda a quatre files. A l'Android, els tres selectors fan servir la mateixa fila, i ja no ensenyen l'identificador cru del model.
+
 ## v2.0.10 - 2026-12-11 - La Maleta: envia't fitxers pel teu servidor
 
 - **Maleta: envia't un APK o un document a tu mateix pel teu servidor Gregal**, sense cap servei extern. A l'Android és al menú lateral, a «Enviar-me un fitxer»: puges, obres o instal·les, i esborres. Al servidor: `/api/maleta`, per usuari i amb autenticació. Ve de la branca d'agilitat del xat, que no havia entrat a cap release.

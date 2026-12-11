@@ -24,3 +24,12 @@ for (const [id, want] of Object.entries(cases)) {
   test(id, () => assert.equal(name(id), want));
 }
 test('buit i nul no peten', () => { assert.equal(name(''), ''); assert.equal(name(null), ''); });
+
+test('la família del model, per a la insígnia del selector', () => {
+  assert.equal(name.family('zen/deepseek-v4.1-flash'), 'DeepSeek');
+  assert.equal(name.family('claude-sonnet-5-5'), 'Claude');
+  assert.equal(name.family('qwen3-coder-30b-a3b'), 'Qwen');
+  assert.equal(name.family('o3-mini'), 'GPT');
+  assert.equal(name.family('beam-contributor'), '');
+  assert.equal(name.family(''), '');
+});

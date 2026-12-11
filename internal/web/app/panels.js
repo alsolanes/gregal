@@ -1225,13 +1225,19 @@ export const models = {
     }
     if (this.idx >= this.filtered.length) this.idx = 0;
     let html = '';
-    const itemHTML = (m, i, showProv) =>
-      '<div class="mp-item' + (i === this.idx ? ' on' : '') + (m.cur ? ' cur' : '') + '" data-i="' + i + '" role="option" aria-selected="' + (m.cur) + '">' +
+    // Cada model en dues línies: la insígnia de la seva família (la inicial sobre un color propi), el nom i, a sota,
+    // d'on surt i què sap fer. Abans era un nom pla en una llista d'una línia.
+    const itemHTML = (m, i, showProv) => {
+      const nice = this.nice(m.id), fam = (window.gregalModelName?.family?.(m.id)) || '';
+      const key = fam || m.prov || nice, hue = [...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+      const caps = this.capsHTML(m.caps || {}), from = showProv ? '<span class="mp-from">' + esc(m.prov) + '</span>' : '';
+      return '<div class="mp-item' + (i === this.idx ? ' on' : '') + (m.cur ? ' cur' : '') + '" data-i="' + i + '" role="option" aria-selected="' + (m.cur) + '">' +
+        '<span class="mp-badge" style="--mb-h:' + hue + '" aria-hidden="true">' + esc((fam || nice || m.id).charAt(0).toUpperCase()) + '</span>' +
+        '<span class="mp-text"><span class="mp-id" title="' + esc(m.sel) + '">' + esc(nice) + '</span>' +
+          (from || caps ? '<span class="mp-sub">' + from + '<span class="mp-caps">' + caps + '</span></span>' : '') + '</span>' +
         '<span class="mp-mark">' + (m.cur ? '✓' : '') + '</span>' +
-        '<span class="mp-id" title="' + esc(m.sel) + '">' + esc(this.nice(m.id)) +
-          (showProv ? '<small class="mp-from">' + esc(m.prov) + '</small>' : '') + '</span>' +
-        '<span class="mp-caps">' + this.capsHTML(m.caps || {}) + '</span>' +
       '</div>';
+    };
     const recent = this.filtered.filter(m => m.recent >= 0);
     if (recent.length) {
       html += '<div class="mp-prov">' + T('models.recent') + '</div>';
@@ -1241,7 +1247,10 @@ export const models = {
     let lastProv = '';
     rest.forEach(m => {
       const i = this.filtered.indexOf(m);
-      if (m.prov !== lastProv) { html += '<div class="mp-prov">' + esc(m.prov) + '</div>'; lastProv = m.prov; }
+      if (m.prov !== lastProv) {
+        const n = rest.filter(x => x.prov === m.prov).length;
+        html += '<div class="mp-prov"><span>' + esc(m.prov) + '</span><span class="mp-prov-n">' + n + '</span></div>'; lastProv = m.prov;
+      }
       html += itemHTML(m, i);
     });
     list.innerHTML = html;

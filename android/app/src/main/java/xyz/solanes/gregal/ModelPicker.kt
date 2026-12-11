@@ -7,7 +7,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,20 +78,11 @@ fun ModelPickerContent(lang: String, providers: List<ProviderInfo>, models: Map<
                     Text(tr(lang, "app.picker.noModels"), Modifier.padding(12.dp), color = Muted)
                 }
                 groups.forEach { (provider, choices) ->
-                    item(key = "provider:$provider") {
-                        Text(provider, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            color = Muted, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.caption)
-                    }
+                    item(key = "provider:$provider") { ModelProviderHeader(provider, choices.size) }
                     items(choices, key = { it.ref }) { choice ->
-                        DropdownMenuItem(text = {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(prettyModelName(choice.model), fontSize = GregalSize.body,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                    ModelHints(lang, meta.capsOf(choice.provider, choice.model))
-                                }
-                            },
-                            trailingIcon = { if (state.provider == choice.provider && state.model == choice.model) Text("✓", color = Sea) },
-                            onClick = { onSelect(choice.ref) })
+                        ModelChoiceRow(lang, choice.model, meta.capsOf(choice.provider, choice.model),
+                            picked = state.provider == choice.provider && state.model == choice.model,
+                            onClick = { onSelect(choice.ref) }, modifier = Modifier.padding(horizontal = 6.dp))
                     }
                 }
             }
@@ -93,5 +90,44 @@ fun ModelPickerContent(lang: String, providers: List<ProviderInfo>, models: Map<
                 Text(tr(lang, "prefs.title"))
             }
         }
+    }
+}
+
+/** La capçalera d'un proveïdor a la llista de models: el nom i quants n'hi ha. */
+@Composable
+fun ModelProviderHeader(provider: String, count: Int) {
+    Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(provider, color = Muted, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.caption)
+        Text(count.toString(), color = Faint, fontSize = GregalSize.label)
+    }
+}
+
+/**
+ * Una fila del selector de model, la mateixa a tots els selectors i com a la web: la insígnia de la família (la inicial
+ * sobre un color propi), el nom llegible, a sota què sap fer, i la marca del triat. Abans alguns selectors ensenyaven
+ * l'identificador cru («deepseek-v4.1-flash») en una línia plana.
+ */
+@Composable
+fun ModelChoiceRow(lang: String, model: String, caps: ModelCaps?, picked: Boolean, onClick: () -> Unit,
+                   modifier: Modifier = Modifier) {
+    val name = prettyModelName(model)
+    val key = modelFamily(model).ifBlank { name }
+    val hue = key.fold(7) { h, c -> (h * 31 + c.code) % 360 }.toFloat()
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (picked) Sea.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(Color.hsl(hue, 0.45f, 0.30f)), contentAlignment = Alignment.Center) {
+            Text(key.take(1).uppercase(), color = Color.hsl(hue, 0.7f, 0.85f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, color = Ink, fontSize = GregalSize.body, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ModelHints(lang, caps)
+        }
+        if (picked) Icon(Icons.Rounded.Check, null, tint = Sea, modifier = Modifier.size(18.dp))
     }
 }

@@ -82,6 +82,8 @@ internal fun VentsStartPage(
     bounce: WindArrival? = null,
     /** Els vents que treballen ara: porten un punt a la cara. */
     working: Set<String> = emptySet(),
+    /** Grups que treballen (ids de rotllana): la seva fila també ho diu. */
+    workingGroups: Set<String> = emptySet(),
     /** 168: els vents que t'esperen (una pregunta o un permís pendents): cara d'espera, amb la seva marca. */
     waiting: Set<String> = emptySet(),
     /** «Tots els vents · N»: el directori. Només surt si n'hi ha més dels que caben a la fila. */
@@ -138,7 +140,7 @@ internal fun VentsStartPage(
                             val face = row.members.firstOrNull()
                             val group = row.key.startsWith("rot:")
                             val unread = !group && (news[id] ?: 0) > 0
-                            val busyNow = !group && id in working
+                            val busyNow = if (group) id in workingGroups else id in working
                             Box(Modifier.testTag("start-news-" + id)) {
                                 ConversationRow(row.title, row.preview, face?.let { Color(it.argb) } ?: Sea,
                                     face?.faceStyle ?: WindStyle(), faces = if (group) row.members else emptyList(),

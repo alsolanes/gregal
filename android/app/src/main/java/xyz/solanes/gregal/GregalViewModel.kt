@@ -6215,6 +6215,33 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _remoteWorking = MutableStateFlow(RemoteWorking())
+    /** Qui treballa segons el servidor (RemoteWorking.kt): també el que no ha engegat aquest mòbil. */
+    val remoteWorking: StateFlow<RemoteWorking> = _remoteWorking.asStateFlow()
+
+    /**
+     * Segueix qui treballa mentre la pantalla de Vents és visible (la crida ve d'un repeatOnLifecycle i s'atura
+     * sola en segon pla). Quan una conversa acaba, en torna a llegir el resum i, si és oberta, el fil.
+     */
+    suspend fun followRemoteWorking() {
+        val source = _conn.value; val epoch = companionEpoch
+        while (true) {
+            val now = try { withContext(Dispatchers.IO) { source.api().windsWorking() } }
+                catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            if (now != null && isCompanionOrigin(source, epoch)) {
+                val ended = RemoteWorkingLogic.finished(_remoteWorking.value, now)
+                _remoteWorking.value = now
+                if (ended.isNotEmpty()) loadSummaries()
+                _ventsOpen.value?.takeIf { it in ended }?.let { key ->
+                    val id = key.substringAfter(':')
+                    if (key.startsWith("rot:")) { if (id !in _rotllanaBusy.value) loadRotllanaChat(id) }
+                    else if (id !in _windBusy.value) loadWindChat(id)
+                }
+            }
+            delay(RemoteWorkingLogic.delayMs(now))
+        }
+    }
+
     fun renameCap(name: String) {
         val n = name.trim()
         if (n.isEmpty()) return

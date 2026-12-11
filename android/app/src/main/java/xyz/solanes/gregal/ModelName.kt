@@ -57,3 +57,12 @@ fun prettyModelName(id: String?): String {
     }
     return words.joinToString(" ").ifEmpty { original }
 }
+
+/** La marca del model («Claude», «DeepSeek», «GPT»…) per a la insígnia del selector; "" si no és cap de les conegudes. */
+fun modelFamily(id: String?): String {
+    val s = id.orEmpty().trim().lowercase()
+    val base = s.substringAfterLast('/')
+    val head = Regex("^[a-z]+").find(base)?.value.orEmpty()
+    BRANDS[head]?.let { return it }
+    return if (base.length > 1 && base[0] == 'o' && base[1].isDigit()) "GPT" else ""
+}

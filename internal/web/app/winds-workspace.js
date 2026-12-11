@@ -122,7 +122,7 @@
  // Els títols surten de la primera línia d'una resposta: sense el markdown (**, `, #, enllaços).
  const plainTitle=s=>String(s||'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/^\s*(#{1,6}|>)\s+/,'').replace(/\*\*|__|`|~~/g,'').replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=[\s).,:;!?]|$)/g,'$1$2');
  const cleanTitle=s=>plainTitle(s).replace(/^\s*\[[^\]]{0,80}\]\s*/,'').replace(/^(Obre|Open)\s+https?:\/\/(www\.)?([^\/\s]+)\S*/i,'$1 $3').trim()||String(s||'');
- function threadButton(chat,cls='vw-nav-item vw-thread'){const n=btn('',()=>openChat(chat),cls);const label=cleanTitle(chat.name);n.append(el('span','vw-thread-label',label));if(workingOn(chat.id))workingMark(n);n.title=label;if(state.view==='chat'&&state.active?.id===chat.id)n.setAttribute('aria-current','page');return n;}
+ function threadButton(chat,cls='vw-nav-item vw-thread'){const n=btn('',()=>openChat(chat),cls);const label=cleanTitle(chat.name);n.append(el('span','vw-thread-label',label));if(workingOn(chat.id)||remoteHas('rotllanes',chat.id))workingMark(n);n.title=label;if(state.view==='chat'&&state.active?.id===chat.id)n.setAttribute('aria-current','page');return n;}
  // Una conversa a soles amb un vent: la seva cara i la primera cosa que li vas demanar.
  // Una conversa a soles a la barra: la cara (sobre el color del vent), el títol i, a la dreta, quan.
  function soloButton(th){const w=state.winds.find(w=>w.id===th.wind);const n=btn('',()=>{if(w)talkTo(w,th.name).catch(fail);},'vw-nav-item vw-thread vw-thread-solo');if(w){n.style.setProperty('--c',w.color);n.append(face(w,null,22));}n.append(el('span','vw-thread-label',cleanTitle(th.title)||w?.name||''));const busy=threadWorking(th);const when=!busy&&th.at&&root.gregalNotes?.dayText?root.gregalNotes.dayText(th.at,ca()?'ca':'en'):'';if(busy)workingMark(n);else if(when)n.append(el('small','vw-thread-when',when));n.title=(w?w.name+' · ':'')+cleanTitle(th.title);if(state.view==='chat'&&state.active?.id===th.name)n.setAttribute('aria-current','page');return n;}
@@ -143,6 +143,16 @@
   if(threads.status==='fulfilled'){const fresh=threads.value.threads||[];const keep=(state.solo||[]).filter(x=>x.local&&!fresh.some(y=>y.name===x.name)&&(workingOn(x.name)||state.active?.id===x.name));state.solo=[...keep,...fresh];soloWatch();}
   if(summaries.status==='fulfilled')state.groupTs=Object.fromEntries((summaries.value.items||[]).map(i=>[i.key,i.ts||0]));}
  // Una conversa que treballa per un altre client (el mòbil, una altra finestra): la barra torna a mirar fins que acaba.
+ // Qui treballa segons el servidor (GET /api/winds/working): també els grups i les converses de Codi que ha engegat
+ // un altre client, un recordatori o la colla. Abans un grup que treballava des del mòbil semblava aturat aquí.
+ // Cada 5 s mentre algú treballa, cada 20 s si no; amb la pestanya amagada no pregunta.
+ let remoteTimer=0,remoteOn=false;
+ const remoteHas=(k,id)=>(state.remote?.[k]||[]).includes(id);
+ async function remoteWatch(){
+  if(typeof setTimeout!=='function'||!mounted)return;clearTimeout(remoteTimer);let busy=false;
+  if(root.document?.visibilityState!=='hidden'){try{const r=await call('/api/winds/working'),before=JSON.stringify(state.remote||{});state.remote={winds:r.winds||[],rotllanes:r.rotllanes||[],code:r.code||[]};busy=state.remote.winds.length+state.remote.rotllanes.length+state.remote.code.length>0;if(JSON.stringify(state.remote)!==before)renderNav();}catch{}}
+  remoteTimer=setTimeout(remoteWatch,busy?5000:20000);
+ }
  function soloWatch(){clearTimeout(soloTimer);if(!(state.solo||[]).some(x=>x.working&&!workingOn(x.name)))return;soloTimer=setTimeout(async()=>{if(!mounted)return;await refreshSolo().catch(()=>{});if(mounted)renderNav();},5000);}
  function threadRow(chat,fav){const row=el('div','vw-thread-row');row.append(threadButton(chat),threadStar('rot:'+chat.id,fav));return row;}
  function renderThreads(nav){
@@ -224,7 +234,7 @@
   section(t('Codi','Code'));
   const start=btn('',()=>codeInFolder().catch(fail),'vw-nav-item vw-nav-icon vw-code-start');start.append(navIcon('code'),el('span','',t('Programar en una carpeta','Code in a folder')));nav.append(start);
   const all=state.codeChats||[],shown=codeOpen?all:all.slice(0,5);
-  for(const c of shown){const label=String(c.title||c.name).trim(),where=CV.folderName(c.project_dir||c.workspace);const n=btn('',()=>root.location.assign(CV.openURL(c.name)),'vw-nav-item vw-thread vw-code-chat');n.append(el('span','vw-thread-label',label));if(where)n.append(el('small','vw-project-parent',where));n.title=label+(where?' · '+where:'');nav.append(n);}
+  for(const c of shown){const label=String(c.title||c.name).trim(),where=CV.folderName(c.project_dir||c.workspace);const n=btn('',()=>root.location.assign(CV.openURL(c.name)),'vw-nav-item vw-thread vw-code-chat');n.append(el('span','vw-thread-label',label));if(where)n.append(el('small','vw-project-parent',where));if(remoteHas('code',c.name))workingMark(n);n.title=label+(where?' · '+where:'');nav.append(n);}
   if(all.length>5){const n=el('button','vw-nav-item vw-threads-more',codeOpen?t('Mostra’n menys','Show less'):t('Mostra’n més','Show more')+' ('+(all.length-shown.length)+')');n.type='button';n.setAttribute('aria-expanded',String(codeOpen));n.onclick=e=>{e.stopPropagation();codeOpen=!codeOpen;renderNav();};nav.append(n);}
  }
  let codeOpen=false;
@@ -266,7 +276,7 @@
  const busyHere=()=>state.view==='chat'?!!turnFor(turns,state.active):state.view==='task'&&!!state.working;
  // Qui treballa: la barra es torna a dibuixar (cada fila i cada vent marca el seu torn), i les cares de
  // l'inici i la capçalera es posen al dia. Es crida quan un torn comença, acaba o canvia de veu.
- const windsAtWork=()=>{const ws=workingWinds(turns);for(const th of state.solo||[])if(th.working&&th.wind)ws.add(th.wind);return ws;};
+ const windsAtWork=()=>{const ws=workingWinds(turns);for(const id of state.remote?.winds||[])ws.add(id);for(const th of state.solo||[])if(th.working&&th.wind)ws.add(th.wind);return ws;};
  function paintWorking(){if(mounted&&nav)renderNav();busyDots();paintMark();}
  function markLabel(w){const n=el('span','vw-wind-mark');n.dataset.wind=w.id;paintMark(n);return n;}
  function paintMark(n=page?.querySelector('.vw-wind-mark')){paintCorner();if(!n)return;const m=windMark(markState(),state.active?.id,n.dataset.wind);n.dataset.mark=m;n.textContent=markText(m);n.hidden=!m;}
@@ -1965,7 +1975,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   default:return [who,activityName(event.activity||event.type)];
  }}
  function activityName(value){return ({read:t('Llegint fitxers','Reading files'),write:t('Escrivint fitxers','Writing files'),edit:t('Editant fitxers','Editing files'),patch:t('Editant fitxers','Editing files'),glob:t('Buscant fitxers','Finding files'),grep:t('Cercant al codi','Searching the code'),lsp:t('Analitzant el codi','Analysing the code'),bash:t('Comprovant el projecte','Checking the project'),bash_background:t('Comprovant el projecte','Checking the project'),bash_output:t('Comprovant el projecte','Checking the project'),bash_kill:t('Aturant una comprovació','Stopping a check'),browser:t('Fent servir el navegador','Using the browser'),preview:t('Previsualitzant','Previewing'),read_image:t('Mirant una imatge','Viewing an image'),web_search:t('Cercant fonts','Searching sources'),web_fetch:t('Llegint fonts','Reading sources'),skill:t('Consultant un coneixement','Consulting knowledge'),knowledge_search:t('Consultant un coneixement','Consulting knowledge'),knowledge_note:t('Desant una nota','Saving a note'),notes:t('Fent servir les notes','Using the notes'),todowrite:t('Organitzant els passos','Organising the steps'),todoread:t('Organitzant els passos','Organising the steps'),office_create:t('Treballant en un document','Working on a document'),office_edit:t('Treballant en un document','Working on a document'),office_read:t('Llegint un document','Reading a document'),office_open:t('Obrint un document','Opening a document'),office_render:t('Previsualitzant un document','Previewing a document'),git_commit:t('Desant els canvis a git','Committing changes'),delegate:t('Delegant una part','Delegating a part'),question:t('Preparant una pregunta','Preparing a question'),draft:t('Preparant el lliurable','Preparing the deliverable'),analyze:t('Analitzant','Analysing'),plan:t('Planificant','Planning'),revision:t('Corregint','Revising'),reviewing:t('Revisant una acció','Reviewing an action'),review:t('Revisant el resultat','Reviewing the result'),tool_result:t('Comprovació acabada','Check complete'),working:t('Treballant','Working'),done:t('Enllestit','Complete'),completed:t('Pas completat','Step complete'),started:t('Començant','Starting')})[value]||(/^[\w.:-]+$/.test(value||'')?t('Fent servir una eina','Using a tool'):value);}
- async function load(){mount();root.gregalWinds.watchNews?.(list=>heardNews(list).catch(fail));const version=++loadVersion;try{const [winds,squads,chats,tasks,meta]=await Promise.all([call('/api/winds'),call('/api/winds/squads'),call('/api/winds/rotllanes'),call('/api/winds/tasks?encarrecs=1'),call('/api/winds/meta')]);if(version!==loadVersion)return;root.gregalWinds.setAvatarTheme?.(winds.avatarTheme);state.winds=winds.winds||[];state.squads=squads.squads||[];state.chats=chats.rotllanes||[];state.tasks=tasks.tasks||[];state.meta=meta.meta||{};await Promise.all([refreshProjects(),refreshSolo(),refreshCodeChats()]);
+ async function load(){mount();root.gregalWinds.watchNews?.(list=>heardNews(list).catch(fail));const version=++loadVersion;try{const [winds,squads,chats,tasks,meta]=await Promise.all([call('/api/winds'),call('/api/winds/squads'),call('/api/winds/rotllanes'),call('/api/winds/tasks?encarrecs=1'),call('/api/winds/meta')]);if(version!==loadVersion)return;root.gregalWinds.setAvatarTheme?.(winds.avatarTheme);state.winds=winds.winds||[];state.squads=squads.squads||[];state.chats=chats.rotllanes||[];state.tasks=tasks.tasks||[];state.meta=meta.meta||{};await Promise.all([refreshProjects(),refreshSolo(),refreshCodeChats()]);if(!remoteOn){remoteOn=true;remoteWatch();}
   if(!state.restoredDraft&&!location.hash){
    state.restoredDraft=true;
    let saved;try{saved=JSON.parse(sessionStorage.getItem(draftKey));}catch{}
