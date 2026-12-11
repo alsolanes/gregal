@@ -46,6 +46,9 @@ type Hub struct {
 	// plug és l'estat viu dels plugins (plugins.go): encesos, apagats i
 	// els bucles de fons que tenen en marxa.
 	plug pluginRuntime
+	// apiRoutes són les rutes /api de l'última construcció del router
+	// (mux, APIRoutes). Amb mu.
+	apiRoutes []string
 }
 
 // DefaultSession és l'id implícit quan el client no en demana cap.

@@ -505,16 +505,15 @@ func validateListenAuth(addr string, authenticated bool) error {
 	return nil
 }
 
-// routes recull les rutes /api registrades: el test del contracte les
-// compara amb docs/api-contract.md perquè no es tornin a documentar a
-// mitges.
-var routes []string
-
 // mux construeix el router. Separat de Run perquè els tests el puguin
 // inspeccionar sense obrir cap port.
 func (h *Hub) mux() *http.ServeMux {
 	s := h.def
-	routes = nil
+	// Les rutes /api d'aquesta construcció: el test del contracte les
+	// compara amb docs/api-contract.md (Hub.APIRoutes). Abans era una
+	// variable global que dos hubs construint-se alhora es trepitjaven.
+	var routes []string
+	defer func() { h.setAPIRoutes(routes) }()
 	mux := http.NewServeMux()
 	handle := func(path string, fn http.HandlerFunc) {
 		if strings.HasPrefix(path, "/api/") {

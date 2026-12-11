@@ -3,6 +3,7 @@ package web
 import (
 	"os"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -11,8 +12,7 @@ import (
 // document anava per darrere del servidor; aquest test ho impedeix.
 func TestContracteAPIDocumentat(t *testing.T) {
 	s := hubTestServer(t)
-	h := s.Hub()
-	h.mux()
+	routes := s.Hub().APIRoutes()
 	if len(routes) < 20 {
 		t.Fatalf("només %d rutes registrades: el mux no s'ha construït", len(routes))
 	}
@@ -35,9 +35,8 @@ func TestContracteAPIDocumentat(t *testing.T) {
 // I a l'inrevés: el document no ha de prometre rutes que no existeixen.
 func TestContracteSenseRutesInventades(t *testing.T) {
 	s := hubTestServer(t)
-	s.Hub().mux()
 	viva := map[string]bool{}
-	for _, r := range routes {
+	for _, r := range s.Hub().APIRoutes() {
 		viva[r] = true
 	}
 	raw, _ := os.ReadFile("../../docs/api-contract.md")
@@ -62,5 +61,31 @@ func TestContracteSenseJocs(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "/api/arena") || strings.Contains(string(raw), "/api/football") {
 		t.Fatal("les rutes dels jocs van al contracte de gregal-jocs, no al de Gregal")
+	}
+}
+
+// Dos hubs que construeixen el router alhora tenen cadascun les seves rutes
+// (abans compartien una variable global i se la buidaven l'un a l'altre).
+func TestRutesPerHubSenseEstatGlobal(t *testing.T) {
+	a, b := hubTestServer(t).Hub(), hubTestServer(t).Hub()
+	want := len(a.APIRoutes())
+	var wg sync.WaitGroup
+	got := make([]int, 8)
+	for i := range got {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			h := a
+			if i%2 == 1 {
+				h = b
+			}
+			got[i] = len(h.APIRoutes())
+		}(i)
+	}
+	wg.Wait()
+	for i, n := range got {
+		if n != want {
+			t.Fatalf("construcció %d: %d rutes, n'esperava %d", i, n, want)
+		}
 	}
 }
