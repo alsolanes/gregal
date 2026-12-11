@@ -83,3 +83,26 @@ html body:not(.shell-winds) #main > .msg.u .msg-inner { padding:10px 16px; borde
   box-shadow:0 0 0 4px var(--accent-soft), 0 18px 44px -26px var(--ombra); }
 
 @media (prefers-reduced-motion:reduce) { #composer #box, #mpick .mp-img-caret, #mpick .mp-seg button { transition:none; } }
+
+/* ---------- Selector de model, redissenyat (2026-12) ----------
+   La llista ja no queda escanyada per sota del raonament i les imatges: té alçada pròpia i, si no hi cap tot, és el
+   selector sencer qui es desplaça. Cada model porta la insígnia de la seva família i una segona línia amb d'on surt
+   i què sap fer. */
+#mpick { overflow:auto; max-height:min(80vh,640px); }
+#mpick .mp-tab-page { display:flex; flex-direction:column; flex:none; min-height:0; }
+#mpick .mp-list { flex:none; max-height:min(46vh,360px); min-height:min(220px,40vh); gap:1px; }
+#mpick .mp-prov { display:flex; align-items:center; gap:6px; padding:12px 10px 5px; font-weight:600; color:var(--muted); text-transform:none; }
+#mpick .mp-prov-n { font-weight:500; font-size:11px; color:var(--faint); font-variant-numeric:tabular-nums; }
+#mpick .mp-item { align-items:center; gap:11px; padding:7px 10px; }
+#mpick .mp-badge { flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:9px;
+  font:700 13px/1 inherit; color:hsl(var(--mb-h) 70% 82%);
+  background:color-mix(in srgb, hsl(var(--mb-h) 55% 45%) 30%, var(--surface)); border:1px solid color-mix(in srgb, hsl(var(--mb-h) 55% 55%) 30%, transparent); }
+#mpick .mp-text { display:flex; flex-direction:column; gap:2px; min-width:0; flex:1; }
+#mpick .mp-text .mp-id { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
+#mpick .mp-sub { display:flex; align-items:center; gap:6px; min-width:0; font-size:11.5px; color:var(--faint); }
+#mpick .mp-sub .mp-from { flex:none; font-size:inherit; }
+#mpick .mp-sub .mp-caps { gap:4px; }
+#mpick .mp-sub .mp-cap { line-height:16px; padding:0 6px; }
+#mpick .mp-mark { margin-left:auto; width:18px; font-size:14px; }
+#mpick .mp-item.cur { font-weight:500; }
+#mpick .mp-item.cur .mp-badge { box-shadow:0 0 0 2px var(--accent); }

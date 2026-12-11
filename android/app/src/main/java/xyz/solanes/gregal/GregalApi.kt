@@ -1002,7 +1002,7 @@ class GregalApi(val base: String, val token: String) {
 
     /** Últim missatge de cada conversa (wind:<id>, rot:<id>, cap) per a la llista. */
     /** GET /api/winds/working: qui treballa ara, sigui qui sigui qui ho ha engegat. */
-    fun windsWorking(): RemoteWorking = getAs<WorkingDto>("/api/winds/working").let { RemoteWorking(it.winds.toSet(), it.rotllanes.toSet()) }
+    fun windsWorking(): RemoteWorking = getAs<WorkingDto>("/api/winds/working").let { RemoteWorking(it.winds.toSet(), it.rotllanes.toSet(), it.code.toSet()) }
 
     fun summaries(): Map<String, ConvoSummary> =
         getAs<SummariesDto>("/api/winds/summaries").items.map { j ->
@@ -2105,7 +2105,7 @@ internal class SummaryItemDto(
     val key: String = "", val from: String = "", val speaker: String = "", val text: String = "", val ts: Long = 0L, val count: Int = 0,
 )
 
-@Serializable internal class WorkingDto(val winds: List<String> = emptyList(), val rotllanes: List<String> = emptyList())
+@Serializable internal class WorkingDto(val winds: List<String> = emptyList(), val rotllanes: List<String> = emptyList(), val code: List<String> = emptyList())
 @Serializable internal class SummariesDto(val items: List<SummaryItemDto> = emptyList())
 
 @Serializable

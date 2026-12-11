@@ -5,8 +5,10 @@ package xyz.solanes.gregal
  * dispositiu, un recordatori, un encàrrec o la colla d'un grup. Abans el mòbil només marcava «treballant» els
  * torns que havia començat ell, i un grup que treballava semblava aturat.
  */
-data class RemoteWorking(val winds: Set<String> = emptySet(), val rotllanes: Set<String> = emptySet()) {
-    val any: Boolean get() = winds.isNotEmpty() || rotllanes.isNotEmpty()
+data class RemoteWorking(val winds: Set<String> = emptySet(), val rotllanes: Set<String> = emptySet(),
+    /** Converses de Codi (nom desat) amb un torn en marxa. */
+    val code: Set<String> = emptySet()) {
+    val any: Boolean get() = winds.isNotEmpty() || rotllanes.isNotEmpty() || code.isNotEmpty()
 
     /** Les claus de conversa («wind:<id>», «rot:<id>») que treballen. */
     val keys: Set<String> get() = winds.map { "wind:$it" }.toSet() + rotllanes.map { "rot:$it" }

@@ -45,7 +45,9 @@ internal fun codeInbox(sessions: List<SessionInfo>, query: String = ""): List<Co
         .toList()
 
 /** La secció «Codi» de Xats; [max] files i «Totes» porta a l'arbre per projectes. */
-internal fun LazyListScope.codeChatRows(rows: List<CodeInboxRow>, lang: String, max: Int, onOpen: (String) -> Unit, onAll: () -> Unit) {
+internal fun LazyListScope.codeChatRows(rows: List<CodeInboxRow>, lang: String, max: Int, onOpen: (String) -> Unit, onAll: () -> Unit,
+    /** Converses de Codi amb un torn en marxa (GET /api/winds/working → code). */
+    working: Set<String> = emptySet()) {
     if (rows.isEmpty()) return
     val en = lang == "en"
     item(key = "code-hdr") { InboxHeader(tr(lang, "app.nav.sectionCode"), count = rows.size, lang = lang) }
@@ -54,7 +56,7 @@ internal fun LazyListScope.codeChatRows(rows: List<CodeInboxRow>, lang: String, 
         // Una conversa de codi no és cap vent: el símbol de codi en un cercle
         // neutre, no un vent genèric sense cara que semblava trencat.
         ConversationRow(r.title, where, Sea, WindStyle(), timestamp = r.timestamp, onClick = { onOpen(r.name) }, lang = lang,
-            avatar = { CodeChatAvatar() })
+            busy = r.name in working, avatar = { CodeChatAvatar() })
     }
     if (rows.size > max) item(key = "code-all") {
         ConversationRow(if (en) "All code conversations" else "Totes les converses de codi",

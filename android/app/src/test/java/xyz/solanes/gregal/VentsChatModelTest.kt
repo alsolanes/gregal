@@ -85,7 +85,8 @@ class VentsChatModelTest {
         flow<String>("_workModel").value = "fals/fake"
         show { WindChatModelDialog(vm, "ca", "xaloc", "Xaloc") {} }
         ui.onNodeWithTag("vents-model-default").assertExists()
-        ui.onNodeWithText("fake-pro").performClick()
+        // La fila ensenya el nom llegible, no l'identificador cru.
+        ui.onNodeWithText("Fake Pro").performClick()
         assertEquals("fals/fake-pro", vm.windChatModel.value["xaloc"])
         assertEquals("", vm.windsModel.value)
         vm.setWindChatModel("xaloc", "")

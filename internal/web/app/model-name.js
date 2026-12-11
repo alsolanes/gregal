@@ -55,5 +55,16 @@
     return words.join(' ') || String(id);
   }
 
+  // family: la marca del model («Claude», «DeepSeek», «GPT»…) per a la insígnia del selector; '' si no és cap de
+  // les conegudes. «o3» i «o4» són de la família GPT.
+  name.family = function (id) {
+    const s = String(id == null ? '' : id).trim().toLowerCase();
+    const base = s.slice(s.lastIndexOf('/') + 1);
+    const head = (/^[a-z]+/.exec(base) || [''])[0];
+    if (BRANDS[head]) return BRANDS[head];
+    if (/^o\d/.test(base)) return 'GPT';
+    return '';
+  };
+
   return name;
 });

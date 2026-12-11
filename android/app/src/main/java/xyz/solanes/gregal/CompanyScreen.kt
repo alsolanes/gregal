@@ -179,12 +179,18 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     val rChats by vm.rotllanaChat.collectAsState()
     val wmeta by vm.windsMeta.collectAsState()
     val capHome by vm.capHome.collectAsState()
-    val busy by vm.windBusy.collectAsState()
-    val rBusy by vm.rotllanaBusy.collectAsState()
+    val localBusy by vm.windBusy.collectAsState()
+    val localRBusy by vm.rotllanaBusy.collectAsState()
     val live = vm.windLive.collectAsState()
     val news by vm.windNews.collectAsState()
     val newsCount by vm.windNewsCount.collectAsState()
     val conn by vm.conn.collectAsState()
+    // Qui treballa segons el servidor (RemoteWorking.kt): també el que han engegat un altre dispositiu, un
+    // recordatori o la colla d'un grup. Abans només es veia el que havia engegat aquest mòbil.
+    LifecyclePoll(conn) { vm.followRemoteWorking() }
+    val remote by vm.remoteWorking.collectAsState()
+    val busy = localBusy + remote.winds
+    val rBusy = localRBusy + remote.rotllanes
     // Veus proactives per obrir: es consulten en obrir els Vents i, amb l'app
     // oberta, cada 20 s (en segon pla, WindWatch cada 15 min). Un missatge nou
     // d'un vent arriba gairebé al moment, com als grans assistents.
@@ -448,7 +454,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 // Portada d'inici (tasca 027): cada tema és una conversa nova i els
                 // vents es veuen d'entrada. Abans era el fil de Gregal, que no s'acabava.
                 val threads by vm.windThreads.collectAsState()
-                val windBusy by vm.windBusy.collectAsState()
+                val windBusy = busy
                 val gregalBusy = gregalWind.id in windBusy
                 var gregalProfile by remember { mutableStateOf(false) }
                 val arrival by vm.windArrival.collectAsState()
@@ -461,14 +467,15 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         if (gregalBusy) WindMood.THINKING else WindMood.IDLE, gregalBusy,
                         onMenu = openDrawer, onProfile = { gregalProfile = true }, onComputer = { homeComputer = true })
                     VentsStartPage(
-                        lang, userName, winds, threads, askText.value, { askText.value = it }, busy = gregalBusy,
+                        // El quadre de la portada comença una conversa nova: només el bloqueja un torn d'aquest mòbil.
+                        lang, userName, winds, threads, askText.value, { askText.value = it }, busy = gregalWind.id in localBusy,
                         onSend = { text ->
                             if (vm.startWindConversation(gregalWind.id, text) { askText.value = it }) askText.value = ""
                         },
                         onWind = { w, face -> landing = w.id to face; vm.openWindFromHome(w.id) },
                         onThread = { t -> vm.resumeWindThread(t.wind, t.name) },
                         modifier = Modifier.weight(1f),
-                        news = newsCount, bounce = arrival, working = windBusy, waiting = asks.map { it.wind }.toSet(),
+                        news = newsCount, bounce = arrival, working = windBusy, workingGroups = rBusy, waiting = asks.map { it.wind }.toSet(),
                         onAllWinds = { vm.openVentsPanel("directory") },
                         onAllThreads = { tab = "chats" },
                         team = inbox, onTeamRow = { vm.openVentsChat(it.key) },
@@ -609,7 +616,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         sharedChats.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) },
                         sharedBusy, lang) { vm.openVentsChat("shared:$it") }
                     codeChatRows(codeRows, lang, max = if (inboxFilter == "code") Int.MAX_VALUE else 5,
-                        onOpen = { vm.resumeSession(it) }, onAll = { vm.go(Screen.Sessions); vm.loadSessions() })
+                        onOpen = { vm.resumeSession(it) }, onAll = { vm.go(Screen.Sessions); vm.loadSessions() }, working = remote.code)
                     val firstIdle = rows.indexOfFirst { !it.hasMessages }
                     val idleKey = if (query.isBlank() && firstIdle > 0) rows[firstIdle].key else null
                     // Grups: favorits a dalt, després les seccions temàtiques, i la
@@ -955,6 +962,7 @@ private fun WindsModelRow(vm: GregalViewModel, lang: String) {
 
 @Composable
 private fun WindsModelDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Unit) {
+    val current by vm.windsModel.collectAsState()
     val providers by vm.providers.collectAsState()
     val models by vm.models.collectAsState()
     val meta by vm.modelMeta.collectAsState()
@@ -975,21 +983,10 @@ private fun WindsModelDialog(vm: GregalViewModel, lang: String, onDismiss: () ->
                         Text(tr(lang, "app.picker.noModels"), Modifier.padding(12.dp), color = Muted)
                     }
                     groups.forEach { (provider, choices) ->
-                        item(key = "provider:$provider") {
-                            Text(provider, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                color = Muted, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.caption)
-                        }
+                        item(key = "provider:$provider") { ModelProviderHeader(provider, choices.size) }
                         items(choices, key = { it.ref }) { c ->
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    .clickable(onClick = { vm.setWindsModel(c.ref); onDismiss() })
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(c.model, color = Ink, fontSize = GregalSize.body, modifier = Modifier.weight(1f))
-                                ModelHints(lang, meta.capsOf(c.provider, c.model))
-                            }
+                            ModelChoiceRow(lang, c.model, meta.capsOf(c.provider, c.model), picked = c.ref == current,
+                                onClick = { vm.setWindsModel(c.ref); onDismiss() })
                         }
                     }
                 }
@@ -1049,24 +1046,12 @@ internal fun WindChatModelDialog(vm: GregalViewModel, lang: String, windId: Stri
                         Text(tr(lang, "app.picker.noModels"), Modifier.padding(12.dp), color = Muted)
                     }
                     groups.forEach { (provider, choices) ->
-                        item(key = "provider:$provider") {
-                            Text(provider, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                color = Muted, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.caption)
-                        }
+                        item(key = "provider:$provider") { ModelProviderHeader(provider, choices.size) }
                         items(choices, key = { "m:" + it.ref }) { c ->
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    // Només per a aquest xat: el per defecte no canvia.
-                                    .clickable(onClick = { vm.setWindChatModel(windId, if (c.ref == default) "" else c.ref); onDismiss() })
-                                    .padding(horizontal = 12.dp, vertical = 10.dp).testTag("vents-model-row"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(c.model, color = Ink, fontSize = GregalSize.body, modifier = Modifier.weight(1f),
-                                    fontWeight = if (c.ref == picked) FontWeight.SemiBold else FontWeight.Normal)
-                                ModelHints(lang, meta.capsOf(c.provider, c.model))
-                                if (c.ref == picked) Icon(Icons.Rounded.Check, null, tint = Sea, modifier = Modifier.size(16.dp))
-                            }
+                            // Només per a aquest xat: el per defecte no canvia.
+                            ModelChoiceRow(lang, c.model, meta.capsOf(c.provider, c.model), picked = c.ref == picked,
+                                onClick = { vm.setWindChatModel(windId, if (c.ref == default) "" else c.ref); onDismiss() },
+                                modifier = Modifier.testTag("vents-model-row"))
                         }
                     }
                 }
@@ -1308,7 +1293,11 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     landFrom: androidx.compose.ui.geometry.Rect? = null, onLanded: () -> Unit = {}, onWiki: () -> Unit = {}) {
     val chats by vm.windChat.collectAsState()
     val loadingChat by vm.windChatLoading.collectAsState()
-    val busy by vm.windBusy.collectAsState()
+    // Ocupat si el torn és d'aquest mòbil o si el servidor diu que hi treballa (un altre dispositiu, un recordatori):
+    // els punts, l'estat i Atura hi surten igual, i Atura ho para al servidor.
+    val localBusy by vm.windBusy.collectAsState()
+    val remote by vm.remoteWorking.collectAsState()
+    val busy = localBusy + remote.winds
     val resuming by vm.windResuming.collectAsState()
     val live by vm.windLive.collectAsState()
     val traces by vm.windTrace.collectAsState()
@@ -1810,9 +1799,12 @@ internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Wind, on
 /** El xat d'una rotllana a pantalla completa. */
 @Composable
 internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotllana, winds: List<Wind>, onBack: () -> Unit, onWiki: () -> Unit = {}) {
+    // Com al xat d'un vent: el grup surt ocupat també quan treballa sense que ho hagi engegat aquest mòbil.
+    val remoteRot by vm.remoteWorking.collectAsState()
     val chats by vm.rotllanaChat.collectAsState()
     val loadingChat by vm.rotllanaChatLoading.collectAsState()
-    val busy by vm.rotllanaBusy.collectAsState()
+    val localRotBusy by vm.rotllanaBusy.collectAsState()
+    val busy = localRotBusy + remoteRot.rotllanes
     val live by vm.windLive.collectAsState()
     val msgs = chats[rot.id].orEmpty()
     ViewerItemsFrom(msgs.filter { it.from != "user" && !it.streaming }.map { it.text })
