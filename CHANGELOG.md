@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v2.0.18 - 2026-12-11 - Vents: una sola llista de converses i saps qui t'espera
+
+- **La barra lateral de Vents és una sola llista de converses.** Vents sols, grups i xats de codi, ordenats per dies (Avui, Ahir, Aquesta setmana, Abans), amb les preferides a dalt. Abans un vent sortia dues vegades (a «Converses» i a «Vents») i hi havia sis seccions que es trepitjaven.
+- **A dalt hi ha els llocs fixos: Nova conversa, Cerca, Avui, Vents, Feina i Desat.** Feina diu quantes decisions t'esperen o quantes feines van. Els projectes queden plegats a baix; el Pati i el xat compartit són a la pàgina dels vents.
+- **Cada conversa diu en quin estat és.** «T'espera» en ambre si el vent necessita el teu permís, que treballa, o que té una novetat. Abans deia «Treballant…» quan en realitat esperava el teu sí.
+- **Clicar l'avís d'un vent que espera el teu permís obre la conversa que espera.** Abans obria l'última conversa del vent, o només enfocava la finestra.
+- **Una aprovació només surt a la seva conversa.** Feina i Avui («T'esperen») les reuneixen totes. Abans Avui deia «Res pendent» amb una aprovació oberta.
+- **La targeta d'aprovació diu «Necessita el teu permís» i ensenya l'ordre sencera.** És ambre i el botó «Permet» és del color del text, no del vent. A l'Android l'ordre ja no queda plegada.
+- **Vents té colors neutres en fosc i en clar a la web i a l'escriptori.** La guia de benvinguda ja no s'obre sola damunt del primer missatge, i no surten avisos de la conversa que ja tens oberta.
+
 ## v2.0.17 - 2026-12-11 - El mode Codi de l'Android té l'aspecte nou
 
 - **El mode Codi de l'Android fa servir els mateixos colors neutres que la web.** Grisos sense to blau, en fosc i en clar, i la lletra del sistema. El teu missatge és una bombolla gris arrodonida i la resposta és text pla. Vents no canvia.
