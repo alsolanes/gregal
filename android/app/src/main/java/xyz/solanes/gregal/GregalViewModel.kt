@@ -898,6 +898,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private val selectedWindThreads = mutableMapOf<String, String>()
     /** El fil obert d'un vent (el seu `session`): per saber quin encàrrec és el «treballant» del xat. */
     fun openWindThread(windId: String): String = selectedWindThreads[windId].orEmpty()
+    /** El fil que el xat d'un vent ensenya: el triat o, si no n'has triat cap, el que el servidor té actiu
+     *  (o la conversa històrica). Les decisions d'un altre fil no hi surten (abans, sense fil triat, sortien totes). */
+    fun shownWindThread(windId: String): String = shownThread(windId, selectedWindThreads[windId].orEmpty(), _windSessions.value[windId].orEmpty())
     private val windHistoryRequests = mutableMapOf<String, Long>()
     private val rotllanaHistoryRequests = mutableMapOf<String, Long>()
     private fun isCompanionOrigin(source: Conn, epoch: Long) =

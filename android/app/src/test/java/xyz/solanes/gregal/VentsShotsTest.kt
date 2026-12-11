@@ -93,6 +93,15 @@ class VentsShotsTest {
         save("aprovacio-" + if (dark) "fosc" else "clar")
     }
 
+    private fun xats(dark: Boolean) {
+        setUp()
+        vm.openVentsPanel("chats")
+        show(dark) { VentsHome(vm, "ca", openDrawer = {}, openPet = {}) }
+        save("xats-" + if (dark) "fosc" else "clar")
+    }
+
+    @Test fun xatsFosc() = xats(true)
+    @Test fun xatsClar() = xats(false)
     @Test fun iniciFosc() = inici(true)
     @Test fun iniciClar() = inici(false)
     @Test fun aprovacioFosc() = aprovacio(true)

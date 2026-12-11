@@ -113,6 +113,12 @@ class WindAsksTest {
         assertEquals(listOf(here, old), asksForThread(all, "company-xaloc-1"))
         assertEquals(all, asksForThread(all, ""))
         assertEquals(setOf("xaloc", "zefir"), waitingWinds(all))
+        // Sense fil triat, el xat ensenya el fil actual del servidor (o l'històric), no totes les decisions del vent.
+        assertEquals("company-xaloc", shownThread("xaloc", "", emptyList()))
+        assertEquals("company-xaloc-s2", shownThread("xaloc", "", listOf(WindSessionInfo("company-xaloc", "", 1, "", false),
+            WindSessionInfo("company-xaloc-s2", "", 1, "", true))))
+        assertEquals("company-xaloc-s3", shownThread("xaloc", "company-xaloc-s3", emptyList()))
+        assertEquals(listOf(old), asksForThread(all, shownThread("xaloc", "", emptyList())))
         assertEquals("company-x-9",
             api.parseWindStreamEvent("approve_request", """{"key":"k","type":"approve","thread":"company-x-9"}""").let { (it as GregalApi.WindStreamEvent.Ask).ask.thread })
     }

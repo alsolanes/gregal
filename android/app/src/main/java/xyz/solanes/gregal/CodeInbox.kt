@@ -67,7 +67,7 @@ internal fun LazyListScope.codeChatRows(rows: List<CodeInboxRow>, lang: String, 
 
 /** L'avatar d'una conversa de codi a la llista de Xats: `</>` en un cercle neutre, de la mida d'una cara (44 dp). */
 @Composable
-internal fun CodeChatAvatar(size: Int = 44) {
+internal fun CodeChatAvatar(size: Int = 30) {
     Box(
         Modifier.size(size.dp).clip(CircleShape).background(SuperficieAlta).testTag("code-chat-avatar"),
         contentAlignment = Alignment.Center,

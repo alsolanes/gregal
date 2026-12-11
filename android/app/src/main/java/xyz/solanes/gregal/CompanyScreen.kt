@@ -1229,38 +1229,37 @@ internal fun ConversationRow(
     val receipt = remember(timestamp, lang) {
         if (timestamp > 0L) inboxWhen(timestamp, lang) else ""
     }
-    val stacked = remember(faces) { faces.drop(1) }
+    val waiting = mood == WindMood.WAITING
+    // Una fila de text, com la llista d'un assistent (no la d'una app de missatges): el títol, a sota
+    // què diu o què fa, i a la dreta una sola marca. Les cares grans són a la capçalera de cada xat.
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 68.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (unread) SeaSoft(.07f) else Color.Transparent)
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 60.dp)
+            .clip(RoundedCornerShape(14.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 14.dp, end = 6.dp, top = 9.dp, bottom = 9.dp)
+            .testTag("conversation-row"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Un vent sol porta l'eina del seu ofici també a la llista: és com es
-        // distingeixen els especialistes d'un cop d'ull, no només pel color.
-        // Amb la mateixa amplada que la cara amb halo: els títols queden alineats.
-        if (avatar != null) Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) { avatar() }
-        else WindHalo(accent, style, size = 44, stacked = stacked, online = false,
-            mood = mood ?: if (busy) WindMood.THINKING else WindMood.IDLE, showKit = faces.size <= 1)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        // Una conversa de codi es distingeix amb el seu símbol petit; els vents, pel nom.
+        if (avatar != null) avatar()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, fontSize = GregalSize.body, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (unread) Ink else Tinta, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(title, fontSize = GregalSize.body, fontWeight = if (unread || waiting) FontWeight.SemiBold else FontWeight.Medium,
+                    color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (receipt.isNotBlank()) Text(receipt, color = Muted, fontSize = GregalSize.label)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(state ?: subtitle, fontSize = GregalSize.small, color = if (unread) Ink else Muted,
-                    fontWeight = if (unread) FontWeight.Medium else FontWeight.Normal,
+                Text(state ?: subtitle, fontSize = GregalSize.small, color = if (waiting) WaitAmber else Muted,
+                    fontWeight = if (waiting) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (busy) TypingDots(Sea)
+                if (busy) TypingDots(Muted)
+                else if (waiting) Box(Modifier.size(8.dp).background(WaitAmber, CircleShape).testTag("row-waiting"))
                 else if (unread) {
                     // Amb el número: un «3» diu quants missatges t'esperen, un
                     // punt només deia que n'hi havia algun.
                     val badge = unreadBadge(unreadCount)
-                    if (badge.isEmpty()) Box(Modifier.size(7.dp).background(Sea, CircleShape))
+                    if (badge.isEmpty()) Box(Modifier.size(8.dp).background(Sea, CircleShape))
                     else Surface(shape = CircleShape, color = Sea) {
                         Text(
                             badge, color = OnSea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
@@ -1284,8 +1283,8 @@ internal fun ConversationRow(
                 if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                 // L'estrella apagada en gris quedava invisible: l'accent
                 // ple marca el favorit i el contorn fosc el desmarcat.
-                contentDescription = null, tint = if (favorite) Sea else Ink.copy(alpha = .55f),
-                modifier = Modifier.size(19.dp))
+                contentDescription = null, tint = if (favorite) Ink else Muted.copy(alpha = .6f),
+                modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -1648,7 +1647,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
         }
         // Aprovacions i preguntes del vent: el torn espera aquí la teva resposta.
-        WindAskCards(vm, lang, accent, isBusy, wind, thread = vm.openWindThread(wind.id), onOwnAnswer = if (present) ({ ok ->
+        WindAskCards(vm, lang, accent, isBusy, wind, thread = vm.shownWindThread(wind.id), onOwnAnswer = if (present) ({ ok ->
             scope.launch { perch.react(windReaction(if (ok) WindEvent.APPROVED else WindEvent.DECLINED)) }
         }) else null)
         // Input píndola amb el color del vent + enviament amb resplendor.

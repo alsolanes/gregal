@@ -99,6 +99,10 @@ internal val WaitAmber @Composable @ReadOnlyComposable get() = if (LocalPal.curr
 internal fun asksForThread(asks: List<GregalApi.WindAsk>, thread: String): List<GregalApi.WindAsk> =
     if (thread.isBlank()) asks else asks.filter { it.thread.isBlank() || it.thread == thread }
 
+/** [GregalViewModel.shownWindThread], pura: el fil triat, el que el servidor marca com a actual o la conversa històrica. */
+internal fun shownThread(windId: String, selected: String, sessions: List<WindSessionInfo>): String =
+    selected.ifBlank { sessions.firstOrNull { it.current }?.name ?: "company-$windId" }
+
 /** Els vents amb alguna decisió oberta: la seva fila de la llista diu «T'espera». Pura. */
 internal fun waitingWinds(asks: List<GregalApi.WindAsk>): Set<String> = asks.mapNotNull { it.wind.ifBlank { null } }.toSet()
 
