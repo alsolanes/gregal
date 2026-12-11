@@ -44,6 +44,12 @@ type gabinetWorker struct {
 	State string   `json:"state"`          // idle | waiting | working | done | failed
 	Step  string   `json:"step,omitempty"` // l'eina que fa servir ara
 	Note  string   `json:"note,omitempty"`
+	Model string   `json:"model,omitempty"` // el model amb què treballa (gabinetWorkerRole)
+	// Asks: el permís o la pregunta que espera ara de la persona (l'acció,
+	// curta); AsksIn, el vent a qui contestar-la. Sense això la targeta deia
+	// «treballant» mentre el torn estava aturat esperant un sí.
+	Asks   string `json:"asks,omitempty"`
+	AsksIn string `json:"asks_in,omitempty"`
 }
 
 type gabinetState struct {

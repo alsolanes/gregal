@@ -25,8 +25,45 @@ var gabinetWorkerSteps = 24
 
 // gabinetWorkerLoop fa el torn d'un treballador; els tests el substitueixen.
 var gabinetWorkerLoop = func(s *Server, ctx context.Context, brief string, emit func(kind, text string)) (exploracio, error) {
-	p, role := s.windRoleRef()
+	p, role := s.gabinetWorkerRole()
 	return s.runReadOnlyLoopForRoleStream(ctx, brief, gabinetWorkerSteps, p, role, emit)
+}
+
+// gabinetWorkerMaxTokens és la sortida mínima d'un treballador amb model
+// propi: és qui escriu la feina grossa (codi, documents sencers).
+const gabinetWorkerMaxTokens = 16384
+
+// gabinetChiefRole és el model del cap (planificar i ajuntar): el que ha
+// triat l'usuari per al cap o, si no, el dels vents.
+func (s *Server) gabinetChiefRole() (config.Provider, config.Role) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c, ok := s.slotChosen(gabinetModelSlots.key("chief")); ok {
+		return c.p, c.role
+	}
+	return s.windRoleRef()
+}
+
+// gabinetWorkerRole és el model dels treballadors. Amb un model triat per a
+// ells (el ràpid de «pla amb el bo, feina amb els ràpids»), sense raonament
+// ocult si el rol no diu el contrari i amb sortida generosa: el pla ja l'ha
+// fet el cap. Mesurat amb DeepSeek V4.1 Flash: sense raonament, cada crida
+// tarda la meitat (5 s en lloc d'11-13 s amb 19k tokens de context).
+func (s *Server) gabinetWorkerRole() (config.Provider, config.Role) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.slotChosen(gabinetModelSlots.key("worker"))
+	if !ok {
+		return s.windRoleRef()
+	}
+	r := c.role
+	if strings.TrimSpace(r.Think) == "" {
+		r.Think = "no"
+	}
+	if r.MaxTokens < gabinetWorkerMaxTokens {
+		r.MaxTokens = gabinetWorkerMaxTokens
+	}
+	return c.p, r
 }
 
 func (s *Server) gabinetHistory(rot Rotllana) []llm.Message { return s.gabinetOn(rot).history() }
@@ -129,17 +166,43 @@ func (s *Server) gabinetWorkerRun(ctx context.Context, th gabinetThread, wk gabi
 	setState := func(state, note string) {
 		_, _ = gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) {
 			if w := st.worker(wk.ID); w != nil {
-				w.State, w.Note, w.Step = state, note, ""
+				w.State, w.Note, w.Step, w.Asks, w.AsksIn = state, note, "", "", ""
 			}
 		})
 	}
+	// El model amb què treballa, perquè l'app el mostri a la targeta.
+	_, wrole := s.gabinetWorkerRole()
+	_, _ = gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) {
+		if w := st.worker(wk.ID); w != nil {
+			w.Model = wrole.Model
+		}
+	})
 	setState("working", "")
 	wind, real := s.gabinetWorkerWind(th, wk)
 	brief := s.gabinetWorkerBrief(th, wk, wind, real, userMsg, deps)
 	wctx, cancel := context.WithTimeout(ctx, windTurnTimeout)
 	defer cancel()
-	// L'eina que fa servir ara, perquè l'app la mostri (no es desa al disc).
+	// L'eina que fa servir ara, perquè l'app la mostri (no es desa al disc),
+	// i el permís que espera, que sí: pot durar fins que la persona contesti.
 	emit := func(kind, text string) {
+		switch kind {
+		case "approve_request", "question_request", "ask_resolved":
+			var q windAskReq
+			_ = json.Unmarshal([]byte(text), &q)
+			asks := ""
+			if kind != "ask_resolved" {
+				asks = oneLine(firstNonEmpty(q.What, q.Query, q.Name), 160)
+			}
+			_, _ = gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) {
+				if w := st.worker(wk.ID); w != nil {
+					w.Asks, w.AsksIn = asks, ""
+					if asks != "" {
+						w.AsksIn = wind.Name
+					}
+				}
+			})
+			return
+		}
 		var a windActivity
 		if kind != "activity" || json.Unmarshal([]byte(text), &a) != nil || a.Tool == "" {
 			return
@@ -150,7 +213,7 @@ func (s *Server) gabinetWorkerRun(ctx context.Context, th gabinetThread, wk gabi
 			}
 		})
 	}
-	tl := startTurnLog("gabinet-worker", wind.ID, gabinetLogRole(s))
+	tl := startTurnLog("gabinet-worker", wind.ID, wrole)
 	res, err := th.workerLoop(tl.withUsage(wctx), wk, wind, real, brief, emit)
 	tl.finish(err, tornAturat(err), res.parcial, &res.temps)
 	text := stripQuoteTrim(res.text)
@@ -167,11 +230,4 @@ func (s *Server) gabinetWorkerRun(ctx context.Context, th gabinetThread, wk gabi
 	}
 	setState("done", "")
 	return text
-}
-
-func gabinetLogRole(s *Server) config.Role {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, r := s.windRoleRef()
-	return r
 }

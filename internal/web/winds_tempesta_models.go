@@ -22,7 +22,7 @@ var tempestaSlots = []string{"direct", "sources", "skeptic", "synth"}
 // preferències no admet valors buits.
 const tempestaAuto = "auto"
 
-func tempestaModelKey(slot string) string { return "~tempesta." + slot }
+func tempestaModelKey(slot string) string { return tempestaModelSlots.key(slot) }
 
 // tempestaDescs: què fa cada agent, per a l'app (la consigna del model és
 // el brief de tempestaAngles).
@@ -36,7 +36,27 @@ var tempestaDescs = map[string][2]string{
 // es pot fer servir. Conserva la resta del rol dels vents (temperatura,
 // tokens). Cal s.mu agafat.
 func (s *Server) tempestaChosen(slot string) (routedRole, bool) {
-	key := tempestaModelKey(slot)
+	return s.slotChosen(tempestaModelKey(slot))
+}
+
+// modelSlots és un grup d'agents amb un model triable cadascun: els d'«A
+// fons» i els del cap de gabinet (el cap, que planifica i ajunta, i els
+// treballadors, que fan la feina). Cada tria es desa amb clau prefix+slot.
+type modelSlots struct {
+	prefix string
+	slots  []string
+}
+
+var (
+	tempestaModelSlots = modelSlots{"~tempesta.", tempestaSlots}
+	gabinetModelSlots  = modelSlots{"~gabinet.", []string{"chief", "worker"}}
+)
+
+func (g modelSlots) key(slot string) string { return g.prefix + slot }
+
+// slotChosen és el model triat per a la clau, si encara es pot fer servir.
+// Conserva la resta del rol dels vents (temperatura, tokens). Cal s.mu agafat.
+func (s *Server) slotChosen(key string) (routedRole, bool) {
 	ov := s.modelOverride[key]
 	pName, m, ok := splitModel(ov)
 	if !ok || s.unavailableModels[key] == ov {
@@ -53,22 +73,24 @@ func (s *Server) tempestaChosen(slot string) (routedRole, bool) {
 
 // refreshTempestaModels comprova (amb la memòria cau de
 // refreshModelAvailability) que els models triats encara existeixen.
-func (s *Server) refreshTempestaModels() {
-	for _, slot := range tempestaSlots {
+func (s *Server) refreshTempestaModels() { s.refreshSlotModels(tempestaModelSlots) }
+
+func (s *Server) refreshSlotModels(g modelSlots) {
+	for _, slot := range g.slots {
 		s.mu.Lock()
-		_, _, chosen := splitModel(s.modelOverride[tempestaModelKey(slot)])
+		_, _, chosen := splitModel(s.modelOverride[g.key(slot)])
 		s.mu.Unlock()
 		if chosen {
-			s.refreshModelAvailability(tempestaModelKey(slot))
+			s.refreshModelAvailability(g.key(slot))
 		}
 	}
 }
 
-// tempestaChoices: slot → "provider/model" triat, o "" (automàtic). Cal s.mu agafat.
-func (s *Server) tempestaChoices() map[string]string {
+// slotChoices: slot → "provider/model" triat, o "" (automàtic). Cal s.mu agafat.
+func (s *Server) slotChoices(g modelSlots) map[string]string {
 	out := map[string]string{}
-	for _, slot := range tempestaSlots {
-		v := s.modelOverride[tempestaModelKey(slot)]
+	for _, slot := range g.slots {
+		v := s.modelOverride[g.key(slot)]
 		if _, _, ok := splitModel(v); !ok {
 			v = ""
 		}
@@ -80,6 +102,16 @@ func (s *Server) tempestaChoices() map[string]string {
 // GET/POST /api/winds/tempesta/models: els models d'«A fons». POST
 // {slot, model} desa un slot; model buit = automàtic.
 func (s *Server) handleTempestaModels(w http.ResponseWriter, r *http.Request) {
+	s.handleSlotModels(tempestaModelSlots, w, r)
+}
+
+// GET/POST /api/winds/gabinet/models: el model del cap de gabinet (chief:
+// planifica i ajunta) i el dels treballadors (worker), com «A fons».
+func (s *Server) handleGabinetModels(w http.ResponseWriter, r *http.Request) {
+	s.handleSlotModels(gabinetModelSlots, w, r)
+}
+
+func (s *Server) handleSlotModels(g modelSlots, w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 	case http.MethodPost:
@@ -91,7 +123,7 @@ func (s *Server) handleTempestaModels(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "petició il·legible", http.StatusBadRequest)
 			return
 		}
-		if !slices.Contains(tempestaSlots, req.Slot) {
+		if !slices.Contains(g.slots, req.Slot) {
 			http.Error(w, "agent desconegut", http.StatusBadRequest)
 			return
 		}
@@ -116,7 +148,7 @@ func (s *Server) handleTempestaModels(w http.ResponseWriter, r *http.Request) {
 			}
 			value = pName + "/" + m
 		}
-		key := tempestaModelKey(req.Slot)
+		key := g.key(req.Slot)
 		s.mu.Lock()
 		if err := session.SaveModelDefault(s.usuari(), key, value); err != nil {
 			s.mu.Unlock()
@@ -133,7 +165,7 @@ func (s *Server) handleTempestaModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	models := s.tempestaChoices()
+	models := s.slotChoices(g)
 	s.mu.Unlock()
 	writeJSON(w, map[string]any{"models": models})
 }

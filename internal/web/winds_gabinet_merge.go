@@ -20,6 +20,8 @@ const gabinetMergeSystem = "You are %s, the user's chief of staff. Your team jus
 	"Then, only if needed, end with ONE control line:\n" +
 	"«ASK: <question> | <option> | <option>» when a decision truly needs the user (a worker's NEEDS USER line, a choice that changes the result);\n" +
 	"«NEXT: <what the team must do now>» when important work is still missing or a reviewer found problems that the team can fix without the user (it runs at once).\n" +
+	"Check the results against EVERY part of the request: a file, screen or feature the user asked for that nobody delivered is missing work (NEXT), not done. " +
+	"Never say tests pass or that something works unless a worker actually ran it; if nobody could, say so plainly.\n" +
 	"No control line when the work is done."
 
 // gabinetMerge: una crida sense eines que ajunta els resultats. Torna el text
@@ -40,8 +42,8 @@ func (s *Server) gabinetMerge(ctx context.Context, th gabinetThread, st gabinetS
 	b.WriteString("Write your reply now.")
 	s.mu.Lock()
 	cfg, client := s.cfg, s.client
-	p, role := s.windRoleRef()
 	s.mu.Unlock()
+	p, role := s.gabinetChiefRole()
 	tl := startTurnLog("gabinet-merge", chief.ID, role)
 	out, err := petChatter(tl.withUsage(ctx), client, cfg, p, role, []llm.Message{
 		{Role: "system", Content: fmt.Sprintf(gabinetMergeSystem, chief.Name) + companion.ReplyLanguageBrief(msg)},

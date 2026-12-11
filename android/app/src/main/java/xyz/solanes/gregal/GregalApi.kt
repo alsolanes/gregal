@@ -243,6 +243,12 @@ class GregalApi(val base: String, val token: String) {
     fun setTempestaModel(slot: String, model: String): Map<String, String> =
         TempestaModels.parse(read("/api/winds/tempesta/models", "POST", TempestaModels.payload(slot, model)))
 
+    /** Cap de gabinet: el model del cap (chief) i el dels treballadors (worker), "" = automàtic. */
+    fun getGabinetModels(): Map<String, String> = GabinetModels.parse(read("/api/winds/gabinet/models"))
+
+    fun setGabinetModel(slot: String, model: String): Map<String, String> =
+        GabinetModels.parse(read("/api/winds/gabinet/models", "POST", TempestaModels.payload(slot, model)))
+
     /** POST que torna l'objecte JSON tal qual (per a les pantalles que el llegeixen elles mateixes). */
     fun post(path: String, payload: JSONObject): JSONObject {
         return JSONObject(read(path, "POST", payload.toString()))

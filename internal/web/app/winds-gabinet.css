@@ -35,3 +35,24 @@
 @media (prefers-reduced-motion: reduce) { .vw-gabinet-chip.is-working .vw-gabinet-state::before { animation:none; } }
 .vw-gabinet.vw-gabinet-off { padding:2px 0; border:0; background:none; }
 .vw-gabinet-leave { margin-left:auto; padding:0; border:0; background:none; color:var(--muted); font:inherit; font-size:var(--t1); text-decoration:underline; cursor:pointer; }
+/* Pla amb el bo, feina amb els ràpids: el model del cap i el dels treballadors. */
+.vw-gabinet-head { flex-wrap:wrap; }
+.vw-gabinet-models { position:relative; margin-left:auto; font-size:var(--t1); }
+.vw-gabinet-models + .vw-gabinet-leave { margin-left:0; }
+.vw-gabinet-models summary { display:inline-flex; align-items:baseline; gap:5px; padding:3px 10px; border:1px solid var(--line); border-radius:999px; color:var(--text); cursor:pointer; list-style:none; white-space:nowrap; }
+.vw-gabinet-models summary::-webkit-details-marker { display:none; }
+.vw-gabinet-models summary:hover { background:var(--hover); }
+.vw-gabinet-models summary b { font-weight:600; max-width:20ch; overflow:hidden; text-overflow:ellipsis; }
+.vw-gabinet-models-k { color:var(--muted); }
+.vw-gabinet-models-k + b + .vw-gabinet-models-k::before { content:'·'; margin-right:5px; color:var(--faint); }
+.vw-gabinet-models-body { position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:grid; gap:10px; width:min(340px, 86vw); padding:12px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--surface); box-shadow:0 8px 24px rgba(0,0,0,.18); }
+.vw-gabinet-models-row { display:grid; gap:3px; }
+.vw-gabinet-models-row small { color:var(--muted); line-height:1.35; }
+.vw-gabinet-models-row select { margin-top:3px; padding:5px 6px; border:1px solid var(--line); border-radius:var(--r-md, 8px); background:var(--bg); color:var(--text); font:inherit; }
+.vw-gabinet-models-status { margin:0; min-height:1em; color:var(--muted); }
+.vw-gabinet-model { color:var(--accent-hi) !important; font-family:var(--mono, ui-monospace, monospace); }
+
+/* Espera un permís: el torn està aturat fins que la persona contesti. */
+.vw-gabinet-chip.is-asks { border-color:var(--amber, #c9822b); }
+.vw-gabinet-chip.is-asks .vw-gabinet-state { color:var(--amber, #c9822b); font-weight:600; }
+.vw-gabinet-asks { color:var(--amber, #c9822b); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:22ch; }

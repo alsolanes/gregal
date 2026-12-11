@@ -220,10 +220,16 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         val tempestaModels by vm.tempestaModels.collectAsState()
                         val models by vm.models.collectAsState()
                         val meta by vm.modelMeta.collectAsState()
-                        LaunchedEffect(Unit) { vm.loadModels(); vm.loadTempestaModels(); vm.loadProviders() }
+                        val gabinetModels by vm.gabinetModels.collectAsState()
+                        LaunchedEffect(Unit) { vm.loadModels(); vm.loadTempestaModels(); vm.loadGabinetModels(); vm.loadProviders() }
                         tempestaModels?.let {
                             PrefsSection(t("app.tempesta.title"))
-                            TempestaModelsSection(idioma, it, chatModelsOnly(models, meta), vm::setTempestaModel)
+                            TempestaModelsSection(idioma, it, chatModelsOnly(models, meta), onPick = vm::setTempestaModel)
+                        }
+                        gabinetModels?.let {
+                            PrefsSection(t("app.gabinet.title"))
+                            TempestaModelsSection(idioma, it, chatModelsOnly(models, meta),
+                                slots = GabinetModels.SLOTS, keys = "app.gabinet", tags = "gabinet", onPick = vm::setGabinetModel)
                         }
                     }
                     PrefsPage.Images -> {
