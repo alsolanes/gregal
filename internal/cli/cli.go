@@ -146,6 +146,7 @@ func Main(b Build) {
 
 	verFlag := flag.Bool("version", false, "show version and exit")
 	checkFlag := flag.Bool("check-config", false, "validate configuration and exit")
+	exportUIFlag := flag.String("export-ui", "", "write the web interface (pages, modules and ui.json) to this directory and exit; the desktop app carries it inside")
 	doctorFlag := flag.Bool("doctor", false, "check local configuration, providers and workspace health")
 	cfgPath := flag.String("config", "", "configuration path (default ~/.config/gregal/config.yaml; Gregal Jocs: ~/.config/gregal-jocs/config.yaml)")
 	promptFlag := flag.String("p", "", "noninteractive mode: execute a task and exit")
@@ -195,6 +196,13 @@ func Main(b Build) {
 
 	if *verFlag {
 		fmt.Println("gregal", version)
+		return
+	}
+	if *exportUIFlag != "" {
+		if err := web.ExportUI(*exportUIFlag, version); err != nil {
+			fmt.Fprintln(os.Stderr, "export-ui:", err)
+			os.Exit(1)
+		}
 		return
 	}
 

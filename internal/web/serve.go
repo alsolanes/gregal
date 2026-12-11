@@ -523,27 +523,9 @@ func (h *Hub) mux() *http.ServeMux {
 		mux.HandleFunc(path, fn)
 	}
 	_ = s
-	// versioAssets és el fingerprint de la web incrustada: canvia amb cada
-	// build i va enganxat a cada src="/app/…" com a ?fgv=. Així els mòduls
-	// JS/CSS tenen URL nova a cada desplegament i ni el navegador ni la
-	// vora de Cloudflare poden servir una còpia antiga sota un binari nou
-	// (ens ha passat: un login vell pintant claus sense traduir).
-	// Amb productes registrats (product.go), el que hi posen també compta.
-	versioAssets := fmt.Sprintf("%x", md5.Sum(indexHTML))[:8]
-	if len(products()) > 0 {
-		versioAssets = fmt.Sprintf("%x", md5.Sum([]byte(string(indexHTML)+productsDigest())))[:8]
-	}
-	versiona := func(page string) string {
-		page = reAsset.ReplaceAllString(page, "$1?fgv="+versioAssets+"")
-		return reImportAbs.ReplaceAllString(page, "$1$2?fgv="+versioAssets+"")
-	}
-	html := versiona(fillProductSlots(string(indexHTML), nil))
-	// Gregal Vents (/vents/) és la mateixa web amb un altre producte: només
-	// els vents i el que en penja (Racó, automatitzacions). El codi queda a
-	// /, net com un agent de codi. Mateix backend i mateix login.
-	htmlVents := strings.Replace(html, `<html lang="ca">`, `<html lang="ca" data-product="vents">`, 1)
-	htmlVents = strings.Replace(htmlVents, `<title data-i18n="ui.title">Gregal - Coding Agent</title>`, `<title data-i18n="ui.titleVents">Gregal Vents</title>`, 1)
-	htmlVents = strings.Replace(htmlVents, `<meta name="viewport" content="width=device-width, initial-scale=1">`, `<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="manifest" href="/app/vents.webmanifest">`, 1)
+	// La web (pàgines i mòduls) és la mateixa que exporta --export-ui (ui_export.go).
+	ui := newUIBuild()
+	versioAssets, versiona, html, htmlVents := ui.version, ui.versiona, ui.html, ui.vents
 	// Els productes de fora (Gregal Jocs a /jocs/, product.go): la mateixa
 	// web amb el seu data-product i el seu HTML. Sense Gregal Jocs, /jocs/
 	// diu que els jocs són una app a part.
@@ -587,48 +569,22 @@ func (h *Hub) mux() *http.ServeMux {
 	// dades; el que demana Bearer és /api/*.
 	handle("/app/", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
-		if strings.Contains(name, "..") {
-			http.Error(w, "no", 400)
+		raw, err := ui.asset(name)
+		if err != nil {
+			http.NotFound(w, r)
 			return
 		}
-		raw, err := assets.ReadFile(name)
-		if err != nil {
-			// Els fitxers dels productes de fora (product.go), a les
-			// mateixes URL.
-			if raw, err = productAsset(name); err != nil {
-				http.NotFound(w, r)
-				return
-			}
-		}
-		// Com la pàgina principal: els mòduls canvien amb cada desplegament
-		// i el navegador ha de revalidar, no confiar en una còpia antiga.
+		// Com la pàgina principal: el navegador i la vora de Cloudflare han de revalidar els mòduls,
+		// no servir-ne còpies velles.
 		etag := `"` + fmt.Sprintf("%x", md5.Sum(raw)) + `"`
-		// Com la pàgina principal: la vora de Cloudflare també ha de
-		// revalidar els mòduls JS/CSS, no servir còpies velles.
 		w.Header().Set("Cache-Control", "no-cache, s-maxage=0, must-revalidate, proxy-revalidate")
-		// Els mòduls que importen altres mòduls amb rutes relatives
-		// (import './i18n.js') no porten la versió al darrere i la vora
-		// podria servir-los vells: versionem també els imports dins el
-		// propi contingut servit.
-		if strings.HasSuffix(name, ".js") {
-			raw = []byte(reImport.ReplaceAllString(string(raw), "$1$2?fgv="+versioAssets+""))
-		}
 		w.Header().Set("ETag", etag)
 		if r.Header.Get("If-None-Match") == etag {
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
-		switch filepath.Ext(name) {
-		case ".css":
-			w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		case ".js":
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		case ".svg":
-			w.Header().Set("Content-Type", "image/svg+xml")
-		case ".png":
-			w.Header().Set("Content-Type", "image/png")
-		case ".json":
-			w.Header().Set("Content-Type", "application/json")
+		if ct := uiContentType(name); ct != "" {
+			w.Header().Set("Content-Type", ct)
 		}
 		w.Write(raw)
 	})

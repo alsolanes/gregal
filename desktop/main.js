@@ -14,9 +14,10 @@ const https = require("https");
 const net = require("net");
 const fs = require("fs");
 const path = require("path");
-const { startServer, stopServer, appBackendEnv, profileDirs, serviceFileName, defaultPort, backendName } = require("./server-manager");
+const { startServer, stopServer, appBackendEnv, profileDirs, serviceFileName, defaultPort, backendName, binaryCandidates } = require("./server-manager");
 const { loadState, saveState, fitBounds } = require("./window-state");
 const staleAssets = require("./stale-assets");
+const uiBundle = require("./ui-bundle");
 const { allowed, loadPreferences, savePreferences, keys: preferenceKeys } = require("./preferences");
 const { sameOrigin, externalURL, backendURLError, localServiceURL, trustedPage } = require('./navigation');
 const { createUpdater } = require('./updater');
@@ -1202,8 +1203,24 @@ if (!gotLock) {
     });
 }
 
+// La interfície que porta l'app (ui-bundle.js): connectada a un servidor remot, la web surt del disc
+// i al servidor només es demana l'API. GREGAL_REMOTE_UI=1 la torna a baixar del servidor.
+let uiRoot = null;
+function localUIRoot() {
+    if (MANAGED || !uiRoot || process.env.GREGAL_REMOTE_UI === "1") return null;
+    return uiBundle.readProtocol(uiRoot) === "gregal.v1" ? uiRoot : null;
+}
+async function prepareLocalUI() {
+    const binary = binaryCandidates({ resourcesPath: process.resourcesPath, appDir: __dirname, edition: EDITION })
+        .slice(0, 3).find(f => { try { return fs.statSync(f).isFile(); } catch (e) { return false; } });
+    uiRoot = await uiBundle.prepare({ binary, dir: path.join(app.getPath("userData"), "ui"), version: app.getVersion() });
+}
+
 app.whenReady().then(async () => {
     if (!gotLock) return;
+    uiBundle.install(session.defaultSession, { root: localUIRoot, base: () => BASE });
+    // La primera arrencada d'una versió nova l'exporta (un segon); les altres la troben feta.
+    await prepareLocalUI().catch(() => {});
     app.setAboutPanelOptions({
         applicationName: PRODUCT,
         applicationVersion: app.getVersion(),

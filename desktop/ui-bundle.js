@@ -1,0 +1,94 @@
+"use strict";
+// La interfície va dins l'app. Connectada a un servidor remot, l'escriptori no baixa la web pel túnel:
+// la treu una vegada del backend que porta a dins (gregal --export-ui) i serveix des del disc
+// /, /vents i /app/*. Al servidor només li demana la resta (/api/…), amb el mateix origen i les
+// mateixes galetes. Així un intermediari (Cloudflare) no pot deixar l'app trencada amb una còpia
+// vella o un 404 guardat d'un fitxer de la web.
+const fs = require("fs");
+const path = require("path");
+const { execFile } = require("child_process");
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+  ".ico": "image/x-icon",
+};
+
+// prepare exporta la web del backend a <dir>/<version> la primera vegada (a una carpeta temporal i
+// després la reanomena, perquè una exportació a mitges no compti) i esborra les d'altres versions.
+// Torna la carpeta, o null si no hi ha backend o l'exportació falla: llavors l'app fa com abans.
+async function prepare({ binary, dir, version, run = execFileP }) {
+  if (!binary || !dir || !version) return null;
+  const target = path.join(dir, version);
+  if (fs.existsSync(path.join(target, "ui.json"))) return target;
+  const tmp = `${target}.tmp-${process.pid}`;
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    await run(binary, ["--export-ui", tmp]);
+    if (!fs.existsSync(path.join(tmp, "ui.json"))) throw new Error("export-ui sense ui.json");
+    fs.rmSync(target, { recursive: true, force: true });
+    fs.renameSync(tmp, target);
+  } catch (e) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    return null;
+  }
+  for (const old of fs.readdirSync(dir)) {
+    if (old !== version) fs.rmSync(path.join(dir, old), { recursive: true, force: true });
+  }
+  return target;
+}
+
+function execFileP(file, args) {
+  return new Promise((resolve, reject) => {
+    execFile(file, args, { timeout: 60000, windowsHide: true }, err => (err ? reject(err) : resolve()));
+  });
+}
+
+// localFile: el fitxer de la web exportada per a aquesta ruta, o null (llavors va al servidor).
+function localFile(root, pathname) {
+  if (!root) return null;
+  let p;
+  try { p = decodeURIComponent(pathname); } catch (e) { return null; }
+  if (p === "/" || p === "") return path.join(root, "index.html");
+  if (p === "/vents" || p.startsWith("/vents/")) return path.join(root, "vents.html");
+  if (!p.startsWith("/app/")) return null;
+  const file = path.resolve(root, "." + p);
+  if (!file.startsWith(path.resolve(root, "app") + path.sep)) return null;
+  try { return fs.statSync(file).isFile() ? file : null; } catch (e) { return null; }
+}
+
+// readProtocol: el protocol de l'API que parla la web exportada (ui.json).
+function readProtocol(root) {
+  try { return JSON.parse(fs.readFileSync(path.join(root, "ui.json"), "utf8")).protocol || ""; } catch (e) { return ""; }
+}
+
+// install fa que la sessió serveixi la web exportada per a l'origen del servidor connectat. root()
+// torna la carpeta o null quan no s'ha de fer servir (servidor local, protocol diferent…); base() és
+// l'adreça del servidor. La resta de peticions surten tal qual.
+function install(ses, { root, base }) {
+  const handler = async req => {
+    const dir = root();
+    if (dir && (req.method === "GET" || req.method === "HEAD")) {
+      let u, b;
+      try { u = new URL(req.url); b = new URL(base()); } catch (e) { u = null; }
+      const file = u && u.origin === b.origin ? localFile(dir, u.pathname) : null;
+      if (file) {
+        const body = req.method === "HEAD" ? null : fs.readFileSync(file);
+        return new Response(body, { headers: { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" } });
+      }
+    }
+    return ses.fetch(req, { bypassCustomProtocolHandlers: true });
+  };
+  ses.protocol.handle("http", handler);
+  ses.protocol.handle("https", handler);
+}
+
+module.exports = { prepare, localFile, readProtocol, install };

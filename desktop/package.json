@@ -34,6 +34,7 @@
       "main.js",
       "server-manager.js",
       "stale-assets.js",
+      "ui-bundle.js",
       "browser-bridge.js",
       "preload.js",
       "mascot-window.js",
