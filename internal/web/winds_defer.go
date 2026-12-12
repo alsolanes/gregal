@@ -51,10 +51,14 @@ func firstSentence(d string, n int) string {
 // deferWindSpecs separa les eines: les de cada dia completes (més load_tool,
 // que descriu la resta en una línia cada una) i les diferides, per nom.
 func deferWindSpecs(all []llm.ToolSpec) (active []llm.ToolSpec, deferred map[string]llm.ToolSpec) {
+	return deferSpecs(all, func(name string) bool { return windCoreTools[name] })
+}
+
+func deferSpecs(all []llm.ToolSpec, core func(string) bool) (active []llm.ToolSpec, deferred map[string]llm.ToolSpec) {
 	deferred = map[string]llm.ToolSpec{}
 	var names []string
 	for _, t := range all {
-		if windCoreTools[t.Name] {
+		if core(t.Name) {
 			active = append(active, t)
 			continue
 		}

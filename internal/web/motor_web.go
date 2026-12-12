@@ -193,6 +193,16 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	} else {
 		log.Printf("scout: saltat (%s)", agent.ScoutReason(&delegateCfg, mode, task, workspace))
 	}
+	var lookup *windToolLoader
+	lazy := mode == agent.ModeCode && llm.IsLocalBase(p.BaseURL) && !s.cfg.CompactFor(role) && !strings.EqualFold(strings.TrimSpace(role.Prompt), "full")
+	if lazy {
+		if pol == nil {
+			pol = agent.DefaultPolicy()
+		}
+		cp := *pol
+		cp.ToolLookup = true
+		pol = &cp
+	}
 	torn := agent.NouTorn(agent.OpcionsTorn{
 		Cfg: s.cfg, Pol: pol, Mode: mode, Tasca: task, MaxSteps: maxSteps, Usage: uso,
 		Ctx: runCtx, Sessio: s.id, Workspace: workspace, RespondreAl: respondreAl,
@@ -397,7 +407,15 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			// aquesta): el pas es refà amb el missatge ja a l'historial.
 			ctx, tallaPas := context.WithCancel(ctx)
 			fiCrida := s.steerModelCall(tallaPas)
-			content, raonament, calls, err := cond.PasModel(ctx, pas, localToolMenu(p.BaseURL, agent.GateSpecs(ctx, s.id, agent.SpecsForHist(mode, s.cfg.CompactFor(role), pas.Hist))),
+			specs := agent.GateSpecs(ctx, s.id, agent.SpecsForHist(mode, s.cfg.CompactFor(role), pas.Hist))
+			if lazy {
+				core, deferred := deferSpecs(specs, codeCoreTool)
+				if lookup == nil {
+					lookup = newWindToolLoader(deferred)
+				}
+				specs = lookup.With(core)
+			}
+			content, raonament, calls, err := cond.PasModel(ctx, pas, localToolMenu(p.BaseURL, specs),
 				func(tok string) { emit("token", map[string]string{"text": tok}) }, nil)
 			interromput := fiCrida()
 			tallaPas()
@@ -447,6 +465,9 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			outs := agent.RunCalls(pas.Calls, nil, func(_ int, c llm.ToolCall) agent.Execucio {
 				if runCtx.Err() != nil {
 					return agent.Execucio{Call: c}
+				}
+				if lookup != nil && c.Function.Name == loadToolName {
+					return agent.Execucio{Call: c, Sortida: lookup.Load(c.Function.Arguments)}
 				}
 				out, imgs := s.execToolCtx(runCtx, c, workspace)
 				return agent.Execucio{Call: c, Sortida: out, Imatges: imgs}
