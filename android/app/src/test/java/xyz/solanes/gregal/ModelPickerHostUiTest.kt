@@ -66,6 +66,42 @@ class ModelPickerHostUiTest {
         ui.onNodeWithText("Model").performClick()
         assertEquals("beta/other/model", selected)
     }
+    @Test fun providerAndCapabilitiesCombineWithSearch() {
+        var selected = ""
+        ui.setContent {
+            HostTheme {
+                ModelPickerContent("en", listOf("home", "cloud").map { ProviderInfo(name = it, key = "sí") },
+                    mapOf("home" to listOf("alpha-one", "alpha-two"), "cloud" to listOf("alpha-one")),
+                    ServerState(), { selected = it }, {}, ModelMeta(caps = mapOf(
+                        "home/alpha-one" to ModelCaps(true, true), "home/alpha-two" to ModelCaps(true),
+                        "cloud/alpha-one" to ModelCaps(true, true))))
+            }
+        }
+        ui.onNodeWithTag("model-provider").performClick()
+        ui.onNode(hasText("home") and hasClickAction()).performClick()
+        ui.onNodeWithTag("model-search").performTextInput("alpha")
+        ui.onNodeWithText("Vision").performClick()
+        ui.onNodeWithText("Reasoning").performClick()
+        ui.onNodeWithText("Alpha Two").assertDoesNotExist()
+        ui.onNodeWithText("Alpha One").performClick()
+        assertEquals("home/alpha-one", selected)
+    }
+    @Test fun favoritesKeepTheProviderAndNeverSelectTheModel() {
+        var selected = ""
+        ui.setContent {
+            HostTheme {
+                ModelPickerContent("en", listOf("home", "cloud").map { ProviderInfo(name = it, key = "sí") },
+                    mapOf("home" to listOf("team/qwen"), "cloud" to listOf("team/qwen")),
+                    ServerState(), { selected = it }, {})
+            }
+        }
+        ui.onNodeWithTag("favorite-home/team/qwen").performClick()
+        ui.onNodeWithTag("only-favorites").performClick()
+        ui.onNodeWithTag("favorite-cloud/team/qwen").assertDoesNotExist()
+        ui.onNodeWithTag("favorite-home/team/qwen").performClick()
+        ui.onNodeWithTag("favorite-cloud/team/qwen").assertExists()
+        assertEquals("", selected)
+    }
     @Test fun emptyConfigurationOffersSettingsNotKeyEntry() {
         var settings = false
         ui.setContent { HostTheme { ModelPickerContent("en", emptyList(), emptyMap(), ServerState(), {}, { settings = true }) } }

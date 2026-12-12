@@ -1012,20 +1012,16 @@ private fun WindsModelDialog(vm: GregalViewModel, lang: String, onDismiss: () ->
         Surface(shape = RoundedCornerShape(20.dp), color = Superficie, shadowElevation = 8.dp) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr(lang, "app.vents.pickWindsModel"), fontSize = GregalSize.large, fontWeight = FontWeight.Bold, color = Ink)
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it }, singleLine = true,
-                    placeholder = { Text(tr(lang, "app.picker.search"), fontSize = GregalSize.body) },
-                    shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
-                )
-                val groups = configuredModelChoices(providers, models, query, meta)
+                val directory = ModelSearch(lang, query, { query = it }, providers, models, meta)
+                val groups = configuredModelChoices(providers, models, query, meta, directory.filters)
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                     if (groups.isEmpty()) item {
-                        Text(tr(lang, "app.picker.noModels"), Modifier.padding(12.dp), color = Muted)
+                        Text(directory.emptyLabel(lang, query), Modifier.padding(12.dp), color = Muted)
                     }
                     groups.forEach { (provider, choices) ->
                         item(key = "provider:$provider") { ModelProviderHeader(provider, choices.size) }
                         items(choices, key = { it.ref }) { c ->
-                            ModelChoiceRow(lang, c.model, meta.capsOf(c.provider, c.model), picked = c.ref == current,
+                            ModelChoiceRow(lang, c, directory, meta.capsOf(c.provider, c.model), picked = c.ref == current,
                                 onClick = { vm.setWindsModel(c.ref); onDismiss() })
                         }
                     }
@@ -1056,14 +1052,10 @@ internal fun WindChatModelDialog(vm: GregalViewModel, lang: String, windId: Stri
             modifier = Modifier.padding(horizontal = 16.dp).testTag("vents-model-dialog")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr(lang, "app.vents.chatModelTitle", windName), fontSize = GregalSize.large, fontWeight = FontWeight.Bold, color = Ink)
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it }, singleLine = true,
-                    placeholder = { Text(tr(lang, "app.picker.search"), fontSize = GregalSize.body) },
-                    shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
-                )
-                val groups = configuredModelChoices(providers, models, query, meta)
+                val directory = ModelSearch(lang, query, { query = it }, providers, models, meta)
+                val groups = configuredModelChoices(providers, models, query, meta, directory.filters)
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-                    if (query.isBlank()) item(key = "default") {
+                    if (query.isBlank() && directory.filters == ModelFilters()) item(key = "default") {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                 .clickable(onClick = { vm.setWindChatModel(windId, ""); onDismiss() })
@@ -1077,19 +1069,19 @@ internal fun WindChatModelDialog(vm: GregalViewModel, lang: String, windId: Stri
                             if (picked.isBlank()) Icon(Icons.Rounded.Check, null, tint = Sea, modifier = Modifier.size(16.dp))
                         }
                     }
-                    if (query.isBlank() && picked.isNotBlank() && picked != default) item(key = "make-default") {
+                    if (query.isBlank() && directory.filters == ModelFilters() && picked.isNotBlank() && picked != default) item(key = "make-default") {
                         TextButton(onClick = { vm.setWindsModel(picked); vm.setWindChatModel(windId, ""); onDismiss() }) {
                             Text(tr(lang, "app.vents.chatModelMakeDefault"), color = Sea, fontSize = GregalSize.caption)
                         }
                     }
                     if (groups.isEmpty()) item {
-                        Text(tr(lang, "app.picker.noModels"), Modifier.padding(12.dp), color = Muted)
+                        Text(directory.emptyLabel(lang, query), Modifier.padding(12.dp), color = Muted)
                     }
                     groups.forEach { (provider, choices) ->
                         item(key = "provider:$provider") { ModelProviderHeader(provider, choices.size) }
                         items(choices, key = { "m:" + it.ref }) { c ->
                             // Només per a aquest xat: el per defecte no canvia.
-                            ModelChoiceRow(lang, c.model, meta.capsOf(c.provider, c.model), picked = c.ref == picked,
+                            ModelChoiceRow(lang, c, directory, meta.capsOf(c.provider, c.model), picked = c.ref == picked,
                                 onClick = { vm.setWindChatModel(windId, if (c.ref == default) "" else c.ref); onDismiss() },
                                 modifier = Modifier.testTag("vents-model-row"))
                         }
