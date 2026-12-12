@@ -61,6 +61,47 @@ class RedissenyLookTest {
         File("build/redisseny/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    @Test fun topicRowsKeepThreadIdentity() {
+        val live = listOf(VentsInboxRow("wind:gregal", "Gregal", "preview", winds.take(1), 10))
+        val old = WindThread("gregal", "one", "Portada del refugi", "2026-12-10T09:00:00Z")
+        val current = WindThread("gregal", "two", "App de reserves", "2026-12-11T09:00:00Z")
+        val rows = topicInbox(live, listOf(old, current, old), winds, "") { "two" }
+        assertEquals(listOf(current.title, old.title), rows.map { it.title })
+        assertEquals(null, rows.first().history)
+        assertEquals(old, rows.last().history)
+        assertEquals(old, topicInbox(emptyList(), listOf(old, current), winds, "refugi") { "two" }.single().history)
+    }
+
+    @Test fun studioInbox() {
+        val names = listOf("Gregal", "Tramuntana", "Gregal", "Mestral", "Xaloc")
+        val topics = listOf("Portada del refugi", "Textos de la portada", "App de reserves", "Aprendre Python", "Música per al vídeo")
+        val filter = mutableStateOf("all")
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false, LocalAvatarTheme provides "pelut") {
+                MaterialTheme(colorScheme = LightPal.scheme()) {
+                    Column(Modifier.fillMaxSize().background(StudioPaper)) {
+                        StudioHeader("Xats", "ca", {}, "Anna")
+                        StudioSearch("ca", "") {}
+                        VentsInboxFilters("ca", filter.value) { filter.value = it }
+                        Column(Modifier.weight(1f)) {
+                            names.forEachIndexed { index, name ->
+                                val w = Wind(name.lowercase(), name, "#8193FF", "Assistent")
+                                ConversationRow(topics[index], name, Color(w.argb), w.faceStyle,
+                                    mood = if (index == 0) WindMood.NEWS else null, unreadCount = if (index == 0) 2 else 0,
+                                    timestamp = System.currentTimeMillis() - index * 3600000L, onClick = {})
+                            }
+                        }
+                        GregalBottomBar("ca", NavDest.Chats, {})
+                    }
+                }
+            }
+        }
+        ui.waitForIdle()
+        save("studio-inbox")
+        ui.onNodeWithText("Fixats").performClick()
+        ui.runOnIdle { assertEquals("pinned", filter.value) }
+    }
+
     private fun home(pal: GregalPalette, text: androidx.compose.runtime.MutableState<String> = mutableStateOf("")) {
         ui.mainClock.autoAdvance = false
         ui.setContent {
@@ -99,13 +140,15 @@ class RedissenyLookTest {
             }
         }
         ui.onNodeWithTag("nav-chats").assertIsSelected()
-        ui.onNodeWithTag("nav-home").assertIsNotSelected()
+        ui.onNodeWithTag("nav-home").assertDoesNotExist()
+        ui.onNodeWithTag("nav-projects").assertIsNotSelected()
+        assertEquals(listOf("chats", "projects", "winds"), NavDest.phone)
         ui.onNodeWithTag("nav-badge-chats", useUnmergedTree = true).assertExists()
         // Codi ja no és una pestanya: les seves converses són a Xats.
         ui.onNodeWithTag("nav-code").assertDoesNotExist()
         ui.onNodeWithTag("nav-winds").performClick()
         assertEquals(NavDest.Winds, got)
-        for (d in NavDest.all) {
+        for (d in NavDest.phone) {
             val b = ui.onNodeWithTag("nav-$d").getBoundsInRoot()
             assertTrue("$d massa petit", b.bottom - b.top >= 48.dp)
         }

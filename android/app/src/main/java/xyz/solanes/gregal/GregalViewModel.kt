@@ -753,6 +753,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (dest == NavDest.Code) { codeInVents(); return }
         _backStack.value = emptyList()
         // Feina és una pantalla pròpia; la resta són parts de la portada.
+        if (dest == NavDest.Projects) { _screen.value = Screen.Webs; return }
         if (dest == NavDest.Work) { _screen.value = Screen.Feina; return }
         _ventsOpen.value = null
         _screen.value = Screen.Company
@@ -908,6 +909,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun resetServerState() {
         companionEpoch++
+        _carpeta.value = null
+        _carpetaError.value = null
+        _carpetaBusy.value = false
+        _workspaces.value = null
+        ultimaCarpeta = null
         expertPolling.values.toList().forEach { it.cancel() }
         expertPolling.clear()
         crewPolling.values.toList().forEach { it.cancel() }
@@ -5704,6 +5710,57 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (_conn.value == source) _carpetaError.value = e.message ?: ""
             } finally {
                 if (_conn.value == source) _carpetaBusy.value = false
+            }
+        }
+    }
+
+    fun createProjectFolder(parent: String, name: String, wind: String?, result: (String?) -> Unit) {
+        if (_carpeta.value?.path != parent || !_carpetaBusy.compareAndSet(false, true)) return
+        val source = _conn.value
+        val epoch = companionEpoch
+        viewModelScope.launch {
+            var created: String? = null
+            var selected = false
+            try {
+                val api = source.api()
+                val path = withContext(Dispatchers.IO) { api.createFolder(parent, name) }
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                created = path
+                result(null)
+                if (_screen.value != Screen.Carpeta) return@launch
+                val info = withContext(Dispatchers.IO) { api.setWorkspace(path) }
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                _workspaces.value = info
+                selected = true
+                _carpetaError.value = null
+                refresh()
+                notify(appText("app.carpeta.changed", info.project.ifBlank { info.current }))
+                if (wind != null && _screen.value == Screen.Carpeta && wind !in _windBusy.value && wind !in windNewPending) {
+                    val thread = withContext(Dispatchers.IO) { api.windSessionNew(wind) }
+                    if (!isCompanionOrigin(source, epoch) || _screen.value != Screen.Carpeta) return@launch
+                    selectWindThread(wind, thread, emptyList())
+                    openVentsChat("wind:$wind")
+                    loadWindThreads()
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                val error = e.message.orEmpty()
+                if (created == null) result(error) else {
+                    val en = idioma.value == "en"
+                    val message = when {
+                        selected && en -> "Folder selected. Could not open a new chat."
+                        selected -> "Carpeta seleccionada. No s’ha pogut obrir un xat nou."
+                        en -> "Folder created. Select it when the current task is finished."
+                        else -> "Carpeta creada. Tria-la quan acabi la tasca actual."
+                    }
+                    notify(message + " " + error)
+                }
+            } finally {
+                if (_conn.value == source) {
+                    _carpetaBusy.value = false
+                    if (created != null && _screen.value == Screen.Carpeta) obrirCarpeta(created)
+                }
             }
         }
     }

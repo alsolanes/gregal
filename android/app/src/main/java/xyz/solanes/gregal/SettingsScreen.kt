@@ -77,6 +77,9 @@ fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             SettingsRow(Icons.Rounded.WbSunny, PrefsPage.Briefing.title(lang), t("app.conn.briefHelp"), onClick = { open(PrefsPage.Briefing) })
 
             PrefsSection("Gregal")
+            SettingsRow(Icons.Rounded.Palette, if (en) "Image model" else "Model d’imatges",
+                if (en) "Image studio requires flux2-klein-4b" else "L’Estudi d’imatge necessita flux2-klein-4b",
+                onClick = { open(PrefsPage.Images) })
             SettingsRow(Icons.Rounded.AutoAwesome, t("app.prefs.model"),
                 st.provider.ifBlank { "—" } + if (st.model.isNotBlank()) " · " + st.model else "", onClick = { open(PrefsPage.Models) })
             InlineChoice(t("app.perm.menu"), listOf("ask", "edits", "full").map { it to t("app.perm.${it}Short") },

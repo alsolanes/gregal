@@ -743,6 +743,7 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/winds/tempesta/models", h.route((*Server).handleTempestaModels))
 	handle("/api/winds/gabinet/models", h.route((*Server).handleGabinetModels))
 	handle("/api/dirs", h.route((*Server).handleDirs))
+	handle("/api/dirs/create", h.route((*Server).handleNewFolder))
 	// G3: arbre, fitxers i diffs del workspace.
 	handle("/api/tree", h.route((*Server).handleTree))
 	handle("/api/file", h.route((*Server).handleFile))

@@ -21,6 +21,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CarpetaTest {
+    @Test fun nestedProjectFolderNames() {
+        assertTrue(validProjectFolder("webs/Refugi del Montseny"))
+        assertTrue(validProjectFolder("aplicació-1"))
+        for (invalid in listOf("", " ", "/a", "../a", "webs//refugi", "webs/", "C:/a", ".git", "a\\b"))
+            assertFalse(invalid, validProjectFolder(invalid))
+    }
+
     private fun ws(raw: String) = parseWorkspaces(raw)
     private fun dirs(raw: String) = parseDirs(raw)
 

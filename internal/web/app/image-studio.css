@@ -1,4 +1,7 @@
 .image-studio{width:min(850px,96vw);max-height:95dvh;box-sizing:border-box;padding:16px;border:1px solid var(--line-hi,#7776);border-radius:22px;background:var(--bg,#191c21);color:var(--ink,#ddd);box-shadow:0 24px 96px #0005}
+.image-studio .is-model{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.45;margin:0 4px 12px;overflow-wrap:anywhere}
+.image-studio .is-model select{max-width:100%}
+.image-studio .is-model [data-activate]{background:var(--ink);color:var(--bg)}
 .image-studio::backdrop{background:#070b13a6;backdrop-filter:blur(7px)}
 .image-studio header,.image-studio .is-actions,.image-studio footer>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .image-studio header{margin:0 0 12px 4px;font-size:17px}

@@ -61,13 +61,13 @@ class TopBarsTest {
             tr("ca", "graphs.title") to { FlowsScreen(vm) {} },
             tr("ca", "app.carpeta.title") to { CarpetaScreen(vm) {} },
             tr("ca", "notes.title") to { NotesScreen(vm) {} },
-            webCopy("ca", "title") to { WebsScreen(vm) {} },
+            "Projectes" to { WebsScreen(vm) {} },
             tr("ca", "saved.title") to { DesatScreen(vm) {} },
             tr("ca", "app.off.title") to { OfficeScreen(vm, {}) {} },
             tr("ca", "app.retro.title") to { RetroScreen(vm, {}) {} },
             PrefsPage.Index.title("ca") to { PrefsScreen(vm) {} },
             // Els vents sense servidor: la llista, no el fil de Gregal.
-            tr("ca", "app.vents.title") to { CompanyScreen(vm) {} },
+            "Xats" to { CompanyScreen(vm) {} },
         )
         var current by mutableStateOf(0)
         show { screens[current].second() }

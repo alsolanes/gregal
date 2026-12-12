@@ -439,6 +439,9 @@ class GregalApi(val base: String, val token: String) {
      * El servidor la valida (ha d'existir i ser dins de les teves arrels) i
      * respon amb la llista nova; si falla, llença ApiException amb el motiu.
      */
+    fun createFolder(parent: String, name: String): String =
+        post("/api/dirs/create", JSONObject().put("parent", parent).put("name", name)).getString("path")
+
     fun setWorkspace(path: String): WorkspacesInfo =
         parseWorkspaces(read("/api/workspaces", "POST", JSONObject().put("path", path).toString()))
 
