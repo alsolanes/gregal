@@ -1,5 +1,6 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
@@ -183,28 +184,35 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
     var ambUsuari by remember { mutableStateOf(prefs.usuari.isNotBlank() || (prefs.token.isBlank() && prefs.host.isBlank())) }
     var registre by remember { mutableStateOf(false) }
     var invitacio by remember { mutableStateOf("") }
+    fun changeServer(address: String, newPort: String = port) {
+        if (address != host || newPort != port) {
+            token = ""
+            contrasenya = ""
+            invitacio = ""
+        }
+        host = address
+        port = newPort
+    }
     val notice by vm.notice.collectAsState()
     val registering by vm.registering.collectAsState()
     val reason by vm.signInReason.collectAsState()
     val local by vm.localState.collectAsState()
     val localOk = remember { vm.localAvailable() }
-    // El remot és l'opció: plegat si l'app pot treballar sola, obert si
-    // l'havies triat abans o si aquesta build no porta el backend.
-    var remot by remember { mutableStateOf(!localOk || prefs.target == Prefs.TARGET_REMOTE) }
+    var remot by rememberSaveable { mutableStateOf(vm.choosingServer || !localOk || prefs.target == Prefs.TARGET_REMOTE) }
+    LaunchedEffect(reason) { if (reason.isNotBlank()) remot = true }
     // Els vents de feltre donen la benvinguda (FolkWelcome) a pantalla completa
     // cada cop que s'obre la configuració, llevat que ja s'hagi vist en aquesta
     // obertura; després, el formulari, on ells mateixos demanen cada dada.
     // Si tornes perquè la sessió o la clau han caducat, directe al formulari amb
     // el motiu: la benvinguda de primer cop el tapava. El motiu arriba després
     // (la pantalla ja és a dalt mentre connecta), per això es mira cada cop.
-    var welcomed by rememberSaveable { mutableStateOf(!intro) }
+    var welcomed by rememberSaveable { mutableStateOf(!intro || vm.choosingServer) }
     // Una invitació oberta des d'un enllaç (gregal://invite…): el servidor, la
     // pestanya «Tinc invitació» i el codi ja hi són; només falten el nom i la contrasenya.
     val invite by vm.pendingInvite.collectAsState()
     LaunchedEffect(invite) {
         val inv = invite ?: return@LaunchedEffect
-        host = inv.server.host
-        port = inv.server.port.ifEmpty { "8097" }
+        changeServer(inv.server.host, inv.server.port.ifEmpty { "8097" })
         ambUsuari = true
         registre = true
         invitacio = inv.code
@@ -219,25 +227,21 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
     GregalBg {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 28.dp, vertical = 36.dp),
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Top,
         ) {
-            // A dalt, la foto final de la benvinguda: els tres vents i Gregal al fons.
-            FolkIntro(lang, play = false, onDone = {}, modifier = Modifier.widthIn(max = 220.dp).align(Alignment.CenterHorizontally))
-            androidx.compose.animation.AnimatedVisibility(true,
-                enter = androidx.compose.animation.fadeIn(tween(450)) + androidx.compose.animation.slideInVertically(tween(450)) { it / 12 }) {
-            Column {
-            // La build de Vents es presenta com a Vents; la de codi, com sempre.
-            val vents = LocalContext.current.packageName.endsWith(".vents")
-            Text(if (vents) tr(lang, "app.pair.title") else "Gregal", style = MaterialTheme.typography.displaySmall, color = Ink,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Text(if (vents) tr(lang, "app.pair.subtitle") else if (lang == "ca") "L'agent de codi de casa, al mòbil" else "Your home coding agent, on mobile", color = Muted, style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            val en = lang == "en"
+            GregalMark(52.dp, Modifier.align(Alignment.CenterHorizontally))
+            Spacer(Modifier.height(16.dp))
+            Text(if (en) "Where do you want to work?" else "On vols treballar?",
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                color = Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(20.dp))
-            FolkSays("minairo", tr(lang, "app.pair.say.hello"))
-            Spacer(Modifier.height(18.dp))
             if (localOk) {
-                FolkSays("tio", tr(lang, "app.pair.say.device"))
-                Spacer(Modifier.height(10.dp))
+                PairTabs(listOf(false to tr(lang, "app.server.thisDevice"),
+                    true to if (en) "My server" else "Servidor propi"), remot) { remot = it }
+                Spacer(Modifier.height(16.dp))
+            }
+            if (!remot) {
                 // Aquest dispositiu: el mateix backend que l'escriptori, dins l'app.
                 GlassCard(Modifier.fillMaxWidth(), hi = !remot) {
                     Column(Modifier.padding(16.dp)) {
@@ -266,13 +270,7 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                TextButton(onClick = { remot = !remot }, modifier = Modifier.fillMaxWidth()) {
-                    Text(tr(lang, if (remot) "app.server.hideRemote" else "app.server.showRemote"),
-                        color = Muted, fontSize = GregalSize.small)
-                }
-            }
-            if (remot) {
+            } else {
                 invite?.let { inv ->
                     Surface(shape = RoundedCornerShape(16.dp), color = SeaSoft(0.12f), modifier = Modifier.fillMaxWidth().testTag("pair-invite")) {
                         Column(Modifier.padding(14.dp)) {
@@ -288,16 +286,22 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                     }
                     Spacer(Modifier.height(12.dp))
                 }
-                FolkSays("minairo", tr(lang, "app.pair.say.host"))
+                Text(if (en) "Open Code to build apps, edit files and run tests in a folder on your server."
+                    else "Obre Codi per crear aplicacions, editar fitxers i executar proves en una carpeta del teu servidor.",
+                    color = Ink, style = GregalType.body)
                 Spacer(Modifier.height(10.dp))
-                Text(tr(lang, "app.server.remoteHelp"), color = Muted, style = GregalType.bodySmall)
-                Spacer(Modifier.height(10.dp))
-                ServerDiscovery(lang) { address, discoveredPort -> host = address; port = discoveredPort }
+                var help by rememberSaveable { mutableStateOf(false) }
+                TextButton(onClick = { help = !help }) {
+                    Text(if (help) (if (en) "Hide help" else "Amaga l’ajuda")
+                        else (if (en) "How do I connect?" else "Com m’hi connecto?"))
+                }
+                if (help) Text(tr(lang, "app.server.remoteHelp"), color = Muted, style = GregalType.bodySmall)
+                ServerDiscovery(lang) { address, discoveredPort -> changeServer(address, discoveredPort) }
                 val field = RoundedCornerShape(14.dp)
                 // «carla@gregal.example.org»: el servidor surt del que va després de l'@
                 // (AccountId, la regla de l'escriptori) i només cal la contrasenya.
                 val account = remember(host) { AccountId.parse(host) }
-                OutlinedTextField(host, { v -> InviteLinks.parse(v)?.let(vm::openInvite) ?: run { host = v } }, label = { Text(tr(lang, "app.pair.host")) },
+                OutlinedTextField(host, { v -> InviteLinks.parse(v)?.let(vm::openInvite) ?: changeServer(v) }, label = { Text(tr(lang, "app.pair.host")) },
                     leadingIcon = { Icon(if (account != null) Icons.Rounded.Person else Icons.Rounded.Dns, null, tint = Muted) }, shape = field,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth().testTag("pair-host"), singleLine = true)
@@ -307,7 +311,7 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                 // Amb un domini https:// el port no cal: el camp només fa nosa.
                 if (!host.trim().startsWith("https://")) {
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(port, { port = it }, label = { Text(tr(lang, "app.pair.port")) },
+                    OutlinedTextField(port, { changeServer(host, it) }, label = { Text(tr(lang, "app.pair.port")) },
                         leadingIcon = { Icon(Icons.Rounded.Tag, null, tint = Muted) }, shape = field,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -319,16 +323,14 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                     ambUsuari = m != "key"; registre = m == "invite"
                 }
                 Spacer(Modifier.height(12.dp))
-                FolkSays(if (ambUsuari) "dona" else "tio", tr(lang, if (ambUsuari) "app.pair.say.user" else "app.pair.say.key"))
-                Spacer(Modifier.height(10.dp))
                 if (!ambUsuari) {
-                    OutlinedTextField(token, { token = it }, label = { Text(tr(lang, "app.pair.key")) },
+                    OutlinedTextField(token, { token = it }, visualTransformation = PasswordVisualTransformation(), label = { Text(tr(lang, "app.pair.key")) },
                         leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = Muted) }, shape = field,
                         modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Spacer(Modifier.height(6.dp))
                     Text(tr(lang, "app.pair.keyHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp)
                     Spacer(Modifier.height(14.dp))
-                    PairButton(tr(lang, "app.pair.connect"), primary = !localOk, enabled = host.isNotBlank() && token.isNotBlank()) {
+                    PairButton(tr(lang, "app.pair.connect"), primary = true, enabled = host.isNotBlank() && token.isNotBlank()) {
                         vm.connectRemote(host.trim(), port.trim(), token.replace(" ", "").trim())
                     }
                 } else {
@@ -360,7 +362,7 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                     Spacer(Modifier.height(14.dp))
                     val ok = !registering && host.isNotBlank() && usuari.isNotBlank() && contrasenya.isNotBlank() &&
                         (!registre || (invitacio.isNotBlank() && contrasenya.length >= MIN_PASSWORD))
-                    PairButton(tr(lang, if (registre) "app.pair.createAccount" else "app.pair.login"), primary = !localOk, enabled = ok, busy = registering) {
+                    PairButton(tr(lang, if (registre) "app.pair.createAccount" else "app.pair.login"), primary = true, enabled = ok, busy = registering) {
                         if (registre) vm.registerAccount(host.trim(), port.trim(), invitacio, usuari, contrasenya)
                         else vm.entra(host.trim(), port.trim(), usuari, contrasenya)
                     }
@@ -386,15 +388,13 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                     // la invitació o la clau (abans sempre era la clau).
                     val account = AccountId.parse(host)
                     when {
-                        prefs.target == Prefs.TARGET_LOCAL && localOk && !remot -> vm.useThisDevice()
+                        !remot -> vm.useThisDevice()
                         account != null -> vm.entra(account.server.host, account.server.port, account.user, contrasenya)
                         ambUsuari && registre -> vm.registerAccount(host.trim(), port.trim(), invitacio, usuari, contrasenya)
                         ambUsuari -> vm.entra(host.trim(), port.trim(), usuari, contrasenya)
                         else -> vm.connectRemote(host.trim(), port.trim(), token.replace(" ", "").trim())
                     }
                 })
-            }
-            }
             }
         }
     }
@@ -1071,14 +1071,20 @@ const val MIN_PASSWORD = 8
 /** Entra / Invitació / Clau: les tres maneres de connectar amb un servidor. */
 @Composable
 fun PairModeTabs(lang: String, mode: String, onMode: (String) -> Unit) {
-    Surface(shape = RoundedCornerShape(16.dp), color = CodeDark, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(4.dp)) {
-            listOf("login" to "app.pair.tabLogin", "invite" to "app.pair.tabInvite", "key" to "app.pair.tabKey").forEach { (m, k) ->
-                val on = m == mode
-                Surface(shape = RoundedCornerShape(12.dp), color = if (on) SeaSoft(0.22f) else androidx.compose.ui.graphics.Color.Transparent,
-                    modifier = Modifier.weight(1f).clickable { onMode(m) }) {
-                    Text(tr(lang, k), color = if (on) Ink else Muted, fontSize = GregalSize.body, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 10.dp))
+    PairTabs(listOf("login" to tr(lang, "app.pair.tabLogin"),
+        "invite" to tr(lang, "app.pair.tabInvite"), "key" to tr(lang, "app.pair.tabKey")), mode, onMode)
+}
+
+@Composable
+private fun <T> PairTabs(options: List<Pair<T, String>>, current: T, select: (T) -> Unit) {
+    Surface(shape = RoundedCornerShape(20.dp), color = SuperficieAlta, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.selectableGroup().padding(4.dp).height(IntrinsicSize.Min)) {
+            options.forEach { (value, label) ->
+                val active = current == value
+                Box(Modifier.weight(1f).fillMaxHeight().segmentChoice(active) { select(value) }
+                    .padding(6.dp), contentAlignment = Alignment.Center) {
+                    Text(label, color = if (active) Ink else Muted, fontSize = GregalSize.body,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center)
                 }
             }
         }

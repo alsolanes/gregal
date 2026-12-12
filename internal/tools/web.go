@@ -1547,3 +1547,8 @@ func commonsImages(ctx context.Context, api, query string, count int) ([]ImageHi
 	}
 	return hits, nil
 }
+
+// CommonsPhotos retorna metadades i l'enllaç a la fitxa de la imatge.
+func CommonsPhotos(ctx context.Context, query string) ([]ImageHit, error) {
+	return commonsImages(ctx, commonsAPI, query, 6)
+}

@@ -34,7 +34,7 @@ class FolkTourTest {
         assertEquals(1, done)
     }
 
-    @Test fun `without motion the setup skips the film, and after the tour the winds ask for the server`() {
+    @Test fun `without motion skipping the tour opens the connection screen directly`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val vm = GregalViewModel(app)
         val prefs = Prefs(app)
@@ -50,7 +50,8 @@ class FolkTourTest {
         ui.onNodeWithTag("folk-tour-skip").performClick()
         ui.waitForIdle()
         ui.onNodeWithTag("folk-tour").assertDoesNotExist()
-        ui.onNodeWithTag("folk-intro").assertExists()
-        ui.onNodeWithText(tr(vm.idioma.value, "app.pair.say.hello")).assertExists()
+        ui.onNodeWithTag("folk-intro").assertDoesNotExist()
+        ui.onNodeWithText(if (vm.idioma.value == "en") "Where do you want to work?" else "On vols treballar?").assertIsDisplayed()
+        ui.onNodeWithTag("pair-host").assertExists()
     }
 }

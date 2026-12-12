@@ -242,17 +242,24 @@ private fun CodiToolCall(row: List<WorkStep>, lang: String) {
     }
     val counts = DIFF_COUNTS.find(fromDiff ?: chip.text)
     val target = if (counts != null) (fromDiff ?: chip.text).removeRange(counts.range) else chip.text
+    val statusInk = when (res.state) {
+        "running" -> Sea
+        "failed" -> Red
+        "done" -> pal.green
+        else -> Muted
+    }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (open) pal.hover else Color.Transparent)
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (open) pal.hover else statusInk.copy(alpha = .055f))
             .clickable(enabled = hasOutput || row.size > 1, role = Role.Button) { open = !open }
-            .padding(vertical = 5.dp).testTag("tool-row"),
+            .heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 6.dp).testTag("tool-row"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Què fa (ordre, lectura, cerca, edició…), en una icona gris; en marxa, un cercle que gira.
-        Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
-            if (res.state == "running") CircularProgressIndicator(Modifier.size(11.dp), color = Muted, strokeWidth = 1.5.dp)
+        Box(Modifier.size(24.dp).background(statusInk.copy(alpha = .12f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+            if (res.state == "running") CircularProgressIndicator(Modifier.size(13.dp), color = statusInk, strokeWidth = 1.5.dp)
             else Icon(if (row.size > 1) Icons.Rounded.Search else toolIcon(row[0].tool), null,
-                tint = if (res.state == "failed") Red else Faint, modifier = Modifier.size(15.dp))
+                tint = statusInk, modifier = Modifier.size(15.dp))
         }
         Text(chip.verb.ifEmpty { chip.text }, style = CodiRow, fontWeight = FontWeight.Medium, maxLines = 1,
             color = if (res.state == "failed") Red else Tinta)

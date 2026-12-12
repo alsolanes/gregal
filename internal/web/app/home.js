@@ -3,6 +3,7 @@
 // continuar-les. Els suggeriments genèrics només surten en un projecte que
 // encara no té historial. També manté els comptadors de la barra lateral.
 (function () {
+  if (document.documentElement.classList.contains('general-web')) return;
   const $ = id => document.getElementById(id);
   const G = () => window.gregal;
   const P = () => window.gregalPanels;
@@ -85,10 +86,14 @@
     // neta i només hi ha els comptadors d'allò que està obert ara mateix.
     let html = '';
     if (pills.length) html += '<div class="home-pills">' + pills.join('') + '</div>';
-    box.innerHTML = html;
+    // No destrueixis el botó que té el focus cada cop que arriba el sondeig.
+    if (box.dataset.rendered !== html) {
+      box.innerHTML = html;
+      box.dataset.rendered = html;
+    }
     box.hidden = !html;
     const chips = $('chips');
-    if (chips) chips.hidden = false;
+    if (chips) chips.hidden = !!$('homeActions');
   }
 
   async function refresh(force) {
@@ -101,6 +106,16 @@
   }
 
   function wire() {
+    const field = $('in');
+    $('homeActions')?.addEventListener('click', e => {
+      const action = e.target.closest('[data-draft]');
+      if (!action || !field) return;
+      const draft = T(action.dataset.draft, action.textContent);
+      field.value = field.value ? field.value + '\n' + draft : draft;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    });
     const box = $('homeContext');
     if (box) box.addEventListener('click', e => {
       const go = e.target.closest('[data-go]');

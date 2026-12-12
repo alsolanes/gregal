@@ -151,6 +151,7 @@ func (h *Hub) extraRoutes(handle func(string, http.HandlerFunc)) {
 	handle("/api/profile/photo", h.route((*Server).handleProfilePhoto))
 	handle("/api/think", h.route((*Server).handleThink))
 	handle("/api/image/normalize", h.route((*Server).handleImageNormalize))
+	handle("/api/image/studio", h.route((*Server).handleImageStudio))
 	handle("/api/winds/pending", h.route((*Server).handleWindsPending))
 	handle("/api/winds/answer", h.route((*Server).handleWindsAnswer))
 	handle("/api/winds/memoria", h.route((*Server).handleWindMemoria))

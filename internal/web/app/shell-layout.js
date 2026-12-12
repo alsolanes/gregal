@@ -66,8 +66,8 @@
     }
     const spaces=document.createElement('details');
     spaces.id='sideSpaces'; spaces.className='side-spaces';
-    spaces.innerHTML='<summary><span class="side-spaces-ico" aria-hidden="true"></span><span data-i18n="nav.spaces"></span></summary>';
-    spaces.querySelector('[data-i18n]').textContent=title('nav.spaces');
+    spaces.innerHTML='<summary><span class="side-spaces-ico" aria-hidden="true"></span><span data-i18n="nav.moreTools"></span></summary>';
+    spaces.querySelector('[data-i18n]').textContent=title('nav.moreTools');
     const KEY='gregal_side_spaces';
     try { spaces.open=localStorage.getItem(KEY)==='1'; } catch(e) {}
     spaces.addEventListener('toggle',()=>{ try { localStorage.setItem(KEY, spaces.open?'1':'0'); } catch(e) {} });

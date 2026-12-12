@@ -105,11 +105,11 @@ func (s *Server) handleDocThemeThmx(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "GET required", http.StatusMethodNotAllowed)
 		return
 	}
-	if !ooxml.HasTheme(name) {
+	t := gdocs.ThemeOf(name)
+	if !ooxml.HasTheme(name) && t.Name != name {
 		writeJSONStatus(w, http.StatusNotFound, map[string]string{"error": "there is no theme " + name})
 		return
 	}
-	t := ooxml.GetTheme(name)
 	data, err := ooxml.ThmxBytes(t)
 	if err != nil {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})

@@ -99,3 +99,21 @@ func withThink(r config.Role, level string) config.Role { r.Think = level; retur
 
 // Els tests no baixen mai el catàleg real.
 func init() { os.Setenv("GREGAL_NO_MODELS_DEV", "1") }
+
+func TestThinkingFollowsModelCapabilities(t *testing.T) {
+	useModelsDev(t, modelsDevSample)
+	a := config.Role{Provider: "go", Model: "deepseek-v4.1-flash"}
+	b := config.Role{Provider: "go", Model: "plain-model"}
+	s := Server{modelOverride: map[string]string{thinkScope: "medium"}}
+	if s.thinkLevel(a) != "" || s.thinkLevel(b) != "" {
+		t.Fatal("unsupported legacy override")
+	}
+	s.modelOverride[thinkKey(a)] = "max"
+	if s.withThinkLevel("code", a).Think != "max" || s.withThinkLevel("code", b).Think != "" {
+		t.Fatal("level crossed models")
+	}
+	a.Provider = "other"
+	if s.thinkLevel(a) != "" {
+		t.Fatal("level crossed providers")
+	}
+}

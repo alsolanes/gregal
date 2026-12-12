@@ -88,7 +88,8 @@ export const attach = {
     scan(document.body);
     document.addEventListener('click', e => {
       const img = e.target.closest && e.target.closest('img[data-gregal-img][src^="blob:"]');
-      if (img) window.open(img.src, '_blank', 'noopener');
+      if (img && window.gregalStudio) window.gregalStudio(img);
+      else if (img) window.open(img.src, '_blank', 'noopener');
     });
     const pick = $('docPick');
     if (pick) pick.onchange = async () => {
@@ -132,6 +133,7 @@ export const attach = {
       '<span data-i18n="' + clau + 'Hint">' + esc(T(clau + 'Hint')) + '</span></span></button>';
     this.box.innerHTML =
       opcio('img', 'image', 'attach.images') +
+      opcio('studio', 'sparkles', 'attach.studio') +
       opcio('doc', 'office', 'attach.document') +
       opcio('folder', 'fitxers', 'attach.projectFolder') +
       opcio('extfolder', 'folderOut', 'attach.externalFolder') +
@@ -143,6 +145,7 @@ export const attach = {
         const a = b.dataset.a;
         this.tanca();
         if (a === 'img') $('imgPick').click();
+        if (a === 'studio') window.gregalStudio();
         if (a === 'doc') $('docPick')?.click();
         if (a === 'folder') this.triaCarpeta();
         if (a === 'extfolder') this.triaCarpetaExterna();

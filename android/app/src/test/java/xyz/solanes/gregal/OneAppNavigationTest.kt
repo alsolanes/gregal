@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 
 /**
- * Una sola app: no hi ha modes Codi i Vents. La portada (Inici) és l'arrel,
+ * Una sola app amb selector Codi i Vents. La portada (Inici) és l'arrel,
  * una conversa de Codi s'obre a sobre del que hi havia i Enrere hi torna, i
  * hi ha un sol calaix, amb la carpeta de treball a la vista.
  */
@@ -59,9 +59,18 @@ class OneAppNavigationTest {
         }
     }
 
-    @Test fun theDrawerHasNoModeSwitch() {
-        drawer(vm())
-        ui.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertCountEquals(0)
+    @Test fun oneDrawerSwitchesBetweenWindsAndCode() {
+        val vm = vm()
+        drawer(vm)
+        ui.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertCountEquals(2)
+        val code = ui.onNodeWithText(tr("ca", "app.mode.code"))
+        val winds = ui.onNodeWithText(tr("ca", "app.mode.vents"))
+        code.performClick()
+        code.assertIsSelected()
+        ui.runOnIdle { assertEquals(Screen.Chat, vm.screen.value) }
+        winds.performClick()
+        winds.assertIsSelected()
+        ui.runOnIdle { assertEquals(Screen.Company, vm.screen.value) }
         ui.onNodeWithText("Gregal Vents").assertDoesNotExist()
         ui.onNodeWithText("Gregal").assertExists()
     }

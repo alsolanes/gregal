@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -37,13 +38,14 @@ type einaTrobada struct {
 // einesConegudes són les que un agent de programació fa servir de seguida.
 // Per a cadascuna, els llocs on mirar si no és al PATH.
 var einesConegudes = map[string][]string{
-	"go":     {`C:\Program Files\Go\bin\go.exe`, `C:\Go\bin\go.exe`, "/usr/local/go/bin/go", "/usr/lib/go/bin/go", "~/sdk/go/bin/go"},
-	"node":   {`C:\Program Files\nodejs\node.exe`, "/usr/local/bin/node", "/usr/bin/node"},
-	"python": {"/usr/bin/python3", "/usr/local/bin/python3"},
-	"java":   {`C:\Program Files\Java`, "/usr/lib/jvm"},
-	"git":    {`C:\Program Files\Git\cmd\git.exe`, "/usr/bin/git"},
-	"docker": {`C:\Program Files\Docker\Docker\resources\bin\docker.exe`, "/usr/bin/docker"},
-	"rustc":  {"/usr/local/bin/rustc"},
+	"blender": {"/Applications/Blender.app/Contents/MacOS/Blender", "/snap/bin/blender", "/usr/bin/blender"},
+	"go":      {`C:\Program Files\Go\bin\go.exe`, `C:\Go\bin\go.exe`, "/usr/local/go/bin/go", "/usr/lib/go/bin/go", "~/sdk/go/bin/go"},
+	"node":    {`C:\Program Files\nodejs\node.exe`, "/usr/local/bin/node", "/usr/bin/node"},
+	"python":  {"/usr/bin/python3", "/usr/local/bin/python3"},
+	"java":    {`C:\Program Files\Java`, "/usr/lib/jvm"},
+	"git":     {`C:\Program Files\Git\cmd\git.exe`, "/usr/bin/git"},
+	"docker":  {`C:\Program Files\Docker\Docker\resources\bin\docker.exe`, "/usr/bin/docker"},
+	"rustc":   {"/usr/local/bin/rustc"},
 }
 
 var (
@@ -77,8 +79,53 @@ func cercaEines() []einaTrobada {
 				break
 			}
 		}
+		if nom == "blender" && runtime.GOOS == "windows" {
+			if dir := os.Getenv("ProgramFiles"); dir != "" {
+				if exe := blenderInstall(filepath.Join(dir, "Blender Foundation")); exe != "" {
+					out = append(out, einaTrobada{Nom: nom, Ruta: exe})
+				}
+			}
+		}
 	}
 	return out
+}
+
+// Blender's Windows installer keeps one directory per major.minor release.
+func blenderInstall(dir string) string {
+	entries, _ := os.ReadDir(dir)
+	var best string
+	major, minor := -1, -1
+	for _, entry := range entries {
+		version, ok := strings.CutPrefix(entry.Name(), "Blender ")
+		if !ok || !entry.IsDir() {
+			continue
+		}
+		a, b, _ := strings.Cut(version, ".")
+		x, errX := strconv.Atoi(a)
+		y, errY := strconv.Atoi(b)
+		if errX != nil || errY != nil || x < major || (x == major && y <= minor) {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name(), "blender.exe")
+		if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() {
+			best, major, minor = path, x, y
+		}
+	}
+	return best
+}
+
+// BlenderHint is shared by the coding and workspace prompts.
+func BlenderHint() string {
+	for _, e := range Eines() {
+		if e.Nom == "blender" {
+			cmd := "blender"
+			if !e.AlPath {
+				cmd = strconv.Quote(filepath.ToSlash(e.Ruta))
+			}
+			return "For 3D work use " + cmd + " --background --factory-startup --disable-autoexec --python-exit-code 1 --python scene.py with your own project script. Save an editable .blend, check the render and verify any requested GLB by reimporting it. Check exposure and framing once, correct concrete defects, then stop when checks pass. Avoid repeated cosmetic re-renders."
+		}
+	}
+	return ""
 }
 
 // resolCandidat accepta tant un executable com un directori contenidor
@@ -137,6 +184,9 @@ func FetsEntorn() string {
 	b.WriteString("SYSTEM TOOLS (checked at startup; do not assume any others):\n")
 	for _, e := range eines {
 		b.WriteString(descriuEina(e) + "\n")
+	}
+	if hint := BlenderHint(); hint != "" {
+		b.WriteString(hint + "\n")
 	}
 	return b.String()
 }

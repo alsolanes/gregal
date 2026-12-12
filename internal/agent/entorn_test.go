@@ -34,3 +34,21 @@ func TestFetsEntornAvisaQuanLEinaNoEsAlPath(t *testing.T) {
 		t.Errorf("una eina al PATH no ha de fer soroll:\n%s", got)
 	}
 }
+
+func TestBlenderInstallPicksLatestWorkingVersion(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"Blender 5.3", "Blender 5.10", "Blender 6.0", "Other 9.0"} {
+		dir := filepath.Join(root, name)
+		if err := os.Mkdir(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if name != "Blender 6.0" {
+			if err := os.WriteFile(filepath.Join(dir, "blender.exe"), nil, 0755); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if got := blenderInstall(root); got != filepath.Join(root, "Blender 5.10", "blender.exe") {
+		t.Fatal(got)
+	}
+}

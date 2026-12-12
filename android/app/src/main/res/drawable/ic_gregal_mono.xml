@@ -1,12 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Marca monocroma per a icones temàtiques (API 33+): el sistema n'agafa l'alfa;
-  els ulls són forats (evenOdd). -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="0.058" android:scaleY="0.058"
-        android:translateX="24.4" android:translateY="24.6">
-        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-            android:pathData="M810,100C950,360 900,640 640,795C470,900 240,915 70,880C300,870 490,795 565,705C460,765 340,800 225,810C490,665 535,575 225,510C510,425 770,340 810,100ZM646,530a29,53 0 1,0 58,0a29,53 0 1,0 -58,0ZM765,518a27,51 0 1,0 54,0a27,51 0 1,0 -54,0Z" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.058" android:scaleY="0.058" android:translateX="24.4" android:translateY="24.6">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M89 737C245 696 357 631 410 567C307 558 217 529 154 487C131 471 138 440 165 434C464 374 637 253 754 105C772 82 801 84 819 110C905 234 958 398 905 566C837 779 602 911 296 886C270 884 264 854 288 843C378 805 459 758 501 718C383 769 225 798 93 786C64 783 62 744 89 737ZM614,526a38,64 0 1,0 76,0a38,64 0 1,0 -76,0ZM754,490a38,64 0 1,0 76,0a38,64 0 1,0 -76,0Z"/>
     </group>
 </vector>

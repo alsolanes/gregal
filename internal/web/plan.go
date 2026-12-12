@@ -230,6 +230,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	if !planTurn && windDeferTools() {
 		if active, def := deferWindSpecs(specs); def != nil {
 			specs, toolLoader = active, newWindToolLoader(def)
+			if llm.IsLocalBase(p.BaseURL) {
+				toolLoader.Preload("image")
+			}
 			// Una feina de construir (encàrrec): les eines de construir hi
 			// són des del primer pas, i la llista ja no canvia a mig torn.
 			if windEncarrecOf(ctx) != nil {

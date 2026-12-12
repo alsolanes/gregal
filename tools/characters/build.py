@@ -131,8 +131,17 @@ def pose(mood, i, n):
     p = dict(sq=0.0, hop=0.0, tilt=0.0, turn=0.0, lean=0.0, gx=0.0, gz=0.0, open=1.0, wide=1.0,
              cover=0.0, brow=0.0, happy=0.0, smile=0.6, mouth=0.0, wave=0.0, step=0.0, zoom=0.0)
     if mood == "idle":  # breathes, glances aside, blinks
-        look = hold(t, 0.25, 0.5, 0.08)
-        p.update(sq=0.025 * w(1), gx=0.07 * look, gz=0.02 * look, tilt=4 * look, open=1 - bump(t, 0.8, 0.06))
+        # Eyes lead the head. Settle by frame 14 so the players can omit
+        # the glance independently of the blink on frames 18–20.
+        look = hold(t, 0.24, 0.44, 0.07)
+        follow_head = hold(t, 0.33, 0.46, 0.12)
+        curious = bump(t, 0.36, 0.15)
+        blink = bump(t, 19 / n, 0.07)
+        p.update(sq=0.025 * w(1) - 0.018 * curious + 0.024 * blink,
+                 gx=0.078 * look, gz=0.035 * look, turn=5 * follow_head,
+                 tilt=5 * follow_head, lean=-2 * curious + 2 * blink,
+                 wide=1.04 + 0.065 * curious, open=1 - blink,
+                 smile=0.72 + 0.24 * bump(t, 0.43, 0.15))
     elif mood == "thinking":  # hand on the chin, eyes up on the gear it pushes round
         _, u = ratchet(t)
         push = bump(u, 0.35, 0.2)
@@ -313,11 +322,20 @@ def bend(ob, half, rise, thick, wave=0.0):
         pt.co = (x, 0, rise * (1 - (x / half) ** 2) + wave * math.sin(math.pi * x / half), 1)
 
 
-def scene(size):
+def scene(size, cuda=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     # Cycles on the CPU with a fixed seed, no denoiser and no dithering repeats its frames.
     sc.render.engine, sc.cycles.device, sc.cycles.seed = "CYCLES", "CPU", 1
+    if cuda:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "CUDA"
+        prefs.refresh_devices()
+        if not any(device.type == "CUDA" for device in prefs.devices):
+            raise RuntimeError("No CUDA device found. Run again without --cuda for CPU rendering.")
+        for device in prefs.devices:
+            device.use = device.type == "CUDA"
+        sc.cycles.device = "GPU"
     sc.render.resolution_x = sc.render.resolution_y = size
     sc.render.dither_intensity = 0  # dithering adds noise that differs on every run
     sc.render.film_transparent = True
@@ -881,12 +899,12 @@ def save(px, path, quality):
     bpy.data.images.remove(img)
 
 
-def build(silhouettes, moods):
+def build(silhouettes, moods, cuda=False):
     tmp = Path(tempfile.mkdtemp(prefix="gregal-characters-"))
     for seed, silhouette in enumerate(SILHOUETTES):
         if silhouette not in silhouettes:
             continue
-        sc = scene(SIZE)
+        sc = scene(SIZE, cuda)
         mask_material()
         parts = character(silhouette, seed + 1)
         for mood in moods:
@@ -980,11 +998,12 @@ def preview(folder, silhouettes=tuple(SILHOUETTES), motion=False, title=None,
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--cuda", action="store_true", help="render with NVIDIA CUDA")
     parser.add_argument("--only", default=",".join(SILHOUETTES), help="silhouettes to render and preview")
     parser.add_argument("--moods", default=",".join(MOODS))
     parser.add_argument("--preview", help="also write contact sheets to this folder")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
-    build(args.only.split(","), [m for m in args.moods.split(",") if m])
+    build(args.only.split(","), [m for m in args.moods.split(",") if m], args.cuda)
     manifest()
     if args.preview:
         Path(args.preview).mkdir(parents=True, exist_ok=True)

@@ -62,6 +62,7 @@ type activeAgent struct {
 }
 
 type Server struct {
+	docUndo   *docUndoPoint // últim torn de Docs, protegit per mu
 	cfg       *config.Config
 	cfgPath   string
 	client    *llm.Client
@@ -637,12 +638,14 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/docs/{id}/export", h.route((*Server).handleDocExport))
 	// L'assistent del costat del document a Gregal Docs (docs_ask.go).
 	handle("/api/docs/{id}/ask", h.route((*Server).handleDocAsk))
+	handle("/api/docs/{id}/undo", h.route((*Server).handleDocUndo))
 	handle("/api/docs/{id}/theme", h.route((*Server).handleDocSetTheme))
 	handle("/api/doc-themes", h.global((*Server).handleDocThemes))
 	handle("/api/doc-themes/{name}", h.global((*Server).handleDocThemeItem))
 	handle("/api/doc-themes/{name}/thmx", h.global((*Server).handleDocThemeThmx))
 	handle("/api/docs/{id}/blocks", h.route((*Server).handleDocBlocks))
 	handle("/api/docs/{id}/blocks/{block}", h.route((*Server).handleDocBlock))
+	handle("/api/docs/{id}/photos", h.route((*Server).handleDocPhotos))
 	handle("/api/docs/{id}/images", h.route((*Server).handleDocImages))
 	handle("/api/docs/{id}/images/{name}", h.route((*Server).handleDocImage))
 	handle("/app/doc/{id}", h.handleDocPage)
@@ -1120,7 +1123,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		// que no existia. context_window 0 = el rol no el declara.
 		// El resum de compactació és el primer missatge de convo: ja hi
 		// compta.
-		"think":           s.thinkLevel(),
+		"think":           s.thinkLevel(role),
 		"think_options":   thinkOptionsFor(role.Model),
 		"model_name":      modelDisplayName(role.Model),
 		"think_effective": role.Think,

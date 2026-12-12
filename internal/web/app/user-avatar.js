@@ -80,6 +80,10 @@
     doc.getElementById('sideMeName').textContent = name;
     button.title = label(name, '', lang());
     button.setAttribute('aria-label', label(name, doc.getElementById('statusDot')?.title, lang()));
+    if (root.gregalProduct === 'vents') {
+      button.title = (lang() === 'ca' ? 'Configuració' : 'Settings') + ' · ' + name;
+      button.setAttribute('aria-label', button.title);
+    }
     if (typeof doc.dispatchEvent === 'function' && typeof root.CustomEvent === 'function') doc.dispatchEvent(new root.CustomEvent('gregal:perfil'));
   }
 
@@ -118,6 +122,7 @@
       if (!button) return;
       // A Codi l'avatar obre el menú del perfil (app/shell-layout.js); si no, el nom.
       button.onclick = async () => {
+        if (root.gregalProduct === 'vents') { root.document.getElementById('prefsBtn').click(); return; }
         if (root.gregalMeMenu) { root.gregalMeMenu.toggle(); return; }
         const m = await import('./prefs.js'); m.prefs.obre('name');
       };

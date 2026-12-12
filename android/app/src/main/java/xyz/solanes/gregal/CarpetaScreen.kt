@@ -46,6 +46,12 @@ import androidx.compose.ui.unit.sp
 fun CarpetaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val idioma by vm.idioma.collectAsState()
     val ws by vm.workspaces.collectAsState()
+    val conn by vm.conn.collectAsState()
+    var projectQuery by remember(conn) { mutableStateOf("") }
+    val projects = ws?.list.orEmpty()
+    val matching = remember(projects, projectQuery) {
+        projects.filter { matchesProjectQuery(projectQuery, it.name, it.path) }
+    }
     val dirs by vm.carpeta.collectAsState()
     val busy by vm.carpetaBusy.collectAsState()
     val error by vm.carpetaError.collectAsState()
@@ -116,12 +122,18 @@ fun CarpetaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
 
                 // --- projectes recordats ---
                 item { TitolSeccio(t("app.carpeta.projects")) }
+                if (projects.size >= 4 || projectQuery.isNotEmpty()) item {
+                    OutlinedTextField(projectQuery, { projectQuery = it }, singleLine = true,
+                        placeholder = { Text(if (idioma == "en") "Find a project or folder" else "Cerca un projecte o una carpeta") },
+                        shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().testTag("project-search"))
+                }
                 item {
-                    val llista = ws?.list.orEmpty()
+                    val llista = matching
                     GCard(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 4.dp)) {
                         if (llista.isEmpty()) {
                             Text(
-                                t("app.carpeta.noProjects"), color = Muted, fontSize = GregalSize.small,
+                                if (projectQuery.isBlank()) t("app.carpeta.noProjects")
+                                else if (idioma == "en") "No matching projects" else "Cap projecte coincideix", color = Muted, fontSize = GregalSize.small,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             )
                         }

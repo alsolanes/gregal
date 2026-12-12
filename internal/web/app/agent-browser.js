@@ -52,7 +52,7 @@ export function normalizeAddress(raw) {
   }
   const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(v);
   if (!/\s/.test(v) && (local || /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(v))) {
-    try { return new URL((local ? 'http://' : 'https://') + v).href; } catch (e) { /* cerca */ }
+    try { const u=new URL((local ? 'http://' : 'https://') + v); return u.username||u.password?'':u.href; } catch (e) { /* cerca */ }
   }
   return 'https://duckduckgo.com/?q=' + encodeURIComponent(v);
 }
@@ -211,7 +211,7 @@ function init() {
     badge.classList.toggle('handoff', !!handoff);
     // Barra d'adreces: no es trepitja el que l'usuari escriu.
     const url = $('agentBrowserUrl');
-    if (current !== shownTab || document.activeElement !== url) url.value = current?.url || '';
+    if (current !== shownTab || document.activeElement !== url) url.value = (current?.error && current.requested) || current?.url || '';
     shownTab = current;
     url.title = current?.url || '';
     const secure = /^https:/i.test(current?.url || '');
@@ -249,6 +249,13 @@ function init() {
     $('agentBrowserBlockedTitle').textContent = T(blocked?.own === false ? 'agentBrowser.blockedOther' : 'agentBrowser.blockedTitle');
     $('agentBrowserBlockedHint').textContent = blocked?.own === false ? '' : T('agentBrowser.blockedHint');
     $('agentBrowserBlockedUrl').textContent = blocked?.url || '';
+    const ca=document.documentElement.lang==='ca', err=current?.error;
+    const start=$('abStart');
+    start.hidden=!!(blocked || handoff || current?.loading || size==='min' || state!=='released' || (current?.url&&!err));
+    $('abStartTitle').textContent=err ? (ca?'No s’ha pogut obrir la pàgina':'Unable to open this page') : (ca?'Pestanya nova':'New tab');
+    $('abStartHint').textContent=err || (ca?'Escriu una adreça o una cerca a la barra superior.':'Enter an address or search in the bar above.');
+    $('abRetry').textContent=err ? (ca?'Torna-ho a provar':'Try again') : (ca?'Cerca o navega':'Search or browse');
+    pane.querySelector('.ab-view').hidden=!start.hidden;
     pane.querySelector('small.ab-note').textContent = T('agentBrowser.note');
     // Píndola del panell minimitzat.
     const mini = $('agentBrowserRestore');
@@ -275,7 +282,7 @@ function init() {
     if (o.open && size !== 'min') o.open = false; else o.open = true;
     size = 'normal';
     render();
-    if (o.open && !o.url && typeof setTimeout === 'function') setTimeout(() => $('agentBrowserUrl')?.focus?.(), 50);
+    if (o.open && !o.activeTab?.url && typeof setTimeout === 'function') setTimeout(() => $('agentBrowserUrl')?.focus?.(), 50);
   };
   const syncToggles = () => {
     const on = shown();
@@ -414,6 +421,7 @@ function init() {
       + '<div class="ab-handoff-text"><b id="agentBrowserHandoffTitle"></b><span id="agentBrowserHandoffMsg"></span><small id="agentBrowserHandoffHint"></small></div>'
       + '<div class="ab-handoff-actions"><button id="agentBrowserHandoffCancel" class="ab-cancel" type="button"></button><button id="agentBrowserHandoffDone" class="ab-done" type="button"></button></div></div>'
       + '<div class="ab-blocked" id="agentBrowserBlocked" role="status" hidden><b id="agentBrowserBlockedTitle"></b><span id="agentBrowserBlockedHint"></span><code id="agentBrowserBlockedUrl"></code></div>'
+      + '<div id="abStart" class="ab-start" hidden><div class="ab-compass">' + icon('globe') + '</div><strong id="abStartTitle"></strong><small id="abStartHint"></small><button type="button" id="abRetry"></button></div>'
       + '<div class="ab-view"></div><small class="ab-note"></small>'
       + '<button id="agentBrowserRestore" class="ab-mini" type="button"><i></i><span class="ab-logo">' + icon('globe') + '</span><b></b><span class="ab-mini-page"></span></button>';
     $('workbench').append(pane);
@@ -443,6 +451,16 @@ function init() {
     $('agentBrowserReload').onclick = nav((v, item) => item.loading ? v.stop() : v.reload());
     $('agentBrowserExternal').onclick = () => { const u = currentItem()?.url; if (u) window.open(u, '_blank', 'noopener'); };
     const url = $('agentBrowserUrl');
+    const visit=(item,target)=>{
+      item.error='';item.requested=target;
+      const fail=()=>{if(item.requested===target){item.error=hostOf(target);item.loading=false;render();}};
+      try { item.view.loadURL(target)?.catch?.(e=>{if(e?.code!=='ERR_ABORTED')fail();}); } catch { fail(); }
+    };
+    $('abRetry').onclick=()=>{
+      const item=currentItem();
+      if(item?.error && item.requested) visit(item,item.requested);
+      else url.focus();
+    };
     url.addEventListener('focus', () => url.select?.());
     url.addEventListener('keydown', e => {
       if (e.key === 'Escape') { url.value = currentItem()?.url || ''; url.blur(); return; }
@@ -454,7 +472,7 @@ function init() {
       url.value = target; url.blur();
       const owner = views.get(selected);
       if (owner) owner.blocked = null;
-      try { item.view.loadURL(target); } catch (x) {}
+      visit(item,target);
     });
     $('agentBrowserHandoffDone').onclick = () => answerHandoff(true);
     $('agentBrowserHandoffCancel').onclick = () => answerHandoff(false);
@@ -493,7 +511,14 @@ function init() {
     };
     view.addEventListener('did-navigate', e => { setURL(e); applyZoom(item); });
     view.addEventListener('did-navigate-in-page', setURL);
-    view.addEventListener('did-start-loading', () => { item.loading = true; refresh(); });
+    view.addEventListener('did-fail-load',e=>{
+      if(!e.isMainFrame || e.errorCode===-3)return;
+      item.error=e.errorDescription || 'Network error';
+      item.requested=normalizeAddress(e.validatedURL || item.requested || '');
+      item.loading=false; refresh();
+    });
+    view.addEventListener('did-finish-load',refresh);
+    view.addEventListener('did-start-loading', () => { item.error='';item.loading = true; refresh(); });
     view.addEventListener('did-stop-loading', () => { item.loading = false; syncHistory(); refresh(); });
     view.addEventListener('page-title-updated', e => { item.title = e.title || ''; refresh(); });
     view.addEventListener('destroyed', () => { item.reported = 0; });

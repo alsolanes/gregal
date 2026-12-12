@@ -413,7 +413,7 @@ object WindNotifications {
         ensureChannel(ctx)
         val source = NotificationOrigins.effective(ctx, origin)
         val nom = n.name.ifBlank { text(ctx, "app.vents.notif.wind") }
-        val cos = JobSchedule.excerpt(n.text, 600)
+        val cos = JobSchedule.excerpt(inboxPreview(n.text.take(2400)), 600).ifBlank { text(ctx, "app.notifications.readyBody") }
         val target = WindNotifications.targetOf(n)
         val builder = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)
@@ -443,16 +443,16 @@ object WindNotifications {
             .setContentTitle("Gregal")
             .build()
         builder.setPublicVersion(publica)
-        val notifId = NotificationNavigation.identity(source, target).hashCode()
+        val notifId = NotificationNavigation.identity(source, target, n.session).hashCode()
         // Una targeta d'«Avui»: es pot decidir des de l'avís mateix (Fet / Més tard).
         if (n.card.isNotBlank()) {
             builder.addAction(Notification.Action.Builder(null, text(ctx, "app.avui.done"),
-                AvuiActionReceiver.pending(ctx, source, n.card, "done", notifId, NotificationNavigation.tagFor(source, target))).build())
+                AvuiActionReceiver.pending(ctx, source, n.card, "done", notifId, NotificationNavigation.tagFor(source, target, n.session))).build())
             builder.addAction(Notification.Action.Builder(null, text(ctx, "app.avui.later"),
-                AvuiActionReceiver.pending(ctx, source, n.card, "later", notifId, NotificationNavigation.tagFor(source, target))).build())
+                AvuiActionReceiver.pending(ctx, source, n.card, "later", notifId, NotificationNavigation.tagFor(source, target, n.session))).build())
         }
         try {
-            NotificationNavigation.post(ctx, source, target, builder)
+            NotificationNavigation.post(ctx, source, target, builder, n.session)
         } catch (_: Exception) {
         }
     }

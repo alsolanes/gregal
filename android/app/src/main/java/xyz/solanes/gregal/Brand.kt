@@ -40,8 +40,8 @@ import androidx.compose.ui.unit.sp
  * de Material per defecte, que té un espaiat de lletra pensat per a botons.
  */
 
-private const val MARK_D = "M810,100C950,360 900,640 640,795C470,900 240,915 70,880C300,870 490,795 565,705" +
-    "C460,765 340,800 225,810C490,665 535,575 225,510C510,425 770,340 810,100Z"
+private const val MARK_D = "M89 737C245 696 357 631 410 567C307 558 217 529 154 487C131 471 138 440 165 434C464 374 637 253 754 105C772 82 801 84 819 110C905 234 958 398 905 566C837 779 602 911 296 886C270 884 264 854 288 843C378 805 459 758 501 718C383 769 225 798 93 786C64 783 62 744 89 737Z"
+private const val WING_D = "M162 455C419 407 673 254 778 109C731 297 568 442 410 567C306 557 217 529 154 487C143 478 145 461 162 455Z"
 
 private val VentetTop = Color(0xFFEDBE7E)
 private val VentetMid = Color(0xFFE0A458)
@@ -54,6 +54,7 @@ private val VentetEye = Color(0xFF0D1417)
 @Composable
 fun GregalMark(size: Dp, modifier: Modifier = Modifier, alive: Boolean = false) {
     val path = remember { PathParser().parsePathString(MARK_D).toPath() }
+    val wing = remember { PathParser().parsePathString(WING_D).toPath() }
     // Sempre el Ventet ambre de la icona (ventet.svg): no segueix el tema.
     val top = VentetTop
     val mid = VentetMid
@@ -76,13 +77,13 @@ fun GregalMark(size: Dp, modifier: Modifier = Modifier, alive: Boolean = false) 
         val s = this.size.minDimension / 1024f
         translate(top = float * this.size.height * 0.025f) {
             scale(s, s, pivot = Offset.Zero) {
-                drawPath(path, Brush.linearGradient(listOf(top, mid, Color(0xFFC98A3A)), Offset(810f, 100f), Offset(70f, 880f)))
-                // Ulls: el·lipses girades 18° (com el mestre SVG).
-                rotate(18f, Offset(675f, 530f)) {
-                    drawOval(eye, topLeft = Offset(646f, 530f - 53f * blink), size = androidx.compose.ui.geometry.Size(58f, 106f * blink))
+                drawPath(path, Brush.linearGradient(listOf(Color(0xFFFFE2A0), top, mid, Color(0xFFC98A3A)), Offset(750f, 90f), Offset(320f, 900f)))
+                drawPath(wing, Color(0x8AFFE1A6))
+                rotate(13f, Offset(652f, 526f)) {
+                    drawOval(eye, topLeft = Offset(614f, 526f - 64f * blink), size = androidx.compose.ui.geometry.Size(76f, 128f * blink))
                 }
-                rotate(18f, Offset(792f, 518f)) {
-                    drawOval(eye, topLeft = Offset(765f, 518f - 51f * blink), size = androidx.compose.ui.geometry.Size(54f, 102f * blink))
+                rotate(13f, Offset(792f, 490f)) {
+                    drawOval(eye, topLeft = Offset(754f, 490f - 64f * blink), size = androidx.compose.ui.geometry.Size(76f, 128f * blink))
                 }
             }
         }

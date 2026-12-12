@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/url"
@@ -51,22 +52,26 @@ var imageToolSpec = llm.ToolSpec{
 	Name: "image",
 	Description: "Create a picture for the user: what a dish would look like, a poster, an illustration, a sketch of an idea, a birthday card. " +
 		"Write prompt in English as a detailed visual description (subject, style, composition, colours, mood); never put real people's faces, logos or text you cannot spell exactly. " +
-		"shape: square (default), portrait or landscape. Pass your wind id and a short title in the user's language. " +
+		"shape: square (default), portrait or landscape. On Halogen Flux, draft gives a fast 256px square preview. " +
+		"To edit or combine earlier pictures at the user's request with Flux, pass sources in order (1-4 exact /api/winds/image?id=... links from this conversation) and describe the changes. Never guess a link. " +
+		"Pass your wind id and a short title in the user's language. " +
 		"The result gives a markdown line: put it in your reply exactly as given, on its own line, and add one short sentence. " +
 		"Only when the user asks for a picture or when a picture clearly helps; never to decorate.",
 	Parameters: map[string]any{"type": "object", "properties": map[string]any{
-		"wind":   map[string]any{"type": "string"},
-		"prompt": map[string]any{"type": "string"},
-		"title":  map[string]any{"type": "string"},
-		"shape":  map[string]any{"type": "string", "enum": []string{"square", "portrait", "landscape"}},
+		"wind":    map[string]any{"type": "string"},
+		"prompt":  map[string]any{"type": "string"},
+		"title":   map[string]any{"type": "string"},
+		"shape":   map[string]any{"type": "string", "enum": []string{"square", "portrait", "landscape", "draft"}},
+		"sources": map[string]any{"type": "array", "maxItems": 4, "items": map[string]any{"type": "string"}},
 	}, "required": []string{"prompt"}},
 }
 
 type imageArgs struct {
-	Wind   string `json:"wind"`
-	Prompt string `json:"prompt"`
-	Title  string `json:"title"`
-	Shape  string `json:"shape"`
+	Wind    string   `json:"wind"`
+	Prompt  string   `json:"prompt"`
+	Title   string   `json:"title"`
+	Shape   string   `json:"shape"`
+	Sources []string `json:"sources"`
 }
 
 // pollinationsBase es pot canviar als tests.
@@ -98,7 +103,14 @@ func (s *Server) imageDo(ctx context.Context, a imageArgs) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, imageToolTimeout)
 	defer cancel()
-	raw, ext, via, err := s.generateImage(ctx, prompt, a.Shape)
+	var raw []byte
+	var ext, via string
+	var err error
+	if len(a.Sources) > 0 {
+		raw, ext, via, err = s.editFlux(ctx, prompt, a.Sources)
+	} else {
+		raw, ext, via, err = s.generateImage(ctx, prompt, a.Shape)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -202,6 +214,9 @@ func halogenImageModel(model string) bool {
 // imageSizeFor: la mida que es demana al model per a una forma.
 func imageSizeFor(model, shape string) string {
 	if halogenImageModel(model) {
+		if shape == "draft" {
+			return "256x256"
+		}
 		if size, ok := halogenFluxSizes[shape]; ok {
 			return size
 		}
@@ -218,6 +233,76 @@ func openAIImage(ctx context.Context, p config.Provider, model, prompt, shape st
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	return imageRequest(ctx, req, p)
+}
+
+// Only generated images belonging to this user can be sent for editing.
+// Never dereference a model-supplied URL or read arbitrary project paths.
+func (s *Server) editFlux(ctx context.Context, prompt string, sources []string) ([]byte, string, string, error) {
+	role, p, kind := s.imageBackend()
+	if kind != "role" || !halogenImageModel(role.Model) {
+		return nil, "", "", errors.New("editing requires a configured Halogen Flux image role")
+	}
+	if len(sources) < 1 || len(sources) > 4 {
+		return nil, "", "", errors.New("choose one to four generated pictures")
+	}
+	var inputs [][]byte
+	for _, src := range sources {
+		id, ok := strings.CutPrefix(src, windImageLink(""))
+		if !ok || !windImageID.MatchString(id) {
+			return nil, "", "", errors.New("use the exact link of a generated picture")
+		}
+		path := filepath.Join(s.windImagesDir(), id)
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Size() > maxImageBytes {
+			return nil, "", "", errors.New("generated picture unavailable")
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil || imageExt(raw) == "" {
+			return nil, "", "", errors.New("unreadable generated picture")
+		}
+		inputs = append(inputs, raw)
+	}
+	return requestFluxEdit(ctx, role, p, prompt, inputs)
+}
+
+func requestFluxEdit(ctx context.Context, role config.Role, p config.Provider, prompt string, inputs [][]byte) ([]byte, string, string, error) {
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	for k, v := range map[string]string{"model": role.Model, "prompt": prompt, "size": "512x512"} {
+		if err := form.WriteField(k, v); err != nil {
+			return nil, "", "", err
+		}
+	}
+	field := "image"
+	if len(inputs) > 1 {
+		field = "image[]"
+	}
+	for i, raw := range inputs {
+		part, err := form.CreateFormFile(field, fmt.Sprintf("image-%d.%s", i, imageExt(raw)))
+		if err != nil {
+			return nil, "", "", err
+		}
+		if _, err = part.Write(raw); err != nil {
+			return nil, "", "", err
+		}
+	}
+	if err := form.Close(); err != nil {
+		return nil, "", "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(p.BaseURL, "/")+"/images/edits", &body)
+	if err != nil {
+		return nil, "", "", err
+	}
+	req.Header.Set("Content-Type", form.FormDataContentType())
+	raw, err := imageRequest(ctx, req, p)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("image edit failed (Flux): %s", imageFailure(role, err))
+	}
+	return raw, imageExt(raw), role.Model, nil
+}
+
+func imageRequest(ctx context.Context, req *http.Request, p config.Provider) ([]byte, error) {
 	if p.HasAPIKey() {
 		req.Header.Set("Authorization", "Bearer "+p.APIKey)
 	}

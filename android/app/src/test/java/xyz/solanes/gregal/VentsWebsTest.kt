@@ -12,6 +12,11 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class VentsWebsTest {
+    @Test fun multiWordSearchMatchesNameAndAddress() {
+        assertTrue(matchesProjectQuery("  FORN   share ", "El forn", "https://example.org/share/pastisseria/"))
+        assertTrue(!matchesProjectQuery("forn estiu", "El forn", "https://example.org/share/pastisseria/"))
+    }
+
     private val base = "http://192.168.1.62:8097"
 
     @Test fun foldsSitesAppsAndTunnelsIntoOneList() {

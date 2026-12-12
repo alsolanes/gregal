@@ -992,6 +992,7 @@ export const models = {
           '<span class="mp-search-icon" aria-hidden="true">' + ((window.gregalIcon && window.gregalIcon('search')) || '') + '</span>' +
           '<input class="mp-search" placeholder="' + T('models.filterPlaceholder') + '" aria-label="' + T('models.filterLabel') + '" autocomplete="off">' +
         '</div>' +
+        '<div class="mp-filters" hidden></div>' +
         '<div class="mp-list" role="listbox"></div>' +
       '</div>' +
       // Raonament i imatges: els dos ajustos que van amb el model, a la vista.
@@ -1020,7 +1021,12 @@ export const models = {
     const available = above ? r.top - 14 : window.innerHeight - r.bottom - 14;
     this.box.style.top = above ? 'auto' : (r.bottom + 6) + 'px';
     this.box.style.bottom = above ? (window.innerHeight - r.top + 6) + 'px' : 'auto';
-    this.box.style.maxHeight = Math.max(120, Math.min(560, available)) + 'px';
+    const height=Math.min(560,window.innerHeight-24);
+    if(available<Math.min(490,height)){
+      this.box.style.top=Math.max(12,Math.min(window.innerHeight-height-12,r.top-height/2))+'px';
+      this.box.style.bottom='auto';
+      this.box.style.maxHeight=height+'px';
+    }else this.box.style.maxHeight=Math.min(height,available)+'px';
     this.box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
     this.box.style.width = w + 'px';
   },
@@ -1088,10 +1094,25 @@ export const models = {
     this.box.querySelector('.mp-foot').innerHTML = footHTML;
 
     this.idx = Math.max(0, this.all.findIndex(m => m.cur));
+    this.filterCap='';
+    const filters=this.box.querySelector('.mp-filters');
+    filters.replaceChildren();
+    for(const [key,label] of [['reasoning','models.capReason'],['vision','models.capVision']]){
+      if(!this.all.some(m=>m.caps[key]))continue;
+      const b=document.createElement('button');b.type='button';b.textContent=T(label);
+      b.setAttribute('aria-pressed','false');
+      b.onclick=()=>{
+        this.filterCap=this.filterCap===key?'':key;
+        for(const x of filters.children)x.setAttribute('aria-pressed',String(x===b&&!!this.filterCap));
+        this.idx=0;this.draw();s.focus();
+      };
+      filters.append(b);
+    }
+    filters.hidden=!filters.childElementCount;
     this.drawThink();
+    this.draw();
     this.drawImages();
     await this.dibuixaRols();
-    this.draw();
   },
 
   // nice: el nom bonic d'un model (catàleg o derivat de l'id).
@@ -1123,7 +1144,9 @@ export const models = {
     box.querySelectorAll('[data-l]').forEach(b => b.onclick = async e => {
       e.stopPropagation();
       box.querySelectorAll('[data-l]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
+      for (const x of box.querySelectorAll('[data-l]')) x.disabled=true;
       await th.choose(b.dataset.l);
+      this.drawThink();
     });
   },
 
@@ -1211,7 +1234,8 @@ export const models = {
   },
   draw() {
     const q = this.box.querySelector('.mp-search').value.trim().toLowerCase();
-    this.filtered = q ? this.all.filter(m => m.sel.toLowerCase().includes(q)) : this.all.slice();
+    this.filtered = q ? this.all.filter(m => q.split(/\s+/).every(term => (m.sel+' '+this.nice(m.id)).toLowerCase().includes(term))) : this.all.slice();
+    if(this.filterCap)this.filtered=this.filtered.filter(m=>m.caps[this.filterCap]);
     const list = this.box.querySelector('.mp-list');
     if (!this.filtered.length) {
       const errs = Object.keys(this.data?.errors || {});
@@ -1448,11 +1472,12 @@ export function boot() {
   // Canvis i Fitxers són de Codi: des dels Vents, la drecera hi porta i Codi
   // obre la vista en arrencar (no es queda sense fer res).
   const enCodi = () => !window.gregalProduct || window.gregalProduct === 'codi';
-  const aCodi = view => { try { sessionStorage.setItem('gregal_obre_vista', view); } catch (e) {} location.href = '/'; };
+  const aCodi = view => { try { sessionStorage.setItem('gregal_obre_vista', view); } catch (e) {} location.href = window.gregalDesktop ? '/' : '/codi/'; };
   if (enCodi()) {
     let vista = null;
     try { vista = sessionStorage.getItem('gregal_obre_vista'); sessionStorage.removeItem('gregal_obre_vista'); } catch (e) {}
-    if (vista === 'canvis') { G().setView('canvis'); changes.load(); }
+    if (vista === 'navegador') G().setView('navegador');
+    else if (vista === 'canvis') { G().setView('canvis'); changes.load(); }
     else if (vista === 'fitxers') { G().setView('fitxers'); files.load(); }
   }
   // Dreceres del menú natiu de l'escriptori.

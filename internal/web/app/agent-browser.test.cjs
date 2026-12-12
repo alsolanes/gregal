@@ -179,6 +179,24 @@ function openPane() {
 }
 const badgeText = pane => pane.querySelector('.ab-state').querySelector('span').textContent;
 
+test('a failed navigation offers a retry and clears the error after success', () => {
+  const { elements, push } = openPane();
+  push('released');
+  const view = elements.get('agentBrowserView'), url = elements.get('agentBrowserUrl');
+  url.value = 'https://example.test/';
+  url.events.keydown({ key: 'Enter', preventDefault() {} });
+  view.events['did-fail-load']({ isMainFrame: true, errorCode: -105, errorDescription: 'ERR_NAME_NOT_RESOLVED', validatedURL: 'https://example.test/' });
+  assert.equal(elements.get('abStart').hidden, false);
+  assert.equal(elements.get('abStartHint').textContent, 'ERR_NAME_NOT_RESOLVED');
+  view.loaded = '';
+  elements.get('abRetry').onclick();
+  assert.equal(view.loaded, 'https://example.test/');
+  view.events['did-start-loading']();
+  view.events['did-navigate']({ url: 'https://example.test/' });
+  view.events['did-stop-loading']();
+  assert.equal(elements.get('abStart').hidden, true);
+});
+
 test('handoff shows what the user must do and answers with Done or Cancel', () => {
   const { push, pane, elements, answers, notes, document } = openPane();
   const banner = elements.get('agentBrowserHandoff');

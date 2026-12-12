@@ -12,6 +12,15 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const withScope = (url, scope) => (scope ? url + (url.includes('?') ? '&' : '?') + 'scope=' + scope : url);
 
+  // Una pista mentre s'escriu. El selector manual sempre té prioritat.
+  function suggestedKind(text) {
+    const hint = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .match(/\b(presentacio(?:n|ns)?|presentations?|diapositiv[ae]s?|slides?|powerpoint|pptx?|excel|xlsx?|fulls? de calcul|hoja de calcul|spreadsheets?|word|documents?|docx|informes?|reports?)\b/);
+    if (!hint) return 'doc';
+    if (/^(present|diapo|slide|power|ppt)/.test(hint[0])) return 'deck';
+    return /^(excel|xls|full|hoja|spread)/.test(hint[0]) ? 'sheet' : 'doc';
+  }
+
   // titleFrom fa un títol curt a partir del que la persona demana a la IA:
   // la primera frase, sense «fes-me un…», fins a 60 caràcters.
   function titleFrom(prompt, fallback) {
@@ -98,7 +107,8 @@
     if (tpl?.md) await send('', 'POST', { after: '', md: tpl.md(lang) });
     if (tpl?.slides) {
       let after = '';
-      for (const slide of tpl.slides(lang)) {
+      for (const original of tpl.slides(lang)) {
+        const slide = globalThis.gregalDeckView?.designSlide?.(original, template==='review' ? 'press' : 'orbit') || original;
         const j = await send('', 'POST', { after, slide });
         after = j.blocks?.at(-1)?.id || after;
       }
@@ -141,17 +151,18 @@
       '<section class="ds-hero">' +
         '<div class="ds-hero-copy">' +
           '<p class="ds-eyebrow">Gregal Docs</p>' +
-          '<h1>' + (en ? 'Write it, show it, <em>count it</em>.' : 'Escriu-ho, presenta-ho, <em>compta-ho</em>.') + '</h1>' +
-          '<p class="ds-lede">' + esc(tx('Documents, presentacions i fulls de càlcul amb el tema Gregal, que surten bé a Word, PowerPoint i Excel. Demana-ho i Gregal ho escriu amb tu.',
-            'Documents, presentations and spreadsheets in the Gregal theme, ready for Word, PowerPoint and Excel. Ask, and Gregal writes it with you.')) + '</p>' +
+          '<h1>' + (en ? 'What shall we <em>create?</em>' : 'Què vols <em>crear?</em>') + '</h1>' +
+          '<p class="ds-lede">' + esc(tx('Descriu el resultat o transforma un fitxer de Gregal Docs. Podràs editar-lo al xat i exportar-lo a Office.', 'Describe the result or build on a Gregal Docs file. Edit it in chat and export to Office.')) + '</p>' +
           '<form class="ds-ask">' +
-            '<label class="ds-ask-label" for="dsPrompt">' + esc(tx('Què vols crear?', 'What do you want to make?')) + '</label>' +
-            '<textarea id="dsPrompt" rows="2" placeholder="' + esc(tx('Una proposta per renovar la web d\'una botiga de bicicletes, amb calendari i pressupost…', 'A proposal to redesign a bike shop\'s website, with timeline and budget…')) + '"></textarea>' +
+            '<label class="ds-ask-label" for="dsPrompt">' + esc(tx('Escriu a Gregal', 'Ask Gregal')) + '</label>' +
+            '<textarea id="dsPrompt" maxlength="8000" rows="2" placeholder="' + esc(tx('Una proposta per renovar la web d\'una botiga de bicicletes, amb calendari i pressupost…', 'A proposal to redesign a bike shop\'s website, with timeline and budget…')) + '"></textarea>' +
+            (all.length ? '<select class="ds-source" aria-label="' + esc(tx('Document de referència','Reference file')) + '"><option value="">' + esc(tx('＋ Afegeix un fitxer de referència','＋ Add a reference file')) + '</option>' +
+              all.map((d,i)=>'<option value="' + i + '">' + esc((d.scope ? tx('Personal','Personal') : tx('Projecte','Project')) + ' · ' + d.title) + '</option>').join('') + '</select>' : '') +
             '<div class="ds-ask-row">' +
               '<div class="ds-seg" role="radiogroup" aria-label="' + esc(tx('Tipus', 'Kind')) + '">' +
                 ['doc', 'deck', 'sheet'].map((k, i) => '<button type="button" role="radio" class="ds-seg-' + k + '" data-kind="' + k + '" aria-checked="' + (i === 0) + '">' + esc(KIND[k][en ? 1 : 0]) + '</button>').join('') +
               '</div>' +
-              '<button type="submit" class="ds-ask-go">' + esc(tx('Crea-ho amb Gregal', 'Create with Gregal')) + '</button>' +
+              '<button type="submit" class="ds-ask-go">' + esc(tx('Crea', 'Create')) + '</button>' +
             '</div>' +
           '</form>' +
         '</div>' +
@@ -200,23 +211,34 @@
       paintRecent();
     }));
 
-    let kind = 'doc';
-    box.querySelectorAll('.ds-seg button').forEach(b => b.addEventListener('click', () => {
-      kind = b.dataset.kind;
-      box.querySelectorAll('.ds-seg button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-    }));
     const prompt = q('#dsPrompt');
-    prompt.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); q('.ds-ask').requestSubmit(); } });
+    let kind = 'doc', manual = false;
+    function selectKind(next) {
+      kind = next;
+      q('.ds-hero').dataset.kind = kind;
+      box.querySelectorAll('.ds-seg button').forEach(x => x.setAttribute('aria-checked', String(x.dataset.kind === kind)));
+      const title = titleFrom(prompt.value, KIND[kind][en ? 1 : 0]);
+      q('.ds-hero-art .ds-art-' + kind + ' b').textContent = title;
+    }
+    box.querySelectorAll('.ds-seg button').forEach(b => b.addEventListener('click', () => {
+      manual = true;
+      selectKind(b.dataset.kind);
+      prompt.focus();
+    }));
+    prompt.addEventListener('input', () => {
+      if (!prompt.value.trim()) manual = false;
+      selectKind(manual ? kind : suggestedKind(prompt.value));
+    });
+    selectKind(kind);
+    prompt.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); q('.ds-ask').requestSubmit(); } });
     q('.ds-ask').addEventListener('submit', e => {
       e.preventDefault();
       const text = prompt.value.trim();
       if (!text) { prompt.focus(); return; }
+      const source = all[q('.ds-source')?.value];
       run(async () => {
         const id = await create(act.api, { kind, title: titleFrom(text, tx('Sense títol', 'Untitled')), lang });
-        const ask = { doc: tx('Escriu aquest document de dalt a baix, acabat i ben estructurat: ', 'Write this document from top to bottom, finished and well structured: '),
-          deck: tx('Fes aquesta presentació, entre 6 i 10 diapositives amb una bona història: ', 'Make this presentation, 6 to 10 slides with a good story: '),
-          sheet: tx('Omple aquest full de càlcul amb dades d\'exemple realistes i fórmules: ', 'Fill this spreadsheet with realistic sample data and formulas: ') }[kind];
-        act.open(id, 'mine', false, { ask: ask + text });
+        act.open(id, 'mine', false, { ask: { text, source: source && { id: source.id, scope: source.scope, title: source.title } } });
       });
     });
     box.querySelectorAll('[data-new]').forEach(b => b.addEventListener('click', () => run(async () => {
@@ -235,5 +257,5 @@
     });
   }
 
-  return { home, create, titleFrom, TEMPLATES };
+  return { home, create, titleFrom, suggestedKind, TEMPLATES };
 });

@@ -20,6 +20,7 @@ import (
 // l'esquerra a dalt a la dreta). La caixa (x, y, w, h) és en fraccions de
 // la diapositiva, com slide.boxes; una línia pot tenir w o h zero.
 type SlideShape struct {
+	Motif  string  `json:"motif,omitempty"` // decoració editable de Gregal Docs
 	Type   string  `json:"type"`
 	X      float64 `json:"x"`
 	Y      float64 `json:"y"`

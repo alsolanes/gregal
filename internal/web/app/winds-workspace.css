@@ -2070,3 +2070,13 @@ html body .vw-nav .vw-nav-channel.is-working > .vw-news-dot { display:none; }
    el de la columna d'espais hi portaven també (tres entrades al mateix lloc); a Vents s'amaguen. */
 html body.winds-side #prefsBtn, html body.winds-side .rail-btn.rail-bottom[data-rail="config"] { display:none !important; }
 .vw-settings-sec { margin:22px 0 6px; font-size:var(--t4, 13px); font-weight:600; color:var(--muted); }
+
+/* Un sol accés al compte i a la configuració, fix al peu de Vents. */
+html body.winds-side #side .side-foot .calma-tools {display:none}
+html body.winds-side #side #sideMe {width:100%;padding:8px 10px;gap:12px}
+.vw-account-label {display:grid;min-width:0;gap:2px;text-align:left;flex:1}
+.vw-account-label small {color:var(--muted);font-size:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sideMe .vw-account-gear {width:18px;height:18px;flex:none;color:var(--muted)}
+.vw-task-dialog:not([open]),.vw-task-dialog .vw-encarrecs[hidden] {display:none!important}
+.vw-task-dialog .vw-encarrecs {width:100%;margin:0}
+.vw-task-empty {color:var(--muted)}

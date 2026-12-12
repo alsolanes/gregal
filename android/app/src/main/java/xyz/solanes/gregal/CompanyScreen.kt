@@ -299,7 +299,13 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var libraryOpen by remember { mutableStateOf(false) }
     var inboxFilter by rememberSaveable { mutableStateOf("all") }
     val sessions by vm.sessions.collectAsState()
-    LaunchedEffect(tab, conn) { if (tab == "chats") vm.loadSessions(quiet = true) }
+    val threads by vm.windThreads.collectAsState()
+    LaunchedEffect(tab, conn) {
+        if (tab == "chats") {
+            vm.loadSessions(quiet = true)
+            vm.loadWindThreads()
+        }
+    }
     androidx.activity.compose.BackHandler(enabled = manage && open == null && !creator.first) { manage = false }
     androidx.activity.compose.BackHandler(enabled = searching && !manage && open == null && !creator.first && creation == null) {
         searching = false; query = ""
@@ -453,7 +459,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             if (home && gregalWind != null) {
                 // Portada d'inici (tasca 027): cada tema és una conversa nova i els
                 // vents es veuen d'entrada. Abans era el fil de Gregal, que no s'acabava.
-                val threads by vm.windThreads.collectAsState()
                 val windBusy = busy
                 val gregalBusy = gregalWind.id in windBusy
                 var gregalProfile by remember { mutableStateOf(false) }
@@ -477,8 +482,9 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         modifier = Modifier.weight(1f),
                         news = newsCount, bounce = arrival, working = windBusy, workingGroups = rBusy, waiting = asks.map { it.wind }.toSet(),
                         onAllWinds = { vm.openVentsPanel("directory") },
-                        onAllThreads = { tab = "chats" },
+                        onAllThreads = { inboxFilter = if (threads.isEmpty()) "all" else "history"; tab = "chats" },
                         team = inbox, onTeamRow = { vm.openVentsChat(it.key) },
+                        remote = !conn.local,
                     )
                 }
                 WindArrivalBanner(vm, lang, winds, Modifier.padding(pad))
@@ -542,6 +548,22 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     if (winds.isEmpty()) item { VentsEmpty(lang, false) }
                     items(winds, key = { it.id }) { w ->
                         DirectoryRow(lang, w, onProfile = { profile = w }) { manage = false; vm.openVentsChat("wind:" + w.id) }
+                    }
+                } else if (tab == "chats" && inboxFilter == "history") {
+                    val results = threadHistory(threads, winds, query)
+                    if (results.isEmpty()) item {
+                        Text(if (lang == "en") "No conversations found" else "No s’han trobat converses",
+                            color = Muted, modifier = Modifier.padding(24.dp))
+                    }
+                    items(results, key = { "history:" + it.wind + ":" + it.name }) { t ->
+                        val w = winds.firstOrNull { it.id == t.wind }
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            RecentRow(t.title.ifBlank { w?.name ?: t.wind },
+                                listOf(w?.name ?: t.wind, threadWhen(t.at, lang)).filter { it.isNotBlank() }.joinToString(" · "),
+                                onClick = { vm.resumeWindThread(t.wind, t.name) }) {
+                                if (w != null) WindHalo(Color(w.argb), w.faceStyle, size = 32)
+                            }
+                        }
                     }
                 } else {
                     // El Ventet viu a la seva secció; a la portada només si ho
@@ -763,7 +785,7 @@ internal fun VentsCrew(
 }
 
 /**
- * Primer cop (o compte nou): sense vents no hi ha res a fer. Un toc posa la
+ * Primer cop (o compte nou): es pot programar sense crear cap vent. Un toc posa la
  * colla del dia a dia (compres, llibres, esports, música i organització) i
  * ja es pot parlar; qui vulgui, en crea un de seu.
  */
@@ -776,9 +798,14 @@ private fun VentsWelcome(vm: GregalViewModel, lang: String) {
     val daily = squads.firstOrNull { it.id == "daily" }
     Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (daily == null) WindHalo(Color(0xFFFFB45C), windStyleOf(null).copy(windId = "gregal"), size = 102, clay = true)
         Text(if (user.isNotBlank()) tr(lang, "app.vents.welcomeHi", user) else tr(lang, "app.vents.welcomeHiAnon"),
             color = Ink, fontSize = GregalSize.display, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-        Text(tr(lang, "app.vents.welcomeBody"), color = Muted, fontSize = GregalSize.body, lineHeight = 21.sp, textAlign = TextAlign.Center)
+        val en = lang == "en"
+        Text(if (daily != null) tr(lang, "app.vents.welcomeBody")
+            else if (en) "Create an assistant to chat with or open a project to build an app."
+            else "Crea un assistent per conversar o obre un projecte per fer una aplicació.",
+            color = Muted, fontSize = GregalSize.body, lineHeight = 21.sp, textAlign = TextAlign.Center)
         if (daily != null) Surface(shape = RoundedCornerShape(26.dp), color = SeaSoft(0.09f),
             border = androidx.compose.foundation.BorderStroke(1.dp, Sea.copy(alpha = 0.30f)), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -800,8 +827,17 @@ private fun VentsWelcome(vm: GregalViewModel, lang: String) {
                 }
             }
         }
-        androidx.compose.material3.TextButton(onClick = { vm.showWindCreator(true) }) {
+        if (daily == null) {
+            androidx.compose.material3.Button(onClick = { vm.showWindCreator(true) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) {
+                Text(if (en) "Create an assistant" else "Crea un assistent")
+            }
+        } else androidx.compose.material3.TextButton(onClick = { vm.showWindCreator(true) }) {
             Text(tr(lang, "app.vents.welcomeOwn"), color = Sea, fontSize = GregalSize.body)
+        }
+        androidx.compose.material3.OutlinedButton(onClick = { vm.codeInVents() },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) {
+            Text(codeNewLabel(lang), color = Ink)
         }
     }
 }
@@ -1309,7 +1345,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val turnActionsAll by vm.turnActions.collectAsState()
     val msgs = chats[wind.id].orEmpty()
     // El visor (Viewer.kt) passa d'una cosa ensenyada a l'altra d'aquesta conversa.
-    ViewerItemsFrom(msgs.filter { it.from != "user" && !it.streaming }.map { it.text })
+    ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
     val clipboard = LocalClipboardManager.current
     var field by rememberSaveable(wind.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val accent = Color(wind.argb)
@@ -1371,7 +1407,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
     shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
     ThreadReadEffect(chatConn, wind.id, openNewsTs)
-    FocusMessageEffect("wind:${wind.id}", listState, msgs.map { it.id })
+    ChatMessageFocus("wind:${wind.id}", listState, msgs)
     val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 })
     FollowChatJump(vm, "wind:" + wind.id, follow)
     var liveFrom by remember(wind.id) { mutableIntStateOf(Int.MAX_VALUE) }
@@ -1830,7 +1866,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     val busy = localRotBusy + remoteRot.rotllanes
     val live by vm.windLive.collectAsState()
     val msgs = chats[rot.id].orEmpty()
-    ViewerItemsFrom(msgs.filter { it.from != "user" && !it.streaming }.map { it.text })
+    ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
     val clipboard = LocalClipboardManager.current
     var field by rememberSaveable(rot.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     var groupProfile by remember(rot.id) { mutableStateOf(false) }
@@ -1876,6 +1912,10 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     // El debat de la colla (discussió i progrés) es plega: cada tirada és una
     // línia que s'obre amb un toc. Clau: l'índex del primer missatge de la tirada.
     val openDebates = remember(rot.id) { mutableStateListOf<Int>() }
+    ChatMessageFocus("rot:${rot.id}", listState, msgs) { idx ->
+        val run = debateRunStart(msgs, idx)
+        if (run >= 0 && run !in openDebates) openDebates.add(run)
+    }
     Box(Modifier.fillMaxSize().background(Pagina)) {
         Column(Modifier.fillMaxSize()) {
         val crewSteps by vm.crewStep.collectAsState()
@@ -2941,8 +2981,9 @@ internal class ChatFollowState(private val list: LazyListState) {
         val was = room.also { room = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding }
         val wasBottom = atBottom.also { atBottom = !list.canScrollForward }
         // El teclat s'obre (o es plega) amb el final a la vista: l'últim missatge no queda tapat.
-        if (wasBottom && room < was) return list.scrollToLatest()
-        if (!stick || dragged || list.isScrollInProgress) return
+        if (list.isScrollInProgress) return
+        if (wasBottom && room < was && !dragged) return list.scrollToLatest()
+        if (!stick || dragged) return
         land()
     }
 }
@@ -2971,7 +3012,11 @@ internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): 
         follow.settling = false
     }
     LaunchedEffect(list, follow) {
-        snapshotFlow { list.layoutInfo }.collect { info ->
+        snapshotFlow { list.layoutInfo to list.isScrollInProgress }.collect { (info, scrolling) ->
+            if (!scrolling && follow.dragged && !list.canScrollForward && list.canScrollBackward) {
+                follow.dragged = false
+                follow.stick = true
+            }
             // Un dit atura el moviment sense acabar amb aquest observador.
             kotlinx.coroutines.coroutineScope { launch { follow.keepPinned(info) }.join() }
         }

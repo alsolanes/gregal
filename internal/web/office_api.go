@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"gregal/internal/pdfdoc"
 	"gregal/internal/tools"
 )
 
@@ -293,7 +294,8 @@ func (s *Server) handleOfficeRender(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		writeJSON(w, map[string]any{"report": out, "images": imgs, "engine": tools.PdfRenderAvailable()})
+		pages, _ := pdfdoc.PageCount(r.Context(), d.path)
+		writeJSON(w, map[string]any{"report": out, "images": imgs, "pages": pages, "engine": tools.PdfRenderAvailable()})
 		return
 	}
 	out, imgs, err := tools.OfficeRender(r.Context(), tools.RenderOpts{Path: d.path, Pages: req.Pages})

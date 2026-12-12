@@ -65,13 +65,18 @@ object TaskWatch {
         }
     }
 
-    /** Permisos i preguntes pendents: un sol avís «Gregal t'espera», que obre la Feina. */
+    /** Una sola conversa pendent hi porta directament. Feina reuneix les de diversos fils. */
     fun asks(ctx: Context, origin: String, asks: List<GregalApi.WindAsk>, notify: Boolean) {
         val key = "asks_$origin"
         val seen = prefs(ctx).getStringSet(key, emptySet()).orEmpty()
         prefs(ctx).edit().putStringSet(key, asks.map { it.key }.toSet()).apply()
         // Resolts en un altre lloc: fora l'avís.
         if (asks.isEmpty() && seen.isNotEmpty()) GregalNotifications.needsYouDone(ctx, origin)
-        if (notify && TaskWatchLogic.newAsks(seen, asks).isNotEmpty()) GregalNotifications.needsYou(ctx, origin, "screen:feina")
+        if (notify && TaskWatchLogic.newAsks(seen, asks).isNotEmpty()) {
+            val dest = asks.map { it.wind to it.thread }.distinct().singleOrNull()
+            if (dest != null && dest.first.isNotBlank() && dest.second.startsWith("company-")) {
+                GregalNotifications.needsYou(ctx, origin, "wind:${dest.first}", session = dest.second)
+            } else GregalNotifications.needsYou(ctx, origin, "screen:feina")
+        }
     }
 }

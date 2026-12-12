@@ -28,12 +28,21 @@ const TYPES = {
 async function prepare({ binary, dir, version, run = execFileP }) {
   if (!binary || !dir || !version) return null;
   const target = path.join(dir, version);
-  if (fs.existsSync(path.join(target, "ui.json"))) return target;
+  // Dues compilacions locals poden tenir la mateixa versió.
+  const stat = fs.statSync(binary, { throwIfNoEntry: false });
+  const stamp = stat ? `${stat.size}:${stat.mtimeMs}` : "";
+  const marker = ".backend";
+  if (fs.existsSync(path.join(target, "ui.json"))) {
+    try {
+      if (fs.readFileSync(path.join(target, marker), "utf8") === stamp) return target;
+    } catch { /* Actualitza també les còpies antigues sense marca. */ }
+  }
   const tmp = `${target}.tmp-${process.pid}`;
   try {
     fs.rmSync(tmp, { recursive: true, force: true });
     await run(binary, ["--export-ui", tmp]);
     if (!fs.existsSync(path.join(tmp, "ui.json"))) throw new Error("export-ui sense ui.json");
+    fs.writeFileSync(path.join(tmp, marker), stamp);
     fs.rmSync(target, { recursive: true, force: true });
     fs.renameSync(tmp, target);
   } catch (e) {

@@ -21,7 +21,9 @@ export function placeMenu(info, en) {
 
 export const placeSwitch = {
   init() {
-    const foot = document.querySelector('#side .side-foot');
+    // Vents ja inclou el canvi de servidor a Configuració > Compte.
+    if (window.gregalProduct === 'vents') return;
+    const foot = document.getElementById('sideMeMenu') || document.querySelector('#side .side-foot');
     const d = window.gregalDesktop;
     const menu = foot && placeMenu(placeInfo(d, location), (document.documentElement.lang || '').startsWith('en'));
     if (!menu || document.getElementById('placeSwitch')) return;
@@ -80,8 +82,8 @@ export const placeSwitch = {
       btn.setAttribute('aria-expanded', String(!pop.hidden));
     };
     document.addEventListener('click', e => { if (!wrap.contains(e.target)) close(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { close(); btn.focus(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(); btn.focus(); } }, true);
     wrap.append(pop, btn);
-    foot.insertBefore(wrap, document.getElementById('sideMe'));
+    foot.append(wrap);
   },
 };

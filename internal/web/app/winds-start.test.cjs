@@ -1405,3 +1405,20 @@ async function talkThenRepaint() {
   seen.push(f.page.querySelector('.vw-messages').classList.contains('vw-opening'));
   return { ...f, seen };
 }
+
+test('choosing a specialist on the start page keeps the draft and starts a fresh private thread', async () => {
+  const f = await boot();
+  const field = f.page.querySelector('textarea');
+  field.value = 'Busca concerts';
+  field.oninput();
+  const pick = f.page.querySelector('.vw-select');
+  assert.equal(pick.hidden, false);
+  const select = pick.querySelector('select');
+  select.value = 'xaloc';
+  select.onchange();
+  assert.equal(field.value, 'Busca concerts');
+  await f.page.querySelector('.vw-composer').requestSubmit();
+  await settle();
+  assert.deepEqual(f.requests.find(r => r.url === '/api/winds/chat/stream').body,
+    { wind: 'xaloc', session: 'company-xaloc-s9', message: 'Busca concerts' });
+});

@@ -397,7 +397,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			// aquesta): el pas es refà amb el missatge ja a l'historial.
 			ctx, tallaPas := context.WithCancel(ctx)
 			fiCrida := s.steerModelCall(tallaPas)
-			content, raonament, calls, err := cond.PasModel(ctx, pas, agent.GateSpecs(ctx, s.id, agent.SpecsForHist(mode, s.cfg.CompactFor(role), pas.Hist)),
+			content, raonament, calls, err := cond.PasModel(ctx, pas, localToolMenu(p.BaseURL, agent.GateSpecs(ctx, s.id, agent.SpecsForHist(mode, s.cfg.CompactFor(role), pas.Hist))),
 				func(tok string) { emit("token", map[string]string{"text": tok}) }, nil)
 			interromput := fiCrida()
 			tallaPas()
@@ -445,6 +445,9 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				emit("lane", lanePayload(lane))
 			}
 			outs := agent.RunCalls(pas.Calls, nil, func(_ int, c llm.ToolCall) agent.Execucio {
+				if runCtx.Err() != nil {
+					return agent.Execucio{Call: c}
+				}
 				out, imgs := s.execToolCtx(runCtx, c, workspace)
 				return agent.Execucio{Call: c, Sortida: out, Imatges: imgs}
 			})

@@ -3,13 +3,16 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"gregal/internal/agent"
@@ -577,10 +580,21 @@ func (s *Server) finishCrewRun(rot Rotllana, st *crewState, lead companion.Wind,
 }
 
 func removeCrewRunState(s *Server, rotID string) error {
-	if err := os.Remove(crewStatePath(s, rotID)); err != nil && !os.IsNotExist(err) {
-		return err
+	// A Windows, una lectura simultània pot impedir l'esborrat i deixar
+	// un resultat ja lliurat pendent per sempre. Només repetim l'esborrat.
+	const sharingViolation = syscall.Errno(32)
+	file := crewStatePath(s, rotID)
+	for delay := 5 * time.Millisecond; ; delay *= 2 {
+		err := os.Remove(file)
+		if err == nil || os.IsNotExist(err) {
+			break
+		}
+		if runtime.GOOS != "windows" || !errors.Is(err, sharingViolation) || delay > 160*time.Millisecond {
+			return err
+		}
+		time.Sleep(delay)
 	}
-	if err := syncDir(filepath.Dir(crewStatePath(s, rotID))); err != nil && !os.IsNotExist(err) {
+	if err := syncDir(filepath.Dir(file)); err != nil && !os.IsNotExist(err) {
 		return err
 	}
 	clearCrewRun(s, rotID)

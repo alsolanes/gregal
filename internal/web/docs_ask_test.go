@@ -87,6 +87,25 @@ func TestDocAskEditsTheDocument(t *testing.T) {
 		t.Fatalf("el document no ha canviat: %s", d.Markdown())
 	}
 
+	if !strings.Contains(body, "event: undo") || s.docUndo == nil {
+		t.Fatal("missing undo point")
+	}
+	undo := func(token string) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/docs/"+d.ID+"/undo", strings.NewReader(`{"token":"`+token+`"}`))
+		req.SetPathValue("id", d.ID)
+		s.handleDocUndo(rec, req)
+		return rec.Code
+	}
+	token := s.docUndo.token
+	if undo("wrong") != 409 || undo(token) != 200 || undo(token) != 409 {
+		t.Fatal("undo must be scoped and single-use")
+	}
+	restored, err := st.Get(d.ID)
+	if err != nil || restored.Markdown() != "Primer esborrany" || restored.Version <= d.Version {
+		t.Fatal("bad restore", restored, err)
+	}
+
 	// Sense missatge, 400; un document que no hi és, 404.
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/api/docs/"+d.ID+"/ask", strings.NewReader(`{"message":"  "}`))
@@ -101,5 +120,114 @@ func TestDocAskEditsTheDocument(t *testing.T) {
 	s.handleDocAsk(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("document que no hi és: %d", rec.Code)
+	}
+}
+
+func TestDocsPhotoOrigins(t *testing.T) {
+	for _, host := range []string{"upload.wikimedia.org", "thumb.wikimedia.org"} {
+		if !docPhotoURL("https://" + host + "/wikipedia/commons/thumb/a/a1/img.jpg") {
+			t.Fatal(host)
+		}
+	}
+	for _, raw := range []string{"https://example.com/wikipedia/commons/example.png", "https://upload.wikimedia.org/other", "https://upload.wikimedia.org/wikipedia/commons/../example", "http://thumb.wikimedia.org/wikipedia/commons/a"} {
+		if docPhotoURL(raw) {
+			t.Fatal(raw)
+		}
+	}
+}
+
+func TestDocsUndoRespectsLaterEdits(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	st, err := gdocs.OpenAt(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := st.CreateSheet("Budget", "Costs", gdocs.AuthorUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := start.Blocks[0].ID
+	changed, err := st.SetCells(start.ID, id, map[string]string{"A1": "9"}, gdocs.AuthorAgent, start.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manual, err := st.SetCells(start.ID, id, map[string]string{"B2": "23"}, gdocs.AuthorUser, changed.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = st.RestoreEdit(start, changed.Version); err != gdocs.ErrNewerVersion {
+		t.Fatal("stale restore", err)
+	}
+	current, _ := st.Get(start.ID)
+	if current.Version != manual.Version || current.Blocks[0].Cells["B2"] != "23" {
+		t.Fatal("lost edit")
+	}
+}
+
+func TestDeckPaletteChangesAreLocalAndReversible(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	st, err := gdocs.OpenAt(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := st.CreateDeck("Estiu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch, stop := st.Watch(d.ID)
+	defer stop()
+	if _, err = docTheme(st, d.ID, `{"style":"editorial","label":"Estiu a la mar","accent":"#ff5522","dark":"012345"}`); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := st.Get(d.ID)
+	p := gdocs.ThemeOf(first.Theme)
+	checkSummerPalette(t, first.Theme)
+	select {
+	case c := <-ch:
+		if c.Op != "theme" || c.Theme != first.Theme {
+			t.Fatal(c)
+		}
+	default:
+		t.Fatal("no theme update")
+	}
+	if _, err = docTheme(st, d.ID, `{"accent":"invalid"}`); err == nil {
+		t.Fatal("invalid color accepted")
+	}
+	if _, err = docTheme(st, d.ID, `{"accent":"#AA3300"}`); err != nil {
+		t.Fatal(err)
+	}
+	second, _ := st.Get(d.ID)
+	q := gdocs.ThemeOf(second.Theme)
+	if q.Dark != p.Dark || q.Accent != "AA3300" || q.Label != p.Label || q.BodyFont != p.BodyFont {
+		t.Fatal(q)
+	}
+	restored, err := st.RestoreEdit(first, second.Version)
+	if err != nil || restored.Theme != first.Theme {
+		t.Fatal("undo", err)
+	}
+}
+
+func TestPhotoSubject(t *testing.T) {
+	for _, c := range []struct {
+		title, subject string
+		want           bool
+	}{
+		{"Costa_Brava,_Catalunya.jpg", "Costa Brava", true},
+		{"Panoràmica de Cadaqués", "cadaques", true},
+		{"Coast of Malta", "Costa Brava", false},
+		{"Malta", "Mal", false},
+		{"Waves", "", true},
+	} {
+		if photoMatches(c.title, c.subject) != c.want {
+			t.Error(c)
+		}
+	}
+}
+
+func checkSummerPalette(t *testing.T, name string) {
+	t.Helper()
+	p := gdocs.ThemeOf(name)
+	if p.Label != "Estiu a la mar" || p.Accent != "FF5522" || p.Dark != "012345" || p.HeadingFont != "Georgia" {
+		t.Fatalf("palette: %#v", p)
 	}
 }
