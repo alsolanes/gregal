@@ -648,6 +648,8 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
 /** La versió instal·lada, «Comprova actualitzacions» i, si n'hi ha una de nova, la targeta per baixar-la: a Configuració, sense entrar enlloc. */
 @Composable
 internal fun AppVersionBlock(vm: GregalViewModel, idioma: String) {
+    val pkg = androidx.compose.ui.platform.LocalContext.current.packageName
+    val hasUpdates = androidOtaUrl(pkg).isNotBlank()
     val updateMsg by vm.updateMsg.collectAsState()
     val info by vm.update.collectAsState()
     val prog by vm.updateProg.collectAsState()
@@ -662,7 +664,7 @@ internal fun AppVersionBlock(vm: GregalViewModel, idioma: String) {
                     Icon(Icons.Rounded.SystemUpdate, null, tint = Lila, modifier = Modifier.size(24.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Gregal Android", color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
+                    Text(if (pkg.endsWith(".vents")) "Gregal Vents" else "Gregal Android", color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
                     Text("${vm.versionNameInstalada()} · vc${vm.versionCodeInstalada()}", color = Muted, fontSize = GregalSize.small)
                 }
             }
@@ -671,7 +673,13 @@ internal fun AppVersionBlock(vm: GregalViewModel, idioma: String) {
                 Text(updateMsg, color = Tinta, fontSize = GregalSize.small, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(14.dp))
-            OutlinedButton(onClick = { vm.checkUpdate() }, modifier = Modifier.fillMaxWidth()) {
+            Text(when {
+                !hasUpdates && idioma == "en" -> "This edition has no update channel. GitHub updates are available in Gregal Vents."
+                !hasUpdates -> "Aquesta edició no té canal d’actualitzacions. Gregal Vents rep les noves versions de GitHub."
+                idioma == "en" -> "Gregal checks for updates while open. Confirm installation in Android."
+                else -> "Gregal comprova si hi ha noves versions mentre és obert. Android et demanarà confirmar la instal·lació."
+            }, color = Muted, fontSize = GregalSize.small, lineHeight = 19.sp)
+            if (hasUpdates) OutlinedButton(onClick = { vm.checkUpdate() }, enabled = prog < 0, modifier = Modifier.fillMaxWidth()) {
                 Text(t("app.settings.checkUpdates"), color = Sea, maxLines = 1)
             }
         }

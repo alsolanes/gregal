@@ -167,7 +167,16 @@ fun avisAmagat(latest: Int, skipped: Int): Boolean = skipped > 0 && latest <= sk
  * una release nova no sortia fins a tancar-la del tot. Una hora d'espera
  * perquè cada tornada no truqui el servidor.
  */
-fun tocaComprovarDeNou(ultimaMs: Long, araMs: Long): Boolean = araMs - ultimaMs >= 60 * 60 * 1000L
+internal const val UPDATE_RETRY_MS = 5 * 60 * 1000L
+fun tocaComprovarDeNou(ultimaMs: Long, araMs: Long, failed: Boolean = false): Boolean =
+    ultimaMs == 0L || araMs < ultimaMs || araMs - ultimaMs >= (if (failed) UPDATE_RETRY_MS else 60 * 60 * 1000L)
+
+/** Never let a cached offer hide a newer release, even after skipping the old one. */
+internal fun resolveUpdate(fresh: UpdateInfo?, cached: UpdateInfo?, actual: Int, url: String): UpdateInfo? {
+    fun valid(info: UpdateInfo) = info.versionCode > 0 && info.versionName.isNotBlank() &&
+        manifestPlausible(info) && isTrustedDownloadUrl(url, info.downloadUrl)
+    return fresh?.takeIf(::valid) ?: cached?.takeIf { valid(it) && it.hiHaNova(actual) }
+}
 
 
 /** ABIs del mòbil per ordre de preferència, per triar l'APK del manifest. */
@@ -176,6 +185,8 @@ fun abisDelMobil(): List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
 /** Llegeix una URL absoluta sense token (manifest i APK són públics). */
 fun fetchTextAbsolut(url: String, timeoutMs: Int = 10_000): String {
     val c = URL(url).openConnection() as HttpURLConnection
+    c.useCaches = false
+    c.setRequestProperty("Cache-Control", "no-cache")
     c.connectTimeout = timeoutMs
     c.readTimeout = timeoutMs
     c.setRequestProperty("User-Agent", "Gregal-Android")

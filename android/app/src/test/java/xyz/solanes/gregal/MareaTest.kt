@@ -204,4 +204,22 @@ class OtaTest {
         // El manifest i l'APK de la release viuen al mateix host.
         assertTrue(isTrustedDownloadUrl(vents, "https://github.com/alsolanes/gregal/releases/download/v1.23.0/Gregal-Vents-1.35.0.apk"))
     }
+
+    @Test fun novaVersioPrevalSobreLaCacheIMantéElCanal() {
+        val url = ANDROID_OTA_URL_VENTS
+        val old = UpdateInfo(versionCode = 311, versionName = "2.1.1-vents", downloadUrl = "https://github.com/old.apk")
+        val fresh = old.copy(versionCode = 312, versionName = "2.1.2-vents")
+        assertEquals(fresh, resolveUpdate(fresh, old, 310, url))
+        assertEquals(old, resolveUpdate(null, old, 310, url))
+        assertNull(resolveUpdate(null, old, 311, url))
+        assertNull(resolveUpdate(null, old.copy(downloadUrl = "https://example.org/a.apk"), 310, url))
+        assertNull(resolveUpdate(null, old.copy(sha256 = "bad"), 310, url))
+    }
+
+    @Test fun reintentaDespresDePerdreLaXarxa() {
+        assertFalse(tocaComprovarDeNou(1000L, 300999L, failed = true))
+        assertTrue(tocaComprovarDeNou(1000L, 301000L, failed = true))
+        assertFalse(tocaComprovarDeNou(1000L, 301000L))
+        assertTrue(tocaComprovarDeNou(1000L, 900L))
+    }
 }

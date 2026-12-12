@@ -229,7 +229,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _updateMsg.value = appText("app.update.skipped", r.latestVersion)
     }
 
-    private fun aplicaResultat(r: UpdateCheckResult, silent: Boolean) {
+    private fun aplicaResultat(r: UpdateCheckResult, silent: Boolean, repeated: Boolean) {
         _update.value = r
         if (!r.isAvailable) {
             _updateMsg.value = if (r.latestVersion.isBlank()) appText("app.update.unavailable")
@@ -238,83 +238,72 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
         _updateMsg.value = appText("app.update.availableStatus", r.latestVersion, r.currentVersion)
         val skipped = prefsStore?.updateSkipped ?: 0
-        if (silent && avisAmagat(r.latestVersionCode, skipped)) return
+        if (repeated || (silent && avisAmagat(r.latestVersionCode, skipped))) return
         avisaActualitzacio(appContext, r.latestVersion, r.changelog)
         _avisObert.value = true
     }
 
-    /**
-     * Comprova si hi ha versió nova. `silent` = arrencada: no diu res si no
-     * n'hi ha o si l'has silenciada, però avisa per notificació si en surt.
-     */
     private val otaUrl: String get() = androidOtaUrl(appContext.packageName)
 
     private var lastUpdateCheckMs = 0L
+    private var updateFailed = false
+    private var updateJob: Job? = null
+    private var manualCheck = false
 
-    /** Comprovació silenciosa en passar a primer pla (també a l'arrencada), com a molt un cop per hora. */
     fun checkUpdateIfStale() {
-        val ara = System.currentTimeMillis()
-        if (!tocaComprovarDeNou(lastUpdateCheckMs, ara)) return
-        lastUpdateCheckMs = ara
-        checkUpdate(silent = true)
+        if (tocaComprovarDeNou(lastUpdateCheckMs, System.currentTimeMillis(), updateFailed)) checkUpdate(silent = true)
     }
 
     fun checkUpdate(silent: Boolean = false) {
-        if (otaUrl.isBlank()) return
-        viewModelScope.launch {
-            if (!silent) _updateMsg.value = appText("app.update.checking")
+        val url = otaUrl
+        if (url.isBlank() || _updateProg.value >= 0) return
+        if (!silent) {
+            manualCheck = true
+            _updateMsg.value = appText("app.update.checking")
+        }
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch {
             val actual = versionCodeInstalada()
-            val res = withContext(Dispatchers.IO) {
-                // Primer la caché (6 h): no truquem el servidor a cada
-                // arrencada, i si la xarxa falla encara serveix.
-                val cau = llegeixCache(appContext.cacheDir, System.currentTimeMillis(), abisDelMobil())
-                if (cau != null && cau.hiHaNova(actual) && isTrustedDownloadUrl(otaUrl, cau.downloadUrl)) {
-                    return@withContext UpdateCheckResult(
-                        isAvailable = true, latestVersion = cau.versionName,
-                        currentVersion = versionNameInstalada(), changelog = cau.changelog,
-                        downloadUrl = cau.downloadUrl, latestVersionCode = cau.versionCode,
-                        sha256 = cau.sha256, sizeBytes = cau.midaDeclarada(),
-                    )
-                }
-                var text: String? = null
-                var últimError = ""
-                for (intent in 0 until 3) {
+            var error = ""
+            val (info, online) = withContext(Dispatchers.IO) {
+                val abis = abisDelMobil()
+                for (attempt in 0 until 3) {
                     try {
-                        text = fetchTextAbsolut(otaUrl)
+                        val text = fetchTextAbsolut(url)
+                        val fresh = resolveUpdate(parseUpdateText(text, abis), null, actual, url)
+                        if (fresh != null) {
+                            desaCache(appContext.cacheDir, text, System.currentTimeMillis())
+                            return@withContext fresh to true
+                        }
+                        error = ""
                         break
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-                        últimError = e.message ?: "xarxa"
-                        if (intent < 2) delay(2000L * (1L shl intent))
+                        error = e.message.orEmpty()
+                        if (attempt < 2) delay(2000L shl attempt)
                     }
                 }
-                val cos = text
-                if (cos == null) {
-                    // Sense xarxa: si la caché (encara que sigui vella) diu
-                    // que n'hi ha, val més avisar que callar.
-                    if (cau != null && cau.hiHaNova(actual)) {
-                        return@withContext UpdateCheckResult(
-                            isAvailable = true, latestVersion = cau.versionName,
-                            currentVersion = versionNameInstalada(), changelog = cau.changelog,
-                            downloadUrl = cau.downloadUrl, latestVersionCode = cau.versionCode,
-                            sha256 = cau.sha256, sizeBytes = cau.midaDeclarada(),
-                        )
-                    }
-                    _updateMsg.value = appText("app.update.checkFailed", últimError)
-                    return@withContext UpdateCheckResult(currentVersion = versionNameInstalada())
-                }
-                val info = parseUpdateText(cos, abisDelMobil())
-                if (!manifestPlausible(info) || !isTrustedDownloadUrl(otaUrl, info.downloadUrl)) {
-                    return@withContext UpdateCheckResult(currentVersion = versionNameInstalada())
-                }
-                desaCache(appContext.cacheDir, cos, System.currentTimeMillis())
-                UpdateCheckResult(
-                    isAvailable = info.hiHaNova(actual), latestVersion = info.versionName,
-                    currentVersion = versionNameInstalada(), changelog = info.changelog,
-                    downloadUrl = info.downloadUrl, latestVersionCode = info.versionCode,
-                    sha256 = info.sha256, sizeBytes = info.midaDeclarada(),
-                )
+                val cache = llegeixCache(appContext.cacheDir, System.currentTimeMillis(), abis)
+                resolveUpdate(null, cache, actual, url) to false
             }
-            aplicaResultat(res, silent)
+            lastUpdateCheckMs = System.currentTimeMillis()
+            updateFailed = !online
+            val automatic = !manualCheck
+            manualCheck = false
+            if (info == null) {
+                _updateMsg.value = if (error.isBlank()) appText("app.update.unavailable")
+                    else appText("app.update.checkFailed", error)
+                return@launch
+            }
+            val repeated = automatic && _update.value?.latestVersionCode == info.versionCode
+            if (!info.hiHaNova(actual)) _avisObert.value = false
+            aplicaResultat(UpdateCheckResult(
+                isAvailable = info.hiHaNova(actual), latestVersion = info.versionName,
+                currentVersion = versionNameInstalada(), changelog = info.changelog,
+                downloadUrl = info.downloadUrl, latestVersionCode = info.versionCode,
+                sha256 = info.sha256, sizeBytes = info.midaDeclarada(),
+            ), automatic, repeated)
         }
     }
 
