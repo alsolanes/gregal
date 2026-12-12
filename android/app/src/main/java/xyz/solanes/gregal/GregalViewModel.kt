@@ -412,7 +412,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _temaApp.value = p.temaApp
         _accent.value = p.accent
         _chatLook.value = p.chatLook
-        _windAutonomous.value = p.windAutonomous
+        _windAutonomous.value = p.autonomousFor(_conn.value)
         _idioma.value = p.idioma
         _idiomaChoice.value = p.idiomaChoice
         _expressiveMotion.value = p.expressiveMotion
@@ -680,7 +680,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun setWindAutonomous(windId: String, on: Boolean) {
         val next = WindAutonomy.toggle(_windAutonomous.value, windId, on)
         _windAutonomous.value = next
-        if (::prefsStore.isInitialized) prefsStore.windAutonomous = next
+        if (::prefsStore.isInitialized) prefsStore.saveAutonomous(_conn.value, next)
     }
 
     /**
@@ -917,6 +917,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         windHistoryRequests.clear()
         selectedWindThreads.clear()
         _windThreads.value = emptyList()
+        _webs.value = WebsState()
+        websRequest++
         _windSessions.value = emptyMap()
         _windSessionsLoading.value = emptySet()
         rotllanaHistoryRequests.clear()
@@ -1290,23 +1292,26 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     val maletaError: StateFlow<String?> = _maletaError.asStateFlow()
     internal val webs: StateFlow<WebsState> = _webs.asStateFlow()
 
+    private var websRequest = 0L
+
     fun loadWebs() {
+        val request = ++websRequest
         val c = _conn.value
         viewModelScope.launch {
             try {
                 val items = withContext(Dispatchers.IO) {
                     val api = c.api()
                     // Cada part per separat: els túnels són només de l'administrador (403 si no).
-                    val shares = runCatching { api.get("/api/shares") }.getOrNull()
-                    val apps = runCatching { api.get("/api/apps") }.getOrNull()
-                    val powers = runCatching { api.get("/api/server/powers") }.getOrNull()
+                    val (shares, apps, powers) = listOf("shares", "apps", "server/powers").map { route ->
+                        async { runCatching { api.get("/api/$route") }.getOrNull() }
+                    }.map { it.await() }
                     if (shares == null && apps == null && powers == null) throw java.io.IOException("no server")
                     parseWebs(api.base, shares, apps, powers)
                 }
-                _webs.value = WebsState(items, loaded = true)
+                if (request == websRequest) _webs.value = WebsState(items, loaded = true)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                _webs.value = _webs.value.copy(loaded = true, error = e.message.orEmpty())
+                if (request == websRequest) _webs.value = _webs.value.copy(loaded = true, error = e.message.orEmpty())
             }
         }
     }
@@ -1912,6 +1917,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     fun setConn(c: Conn) {
         if (_conn.value != c) resetServerState()
         _conn.value = c
+        if (::prefsStore.isInitialized) _windAutonomous.value = prefsStore.autonomousFor(c)
     }
 
     /**
@@ -7267,7 +7273,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     val buf = WindStreamText()
                     val r = withContext(Dispatchers.IO) {
-                        source.api().windChatStream(windId, "", cont = true, session = thread) { e ->
+                        source.api().windChatStream(windId, "", cont = true, session = thread, autonomous = windId in _windAutonomous.value) { e ->
                             if (!isCompanionOrigin(source, epoch)) return@windChatStream
                             when (e) {
                                 // Batec del transport: el servidor és viu, no és progrés.
@@ -7324,7 +7330,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 } catch (_: WindStreamUnavailable) {
                     dropStreamingBubble(windId)
-                    val r = withContext(Dispatchers.IO) { source.api().windChat(windId, "", cont = true, session = thread) }
+                    val r = withContext(Dispatchers.IO) { source.api().windChat(windId, "", cont = true, session = thread, autonomous = windId in _windAutonomous.value) }
                     if (isCompanionOrigin(source, epoch)) {
                         val cur = _windChat.value[windId].orEmpty()
                         val idx = cur.indexOfLast { it.from == "pet" && !it.streaming && it.kind != "doc" }

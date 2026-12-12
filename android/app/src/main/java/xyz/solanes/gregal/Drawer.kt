@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Visibility
@@ -144,6 +146,23 @@ fun GregalDrawerContent(
                 // Avui, les converses i els vents són a la barra de baix: aquí només el que no hi és (2026-12).
                 Spacer(Modifier.height(4.dp))
                 DrawerRow(codeNewLabel(lang), false, { close(); vm.codeInVents() }, Icons.Rounded.Code)
+                DrawerRow(webCopy(lang, "title"), screen == Screen.Webs, { nav(Screen.Webs) }, Icons.Rounded.Language)
+                val auto by vm.windAutonomous.collectAsState()
+                val enabled = "gregal" in auto
+                val conn by vm.conn.collectAsState()
+                var confirmAuto by remember(conn) { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .toggleable(enabled, role = androidx.compose.ui.semantics.Role.Switch) {
+                        if (it) confirmAuto = true else vm.setWindAutonomous("gregal", false)
+                    }.testTag("drawer-autonomy").padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Gregal · " + tr(lang, "app.autonomous.menu"), color = Ink,
+                        fontSize = GregalSize.body, modifier = Modifier.weight(1f))
+                    Switch(checked = enabled, onCheckedChange = null)
+                }
+                if (confirmAuto) AutonomyConfirmDialog(lang, "Gregal",
+                    onConfirm = { confirmAuto = false; vm.setWindAutonomous("gregal", true) },
+                    onDismiss = { confirmAuto = false })
                 // GitHub és de l'administrador del servidor, i al dispositiu no hi ha la CLI gh: només en remot.
                 val admin by vm.isAdmin.collectAsState()
                 if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)

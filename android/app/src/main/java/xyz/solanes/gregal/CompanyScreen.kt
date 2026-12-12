@@ -1345,7 +1345,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val turnActionsAll by vm.turnActions.collectAsState()
     val msgs = chats[wind.id].orEmpty()
     // El visor (Viewer.kt) passa d'una cosa ensenyada a l'altra d'aquesta conversa.
-    ViewerItemsFrom(msgs.filter { it.from != "user" && !it.streaming }.map { it.text })
+    ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
     val clipboard = LocalClipboardManager.current
     var field by rememberSaveable(wind.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val accent = Color(wind.argb)
@@ -1407,7 +1407,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
     shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
     ThreadReadEffect(chatConn, wind.id, openNewsTs)
-    FocusMessageEffect("wind:${wind.id}", listState, msgs.map { it.id })
+    ChatMessageFocus("wind:${wind.id}", listState, msgs)
     val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 })
     FollowChatJump(vm, "wind:" + wind.id, follow)
     var liveFrom by remember(wind.id) { mutableIntStateOf(Int.MAX_VALUE) }
@@ -1866,7 +1866,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     val busy = localRotBusy + remoteRot.rotllanes
     val live by vm.windLive.collectAsState()
     val msgs = chats[rot.id].orEmpty()
-    ViewerItemsFrom(msgs.filter { it.from != "user" && !it.streaming }.map { it.text })
+    ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
     val clipboard = LocalClipboardManager.current
     var field by rememberSaveable(rot.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     var groupProfile by remember(rot.id) { mutableStateOf(false) }
@@ -1912,6 +1912,10 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     // El debat de la colla (discussió i progrés) es plega: cada tirada és una
     // línia que s'obre amb un toc. Clau: l'índex del primer missatge de la tirada.
     val openDebates = remember(rot.id) { mutableStateListOf<Int>() }
+    ChatMessageFocus("rot:${rot.id}", listState, msgs) { idx ->
+        val run = debateRunStart(msgs, idx)
+        if (run >= 0 && run !in openDebates) openDebates.add(run)
+    }
     Box(Modifier.fillMaxSize().background(Pagina)) {
         Column(Modifier.fillMaxSize()) {
         val crewSteps by vm.crewStep.collectAsState()

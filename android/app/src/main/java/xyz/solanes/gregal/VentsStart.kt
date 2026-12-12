@@ -231,10 +231,14 @@ internal fun startActions(lang: String): List<StartAction> = if (lang == "en") l
 internal fun serverActions(lang: String): List<StartAction> = if (lang == "en") listOf(
     StartAction("site", "Build a website", "Build and test on my server", "Build and test a website on my server for "),
     StartAction("project", "Edit project", "Resume an existing project", "In the existing project "),
+    StartAction("app", "Build an app", "Choose features", "Build and test an app that "),
+    StartAction("review", "Analyze code", "Read-only review", "Analyze this existing project without changing files. Summarize the architecture, risks and improvements for "),
     StartAction("advice", "Advice", "Help me decide", "What do you recommend for "),
 ) else listOf(
     StartAction("site", "Crea una web", "Crea i prova al meu servidor", "Crea i prova al meu servidor una web per a "),
     StartAction("project", "Modifica un projecte", "Reprèn un projecte existent", "Al projecte existent "),
+    StartAction("app", "Crea una app", "Defineix les funcions", "Crea i prova una aplicació que "),
+    StartAction("review", "Analitza codi", "Revisió sense canvis", "Analitza aquest projecte sense modificar fitxers. Resumeix l’arquitectura, els riscos i les millores de "),
     StartAction("advice", "Consell", "Ajuda'm a decidir", "Què em recomanes per "),
 )
 
@@ -242,6 +246,7 @@ internal fun serverActions(lang: String): List<StartAction> = if (lang == "en") 
 private fun StartActions(lang: String, draft: String, remote: Boolean, prefill: (String) -> Unit) {
     val acts = if (remote) serverActions(lang) + startActions(lang) else startActions(lang)
     val looks = mapOf(
+        "app" to Icons.Rounded.AutoAwesome, "review" to Icons.Rounded.TravelExplore,
         "site" to Icons.Rounded.Language, "project" to Icons.Rounded.FolderOpen, "advice" to Icons.Rounded.Lightbulb,
         "organize" to Icons.Rounded.EventNote, "research" to Icons.Rounded.TravelExplore,
         "watch" to Icons.Rounded.NotificationsActive, "create" to Icons.Rounded.AutoAwesome,

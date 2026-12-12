@@ -55,6 +55,11 @@ internal data class WebItem(
 
 internal data class WebsState(val items: List<WebItem> = emptyList(), val loaded: Boolean = false, val error: String = "")
 
+private val projectWords = Regex("\\s+")
+
+internal fun matchesProjectQuery(query: String, vararg fields: String): Boolean =
+    query.isBlank() || query.trim().split(projectWords).all { term -> fields.any { it.contains(term, ignoreCase = true) } }
+
 private fun absUrl(base: String, u: String): String {
     val v = u.trim()
     return when {
@@ -154,7 +159,7 @@ private fun shareUrl(ctx: Context, url: String) {
 }
 
 @Composable
-private fun NamedWebRow(lang: String, w: NamedWeb, ctx: Context, act: (String, String, JSONObject) -> Unit) {
+private fun NamedWebRow(lang: String, w: NamedWeb, ctx: Context, review: () -> Unit, act: (String, String, JSONObject) -> Unit) {
     var askPublic by remember { mutableStateOf(false) }
     val dot = when (w.state) { "live" -> Green; "check_failed" -> Red; else -> Sand }
     Column(
@@ -174,6 +179,7 @@ private fun NamedWebRow(lang: String, w: NamedWeb, ctx: Context, act: (String, S
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (w.version > 0) {
                 WebAction(tr(lang, "webs.open")) { act(w.name, "open", JSONObject()) }
+                WebAction(if (lang == "en") "Analyze" else "Analitza", review)
                 WebAction(tr(lang, "webs.share")) { shareUrl(ctx, w.url) }
             }
             if (w.canUndo) WebAction(tr(lang, "webs.undo")) { act(w.name, "undo", JSONObject()) }
@@ -222,10 +228,10 @@ internal fun webCopy(lang: String, key: String): String {
         "running" -> if (en) "running" else "en marxa"
         "starting" -> if (en) "starting" else "arrencant"
         "restarting" -> if (en) "restarting" else "reiniciant"
-        "crashed" -> if (en) "crashed" else "ha petat"
+        "crashed" -> if (en) "crashed" else "s’ha interromput"
         "stopped" -> if (en) "stopped" else "aturada"
         "published" -> if (en) "published" else "publicada"
-        "open" -> if (en) "open" else "oberta"
+        "opened" -> if (en) "open" else "oberta"
         else -> key
     }
 }
@@ -253,17 +259,37 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     // Webs amb nom (B11): les porta /api/webs, sense passar pel ViewModel.
-    var named by remember { mutableStateOf(NamedWebs()) }
+    val conn by vm.conn.collectAsState()
+    var named by remember(conn) { mutableStateOf(NamedWebs()) }
+    var query by remember(conn) { mutableStateOf("") }
+    var review by remember(conn) { mutableStateOf<String?>(null) }
+    val en = lang == "en"
+    val busy by vm.windBusy.collectAsState()
+    review?.let { site ->
+        var prompt by remember(site) { mutableStateOf(if (en)
+            "Analyze the existing site /share/$site/ and its source. Explain how it works, identify issues and suggest improvements. Do not edit or publish."
+        else "Analitza la web existent /share/$site/ i el seu codi. Explica com funciona, detecta problemes i proposa millores. No modifiquis ni publiquis res.") }
+        AlertDialog(onDismissRequest = { review = null },
+            title = { Text(if (en) "Ask Gregal" else "Pregunta a Gregal") },
+            text = { OutlinedTextField(prompt, { prompt = it }, minLines = 4, maxLines = 8, label = { Text(site) }) },
+            dismissButton = { TextButton(onClick = { review = null }) { Text(tr(lang, "app.photo.cancel")) } },
+            confirmButton = { Button(enabled = prompt.isNotBlank() && "gregal" !in busy, onClick = {
+                if (vm.startWindConversation("gregal", prompt)) review = null
+            }) { Text(if ("gregal" in busy) (if (en) "Busy" else "Ocupat") else (if (en) "Send" else "Envia")) } })
+    }
+    val websites = remember(named, query) { named.sites.filter { matchesProjectQuery(query, it.name, it.host, it.url) } }
+    val entries = remember(st.items, query) { st.items.filter { matchesProjectQuery(query, it.name, it.url) } }
     val reloadNamed: suspend () -> Unit = {
-        val api = vm.conn.value.api()
+        val api = conn.api()
         withContext(Dispatchers.IO) { runCatching { api.get("/api/webs") }.getOrNull() }
             ?.let { named = parseNamedWebs(api.base, it) }
     }
     val namedAction: (String, String, JSONObject) -> Unit = { name, action, body ->
         scope.launch {
             try {
-                val api = vm.conn.value.api()
+                val api = conn.api()
                 val out = withContext(Dispatchers.IO) { api.post("/api/webs/" + Uri.encode(name) + "/" + action, body) }
+                if (conn != vm.conn.value) return@launch
                 if (action == "open") openUrl(ctx, absUrl(api.base, out.optString("url")))
                 reloadNamed()
             } catch (e: Exception) {
@@ -274,26 +300,33 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     }
     // Es refresca en entrar i cada 10 s mentre es mira: una app que arrenca o peta es nota.
     // En segon pla no pica: només mentre la pantalla és visible.
-    LifecyclePoll(Unit) { while (true) { vm.loadWebs(); reloadNamed(); delay(10_000) } }
+    LifecyclePoll(conn) { while (true) { vm.loadWebs(); reloadNamed(); delay(10_000) } }
     Scaffold(containerColor = Color.Transparent, topBar = {
         GregalTopBar(webCopy(lang, "title"), lang, onMenu = onMenu,
             actions = { IconButton(onClick = { vm.loadWebs(); scope.launch { reloadNamed() } }) { Icon(Icons.Rounded.Refresh, webCopy(lang, "refresh"), tint = Ink) } })
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
+            if (named.sites.isNotEmpty() || st.items.isNotEmpty() || query.isNotEmpty()) {
+                OutlinedTextField(query, { query = it }, singleLine = true,
+                    placeholder = { Text(if (en) "Search by name or URL" else "Cerca per nom o adreça") },
+                    shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(16.dp))
+            }
+            if (st.error.isNotBlank()) Text(tr(lang, "webs.error"), color = Red, modifier = Modifier.padding(16.dp))
             if (!st.loaded) Text(webCopy(lang, "loading"), color = Muted, modifier = Modifier.padding(20.dp))
-            else if (st.items.isEmpty() && named.sites.isEmpty()) Text(webCopy(lang, "empty"), color = Muted, fontSize = GregalSize.body, lineHeight = 20.sp,
+            else if (entries.isEmpty() && websites.isEmpty()) Text(if (query.isBlank()) webCopy(lang, "empty")
+                else if (en) "No results" else "Cap resultat", color = Muted, fontSize = GregalSize.body, lineHeight = 20.sp,
                 modifier = Modifier.padding(24.dp).testTag("webs-empty"))
             else LazyColumn(Modifier.fillMaxSize().testTag("webs-list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (named.sites.isNotEmpty()) {
+                if (websites.isNotEmpty()) {
                     item(key = "h-named") {
                         Text(tr(lang, "webs.list"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 4.dp, top = 14.dp))
                     }
-                    items(named.sites, key = { "named:" + it.name }) { w -> NamedWebRow(lang, w, ctx, namedAction) }
+                    items(websites, key = { "named:" + it.name }) { w -> NamedWebRow(lang, w, ctx, { review = w.name }, namedAction) }
                 }
                 for ((kind, title) in listOf("site" to "sites", "app" to "apps", "tunnel" to "tunnels")) {
-                    val group = st.items.filter { it.kind == kind }
+                    val group = entries.filter { it.kind == kind }
                     if (group.isEmpty()) continue
                     item(key = "h-$kind") {
                         Text(webCopy(lang, title), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
@@ -309,6 +342,15 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
 @Composable
 private fun WebRow(lang: String, w: WebItem, ctx: Context, vm: GregalViewModel) {
     val ok = Green; val bad = Red; val mid = Sand
+    var pending by remember(w.id) { mutableStateOf<String?>(null) }
+    pending?.let { action ->
+        AlertDialog(onDismissRequest = { pending = null },
+            title = { Text(webCopy(lang, action) + " · " + w.name + "?") },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(tr(lang, "app.photo.cancel")) } },
+            confirmButton = { Button(onClick = { pending = null; vm.webAction(w, action) }) {
+                Text(webCopy(lang, action))
+            } })
+    }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SuperficieAlta.copy(alpha = .5f))
             .border(1.dp, Line, RoundedCornerShape(20.dp)).padding(14.dp).testTag("web-" + w.kind),
@@ -318,7 +360,7 @@ private fun WebRow(lang: String, w: WebItem, ctx: Context, vm: GregalViewModel) 
             Box(Modifier.size(9.dp).clip(CircleShape).background(statusColor(w.status, ok, bad, mid)))
             Text(w.name, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f))
-            Text(webCopy(lang, w.status), color = Muted, fontSize = GregalSize.caption)
+            Text(webCopy(lang, if (w.status == "open") "opened" else w.status), color = Muted, fontSize = GregalSize.caption)
         }
         // Un túnel ja es diu com el seu enllaç: repetir-lo no diu res.
         val link = shortLink(w.url)
@@ -331,13 +373,13 @@ private fun WebRow(lang: String, w: WebItem, ctx: Context, vm: GregalViewModel) 
                 WebAction(webCopy(lang, "copy")) { copyToClipboard(ctx, w.url); vm.notify(webCopy(lang, "copied")) }
             }
             when (w.kind) {
-                "site" -> WebAction(webCopy(lang, "unpublish")) { vm.webAction(w, "unpublish") }
+                "site" -> WebAction(webCopy(lang, "unpublish")) { pending = "unpublish" }
                 "app" -> {
                     if (w.status == "running" || w.status == "starting" || w.status == "restarting") {
                         WebAction(webCopy(lang, "restart")) { vm.webAction(w, "restart") }
                         WebAction(webCopy(lang, "stop")) { vm.webAction(w, "stop") }
                     } else WebAction(webCopy(lang, "restart")) { vm.webAction(w, "restart") }
-                    WebAction(webCopy(lang, "remove")) { vm.webAction(w, "remove") }
+                    WebAction(webCopy(lang, "remove")) { pending = "remove" }
                 }
             }
         }
@@ -348,6 +390,6 @@ private fun WebRow(lang: String, w: WebItem, ctx: Context, vm: GregalViewModel) 
 private fun WebAction(label: String, onClick: () -> Unit) {
     Text(label, color = Ink, fontSize = GregalSize.caption, fontWeight = FontWeight.Medium,
         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Ink.copy(alpha = .07f)).clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp))
+            .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 14.dp))
 }
 
