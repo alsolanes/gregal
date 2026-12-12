@@ -108,7 +108,7 @@ func TestModelProviderConcurrentUpdates(t *testing.T) {
 				close(started)
 				<-release
 			}
-			w.Write([]byte(`{"data":[{"id":"qwen"}]}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":"qwen"}]}`))
 		}))
 		s := goalTestServer(t)
 		s.role = "chat"

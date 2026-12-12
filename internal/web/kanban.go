@@ -414,8 +414,10 @@ func (b *kanbanBoard) watch(c *kanbanCard, t *kanbanTerm) {
 			}
 			// Dins del lock: qui vegi el terminal mort ja hi veu el codi.
 			close(t.done)
-			b.startQueuedLocked()
-			b.saveLocked()
+			if c.term == t {
+				b.startQueuedLocked()
+				b.saveLocked()
+			}
 			b.mu.Unlock()
 			return
 		case <-tick.C:
@@ -743,6 +745,7 @@ func (s *Server) handleKanbanCard(w http.ResponseWriter, r *http.Request) {
 		b.killLocked(c)
 		if c.term != nil {
 			_ = os.Remove(c.term.statusPath)
+			c.term = nil // The detached watcher must not save a deleted card.
 		}
 		for i, x := range b.cards {
 			if x == c {
@@ -750,6 +753,7 @@ func (s *Server) handleKanbanCard(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 		}
+		b.startQueuedLocked()
 		b.saveLocked()
 		writeJSON(w, map[string]any{"ok": true})
 		return

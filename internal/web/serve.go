@@ -4072,7 +4072,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 	includeLocal := r.URL.Query().Get("include_local") == "1"
 	configuredOnly := r.URL.Query().Get("configured_only") == "1" || strings.EqualFold(r.URL.Query().Get("configured_only"), "true")
 	for n, p := range s.cfg.Providers {
-		if configuredOnly && !p.HasAPIKey() && !(includeLocal && keylessLocal(p)) {
+		if configuredOnly && !p.HasAPIKey() && (!includeLocal || !keylessLocal(p)) {
 			continue
 		}
 		provs = append(provs, prov{n, p.BaseURL, p.APIKey})

@@ -357,7 +357,7 @@ func escriuFora(cmd, projecte string) bool {
 		// La carpeta temporal és de pas: un fitxer de prova a /tmp no és
 		// escriure fora (a la prova amb Qwen, un `printf … > /tmp/enc.txt`
 		// per mirar una codificació demanava permís).
-		if dinsTemporal(c) {
+		if tools.TempScratch(c, projecte) {
 			continue
 		}
 		if projecte == "" {
@@ -481,20 +481,6 @@ func sedScriptDades(tok string) bool {
 		return false
 	}
 	return !sedEscriu.MatchString(tok[1 : len(tok)-1])
-}
-
-// dinsTemporal diu si una ordre de shell escriu a /tmp/… o /var/tmp/… (un
-// fitxer de pas), però no la carpeta mateixa. Només els camins literals: la
-// carpeta temporal de l'usuari a Windows (on viuen moltes coses seves) no hi
-// compta.
-func dinsTemporal(path string) bool {
-	p := strings.TrimSpace(filepath.ToSlash(path))
-	for _, t := range []string{"/tmp/", "/var/tmp/"} {
-		if strings.HasPrefix(p, t) && len(p) > len(t) {
-			return true
-		}
-	}
-	return false
 }
 
 // heredocInici reconeix l'obertura d'un heredoc: <<EOF, <<-EOF, <<'EOF', <<"EOF".

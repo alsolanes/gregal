@@ -155,7 +155,7 @@ func resolveWorkDir(d, workDir, projectDir, home string) string {
 	case strings.Contains(d, "$") || strings.Contains(d, "`"):
 		// No sabem on va: que tot el que vingui després compti com a fora.
 		return string(filepath.Separator) + "??"
-	case filepath.IsAbs(d) || strings.HasPrefix(filepath.ToSlash(d), "/"):
+	case IsRooted(d):
 		return filepath.Clean(d)
 	}
 	base := workDir
@@ -170,7 +170,7 @@ func resolveWorkDir(d, workDir, projectDir, home string) string {
 
 // enWorkDir resol un camí relatiu contra la carpeta del «cd» anterior.
 func enWorkDir(a, workDir string) string {
-	if workDir == "" || a == "" || filepath.IsAbs(a) || strings.HasPrefix(filepath.ToSlash(a), "/") ||
+	if workDir == "" || a == "" || IsRooted(a) ||
 		strings.HasPrefix(a, "~") || strings.Contains(a, "$") || strings.Contains(a, "`") {
 		return a
 	}
@@ -343,7 +343,7 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 			if nullOutput(strings.ToLower(a)) || reRedirect.MatchString(a) {
 				continue
 			}
-			if target := enWorkDir(a, workDir); !insideDir(target, projectDir, home) && !insideTemp(target) {
+			if target := enWorkDir(a, workDir); !insideDir(target, projectDir, home) && !insideTemp(target, projectDir, home) {
 				if target != a {
 					// Després d'un cd, el camí sencer: la targeta ha de poder dir on és.
 					return Risk{"delete", prog + ` "` + filepath.ToSlash(target) + `"`}, true
@@ -354,7 +354,7 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 	case "find":
 		if has("-delete") || has("-exec") && strings.Contains(seg, " rm ") {
 			for _, a := range args {
-				if !strings.HasPrefix(a, "-") && !insideDirRoot(enWorkDir(a, workDir), projectDir, home, true) && !insideTemp(enWorkDir(a, workDir)) {
+				if !strings.HasPrefix(a, "-") && !insideDirRoot(enWorkDir(a, workDir), projectDir, home, true) && !insideTemp(enWorkDir(a, workDir), projectDir, home) {
 					return Risk{"delete", short()}, true
 				}
 				break
@@ -509,22 +509,39 @@ func insideDir(p, projectDir, home string) bool { return insideDirRoot(p, projec
 // les proves que l'agent fa i en treu; abans cada «rm -rf /tmp/prova» parava el torn per demanar
 // permís. La carpeta temporal sencera o un glob al primer nivell (rm -rf /tmp/*) sí que pregunten:
 // esborrarien coses d'altres programes.
-func insideTemp(p string) bool {
+func insideTemp(p string, roots ...string) bool {
 	p = strings.TrimSpace(strings.Trim(p, `"'`))
 	for _, v := range []string{"$TMPDIR", "${TMPDIR}", "$TEMP", "${TEMP}", "$TMP", "${TMP}", "%TEMP%", "%TMP%", "$env:TEMP", "$env:TMP"} {
 		if len(p) > len(v) && strings.EqualFold(p[:len(v)], v) && (p[len(v)] == '/' || p[len(v)] == '\\') {
 			return tempChild(p[len(v)+1:])
 		}
 	}
-	p = filepath.ToSlash(GitBashDrive(p))
-	// Només els noms de la carpeta temporal tal com els escriu el model (/tmp, $TMPDIR): un camí
-	// absolut qualsevol que hi vagi a parar (C:\Users\…\Temp\…) continua preguntant.
-	for _, r := range []string{"/tmp", "/var/tmp"} {
-		r = strings.TrimRight(r, "/")
-		if r == "" || len(p) <= len(r)+1 || !strings.EqualFold(p[:len(r)+1], r+"/") {
+	return TempScratch(GitBashDrive(p), roots...)
+}
+
+// TempScratch excludes the entire temporary tree hosting a workspace or home.
+// Its siblings can be other projects, not disposable scratch files.
+func TempScratch(p string, roots ...string) bool {
+	p = filepath.ToSlash(strings.TrimSpace(p))
+	for _, base := range []string{"/tmp/", "/var/tmp/"} {
+		if !strings.HasPrefix(p, base) {
 			continue
 		}
-		return tempChild(p[len(r)+1:])
+		rest := strings.TrimLeft(p[len(base):], "/")
+		if !tempChild(rest) {
+			return false
+		}
+		first, _, _ := strings.Cut(rest, "/")
+		tree := base + first
+		for _, root := range roots {
+			clean := filepath.ToSlash(filepath.Clean(root))
+			// An isolated copy may have a separate temp root from the original.
+			if clean == tree || strings.HasPrefix(clean, tree+"/") ||
+				(strings.HasPrefix(clean, base) && strings.Contains(rest, "/")) {
+				return false
+			}
+		}
+		return true
 	}
 	return false
 }
@@ -569,7 +586,7 @@ func insideDirRoot(p, projectDir, home string, allowRoot bool) bool {
 	case strings.Contains(p, "$") || strings.Contains(p, "`"):
 		return false
 	}
-	if !filepath.IsAbs(p) && !strings.HasPrefix(filepath.ToSlash(p), "/") {
+	if !IsRooted(p) {
 		p = filepath.Join(projectDir, p)
 	}
 	root := filepath.Clean(projectDir)
