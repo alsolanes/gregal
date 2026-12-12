@@ -62,12 +62,13 @@
   // les cantonades, com 'se') la caixa b; dx i dy són fraccions de la
   // diapositiva. La caixa no surt mai de la diapositiva. En moure, el
   // centre s'enganxa al centre de la diapositiva i les vores als marges.
-  function moveBox(b, dx, dy, mode) {
+  function moveBox(b, dx, dy, mode, magnet = true) {
     let { x, y, w, h } = b;
     if (!mode) {
       x = clamp(x + dx, 0, 1 - w);
       y = clamp(y + dy, 0, 1 - h);
       const snap = (v, size) => {
+        if (!magnet) return v;
         for (const t of [0.5 - size / 2, 0.05, 0.95 - size]) if (Math.abs(v - t) < 0.01) return t;
         return v;
       };
@@ -437,6 +438,62 @@
     return '<div class="slide slide-' + esc(s.layout) + (bg.image ? ' slide-bg-image' : '') + '"' + bgAttr + '>' + backdrop + shapes(false) + inner + shapes(true) + '</div>';
   }
 
+  // Els motius són formes natives del PowerPoint. Les formes de la persona
+  // i les caixes ajustades a mà sobreviuen a un canvi d'estil.
+  function designSlide(slide, motif) {
+    const dark = ['title', 'closing', 'section', 'hero'].includes(slide.layout);
+    const shapes = (slide.shapes || []).filter(x => !x.motif);
+    const accents = [];
+    function add(type,x,y,w,h,fill,line) {
+      accents.push({ type,x,y,w,h,fill,motif,...(line ? {line} : {}) });
+    }
+    const dot = (x,y,r,fill,line) => add('ellipse',x-r,y-r*16/9,r*2,r*32/9,fill,line);
+    const cover = dark && !slide.background?.image && slide.layout!=='hero';
+    if (cover && motif) {
+      add('rect',0,0,1,1,{orbit:'#082D38',press:'#261F32',tide:'#122053'}[motif]);
+    }
+    if (motif === 'orbit') {
+      if(cover) {
+        for(let i=0;i<8;i++)dot(.74,.49,.25-i*.014,'none','#23515B');
+        dot(.748,.49,.135,'#194351');
+      }
+      const ink = dark ? '#79E2D6' : '#126862';
+      const sun = dark ? '#FFB775' : '#EB6949';
+      for (let i=0;i<5;i++) dot(.915,.15,.046+i*.008,'none',ink);
+      dot(.915,.15,.031,sun);
+      dot(.867,.073,.009,sun);
+      add('rect',.065,.932,.108,.011,ink);
+      add('rect',.18,.932,.024,.011,sun);
+    } else if (motif === 'press') {
+      if(cover) {
+        add('rect',.7,.056,.262,.887,'#432537');
+        dot(.83,.33,.111,'#883D44');
+        add('rect',.719,.594,.222,.3,'#693640');
+      }
+      const ink = dark ? '#FFF1DD' : '#2B2C3F';
+      add('rect',.038,.052,.924,.01,ink);
+      add('rect',.038,.943,.924,.01,ink);
+        add('rect',.017,.052,.011,.115,'#FA5943');
+      for (let i=0;i<3;i++) add('rect',.849+.04*i,.902,.033,.026,['#FA5943','#FDAC56',ink][i]);
+    } else if (motif === 'tide') {
+      if(cover) {
+        for(let i=0;i<9;i++){
+          const h=.12+.54*(1+Math.sin(i*.65))*.5;
+          add('rounded',.575+i*.046,.775-h,.036,h,['#233877','#26488B','#26568E'][i%3]);
+        }
+      }
+      const colors=dark?['#8583FC','#91CCFF','#90E2CB']:['#584CCA','#3488BD','#148576'];
+      for (let i=0;i<12;i++) {
+        const h=.025+.068*(1+Math.cos(i*.64))*.5;
+        add('rounded',.691+i*.024,.946-h,.014,h,colors[Math.floor(i/4)]);
+      }
+      add('rect',.017,.057,.011,.136,colors[0]);
+    }
+    const next={ ...slide, shapes:[...accents,...shapes] };
+    if (!next.shapes.length) delete next.shapes;
+    return next;
+  }
+
   // view pinta la presentació doc dins box. edit desa els canvis com a
   // doc-view.js: put(id, slide, base), post(after, slide) i del(id, base)
   // tornen {status, body}; tx(ca, en) tria l'idioma i error(msg) diu els
@@ -465,7 +522,13 @@
       for (const img of e.querySelectorAll?.('img[data-doc-image]') || []) load(img.dataset.docImage, url => { img.src = url; });
       for (const sl of e.querySelectorAll?.('[data-doc-bg]') || []) load(sl.dataset.docBg, url => { sl.style.backgroundImage = 'url(' + JSON.stringify(url) + ')'; });
     };
-    const paint = (e, id) => { e.innerHTML = slideHTML(slides.get(id).slide, render); images(e); };
+    let selected = null;
+    const undoMoves = new Map();
+    const paint = (e, id) => {
+      e.innerHTML = slideHTML(slides.get(id).slide, render);
+      images(e);
+      if (e.querySelector?.('.slide')) layoutTools(e,id);
+    };
     const repaint = id => { const e = els.get(id); if (e && slides.has(id) && editing?.el !== e) paint(e, id); };
     const make = b => {
       const e = el('div', 'doc-block deck-slide');
@@ -479,11 +542,15 @@
       // acaba d'arrossegar un element.
       e.onclick = ev => {
         if (dragged?.el === e && Date.now() - dragged.at < 500) { dragged = null; return; }
-        if (editing?.el === e || ev.target?.closest?.('form, a')) return;
+        if (editing?.el === e || ev.target?.closest?.('form, a, .deck-tools, .ds-handle')) return;
+        const part = ev.target?.closest?.('[data-box]');
+        if (part && ev.detail !== 2) { selectPart(e,b.id,part.dataset.box); return; }
+        if (!part && selected?.id===b.id) { selectPart(e,b.id,null); return; }
         if (!editing) return open(b.id);
         return leave().then(ok => { if (ok) open(b.id); });
       };
       e.onkeydown = ev => {
+        if (ev.target === e && selected?.id === b.id && nudge(ev,e,b.id)) return;
         if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === e) { ev.preventDefault(); e.onclick(ev); }
       };
       e.onpointerdown = ev => grab(ev, b.id, e);
@@ -539,8 +606,8 @@
     };
     const addPic = el('button', 'deck-add-image', tx('Imatge', 'Image'));
     addPic.type = 'button';
-    addPic.title = tx('Diapositiva nova amb una imatge del disc', 'New slide with an image from disk');
-    addPic.onclick = () => file.click();
+    addPic.title = tx('Diapositiva nova amb una imatge', 'New slide with an image');
+    addPic.onclick = () => edit.pickImage ? edit.pickImage(f=>addImage('',f)) : file.click();
     bar.ondragover = ev => { if (ev.dataTransfer?.types?.includes?.('Files')) ev.preventDefault(); };
     bar.ondrop = ev => {
       const files = imageFiles(ev.dataTransfer?.files);
@@ -627,7 +694,7 @@
       };
       const il = el('label', '', tx('Imatge de fons (omple la diapositiva)', 'Background image (fills the slide)'));
       const line = el('span', 'deck-image-field');
-      line.append(image, btn(tx('Puja una imatge…', 'Upload an image…'), () => up.click()), up);
+      line.append(image, btn(tx('Tria una imatge…', 'Choose image…'), () => edit.pickImage ? edit.pickImage(async f=>{const path=await upload(f);if(path)image.value=path;}) : up.click()), up);
       il.append(line);
       bgBox.append(cl, il);
       me.bg = { color: bgColor.get, image };
@@ -726,7 +793,7 @@
               if (file) formImage(me, file);
             };
             const line = el('span', 'deck-image-field');
-            line.append(f, btn(tx('Puja una imatge…', 'Upload an image…'), () => up.click()), up);
+            line.append(f, btn(tx('Tria una imatge…', 'Choose image…'), () => edit.pickImage ? edit.pickImage(file=>formImage(me,file)) : up.click()), up);
             label.append(line);
           } else label.append(f);
           form.insertBefore(label, me.extrasAt || row);
@@ -872,10 +939,11 @@
     // l'agent. Els canvis d'una mateixa vista van un rere l'altre perquè
     // cadascun parteixi de la versió que ha deixat l'anterior.
     let queue = Promise.resolve();
-    function update(id, change, failed) {
+    function update(id, change, failed, undoing = false) {
       queue = queue.then(async () => {
         const cur = slides.get(id);
         if (!cur) return;
+        if (undoing && undoMoves.get(id)?.version !== cur.version) return;
         const slide = change(cur.slide);
         slides.set(id, { slide, version: cur.version });
         repaint(id);
@@ -886,6 +954,8 @@
           r = { status: 0, body: { error: err.message || String(err) } };
         }
         if (r.status === 200 || r.status === 409) {
+          if (r.status===200 && !undoing) undoMoves.set(id,{slide:cur.slide,version:r.body.block.version});
+          else undoMoves.delete(id);
           slides.set(id, { slide: r.body.block.slide || {}, version: r.body.block.version });
           if (r.status === 409) edit.error(tx("L'agent havia canviat aquesta diapositiva: torna-ho a fer", 'The agent had changed this slide: do it again'));
         } else {
@@ -899,13 +969,21 @@
 
     // place desa la caixa b (fraccions de la diapositiva) de l'element
     // role; una forma (shape:<i>) la porta a la seva entrada de slide.shapes.
-    function place(id, role, b) {
+    function looseBoxes(sl) {
+      // Captura els altres elements abans de treure'n un del flux de text.
+      const rect=sl.getBoundingClientRect();
+      return Object.fromEntries([...sl.querySelectorAll('[data-box]:not(.slide-box)')]
+        .map(t=>[t.dataset.box,boxOf(t.getBoundingClientRect(),rect)]));
+    }
+    function place(id, role, b, anchors = {}) {
       const i = shapeIndex(role);
-      return update(id, s => (i < 0 ? { ...s, boxes: { ...(s.boxes || {}), [role]: b } }
+      return update(id, s => (i < 0 ? { ...s, boxes: { ...anchors, ...(s.boxes || {}), [role]: b } }
         : { ...s, shapes: (s.shapes || []).map((x, k) => (k === i ? { ...x, ...b } : x)) }),
       tx("No s'ha pogut moure l'element", 'Could not move the element'));
     }
-    const shapeIndex = role => (/^shape:\d+$/.test(role || '') ? Number(role.slice(6)) : -1);
+    function shapeIndex(role) {
+      return /^shape:\d+$/.test(role || '') ? Number(role.slice(6)) : -1;
+    }
 
     // addImage puja f i la posa a la diapositiva id si el seu layout té
     // imatge; si no (o sense id), fa una diapositiva d'imatge nova després.
@@ -920,12 +998,100 @@
       return insert('image', { layout: 'image', image: path });
     }
 
+    function bounds(e,t,id) {
+      const sh=slides.get(id).slide.shapes?.[shapeIndex(t.dataset.box)];
+      return sh || boxOf(t.getBoundingClientRect(),e.querySelector('.slide').getBoundingClientRect());
+    }
+    function highlight(e,id) {
+      const sl=e.querySelector('.slide');
+      sl.querySelector('.ds-frame')?.remove();
+      const role=selected?.id===id ? selected.role : '';
+      const t=[...sl.querySelectorAll('[data-box]')].find(x=>x.dataset.box===role);
+      e.querySelector('.ds-part').value=t ? role : '';
+      e.querySelector('.ds-center').disabled=!t;
+      if (!t) return;
+      const frame=el('div','ds-frame');
+      Object.assign(frame.style,boxStyle(bounds(e,t,id)));
+      for(const dir of ['nw','ne','se','sw']) {
+        const h=el('i','ds-handle');
+        h.dataset.edge=dir; h.style.cursor=CURSOR[dir];frame.append(h);
+      }
+      sl.append(frame);
+    }
+    function selectPart(e,id,role) {
+      const prior=selected && els.get(selected.id);
+      if (prior && prior!==e && prior.querySelector('.ds-frame')) {
+        prior.querySelector('.ds-frame').remove();
+        prior.querySelector('.ds-part').value='';
+        prior.querySelector('.ds-center').disabled=true;
+      }
+      selected=role?{id,role}:null;
+      current=id;
+      highlight(e,id);
+      e.focus({preventScroll:true});
+    }
+    function nudge(ev,e,id) {
+      if(ev.key==='Escape'){selectPart(e,id,null);return true;}
+      const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[ev.key];
+      if(!dir)return false;
+      const t=[...e.querySelectorAll('[data-box]')].find(x=>x.dataset.box===selected.role);
+      if(!t)return false;
+      ev.preventDefault();ev.stopPropagation();
+      const b=bounds(e,t,id), step=ev.shiftKey ? .02 : .002;
+      const next=moveBox(b,dir[0]*step,dir[1]*step*16/9,ev.altKey?'se':'',false);
+      place(id,t.dataset.box,next,looseBoxes(e.querySelector('.slide')));
+      return true;
+    }
+    function layoutTools(e,id) {
+      const s=slides.get(id).slide, tools=el('div','deck-tools');
+      tools.setAttribute('role','group');
+      tools.setAttribute('aria-label',tx('Disseny de la diapositiva','Slide design'));
+      const button=(name,action,cls='')=>{
+        const b=el('button',cls,name);b.type='button';b.onclick=ev=>{ev.stopPropagation();action();};return b;
+      };
+      tools.title=tx('Arrossega o fes servir les fletxes. Alt + fletxa canvia la mida. Doble clic per editar.','Drag or use arrow keys. Alt + arrow resizes. Double-click to edit.');
+      const part=el('select','ds-part');
+      part.setAttribute('aria-label',tx('Selecciona un element','Select element'));
+      const option=(value,text)=>{const o=el('option','',text);o.value=value;part.append(o);};
+      option('',tx('Mou elements','Move elements'));
+      const names={title:tx('Títol','Title'),subtitle:tx('Subtítol','Subtitle'),body:tx('Text','Text'),image:tx('Imatge','Image'),visual:tx('Gràfic o taula','Chart or table'),left:tx('Esquerra','Left'),right:tx('Dreta','Right'),number:tx('Xifra','Number'),caption:tx('Peu','Caption')};
+      for(const t of e.querySelectorAll('[data-box]')){
+        const role=t.dataset.box;
+        option(role,names[role]||tx('Forma ','Shape ')+(shapeIndex(role)+1));
+      }
+      part.onchange=()=>selectPart(e,id,part.value);
+      const center=button(tx('Centra','Center'),()=>{
+        const t=[...e.querySelectorAll('[data-box]')].find(x=>x.dataset.box===part.value);
+        if(t){const {w,h}=bounds(e,t,id);place(id,part.value,{x:round((1-w)/2),y:round((1-h)/2),w,h},looseBoxes(e.querySelector('.slide')));}
+      },'ds-center');
+      const undo=button('↶',()=>update(id,()=>undoMoves.get(id).slide,tx('No s’ha pogut desfer','Could not undo'),true));
+      undo.title=tx('Desfés el darrer canvi de disseny','Undo last design change');
+      undo.setAttribute('aria-label',undo.title);
+      undo.disabled=undoMoves.get(id)?.version!==slides.get(id).version;
+      const styles=el('div','ds-motifs');
+      const active=s.shapes?.find(x=>x.motif)?.motif||'';
+      for(const [key,name] of [['',tx('Original','Original')],['orbit',tx('Òrbita','Orbit')],['press',tx('Editorial','Editorial')],['tide',tx('Onada','Wave')]]){
+        const b=button('',()=>{
+          if(key===active)return;
+          selected=null;
+          update(id,slide=>designSlide(slide,key),tx('No s’ha pogut aplicar el disseny','Could not apply design'));
+        },'ds-motif');
+        b.dataset.motif=key;
+        b.title=name;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(active===key));
+        styles.append(b);
+      }
+      tools.append(part,center,undo,styles,button(tx('Edita','Edit'),async()=>{if(await leave())open(id);}));
+      e.prepend(tools);
+      highlight(e,id);
+    }
+
     // grab agafa l'element de la diapositiva on es prem: arrossegar-lo pel
     // mig el mou, i per una vora el redimensiona. Un clic sense moure's obre
     // el formulari com sempre.
     function grab(ev, id, e) {
-      if (ev.button !== 0 || editing?.el === e) return;
-      const t = ev.target?.closest?.('[data-box]'), sl = e.querySelector?.('.slide');
+      if (ev.button !== 0 || editing?.el === e || ev.target?.closest?.('a')) return;
+      const edge=ev.target?.dataset?.edge;
+      const t = edge ? [...e.querySelectorAll('[data-box]')].find(x=>x.dataset.box===selected?.role) : ev.target?.closest?.('[data-box]'), sl = e.querySelector?.('.slide');
       if (!t || !sl) return;
       const S = sl.getBoundingClientRect();
       let r = t.getBoundingClientRect(), start = boxOf(r, S), mode;
@@ -942,26 +1108,39 @@
           if (!sh.w) mode = mode.replace(/[ew]/g, '');
         }
       }
-      mode ??= edgeAt(ev.clientX, ev.clientY, r);
+      mode = edge || mode || edgeAt(ev.clientX, ev.clientY, r);
+      if (!edge) selectPart(e,id,t.dataset.box);
+      const frame=sl.querySelector('.ds-frame');
+      const anchors = t.classList.contains('slide-box') ? {} : looseBoxes(sl);
       const x0 = ev.clientX, y0 = ev.clientY;
       let b = null;
       ev.preventDefault();
-      e.setPointerCapture?.(ev.pointerId);
+      (edge ? ev.target : t).setPointerCapture?.(ev.pointerId);
       e.onpointermove = m => {
         if (!b && Math.hypot(m.clientX - x0, m.clientY - y0) < 4) return;
+        if (!b) for (const other of sl.querySelectorAll('[data-box]:not(.slide-box)')) {
+          if (other !== t && anchors[other.dataset.box]) {
+            other.classList.add('slide-box');
+            Object.assign(other.style,boxStyle(anchors[other.dataset.box]));
+          }
+        }
         b = moveBox(start, (m.clientX - x0) / S.width, (m.clientY - y0) / S.height, mode);
         t.classList.add('slide-box', 'slide-moving');
         Object.assign(t.style, boxStyle(b));
+        if (frame) Object.assign(frame.style,boxStyle(b));
+        sl.classList.toggle('ds-x',Math.abs(b.x+b.w/2-.5)<.0002);
+        sl.classList.toggle('ds-y',Math.abs(b.y+b.h/2-.5)<.0002);
       };
       e.onpointerup = e.onpointercancel = up => {
         e.onpointermove = m => hover(m, e);
         e.onpointerup = e.onpointercancel = null;
+        sl.classList.remove('ds-x','ds-y');
         if (!b) return;
         t.classList.remove('slide-moving');
         if (up.type === 'pointercancel') { repaint(id); return; }
         // El clic que ve de deixar-lo anar no obre el formulari.
         dragged = { el: e, at: Date.now() };
-        place(id, t.dataset.box, b);
+        place(id, t.dataset.box, b, anchors);
       };
     }
 
@@ -1003,5 +1182,5 @@
     return ctl;
   }
 
-  return { view, slideHTML, moveBox, boxOf, edgeAt, imageFiles, docImage, chartSVG, fmtNumber, niceScale, slideItems, cardGrid, color, LAYOUT_BOXES };
+  return { view, designSlide, slideHTML, moveBox, boxOf, edgeAt, imageFiles, docImage, chartSVG, fmtNumber, niceScale, slideItems, cardGrid, color, LAYOUT_BOXES };
 });

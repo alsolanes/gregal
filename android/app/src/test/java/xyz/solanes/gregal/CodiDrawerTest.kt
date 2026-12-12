@@ -59,6 +59,39 @@ class CodiDrawerTest {
             }
 
 
+    @Test fun autonomyIsConfirmedOnceAndStaysWithTheConnection() {
+        val vm = vm()
+        drawer(vm)
+        ui.onNodeWithTag("drawer-autonomy").performScrollTo().performClick()
+        ui.onNodeWithTag("autonomous-confirm").performClick()
+        ui.runOnIdle {
+            assertTrue("gregal" in vm.windAutonomous.value)
+            val first = vm.conn.value
+            vm.setConn(Conn("127.0.0.1", "8081", "other"))
+            assertTrue(vm.windAutonomous.value.isEmpty())
+            vm.setConn(first)
+            assertTrue("gregal" in vm.windAutonomous.value)
+        }
+        ui.onNodeWithTag("drawer-autonomy").performClick()
+        ui.runOnIdle { assertTrue(vm.windAutonomous.value.isEmpty()) }
+    }
+
+    @Test fun websitesAreAccessibleFromTheDrawer() {
+        val vm = vm()
+        drawer(vm)
+        ui.onNodeWithText(webCopy("ca", "title")).performScrollTo().performClick()
+        ui.runOnIdle { assertEquals(Screen.Webs, vm.screen.value) }
+    }
+
+    @Test fun serverShortcutOpensRemotePairingOnlyAfterSecondTap() {
+        val vm = vm(local = true)
+        drawer(vm)
+        ui.onNodeWithTag("drawer-server").performClick()
+        ui.runOnIdle { assertTrue(!vm.choosingServer) }
+        ui.onNodeWithText(tr("ca", "app.server.add")).performClick()
+        ui.runOnIdle { assertTrue(vm.choosingServer) }
+    }
+
     @Test fun theDrawerHasOneRowPerPlace() {
         drawer(vm())
         // Totes les files (Codi ja no és un grup plegat): cap es repeteix.
@@ -87,8 +120,7 @@ class CodiDrawerTest {
         ui.onNodeWithText(ventsCopy("ca", "explore")).performScrollTo().assertExists()
     }
 
-    // Ja no hi ha mode Codi: una sola fila porta a programar amb un vent a una carpeta.
-    @Test fun codingIsOneRowThatOpensTheFolderOverAWindChat() {
+    @Test fun folderShortcutStillOpensTheFolderOverAWindChat() {
         val vm = vm()
         drawer(vm)
         for (key in listOf("app.drawer.delegate", "nav.backlog", "app.nav.sectionCode", "app.nav.codeChat")) ui.onNodeWithText(tr("ca", key)).assertDoesNotExist()

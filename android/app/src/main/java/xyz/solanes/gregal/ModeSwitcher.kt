@@ -1,7 +1,10 @@
 package xyz.solanes.gregal
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,7 +35,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun ModeSwitcher(lang: String, current: AppArea, ventsDot: Boolean, onSelect: (AppArea) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(SuperficieAlta).padding(3.dp),
+        modifier.selectableGroup().clip(RoundedCornerShape(50)).background(SuperficieAlta).padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -46,11 +48,7 @@ internal fun ModeSwitcher(lang: String, current: AppArea, ventsDot: Boolean, onS
 private fun ModeChoice(lang: String, area: AppArea, selected: Boolean, dot: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val label = tr(lang, if (area == AppArea.Vents) "app.mode.vents" else "app.mode.code")
     Row(
-        modifier.clip(RoundedCornerShape(50))
-            .background(if (selected) SeaSoft(0.22f) else androidx.compose.ui.graphics.Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected }
-            .heightIn(min = 44.dp).padding(horizontal = 12.dp),
+        modifier.segmentChoice(selected, onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
@@ -63,4 +61,13 @@ private fun ModeChoice(lang: String, area: AppArea, selected: Boolean, dot: Bool
             Box(Modifier.size(7.dp).clip(CircleShape).background(Sea).semantics { contentDescription = desc })
         }
     }
+}
+
+@Composable
+internal fun Modifier.segmentChoice(active: Boolean, onClick: () -> Unit): Modifier {
+    val target = if (active) SeaSoft(0.22f) else androidx.compose.ui.graphics.Color.Transparent
+    val fill = if (windMotionEnabled()) animateColorAsState(target, tween(160), label = "segment").value else target
+    return clip(RoundedCornerShape(16.dp)).background(fill)
+        .selectable(selected = active, role = Role.Tab, onClick = onClick)
+        .heightIn(min = 48.dp)
 }

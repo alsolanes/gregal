@@ -37,6 +37,13 @@
     menu = document.createElement('div');
     menu.id = 'thinkMenu'; menu.hidden = true; menu.setAttribute('role', 'listbox');
     document.body.appendChild(menu);
+    menu.onkeydown=e=>{
+      if(e.key==='Escape'){close();if(!pill.hidden)pill.focus();return;}
+      const rows=[...menu.querySelectorAll('button')],i=rows.indexOf(document.activeElement);
+      const n=rows.length;
+      const next={ArrowDown:(i+1)%n,ArrowUp:(i+n-1)%n,Home:0,End:n-1}[e.key];
+      if(typeof next==='number'){e.preventDefault();rows[next]?.focus();}
+    };
     pill.addEventListener('click', e => { e.stopPropagation(); menu.hidden ? open() : close(); });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
@@ -65,6 +72,9 @@
     menu.style.top = above ? 'auto' : (r.bottom + 6) + 'px';
     menu.style.bottom = above ? (window.innerHeight - r.top + 6) + 'px' : 'auto';
     pill.setAttribute('aria-expanded', 'true');
+    menu.style.maxHeight=Math.max(100,above?r.top-16:innerHeight-r.bottom-16)+'px';
+    menu.style.overflowY='auto';
+    (menu.querySelector('[aria-selected=true]')||menu.querySelector('button'))?.focus();
   }
 
   async function choose(level) {
@@ -72,7 +82,8 @@
     try {
       const res = await window.gregal.api('/api/think', { method: 'POST', body: JSON.stringify({ level }) });
       if (!res.ok) throw new Error(await res.text());
-      window.gregal.refresh();
+      if(last)last.think=level;
+      await window.gregal.refresh();
     } catch (e) { window.gregal.sys((lang() === 'ca' ? 'No he pogut canviar el raonament: ' : 'Could not change thinking: ') + (e.message || e)); }
   }
 
@@ -84,8 +95,9 @@
     pill.hidden = opts.length === 0;
     pill.innerHTML = '<b></b> <span class="mp-caret">▾</span>';
     pill.firstElementChild.textContent = pillText(r);
-    pill.title = title();
-    pill.setAttribute('aria-label', title());
+    pill.title = title()+' · '+pillText(r);
+    pill.setAttribute('aria-label',pill.title);
+    if(!opts.length)close();
   }
 
   // Per al «+» del compositor (app/attach.js).

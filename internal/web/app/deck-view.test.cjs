@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window = global;
 require('./md.js');
-const { view, slideHTML, moveBox, boxOf, edgeAt, imageFiles } = require('./deck-view.js');
+const { view, designSlide, slideHTML, moveBox, boxOf, edgeAt, imageFiles } = require('./deck-view.js');
 
 // Prou DOM per a la vista: fills en ordre, insertBefore, remove i innerHTML
 // amb un comptador d'escriptures per saber què s'ha tornat a pintar.
@@ -291,7 +291,7 @@ test('the form takes a pasted image, switching to the image layout if needed, an
   assert.deepEqual(Object.keys(v.editing.fields), ['title', 'image', 'body', 'notes']);
   assert.equal(v.editing.fields.image.value, 'images/shot.png');
   assert.equal(v.editing.fields.title.value, 'Portada');
-  assert.ok(button(a, 'Upload an image…'), 'the image field has an upload button');
+  assert.ok(button(a, 'Choose image…'), 'the image field has a photo picker');
   button(a, 'Reset positions').onclick();
   assert.equal(button(a, 'Reset positions'), undefined);
   await button(a, 'Save').onclick();
@@ -386,4 +386,40 @@ test('the form edits the background and the shapes; untouched, it saves nothing;
   await v.place('a', 'shape:1', { x: 0.2, y: 0.6, w: 0.5, h: 0 });
   assert.deepEqual(ed.calls.at(-1)[2].shapes[1], { type: 'line', x: 0.2, y: 0.6, w: 0.5, h: 0, line: 'dark' });
   assert.equal(ed.calls.at(-1)[2].boxes, undefined, 'a shape is not a layout box');
+});
+
+test('editable motifs stay inside PowerPoint bounds and keep custom geometry', () => {
+  for (const layout of ['title','content','section','closing','hero']) {
+    const original = {layout, title:'Test', boxes:{title:{x:.1,y:.3,w:.4,h:.1}}, shapes:[{type:'rect',x:.3,y:.1,w:.1,h:.2}]};
+    let slide = original;
+    for (const style of ['orbit','press','tide']) {
+      slide = designSlide(slide,style);
+      assert.equal(slide.shapes.at(-1), original.shapes[0]);
+      for (const s of slide.shapes.slice(0,-1)) {
+        assert.equal(s.motif,style);
+        assert.ok(s.x>=0 && s.y>=0 && s.w>=.01 && s.h>=.01 && s.x+s.w<=1 && s.y+s.h<=1,JSON.stringify(s));
+      }
+    }
+    assert.deepEqual(designSlide(slide,''),original);
+  }
+});
+
+test('reopening a saved design fills the shape selector on the first paint', () => {
+  class SlideNode extends Node {
+    prepend(child) { this.insertBefore(child, this.firstChild); }
+    querySelectorAll(sel) {
+      return sel === '[data-box]' ? [...this.innerHTML.matchAll(/data-box="([^"]+)"/g)].map(m => ({dataset:{box:m[1]}})) : [];
+    }
+    querySelector(sel) {
+      if (sel === '.slide') return this;
+      return this.all('select').concat(this.all('button')).find(n => '.' + n.className === sel);
+    }
+  }
+  const doc = { createElement: tag => new SlideNode(doc,tag) };
+  const box = new SlideNode(doc);
+  const slide = designSlide(DECK.blocks[0].slide,'orbit');
+  view(box, {...DECK,blocks:[{id:'a',slide,version:1}]},window.gregalMD.render,fakeEdit());
+  const choices = slidesOf(box).firstChild.querySelector('.ds-part').children;
+  assert.equal(choices.filter(n => n.value.startsWith('shape:')).length,slide.shapes.length);
+  assert.ok(choices.some(n => n.value === 'title'));
 });

@@ -227,7 +227,16 @@ internal fun ThreadReadEffect(conn: Conn, windId: String, newsKey: Any?) {
  * aparegui, i només es rendeix quan la petició caduca.
  */
 @Composable
-internal fun FocusMessageEffect(target: String, listState: LazyListState, ids: List<String>, offset: Int = 0) {
+internal fun ChatMessageFocus(target: String, listState: LazyListState, messages: List<GregalViewModel.PetMsg>,
+    reveal: (Int) -> Unit = {}) {
+    val request by MessageFocus.request.collectAsState()
+    if (request?.target == target) FocusMessageEffect(target, listState, messages.map { it.id }, reveal = reveal)
+}
+
+@Composable
+internal fun FocusMessageEffect(target: String, listState: LazyListState, ids: List<String>, offset: Int = 0,
+    reveal: (Int) -> Unit = {}) {
+    val latestReveal by rememberUpdatedState(reveal)
     val req by MessageFocus.request.collectAsState()
     // L'última llista, també si canvia sense canviar de mida (un missatge que
     // en substitueix un altre): l'espera mira sempre el fil d'ara.
@@ -243,8 +252,10 @@ internal fun FocusMessageEffect(target: String, listState: LazyListState, ids: L
             val idx = MessageFocusLogic.indexFor(r, target, latest, now)
             if (idx != null) {
                 // Deixa passar el «segueix el final» de l'obertura del fil i després ves al missatge.
+                latestReveal(idx)
                 delay(150)
-                listState.scrollToItem(idx + offset)
+                val current = MessageFocusLogic.indexFor(r, target, latest, System.currentTimeMillis()) ?: continue
+                listState.scrollToItem(current + offset)
                 MessageFocus.done(r)
                 return@LaunchedEffect
             }

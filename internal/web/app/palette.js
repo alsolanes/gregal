@@ -61,7 +61,7 @@
       a.push({ label: T('nav.winds'), icon: 'vents', run: () => g.setView && g.setView('vents') });
       a.push({ label: T('nav.corner'), icon: 'objectius', run: () => g.setView && g.setView('raco') });
       a.push({ label: T('nav.automations'), icon: 'automatitzacions', run: () => g.setView && g.setView('automatitzacions') });
-      a.push({ label: T('product.openCodi'), icon: 'agent', run: () => { location.href = '/'; } });
+      a.push({ label: T('product.openCodi'), icon: 'agent', run: () => { location.href = window.gregalDesktop ? '/' : '/codi/'; } });
     }
     if (producte() !== 'jocs') {
       a.push({ label: T('nav.memory'), icon: 'knowledge', run: () => g.setView && g.setView('memoria') });

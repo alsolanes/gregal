@@ -35,6 +35,13 @@ class VentsStartPageTest {
         WindThread("gregal", "company-gregal", "Prepara'm el viatge de divendres", now.minusDays(1).toString(), 40),
     )
 
+    @Test fun historyKeepsSeparateTopicsAndFindsThemByName() {
+        val page = WindThread("gregal", "company-gregal-s2", "Web del forn", now.toString())
+        val all = threads + page + page
+        assertEquals(listOf(page, threads[1]), threadHistory(all, listOf(gregal), "Gregal"))
+        assertEquals(listOf(page), threadHistory(all, listOf(gregal), "FORN"))
+    }
+
     private fun show(pal: GregalPalette, onWind: (Wind) -> Unit = {}, onThread: (WindThread) -> Unit = {},
         team: List<VentsInboxRow> = emptyList(), onTeamRow: (VentsInboxRow) -> Unit = {}, news: Map<String, Int> = emptyMap()) {
         ui.mainClock.autoAdvance = false

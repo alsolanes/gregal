@@ -15,6 +15,8 @@ const post = (path, body) => window.api(path, { method: 'POST', headers: { 'Cont
   });
 const HISTORY_MAX = 2000; // com historyMax a internal/vterm
 
+import { terminalControls } from './workbench-controls.js';
+
 export const shellTerm = {
   session: null, abort: null, rows: [], modes: {}, queue: '', sending: false, cell: null, size: '', wired: false,
 
@@ -67,6 +69,7 @@ export const shellTerm = {
     // Com al Kanban: keydown per a les tecles especials i «input» per al
     // text (també el d'un IME o un teclat de mòbil).
     inp.onkeydown = e => this.key(e);
+    terminalControls(this,box,inp,$('shellCopy'));
     $('shellCopy').onclick = () => this.copy();
     // Ctrl+L: el shell (i el programa que hi corri) redibuixa la pantalla
     // neta; l'historial d'aquí es buida a mà.

@@ -4,12 +4,15 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-// office.js importa només t() d'i18n.js: es dona un t() que torna la clau.
+// Carrega els controls reals i un t() que torna la clau.
 async function loadOffice() {
   const source = fs.readFileSync(path.join(__dirname, 'office.js'), 'utf8');
   const context = vm.createContext({ window: {}, document: { documentElement: { lang: 'ca' }, getElementById: () => null, querySelector: () => null } });
   const mod = new vm.SourceTextModule(source, { context, identifier: 'office.js' });
   await mod.link(async spec => {
+    if (spec === './workbench-controls.js') {
+      return new vm.SourceTextModule(fs.readFileSync(path.join(__dirname,spec),'utf8'), {context});
+    }
     assert.equal(spec, './i18n.js');
     const i18n = new vm.SourceTextModule('export const t = k => k;', { context });
     await i18n.link(() => {});

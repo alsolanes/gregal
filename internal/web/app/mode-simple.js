@@ -51,9 +51,12 @@
     arrel.classList.toggle('mode-dev', aplica && dev);
   }
 
+  // General ja té la seva portada. Entrar a Codi ofereix les eines del
+  // projecte des del primer ús, respectant una tria simple desada.
   const decisio = decideix(llegeix(KEY), claus());
-  dev = decisio.dev;
-  if (aplica && decisio.desa) escriu(dev);
+  if (decisio.desa && (root.gregalDesktop || root.location?.pathname === '/codi/' || root.location?.pathname === '/codi')) decisio.dev = true;
+  dev = arrel?.classList.contains('general-web') ? false : decisio.dev;
+  if (aplica && decisio.desa && !arrel?.classList.contains('general-web')) escriu(dev);
   pinta();
 
   root.gregalMode = {

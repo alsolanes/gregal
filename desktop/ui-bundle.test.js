@@ -77,3 +77,17 @@ test("la sessió serveix la web del disc per al servidor connectat i deixa passa
   assert.strictEqual(await (await get("https://gregal.example.org/")).text(), "remot");
   assert.ok(passed.every(([, bypass]) => bypass === true));
 });
+test("renova la interfície quan canvia el backend sense canviar la versió", async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ui-rebuild-"));
+  t.after(() => fs.rmSync(root, {recursive:true, force:true}));
+  const binary = path.join(root, "backend");
+  let runs = 0;
+  const opts = {binary, dir:path.join(root, "ui"), version:"2.0.23",
+    run: (f,a) => { runs++; return fakeExport(f,a); }};
+  fs.writeFileSync(binary, "a");
+  await prepare(opts);
+  await prepare(opts);
+  fs.writeFileSync(binary, "new");
+  await prepare(opts);
+  assert.strictEqual(runs, 2);
+});

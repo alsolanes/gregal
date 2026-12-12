@@ -1,29 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Marca Gregal: la ratxa de vent amb ulls (internal/web/app/ventet.svg, la
-  mateixa de l'escriptori). Coordenades del mestre (vista 1024) escalades dins
-  la zona segura de 66 dp de la icona adaptativa. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="0.058" android:scaleY="0.058"
-        android:translateX="24.4" android:translateY="24.6">
-        <path android:pathData="M810,100C950,360 900,640 640,795C470,900 240,915 70,880C300,870 490,795 565,705C460,765 340,800 225,810C490,665 535,575 225,510C510,425 770,340 810,100Z">
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.058" android:scaleY="0.058" android:translateX="24.4" android:translateY="24.6">
+        <path android:pathData="M89 737C245 696 357 631 410 567C307 558 217 529 154 487C131 471 138 440 165 434C464 374 637 253 754 105C772 82 801 84 819 110C905 234 958 398 905 566C837 779 602 911 296 886C270 884 264 854 288 843C378 805 459 758 501 718C383 769 225 798 93 786C64 783 62 744 89 737Z">
             <aapt:attr name="android:fillColor">
-                <gradient android:type="linear"
-                    android:startX="810" android:startY="100"
-                    android:endX="70" android:endY="880">
-                    <item android:offset="0" android:color="#FFEDBE7E" />
-                    <item android:offset="0.55" android:color="#FFE0A458" />
-                    <item android:offset="1" android:color="#FFC98A3A" />
+                <gradient android:type="linear" android:startX="750" android:startY="90" android:endX="320" android:endY="900">
+                    <item android:offset="0" android:color="#FFFFE2A0"/>
+                    <item android:offset="0.26" android:color="#FFEDBE7E"/>
+                    <item android:offset="0.56" android:color="#FFE0A458"/>
+                    <item android:offset="1" android:color="#FFC98A3A"/>
                 </gradient>
             </aapt:attr>
         </path>
-        <group android:rotation="18" android:pivotX="675" android:pivotY="530">
-            <path android:fillColor="#0D1417" android:pathData="M646,530a29,53 0 1,0 58,0a29,53 0 1,0 -58,0Z" />
-        </group>
-        <group android:rotation="18" android:pivotX="792" android:pivotY="518">
-            <path android:fillColor="#0D1417" android:pathData="M765,518a27,51 0 1,0 54,0a27,51 0 1,0 -54,0Z" />
-        </group>
+        <path android:fillColor="#8AFFE1A6" android:pathData="M162 455C419 407 673 254 778 109C731 297 568 442 410 567C306 557 217 529 154 487C143 478 145 461 162 455Z"/>
+        <group android:rotation="13" android:pivotX="652" android:pivotY="526"><path android:fillColor="#0D1417" android:pathData="M614,526a38,64 0 1,0 76,0a38,64 0 1,0 -76,0Z"/></group>
+        <group android:rotation="13" android:pivotX="792" android:pivotY="490"><path android:fillColor="#0D1417" android:pathData="M754,490a38,64 0 1,0 76,0a38,64 0 1,0 -76,0Z"/></group>
     </group>
 </vector>

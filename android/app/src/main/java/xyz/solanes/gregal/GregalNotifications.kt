@@ -171,6 +171,7 @@ object GregalNotifications {
         openTarget: String = "",
         /** Missatge de la resposta (id del servidor): tocar l'avís hi porta, no al final del fil. */
         messageId: String = "",
+        session: String = "",
     ) {
         val source = NotificationOrigins.effective(context, origin)
         val key = WorkKey(source, target)
@@ -210,11 +211,11 @@ object GregalNotifications {
         val b = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)
             .setContentTitle(NotificationOrigins.label(context, source) + " · " + if (displayName.isBlank()) title else "${displayName.take(60)} · $title")
-            .setContentIntent(openApp(context, SCREEN_CHAT, openTarget.ifBlank { target }, source, messageId))
+            .setContentIntent(openApp(context, SCREEN_CHAT, openTarget.ifBlank { target }, source, messageId, session))
             .setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicNotice(context, title))
-        val excerpt = answer.trim().take(280)
+        val excerpt = inboxPreview(answer.take(1200)).take(280)
         if (excerpt.isNotEmpty() && !partial && error.isBlank()) {
             // MessagingStyle replaces EXTRA_TITLE with the speaker's name,
             // hiding the actual outcome. Keep status explicit in all layouts.
@@ -232,7 +233,7 @@ object GregalNotifications {
         try {
             // Mateixa clau que WindNotifications.veu: si el push o el vigilant
             // porten després la mateixa resposta, la substitueix (no en surten dues).
-            NotificationNavigation.post(context, source, openTarget.ifBlank { target }.ifBlank { "screen:$SCREEN_CHAT" }, b)
+            NotificationNavigation.post(context, source, openTarget.ifBlank { target }.ifBlank { "screen:$SCREEN_CHAT" }, b, session)
             // Marcat per no avisar dues vegades si el servidor també envia el
             // push del torn (VentsPush.onMessage el mira).
             lastTurnOrigin = source
@@ -247,7 +248,7 @@ object GregalNotifications {
      * (un torn llarg mentre fas una altra cosa) no ho veuries: sense avís,
      * el torn es quedaria aturat fins que caduqués la pregunta.
      */
-    fun needsYou(context: Context, origin: String = "", target: String = "") {
+    fun needsYou(context: Context, origin: String = "", target: String = "", session: String = "") {
         val source = NotificationOrigins.effective(context, origin)
         if (AppVisibility.foreground || !canNotify(context)) return
         ensureChannel(context)
@@ -256,7 +257,7 @@ object GregalNotifications {
             .setContentTitle(NotificationOrigins.label(context, source) + " · " + text(context, "app.notifications.needsYouTitle"))
             .setContentText(text(context, "app.notifications.needsYouBody"))
             // La conversa que espera («code:<nom>»): abans, el xat que hi hagués obert.
-            .setContentIntent(openApp(context, SCREEN_CHAT, target, source))
+            .setContentIntent(openApp(context, SCREEN_CHAT, target, source, session = session))
             .setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicNotice(context))
@@ -304,8 +305,8 @@ object GregalNotifications {
         .setContentTitle("Gregal")
         .build()
 
-    private fun openApp(context: Context, screen: String = "", target: String = "", origin: String = "", message: String = ""): PendingIntent =
-        NotificationNavigation.pending(context, origin, target.ifBlank { "screen:$screen" }, message)
+    private fun openApp(context: Context, screen: String = "", target: String = "", origin: String = "", message: String = "", session: String = ""): PendingIntent =
+        NotificationNavigation.pending(context, origin, target.ifBlank { "screen:$screen" }, message, session)
 
     /** Pantalla que obre l'avís: el xat, que és on viu la conversa. */
     const val SCREEN_CHAT = "chat"

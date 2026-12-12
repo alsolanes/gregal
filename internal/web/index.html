@@ -11,6 +11,10 @@
 // la barra lateral no s'animi mentre es munta.
 (() => {
   const r = document.documentElement;
+  if (!window.gregalDesktop && !r.dataset.product && location.pathname === '/' && !location.hash &&
+      [...new URLSearchParams(location.search).keys()].every(key => key === 'token')) {
+    r.classList.add('general-web');
+  }
   r.classList.add('booting');
   // A l'escriptori el localStorage és per origen: si el port del servidor
   // canvia, arrenca buit i es pintava el tema del sistema fins que arribava
@@ -1694,6 +1698,7 @@ body.sense-inspector #inspector { display:none; }
 <!-- Acabats comuns a Codi i Vents: l'última capa. -->
 <link rel="stylesheet" href="/app/notes-quick.css">
 <link rel="stylesheet" href="/app/refine.css">
+<link rel="stylesheet" href="/app/general.css">
 <!-- Carta nàutica: la lletra, la forma i el rumb dels temes de casa. -->
 <link rel="stylesheet" href="/app/instrument.css">
 <link rel="stylesheet" href="/app/rail.css">
@@ -1708,6 +1713,9 @@ body.sense-inspector #inspector { display:none; }
 <link rel="stylesheet" href="/app/codi.css">
 <!-- L'aspecte de Vents (barra, fil, aprovacions, Avui): l'última capa, només a Vents. -->
 <link rel="stylesheet" href="/app/vents.css">
+<link rel="stylesheet" href="/app/studio-shell.css">
+<link rel="stylesheet" href="/app/image-studio.css">
+<script defer src="/app/image-studio.js"></script>
 </head>
 <body data-professional-shell="gregal-code-agent">
 <nav id="navRail" aria-label="Main navigation" data-i18n-aria="shell.navigation">
@@ -1831,6 +1839,11 @@ body.sense-inspector #inspector { display:none; }
       <section id="heroMore" class="hero-more">
         <div class="hero-more-inner">
           <div id="homeContext" class="home-context" hidden></div>
+          <div id="homeActions">
+            <button type="button" data-draft="home.reviewDraft" data-i18n="home.review">Review changes</button>
+            <button type="button" data-draft="home.testDraft" data-i18n="home.test">Run tests</button>
+            <button type="button" data-draft="home.mapDraft" data-i18n="home.map">Explore project</button>
+          </div>
           <div id="chips"></div>
         </div>
       </section>
@@ -2229,12 +2242,12 @@ body.sense-inspector #inspector { display:none; }
 <script defer src="/app/voice-core.js"></script>
 <script defer src="/app/voice-server.js"></script>
 <script defer src="/app/code-in-vents.js"></script>
+<script defer src="/app/rail.js"></script>
 <script defer src="/app/winds-workspace.js"></script>
 <script defer src="/app/winds-dock.js"></script>
 <script defer src="/app/winds-shared.js"></script>
 <script defer src="/app/winds-notes.js"></script>
 <script defer src="/app/notes-quick.js"></script>
-<script defer src="/app/rail.js"></script>
 <script defer src="/app/side-resize.js"></script>
 <script type="module" src="/app/profile-sync.js"></script>
 <script type="module" src="/app/preview.js"></script>
@@ -2839,6 +2852,28 @@ function paintWorkGroup(g, o) {
   const temps = g.querySelector('.wg-time');
   if (temps && !o.running) temps.textContent = '';
   const meta = g.querySelector('.wg-meta');
+  // Resum del torn plegat. Només compta les crides originals, sense les
+  // pastilles que les representen ni els contenidors de lectures agrupades.
+  const calls = [...g.querySelectorAll('.msg.t[data-call] > .body > details.tool')];
+  if (!o.running && calls.length) {
+    let trace = g.querySelector('.wg-trace');
+    if (!trace) {
+      trace = document.createElement('span');
+      trace.className = 'wg-trace';
+      meta.after(trace);
+    }
+    trace.replaceChildren();
+    const errors = calls.filter(c => c.classList.contains('failed')).length;
+    for (const card of calls.slice(-18)) {
+      const mark = document.createElement('i');
+      mark.className = ['failed','done','interrupted','quiet'].find(k => card.classList.contains(k)) || 'pending';
+      mark.title = card.querySelector('summary')?.textContent || '';
+      trace.append(mark);
+    }
+    if (errors) trace.append(' ×' + errors);
+    trace.title = calls.length + (document.documentElement.lang === 'en' ? ' calls · ' : ' crides · ') + errors + ' errors';
+    trace.setAttribute('aria-label',trace.title);
+  }
   // La velocitat (PP/TG) ja surt al peu del compositor: aquí només en passar-hi.
   meta.textContent = tools ? (tools === 1 ? gregalT('ui.toolsCountOne') : gregalT('ui.toolsCount').replace('{n}', tools)) : '';
   meta.title = o.speed ? gregalT('ui.speed.average').replace('{v}', o.speed).replace('{n}', o.calls || 0) + '\n' + gregalT('ui.speed.help') : '';
@@ -3046,6 +3081,18 @@ function toolCard(name, args) {
     '<details class="tool pending"><summary><span class="tspin">◍</span>' +
     toolSummaryHTML(name, args) + '</summary>' +
     toolArgsHTML(name, args) + '<div class="out"></div></details>');
+  const detail = el.querySelector('.tool-args');
+  if (detail) {
+    const reveal=document.createElement('button');
+    reveal.type='button';reveal.className='call-details';
+    reveal.textContent='Arguments';
+    reveal.setAttribute('aria-expanded','false');
+    reveal.onclick=()=> {
+      const shown=detail.classList.toggle('show-call');
+      reveal.setAttribute('aria-expanded',String(shown));
+    };
+    detail.before(reveal);
+  }
   const copy = el.querySelector('.tool-copy');
   if (copy) copy.onclick = e => {
     e.preventDefault();
@@ -3053,6 +3100,7 @@ function toolCard(name, args) {
     navigator.clipboard?.writeText(code ? code.textContent : '').then(() => { copy.textContent = gregalT('ui.copied'); setTimeout(() => { copy.textContent = gregalT('ui.copy'); }, 1500); });
   };
   el.dataset.call = JSON.stringify({ name, args: String(args || '') });
+  el.querySelector('details').dataset.startedAt = String(performance.now());
   foldExplore(el, name, args);
   stepChips(el);
   return el.querySelector('details');
@@ -3113,7 +3161,7 @@ function stepChips(node) {
     // vista tota la fila de la crida i l'ordre sortia dues vegades.
     const bet = !fold && d.querySelector(':scope > summary .bet-chip');
     return {
-      unit: u, icon: c.icon, state, bet: bet ? { text: bet.textContent, cls: bet.className, title: bet.title } : null,
+      unit: u, icon: c.icon, state, duration: d.dataset.elapsed, bet: bet ? { text: bet.textContent, cls: bet.className, title: bet.title } : null,
       text: c.text + (d.dataset.note ? ' · ' + d.dataset.note : ''),
       title: u.querySelector(':scope > .body > details.tool > summary')?.textContent || c.text,
     };
@@ -3138,6 +3186,17 @@ function stepChips(node) {
     txt.className = 'chip-txt';
     txt.textContent = g.text;
     b.appendChild(txt);
+    const status = document.createElement('span');
+    status.className = 'chip-state';
+    const en = lang === 'en';
+    status.textContent = ({
+      pending: en ? 'Running' : 'En curs', failed: en ? 'Failed' : 'Error',
+      interrupted: en ? 'Stopped' : 'Aturat', quiet: en ? 'No matches' : 'Cap resultat',
+      done: '✓'
+    })[g.state];
+    if (g.duration && g.reps === 1) status.textContent += '  ' + g.duration;
+    if (g.state === 'done') status.setAttribute('aria-label', (en ? 'Done ' : 'Fet ') + (g.duration || ''));
+    b.appendChild(status);
     if (g.bet) {
       const bet = document.createElement('span');
       bet.className = g.bet.cls; bet.textContent = g.bet.text; bet.title = g.bet.title;
@@ -3247,6 +3306,8 @@ function toolCardDone(card, name, output, image) {
     toolShot(solt && solt.querySelector('.out'), image);
     return;
   }
+  const elapsed = performance.now() - Number(card.dataset.startedAt);
+  if (elapsed >= 100) card.dataset.elapsed = (elapsed / 1000).toFixed(1) + ' s';
   card.classList.remove('pending');
   card.classList.add(res.state === 'quiet' ? 'quiet' : failed ? 'failed' : 'done');
   if (res.note) card.dataset.note = res.note;
@@ -4007,6 +4068,10 @@ document.querySelectorAll('.side-view[data-view]').forEach(b => { if (!productAl
   // L'instal·lador de Jocs no mostra cap pestanya: és una app a part.
   if (window.gregalDesktop?.edition === 'jocs') return;
   const all = [['vents', '/vents/', 'product.vents', 'Vents'], ['codi', '/', 'product.codi', 'Codi']];
+  if (!window.gregalDesktop) {
+    all[1][1] = '/codi/';
+    all.unshift(['general', '/', 'product.general', 'General']);
+  }
   box.hidden = false;
   const label = () => gregalT('product.switch') || 'Gregal';
   const tabs = () => {
@@ -5533,6 +5598,7 @@ refresh();
 <script type="module" src="/app/retro.js"></script>
 <script src="/app/code-blocks.js"></script>
 <script src="/app/home.js"></script>
+<script type="module" src="/app/general.js"></script>
 <script src="/app/folder.js"></script>
 <script src="/app/extras.js"></script>
 <script type="module" src="/app/publications.js"></script>

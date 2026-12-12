@@ -43,7 +43,9 @@ internal fun AutonomyConfirmDialog(lang: String, windName: String, onConfirm: ()
         title = { Text(tr(lang, "app.autonomous.title", windName)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr(lang, "app.autonomous.what"), color = Ink, style = GregalType.body)
+                Text(if (lang == "en") "For all chats with $windName on this connection, routine steps run without asking. You can turn this off at any time."
+                    else "A tots els xats amb $windName en aquesta connexió, farà els passos habituals sense demanar permís. Ho pots desactivar quan vulguis.",
+                    color = Ink, style = GregalType.body)
                 Text(tr(lang, "app.autonomous.still"), color = Muted, style = GregalType.bodySmall)
                 Text(tr(lang, "app.autonomous.cost"), color = Muted, style = GregalType.bodySmall)
             }

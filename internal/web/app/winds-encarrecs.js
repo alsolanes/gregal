@@ -1,5 +1,5 @@
 // Encàrrecs d'un vent dins del seu xat (winds_encarrec.go, /api/winds/encarrecs):
-// la feina llarga que continua sola. A dalt del fil, una franja amb els que
+// la feina llarga que continua sola. A «Més opcions / Encàrrecs», els que
 // treballen o esperen i els últims acabats, amb l'estat, el temps de feina,
 // «Atura» i, si es van quedar a mitges, «Reprèn». Mentre n'hi ha un en marxa
 // es posa al dia sola i diu què fa ara («Executant: npm test · 1m 05s»), i a
@@ -124,7 +124,7 @@
     for (const e of d.events || []) W().apply(f.s, e);
   }
 
-  // mount posa la franja just abans del fil (com la barra de l'equip).
+  // El diàleg viu al mateix arbre que el fil i es desmunta quan en sortim.
   // hooks.live(): aquesta pàgina ja segueix el torn en directe (el rastre ja
   // surt sota el missatge que s'escriu); el bloc de la franja és per al de fons.
   // hooks.here(): el fil obert. L'encàrrec que hi treballa (en directe o en segon
@@ -136,7 +136,18 @@
     const bar = el('section', 'vw-encarrecs');
     bar.setAttribute('aria-label', t('Encàrrecs', 'Tasks'));
     bar.hidden = true;
-    messages.before(bar);
+    const panel = el('dialog', 'vw-dialog vw-task-dialog');
+    const title = t('Encàrrecs', 'Tasks');
+    panel.setAttribute('aria-label', title);
+    const head = el('header', '');
+    const close = el('button', 'vw-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', t('Tanca', 'Close'));
+    close.onclick = () => panel.close();
+    head.append(el('h2', '', title), close);
+    const hint = el('p', 'vw-task-empty', t('Carregant…', 'Loading…'));
+    panel.append(head, hint, bar);
+    messages.before(panel);
     let timer = 0, ticker = 0;
     const rows = new Map(), follow = new Map();
     // Els acabats, plegats en una sola línia que s'obre: tres targetes altes
@@ -219,8 +230,11 @@
         const now = Array.from(bar.children);
         if (now.length !== want.length || want.some((r, k) => now[k] !== r)) bar.replaceChildren(...want);
         bar.hidden = !shown.length;
+        hint.hidden = !bar.hidden;
+        hint.textContent = t('Cap encàrrec recent.', 'No recent tasks.');
         tick();
       }
+      if (!items && bar.hidden) hint.textContent = t('No s’han pogut carregar els encàrrecs.', 'Could not load tasks.');
       // En marxa, cada 3 s; quiet, una ullada cada minut (un encàrrec nou
       // neix d'un missatge teu, i en acabar el torn el xat ja es repinta).
       const busy = items && items.some(i => active(i.state));
@@ -229,7 +243,9 @@
       timer = setTimeout(refresh, busy ? BUSY_MS : IDLE_MS);
     };
     refresh();
-    return { refresh };
+    return { refresh, open() {
+      if (panel.isConnected && !panel.open) panel.showModal();
+    } };
   }
 
   root.gregalEncarrecs = { mount, visible, spent, row };

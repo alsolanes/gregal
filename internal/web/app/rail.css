@@ -1,75 +1,28 @@
-/* Barra d'icones de l'esquerra (rail.js). Només fa servir els tokens del tema. */
-#appRail {
-  width: 52px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 0;
-  box-sizing: border-box;
-  height: 100vh;
-  height: 100dvh;
-  position: sticky;
-  top: 0;
-  background: var(--sidebar);
-  border-right: 1px solid var(--line);
-  -webkit-app-region: drag;
-  z-index: 5;
+/* Espais, sempre al mateix lloc de la capçalera. */
+@media (min-width:761px) {
+  #productSwitch { display:none!important }
+  #side.closed { visibility:hidden; transition:margin .16s ease,width .16s ease,visibility 0s linear .16s }
 }
-body.desktop.mac #appRail { padding-top: 38px; }
-
-#appRail .rail-brand {
-  width: 24px;
-  height: 24px;
-  margin-bottom: 8px;
-  pointer-events: none;
-  user-select: none;
+body :is(#top,.vw-top,#docsPanel.studio > header) button.space-trigger {
+  display:inline-grid; place-items:center; flex:none; width:32px; height:32px; padding:0;
+  color:var(--muted); background:transparent; border:0; border-radius:9px; cursor:pointer; -webkit-app-region:no-drag;
 }
-
-#appRail .rail-btn {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
+body :is(#top,.vw-top,#docsPanel.studio > header) button.space-trigger:is(:hover,[aria-expanded=true]) { color:var(--ink); background:var(--hover-alt) }
+#docsPanel:not(.studio) .space-trigger,
+body.docs-studio-on :is(#top,.vw-top) button.space-trigger { display:none!important }
+#spaceMenu {
+  position:fixed; inset:auto; margin:0; box-sizing:border-box; width:min(240px,calc(100vw - 16px)); padding:7px; overflow:auto;
+  border-radius:16px; border:1px solid var(--line); background:var(--panel); color:var(--ink); box-shadow:0 12px 38px #0002,0 3px 8px #0001; -webkit-app-region:no-drag;
 }
-#appRail .rail-btn:hover { background: var(--hover); color: var(--ink); }
-#appRail .rail-btn.active { background: var(--surface-hi); color: var(--ink); }
-#appRail .rail-btn.active::before {
-  content: '';
-  position: absolute;
-  left: -8px;
-  top: 50%;
-  width: 2px;
-  height: 16px;
-  margin-top: -8px;
-  border-radius: 2px;
-  background: var(--accent);
+#spaceMenu .rail-btn {
+  display:flex; width:100%; align-items:center; gap:13px; padding:11px 12px;
+  font:inherit; font-size:14px; background:transparent; border:0; border-radius:10px; color:inherit; cursor:pointer;
 }
-#appRail .rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#appRail .rail-bottom { margin-top: auto; }
-
-@media (max-width: 760px) {
-  #appRail { display: none; }
-}
-@media (min-width: 761px) {
-  /* El canvi Codi | Vents ja és a la barra. */
-  #productSwitch { display: none !important; }
-  /* La barra lateral tancada llisca cap a l'esquerra per sota de la barra
-     d'icones: la barra ha de quedar per sobre (#side porta z-index 20), i un
-     cop amagada no s'hi ha de poder arribar amb el tabulador. */
-  #appRail { z-index: 30; }
-  #side.closed { visibility: hidden; transition: margin .16s ease, width .16s ease, visibility 0s linear .16s; }
-  /* La marca ja és dalt de la barra d'icones: a la barra lateral només el nom. */
-  #side .brand a.rail-brand img { display: none; }
-}
-@media print {
-  #appRail { display: none; }
-}
+#spaceMenu .rail-btn[data-rail=notes] { margin-top:9px; position:relative }
+#spaceMenu .rail-btn[data-rail=notes]::before { content:''; position:absolute; inset:-5px 10px auto; height:1px; background:var(--line) }
+#spaceMenu .rail-btn svg { color:var(--muted) }
+#spaceMenu .rail-btn:is([aria-current=page],[aria-pressed=true]) { background:var(--hover); font-weight:600 }
+#spaceMenu .rail-btn:is([aria-current=page],[aria-pressed=true])::after { content:'✓'; margin-left:auto; color:var(--accent-hi) }
+#spaceMenu .rail-btn:hover { background:var(--hover-alt) }
+#spaceMenu .rail-btn:focus-visible, .space-trigger:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+@media print { .space-trigger,#spaceMenu { display:none!important } }

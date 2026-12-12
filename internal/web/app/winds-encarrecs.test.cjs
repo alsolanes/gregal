@@ -18,6 +18,8 @@ class Node {
   append(...ns) { for (const n of ns) { n.remove(); n.parent = this; this.children.push(n); } }
   insertBefore(n, ref) { n.remove(); n.parent = this; this.children.splice(this.children.indexOf(ref), 0, n); }
   remove() { if (this.parent) { this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; } }
+  showModal() { this.open = true; }
+  close() { this.open = false; }
   addEventListener() {}
   replaceChildren(...ns) { for (const c of this.children) c.parent = null; this.children = []; this.append(...ns); }
   before(n) { const i = this.parent.children.indexOf(this); n.parent = this.parent; this.parent.children.splice(i, 0, n); }
@@ -55,7 +57,7 @@ test('es veuen els que treballen i els acabats recents, no els vells', () => {
   assert.equal(E.spent(3900), '1 h 5 min');
 });
 
-test('la franja surt abans del fil amb Atura per al que treballa i Reprèn per al que es va quedar a mitges', async () => {
+test('els encàrrecs queden dins un diàleg amb Atura per al que treballa i Reprèn per al que es va quedar a mitges', async () => {
   const { E, calls } = load([
     { id: 'enc-1', goal: 'Fes-me un joc', state: 'running', steps: 12, active_s: 600, updated: now },
     { id: 'enc-2', goal: 'Una web de receptes', state: 'blocked', reason: 'budget', resumable: true, steps: 400, active_s: 28800, updated: now },
@@ -64,10 +66,14 @@ test('la franja surt abans del fil amb Atura per al que treballa i Reprèn per a
   const page = Object.assign(new Node('div'), { root: true });
   const messages = new Node('div');
   page.append(messages);
-  E.mount(messages, 'xaloc');
+  const panel = E.mount(messages, 'xaloc');
+  assert.equal(page.children[0].tagName, 'dialog');
+  assert.equal(page.children[0].open, false);
+  panel.open();
+  assert.equal(page.children[0].open, true);
   await tick();
   assert.equal(calls[0][0], '/api/winds/encarrecs?wind=xaloc');
-  const bar = page.children[0];
+  const bar = page.children[0].lastChild;
   assert.equal(bar.className, 'vw-encarrecs');
   assert.equal(bar.hidden, false);
   // El que treballa i el que et necessita, a la vista; el fet, plegat a «1 encàrrec acabat».
@@ -104,7 +110,7 @@ test('sense encàrrecs la franja queda amagada', async () => {
   page.append(messages);
   E.mount(messages, 'xaloc');
   await tick();
-  assert.equal(page.children[0].hidden, true);
+  assert.equal(page.children[0].lastChild.hidden, true);
 });
 
 // El que fa en segon pla: «què fa ara» a la fila i el bloc del rastre, llegit a trossos.
@@ -143,7 +149,7 @@ test('en segon pla diu què fa ara i en segueix el rastre amb after fins que aca
   const strip = E.mount(messages, 'xaloc', { live: () => false });
   await tick();
   assert.deepEqual(calls.slice(0, 2), ['/api/winds/encarrecs?wind=xaloc', '/api/winds/encarrecs/trace?id=enc-7&after=0']);
-  const row = page.children[0].children[0];
+  const row = page.children[0].lastChild.children[0];
   assert.match(row.text(), /Treballant en segon pla.*Executant: npm test · 1m 0\ds/s);
   const box = row.all(n => n.tagName === 'details' && n.className === 'vw-trace')[0];
   assert.ok(box, 'hi ha el bloc');
@@ -155,7 +161,7 @@ test('en segon pla diu què fa ara i en segueix el rastre amb after fins que aca
   state.trace.push({ id: 'enc-7', seq: 3, running: true, events: [{ seq: 3, kind: 'tool_result', step: 5, id: 't1', tool: 'bash', ok: true, result: '12 passing' }] });
   await strip.refresh();
   assert.equal(calls.at(-1), '/api/winds/encarrecs/trace?id=enc-7&after=2');
-  assert.equal(page.children[0].children[0], row);
+  assert.equal(page.children[0].lastChild.children[0], row);
   assert.match(box.text(), /Ha executat.*12 passing/s);
 
   // Truncat: es torna a llegir des de zero.
@@ -185,7 +191,7 @@ test('el torn en directe d’aquesta pàgina ja ensenya el rastre: la franja no 
   E.mount(messages, 'xaloc', { live: () => true });
   await tick();
   assert.deepEqual(calls, ['/api/winds/encarrecs?wind=xaloc']);
-  assert.match(page.children[0].text(), /Treballant · .*Pensant…/s);
+  assert.match(page.children[0].lastChild.text(), /Treballant · .*Pensant…/s);
 });
 
 test('el que treballa al fil obert no és una targeta: és el «treballant» del fil', async () => {
@@ -200,7 +206,7 @@ test('el que treballa al fil obert no és una targeta: és el «treballant» del
   const seen = [];
   E.mount(messages, 'xaloc', { live: () => true, here: () => 'fil-1', traced: () => false, onHere: (item, s, stop) => seen.push([item, s, stop]) });
   await tick();
-  const text = page.children[0].text();
+  const text = page.children[0].lastChild.text();
   assert.doesNotMatch(text, /Una web/, 'cap targeta per al del fil obert');
   assert.match(text, /Un altre fil/, 'el d’un altre fil, sí');
   const [item, s, stop] = seen.at(-1);

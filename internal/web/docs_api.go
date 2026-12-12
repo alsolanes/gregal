@@ -370,7 +370,7 @@ func (s *Server) handleDocTheme(w http.ResponseWriter, r *http.Request) {
 			"dark": "#" + x.Dark, "primary": "#" + x.Primary, "accent": "#" + x.Accent, "accent2": "#" + x.Accent2, "light": "#" + x.Light,
 			"text": "#" + x.Text, "muted": "#" + x.Muted, "rules": map[bool]string{true: "1"}[x.Rules]})
 	}
-	writeJSON(w, map[string]any{"vars": ooxml.PageCSS(t), "name": t.Name, "default": docsTheme("").Name, "themes": list})
+	writeJSON(w, map[string]any{"vars": ooxml.PageCSS(t), "active": themeItem(t, r.URL.Query().Get("lang"), gdocs.DefaultTheme()), "name": t.Name, "default": docsTheme("").Name, "themes": list})
 }
 
 // withoutTitleHeading treu el «# Títol» del principi de md si és el títol

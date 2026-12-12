@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"gregal/internal/config"
 	"gregal/internal/llm"
@@ -93,6 +94,22 @@ func TestTempestaWorkRequestRunsAsNormalTurn(t *testing.T) {
 			provider := windPermissionProvider(t, "write", `{"path":"index.html","content":"<h1>hola</h1>"}`)
 			s.cfg.Providers["p"] = config.Provider{BaseURL: provider.URL + "/v1"}
 			makeRotllanaTrio(t, s)
+			// El torn pot continuar verificant el web en segon pla. Atura'l
+			// abans que TempDir elimini el directori on desa l'encàrrec.
+			t.Cleanup(func() {
+				q := s.Hub().Queue()
+				for _, task := range s.listEncarrecs() {
+					for _, run := range q.ListSession("encarrec:" + task.ID) {
+						q.Cancel(run.ID)
+						select {
+						case <-q.Done(run.ID):
+						case <-time.After(5 * time.Second):
+							t.Errorf("l'encàrrec %s continua actiu", task.ID)
+						}
+					}
+				}
+				waitBackground()
+			})
 			rec := postJSON(t, s.handleWindChatStream, `{"wind":"tramuntana","message":"fes-me una web de la meva cuina","tempesta":true}`)
 			raw := rec.Body.String()
 			if data, err := os.ReadFile(filepath.Join(s.cwd, "index.html")); err != nil || string(data) != "<h1>hola</h1>" {

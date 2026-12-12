@@ -497,7 +497,10 @@ export const convs = {
       tree.general.forEach(n => { const g = grup(n.c.at); if (!grups.has(g.nom)) grups.set(g.nom, []); grups.get(g.nom).push(n); });
       for (const [nom, nodes] of grups) html += '<div class="conv-grup">' + esc(nom) + '</div>' + nodes.map(n => node(n, '')).join('');
     }
-    if (!html) {
+    const redundant = !q && !html && !this.items.length && !!$('projectList')?.querySelector?.('.conv-empty');
+    const other = $('convToggle')?.closest?.('.conv-head');
+    if(other) other.hidden=redundant;
+    if (!html && !redundant) {
       const empty = q ? (gregalT('conv.empty.search') || 'No conversations match.')
         : this.items.length ? (gregalT('conv.empty.general') || 'Conversations outside any project show up here.')
           : (gregalT('conv.empty.none') || 'No conversations yet.');

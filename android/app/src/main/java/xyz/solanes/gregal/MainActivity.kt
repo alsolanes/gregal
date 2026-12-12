@@ -220,6 +220,13 @@ class Prefs(val ctx: Context) {
                 .putString("chatWallpaperWinds", ChatLooks.encodePerWind(s.perWind)).apply()
         }
     /** Els vents que treballen sols, sense demanar permís per a cada pas (WindAutonomy). */
+    internal fun autonomousFor(conn: Conn): Set<String> =
+        p.getStringSet("auto." + conn.notificationOrigin().id, emptySet())?.toSet().orEmpty()
+
+    internal fun saveAutonomous(conn: Conn, ids: Set<String>) {
+        p.edit().putStringSet("auto." + conn.notificationOrigin().id, ids.toSet()).apply()
+    }
+
     var windAutonomous: Set<String>
         get() = p.getStringSet("windAutonomous", emptySet())?.toSet() ?: emptySet()
         set(v) { p.edit().putStringSet("windAutonomous", v.toSet()).apply() }

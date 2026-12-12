@@ -24,6 +24,8 @@ const message = (key, values = {}) => T(key).replace(/\{(\w+)\}/g, (match, name)
 // lletraCol converteix un índex de columna en la seva lletra (0→A, 26→AA),
 // com a l'Excel: sense això, a la columna dotze no saps quina mires i no
 // pots dir-li a l'agent «posa el total a L12».
+import { visualControls } from './workbench-controls.js';
+
 function lletraCol(i) {
   let s = '';
   for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s;
@@ -256,6 +258,10 @@ export const office = {
 
   async paintDoc() {
     const d = this.doc; if (!d) return;
+    this._fitObs?.disconnect();
+    this._slidesObs?.disconnect();
+    if ($('docStatus')) $('docStatus').hidden=true;
+    if (this._imgUrl) { URL.revokeObjectURL(this._imgUrl); this._imgUrl=null; }
     const box = $('docText'), tgl = $('docVista');
     if (d.kind === 'text') {
       // Les pestanyes de fulls d'un xlsx obert abans no es queden a sota.
@@ -343,12 +349,16 @@ export const office = {
     let bar = $('docStatus');
     if (!bar && box) { bar = document.createElement('div'); bar.id = 'docStatus'; bar.className = 'doc-status'; box.after(bar); }
     if (!bar) return;
-    const visor = d && d.view === 'vista' && ['docx', 'pptx', 'image'].includes(d.kind);
+    const visor = d && d.view === 'vista' && ['docx', 'pptx', 'image', 'pdf'].includes(d.kind);
     bar.hidden = !visor;
     if (!visor) return;
     const n = d.kind === 'docx' ? box.querySelectorAll('section.gregal-docx').length : d.kind === 'pptx' ? box.querySelectorAll('.pptx-slide').length : 0;
     const info = d.kind === 'docx' ? T(n === 1 ? 'office.page1' : 'office.pages').replace('{n}', n)
       : d.kind === 'pptx' ? T(n === 1 ? 'office.slide1' : 'office.slides').replace('{n}', n) : (d.ext || '').toUpperCase();
+    if (d.kind !== 'docx') {
+      visualControls(box,bar,d,d.kind==='pdf' ? 'PDF' : info);
+      return;
+    }
     const zoomable = d.kind === 'docx';
     bar.innerHTML = '<span class="doc-status-info">' + esc(info) + '</span>' + (zoomable
       ? '<span class="doc-zoom"><button type="button" data-z="-" title="' + esc(T('office.zoomOut')) + '" aria-label="' + esc(T('office.zoomOut')) + '">−</button>' +
@@ -365,7 +375,9 @@ export const office = {
   },
   // Una imatge del projecte, ajustada a l'amplada sobre un fons neutre.
   async renderImage(box) {
+    const current=this.doc;
     const buf = await this.docBytes();
+    if(this.doc!==current||current.view!=='vista')return;
     const type = this.doc.ext === 'svg' ? 'image/svg+xml' : 'image/' + (this.doc.ext === 'jpg' ? 'jpeg' : this.doc.ext);
     if (this._imgUrl) URL.revokeObjectURL(this._imgUrl);
     this._imgUrl = URL.createObjectURL(new Blob([buf], { type }));
@@ -481,20 +493,63 @@ export const office = {
     await v.loadFile(buf);
     const total = v.getSlideCount();
     if (!total) throw new Error(T('office.noSlides'));
-    const n = Math.min(total, 60);
-    box.innerHTML = '<div class="pptx-strip">' + Array.from({ length: n }, (_, i) =>
-      '<figure class="pptx-slide"><canvas class="pptx-canvas" width="1280" height="720"></canvas><figcaption>' + (i + 1) + ' / ' + total + '</figcaption></figure>').join('') + '</div>';
-    const canvases = [...box.querySelectorAll('canvas')];
-    for (let i = 0; i < n; i++) await v.render(canvases[i], { slideIndex: i });
+    const strip=document.createElement('div');
+    strip.className='pptx-strip';
+    box.replaceChildren(strip);
+    // Keep the entire deck navigable, limiting live canvases to nearby slides.
+    const figures=Array.from({length:total},(_,i)=>{
+      const fig=document.createElement('figure');fig.className='pptx-slide';
+      fig.innerHTML='<div class="slide-surface"></div><figcaption>'+(i+1)+' / '+total+'</figcaption>';
+      strip.append(fig);return fig;
+    });
+    let queue=Promise.resolve();
+    const mount=(fig,i)=>{
+      const surface=fig.firstChild;
+      if(surface.firstChild)return;
+      const canvas=document.createElement('canvas');
+      canvas.width=1280;canvas.height=720;canvas.className='pptx-canvas';surface.append(canvas);
+      queue=queue.then(async()=>{if(canvas.isConnected)await v.render(canvas,{slideIndex:i});})
+        .catch(err=>{if(canvas.isConnected)surface.textContent=String(err.message||err);});
+    };
+    if(typeof IntersectionObserver==='undefined'){
+      figures.forEach(mount);await queue;return;
+    }
+    const indices=new Map(figures.map((fig,i)=>[fig,i]));
+    this._slidesObs=new IntersectionObserver(entries=>{
+      for(const row of entries){
+        if(row.isIntersecting)mount(row.target,indices.get(row.target));
+        else row.target.firstChild.replaceChildren();
+      }
+    },{root:box,rootMargin:'800px 0px'});
+    figures.forEach(fig=>this._slidesObs.observe(fig));
   },
   // renderPdf ensenya les pàgines com a imatges que fa el servidor
   // (pdftoppm o Windows.Data.Pdf). Sense rasteritzador, es cau al text.
   async renderPdf(box) {
-    const r = await G().api('/api/office/render', { method: 'POST', body: JSON.stringify({ id: this.doc.id, pages: '1-4' }) });
-    if (!r.ok) throw new Error(await r.text());
-    const d = await r.json();
-    if (!d.images || !d.images.length) throw new Error(T('office.pdfNoRender'));
-    box.innerHTML = d.images.map(u => '<img class="pdf-page" alt="" src="' + esc(u) + '">').join('');
+    const current=this.doc, wrap=document.createElement('div');
+    wrap.className='pdf-strip';
+    let page=1;
+    const more=document.createElement('button');
+    more.type='button';more.className='doc-next-pages';
+    more.textContent=document.documentElement.lang==='ca'?'Mostra més pàgines':'Show more pages';
+    const load=async()=>{
+      more.disabled=true;
+      try {
+        const r=await G().api('/api/office/render',{method:'POST',body:JSON.stringify({id:current.id,pages:page+'-'+(page+3)})});
+        if(!r.ok)throw new Error(await r.text());
+        const d=await r.json();
+        if(this.doc!==current||current.view!=='vista')return;
+        if(!d.images?.length)throw new Error(T('office.pdfNoRender'));
+        for(const src of d.images){
+          const img=document.createElement('img');img.className='pdf-page';img.src=src;img.alt='PDF · '+page++;wrap.append(img);
+        }
+        more.hidden=d.pages ? page>d.pages : d.images.length<4;
+      } finally { more.disabled=false; }
+    };
+    await load();
+    if(this.doc!==current||current.view!=='vista')return;
+    box.replaceChildren(wrap,more);
+    more.onclick=()=>load().then(()=>this.paintStatus()).catch(e=>this.msgPane(e.message));
   },
   minimize() {
     if (!this.doc) return;
@@ -588,6 +643,9 @@ export const office = {
     this.doc = next; this.openPane();
   },
   close() {
+    this._slidesObs?.disconnect();
+    this._fitObs?.disconnect();
+    if (this._imgUrl) { URL.revokeObjectURL(this._imgUrl); this._imgUrl = null; }
     this.tabs = [];
     this.paintTabs();
     this.restore();

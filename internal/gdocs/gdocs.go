@@ -339,6 +339,7 @@ func (s *Store) change(id string, fn func(d *Doc, v int, at time.Time) error) (D
 		return d, err
 	}
 	// Còpia: Insert i Replace escriuen a l'array de blocs que d comparteix.
+	previousTheme := d.Theme
 	before := append([]Block(nil), d.Blocks...)
 	at := time.Now().UTC()
 	if err := fn(&d, d.Version+1, at); err != nil {
@@ -353,7 +354,11 @@ func (s *Store) change(id string, fn func(d *Doc, v int, at time.Time) error) (D
 		return d, err
 	}
 	// Dins el bloqueig, perquè els que miren rebin els canvis en ordre de versió.
-	s.notify(id, changes(before, d))
+	events := changes(before, d)
+	if previousTheme != d.Theme {
+		events = append(events, Change{Op: "theme", Theme: d.Theme, Version: d.Version, Author: AuthorAgent})
+	}
+	s.notify(id, events)
 	return d, nil
 }
 
@@ -369,6 +374,9 @@ func DefaultTheme() string {
 // ThemeOf és el tema amb què es pinta i s'exporta un document que té el
 // tema name: un nom buit o desconegut és DefaultTheme.
 func ThemeOf(name string) ooxml.Theme {
+	if t, ok := paletteTheme(name); ok {
+		return t
+	}
 	if name = strings.ToLower(strings.TrimSpace(name)); name != "" && ooxml.HasTheme(name) {
 		return ooxml.GetTheme(name)
 	}
@@ -1042,4 +1050,31 @@ func Split(md string) []string {
 	}
 	tanca()
 	return out
+}
+
+var ErrNewerVersion = errors.New("document changed since this edit")
+
+// RestoreEdit desfà un torn de l'assistent com una edició nova. La comprovació
+// i l'escriptura comparteixen el mateix bloqueig que les edicions manuals.
+func (s *Store) RestoreEdit(before Doc, expected int) (Doc, error) {
+	return s.change(before.ID, func(d *Doc, v int, at time.Time) error {
+		if d.Version != expected || d.Kind != before.Kind || !d.Created.Equal(before.Created) {
+			return ErrNewerVersion
+		}
+		deleted := append([]Block(nil), before.Deleted...)
+		for _, b := range d.Blocks {
+			if find(&before, b.ID) < 0 {
+				b.Version, b.Updated, b.Author = v, at, AuthorUser
+				deleted = append(deleted, b)
+			}
+		}
+		d.Theme = before.Theme
+		d.Deleted = deleted
+		d.Blocks = append([]Block(nil), before.Blocks...)
+		for i := range d.Blocks {
+			b := &d.Blocks[i]
+			b.Version, b.Updated, b.Author = v, at, AuthorUser
+		}
+		return nil
+	})
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -201,7 +202,8 @@ func thinkOptionsFor(id string) []string {
 	if ok && len(info.Efforts) > 0 {
 		efforts = nil
 		for _, e := range info.Efforts {
-			if validThinkLevel(strings.ToLower(e)) {
+			e = strings.ToLower(e)
+			if (e == "low" || e == "medium" || e == "high" || e == "max") && !slices.Contains(efforts, e) {
 				efforts = append(efforts, strings.ToLower(e))
 			}
 		}

@@ -107,7 +107,13 @@ func (s *Server) withUserWindsModel(overrides map[string]string) map[string]stri
 	if overrides == nil {
 		overrides = map[string]string{}
 	}
-	if sel, ok := s.defaultModelOverrides()[windsModelScope]; ok {
+	defaults := s.defaultModelOverrides()
+	for key, val := range defaults {
+		if strings.HasPrefix(key, thinkScope+":") {
+			overrides[key] = val
+		}
+	}
+	if sel, ok := defaults[windsModelScope]; ok {
 		overrides[windsModelScope] = sel
 	} else {
 		delete(overrides, windsModelScope)

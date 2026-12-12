@@ -729,15 +729,18 @@
     insertGroup.setAttribute('role', 'group');
     insertGroup.setAttribute('aria-label', edit.tx('Taules i imatges', 'Tables and images'));
     Object.assign(file, { type: 'file', accept: 'image/png,image/jpeg,image/gif', hidden: true });
-    file.onchange = async () => {
-      const f = file.files[0];
-      file.value = '';
+    const insertPhoto = async f => {
       const caption = f && await ask(bar, edit.tx('Peu de la imatge', 'Image caption'), f.name.replace(/\.\w+$/, ''), edit.tx);
       if (caption == null) return;
       const r = await edit.upload(f);
       if (r.status !== 200) return edit.error(r.body.error || String(r.status));
       pv.focus();
       ed.run(image(r.body.path, caption));
+    };
+    file.onchange = () => {
+      const f = file.files[0];
+      file.value = '';
+      if (f) return insertPhoto(f);
     };
     // Les imatges enganxades o arrossegades al text es pugen i van, cadascuna
     // en el seu bloc, darrere del bloc on és el cursor (o on s'han deixat anar).
@@ -757,7 +760,7 @@
     const cellTools = [];
     for (const [name, label, ca, en] of INSERT) {
       const b = button(label, edit.tx(ca, en), async () => {
-        if (name === 'image') return file.click();
+        if (name === 'image') return edit.pickImage ? edit.pickImage(insertPhoto) : file.click();
         const size = name === 'table' && /(\d+)\D+(\d+)/.exec(await ask(bar, edit.tx('Files × columnes', 'Rows × columns'), '3 × 3', edit.tx) || '');
         pv.focus();
         if (name !== 'table') ed.run(commands[name]);

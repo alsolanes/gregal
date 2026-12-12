@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.1.0 - 2026-12-12 - Gregal Docs, Estudi d’imatge i un nou espai de treball per a Codi i Vents
+
+- **Codi i Vents en una sola aplicació.** Nova identitat visual, navegació més clara i una vista general al web. Les crides d’eina mostren els arguments i el resultat sota demanda.
+- **Un espai de treball més complet.** Navegador integrat amb pestanyes i recuperació d’errors, cerca al terminal i controls de zoom i navegació per a fotos, PDF i presentacions.
+- **Gregal Docs.** Crea temes des del xat, ajusta colors, incorpora fotografies i mou elements a les diapositives.
+- **Estudi d’imatge al web i a l’escriptori.** Amb Flux configurat, genera imatges, retoca una zona, desfés els canvis i descarrega el PNG. Al xat pots combinar fins a quatre imatges generades.
+- **Models locals i 3D.** Selector amb filtres de capacitats i nivell de raonament per model a Codi. Menys text inicial per als models locals i detecció de Blender fora del PATH.
+
 ## v2.0.23 - 2026-12-12 - L'Android ja no diu «no s'ha enviat» quan el servidor va bé
 
 - **L'Android torna a enviar el torn quan la xarxa el talla.** Un túnel o un proxy que tanca una connexió reaprofitada feia fallar l'enviament al primer intent, amb el servidor funcionant, i sortia «La teva petició no s'ha enviat». Ara es torna a enviar fins a tres vegades amb la mateixa clau, i el servidor no el duplica.

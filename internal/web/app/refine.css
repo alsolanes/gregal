@@ -1750,3 +1750,81 @@ html body.barra-neta #side .side-me-item { display:flex; align-items:center; gap
 html body.barra-neta #side .side-me-item:hover, html body.barra-neta #side .side-me-item:focus-visible { background:var(--surface); }
 html body.barra-neta #side .side-me-item .ui-icon { width:17px; height:17px; flex:none; color:var(--muted); }
 html body.barra-neta #side .side-me[aria-expanded="true"] { --ring:var(--surface); background:var(--surface); }
+
+/* Portades de Codi i Vents. El color de l'espai segueix el tema triat. */
+html body #side {
+  background-color:color-mix(in srgb,var(--bg) 96%,var(--ink));
+  border-inline-end:1px solid var(--line);
+}
+html body #hero #heroTitle { font-size:clamp(28px,3vw,38px); letter-spacing:-.04em; }
+#homeActions {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:14px auto 0;
+}
+#homeActions button {
+  display:flex; align-items:center; gap:8px; border:0; border-radius:12px;
+  padding:9px 13px; font-size:var(--t2); color:var(--muted); background:transparent;
+}
+#homeActions button::before {
+  content:""; width:16px; height:16px; background:currentColor;
+  mask:var(--action-icon) center/contain no-repeat;
+}
+#homeActions button:nth-child(1) { --action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6M7 10l2 2 4-4'/%3E%3C/svg%3E"); }
+#homeActions button:nth-child(2) { --action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none'%3E%3Cpath d='M8 3h8M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10'/%3E%3C/svg%3E"); }
+#homeActions button:nth-child(3) { --action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none'%3E%3Cpath d='M3 6q4-3 9 0 5-3 9 0v14q-4-3-9 0-5-3-9 0zM12 6v14'/%3E%3C/svg%3E"); }
+#homeActions button:is(:hover,:focus-visible) { color:var(--ink); background:var(--hover); }
+#homeActions button:focus-visible, .vw-home :is(button,select):focus-visible {
+  outline:2px solid var(--accent-hi); outline-offset:2px;
+}
+.vw-home .vw-select:not([hidden]) { max-width:32%; }
+.vw-home .vw-select select {
+  color:var(--ink); background:var(--hover); border-radius:10px; padding-right:23px;
+}
+.vw-home .vw-start-winds button.vw-start-face { color:var(--muted); font-size:var(--t2); }
+.vw-home .vw-start-faces .winds-face { width:42px; height:42px; }
+.vw-home .vw-start-winds button.vw-start-all { color:var(--muted); min-height:32px; }
+@media(min-width:761px) {
+  .vw-content.vw-home { padding-top:clamp(36px,10vh,140px); }
+  .vw-home .vw-start-faces { gap:16px; }
+  .vw-home .vw-start-recent { margin-top:20px; border-top:1px solid var(--line); padding-top:18px; }
+  .vw-start-recent .vw-start-row-copy { flex:1; flex-direction:row; align-items:baseline; gap:16px; }
+  .vw-start-row-copy small { margin-left:auto; flex:none; }
+}
+@media(max-width:600px) {
+  .vw-home .vw-composer-foot { flex-wrap:wrap; }
+  .vw-home .vw-select:not([hidden]) { max-width:100%; flex-basis:100%; }
+  .vw-home .vw-select select { min-height:40px; }
+  #homeActions button { min-height:44px; }
+}
+
+/* Eines del torn. El text i el símbol comuniquen l'estat també sense color. */
+#main .work-group > .wg-body {border-inline-start:1px solid var(--line);margin-inline-start:10px;padding-inline-start:17px}
+#main .step-chips {display:flex;flex-wrap:wrap;gap:6px;margin-block:7px}
+#main .step-chips .step-chip:not(.more) {
+  display:inline-flex;align-items:center;gap:8px;max-width:100%;height:auto;
+  min-height:34px;padding:5px 10px;border:1px solid var(--line);border-radius:11px;
+  background:color-mix(in srgb,var(--ink) 4%,var(--bg));color:var(--ink)
+}
+#main .step-chips .step-chip[aria-expanded=true] {border-color:var(--accent-hi)}
+#main .step-chips .step-chip:not(.more)::after {display:none}
+#main .step-chip .chip-state {flex:none;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#main .step-chip.done .chip-state {color:var(--green)}
+#main .step-chip.failed .chip-state {color:var(--red)}
+#main .step-chip.pending .chip-state {color:var(--accent-hi)}
+#main .step-chips .step-chip.pending {border-color:color-mix(in srgb,var(--accent-hi) 48%,var(--line))}
+#main .step-chips .step-chip.failed {border-color:color-mix(in srgb,var(--red) 40%,var(--line))}
+#main details.tool[open] {border-radius:13px;border:1px solid var(--line);padding:10px 14px;background:var(--surface)}
+#main details.tool[open] .tool-term {background:#111419;color:#e3e7ed;border-radius:9px;padding:14px;overflow:auto}
+.vw-home .vw-welcome button.vw-portrait {
+  position:relative;display:grid;place-items:center;width:106px;height:106px;margin:0 auto 10px;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--accent-hi) 24%,transparent),transparent);
+  border:none;border-radius:50%;cursor:pointer;padding:0
+}
+.vw-home .vw-portrait .winds-face {width:86px;height:86px;margin:0}
+.vw-content.vw-home:has(.vw-portrait) {padding-top:clamp(12px,4vh,58px)}
+@media(prefers-reduced-motion:no-preference) {
+  .vw-portrait > :first-child {animation:vw-float-home 5s ease-in-out infinite}
+  @keyframes vw-float-home {50%{transform:translateY(-5px) rotate(3deg)}}
+  #main .step-chip.pending .chip-state {animation:gc-pulse 1.8s ease-in-out infinite}
+  @keyframes gc-pulse {50%{opacity:.68}}
+}
+@media(max-height:650px){.vw-home .vw-welcome button.vw-portrait {height:64px}.vw-home .vw-portrait .winds-face{width:62px;height:62px}}

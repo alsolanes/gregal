@@ -85,14 +85,9 @@
   background:var(--bg);
 
   /* ---------- Rail i barra lateral: una sola columna de color ---------- */
-  #appRail { background:var(--sidebar); border-right:0; }
-  #appRail .rail-btn { border-radius:10px; color:var(--faint); transition:background-color .12s, color .12s; }
-  #appRail .rail-btn:hover { background:var(--hover); color:var(--ink); }
-  #appRail .rail-btn.active { background:var(--hover-alt); color:var(--ink); }
-  #appRail .rail-btn.active::before { display:none; }
   #side { background:var(--sidebar); border-right:1px solid var(--line); }
   #side .brand { border-bottom:0; }
-  #side .brand .brand-mark { display:none; }
+  #side .brand .brand-mark { display:inline-flex; }
   #side .rail-brand { font-size:15px; font-weight:600; letter-spacing:-.01em; color:var(--ink); }
   #side .side-quick-btn.primary { min-height:36px; border:0; border-radius:10px; background:transparent; font-weight:500; font-size:var(--t2); color:var(--ink); }
   #side .side-quick-btn.primary > span:first-child { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--codi-accent); color:var(--codi-on-accent); }
@@ -201,10 +196,20 @@
   #main .work-group.running .wg-body { margin-left:0; padding-left:0; border-left:0; animation:none; }
   #main .wg-body > .msg { width:auto; max-width:none; margin:0; }
   #main .wg-body > .msg.a .body, #main .wg-body > .msg.a.working .body { font-size:var(--t2); line-height:1.6; color:var(--muted); opacity:1; padding:2px 0 4px; }
-  /* El resum automàtic («Ha editat fitxers» i les seves pastilles) repeteix
-     les eines que ja hi ha a sota: només surt si no n'hi ha cap. */
-  #main .wg-body:has(details.tool) > .msg.t.step-auto { display:none; }
-  #main .wg-body:has(details.tool) .step-chips { display:none; }
+  /* L'accés al detall de cada lectura és la pastilla, també si diverses
+     lectures comparteixen una sola fila d'exploració. */
+  #main .wg-body .step-chips { display:flex; flex-wrap:wrap; gap:7px; margin:8px 0; }
+  #main .wg-body .step-auto:has(.step-chips) .step-text { display:none; }
+  #main .work-group[open] .wg-body {
+    margin:8px 0 12px 6px; padding:2px 0 2px 16px; border-left:2px solid var(--line-hi);
+  }
+  #main .wg-body .explore-list .msg.t[data-call] details.tool > summary {
+    padding:7px 10px; min-height:36px; border-radius:9px; margin:2px 0;
+    background:color-mix(in srgb,var(--ink) 4%,transparent);
+  }
+  #main .wg-body .explore-list details.tool.done > summary::after {
+    content:"✓"; color:var(--green); margin-left:auto;
+  }
 
   /* Una eina: icona, verb i objectiu, en una fila. */
   #main .msg.t details.tool { border:1px solid transparent; border-radius:var(--r-lg); background:transparent; padding:0; margin:0; font-family:inherit;
@@ -373,7 +378,7 @@
 }
 /* Els suggeriments de la portada, com a pastilles sota el compositor
    (refine.css i mode-simple.css els amaguen amb !important). */
-:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips { display:flex !important; flex-wrap:wrap; justify-content:center; gap:8px; margin:18px auto 0; }
+:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips:not([hidden]) { display:flex !important; flex-wrap:wrap; justify-content:center; gap:8px; margin:18px auto 0; }
 :root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card { display:inline-flex; align-items:center; min-height:34px; height:34px; padding:0 15px;
   border:1px solid var(--line-hi); border-radius:999px; background:transparent; color:var(--text); transform:none; transition:background-color .12s, border-color .12s; }
 :root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card:hover { background:var(--hover); border-color:var(--edge); }

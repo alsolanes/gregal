@@ -1,0 +1,35 @@
+html.general-web #hero .hero-inner,html.general-web body #side #productSwitch,html.general-web body #side #sideVents {display:none!important}
+#gc-mode {max-width:132px;height:32px;padding-block:4px;font:inherit;font-weight:550;font-size:15px;cursor:pointer;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:4px 12px}
+.general-web #hero {width:100%;max-width:820px;margin-inline:auto}
+.general-web #composer #box {border-radius:28px;box-shadow:0 12px 40px #0000000a}
+.gc-intro {width:min(780px,100%);margin:0 auto 30px;text-align:center}
+.gc-breeze {position:relative;height:clamp(90px,18vh,168px);display:grid;place-items:center}
+.gc-breeze svg {width:100%;position:absolute;inset:0;height:100%}
+.gc-breeze img {width:70px;position:relative;filter:drop-shadow(0 6px 24px #8984ed66)}
+#hero .gc-greeting {font-size:clamp(38px,5vw,62px);font-weight:580;letter-spacing:-.055em;line-height:1.16;margin:0;background:linear-gradient(112deg,#47acac 27%,#9089eb 55%,#d385a4 78%);background-clip:text;color:transparent}
+#hero .gc-lead {font-size:clamp(20px,3vw,32px);letter-spacing:-.035em;color:var(--ink);margin:4px 0 0}
+
+.gc-suggestions {display:none}
+.general-web #conversationPane:has(#hero:not([hidden]):not([style*="display: none"])) .gc-suggestions {display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:16px 0}
+.gc-suggestions button {color:var(--muted);background:transparent;border:1px solid var(--line);font-size:13px;border-radius:22px;padding:8px 16px;cursor:pointer}
+.gc-suggestions button:hover {color:var(--ink);background:var(--hover)}
+@media(max-width:760px){.general-web #hero {justify-content:center!important;align-items:center!important}.gc-intro {margin-bottom:0}.gc-suggestions button{padding:7px 11px}}
+@media(max-height:620px){.gc-breeze,.general-web #composer .gc-suggestions {display:none!important}}
+@media(forced-colors:active){#hero .gc-intro .gc-greeting{color:CanvasText}}
+html body #ventsPage .vw-home {
+  background:radial-gradient(ellipse 52% 340px at 50% 12%,color-mix(in srgb,var(--accent-hi) 10%,transparent),transparent);
+}
+html body #ventsPage .vw-home .vw-composer {border-radius:26px;padding:18px 18px 12px;box-shadow:0 12px 40px #0001}
+html body #ventsPage .vw-home .vw-welcome h1 {font-size:clamp(32px,3.8vw,48px);letter-spacing:-.045em}
+html body #ventsPage .vw-home button.vw-portrait {width:124px;height:124px}
+html body #ventsPage .vw-home button.vw-portrait .winds-face {width:112px;height:112px}
+@media(max-height:650px){
+  html body #ventsPage .vw-home button.vw-portrait,html body #ventsPage .vw-home button.vw-portrait .winds-face {width:68px;height:68px}
+}
+#main .wg-trace {display:inline-flex;gap:3px;align-items:center;margin-inline:8px;color:var(--red);font-size:12px}
+#main .wg-trace i {width:5px;height:12px;background:var(--muted);border-radius:4px}
+#main .wg-trace .done {background:var(--green)}
+#main .wg-trace .failed {background:var(--red);height:16px}
+#main .wg-trace .quiet {height:7px}
+@media(max-width:600px){#main .wg-trace{display:none}}
+@media(max-width:760px){html.mode-simple body #side #productSwitch:not([hidden]){display:flex!important}}

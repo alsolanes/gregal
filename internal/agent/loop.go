@@ -191,6 +191,10 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 	retallades := 0
 	var reint reintentsPas
 	for i := 0; i < max; i++ {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			l.Hist = hist
+			return "", hist, ctx.Err()
+		}
 		// Amb SenseTancarPassos el pressupost d'aquesta ronda no és el final:
 		// el cridador continua sol. L'avís «Wrap up» feia que el model tanqués
 		// al pas 11 de 12 amb «m'he quedat sense passos, vols que continuï?» i
@@ -204,6 +208,10 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		hist = DropSeenToolImages(hist)
 		hist = l.podaPreventiva(hist)
 		content, calls, err := l.Step(ctx, hist)
+		if errors.Is(ctx.Err(), context.Canceled) {
+			l.Hist = hist
+			return "", hist, ctx.Err()
+		}
 		if err == nil {
 			reint = reintentsPas{}
 		}
@@ -280,6 +288,9 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 	}
 	fixos := make([]string, len(calls))
 	for i, c := range calls {
+		if ctx.Err() != nil {
+			break
+		}
 		// El doom es comprova abans del permís: repetir una crida
 		// denegada també és encallar-se.
 		repetida := doom.Note(DoomSig(c.Function.Name, c.Function.Arguments))
@@ -295,7 +306,7 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 	}
 	// Punt segur: tot decidit, res executat. Un torn aparcat en espera
 	// d'una decisió s'atura aquí i Repren el continuarà amb el mateix lot.
-	if l.Pausa != nil {
+	if ctx.Err() == nil && l.Pausa != nil {
 		if err := l.Pausa(); err != nil {
 			return hist, err
 		}
@@ -308,6 +319,11 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 				res = resultat{out: fmt.Sprintf("ERROR: l'eina %s ha fallat de manera inesperada: %v", c.Function.Name, p)}
 			}
 		}()
+		// Una eina anterior pot haver rebut l'aturada. Mantén un resultat
+		// per id perquè l'historial continuï sent vàlid en reprendre'l.
+		if err := ctx.Err(); err != nil {
+			return resultat{out: "NOT EXECUTED: " + err.Error()}
+		}
 		r, ri, rerr := l.RunTool(ctx, c.Function.Name, c.Function.Arguments)
 		if rerr != nil {
 			return resultat{out: "ERROR: " + rerr.Error()}
@@ -323,6 +339,9 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 			Role: "tool", Content: out, Images: outImgs,
 			ToolCallID: c.ID, Name: c.Function.Name,
 		})
+	}
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return hist, ctx.Err()
 	}
 	return l.vigila(hist, calls), nil
 }
@@ -375,6 +394,10 @@ func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall) []llm.Message {
 // crida falla o surt buida, el resum mecànic (ResumDeFeina): mai un error
 // per haver treballat.
 func (l *Loop) tanca(ctx context.Context, hist []llm.Message, motiu string) (string, []llm.Message, error) {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		l.Hist = hist
+		return "", hist, ctx.Err()
+	}
 	l.Parcial, l.Motiu = true, motiu
 	prompt := l.FinalPrompt
 	if prompt == "" {

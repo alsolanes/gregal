@@ -226,6 +226,7 @@ const store = {
 };
 function setStudio(on) {
   studio = !!(on || standalone);
+  if (studio && !standalone && window.gregalSpaces && !pane.querySelector('.space-trigger')) pane.querySelector('header').prepend(window.gregalSpaces.trigger());
   pane.classList.toggle('studio', studio);
   document.body?.classList.toggle('docs-studio-on', studio);
   if (standalone) document.body?.classList.toggle('docs-standalone', true);
@@ -302,6 +303,7 @@ async function loadThemes(signal) {
   const r = await G().api('/api/doc-themes?lang=' + idioma(), { signal });
   if (!r.ok) throw new Error(await r.text());
   Object.assign(themes, await r.json());
+  if (themes.custom?.name === state.theme) themes.items.unshift(themes.custom);
 }
 
 async function chooseTheme(name) {
@@ -352,7 +354,7 @@ function themeRow(t) {
   meta.textContent = [fonts, t.source === 'brand' ? tx('marca', 'brand') : t.source === 'office' ? 'Office' : '', tpl].filter(Boolean).join(' · ');
   text.append(name, meta);
   pick.append(swatch(t.colors), text);
-  pick.onclick = () => chooseTheme(t.default && !state.theme ? '' : t.name);
+  pick.onclick = () => current ? closeThemes() : chooseTheme(t.default && !state.theme ? '' : t.name);
   row.append(pick);
   if (t.source === 'office') {
     const del = document.createElement('button');
@@ -610,6 +612,75 @@ async function list() {
 // blockEdits desa a /api/docs/{id}/blocks el que la persona edita a la vista:
 // el markdown d'un bloc de text, una diapositiva sencera (un objecte) o, en
 // un full de càlcul, el cos tal qual ({cells} o {name}).
+// Les fotos triades passen pel mateix circuit que un fitxer local.
+// Els URL temporals només serveixen per a la graella de previsualització.
+function pickPhoto(id, scope, accept) {
+  const panel = document.createElement('dialog');
+  panel.className = 'ds-photos';
+  panel.setAttribute('aria-label',tx('Insereix una imatge','Insert an image'));
+  panel.innerHTML = `<header><strong>${tx('Insereix una imatge','Insert an image')}</strong>
+    <button type="button" class="ds-dismiss" aria-label="${tx('Tanca','Close')}">×</button></header>
+    <button type="button" class="ds-local">＋ ${tx('Tria del dispositiu','Choose from device')}</button>
+    <input type="file" accept="image/png,image/jpeg,image/gif" hidden>
+    <form><input type="search" required maxlength="160" placeholder="${tx('Cerca fotos a Wikimedia Commons','Search Wikimedia Commons')}" aria-label="${tx('Cerca imatges','Search images')}">
+    <button type="submit">${tx('Cerca','Search')}</button></form>
+    <p role="status"></p><div class="ds-photo-grid"></div>`;
+  const q = s=>panel.querySelector(s), file=q('[type=file]'), grid=q('.ds-photo-grid'), status=q('p');
+  let active;
+  const urls = [];
+  function clear() {
+    active?.abort();
+    urls.splice(0).forEach(url=>URL.revokeObjectURL(url));
+    grid.replaceChildren();
+  }
+  async function choose(f) {
+    panel.close();
+    if (state.id!==id || state.scope!==scope || !state.visible) return;
+    try { await accept(f); } catch(e) { G().sys(e.message); }
+  }
+  q('.ds-dismiss').onclick = ()=>panel.close();
+  q('.ds-local').onclick = ()=>file.click();
+  file.onchange = ()=>{ if (file.files[0]) choose(file.files[0]); };
+  q('form').onsubmit = async ev=>{
+    ev.preventDefault();
+    const text=q('[type=search]').value.trim();
+    if(!text)return;
+    clear();
+    const {signal} = active = new AbortController();
+    const get = async params=>{
+      const r=await G().api(withScope('/api/docs/'+encodeURIComponent(id)+'/photos?'+new URLSearchParams(params),scope),{signal});
+      if(!r.ok)throw new Error(r.statusText);
+      return r;
+    };
+    status.textContent=tx('Cercant fotos…','Searching photos…');
+    try {
+      const hits=await (await get({q:text})).json();
+      if(signal.aborted)return;
+      await Promise.all(hits.map(async h=>{
+        const tile=document.createElement('div'), pic=document.createElement('button'), link=document.createElement('a');
+        pic.type='button';pic.disabled=true;pic.title=h.Title;
+        link.href=h.Page;link.rel='noopener noreferrer';link.target='_blank';link.textContent=tx('Font i llicència','Source and licence');
+        tile.append(pic,link);grid.append(tile);
+        try {
+          const blob=await (await get({img:h.Img})).blob();
+          if(signal.aborted)return;
+          const img=new Image();
+          img.src=URL.createObjectURL(blob);urls.push(img.src);img.alt=h.Title;
+          await img.decode();
+          pic.append(img);pic.disabled=false;
+          const ext=blob.type==='image/jpeg'?'jpg':blob.type.split('/')[1];
+          pic.onclick=()=>choose(new File([blob],h.Title+'.'+ext,{type:blob.type}));
+        }catch{tile.remove();}
+      }));
+      if(!signal.aborted)status.textContent=grid.children.length ? tx('Tria una foto. Comprova’n la llicència i els crèdits abans de publicar.','Choose a photo. Check the licence and attribution before publishing.') : tx('No hi ha fotos disponibles. Prova una altra cerca.','No photos available. Try another search.');
+    }catch{if(!signal.aborted)status.textContent=tx('La cerca ha fallat. Torna-ho a provar.','Search failed. Try again.');}
+  };
+  panel.onclose=()=>{clear();panel.remove();};
+  document.body.append(panel);
+  panel.showModal();
+  q('[type=search]').focus();
+}
+
 function blockEdits(id, scope, kind) {
   const url = '/api/docs/' + encodeURIComponent(id) + '/blocks';
   const send = async (path, method, body) => {
@@ -626,6 +697,7 @@ function blockEdits(id, scope, kind) {
     empty: () => tx('Escriu aquí…', 'Write here…'),
     error: m => G().sys(m),
     tx,
+    pickImage: accept => pickPhoto(id, scope, accept),
     upload: async file => {
       const r = await G().api(withScope('/api/docs/' + encodeURIComponent(id) + '/images', scope), { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
       return { status: r.status, body: await r.json().catch(() => ({ error: r.statusText })) };
@@ -651,6 +723,7 @@ function mountAI() {
     box.dataset.doc = state.scope + ':' + state.id;
     state.ai = st.ai(box, { id: state.id, scope: state.scope, kind: state.kind, title: state.title }, {
       api: G().api, tx, lang: idioma(),
+      images: blockEdits(state.id,state.scope,state.kind),
       // El text seleccionat dins la pàgina, si n'hi ha.
       selection: () => {
         const s = window.getSelection?.();
@@ -701,7 +774,12 @@ async function paint(body, scope, theme, signal) {
   ]);
   if (!r.ok) throw new Error(await r.text());
   const t = await r.json();
+  if (state.theme !== theme) return;
   for (const [k, v] of Object.entries(t.vars || {})) body.style.setProperty(k, v);
+  themes.items = themes.items.filter(x => !x.name.startsWith('palette1-'));
+  themes.custom = t.active?.name.startsWith('palette1-') ? t.active : null;
+  if (themes.custom) themes.items.unshift(themes.custom);
+  if (!$('docsThemes').hidden) renderThemes();
   const cur = themes.items.find(x => x.name === (t.name || shownTheme()));
   if (cur?.colors) {
     const c = cur.colors;
@@ -721,6 +799,7 @@ async function follow(id, scope, my, write, ask) {
   if (!r.ok) throw new Error(await r.text());
   // El stream ja és subscrit: el document que es llegeix ara no perd cap canvi.
   const doc = await (await G().api(at(''), { signal: my.signal })).json();
+  if (ctrl !== my || my.signal.aborted) return;
   const kind = doc.kind || 'doc';
   Object.assign(state, { kind, title: doc.title });
   $('docsKind').className = 'docs-kind-' + kind;
@@ -742,7 +821,7 @@ async function follow(id, scope, my, write, ask) {
   else if (kind === 'deck') await paint(box, scope, state.theme, my.signal);
   setDownload(id, scope, kind, doc.title);
   if (studio && (aiWanted() || ask)) mountAI();
-  if (ask) state.ai?.send(ask);
+  if (ask && ctrl === my && !my.signal.aborted) state.ai?.send(ask.text || ask, ask.source, true);
   const v = view.view(box, doc, window.gregalMD.render, blockEdits(id, scope, doc.kind));
   // Una presentació o un full de càlcul nous no tenen text on escriure.
   if (write && view === window.gregalDocView) v.focus();

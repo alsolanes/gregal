@@ -2,7 +2,7 @@
 // creació des d'una plantilla amb una API falsa.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { titleFrom, create, TEMPLATES } = require('./docs-studio.js');
+const { titleFrom, create, TEMPLATES, suggestedKind } = require('./docs-studio.js');
 
 test('a title comes from the first sentence of the request, without «make me a…»', () => {
   assert.equal(titleFrom("Fes-me una proposta per renovar la web d'una botiga. Amb pressupost.", 'x'), "Proposta per renovar la web d'una botiga");
@@ -65,4 +65,12 @@ test('a sheet template fills the first sheet with one PUT', async () => {
 test('a failed create says why', async () => {
   const api = async () => ({ ok: false, statusText: 'Bad Request', json: async () => ({ error: 'title required' }) });
   await assert.rejects(create(api, { kind: 'doc', title: '' }), /title required/);
+});
+
+test('the first named output guides the studio format', () => {
+  assert.equal(suggestedKind('Presentació de vendes a partir del full de càlcul'), 'deck');
+  assert.equal(suggestedKind('Full de càlcul de tres mesos'), 'sheet');
+  assert.equal(suggestedKind('Make a 5-slide PowerPoint'), 'deck');
+  assert.equal(suggestedKind('Prepare an Excel budget'), 'sheet');
+  assert.equal(suggestedKind('Una carta comercial'), 'doc');
 });

@@ -211,7 +211,7 @@ La sortida de diagnòstic conserva el glif `≋`.
   d'Android (radial `#1C282E`→`#0D1417`, grafit, amb un filet ocre clar `#EDBE7E`), perquè
   contrasti a barres clares i fosques. És l'icona de Windows (`.ico` amb marcs
   de 16 a 256 px, els petits ajustats al píxel), Linux, el favicon, el manifest,
-  l'extensió de Chrome i el complement d'Office. Tot surt de `desktop/icon.py`.
+  l'extensió de Chrome i el complement d'Office. Les icones es generen amb `node desktop/brand.cjs` i `@resvg/resvg-js@2.6.2`.
 - **Text: `≋`** on només hi ha text monoespaiat (TUI, Telegram, CLI, la
   sortida de VS Code), i la mascota de text del TUI `‹••›` (la mateixa ratxa
   amb ulls).

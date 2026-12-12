@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 
 	"gregal/internal/config"
@@ -27,10 +28,15 @@ func validThinkLevel(l string) bool {
 	return false
 }
 
-// thinkLevel és el nivell triat (buit = el del config). Cal s.mu agafat.
-func (s *Server) thinkLevel() string {
-	l := s.modelOverride[thinkScope]
-	if l == "default" || !validThinkLevel(l) {
+// Keep the legacy global preference as a fallback until the user picks a
+// level for this provider and model. Never send an unsupported effort.
+func thinkKey(r config.Role) string { return thinkScope + ":" + r.Provider + "/" + r.Model }
+func (s *Server) thinkLevel(r config.Role) string {
+	l, ok := s.modelOverride[thinkKey(r)]
+	if !ok {
+		l = s.modelOverride[thinkScope]
+	}
+	if l == "" || l == "default" || !slices.Contains(thinkOptionsFor(r.Model), l) {
 		return ""
 	}
 	return l
@@ -42,7 +48,7 @@ func (s *Server) withThinkLevel(name string, r config.Role) config.Role {
 	if name == "reviewer" {
 		return r
 	}
-	if l := s.thinkLevel(); l != "" {
+	if l := s.thinkLevel(r); l != "" {
 		r.Think = l
 	}
 	return r
@@ -68,11 +74,17 @@ func (s *Server) handleThink(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := session.SaveModelDefault(s.usuari(), thinkScope, level); err != nil {
+	_, role := s.roleRefBase(s.role)
+	if level != "default" && !slices.Contains(thinkOptionsFor(role.Model), level) {
+		http.Error(w, "nivell no admès pel model", http.StatusBadRequest)
+		return
+	}
+	key := thinkKey(role)
+	if err := session.SaveModelDefault(s.usuari(), key, level); err != nil {
 		http.Error(w, "no puc desar el nivell: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.modelOverride[thinkScope] = level
+	s.modelOverride[key] = level
 	s.autosaveLocked()
-	writeJSON(w, map[string]any{"think": level, "levels": thinkLevels})
+	writeJSON(w, map[string]any{"think": level, "levels": thinkOptionsFor(role.Model)})
 }
