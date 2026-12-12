@@ -3251,14 +3251,34 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun runV2Turn(text: String, mode: String, images: List<String>): Boolean {
         val api = _conn.value.api()
-        val run = withContext(Dispatchers.IO) {
-            api.submitRun(text, mode, images, UUID.randomUUID().toString())
-        }
+        val run = submitRetrying(api, text, mode, images)
         turnAccepted = true
         if (run.id <= 0L) throw ApiException("no run returned by the server")
         // El registre és de tota la sessió: el que hi havia abans no és d'aquest torn.
         if (run.cursor > eventCursor) eventCursor = run.cursor
         return followRun(api, run.id)
+    }
+
+    /**
+     * Envia el torn i, si un tall de xarxa el talla, el torna a enviar amb la
+     * mateixa clau: el servidor no el duplica. Abans un sol tall (una connexió
+     * reaprofitada que el túnel ja havia tancat) deia «no s'ha enviat» amb el
+     * servidor funcionant.
+     */
+    private suspend fun submitRetrying(api: GregalApi, text: String, mode: String, images: List<String>): RunV2 {
+        val key = UUID.randomUUID().toString()
+        var tries = 0
+        while (true) {
+            try {
+                return withContext(Dispatchers.IO) { api.submitRun(text, mode, images, key) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!retrySubmit(e, ++tries)) throw e
+                setActivity("net", appText("app.work.reconnecting"))
+                delay(700L * tries)
+            }
+        }
     }
 
     /**
@@ -3414,7 +3434,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val m = e.message.orEmpty()
         return when {
             isUnauthorized(m) -> appText("app.status.requestBadToken")
-            m.contains("failed to connect", true) || m.contains("unreachable", true) || isUnreachable(e) -> appText("app.status.requestConnection")
+            m.contains("failed to connect", true) || m.contains("unreachable", true) || neverSent(e) -> appText("app.status.requestConnection")
+            // Tallat després de sortir del mòbil: potser ha arribat. «No s'ha enviat» seria fals.
+            isUnreachable(e) -> appText("app.status.requestCut")
             m.isNotBlank() -> friendlyError(m, _idioma.value)
             else -> appText("app.status.requestFailed")
         }

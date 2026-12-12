@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.0.23 - 2026-12-12 - L'Android ja no diu «no s'ha enviat» quan el servidor va bé
+
+- **L'Android torna a enviar el torn quan la xarxa el talla.** Un túnel o un proxy que tanca una connexió reaprofitada feia fallar l'enviament al primer intent, amb el servidor funcionant, i sortia «La teva petició no s'ha enviat». Ara es torna a enviar fins a tres vegades amb la mateixa clau, i el servidor no el duplica.
+- **«No s'ha enviat» només quan és veritat.** Si la connexió es talla després que la petició hagi sortit del mòbil, l'avís diu que potser hi ha arribat i que ho miris abans de tornar-la a enviar.
+- **La caixa d'escriure de Vents ja no salta en clicar-la.** En repòs era una barra i en tocar-la s'obria el peu amb uns altres marges; ara té sempre la mateixa forma.
+
 ## v2.0.22 - 2026-12-11 - Vents: pàgines de targetes, grups que diuen qui hi és i un mòbil net
 
 - **La llista de converses de l'Android és de text.** Cada fila porta el títol, a sota què diu o què fa, i a la dreta una sola marca: punts si treballa, un punt ambre i «t'espera» si espera una decisió, un punt si hi ha novetat. Abans cada fila duia una cara gran, com una app de missatgeria.

@@ -209,6 +209,19 @@ class VentsOfflineTest {
         assertFalse(neverSent(null))
     }
 
+    @Test
+    fun aTurnCutByTheNetworkIsSentAgainWithItsKeyAtMostThreeTimes() {
+        // Una connexió reaprofitada que el túnel ja havia tancat: el servidor és viu.
+        val cut = java.io.IOException("unexpected end of stream on https://casa.example.net/...")
+        assertTrue(retrySubmit(cut, 1))
+        assertTrue(retrySubmit(java.net.SocketException("Connection reset"), 2))
+        assertTrue(retrySubmit(ConnectException("Failed to connect"), 1))
+        assertFalse(retrySubmit(cut, 3))
+        // Una resposta del servidor no és un tall: no es repeteix.
+        assertFalse(retrySubmit(ApiException("HTTP 400: bad mode"), 1))
+        assertFalse(retrySubmit(ApiException("HTTP 500: boom"), 1))
+    }
+
     @Test fun elMotiuDelServidorSurtSenseElJson() {
         assertEquals("No s'ha pogut obrir: there is no document",
             serverReasonText("No s'ha pogut obrir: HTTP 404: {\"error\":\"there is no document\"}"))
