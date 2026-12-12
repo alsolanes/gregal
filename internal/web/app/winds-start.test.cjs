@@ -1371,9 +1371,12 @@ test('at rest the composer is a single bar; tapping it shows the model and the r
   assert.equal(form.dataset.open, 'true', 'a tap that does not move focus (mobile) opens it too');
 });
 
-test('the composer CSS hides everything in the foot except send while it rests', () => {
-  const css = fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8');
-  assert.match(css, /\.vw-composer\[data-open="false"\] \.vw-composer-foot > :not\(\.vw-send\) \{ display:none; \}/);
+test('the composer keeps its shape when the field takes focus: no rule depends on data-open', () => {
+  // Abans en repòs era una barra i en clicar s'obria el peu: tot saltava.
+  for (const f of ['winds-workspace.css', 'vents.css']) {
+    const css = fs.readFileSync(path.join(__dirname, f), 'utf8');
+    assert.doesNotMatch(css, /\.vw-composer\[data-open/, f);
+  }
 });
 
 test('the winds page is a grid of cards with the create card in it, and a card opens its conversation', async () => {

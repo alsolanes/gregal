@@ -85,6 +85,14 @@ fun neverSent(e: Throwable?): Boolean {
     return false
 }
 
+/**
+ * Si es torna a enviar un torn que ha topat amb un tall de xarxa. Només amb la
+ * mateixa clau d'idempotència: el servidor reconeix el torn si ja li havia
+ * arribat i no el duplica. Tres intents: un túnel o un proxy que tanca una
+ * connexió reaprofitada fallava sovint al primer, amb el servidor bé. Pura.
+ */
+fun retrySubmit(e: Throwable?, tries: Int): Boolean = tries < 3 && isUnreachable(e)
+
 /** El servidor no s'ha pogut ni tocar: res no ha arribat a l'altra banda. */
 fun isUnreachable(e: Throwable?): Boolean {
     var c = e

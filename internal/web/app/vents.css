@@ -181,10 +181,8 @@ html body.shell-winds .vw-folder-under:hover { color:var(--muted); background:va
 html body.shell-winds .vw-home .vw-welcome h1 { font-size:34px; font-weight:500; letter-spacing:-.02em; color:var(--ink); }
 html body.shell-winds .vw-home .vw-welcome p { color:var(--muted); font-size:15px; }
 /* A la portada la caixa ja ve oberta: el model, adjuntar i la veu a la vista, com als assistents de referència. */
-html body.shell-winds .vw-home .vw-composer[data-open="false"] { display:block; padding:16px 14px 10px 20px; }
-html body.shell-winds .vw-home .vw-composer[data-open="false"] .vw-composer-foot { margin-top:10px; min-height:40px; }
-html body.shell-winds .vw-home .vw-composer[data-open="false"] .vw-composer-foot > :is(.vw-attach,.vw-model,.vw-gabinet-toggle,.vw-tempesta-toggle):not([hidden]) { display:flex; }
-html body.shell-winds .vw-home .vw-composer[data-open="false"] .vw-composer-foot > :is(.vw-voice-mic,.vw-voice-talk):not([hidden]) { display:grid; }
+html body.shell-winds .vw-home .vw-composer { padding:16px 14px 10px 20px; }
+html body.shell-winds .vw-home .vw-composer .vw-composer-foot { margin-top:10px; }
 @media (min-width:900px) { html body.shell-winds .vw-home .vw-start-recent { display:none; } }
 @media (max-width:899px) { html body.shell-winds .vw-home:has(.vw-start-recent) .vw-prompts { display:none; } }
 /* Els exemples: pastilles planes sota la caixa. */
