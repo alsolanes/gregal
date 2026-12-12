@@ -94,42 +94,46 @@ func (s *Store) ApplyPalette(id string, p Palette) (Doc, error) {
 			return fmt.Errorf("invalid theme name or color")
 		}
 		d.Theme = name
-		// Recolour Gregal's decorative elements, preserving geometry, user shapes and photos.
-		for i := range d.Blocks {
-			b := &d.Blocks[i]
-			if b.Slide == nil {
-				continue
-			}
-			sl := *b.Slide
-			sl.Shapes = append(sl.Shapes[:0:0], sl.Shapes...)
-			touched := false
-			for j := range sl.Shapes {
-				sh := &sl.Shapes[j]
-				if sh.Motif == "" {
-					continue
-				}
-				touched = true
-				if sh.Line != "" && sh.Line != "none" {
-					sh.Line = "#" + t.Primary
-				}
-				if sh.Fill == "" || sh.Fill == "none" {
-					continue
-				}
-				switch {
-				case sh.W >= .99 && sh.H >= .99:
-					sh.Fill = "#" + t.Dark
-				case sh.H > .3:
-					sh.Fill = "#" + t.Primary
-				case j%2 == 0:
-					sh.Fill = "#" + t.Accent
-				default:
-					sh.Fill = "#" + t.Accent2
-				}
-			}
-			if touched {
-				b.Slide, b.Version, b.Updated, b.Author = &sl, v, at, AuthorAgent
-			}
-		}
+		recolourMotifs(d, t, v, at)
 		return nil
 	})
+}
+
+func recolourMotifs(d *Doc, t ooxml.Theme, v int, at time.Time) {
+	// Recolour Gregal's decorative elements, preserving geometry, user shapes and photos.
+	for i := range d.Blocks {
+		b := &d.Blocks[i]
+		if b.Slide == nil {
+			continue
+		}
+		sl := *b.Slide
+		sl.Shapes = append(sl.Shapes[:0:0], sl.Shapes...)
+		touched := false
+		for j := range sl.Shapes {
+			sh := &sl.Shapes[j]
+			if sh.Motif == "" {
+				continue
+			}
+			touched = true
+			if sh.Line != "" && sh.Line != "none" {
+				sh.Line = "#" + t.Primary
+			}
+			if sh.Fill == "" || sh.Fill == "none" {
+				continue
+			}
+			switch {
+			case sh.W >= .99 && sh.H >= .99:
+				sh.Fill = "#" + t.Dark
+			case sh.H > .3:
+				sh.Fill = "#" + t.Primary
+			case j%2 == 0:
+				sh.Fill = "#" + t.Accent
+			default:
+				sh.Fill = "#" + t.Accent2
+			}
+		}
+		if touched {
+			b.Slide, b.Version, b.Updated, b.Author = &sl, v, at, AuthorAgent
+		}
+	}
 }

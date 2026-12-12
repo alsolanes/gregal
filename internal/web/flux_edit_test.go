@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"image"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -28,7 +29,10 @@ func TestFluxEdit(t *testing.T) {
 		if r.FormValue("model") != "flux2-klein-4b" || r.FormValue("prompt") != "combine" || len(r.MultipartForm.File["image[]"]) != 2 {
 			t.Error("wrong edit body")
 		}
-		json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"b64_json": base64.StdEncoding.EncodeToString(fakePNG)}}})
+		if err := json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"b64_json": base64.StdEncoding.EncodeToString(fakePNG)}}}); err != nil {
+			t.Error(err)
+			return
+		}
 	}))
 	defer up.Close()
 	s := imageRoleServer(t, up.URL, "flux2-klein-4b")
@@ -50,7 +54,22 @@ func TestFluxEdit(t *testing.T) {
 func TestFluxLiveRoundTrip(t *testing.T) {
 	base := os.Getenv("GREGAL_TEST_FLUX_URL")
 	if base == "" {
-		t.Skip("requires explicit Halogen URL")
+		up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			size := 256
+			if r.URL.Path == "/v1/images/edits" {
+				size = 512
+			}
+			var b bytes.Buffer
+			if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, size, size))); err != nil {
+				t.Error(err)
+				return
+			}
+			if err := json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"b64_json": base64.StdEncoding.EncodeToString(b.Bytes())}}}); err != nil {
+				t.Error(err)
+			}
+		}))
+		defer up.Close()
+		base = up.URL
 	}
 	s := imageRoleServer(t, base, "flux2-klein-4b")
 	var sources []string

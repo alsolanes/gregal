@@ -13,12 +13,12 @@ import (
 // and keeps the original, selection and undo history on the user's device.
 func (s *Server) handleImageStudio(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "POST required", 405)
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
 		return
 	}
 	role, p, kind := s.imageBackend()
 	if kind != "role" || !halogenImageModel(role.Model) {
-		http.Error(w, s.tr("Configura Flux com a model d’imatges.", "Configure Flux as the image model."), 409)
+		http.Error(w, s.tr("Configura Flux com a model d’imatges.", "Configure Flux as the image model."), http.StatusConflict)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
@@ -26,7 +26,7 @@ func (s *Server) handleImageStudio(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid image request", 400)
 		return
 	}
-	defer r.MultipartForm.RemoveAll()
+	defer func() { _ = r.MultipartForm.RemoveAll() }()
 	prompt := strings.TrimSpace(r.PostFormValue("prompt"))
 	if prompt == "" || len([]rune(prompt)) > 1500 {
 		http.Error(w, "Invalid prompt", 400)
@@ -42,10 +42,9 @@ func (s *Server) handleImageStudio(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Missing image", 400)
 			return
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		data, e := io.ReadAll(f)
-		cfg, decodeErr := png.DecodeConfig(bytes.NewReader(data))
-		if e != nil || decodeErr != nil || cfg.Width != 512 || cfg.Height != 512 {
+		if e != nil || !validStudioTile(data) {
 			http.Error(w, "Expected a 512 × 512 PNG", 400)
 			return
 		}
@@ -57,14 +56,19 @@ func (s *Server) handleImageStudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, imageFailure(role, err), 502)
+		http.Error(w, imageFailure(role, err), http.StatusBadGateway)
 		return
 	}
 	if imageExt(raw) == "" {
-		http.Error(w, "Invalid image response", 502)
+		http.Error(w, "Invalid image response", http.StatusBadGateway)
 		return
 	}
 	w.Header().Set("Content-Type", http.DetectContentType(raw))
 	w.Header().Set("Cache-Control", "private, no-store")
-	w.Write(raw)
+	_, _ = w.Write(raw)
+}
+
+func validStudioTile(data []byte) bool {
+	cfg, err := png.DecodeConfig(bytes.NewReader(data))
+	return err == nil && cfg.Width == 512 && cfg.Height == 512
 }

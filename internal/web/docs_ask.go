@@ -133,11 +133,12 @@ func (s *Server) docAskPrepare(w http.ResponseWriter, r *http.Request) (docAskRu
 	}
 	if src := req.Source; src != nil {
 		sourceStore := st
-		if src.Scope == "mine" {
+		switch src.Scope {
+		case "mine":
 			sourceStore, err = gdocs.OpenAt(s.windDocsDir())
-		} else if src.Scope == "" {
+		case "":
 			sourceStore, err = gdocs.Open(s.sessionCwd())
-		} else {
+		default:
 			err = errors.New("invalid scope")
 		}
 		if err != nil {
@@ -212,8 +213,9 @@ func (s *Server) docAskLoop(ctx context.Context, run docAskRun, emit func(string
 			event := map[string]any{"action": action, "ok": err == nil}
 			if action == "photo" && err == nil {
 				var photo map[string]string
-				json.Unmarshal([]byte(out), &photo)
-				event["source"] = photo["source"]
+				if json.Unmarshal([]byte(out), &photo) == nil {
+					event["source"] = photo["source"]
+				}
 			}
 			emit("tool", event)
 			msgs = append(msgs, agent.ToolMsg(c, out))
@@ -299,7 +301,7 @@ type docUndoPoint struct {
 
 func (s *Server) handleDocUndo(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "POST required", 405)
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
 		return
 	}
 	st, ok := s.docStore(w, r)

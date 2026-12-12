@@ -181,9 +181,7 @@ func TestDeckPaletteChangesAreLocalAndReversible(t *testing.T) {
 	}
 	first, _ := st.Get(d.ID)
 	p := gdocs.ThemeOf(first.Theme)
-	if p.Label != "Estiu a la mar" || p.Accent != "FF5522" || p.Dark != "012345" || p.HeadingFont != "Georgia" {
-		t.Fatalf("palette: %#v", p)
-	}
+	checkSummerPalette(t, first.Theme)
 	select {
 	case c := <-ch:
 		if c.Op != "theme" || c.Theme != first.Theme {
@@ -223,5 +221,13 @@ func TestPhotoSubject(t *testing.T) {
 		if photoMatches(c.title, c.subject) != c.want {
 			t.Error(c)
 		}
+	}
+}
+
+func checkSummerPalette(t *testing.T, name string) {
+	t.Helper()
+	p := gdocs.ThemeOf(name)
+	if p.Label != "Estiu a la mar" || p.Accent != "FF5522" || p.Dark != "012345" || p.HeadingFont != "Georgia" {
+		t.Fatalf("palette: %#v", p)
 	}
 }

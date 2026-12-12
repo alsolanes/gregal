@@ -38,7 +38,7 @@ func docPhotoData(ctx context.Context, raw string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != 200 {
 		return nil, fmt.Errorf("image unavailable (%d)", res.StatusCode)
 	}
@@ -83,18 +83,18 @@ func (s *Server) handleDocPhotos(w http.ResponseWriter, r *http.Request) {
 	if raw := r.URL.Query().Get("img"); raw != "" {
 		b, err := docPhotoData(r.Context(), raw)
 		if err != nil {
-			http.Error(w, "image unavailable", 502)
+			http.Error(w, "image unavailable", http.StatusBadGateway)
 			return
 		}
 		w.Header().Set("Content-Type", http.DetectContentType(b))
 		w.Header().Set("Cache-Control", "private, max-age=600")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Write(b)
+		_, _ = w.Write(b)
 		return
 	}
 	hits, err := docPhotoSearch(r.Context(), r.URL.Query().Get("q"))
 	if err != nil {
-		http.Error(w, "search unavailable", 502)
+		http.Error(w, "search unavailable", http.StatusBadGateway)
 		return
 	}
 	writeJSON(w, hits)

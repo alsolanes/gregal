@@ -37,7 +37,7 @@ func (s *Server) projectBrief(ws string, previous []llm.Message, msg string) str
 			continue
 		}
 		fmt.Fprintf(&out, "\n- %s (%s, v%d)", webSharePath(site.Name), site.Visibility, site.Current)
-		if filepath.IsAbs(v.Source) && len(v.Source) <= 512 {
+		if validBriefSource(v.Source) {
 			if path, err := s.resolveToolPath(v.Source); err == nil {
 				if info, err := os.Stat(path); err == nil && info.IsDir() {
 					fmt.Fprintf(&out, " source=%q", path)
@@ -51,3 +51,5 @@ func (s *Server) projectBrief(ws string, previous []llm.Message, msg string) str
 	}
 	return out.String()
 }
+
+func validBriefSource(path string) bool { return filepath.IsAbs(path) && len(path) <= 512 }

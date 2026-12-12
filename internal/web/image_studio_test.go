@@ -15,8 +15,9 @@ import (
 	"gregal/internal/llm"
 )
 
-func TestImageStudioSelection(t *testing.T) {
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func studioEditServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/images/edits" || r.FormValue("prompt") != "red glass" {
 			t.Error("wrong edit request")
 		}
@@ -25,16 +26,32 @@ func TestImageStudioSelection(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		file.Close()
-		json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"b64_json": base64.StdEncoding.EncodeToString(fakePNG)}}})
+		if err := file.Close(); err != nil {
+			t.Error(err)
+			return
+		}
+		if err := json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"b64_json": base64.StdEncoding.EncodeToString(fakePNG)}}}); err != nil {
+			t.Error(err)
+			return
+		}
 	}))
+}
+
+func TestImageStudioSelection(t *testing.T) {
+	upstream := studioEditServer(t)
 	defer upstream.Close()
 	s := imageRoleServer(t, upstream.URL, "flux2-klein-4b")
 	for _, size := range []int{32, 512} {
 		var body bytes.Buffer
 		form := multipart.NewWriter(&body)
-		form.WriteField("action", "edit")
-		form.WriteField("prompt", "red glass")
+		if err := form.WriteField("action", "edit"); err != nil {
+			t.Error(err)
+			return
+		}
+		if err := form.WriteField("prompt", "red glass"); err != nil {
+			t.Error(err)
+			return
+		}
 		f, err := form.CreateFormFile("source", "tile.png")
 		if err != nil {
 			t.Fatal(err)
@@ -42,7 +59,10 @@ func TestImageStudioSelection(t *testing.T) {
 		if err := png.Encode(f, image.NewRGBA(image.Rect(0, 0, size, size))); err != nil {
 			t.Fatal(err)
 		}
-		form.Close()
+		if err := form.Close(); err != nil {
+			t.Error(err)
+			return
+		}
 		req := httptest.NewRequest(http.MethodPost, "/api/image/studio", &body)
 		req.Header.Set("Content-Type", form.FormDataContentType())
 		rec := httptest.NewRecorder()

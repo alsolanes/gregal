@@ -261,12 +261,12 @@ func (s *Server) editFlux(ctx context.Context, prompt string, sources []string) 
 		if err != nil || imageExt(raw) == "" {
 			return nil, "", "", errors.New("unreadable generated picture")
 		}
-		inputs = append(inputs,raw)
+		inputs = append(inputs, raw)
 	}
-	return requestFluxEdit(ctx,role,p,prompt,inputs)
+	return requestFluxEdit(ctx, role, p, prompt, inputs)
 }
 
-func requestFluxEdit(ctx context.Context,role config.Role,p config.Provider,prompt string,inputs [][]byte)([]byte,string,string,error) {
+func requestFluxEdit(ctx context.Context, role config.Role, p config.Provider, prompt string, inputs [][]byte) ([]byte, string, string, error) {
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	for k, v := range map[string]string{"model": role.Model, "prompt": prompt, "size": "512x512"} {
@@ -278,8 +278,8 @@ func requestFluxEdit(ctx context.Context,role config.Role,p config.Provider,prom
 	if len(inputs) > 1 {
 		field = "image[]"
 	}
-	for i,raw:=range inputs {
-		part, err := form.CreateFormFile(field, fmt.Sprintf("image-%d.%s",i,imageExt(raw)))
+	for i, raw := range inputs {
+		part, err := form.CreateFormFile(field, fmt.Sprintf("image-%d.%s", i, imageExt(raw)))
 		if err != nil {
 			return nil, "", "", err
 		}
@@ -297,7 +297,7 @@ func requestFluxEdit(ctx context.Context,role config.Role,p config.Provider,prom
 	req.Header.Set("Content-Type", form.FormDataContentType())
 	raw, err := imageRequest(ctx, req, p)
 	if err != nil {
-		return nil, "", "", fmt.Errorf("Flux edit failed: %s", imageFailure(role, err))
+		return nil, "", "", fmt.Errorf("image edit failed (Flux): %s", imageFailure(role, err))
 	}
 	return raw, imageExt(raw), role.Model, nil
 }

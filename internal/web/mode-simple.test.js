@@ -99,8 +99,10 @@ test('l\'escriptori: les preferències desades (altre servidor) valen com a rast
   assert.equal(carrega({ desktop: { preferences: { gregal_tema: 'dark' } } }).mode.isDev(), true);
   // L'interruptor ja desat a l'escriptori viatja d'un servidor a un altre.
   assert.equal(carrega({ desktop: { preferences: { gregal_dev_mode: '0', gregal_tema: 'dark' } } }).mode.isSimple(), true);
-  // Escriptori nou, sense res: simple.
-  assert.equal(carrega({ desktop: { preferences: {} } }).mode.isSimple(), true);
+  // Codi mostra les eines de projecte des del primer ús de l'escriptori.
+  const fresh = carrega({ desktop: { preferences: {} } });
+  assert.equal(fresh.mode.isDev(), true);
+  assert.equal(fresh.store.get('gregal_dev_mode'), '1');
 });
 
 test('decideix és pura', () => {
