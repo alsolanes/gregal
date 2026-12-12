@@ -480,9 +480,9 @@
  // del de la feina. Abans el botó obria el selector de la feina, que es
  // tancava amb el mateix clic, i ensenyava el model de la feina.
  const models={list:{},current:'',work:'',loaded:false};
- async function loadModels(force=false){
+ async function loadModels(force=false,refresh=false){
   if(models.loaded&&!force)return models;
-  const d=await call('/api/models');
+  const d=await call(refresh?'/api/models?refresh=1':'/api/models');
   models.list=d.models||{};models.kinds=d.kinds||{};models.caps=d.caps||{};models.names=d.names||{};models.work=d.fallback||d.current||'';models.current=d.vents_selected||'';models.loaded=true;
   return models;
  }
@@ -515,20 +515,29 @@
  function closeModelPicker(){document.querySelector('.vw-model-pop')?.remove();setTimeout(()=>restComposer(composer),0);document.querySelectorAll('.vw-model').forEach(b=>b.setAttribute('aria-expanded','false'));document.removeEventListener('click',outsideModel,true);document.removeEventListener('keydown',escModel,true);}
  function outsideModel(e){const pop=document.querySelector('.vw-model-pop');if(pop&&!pop.contains(e.target)&&!e.target.closest?.('.vw-model'))closeModelPicker();}
  function escModel(e){if(e.key==='Escape'){e.stopPropagation();closeModelPicker();}}
- async function openModelPicker(anchor){
+ async function openModelPicker(anchor,refresh=false,query=""){
   if(document.querySelector('.vw-model-pop')){closeModelPicker();return;}
   const pop=el('div','vw-model-pop');pop.setAttribute('role','dialog');pop.setAttribute('aria-label',t('Model d’aquesta conversa','Model for this conversation'));
   const head=el('p','vw-model-head',t('Qui et respon en aquesta conversa','Who answers you in this conversation'));
   const filter=el('input','vw-model-filter');filter.type='search';filter.placeholder=t('Filtra models…','Filter models…');filter.setAttribute('aria-label',filter.placeholder);
   const list=el('div','vw-model-list');list.setAttribute('role','listbox');list.append(el('p','vw-model-empty',t('Carregant…','Loading…')));
-  pop.append(head,filter,list);document.body.append(pop);anchor.setAttribute('aria-expanded','true');
-  const place=()=>{const r=anchor.getBoundingClientRect(),w=Math.min(360,innerWidth-16);pop.style.width=w+'px';pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';const above=r.top>innerHeight/2;pop.style.top=above?'auto':(r.bottom+6)+'px';pop.style.bottom=above?(innerHeight-r.top+6)+'px':'auto';pop.style.maxHeight=Math.max(160,Math.min(420,above?r.top-14:innerHeight-r.bottom-14))+'px';};
+  const bar=el('div','model-tools');bar.hidden=true;pop.append(head,filter,bar,list);document.body.append(pop);anchor.setAttribute('aria-expanded','true');
+  const place=()=>{const r=anchor.getBoundingClientRect(),w=Math.min(448,innerWidth-16);pop.style.width=w+'px';pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';const above=r.top>innerHeight/2;pop.style.top=above?'auto':(r.bottom+6)+'px';pop.style.bottom=above?(innerHeight-r.top+6)+'px':'auto';pop.style.maxHeight=Math.max(160,Math.min(540,above?r.top-14:innerHeight-r.bottom-14))+'px';};
   place();document.addEventListener('click',outsideModel,true);document.addEventListener('keydown',escModel,true);filter.focus();
-  try{await loadModels(true);}catch(e){list.replaceChildren(el('p','vw-model-empty',t('No s’han pogut llegir els models: ','Could not read the models: ')+e.message));return;}
-  const all=[];for(const prov of Object.keys(models.list).sort())for(const id of models.list[prov]||[])if((models.kinds[prov+'/'+id]||'chat')==='chat')all.push(prov+'/'+id);
+  filter.value=query;
+  try{await loadModels(true,refresh);}catch(e){list.replaceChildren(el('p','vw-model-empty',t('No s’han pogut llegir els models: ','Could not read the models: ')+e.message));return;}
+  if(!pop.isConnected)return;
+  const all=[];
+  for(const prov of Object.keys(models.list).sort()){
+   for(const id of new Set(models.list[prov]||[])){
+    const ref=prov+'/'+id;
+    if((models.kinds[ref]||'chat')!=='chat')continue;
+    all.push({prov,id,ref,caps:models.caps[ref]||{},search:(ref+' '+nomModel(id)).toLowerCase()});
+   }
+  }
+  const matches=root.gregalModelFilters(bar,head,filter,all,()=>draw(),closeModelPicker,()=>{closeModelPicker();openModelPicker(anchor,true,filter.value).catch(fail);});
   const draw=()=>{
-   const q=filter.value.trim().toLowerCase(),sel=state.pickedModel;
-   const rows=all.filter(m=>!q||(m+' '+nomModel(m.split('/').slice(1).join('/'))).toLowerCase().includes(q)).slice(0,200);
+   const {result:rows,narrowed:q,wrap}=matches(),sel=state.pickedModel;
    list.replaceChildren();
    const repaint=()=>{closeModelPicker();document.querySelectorAll('.vw-model').forEach(paintModel);input?.focus();};
    // Per defecte: el model dels vents, el que respon si no en tries cap.
@@ -537,23 +546,26 @@
    if(!q&&sel&&sel!==modelDefault()){const make=el('button','vw-model-make',t('Fes-lo el model per defecte dels vents','Make it the winds’ default model'));make.type='button';make.onclick=async e=>{e.stopPropagation();try{await call('/api/model','POST',{model:sel,scope:'vents'});models.current=sel;state.pickedModel='';repaint();}catch(err){fail(err);}};list.append(make);}
    if(!rows.length){list.append(el('p','vw-model-empty',all.length?t('Cap model coincideix','No model matches'):t('Cap proveïdor no llista models','No provider lists models')));return;}
    let prov='';
-   for(const m of rows){
-    const p=m.split('/')[0];if(p!==prov){prov=p;list.append(el('p','vw-model-prov',p));}
+   for(const {ref:m,prov:p,id,caps} of rows){
+    if(p!==prov){prov=p;list.append(el('p','vw-model-prov',p));}
     const row=el('button','vw-model-row');row.type='button';row.setAttribute('role','option');row.setAttribute('aria-selected',String(m===sel));
-    // El nom, com al compositor de Codi; l'identificador queda al títol.
-    row.append(el('span','',nomModel(m.slice(p.length+1))));row.title=m;
-    const caps=models.caps[m]||{};
-    if(caps.reasoning)row.append(el('small','vw-model-cap',t('Raona','Reasoning')));
-    if(caps.vision)row.append(el('small','vw-model-cap',t('Visió','Vision')));
+    const label=el('span','model-details'),features=el('small','model-features');
+    label.append(el('span','',nomModel(id)));row.title=m;
+    if(id.includes('/'))label.append(el('small','model-source',id));
+    if(caps.reasoning)features.append(el('small','vw-model-cap',t('Raona','Reasoning')));
+    if(caps.vision)features.append(el('small','vw-model-cap',t('Visió','Vision')));
+    if(caps.context>=1000)features.append(el('small','',Math.round(caps.context/1024)+'k'));
+    if(features.childElementCount)label.append(features);
+    row.append(label);
     if(m===models.work)row.append(el('small','',t('feina','work')));
     // Només per a aquesta conversa: el model per defecte no canvia.
     row.onclick=e=>{e.stopPropagation();state.pickedModel=m===modelDefault()?'':m;repaint();};
-    list.append(row);
+    list.append(wrap(row,m));
    }
   };
   filter.oninput=draw;
   filter.onkeydown=e=>{
-   if(e.key==='Enter'){e.preventDefault();list.querySelector('.vw-model-row')?.click();}
+   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();list.querySelector('.vw-model-row')?.click();}
    if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('.vw-model-row')?.focus();}
   };
   list.onkeydown=e=>{
