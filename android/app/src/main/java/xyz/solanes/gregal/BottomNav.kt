@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -71,7 +72,9 @@ internal object NavDest {
     const val Work = "work"
     const val Code = "code"
     /** Codi ja no és una pestanya: les seves converses són a Xats. */
-    val all = listOf(Home, Today, Chats, Work, Winds)
+    const val Projects = "projects"
+    val phone = listOf(Chats, Projects, Winds)
+    val all = listOf(Home, Today, Chats, Projects, Work, Winds)
 }
 
 /** El nom de cada destinació (pur: testejable). [winds] és com l'usuari anomena els vents. */
@@ -82,6 +85,7 @@ internal fun navLabel(lang: String, dest: String, winds: String = ""): String {
         NavDest.Today -> if (en) "Today" else "Avui"
         NavDest.Chats -> if (en) "Chats" else "Xats"
         NavDest.Winds -> winds.ifBlank { if (en) "Winds" else "Vents" }
+        NavDest.Projects -> if (en) "Projects" else "Projectes"
         NavDest.Work -> if (en) "Work" else "Feina"
         NavDest.Code -> if (en) "Code" else "Codi"
         else -> dest
@@ -134,6 +138,7 @@ internal fun navIcon(dest: String): ImageVector = when (dest) {
     NavDest.Today -> Icons.Rounded.WbSunny
     NavDest.Chats -> Icons.Rounded.ChatBubbleOutline
     NavDest.Winds -> Icons.Rounded.Groups
+    NavDest.Projects -> androidx.compose.material.icons.Icons.Rounded.Folder
     NavDest.Work -> Icons.Rounded.Construction
     NavDest.Code -> Icons.Rounded.Code
     else -> Icons.Rounded.Home
@@ -164,12 +169,13 @@ internal fun GregalBottomBar(
             .testTag("bottom-bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NavDest.all.forEach { dest ->
+        NavDest.phone.forEach { dest ->
             val on = dest == current
             val badge = when (dest) { NavDest.Chats -> unread; NavDest.Today -> today; NavDest.Work -> work; else -> 0 }
             val motion = windMotionEnabled()
-            val tint by animateColorAsState(if (on) Ink else Muted, label = "nav-tint")
-            val pill by animateColorAsState(if (on) SeaSoft(.16f) else Color.Transparent, label = "nav-pill")
+            val activeColor = if (contrastWith(Color(0xFF00776F), Pagina) >= 4.5) Color(0xFF00776F) else Color(0xFF62E1D2)
+            val tint by animateColorAsState(if (on) activeColor else Muted, label = "nav-tint")
+            val pill by animateColorAsState(if (on) activeColor.copy(alpha = .12f) else Color.Transparent, label = "nav-pill")
             // La píndola s'eixampla des del centre (com l'indicador de Material 3) i la icona fa
             // un saltet amb molla: el toc es nota a la barra, no només a la pantalla que canvia.
             val pillWidth by animateDpAsState(if (on) 56.dp else 28.dp,

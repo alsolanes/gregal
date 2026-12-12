@@ -301,9 +301,39 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     // Es refresca en entrar i cada 10 s mentre es mira: una app que arrenca o peta es nota.
     // En segon pla no pica: només mentre la pantalla és visible.
     LifecyclePoll(conn) { while (true) { vm.loadWebs(); reloadNamed(); delay(10_000) } }
-    Scaffold(containerColor = Color.Transparent, topBar = {
-        GregalTopBar(webCopy(lang, "title"), lang, onMenu = onMenu,
-            actions = { IconButton(onClick = { vm.loadWebs(); scope.launch { reloadNamed() } }) { Icon(Icons.Rounded.Refresh, webCopy(lang, "refresh"), tint = Ink) } })
+    val typing = rememberKeyboardOpen()
+    val threads by vm.windThreads.collectAsState()
+    val winds by vm.winds.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(conn) { vm.loadWindThreads() }
+    val related = remember(threads, entries, websites) {
+        (entries.map { it.name } + websites.map { it.name }).distinct().associateWith { project ->
+            val terms = project.replace('-', ' ').replace('_', ' ').trim()
+            if (terms.length < 4) emptyList() else threads.filter {
+                matchesProjectQuery(terms, it.title.replace('-', ' ').replace('_', ' '))
+            }.take(3)
+        }
+    }
+    val links: @Composable (String) -> Unit = { name ->
+        val matches = related[name].orEmpty()
+        if (matches.isNotEmpty()) {
+            Text(if (en) "Related chats by title" else "Xats relacionats pel títol", color = Muted, fontSize = GregalSize.label)
+            for (thread in matches) {
+                val wind = winds.firstOrNull { it.id == thread.wind }
+                RecentRow(thread.title, wind?.name ?: thread.wind, { vm.resumeWindThread(thread.wind, thread.name) }) {
+                    if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 32)
+                }
+            }
+        }
+    }
+    Scaffold(containerColor = Color.Transparent, bottomBar = {
+        if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Projects, vm::openTab)
+    }, topBar = {
+        GregalTopBar(navLabel(lang, NavDest.Projects), lang, onMenu = onMenu,
+            actions = {
+                androidx.compose.material3.TextButton(onClick = { vm.go(Screen.Carpeta) }) {
+                    Text(if (en) "+ New project" else "+ Nou projecte", color = Ink)
+                }
+                IconButton(onClick = { vm.loadWebs(); scope.launch { reloadNamed() } }) { Icon(Icons.Rounded.Refresh, webCopy(lang, "refresh"), tint = Ink) } })
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             if (named.sites.isNotEmpty() || st.items.isNotEmpty() || query.isNotEmpty()) {
@@ -313,9 +343,21 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             }
             if (st.error.isNotBlank()) Text(tr(lang, "webs.error"), color = Red, modifier = Modifier.padding(16.dp))
             if (!st.loaded) Text(webCopy(lang, "loading"), color = Muted, modifier = Modifier.padding(20.dp))
-            else if (entries.isEmpty() && websites.isEmpty()) Text(if (query.isBlank()) webCopy(lang, "empty")
+            else if (entries.isEmpty() && websites.isEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    if (query.isBlank()) {
+                        WindFace(size = 132, style = WindStyle(windId = "ponent"))
+                        Text(if (en) "Your first project" else "El teu primer projecte", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(if (query.isBlank()) webCopy(lang, "empty")
                 else if (en) "No results" else "Cap resultat", color = Muted, fontSize = GregalSize.body, lineHeight = 20.sp,
-                modifier = Modifier.padding(24.dp).testTag("webs-empty"))
+                modifier = Modifier.padding(vertical = 18.dp).testTag("webs-empty"))
+                    if (query.isBlank()) androidx.compose.material3.Button(
+                        onClick = { vm.go(Screen.Carpeta) },
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF00776F), contentColor = Color.White)
+                    ) { Text(if (en) "Choose or create a folder" else "Tria o crea una carpeta") }
+                }
+            }
             else LazyColumn(Modifier.fillMaxSize().testTag("webs-list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (websites.isNotEmpty()) {
@@ -323,7 +365,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         Text(tr(lang, "webs.list"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 4.dp, top = 14.dp))
                     }
-                    items(websites, key = { "named:" + it.name }) { w -> NamedWebRow(lang, w, ctx, { review = w.name }, namedAction) }
+                    items(websites, key = { "named:" + it.name }) { w -> NamedWebRow(lang, w, ctx, { review = w.name }, namedAction); links(w.name) }
                 }
                 for ((kind, title) in listOf("site" to "sites", "app" to "apps", "tunnel" to "tunnels")) {
                     val group = entries.filter { it.kind == kind }
@@ -332,7 +374,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         Text(webCopy(lang, title), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 4.dp, top = 14.dp))
                     }
-                    items(group, key = { it.kind + ":" + it.id }) { w -> WebRow(lang, w, ctx, vm) }
+                    items(group, key = { it.kind + ":" + it.id }) { w -> WebRow(lang, w, ctx, vm); links(w.name) }
                 }
             }
         }

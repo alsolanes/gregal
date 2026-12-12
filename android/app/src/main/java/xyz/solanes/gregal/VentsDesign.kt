@@ -70,6 +70,11 @@ internal fun VentsInboxFilters(lang: String, selected: String, unread: Int = 0, 
             val badge = if (key == "unread") unreadBadge(unread) else ""
             FilterChip(
                 selected = active,
+                shape = RoundedCornerShape(50),
+                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = androidx.compose.ui.graphics.Color(0xFF00776F),
+                    selectedLabelColor = androidx.compose.ui.graphics.Color.White,
+                ),
                 onClick = { onSelected(key) },
                 label = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

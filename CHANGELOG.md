@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.2 - 2026-12-12 - Projectes i carpetes des del mòbil, nous Vents i configuració de Flux
+
+- **Android.** Xats, Projectes i Vents a la barra inferior. Vuit avatars de peluix amb accessoris animats, amb moviment reduït als llistats.
+- **Projectes.** Crea carpetes i subcarpetes des del mòbil i obre un xat amb el Vent que triïs. Cal actualitzar també el servidor per crear carpetes remotes. Els projectes publicats mostren xats suggerits pel títol.
+- **Estudi d’imatge.** Comprova el model actiu, tria un proveïdor de Flux compatible i torna de la configuració sense perdre l’edició. Les seccions de configuració de Vents s’obren sense un segon menú.
+
 ## v2.1.1 - 2026-12-12 - Selector de models, preferits i més velocitat amb models locals
 
 - **Models i proveïdors.** Cerca per nom o identificador, filtra per proveïdor, visió i raonament i desa preferits al dispositiu. Codi i Vents comparteixen els preferits i mantenen les seves seleccions independents.

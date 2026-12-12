@@ -99,13 +99,15 @@ class RedissenyLookTest {
             }
         }
         ui.onNodeWithTag("nav-chats").assertIsSelected()
-        ui.onNodeWithTag("nav-home").assertIsNotSelected()
+        ui.onNodeWithTag("nav-home").assertDoesNotExist()
+        ui.onNodeWithTag("nav-projects").assertIsNotSelected()
+        assertEquals(listOf("chats", "projects", "winds"), NavDest.phone)
         ui.onNodeWithTag("nav-badge-chats", useUnmergedTree = true).assertExists()
         // Codi ja no és una pestanya: les seves converses són a Xats.
         ui.onNodeWithTag("nav-code").assertDoesNotExist()
         ui.onNodeWithTag("nav-winds").performClick()
         assertEquals(NavDest.Winds, got)
-        for (d in NavDest.all) {
+        for (d in NavDest.phone) {
             val b = ui.onNodeWithTag("nav-$d").getBoundsInRoot()
             assertTrue("$d massa petit", b.bottom - b.top >= 48.dp)
         }

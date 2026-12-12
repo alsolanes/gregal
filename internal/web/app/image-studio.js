@@ -13,8 +13,15 @@
     modal.className='image-studio';
     modal.setAttribute('aria-label',t('Estudi d’imatge','Image studio'));
     modal.innerHTML=`
-      <header><strong>${t('Estudi d’imatge','Image studio')}</strong><small>FLUX.2</small>
+      <header><strong>${t('Estudi d’imatge','Image studio')}</strong>
         <button data-close aria-label="${t('Tanca','Close')}">×</button></header>
+      <div class="is-model">
+        <span role="status" data-info></span>
+        <select hidden data-provider aria-label="${t('Proveïdor de Flux','Flux provider')}"></select>
+        <button hidden data-activate>${t('Desa com a model d’imatges','Save as image model')}</button>
+        <button hidden data-connect>${t('Models i connexions','Models and connections')}</button>
+        <button hidden data-refresh>${t('Torna-ho a comprovar','Check again')}</button>
+      </div>
       <div class="is-stage">
         <button data-open>＋ ${t('Obre una foto','Open a photo')}</button>
         <canvas hidden></canvas>
@@ -44,6 +51,49 @@
     const stack=[];
     let current=null,rect=null,origin=null,busy=false;
     const abort=new AbortController();
+    const flux='flux2-klein-4b', info=button('info'), providers=button('provider');
+    let ready=false, configuring=false;
+    async function request(url,options={}){
+      const response=await window.gregal.api(url,{...options,signal:abort.signal});
+      if(!response.ok)throw Error((await response.text()).slice(0,180)||String(response.status));
+      return response;
+    }
+    async function configure(save=false){
+      if(configuring||busy)return;
+      configuring=true;ready=false;
+      providers.hidden=button('activate').hidden=button('refresh').hidden=button('connect').hidden=true;
+      info.textContent=t('Comprovant el model…','Checking model…');
+      sync();
+      try{
+        if(save&&providers.value){
+          await request('/api/providers',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({action:'rol',role:'image',provider:providers.value,model:flux})});
+        }
+        const {images}=await (await request('/api/providers')).json();
+        ready=images?.mode==='model'&&images.model?.trim().toLowerCase()===flux;
+        if(ready){
+          info.textContent=t('Model actiu','Active model')+' · '+images.provider+' / '+flux;
+          return;
+        }
+        const currentModel=images?.mode==='model'?images.model:images?.mode==='off'?t('Desactivat','Off'):t('Automàtic','Automatic');
+        info.textContent=t('Model actual','Current model')+' · '+currentModel+'. ';
+        const {models}=await (await request('/api/models')).json();
+        const choices=Object.entries(models||{}).filter(([,ids])=>ids.some(id=>id.trim().toLowerCase()===flux));
+        providers.replaceChildren(...choices.map(([id])=>new Option(id+' / '+flux,id)));
+        if(choices.length){
+          providers.hidden=button('activate').hidden=false;
+          info.textContent+=t('L’estudi necessita Flux. La tria també afecta les altres imatges del servidor.',
+            'Studio requires Flux. This also changes image generation on this server.');
+        }else{
+          button('connect').hidden=!window.toggleProv||!document.getElementById('prov');
+          info.textContent+=t('A Configuració → Models, afegeix un proveïdor que ofereixi ',
+            'In Settings → Models, add a provider offering ')+flux+'.';
+        }
+      }catch(e){info.textContent=e.message}
+      finally{configuring=false;button('refresh').hidden=ready;sync()}
+    }
+    button('refresh').onclick=()=>configure();
+    button('activate').onclick=()=>configure(true);
     function draw() {
       if(!current)return;
       const ctx=view.getContext('2d');
@@ -59,10 +109,11 @@
     function sync(msg) {
       view.hidden=!current;
       button('open').hidden=!!current;
-      $('select').hidden=!!current;
+      $('footer select').hidden=!!current;
       prompt.placeholder=current?t('Descriu el canvi que vols fer…','Describe your change…'):t('Descriu la imatge que vols crear…','Describe the image to create…');
       button('run').textContent=busy?t('Treballant…','Working…'):current?(rect?t('Retoca la zona','Edit selection'):t('Aplica el canvi','Apply edit')):t('Crea','Create');
       for(const b of modal.querySelectorAll('button:not([data-close]),select,textarea')) b.disabled=busy;
+      button('run').disabled=busy||!ready;
       button('undo').disabled=busy||!stack.length;
       button('reset').disabled=busy||!rect;
       button('new').disabled=button('save').disabled=busy||!current;
@@ -109,7 +160,28 @@
     button('open').onclick=button('file').onclick=()=>file.click();
     file.onchange=()=>{if(file.files[0])open(file.files[0]);file.value=''};
     button('close').onclick=()=>modal.close();
-    modal.onclose=()=>{abort.abort();modal.remove()};
+    let openingProviders=false;
+    button('connect').onclick=()=>{
+      openingProviders=true;
+      modal.close();
+    };
+    modal.onclose=async()=>{
+      if(!openingProviders){abort.abort();modal.remove();return}
+      // Preserve the canvas, selection, prompt and undo stack across the provider panel.
+      openingProviders=false;
+      const panel=document.getElementById('prov');
+      try{
+        await window.toggleProv(true);
+        if(panel.style.display==='block')await new Promise(resolve=>{
+          const observer=new MutationObserver(()=>{
+            if(panel.style.display==='block')return;
+            observer.disconnect();resolve();
+          });
+          observer.observe(panel,{attributes:true,attributeFilter:['style']});
+        });
+        modal.showModal();configure();
+      }catch(e){modal.showModal();info.textContent=e.message}
+    };
     button('undo').onclick=()=>show(stack.pop(),false);
     button('reset').onclick=()=>{rect=null;sync()};
     button('new').onclick=()=>{show(null);prompt.focus()};
@@ -118,12 +190,12 @@
       setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     };
     button('run').onclick=async()=>{
-      if(busy||!prompt.value.trim()){prompt.focus();return}
+      if(!ready||busy||!prompt.value.trim()){prompt.focus();return}
       busy=true;sync(t('Processant amb Flux…','Processing with Flux…'));
       let error='';
       try{
         const form=new FormData();
-        form.set('prompt',prompt.value.trim());form.set('shape',$('select').value);form.set('action',current?'edit':'create');
+        form.set('prompt',prompt.value.trim());form.set('shape',$('footer select').value);form.set('action',current?'edit':'create');
         let region,side,left,top;
         if(current){
           region=rect||{x:0,y:0,w:current.width,h:current.height};
@@ -136,6 +208,7 @@
           form.set('source',await blob(tile),'source.png');
         }
         const res=await window.gregal.api('/api/image/studio',{method:'POST',body:form,signal:abort.signal});
+        if(res.status===409)ready=false;
         if(!res.ok)throw Error((await res.text()).slice(0,240));
         const img=await createImageBitmap(await res.blob());
         const next=surface(current?.width||img.width,current?.height||img.height);
@@ -160,10 +233,11 @@
         }else ctx.drawImage(img,0,0);
         img.close();show(next);prompt.value='';
       }catch(e){error=e.message}
-      finally{busy=false;sync(error)}
+      finally{busy=false;sync(error);if(!ready)configure()}
     };
     modal.showModal();sync();
     if(source)await open(source);
+    configure();
     prompt.focus();
   };
 })();

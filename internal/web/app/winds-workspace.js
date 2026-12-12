@@ -1489,7 +1489,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   // Tot en una pàgina: les seccions de les preferències (compte, aparença, models…) i, a sota, el que és dels vents.
   // Abans hi havia una fila «Preferències» que obria una altra finestra, i semblaven dos llocs de configuració.
   const P=root.gregalPanels?.prefs,secs=P?.seccions?.()||[];
-  if(secs.length){for(const [id,label,about] of secs)list.append(row('settings',label,about,()=>P.obre(id)));list.append(el('h2','vw-settings-sec',t('Els vents','The winds')));}
+  if(secs.length){for(const [id,label,about] of secs)list.append(row('settings',label,about,()=>P.obre(id, true)));list.append(el('h2','vw-settings-sec',t('Els vents','The winds')));}
   else list.append(row('settings',t('Preferències','Preferences'),t('Idioma, aparença, models i connexions','Language, appearance, models and connections'),()=>P?.obre()));
   list.append(
    row('apres',t('Què sap de tu','About you'),t('Gustos, preferències i fets que ha après de tu','Tastes, preferences and facts it has learned about you'),()=>route('apres')),

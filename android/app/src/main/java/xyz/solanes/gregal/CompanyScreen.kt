@@ -148,7 +148,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var cornerOpen by remember { mutableStateOf(false) }
     var gamesOpen by remember { mutableStateOf(false) }
     // Inici (preguntar primer) o Xats (la llista de converses).
-    var tab by rememberSaveable { mutableStateOf("home") }
+    var tab by rememberSaveable { mutableStateOf(NavDest.Chats) }
     val askText = rememberAskText()
     // Una foto des de l'inici: es puja i la referència va al camp, com als xats.
     val homePhoto = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -364,7 +364,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     onSelect = { dest ->
                         when (dest) {
                             NavDest.Winds -> { searching = false; exploreOpen = false; manage = true }
-                            NavDest.Work -> vm.openTab(dest)
+                            NavDest.Work, NavDest.Projects -> vm.openTab(dest)
                             else -> { manage = false; searching = false; query = ""; tab = dest }
                         }
                     },
@@ -446,7 +446,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         )
                     }
                     if (!manage && !searching) {
-                        if (tab == "chats") VentsInboxFilters(lang, inboxFilter, unread = newsCount.values.sum()) { inboxFilter = it }
+                        if (tab == "chats" && (winds.isNotEmpty() || sessions.isNotEmpty() || threads.isNotEmpty() || rotllanes.isNotEmpty())) VentsInboxFilters(lang, inboxFilter, unread = newsCount.values.sum()) { inboxFilter = it }
                     }
                 }
             },
@@ -798,7 +798,7 @@ private fun VentsWelcome(vm: GregalViewModel, lang: String) {
     val daily = squads.firstOrNull { it.id == "daily" }
     Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (daily == null) WindHalo(Color(0xFFFFB45C), windStyleOf(null).copy(windId = "gregal"), size = 102, clay = true)
+        if (daily == null) WindHalo(Color(0xFFFFB45C), windStyleOf(null).copy(windId = "gregal"), size = 136, clay = true)
         Text(if (user.isNotBlank()) tr(lang, "app.vents.welcomeHi", user) else tr(lang, "app.vents.welcomeHiAnon"),
             color = Ink, fontSize = GregalSize.display, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         val en = lang == "en"
@@ -812,7 +812,7 @@ private fun VentsWelcome(vm: GregalViewModel, lang: String) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     daily.members.take(5).forEach { m ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            WindHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key), size = 50, mood = WindMood.HAPPY)
+                            WindHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key, character = studioCharacter(m.name)), size = 50, mood = WindMood.HAPPY)
                             Text(m.name, color = Ink, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
@@ -829,6 +829,7 @@ private fun VentsWelcome(vm: GregalViewModel, lang: String) {
         }
         if (daily == null) {
             androidx.compose.material3.Button(onClick = { vm.showWindCreator(true) },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF00776F), contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) {
                 Text(if (en) "Create an assistant" else "Crea un assistent")
             }
@@ -850,9 +851,9 @@ private fun VentsEmpty(lang: String, conversations: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             // Els colors del tema (accent, sorra i aqua): els pastels fixos
             // d'abans quedaven esvaïts damunt del tema clar.
-            Box(Modifier.offset(x = 12.dp)) { WindHalo(Sea, windStyleOf("esn"), size = 52) }
-            Box(Modifier.offset(y = (-10).dp)) { WindHalo(Sand, windStyleOf("bsn"), size = 72) }
-            Box(Modifier.offset(x = (-12).dp)) { WindHalo(Onada, windStyleOf("pso"), size = 52) }
+            Box(Modifier.offset(x = 12.dp)) { WindHalo(Sea, windStyleOf("esn").copy(character = "mestral"), size = 62) }
+            Box(Modifier.offset(y = (-10).dp)) { WindHalo(Sand, windStyleOf("bsn").copy(character = "gregal"), size = 90) }
+            Box(Modifier.offset(x = (-12).dp)) { WindHalo(Onada, windStyleOf("pso").copy(character = "xaloc"), size = 62) }
         }
         Text(tr(lang, if (conversations) "app.vents.emptyTitle" else "app.company.windEmptyTitle"), color = Ink,
             fontSize = GregalSize.title, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
@@ -882,7 +883,7 @@ private fun NewCrewMembersCard(vm: GregalViewModel, lang: String) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
                 missing.take(3).forEach { m ->
-                    WindHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key), size = 34, mood = WindMood.HAPPY, showKit = false)
+                    WindHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key, character = studioCharacter(m.name)), size = 34, mood = WindMood.HAPPY, showKit = false)
                 }
             }
             Text(tr(lang, "app.crew.newMembers", joined), color = Ink, style = GregalType.bodySmall, modifier = Modifier.weight(1f))
@@ -941,7 +942,7 @@ private fun SquadsRow(vm: GregalViewModel, lang: String) {
                         // Mini preview de les cares dels membres.
                         Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
                             s.members.take(5).forEach { m ->
-                                WindHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key), size = 34, mood = WindMood.HAPPY)
+                                WindHalo(accent = Color(windArgb(m.color)), style = windStyleOf(m.style).copy(kit = m.key, character = studioCharacter(m.name)), size = 34, mood = WindMood.HAPPY)
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
