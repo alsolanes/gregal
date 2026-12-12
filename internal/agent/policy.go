@@ -15,9 +15,11 @@ func PolicyFor(name, argsJSON string) (string, string) {
 
 // Policy és una política de permisos (del config o per defecte).
 type Policy struct {
-	Tools     map[string]string
-	BashAllow []string
-	BashDeny  []string
+	// ToolLookup permits reading tool definitions in a turn with a local catalogue.
+	ToolLookup bool
+	Tools      map[string]string
+	BashAllow  []string
+	BashDeny   []string
 	// Rules són les regles amb glob per eina (permrules.go).
 	Rules config.PermRules
 	// ProjectDir habilita el pas automàtic d'escriptures (write/edit) en
@@ -97,7 +99,8 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 	// remind la registra el servidor (els vents): no és nativa ni MCP, però
 	// tampoc desconeguda. Abans, un torn amb la política de la sessió la
 	// denegava i el vent responia «no t'he pogut programar l'avís».
-	if !tools.EsNativa(name) && !isMCP(name) && name != "remind" && name != "remind_list" && name != "remind_edit" && name != "routine_teach" && name != "routine" && name != "watch" && name != "calaix" && name != "image" {
+	lookup := name == "load_tool" && p != nil && p.ToolLookup
+	if !lookup && !tools.EsNativa(name) && !isMCP(name) && name != "remind" && name != "remind_list" && name != "remind_edit" && name != "routine_teach" && name != "routine" && name != "watch" && name != "calaix" && name != "image" {
 		return "deny", motiuEinaDesconeguda + name
 	}
 	// Un fitxer de secrets no es publica mai, tampoc amb una regla del config.
@@ -116,6 +119,9 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 				return d, "permissions del config"
 			}
 		}
+	}
+	if lookup {
+		return "allow", ""
 	}
 	if isMCP(name) {
 		if IsReadOnlyMCP(name) {

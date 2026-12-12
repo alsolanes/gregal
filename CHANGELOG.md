@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v2.1.1 - 2026-12-12 - Selector de models, preferits i més velocitat amb models locals
+
+- **Models i proveïdors.** Cerca per nom o identificador, filtra per proveïdor, visió i raonament i desa preferits al dispositiu. Codi i Vents comparteixen els preferits i mantenen les seves seleccions independents.
+- **Connexions al web i a l’escriptori.** Accés directe des del selector, resultats de la prova al costat de cada proveïdor i actualització manual del catàleg.
+- **Catàlegs grans.** Vents mostra tots els models de xat. Les consultes simultànies comparteixen la mateixa petició i el servidor reutilitza els resultats durant 20 segons.
+- **Codi amb models locals.** Les eines més habituals estan disponibles des del primer pas i la resta es carreguen quan fan falta. El perfil explícit `full` conserva el catàleg complet.
+
 ## v2.1.0 - 2026-12-12 - Gregal Docs, Estudi d’imatge i un nou espai de treball per a Codi i Vents
 
 - **Codi i Vents en una sola aplicació.** Nova identitat visual, navegació més clara i una vista general al web. Les crides d’eina mostren els arguments i el resultat sota demanda.

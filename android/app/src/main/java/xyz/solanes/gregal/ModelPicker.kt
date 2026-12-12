@@ -10,8 +10,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
@@ -29,12 +36,94 @@ data class ModelChoice(val provider: String, val model: String) {
 
 /** Models de xat dels proveïdors amb clau, agrupats; els d'imatges, embeddings… no hi surten. */
 fun configuredModelChoices(providers: List<ProviderInfo>, models: Map<String, List<String>>,
-                           query: String = "", meta: ModelMeta = ModelMeta()): Map<String, List<ModelChoice>> {
-    val q = query.trim()
-    return providers.filter { it.hasKey() }.distinctBy { it.name }.sortedBy { it.name }
+                           query: String = "", meta: ModelMeta = ModelMeta(),
+                           filters: ModelFilters = ModelFilters()): Map<String, List<ModelChoice>> {
+    val terms = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+    return providers.filter { it.hasKey() && (filters.provider.isBlank() || filters.provider == it.name) }.distinctBy { it.name }.sortedBy { it.name }
         .associate { p -> p.name to models[p.name].orEmpty().filter { it.isNotBlank() && meta.isChat(p.name, it) }.distinct()
-            .filter { q.isEmpty() || p.name.contains(q, true) || it.contains(q, true) }
+            .filter { id ->
+                val caps = meta.capsOf(p.name, id)
+                (filters.favorites == null || p.name + "/$id" in filters.favorites) &&
+                    (!filters.vision || caps?.vision == true) && (!filters.reasoning || caps?.reasoning == true) &&
+                    (terms.isEmpty() || terms.all((p.name + "/$id " + prettyModelName(id)).lowercase()::contains))
+            }
             .map { ModelChoice(p.name, it) } }.filterValues { it.isNotEmpty() }
+}
+
+data class ModelFilters(val provider: String = "", val vision: Boolean = false, val reasoning: Boolean = false,
+                        val favorites: Set<String>? = null)
+
+internal class ModelDirectory(val filters: ModelFilters, val favorites: Set<String>,
+                              val toggle: (String) -> Unit) {
+    fun emptyLabel(lang: String, query: String): String = when {
+        filters == ModelFilters() && query.isBlank() -> tr(lang, "app.picker.noModels")
+        lang == "en" -> "No matches. Try removing a filter."
+        else -> "Cap coincidència. Prova de treure un filtre."
+    }
+}
+
+@Composable
+internal fun ModelSearch(lang: String, query: String, change: (String) -> Unit,
+                         providers: List<ProviderInfo>, models: Map<String, List<String>>, meta: ModelMeta): ModelDirectory {
+    val context = LocalContext.current
+    val store = remember(context) { context.getSharedPreferences("model-picker", 0) }
+    var favorites by remember(store) { mutableStateOf(store.getStringSet("favorites", null).orEmpty().toSet()) }
+    var onlyFavorites by rememberSaveable { mutableStateOf(false) }
+    var provider by rememberSaveable { mutableStateOf("") }
+    var vision by rememberSaveable { mutableStateOf(false) }
+    var reasoning by rememberSaveable { mutableStateOf(false) }
+    val groups = remember(providers, models, meta) { configuredModelChoices(providers, models, meta = meta) }
+    val caps = remember(groups, meta) { groups.values.flatten().mapNotNull { meta.caps[it.ref] } }
+    val active = provider.takeIf { it in groups }.orEmpty()
+    val hasVision = caps.any { it.vision }
+    val hasReasoning = caps.any { it.reasoning }
+    OutlinedTextField(query, change, singleLine = true, shape = RoundedCornerShape(16.dp),
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+        trailingIcon = if (query.isBlank()) null else ({
+            IconButton(onClick = { change("") }) {
+                Icon(Icons.Rounded.Close, if (lang == "en") "Clear search" else "Esborra la cerca")
+            }
+        }),
+        placeholder = { Text(tr(lang, "app.picker.search"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.fillMaxWidth().testTag("model-search"))
+    val hasFavorites = remember(groups, favorites) {
+        groups.values.any { choices -> choices.any { it.ref in favorites } }
+    }
+    if (groups.size > 1 || hasVision || hasReasoning || hasFavorites) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (groups.size > 1) {
+                var expanded by remember { mutableStateOf(false) }
+                Box {
+                    FilterChip(selected = active.isNotEmpty(), onClick = { expanded = true },
+                        modifier = Modifier.testTag("model-provider"),
+                        label = { Text(active.ifBlank { if (lang == "en") "Providers" else "Proveïdors" } + " ▾") })
+                    DropdownMenu(expanded, { expanded = false }) {
+                        DropdownMenuItem(text = { Text(if (lang == "en") "All providers" else "Tots els proveïdors") },
+                            onClick = { provider = ""; expanded = false })
+                        groups.forEach { (name, choices) ->
+                            DropdownMenuItem(text = { Text(name) }, trailingIcon = { Text(choices.size.toString()) },
+                                onClick = { provider = name; expanded = false })
+                        }
+                    }
+                }
+            }
+            if (hasFavorites) FilterChip(onlyFavorites, { onlyFavorites = !onlyFavorites },
+                modifier = Modifier.testTag("only-favorites"),
+                label = { Text(if (lang == "en") "★ Favorites" else "★ Preferits") })
+            if (hasVision) FilterChip(vision, { vision = !vision },
+                label = { Text(if (lang == "en") "Vision" else "Visió") })
+            if (hasReasoning) FilterChip(reasoning, { reasoning = !reasoning },
+                label = { Text(if (lang == "en") "Reasoning" else "Raona") })
+        }
+    }
+    val filters = ModelFilters(active, vision && hasVision, reasoning && hasReasoning,
+        favorites.takeIf { hasFavorites && onlyFavorites })
+    return ModelDirectory(filters, favorites) { ref ->
+        favorites = if (ref in favorites) favorites - ref else favorites + ref
+        if (groups.values.none { choices -> choices.any { it.ref in favorites } }) onlyFavorites = false
+        store.edit().putStringSet("favorites", favorites).apply()
+    }
 }
 
 /** Pistes discretes al costat d'un model: un ull si veu imatges, «raona» i el context. */
@@ -69,20 +158,20 @@ fun ModelPickerContent(lang: String, providers: List<ProviderInfo>, models: Map<
         if (providers.none { it.hasKey() }) {
             ProviderSettingsCta(lang, onSettings)
         } else {
-            OutlinedTextField(query, { query = it }, singleLine = true,
-                placeholder = { Text(tr(lang, "app.picker.search")) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("model-search"))
-            val groups = configuredModelChoices(providers, models, query, meta)
-            LazyColumn(Modifier.fillMaxWidth().height(280.dp)) {
-                if (groups.isEmpty()) item {
-                    Text(tr(lang, "app.picker.noModels"), Modifier.padding(12.dp), color = Muted)
-                }
-                groups.forEach { (provider, choices) ->
-                    item(key = "provider:$provider") { ModelProviderHeader(provider, choices.size) }
-                    items(choices, key = { it.ref }) { choice ->
-                        ModelChoiceRow(lang, choice.model, meta.capsOf(choice.provider, choice.model),
-                            picked = state.provider == choice.provider && state.model == choice.model,
-                            onClick = { onSelect(choice.ref) }, modifier = Modifier.padding(horizontal = 6.dp))
+            Column(Modifier.padding(horizontal = 10.dp)) {
+                val directory = ModelSearch(lang, query, { query = it }, providers, models, meta)
+                val groups = configuredModelChoices(providers, models, query, meta, directory.filters)
+                LazyColumn(Modifier.fillMaxWidth().height(280.dp)) {
+                    if (groups.isEmpty()) item {
+                        Text(directory.emptyLabel(lang, query), Modifier.padding(12.dp), color = Muted)
+                    }
+                    groups.forEach { (provider, choices) ->
+                        item(key = "provider:$provider") { ModelProviderHeader(provider, choices.size) }
+                        items(choices, key = { it.ref }) { choice ->
+                            ModelChoiceRow(lang, choice, directory, meta.capsOf(choice.provider, choice.model),
+                                picked = state.provider == choice.provider && state.model == choice.model,
+                                onClick = { onSelect(choice.ref) }, modifier = Modifier.padding(horizontal = 6.dp))
+                        }
                     }
                 }
             }
@@ -109,8 +198,9 @@ fun ModelProviderHeader(provider: String, count: Int) {
  * l'identificador cru («deepseek-v4.1-flash») en una línia plana.
  */
 @Composable
-fun ModelChoiceRow(lang: String, model: String, caps: ModelCaps?, picked: Boolean, onClick: () -> Unit,
+internal fun ModelChoiceRow(lang: String, choice: ModelChoice, directory: ModelDirectory, caps: ModelCaps?, picked: Boolean, onClick: () -> Unit,
                    modifier: Modifier = Modifier) {
+    val model = choice.model
     val name = prettyModelName(model)
     val key = modelFamily(model).ifBlank { name }
     val hue = key.fold(7) { h, c -> (h * 31 + c.code) % 360 }.toFloat()
@@ -126,8 +216,17 @@ fun ModelChoiceRow(lang: String, model: String, caps: ModelCaps?, picked: Boolea
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, color = Ink, fontSize = GregalSize.body, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if ('/' in model) Text(model, fontSize = GregalSize.label, color = Muted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             ModelHints(lang, caps)
         }
         if (picked) Icon(Icons.Rounded.Check, null, tint = Sea, modifier = Modifier.size(18.dp))
+        val starred = choice.ref in directory.favorites
+        IconToggleButton(checked = starred, onCheckedChange = { directory.toggle(choice.ref) },
+            modifier = Modifier.size(40.dp).testTag("favorite-" + choice.ref).semantics {
+                contentDescription = (if (lang == "en") "Favorite " else "Preferit ") + choice.ref
+            }) {
+            Text(if (starred) "★" else "☆", color = if (starred) Sea else Muted, fontSize = 21.sp)
+        }
     }
 }

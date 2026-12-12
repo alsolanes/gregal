@@ -957,7 +957,7 @@ async function runMcpPrompt(p) {
 // /api/model valida abans de fixar l'override. Abans a la web
 // només es podia escriure el nom a mà als proveïdors.
 export const models = {
-  box: null, data: null, all: [], filtered: [], idx: 0, busy: false,
+  requestId: 0, box: null, data: null, all: [], filtered: [], idx: 0, busy: false,
   recentKey: 'gregal_recent_models',
   recents() {
     try {
@@ -1016,12 +1016,12 @@ export const models = {
   place() {
     const pill = this.anchor?.isConnected ? this.anchor : $('modelPill');
     const r = pill.getBoundingClientRect();
-    const w = Math.min(440, window.innerWidth - 16);
+    const w = Math.min(472, window.innerWidth - 16);
     const above = r.top > window.innerHeight / 2;
     const available = above ? r.top - 14 : window.innerHeight - r.bottom - 14;
     this.box.style.top = above ? 'auto' : (r.bottom + 6) + 'px';
     this.box.style.bottom = above ? (window.innerHeight - r.top + 6) + 'px' : 'auto';
-    const height=Math.min(560,window.innerHeight-24);
+    const height=Math.min(630,window.innerHeight-24);
     if(available<Math.min(490,height)){
       this.box.style.top=Math.max(12,Math.min(window.innerHeight-height-12,r.top-height/2))+'px';
       this.box.style.bottom='auto';
@@ -1030,18 +1030,27 @@ export const models = {
     this.box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
     this.box.style.width = w + 'px';
   },
-  async open(anchor) {
+  async open(anchor, refresh = false) {
     this.anchor = anchor?.nodeType === 1 ? anchor : null;
     this.ensure();
     this.place();
     this.box.hidden = false;
     $('modelPill').setAttribute('aria-expanded','true');
+    const request = ++this.requestId;
+    const providerInfo = j('/api/providers').catch(() => ({}));
+    this.all = []; this.filtered = []; this.matches = null;
+    this.box.querySelectorAll('.model-total,.model-manage,.model-reload').forEach(node => node.remove());
+    this.box.querySelectorAll('.mp-filters,.mp-think,.mp-images').forEach(node => { node.hidden = true; });
+    this.box.querySelector('.mp-rols').replaceChildren();
     this.box.querySelector('.mp-list').innerHTML = '<div class="mp-empty">' + T('models.fetching') + '</div>';
     this.box.querySelector('.mp-foot').textContent = '';
-    const s = this.box.querySelector('.mp-search'); s.value = ''; s.focus();
+    const s = this.box.querySelector('.mp-search'); if (!refresh) s.value = ''; s.focus();
     try {
-      this.data = await j('/api/models');
+      const response = await j(refresh ? '/api/models?refresh=1' : '/api/models');
+      if (request !== this.requestId) return;
+      this.data = response;
     } catch (e) {
+      if (request !== this.requestId) return;
       this.box.querySelector('.mp-list').innerHTML = '<div class="mp-empty mp-err">' + esc(e.message || e) + '</div>';
       return;
     }
@@ -1093,26 +1102,16 @@ export const models = {
     }
     this.box.querySelector('.mp-foot').innerHTML = footHTML;
 
-    this.idx = Math.max(0, this.all.findIndex(m => m.cur));
-    this.filterCap='';
-    const filters=this.box.querySelector('.mp-filters');
-    filters.replaceChildren();
-    for(const [key,label] of [['reasoning','models.capReason'],['vision','models.capVision']]){
-      if(!this.all.some(m=>m.caps[key]))continue;
-      const b=document.createElement('button');b.type='button';b.textContent=T(label);
-      b.setAttribute('aria-pressed','false');
-      b.onclick=()=>{
-        this.filterCap=this.filterCap===key?'':key;
-        for(const x of filters.children)x.setAttribute('aria-pressed',String(x===b&&!!this.filterCap));
-        this.idx=0;this.draw();s.focus();
-      };
-      filters.append(b);
-    }
-    filters.hidden=!filters.childElementCount;
+    this.idx = s.value.trim() ? 0 : Math.max(0, this.all.findIndex(m => m.cur));
+    for (const m of this.all) m.search = (m.sel + ' ' + this.nice(m.id)).toLowerCase();
+    this.matches = window.gregalModelFilters(this.box.querySelector('.mp-filters'),
+      this.box.querySelector('.mp-subhead'), s, this.all, () => { this.idx = 0; this.draw(); }, () => this.close(), () => this.open(this.anchor,true));
     this.drawThink();
     this.draw();
-    this.drawImages();
-    await this.dibuixaRols();
+    const info = await providerInfo;
+    if (request !== this.requestId) return;
+    this.drawImages(info);
+    await this.dibuixaRols(info);
   },
 
   // nice: el nom bonic d'un model (catàleg o derivat de l'id).
@@ -1151,10 +1150,10 @@ export const models = {
   },
 
   // drawImages: d'on surten les imatges i, plegat, per canviar-ho.
-  async drawImages() {
+  async drawImages(data) {
     const box = this.box.querySelector('.mp-images');
     let info = null;
-    try { info = (await j('/api/providers')).images || null; } catch (e) {}
+    try { info = (data || await j('/api/providers')).images || null; } catch (e) {}
     // Servidors antics no diuen res de les imatges: la fila no surt.
     if (!info) { box.hidden = true; return; }
     box.hidden = false;
@@ -1196,12 +1195,12 @@ export const models = {
     return T(claus[role] || role || 'models.automatic');
   },
 
-  async dibuixaRols() {
+  async dibuixaRols(data) {
     const caixa = this.box.querySelector('.mp-rols');
     if (!caixa) return;
     const st = G().state || {};
     let rols = {};
-    try { rols = (await j('/api/providers')).roles || {}; } catch (e) {}
+    try { rols = (data || await j('/api/providers')).roles || {}; } catch (e) {}
     const fixat = !!st.role_pinned;
     const fila = (val, titol, sub, marcat) =>
       '<button class="mp-rol' + (marcat ? ' on' : '') + '" data-rol="' + esc(val) + '">' +
@@ -1233,9 +1232,9 @@ export const models = {
     if (dins) $('in')?.focus();
   },
   draw() {
-    const q = this.box.querySelector('.mp-search').value.trim().toLowerCase();
-    this.filtered = q ? this.all.filter(m => q.split(/\s+/).every(term => (m.sel+' '+this.nice(m.id)).toLowerCase().includes(term))) : this.all.slice();
-    if(this.filterCap)this.filtered=this.filtered.filter(m=>m.caps[this.filterCap]);
+    if (!this.matches) return;
+    const {result,wrap} = this.matches();
+    this.filtered = result;
     const list = this.box.querySelector('.mp-list');
     if (!this.filtered.length) {
       const errs = Object.keys(this.data?.errors || {});
@@ -1254,7 +1253,9 @@ export const models = {
     const itemHTML = (m, i, showProv) => {
       const nice = this.nice(m.id), fam = (window.gregalModelName?.family?.(m.id)) || '';
       const key = fam || m.prov || nice, hue = [...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-      const caps = this.capsHTML(m.caps || {}), from = showProv ? '<span class="mp-from">' + esc(m.prov) + '</span>' : '';
+      const caps = this.capsHTML(m.caps || {});
+      const source = [showProv ? m.prov : '', m.id.includes('/') ? m.id : ''].filter(Boolean).join(' · ');
+      const from = source ? '<span class="mp-from">' + esc(source) + '</span>' : '';
       return '<div class="mp-item' + (i === this.idx ? ' on' : '') + (m.cur ? ' cur' : '') + '" data-i="' + i + '" role="option" aria-selected="' + (m.cur) + '">' +
         '<span class="mp-badge" style="--mb-h:' + hue + '" aria-hidden="true">' + esc((fam || nice || m.id).charAt(0).toUpperCase()) + '</span>' +
         '<span class="mp-text"><span class="mp-id" title="' + esc(m.sel) + '">' + esc(nice) + '</span>' +
@@ -1262,32 +1263,45 @@ export const models = {
         '<span class="mp-mark">' + (m.cur ? '✓' : '') + '</span>' +
       '</div>';
     };
+    const indices = new Map(this.filtered.map((m,i) => [m,i]));
     const recent = this.filtered.filter(m => m.recent >= 0);
     if (recent.length) {
       html += '<div class="mp-prov">' + T('models.recent') + '</div>';
-      recent.forEach(m => html += itemHTML(m, this.filtered.indexOf(m), true));
+      recent.forEach(m => html += itemHTML(m, indices.get(m), true));
     }
     const rest = this.filtered.filter(m => m.recent < 0);
+    const counts = new Map();
+    for (const m of rest) counts.set(m.prov, (counts.get(m.prov) || 0) + 1);
     let lastProv = '';
     rest.forEach(m => {
-      const i = this.filtered.indexOf(m);
+      const i = indices.get(m);
       if (m.prov !== lastProv) {
-        const n = rest.filter(x => x.prov === m.prov).length;
+        const n = counts.get(m.prov);
         html += '<div class="mp-prov"><span>' + esc(m.prov) + '</span><span class="mp-prov-n">' + n + '</span></div>'; lastProv = m.prov;
       }
       html += itemHTML(m, i);
     });
     list.innerHTML = html;
     list.querySelectorAll('.mp-item').forEach(el => {
+      const m = this.filtered[+el.dataset.i];
+      const next = el.nextSibling;
+      list.insertBefore(wrap(el,m.sel),next);
       el.onclick = () => { this.idx = +el.dataset.i; this.pick(); };
     });
     const on = list.querySelector('.mp-item.on'); if (on) on.scrollIntoView({ block: 'nearest' });
   },
   key(e) {
-    if (!this.filtered.length) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); this.idx = (this.idx + 1) % this.filtered.length; this.draw(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); this.idx = (this.idx - 1 + this.filtered.length) % this.filtered.length; this.draw(); }
-    else if (e.key === 'Enter') { e.preventDefault(); this.pick(); }
+    if (e.isComposing || !this.filtered.length) return;
+    if (e.key === 'Enter') { e.preventDefault(); this.pick(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const list = this.box.querySelector('.mp-list');
+    list.querySelector('.mp-item.on')?.classList.remove('on');
+    const n = this.filtered.length;
+    this.idx = (this.idx + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+    const row = list.querySelector('[data-i="' + this.idx + '"]');
+    row.classList.add('on');
+    row.scrollIntoView({block:'nearest'});
   },
   async pick() {
     const m = this.filtered[this.idx];

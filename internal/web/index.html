@@ -1823,9 +1823,10 @@ body.sense-inspector #inspector { display:none; }
       </div>
     </div>
   </header>
+  <dialog id="prov" aria-labelledby="provTitle"></dialog>
   <div id="workbench">
     <section id="conversationPane">
-      <div id="prov"></div>
+
       <section id="hero">
         <div class="hero-inner">
           <div id="heroFolder" class="hero-folder" hidden></div>
@@ -2234,6 +2235,7 @@ body.sense-inspector #inspector { display:none; }
 <script defer src="/app/winds-pati-zones.js"></script>
 <script defer src="/app/winds-pati.js"></script>
 <script defer src="/app/model-name.js"></script>
+<script defer src="/app/model-filters.js"></script>
 <script defer src="/app/user-avatar.js"></script>
 <script defer src="/app/think-level.js"></script>
 <script defer src="/app/winds-choices.js"></script>
@@ -5449,18 +5451,23 @@ document.addEventListener('keydown',e=>{
     // si hi ha una finestra o un menú obert l'Esc és per tancar-lo: abans,
     // tancar les Preferències o les notes també aturava la feina.
     if (sending && !capaOberta() && focusAlXat(e.target)) { e.preventDefault(); stopTurn(); return; }
-    $('prov').style.display='none'; if(mobile.matches)setSide(false);
+    $('prov').close(); if(mobile.matches)setSide(false);
   }
 });
 async function toggleProv(force) {
   const en=document.documentElement.lang!=='ca';
-  const box=$('prov'); if(box.style.display==='block'&&!force){box.style.display='none';return;}
-  const data=await api('/api/providers').then(r=>r.json());
+  const box=$('prov'); if(box.open&&!force){box.close();return;}
+  let data;
+  try {
+    const response=await api('/api/providers');
+    if(!response.ok)throw new Error(await response.text());
+    data=await response.json();
+  } catch(err){sys(err.message);return;}
   // Els models de cada provider, per triar-los en comptes d'escriure'ls.
   // Si un provider no respon, el formulari ho diu i deixa escriure a mà.
   let mdata={models:{},errors:{}};
-  box.innerHTML='<div class="prov-head"><span>'+(en?'Models & connections':'Models i connexions')+'</span><span class="spacer"></span><button class="icon-btn" id="provClose" aria-label="'+(en?'Close providers':'Tanca proveïdors')+'">×</button></div>';
-  $('provClose').onclick=()=>{box.style.display='none';input.focus();};
+  box.innerHTML='<div class="prov-head"><span id="provTitle">'+(en?'Models & connections':'Models i connexions')+'</span><span class="spacer"></span><button class="icon-btn" id="provClose" aria-label="'+(en?'Close providers':'Tanca proveïdors')+'">×</button></div>';
+  $('provClose').onclick=()=>box.close();
   const presetForm=document.createElement('div');presetForm.className='frm preset-form';
   const presetHint=document.createElement('h3');presetHint.id='providerPresetHint';presetHint.textContent=en?'Add a connection':'Afegeix una connexió';
   const presetSelect=document.createElement('select');presetSelect.id='providerPreset';presetSelect.setAttribute('aria-label',document.documentElement.lang==='ca'?'Proveidor':'Provider');
@@ -5487,7 +5494,18 @@ async function toggleProv(force) {
     row.innerHTML='<div class="prov-identity"><b>'+escapeHTML(p.name)+'</b><span class="url">'+escapeHTML(p.url)+'</span><span class="prov-key-state">'+(p.key==='(buida)'?(en?'No API key':'Sense clau API'):(en?'API key configured':'Clau API configurada'))+'</span></div>';
     const assigned=Object.values(data.roles||{}).filter(r=>r.provider===p.name);
     if(assigned.length){const models=document.createElement('span');models.className='prov-key-state';models.textContent=Array.from(new Set(assigned.map(r=>r.model))).join(', ');row.querySelector('.prov-identity').append(models);}
-    const tb=document.createElement('button');tb.textContent=en?'Test':'Prova';tb.onclick=async()=>{tb.disabled=true;try{const msg=await pact('test',{name:p.name});recommended.textContent=msg;sys(msg);activityItem('provider',p.name,msg,msg.startsWith('error')?'bad':'ok');}finally{tb.disabled=false;}};
+    const feedback=document.createElement('span');feedback.className='prov-result';feedback.setAttribute('role','status');
+    row.querySelector('.prov-identity').append(feedback);
+    const tb=document.createElement('button');tb.textContent=en?'Test':'Prova';
+    tb.onclick=async()=>{
+      tb.disabled=true;feedback.dataset.state='pending';feedback.textContent=en?'Testing…':'Provant…';
+      try {
+        const msg=await pact('test',{name:p.name});
+        feedback.dataset.state=msg.startsWith('error')?'bad':'ok';
+        feedback.textContent=msg;sys(msg);activityItem('provider',p.name,msg,feedback.dataset.state);
+      } catch(err){feedback.dataset.state='bad';feedback.textContent=err.message;}
+      finally{tb.disabled=false;}
+    };
     const kb=document.createElement('button');kb.textContent=en?'API key':'Clau';kb.onclick=()=>{
       if(row.nextElementSibling && row.nextElementSibling.classList.contains('prov-key-editor')) return;
       const ed=document.createElement('div'); ed.className='frm prov-key-editor';
@@ -5496,18 +5514,37 @@ async function toggleProv(force) {
         +'<span class="faint">'+(en?'Leave empty to clear.':'Deixa-ho buit per esborrar-la.')+'</span>';
       const ki=ed.querySelector('input'), save=ed.querySelector('.primary'), cancel=ed.querySelector('button:not(.primary)');
       cancel.onclick=()=>ed.remove();
-      save.onclick=async()=>{save.disabled=true;const msg=await pact('key',{name:p.name,key:ki.value.trim()});if(msg.startsWith('error:')){recommended.textContent=msg;save.disabled=false;return;}sys(msg);ed.remove();toggleProv(true);refresh();};
+      save.onclick=async()=>{save.disabled=true;const msg=await pact('key',{name:p.name,key:ki.value.trim()});if(msg.startsWith('error:')){feedback.dataset.state='bad';feedback.textContent=msg;save.disabled=false;return;}sys(msg);ed.remove();toggleProv(true);refresh();};
       row.after(ed); ki.focus();
     };
     const rb=document.createElement('button');rb.textContent=en?'Delete':'Esborra';rb.className='danger';rb.onclick=async()=>{if(confirm((en?'Delete ':'Esborrar ')+p.name+'?')){sys(await pact('rm',{name:p.name}));toggleProv(true);}};
-    row.append(tb,kb,rb);connections.appendChild(row);
+    const badge=document.createElement('span');badge.className='prov-badge';badge.setAttribute('aria-hidden','true');
+    badge.textContent=p.name.slice(0,1).toUpperCase();
+    badge.style.setProperty('--tone',[...p.name].reduce((n,c)=>(n*31+c.charCodeAt(0))%360,7));
+    row.prepend(badge);row.append(tb,kb,rb);connections.appendChild(row);
   });
   const f=document.createElement('div');f.className='frm';f.innerHTML='<input id="pn" size="10"><input id="pu" placeholder="http://host:port/v1" size="26" style="flex:1"><input id="pk" type="password" autocomplete="new-password" size="18">';
-  const ab=document.createElement('button');ab.textContent=en?'Add provider':'Afegeix provider';ab.className='primary';ab.onclick=async()=>{sys(await pact('add',{name:$('pn').value.trim(),url:$('pu').value.trim(),key:$('pk').value.trim()}));toggleProv(true);refresh();};f.appendChild(ab);box.appendChild(f);
+  const ab=document.createElement('button');ab.textContent=en?'Add provider':'Afegeix provider';ab.className='primary';ab.onclick=async()=>{
+    ab.disabled=true;
+    try{
+      const msg=await pact('add',{name:$('pn').value.trim(),url:$('pu').value.trim(),key:$('pk').value.trim()});
+      if(msg.startsWith('error:'))throw new Error(msg);
+      sys(msg);await toggleProv(true);refresh();
+    }catch(err){recommended.textContent=err.message;recommended.setAttribute('role','alert');}
+    finally{ab.disabled=false;}
+  };
+  f.appendChild(ab);presetForm.after(f);
   f.hidden=true;
   $('pn').placeholder=en?'Connection name':'Nom de la connexió';$('pn').setAttribute('aria-label',$('pn').placeholder);
   $('pu').setAttribute('aria-label',en?'API endpoint':'Endpoint API');$('pk').placeholder=en?'API key or ${VARIABLE}':'Clau API o ${VARIABLE}';$('pk').setAttribute('aria-label',en?'API key':'Clau API');
   presetSelect.onchange=()=>{const custom=presetSelect.value==='__custom';f.hidden=!custom;keyField.hidden=custom;presetButton.hidden=custom;presetButton.disabled=!custom&&!presetSelect.value;const preset=(data.catalog||[]).find(p=>p.name===presetSelect.value);recommended.textContent=preset?(en?'Model: ':'Model: ')+preset.default_model:'';if(custom)$('pn').focus();};
+  if(data.providers?.length){
+    const add=document.createElement('details');add.className='prov-add';
+    const title=document.createElement('summary');title.textContent=presetHint.textContent;
+    presetHint.remove();
+    add.append(title,presetForm,f);box.append(add);
+    connectionsTitle.textContent+=' · '+data.providers.length;
+  }else connections.hidden=true;
   const advanced=document.createElement('details');advanced.className='prov-advanced';const summary=document.createElement('summary');summary.textContent=en?'Advanced settings':'Configuració avançada';advanced.append(summary);box.append(advanced);
   const group=(title,node)=>{const section=document.createElement('section');section.className='prov-group';const heading=document.createElement('h3');heading.textContent=title;section.append(heading,node);advanced.append(section);};
   const r2=document.createElement('div');r2.className='frm';const rs=document.createElement('select'),ps=document.createElement('select');
@@ -5550,7 +5587,7 @@ async function toggleProv(force) {
   const rv=document.createElement('div');rv.className='frm';const vs=document.createElement('select');
   ['off','manual','auto','both','strict'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;if(v===state.verify)o.selected=true;vs.appendChild(o);});
   const vb=document.createElement('button');vb.textContent=en?'Save':'Desa';vb.onclick=async()=>{const r=await api('/api/verify',{method:'POST',body:JSON.stringify({mode:vs.value})});sys(r.ok?(en?'Reviewer: ':'Revisor: ')+vs.value:'Error: '+await r.text());refresh();};rv.append(field(en?'Review policy':'Política de revisió',vs),vb);group(en?'Review':'Revisió',rv);
-  box.style.display='block';
+  if(!box.open)box.showModal();
 }
 async function pact(action,extra){const r=await api('/api/providers',{method:'POST',body:JSON.stringify(Object.assign({action},extra))});return r.ok?(await r.json()).msg:('error: '+await r.text());}
 // Pont amb els mòduls de app/: la pàgina exposa el mínim que necessiten.

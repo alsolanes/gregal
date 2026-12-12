@@ -1,9 +1,23 @@
 package web
 
 import (
-	"gregal/internal/llm"
 	"strings"
+
+	"gregal/internal/llm"
 )
+
+// Keep file operations, search, testing and delegation available on the first
+// step. Only defer built-ins. Connectors are always taken from the live gate.
+func codeCoreTool(name string) bool {
+	switch name {
+	case "read", "write", "edit", "patch", "grep", "glob", "symbols", "bash",
+		"bash_background", "bash_output", "bash_kill", "read_image", "web_search",
+		"web_fetch", "question", "secret", "todowrite", "todoread", "delegate",
+		"skill", "image", "browser", "preview", loadToolName:
+		return true
+	}
+	return strings.HasPrefix(name, "mcp")
+}
 
 // Keep all schemas and permission checks. Shorten catalogue descriptions only
 // for local models, keeping the tool prefix stable during the turn.

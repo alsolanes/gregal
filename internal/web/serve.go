@@ -111,6 +111,7 @@ type Server struct {
 	// usa el model base del rol fins que torni a estar disponible.
 	unavailableModels map[string]string
 	modelCheckedAt    map[string]time.Time
+	catalogues        modelDirectory
 	lastGoalID        string // últim objectiu creat o executat
 
 	agentBusy bool
@@ -3995,7 +3996,7 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "provider o model desconegut", http.StatusBadRequest)
 		return
 	}
-	infos, err := fetchModelInfo(provider.BaseURL, provider.APIKey)
+	infos, err := s.catalogues.list(providerName, provider.BaseURL, provider.APIKey, true)
 	if err != nil {
 		http.Error(w, "no puc validar els models del provider: "+err.Error(), http.StatusBadGateway)
 		return
@@ -4020,7 +4021,11 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 	}
 	s.modelOverride[roleName] = selection
 	delete(s.unavailableModels, roleName)
-	delete(s.modelCheckedAt, roleName)
+	// The live provider validation above also covers the first turn.
+	if s.modelCheckedAt == nil {
+		s.modelCheckedAt = make(map[string]time.Time)
+	}
+	s.modelCheckedAt[roleName] = time.Now()
 	s.autosaveLocked()
 	s.mu.Unlock()
 	writeJSON(w, map[string]string{"provider": providerName, "model": modelName, "selection": selection})
@@ -4054,6 +4059,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 		err   string
 	}
 	out := make(chan res, len(provs))
+	refresh := r.URL.Query().Get("refresh") == "1"
 	for _, pr := range provs {
 		go func(pr prov) {
 			if strings.TrimSpace(pr.key) == "" {
@@ -4064,7 +4070,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			infos, err := fetchModelInfo(pr.base, pr.key)
+			infos, err := s.catalogues.list(pr.name, pr.base, pr.key, refresh)
 			r := res{name: pr.name, infos: infos}
 			if err != nil {
 				r.err = err.Error()
