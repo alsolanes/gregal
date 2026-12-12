@@ -76,8 +76,9 @@ class FeinaScreenTest {
                 MaterialTheme(colorScheme = LightPal.scheme()) { FeinaScreen(vm) {} }
             }
         }
-        ui.onNodeWithTag("nav-work").assertIsSelected()
-        ui.onNodeWithTag("nav-badge-work", useUnmergedTree = true).assertExists()
+        ui.onNodeWithTag("nav-projects").assertExists()
+        ui.onNodeWithTag("feina-screen").assertExists()
+        assertEquals(1, feinaBadge(0, vm.windTasks.value))
         ui.onNodeWithTag("nav-chats").performClick()
         ui.runOnIdle {
             assertEquals(Screen.Company, vm.screen.value)

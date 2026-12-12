@@ -229,7 +229,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _updateMsg.value = appText("app.update.skipped", r.latestVersion)
     }
 
-    private fun aplicaResultat(r: UpdateCheckResult, silent: Boolean) {
+    private fun aplicaResultat(r: UpdateCheckResult, silent: Boolean, repeated: Boolean) {
         _update.value = r
         if (!r.isAvailable) {
             _updateMsg.value = if (r.latestVersion.isBlank()) appText("app.update.unavailable")
@@ -238,83 +238,72 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
         _updateMsg.value = appText("app.update.availableStatus", r.latestVersion, r.currentVersion)
         val skipped = prefsStore?.updateSkipped ?: 0
-        if (silent && avisAmagat(r.latestVersionCode, skipped)) return
+        if (repeated || (silent && avisAmagat(r.latestVersionCode, skipped))) return
         avisaActualitzacio(appContext, r.latestVersion, r.changelog)
         _avisObert.value = true
     }
 
-    /**
-     * Comprova si hi ha versió nova. `silent` = arrencada: no diu res si no
-     * n'hi ha o si l'has silenciada, però avisa per notificació si en surt.
-     */
     private val otaUrl: String get() = androidOtaUrl(appContext.packageName)
 
     private var lastUpdateCheckMs = 0L
+    private var updateFailed = false
+    private var updateJob: Job? = null
+    private var manualCheck = false
 
-    /** Comprovació silenciosa en passar a primer pla (també a l'arrencada), com a molt un cop per hora. */
     fun checkUpdateIfStale() {
-        val ara = System.currentTimeMillis()
-        if (!tocaComprovarDeNou(lastUpdateCheckMs, ara)) return
-        lastUpdateCheckMs = ara
-        checkUpdate(silent = true)
+        if (tocaComprovarDeNou(lastUpdateCheckMs, System.currentTimeMillis(), updateFailed)) checkUpdate(silent = true)
     }
 
     fun checkUpdate(silent: Boolean = false) {
-        if (otaUrl.isBlank()) return
-        viewModelScope.launch {
-            if (!silent) _updateMsg.value = appText("app.update.checking")
+        val url = otaUrl
+        if (url.isBlank() || _updateProg.value >= 0) return
+        if (!silent) {
+            manualCheck = true
+            _updateMsg.value = appText("app.update.checking")
+        }
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch {
             val actual = versionCodeInstalada()
-            val res = withContext(Dispatchers.IO) {
-                // Primer la caché (6 h): no truquem el servidor a cada
-                // arrencada, i si la xarxa falla encara serveix.
-                val cau = llegeixCache(appContext.cacheDir, System.currentTimeMillis(), abisDelMobil())
-                if (cau != null && cau.hiHaNova(actual) && isTrustedDownloadUrl(otaUrl, cau.downloadUrl)) {
-                    return@withContext UpdateCheckResult(
-                        isAvailable = true, latestVersion = cau.versionName,
-                        currentVersion = versionNameInstalada(), changelog = cau.changelog,
-                        downloadUrl = cau.downloadUrl, latestVersionCode = cau.versionCode,
-                        sha256 = cau.sha256, sizeBytes = cau.midaDeclarada(),
-                    )
-                }
-                var text: String? = null
-                var últimError = ""
-                for (intent in 0 until 3) {
+            var error = ""
+            val (info, online) = withContext(Dispatchers.IO) {
+                val abis = abisDelMobil()
+                for (attempt in 0 until 3) {
                     try {
-                        text = fetchTextAbsolut(otaUrl)
+                        val text = fetchTextAbsolut(url)
+                        val fresh = resolveUpdate(parseUpdateText(text, abis), null, actual, url)
+                        if (fresh != null) {
+                            desaCache(appContext.cacheDir, text, System.currentTimeMillis())
+                            return@withContext fresh to true
+                        }
+                        error = ""
                         break
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-                        últimError = e.message ?: "xarxa"
-                        if (intent < 2) delay(2000L * (1L shl intent))
+                        error = e.message.orEmpty()
+                        if (attempt < 2) delay(2000L shl attempt)
                     }
                 }
-                val cos = text
-                if (cos == null) {
-                    // Sense xarxa: si la caché (encara que sigui vella) diu
-                    // que n'hi ha, val més avisar que callar.
-                    if (cau != null && cau.hiHaNova(actual)) {
-                        return@withContext UpdateCheckResult(
-                            isAvailable = true, latestVersion = cau.versionName,
-                            currentVersion = versionNameInstalada(), changelog = cau.changelog,
-                            downloadUrl = cau.downloadUrl, latestVersionCode = cau.versionCode,
-                            sha256 = cau.sha256, sizeBytes = cau.midaDeclarada(),
-                        )
-                    }
-                    _updateMsg.value = appText("app.update.checkFailed", últimError)
-                    return@withContext UpdateCheckResult(currentVersion = versionNameInstalada())
-                }
-                val info = parseUpdateText(cos, abisDelMobil())
-                if (!manifestPlausible(info) || !isTrustedDownloadUrl(otaUrl, info.downloadUrl)) {
-                    return@withContext UpdateCheckResult(currentVersion = versionNameInstalada())
-                }
-                desaCache(appContext.cacheDir, cos, System.currentTimeMillis())
-                UpdateCheckResult(
-                    isAvailable = info.hiHaNova(actual), latestVersion = info.versionName,
-                    currentVersion = versionNameInstalada(), changelog = info.changelog,
-                    downloadUrl = info.downloadUrl, latestVersionCode = info.versionCode,
-                    sha256 = info.sha256, sizeBytes = info.midaDeclarada(),
-                )
+                val cache = llegeixCache(appContext.cacheDir, System.currentTimeMillis(), abis)
+                resolveUpdate(null, cache, actual, url) to false
             }
-            aplicaResultat(res, silent)
+            lastUpdateCheckMs = System.currentTimeMillis()
+            updateFailed = !online
+            val automatic = !manualCheck
+            manualCheck = false
+            if (info == null) {
+                _updateMsg.value = if (error.isBlank()) appText("app.update.unavailable")
+                    else appText("app.update.checkFailed", error)
+                return@launch
+            }
+            val repeated = automatic && _update.value?.latestVersionCode == info.versionCode
+            if (!info.hiHaNova(actual)) _avisObert.value = false
+            aplicaResultat(UpdateCheckResult(
+                isAvailable = info.hiHaNova(actual), latestVersion = info.versionName,
+                currentVersion = versionNameInstalada(), changelog = info.changelog,
+                downloadUrl = info.downloadUrl, latestVersionCode = info.versionCode,
+                sha256 = info.sha256, sizeBytes = info.midaDeclarada(),
+            ), automatic, repeated)
         }
     }
 
@@ -753,6 +742,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (dest == NavDest.Code) { codeInVents(); return }
         _backStack.value = emptyList()
         // Feina és una pantalla pròpia; la resta són parts de la portada.
+        if (dest == NavDest.Projects) { _screen.value = Screen.Webs; return }
         if (dest == NavDest.Work) { _screen.value = Screen.Feina; return }
         _ventsOpen.value = null
         _screen.value = Screen.Company
@@ -990,6 +980,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _jobs.value = emptyList()
         _runs.value = emptyList()
         _models.value = emptyMap()
+        _workModel.value = ""
+        _windsModel.value = ""
+        _windChatModel.value = emptyMap()
+        modelRead++
+        providerRead++
         _modelMeta.value = ModelMeta()
         _imagesSetting.value = null
         _tempestaModels.value = null
@@ -2848,18 +2843,22 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private val _provMsg = MutableStateFlow("")
     val provMsg: StateFlow<String> = _provMsg
 
+    private var providerRead = 0L
+    private var modelRead = 0L
+    private val selectionLock = kotlinx.coroutines.sync.Mutex()
+
     fun loadProviders() {
-        val c = _conn.value
+        val c = _conn.value; val epoch = companionEpoch; val request = ++providerRead
         viewModelScope.launch {
             try {
                 val (entries, images) = withContext(Dispatchers.IO) { c.api().getProvidersAndImages() }
-                if (_conn.value == c) {
+                if (isCompanionOrigin(c, epoch) && request == providerRead) {
                     _providers.value = entries
                     _imagesSetting.value = images
-                    _needsProvider.value = entries.none { it.hasKey() }
+                    _needsProvider.value = entries.none { it.canListModels() }
                 }
-            } catch (e: Exception) {
-                if (_conn.value == c) _provMsg.value = appText("app.status.providers", e.message.orEmpty())
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                if (isCompanionOrigin(c, epoch) && request == providerRead) _provMsg.value = appText("app.status.providers", e.message.orEmpty())
             }
         }
     }
@@ -3923,22 +3922,42 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setModel(model: String) {
+    fun setModel(model: String) = chooseModel(model, winds = false)
+
+    // Serialize writes so a slow previous selection cannot overwrite the last tap.
+    private fun chooseModel(model: String, winds: Boolean) {
+        val c = _conn.value; val epoch = companionEpoch
         viewModelScope.launch {
-            try {
-                val selected = withContext(Dispatchers.IO) {
-                    _conn.value.api().post("/api/model", JSONObject().put("model", model))
+            selectionLock.withLock {
+                if (!isCompanionOrigin(c, epoch)) return@withLock
+                try {
+                    val selected = withContext(Dispatchers.IO) {
+                        if (winds) c.api().setWindsModel(model)
+                        else c.api().post("/api/model", JSONObject().put("model", model))
+                    }
+                    if (!isCompanionOrigin(c, epoch)) return@withLock
+                    if (winds) {
+                        _windsModel.value = selected.optString("selection").ifBlank { model }
+                        notify(appText("app.vents.modelSelected", _windsModel.value))
+                    } else {
+                        val after = withContext(Dispatchers.IO) { c.api().getState() }
+                        if (!isCompanionOrigin(c, epoch)) return@withLock
+                        if (after.provider != selected.optString("provider") || after.model != selected.optString("model")) {
+                            throw ApiException(appText("app.status.modelNotConfirmed"))
+                        }
+                        _state.value = after
+                        _workModel.value = after.provider + "/" + after.model
+                        notify(appText("app.status.modelSelected", after.model))
+                    }
+                    loadModels()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (isCompanionOrigin(c, epoch)) {
+                        notify(appText("app.status.modelChange", e.message.orEmpty()))
+                        loadModels()
+                    }
                 }
-                val expectedProvider = selected.optString("provider")
-                val expectedModel = selected.optString("model")
-                val after = withContext(Dispatchers.IO) { _conn.value.api().getState() }
-                if (after.provider != expectedProvider || after.model != expectedModel) {
-                    throw ApiException(appText("app.status.modelNotConfirmed"))
-                }
-                _state.value = after
-                notify(appText("app.status.modelSelected", after.model))
-            } catch (e: Exception) {
-                notify(appText("app.status.modelChange", e.message.orEmpty()))
             }
         }
     }
@@ -3952,19 +3971,19 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun loadModels() {
-        val c = _conn.value
+    fun loadModels(refresh: Boolean = false) {
+        val c = _conn.value; val epoch = companionEpoch; val request = ++modelRead
         viewModelScope.launch {
             try {
-                val info = withContext(Dispatchers.IO) { c.api().getModels() }
-                if (_conn.value == c) {
+                val info = withContext(Dispatchers.IO) { c.api().getModels(refresh) }
+                if (isCompanionOrigin(c, epoch) && request == modelRead) {
                     _models.value = info.models
                     _modelMeta.value = info.meta
                     _windsModel.value = info.windsSelected
                     _workModel.value = info.current
                 }
-            } catch (e: Exception) {
-                if (_conn.value == c) notify(appText("app.status.models", e.message.orEmpty()))
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                if (isCompanionOrigin(c, epoch) && request == modelRead) notify(appText("app.status.models", e.message.orEmpty()))
             }
         }
     }
@@ -4023,19 +4042,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Model per defecte dels vents: el tria l'usuari, el valida el servidor. */
-    fun setWindsModel(model: String) {
-        viewModelScope.launch {
-            try {
-                val selected = withContext(Dispatchers.IO) { _conn.value.api().setWindsModel(model) }
-                val winds = selected.optString("selection")
-                if (winds.isNotBlank()) _windsModel.value = winds
-                loadModels()
-                notify(appText("app.vents.modelSelected", winds.ifBlank { model }))
-            } catch (e: Exception) {
-                notify(appText("app.status.modelChange", e.message.orEmpty()))
-            }
-        }
-    }
+    fun setWindsModel(model: String) = chooseModel(model, winds = true)
 
     // --- objectius ---
 
@@ -5704,6 +5711,57 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (_conn.value == source) _carpetaError.value = e.message ?: ""
             } finally {
                 if (_conn.value == source) _carpetaBusy.value = false
+            }
+        }
+    }
+
+    fun createProjectFolder(parent: String, name: String, wind: String?, result: (String?) -> Unit) {
+        if (_carpeta.value?.path != parent || !_carpetaBusy.compareAndSet(false, true)) return
+        val source = _conn.value
+        val epoch = companionEpoch
+        viewModelScope.launch {
+            var created: String? = null
+            var selected = false
+            try {
+                val api = source.api()
+                val path = withContext(Dispatchers.IO) { api.createFolder(parent, name) }
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                created = path
+                result(null)
+                if (_screen.value != Screen.Carpeta) return@launch
+                val info = withContext(Dispatchers.IO) { api.setWorkspace(path) }
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                _workspaces.value = info
+                selected = true
+                _carpetaError.value = null
+                refresh()
+                notify(appText("app.carpeta.changed", info.project.ifBlank { info.current }))
+                if (wind != null && _screen.value == Screen.Carpeta && wind !in _windBusy.value && wind !in windNewPending) {
+                    val thread = withContext(Dispatchers.IO) { api.windSessionNew(wind) }
+                    if (!isCompanionOrigin(source, epoch) || _screen.value != Screen.Carpeta) return@launch
+                    selectWindThread(wind, thread, emptyList())
+                    openVentsChat("wind:$wind")
+                    loadWindThreads()
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                val error = e.message.orEmpty()
+                if (created == null) result(error) else {
+                    val en = idioma.value == "en"
+                    val message = when {
+                        selected && en -> "Folder selected. Could not open a new chat."
+                        selected -> "Carpeta seleccionada. No s’ha pogut obrir un xat nou."
+                        en -> "Folder created. Select it when the current task is finished."
+                        else -> "Carpeta creada. Tria-la quan acabi la tasca actual."
+                    }
+                    notify(message + " " + error)
+                }
+            } finally {
+                if (_conn.value == source) {
+                    _carpetaBusy.value = false
+                    if (created != null && _screen.value == Screen.Carpeta) obrirCarpeta(created)
+                }
             }
         }
     }

@@ -65,7 +65,7 @@ class VentsShotsTest {
         val pal = if (dark) CodiFosc else CodiClar
         ui.mainClock.autoAdvance = false
         ui.setContent {
-            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
+            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false, LocalAvatarTheme provides "pelut") {
                 MaterialTheme(colorScheme = pal.scheme()) { GregalBg { content() } }
             }
         }
@@ -77,6 +77,51 @@ class VentsShotsTest {
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
         File("build/vents/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun studioData() {
+        val people = listOf(gregal.copy(role = "Generalista"), Wind("tramuntana", "Tramuntana", "#BB8DF4", "Idees i continguts"),
+            mestral.copy(role = "Aprenentatge"), xaloc.copy(role = "Música"), Wind("ponent", "Ponent", "#6BD9AE", "Codi i servidors"))
+        val now = java.time.OffsetDateTime.now()
+        flow<String>("_usuari").value = "Anna"
+        flow<List<Wind>>("_winds").value = people
+        flow<Set<String>>("_windBusy").value = emptySet()
+        flow<List<GregalApi.WindAsk>>("_windAsks").value = emptyList()
+        flow<List<WindThread>>("_windThreads").value = listOf(
+            WindThread("gregal", "company-gregal", "Portada del refugi", now.toString(), 4),
+            WindThread("tramuntana", "company-tramuntana", "Textos del refugi", now.minusHours(1).toString(), 3),
+            WindThread("gregal", "reserves", "App de reserves", now.minusHours(2).toString(), 6),
+            WindThread("mestral", "company-mestral", "Aprendre Python", now.minusHours(3).toString(), 5),
+            WindThread("xaloc", "company-xaloc", "Música per al vídeo", now.minusDays(1).toString(), 2))
+    }
+
+    @Test fun studioChats() {
+        setUp()
+        show(false) { VentsHome(vm, "ca", openDrawer = {}, openPet = {}) }
+        ui.runOnUiThread { studioData() }
+        ui.mainClock.advanceTimeBy(900)
+        save("studio-chats")
+    }
+
+    @Test fun studioDirectory() {
+        setUp()
+        vm.openVentsPanel("directory")
+        show(false) { VentsHome(vm, "ca", openDrawer = {}, openPet = {}) }
+        ui.runOnUiThread { studioData() }
+        ui.mainClock.advanceTimeBy(900)
+        save("studio-directory")
+    }
+
+    @Test fun studioProjects() {
+        setUp()
+        show(false) { WebsScreen(vm) {} }
+        ui.runOnUiThread {
+            studioData()
+            flow<WebsState>("_webs").value = WebsState(listOf(
+                WebItem("site", "refugi", "Refugi", "https://example.org/share/refugi", "published")), loaded = true)
+        }
+        ui.mainClock.advanceTimeBy(900)
+        save("studio-projects")
     }
 
     private fun inici(dark: Boolean) {

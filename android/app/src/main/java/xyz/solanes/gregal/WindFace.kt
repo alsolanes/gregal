@@ -123,7 +123,7 @@ data class WindStyle(val eyes: WindEyes = WindEyes.DOTS, val mouth: WindMouth = 
     /** windId: what seeds the Mapa de vent picture, so the same wind always gets the same one. */
     val windId: String = "",
     /** The barretina colour the person picked ([minairoBarretines]); empty picks one from the wind. */
-    val barretina: String = "")
+    val barretina: String = "", val character: String = "")
 
 enum class WindEyes(val key: String) { DOTS("p"), WIDE("b"), STARRY("e"), SLEEPY("m") }
 enum class WindMouth(val key: String) { SMILE("s"), OPEN("o"), NEUTRAL("n"), TONGUE("t") }
@@ -476,6 +476,7 @@ fun WindFace(
     }
     // A pelut is its clay sheets at every size, without a trade kit (155); without them, the Cares face.
     val pelut = pack == "pelut"
+    if (pelut && StudioWind(style, size, mood, motion, packCued)) return
     if (pelut && WindClayFace(size, mood, accent, accent, "pelut", motion, packCued)) return
     // The minairó is a Cares figure in costume: the same eyes, poses and springs, its own body.
     val minairo = pack == "minairo"

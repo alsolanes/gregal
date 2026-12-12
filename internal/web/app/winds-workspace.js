@@ -480,11 +480,17 @@
  // del de la feina. Abans el botó obria el selector de la feina, que es
  // tancava amb el mateix clic, i ensenyava el model de la feina.
  const models={list:{},current:'',work:'',loaded:false};
+ let loadingModels;
  async function loadModels(force=false,refresh=false){
   if(models.loaded&&!force)return models;
-  const d=await call(refresh?'/api/models?refresh=1':'/api/models');
-  models.list=d.models||{};models.kinds=d.kinds||{};models.caps=d.caps||{};models.names=d.names||{};models.work=d.fallback||d.current||'';models.current=d.vents_selected||'';models.loaded=true;
+  if(loadingModels&&!refresh)return loadingModels;
+  const pending=call(refresh?'/api/models?refresh=1':'/api/models').then(d=>{
+  if(loadingModels!==pending)return models;
+  models.list=d.models||{};models.kinds=d.kinds||{};models.caps=d.caps||{};models.names=d.names||{};models.work=d.current||d.fallback||'';models.current=d.vents_selected||'';models.loaded=true;
   return models;
+  });
+  loadingModels=pending;
+  try{return await pending;}finally{if(loadingModels===pending)loadingModels=null;}
  }
  // El model per defecte dels vents; state.pickedModel és el que has triat per a aquesta conversa.
  const modelDefault=()=>models.current||models.work||root.gregal?.state?.model||'';
@@ -515,7 +521,7 @@
  function closeModelPicker(){document.querySelector('.vw-model-pop')?.remove();setTimeout(()=>restComposer(composer),0);document.querySelectorAll('.vw-model').forEach(b=>b.setAttribute('aria-expanded','false'));document.removeEventListener('click',outsideModel,true);document.removeEventListener('keydown',escModel,true);}
  function outsideModel(e){const pop=document.querySelector('.vw-model-pop');if(pop&&!pop.contains(e.target)&&!e.target.closest?.('.vw-model'))closeModelPicker();}
  function escModel(e){if(e.key==='Escape'){e.stopPropagation();closeModelPicker();}}
- async function openModelPicker(anchor,refresh=false,query=""){
+ async function openModelPicker(anchor,refresh=false,query="",saved){
   if(document.querySelector('.vw-model-pop')){closeModelPicker();return;}
   const pop=el('div','vw-model-pop');pop.setAttribute('role','dialog');pop.setAttribute('aria-label',t('Model d’aquesta conversa','Model for this conversation'));
   const head=el('p','vw-model-head',t('Qui et respon en aquesta conversa','Who answers you in this conversation'));
@@ -525,7 +531,11 @@
   const place=()=>{const r=anchor.getBoundingClientRect(),w=Math.min(448,innerWidth-16);pop.style.width=w+'px';pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';const above=r.top>innerHeight/2;pop.style.top=above?'auto':(r.bottom+6)+'px';pop.style.bottom=above?(innerHeight-r.top+6)+'px':'auto';pop.style.maxHeight=Math.max(160,Math.min(540,above?r.top-14:innerHeight-r.bottom-14))+'px';};
   place();document.addEventListener('click',outsideModel,true);document.addEventListener('keydown',escModel,true);filter.focus();
   filter.value=query;
-  try{await loadModels(true,refresh);}catch(e){list.replaceChildren(el('p','vw-model-empty',t('No s’han pogut llegir els models: ','Could not read the models: ')+e.message));return;}
+  const reload=filters=>{closeModelPicker();openModelPicker(anchor,true,filter.value,filters).catch(fail);};
+  try{await loadModels(true,refresh);}catch(e){
+   if(!pop.isConnected)return;
+   root.gregalModelFilters(bar,head,filter,[],()=>{},closeModelPicker,reload,saved);
+   list.replaceChildren(el('p','vw-model-empty',t('No s’han pogut llegir els models: ','Could not read the models: ')+e.message));return;}
   if(!pop.isConnected)return;
   const all=[];
   for(const prov of Object.keys(models.list).sort()){
@@ -535,7 +545,7 @@
     all.push({prov,id,ref,caps:models.caps[ref]||{},search:(ref+' '+nomModel(id)).toLowerCase()});
    }
   }
-  const matches=root.gregalModelFilters(bar,head,filter,all,()=>draw(),closeModelPicker,()=>{closeModelPicker();openModelPicker(anchor,true,filter.value).catch(fail);});
+  const matches=root.gregalModelFilters(bar,head,filter,all,()=>draw(),closeModelPicker,reload,saved);
   const draw=()=>{
    const {result:rows,narrowed:q,wrap}=matches(),sel=state.pickedModel;
    list.replaceChildren();
@@ -543,7 +553,19 @@
    // Per defecte: el model dels vents, el que respon si no en tries cap.
    if(!q){const def=modelDefault(),row=el('button','vw-model-row vw-model-default');row.type='button';row.setAttribute('role','option');row.setAttribute('aria-selected',String(!sel));row.append(el('span','',t('Per defecte','Default')),el('small','',def?nomModel(def.split('/').slice(1).join('/')||def):'—'));row.onclick=e=>{e.stopPropagation();state.pickedModel='';repaint();};list.append(row);}
    // El triat només per a aquesta conversa també es pot fer el de tots els vents.
-   if(!q&&sel&&sel!==modelDefault()){const make=el('button','vw-model-make',t('Fes-lo el model per defecte dels vents','Make it the winds’ default model'));make.type='button';make.onclick=async e=>{e.stopPropagation();try{await call('/api/model','POST',{model:sel,scope:'vents'});models.current=sel;state.pickedModel='';repaint();}catch(err){fail(err);}};list.append(make);}
+   if(!q&&sel&&sel!==modelDefault()){const make=el('button','vw-model-make',t('Fes-lo el model per defecte dels vents','Make it the winds’ default model'));make.type='button';make.onclick=async e=>{
+    e.stopPropagation();
+    const epoch=state.chatEpoch;
+    make.disabled=true;
+    try{
+     await call('/api/model','POST',{model:sel,scope:'vents'});
+     loadingModels=null;
+     models.current=sel;
+     if(state.chatEpoch===epoch&&state.pickedModel===sel)state.pickedModel='';
+     if(pop.isConnected&&state.chatEpoch===epoch)repaint();
+     else document.querySelectorAll('.vw-model').forEach(paintModel);
+    }catch(err){make.disabled=false;fail(err);}
+   };list.append(make);}
    if(!rows.length){list.append(el('p','vw-model-empty',all.length?t('Cap model coincideix','No model matches'):t('Cap proveïdor no llista models','No provider lists models')));return;}
    let prov='';
    for(const {ref:m,prov:p,id,caps} of rows){
@@ -1489,7 +1511,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   // Tot en una pàgina: les seccions de les preferències (compte, aparença, models…) i, a sota, el que és dels vents.
   // Abans hi havia una fila «Preferències» que obria una altra finestra, i semblaven dos llocs de configuració.
   const P=root.gregalPanels?.prefs,secs=P?.seccions?.()||[];
-  if(secs.length){for(const [id,label,about] of secs)list.append(row('settings',label,about,()=>P.obre(id)));list.append(el('h2','vw-settings-sec',t('Els vents','The winds')));}
+  if(secs.length){for(const [id,label,about] of secs)list.append(row('settings',label,about,()=>P.obre(id, true)));list.append(el('h2','vw-settings-sec',t('Els vents','The winds')));}
   else list.append(row('settings',t('Preferències','Preferences'),t('Idioma, aparença, models i connexions','Language, appearance, models and connections'),()=>P?.obre()));
   list.append(
    row('apres',t('Què sap de tu','About you'),t('Gustos, preferències i fets que ha après de tu','Tastes, preferences and facts it has learned about you'),()=>route('apres')),

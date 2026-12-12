@@ -35,6 +35,7 @@ jobs:
         working-directory: desktop
       - run: node --experimental-vm-modules --test internal/web/*.test.js internal/web/app/*.test.cjs desktop/*.test.js scripts/*.test.cjs
       - run: npm audit --audit-level=high
+        working-directory: desktop
   desktop:
     strategy:
       matrix:

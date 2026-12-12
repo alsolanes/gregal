@@ -6,7 +6,22 @@
       caps.every(key => row.caps[key]) && terms.every(term => row.search.includes(term)));
   }
 
-  function mount(bar, head, input, rows, redraw, close, refresh) {
+  // Prefer known chat models. Older servers only expose IDs.
+  function suggestUnlimited({current = '', unlimited = [], models = {}, kinds = {}}) {
+    if (!unlimited.length || unlimited.includes(current.split('/')[0])) return;
+    let first;
+    for (const provider of unlimited) {
+      for (const id of models[provider] || []) {
+        const ref = provider + '/' + id;
+        if (!id.trim() || (kinds[ref] ? kinds[ref] !== 'chat' : /embed|flux|sdxl|gpt-image|whisper|rerank|tts/i.test(id))) continue;
+        if (/qwen|deepseek|glm|kimi/i.test(id)) return ref;
+        first ||= ref;
+      }
+    }
+    return first;
+  }
+
+  function mount(bar, head, input, rows, redraw, close, refresh, saved = {}) {
     const key = 'gregal_favorite_models';
     const favorites = new Set();
     try {
@@ -23,6 +38,7 @@
     for (const [name, n] of [...counts].sort(([a],[b]) => a.localeCompare(b))) {
       provider.add(new Option(name + ' · ' + n, name));
     }
+    if (counts.size > 1 && counts.has(saved.provider)) provider.value = saved.provider;
     bar.replaceChildren();
     bar.classList.add('model-tools');
     if (counts.size > 1) bar.append(provider);
@@ -34,8 +50,8 @@
     only.className = 'model-stars';
     only.title = en ? 'Favorites' : 'Preferits';
     only.setAttribute('aria-label',only.title);
-    only.setAttribute('aria-pressed','false');
     only.hidden = !rows.some(favorite);
+    only.setAttribute('aria-pressed',String(!only.hidden && !!saved.starred));
     only.onclick = () => {
       only.setAttribute('aria-pressed',String(only.getAttribute('aria-pressed') !== 'true'));
       change();
@@ -46,7 +62,8 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = label;
-      button.setAttribute('aria-pressed','false');
+      if (saved.caps?.includes(key)) active.add(key);
+      button.setAttribute('aria-pressed',String(active.has(key)));
       button.onclick = () => {
         if (active.has(key)) active.delete(key); else active.add(key);
         button.setAttribute('aria-pressed',String(active.has(key)));
@@ -70,7 +87,12 @@
     reload.title = en ? 'Refresh models' : 'Actualitza els models';
     reload.setAttribute('aria-label',reload.title);
     reload.textContent = '↻';
-    reload.onclick = event => { event.stopPropagation(); refresh(); };
+    reload.onclick = event => {
+      event.stopPropagation();
+      refresh(rows.length ? {
+        provider: provider.value, starred: only.getAttribute('aria-pressed') === 'true', caps: [...active]
+      } : saved);
+    };
     head.append(count, reload, manage);
     const wrap = (node,ref) => {
       const line = document.createElement('div');
@@ -107,6 +129,6 @@
       return { result, wrap, narrowed: starred || !!(input.value.trim() || provider.value || active.size) };
     };
   }
-  if (typeof module !== 'undefined') module.exports = {filter};
-  else root.gregalModelFilters = mount;
+  if (typeof module !== 'undefined') module.exports = {filter, suggestUnlimited};
+  else root.gregalModelFilters = Object.assign(mount, {suggestUnlimited});
 })(globalThis);

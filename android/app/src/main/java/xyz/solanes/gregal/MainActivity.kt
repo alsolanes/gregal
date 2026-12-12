@@ -88,6 +88,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 
 /** Cap on va el canvi de pantalla, segons com ha canviat la pila d'enrere. */
 internal enum class NavDirection { Forward, Back, None }
@@ -515,6 +516,8 @@ class MainActivity : ComponentActivity() {
         vm.openConversationFromNotification(dest.originId, dest.target, dest.session)
     }
 
+    private var otaPolling: kotlinx.coroutines.Job? = null
+
     override fun onStart() {
         super.onStart()
         AppVisibility.foreground = true
@@ -527,7 +530,14 @@ class MainActivity : ComponentActivity() {
         vm.refreshDeviceLocation(applicationContext)
         // Comprovació silenciosa d'actualitzacions (arrencada inclosa): si n'hi
         // ha i no l'has silenciada, surt la targeta; si no, no diu res.
-        vm.checkUpdateIfStale()
+        if (androidOtaUrl(packageName).isNotBlank()) {
+            otaPolling = lifecycleScope.launch {
+                while (true) {
+                    vm.checkUpdateIfStale()
+                    kotlinx.coroutines.delay(UPDATE_RETRY_MS)
+                }
+            }
+        }
         // Tornes dels ajustos «instal·lar apps desconegudes»: l'APK que esperava s'instal·la ara.
         vm.resumePendingInstall(this)
     }
@@ -538,6 +548,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        otaPolling?.cancel()
+        otaPolling = null
         AppVisibility.foreground = false
         vm.onBackgrounded()
         super.onStop()

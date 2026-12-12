@@ -12,6 +12,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class VentsWebsTest {
+    @Test fun activeFolderUsesServerNameOrPathOnEitherPlatform() {
+        assertEquals("", activeProjectName(null))
+        assertEquals("", activeProjectName(WorkspacesInfo(project = "Old")))
+        assertEquals("Refugi", activeProjectName(WorkspacesInfo(current = "/home/a/webs/refugi", project = "Refugi")))
+        assertEquals("refugi", activeProjectName(WorkspacesInfo(current = "/home/a/webs/refugi/")))
+        assertEquals("Botiga", activeProjectName(WorkspacesInfo(current = "C:\\webs\\Botiga\\")))
+    }
+
     @Test fun multiWordSearchMatchesNameAndAddress() {
         assertTrue(matchesProjectQuery("  FORN   share ", "El forn", "https://example.org/share/pastisseria/"))
         assertTrue(!matchesProjectQuery("forn estiu", "El forn", "https://example.org/share/pastisseria/"))

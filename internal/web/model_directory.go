@@ -2,11 +2,24 @@ package web
 
 import (
 	"crypto/sha256"
+	"strings"
 	"sync"
 	"time"
 
+	"gregal/internal/config"
 	"gregal/internal/llm"
 )
+
+// Keep credential presence separate from a local endpoint that needs no key.
+func keylessLocal(p config.Provider) bool {
+	if strings.TrimSpace(p.APIKey) != "" || strings.TrimSpace(p.BaseURL) == "" {
+		return false
+	}
+	if p.Local != nil {
+		return *p.Local
+	}
+	return llm.IsLocalBase(p.BaseURL)
+}
 
 // Only catalogues are shared. Roles and selections are read on every request.
 type modelDirectory struct {

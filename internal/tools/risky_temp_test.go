@@ -27,3 +27,11 @@ func TestDeleteInTempDoesNotAsk(t *testing.T) {
 		}
 	}
 }
+
+func TestTempWorkspaceDoesNotOwnSiblingProjects(t *testing.T) {
+	for _, target := range []string{"/tmp/team", "/tmp/team/other", "/tmp/team/app", "/tmp/other/../team"} {
+		if _, risky := Risky("rm -rf "+target, "/tmp/team/app", "/tmp/team"); !risky {
+			t.Errorf("expected approval for %s", target)
+		}
+	}
+}

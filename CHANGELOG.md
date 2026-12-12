@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v2.1.2 - 2026-12-12 - Connexions més fiables, Flux i renovació de Vents a Android
+
+- **Actualitzacions a Android.** Vents consulta GitHub mentre és obert, reintenta la comprovació si falla la xarxa i només utilitza la còpia local si no pot obtenir un manifest vàlid.
+- **Codi i Vents.** La cerca, els preferits i els filtres es conserven quan actualitzes els models o tornes a provar una connexió. Vents mostra el model actiu de Codi quan no té un model propi.
+- **Models locals.** Android reconeix servidors locals sense clau i descarta respostes de la connexió anterior. El mode autònom evita recomanar models d’imatges o àudio per al xat.
+- **Connexions.** La prova d’un proveïdor deixa lliure la sessió mentre espera la resposta. Si canvies de connexió durant una selecció, Gregal evita desar el model antic.
+- **Estudi d’imatge.** Comprova la disponibilitat de Flux i tria el proveïdor des del mateix estudi.
+- **Android.** Nova presentació dels Vents amb personatges animats, navegació revisada i creació de carpetes des del selector de projectes.
+
 ## v2.1.1 - 2026-12-12 - Selector de models, preferits i més velocitat amb models locals
 
 - **Models i proveïdors.** Cerca per nom o identificador, filtra per proveïdor, visió i raonament i desa preferits al dispositiu. Codi i Vents comparteixen els preferits i mantenen les seves seleccions independents.

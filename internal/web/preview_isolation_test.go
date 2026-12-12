@@ -160,7 +160,7 @@ func TestPreviewIndexKeepsFileNamesInsideTheirLinks(t *testing.T) {
 	// el «#» sí, i l'índex tanca els atributs amb cometa simple.
 	noms := []string{"a' onmouseover='alert(1).html", "b#c.html", "amb espai.html"}
 	if runtime.GOOS != "windows" {
-		noms = append(noms, `d"><script>alert(1)</script>.html`, "e?f.html")
+		noms = append(noms, `d"><script>alert(1).html`, "e?f.html")
 	}
 	for _, n := range noms {
 		if err := os.WriteFile(filepath.Join(dir, n), []byte("contingut de "+n), 0o644); err != nil {
@@ -186,7 +186,7 @@ func TestPreviewIndexKeepsFileNamesInsideTheirLinks(t *testing.T) {
 		req := httptest.NewRequest("GET", "/", nil)
 		req.URL = u
 		s.handlePreview(rec, req)
-		if rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), "contingut de ") {
+		if rec.Code != 200 || !strings.HasSuffix(rec.Body.String(), "contingut de "+filepath.Base(u.Path)) {
 			t.Fatalf("%q no obre el seu fitxer: %d %s", h[1], rec.Code, rec.Body.String())
 		}
 		trobats++
