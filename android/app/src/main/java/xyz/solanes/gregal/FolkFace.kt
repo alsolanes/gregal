@@ -136,7 +136,7 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
     val period = when (mood) {
         WindMood.THINKING, WindMood.SEARCHING, WindMood.READING, WindMood.DISCUSSING -> 2600
         WindMood.WORKING, WindMood.WRITING -> 900
-        WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> 800
+            WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> 1800
         else -> 4200
     }
     val life: State<Float>?
@@ -175,7 +175,10 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
         val (sx, sy, rot, lift) = when (mood) {
             WindMood.THINKING, WindMood.SEARCHING, WindMood.READING, WindMood.DISCUSSING -> listOf(1f, 1f, 3.5f * wave, 0f)
             WindMood.WORKING, WindMood.WRITING -> listOf(1f - .02f * wave, 1f + .03f * wave, 0f, -.03f * kotlin.math.abs(wave))
-            WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> listOf(1f, 1f + .04f * wave, 0f, -.08f * kotlin.math.abs(wave))
+            WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> {
+                val hop = folkHop(figure?.value ?: 0f)
+                listOf(1f - hop.stretch * .55f, 1f + hop.stretch, 2.5f * hop.height, -.075f * hop.height)
+            }
             WindMood.FAILED -> listOf(1.02f, .95f, -4f, 0f)
             // Talking, the words lift it a little.
             WindMood.TALKING -> listOf(1f - .015f * (wave + 1) / 2, 1f + .03f * (wave + 1) / 2 + .025f * open, 0f, -.01f * open)
@@ -219,6 +222,19 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
 
 /** Each character's own colour when it speaks for itself (the setup screen): no wind behind it. */
 private val folkOwnColour = mapOf("minairo" to Color(0xFFF2DCC0), "dona" to Color(0xFF7C9BE8), "tio" to Color(0xFFEAD9C2))
+
+internal data class FolkHop(val height: Float, val stretch: Float)
+
+/** Feet stay planted through anticipation and landing. A short flight, then time to rest. */
+internal fun folkHop(phase: Float): FolkHop {
+    fun arc(start: Float, end: Float): Float {
+        val t = ((phase - start) / (end - start)).coerceIn(0f, 1f)
+        return 4f * t * (1f - t)
+    }
+    val flight = arc(.10f, .34f)
+    return FolkHop(flight, -.055f * arc(0f, .10f) + .035f * flight -
+        .065f * arc(.34f, .42f) + .015f * arc(.42f, .53f))
+}
 
 /** One felt character by name, blinking, in its own colours. */
 @Composable

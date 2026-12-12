@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.TravelExplore
@@ -97,6 +100,7 @@ internal fun VentsStartPage(
      */
     team: List<VentsInboxRow> = emptyList(),
     onTeamRow: (VentsInboxRow) -> Unit = {},
+    remote: Boolean = false,
 ) {
     val usual = startWinds(winds, threads)
     val feed = startFeed(team)
@@ -107,19 +111,32 @@ internal fun VentsStartPage(
         intro = { prefill ->
             val hello = askGreeting(lang, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), name)
             Column(
-                // Sense lluïssor, com la portada de Codi: l'atmosfera la porta la paleta.
                 Modifier.fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Sea.copy(alpha = .09f), Color.Transparent), endY = with(androidx.compose.ui.platform.LocalDensity.current) { 310.dp.toPx() }))
                     .verticalScroll(androidx.compose.foundation.rememberScrollState())
                     .padding(vertical = 8.dp).testTag("start-home"),
             ) {
                 val side = Modifier.padding(horizontal = 20.dp)
-                Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 32.sp),
-                    modifier = side.testTag("start-greeting"))
-                Text(startCopy(lang, "ask"), color = Muted, style = GregalType.title.copy(fontWeight = FontWeight.Normal), modifier = side)
+                val host = usual.firstOrNull { it.id == "gregal" }
+                Box(Modifier.align(Alignment.CenterHorizontally).size(92.dp)
+                    .background(Brush.radialGradient(listOf(Sea.copy(alpha = .18f), Color.Transparent)), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    if (host == null) GregalMark(52.dp, alive = windMotionEnabled())
+                    else WindHalo(Color(host.argb), host.faceStyle, size = 76,
+                        mood = when (host.id) {
+                            in waiting -> WindMood.WAITING
+                            in working -> WindMood.THINKING
+                            else -> WindMood.IDLE
+                        }, online = false, showKit = false, clay = true)
+                }
+                Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 34.sp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = side.fillMaxWidth().testTag("start-greeting"))
+                Text(startCopy(lang, "ask"), color = Muted, style = GregalType.title.copy(fontWeight = FontWeight.Normal),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = side.fillMaxWidth())
                 Spacer(Modifier.height(14.dp))
                 // Els començaments, en una fila de pastilles: ajuden a arrencar però
                 // no ocupen la portada, que és de l'equip.
-                StartActions(lang, prefill)
+                StartActions(lang, text, remote, prefill)
                 Spacer(Modifier.height(18.dp))
                 Box(side) {
                     StartSection(startCopy(lang, "team"),
@@ -159,7 +176,7 @@ internal fun VentsStartPage(
                     }
                     Box(side) {
                         StartRecents(lang, titled = false) {
-                            threads.take(StartRecentsMax).forEach { t ->
+                            newestFirst(threads).distinctBy { it.wind }.take(StartRecentsMax).forEach { t ->
                                 val wind = winds.firstOrNull { it.id == t.wind }
                                 RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
                                     listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
@@ -178,7 +195,7 @@ internal fun VentsStartPage(
 
 /** Les files de l'equip que surten a la portada: les que tenen missatges, de la més nova a la més vella (pura: testejable). */
 internal fun startFeed(team: List<VentsInboxRow>, max: Int = StartRecentsMax): List<VentsInboxRow> =
-    team.filter { it.hasMessages }.sortedByDescending { it.timestamp }.take(max)
+    team.filter { it.hasMessages }.sortedByDescending { it.timestamp }.distinctBy { it.key }.take(max)
 
 /** Quantes converses recents surten a la portada: la resta, a «Veure tot». */
 internal const val StartRecentsMax = 4
@@ -211,10 +228,21 @@ internal fun startActions(lang: String): List<StartAction> = if (lang == "en") l
     StartAction("create", "Crea", "Projectes i codi", "Ajuda'm a crear "),
 )
 
+internal fun serverActions(lang: String): List<StartAction> = if (lang == "en") listOf(
+    StartAction("site", "Build a website", "Build and test on my server", "Build and test a website on my server for "),
+    StartAction("project", "Edit project", "Resume an existing project", "In the existing project "),
+    StartAction("advice", "Advice", "Help me decide", "What do you recommend for "),
+) else listOf(
+    StartAction("site", "Crea una web", "Crea i prova al meu servidor", "Crea i prova al meu servidor una web per a "),
+    StartAction("project", "Modifica un projecte", "Reprèn un projecte existent", "Al projecte existent "),
+    StartAction("advice", "Consell", "Ajuda'm a decidir", "Què em recomanes per "),
+)
+
 @Composable
-private fun StartActions(lang: String, prefill: (String) -> Unit) {
-    val acts = startActions(lang)
+private fun StartActions(lang: String, draft: String, remote: Boolean, prefill: (String) -> Unit) {
+    val acts = if (remote) serverActions(lang) + startActions(lang) else startActions(lang)
     val looks = mapOf(
+        "site" to Icons.Rounded.Language, "project" to Icons.Rounded.FolderOpen, "advice" to Icons.Rounded.Lightbulb,
         "organize" to Icons.Rounded.EventNote, "research" to Icons.Rounded.TravelExplore,
         "watch" to Icons.Rounded.NotificationsActive, "create" to Icons.Rounded.AutoAwesome,
     )
@@ -230,14 +258,14 @@ private fun StartActions(lang: String, prefill: (String) -> Unit) {
             // Neutres, com els exemples dels assistents de referència: una vora fina i la icona en gris.
             Row(
                 Modifier.clip(CircleShape).border(1.dp, LineHi, CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = a.sub) { prefill(a.prefill) }
-                    .heightIn(min = 40.dp).padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
+                    .clickable(role = Role.Button, onClickLabel = a.sub) { prefill(if (draft.isBlank()) a.prefill else draft.trimEnd() + "\n" + a.prefill) }
+                    .heightIn(min = 48.dp).padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
                     .semantics { contentDescription = a.title + " · " + a.sub }
                     .testTag("start-action-" + a.key),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(icon, null, tint = Muted, modifier = Modifier.size(17.dp))
+                Icon(icon, null, tint = Sea, modifier = Modifier.size(18.dp))
                 Text(a.title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.small, lineHeight = 18.sp), maxLines = 1)
             }
         }
@@ -390,6 +418,15 @@ internal fun threadWhen(at: String, lang: String, nowMs: Long = System.currentTi
     val ms = runCatching { java.time.OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull() ?: return ""
     val day = dayLabel(ms, nowMs, lang)
     return if (dayKey(ms) == dayKey(nowMs)) day + " " + hourMinute(ms) else day
+}
+
+internal fun threadHistory(threads: List<WindThread>, winds: List<Wind>, query: String): List<WindThread> {
+    val names = winds.associate { it.id to it.name }
+    val term = query.trim()
+    return newestFirst(threads).distinctBy { it.wind to it.name }.filter {
+        term.isEmpty() || it.title.contains(term, ignoreCase = true) ||
+            (names[it.wind] ?: it.wind).contains(term, ignoreCase = true)
+    }
 }
 
 /** Les recents de la més nova a la més vella per l'instant, no pel text: «09:00+01:00» és abans que «08:30Z». */

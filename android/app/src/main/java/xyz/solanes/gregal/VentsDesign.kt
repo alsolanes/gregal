@@ -1,5 +1,8 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -57,10 +60,10 @@ internal fun ventsCopy(lang: String, key: String): String = tr(lang, "vnts.$key"
 @Composable
 internal fun VentsInboxFilters(lang: String, selected: String, unread: Int = 0, onSelected: (String) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        listOf("all", "unread", "groups", "code").forEach { key ->
+        listOf("all", "history", "unread", "groups", "code").forEach { key ->
             val active = selected == key
             // Quants missatges esperen, al mateix filtre: si no n'hi ha cap, la
             // pastilla queda com sempre. FilterChip M3 com la resta de filtres.
@@ -70,7 +73,7 @@ internal fun VentsInboxFilters(lang: String, selected: String, unread: Int = 0, 
                 onClick = { onSelected(key) },
                 label = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(ventsCopy(lang, key), fontSize = GregalSize.caption)
+                        Text(if (key == "history") (if (lang == "en") "History" else "Historial") else ventsCopy(lang, key), fontSize = GregalSize.caption)
                         if (badge.isNotEmpty()) Surface(shape = RoundedCornerShape(999.dp), color = Sea) {
                             Text(
                                 badge, color = OnSea, fontSize = GregalSize.caption, fontWeight = FontWeight.Bold,

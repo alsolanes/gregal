@@ -10,10 +10,11 @@ Blender 5.3 (free, `winget install BlenderFoundation.Blender`):
 
     blender -b -P tools/characters/build.py
     blender -b -P tools/characters/build.py -- --only curl --moods idle,done
+    blender -b -P tools/characters/build.py -- --cuda --moods idle
     blender -b -P tools/characters/build.py -- --moods "" --preview output/ui-review/112
 
-The first renders everything (about 6 minutes with Cycles on the CPU of a laptop),
-the second only some sheets, the third only writes contact sheets of what is
+The first renders everything on the CPU. The second renders selected sheets,
+the third renders idle poses on an NVIDIA GPU, and the last writes contact sheets of what is
 already rendered: every silhouette tinted in two wind colours with a few
 frames per mood (`contact-*`), every frame of every mood per silhouette
 (`motion-*`), and six minairons each in its own barretina colour

@@ -916,6 +916,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _crewProgress.value = emptyMap()
         windHistoryRequests.clear()
         selectedWindThreads.clear()
+        _windThreads.value = emptyList()
+        _windSessions.value = emptyMap()
+        _windSessionsLoading.value = emptySet()
         rotllanaHistoryRequests.clear()
         _winds.value = emptyList()
         _avatarTheme.value = "pelut"
@@ -1101,7 +1104,14 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Torna a la pantalla de connexió per triar un altre servidor. */
-    fun switchServer() = disconnect()
+    var choosingServer = false
+        private set
+
+    fun switchServer() {
+        if (workPreventsOriginSwitch()) { warnOriginBusy(); return }
+        choosingServer = true
+        disconnect()
+    }
 
     private val _connections = MutableStateFlow<GregalApi.Connections?>(null)
     /** Calendari, correu i resum del matí d'aquest compte (null mentre carrega). */
@@ -2190,6 +2200,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = st
         // Obrir l'app ha de mostrar la conversa on eres, no un xat buit.
         if (_msgs.value.isEmpty() && st.transcript.isNotEmpty()) _msgs.value = st.transcript
+        choosingServer = false
         _connected.value = true
         _signInReason.value = ""
         clearNotice()
@@ -4477,6 +4488,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Obrir l'app sense servidor però amb còpia: dins, amb la còpia, i reprovant sol. */
     private fun enterOffline(source: Conn, onOk: () -> Unit) {
         val store = offlineStore(source) ?: return
+        choosingServer = false
         _connected.value = true
         _signInReason.value = ""
         clearNotice()
@@ -6621,24 +6633,27 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadWindSessions(windId: String) {
         val source = _conn.value
+        val epoch = companionEpoch
         _windSessionsLoading.value = _windSessionsLoading.value + windId
         viewModelScope.launch {
             try {
                 val list = withContext(Dispatchers.IO) { source.api().windSessions(windId) }
+                if (!isCompanionOrigin(source, epoch)) return@launch
                 _windSessions.value = _windSessions.value + (windId to list)
             } catch (_: Exception) {
             } finally {
-                _windSessionsLoading.value = _windSessionsLoading.value - windId
+                if (isCompanionOrigin(source, epoch)) _windSessionsLoading.value = _windSessionsLoading.value - windId
             }
         }
     }
 
     fun loadWindThreads() {
+        val epoch = companionEpoch
         val source = _conn.value
         viewModelScope.launch {
             try {
                 val list = withContext(Dispatchers.IO) { source.api().windThreads() }
-                if (_conn.value == source) _windThreads.value = newestFirst(list)
+                if (isCompanionOrigin(source, epoch)) _windThreads.value = newestFirst(list)
             } catch (_: Exception) {
                 // Sense llista, la portada només ensenya els vents.
             }
@@ -7110,6 +7125,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
         var reached = false
         val thread = selectedWindThreads[windId].orEmpty()
+        val notificationThread = shownWindThread(windId)
         windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
         _windChat.value = _windChat.value + (windId to (_windChat.value[windId].orEmpty() + PetMsg("user", msg, ts = System.currentTimeMillis())))
         _windBusy.value = _windBusy.value + windId
@@ -7219,7 +7235,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (isCompanionOrigin(source, epoch) && !_offline.value) flushOutbox()
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), msg, answer,
                     target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
+                    session = notificationThread,
+                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply && it.text == answer }?.id.orEmpty())
             }
         }
     }
@@ -7233,6 +7250,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (_windBusy.value.contains(windId)) return
         val source = _conn.value; val epoch = companionEpoch
         val thread = selectedWindThreads[windId].orEmpty()
+        val notificationThread = shownWindThread(windId)
         windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
         _windBusy.value = _windBusy.value + windId
         live(windId) { WindLive() }
@@ -7331,7 +7349,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (isCompanionOrigin(source, epoch)) endWindReply(windId, answered && !partial && turnError.isEmpty())
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
                     target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
+                    session = notificationThread,
+                    messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply && it.text == answer }?.id.orEmpty())
             }
         }
     }

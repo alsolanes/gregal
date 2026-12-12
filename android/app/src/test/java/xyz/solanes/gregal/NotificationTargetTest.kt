@@ -83,6 +83,24 @@ class NotificationTargetTest {
         assertTrue(targets.containsAll(listOf("code:conv-a", "wind:xaloc")))
     }
 
+    @Test fun twoLocalRepliesFromOneWindKeepTheirOwnSessions() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        AppVisibility.foreground = false
+        val origin = NotificationOrigins.local().id
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        for (i in 1..2) GregalNotifications.workFinished(ctx, true, answer = "**Fet** $i",
+            origin = origin, target = "wind:gregal", session = "company-gregal-s$i")
+        val replies = nm.activeNotifications.filter { it.tag?.contains("wind:gregal") == true }
+        assertEquals(2, replies.size)
+        val sessions = replies.map {
+            NotificationNavigation.consume(shadowOf(it.notification.contentIntent).savedIntent)?.session
+        }.toSet()
+        assertEquals(setOf("company-gregal-s1", "company-gregal-s2"), sessions)
+        NotificationNavigation.cancel(ctx, origin, "wind:gregal")
+        assertFalse(nm.activeNotifications.any { it.tag?.contains("wind:gregal") == true })
+    }
+
     @Test fun `el permis de Codi en segon pla obre la conversa que espera`() {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)

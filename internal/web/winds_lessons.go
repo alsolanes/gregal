@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -60,15 +61,61 @@ func lessonLines(body string) []string {
 }
 
 // windLessonsBrief va al prompt del torn: les últimes lliçons, per seguir-les.
-func (s *Server) windLessonsBrief(windID string) string {
-	ls := s.windLessons(windID)
+func (s *Server) windLessonsBrief(windID string, request ...string) string {
+	ls := relevantLessons(s.windLessons(windID), strings.Join(request, " "))
 	if len(ls) == 0 {
 		return ""
 	}
-	if len(ls) > windLessonsInBrief {
-		ls = ls[len(ls)-windLessonsInBrief:]
+	return "\n\nLESSONS FROM YOUR PAST JOBS ON THIS SERVER (hints only; current configuration, permissions and user instructions take precedence):\n" + strings.Join(ls, "\n")
+}
+
+var lessonTopics = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\b(cloudflared?|tunnels?|túnels?|túnel|dns)\b`),
+	regexp.MustCompile(`(?i)/share/|\b(publish|deploy|publica\w*|desplega\w*|webs?|websites?)\b`),
+	regexp.MustCompile(`(?i)\b(android|apk|gradle|kotlin|adb)\b`),
+	regexp.MustCompile(`(?i)\b(npm|pnpm|yarn|node|vite|react)\b`),
+	regexp.MustCompile(`(?i)\b(python3?|pip3?|venv|pytest)\b`),
+}
+
+// Keep the same prompt budget. Rescue at most three older lessons, newest
+// matches first, without changing their order or the stored playbook.
+func relevantLessons(lines []string, request string) []string {
+	if len(lines) <= windLessonsInBrief {
+		return lines
 	}
-	return "\n\nLESSONS FROM YOUR PAST JOBS ON THIS SERVER (follow them; they come from real errors and fixes):\n" + strings.Join(ls, "\n")
+	cut := len(lines) - windLessonsInBrief
+	var active []*regexp.Regexp
+	for _, topic := range lessonTopics {
+		if topic.MatchString(request) {
+			active = append(active, topic)
+		}
+	}
+	if len(active) == 0 {
+		return lines[cut:]
+	}
+	matches := func(line string) bool {
+		for _, topic := range active {
+			if topic.MatchString(line) {
+				return true
+			}
+		}
+		return false
+	}
+	recent := append([]string(nil), lines[cut:]...)
+	var older []string
+	for i := cut - 1; i >= 0 && len(older) < 3; i-- {
+		if !matches(lines[i]) {
+			continue
+		}
+		for j, line := range recent {
+			if !matches(line) {
+				recent = append(recent[:j], recent[j+1:]...)
+				older = append([]string{lines[i]}, older...)
+				break
+			}
+		}
+	}
+	return append(older, recent...)
 }
 
 // addWindLessons afegeix lliçons noves (sense repetides) i en guarda les

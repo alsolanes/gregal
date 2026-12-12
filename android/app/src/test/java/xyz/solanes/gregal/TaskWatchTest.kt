@@ -79,6 +79,15 @@ class TaskWatchTest {
         assertFalse(waiting())
     }
 
+    @Test fun onePendingThreadOpensThatConversation() {
+        val request = ask("k").copy(wind = "gregal", thread = "company-gregal-s7")
+        TaskWatch.asks(app, "local-test", listOf(request), notify = true)
+        val pending = nm.activeNotifications.single().notification.contentIntent
+        val dest = NotificationNavigation.consume(org.robolectric.Shadows.shadowOf(pending).savedIntent)
+        assertEquals("wind:gregal", dest?.target)
+        assertEquals(request.thread, dest?.session)
+    }
+
     @Test fun theWorkNoticeLandsOnWork() {
         val vm = GregalViewModel(app)
         vm.openScreenFromNotification("feina")

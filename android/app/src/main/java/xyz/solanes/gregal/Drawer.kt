@@ -63,6 +63,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,30 +104,45 @@ fun GregalDrawerContent(
     CappedFontScale(1.5f) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp)) {
+                var showServer by remember(local, server) { mutableStateOf(false) }
+                val switchLabel = tr(lang, if (local) "app.server.add" else "app.server.switch")
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = switchLabel) { showServer = !showServer }
+                    .testTag("drawer-server").heightIn(min = 56.dp).padding(horizontal = 6.dp)) {
                     GregalMark(36.dp)
                     Spacer(Modifier.width(12.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Gregal", fontSize = GregalSize.title, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-0.3).sp)
                         Text(if (local) tr(lang, "app.server.thisDevice") else if (user.isNotBlank()) "$user · $server" else server, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    Icon(if (showServer) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Muted)
                 }
-                Spacer(Modifier.height(14.dp))
+                androidx.compose.animation.AnimatedVisibility(showServer,
+                    enter = if (windMotionEnabled()) androidx.compose.animation.expandVertically() else androidx.compose.animation.EnterTransition.None,
+                    exit = if (windMotionEnabled()) androidx.compose.animation.shrinkVertically() else androidx.compose.animation.ExitTransition.None) {
+                    DrawerRow(switchLabel, false, { close(); vm.switchServer() }, Icons.Rounded.Link)
+                }
+                Spacer(Modifier.height(10.dp))
+                val tasks by vm.windTasks.collectAsState()
+                ModeSwitcher(
+                    lang, screen.appArea() ?: AppArea.Vents,
+                    ventsDot = tasks.orEmpty().any { it.running },
+                    onSelect = { area -> nav(if (area == AppArea.Code) Screen.Chat else Screen.Company) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
                 // On llegeixen, escriuen i executen ordres (els vents i Codi): sempre a la vista.
                 Box(Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(50)).clickable { nav(Screen.Carpeta) }.testTag("drawer-folder")) {
                     ProjectPill(project.ifEmpty { tr(lang, "app.nav.project") }, branch)
                 }
                 Spacer(Modifier.height(12.dp))
                 val home = screen == Screen.Company || screen == Screen.Ventet
-                val tasks by vm.windTasks.collectAsState()
                 val en = lang == "en"
                 DrawerRow(if (en) "New conversation" else "Nova conversa", false, { close(); vm.openVentsPanel(null); vm.openVentsChat(null); nav(Screen.Company) }) {
                     Icon(Icons.Rounded.Add, null, tint = Sea, modifier = Modifier.size(22.dp))
                 }
                 // Avui, les converses i els vents són a la barra de baix: aquí només el que no hi és (2026-12).
                 Spacer(Modifier.height(4.dp))
-                // Codi ja no és un mode a part: programar és un xat amb un vent a una carpeta
-                // (les converses de Codi velles són a la llista de xats, amb la icona </>).
                 DrawerRow(codeNewLabel(lang), false, { close(); vm.codeInVents() }, Icons.Rounded.Code)
                 // GitHub és de l'administrador del servidor, i al dispositiu no hi ha la CLI gh: només en remot.
                 val admin by vm.isAdmin.collectAsState()

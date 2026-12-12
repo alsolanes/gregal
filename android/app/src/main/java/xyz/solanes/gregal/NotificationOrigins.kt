@@ -105,7 +105,10 @@ object NotificationNavigation {
     /** El fil del vent on és el missatge: s'obre aquest, no el que el mòbil tenia triat. */
     const val EXTRA_SESSION = "xyz.solanes.gregal.NOTIFICATION_SESSION"
 
-    fun identity(origin: String, target: String): String = "${origin.length}:$origin:$target"
+    fun identity(origin: String, target: String, session: String = ""): String {
+        val base = "${origin.length}:$origin:$target"
+        return if (target.startsWith("wind:") && session.isNotBlank()) "$base/session/$session" else base
+    }
 
     fun uri(origin: String, target: String): Uri = Uri.Builder().scheme("gregal").authority("notification")
         .appendPath(origin.ifBlank { "unknown" }).appendPath(target).build()
@@ -113,7 +116,7 @@ object NotificationNavigation {
     fun pending(ctx: Context, origin: String, target: String, messageId: String = "", session: String = ""): PendingIntent = PendingIntent.getActivity(
         ctx, identity(origin, target).hashCode(), Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            data = uri(origin, target)
+            data = uri(origin, target).let { if (session.isBlank()) it else it.buildUpon().appendPath(session).build() }
             putExtra(EXTRA_ORIGIN, origin)
             putExtra(EXTRA_TARGET, target)
             if (messageId.isNotBlank()) putExtra(EXTRA_MESSAGE, messageId)
@@ -135,8 +138,8 @@ object NotificationNavigation {
      * sortir dues vegades. Si el mateix fil ja ha sonat fa poc, la
      * substitució no torna a sonar.
      */
-    fun post(ctx: Context, origin: String, target: String, builder: android.app.Notification.Builder) {
-        val key = identity(origin, target)
+    fun post(ctx: Context, origin: String, target: String, builder: android.app.Notification.Builder, session: String = "") {
+        val key = identity(origin, target, session)
         val tag = tag(key)
         val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
         val now = System.currentTimeMillis()
@@ -154,12 +157,17 @@ object NotificationNavigation {
         val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
         manager.cancel(tag(key), key.hashCode())
         manager.cancel(key.hashCode())
+        if (target.startsWith("wind:")) {
+            val prefix = tag(key) + "/session/"
+            manager.activeNotifications.filter { it.tag?.startsWith(prefix) == true }
+                .forEach { manager.cancel(it.tag, it.id) }
+        }
     }
 
     private fun tag(identity: String) = "gregal-thread:$identity"
 
     /** El tag amb què [post] publica l'avís d'aquest fil (per treure'l des d'un botó). */
-    fun tagFor(origin: String, target: String) = tag(identity(origin, target))
+    fun tagFor(origin: String, target: String, session: String = "") = tag(identity(origin, target, session))
 
     private const val REALERT_MS = 3 * 60_000L
 
