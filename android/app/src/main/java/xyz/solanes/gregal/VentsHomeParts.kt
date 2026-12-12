@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 
 // Peces de la portada dels Vents: abans la llista quedava sota el selector
 // mòbil/servidor, la seva explicació, la tira de personatges i tres accessos.
@@ -206,27 +207,23 @@ internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: 
         Modifier.fillMaxWidth().clickable(
             onClick = onProfile,
             onClickLabel = tr(lang, "app.vents.openProfile"),
-        ).padding(horizontal = 16.dp, vertical = 10.dp)
+        ).padding(horizontal = 16.dp, vertical = 4.dp)
             .semantics {
                 role = Role.Button
                 contentDescription = w.name + if (trade.isBlank()) "" else ": $trade"
             }.testTag("dir-${w.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        WindHalo(Color(w.argb), w.faceStyle, size = 44, online = false, showKit = true)
-        // El nom es mesura primer: la pastilla es queda amb el que sobra.
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(w.name, color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            WindRolePill(lang, w)
+        WindHalo(Color(w.argb), w.faceStyle, size = 66, online = false, showKit = true)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(w.name, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            WindRolePill(lang, w, plain = true)
         }
-        OutlinedButton(
-            onClick = onTalk,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-            modifier = Modifier.semantics { contentDescription = tr(lang, "app.vents.talkToNamed", w.name) },
-        ) {
-            Text(tr(lang, "app.vents.talk"), color = Ink, fontSize = GregalSize.body)
+        androidx.compose.material3.IconButton(onClick = onTalk) {
+            Icon(Icons.Rounded.ChatBubbleOutline, tr(lang, "app.vents.talkToNamed", w.name), tint = Muted)
         }
     }
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 90.dp, end = 16.dp), color = Ink.copy(alpha = .09f))
 }
 
 /**
@@ -352,18 +349,18 @@ internal fun windRoleLabel(lang: String, wind: Wind): String {
  * Si el vent no té `role`, l'ofici surt de l'especialitat o del kit traduïts.
  */
 @Composable
-internal fun WindRolePill(lang: String, wind: Wind, modifier: Modifier = Modifier) {
+internal fun WindRolePill(lang: String, wind: Wind, modifier: Modifier = Modifier, plain: Boolean = false) {
     val label = windRoleLabel(lang, wind)
     if (label.isBlank()) return
     val accent = Color(wind.argb)
     val tint = lerp(accent, Ink, .5f)
     Row(
-        modifier.heightIn(min = 20.dp).clip(RoundedCornerShape(6.dp)).background(accent.copy(alpha = .18f))
-            .padding(horizontal = 7.dp).testTag("role-pill"),
+        modifier.heightIn(min = 20.dp).then(if (plain) Modifier else
+            Modifier.clip(RoundedCornerShape(6.dp)).background(accent.copy(alpha = .18f)).padding(horizontal = 7.dp)).testTag("role-pill"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         windKitIcon(wind.faceStyle.kit)?.let { Icon(it, null, tint = tint, modifier = Modifier.size(12.dp).testTag("role-pill-icon")) }
-        Text(label, color = tint, fontSize = GregalSize.label, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
+        Text(label, color = if (plain) Muted else tint, fontSize = if (plain) 15.sp else GregalSize.label, lineHeight = if (plain) 19.sp else 14.sp, fontWeight = if (plain) FontWeight.Normal else FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

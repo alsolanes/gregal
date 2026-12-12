@@ -9,6 +9,7 @@ internal data class VentsInboxRow(
     val timestamp: Long,
     /** Hi ha missatges, encara que siguin antics i sense hora. */
     val hasMessages: Boolean = timestamp > 0,
+    val history: WindThread? = null,
 )
 
 private val MARKS = Regex("\\p{M}+")
@@ -88,3 +89,24 @@ internal fun inboxWhen(ms: Long, lang: String, now: Long = System.currentTimeMil
 
 /** L'últim missatge d'una conversa (GET /api/winds/summaries); ts en mil·lisegons. */
 data class ConvoSummary(val key: String, val from: String, val speaker: String, val text: String, val ts: Long, val count: Int)
+
+/** Keep live state on the open thread only. Older topics resume by their server IDs. */
+internal fun topicInbox(live: List<VentsInboxRow>, threads: List<WindThread>, winds: List<Wind>,
+    query: String, current: (String) -> String): List<VentsInboxRow> {
+    if (threads.isEmpty()) return live
+    val byId = winds.associateBy { it.id }
+    val rows = live.associateByTo(linkedMapOf()) { it.key }
+    for (t in threadHistory(threads, winds, query)) {
+        val w = byId[t.wind] ?: continue
+        if (t.name.isBlank() || t.title.isBlank()) continue
+        val key = "wind:" + t.wind
+        val ms = runCatching { java.time.OffsetDateTime.parse(t.at).toInstant().toEpochMilli() }.getOrDefault(0L)
+        if (current(t.wind) == t.name) {
+            rows[key] = VentsInboxRow(key, t.title, w.name, listOf(w), maxOf(ms, rows[key]?.timestamp ?: 0L), true)
+        } else {
+            val topic = "topic:${t.wind.length}:${t.wind}:${t.name}"
+            rows[topic] = VentsInboxRow(topic, t.title, w.name, listOf(w), ms, true, t)
+        }
+    }
+    return rows.values.sortedWith(compareByDescending<VentsInboxRow> { it.hasMessages }.thenByDescending { it.timestamp })
+}

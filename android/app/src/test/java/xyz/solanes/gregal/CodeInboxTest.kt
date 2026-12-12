@@ -120,6 +120,7 @@ class CodeInboxTest {
     @Test fun theCodeFilterLeavesOnlyCodeConversations() {
         server().use { server ->
             chats(server)
+            ui.onNodeWithContentDescription("Més filtres").performClick()
             ui.onNodeWithText(ventsCopy("ca", "code")).performClick()
             ui.onNodeWithText("Login rebutja tokens caducats").assertExists()
             ui.onNodeWithText(tr("ca", "app.shared.section")).assertDoesNotExist()

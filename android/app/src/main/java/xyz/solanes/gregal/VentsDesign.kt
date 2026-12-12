@@ -41,6 +41,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,35 +63,40 @@ internal fun ventsCopy(lang: String, key: String): String = tr(lang, "vnts.$key"
 
 @Composable
 internal fun VentsInboxFilters(lang: String, selected: String, unread: Int = 0, onSelected: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        listOf("all", "history", "unread", "groups", "code").forEach { key ->
-            val active = selected == key
-            // Quants missatges esperen, al mateix filtre: si no n'hi ha cap, la
-            // pastilla queda com sempre. FilterChip M3 com la resta de filtres.
-            val badge = if (key == "unread") unreadBadge(unread) else ""
-            FilterChip(
-                selected = active,
-                shape = RoundedCornerShape(50),
-                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = androidx.compose.ui.graphics.Color(0xFF00776F),
-                    selectedLabelColor = androidx.compose.ui.graphics.Color.White,
-                ),
-                onClick = { onSelected(key) },
-                label = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (key == "history") (if (lang == "en") "History" else "Historial") else ventsCopy(lang, key), fontSize = GregalSize.caption)
-                        if (badge.isNotEmpty()) Surface(shape = RoundedCornerShape(999.dp), color = Sea) {
-                            Text(
-                                badge, color = OnSea, fontSize = GregalSize.caption, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                            )
-                        }
-                    }
-                },
-            )
+    var more by remember { mutableStateOf(false) }
+    val primary = listOf("all", "unread", "pinned")
+    val extra = listOf("history", "groups", "code")
+    fun label(key: String) = when (key) {
+        "all" -> if (lang == "en") "All" else "Tots"
+        "pinned" -> if (lang == "en") "Pinned" else "Fixats"
+        "history" -> if (lang == "en") "History" else "Historial"
+        else -> ventsCopy(lang, key)
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val filters = if (selected in extra) listOf("all", selected) else primary
+            filters.forEach { key ->
+                val active = key == selected
+                FilterChip(selected = active, onClick = { onSelected(key) }, shape = RoundedCornerShape(50),
+                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = StudioTeal, selectedLabelColor = androidx.compose.ui.graphics.Color.White),
+                    label = {
+                        Text(label(key), fontSize = 14.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                        if (key == "unread" && unread > 0) Text(" " + unreadBadge(unread), fontWeight = FontWeight.Bold)
+                    })
+            }
+        }
+        Box {
+            androidx.compose.material3.IconButton(onClick = { more = true }) {
+                Icon(Icons.Rounded.Tune, if (lang == "en") "More filters" else "Més filtres", tint = Muted)
+            }
+            androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                extra.forEach { key ->
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(label(key)) },
+                        onClick = { more = false; onSelected(key) })
+                }
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -26,9 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Construction
-import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -137,8 +138,8 @@ internal fun rememberKeyboardOpen(): Boolean {
 internal fun navIcon(dest: String): ImageVector = when (dest) {
     NavDest.Today -> Icons.Rounded.WbSunny
     NavDest.Chats -> Icons.Rounded.ChatBubbleOutline
-    NavDest.Winds -> Icons.Rounded.Groups
-    NavDest.Projects -> androidx.compose.material.icons.Icons.Rounded.Folder
+    NavDest.Winds -> Icons.Outlined.Groups
+    NavDest.Projects -> androidx.compose.material.icons.Icons.Outlined.Folder
     NavDest.Work -> Icons.Rounded.Construction
     NavDest.Code -> Icons.Rounded.Code
     else -> Icons.Rounded.Home
@@ -162,7 +163,7 @@ internal fun GregalBottomBar(
     if (publishToRail(NavBarArgs(current, onSelect, unread, today, work, windsName))) return
     val line = Line
     Row(
-        modifier.fillMaxWidth().background(Pagina)
+        modifier.fillMaxWidth().background(StudioPaper)
             .drawBehind { drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
             .navigationBarsPadding()
             .padding(horizontal = 6.dp, vertical = 6.dp)
@@ -175,7 +176,7 @@ internal fun GregalBottomBar(
             val motion = windMotionEnabled()
             val activeColor = if (contrastWith(Color(0xFF00776F), Pagina) >= 4.5) Color(0xFF00776F) else Color(0xFF62E1D2)
             val tint by animateColorAsState(if (on) activeColor else Muted, label = "nav-tint")
-            val pill by animateColorAsState(if (on) activeColor.copy(alpha = .12f) else Color.Transparent, label = "nav-pill")
+            val pill by animateColorAsState(if (on) activeColor else Color.Transparent, label = "nav-pill")
             // La píndola s'eixampla des del centre (com l'indicador de Material 3) i la icona fa
             // un saltet amb molla: el toc es nota a la barra, no només a la pantalla que canvia.
             val pillWidth by animateDpAsState(if (on) 56.dp else 28.dp,
@@ -195,8 +196,7 @@ internal fun GregalBottomBar(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Box(Modifier.size(width = 56.dp, height = 30.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(width = pillWidth, height = 30.dp).background(pill, RoundedCornerShape(50)))
-                        Icon(navIcon(dest), null, tint = tint, modifier = Modifier.size(21.dp)
+                        Icon(navIcon(dest), null, tint = tint, modifier = Modifier.size(25.dp)
                             .graphicsLayer { scaleX = pop.value; scaleY = pop.value })
                     }
                     // La insígnia apareix amb un bot i el número canvia rodant, no de cop.
@@ -216,8 +216,9 @@ internal fun GregalBottomBar(
                     }
                 }
                 Text(navLabel(lang, dest, if (dest == NavDest.Winds) windsName else ""), color = tint,
-                    style = GregalType.caption.copy(fontSize = GregalSize.label),
+                    style = GregalType.caption.copy(fontSize = 13.sp),
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                Box(Modifier.size(width = pillWidth, height = 3.dp).background(pill, RoundedCornerShape(50)))
             }
         }
     }
