@@ -743,6 +743,7 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/winds/tempesta/models", h.route((*Server).handleTempestaModels))
 	handle("/api/winds/gabinet/models", h.route((*Server).handleGabinetModels))
 	handle("/api/dirs", h.route((*Server).handleDirs))
+	handle("/api/dirs/create", h.route((*Server).handleNewFolder))
 	// G3: arbre, fitxers i diffs del workspace.
 	handle("/api/tree", h.route((*Server).handleTree))
 	handle("/api/file", h.route((*Server).handleFile))
@@ -2218,16 +2219,17 @@ func (s *Server) expandMentions(text, base string) string {
 // --- providers (mateixa lògica que /provider del TUI, via UI) ---
 
 func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if r.Method == "GET" {
+		s.mu.Lock()
+		defer s.mu.Unlock()
 		type prov struct {
-			Name      string   `json:"name"`
-			URL       string   `json:"url"`
-			Type      string   `json:"type,omitempty"` // protocol: buit (chat completions) | anthropic | openai-responses
-			Key       string   `json:"key"`            // emmascarada: (buida) | ${VAR} | sí (oculta)
-			UsedBy    []string `json:"used_by"`
-			HasAPIKey bool     `json:"has_api_key"`
+			Name         string   `json:"name"`
+			URL          string   `json:"url"`
+			Type         string   `json:"type,omitempty"` // protocol: buit (chat completions) | anthropic | openai-responses
+			Key          string   `json:"key"`            // emmascarada: (buida) | ${VAR} | sí (oculta)
+			UsedBy       []string `json:"used_by"`
+			HasAPIKey    bool     `json:"has_api_key"`
+			KeylessLocal bool     `json:"keyless_local,omitempty"`
 		}
 		usedBy := map[string][]string{}
 		for rn, r := range s.cfg.Roles {
@@ -2235,7 +2237,7 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 		}
 		var out []prov
 		for n, p := range s.cfg.Providers {
-			out = append(out, prov{Name: n, URL: p.BaseURL, Type: p.Type, Key: p.MaskedKey(), UsedBy: usedBy[n], HasAPIKey: p.HasAPIKey()})
+			out = append(out, prov{Name: n, URL: p.BaseURL, Type: p.Type, Key: p.MaskedKey(), UsedBy: usedBy[n], HasAPIKey: p.HasAPIKey(), KeylessLocal: keylessLocal(p)})
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 		roles := map[string]map[string]any{}
@@ -2261,7 +2263,17 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "json invàlid", 400)
 		return
 	}
-	msg, err := s.providerAction(req.Action, req.Name, req.URL, req.Key, req.Role, req.Provider, req.Model, req.LongRun, req.MaxMinutes, req.MaxToolSteps)
+	// A connection test is read-only. Never block chat or configuration while
+	// waiting for a provider to respond.
+	var msg string
+	var err error
+	if req.Action == "test" {
+		msg, err = s.testProvider(strings.TrimSpace(req.Name))
+	} else {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		msg, err = s.providerAction(req.Action, req.Name, req.URL, req.Key, req.Role, req.Provider, req.Model, req.LongRun, req.MaxMinutes, req.MaxToolSteps)
+	}
 	if err != nil {
 		http.Error(w, err.Error(), 400)
 		return
@@ -2507,12 +2519,6 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 			return s.tr("clau de "+name+" desada al magatzem de claus (deixa-la buida per esborrar-la)", "API key for "+name+" saved to the key store (leave it empty to remove it)"), nil
 		}
 		return s.tr("clau activa només en memòria: aquest servidor no desa claus (GREGAL_PERSIST_KEYS=1 per desar-les)", "API key active in memory only: this server does not save keys (set GREGAL_PERSIST_KEYS=1 to save them)"), nil
-	case "test":
-		p, ok := s.cfg.Providers[name]
-		if !ok {
-			return "", errors.New(s.tr("no existeix: ", "does not exist: ") + name)
-		}
-		return s.testProviderURL(p.BaseURL, p.APIKey)
 	default:
 		return "", errors.New(s.tr("acció desconeguda", "unknown action"))
 	}
@@ -2638,11 +2644,20 @@ func (s *Server) imagesInfo() map[string]string {
 
 func shortIDs(ids []string) string { return llm.ShortIDs(ids) }
 
-// testProviderURL fa GET <base>/models i resumeix (sense exposar la clau).
-func (s *Server) testProviderURL(base, key string) (string, error) {
-	ids, err := fetchModelIDs(base, key)
+func (s *Server) testProvider(name string) (string, error) {
+	s.mu.Lock()
+	p, ok := s.cfg.Providers[name]
+	s.mu.Unlock()
+	if !ok {
+		return "", errors.New(s.tr("no existeix: ", "does not exist: ") + name)
+	}
+	infos, err := s.catalogues.list(name, p.BaseURL, p.APIKey, true)
 	if err != nil {
 		return "", err
+	}
+	ids := make([]string, 0, len(infos))
+	for _, info := range infos {
+		ids = append(ids, info.ID)
 	}
 	if len(ids) == 0 {
 		return s.tr("respon (sense llista de models)", "responds (no model list)"), nil
@@ -3971,6 +3986,11 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 	// L'app només pot seleccionar un model que el provider anunciï ara. Això
 	// impedeix guardar un override inventat que fallaria més tard al primer torn.
 	raw := strings.TrimSpace(req.Model)
+	scope := strings.TrimSpace(req.Scope)
+	if scope != "" && scope != windsModelScope {
+		http.Error(w, "àmbit de model desconegut", http.StatusBadRequest)
+		return
+	}
 	s.mu.Lock()
 	roleName := s.role
 	role, ok := s.cfg.Roles[roleName]
@@ -3978,7 +3998,7 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 	if p, m, hasProvider := splitModel(raw); hasProvider {
 		providerName, modelName = p, m
 	}
-	if strings.TrimSpace(req.Scope) == windsModelScope {
+	if scope == windsModelScope {
 		// Els vents tenen model propi, independent del de la feina: com que
 		// "vents" no és un rol del config, el provider ha de venir explícit.
 		roleName = windsModelScope
@@ -3991,6 +4011,7 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 		providerName, modelName = p, m
 	}
 	provider, found := s.cfg.Providers[providerName]
+	previous := s.modelOverride[roleName]
 	s.mu.Unlock()
 	if !ok || !found || strings.TrimSpace(modelName) == "" {
 		http.Error(w, "provider o model desconegut", http.StatusBadRequest)
@@ -4014,6 +4035,17 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 	}
 	selection := providerName + "/" + modelName
 	s.mu.Lock()
+	current, exists := s.cfg.Providers[providerName]
+	if !exists || current.BaseURL != provider.BaseURL || current.APIKey != provider.APIKey ||
+		(scope == "" && roleName != s.role) || s.modelOverride[roleName] != previous {
+		s.mu.Unlock()
+		http.Error(w, "La connexió o el rol ha canviat. Torna a triar el model.", http.StatusConflict)
+		return
+	}
+	if r.Context().Err() != nil {
+		s.mu.Unlock()
+		return
+	}
 	if err := session.SaveModelDefault(s.usuari(), roleName, selection); err != nil {
 		s.mu.Unlock()
 		http.Error(w, "no puc desar la preferència de model: "+err.Error(), http.StatusInternalServerError)
@@ -4037,18 +4069,15 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 		name, base, key string
 	}
 	var provs []prov
+	includeLocal := r.URL.Query().Get("include_local") == "1"
 	configuredOnly := r.URL.Query().Get("configured_only") == "1" || strings.EqualFold(r.URL.Query().Get("configured_only"), "true")
 	for n, p := range s.cfg.Providers {
-		if configuredOnly && !p.HasAPIKey() {
+		if configuredOnly && !p.HasAPIKey() && !(includeLocal && keylessLocal(p)) {
 			continue
 		}
 		provs = append(provs, prov{n, p.BaseURL, p.APIKey})
 	}
 	sort.Slice(provs, func(i, j int) bool { return provs[i].name < provs[j].name })
-	ov, hasOv := s.modelOverride[s.role]
-	ventsSel := s.modelOverride[windsModelScope]
-	role := s.role
-	configuredRole, roleConfigured := s.cfg.Roles[role]
 	s.mu.Unlock()
 
 	// Llistat en paral·lel (cada provider té el seu timeout de 4 s). Una
@@ -4108,6 +4137,21 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 			errs[r.name] = r.err
 		}
 	}
+	s.mu.Lock()
+	for _, pr := range provs {
+		p, ok := s.cfg.Providers[pr.name]
+		if !ok || p.BaseURL != pr.base || p.APIKey != pr.key {
+			s.mu.Unlock()
+			http.Error(w, "Els proveïdors han canviat. Actualitza la llista.", http.StatusConflict)
+			return
+		}
+	}
+	ov, hasOv := s.modelOverride[s.role]
+	ventsSel := s.modelOverride[windsModelScope]
+	role := s.role
+	configuredRole, roleConfigured := s.cfg.Roles[role]
+	unlimited := s.unlimitedProviders()
+	s.mu.Unlock()
 	cur := ""
 	if roleConfigured {
 		cur = configuredRole.Provider + "/" + configuredRole.Model
@@ -4161,7 +4205,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 		"fallback":       fallback,
 		"vents_selected": ventsSel,
 		"names":          modelNames(models),
-		"unlimited":      s.unlimitedProviders(),
+		"unlimited":      unlimited,
 	})
 }
 

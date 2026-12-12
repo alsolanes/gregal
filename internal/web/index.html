@@ -3985,15 +3985,7 @@ async function setMode(next) {
 async function autonomyModelHint() {
   try {
     const m = await (await api('/api/models')).json();
-    const lliures = m.unlimited || [];
-    const ara = String(m.current || '');
-    if (!lliures.length || lliures.includes(ara.split('/')[0])) return;
-    const candidats = [];
-    for (const p of lliures) for (const id of (m.models || {})[p] || []) candidats.push(p + '/' + id);
-    if (!candidats.length) return;
-    // Primer els que semblen de xat/codi grans (Qwen, DeepSeek…), no els d'embeddings.
-    candidats.sort((a, b) => (/embed/i.test(a) - /embed/i.test(b)) || (/qwen|deepseek|glm|kimi/i.test(b) - /qwen|deepseek|glm|kimi/i.test(a)));
-    const tria = candidats.find(c => !/embed/i.test(c));
+    const tria = window.gregalModelFilters.suggestUnlimited(m);
     if (!tria) return;
     const nom = (m.names && m.names[tria]) || tria.split('/').pop();
     const box = add('a', '', '<div class="autonomy-hint"><b>' + escapeHTML(gregalT('autonomy.hintTitle')) + '</b><p>' + escapeHTML(gregalT('autonomy.hintBody')) + '</p>'

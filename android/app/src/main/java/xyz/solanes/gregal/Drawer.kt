@@ -140,10 +140,14 @@ fun GregalDrawerContent(
                 Spacer(Modifier.height(12.dp))
                 val home = screen == Screen.Company || screen == Screen.Ventet
                 val en = lang == "en"
-                DrawerRow(if (en) "New conversation" else "Nova conversa", false, { close(); vm.openVentsPanel(null); vm.openVentsChat(null); nav(Screen.Company) }) {
+                DrawerRow(if (en) "New conversation" else "Nova conversa", false, { close(); vm.openTab(NavDest.Home) }) {
                     Icon(Icons.Rounded.Add, null, tint = Sea, modifier = Modifier.size(22.dp))
                 }
-                // Avui, les converses i els vents són a la barra de baix: aquí només el que no hi és (2026-12).
+                for (dest in listOf(NavDest.Home, NavDest.Today, NavDest.Work)) {
+                    DrawerRow(navLabel(lang, dest), dest == NavDest.Work && screen == Screen.Feina,
+                        { close(); vm.openTab(dest) }, navIcon(dest),
+                        badge = if (dest == NavDest.Work) feinaBadge(vm.windAsks.collectAsState().value.size, tasks) else 0)
+                }
                 Spacer(Modifier.height(4.dp))
                 DrawerRow(codeNewLabel(lang), false, { close(); vm.codeInVents() }, Icons.Rounded.Code)
                 DrawerRow(webCopy(lang, "title"), screen == Screen.Webs, { nav(Screen.Webs) }, Icons.Rounded.Language)

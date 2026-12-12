@@ -1508,7 +1508,7 @@ fun ModelMenu(
             text = { Text(tr(lang, "app.menu.compare")) }, enabled = potEines,
             onClick = { onParallel(); onClose() })
         DropdownMenuItem(text = { Text(tr(lang, "app.menu.refresh"), color = Sea) },
-            onClick = { vm.refresh(); vm.loadProviders(); vm.loadModels() })
+            onClick = { vm.refresh(); vm.loadProviders(); vm.loadModels(refresh = true) })
     }
 }
 

@@ -223,13 +223,13 @@ class GregalApi(val base: String, val token: String) {
 
     /** El model sense límits a recomanar per al mode autònom (null si no cal). */
     fun unlimitedSuggestion(): String? {
-        val o = getAs<ModelsDto>("/api/models?configured_only=1")
-        return pickUnlimitedModel(o.models, o.current, o.unlimited)
+        val o = getAs<ModelsDto>("/api/models?configured_only=1&include_local=1")
+        return pickUnlimitedModel(o.models, o.current, o.unlimited, ModelMeta(kinds = o.kinds))
     }
 
     /** Models configurats, amb el tipus i les capacitats de cadascun (si el servidor els diu). */
-    fun getModels(): ModelsInfo {
-        val raw = read("/api/models?configured_only=1")
+    fun getModels(refresh: Boolean = false): ModelsInfo {
+        val raw = read("/api/models?configured_only=1&include_local=1" + if (refresh) "&refresh=1" else "")
         val o = GregalJson.decodeFromString<ModelsDto>(raw)
         return ModelsInfo(o.models, o.current, o.ventsSelected, parseModelMeta(raw))
     }
@@ -439,6 +439,9 @@ class GregalApi(val base: String, val token: String) {
      * El servidor la valida (ha d'existir i ser dins de les teves arrels) i
      * respon amb la llista nova; si falla, llença ApiException amb el motiu.
      */
+    fun createFolder(parent: String, name: String): String =
+        post("/api/dirs/create", JSONObject().put("parent", parent).put("name", name)).getString("path")
+
     fun setWorkspace(path: String): WorkspacesInfo =
         parseWorkspaces(read("/api/workspaces", "POST", JSONObject().put("path", path).toString()))
 
@@ -1783,20 +1786,24 @@ internal class ModelsDto(
     @SerialName("vents_selected") val ventsSelected: String = "",
     /** Proveïdors sense cost per crida (locals, llama-server propis, unlimited: true). */
     val unlimited: List<String> = emptyList(),
+    val kinds: Map<String, String> = emptyMap(),
 )
 
 /**
  * El model sense límits que convé per al mode autònom, o null si l'actual ja
  * ho és o no n'hi ha cap. Primer els grans de xat/codi (Qwen, DeepSeek…), mai
- * els d'embeddings.
+ * els d'imatges, àudio o embeddings.
  */
-internal fun pickUnlimitedModel(models: Map<String, List<String>>, current: String, unlimited: List<String>): String? {
+internal fun pickUnlimitedModel(models: Map<String, List<String>>, current: String, unlimited: List<String>,
+                                meta: ModelMeta = ModelMeta()): String? {
     if (unlimited.isEmpty() || current.substringBefore('/') in unlimited) return null
     val bons = Regex("qwen|deepseek|glm|kimi", RegexOption.IGNORE_CASE)
-    return unlimited.flatMap { p -> models[p].orEmpty().map { "$p/$it" } }
-        .filterNot { it.contains("embed", ignoreCase = true) }
-        .sortedByDescending { bons.containsMatchIn(it) }
-        .firstOrNull()
+    val other = Regex("embed|flux|sdxl|gpt-image|whisper|rerank|tts", RegexOption.IGNORE_CASE)
+    return unlimited.flatMap { p ->
+        models[p].orEmpty().filter { id ->
+            id.isNotBlank() && if ("$p/$id" in meta.kinds) meta.isChat(p, id) else !other.containsMatchIn(id)
+        }.map { "$p/$it" }
+    }.sortedByDescending { bons.containsMatchIn(it.substringAfter('/')) }.firstOrNull()
 }
 
 @Serializable internal class TokenDto(val token: String = "")

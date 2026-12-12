@@ -360,14 +360,16 @@ export const prefs = {
   // obre la seva secció, en lloc d'una sola fila «Preferències» que obria una altra finestra.
   seccions() {
     return ['account', 'general', 'appearance', 'models', 'permissions', 'skills', 'connections', 'plugins', 'server']
+      .filter(id => this.pageAvailable(id))
       .map(id => [id, GRUPS[id]()[0], GRUPS[id]()[1]]);
   },
 
   // obre('plugins') hi entra directament al grup que demanis; obre('calendar')
   // (i les altres d'ANCORES), a la secció.
-  obre(grup) {
+  obre(grup, detail = false) {
     const modal = $('prefsModal');
     if (!modal) return;
+    modal.classList.toggle('pf-detail', detail);
     if (!modal.classList.contains('on')) this.tornaFocus = document.activeElement;
     const cerca = $('prefsSearch');
     if (cerca) cerca.value = '';
@@ -379,7 +381,7 @@ export const prefs = {
     // Les posicions només existeixen amb el modal visible.
     this.marcaNav();
     // Des de l'avatar del peu, directament al camp del nom.
-    const focus = grup === 'name' && $('prefsUserName') || cerca;
+    const focus = detail ? $('prefsClose') : grup === 'name' && $('prefsUserName') || cerca;
     if (focus && !(window.matchMedia && window.matchMedia('(pointer:coarse)').matches)) focus.focus();
   },
   ves(grup) {

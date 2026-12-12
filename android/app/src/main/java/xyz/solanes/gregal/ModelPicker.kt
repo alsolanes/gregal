@@ -34,12 +34,12 @@ data class ModelChoice(val provider: String, val model: String) {
     val ref: String get() = "$provider/$model"
 }
 
-/** Models de xat dels proveïdors amb clau, agrupats; els d'imatges, embeddings… no hi surten. */
+/** Models de xat dels proveïdors configurats, agrupats; els d'imatges, embeddings… no hi surten. */
 fun configuredModelChoices(providers: List<ProviderInfo>, models: Map<String, List<String>>,
                            query: String = "", meta: ModelMeta = ModelMeta(),
                            filters: ModelFilters = ModelFilters()): Map<String, List<ModelChoice>> {
     val terms = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
-    return providers.filter { it.hasKey() && (filters.provider.isBlank() || filters.provider == it.name) }.distinctBy { it.name }.sortedBy { it.name }
+    return providers.filter { it.canListModels() && (filters.provider.isBlank() || filters.provider == it.name) }.distinctBy { it.name }.sortedBy { it.name }
         .associate { p -> p.name to models[p.name].orEmpty().filter { it.isNotBlank() && meta.isChat(p.name, it) }.distinct()
             .filter { id ->
                 val caps = meta.capsOf(p.name, id)
@@ -155,7 +155,7 @@ fun ModelPickerContent(lang: String, providers: List<ProviderInfo>, models: Map<
                        meta: ModelMeta = ModelMeta()) {
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.width(320.dp)) {
-        if (providers.none { it.hasKey() }) {
+        if (providers.none { it.canListModels() }) {
             ProviderSettingsCta(lang, onSettings)
         } else {
             Column(Modifier.padding(horizontal = 10.dp)) {

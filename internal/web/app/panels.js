@@ -1030,13 +1030,14 @@ export const models = {
     this.box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
     this.box.style.width = w + 'px';
   },
-  async open(anchor, refresh = false) {
+  async open(anchor, refresh = false, saved) {
     this.anchor = anchor?.nodeType === 1 ? anchor : null;
     this.ensure();
     this.place();
     this.box.hidden = false;
     $('modelPill').setAttribute('aria-expanded','true');
     const request = ++this.requestId;
+    const reload = filters => this.open(this.anchor, true, filters);
     const providerInfo = j('/api/providers').catch(() => ({}));
     this.all = []; this.filtered = []; this.matches = null;
     this.box.querySelectorAll('.model-total,.model-manage,.model-reload').forEach(node => node.remove());
@@ -1051,6 +1052,8 @@ export const models = {
       this.data = response;
     } catch (e) {
       if (request !== this.requestId) return;
+      window.gregalModelFilters(this.box.querySelector('.mp-filters'), this.box.querySelector('.mp-subhead'),
+        s, [], () => {}, () => this.close(), reload, saved);
       this.box.querySelector('.mp-list').innerHTML = '<div class="mp-empty mp-err">' + esc(e.message || e) + '</div>';
       return;
     }
@@ -1061,7 +1064,7 @@ export const models = {
     this.all = [];
     this.images = [];
     Object.keys(this.data.models || {}).sort().forEach(p => {
-      (this.data.models[p] || []).forEach(m => {
+      new Set(this.data.models[p] || []).forEach(m => {
         const sel = p + '/' + m, kind = kinds[sel] || 'chat';
         const item = { prov: p, id: m, sel, cur: sel === cur, caps: caps[sel] || {} };
         if (kind === 'chat') this.all.push(item);
@@ -1102,10 +1105,10 @@ export const models = {
     }
     this.box.querySelector('.mp-foot').innerHTML = footHTML;
 
-    this.idx = s.value.trim() ? 0 : Math.max(0, this.all.findIndex(m => m.cur));
+    this.idx = saved || s.value.trim() ? 0 : Math.max(0, this.all.findIndex(m => m.cur));
     for (const m of this.all) m.search = (m.sel + ' ' + this.nice(m.id)).toLowerCase();
     this.matches = window.gregalModelFilters(this.box.querySelector('.mp-filters'),
-      this.box.querySelector('.mp-subhead'), s, this.all, () => { this.idx = 0; this.draw(); }, () => this.close(), () => this.open(this.anchor,true));
+      this.box.querySelector('.mp-subhead'), s, this.all, () => { this.idx = 0; this.draw(); }, () => this.close(), reload, saved);
     this.drawThink();
     this.draw();
     const info = await providerInfo;
@@ -1224,6 +1227,7 @@ export const models = {
   },
   close() {
     if (!this.box) return;
+    this.requestId++;
     $('modelPill').setAttribute('aria-expanded','false');
     const dins = this.box.contains(document.activeElement);
     this.box.hidden = true;
@@ -1307,13 +1311,14 @@ export const models = {
     const m = this.filtered[this.idx];
     if (!m || this.busy) return;
     this.busy = true;
+    const request = this.requestId;
     const foot = this.box.querySelector('.mp-foot');
     foot.innerHTML = '<div class="mp-subhead">' + T('models.validating') + esc(m.sel) + '…</div>';
     try {
       // G().api posa el token Bearer si n'hi ha; el servidor valida que el
       // proveïdor anunciï el model abans de fixar res.
       const res = await G().api('/api/model', { method: 'POST', body: JSON.stringify({ model: m.sel }) });
-      if (!res.ok) { foot.innerHTML = '<div class="mp-err">' + esc(await res.text()) + '</div>'; return; }
+      if (!res.ok) throw new Error(await res.text());
       this.remember(m.sel);
       // Amb el fil buit, cap línia (tapava la salutació): el xip del model ja diu el nou
       // nom i fa un flaix. Amb conversa, un separador discret amb el nom bonic.
@@ -1324,9 +1329,11 @@ export const models = {
       const pill = document.getElementById('modelPill');
       if (pill) { pill.classList.remove('mp-flash'); void pill.offsetWidth; pill.classList.add('mp-flash'); setTimeout(() => pill.classList.remove('mp-flash'), 1400); }
       G().activityItem('model', m.sel, T('models.roleActivity') + (this.data.role || ''), 'ok');
-      this.close();
+      if (request === this.requestId) this.close();
+      else if (!this.box.hidden) this.open(this.anchor, true);
       G().refresh();
     } catch (e) {
+      if (request !== this.requestId) return;
       foot.innerHTML = '<div class="mp-err">' + esc(e.message || e) + '</div>';
     } finally { this.busy = false; }
   },

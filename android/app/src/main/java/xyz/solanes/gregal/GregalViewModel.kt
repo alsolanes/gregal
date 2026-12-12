@@ -753,6 +753,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (dest == NavDest.Code) { codeInVents(); return }
         _backStack.value = emptyList()
         // Feina és una pantalla pròpia; la resta són parts de la portada.
+        if (dest == NavDest.Projects) { _screen.value = Screen.Webs; return }
         if (dest == NavDest.Work) { _screen.value = Screen.Feina; return }
         _ventsOpen.value = null
         _screen.value = Screen.Company
@@ -990,6 +991,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _jobs.value = emptyList()
         _runs.value = emptyList()
         _models.value = emptyMap()
+        _workModel.value = ""
+        _windsModel.value = ""
+        _windChatModel.value = emptyMap()
+        modelRead++
+        providerRead++
         _modelMeta.value = ModelMeta()
         _imagesSetting.value = null
         _tempestaModels.value = null
@@ -2848,18 +2854,22 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private val _provMsg = MutableStateFlow("")
     val provMsg: StateFlow<String> = _provMsg
 
+    private var providerRead = 0L
+    private var modelRead = 0L
+    private val selectionLock = kotlinx.coroutines.sync.Mutex()
+
     fun loadProviders() {
-        val c = _conn.value
+        val c = _conn.value; val epoch = companionEpoch; val request = ++providerRead
         viewModelScope.launch {
             try {
                 val (entries, images) = withContext(Dispatchers.IO) { c.api().getProvidersAndImages() }
-                if (_conn.value == c) {
+                if (isCompanionOrigin(c, epoch) && request == providerRead) {
                     _providers.value = entries
                     _imagesSetting.value = images
-                    _needsProvider.value = entries.none { it.hasKey() }
+                    _needsProvider.value = entries.none { it.canListModels() }
                 }
-            } catch (e: Exception) {
-                if (_conn.value == c) _provMsg.value = appText("app.status.providers", e.message.orEmpty())
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                if (isCompanionOrigin(c, epoch) && request == providerRead) _provMsg.value = appText("app.status.providers", e.message.orEmpty())
             }
         }
     }
@@ -3923,22 +3933,42 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setModel(model: String) {
+    fun setModel(model: String) = chooseModel(model, winds = false)
+
+    // Serialize writes so a slow previous selection cannot overwrite the last tap.
+    private fun chooseModel(model: String, winds: Boolean) {
+        val c = _conn.value; val epoch = companionEpoch
         viewModelScope.launch {
-            try {
-                val selected = withContext(Dispatchers.IO) {
-                    _conn.value.api().post("/api/model", JSONObject().put("model", model))
+            selectionLock.withLock {
+                if (!isCompanionOrigin(c, epoch)) return@withLock
+                try {
+                    val selected = withContext(Dispatchers.IO) {
+                        if (winds) c.api().setWindsModel(model)
+                        else c.api().post("/api/model", JSONObject().put("model", model))
+                    }
+                    if (!isCompanionOrigin(c, epoch)) return@withLock
+                    if (winds) {
+                        _windsModel.value = selected.optString("selection").ifBlank { model }
+                        notify(appText("app.vents.modelSelected", _windsModel.value))
+                    } else {
+                        val after = withContext(Dispatchers.IO) { c.api().getState() }
+                        if (!isCompanionOrigin(c, epoch)) return@withLock
+                        if (after.provider != selected.optString("provider") || after.model != selected.optString("model")) {
+                            throw ApiException(appText("app.status.modelNotConfirmed"))
+                        }
+                        _state.value = after
+                        _workModel.value = after.provider + "/" + after.model
+                        notify(appText("app.status.modelSelected", after.model))
+                    }
+                    loadModels()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (isCompanionOrigin(c, epoch)) {
+                        notify(appText("app.status.modelChange", e.message.orEmpty()))
+                        loadModels()
+                    }
                 }
-                val expectedProvider = selected.optString("provider")
-                val expectedModel = selected.optString("model")
-                val after = withContext(Dispatchers.IO) { _conn.value.api().getState() }
-                if (after.provider != expectedProvider || after.model != expectedModel) {
-                    throw ApiException(appText("app.status.modelNotConfirmed"))
-                }
-                _state.value = after
-                notify(appText("app.status.modelSelected", after.model))
-            } catch (e: Exception) {
-                notify(appText("app.status.modelChange", e.message.orEmpty()))
             }
         }
     }
@@ -3952,19 +3982,19 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun loadModels() {
-        val c = _conn.value
+    fun loadModels(refresh: Boolean = false) {
+        val c = _conn.value; val epoch = companionEpoch; val request = ++modelRead
         viewModelScope.launch {
             try {
-                val info = withContext(Dispatchers.IO) { c.api().getModels() }
-                if (_conn.value == c) {
+                val info = withContext(Dispatchers.IO) { c.api().getModels(refresh) }
+                if (isCompanionOrigin(c, epoch) && request == modelRead) {
                     _models.value = info.models
                     _modelMeta.value = info.meta
                     _windsModel.value = info.windsSelected
                     _workModel.value = info.current
                 }
-            } catch (e: Exception) {
-                if (_conn.value == c) notify(appText("app.status.models", e.message.orEmpty()))
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                if (isCompanionOrigin(c, epoch) && request == modelRead) notify(appText("app.status.models", e.message.orEmpty()))
             }
         }
     }
@@ -4023,19 +4053,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Model per defecte dels vents: el tria l'usuari, el valida el servidor. */
-    fun setWindsModel(model: String) {
-        viewModelScope.launch {
-            try {
-                val selected = withContext(Dispatchers.IO) { _conn.value.api().setWindsModel(model) }
-                val winds = selected.optString("selection")
-                if (winds.isNotBlank()) _windsModel.value = winds
-                loadModels()
-                notify(appText("app.vents.modelSelected", winds.ifBlank { model }))
-            } catch (e: Exception) {
-                notify(appText("app.status.modelChange", e.message.orEmpty()))
-            }
-        }
-    }
+    fun setWindsModel(model: String) = chooseModel(model, winds = true)
 
     // --- objectius ---
 
@@ -5704,6 +5722,57 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (_conn.value == source) _carpetaError.value = e.message ?: ""
             } finally {
                 if (_conn.value == source) _carpetaBusy.value = false
+            }
+        }
+    }
+
+    fun createProjectFolder(parent: String, name: String, wind: String?, result: (String?) -> Unit) {
+        if (_carpeta.value?.path != parent || !_carpetaBusy.compareAndSet(false, true)) return
+        val source = _conn.value
+        val epoch = companionEpoch
+        viewModelScope.launch {
+            var created: String? = null
+            var selected = false
+            try {
+                val api = source.api()
+                val path = withContext(Dispatchers.IO) { api.createFolder(parent, name) }
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                created = path
+                result(null)
+                if (_screen.value != Screen.Carpeta) return@launch
+                val info = withContext(Dispatchers.IO) { api.setWorkspace(path) }
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                _workspaces.value = info
+                selected = true
+                _carpetaError.value = null
+                refresh()
+                notify(appText("app.carpeta.changed", info.project.ifBlank { info.current }))
+                if (wind != null && _screen.value == Screen.Carpeta && wind !in _windBusy.value && wind !in windNewPending) {
+                    val thread = withContext(Dispatchers.IO) { api.windSessionNew(wind) }
+                    if (!isCompanionOrigin(source, epoch) || _screen.value != Screen.Carpeta) return@launch
+                    selectWindThread(wind, thread, emptyList())
+                    openVentsChat("wind:$wind")
+                    loadWindThreads()
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                val error = e.message.orEmpty()
+                if (created == null) result(error) else {
+                    val en = idioma.value == "en"
+                    val message = when {
+                        selected && en -> "Folder selected. Could not open a new chat."
+                        selected -> "Carpeta seleccionada. No s’ha pogut obrir un xat nou."
+                        en -> "Folder created. Select it when the current task is finished."
+                        else -> "Carpeta creada. Tria-la quan acabi la tasca actual."
+                    }
+                    notify(message + " " + error)
+                }
+            } finally {
+                if (_conn.value == source) {
+                    _carpetaBusy.value = false
+                    if (created != null && _screen.value == Screen.Carpeta) obrirCarpeta(created)
+                }
             }
         }
     }

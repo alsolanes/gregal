@@ -48,6 +48,9 @@ fun CarpetaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val ws by vm.workspaces.collectAsState()
     val conn by vm.conn.collectAsState()
     var projectQuery by remember(conn) { mutableStateOf("") }
+    val en = idioma == "en"
+    var parent by remember(conn) { mutableStateOf<String?>(null) }
+    val winds by vm.winds.collectAsState()
     val projects = ws?.list.orEmpty()
     val matching = remember(projects, projectQuery) {
         projects.filter { matchesProjectQuery(projectQuery, it.name, it.path) }
@@ -62,6 +65,58 @@ fun CarpetaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     LaunchedEffect(Unit) {
         vm.loadWorkspaces()
         vm.obrirCarpeta(null)
+    }
+
+    parent?.let { base ->
+        var name by remember(base) { mutableStateOf("") }
+        var errorText by remember(base) { mutableStateOf<String?>(null) }
+        var expanded by remember { mutableStateOf(false) }
+        var chosen by remember(base) { mutableStateOf(winds.firstOrNull { it.id == "gregal" }?.id ?: winds.firstOrNull()?.id) }
+        val wind = winds.firstOrNull { it.id == chosen }
+        val valid = validProjectFolder(name.trim())
+        AlertDialog(
+            onDismissRequest = { if (!busy) parent = null },
+            title = { Text(if (en) "New project" else "Nou projecte") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(base, color = Muted, fontSize = 13.sp)
+                    OutlinedTextField(name, { name = it; errorText = null }, enabled = !busy, singleLine = true,
+                        label = { Text(if (en) "Folder name" else "Nom de la carpeta") },
+                        placeholder = { Text("webs/refugi") }, modifier = Modifier.fillMaxWidth().testTag("new-folder-name"),
+                        isError = name.isNotBlank() && !valid)
+                    Text(if (en) "Use / to create subfolders, for example websites/lodge."
+                        else "Fes servir / per crear subcarpetes, per exemple webs/refugi.", fontSize = 13.sp)
+                    if (winds.isNotEmpty()) Box {
+                        OutlinedButton(onClick = { expanded = true }, enabled = !busy) {
+                            Text(wind?.let { (if (en) "New chat with " else "Nou xat amb ") + it.name }
+                                ?: if (en) "Folder only" else "Només la carpeta")
+                        }
+                        DropdownMenu(expanded, { expanded = false }) {
+                            DropdownMenuItem(text = { Text(if (en) "Folder only" else "Només la carpeta") },
+                                onClick = { chosen = null; expanded = false })
+                            winds.forEach { w ->
+                                DropdownMenuItem(text = { Text(w.name) }, onClick = { chosen = w.id; expanded = false })
+                            }
+                        }
+                    }
+                    errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                Button(enabled = valid && !busy, onClick = {
+                    vm.createProjectFolder(base, name.trim(), wind?.id) { message ->
+                        if (message == null) parent = null
+                        else errorText = when {
+                            message.startsWith("HTTP 409") -> if (en) "Already exists. Choose another name." else "Ja existeix. Tria un altre nom."
+                            message.startsWith("HTTP 404") -> if (en) "Update the server to create folders." else "Actualitza el servidor per crear carpetes."
+                            message.startsWith("HTTP 403") -> if (en) "Cannot create a folder here." else "No pots crear carpetes aquí."
+                            else -> message
+                        }
+                    }
+                }) { Text(if (en) "Create and open" else "Crea i obre") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { parent = null }) { Text(if (en) "Cancel" else "Cancel·la") } },
+        )
     }
 
     GregalBg {
@@ -184,6 +239,10 @@ fun CarpetaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             }
                         }
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Line)
+                        if (d != null && d.path.isNotBlank()) TextButton(
+                            onClick = { parent = d.path }, enabled = !busy,
+                            modifier = Modifier.padding(horizontal = 8.dp).testTag("new-folder"),
+                        ) { Text(if (en) "+ New folder" else "+ Nova carpeta", color = Sea) }
                         d?.dirs.orEmpty().forEach { sub ->
                             FilaCarpeta(
                                 nom = sub.name,
@@ -380,4 +439,10 @@ internal fun missatgeCarpeta(error: String, idioma: String): String {
         cru.isBlank() -> tr(idioma, "app.carpeta.generic")
         else -> cru
     }
+}
+
+internal fun validProjectFolder(path: String): Boolean = path.split('/').all { part ->
+    part.isNotBlank() && part == part.trim() && !part.startsWith('.') && !part.startsWith('$') &&
+        !part.endsWith('.') && part != "node_modules" && part != "__pycache__" &&
+        part.none { it.isISOControl() || it in "\\:*?\"<>|" }
 }
