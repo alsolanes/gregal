@@ -118,6 +118,9 @@ func (t *Torn) resolAposta(r Execucio) (Event, bool) {
 		return Event{}, false
 	}
 	delete(t.caps.apostes, r.Call.ID)
+	if unfinishedCommand(r.Sortida) || notExecuted(r.Sortida) {
+		return Event{}, false
+	}
 	passed := !(strings.HasPrefix(r.Sortida, "ERROR:") || SemblaFracas(r.Sortida))
 	a := Aposta{Session: t.o.Sessio, Project: t.dirTorn(), Command: retallaText(ap.cmd, 300), P: ap.p, Passed: passed, Source: ap.source}
 	_ = RegistraAposta(a)

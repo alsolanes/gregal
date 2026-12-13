@@ -17,7 +17,7 @@ import (
 // Com totes les guies, és en anglès; la llengua de la resposta la fixa la
 // directiva LANGUAGE que tanca el system prompt (config.LanguageDirective),
 // i aquí només s'hi remet.
-const FinalPrompt = "The actions are over. Now give the user a clear final answer with what you found or did. If you could not finish everything, summarize what you did and what is still left to do. Do not use tools and do not explain your internal reasoning. " + SkillSuggestionGuidance + " " + RecordaLlengua
+const FinalPrompt = "The actions are over. Now give the user a clear final answer with what you found or did. If you could not finish everything, summarize what you did and what is still left to do. Do not use tools and do not explain your internal reasoning. " + VerifiedDeliveryRules + " " + SkillSuggestionGuidance + " " + RecordaLlengua
 
 // SkillSuggestionGuidance fa que l'agent ofereixi una skill només quan la
 // tasca completada hagi revelat un procediment reutilitzable i específic.
@@ -41,9 +41,9 @@ func FinalPromptLlarg(passos, fracasos int) string {
 	}
 	p += `), so instead of continuing blindly you must answer the user now, without tools.
 Write the final summary with these points, in this order:
-1. What exactly you changed (files, one line per file).
+1. The outcome for the user and the most important changes. Group related files.
 2. What is verified and works (which check passed).
-3. What is still failing: the exact error, copied from the output, and whether it is pre-existing (it also fails without your changes) or yours.
+3. What is still failing: the shortest useful error without secrets. Only call it pre-existing if a baseline check confirms it. Otherwise state when the cause is unknown.
 4. The concrete next step if the user wants to continue.
 Do not promise work you have not done and do not hide failures: the user will read your answer and decide whether to continue. ` + RecordaLlengua
 	return p
@@ -338,13 +338,30 @@ const GuiaEdicioFallida = "EDITS KEEP FAILING: your last 3 edits were not applie
 // no el veu perquè dins del lot cada crida és diferent de l'anterior.
 const GuiaLotRepetit = "REPEATED STEP: you have made exactly the same set of tool calls 3 steps in a row and got the same results. Nothing new will come out of it. Use what you already have: make the change, answer, or look somewhere different."
 
+var (
+	zeroFailures     = regexp.MustCompile(`\b0[ \t]+(?:tests?[ \t]+)?failed\b|\bfailed[ \t]*:[ \t]*0\b`)
+	positiveFailures = regexp.MustCompile(`\b[1-9][0-9]*[ \t]+(?:tests?[ \t]+)?failed\b|\bfailed[ \t]*:[ \t]*[1-9][0-9]*\b`)
+)
+
 // SemblaFracas diu si la sortida d'una eina sembla un fracàs (test en
 // vermell, error d'execució). Són marques estretes a posta: un grep que
 // troba la paraula "error" en un log no és un fracàs de l'eina. En canvi,
 // una sortida que COMENÇA per "ERROR:" sí: és el prefix que el loop posa
 // als errors d'execució (eina fallada, no contingut trobat).
 func SemblaFracas(out string) bool {
-	t := strings.ToLower(out)
+	t := strings.ToLower(strings.TrimSpace(out))
+	// CTest, Gradle and .NET can print "failed" even on a clean run.
+	// Remove only the zero counters, never a later failure in the same log.
+	if strings.Contains(t, "failed") {
+		t = strings.TrimSpace(zeroFailures.ReplaceAllString(t, ""))
+		if positiveFailures.MatchString(t) {
+			return true
+		}
+	}
+	if strings.HasPrefix(t, "fail\t") || t == "fail" || strings.HasPrefix(t, "fail\n") ||
+		strings.HasPrefix(t, "failed ") || strings.HasPrefix(t, "failed\n") || t == "failed" {
+		return true
+	}
 	if strings.HasPrefix(t, "error:") {
 		return true
 	}
@@ -383,13 +400,12 @@ func EsComprovacio(cmd string) bool {
 		"go":     {"test", "vet", "build"},
 		"cargo":  {"test", "check", "build", "clippy"},
 		"dotnet": {"test", "build"},
-		"npm":    {"test", "run", "t"},
-		"pnpm":   {"test", "run"},
-		"yarn":   {"test", "run", "lint", "build"},
-		"python": {"-m"}, "python3": {"-m"}, "py": {"-m"},
-		"node": {"--test"},
-		"bun":  {"test", "run"},
-		"deno": {"test", "check"},
+		"npm":    {"test", "t"},
+		"pnpm":   {"test", "lint", "build"},
+		"yarn":   {"test", "lint", "build"},
+		"node":   {"--test"},
+		"bun":    {"test", "build"},
+		"deno":   {"test", "check"},
 	}
 	sols := map[string]bool{
 		"make": true, "pytest": true, "tsc": true, "eslint": true, "ruff": true,
@@ -432,13 +448,26 @@ func EsComprovacio(cmd string) bool {
 		// tests verds no comptaven: la porta «has canviat fitxers després
 		// d'un vermell» saltava amb la suite ja en verd.
 		if f[0] == "python" || f[0] == "python3" || f[0] == "py" {
-			for _, a := range f[1:] {
-				if a == "-m" {
-					return true
+			for i, a := range f[1:] {
+				if a == "-m" && i+2 < len(f) {
+					switch f[i+2] {
+					case "pytest", "unittest", "doctest", "tox", "ruff", "mypy", "pylint", "flake8", "py_compile", "compileall", "build":
+						return true
+					}
+					break
 				}
 				if !strings.HasPrefix(a, "-") {
 					break
 				}
+			}
+		}
+		if len(f) > 2 && (f[0] == "npm" || f[0] == "pnpm" || f[0] == "yarn" || f[0] == "bun") && (f[1] == "run" || f[1] == "run-script") {
+			script, _, _ := strings.Cut(f[2], ":")
+			script, _, _ = strings.Cut(script, "-")
+			script, _, _ = strings.Cut(script, ".")
+			switch script {
+			case "test", "tests", "check", "lint", "build", "typecheck", "verify", "validate", "e2e":
+				return true
 			}
 		}
 		if len(f) > 1 {

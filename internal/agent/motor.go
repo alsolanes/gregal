@@ -727,7 +727,7 @@ func (t *Torn) pas(p Pas) Pas {
 
 // finalPrompt tria la síntesi (FinalPromptPer).
 func (t *Torn) finalPrompt() string {
-	p := FinalPromptPer(t.passos, t.ampliacions, t.ratxa)
+	p := synthesisEvidence(t.Hist) + FinalPromptPer(t.passos, t.ampliacions, t.ratxa)
 	if t.sintesiEinaReintent {
 		p += "\n\n" + sintesiSenseEines
 	}
@@ -1523,7 +1523,7 @@ type RatxaVermella struct{ N int }
 // (cada tres vermelles seguides). Les eines que no són comprovacions no hi
 // fan res: ni una edició que triomfa ni un grep buit.
 func (r *RatxaVermella) Nota(c llm.ToolCall, out string) bool {
-	if c.Function.Name != "bash" || strings.TrimSpace(out) == "" || !esComprovacioCrida(c) {
+	if c.Function.Name != "bash" || strings.TrimSpace(out) == "" || !esComprovacioCrida(c) || unfinishedCommand(out) || notExecuted(out) {
 		return false
 	}
 	if strings.HasPrefix(out, "ERROR:") || SemblaFracas(out) {

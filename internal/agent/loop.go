@@ -403,7 +403,7 @@ func (l *Loop) tanca(ctx context.Context, hist []llm.Message, motiu string) (str
 	if prompt == "" {
 		prompt = PromptFinalExploracio(l.Lang)
 	}
-	fh := append(append([]llm.Message(nil), hist...), llm.Message{Role: "user", Content: prompt})
+	fh := append(append([]llm.Message(nil), hist...), llm.Message{Role: "user", Content: synthesisEvidence(hist) + prompt})
 	// Si el que ha vençut és el temps del torn, la síntesi té el seu.
 	fctx := ctx
 	if ctx.Err() != nil {
