@@ -27,6 +27,7 @@ class Node {
 function load(responses) {
   const calls = [];
   const window = {
+    gregalModelFilters: require('./model-filters.js'),
     api: async (url, opts = {}) => {
       calls.push([url, opts.method || 'GET', opts.body ? JSON.parse(opts.body) : undefined]);
       const r = responses(url, opts);
@@ -141,4 +142,43 @@ test('un fil amb els teus vents pot posar-se cap de gabinet i treure-se’l', as
   assert.equal(page.children[0].className, 'vw-gabinet vw-gabinet-off', 'torna el botó per posar-lo');
   assert.equal(G.has('fil-2'), false);
   page.root = false;
+});
+
+test('team selectors exclude non-chat models and show missing selections as unavailable', async () => {
+  const { G } = load(url => {
+    if (url === '/api/models') return { models: { local: ['chat', 'flux', 'chat'] }, kinds: { 'local/flux': 'image' } };
+    if (url === '/api/winds/gabinet/models') return { models: {chief: 'local/missing'} };
+    return { gabinet: team, history: [], busy: false };
+  });
+  const page = Object.assign(new Node('main'), { root: true }), messages = new Node('div');
+  page.append(messages);
+  try {
+    await G.mount(messages, { id: 'models' }, { input: () => null, busy: () => true, onHistory() {} });
+    await tick();
+    const selects = page.all(n => n.tagName === 'select');
+    assert.equal(selects.length, 2);
+    assert.deepEqual(selects[0].children.map(o => o.value), ['', 'local/missing', 'local/chat']);
+    assert.equal(selects[0].children[1].disabled, true);
+    assert.deepEqual(selects[1].children.map(o => o.value), ['', 'local/chat']);
+  } finally { page.root = false; }
+});
+
+test('team model picker recovers without closing the conversation', async () => {
+  const { G } = load(url => {
+    if (url === '/api/models') return { status:503 };
+    if (url === '/api/models?refresh=1') return { models:{ local:['chat'] } };
+    if (url === '/api/winds/gabinet/models') return { models:{} };
+    return { gabinet: team, history: [], busy:false };
+  });
+  const page = Object.assign(new Node('main'), {root:true}), messages = new Node('div');
+  page.append(messages);
+  try {
+    await G.mount(messages, {id:'retry'}, {input: () => null, busy: () => true, onHistory() {}});
+    await tick();
+    const [retry] = page.all(n => n.textContent === 'Reintenta carregar els models');
+    retry.onclick();
+    await tick();
+    assert.equal(page.all(n => n.tagName === 'select').length, 2);
+    assert.equal(page.all(n => n === retry).length, 0);
+  } finally { page.root = false; }
 });

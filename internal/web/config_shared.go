@@ -20,8 +20,8 @@ import (
 //     cal, abans que aquest; dins seu no es pren mai cap s.mu.
 //   - Els mapes de la config (Roles, Providers, MCP, Plugins) no
 //     s'escriuen mai al seu lloc: es copien, es canvia la còpia i se substitueix
-//     el camp (ambClau, senseClau). Qui els llegeix sense bloqueig té un
-//     mapa que ningú no tocarà més.
+//     el camp (ambClau, senseClau). Cal capturar el camp sota el mutex.
+//     La còpia capturada es pot recórrer sense retenir el mutex.
 var cfgLocks sync.Map // *config.Config → *sync.Mutex
 
 // bloquejaConfig pren el mutex d'edició de c i torna la funció que
@@ -48,4 +48,11 @@ func senseClau[K comparable, V any](m map[K]V, k K) map[K]V {
 	out := maps.Clone(m)
 	delete(out, k)
 	return out
+}
+
+// Capture both map headers under the shared lock. Updates replace maps
+// rather than modifying them, so readers can release it before doing I/O.
+func modelMaps(c *config.Config) (map[string]config.Role, map[string]config.Provider) {
+	defer bloquejaConfig(c)()
+	return c.Roles, c.Providers
 }

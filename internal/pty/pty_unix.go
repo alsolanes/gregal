@@ -67,7 +67,19 @@ func (p *unixPTY) Pid() int                    { return p.cmd.Process.Pid }
 
 func (p *unixPTY) Resize(cols, rows int) error {
 	cols, rows = clamp(cols, rows)
-	return unix.IoctlSetWinsize(int(p.master.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: uint16(rows), Col: uint16(cols)})
+	// Keep the descriptor valid until the ioctl returns, even if the
+	// session exits and closes the PTY concurrently.
+	raw, err := p.master.SyscallConn()
+	if err != nil {
+		return err
+	}
+	var resizeErr error
+	if err := raw.Control(func(fd uintptr) {
+		resizeErr = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, &unix.Winsize{Row: uint16(rows), Col: uint16(cols)})
+	}); err != nil {
+		return err
+	}
+	return resizeErr
 }
 
 func (p *unixPTY) Kill() error {

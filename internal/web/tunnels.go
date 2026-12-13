@@ -321,10 +321,10 @@ func (m *tunnelManager) launchLocked(run *tunnelRun, cmd string) error {
 	}
 	run.gen++
 	run.proc, run.gaveUp, run.lastExit = p, false, ""
-	go func() {
+	go func(id string, gen int) {
 		defer recoverGo("tunnels")
-		m.supervise(run.rec.ID, p, run.gen, cmd)
-	}()
+		m.supervise(id, p, gen, cmd)
+	}(run.rec.ID, run.gen)
 	return nil
 }
 

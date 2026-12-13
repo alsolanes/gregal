@@ -3,10 +3,10 @@ package web
 import (
 	"fmt"
 	"strings"
-
 	"time"
 
 	"gregal/internal/config"
+	"gregal/internal/llm"
 	"gregal/internal/session"
 )
 
@@ -168,58 +168,42 @@ func (s *Server) checkModelAvailability(role string) (string, bool) {
 		s.mu.Unlock()
 		return "", false
 	}
+	roles, providers := modelMaps(s.cfg)
 	providerName, modelName, ok := splitModel(selection)
 	if !ok {
-		providerName = s.cfg.Roles[role].Provider
+		providerName = roles[role].Provider
 		modelName = selection
 	}
-	provider, providerExists := s.cfg.Providers[providerName]
+	provider, providerExists := providers[providerName]
 	s.mu.Unlock()
-	if !providerExists {
-		s.mu.Lock()
-		if s.modelOverride[role] == selection {
-			if s.unavailableModels == nil {
-				s.unavailableModels = map[string]string{}
-			}
-			if s.modelCheckedAt == nil {
-				s.modelCheckedAt = map[string]time.Time{}
-			}
-			s.unavailableModels[role] = selection
-			s.modelCheckedAt[role] = time.Now()
-		}
-		s.mu.Unlock()
-		return selection, true
-	}
-
-	ids, err := fetchModelIDs(provider.BaseURL, provider.APIKey)
-	if err != nil {
-		s.mu.Lock()
-		unavailable := s.modelOverride[role] == selection && s.unavailableModels[role] == selection
-		s.mu.Unlock()
-		return selection, unavailable
-	}
-	available := false
-	for _, id := range ids {
-		if id == modelName {
-			available = true
-			break
-		}
+	// The first turn can reuse the picker catalogue. Several agents with
+	// different models on the same endpoint also share the in-flight probe.
+	var infos []llm.ModelInfo
+	var err error
+	if providerExists {
+		infos, err = s.catalogues.list(providerName, provider.BaseURL, provider.APIKey, false)
 	}
 	s.mu.Lock()
-	if s.modelOverride[role] == selection {
-		if s.modelCheckedAt == nil {
-			s.modelCheckedAt = map[string]time.Time{}
-		}
-		if s.unavailableModels == nil {
-			s.unavailableModels = map[string]string{}
-		}
-		s.modelCheckedAt[role] = time.Now()
-		if available {
-			delete(s.unavailableModels, role)
-		} else {
-			s.unavailableModels[role] = selection
-		}
+	defer s.mu.Unlock()
+	roles, providers = modelMaps(s.cfg)
+	current, exists := providers[providerName]
+	actual := s.modelOverride[role]
+	if err != nil || actual != selection || exists != providerExists ||
+		current.BaseURL != provider.BaseURL || current.APIKey != provider.APIKey ||
+		(!ok && providerName != roles[role].Provider) {
+		return actual, actual != "" && s.unavailableModels[role] == actual
 	}
-	s.mu.Unlock()
-	return selection, !available
+	if s.modelCheckedAt == nil {
+		s.modelCheckedAt = map[string]time.Time{}
+	}
+	s.modelCheckedAt[role] = time.Now()
+	if modelKindIn(infos, modelName) == llm.ModelKindChat {
+		delete(s.unavailableModels, role)
+		return selection, false
+	}
+	if s.unavailableModels == nil {
+		s.unavailableModels = map[string]string{}
+	}
+	s.unavailableModels[role] = selection
+	return selection, true
 }

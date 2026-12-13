@@ -25,19 +25,21 @@ export const tempestaPrefs = {
     return '<h3 class="pf-sec">' + esc(L('A fons', 'Deep')) + '</h3><div id="prefsTempesta" class="pf-sub"></div>';
   },
 
-  async bind(root) {
+  async bind(root, refresh = false) {
     const box = root.querySelector('#prefsTempesta');
     if (!box) return;
     let chosen, list;
     try {
-      [chosen, list] = await Promise.all([json('/api/winds/tempesta/models'), json('/api/models')]);
+      [chosen, list] = await Promise.all([json('/api/winds/tempesta/models'), json(refresh ? '/api/models?refresh=1' : '/api/models')]);
     } catch (err) {
-      box.replaceChildren(el('p', 'pf-skills-status error', L('No s’han pogut llegir els models: ', 'Could not read the models: ') + err.message));
+      const retry = el('button', 'pf-btn', L('Torna-ho a provar', 'Try again'));
+      retry.type = 'button';
+      retry.onclick = () => { retry.disabled = true; return tempestaPrefs.bind(root, true); };
+      box.replaceChildren(el('p', 'pf-skills-status error', L('No s’han pogut llegir els models: ', 'Could not read the models: ') + err.message), retry);
       return;
     }
     chosen = chosen.models || {};
-    const all = [];
-    for (const prov of Object.keys(list.models || {}).sort()) for (const id of list.models[prov] || []) all.push(prov + '/' + id);
+    const all = window.gregalModelFilters.chatRefs(list);
     const status = el('p', 'pf-skills-status');
     status.setAttribute('role', 'status');
     const rows = SLOTS().map(([slot, name, help]) => {
@@ -47,19 +49,26 @@ export const tempestaPrefs = {
       const opt = (value, label) => { const o = el('option', '', label); o.value = value; sel.append(o); };
       opt('', L('Automàtic', 'Automatic'));
       // Un model triat que el proveïdor ja no llista segueix sortint: el servidor fa servir l'automàtic.
-      for (const m of chosen[slot] && !all.includes(chosen[slot]) ? [chosen[slot], ...all] : all) opt(m, m);
+      if (chosen[slot] && !all.includes(chosen[slot])) {
+        opt(chosen[slot], chosen[slot] + L(' · fora del catàleg', ' · not listed'));
+        sel.children[sel.children.length - 1].disabled = true;
+      }
+      for (const m of all) opt(m, m);
       sel.value = chosen[slot] || '';
       sel.onchange = async () => {
+        sel.disabled = true;
         status.classList.remove('error');
         status.textContent = L('Desant…', 'Saving…');
         try {
-          chosen = (await json('/api/winds/tempesta/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot, model: sel.value }) })).models || {};
+          const updated = (await json('/api/winds/tempesta/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot, model: sel.value }) })).models || {};
+          chosen[slot] = updated[slot] || '';
+          sel.value = chosen[slot];
           status.textContent = L('Desat', 'Saved');
         } catch (err) {
           sel.value = chosen[slot] || '';
           status.classList.add('error');
           status.textContent = L('No s’ha pogut desar: ', 'Could not save: ') + err.message;
-        }
+        } finally { sel.disabled = false; }
       };
       row.append(lab, sel);
       return row;

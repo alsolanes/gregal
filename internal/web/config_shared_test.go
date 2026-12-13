@@ -45,9 +45,10 @@ func TestSessionsCanvienLaConfigAlhora(t *testing.T) {
 				return
 			default:
 			}
-			for range def.cfg.Roles {
+			roles, providers := modelMaps(def.cfg)
+			for range roles {
 			}
-			for range def.cfg.Providers {
+			for range providers {
 			}
 		}
 	}()
