@@ -46,6 +46,8 @@ var profileRules = []profileRule{
 	// Qwen3.8 (model card de Qwen3.8-Flash-Next): raonant 1.0 / 0.95 / 20 sense
 	// penalització; sense raonar 0.7 / 0.8 / 20 amb presence 1.5 (contra les
 	// repeticions; més amunt barreja idiomes).
+	{regexp.MustCompile(`qwen-?4(?:[^0-9]|$)`), Profile{Family: "qwen4", Temperature: 1, TopP: .95, TopK: 20, MinP: f64(0), RepetitionPenalty: 1,
+		NoThink: &Profile{Temperature: .7, TopP: .8, TopK: 20, MinP: f64(0), PresencePenalty: 1.5, RepetitionPenalty: 1}}},
 	{regexp.MustCompile(`qwen-?3\.8`), Profile{Family: "qwen3.8", Temperature: 1.0, TopP: 0.95, TopK: 20, MinP: f64(0), Strict: true,
 		NoThink: &Profile{Temperature: 0.7, TopP: 0.8, TopK: 20, MinP: f64(0), PresencePenalty: 1.5}}},
 	{regexp.MustCompile(`qwen3[\w.\-]*coder|qwen-?3-?coder`), Profile{Family: "qwen3-coder", Temperature: 0.7, TopP: 0.8, TopK: 20, RepetitionPenalty: 1.05}},

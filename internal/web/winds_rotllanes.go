@@ -157,7 +157,7 @@ func (s *Server) handleRotllanaChat(w http.ResponseWriter, r *http.Request) {
 		messages := append([]llm.Message(nil), hist.messages...)
 		hist.mu.RUnlock()
 		messages, inflight := withWindInflight(historyKey(s, "rotllana", rot.ID), messages)
-		writeJSON(w, map[string]any{"rotllana": rot.ID, "history": s.rotllanaHistoryJSON(messages), "busy": s.windTurnBusy("rotllana", rot.ID), "inflight": inflight})
+		writeJSON(w, map[string]any{"rotllana": rot.ID, "history": s.rotllanaHistoryJSON(messages), "busy": s.windTurnBusy("rotllana", rot.ID), "inflight": inflight, "progress": windProgressOf(historyKey(s, "rotllana", rot.ID))})
 		return
 	}
 	if r.Method != http.MethodPost {

@@ -76,7 +76,7 @@ func TestWindLoopActivityTracksRealStagesWithoutPrivateText(t *testing.T) {
 		}
 		stages = append(stages, fmt.Sprintf("%v:%v", a["phase"], a["step"]))
 	}
-	want := "model:1,thinking:1,tool:1,tool_done:1,model:2,responding:2"
+	want := "model:1,thinking:1,preparing_tool:1,tool:1,tool_done:1,model:2,responding:2"
 	if got := strings.Join(stages, ","); got != want {
 		t.Fatalf("activity=%s want=%s", got, want)
 	}

@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"gregal/internal/llm"
 )
 
 // A mig torn, el fil que es llegeix (recarregar, tornar-hi des d'un altre
@@ -103,5 +105,30 @@ func TestWindSteerLeftSavedWhenClientGone(t *testing.T) {
 	last := hist.messages[len(hist.messages)-1]
 	if last.Role != "user" || last.Content != "afegeix-hi el preu" {
 		t.Fatalf("el missatge tardà s'havia de desar al fil: %+v", hist.messages)
+	}
+}
+
+func TestWindInflightProgress(t *testing.T) {
+	k := conversationHistoryKey{dir: t.TempDir(), kind: "wind", id: "a"}
+	in, end := trackWindTurn(k, llm.Message{Content: "private"}, turnKey{})
+	defer end()
+	in.observe("activity", `{"phase":"tool","step":3,"tool":"bash","args":"private"}`)
+	v := windProgressOf(k)
+	if v == nil || v.Phase != "tool" || v.Step != 3 || v.Tool != "bash" {
+		t.Fatal(v)
+	}
+	in.observe("ping", "")
+	if !windProgressOf(k).updated.Equal(v.updated) {
+		t.Fatal("ping masks stall")
+	}
+	in.observe("token", "private")
+	v = windProgressOf(k)
+	b, _ := json.Marshal(v)
+	if v.Phase != "responding" || v.Tool != "" || v.Step != 3 || strings.Contains(string(b), "private") {
+		t.Fatal(string(b))
+	}
+	end()
+	if windProgressOf(k) != nil {
+		t.Fatal("stale progress")
 	}
 }

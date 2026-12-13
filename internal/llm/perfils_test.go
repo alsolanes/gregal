@@ -97,3 +97,22 @@ func TestThinkingFieldNotBlamedForRoundTrip(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+func TestQwen4Sampling(t *testing.T) {
+	base := "http://127.0.0.1:8731/v1"
+	req := chatRequest{Model: "halogen-qwen4-35b-a3b"}
+	a := applyProfile(base, req)
+	if a.Temperature != 1 || *a.TopP != .95 || a.TopK != 20 || *a.MinP != 0 || *a.RepetitionPenalty != 1 {
+		t.Fatal(a)
+	}
+	off := false
+	req.EnableThinking = &off
+	a = applyProfile(base, req)
+	if a.Temperature != .7 || *a.TopP != .8 || *a.PresencePenalty != 1.5 {
+		t.Fatal(a)
+	}
+	req.Temperature = .3
+	if applyProfile(base, req).Temperature != .3 {
+		t.Fatal("override ignored")
+	}
+}
