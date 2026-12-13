@@ -36,6 +36,13 @@ func fakeSudoOnPath(t *testing.T, good string) {
 			t.Fatal(err)
 		}
 	}
+	// Windows LookPath uses PATHEXT, while Git Bash runs the script above.
+	// Keep both resolutions inside the test fixture, even without system sudo.
+	if os.PathSeparator == '\\' {
+		if err := os.WriteFile(filepath.Join(bin, "sudo.cmd"), []byte("@exit /b 1\r\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Cleanup(tools.SudoTestHook("linux"))
 }

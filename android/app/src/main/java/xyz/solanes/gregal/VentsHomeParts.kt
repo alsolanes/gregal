@@ -214,7 +214,11 @@ internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: 
             }.testTag("dir-${w.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        WindHalo(Color(w.argb), w.faceStyle, size = 66, online = false, showKit = true)
+        // Keep a single portrait in the directory. Switching sheets during a fling
+        // would invalidate every visible row and evict portraits from the cache.
+        CompositionLocalProvider(LocalWindMotion provides false) {
+            WindHalo(Color(w.argb), w.faceStyle, size = 66, online = false, showKit = true)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(w.name, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             WindRolePill(lang, w, plain = true)

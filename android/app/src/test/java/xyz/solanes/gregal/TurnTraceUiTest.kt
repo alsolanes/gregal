@@ -60,8 +60,6 @@ class TurnTraceUiTest {
 
     private fun open(dark: Boolean = false, chat: List<GregalViewModel.PetMsg> = history, busy: Boolean = true, trace: TurnTrace? = traceOf(working),
                      live: WindLive = WindLive(phase = "tool", tool = "bash", step = 4)) {
-        // Sense posició desada el fil salta al final en obrir-se: aquí no cal (i en un test fa curses).
-        ChatPositions.saved["wind:" + wind.id] = 0 to 0
         vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")) }
         flow<Map<String, List<GregalViewModel.PetMsg>>>("_windChat").value = mapOf(wind.id to chat)
         if (busy) {

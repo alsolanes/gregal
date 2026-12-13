@@ -29,9 +29,13 @@ private val cast = mapOf(
 
 internal fun studioCharacter(name: String) = name.trim().lowercase().takeIf { it in cast }.orEmpty()
 
-private val artwork = object : LruCache<Int, ImageBitmap>(8 * 1024 * 1024) {
+private fun imageCache(mib: Int) = object : LruCache<Int, ImageBitmap>(mib * 1024 * 1024) {
     override fun sizeOf(key: Int, value: ImageBitmap) = value.width * value.height * 4
 }
+
+// Eight 256px portraits fit in 2 MiB. Keep them independent of the larger chat animations.
+private val portraits = imageCache(2)
+private val sheets = imageCache(6)
 
 @Composable
 internal fun StudioWind(style: WindStyle, size: Int, mood: WindMood, motion: Boolean, modifier: Modifier): Boolean {
@@ -40,8 +44,9 @@ internal fun StudioWind(style: WindStyle, size: Int, mood: WindMood, motion: Boo
     val resources = LocalContext.current.resources
     val animate = motion && size >= 64 && mood != WindMood.FAILED
     val id = if (animate) art.second else art.first
+    val artwork = if (animate) sheets else portraits
     val image by key(id) {
-        produceState(artwork.get(id)) {
+        produceState(remember(id) { artwork.get(id) }) {
             if (value == null) value = withContext(Dispatchers.Default) {
                 artwork.get(id) ?: BitmapFactory.decodeResource(resources, id)?.asImageBitmap()?.also { artwork.put(id, it) }
             }

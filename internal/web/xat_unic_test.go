@@ -404,9 +404,20 @@ func TestUnicSharedChiefPersonMentionWakesNobody(t *testing.T) {
 	if code, out := sharedCall(t, rig.carla, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Gregal, busca on dinar"}`); code != 200 || out["gabinet"] == nil {
 		t.Fatalf("nomenar el cap el desperta encara que respongui una persona: %d %v", code, out)
 	}
-	before := len(rig.aleix.sharedHistory(id))
+	// A worker can post a progress event concurrently. Count the requested
+	// human message itself, not unrelated additions to the shared history.
+	queued := func() int {
+		count := 0
+		for _, m := range rig.aleix.sharedHistory(id) {
+			if m.Kind == "human" && m.Text == "Gregal, mira també el temps" {
+				count++
+			}
+		}
+		return count
+	}
+	before := queued()
 	// Mentre treballa, un altre encàrrec es desa i va a la cua: el cap el respon en acabar (abans era 409).
-	if code, _ := sharedCall(t, rig.aleix, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Gregal, mira també el temps"}`); code != 200 || len(rig.aleix.sharedHistory(id)) != before+1 {
+	if code, _ := sharedCall(t, rig.aleix, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Gregal, mira també el temps"}`); code != 200 || queued() != before+1 {
 		t.Fatalf("mentre treballa, un altre encàrrec es desa i espera: %d", code)
 	}
 	if code, out := sharedCall(t, rig.aleix, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"@carla vens?"}`); code != 200 || out["silenci"] != true {
