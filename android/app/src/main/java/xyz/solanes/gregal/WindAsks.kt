@@ -112,7 +112,7 @@ internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy
     /** El fil obert: només s'hi veuen les decisions seves (les d'un altre fil són a la seva conversa i a Feina). */
     thread: String = "",
     /** Xat de [wind]: la seva cara ja hi és, una de sola (109). No es repeteix a les targetes i és ella qui assenteix o fa que no. */
-    onOwnAnswer: ((Boolean) -> Unit)? = null) {
+    onOwnAnswer: ((Boolean) -> Unit)? = null, maxVisible: Int = Int.MAX_VALUE) {
     val all by vm.windAsks.collectAsState()
     val asks = remember(all, thread) { asksForThread(all, thread) }
     val winds by vm.winds.collectAsState()
@@ -137,7 +137,7 @@ internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("wind-asks"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         answered.forEach { (a, ok) -> AnsweredLine(lang, a, ok, faceOf(a)) }
-        asks.forEach { a ->
+        asks.take(maxVisible).forEach { a ->
             if (a.type == "handoff") HandoffCard(vm.conn.value, lang, a, colourOf(a),
                 onDone = { vm.answerWindAsk(a.key, approve = true) }, onCancel = { vm.answerWindAsk(a.key, approve = false) })
             else if (a.type == "connection") ConnexioWaitCard(vm.conn.value, lang, a, colourOf(a),

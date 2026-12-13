@@ -262,6 +262,7 @@ internal fun AvuiGlanceSection(
     lang: String, view: AvuiView, winds: List<Wind>,
     onFollow: (String, String) -> Unit, onUnfollow: (String) -> Unit, onPlace: (String) -> Unit,
     windWeather: (@Composable () -> Unit)?, message: String? = null, local: (@Composable () -> Unit)? = null,
+    projects: @Composable () -> Unit = {},
 ) {
     val motion = windMotionEnabled()
     // Els comptes enrere corren; sense moviment es queden on eren en obrir.
@@ -285,6 +286,7 @@ internal fun AvuiGlanceSection(
             windWeather?.invoke()
         }
         if (g.events.isNotEmpty()) Box(Modifier.springIn(1, motion)) { GlanceEvents(lang, g.events, now) }
+        projects()
         val follows = GlanceLogic.follows(view)
         NearbyFollows(lang, view.settings.place.trim(), follows, now, motion, onFollow, onUnfollow)
         local?.invoke()
@@ -509,29 +511,36 @@ private fun GlanceEvents(lang: String, events: List<AvuiEvent>, now: ZonedDateTi
             .border(1.dp, Line, GregalShape.lg).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp).testTag("glance-events"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Rounded.Event, null, tint = p.sea, modifier = Modifier.size(14.dp))
-            Text(tr(lang, "app.avui.glance.calendar"), color = Muted, style = GregalType.overline)
-        }
-        var lastDay = 0
-        sorted.forEach { e ->
-            val day = GlanceLogic.eventDay(e, now)
-            if (day > 0 && lastDay == 0) Text(tr(lang, "app.avui.glance.tomorrow"), color = Muted, style = GregalType.caption,
-                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
-            lastDay = day
-            val past = GlanceLogic.eventPast(e, now)
-            val isNext = e == next
-            Row(
-                Modifier.fillMaxWidth().graphicsLayer { alpha = if (past) .5f else 1f },
-                verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(GlanceLogic.eventTime(lang, e, now.zone), color = if (isNext) p.sea else Ink, fontSize = GregalSize.small,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.width(64.dp))
-                Box(Modifier.width(3.dp).height(34.dp).clip(GregalShape.pill).background(if (isNext) p.sea else LineHi))
-                Column(Modifier.weight(1f)) {
-                    Text(e.title, color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val sub = listOfNotNull(e.calendar.ifBlank { null }, if (isNext) GlanceLogic.countdown(lang, e.start, now) else null)
-                    if (sub.isNotEmpty()) Text(sub.joinToString(" · "), color = Muted, style = GregalType.caption, maxLines = 1)
+        AvuiGroup(lang, "agenda", sorted.size, 3, heading = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.Event, null, tint = p.sea, modifier = Modifier.size(14.dp))
+                Text(tr(lang, "app.avui.glance.calendar"), color = Muted, style = GregalType.overline)
+            }
+        }) { visible ->
+            val preview = if (visible == sorted.size) sorted else {
+                val (past, upcoming) = sorted.partition { GlanceLogic.eventPast(it, now) }
+                past.takeLast((visible - upcoming.size).coerceAtLeast(0)) + upcoming.take(visible)
+            }
+            var lastDay = 0
+            preview.forEach { e ->
+                val day = GlanceLogic.eventDay(e, now)
+                if (day > 0 && lastDay == 0) Text(tr(lang, "app.avui.glance.tomorrow"), color = Muted, style = GregalType.caption,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+                lastDay = day
+                val past = GlanceLogic.eventPast(e, now)
+                val isNext = e == next
+                Row(
+                    Modifier.fillMaxWidth().graphicsLayer { alpha = if (past) .5f else 1f },
+                    verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(GlanceLogic.eventTime(lang, e, now.zone), color = if (isNext) p.sea else Ink, fontSize = GregalSize.small,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.width(64.dp))
+                    Box(Modifier.width(3.dp).height(34.dp).clip(GregalShape.pill).background(if (isNext) p.sea else LineHi))
+                    Column(Modifier.weight(1f)) {
+                        Text(e.title, color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val sub = listOfNotNull(e.calendar.ifBlank { null }, if (isNext) GlanceLogic.countdown(lang, e.start, now) else null)
+                        if (sub.isNotEmpty()) Text(sub.joinToString(" · "), color = Muted, style = GregalType.caption, maxLines = 1)
+                    }
                 }
             }
         }
@@ -560,7 +569,15 @@ private fun NearbyFollows(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (en) "Nearby" else "A prop teu", color = Ink, style = GregalType.heading)
+        AvuiGroup(lang, "nearby", active.size, 1, heading = {
+            Text(if (en) "Nearby" else "A prop teu", color = Ink, style = GregalType.heading)
+        }) { visible ->
+            active.take(visible).forEach { f ->
+                key(f.id) {
+                    FollowCard(lang, f, if (Pagina.luminance() > .5f) StudioTeal else Color(0xFF62E1D2), now, motion, Modifier.fillMaxWidth()) { onUnfollow(f.id) }
+                }
+            }
+        }
         if (choices.isNotEmpty()) {
             Text(if (en) "Choose what to look up daily in $place." else "Tria què vols consultar cada dia a $place.",
                 color = Muted, style = GregalType.bodySmall)
@@ -571,11 +588,6 @@ private fun NearbyFollows(
                         modifier = Modifier.testTag("nearby-$kind"),
                     ) { Text("+ $label", color = Ink) }
                 }
-            }
-        }
-        active.forEach { f ->
-            key(f.id) {
-                FollowCard(lang, f, if (Pagina.luminance() > .5f) StudioTeal else Color(0xFF62E1D2), now, motion, Modifier.fillMaxWidth()) { onUnfollow(f.id) }
             }
         }
     }

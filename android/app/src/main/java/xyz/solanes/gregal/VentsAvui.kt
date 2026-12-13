@@ -1,11 +1,7 @@
 package xyz.solanes.gregal
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -173,13 +171,11 @@ internal fun AvuiTray(
             Text(tr(lang, "app.avui.held", view.held), color = Muted, style = GregalType.caption)
         }
         AvuiSection(lang, "now", view.now, winds, onAct, onRun)
-        val hasAgenda = view.glance.events.isNotEmpty() || view.glance.weather != null || weather != null
-        if (!hasAgenda) projects()
+        AvuiGlanceSection(lang, view, winds, onFollow, onUnfollow, onPlace, windWeather = weather,
+            message = glanceMessage, local = local, projects = projects)
         val completed = view.done.filterNot { it.source in nightSources }
         if (completed.isNotEmpty()) AvuiBrief(lang, view.copy(now = emptyList(), fyi = emptyList(),
             ahead = emptyList(), done = completed), winds, onRun)
-        AvuiGlanceSection(lang, view, winds, onFollow, onUnfollow, onPlace, windWeather = weather, message = glanceMessage, local = local)
-        if (hasAgenda) projects()
         val open = view.openCount
         listOf("fyi" to view.fyi, "ahead" to view.ahead).forEach { (key, cards) ->
             AvuiSection(lang, key, cards, winds, onAct, onRun)
@@ -194,29 +190,52 @@ internal fun AvuiTray(
     }
 }
 
+/** Keep the disclosure above the list so it stays in place when opened. */
+@Composable
+internal fun AvuiGroup(
+    lang: String, tag: String, count: Int, limit: Int, heading: @Composable () -> Unit,
+    content: @Composable (Int) -> Unit,
+) {
+    var expanded by remember(tag, count > limit) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { heading() }
+        if (count > limit) {
+            val label = when {
+                expanded -> if (lang == "en") "Show less" else "Mostra’n menys"
+                lang == "en" -> "Show ${count - limit} more"
+                else -> "Veure’n ${count - limit} més"
+            }
+            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.testTag("avui-toggle-$tag")) {
+                Text(label, color = Sea, style = GregalType.bodySmall)
+                Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    null, tint = Sea, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+    if (count > 0) {
+        val resize = if (LocalWindMotion.current) Modifier.animateContentSize(tween(180)) else Modifier
+        Column(resize.fillMaxWidth()) { content(if (expanded) count else minOf(count, limit)) }
+    }
+}
+
 @Composable
 private fun AvuiSection(
     lang: String, section: String, cards: List<AvuiCard>, winds: List<Wind>,
     onAct: (String, String) -> Unit, onRun: (AvuiCard, AvuiAction) -> Unit,
 ) {
-    val motion = LocalWindMotion.current
-    val any = cards.any { it.state == "open" }
-    AnimatedVisibility(any, enter = if (motion) fadeIn(tween(180)) else fadeIn(tween(0)),
-        exit = if (motion) fadeOut(tween(220)) + shrinkVertically(tween(260)) else fadeOut(tween(0))) {
-        Row(Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+    val open = cards.filter { it.state == "open" }
+    if (open.isEmpty()) return
+    Spacer(Modifier.height(12.dp))
+    AvuiGroup(lang, section, open.size, limit = if (section == "now") 2 else 1, heading = {
+        Row(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (section == "now") Box(Modifier.size(6.dp).clip(CircleShape).background(Sea))
             Text(tr(lang, "app.avui.$section"), color = if (section == "now") Ink else Muted, style = GregalType.overline,
                 modifier = Modifier.testTag("avui-section-$section"))
         }
-    }
-    cards.forEach { c ->
-        key(c.id) {
-            AnimatedVisibility(
-                c.state == "open",
-                enter = if (motion) fadeIn(tween(200)) + expandVertically(tween(240)) else fadeIn(tween(0)),
-                exit = if (motion) fadeOut(tween(180)) + shrinkVertically(tween(280)) else fadeOut(tween(0)),
-            ) {
+    }) { visible ->
+        open.take(visible).forEach { c ->
+            key(c.id) {
                 Box(Modifier.padding(bottom = 10.dp)) {
                     AvuiCardView(lang, c, winds.firstOrNull { it.id == c.wind }, prominent = section == "now", onAct, onRun)
                 }
