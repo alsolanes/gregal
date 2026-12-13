@@ -2,6 +2,7 @@ package web
 
 import (
 	"crypto/sha256"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -61,4 +62,26 @@ func (d *modelDirectory) list(name, base, key string, refresh bool) ([]llm.Model
 	close(e.done)
 	d.mu.Unlock()
 	return e.infos, e.err
+}
+
+// Explicit selections must be confirmed by the provider, even if a recent
+// catalogue was used to populate the picker.
+func (s *Server) validateChatModel(w http.ResponseWriter, providerName string, provider config.Provider, modelName string) bool {
+	infos, err := s.catalogues.list(providerName, provider.BaseURL, provider.APIKey, true)
+	if err != nil {
+		http.Error(w, "no puc validar els models del provider: "+err.Error(), http.StatusBadGateway)
+		return false
+	}
+	kind := modelKindIn(infos, modelName)
+	if kind == "" {
+		http.Error(w, "model no disponible al provider", http.StatusBadRequest)
+		return false
+	}
+	// El model de la feina (i el dels vents) és de xat: un model d'imatges
+	// o d'embeddings triat aquí fallaria al primer torn.
+	if kind != llm.ModelKindChat {
+		http.Error(w, s.notChatModel(modelName, kind), http.StatusBadRequest)
+		return false
+	}
+	return true
 }

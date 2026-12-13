@@ -171,7 +171,9 @@ func kanbanBoardFor(user, cfgPath string) *kanbanBoard {
 	defer kanbanBoardsMu.Unlock()
 	if b := kanbanBoards[user]; b != nil {
 		if cfgPath != "" {
+			b.mu.Lock()
 			b.cfgPath = cfgPath
+			b.mu.Unlock()
 		}
 		return b
 	}

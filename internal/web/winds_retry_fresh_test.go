@@ -45,9 +45,10 @@ func TestWindTransientFirstFailureRetriesTheSameRequest(t *testing.T) {
 		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"Hola!\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
 	}))
 	defer model.Close()
+	waitBackground()
 	oldBase, oldMax, oldJit := llm.RetryBase, llm.RetryMax, llm.RetryJitter
 	llm.RetryBase, llm.RetryMax, llm.RetryJitter = time.Millisecond, time.Millisecond, 0
-	defer func() { llm.RetryBase, llm.RetryMax, llm.RetryJitter = oldBase, oldMax, oldJit }()
+	defer func() { waitBackground(); llm.RetryBase, llm.RetryMax, llm.RetryJitter = oldBase, oldMax, oldJit }()
 	s := decisionServer(t, model)
 	raw := windChat(t, s, "digues hola")
 	if !strings.Contains(raw, "Hola!") {

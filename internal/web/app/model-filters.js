@@ -6,6 +6,17 @@
       caps.every(key => row.caps[key]) && terms.every(term => row.search.includes(term)));
   }
 
+  function chatRefs({models = {}, kinds = {}}) {
+    const refs = [];
+    for (const provider of Object.keys(models).sort()) {
+      for (const id of new Set(models[provider] || [])) {
+        const ref = provider + '/' + id;
+        if (id && (kinds[ref] || 'chat') === 'chat') refs.push(ref);
+      }
+    }
+    return refs;
+  }
+
   // Prefer known chat models. Older servers only expose IDs.
   function suggestUnlimited({current = '', unlimited = [], models = {}, kinds = {}}) {
     if (!unlimited.length || unlimited.includes(current.split('/')[0])) return;
@@ -129,6 +140,6 @@
       return { result, wrap, narrowed: starred || !!(input.value.trim() || provider.value || active.size) };
     };
   }
-  if (typeof module !== 'undefined') module.exports = {filter, suggestUnlimited};
-  else root.gregalModelFilters = Object.assign(mount, {suggestUnlimited});
+  if (typeof module !== 'undefined') module.exports = {filter, suggestUnlimited, chatRefs};
+  else root.gregalModelFilters = Object.assign(mount, {suggestUnlimited, chatRefs});
 })(globalThis);

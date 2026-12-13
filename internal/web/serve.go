@@ -4017,20 +4017,7 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "provider o model desconegut", http.StatusBadRequest)
 		return
 	}
-	infos, err := s.catalogues.list(providerName, provider.BaseURL, provider.APIKey, true)
-	if err != nil {
-		http.Error(w, "no puc validar els models del provider: "+err.Error(), http.StatusBadGateway)
-		return
-	}
-	kind := modelKindIn(infos, modelName)
-	if kind == "" {
-		http.Error(w, "model no disponible al provider", http.StatusBadRequest)
-		return
-	}
-	// El model de la feina (i el dels vents) és de xat: un model d'imatges
-	// o d'embeddings triat aquí fallaria al primer torn.
-	if kind != llm.ModelKindChat {
-		http.Error(w, s.notChatModel(modelName, kind), http.StatusBadRequest)
+	if !s.validateChatModel(w, providerName, provider, modelName) {
 		return
 	}
 	selection := providerName + "/" + modelName
@@ -4165,7 +4152,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 		selectedProvider, _, validSelection := splitModel(ov)
 		_, providerQueried := models[selectedProvider]
 		if validSelection && providerQueried && errs[selectedProvider] == "" {
-			available := modelSelectionAvailable(ov, models)
+			available := kinds[ov] == llm.ModelKindChat
 			selectedAvailable = &available
 			s.mu.Lock()
 			if s.modelOverride[role] == ov {
@@ -4221,19 +4208,6 @@ func (s *Server) unlimitedProviders() []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-func modelSelectionAvailable(selection string, models map[string][]string) bool {
-	provider, model, ok := splitModel(selection)
-	if !ok || strings.TrimSpace(model) == "" {
-		return false
-	}
-	for _, id := range models[provider] {
-		if id == model {
-			return true
-		}
-	}
-	return false
 }
 
 // handleSessions llista les converses desades (GET) i n'esborra una

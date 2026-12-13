@@ -61,7 +61,7 @@ func BenchmarkModelDirectory(b *testing.B) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		time.Sleep(120 * time.Millisecond)
-		w.Write([]byte(`{"data":[{"id":"qwen4"}]}`))
+		_, _ = w.Write([]byte(`{"data":[{"id":"qwen4"}]}`))
 	}))
 	defer upstream.Close()
 	s := &Server{cfg: &config.Config{}}
@@ -149,5 +149,128 @@ func TestModelProviderConcurrentUpdates(t *testing.T) {
 			t.Errorf("stale selection %d", w.Code)
 		}
 		up.Close()
+	}
+}
+
+func TestSlotModelsParallelAndShared(t *testing.T) {
+	s := goalTestServer(t)
+	var calls atomic.Int32
+	started := make(chan struct{}, 4)
+	resume := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		started <- struct{}{}
+		<-resume
+		_, _ = w.Write([]byte(`{"data":[{"id":"chat-a"},{"id":"chat-b"},{"id":"flux2-klein-4b"}]}`))
+	}))
+	defer server.Close()
+	s.cfg.Providers = map[string]config.Provider{"a": {BaseURL: server.URL + "/a"}, "b": {BaseURL: server.URL + "/b"}}
+	s.modelOverride = map[string]string{
+		tempestaModelKey("direct"): "a/chat-a", tempestaModelKey("sources"): "a/chat-b",
+		tempestaModelKey("skeptic"): "b/missing", tempestaModelKey("synth"): "b/flux2-klein-4b",
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); s.refreshTempestaModels() }()
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
+	for range 2 {
+		select {
+		case <-started:
+		case <-timer.C:
+			close(resume)
+			<-done
+			t.Fatal("second endpoint blocked by first")
+		}
+	}
+	close(resume)
+	<-done
+	s.refreshTempestaModels()
+	if calls.Load() != 2 {
+		t.Fatalf("expected one probe per provider, got %d", calls.Load())
+	}
+	for _, slot := range tempestaSlots {
+		_, ok := s.tempestaChosen(slot)
+		if ok != (slot == "direct" || slot == "sources") {
+			t.Errorf("slot %s available=%v", slot, ok)
+		}
+	}
+}
+
+func TestSlotModelsValidateChatAndReuseSelection(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	var calls int32
+	up := kindsLLM(t, &calls)
+	s := goalTestServer(t)
+	s.cfg.Providers = map[string]config.Provider{"local": {BaseURL: up.URL + "/v1"}}
+	for _, group := range []modelSlots{tempestaModelSlots, gabinetModelSlots} {
+		slot := group.slots[0]
+		post := func(id string) int {
+			w := httptest.NewRecorder()
+			s.handleSlotModels(group, w, httptest.NewRequest("POST", "/", strings.NewReader(`{"slot":"`+slot+`","model":"local/`+id+`"}`)))
+			return w.Code
+		}
+		if post("xat-petit") != 200 {
+			t.Fatal("valid selection rejected")
+		}
+		key := group.key(slot)
+		if s.modelCheckedAt[key].IsZero() {
+			t.Fatal("missing validation time")
+		}
+		for _, id := range []string{"flux2-klein-4b", "nomic-embed-text", "missing"} {
+			if post(id) != 400 || s.modelOverride[key] != "local/xat-petit" {
+				t.Fatalf("invalid choice %s", id)
+			}
+		}
+		before := atomic.LoadInt32(&calls)
+		s.refreshSlotModels(group)
+		if atomic.LoadInt32(&calls) != before {
+			t.Fatal("first turn repeated the selection probe")
+		}
+	}
+}
+
+// Fixed latency makes the cost of serial probes visible without live credentials.
+func BenchmarkTempestaFirstTurn(b *testing.B) {
+	var calls atomic.Int32
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		time.Sleep(120 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"data":[{"id":"qwen4"}]}`))
+	}))
+	defer up.Close()
+	for _, mode := range []string{"serial", "shared", "warm"} {
+		b.Run(mode, func(b *testing.B) {
+			makeServer := func() *Server {
+				s := &Server{cfg: &config.Config{Providers: map[string]config.Provider{
+					"a": {BaseURL: up.URL + "/a"}, "b": {BaseURL: up.URL + "/b"},
+				}}, modelOverride: map[string]string{}}
+				for i, slot := range tempestaSlots {
+					s.modelOverride[tempestaModelKey(slot)] = []string{"a/qwen4", "b/qwen4"}[i%2]
+				}
+				return s
+			}
+			s := makeServer()
+			if mode == "warm" {
+				s.refreshTempestaModels()
+			}
+			calls.Store(0)
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				switch mode {
+				case "serial":
+					for _, slot := range tempestaSlots {
+						name, _, _ := splitModel(s.modelOverride[tempestaModelKey(slot)])
+						if _, err := fetchModelIDs(s.cfg.Providers[name].BaseURL, ""); err != nil {
+							b.Fatal(err)
+						}
+					}
+				case "shared":
+					makeServer().refreshTempestaModels()
+				case "warm":
+					s.refreshTempestaModels()
+				}
+			}
+			b.ReportMetric(float64(calls.Load())/float64(b.N), "requests/op")
+		})
 	}
 }

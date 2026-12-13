@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"gregal/internal/session"
 )
@@ -76,14 +78,21 @@ func (s *Server) slotChosen(key string) (routedRole, bool) {
 func (s *Server) refreshTempestaModels() { s.refreshSlotModels(tempestaModelSlots) }
 
 func (s *Server) refreshSlotModels(g modelSlots) {
+	// At most four checks. Independent providers should not add their
+	// timeouts together, and modelDirectory shares requests per endpoint.
+	var wg sync.WaitGroup
+	s.mu.Lock()
 	for _, slot := range g.slots {
-		s.mu.Lock()
-		_, _, chosen := splitModel(s.modelOverride[g.key(slot)])
-		s.mu.Unlock()
-		if chosen {
-			s.refreshModelAvailability(g.key(slot))
+		key := g.key(slot)
+		if _, _, chosen := splitModel(s.modelOverride[key]); chosen && time.Since(s.modelCheckedAt[key]) >= modelAvailabilityCacheTTL {
+			wg.Go(func() {
+				defer recoverGo("slot models")
+				s.refreshModelAvailability(key)
+			})
 		}
 	}
+	s.mu.Unlock()
+	wg.Wait()
 }
 
 // slotChoices: slot → "provider/model" triat, o "" (automàtic). Cal s.mu agafat.
@@ -127,29 +136,35 @@ func (s *Server) handleSlotModels(g modelSlots, w http.ResponseWriter, r *http.R
 			http.Error(w, "agent desconegut", http.StatusBadRequest)
 			return
 		}
+		key := g.key(req.Slot)
+		raw := strings.TrimSpace(req.Model)
+		pName, m, ok := splitModel(raw)
+		s.mu.Lock()
+		prov, found := s.cfg.Providers[pName]
+		previous := s.modelOverride[key]
+		s.mu.Unlock()
 		value := tempestaAuto
-		if raw := strings.TrimSpace(req.Model); raw != "" {
-			pName, m, ok := splitModel(raw)
-			s.mu.Lock()
-			prov, found := s.cfg.Providers[pName]
-			s.mu.Unlock()
+		if raw != "" {
 			if !ok || !found || strings.TrimSpace(m) == "" {
 				http.Error(w, "cal provider/model d'un provider configurat", http.StatusBadRequest)
 				return
 			}
-			ids, err := fetchModelIDs(prov.BaseURL, prov.APIKey)
-			if err != nil {
-				http.Error(w, "no puc validar els models del provider: "+err.Error(), http.StatusBadGateway)
-				return
-			}
-			if !slices.Contains(ids, m) {
-				http.Error(w, "model no disponible al provider", http.StatusBadRequest)
+			if !s.validateChatModel(w, pName, prov, m) {
 				return
 			}
 			value = pName + "/" + m
 		}
-		key := g.key(req.Slot)
 		s.mu.Lock()
+		current, exists := s.cfg.Providers[pName]
+		if s.modelOverride[key] != previous || (raw != "" && (!exists || current.BaseURL != prov.BaseURL || current.APIKey != prov.APIKey)) {
+			s.mu.Unlock()
+			http.Error(w, "La connexió o el model ha canviat. Torna a triar el model.", http.StatusConflict)
+			return
+		}
+		if r.Context().Err() != nil {
+			s.mu.Unlock()
+			return
+		}
 		if err := session.SaveModelDefault(s.usuari(), key, value); err != nil {
 			s.mu.Unlock()
 			http.Error(w, "no puc desar la preferència de model: "+err.Error(), http.StatusInternalServerError)
@@ -157,7 +172,14 @@ func (s *Server) handleSlotModels(g modelSlots, w http.ResponseWriter, r *http.R
 		}
 		s.modelOverride[key] = value
 		delete(s.unavailableModels, key)
-		delete(s.modelCheckedAt, key)
+		if value == tempestaAuto {
+			delete(s.modelCheckedAt, key)
+		} else {
+			if s.modelCheckedAt == nil {
+				s.modelCheckedAt = make(map[string]time.Time)
+			}
+			s.modelCheckedAt[key] = time.Now()
+		}
 		s.autosaveLocked()
 		s.mu.Unlock()
 	default:

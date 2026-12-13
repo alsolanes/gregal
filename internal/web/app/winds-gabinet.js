@@ -24,19 +24,15 @@
   // del cap, que reparteix i ajunta, i el dels treballadors, que fan cada
   // part sense raonament ocult. Es llegeix un cop; el desplegable és el mateix
   // node entre repintats, perquè no es tanqui mentre tries.
-  let chosen = null, all = [];
-  async function loadModels() {
-    if (chosen) return;
-    const [c, l] = await Promise.all([call('/api/winds/gabinet/models'), call('/api/models')]);
-    chosen = c.models || {};
-    all = [];
-    for (const p of Object.keys(l.models || {}).sort()) for (const id of l.models[p] || []) all.push(p + '/' + id);
+  async function loadModels(refresh = false) {
+    const [c, l] = await Promise.all([call('/api/winds/gabinet/models'), call(refresh ? '/api/models?refresh=1' : '/api/models')]);
+    return { chosen: c.models || {}, all: root.gregalModelFilters.chatRefs(l) };
   }
   const SLOTS = [
     ['chief', ['Pla i revisió', 'Plan and review'], ['Gregal reparteix la feina i ajunta el resultat. Hi va bé el model més fort.', 'Gregal splits the work and merges the result. Your strongest model fits here.']],
     ['worker', ['Feina', 'Work'], ['Cada treballador fa la seva part, sense raonament ocult i amb més espai per escriure. Hi va bé un model ràpid.', 'Each worker does its part, without hidden reasoning and with more room to write. A fast model fits here.']],
   ];
-  function modelsBox() {
+  function modelsBox({ chosen, all }) {
     const d = el('details', 'vw-gabinet-models'), sum = el('summary');
     const auto = () => t('automàtic', 'automatic');
     const paint = () => {
@@ -49,18 +45,25 @@
       const lab = el('label', 'vw-gabinet-models-row'), sel = el('select');
       const opt = (v, txt) => { const o = el('option', '', txt); o.value = v; sel.append(o); };
       opt('', t('Automàtic (el dels vents)', 'Automatic (the winds’ model)'));
-      for (const m of chosen[slot] && !all.includes(chosen[slot]) ? [chosen[slot], ...all] : all) opt(m, m);
+      if (chosen[slot] && !all.includes(chosen[slot])) {
+        opt(chosen[slot], chosen[slot] + t(' · fora del catàleg', ' · not listed'));
+        sel.children[sel.children.length - 1].disabled = true;
+      }
+      for (const m of all) opt(m, m);
       sel.value = chosen[slot] || '';
       sel.onchange = async () => {
+        sel.disabled = true;
         status.textContent = t('Desant…', 'Saving…');
         try {
-          chosen = (await call('/api/winds/gabinet/models', 'POST', { slot, model: sel.value })).models || {};
+          const updated = (await call('/api/winds/gabinet/models', 'POST', { slot, model: sel.value })).models || {};
+          chosen[slot] = updated[slot] || '';
+          sel.value = chosen[slot];
           status.textContent = t('Desat: es fa servir a la propera feina.', 'Saved: used from the next task.');
           paint();
         } catch (err) {
           sel.value = chosen[slot] || '';
           status.textContent = t('No s’ha pogut desar: ', 'Could not save: ') + String(err.message || err).trim();
-        }
+        } finally { sel.disabled = false; }
       };
       lab.append(el('b', '', t(name[0], name[1])), el('small', '', t(help[0], help[1])), sel);
       body.append(lab);
@@ -163,7 +166,7 @@
       if (e.status === 404 && Array.isArray(chat.members) && messages.isConnected) offer(messages, chat, hooks);
       return;
     }
-    if (!messages.isConnected) return;
+    if (!messages.isConnected || !data?.gabinet) return;
     const bar = el('section', 'vw-gabinet');
     bar.setAttribute('aria-label', t('Equip del cap de gabinet', 'Chief of staff team'));
     const atEnd = () => messages.scrollHeight - messages.clientHeight - messages.scrollTop < 64;
@@ -173,7 +176,21 @@
     for (const k of rows.keys()) if (k.startsWith(chat.id + '|')) rows.delete(k);
     const leave = async () => { await call('/api/winds/gabinet', 'POST', { rotllana: chat.id, chief: false }); roster.delete(chat.id); bar.remove(); offer(messages, chat, hooks); };
     let models = null;
-    loadModels().then(() => { models = modelsBox(); if (bar.isConnected) paintBar(bar, data.gabinet, hooks.input, leave, undefined, models); }).catch(() => { /* sense selector: el gabinet funciona igual */ });
+    const refreshModels = async (refresh = false) => {
+      try {
+        const settings = await loadModels(refresh);
+        if (!bar.isConnected) return;
+        models = modelsBox(settings);
+      } catch (err) {
+        if (!bar.isConnected || err.status === 404) return;
+        const retry = el('button', 'vw-gabinet-leave', t('Reintenta carregar els models', 'Retry loading models'));
+        retry.type = 'button';
+        retry.onclick = () => { retry.disabled = true; refreshModels(true); };
+        models = retry;
+      }
+      paintBar(bar, data.gabinet, hooks.input, leave, undefined, models);
+    };
+    refreshModels();
     const tick = async () => {
       if (!bar.isConnected) return;
       roster.set(chat.id, data.gabinet);
@@ -195,7 +212,7 @@
     }, ms);
     const again = async () => {
       last = Date.now();
-      try { data = await call('/api/winds/gabinet?rotllana=' + encodeURIComponent(chat.id)); } catch (_) { /* es torna a provar */ }
+      try { const next = await call('/api/winds/gabinet?rotllana=' + encodeURIComponent(chat.id)); if(next?.gabinet)data=next; } catch (_) { /* es torna a provar */ }
       tick();
     };
     tick();

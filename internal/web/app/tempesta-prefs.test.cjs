@@ -20,6 +20,7 @@ const all = n => [n, ...(n.children || []).flatMap(all)];
 function loadPrefs(lang, responses) {
   const calls = [];
   const window = {
+    gregalModelFilters: require('./model-filters.js'),
     api: async (url, opts = {}) => {
       calls.push({ url, method: opts.method || 'GET', body: opts.body && JSON.parse(opts.body) });
       const r = responses(url, opts);
@@ -34,7 +35,7 @@ function loadPrefs(lang, responses) {
   return { prefs: sandbox.tempestaPrefs, calls };
 }
 
-const models = { models: { q: ['fort', 'rapid'], p: ['m'] } };
+const models = { models: { q: ['fort', 'rapid', 'rapid', 'flux'], p: ['m', 'audio'] }, kinds: {'q/flux':'image', 'p/audio':'audio'} };
 
 test('the Deep section has a model picker with Automatic for each agent and the synthesis', async () => {
   const { prefs } = loadPrefs('en', url => url === '/api/models' ? { body: models } : { body: { models: { direct: '', sources: 'q/fort', skeptic: '', synth: '' } } });
@@ -114,4 +115,16 @@ test('a rotllana voice without a description shows no empty line', () => {
   const row = loadChat('en')({ index: 0, angle: 'xaloc', label: 'Xaloc', ca: 'Xaloc', en: 'Xaloc', state: 'done' });
   assert.ok(!all(row).some(n => n.className === 'vw-tempesta-desc'));
   assert.equal(row.title, '');
+});
+
+test('Deep retries a failed catalogue in place with a fresh request', async () => {
+  const { prefs, calls } = loadPrefs('en', url => {
+    if (url === '/api/models') return { ok:false, text:'offline' };
+    return { body: url.includes('refresh=1') ? models : {models:{}} };
+  });
+  const box = node('div');
+  await prefs.bind({querySelector: () => box});
+  await all(box).find(n => n.textContent === 'Try again').onclick();
+  assert.ok(calls.some(c => c.url === '/api/models?refresh=1'));
+  assert.equal(all(box).filter(n => n.tagName === 'select').length, 4);
 });
