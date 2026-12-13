@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -20,8 +21,59 @@ import (
 // ja és al fil i no es repeteix.
 
 type windInflight struct {
-	msg   llm.Message
-	steer turnKey
+	msg      llm.Message
+	steer    turnKey
+	progress windProgress
+}
+
+type windProgress struct {
+	Phase            string `json:"phase"`
+	Tool             string `json:"tool,omitempty"`
+	Step             int    `json:"step,omitempty"`
+	Elapsed          int64  `json:"elapsed_ms"`
+	Idle             int64  `json:"idle_ms"`
+	started, updated time.Time
+}
+
+// Store only public activity metadata. Pings and history reads are not progress.
+func windProgressOf(key conversationHistoryKey) *windProgress {
+	windInflightRegistry.Lock()
+	defer windInflightRegistry.Unlock()
+	in := windInflightRegistry.turns[key]
+	if in == nil {
+		return nil
+	}
+	v := in.progress
+	v.Elapsed = time.Since(v.started).Milliseconds()
+	v.Idle = time.Since(v.updated).Milliseconds()
+	return &v
+}
+
+func (in *windInflight) observe(kind, text string) {
+	if in == nil {
+		return
+	}
+	var a windActivity
+	switch kind {
+	case "activity":
+		if json.Unmarshal([]byte(text), &a) != nil {
+			return
+		}
+	case "token":
+		if text == "" {
+			return
+		}
+		a.Phase = "responding"
+	default:
+		return
+	}
+	windInflightRegistry.Lock()
+	defer windInflightRegistry.Unlock()
+	v := &in.progress
+	v.Phase, v.Tool, v.updated = a.Phase, a.Tool, time.Now()
+	if a.Step > 0 {
+		v.Step = a.Step
+	}
 }
 
 var windInflightRegistry = struct {
@@ -32,11 +84,17 @@ var windInflightRegistry = struct {
 // windInflightBegin registra el missatge del torn que comença al fil `key`.
 // El que torna s'ha de cridar quan el torn acaba.
 func windInflightBegin(key conversationHistoryKey, msg llm.Message, steer turnKey) func() {
-	in := &windInflight{msg: msg, steer: steer}
+	_, end := trackWindTurn(key, msg, steer)
+	return end
+}
+
+func trackWindTurn(key conversationHistoryKey, msg llm.Message, steer turnKey) (*windInflight, func()) {
+	now := time.Now()
+	in := &windInflight{msg: msg, steer: steer, progress: windProgress{Phase: "preparing", started: now, updated: now}}
 	windInflightRegistry.Lock()
 	windInflightRegistry.turns[key] = in
 	windInflightRegistry.Unlock()
-	return func() {
+	return in, func() {
 		windInflightRegistry.Lock()
 		if windInflightRegistry.turns[key] == in {
 			delete(windInflightRegistry.turns, key)

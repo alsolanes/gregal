@@ -112,8 +112,13 @@ func (c *Conductor) pasModel(ctx context.Context, p Pas, specs []llm.ToolSpec, o
 	defer cancel()
 	raonament := &llm.ReasoningCapture{}
 	pctx := llm.WithReasoningCapture(llm.WithThink(stepCtx, ThinkPerPas(r.Think, p)), raonament)
+	pctx = QwenContext(pctx, pp.BaseURL, r, p.Hist, false)
+	p.Hist = GroundQwen(pp.BaseURL, r.Model, p.Hist)
 	content, calls, _, err = c.Client.ChatStreamWithToolsFO(pctx, c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r), p.Hist,
 		r.Temperature, r.MaxTokens, specs, onText, onReason, c.OnFallback)
+	if err == nil && len(calls) == 0 {
+		content = CheckQwenAnswer(pctx, c.Client, c.Cfg, pp.BaseURL, r.Model, c.Dir, p.Hist, content, onText)
+	}
 	return content, raonament.Text(), calls, ModelError(stepCtx, err)
 }
 
@@ -153,11 +158,19 @@ func (c *Conductor) Decisio(ctx context.Context, p Pas, onText func(string)) (st
 	dctx, cancel := context.WithTimeout(llm.WithThink(ctx, ThinkPerPas(r.Think, p)), TimeoutDecisio)
 	defer cancel()
 	prim, fb := c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r)
-	if onText != nil {
-		out, _, _, err := c.Client.ChatStreamWithToolsFO(dctx, prim, fb, p.Hist, r.Temperature, r.MaxTokens, nil, onText, nil, c.OnFallback)
-		return out, err
+	if p.Ordre == OrdreSintesi {
+		p.Hist = GroundQwen(pp.BaseURL, r.Model, p.Hist)
 	}
-	out, _, err := c.Client.ChatFO(dctx, prim, fb, p.Hist, r.Temperature, r.MaxTokens, c.OnFallback)
+	var out string
+	var err error
+	if onText != nil {
+		out, _, _, err = c.Client.ChatStreamWithToolsFO(dctx, prim, fb, p.Hist, r.Temperature, r.MaxTokens, nil, onText, nil, c.OnFallback)
+	} else {
+		out, _, err = c.Client.ChatFO(dctx, prim, fb, p.Hist, r.Temperature, r.MaxTokens, c.OnFallback)
+	}
+	if err == nil && p.Ordre == OrdreSintesi {
+		out = CheckQwenAnswer(dctx, c.Client, c.Cfg, pp.BaseURL, r.Model, c.Dir, p.Hist, out, onText)
+	}
 	return out, err
 }
 

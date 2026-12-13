@@ -542,8 +542,11 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	tornTexte := &tornText{}
 	turnStart := time.Now()
 	// Fins que es desa, el teu missatge el veu qui llegeixi el fil a mig torn (winds_inflight.go).
+	var progress *windInflight
 	if !req.Continue || len(previous) == 0 {
-		defer windInflightBegin(historyKey(s, "wind", hist.name), llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()}, steerKey)()
+		var end func()
+		progress, end = trackWindTurn(historyKey(s, "wind", hist.name), llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()}, steerKey)
+		defer end()
 	}
 	// El que faci al navegador torna al fil amb la resposta (captures).
 	turnShots := &tools.TurnShots{}
@@ -570,6 +573,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	var encLive *encarrecLive
 	lateLeg := -1
 	emitTokens := func(kind, text string) {
+		progress.observe(kind, text)
 		// Un torn de feina també deixa el rastre a l'encàrrec: si passa a
 		// segon pla, qui torna al xat el continua veient (winds_encarrec_live.go).
 		if encLive != nil && (kind == "trace" || kind == "activity") {
@@ -973,12 +977,15 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		}
 		speakers = []companion.Wind{speakingWind}
 	}
+	var progress *windInflight
 	conversation := append([]llm.Message(nil), base...)
 	if !isContinue {
 		userMsg := llm.Message{Role: "user", Content: msg, Ts: time.Now().Unix()}
 		conversation = append(conversation, userMsg)
 		// Fins que es desa, el veu qui llegeixi el fil a mig torn (winds_inflight.go).
-		defer windInflightBegin(historyKey(s, "rotllana", rot.ID), userMsg, turnKey{scope: s.sessDir(), kind: "rotllana", id: rot.ID})()
+		var end func()
+		progress, end = trackWindTurn(historyKey(s, "rotllana", rot.ID), userMsg, turnKey{scope: s.sessDir(), kind: "rotllana", id: rot.ID})
+		defer end()
 	}
 
 	// Silenci: ningú hi té res a dir. Es desa el missatge i prou.
@@ -1000,6 +1007,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	var veuLog *turnLog // la veu que parla ara (un registre per veu)
 	tornTexte := &tornText{}
 	emitTokens := func(kind, text string) {
+		progress.observe(kind, text)
 		switch kind {
 		case "activity":
 			emitWindActivity(emit, text)

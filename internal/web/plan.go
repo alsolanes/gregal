@@ -292,11 +292,16 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		b, _ := json.Marshal(windActivity{Phase: phase, Tool: tool, Step: int(step.Load()), Winds: winds})
 		emit("activity", string(b))
 	}
+	var onNote func(string)
+	if stream {
+		onNote = func(tok string) { emit("token", tok) }
+	}
 	modelContext := func(ctx context.Context) context.Context {
 		step.Add(1)
 		// A request is being attempted, not proof of an active inference slot.
 		activity("model", "")
 		last := ""
+		var lastDelta time.Time
 		ctx = llm.WithRetryHook(ctx, func(_, _ int, _ time.Duration, _ error) {
 			last = "retry"
 			activity("retry", "")
@@ -304,12 +309,15 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		return llm.WithStreamProgress(ctx, func(kind string, _ int) {
 			phase := ""
 			switch kind {
+			case llm.ProgressTool:
+				phase = "preparing_tool"
 			case llm.ProgressReasoning:
 				phase = "thinking"
 			case llm.ProgressText:
 				phase = "responding"
 			}
-			if phase != "" && phase != last {
+			if phase != "" && (phase != last || phase != "responding" && time.Since(lastDelta) >= 10*time.Second) {
+				lastDelta = time.Now()
 				last = phase
 				activity(phase, "")
 			}
@@ -363,9 +371,14 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			if k, ok := windSteerKeyOf(ctx); ok {
 				h = injectaSteer(k, h)
 			}
+			cctx = agent.QwenContext(cctx, p.BaseURL, role, h, false)
+			h = agent.GroundQwen(p.BaseURL, role.Model, h)
 			if !stream {
 				content, calls, _, err := s.client.ChatWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, specsNow(), nil)
 				snapProjectesCalls(calls)
+				if err == nil && len(calls) == 0 {
+					content = agent.CheckQwenAnswer(cctx, s.client, s.cfg, p.BaseURL, role.Model, scope.workspace, h, content, onNote)
+				}
 				return content, calls, err
 			}
 			onReason, flushReason := tracer.thinking()
@@ -379,6 +392,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				}
 				emit("phase", strings.Join(names, ","))
 			}
+			if err == nil && len(calls) == 0 {
+				content = agent.CheckQwenAnswer(cctx, s.client, s.cfg, p.BaseURL, role.Model, scope.workspace, h, content, onNote)
+			}
 			return content, calls, err
 		},
 		// La resposta final va sense eines: cap crida no es pot executar.
@@ -389,13 +405,21 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 			if stream {
 				cctx = modelContext(cctx)
 			}
+			cctx = agent.QwenContext(cctx, p.BaseURL, role, h, true)
+			h = agent.GroundQwen(p.BaseURL, role.Model, h)
 			if !stream {
 				out, _, err := s.client.ChatFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil)
+				if err == nil {
+					out = agent.CheckQwenAnswer(cctx, s.client, s.cfg, p.BaseURL, role.Model, scope.workspace, h, out, onNote)
+				}
 				return out, err
 			}
 			onReason, flushReason := tracer.thinking()
 			out, _, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil, func(tok string) { emit("token", tok) }, onReason, nil)
 			flushReason()
+			if err == nil {
+				out = agent.CheckQwenAnswer(cctx, s.client, s.cfg, p.BaseURL, role.Model, scope.workspace, h, out, onNote)
+			}
 			return out, err
 		},
 		RunTool: tracer.wrapRunTool(work.wrap(shots.wrap(func(ctx context.Context, name, argsJSON string) (string, []string, error) {
