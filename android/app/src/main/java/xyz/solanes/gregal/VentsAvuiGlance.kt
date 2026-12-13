@@ -496,7 +496,7 @@ private fun PlaceInvite(lang: String, place: String, error: String, modifier: Mo
 @Composable
 private fun GlanceEvents(lang: String, events: List<AvuiEvent>, now: ZonedDateTime) {
     val p = LocalPal.current
-    val sorted = events.sortedBy { GlanceLogic.eventDay(it, now) }
+    val sorted = events.sortedBy { GlanceLogic.time(it.start, now.zone)?.toInstant() ?: java.time.Instant.MAX }
     // La propera d'avui porta el compte enrere.
     val next = sorted.firstOrNull { GlanceLogic.eventDay(it, now) == 0 && !GlanceLogic.allDay(it, now.zone) &&!GlanceLogic.eventPast(it, now) &&
         GlanceLogic.time(it.start, now.zone)?.isAfter(now) == true }

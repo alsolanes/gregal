@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.4 - 2026-12-13 - Avui personalitzat, feina nocturna i projectes actius
+
+- **Avui.** Salutació personalitzada, agenda ordenada i prioritats sense repetir.
+- **Vents.** Consulta la feina nocturna i les incidències recents, i respon les decisions pendents des del resum.
+- **Projectes actius.** Reprèn el xat de codi de les carpetes amb activitat durant els últims set dies.
+
 ## v2.1.3 - 2026-12-13 - Torna Avui, xats al dia i desplaçament més fluid
 
 - **Avui.** Recupera el resum des de Xats amb una vista prèvia de les prioritats i accés al temps, el calendari i les novetats dels Vents.
