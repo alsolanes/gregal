@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
@@ -126,7 +127,7 @@ internal class AvuiGlanceDto(
 )
 
 internal fun glanceFollow(j: AvuiFollowDto) = AvuiFollow(
-    j.id, if (j.kind == "team") "team" else "other", j.name, j.wind, j.title, j.at, j.detail, j.url, j.none, j.error,
+    j.id, when (j.kind) { "team", "local_news", "local_events" -> j.kind; else -> "other" }, j.name, j.wind, j.title, j.at, j.detail, j.url, j.none, j.error,
 )
 
 internal fun glance(o: AvuiGlanceDto?): AvuiGlance {
@@ -284,7 +285,9 @@ internal fun AvuiGlanceSection(
             windWeather?.invoke()
         }
         if (g.events.isNotEmpty()) Box(Modifier.springIn(1, motion)) { GlanceEvents(lang, g.events, now) }
-        GlanceFollows(lang, GlanceLogic.follows(view), winds, now, motion, onUnfollow) { followOpen = true }
+        val follows = GlanceLogic.follows(view)
+        NearbyFollows(lang, view.settings.place.trim(), follows, now, motion, onFollow, onUnfollow)
+        GlanceFollows(lang, follows.filterNot { it.isNearby }, winds, now, motion, onUnfollow) { followOpen = true }
         if (followOpen) GlanceEditor(
             lang, tr(lang, "app.avui.glance.followTitle"), tr(lang, "app.avui.glance.followHint"), "",
             tr(lang, "app.avui.glance.followDo"), "glance-follow", kinds = true, onDismiss = { followOpen = false },
@@ -534,6 +537,49 @@ private fun GlanceEvents(lang: String, events: List<AvuiEvent>, now: ZonedDateTi
     }
 }
 
+internal val AvuiFollow.isNearby: Boolean
+    get() = kind == "local_news" || kind == "local_events"
+
+@Composable
+private fun NearbyFollows(
+    lang: String, place: String, follows: List<AvuiFollow>, now: ZonedDateTime, motion: Boolean,
+    onFollow: (String, String) -> Unit, onUnfollow: (String) -> Unit,
+) {
+    val en = lang == "en"
+    val active = follows.filter { it.isNearby }
+    if (place.isBlank() && active.isEmpty()) return
+    // Include the town and subject so older servers can use a generic follow.
+    val choices = listOf(
+        "local_news" to if (en) "Local news" else "Notícies locals",
+        "local_events" to if (en) "Activities" else "Activitats",
+    ).filter { (kind, label) ->
+        place.isNotBlank() && follows.none {
+            (it.kind == kind && it.name.substringAfter(" · ").equals(place, true)) ||
+                it.name.equals("$label · $place", true)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (en) "Nearby" else "A prop teu", color = Ink, style = GregalType.heading)
+        if (choices.isNotEmpty()) {
+            Text(if (en) "Choose what to look up daily in $place." else "Tria què vols consultar cada dia a $place.",
+                color = Muted, style = GregalType.bodySmall)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                choices.forEach { (kind, label) ->
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onFollow(kind, "$label · $place") },
+                        modifier = Modifier.testTag("nearby-$kind"),
+                    ) { Text("+ $label", color = Ink) }
+                }
+            }
+        }
+        active.forEach { f ->
+            key(f.id) {
+                FollowCard(lang, f, if (Pagina.luminance() > .5f) StudioTeal else Color(0xFF62E1D2), now, motion, Modifier.fillMaxWidth()) { onUnfollow(f.id) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun GlanceFollows(
     lang: String, follows: List<AvuiFollow>, winds: List<Wind>, now: ZonedDateTime, motion: Boolean,
@@ -593,10 +639,10 @@ private fun AddPill(lang: String, onAdd: () -> Unit) {
 private fun FollowCard(lang: String, f: AvuiFollow, accent: Color, now: ZonedDateTime, motion: Boolean, modifier: Modifier, onRemove: () -> Unit) {
     val shape = GregalShape.lg
     val uri = LocalUriHandler.current
-    val countdown = GlanceLogic.countdown(lang, f.at, now)
+    val countdown = if (f.isNearby) "" else GlanceLogic.countdown(lang, f.at, now)
     val live = countdown == tr(lang, "app.avui.glance.live")
     Column(
-        modifier.width(236.dp).fillMaxHeight().clip(shape)
+        modifier.then(if (f.isNearby) Modifier else Modifier.width(236.dp).fillMaxHeight()).clip(shape)
             .background(SuperficieAlta.copy(alpha = .5f))
             .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 12.dp).testTag("glance-follow-${f.id}"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -642,11 +688,16 @@ private fun FollowCard(lang: String, f: AvuiFollow, accent: Color, now: ZonedDat
                 Text(countdown, color = Ink, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             if (f.detail.isNotBlank()) Text(f.detail, color = Muted, style = GregalType.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (f.url.isNotBlank()) Row(
-                Modifier.clip(GregalShape.pill).clickable { uri.openUri(f.url) }.padding(vertical = 4.dp),
+            val source = remember(f.url) {
+                runCatching { java.net.URI(f.url) }.getOrNull()?.takeIf {
+                    it.scheme in listOf("https", "http") && it.userInfo == null
+                }?.host
+            }
+            if (source != null) Row(
+                Modifier.clip(GregalShape.pill).clickable { runCatching { uri.openUri(f.url) } }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(tr(lang, "app.avui.glance.open"), color = accent, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
+                Text(if (f.isNearby) source else tr(lang, "app.avui.glance.open"), color = accent, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = accent, modifier = Modifier.size(13.dp))
             }
         }

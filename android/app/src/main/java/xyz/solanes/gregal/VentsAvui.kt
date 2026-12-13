@@ -185,7 +185,7 @@ internal fun AvuiTray(
             AvuiSection(lang, key, cards, winds, onAct, onRun)
         }
         Spacer(Modifier.height(24.dp))
-        if (open == 0 && view.done.isEmpty()) {
+        if (open == 0 && view.done.isEmpty() && view.glance.follows.none { it.isNearby && it.title.isNotBlank() }) {
             Text(tr(lang, "app.avui.empty"), color = Muted, style = GregalType.body, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).testTag("avui-empty"))
         } else AvuiEnd(lang, view.done.size)

@@ -111,7 +111,13 @@ internal fun todayPreviewText(lang: String, view: AvuiView?, now: java.time.Zone
         .filter { it.first.toLocalDate() == now.toLocalDate() }
         .minByOrNull { it.first }?.second
     if (event != null) return GlanceLogic.eventTime(lang, event, now.zone) + " · " + event.title
-    return firstOpen(view.fyi) ?: firstOpen(view.ahead) ?: fallback
+    val nearby = view.glance.follows.firstOrNull { follow ->
+        if (!follow.isNearby || follow.title.isBlank()) return@firstOrNull false
+        val at = GlanceLogic.time(follow.at, now.zone) ?: return@firstOrNull false
+        if (follow.kind == "local_news") !at.isAfter(now) && !at.isBefore(now.minusHours(72))
+        else at.isAfter(now) && at.isBefore(now.plusDays(14))
+    }
+    return firstOpen(view.fyi) ?: nearby?.title ?: firstOpen(view.ahead) ?: fallback
 }
 
 @Composable

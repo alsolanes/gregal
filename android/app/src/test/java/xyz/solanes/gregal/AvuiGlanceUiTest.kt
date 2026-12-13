@@ -71,6 +71,23 @@ class AvuiGlanceUiTest {
         }
     }
 
+    @Test fun localFollowsAreOptIn() {
+        show(view(glance()))
+        assertTrue(follows.isEmpty())
+        ui.onNodeWithTag("nearby-local_news").performScrollTo().performClick()
+        ui.onNodeWithTag("nearby-local_events").performScrollTo().performClick()
+        assertEquals(listOf("local_news" to "Notícies locals · Girona", "local_events" to "Activitats · Girona"), follows)
+    }
+
+    @Test fun activeLocalNewsShowsSourceWithoutDuplicateButton() {
+        val news = glanceFollow(AvuiFollowDto("local", "local_news", "Notícies locals · Girona",
+            title = "Exemple", url = "https://example.org/article"))
+        show(view(glance().copy(follows = listOf(news))))
+        ui.onNodeWithTag("nearby-local_news").assertDoesNotExist()
+        ui.onNodeWithText("example.org").assertExists()
+        ui.onNodeWithTag("nearby-local_events").assertExists()
+    }
+
     @Test fun segueixUnaCosaNovaDesDeLaPantalla() {
         show(view(glance()))
         ui.onNodeWithTag("glance-add").performScrollTo().performClick()
