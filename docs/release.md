@@ -18,6 +18,11 @@ that builds assets lives in `.github/workflows/release.yml`.
    empty `## Unreleased` stays on top). If `android/` changed, bump the
    Vents version by hand in the same PR (step 4). Open a PR; the Quality workflow
    runs `node scripts/release.cjs check`, which fails if any of these drift.
+   The required **Gregal checks** job verifies the source audit, release
+   metadata and Android Vents build and tests. When a PR changes only Android,
+   the changelog and version fields, it skips the server and desktop matrices.
+   Other changes require both matrices. The tag workflow verifies the packages
+   without repeating the PR test suites.
 3. **Merge, then tag** `main`:
 
    ```

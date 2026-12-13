@@ -48,11 +48,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: go test ./...
-      - run: go vet ./...
+      # Quality already tested the merged source. Verify the actual packages here.
       - run: npm ci
         working-directory: desktop
-      - run: node --experimental-vm-modules --test internal/web/*.test.js internal/web/app/*.test.cjs desktop/*.test.js scripts/*.test.cjs
       - run: node node_modules/electron/install.js
         working-directory: desktop
       - run: npm audit --audit-level=high
@@ -62,7 +60,6 @@ jobs:
         working-directory: desktop
       - name: Verify update metadata
         run: node desktop/verify-release.js output/release
-        working-directory: desktop
       - uses: actions/upload-artifact@v4
         with:
           name: windows
