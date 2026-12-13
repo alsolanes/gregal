@@ -98,6 +98,22 @@ class VentsShotsTest {
             WindThread("xaloc", "company-xaloc", "Música per al vídeo", now.minusDays(1).toString(), 2))
     }
 
+    @Test fun studioNearby() {
+        val now = java.time.OffsetDateTime.now()
+        val news = AvuiFollow("local", "local_news", "Notícies locals · Girona",
+            title = "La biblioteca amplia l’horari de cap de setmana", at = now.minusHours(1).toString(),
+            detail = "La sala d’estudi també obrirà els dissabtes a la tarda.", url = "https://example.org/biblioteca")
+        val view = AvuiView(now.toLocalDate().toString(), emptyList(), emptyList(), emptyList(), emptyList(),
+            0, AvuiSettings(place = "Girona", follows = listOf(news)),
+            AvuiGlance(weather = AvuiWeather("Girona", 14.0, 9.0, 17.0, 0.0, emptyList(), 1, "07:40", "17:30"),
+                follows = listOf(news)))
+        show(false) {
+            AvuiTray("ca", view, emptyList(), false, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, greeting = "Bon dia, Anna")
+        }
+        ui.mainClock.advanceTimeBy(600)
+        save("studio-nearby")
+    }
+
     @Test fun studioChats() {
         setUp()
         show(false) { VentsHome(vm, "ca", openDrawer = {}, openPet = {}) }

@@ -70,6 +70,9 @@ data class LocalInfo(
     val voice: Boolean = false,
     val catalog: List<LocalTopic> = emptyList(),
     val nextDueAt: String = "",
+    val learn: Boolean = false,
+    val smart: Boolean = false,
+    val scores: Map<String, Int>? = null,
 )
 
 /** Una cosa trobada a «Prova-ho ara». */
@@ -119,6 +122,10 @@ object LocalJson {
             frequency = s.optString("frequency").takeIf { it in FREQUENCIES } ?: "daily",
             time = s.optString("time").ifBlank { "09:00" },
             wind = s.optString("wind"), voice = s.optBoolean("voice"),
+            learn = s.optBoolean("learn"), smart = s.optBoolean("smart"),
+            scores = o.optJSONObject("scores")?.let { values ->
+                values.keys().asSequence().associateWith { values.optInt(it) }
+            },
             catalog = (0 until cat.length()).mapNotNull { i ->
                 cat.optJSONObject(i)?.let { LocalTopic(it.optString("id"), it.optString("label")) }?.takeIf { it.id.isNotBlank() }
             },
@@ -137,6 +144,7 @@ object LocalJson {
             .put("interests", i.interests).put("avoid", i.avoid)
             .put("radius_km", i.radiusKm).put("frequency", i.frequency).put("time", i.time)
             .put("voice", i.voice)
+        if (i.scores != null) o.put("learn", i.learn).put("smart", i.smart)
         if (i.wind.isNotBlank()) o.put("wind", i.wind)
         if (i.place.label.isNotBlank()) o.put(
             "place",
@@ -151,6 +159,7 @@ object LocalJson {
         val o = JSONObject().put("action", "try")
             .put("topics", JSONArray(i.topics))
             .put("interests", i.interests).put("avoid", i.avoid).put("radius_km", i.radiusKm)
+        if (i.scores != null) o.put("learn", i.learn).put("smart", i.smart)
         if (i.wind.isNotBlank()) o.put("wind", i.wind)
         if (i.place.label.isNotBlank()) o.put(
             "place",
@@ -319,7 +328,7 @@ internal fun LocalInfoCard(
         ) {
             Icon(Icons.Rounded.Place, null, tint = if (base.enabled) p.sea else Muted, modifier = Modifier.size(18.dp))
             Column(Modifier.weight(1f)) {
-                Text(tr(lang, "app.local.title"), color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+                Text(if (lang == "en") "Interests and local alerts" else "Interessos i avisos locals", color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.SemiBold))
                 Text(if (info == null) tr(lang, "app.avui.loading") else LocalLogic.summary(lang, base), color = Muted,
                     style = GregalType.caption, modifier = Modifier.testTag("local-summary"))
             }
@@ -365,6 +374,22 @@ internal fun LocalInfoCard(
         }
         LocalField(draft.interests, { draft = draft.copy(interests = it) }, tr(lang, "app.local.interests"), Modifier.fillMaxWidth())
         LocalField(draft.avoid, { draft = draft.copy(avoid = it) }, tr(lang, "app.local.avoid"), Modifier.fillMaxWidth())
+        val en = lang == "en"
+        if (draft.scores != null) {
+            Text(if (en) "Separate keywords with commas. Exclusions come first."
+                else "Separa les paraules amb comes. Les exclusions tenen prioritat.", color = Muted, style = GregalType.caption)
+            PreferenceSwitch(if (en) "Learn from my votes" else "Aprèn dels meus vots",
+                if (en) "Use the last 30 days of votes on local digest cards to rank topics."
+                else "Ordena els temes del resum local segons els vots dels últims 30 dies.",
+                draft.learn, "local-learn") { draft = draft.copy(learn = it) }
+            if (draft.learn) {
+                val changes = draft.catalog.filter { it.id in draft.topics }.mapNotNull { topic ->
+                    val score = draft.scores?.get(topic.id) ?: 0
+                    if (score == 0) null else (if (score > 0) "↑ " else "↓ ") + topic.label
+                }
+                if (changes.isNotEmpty()) Text(changes.joinToString("  ·  "), color = Ink, style = GregalType.caption)
+            }
+        }
         // Distància i freqüència
         Text(tr(lang, "app.local.distance"), color = Ink, style = GregalType.caption.copy(fontWeight = FontWeight.SemiBold))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -390,6 +415,12 @@ internal fun LocalInfoCard(
             }
             Switch(draft.voice, { draft = draft.copy(voice = it) },
                 colors = SwitchDefaults.colors(checkedTrackColor = p.sea, checkedThumbColor = p.onSea), modifier = Modifier.testTag("local-voice"))
+        }
+        if (draft.voice && draft.scores != null) {
+            PreferenceSwitch(if (en) "Smart alerts" else "Avisos intel·ligents",
+                if (en) "At most one local digest per day, only for matching keywords or positively rated topics. Everything else stays in Today."
+                else "Com a màxim un avís al dia si coincideix amb una paraula clau o un tema ben valorat. La resta queda a Avui.",
+                draft.smart, "local-smart") { draft = draft.copy(smart = it) }
         }
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Checkbox(draft.consent, { draft = draft.copy(consent = it) },
@@ -479,5 +510,16 @@ private fun LocalTryPanel(lang: String, t: LocalTryResult) {
         if (t.dropped > 0) Text(tr(lang, "app.local.tryDropped", t.dropped), color = Muted, style = GregalType.caption)
         if (t.searches.isNotEmpty()) Text(tr(lang, "app.local.trySearched", t.searches.joinToString(", ") { "«" + it + "»" }),
             color = Muted, style = GregalType.caption)
+    }
+}
+
+@Composable
+private fun PreferenceSwitch(title: String, help: String, value: Boolean, tag: String, change: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+            Text(help, color = Muted, style = GregalType.caption)
+        }
+        Switch(value, onCheckedChange = change, modifier = Modifier.testTag(tag))
     }
 }

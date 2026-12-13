@@ -75,7 +75,10 @@ type localPlace struct {
 }
 
 type localSettings struct {
-	Enabled bool `json:"enabled"`
+	Learn     bool  `json:"learn"`
+	Smart     bool  `json:"smart"`
+	LastAlert int64 `json:"last_alert,omitempty"`
+	Enabled   bool  `json:"enabled"`
 	// Consent: quan la persona va acceptar que es fes servir el seu lloc (unix).
 	Consent   int64      `json:"consent,omitempty"`
 	Place     localPlace `json:"place"`
@@ -362,6 +365,15 @@ func (s *Server) localInfoBrief(w companion.Wind, st localSettings, now time.Tim
 			}
 		}
 	}
+	scores := s.localScores(st, now)
+	for _, id := range st.Topics {
+		if scores[id] > 0 {
+			fmt.Fprintf(&b, "Prioritize %s based on recent positive feedback.\n", id)
+		}
+		if scores[id] < 0 {
+			fmt.Fprintf(&b, "Show less of %s based on recent negative feedback.\n", id)
+		}
+	}
 	if st.Interests != "" {
 		b.WriteString("\nTHEY ARE ESPECIALLY INTERESTED IN: " + st.Interests + "\n")
 	}
@@ -433,7 +445,7 @@ func (s *Server) localCards(w companion.Wind, job string, items []localItem, hel
 		t := oneLine(it.Title, 90)
 		c := avuiCard{
 			ID: avuiID(), Wind: w.ID, WindName: w.Name, Source: localSourceName, Job: job,
-			Section: it.Section, Title: it.Title, Why: it.Detail, Body: body,
+			Topic: it.Topic, Section: it.Section, Title: it.Title, Why: it.Detail, Body: body,
 			Actions: []avuiAction{
 				{Label: s.tr("Més detalls", "Tell me more"), Prompt: s.tr("Explica'm més sobre això (font: ", "Tell me more about this (source: ") + it.URL + "): " + t},
 				{Label: s.tr("Recorda-m'ho", "Remind me"), Prompt: s.tr("Recorda-m'ho el dia abans a les 18: ", "Remind me the day before at 18:00: ") + t + " (" + it.URL + ")"},
@@ -483,25 +495,38 @@ func (s *Server) executeLocalInfo(ctx context.Context, job jobs.Job, _ runs.Run)
 	if err != nil {
 		return finish("error", "", friendlyRunError(err.Error()))
 	}
-	items := localPick(parseLocalBlock(res.text), st)
+	parsed := parseLocalBlock(res.text)
+	av := s.avuiSettings()
+	now := time.Now().In(loc)
 	localMu.Lock()
-	st = s.localSettings()
+	current := s.localSettings()
+	if !current.Enabled || current.Consent == 0 || current.Place != st.Place || len(current.Topics) == 0 || current.Wind != st.Wind {
+		localMu.Unlock()
+		return finish("ok", "", "")
+	}
+	st = current
+	scores := s.localScores(st, now)
+	items := localRank(parsed, st, scores)
+	quiet := inQuietHours(now, av.QuietFrom, av.QuietTo) || av.Level == "calm"
+	alert := localAlert(st, items, scores, now, quiet)
+	if alert {
+		st.LastAlert = now.Unix()
+	}
 	st.LastRun = start.Unix()
 	for _, it := range items {
 		st.Seen = append(st.Seen, it.Title)
 	}
-	_ = s.saveLocalSettings(st)
+	err = s.saveLocalSettings(st)
 	localMu.Unlock()
+	if err != nil {
+		return finish("error", "", err.Error())
+	}
 	if len(items) == 0 {
 		return finish("ok", "", "")
 	}
-	// Hores tranquil·les o mode tranquil: a la safata, sense fer sonar res.
-	av := s.avuiSettings()
-	now := time.Now().In(loc)
-	quiet := inQuietHours(now, av.QuietFrom, av.QuietTo) || av.Level == "calm"
 	cards := s.localCards(w, job.ID, items, quiet)
 	text := s.localVoiceText(st, items)
-	if st.Voice {
+	if st.Voice && (!st.Smart || alert) {
 		// Una sola veu per a totes les targetes: porta la primera, la del primer que diu.
 		postWindMessageLinked(s, w, localSourceName, job.ID, text, windMessageLinks{Hold: quiet, Card: cards[0]})
 	}
@@ -597,6 +622,8 @@ func (s *Server) handleWindsLocalLocate(w http.ResponseWriter, r *http.Request) 
 // --- API ---
 
 type localSettingsReq struct {
+	Learn     *bool       `json:"learn"`
+	Smart     *bool       `json:"smart"`
 	Action    string      `json:"action"`
 	Enabled   *bool       `json:"enabled"`
 	Consent   *bool       `json:"consent"`
@@ -647,7 +674,7 @@ func (s *Server) localView() map[string]any {
 			}
 		}
 	}
-	return map[string]any{"settings": st, "seen": seen, "topics": topics, "job": job}
+	return map[string]any{"settings": st, "scores": s.localScores(st, time.Now()), "seen": seen, "topics": topics, "job": job}
 }
 
 func (s *Server) handleWindsLocal(w http.ResponseWriter, r *http.Request) {
@@ -750,6 +777,12 @@ func (s *Server) handleWindsLocal(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.Wind != nil {
 			st.Wind = strings.TrimSpace(*req.Wind)
+		}
+		if req.Learn != nil {
+			st.Learn = *req.Learn
+		}
+		if req.Smart != nil {
+			st.Smart = *req.Smart
 		}
 		if req.Voice != nil {
 			st.Voice = *req.Voice

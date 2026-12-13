@@ -52,6 +52,7 @@ type avuiAction struct {
 }
 
 type avuiCard struct {
+	Topic    string       `json:"topic,omitempty"`
 	ID       string       `json:"id"`
 	Wind     string       `json:"wind"`
 	WindName string       `json:"wind_name"`
