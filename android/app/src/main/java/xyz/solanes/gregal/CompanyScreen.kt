@@ -306,7 +306,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     val sessions by vm.sessions.collectAsState()
     val threads by vm.windThreads.collectAsState()
     LaunchedEffect(tab, conn) {
-        if (tab == "chats") {
+        if (tab == "chats" || tab == NavDest.Today) {
             vm.loadSessions(quiet = true)
             vm.loadWindThreads()
         }
@@ -513,8 +513,23 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 val ww = remember(winds) { weatherWind(winds) }
                 val forecast = ww?.let { weatherMap[it.id] }?.takeIf { it.now != null }
                 LaunchedEffect(conn, ww?.id) { ww?.let { vm.loadWeather(it.id) } }
+                val now by produceState(java.time.ZonedDateTime.now()) {
+                    while (true) {
+                        kotlinx.coroutines.delay(60_000)
+                        value = java.time.ZonedDateTime.now()
+                    }
+                }
+                val projects = remember(sessions, now) { dailyProjects(sessions, now) }
+                val work = remember(windTasks, avui, now) {
+                    val covered = avui?.all.orEmpty().filter { it.state == "open" }.map { it.source }.toSet()
+                    dailyWork(windTasks.orEmpty(), now, covered)
+                }
                 AvuiTray(
                     lang, avui, winds, avuiError,
+                    greeting = dailyGreeting(lang, userName, now.hour),
+                    activity = { DailyActivity(vm, lang, work, now) },
+                    projects = { DailyProjects(vm, lang, projects) },
+                    nightSources = work.night.take(3).map { "feina:${it.id}" }.toSet(),
                     onAct = { id, action -> vm.avuiAct(id, action) },
                     onRun = { card, action -> vm.avuiRun(card, action) },
                     onSettings = { s, tune -> vm.saveAvuiSettings(s, tune) },

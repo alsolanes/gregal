@@ -140,18 +140,26 @@ internal fun AvuiTray(
     onPlace: (String) -> Unit = {},
     /** Per què no s'ha pogut desar el lloc o un seguiment (el que diu el servidor). */
     glanceMessage: String? = null,
+    greeting: String = "",
+    activity: @Composable () -> Unit = {},
+    projects: @Composable () -> Unit = {},
+    nightSources: Set<String> = emptySet(),
 ) {
     val p = LocalPal.current
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 32.dp).testTag("avui-tray"),
     ) {
+        if (greeting.isNotBlank()) Text(greeting, color = Ink, style = GregalType.title,
+            modifier = Modifier.padding(start = 4.dp, top = 8.dp))
         Text(
-            AvuiLogic.dateLabel(lang, view?.date.orEmpty()), color = Ink,
-            style = GregalType.title.copy(fontSize = GregalSize.display, lineHeight = 32.sp, letterSpacing = (-0.5).sp),
+            AvuiLogic.dateLabel(lang, view?.date.orEmpty()), color = Muted,
+            style = GregalType.bodySmall,
             modifier = Modifier.padding(start = 4.dp, top = 8.dp).testTag("avui-date"),
         )
+        activity()
         if (view == null) {
+            projects()
             Text(tr(lang, if (error) "app.avui.loadError" else "app.avui.loading"), color = Muted,
                 style = GregalType.bodySmall, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
             if (error) TextButton(onClick = onRetry) { Text(tr(lang, "app.avui.retry"), color = p.sea) }
@@ -164,10 +172,16 @@ internal fun AvuiTray(
             Icon(Icons.Rounded.Bedtime, null, tint = Muted, modifier = Modifier.size(14.dp))
             Text(tr(lang, "app.avui.held", view.held), color = Muted, style = GregalType.caption)
         }
-        AvuiBrief(lang, view, winds, onRun)
+        AvuiSection(lang, "now", view.now, winds, onAct, onRun)
+        val hasAgenda = view.glance.events.isNotEmpty() || view.glance.weather != null || weather != null
+        if (!hasAgenda) projects()
+        val completed = view.done.filterNot { it.source in nightSources }
+        if (completed.isNotEmpty()) AvuiBrief(lang, view.copy(now = emptyList(), fyi = emptyList(),
+            ahead = emptyList(), done = completed), winds, onRun)
         AvuiGlanceSection(lang, view, winds, onFollow, onUnfollow, onPlace, windWeather = weather, message = glanceMessage)
+        if (hasAgenda) projects()
         val open = view.openCount
-        listOf("now" to view.now, "fyi" to view.fyi, "ahead" to view.ahead).forEach { (key, cards) ->
+        listOf("fyi" to view.fyi, "ahead" to view.ahead).forEach { (key, cards) ->
             AvuiSection(lang, key, cards, winds, onAct, onRun)
         }
         Spacer(Modifier.height(24.dp))

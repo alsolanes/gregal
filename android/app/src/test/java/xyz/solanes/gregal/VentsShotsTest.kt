@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,6 +104,14 @@ class VentsShotsTest {
         ui.runOnUiThread { studioData() }
         ui.mainClock.advanceTimeBy(900)
         ui.runOnUiThread {
+            val now = java.time.ZonedDateTime.now()
+            val night = now.toLocalDate().minusDays(1).atTime(23, 45).atZone(now.zone).toInstant().toEpochMilli()
+            flow<String>("_usuari").value = "Anna"
+            flow<List<WindTask>?>("_windTasks").value = listOf(WindTask("night", "Còpia de seguretat", "", "wind:gregal",
+                night, night, "done", listOf("Gregal"), emptyList(), "S’han desat 18 fitxers", ""))
+            flow<List<SessionInfo>>("_sessions").value = listOf(1L, 3L).map {
+                SessionInfo("s$it", 5, "", "Millores al formulari de reserves", now.minusDays(it).toInstant().toString(), workspace = "/srv/refugi")
+            }
             flow<AvuiView?>("_avui").value = AvuiView(java.time.LocalDate.now().toString(),
                 listOf(AvuiCard("review", "gregal", "Gregal", "test", "now", "Revisa la web del refugi")),
                 emptyList(), emptyList(), emptyList(), 0, AvuiSettings())
@@ -114,6 +123,9 @@ class VentsShotsTest {
         ui.waitForIdle()
         ui.mainClock.advanceTimeBy(600)
         save("studio-today")
+        ui.onNodeWithText("Mentre dormies").assertExists()
+        ui.onNodeWithText("Reprèn refugi").assertExists()
+        ui.onNodeWithText("Revisa la web del refugi").assertExists()
         ui.onNodeWithTag("avui-date", useUnmergedTree = true).assertExists()
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
         ui.mainClock.advanceTimeBy(600)
