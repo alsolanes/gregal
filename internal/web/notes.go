@@ -476,7 +476,12 @@ func (s *Server) saveNoteOnly(in noteInput, by string) (Note, error) {
 	// Fixar, amagar o bloquejar no és editar: no canvia l'ordre ni l'autor.
 	if creating || in.Title != nil || in.Body != nil || in.Notebook != nil || in.Kind != nil || in.Project != nil || in.Tags != nil {
 		n.EditedBy = by
-		n.Updated = noteNow()
+		// Updated també és la versió de conflicte, encara que el rellotge es repeteixi o reculi.
+		now := time.Now().UTC()
+		if prev, err := time.Parse(time.RFC3339Nano, n.Updated); err == nil && !now.After(prev) {
+			now = prev.UTC().Add(time.Nanosecond)
+		}
+		n.Updated = now.Format(time.RFC3339Nano)
 	}
 	if err := s.writeNoteLocked(n); err != nil {
 		return Note{}, err

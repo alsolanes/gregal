@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"gregal/internal/agent"
 )
@@ -95,10 +96,35 @@ func TestNotesSaveAndReadBack(t *testing.T) {
 
 // Si un vent ha tocat la nota mentre l'usuari l'editava, no es trepitja.
 func TestNotesConflict(t *testing.T) {
+	t.Run("normal", func(t *testing.T) { checkNotesConflict(t, false) })
+	t.Run("clock-rollback", func(t *testing.T) { checkNotesConflict(t, true) })
+}
+
+func checkNotesConflict(t *testing.T, rollback bool) {
+	t.Helper()
 	s := rutinaTestServer(t)
 	n := notesSave(t, s, map[string]any{"title": "Llista", "body": "pa"})
+	if rollback {
+		n.Updated = time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano)
+		notesMu.Lock()
+		err := s.writeNoteLocked(n)
+		notesMu.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := s.runNotesTool(`{"action":"append","id":"` + n.ID + `","text":"llet","wind":"xaloc"}`); err != nil {
 		t.Fatal(err)
+	}
+	if rollback {
+		notesMu.Lock()
+		current, err := s.readNoteLocked(n.ID)
+		notesMu.Unlock()
+		prev, _ := time.Parse(time.RFC3339Nano, n.Updated)
+		next, parseErr := time.Parse(time.RFC3339Nano, current.Updated)
+		if err != nil || parseErr != nil || !next.After(prev) {
+			t.Fatalf("version did not advance: %s -> %s (%v, %v)", n.Updated, current.Updated, err, parseErr)
+		}
 	}
 	code, raw := notesReq(t, s, http.MethodPost, "/api/notes", map[string]any{"action": "save", "id": n.ID, "body": "pa i ous", "base": n.Updated})
 	if code != http.StatusConflict || !strings.Contains(string(raw), "llet") {
