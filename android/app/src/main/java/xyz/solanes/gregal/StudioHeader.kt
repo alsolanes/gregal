@@ -1,6 +1,7 @@
 package xyz.solanes.gregal
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -96,5 +97,45 @@ internal fun ProjectBanner(name: String) {
         }
         Text(name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp,
             modifier = Modifier.align(Alignment.BottomStart).padding(14.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+internal fun todayPreviewText(lang: String, view: AvuiView?, now: java.time.ZonedDateTime): String {
+    val fallback = if (lang == "en") "Open daily summary" else "Obre el resum del dia"
+    if (view == null || view.date != now.toLocalDate().toString()) return fallback
+    fun firstOpen(cards: List<AvuiCard>) = cards.firstOrNull { it.state == "open" && it.title.isNotBlank() }?.title
+    firstOpen(view.now)?.let { return it }
+    val event = view.glance.events.asSequence()
+        .filter { it.title.isNotBlank() && !GlanceLogic.eventPast(it, now) }
+        .mapNotNull { e -> GlanceLogic.time(e.start, now.zone)?.let { it to e } }
+        .filter { it.first.toLocalDate() == now.toLocalDate() }
+        .minByOrNull { it.first }?.second
+    if (event != null) return GlanceLogic.eventTime(lang, event, now.zone) + " · " + event.title
+    return firstOpen(view.fyi) ?: firstOpen(view.ahead) ?: fallback
+}
+
+@Composable
+internal fun TodayPreview(lang: String, view: AvuiView?, open: () -> Unit) {
+    // Update only this row while visible, including when a meeting ends.
+    val nowState = androidx.compose.runtime.produceState(java.time.ZonedDateTime.now()) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            value = java.time.ZonedDateTime.now()
+        }
+    }
+    val now = nowState.value
+    val preview = androidx.compose.runtime.remember(lang, view, now) { todayPreviewText(lang, view, now) }
+    val tint = if (StudioPaper.luminance() > .5f) StudioTeal else Color(0xFF62E1D2)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        .clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = .085f))
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = open)
+        .testTag("today-preview").heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(Icons.Rounded.WbSunny, null, tint = tint)
+        Column(Modifier.weight(1f)) {
+            Text(navLabel(lang, NavDest.Today), color = tint, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(preview, color = Ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.Rounded.ChevronRight, null, tint = tint)
     }
 }

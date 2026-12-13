@@ -297,6 +297,9 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         if (panelShown != null && !stillOpen) { panelShown = null; vm.closeVentsPanel() }
     }
     androidx.activity.compose.BackHandler(enabled = exploreOpen && !manage && open == null && !creator.first) { exploreOpen = false }
+    androidx.activity.compose.BackHandler(enabled = tab == NavDest.Today && !manage && !exploreOpen && open == null && !creator.first) {
+        tab = NavDest.Chats
+    }
     var libraryOpen by remember { mutableStateOf(false) }
     var inboxFilter by rememberSaveable { mutableStateOf("all") }
     val sessions by vm.sessions.collectAsState()
@@ -387,7 +390,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             },
             bottomBar = {
                 if (bottomBarShown(typing, searching)) GregalBottomBar(
-                    lang, if (manage) NavDest.Winds else tab,
+                    lang, if (manage) NavDest.Winds else if (tab == NavDest.Today) NavDest.Chats else tab,
                     onSelect = { dest ->
                         when (dest) {
                             NavDest.Winds -> { searching = false; exploreOpen = false; manage = true }
@@ -423,6 +426,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     } else if (tab == "chats") {
                         StudioHeader(askCopy(lang, tab), lang, openDrawer, userName)
                         StudioSearch(lang, query) { query = it; searching = it.isNotBlank() }
+                    } else if (tab == NavDest.Today) {
+                        GregalTopBar(navLabel(lang, NavDest.Today), lang, onBack = { tab = NavDest.Chats })
                     } else GregalTopBar(if (backHome) askCopy(lang, tab) else tr(lang, "app.vents.title"), lang, onMenu = openDrawer)
                     if (!manage && !searching) {
                         if (tab == "chats" && (winds.isNotEmpty() || sessions.isNotEmpty() || threads.isNotEmpty() || rotllanes.isNotEmpty())) VentsInboxFilters(lang, inboxFilter, unread = newsCount.values.sum()) { inboxFilter = it }
@@ -534,7 +539,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         }
                     }
                     if (winds.isEmpty()) item { VentsEmpty(lang, false) }
-                    items(winds, key = { it.id }) { w ->
+                    items(winds, key = { it.id }, contentType = { "wind-profile" }) { w ->
                         DirectoryRow(lang, w, onProfile = { profile = w }) { manage = false; vm.openVentsChat("wind:" + w.id) }
                     }
                     item {
@@ -571,6 +576,11 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     // Portada: el Ventet fixat a dalt i les converses just a sota. Els
                     // personatges són al directori; programats, biblioteca i feines,
                     // al menú «+»; la feina en marxa, una línia que només surt si n'hi ha.
+                    if (tab == NavDest.Chats && !searching && inboxFilter == "all") {
+                        item(key = "daily-summary", contentType = "today") {
+                            TodayPreview(lang, avui) { tab = NavDest.Today }
+                        }
+                    }
                     if (query.isBlank() && capHome && inboxFilter == "all") item { VentetRow(lang, capUi, summaries["cap"]) { vm.openVentsChat("cap") } }
                     // El Racó: la pàgina que fan els vents sols.
                     if (query.isBlank() && anyRunning) item {
@@ -649,8 +659,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     if (inboxFilter !in listOf("unread", "code", "pinned")) sharedChatRows(
                         sharedChats.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) },
                         sharedBusy, lang) { vm.openVentsChat("shared:$it") }
-                    codeChatRows(codeRows, lang, max = if (inboxFilter == "code") Int.MAX_VALUE else 5,
-                        onOpen = { vm.resumeSession(it) }, onAll = { vm.go(Screen.Sessions); vm.loadSessions() }, working = remote.code)
                     val firstIdle = rows.indexOfFirst { !it.hasMessages }
                     val idleKey = if (query.isBlank() && firstIdle > 0) rows[firstIdle].key else null
                     // Grups: favorits a dalt, després les seccions temàtiques, i la
@@ -672,6 +680,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             InboxRow(entry, null)
                         }
                     }
+                    codeChatRows(codeRows, lang, max = if (inboxFilter == "code") Int.MAX_VALUE else 5,
+                        onOpen = { vm.resumeSession(it) }, onAll = { vm.go(Screen.Sessions); vm.loadSessions() }, working = remote.code)
                 }
             }
         }
@@ -1400,11 +1410,11 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     // al moment (la consulta de novetats és cada 20 s), sense haver de sortir i tornar a entrar.
     val openNews by vm.windNewsCount.collectAsState()
     val openNewsTs = openNews[wind.id]
-    // Amb novetats, el fil s'obre pel primer missatge nou quan el servidor ja les ha donat.
+    // El separador de novetats no canvia la posició inicial del fil.
     val newMarks by vm.windNew.at.collectAsState()
     val newFrom = newMarks[wind.id]
     val ready = msgs.isNotEmpty() && !vm.windNew.pending(wind.id)
-    val listState = rememberChatList("wind:" + wind.id, ready, newFrom)
+    val listState = rememberChatList("wind:" + wind.id, ready, vm.shownWindThread(wind.id))
     LaunchedEffect(openNewsTs) { if (openNewsTs != null) { vm.loadWindChat(wind.id); vm.markWindNewsSeen(wind.id) } }
     // B7: fil visible = novetats llegides a tot arreu; obrir des d'un avís porta al missatge exacte.
     val chatConn by vm.conn.collectAsState()
@@ -3016,8 +3026,10 @@ internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): 
         follow.settling = false
     }
     LaunchedEffect(list, follow) {
-        snapshotFlow { list.layoutInfo to list.isScrollInProgress }.collect { (info, scrolling) ->
-            if (!scrolling && follow.dragged && !list.canScrollForward && list.canScrollBackward) {
+        // Do not observe layout changes or start coroutines on every frame of a drag or fling.
+        snapshotFlow { if (list.isScrollInProgress) null else list.layoutInfo }.collect { info ->
+            if (info == null) return@collect
+            if (follow.dragged && !list.canScrollForward && list.canScrollBackward) {
                 follow.dragged = false
                 follow.stick = true
             }
@@ -3041,9 +3053,6 @@ private fun FollowChatJump(vm: GregalViewModel, link: String, follow: ChatFollow
     }
 }
 
-/** On era cada conversa (primer element visible i desplaçament) mentre l'app viu. */
-internal object ChatPositions { val saved = mutableMapOf<String, Pair<Int, Int>>() }
-
 /** Quant (ms) triga la bombolla enviada a entrar lliscant: prou per seguir-la amb la vista, sense fer esperar. */
 internal const val ChatGlideMs = 220
 
@@ -3060,42 +3069,20 @@ internal fun Modifier.keepChatEnd(follow: ChatFollowState): Modifier = layout { 
 /** Índex inicial «pel final»: la llista el retalla a l'últim element i omple cap amunt. */
 private const val OpenAtEnd = Int.MAX_VALUE / 2
 
-/**
- * La llista d'una conversa: si ja hi has estat en aquesta execució, on la vas
- * deixar; si no, quan té contingut ([ready]), pel final o pel primer missatge
- * nou ([firstNew]), de cop.
- *
- * La llista neix ja al seu lloc. Abans naixia a dalt de tot i saltava al final un
- * fotograma després: en obrir un xat es veia el principi del fil i es componien
- * dues pantalles de missatges (les de dalt, per no res) en plena transició.
- */
+/** Obre cada fil pel final, sense recuperar la posició d’una visita anterior.
+ * El destí de les notificacions continua sent el xat, encara que canviï el fil. */
 @Composable
-internal fun rememberChatList(id: String, ready: Boolean, firstNew: Int? = null): LazyListState {
-    val start = remember(id) { ChatPositions.saved[id] }
-    // Un cop té contingut ja no es torna a crear, encara que [ready] torni a caure.
-    val born = remember(id) { booleanArrayOf(false) }
-    if (ready) born[0] = true
-    val list = remember(id, start != null || born[0]) {
-        when {
-            start != null -> LazyListState(start.first, start.second)
-            ready -> LazyListState(firstNew ?: OpenAtEnd)
-            // La còpia del mòbil mentre el servidor diu quins són els nous: pel final, que és on arribaran.
-            else -> LazyListState(OpenAtEnd)
-        }
-    }
-    val current by rememberUpdatedState(list)
-    LaunchedEffect(id, ready) {
-        if (!ready || id in ChatPositions.saved) return@LaunchedEffect
+internal fun rememberChatList(id: String, ready: Boolean, thread: String = ""): LazyListState {
+    // Si l’historial arriba més tard, no reutilitzem la posició de la pantalla buida.
+    val opened = remember(id, thread) { booleanArrayOf(false) }
+    val list = remember(id, thread, ready || opened[0]) { LazyListState(OpenAtEnd) }
+    LaunchedEffect(list, ready) {
+        if (!ready || opened[0]) return@LaunchedEffect
         snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > 0 }
-        // Un avís vol un missatge concret: obrir pel final el taparia i el
-        // focus (FocusMessageEffect) hi ha de poder arribar. Abans, qui tocava
-        // un avís d'una novetat vella acabava al final del fil.
-        if (MessageFocus.request.value?.target == id) return@LaunchedEffect
-        if (firstNew != null) list.scrollToItem(firstNew) else list.scrollToLatest()
-        ChatPositions.saved[id] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
-    }
-    DisposableEffect(id) {
-        onDispose { if (id in ChatPositions.saved) ChatPositions.saved[id] = current.firstVisibleItemIndex to current.firstVisibleItemScrollOffset }
+        opened[0] = true
+        if (MessageFocus.request.value?.target != id && !list.isScrollInProgress) {
+            list.scrollToLatest()
+        }
     }
     return list
 }

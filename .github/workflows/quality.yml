@@ -1,5 +1,9 @@
 name: Quality
-on: [push, pull_request]
+on:
+  pull_request:
+concurrency:
+  group: quality-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -26,6 +30,12 @@ jobs:
       - run: python -m unittest discover -s python/tests
       - run: node --test scripts/audit-public.test.cjs
       - run: node scripts/verify-vendor.cjs
+      - name: Use a native Windows temp path for Go fixtures
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
       - run: go test ./...
       - run: go vet ./...
       - name: Race detection on Linux

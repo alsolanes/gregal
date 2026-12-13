@@ -28,7 +28,6 @@ class WindFlightTest {
 
     // On era cada xat viu a tot el procés: cada prova obre el seu pel final i no deixa
     // a les altres classes el xat de Xaloc pujat a dalt.
-    @org.junit.Before @org.junit.After fun forgetPositions() = ChatPositions.saved.clear()
 
     private fun vmWith(msgs: Int): GregalViewModel {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())

@@ -45,8 +45,6 @@ class WindReplyInPlaceTest {
 
     /** El xat obert amb [turns] torns i el vent treballant en la resposta a «I ara què?». */
     private fun open(turns: Int) {
-        // La posició desada és de tot el procés: un altre test amb el mateix vent hi deixa la seva.
-        ChatPositions.saved.clear()
         // Port tancat: l'historial no es demana a cap servidor de veritat.
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(Conn("127.0.0.1", "9", "t")) }
         chats = flow(vm, "_windChat")

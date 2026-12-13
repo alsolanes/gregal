@@ -117,6 +117,22 @@ class CodeInboxTest {
         }
     }
 
+    @Test fun windChatsAppearAboveCodeSessions() {
+        FakeGregal { path ->
+            when {
+                path == "/api/winds" -> """{"winds":[{"id":"brisa","name":"Brisa","color":"#A8CDE2","role":"recerca"}]}"""
+                path.startsWith("/api/sessions") -> sessionsJson
+                else -> "{}"
+            }
+        }.use { server ->
+            chats(server)
+            idleUntil { ui.onAllNodesWithText("Brisa").fetchSemanticsNodes().isNotEmpty() }
+            val wind = ui.onNodeWithText("Brisa").fetchSemanticsNode().boundsInRoot
+            val code = ui.onNodeWithText("Login rebutja tokens caducats").fetchSemanticsNode().boundsInRoot
+            assertTrue("Vents before code", wind.bottom <= code.top)
+        }
+    }
+
     @Test fun theCodeFilterLeavesOnlyCodeConversations() {
         server().use { server ->
             chats(server)

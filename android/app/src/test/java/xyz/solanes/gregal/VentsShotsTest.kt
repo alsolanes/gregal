@@ -6,6 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -100,7 +102,19 @@ class VentsShotsTest {
         show(false) { VentsHome(vm, "ca", openDrawer = {}, openPet = {}) }
         ui.runOnUiThread { studioData() }
         ui.mainClock.advanceTimeBy(900)
+        ui.runOnUiThread {
+            flow<AvuiView?>("_avui").value = AvuiView(java.time.LocalDate.now().toString(),
+                listOf(AvuiCard("review", "gregal", "Gregal", "test", "now", "Revisa la web del refugi")),
+                emptyList(), emptyList(), emptyList(), 0, AvuiSettings())
+        }
+        ui.mainClock.advanceTimeBy(300)
         save("studio-chats")
+        ui.onNodeWithTag("today-preview").performClick()
+        ui.mainClock.advanceTimeBy(600)
+        ui.onNodeWithTag("avui-tray").assertExists()
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.mainClock.advanceTimeBy(600)
+        ui.onNodeWithTag("today-preview").assertExists()
     }
 
     @Test fun studioDirectory() {
@@ -132,7 +146,6 @@ class VentsShotsTest {
 
     private fun aprovacio(dark: Boolean) {
         setUp()
-        ChatPositions.saved["wind:xaloc"] = 0 to 0
         flow<Set<String>>("_windBusy").value = setOf("xaloc")
         show(dark) { WindConversation(vm, "ca", xaloc, onBack = {}) }
         save("aprovacio-" + if (dark) "fosc" else "clar")

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.3 - 2026-12-13 - Torna Avui, xats al dia i desplaçament més fluid
+
+- **Avui.** Recupera el resum des de Xats amb una vista prèvia de les prioritats i accés al temps, el calendari i les novetats dels Vents.
+- **Xats.** Entra al final de la conversa, també quan tornes a un fil. Els avisos mantenen el salt al missatge concret. Els xats de Codi apareixen després dels Vents.
+- **Vents.** Retrats lleugers al directori i menys treball durant el desplaçament.
+
 ## v2.1.2 - 2026-12-12 - Connexions més fiables, Flux i renovació de Vents a Android
 
 - **Actualitzacions a Android.** Vents consulta GitHub mentre és obert, reintenta la comprovació si falla la xarxa i només utilitza la còpia local si no pot obtenir un manifest vàlid.
