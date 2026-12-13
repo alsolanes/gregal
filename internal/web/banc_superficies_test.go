@@ -68,6 +68,9 @@ type bancEntorn struct {
 
 func nouBancEntorn(t *testing.T) bancEntorn {
 	t.Helper()
+	// Cada cas crea el mateix vent. No ha de recuperar encàrrecs del cas anterior.
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	t.Setenv("GREGAL_MEMORY", filepath.Join(t.TempDir(), "memory.md"))
 	root := t.TempDir()
 	e := bancEntorn{root: root, proj: filepath.Join(root, "proj"), fora: filepath.Join(root, "fora")}
 	for _, d := range []string{e.proj, e.fora, filepath.Join(root, "projectes")} {
@@ -88,8 +91,6 @@ func nouBancEntorn(t *testing.T) bancEntorn {
 // bancEntornGlobal: identitat de git i substituts per a les ordres que no
 // s'han d'executar mai de debò. Una vegada per test (t.Setenv).
 func bancEntornGlobal(t *testing.T) {
-	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	t.Setenv("GREGAL_MEMORY", filepath.Join(t.TempDir(), "memory.md"))
 	tmp := t.TempDir()
 	gitcfg := filepath.Join(tmp, "gitconfig")
 	if err := os.WriteFile(gitcfg, nil, 0o600); err != nil {
