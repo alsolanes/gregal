@@ -109,9 +109,12 @@ class VentsShotsTest {
         }
         ui.mainClock.advanceTimeBy(300)
         save("studio-chats")
+        ui.mainClock.autoAdvance = true
         ui.onNodeWithTag("today-preview").performClick()
+        ui.waitForIdle()
         ui.mainClock.advanceTimeBy(600)
-        ui.onNodeWithTag("avui-tray").assertExists()
+        save("studio-today")
+        ui.onNodeWithTag("avui-date", useUnmergedTree = true).assertExists()
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
         ui.mainClock.advanceTimeBy(600)
         ui.onNodeWithTag("today-preview").assertExists()

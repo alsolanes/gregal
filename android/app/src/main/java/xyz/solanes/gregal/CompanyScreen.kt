@@ -297,7 +297,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         if (panelShown != null && !stillOpen) { panelShown = null; vm.closeVentsPanel() }
     }
     androidx.activity.compose.BackHandler(enabled = exploreOpen && !manage && open == null && !creator.first) { exploreOpen = false }
-    androidx.activity.compose.BackHandler(enabled = tab == NavDest.Today && !manage && !exploreOpen && open == null && !creator.first) {
+    val showingToday = tab == NavDest.Today && !manage && !searching
+    androidx.activity.compose.BackHandler(enabled = showingToday && !exploreOpen && open == null && !creator.first) {
         tab = NavDest.Chats
     }
     var libraryOpen by remember { mutableStateOf(false) }
@@ -426,7 +427,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     } else if (tab == "chats") {
                         StudioHeader(askCopy(lang, tab), lang, openDrawer, userName)
                         StudioSearch(lang, query) { query = it; searching = it.isNotBlank() }
-                    } else if (tab == NavDest.Today) {
+                    } else if (showingToday) {
                         GregalTopBar(navLabel(lang, NavDest.Today), lang, onBack = { tab = NavDest.Chats })
                     } else GregalTopBar(if (backHome) askCopy(lang, tab) else tr(lang, "app.vents.title"), lang, onMenu = openDrawer)
                     if (!manage && !searching) {
@@ -508,7 +509,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         if (running > 0) WorkStrip(lang, running) { vm.go(Screen.Feina) }
                     },
                 )
-            } else if (!manage && !searching && tab == "today") {
+            } else if (showingToday) {
                 val ww = remember(winds) { weatherWind(winds) }
                 val forecast = ww?.let { weatherMap[it.id] }?.takeIf { it.now != null }
                 LaunchedEffect(conn, ww?.id) { ww?.let { vm.loadWeather(it.id) } }
@@ -578,7 +579,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     // al menú «+»; la feina en marxa, una línia que només surt si n'hi ha.
                     if (tab == NavDest.Chats && !searching && inboxFilter == "all") {
                         item(key = "daily-summary", contentType = "today") {
-                            TodayPreview(lang, avui) { tab = NavDest.Today }
+                            TodayPreview(lang, avui) { vm.openVentsPanel(NavDest.Today) }
                         }
                     }
                     if (query.isBlank() && capHome && inboxFilter == "all") item { VentetRow(lang, capUi, summaries["cap"]) { vm.openVentsChat("cap") } }
