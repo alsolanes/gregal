@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.7 - 2026-12-13 - Avui compacte amb avisos desplegables
+
+- **Avui més compacte.** Consulta les dues primeres prioritats i tres cites. Cada grup d’avisos mostra una entrada i indica quantes en queden.
+- **Desplegables independents.** Obre només el grup que t’interessa. Quan marques una prioritat com a feta, la següent ocupa el seu lloc.
+- **Projectes actius.** Accedeix-hi abans dels seguiments locals.
+
 ## v2.1.6 - 2026-12-13 - A prop teu, interessos i avisos intel·ligents
 
 - **A prop teu.** A Avui pots seguir notícies locals de les últimes 72 hores i activitats dels pròxims 14 dies, amb data i font.

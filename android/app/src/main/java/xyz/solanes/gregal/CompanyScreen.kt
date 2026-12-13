@@ -529,7 +529,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     greeting = dailyGreeting(lang, userName, now.hour),
                     activity = { DailyActivity(vm, lang, work, now) },
                     projects = { DailyProjects(vm, lang, projects) },
-                    nightSources = work.night.take(3).map { "feina:${it.id}" }.toSet(),
+                    nightSources = work.night.map { "feina:${it.id}" }.toSet(),
                     onAct = { id, action -> vm.avuiAct(id, action) },
                     onRun = { card, action -> vm.avuiRun(card, action) },
                     onSettings = { s, tune -> vm.saveAvuiSettings(s, tune) },

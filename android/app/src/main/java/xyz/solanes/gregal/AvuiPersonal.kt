@@ -92,24 +92,25 @@ internal fun DailyActivity(vm: GregalViewModel, lang: String, work: DailyWork, n
         else vm.openVentsChat(if (id.startsWith("wind:") || id.startsWith("rot:")) id else "rot:$id")
     }
     if (asks.isNotEmpty() || work.incidents.isNotEmpty()) {
-        DailyHeading(if (en) "Needs your attention" else "Necessito la teva atenció")
-        if (asks.isNotEmpty()) WindAskCards(vm, lang, Sea, busy = false)
-        work.incidents.take(2).forEach { task ->
-            DailyLink(Icons.Rounded.Warning, Red, task.task,
-                listOf(tr(lang, "app.feines.st.${task.status}"), task.error).filter(String::isNotBlank).joinToString(" · ")) { open(task) }
+        AvuiGroup(lang, "attention", asks.size + work.incidents.size, 1, heading = {
+            DailyHeading(if (en) "Needs your attention" else "Necessito la teva atenció")
+        }) { visible ->
+            if (asks.isNotEmpty()) WindAskCards(vm, lang, Sea, busy = false, maxVisible = visible)
+            work.incidents.take((visible - asks.size).coerceAtLeast(0)).forEach { task ->
+                DailyLink(Icons.Rounded.Warning, Red, task.task,
+                    listOf(tr(lang, "app.feines.st.${task.status}"), task.error).filter(String::isNotBlank).joinToString(" · ")) { open(task) }
+            }
         }
     }
     if (work.night.isNotEmpty()) {
-        DailyHeading(if (en) "While you slept" else "Mentre dormies")
-        work.night.take(3).forEach { task ->
-            val time = java.time.Instant.ofEpochMilli(task.updated).atZone(now.zone).format(DateTimeFormatter.ofPattern("HH:mm"))
-            val detail = listOf(time, task.agents.firstOrNull().orEmpty(), task.result).filter(String::isNotBlank)
-            DailyLink(Icons.Rounded.Bedtime, if (Pagina.luminance() > .5f) Color(0xFF5147A4) else Color(0xFFBEB7FF), task.task, detail.joinToString(" · ")) { open(task) }
-        }
-    }
-    if (work.incidents.size > 2 || work.night.size > 3) {
-        androidx.compose.material3.TextButton(onClick = { vm.go(Screen.Feina) }) {
-            Text(if (en) "See all tasks" else "Totes les feines")
+        AvuiGroup(lang, "night", work.night.size, 1, heading = {
+            DailyHeading(if (en) "While you slept" else "Mentre dormies")
+        }) { visible ->
+            work.night.take(visible).forEach { task ->
+                val time = java.time.Instant.ofEpochMilli(task.updated).atZone(now.zone).format(DateTimeFormatter.ofPattern("HH:mm"))
+                val detail = listOf(time, task.agents.firstOrNull().orEmpty(), task.result).filter(String::isNotBlank)
+                DailyLink(Icons.Rounded.Bedtime, if (Pagina.luminance() > .5f) Color(0xFF5147A4) else Color(0xFFBEB7FF), task.task, detail.joinToString(" · ")) { open(task) }
+            }
         }
     }
 }

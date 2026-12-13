@@ -98,6 +98,29 @@ class VentsShotsTest {
             WindThread("xaloc", "company-xaloc", "Música per al vídeo", now.minusDays(1).toString(), 2))
     }
 
+    @Test fun studioCompact() {
+        val now = java.time.OffsetDateTime.now()
+        val cards = (1..12).map {
+            val title = when (it) {
+                1 -> "Confirma la reserva del refugi"
+                2 -> "Revisa la nova portada"
+                else -> "Recordatori $it"
+            }
+            AvuiCard("rem$it", "gregal", "Gregal", "remind", "now", title)
+        }
+        val events = listOf("Reunió de projecte", "Dinar", "Visita al refugi", "Concert").mapIndexed { i, title ->
+            AvuiEvent(now.plusHours(i + 1L).toString(), "", title, "")
+        }
+        val view = AvuiView(now.toLocalDate().toString(), cards, emptyList(), emptyList(), emptyList(), 0,
+            AvuiSettings(place = "Girona"), AvuiGlance(events = events,
+                weather = AvuiWeather("Girona", 14.0, 9.0, 17.0, 0.0, emptyList(), 1, "07:40", "17:30")))
+        show(false) {
+            AvuiTray("ca", view, listOf(gregal), false, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, greeting = "Bon dia, Anna")
+        }
+        ui.mainClock.advanceTimeBy(600)
+        save("studio-compact")
+    }
+
     @Test fun studioNearby() {
         val now = java.time.OffsetDateTime.now()
         val news = AvuiFollow("local", "local_news", "Notícies locals · Girona",

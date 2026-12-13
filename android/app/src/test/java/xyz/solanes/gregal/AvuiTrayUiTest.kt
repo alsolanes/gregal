@@ -51,6 +51,34 @@ class AvuiTrayUiTest {
         settings = AvuiSettings("22:00", "08:00", "calm", ""),
     )
 
+    @Test fun crowdedGroupsExpandIndependentlyAndRefillAfterDone() {
+        val example = sample()
+        val cards = (1..12).map { example.now.first().copy(id = "now$it", title = "Prioritat $it") }
+        var view by mutableStateOf(example.copy(
+            now = listOf(cards.first().copy(id = "old", state = "done")) + cards,
+            fyi = (1..8).map { example.fyi.first().copy(id = "info$it", title = "Avís $it") }))
+        ui.setContent {
+            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides DarkPal) {
+                AvuiTray("ca", view, winds, false,
+                    onAct = { id, action -> view = AvuiLogic.apply(view, id, action) },
+                    onRun = { _, _ -> }, onSettings = { _, _ -> }, onRetry = {})
+            }
+        }
+        ui.onNodeWithTag("avui-card-now2").assertExists()
+        ui.onNodeWithTag("avui-card-now3").assertDoesNotExist()
+        ui.onNodeWithTag("avui-toggle-now").assertTextContains("Veure’n 10 més").performClick()
+        ui.onNodeWithTag("avui-card-now12").assertExists()
+        ui.onNodeWithTag("avui-card-info2").assertDoesNotExist()
+        ui.onNodeWithTag("avui-toggle-now").performClick()
+        ui.onNodeWithTag("avui-card-now12").assertDoesNotExist()
+        ui.onAllNodesWithTag("avui-done", useUnmergedTree = true)[0].performClick()
+        ui.onNodeWithTag("avui-card-now3").assertExists()
+        ui.onNodeWithTag("avui-toggle-now").assertTextContains("Veure’n 9 més")
+        ui.onNodeWithTag("avui-toggle-fyi").performScrollTo().performClick()
+        ui.onNodeWithTag("avui-card-info8").assertExists()
+        ui.onNodeWithTag("avui-toggle-ahead").assertDoesNotExist()
+    }
+
     @Test fun fetTreuLaTargetaIElsBotonsDecideixen() {
         var view by mutableStateOf(sample())
         val acts = mutableListOf<Pair<String, String>>()
