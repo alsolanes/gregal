@@ -398,82 +398,42 @@ test('the sidebar reads Today · Winds · Work · Saved, then the conversations 
   }
 });
 
-test('Settings is one plain row that opens the settings view, marked on every settings view, and nothing remembers a folded menu', async () => {
-  let shell = 'vents';
-  const f = await boot({ extra: { gregal: { setView: v => { shell = v; }, viewActual: () => shell } } });
-  assert.ok(!f.nav.querySelector('details'), 'nothing folds open in the sidebar');
-  const row = () => byText(f.nav, '.vw-nav-item', 'Settings');
-  assert.equal(row().tagName, 'BUTTON');
-  assert.equal(row().getAttribute('aria-current'), 'false');
-  await row().click(); await settle();
-  assert.match(f.page.querySelector('.vw-top').textContent, /Settings/, 'the settings view');
-  assert.equal(row().getAttribute('aria-current'), 'page');
-  for (const name of ['About you', 'Rules', 'Library', 'Wiki']) {
-    await row().click(); await settle();
-    await byText(f.page.querySelector('.vw-content'), 'button', name).click(); await settle();
-    assert.equal(row().getAttribute('aria-current'), 'page', name + ' is a settings view');
-  }
-  for (const id of ['memoriaPage', 'publicacionsPage']) {
-    shell = id.replace('Page', ''); f.mutate(f.doc.getElementById(id), 'hidden');
-    assert.equal(row().getAttribute('aria-current'), 'page', shell + ' is a settings view');
-  }
-  shell = 'vents';
-  await byText(f.nav, '.vw-nav-item', 'Today').click(); await settle();
-  assert.equal(row().getAttribute('aria-current'), 'false', 'Today is not');
-  for (const file of ['winds-workspace.js', '../profile.go']) assert.ok(!fs.readFileSync(path.join(__dirname, file), 'utf8').includes('gregal_vw_more'), file + ' has no folded-menu key');
-});
-
-// 181: Configuració és una pàgina; cada entrada amb icona, nom i què hi ha, i s'hi torna des de dins.
-const settingsRows = f => f.page.querySelector('.vw-content').querySelectorAll('.vw-settings-row');
 const settingsBoot = (opts = {}) => {
-  const seen = { prefs: 0, shell: 'vents' };
-  const extra = { open: () => null, gregalPanels: { prefs: { obre() { seen.prefs++; } } }, gregal: { setView: v => { seen.shell = v; }, viewActual: () => seen.shell } };
+  const seen = { prefs: [], shell: 'vents', closed: 0 };
+  const extra = { open: () => null, gregalPanels: { prefs: { obre(id) { seen.prefs.push(id); } } }, gregal: { setView: v => { seen.shell = v; }, viewActual: () => seen.shell } };
   return boot({ ...opts, extra, api: r => r.url === '/api/ordinador/viewer' ? { ok: false, status: 404, text: async () => 'no_viewer' } : null }).then(f => Object.assign(f, { seen }));
 };
+const mountPrefs = async (f, id) => {
+  const host = f.doc.createElement('div');
+  await f.window.gregalWindWorkspace.mountSetting(id,host,()=>f.seen.closed++);
+  return host;
+};
 
-test('the settings page lists every section with an icon, its name and one line saying what is inside, in English and Catalan', async () => {
-  for (const [lang, rows] of [['en', [['Preferences', 'Language, appearance, models and connections'], ['About you', 'Tastes, preferences and facts it has learned about you'], ['Rules', 'What it can do alone, what it must ask and what never'], ['Project memory', 'Project notes that every conversation reads'], ['Gregal’s computer', 'Where Gregal works and what you can do there'], ['Library', 'The memory and knowledge of each wind'], ['Wiki', 'Summaries of what was talked about, as pages']]],
-    ['ca', [['Preferències', 'Idioma, aparença, models i connexions'], ['Què sap de tu', 'Gustos, preferències i fets que ha après de tu'], ['Regles', 'Què pot fer sol, què t’ha de preguntar i què mai'], ['Memòria del projecte', 'Notes del projecte que llegeix cada conversa'], ['L’ordinador de Gregal', 'On treballa Gregal i què hi pots fer'], ['Biblioteca', 'La memòria i el coneixement de cada vent'], ['Wiki', 'Resums del que s’ha parlat, en pàgines']]]]) {
-    const f = await settingsBoot({ lang });
-    await byText(f.nav, '.vw-nav-item', lang === 'en' ? 'Settings' : 'Configuració').click(); await settle();
-    assert.equal(f.page.querySelector('.vw-content').querySelector('h1').textContent, lang === 'en' ? 'Settings' : 'Configuració');
-    assert.deepEqual(settingsRows(f).map(r => [r.querySelector('strong').textContent, r.querySelector('small').textContent]), rows, lang);
-    for (const r of settingsRows(f)) { assert.equal(r.tagName, 'BUTTON'); assert.ok(r.querySelector('svg'), r.textContent + ' has an icon'); }
+test('the fallback settings entry opens the shared dialog without replacing the current page', async () => {
+  for (const [lang,label] of [['ca','Configuració'],['en','Settings']]) {
+    const f=await settingsBoot({lang});
+    const before=f.page.querySelector('.vw-content');
+    await byText(f.nav,'.vw-nav-item',label).click(); await settle();
+    assert.deepEqual(f.seen.prefs,[undefined]);
+    assert.equal(f.page.querySelector('.vw-content'),before);
+    assert.equal(f.seen.shell,'vents');
+    const rules=await mountPrefs(f,'windRules');
+    const memory=await mountPrefs(f,'windMemory');
+    assert.equal(rules.querySelectorAll('.vw-rule-add').length,3);
+    assert.ok(memory.querySelector('.vw-apres'));
+    assert.equal(f.seen.closed,0);
   }
 });
 
-test('each settings entry opens what it opened before: Preferences, its view, the project memory page or the computer', async () => {
-  const f = await settingsBoot();
-  const open = async name => { await byText(f.nav, '.vw-nav-item', 'Settings').click(); await settle(); await settingsRows(f).find(r => r.querySelector('strong').textContent === name).click(); await settle(); };
-  await open('Preferences');
-  assert.equal(f.seen.prefs, 1, 'the Preferences dialog');
-  for (const [name, title] of [['About you', 'What it knows about you'], ['Rules', 'Rules'], ['Library', 'What we learn along the way.'], ['Wiki', 'Winds wiki']]) {
-    await open(name);
-    assert.equal(f.page.querySelector('.vw-content').querySelector('h1').textContent, title, name);
-  }
-  await open('Project memory');
-  assert.equal(f.seen.shell, 'memoria');
-  f.seen.shell = 'vents';
-  await open('Gregal’s computer');
-  assert.ok(f.doc.getElementById('workbench').querySelector('.vw-computer-pane'), 'the computer pane');
+test('workspace shortcuts dismiss settings before navigating',async()=>{
+  const f=await settingsBoot();
+  const host=await mountPrefs(f,'windTools');
+  const open=async label=>{await byText(host,'button',label).click();await settle();};
+  await open('Project memory');assert.equal(f.seen.shell,'memoria');
+  await open('Gregal’s computer');assert.ok(f.doc.getElementById('workbench').querySelector('.vw-computer-pane'));
+  assert.equal(f.seen.closed,2);
 });
 
-test('the gear in the sidebar foot opens the settings page, from any page, instead of the Preferences dialog', async () => {
-  const f = await settingsBoot();
-  f.seen.shell = 'raco';
-  const gear = f.doc.getElementById('prefsBtn');
-  let stopped = false;
-  f.doc.dispatchEvent({ type: 'click', target: gear, stopImmediatePropagation() { stopped = true; }, preventDefault() {} });
-  await settle();
-  assert.ok(stopped, 'the Preferences dialog does not open');
-  assert.equal(f.seen.shell, 'vents', 'back to the winds');
-  assert.equal(f.page.querySelector('.vw-content').querySelector('h1').textContent, 'Settings');
-  let other = false;
-  f.doc.dispatchEvent({ type: 'click', target: f.doc.getElementById('ventsPage'), stopImmediatePropagation() { other = true; }, preventDefault() {} });
-  assert.ok(!other, 'other clicks go on as before');
-});
-
-// L'engranatge porta a Configuració i ho diu, també quan l'idioma o les actualitzacions tornen a posar l'etiqueta (via la clau).
 test('in Vents the gear is called Settings, with a key that relabelling keeps; in Codi it is left alone', async () => {
   for (const [lang, label] of [['en', 'Settings'], ['ca', 'Configuració']]) {
     const f = await boot({ lang, extra: { gregalProduct: 'vents' } });
@@ -489,19 +449,17 @@ test('in Vents the gear is called Settings, with a key that relabelling keeps; i
   assert.equal(gear.dataset.i18nTitle, undefined);
 });
 
-test('inside a settings section the header reads Winds / Settings / section, and Settings takes you back', async () => {
-  for (const [lang, names, home] of [['en', ['About you', 'Rules', 'Library', 'Wiki'], 'Settings'], ['ca', ['Què sap de tu', 'Regles', 'Biblioteca', 'Wiki'], 'Configuració']]) {
-    const f = await settingsBoot({ lang });
-    await byText(f.nav, '.vw-nav-item', home).click(); await settle();
-    assert.ok(!byText(f.page.querySelector('.vw-top'), 'button', home), lang + ': on the settings page itself there is nowhere to go back to');
+test('library and wiki breadcrumbs return to the workspace tab of the same dialog', async () => {
+  for (const [lang,names,label] of [['en',['Library','Wiki'],'Settings'],['ca',['Biblioteca','Wiki'],'Configuració']]) {
+    const f=await settingsBoot({lang});
+    const host=await mountPrefs(f,'windTools');
     for (const name of names) {
-      await settingsRows(f).find(r => r.querySelector('strong').textContent === name).click(); await settle();
-      assert.equal(f.page.querySelector('.vw-top').textContent.replace(/\s/g, ''), (lang === 'en' ? 'Winds/' : 'Vents/') + home + '/' + name.replace(/\s/g, ''), lang + ': ' + name);
-      await byText(f.page.querySelector('.vw-top'), 'button', home).click(); await settle();
-      assert.equal(f.page.querySelector('.vw-content').querySelector('h1').textContent, home, lang + ': back from ' + name);
+      await byText(host,'button',name).click();await settle();
+      assert.equal(byText(f.nav,'.vw-nav-item',label).getAttribute('aria-current'),'page');
+      await byText(f.page.querySelector('.vw-top'),'button',label).click();
+      assert.equal(f.seen.prefs.at(-1),'windTools');
     }
-    await byText(f.nav, '.vw-nav-item', lang === 'en' ? 'Today' : 'Avui').click(); await settle();
-    assert.ok(!byText(f.page.querySelector('.vw-top'), 'button', home), lang + ': Today is not a settings section');
+    assert.equal(f.seen.closed,2);
   }
 });
 
@@ -940,11 +898,8 @@ test('the computer has one name: the settings row, the header menu entry and the
   await settle();
   const pc = byText(f.page.querySelector('.vw-more-list'), 'button', 'computer');
   const name = pc.textContent;
-  await byText(f.nav, '.vw-nav-item', 'Settings').click();
-  await settle();
-  assert.ok(f.page.querySelector('.vw-content').querySelectorAll('.vw-settings-row').some(b => b.querySelector('strong').textContent === name), 'the settings row says «' + name + '»');
-  await talkFromCrew(f, 'Gregal');
-  await settle();
+  const host = await mountPrefs(f, 'windTools');
+  assert.ok(byText(host,'button',name));
   await pc.click();
   await settle();
   const pane = f.doc.getElementById('workbench').querySelector('.vw-computer-pane');
@@ -953,16 +908,7 @@ test('the computer has one name: the settings row, the header menu entry and the
   assert.equal(pane.getAttribute('aria-label'), name);
 });
 
-test('the computer row in Settings opens the pane over that page; the start page faces wrap instead of being cut', async () => {
-  const f = await boot({ extra: { open: () => null }, api: r => r.url === '/api/ordinador/viewer' ? { ok: false, status: 404, text: async () => 'no_viewer' } : null });
-  await byText(f.nav, '.vw-nav-item', 'Settings').click();
-  await settle();
-  const row = f.page.querySelector('.vw-content').querySelectorAll('.vw-settings-row').find(b => b.querySelector('strong').textContent === 'Gregal’s computer');
-  assert.ok(row, 'the settings row');
-  await row.click();
-  await settle();
-  assert.ok(f.doc.getElementById('workbench').querySelector('.vw-computer-pane'), 'the pane opens');
-  assert.match(f.page.querySelector('.vw-top').textContent, /Settings/, 'the settings page stays');
+test('the start page faces wrap instead of being cut', () => {
   const wide = fs.readFileSync(path.join(__dirname, 'winds-workspace.css'), 'utf8').match(/@media\(min-width:761px\) \{([^@]*)\}/)?.[1] || '';
   assert.match(wide, /\.vw-start-faces \{[^}]*flex-wrap:wrap/, 'on wide screens every face stays visible');
 });

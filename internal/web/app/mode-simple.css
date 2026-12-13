@@ -34,11 +34,6 @@ html.mode-simple #side .side-vents:hover, html.mode-simple #side .side-vents:foc
 html.mode-simple #side .side-vents { margin-bottom:10px; }
 html.mode-simple #side .side-vents .ui-icon { width:18px; height:18px; flex:none; }
 
-/* El menú del perfil: la marca de l'interruptor només surt si està activat. */
-html body.barra-neta #side .side-me-dev { border-top:1px solid var(--line); border-radius:0 0 7px 7px; margin-top:4px; padding-top:2px; min-height:38px; }
-html body.barra-neta #side .side-me-dev .side-me-check { margin-left:auto; color:var(--accent-hi); visibility:hidden; }
-html body.barra-neta #side .side-me-dev[aria-checked="true"] .side-me-check { visibility:visible; }
-
 /* ---- Capçalera: només el botó de la barra, el títol de la conversa i ⋯ ---- */
 html.mode-simple #top .project-heading,
 html.mode-simple #top #activeWorkspace,

@@ -987,6 +987,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         providerRead++
         _modelMeta.value = ModelMeta()
         _imagesSetting.value = null
+        tempestaLock = kotlinx.coroutines.sync.Mutex()
+        gabinetLock = kotlinx.coroutines.sync.Mutex()
+        selectionLock = kotlinx.coroutines.sync.Mutex()
         _tempestaModels.value = null
         _gabinetModels.value = null
         _providers.value = emptyList()
@@ -2845,7 +2848,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     private var providerRead = 0L
     private var modelRead = 0L
-    private val selectionLock = kotlinx.coroutines.sync.Mutex()
+    private var selectionLock = kotlinx.coroutines.sync.Mutex()
 
     fun loadProviders() {
         val c = _conn.value; val epoch = companionEpoch; val request = ++providerRead
@@ -3988,58 +3991,46 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun loadTempestaModels() {
+    // Each endpoint returns the whole group. Order its reads and writes so
+    // an older response cannot undo another slot's change on screen.
+    private var tempestaLock = kotlinx.coroutines.sync.Mutex()
+    private var gabinetLock = kotlinx.coroutines.sync.Mutex()
+
+    private fun updateAgentModels(
+        lock: kotlinx.coroutines.sync.Mutex,
+        state: MutableStateFlow<Map<String, String>?>,
+        errorKey: String?,
+        request: (GregalApi) -> Map<String, String>,
+    ) {
         val c = _conn.value
+        val epoch = companionEpoch
         viewModelScope.launch {
-            try {
-                val m = withContext(Dispatchers.IO) { c.api().getTempestaModels() }
-                if (_conn.value == c) _tempestaModels.value = m
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (_conn.value == c) notify(appText("app.tempesta.loadFailed", e.message.orEmpty()))
+            lock.withLock {
+                if (!isCompanionOrigin(c, epoch)) return@withLock
+                try {
+                    val models = withContext(Dispatchers.IO) { request(c.api()) }
+                    if (isCompanionOrigin(c, epoch)) state.value = models
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (errorKey != null && isCompanionOrigin(c, epoch)) notify(appText(errorKey, e.message.orEmpty()))
+                }
             }
         }
     }
 
-    /** El servidor valida el model (400 si no el coneix) i torna la tria sencera. */
-    fun setTempestaModel(slot: String, model: String) {
-        val c = _conn.value
-        viewModelScope.launch {
-            try {
-                val m = withContext(Dispatchers.IO) { c.api().setTempestaModel(slot, model) }
-                if (_conn.value == c) _tempestaModels.value = m
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                notify(appText("app.status.modelChange", e.message.orEmpty()))
-            }
-        }
-    }
+    fun loadTempestaModels() =
+        updateAgentModels(tempestaLock, _tempestaModels, "app.tempesta.loadFailed") { it.getTempestaModels() }
 
-    fun loadGabinetModels() {
-        val c = _conn.value
-        viewModelScope.launch {
-            try {
-                val m = withContext(Dispatchers.IO) { c.api().getGabinetModels() }
-                if (_conn.value == c) _gabinetModels.value = m
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                // Un servidor d'abans de la 2.0.3 no en té: la secció no surt.
-            }
-        }
-    }
+    fun setTempestaModel(slot: String, model: String) =
+        updateAgentModels(tempestaLock, _tempestaModels, "app.status.modelChange") { it.setTempestaModel(slot, model) }
 
-    fun setGabinetModel(slot: String, model: String) {
-        val c = _conn.value
-        viewModelScope.launch {
-            try {
-                val m = withContext(Dispatchers.IO) { c.api().setGabinetModel(slot, model) }
-                if (_conn.value == c) _gabinetModels.value = m
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                notify(appText("app.status.modelChange", e.message.orEmpty()))
-            }
-        }
-    }
+    // Older servers have no team preferences, so keep that section hidden.
+    fun loadGabinetModels() =
+        updateAgentModels(gabinetLock, _gabinetModels, null) { it.getGabinetModels() }
+
+    fun setGabinetModel(slot: String, model: String) =
+        updateAgentModels(gabinetLock, _gabinetModels, "app.status.modelChange") { it.setGabinetModel(slot, model) }
 
     /** Model per defecte dels vents: el tria l'usuari, el valida el servidor. */
     fun setWindsModel(model: String) = chooseModel(model, winds = true)

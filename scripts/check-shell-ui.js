@@ -30,7 +30,9 @@ async page => {
   await page.locator('#sideCompact').click();
   await page.waitForFunction(()=>document.getElementById('side').getBoundingClientRect().width<1);
   if((await page.locator('#side').boundingBox()).width>1)throw new Error('Context sidebar did not collapse');
-  if(!await page.locator('#prefsBtn').isVisible() || !await page.locator('#keysBtn').isVisible())throw new Error('Utilities hidden with context');
+  await page.keyboard.press('Control+,');
+  await page.locator('#prefsModal.on').waitFor();
+  await page.keyboard.press('Escape');
   await page.locator('#menu').click();
   if(!await page.locator('#conversationNav').isVisible())throw new Error('Context sidebar did not reopen');
   await page.locator('#navRail [data-view="vents"]').click();
@@ -51,6 +53,6 @@ async page => {
   if(box.x<0 || box.x+box.width>390)throw new Error('Mobile tool dock overflow');
   await page.locator('#toolDockClose').click();
   await page.locator('#sideMore summary').click();
-  if(!await page.locator('#prefsBtn').isVisible())throw new Error('More hides settings');
+  if(await page.locator('#prefsBtn').isVisible())throw new Error('Duplicate settings button');
   await page.screenshot({path:'output/shell-mobile.png',animations:'disabled'});
 }

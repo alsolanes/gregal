@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v2.1.5 - 2026-12-13 - Configuració unificada, activitat de Vents i Qwen local
+
+- **Configuració unificada.** El perfil obre directament el panell de configuració de Codi i Vents. Hi trobaràs les regles, els records i els accessos a l’espai de treball.
+- **Activitat de Vents.** En tornar al xat veuràs el pas actual, el temps transcorregut i si fa estona que no hi ha novetats. També podràs aturar la resposta.
+- **Qwen local.** Instruccions per evitar respostes inventades quan falten dades i avisos sobre comprovacions, fitxers i enllaços sense confirmar.
+- **Respostes i comprovacions.** Gregal distingeix les proves fallides de les que no s’han executat i conserva l’abast de l’última comprovació. Si el model no pot acabar la resposta, el resum parcial mostra l’estat de les accions sense copiar ordres, arguments ni errors interns.
+- **A fons i Amb equip.** Els agents comparteixen la consulta del catàleg i comproven els proveïdors en paral·lel. Els selectors mostren només models de xat i indiquen quan una tria anterior ha desaparegut del catàleg.
+- **Recuperació de connexions.** Pots tornar a carregar els models des del fil o des de Preferències. Android descarta les respostes de la sessió anterior quan et reconnectes.
+
 ## v2.1.4 - 2026-12-13 - Avui personalitzat, feina nocturna i projectes actius
 
 - **Avui.** Salutació personalitzada, agenda ordenada i prioritats sense repetir.

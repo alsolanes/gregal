@@ -114,8 +114,11 @@ html body.shell-winds .vw-message:not(.vw-user) > div > strong, html body.shell-
 html body.shell-winds .vw-thinking { gap:8px; color:var(--muted); font-size:14.5px; }
 html body.shell-winds .vw-thinking > span:first-child { background:linear-gradient(90deg, var(--faint) 0%, var(--ink) 45%, var(--faint) 90%); background-size:220% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:vents-shimmer 2s linear infinite; }
 html body.shell-winds .vw-thinking .vw-thinking-dots { display:none; }
-/* Aturar ja és el botó rodó del compositor: l'«Atura» del costat de la línia sobrava. */
-html body.shell-winds .vw-pending-stop { display:none; }
+/* Mantén espai per a l’acció quan el nom del vent queda ocult. */
+html body.shell-winds .vw-pending:has(.vw-pending-stop:not([hidden])) .vw-thinking { padding-inline-end:78px; text-wrap:balance; }
+@media (max-width:520px) {
+  html body.shell-winds .vw-top .vw-wind-mark[data-mark="working"] { display:none; }
+}
 @keyframes vents-shimmer { from { background-position:110% 0; } to { background-position:-110% 0; } }
 @media (prefers-reduced-motion:reduce) { html body.shell-winds .vw-thinking > span:first-child { animation:none; color:var(--muted); background:none; } }
 

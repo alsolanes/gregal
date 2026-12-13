@@ -12,7 +12,11 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ProviderConnectionTest {
-    @Test fun staleProviderResponseCannotRepopulateAnotherServer() {
+    @Test fun staleProviderResponseCannotRepopulateAnotherServer() = staleResponse(false)
+
+    @Test fun oldAgentSettingsCannotReappearAfterReconnecting() = staleResponse(true)
+
+    private fun staleResponse(reconnect: Boolean) {
         val started = java.util.concurrent.CountDownLatch(1)
         val release = java.util.concurrent.CountDownLatch(1)
         val completed = java.util.concurrent.CountDownLatch(1)
@@ -23,7 +27,7 @@ class ProviderConnectionTest {
                 while (!reader.readLine().isNullOrBlank()) { }
                 started.countDown()
                 release.await(3, java.util.concurrent.TimeUnit.SECONDS)
-                val body = """{"providers":[{"name":"old","has_api_key":true}]}""".toByteArray()
+                val body = """{"providers":[{"name":"old","has_api_key":true}],"models":{"chief":"old/private"}}""".toByteArray()
                 socket.getOutputStream().apply {
                     write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
                     write(body)
@@ -35,10 +39,11 @@ class ProviderConnectionTest {
         try {
             val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
             vm.setConn(Conn("127.0.0.1", server.localPort.toString(), ""))
-            vm.loadProviders()
+            if (reconnect) vm.loadGabinetModels() else vm.loadProviders()
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             assertTrue(started.await(3, java.util.concurrent.TimeUnit.SECONDS))
             vm.setConn(Conn("127.0.0.1", "1", ""))
+            if (reconnect) vm.setConn(Conn("127.0.0.1", server.localPort.toString(), ""))
             release.countDown()
             assertTrue(completed.await(3, java.util.concurrent.TimeUnit.SECONDS))
             repeat(20) {
@@ -46,6 +51,7 @@ class ProviderConnectionTest {
                 Thread.sleep(5)
             }
             assertTrue(vm.providers.value.isEmpty())
+            assertNull(vm.gabinetModels.value)
             assertFalse(vm.needsProvider.value)
         } finally { release.countDown(); server.close(); worker.join(1000) }
     }

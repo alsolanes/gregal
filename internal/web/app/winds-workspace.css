@@ -429,13 +429,6 @@ button.vw-start-row:hover { background:var(--hover); }
 .vw-start-row-copy { display:flex; flex-direction:column; min-width:0; }
 .vw-start-row-copy > strong { color:var(--ink); font-size:var(--t3); font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vw-start-row-copy > small { color:var(--muted); font-size:var(--t2); }
-.vw-settings-list { display:flex; flex-direction:column; gap:2px; max-width:560px; }
-button.vw-settings-row { display:flex; align-items:center; gap:14px; min-height:56px; padding:8px 10px; background:transparent; border:0; border-radius:var(--r-lg); color:var(--ink); text-align:left; cursor:pointer; }
-button.vw-settings-row:hover { background:var(--hover); }
-.vw-settings-row > .vw-nav-svg { width:20px; height:20px; flex:none; color:var(--muted); }
-.vw-settings-copy { display:flex; flex-direction:column; gap:2px; min-width:0; }
-.vw-settings-copy > strong { font-size:var(--t3); font-weight:500; }
-.vw-settings-copy > small { color:var(--muted); font-size:var(--t2); }
 .vw-top > button.vw-crumb { padding:0; background:transparent; border:0; color:inherit; font:inherit; cursor:pointer; }
 .vw-top > button.vw-crumb:hover { color:var(--ink); text-decoration:underline; }
 @media(max-width:760px) { .vw-home { padding-top:28px; } .vw-cards { grid-template-columns:1fr; } }
@@ -2069,7 +2062,6 @@ html body .vw-nav .vw-nav-channel.is-working > .vw-news-dot { display:none; }
 /* Configuració, un sol lloc: a Vents s'hi entra per «Configuració» de la barra lateral. L'engranatge del peu i
    el de la columna d'espais hi portaven també (tres entrades al mateix lloc); a Vents s'amaguen. */
 html body.winds-side #prefsBtn, html body.winds-side .rail-btn.rail-bottom[data-rail="config"] { display:none !important; }
-.vw-settings-sec { margin:22px 0 6px; font-size:var(--t4, 13px); font-weight:600; color:var(--muted); }
 
 /* Un sol accés al compte i a la configuració, fix al peu de Vents. */
 html body.winds-side #side .side-foot .calma-tools {display:none}
@@ -2080,3 +2072,11 @@ html body.winds-side #side #sideMe {width:100%;padding:8px 10px;gap:12px}
 .vw-task-dialog:not([open]),.vw-task-dialog .vw-encarrecs[hidden] {display:none!important}
 .vw-task-dialog .vw-encarrecs {width:100%;margin:0}
 .vw-task-empty {color:var(--muted)}
+
+.vw-progress-delay { margin-top:8px; padding-inline-start:10px; border-inline-start:2px solid #d59c48; color:var(--muted); font-size:var(--t2); font-variant-numeric:tabular-nums; }
+.vw-pending:has(.vw-progress-delay) .vw-thinking-dots { display:none; }
+.vw-messages .vw-pending .vw-pending-stop:not([hidden]) { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); height:28px; background:var(--hover); }
+.vw-pending-stop::before { content:""; width:8px; height:8px; border-radius:2px; background:currentColor; }
+
+html body .vw-wind-mark[data-mark="working"] { max-width:min(36vw,26ch); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vw-messages .vw-pending:has(.vw-progress-delay) .vw-thinking > span:first-child { animation:none; background:none; color:var(--muted); }

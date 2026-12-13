@@ -20,7 +20,6 @@ import { profileSync } from './profile-sync.js';
 import { onboarding } from './onboarding.js';
 import { tempestaPrefs } from './tempesta-prefs.js';
 import { placeInfo, placeText } from './place.js';
-import { placeSwitch } from './place-switch.js';
 import { PREFS_PAGES, resolvePrefsPage, prefsNavPage, prefsPageAvailable, searchPrefsPages } from './prefs-navigation.js';
 
 const $ = id => document.getElementById(id);
@@ -52,6 +51,9 @@ const diu = (m, text, dolent) => { m.textContent = text || ''; m.classList.toggl
 // Títol i descripció de cada grup. Els que han canviat de contingut porten
 // el text aquí; la resta, el d'i18n.js.
 const GRUPS = {
+  windRules: () => [L('Regles', 'Rules'), L('Defineix què pot fer Gregal sol, quan ha de preguntar i què no ha de fer mai.', 'Choose what Gregal can do alone, when to ask and what to never do.')],
+  windMemory: () => [L('Què sap de tu', 'About you'), L('Revisa i esborra els records que els vents fan servir per personalitzar les respostes.', 'Review and delete memories the winds use to personalize replies.')],
+  windTools: () => [L('Espai de treball', 'Workspace'), L('Obre la memòria del projecte, l’ordinador, la biblioteca o la wiki.', 'Open project memory, the computer, library or wiki.')],
   account: () => [L('Compte i connexió', 'Account and connection'), L('Qui ets, on treballa Gregal i on són les teves converses.', 'Who you are, where Gregal works and where your conversations are.')],
   general: () => [T('prefs.group.general'), L('Idioma, conversa, dictat, sincronització i ús quotidià de Gregal.', 'Language, conversation, dictation, sync and everyday use of Gregal.')],
   appearance: () => [L('Aparença i personalització', 'Appearance and personalization'), L('Tema, mida del text i detalls personals de la interfície.', 'Theme, text size and personal touches in the interface.')],
@@ -311,7 +313,6 @@ export const prefs = {
     const modal = $('prefsModal');
     if (modal) modal.onclick = e => { if (e.target.id === 'prefsModal') this.tanca(); };
     desktopUpdates.init();
-    placeSwitch.init();
     plugins.init();
     const cerca = $('prefsSearch');
     if (cerca) cerca.oninput = () => { this.filtra(); if ($('prefsMain')) $('prefsMain').scrollTop = 0; };
@@ -356,20 +357,11 @@ export const prefs = {
     onboarding.init();
   },
 
-  // Les seccions de primer nivell, per a la pàgina Configuració de Vents: cadascuna hi és una fila que
-  // obre la seva secció, en lloc d'una sola fila «Preferències» que obria una altra finestra.
-  seccions() {
-    return ['account', 'general', 'appearance', 'models', 'permissions', 'skills', 'connections', 'plugins', 'server']
-      .filter(id => this.pageAvailable(id))
-      .map(id => [id, GRUPS[id]()[0], GRUPS[id]()[1]]);
-  },
-
   // obre('plugins') hi entra directament al grup que demanis; obre('calendar')
   // (i les altres d'ANCORES), a la secció.
-  obre(grup, detail = false) {
+  obre(grup) {
     const modal = $('prefsModal');
     if (!modal) return;
-    modal.classList.toggle('pf-detail', detail);
     if (!modal.classList.contains('on')) this.tornaFocus = document.activeElement;
     const cerca = $('prefsSearch');
     if (cerca) cerca.value = '';
@@ -381,7 +373,7 @@ export const prefs = {
     // Les posicions només existeixen amb el modal visible.
     this.marcaNav();
     // Des de l'avatar del peu, directament al camp del nom.
-    const focus = detail ? $('prefsClose') : grup === 'name' && $('prefsUserName') || cerca;
+    const focus = grup === 'name' && $('prefsUserName') || cerca;
     if (focus && !(window.matchMedia && window.matchMedia('(pointer:coarse)').matches)) focus.focus();
   },
   ves(grup) {
@@ -519,6 +511,9 @@ export const prefs = {
         '<h3 class="pf-sec">' + esc(L('Experimentals', 'Experimental')) + '</h3>' + funPrefs.kanbanRow() +
         '<div id="prefsVoiceSec" class="pf-sub" hidden><h3 class="pf-sec">' + esc(T('prefs.group.voice')) + '</h3>' + voicePrefs.section() + '</div>'],
       ['server', 'server', cards(['identity', 'accounts', 'powers'])],
+      ...(window.gregalWindWorkspace?.mountSetting && window.gregalProduct !== 'jocs' ? [
+        ['windRules', 'sliders', ''], ['windMemory', 'memoria', ''], ['windTools', 'fitxers', ''],
+      ] : []),
       ['identity', 'palette', brands.section()],
       ['accounts', 'users', '<div id="prefsAccounts" class="pf-sub" hidden></div>'],
       ['powers', 'server', '<div id="prefsPowers" class="pf-sub" hidden></div>'],
@@ -526,7 +521,7 @@ export const prefs = {
     cos.innerHTML =
       '<nav class="pf-nav" aria-label="' + T('prefs.title') + '">' +
       grups.filter(([id]) => !PREFS_PAGES.find(page => page.id === id)?.parent).map(([id, icona]) => {
-        const label = id === 'account' ? L('Personal', 'Personal') : id === 'models' ? L('Agent', 'Agent') : id === 'connections' ? L('Aplicació', 'Application') : '';
+        const label = id === 'windRules' ? L('Vents', 'Winds') : id === 'account' ? L('Personal', 'Personal') : id === 'models' ? L('Agent', 'Agent') : id === 'connections' ? L('Aplicació', 'Application') : '';
         return (label ? '<div class="pf-nav-label">' + esc(label) + '</div>' : '') +
           '<button type="button" data-g="' + id + '" data-prefs-page="' + id + '"><span class="pf-nav-ic" aria-hidden="true">' + icon(icona) + '</span>' + esc(id === 'appearance' ? T('prefs.group.appearance') : GRUPS[id]()[0]) + '</button>';
       }).join('') +
@@ -1006,13 +1001,17 @@ export const prefs = {
     document.querySelectorAll('#prefsBody .pf-nav button').forEach(b => {
       const on = b.dataset.g === prefsNavPage(this.activePage);
       b.classList.toggle('on', on);
-      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (on) {
+        b.setAttribute('aria-current', 'page');
+        if (!$('prefsSearch')?.value) b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      } else b.removeAttribute('aria-current');
     });
   },
 
   pageAvailable(id) {
     const ready = name => { const node = $(name); return !!node && !node.hidden && !!node.childElementCount; };
     return prefsPageAvailable(id, {
+      winds: !!window.gregalWindWorkspace?.mountSetting && window.gregalProduct !== 'jocs',
       admin: this.admin ?? (plugins.loaded() && plugins.isAdmin()),
       accounts: ready('prefsAccounts'), powers: ready('prefsPowers'),
       connected: ready('prefsConnexions'), calendar: ready('prefsConn'),
@@ -1037,6 +1036,10 @@ export const prefs = {
     main.querySelectorAll('.pf-group').forEach(group => {
       const id = group.dataset.g, available = this.pageAvailable(id);
       group.hidden = !!q || !available || id !== this.activePage;
+      if (!group.hidden && id.startsWith('wind') && !group.dataset.mounted) {
+        group.dataset.mounted = 'true';
+        window.gregalWindWorkspace.mountSetting(id, group.querySelector('.pf-gbody'), () => this.tanca());
+      }
       if (available && q) {
         const copy = group.cloneNode(true);
         copy.querySelectorAll('[hidden]').forEach(node => node.remove());

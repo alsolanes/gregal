@@ -80,7 +80,7 @@
     doc.getElementById('sideMeName').textContent = name;
     button.title = label(name, '', lang());
     button.setAttribute('aria-label', label(name, doc.getElementById('statusDot')?.title, lang()));
-    if (root.gregalProduct === 'vents') {
+    if (root.gregalProduct === 'vents' || root.gregalProduct === 'codi') {
       button.title = (lang() === 'ca' ? 'Configuració' : 'Settings') + ' · ' + name;
       button.setAttribute('aria-label', button.title);
     }
@@ -120,11 +120,11 @@
     const boot = () => {
       const button = root.document.getElementById('sideMe');
       if (!button) return;
-      // A Codi l'avatar obre el menú del perfil (app/shell-layout.js); si no, el nom.
+      button.setAttribute('aria-haspopup','dialog');
+      button.setAttribute('aria-controls','prefsModal');
       button.onclick = async () => {
-        if (root.gregalProduct === 'vents') { root.document.getElementById('prefsBtn').click(); return; }
-        if (root.gregalMeMenu) { root.gregalMeMenu.toggle(); return; }
-        const m = await import('./prefs.js'); m.prefs.obre('name');
+        const prefs = root.gregalPanels?.prefs || (await import('./prefs.js')).prefs;
+        prefs.obre();
       };
       paint();
       if (typeof root.api === 'function') load();

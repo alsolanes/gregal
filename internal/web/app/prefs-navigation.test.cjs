@@ -46,3 +46,15 @@ test('account and connection is the first page and the old ways in land on it', 
   assert.equal(prefsPageAvailable('account', {}), true);
   assert.deepEqual(searchPrefsPages('servidor', [{ id: 'account', title: 'Compte i connexió' }]).map(p => p.id), ['account']);
 });
+
+test('wind controls share settings navigation and are searchable only when available', async () => {
+  const {resolvePrefsPage, prefsPageAvailable, searchPrefsPages} = await import('./prefs-navigation.js');
+  const pages = ['windRules','windMemory','windTools'].map(id=>({id}));
+  for (const {id} of pages) {
+    assert.equal(resolvePrefsPage(id),id);
+    assert.equal(prefsPageAvailable(id,{}),false);
+    assert.equal(prefsPageAvailable(id,{winds:true}),true);
+  }
+  assert.equal(searchPrefsPages('biblioteca',pages)[0].id,'windTools');
+  assert.equal(searchPrefsPages('regles',pages)[0].id,'windRules');
+});

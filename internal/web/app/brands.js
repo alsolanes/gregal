@@ -134,7 +134,9 @@ export const brands = {
   },
 
   async load() {
-    state = await call('/api/brands');
+    const next = await call('/api/brands');
+    if (!Array.isArray(next?.brands)) return;
+    state = next;
     styleTag().textContent = state.brands.map(b => b.css).join('');
     this.apply();
   },
