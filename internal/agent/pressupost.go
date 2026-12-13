@@ -152,41 +152,22 @@ func motiuAmable(motiu, lang string) string {
 	case strings.Contains(m, "no side role"):
 		return ""
 	}
-	// Qualsevol altre motiu: retallat net, sense URLs ni adreces internes.
-	return retallaText(strings.Join(strings.Fields(motiu), " "), 120)
+	// Unknown errors may include provider URLs, credentials or response bodies.
+	if ca {
+		return "no s’ha pogut completar la resposta"
+	}
+	return "the reply could not be completed"
 }
 
-// ResumDeFeina és el resum mecànic de l'últim recurs: què s'ha consultat i
-// l'últim text del model. Es fa servir quan la crida final també falla
-// (proveïdor caigut, temps exhaurit): la feina feta no es perd.
 // MotiuAmablePub és el pont públic de motiuAmable per als fronts (web,
 // app): el motiu d'un torn aturat, en frase curta i sense adreces internes.
 func MotiuAmablePub(motiu, lang string) string { return motiuAmable(motiu, lang) }
 
+// ResumDeFeina reports the current turn without raw arguments, model
+// preambles or tool output, which may contain secrets or unexecuted plans.
 func ResumDeFeina(hist []llm.Message, motiu, lang string) string {
 	ca := lang == "ca"
 	motiu = motiuAmable(motiu, lang)
-	var eines []string
-	vistes := map[string]bool{}
-	ultim := ""
-	for _, m := range hist {
-		if m.Role != "assistant" {
-			continue
-		}
-		if t := strings.TrimSpace(m.Content); t != "" {
-			ultim = t
-		}
-		for _, c := range m.ToolCalls {
-			d := c.Function.Name
-			if a := strings.TrimSpace(c.Function.Arguments); a != "" && a != "{}" {
-				d += " " + retallaText(a, 80)
-			}
-			if !vistes[d] {
-				vistes[d] = true
-				eines = append(eines, d)
-			}
-		}
-	}
 	var b strings.Builder
 	if ca {
 		b.WriteString("Resposta parcial: el torn s'ha aturat abans de la resposta final")
@@ -197,33 +178,11 @@ func ResumDeFeina(hist []llm.Message, motiu, lang string) string {
 		b.WriteString(" (" + motiu + ")")
 	}
 	b.WriteString(".\n")
-	if ultim != "" {
-		if ca {
-			b.WriteString("\nÚltim que havia dit el model:\n")
-		} else {
-			b.WriteString("\nLast thing the model said:\n")
-		}
-		b.WriteString(retallaRunes(ultim, 2000) + "\n")
-	}
-	if len(eines) > 0 {
-		if ca {
-			b.WriteString("\nEl que s'ha consultat:\n")
-		} else {
-			b.WriteString("\nWhat was looked at:\n")
-		}
-		const maxEines = 30
-		for i, e := range eines {
-			if i == maxEines {
-				fmt.Fprintf(&b, "- … (+%d)\n", len(eines)-maxEines)
-				break
-			}
-			b.WriteString("- " + e + "\n")
-		}
-	}
+	b.WriteString(partialActivity(hist, ca))
 	if ca {
-		b.WriteString("\nDigues «continua» per reprendre-ho amb la conversa intacta.")
+		b.WriteString("\nDigues «continua» per reprendre la feina.")
 	} else {
-		b.WriteString("\nSay \"continue\" to resume with the conversation intact.")
+		b.WriteString("\nSay \"continue\" to resume the task.")
 	}
 	return b.String()
 }

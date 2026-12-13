@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/llm"
 	"gregal/internal/tools"
 )
@@ -105,7 +106,7 @@ func edits(w http.ResponseWriter, msgs []encMsg) bool {
 		case "user":
 			edita = edita || strings.Contains(c, "EDITA")
 			noprova = noprova || strings.Contains(c, "NOPROVA")
-			sentBack = sentBack || strings.Contains(c, "nothing shows it works")
+			sentBack = sentBack || strings.Contains(c, encarrecCheckPrompt)
 		}
 	}
 	if !edita {
@@ -431,18 +432,26 @@ func TestEncarrecUncheckedEdits(t *testing.T) {
 	obre := encTC("5", "browser", `{"action":"open","url":"http://127.0.0.1:8197/share/x/"}`)
 	captura := encTC("6", "screenshot", `{"target":"page","path":"todo/index.html"}`)
 	publica := encTC("7", "publish", `{"dir":"todo"}`)
+	ok := func(c llm.ToolCall) llm.Message { return agent.ToolMsg(c, "ok") }
+	list := encTC("8", "bash", `{"command":"ls -la"}`)
 	cases := []struct {
 		name string
 		h    []llm.Message
 		want bool
 	}{
-		{"cap canvi", []llm.Message{msg(build)}, false},
-		{"codi sense provar", []llm.Message{msg(build), msg(code)}, true},
-		{"codi i després build", []llm.Message{msg(code), msg(build)}, false},
-		{"només notes", []llm.Message{msg(build), msg(notes)}, false},
-		{"web provada al navegador", []llm.Message{msg(web), msg(publica), msg(obre)}, false},
-		{"web mirada amb una captura", []llm.Message{msg(web), msg(captura)}, false},
-		{"publicar no és provar", []llm.Message{msg(build), msg(web), msg(publica)}, true},
+		{"cap canvi", []llm.Message{msg(build), ok(build)}, false},
+		{"codi sense provar", []llm.Message{msg(build), ok(build), msg(code), ok(code)}, true},
+		{"codi i després build", []llm.Message{msg(code), ok(code), msg(build), ok(build)}, false},
+		{"només notes", []llm.Message{msg(notes), ok(notes)}, false},
+		{"web provada al navegador", []llm.Message{msg(web), ok(web), msg(publica), ok(publica), msg(obre), ok(obre)}, false},
+		{"web mirada amb una captura", []llm.Message{msg(web), ok(web), msg(captura), ok(captura)}, false},
+		{"publicar no és provar", []llm.Message{msg(web), ok(web), msg(publica), ok(publica)}, true},
+		{"llistar no és provar", []llm.Message{msg(code), ok(code), msg(list), ok(list)}, true},
+		{"build sense resultat", []llm.Message{msg(code), ok(code), msg(build)}, true},
+		{"build en paral·lel", []llm.Message{msg(code, build), ok(code), ok(build)}, true},
+		{"build fallida", []llm.Message{msg(code), ok(code), msg(build), agent.ToolMsg(build, "ERROR: exit 1")}, true},
+		{"build en curs", []llm.Message{msg(code), ok(code), msg(build), agent.ToolMsg(build, "[Still running after 5s")}, true},
+		{"edició denegada", []llm.Message{msg(code), agent.ToolMsg(code, "TOOL DENIED: not approved")}, false},
 	}
 	for _, c := range cases {
 		if got := encarrecUnchecked(c.h); got != c.want {
@@ -450,7 +459,7 @@ func TestEncarrecUncheckedEdits(t *testing.T) {
 		}
 	}
 	e := &windEncarrec{r: &windEncarrecRec{}}
-	if e.needsCheck([]llm.Message{msg(code)}, "BLOCKED: falta la clau") {
+	if e.needsCheck([]llm.Message{msg(code), ok(code)}, "BLOCKED: falta la clau") {
 		t.Fatal("una resposta BLOCKED: no torna a la feina")
 	}
 }

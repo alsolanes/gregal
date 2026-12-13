@@ -319,7 +319,7 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				fctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), TimeoutDecisio)
 				defer cancel()
 			}
-			fh := append(append([]llm.Message(nil), hist...), llm.Message{Role: "user", Content: PromptFinalExploracio(cfg.Lang())})
+			fh := append(append([]llm.Message(nil), hist...), llm.Message{Role: "user", Content: synthesisEvidence(hist) + PromptFinalExploracio(cfg.Lang())})
 			out, _, ferr := client.ChatFO(fctx, primary, fallback, fh, rr.Temperature, rr.MaxTokens, nil)
 			out = NetejaFinal(out)
 			if ferr != nil || out == "" {

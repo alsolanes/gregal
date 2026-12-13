@@ -112,7 +112,7 @@ func lotMecanic(res []Execucio) bool {
 		switch r.Call.Function.Name {
 		case "write", "edit", "patch", "todowrite":
 		case "bash":
-			if !esComprovacioCrida(r.Call) {
+			if !esComprovacioCrida(r.Call) || unfinishedCommand(r.Sortida) || notExecuted(r.Sortida) {
 				return false
 			}
 		default:
@@ -211,7 +211,7 @@ func (t *Torn) RepSintesi(content string, err error) []Event {
 }
 
 // resumMecanic tanca el torn amb ResumDeFeina quan el model no ha pogut
-// escriure la síntesi: què s'ha consultat i l'últim que havia dit.
+// escriure la síntesi: l’estat de les accions del torn.
 func (t *Torn) resumMecanic(avisText string) []Event {
 	motiu := t.interromput
 	if motiu == "" && t.esgotat {

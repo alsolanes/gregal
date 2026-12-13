@@ -46,7 +46,7 @@ func SuccessfulEdits(hist []llm.Message) int {
 			continue
 		}
 		out := strings.TrimSpace(m.Content)
-		if strings.HasPrefix(out, "ERROR") || strings.HasPrefix(out, "EINA BLOQUEJADA") || strings.HasPrefix(out, "TOOL ") || strings.HasPrefix(out, "BLOCKED") {
+		if out == "" || out == "(sense sortida)" || notExecuted(out) || jaPodada(out) || strings.HasPrefix(out, "ERROR") || strings.HasPrefix(out, "TOOL ") || strings.HasPrefix(out, "BLOCKED") {
 			continue
 		}
 		n++

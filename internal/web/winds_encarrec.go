@@ -316,7 +316,7 @@ var encarrecMaxChecks = 2
 
 // encarrecCheckPrompt torna el vent a la feina quan vol acabar sense haver
 // comprovat el que ha canviat.
-const encarrecCheckPrompt = "[TASK MODE] Not finished yet: you changed files after the last build or test run, so nothing shows it works. Build it and run its tests or checks now (for a website, load it and check it responds), fix whatever fails and repeat until it passes. Then deliver it and give the final answer with the link."
+const encarrecCheckPrompt = "[TASK MODE] Not finished yet: the last file changes have no confirmed check. If a check is still running, collect its result first. Build it and run its tests or checks now (for a website, load it and check it responds), fix whatever fails and repeat until it passes. Then deliver it and give the final answer with the link."
 
 // encarrecEdits: eines que canvien fitxers del projecte.
 var encarrecEdits = map[string]bool{"write": true, "edit": true, "patch": true}
@@ -330,26 +330,32 @@ var encarrecProse = map[string]bool{".md": true, ".txt": true, ".rst": true, ".a
 // navegador després de l'últim retoc es donava per no comprovada, el torn
 // acabat passava a segon pla («Encara no està») just després de dir «Fet»,
 // i el missatge següent s'hi quedava enganxat.
-var encarrecChecks = map[string]bool{"bash": true, "bash_background": true, "browser": true, "screenshot": true, "app": true}
+var encarrecChecks = map[string]bool{"browser": true, "screenshot": true, "app": true}
 
 // encarrecUnchecked diu si l'historial té canvis de fitxers sense res que
 // els comprovi després (encarrecChecks): la feina no s'ha comprovat. Les
 // notes i els textos (.md, .txt) no compten.
 func encarrecUnchecked(h []llm.Message) bool {
-	edited := false
-	for _, m := range h {
-		for _, c := range m.ToolCalls {
-			switch {
-			case encarrecEdits[c.Function.Name]:
-				if !encarrecProse[strings.ToLower(filepath.Ext(agent.ToolPath(c.Function.Name, c.Function.Arguments)))] {
-					edited = true
-				}
-			case encarrecChecks[c.Function.Name]:
-				edited = false
+	// A check in the same parallel batch may have seen the old file.
+	edit, check := -1, -1
+	for _, outcome := range agent.ToolOutcomes(h) {
+		c := outcome.Call
+		name := c.Function.Name
+		switch {
+		case encarrecEdits[name]:
+			if outcome.HasResult() && !encarrecProse[strings.ToLower(filepath.Ext(agent.ToolPath(name, c.Function.Arguments)))] {
+				edit = outcome.Batch
+			}
+		case outcome.IsCheck() || encarrecChecks[name]:
+			if outcome.HasResult() {
+				check = outcome.Batch
+			}
+			if outcome.Failed() {
+				check = -1
 			}
 		}
 	}
-	return edited
+	return edit >= 0 && check <= edit
 }
 
 // needsCheck: el vent vol acabar sense haver provat el que ha canviat. Si
