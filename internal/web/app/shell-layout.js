@@ -31,6 +31,8 @@
     if(foot) {
       const tools=document.createElement('div'); tools.className='calma-tools';
       for(const id of ['keysBtn','prefsBtn']) if($(id)) tools.append($(id));
+      // Les dreceres i preferències són accessibles des del mateix perfil.
+      if($('sideMe') && root.gregalProduct!=='jocs') tools.hidden=true;
       foot.append(tools);
     }
     const neta=root.gregalProduct==='codi';
@@ -73,47 +75,6 @@
     spaces.addEventListener('toggle',()=>{ try { localStorage.setItem(KEY, spaces.open?'1':'0'); } catch(e) {} });
     spaces.append(rail);
     if(foot) foot.before(spaces); else side.append(spaces);
-    // Perfil: el botó de l'avatar obre un menú (app/user-avatar.js el crida).
-    const me=$('sideMe');
-    if(!foot || !me) return;
-    const menu=document.createElement('div');
-    menu.id='sideMeMenu'; menu.className='side-me-menu'; menu.setAttribute('role','menu'); menu.hidden=true;
-    const item=(btn,key)=>{
-      btn.classList.remove('icon-btn'); btn.classList.add('side-me-item'); btn.setAttribute('role','menuitem');
-      if(!btn.querySelector('.side-me-label')) btn.insertAdjacentHTML('beforeend','<span class="side-me-label" data-i18n="'+key+'"></span>');
-      btn.querySelector('.side-me-label').textContent=title(key);
-      btn.addEventListener('click',()=>close());
-      menu.append(btn);
-    };
-    const profile=document.createElement('button');
-    profile.type='button'; profile.id='sideMeProfile';
-    profile.innerHTML=root.gregalIcon?.('user')||'<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21a8 8 0 0 1 16 0"/></svg>';
-    profile.onclick=async()=>{ const m=await import('./prefs.js'); m.prefs.obre('name'); };
-    item(profile,'me.profile');
-    if($('prefsBtn')) item($('prefsBtn'),'prefs.title');
-    if($('keysBtn')) item($('keysBtn'),'ui.shortcuts');
-    // Interruptor del mode desenvolupador (app/mode-simple.js): el mateix que
-    // a Preferències. Apagat, Gregal és només una conversa.
-    if(root.gregalMode) {
-      const dev=document.createElement('button');
-      dev.type='button'; dev.id='sideMeDev'; dev.setAttribute('role','menuitemcheckbox');
-      dev.innerHTML=(root.gregalIcon?.('sliders')||'')+'<span class="side-me-label" data-i18n="mode.dev"></span><span class="side-me-check" aria-hidden="true">✓</span>';
-      dev.querySelector('.side-me-label').textContent=title('mode.dev');
-      const sync=()=>dev.setAttribute('aria-checked',String(root.gregalMode.isDev()));
-      sync(); document.addEventListener('gregal:mode',sync);
-      document.addEventListener('gregal:idioma',()=>{ dev.querySelector('.side-me-label').textContent=title('mode.dev'); });
-      dev.classList.add('side-me-item','side-me-dev');
-      dev.addEventListener('click',()=>{ root.gregalMode.toggle(); close(); });
-      menu.append(dev);
-    }
-    foot.querySelector('.calma-tools')?.remove();
-    foot.append(menu);
-    me.setAttribute('aria-haspopup','menu'); me.setAttribute('aria-expanded','false');
-    function close(){ if(menu.hidden) return; menu.hidden=true; me.setAttribute('aria-expanded','false'); }
-    function open(){ menu.hidden=false; me.setAttribute('aria-expanded','true'); menu.querySelector('button')?.focus(); }
-    root.gregalMeMenu={toggle(){ menu.hidden ? open() : close(); }, close};
-    document.addEventListener('click',e=>{ if(!menu.hidden && !menu.contains(e.target) && !me.contains(e.target)) close(); });
-    document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !menu.hidden) { close(); me.focus(); } });
   }
   // Capçalera: a la vista només Canvis, Inspector i ⋯; Fitxers i Preview
   // passen al menú ⋯ amb el seu nom (els mateixos botons i gestors).

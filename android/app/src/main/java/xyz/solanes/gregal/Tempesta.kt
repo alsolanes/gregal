@@ -116,7 +116,7 @@ object GabinetModels {
 @Composable
 internal fun TempestaModelsSection(lang: String, chosen: Map<String, String>, models: Map<String, List<String>>,
     slots: List<String> = TempestaModels.SLOTS, keys: String = "app.tempesta", tags: String = "tempesta", onPick: (slot: String, model: String) -> Unit) {
-    val all = models.toSortedMap().flatMap { (provider, ids) -> ids.map { "$provider/$it" } }
+    val all = models.toSortedMap().flatMap { (provider, ids) -> ids.distinct().map { "$provider/$it" } }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(tr(lang, "$keys.help"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
         slots.forEach { slot ->
@@ -135,8 +135,11 @@ internal fun TempestaModelsSection(lang: String, chosen: Map<String, String>, mo
                     DropdownMenu(open, { open = false }) {
                         GregalMenuItem(tr(lang, "$keys.auto"), { open = false; onPick(slot, "") },
                             checked = current.isBlank(), modifier = Modifier.testTag("$tags-option-auto"))
-                        // Un model triat que el proveïdor ja no llista segueix sortint: el servidor fa servir l'automàtic.
-                        (if (current.isNotBlank() && current !in all) listOf(current) + all else all).forEach { m ->
+                        if (current.isNotBlank() && current !in all) {
+                            GregalMenuItem(current, {}, checked = true, enabled = false,
+                                help = if (lang == "en") "Not listed" else "Fora del catàleg")
+                        }
+                        all.forEach { m ->
                             GregalMenuItem(m, { open = false; onPick(slot, m) }, checked = m == current)
                         }
                     }
