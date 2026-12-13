@@ -178,20 +178,19 @@ internal fun AvuiTray(
         val completed = view.done.filterNot { it.source in nightSources }
         if (completed.isNotEmpty()) AvuiBrief(lang, view.copy(now = emptyList(), fyi = emptyList(),
             ahead = emptyList(), done = completed), winds, onRun)
-        AvuiGlanceSection(lang, view, winds, onFollow, onUnfollow, onPlace, windWeather = weather, message = glanceMessage)
+        AvuiGlanceSection(lang, view, winds, onFollow, onUnfollow, onPlace, windWeather = weather, message = glanceMessage, local = local)
         if (hasAgenda) projects()
         val open = view.openCount
         listOf("fyi" to view.fyi, "ahead" to view.ahead).forEach { (key, cards) ->
             AvuiSection(lang, key, cards, winds, onAct, onRun)
         }
         Spacer(Modifier.height(24.dp))
-        if (open == 0 && view.done.isEmpty()) {
+        if (open == 0 && view.done.isEmpty() && view.glance.follows.none { it.isNearby && it.title.isNotBlank() }) {
             Text(tr(lang, "app.avui.empty"), color = Muted, style = GregalType.body, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).testTag("avui-empty"))
         } else AvuiEnd(lang, view.done.size)
         Spacer(Modifier.height(20.dp))
         AvuiSettingsCard(lang, view.settings, onSettings)
-        if (local != null) { Spacer(Modifier.height(12.dp)); local() }
     }
 }
 

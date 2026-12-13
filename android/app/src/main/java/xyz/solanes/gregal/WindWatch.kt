@@ -407,13 +407,19 @@ object WindNotifications {
         return if (rot.isNotEmpty()) "rot:$rot" else "wind:${n.wind}"
     }
 
+    internal fun localDigestPreview(text: String): String {
+        val headline = text.lineSequence().firstOrNull { it.startsWith("- ") } ?: return text
+        return headline.removePrefix("- ").substringBefore(" ([").trim().ifBlank { text }
+    }
+
     fun veu(ctx: Context, n: WindNovetat, origin: String = "") {
         if (Build.VERSION.SDK_INT >= 33 &&
             ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         ensureChannel(ctx)
         val source = NotificationOrigins.effective(ctx, origin)
         val nom = n.name.ifBlank { text(ctx, "app.vents.notif.wind") }
-        val cos = JobSchedule.excerpt(inboxPreview(n.text.take(2400)), 600).ifBlank { text(ctx, "app.notifications.readyBody") }
+        val preview = if (n.source == "local") localDigestPreview(n.text) else n.text
+        val cos = JobSchedule.excerpt(inboxPreview(preview.take(2400)), 600).ifBlank { text(ctx, "app.notifications.readyBody") }
         val target = WindNotifications.targetOf(n)
         val builder = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)

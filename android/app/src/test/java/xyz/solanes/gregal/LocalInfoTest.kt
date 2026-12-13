@@ -30,6 +30,18 @@ class LocalInfoTest {
         "seen":3,"topics":[{"id":"concerts","label":"Concerts i música"},{"id":"festes","label":"Festes majors i populars"},{"id":"news","label":"Notícies locals"}],
         "job":{"id":"local-me","next_due_at":"2026-11-15T18:30:00+01:00"}}"""
 
+    @Test fun localPreferencesAndPreview() {
+        val response = JSONObject(raw).put("scores", JSONObject().put("concerts", 1))
+        response.getJSONObject("settings").put("learn", true).put("smart", true)
+        val info = LocalJson.view(response.toString())
+        assertEquals(1, info.scores?.get("concerts"))
+        val body = LocalJson.body(info)
+        assertTrue(body.getBoolean("smart") && body.getBoolean("learn"))
+        assertFalse(body.has("scores"))
+        assertFalse(LocalJson.body(LocalJson.view(raw)).has("smart"))
+        assertEquals("Concert de jazz", WindNotifications.localDigestPreview("A prop teu, a Vic:\n- Concert de jazz ([font](https://example.org))\n- Mercat"))
+    }
+
     @Test fun llegeixLaVistaIDiuElResum() {
         val i = LocalJson.view(raw)
         assertTrue(i.enabled && i.consent && i.voice)
@@ -81,6 +93,26 @@ class LocalInfoTest {
         assertFalse(LocalJson.body(LocalInfo()).has("place"))
         val p = LocalJson.located("""{"place":{"label":"Vic","region":"Catalunya","source":"device"}}""")
         assertEquals(LocalPlace("Vic", "Catalunya", "", "device"), p)
+    }
+
+    @Test fun preferencesCanBeEnabledAndSaved() {
+        val saved = mutableListOf<LocalInfo>()
+        val info = LocalJson.view(raw).copy(scores = emptyMap())
+        ui.setContent {
+            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides DarkPal) {
+                MaterialTheme(colorScheme = DarkPal.scheme()) {
+                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        LocalInfoCard("ca", info, emptyList(), null, null,
+                            onSave = { saved += it }, onLocate = { _, _ -> }, onLocateFailed = {},
+                            onRun = {}, onForget = {}, startOpen = true)
+                    }
+                }
+            }
+        }
+        ui.onNodeWithTag("local-learn").performScrollTo().assertIsOff().performClick()
+        ui.onNodeWithTag("local-smart").performScrollTo().assertIsOff().performClick()
+        ui.onNodeWithTag("local-save").performScrollTo().performClick()
+        assertTrue(saved.single().learn && saved.single().smart && saved.single().voice)
     }
 
     @Test fun laTargetaDemanaConsentimentIDesa() {

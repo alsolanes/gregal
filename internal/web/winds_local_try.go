@@ -63,6 +63,9 @@ func (s *Server) localTrySettings(req localSettingsReq) localSettings {
 	if req.Topics != nil {
 		st.Topics = *req.Topics
 	}
+	if req.Learn != nil {
+		st.Learn = *req.Learn
+	}
 	if req.Interests != nil {
 		st.Interests = *req.Interests
 	}
@@ -125,7 +128,8 @@ func (s *Server) startLocalTry(req localSettingsReq) (*localTry, error) {
 		}
 		parsed := parseLocalBlock(res.text)
 		fresh := map[string]bool{}
-		for _, it := range localPick(parsed, st) {
+		scores := s.localScores(st, time.Now())
+		for _, it := range localRank(parsed, st, scores) {
 			fresh[localKey(it.Title)] = true
 		}
 		// Amb el mateix filtre que la mirada de debò, però el que ja t'havia
@@ -133,7 +137,7 @@ func (s *Server) startLocalTry(req localSettingsReq) (*localTry, error) {
 		again := st
 		again.Seen = nil
 		items := []localTryItem{}
-		for _, it := range localPick(parsed, again) {
+		for _, it := range localRank(parsed, again, scores) {
 			items = append(items, localTryItem{Section: it.Section, Topic: it.Topic, Title: it.Title, Detail: it.Detail,
 				URL: it.URL, Host: localHost(it.URL), Repeated: !fresh[localKey(it.Title)]})
 		}

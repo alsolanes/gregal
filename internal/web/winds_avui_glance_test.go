@@ -98,3 +98,46 @@ func TestAvuiFollowsArePerAccountAndAWindCanAddOne(t *testing.T) {
 		t.Fatalf("unfollow from chat: %v %+v", err, anna.avuiSettings().Follows)
 	}
 }
+
+func TestAvuiLocalFollows(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	hub := testHubWithUsers(t, "anna", "bert")
+	s := hub.SessionFor(&User{Name: "anna"}, "s1")
+	add := func(kind, label string) avuiSettings {
+		return avuiSettingsPost(t, s, fmt.Sprintf(`{"follow":{"kind":%q,"name":%q}}`, kind, label+" · Girona"))
+	}
+	add("local_news", "Notícies locals")
+	add("local_news", "Notícies locals")
+	st := add("local_events", "Activitats")
+	if len(st.Follows) != 2 || st.Follows[0].Kind != "local_news" || st.Follows[1].Kind != "local_events" {
+		t.Fatal(st.Follows)
+	}
+	now := time.Now().Truncate(time.Second)
+	n := followNews{Title: "Exemple", URL: "https://example.org/agenda"}
+	for _, tc := range []struct {
+		kind  string
+		hours int
+		good  bool
+	}{
+		{"local_news", -72, true}, {"local_news", -73, false}, {"local_news", 1, false},
+		{"local_events", 1, true}, {"local_events", -1, false}, {"local_events", 361, false},
+	} {
+		n.When = now.Add(time.Duration(tc.hours) * time.Hour).Format(time.RFC3339)
+		if freshLocalFollow(tc.kind, n, now) != tc.good {
+			t.Errorf("%+v", tc)
+		}
+	}
+	if err := s.saveFollowNews(st.Follows[1].ID, n); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.glanceFollows(st)[1]; !got.None || got.Title != "" {
+		t.Fatal(got)
+	}
+	n.When = now.Format(time.RFC3339)
+	for _, bad := range []string{"", "https://", "javascript:x", "https://fake@example.org"} {
+		n.URL = bad
+		if freshLocalFollow("local_news", n, now) {
+			t.Error(bad)
+		}
+	}
+}

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.6 - 2026-12-13 - A prop teu, interessos i avisos intel·ligents
+
+- **A prop teu.** A Avui pots seguir notícies locals de les últimes 72 hores i activitats dels pròxims 14 dies, amb data i font.
+- **Interessos i preferències.** Tria els temes del resum de proximitat i exclou paraules. Si actives l’aprenentatge, els vots dels últims 30 dies ajusten l’ordre de les propostes.
+- **Avisos intel·ligents.** Opcionalment, rep com a màxim un avís local al dia quan hi ha una coincidència. Es respecten les hores tranquil·les. Si fas servir un servidor propi, actualitza’l també a la 2.1.6.
+
 ## v2.1.5 - 2026-12-13 - Configuració unificada, activitat de Vents i Qwen local
 
 - **Configuració unificada.** El perfil obre directament el panell de configuració de Codi i Vents. Hi trobaràs les regles, els records i els accessos a l’espai de treball.
