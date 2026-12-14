@@ -1656,6 +1656,7 @@ internal fun instantsDeWorkspace(raw: JsonElement?): Long {
 internal fun parseWorkspaces(raw: String): WorkspacesInfo {
     val o = GregalJson.decodeFromString<WorkspacesDto>(raw)
     return WorkspacesInfo(
+        stack = o.stack,
         current = o.current,
         project = o.project,
         branch = o.branch,
@@ -2224,6 +2225,7 @@ internal class WorkspaceDto(val path: String = "", val name: String = "", val la
 internal class WorkspacesDto(
     val current: String = "", val project: String = "", val branch: String = "",
     val workspaces: List<WorkspaceDto> = emptyList(),
+    val stack: String = "",
 )
 
 @Serializable internal class DirEntryDto(val name: String = "", val path: String = "", val git: Boolean = false)

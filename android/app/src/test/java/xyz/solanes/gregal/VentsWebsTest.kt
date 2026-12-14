@@ -12,6 +12,16 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class VentsWebsTest {
+    @Test fun coverIdentityAndTechnology() {
+        val c = Conn("home","443","token","anna")
+        assertTrue(coverKey(c,"site:abc") != coverKey(c.copy(user="bert"),"site:abc"))
+        assertTrue(coverKey(c,"site:abc") != coverKey(c,"app:abc"))
+        assertEquals("Node.js",projectTech("npm start"))
+        assertEquals("Python",projectTech("python main.py"))
+        assertEquals("",coverDate("invalid"))
+        assertEquals("Go",parseWorkspaces("""{"stack":"Go"}""").stack)
+    }
+
     @Test fun projectsUsePersistentIdsAndExactPaths() {
         val p = ProjectRef("named:refugi", "refugi", "/srv/refugi", "https://example.org/share/refugi/")
         assertTrue(p.matches(WindThread("gregal", "s1", "Un altre títol", project = "named:refugi")))

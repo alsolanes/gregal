@@ -73,32 +73,7 @@ internal fun ProjectOpen(label: String, open: () -> Unit) {
     }
 }
 
-// Decorative cover. Avoid fetching remote pages or exposing private project URLs to thumbnail services.
-@Composable
-internal fun ProjectBanner(name: String) {
-    val sky = listOf(0xFF81C8DC, 0xFFE9BDA8, 0xFFB7B6ED, 0xFF95D9CA)
-    Box(Modifier.fillMaxWidth().heightIn(min = 124.dp)
-        .background(Color(sky[name.hashCode() and 3]), RoundedCornerShape(14.dp))) {
-        androidx.compose.foundation.Canvas(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp))) {
-            val w = size.width
-            val h = size.height
-            drawCircle(Color(0xFFFFE6B6), h * .21f, androidx.compose.ui.geometry.Offset(.74f*w, .35f*h))
-            fun ridge(points: List<Float>, color: Color) {
-                val path = androidx.compose.ui.graphics.Path()
-                path.moveTo(0f, h)
-                points.forEachIndexed { index, y -> path.lineTo(w * index / points.lastIndex, h * y) }
-                path.lineTo(w, h)
-                path.close()
-                drawPath(path, color)
-            }
-            ridge(listOf(.54f,.24f,.46f,.15f,.4f,.55f,.39f,.49f,.31f), Color(0xFF537E96))
-            ridge(listOf(.48f,.64f,.52f,.75f,.49f,.66f,.45f), Color(0xFF285667))
-            ridge(listOf(.76f,.63f,.78f,.7f,.58f), Color(0xFF123C43))
-        }
-        Text(name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp,
-            modifier = Modifier.align(Alignment.BottomStart).padding(14.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
+
 
 internal fun todayPreviewText(lang: String, view: AvuiView?, now: java.time.ZonedDateTime): String {
     val fallback = if (lang == "en") "Open daily summary" else "Obre el resum del dia"

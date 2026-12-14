@@ -53,6 +53,7 @@ internal data class WebItem(
     val detail: String = "",
     val hasApk: Boolean = false,
     val source: String = "",
+    val updated: String = "",
 )
 
 internal data class WebsState(val items: List<WebItem> = emptyList(), val loaded: Boolean = false, val error: String = "")
@@ -104,7 +105,7 @@ internal fun parseWebs(base: String, shares: JSONObject?, apps: JSONObject?, pow
             val id = x.optString("id")
             out += WebItem("site", id, x.optString("title").ifBlank { id.take(8) },
                 absUrl(base, x.optString("url").ifBlank { "/share/$id/" }), "published",
-                detail = x.optInt("files").let { if (it > 0) "$it" else "" }, source = x.optString("source"))
+                detail = x.optInt("files").let { if (it > 0) "$it" else "" }, source = x.optString("source"), updated = x.optString("updated").ifBlank { x.optString("created") })
         }
     }
     apps?.optJSONArray("apps")?.let { a ->
@@ -112,7 +113,7 @@ internal fun parseWebs(base: String, shares: JSONObject?, apps: JSONObject?, pow
             val x = a.optJSONObject(i) ?: continue
             out += WebItem("app", x.optString("id"), x.optString("name").ifBlank { x.optString("id") },
                 absUrl(base, x.optString("url").ifBlank { x.optString("path") }), x.optString("status").ifBlank { "stopped" },
-                detail = x.optString("command"), source = x.optString("dir"))
+                detail = x.optString("command"), source = x.optString("dir"), updated = x.optString("created"))
         }
     }
     powers?.optJSONArray("tunnels")?.let { a ->
@@ -138,6 +139,7 @@ internal data class NamedWeb(
     val canUndo: Boolean = false,
     val latest: Int = version,
     val source: String = "",
+    val updated: String = "",
 )
 
 internal data class NamedWebs(val sites: List<NamedWeb> = emptyList(), val canPublish: Boolean = false, val domain: String = "")
@@ -162,7 +164,7 @@ internal fun parseNamedWebs(base: String, o: JSONObject?): NamedWebs {
             val source = (0 until (versions?.length() ?: 0)).mapNotNull { versions?.optJSONObject(it) }
                 .firstOrNull { it.optInt("n") == latest }?.optString("source").orEmpty()
             out += NamedWeb(name, x.optString("host").ifBlank { name }, absUrl(base, x.optString("url").ifBlank { x.optString("path") }),
-                vis, x.optInt("version"), state, probs, x.optBoolean("canUndo"), latest, source)
+                vis, x.optInt("version"), state, probs, x.optBoolean("canUndo"), latest, source, x.optString("updated"))
         }
     }
     return NamedWebs(out, o.optBoolean("canPublish"), o.optString("domain"))
@@ -175,7 +177,7 @@ private fun shareUrl(ctx: Context, url: String) {
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun NamedWebRow(lang: String, w: NamedWeb, ctx: Context, canPublish: Boolean, review: () -> Unit, stage: () -> Unit, act: (String, String, JSONObject) -> Unit) {
+internal fun NamedWebRow(lang: String, w: NamedWeb, ctx: Context, canPublish: Boolean, review: () -> Unit, stage: () -> Unit, conn: Conn? = null, act: (String, String, JSONObject) -> Unit) {
     var askPublic by remember { mutableStateOf(false) }
     var publish by remember(w.name, w.latest, w.visibility) { mutableStateOf(false) }
     val en = lang == "en"
@@ -186,7 +188,9 @@ internal fun NamedWebRow(lang: String, w: NamedWeb, ctx: Context, canPublish: Bo
             .border(1.dp, Line, RoundedCornerShape(20.dp)).padding(14.dp).testTag("web-named"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ProjectBanner(w.name)
+        ProjectBanner(w.name, "named:"+w.name, conn, lang, w.version, w.updated, "Web")
+        val date = coverDate(w.updated)
+        if (date.isNotEmpty()) Text((if (en) "Updated " else "Actualitzada el ") + date, color = Muted, fontSize = GregalSize.caption)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(dot))
             Text(w.host, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -381,9 +385,12 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     .clip(RoundedCornerShape(16.dp)).background(Sea.copy(alpha = .08f))
                     .clickable { vm.go(Screen.Carpeta) }.padding(14.dp).testTag("projects-active-folder"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(navIcon(NavDest.Projects), null, tint = Sea)
+                    Box(Modifier.width(90.dp)) {
+                        ProjectBanner("", folder?.key ?: "folder:$activeName", conn, lang, compact = true)
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(if (en) "Working folder" else "Carpeta activa", color = Muted, fontSize = 12.sp)
+                        workspace?.stack?.takeIf { it.isNotBlank() }?.let { Text(it, color = Sea, fontSize = 12.sp) }
                         Text(activeName, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                     }
                     Text(if (en) "Change" else "Canvia", color = Sea)
@@ -432,7 +439,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     }
                     items(websites, key = { "named:" + it.name }) { w ->
                         val ref = ProjectRef("named:" + w.name, w.name, w.source, w.url)
-                        NamedWebRow(lang, w, ctx, named.canPublish, { conversation = ref to false }, { staging = ref }, namedAction)
+                        NamedWebRow(lang, w, ctx, named.canPublish, { conversation = ref to false }, { staging = ref }, conn, namedAction)
                         ProjectThreads(vm, ref, lang) { conversation = ref to true }
                     }
                 }
@@ -471,7 +478,19 @@ private fun WebRow(lang: String, w: WebItem, ctx: Context, vm: GregalViewModel) 
             .border(1.dp, Line, RoundedCornerShape(20.dp)).padding(14.dp).testTag("web-" + w.kind),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ProjectBanner(w.name)
+        val connection by vm.conn.collectAsState()
+        val tag = when (w.kind) {
+            "app" -> projectTech(w.detail.lowercase())
+            "site" -> "Web"
+            else -> if (lang == "en") "Tunnel" else "Túnel"
+        }
+        ProjectBanner(w.name, w.kind + ":" + w.id, connection, lang, stamp = w.updated, badge = tag)
+        val date = coverDate(w.updated)
+        if (date.isNotEmpty()) {
+            val label = if (w.kind == "app") (if (lang == "en") "Created " else "Creada el ")
+                else (if (lang == "en") "Updated " else "Actualitzada el ")
+            Text(label + date, color = Muted, fontSize = GregalSize.caption)
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(statusColor(w.status, ok, bad, mid)))
             Text(webCopy(lang, if (w.status == "open") "opened" else w.status), color = Muted, fontSize = GregalSize.caption)

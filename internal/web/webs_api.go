@@ -23,6 +23,7 @@ import (
 //	POST   /api/webs/publishers             {user, allow} (administrador)
 
 func registerWebsRoutes(h *Hub, handle func(string, http.HandlerFunc)) {
+	handle("/api/project-cover/{kind}/{id}", h.route((*Server).handleProjectCover))
 	handle("/api/webs", h.route((*Server).handleWebs))
 	handle("/api/webs/publishers", h.global(adminOnly((*Server).handleWebPublishers)))
 	handle("/api/webs/{name}", h.route((*Server).handleWeb))

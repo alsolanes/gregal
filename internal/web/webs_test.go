@@ -284,6 +284,12 @@ func TestMobileDraftActivation(t *testing.T) {
 	if site["version"] != float64(1) || site["latest"] != float64(2) {
 		t.Fatal(site)
 	}
+	cover := "/api/project-cover/named/forn?version="
+	r.api("bert", "GET", cover+"1", "", 404)
+	r.api("anna", "GET", cover+"2", "", 404)
+	if r.api("anna", "GET", cover+"1", "", 200)["files"].(map[string]any)["index.html"] == nil {
+		t.Fatal("missing cover")
+	}
 	r.api("anna", "POST", "/api/webs/forn/open", `{"preview":true,"version":1}`, 409)
 	r.api("anna", "POST", "/api/webs/forn/open", `{"preview":true,"version":2}`, 200)
 	r.api("bert", "POST", "/api/webs/forn/activate", `{"version":2}`, 404)
