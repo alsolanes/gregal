@@ -22,6 +22,33 @@ class VentsWebsTest {
         assertEquals("Go",parseWorkspaces("""{"stack":"Go"}""").stack)
     }
 
+    @Test fun visualEditsIncludeViewportAndNotesWithoutActivating() {
+        val project = ProjectRef("named:refugi", "refugi", "/srv/refugi")
+        val point = visualLocation(3, true, 400f, 250f, 2560, 40, 600, 2f, false)
+        val prompt = projectPrompt(project,"Canvia el títol",true,false,point,"Usa Astro")
+        assertTrue(prompt.contains("v3 · Escriptori · 1280px"))
+        assertTrue(prompt.contains("x=220, y=425") && prompt.contains("Usa Astro"))
+        assertTrue(prompt.contains("preview=true"))
+        assertTrue(!projectPrompt(project,"Revisa",false,false).contains("Usa Astro"))
+    }
+
+    @Test fun favoritesPrecedeRecentSitesAndUnknownDates() {
+        val dates = mapOf("a" to "2026-01-03T00:00:00Z", "b" to "2026-01-04T00:00:00Z")
+        val ordered = listOf("old", "a", "pin", "b").sortedWith(
+            projectOrder(setOf("pin"), { it }, { dates[it].orEmpty() }))
+        assertEquals(listOf("pin","b","a","old"),ordered)
+    }
+
+    @Test fun onlyConfirmedIncidentsOfferSpecificRepairs() {
+        val data = JSONObject("""{"monitors":{"app:a":{"checked":20,"failures":2,"issue":"service"}},
+          "diagnoses":{"app:a":{"cause":"crash","action":"restart","generation":2}}}""")
+        val item = parseHealth(data).getValue("app:a")
+        assertEquals("Reinicia el servei",item.repairLabel(false))
+        assertTrue(item.copy(failures=1).repairLabel(false)==null)
+        assertTrue(item.copy(diagnosis=JSONObject()).repairLabel(false)==null)
+        assertTrue(item.reason(false).isNotBlank())
+    }
+
     @Test fun projectsUsePersistentIdsAndExactPaths() {
         val p = ProjectRef("named:refugi", "refugi", "/srv/refugi", "https://example.org/share/refugi/")
         assertTrue(p.matches(WindThread("gregal", "s1", "Un altre títol", project = "named:refugi")))
@@ -45,6 +72,10 @@ class VentsWebsTest {
           "versions":[{"n":2,"source":"/srv/old"},{"n":3,"source":"/srv/refugi"}]}]}""")).sites.single()
         assertEquals(2, site.version)
         assertEquals(3, site.latest)
+        assertEquals(listOf(3,2), site.history.map { it.number })
+        assertEquals(2, restoreBody(2).getInt("version"))
+        assertTrue(!restoreBody(2).has("visibility"))
+        assertTrue(projectPrompt(site.projectRef(),"Canvi",true,false).contains("active=v2"))
         assertEquals("/srv/refugi", site.source)
     }
 

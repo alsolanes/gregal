@@ -288,6 +288,9 @@ private fun AvuiCardView(
         // Una vigilància pausada sola (task 146) es reprèn amb l'acció resume: el xat del vent no la pot reprendre.
         if (c.source == "pausa") Row(Modifier.padding(start = 42.dp)) {
             AvuiButton(tr(lang, "app.avui.resume"), null, filled = true, tag = "avui-resume") { onAct(c.id, "resume") }
+        } else if (monitoredKey(c.source) != null) {
+            val label = if (lang == "en") "Open project" else "Obre el projecte"
+            androidx.compose.material3.TextButton(onClick = { onRun(c,AvuiAction(label,"")) }) { Text(label) }
         } else if (c.actions.isNotEmpty()) FlowRow(
             Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

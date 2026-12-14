@@ -140,7 +140,11 @@ internal data class NamedWeb(
     val latest: Int = version,
     val source: String = "",
     val updated: String = "",
+    val history: List<WebRevision> = emptyList(),
 )
+
+internal fun NamedWeb.projectRef() = ProjectRef("named:$name", name, source, url,
+    "active=v$version · latest=v$latest · visibility=$visibility")
 
 internal data class NamedWebs(val sites: List<NamedWeb> = emptyList(), val canPublish: Boolean = false, val domain: String = "")
 
@@ -161,10 +165,13 @@ internal fun parseNamedWebs(base: String, o: JSONObject?): NamedWebs {
             val state = x.optString("state").takeIf { it in listOf("live", "draft", "check_failed") } ?: "draft"
             val latest = x.optInt("latest", x.optInt("version"))
             val versions = x.optJSONArray("versions")
-            val source = (0 until (versions?.length() ?: 0)).mapNotNull { versions?.optJSONObject(it) }
-                .firstOrNull { it.optInt("n") == latest }?.optString("source").orEmpty()
+            val records = (0 until (versions?.length() ?: 0)).mapNotNull { versions?.optJSONObject(it) }
+            val history = records.filter { it.optInt("n") > 0 }.map {
+                WebRevision(it.optInt("n"),it.optString("created"),it.optInt("files"))
+            }.distinctBy { it.number }.sortedByDescending { it.number }
+            val source = records.firstOrNull { it.optInt("n") == latest }?.optString("source").orEmpty()
             out += NamedWeb(name, x.optString("host").ifBlank { name }, absUrl(base, x.optString("url").ifBlank { x.optString("path") }),
-                vis, x.optInt("version"), state, probs, x.optBoolean("canUndo"), latest, source, x.optString("updated"))
+                vis, x.optInt("version"), state, probs, x.optBoolean("canUndo"), latest, source, x.optString("updated"), history)
         }
     }
     return NamedWebs(out, o.optBoolean("canPublish"), o.optString("domain"))
@@ -319,16 +326,51 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     // Webs amb nom (B11): les porta /api/webs, sense passar pel ViewModel.
     val conn by vm.conn.collectAsState()
     var named by remember(conn) { mutableStateOf(NamedWebs()) }
+    val monitor = remember(conn) { ProjectMonitoring(conn) }
+    val focused by vm.focusedProject.collectAsState()
+    LaunchedEffect(focused) { if (focused.isNotBlank()) monitor.refresh() }
+    DisposableEffect(vm) { onDispose { vm.clearProjectFocus() } }
+    LifecyclePoll(conn) { while (true) { monitor.refresh(); delay(60_000) } }
     var query by remember(conn) { mutableStateOf("") }
     val en = lang == "en"
     var conversation by remember(conn) { mutableStateOf<Pair<ProjectRef, Boolean>?>(null) }
+    var visual by remember(conn) { mutableStateOf<NamedWeb?>(null) }
+    var point by remember(conn) { mutableStateOf("") }
+    visual?.let { site ->
+        val ref = site.projectRef()
+        VisualPreview(conn, ref, site.latest, site.latest != site.version, en, { visual = null }) {
+            point = it
+            conversation = ref to true
+        }
+    }
+    var historySite by remember(conn) { mutableStateOf<NamedWeb?>(null) }
     var staging by remember(conn) { mutableStateOf<ProjectRef?>(null) }
     var sending by remember(conn) { mutableStateOf(false) }
     conversation?.let { (project, edit) ->
-        ProjectChatDialog(vm, project, lang, edit) { conversation = null }
+        ProjectChatDialog(vm, project, lang, edit, point) {
+            conversation = null
+            point = ""
+        }
     }
-    val websites = remember(named, query) { named.sites.filter { matchesProjectQuery(query, it.name, it.host, it.url) } }
-    val entries = remember(st.items, query) { st.items.filter { matchesProjectQuery(query, it.name, it.url) } }
+    val pins = remember(conn) { ctx.getSharedPreferences("project_pins_" + coverKey(conn,"pins"),0) }
+    var favorites by remember(conn) { mutableStateOf(pins.getStringSet("keys",emptySet()).orEmpty().toSet()) }
+    fun toggle(key: String) {
+        favorites = if (key in favorites) favorites - key else favorites + key
+        pins.edit().putStringSet("keys",favorites).apply()
+    }
+    @Composable fun monitorControls(ref: ProjectRef) {
+        MonitorRow(monitor,ref,en, { vm.notify(if(en) "Could not change alerts" else "No s’han pogut canviar els avisos") }) { issue ->
+            conversation = ref.copy(deployment=listOf(ref.deployment,issue).joinToString(" · ")) to false
+        }
+    }
+    val websites = remember(named,query,favorites,focused) {
+        named.sites.filter { if (focused.isNotEmpty()) focused == "named:"+it.name else matchesProjectQuery(query,it.name,it.host,it.url) }
+            .sortedWith(projectOrder(favorites, { "named:"+it.name }, { it.updated }))
+    }
+    val entries = remember(st.items,query,favorites,focused) {
+        st.items.filter { if (focused.isNotEmpty()) focused == it.kind+":"+it.id else matchesProjectQuery(query,it.name,it.url) }
+            .sortedWith(projectOrder(favorites, { it.kind+":"+it.id }, { it.updated }))
+    }
     val reloadNamed: suspend () -> Unit = {
         val api = conn.api()
         withContext(Dispatchers.IO) { runCatching { api.get("/api/webs") }.getOrNull() }
@@ -360,6 +402,11 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             } finally { sending = false }
         }
     }
+    historySite?.let { site ->
+        SiteHistory(site,conn,lang,named.canPublish,{ historySite = null }) { version ->
+            namedAction(site.name,"activate",restoreBody(version))
+        }
+    }
     staging?.let { project ->
         StageWebsite(lang, project, { staging = null }) { body -> namedAction(body.getString("name"), "stage", body) }
     }
@@ -380,7 +427,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 IconButton(onClick = { vm.loadWebs(); vm.loadWorkspaces(); scope.launch { reloadNamed() } }) { Icon(Icons.Rounded.Refresh, webCopy(lang, "refresh"), tint = Ink) } })
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            if (activeName.isNotBlank() && !typing) {
+            if (focused.isEmpty() && activeName.isNotBlank() && !typing) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(16.dp)).background(Sea.copy(alpha = .08f))
                     .clickable { vm.go(Screen.Carpeta) }.padding(14.dp).testTag("projects-active-folder"),
@@ -397,7 +444,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
             }
             if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (folder != null && !typing) {
+            if (focused.isEmpty() && folder != null && !typing) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         ProjectThreads(vm, folder, lang) { conversation = folder to true }
@@ -405,7 +452,11 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     if (named.canPublish) TextButton(onClick = { staging = folder }) { Text(if (en) "Draft" else "Esborrany", color = Ink) }
                 }
             }
-            if (named.sites.isNotEmpty() || st.items.isNotEmpty() || query.isNotEmpty()) {
+            if (focused.isNotEmpty()) {
+                TextButton(onClick = { query = ""; vm.clearProjectFocus() }) {
+                    Text(if (en) "← All projects" else "← Tots els projectes")
+                }
+            } else if (named.sites.isNotEmpty() || st.items.isNotEmpty() || query.isNotEmpty()) {
                 OutlinedTextField(query, { query = it }, singleLine = true,
                     placeholder = { Text(if (en) "Search by name or URL" else "Cerca per nom o adreça") },
                     shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(16.dp))
@@ -438,9 +489,18 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             modifier = Modifier.padding(start = 4.dp, top = 14.dp))
                     }
                     items(websites, key = { "named:" + it.name }) { w ->
-                        val ref = ProjectRef("named:" + w.name, w.name, w.source, w.url)
+                        val ref = w.projectRef()
                         NamedWebRow(lang, w, ctx, named.canPublish, { conversation = ref to false }, { staging = ref }, conn, namedAction)
-                        ProjectThreads(vm, ref, lang) { conversation = ref to true }
+                        if (w.version > 0) monitorControls(ref)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                            if (w.version > 0 && w.history.any { it.number != w.version }) {
+                                TextButton(onClick = { historySite = w }) { Text("Versions · ${w.history.size}") }
+                            }
+                            if (w.latest > 0) TextButton(onClick = { visual = w }) {
+                                Text(if (en) "Visual edit · v${w.latest}" else "Edició visual · v${w.latest}")
+                            }
+                        }
+                        ProjectThreads(vm, ref, lang, ref.key in favorites, { toggle(ref.key) }) { conversation = ref to true }
                     }
                 }
                 for ((kind, title) in listOf("site" to "sites", "app" to "apps", "tunnel" to "tunnels")) {
@@ -453,7 +513,8 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     items(group, key = { it.kind + ":" + it.id }) { w ->
                         val ref = ProjectRef(w.kind + ":" + w.id, w.name, w.source, w.url)
                         WebRow(lang, w, ctx, vm)
-                        ProjectThreads(vm, ref, lang) { conversation = ref to true }
+                        if (w.kind == "app") monitorControls(ref)
+                        ProjectThreads(vm, ref, lang, ref.key in favorites, { toggle(ref.key) }) { conversation = ref to true }
                     }
                 }
             }
@@ -526,3 +587,9 @@ private fun WebAction(label: String, onClick: () -> Unit) {
             .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 14.dp))
 }
 
+
+
+internal fun <T> projectOrder(favorites: Set<String>, key: (T) -> String, date: (T) -> String): Comparator<T> =
+    compareByDescending<T> { key(it) in favorites }.thenByDescending {
+        runCatching { java.time.Instant.parse(date(it)) }.getOrNull()
+    }

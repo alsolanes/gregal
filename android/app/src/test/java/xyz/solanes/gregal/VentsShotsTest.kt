@@ -180,6 +180,20 @@ class VentsShotsTest {
         save("studio-directory")
     }
 
+    @Test fun historyWaitsForExplicitConfirmation() {
+        val site = NamedWeb("refugi", "example.org", "https://example.org", "private", 2, "live",
+            history = listOf(WebRevision(2,"",2), WebRevision(1,"",1)))
+        var activated = 0
+        show(false) {
+            SiteHistory(site, Conn("127.0.0.1","9","",local=true), "ca", true, {}) { activated = it }
+        }
+        ui.mainClock.autoAdvance = true
+        ui.onNodeWithText("Activa v1").performClick()
+        check(activated == 0)
+        ui.onNodeWithText("Publica").performClick()
+        check(activated == 1)
+    }
+
     @Test fun studioProjectDraft() {
         val site = NamedWeb("refugi", "example.org/share/refugi", "https://example.org/share/refugi/",
             "private", 2, "live", latest = 3, source = "/srv/refugi")

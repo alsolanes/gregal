@@ -353,6 +353,7 @@ func (h *Hub) Run(addr string) error {
 	if bg {
 		go s.jobLoop(context.Background())
 		go s.maintLoop(context.Background())
+		go s.monitorLoop(context.Background())
 	}
 	h.startPlugins(context.Background())
 	if bg {
@@ -463,6 +464,7 @@ func (s *Server) StartBackground(ctx context.Context) <-chan struct{} {
 		s.Hub().startPlugins(ctx)
 		if gregalBackground() {
 			go s.maintLoop(ctx)
+			go s.monitorLoop(ctx)
 			s.jobLoop(ctx)
 		} else {
 			<-ctx.Done()

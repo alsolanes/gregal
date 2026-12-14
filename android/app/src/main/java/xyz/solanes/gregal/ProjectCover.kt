@@ -53,7 +53,7 @@ internal fun coverDate(value: String): String = runCatching {
 private val renderSlot = Semaphore(1)
 
 // Inline only bundled styles and raster images. Impose a second limit for repeated references.
-private fun inlineCover(files: Map<String, ByteArray>): String? {
+internal fun inlineCover(files: Map<String, ByteArray>): String? {
     val page = files["index.html"]?.decodeToString() ?: return null
     var budget = 5 * 1024 * 1024
     fun local(path: String, base: String): String? {
@@ -89,28 +89,37 @@ private fun inlineCover(files: Map<String, ByteArray>): String? {
     }
 }
 
+internal fun WebView.configureStaticPage(onError: () -> Unit, onFinish: () -> Unit = {}) {
+    settings.apply {
+        blockNetworkLoads = true
+        allowFileAccess = false
+        allowContentAccess = false
+        javaScriptEnabled = false
+        cacheMode = WebSettings.LOAD_NO_CACHE
+    }
+    webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
+        override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
+            if (r.url.scheme == "data") null else WebResourceResponse("text/plain", "utf-8", null)
+        override fun onReceivedError(v: WebView, r: WebResourceRequest, error: WebResourceError) {
+            if (r.isForMainFrame) onError()
+        }
+        override fun onPageFinished(v: WebView, url: String) { onFinish() }
+    }
+}
+
+internal fun WebView.loadStaticPage(page: String) {
+    val policy = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">"""
+    loadData(Base64.encodeToString((policy + page).toByteArray(), Base64.NO_WRAP), "text/html", "base64")
+}
+
 // One disposable WebView behind the activity content. No credentials, JS, device files or network.
 internal suspend fun renderCover(host: ViewGroup, files: Map<String, ByteArray>): Bitmap? {
     val page = withContext(Dispatchers.Default) { inlineCover(files) } ?: return null
     val done = CompletableDeferred<Unit>()
     val view = WebView(host.context)
     try {
-        view.settings.apply {
-            blockNetworkLoads = true
-            allowFileAccess = false
-            allowContentAccess = false
-            javaScriptEnabled = false
-            cacheMode = WebSettings.LOAD_NO_CACHE
-        }
-        view.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
-            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
-                if (r.url.scheme == "data") null else WebResourceResponse("text/plain", "utf-8", null)
-            override fun onReceivedError(v: WebView, r: WebResourceRequest, error: WebResourceError) {
-                if (r.isForMainFrame) done.cancel()
-            }
-            override fun onPageFinished(v: WebView, url: String) { done.complete(Unit) }
-        }
+        view.configureStaticPage({ done.cancel() }, { done.complete(Unit) })
         view.alpha = 0f
         view.isClickable = false
         view.isFocusable = false
@@ -119,10 +128,9 @@ internal suspend fun renderCover(host: ViewGroup, files: Map<String, ByteArray>)
         val exact = android.view.View.MeasureSpec.EXACTLY
         view.measure(android.view.View.MeasureSpec.makeMeasureSpec(800, exact),android.view.View.MeasureSpec.makeMeasureSpec(340, exact))
         view.layout(0,0,800,340)
-        val policy = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">"""
         view.isVerticalScrollBarEnabled = false
         view.isHorizontalScrollBarEnabled = false
-        view.loadData(Base64.encodeToString((policy + page).toByteArray(), Base64.NO_WRAP), "text/html", "base64")
+        view.loadStaticPage(page)
         withTimeoutOrNull(5000) { done.await() }
         val drawn = CompletableDeferred<Unit>()
         view.postVisualStateCallback(1, object : WebView.VisualStateCallback() {
@@ -136,12 +144,15 @@ internal suspend fun renderCover(host: ViewGroup, files: Map<String, ByteArray>)
     } finally { host.removeView(view); view.destroy() }
 }
 
-private suspend fun fetchCover(host: ViewGroup, conn: Conn, key: String, version: Int): Bitmap? {
-    val files = withContext(Dispatchers.IO) {
+internal suspend fun projectFiles(conn: Conn, key: String, version: Int, draft: Boolean, history: Boolean = false) =
+    withContext(Dispatchers.IO) {
         val path = "/api/project-cover/" + key.substringBefore(':') + "/" + Uri.encode(key.substringAfter(':'))
-        val obj = conn.api().get("$path?version=$version").getJSONObject("files")
+        val obj = conn.api().get("$path?version=$version&preview=$draft&history=$history").getJSONObject("files")
         obj.keys().asSequence().associateWith { Base64.decode(obj.getString(it), Base64.DEFAULT) }
     }
+
+private suspend fun fetchCover(host: ViewGroup, conn: Conn, key: String, version: Int): Bitmap? {
+    val files = projectFiles(conn,key,version,false)
     return renderCover(host, files)
 }
 

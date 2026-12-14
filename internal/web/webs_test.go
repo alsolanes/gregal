@@ -287,6 +287,12 @@ func TestMobileDraftActivation(t *testing.T) {
 	cover := "/api/project-cover/named/forn?version="
 	r.api("bert", "GET", cover+"1", "", 404)
 	r.api("anna", "GET", cover+"2", "", 404)
+	r.api("anna", "GET", cover+"2&preview=true", "", 200)
+	r.api("anna", "GET", cover+"1&preview=true", "", 404)
+	r.api("bert", "GET", cover+"2&preview=true", "", 404)
+	r.api("anna", "GET", cover+"1&history=true", "", 200)
+	r.api("anna", "GET", cover+"99&history=true", "", 404)
+	r.api("bert", "GET", cover+"1&history=true", "", 404)
 	if r.api("anna", "GET", cover+"1", "", 200)["files"].(map[string]any)["index.html"] == nil {
 		t.Fatal("missing cover")
 	}
@@ -297,4 +303,22 @@ func TestMobileDraftActivation(t *testing.T) {
 	if live["ok"] != true || live["site"].(map[string]any)["version"] != float64(2) {
 		t.Fatal(live)
 	}
+}
+
+func TestProjectMemoryAccounts(t *testing.T) {
+	r := newWebsRig(t, "example.org")
+	const path = "/api/project-memory"
+	const read = `{"project":"named:forn"}`
+	const write = `{"project":"named:forn","notes":"Astro","revision":0}`
+	r.api("anna", "POST", path, write, 200)
+	r.api("anna", "POST", path, write, 409)
+	if r.api("bert", "POST", path, read, 200)["notes"] != "" {
+		t.Fatal("cross-account memory")
+	}
+	if r.api("anna", "POST", path, read, 200)["notes"] != "Astro" {
+		t.Fatal("lost memory")
+	}
+	r.api("anna", "POST", path, `{"project":"named:forn","notes":"","revision":1}`, 200)
+	r.api("anna", "POST", path, write, 409)
+	r.api("anna", "POST", path, `{"project":"invalid"}`, 400)
 }

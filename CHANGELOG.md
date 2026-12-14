@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v2.1.9 - 2026-12-14 - Xats al final i projectes amb diagnòstic i reparació
+
+- **Xats.** En obrir un fil, la vista segueix el final quan arriba l’historial del servidor o creix l’última resposta. Si puges a llegir, conserva la posició.
+- **Projectes.** Preferits, notes sincronitzades, edició visual sobre una vista estàtica i comparació de versions amb restauració confirmada.
+- **Disponibilitat.** Activa els avisos per projecte. Després de dues fallades, Gregal diagnostica la incidència i ofereix les reparacions aplicables. Pots reiniciar un servei caigut o recuperar una versió verificada si falta la portada del lloc.
+- Actualitza també el servidor a la 2.1.9 per activar les funcions noves de projectes.
+
 ## v2.1.8 - 2026-12-14 - Projectes amb xats, portades i publicació web
 
 - **Xats per projecte.** Vincula converses, recupera els xats de codi de la carpeta i demana canvis des de la targeta.
