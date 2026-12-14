@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v2.1.8 - 2026-12-14 - Projectes amb xats, portades i publicació web
+
+- **Xats per projecte.** Vincula converses, recupera els xats de codi de la carpeta i demana canvis des de la targeta.
+- **Webs amb nom.** Prepara un esborrany privat, previsualitza la versió i confirma la visibilitat abans de publicar-la.
+- **Portades.** El mòbil genera captures dels llocs estàtics i permet triar una imatge pròpia. Les aplicacions mostren inicials i tecnologia quan es pot identificar.
+- Actualitza també el servidor a la 2.1.8 per desar els vincles i obtenir les captures automàtiques.
+
 ## v2.1.7 - 2026-12-13 - Avui compacte amb avisos desplegables
 
 - **Avui més compacte.** Consulta les dues primeres prioritats i tres cites. Cada grup d’avisos mostra una entrada i indica quantes en queden.
