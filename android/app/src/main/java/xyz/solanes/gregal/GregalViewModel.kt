@@ -6731,12 +6731,13 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * s'ha pogut començar (el vent treballa); si falla, [onFailed] torna el text
      * perquè no es perdi.
      */
-    fun startWindConversation(windId: String, text: String?, onFailed: (String) -> Unit = {}): Boolean {
+    fun startWindConversation(windId: String, text: String?, project: String = "", onFailed: (String) -> Unit = {}): Boolean {
         if (windId in _windBusy.value) return false
         val source = _conn.value; val epoch = companionEpoch
         // Sense servidor no es pot crear la sessió: el missatge va a la cua del
         // fil de sempre, com abans, i s'envia quan torni.
         if (!source.local && _offline.value) {
+            if (project.isNotBlank()) return false
             if (!text.isNullOrBlank()) sendWindMessage(windId, text)
             openVentsChat("wind:$windId")
             return true
@@ -6761,7 +6762,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         openVentsChat("wind:$windId")
         viewModelScope.launch {
             try {
-                val name = withContext(Dispatchers.IO) { source.api().windSessionNew(windId) }
+                val name = withContext(Dispatchers.IO) { source.api().windSessionNew(windId, project) }
                 if (!isCompanionOrigin(source, epoch)) return@launch
                 // La sessió nova és buida: el fil passa a ser només el que has
                 // escrit, sense l'esquelet ni el fil vell.

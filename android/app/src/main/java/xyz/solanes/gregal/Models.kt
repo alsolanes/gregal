@@ -853,6 +853,7 @@ data class WorkspacesInfo(
     val project: String = "",
     val branch: String = "",
     val list: List<WorkspaceInfo> = emptyList(),
+    val stack: String = "",
 )
 
 // --- Previsualització de la feina (webs fetes pels vents) ---

@@ -275,3 +275,26 @@ func mustQuery(t *testing.T, raw, key string) string {
 	}
 	return u.Query().Get(key)
 }
+
+func TestMobileDraftActivation(t *testing.T) {
+	r := newWebsRig(t, "example.org")
+	r.publish("anna", "forn", "<h1>v1</h1>", "public", 200)
+	out := r.api("anna", "POST", "/api/webs", `{"name":"forn","kind":"html","content":"<h1>v2</h1>","preview":true}`, 200)
+	site := out["site"].(map[string]any)
+	if site["version"] != float64(1) || site["latest"] != float64(2) {
+		t.Fatal(site)
+	}
+	cover := "/api/project-cover/named/forn?version="
+	r.api("bert", "GET", cover+"1", "", 404)
+	r.api("anna", "GET", cover+"2", "", 404)
+	if r.api("anna", "GET", cover+"1", "", 200)["files"].(map[string]any)["index.html"] == nil {
+		t.Fatal("missing cover")
+	}
+	r.api("anna", "POST", "/api/webs/forn/open", `{"preview":true,"version":1}`, 409)
+	r.api("anna", "POST", "/api/webs/forn/open", `{"preview":true,"version":2}`, 200)
+	r.api("bert", "POST", "/api/webs/forn/activate", `{"version":2}`, 404)
+	live := r.api("anna", "POST", "/api/webs/forn/activate", `{"version":2,"visibility":"private"}`, 200)
+	if live["ok"] != true || live["site"].(map[string]any)["version"] != float64(2) {
+		t.Fatal(live)
+	}
+}

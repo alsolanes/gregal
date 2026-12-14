@@ -169,3 +169,34 @@ func TestWindSessionsIsolation(t *testing.T) {
 		t.Fatalf("other thread was lost: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestWindProjectLinks(t *testing.T) {
+	s, _ := companionTestServer(t)
+	wind := makeTestWind(t, s, "Marinada")
+	if err := saveWindHistory(s, wind, []llm.Message{{Role: "user", Content: "Un altre nom"}}); err != nil {
+		t.Fatal(err)
+	}
+	name := s.windSessionName(wind.ID)
+	link := func(thread, key string, want int) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"wind": wind.ID, "name": thread, "project": key})
+		rec := httptest.NewRecorder()
+		s.handleWindThreads(rec, httptest.NewRequest("POST", "/api/winds/threads", strings.NewReader(string(body))))
+		if rec.Code != want {
+			t.Fatalf("%v %s", rec.Code, rec.Body.String())
+		}
+	}
+	link(name, "named:refugi", 200)
+	if err := s.writeThreadProject(name, "named:other", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.recentWindThreads(); len(got) != 1 || got[0].Project != "named:refugi" {
+		t.Fatal(got)
+	}
+	link(name, "folder:", 400)
+	link("company-unknown", "named:refugi", 400)
+	link(name, "", 200)
+	if got := s.recentWindThreads(); len(got) != 1 || got[0].Project != "" {
+		t.Fatal(got)
+	}
+}

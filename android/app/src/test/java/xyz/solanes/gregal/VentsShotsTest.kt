@@ -180,6 +180,26 @@ class VentsShotsTest {
         save("studio-directory")
     }
 
+    @Test fun studioProjectDraft() {
+        val site = NamedWeb("refugi", "example.org/share/refugi", "https://example.org/share/refugi/",
+            "private", 2, "live", latest = 3, source = "/srv/refugi")
+        val calls = mutableListOf<Pair<String, org.json.JSONObject>>()
+        show(false) {
+            NamedWebRow("ca", site, app, true, {}, {}) { _, action, body -> calls += action to body }
+        }
+        ui.mainClock.autoAdvance = true
+        ui.waitForIdle()
+        save("studio-project-draft")
+        ui.onNodeWithText("Previsualitza").performClick()
+        check(calls.single().first == "open" && calls.single().second.getBoolean("preview"))
+        ui.onNodeWithText("Publica").performClick()
+        check(calls.size == 1)
+        ui.onNode(androidx.compose.ui.test.hasText("Publica") and
+            androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).performClick()
+        check(calls.last().first == "activate" && calls.last().second.getInt("version") == 3)
+        check(calls.last().second.getString("visibility") == "private")
+    }
+
     @Test fun studioProjects() {
         setUp()
         show(false) { WebsScreen(vm) {} }

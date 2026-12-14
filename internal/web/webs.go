@@ -724,6 +724,9 @@ func (s *Server) webView(w *webSite, base string) map[string]any {
 	for i := len(w.Versions) - 1; i >= 0; i-- {
 		v := w.Versions[i]
 		item := map[string]any{"n": v.N, "created": v.Created, "files": v.Files, "bytes": v.Bytes, "active": v.N == w.Current}
+		if v.Source != "" && w.Owner == s.remindOwner() {
+			item["source"] = v.Source
+		}
 		if v.Check != nil {
 			item["checked"] = v.Check.OK
 		}

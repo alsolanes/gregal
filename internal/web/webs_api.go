@@ -23,6 +23,7 @@ import (
 //	POST   /api/webs/publishers             {user, allow} (administrador)
 
 func registerWebsRoutes(h *Hub, handle func(string, http.HandlerFunc)) {
+	handle("/api/project-cover/{kind}/{id}", h.route((*Server).handleProjectCover))
 	handle("/api/webs", h.route((*Server).handleWebs))
 	handle("/api/webs/publishers", h.global(adminOnly((*Server).handleWebPublishers)))
 	handle("/api/webs/{name}", h.route((*Server).handleWeb))
@@ -190,6 +191,10 @@ func (s *Server) handleWebAction(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, s.webResultJSON(res, base))
 	case "open":
+		if req.Preview && req.Version > 0 && req.Version != site.latest() {
+			http.Error(w, "draft changed; refresh the project", http.StatusConflict)
+			return
+		}
 		writeJSON(w, map[string]any{"url": s.webOpenURL(site, req.Preview, base)})
 	default:
 		http.NotFound(w, r)

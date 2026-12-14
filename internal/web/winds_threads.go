@@ -10,11 +10,12 @@ import (
 // windThread és una conversa a soles amb un vent tal com surt a la llista de
 // converses: amb el títol de la primera cosa que li vas demanar.
 type windThread struct {
-	Wind  string `json:"wind"`
-	Name  string `json:"name"`
-	Title string `json:"title"`
-	At    string `json:"at"`
-	Msgs  int    `json:"msgs"`
+	Project string `json:"project,omitempty"`
+	Wind    string `json:"wind"`
+	Name    string `json:"name"`
+	Title   string `json:"title"`
+	At      string `json:"at"`
+	Msgs    int    `json:"msgs"`
 	// Working: el vent hi té un torn en marxa ara mateix.
 	Working bool `json:"working,omitempty"`
 }
@@ -58,7 +59,9 @@ func (s *Server) recentWindThreads() []windThread {
 	if len(out) > maxWindThreads {
 		out = out[:maxWindThreads]
 	}
+	links, _ := s.readThreadProjects()
 	for i := range out {
+		out[i].Project = links[out[i].Name]
 		if i >= freshTitles && strings.TrimSpace(out[i].Title) != "" {
 			continue
 		}
@@ -100,8 +103,12 @@ func threadTitle(s *Server, session string) string {
 
 // handleWindThreads: GET /api/winds/threads → {threads:[{wind,name,title,at,msgs}]}
 func (s *Server) handleWindThreads(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		s.linkWindThread(w, r)
+		return
+	}
 	if r.Method != http.MethodGet {
-		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		http.Error(w, "GET or POST", http.StatusMethodNotAllowed)
 		return
 	}
 	writeJSON(w, map[string]any{"threads": s.recentWindThreads()})

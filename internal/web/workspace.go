@@ -245,7 +245,7 @@ func (s *Server) handleWorkspaces(w http.ResponseWriter, r *http.Request) {
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Last.After(out[j].Last) })
 	writeJSON(w, map[string]any{
 		"current": cur, "project": filepath.Base(cur), "project_dir": projectDirOf(cur),
-		"branch": tools.GitBranch(cur), "workspaces": out,
+		"stack": projectStack(cur), "branch": tools.GitBranch(cur), "workspaces": out,
 	})
 }
 
