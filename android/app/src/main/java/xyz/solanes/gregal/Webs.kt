@@ -52,6 +52,7 @@ internal data class WebItem(
     val status: String,      // running | starting | restarting | crashed | stopped | published | open…
     val detail: String = "",
     val hasApk: Boolean = false,
+    val source: String = "",
 )
 
 internal data class WebsState(val items: List<WebItem> = emptyList(), val loaded: Boolean = false, val error: String = "")
@@ -103,7 +104,7 @@ internal fun parseWebs(base: String, shares: JSONObject?, apps: JSONObject?, pow
             val id = x.optString("id")
             out += WebItem("site", id, x.optString("title").ifBlank { id.take(8) },
                 absUrl(base, x.optString("url").ifBlank { "/share/$id/" }), "published",
-                detail = x.optInt("files").let { if (it > 0) "$it" else "" })
+                detail = x.optInt("files").let { if (it > 0) "$it" else "" }, source = x.optString("source"))
         }
     }
     apps?.optJSONArray("apps")?.let { a ->
@@ -111,7 +112,7 @@ internal fun parseWebs(base: String, shares: JSONObject?, apps: JSONObject?, pow
             val x = a.optJSONObject(i) ?: continue
             out += WebItem("app", x.optString("id"), x.optString("name").ifBlank { x.optString("id") },
                 absUrl(base, x.optString("url").ifBlank { x.optString("path") }), x.optString("status").ifBlank { "stopped" },
-                detail = x.optString("command"))
+                detail = x.optString("command"), source = x.optString("dir"))
         }
     }
     powers?.optJSONArray("tunnels")?.let { a ->
@@ -135,6 +136,8 @@ internal data class NamedWeb(
     val state: String,       // live | draft | check_failed
     val problems: List<String> = emptyList(),
     val canUndo: Boolean = false,
+    val latest: Int = version,
+    val source: String = "",
 )
 
 internal data class NamedWebs(val sites: List<NamedWeb> = emptyList(), val canPublish: Boolean = false, val domain: String = "")
@@ -154,8 +157,12 @@ internal fun parseNamedWebs(base: String, o: JSONObject?): NamedWebs {
             x.optJSONObject("check")?.optJSONArray("problems")?.let { p -> for (j in 0 until p.length()) probs += p.optString(j) }
             val vis = x.optString("visibility").takeIf { it in WEB_VISIBILITIES } ?: "private"
             val state = x.optString("state").takeIf { it in listOf("live", "draft", "check_failed") } ?: "draft"
+            val latest = x.optInt("latest", x.optInt("version"))
+            val versions = x.optJSONArray("versions")
+            val source = (0 until (versions?.length() ?: 0)).mapNotNull { versions?.optJSONObject(it) }
+                .firstOrNull { it.optInt("n") == latest }?.optString("source").orEmpty()
             out += NamedWeb(name, x.optString("host").ifBlank { name }, absUrl(base, x.optString("url").ifBlank { x.optString("path") }),
-                vis, x.optInt("version"), state, probs, x.optBoolean("canUndo"))
+                vis, x.optInt("version"), state, probs, x.optBoolean("canUndo"), latest, source)
         }
     }
     return NamedWebs(out, o.optBoolean("canPublish"), o.optString("domain"))
@@ -167,8 +174,12 @@ private fun shareUrl(ctx: Context, url: String) {
 }
 
 @Composable
-private fun NamedWebRow(lang: String, w: NamedWeb, ctx: Context, review: () -> Unit, act: (String, String, JSONObject) -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+internal fun NamedWebRow(lang: String, w: NamedWeb, ctx: Context, canPublish: Boolean, review: () -> Unit, stage: () -> Unit, act: (String, String, JSONObject) -> Unit) {
     var askPublic by remember { mutableStateOf(false) }
+    var publish by remember(w.name, w.latest, w.visibility) { mutableStateOf(false) }
+    val en = lang == "en"
+    val draft = w.latest > 0 && w.latest != w.version
     val dot = when (w.state) { "live" -> Green; "check_failed" -> Red; else -> Sand }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(StudioPaper)
@@ -184,17 +195,49 @@ private fun NamedWebRow(lang: String, w: NamedWeb, ctx: Context, review: () -> U
         }
         Text(tr(lang, "webs.version") + " " + (if (w.version > 0) w.version.toString() else "–") + " · " + tr(lang, "webs.state." + w.state),
             color = Muted, fontSize = GregalSize.caption)
+        if (draft) {
+            Text(if (en) "Preview · v${w.latest}" else "Previsualització · v${w.latest}", color = Sea, style = GregalType.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProjectOpen(if (en) "Preview" else "Previsualitza") {
+                    act(w.name, "open", JSONObject().put("preview", true).put("version", w.latest))
+                }
+                if (canPublish) WebAction(if (en) "Publish" else "Publica") { publish = true }
+            }
+        }
         if (w.problems.isNotEmpty()) Text(w.problems.joinToString("; "), color = Red, fontSize = GregalSize.label, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (w.version > 0) {
                 ProjectOpen(tr(lang, "webs.open")) { act(w.name, "open", JSONObject()) }
                 WebAction(if (lang == "en") "Analyze" else "Analitza", review)
                 WebAction(tr(lang, "webs.share")) { shareUrl(ctx, w.url) }
             }
+            if (canPublish) WebAction(if (en) "New draft" else "Nou esborrany", stage)
             if (w.canUndo) WebAction(tr(lang, "webs.undo")) { act(w.name, "undo", JSONObject()) }
         }
+        if (publish) {
+            var visibility by remember { mutableStateOf(w.visibility) }
+            AlertDialog(onDismissRequest = { publish = false },
+                title = { Text(if (en) "Publish ${w.name} · v${w.latest}?" else "Publicar ${w.name} · v${w.latest}?") },
+                text = {
+                    Column {
+                        Text(if (en) "Choose who can access this version. The server will check it first."
+                            else "Tria qui hi podrà accedir. El servidor comprovarà la versió abans d’activar-la.")
+                        WEB_VISIBILITIES.reversed().forEach { option ->
+                            Row(Modifier.fillMaxWidth().clickable { visibility = option }, verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(visibility == option, onClick = { visibility = option })
+                                Text(tr(lang, "webs.vis.$option"))
+                            }
+                        }
+                        if (visibility == "public") Text(tr(lang, "webs.public.confirm"), color = Red)
+                    }
+                }, dismissButton = { TextButton(onClick = { publish = false }) { Text(tr(lang, "app.photo.cancel")) } },
+                confirmButton = { Button(onClick = {
+                    publish = false
+                    act(w.name, "activate", JSONObject().put("version", w.latest).put("visibility", visibility))
+                }) { Text(if (en) "Publish" else "Publica") } })
+        }
         // Visibilitat: es canvia sense tornar a publicar. Fer-la pública es confirma.
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (w.version > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (v in WEB_VISIBILITIES) {
                 val on = v == w.visibility
                 Text(tr(lang, "webs.vis.$v"), color = if (on) Superficie else Ink, fontSize = GregalSize.caption, fontWeight = FontWeight.Medium,
@@ -273,20 +316,12 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val conn by vm.conn.collectAsState()
     var named by remember(conn) { mutableStateOf(NamedWebs()) }
     var query by remember(conn) { mutableStateOf("") }
-    var review by remember(conn) { mutableStateOf<String?>(null) }
     val en = lang == "en"
-    val busy by vm.windBusy.collectAsState()
-    review?.let { site ->
-        var prompt by remember(site) { mutableStateOf(if (en)
-            "Analyze the existing site /share/$site/ and its source. Explain how it works, identify issues and suggest improvements. Do not edit or publish."
-        else "Analitza la web existent /share/$site/ i el seu codi. Explica com funciona, detecta problemes i proposa millores. No modifiquis ni publiquis res.") }
-        AlertDialog(onDismissRequest = { review = null },
-            title = { Text(if (en) "Ask Gregal" else "Pregunta a Gregal") },
-            text = { OutlinedTextField(prompt, { prompt = it }, minLines = 4, maxLines = 8, label = { Text(site) }) },
-            dismissButton = { TextButton(onClick = { review = null }) { Text(tr(lang, "app.photo.cancel")) } },
-            confirmButton = { Button(enabled = prompt.isNotBlank() && "gregal" !in busy, onClick = {
-                if (vm.startWindConversation("gregal", prompt)) review = null
-            }) { Text(if ("gregal" in busy) (if (en) "Busy" else "Ocupat") else (if (en) "Send" else "Envia")) } })
+    var conversation by remember(conn) { mutableStateOf<Pair<ProjectRef, Boolean>?>(null) }
+    var staging by remember(conn) { mutableStateOf<ProjectRef?>(null) }
+    var sending by remember(conn) { mutableStateOf(false) }
+    conversation?.let { (project, edit) ->
+        ProjectChatDialog(vm, project, lang, edit) { conversation = null }
     }
     val websites = remember(named, query) { named.sites.filter { matchesProjectQuery(query, it.name, it.host, it.url) } }
     val entries = remember(st.items, query) { st.items.filter { matchesProjectQuery(query, it.name, it.url) } }
@@ -295,48 +330,42 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         withContext(Dispatchers.IO) { runCatching { api.get("/api/webs") }.getOrNull() }
             ?.let { named = parseNamedWebs(api.base, it) }
     }
-    val namedAction: (String, String, JSONObject) -> Unit = { name, action, body ->
+    val namedAction: (String, String, JSONObject) -> Unit = action@{ name, action, body ->
+        if (sending) return@action
+        sending = true
         scope.launch {
             try {
                 val api = conn.api()
-                val out = withContext(Dispatchers.IO) { api.post("/api/webs/" + Uri.encode(name) + "/" + action, body) }
+                val path = if (action == "stage") "/api/webs" else "/api/webs/" + Uri.encode(name) + "/" + action
+                val out = withContext(Dispatchers.IO) { api.post(path, body) }
                 if (conn != vm.conn.value) return@launch
-                if (action == "open") openUrl(ctx, absUrl(api.base, out.optString("url")))
+                when (action) {
+                    "open" -> openUrl(ctx, absUrl(api.base, out.optString("url")))
+                    "stage" -> {
+                        query = name
+                        vm.notify(if (en) "Private draft prepared" else "Esborrany privat preparat")
+                    }
+                    "activate" -> vm.notify(out.optString("receipt").ifBlank {
+                        if (out.optBoolean("ok")) (if (en) "Published" else "Publicada") else tr(lang, "webs.error")
+                    })
+                }
                 reloadNamed()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                vm.notify(tr(lang, "webs.error") + e.message.orEmpty())
-            }
+                if (conn == vm.conn.value) vm.notify(tr(lang, "webs.error") + e.message.orEmpty())
+            } finally { sending = false }
         }
+    }
+    staging?.let { project ->
+        StageWebsite(lang, project, { staging = null }) { body -> namedAction(body.getString("name"), "stage", body) }
     }
     // Es refresca en entrar i cada 10 s mentre es mira: una app que arrenca o peta es nota.
     // En segon pla no pica: només mentre la pantalla és visible.
     LifecyclePoll(conn) { while (true) { vm.loadWebs(); reloadNamed(); delay(10_000) } }
     val typing = rememberKeyboardOpen()
-    val threads by vm.windThreads.collectAsState()
-    val winds by vm.winds.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(conn) { vm.loadWindThreads(); vm.loadWorkspaces() }
-    val related = remember(threads, entries, websites) {
-        (entries.map { it.name } + websites.map { it.name }).distinct().associateWith { project ->
-            val terms = project.replace('-', ' ').replace('_', ' ').trim()
-            if (terms.length < 4) emptyList() else threads.filter {
-                matchesProjectQuery(terms, it.title.replace('-', ' ').replace('_', ' '))
-            }.take(3)
-        }
-    }
-    val links: @Composable (String) -> Unit = { name ->
-        val matches = related[name].orEmpty()
-        if (matches.isNotEmpty()) {
-            Text(if (en) "Related chats by title" else "Xats relacionats pel títol", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            for (thread in matches) {
-                val wind = winds.firstOrNull { it.id == thread.wind }
-                RecentRow(thread.title, wind?.name ?: thread.wind, { vm.resumeWindThread(thread.wind, thread.name) }) {
-                    if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 32)
-                }
-            }
-        }
-    }
-    Scaffold(containerColor = StudioPaper, bottomBar = {
+    LaunchedEffect(conn) { vm.loadWindThreads(); vm.loadWorkspaces(); vm.loadSessions(quiet = true) }
+    val folder = workspace?.current?.takeIf { it.isNotBlank() }?.let { ProjectRef("folder:$it", activeName, it) }
+    Scaffold(containerColor = StudioPaper, snackbarHost = { NoticeHost(vm) }, bottomBar = {
         if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Projects, vm::openTab)
     }, topBar = {
         StudioHeader(navLabel(lang, NavDest.Projects), lang, onMenu = onMenu,
@@ -358,6 +387,15 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         Text(activeName, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                     }
                     Text(if (en) "Change" else "Canvia", color = Sea)
+                }
+            }
+            if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (folder != null && !typing) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        ProjectThreads(vm, folder, lang) { conversation = folder to true }
+                    }
+                    if (named.canPublish) TextButton(onClick = { staging = folder }) { Text(if (en) "Draft" else "Esborrany", color = Ink) }
                 }
             }
             if (named.sites.isNotEmpty() || st.items.isNotEmpty() || query.isNotEmpty()) {
@@ -392,7 +430,11 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         Text(tr(lang, "webs.list"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 4.dp, top = 14.dp))
                     }
-                    items(websites, key = { "named:" + it.name }) { w -> NamedWebRow(lang, w, ctx, { review = w.name }, namedAction); links(w.name) }
+                    items(websites, key = { "named:" + it.name }) { w ->
+                        val ref = ProjectRef("named:" + w.name, w.name, w.source, w.url)
+                        NamedWebRow(lang, w, ctx, named.canPublish, { conversation = ref to false }, { staging = ref }, namedAction)
+                        ProjectThreads(vm, ref, lang) { conversation = ref to true }
+                    }
                 }
                 for ((kind, title) in listOf("site" to "sites", "app" to "apps", "tunnel" to "tunnels")) {
                     val group = entries.filter { it.kind == kind }
@@ -401,7 +443,11 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         Text(webCopy(lang, title), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 4.dp, top = 14.dp))
                     }
-                    items(group, key = { it.kind + ":" + it.id }) { w -> WebRow(lang, w, ctx, vm); links(w.name) }
+                    items(group, key = { it.kind + ":" + it.id }) { w ->
+                        val ref = ProjectRef(w.kind + ":" + w.id, w.name, w.source, w.url)
+                        WebRow(lang, w, ctx, vm)
+                        ProjectThreads(vm, ref, lang) { conversation = ref to true }
+                    }
                 }
             }
         }

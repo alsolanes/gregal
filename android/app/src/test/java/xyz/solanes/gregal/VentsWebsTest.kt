@@ -12,6 +12,32 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class VentsWebsTest {
+    @Test fun projectsUsePersistentIdsAndExactPaths() {
+        val p = ProjectRef("named:refugi", "refugi", "/srv/refugi", "https://example.org/share/refugi/")
+        assertTrue(p.matches(WindThread("gregal", "s1", "Un altre títol", project = "named:refugi")))
+        assertTrue(!p.matches(WindThread("gregal", "s2", "refugi", project = "site:refugi")))
+        assertTrue(!p.matches(WindThread("gregal", "s3", "refugi")))
+        val chats = projectChats(p, listOf(
+            SessionInfo("s1", 2, "", "Portada", workspace = "/srv/refugi/"),
+            SessionInfo("s2", 3, "", "Refugi", workspace = "/altres/refugi"),
+            SessionInfo("s3", 3, "", "Fil esborrat", workspace = "/srv/refugi", missing = true)))
+        assertEquals(listOf("s1"), chats.map { it.name })
+        val prompt = projectPrompt(p, "Canvia la foto", true, false)
+        assertTrue(prompt.contains("/srv/refugi") && prompt.contains("preview=true"))
+    }
+
+    @Test fun stageAndLiveAreSeparate() {
+        val payload = draftBody(" Refugi ", " /srv/refugi ")
+        assertTrue(payload.getBoolean("preview"))
+        assertEquals("private", payload.getString("visibility"))
+        assertEquals("refugi", payload.getString("name"))
+        val site = parseNamedWebs(base, JSONObject("""{"sites":[{"name":"refugi","version":2,"latest":3,
+          "versions":[{"n":2,"source":"/srv/old"},{"n":3,"source":"/srv/refugi"}]}]}""")).sites.single()
+        assertEquals(2, site.version)
+        assertEquals(3, site.latest)
+        assertEquals("/srv/refugi", site.source)
+    }
+
     @Test fun activeFolderUsesServerNameOrPathOnEitherPlatform() {
         assertEquals("", activeProjectName(null))
         assertEquals("", activeProjectName(WorkspacesInfo(project = "Old")))

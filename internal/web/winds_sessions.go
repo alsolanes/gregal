@@ -129,8 +129,9 @@ func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Wind string `json:"wind"`
-		Name string `json:"name"`
+		Project string `json:"project"`
+		Wind    string `json:"wind"`
+		Name    string `json:"name"`
 	}
 	if !decodeSmall(w, r, &req) {
 		return
@@ -142,6 +143,10 @@ func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodPost:
+		if req.Project != "" && !validThreadProject(req.Project) {
+			http.Error(w, "invalid project", 400)
+			return
+		}
 		// Nova sessió: nom amb marca de temps, activada al registre i
 		// desada buida al disc perquè surti a la llista des del primer
 		// moment. La conversa històrica queda i es pot reobrir.
@@ -154,6 +159,13 @@ func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 		if _, err := session.SaveSession(s.sessDir(), session.Session{Name: name, Title: title, Role: "chat"}); err != nil {
 			http.Error(w, err.Error(), 500)
 			return
+		}
+		if req.Project != "" {
+			if err := s.setThreadProject(name, req.Project); err != nil {
+				_ = session.Delete(s.sessDir(), name)
+				http.Error(w, err.Error(), 500)
+				return
+			}
 		}
 		key := s.windSessionKey(wind)
 		windSessionsMu.Lock()
@@ -198,6 +210,7 @@ func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 404)
 			return
 		}
+		_ = s.setThreadProject(name, "")
 		writeJSON(w, map[string]bool{"ok": true})
 	default:
 		http.Error(w, "GET, POST or DELETE required", http.StatusMethodNotAllowed)

@@ -964,8 +964,14 @@ class GregalApi(val base: String, val token: String) {
     fun windThreads(): List<WindThread> = getAs<WindThreadsDto>("/api/winds/threads").threads
 
     /** Crea una sessió nova del vent i l'activa (el fil del vent comença de zero). */
-    fun windSessionNew(windId: String): String =
-        postAs<NameDto>("/api/winds/sessions", JSONObject().put("wind", windId)).name
+    fun windSessionNew(windId: String, project: String = ""): String =
+        postAs<NameDto>("/api/winds/sessions", JSONObject().put("wind", windId).apply {
+            if (project.isNotBlank()) put("project", project)
+        }).name
+
+    fun linkWindThread(thread: WindThread, project: String) {
+        post("/api/winds/threads", JSONObject().put("wind", thread.wind).put("name", thread.name).put("project", project))
+    }
 
     /** Obre una sessió concreta del vent: passa a ser l'activa i en torna l'historial. */
     fun windSessionOpen(windId: String, name: String): List<GregalViewModel.PetMsg> =

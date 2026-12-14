@@ -154,6 +154,11 @@ func (s *Server) runPublishNamed(ctx context.Context, dir, name, vis, title stri
 	if err != nil {
 		return "", err
 	}
+	// A real publication or private draft identifies its originating conversation.
+	// Keep an explicit link when the same thread works on another site.
+	if spot := windParkOf(ctx); spot != nil && isWindSessionOf(spot.wind, spot.thread) && (preview || (res.Check != nil && res.Check.OK)) {
+		_ = s.writeThreadProject(spot.thread, "named:"+name, true)
+	}
 	out := s.webReceipt(res)
 	urls := s.webURLs(res.Site, linkBaseOf(ctx))
 	if preview {
