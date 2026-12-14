@@ -93,7 +93,7 @@ internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: S
     }
     LaunchedEffect(id) { sync(false) }
     var expanded by remember(id) { mutableStateOf(false) }
-    var request by remember(project, edit) { mutableStateOf(if (edit) "" else if (en) "Review the site and suggest improvements." else "Revisa la web i proposa millores.") }
+    var request by remember(project, edit) { mutableStateOf(if (edit) "" else if (en) "Review the project, diagnose any issues and propose next steps." else "Revisa el projecte, diagnostica les incidències i proposa solucions.") }
     AlertDialog(onDismissRequest = close, title = { Text(project.name) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {

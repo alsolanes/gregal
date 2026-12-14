@@ -908,6 +908,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         selectedWindThreads.clear()
         _windThreads.value = emptyList()
         _webs.value = WebsState()
+        clearProjectFocus()
         websRequest++
         _windSessions.value = emptyMap()
         _windSessionsLoading.value = emptySet()
@@ -1278,6 +1279,13 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** «Webs i apps»: el que els vents han publicat, el que corre al servidor i els túnels. */
+    private val _focusedProject = MutableStateFlow("")
+    internal val focusedProject: StateFlow<String> = _focusedProject.asStateFlow()
+    internal fun clearProjectFocus() { _focusedProject.value = "" }
+    private fun openProjectAlert(key: String) {
+        _focusedProject.value = key
+        openTab(NavDest.Projects)
+    }
     private val _webs = MutableStateFlow(WebsState())
     // Maleta (GregalMaleta.kt): fitxers que t'envies a tu mateix pel servidor.
     internal val _maletaOpen = MutableStateFlow(false)
@@ -1402,6 +1410,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * Si porta [AvuiAction.thread] (un fil obert, task 148), reprèn aquell fil i no hi envia res.
      */
     fun avuiRun(card: AvuiCard, action: AvuiAction) {
+        monitoredKey(card.source)?.let { openProjectAlert(it); return }
         if (card.wind.isBlank()) return
         if (action.thread.isNotBlank()) { resumeWindThread(card.wind, action.thread); return }
         openVentsChat("wind:" + card.wind)
@@ -8018,6 +8027,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             if (workPreventsOriginSwitch()) { warnOriginBusy(); return }
             if (conn.local) useThisDevice() else useRemote(conn)
         }
+        monitoredKey(target)?.let { openProjectAlert(it); return }
         when {
             // L'avís d'un vent porta el fil on és el missatge: s'obre aquell. Abans s'obria el fil que el mòbil
             // tenia triat del vent, i sovint era una altra conversa.

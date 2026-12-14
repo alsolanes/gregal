@@ -22,6 +22,16 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class NotificationTargetTest {
+    @Test fun projectsKeepDistinctAlertTargets() {
+        val a = novetat(source="project:named:forn").copy(ts=40,text="a")
+        val b = novetat(source="project:app:abc").copy(ts=40,text="b")
+        assertEquals(a.source,WindNotifications.targetOf(a))
+        assertEquals("app:abc",monitoredKey(b.source))
+        assertEquals(2,WindWatchLogic.noves(listOf(a,b),0L).first.size)
+        assertEquals(null,monitoredKey("project:app:"))
+        assertEquals(null,monitoredKey("project:other:x"))
+    }
+
     private fun novetat(wind: String = "gregal", source: String = "torn", conversation: String = "") =
         WindNovetat(100, wind, "Gregal", source, "Espero el teu permís", id = "n-abcd1", conversation = conversation)
 

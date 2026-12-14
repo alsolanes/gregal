@@ -326,6 +326,11 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     // Webs amb nom (B11): les porta /api/webs, sense passar pel ViewModel.
     val conn by vm.conn.collectAsState()
     var named by remember(conn) { mutableStateOf(NamedWebs()) }
+    val monitor = remember(conn) { ProjectMonitoring(conn) }
+    val focused by vm.focusedProject.collectAsState()
+    LaunchedEffect(focused) { if (focused.isNotBlank()) monitor.refresh() }
+    DisposableEffect(vm) { onDispose { vm.clearProjectFocus() } }
+    LifecyclePoll(conn) { while (true) { monitor.refresh(); delay(60_000) } }
     var query by remember(conn) { mutableStateOf("") }
     val en = lang == "en"
     var conversation by remember(conn) { mutableStateOf<Pair<ProjectRef, Boolean>?>(null) }
@@ -353,12 +358,17 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         favorites = if (key in favorites) favorites - key else favorites + key
         pins.edit().putStringSet("keys",favorites).apply()
     }
-    val websites = remember(named,query,favorites) {
-        named.sites.filter { matchesProjectQuery(query,it.name,it.host,it.url) }
+    @Composable fun monitorControls(ref: ProjectRef) {
+        MonitorRow(monitor,ref,en, { vm.notify(if(en) "Could not change alerts" else "No s’han pogut canviar els avisos") }) { issue ->
+            conversation = ref.copy(deployment=listOf(ref.deployment,issue).joinToString(" · ")) to false
+        }
+    }
+    val websites = remember(named,query,favorites,focused) {
+        named.sites.filter { if (focused.isNotEmpty()) focused == "named:"+it.name else matchesProjectQuery(query,it.name,it.host,it.url) }
             .sortedWith(projectOrder(favorites, { "named:"+it.name }, { it.updated }))
     }
-    val entries = remember(st.items,query,favorites) {
-        st.items.filter { matchesProjectQuery(query,it.name,it.url) }
+    val entries = remember(st.items,query,favorites,focused) {
+        st.items.filter { if (focused.isNotEmpty()) focused == it.kind+":"+it.id else matchesProjectQuery(query,it.name,it.url) }
             .sortedWith(projectOrder(favorites, { it.kind+":"+it.id }, { it.updated }))
     }
     val reloadNamed: suspend () -> Unit = {
@@ -417,7 +427,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 IconButton(onClick = { vm.loadWebs(); vm.loadWorkspaces(); scope.launch { reloadNamed() } }) { Icon(Icons.Rounded.Refresh, webCopy(lang, "refresh"), tint = Ink) } })
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            if (activeName.isNotBlank() && !typing) {
+            if (focused.isEmpty() && activeName.isNotBlank() && !typing) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(16.dp)).background(Sea.copy(alpha = .08f))
                     .clickable { vm.go(Screen.Carpeta) }.padding(14.dp).testTag("projects-active-folder"),
@@ -434,7 +444,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
             }
             if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (folder != null && !typing) {
+            if (focused.isEmpty() && folder != null && !typing) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         ProjectThreads(vm, folder, lang) { conversation = folder to true }
@@ -442,7 +452,11 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     if (named.canPublish) TextButton(onClick = { staging = folder }) { Text(if (en) "Draft" else "Esborrany", color = Ink) }
                 }
             }
-            if (named.sites.isNotEmpty() || st.items.isNotEmpty() || query.isNotEmpty()) {
+            if (focused.isNotEmpty()) {
+                TextButton(onClick = { query = ""; vm.clearProjectFocus() }) {
+                    Text(if (en) "← All projects" else "← Tots els projectes")
+                }
+            } else if (named.sites.isNotEmpty() || st.items.isNotEmpty() || query.isNotEmpty()) {
                 OutlinedTextField(query, { query = it }, singleLine = true,
                     placeholder = { Text(if (en) "Search by name or URL" else "Cerca per nom o adreça") },
                     shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(16.dp))
@@ -477,6 +491,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     items(websites, key = { "named:" + it.name }) { w ->
                         val ref = w.projectRef()
                         NamedWebRow(lang, w, ctx, named.canPublish, { conversation = ref to false }, { staging = ref }, conn, namedAction)
+                        if (w.version > 0) monitorControls(ref)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                             if (w.version > 0 && w.history.any { it.number != w.version }) {
                                 TextButton(onClick = { historySite = w }) { Text("Versions · ${w.history.size}") }
@@ -498,6 +513,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     items(group, key = { it.kind + ":" + it.id }) { w ->
                         val ref = ProjectRef(w.kind + ":" + w.id, w.name, w.source, w.url)
                         WebRow(lang, w, ctx, vm)
+                        if (w.kind == "app") monitorControls(ref)
                         ProjectThreads(vm, ref, lang, ref.key in favorites, { toggle(ref.key) }) { conversation = ref to true }
                     }
                 }

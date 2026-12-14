@@ -48,7 +48,7 @@ object WindWatchLogic {
         val perVent = linkedMapOf<String, WindNovetat>()
         for (n in novetats.sortedBy { it.ts }) {
             if (n.ts > ts) ts = n.ts
-            if (n.ts > desDe && n.text.isNotBlank() && n.wind.isNotBlank()) perVent[n.wind] = n
+            if (n.ts > desDe && n.text.isNotBlank() && n.wind.isNotBlank()) perVent[monitoredKey(n.source)?.let { n.source } ?: n.wind] = n
         }
         return perVent to ts
     }
@@ -402,6 +402,7 @@ object WindNotifications {
      * Gregal i obrien el seu xat. Pura.
      */
     internal fun targetOf(n: WindNovetat): String {
+        if (monitoredKey(n.source) != null) return n.source
         if (n.conversation.isNotBlank()) return "code:${n.conversation}"
         val rot = rotOf(n.source)
         return if (rot.isNotEmpty()) "rot:$rot" else "wind:${n.wind}"
