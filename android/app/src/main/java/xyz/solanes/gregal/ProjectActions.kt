@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -20,7 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-internal data class ProjectRef(val key: String, val name: String, val source: String, val url: String = "") {
+internal data class ProjectRef(val key: String, val name: String, val source: String, val url: String = "", val deployment: String = "") {
     val named get() = key.startsWith("named:")
     fun matches(thread: WindThread) = thread.project == key ||
         (source.isNotBlank() && thread.project == "folder:$source")
@@ -34,7 +36,7 @@ internal fun projectChats(project: ProjectRef, sessions: List<SessionInfo>): Lis
 }
 
 internal fun projectPrompt(p: ProjectRef, request: String, edit: Boolean, en: Boolean, point: String = "", memory: String = ""): String {
-    val context = listOf(p.name, p.url, p.source).filter(String::isNotBlank).joinToString(" · ")
+    val context = listOf(p.name, p.url, p.source, p.deployment).filter(String::isNotBlank).joinToString(" · ")
     val instruction = when {
         !edit -> if (en) "Analyze only. Do not edit or publish." else "Només analitza. No modifiquis ni publiquis res."
         p.named -> if (en) "Edit the source, test and stage a private draft with publish(name=${p.name}, preview=true, visibility=private). Do not activate it."
@@ -57,6 +59,39 @@ internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: S
     val id = remember(conn, project.key) { coverKey(conn,project.key) }
     var notes by remember(id) { mutableStateOf(prefs.getString(id,"").orEmpty()) }
     var saved by remember(id) { mutableStateOf(notes) }
+    val scope = rememberCoroutineScope()
+    var syncing by remember(id) { mutableStateOf(true) }
+    var revision by remember(id) { mutableStateOf<Long?>(null) }
+    var problem by remember(id) { mutableStateOf("") }
+    var serverCopy by remember(id) { mutableStateOf<String?>(null) }
+    fun cache(value: String) {
+        saved = value
+        notes = value
+        prefs.edit().putString(id,value).putBoolean("$id-synced",true).apply()
+    }
+    suspend fun sync(write: Boolean) {
+        syncing = true
+        problem = ""
+        val body = JSONObject().put("project",project.key)
+        if (write) body.put("revision",revision).put("notes",notes.trim())
+        try {
+            val result = withContext(Dispatchers.IO) { conn.api().post("/api/project-memory",body) }
+            val remote = result.getString("notes")
+            revision = result.getLong("revision")
+            if (!write && notes != remote && (notes != saved || (saved.isNotEmpty() && !prefs.getBoolean("$id-synced",false)))) {
+                serverCopy = remote
+            } else {
+                cache(remote)
+                serverCopy = null
+            }
+        } catch(e: Exception) {
+            if (e is CancellationException) throw e
+            revision = null
+            problem = if(en) "Sync unavailable or notes changed. Reload before saving."
+                else "Sense connexió o amb canvis en un altre dispositiu. Recarrega abans de desar."
+        } finally { syncing = false }
+    }
+    LaunchedEffect(id) { sync(false) }
     var expanded by remember(id) { mutableStateOf(false) }
     var request by remember(project, edit) { mutableStateOf(if (edit) "" else if (en) "Review the site and suggest improvements." else "Revisa la web i proposa millores.") }
     AlertDialog(onDismissRequest = close, title = { Text(project.name) },
@@ -70,32 +105,40 @@ internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: S
                     else "Demanarem a Gregal una previsualització sense publicar.", style = GregalType.caption)
                 TextButton(onClick = { expanded = !expanded }) {
                     Text((if (en) "Project notes" else "Memòria del projecte") +
-                        if (notes != saved) (if (en) " · unsaved" else " · pendent de desar") else if (saved.isBlank()) "" else (if (en) " · included" else " · inclosa"))
+                        if (serverCopy != null) (if(en) " · review" else " · revisa") else if (problem.isNotEmpty()) " · local" else if (notes != saved) (if (en) " · unsaved" else " · pendent de desar") else if (saved.isBlank()) "" else (if (en) " · included" else " · inclosa"))
                 }
                 if (expanded) {
-                    Text(if (en) "Saved on this device. Included in new project requests. Avoid secrets."
-                        else "Es desa al dispositiu i s’inclou a cada nova petició des del projecte. Evita-hi contrasenyes.", style = GregalType.caption)
-                    OutlinedTextField(notes, { notes = it.take(2000) }, minLines=2,maxLines=5,
+                    Text(if (en) "Stored on your server and included in new project requests. Avoid secrets."
+                        else "Es desa al servidor i s’inclou a cada nova petició des del projecte. Evita-hi contrasenyes.", style = GregalType.caption)
+                    if (syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (problem.isNotEmpty()) {
+                        Text(problem,style=GregalType.caption)
+                        TextButton(enabled=!syncing,onClick={scope.launch { sync(false) }}) {Text(if(en) "Reload" else "Recarrega")}
+                    }
+                    serverCopy?.let { remote ->
+                        Text((if(en) "Server notes · " else "Al servidor · ") + remote.ifEmpty { "—" })
+                        TextButton(enabled=!syncing,onClick={ cache(remote); serverCopy = null }) {
+                            Text(if(en) "Use server notes" else "Utilitza les del servidor")
+                        }
+                    }
+                    OutlinedTextField(notes, { notes = it.take(2000) }, enabled=!syncing, minLines=2,maxLines=5,
                         label = { Text(if(en) "Stack, design, deployment" else "Tecnologies, disseny, desplegament") })
-                    TextButton(enabled = notes != saved, onClick = {
-                        saved = notes.trim()
-                        notes = saved
-                        if (saved.isEmpty()) prefs.edit().remove(id).apply()
-                        else prefs.edit().putString(id,saved).apply()
-                        expanded = false
-                    }) { Text(if(en) "Save notes" else "Desa la memòria") }
+                    TextButton(enabled = !syncing && revision != null && (notes != saved || serverCopy != null), onClick = {
+                        scope.launch { sync(true) }
+                    }) { Text(if (serverCopy!=null) (if(en) "Replace server notes" else "Substitueix les del servidor")
+                        else (if(en) "Save notes" else "Desa la memòria")) }
                 }
             }
         },
         dismissButton = { TextButton(onClick = close) { Text(tr(lang, "app.photo.cancel")) } },
-        confirmButton = { Button(enabled = request.isNotBlank() && notes == saved && "gregal" !in busy, onClick = {
+        confirmButton = { Button(enabled = request.isNotBlank() && !syncing && serverCopy == null && notes == saved && "gregal" !in busy, onClick = {
             if (vm.startWindConversation("gregal", projectPrompt(project, request, edit, en, point, saved), project.key)) close()
             else vm.notify(if (en) "Check your connection or try again." else "Comprova la connexió o torna-ho a provar.")
         }) { Text(if (en) "Send" else "Envia") } })
 }
 
 @Composable
-internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: String, edit: () -> Unit) {
+internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: String, favorite: Boolean = false, toggle: (() -> Unit)? = null, edit: () -> Unit) {
     val en = lang == "en"
     val conn by vm.conn.collectAsState()
     val threads by vm.windThreads.collectAsState()
@@ -105,6 +148,14 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
     var open by remember(conn, project.key) { mutableStateOf(false) }
     val total = linked.size + code.size
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (toggle != null) {
+            val label = if (favorite) (if (en) "Remove favorite" else "Treu dels preferits")
+                else (if (en) "Add favorite" else "Afegeix als preferits")
+            IconToggleButton(checked = favorite, onCheckedChange = { toggle() },
+                modifier = Modifier.semantics { contentDescription = label }) {
+                Text(if (favorite) "★" else "☆", color = if (favorite) Sea else Ink, style = MaterialTheme.typography.titleLarge)
+            }
+        }
         TextButton(onClick = edit) { Text(if (en) "Request changes" else "Demana canvis", color = Ink) }
         TextButton(onClick = { open = true }, modifier = Modifier.testTag("project-threads-${project.key}")) {
             Text(if (en) "Chats · $total" else "Xats · $total", color = Ink)

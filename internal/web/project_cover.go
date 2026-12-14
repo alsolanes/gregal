@@ -87,6 +87,9 @@ func (s *Server) coverDir(r *http.Request) string {
 		if site == nil || site.Owner != s.remindOwner() {
 			return ""
 		}
+		if r.URL.Query().Get("history") == "true" {
+			return retainedVersionDir(site, r.URL.Query().Get("version"))
+		}
 		n := site.Current
 		if r.URL.Query().Get("preview") == "true" {
 			n = site.latest()
@@ -117,4 +120,12 @@ func readCoverFile(root *os.Root, name string, remaining int) []byte {
 		return nil
 	}
 	return b
+}
+
+func retainedVersionDir(site *webSite, value string) string {
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 1 || site.version(n) == nil {
+		return ""
+	}
+	return webVersionDir(site.Name, n)
 }

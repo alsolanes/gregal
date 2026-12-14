@@ -144,10 +144,10 @@ internal suspend fun renderCover(host: ViewGroup, files: Map<String, ByteArray>)
     } finally { host.removeView(view); view.destroy() }
 }
 
-internal suspend fun projectFiles(conn: Conn, key: String, version: Int, draft: Boolean) =
+internal suspend fun projectFiles(conn: Conn, key: String, version: Int, draft: Boolean, history: Boolean = false) =
     withContext(Dispatchers.IO) {
         val path = "/api/project-cover/" + key.substringBefore(':') + "/" + Uri.encode(key.substringAfter(':'))
-        val obj = conn.api().get("$path?version=$version&preview=$draft").getJSONObject("files")
+        val obj = conn.api().get("$path?version=$version&preview=$draft&history=$history").getJSONObject("files")
         obj.keys().asSequence().associateWith { Base64.decode(obj.getString(it), Base64.DEFAULT) }
     }
 
