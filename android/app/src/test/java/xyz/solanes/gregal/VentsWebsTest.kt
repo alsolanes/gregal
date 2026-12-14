@@ -39,6 +39,16 @@ class VentsWebsTest {
         assertEquals(listOf("pin","b","a","old"),ordered)
     }
 
+    @Test fun onlyConfirmedIncidentsOfferSpecificRepairs() {
+        val data = JSONObject("""{"monitors":{"app:a":{"checked":20,"failures":2,"issue":"service"}},
+          "diagnoses":{"app:a":{"cause":"crash","action":"restart","generation":2}}}""")
+        val item = parseHealth(data).getValue("app:a")
+        assertEquals("Reinicia el servei",item.repairLabel(false))
+        assertTrue(item.copy(failures=1).repairLabel(false)==null)
+        assertTrue(item.copy(diagnosis=JSONObject()).repairLabel(false)==null)
+        assertTrue(item.reason(false).isNotBlank())
+    }
+
     @Test fun projectsUsePersistentIdsAndExactPaths() {
         val p = ProjectRef("named:refugi", "refugi", "/srv/refugi", "https://example.org/share/refugi/")
         assertTrue(p.matches(WindThread("gregal", "s1", "Un altre títol", project = "named:refugi")))

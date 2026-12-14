@@ -1438,7 +1438,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
     ThreadReadEffect(chatConn, wind.id, openNewsTs)
     ChatMessageFocus("wind:${wind.id}", listState, msgs)
-    val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 })
+    val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }, wind.id in busy && msgs.isNotEmpty())
     FollowChatJump(vm, "wind:" + wind.id, follow)
     var liveFrom by remember(wind.id) { mutableIntStateOf(Int.MAX_VALUE) }
     LaunchedEffect(wind.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = msgs.size }
@@ -1932,7 +1932,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     // Mentrestant la rotllana treballa, enviar = steer (el ViewModel decideix).
     val canSend = field.text.isNotBlank()
     LaunchedEffect(rot.id) { vm.loadRotllanaChat(rot.id) }
-    val follow = rememberChatFollow(listState, rot.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 })
+    val follow = rememberChatFollow(listState, rot.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }, rot.id in busy && msgs.isNotEmpty())
     FollowChatJump(vm, "rot:" + rot.id, follow)
     var liveFrom by remember(rot.id) { mutableIntStateOf(Int.MAX_VALUE) }
     LaunchedEffect(rot.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = msgs.size }
@@ -2944,7 +2944,7 @@ private fun CrewQuestionCard(lang: String, accent: Color) {
  * (una llista de l'espai reservat sota). Eren dos salts instantanis seguits
  * —baixar al final i tornar a pujar— i això és el que es notava com a relliscós.
  */
-internal class ChatFollowState(private val list: LazyListState) {
+internal class ChatFollowState(private val list: LazyListState, private val openedDuringReply: Boolean = false) {
     /** S'ha enviat: en entrar el teu missatge, la vista hi va. */
     internal var armed = false
     /** Has arrossegat des que vas enviar: la llista ja no es mou sola. */
@@ -3005,22 +3005,44 @@ internal class ChatFollowState(private val list: LazyListState) {
 
     private var room = 0
     private var atBottom = false
+    private var previousCount = 0
+    private var previousFirst = -1
+    private var previousOffset = -1
 
     /** El contingut ha crescut: si seguim el final, la vista hi baixa. */
     internal suspend fun keepPinned(info: androidx.compose.foundation.lazy.LazyListLayoutInfo) {
         val was = room.also { room = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding }
         val wasBottom = atBottom.also { atBottom = !list.canScrollForward }
+        // Cached history may be replaced after the first frame. A bubble can
+        // also grow in place when Markdown or an image finishes measuring.
+        val changedCount = previousCount != info.totalItemsCount
+        val sameAnchor = previousFirst == list.firstVisibleItemIndex &&
+            previousOffset == list.firstVisibleItemScrollOffset
+        previousCount = info.totalItemsCount
+        previousFirst = list.firstVisibleItemIndex
+        previousOffset = list.firstVisibleItemScrollOffset
         // El teclat s'obre (o es plega) amb el final a la vista: l'últim missatge no queda tapat.
         if (list.isScrollInProgress) return
         if (wasBottom && room < was && !dragged) return list.scrollToLatest()
-        if (!stick || dragged) return
+        if (dragged) return
+        if (!stick) {
+            // An existing typing indicator becomes the live reply in place.
+            // Keep the question still while the short reply is already visible.
+            val last = info.visibleItemsInfo.lastOrNull()
+            val pendingVisible = openedDuringReply && last != null &&
+                last.index == info.totalItemsCount - 1 && last.size < room / 2
+            if (wasBottom && !pendingVisible && !armed && !settling && list.canScrollForward && (changedCount || sameAnchor)) {
+                list.scrollToLatest()
+            }
+            return
+        }
         land()
     }
 }
 
 @Composable
-internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?): ChatFollowState {
-    val follow = remember(list, key) { ChatFollowState(list) }
+internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?, busyAtOpen: Boolean = false): ChatFollowState {
+    val follow = remember(list, key) { ChatFollowState(list, busyAtOpen) }
     val motion = windMotionEnabled()
     LaunchedEffect(list, follow) {
         list.interactionSource.interactions.collect {

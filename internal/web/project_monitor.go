@@ -82,7 +82,13 @@ func (s *Server) handleProjectMonitor(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "monitor unavailable", 500)
 		return
 	}
-	writeJSON(w, map[string]any{"monitors": m})
+	diagnoses := map[string]projectDiagnosis{}
+	for k, state := range m {
+		if state.Failures >= 2 {
+			diagnoses[k] = s.diagnoseProject(k, state)
+		}
+	}
+	writeJSON(w, map[string]any{"monitors": m, "diagnoses": diagnoses})
 }
 
 func configureMonitor(dir, key string, enabled *bool) (monitors, error) {
@@ -132,11 +138,11 @@ func (s *Server) siteIssue(ctx context.Context, site *webSite) string {
 	if site.Current == 0 {
 		return "paused"
 	}
-	if site.LastCheck != nil && !site.LastCheck.OK {
-		return "deployment"
-	}
 	if f, err := os.Stat(filepath.Join(webVersionDir(site.Name, site.Current), "index.html")); err != nil || !f.Mode().IsRegular() {
 		return "missing"
+	}
+	if site.LastCheck != nil && !site.LastCheck.OK {
+		return "deployment"
 	}
 	if site.Visibility != webPublic {
 		return "local"
