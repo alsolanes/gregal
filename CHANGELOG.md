@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.10 - 2026-12-14 - Càrrega progressiva dels xats
+
+- **Vents i grups.** El xat s’obre al final amb els 40 missatges més recents. En pujar, es carreguen els anteriors sense perdre el punt de lectura.
+- **Codi, Ventet i xats compartits.** L’app mostra l’historial per trams a partir dels missatges disponibles al mòbil.
+- Actualitza també el servidor a la 2.1.10 per descarregar l’historial de vents i grups per pàgines.
+
 ## v2.1.9 - 2026-12-14 - Xats al final i projectes amb diagnòstic i reparació
 
 - **Xats.** En obrir un fil, la vista segueix el final quan arriba l’historial del servidor o creix l’última resposta. Si puges a llegir, conserva la posició.
