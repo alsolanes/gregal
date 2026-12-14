@@ -975,7 +975,7 @@ class GregalApi(val base: String, val token: String) {
 
     /** Obre una sessió concreta del vent: passa a ser l'activa i en torna l'historial. */
     fun windSessionOpen(windId: String, name: String): List<GregalViewModel.PetMsg> =
-        postAs<HistoryDto>("/api/winds/session/open", JSONObject().put("wind", windId).put("name", name)).history.map { it.toPetMsg() }
+        postAs<HistoryDto>("/api/winds/session/open?limit=$ChatPageSize", JSONObject().put("wind", windId).put("name", name)).messages()
 
     /** Esborra una sessió del vent (no l'activa). */
     fun windSessionDelete(windId: String, name: String) {
@@ -1391,6 +1391,13 @@ class GregalApi(val base: String, val token: String) {
     }
 
     fun getWindChat(windId: String): List<GregalViewModel.PetMsg> = getWindThread(windId).second
+
+    fun chatPage(group: Boolean, id: String, session: String = "", before: Int = 0, anchor: String = ""): Pair<String, List<GregalViewModel.PetMsg>> {
+        val path = if (group) "/api/winds/rotllana?rotlla=$id" else windThreadPath("/api/winds/chat?wind=$id", session)
+        val cursor = if (before > 0) "&before=$before&anchor=" + java.net.URLEncoder.encode(anchor, "UTF-8") else ""
+        val page = getAs<HistoryDto>("$path&limit=$ChatPageSize$cursor")
+        return page.session to page.messages()
+    }
 
     fun getWindThread(windId: String, session: String = ""): Pair<String, List<GregalViewModel.PetMsg>> {
         val o = getAs<HistoryDto>(windThreadPath("/api/winds/chat?wind=$windId", session))
@@ -1974,7 +1981,12 @@ internal class PetMsgDto(
 @Serializable
 internal class MsgShotDto(val id: String = "", val title: String = "", val url: String = "", val shotUrl: String = "")
 
-@Serializable internal class HistoryDto(val history: List<PetMsgDto> = emptyList(), val session: String = "", val busy: Boolean = false)
+@Serializable internal class HistoryDto(val history: List<PetMsgDto> = emptyList(), val session: String = "", val busy: Boolean = false, val start: Int = 0) {
+    fun messages() = history.mapIndexed { i, dto ->
+        val msg = dto.toPetMsg()
+        if (i == 0 && start > 0) msg.copy(pageStart = start) else msg
+    }
+}
 
 @Serializable internal class WindTextDto(val wind: String = "", val text: String = "")
 

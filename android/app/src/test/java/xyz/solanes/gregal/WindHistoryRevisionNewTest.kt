@@ -48,7 +48,7 @@ class WindHistoryRevisionNewTest {
         request(vm) { if (group) vm.loadRotllanaChat(id) else vm.loadWindChat(id) }
 
     private fun endpoint(group: Boolean, id: String = "same-id") =
-        if (group) "/api/winds/rotllana?rotlla=$id" else "/api/winds/chat?wind=$id"
+        if (group) "/api/winds/rotllana?rotlla=$id&limit=40" else "/api/winds/chat?wind=$id&limit=40"
 
     private fun history(text: String) = """{"history":[{"from":"pet","text":"$text"}]}"""
 

@@ -851,7 +851,9 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         } else {
             val (outer, inner) = chatListPadding(pad, frosted = frost != null)
             Box(Modifier.fillMaxSize().padding(outer).frostSource(frost)) {
-                val rows = remember(msgs, lang) { chatRows(msgs, lang) }
+                val allRows = remember(msgs, lang) { chatRows(msgs, lang) }
+                val start = rememberChatStart(listState, allRows.size)
+                val rows = allRows.subList(start, allRows.size)
                 // A la tauleta les línies de tota l'amplada no es llegien: com a
                 // l'escriptori, una columna centrada d'amplada de lectura.
                 LazyColumn(
@@ -862,7 +864,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 ) {
                     items(
                         count = rows.size,
-                        key = { ri -> when (val r = rows[ri]) { is UiRow.Day -> "d:" + r.label + ri; is UiRow.Msg -> r.msg.id } },
+                        key = { ri -> when (val r = rows[ri]) { is UiRow.Day -> "d:" + r.label + (ri + start); is UiRow.Msg -> r.msg.id } },
                         contentType = { ri -> when (val r = rows[ri]) { is UiRow.Day -> 0; is UiRow.Msg -> r.msg.kind.hashCode() } },
                     ) { ri ->
                         when (val r = rows[ri]) {

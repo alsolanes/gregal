@@ -4967,7 +4967,36 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun loadRotllanaChat(id: String) {
+    suspend fun loadEarlier(group: Boolean, id: String, first: PetMsg): Boolean {
+        val source = _conn.value
+        val epoch = companionEpoch
+        val session = if (group) "" else selectedWindThreads[id].orEmpty()
+        val chats = if (group) _rotllanaChat else _windChat
+        if (first.pageStart <= 0) return true
+        return try {
+            val (thread, older) = withContext(Dispatchers.IO) {
+                source.api().chatPage(group, id, session, first.pageStart, first.id)
+            }
+            if (!isCompanionOrigin(source, epoch) || (!group && selectedWindThreads[id].orEmpty() != session)) return true
+            val current = chats.value[id].orEmpty()
+            if (current.firstOrNull() != first) return true
+            if ((!group && session.isNotBlank() && thread != session) || older.isEmpty() ||
+                older.first().pageStart + older.size != first.pageStart) return false
+            chats.value = chats.value + (id to (older + current))
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The server may have replaced or compacted the thread since it was opened.
+            if (e.message?.startsWith("HTTP 409:") == true && isCompanionOrigin(source, epoch) &&
+                (group || selectedWindThreads[id].orEmpty() == session) && chats.value[id]?.firstOrNull() == first) {
+                if (group) loadRotllanaChat(id) else loadWindChat(id)
+                true
+            } else false
+        }
+    }
+
+    fun loadRotllanaChat(id: String, full: Boolean = false) {
         val source = _conn.value; val epoch = companionEpoch
         if (_rotllanaBusy.value.contains(id)) { _rotllanaChatLoading.value = _rotllanaChatLoading.value - id; return }
         val request = (rotllanaHistoryRequests[id] ?: 0L) + 1
@@ -4976,10 +5005,13 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (skeleton) _rotllanaChatLoading.value = _rotllanaChatLoading.value + id
         viewModelScope.launch {
             try {
-                val msgs = withContext(Dispatchers.IO) { source.api().getRotllanaChat(id) }
+                val all = full || MessageFocus.request.value?.target == "rot:$id"
+                val msgs = withContext(Dispatchers.IO) {
+                    if (all) source.api().getRotllanaChat(id) else source.api().chatPage(true, id).second
+                }
                 if (isCompanionOrigin(source, epoch) && request == rotllanaHistoryRequests[id] &&
                     !_rotllanaBusy.value.contains(id))
-                    _rotllanaChat.value = _rotllanaChat.value + (id to ventsRecency.restore(source, "rot", id, msgs))
+                    _rotllanaChat.value = _rotllanaChat.value + (id to mergeChatPage(_rotllanaChat.value[id].orEmpty(), ventsRecency.restore(source, "rot", id, msgs)))
             } catch (e: Exception) { if (isCompanionOrigin(source, epoch)) companyError(e) }
             finally { if (skeleton) _rotllanaChatLoading.value = _rotllanaChatLoading.value - id }
         }
@@ -6873,7 +6905,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun loadWindChat(windId: String) {
+    fun loadWindChat(windId: String, full: Boolean = false) {
         val source = _conn.value; val epoch = companionEpoch
         if (_windBusy.value.contains(windId)) { _windChatLoading.value = _windChatLoading.value - windId; return }
         // La sessió nova encara s'està creant: el fil del servidor és el de la
@@ -6898,7 +6930,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // La còpia primer (sense esquelet), en paral·lel: la petició al servidor
             // surt igual de seguida i, quan arriba, la substitueix.
-            if (skeleton && !source.local) launch {
+            if (skeleton && !source.local && selectedWindThreads[windId].isNullOrEmpty()) launch {
                 val cached = withContext(Dispatchers.IO) { offlineStore(source)?.chat(windId) }
                 if (!cached.isNullOrEmpty() && isCompanionOrigin(source, epoch) && request == windHistoryRequests[windId] &&
                     _windChat.value[windId].isNullOrEmpty()) {
@@ -6908,13 +6940,19 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
             try {
                 val selected = selectedWindThreads[windId].orEmpty()
-                val (thread, history) = withContext(Dispatchers.IO) { source.api().getWindThread(windId, selected) }
+                val all = full || MessageFocus.request.value?.target == "wind:$windId"
+                val (thread, history) = withContext(Dispatchers.IO) {
+                    if (all) source.api().getWindThread(windId, selected)
+                    else source.api().chatPage(false, windId, selected)
+                }
                 if (isCompanionOrigin(source, epoch) && request == windHistoryRequests[windId] &&
                     !_windBusy.value.contains(windId)) {
                     if (thread.isNotEmpty()) selectedWindThreads[windId] = thread
-                    windNew.fromServer(windId, history.size)
+                    windNew.fromServer(windId, history.size + (history.firstOrNull()?.pageStart ?: 0))
+                    val refreshed = ventsRecency.restore(source, "wind", windId, history)
+                    val merged = if (thread == selected) mergeChatPage(_windChat.value[windId].orEmpty(), refreshed) else refreshed
                     _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(OfflineLogic.withDocCards(
-                        _windChat.value[windId].orEmpty(), ventsRecency.restore(source, "wind", windId, history)), _outbox.value, windId))
+                        _windChat.value[windId].orEmpty(), merged), _outbox.value, windId))
                     cacheChat(source, windId)
                 }
             } catch (e: Exception) {
@@ -7638,7 +7676,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                       /** Un encàrrec que un altre vent ha passat a aquest: qui el demana. */
                       val by: MsgBy? = null,
                       /** El que ha fet per arribar a la resposta: «Ha treballat 12s · 6 passos». */
-                      val work: MsgWork? = null) {
+                      val work: MsgWork? = null, val pageStart: Int = 0) {
         val proactive: Boolean get() = from != "user" && id.isNotBlank() && (relatedRunId > 0 || resultRefs.isNotEmpty())
         /**
          * La resposta d'un vent, no l'avís «Memòria actualitzada» que arriba just

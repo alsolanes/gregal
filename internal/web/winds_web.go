@@ -287,7 +287,11 @@ func (s *Server) handleWindChat(w http.ResponseWriter, r *http.Request) {
 		messages := append([]llm.Message(nil), hist.messages...)
 		hist.mu.RUnlock()
 		messages, inflight := withWindInflight(historyKey(s, "wind", hist.name), messages)
-		writeJSON(w, map[string]any{"wind": wind.ID, "session": hist.name, "history": petHistoryJSON(messages), "busy": s.windTurnBusy("wind", wind.ID), "inflight": inflight, "progress": windProgressOf(historyKey(s, "wind", hist.name))})
+		messages, start, valid := historyPage(w, r, messages)
+		if !valid {
+			return
+		}
+		writeJSON(w, map[string]any{"wind": wind.ID, "session": hist.name, "start": start, "history": petHistoryJSON(messages), "busy": s.windTurnBusy("wind", wind.ID), "inflight": inflight, "progress": windProgressOf(historyKey(s, "wind", hist.name))})
 		return
 	}
 	// DELETE buida la conversa amb el vent (el vent es queda).

@@ -155,6 +155,7 @@ internal fun VentetThread(
     val rotllanes by vm.rotllanes.collectAsState()
     val st = ui.state
     val history = st.history
+    val start = rememberChatStart(listState, history.size)
     val entries = remember(history) { history.map { ThreadEntry(if (it.from == "user") "user" else "cap", it.ts) } }
     val slots = remember(entries) { threadSlots(entries) }
     // La pregunta en directe es pinta igual que quan arribi al fil (hora, separador, marge).
@@ -182,7 +183,8 @@ internal fun VentetThread(
                 hint = tr(lang, "app.cap.hello"),
             )
         }
-        items(history.size, key = { keys[it] }, contentType = { history[it].from }) { i ->
+        items(history.size - start, key = { keys[start + it] }, contentType = { history[start + it].from }) { local ->
+            val i = start + local
             val m = history[i]
             val slot = slots[i]
             Column(Modifier.padding(top = if (i == 0) 0.dp else if (slot.firstOfRun) GregalChat.gapBetween else GregalChat.gapInRun)) {
