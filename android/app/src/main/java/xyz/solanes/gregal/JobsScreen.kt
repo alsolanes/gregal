@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -95,16 +97,18 @@ fun JobsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     var viewing by remember { mutableStateOf<RunItem?>(null) }
     // Pestanyes estil Redde: els resultats viuen al seu Feed, no barrejats
     // amb la configuració dels avisos.
-    var tab by remember { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val scheduledList = rememberLazyListState()
+    val resultsList = rememberLazyListState()
     val loading by vm.loading.collectAsState()
     val carregant = "jobs" in loading || "runs" in loading
     val conn by vm.conn.collectAsState()
     val openRun by vm.openRun.collectAsState()
-    LaunchedEffect(Unit) { vm.loadJobs(); vm.loadRuns() }
+    LaunchedEffect(Unit) { vm.loadJobs(); if (openRun == null) vm.loadRuns() }
     // Notificació d'un job tocada: obre aquella execució quan arribi la llista.
     LaunchedEffect(openRun, runs) {
         val id = openRun ?: return@LaunchedEffect
-        runs.firstOrNull { it.id == id }?.let { viewing = it; vm.openRunShown() }
+        runs.firstOrNull { it.id == id }?.let { tab = 1; viewing = it; vm.openRunShown() }
     }
     LaunchedEffect(openRun) { if (openRun != null) vm.loadRuns() }
     GregalBg {
@@ -129,7 +133,10 @@ fun JobsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     Tab(selected = tab == 1, onClick = { tab = 1 },
                         text = { Text(tr(lang, "app.jobs.tabResults"), color = Ink) })
                 }
-            LazyColumn(Modifier.fillMaxSize().weight(1f).pullToRefresh(carregant) { vm.loadJobs(); vm.loadRuns() }.padding(12.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().weight(1f).pullToRefresh(carregant) { vm.loadJobs(); vm.loadRuns() }.padding(12.dp),
+                state = if (tab == 0) scheduledList else resultsList,
+            ) {
                 if (jobs.isEmpty() && runs.isEmpty() && carregant) item { LoadingBoard(lang) }
                 else if (jobs.isEmpty() && runs.isEmpty()) item {
                     EmptyBoard(Icons.Rounded.Schedule, tr(lang, "app.jobs.empty"), tr(lang, "app.jobs.emptyHelp"))
@@ -145,12 +152,12 @@ fun JobsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     Text(tr(lang, "app.jobs.scheduled"), color = Muted, fontSize = GregalSize.small,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
                 }
-                items(jobs) { j -> JobCard(j, vm, onEdit = { editing = it }, lang = lang) }
+                items(jobs, key = { "job:${it.id}" }, contentType = { "job" }) { j -> JobCard(j, vm, onEdit = { editing = it }, lang = lang) }
                 } else {
                 if (runs.isEmpty() && !carregant) item {
                     EmptyBoard(Icons.Rounded.Schedule, tr(lang, "app.jobs.tabResults"), tr(lang, "app.jobs.feedEmpty"))
                 }
-                items(runs) { r ->
+                items(runs, key = { "run:${it.id}" }, contentType = { "run" }) { r ->
                     RunCard(r, onOpen = { viewing = r }, lang = lang)
                 }
                 }

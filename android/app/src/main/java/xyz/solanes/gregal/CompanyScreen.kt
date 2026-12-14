@@ -544,7 +544,12 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     onPlace = { vm.setAvuiPlace(it) },
                     glanceMessage = avuiGlanceMsg,
                 )
-            } else LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = if (manage) 24.dp else 92.dp)) {
+            } else LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(pad),
+                // Otherwise Compose follows the first visible Codi row far down into All.
+                state = rememberInboxList(tab, inboxFilter, inboxQuery),
+                contentPadding = PaddingValues(bottom = if (manage) 24.dp else 92.dp),
+            ) {
                 if (manage) {
                     item {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3236,3 +3241,7 @@ internal fun CopyableCode(code: String, lang: String, dark: Boolean) {
         }
     }
 }
+
+@Composable
+internal fun rememberInboxList(tab: String, filter: String, query: String): LazyListState =
+    key(tab, filter, query) { rememberLazyListState() }
