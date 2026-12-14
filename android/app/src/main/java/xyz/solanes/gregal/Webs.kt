@@ -322,10 +322,22 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     var query by remember(conn) { mutableStateOf("") }
     val en = lang == "en"
     var conversation by remember(conn) { mutableStateOf<Pair<ProjectRef, Boolean>?>(null) }
+    var visual by remember(conn) { mutableStateOf<NamedWeb?>(null) }
+    var point by remember(conn) { mutableStateOf("") }
+    visual?.let { site ->
+        val ref = ProjectRef("named:" + site.name, site.name, site.source, site.url)
+        VisualPreview(conn, ref, site.latest, site.latest != site.version, en, { visual = null }) {
+            point = it
+            conversation = ref to true
+        }
+    }
     var staging by remember(conn) { mutableStateOf<ProjectRef?>(null) }
     var sending by remember(conn) { mutableStateOf(false) }
     conversation?.let { (project, edit) ->
-        ProjectChatDialog(vm, project, lang, edit) { conversation = null }
+        ProjectChatDialog(vm, project, lang, edit, point) {
+            conversation = null
+            point = ""
+        }
     }
     val websites = remember(named, query) { named.sites.filter { matchesProjectQuery(query, it.name, it.host, it.url) } }
     val entries = remember(st.items, query) { st.items.filter { matchesProjectQuery(query, it.name, it.url) } }
@@ -440,6 +452,9 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     items(websites, key = { "named:" + it.name }) { w ->
                         val ref = ProjectRef("named:" + w.name, w.name, w.source, w.url)
                         NamedWebRow(lang, w, ctx, named.canPublish, { conversation = ref to false }, { staging = ref }, conn, namedAction)
+                        if (w.latest > 0) TextButton(onClick = { visual = w }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (en) "Visual edit · v${w.latest}" else "Edició visual · v${w.latest}")
+                        }
                         ProjectThreads(vm, ref, lang) { conversation = ref to true }
                     }
                 }

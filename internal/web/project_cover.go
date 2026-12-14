@@ -23,26 +23,14 @@ func projectStack(dir string) string {
 	return strings.Join(stack, " · ")
 }
 
-// Only the owner's published static files, never a URL, source tree or running app.
+// Only the owner's versioned static files, never a URL, source tree or running app.
 func (s *Server) handleProjectCover(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	if r.Method != "GET" {
 		w.WriteHeader(405)
 		return
 	}
-	id := r.PathValue("id")
-	dir := ""
-	switch r.PathValue("kind") {
-	case "named":
-		site := getWeb(id)
-		if site != nil && site.Owner == s.remindOwner() && site.Current > 0 && strconv.Itoa(site.Current) == r.URL.Query().Get("version") {
-			dir = webVersionDir(site.Name, site.Current)
-		}
-	case "site":
-		if m, err := readShareMeta(id); err == nil && m.Kind == "site" && m.Owner == s.usuari() && !siteExpired(m) {
-			dir = siteDir(id)
-		}
-	}
+	dir := s.coverDir(r)
 	if dir == "" {
 		http.NotFound(w, r)
 		return
@@ -52,21 +40,11 @@ func (s *Server) handleProjectCover(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	files := map[string][]byte{}
 	remaining := 2 << 20
 	add := func(name string) {
-		f, e := root.Open(name)
-		if e != nil {
-			return
-		}
-		defer f.Close()
-		info, e := f.Stat()
-		if e != nil || !info.Mode().IsRegular() || info.Size() > int64(remaining) {
-			return
-		}
-		b, e := io.ReadAll(io.LimitReader(f, int64(remaining+1)))
-		if e == nil && len(b) <= remaining {
+		if b := readCoverFile(root, name, remaining); len(b) > 0 {
 			files[name] = b
 			remaining -= len(b)
 		}
@@ -99,4 +77,44 @@ func (s *Server) handleProjectCover(w http.ResponseWriter, r *http.Request) {
 		add(path)
 	}
 	writeJSON(w, map[string]any{"files": files})
+}
+
+func (s *Server) coverDir(r *http.Request) string {
+	id := r.PathValue("id")
+	switch r.PathValue("kind") {
+	case "named":
+		site := getWeb(id)
+		if site == nil || site.Owner != s.remindOwner() {
+			return ""
+		}
+		n := site.Current
+		if r.URL.Query().Get("preview") == "true" {
+			n = site.latest()
+		}
+		if n > 0 && strconv.Itoa(n) == r.URL.Query().Get("version") {
+			return webVersionDir(site.Name, n)
+		}
+	case "site":
+		if m, err := readShareMeta(id); err == nil && m.Kind == "site" && m.Owner == s.usuari() && !siteExpired(m) {
+			return siteDir(id)
+		}
+	}
+	return ""
+}
+
+func readCoverFile(root *os.Root, name string, remaining int) []byte {
+	f, err := root.Open(name)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > int64(remaining) {
+		return nil
+	}
+	b, err := io.ReadAll(io.LimitReader(f, int64(remaining+1)))
+	if err != nil || len(b) > remaining {
+		return nil
+	}
+	return b
 }

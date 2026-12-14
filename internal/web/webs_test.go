@@ -287,6 +287,9 @@ func TestMobileDraftActivation(t *testing.T) {
 	cover := "/api/project-cover/named/forn?version="
 	r.api("bert", "GET", cover+"1", "", 404)
 	r.api("anna", "GET", cover+"2", "", 404)
+	r.api("anna", "GET", cover+"2&preview=true", "", 200)
+	r.api("anna", "GET", cover+"1&preview=true", "", 404)
+	r.api("bert", "GET", cover+"2&preview=true", "", 404)
 	if r.api("anna", "GET", cover+"1", "", 200)["files"].(map[string]any)["index.html"] == nil {
 		t.Fatal("missing cover")
 	}

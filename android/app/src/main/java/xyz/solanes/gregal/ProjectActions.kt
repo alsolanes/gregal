@@ -1,6 +1,9 @@
 package xyz.solanes.gregal
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +33,7 @@ internal fun projectChats(project: ProjectRef, sessions: List<SessionInfo>): Lis
     return codeInbox(sessions.filter { it.workspace.trimEnd('/', '\\') == root || projectOf(it).trimEnd('/', '\\') == root })
 }
 
-internal fun projectPrompt(p: ProjectRef, request: String, edit: Boolean, en: Boolean): String {
+internal fun projectPrompt(p: ProjectRef, request: String, edit: Boolean, en: Boolean, point: String = "", memory: String = ""): String {
     val context = listOf(p.name, p.url, p.source).filter(String::isNotBlank).joinToString(" · ")
     val instruction = when {
         !edit -> if (en) "Analyze only. Do not edit or publish." else "Només analitza. No modifiquis ni publiquis res."
@@ -40,27 +43,53 @@ internal fun projectPrompt(p: ProjectRef, request: String, edit: Boolean, en: Bo
             else "Modifica i prova el codi. Mostra una previsualització sense publicar."
     }
     val guard = if (en) "If the source folder is unclear, ask before editing." else "Si la carpeta d’origen no és clara, pregunta abans d’editar."
-    return "${request.trim()}\n\n$context\n$instruction $guard"
+    val notes = if (memory.isBlank()) "" else (if (en) "Project notes · " else "Notes del projecte · ") + memory.trim()
+    return listOf(request.trim(),context,point,notes,instruction,guard).filter(String::isNotBlank).joinToString("\n")
+
 }
 
 @Composable
-internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: String, edit: Boolean, close: () -> Unit) {
+internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: String, edit: Boolean, point: String = "", close: () -> Unit) {
     val en = lang == "en"
     val busy by vm.windBusy.collectAsState()
+    val conn by vm.conn.collectAsState()
+    val prefs = LocalContext.current.getSharedPreferences("project_notes", 0)
+    val id = remember(conn, project.key) { coverKey(conn,project.key) }
+    var notes by remember(id) { mutableStateOf(prefs.getString(id,"").orEmpty()) }
+    var saved by remember(id) { mutableStateOf(notes) }
+    var expanded by remember(id) { mutableStateOf(false) }
     var request by remember(project, edit) { mutableStateOf(if (edit) "" else if (en) "Review the site and suggest improvements." else "Revisa la web i proposa millores.") }
     AlertDialog(onDismissRequest = close, title = { Text(project.name) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(project.source.ifBlank { project.url }, style = GregalType.caption)
+                if (point.isNotEmpty()) Text(point,style=GregalType.caption)
                 OutlinedTextField(request, { request = it }, minLines = 3, maxLines = 7,
                     label = { Text(if (en) "Ask Gregal" else "Demana-ho a Gregal") })
                 if (edit) Text(if (en) "Gregal will be asked to prepare a preview without publishing."
                     else "Demanarem a Gregal una previsualització sense publicar.", style = GregalType.caption)
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text((if (en) "Project notes" else "Memòria del projecte") +
+                        if (notes != saved) (if (en) " · unsaved" else " · pendent de desar") else if (saved.isBlank()) "" else (if (en) " · included" else " · inclosa"))
+                }
+                if (expanded) {
+                    Text(if (en) "Saved on this device. Included in new project requests. Avoid secrets."
+                        else "Es desa al dispositiu i s’inclou a cada nova petició des del projecte. Evita-hi contrasenyes.", style = GregalType.caption)
+                    OutlinedTextField(notes, { notes = it.take(2000) }, minLines=2,maxLines=5,
+                        label = { Text(if(en) "Stack, design, deployment" else "Tecnologies, disseny, desplegament") })
+                    TextButton(enabled = notes != saved, onClick = {
+                        saved = notes.trim()
+                        notes = saved
+                        if (saved.isEmpty()) prefs.edit().remove(id).apply()
+                        else prefs.edit().putString(id,saved).apply()
+                        expanded = false
+                    }) { Text(if(en) "Save notes" else "Desa la memòria") }
+                }
             }
         },
         dismissButton = { TextButton(onClick = close) { Text(tr(lang, "app.photo.cancel")) } },
-        confirmButton = { Button(enabled = request.isNotBlank() && "gregal" !in busy, onClick = {
-            if (vm.startWindConversation("gregal", projectPrompt(project, request, edit, en), project.key)) close()
+        confirmButton = { Button(enabled = request.isNotBlank() && notes == saved && "gregal" !in busy, onClick = {
+            if (vm.startWindConversation("gregal", projectPrompt(project, request, edit, en, point, saved), project.key)) close()
             else vm.notify(if (en) "Check your connection or try again." else "Comprova la connexió o torna-ho a provar.")
         }) { Text(if (en) "Send" else "Envia") } })
 }

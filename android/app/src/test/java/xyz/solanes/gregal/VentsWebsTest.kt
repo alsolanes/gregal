@@ -22,6 +22,16 @@ class VentsWebsTest {
         assertEquals("Go",parseWorkspaces("""{"stack":"Go"}""").stack)
     }
 
+    @Test fun visualEditsIncludeViewportAndNotesWithoutActivating() {
+        val project = ProjectRef("named:refugi", "refugi", "/srv/refugi")
+        val point = visualLocation(3, true, 400f, 250f, 2560, 40, 600, 2f, false)
+        val prompt = projectPrompt(project,"Canvia el títol",true,false,point,"Usa Astro")
+        assertTrue(prompt.contains("v3 · Escriptori · 1280px"))
+        assertTrue(prompt.contains("x=220, y=425") && prompt.contains("Usa Astro"))
+        assertTrue(prompt.contains("preview=true"))
+        assertTrue(!projectPrompt(project,"Revisa",false,false).contains("Usa Astro"))
+    }
+
     @Test fun projectsUsePersistentIdsAndExactPaths() {
         val p = ProjectRef("named:refugi", "refugi", "/srv/refugi", "https://example.org/share/refugi/")
         assertTrue(p.matches(WindThread("gregal", "s1", "Un altre títol", project = "named:refugi")))
