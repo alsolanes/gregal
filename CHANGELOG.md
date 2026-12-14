@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.11 - 2026-12-14 - Millores de navegació a Xats i Activitat
+
+- **Xats.** En canviar de filtre o de cerca, la llista torna al principi. En passar de Codi a Tots, tornes a veure Avui i les converses recents.
+- **Activitat.** Programats i Resultats conserven la posició de lectura per separat. En obrir un resultat des d’una notificació, s’activa la pestanya Resultats.
+- Si ja tens el servidor 2.1.10, només cal actualitzar l’app per tenir aquestes millores.
+
 ## v2.1.10 - 2026-12-14 - Càrrega progressiva dels xats
 
 - **Vents i grups.** El xat s’obre al final amb els 40 missatges més recents. En pujar, es carreguen els anteriors sense perdre el punt de lectura.

@@ -8,6 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -91,5 +94,24 @@ class TopBarsTest {
         ui.onNodeWithTag(GregalTopBarTitle).assertTextEquals("Llista de la compra")
         ui.onNodeWithContentDescription(tr("ca", "notes.edit")).performClick()
         ui.onNodeWithTag(GregalTopBarTitle).assertTextEquals(tr("ca", "notes.edit"))
+    }
+
+    @Test fun activityTabsKeepIndependentScrollPositions() {
+        val vm = vm()
+        (vm.jobs as MutableStateFlow<List<JobItem>>).value =
+            List(60) { JobItem(id = "j$it", name = "Scheduled $it") }
+        (vm.runs as MutableStateFlow<List<RunItem>>).value =
+            List(60) { RunItem("r$it", "j$it", "Result $it", "", "", "ok", "", "") }
+        show { JobsScreen(vm) {} }
+        val scheduled = tr("ca", "app.jobs.tabScheduled")
+        val results = tr("ca", "app.jobs.tabResults")
+        ui.onNodeWithText(results).performClick()
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
+        ui.onNodeWithText("Result 30").assertIsDisplayed()
+        ui.onNodeWithText(scheduled).performClick()
+        ui.onNodeWithText("Scheduled 0").assertIsDisplayed()
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(12)
+        ui.onNodeWithText(results).performClick()
+        ui.onNodeWithText("Result 30").assertIsDisplayed()
     }
 }
