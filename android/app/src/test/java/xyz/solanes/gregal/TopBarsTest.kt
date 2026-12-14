@@ -98,13 +98,10 @@ class TopBarsTest {
 
     @Test fun activityTabsKeepIndependentScrollPositions() {
         val vm = vm()
-        @Suppress("UNCHECKED_CAST")
-        fun <T> seed(name: String, data: List<T>) {
-            val field = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }
-            (field.get(vm) as MutableStateFlow<List<T>>).value = data
-        }
-        seed("_jobs", List(60) { JobItem(id = "j$it", name = "Scheduled $it") })
-        seed("_runs", List(60) { RunItem("r$it", "j$it", "Result $it", "", "", "ok", "", "") })
+        (vm.jobs as MutableStateFlow<List<JobItem>>).value =
+            List(60) { JobItem(id = "j$it", name = "Scheduled $it") }
+        (vm.runs as MutableStateFlow<List<RunItem>>).value =
+            List(60) { RunItem("r$it", "j$it", "Result $it", "", "", "ok", "", "") }
         show { JobsScreen(vm) {} }
         val scheduled = tr("ca", "app.jobs.tabScheduled")
         val results = tr("ca", "app.jobs.tabResults")
