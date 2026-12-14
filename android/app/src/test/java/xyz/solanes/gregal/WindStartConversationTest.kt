@@ -124,6 +124,31 @@ class WindStartConversationTest {
         }
     }
 
+    @Test fun previousPageKeepsThreadAndSurvivesRefresh() {
+        Server().use { server ->
+            val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+            vm.setConn(Conn("127.0.0.1", server.port.toString(), "token", "alice"))
+            fun rows() = vm.windChat.value["paged"].orEmpty()
+            fun refresh() {
+                vm.loadWindChat("paged")
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+                while ("paged" in vm.windChatLoading.value && System.nanoTime() < deadline) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    Thread.sleep(5)
+                }
+                assertTrue("paged" !in vm.windChatLoading.value)
+            }
+            refresh()
+            assertEquals(40, rows().size)
+            assertEquals(3, rows().first().pageStart)
+            kotlinx.coroutines.runBlocking { assertTrue(vm.loadEarlier(false, "paged", rows().first())) }
+            assertTrue(server.requests.any { it.contains("session=thread&limit=40&before=3&anchor=m3") })
+            assertEquals((0..42).map { "m$it" }, rows().map { it.id })
+            refresh()
+            assertEquals((0..42).map { "m$it" }, rows().map { it.id })
+        }
+    }
+
     /** Desa la primera línia de cada petició; la sessió nova i el torn tenen resposta, la resta un JSON buit. */
     private class Server(private val failSessions: Boolean = false) : AutoCloseable {
         private val socket = ServerSocket(0)
@@ -150,6 +175,12 @@ class WindStartConversationTest {
             val out = client.getOutputStream()
             fun json(body: String) = out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n" + body).toByteArray())
             when {
+                line.startsWith("GET /api/winds/chat?wind=paged") -> {
+                    val older = "before=" in line
+                    val range = if (older) 0..2 else 3..42
+                    val history = range.joinToString(",") { """{"from":"pet","id":"m$it","text":"$it"}""" }
+                    json("""{"session":"thread","start":${range.first},"history":[$history]}""")
+                }
                 failSessions && line.startsWith("POST /api/winds/sessions") ->
                     out.write("HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: 16\r\nConnection: close\r\n\r\n{\"error\":\"boom\"}".toByteArray())
                 line.startsWith("POST /api/winds/sessions") -> json("""{"wind":"gregal","name":"company-gregal-s9","sessions":[]}""")

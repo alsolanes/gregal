@@ -245,7 +245,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         if (open == null) vm.loadSummaries()
     }
     LaunchedEffect(searching) {
-        if (searching) { winds.forEach { vm.loadWindChat(it.id) }; rotllanes.forEach { vm.loadRotllanaChat(it.id) } }
+        if (searching) { winds.forEach { vm.loadWindChat(it.id, full = true) }; rotllanes.forEach { vm.loadRotllanaChat(it.id, full = true) } }
     }
     val summaries by vm.summaries.collectAsState()
     val capUi by vm.cap.collectAsState()
@@ -1374,6 +1374,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val tempestaOn by vm.tempesta.collectAsState()
     val turnActionsAll by vm.turnActions.collectAsState()
     val msgs = chats[wind.id].orEmpty()
+    val pageBase = msgs.firstOrNull()?.pageStart ?: 0
     // El visor (Viewer.kt) passa d'una cosa ensenyada a l'altra d'aquesta conversa.
     ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
     val clipboard = LocalClipboardManager.current
@@ -1428,9 +1429,10 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val openNewsTs = openNews[wind.id]
     // El separador de novetats no canvia la posició inicial del fil.
     val newMarks by vm.windNew.at.collectAsState()
-    val newFrom = newMarks[wind.id]
+    val newFrom = newMarks[wind.id]?.minus(pageBase)
     val ready = msgs.isNotEmpty() && !vm.windNew.pending(wind.id)
     val listState = rememberChatList("wind:" + wind.id, ready, vm.shownWindThread(wind.id))
+    ChatPages(listState, vm, false, wind.id, msgs.firstOrNull(), lang)
     LaunchedEffect(openNewsTs) { if (openNewsTs != null) { vm.loadWindChat(wind.id); vm.markWindNewsSeen(wind.id) } }
     // B7: fil visible = novetats llegides a tot arreu; obrir des d'un avís porta al missatge exacte.
     val chatConn by vm.conn.collectAsState()
@@ -1438,10 +1440,10 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
     ThreadReadEffect(chatConn, wind.id, openNewsTs)
     ChatMessageFocus("wind:${wind.id}", listState, msgs)
-    val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }, wind.id in busy && msgs.isNotEmpty())
+    val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }?.plus(pageBase), wind.id in busy && msgs.isNotEmpty())
     FollowChatJump(vm, "wind:" + wind.id, follow)
     var liveFrom by remember(wind.id) { mutableIntStateOf(Int.MAX_VALUE) }
-    LaunchedEffect(wind.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = msgs.size }
+    LaunchedEffect(wind.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = pageBase + msgs.size }
     // Tirades de respostes consultades obertes; clau: l'índex del primer missatge.
     val openConsults = remember(wind.id) { mutableStateListOf<Int>() }
     // Rastres oberts (el punt o «N passos»); clau: l'id del torn, que és el mateix en directe i acabat.
@@ -1556,21 +1558,21 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     )
                 }
             }
-            items(rows.size, key = { idx -> idx }, contentType = { idx -> rows[idx].from }) { idx ->
+            items(rows.size, key = { idx -> pageBase + idx }, contentType = { idx -> rows[idx].from }) { idx ->
                 // Les lambdes capturen el missatge, no la llista: cada fragment del
                 // streaming crea una llista nova i, si la capturessin, totes les
                 // bombolles visibles es tornarien a compondre, no només l'última.
                 val m = rows[idx]
                 // El que han respost els vents consultats (163) es plega com un debat de colla.
                 val fold = if (m.kind == "consult") debateRunStart(rows, idx) else -1
-                if (fold >= 0 && fold != idx && fold !in openConsults) return@items
+                if (fold >= 0 && fold != idx && (pageBase + fold) !in openConsults) return@items
                 if (fold == idx) {
-                    val open = fold in openConsults
+                    val open = (pageBase + fold) in openConsults
                     // La ratlla «Nous» no pot quedar amagada dins d'una tirada plegada.
                     if (newFrom != null && (newFrom == idx || !open && newFrom in idx..debateRunEnd(rows, idx)))
                         ThreadDivider(threadCopy(lang, "new"), accent = true)
                     DebateHeader(lang, rows, idx, winds, open) {
-                        if (open) openConsults.remove(fold) else openConsults.add(fold)
+                        if (open) openConsults.remove(pageBase + fold) else openConsults.add(pageBase + fold)
                     }
                     if (!open) return@items
                 }
@@ -1608,7 +1610,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     val cap = rememberBubbleCapture()
                     // Un torn que no ha arribat també el diu el vent (WindBubble).
                     if ((m.from == "pet" || m.kind == "error") && m.kind != "consult" && firstOfRun) WindByline(m.speakerName.ifBlank { wind.name }, accent, modifier = Modifier.padding(start = 6.dp))
-                    BubbleIn("dm#$idx", animate = idx >= liveFrom, mine = m.from == "user") {
+                    BubbleIn("dm#${pageBase + idx}", animate = pageBase + idx >= liveFrom, mine = m.from == "user") {
                         // Abans del primer fragment, el punt i què fa, a la mateixa fila on creixerà el text.
                         if (m.streaming && m.text.isBlank()) Column {
                             val traceId = traceNow?.id ?: 0L
@@ -1896,6 +1898,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     val busy = localRotBusy + remoteRot.rotllanes
     val live by vm.windLive.collectAsState()
     val msgs = chats[rot.id].orEmpty()
+    val pageBase = msgs.firstOrNull()?.pageStart ?: 0
     ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
     val clipboard = LocalClipboardManager.current
     var field by rememberSaveable(rot.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
@@ -1926,16 +1929,17 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         }
     }
     val listState = rememberChatList("rot:" + rot.id, msgs.isNotEmpty())
+    ChatPages(listState, vm, true, rot.id, msgs.firstOrNull(), lang)
     val faces = rot.members.mapNotNull { mid -> winds.firstOrNull { it.id == mid } }
     // Mencions @Nom: etiquetar un membre dirigeix el torn (només respon ell).
     val mention = activeMention(field.text, field.selection.start, faces)
     // Mentrestant la rotllana treballa, enviar = steer (el ViewModel decideix).
     val canSend = field.text.isNotBlank()
     LaunchedEffect(rot.id) { vm.loadRotllanaChat(rot.id) }
-    val follow = rememberChatFollow(listState, rot.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }, rot.id in busy && msgs.isNotEmpty())
+    val follow = rememberChatFollow(listState, rot.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }?.plus(pageBase), rot.id in busy && msgs.isNotEmpty())
     FollowChatJump(vm, "rot:" + rot.id, follow)
     var liveFrom by remember(rot.id) { mutableIntStateOf(Int.MAX_VALUE) }
-    LaunchedEffect(rot.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = msgs.size }
+    LaunchedEffect(rot.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = pageBase + msgs.size }
 
     val rotBusy = busy.contains(rot.id)
     val rotAccent = faces.firstOrNull()?.let { Color(it.argb) } ?: Sea
@@ -1944,7 +1948,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     val openDebates = remember(rot.id) { mutableStateListOf<Int>() }
     ChatMessageFocus("rot:${rot.id}", listState, msgs) { idx ->
         val run = debateRunStart(msgs, idx)
-        if (run >= 0 && run !in openDebates) openDebates.add(run)
+        if (run >= 0 && (pageBase + run) !in openDebates) openDebates.add(pageBase + run)
     }
     Box(Modifier.fillMaxSize().background(Pagina)) {
         Column(Modifier.fillMaxSize()) {
@@ -1974,14 +1978,14 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
                     hint = tr(lang, "app.vents.threadHello", rot.name),
                 )
             }
-            items(msgs.size, key = { idx -> idx }) { idx ->
+            items(msgs.size, key = { idx -> pageBase + idx }) { idx ->
                 val run = debateRunStart(msgs, idx)
-                if (run >= 0 && run != idx && run !in openDebates) return@items
+                if (run >= 0 && run != idx && (pageBase + run) !in openDebates) return@items
                 if (run == idx) {
-                    DebateHeader(lang, msgs, idx, faces, run in openDebates) {
-                        if (run in openDebates) openDebates.remove(run) else openDebates.add(run)
+                    DebateHeader(lang, msgs, idx, faces, (pageBase + run) in openDebates) {
+                        if ((pageBase + run) in openDebates) openDebates.remove(pageBase + run) else openDebates.add(pageBase + run)
                     }
-                    if (run !in openDebates) return@items
+                    if ((pageBase + run) !in openDebates) return@items
                 }
                 val resolved = resolveWindMessage(msgs[idx], faces)
                 // La cara i el nom només al primer missatge de cada ratxa
@@ -1999,7 +2003,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
                     fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
                 val cap = rememberBubbleCapture()
                 val rm = resolved.message
-                BubbleIn("rot#$idx", animate = idx >= liveFrom) {
+                BubbleIn("rot#${pageBase + idx}", animate = pageBase + idx >= liveFrom) {
                 Box(if (rm.from != "user") cap.modifier else Modifier) {
                 WindBubble(resolved.message, if (resolved.message.from == "user") rotAccent else resolved.wind?.let { Color(it.argb) } ?: Sea,
                     lang = lang, speaker = if (firstOfRun) resolved.wind else null,

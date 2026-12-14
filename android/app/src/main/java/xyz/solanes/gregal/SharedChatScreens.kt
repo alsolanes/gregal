@@ -203,6 +203,7 @@ internal fun SharedChatConversation(vm: GregalViewModel, lang: String, chat: Sha
             if (busy) WindMood.THINKING else WindMood.IDLE, chat.winds,
             onBack = onBack, onProfile = { info = true })
         // Claus d'identitat: el fil es rellegeix sovint i les posicions ballen.
+        val start = rememberChatStart(listState, msgs.size)
         val keys = remember(msgs) { chatRowKeys(msgs) { m -> "s" + m.ts + "|" + m.speakerId + "|" + m.author } }
         val follow = rememberChatFollow(listState, chat.id, msgs.indexOfLast { it.mine }.takeIf { it >= 0 }?.let { keys[it] })
 
@@ -212,7 +213,8 @@ internal fun SharedChatConversation(vm: GregalViewModel, lang: String, chat: Sha
                 Text(tr(lang, "app.shared.empty", chat.humans.filter { it != SharedChatsStore.me.value }.joinToString(", ")), color = Muted, fontSize = GregalSize.body,
                     modifier = Modifier.fillMaxWidth().padding(24.dp))
             }
-            items(msgs.size, key = { i -> keys[i] }) { idx ->
+            items(msgs.size - start, key = { i -> keys[start + i] }) { local ->
+                val idx = start + local
                 val m = msgs[idx]
                 val wind = chat.winds.firstOrNull { it.id == m.speakerId }
                 val prev = msgs.getOrNull(idx - 1)
