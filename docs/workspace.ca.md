@@ -71,7 +71,7 @@ A **Vents**, prova `/redacta Convida les famílies al taller del dissabte 23 a C
 
 - Arrossega una àrea buida o mantén premuda la tecla Maj mentre tries capes. Alinea-les, distribueix-les o canvia’n la mida en grup. `Ctrl+D` duplica, les fletxes mouen i `Ctrl+Z` desfà.
 - Fes doble clic en una foto per ajustar el retall, la rotació, la màscara i el color. Compara el resultat amb l’original abans d’aplicar-lo.
-- A **Adapta els textos** pots editar cada camp o demanar una proposta al model que s’indica. S’envien l’encàrrec i els camps de text editables. Revisa la previsualització abans d’aplicar-la.
+- A **Adapta els textos** pots editar cada camp o demanar una proposta al model que s’indica. S’envien l’encàrrec i els camps de text editables. Pots enviar fins a 32 camps. A **Canvis** veuràs cada text modificat i l’original. Prem **Recupera** per conservar un camp concret o **Restaura** per tornar al disseny inicial.
 - Obre **Projectes** i desa el disseny al perfil per tornar a editar-lo en un altre equip amb el mateix servidor i usuari. Les fotos també es desen al servidor. Pots activar el desament automàtic per al projecte obert. S’atura quan el tanques o canvies de projecte. Si dues finestres modifiquen la mateixa versió, desa la segona com a còpia abans de tornar a obrir l’original.
 - A **Pàgines**, afegeix, duplica o reordena fins a 64 pàgines i presenta-les a pantalla completa. Pots copiar capes entre pàgines, repetir-les a tot el projecte i afegir formes, màscares, degradats, ombres i contorns des de l’editor.
 - Amb **Crea en sèrie**, importa un full de Gregal Docs o enganxa dades CSV o TSV. Enllaça cada columna a un text o insereix-hi marques com `{{Nom}}`. Revisa les previsualitzacions abans de generar un disseny per fila.

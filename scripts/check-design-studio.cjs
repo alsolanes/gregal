@@ -111,6 +111,18 @@ async function check(p,port){
   await copy.locator('[data-apply]:enabled').waitFor();
   assert.equal(await copy.locator('.dc-inputs textarea').nth(2).inputValue(),'Far de Roses');
   assert.match(await copy.locator('[role=status]').innerText(),/places limitades/);
+  assert.equal(await copy.locator('[data-changes]').getAttribute('aria-pressed'),'true');
+  const rows=copy.locator('.dc-row'),affected=copy.locator('.dc-row:visible');
+  const total=await affected.count();
+  assert.ok(total>1);
+  await rows.nth(0).locator('.dc-before button').click();
+  assert.equal(await affected.count(),total-1);
+  await copy.locator('[data-all]').click();
+  assert.equal(await affected.count(),6);
+  assert.equal(await rows.nth(0).locator('.dc-before').isVisible(),false);
+  const detail=rows.nth(5).locator('textarea');
+  await detail.fill('8 H · PLACES LIMITADES');
+  assert.doesNotMatch(await copy.locator('[role=status]').innerText(),/places limitades/);
   await copy.locator('[data-apply]').click();
   assert.equal((await doc()).title,'Far de Roses');
   await b('undo').click();

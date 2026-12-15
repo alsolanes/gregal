@@ -94,6 +94,35 @@ test('palette changes preserve the template and user-defined colors',async()=>{
   assert.equal(d.background,PALETTES[0][0]);
   assert.equal(result.background,PALETTES[1][0]);
 });
+test('a single specific edit keeps unrelated names, other fields and manual changes intact',async()=>{
+  const {reviewTextEdit,missingDetails}=await import('./design-text.js');
+  for(const [old,next,brief] of [
+    ['21 h','21.30 h','Canvia només l’hora de Mar Serra de 21 h a 21.30 h. La resta ha de quedar exactament igual.'],
+    ['1,60 €','1,70 €','Canvia només el preu del Tallat de 1,60 € a 1,70 €. Mantén tots els altres textos i imports com són.'],
+    ['Girona, 18 de maig a les 11 h','Olot, 26 de juliol a les 17 h','Canvia només «Girona, 18 de maig a les 11 h» per «Olot, 26 de juliol a les 17 h». Conserva la resta.'],
+    ['10','12','Change only the price from 10 to 12.'],
+    ['10','12','Cambia solo el precio de 10 a 12.'],
+  ]){
+    const slots=[{text:'Coral de l’Estany'},{text:old},{text:'Marc'}];
+    const {copy,check}=reviewTextEdit(brief,slots,["Coral de l'Estany",next,'Mark']);
+    assert.deepEqual(copy,['Coral de l’Estany',next,'Marc']);
+    assert.deepEqual(missingDetails(check,copy),[]);
+    assert.ok(missingDetails(check,slots.map(s=>s.text)).length);
+  }
+});
+
+test('ambiguous edits, ranges and unconfirmed changes still require review',async()=>{
+  const {reviewTextEdit}=await import('./design-text.js');
+  for(const [brief,original,copy] of [
+    ['Entrem de 10 a 12',['10','Mercat'],['12','Fira']],
+    ['Canvia només de 10 a 12',['10','10'],['12','11']],
+    ['Canvia només de 10 a 12',['10','Mercat'],['14','Fira']],
+    ['Canvia només de 10 a 12 i de 14 a 15',['10','14'],['12','15']],
+  ])assert.deepEqual(reviewTextEdit(brief,original.map(text=>({text})),copy),{copy,check:brief});
+  const multi=reviewTextEdit('Canvia només de 10 a 12 i el nom',[{text:'10'},{text:'Marc'}],['12','Mar']);
+  assert.deepEqual(multi.copy,['12','Mar']);
+});
+
 test('applying a brief preserves exact quoted titles, warns about missing facts and respects custom labels',async()=>{
   const {respectBrief,missingDetails,textSlots,textChanges}=await import('./design-text.js');
   const {templates}=await catalogue;

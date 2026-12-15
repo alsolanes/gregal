@@ -86,6 +86,30 @@ func TestDesignTextProposalPrivateAndPinned(t *testing.T) {
 	}
 }
 
+func TestDesignTextMenu(t *testing.T) {
+	for _, proofread := range []bool{false, true} {
+		b := designBrief{Proofread: proofread}
+		if !proofread {
+			b.Brief = "Canvia només el preu del tallat"
+		}
+		for range 32 {
+			b.Slots = append(b.Slots, designSlot{Kind: "detail", Text: strings.Repeat("x", 150), Capacity: 160})
+		}
+		if !b.valid() {
+			t.Error("full menu rejected")
+		}
+		b.Slots[0].Text += "!"
+		if b.valid() {
+			t.Error("total over budget accepted")
+		}
+		b.Slots[0].Text = "1,70 €"
+		b.Slots = append(b.Slots, b.Slots[0])
+		if b.valid() {
+			t.Error("too many fields accepted")
+		}
+	}
+}
+
 func TestParseDesignText(t *testing.T) {
 	for _, in := range []string{
 		`{"texts":["a",""]}`,

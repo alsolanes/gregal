@@ -256,8 +256,15 @@ dialog.design-copy[open]{display:grid}
 .design-copy :is(textarea,button):focus-visible{outline:2px solid var(--accent-hi);outline-offset:1px}
 .design-copy p,.design-copy [role=status]{font-size:var(--t1);color:var(--muted);overflow-wrap:anywhere;line-height:1.5}
 .design-copy [data-propose]{color:var(--accent-hi);background:var(--accent-soft)}
-.design-copy .dc-head{margin:22px 0 15px;border-top:1px solid var(--line);padding-top:15px}
-.design-copy .dc-inputs{display:grid;gap:14px}
+.design-copy .dc-head{margin:22px 0 15px;border-top:1px solid var(--line);padding-top:15px;flex-wrap:wrap}
+.design-copy .dc-tabs{display:flex;gap:2px;border-radius:12px;padding:3px;background:var(--hover)}
+.design-copy .dc-head button{font-size:var(--t1);background:transparent;padding:6px 10px}
+.design-copy .dc-tabs [aria-pressed=true]{color:var(--ink);background:var(--surface);box-shadow:0 1px 5px #17263418}
+.design-copy .dc-inputs{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.design-copy .dc-row:has(.dc-before:not([hidden])) textarea{border-color:var(--accent-hi)}
+.design-copy .dc-row .dc-before:not([hidden]){display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;white-space:pre-wrap;
+  margin-top:5px;color:var(--muted);font-size:var(--t1)}
+.design-copy .dc-row .dc-before button{margin-left:auto;color:var(--accent-hi);padding:5px 9px}
 .design-copy .dc-foot{border-top:1px solid var(--line);padding:14px 19px}
 .design-copy button[data-apply]{background:var(--ink);color:var(--surface);min-height:38px}
 @media(max-width:680px){
@@ -265,6 +272,8 @@ dialog.design-copy[open]{display:grid}
   .design-copy .dc-grid{grid-template-columns:1fr;grid-template-rows:minmax(0,31%) minmax(0,1fr)}
   .design-copy .dc-preview{padding:11px}
   .design-copy .dc-fields{padding:15px}
+  .design-copy .dc-head{gap:4px}
+  .design-copy .dc-head button{padding-inline:7px}
   .design-copy .dc-foot{padding:10px;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 }
 

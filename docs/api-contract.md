@@ -88,7 +88,7 @@ the file. Saving to the profile uploads it to the user's own gallery.
 | `/api/design/illustration` | POST `{target,prompt,shape}` | Returns the image bytes from the configured image model. Shape is `portrait`, `landscape` or `square`. |
 | `/api/design/references?q=…&page=…` | GET | Up to eight Wikimedia Commons hits `{Title,Page,Img}` per page starting at zero. |
 | `/api/design/references?img=…` | GET | Proxies a Commons thumbnail under the same access and host restrictions as Docs. |
-| `/api/design/text` | POST `{target,brief,slots:[{kind,text,capacity}]}` | Returns `{texts}` in slot order for review. Use `proofread:true` instead of `brief` to proofread up to 32 slots and 4,800 characters. The two modes share the pinned chat descriptor with `/api/design/ideas`. A changed destination returns 409. Malformed proposals return 422. |
+| `/api/design/text` | POST `{target,brief,slots:[{kind,text,capacity}]}` | Returns `{texts}` in slot order for review. Use `proofread:true` instead of `brief` to proofread. Both accept up to 32 slots, 600 characters each and 4,800 characters total. The two modes share the pinned chat descriptor with `/api/design/ideas`. A changed destination returns 409. Malformed proposals return 422. |
 
 Idea generation accepts a 1,600-character brief and 360-character style.
 The optional reference carries only 3–6 hex colors, placement and density.

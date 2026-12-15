@@ -71,7 +71,7 @@ In **Winds**, try `/draft Invite families to a drawing workshop on Saturday the 
 
 - Drag on empty space or hold Shift while selecting layers. Align, distribute and resize the group. `Ctrl+D` duplicates, the arrow keys move and `Ctrl+Z` undoes the last action.
 - Double-click a photo to adjust cropping, rotation, mask and colour. Compare with the original before applying.
-- In the text editor, change each field or ask the displayed model for suggestions. Only the brief and editable text fields go to that model. Review the preview before applying.
+- In the text editor, change each field or ask the displayed model for suggestions. Only the brief and editable text fields go to that model. You can send up to 32 fields. Open **Changes** to compare each suggestion with the original. Choose **Restore** on a field to keep its original wording or **Reset all** to start over.
 - Open **Projects** to save to your profile and continue on another computer connected to the same server and account. This also stores the photos on the server. You can turn on autosave for the open project. It stops when you close the studio or switch projects. If two windows change the same version, save the second as a copy before opening the original again.
 - **Pages** lets you add, duplicate and reorder up to 64 pages and present them full screen. Copy layers between pages, repeat them throughout a design and add shapes, photo masks, gradients, shadows and outlines.
 - **Bulk create** takes a Gregal Docs sheet or pasted CSV or TSV data. Map each column to a text layer or use placeholders like `{{Name}}`. Preview the results before creating a page for each row.
