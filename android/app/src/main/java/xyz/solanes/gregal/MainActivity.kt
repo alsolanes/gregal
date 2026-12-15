@@ -103,6 +103,16 @@ internal fun navDirection(fromDepth: Int, toDepth: Int): NavDirection = when {
 internal val EmphasizedDecelerate = CubicBezierEasing(.05f, .7f, .1f, 1f)
 internal val EmphasizedAccelerate = CubicBezierEasing(.3f, 0f, .8f, .15f)
 
+/** El canvi d'espai és lateral i curt. Les dues superfícies coincideixen
+ * mentre es tanca el calaix, sense descobrir el fons entre pantalles. */
+internal fun areaTransition(shift: Int): ContentTransform {
+    val glide = CubicBezierEasing(.22f, .72f, .18f, 1f)
+    return (slideInHorizontally(tween(370, easing = glide)) { shift * it / 13 } +
+        fadeIn(tween(230, easing = LinearOutSlowInEasing))) togetherWith
+        (slideOutHorizontally(tween(300, easing = glide)) { -shift * it / 24 } +
+            fadeOut(tween(190, easing = FastOutLinearInEasing)))
+}
+
 /**
  * Endavant, la pantalla nova entra per la dreta (un terç, no sencera: llisca i
  * s'assenta) i la vella recula una mica i s'apaga; enrere, al revés. Amb la pila
@@ -144,7 +154,10 @@ internal fun ScreenSwitcher(screen: Screen, depth: Int, content: @Composable (Sc
     }
     AnimatedContent(
         targetState = screen to depth,
-        transitionSpec = { screenTransition(navDirection(initialState.second, targetState.second)) },
+        transitionSpec = {
+            val shift = areaShift(initialState.first, targetState.first)
+            if (shift != 0) areaTransition(shift) else screenTransition(navDirection(initialState.second, targetState.second))
+        },
         contentKey = { it.first },
         label = "pantalla",
     ) { (s, _) -> saved.SaveableStateProvider(s.name) { content(s) } }
@@ -178,10 +191,6 @@ class Prefs(val ctx: Context) {
     val ventSingular: String get() = p.getString("ventSingular", "") ?: ""
     val ventPlural: String get() = p.getString("ventPlural", "") ?: ""
     fun desaNomsDelVent(sing: String, plur: String) = VentNom.desa(p, sing, plur)
-    /** Ja s'ha vist la benvinguda dels vents de feltre (FolkIntro.kt): el primer cop que obres l'app. */
-    var welcomed: Boolean
-        get() = p.getBoolean("folkWelcomed", false)
-        set(v) { p.edit().putBoolean("folkWelcomed", v).apply() }
     /** Ja s'ha preguntat com es diuen els ajudants (el primer cop que obres l'app). */
     var collectiveAsked: Boolean
         get() = p.getBoolean("collectiveAsked", false)
@@ -272,12 +281,12 @@ class Prefs(val ctx: Context) {
         get() = p.getString("appSession", "mobil") ?: "mobil"
         set(v) { p.edit().putString("appSession", v).apply() }
 
-    /**
-     * On corre Gregal: TARGET_LOCAL (el backend dins l'app) o TARGET_REMOTE
-     * (un servidor en un altre ordinador). Sense valor desat: qui ja tenia
-     * un servidor configurat (versions anteriors) continua amb el remot; una
-     * instal·lació nova comença en local.
-     */
+    // Existing installations can predate the explicit target preference.
+    val hasOrigin: Boolean get() = p.contains("target") || host.isNotBlank() || localToken.isNotBlank()
+    var setupLocalModel: Boolean
+        get() = p.getBoolean("setupLocalModel", false)
+        set(value) { p.edit().putBoolean("setupLocalModel", value).apply() }
+
     var target: String
         get() = p.getString("target", null) ?: if (host.isNotBlank()) TARGET_REMOTE else TARGET_LOCAL
         set(v) { p.edit().putString("target", v).apply() }
@@ -324,9 +333,7 @@ class MainActivity : ComponentActivity() {
         if (!vm.startupDone) {
             vm.startupDone = true
             vm.attachPrefs(prefs)
-            // Per defecte, Gregal en aquest dispositiu; si havies triat un
-            // servidor remot, aquell.
-            vm.startSaved(prefs)
+            if (prefs.hasOrigin) vm.startSaved(prefs)
         }
         // Després d'attachPrefs: abans d'això l'origen de l'avís no es podia
         // resoldre (sense Prefs) i, amb l'app tancada, tocar-lo no obria res.
@@ -372,7 +379,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides vm.expressiveMotion.collectAsState().value, LocalAvatarTheme provides vm.avatarTheme.collectAsState().value, LocalWindPhotos provides vm.windPhotos.collectAsState().value, androidx.compose.ui.platform.LocalUriHandler provides uris) {
+            CompositionLocalProvider(LocalSpeechInput provides rememberSpeechInput(), LocalPal provides pal, LocalWindMotion provides vm.expressiveMotion.collectAsState().value, LocalAvatarTheme provides vm.avatarTheme.collectAsState().value, LocalWindPhotos provides vm.windPhotos.collectAsState().value, androidx.compose.ui.platform.LocalUriHandler provides uris) {
             MaterialTheme(colorScheme = scheme, typography = gregalTypography(), shapes = gregalShapes()) {
                 val screen by vm.screen.collectAsState()
                 val connected by vm.connected.collectAsState()
@@ -383,19 +390,28 @@ class MainActivity : ComponentActivity() {
                 // si l'has silenciada o no n'hi ha, no es veu res.
                 // Els marges de les barres i del teclat, un sol cop i per a totes les pantalles.
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).windTouch()) {
-                // El primer cop: la benvinguda dels vents (animació i recorregut) per
-                // sobre de tot, encara que l'app ja s'hagi connectat sola al mòbil.
-                // La configuració del servidor no la torna a fer en aquesta obertura.
-                val firstLaunch = androidx.compose.runtime.remember {
-                    // La benvinguda ja explica què pot fer Gregal: la guia (GregalGuide)
-                    // no s'obre sola a sobre; continua al menú.
-                    (!prefs.welcomed).also { if (it) prefs.ctx.getSharedPreferences("gregal_guide", android.content.Context.MODE_PRIVATE).edit().putBoolean("seen", true).apply() }
+                val firstLaunch = androidx.compose.runtime.saveable.rememberSaveable { !prefs.hasOrigin }
+                androidx.compose.runtime.LaunchedEffect(firstLaunch) {
+                    if (firstLaunch) prefs.ctx.getSharedPreferences("gregal_guide", Context.MODE_PRIVATE)
+                        .edit().putBoolean("seen", true).apply()
                 }
-                var welcoming by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(firstLaunch) }
-                // Una invitació oberta des d'un enllaç porta a la pantalla de connexió, encara que ja hi siguis.
                 val invite by vm.pendingInvite.collectAsState()
-                if (!connected || invite != null) {
-                    PairingScreen(vm, prefs, intro = !firstLaunch && invite == null)
+                val missingModel by vm.needsProvider.collectAsState()
+                val admin by vm.isAdmin.collectAsState()
+                var skipped by androidx.compose.runtime.saveable.rememberSaveable(conn.host, conn.local) {
+                    androidx.compose.runtime.mutableStateOf(false)
+                }
+                val pairing by vm.phonePairing.collectAsState()
+                if (pairing != null) {
+                    PhonePairingScreen(vm, lang, pairing!!)
+                } else if (!connected || invite != null) {
+                    PairingScreen(vm, prefs, intro = false)
+                } else if (!skipped && ((conn.local && prefs.setupLocalModel) ||
+                        (missingModel && (conn.local || admin)))) {
+                    ModelWelcome(vm, lang, conn.local) {
+                        if (conn.local) prefs.setupLocalModel = false
+                        skipped = true
+                    }
                 } else {
                     val drawer = rememberDrawerState(DrawerValue.Closed)
                     val scope = rememberCoroutineScope()
@@ -403,14 +419,13 @@ class MainActivity : ComponentActivity() {
                     val askCollective by vm.askCollective.collectAsState()
                     // No el mateix dia que la benvinguda: eren dues finestres d'entrada
                     // seguides. Surt la propera vegada que obris l'app (o des de Preferències).
-                    if (askCollective && !welcoming && !firstLaunch) CollectivePickerDialog(vm, lang)
+                    if (askCollective && !firstLaunch) CollectivePickerDialog(vm, lang)
                     fun nav(s: Screen) {
                         scope.launch { drawer.close() }
                         vm.go(s)
                     }
-                    // Enrere: primer tanca el calaix si és obert; si no, tira
-                    // enrere de debò (pila de pantalles); només surt de l'app
-                    // des de l'arrel sense pila.
+                    // Les pantalles amb navegació pròpia poden interceptar
+                    // aquest Enrere. El calaix és modal i té prioritat a sota.
                     val backDepth by vm.backStack.collectAsState()
                     val screenState by vm.screen.collectAsState()
                     val ventsOpen by vm.ventsOpen.collectAsState()
@@ -418,10 +433,9 @@ class MainActivity : ComponentActivity() {
                     // L'arrel és la portada (com `vm.back()`): des d'allà Enrere surt.
                     val home = Screen.Company
                     BackHandler(
-                        enabled = drawer.isOpen || (screenState == Screen.Company && (ventsOpen != null || ventsPanel != null)) || backDepth.isNotEmpty() || screenState != home,
+                        enabled = (screenState == Screen.Company && (ventsOpen != null || ventsPanel != null)) || backDepth.isNotEmpty() || screenState != home,
                     ) {
                         when {
-                            drawer.isOpen -> scope.launch { drawer.close() }
                             screenState == Screen.Company && ventsOpen != null -> vm.openVentsChat(null)
                             else -> vm.back()
                         }
@@ -448,7 +462,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         GregalBg {
                             // Visor a pantalla completa (Viewer.kt): fotos, webs i gràfics.
-                            ViewerOverlay(lang)
+                            ViewerOverlay(lang, conn)
                             WideNavFrame(lang, onSelect = { vm.openTab(it) }, onSettings = { nav(Screen.Settings) }) {
                             ScreenSwitcher(screenState, backDepth.size) { s ->
                                 when (s) {
@@ -481,9 +495,13 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    // Register on opening, after the current screen's own
+                    // handlers. Back must never navigate behind a modal drawer.
+                    if (drawer.isOpen || drawer.targetValue == DrawerValue.Open) {
+                        BackHandler { scope.launch { drawer.close() } }
+                    }
                 }
                 UpdateAvis(vm)
-                if (welcoming) FolkWelcome(lang) { prefs.welcomed = true; welcoming = false }
                 }
             }
             }
@@ -499,7 +517,10 @@ class MainActivity : ComponentActivity() {
     /** L'enllaç d'una invitació (gregal://invite?server=…&code=…, InviteLink.kt). */
     private fun inviteFrom(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
-        InviteLinks.parse(intent.dataString.orEmpty())?.let(vm::openInvite)
+        val raw = intent.dataString.orEmpty()
+        val pairing = PhonePairLink.parse(raw)
+        if (pairing != null) vm.offerPhonePairing(pairing)
+        else InviteLinks.parse(raw)?.let(vm::openInvite)
     }
 
     /** Text compartit des d'una altra app, o la drecera «Nota ràpida»: a Notes. */

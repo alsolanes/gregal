@@ -27,9 +27,13 @@ class VoiceConversationTest {
         assertTrue(conv.on)
         assertEquals(1, listened)
         ui.setContent { MaterialTheme { VoiceConversationStrip(conv, "ca", Color(0xFF8193FF)) } }
-        ui.onNodeWithText("🎙️ T'escolto…").assertIsDisplayed()
+        ui.onNodeWithText("T'escolto…").assertIsDisplayed()
+        conv.phase = "thinking"
+        ui.onNodeWithText("Conversa per veu").assertIsDisplayed()
+        ui.onNodeWithText("Pensant…").assertDoesNotExist()
+        ui.onNodeWithText("Hi penso…").assertDoesNotExist()
         conv.phase = "speaking"
-        ui.onNodeWithText("🎙️ Et responc…").assertIsDisplayed()
+        ui.onNodeWithText("Et responc…").assertIsDisplayed()
         ui.onNodeWithText("Atura").performClick()
         assertFalse(conv.on)
         ui.onNodeWithTag("voice-strip").assertDoesNotExist()

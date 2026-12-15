@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,17 @@ func mkCall(id, name, args string) llm.ToolCall {
 	c.Function.Name = name
 	c.Function.Arguments = args
 	return c
+}
+
+func TestFailedBrowserBatchRetainsMarkedState(t *testing.T) {
+	calls := []llm.ToolCall{mkCall("site", "browser", `{"action":"batch"}`)}
+	l := &Loop{Decide: allowAll, RunTool: func(context.Context, string, string) (string, []string, error) {
+		return MarcaExtern("browser", "page after click"), nil, errors.New("batch stopped")
+	}}
+	h, err := l.lot(context.Background(), []llm.Message{{Role: "assistant", ToolCalls: calls}}, calls, &DoomTracker{})
+	if err != nil || len(h) != 2 || !ToolOutcomes(h)[0].Failed() || !strings.Contains(h[1].Content, capExtern+"\npage after click") {
+		t.Fatalf("lost browser failure or evidence: %v %#v", err, h)
+	}
 }
 
 func allowAll(string, string) (string, string) { return "allow", "" }

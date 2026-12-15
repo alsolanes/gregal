@@ -3,11 +3,8 @@ package xyz.solanes.gregal
 import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
-import java.net.ServerSocket
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.util.Collections
-import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -73,41 +70,6 @@ class AvuiGlanceTest {
         assertEquals("", GlanceLogic.countdown("ca", "", now))
     }
 
-    /** Servidor de proves: apunta cada petició («POST /api/… » + cos) i respon el que digui `reply`. */
-    private class FakeServer(val status: (String, String) -> Int = { _, _ -> 200 }, val reply: (String, String) -> String) : java.io.Closeable {
-        val requests: MutableList<Pair<String, String>> = Collections.synchronizedList(mutableListOf())
-        val socket = ServerSocket(0)
-        val worker = thread(isDaemon = true) {
-            try {
-                while (!socket.isClosed) socket.accept().use { s ->
-                    val input = s.getInputStream().buffered()
-                    fun line(): String {
-                        val b = java.io.ByteArrayOutputStream()
-                        while (true) { val c = input.read(); if (c < 0 || c == 10) break; if (c != 13) b.write(c) }
-                        return b.toString("UTF-8")
-                    }
-                    val request = line()
-                    var length = 0
-                    while (true) {
-                        val h = line()
-                        if (h.isEmpty()) break
-                        if (h.startsWith("Content-Length:", true)) length = h.substringAfter(':').trim().toInt()
-                    }
-                    val body = String(input.readNBytes(length), Charsets.UTF_8)
-                    requests += request to body
-                    val code = status(request, body)
-                    val bytes = reply(request, body).toByteArray(Charsets.UTF_8)
-                    s.getOutputStream().apply {
-                        write("HTTP/1.1 $code X\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
-                        write(bytes); flush()
-                    }
-                }
-            } catch (_: java.net.SocketException) { }
-        }
-        fun conn() = Conn("127.0.0.1", socket.localPort.toString(), "fixture", "avui-glance-test")
-        override fun close() { socket.close(); worker.join(1000) }
-    }
-
     private fun waitUntil(check: () -> Boolean) {
         repeat(150) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -118,12 +80,12 @@ class AvuiGlanceTest {
     }
 
     /** Un servidor que guarda el lloc i el que segueixes com ho faria el de veritat. */
-    private fun avuiServer(): FakeServer {
+    private fun avuiServer(): GregalTestServer {
         var place = "Girona"
         val follows = mutableListOf(JSONObject().put("id", "f1").put("kind", "team").put("name", "Barça"))
         fun settings() = JSONObject().put("quiet_from", "22:00").put("quiet_to", "08:00").put("level", "normal")
             .put("place", place).put("follows", org.json.JSONArray(follows.map { it }))
-        return FakeServer { request, body ->
+        return GregalTestServer { request, body ->
             if (request.startsWith("POST /api/winds/avui/settings")) {
                 val b = JSONObject(body)
                 if (b.has("place")) place = b.getString("place")
@@ -135,7 +97,7 @@ class AvuiGlanceTest {
         }
     }
 
-    private fun loaded(server: FakeServer): GregalViewModel {
+    private fun loaded(server: GregalTestServer): GregalViewModel {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
         vm.setConn(server.conn())
         vm.loadAvui()
@@ -170,7 +132,7 @@ class AvuiGlanceTest {
     }
 
     @Test fun siElServidorDiuQueNoElMissatgeSurt() {
-        FakeServer({ request, _ -> if (request.startsWith("POST")) 400 else 200 }) { request, _ ->
+        GregalTestServer({ request, _ -> if (request.startsWith("POST")) 400 else 200 }) { request, _ ->
             if (request.startsWith("POST")) "digues què vols seguir\n"
             else JSONObject().put("date", "2026-11-24").put("settings", JSONObject().put("follows", org.json.JSONArray())).toString()
         }.use { server ->
@@ -184,7 +146,7 @@ class AvuiGlanceTest {
 
     @Test fun mentreEsBuscaTornaAMirarSol() {
         var answered = false
-        FakeServer { _, _ ->
+        GregalTestServer { _, _ ->
             val f = JSONObject().put("id", "barca").put("kind", "team").put("name", "Barça")
             JSONObject().put("date", "2026-11-24")
                 .put("settings", JSONObject().put("follows", org.json.JSONArray().put(f)))
@@ -205,7 +167,7 @@ class AvuiGlanceTest {
     }
 
     /** Una safata amb la targeta d'una vigilància pausada (task 146); [fails] fa que el servidor no accepti el resume. */
-    private fun pausaServer(fails: Boolean) = FakeServer({ request, _ -> if (fails && request.startsWith("POST")) 400 else 200 }) { request, _ ->
+    private fun pausaServer(fails: Boolean) = GregalTestServer({ request, _ -> if (fails && request.startsWith("POST")) 400 else 200 }) { request, _ ->
         if (request.startsWith("POST")) (if (fails) "resume only applies to a pausa card\n" else """{"ok":true}""")
         else JSONObject().put("date", "2026-11-24").put("now", org.json.JSONArray().put(JSONObject()
             .put("id", "p1").put("wind", "xaloc").put("source", "pausa").put("section", "now").put("state", "open")
@@ -238,7 +200,7 @@ class AvuiGlanceTest {
     }
 
     @Test fun unaAccioAmbFilObreAquellaConversa() {
-        FakeServer { request, _ ->
+        GregalTestServer { request, _ ->
             if (!request.startsWith("GET /api/winds/avui ")) """{"history":[]}"""
             else JSONObject().put("date", "2026-11-24").put("fyi", org.json.JSONArray().put(JSONObject()
                 .put("id", "l1").put("wind", "xaloc").put("source", "loop").put("section", "fyi").put("state", "open")

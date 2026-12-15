@@ -90,7 +90,8 @@ object GregalNotifications {
     private val lock = Any()
     private var wantRunning = false
     private data class WorkKey(val origin: String, val target: String)
-    private data class Work(val count: Int = 1, val name: String = "", val stage: String = "", val since: Long = System.currentTimeMillis())
+    private data class Work(val count: Int = 1, val name: String = "", val stage: String = "",
+                            val since: Long = System.currentTimeMillis(), val session: String = "")
     private val activeWork = linkedMapOf<WorkKey, Work>()
     private var state = 0           // 0 aturat, 1 arrencant, 2 en primer pla
     private var startingSince = 0L
@@ -107,16 +108,16 @@ object GregalNotifications {
     internal fun serviceGone() = synchronized(lock) { state = 0 }
 
     /** Pair starts/finishes with the same target. Empty target preserves legacy callers. */
-    fun workStarted(context: Context, target: String = "", displayName: String = "", origin: String = "") {
+    fun workStarted(context: Context, target: String = "", displayName: String = "", origin: String = "", session: String = "") {
         // Amb el push funcionant no cal mantenir el procés viu ni una
         // notificació fixa a la barra mentre treballa: el servidor avisa quan
         // el torn s'acaba o quan es queda esperant el teu permís (winds_torn).
         // Sense push (servidor sense Firebase, app vella) es queda com abans.
-        if (VentsPush.active(context)) return
+        if (origin != NotificationOrigins.local().id && VentsPush.active(context)) return
         val key = WorkKey(NotificationOrigins.effective(context, origin), target)
         val start = synchronized(lock) {
             val previous = activeWork[key]
-            activeWork[key] = previous?.copy(count = previous.count + 1) ?: Work(name = displayName.take(60))
+            activeWork[key] = previous?.copy(count = previous.count + 1) ?: Work(name = displayName.take(60), session = session)
             wantRunning = true
             // Si una arrencada s'ha perdut (el sistema no ha cridat mai
             // onStartCommand), no ens quedem encallats en «arrencant».
@@ -159,9 +160,9 @@ object GregalNotifications {
     }
 
     /** Respostes que ja han sonat per un altre camí (novetat del servidor). */
-    private val skipAnswer = mutableSetOf<String>()
+    private val skipAnswer = mutableSetOf<WorkKey>()
 
-    fun skipNextAnswer(target: String) = synchronized(lock) { skipAnswer.add(target) }
+    fun skipNextAnswer(target: String, origin: String) = synchronized(lock) { skipAnswer.add(WorkKey(origin, target)) }
 
     fun workFinished(
         context: Context, hasAnswer: Boolean, userText: String = "", answer: String = "",
@@ -192,7 +193,7 @@ object GregalNotifications {
             } catch (_: Exception) {
             }
         }
-        val skip = synchronized(lock) { skipAnswer.remove(target) }
+        val skip = synchronized(lock) { skipAnswer.remove(key) }
         if (skip && error.isBlank()) return
         if ((!hasAnswer && !partial && error.isBlank()) || AppVisibility.foreground || !canNotify(context)) return
         ensureChannel(context)
@@ -236,8 +237,10 @@ object GregalNotifications {
             NotificationNavigation.post(context, source, openTarget.ifBlank { target }.ifBlank { "screen:$SCREEN_CHAT" }, b, session)
             // Marcat per no avisar dues vegades si el servidor també envia el
             // push del torn (VentsPush.onMessage el mira).
-            lastTurnOrigin = source
-            lastTurnAt = System.currentTimeMillis()
+            if (messageId.isNotBlank()) NoticeLedger.mark(context, source, listOf("m:$messageId"))
+            if (hasAnswer && !partial && error.isBlank()) {
+                completed.mark(source, openTarget.ifBlank { target }, session, answer, System.currentTimeMillis())
+            }
         } catch (_: Exception) {
             // Permís revocat entre la comprovació i l'avís: no és motiu per caure.
         }
@@ -279,11 +282,14 @@ object GregalNotifications {
         val work = activeWork[key]
         val source = key?.origin ?: NotificationOrigins.effective(context, "")
         val title = text(context, "app.notifications.workingTitle")
+        val name = work?.name.orEmpty().ifBlank { "Gregal" }
+        val workingTitle = title.replaceFirst("Gregal", name)
+        val originLabel = NotificationOrigins.label(context, source)
         Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)
-            .setContentTitle(NotificationOrigins.label(context, source) + " · " + if (work?.name.isNullOrBlank()) title else "${work?.name} · $title")
+            .setContentTitle(if (originLabel == "Gregal") workingTitle else "$originLabel · $workingTitle")
             .setContentText(work?.stage?.ifBlank { null } ?: text(context, "app.notifications.workingBody"))
-            .setContentIntent(openApp(context, SCREEN_CHAT, key?.target.orEmpty(), source))
+            .setContentIntent(openApp(context, SCREEN_CHAT, key?.target.orEmpty(), source, session = work?.session.orEmpty()))
             .setWhen(work?.since ?: System.currentTimeMillis())
             .setUsesChronometer(true)
             .setOnlyAlertOnce(true)
@@ -314,12 +320,7 @@ object GregalNotifications {
 
     // Últim avís de «torn acabat» que ha sortit d'aquí (l'app amb el fil obert
     // en segon pla). El push del servidor el consulta per no duplicar-lo.
-    @Volatile private var lastTurnAt = 0L
-    @Volatile private var lastTurnOrigin = ""
-
-    /** Cert si aquest origen ja ha avisat d'un torn fa menys de [windowMs]. */
-    fun turnJustNotified(origin: String, now: Long, windowMs: Long = 120_000L): Boolean =
-        origin.isNotBlank() && origin == lastTurnOrigin && lastTurnAt > 0 && now - lastTurnAt in 0 until windowMs
+    internal val completed = RecentReplies()
 
     private fun canNotify(context: Context): Boolean =
         Build.VERSION.SDK_INT < 33 ||

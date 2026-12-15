@@ -21,6 +21,36 @@ import org.robolectric.annotation.LooperMode
 class ModeSwitcherTest {
     @get:Rule val ui = createComposeRule()
 
+    @Test fun reducedMotionDoesNotDelayNavigation() {
+        val selected = mutableStateOf(AppArea.Vents)
+        ui.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
+                ModeSwitcher("ca", selected.value, true, { selected.value = it })
+            }
+        }
+        ui.mainClock.autoAdvance = false
+        ui.onNodeWithText("Codi").performClick()
+        ui.runOnIdle { assertEquals(AppArea.Code, selected.value) }
+        ui.mainClock.advanceTimeByFrame()
+        ui.onNodeWithText("Codi").assertIsSelected()
+    }
+
+    @Test fun aSecondTapCanReverseTheIndicatorBeforeCommitting() {
+        val visits = mutableListOf<AppArea>()
+        ui.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides true) {
+                ModeSwitcher("ca", AppArea.Vents, false, { visits.add(it) })
+            }
+        }
+        ui.mainClock.autoAdvance = false
+        ui.onNodeWithText("Codi").performClick()
+        ui.mainClock.advanceTimeBy(48)
+        ui.onNodeWithText("Vents").performClick()
+        ui.mainClock.advanceTimeBy(420)
+        ui.runOnIdle { assertEquals(emptyList<AppArea>(), visits) }
+        ui.onNodeWithText("Vents").assertIsSelected()
+    }
+
     @Test fun labelledAreasShowSelectionAndSwitchOnTap() {
         val selected = mutableStateOf(AppArea.Vents)
         ui.setContent {

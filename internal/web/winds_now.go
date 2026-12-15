@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -39,17 +40,29 @@ func windClockTag(t time.Time) string {
 // següent missatge el tornava a posar i el prefix es trencava.
 const windLanguageRule = "\n\nLANGUAGE: when the tag at the end of the user's latest message says «reply in X», write your whole reply in X — every member's lines in a group and the quick-reply options too — even if earlier messages were in another language. Titles of books, songs or places keep their original language."
 
+const windAnalysisTag = " · analysis: use only observed or calculated numbers."
+
 // windTurnTag és l'etiqueta que va al final de cada missatge de l'usuari:
 // data i hora d'enviament i, si se sap, l'idioma de la resposta. Es refà
 // igual a cada torn a partir del Ts i del text desats (windChatTurns), així
 // el que es va enviar torna idèntic i el proveïdor en reaprofita la memòria cau.
 func windTurnTag(t time.Time, msg string) string {
 	tag := windClockTag(t)
+	if windAnalysisRequest.MatchString(msg) && windDataRequest.MatchString(msg) {
+		// Keep the reminder next to the request and deterministic across
+		// turns. The model must separate calculations from advice.
+		tag = strings.TrimSuffix(tag, "]") + windAnalysisTag + " Verify units and totals. No rows means no data, not zero. If recommending a change, propose one test and what to measure, without inventing spending or duration. No arbitrary percentages. Keep the requested format and finish.]"
+	}
 	if lang := companion.DetectLangName(msg); lang != "" {
 		tag = strings.TrimSuffix(tag, "]") + " · reply in " + lang + "]"
 	}
 	return tag
 }
+
+var (
+	windAnalysisRequest = regexp.MustCompile(`(?i)(^|[^\pL])(?:analitz\pL*|an[aàá]lisi[s]?|analy[sz]\pL*|analiza\pL*|calcul\pL*|compar(?:a\pL*|es?|ed|ing|isons?)|recoman\pL*|recommend\pL*)(?:$|[^\pL])`)
+	windDataRequest     = regexp.MustCompile(`(?i)(^|[^\pL])(?:dades|datos|data|dataset|taula|tabla|table|csv|m[eèé]triques|metrics?|taxa|tasa|rate|conversi[oó]\pL*|costs?|percentatges?|porcentajes?|percentages?)(?:$|[^\pL])`)
+)
 
 // windNowExactBrief és la línia completa, amb hora, per a les crides soltes
 // (sense historial ni memòria cau a reaprofitar).

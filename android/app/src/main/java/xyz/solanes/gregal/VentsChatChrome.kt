@@ -36,7 +36,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Computer
@@ -59,6 +62,8 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -127,6 +132,8 @@ internal fun VentsChatHeader(
      *  lectura… Abans era una fila del «+» del compositor, que hi anava ple. */
     access: String? = null,
     onPerm: (() -> Unit)? = null,
+    onTasks: (() -> Unit)? = null,
+    onCode: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (centered) {
@@ -169,10 +176,13 @@ internal fun VentsChatHeader(
                 }
             }
         }
-        // Una sola acció a la dreta, amb noms, la mateixa per a tots els vents (Gregal inclòs) i en
-        // l'ordre del web: el fil (perfil, fils, wiki, ordinador), els ajustos i, al final, el
-        // trasllat al servidor. El menú és el mateix que el de la portada (ChatActionsMenu).
-        if (onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
+        if (onTasks != null) {
+            IconButton(onClick = onTasks, modifier = Modifier.softBacking(SuperficieAlta).testTag("chat-activity")) {
+                Icon(Icons.Rounded.History, if (lang == "en") "Activity and long tasks" else "Activitat i tasques llargues",
+                    tint = Ink, modifier = Modifier.size(22.dp))
+            }
+        }
+        if (onCode != null || onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
             var more by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { more = true }, modifier = Modifier.softBacking(SuperficieAlta).testTag("chat-more")) {
@@ -181,7 +191,7 @@ internal fun VentsChatHeader(
                 ChatActionsMenu(lang, more, { more = false }, onProfile,
                     onSessions = onSessions, onWiki = onWiki, onComputer = onComputer, onWallpaper = onWallpaper,
                     autonomous = autonomous, onAutonomy = onAutonomy, access = access, onPerm = onPerm,
-                    onTransfer = onTransfer)
+                    onTransfer = onTransfer, onCode = onCode)
             }
         }
     }
@@ -206,9 +216,16 @@ internal fun ChatActionsMenu(
     access: String? = null,
     onPerm: (() -> Unit)? = null,
     onTransfer: (() -> Unit)? = null,
+    onCode: (() -> Unit)? = null,
 ) {
-    val settings = onWallpaper != null || onAutonomy != null || (onPerm != null && access != null)
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (onCode != null) {
+            ModeSwitcher(lang, AppArea.Vents, ventsDot = false, onSelect = { area ->
+                onDismiss()
+                if (area == AppArea.Code) onCode()
+            }, modifier = Modifier.width(268.dp).padding(horizontal = 10.dp, vertical = 4.dp)
+                .testTag("chat-mode-switch"))
+        }
         // Les files tanquen el menú elles mateixes: DropdownMenuItem no ho fa sol.
         ChatActionsItems(lang, onDismiss, onProfile, onSessions, onWiki, onComputer, onWallpaper,
             autonomous, onAutonomy, access, onPerm, onTransfer)
@@ -372,7 +389,7 @@ internal fun windTurnEvent(msgs: List<GregalViewModel.PetMsg>): WindEvent? {
     val last = msgs.lastOrNull { it.kind != "memory" } ?: return null
     return when {
         last.kind == "error" -> WindEvent.FAILED
-        last.from == "user" -> null
+        last.from == "user" || last.streaming || last.parcial -> null
         else -> WindEvent.REPLY
     }
 }
@@ -596,19 +613,26 @@ internal fun VentsComposer(
     /** «A fons» (Tempesta, winds_tempesta.go): diversos vents alhora i una sola resposta. */
     tempesta: Boolean = false,
     onTempesta: (() -> Unit)? = null,
-    /** El model que respondrà (nom curt) i el selector: com a OpenCode al mòbil, discret sobre el camp
+    /** El model que respondrà (nom curt) i el selector a la fila d'accions sota el text
      *  mentre escrius; sempre a la vista si n'has triat un que no és el per defecte ([modelPicked]). */
     modelLabel: String = "",
     modelPicked: Boolean = false,
     onModel: (() -> Unit)? = null,
+    editorFocus: FocusRequester? = null,
     onSend: () -> Unit,
 ) {
     val hasTools = onAttachDoc != null || onAttachImage != null || onWorkspace != null || onVoiceTalk != null || onTempesta != null
     var showPlus by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // El «+» sempre a la vista, com a Grok, als dots o a iMessage: adjuntar, la
     // carpeta o parlar no s'han de descobrir tocant el camp.
     val ringColor = if (accent != Color.Unspecified) accent else Sea
+    var expandedDraft by remember { mutableStateOf(false) }
+    var multiline by remember { mutableStateOf(false) }
+    val tallScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 620
+    LaunchedEffect(field.text.isEmpty()) { if (field.text.isEmpty()) expandedDraft = false }
     // Fotos adjuntes: miniatures a sobre i el camp només amb el que escrius (ImageRefs.kt).
     // Només cal mirar-ho quan el text comença amb una foto: a cada tecla, res.
     LaunchedEffect(field.text) {
@@ -645,126 +669,160 @@ internal fun VentsComposer(
         }
         // La carpeta i la branca ja no fan una fila fixa sobre el camp (ocupava
         // pantalla a cada xat amb projecte): són al «+» → Carpeta, amb el nom a sota.
-        // Una sola pastilla, com l'inici: «+», el camp i un botó rodó que és
-        // el micròfon (camp buit), enviar (amb text) o aturar (vent treballant).
+        // Quan s'escriu un encàrrec, el selector i l'enviament van a sota.
         val dictate = rememberDictation(lang) { said ->
             val t = appendDictated(field.text, said)
             onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length)))
         }
-        Row(
+        val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !showModel &&
+            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
+        Box(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-                // Calma: ni anell de llum mentre treballa (ja ho diu la capçalera i la línia del fil)
-                // ni vora de color en escriure; com els assistents de referència.
-                .clip(RoundedCornerShape(28.dp)).background(Superficie)
-                .border(1.dp, LineHi, RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(if (showModel) 23.dp else 28.dp)).background(Superficie)
+                .border(1.dp, if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .52f) else LineHi,
+                    RoundedCornerShape(if (showModel) 23.dp else 28.dp))
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),
-            verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (hasTools) {
-                Box {
-                    IconButton(
-                        onClick = { showPlus = true },
-                        modifier = Modifier.size(44.dp).clip(CircleShape),
-                    ) {
-                        Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Muted, modifier = Modifier.size(23.dp))
-                    }
-                    DropdownMenu(expanded = showPlus, onDismissRequest = { showPlus = false }) {
-                        // El que va dins d'un missatge, i després on treballa i com.
-                        if (onAttachImage != null) GregalMenuItem(tr(lang, "app.composer.attachImage"), { showPlus = false; onAttachImage() },
-                            icon = Icons.Rounded.Image)
-                        if (onAttachDoc != null) GregalMenuItem(tr(lang, "app.composer.attachDoc"), { showPlus = false; onAttachDoc() },
-                            icon = Icons.Rounded.Description)
-                        if (onWorkspace != null || onVoiceTalk != null || onTempesta != null) MenuDivider()
-                        if (onWorkspace != null) GregalMenuItem(tr(lang, "app.carpeta.title"), { showPlus = false; onWorkspace() },
-                            icon = Icons.Rounded.FolderOpen,
-                            // El projecte i la branca on treballarà, com a segona línia.
-                            help = st?.takeIf { it.project.isNotBlank() }?.let { s ->
-                                s.project + if (s.branch.isNotBlank()) " · " + s.branch else ""
-                            })
-                        if (onVoiceTalk != null) GregalMenuItem(voiceTalkCopy(lang, "talk"), { showPlus = false; onVoiceTalk() },
-                            icon = Icons.Rounded.GraphicEq, modifier = Modifier.testTag("voice-talk"))
-                        if (onTempesta != null) GregalMenuItem(tr(lang, "app.tempesta.title"), { showPlus = false; onTempesta() },
-                            icon = Icons.Rounded.AutoAwesome, help = tr(lang, "app.tempesta.composerHelp"),
-                            toggle = tempesta, tone = if (tempesta) MenuTone.Accent else MenuTone.Normal,
-                            modifier = Modifier.testTag("tempesta-toggle"))
-                    }
-                }
-            }
-            // Tan alt com el botó de la dreta (48 dp amb el target tàctil) i
-            // centrat: a 40 dp i a dalt, la pista quedava més amunt que les icones.
-            Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+            // Keep one text field, including during focus changes. While the
+            // model picker is visible the controls sit below the draft.
+            val left = if (hasTools) 48.dp else 0.dp
+            Box(Modifier.fillMaxWidth()
+                    .padding(start = if (showModel && hasTools) 12.dp else left,
+                        end = if (showModel) 12.dp else if (quickVoice) 100.dp else 52.dp, top = if (showModel) 8.dp else 0.dp,
+                        bottom = if (showModel) 48.dp else 0.dp)
+                    .heightIn(min = if (showModel) 32.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
                 // La pista va dins del camp (decorationBox): així el camp i la pista són un sol node.
                 BasicTextField(
-                    value = field, onValueChange = { onChange(ImageRefs.guard(field, it)) }, maxLines = 5,
+                    value = field, onValueChange = { onChange(ImageRefs.guard(field, it)) },
+                    maxLines = if (!tallScreen) 3 else if (showModel && expandedDraft) 10 else 5,
+                    onTextLayout = { multiline = it.lineCount >= 5 },
                     visualTransformation = ImageRefs.hide,
                     textStyle = GregalType.chatBody.copy(color = Ink),
                     cursorBrush = SolidColor(Ink),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true, keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth().testTag("vents-composer-field")
+                        .then(if (editorFocus != null) Modifier.focusRequester(editorFocus) else Modifier)
                         .onFocusChanged { focused = it.isFocused },
                     decorationBox = { inner ->
-                        Box(contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = if (showModel) 34.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
                             if (ImageRefs.visibleEmpty(field.text)) Text(hint, color = Muted, style = GregalType.chatBody, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             inner()
                         }
                     },
                 )
             }
-            // El model, dins de la pastilla i no en una fila a sobre: el xat
-            // arriba just fins al camp i no es perd una línia de pantalla.
-            if (showModel && onModel != null) {
-                val tint = if (modelPicked) ringColor else Muted
-                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                    Row(Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onModel)
-                        .padding(horizontal = 6.dp, vertical = 4.dp).testTag("vents-model-chip")
-                        .semantics { contentDescription = tr(lang, if (modelPicked) "app.vents.chatModelPicked" else "app.vents.chatModelDefault", modelLabel) },
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(modelLabel, color = tint, fontSize = GregalSize.caption, fontWeight = if (modelPicked) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 104.dp))
-                        Icon(Icons.Rounded.ExpandMore, null, tint = tint, modifier = Modifier.size(14.dp))
+            Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (hasTools) {
+                    Box {
+                        IconButton(
+                            onClick = { showPlus = true },
+                            modifier = Modifier.size(44.dp).clip(CircleShape),
+                        ) {
+                            Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Muted, modifier = Modifier.size(23.dp))
+                        }
+                        DropdownMenu(expanded = showPlus, onDismissRequest = { showPlus = false }) {
+                            // El que va dins d'un missatge, i després on treballa i com.
+                            if (onAttachImage != null) GregalMenuItem(tr(lang, "app.composer.attachImage"), { showPlus = false; onAttachImage() },
+                                icon = Icons.Rounded.Image)
+                            if (onAttachDoc != null) GregalMenuItem(tr(lang, "app.composer.attachDoc"), { showPlus = false; onAttachDoc() },
+                                icon = Icons.Rounded.Description)
+                            if (onWorkspace != null || onVoiceTalk != null || onTempesta != null) MenuDivider()
+                            if (onWorkspace != null) GregalMenuItem(tr(lang, "app.carpeta.title"), { showPlus = false; onWorkspace() },
+                                icon = Icons.Rounded.FolderOpen,
+                                // El projecte i la branca on treballarà, com a segona línia.
+                                help = st?.takeIf { it.project.isNotBlank() }?.let { s ->
+                                    s.project + if (s.branch.isNotBlank()) " · " + s.branch else ""
+                                })
+                            if (onVoiceTalk != null && !quickVoice) GregalMenuItem(voiceTalkCopy(lang, "talk"), { showPlus = false; onVoiceTalk() },
+                                icon = Icons.Rounded.GraphicEq, modifier = Modifier.testTag("voice-talk"))
+                            if (onTempesta != null) GregalMenuItem(tr(lang, "app.tempesta.title"), { showPlus = false; onTempesta() },
+                                icon = Icons.Rounded.AutoAwesome, help = tr(lang, "app.tempesta.composerHelp"),
+                                toggle = tempesta, tone = if (tempesta) MenuTone.Accent else MenuTone.Normal,
+                                modifier = Modifier.testTag("tempesta-toggle"))
+                        }
                     }
                 }
-            }
-            // Mentre el vent treballa: amb text, enviar (el missatge entra
-            // com a steer, sense aturar el torn); sense text, «atura».
-            // Micròfon, enviar i aturar es transformen l'un en l'altre (gira i creix amb una molla)
-            // en lloc de substituir-se de cop: és el botó que més es toca de l'app.
-            val action = when {
-                busy && onStop != null && field.text.isBlank() -> 0
-                field.text.isBlank() && dictate != null -> 1
-                else -> 2
-            }
-            val motion = windMotionEnabled()
-            AnimatedContent(action, label = "composer-action", contentAlignment = Alignment.Center,
-                transitionSpec = {
-                    if (!motion) EnterTransition.None togetherWith ExitTransition.None
-                    else (scaleIn(spring(dampingRatio = .55f, stiffness = 800f), initialScale = .4f) + fadeIn(tween(120)) +
-                        androidx.compose.animation.expandIn(expandFrom = Alignment.Center)) togetherWith
-                        (scaleOut(tween(110), targetScale = .4f) + fadeOut(tween(90)))
-                }) { which ->
-            val spin = remember { Animatable(if (motion) -90f else 0f) }
-            LaunchedEffect(Unit) { if (spin.value != 0f) spin.animateTo(0f, spring(dampingRatio = .6f, stiffness = 500f)) }
-            Box(Modifier.graphicsLayer { rotationZ = spin.value }) {
-            when (which) {
-                0 -> if (onStop != null) IconButton(onClick = onStop,
-                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(SendBg)) {
-                    Icon(Icons.Rounded.Stop, tr(lang, "app.vents.stop"), tint = SendFg, modifier = Modifier.size(20.dp))
+                if (!showModel) Spacer(Modifier.weight(1f))
+                if (showModel && onModel != null) {
+                    val tint = if (modelPicked) windNameColor(ringColor, Ink) else Muted
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        Row(Modifier.clip(RoundedCornerShape(50))
+                            .background(if (modelPicked) androidx.compose.ui.graphics.lerp(Superficie, ringColor, .16f) else SuperficieAlta)
+                            .clickable(onClick = onModel).padding(horizontal = 10.dp, vertical = 7.dp).testTag("vents-model-chip")
+                            .semantics { contentDescription = tr(lang, if (modelPicked) "app.vents.chatModelPicked" else "app.vents.chatModelDefault", modelLabel) },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(composerModelLabel(modelLabel), color = tint, fontSize = GregalSize.caption, fontWeight = if (modelPicked) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Icon(Icons.Rounded.ExpandMore, null, tint = tint, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    if (tallScreen && field.text.isNotBlank() && (multiline || expandedDraft)) {
+                        IconButton(onClick = { expandedDraft = !expandedDraft },
+                            modifier = Modifier.size(42.dp).testTag("vents-draft-expand")) {
+                            val description = if (lang == "en") {
+                                if (expandedDraft) "Collapse editor" else "Expand editor"
+                            } else if (expandedDraft) "Redueix el camp de text" else "Amplia el camp de text"
+                            Icon(if (expandedDraft) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
+                                description, tint = Muted, modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
-                1 -> if (dictate != null) IconButton(onClick = dictate,
-                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(Ink.copy(alpha = .07f))) {
-                    Icon(Icons.Rounded.Mic, voiceCopy(lang, "dictate"), tint = Ink, modifier = Modifier.size(21.dp))
+                if (quickVoice && onVoiceTalk != null) {
+                    if (dictate != null) IconButton(onClick = dictate, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Rounded.Mic, voiceCopy(lang, "dictate"), tint = Muted, modifier = Modifier.size(22.dp))
+                    }
+                    IconButton(onClick = onVoiceTalk, modifier = Modifier.size(GregalChat.send)
+                        .clip(CircleShape).background(SendBg).testTag("voice-talk")) {
+                        Icon(Icons.Rounded.GraphicEq, voiceTalkCopy(lang, "talk"), tint = SendFg, modifier = Modifier.size(23.dp))
+                    }
+                } else {
+                    // Mentre el vent treballa: amb text, enviar (el missatge entra
+                    // com a steer, sense aturar el torn); sense text, «atura».
+                    // Micròfon, enviar i aturar es transformen l'un en l'altre (gira i creix amb una molla)
+                    // en lloc de substituir-se de cop: és el botó que més es toca de l'app.
+                    val action = when {
+                        busy && onStop != null && field.text.isBlank() -> 0
+                        field.text.isBlank() && dictate != null -> 1
+                        else -> 2
+                    }
+                    val motion = windMotionEnabled()
+                    AnimatedContent(action, label = "composer-action", contentAlignment = Alignment.Center,
+                        transitionSpec = {
+                            if (!motion) EnterTransition.None togetherWith ExitTransition.None
+                            else (scaleIn(spring(dampingRatio = .55f, stiffness = 800f), initialScale = .4f) + fadeIn(tween(120)) +
+                                androidx.compose.animation.expandIn(expandFrom = Alignment.Center)) togetherWith
+                                (scaleOut(tween(110), targetScale = .4f) + fadeOut(tween(90)))
+                        }) { which ->
+                        val spin = remember { Animatable(if (motion) -90f else 0f) }
+                        LaunchedEffect(Unit) { if (spin.value != 0f) spin.animateTo(0f, spring(dampingRatio = .6f, stiffness = 500f)) }
+                        Box(Modifier.graphicsLayer { rotationZ = spin.value }) {
+                            when (which) {
+                                0 -> if (onStop != null) IconButton(onClick = onStop,
+                                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(SendBg)) {
+                                    Icon(Icons.Rounded.Stop, tr(lang, "app.vents.stop"), tint = SendFg, modifier = Modifier.size(20.dp))
+                                }
+                                1 -> if (dictate != null) IconButton(onClick = dictate,
+                                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(Ink.copy(alpha = .07f))) {
+                                    Icon(Icons.Rounded.Mic, voiceCopy(lang, "dictate"), tint = Ink, modifier = Modifier.size(21.dp))
+                                }
+                                else -> IconButton(onClick = {
+                                    onSend()
+                                    keyboard?.hide()
+                                    focusManager.clearFocus()
+                                }, enabled = canSend,
+                                    modifier = Modifier.testTag("vents-send").minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape)
+                                        .background(if (canSend) SendBg else Ink.copy(alpha = .12f))) {
+                                    // La fletxa de la maqueta i de la portada, no un avió de paper girat.
+                                    Icon(Icons.Rounded.ArrowUpward, tr(lang, "app.vents.send"), tint = if (canSend) SendFg else Muted,
+                                        modifier = Modifier.size(21.dp))
+                                }
+                            }
+                        }
+                    }
                 }
-                else -> IconButton(onClick = onSend, enabled = canSend,
-                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape)
-                        .background(if (canSend) SendBg else Ink.copy(alpha = .12f))) {
-                    // La fletxa de la maqueta i de la portada, no un avió de paper girat.
-                    Icon(Icons.Rounded.ArrowUpward, tr(lang, "app.vents.send"), tint = if (canSend) SendFg else Muted,
-                        modifier = Modifier.size(21.dp))
-                }
-            }
-            }
             }
         }
     }

@@ -39,7 +39,8 @@ type DocxOptions struct {
 	Title       string
 	Subtitle    string
 	Author      string
-	Page        string // "a4" (per defecte) o "letter"
+	Paper       *PageSetup // Section settings of a live document. Its body supplies its own title.
+	Page        string     // "a4" (per defecte) o "letter"
 	Landscape   bool
 	Header      string // text de la capçalera ("" = el títol)
 	NoHeader    bool
@@ -118,7 +119,15 @@ func NewDocx(o DocxOptions) *Docx {
 	pk.Put("docProps/core.xml", []byte(coreProps(o.Title, o.Author)))
 	pk.Put("docProps/app.xml", []byte(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`+"\n"+
 		`<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Gregal</Application></Properties>`))
-	pk.Put("word/styles.xml", []byte(defaultStylesXML(o.Theme)))
+	styles := defaultStylesXML(o.Theme)
+	paper := o.Paper
+	if paper != nil && paper.Validate() != nil {
+		paper = nil
+	}
+	if paper != nil {
+		styles = strings.Replace(styles, `w:line="276"`, fmt.Sprintf(`w:line="%d"`, (paper.Spacing*240+50)/100), 1)
+	}
+	pk.Put("word/styles.xml", []byte(styles))
 	pk.Put("word/numbering.xml", []byte(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`+"\n"+`<w:numbering xmlns:w="`+nsW+`"/>`))
 	pk.Put("word/settings.xml", []byte(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`+"\n"+
 		`<w:settings xmlns:w="`+nsW+`"><w:defaultTabStop w:val="708"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`))
@@ -135,18 +144,32 @@ func NewDocx(o DocxOptions) *Docx {
 	if strings.EqualFold(o.Page, "letter") {
 		w, h = 12240, 15840
 	}
+	top, right, bottom, left := marginTop, marginSide, marginTop, marginSide
+	headerGap, footerGap := 709, 709
+	footer := ""
+	if paper != nil {
+		width, height := paperSizes[paper.Size][0], paperSizes[paper.Size][1]
+		w, h = twips(width), twips(height)
+		top, right, bottom, left = twips(float64(paper.Top)), twips(float64(paper.Right)), twips(float64(paper.Bottom)), twips(float64(paper.Left))
+		headerGap, footerGap = min(709, top/2), min(709, bottom/2)
+		o.Landscape, o.Header, o.NoHeader, o.PageNumbers = paper.Landscape, paper.Header, paper.Header == "", paper.Numbered
+		footer = paper.Footer
+	}
 	orient := ""
 	if o.Landscape {
 		w, h = h, w
 		orient = ` w:orient="landscape"`
 	}
-	sect := fmt.Sprintf(`<w:sectPr>%%s<w:pgSz w:w="%d" w:h="%d"%s/><w:pgMar w:top="%d" w:right="%d" w:bottom="%d" w:left="%d" w:header="709" w:footer="709" w:gutter="0"/><w:cols w:space="708"/></w:sectPr>`, w, h, orient, marginTop, marginSide, marginTop, marginSide)
+	sect := fmt.Sprintf(`<w:sectPr>%%s<w:pgSz w:w="%d" w:h="%d"%s/><w:pgMar w:top="%d" w:right="%d" w:bottom="%d" w:left="%d" w:header="%d" w:footer="%d" w:gutter="0"/><w:cols w:space="708"/></w:sectPr>`, w, h, orient, top, right, bottom, left, headerGap, footerGap)
 	refs := ""
 	header := o.Header
 	if header == "" {
 		header = o.Title
 	}
-	logo := headerLogo(pk, o.Theme)
+	logo := ""
+	if paper == nil {
+		logo = headerLogo(pk, o.Theme)
+	}
 	if !o.NoHeader && (header != "" || logo != "") {
 		pk.SetOverride("word/header1.xml", ctHeader)
 		id := pk.AddRel("word/document.xml", RelHeader, "word/header1.xml")
@@ -161,14 +184,23 @@ func NewDocx(o DocxOptions) *Docx {
 			`<w:hdr xmlns:w="`+nsW+`" xmlns:r="`+nsR+`" xmlns:wp="`+nsWP+`" xmlns:a="`+nsA+`" xmlns:pic="`+nsPic+`">`+para+`</w:hdr>`))
 		refs += `<w:headerReference w:type="default" r:id="` + id + `"/>`
 	}
-	if o.PageNumbers {
+	if o.PageNumbers || footer != "" {
+		content := ""
+		if footer != "" {
+			if o.PageNumbers {
+				footer += "    "
+			}
+			content = `<w:r><w:t xml:space="preserve">` + Esc(footer) + `</w:t></w:r>`
+		}
+		if o.PageNumbers {
+			content += `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>` +
+				`<w:r><w:t xml:space="preserve"> / </w:t></w:r>` +
+				`<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`
+		}
 		pk.SetOverride("word/footer1.xml", ctFooter)
 		id := pk.AddRel("word/document.xml", RelFooter, "word/footer1.xml")
 		pk.Put("word/footer1.xml", []byte(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`+"\n"+
-			`<w:ftr xmlns:w="`+nsW+`" xmlns:r="`+nsR+`"><w:p><w:pPr><w:pStyle w:val="Footer"/><w:jc w:val="center"/></w:pPr>`+
-			`<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`+
-			`<w:r><w:t xml:space="preserve"> / </w:t></w:r>`+
-			`<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`+
+			`<w:ftr xmlns:w="`+nsW+`" xmlns:r="`+nsR+`"><w:p><w:pPr><w:pStyle w:val="Footer"/><w:jc w:val="center"/></w:pPr>`+content+
 			`</w:p></w:ftr>`))
 		refs += `<w:footerReference w:type="default" r:id="` + id + `"/>`
 	}
@@ -181,7 +213,7 @@ func NewDocx(o DocxOptions) *Docx {
 	}
 	d.Theme = o.Theme
 	d.BaseDir = o.BaseDir
-	if o.Title != "" {
+	if o.Title != "" && paper == nil {
 		d.AppendBlocksRaw(d.para("Title", PlainInlines(o.Title)))
 	}
 	if o.Subtitle != "" {
@@ -613,7 +645,7 @@ func (d *Docx) Blocks(bs []Block) []*Node {
 			out = append(out, d.table(b))
 			out = append(out, El("w:p").Add(El("w:pPr").Add(El("w:spacing", "w:after", "0"))))
 		case BImage:
-			if p, err := d.imagePara(b.Image, b.Alt); err == nil {
+			if p, err := d.imagePara(b.Image, b.Alt, b.ImageWidth, b.ParaAlign); err == nil {
 				out = append(out, p)
 				if b.Alt != "" {
 					out = append(out, d.para("Caption", PlainInlines(b.Alt)))
@@ -941,7 +973,7 @@ func headerLogo(pk *Package, t Theme) string {
 		cx, cy, rid, cx, cy)
 }
 
-func (d *Docx) imagePara(src, alt string) (*Node, error) {
+func (d *Docx) imagePara(src, alt string, width int, align string) (*Node, error) {
 	path := src
 	if d.ResolveImage != nil {
 		var err error
@@ -970,9 +1002,23 @@ func (d *Docx) imagePara(src, alt string) (*Node, error) {
 	const emuPerPx = 9525
 	cx, cy := int64(cfg.Width)*emuPerPx, int64(cfg.Height)*emuPerPx
 	maxCx := int64(d.textWidth) * 635 // 1 DXA = 635 EMU
-	if cx > maxCx && cx > 0 {
-		cy = cy * maxCx / cx
+	if width >= 10 && width <= 100 {
+		cx = maxCx * int64(width) / 100
+		cy = int64(float64(cx) * float64(cfg.Height) / float64(cfg.Width))
+	} else if cx > maxCx && cx > 0 {
+		cy = int64(float64(cy) * float64(maxCx) / float64(cx))
 		cx = maxCx
+	}
+	// A portrait photo in a wide section must still fit on a single page.
+	sect := d.Body.Child("w:sectPr")
+	mar := sect.Child("w:pgMar")
+	height := asMM(sect.Child("w:pgSz"), "w:h") - asMM(mar, "w:top") - asMM(mar, "w:bottom") - 6
+	if alt != "" {
+		height -= 10
+	}
+	if limit := int64(height * 36000); limit > 0 && cy > limit {
+		cx = int64(float64(cx) * float64(limit) / float64(cy))
+		cy = limit
 	}
 	id := d.nextDrawn
 	d.nextDrawn++
@@ -987,6 +1033,12 @@ func (d *Docx) imagePara(src, alt string) (*Node, error) {
 	p.Del("xmlns:w")
 	p.Del("xmlns:r")
 	p.Del("xmlns:wp")
+	if align == "left" || align == "right" || align == "center" {
+		p.Path("w:pPr", "w:jc").Set("w:val", align)
+	}
+	if width != 0 || align != "" {
+		p.First("wp:docPr").Set("name", fmt.Sprintf("Gregal image %d (width=%d%%)", id, width))
+	}
 	return p, nil
 }
 

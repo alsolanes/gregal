@@ -108,10 +108,10 @@ class VentsExperienceTest {
         ui.setContent { CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
             MaterialTheme(colorScheme = LightPal.scheme()) { CompanyScreen(vm) {} }
         } }
-        // La portada és el fil de Gregal; cerca, «Crea» i directori són a «Xats» (menú).
+        // Xats és la portada. L’accés al menú ha de ser accionable.
         ui.waitForIdle()
-        if (vm.winds.value.isNotEmpty()) ui.onNodeWithTag("home-menu").assertExists()
-        // Explora s'obre des del calaix (un sol calaix, sense modes): el panell «explore».
+        if (vm.winds.value.isNotEmpty()) ui.onNodeWithTag("home-menu").assertHasClickAction()
+        // Explora s'obre des del calaix.
         ui.runOnIdle { vm.openVentsPanel("explore") }
         ui.waitForIdle()
         val lang = vm.idioma.value

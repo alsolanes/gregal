@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gregal Server</title>
+<link rel="icon" href="logo.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 30% 0%,#203633,transparent 58%),#121514;color:#f5f5ee;font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{width:min(820px,100%)}header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin-bottom:24px;font-size:20px;letter-spacing:-.6px}header img{width:44px}
+section{display:grid;grid-template-columns:1fr 280px;align-items:center;gap:36px;border-radius:32px;background:#1e2221;box-shadow:0 20px 60px #0003;border:1px solid #ffffff15;padding:42px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.12;letter-spacing:-1.6px;margin:12px 0}
+p,footer{color:#b4bfbb}footer{margin-top:20px;font-size:14px;justify-content:space-between}
+button{border:none;border-radius:14px;background:#a5e3d5;color:#14251e;font:inherit;font-weight:650;cursor:pointer;padding:12px 19px}
+#deny{background:#383d3b;color:white}button:hover{filter:brightness(1.1)}
+#tag{color:#a5e3d5;font:600 14px ui-monospace,monospace}
+figure{margin:0;aspect-ratio:1;border-radius:20px;background:#fff;display:grid;place-items:center;overflow:hidden}
+canvas{display:block;width:100%;image-rendering:pixelated}
+[hidden]{display:none!important}
+output{color:#202422;font:700 40px ui-monospace,monospace;letter-spacing:3px}
+#mark{width:45%}small{color:#eac991}
+@media(max-width:740px){section{grid-template-columns:1fr;gap:22px;padding:24px}figure{width:min(100%,260px);justify-self:center;grid-row:1}body{padding:16px}}
+</style>
+<main>
+<header><img alt="" src="logo.svg"><strong>Gregal Server</strong></header>
+<section>
+<div>
+<span id="tag"></span>
+<h1 id="title"></h1>
+<p id="info"></p>
+<div class="row"><button id="generate" hidden></button><button id="allow" hidden></button><button id="deny" hidden></button><small id="expiry"></small></div>
+</div>
+<figure><canvas hidden></canvas><output hidden aria-live="polite"></output><img id="mark" src="logo.svg" alt=""></figure>
+</section>
+<footer><span id="manual"></span><span id="stop"></span></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const canvas = document.querySelector('canvas'), number = document.querySelector('output');
+let ca = navigator.language.startsWith('ca'), busy = false, shown = '';
+const t = (c,e) => ca ? c : e;
+function draw(rows) {
+  const size = rows.length + 8;
+  canvas.width = canvas.height = size * 8;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#000';
+  rows.forEach((row,y) => [...row].forEach((cell,x) => {
+    if (cell === '1') ctx.fillRect(8*(x+4),8*(y+4),8,8);
+  }));
+}
+function paint(data) {
+  ca = data.ca;
+  document.documentElement.lang = ca ? 'ca' : 'en';
+  const waiting = !!data.number, ready = data.state === 'ready' && !!canvas.dataset.drawn;
+  shown = data.number || '';
+  number.value = shown;
+  number.hidden = !waiting;
+  canvas.hidden = !ready;
+  $('mark').hidden = waiting || ready;
+  $('tag').textContent = data.address;
+  $('title').textContent = waiting ? t('Coincideixen els números?','Do the numbers match?') :
+    ready ? t('Connecta el mòbil','Connect your phone') : t('Enllaça un mòbil','Pair a phone');
+  $('info').textContent = waiting ?
+    t('Permet l’accés als teus fitxers i eines només si veus aquest mateix número al teu mòbil.', 'Allow access to your files and tools only if your phone displays this exact number.') :
+    ready ? t('Amb el mòbil a la mateixa Wi-Fi, escaneja el QR amb la càmera i obre Gregal.','On the same Wi-Fi, scan the QR with your phone camera and open Gregal.') :
+    t('Genera un QR nou només si vols connectar un altre dispositiu.','Generate a fresh QR only when you want to connect a device.');
+  $('allow').hidden = !waiting;
+  $('allow').textContent = t('Sí, connecta','Yes, connect');
+  $('generate').hidden = ready || waiting;
+  $('generate').textContent = t('Genera un QR','Generate QR');
+  if (data.state === 'allowed') $('title').textContent = t('Accés autoritzat','Access approved');
+  if (data.state === 'denied') $('title').textContent = t('Accés denegat','Access declined');
+  if (data.state === 'expired') $('title').textContent = t('El codi ha caducat','Code expired');
+  $('deny').hidden = !waiting;
+  $('deny').textContent = t('Denega','Decline');
+  $('expiry').hidden = false;
+  $('expiry').textContent = ready ? t('Caduca en ','Expires in ')+data.seconds+' s' : '';
+  $('manual').textContent = t('Sense càmera? Utilitza la clau de la consola.','No camera? Use the key in the console.');
+  $('stop').textContent = t('Ctrl+C a la consola per aturar-lo','Ctrl+C in the console to stop');
+}
+async function send(action, confirmedNumber = shown) {
+  if (busy) {
+    if (action !== 'status') setTimeout(()=>send(action,confirmedNumber),100);
+    return;
+  }
+  busy = true;
+  try {
+    const res = await fetch(action,{method:'POST',headers:{'X-Gregal-Panel':'1','X-Gregal-Number':confirmedNumber}});
+    if (res.status===409) return;
+    if (!res.ok) throw Error();
+    const data = await res.json();
+    if (data.rows) { draw(data.rows); canvas.dataset.drawn='true'; }
+    if (data.state !== 'ready') delete canvas.dataset.drawn;
+    paint(data);
+  } catch {
+    $('title').textContent = t('Servidor desconnectat','Server disconnected');
+    $('info').textContent = t('Torna a obrir Gregal Server.','Open Gregal Server again.');
+    for (const item of [canvas,number,$('allow'),$('generate'),$('deny'),$('expiry')]) item.hidden=true;
+    $('mark').hidden=false;
+  } finally {busy=false;}
+}
+$('allow').onclick=()=>send('allow');
+$('generate').onclick=()=>send('new');
+$('deny').onclick=()=>send('deny');
+send('new');
+setInterval(()=>send('status'),1000);
+</script>
+</html>

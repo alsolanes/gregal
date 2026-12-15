@@ -8,6 +8,7 @@
 ; (~/.config/gregal, ~/.local/share/gregal) ni el de Gregal Jocs
 ; (~/.config/gregal-jocs, ~/.local/share/gregal-jocs).
 !macro customInstall
+  CreateShortCut "$SMPROGRAMS\Gregal Server.lnk" "$INSTDIR\resources\phone-server.cmd" "" "$INSTDIR\Gregal.exe" 0
   Delete "$SMPROGRAMS\Gregal Vents.lnk"
   Delete "$DESKTOP\Gregal Vents.lnk"
   IfFileExists "$LOCALAPPDATA\Programs\Gregal Jocs\Gregal Jocs.exe" +2 0
@@ -15,6 +16,7 @@
 !macroend
 
 !macro customUnInstall
+  Delete "$SMPROGRAMS\Gregal Server.lnk"
   IfFileExists "$LOCALAPPDATA\Programs\Gregal Jocs\Gregal Jocs.exe" +2 0
     Delete "$SMPROGRAMS\Gregal Jocs.lnk"
 !macroend

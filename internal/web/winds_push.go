@@ -141,7 +141,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		if enabled {
 			mode = "fcm"
 		}
-		writeJSON(w, map[string]any{"enabled": enabled, "mode": mode, "devices": len(myPushDevices(s))})
+		writeJSON(w, map[string]any{"enabled": enabled, "mode": mode, "devices": len(myPushDevices(s)), "test": enabled})
 	case http.MethodPost, http.MethodDelete:
 		var req struct {
 			Token    string `json:"token"`

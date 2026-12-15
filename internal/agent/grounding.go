@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,45 +24,111 @@ func localQwen(base, model string) bool {
 	return false
 }
 
-const groundingRules = "Use evidence, not assumptions in the question. Require an exact match of field AND status. A plan or candidate never proves completion. IDs and durations never give counts. Answer supported facts and calculations directly. For missing facts reply briefly in the user's language (Catalan: Desconegut). Label estimates. Search current or obscure public facts when allowed, without private data."
+const groundingRules = "Use evidence, not assumptions in the question. Require an exact match of field AND status. A plan or candidate never proves completion. IDs and durations never give counts. Answer supported facts and calculations directly. For missing facts reply briefly in the user's language (Catalan: Desconegut). When asked for just a value, output only that value or the single word for unknown, without punctuation or explanation. Never turn missing evidence into a zero or a denial. Label estimates. Search current or obscure public facts when allowed, without private data."
 
 // GroundQwen prepares a disposable request. Never change the saved transcript.
 func GroundQwen(base, model string, h []llm.Message) []llm.Message {
 	if len(h) == 0 || h[0].Role != "system" || !localQwen(base, model) {
 		return h
 	}
+	return prepareEvidence(h)
+}
+
+// Narrow cues for an explicit answer constraint. A file extension,
+// "only edit this file" or a source line number is not an output format.
+var strictReply = regexp.MustCompile(`(?i)\b(?:sense markdown|no markdown|without markdown|(?:[0-9]+|una|dues|tres|one|two|three) (?:lines?|línies|línia|paraules?|words?)|(?:respon|retorna|answer|reply|output|return|give me|format|en|as)(?:[^\n.]{0,70}\b)?(?:json|csv|tsv|només|sols|only|exactament|exactly|schema)|(?:only|només|just) (?:amb |with )?(?:el |la |the )?(?:valor|value|resultat|result|codi|code|nom|name|text|number|número|traducció|translation))\b`)
+
+// Require an answer directive. A filename, input sample or request for a
+// Markdown example is not permission to change a reply's presentation.
+var rawJSONReply = regexp.MustCompile(`(?i)\b(?:(?:(?:reply|respond|answer|return|give me|output|respon|responde|retorna|devuelve|format)\s+(?:(?:with|in|as|en|amb|com a|como|a)\s+)?(?:(?:only|just|només|sols|solo|exclusivament)\s+)?(?:(?:a|un|una|valid|raw|plain|strict|vàlid|válido)\s+){0,3}|(?:only|just|només|sols|solo|raw)\s+(?:valid\s+)?)json\b|json\s+(?:only|sense markdown|without markdown)\b)`)
+var oneLineReply = regexp.MustCompile(`(?i)\b(?:(?:1|one|a single|single) line|(?:1|una)(?: sola| única)? l[íi]nia|una (?:sola )?línea|compact json|json compact[eo]?)\b`)
+
+var replyLabels = regexp.MustCompile(`\b[A-Z][A-Z_]{1,23}\b`)
+
+func exactSummary(request string) string {
+	s := strictSummary
+	// Copy only short literal labels, never repeat the user's full text,
+	// examples, tool data or earlier instructions in the final prompt.
+	if labels := replyLabels.FindAllString(request, 9); len(labels) >= 2 && len(labels) <= 8 {
+		s += " Keep these literal spellings if used: " + strings.Join(labels, ", ") + "."
+	}
+	return s
+}
+
+const strictSummary = "Tool use is over. Answer the user's request from the observed results, in their language. Match their requested format exactly. Copy any required labels verbatim, preserving UPPERCASE at the start of every line. No introduction or extra sections."
+
+// Keep the stable prefix identical across tool steps. Other providers with
+// their own specialized prompts retain the unmodified request.
+var flashModel = regexp.MustCompile(`(?i)(?:^|/)deepseek[-_]?(?:v4(?:\.1)?[-_])?flash(?:$|[-_:./])`)
+
+func usesEvidence(base, model string) bool {
+	return flashModel.MatchString(model) || llm.IsLocalBase(base) || llm.SelfHosted(base)
+}
+
+// PrepareModelMessages is the common Code / Vents / Plan request path.
+// Rebuild references after each prune; never put references in saved history.
+func PrepareModelMessages(base, model string, h []llm.Message) []llm.Message {
+	if len(h) == 0 || !usesEvidence(base, model) {
+		return h
+	}
+	return prepareEvidence(h)
+}
+
+func prepareEvidence(h []llm.Message) []llm.Message {
 	out := append([]llm.Message(nil), h...)
-	out[0].Content += "\n" + groundingRules
-	// Keep the latest full result and all call IDs, even across repeated reads.
-	seen := map[string]bool{}
-	for i := len(out) - 1; i > 0; i-- {
+	if h[0].Role == "system" {
+		body, lang := config.SplitLanguageDirective(strings.TrimRight(h[0].Content, " \n"))
+		out[0].Content = body + "\n" + groundingRules
+		if lang != "" {
+			out[0].Content += "\n\n" + lang
+		}
+	} else {
+		out = append([]llm.Message{{Role: "system", Content: groundingRules}}, h...)
+	}
+	// The final synthetic prompt must not bury strict user output formats
+	// under a second, unrelated request for optional skill suggestions.
+	last := &out[len(out)-1]
+	user := len(out) - 1
+	summary := last.Role == "user" && strings.Contains(last.Content, FinalPrompt) && user > 1
+	if summary {
+		user--
+	}
+	for user > 0 && out[user].Role != "user" {
+		user--
+	}
+	if user > 0 && (strictReply.MatchString(out[user].Content) || rawJSONReply.MatchString(out[user].Content)) {
+		last.ExactOutput = true
+		if rawJSONReply.MatchString(out[user].Content) {
+			last.JSONFormat = llm.JSONPlain
+			if oneLineReply.MatchString(out[user].Content) {
+				last.JSONFormat = llm.JSONCompact
+			}
+		}
+		if summary {
+			last.Content = strings.Replace(last.Content, FinalPrompt, exactSummary(out[user].Content), 1)
+		}
+	}
+	// A repeated read must not rewrite a prefix already cached by the server.
+	// Rebuild references on every request so compaction never leaves a dangling one.
+	seen := map[string]int{}
+	for i := 1; i < len(out); i++ {
 		m := &out[i]
+		if m.Role == "user" {
+			clear(seen)
+		}
 		if m.Role != "tool" || len(m.Content) < 2048 || len(m.Images) > 0 {
 			continue
 		}
-		if seen[m.Content] {
-			m.Content = "[Identical output repeated in a later tool result.]"
+		if first, ok := seen[m.Content]; ok {
+			m.Content = fmt.Sprintf("[Output identical to tool result %d messages earlier.]", i-first)
 		} else {
-			seen[m.Content] = true
+			seen[m.Content] = i
 		}
 	}
 	return out
 }
 
-// QwenContext preserves explicit settings. In auto mode, only skip reasoning
-// for short social turns or an already completed synthesis.
-func QwenContext(ctx context.Context, base string, r config.Role, h []llm.Message, final bool) context.Context {
-	if r.Think != "auto" || !localQwen(base, r.Model) {
-		return ctx
-	}
-	if final || len(h) > 0 && h[len(h)-1].Role == "user" && len(h[len(h)-1].Images) == 0 && socialTurn.MatchString(strings.TrimSpace(h[len(h)-1].Content)) {
-		return llm.WithThink(ctx, "no")
-	}
-	return ctx
-}
-
 var (
-	socialTurn    = regexp.MustCompile("(?i)^(hola|gràcies|bon dia|bona nit|hello|hi|thanks|thank you|ok|perfecte)[!. ]*$")
 	citedURL      = regexp.MustCompile(`https?://[^\s<>\x22\x60\]\)]+`)
 	deliveredFile = regexp.MustCompile("(?im)^(?:he (?:creat|desat|generat)|i (?:created|saved|generated)|saved to|created) +[\x60]([^\x60\\r\\n]+)[\x60]")
 	allPassed     = regexp.MustCompile(`(?im)^(?:totes les proves (?:han passat|passen)|all tests pass(?:ed)?|tests passed|les proves han passat)\b`)
@@ -70,7 +137,16 @@ var (
 // Only check the current turn. No network lookups of generated URLs and no
 // reads outside the workspace. Notes are also sent to the live stream.
 func CheckQwenAnswer(ctx context.Context, c *llm.Client, cfg *config.Config, base, model, dir string, h []llm.Message, text string, emit func(string)) string {
-	if text == "" || !localQwen(base, model) || cfg == nil {
+	if !localQwen(base, model) {
+		return text
+	}
+	return CheckModelAnswer(ctx, c, cfg, base, model, dir, h, text, emit)
+}
+
+// CheckModelAnswer only uses original results. Keep the optional external
+// second opinion limited to its previously supported local Qwen profile.
+func CheckModelAnswer(ctx context.Context, c *llm.Client, cfg *config.Config, base, model, dir string, h []llm.Message, text string, emit func(string)) string {
+	if text == "" || !usesEvidence(base, model) || cfg == nil {
 		return text
 	}
 	ca := cfg.Lang() == "ca"
@@ -90,7 +166,7 @@ func CheckQwenAnswer(ctx context.Context, c *llm.Client, cfg *config.Config, bas
 		return text
 	}
 	// A reviewer can add a second opinion, never override local evidence.
-	if reviewerDisagrees(ctx, c, cfg, text, notes) {
+	if localQwen(base, model) && reviewerDisagrees(ctx, c, cfg, text, notes) {
 		note("El revisor també hi ha detectat una contradicció.", "The reviewer also flagged a contradiction.")
 	}
 	suffix := "\n\n> " + strings.Join(notes, " ")

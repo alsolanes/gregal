@@ -42,3 +42,27 @@ func TestRetryFitReintentaAmbLaSala(t *testing.T) {
 		t.Fatalf("segon intent amb %d, esperat 60176", calls[1])
 	}
 }
+
+func TestFitBudgetSmallContext(t *testing.T) {
+	for _, tt := range []struct{ room, want int }{{948, 889}, {512, 480}, {128, 120}, {15, 15}, {1, 1}} {
+		got, ok := fitBudget(fmt.Errorf("model: leaving room for %d", tt.room), 1365)
+		if !ok || got != tt.want || got > tt.room {
+			t.Errorf("room %d: got %d,%v, want %d", tt.room, got, ok, tt.want)
+		}
+	}
+	calls := 0
+	short := &LengthError{MaxTokens: 889}
+	err := retryFit(t.Context(), 1365, func(n int) error {
+		calls++
+		if calls == 1 {
+			return errors.New("max_tokens 1365 does not fit: leaving room for 948")
+		}
+		if n != 889 || calls > 2 {
+			t.Fatalf("tried an impossible reservation of %d after the provider reported its window", n)
+		}
+		return short
+	})
+	if !errors.Is(err, short) || calls != 2 {
+		t.Fatalf("calls=%d err=%v", calls, err)
+	}
+}

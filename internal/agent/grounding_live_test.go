@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"gregal/internal/config"
 	"gregal/internal/llm"
 )
 
@@ -38,12 +39,22 @@ func TestGroundingLive(t *testing.T) {
 		n := (i + len(cases)) % len(cases)
 		c := cases[n]
 		hist := []llm.Message{{Role: "system", Content: VerifiedDeliveryRules}, {Role: "user", Content: "Respon en català molt breument, només amb el valor si es coneix, sense unitats.\nFitxa: " + c.record + "\n" + c.question}}
-		ctx, cancel := context.WithTimeout(llm.WithThink(context.Background(), "no"), 45*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		maxTokens := 96
+		switch os.Getenv("GREGAL_QUALITY_EFFORT") {
+		case "auto":
+			ctx = QwenContext(ctx, base, config.Role{Think: "auto", Model: model}, hist, false)
+			maxTokens = 4096
+		case "server":
+			maxTokens = 4096
+		default:
+			ctx = llm.WithThink(ctx, "no")
+		}
 		start := time.Now()
 		if os.Getenv("GREGAL_QUALITY_BASELINE") != "1" {
 			hist = GroundQwen(base, model, hist)
 		}
-		ans, _, err := client.ChatWithTools(ctx, base, os.Getenv("GREGAL_QUALITY_KEY"), model, hist, 0, 96, nil)
+		ans, _, err := client.ChatWithTools(ctx, base, os.Getenv("GREGAL_QUALITY_KEY"), model, hist, 0, maxTokens, nil)
 		elapsed := time.Since(start)
 		cancel()
 		if err != nil {

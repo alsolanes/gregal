@@ -4,8 +4,8 @@
 // pirates… El nom viu al servidor (/api/winds/collective, compartit amb el
 // mòbil) i aquí se'n guarda una còpia perquè la pàgina surti bé des del primer
 // moment. Els textos de la interfície que diuen «vent/vents» (o «wind/winds»)
-// el fan servir, menys la marca «Gregal Vents». El primer cop es pregunta; amb
-// «Ara no» no es torna a preguntar i es pot canviar a Preferències.
+// el fan servir, menys la marca «Gregal Vents». Es pot escollir dins
+// d'«El meu equip» i a Preferències.
 
 const G = () => window.gregal || {};
 const api = (p, o) => (G().api ? G().api(p, o) : fetch(p, o));
@@ -102,7 +102,7 @@ export const collective = {
     } catch (e) { return []; }
   },
   /** El diàleg del primer cop. */
-  ask() {
+  ask({manual=false}={}) {
     if (document.getElementById('collectiveDialog')) return;
     // Només a Vents (a Codi no hi pinta res) i mai damunt d'un altre diàleg o
     // d'una aprovació pendent: es torna a provar d'aquí a una estona.
@@ -111,7 +111,7 @@ export const collective = {
     // esperant: el diàleg modal la deixaria inert mentre corre el compte enrere.
     const ocupat = window.gregal?.isBusy?.() ||
       document.querySelector('.approve:not(.resolved), .qcard .qopt, .qcard .qfree input');
-    if (document.querySelector('dialog[open]') || ocupat) { setTimeout(() => this.ask(), 5000); return; }
+    if (document.querySelector('dialog[open]') || ocupat) { if(!manual)setTimeout(() => this.ask(), 5000); return; }
     const l = lang(), opts = options(l);
     const d = document.createElement('dialog');
     d.id = 'collectiveDialog';
@@ -132,12 +132,20 @@ export const collective = {
     document.body.append(d);
     const custom = d.querySelector('.collective-custom'), plural = d.querySelector('#collectivePlural'), singular = d.querySelector('#collectiveSingular');
     let singularEdited = false;
+    if(manual&&cur.plural){
+      const choice=opts.findIndex(([,name])=>name.toLowerCase()===cur.plural.toLowerCase());
+      d.querySelector('input[value="'+(choice<0?'other':choice)+'"]').checked=true;
+      if(choice<0){
+        custom.hidden=false;plural.value=cur.plural;singular.value=cur.singular;singularEdited=true;
+      }
+    }
     d.querySelectorAll('input[name=collective]').forEach(r => { r.onchange = () => { custom.hidden = r.value !== 'other'; if (!custom.hidden) plural.focus(); }; });
     plural.oninput = () => { if (!singularEdited) singular.value = singularOf(plural.value, l); };
     singular.oninput = () => { singularEdited = true; };
     const close = () => { d.close(); d.remove(); };
     d.querySelector('#collectiveLater').onclick = async () => {
       close();
+      if(manual)return;
       try { await this.save(cur.singular, cur.plural); } catch (e) {}
       toast(T('collective.later'));
     };

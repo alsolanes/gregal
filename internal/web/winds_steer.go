@@ -205,7 +205,7 @@ func (s *Server) handleWindSteer(w http.ResponseWriter, r *http.Request) {
 // segur: abans d'una crida al model, amb totes les eines del lot tancades.
 func injectaSteer(key turnKey, hist []llm.Message) []llm.Message {
 	for _, m := range windSteerDrain(key) {
-		hist = append(hist, llm.Message{Role: "user", Content: agent.GuiaInterjeccio(m)})
+		hist = append(hist, llm.Message{Role: "user", Kind: "steer", Content: agent.GuiaInterjeccio(m)})
 	}
 	return hist
 }

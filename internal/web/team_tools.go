@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"gregal/internal/agent"
 	"gregal/internal/config"
@@ -150,7 +152,19 @@ func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role confi
 		system += "\n\nWinds autonomy: do not wait for a permission prompt. Safe project work is reviewed and approved automatically. If an action is refused, continue with a safer project-local approach or explain the remaining limitation."
 	}
 	if seat.CrewSandbox {
-		system += "\n\nThis seat runs in a private isolated project snapshot. Use only project-relative file paths. The shell starts in this private workspace; do not use absolute paths or cd to the original project. Assigned builder files are integrated automatically after a successful run."
+		system += "\n\nThis seat runs in a private project snapshot. Use only project-relative paths. Only assigned files are integrated after success."
+		if !crewShellConfined() {
+			if !seat.EnforceFiles {
+				system += " Use read, grep or glob to review. There is no shell for this reviewer."
+			} else {
+				system += " The bash tool supports only simple literal file operations (test -f, cat, mkdir, touch, echo, rm) in the private copy."
+				if automaticReview {
+					system += " No host commands, tests or Git are available. Inspect the files and explicitly identify checks that remain unrun."
+				} else {
+					system += " Other commands require a one-time host approval by the user."
+				}
+			}
+		}
 	}
 	// A crew of winds (automaticReview) does not follow Codi's mode (task 052).
 	readOnly := !automaticReview && serverReadOnlyMode(s)
@@ -167,13 +181,27 @@ func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role confi
 			seat.Tools = []string{"read", "grep", "glob", "read_image", "write", "edit", "patch", "bash"}
 		} else {
 			seat.Mode = agent.ModeCode
-			seat.Tools = []string{"read", "grep", "glob", "read_image", "bash"}
+			seat.Tools = []string{"read", "grep", "glob", "read_image"}
+			if crewShellConfined() {
+				seat.Tools = append(seat.Tools, "bash")
+			}
 		}
 	}
 	var toolExecutor func(context.Context, string, string) (string, []string, error)
 	if seat.CrewSandbox {
 		ctx = agent.WithCrewIsolation(ctx)
 		boundary := crewToolBoundary{workspace: workspace, readOnly: (!automaticReview && serverReadOnlyMode(s)) || !seat.EnforceFiles, allowed: append([]string(nil), seat.AllowedFiles...)}
+		if !automaticReview && !boundary.readOnly {
+			// Prompt at execution time on the actual command, after parsing,
+			// normalisation and hard denials. A call ID is not a permission.
+			boundary.confirmHost = func(runCtx context.Context, command string, timeout time.Duration) bool {
+				args, _ := json.Marshal(map[string]any{"command": command, "timeout": int(timeout / time.Second)})
+				reason := s.tr("L’ordre s’executarà a l’ordinador sense aïllament. Pot llegir o modificar fitxers fora de la còpia. Permet només ordres i codi de confiança.",
+					"This command will run on this computer without isolation. It can read or change files outside the copy. Approve only trusted commands and code.")
+				ok, _ := s.waitApproval(runCtx, emit, "crew-"+rand.Text(), "bash", string(args), agent.Sig("bash", string(args)), false, map[string]any{"reason": reason, "forced": true})
+				return ok
+			}
+		}
 		policy := agent.PolicyFromConfig(cfg, workspace)
 		toolExecutor = func(runCtx context.Context, name, args string) (string, []string, error) {
 			if !automaticReview && serverReadOnlyMode(s) && (name == "write" || name == "edit" || name == "patch") {
@@ -236,6 +264,11 @@ func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role confi
 				return nega(call, "the user did not answer the approval in time (they did not press Deny).")
 			}
 			return ok
+		}
+		if seat.CrewSandbox && call.Function.Name == "bash" && !crewShellConfined() && !automaticReview {
+			// A second approval here would precede the non-rememberable
+			// confirmation enforced by the seat boundary at execution.
+			return true
 		}
 		if seat.EnforceFiles && isTeamOtherWrite(call.Function.Name) {
 			emit("team", team.Event{Type: "review", Agent: nodeID, Activity: call.Function.Name,

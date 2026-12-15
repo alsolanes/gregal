@@ -14,6 +14,32 @@ import (
 	"gregal/internal/config"
 )
 
+func TestWindTraceFilePreviewKeepsPathsAndCountsInsteadOfBrokenJSON(t *testing.T) {
+	assert := func(name string, args map[string]any, numbers map[string]int) {
+		t.Helper()
+		args["path"] = "projectes/port/index.html"
+		b, _ := json.Marshal(args)
+		w := newWindWork()
+		w.add(name, string(b), "", nil)
+		for _, raw := range []string{windTraceTool(name, string(b)).Args, w.message().Steps[0].Args} {
+			var obj map[string]any
+			if json.Unmarshal([]byte(raw), &obj) != nil || obj["path"] != args["path"] || obj["summarized"] != true ||
+				strings.Contains(raw, "PRIVATE") || len(raw) > windWorkArgsMax {
+				t.Fatalf("bad preview: %.120s", raw)
+			}
+			for key, n := range numbers {
+				if obj[key] != float64(n) {
+					t.Errorf("%s count in %s, expected %d", key, raw, n)
+				}
+			}
+		}
+	}
+	body := strings.Repeat("<a>PRIVATE</a>\n", 500)
+	assert("write", map[string]any{"content": body}, map[string]int{"lines": 500})
+	assert("edit", map[string]any{"old_string": body, "new_string": "sol\nmar"}, map[string]int{"removed": 500, "added": 2})
+	assert("patch", map[string]any{"edits": []any{map[string]string{"new_string": body}}}, map[string]int{"edit_count": 1})
+}
+
 // El rastre surt del bucle de debò quan el torn el demana: raonament,
 // crida amb arguments i resultat, en ordre; sense demanar-lo, res.
 func TestWindLoopTraceCarriesThinkingArgsAndResult(t *testing.T) {

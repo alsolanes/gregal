@@ -30,6 +30,34 @@ func TestRefactorAndMoveRequestsAreWork(t *testing.T) {
 	}
 }
 
+func TestReviewAndEditIntent(t *testing.T) {
+	s := rutinaTestServer(t)
+	for _, msg := range []string{
+		"Revisa també el text abans de donar-la per bona. Escriu Dissabte correctament. No inventis llocs, entitats, preu, estils musicals ni detalls que no he donat. Elimina totes les dades inventades i comprova els tres filtres.",
+		"Revisa el text i corregeix les errades.",
+		"Revisa el resultado y elimina los datos inventados.",
+		"Review the page and fix the typo.",
+	} {
+		if got := s.crewChatIntent(msg); got != "work" {
+			t.Errorf("%q got %q, want work", msg, got)
+		}
+	}
+	for _, msg := range []string{
+		"Revisa el codi. Només lectura.",
+		"Revisa la web i no modifiquis res.",
+		"Revisa i corregeix les dades sense tocar cap fitxer",
+		"Revisa el text «canvia-ho» i explica com ho faries.",
+		"Review this code and tell me what to fix",
+		"Review the site and fix the typo? Do not edit.",
+		"Review the page describing how to build a project",
+		"Review the text \"open and edit my file\"",
+	} {
+		if got := s.crewChatIntent(msg); got != "review" {
+			t.Errorf("%q got %q, want review", msg, got)
+		}
+	}
+}
+
 func TestWindMayDeleteItsOwnScratchButNothingElseOutside(t *testing.T) {
 	ws := t.TempDir()
 	home := t.TempDir()

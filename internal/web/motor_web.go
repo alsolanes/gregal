@@ -437,7 +437,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			if err == nil && len(calls) > 0 && strings.TrimSpace(content) != "" {
 				emit("thinking", map[string]string{"text": content})
 			}
-			pinta(torn.RepPasRaonat(content, raonament, calls, err))
+			pinta(torn.RepPasCapturat(content, raonament, calls, err))
 
 		case agent.OrdreCompacta:
 			progres.faseNova(faseCompacta, nil)
@@ -462,7 +462,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			if lane.Seq > 0 {
 				emit("lane", lanePayload(lane))
 			}
-			outs := agent.RunCalls(pas.Calls, nil, func(_ int, c llm.ToolCall) agent.Execucio {
+			outs := agent.RunExecutions(pas.Calls, func(_ int, c llm.ToolCall) agent.Execucio {
 				if runCtx.Err() != nil {
 					return agent.Execucio{Call: c}
 				}

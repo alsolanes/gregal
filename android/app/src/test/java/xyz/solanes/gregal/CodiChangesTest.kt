@@ -23,6 +23,23 @@ import org.robolectric.annotation.LooperMode
 class CodiChangesTest {
     @get:Rule val ui = createComposeRule()
 
+    @Test fun oneActivityAndOneDisclosureEvenWithMultipleReasoningFragments() {
+        val now = System.currentTimeMillis()
+        val steps = listOf(
+            WorkStep("a", StepKind.Think, "", detail = "Fragment A"),
+            WorkStep("b", StepKind.Think, "", detail = "Fragment B"),
+        )
+        ui.setContent { CodiTheme(CodiFosc) {
+            CodiWorkGroup(WorkGroup(steps, started = now), Activity("think", "Pensant", now, "Fragment B"), "", "ca")
+        } }
+        ui.onNodeWithTag("work-live").assertExists()
+        ui.onNodeWithTag("work-thinking").assertExists()
+        ui.onNodeWithText("Raonament del model", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("Fragment B", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        ui.onNodeWithTag("work-thinking").performClick()
+        ui.onNodeWithText("Fragment A\n\nFragment B", useUnmergedTree = true).assertExists()
+    }
+
     private fun step(id: String, tool: String, target: String, out: String, args: String = "", state: StepState = StepState.Ok) =
         WorkStep(id, StepKind.Tool, tool, target, "", out, state, tool, null, args)
 

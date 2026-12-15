@@ -34,7 +34,7 @@ internal fun StudioHeader(title: String, lang: String, onMenu: (() -> Unit)?, ac
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() }.testTag(GregalTopBarTitle))
         actions()
-        if (onMenu != null) IconButton(onClick = onMenu, modifier = Modifier.semantics {
+        if (onMenu != null) IconButton(onClick = onMenu, modifier = Modifier.testTag("home-menu").semantics {
             contentDescription = if (lang == "en") "Open menu" else "Obre el menú"
         }) {
             if (account.isBlank()) Icon(Icons.Rounded.Menu, null, tint = Ink)
@@ -115,7 +115,7 @@ internal fun TodayPreview(lang: String, view: AvuiView?, open: () -> Unit) {
         Icon(Icons.Rounded.WbSunny, null, tint = tint)
         Column(Modifier.weight(1f)) {
             Text(navLabel(lang, NavDest.Today), color = tint, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text(preview, color = Ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(preview, color = Ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = tint)
     }

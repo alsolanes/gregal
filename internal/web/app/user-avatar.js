@@ -66,7 +66,8 @@
     avatar.style.background = fill;
     avatar.style.color = root.gregalWinds?.inkOn ? root.gregalWinds.inkOn(fill) : '#202127';
     const initialsEl = doc.getElementById('sideMeInitials'), shown = face(photo) === 'photo';
-    initialsEl.textContent = initials(name);
+    initialsEl.textContent = '';
+    initialsEl.setAttribute('data-initials', initials(name));
     initialsEl.hidden = shown;
     let img = avatar.querySelector('img');
     if (shown && !img) {

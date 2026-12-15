@@ -37,12 +37,15 @@ test('native IPC and credentials reject foreign pages and subframes', async () =
     listeners.get('gregal:connection')(event);
     assert.equal(event.returnValue.token, '');
     assert.equal(await handlers.get('gregal:choose-folder')(event), null);
+    assert.equal(await handlers.get('gregal:save-doc-pdf')(event,'notes'), null);
+    assert.equal(await handlers.get('gregal:save-doc-copy')(event,{id:'x',version:1,scope:'',format:'txt',name:'A',session:'default'}), null);
   }
   frame.url = 'https://untrusted.example.org/';
   listeners.get('gregal:connection')(trusted);
   assert.equal(trusted.returnValue.token, '');
   assert.equal(await handlers.get('gregal:retry-backend')(trusted).then(result => result.ok), false);
   assert.equal(await handlers.get('gregal:notify')(trusted, { title: 'Test', body: 'Test' }), false);
+  assert.equal(await handlers.get('gregal:save-doc-pdf')(trusted,'test'),null);
   assert.equal(await handlers.get('gregal:choose-folder')(trusted), null);
   assert.equal(dialogCalls, 1);
   frame.url = 'http://127.0.0.1:8097/';
@@ -131,4 +134,58 @@ test('a document window opens only for the app page, and gets the token', async 
   assert.equal(fromDoc.returnValue.token, 'doc-test-token');
   // La finestra del document no pot obrir-ne d'altres.
   assert.equal(await open(fromDoc, 'zzz', 'default'), false);
+});
+
+test('a live local task offers Minimize on close without intercepting explicit quit, remote sessions or other frames', async () => {
+  const handlers = new Map(), questions = [], answers = [];
+  const base = path.join(__dirname, 'main.js');
+  const realRequire = createRequire(base);
+  const electron = {
+    app: { getPath: () => path.join(require('node:os').tmpdir(), 'gregal-ipc-no-profile'), whenReady: () => ({ then() {} }), on() {} },
+    ipcMain: { on: (name, fn) => handlers.set(name, fn), handle() {} },
+    dialog: { showMessageBox(_win, options) { questions.push(options); return new Promise(resolve => answers.push(response=>resolve({response}))); }},
+    nativeTheme: { shouldUseDarkColors: false },
+  };
+  const ctx = { require: name => name === 'electron' ? electron : realRequire(name), process: { env: {}, platform: process.platform }, __dirname, URL, console, setTimeout, clearTimeout };
+  vm.runInNewContext(fs.readFileSync(base, 'utf8') + `
+this.attach=win=>{ wireIPC(()=>win); backend={exitCode:null, signalCode:null};guardPersistentClose(win) };
+this.stop=()=>{backendStopping=true};
+this.remote=()=>{MANAGED=false};`, ctx);
+  let minimized = 0, closed = 0;
+  const frame={url:'http://127.0.0.1:8097/codi/'};
+  const win = Object.assign(new (require('node:events').EventEmitter)(), {
+    webContents:{mainFrame:frame}, isDestroyed:()=>false, minimize(){minimized++},
+    close(){let prevented=false;this.emit('close',{preventDefault(){prevented=true}});if(!prevented)closed++},
+  });
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  ctx.attach(win);
+  const sender={sender:win.webContents,senderFrame:frame};
+  const update=handlers.get('gregal:persistent-running');
+  update({...sender,senderFrame:{url:frame.url}},true);
+  update(sender,'true');
+  win.close();
+  assert.equal(closed,1);
+  update(sender,true);
+  win.close();win.close();
+  assert.equal(questions.length,1);
+  assert.equal(questions[0].cancelId,2);
+  answers.shift()(0);await flush();
+  assert.equal(minimized,1);
+  assert.equal(closed,1);
+  win.close();answers.shift()(2);await flush();
+  assert.equal(closed,1);
+  win.close();answers.shift()(1);await flush();
+  assert.equal(closed,2);
+  update(sender,false);ctx.remote();update(sender,true);
+  win.close();
+  assert.equal(closed,3);
+  assert.equal(questions.length,3);
+  const ctx2 = {...ctx};
+  vm.runInNewContext(fs.readFileSync(base,'utf8')+`
+this.attach=win=>{backend={exitCode:null,signalCode:null};localPersistentRunning=true;backendStopping=true;guardPersistentClose(win)}`,ctx2);
+  win.removeAllListeners();
+  ctx2.attach(win);
+  win.close();
+  assert.equal(closed,4);
+  assert.equal(questions.length,3);
 });

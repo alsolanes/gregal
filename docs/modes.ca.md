@@ -29,8 +29,8 @@ passa a Actua i l'executa amb el permís d'Actua que tenies.
 
 | Permís | Què passa |
 |---|---|
-| **Demana abans de canviar** | Cada edició, també dins del projecte, i cada ordre que canviï res pregunta abans. |
-| **Aprova les edicions** (per defecte) | La feina dins de la carpeta del projecte passa sola: les edicions, les ordres de desenvolupament (`npm install`, `pytest`, `make`, `cargo`, `git add`…), engegar una app del projecte, les notes de coneixement del projecte i un commit local. Les ordres perilloses (`git push`, instal·lacions globals, `docker`, aturar processos, esborrats grans), escriure fora de la carpeta, PRs i serveis externs (MCP) continuen preguntant. |
+| **Demana abans de canviar** (perfils nous) | Cada edició, també dins del projecte, i cada ordre que canviï res pregunta abans. |
+| **Aprova les edicions** | La feina dins de la carpeta del projecte passa sola: les edicions, les ordres de desenvolupament (`npm install`, `pytest`, `make`, `cargo`, `git add`…), engegar una app del projecte, les notes de coneixement del projecte i un commit local. Les ordres perilloses (`git push`, instal·lacions globals, `docker`, aturar processos, esborrats grans), escriure fora de la carpeta, PRs i serveis externs (MCP) continuen preguntant. |
 | **Autonomia total** | Treballa sol fins que acaba i no pregunta res (és el mode autònom: fites, comprovacions, sense l'eina `question`). Només es bloqueja el prohibit: el classificador de shell (`sudo`, baixades passades a un shell, formatar discos…) i les regles `deny`. |
 
 El mateix permís val per a Codi i per als Vents: la mateixa acció rep la mateixa
@@ -58,7 +58,7 @@ On es tria: el botó del cadenat al costat del compositor (web, escriptori),
 compta a Actua; triar-ne un hi passa. Sortir d'Actua i tornar-hi el conserva.
 
 Queda desat al config: `mode` (`autonomous` per a l'Autonomia total) i
-`permissions.access` (`ask`, o buit / `edits` per defecte).
+`permissions.access`. Els perfils nous porten `ask`. Un perfil existent amb el camp buit o amb `edits` conserva les edicions automàtiques.
 
 ## Avançat, fora del selector principal
 

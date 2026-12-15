@@ -132,17 +132,28 @@ internal fun ExpandChip(lang: String, modifier: Modifier = Modifier, onClick: ()
 }
 
 @Composable
-fun ViewerOverlay(lang: String) {
+fun ViewerOverlay(lang: String, conn: Conn? = null) {
     SideEffect { Viewer.lang = lang }
     val open = Viewer.open ?: return
     val (items, start) = open
     val ctx = LocalContext.current
-    val base = remember { WebPreviewLogic.serverBase(ctx) }
+    val base = remember(conn) { WebPreviewLogic.serverBase(ctx) }
     val pager = rememberPagerState(initialPage = start) { items.size }
     val scope = rememberCoroutineScope()
     val item = items[pager.currentPage.coerceIn(0, items.lastIndex)]
     var showCode by remember(item) { mutableStateOf(false) }
+    var reviewSite by remember(item, conn) { mutableStateOf(false) }
     GregalDialog(onDismissRequest = { Viewer.close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        val darkIcons = !LocalPal.current.dark
+        SideEffect {
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { window ->
+                androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = darkIcons
+                    isAppearanceLightNavigationBars = darkIcons
+                }
+            }
+        }
         CompositionLocalProvider(LocalInViewer provides true) {
             Column(Modifier.fillMaxSize().background(DeepTop).testTag("viewer")) {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -164,18 +175,28 @@ fun ViewerOverlay(lang: String) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = if (lang == "en") "Copy code" else "Copia el codi", tint = Ink)
                         }
                     }
-                    val link = ViewerLogic.link(item, base)
+                    // Private previews stay inside the app. A shareable copy
+                    // is minted only after reviewing the files below.
+                    val link = ViewerLogic.link(item, base).takeUnless { it.contains("/p/") }.orEmpty()
                     if (link.isNotEmpty()) {
                         IconButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) {
                             Icon(Icons.Rounded.OpenInBrowser, contentDescription = if (lang == "en") "Open in browser" else "Obre al navegador", tint = Ink)
                         }
                     }
                     val shareText = link.ifEmpty { (item as? ViewItem.Html)?.code.orEmpty() }
-                    if (shareText.isNotEmpty()) {
+                    if (item is ViewItem.Web && (item.spec.preview || item.spec.published)) {
+                        IconButton(onClick = { reviewSite = true }, modifier = Modifier.testTag("viewer-site-share")) {
+                            Icon(Icons.Rounded.Share, if (lang == "en") "Share site" else "Comparteix la web", tint = Ink)
+                        }
+                    } else if (shareText.isNotEmpty()) {
                         IconButton(onClick = { share(ctx, ViewerLogic.title(item, lang), shareText) }) {
                             Icon(Icons.Rounded.Share, contentDescription = if (lang == "en") "Share" else "Comparteix", tint = Ink)
                         }
                     }
+                }
+                if (reviewSite && item is ViewItem.Web) {
+                    SiteShareDialog(lang, item.spec, conn, base, onDismiss = { reviewSite = false },
+                        onCopy = { copy(ctx, it) }, onShare = { share(ctx, item.spec.title, it) })
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     HorizontalPager(pager, userScrollEnabled = ViewerLogic.swipes(item), modifier = Modifier.fillMaxSize(), key = { it }) { page ->
@@ -206,7 +227,7 @@ fun ViewerOverlay(lang: String) {
 private fun ViewerPage(item: ViewItem, lang: String, base: String, showCode: Boolean) {
     when (item) {
         is ViewItem.Image -> ZoomableChatImage(item.url, item.alt, lang)
-        is ViewItem.Web -> PreviewWebView(Modifier.fillMaxSize(), url = base.trimEnd('/') + item.spec.url, allowStorage = true)
+        is ViewItem.Web -> PreviewWebView(Modifier.fillMaxSize(), url = base.trimEnd('/') + item.spec.url, allowStorage = true, lang = lang)
         is ViewItem.Html -> if (showCode) {
             Box(Modifier.fillMaxSize().background(CodeDark).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())) {
                 Text(item.code, color = Ink, fontSize = GregalSize.caption, fontFamily = FontFamily.Monospace, softWrap = false, modifier = Modifier.padding(14.dp))

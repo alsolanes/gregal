@@ -1,0 +1,58 @@
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const queue=import('./design-save.js');
+
+test('only an opted-in project is saved and intermediate changes collapse before and during a write',async()=>{
+  const {saveQueue}=await queue;
+  const a={id:'a',saved:{n:1},revision:'v1'},b={id:'b',saved:{n:1},revision:'v1'};
+  const calls=[];
+  const gate=Promise.withResolvers();
+  const q=saveQueue({save:async(link,doc)=>{
+    calls.push([link.id,link.revision,doc.n]);
+    if(calls.length===1)await gate.promise;
+    return {id:link.id,revision:'v'+doc.n};
+  }});
+  q.update(a,{n:2});
+  assert.equal(q.dirty(),false);
+  assert.equal(q.enable(a),true);
+  q.update(b,{n:10});
+  assert.equal(q.state(),'saved');
+  const before=a.saved;
+  q.update(a,{n:2});
+  q.update(a,{n:3});
+  const saving=q.flush();
+  assert.equal(q.disable(),false);
+  assert.equal(q.enable(b),false);
+  await Promise.resolve();
+  q.update(a,{n:4});
+  q.update(a,{n:5});
+  const all=q.flush();
+  gate.resolve();
+  assert.deepEqual(await Promise.all([saving,all]),[true,true]);
+  assert.deepEqual(calls,[['a','v1',3],['a','v3',5]]);
+  assert.equal(q.state(),'saved');
+  q.update(a,before);
+  assert.ok(await q.flush());
+  assert.deepEqual(calls.at(-1),['a','v5',1]);
+  q.disable();
+  assert.equal(q.state(),'off');
+});
+test('a concurrent gallery change suspends automatic writes and keeps the local draft',async()=>{
+  const {saveQueue}=await queue;
+  const a={id:'a',saved:{n:1},revision:'v1'};
+  let attempts=0;
+  const q=saveQueue({save:async()=>{attempts++;throw Error('412')}});
+  q.enable(a);
+  q.update(a,{n:2});
+  assert.equal(await q.flush(),false);
+  assert.equal(q.error.message,'412');
+  assert.equal(q.state(),'failed');
+  assert.equal(q.dirty(),true);
+  q.update(a,{n:3});
+  assert.equal(await q.flush(),false);
+  assert.equal(attempts,1);
+  assert.equal(a.revision,'v1');
+  assert.equal(a.saved.n,1);
+  q.disable();
+  assert.equal(q.enabled(a),false);
+});

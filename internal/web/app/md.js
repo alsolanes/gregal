@@ -552,12 +552,12 @@
   // amb el nom i l'adreça de la previsualització; md-preview.js hi posa
   // l'iframe aïllat. Només adreces del mateix servidor: /p/<clau>/ (una web
   // de les carpetes), /apps/<id>/ (una app engegada) i /w/<nom>/ (una web amb nom).
-  const WEB_CARD_URL = /^\/(?:p\/[a-f0-9]{8,}\/[^\s"'<>]+|apps\/[0-9a-f]{40}\/[^\s"'<>]*|w\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\/[^\s"'<>]*)$/;
+  const WEB_CARD_URL = /^\/(?:p\/[a-f0-9]{8,}\/[^\s"'<>]+|apps\/[0-9a-f]{40}\/[^\s"'<>]*|(?:w|share)\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\/[^\s"'<>]*)$/;
   function webCard(code) {
     const o = parseCard(code);
     if (!o) return "";
     const u = String(o.url || "").trim();
-    if (!WEB_CARD_URL.test(u)) return "";
+    if (!WEB_CARD_URL.test(u) || /\\|%(?:2f|5c|2e)|\/\.\.?(?:\/|$|\?|#)/i.test(u)) return "";
     const title = String(o.title || o.path || "web").trim();
     return '<div class="gregal-card gregal-web" data-src="' + esc(u) + '"><div class="gw-head"><span class="gw-icon" aria-hidden="true">◧</span><div class="gw-name"><strong>' +
       esc(title) + '</strong><small>' + esc(String(o.path || "")) + '</small></div><button type="button" class="gw-full" title="' + label("md.fullscreen", "Pantalla completa") + '" aria-label="' +

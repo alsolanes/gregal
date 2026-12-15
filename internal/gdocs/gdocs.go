@@ -26,11 +26,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"github.com/xuri/excelize/v2"
 
 	"gregal/internal/backlog"
 	"gregal/internal/ooxml"
+	"gregal/internal/privatefile"
 	"gregal/internal/profile"
 	"gregal/internal/xlsxdoc"
 )
@@ -59,13 +61,17 @@ type Block struct {
 	Slide *ooxml.SlideSpec `json:"slide,omitempty"`
 	// Un full: el nom, l'entrada de cada cel·la (A1 → número, text o
 	// fórmula amb =) i el valor que en surt, calculat pel servidor.
-	Name    string            `json:"name,omitempty"`
-	Cells   map[string]string `json:"cells,omitempty"`
-	Values  map[string]string `json:"values,omitempty"`
-	Version int               `json:"version"`
-	Since   int               `json:"since,omitempty"`
-	Author  string            `json:"author"`
-	Updated time.Time         `json:"updated"`
+	Name    string                `json:"name,omitempty"`
+	Cells   map[string]string     `json:"cells,omitempty"`
+	Values  map[string]string     `json:"values,omitempty"`
+	Formats map[string]CellFormat `json:"formats,omitempty"`
+	Charts  []SheetChart          `json:"charts,omitempty"`
+	Widths  map[string]int        `json:"widths,omitempty"`
+	Frozen  bool                  `json:"frozen,omitempty"`
+	Version int                   `json:"version"`
+	Since   int                   `json:"since,omitempty"`
+	Author  string                `json:"author"`
+	Updated time.Time             `json:"updated"`
 }
 
 // Doc és un document viu.
@@ -75,14 +81,18 @@ type Doc struct {
 	Kind  string `json:"kind"`
 	// Theme és el tema amb què es pinta i s'exporta (ooxml.GetTheme): buit
 	// és el per defecte, la marca activa.
-	Theme  string  `json:"theme,omitempty"`
-	Blocks []Block `json:"blocks"`
+	Theme   string           `json:"theme,omitempty"`
+	Version int              `json:"version"`
+	Created time.Time        `json:"created"`
+	Updated time.Time        `json:"updated"`
+	Paper   *ooxml.PageSetup `json:"paper,omitempty"`
+	Blocks  []Block          `json:"blocks"`
 	// Deleted són les làpides dels blocs esborrats: la versió i l'autor
 	// de l'esborrat, perquè l'agent sàpiga que la persona n'ha tret un.
-	Deleted []Block   `json:"deleted,omitempty"`
-	Version int       `json:"version"`
-	Created time.Time `json:"created"`
-	Updated time.Time `json:"updated"`
+	Deleted []Block `json:"deleted,omitempty"`
+	// Saved atomically with the text, never sent to readers or copied into revisions.
+	receipts    []textReceipt
+	suggestions []Suggestion
 }
 
 // Markdown és el document sencer, bloc darrere bloc.
@@ -129,8 +139,18 @@ func conflict(b Block, author string, base int) error {
 
 // Store són els documents d'un projecte.
 type Store struct {
-	Root string
-	Dir  string
+	Root           string
+	Dir            string
+	requireID      string
+	requireVersion int
+}
+
+// AtVersion returns a scoped handle for a conversational edit. An independent
+// turn reading a newer version must never make this writer current implicitly.
+func (s *Store) AtVersion(id string, version int) *Store {
+	guarded := *s
+	guarded.requireID, guarded.requireVersion = id, version
+	return &guarded
 }
 
 // Open troba els documents del projecte on és dir.
@@ -162,7 +182,7 @@ func (s *Store) lock() func() {
 func newID(n int) string { return strings.ToLower(rand.Text()[:n]) }
 
 func (s *Store) path(id string) (string, error) {
-	if id == "" || strings.ContainsAny(id, `/\.:`) {
+	if id == "" || strings.ContainsAny(id, `/\.:`) || !filepath.IsLocal(id) {
 		return "", ErrNotFound
 	}
 	return filepath.Join(s.Dir, id+".json"), nil
@@ -174,6 +194,9 @@ func (s *Store) read(id string) (Doc, error) {
 	if err != nil {
 		return d, err
 	}
+	if info, e := os.Lstat(p); e == nil && !info.Mode().IsRegular() {
+		return d, ErrNotFound
+	}
 	raw, err := os.ReadFile(p)
 	if os.IsNotExist(err) {
 		return d, ErrNotFound
@@ -181,22 +204,48 @@ func (s *Store) read(id string) (Doc, error) {
 	if err != nil {
 		return d, err
 	}
-	return d, json.Unmarshal(raw, &d)
+	disk := struct {
+		*Doc
+		Receipts    []textReceipt `json:"text_receipts,omitempty"`
+		Suggestions []Suggestion  `json:"suggestions,omitempty"`
+	}{Doc: &d}
+	if err = json.Unmarshal(raw, &disk); err != nil {
+		return Doc{}, err
+	}
+	d.receipts = disk.Receipts
+	d.suggestions = disk.Suggestions
+	if d.ID != id {
+		return Doc{}, ErrNotFound
+	}
+	return d, nil
 }
 
 func (s *Store) write(d Doc) error {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return err
 	}
-	raw, err := json.MarshalIndent(d, "", "  ")
+	raw, err := json.Marshal(struct {
+		Doc
+		Receipts    []textReceipt `json:"text_receipts,omitempty"`
+		Suggestions []Suggestion  `json:"suggestions,omitempty"`
+	}{d, d.receipts, d.suggestions})
 	if err != nil {
 		return err
 	}
-	p := filepath.Join(s.Dir, d.ID+".json")
-	if err := os.WriteFile(p+".tmp", raw, 0o600); err != nil {
+	p, err := s.path(d.ID)
+	if err != nil {
 		return err
 	}
-	return os.Rename(p+".tmp", p)
+	return writeDocumentFile(p, raw)
+}
+
+// The file name belongs to Gregal, unlike a settings path chosen by the user.
+// Never follow an unexpected link when replacing a document or its history.
+func writeDocumentFile(p string, raw []byte) error {
+	if st, e := os.Lstat(p); e == nil && st.Mode()&os.ModeSymlink != 0 {
+		return os.ErrPermission
+	}
+	return privatefile.Write(p, raw)
 }
 
 // Get torna un document.
@@ -280,19 +329,19 @@ func (s *Store) CreateSheet(title, name, author string) (Doc, error) {
 }
 
 func (s *Store) create(title, kind string, mk func(at time.Time) []Block) (Doc, error) {
-	return s.createWithID(newID(12), title, kind, "", mk)
+	return s.createWithID(newID(12), title, kind, "", nil, mk)
 }
 
 // createWithID fa el document id: un document que s'importa o es duplica
 // té les imatges a la carpeta abans de néixer.
-func (s *Store) createWithID(id, title, kind, theme string, mk func(at time.Time) []Block) (Doc, error) {
+func (s *Store) createWithID(id, title, kind, theme string, paper *ooxml.PageSetup, mk func(at time.Time) []Block) (Doc, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
 		return Doc{}, errors.New("a document needs a title")
 	}
 	defer s.lock()()
 	now := time.Now().UTC()
-	d := Doc{ID: id, Title: title, Kind: kind, Theme: theme, Blocks: mk(now), Version: 1, Created: now, Updated: now}
+	d := Doc{ID: id, Title: title, Kind: kind, Theme: theme, Paper: paper, Blocks: mk(now), Version: 1, Created: now, Updated: now}
 	if err := calc(&d); err != nil {
 		return Doc{}, err
 	}
@@ -330,6 +379,9 @@ func checkSlide(sl ooxml.SlideSpec) error {
 	return nil
 }
 
+// Return before mutating d to acknowledge a retry without bumping its version.
+var errNoDocChange = errors.New("document already up to date")
+
 // change aplica fn a un document i en puja la versió; fn rep la versió
 // nova per als blocs que toca.
 func (s *Store) change(id string, fn func(d *Doc, v int, at time.Time) error) (Doc, error) {
@@ -338,15 +390,25 @@ func (s *Store) change(id string, fn func(d *Doc, v int, at time.Time) error) (D
 	if err != nil {
 		return d, err
 	}
+	if s.requireID != "" && (id != s.requireID || d.Version != s.requireVersion) {
+		return Doc{}, ErrNewerVersion
+	}
 	// Còpia: Insert i Replace escriuen a l'array de blocs que d comparteix.
 	previousTheme := d.Theme
+	pending := d.PendingSuggestions()
+	previousPaper := d.Paper
 	before := append([]Block(nil), d.Blocks...)
 	at := time.Now().UTC()
 	if err := fn(&d, d.Version+1, at); err != nil {
+		if err == errNoDocChange {
+			return d, nil
+		}
 		return Doc{}, err
 	}
-	if err := calc(&d); err != nil {
-		return Doc{}, err
+	if needsCalculation(before, d) {
+		if err := calc(&d); err != nil {
+			return Doc{}, err
+		}
 	}
 	d.Version++
 	d.Updated = at
@@ -355,8 +417,17 @@ func (s *Store) change(id string, fn func(d *Doc, v int, at time.Time) error) (D
 	}
 	// Dins el bloqueig, perquè els que miren rebin els canvis en ordre de versió.
 	events := changes(before, d)
+	if d.PendingSuggestions() != pending {
+		events = append(events, d.suggestionChange())
+	}
 	if previousTheme != d.Theme {
 		events = append(events, Change{Op: "theme", Theme: d.Theme, Version: d.Version, Author: AuthorAgent})
+	}
+	if !samePaper(previousPaper, d.Paper) {
+		events = append(events, Change{Op: "paper", Paper: d.Paper, Version: d.Version, Author: AuthorUser})
+	}
+	if len(events) > 32 {
+		events = []Change{{Op: "batch", Version: d.Version, Batch: events}}
 	}
 	s.notify(id, events)
 	return d, nil
@@ -381,6 +452,33 @@ func ThemeOf(name string) ooxml.Theme {
 		return ooxml.GetTheme(name)
 	}
 	return ooxml.GetTheme(DefaultTheme())
+}
+
+func samePaper(a, b *ooxml.PageSetup) bool { return a == b || a != nil && b != nil && *a == *b }
+
+// SetPageSetup changes only the printed section, preserving block versions.
+// A nil section restores the theme defaults for older documents.
+func (s *Store) SetPageSetup(id string, expected int, paper *ooxml.PageSetup) (Doc, error) {
+	if paper != nil {
+		if err := paper.Validate(); err != nil {
+			return Doc{}, invalid{err}
+		}
+		copy := *paper
+		paper = &copy
+	}
+	return s.change(id, func(d *Doc, _ int, _ time.Time) error {
+		if err := sameKind(d, KindDoc); err != nil {
+			return err
+		}
+		if expected != d.Version {
+			return ErrNewerVersion
+		}
+		if samePaper(d.Paper, paper) {
+			return errNoDocChange
+		}
+		d.Paper = paper
+		return nil
+	})
 }
 
 // SetTheme canvia el tema del document ("" = el per defecte). Qui mira
@@ -412,10 +510,14 @@ func (s *Store) SetTheme(id, theme, author string) (Doc, error) {
 // Change és el canvi d'un bloc tal com el reben els que miren el document.
 // Un bloc esborrat només porta l'id; l'autor surt de la seva làpida.
 type Change struct {
-	Op    string `json:"op"` // insert, replace, delete, theme, title o remove
-	Block Block  `json:"block"`
+	Pending int      `json:"pending_suggestions,omitempty"`
+	Batch   []Change `json:"batch,omitempty"`
+	Order   []string `json:"order,omitempty"`
+	Op      string   `json:"op"` // insert, replace, delete, theme, title o remove
+	Block   Block    `json:"block"`
 	// Theme és el tema nou d'un canvi «theme» ("" = el per defecte).
-	Theme string `json:"theme,omitempty"`
+	Theme string           `json:"theme,omitempty"`
+	Paper *ooxml.PageSetup `json:"paper,omitempty"`
 	// Title és el títol nou d'un canvi «title».
 	Title   string `json:"title,omitempty"`
 	After   string `json:"after,omitempty"`
@@ -437,8 +539,10 @@ func deletedBy(d Doc, block string) string {
 func changes(before []Block, d Doc) []Change {
 	var out []Change
 	old, now := map[string]bool{}, map[string]bool{}
+	previous := make(map[string]int, len(before))
 	values := map[string]map[string]string{}
-	for _, b := range before {
+	for i, b := range before {
+		previous[b.ID] = i
 		old[b.ID] = true
 		values[b.ID] = b.Values
 	}
@@ -458,6 +562,22 @@ func changes(before []Block, d Doc) []Change {
 	for _, b := range before {
 		if !now[b.ID] {
 			out = append(out, Change{Op: "delete", Block: Block{ID: b.ID}, Version: d.Version, Author: deletedBy(d, b.ID)})
+		}
+	}
+	// Moving blocks (or restoring content from a different order) needs
+	// an explicit permutation after inserts and deletes.
+	last := -1
+	for _, b := range d.Blocks {
+		if pos, ok := previous[b.ID]; ok {
+			if pos < last {
+				order := make([]string, len(d.Blocks))
+				for i, item := range d.Blocks {
+					order[i] = item.ID
+				}
+				out = append(out, Change{Op: "order", Order: order, Version: d.Version, Author: AuthorUser})
+				break
+			}
+			last = pos
 		}
 	}
 	return out
@@ -534,11 +654,25 @@ func (s *Store) Insert(id, after, md, author string) (Doc, error) {
 
 // InsertSlide posa una diapositiva després del bloc after ("" = al principi).
 func (s *Store) InsertSlide(id, after string, sl ooxml.SlideSpec, author string) (Doc, error) {
-	if err := checkSlide(sl); err != nil {
-		return Doc{}, err
+	return s.InsertSlides(id, after, []ooxml.SlideSpec{sl}, author)
+}
+
+// InsertSlides creates one edition and validates all slides before writing.
+func (s *Store) InsertSlides(id, after string, slides []ooxml.SlideSpec, author string) (Doc, error) {
+	if len(slides) == 0 || len(slides) > 50 {
+		return Doc{}, invalid{errors.New("insert 1 to 50 slides at a time")}
+	}
+	for i, slide := range slides {
+		if e := checkSlide(slide); e != nil {
+			return Doc{}, invalid{fmt.Errorf("slide %d: %w", i+1, e)}
+		}
 	}
 	return s.insert(id, after, KindDeck, func(v int, at time.Time) []Block {
-		return []Block{{ID: newID(8), Slide: &sl, Version: v, Since: v, Author: author, Updated: at}}
+		blocks := make([]Block, len(slides))
+		for i := range slides {
+			blocks[i] = Block{ID: newID(8), Slide: &slides[i], Version: v, Since: v, Author: author, Updated: at}
+		}
+		return blocks
 	})
 }
 
@@ -608,49 +742,7 @@ func (s *Store) replace(id, block, kind, author string, base int, nou Block) (Do
 // SetCells escriu cel·les d'un full: cel·la → entrada; una entrada buida
 // buida la cel·la. base com a Replace.
 func (s *Store) SetCells(id, block string, cells map[string]string, author string, base int) (Doc, error) {
-	if len(cells) == 0 {
-		return Doc{}, errors.New("no cells to set")
-	}
-	return s.change(id, func(d *Doc, v int, at time.Time) error {
-		if err := sameKind(d, KindSheet); err != nil {
-			return err
-		}
-		i := find(d, block)
-		if i < 0 {
-			return ErrBlockNotFound
-		}
-		b := d.Blocks[i]
-		if err := conflict(b, author, base); err != nil {
-			return err
-		}
-		// Un mapa nou: el d'abans el comparteix la còpia que fa change.
-		nou := map[string]string{}
-		maps.Copy(nou, b.Cells)
-		for c, in := range cells {
-			// $B$2, b2 i B02 són B2: una sola clau per cel·la.
-			col, row, err := excelize.CellNameToCoordinates(strings.TrimSpace(c))
-			if err != nil {
-				return invalid{fmt.Errorf("cell %q: name cells like B2", c)}
-			}
-			if c, err = excelize.CoordinatesToCellName(col, row); err != nil {
-				return err
-			}
-			if err := checkFormula(in); err != nil {
-				return invalid{fmt.Errorf("cell %s: %w", c, err)}
-			}
-			if strings.TrimSpace(in) == "" {
-				delete(nou, c)
-			} else {
-				nou[c] = in
-			}
-		}
-		if len(nou) > maxSheetCells {
-			return invalid{fmt.Errorf("a sheet holds at most %d cells", maxSheetCells)}
-		}
-		b.Cells, b.Version, b.Author, b.Updated = nou, v, author, at
-		d.Blocks[i] = b
-		return nil
-	})
+	return s.EditSheet(id, block, SheetPatch{Cells: cells}, author, base)
 }
 
 // Límits d'un full: les fórmules venen del model o de qualsevol persona, i
@@ -666,7 +758,18 @@ const (
 // valor calculat de les numèriques, perquè un visor que no recalcula no les
 // ensenyi buides; Excel el recalcula igualment en obrir-lo. excelize no deixa
 // desar un valor de text al costat d'una fórmula.
-func Workbook(d Doc) (*excelize.File, error) {
+func Workbook(d Doc) (*excelize.File, error) { return buildWorkbook(d, true) }
+
+func buildWorkbook(d Doc, visual bool) (*excelize.File, error) {
+	remaining := maxExcelSlots
+	last := make([]string, len(d.Blocks))
+	for i, b := range d.Blocks {
+		k, e := capacityOf(b, visual, &remaining)
+		if e != nil {
+			return nil, e
+		}
+		last[i] = k
+	}
 	f := excelize.NewFile()
 	noms := map[string]bool{}
 	for i, b := range d.Blocks {
@@ -683,9 +786,22 @@ func Workbook(d Doc) (*excelize.File, error) {
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("sheet %q: %w", b.Name, err), f.Close())
 		}
+		// Preallocate through the last row first. Otherwise each newly
+		// created row inherits the width of the previous last row, which is
+		// unbounded for a sparse ledger entered in random map order.
+		if last[i] != "" {
+			if e := f.SetCellDefault(b.Name, last[i], ""); e != nil {
+				return nil, errors.Join(e, f.Close())
+			}
+		}
 		for c, in := range b.Cells {
 			if err := setCell(f, b, c, in); err != nil {
 				return nil, errors.Join(fmt.Errorf("%s!%s: %w", b.Name, c, err), f.Close())
+			}
+		}
+		if visual {
+			if err := formatWorksheet(f, b); err != nil {
+				return nil, errors.Join(err, f.Close())
 			}
 		}
 	}
@@ -734,24 +850,49 @@ func calc(d *Doc) error {
 		i              int
 		sheet, cell, v string
 	}
-	// Els valors d'abans fora abans de fer el llibre: no s'hi han de desar.
-	// Una referència circular no es calcula: #REF!, com fa Google Sheets.
-	circ := circulars(d)
+	// Most cells are literals. Resolve them in one pass, skip the workbook
+	// entirely if possible, and reserve the calculation budget for formulas.
+	names := make(map[string]bool, len(d.Blocks))
 	var cells []valor
 	for i := range d.Blocks {
 		b := &d.Blocks[i]
-		b.Values = map[string]string{}
-		for c := range b.Cells {
-			if col, r, err := excelize.CellNameToCoordinates(c); err == nil && circ[cela{strings.ToLower(b.Name), col, r}] {
-				b.Values[c] = "#REF!"
+		key := strings.ToLower(b.Name)
+		if names[key] || b.Name == "" || strings.ContainsAny(b.Name, ":\\/?*[]") || strings.HasPrefix(b.Name, "'") || strings.HasSuffix(b.Name, "'") || len(utf16.Encode([]rune(b.Name))) > excelize.MaxSheetNameLength {
+			return invalid{fmt.Errorf("invalid or duplicate sheet name %q", b.Name)}
+		}
+		names[key] = true
+		b.Values = make(map[string]string, len(b.Cells))
+		for c, raw := range b.Cells {
+			if v, ok := xlsxdoc.DisplayInput(raw); ok {
+				if len(v) > maxValue {
+					v = strings.ToValidUTF8(v[:maxValue], "")
+				}
+				b.Values[c] = v
 				continue
 			}
 			b.Values[c] = "#CALC!"
 			cells = append(cells, valor{i: i, sheet: b.Name, cell: c})
 		}
 	}
-	// El llibre només falla per un nom de full o de cel·la que Excel no admet.
-	f, err := Workbook(*d)
+	if len(cells) == 0 {
+		return nil
+	}
+	if issues := formulaErrors(d); len(issues) > 0 {
+		remaining := cells[:0]
+		for _, cl := range cells {
+			col, row, _ := excelize.CellNameToCoordinates(cl.cell)
+			if message := issues[cela{strings.ToLower(cl.sheet), col, row}]; message != "" {
+				d.Blocks[cl.i].Values[cl.cell] = message
+			} else {
+				remaining = append(remaining, cl)
+			}
+		}
+		cells = remaining
+		if len(cells) == 0 {
+			return nil
+		}
+	}
+	f, err := buildWorkbook(*d, false)
 	if err != nil {
 		return invalid{err}
 	}
@@ -794,117 +935,6 @@ func calc(d *Doc) error {
 	}
 }
 
-// refRe troba les referències d'una fórmula: una cel·la o un rang, amb el
-// full al davant o sense. Un nom seguit de ( és una funció (LOG10).
-var refRe = regexp.MustCompile(`(?i)(?:('(?:[^']|'')+'|[A-Z_][\w.]*)!)?\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?(\(?)`)
-
-// textRe són els textos entre cometes d'una fórmula, que no referencien res.
-var textRe = regexp.MustCompile(`"(?:[^"]|"")*"`)
-
-// cela és una cel·la amb fórmula: el full (en minúscules) i la posició.
-type cela struct {
-	sheet  string
-	col, r int
-}
-
-// deps són les cel·les amb fórmula de formules que la fórmula in, del full
-// sheet, fa servir.
-func deps(sheet, in string, formules map[cela]bool) []cela {
-	in = textRe.ReplaceAllStringFunc(in, func(t string) string { return strings.Repeat(" ", len(t)) })
-	var out []cela
-	for _, m := range refRe.FindAllStringSubmatchIndex(in, -1) {
-		if m[0] > 0 && (isWord(in[m[0]-1]) || in[m[0]-1] == '!') || m[13] > m[12] {
-			continue
-		}
-		full := sheet
-		if m[2] >= 0 {
-			full = strings.ToLower(strings.ReplaceAll(strings.Trim(in[m[2]:m[3]], "'"), "''", "'"))
-		}
-		c0, r0, err0 := excelize.CellNameToCoordinates(in[m[4]:m[5]] + in[m[6]:m[7]])
-		c1, r1, err1 := c0, r0, error(nil)
-		if m[8] >= 0 {
-			c1, r1, err1 = excelize.CellNameToCoordinates(in[m[8]:m[9]] + in[m[10]:m[11]])
-		}
-		if err0 != nil || err1 != nil {
-			continue
-		}
-		out = append(out, dinsRang(full, min(c0, c1), min(r0, r1), max(c0, c1), max(r0, r1), formules)...)
-	}
-	return out
-}
-
-// dinsRang són les cel·les de formules dins del rang: es recorre el rang o
-// les fórmules, el que sigui més curt.
-func dinsRang(sheet string, c0, r0, c1, r1 int, formules map[cela]bool) []cela {
-	var out []cela
-	if (c1-c0+1)*(r1-r0+1) <= len(formules) {
-		for col := c0; col <= c1; col++ {
-			for r := r0; r <= r1; r++ {
-				if k := (cela{sheet, col, r}); formules[k] {
-					out = append(out, k)
-				}
-			}
-		}
-		return out
-	}
-	for c := range formules {
-		if c.sheet == sheet && c.col >= c0 && c.col <= c1 && c.r >= r0 && c.r <= r1 {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-func isWord(b byte) bool {
-	return b == '_' || b == '.' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
-}
-
-// circulars són les cel·les amb fórmula que formen part d'una referència
-// circular o en depenen: excelize les calcula sense dir res, amb valors
-// que no volen dir res.
-func circulars(d *Doc) map[cela]bool {
-	formules := map[cela]bool{}
-	ins := map[cela]string{}
-	for _, b := range d.Blocks {
-		for c, in := range b.Cells {
-			col, r, err := excelize.CellNameToCoordinates(c)
-			if err == nil && strings.HasPrefix(strings.TrimSpace(in), "=") {
-				k := cela{strings.ToLower(b.Name), col, r}
-				formules[k], ins[k] = true, in
-			}
-		}
-	}
-	// 1 = s'està mirant, 2 = mirada i bé, 3 = circular.
-	estat := map[cela]int{}
-	var mira func(c cela) bool
-	mira = func(c cela) bool {
-		switch estat[c] {
-		case 1, 3:
-			return true
-		case 2:
-			return false
-		}
-		estat[c] = 1
-		dolenta := false
-		for _, dep := range deps(c.sheet, ins[c], formules) {
-			// Totes: les del cercle també han de quedar marcades.
-			dolenta = mira(dep) || dolenta
-		}
-		estat[c] = 2
-		if dolenta {
-			estat[c] = 3
-		}
-		return dolenta
-	}
-	out := map[cela]bool{}
-	for c := range formules {
-		if mira(c) {
-			out[c] = true
-		}
-	}
-	return out
-}
-
 // rangRe troba els rangs de cel·la a cel·la d'una fórmula (A1:B20, $a$1:$b$20).
 var rangRe = regexp.MustCompile(`(?i)\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)`)
 
@@ -914,6 +944,13 @@ var rangRe = regexp.MustCompile(`(?i)\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(
 func checkFormula(in string) error {
 	if !strings.HasPrefix(strings.TrimSpace(in), "=") {
 		return nil
+	}
+	if len(in) > 4*maxValue {
+		return errors.New("formula too long")
+	}
+	in = textRe.ReplaceAllString(in, " ")
+	if unsafeFormula(in) {
+		return errors.New("external services are not supported in spreadsheet formulas")
 	}
 	for _, m := range rangRe.FindAllStringSubmatch(in, -1) {
 		c0, r0, err0 := excelize.CellNameToCoordinates(m[1] + m[2])
@@ -1062,13 +1099,18 @@ func (s *Store) RestoreEdit(before Doc, expected int) (Doc, error) {
 			return ErrNewerVersion
 		}
 		deleted := append([]Block(nil), before.Deleted...)
+		kept := make(map[string]bool, len(before.Blocks))
+		for _, b := range before.Blocks {
+			kept[b.ID] = true
+		}
 		for _, b := range d.Blocks {
-			if find(&before, b.ID) < 0 {
+			if !kept[b.ID] {
 				b.Version, b.Updated, b.Author = v, at, AuthorUser
 				deleted = append(deleted, b)
 			}
 		}
 		d.Theme = before.Theme
+		d.Paper = before.Paper
 		d.Deleted = deleted
 		d.Blocks = append([]Block(nil), before.Blocks...)
 		for i := range d.Blocks {

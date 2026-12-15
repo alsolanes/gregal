@@ -286,8 +286,10 @@ const jsOverflow = `(() => {
       if (out.length >= 8) break;
     }
   }
-  const sw = document.documentElement.scrollWidth;
-  return out.length || sw > w + 1 ? 'page ' + sw + 'px wide for a ' + w + 'px screen; wider elements: ' + (out.join(', ') || 'none found') : '';
+  const root = document.scrollingElement || document.documentElement;
+  const sw = root.scrollWidth;
+  const overflow = out.length || sw > w + 1 ? 'page ' + sw + 'px wide for a ' + w + 'px screen; wider elements: ' + (out.join(', ') || 'none found') : '';
+  return JSON.stringify({overflow, below: Math.max(0, root.scrollHeight - document.documentElement.clientHeight)});
 })()`
 
 // ScreenshotAtWidth mostra la pàgina com un mòbil (o l'amplada que es
@@ -296,10 +298,13 @@ const jsOverflow = `(() => {
 // web al mòbil el model instal·lava puppeteer i escrivia scripts de mesura
 // (desenes de passos en una web senzilla).
 func (b *Browser) ScreenshotAtWidth(width float64) (string, string, error) {
-	if width < 240 || width > 2560 {
-		width = 390
-	}
-	w, h, mobile := viewportFor(width)
+	return b.ScreenshotAtSize(width, 0)
+}
+
+// ScreenshotAtSize també admet l'alçada útil del visor, sense les barres
+// del telèfon. En un joc, uns pocs píxels poden amagar tota una fila.
+func (b *Browser) ScreenshotAtSize(width, height float64) (string, string, error) {
+	w, h, mobile := viewportSize(width, height)
 	if _, err := b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": w, "height": h, "deviceScaleFactor": 1, "mobile": mobile}); err != nil {
 		return "", "", err
 	}
@@ -314,21 +319,41 @@ func (b *Browser) ScreenshotAtWidth(width float64) (string, string, error) {
 		b.mu.Unlock()
 	}()
 	time.Sleep(350 * time.Millisecond) // el reflow i les media queries
-	over, _ := b.evalString(jsOverflow)
+	metrics, evalErr := b.evalString(jsOverflow)
 	img, _, err := b.ScreenshotRegion(nil)
 	if err != nil {
 		return "", "", err
 	}
-	note := fmt.Sprintf(" at %d px wide", w)
+	note := fmt.Sprintf(" at %d px wide × %d px high", w, h)
 	if mobile {
 		note += " (phone emulation)"
 	}
-	if over != "" {
-		note += " · OVERFLOW: " + over
+	var layout struct {
+		Overflow string
+		Below    *int
+	}
+	if evalErr != nil || json.Unmarshal([]byte(metrics), &layout) != nil || layout.Below == nil {
+		note += " · layout measurements unavailable"
 	} else {
-		note += " · nothing overflows horizontally"
+		if layout.Overflow != "" {
+			note += " · OVERFLOW: " + layout.Overflow
+		} else {
+			note += " · nothing overflows horizontally"
+		}
+		note += fmt.Sprintf(" · %d px of vertical scroll", *layout.Below)
 	}
 	return img, note + " · the browser is back to its normal size; do not click x/y from this image", nil
+}
+
+func viewportSize(width, height float64) (w, h int, mobile bool) {
+	if !(width >= 240 && width <= 2560) {
+		width = 390
+	}
+	w, h, mobile = viewportFor(width)
+	if height >= 200 && height <= 2560 {
+		h = int(height)
+	}
+	return
 }
 
 // viewportFor és la finestra que s'emula per a una amplada: un telèfon té
@@ -499,7 +524,7 @@ func (a browserArgs) target() string {
 
 // Accions de lectura: no canvien res a la pàgina.
 var browserReadActions = map[string]bool{
-	"open": true, "goto": true, "navigate": true, "read": true, "snapshot": true, "text": true,
+	"open": true, "goto": true, "navigate": true, "read": true, "snapshot": true, "text": true, "find": true,
 	"screenshot": true, "back": true, "forward": true, "reload": true, "where": true, "url": true,
 	"close": true, "wait": true, "console": true, "network": true, "tabs": true, "tab_new": true,
 	"tab_select": true, "tab_close": true, "scroll": true, "hover": true,
@@ -566,6 +591,16 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 		return b.withNews(out), nil, err
 	case "read", "snapshot":
 		out, err := b.read(a)
+		return b.withNews(out), nil, err
+	case "find":
+		// Some models send the read filter as an action. Search the current
+		// page with the same scope and limits as read, without navigation.
+		term := firstNonEmpty(a.str("find"), a.str("text"), a.str("query"))
+		if strings.TrimSpace(term) == "" {
+			return "", nil, fmt.Errorf("browser find: missing search text")
+		}
+		filter := browserArgs{"find": term, "scope": a.str("scope"), "max_chars": a.num("max_chars")}
+		out, err := b.read(filter)
 		return b.withNews(out), nil, err
 	case "text":
 		out, err := b.Snapshot(WebFetchOpts{MaxChars: int(a.num("max_chars")), Find: a.str("find"), Raw: a.boolean("raw")})
@@ -702,8 +737,8 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 				}
 			}
 		}
-		if w := a.num("width"); w > 0 || a.boolean("mobile") {
-			img, note, err := b.ScreenshotAtWidth(w)
+		if w, h := a.num("width"), a.num("height"); w > 0 || h > 0 || a.boolean("mobile") {
+			img, note, err := b.ScreenshotAtSize(w, h)
 			if err != nil {
 				return "", nil, err
 			}
@@ -874,6 +909,9 @@ func (b *Browser) batch(a browserArgs) (string, []string, error) {
 	if len(steps) == 0 {
 		return "", nil, fmt.Errorf("browser: batch needs steps: [{action:…}, …]")
 	}
+	if raw, _ := a["steps"].([]any); len(raw) != len(steps) {
+		return "", nil, fmt.Errorf("browser: every batch step must be an action object")
+	}
 	if len(steps) > MaxBatchSteps {
 		return "", nil, fmt.Errorf("browser: batch has %d steps (maximum %d)", len(steps), MaxBatchSteps)
 	}
@@ -890,8 +928,10 @@ func (b *Browser) batch(a browserArgs) (string, []string, error) {
 		}
 		msg, im, err := browserDo(b, act, sa, true)
 		if err != nil {
-			out = append(out, fmt.Sprintf("%d. %s → ERROR: %v (batch stopped; %d step(s) not run)", i+1, act, err, len(steps)-i-1))
-			return b.withNews(strings.Join(out, "\n") + "\n\n" + b.afterAction()), imgs, nil
+			// Keep the successful steps and current page as external data.
+			// The error itself drives the trace, review and retry logic.
+			return b.withNews(strings.Join(out, "\n") + "\n\n" + b.afterAction()), imgs,
+				fmt.Errorf("browser: step %d (%s) failed, batch stopped, %d step(s) not run: %w", i+1, act, len(steps)-i-1, err)
 		}
 		imgs = append(imgs, im...)
 		out = append(out, fmt.Sprintf("%d. %s", i+1, truncateInline(msg, 300)))

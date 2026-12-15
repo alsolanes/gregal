@@ -29,8 +29,8 @@ it with the Act permission you had.
 
 | Permission | Catalan | What happens |
 |---|---|---|
-| **Ask before changes** | Demana abans de canviar | Every edit, including files inside the project, and every command that changes something asks first. |
-| **Auto-approve edits** (default) | Aprova les edicions | Work inside the project folder goes ahead on its own: edits, the usual development commands (`npm install`, `pytest`, `make`, `cargo`, `git add`…), starting an app from the project, project knowledge notes and a local commit. Dangerous commands (`git push`, global installs, `docker`, killing processes, bulk deletes), writes outside the folder, PRs and external services (MCP) still ask. "Always allow" on a command such as `npm install` covers that program and subcommand (not chained, global or dangerous variants). |
+| **Ask before changes** (new profiles) | Demana abans de canviar | Every edit, including files inside the project, and every command that changes something asks first. |
+| **Auto-approve edits** | Aprova les edicions | Work inside the project folder goes ahead on its own: edits, the usual development commands (`npm install`, `pytest`, `make`, `cargo`, `git add`…), starting an app from the project, project knowledge notes and a local commit. Dangerous commands (`git push`, global installs, `docker`, killing processes, bulk deletes), writes outside the folder, PRs and external services (MCP) still ask. "Always allow" on a command such as `npm install` covers that program and subcommand (not chained, global or dangerous variants). |
 | **Full autonomy** | Autonomia total | Works on its own until it is done and never asks (this is the autonomous mode: milestones, checks, no `question` tool). Only what is forbidden stays blocked: the shell classifier (`sudo`, piping downloads into a shell, formatting disks…) and `deny` rules. |
 
 The same permission applies to Codi (the coding agent) and to the winds (Vents): the same action
@@ -65,7 +65,7 @@ Where to pick it: the lock button beside the composer (web, desktop),
 Act; picking one switches to Act. Leaving Act and coming back keeps it.
 
 The choice is saved in the config: `mode` (`autonomous` for Full autonomy) and
-`permissions.access` (`ask`, or empty / `edits` for the default). API:
+`permissions.access`. New profiles use `ask`. An existing profile with an empty value or `edits` keeps automatic edits. The API supports
 `POST /api/access {access: ask|edits|full}`; `/api/state` reports `ui_mode`
 and `access` (see [api-contract.md](api-contract.md)).
 

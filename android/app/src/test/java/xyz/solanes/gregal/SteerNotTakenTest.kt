@@ -15,6 +15,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Escrius mentre un vent treballa i el servidor diu que no hi ha cap torn viu
@@ -26,6 +27,54 @@ import kotlin.concurrent.thread
 @LooperMode(LooperMode.Mode.PAUSED)
 class SteerNotTakenTest {
     private fun vm() = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+
+    @Test fun streamAndSteerKeepOneReplyAndOnlyQueueConfirmedRejections() {
+        for (group in listOf(false, true)) for ((code, status) in listOf(
+            200 to "steer", 409 to "steer_waiting", 500 to "steer_uncertain"
+        )) {
+            GregalTestServer(status = { _, _ -> code }) { _, _ -> "{}" }.use { server ->
+                val vm = vm().apply { setConn(server.conn()) }
+                val id = "mestral"
+                val work = (if (group) vm.rotllanaBusy else vm.windBusy) as MutableStateFlow
+                val chat = (if (group) vm.rotllanaChat else vm.windChat) as MutableStateFlow
+                val partial = GregalViewModel.PetMsg("pet", "Ja he llegit", streaming = true)
+                work.value = setOf(id)
+                chat.value = mapOf(id to listOf(partial))
+                if (group) vm.sendRotllanaMessage(id, "Ara filtra") else vm.sendWindMessage(id, "Ara filtra")
+                val limit = System.nanoTime() + 5_000_000_000L
+                while (chat.value[id]?.firstOrNull()?.kind == "steer_sending" && System.nanoTime() < limit) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    Thread.sleep(5)
+                }
+                val messages = chat.value.getValue(id)
+                assertEquals(status, messages.first().kind)
+                assertEquals("Ara filtra", messages.first().text)
+                assertEquals(partial, messages.last())
+                assertEquals(2, withPendingReply(messages, true).size)
+                assertEquals(1, synchronized(server.requests) {
+                    server.requests.count { it.first.startsWith("POST /api/winds/steer ") }
+                })
+                val pending = GregalViewModel::class.java.getDeclaredField("lateSteer")
+                    .apply { isAccessible = true }.get(vm) as Map<*, *>
+                val key = (if (group) "rot:" else "wind:") + id
+                val expected = if (code == 409) mapOf(key to listOf("Ara filtra")) else emptyMap()
+                assertEquals(expected, pending)
+            }
+        }
+    }
+
+    @Test fun liveAnswerRemainsLastWhenUserAddsTwoInstructions() {
+        val first = GregalViewModel.PetMsg("user", "Comença")
+        val steer = GregalViewModel.PetMsg("user", "I revisa-ho", kind = "steer_sending")
+        val more = steer.copy(text = "També al mòbil")
+        for (text in listOf("", "La primera part")) {
+            val live = GregalViewModel.PetMsg("pet", text, streaming = true)
+            val rows = listOf(first, live).beforeLiveAnswer(steer).beforeLiveAnswer(more)
+            assertEquals(listOf(first, steer, more, live), withPendingReply(rows, true))
+            assertEquals(1, withPendingReply(listOf(first, live, more), true).count { it.streaming })
+        }
+        assertEquals(listOf(first, steer), listOf(first).beforeLiveAnswer(steer))
+    }
 
     @Test fun whileTheTurnRunsHereTheMessageWaitsForItsEnd() {
         // Un servidor que accepta i no respon: el torn queda «treballant» al mòbil.

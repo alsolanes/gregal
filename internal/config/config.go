@@ -12,6 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 	"gregal/internal/llm"
+	"gregal/internal/privatefile"
 	"gregal/internal/profile"
 	"gregal/internal/sandbox"
 	"gregal/internal/skills"
@@ -141,8 +142,10 @@ func (c *Config) LongRunsAllowed(provider, model string) bool {
 		return true
 	}
 	for _, r := range c.Roles {
-		if r.Provider == provider && r.Model == model {
-			return r.LongRunsAllowed()
+		// When several roles point to one backend, an explicit opt-out
+		// must not depend on Go's map iteration order.
+		if r.Provider == provider && r.Model == model && !r.LongRunsAllowed() {
+			return false
 		}
 	}
 	return true
@@ -672,7 +675,7 @@ type PermissionsCfg struct {
 	ReviewTimeoutS int `yaml:"review_timeout_s,omitempty"`
 	// Access és el permís d'Actua (agent/access.go): "ask" (Demana abans
 	// de canviar: també les edicions dins del projecte pregunten) o
-	// "edits"/"" (Aprova les edicions del projecte, per defecte). L'Autonomia
+	// "edits"/"" (Aprova les edicions del projecte, compatibilitat). L'Autonomia
 	// total és el mode autonomous (mode: autonomous).
 	Access string `yaml:"access,omitempty"`
 }
@@ -1185,6 +1188,9 @@ system: ""
 # consultes GitHub read-only (requereixen la CLI gh).
 permissions:
   tools: {}
+  # Ask before changing files, including edits inside the working folder.
+  # Use "edits" to allow routine project changes.
+  access: ask
   bash_allow: []
   bash_deny: []
   # mode: manual (default) or auto-review: a fast reviewer model (role
@@ -1348,13 +1354,11 @@ func (c *Config) Save(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
+	if err := privatefile.Write(path, raw); err != nil {
 		return err
 	}
 	c.RegisterProviderTypes()
-	// El config pot portar secrets: força 0600 encara que el
-	// fitxer ja existís amb permisos més oberts.
-	return os.Chmod(path, 0o600)
+	return nil
 }
 
 // SetRawKey registra l'api_key original (sense expandir) d'un provider.

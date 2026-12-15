@@ -141,6 +141,25 @@ class VentsChatChromeTest {
         ui.runOnIdle { assertFalse(deep.value) }
     }
 
+    @Test fun switchToCodeDirectlyFromAnActiveChat() {
+        var switches = 0
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = LightPal.scheme()) {
+                    VentsChatHeader("ca", "Gregal", "", Color(0xFFEFA68F), WindStyle(), WindMood.THINKING,
+                        onBack = {}, onProfile = {}, onCode = { switches++ })
+                }
+            }
+        }
+        ui.onNodeWithTag("chat-more").performClick()
+        ui.onNodeWithText("Vents").assertIsSelected().performClick()
+        ui.runOnIdle { assertEquals(0, switches) }
+        ui.onNodeWithTag("chat-more").performClick()
+        ui.onNodeWithText("Codi").assertIsDisplayed().assertIsNotSelected().performClick()
+        ui.onNodeWithTag("chat-mode-switch").assertDoesNotExist()
+        ui.runOnIdle { assertEquals(1, switches) }
+    }
+
     @Test fun theChatMenuCarriesThePermission() {
         var openedPerm = false
         ui.setContent {

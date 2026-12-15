@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"crypto/sha256"
 	"strings"
 	"sync"
 )
@@ -26,8 +27,20 @@ import (
 // ReasoningCapture recull el reasoning_content de l'última resposta
 // correcta d'una crida feta amb aquest context.
 type ReasoningCapture struct {
-	mu   sync.Mutex
-	text string
+	mu    sync.Mutex
+	reply *reasoningReceipt
+}
+
+// A provider can reuse a call ID within a conversation or across sessions.
+// Keep the original receipt with the returned value. No global lookup by ID,
+// no credential retained, and no reasoning in serialized conversations.
+type reasoningReceipt struct {
+	target [sha256.Size]byte
+	text   string
+}
+
+func reasoningTarget(base, key, model string) [sha256.Size]byte {
+	return sha256.Sum256([]byte(cacheKey(base, model) + "\x00" + key))
 }
 
 type reasoningCaptureKey struct{}
@@ -47,7 +60,10 @@ func (rc *ReasoningCapture) Text() string {
 	}
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
-	return rc.text
+	if rc.reply == nil {
+		return ""
+	}
+	return rc.reply.text
 }
 
 // Reset buida el capturador abans de reutilitzar-lo en una altra crida.
@@ -56,82 +72,66 @@ func (rc *ReasoningCapture) Reset() {
 		return
 	}
 	rc.mu.Lock()
-	rc.text = ""
+	rc.reply = nil
 	rc.mu.Unlock()
 }
 
-// noteReasoning registra el reasoning_content d'una resposta acceptada: al
-// capturador del context (si n'hi ha) i, si porta crides d'eina, a la
-// memòria del client per id de crida.
-func (c *Client) noteReasoning(ctx context.Context, calls []ToolCall, text string) {
-	captureReasoning(ctx, text)
-	if c != nil && text != "" && len(calls) > 0 {
-		c.raonaments.recorda(calls, text)
-	}
-}
-
-// maxRaonaments acota la memòria de raonaments (un per resposta amb crides).
-const maxRaonaments = 512
-
-// raonamentCache és la xarxa de seguretat per als bucles que construeixen
-// el missatge assistant pel seu compte (subagents, pla, TUI, Telegram): si
-// el missatge no porta reasoning_content però la seva primera crida és
-// d'una resposta que sí que en tenia, el cable l'hi posa. Els ids de crida
-// els genera el proveïdor i són únics; els de DSML («dsml-1»…) es
-// repeteixen entre respostes i no es fan servir.
-type raonamentCache struct {
-	mu    sync.Mutex
-	m     map[string]string
-	ordre []string
-}
-
-func clauRaonament(calls []ToolCall) string {
-	if len(calls) == 0 {
-		return ""
-	}
-	id := calls[0].ID
-	if id == "" || strings.HasPrefix(id, "dsml-") {
-		return ""
-	}
-	return id
-}
-
-func (rc *raonamentCache) recorda(calls []ToolCall, text string) {
-	k := clauRaonament(calls)
-	if k == "" {
+// Attach binds a tool step (or a text step that the loop is about to
+// continue) to its original target. The last user-visible answer needs none.
+func (rc *ReasoningCapture) Attach(m *Message) {
+	if rc == nil || m.Role != "assistant" {
 		return
 	}
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
-	if rc.m == nil {
-		rc.m = map[string]string{}
-	}
-	if _, hi := rc.m[k]; !hi {
-		rc.ordre = append(rc.ordre, k)
-	}
-	rc.m[k] = text
-	for len(rc.ordre) > maxRaonaments {
-		delete(rc.m, rc.ordre[0])
-		rc.ordre = rc.ordre[1:]
+	if rc.reply != nil {
+		m.reasoning = rc.reply
+		m.ReasoningContent = rc.reply.text
 	}
 }
 
-// omple torna els missatges amb el raonament recordat als assistant amb
-// crides que no el porten. No modifica l'slice d'entrada; si no cal tocar
-// res, el torna tal qual.
-func (rc *raonamentCache) omple(msgs []Message) []Message {
-	rc.mu.Lock()
-	defer rc.mu.Unlock()
-	if len(rc.m) == 0 {
-		return msgs
+func noteReasoning(ctx context.Context, base, key, model string, calls []ToolCall, text string) {
+	var receipt *reasoningReceipt
+	if text != "" {
+		receipt = &reasoningReceipt{target: reasoningTarget(base, key, model), text: text}
+		// Some clients reconstruct assistant messages using just the calls.
+		for i := range calls {
+			calls[i].reasoning = receipt
+		}
 	}
+	if rc, _ := ctx.Value(reasoningCaptureKey{}).(*ReasoningCapture); rc != nil {
+		rc.mu.Lock()
+		rc.reply = receipt
+		rc.mu.Unlock()
+	}
+}
+
+// A fallback, different model or rotated credential must never receive the
+// previous target's private reasoning. Copy only if the wire has to change.
+func reasoningFor(msgs []Message, base, key, model string) []Message {
 	var out []Message
+	var target [sha256.Size]byte
+	computed := false
 	for i, m := range msgs {
-		if m.Role != "assistant" || len(m.ToolCalls) == 0 || m.ReasoningContent != "" {
+		if m.Role != "assistant" {
 			continue
 		}
-		text, ok := rc.m[clauRaonament(m.ToolCalls)]
-		if !ok {
+		r := m.reasoning
+		if r == nil && len(m.ToolCalls) != 0 {
+			r = m.ToolCalls[0].reasoning
+		}
+		if r == nil {
+			continue
+		}
+		if !computed {
+			target = reasoningTarget(base, key, model)
+			computed = true
+		}
+		text := ""
+		if r.target == target {
+			text = r.text
+		}
+		if text == m.ReasoningContent {
 			continue
 		}
 		if out == nil {
@@ -139,21 +139,10 @@ func (rc *raonamentCache) omple(msgs []Message) []Message {
 		}
 		out[i].ReasoningContent = text
 	}
-	if out == nil {
-		return msgs
+	if out != nil {
+		return out
 	}
-	return out
-}
-
-// captureReasoning desa el reasoning_content d'una resposta acceptada.
-func captureReasoning(ctx context.Context, text string) {
-	rc, _ := ctx.Value(reasoningCaptureKey{}).(*ReasoningCapture)
-	if rc == nil {
-		return
-	}
-	rc.mu.Lock()
-	rc.text = text
-	rc.mu.Unlock()
+	return msgs
 }
 
 // IsReasoningRoundTripError diu si el proveïdor ha rebutjat la petició

@@ -106,7 +106,7 @@ type agentStepMsg struct {
 	fb      string // model fallback que ha respost ("" = primari)
 	// raonament és el reasoning_content del pas: torna al proveïdor amb les
 	// crides d'eina (els models que l'exigeixen rebutjaven l'historial).
-	raonament string
+	raonament *llm.ReasoningCapture
 	// promptTokens és el consum real declarat pel proveïdor (0 = no el
 	// declara): si hi és, val més que l'heurístic per al mesurador.
 	promptTokens int
@@ -1269,7 +1269,8 @@ func (m Model) agentStepCmd(hist []llm.Message, s *streamer) (tea.Cmd, context.C
 	cond := m.conductor(p, r)
 	return func() tea.Msg {
 		defer cancel()
-		var fb, raonament, content string
+		var fb, content string
+		var raonament *llm.ReasoningCapture
 		var calls []llm.ToolCall
 		var err error
 		if cond.Torn != nil {
@@ -2177,7 +2178,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.lines[m.streamLine] = m.md(msg.content)
 			}
 		}
-		m.pinta(m.torn.RepPasRaonat(msg.content, msg.raonament, msg.calls, msg.err))
+		m.pinta(m.torn.RepPasCapturat(msg.content, msg.raonament, msg.calls, msg.err))
 		return m.avanca()
 
 	case windowsMsg:

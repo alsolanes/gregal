@@ -1,15 +1,6 @@
-// Primer inici: connectar un model sense llegir cap document.
-//
-// Una instal·lació nova arrenca amb rols que apunten a un proveïdor remot
-// sense clau (openai/gpt-4.1-mini). Abans, el peu deia «openai/gpt-4.1-mini»
-// amb un punt verd i el primer missatge acabava amb el 401 en JSON del
-// proveïdor. Ara, si el model actiu no pot respondre, surt un diàleg: tries
-// el proveïdor, hi enganxes la clau, es prova i tots els rols passen a fer
-// servir el model per defecte d'aquest proveïdor. El mateix diàleg s'obre des
-// de Preferències → Models i agent i des de la paleta (Ctrl+K).
-//
-// Fa servir les accions que ja hi havia a /api/providers (add, key, test i
-// preset); res de nou al servidor. Val per a Codi i per a Vents.
+// Local discovery and hosted key validation use the admin-only provider API.
+// Language changes preserve the draft. No credentials enter the local path.
+import { profileAddress, exportLocalProfile, readLocalProfile } from './local-profile.js';
 import { idioma, posa as posaIdioma, IDIOMES } from './i18n.js';
 
 const G = () => window.gregal || {};
@@ -56,15 +47,15 @@ function humanErr(raw, label) {
   return m || L('No s’ha pogut connectar.', 'Could not connect.');
 }
 
-async function post(body) {
-  const r = await api('/api/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+async function post(body, signal) {
+  const r = await api('/api/providers', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const text = (await r.text()).trim();
   if (!r.ok) {
     const err = new Error(r.status === 403 ? 'admin' : text || 'HTTP ' + r.status);
     err.status = r.status;
     throw err;
   }
-  try { return JSON.parse(text).msg || ''; } catch (e) { return text; }
+  return JSON.parse(text);
 }
 
 export const onboarding = {
@@ -86,8 +77,8 @@ export const onboarding = {
       const name = st.provider || (d.roles && d.roles.code && d.roles.code.provider) || '';
       const p = provs.find(x => x.name === name);
       const c = cat.find(x => x.name === name);
-      const ok = !!p && (p.has_api_key || local(p.url));
-      this.info = { needs: !ok, admin, provider: name, model: st.model_name || st.model || '', label: (c && c.label) || name, catalog: cat, providers: provs };
+      const ok = !!p && (p.has_api_key || p.keyless_local || local(p.url));
+      this.info = { needs: !ok, admin, provider: name, model: st.model_name || st.model || '', label: (c && c.label) || name, catalog: cat, providers: provs, image: d.roles?.image };
       // Gregal Jocs té el seu perfil i arrenca sense model: si el de Gregal
       // en té un, s'ofereix una vegada copiar-lo (gregal-jocs/server/model_import.go).
       this.info.gregal = null;
@@ -128,82 +119,204 @@ export const onboarding = {
       const c = cat.find(x => x.name === id);
       return c ? { id, label: c.label, desc: L(desc[0], desc[1]), keyURL, url: c.url, model: c.default_model } : null;
     }).filter(Boolean);
-    const triat = (keep && keep.prov === 'local') ? null : opcions.find(o => o.id === (keep && keep.prov)) || opcions.find(o => o.id === info.provider) || opcions[0];
+    const cloud = opcions.find(o => o.id === keep?.cloud) || opcions.find(o => o.id === info.provider) || opcions[0];
+    const services = [
+      ['halogen', 'Halogen', 'http://127.0.0.1:8731/v1'],
+      ...cat.filter(p => p.local).map(p => [p.name, p.label, p.url]),
+      ['local', L('Compatible amb OpenAI', 'OpenAI compatible'), ''],
+    ];
+    const provider=info.providers.find(p=>p.name===info.provider);
+    const previous=provider&&!provider.has_api_key&&profileAddress(provider.url);
+    const previousService=previous&&(services.find(s=>s[0]===provider.name.replace(/-\d+$/,''))||services.at(-1));
+    const service=services.find(p=>p[0]===keep?.service)||previousService||services[0];
+    const useLocal=keep?keep.prov==='local':!cloud||!!info.needs||!!previousService;
+    let preferred=keep?.preferred||(!keep&&previousService?{model:info.model,image_model:info.image?.provider===provider.name?info.image.model:''}:null);
 
     const d = this.dlg || document.createElement('dialog');
     d.className = 'ob';
     d.id = 'gregalOnboarding';
     d.setAttribute('aria-labelledby', 'obTitle');
-    // L'idioma, aquí mateix: una instal·lació nova arrenca en anglès (el
-    // valor per defecte del config) i és la primera cosa que vols canviar.
-    const llengua = '<div class="ob-lang" role="group" aria-label="' + esc(L('Idioma', 'Language')) + '">' +
-      IDIOMES.map(([v, nom]) => '<button type="button" data-lang="' + v + '" aria-pressed="' + (v === idioma()) + '"' + (v === idioma() ? ' class="on"' : '') + '>' + esc(nom) + '</button>').join('') + '</div>';
-    // Des de Preferències, amb un model que ja respon, és un canvi de proveïdor.
     const canvi = !!(this.info && !this.info.needs);
     const gregal = !canvi && info.gregal;
-    const titol = canvi ? L('Canvia de proveïdor', 'Switch provider') : L('Comencem: connecta un model', 'Let’s start: connect a model');
-    const entrada = canvi
-      ? L('Tria el proveïdor i enganxa-hi la clau d’API. Tots els rols passaran a fer servir el seu model per defecte; després ho pots afinar a «Models i connexions».',
-        'Pick the provider and paste its API key. Every role will switch to its default model; you can fine-tune it later in “Models & connections”.')
-      : L(app() + ' necessita un model d’IA per respondre. Tria un proveïdor i enganxa-hi la teva clau d’API; només s’envia a aquest proveïdor.',
-        app() + ' needs an AI model to answer. Pick a provider and paste your API key; it is only sent to that provider.');
-    d.innerHTML =
-      '<form class="ob-card" method="dialog" novalidate>' +
-      '<header class="ob-head"><span class="ob-mark" aria-hidden="true">' + icon(canvi ? 'model' : 'sparkles') + '</span>' +
-      '<div><h2 id="obTitle">' + esc(titol) + '</h2>' +
-      '<p>' + esc(entrada) + '</p></div></header>' +
-      (gregal ? '<div class="ob-gregal"><p>' + esc(L('Gregal ja té un model connectat: ', 'Gregal already has a model connected: ')) + '<b>' + esc(gregal.model) + '</b> · ' + esc(gregal.label) + '</p>' +
-        '<button type="button" class="ob-primary" id="obGregal">' + esc(L('Fes servir el mateix model que Gregal', 'Use the same model as Gregal')) + '</button>' +
-        '<small>' + esc(L('Se’n copien el proveïdor, el model i la clau a Gregal Jocs una sola vegada; Gregal no canvia. O tria’n un altre a sota.',
-          'The provider, model and key are copied into Gregal Jocs once; Gregal is not changed. Or pick another one below.')) + '</small></div>' : '') +
-      '<fieldset class="ob-grid"><legend>' + esc(L('Proveïdor', 'Provider')) + '</legend>' +
-      opcions.map(o => '<label class="ob-opt"><input type="radio" name="obProv" value="' + esc(o.id) + '"' + (o === triat ? ' checked' : '') + '>' +
-        '<span><b>' + esc(o.label) + '</b><small>' + esc(o.desc) + '</small></span></label>').join('') +
-      '<label class="ob-opt"><input type="radio" name="obProv" value="local"' + (triat ? '' : ' checked') + '><span><b>' + esc(L('Model local', 'Local model')) + '</b><small>' +
-        esc(L('Ollama, LM Studio o llama.cpp, sense clau', 'Ollama, LM Studio or llama.cpp, no key')) + '</small></span></label>' +
-      '</fieldset>' +
-      '<div class="ob-key">' +
-      '<label for="obKey" id="obKeyLabel"></label>' +
-      '<div class="ob-key-row"><input id="obKey" type="password" autocomplete="off" spellcheck="false">' +
-      '<a id="obKeyLink" target="_blank" rel="noopener">' + esc(L('Aconsegueix-ne una', 'Get one')) + icon('external') + '</a></div>' +
-      '</div>' +
-      '<div class="ob-local" hidden><p>' + esc(L('Engega el servidor local (per exemple, ollama serve) i tria quin model fa servir cada rol a «Models i connexions».',
-        'Start the local server (for example, ollama serve) and choose the model for each role in “Models & connections”.')) + '</p></div>' +
-      '<p class="ob-status" id="obStatus" role="status" aria-live="polite"></p>' +
-      '<footer class="ob-foot">' + (canvi ? '' : llengua) + '<button type="button" class="ob-ghost" id="obLater">' + esc(canvi ? L('Cancel·la', 'Cancel') : L('Ara no', 'Not now')) + '</button>' +
-      '<button type="submit" class="ob-primary" id="obGo">' + esc(L('Connecta', 'Connect')) + '</button></footer>' +
-      '</form>';
+    const llengua = `<div class="ob-lang" role="group" aria-label="${L('Idioma', 'Language')}">
+      ${IDIOMES.map(([v, nom]) => `<button type="button" data-lang="${v}" aria-pressed="${v === idioma()}" class="${v === idioma() ? 'on' : ''}">${esc(nom)}</button>`).join('')}</div>`;
+    d.innerHTML = `
+      <form class="ob-card" method="dialog" novalidate>
+        <div class="ob-banner">
+          <div class="ob-brand"><img src="/app/ventet.svg" alt="" width="34" height="34">${esc(app())}</div>
+          ${canvi ? '' : llengua}
+        </div>
+        <header class="ob-head"><div>
+          <h2 id="obTitle">${canvi ? L('Canvia de model', 'Switch model') : L('Connecta el primer model', 'Connect your first model')}</h2>
+          <p>${L('Tria amb quin model treballaran Codi i els teus vents.', 'Choose the model for Code and your assistants.')}</p>
+        </div></header>
+        ${gregal ? `<div class="ob-gregal"><b>${esc(gregal.label)} · ${esc(gregal.model)}</b>
+          <button type="button" class="ob-primary" id="obGregal">${L('Fes servir el mateix model que Gregal','Use the same model as Gregal')}</button>
+          <small>${L('Es copien el proveïdor, el model i la clau a Gregal Jocs.', 'Copies the provider, model and key into Gregal Jocs.')}</small></div>` : ''}
+        <fieldset class="ob-grid"><legend>${L('Connexió', 'Connection')}</legend>
+          <label class="ob-opt"><input type="radio" name="obProv" value="local" ${useLocal ? 'checked' : ''}>
+            <span><b>${L('Servidor propi', 'Your server')}</b><small>${L('Aquest equip o la xarxa local', 'This computer or your network')}</small></span></label>
+          <label class="ob-opt"><input type="radio" name="obProv" value="cloud" ${!useLocal ? 'checked' : ''}>
+            <span><b>${L('Proveïdor amb clau', 'API provider')}</b><small>DeepSeek, OpenAI, Anthropic…</small></span></label>
+        </fieldset>
+        <div class="ob-key" hidden>
+          <label for="obCloud">${L('Proveïdor i model','Provider and model')}</label>
+          <select id="obCloud">${opcions.map(o=>`<option value="${esc(o.id)}" ${cloud===o?'selected':''}>${esc(o.label)} · ${esc(o.model)}</option>`).join('')}</select>
+          <label for="obKey" id="obKeyLabel"></label>
+          <div class="ob-key-row"><input id="obKey" type="password" autocomplete="off" spellcheck="false">
+            <a id="obKeyLink" target="_blank" rel="noopener">${L('Aconsegueix-ne una','Get a key')}${icon('external')}</a></div>
+          <p>${L('Provarem la clau només amb el proveïdor seleccionat abans de desar-la.', 'We’ll check your key with the selected provider before saving it.')}</p>
+        </div>
+        <div class="ob-local" hidden>
+          <div class="ob-source">
+            <label>${L('Servei', 'Service')}<select id="obService">${services.map(s=>`<option value="${s[0]}" ${service===s?'selected':''}>${esc(s[1])}</option>`).join('')}</select></label>
+            <label>${L('Adreça del servidor', 'Server address')}<input type="url" autocomplete="off" spellcheck="false" id="obUrl" placeholder="http://192.168.1.20:8000/v1"></label>
+          </div>
+          <p class="ob-about">${L('Engega el servei i comprova els models disponibles. No cal clau ni s’envia cap conversa.', 'Start the service and check available models. No key is required and no conversation is sent.')}</p>
+          <div class="ob-models" hidden>
+            <label>${L('Model de conversa i codi','Chat and code model')}<select id="obModel"></select></label>
+            <label hidden>${L('Model d’imatges','Image model')}<select id="obImage"></select></label>
+            <div class="ob-transfer">
+              <button type="button" id="obProbe" aria-describedby="obProbeHelp">${L('Prova les eines', 'Test tools')}</button>
+              <button type="button" id="obCheck">${L('Actualitza la llista', 'Refresh list')}</button>
+              <button type="button" id="obExport">${icon('download')}${L('Descarrega la connexió','Download connection')}</button>
+            </div>
+            <p id="obProbeHelp">${L('La prova opcional simula una eina en dos passos. No accedeix als teus fitxers.', 'This optional two-step test simulates a tool without accessing your files.')}</p>
+          </div>
+          <div class="ob-transfer ob-first">
+            <input id="obProfile" type="file" accept=".json,application/json" hidden>
+            <button type="button" id="obImport">${icon('files')}${L('Obre un fitxer de connexió','Open a connection file')}</button>
+          </div>
+        </div>
+        <p class="ob-status" id="obStatus" role="status" aria-live="polite"></p>
+        <footer class="ob-foot"><button type="button" class="ob-ghost" id="obLater">${canvi ? L('Cancel·la', 'Cancel') : L('Ara no', 'Not now')}</button>
+          <button type="submit" class="ob-primary" id="obGo"></button></footer>
+      </form>`;
     if (!d.isConnected) document.body.append(d);
     this.dlg = d;
-
-    const $ = s => d.querySelector(s);
+    const $ = sel => d.querySelector(sel);
     const keyBox = $('.ob-key'), localBox = $('.ob-local'), key = $('#obKey'), go = $('#obGo'), status = $('#obStatus');
+    const localService = $('#obService'), address = $('#obUrl'), models = $('.ob-models'), list = $('#obModel'), images = $('#obImage');
+    address.value = keep?.address ?? (previous || service[2]);
     const say = (t, bad) => { status.textContent = t || ''; status.classList.toggle('bad', !!bad); };
     const actual = () => d.querySelector('input[name=obProv]:checked')?.value;
+    const selected = () => actual() === 'local' ? null : opcions.find(x => x.id === $('#obCloud').value);
+    let busy = false;
+    const enable = on => {
+      busy = !on;
+      d.querySelectorAll('button, input, select').forEach(el => { el.disabled = !on; });
+      d.setAttribute('aria-busy', String(busy));
+    };
     const pinta = () => {
-      const id = actual(), o = opcions.find(x => x.id === id);
-      keyBox.hidden = !o; localBox.hidden = !!o;
-      go.textContent = o ? L('Connecta', 'Connect') : L('Obre Models i connexions', 'Open Models & connections');
+      const o = selected();
+      keyBox.hidden = !o;
+      $('.ob-first').hidden=!models.hidden;
+      $('.ob-about').hidden=!models.hidden;
+      localBox.hidden = !!o;
+      go.textContent = o ? L('Connecta', 'Connect') : models.hidden ? L('Comprova els models', 'Check models') : L('Fes servir aquests models', 'Use these models');
       if (o) {
         $('#obKeyLabel').textContent = L('Clau d’API de ', 'API key for ') + o.label;
-        // Un proveïdor que ja té clau es pot triar sense tornar-la a enganxar.
-        const desada = (info.providers || []).some(p => p.name === o.id && p.has_api_key);
-        key.placeholder = desada ? L('Ja n’hi ha una de desada (deixa-ho buit)', 'One is saved (leave empty to keep it)') : L('Enganxa-la aquí', 'Paste it here');
+        const desada = info.providers.some(p => p.name === o.id && p.has_api_key);
+        key.placeholder = desada ? L('Deixa-ho buit per mantenir la clau', 'Leave empty to keep your key') : L('Enganxa-la aquí', 'Paste your key');
         const a = $('#obKeyLink'); a.href = o.keyURL; a.hidden = !o.keyURL;
       }
       say('');
     };
-    d.querySelectorAll('input[name=obProv]').forEach(r => { r.onchange = () => { pinta(); if (!keyBox.hidden) key.focus(); }; });
+    d.querySelectorAll('input[name=obProv]').forEach(r => { r.onchange = pinta; });
+    $('#obCloud').onchange = () => { key.value = ''; pinta(); };
+    localService.onchange = () => {
+      preferred=null;
+      address.value = services.find(s => s[0] === localService.value)?.[2] || '';
+      models.hidden = true; pinta();
+      if (!address.value) address.focus();
+    };
+    address.oninput = () => { preferred=null;models.hidden = true; pinta(); };
+    $('#obImport').onclick=()=>$('#obProfile').click();
+    $('#obProfile').onchange=async e=>{
+      const file=e.target.files?.[0];
+      e.target.value='';
+      if(!file||busy)return;
+      enable(false);
+      try{
+        if(file.size>4096)throw Error('profile');
+        const imported=readLocalProfile(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer()));
+        if(!services.some(s=>s[0]===imported.service))throw Error('profile');
+        localService.value=imported.service;
+        address.value=imported.url;
+        preferred=imported;
+        models.hidden=true;pinta();
+        say(L('Revisa el servidor i comprova que ofereix aquests models · ','Review this server and check that it offers these models · ')+
+          [preferred.model,preferred.image_model].filter(Boolean).join(' · '));
+      }catch{
+        say(L('Tria un fitxer de connexió local de Gregal (.gregal-local.json).',
+          'Choose a Gregal local connection file (.gregal-local.json).'),true);
+      }finally{enable(true);address.focus();}
+    };
+    $('#obExport').onclick=()=>{
+      try{
+        const blob=exportLocalProfile({service:localService.value,url:address.value,model:list.value,image_model:images.value});
+        const link=document.createElement('a');
+        link.download=localService.value+'.gregal-local.json';
+        link.href=URL.createObjectURL(blob);
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+        say(L('El fitxer conté l’adreça del servidor i els models. Obre’l al primer inici de l’altre equip.',
+          'The file contains the server address and models. Open it on first launch on the other computer.'));
+      }catch{say(L('No s’ha pogut preparar la connexió. Torna a comprovar els models.','Could not prepare the connection. Check models again.'),true);}
+    };
+    const probe = $('#obProbe');
+    const startLabel = probe.textContent;
+    let checking = null;
+    list.onchange = () => say('');
+    probe.onclick = async () => {
+      if (checking) { checking.abort(); return; }
+      if (busy || models.hidden || !list.value) return;
+      const run = checking = new AbortController();
+      enable(false);
+      probe.disabled = false;
+      probe.textContent = L('Atura la prova', 'Stop test');
+      probe.focus();
+      say(L('Provant una eina simulada i la resposta del model…', 'Testing a simulated tool and the model’s reply…'));
+      try {
+        const r = await post({ action:'local_check', name:localService.value, url:address.value.trim(), model:list.value }, run.signal);
+        if (run.signal.aborted) return;
+        const elapsed = new Intl.NumberFormat(idioma()==='ca'?'ca-ES':'en-GB',{maximumFractionDigits:2}).format(r.elapsed_ms/1000)+' s';
+        if (r.model === list.value && r.tool && r.followup && !r.problem) {
+          say(L('Ha demanat l’eina i ha fet servir el resultat', 'The model called the tool and used its result')+' · '+elapsed);
+        } else {
+          const detail = {
+            timeout:L('S’ha esgotat el temps de prova.', 'The test timed out.'),
+            arguments:L('El model ha triat l’eina però hi ha passat un valor incorrecte.', 'The model chose the tool but supplied the wrong value.'),
+            tools:L('El model no ha demanat l’eina esperada.', 'The model did not call the expected tool.'),
+            followup:L('El model ha demanat l’eina però no ha retornat el codi correcte.', 'The model called the tool but did not return the correct code.'),
+            http:L('El servidor ha rebutjat la prova', 'The server rejected the test')+' (HTTP '+Number(r.http)+').'
+          }[r.problem];
+          say((detail||L('No s’ha pogut completar la prova.', 'The test could not be completed.'))+' '+
+              L('Pots connectar igualment el model per al xat.', 'You can still connect the model for chat.'), true);
+        }
+      } catch {
+        if (!run.signal.aborted) say(L('Comprova la connexió i actualitza la llista de models.', 'Check the connection and refresh the model list.'), true);
+      } finally {
+        if (run.signal.aborted) say(L('Prova aturada.', 'Test stopped.'));
+        checking = null;
+        probe.textContent = startLabel;
+        if (probe.isConnected) enable(true);
+      }
+    };
+    const selection=()=>({model:list.value,image_model:images.value});
+    $('#obCheck').onclick = () => { preferred=selection();models.hidden = true; $('form').requestSubmit(); };
     pinta();
-    if (keep && keep.key) key.value = keep.key;
+    if (keep?.key) key.value = keep.key;
     d.querySelectorAll('.ob-lang button').forEach(b => {
       b.onclick = async () => {
         if (b.dataset.lang === idioma()) return;
+        enable(false);
         try {
           await posaIdioma(b.dataset.lang, G().api);
           if (G().refresh) await G().refresh();
         } catch (err) { say(err.message, true); return; }
-        this.open({ prov: actual(), key: key.value });
+        finally { enable(true); }
+        this.open({ prov: actual(), key: key.value, cloud: $('#obCloud').value, service: localService.value, address: address.value, preferred:models.hidden?preferred:selection() });
         d.querySelector('.ob-lang button.on')?.focus();
       };
     });
@@ -234,68 +347,122 @@ export const onboarding = {
       }
     };
     $('#obLater').onclick = later;
-    d.oncancel = e => { e.preventDefault(); later(); };
-    d.onclose = () => { if (this.tornaFocus && this.tornaFocus.isConnected) this.tornaFocus.focus(); };
+    d.oncancel = e => { e.preventDefault(); if (checking) checking.abort(); else if (!busy) later(); };
+    d.onclose = () => { checking?.abort(); if (this.tornaFocus && this.tornaFocus.isConnected) this.tornaFocus.focus(); };
 
+    const connected = async o => {
+      try { sessionStorage.removeItem(LATER); } catch (e) {}
+      if (G().refresh) await G().refresh();
+      document.dispatchEvent(new CustomEvent('gregal:model-ready', { detail: { provider: o.id, model: o.model } }));
+      await this.status();
+      d.removeAttribute('aria-busy');
+      this.fet(o);
+    };
     $('form').onsubmit = async e => {
       e.preventDefault();
-      const o = opcions.find(x => x.id === actual());
-      if (!o) { d.close(); if (window.toggleProv) window.toggleProv(true); return; }
-      const k = key.value.trim();
-      const abans = (info.providers || []).find(p => p.name === o.id);
-      if (!k && !(abans && abans.has_api_key)) { say(L('Enganxa la clau abans de connectar.', 'Paste the key before connecting.'), true); key.focus(); return; }
-      go.disabled = true; key.disabled = true;
-      d.querySelectorAll('input[name=obProv]').forEach(r => { r.disabled = true; });
+      if (busy) return;
+      const o = selected();
+      let focus;
+      enable(false);
       try {
-        if (k) {
-          say(L('Desant la clau…', 'Saving the key…'));
-          if (abans) await post({ action: 'key', name: o.id, key: k });
-          else await post({ action: 'add', name: o.id, url: o.url, key: k });
+        if (!o) {
+          const check = models.hidden;
+          const url = address.value.trim();
+          if (!url) { focus = address; say(L('Indica l’adreça del servidor.', 'Enter your server address.'), true); return; }
+          say(check ? L('Comprovant els models…', 'Looking for models…') : L('Desant la selecció…','Saving your selection…'));
+          const result = await post({ action: check ? 'local_models' : 'local_setup', name: localService.value, url,
+            ...(!check && selection()) });
+          if (!check) {
+            await connected({id: result.provider, model: result.model, warning: result.warning, label: localService.selectedOptions[0].textContent});
+            return;
+          }
+          const chatModels = (result.models || []).filter(m => m.kind === 'chat');
+          const imageModels = (result.models || []).filter(m => m.kind === 'image');
+          if (!chatModels.length) {
+            say(L('El servei respon, però no hi ha cap model de conversa. Carrega’n un i torna-ho a provar.',
+              'The server is online but has no chat model. Load one and try again.'), true);
+            return;
+          }
+          const option = m => new Option(m.id + (m.window && m.kind==='chat' ? ` · ${Math.round(m.window / 1024)}k` : '') + (m.vision ? L(' · visió', ' · vision') : ''), m.id);
+          list.replaceChildren(...chatModels.map(option));
+          images.replaceChildren(new Option(L('Mantén la configuració actual','Keep current settings'), ''), ...imageModels.map(option));
+          images.closest('label').hidden = !imageModels.length;
+          address.value = result.url;
+          models.hidden = false; pinta();
+          if(preferred){
+            if(chatModels.some(m=>m.id===preferred.model))list.value=preferred.model;
+            if(imageModels.some(m=>m.id===preferred.image_model))images.value=preferred.image_model;
+            if(preferred.model&&preferred.model!==list.value||preferred.image_model&&preferred.image_model!==images.value){
+              say(L('Algun model del perfil no està disponible. Revisa la selecció abans de continuar.',
+                'Some profile models are unavailable. Review the selection before continuing.'),true);
+              focus=list;return;
+            }
+          }
+          say(L('Servei disponible. Codi i Vents faran servir el model de text sense cap proveïdor alternatiu.',
+            'Server available. Code and Vents will use this text model with no fallback.'));
+
+          focus = list;
+          return;
+        }
+        const k = key.value.trim();
+        const old = info.providers.find(p => p.name === o.id);
+        if (old && old.url !== o.url) {
+          say(L('Aquest nom ja apunta a una adreça personalitzada. Revisa-la a Models i connexions.',
+            'This name already uses a custom address. Review it in Models & connections.'), true);
+          return;
+        }
+        if (!k && !old?.has_api_key) {
+          say(L('Enganxa la clau abans de connectar.', 'Paste your key before connecting.'), true);
+          focus = key; return;
         }
         say(L('Provant la connexió amb ', 'Testing the connection to ') + o.label + '…');
-        try { await post({ action: 'test', name: o.id }); }
-        catch (err) {
-          // Una clau que no funciona no es queda posada (si abans no n'hi
-          // havia cap): el proveïdor tornaria a semblar configurat.
-          if (abans && !abans.has_api_key) await post({ action: 'key', name: o.id, key: '-' }).catch(() => {});
-          else if (!abans) await post({ action: 'rm', name: o.id }).catch(() => {});
-          const h = new Error(humanErr(err.message, o.label)); h.human = true; throw h;
-        }
-        say(L('Triant el model…', 'Choosing the model…'));
-        try { await post({ action: 'preset', name: o.id }); }
-        catch (err) {
-          // Un endpoint propi amb el mateix nom: es posen els rols un per un.
-          for (const role of ['chat', 'think', 'code', 'reviewer']) await post({ action: 'rol', role, provider: o.id, model: o.model }).catch(() => {});
-        }
-        try { sessionStorage.removeItem(LATER); } catch (e2) {}
-        if (G().refresh) await G().refresh();
-        document.dispatchEvent(new CustomEvent('gregal:model-ready', { detail: { provider: o.id, model: o.model } }));
-        await this.status();
-        this.fet(o);
+        if (k) {
+          const result = await post({action: 'check_key', name: o.id, key: k});
+          if (result.status !== 'available') {
+            say(result.status === 'rejected' ? humanErr('401', o.label) :
+              L('No s’ha pogut validar la clau. Comprova la connexió i torna-ho a provar.', 'Could not validate this key. Check your connection and try again.'), true);
+            focus = key; return;
+          }
+          await post({action: 'preset_key', name: o.id, key: k});
+        } else await post({ action: 'test', name: o.id });
+        const {warning} = await post({ action: 'preset', name: o.id });
+        await connected({...o, warning});
       } catch (err) {
-        say(err.human ? err.message : humanErr(err.message, o.label), true);
-        go.disabled = false; key.disabled = false;
-        d.querySelectorAll('input[name=obProv]').forEach(r => { r.disabled = false; });
-        key.focus();
+        const message = err.message || '';
+        if (o || err.status === 403) say(humanErr(message, o?.label || app()), true);
+        else if (/localhost or a private IP/.test(message)) {
+          say(L('Fes servir localhost o una IP privada, per exemple http://192.168.1.20:8731/v1.', 'Use localhost or a private IP, for example http://192.168.1.20:8731/v1.'), true);
+        } else if (err.status === 502) {
+          say(L('No s’ha pogut llegir el catàleg. Comprova l’adreça, el port i que el servei accepti connexions sense clau.',
+            'Cannot read the model catalogue. Check the address, port and that the server accepts keyless connections.'), true);
+        } else {
+          models.hidden = true; pinta();
+          say(L('No s’ha pogut desar la selecció. Torna a comprovar els models i els permisos.', 'Could not save your selection. Recheck the models and permissions.'), true);
+        }
+        focus = o ? key : address;
+      } finally {
+        enable(true);
+        focus?.focus();
       }
     };
 
     if (keep) return;
     this.tornaFocus = document.activeElement;
     if (!d.open) d.showModal();
-    (keyBox.hidden ? go : key).focus();
+    (keyBox.hidden ? localService : key).focus();
   },
 
   // Tot a punt: què farà servir i on es canvia.
   fet(o) {
     const d = this.dlg;
     if (!d) return;
-    const model = (this.info && this.info.provider === o.id && this.info.model) || o.model;
+    const model = o.model;
     d.innerHTML = '<div class="ob-card ob-done">' +
       '<span class="ob-ok" aria-hidden="true">' + icon('check') + '</span>' +
       '<h2 id="obTitle">' + esc(L('Tot a punt', 'All set')) + '</h2>' +
       '<p>' + esc(L(app() + ' farà servir ' + model + ' de ' + o.label + '. Ho pots canviar quan vulguis a Configuració → Models.',
         app() + ' will use ' + model + ' from ' + o.label + '. You can change it any time in Settings → Models.')) + '</p>' +
+      (o.warning ? '<p role="alert">' + esc(o.warning) + '</p>' : '') +
       '<footer class="ob-foot"><button type="button" class="ob-primary" id="obStart">' + esc(L('Comença', 'Start')) + '</button></footer></div>';
     const start = d.querySelector('#obStart');
     start.onclick = () => {

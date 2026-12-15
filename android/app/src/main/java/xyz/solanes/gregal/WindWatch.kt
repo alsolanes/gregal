@@ -92,6 +92,38 @@ object NoticeDedupe {
         list.groupBy { it.wind }.mapNotNull { (w, l) -> w.takeIf { l.maxByOrNull { it.ts }?.read == true } }.toSet()
 }
 
+/** A server "torn" can be a result, a question or a permission request. Only
+ * suppress the very same reply. Retain digests, never its text. */
+internal class RecentReplies {
+    private val posted = linkedMapOf<Pair<String, String>, Long>()
+
+    // Same 400 code point excerpt as recordTornText in winds_torn.go.
+    private fun digest(raw: String): String {
+        val text = raw.trim()
+        val short = if (text.length <= 400 || text.codePointCount(0, text.length) <= 400) text
+            else text.substring(0, text.offsetByCodePoints(0, 400)).trimEnd() + "…"
+        return java.security.MessageDigest.getInstance("SHA-256").digest(short.toByteArray()).contentToString()
+    }
+
+    @Synchronized
+    fun mark(origin: String, target: String, session: String, text: String, now: Long) {
+        if (origin.isBlank() || target.isBlank() || text.isBlank()) return
+        posted.entries.removeAll { now - it.value !in 0 until 120_000L }
+        val key = NotificationNavigation.identity(origin, target, session) to digest(text)
+        posted.remove(key)
+        posted[key] = now
+        if (posted.size > 48) posted.remove(posted.keys.first())
+    }
+
+    @Synchronized
+    fun alreadySent(origin: String, notice: WindNovetat, now: Long): Boolean {
+        if (notice.source != "torn" || notice.messageId.isNotBlank()) return false
+        val chat = NotificationNavigation.identity(origin, WindNotifications.targetOf(notice), notice.session)
+        val at = posted[chat to digest(notice.text)] ?: return false
+        return now - at in 0 until 120_000L
+    }
+}
+
 /** On es recorda què s'ha anunciat, per origen (servidor i compte). */
 object NoticeLedger {
     private const val PREFS = "gregal_notice_ledger"
@@ -124,6 +156,7 @@ object NoticeLedger {
     fun claim(ctx: Context, origin: String, items: List<WindNovetat>, me: String, now: Long = System.currentTimeMillis()): List<WindNovetat> {
         val before = load(ctx, origin)
         val fresh = NoticeDedupe.announceable(items, before, me)
+            .filterNot { GregalNotifications.completed.alreadySent(origin, it, now) }
         save(ctx, origin, NoticeDedupe.record(before, items.filter { NoticeDedupe.ownedBy(it, me) }, now))
         return fresh
     }

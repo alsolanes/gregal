@@ -88,12 +88,26 @@
   if(view==='settings'){closeDrawer();root.gregalPanels?.prefs?.obre();return;}
   if(state.preparing)return;state.chatEpoch=(state.chatEpoch||0)+1;if(state.active?.id&&active?.id!==state.active.id)state.pickedModel='';state.draft=input?.value??state.draft;state.view=view;state.active=active;state.history=[];state.failed=null;if(view!=='task'&&view!=='chat'&&root.gregalPreview?.getState().open)$('previewClose')?.click();render();}
  const draftKey='gregal_vents_draft';
+ let pendingChatDraft=null;
+ function restoreInitialDraft(){
+  if(location.hash)return;
+  let saved;try{saved=JSON.parse(sessionStorage.getItem(draftKey));}catch{}
+  if(!saved||typeof saved.draft!=='string')return;
+  // Voice and preference events may paint an editable composer before the first
+  // server reply. Restore home text once, before that can happen.
+  if(saved.chat||saved.wind)pendingChatDraft=saved;
+  else state.draft=saved.draft;
+ }
  function saveDraft(){
+  // Leaving during a slow chat lookup must not overwrite its text with an
+  // empty home composer or display it in a different conversation.
+  if(pendingChatDraft)return;
   try{sessionStorage.setItem(draftKey,JSON.stringify({draft:input?.value??state.draft,chat:state.view==='chat'?state.active?.id:null,wind:state.active?.legacyWind?state.active.wind:null}));}catch{}
  }
  function newChat(){route('home');state.draft='';if(input){input.value='';input.focus();}}
  function mount(){
   if(mounted)return;mounted=true;
+  restoreInitialDraft();
   window.addEventListener('pagehide',saveDraft);
   page=el('div','wind-workspace');page.id='windWorkspace';$('ventsPage').append(page);
   nav=el('nav','vw-nav');nav.setAttribute('aria-label',t('Espai dels vents','Winds workspace'));$('windContextNav').append(nav);
@@ -205,7 +219,9 @@
   const shell=root.gregal?.viewActual?.(),here=shell==='raco'?'pati':['memoria','publicacions'].includes(shell)?shell:state.view;
   const navRow=([id,a,b],views=[id],icon=id)=>{const n=btn('',()=>route(id),'vw-nav-item vw-nav-icon');n.append(navIcon(icon),el('span','',t(a,b)));n.setAttribute('aria-current',views.includes(here)?'page':'false');return n;};
   const places=el('div','vw-nav-places');
-  const crewRow=navRow(['crew','Vents','Winds'],['crew','pati']);crewRow.classList.add('vw-nav-more');crewRow.append(el('small','vw-nav-count',String(state.winds.length)));
+  // When the workspaces rail already says Vents, distinguish the crew
+  // from that destination. Compact shells keep the usual section name.
+  const crewRow=navRow($('studioSpaces')?['crew','El meu equip','My team']:['crew','Vents','Winds'],['crew','pati']);crewRow.classList.add('vw-nav-more');crewRow.append(el('small','vw-nav-count',String(state.winds.length)));
   const work=navRow(['tasks','Feina','Work'],['tasks','task','fes','activitat']);
   // Feina diu quantes coses estan en marxa i quantes t'esperen, sense haver-hi d'entrar.
   const live=(state.tasks||[]).filter(x=>['started','working','running'].includes(x.status)).length,wait=(state.asks||[]).length;
@@ -372,6 +388,15 @@
  }
  function render(){
   if(!mounted)return;
+  if(pendingChatDraft&&state.view==='home'){
+   if(!page.firstElementChild){
+    const loading=el('div','vw-status',t('Recuperant la conversa…','Restoring conversation…'));
+    loading.setAttribute('role','status');page.append(loading);
+   }
+   return;
+  }
+  const caret=input&&document.activeElement===input&&input.dataset.context===composerContext()&&input.value===state.draft
+   ? {start:input.selectionStart,end:input.selectionEnd,direction:input.selectionDirection,top:input.scrollTop}:null;
   // Acabes d'enviar (state.toEnd): el xat baixa fins al teu missatge encara que estiguessis llegint més amunt.
   const savedScroll=state.view==='chat'&&messages&&messages.dataset.thread===state.active?.id&&!state.toEnd&&!nearChatEnd(messages)?messages.scrollTop:null;
   if(state.done&&(state.view!=='chat'||state.active?.id!==state.done))state.done=null;
@@ -403,10 +428,17 @@
   pageNavs();
   if(messages)messages.scrollTop=savedScroll??messages.scrollHeight;
   if(messages&&state.view==='chat')state.toEnd=false;
+  if(caret&&input){
+   input.focus({preventScroll:true});
+   input.setSelectionRange(caret.start,caret.end,caret.direction);
+   input.scrollTop=caret.top;
+  }
   state.cheer=null;
  }
+ function composerContext(){return JSON.stringify([state.view,state.active?.id]);}
  function addComposer(workspace=false){
   composer=el('form','vw-composer');input=el('textarea');input.rows=2;input.value=state.draft;input.placeholder=steerable()?t('Demana-li una altra cosa mentre treballa…','Ask for something else while it works…'):t('Què tens al cap?','What’s on your mind?');input.setAttribute('aria-label',input.placeholder);input.oninput=()=>{const sb=composer?.querySelector('.vw-send');if(sb&&sb.dataset.busy!=='true')sb.dataset.empty=String(!input.value.trim());state.draft=input.value;if(busyHere())paintSend(composer.querySelector('.vw-send'));};
+  input.dataset.context=composerContext();
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();composer.requestSubmit();}});
   const foot=el('div','vw-composer-foot'),pick=el('span','vw-select'),select=el('select');select.setAttribute('aria-label',t('Amb qui parles','Who you are talking to'));
   const primary=state.view==='home'&&!workspace&&state.winds.find(w=>w.id==='gregal');
@@ -461,7 +493,9 @@
   chip.title=t('Els vents treballen a ','The winds work in ')+ws+' — '+t('fes-hi clic per canviar-la','click to change it');chip.setAttribute('aria-label',chip.title);chip.setAttribute('aria-haspopup','dialog');
   chip.append(folder(),el('span','vw-folder-chip-text',t('Treballant a ','Working in ')),el('b','',F?.folderName?F.folderName(ws):ws.split(/[\\/]/).pop()));
   if(where)chip.append(el('span','vw-folder-chip-where',where));
-  chip.append(el('span','vw-folder-chip-caret','▾'));
+  const caret=el('span','vw-folder-chip-caret','▾');caret.setAttribute('aria-hidden','true');chip.append(caret);
+  const name=chip.querySelector('b')?.textContent||ws;
+  chip.setAttribute('aria-label',t('Treballant a ','Working in ')+name+t(' · Canvia de carpeta',' · Change folder'));
   // En un projecte, canviar de carpeta vol dir obrir-ne un altre; si no, la
   // conversa segueix i el proper missatge ja treballa a la nova carpeta.
   chip.onclick=()=>(project?chooseFolder():changeFolderHere()).catch(fail);
@@ -926,8 +960,8 @@
     // Un vent espera una resposta (aprovació o pregunta): el torn està aturat fins que contestes.
     // El vent fa servir l'ordinador (o hi espera la persona): es veu en directe al costat del xat, un cop per torn.
     if((kind==='activity'&&data.phase==='tool'&&/^(browser|viewer)$/.test(data.tool)&&!turn.computer)||((kind==='approve_request'||kind==='question_request')&&data.type==='handoff')){turn.computer=true;const p=paneOf(destination.id);p.last='computer';if(p.closed)p.fresh=true;else openLocalComputer();syncPaneToggle();}
-    if(kind==='approve_request'||kind==='question_request'){state.asks=state.asks.filter(x=>x.key!==data.key).concat(data);paintAsks();renderNav();continue;}
-    if(kind==='ask_resolved'){state.asks=state.asks.filter(x=>x.key!==data.key);paintAsks();continue;}
+    if(kind==='approve_request'||kind==='question_request'){updateAsk(data.key, data);continue;}
+    if(kind==='ask_resolved'){updateAsk(data.key);continue;}
     // El vent ha escrit un document viu (scope «mine»): s'obre al panell lateral (docs-panel.js).
     // Si la persona ha tancat el lateral en aquest xat, es queda tancat i el botó hi posa un punt (126).
     if(kind==='doc_changed'){const p=paneOf(destination.id);p.doc={id:data.id,scope:data.scope||''};p.last='docs';if(p.closed)p.fresh=true;else root.gregalDocs?.changed(data);syncPaneToggle();continue;}
@@ -983,7 +1017,18 @@
   if(state.winds.length>5)row.append(btn(t('Tots els vents','All winds')+' · '+state.winds.length,()=>route('crew'),'vw-start-all'));
   content.append(row);busyDots();loadAsks();
   // Exemples per començar i les converses recents (a l'escriptori ja són a la barra: vents.css les amaga; al mòbil, els exemples cedeixen el lloc).
-  const prompts=el('div','vw-prompts');for(const [a,b]of state.squad==='data'?[['Analitza aquestes dades','Analyze this data'],['Compara dos models','Compare two models'],['Explora una sèrie temporal','Explore a time series']]:state.squad==='software'?[['Crea una web','Create a website'],['Revisa aquest projecte','Review this project'],['Comprova la seguretat','Check security']]:[['Ajuda’m a triar','Help me choose'],['Recomana’m un llibre','Recommend a book'],['Organitzem la setmana','Let’s organize the week']])prompts.append(btn(t(a,b),()=>{input.value=t(a,b)+' ';input.focus();},'vw-prompt'));content.append(prompts);
+  const prompts=el('div','vw-prompts');
+  if(root.gregalWindDraft&&state.squad!=='software'&&state.squad!=='data'){
+    const draft=btn(t('Redacta un text','Draft some text'),()=>{
+      const prefix=t('/redacta ','/draft ');
+      if(!/^\/(?:redacta|draft)(?:\s|$)/iu.test(input.value))input.value=prefix+input.value.trimStart();
+      input.dispatchEvent(new Event('input'));input.focus();input.setSelectionRange(input.value.length,input.value.length);
+    },'vw-prompt vd-prompt');
+    draft.title=t('Un esborrany sense eines ni memòria personal.','Write a draft without tools or personal memory.');
+    prompts.append(draft);
+  }
+  for(const [a,b]of state.squad==='data'?[['Analitza aquestes dades','Analyze this data'],['Compara dos models','Compare two models'],['Explora una sèrie temporal','Explore a time series']]:state.squad==='software'?[['Crea una web','Create a website'],['Revisa aquest projecte','Review this project'],['Comprova la seguretat','Check security']]:[['Ajuda’m a triar','Help me choose'],['Organitzem la setmana','Let’s organize the week']])prompts.append(btn(t(a,b),()=>{input.value=t(a,b)+' ';input.focus();},'vw-prompt'));content.append(prompts);
+  root.gregalDesk?.assistant({content,route,state});
   startRecent();
  }
  // Les converses recents (/api/winds/threads, de la més nova a la més vella): títol, vent i data.
@@ -1032,7 +1077,7 @@
   await loadAsks();if(content!==target||!feed.isConnected)return;
   if(state.asks.length){const sec=el('section','vw-avui-group vw-avui-waiting');sec.dataset.section='waiting';sec.append(el('h3','',t('T’esperen','Waiting for you')));
    for(const a of state.asks){const w=state.winds.find(x=>x.id===a.wind),th=(state.solo||[]).find(x=>x.name===a.thread),row=el('article','vw-avui-card vw-avui-ask'),copy=el('div','vw-avui-ask-copy');
-    if(w)row.append(face(w,null,28));copy.append(el('strong','',a.type==='question'?(a.query||''):askPlain(a)),el('small','',[w?.name,th?cleanTitle(th.title):''].filter(Boolean).join(' · ')));
+    if(w)row.append(face(w,null,28));copy.append(el('strong','',a.type==='question'?(a.query||''):approvalFor(a).q),el('small','',[w?.name,th?cleanTitle(th.title):''].filter(Boolean).join(' · ')));
     row.append(copy,btn(t('Obre la conversa','Open the conversation'),()=>openAsk(a),'vw-button vw-avui-ask-go'));sec.append(row);}
    body.splice(1,0,sec);shown+=state.asks.length;}
   for(const [key,label] of groups){const cards=data[key]||[];if(!cards.length)continue;const sec=el('section','vw-avui-group');sec.dataset.section=key;sec.append(el('h3','',label));for(const c of cards){const n=avuiCard(c,feed);n.style.setProperty('--i',String(step++));sec.append(n);}body.push(sec);shown+=cards.length;}
@@ -1188,7 +1233,9 @@
  }
  function team(){heading(t('Tothom té alguna cosa a aportar.','Everyone brings something.'),t('Especialistes amb memòria pròpia i coneixement que pots conservar.','Specialists with their own memory and knowledge you can keep.'));tidyBanner();loadAsks();
   // El pati i els xats amb altres persones viuen aquí: a la barra eren dues entrades més per a coses que s'obren poc.
-  {const more=el('div','vw-crew-more'),go=(icon,label,action)=>{const b=btn('',action,'vw-button vw-crew-go');b.append(navIcon(icon),el('span','',label));return b;};more.append(go('pati',t('El pati','Playground'),()=>route('pati')));if(root.gregalShared&&!root.gregalShared.off?.())more.append(go('plus',t('Xat compartit amb una persona','Shared chat with someone'),()=>root.gregalShared.create()));content.append(more);}
+  {const more=el('div','vw-crew-more'),go=(icon,label,action)=>{const b=btn('',action,'vw-button vw-crew-go');b.append(navIcon(icon),el('span','',label));return b;};more.append(go('pati',t('El pati','Playground'),()=>route('pati')));
+   if(root.gregalCollective)more.append(go('crew',t('Nom dels ajudants','Name your helpers'),()=>root.gregalCollective.ask({manual:true})));
+   if(root.gregalShared&&!root.gregalShared.off?.())more.append(go('plus',t('Xat compartit amb una persona','Shared chat with someone'),()=>root.gregalShared.create()));content.append(more);}
   // 127: primer els teus vents; els equips (plantilles per activar) van després.
   // Una graella de targetes, com la galeria d'assistents dels referents: tota la targeta obre la conversa.
   const member=(w,grid)=>{const row=el('article','vw-member'),copy=el('div');copy.append(el('h2','',w.name),...tag(w));row.append(root.gregalWinds.face(w,false,waitMood(w)),copy,btn(t('Parla','Talk'),()=>talkTo(w)),btn(t('Perfil','Profile'),()=>profile(w)));row.addEventListener('click',e=>{if(!e.target.closest('button'))talkTo(w);});grid.append(row);};
@@ -1680,8 +1727,38 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   return card;
  }
  const choicesStrip=text=>root.gregalChoices?root.gregalChoices.strip(text):text;
- const askTitle=kind=>({install:t('Vol instal·lar programari','Wants to install software'),download:t('Vol baixar un paquet o un fitxer','Wants to download a package or file'),delete:t('Vol esborrar fora del projecte','Wants to delete outside the project'),system:t('Vol canviar un servei del sistema','Wants to change a system service'),push:t('Vol pujar canvis al remot (git push)','Wants to push to the remote (git push)')}[kind]||t('Et demana permís','Asks for your permission'));
- async function answerAsk(a,body){state.asks=state.asks.filter(x=>x.key!==a.key);paintAsks();renderNav();try{await call('/api/winds/answer','POST',{key:a.key,...body});}catch(e){fail(e);return false;}if(body.approve!==false||body.answer)watchResumed(a);return true;}
+ // The same pending request can appear in the sidebar and the conversation.
+ const answering = new Set();
+ let askRevision = 0;
+ function updateAsk(key, replacement) {
+  askRevision++;
+  state.asks = state.asks.filter(item => item.key !== key);
+  if (replacement) state.asks.push(replacement);
+  paintAsks();
+  renderNav();
+ }
+ async function answerAsk(a, body) {
+  if (answering.has(a.key) || !state.asks.some(item => item.key === a.key)) return false;
+  const chat = state.active?.id;
+  answering.add(a.key);
+  paintAsks();
+  try {
+   await call('/api/winds/answer', 'POST', {key: a.key, ...body});
+  } catch (error) {
+   answering.delete(a.key);
+   paintAsks();
+   fail(error);
+   // A conflict may mean another client already answered. A failed
+   // refresh leaves the existing card available for a manual retry.
+   await loadAsks();
+   return false;
+  }
+  answering.delete(a.key);
+  updateAsk(a.key);
+  if (chat !== state.active?.id) return false;
+  if (body.approve !== false || body.answer) watchResumed(a);
+  return true;
+ }
  // Una decisió d'un torn aparcat (B4) el reprèn al servidor, fora d'aquesta pàgina: el fil diu que treballa
  // i, quan arriba el missatge (la resposta o una altra pregunta), l'ensenya. Amb el torn en directe no cal.
  // També en obrir un fil amb un torn en vol (inflight, winds_inflight.go): «Treballant…» fins que el servidor diu que ha acabat.
@@ -1792,13 +1869,33 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   const fresh=asksSeen?list.filter(a=>a.key&&!asksSeen.has(a.key)):[];asksSeen=new Set(list.map(a=>a.key));
   const away=root.document?.hidden||(typeof root.document?.hasFocus==='function'&&!root.document.hasFocus());
   if(!fresh.length||!away)return;
-  const a=fresh[0],w=state.winds.find(x=>x.id===a.wind),who=w?.name||'Gregal',body=a.type==='question'?(a.query||''):askPlain(a);
+  const a=fresh[0],w=state.winds.find(x=>x.id===a.wind),who=w?.name||'Gregal',body=a.type==='question'?(a.query||''):approvalFor(a).q;
   // A l'escriptori, l'avís del sistema de l'app (com les novetats): en tocar-lo, s'obre la conversa que espera.
   if(root.gregalDesktop?.notify){notifiedAsks.set(String(a.key),a);root.gregalDesktop.notify(t(who+' espera la teva resposta',who+' is waiting for you'),body,'decisio:'+a.key).catch(()=>{});return;}
   if(typeof root.Notification!=='function'||root.Notification.permission==='denied')return;
   try{const n=new root.Notification(t(who+' espera la teva resposta',who+' is waiting for you'),{body,tag:'gregal-ask-'+a.key});n.onclick=()=>{root.focus?.();n.close();openAsk(a).catch(fail);};}catch(e){}
  }
- async function loadAsks(){watchAsks();try{const before=(state.asks||[]).map(a=>a.key).join();state.asks=(await call('/api/winds/pending')).pending||[];notifyAsks(state.asks);paintAsks();if(mounted&&nav&&before!==state.asks.map(a=>a.key).join())renderNav();}catch(e){}}
+ async function loadAsks() {
+  watchAsks();
+  const revision = ++askRevision;
+  let pending;
+  try {
+   ({pending = []} = await call('/api/winds/pending'));
+  } catch {
+   return;
+  }
+  // Never resurrect a decision from a poll that started before a live update.
+  if (revision !== askRevision) return;
+  // Preserve focus and partially typed replies across unchanged background polls.
+  if (!Array.isArray(pending)) pending = [];
+  if (state.asks.length && JSON.stringify(state.asks) === JSON.stringify(pending)) return;
+  const changed = state.asks.length !== pending.length ||
+   state.asks.some((item, index) => item.key !== pending[index].key);
+  state.asks = pending;
+  notifyAsks(state.asks);
+  paintAsks();
+  if (mounted && nav && changed) renderNav();
+ }
  // La decisió és d'aquest fil? Una sense fil (un grup, un servidor antic) es veu al fil del seu vent, com abans.
  const askHere=a=>a.thread?a.thread===state.active?.id:!a.messageId||(state.history||[]).some(m=>m.id===a.messageId);
  // Tocar l'avís d'una decisió porta a la conversa on espera (abans només enfocava la finestra i et quedaves on eres).
@@ -1807,122 +1904,245 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
  function askShield(){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','vw-ask-shield');const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d','M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z');p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.8');p.setAttribute('stroke-linejoin','round');svg.append(p);return svg;}
  // 130: la targeta del vent que pregunta porta el seu color (la vora i Permet); sense colors del tema en hex, Permet es queda amb l'accent.
  function askColour(card,w){card.style.setProperty('--vw-wind',w.color);const cs=getComputedStyle(document.documentElement),inks=['--ink','--bg'].map(n=>cs.getPropertyValue(n).trim());if(!inks.every(hex6))return;const {fill,ink}=allowPaint(w.color,inks);card.style.setProperty('--vw-allow',fill);card.style.setProperty('--vw-allow-ink',ink);}
- function askPlain(a){const p=askPlan(a);return p?p.q:'';}
- // Com la maqueta: una pregunta en pla («Vols que esborri x?»), on és i si es
- // pot desfer, i un botó amb el verb («Esborra'l»). L'ordre sencera, plegada.
- function askWhere(path){
-  const full=String(path||'').replace(/\\/g,'/'),parts=full.split('/'),file=parts.pop()||full;
-  let dir=parts.join('/');const k=dir.search(/\/gregal\/projectes(\/|$)/i);
-  if(k>=0)dir=t('Projectes','Projects')+(dir.slice(k+17)?' › '+dir.slice(k+18):'');else dir=parts.slice(-2).join('/');
-  return {file,dir};
+ function approvalFor(a) {
+  return root.gregalWindApproval(a, t, shotHost);
  }
- function askPath(s){
-  const q=[...String(s||'').matchAll(/"([^"]+)"|'([^']+)'/g)].map(m=>m[1]||m[2]);
-  return q.length?q[q.length-1]:String(s||'').trim().split(/\s+/).pop()||'';
- }
- function askPlan(a){
-  const what=String(a.what||'').trim(),m=/^(write|edit|patch)\s+(.+)$/.exec(what);
-  if(m){
-   const {file,dir}=askWhere(m[2]);const sub=dir?t('És a '+dir+'.','It is in '+dir+'.'):'';
-   return m[1]==='write'?{q:t('Vols que escrigui '+file+'?','Shall I write '+file+'?'),sub}
-    :{q:t('Vols que modifiqui '+file+'?','Shall I edit '+file+'?'),sub};
+ function renderApproval(card, request, wind) {
+  const {q, sub, preview} = approvalFor(request);
+  card.classList.add('vw-ask-plan');
+  const who = wind ? wind.name + ' · ' : '';
+  card.append(el('small', 'vw-ask-step', who + t('Necessita el teu permís', 'Needs your permission')));
+
+  const head = el('div', 'vw-ask-head');
+  const text = el('div');
+  text.append(el('strong', '', q));
+  if (sub) text.append(el('small', 'vw-ask-sub', sub));
+  if (request.reason && (!sub || request.kind === 'rule')) {
+   const why = el('small', 'vw-ask-why', request.reason);
+   why.title = request.reason;
+   text.append(why);
   }
-  switch(a.kind){
-   case 'delete':{const {file,dir}=askWhere(askPath(what));
-    return {q:t('Vols que esborri '+file+'?','Shall I delete '+file+'?'),sub:t((dir?'És a '+dir+', fora':'És fora')+' del projecte. No es podrà desfer.',(dir?'It is in '+dir+', outside':'It is outside')+' the project. It cannot be undone.')};}
-   case 'install':return {q:t('Vols que instal·li programari?','Shall I install software?'),sub:t("Programari nou a l'ordinador.",'New software on the computer.')};
-   case 'download':return {q:t('Vols que baixi un paquet o un fitxer?','Shall I download a package or file?'),sub:t("De fora, a l'ordinador.",'From outside, onto the computer.')};
-   case 'system':return {q:t('Vols que canviï un servei del sistema?','Shall I change a system service?'),sub:t("Afecta tot l'ordinador, no només el projecte.",'It affects the whole computer, not just the project.')};
-   case 'publish_public':return {q:t('Vols que publiqui la web?','Shall I publish the site?'),sub:t("Serà pública: qualsevol que tingui l'enllaç la veurà.",'It will be public: anyone with the link can see it.')};
-   case 'public':return {q:t('Vols que ho posi a internet?','Shall I put it on the internet?'),sub:t("Qualsevol que tingui l'enllaç hi podrà entrar mentre estigui obert.",'Anyone with the link can reach it while it is open.')};
-   // Navegador: what ja diu en paraules què farà i on (servidor, BrowserCallText).
-   case 'other':if(a.name==='browser')return {q:t('Vols que faci aquest pas al navegador?','Shall I take this step in the browser?'),sub:''};break;
-   case 'push':return {q:t('Vols que pugi els canvis al remot (git push)?','Shall I push the changes to the remote (git push)?'),sub:t("Els veurà tothom qui tingui accés al repositori.",'Everyone with access to the repository will see them.')};
-   case 'sudo':return {q:t('Vols que ho executi com a administrador (sudo)?','Shall I run it as administrator (sudo)?'),sub:t("Afecta tot l'ordinador, no només el projecte.",'It affects the whole computer, not just the project.')};
-   // Una regla teva («Pregunta'm abans»): la targeta diu quina.
-   case 'rule':{const verb={mail:t('Vols que enviï aquest correu?','Shall I send this email?'),browser:t('Vols que faci aquest pas al navegador?','Shall I take this step in the browser?'),bash:t('Vols que executi aquesta ordre?','Shall I run this command?'),bash_background:t('Vols que executi aquesta ordre?','Shall I run this command?'),publish:t('Vols que publiqui la web?','Shall I publish the site?'),calendar:t('Vols que canviï el calendari?','Shall I change the calendar?'),remind:t("Vols que programi l'avís?",'Shall I set the reminder?')}[a.name]||t('Vols que ho faci?','Shall I do it?');return {q:verb,sub:''};}
-  }
-  return {q:askTitle(a.kind),sub:''};
+  head.append(card.dataset.wind ? face(wind) : askShield(), text);
+
+  const box = el('div', 'vw-ask-preview');
+  box.dataset.kind = preview.kind;
+  box.append(el(preview.kind === 'command' ? 'code' : 'strong', '', preview.main));
+  if (preview.sub) box.append(el('small', '', preview.sub));
+
+  const actions = el('div', 'vw-ask-actions');
+  actions.append(
+   btn(t('Permet', 'Allow'), () => decide(request, preview, true), 'vw-ask-allow'),
+   btn('No', () => decide(request, preview, false), 'vw-ask-decline')
+  );
+  card.append(head, box, actions);
  }
- // La vista prèvia del que farà, només amb el que porta la decisió: un document (write/edit), l'adreça
- // pública d'una web, una pàgina del navegador o, si no, l'ordre sencera. brief és el que en queda en respondre.
- function askPreview(a){
-  const what=String(a.what||'').trim(),full=String(a.detail||what),m=/^(write|edit|patch)\s+(.+)$/.exec(what);
-  if(m){const {file,dir}=askWhere(m[2]);return {kind:'doc',step:t('Preparant el document…','Getting the document ready…'),main:file,sub:dir,brief:file};}
-  if(a.kind==='publish_public'){const url=what.replace(/^publish public\s*/,'');return {kind:'site',step:t('Preparant la publicació…','Getting it ready to publish…'),main:shotHost(url)||url,sub:url,brief:shotHost(url)||url};}
-  if(a.name==='browser'&&!/^https?:\/\//i.test(full))return {kind:'command',step:t('Al navegador…','In the browser…'),main:full,brief:what.length>60?what.slice(0,59)+'…':what};
-  if(/^https?:\/\//i.test(full))return {kind:'page',step:t('Al navegador…','In the browser…'),main:shotHost(full)||full,sub:full,brief:shotHost(full)||full};
-  return {kind:'command',step:t('Preparant l’ordre…','Getting the command ready…'),main:full,brief:what.length>60?what.slice(0,59)+'…':what};
- }
- function askPreviewBox(pv){const box=el('div','vw-ask-preview');box.dataset.kind=pv.kind;
-  if(pv.kind==='command')box.append(el('code','',pv.main));else{box.append(el('strong','',pv.main));if(pv.sub)box.append(el('small','',pv.sub));}
-  return box;}
  // En respondre, la targeta queda en una línia al fil i el vent de la cantonada assenteix o fa que no.
- async function decide(a,pv,approve){
-  if(!await answerAsk(a,{approve}))return;
-  if(asksBox&&messages&&asksBox.parentNode===messages)asksBox.before(el('p','vw-ask-done',(approve?t('Has permès: ','You allowed: '):t('Has dit que no: ','You said no: '))+pv.brief));
-  react(page?.querySelector('.vw-wind-corner'),approve?'nod':'shake');
+ async function decide(a, pv, approve) {
+   if (!(await answerAsk(a, { approve }))) return;
+   if (asksBox && messages && asksBox.parentNode === messages)
+     asksBox.before(
+       el(
+         'p',
+         'vw-ask-done',
+         (approve ? t('Has permès: ', 'You allowed: ') : t('Has dit que no: ', 'You said no: ')) + pv.brief,
+       ),
+     );
+   react(page?.querySelector('.vw-wind-corner'), approve ? 'nod' : 'shake');
  }
  // «Espero el teu permís…»: amb la targeta al fil, el text d'espera sobra (deia el mateix en brut).
- const parkedHere=id=>!!id&&state.asks.some(a=>a.messageId===id&&askHere(a));
- function paintAsks(){
-  paintWaiting();if(messages)for(const n of messages.querySelectorAll('.vw-message'))n.classList.toggle('vw-parked',parkedHere(n.dataset.messageId));
-  const box=(asksBox&&messages&&state.view==='chat')?asksBox:page?.querySelector('.vw-asks');if(!box)return;if(box===asksBox&&box.parentElement!==messages)messages.append(box);const abans=box.childElementCount;box.replaceChildren();
-  for(const a of state.asks.filter(a=>box!==asksBox||askHere(a))){
-   const card=el('section','vw-ask'+(a.type==='question'?' vw-ask-question':' vw-ask-approve'));card.setAttribute('role','group');
-   const w=state.winds.find(x=>x.id===a.wind);if(w&&hex6(w.color)&&a.type!=='question'){card.dataset.wind=w.id;askColour(card,w);}
-   if(a.type==='handoff'){
-    // B3: la feina espera que la persona faci una cosa a l'ordinador (iniciar sessió, 2FA). El visor s'obre amb un testimoni curt.
-    card.className='vw-ask vw-ask-approve vw-ask-handoff';
-    card.append(el('strong','',t("Et toca a tu a l'ordinador",'Your turn on the computer')),el('small','vw-ask-wait',t('Espera la teva resposta','Waiting for you')));
-    if(a.what)card.append(el('p','',a.what));
-    card.append(el('small','',t("Gregal no escriu mai contrasenyes ni codis: ho fas tu a l'ordinador i l'encàrrec continua.",'Gregal never types passwords or codes: you do it on the computer and the task carries on.')));
-    const row=el('div','vw-ask-actions');
-    row.append(btn(t('Cancel·la','Cancel'),()=>answerAsk(a,{approve:false}),'vw-ask-decline'),btn(t('Ja està','Done'),()=>answerAsk(a,{approve:true}),'vw-ask-decline'),btn(t("Obre l'ordinador",'Open the computer'),()=>openComputer(a.key),'vw-ask-allow'));
-    card.append(row);
-   }else if(a.type==='secret'){
-    // Formulari segur (com Grok): el valor va directe al magatzem xifrat; ni el fil ni el model el veuen.
-    card.className='vw-ask vw-ask-approve vw-ask-secret';
-    const head=el('div','vw-ask-head'),txt=el('div');txt.append(el('strong','',t('Necessito: ','I need: ')+(a.query||a.name||'')));if(a.reason)txt.append(el('small','vw-ask-sub',a.reason));head.append(askShield(),txt);card.append(head);
-    const form=el('form','vw-secret-form');const field=el('input','vw-secret-input');field.type='password';field.autocomplete='off';field.spellcheck=false;field.placeholder=t('Enganxa-la aquí','Paste it here');field.setAttribute('aria-label',a.query||t('Secret','Secret'));
-    const show=btn(t('Mostra','Show'),()=>{const vis=field.type==='password';field.type=vis?'text':'password';show.textContent=vis?t('Amaga','Hide'):t('Mostra','Show');field.focus();},'vw-secret-show');show.type='button';
-    form.append(field,show);card.append(form);
-    // kind «sudo»: la contrasenya aprova l'ordre exacta i no es desa enlloc (winds_sudo.go).
-    const sudo=a.kind==='sudo';
-    card.append(el('small','vw-secret-note',sudo?t("🔒 Només per a aquesta ordre: va a sudo per l'entrada estàndard i no es desa enlloc.",'🔒 Only for this command: it goes to sudo through standard input and is not stored anywhere.'):t('🔒 Va xifrada al teu servidor. Gregal no la veu mai ni la desa al fil: només la fa servir quan cal.','🔒 Stored encrypted on your server. Gregal never sees it or keeps it in the thread: it only uses it when needed.')));
-    const row=el('div','vw-ask-actions'),save=btn(sudo?t('Executa-la','Run it'):t('Desa-la','Save it'),()=>form.requestSubmit(),'vw-ask-allow');
-    row.append(save,btn(t('Ara no','Not now'),()=>answerAsk(a,{approve:false}),'vw-ask-decline'));card.append(row);
-    form.onsubmit=e=>{e.preventDefault();const v=field.value;if(!v.trim()){field.focus();return;}field.value='';answerAsk(a,{approve:true,secret:v});};
-   }else if(a.type==='connection'){
-    // B5: la feina espera que connectis un compte (waiting_connection). En acabar el consentiment continua sola.
-    card.className='vw-ask vw-ask-approve vw-ask-handoff';
-    card.append(el('strong','',t('Cal connectar un compte','An account needs connecting')),el('small','vw-ask-wait',t('La feina espera','The task is waiting')));
-    if(a.what)card.append(el('p','',a.what));
-    if(a.reason)card.append(el('small','',a.reason));
-    const row=el('div','vw-ask-actions');
-    row.append(btn(t('Cancel·la','Cancel'),()=>answerAsk(a,{approve:false}),'vw-ask-decline'),btn(t('Connecta','Connect'),()=>connectFor(a),'vw-ask-allow'));
-    card.append(row);
-   }else if(a.type==='question'){
-    card.append(el('strong','',a.query||''));
-    for(const o of a.options||[]){const b=btn(o.label,()=>answerAsk(a,{answer:o.label}),'vw-ask-option');if(o.description)b.append(el('small','',o.description));card.append(b);}
-    const free=el('input','vw-ask-free');free.placeholder=t('Una altra cosa…','Something else…');free.setAttribute('aria-label',free.placeholder);free.onkeydown=e=>{if(e.key==='Enter'&&free.value.trim()){e.preventDefault();answerAsk(a,{answer:free.value.trim()});}};card.append(free);
-   }else{
-    const plan=askPlan(a),pv=askPreview(a);card.classList.add('vw-ask-plan');
-    // A dalt, qui ho demana i que espera el teu sí: abans hi deia «Preparant l'ordre…» i la targeta es llegia com un pas més.
-    card.append(el('small','vw-ask-step',(w?w.name+' · ':'')+t('Necessita el teu permís','Needs your permission')));
-    const head=el('div','vw-ask-head'),txt=el('div');txt.append(el('strong','',plan.q));if(plan.sub)txt.append(el('small','vw-ask-sub',plan.sub));
-    // El motiu del classificador («fora de la llista segura») només quan la pregunta no ho explica ja.
-    if(a.reason&&!plan.sub){const why=el('small','vw-ask-why',a.reason);why.title=a.reason;txt.append(why);}
-    head.append(card.dataset.wind?face(w):askShield(),txt);card.append(head,askPreviewBox(pv));
-    const row=el('div','vw-ask-actions');row.append(btn(t('Permet','Allow'),()=>decide(a,pv,true),'vw-ask-allow'),btn('No',()=>decide(a,pv,false),'vw-ask-decline'));card.append(row);
+ const parkedHere = (id) => !!id && state.asks.some((a) => a.messageId === id && askHere(a));
+ function renderHandoff(card, a) {
+   // La feina espera que la persona faci una cosa a l'ordinador (iniciar sessió, 2FA). El visor s'obre amb un testimoni curt.
+   card.className = 'vw-ask vw-ask-approve vw-ask-handoff';
+   card.append(
+     el('strong', '', t("Et toca a tu a l'ordinador", 'Your turn on the computer')),
+     el('small', 'vw-ask-wait', t('Espera la teva resposta', 'Waiting for you')),
+   );
+   if (a.what) card.append(el('p', '', a.what));
+   card.append(
+     el(
+       'small',
+       '',
+       t(
+         "Gregal no escriu mai contrasenyes ni codis: ho fas tu a l'ordinador i l'encàrrec continua.",
+         'Gregal never types passwords or codes: you do it on the computer and the task carries on.',
+       ),
+     ),
+   );
+   const row = el('div', 'vw-ask-actions');
+   row.append(
+     btn(t('Cancel·la', 'Cancel'), () => answerAsk(a, { approve: false }), 'vw-ask-decline'),
+     btn(t('Ja està', 'Done'), () => answerAsk(a, { approve: true }), 'vw-ask-decline'),
+     btn(t("Obre l'ordinador", 'Open the computer'), () => openComputer(a.key), 'vw-ask-allow'),
+   );
+   card.append(row);
+ }
+
+ function renderSecret(card, a) {
+   // Send the value directly. Never copy it into chat history or application state.
+   card.className = 'vw-ask vw-ask-approve vw-ask-secret';
+   const head = el('div', 'vw-ask-head'),
+     txt = el('div');
+   txt.append(el('strong', '', t('Necessito: ', 'I need: ') + (a.query || a.name || '')));
+   if (a.reason) txt.append(el('small', 'vw-ask-sub', a.reason));
+   head.append(askShield(), txt);
+   card.append(head);
+   const form = el('form', 'vw-secret-form');
+   const field = el('input', 'vw-secret-input');
+   field.type = 'password';
+   field.autocomplete = 'off';
+   field.spellcheck = false;
+   field.placeholder = t('Enganxa-la aquí', 'Paste it here');
+   field.setAttribute('aria-label', a.query || t('Secret', 'Secret'));
+   const show = btn(
+     t('Mostra', 'Show'),
+     () => {
+       const vis = field.type === 'password';
+       field.type = vis ? 'text' : 'password';
+       show.textContent = vis ? t('Amaga', 'Hide') : t('Mostra', 'Show');
+       field.focus();
+     },
+     'vw-secret-show',
+   );
+   show.type = 'button';
+   form.append(field, show);
+   card.append(form);
+   // kind «sudo»: la contrasenya aprova l'ordre exacta i no es desa enlloc (winds_sudo.go).
+   const sudo = a.kind === 'sudo';
+   card.append(
+     el(
+       'small',
+       'vw-secret-note',
+       sudo
+         ? t(
+             "🔒 Només per a aquesta ordre: va a sudo per l'entrada estàndard i no es desa enlloc.",
+             '🔒 Only for this command: it goes to sudo through standard input and is not stored anywhere.',
+           )
+         : t(
+             '🔒 Va xifrada al teu servidor. Gregal no la veu mai ni la desa al fil: només la fa servir quan cal.',
+             '🔒 Stored encrypted on your server. Gregal never sees it or keeps it in the thread: it only uses it when needed.',
+           ),
+     ),
+   );
+   const row = el('div', 'vw-ask-actions'),
+     save = btn(
+       sudo ? t('Executa-la', 'Run it') : t('Desa-la', 'Save it'),
+       () => form.requestSubmit(),
+       'vw-ask-allow',
+     );
+   row.append(
+     save,
+     btn(t('Ara no', 'Not now'), () => answerAsk(a, { approve: false }), 'vw-ask-decline'),
+   );
+   card.append(row);
+   form.onsubmit = (e) => {
+     e.preventDefault();
+     const v = field.value;
+     if (!v.trim()) {
+       field.focus();
+       return;
+     }
+     field.value = '';
+     answerAsk(a, { approve: true, secret: v });
+   };
+ }
+
+ function renderConnection(card, a) {
+   // La feina espera que connectis un compte (waiting_connection). En acabar el consentiment continua sola.
+   card.className = 'vw-ask vw-ask-approve vw-ask-handoff';
+   card.append(
+     el('strong', '', t('Cal connectar un compte', 'An account needs connecting')),
+     el('small', 'vw-ask-wait', t('La feina espera', 'The task is waiting')),
+   );
+   if (a.what) card.append(el('p', '', a.what));
+   if (a.reason) card.append(el('small', '', a.reason));
+   const row = el('div', 'vw-ask-actions');
+   row.append(
+     btn(t('Cancel·la', 'Cancel'), () => answerAsk(a, { approve: false }), 'vw-ask-decline'),
+     btn(t('Connecta', 'Connect'), () => connectFor(a), 'vw-ask-allow'),
+   );
+   card.append(row);
+ }
+
+ function renderQuestion(card, a) {
+   card.append(el('strong', '', a.query || ''));
+   for (const o of a.options || []) {
+     const b = btn(o.label, () => answerAsk(a, { answer: o.label }), 'vw-ask-option');
+     if (o.description) b.append(el('small', '', o.description));
+     card.append(b);
    }
-   if(card.dataset.wind)card.classList.add('vw-ask-wind');
-   box.append(card);
-  }
-  // Una petició nova no pot quedar sota el compositor: el fil baixa fins a la targeta sencera.
-  if(box===asksBox&&box.childElementCount>abans)requestAnimationFrame(()=>{if(messages)messages.scrollTop=messages.scrollHeight;});
-  paintMark();
-  const fw=page?.querySelector('.vw-feina-wait');if(fw){fw.hidden=!state.asks.length;const n=fw.querySelector('.vw-feina-n');if(n){n.textContent=state.asks.length||'';n.hidden=!state.asks.length;}}
+   const free = el('input', 'vw-ask-free');
+   free.placeholder = t('Una altra cosa…', 'Something else…');
+   free.setAttribute('aria-label', free.placeholder);
+   free.onkeydown = (e) => {
+     if (e.key === 'Enter' && free.value.trim()) {
+       e.preventDefault();
+       answerAsk(a, { answer: free.value.trim() });
+     }
+   };
+   card.append(free);
+ }
+
+ function requestCard(a) {
+   const card = el('section', 'vw-ask' + (a.type === 'question' ? ' vw-ask-question' : ' vw-ask-approve'));
+   card.setAttribute('role', 'group');
+   const w = state.winds.find((x) => x.id === a.wind);
+   if (w && hex6(w.color) && a.type !== 'question') {
+     card.dataset.wind = w.id;
+     askColour(card, w);
+   }
+   switch (a.type) {
+     case 'handoff':
+       renderHandoff(card, a);
+       break;
+     case 'secret':
+       renderSecret(card, a);
+       break;
+     case 'connection':
+       renderConnection(card, a);
+       break;
+     case 'question':
+       renderQuestion(card, a);
+       break;
+     default:
+       renderApproval(card, a, w);
+   }
+   if (answering.has(a.key)) {
+     card.setAttribute('aria-busy', 'true');
+     for (const control of card.querySelectorAll('button, input')) control.disabled = true;
+   }
+   if (card.dataset.wind) card.classList.add('vw-ask-wind');
+   return card;
+ }
+
+ function paintAsks() {
+   paintWaiting();
+   if (messages)
+     for (const n of messages.querySelectorAll('.vw-message'))
+       n.classList.toggle('vw-parked', parkedHere(n.dataset.messageId));
+   const box = asksBox && messages && state.view === 'chat' ? asksBox : page?.querySelector('.vw-asks');
+   if (!box) return;
+   if (box === asksBox && box.parentElement !== messages) messages.append(box);
+   const abans = box.childElementCount;
+   box.replaceChildren();
+   for (const a of state.asks.filter((a) => box !== asksBox || askHere(a))) {
+     box.append(requestCard(a));
+   }
+   // Una petició nova no pot quedar sota el compositor: el fil baixa fins a la targeta sencera.
+   if (box === asksBox && box.childElementCount > abans)
+     requestAnimationFrame(() => {
+       if (messages) messages.scrollTop = messages.scrollHeight;
+     });
+   paintMark();
+   const fw = page?.querySelector('.vw-feina-wait');
+   if (fw) {
+     fw.hidden = !state.asks.length;
+     const n = fw.querySelector('.vw-feina-n');
+     if (n) {
+       n.textContent = state.asks.length || '';
+       n.hidden = !state.asks.length;
+     }
+   }
  }
  // Un grup que ha treballat alhora (winds_stream.go): les veus queden plegades
  // en una línia («3 vents hi han dit la seva») i a sota hi ha la resposta conjunta.
@@ -1959,6 +2179,10 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   const R=root.gregalResponsabilitats;if(!user&&R&&R.isProactive(item)&&item.id){const why=btn(R.whyLabel(),()=>R.openWhy(item.id),'vw-why');why.dataset.message=item.id;row.dataset.proactive='1';copy.append(why);}
   row.append(copy);if(!user&&w&&hex6(w.color))row.style.setProperty('--vw-wind',w.color);
   row.key=JSON.stringify([item.from,item.speaker_id,item.text,item.kind,item.steer,item.streaming,item.id,item.ts,item.shots?.length,item.work?.total]);const same=reuse.get(row.key)?.shift();
+  if(item.kind==='draft'&&!user&&!item.streaming&&root.gregalWindDraft){
+    if(same)row.classList.add('vw-draft');
+    else root.gregalWindDraft.attach({row,body,text,source:root.gregalWindDraft.draftSource(H,hi)});
+  }
   if(same){same.className=row.className;add(same);}
   else if(live&&!user&&hi===lastAt){live.className=row.className;for(const k of Object.keys(live.dataset))delete live.dataset[k];Object.assign(live.dataset,row.dataset,{grown:'true'});if(w&&hex6(w.color))live.style.setProperty('--vw-wind',w.color);live.key=row.key;live.replaceChildren(...row.children);add(live);live=null;}
   else add(row);}
@@ -1995,6 +2219,9 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   state.cheer=null;
  }
  async function submit(){
+  if(!steerable()&&root.gregalNews?.command(input.value)){
+   state.draft='';input.value='';input.dispatchEvent(new Event('input'));return;
+  }
   // Mentre el vent treballa en aquest fil, el que escrius s'hi afegeix (no espera el torn).
   if(steerable()){const text=input.value.trim();if(text)await steerChat(text);return;}
   // Des de la portada, si el vent que ho rebria ja respon: s'obre aquella conversa amb el text a punt (un torn
@@ -2007,7 +2234,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   if(busyHere()){if(typed&&steerable())await steerChat(text);else if(typed&&busyElsewhere()&&status)status.textContent=t('Encara respon en una altra conversa: espera que acabi o atura-la.','Still answering in another conversation: wait for it to finish or stop it.');return;}
   const keep=typed?'':input?.value||'';if(typed)state.draft=text;
   // Amb equip (o un encàrrec gran): un fil del cap de gabinet, i el missatge hi va en directe (winds-gabinet.js).
-  if(state.view==='home'&&!state.active?.project&&root.gregalGabinet?.wants(text,state.recipient)){const thread=await root.gregalGabinet.create(text,state.workspace);state.chats.unshift(thread);const held=state.preparing;state.preparing=false;await openChat(thread);state.preparing=held;}
+  if(state.view==='home'&&!state.active?.project&&!/^\/(?:redacta|draft)(?:\s|$)/iu.test(text)&&root.gregalGabinet?.wants(text,state.recipient)){const thread=await root.gregalGabinet.create(text,state.workspace);state.chats.unshift(thread);const held=state.preparing;state.preparing=false;await openChat(thread);state.preparing=held;}
   // Portada: Gregal se n'encarrega en una conversa nova, creada abans d'enviar-hi res.
   const direct=state.view==='home'&&!state.active?.project&&state.recipient!=='crew'&&state.winds.find(w=>w.id===(state.recipient==='auto'?'gregal':state.recipient));
   if(direct){const thread=await call('/api/winds/sessions','POST',{wind:direct.id});showWindThread(direct,thread.name,[]);}
@@ -2145,16 +2372,22 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
  }}
  function activityName(value){return ({read:t('Llegint fitxers','Reading files'),write:t('Escrivint fitxers','Writing files'),edit:t('Editant fitxers','Editing files'),patch:t('Editant fitxers','Editing files'),glob:t('Buscant fitxers','Finding files'),grep:t('Cercant al codi','Searching the code'),lsp:t('Analitzant el codi','Analysing the code'),bash:t('Comprovant el projecte','Checking the project'),bash_background:t('Comprovant el projecte','Checking the project'),bash_output:t('Comprovant el projecte','Checking the project'),bash_kill:t('Aturant una comprovació','Stopping a check'),browser:t('Fent servir el navegador','Using the browser'),preview:t('Previsualitzant','Previewing'),read_image:t('Mirant una imatge','Viewing an image'),web_search:t('Cercant fonts','Searching sources'),web_fetch:t('Llegint fonts','Reading sources'),skill:t('Consultant un coneixement','Consulting knowledge'),knowledge_search:t('Consultant un coneixement','Consulting knowledge'),knowledge_note:t('Desant una nota','Saving a note'),notes:t('Fent servir les notes','Using the notes'),todowrite:t('Organitzant els passos','Organising the steps'),todoread:t('Organitzant els passos','Organising the steps'),office_create:t('Treballant en un document','Working on a document'),office_edit:t('Treballant en un document','Working on a document'),office_read:t('Llegint un document','Reading a document'),office_open:t('Obrint un document','Opening a document'),office_render:t('Previsualitzant un document','Previewing a document'),git_commit:t('Desant els canvis a git','Committing changes'),delegate:t('Delegant una part','Delegating a part'),question:t('Preparant una pregunta','Preparing a question'),draft:t('Preparant el lliurable','Preparing the deliverable'),analyze:t('Analitzant','Analysing'),plan:t('Planificant','Planning'),revision:t('Corregint','Revising'),reviewing:t('Revisant una acció','Reviewing an action'),review:t('Revisant el resultat','Reviewing the result'),tool_result:t('Comprovació acabada','Check complete'),working:t('Treballant','Working'),done:t('Enllestit','Complete'),completed:t('Pas completat','Step complete'),started:t('Començant','Starting')})[value]||(/^[\w.:-]+$/.test(value||'')?t('Fent servir una eina','Using a tool'):value);}
  async function load(){mount();root.gregalWinds.watchNews?.(list=>heardNews(list).catch(fail));const version=++loadVersion;try{const [winds,squads,chats,tasks,meta]=await Promise.all([call('/api/winds'),call('/api/winds/squads'),call('/api/winds/rotllanes'),call('/api/winds/tasks?encarrecs=1'),call('/api/winds/meta')]);if(version!==loadVersion)return;root.gregalWinds.setAvatarTheme?.(winds.avatarTheme);state.winds=winds.winds||[];state.squads=squads.squads||[];state.chats=chats.rotllanes||[];state.tasks=tasks.tasks||[];state.meta=meta.meta||{};await Promise.all([refreshProjects(),refreshSolo(),refreshCodeChats()]);if(!remoteOn){remoteOn=true;remoteWatch();}
-  if(!state.restoredDraft&&!location.hash){
-   state.restoredDraft=true;
-   let saved;try{saved=JSON.parse(sessionStorage.getItem(draftKey));}catch{}
-   if(saved){
-    const wind=state.winds.find(w=>w.id===saved.wind),chat=state.chats.find(c=>c.id===saved.chat);
-    try{if(wind)await talkTo(wind,saved.chat);else if(chat)await openChat(chat);}catch{}
-    state.draft=typeof saved.draft==='string'?saved.draft:'';
-   }
+  if(version!==loadVersion)return;
+  if(pendingChatDraft){
+   const saved=pendingChatDraft;
+   const wind=state.winds.find(w=>w.id===saved.wind),chat=state.chats.find(c=>c.id===saved.chat);
+   try{if(wind)await talkTo(wind,saved.chat);else if(chat)await openChat(chat);}catch{}
+   if(version!==loadVersion)return;
+   pendingChatDraft=null;
+   if(state.view==='home'||(state.view==='chat'&&state.active?.id===saved.chat))state.draft=saved.draft;
   }
-  render();openFromHash();}catch(e){render();fail(e);}}
+  render();openFromHash();}catch(e){
+   if(version!==loadVersion)return;
+   if(pendingChatDraft&&state.view==='home')state.draft=pendingChatDraft.draft;
+   pendingChatDraft=null;
+   render();fail(e);
+  }
+ }
  // #notes obre les notes; #notes-capture, amb la captura ràpida a punt (drecera Ctrl+Alt+N de l'escriptori).
  function openFromHash(){
   const h=location.hash;

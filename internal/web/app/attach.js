@@ -133,6 +133,7 @@ export const attach = {
       '<span data-i18n="' + clau + 'Hint">' + esc(T(clau + 'Hint')) + '</span></span></button>';
     this.box.innerHTML =
       opcio('img', 'image', 'attach.images') +
+      opcio('design', 'palette', 'attach.design') +
       opcio('studio', 'sparkles', 'attach.studio') +
       opcio('doc', 'office', 'attach.document') +
       opcio('folder', 'fitxers', 'attach.projectFolder') +
@@ -145,6 +146,7 @@ export const attach = {
         const a = b.dataset.a;
         this.tanca();
         if (a === 'img') $('imgPick').click();
+        if (a === 'design') window.gregalDesign();
         if (a === 'studio') window.gregalStudio();
         if (a === 'doc') $('docPick')?.click();
         if (a === 'folder') this.triaCarpeta();

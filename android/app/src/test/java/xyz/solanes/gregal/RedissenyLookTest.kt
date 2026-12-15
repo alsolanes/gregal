@@ -61,6 +61,61 @@ class RedissenyLookTest {
         File("build/redisseny/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    @Test fun topicTitlesDistinguishSourcesWithoutPrintingCredentials() {
+        assertEquals("Analitza canals.", topicTitle("Analitza http://127.0.0.1:18246/demo/canals."))
+        assertEquals("Analitza preus", topicTitle("Analitza http://localhost:3000/demo/preus?secret=hidden"))
+        assertEquals("Prova exemple.cat/taller", topicTitle("Prova https://me:key@www.exemple.cat/taller?s=hidden#top"))
+        assertEquals("exemple.cat", topicTitle("https://exemple.cat/p/private"))
+        assertEquals("Títol normal", topicTitle("Títol normal"))
+    }
+
+    @Test fun tableKeepsEveryColumnAndEveryRowLabel() {
+        val widths = listOf(88, 84, 84, 88, 144)
+        assertEquals(listOf(listOf(0, 1, 2), listOf(0, 3, 4)), tablePages(widths, 220))
+        for (dp in listOf(0, 86, 175, 300, 970)) {
+            val pages = tablePages(widths, dp)
+            assertTrue(pages.all { it.first() == 0 })
+            assertEquals((1..4).toList(), pages.flatMap { it.drop(1) })
+        }
+        assertEquals(3, tableColumnWidths(listOf("A", "B"), listOf(listOf("a", "b", "c"))).size)
+    }
+
+    @Test fun tableOnPhoneMovesToWholeAmountsByButtonOrSwipe() {
+        ui.setContent {
+            MaterialTheme {
+                Box(Modifier.width(326.dp)) {
+                    MdTable(listOf("Canal", "Visites", "Reserves", "Conversió", "Cost per reserva"),
+                        listOf(listOf("Cercadors", "500", "40", "8,00 %", "3,00 €")))
+                }
+            }
+        }
+        ui.onNodeWithText("500").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Següent").performClick()
+        ui.waitForIdle()
+        // TalkBack only sees the current page, never the preloaded one.
+        ui.onNodeWithText("Cercadors").assertIsDisplayed()
+        ui.onNodeWithText("500").assertDoesNotExist()
+        ui.onNodeWithText("8,00 %").assertIsDisplayed()
+        ui.onNodeWithText("3,00 €").assertIsDisplayed()
+        ui.onNodeWithTag("table-pages").performTouchInput { swipeRight() }
+        ui.waitForIdle()
+        ui.onNodeWithText("500").assertIsDisplayed()
+    }
+
+    @Test fun threadDetailsAreSearchableAndNeverShowInternalMessageCountsOrDirectories() {
+        val topic = WindThread("gregal", "one", "Crea un joc", msgs = 45, requests = 2,
+            webTitle = "Els sis tresors", project = "folder:C:\\privat\\projectes\\tresors-mar")
+        val rows = topicInbox(emptyList(), listOf(topic), winds, "tresors") { "one" }
+        assertEquals("Gregal · Els sis tresors", rows.single().preview)
+        assertEquals("Gregal · tresors-mar", threadSubtitle("ca", "Gregal", topic.copy(webTitle = "")))
+        val safe = topic.copy(webTitle = "/p/private/index.html", project = "named:internal-id")
+        assertEquals("Gregal · 2 peticions", threadSubtitle("ca", "Gregal", safe))
+        assertEquals("Gregal · 1 request", threadSubtitle("en", "Gregal", safe.copy(requests = 1)))
+        assertEquals("Gregal", threadSubtitle("ca", "Gregal", safe.copy(requests = 0)))
+        assertEquals("", threadDetail("ca", safe.copy(msgs = 28, requests = 0)))
+        assertEquals("1 petició", threadDetail("ca", safe.copy(msgs = 28, requests = 1)))
+    }
+
     @Test fun topicRowsKeepThreadIdentity() {
         val live = listOf(VentsInboxRow("wind:gregal", "Gregal", "preview", winds.take(1), 10))
         val old = WindThread("gregal", "one", "Portada del refugi", "2026-12-10T09:00:00Z")

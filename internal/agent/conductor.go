@@ -64,7 +64,7 @@ type Conductor struct {
 
 // PasModel fa el pas que demana OrdrePasModel: en streaming (encara que
 // ningú pinti res, cada delta és el senyal de vida del límit d'inactivitat)
-// i dins de Torn.ModelContext. Torna també el raonament, que RepPasRaonat
+// i dins de Torn.ModelContext. Torna també el raonament, que RepPasCapturat
 // ha de rebre perquè els models que l'exigeixen de tornada no rebutgin
 // l'historial. onText i onReason poden ser nil.
 //
@@ -72,7 +72,7 @@ type Conductor struct {
 // (EsperesCaiguda) abans de donar l'error al motor. Sense feina feta no
 // s'espera: un error al primer pas sol ser de configuració i s'ha de dir de
 // seguida.
-func (c *Conductor) PasModel(ctx context.Context, p Pas, specs []llm.ToolSpec, onText, onReason func(string)) (content, reasoning string, calls []llm.ToolCall, err error) {
+func (c *Conductor) PasModel(ctx context.Context, p Pas, specs []llm.ToolSpec, onText, onReason func(string)) (content string, reasoning *llm.ReasoningCapture, calls []llm.ToolCall, err error) {
 	for intent := 0; ; intent++ {
 		content, reasoning, calls, err = c.pasModel(ctx, p, specs, onText, onReason)
 		if err == nil || intent >= len(EsperesCaiguda) || c.Torn.Execucions() == 0 || ctx.Err() != nil || !caigudaProveidor(err) {
@@ -106,20 +106,20 @@ func caigudaProveidor(err error) bool {
 	return errors.As(err, &xarxa) || errors.As(err, &perm)
 }
 
-func (c *Conductor) pasModel(ctx context.Context, p Pas, specs []llm.ToolSpec, onText, onReason func(string)) (content, reasoning string, calls []llm.ToolCall, err error) {
+func (c *Conductor) pasModel(ctx context.Context, p Pas, specs []llm.ToolSpec, onText, onReason func(string)) (content string, reasoning *llm.ReasoningCapture, calls []llm.ToolCall, err error) {
 	pp, r := c.Rol()
 	stepCtx, cancel := c.Torn.ModelContext(ctx)
 	defer cancel()
 	raonament := &llm.ReasoningCapture{}
 	pctx := llm.WithReasoningCapture(llm.WithThink(stepCtx, ThinkPerPas(r.Think, p)), raonament)
 	pctx = QwenContext(pctx, pp.BaseURL, r, p.Hist, false)
-	p.Hist = GroundQwen(pp.BaseURL, r.Model, p.Hist)
-	content, calls, _, err = c.Client.ChatStreamWithToolsFO(pctx, c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r), p.Hist,
-		r.Temperature, r.MaxTokens, specs, onText, onReason, c.OnFallback)
+	messages := PrepareModelMessages(pp.BaseURL, r.Model, p.Hist)
+	content, calls, _, err = c.Client.ChatStreamWithToolsFO(pctx, c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r), messages,
+		r.Temperature, stepOutputLimit(c.Cfg, r, p.promptSize), specs, onText, onReason, c.OnFallback)
 	if err == nil && len(calls) == 0 {
-		content = CheckQwenAnswer(pctx, c.Client, c.Cfg, pp.BaseURL, r.Model, c.Dir, p.Hist, content, onText)
+		content = CheckModelAnswer(pctx, c.Client, c.Cfg, pp.BaseURL, r.Model, c.Dir, p.Hist, content, onText)
 	}
-	return content, raonament.Text(), calls, ModelError(stepCtx, err)
+	return content, raonament, calls, ModelError(stepCtx, err)
 }
 
 // Compacta fa lloc a l'historial (OrdreCompacta) i n'alimenta el motor.
@@ -158,18 +158,20 @@ func (c *Conductor) Decisio(ctx context.Context, p Pas, onText func(string)) (st
 	dctx, cancel := context.WithTimeout(llm.WithThink(ctx, ThinkPerPas(r.Think, p)), TimeoutDecisio)
 	defer cancel()
 	prim, fb := c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r)
+	messages := p.Hist
 	if p.Ordre == OrdreSintesi {
-		p.Hist = GroundQwen(pp.BaseURL, r.Model, p.Hist)
+		dctx = QwenContext(dctx, pp.BaseURL, r, p.Hist, true)
+		messages = PrepareModelMessages(pp.BaseURL, r.Model, p.Hist)
 	}
 	var out string
 	var err error
 	if onText != nil {
-		out, _, _, err = c.Client.ChatStreamWithToolsFO(dctx, prim, fb, p.Hist, r.Temperature, r.MaxTokens, nil, onText, nil, c.OnFallback)
+		out, _, _, err = c.Client.ChatStreamWithToolsFO(dctx, prim, fb, messages, r.Temperature, r.MaxTokens, nil, onText, nil, c.OnFallback)
 	} else {
-		out, _, err = c.Client.ChatFO(dctx, prim, fb, p.Hist, r.Temperature, r.MaxTokens, c.OnFallback)
+		out, _, err = c.Client.ChatFO(dctx, prim, fb, messages, r.Temperature, r.MaxTokens, c.OnFallback)
 	}
 	if err == nil && p.Ordre == OrdreSintesi {
-		out = CheckQwenAnswer(dctx, c.Client, c.Cfg, pp.BaseURL, r.Model, c.Dir, p.Hist, out, onText)
+		out = CheckModelAnswer(dctx, c.Client, c.Cfg, pp.BaseURL, r.Model, c.Dir, p.Hist, out, onText)
 	}
 	return out, err
 }

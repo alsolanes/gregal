@@ -87,4 +87,34 @@ test('apk publishes the release build, not debug', () => {
   assert.match(src, /'assembleRelease'/);
   assert.match(src, /apk\/release'/);
   assert.doesNotMatch(src, /'assembleDebug'/);
+  assert.doesNotMatch(src, /--clobber/);
+});
+
+test('release packaging refuses the signed test app, stale versions and wrong splits', () => {
+  const version = lib.ventsVersion(real().android);
+  const metadata = {
+    applicationId: 'xyz.solanes.gregal.vents', variantName: 'release',
+    elements: lib.ANDROID_APKS.map(({ abi }) => ({
+      outputFile: lib.androidApkFrom(version.name, abi, true),
+      versionCode: version.code, versionName: version.name,
+      filters: abi ? [{ filterType: 'ABI', value: abi }] : [],
+    })),
+  };
+  lib.checkApkBuild(metadata, version, true);
+  const reject = patch => assert.throws(() => lib.checkApkBuild({ ...metadata, ...patch }, version, true));
+  reject({ applicationId: metadata.applicationId + '.scrolltest' });
+  reject({ variantName: 'debug' });
+  reject({ elements: metadata.elements.slice(1) });
+  reject({ elements: metadata.elements.map(e => ({ ...e, versionCode: version.code - 1 })) });
+  reject({ elements: metadata.elements.map(e => ({ ...e, filters: [] })) });
+});
+
+test('uploads fill only missing files in the matching draft', () => {
+  const tag = 'v1.2.3';
+  const assets = [{ name: 'mobile.apk', sha256: 'aa' }, { name: 'version.json', sha256: 'bb' }];
+  const draft = { tagName: tag, isDraft: true, assets: [{ name: 'mobile.apk', digest: 'sha256:aa' }] };
+  assert.deepEqual(lib.pendingAndroidAssets(draft, tag, assets), assets.slice(1));
+  assert.throws(() => lib.pendingAndroidAssets(draft, 'v1.2.4', assets));
+  assert.throws(() => lib.pendingAndroidAssets({ ...draft, isDraft: false }, tag, assets));
+  assert.throws(() => lib.pendingAndroidAssets(draft, tag, [{ name: 'mobile.apk', sha256: 'cc' }]));
 });

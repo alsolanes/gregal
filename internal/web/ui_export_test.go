@@ -7,7 +7,35 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
+
+func TestUIStaticCacheIsScopedToCurrentVersion(t *testing.T) {
+	first := fstest.MapFS{"app/a.js": {Data: []byte("v1")}}
+	second := fstest.MapFS{"app/a.js": {Data: []byte("v2")}}
+	if uiDigest(nil, first) == uiDigest(nil, second) || uiDigest(nil, first) == uiDigest([]byte("v2"), first) {
+		t.Fatal("modifying a module or just the HTML must invalidate the build")
+	}
+	if linkedUI() == "" {
+		t.Fatal("incomplete embedded assets")
+	}
+	s, _ := companionTestServer(t)
+	h := s.Hub().mux()
+	query := "?fgv=" + newUIBuild().version
+	for path, immutable := range map[string]bool{
+		"/app/rail.js" + query: true, "/app/rail.css" + query: true,
+		"/app/rail.js": false, "/app/rail.js?fgv=old": false,
+		"/app/rail.js" + query + "&other=1": false, "/vents/" + query: false, "/": false,
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		cache := rec.Header().Get("Cache-Control")
+		if rec.Code != 200 || strings.Contains(cache, "immutable") != immutable ||
+			immutable && !strings.Contains(cache, "private") || !immutable && !strings.Contains(cache, "no-cache") {
+			t.Errorf("%s → %d, cache=%q", path, rec.Code, cache)
+		}
+	}
+}
 
 // La web exportada per a l'escriptori és, fitxer a fitxer, la que serveix el servidor.
 func TestExportUIMatchesWhatTheServerServes(t *testing.T) {

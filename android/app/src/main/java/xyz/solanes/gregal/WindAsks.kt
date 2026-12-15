@@ -83,6 +83,17 @@ internal fun extractChoices(text: String): List<String> {
 }
 
 /** El missatge sense el bloc de respostes ràpides (també si encara arriba en directe i no s'ha tancat). */
+/** Keep incomplete metadata out of the streaming reply, including a split
+ * opening fence. Ordinary fenced code is shown as soon as its language is known. */
+internal fun windVisibleText(text: String, streaming: Boolean): String {
+    if (!streaming) return withoutChoices(text)
+    val header = text.substringAfterLast('\n').trimStart().lowercase()
+    val partial = header.isNotEmpty() && header.startsWith('`') &&
+        listOf("```choices", "```gregal-web").any { it.startsWith(header) }
+    val visible = if (partial) text.substringBeforeLast('\n', "") else text
+    return withoutChoices(visible).substringBefore("```gregal-web").trimEnd()
+}
+
 internal fun withoutChoices(text: String): String {
     val start = text.lastIndexOf("```choices")
     if (start < 0) return text

@@ -43,6 +43,59 @@ func ParallelSafe(name string) bool {
 	return false
 }
 
+// RunExecutions reuses identical, side-effect-free local reads within a
+// single parallel batch. Preserve each call's identity for progress, results
+// and permission accounting. There is no cache across steps or mutations.
+func RunExecutions(calls []llm.ToolCall, run func(int, llm.ToolCall) Execucio) []Execucio {
+	return RunReadBatch(calls, nil, func(r Execucio, c llm.ToolCall) Execucio {
+		r.Call = c
+		return r
+	}, run)
+}
+
+// RunReadBatch is the typed version shared with the TUI and loop adapters.
+// Decisions must already be complete. Rebind the result to the original call
+// before emitting any per-call completion. Parallelism is bounded by RunCalls.
+func RunReadBatch[R any](calls []llm.ToolCall, skip func(int) bool, reuse func(R, llm.ToolCall) R, run func(int, llm.ToolCall) R) []R {
+	if len(calls) < 2 {
+		return RunCalls(calls, skip, run)
+	}
+	type query struct{ name, args string }
+	seen := map[query]int{}
+	var repeats map[int]int
+	for i, c := range calls {
+		if skip != nil && skip(i) {
+			continue
+		}
+		switch c.Function.Name {
+		case "read", "grep", "glob", "symbols":
+			k := query{c.Function.Name, c.Function.Arguments}
+			if j, ok := seen[k]; ok {
+				if repeats == nil {
+					repeats = make(map[int]int)
+				}
+				repeats[i] = j
+			} else {
+				seen[k] = i
+			}
+		default:
+			// Even a parallel-safe delegate may change the workspace.
+			clear(seen)
+		}
+	}
+	if len(repeats) == 0 {
+		return RunCalls(calls, skip, run)
+	}
+	out := RunCalls(calls, func(i int) bool {
+		_, duplicate := repeats[i]
+		return duplicate || (skip != nil && skip(i))
+	}, run)
+	for i, original := range repeats {
+		out[i] = reuse(out[original], calls[i])
+	}
+	return out
+}
+
 // RunCalls executa les crides: les seguides que són ParallelSafe alhora,
 // la resta seqüencialment; torna els resultats en l'ordre de calls.
 // skip(i) == true vol dir que la crida i no s'executa (ja té resposta:

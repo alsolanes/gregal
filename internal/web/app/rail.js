@@ -18,7 +18,10 @@
     general: 'M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z',
     codi: 'M4 5h16v14H4z M8 9l3 3-3 3 M13 15h3',
     vents: 'M3 8h10a3 3 0 1 0-3-3 M3 12h15a3 3 0 1 1-3 3 M3 16h7',
-    docs: 'M13 4v16 M17 4v16 M19 4h-9.5a4.5 4.5 0 0 0 0 9H13',
+    design: 'M12 3l9 5-9 5-9-5z M3 12l9 5 9-5 M3 16l9 5 9-5',
+    docs: 'M5 3h9l5 5v13H5Z M14 3v6h5 M9 13h6 M9 17h4',
+    persistent: 'M12 12c-2.8-3.8-4.1-5.3-6.1-5.3a5.3 5.3 0 0 0 0 10.6c2 0 3.3-1.5 6.1-5.3s4.1-5.3 6.1-5.3a5.3 5.3 0 0 1 0 10.6c-2 0-3.3-1.5-6.1-5.3Z',
+    news: 'M5 5h16v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9h2 M5 5v13c0 1.5-.6 2-1 2 M9 9h4v4H9Z M16 9h2 M16 12h2 M9 16h9',
     notes: 'M5 4h14v10l-6 6H5z M13 20v-6h6',
     navegador: 'M3 12h18 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 3c5 5 5 13 0 18-5-5-5-13 0-18',
   };
@@ -37,6 +40,9 @@
         clic: () => { if (PRODUCT_ACTUAL !== 'codi') location.href = window.gregalDesktop ? '/' : '/codi/'; else tancaDocs(); } },
       { id: 'docs', key: 'nav.docs', alt: 'Docs', actiu: docsOn,
         clic: () => window.gregalDocs && window.gregalDocs.home && window.gregalDocs.home() },
+      { id: 'design', key: 'attach.design', alt: 'Estudi gràfic', clic: () => window.gregalDesign?.() },
+      { id: 'news', key: 'home.news', alt: 'Notícies', clic: () => window.gregalNews?.open() },
+      { id: 'persistent', key: 'home.persistent', alt: 'Persistent', clic: () => window.gregalPersistent?.() },
       { id: 'notes', key: 'notes.title', alt: 'Notes', premut: () => document.body.classList.contains('qn-on'),
         clic: () => window.gregalQuickNotes && window.gregalQuickNotes.toggle() },
     ];
@@ -80,15 +86,41 @@
     return {el,b,label};
   });
   document.body.append(nav);
+  // Keep the main workspaces discoverable without opening the overflow
+  // menu. Both sets use the same routes, including the native desktop URL.
+  const shortcuts = [];
+  if (PRODUCT_ACTUAL === 'codi' || PRODUCT_ACTUAL === 'vents') {
+    const side = document.getElementById('side');
+    const strip = document.createElement('nav');
+    strip.id = 'studioSpaces';
+    for (const id of ['codi', 'vents', 'design', 'docs', 'news', 'persistent']) {
+      const {el} = botons.find(item => item.el.id === id);
+      const b = boto(el);
+      const label = document.createElement('span');
+      b.append(label);
+      strip.append(b);
+      shortcuts.push({el,b,label});
+    }
+    const brand = side?.querySelector('.brand');
+    if (brand) {
+      brand.after(strip);
+      document.body.classList.add('studio-spaces');
+    }
+  }
   let anchor;
   function pinta() {
+    document.getElementById('studioSpaces')?.setAttribute('aria-label', T('product.switch','Espais'));
     nav.setAttribute('aria-label', T('rail.label','Espais de Gregal'));
-    for (const {el,b,label} of botons) {
-      label.textContent = el.id === 'docs' ? 'Gregal Docs' : T(el.key,el.alt);
+    for (const {el,b,label} of [...botons, ...shortcuts]) {
+      const full = el.id === 'docs' ? 'Gregal Docs' : T(el.key,el.alt);
+      label.textContent = b.closest('#studioSpaces') && el.id === 'docs' ? 'Docs' :
+        el.id === 'design' && b.closest('#studioSpaces') ? T('home.studio','Estudi') : full;
+      b.title = full;
       if (el.actiu) b.setAttribute('aria-current', el.actiu() ? 'page' : 'false');
       if (el.premut) b.setAttribute('aria-pressed',String(el.premut()));
     }
   }
+  pinta();
   nav.addEventListener('beforetoggle', e => anchor?.setAttribute('aria-expanded',String(e.newState === 'open')));
   nav.addEventListener('keydown', e => {
     const i = botons.findIndex(({b}) => b === document.activeElement);

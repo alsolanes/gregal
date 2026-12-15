@@ -76,7 +76,7 @@ Goal: the home screen is Gregal's thread (WindConversation(home = true) in Compa
 8. The update prompt must not be a modal on launch (Updater.kt): use a quiet row in the drawer or a notification.
 
 Rules: edit Strings.kt by hand (ca/en parity with internal/web/app/i18n.js), never run regen-strings.py; keep
-light and dark palettes AA; set ANDROID_HOME=C:\Users\alsol\AppData\Local\Android\Sdk and run
+light and dark palettes AA; set ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk and run
 ./gradlew testDebugUnitTest; check on the emulator (Medium_Phone_API_36) against a sandbox server
 (GREGAL_DATA_DIR/GREGAL_AUTH/GREGAL_MEMORY in Temp, adb reverse tcp:8097 tcp:<port>) and take screenshots next to
 the mockups; no Co-Authored-By lines; do not push or release.

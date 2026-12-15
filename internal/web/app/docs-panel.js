@@ -4,6 +4,7 @@
 // El botó «Gregal Docs» de la barra lateral hi obre l'inici (doc-home.js).
 import { idioma } from './i18n.js';
 import { parseFrame } from './runs.js';
+import { importTypes, importIssue, saveError, chooseExport, confirmImport, libraryDrop } from './docs-files.js';
 
 const $ = id => document.getElementById(id);
 const tx = (ca, en) => (idioma() === 'en' ? en : ca);
@@ -17,9 +18,39 @@ const state = { id: '', visible: false, scope: '', kind: '', title: '', theme: '
 // és sempre.
 const standalone = !!window.gregalDocsStandalone;
 let studio = false;
-// Els fitxers d'Office que «Fitxer → Obre» converteix en un document viu (POST /api/docs/import).
-const IMPORT_TYPES = '.docx,.docm,.dotx,.dotm,.pptx,.pptm,.potx,.potm,.xlsx,.xlsm,.xltx,.xltm';
-let ctrl = null;
+let ctrl = null, live = null;
+const extras = () => window.gregalDocWorkspace;
+function cleanup() {
+  ctrl?.abort();
+  clearDrag?.();
+  state.ai?.destroy?.();
+  state.ai=null;
+  const chat=$('docsAI');
+  if(chat?.dataset)delete chat.dataset.doc;
+  releaseView();
+}
+function releaseView() {
+  live?.ui?.destroy();
+  live?.view.destroy?.();
+  live?.edit.destroy?.();
+  live = null;
+}
+async function flush() {
+  const active = live;
+  if (!active?.view.flush) return true;
+  try {
+    const saved = await active.view.flush();
+    return live === active && saved !== false && !active.view.dirty;
+  } catch (e) {
+    if (live === active) active.edit.error(e.message || String(e));
+    return false;
+  }
+}
+function afterSave(fn) {
+  if (live?.view.dirty) return flush().then(ok => { if (ok) return fn(); });
+  return fn();
+}
+
 
 const pane = document.createElement('aside');
 pane.id = 'docsPanel';
@@ -28,10 +59,11 @@ pane.innerHTML = '<header><button id="docsHome" type="button"></button><button i
   '<span id="docsKind" aria-hidden="true"></span><select id="docsList"></select><input id="docsRename" type="text" maxlength="200" hidden>' +
   '<span class="ds-spacer"></span><button id="docsTheme" type="button" aria-haspopup="dialog" aria-expanded="false"></button><a id="docsDownload"></a><button id="docsAIBtn" type="button"></button>' +
   '<button id="docsExpand" type="button"></button><button id="docsWindow" type="button"></button><button id="docsClose" type="button">×</button></header>' +
-  '<div id="docsFileMenu" role="menu" hidden></div><input id="docsImportFile" type="file" hidden accept="' + IMPORT_TYPES + '">' +
+  '<div id="docsFileMenu" role="menu" hidden></div><input id="docsImportFile" type="file" hidden ' + (standalone ? '' : 'multiple ') + 'accept="' + importTypes + '">' +
   '<div id="docsThemes" role="dialog" hidden></div><input id="docsThemeFile" type="file" hidden accept=".thmx,.dotx,.docx,.dotm,.docm,.potx,.pptx,.potm,.pptm,.xltx,.xlsx,.xml">' +
   '<div id="docsMain"><div id="docsBody" class="body"></div><aside id="docsAI" hidden></aside></div>';
 $('workbench').append(pane);
+const clearDrag = extras() ? libraryDrop(pane, tx, importFiles) : null;
 const style = document.createElement('style');
 // Les icones del panell són màscares: es pinten amb currentColor o amb el
 // color del tipus de document, en tots els temes.
@@ -220,6 +252,33 @@ const studioCss = document.createElement('link');
 studioCss.rel = 'stylesheet';
 studioCss.href = '/app/docs-studio.css';
 document.head.append(studioCss);
+const workspaceCSS = document.createElement('link');
+workspaceCSS.rel = 'stylesheet';
+workspaceCSS.href = '/app/docs-workspace.css';
+document.head.append(workspaceCSS);
+let libraryButton=null;
+if(!standalone&&extras()){
+  const libraryCSS=document.createElement('link');
+  libraryCSS.rel='stylesheet';libraryCSS.href='/app/docs-library.css';
+  document.head.append(libraryCSS);
+  const title=tx('Biblioteca','Library');
+  libraryButton=extras().button('folder',title,()=>showLibrary(),title);
+  libraryButton.id='docsLibrary';libraryButton.hidden=true;
+  $('docsFile').after(libraryButton);
+}
+async function showLibrary(initial='all',startScope='mine'){
+  const active=ctrl;
+  if(!active||active.signal.aborted||state.id||!extras()||standalone)return;
+  closeFileMenu();
+  const st=G().state||{};
+  const project=window.gregalProduct==='codi'&&G().viewActual?.()!=='vents'&&st.cwd?(st.project||st.cwd):'';
+  try{
+    const {openLibrary}=await import('./docs-library.js');
+    if(ctrl!==active||active.signal.aborted)return;
+    openLibrary({pane,t:tx,ui:extras(),open,home,api:G().api,signal:active.signal,project,initial,startScope});
+  }catch(e){if(!active.signal.aborted)notice(String(e.message||e),true);}
+}
+
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set: (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* sense desar */ } },
@@ -232,9 +291,9 @@ function setStudio(on) {
   if (standalone) document.body?.classList.toggle('docs-standalone', true);
   $('docsAI').hidden = true;
 }
-function close() { ctrl?.abort(); state.visible = false; pane.hidden = true; setStudio(false); }
+function close() { return afterSave(() => { cleanup(); state.visible = false; pane.hidden = true; setStudio(false); }); }
 // Només la × (la persona) ho avisa: el lateral d'un xat de vent (126) no el torna a obrir sol.
-$('docsClose').onclick = () => { close(); document.dispatchEvent(new CustomEvent('gregal:docsclosed')); };
+$('docsClose').onclick = () => afterSave(() => { close(); document.dispatchEvent(new CustomEvent('gregal:docsclosed')); });
 $('docsList').onchange = e => open(e.target.value, state.scope);
 $('docsHome').onclick = () => home();
 $('docsExpand').onclick = () => { setStudio(true); if (state.id) mountAI(); };
@@ -255,10 +314,36 @@ $('docsDownload').onclick = e => {
   const href = $('docsDownload').href;
   return save(href, new URL(href, location.href).searchParams.get('name'));
 };
+function notice(message,bad=false){
+  if(bad&&live?.ui){live.ui.error(message);return;}
+  if(!extras()){if(bad)G().sys(message);return;}
+  pane.querySelector('.gf-status')?.remove();
+  const status=extras().element('div','gf-status',message);
+  status.setAttribute('role',bad?'alert':'status');
+  if(bad)status.classList.add('gf-fail');
+  pane.append(status);
+  setTimeout(()=>status.remove(),bad?9000:3400);
+}
+
 async function save(href, name) {
+  const snapshot=live;
+  if (live?.view.flush && !await flush()) return;
+  if(snapshot!==live||!state.id)return;
   try {
+    const native=window.gregalDesktop?.saveDocCopy;
+    if(native&&live?.ui){
+      const params=new URL(href,location.href).searchParams;
+      const format=params.get('format'),sheet=params.get('sheet');
+      const session=window.gregalSession||'default';
+      const version=Math.max(live.revision||0,live.ui.version||0,live.view.version||0);
+      const result=await native({name:state.title,format,version,session,id:state.id,scope:state.scope,...(sheet?{sheet}:{})});
+      if(snapshot!==live||result?.canceled)return;
+      if(!result?.ok)throw Error(saveError(result?.error,format,tx));
+      notice(tx('Còpia desada','Copy saved')+' · '+format.toUpperCase());
+      return;
+    }
     const r = await G().api(href);
-    if (!r.ok) throw new Error((await r.text()) || ('HTTP ' + r.status));
+    if (!r.ok) throw new Error((await r.json().catch(()=>({}))).error || ('HTTP ' + r.status));
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement('a');
     a.href = url;
@@ -266,8 +351,22 @@ async function save(href, name) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch (err) {
-    G().sys(String(err.message || err));
+    if(snapshot===live)notice(String(err.message || err),true);
   }
+}
+
+function saveAs() {
+  if(!live?.ui||!state.id||!extras())return;
+  closeFileMenu();closeThemes();
+  const snapshot=live;
+  chooseExport({pane,t:tx,ui:extras(),name:state.title,kind:state.kind,signal:ctrl.signal,pdf:!!live.ui.pdf,save:ext=>{
+    if(snapshot!==live)return;
+    if(ext==='pdf')return (live.ui.pdf||live.ui.print)();
+    const name=state.title+'.'+ext;
+    const sheet=live.view.sheetID;
+    const param=sheet&&['csv','tsv'].includes(ext)?'&sheet='+encodeURIComponent(sheet):'';
+    return save(withScope('/api/docs/'+encodeURIComponent(state.id)+'/export?format='+ext+'&name='+encodeURIComponent(name)+param,state.scope),name);
+  }});
 }
 // Una finestra pròpia per al document (/app/doc/{id}), i el panell es tanca.
 // A l'escriptori la crea el procés principal, una per document; al
@@ -307,6 +406,7 @@ async function loadThemes(signal) {
 }
 
 async function chooseTheme(name) {
+  if (live?.view.dirty && !await flush()) return;
   const r = await G().api(withScope('/api/docs/' + encodeURIComponent(state.id) + '/theme', state.scope), {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: name }),
   });
@@ -479,13 +579,22 @@ function renderFileMenu() {
   };
   const sep = () => { const h = document.createElement('hr'); h.hidden = !doc; return h; };
   const items = [
-    item('file-open', tx("Obre un fitxer d'Office…", 'Open an Office file…'), () => $('docsImportFile').click(), tx('Word, PowerPoint o Excel, com a document viu', 'Word, PowerPoint or Excel, as a live document')),
+    item('file-open', tx('Obre un fitxer…', 'Open a file…'), () => $('docsImportFile').click(), 'Ctrl + O'),
     sep(),
     item('file-dup', tx('Fes-ne una còpia', 'Make a copy'), duplicate),
     item('file-rename', tx('Canvia el nom…', 'Rename…'), startRename),
-    item('file-download', label() + ' (.' + format + ')', () => $('docsDownload').onclick({ preventDefault() {} })),
+    extras() ? item('file-download', tx('Desa una còpia…','Save a copy…'), saveAs, 'Ctrl + Shift + S') :
+      item('file-download', label() + ' (.' + format + ')', () => $('docsDownload').onclick({ preventDefault() {} })),
+    ...(extras() ? [
+      ...(state.kind === 'doc' && live?.ui?.paper ? [item('extra-paper', tx('Configuració de pàgina…', 'Page setup…'), live.ui.paper)] : []),
+      ...(live?.ui?.pdf ? [item('extra-pdf',tx('Desa en PDF…','Save as PDF…'),live.ui.pdf)] : []),
+      item('extra-print', live?.ui?.pdf ? tx('Imprimeix…','Print…') : tx('Imprimeix o desa en PDF…', 'Print or save as PDF…'), () => live?.ui?.print()),
+      item('extra-history', tx('Historial de versions…', 'Version history…'), () => live?.ui?.history()),
+      item('extra-comments', tx('Comentaris…', 'Comments…'), () => live?.ui?.comments()),
+      ...(live?.ui?.suggestions ? [item('extra-proposals',tx('Proposa un canvi…','Suggest a change…'),live.ui.suggestions,'Ctrl + Alt + J')] : []),
+    ] : []),
     sep(),
-    item('file-delete', tx('Esborra…', 'Delete…'), remove),
+    item('file-delete', tx('Mou a la paperera…', 'Move to trash…'), remove),
   ];
   $('docsFileMenu').replaceChildren(...items);
   $('docsFileMenu').setAttribute('aria-label', tx('Fitxer', 'File'));
@@ -512,17 +621,51 @@ $('docsFileMenu').addEventListener('keydown', e => {
   items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
 });
 
-$('docsImportFile').onchange = async e => {
-  const file = e.target.files?.[0];
-  e.target.value = '';
-  if (!file) return;
-  const scope = state.id ? state.scope : 'mine';
-  const r = await G().api(withScope('/api/docs/import?filename=' + encodeURIComponent(file.name), scope), { method: 'POST', body: file });
-  if (!r.ok) { await failed(r); return; }
-  open((await r.json()).id, scope);
+window.addEventListener?.('keydown',e=>{
+  if(pane.hidden||e.defaultPrevented||e.isComposing||e.altKey||e.shiftKey||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='o')return;
+  if(window.GregalAndroid||(!studio&&!pane.contains(e.target))||document.querySelector('dialog[open]'))return;
+  e.preventDefault();e.stopPropagation();
+  closeFileMenu();closeThemes();
+  if(!e.repeat)$('docsImportFile').click();
+},{capture:true});
+
+$('docsImportFile').onchange = e => {
+  const files=Array.from(e.target.files||[]);
+  e.target.value='';
+  return importFiles(files);
 };
 
+let importing=null;
+async function importFiles(files,drop=false){
+  if(!files.length||!ctrl||ctrl.signal.aborted||importing===ctrl)return;
+  if(files.length>20){notice(tx('Importa fins a 20 fitxers alhora.','Import up to 20 files at once.'),true);return;}
+  const scope=state.id?state.scope:'mine',my=ctrl;
+  const upload=async file=>{
+    const why=importIssue(file,tx);
+    if(why)throw Error(why);
+    const r=await G().api(withScope('/api/docs/import?filename='+encodeURIComponent(file.name),scope), {method:'POST',body:file,signal:my.signal});
+    if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||r.statusText||`HTTP ${r.status}`);
+    return (await r.json()).id;
+  };
+  const finish=ids=>{
+    if(my!==ctrl||my.signal.aborted||!ids.length)return;
+    if(ids.length===1)return open(ids[0],scope);
+    if(state.id)return list();
+    return home().then(()=>notice(tx(`S’han importat ${ids.length} fitxers`,`${ids.length} files imported`)));
+  };
+  if(live?.view.dirty&&!await flush())return;
+  if(ctrl!==my||my.signal.aborted)return;
+  if(extras()&&(files.length>1||drop))return confirmImport({pane,t:tx,files,ui:extras(),signal:my.signal,scope,upload,finish});
+  importing=my;
+  try{
+    notice(tx('Important…','Importing…'));
+    return finish([await upload(files[0])]);
+  }catch(e){if(my===ctrl&&!my.signal.aborted)notice(String(e.message||e),true);}
+  finally{if(importing===my)importing=null;}
+}
+
 async function duplicate() {
+  if (live?.view.dirty && !await flush()) return;
   const { id, scope } = state;
   const r = await G().api(withScope('/api/docs/' + encodeURIComponent(id) + '/duplicate', scope), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: tx(/^h?[aeiouàèéíòóú]/i.test(state.title) ? "Còpia d'" : 'Còpia de ', 'Copy of ') + state.title }),
@@ -571,21 +714,28 @@ function titleChanged(title) {
   state.title = title;
   setDownload(state.id, state.scope, state.kind, title);
   list();
-  if (location.pathname?.startsWith('/app/doc/')) document.title = title + ' · Gregal';
 }
 
 async function remove() {
+  if (live?.view.dirty && !await flush()) return;
   const what = { deck: tx('la presentació', 'the presentation'), sheet: tx('el full de càlcul', 'the spreadsheet') }[state.kind] || tx('el document', 'the document');
-  if (!confirm(tx('Esborrar ' + what + ' «' + state.title + '»? Ja no sortirà a la llista.', 'Delete ' + what + ' “' + state.title + '”? It will no longer be listed.'))) return;
-  const r = await G().api(withScope('/api/docs/' + encodeURIComponent(state.id), state.scope), { method: 'DELETE' });
-  if (!r.ok) { await failed(r); return; }
-  removed();
+  if(!confirm(tx('Vols moure '+what+' «'+state.title+'» a la paperera?','Move '+what+' “'+state.title+'” to trash?')))return;
+  const before=ctrl,version=live?.ui&&Math.max(live.revision||0,live.ui.version||0,live.view.version||0);
+  const url='/api/docs/'+encodeURIComponent(state.id)+(version?'?version='+version:'');
+  try{
+    const r=await G().api(withScope(url,state.scope),{method:'DELETE'});
+    if(before!==ctrl)return;
+    if(r.status===409){notice(tx('El document ha canviat. Revisa’l abans de moure’l a la paperera.','The document changed. Review it before moving it to trash.'),true);return;}
+    if(!r.ok){await failed(r);return;}
+    removed();
+  }catch(e){if(before===ctrl)notice(e.message,true);}
+
 }
 
 // removed tanca un document que ja no hi és (esborrat aquí o en una altra
 // finestra): es torna a l'inici; a la finestra pròpia, que no en té, s'avisa.
 function removed() {
-  ctrl?.abort();
+  cleanup();
   if (window.gregalDocStudio || window.gregalDocHome) { home(); return; }
   state.id = '';
   show(true);
@@ -595,17 +745,19 @@ function removed() {
   $('docsBody').replaceChildren(p);
 }
 
-$('docsWindow').onclick = () => {
+$('docsWindow').onclick = () => afterSave(() => {
   const s = window.gregalSession || 'default';
   if (window.gregalDesktop?.openDocWindow) window.gregalDesktop.openDocWindow(state.id, s, state.scope);
   else window.open(withScope('/app/doc/' + encodeURIComponent(state.id) + '?session=' + encodeURIComponent(s) + '&lang=' + idioma(), state.scope), 'gregal-doc-' + (state.scope ? state.scope + '-' : '') + state.id);
   $('docsClose').click();
-};
+});
 
 async function list() {
+  const old = ctrl;
   const r = await G().api(withScope('/api/docs', state.scope));
   if (!r.ok) return;
   const items = (await r.json()).items || [];
+  if (old !== ctrl) return;
   $('docsList').replaceChildren(...items.map(d => new Option(d.title, d.id, false, d.id === state.id)));
 }
 
@@ -620,6 +772,9 @@ function pickPhoto(id, scope, accept) {
   panel.setAttribute('aria-label',tx('Insereix una imatge','Insert an image'));
   panel.innerHTML = `<header><strong>${tx('Insereix una imatge','Insert an image')}</strong>
     <button type="button" class="ds-dismiss" aria-label="${tx('Tanca','Close')}">×</button></header>
+    <button type="button" class="ds-design" hidden><canvas aria-hidden="true"></canvas>
+      <span><strong>${tx('Crea amb l’Estudi gràfic','Create in Design studio')}</strong>
+      <small>${tx('Plantilles, cartells i dissenys desats','Templates, posters and saved designs')}</small></span><i aria-hidden="true">↗</i></button>
     <button type="button" class="ds-local">＋ ${tx('Tria del dispositiu','Choose from device')}</button>
     <input type="file" accept="image/png,image/jpeg,image/gif" hidden>
     <form><input type="search" required maxlength="160" placeholder="${tx('Cerca fotos a Wikimedia Commons','Search Wikimedia Commons')}" aria-label="${tx('Cerca imatges','Search images')}">
@@ -633,10 +788,16 @@ function pickPhoto(id, scope, accept) {
     urls.splice(0).forEach(url=>URL.revokeObjectURL(url));
     grid.replaceChildren();
   }
-  async function choose(f) {
-    panel.close();
-    if (state.id!==id || state.scope!==scope || !state.visible) return;
-    try { await accept(f); } catch(e) { G().sys(e.message); }
+  const activeView=live;
+  async function choose(f,options) {
+    if(panel.open)panel.close();
+    if (state.id!==id || state.scope!==scope || !state.visible || live!==activeView) return false;
+    try { return await accept(f,options); } catch(e) { G().sys(e.message);return false; }
+  }
+  if(window.gregalDesign && q('.ds-design')){
+    const studio=q('.ds-design');studio.hidden=false;
+    window.gregalDesignPreview?.(studio.querySelector('canvas'),0);
+    studio.onclick=()=>{panel.close();window.gregalDesign(null,undefined,choose);};
   }
   q('.ds-dismiss').onclick = ()=>panel.close();
   q('.ds-local').onclick = ()=>file.click();
@@ -688,15 +849,30 @@ function blockEdits(id, scope, kind) {
     return { status: r.status, body: await r.json().catch(() => ({ error: r.statusText })) };
   };
   const body = v => (typeof v === 'string' ? { md: v } : kind === 'sheet' ? v : { slide: v });
-  const images = new Map(); // nom → la promesa de l'URL de la imatge
+  const images = new Map();
+  const api = async (path, method, body, signal) => {
+    const r = await G().api(withScope('/api/docs/' + encodeURIComponent(id) + path, scope), {
+      signal, method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
+    });
+    return { status: r.status, body: await r.json().catch(() => ({ error: r.statusText })) };
+  };
   return {
+    api,
+    batch: extras() && kind === 'doc' ? (edits, request_id) => api('/text', 'POST', { edits, request_id }) : null,
+    move: (block, after, base) => api('/move', 'POST', { block, after, base_version: base }),
+    status: (name, version) => { if (live?.id === id && live.scope === scope) live.ui?.status(name, version); },
+    destroy() {
+      for (const url of images.values()) url.then(u => URL.revokeObjectURL(u)).catch(() => {});
+      images.clear();
+    },
     put: (block, v, base) => send('/' + encodeURIComponent(block), 'PUT', { ...body(v), base_version: base }),
     post: (after, v) => send('', 'POST', { after, ...body(v) }),
     del: (block, base) => send('/' + encodeURIComponent(block) + '?base_version=' + base, 'DELETE'),
     notice: () => tx("L'agent ha canviat aquest bloc", 'The agent changed this block'),
     empty: () => tx('Escriu aquí…', 'Write here…'),
-    error: m => G().sys(m),
+    error: m => live?.id === id && live.ui ? live.ui.error(m) : G().sys(m),
     tx,
+    pageSetup: () => { if (live?.id === id && live.scope === scope) live.ui?.paper?.(); },
     pickImage: accept => pickPhoto(id, scope, accept),
     upload: async file => {
       const r = await G().api(withScope('/api/docs/' + encodeURIComponent(id) + '/images', scope), { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
@@ -722,13 +898,18 @@ function mountAI() {
   if (box.dataset.doc !== state.scope + ':' + state.id) {
     box.dataset.doc = state.scope + ':' + state.id;
     state.ai = st.ai(box, { id: state.id, scope: state.scope, kind: state.kind, title: state.title }, {
-      api: G().api, tx, lang: idioma(),
-      images: blockEdits(state.id,state.scope,state.kind),
+      api: G().api, tx, lang: idioma(), beforeSend: flush,
+      version: () => Math.max(live?.revision||0,live?.view.version||0,live?.ui?.version||0),
+      images: {
+        pickImage: accept => live?.edit.pickImage(accept),
+        upload: f => live?.edit.upload(f),
+      },
       // El text seleccionat dins la pàgina, si n'hi ha.
       selection: () => {
         const s = window.getSelection?.();
         const n = s?.anchorNode;
-        return s && !s.isCollapsed && n && $('docsBody').contains(n.nodeType === 1 ? n : n.parentNode) ? String(s).trim().slice(0, 4000) : '';
+        const value=s && !s.isCollapsed && n && $('docsBody').contains(n.nodeType === 1 ? n : n.parentNode) ? String(s).trim() : live?.view.selection?.()?.quote || '';
+        return value.slice(0,4000);
       },
     });
   }
@@ -746,6 +927,7 @@ const DOWNLOADS = {
 
 // setDownload posa al botó de baixar l'exportació del document, amb el títol com a nom del fitxer.
 function setDownload(id, scope, kind, title) {
+  if (window.gregalDocsStandalone) document.title = title + ' · Gregal';
   const [format, label] = DOWNLOADS[kind] || DOWNLOADS.doc;
   const a = $('docsDownload');
   a.href = withScope('/api/docs/' + encodeURIComponent(id) + '/export?format=' + format + '&name=' + encodeURIComponent(title + '.' + format), scope);
@@ -774,7 +956,7 @@ async function paint(body, scope, theme, signal) {
   ]);
   if (!r.ok) throw new Error(await r.text());
   const t = await r.json();
-  if (state.theme !== theme) return;
+  if (signal?.aborted || state.theme !== theme) return;
   for (const [k, v] of Object.entries(t.vars || {})) body.style.setProperty(k, v);
   themes.items = themes.items.filter(x => !x.name.startsWith('palette1-'));
   themes.custom = t.active?.name.startsWith('palette1-') ? t.active : null;
@@ -793,13 +975,51 @@ async function paint(body, scope, theme, signal) {
 }
 
 // write: el document és nou i s'obre amb el cursor al primer bloc.
-async function follow(id, scope, my, write, ask) {
+async function follow(id, scope, my, write, ask, streamSignal) {
   const at = path => withScope('/api/docs/' + encodeURIComponent(id) + path, scope);
-  const r = await G().api(at('/stream'), { signal: my.signal });
-  if (!r.ok) throw new Error(await r.text());
-  // El stream ja és subscrit: el document que es llegeix ara no perd cap canvi.
-  const doc = await (await G().api(at(''), { signal: my.signal })).json();
+  const modern = !!extras();
+  const r = await G().api(at(modern ? '/stream?snapshot=1' : '/stream'), { signal: streamSignal });
+  if (!r.ok) throw Object.assign(new Error(await r.text()), {status:r.status});
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  async function nextFrame() {
+    for (;;) {
+      const split = buf.indexOf('\n\n');
+      if (split >= 0) {
+        const f = parseFrame(buf.slice(0, split));
+        buf = buf.slice(split + 2);
+        if (f) return f;
+      } else {
+        const x = await rd.read();
+        if (x.done) return null;
+        buf += dec.decode(x.value, { stream: true });
+      }
+    }
+  }
+  let doc;
+  if (modern && r.headers?.get('X-Gregal-Doc-Snapshot') === '1') {
+    const frame = await nextFrame();
+    if (frame?.name !== 'snapshot' || frame.data?.id !== id) throw new Error(tx('No s’ha rebut el document', 'Missing document snapshot'));
+    doc = frame.data;
+  } else {
+    // Older servers only stream changes. Subscribe before taking a snapshot.
+    const first = await G().api(at(''), { signal: my.signal });
+    if (!first.ok) throw new Error(await first.text());
+    doc = await first.json();
+  }
   if (ctrl !== my || my.signal.aborted) return;
+  // Subscribe before replacing an editor. A failed retry keeps the visible
+  // document intact. An unchanged snapshot keeps the caret and undo stack.
+  if (live) {
+    if (modern && live.revision === doc.version) {
+      live.ui?.network(true);
+      live.ui?.event({op:'suggestions',version:doc.version,pending_suggestions:doc.pending_suggestions});
+      return watch(live);
+    }
+    // A user could have typed while the snapshot was loading.
+    if (live.view.dirty || live.view.version > doc.version) return;
+    releaseView();
+  }
   const kind = doc.kind || 'doc';
   Object.assign(state, { kind, title: doc.title });
   $('docsKind').className = 'docs-kind-' + kind;
@@ -817,35 +1037,45 @@ async function follow(id, scope, my, write, ask) {
   state.theme = doc.theme || '';
   $('docsTheme').hidden = kind === 'sheet';
   let box = $('docsBody');
-  if (view === window.gregalDocView) box = await page(box, scope, my, state.theme);
+  if (modern && kind !== 'sheet') {
+    if (view === window.gregalDocView) box.classList.toggle('doc-paper', true);
+    paint(box, scope, state.theme, my.signal).catch(() => {});
+  } else if (view === window.gregalDocView) box = await page(box, scope, my, state.theme);
   else if (kind === 'deck') await paint(box, scope, state.theme, my.signal);
+  if (ctrl !== my || my.signal.aborted) return;
   setDownload(id, scope, kind, doc.title);
+  const edit = blockEdits(id, scope, kind);
+  const v = view.view(box, doc, window.gregalMD.render, edit);
+  live = { id, scope, edit, view: v, revision:doc.version, change };
+  live.ui = extras()?.mount({ pane, box, doc, tx, edit, view: v, flush,
+    rename: startRename, getTitle: () => state.title, saveAs,
+    reopen: () => { if (ctrl === my) open(id, scope); },
+  });
   if (studio && (aiWanted() || ask)) mountAI();
   if (ask && ctrl === my && !my.signal.aborted) state.ai?.send(ask.text || ask, ask.source, true);
-  const v = view.view(box, doc, window.gregalMD.render, blockEdits(id, scope, doc.kind));
-  // Una presentació o un full de càlcul nous no tenen text on escriure.
   if (write && view === window.gregalDocView) v.focus();
-  const rd = r.body.getReader(), dec = new TextDecoder();
-  let buf = '';
-  for (;;) {
-    const x = await rd.read();
-    if (x.done) return;
-    buf += dec.decode(x.value, { stream: true });
-    let at;
-    while ((at = buf.indexOf('\n\n')) >= 0) {
-      const f = parseFrame(buf.slice(0, at));
-      buf = buf.slice(at + 2);
-      // Un canvi de tema o de títol (de la persona en una altra finestra o de
-      // l'agent) no és de cap bloc; un document esborrat ja no hi és.
-      if (f?.name === 'block' && f.data?.op === 'theme') themeChanged(f.data.theme || '');
-      else if (f?.name === 'block' && f.data?.op === 'title') titleChanged(f.data.title || '');
-      else if (f?.name === 'block' && f.data?.op === 'remove') { removed(); return; }
-      else if (f?.name === 'block') v.apply(f.data);
+  function change(c) {
+    if (!c || ctrl !== my || my.signal.aborted) return;
+    live.revision=Math.max(live.revision,c.version||0);
+    live.ui?.event(c);
+    if (c.op === 'batch') { for (const item of c.batch || []) change(item); return; }
+    if (c.op === 'theme') themeChanged(c.theme || '');
+    else if (c.op === 'title') titleChanged(c.title || '');
+    else if (c.op === 'remove') removed();
+    else if (!['comments','paper','suggestions'].includes(c.op)) v.apply(c);
+  }
+  return watch(live);
+  async function watch(active) {
+    for (;;) {
+      const frame = await nextFrame();
+      if (ctrl !== my || my.signal.aborted || live !== active || !frame) return;
+      if (frame.name === 'block') active.change(frame.data);
     }
   }
 }
 
 function show(home) {
+  if(extras())pane.querySelector('.gf-status')?.remove();
   pane.hidden = false;
   for (const b of ['docsList', 'docsDownload', 'docsWindow', 'docsAIBtn', 'docsKind', 'docsTheme', 'docsExpand', 'docsHome']) $(b).hidden = home;
   // Sense docs-ai.js (els tests, una pàgina que no el carrega) no hi ha assistent.
@@ -856,6 +1086,7 @@ function show(home) {
   stopRename();
   $('docsFile').textContent = tx('Fitxer', 'File');
   pane.classList.toggle('ds-at-home', home);
+  if(libraryButton)libraryButton.hidden=!home;
   $('docsBody').classList.toggle('doc-paper', false);
   $('workbench').append(pane);
   // Un sol panell de feina al costat del xat: l'ordinador dels vents (winds-workspace.js) es tanca.
@@ -865,10 +1096,11 @@ function show(home) {
 // opts.ask: el que s'ha demanat a la portada («Crea-ho amb Gregal»), que
 // l'assistent envia en obrir-se.
 function open(id, scope = '', write = false, opts = {}) {
-  ctrl?.abort();
+  if (live?.view.dirty) return afterSave(() => open(id, scope, write, opts));
+  cleanup();
   const my = ctrl = new AbortController();
   Object.assign(state, { id, visible: true, scope, kind: '', title: '' });
-  if (standalone) setStudio(true);
+  if (standalone || opts.studio) setStudio(true);
   show(false);
   // Els noms dels botons del mode studio (les icones les posa docs-studio.css).
   $('docsHome').innerHTML = '<span class="ds-label">' + tx('Documents', 'Documents') + '</span>';
@@ -884,17 +1116,48 @@ function open(id, scope = '', write = false, opts = {}) {
   themeButton();
   $('docsClose').setAttribute('aria-label', $('docsClose').title = tx('Tanca el document', 'Close the document'));
   list();
-  // Si el stream es talla (xarxa, o el servidor l'ha tancat perquè anàvem
-  // endarrere), es torna a llegir el document sencer.
-  follow(id, scope, my, write, opts.ask).then(
-    () => { if (ctrl === my && !my.signal.aborted) setTimeout(() => { if (ctrl === my && state.visible) open(id, scope); }, 2000); },
-    e => { if (!my.signal.aborted) G().sys(String(e.message || e)); });
+  let delay = 1000, timer, first = true;
+  const active = () => ctrl === my && !my.signal.aborted && state.visible;
+  function retry() {
+    if (!active()) return;
+    live?.ui?.network(false);
+    timer = setTimeout(connect, delay);
+    delay = Math.min(15000, Math.round(delay * 1.65));
+  }
+  my.signal.addEventListener('abort', () => clearTimeout(timer), {once:true});
+  async function connect() {
+    if (!active()) return;
+    if (live?.view.dirty && !await flush()) { retry(); return; }
+    if (!active()) return;
+    const link = new AbortController();
+    const end = () => link.abort();
+    my.signal.addEventListener('abort', end, {once:true});
+    const started = Date.now();
+    try {
+      await follow(id, scope, my, first && write, first ? opts.ask : null, link.signal);
+    } catch (error) {
+      if (!active()) return;
+      if (error?.status === 404 && live && !live.view.dirty) { removed(); return; }
+      const permanent = [400,401,403,404].includes(error?.status);
+      if (permanent || first && !live) G().sys(String(error.message || error));
+      if (permanent) { live?.ui?.network(false); return; }
+    } finally {
+      link.abort();
+      my.signal.removeEventListener('abort', end);
+    }
+    // Never replay the original assistant brief on reconnect.
+    if (live) first = false;
+    if (Date.now() - started > 10000) delay = 1000;
+    retry();
+  }
+  connect();
 }
 
 // home obre l'inici de Gregal Docs: «Els meus documents» i, a Codi, els
 // del projecte obert.
 async function home() {
-  ctrl?.abort();
+  if (live?.view.dirty) return afterSave(home);
+  cleanup();
   const my = ctrl = new AbortController();
   Object.assign(state, { id: '', visible: true, scope: '', kind: '', title: '' });
   if (window.gregalDocStudio) setStudio(true);
@@ -913,7 +1176,7 @@ async function home() {
     const [mine, project] = await Promise.all([items('mine'), codi ? items('') : null]);
     if (ctrl !== my) return;
     const lists = { mine, project: codi ? { name: st.project || st.cwd, items: project } : null };
-    if (window.gregalDocStudio) window.gregalDocStudio.home($('docsBody'), lists, { tx, lang: idioma(), api: G().api, open, error: G().sys });
+    if (window.gregalDocStudio) window.gregalDocStudio.home($('docsBody'), lists, { tx, lang: idioma(), api: G().api, open, error: G().sys, library:libraryButton?showLibrary:null, importFile: () => $('docsImportFile').click() });
     else window.gregalDocHome.home($('docsBody'), lists, {
       tx, lang: idioma(), open,
       create: (title, kind) => window.gregalDocHome.newDoc(title, { api: G().api, open, error: G().sys, kind }),

@@ -1,0 +1,60 @@
+const assert=require('node:assert/strict');
+const path=require('node:path');
+require('./docs-check.cjs')(async({p,loc,paper,press,api,viewport,overflow,clean})=>{
+  const shot=async label=>{if(process.env.GREGAL_QA_SHOTS)await p.screenshot({path:path.resolve(process.env.GREGAL_QA_SHOTS,label+'.png'),animations:'disabled'})};
+  const intro='Les inscripcions està obertes fins al dia 22 de maig.';
+  const d=await api('/api/docs?scope=mine','POST',{title:'Fira de Primavera',kind:'doc',
+    md:`# Fira de Primavera\n\n${intro}\n\n## Com participar-hi\n\nCada participant podrà triar el seu espai al jardí de la biblioteca.`});
+  const id=d.id;clean.push(id);
+  const get=()=>api(`/api/docs/${id}?scope=mine`);
+  await p.evaluate(id=>window.gregalDocs.open(id,'mine',false,{studio:true}),id);
+  await paper.locator('p').first().click();
+  await press('Home');await press('Shift+End');
+  assert.equal(await p.evaluate(()=>getSelection().toString()),intro);
+  await press('Control+Alt+j');
+  await loc('.gd-review-tabs').waitFor();
+  const field=loc('.gd-proposed-text');
+  assert.equal(await field.inputValue(),intro);
+  const q=loc('.gd-rephrase');
+  const route=`**/api/docs/${id}/rephrase*`;
+  const alt=loc('.gd-alternative');
+  const start=q.locator('[data-suggest="rewrite"]');
+  const result='Les inscripcions estan obertes fins al dia 22 de maig.';
+  const live=process.env.GREGAL_QA_LOCAL_TEXT==='1';
+  const calls=[];
+  await p.route(route,async route=>{
+    const params=route.request().postDataJSON();
+    calls.push(params);
+    if(live)return route.continue();
+    return route.fulfill({json:{text:result}});
+  });
+  await q.locator('summary').click();
+  await p.waitForFunction(()=>!document.querySelector('[data-suggest=rewrite]').disabled);
+  assert.equal(calls.length,0);
+  assert.equal(await q.locator('select').inputValue(),'correct');
+  if(live)assert.match(await q.locator('small').innerText(),/Local .*halogen/i);
+  await start.click();
+  await alt.waitFor({timeout:live?52000:7000});
+  assert.equal(calls.length,1);
+  assert.deepEqual(Object.keys(calls[0]).sort(),['base_version','block','quote','style','target']);
+  assert.equal(calls[0].quote,intro);
+  const actual=await alt.locator('p').innerText();
+  assert.match(actual,/inscripcions estan obertes.+22 de maig/i);
+  assert.equal((await get()).version,1);
+  assert.equal(await field.inputValue(),intro);
+  await shot('101-docs-reescriu');
+  for(const w of [1060,730,480,390,320,1440]){
+    await viewport(w,w<500?740:900);
+    await overflow();
+  }
+  await q.locator('[data-suggest="use"]').click();
+  assert.equal(await field.inputValue(),actual);
+  assert.equal((await get()).version,1);
+  await loc('[data-suggest="add"]').click();
+  await loc('[data-suggest="accept"]').waitFor();
+  assert.equal((await get()).version,1);
+  await loc('[data-suggest="accept"]').click();
+  await paper.getByText(actual,{exact:true}).waitFor();
+  assert.equal((await get()).version,2);
+  assert.equal(calls.length,1);
+},'selected text only, opt-in correction, manual preview and separate approval');

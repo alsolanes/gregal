@@ -4,6 +4,15 @@ const { summarize } = require('./tool-summary.js');
 
 const args = o => JSON.stringify(o);
 
+test('shell file and folder labels retain Windows path segments', () => {
+  const { chip } = require('./tool-summary.js');
+  const list = args({ command: 'ls -la "C:\\dev\\gregal\\projects\\Tresors del mar"' });
+  assert.equal(summarize('bash', list, 'ca').target, 'C:\\dev\\gregal\\projects\\Tresors del mar');
+  assert.equal(chip('bash', list, 'ca').text, 'Tresors del mar');
+  assert.equal(chip('bash', args({ command: 'cat C:\\dev\\gregal\\joc\\script.js' }), 'en').text, 'script.js');
+  assert.equal(chip('bash', args({ command: 'ls "C:\\dev\\gregal" && npm run build' }), 'ca').icon, 'run');
+});
+
 test('common tools read as an action and a target, not raw JSON', () => {
   assert.deepEqual(summarize('read', args({ path: 'src/stats.py' }), 'en'), { label: 'Read', target: 'src/stats.py', meta: '' });
   assert.equal(summarize('read', args({ path: 'a.go', offset: 10, limit: 31 }), 'en').meta, 'lines 10–40');

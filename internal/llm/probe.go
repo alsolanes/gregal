@@ -5,12 +5,48 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	neturl "net/url"
 	"sort"
 	"strings"
 	"time"
 )
+
+// CheckModelAccess probes a draft key without persisting it, using the
+// catalogue cache, following redirects or sending a paid completion.
+func CheckModelAccess(ctx context.Context, base, key string) string {
+	return CheckModelAccessFor(ctx, base, key, ProviderTypeFor(base))
+}
+
+// CheckModelAccessFor also works before the provider has been registered.
+func CheckModelAccessFor(ctx context.Context, base, key, protocol string) string {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, modelsURL(base), nil)
+	if err != nil {
+		return "unavailable"
+	}
+	setModelsAuthFor(req, base, key, protocol)
+	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	response, err := client.Do(req)
+	if err != nil {
+		return "unavailable"
+	}
+	defer func() { _ = response.Body.Close() }()
+	switch response.StatusCode {
+	case http.StatusUnauthorized:
+		return "rejected"
+	case http.StatusOK:
+		var list struct {
+			Data []json.RawMessage `json:"data"`
+		}
+		if json.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(&list) == nil && len(list.Data) > 0 {
+			return "available"
+		}
+	}
+	return "unavailable"
+}
 
 // ProbeModels fa GET <base>/models amb la clau (Bearer) i torna els IDs
 // ordenats. Serveix per provar/comprovar un provider sense xat.

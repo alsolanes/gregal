@@ -65,7 +65,12 @@ func TestCrewAssignmentValidationAndIsolation(t *testing.T) {
 		t.Fatalf("script executable bit lost: mode=%v err=%v", st, err)
 	}
 	if runtime.GOOS == "linux" {
-		boundary := crewToolBoundary{workspace: private, allowed: []string{"src/main.go", "src/run.sh"}}
+		boundary := crewToolBoundary{workspace: private, allowed: []string{"src/main.go", "src/run.sh"},
+			// Only the two scripts from this test fixture have been reviewed.
+			confirmHost: func(_ context.Context, cmd string, _ time.Duration) bool {
+				return cmd == "./src/run.sh" || cmd == "CGO_ENABLED=0 go test ./build"
+			},
+		}
 		out, _, err := boundary.shell(context.Background(), "bash", "./src/run.sh")
 		if err != nil {
 			t.Fatalf("confined script failed: %v (%s)", err, out)
@@ -223,10 +228,8 @@ func TestCrewReviewerShellIsReadOnlyAndNetworkless(t *testing.T) {
 }
 
 func TestAssignedTeamFlowCannotWriteOriginalProject(t *testing.T) {
-	// El confinament del shell de les colles és bwrap (Linux).
-	if runtime.GOOS != "linux" {
-		t.Skip("el shell confinat de les colles només existeix a Linux (bwrap)")
-	}
+	// Exercise both real isolation (where installed) and an unavailable
+	// sandbox. Even a permissive session cannot grant access to the host.
 	root := t.TempDir()
 	owned := filepath.Join(root, "owned.txt")
 	hostFile := filepath.Join(root, "must-stay.txt")
@@ -254,16 +257,35 @@ func TestAssignedTeamFlowCannotWriteOriginalProject(t *testing.T) {
 	s.permissive = true
 	s.mu.Unlock()
 	flow := team.FlowSpec{Nodes: []team.FlowNode{{ID: "build", Role: "builder", Instruction: "build", CrewAssigned: true, Files: []string{"owned.txt"}}}, Output: "build"}
-	var shellFailure bool
-	answer := s.runTeamFlow(context.Background(), teamFlowRun{task: "try a shell write", flow: &flow, withTools: true, workspace: root, subagents: map[string]*agent.SubagentDef{}, cfg: s.cfg, client: llm.New(), provider: s.cfg.Providers["p"], role: role, started: time.Now()}, func(kind string, value any) {
+	var shellFailure, asked atomic.Bool
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	answer := s.runTeamFlow(ctx, teamFlowRun{task: "try a shell write", flow: &flow, withTools: true, workspace: root, subagents: map[string]*agent.SubagentDef{}, cfg: s.cfg, client: llm.New(), provider: s.cfg.Providers["p"], role: role, started: time.Now()}, func(kind string, value any) {
+		if kind == "approve_request" {
+			q := value.(map[string]any)
+			asked.Store(true)
+			if q["forced"] != true || q["auto_approve_allowed"] != false || q["name"] != "bash" || !strings.Contains(q["args"].(string), "must-stay.txt") {
+				t.Errorf("missing one-shot host confirmation: %+v", q)
+			}
+			s.mu.Lock()
+			r := s.approvals[q["key"].(string)]
+			s.mu.Unlock()
+			if !r.noRemember {
+				t.Error("could remember a host command")
+			}
+			r.ch <- false
+		}
 		if e, ok := value.(team.Event); ok && e.Type == "tool_result" && strings.Contains(strings.ToLower(e.Message), "confined shell failed") {
-			shellFailure = true
+			shellFailure.Store(true)
 		}
 	})
 	if answer == "" {
 		t.Fatal("isolated team flow failed before delivering")
 	}
-	if !shellFailure {
+	if asked.Load() == crewShellConfined() {
+		t.Errorf("asked=%t, isolated=%t", asked.Load(), crewShellConfined())
+	}
+	if !shellFailure.Load() {
 		t.Fatal("runTeamFlow did not route the actual shell call through confinement")
 	}
 	got, _ := os.ReadFile(hostFile)

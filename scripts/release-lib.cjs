@@ -171,6 +171,42 @@ function ventsApkName(versionName, abi) {
   return `Gregal-Vents-${versionName.replace(/-vents$/, '')}${abi ? '-' + abi : ''}.apk`;
 }
 
+// The signed gesture-test package has the same filenames and keystore as
+// production. Reject it, missing splits and stale outputs before staging.
+function checkApkBuild(metadata, version, vents) {
+  const packageName = vents ? 'xyz.solanes.gregal.vents' : 'xyz.solanes.gregal';
+  if (metadata.applicationId !== packageName || metadata.variantName !== 'release') {
+    throw new Error('expected a release build of ' + packageName);
+  }
+  if (!Array.isArray(metadata.elements) || metadata.elements.length !== ANDROID_APKS.length) {
+    throw new Error('expected all ABI splits and the universal APK');
+  }
+  for (const { abi } of ANDROID_APKS) {
+    const name = androidApkFrom(version.name, abi, vents);
+    const apk = metadata.elements.find(e => e.outputFile === name);
+    const filters = apk?.filters;
+    const correctABI = Array.isArray(filters) && (abi
+      ? filters.length === 1 && filters[0].filterType === 'ABI' && filters[0].value === abi
+      : filters.length === 0);
+    if (!correctABI || apk.versionName !== version.name || apk.versionCode !== version.code) {
+      throw new Error('wrong APK version or ABI for ' + name);
+    }
+  }
+}
+
+// An interrupted upload may be resumed only with byte-identical assets.
+function pendingAndroidAssets(release, tag, assets) {
+  if (release.tagName !== tag || release.isDraft !== true) throw new Error('expected draft ' + tag);
+  return assets.filter(asset => {
+    const existing = release.assets.find(item => item.name === asset.name);
+    if (!existing) return true;
+    if (existing.digest !== 'sha256:' + asset.sha256) {
+      throw new Error('refusing to replace ' + asset.name);
+    }
+    return false;
+  });
+}
+
 // The in-app updater's manifest (gregal-android-version.json). The top-level
 // downloadUrl/sha256/sizeBytes describe the universal APK, which is what
 // apps from before the splits read; "apks" has one entry per ABI and the
@@ -185,4 +221,4 @@ function androidManifest({ versionName, versionCode, changelog, baseUrl, apks })
   return { versionCode, versionName, changelog: changelog || '', ...entry(universal), apks: perAbi };
 }
 
-module.exports = { ANDROID_APKS, androidApkFrom, androidApkName, ventsVersion, ventsApkName, androidManifest, FILES, SEMVER, mainVersion, packageVersion, lockVersions, androidVersion, changelogSection, changelogTitle, checkConsistency, bump, releaseNotes };
+module.exports = { ANDROID_APKS, androidApkFrom, androidApkName, ventsVersion, ventsApkName, androidManifest, checkApkBuild, pendingAndroidAssets, FILES, SEMVER, mainVersion, packageVersion, lockVersions, androidVersion, changelogSection, changelogTitle, checkConsistency, bump, releaseNotes };

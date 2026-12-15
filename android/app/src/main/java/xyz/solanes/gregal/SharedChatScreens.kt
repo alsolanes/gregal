@@ -53,8 +53,10 @@ internal fun SharedChatsSync(vm: GregalViewModel) {
     LifecyclePoll(conn) {
         if (conn.host.isBlank()) return@LifecyclePoll
         while (true) {
-            SharedChatsStore.refresh(conn.api())
-            delay(20_000)
+            // Standalone servers have no shared chats. Probe again on
+            // resume/server switch or after a short cooldown.
+            val supported = SharedChatsStore.refresh(conn.api())
+            delay(if (supported) 20_000L else 5 * 60_000L)
         }
     }
 }

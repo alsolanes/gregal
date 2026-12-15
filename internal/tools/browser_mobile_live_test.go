@@ -1,6 +1,9 @@
 package tools
 
 import (
+	"bytes"
+	"context"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -50,5 +53,25 @@ func TestLiveBrowserMobileScreenshot(t *testing.T) {
 	txt, _, err = BrowserAction(nil, "screenshot", map[string]any{"width": 360})
 	if err != nil || !strings.Contains(txt, "360 px") || !strings.Contains(txt, "nothing overflows") {
 		t.Fatalf("una pàgina que cap no ha de sobresortir: %v %s", err, txt)
+	}
+	if _, _, err := BrowserAction(t.Context(), "open", map[string]any{"url": page("joc.html", `<div style="height:710px">Joc</div>`)}); err != nil {
+		t.Fatal(err)
+	}
+	shots := &TurnShots{}
+	txt, _, err = BrowserAction(WithTurnShots(context.Background(), shots), "screenshot", map[string]any{"width": 360, "height": 654})
+	if err != nil || !strings.Contains(txt, "360 px wide × 654 px high") || !strings.Contains(txt, "56 px of vertical scroll") {
+		t.Fatalf("cal indicar el desplaçament del joc al visor de Vents: %v %s", err, txt)
+	}
+	got := shots.Shots()
+	if len(got) != 1 {
+		t.Fatalf("el xat ha de rebre una captura, en té %d", len(got))
+	}
+	size, err := jpeg.DecodeConfig(bytes.NewReader(got[0].Image))
+	if err != nil || size.Width != 360 || size.Height != 654 {
+		t.Fatalf("la captura del fil ha de ser la que ha comprovat el model: %dx%d %v", size.Width, size.Height, err)
+	}
+	txt, _, err = BrowserAction(t.Context(), "screenshot", map[string]any{"width": 360})
+	if err != nil || !strings.Contains(txt, "0 px of vertical scroll") {
+		t.Fatalf("sense alçada explícita el joc hi cap: %v %s", err, txt)
 	}
 }

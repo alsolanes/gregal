@@ -76,8 +76,17 @@ func RetallaContext(hist []llm.Message, keep, maxLen int) []llm.Message {
 			continue
 		}
 		// En runes: tallar bytes partia un accent i el proveïdor rebutjava l'UTF-8.
-		if r := []rune(c); len(r) > maxLen {
-			out[i].Content = string(r[:maxLen]) + "\n" + Retallat
+		// Stop at the boundary. Converting a 1 MB log to []rune just to
+		// keep 400 characters multiplied allocation and latency on retries.
+		if len(c) > maxLen {
+			count := 0
+			for offset := range c {
+				if count == maxLen {
+					out[i].Content = c[:offset] + "\n" + Retallat
+					break
+				}
+				count++
+			}
 		}
 	}
 	return out

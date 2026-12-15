@@ -132,7 +132,7 @@ func TestImportXlsx(t *testing.T) {
 func TestImportRefusaElQueNoEsOffice(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	s := obre(t)
-	for _, c := range []struct{ name, data string }{{"notes.txt", "hola"}, {"fals.docx", "no és un zip"}, {"fals.xlsx", "tampoc"}} {
+	for _, c := range []struct{ name, data string }{{"notes.bin", "hola"}, {"fals.docx", "no és un zip"}, {"fals.xlsx", "tampoc"}} {
 		if _, err := s.Import(c.name, []byte(c.data), "", AuthorUser); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: %v", c.name, err)
 		}

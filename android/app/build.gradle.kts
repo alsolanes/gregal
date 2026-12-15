@@ -73,9 +73,9 @@ android {
         manifestPlaceholders["gregalIcon"] = if (preview) "@mipmap/ic_gregal_vents" else "@mipmap/ic_gregal"
         minSdk = 26
         targetSdk = 34
-        versionCode = if (project.hasProperty("gregal.plotsPreview")) 321 else 76
+        versionCode = if (project.hasProperty("gregal.plotsPreview")) 323 else 76
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = if (project.hasProperty("gregal.plotsPreview")) "2.1.11-vents" else "1.85.0"
+        versionName = if (project.hasProperty("gregal.plotsPreview")) "2.1.12-vents" else "1.85.0"
         manifestPlaceholders["gregalFcm"] = fcmOn.toString()
         if (fcmOn) fcmConfig.forEach { (k, v) -> buildConfigField("String", "FCM_" + k.uppercase(), "\"" + v.replace("\"", "") + "\"") }
     }
@@ -137,6 +137,8 @@ android {
         // Signa amb la mateixa clau que les de debug perquè l'OTA s'instal·li
         // damunt de les versions que ja hi ha als mòbils.
         release {
+            // Mesura R8 amb el mateix paquet aïllat de les proves de gestos.
+            if (project.hasProperty("gregal.scrollTest")) applicationIdSuffix = ".scrolltest"
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -201,12 +203,15 @@ val buildGregalBackend by tasks.registering {
     })
     // Si canvia la llista d'arquitectures (-Pgregal.abi), cal tornar-la a fer.
     inputs.property("abis", backendAbis.keys.toList())
+    // Installing the NDK or switching SDKs changes how Go resolves domain
+    // names. A cached pure-Go build must not survive that change.
+    val ndkBin = ndkHostBin()
+    inputs.property("ndkToolchain", ndkBin?.absolutePath ?: "pure-go")
     outputs.dir(backendOut)
     doLast {
         // Fora les arquitectures que aquesta build no porta (d'una build anterior).
         backendOut.get().asFile.listFiles()?.filter { it.name !in backendAbis.keys }?.forEach { it.deleteRecursively() }
         val win = System.getProperty("os.name").lowercase().contains("win")
-        val ndkBin = ndkHostBin()
         if (ndkBin == null) logger.warn("gregal: no Android NDK found, building the backend without cgo (fallback DNS resolver)")
         // Les arquitectures es compilen alhora (abans, una darrere l'altra).
         val failures = ConcurrentLinkedQueue<String>()

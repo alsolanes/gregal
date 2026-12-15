@@ -34,7 +34,8 @@ type Seguiment struct {
 }
 
 type estatFitxer struct {
-	hash     [32]byte
+	version  ReadVersion
+	observed bool
 	lectures []lecturaRang
 }
 
@@ -112,17 +113,21 @@ func clau(path string) string {
 // conegut desa que el model coneix aquest contingut del fitxer. Sense
 // lectures: un fitxer que acaba de canviar no es pot donar per llegit.
 func (s *Seguiment) conegut(path string, raw []byte) {
+	s.remember(path, readVersion(raw, nil))
+}
+
+func (s *Seguiment) remember(path string, v ReadVersion) {
 	if len(s.fitxers) > 500 {
 		s.fitxers = map[string]*estatFitxer{}
 	}
-	s.fitxers[clau(path)] = &estatFitxer{hash: sha256.Sum256(raw)}
+	s.fitxers[clau(path)] = &estatFitxer{version: v}
 }
 
 // Coneix torna a mirar el fitxer després d'escriure'l el model (write) o
 // d'haver-hi passat el hook post-edició (un formatador): el que hi ha ara és
 // el que el model ha volgut, no un canvi d'un altre.
 func (s *Seguiment) Coneix(path string) {
-	raw, err := os.ReadFile(path)
+	raw, err := readForEdit(path)
 	if err != nil {
 		return
 	}
@@ -138,9 +143,12 @@ func (s *Seguiment) Coneix(path string) {
 // model no havia vist, o es menjava el que l'usuari, un formatador o un
 // altre agent hi havia canviat mentrestant. Un fitxer nou passa sempre.
 func (s *Seguiment) GuardaEscriptura(path string) error {
-	raw, err := os.ReadFile(path)
+	raw, err := readForEdit(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
 	if err != nil {
-		return nil // no existeix (o no es pot llegir: ho dirà Write)
+		return err
 	}
 	if vistSencer(path, raw) {
 		return nil
@@ -159,7 +167,7 @@ func (s *Seguiment) alDia(path string, raw []byte) (bool, string) {
 	if st == nil {
 		return false, "you have not read it in this conversation"
 	}
-	if st.hash != sha256.Sum256(raw) {
+	if st.version != readVersion(raw, nil) {
 		return false, "it has changed since you read it"
 	}
 	return true, ""
@@ -168,7 +176,7 @@ func (s *Seguiment) alDia(path string, raw []byte) (bool, string) {
 // Read és tools.Read amb memòria: si el rang demanat ja s'ha llegit fa poc i
 // el fitxer no ha canviat, ho diu en comptes de repetir-lo.
 func (s *Seguiment) Read(path string, offset, limit int) (string, error) {
-	raw, err := os.ReadFile(path)
+	raw, fi, err := readSource(path, true)
 	if err != nil {
 		return "", err
 	}
@@ -176,15 +184,16 @@ func (s *Seguiment) Read(path string, offset, limit int) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	v := readVersion(raw, fi)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	h := sha256.Sum256(raw)
 	k := clau(path)
 	st := s.fitxers[k]
-	if st == nil || st.hash != h {
-		s.conegut(path, raw)
+	if st == nil || st.version != v {
+		s.remember(path, v)
 		st = s.fitxers[k]
 	}
+	st.observed = true
 	if len(l.text) >= minRelectura {
 		// De la més nova a la més vella: la que mana és l'última.
 		for i := len(st.lectures) - 1; i >= 0; i-- {
@@ -209,7 +218,7 @@ func (s *Seguiment) Read(path string, offset, limit int) (string, error) {
 	if len(st.lectures) > 20 {
 		st.lectures = st.lectures[len(st.lectures)-20:]
 	}
-	return l.text, nil
+	return prefixNotice(fi) + l.text, nil
 }
 
 // Edit és tools.Edit amb la guarda de lectura i el resum del canvi.
@@ -476,7 +485,7 @@ func OblidaTotsSeguiments() {
 func (s *Seguiment) Reescriu(path, vell, nou string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	raw, err := os.ReadFile(path)
+	raw, err := readForEdit(path)
 	if err != nil {
 		return "", err
 	}

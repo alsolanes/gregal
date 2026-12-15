@@ -75,9 +75,22 @@ func GuiaVisual(fitxers []string) string {
 		"If there is really no way to see it (no display, nothing that can run here), say so in your answer instead."
 }
 
+// Les tasques restringides, com ara Persistent amb verificació per relectura,
+// no poden fer una captura. Demanar-la després de la verificació afegia una
+// falsa petició de l'usuari i substituïa la resposta per un error irrellevant.
+func admetCaptura(specs []llm.ToolSpec) bool {
+	for _, spec := range specs {
+		switch spec.Name {
+		case "screenshot", "browser", "bash_background":
+			return true
+		}
+	}
+	return false
+}
+
 // visualGate demana una vegada per torn que el model miri el resultat.
 func (t *Torn) visualGate() []Event {
-	if t.visualDemanat || (t.o.Mode != ModeCode && t.o.Mode != ModeAutonomous && t.o.Mode != ModeDebug) {
+	if t.o.SenseCaptura || t.visualDemanat || (t.o.Mode != ModeCode && t.o.Mode != ModeAutonomous && t.o.Mode != ModeDebug) {
 		return nil
 	}
 	hist := t.Hist

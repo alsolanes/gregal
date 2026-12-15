@@ -126,10 +126,11 @@ fun GregalDrawerContent(
                 }
                 Spacer(Modifier.height(10.dp))
                 val tasks by vm.windTasks.collectAsState()
+                val stack by vm.backStack.collectAsState()
                 ModeSwitcher(
-                    lang, screen.appArea() ?: AppArea.Vents,
+                    lang, currentArea(screen, stack),
                     ventsDot = tasks.orEmpty().any { it.running },
-                    onSelect = { area -> nav(if (area == AppArea.Code) Screen.Chat else Screen.Company) },
+                    onSelect = { area -> vm.switchArea(area); close() },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))

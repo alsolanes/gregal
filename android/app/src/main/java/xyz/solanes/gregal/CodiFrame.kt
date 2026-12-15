@@ -84,13 +84,15 @@ private fun Modifier.hairline(color: androidx.compose.ui.graphics.Color): Modifi
 /** Una pastilla del compositor (permís, model): icona, text curt i ⌄, amb un filet. */
 @Composable
 fun CodiPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null,
-             tint: androidx.compose.ui.graphics.Color = Muted, enabled: Boolean = true, describe: String = text) {
+             tint: androidx.compose.ui.graphics.Color = Muted, enabled: Boolean = true, describe: String = text,
+             compact: Boolean = false) {
     val shape = RoundedCornerShape(50)
     Row(
         modifier.height(32.dp).widthIn(max = 180.dp).clip(shape).border(1.dp, LineHi, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = describe }.padding(start = if (icon != null) 9.dp else 12.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+            .semantics { contentDescription = describe }.padding(start = if (compact) 7.dp else if (icon != null) 9.dp else 12.dp,
+                end = if (compact) 3.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 5.dp),
     ) {
         if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(15.dp))
         Text(text, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium), color = if (enabled) Tinta else Faint,

@@ -9,6 +9,65 @@ import xyz.solanes.gregal.GregalApi.WindStreamEvent
 
 /** Del flux d'un torn al rastre del punt: què hi entra, en quin ordre i com es diu. */
 class TurnTraceTest {
+    @Test fun browserWaitExplainsTimedPausesAndConcealsConditions() {
+        val timed = """{"action":"wait","seconds":21}"""
+        assertEquals("Esperant la pàgina · 21 s", TurnTraceLogic.toolLine("ca", "browser", timed, true))
+        assertEquals("Page wait · 21 s", TurnTraceLogic.toolLine("en", "browser", timed, false))
+        val batch = """{"action":"batch","steps":[{"action":"click"},$timed]}"""
+        assertEquals("Proves al navegador · espera de 21 s", TurnTraceLogic.toolLine("ca", "browser", batch, true))
+        val until = """{"action":"wait","selector":"#private","seconds":21}"""
+        assertEquals("Esperant la pàgina", TurnTraceLogic.toolLine("ca", "browser", until, true))
+        val outside = """{"action":"wait","seconds":150}"""
+        assertEquals("Waiting for the page", TurnTraceLogic.toolLine("en", "browser", outside, true))
+    }
+
+    @Test fun windowsFoldersKeepTheirLastSegmentWithoutLeakingTheWorkingDirectory() {
+        val list = """{"command":"ls -la \"C:\\dev\\gregal\\projects\\Tresors del mar\""}"""
+        assertEquals("Ha consultat la carpeta Tresors del mar", TurnTraceLogic.toolLine("ca", "bash", list, false))
+        assertEquals("Inspecting the folder Tresors del mar", TurnTraceLogic.toolLine("en", "bash", list, true))
+        val read = """{"command":"cat C:\\dev\\gregal\\projects\\joc\\script.js"}"""
+        assertEquals("Ha llegit script.js", TurnTraceLogic.toolLine("ca", "bash", read, false))
+        val mixed = """{"command":"ls \"C:\\dev\\gregal\" && npm run build"}"""
+        assertFalse(TurnTraceLogic.toolLine("ca", "bash", mixed, false).contains("carpeta"))
+        assertEquals("Ha llistat els fitxers del projecte", TurnTraceLogic.toolLine("ca", "bash", """{"command":"ls"}""", false))
+    }
+
+    @Test fun retryDoesNotEchoTheUnansweredRequestOrDropASeparateTurn() {
+        val ask = GregalViewModel.PetMsg("user", "Comprova la web", ts = 20_921L)
+        val answer = GregalViewModel.PetMsg("pet", "Fet")
+        val previous = listOf(ask, answer)
+        val stopped = previous + ask.copy(ts = 21_056L)
+        assertEquals(previous, windBeforeSend(stopped, " Comprova la web "))
+        assertEquals(previous, windBeforeSend(stopped + answer.copy(kind = "error"), ask.text))
+        assertSame(previous, windBeforeSend(previous, ask.text))
+        assertSame(stopped, windBeforeSend(stopped, "Comprova el joc"))
+        for (msg in listOf(ask.copy(kind = "steer"), ask.copy(speakerId = "someone"), answer.copy(text = ask.text))) {
+            val another = previous + msg
+            assertSame(another, windBeforeSend(another, ask.text))
+        }
+    }
+
+    @Test fun recoveredDraftStaysInItsThreadAfterHistorySync() {
+        val m = GregalViewModel.PetMsg("user", "Revisa-ho", ts = 20_921L)
+        val stopped = GregalViewModel.StoppedWind("gregal", "fil2", m)
+        val history = listOf(m.copy(ts = 20_000L, id = "server-msg", pageStart = 8))
+        assertTrue(stopped.matches("gregal", "fil2", history))
+        assertFalse(stopped.matches("gregal", "fil1", history))
+        assertFalse(stopped.matches("mestral", "fil2", history))
+        assertFalse(stopped.matches("gregal", "fil2", history + m.copy(text = "Una altra cosa")))
+        assertFalse(stopped.copy(message = m.copy(id = "prior-msg")).matches("gregal", "fil2", history))
+    }
+
+    @Test fun changingFileFeedbackIsReadableWithOldOrNewServers() {
+        val short = """{"path":"projectes/far/index.html","summarized":true,"lines":127}"""
+        assertEquals("Ha escrit far/index.html +127", TurnTraceLogic.toolLine("ca", "write", short, false))
+        val broken = """{"path":"index.html","content":"<meta charset=…"""
+        assertEquals("Canvi al fitxer", TurnTraceLogic.toolLine("ca", "write", broken, false))
+        assertEquals("Ha llistat els fitxers del projecte", TurnTraceLogic.toolLine("ca", "glob", """{"pattern":"**/*"}""", false))
+        assertEquals("12s · 2 passos · 1095 caràcters", TurnTraceLogic.workingExtra("ca", 12_500, 2, 1095))
+        assertEquals("12s · 2 passos", TurnTraceLogic.workingExtra("ca", 12_500, 2, 22))
+    }
+
     private fun run(vararg events: WindStreamEvent): TurnTrace =
         events.fold(TurnTraceLogic.start(1L)) { t, e -> TurnTraceLogic.reduce(t, e) }
 
@@ -16,6 +75,57 @@ class TurnTraceTest {
     private fun tool(id: String, name: String, args: String) = WindStreamEvent.Trace("tool", step = 1, id = id, tool = name, args = args)
     private fun result(id: String, name: String, out: String, ok: Boolean = true) =
         WindStreamEvent.Trace("tool_result", step = 1, id = id, tool = name, result = out, ok = ok)
+
+    @Test fun notificationMatchesProgressAndKeepsPrivateArgumentsOffTheScreen() {
+        val open = tool("one", "read", """{"path":"private-name.txt"}""")
+        val read = run(open, result("one", "read", "Private data"))
+        for (stage in listOf(
+            WindLive(phase = "model"), WindLive(phase = "preparing_tool", tool = "write"),
+            WindLive(phase = "refocusing"), WindLive(writing = true),
+        )) {
+            assertEquals(TurnTraceLogic.nowLabel("ca", read, stage), TurnTraceLogic.notificationLabel("ca", read, stage))
+        }
+        val label = TurnTraceLogic.notificationLabel("ca", run(open), WindLive(phase = "tool", tool = "read"))
+        assertEquals("Llegint el projecte", label)
+        assertFalse(label.contains("private-name"))
+    }
+
+    @Test fun groupOnlyIdenticalCompletedActionsAndPreserveResults() {
+        val ok = TraceItem("a", TraceKind.Tool, tool = "browser", args = """{"action":"batch"}""", state = StepState.Ok, text = "first")
+        val second = ok.copy(key = "b", text = "second")
+        val bad = ok.copy(key = "c", state = StepState.Failed)
+        val current = ok.copy(key = "d", state = StepState.Running)
+        val groups = groupTraceActions("ca", listOf(ok, second, bad, ok, current))
+        assertEquals(listOf(listOf(ok, second), listOf(bad), listOf(ok), listOf(current)), groups)
+        assertEquals("Pla actualitzat", TurnTraceLogic.toolLine("ca", "todowrite", "{}", false))
+    }
+
+    @Test fun browserCardUsesTheCurrentTurnOnly() {
+        val open = tool("one", "browser", """{"action":"open"}""")
+        val ok = result("one", "browser", "ok")
+        assertFalse(run(think("x")).showTurnBrowser())
+        assertFalse(run(open).showTurnBrowser())
+        assertFalse(run(open, result("one", "browser", "ERROR", false)).showTurnBrowser())
+        assertTrue(run(open, ok).showTurnBrowser())
+        assertTrue(run(open, ok, tool("two", "browser", """{"action":"batch"}""")).showTurnBrowser())
+        assertFalse(run(open, ok, tool("two", "browser", """{"action":"open"}""")).showTurnBrowser())
+        assertFalse(run(open, ok, tool("two", "browser", """{"action":"close"}""")).showTurnBrowser())
+        assertFalse(run(open, ok, tool("two", "publish", "{}")).showTurnBrowser())
+        assertFalse(run(open, ok, tool("two", "question", "{}")).showTurnBrowser())
+        assertFalse(run(open, ok, tool("two", "browser", """{"action":"close"}"""), result("two","browser","ok")).showTurnBrowser())
+        assertEquals("Preparant el pas següent…", TurnTraceLogic.nowLabel("ca", run(think("x")), WindLive(phase = "preparing_tool")))
+        assertEquals("Raonament", TurnTraceLogic.stepsLabel("ca", 0))
+    }
+
+    @Test fun pageReadsAreDescribedWithoutPrintingTheCommandOrAddress() {
+        val simple = """{"command":"curl -fsSL https://example.test/data?key=private"}"""
+        val combined = """{"command":"curl -s https://example.test; echo done"}"""
+        val write = """{"command":"curl -s -o file https://example.test"}"""
+        assertEquals("Llegint la pàgina web", TurnTraceLogic.toolLine("ca", "bash", simple, true))
+        assertEquals("Read the web page", TurnTraceLogic.toolLine("en", "bash", simple, false))
+        for (command in listOf(write, combined))
+            assertFalse(TurnTraceLogic.toolLine("ca", "bash", command, false) == "Lectura de la pàgina web")
+    }
 
     @Test fun `el pensament, les eines i el text queden en ordre`() {
         val t = run(

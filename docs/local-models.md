@@ -1,6 +1,6 @@
 # Local models: Ollama, llama.cpp and LM Studio
 
-*[Català](local-models.ca.md)*
+*[Català](local-models.ca.md)* · [Desktop guide and setup on additional computers](workspace.md)
 
 On a local server, **prefill** (reading the prompt) takes most of the time.
 An agent resends the whole conversation on every step. When the server's KV

@@ -102,6 +102,13 @@ internal fun messageLinks(src: String, max: Int = 6): List<MessageLink> {
     for (h in hits.sortedBy { it.at }) {
         val clean = h.url
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) continue
+        // A link to an artifact is an action on its card, not a citation.
+        // Never repeat a private preview key in a second, copyable chip.
+        val uri = runCatching { java.net.URI(clean) }.getOrNull()
+        val path = uri?.rawPath.orEmpty()
+        if (path.startsWith("/p/") && path.substringAfter("/p/").substringBefore('/').matches(Regex("[a-f0-9]{8,}"))) continue
+        if ((uri?.host in setOf("localhost", "127.0.0.1", "[::1]") || ("gregal-web" in src && "\"$path\"" in src)) &&
+            (path.startsWith("/share/") || path.startsWith("/apps/") || path.startsWith("/w/"))) continue
         if (!seen.add(clean)) continue
         val shown = h.label.trim().takeIf { it.isNotEmpty() && !it.startsWith("http") } ?: linkHost(clean)
         found += MessageLink(shown, clean)

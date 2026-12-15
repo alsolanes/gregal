@@ -116,6 +116,7 @@ data class WindLive(
     val tempesta: List<TempestaAgent> = emptyList(),
     /** Els vents que l'eina wind consulta ara (163); buit si no en pregunta cap de concret. */
     val asking: List<Wind> = emptyList(),
+    val draftChars: Int = 0,
 ) {
     val mood: WindMood get() = if (phase == "tool" && tool.isNotBlank()) {
         windMoodOf(state = "working", activity = tool, writing = writing, voices = voices)
@@ -138,6 +139,8 @@ internal fun windProgressLabel(lang: String, live: WindLive): String {
         "web_search" -> if (en) "Searching the web" else "Cercant al web"
         "web_fetch" -> if (en) "Reading a source" else "Llegint una font"
         "browser", "viewer" -> if (en) "Browsing" else "Navegant"
+        "publish" -> if (en) "Publishing the site" else "Publicant la web"
+        "glob" -> if (en) "Listing project files" else "Llistant els fitxers del projecte"
         "remind", "remind_edit", "remind_list" -> if (en) "Scheduling a reminder" else "Programant un recordatori"
         "watch" -> if (en) "Setting up a watch" else "Preparant una vigilància"
         "calendar" -> if (en) "Checking the calendar" else "Mirant el calendari"
@@ -155,7 +158,8 @@ internal fun windProgressLabel(lang: String, live: WindLive): String {
         "searching" -> if (en) "Searching the web" else "Cercant al web"
         "browsing" -> if (en) "Reading sources" else "Llegint fonts"
         "scheduling" -> if (en) "Scheduling a reminder" else "Programant un avís"
-        "tool_done" -> if (en) "Tool finished; preparing the next step" else "Eina acabada; preparant el pas següent"
+        "preparing_tool", "refocusing" -> TurnTraceLogic.nowLabel(lang, null, live)
+        "tool_done" -> if (en) "Reviewing the result" else "Revisant el resultat"
         else -> if (en) "Turn in progress" else "Torn en curs"
     }
 }
@@ -169,6 +173,7 @@ internal fun windProgressLabel(lang: String, live: WindLive): String {
 internal fun windVisibleWork(lang: String, live: WindLive): String? {
     if (live.writing) return null
     if (live.phase == "tool") return windProgressLabel(lang, live)
+    if (live.phase == "preparing_tool" || live.phase == "refocusing") return TurnTraceLogic.nowLabel(lang, null, live)
     return when (live.phase) {
         "searching", "browsing", "scheduling", "retry" -> windProgressLabel(lang, live)
         else -> null
@@ -389,7 +394,11 @@ data class CrewProposal(val plan: String, val reuse: List<CrewReuse>, val create
 
 /** Una conversa amb un vent, de la llista de recents (`/api/winds/threads`). `at` és RFC 3339. */
 @kotlinx.serialization.Serializable
-data class WindThread(val wind: String, val name: String, val title: String = "", val at: String = "", val msgs: Int = 0, val project: String = "")
+data class WindThread(
+    val wind: String, val name: String, val title: String = "", val at: String = "", val msgs: Int = 0,
+    val project: String = "", val requests: Int = 0,
+    @kotlinx.serialization.SerialName("web_title") val webTitle: String = "",
+)
 
 /** Una sessió (fil) d'un vent: títol, missatges i marca de temps, com les converses del xat general. */
 data class WindSessionInfo(

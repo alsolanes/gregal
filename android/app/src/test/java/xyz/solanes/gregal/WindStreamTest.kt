@@ -12,6 +12,14 @@ import org.robolectric.RobolectricTestRunner
 class WindStreamTest {
     private val api = GregalApi("http://127.0.0.1:9", "")
 
+    @Test fun draftCountsOnlyApplyToPreparationAndCantGoBackwardsThroughZero() {
+        fun event(phase: String, n: Int) = api.parseWindStreamEvent("activity",
+            """{"phase":"$phase","tool":"write","draft_chars":$n}""") as GregalApi.WindStreamEvent.Activity
+        assertEquals(4032, event("preparing_tool", 4032).draftChars)
+        assertEquals(0, event("preparing_tool", -10).draftChars)
+        assertEquals(0, event("thinking", 4032).draftChars)
+    }
+
     @Test fun rapidTokensUpdateTheBubbleInBatchesAndKeepTheFullText() {
         var clock = 0L
         val text = WindStreamText { clock }

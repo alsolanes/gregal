@@ -49,7 +49,7 @@ func TestCrewStartCreatesWindsPlansAndWorks(t *testing.T) {
 	s, _ := companionTestServer(t)
 	keeper, _ := s.winds.Save(companion.Wind{Name: "Gregal", Role: "Organització", Color: "#C1B4DE"})
 	savedWork, savedCoord := crewWork, crewCoordinator
-	t.Cleanup(func() { crewWork, crewCoordinator = savedWork, savedCoord })
+	t.Cleanup(func() { waitBackground(); crewWork, crewCoordinator = savedWork, savedCoord })
 	var flow team.FlowSpec
 	var workTask string
 	crewWork = func(_ *Server, _ context.Context, _ Rotllana, task string, f team.FlowSpec, _ bool) (string, error) {
@@ -144,7 +144,8 @@ func TestCrewStartCreatesWindsPlansAndWorks(t *testing.T) {
 
 func waitCrew(t *testing.T, s *Server, rotID, step string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Under -race the coordinator also scans the project and syncs each state.
+	deadline := time.Now().Add(30 * time.Second)
 	for {
 		v, _ := crewJobs.Load(crewRegistryKey(s, rotID))
 		if v != nil && v.(*crewJob).get() == step {
@@ -168,7 +169,7 @@ func TestCrewAsksAndResumes(t *testing.T) {
 	a, _ := s.winds.Save(companion.Wind{Name: "Gregal", Role: "Organització"})
 	b, _ := s.winds.Save(companion.Wind{Name: "Ratxa", Role: "Disseny"})
 	savedWork, savedCoord := crewWork, crewCoordinator
-	t.Cleanup(func() { crewWork, crewCoordinator = savedWork, savedCoord })
+	t.Cleanup(func() { waitBackground(); crewWork, crewCoordinator = savedWork, savedCoord })
 
 	worked := 0
 	crewWork = func(*Server, context.Context, Rotllana, string, team.FlowSpec, bool) (string, error) {
@@ -253,7 +254,7 @@ func TestCrewUnfinishedReviewCannotFinishSuccessfully(t *testing.T) {
 				t.Fatal(err)
 			}
 			oldWork, oldCoord := crewWork, crewCoordinator
-			t.Cleanup(func() { crewWork, crewCoordinator = oldWork, oldCoord })
+			t.Cleanup(func() { waitBackground(); crewWork, crewCoordinator = oldWork, oldCoord })
 			calls := 0
 			crewCoordinator = func(*Server, context.Context, string, string) (string, error) {
 				calls++

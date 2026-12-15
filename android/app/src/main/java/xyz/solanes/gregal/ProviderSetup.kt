@@ -22,6 +22,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -90,10 +92,10 @@ fun isLocalUrl(url: String): Boolean {
     return "://localhost" in u || "://127." in u || "://[::1]" in u || "://0.0.0.0" in u
 }
 
-/** Credential entry is used only by Settings, never the chat model picker. */
+/** First run and Settings share a masked field. Never save a draft API key. */
 @Composable
-fun ProviderKeyField(lang: String, key: String, onChange: (String) -> Unit) {
-    OutlinedTextField(key, onChange,
+fun ProviderKeyField(lang: String, key: String, enabled: Boolean = true, onChange: (String) -> Unit) {
+    OutlinedTextField(key, onChange, enabled = enabled,
         label = { Text(tr(lang, "app.menu.keyPlaceholder")) }, singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -124,7 +126,25 @@ fun ProviderSetup(
     var urlNou by remember(conn) { mutableStateOf("") }
     var keyNou by remember(conn) { mutableStateOf("") }
     LaunchedEffect(conn) { vm.loadCatalog(); vm.loadProviders() }
-    val choices = (providers.map { p ->
+    var unverified by remember(conn, chosen, key) { mutableStateOf(false) }
+    fun save(verify: Boolean) {
+        vm.connectProvider(chosen, key, verify, onUnverified = { unverified = true }) { key = ""; onDone() }
+    }
+    if (unverified) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { unverified = false },
+            title = { Text(if (lang == "ca") "No s’ha pogut comprovar la clau" else "Could not verify the key") },
+            text = { Text(if (lang == "ca") "No hem pogut consultar els models. Pots tornar-ho a provar o desar la clau sense verificar."
+                else "The model list is unavailable. Try again or save the key without verification.") },
+            confirmButton = { TextButton(onClick = { unverified = false; save(true) }) {
+                Text(if (lang == "ca") "Torna-ho a provar" else "Retry")
+            } },
+            dismissButton = { TextButton(onClick = { unverified = false; save(false) }) {
+                Text(if (lang == "ca") "Desa igualment" else "Save anyway")
+            } },
+        )
+    }
+    val choices = if (!change) setupChoices(catalog) else (providers.map { p ->
         catalog.firstOrNull { it.name == p.name } ?: CatalogEntry(p.name, p.name, false, "", "")
     } + setupChoices(catalog)).distinctBy { it.name }
     // Si ja n'hi ha un (Preferències), aquest surt marcat.
@@ -135,31 +155,42 @@ fun ProviderSetup(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(tr(lang, if (change) "app.setup.changeTitle" else "app.setup.title"), color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
             Text(tr(lang, if (change) "app.prefs.modelHelp" else "app.setup.help"), color = Muted, style = GregalType.bodySmall)
-            Box {
-                TextButton(onClick = { expanded = true }) {
-                    Text(choices.firstOrNull { it.name == chosen }?.label ?: tr(lang, "app.setup.addProvider"))
-                }
-                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                    choices.forEach { c ->
-                        DropdownMenuItem(text = { Text(c.label) },
-                            // El proveïdor que ja hi és (o el triat) porta el ✓.
-                            trailingIcon = { if (c.name == chosen) Icon(Icons.Rounded.Check, null, tint = Sea) },
-                            onClick = { chosen = c.name; key = ""; expanded = false })
+            if (!nou) {
+                Box {
+                    OutlinedButton(
+                        onClick = { expanded = true },
+                        enabled = !busy && choices.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr(lang, "app.menu.provider"), color = Muted, style = GregalType.caption)
+                            Text(choices.firstOrNull { it.name == chosen }?.label ?: "…", color = Ink, style = GregalType.body)
+                        }
+                        Icon(Icons.Rounded.ExpandMore, null, tint = Muted)
+                    }
+                    DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                        choices.forEach { c ->
+                            DropdownMenuItem(text = { Text(c.label) },
+                                // El proveïdor que ja hi és (o el triat) porta el ✓.
+                                trailingIcon = { if (c.name == chosen) Icon(Icons.Rounded.Check, null, tint = Sea) },
+                                onClick = { chosen = c.name; key = ""; expanded = false })
+                        }
                     }
                 }
-            }
-            val sel = choices.firstOrNull { it.name == chosen }
-            val where = sel?.let { keyDomain(it.note) }.orEmpty()
-            if (where.isNotEmpty()) Text(tr(lang, "app.setup.where", where), color = Faint, style = GregalType.caption)
-            ProviderKeyField(lang, key) { key = it.trim() }
-            Button(
-                onClick = { vm.connectProvider(chosen, key) { key = ""; onDone() } },
-                enabled = !busy && chosen.isNotEmpty() && key.isNotBlank(),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) { Text(tr(lang, if (change) "btn.save" else "app.setup.save")) }
-            TextButton(onClick = { vm.testProvider(chosen) }, enabled = !busy && chosen.isNotEmpty()) {
-                Text(tr(lang, "app.menu.test"))
+                val sel = choices.firstOrNull { it.name == chosen }
+                val where = sel?.let { keyDomain(it.note) }.orEmpty()
+                if (where.isNotEmpty()) Text(tr(lang, "app.setup.where", where), color = Faint, style = GregalType.caption)
+                ProviderKeyField(lang, key, !busy) { key = it.trim() }
+                Button(
+                    onClick = { save(!change) },
+                    enabled = !busy && chosen.isNotEmpty() && key.isNotBlank(),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text(tr(lang, if (change) "btn.save" else "app.setup.save")) }
+                if (change) TextButton(onClick = { vm.testProvider(chosen) }, enabled = !busy && chosen.isNotEmpty()) {
+                    Text(tr(lang, "app.menu.test"))
+                }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Sea, trackColor = Line)
             if (msg.isNotBlank() && !busy) Text(msg, color = Muted, style = GregalType.caption)
@@ -169,7 +200,7 @@ fun ProviderSetup(
             // proveïdors nous des del principi (`action:add`); l'app només
             // oferia triar-ne un de la llista i enganxar la clau.
             if (!nou) {
-                TextButton(onClick = { nou = true; expanded = false }) {
+                TextButton(enabled = !busy, onClick = { nou = true; expanded = false }) {
                     Text("＋ " + tr(lang, "app.setup.newProvider"), color = Sea)
                 }
             } else {
@@ -187,7 +218,7 @@ fun ProviderSetup(
                     placeholder = { Text("https://api.exemple.com/v1", fontSize = GregalSize.caption) },
                     shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
                 )
-                ProviderKeyField(lang, keyNou) { keyNou = it.trim() }
+                ProviderKeyField(lang, keyNou, !busy) { keyNou = it.trim() }
                 val problema = problemaProveidor(nomNou, urlNou)
                 val potDesar = !busy && problema == null && keyNou.isNotBlank()
                 Button(

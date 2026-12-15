@@ -41,16 +41,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.systemBarsPadding
 
-/**
- * The welcome of the server setup (PairingScreen) and of the first run: one
- * felt wind, large and centred on the app's own background, springs in and
- * gives a hop of hello, a little over a second in all. It used to be a Blender film
- * (res/raw/intro_folk.webp): three small characters on black, crowding each
- * other, and a blue crescent rising behind them for the Gregal mark. The wind
- * is the tió, the character of Gregal itself under Llegendes, so the face of
- * the welcome is the one waiting in the chat. Without motion, or once it has
- * played, it stands still; [onDone] tells the screen to bring in what follows.
- */
+/** The app mark greets visitors before the optional tour. */
 @Composable
 internal fun FolkIntro(lang: String, play: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val done by rememberUpdatedState(onDone)
@@ -78,7 +69,7 @@ internal fun FolkIntro(lang: String, play: Boolean, onDone: () -> Unit, modifier
             translationY = y / 80f * size.height + (1f - e) * size.height * .25f
             scaleX = (.6f + .4f * e) * sx
             scaleY = (.6f + .4f * e) * sy
-        }) { FolkPortrait("tio", side.value.toInt()) }
+        }) { GregalMark(side) }
         if (!finished) TextButton(onClick = { finish() }, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).testTag("folk-intro-skip")) {
             Text(tr(lang, "app.intro.skip"), color = Muted, fontSize = GregalSize.small)
         }

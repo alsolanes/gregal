@@ -2,7 +2,6 @@ package xyz.solanes.gregal
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -53,8 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -91,7 +88,7 @@ data class TraceItem(
 
 /** El rastre d'un torn. [rich]: el servidor envia `trace` (les eines de l'`activity` ja no compten). */
 data class TurnTrace(val id: Long, val items: List<TraceItem> = emptyList(), val rich: Boolean = false, val seq: Int = 0) {
-    /** Els passos que es compten a «N passos»: el que ha pensat i les eines (el text ja és a la bombolla). */
+    /** Entrades desplegables. El comptador de passos només compta [tools]. */
     val steps: Int get() = items.count { it.kind != TraceKind.Text }
     /** Les crides a eines: el que diu «N passos», com la feina desada d'una resposta (i la web). */
     val tools: Int get() = items.count { it.kind == TraceKind.Tool }
@@ -229,32 +226,150 @@ object TurnTraceLogic {
      * La línia del costat del punt: què fa ara, en poques paraules
      * («Llegint index.html», «Executant npm test», «Pensant…»).
      */
+    // Keep progress consistent on the phone and in the notification shade.
+    // Tool arguments can contain private paths, URLs or document titles.
+    fun notificationLabel(lang: String, trace: TurnTrace?, live: WindLive): String {
+        if (live.writing) return traceCopy(lang, "writing")
+        if (live.phase == "tool") return windProgressLabel(lang, live.copy(asking = emptyList()))
+        val run = trace?.running
+        if (run?.kind == TraceKind.Tool) {
+            return windProgressLabel(lang, WindLive(phase = "tool", tool = run.tool))
+        }
+        return nowLabel(lang, trace, live)
+    }
+
     fun nowLabel(lang: String, trace: TurnTrace?, live: WindLive?, now: Long = System.currentTimeMillis()): String {
         if (live?.writing == true) return traceCopy(lang, "writing")
         val run = trace?.running
         if (run?.kind == TraceKind.Tool && run.args.isNotBlank()) return toolLine(lang, run.tool, run.args, running = true)
-        if (run?.kind == TraceKind.Thinking) return traceCopy(lang, "thinking")
         if (live == null) return traceCopy(lang, "thinking")
         if (live.phase == "tool") return windProgressLabel(lang, live)
         windStallNote(lang, live, now)?.let { return it }
         return when (live.phase) {
+            "preparing_tool" -> when (live.tool) {
+                "write", "edit", "patch" -> if (lang == "en") "Preparing changes…" else "Preparant els canvis…"
+                "browser" -> if (lang == "en") "Preparing the browser…" else "Preparant el navegador…"
+                "publish" -> if (lang == "en") "Preparing publication…" else "Preparant la publicació…"
+                "web_fetch", "web_search" -> if (lang == "en") "Preparing a search…" else "Preparant la cerca…"
+                else -> if (lang == "en") "Preparing the next action…" else "Preparant el pas següent…"
+            }
+            "responding" -> traceCopy(lang, "writing")
+            "refocusing" -> if (lang == "en") "Trying a different approach…" else "Provant un altre enfocament…"
             "waiting", "queued" -> traceCopy(lang, "waiting")
             "choosing" -> windProgressLabel(lang, live)
             "retry" -> traceCopy(lang, "retry")
             "searching", "browsing", "scheduling" -> windProgressLabel(lang, live)
-            else -> traceCopy(lang, "thinking")
+            else -> {
+                val last = trace?.items?.lastOrNull { it.kind == TraceKind.Tool }
+                when (last?.state) {
+                    StepState.Failed -> if (lang == "en") "Reviewing an error…" else "Revisant un error…"
+                    StepState.Ok -> if (lang == "en") "Reviewing the result…" else "Revisant el resultat…"
+                    else -> traceCopy(lang, "thinking")
+                }
+            }
         }
+    }
+
+    // A conditional wait can finish early. Never print its target text, CSS
+    // selector or a misleading countdown in the activity label.
+    private fun browserWaitSeconds(action: Map<*, *>?): Int? {
+        val seconds = (action?.get("seconds") as? Number)?.toDouble() ?: return null
+        if (seconds !in 1.0..30.0 || seconds % 1 != 0.0 ||
+            listOf("text", "gone", "selector").any { !action[it]?.toString().isNullOrBlank() }) return null
+        return seconds.toInt()
     }
 
     /** Una crida en paraules: el verb de la seva família i el que toca. */
     fun toolLine(lang: String, tool: String, args: String, running: Boolean): String {
+        val en = lang == "en"
+        if (tool == "todowrite" || tool == "todoread") {
+            return when {
+                tool == "todoread" -> if (en) "Checking the plan" else "Consulta del pla"
+                running -> if (en) "Updating the plan" else "Actualitzant el pla"
+                else -> if (en) "Plan updated" else "Pla actualitzat"
+            }
+        }
+        if (tool == "skill") {
+            return if (en) (if (running) "Reading instructions" else "Instructions read")
+            else (if (running) "Consultant instruccions" else "Consulta d’instruccions")
+        }
+        if (tool == "glob" && MiniJson.obj(args)?.get("pattern") in setOf("**/*", "**", "*")) {
+            return if (en) (if (running) "Listing project files" else "Listed project files")
+            else (if (running) "Llistant els fitxers del projecte" else "Ha llistat els fitxers del projecte")
+        }
+        if (tool in setOf("edit", "write", "read", "patch") && MiniJson.obj(args)?.get("path") == null) {
+            return when {
+                tool == "read" && en -> if (running) "Reading a file" else "File read"
+                tool == "read" -> if (running) "Llegint un fitxer" else "Lectura del fitxer"
+                en -> if (running) "Updating a file" else "File change"
+                else -> if (running) "Modificant un fitxer" else "Canvi al fitxer"
+            }
+        }
+        if (tool == "publish") {
+            val preview = MiniJson.obj(args)?.get("preview") == true
+            return when {
+                preview && en -> if (running) "Preparing a private preview" else "Private preview"
+                preview -> if (running) "Preparant una vista prèvia" else "Vista prèvia privada"
+                en -> if (running) "Publishing the site" else "Site publication"
+                else -> if (running) "Publicant la web" else "Publicació de la web"
+            }
+        }
+        if (tool == "browser") {
+            val browser = MiniJson.obj(args).orEmpty()
+            return when (browser["action"]) {
+                "wait" -> {
+                    val duration = browserWaitSeconds(browser)?.let { " · $it s" }.orEmpty()
+                    if (en) (if (running) "Waiting for the page" else "Page wait") + duration
+                    else (if (running) "Esperant la pàgina" else "Espera a la pàgina") + duration
+                }
+                "reload" -> if (en) "Reloading the page" else "Recàrrega de la pàgina"
+                "batch" -> {
+                    val steps = browser["steps"] as? List<*>
+                    val wait = steps?.mapNotNull { it as? Map<*, *> }?.singleOrNull { it["action"] == "wait" }
+                    val seconds = browserWaitSeconds(wait)
+                    val label = if (en) "Browser checks" else "Proves al navegador"
+                    if (seconds == null) label
+                    else label + (if (en) " · $seconds s wait" else " · espera de $seconds s")
+                }
+                "screenshot" -> if (en) "Page screenshot" else "Captura de la pàgina"
+                "open", "tab_new" -> if (en) "Opening the page" else "Obertura de la pàgina"
+                "click" -> if (en) "Page interaction" else "Clic a la pàgina"
+                "eval", "read", "text", "find" -> if (en) "Inspecting the page" else "Inspecció de la pàgina"
+                "type", "fill" -> if (en) "Entering text on the page" else "Escriptura a la pàgina"
+                "close" -> if (en) "Closing the browser" else "Tancament del navegador"
+                else -> if (en) "Browser" else "Navegador"
+            }
+        }
+        if (tool == "bash") {
+            val cmd = (MiniJson.obj(args)?.get("command") as? String).orEmpty().trim()
+            if (webRead.matches(cmd)) {
+                return if (en) (if (running) "Reading the web page" else "Read the web page")
+                else (if (running) "Llegint la pàgina web" else "Lectura de la pàgina web")
+            }
+            val actions = exploreTool(tool, args)
+            if (!actions.isNullOrEmpty() && actions.all { it.kind == "list" }) {
+                val folder = actions.singleOrNull()?.target?.trimEnd('/', '\\')
+                    ?.substringAfterLast('/')?.substringAfterLast('\\')
+                    ?.takeIf { it.isNotBlank() && it !in setOf(".", "..") && ", " !in it && it.length <= 42 }
+                return when {
+                    folder == null && en -> if (running) "Listing project files" else "Listed project files"
+                    folder == null -> if (running) "Llistant els fitxers del projecte" else "Ha llistat els fitxers del projecte"
+                    en -> (if (running) "Inspecting the folder " else "Inspected the folder ") + folder
+                    else -> (if (running) "Consultant la carpeta " else "Ha consultat la carpeta ") + folder
+                }
+            }
+        }
         val chip = toolChip(tool, args, lang)
         // Llistar una carpeta és mirar, no llegir.
         val family = if (tool == "glob" || tool == "ls") "list" else chip.icon
         val verb = traceCopy(lang, (if (running) "p_" else "s_") + family)
         return when {
             chip.icon == "tool" -> traceCopy(lang, if (running) "p_tool" else "s_tool").replace("%s", tool)
+            tool == "write" && running -> (if (en) "Writing " else "Escrivint ") + chip.text
+            tool == "write" -> (if (en) "Wrote " else "Ha escrit ") + chip.text
             chip.text.isBlank() -> verb
+            tool == "bash" && (chip.text.length > 48 || chip.text.contains(":\\") || chip.text.contains("://")) ->
+                if (en) "Command in the project" else "Ordre al projecte"
             else -> "$verb ${chip.text}"
         }
     }
@@ -279,6 +394,9 @@ object TurnTraceLogic {
         }
     }
 
+    // Keep commands that also write or run another operation labelled as commands.
+    private val webRead = Regex("""(?:curl(?:\.exe)?\s+)(?:(?:-[fsLS]+|--location|--silent|--fail)\s+)*["']?https?://[^\s;&|`<>]+["']?""")
+
     /** «Ha treballat 12s · 6 passos»: la línia plegada d'una resposta acabada. */
     fun workedLabel(lang: String, ms: Long, steps: Int): String {
         val head = if (ms < 1000) traceCopy(lang, "worked") else traceCopy(lang, "workedFor").replace("%s", elapsed(ms))
@@ -286,11 +404,21 @@ object TurnTraceLogic {
     }
 
     /** El que va al costat de «què fa»: des de quan (a partir de 5 s) i quants passos n'hi ha. */
-    fun workingExtra(lang: String, ms: Long, steps: Int): String =
-        listOfNotNull(elapsed(ms).takeIf { ms >= 5_000 }, stepsLabel(lang, steps).takeIf { steps > 0 }).joinToString(" · ")
+    fun workingExtra(lang: String, ms: Long, steps: Int, draftChars: Int = 0): String =
+        listOfNotNull(
+            elapsed(ms).takeIf { ms >= 5_000 },
+            stepsLabel(lang, steps).takeIf { steps > 0 },
+            draftChars.takeIf { it >= 200 }?.let {
+                if (lang == "en") "$it characters" else "$it caràcters"
+            },
+        ).joinToString(" · ")
 
     fun stepsLabel(lang: String, n: Int): String =
-        if (n == 1) traceCopy(lang, "step1") else traceCopy(lang, "steps").replace("%d", n.toString())
+        when (n) {
+            0 -> if (lang == "en") "Reasoning" else "Raonament"
+            1 -> traceCopy(lang, "step1")
+            else -> traceCopy(lang, "steps").replace("%d", n.toString())
+        }
 }
 
 /** Els textos del punt i del rastre. */
@@ -301,7 +429,7 @@ internal fun traceCopy(lang: String, key: String): String {
         "writing" -> if (en) "Writing…" else "Escrivint…"
         "waiting" -> if (en) "Waiting…" else "Esperant…"
         "retry" -> if (en) "Retrying…" else "Reintentant…"
-        "thought" -> if (en) "Thought" else "Ha pensat"
+        "thought" -> if (en) "Model reasoning" else "Raonament del model"
         "wrote" -> if (en) "Wrote" else "Ha escrit"
         "args" -> if (en) "Arguments" else "Arguments"
         "result" -> if (en) "Result" else "Resultat"
@@ -389,33 +517,30 @@ internal fun WindWorkDot(
     extra: String = "",
 ) {
     Row(
-        modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onToggle)
+        modifier.clip(RoundedCornerShape(16.dp))
+            .background(androidx.compose.ui.graphics.lerp(Superficie, accent, .07f))
+            .border(1.dp, androidx.compose.ui.graphics.lerp(Line, accent, .28f), RoundedCornerShape(16.dp))
+            .clickable(onClick = onToggle)
             .semantics(mergeDescendants = true) {
-                contentDescription = tr(lang, "app.company.windThinking", wind.name) + ". " + label
+                contentDescription = listOf(wind.name, label, extra).filter { it.isNotBlank() }.joinToString(". ")
                 stateDescription = traceCopy(lang, if (open) "open" else "closed")
                 role = Role.Button
             }
-            .padding(start = 2.dp, end = 8.dp, top = 3.dp, bottom = 3.dp).testTag("wind-typing"),
+            .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 9.dp).testTag("wind-typing"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         WorkPulse(accent, Modifier.testTag("wind-work-dot"))
         if (asking != null) WindFace(size = 16, accent = Color(asking.argb), style = asking.faceStyle,
             modifier = Modifier.testTag("wind-asking-face"))
-        // Com Claude o Codex: un reflex de llum passa per la lletra mentre treballa (quiet sense moviment).
-        val sheen = if (windMotionEnabled()) rememberInfiniteTransition(label = "work-sheen").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "sheen") else null
-        val style = sheen?.let { a ->
-            val x = -300f + 900f * a.value
-            GregalType.caption.copy(brush = Brush.linearGradient(listOf(Muted, Muted, Tinta, Muted, Muted),
-                start = Offset(x - 160f, 0f), end = Offset(x + 160f, 0f)))
-        } ?: GregalType.caption
-        Text(label, color = Muted, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).testTag("wind-work-label"))
-        if (extra.isNotEmpty()) Text("· $extra", color = Faint, style = GregalType.caption, maxLines = 1,
-            modifier = Modifier.testTag("wind-work-extra"))
-        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Faint,
-            modifier = Modifier.size(14.dp).rotate(if (open) 180f else 0f))
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+            Text(label, color = Ink, style = GregalType.bodySmall, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("wind-work-label"))
+            if (extra.isNotEmpty()) Text(extra, color = Muted, style = GregalType.caption,
+                modifier = Modifier.testTag("wind-work-extra"))
+        }
+        Icon(Icons.Rounded.KeyboardArrowDown, traceCopy(lang, if (open) "hide" else "show"),
+            tint = windNameColor(accent, Ink), modifier = Modifier.size(19.dp).rotate(if (open) 180f else 0f))
     }
 }
 
@@ -429,13 +554,13 @@ internal fun WindWorkDot(
 internal fun WindWorkingRow(
     lang: String, wind: Wind, accent: Color, label: String, startedAt: Long, steps: Int,
     open: Boolean, onToggle: () -> Unit, onStop: (() -> Unit)?, asking: Wind? = null,
+    draftChars: Int = 0,
 ) {
     val now = quietNow(true)
-    val extra = TurnTraceLogic.workingExtra(lang, now - startedAt, steps)
+    val extra = TurnTraceLogic.workingExtra(lang, now - startedAt, steps, draftChars)
     Row(Modifier.fillMaxWidth().testTag("wind-working"), verticalAlignment = Alignment.CenterVertically) {
         WindWorkDot(lang, wind, accent, label, open, onToggle, asking = asking, extra = extra,
-            modifier = Modifier.weight(1f, fill = false))
-        Spacer(Modifier.weight(1f))
+            modifier = Modifier.weight(1f))
         if (onStop != null) {
             var sent by remember { mutableStateOf(false) }
             Text(if (lang == "en") "Stop" else "Atura", color = Muted, style = GregalType.caption,
@@ -476,38 +601,95 @@ internal fun TurnStepsChip(lang: String, accent: Color, steps: Int, open: Boolea
 internal fun TurnTracePanel(lang: String, accent: Color, trace: TurnTrace, live: Boolean, modifier: Modifier = Modifier) {
     val openItems = remember(trace.id) { mutableStateListOf<String>() }
     val scroll = rememberScrollState()
-    if (live) LaunchedEffect(trace.items.size) { scroll.animateScrollTo(scroll.maxValue) }
+    var expanded by remember(trace.id) { mutableStateOf(false) }
+    val thoughts = remember(trace.items) { trace.items.filter { it.kind == TraceKind.Thinking && it.text.isNotBlank() } }
+    val actions = remember(trace.items) { trace.items.filter { it.kind == TraceKind.Tool } }
+    val earlier = (actions.size - 6).coerceAtLeast(0)
+    if (live && !expanded) LaunchedEffect(actions.size) {
+        if (openItems.isEmpty() && !scroll.isScrollInProgress) scroll.animateScrollTo(scroll.maxValue)
+    }
     Column(
         modifier.padding(top = 4.dp, bottom = 2.dp).widthIn(max = 520.dp).fillMaxWidth()
             .clip(RoundedCornerShape(14.dp)).background(Superficie).border(1.dp, Line, RoundedCornerShape(14.dp))
             .heightIn(max = 340.dp).verticalScroll(scroll).animateContentSize()
             .padding(vertical = 6.dp).testTag("turn-trace"),
     ) {
-        if (trace.items.isEmpty()) Text(traceCopy(lang, "empty"), color = Faint, style = GregalType.caption,
+        if (thoughts.isEmpty() && actions.isEmpty()) Text(
+            if (live) (if (lang == "en") "Actions will appear here" else "Aquí veuràs les accions") else traceCopy(lang, "empty"),
+            color = Muted, style = GregalType.caption,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-        for (item in trace.items) {
+        // The live row owns the current state. The panel is an action log,
+        // with one disclosure for all model notes. Never repeat the reply.
+        if (thoughts.isNotEmpty()) {
+            val id = "reasoning-group"
+            val open = id in openItems
+            val group = TraceItem(id, TraceKind.Thinking, state = StepState.Ok, text = if (open)
+                thoughts.joinToString("\n\n") { it.text.trim() } else "…")
+            TraceRow(lang, accent, group, open) { if (open) openItems.remove(id) else openItems.add(id) }
+        }
+        if (earlier > 0) {
+            val label = when {
+                expanded -> if (lang == "en") "Show latest steps" else "Mostra els últims passos"
+                earlier == 1 -> if (lang == "en") "Show 1 earlier step" else "Mostra 1 pas anterior"
+                else -> if (lang == "en") "Show $earlier earlier steps" else "Mostra $earlier passos anteriors"
+            }
+            val failures = if (expanded) 0 else actions.take(earlier).count { it.state == StepState.Failed }
+            val hint = if (failures == 0) "" else if (failures == 1) " · 1 error" else " · $failures errors"
+            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.heightIn(min = 40.dp)
+                .padding(horizontal = 12.dp).testTag("trace-earlier"), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Muted, modifier = Modifier.size(15.dp).rotate(if (expanded) 180f else 0f))
+                Text(label + hint, color = Muted, style = GregalType.caption)
+            }
+        }
+        val groups = remember(lang, actions, expanded) {
+            groupTraceActions(lang, if (expanded) actions else actions.takeLast(6))
+        }
+        for (group in groups) {
+            val item = group.first()
             val open = item.key in openItems
-            TraceRow(lang, accent, item, open) { if (open) openItems.remove(item.key) else openItems.add(item.key) }
+            TraceRow(lang, accent, item, open, group) { if (open) openItems.remove(item.key) else openItems.add(item.key) }
         }
     }
 }
 
+/** Collapse adjacent successes with identical captions, keeping every set
+ * of arguments and results. An error or active step always has its own row. */
+internal fun groupTraceActions(lang: String, actions: List<TraceItem>): List<List<TraceItem>> {
+    val groups = mutableListOf<MutableList<TraceItem>>()
+    var previous: String? = null
+    for (item in actions) {
+        val title = if (item.state == StepState.Ok) TurnTraceLogic.toolLine(lang, item.tool, item.args, false) else null
+        if (title != null && previous == title && groups.last().first().tool == item.tool) groups.last().add(item)
+        else groups.add(mutableListOf(item))
+        previous = title
+    }
+    return groups
+}
+
 @Composable
-private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean, onToggle: () -> Unit) {
+private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean, group: List<TraceItem> = listOf(item), onToggle: () -> Unit) {
     val expandable = when (item.kind) {
         TraceKind.Thinking -> item.text.isNotBlank()
-        TraceKind.Tool -> item.args.isNotBlank() || item.text.isNotBlank()
+        TraceKind.Tool -> group.any { it.args.isNotBlank() || it.text.isNotBlank() }
         TraceKind.Text -> false
     }
     val title = when (item.kind) {
-        TraceKind.Thinking -> if (item.state == StepState.Running) traceCopy(lang, "thinking") else traceCopy(lang, "thought")
+        TraceKind.Thinking -> traceCopy(lang, "thought")
         TraceKind.Text -> traceCopy(lang, "wrote")
-        TraceKind.Tool -> if (item.args.isBlank()) windProgressLabel(lang, WindLive(phase = "tool", tool = item.tool))
-            else TurnTraceLogic.toolLine(lang, item.tool, item.args, running = item.state == StepState.Running)
+        TraceKind.Tool -> when {
+            item.state == StepState.Failed -> when (item.tool) {
+                "skill" -> if (lang == "en") "Could not read the instructions" else "No ha pogut consultar les instruccions"
+                "publish" -> if (lang == "en") "Publication failed" else "No ha pogut publicar"
+                else -> "Error · " + summarizeTool(item.tool, item.args, lang).label
+            }
+            item.state == StepState.Running -> if (lang == "en") "Current step details" else "Detalls del pas en curs"
+            else -> TurnTraceLogic.toolLine(lang, item.tool, item.args, running = item.state == StepState.Running)
+        }
     }
-    // Plegat, el pensament i el text diuen com comencen, en una línia.
+    // Keep model notes folded until explicitly requested, even while streaming.
     val preview = when (item.kind) {
-        TraceKind.Thinking -> if (open) "" else oneLine(item.text, 90)
+        TraceKind.Thinking -> ""
         TraceKind.Text -> "«" + oneLine(item.text, 90) + "»"
         TraceKind.Tool -> ""
     }
@@ -518,24 +700,30 @@ private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(traceIcon(item), null, tint = if (item.state == StepState.Running) accent else Faint, modifier = Modifier.size(15.dp))
             Text(title, color = if (item.kind == TraceKind.Tool) Tinta else Muted, style = GregalType.bodySmall,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (group.size > 1) Text("×${group.size}", color = Muted, style = GregalType.caption)
             when (item.state) {
-                StepState.Running -> WorkPulse(accent, dot = 6)
+                StepState.Running -> Unit
                 StepState.Ok -> if (item.kind == TraceKind.Tool) Icon(Icons.Rounded.Check, null, tint = Faint, modifier = Modifier.size(14.dp))
                 StepState.Failed -> Icon(Icons.Rounded.Close, traceCopy(lang, "failed"), tint = Red, modifier = Modifier.size(14.dp))
             }
+            if (expandable) Icon(Icons.Rounded.KeyboardArrowDown, traceCopy(lang, if (open) "hide" else "show"),
+                tint = Muted, modifier = Modifier.size(15.dp).rotate(if (open) 180f else 0f))
         }
         if (preview.isNotBlank()) Text(preview, color = Faint, style = GregalType.caption, fontStyle = FontStyle.Italic,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 23.dp, top = 1.dp))
         if (open && item.kind == TraceKind.Thinking) Text(item.text.trim(), color = Muted, style = GregalType.caption,
             modifier = Modifier.padding(start = 23.dp, top = 3.dp))
         if (open && item.kind == TraceKind.Tool) Column(Modifier.padding(start = 23.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (item.args.isNotBlank()) TraceBlock(traceCopy(lang, "args"), prettyArgs(item.args, lang))
-            if (item.state != StepState.Running) {
-                val out = toolOutputShown(item.tool, item.text).trim()
-                val note = toolOutcome(item.tool, item.args, item.text, lang).note
-                TraceBlock(traceCopy(lang, "result") + if (note.isNotBlank()) " · $note" else "",
-                    out.ifBlank { traceCopy(lang, "noResult") }.take(1600), failed = item.state == StepState.Failed)
+            for ((index, step) in group.withIndex()) {
+                if (group.size > 1) Text("${index + 1} / ${group.size}", color = Muted, style = GregalType.caption)
+                if (step.args.isNotBlank()) TraceBlock(traceCopy(lang, "args"), prettyArgs(step.args, lang))
+                if (step.state != StepState.Running) {
+                    val out = toolOutputShown(step.tool, step.text).trim()
+                    val note = toolOutcome(step.tool, step.args, step.text, lang).note
+                    TraceBlock(traceCopy(lang, "result") + if (note.isNotBlank()) " · $note" else "",
+                        out.ifBlank { traceCopy(lang, "noResult") }.take(1600), failed = step.state == StepState.Failed)
+                }
             }
         }
     }

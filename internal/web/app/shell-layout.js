@@ -23,6 +23,7 @@
     const logo=rail.querySelector('.rail-brand');
     if(brand && logo) {
       logo.insertAdjacentHTML('beforeend', root.gregalProduct==='vents' ? '<span>Gregal Vents</span>' : root.gregalProduct==='jocs' ? '<span>Gregal Jocs</span>' : '<span>Gregal</span>');
+      logo.setAttribute('aria-label',logo.textContent.trim()||'Gregal');
       brand.prepend(logo);
       const sp=document.createElement('span'); sp.className='calma-sp'; logo.after(sp);
       if($('sideCompact')) sp.after($('sideCompact'));
@@ -113,6 +114,7 @@
   if(windList) $('windContextNav').append(windList);
   function sync(view) {
     const tool=tools[view];
+    root.gregalCode?.view(view);
     if(tool && $('toolDock').hidden) opener=document.activeElement;
     $('toolDock').hidden=!tool;
     document.body.classList.toggle('has-tool-dock',!!tool);

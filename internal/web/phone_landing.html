@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gregal</title>
+<style>
+body{margin:auto;min-height:100svh;display:grid;place-items:center;background:#171b1a;color:white;font:18px/1.5 system-ui;text-align:center}
+main{max-width:380px;padding:24px}img{width:96px}p{color:#bdcdc7}a{display:block;border-radius:16px;padding:14px;color:#152924;background:#ace7d6;text-decoration:none;font-weight:650}
+</style>
+<main><img src="/app/ventet.svg" alt=""><h1>Gregal</h1><p></p><a hidden></a></main>
+<script>
+const ticket=location.hash.slice(1), ca=navigator.language.startsWith('ca');
+history.replaceState(null,'','/phone');
+const link=document.querySelector('a'), info=document.querySelector('p');
+if (/^[a-f0-9]{48}$/.test(ticket)) {
+  info.textContent=ca?'Obre l’app i comprova el número al PC.':'Open the app and check the number on your PC.';
+  link.href='gregal://pair/'+location.hostname+'/'+(location.port||80)+'#'+ticket;
+  link.textContent=ca?'Obre Gregal':'Open Gregal';
+  link.hidden=false;
+} else info.textContent=ca?'Torna a escanejar el QR.':'Scan the QR code again.';
+</script>
+</html>

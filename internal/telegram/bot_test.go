@@ -272,6 +272,20 @@ func msg(user int64, text string) *Message {
 	return &Message{MessageID: 1, Chat: Chat{ID: user, Type: "private"}, From: &User{ID: user, Username: "usera"}, Text: text}
 }
 
+// Some approval tests deliberately read the target file as soon as the
+// tool writes it. The turn still has session data to flush at that point.
+// Join before removing the temporary project and closing its fake APIs.
+func startMessageForTest(t *testing.T, bot *Bot, m *Message) {
+	t.Helper()
+	ctx := t.Context()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		bot.handleMessage(ctx, m)
+	}()
+	t.Cleanup(func() { <-done })
+}
+
 // --- proves ---
 
 func TestNoAutoritzatNoRepCapResposta(t *testing.T) {
@@ -377,7 +391,7 @@ func TestAprovacioAmbBotonsPermet(t *testing.T) {
 	)
 	bot, _, _ := testBot(t, tg, llm, map[string]string{"write": "ask"})
 
-	go bot.handleMessage(context.Background(), msg(1234567, "escriu el fitxer"))
+	startMessageForTest(t, bot, msg(1234567, "escriu el fitxer"))
 
 	peticio, ok := func() (sentMsg, bool) {
 		deadline := time.Now().Add(5 * time.Second)
@@ -433,7 +447,7 @@ func TestAprovacioDenegadaNoEscriu(t *testing.T) {
 	)
 	bot, _, _ := testBot(t, tg, llm, map[string]string{"write": "ask"})
 
-	go bot.handleMessage(context.Background(), msg(1234567, "escriu"))
+	startMessageForTest(t, bot, msg(1234567, "escriu"))
 	var peticio sentMsg
 	{
 		deadline := time.Now().Add(5 * time.Second)
@@ -496,7 +510,7 @@ func TestNomesLAmoPotAprovar(t *testing.T) {
 		replyText("fi"),
 	)
 	bot, _, _ := testBot(t, tg, llm, map[string]string{"write": "ask"})
-	go bot.handleMessage(context.Background(), msg(1234567, "escriu"))
+	startMessageForTest(t, bot, msg(1234567, "escriu"))
 	var peticio sentMsg
 	{
 		deadline := time.Now().Add(5 * time.Second)
@@ -652,7 +666,7 @@ func TestAprovacioSempreRecordaSessio(t *testing.T) {
 	)
 	bot, _, _ := testBot(t, tg, llm, map[string]string{"write": "ask"})
 
-	go bot.handleMessage(context.Background(), msg(1234567, "escriu dos fitxers"))
+	startMessageForTest(t, bot, msg(1234567, "escriu dos fitxers"))
 	var peticio sentMsg
 	{
 		deadline := time.Now().Add(5 * time.Second)

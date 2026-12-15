@@ -70,11 +70,13 @@ function apkCertSha256(apk) {
   const signer = apksignerPath();
   if (!signer) return null;
   try {
-    // Un .bat només s'executa a través del shell (i llavors cal posar
-    // cometes a les rutes).
+    // On Windows invoke the SDK's own JAR directly. The .bat launcher
+    // would route paths containing spaces or metacharacters through cmd.
     const bat = /\.bat$/i.test(signer);
-    const q = a => (bat ? '"' + a + '"' : a);
-    const out = execFileSync(q(signer), ['verify', '--print-certs', q(apk)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], shell: bat });
+    const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', 'java.exe') : 'java.exe';
+    const args = bat ? ['-jar', path.join(path.dirname(signer), 'lib', 'apksigner.jar')] : [];
+    args.push('verify', '--print-certs', path.resolve(apk));
+    const out = execFileSync(bat ? java : signer, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     const m = /SHA-256 digest:\s*([0-9a-f]{64})/i.exec(out);
     return m ? m[1].toLowerCase() : null;
   } catch { return null; }
@@ -132,6 +134,7 @@ if (cmd === 'check') {
   const dir = path.join(root, 'output', 'release-' + value);
   fs.mkdirSync(dir, { recursive: true });
   const built = path.join(android, 'app/build/outputs/apk/release');
+  lib.checkApkBuild(JSON.parse(fs.readFileSync(path.join(built, 'output-metadata.json'), 'utf8')), a, vents);
   const apks = lib.ANDROID_APKS.map(({ abi }) => {
     const from = lib.androidApkFrom(a.name, abi, vents);
     const name = (vents ? lib.ventsApkName : lib.androidApkName)(a.name, abi);
@@ -159,7 +162,14 @@ if (cmd === 'check') {
   const manifestName = vents ? 'gregal-vents-version.json' : 'gregal-android-version.json';
   const manifestFile = path.join(dir, manifestName);
   fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
-  execFileSync('gh', ['release', 'upload', 'v' + value, ...apks.map(x => x.file), manifestFile, '--clobber'], { cwd: root, stdio: 'inherit' });
+  const tag = 'v' + value;
+  const draft = JSON.parse(execFileSync('gh', ['release', 'view', tag, '--repo', repo, '--json', 'tagName,isDraft,assets'], { cwd: root, encoding: 'utf8' }));
+  const pending = lib.pendingAndroidAssets(draft, tag, [...apks, {
+    name: manifestName, file: manifestFile, sha256: crypto.createHash('sha256').update(fs.readFileSync(manifestFile)).digest('hex'),
+  }]);
+  if (pending.length) {
+    execFileSync('gh', ['release', 'upload', tag, '--repo', repo, ...pending.map(x => x.file)], { cwd: root, stdio: 'inherit' });
+  }
   console.log(`attached ${apks.length} APKs and ${manifestName} to v${value}`);
 } else if (cmd === 'cert') {
   const apk = process.argv[3];

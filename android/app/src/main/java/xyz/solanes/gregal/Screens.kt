@@ -3,11 +3,15 @@ package xyz.solanes.gregal
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,13 +34,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -51,6 +55,8 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CompareArrows
@@ -99,6 +105,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -175,13 +182,8 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
     var usuari by remember { mutableStateOf(prefs.usuari) }
     var contrasenya by remember { mutableStateOf("") }
     var token by remember { mutableStateOf(prefs.token) }
-    // La clau és el camí normal (la mostra el servidor en engegar-se); usuari
-    // i contrasenya, per als servidors amb comptes.
-    // Els servidors amb comptes (el cas de casa) són el camí normal; la clau,
-    // si és el que ja havies fet servir.
-    // Un servidor conegut sense usuari és un de clau (la clau rebutjada ja no
-    // hi és): torna a la pestanya «Clau», no a «Entra».
-    var ambUsuari by remember { mutableStateOf(prefs.usuari.isNotBlank() || (prefs.token.isBlank() && prefs.host.isBlank())) }
+    // A new PC displays a key. Returning accounts keep their sign-in tab.
+    var ambUsuari by remember { mutableStateOf(prefs.usuari.isNotBlank()) }
     var registre by remember { mutableStateOf(false) }
     var invitacio by remember { mutableStateOf("") }
     fun changeServer(address: String, newPort: String = port) {
@@ -224,6 +226,18 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
         FolkWelcome(lang) { welcomed = true }
         return
     }
+    val fresh = remember { !prefs.hasOrigin && localOk && !vm.choosingServer }
+    if (fresh && !remot && invite == null && reason.isBlank() && notice.isBlank() && local !is LocalState.Failed) {
+        OriginWelcome(lang, local is LocalState.Starting || local is LocalState.Running,
+            onPhone = {
+                prefs.setupLocalModel = true
+                vm.useThisDevice()
+            },
+            onServer = { remot = true },
+        )
+        return
+    }
+    if (fresh && remot && invite == null) androidx.activity.compose.BackHandler { remot = false }
     GregalBg {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 28.dp, vertical = 36.dp),
@@ -250,7 +264,7 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                         Text(tr(lang, "app.server.thisDeviceHelp"), color = Muted, style = GregalType.bodySmall)
                         Spacer(Modifier.height(12.dp))
                         val starting = local is LocalState.Starting
-                        Button(onClick = { vm.useThisDevice() }, enabled = !starting, shape = RoundedCornerShape(14.dp),
+                        Button(onClick = { if (!prefs.hasOrigin) prefs.setupLocalModel = true; vm.useThisDevice() }, enabled = !starting, shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth().height(52.dp)) {
                             Text(tr(lang, if (starting) "app.server.starting" else "app.server.useThisDevice"), fontSize = GregalSize.large)
                         }
@@ -286,17 +300,10 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                     }
                     Spacer(Modifier.height(12.dp))
                 }
-                Text(if (en) "Open Code to build apps, edit files and run tests in a folder on your server."
-                    else "Obre Codi per crear aplicacions, editar fitxers i executar proves en una carpeta del teu servidor.",
-                    color = Ink, style = GregalType.body)
-                Spacer(Modifier.height(10.dp))
-                var help by rememberSaveable { mutableStateOf(false) }
-                TextButton(onClick = { help = !help }) {
-                    Text(if (help) (if (en) "Hide help" else "Amaga l’ajuda")
-                        else (if (en) "How do I connect?" else "Com m’hi connecto?"))
+                if (invite == null) ServerQuickStart(lang)
+                ServerDiscovery(lang) { address, discoveredPort ->
+                    changeServer(address, discoveredPort)
                 }
-                if (help) Text(tr(lang, "app.server.remoteHelp"), color = Muted, style = GregalType.bodySmall)
-                ServerDiscovery(lang) { address, discoveredPort -> changeServer(address, discoveredPort) }
                 val field = RoundedCornerShape(14.dp)
                 // «carla@gregal.example.org»: el servidor surt del que va després de l'@
                 // (AccountId, la regla de l'escriptori) i només cal la contrasenya.
@@ -324,7 +331,7 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                 }
                 Spacer(Modifier.height(12.dp))
                 if (!ambUsuari) {
-                    OutlinedTextField(token, { token = it }, visualTransformation = PasswordVisualTransformation(), label = { Text(tr(lang, "app.pair.key")) },
+                    OutlinedTextField(token, { token = it }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), label = { Text(tr(lang, "app.pair.key")) },
                         leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = Muted) }, shape = field,
                         modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Spacer(Modifier.height(6.dp))
@@ -476,7 +483,9 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val msgs by vm.msgs.collectAsState()
     val sending by vm.sending.collectAsState()
     // Visor a pantalla completa (Viewer.kt): el que el Gregal ha ensenyat aquí.
-    ViewerItemsFrom(msgs.filter { it.role == "assistant" && it.kind == "text" }.map { it.text })
+    ViewerItemsFrom(remember(msgs) {
+        msgs.mapNotNull { if (it.role == "assistant" && it.kind == "text") it.text else null }
+    })
     val st by vm.state.collectAsState()
     val approve by vm.approve.collectAsState()
     val preview by vm.preview.collectAsState()
@@ -484,13 +493,11 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val published by vm.published.collectAsState()
     val notice by vm.notice.collectAsState()
     val snack = remember { SnackbarHostState() }
-    var input by remember { mutableStateOf("") }
-    // L'esborrany viu al ViewModel (i a les prefs): el que has escrit no es
-    // perd en girar el mòbil, canviar de pantalla ni morir el procés.
-    val draft by vm.draft.collectAsState()
-    LaunchedEffect(draft) { if (input != draft) input = draft }
-    fun setInput(v: String) { input = v; vm.saveDraft(v) }
-    fun consumeInput(): String { val t = input; setInput(""); return t }
+    // Una sola font. Reaplicar el valor del fotograma anterior des de
+    // LaunchedEffect podia substituir caràcters que ja havia escrit l'IME.
+    val input by vm.draft.collectAsState()
+    fun setInput(v: String) { vm.saveDraft(v) }
+    fun consumeInput(): String { val t = vm.draft.value; setInput(""); return t }
     var showModelMenu by remember { mutableStateOf(false) }
     // El diàleg de GitHub viu al ViewModel perquè també s'obre des del
     // calaix (a la barra de dalt ja no hi ha icones d'eines).
@@ -507,7 +514,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             ?.trim()?.takeIf { it.isNotEmpty() }?.let { dit ->
-                setInput((input.trim() + " " + dit).trim())
+                setInput((vm.draft.value.trim() + " " + dit).trim())
             }
     }
     val pendingImgs by vm.pendingImgs.collectAsState()
@@ -527,15 +534,9 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     }
     // Documents (PDF, Word, Excel, PowerPoint): es pugen i el missatge en duu la ruta.
     val pickDocs = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        uris.take(3).forEach { uri -> vm.attachDocument(uri) { path -> setInput(appendDocMention(input, path)) } }
+        uris.take(3).forEach { uri -> vm.attachDocument(uri) { path -> setInput(appendDocMention(vm.draft.value, path)) } }
     }
-    val voiceOk = remember {
-        try {
-            ctx.packageManager.queryIntentActivities(
-                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0,
-            ).isNotEmpty()
-        } catch (_: Exception) { false }
-    }
+    val voiceOk = LocalSpeechInput.current
     val codeChat by vm.codeChat.collectAsState()
     val listState = rememberChatList(codeChat, msgs.isNotEmpty())
     val haptic = LocalHapticFeedback.current
@@ -755,8 +756,17 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             }
                             Spacer(Modifier.width(6.dp))
                             // El model, a la seva pastilla (abans es canviava tocant el títol).
-                            Box(Modifier.weight(1f)) {
-                                CodiPill(model, { showModelMenu = true }, Modifier.testTag("model-pill"))
+                            BoxWithConstraints(Modifier.weight(1f)) {
+                                val width = maxWidth.value / LocalDensity.current.fontScale.coerceAtLeast(1f)
+                                val label = shortModelLabel(model, width)
+                                if (label.isBlank()) IconButton(
+                                    onClick = { showModelMenu = true },
+                                    modifier = Modifier.testTag("model-pill").size(40.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Memory, if (lang == "en") "Choose model, $model" else "Tria el model, $model",
+                                        tint = Muted, modifier = Modifier.size(20.dp))
+                                } else CodiPill(label, { showModelMenu = true }, Modifier.testTag("model-pill"),
+                                    describe = model, compact = true)
                                 ModelMenu(vm, st, showModelMenu, { showModelMenu = false })
                             }
                             ContextRing(st.usedTokens, st.contextWindow, lang)
@@ -1078,7 +1088,7 @@ fun PairModeTabs(lang: String, mode: String, onMode: (String) -> Unit) {
 }
 
 @Composable
-private fun <T> PairTabs(options: List<Pair<T, String>>, current: T, select: (T) -> Unit) {
+internal fun <T> PairTabs(options: List<Pair<T, String>>, current: T, select: (T) -> Unit) {
     Surface(shape = RoundedCornerShape(20.dp), color = SuperficieAlta, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.selectableGroup().padding(4.dp).height(IntrinsicSize.Min)) {
             options.forEach { (value, label) ->
@@ -1256,37 +1266,75 @@ fun CodeBlock(lang: String, code: String, uiLang: String = "ca") {
 }
 
 /**
- * Taula markdown: capçalera sorra i files amb divisor. Amb dues columnes
- * omple l'amplada; amb més, cada columna té l'amplada que demana el seu
- * text (entre 84 i 210 dp) i la taula es desplaça de costat. Abans totes
- * les columnes s'encongien a parts iguals i, en un mòbil, una taula de
- * cinc columnes partia les paraules per la meitat («Zenbo / ok»).
+ * Show whole columns. A continuous scroll behind a frozen first column can
+ * turn "8,00 %" into "00 %". Keep the row label and page the other columns.
+ * A small amount of compression lets a long heading wrap at a word break.
  */
+internal fun tablePages(widths: List<Int>, available: Int): List<List<Int>> {
+    if (widths.size <= 2) return listOf(widths.indices.toList())
+    val pages = mutableListOf<List<Int>>()
+    var next = 1
+    while (next < widths.size) {
+        val columns = mutableListOf(0, next)
+        var used = widths[next++]
+        while (next < widths.size && (used + widths[next]) * 9 <= available * 10) {
+            columns.add(next)
+            used += widths[next++]
+        }
+        pages.add(columns)
+    }
+    return pages
+}
+
 @Composable
 fun MdTable(headers: List<String>, rows: List<List<String>>, lang: String = "ca") {
-    // Totes les files: abans es tallava a 12 i no hi havia manera de veure la resta (el web les mostra totes).
-    val shown = rows
-    val widths = remember(headers, shown) { if (headers.size <= 2) null else tableColumnWidths(headers, shown) }
+    val widths = remember(headers, rows) { tableColumnWidths(headers, rows) }
+    if (widths.isEmpty()) return
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = CodeDark),
     ) {
-        val body = @Composable {
-            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                TableRow(headers, header = true, widths = widths)
-                HorizontalDivider(color = Muted.copy(alpha = 0.4f), modifier = Modifier.padding(vertical = 4.dp)
-                    .then(if (widths != null) Modifier.width(widths.sum().dp) else Modifier))
-                shown.forEach { TableRow(it, header = false, widths = widths) }
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val viewport = maxWidth.value.toInt()
+            val first = (widths[0].coerceAtMost(128) * scale).toInt().coerceAtMost(viewport * 43 / 100)
+            val room = ((viewport - first) / scale).toInt()
+            val pages = remember(widths, room) { tablePages(widths, room) }
+            val content = @Composable { columns: List<Int> ->
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = if (pages.size > 1) 0.dp else 8.dp)) {
+                    TableRow(headers, true, columns, widths, first)
+                    HorizontalDivider(color = Muted.copy(alpha = 0.4f), modifier = Modifier.padding(vertical = 4.dp))
+                    rows.forEach { TableRow(it, false, columns, widths, first) }
+                }
             }
-        }
-        if (widths == null) body() else {
-            // Es desplaça en horitzontal; un degradat a la dreta diu que n'hi ha més (abans semblava tallada).
-            val sc = rememberScrollState()
-            Box(Modifier.height(IntrinsicSize.Min)) {
-                Box(Modifier.horizontalScroll(sc)) { body() }
-                if (sc.canScrollForward) Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(32.dp)
-                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(CodeDark.copy(alpha = 0f), CodeDark))))
+            if (pages.size == 1) content(pages.first()) else {
+                val pager = rememberPagerState { pages.size }
+                val scope = rememberCoroutineScope()
+                Column {
+                    HorizontalPager(pager, Modifier.fillMaxWidth().testTag("table-pages"),
+                        verticalAlignment = Alignment.Top, pageSpacing = 16.dp, beyondViewportPageCount = 1) {
+                        // Preload the neighbour to keep row heights stable. It
+                        // must not repeat all row labels for accessibility.
+                        Box(if (it == pager.currentPage) Modifier else Modifier.clearAndSetSemantics {}) {
+                            content(pages[it])
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center) {
+                        IconButton(enabled = pager.canScrollBackward, onClick = {
+                            scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) }
+                        }) {
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, tr(lang, "app.plot.previous"))
+                        }
+                        Text("${pager.currentPage + 1} / ${pages.size}", style = GregalType.caption, color = Muted)
+                        IconButton(enabled = pager.canScrollForward, onClick = {
+                            scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(pages.lastIndex)) }
+                        }) {
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, tr(lang, "app.plot.next"))
+                        }
+                    }
+                }
             }
         }
     }
@@ -1298,8 +1346,8 @@ fun MdTable(headers: List<String>, rows: List<List<String>>, lang: String = "ca"
  * text llarg baixa de línia dins la cel·la).
  */
 fun tableColumnWidths(headers: List<String>, rows: List<List<String>>): List<Int> =
-    headers.indices.map { i ->
-        val cells = listOf(headers[i]) + rows.mapNotNull { it.getOrNull(i) }
+    List(maxOf(headers.size, rows.maxOfOrNull { it.size } ?: 0)) { i ->
+        val cells = listOf(headers.getOrNull(i).orEmpty()) + rows.mapNotNull { it.getOrNull(i) }
         val plain = cells.map { it.replace(Regex("""\[([^\]]*)]\([^)]*\)"""), "$1").replace(Regex("[*_`]"), "") }
         val longest = plain.maxOf { it.length }
         val word = plain.flatMap { it.split(' ', '/', '-') }.maxOfOrNull { it.length } ?: 0
@@ -1307,16 +1355,17 @@ fun tableColumnWidths(headers: List<String>, rows: List<List<String>>): List<Int
     }
 
 @Composable
-private fun TableRow(cells: List<String>, header: Boolean, widths: List<Int>? = null) {
+private fun TableRow(cells: List<String>, header: Boolean, columns: List<Int>, widths: List<Int>, first: Int) {
     val codeBg = CodeDark
     val sea = Sea
-    Row(if (widths == null) Modifier.fillMaxWidth() else Modifier) {
-        cells.forEachIndexed { i, c ->
-            val rich = remember(c) { renderSegs(parseInline(c), codeBg, link = sea) }
-            val w = widths?.getOrNull(i)
+    Row(Modifier.fillMaxWidth()) {
+        for (i in columns) {
+            val value = cells.getOrNull(i).orEmpty()
+            val rich = remember(value, codeBg, sea) { renderSegs(parseInline(value), codeBg, link = sea) }
+            val cell = if (i == 0 && columns.size > 1) Modifier.width(first.dp)
+                else Modifier.weight(widths[i].toFloat())
             Text(
-                rich,
-                modifier = (if (w == null) Modifier.weight(1f) else Modifier.width(w.dp)).padding(4.dp),
+                rich, modifier = cell.padding(4.dp),
                 fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
                 color = if (header) Sand else Ink,
                 fontSize = GregalSize.small,

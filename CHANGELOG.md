@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## v2.1.12 - 2026-12-15 - Vents a Android, seguiment de tasques i vistes prèvies
+
+- **Codi i Vents.** Pots passar a Codi des del menú d’una conversa. El canvi d’espai té una transició lateral curta, respecta la preferència de moviment reduït i recupera els esborranys per separat. L’escriptori reutilitza els recursos de la mateixa versió quan canvies d’espai.
+- **Xats.** Obre un xat amb Gregal sense posar-hi nom i adapta una proposta per crear webs, jocs, documents o anàlisis. Els textos pendents es poden reprendre des de la llista durant la sessió. La cerca també troba les webs recents pel títol.
+- **Feina a Android.** A Persistent pots definir criteris, model de treball i revisor, limitar el temps i les rondes, afegir indicacions, posar en pausa i reprendre el treball. Desplega una ronda per revisar les cites validades i els fitxers d’on provenen.
+- **Permisos i verificació.** A les edicions breus de Persistent pots comparar el text d’abans i el de després. Per autoritzar un canvi, revisa l’acció completa. Si la proposta canvia, cal tornar-la a revisar. Gregal comprova el fitxer després d’editar-lo i només demana una captura automàtica quan disposa d’una eina per fer-la.
+- **Vents a Android.** El camp de text creix amb l’esborrany i el selector de model queda a sota. Un únic indicador mostra l’acció en curs, el temps i els passos. Es pot desplegar el raonament i tornar a editar una petició aturada.
+- **Webs i jocs.** Els projectes es poden comprovar en un navegador local abans de publicar-los. El visor respecta l’alçada real de la pantalla. Abans de compartir un esborrany es poden revisar els fitxers i crear una còpia independent que caduca al cap de set dies.
+- **Edició de webs.** En les edicions que Gregal identifica com a tals, comprova que hi hagi un canvi al projecte i una prova posterior abans de publicar. Si falla la publicació local o privada, la còpia continua sense fer-se pública.
+- **Indicacions durant la feina.** Els aclariments que arriben al model mentre treballa es mantenen en els passos següents i als punts de represa.
+- **Models locals.** Si un Qwen en mode automàtic s’allarga sense fer cap pas, Gregal reprèn l’intent amb menys raonament. Les comprovacions pendents continuen en segon pla.
+- **Respostes i avisos.** Les taules amples es llegeixen per columnes amb les etiquetes sempre visibles. Els avisos de progrés es renoven quan canvia l’acció i la resposta arriba al fil corresponent.
+- **Prova d’avisos.** A Preferències pots enviar una notificació de prova només a aquest mòbil i confirmar que hi ha arribat. Cal que el servidor i l’app tinguin Firebase configurat.
+- **Escriptori.** Millores a Codi i Vents, tasques persistents amb revisió, l’editor de documents Gregal Docs, l’Estudi per fer cartells i les notícies per temes.
+- Actualitza el servidor i l’aplicació per tenir tots els canvis. Les notificacions a distància depenen de la configuració del servidor i dels permisos del telèfon.
+- **Primer ús a Android.** Tria entre el mòbil amb clau d’API i un servidor propi. La visita guiada és opcional i les instal·lacions existents conserven la connexió.
+- **Gregal Server a Windows.** L’instal·lador afegeix una drecera a Inici. Tria una adreça de la xarxa privada, escaneja el QR i confirma el número al PC. Des del terminal també pots executar `gregal --phone`.
+- **Configuració del model.** Gregal comprova l’accés al catàleg abans de desar la clau al mòbil. Si el proveïdor la rebutja, pots corregir-la sense substituir la clau anterior.
+
 ## v2.1.11 - 2026-12-14 - Millores de navegació a Xats i Activitat
 
 - **Xats.** En canviar de filtre o de cerca, la llista torna al principi. En passar de Codi a Tots, tornes a veure Avui i les converses recents.
@@ -2064,7 +2083,7 @@ I el xat de l'Android, amb el millor de la branca d'agilitat:
   pot autenticar mai) i el domini queia en silenci. Ara les credencials
   només s'hi escriuen si són realment del túnel que s'engega. El túnel del
   servidor passa a un servei propi que sobreviu a reinicios, i hi ha un
-  domini alternatiu (`gregal.selsol.top`) per quan l'ISP bloqueja el
+  domini alternatiu (`gregal.example.org`) per quan l'ISP bloqueja el
   principal.
 - **Compositor compacte amb el navegador de l'agent obert.** El panell treu
   ~46% d'amplada al xat i la fila quedava atapeïda, amb el botó d'atura

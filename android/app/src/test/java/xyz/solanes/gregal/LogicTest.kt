@@ -35,8 +35,8 @@ class SseParserTest {
 class BaseUrlTest {
     @Test
     fun normalitza() {
-        assertEquals("http://192.168.1.84:8097", baseUrlOf("192.168.1.84", "8097"))
-        assertEquals("http://192.168.1.84:8097", baseUrlOf("http://192.168.1.84/", "8097"))
+        assertEquals("http://192.168.1.42:8097", baseUrlOf("192.168.1.42", "8097"))
+        assertEquals("http://192.168.1.42:8097", baseUrlOf("http://192.168.1.42/", "8097"))
         assertEquals("http://127.0.0.1:8097", baseUrlOf("", ""))
     }
 

@@ -131,8 +131,21 @@ object ShareText {
     }
 
     /** El missatge tal com s'ha d'enganxar a un xat de fora (mateixa regla que share-msg.js). */
+    // Sharing a message must never hand out the file browser capability.
+    // Share a site's reviewed snapshot separately from the viewer.
+    private val webFence = Regex("""(?is)```[ \t]*gregal-web\b.*?(?:```|$)""")
+    private val privateSite = Regex("""(?i)(?:https?://[^/\s<>"']+)?/p/[a-f0-9]{8,}/[^\s)<>"'`]*""")
+    fun withoutPreviews(md: String): String {
+        if (!md.contains("/p/") && !md.contains("gregal-web", true)) return md
+        val noCards = webFence.replace(md) { m ->
+            val spec = parseWebSpec(m.value.substringAfter('\n').substringBefore("```"))
+            spec?.title.orEmpty()
+        }
+        return privateSite.replace(noCards, "").trim()
+    }
+
     fun plain(md: String, lang: String): String {
-        var t = withoutKeep(md).replace("\r", "")
+        var t = withoutPreviews(withoutKeep(md)).replace("\r", "")
         t = CARD.replace(t) { m -> cardText(lang, m.groupValues[1], m.groupValues[2].trim())?.let { it + "\n" } ?: m.value }
         t = Regex("!\\[[^\\]\\n]*\\]\\((https?://[^\\s)]+)\\)").replace(t) { it.groupValues[1] }
         t = Regex("!\\[[^\\]\\n]*\\]\\([^)\\n]*\\)").replace(t, "")
@@ -350,7 +363,7 @@ fun ShareSheetBody(vm: GregalViewModel, lang: String, target: ShareTarget, onDis
                         label = { Text(n) }, modifier = Modifier.testTag("share-pick-$n"))
                     Button(enabled = chosen.isNotEmpty() && !busy, modifier = Modifier.testTag("share-send"), onClick = {
                         run {
-                            val sent = withContext(Dispatchers.IO) { ShareApi.send(vm.conn.value.api(), chosen.toList(), target.text, target.from) }
+                            val sent = withContext(Dispatchers.IO) { ShareApi.send(vm.conn.value.api(), chosen.toList(), ShareText.withoutPreviews(target.text), target.from) }
                             people = null; chosen.clear(); say(w("sent").format(sent.joinToString(", ")))
                         }
                     }) { Text(w("send")) }
@@ -359,7 +372,7 @@ fun ShareSheetBody(vm: GregalViewModel, lang: String, target: ShareTarget, onDis
             ShareOption(Icons.Rounded.Link, w("link"), w("linkSub"), "share-link") {
                 run {
                     say(w("making"))
-                    val l = withContext(Dispatchers.IO) { ShareApi.clip(vm.conn.value.api(), target.text, target.from) }
+                    val l = withContext(Dispatchers.IO) { ShareApi.clip(vm.conn.value.api(), ShareText.withoutPreviews(target.text), target.from) }
                     link = l
                     clipboard.setText(AnnotatedString(l.link))
                     say(l.link + if (l.private) "\n" + w("private") else "", l.private)

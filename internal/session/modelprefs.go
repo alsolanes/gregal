@@ -9,7 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"time"
+
+	"gregal/internal/privatefile"
 )
 
 // Model defaults are shared by all conversations for one user. A process-wide
@@ -50,15 +51,35 @@ func SaveModelDefault(user, role, selection string) error {
 	if role == "" || selection == "" {
 		return fmt.Errorf("session: buit rol o model per defecte")
 	}
+	return updateModelDefaults(user, func(defaults map[string]string) bool {
+		defaults[role] = selection
+		return true
+	})
+}
+
+// ClearModelDefaults restores the configured model for the supplied scopes
+// only. Preserve the user's reasoning and specialist team preferences.
+func ClearModelDefaults(user string, roles ...string) error {
+	return updateModelDefaults(user, func(defaults map[string]string) bool {
+		before := len(defaults)
+		for _, k := range roles {
+			delete(defaults, k)
+		}
+		return before != len(defaults)
+	})
+}
+
+func updateModelDefaults(user string, update func(map[string]string) bool) error {
 	modelDefaultsMu.Lock()
 	defer modelDefaultsMu.Unlock()
-
 	path := modelDefaultsPath(user)
 	defaults, err := readModelDefaults(path)
 	if err != nil {
 		return err
 	}
-	defaults[role] = selection
+	if !update(defaults) {
+		return nil
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -66,20 +87,7 @@ func SaveModelDefault(user, role, selection string) error {
 	if err != nil {
 		return err
 	}
-	tmp := fmt.Sprintf("%s.%d.tmp", path, time.Now().UnixNano())
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		// Windows cannot rename over an existing file. Preserve the same
-		// replacement strategy used by SaveSession.
-		_ = os.Remove(path)
-		if err2 := os.Rename(tmp, path); err2 != nil {
-			_ = os.Remove(tmp)
-			return err2
-		}
-	}
-	return nil
+	return privatefile.Write(path, raw)
 }
 
 func readModelDefaults(path string) (map[string]string, error) {

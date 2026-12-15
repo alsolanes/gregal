@@ -12,89 +12,88 @@ import "strings"
 // mor una i altra vegada a cada missatge del usuari: la sessió queda
 // enverinada per sempre.
 //
-// També retalla els raonaments antics: només el de l'últim missatge
-// d'assistant pot ser exigit de tornada (zen thinking); els anteriors
-// només inflen el context.
+// El comprovant privat d'una cadena viva és necessari a cada pas en mode
+// thinking. Els historials antics sense comprovant només retenen l'últim.
+// Els identificadors de les crides es poden tornar a fer servir en un altre
+// lot, de manera que cada assistant es valida per separat.
 func SanitizeHist(msgs []Message) []Message {
-	// Raonaments antics fora: només el de l'últim assistant es manté.
-	últim := -1
+	last := -1
 	for i := len(msgs) - 1; i >= 0; i-- {
 		if msgs[i].Role == "assistant" {
-			últim = i
+			last = i
 			break
 		}
 	}
-	if últim >= 0 {
-		netos := append([]Message{}, msgs...)
-		for i := range netos {
-			if netos[i].Role == "assistant" && i != últim {
-				netos[i].ReasoningContent = ""
-			}
+	var out []Message
+	// Copy only when repairing an interrupted step or trimming old data.
+	copyPrefix := func(i int) {
+		if out == nil {
+			out = make([]Message, i, len(msgs))
+			copy(out, msgs[:i])
 		}
-		msgs = netos
 	}
-	// Primera passada: quins tool_call_id no tenen resposta.
-	pend := map[string]bool{}
-	for _, m := range msgs {
+	skipTools := false
+	for i, m := range msgs {
 		if m.Role == "assistant" {
-			for _, c := range m.ToolCalls {
-				if c.ID != "" {
-					pend[c.ID] = true
-				}
+			skipTools = false
+			if i != last && m.ReasoningContent != "" && m.reasoning == nil {
+				copyPrefix(i)
+				m.ReasoningContent = ""
 			}
+			if len(m.ToolCalls) != 0 && !batchComplete(m.ToolCalls, msgs[i+1:]) {
+				copyPrefix(i)
+				skipTools = true
+				m = incompleteBatch(m)
+			}
+		} else if m.Role == "tool" && skipTools {
+			continue
 		}
-		if m.Role == "tool" && m.ToolCallID != "" {
-			delete(pend, m.ToolCallID)
-		}
-	}
-	if len(pend) == 0 {
-		return msgs
-	}
-	// Segona passada: aplanar els assistants amb crides pendents i treure
-	// les respostes d'eina que quedin òrfenes (una resposta «tool» sense
-	// crida és igual d'invàlida per a l'endpoint).
-	res := make([]Message, 0, len(msgs))
-	// aplanades: ids de crides aplanades → les seves respostes posteriors
-	// també surten (una resposta «tool» sense crida és igual d'invàlida).
-	aplanades := map[string]bool{}
-	for _, m := range msgs {
-		switch {
-		case m.Role == "assistant" && len(m.ToolCalls) > 0 && tePendent(m, pend):
-			for _, c := range m.ToolCalls {
-				aplanades[c.ID] = true
-			}
-			nou := Message{Role: "assistant"}
-			var b strings.Builder
-			if strings.TrimSpace(m.Content) != "" {
-				b.WriteString(m.Content)
-				b.WriteString("\n\n")
-			}
-			b.WriteString("((la crida d'eina següent es va quedar sense resposta: ")
-			noms := make([]string, 0, len(m.ToolCalls))
-			for _, c := range m.ToolCalls {
-				if c.ID != "" {
-					noms = append(noms, c.Function.Name+"("+trunca120(c.Function.Arguments)+")")
-				}
-			}
-			b.WriteString(strings.Join(noms, ", "))
-			b.WriteString("))")
-			nou.Content = b.String()
-			res = append(res, nou)
-		case m.Role == "tool" && aplanades[m.ToolCallID]:
-			// Resposta d'una crida aplanada: fora (la crida ja no existeix).
-		default:
-			res = append(res, m)
+		if out != nil {
+			out = append(out, m)
 		}
 	}
-	return res
+	if out != nil {
+		return out
+	}
+	return msgs
 }
-func tePendent(m Message, pend map[string]bool) bool {
-	for _, c := range m.ToolCalls {
-		if pend[c.ID] {
-			return true
+
+func batchComplete(calls []ToolCall, rest []Message) bool {
+	pending := make(map[string]bool, len(calls))
+	for _, c := range calls {
+		if c.ID != "" {
+			pending[c.ID] = true
 		}
 	}
-	return false
+	for _, m := range rest {
+		if len(pending) == 0 || m.Role == "assistant" {
+			break
+		}
+		if m.Role == "tool" {
+			delete(pending, m.ToolCallID)
+		}
+	}
+	return len(pending) == 0
+}
+
+func incompleteBatch(m Message) Message {
+	nou := Message{Role: "assistant"}
+	var b strings.Builder
+	if strings.TrimSpace(m.Content) != "" {
+		b.WriteString(m.Content)
+		b.WriteString("\n\n")
+	}
+	b.WriteString("((la crida d'eina següent es va quedar sense resposta: ")
+	noms := make([]string, 0, len(m.ToolCalls))
+	for _, c := range m.ToolCalls {
+		if c.ID != "" {
+			noms = append(noms, c.Function.Name+"("+trunca120(c.Function.Arguments)+")")
+		}
+	}
+	b.WriteString(strings.Join(noms, ", "))
+	b.WriteString("))")
+	nou.Content = b.String()
+	return nou
 }
 
 func trunca120(s string) string {

@@ -173,6 +173,7 @@ export const office = {
   },
   openPane() {
     const d = this.doc; if (!d) return;
+    if (window.gregalCode&&document.body.classList.contains('has-tool-dock')) G().setView('agent');
     const textFile = d.kind === 'text';
     const pane = $('docPane');
     if (pane) pane.classList.toggle('doc-text-file', textFile);
@@ -659,12 +660,13 @@ export const office = {
     const d = this.recent.find(r => r.id === id); if (!d) return;
     this.doc = d; this.read().then(() => this.openPane());
   },
-  async openTextFile(path) {
+  async openTextFile(path,line,end) {
     // Un document o una imatge del projecte (l'informe.docx que ha fet
     // l'agent) es veu fidel a la subfinestra, com un d'Office pujat: abans
     // sortia «Fitxer binari». Els bytes, de /api/file?raw=1.
     const ext = ((/\.([a-z0-9]+)$/i.exec(path) || [])[1] || '').toLowerCase();
     const kind = PROJECT_KINDS[ext];
+    if(!kind && window.gregalCode)return window.gregalCode.open(path,line,end);
     if (kind) {
       this.doc = { kind, name: path.split(/[\\/]/).pop() || path, ext, path, project: true, text: '', view: 'vista' };
       this.openPane();
@@ -747,6 +749,7 @@ export const office = {
   // refresh es crida quan acaba un torn: si l'agent ha tocat el document, es
   // veu de seguida.
   async refresh() {
+    window.gregalCode?.refresh();
     if (!this.doc || $('docPane').hidden) return;
     const before = this.doc.text;
     // Un fitxer del projecte (sense id d'Office) es torna a llegir del disc:

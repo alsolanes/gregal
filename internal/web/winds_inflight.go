@@ -119,6 +119,9 @@ func withWindInflight(key conversationHistoryKey, messages []llm.Message) ([]llm
 			return messages, true // ja desat: el torn s'està tancant
 		}
 	}
+	if key.kind == "wind" {
+		messages = trimFailedRetry(messages, in.msg.Content)
+	}
 	out := append(append([]llm.Message(nil), messages...), in.msg)
 	return append(out, windSteerPeek(in.steer)...), true
 }

@@ -42,6 +42,20 @@ func TestBrowserUnavailableTellsTheModelNotToImitateIt(t *testing.T) {
 	}
 }
 
+func TestViewportSizeOverridesOnlyValidDimensions(t *testing.T) {
+	for _, c := range []struct {
+		width, height float64
+		w, h          int
+		mobile        bool
+	}{{360, 654, 360, 654, true}, {1440, 900, 1440, 900, false}, {0, 600, 390, 600, true},
+		{0, 0, 390, 844, true}, {768, 2, 768, 1024, true}, {9999, 9999, 390, 844, true}} {
+		w, h, mobile := viewportSize(c.width, c.height)
+		if w != c.w || h != c.h || mobile != c.mobile {
+			t.Errorf("%+v → %d×%d mobile=%v", c, w, h, mobile)
+		}
+	}
+}
+
 func TestEmulatedViewportKeepsTheProportionsOfEachDevice(t *testing.T) {
 	cases := []struct {
 		width  float64

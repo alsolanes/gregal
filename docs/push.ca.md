@@ -37,8 +37,7 @@ Firebase i el servei de push queda desactivat al manifest. Amb ella, el
 la build (`xyz.solanes.gregal`, o `xyz.solanes.gregal.vents` amb
 `-Pgregal.plotsPreview`).
 
-Cal tots dos costats (servidor i app) del mateix projecte de Firebase perquè
-Preferències digui «Push actiu».
+El servidor i l’app han de fer servir el mateix projecte de Firebase.
 
 ## Pas a pas (una vegada, uns 10 minuts)
 
@@ -50,5 +49,17 @@ Preferències digui «Push actiu».
 4. Configuració del projecte → Comptes de servei → «Genera una clau privada
    nova». Desa el JSON com a `fcm-service-account.json` a la carpeta de dades
    del servidor i reinicia'l.
-5. Obre l'app al mòbil: Preferències → Avisos en segon pla ha de dir «Push
-   actiu».
+5. A **Preferències → Avisos en segon pla**, permet les notificacions i
+   toca **Prova**. L’avís de prova només s’envia al mòbil actual.
+
+## Comprova la recepció
+
+L’app mostra «Avís de prova rebut en aquest mòbil» quan rep l’identificador
+de la prova per Firebase. El servidor no hi afegeix text i la prova no crea
+cap missatge ni cap tasca. Cada identificador serveix una vegada i caduca
+al cap de 30 segons. Un canvi de compte invalida la prova.
+
+Si l’avís no arriba, comprova el canal d’avisos de Vents, la connexió del
+mòbil i els serveis de Google Play. Es poden repetir les proves cada 15
+segons. Si el botó no apareix, comprova el permís de notificacions i
+actualitza tant el servidor com l’app.

@@ -34,9 +34,9 @@ class CarpetaTest {
     @Test
     fun `workspaces llegeix la carpeta actual i la branca`() {
         val info = ws(
-            """{"current":"/home/aleix/gregal-live","project":"gregal-live","branch":"main","workspaces":[]}""",
+            """{"current":"/home/demo/gregal-live","project":"gregal-live","branch":"main","workspaces":[]}""",
         )
-        assertEquals("/home/aleix/gregal-live", info.current)
+        assertEquals("/home/demo/gregal-live", info.current)
         assertEquals("gregal-live", info.project)
         assertEquals("main", info.branch)
         assertTrue(info.list.isEmpty())
@@ -45,10 +45,10 @@ class CarpetaTest {
     @Test
     fun `un projecte desaparegut queda marcat i no es pot triar`() {
         val info = ws(
-            """{"current":"/home/aleix/gregal-live","project":"gregal-live","branch":"main",
+            """{"current":"/home/demo/gregal-live","project":"gregal-live","branch":"main",
                "workspaces":[
-                 {"path":"/home/aleix/gregal-live","name":"gregal-live","last":"2026-10-28T23:00:00Z"},
-                 {"path":"/home/aleix/antic","name":"antic","last":"2026-09-01T10:00:00Z","missing":true}
+                 {"path":"/home/demo/gregal-live","name":"gregal-live","last":"2026-10-28T23:00:00Z"},
+                 {"path":"/home/demo/antic","name":"antic","last":"2026-09-01T10:00:00Z","missing":true}
                ]}""",
         )
         assertEquals(2, info.list.size)
@@ -63,13 +63,13 @@ class CarpetaTest {
     @Test
     fun `dirs marca els repositoris i la carpeta de dalt`() {
         val d = dirs(
-            """{"path":"/home/aleix","name":"aleix","git":false,"parent":"/home","home":"/home/aleix",
+            """{"path":"/home/demo","name":"demo","git":false,"parent":"/home","home":"/home/demo",
                "roots":["/"],"hidden":12,"truncat":false,
-               "dirs":[{"name":"gregal-live","path":"/home/aleix/gregal-live","git":true},
-                       {"name":"notes","path":"/home/aleix/notes"}]}""",
+               "dirs":[{"name":"gregal-live","path":"/home/demo/gregal-live","git":true},
+                       {"name":"notes","path":"/home/demo/notes"}]}""",
         )
         assertEquals("/home", d.parent)
-        assertEquals("/home/aleix", d.home)
+        assertEquals("/home/demo", d.home)
         assertEquals(listOf("/"), d.roots)
         assertEquals(12, d.hidden)
         assertEquals(2, d.dirs.size)
@@ -87,14 +87,14 @@ class CarpetaTest {
 
     @Test
     fun `un camí llarg es mossega pel principi`() {
-        val llarg = "/home/aleix/projectes/2026/client-molt-llarg/codi/font/principal/composables"
+        val llarg = "/home/demo/projectes/2026/client-molt-llarg/codi/font/principal/composables"
         // Es talla per un separador: el que queda es llegeix com a carpetes senceres.
         assertEquals("…/font/principal/composables", camiCurt(llarg, maxim = 30))
     }
 
     @Test
     fun `una carpeta que no existeix es diu clara`() {
-        val msg = missatgeCarpeta("HTTP 400: no existeix: /home/aleix/inventat", "ca")
+        val msg = missatgeCarpeta("HTTP 400: no existeix: /home/demo/inventat", "ca")
         assertEquals("Aquesta carpeta no existeix al servidor.", msg)
     }
 

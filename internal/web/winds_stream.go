@@ -30,7 +30,7 @@ import (
 //   reply: {"wind":"id","history":[...]}     (rotllana: una veu acabada i ja desada)
 //   done:  {"reply":..., "history":..., ...}  (mateix payload que el clàssic)
 //   error: {"error":"..."}
-//   activity: {"phase":"waiting|choosing|preparing|model|thinking|responding|tool|tool_done|retry|fallback", "tool":"name"?, "step":N?, "winds":["id"]?}
+//   activity: {"phase":"waiting|choosing|preparing|model|thinking|preparing_tool|refocusing|responding|tool|tool_done|retry|fallback", "tool":"name"?, "step":N?, "winds":["id"]?, "draft_chars":N?}
 //   ping: {} (transport keepalive, NOT progress)
 // Els tokens especulatius d'un pas que acaba en eines es retiren: el
 // client els descarta quan arriba una fase (poden ser JSON d'eina, no
@@ -42,6 +42,8 @@ type windActivity struct {
 	Phase string `json:"phase"`
 	Tool  string `json:"tool,omitempty"`
 	Step  int    `json:"step,omitempty"`
+	// Number of characters generated for a pending file change. Never source text.
+	DraftChars int `json:"draft_chars,omitempty"`
 	// Winds: a quins vents pregunta l'eina wind (ids del magatzem, winds_consult.go).
 	Winds []string `json:"winds,omitempty"`
 }
@@ -213,23 +215,20 @@ func codeAlHist(previous []llm.Message, msg string) bool {
 // sistema, esborrar fora del projecte), o una aclariment al principi si de
 // debò canvia el resultat. Abans la regla 6 feia parar cada torn en una
 // «primera versió» amb botons, i la persona havia de dir «endavant» cada vegada.
-const windCodeBrief = "\n\nBUILDING (a website, a game, a program, a script): you are a specialist who finishes the job. «Make a website X» means: build all of it, test it, show a checked preview — without asking for permission or approval for normal work inside the project, and without stopping halfway to ask whether to go on." +
-	"\n1. BEFORE STARTING, only if it would really change the result (who it is for, a key feature, a style they must choose), ask ONE short question with the question tool, with 2-4 concrete options and your recommended one first; or state your assumptions in one line and start. Never ask about details you can decide well yourself." +
-	"\n2. PROJECT: For a change to an identified existing project, verify the source and work in place, even across chats. If multiple projects match, ask which one. For a NEW project only, create a NEW folder <projects folder>/<slug>/ and keep every file there, test scripts and checks included — never in the working folder or the Gregal repo root. Use absolute paths from PROJECTS FOLDER, not ~. For a new project, if that folder is among the existing projects listed in your context and is not the project you made earlier in this conversation (other winds and chats share the projects folder), do not touch it: choose another slug (add -2, -3…). The list is current: no need to ls the folder first. To change a project from this conversation, keep using its folder." +
-	"\n3. BUILD with read/grep/glob/write/edit/patch, and run commands with bash inside the project (python, node, npm install, go build: all fine there; Python packages go in a venv inside the project, never in a shared or system environment). curl only against 127.0.0.1/localhost to test your own app; to read a web page use web_fetch; browser libraries from a CDN <script src> or installed inside the project. Each step is a full model call, so put independent calls in the SAME step: write index.html, styles.css and script.js together, read several files at once. write creates the folders it needs and takes a whole file in one call, however long (never split a file with cat >>)." +
-	"\n3b. ROOT: only if a step truly needs root (a system package, a service, a file under /etc), run it as its own bash call that starts with sudo and is ONE simple command — nothing before or after it, no pipes, redirections, &&, ;, heredocs or $VARIABLES (e.g. «sudo apt-get install -y ffmpeg»). To write a root-owned file, write it in the project and copy it: «sudo cp <file> /etc/…»; to read the output, run the command as is. The person approves that exact command and types the password in a secure card; you never see it. Never ask for passwords in chat, never use sudo for work inside the project, and if sudo is not available say so and give the command." +
-	"\n4. CHECK ONCE, in proportion, before saying it works: a page or game → browser open (it reports page errors) and one screenshot mobile:true (it lists what overflows the phone screen); a script or program → a syntax check (node --check, python -m py_compile, cargo check) and one real run; a server → start it with app (it reports a crash with its log, so no separate syntax check) and test every endpoint in ONE bash call (the curls one after another in the same command, each printing its status); existing tests → run them. Do not write test suites or jsdom/puppeteer/playwright/measuring scripts unless they asked for tests, do not re-read or grep a file you just wrote to confirm it (write/edit already say whether it worked), and never use browser eval (it waits for the user). Fix what fails and re-check only that. A first build that downloads and compiles dependencies (cargo, gradle, a big npm install) takes minutes: run it with bash and timeout 600, once, instead of in pieces or polling." +
-	"\n4b. SHOW THE PROGRESS WITH SCREENSHOTS: as soon as there is something to look at (the first page working, a layout change, a feature finished) open it in the browser and take a screenshot with browser {action:screenshot} — on localhost start it with app {action:start} first. Do it again after each visible change, and once on the published/private link at the end. Every screenshot is attached to your message in the chat automatically, so the person sees how it is going without asking; you do not need to describe every pixel. 2-4 good screenshots per build (start, middle, final) are better than one at the end or twenty in a row." +
-	"\n5. SHOW IT: a static site or game → use local preview or screenshots first. When asked to publish, use publish with explicit visibility and report only the returned URL and check result. For a private preview use an explicit name with preview:true and visibility:private. Never assume an omitted name is private: the server derives /share/<name>/ and defaults to public. Something that needs a server (an API, data saved on the server, a multiplayer game) → app {action:start, name, dir, command}; it must listen on 127.0.0.1 at $PORT (links and fetch('/api/x') in its pages work under the app's link as they are); test it and give the link. Never start servers with bash, nohup or a trailing &." +
-	"\n6. PUBLIC only when they ask for it: a named site with visibility public (open on the internet) is their decision — the server asks them to confirm the first time; offer it in one line at the end, do not do it on your own." +
-	"\n7. Browser code: wrap localStorage in try/catch (published pages run sandboxed)." +
-	"\n8. FINISH what was asked in this turn: every feature they listed, working. If the work is long, keep going — you get more steps automatically. Only if something truly cannot be done (a missing account or key, a blocked install they declined), do the rest and say plainly what is missing. Then at most ONE ```choices block of 2-3 concrete improvements."
+const windCodeBrief = "\n\nBUILDING websites, games or software. FINISH what was asked, check the result, fix defects, then show it. Ask via question only for a material ambiguity." +
+	"\n- For changes, identify and read the actual source, ask if ambiguous, edit in place and preserve unrelated details. For new work create a NEW folder PROJECTS FOLDER/<slug>/ for everything, test scripts and checks included. If that folder exists and is not the project you made earlier in this conversation, choose another slug. Use absolute project paths. Batch independent reads or writes. Prefer edit for small changes and write for complete files." +
+	"\n- Match the request. Never invent facts, sponsors, venues, prices, contacts, schedules or promises. Omit unknowns. Use an intentional visual hierarchy and custom CSS or SVG illustrations for the subject. Avoid emoji placeholders, redundant labels and repeated titles. Proofread visible copy in the user's language against the brief BEFORE delivering or publishing." +
+	"\n- STATIC PAGES and GAMES: build responsive, attractive, working HTML, CSS and JS with relative assets. Check directly with browser {action:open,url:\"project:<slug>/index.html\"} (replace <slug> with the folder name). No file://, shell HTTP server, app or temporary publish needed. Use returned element refs to test controls and states in a batch. If a batch stops, fix and test remaining steps. Use browser {action:screenshot,width:360,height:654} (or requested dimensions) for the Vents phone view. Check overflow and keep game controls and board on screen. Never use eval, shell Chrome or test pages for viewport checks. The chat shows previews automatically." +
+	"\n- Scripts: syntax check and a real run. Existing code: run relevant tests. Server apps: app {action:start,name,dir,command} listening on 127.0.0.1:$PORT, then test endpoints. Never launch servers with bash. Install dependencies inside the project. If truly necessary, use a separate simple sudo command for approval. Never ask for passwords in chat." +
+	"\n- Publish only on request, once verified: publish {dir,name,visibility}. Specify lan for the local network. PUBLIC only when they ask (first time requires confirmation). A staged owner preview requires a name, preview:true and visibility:private. Omitting visibility defaults to public. Never create a tunnel unasked. Report the exact returned link once. A 127.0.0.1 or localhost link only works on that machine or through a configured forwarding connection, even with lan visibility." +
+	"\n- Once verified, give the result and STOP. Never use question to offer extras, ask whether to finish or suggest a reminder. If blocked, identify exactly what remains. Never generate a gregal-web block, a preview URL or a made-up link."
 
 // windEstilBrief és com s'informa d'una feina feta (fitxers, ordres,
 // publicar): el que la persona llegeix al mòbil. Sense això els vents
 // tornaven taules de SHA, branques i comptes de línies. Com s'escriu una
 // resposta normal ja ho diu el system del vent (companion.windAnswerGuide).
-const windEstilBrief = "\n\nAFTER DOING WORK (files, commands, publishing): 2-5 short lines with what you did, where it is (the link), how you checked it and what is left. No diff counters, no branch names or commit SHAs unless they asked, no file listings. If something could not be done, say it in one plain line — never claim it as done."
+const windEstilBrief = "\n\nThe app shows live progress. Skip narration of tools, routine fixes and next steps. Only interrupt for a meaningful finding or decision. Keep ALL user-facing text, including updates, in the user's language. Use natural idioms. Check agreement, accents and units, especially in Catalan. FINAL ANSWER: Respect the requested format. Lead with the result, then evidence and limitations. Skip internal paths and identifiers. State what is still unverified. Distinguish testing a narrow browser viewport from testing an actual phone. Never promise that a browser session will retain data after closing." +
+	" For a build or edit, prefer two short sentences, one change and one verified result, unless asked for detail. Mention only the changes and checks requested. No feature list, extra offers or repeated links. For analysis, read the source, sum counts before dividing and show undefined ratios as unavailable. Separate observations from hypotheses. Give a practical test and its limitation. Do not invent targets, thresholds, percentages or budget splits. Never infer causation or profit from rates alone."
 
 // windExternalBrief diu al vent què vol dir la marca dels resultats de fora
 // (web, navegador, correu, calendari, comptes connectats, MCP): és la mateixa
@@ -508,6 +507,11 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		spot.userMsg = msg
 	}
 	ctx = withWindPark(ctx, spot)
+	_, explicitDraft := draftText(msg)
+	drafting := !req.Continue && (explicitDraft || !req.Tempesta && !req.Autonomous && windDraftTurn(wind, msg, previous))
+	if drafting {
+		req.Tempesta = false
+	}
 	intent := s.crewChatIntent(msg)
 	// La Tempesta només llegeix: si li demanes fer una cosa, el torn és
 	// normal (amb les eines d'escriure) i la resposta diu per què.
@@ -523,7 +527,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 
 	// «Aprèn a fer jocs web»: un estudi amb pràctica (winds_expert.go), no
 	// un torn de xat.
-	if tema, ok := learnRequest(msg); ok && !req.Continue {
+	if tema, ok := learnRequest(msg); ok && !req.Continue && !drafting {
 		reply := s.startLearnFromChat(wind, tema)
 		history := append(append([]llm.Message(nil), base...),
 			llm.Message{Role: "user", Content: msg, Ts: time.Now().Unix()},
@@ -558,10 +562,10 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	ctx = withWindConsults(ctx, consults)
 	isContinue := req.Continue && len(previous) > 0
 	s.mu.Lock()
-	_, logRole := s.windRoleRef()
+	provider, logRole := s.windRoleRef()
 	s.mu.Unlock()
 	if picked != nil {
-		logRole = picked.role
+		provider, logRole = picked.p, picked.role
 	}
 	tl := startTurnLog("wind", wind.ID, logRole)
 	ctx = tl.withUsage(ctx)
@@ -596,7 +600,13 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			forwardWindAsk(emit, kind, text)
 		}
 	}
-	if isContinue {
+	if drafting {
+		var send func(string, string)
+		if stream {
+			send = emitTokens
+		}
+		res, err = s.writeWindDraft(ctx, provider, logRole, msg, previous, send)
+	} else if isContinue {
 		s.mu.Lock()
 		p, role := s.windRoleRef()
 		s.mu.Unlock()
@@ -618,7 +628,11 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart)
 		if !req.Tempesta && intent != "review" && windWantsEncarrec(intent, msg) {
 			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {
-				prompt[n-1].Content += encarrecBrief(s.cfg.Lang() == "ca")
+				if windWantsSiteEdit(msg) {
+					prompt[n-1].Content += siteEditBrief(msg)
+				} else {
+					prompt[n-1].Content += encarrecBrief(s.cfg.Lang() == "ca")
+				}
 			}
 			enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), prompt)
 			ctx = withWindEncarrec(ctx, enc)
@@ -712,7 +726,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			history = append(history, llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()})
 		}
 		for _, n := range tornTexte.narracions(reply) {
-			history = append(history, llm.Message{Role: "assistant", Content: n, Ts: time.Now().Unix()})
+			history = append(history, llm.Message{Role: "assistant", Kind: windProgressKind, Content: n, Ts: time.Now().Unix()})
 		}
 		history = append(history, windSteerTaken(steerKey)...)
 		history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: msgID, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
@@ -769,10 +783,19 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// La resposta tal com l'ha escrit el vent: la narració es compara amb
 	// aquesta. Després de posar-hi fotos o targetes el text ja no és igual, i
 	// la resposta sencera es desava dues vegades (una sense foto i una amb).
+	var kind string
+	if drafting {
+		kind = windDraftKind
+		reply = strings.TrimSpace(res.text)
+	}
 	written := reply
-	reply = s.windSubjectPhoto(msg, s.windCardImages(reply))
-	reply += s.windDocLinks(turnStart, reply)
-	reply += s.windWebCards(turnStart, reply, res.hist)
+	// A handoff is an acknowledgement. Do not mount a half-finished
+	// page (or its permission-bearing link) twice while checks continue.
+	if !drafting && !handoff {
+		reply = s.windSubjectPhoto(msg, s.windCardImages(reply))
+		reply += s.windDocLinks(turnStart, reply)
+		reply = s.windWebReply(turnStart, reply, res.hist)
+	}
 	if deepSkipped {
 		reply += "\n\n_" + s.tr("«A fons» és per investigar; això ho he fet en mode normal.", "«Deep» is for research; I did this one in normal mode.") + "_"
 	}
@@ -789,13 +812,13 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		narrs = tornTexte.narracions(res.text)
 	}
 	for _, n := range narrs {
-		history = append(history, llm.Message{Role: "assistant", Content: n, Ts: time.Now().Unix()})
+		history = append(history, llm.Message{Role: "assistant", Kind: windProgressKind, Content: n, Ts: time.Now().Unix()})
 	}
 	// El que has escrit mentre treballava, abans de la resposta que ja ho té en compte.
 	history = append(history, windSteerTaken(steerKey)...)
 	history = append(history, consults.taken()...)
 	replyID := newMessageID()
-	history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: replyID, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
+	history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: replyID, Kind: kind, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
 	history, err = s.commitWindTurn(wind, hist, gotGen, history)
 	if err != nil {
 		fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
@@ -806,10 +829,12 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// propostes arriben amb la de veritat, quan l'encàrrec acabi.
 	if !handoff {
 		s.noteReplyIfAway(r, wind, replySource, replyID, reply)
-		s.startWindLearn(wind, msg, reply)
-		s.startWindMemoryLearnInThread(wind, msg, reply, hist)
-		s.startWindOffer(wind, msg, reply)
-		s.startWindLessons(wind, msg, reply, res.hist)
+		if !drafting {
+			s.startWindLearn(wind, msg, reply)
+			s.startWindMemoryLearnInThread(wind, msg, reply, hist)
+			s.startWindOffer(wind, msg, reply)
+			s.startWindLessons(wind, msg, reply, res.hist)
+		}
 	}
 	steerLeft()
 	done := map[string]any{"reply": reply, "wind": wind.ID, "parcial": res.parcial && !handoff, "history": petHistoryJSON(history), "actions": s.turnActionsSince(wind.ID, turnStart)}
@@ -1359,7 +1384,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		}
 		reply = s.windCardImages(reply)
 		reply += s.windDocLinks(tVeu, reply)
-		reply += s.windWebCards(tVeu, reply, res.hist)
+		reply = s.windWebReply(tVeu, reply, res.hist)
 		conversation = append(conversation, windSteerTaken(rotSteerKey)...)
 		voiceID := newMessageID()
 		conversation = append(conversation, llm.Message{Role: "assistant", Content: reply, SpeakerID: sp.ID, SpeakerName: sp.Name, Ts: time.Now().Unix(), ID: voiceID})

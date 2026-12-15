@@ -483,14 +483,14 @@ bucle:
 			if err == nil && len(calls) > 0 && strings.TrimSpace(content) != "" {
 				b.streamAnswer(tctx, chatID, &answerID, &answer, content)
 			}
-			pinta(torn.RepPasRaonat(content, raonament, calls, err))
+			pinta(torn.RepPasCapturat(content, raonament, calls, err))
 
 		case agent.OrdreCompacta:
 			_, evs := cond.Compacta(tctx, p, sys)
 			pinta(evs)
 
 		case agent.OrdreExecuta:
-			outs := agent.RunCalls(p.Calls, nil, func(_ int, c llm.ToolCall) agent.Execucio {
+			outs := agent.RunExecutions(p.Calls, func(_ int, c llm.ToolCall) agent.Execucio {
 				// Amb el context del torn: /stop atura també l'eina a mitges,
 				// no només la següent crida al model.
 				o, handled, err := checklist.exec(c.Function.Name, c.Function.Arguments)

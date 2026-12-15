@@ -50,7 +50,7 @@ func takeWindWork(ctx context.Context) (context.Context, *windWork) {
 func (w *windWork) add(name, args, out string, err error) {
 	st := llm.WorkStep{Tool: trimTrace(name, 64), Failed: err != nil}
 	if !windTraceSecret(name) {
-		st.Args = trimTrace(strings.TrimSpace(args), windWorkArgsMax)
+		st.Args = windToolPreview(name, args, windWorkArgsMax)
 		res := agent.SenseMarcaExterna(out)
 		if err != nil {
 			res = strings.TrimSpace("ERROR: " + err.Error() + "\n" + out)

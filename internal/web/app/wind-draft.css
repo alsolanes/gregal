@@ -1,0 +1,85 @@
+
+/* A draft is a single piece of paper. Keep transmission, sharing and file
+   actions outside the selectable text, including on narrow task panes. */
+html body.studio-spaces.shell-winds .vw-messages .vw-user>div{background:transparent;padding:0}
+html body.studio-spaces.shell-winds .vw-messages .vw-user .vw-message-text{background:var(--user-bubble);padding:12px 18px;border-radius:20px 20px 6px 20px}
+html body.studio-spaces.shell-winds .vw-thread-view .vw-composer{border-radius:20px}
+html body.studio-spaces.shell-winds #side #windContextNav,
+html body.studio-spaces.shell-winds #side #windContextNav .vw-nav,
+html body.studio-spaces.shell-winds #side #windContextNav .vw-nav-top{background:transparent}
+html body.studio-spaces.shell-winds .vw-top .vw-wind-mark{max-width:min(340px,38vw)}
+html body.studio-spaces .vw-messages .vw-message.vw-draft{padding:0;margin-top:22px}
+html body.studio-spaces .vw-messages .vw-message.vw-draft>div{
+  background:var(--surface);border:1px solid var(--desk-edge);border-radius:18px;
+  max-width:none;box-shadow:0 6px 18px #10253307,0 1px 3px #10253308;overflow:hidden;
+}
+html body.studio-spaces .vw-messages .vw-message.vw-draft>div>strong{display:none}
+html body.studio-spaces .vw-messages .vw-message.vw-draft>.gshare-btn{
+  margin-top:0;margin-right:12px;opacity:1;border:1px solid transparent;
+  background:transparent;color:var(--muted);width:32px;height:32px;
+}
+html body.studio-spaces .vw-messages .vw-message.vw-draft>.gshare-btn:is(:hover,:focus-visible){
+  border-color:var(--desk-line);color:var(--accent);background:var(--accent-soft);
+}
+.vd-tag{display:flex;align-items:center;gap:8px;margin:0 142px 0 24px;height:52px;font-weight:630;line-height:1.2;color:var(--accent);font-size:13px}
+.vd-tag::before{content:'';width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--desk-teal)}
+html body.studio-spaces .vw-messages .vw-message.vw-draft .vw-message-text{
+  padding:4px 26px 26px;overflow-wrap:anywhere;line-height:1.64;
+}
+.vd-tools{border-top:1px solid var(--desk-line);display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px;background:var(--desk-raised)}
+.vd-tools button,.dp-chooser button{display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.35;
+  border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ink);font:inherit;
+  font-size:13px;font-weight:580;cursor:pointer;padding:9px 11px;text-align:left}
+.vd-tools button svg,.dp-chooser button svg{width:16px;height:16px;flex-shrink:0}
+.vd-tools button:hover,.dp-chooser button:hover{background:var(--surface-hi)}
+.vd-tools button:first-child{color:var(--accent);background:var(--accent-soft)}
+.vd-tools button:first-child:is(:hover,:focus-visible){background:var(--accent-soft-hi)}
+.vd-tools button:focus-visible,.dp-chooser :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vd-tools p,.dp-count{margin:0;width:100%;font-size:13px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.vd-tools p{padding:6px 12px;border-left:2px solid var(--desk-ochre)}
+.vd-tools p:empty,.dp-count:empty{display:none}
+.vd-tools button:disabled,.dp-chooser button:disabled{opacity:.55;cursor:default}
+.dp-chooser{padding:0;width:min(920px,95vw);max-width:95vw;max-height:94dvh;border-radius:22px;border:1px solid var(--line-hi);background:var(--surface);box-shadow:0 24px 96px #02181d42;color:var(--ink)}
+.dp-chooser[open]{display:flex;flex-direction:column}
+.dp-chooser::backdrop{background:#10182061;backdrop-filter:blur(7px)}
+.dp-bar{flex:none;padding:13px 15px 13px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.dp-bar h2{margin:0;font:650 20px/1.2 var(--sans,system-ui);letter-spacing:-.03em}
+.dp-chooser .dp-close{width:36px;height:36px;font:24px/1 system-ui}
+.dp-body{display:grid;grid-template-columns:1fr 1fr;min-height:0;overflow:auto;overscroll-behavior:contain}
+.dp-preview{display:grid;place-items:center;min-width:0;padding:32px;background:var(--surface-hi);background-image:radial-gradient(var(--line-hi) .8px,transparent 1px);background-size:16px 16px}
+.dp-preview canvas{display:block;width:100%;height:auto;max-height:68vh;max-width:min(396px,54.4vh);box-shadow:0 16px 32px #07182721,0 2px 6px #07182711}
+.dp-edit{display:flex;flex-direction:column;gap:18px;padding:26px;min-width:0}
+.dp-samples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.dp-samples button{padding:2px;border-radius:6px;min-width:0}
+.dp-samples button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.dp-samples canvas{display:block;width:100%;height:auto;border-radius:4px}
+.dp-edit label{display:grid;gap:7px;color:var(--ink);font-size:13px;font-weight:610}
+.dp-chooser textarea{width:100%;min-width:0;box-sizing:border-box;font:400 15px/1.4 var(--sans,system-ui);appearance:none;padding:10px 12px;color:var(--ink);border:1px solid var(--line-hi);background:var(--bg);border-radius:10px;resize:vertical}
+.dp-edit p{font-size:13px;line-height:1.4;margin:0;color:var(--muted)}
+.dp-chooser .dp-apply{font-size:15px;background:var(--accent);color:var(--on-accent);padding:13px 18px;align-self:stretch;margin-top:auto}
+.dp-chooser .dp-apply:hover{background:var(--accent-hi)}
+@media(max-width:750px){
+  .dp-chooser{width:96vw;border-radius:16px}
+  .dp-body{display:block}
+  .dp-preview{padding:20px}
+  .dp-preview canvas{width:auto;height:clamp(160px,35dvh,350px)}
+  .dp-edit{padding:16px;gap:14px}
+  .dp-samples{max-width:400px;margin-inline:auto;gap:7px}
+}
+@media(max-width:550px){
+  html body.studio-spaces .vw-messages .vw-message.vw-draft .vw-message-text{padding:5px 16px 18px}
+  html body.studio-spaces .vw-messages .vw-message.vw-draft>.gshare-btn{margin-right:6px}
+  .vd-tag{margin:0 113px 0 16px}
+  .vd-tools{gap:4px;padding:10px}
+  .vd-tools button{justify-content:flex-start;padding:10px 8px;min-height:38px}
+}
+
+html body.studio-spaces.shell-winds .vw-crew-more{flex-wrap:wrap}
+@media(max-width:750px){
+  .dp-chooser .dp-apply{position:sticky;bottom:8px;box-shadow:0 6px 12px #11233221}
+  .dp-edit textarea{scroll-margin-bottom:70px}
+}
+
+html body.studio-spaces.shell-winds #windWorkspace .vw-folder-chip.vw-folder-under{color:var(--muted);opacity:1}
+html body.studio-spaces.shell-winds #windWorkspace .vw-folder-chip.vw-folder-under .vw-folder-chip-text{color:var(--muted);opacity:1}
+#sideMeInitials::before{content:attr(data-initials)}

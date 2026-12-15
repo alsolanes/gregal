@@ -81,9 +81,58 @@ func trimTrace(s string, max int) string {
 func windTraceTool(name, args string) windTrace {
 	t := windTrace{Kind: "tool", Tool: trimTrace(name, 64)}
 	if !windTraceSecret(name) {
-		t.Args = trimTrace(strings.TrimSpace(args), windTraceArgsMax)
+		t.Args = windToolPreview(name, args, windTraceArgsMax)
 	}
 	return t
+}
+
+// Keep file operations structured when their content exceeds the preview
+// budget. Truncated JSON made clients render a fragment of HTML as a filename.
+// The same summary is used in the live trace and the saved work history.
+func windToolPreview(name, args string, limit int) string {
+	args = strings.TrimSpace(args)
+	if len(args) <= limit {
+		return args
+	}
+	switch name {
+	case "read", "write", "edit", "patch":
+		var a struct {
+			Path    string            `json:"path"`
+			Content string            `json:"content"`
+			Old     string            `json:"old_string"`
+			New     string            `json:"new_string"`
+			Edits   []json.RawMessage `json:"edits"`
+		}
+		if json.Unmarshal([]byte(args), &a) != nil || a.Path == "" {
+			return ""
+		}
+		lines := func(s string) int {
+			if s == "" {
+				return 0
+			}
+			return 1 + strings.Count(strings.TrimSuffix(s, "\n"), "\n")
+		}
+		summary := map[string]any{"path": a.Path, "summarized": true}
+		switch name {
+		case "write":
+			summary["lines"] = lines(a.Content)
+		case "edit":
+			summary["removed"], summary["added"] = lines(a.Old), lines(a.New)
+		case "patch":
+			summary["edit_count"] = len(a.Edits)
+		}
+		b, _ := json.Marshal(summary)
+		if len(b) > limit {
+			path := strings.ReplaceAll(a.Path, "\\", "/")
+			summary["path"] = path[strings.LastIndexByte(path, '/')+1:]
+			b, _ = json.Marshal(summary)
+		}
+		if len(b) > limit {
+			return ""
+		}
+		return string(b)
+	}
+	return trimTrace(args, limit)
 }
 
 func windTraceResult(id, name, out string, err error) windTrace {

@@ -1,6 +1,6 @@
 # Getting Started
 
-[Catala](getting-started.ca.md)
+[Català](getting-started.ca.md) · [Desktop guide and setup on additional computers](workspace.md)
 
 Gregal runs on your machine and sends model requests to the endpoint configured for each role. It supports OpenAI-compatible APIs; the endpoint and model must support the capabilities you plan to use, such as tool calling.
 

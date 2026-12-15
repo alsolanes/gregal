@@ -202,7 +202,8 @@ test('agent events update their node in place and the cursor stays on its text',
   e.apply({ op: 'replace', block: { id: 'a', md: '# Pla nou i més llarg', version: 4 }, version: 4 });
   e.apply({ op: 'insert', block: { id: 'x', md: 'Inserit', version: 5 }, after: 'b', version: 5 });
   e.apply({ op: 'insert', block: { id: 'y', md: 'Al principi', version: 6 }, version: 6 });
-  e.apply({ op: 'delete', block: { id: 'b' }, version: 7 });
+  // A Go deletion serialises the empty block version as 0.
+  e.apply({ op: 'delete', block: { id: 'b', version:0 }, version: 7 });
   assert.deepEqual(ids(e), ['y', 'a', 'x', 'c']);
   assert.equal(md(e), 'Al principi\n\n# Pla nou i més llarg\n\nInserit\n\nTancament');
   assert.equal(e.state.selection.head, pos(e, 'Tanca', true));
@@ -362,4 +363,46 @@ test('pasted or dropped files go in as images only if the export can place them,
   assert.deepEqual(imageFiles(undefined), []);
   assert.equal(imageAlt('Esquema final.png'), 'Esquema final');
   assert.equal(imageAlt('image.png'), '', 'a pasted screenshot has no caption');
+});
+test('a correction is anchored to the selected occurrence in the original UTF-8 bytes', () => {
+  const b={id:'para',md:'🚆 A Sóller. **Sóller** al matí. [Sóller](https://a.test/Sóller)',version:3};
+  const ed=editor({...DOC,blocks:[DOC.blocks[0],b]},fakeEdit());
+  const from=pos(ed,'Sóller')+'Sóller. '.length;
+  ed.dispatch(ed.state.tr.setSelection(pm.TextSelection.create(ed.state.doc,from,from+6)));
+  const selected=ed.captureSuggestion();
+  assert.equal(selected.quote,'Sóller');
+  const item=ed.propose(selected,'Palma');
+  assert.equal(item.start,Buffer.byteLength('🚆 A Sóller. **'));
+  assert.equal(item.block,'para');
+  assert.equal(ed.dirty,false);
+  assert.deepEqual(ed.checkSuggestion(item),{from,to:from+6,start:item.start});
+  assert.equal(ed.checkSuggestion({...item,start:Buffer.byteLength('🚆 A ')}),null);
+  assert.equal(ed.checkSuggestion({...item,start:Buffer.byteLength(b.md.slice(0,b.md.lastIndexOf('Sóller')))}),null);
+  assert.equal(ed.checkSuggestion({...item,position:999}),null);
+  assert.equal(ed.checkSuggestion({...item,start:item.start+1}),null);
+  assert.equal(ed.checkSuggestion({...item,text:'**Palma**'}),null);
+  assert.equal(ed.checkSuggestion({...item,text:'[Palma](https://foreign.test)'}),null);
+  assert.equal(ed.checkSuggestion({...item,text:'Palma\nNova secció'}),null);
+  assert.equal(ed.checkSuggestion({...item,text:'Sóller'}),null);
+  ed.apply({op:'replace',version:4,block:{...b,version:4,md:'Revisió D'}});
+  assert.equal(ed.checkSuggestion(item),null);
+  ed.destroy();
+});
+test('a correction cannot span marks and needs the actual saved version',async()=>{
+  const b={id:'p',md:'Una paraula **nova**',version:1};
+  const ed=editor({id:'doc',blocks:[b],version:1},fakeEdit());
+  const from=pos(ed,'paraula');
+  const select=n=>ed.dispatch(ed.state.tr.setSelection(pm.TextSelection.create(ed.state.doc,from,from+n)));
+  select(12);
+  assert.equal(ed.captureSuggestion(),null);
+  ed.dispatch(ed.state.tr.insertText('frase',from,from+7));
+  select(6);
+  const sel=ed.captureSuggestion();
+  assert.equal(sel.quote,'frase');
+  assert.equal(ed.propose(sel,'idea'),null);
+  await ed.flush();
+  assert.equal(ed.propose(sel,'idea').base_version,9);
+  select(3);
+  assert.equal(ed.propose(sel,'idea'),null);
+  ed.destroy();
 });

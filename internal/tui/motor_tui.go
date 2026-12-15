@@ -182,8 +182,8 @@ func (m Model) avanca() (tea.Model, tea.Cmd) {
 		ctx = agent.WithTurnMode(ctx, m.mode) // delegate: els fills escriuen només si el mode escriu
 		return m, func() tea.Msg {
 			defer cancel()
-			// Lectures alhora, escriptures en ordre (agent.RunCalls).
-			res := agent.RunCalls(calls, nil, func(_ int, c llm.ToolCall) toolRes {
+			// Lectures alhora, escriptures en ordre (agent.RunReadBatch).
+			res := agent.RunReadBatch(calls, nil, rebindToolResult, func(_ int, c llm.ToolCall) toolRes {
 				out, diff, imgs, err := execToolWithDiffCtx(ctx, cwd, c.Function.Name, c.Function.Arguments)
 				if err != nil {
 					out = "ERROR: " + err.Error()
@@ -546,4 +546,9 @@ func (m Model) aplicaRevisio(msg reviewMsg) (tea.Model, tea.Cmd) {
 		m.push(workRail(warnStyle.Render("? " + nota)))
 	}
 	return m, nil
+}
+
+func rebindToolResult(r toolRes, c llm.ToolCall) toolRes {
+	r.call = c
+	return r
 }

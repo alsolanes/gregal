@@ -52,6 +52,20 @@ data class Conn(val host: String, val port: String, val token: String, val user:
     )
 }
 
+/** Mirror trimFailedRetry while the server is working, including after a reconnect. */
+internal fun windBeforeSend(messages: List<GregalViewModel.PetMsg>, text: String): List<GregalViewModel.PetMsg> {
+    val last = messages.lastOrNull() ?: return messages
+    val i = if (last.kind == "error") messages.indexOfLast { it.from == "user" } else messages.lastIndex
+    val item = messages.getOrNull(i) ?: return messages
+    return if (item.from == "user" && item.kind.isEmpty() && item.speakerId.isEmpty() && !item.streaming &&
+        text.isNotBlank() && item.text.trim() == text.trim()) messages.take(i) else messages
+}
+
+/** Follow-up instructions and document cards belong before the live answer.
+ * Updating a stream always replaces its last row, including after a steer. */
+internal fun List<GregalViewModel.PetMsg>.beforeLiveAnswer(item: GregalViewModel.PetMsg): List<GregalViewModel.PetMsg> =
+    if (lastOrNull()?.streaming == true) toMutableList().apply { add(lastIndex, item) } else this + item
+
 class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal val appContext = app.applicationContext
     private val ventsRecency = VentsRecency(app.getSharedPreferences("vents-observed-receipts", 0))
@@ -722,6 +736,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Pantalles per on has passat (sense l'actual). La primera és l'arrel (Vents). */
     private val _backStack = MutableStateFlow<List<Screen>>(emptyList())
     val backStack: StateFlow<List<Screen>> = _backStack
+    private val areaHistory = AreaHistory()
 
     private val _prefsPage = MutableStateFlow(PrefsPage.Index)
     val prefsPage: StateFlow<PrefsPage> = _prefsPage
@@ -735,8 +750,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Una part de la barra de baix (BottomNav.kt) des de qualsevol pantalla:
-     * torna a la portada, l'arrel, amb aquella part oberta. Ja no hi ha modes
-     * Codi i Vents: una conversa de Codi és una conversa més i Enrere hi porta.
+     * torna a la portada, l'arrel, amb aquella part oberta.
      */
     internal fun openTab(dest: String) {
         if (dest == NavDest.Code) { codeInVents(); return }
@@ -750,8 +764,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Codi ja no és un mode a part: programar és parlar amb un vent (Gregal,
-     * si hi és) a la carpeta triada. Obre el seu xat i, a sobre, la carpeta;
+     * Per programar amb un vent (Gregal, si hi és) a la carpeta triada.
+     * Obre el seu xat i, a sobre, la carpeta;
      * Enrere hi torna. Les converses de Codi velles es poden continuar obrint.
      */
     fun codeInVents() {
@@ -762,6 +776,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _screen.value = Screen.Company
         openVentsChat(wind?.let { "wind:$it" })
         go(Screen.Carpeta)
+    }
+
+    internal fun switchArea(area: AppArea) {
+        val (screen, stack) = areaHistory.switch(_screen.value, _backStack.value, area)
+        _backStack.value = stack
+        _screen.value = screen
     }
 
     fun go(s: Screen) {
@@ -780,7 +800,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private val home: Screen get() = Screen.Company
 
     /** Neteja la pila (només per a proves). */
-    fun resetBackStackForTest() { _backStack.value = emptyList() }
+    fun resetBackStackForTest() { _backStack.value = emptyList(); areaHistory.clear() }
 
     /** Conversa oberta dins els Vents ("wind:<id>" / "rot:<id>"), perquè l'enrere la tanqui. */
     /** El Ventet a dalt dels Vents (a Preferències). Per defecte té secció pròpia. */
@@ -885,7 +905,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private var companionEpoch = 0L
     // Per conversation: each GET supersedes older GETs; sending invalidates them
     // before optimistic history is published, even if they arrive after busy clears.
-    private val selectedWindThreads = mutableMapOf<String, String>()
+    private val selectedWindThreads = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    internal var windDrafts = ThreadDrafts()
+        private set
     /** El fil obert d'un vent (el seu `session`): per saber quin encàrrec és el «treballant» del xat. */
     fun openWindThread(windId: String): String = selectedWindThreads[windId].orEmpty()
     /** El fil que el xat d'un vent ensenya: el triat o, si no n'has triat cap, el que el servidor té actiu
@@ -897,7 +919,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _conn.value == source && companionEpoch == epoch
 
     private fun resetServerState() {
+        areaHistory.clear()
         companionEpoch++
+        lateSteer.clear()
         expertPolling.values.toList().forEach { it.cancel() }
         expertPolling.clear()
         crewPolling.values.toList().forEach { it.cancel() }
@@ -906,6 +930,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _crewProgress.value = emptyMap()
         windHistoryRequests.clear()
         selectedWindThreads.clear()
+        windNewPending.clear()
+        windDrafts = ThreadDrafts()
         _windThreads.value = emptyList()
         _webs.value = WebsState()
         clearProjectFocus()
@@ -936,6 +962,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _windBusy.value = emptySet()
         _windLive.value = emptyMap()
         _lastWindReply.value = null
+        _stoppedWind.value = null
         _windNews.value = emptySet()
         knownNews = null
         _windArrival.value = null
@@ -1144,8 +1171,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 _windChat.update { chats ->
                     val cur = chats[threadId].orEmpty()
                     if (cur.any { it.doc?.id == e.doc.id }) chats else {
-                        val at = if (cur.lastOrNull()?.streaming == true) cur.lastIndex else cur.size
-                        chats + (threadId to cur.toMutableList().apply { add(at, PetMsg("pet", e.doc.title, kind = "doc", doc = e.doc)) })
+                        chats + (threadId to cur.beforeLiveAnswer(PetMsg("pet", e.doc.title, kind = "doc", doc = e.doc)))
                     }
                 }
                 docsChanged()
@@ -1849,7 +1875,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * Clau + preset en un pas, com el web: la clau es desa (al dispositiu, al
      * magatzem de claus) i tots els rols passen al proveïdor triat.
      */
-    fun connectProvider(name: String, key: String, onOk: () -> Unit = {}) {
+    fun connectProvider(name: String, key: String, verify: Boolean = false, onUnverified: () -> Unit = {}, onOk: () -> Unit = {}) {
         if (name.isBlank() || key.isBlank() || _providerSetupBusy.value) return
         val c = _conn.value
         val usePreset = _catalog.value.any { it.name == name }
@@ -1857,6 +1883,19 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _provMsg.value = ""
         viewModelScope.launch {
             try {
+                if (verify && c.local && usePreset) {
+                    val status = withContext(Dispatchers.IO) { c.api().checkProviderKey(name, key) }
+                    if (_conn.value != c) return@launch
+                    when (status) {
+                        "rejected" -> {
+                            _provMsg.value = if (_idioma.value == "ca") "El proveïdor ha rebutjat la clau. Revisa-la i torna-ho a provar."
+                                else "The provider rejected the key. Check it and try again."
+                            return@launch
+                        }
+                        "available" -> Unit
+                        else -> { onUnverified(); return@launch }
+                    }
+                }
                 withContext(Dispatchers.IO) {
                     if (_conn.value != c) return@withContext
                     val api = c.api()
@@ -1964,12 +2003,27 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _phonePairing = MutableStateFlow<PhonePairLink?>(null)
+    internal val phonePairing: StateFlow<PhonePairLink?> = _phonePairing
+
+    internal fun offerPhonePairing(link: PhonePairLink?) {
+        if (link != null && workPreventsOriginSwitch()) { warnOriginBusy(); return }
+        if (link != null) _pendingInvite.value = null
+        _phonePairing.value = link
+    }
+
+    internal fun finishPhonePairing(link: PhonePairLink, token: String) {
+        if (_phonePairing.value !== link || token.isBlank()) return
+        _phonePairing.value = null
+        connectRemote(link.host, link.port, token)
+    }
+
     private val _pendingInvite = MutableStateFlow<InviteLink?>(null)
     /** Una invitació oberta des d'un enllaç (gregal://invite…): la pantalla de connexió s'hi posa. */
     val pendingInvite: StateFlow<InviteLink?> = _pendingInvite
 
     /** L'enllaç d'una invitació: l'app es posa a aquell servidor, a punt per crear el compte amb el codi. */
-    fun openInvite(link: InviteLink) { _pendingInvite.value = link }
+    fun openInvite(link: InviteLink) { _phonePairing.value = null; _pendingInvite.value = link }
 
     /** «Ara no»: es torna on eres (si ja estaves connectat). */
     fun dismissInvite() { _pendingInvite.value = null }
@@ -4323,7 +4377,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val same = cur != null && cur == next.copy(lastEventAt = cur.lastEventAt)
         if (!same || now - cur!!.lastEventAt >= 1_000) _windLive.value = _windLive.value + (id to next)
         val target = if (id in _rotllanaBusy.value) "rot:$id" else "wind:$id"
-        GregalNotifications.workUpdated(appContext, target, windProgressLabel(_idioma.value, next))
+        if (!same) {
+            val label = TurnTraceLogic.notificationLabel(_idioma.value, _windTrace.value[id], next)
+            GregalNotifications.workUpdated(appContext, target, label, _conn.value.notificationOrigin().id)
+        }
     }
     private fun endLive(id: String) { _windLive.value = _windLive.value - id }
 
@@ -4351,6 +4408,21 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _lastWindReply = MutableStateFlow<Pair<String, Long>?>(null)
     internal val lastWindReply = _lastWindReply.asStateFlow()
+    internal data class StoppedWind(val id: String, val thread: String, val message: PetMsg) {
+        fun matches(wind: String, shown: String, history: List<PetMsg>): Boolean {
+            if (id != wind || thread != shown) return false
+            // The server can replace an optimistic message with its stored
+            // copy (timestamp rounded to seconds, new ID and page metadata).
+            val sent = history.lastOrNull { it.from == "user" && it.kind != "steer" } ?: return false
+            return sent.text == message.text &&
+                (message.id.isBlank() || sent.id.isBlank() || message.id == sent.id)
+        }
+    }
+    private val _stoppedWind = MutableStateFlow<StoppedWind?>(null)
+    internal val stoppedWind = _stoppedWind.asStateFlow()
+    internal fun dismissStoppedWind(stopped: StoppedWind) {
+        _stoppedWind.compareAndSet(stopped, null)
+    }
 
     private fun endWindReply(id: String, complete: Boolean) {
         if (complete) _lastWindReply.value = id to System.currentTimeMillis()
@@ -4390,7 +4462,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val store = if (rotllana) _rotllanaChat else _windChat
         var cur = store.value[id].orEmpty()
         for (t in texts) {
-            val i = cur.indexOfLast { it.from == "user" && it.text == t }
+            val i = cur.indexOfLast { it.from == "user" && it.kind.startsWith("steer") && it.text == t }
             if (i >= 0) cur = cur.filterIndexed { j, _ -> j != i }
         }
         store.value = store.value + (id to cur)
@@ -5029,7 +5101,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         // El torn treballa: el missatge hi entra com a steer (sense aturar
         // res); si el servidor ja no té el torn viu, com a missatge nou.
         if (_rotllanaBusy.value.contains(rotllanaId)) {
-            steerRotllana(rotllanaId, message)
+            sendSteer(rotllanaId, message, rotllana = true)
             return
         }
         val source = _conn.value; val epoch = companionEpoch
@@ -5046,7 +5118,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             var turnError = ""
             val target = "rot:$rotllanaId"
             val displayName = _rotllanes.value.firstOrNull { it.id == rotllanaId }?.name.orEmpty().ifBlank { if (_idioma.value == "en") "Group" else "Grup" }
-            GregalNotifications.workStarted(appContext, target, displayName)
+            val notificationOrigin = source.notificationOrigin().id
+            GregalNotifications.workStarted(appContext, target, displayName, notificationOrigin)
             try {
                 try {
                     // Directe primer; el done porta l'historial amb veus.
@@ -5078,7 +5151,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                                     }
                                 }
                                 is GregalApi.WindStreamEvent.Activity -> {
-                                    live(rotllanaId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false) }
+                                    live(rotllanaId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, draftChars = e.draftChars, writing = false) }
                                 }
                                 is GregalApi.WindStreamEvent.Token -> {
                                     buf.append(e.token)?.let { text ->
@@ -5130,7 +5203,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     flushLateSteer(rotllanaId, rotllana = true)
                 }
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), message, answer,
-                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
+                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "", origin = notificationOrigin,
                     messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
             }
         }
@@ -6761,7 +6834,19 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * mentre hi són, obrir el xat no llegeix el fil del servidor, que encara és
      * el de la sessió vella.
      */
-    private val windNewPending = mutableSetOf<String>()
+    private val windNewPending = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+
+    internal fun startingThread(windId: String) = windId in windNewPending
+
+    /** A blank conversation must never fall back to the last thread. */
+    internal fun newVentsChat(windId: String) {
+        if (startingThread(windId)) return
+        if (!_conn.value.local && _offline.value) {
+            notify(appText("app.status.unreachable"))
+            return
+        }
+        if (!startWindConversation(windId, null)) notify(appText("app.vents.busyOtherThread"))
+    }
 
     /**
      * Una conversa nova des de la portada d'inici: el xat s'obre de seguida amb
@@ -6773,7 +6858,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * perquè no es perdi.
      */
     fun startWindConversation(windId: String, text: String?, project: String = "", onFailed: (String) -> Unit = {}): Boolean {
-        if (windId in _windBusy.value) return false
+        if (windId in _windBusy.value || startingThread(windId)) return false
         val source = _conn.value; val epoch = companionEpoch
         // Sense servidor no es pot crear la sessió: el missatge va a la cua del
         // fil de sempre, com abans, i s'envia quan torni.
@@ -6788,6 +6873,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         // darrere; abans la pantalla no canviava fins que el servidor responia
         // (tres viatges en sèrie) i això es notava com una web que carrega.
         val pending = text?.trim().orEmpty()
+        val alreadyOpen = _ventsOpen.value == "wind:$windId"
         // El fil d'abans, per si la sessió nova no es pot crear: torna tal com era.
         val before = _windChat.value[windId]
         // Sense text, el fil s'obre buit: és una conversa nova, no la d'abans.
@@ -6795,7 +6881,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             if (pending.isEmpty()) emptyList() else listOf(PetMsg("user", pending, ts = System.currentTimeMillis())))
         // Mentre la sessió es crea, el fil no es llegeix del servidor: encara
         // seria el de la sessió vella i el missatge podria acabar-hi.
-        windNewPending += windId
+        windNewPending[windId] = true
+        windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
         // El missatge s'ha enviat des de la portada, no des d'aquest xat: sense
         // això el xat no seguia el final i la resposta creixia per sota de la
         // pantalla amb «Latest» (provat amb un model real).
@@ -6808,18 +6895,20 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 // La sessió nova és buida: el fil passa a ser només el que has
                 // escrit, sense l'esquelet ni el fil vell.
                 selectWindThread(windId, name, emptyList())
-                if (pending.isNotEmpty()) sendWindMessage(windId, pending)
+                windNewPending.remove(windId)
+                if (pending.isNotEmpty()) sendWindMessage(windId, pending) else loadWindSessions(windId)
                 loadWindThreads()
             } catch (e: Exception) {
                 // La bombolla optimista no pot quedar-se com si s'hagués enviat:
                 // el fil torna a ser el de la sessió que encara és l'activa.
                 if (isCompanionOrigin(source, epoch)) {
                     _windChat.value = if (before == null) _windChat.value - windId else _windChat.value + (windId to before)
+                    if (!alreadyOpen && pending.isEmpty() && _ventsOpen.value == "wind:$windId") openVentsChat(null)
+                    if (pending.isNotEmpty()) onFailed(pending)
+                    notify(appText("app.status.sessionNew", e.message.orEmpty()))
                 }
-                if (pending.isNotEmpty()) onFailed(pending)
-                notify(appText("app.status.sessionNew", e.message.orEmpty()))
             } finally {
-                windNewPending -= windId
+                if (isCompanionOrigin(source, epoch)) windNewPending.remove(windId)
             }
         }
         return true
@@ -6827,6 +6916,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Reprèn una conversa de les recents: la sessió passa a ser la del fil i després s'obre. */
     fun resumeWindThread(windId: String, name: String) {
+        if (startingThread(windId)) { notify(appText("app.vents.busyOtherThread")); return }
         if (windId !in _windBusy.value) selectWindThread(windId, name, null)
         else if (selectedWindThreads[windId].orEmpty().let { it.isNotEmpty() && it != name })
             // Mentre respon en un altre fil, aquest no es pot obrir sense barrejar-hi la resposta: es diu, en lloc
@@ -6853,27 +6943,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Nova sessió del vent: el fil comença de zero; l'anterior queda desada. */
-    fun newWindSession(windId: String) {
-        if (windId in _windBusy.value) return
-        val source = _conn.value; val epoch = companionEpoch
-        windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
-        viewModelScope.launch {
-            try {
-                val name = withContext(Dispatchers.IO) { source.api().windSessionNew(windId) }
-                if (!isCompanionOrigin(source, epoch)) return@launch
-                selectedWindThreads[windId] = name
-                ventsRecency.clear(source, "wind", windId)
-                // El fil obert passa a ser el nou (buit): fora la còpia vella
-                // i l'esquelet, com en obrir una conversa per primer cop.
-                _windChat.value = _windChat.value + (windId to emptyList())
-                loadWindSessions(windId)
-            } catch (e: Exception) { notify(appText("app.status.sessionNew", e.message.orEmpty())) }
-        }
-    }
+    fun newWindSession(windId: String) = newVentsChat(windId)
 
     /** Obre una sessió del vent: passa a ser l'activa i el fil es repinta. */
     fun openWindSession(windId: String, name: String) {
-        if (windId in _windBusy.value) return
+        if (windId in _windBusy.value || startingThread(windId)) return
         val source = _conn.value; val epoch = companionEpoch
         windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
         _windChatLoading.value = _windChatLoading.value + windId
@@ -6896,11 +6970,14 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Esborra una sessió del vent (no l'activa). */
     fun deleteWindSession(windId: String, name: String) {
-        val source = _conn.value
+        val source = _conn.value; val epoch = companionEpoch
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { source.api().windSessionDelete(windId, name) }
+                if (!isCompanionOrigin(source, epoch)) return@launch
+                windDrafts.remove(windId, name)
                 loadWindSessions(windId)
+                loadWindThreads()
             } catch (e: Exception) { notify(appText("app.status.sessionResume", e.message.orEmpty())) }
         }
     }
@@ -7006,7 +7083,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         // Sense segell: l'historial del servidor tampoc no en porta, i el rebut
         // del torn el posa qui tanca el fil (ventsRecency).
         _windChat.value = _windChat.value + (windId to
-            (cur + PetMsg("pet", buf, windId, w?.name.orEmpty())))
+            (cur + PetMsg("pet", buf, windId, w?.name.orEmpty(), kind = "progress")))
     }
 
     private fun dropStreamingBubble(windId: String, rotllana: Boolean = false) {
@@ -7036,17 +7113,24 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun cancelTurn(kind: String, id: String) {
         val source = _conn.value
+        val epoch = companionEpoch
+        val turn = _windLive.value[id]?.startedAt
+        val pending = if (kind == "wind") _windChat.value[id]?.lastOrNull { it.from == "user" && it.kind != "steer" }
+            ?.let { StoppedWind(id, shownWindThread(id), it) } else null
         aturats.add(id)
         viewModelScope.launch {
             // Només és «aturat» si el servidor ho diu: un error (401, xarxa) o
             // un aturat:false (torn encuat, xat compartit) no atura res.
             val aturat = withContext(Dispatchers.IO) {
                 runCatching {
-                    GregalApi(baseUrlOf(source.host, source.port), source.token).cancelTurn(
+                    source.api().cancelTurn(
                         windId = if (kind == "wind") id else "", rotllanaId = if (kind == "rotllana") id else "",
                     )
                 }.getOrDefault(false)
             }
+            if (!isCompanionOrigin(source, epoch)) return@launch
+            // A late cancellation acknowledgement cannot end a newer turn.
+            if (_windLive.value[id]?.startedAt?.let { it != turn } == true) return@launch
             if (!aturat) {
                 // El torn segueix: la targeta d'error que vingui s'ha de veure
                 // i el vent continua ocupat perquè es pugui tornar a provar.
@@ -7055,9 +7139,15 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             if (isCompanionOrigin(source, companionEpoch)) {
-                if (kind == "wind") { _windBusy.value = _windBusy.value - id; endLive(id) }
+                if (kind == "wind") {
+                    if (pending != null && pending.thread == shownWindThread(id)) _stoppedWind.value = pending
+                    dropStreamingBubble(id)
+                    _windBusy.value = _windBusy.value - id
+                    endLive(id)
+                }
                 else { _rotllanaBusy.value = _rotllanaBusy.value - id; endLive(id) }
-                notify(appText("app.vents.stopped"))
+                // The chat already has the stopped state and a recovery action.
+                if (pending == null || _stoppedWind.value != pending) notify(appText("app.vents.stopped"))
             }
         }
     }
@@ -7065,16 +7155,39 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // Steer: missatge lliurat al torn que treballa (POST /api/winds/steer).
     // La bombolla surt al xat com a missatge d'usuari normal; si el torn
     // ja s'ha acabat al servidor (409), es reenvia com a missatge nou.
-    private fun steerWind(windId: String, msg: String, queuedTs: Long = 0L) {
+    private fun sendSteer(id: String, msg: String, rotllana: Boolean, queuedTs: Long = 0L) {
         val source = _conn.value
-        _windChat.value = _windChat.value + (windId to (_windChat.value[windId].orEmpty() + PetMsg("user", msg, kind = "steer", ts = if (queuedTs > 0) queuedTs else System.currentTimeMillis())))
+        val epoch = companionEpoch
+        val store = if (rotllana) _rotllanaChat else _windChat
+        val item = PetMsg("user", msg, kind = "steer_sending", ts = if (queuedTs > 0) queuedTs else System.currentTimeMillis())
+        store.update { chats -> chats + (id to chats[id].orEmpty().beforeLiveAnswer(item)) }
         viewModelScope.launch {
-            val delivered = withContext(Dispatchers.IO) {
-                runCatching { GregalApi(baseUrlOf(source.host, source.port), source.token).steerTurn(windId = windId, text = msg) }.getOrDefault(false)
+            val delivered = try {
+                withContext(Dispatchers.IO) {
+                    if (rotllana) source.api().steerTurn(rotllanaId = id, text = msg)
+                    else source.api().steerTurn(windId = id, text = msg)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Only an explicit 409 proves that no turn took the message.
+                // A lost response could follow an already executed instruction.
+                null
             }
-            if (!isCompanionOrigin(source, companionEpoch)) return@launch
-            if (delivered) notify(appText("app.vents.steerSent"))
-            else steerNotTaken(windId, msg, rotllana = false) { sendWindMessage(windId, msg, queuedTs) }
+            if (!isCompanionOrigin(source, epoch)) return@launch
+            val kind = when (delivered) {
+                true -> "steer"
+                false -> "steer_waiting"
+                null -> "steer_uncertain"
+            }
+            store.update { chats ->
+                val old = chats[id].orEmpty()
+                val at = old.indexOfFirst { it === item }
+                if (at < 0) chats else chats + (id to old.toMutableList().apply { set(at, item.copy(kind = kind)) })
+            }
+            if (delivered == false) steerNotTaken(id, msg, rotllana) {
+                if (rotllana) sendRotllanaMessage(id, msg) else sendWindMessage(id, msg, queuedTs)
+            }
         }
     }
 
@@ -7096,22 +7209,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         // (el missatge nou en posa una altra).
         val store = if (rotllana) _rotllanaChat else _windChat
         val cur = store.value[id].orEmpty()
-        val i = cur.indexOfLast { it.from == "user" && it.kind == "steer" && it.text == msg }
+        val i = cur.indexOfLast { it.from == "user" && it.kind == "steer_waiting" && it.text == msg }
         if (i >= 0) store.value = store.value + (id to cur.filterIndexed { j, _ -> j != i })
         sendNow()
-    }
-
-    private fun steerRotllana(rotllanaId: String, msg: String) {
-        val source = _conn.value
-        _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to (_rotllanaChat.value[rotllanaId].orEmpty() + PetMsg("user", msg, kind = "steer", ts = System.currentTimeMillis())))
-        viewModelScope.launch {
-            val delivered = withContext(Dispatchers.IO) {
-                runCatching { GregalApi(baseUrlOf(source.host, source.port), source.token).steerTurn(rotllanaId = rotllanaId, text = msg) }.getOrDefault(false)
-            }
-            if (!isCompanionOrigin(source, companionEpoch)) return@launch
-            if (delivered) notify(appText("app.vents.steerSent"))
-            else steerNotTaken(rotllanaId, msg, rotllana = true) { sendRotllanaMessage(rotllanaId, msg) }
-        }
     }
 
     /**
@@ -7121,7 +7221,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun turnFailed(source: Conn, epoch: Long, id: String, rotllana: Boolean, e: Exception): String {
         val stopped = aturatAra(id)
-        if (stopped) return ""
+        if (stopped) {
+            if (isCompanionOrigin(source, epoch)) dropStreamingBubble(id, rotllana)
+            return ""
+        }
         if (isCompanionOrigin(source, epoch)) {
             interruptedCompanion(id, rotllana, turnFailureText(_idioma.value, e.message.orEmpty()))
             companyError(e)
@@ -7198,9 +7301,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private fun detachedNoticeSeen(reply: PetMsg?, target: String) {
         val id = reply?.id.orEmpty()
         if (id.isBlank()) return
-        val origin = NotificationOrigins.effective(appContext, "")
+        val origin = _conn.value.notificationOrigin().id
         // Si el vigilant o el push ja l'han fet sonar, workFinished calla.
-        if (NoticeLedger.load(appContext, origin).containsKey("m:$id")) GregalNotifications.skipNextAnswer(target)
+        if (NoticeLedger.load(appContext, origin).containsKey("m:$id")) GregalNotifications.skipNextAnswer(target, origin)
         NoticeLedger.mark(appContext, origin, listOf("m:$id"))
     }
 
@@ -7217,7 +7320,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         // El torn treballa: el missatge hi entra com a steer (sense aturar
         // res); si el servidor ja no té el torn viu, com a missatge nou.
         if (_windBusy.value.contains(windId)) {
-            steerWind(windId, msg, queuedTs)
+            sendSteer(windId, msg, rotllana = false, queuedTs = queuedTs)
             return
         }
         val source = _conn.value; val epoch = companionEpoch
@@ -7229,8 +7332,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         var reached = false
         val thread = selectedWindThreads[windId].orEmpty()
         val notificationThread = shownWindThread(windId)
+        _stoppedWind.value?.takeIf { it.id == windId && it.thread == notificationThread }?.let(::dismissStoppedWind)
         windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
-        _windChat.value = _windChat.value + (windId to (_windChat.value[windId].orEmpty() + PetMsg("user", msg, ts = System.currentTimeMillis())))
+        val before = windBeforeSend(_windChat.value[windId].orEmpty(), msg)
+        _windChat.value = _windChat.value + (windId to (before + PetMsg("user", msg, ts = System.currentTimeMillis())))
         _windBusy.value = _windBusy.value + windId
         live(windId) { WindLive() }
         traceStart(windId)
@@ -7241,7 +7346,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             var turnError = ""
             val target = "wind:$windId"
             val displayName = _winds.value.firstOrNull { it.id == windId }?.name.orEmpty().ifBlank { "Vent" }
-            GregalNotifications.workStarted(appContext, target, displayName)
+            val notificationOrigin = source.notificationOrigin().id
+            GregalNotifications.workStarted(appContext, target, displayName, notificationOrigin, notificationThread)
             try {
                 try {
                     // Directe primer: el text creix a la bombolla; si el
@@ -7264,7 +7370,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                                 is GregalApi.WindStreamEvent.Activity -> {
                                     traceEvent(windId, e)
                                     val asking = e.winds.mapNotNull { id -> _winds.value.firstOrNull { it.id == id } }
-                                    live(windId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false, asking = asking) }
+                                    live(windId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, draftChars = e.draftChars, writing = false, asking = asking) }
                                 }
                                 is GregalApi.WindStreamEvent.Trace -> traceEvent(windId, e)
                                 is GregalApi.WindStreamEvent.Token -> {
@@ -7338,7 +7444,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (isCompanionOrigin(source, epoch) && !_offline.value) flushOutbox()
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), msg, answer,
                     target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                    session = notificationThread,
+                    origin = notificationOrigin, session = notificationThread,
                     messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply && it.text == answer }?.id.orEmpty())
             }
         }
@@ -7365,7 +7471,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             var turnError = ""
             val target = "wind:$windId"
             val displayName = _winds.value.firstOrNull { it.id == windId }?.name.orEmpty().ifBlank { "Vent" }
-            GregalNotifications.workStarted(appContext, target, displayName)
+            val notificationOrigin = source.notificationOrigin().id
+            GregalNotifications.workStarted(appContext, target, displayName, notificationOrigin, notificationThread)
             try {
                 try {
                     val buf = WindStreamText()
@@ -7385,7 +7492,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                                 is GregalApi.WindStreamEvent.Activity -> {
                                     traceEvent(windId, e)
                                     val asking = e.winds.mapNotNull { id -> _winds.value.firstOrNull { it.id == id } }
-                                    live(windId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false, asking = asking) }
+                                    live(windId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, draftChars = e.draftChars, writing = false, asking = asking) }
                                 }
                                 is GregalApi.WindStreamEvent.Trace -> traceEvent(windId, e)
                                 is GregalApi.WindStreamEvent.Token -> {
@@ -7452,7 +7559,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 if (isCompanionOrigin(source, epoch)) endWindReply(windId, answered && !partial && turnError.isEmpty())
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
                     target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                    session = notificationThread,
+                    origin = notificationOrigin, session = notificationThread,
                     messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply && it.text == answer }?.id.orEmpty())
             }
         }
@@ -7477,7 +7584,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             var turnError = ""
             val target = "rot:$rotllanaId"
             val displayName = _rotllanes.value.firstOrNull { it.id == rotllanaId }?.name.orEmpty().ifBlank { if (_idioma.value == "en") "Group" else "Grup" }
-            GregalNotifications.workStarted(appContext, target, displayName)
+            val notificationOrigin = source.notificationOrigin().id
+            GregalNotifications.workStarted(appContext, target, displayName, notificationOrigin)
             try {
                 try {
                     val buf = WindStreamText()
@@ -7494,7 +7602,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                                     dropStreamingBubble(rotllanaId, rotllana = true)
                                 }
                                 is GregalApi.WindStreamEvent.Activity -> {
-                                    live(rotllanaId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, writing = false) }
+                                    live(rotllanaId) { it.copy(phase = e.phase, tool = e.tool, step = e.step, draftChars = e.draftChars, writing = false) }
                                 }
                                 is GregalApi.WindStreamEvent.Token -> {
                                     buf.append(e.token)?.let { text ->
@@ -7538,7 +7646,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 aturats.remove(rotllanaId) // un «atura» que arriba tard no amaga el proper error
                 if (isCompanionOrigin(source, epoch)) { _rotllanaBusy.value = _rotllanaBusy.value - rotllanaId; endLive(rotllanaId); flushLateSteer(rotllanaId, rotllana = true) }
                 GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
-                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
+                    target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "", origin = notificationOrigin,
                     messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
             }
         }

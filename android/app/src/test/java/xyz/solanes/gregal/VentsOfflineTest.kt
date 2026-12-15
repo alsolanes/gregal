@@ -188,7 +188,7 @@ class VentsOfflineTest {
     @Test fun nomesUnHttp401EsLaClauRebutjada() {
         assertTrue(isUnauthorized("HTTP 401: server requires a valid token"))
         // El port 8401 d'un servidor que no respon no és cap 401.
-        assertFalse(isUnauthorized("Failed to connect to /192.168.1.84:8401"))
+        assertFalse(isUnauthorized("Failed to connect to /192.168.1.42:8401"))
         assertFalse(isUnauthorized("failed to connect to /10.0.2.2 (port 8401) from /10.0.2.16 (port 40112) after 15000ms"))
         assertFalse(isUnauthorized("HTTP 500: provider returned HTTP 401: invalid api key"))
         assertFalse(isUnauthorized(null))

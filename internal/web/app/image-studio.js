@@ -7,7 +7,7 @@
   }
   const blob=c=>new Promise((resolve,reject)=>c.toBlob(file=>file?resolve(file):reject(Error('PNG'))));
   const clamp=x=>Math.max(0,Math.min(x,1));
-  window.gregalStudio=async function(source) {
+  window.gregalStudio=async function(source,onUse) {
     const ca=document.documentElement.lang==='ca', t=(a,b)=>ca?a:b;
     const modal=document.createElement('dialog');
     modal.className='image-studio';
@@ -32,6 +32,7 @@
         <button data-new>${t('Nova','New')}</button>
         <button data-undo>${t('Desfés','Undo')}</button>
         <button data-reset>${t('Tota la imatge','Whole image')}</button>
+        <button data-use hidden>${onUse?t('Aplica al disseny','Apply to design'):t('Estudi gràfic','Design studio')}</button>
         <button data-save>${t('Descarrega','Download')} PNG</button>
       </div>
       <footer>
@@ -117,6 +118,7 @@
       button('undo').disabled=busy||!stack.length;
       button('reset').disabled=busy||!rect;
       button('new').disabled=button('save').disabled=busy||!current;
+      button('use').hidden=!current||(!onUse&&!window.gregalDesign);
       status.textContent=msg||(current?current.width+' × '+current.height+' · '+(rect?t('Només canviarà la zona marcada.','Only the selection will change.'):t('Arrossega per marcar una zona.','Drag to select a region.')):t('Crea amb text o tria una foto per editar-la.','Start with a prompt or edit a photo.'));
       draw();
     }
@@ -160,9 +162,21 @@
     button('open').onclick=button('file').onclick=()=>file.click();
     file.onchange=()=>{if(file.files[0])open(file.files[0]);file.value=''};
     button('close').onclick=()=>modal.close();
+    const parent=onUse&&document.querySelector('.design-studio[open]');
     let openingProviders=false;
+    button('use').onclick=async()=>{
+      if(!current||busy)return;
+      if(onUse){
+        busy=true;sync();
+        try{
+          if(!(await onUse(current))){sync(t('Comprova la mida de la imatge o el nombre de capes.','Check image size or number of layers.'));return;}
+        }finally{busy=false;sync(status.textContent);}
+      }else window.gregalDesign(current);
+      modal.close();
+    };
     button('connect').onclick=()=>{
       openingProviders=true;
+      if(parent)parent.dispatchEvent(new Event('gregal-studio-suspend'));
       modal.close();
     };
     modal.onclose=async()=>{
@@ -179,8 +193,13 @@
           });
           observer.observe(panel,{attributes:true,attributeFilter:['style']});
         });
+        if(parent)parent.dispatchEvent(new Event('gregal-studio-resume'));
         modal.showModal();configure();
-      }catch(e){modal.showModal();info.textContent=e.message}
+      }catch(e){
+        if(parent&&!parent.open)parent.dispatchEvent(new Event('gregal-studio-resume'));
+        if(!modal.open)modal.showModal();
+        info.textContent=e.message;
+      }
     };
     button('undo').onclick=()=>show(stack.pop(),false);
     button('reset').onclick=()=>{rect=null;sync()};

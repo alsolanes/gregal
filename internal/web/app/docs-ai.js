@@ -37,6 +37,15 @@
     sheet: [['Afegeix una fila de totals', 'Add a totals row'], ['Calcula la mitjana de cada columna', 'Average each column'],
       ['Afegeix una columna de percentatge', 'Add a percentage column']],
   };
+  // The API limits fields in UTF-8 bytes. Never cut a multi-byte character.
+  function excerpt(s,max=8000){
+    if(!s)return '';
+    const bytes=new TextEncoder().encode(s);
+    if(bytes.length<=max)return s;
+    let end=max-3;
+    while(end>0&&(bytes[end]&192)===128)end--;
+    return new TextDecoder().decode(bytes.subarray(0,end))+'…';
+  }
   const threads = new Map(); // scope:id → [{role, text, changed}]
 
   // ai munta l'assistent a box per al document ctx {id, scope, kind, title}.
@@ -47,11 +56,14 @@
     const en = lang === 'en';
     const key = ctx.scope + ':' + ctx.id;
     const thread = threads.get(key) || [];
-    threads.set(key, thread);
-    let ctrl = null, picked = '';
+    threads.delete(key);
+    threads.set(key,thread);
+    while(threads.size>24)threads.delete(threads.keys().next().value);
+    let ctrl=null, picked='', disposed=false, skipSelection=false, pic=null;
+    const lifetime=new AbortController();
     const formats = { doc: 'Word', sheet: 'Excel', deck: 'PowerPoint' };
     const actions = {
-      theme: tx('Aplica el tema','Apply theme'), photo: tx('Cerca una foto','Find photo'), insert: tx('Afegeix', 'Insert'), replace: tx('Reescriu', 'Rewrite'),
+      duplicate:tx('Repetició evitada','Duplicate skipped'),theme: tx('Aplica el tema','Apply theme'), photo: tx('Cerca una foto','Find photo'), insert: tx('Afegeix', 'Insert'), replace: tx('Reescriu', 'Rewrite'),
       delete: tx('Elimina', 'Delete'), read: tx('Llegeix', 'Read'), set_cells: tx('Edita cel·les', 'Edit cells'),
     };
     box.innerHTML = '<div class="dai-head"><span class="dai-mark" aria-hidden="true"></span><div class="dai-name"><strong>Gregal</strong><small>' +
@@ -65,28 +77,81 @@
     const log = box.querySelector('.dai-log'), input = box.querySelector('textarea'), form = box.querySelector('.dai-form');
     const sel = box.querySelector('.dai-sel'), sendBtn = box.querySelector('.dai-send');
     if(ctx.kind!=='sheet' && act.images) {
-      const pic=document.createElement('button');
+      pic=document.createElement('button');
       pic.type='button';pic.className='dai-photo';pic.textContent=tx('＋ Imatge','＋ Image');
       pic.onclick=()=>act.images.pickImage(async f=>{
+        if(disposed||ctrl||action.value==='ask')return;
         const r=await act.images.upload(f);
         if(r.status!==200)throw new Error(r.body.error||String(r.status));
-        if(box.dataset.doc!==key)return;
+        if(disposed||box.dataset.doc!==key)return;
         input.value+=(input.value?'\n':'')+tx('Insereix aquesta imatge','Insert this image')+' ('+r.body.path+') ';
         input.dispatchEvent(new Event('input'));
         input.focus();
       });
       box.querySelector('.dai-row').prepend(pic);
     }
+    const profile=box.querySelector('.dai-name small');
+    const apiPath=withScope('/api/docs/'+encodeURIComponent(ctx.id)+'/ask',ctx.scope);
+    async function model(){
+      try{
+        const r=await act.api(apiPath,{signal:lifetime.signal});
+        const j=await r.json();
+        if(!r.ok||!j.target||!j.model)throw Error();
+        profile.textContent=(j.local?tx('Local','Local'):j.provider)+' · '+j.model;
+        profile.title=profile.textContent;
+        return j;
+      }catch{
+        profile.textContent=tx('Model no disponible','Model unavailable');
+        return null;
+      }
+    }
+    let ready=model();
+    const options=document.createElement('div'),action=document.createElement('select');
+    options.className='dai-mode';
+    const modeTitle=tx('Permisos del xat','Chat permissions');
+    action.setAttribute('aria-label',modeTitle);
+    action.title=modeTitle;
+    action.append(new Option(tx('Edita el fitxer','Edit the file'),'edit'),new Option(tx('Només consulta','Ask only'),'ask'));
+    const photoLabel=document.createElement('label'),allow=document.createElement('input');
+    allow.type='checkbox';
+    photoLabel.title=tx('Permet a Gregal buscar fotografies públiques a Wikimedia Commons per a aquest fitxer.','Allow Gregal to find public photos on Wikimedia Commons for this file.');
+    photoLabel.append(allow,document.createTextNode(tx('Fotos web','Web photos')));
+    options.append(action);
+    if(ctx.kind!=='sheet')options.append(photoLabel);
+    const updateMode=()=>{
+      const read=action.value==='ask';
+      photoLabel.hidden=read;
+      if(pic)pic.hidden=read;
+      box.classList.toggle('dai-read',read);
+      input.placeholder=read?tx('Pregunta sense canviar el fitxer…','Ask without changing the file…'):tx('Demana un canvi o pregunta…','Ask a question or request an edit…');
+      paint();
+    };
+    action.onchange=updateMode;
+    form.before(options);
     const md = typeof self !== 'undefined' ? self.gregalMD : null;
     const render = t => (md ? md.render(t) : esc(t).replace(/\n/g, '<br>'));
 
     function paint() {
-      if (box.dataset.doc !== key || input !== box.querySelector('textarea')) return;
+      if (disposed || box.dataset.doc !== key || input !== box.querySelector('textarea')) return;
       if (!thread.length) {
-        log.innerHTML = '<div class="dai-empty"><p>' + esc(tx('Demana-li el que faries amb un bon editor al costat: reescriure, resumir, traduir, donar format o afegir-hi seccions, diapositives o fórmules.',
-          'Ask what you would ask a good editor sitting next to you: rewrite, summarise, translate, format, or add sections, slides or formulas.')) + '</p>' +
-          '<div class="dai-chips">' + (SUGGEST[ctx.kind] || SUGGEST.doc).map(s => '<button type="button">' + esc(s[en ? 1 : 0]) + '</button>').join('') + '</div></div>';
-        log.querySelectorAll('.dai-chips button').forEach(b => b.addEventListener('click', () => send(b.textContent)));
+        const ask=action.value==='ask';
+        const tips=ask?[
+          ['Resumeix els punts clau','Summarise the main points'],
+          ['Què podria millorar?','What could I improve?'],
+          ['Hi ha dades contradictòries?','Are any figures inconsistent?']
+        ]:(SUGGEST[ctx.kind]||SUGGEST.doc);
+        const greeting=ask?tx('Pregunta sobre el contingut. El fitxer queda en mode de lectura per a Gregal.','Ask about this file. Gregal only has permission to read it.'):
+          tx('Treballa amb Gregal en aquest fitxer. Revisa els canvis a mesura que es desen o desfés el torn sencer.','Work with Gregal on this file. Review edits as they are saved or undo the entire turn.');
+        log.innerHTML='<div class="dai-empty"><p>'+esc(greeting)+'</p><div class="dai-chips">'+tips.map(s=>'<button type="button">'+esc(s[en?1:0])+'</button>').join('')+'</div></div>';
+        log.querySelectorAll('.dai-chips button').forEach(b=>b.onclick=()=>{
+          if(/(?:fotos|photos)/i.test(b.textContent)&&!allow.checked){
+            input.value=b.textContent;
+            allow.focus();photoLabel.classList.add('dai-request');
+            allow.onchange=()=>{photoLabel.classList.remove('dai-request');input.focus();};
+            return;
+          }
+          send(b.textContent);
+        });
         return;
       }
       log.innerHTML = thread.map(m => m.role === 'user'
@@ -94,6 +159,7 @@
         : '<div class="dai-msg dai-bot' + (m.error ? ' dai-error' : '') + '">' +
           (m.steps?.length ? '<div class="dai-steps">' + m.steps.map(x=>'<span class="' + (x.ok ? 'ok':'failed') + '">' + (x.ok ? '✓ ' : '× ') + esc(actions[x.action] || x.action) + (x.source && x.source.startsWith('https://commons.wikimedia.org/') ? ' <a href="'+esc(x.source)+'" target="_blank" rel="noopener noreferrer">'+tx('Font','Source')+'</a>' : '') + '</span>').join('') + '</div>' : '') +
           (m.changed ? '<span class="dai-edits">' + esc(m.changed === 1 ? tx('1 canvi al document', '1 change to the document') : tx(m.changed + ' canvis al document', m.changed + ' changes to the document')) + '</span>' : '') +
+          (!m.changed && m.completed && !m.undone ? '<span class="dai-unchanged">' + esc(m.readOnly ? tx('Només consulta','Ask only') : tx('Sense canvis al fitxer','No changes to the file')) + '</span>' : '') +
           (m.undo && !ctrl ? '<button type="button" class="dai-undo">↶ ' + esc(tx('Desfés el torn','Undo turn')) + '</button>' : '') +
           (m.undone ? '<span class="dai-edits">' + esc(tx('Desfet','Undone')) + '</span>' : '') +
           (m.text ? '<div class="dai-text">' + render(m.text) + '</div>' : (m.busy ? '<span class="dai-dots" aria-label="' + esc(tx('Escrivint', 'Writing')) + '"><i></i><i></i><i></i></span>' : '')) + '</div>').join('');
@@ -103,8 +169,10 @@
         if (!change || ctrl) return;
         undo.disabled = true;
         try {
+          if(act.beforeSend&&!await act.beforeSend())throw Error(tx('Resol els canvis pendents abans de desfer.','Resolve pending changes before undoing.'));
+          if(disposed||ctrl||!change.undo)return;
           const r = await act.api(withScope('/api/docs/' + encodeURIComponent(ctx.id) + '/undo',ctx.scope), {
-            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:change.undo}),
+            method:'POST', signal:lifetime.signal, headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:change.undo}),
           });
           if (!r.ok) {
             if (r.status===409) delete change.undo;
@@ -119,29 +187,75 @@
       log.scrollTop = log.scrollHeight;
     }
 
+    // Only the active answer changes while streaming. Render Markdown on
+    // completion and keep the reader's scroll position when looking back.
+    let frame=0;
+    function stream(bot) {
+      if(frame||disposed)return;
+      frame=requestAnimationFrame(()=>{
+        frame=0;
+        if(!bot.busy||!bot.text||thread.at(-1)!==bot||disposed)return;
+        const stick=log.scrollHeight-log.scrollTop-log.clientHeight<60;
+        const row=log.lastElementChild;
+        if(!row?.classList.contains('dai-bot'))return;
+        let line=row.querySelector('.dai-text');
+        if(!line){
+          row.querySelector('.dai-dots')?.remove();
+          line=document.createElement('div');
+          line.className='dai-text dai-streaming';
+          row.append(line);
+        }
+        line.textContent=bot.text;
+        if(stick)log.scrollTop=log.scrollHeight;
+      });
+    }
     function setBusy(on) {
       box.classList.toggle('dai-busy', on);
+      action.disabled=allow.disabled=on;
+      if(pic)pic.disabled=on;
       sendBtn.setAttribute('aria-label', on ? tx('Atura', 'Stop') : tx('Envia', 'Send'));
     }
 
     async function send(text, source, create = false) {
       text = String(text || '').trim();
-      if (!text || ctrl) return;
+      if (!text || ctrl || disposed) return;
+      photoLabel.classList.remove('dai-request');
+      if(thread.length>98)thread.splice(0,thread.length-98);
       const selection = picked;
+      const base=act.version?.();
       picked = ''; sel.hidden = true;
-      const history = thread.filter(m => !m.error && m.text).slice(-12).map(m => ({ role: m.role, text: m.undone ? '[Edit undone by user]' : m.text }));
-      thread.push({ role: 'user', text, selection, source });
-      const bot = { role: 'assistant', text: '', changed: 0, busy: true, steps: [] };
+      const history = thread.filter(m => !m.error && !m.partial && m.text).slice(-12).map(m => ({ role: m.role, text: m.undone ? '[Edit undone by user]' : excerpt(m.text,4200) }));
+      const own={ role:'user',text,selection,source };
+      thread.push(own);
+      const bot = { role: 'assistant', text: '', changed: 0, busy:true,readOnly:action.value==='ask',steps:[] };
       thread.push(bot);
       const my = ctrl = new AbortController();
       paint();
       setBusy(true);
       try {
-        const r = await act.api(withScope('/api/docs/' + encodeURIComponent(ctx.id) + '/ask', ctx.scope), {
+        if(excerpt(text)!==text){
+          input.value ||= text;
+          throw Error(tx('El missatge supera els 8.000 bytes. Envia’l en parts.','The message is over 8,000 bytes. Split it into parts.'));
+        }
+        if (act.beforeSend && !await act.beforeSend()) {
+          if (!input.value && !create) input.value = text;
+          throw new Error(tx('Resol els canvis pendents abans d’enviar la petició.', 'Resolve the pending changes before sending your request.'));
+        }
+        if (my.signal.aborted) return;
+        const chosen=await ready;
+        if(!chosen){
+          input.value ||= text;
+          ready=model();
+          throw Error(tx('Revisa la connexió i el model actiu.','Check your connection and active model.'));
+        }
+        if(my.signal.aborted)return;
+        const r = await act.api(apiPath, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: my.signal,
-          body: JSON.stringify({ message: text, history, selection, source: source && { id:source.id, scope:source.scope }, create }),
+          body: JSON.stringify({message:text,history,selection,base_version:act.version?.()||base,target:chosen.target,
+            read_only:action.value==='ask',photos:action.value!=='ask'&&allow.checked,source:source&&{id:source.id,scope:source.scope},create}),
         });
         if (!r.ok) {
+          if(r.status===409){ready=model();input.value ||= text;}
           const j = await r.json().catch(() => ({}));
           throw new Error(j.error || r.statusText);
         }
@@ -152,20 +266,27 @@
           if (x.done) break;
           let evs;
           [evs, buf] = parseSSE(buf + dec.decode(x.value, { stream: true }));
+          let repaint=false;
           for (const ev of evs) {
-            if (ev.name === 'token') { streamed += ev.data.token || ''; bot.text = streamed; }
+            if (ev.name === 'token') { streamed += ev.data.token || ''; bot.text = streamed; stream(bot); }
+            else if(ev.name==='reset'){streamed='';bot.text='';repaint=true;}
             else if (ev.name === 'undo') { for (const m of thread) delete m.undo; bot.undo = ev.data.token; }
-            else if (ev.name === 'tool') { bot.steps.push(ev.data); if (ev.data.ok && !['read','photo'].includes(ev.data.action)) bot.changed++; streamed = ''; bot.text = ''; }
-            else if (ev.name === 'done') { complete = true; bot.changed = ev.data.changed ?? bot.changed; bot.text = ev.data.text || streamed || (bot.changed ? tx('Fet.', 'Done.') : ''); }
+            else if (ev.name === 'tool') {
+              bot.steps.push(ev.data);
+              bot.changed=ev.data.changed ?? (bot.changed+Number(ev.data.ok&&!['read','photo'].includes(ev.data.action)));
+              streamed='';bot.text='';repaint=true;
+            }
+            else if (ev.name === 'done') { complete = bot.completed = true; bot.changed = ev.data.changed ?? bot.changed; bot.text = ev.data.text || streamed || (bot.changed ? tx('Fet.', 'Done.') : ''); }
             else if (ev.name === 'error') throw new Error(ev.data.error || 'error');
           }
-          paint();
+          if(repaint)paint();
         }
         if (!complete) throw new Error(tx('Connexió interrompuda.', 'Connection interrupted.'));
       } catch (e) {
-        if (my.signal.aborted) bot.text = bot.text || tx('Aturat.', 'Stopped.');
-        else { bot.error = true; bot.text = tx('No ho he pogut fer: ', 'I could not do it: ') + (e.message || e); }
+        if (my.signal.aborted) {bot.text=tx('Aturat.', 'Stopped.');bot.error=true;}
+        else { bot.error = true; bot.text = e.message || String(e); }
       } finally {
+        if(!bot.completed){own.partial=true;bot.partial=true;}
         bot.busy = false;
         if (ctrl === my) ctrl = null;
         if (box.dataset.doc === key && input === box.querySelector('textarea')) setBusy(false);
@@ -185,14 +306,16 @@
     input.addEventListener('input', () => { input.style.height = ''; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; });
     // El que tinguis seleccionat a la pàgina en entrar al camp: «sobre la selecció».
     input.addEventListener('focus', () => {
-      const s = (act.selection && act.selection()) || '';
-      if (s) { picked = s; sel.querySelector('span').textContent = tx('Sobre: «', 'About: «') + s.slice(0, 80) + (s.length > 80 ? '…' : '') + '»'; sel.hidden = false; }
+      if(skipSelection){skipSelection=false;return;}
+      const s=excerpt(act.selection?.());
+      if(!s){picked='';sel.hidden=true;}
+      if (s) { picked = s; sel.querySelector('span').textContent = tx('Fragment «', 'Selection “') + s.slice(0, 80) + (s.length > 80 ? '…' : '') + tx('»','”'); sel.hidden = false; }
     });
-    sel.querySelector('button').addEventListener('click', () => { picked = ''; sel.hidden = true; input.focus(); });
+    sel.querySelector('button').addEventListener('click', () => { picked='';sel.hidden=true;skipSelection=true;input.focus(); });
     box.querySelector('.dai-new').addEventListener('click', () => { if (ctrl) ctrl.abort(); picked = ''; sel.hidden = true; thread.length = 0; paint(); input.focus(); });
-    paint();
-    return { send, focus: () => input.focus() };
+    updateMode();
+    return { send, focus:()=>input.focus(),destroy(){disposed=true;ctrl?.abort();lifetime.abort();if(frame)cancelAnimationFrame(frame);} };
   }
 
-  return { ai, parseSSE };
+  return { ai, parseSSE, excerpt };
 });

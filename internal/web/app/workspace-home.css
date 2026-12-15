@@ -1,0 +1,421 @@
+/* Code and Winds share typography, workspace navigation and spacing.
+   Artwork is decorative. All controls keep their native names and focus. */
+:root:is(.mode-dev,[data-product=vents])[data-theme=dark] {
+  --bg:#11191e;--sidebar:#0e1519;--panel:#172127;--surface:#1b282f;--surface-hi:#25353d;--composer:#1a262c;
+  --ink:#f1f5f5;--text:#dce7ea;--muted:#a9bac0;--faint:#95aab3;
+  --accent:#7fbce0;--accent-hi:#9bceff;--codi-accent:#88bddf;--codi-on-accent:#0c1a21;
+  --codi-fons:#0e1519;--codi-cap:#18232a;--on-accent:#0c1a21;
+  --user-bubble:#283b46;--on-user-bubble:var(--ink);
+  --accent-soft:#83bbeb1a;--accent-soft-hi:#80bcf02a;
+}
+:root:is(.mode-dev,[data-product=vents])[data-theme=light] {
+  --ink:#192328;--text:#2c383e;--muted:#4e5e64;--faint:#59676c;
+  --sidebar:#f2f3f1;--bg:#fcfcfa;--panel:#f3f4f3;--surface:#fff;--surface-hi:#e9edec;
+  --composer:#fff;--accent:#116a78;--accent-hi:#0b6474;--codi-accent:#116a78;--codi-on-accent:#fff;
+  --accent-soft:#116a7812;--accent-soft-hi:#116a7820;--on-accent:#fff;
+  --line:#132e3a18;--line-hi:#132e3a2b;--edge:var(--line-hi);
+  --user-bubble:#e8f0f1;--on-user-bubble:var(--ink);
+}
+body.studio-spaces {
+  --desk-sand:#ffcf77;
+  --desk-coral:#f6804d;
+  --desk-teal:color-mix(in srgb,#309994 80%,var(--ink));
+  --desk-ochre:color-mix(in srgb,#db863d 82%,var(--ink));
+  --desk-dark:color-mix(in srgb,#277589 54%,var(--ink));
+  --desk-edge:color-mix(in srgb,var(--ink) 12%,transparent);
+  --desk-line:color-mix(in srgb,var(--ink) 8%,transparent);
+  --desk-raised:color-mix(in srgb,var(--surface) 80%,var(--bg));
+  --desk-soft:color-mix(in srgb,var(--ink) 4%,var(--bg));
+  --desk-text:color-mix(in srgb,var(--ink) 68%,var(--bg));
+  --desk-wide:792px;
+}
+:root[data-theme=negre] body.studio-spaces { --desk-soft:var(--sidebar);--desk-raised:var(--surface) }
+body.studio-spaces :is(#studioSpaces,#workspaceFiles,#workspaceMeta,.desk-shelf) button:focus-visible {
+  outline:2px solid var(--accent-hi);outline-offset:2px;
+}
+html body.studio-spaces #side{
+  background:color-mix(in srgb,var(--bg) 95%,var(--ink));border-right:1px solid var(--desk-line);
+}
+html body.studio-spaces #side .brand .rail-brand {gap:10px;font-size:17px;font-weight:650;letter-spacing:-.04em}
+html body.studio-spaces #side .brand .brand-mark{width:29px;height:29px}
+#studioSpaces {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
+  flex:none;gap:3px;padding:4px;margin:6px 15px 13px;
+  background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:13px;
+  -webkit-app-region:no-drag;
+}
+#studioSpaces .rail-btn{
+  position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;
+  border:1px solid transparent;box-shadow:none;background:transparent;
+  font:inherit;font-size:var(--t1);font-weight:550;letter-spacing:-.015em;line-height:1.22;
+  color:var(--desk-text);min-width:0;padding:8px 3px 7px;border-radius:10px;cursor:pointer;
+  transition:background .16s ease,color .16s ease;
+}
+#studioSpaces .rail-btn:hover {background:var(--hover-alt);color:var(--ink)}
+#studioSpaces .rail-btn[aria-current=page]{background:var(--surface);border-color:var(--desk-line);color:var(--ink);box-shadow:0 1px 3px #1017240b,0 3px 10px #10172409}
+#studioSpaces .rail-btn[aria-current=page] svg{color:var(--accent-hi);stroke-width:1.95}
+#studioSpaces .rail-btn[data-rail=design] svg{color:var(--desk-dark)}
+#studioSpaces .rail-btn svg{width:19px;height:19px}
+/* Keep focus, hover and aria-current on real buttons. The travelling
+   background spans the selected grid cell, including in the shorter layout. */
+@media(min-width:761px) and (prefers-reduced-motion:no-preference) {
+  #studioSpaces .rail-btn:is([data-rail=codi],[data-rail=vents]):active {background:var(--desk-line)}
+  html[data-mode-entry] #side:not(.compact) #studioSpaces:has([aria-current=page]:is([data-rail=codi],[data-rail=vents])) {
+    position:relative;
+  }
+  html[data-mode-entry] #side:not(.compact) #studioSpaces:has([aria-current=page]:is([data-rail=codi],[data-rail=vents]))::before {
+    content:"";position:absolute;inset:0;grid-row:1 / span 1;grid-column:var(--mode-cell) / span 1;
+    border:1px solid var(--desk-line);border-radius:10px;background:var(--surface);
+    box-shadow:0 1px 3px #1017240b,0 3px 10px #10172409;pointer-events:none;
+    animation:gregal-mode-choice .28s cubic-bezier(.2,.72,.16,1) both;
+    animation-play-state:var(--mode-state,running);
+  }
+  html[data-mode-entry] #side:not(.compact) #studioSpaces .rail-btn[aria-current=page]:is([data-rail=codi],[data-rail=vents]) {
+    background:transparent;border-color:transparent;box-shadow:none;
+  }
+  html[data-mode-entry=vents] {--mode-cell:2;--mode-start:calc(-100% - 3px)}
+  html[data-mode-entry=codi] {--mode-cell:1;--mode-start:calc(100% + 3px)}
+  html.mode-pending {--mode-state:paused}
+  @keyframes gregal-mode-choice {from{transform:translateX(var(--mode-start))}to{transform:none}}
+}
+html body.studio-spaces #side :is(#productSwitch,#sideVents){display:none!important}
+html body.studio-spaces #side .side-foot {border-color:var(--desk-line)}
+html body.studio-spaces #side #sideSpaces {border-color:var(--desk-line)}
+html body.studio-spaces #side .conv-search {border-radius:10px}
+html body.studio-spaces #side .conv-empty {color:var(--desk-text);font-size:var(--t1)}
+html body.studio-spaces #side #windContextNav .vw-nav {padding-top:2px}
+html body.studio-spaces :is(#top,.vw-top){border-bottom:1px solid var(--desk-line)}
+html body.studio-spaces #top .top-meta .icon-btn {color:var(--desk-text)}
+html body.studio-spaces #top .top-meta .icon-btn:hover {color:var(--ink)}
+html body.studio-spaces #top .top-meta .nav-badge {color:var(--accent-hi);background:var(--accent-soft)}
+html body.studio-spaces #top button.space-trigger {color:var(--desk-text)}
+body.studio-spaces :is(#workspaceFiles,#workspaceMeta,#homeGreeting)[hidden]{display:none!important}
+body.studio-spaces .workspace-sky{display:none}
+@media(min-width:761px) and (max-height:720px){
+  #studioSpaces{margin-bottom:6px}
+  #studioSpaces .rail-btn{flex-direction:row;gap:4px;font-size:11.5px}
+  #studioSpaces .rail-btn svg{width:15px;height:15px}
+}
+
+/* Keep changes visible under the composer, and ensure the complete panel
+   scrolls when the window is short or the user enlarges text. */
+html.mode-dev body.studio-spaces:not(.shell-winds) #conversationPane:has(>#hero:not([hidden])) {
+  justify-content:safe center;overflow-y:auto;overflow-x:hidden;
+  padding:clamp(18px,4.2vh,52px) 0 clamp(20px,6.6vh,84px);
+  --desk-gutter:clamp(24px,4.2vw,64px);
+}
+html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) :is(#hero,#heroMore,#composer) {
+  flex:0 0 auto;min-height:0;width:100%;margin-inline:0;padding-inline:var(--desk-gutter);box-sizing:border-box;
+}
+html.mode-dev body.studio-spaces #conversationPane #hero:not([hidden]) .hero-inner,
+html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) :is(#heroMore .hero-more-inner,#composer>#box,#composer>#hint){
+  width:min(100%,var(--desk-wide));max-width:var(--desk-wide);box-sizing:border-box;margin-inline:auto;
+}
+html.mode-dev body.studio-spaces #hero:not([hidden]) .hero-inner{
+  display:flex;flex-direction:column;position:relative;text-align:left;align-items:flex-start;justify-content:center;
+  isolation:isolate;margin-block:0;min-height:152px;padding:7px 0;
+}
+html.mode-dev body.studio-spaces #hero .hero-inner :is(#heroFolder,p){display:none}
+html.mode-dev body.studio-spaces #hero #homeGreeting{
+  display:flex;gap:8px;align-items:center;color:var(--desk-text);font-size:var(--t2);
+  font-weight:500;line-height:1.4;margin:0 0 7px 2px;
+}
+html.mode-dev body.studio-spaces #hero #homeGreeting svg{color:var(--desk-ochre);width:16px;height:16px}
+html.mode-dev body.studio-spaces #hero #heroTitle{
+  display:block;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:66%;
+  color:var(--ink);font-family:inherit;font-weight:600;letter-spacing:-.056em;
+  font-size:clamp(36px,3.8vw,54px);line-height:1.13;
+  padding:0 3px 4px 0;margin:0;background:none;-webkit-text-fill-color:currentColor;
+}
+html.mode-dev body.studio-spaces #hero #heroTitle::before{display:none}
+html.mode-dev body.studio-spaces #hero .workspace-sky{
+  display:block;position:absolute;z-index:-1;pointer-events:none;right:-2%;
+  top:50%;width:50%;max-height:200px;transform:translateY(-49%);opacity:.98;
+}
+html.mode-dev body.studio-spaces #hero .workspace-sky svg{display:block;width:100%;height:auto}
+#workspaceMeta {display:flex;align-items:center;gap:5px;max-width:64%;margin:12px 0 0;flex-wrap:wrap}
+#workspaceMeta button,#workspaceMeta>span{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 9px;min-height:29px;
+  color:var(--desk-text);background:none;border:0;border-radius:8px;
+  font:inherit;font-weight:480;line-height:1.2;font-size:var(--t2);white-space:nowrap;
+}
+#workspaceMeta svg{flex:none;width:16px;height:16px;color:var(--desk-text)}
+#workspaceMeta .desk-branch{background:var(--desk-soft);color:var(--ink);font-family:var(--mono);font-size:var(--t1);max-width:185px}
+#workspaceMeta .desk-branch span{overflow:hidden;text-overflow:ellipsis}
+#workspaceMeta .desk-branch svg{color:var(--desk-dark)}
+#workspaceMeta .desk-clean{font-size:var(--t1);padding:3px}
+#workspaceMeta .desk-clean svg{color:var(--green)}
+#workspaceMeta button{cursor:pointer}
+#workspaceMeta button:hover{background:var(--hover-alt);color:var(--ink)}
+html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) #composer{
+  background:none;margin:0;padding-top:20px;padding-bottom:0;
+}
+html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) #composer #box {
+  border-radius:21px;padding:18px 15px 13px 20px;
+  background:var(--composer,var(--surface));border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);
+  box-shadow:0 1px 3px #10192209,0 7px 20px -9px #0f17241a,0 20px 50px -30px #15212b1f;
+}
+html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) #composer #box:focus-within{
+  border-color:color-mix(in srgb,var(--accent-hi) 65%,var(--desk-edge));box-shadow:0 0 0 3px var(--accent-soft),0 8px 24px -8px #11213e18;
+}
+html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) #composer #in {
+  min-height:61px;line-height:1.55;font-size:var(--t4);padding:0 0 11px 1px;
+}
+html.mode-dev body.studio-spaces #composer #box #in::placeholder {color:var(--desk-text);font-weight:400}
+html.mode-dev body.studio-spaces #composer #box #attach {background:var(--hover);border-radius:9px}
+html.mode-dev body.studio-spaces #composer #box #modelPill {font-size:var(--t2)}
+html.mode-dev body.studio-spaces #composer #box #modelPill b {font-weight:530}
+html.mode-dev body.studio-spaces #composer #box #send {width:37px;height:37px;border-radius:12px}
+html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) #composer #hint{display:none}
+html.mode-dev body.studio-spaces #heroMore .hero-more-inner{padding:0;overflow:visible}
+html.mode-dev body.studio-spaces #heroMore #homeActions{
+  display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin:16px 0 0;
+}
+html.mode-dev body.studio-spaces #heroMore #homeActions button{
+  display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 12px;
+  font-size:var(--t2);font-weight:490;line-height:1.3;letter-spacing:-.01em;
+  color:var(--desk-text);background:transparent;border:1px solid var(--desk-edge);border-radius:10px;
+}
+html.mode-dev body.studio-spaces #heroMore #homeActions button::before{background:var(--desk-dark)}
+html.mode-dev body.studio-spaces #heroMore #homeActions button:nth-child(2)::before{background:var(--accent-hi)}
+html.mode-dev body.studio-spaces #heroMore #homeActions button:nth-child(3)::before{background:var(--lila)}
+html.mode-dev body.studio-spaces #heroMore #homeActions button:hover{color:var(--ink);background:var(--hover)}
+html.mode-dev body.studio-spaces #heroMore #homeContext:not([hidden]){display:block;margin-top:12px}
+html.mode-dev body.studio-spaces #heroMore .home-pills{justify-content:flex-start}
+#workspaceFiles{display:grid;grid-template-columns:1fr;margin-top:clamp(24px,4vh,46px);text-align:left}
+#workspaceFiles .desk-filehead{display:flex;align-items:center;padding:0 0 9px 2px;border-bottom:1px solid var(--desk-edge)}
+#workspaceFiles .desk-filehead>div{display:flex;align-items:center;gap:9px;font-size:var(--t2);font-weight:600;letter-spacing:-.015em;color:var(--ink)}
+#workspaceFiles .desk-filehead>div>span{
+  padding:2px 6px;min-width:21px;text-align:center;border-radius:7px;font:500 11px/1.35 var(--mono);
+  background:var(--hover-alt);color:var(--desk-text);font-variant-numeric:tabular-nums;
+}
+#workspaceFiles .desk-alert{color:var(--red);font-size:var(--t1);margin-inline:7px}
+#workspaceFiles button{
+  background:transparent;border:0;color:var(--desk-text);font:inherit;display:flex;align-items:center;gap:8px;cursor:pointer;
+}
+#workspaceFiles .desk-filehead button{font-size:var(--t1);margin-left:auto;gap:5px;padding:5px 6px;border-radius:7px}
+#workspaceFiles .desk-filehead button svg{width:14px;height:14px}
+#workspaceFiles .desk-file{
+  border-bottom:1px solid var(--desk-line);min-height:40px;padding:7px 6px 7px 3px;
+  font-size:var(--t2);text-align:left;overflow:hidden;white-space:nowrap;
+}
+#workspaceFiles .desk-file svg{width:16px;height:16px;flex:none;color:var(--desk-text)}
+#workspaceFiles .desk-file strong{font-weight:480;color:var(--ink);max-width:72%;overflow:hidden;text-overflow:ellipsis}
+#workspaceFiles .desk-file span{font-size:var(--t1);min-width:0;overflow:hidden;text-overflow:ellipsis}
+#workspaceFiles .desk-file small{flex:none;margin-left:auto;font-size:var(--t1);font-weight:470}
+#workspaceFiles .desk-file small::before{content:'';display:inline-block;width:6px;height:6px;vertical-align:middle;border-radius:50%;margin-right:7px;background:var(--amber)}
+#workspaceFiles [data-status=added]::before,#workspaceFiles [data-status=untracked]::before{background:var(--green)!important}
+#workspaceFiles [data-status=conflict]::before,#workspaceFiles [data-status=deleted]::before{background:var(--red)!important}
+#workspaceFiles button:hover{background:var(--hover);color:var(--ink)}
+
+/* Winds keeps the assistant, its role picker and the real conversation
+   composer in the foreground. The home shelf disappears inside a thread. */
+html body.studio-spaces.shell-winds #windWorkspace .vw-content.vw-home {
+  background:var(--bg);padding:clamp(22px,6.6vh,90px) max(28px,calc((100% - var(--desk-wide))/2)) 32px;
+  min-height:0;overscroll-behavior:contain;
+}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome{
+  position:relative;display:flex;flex-direction:column;align-items:center;margin:0 auto 23px;
+  padding:0;width:100%;isolation:isolate;text-align:center;gap:0;max-width:none;
+}
+/* Reserve the portrait's place while the team loads or when the account
+   has no personal assistant. Keep the breeze clear of the greeting. */
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome::before{display:none}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome:not(:has(.vw-portrait))::before{
+  content:'';display:block;position:static;transform:none;width:74px;height:74px;flex:none;margin:17px auto 13px;
+  opacity:1;border-radius:50%;filter:none;animation:none;pointer-events:none;
+  background:linear-gradient(180deg,#ffc47b,#fd8955 56%,transparent 56% 59%,#f78050 59% 68%,
+    transparent 68% 72%,#ee7147 72% 79%,transparent 79% 83%,#dc5c43 83% 89%,transparent 89% 93%,#d44e3e 93%);
+}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .desk-breeze{
+  position:absolute;z-index:-1;left:-4%;width:108%;pointer-events:none;top:51px;transform:translateY(-46%);
+}
+html body.studio-spaces.shell-winds .desk-breeze svg{display:block;width:100%;height:auto}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome h1{
+  font-family:inherit;font-weight:610;letter-spacing:-.052em;line-height:1.13;
+  color:var(--ink);font-size:clamp(36px,3.8vw,52px);margin:7px auto 10px;
+}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome p{
+  margin:0;color:var(--desk-text);font-size:var(--t3);line-height:1.5;text-wrap:pretty;
+}
+html body.studio-spaces.shell-winds #windWorkspace .vw-portrait{margin:0 auto;width:106px;height:104px}
+html body.studio-spaces.shell-winds #windWorkspace .vw-portrait::before{display:none}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer{
+  width:100%;max-width:var(--desk-wide);box-sizing:border-box;
+  background:var(--composer,var(--surface));border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);
+  box-shadow:0 1px 3px #10192209,0 7px 20px -9px #0f17241a,0 20px 50px -30px #15212b1f;
+  border-radius:22px;padding:17px 15px 13px 20px;
+}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer:focus-within{
+  border-color:color-mix(in srgb,var(--accent-hi) 65%,var(--desk-edge));box-shadow:0 0 0 3px var(--accent-soft),0 8px 24px -8px #11213e18;
+}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home textarea {min-height:44px;font:inherit;font-size:var(--t4)}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot {gap:6px;min-width:0}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-model {color:var(--desk-text)}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-send {border-radius:12px;width:37px;height:37px}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-folder-under {margin-top:9px;color:var(--desk-text)}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompts {margin:14px auto 0;gap:8px}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompt {
+  font:inherit;font-weight:480;font-size:var(--t2);color:var(--desk-text);
+  height:auto;min-height:36px;border-radius:12px;line-height:1.2;white-space:normal;
+}
+.desk-shelf{
+  display:grid;grid-template-columns:1.16fr 1fr;gap:16px;
+  margin:clamp(26px,4.2vh,48px) 0 0;width:100%;min-width:0;
+}
+.desk-shelf button{
+  display:flex;align-items:center;gap:12px;text-align:left;position:relative;
+  cursor:pointer;background:transparent;
+  padding:17px 18px;font:inherit;line-height:1.35;min-width:0;
+  color:var(--ink);border:1px solid var(--desk-edge);border-radius:17px;
+  transition:border-color .15s,background .15s;
+}
+.desk-shelf button:hover{border-color:color-mix(in srgb,var(--ink) 24%,transparent);background:var(--hover)}
+.desk-shelf .desk-design{
+  isolation:isolate;overflow:hidden;padding:18px 22px;
+  background:color-mix(in srgb,var(--bg) 90%,#ecab55);
+  border-color:color-mix(in srgb,#cc8840 23%,transparent);
+}
+.desk-shelf .desk-design:hover{background:color-mix(in srgb,var(--bg) 84%,#ecab55)}
+.desk-shelf .desk-copy{display:grid;gap:4px;position:relative}
+.desk-shelf .desk-copy>strong{font-size:var(--t3);font-weight:620;letter-spacing:-.021em}
+.desk-shelf .desk-copy>span:not(.desk-icon){font-size:var(--t2);color:var(--desk-text);line-height:1.45;text-wrap:pretty}
+.desk-shelf .desk-icon{
+  flex:none;display:inline-grid;place-items:center;
+  width:37px;height:37px;color:var(--desk-dark);border-radius:12px;
+  background:color-mix(in srgb,var(--desk-teal) 12%,transparent);
+}
+.desk-shelf .desk-icon svg{width:20px;height:20px}
+.desk-shelf .desk-place+.desk-place .desk-icon{color:var(--lila);background:color-mix(in srgb,var(--lila) 10%,transparent)}
+.desk-shelf .desk-design .desk-icon{color:color-mix(in srgb,var(--desk-ochre) 67%,var(--ink));background:none;width:auto;height:auto;padding-bottom:14px;justify-content:start}
+.desk-shelf .desk-design .desk-icon svg{width:25px;height:25px}
+.desk-shelf .desk-design .desk-copy{width:49%}
+.desk-shelf .desk-design .desk-copy>strong{font-size:var(--t5);letter-spacing:-.04em}
+.desk-shelf .desk-link-arrow{display:flex;align-items:center;justify-content:center;flex:none;color:var(--desk-text);margin-left:auto}
+.desk-shelf .desk-design .desk-link-arrow{position:absolute;top:19px;left:60px;color:color-mix(in srgb,var(--desk-ochre) 67%,var(--ink))}
+.desk-shelf .desk-prints{position:absolute;pointer-events:none;z-index:-1;width:52%;height:100%;right:-2%;bottom:-17px}
+.desk-shelf .desk-poster{
+  position:absolute;width:52%;height:auto;max-height:none;bottom:3%;left:28%;
+  border-radius:5px;box-shadow:0 0 0 .6px #0001,0 3px 7px #0002,0 9px 16px #0716271f;
+  transform-origin:center 85%;transform:rotate(5deg);transition:transform .24s ease;
+}
+.desk-shelf .desk-poster:nth-child(1){transform:rotate(-19deg);left:21%;bottom:-6%}
+.desk-shelf .desk-poster:nth-child(2){transform:rotate(25deg);left:43%;bottom:-6%}
+.desk-shelf .desk-design:hover .desk-poster:nth-child(1){transform:rotate(-29deg) translateY(-8px)}
+.desk-shelf .desk-design:hover .desk-poster:nth-child(2){transform:rotate(32deg) translateY(-2px)}
+.desk-shelf .desk-design:hover .desk-poster:nth-child(3){transform:rotate(-2deg) translateY(-7px)}
+.desk-shelf .desk-places{
+  display:grid;grid-template-rows:1fr 1fr;border:1px solid var(--desk-edge);border-radius:17px;
+  padding-inline:12px;background:var(--desk-raised);min-width:0;
+}
+.desk-shelf .desk-place{
+  border:0;border-radius:0;padding:16px 5px;
+}
+.desk-shelf .desk-place+.desk-place{border-top:1px solid var(--desk-edge)}
+.desk-shelf .desk-place:hover{background:transparent}
+.desk-shelf .desk-place:hover .desk-copy strong{color:var(--accent-hi)}
+
+/* Two columns collapse cleanly on a narrow or split screen. */
+@media(max-width:1110px){
+  html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) {--desk-gutter:30px}
+  html.mode-dev body.studio-spaces #hero #workspaceMeta {max-width:73%}
+  html.mode-dev body.studio-spaces #hero #workspaceMeta .desk-clean{display:none}
+  html.mode-dev body.studio-spaces #hero .workspace-sky{width:42%}
+  .desk-shelf .desk-design{padding:16px}
+  .desk-shelf .desk-place{gap:9px}
+  .desk-shelf .desk-copy>span:not(.desk-icon){font-size:var(--t1)}
+}
+@media(max-width:910px){
+  .desk-shelf{gap:12px;grid-template-columns:1fr 1fr}
+  .desk-shelf .desk-design .desk-copy{width:64%}
+  .desk-shelf .desk-prints{width:43%}
+  .desk-shelf .desk-places{padding-inline:7px}
+  .desk-shelf .desk-place .desk-link-arrow{display:none}
+  html.mode-dev body.studio-spaces #hero #workspaceMeta{max-width:100%}
+}
+@media(max-width:760px){
+  html body.studio-spaces #top button.space-trigger{display:none}
+  html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) {
+    --desk-gutter:18px;padding:26px 0 calc(16px + env(safe-area-inset-bottom));
+  }
+  html.mode-dev body.studio-spaces #conversationPane #hero:not([hidden]) .hero-inner{
+    min-height:116px;align-items:flex-start;justify-content:center;padding:0;
+  }
+  html.mode-dev body.studio-spaces #conversationPane #hero:not([hidden]) .workspace-sky{width:39%;right:-3%;top:32%}
+  html.mode-dev body.studio-spaces #conversationPane #hero #heroTitle{font-size:32px;max-width:69%}
+  html.mode-dev body.studio-spaces #hero #workspaceMeta{gap:4px;margin-top:8px}
+  html.mode-dev body.studio-spaces #hero #workspaceMeta .desk-branch{max-width:116px}
+  html.mode-dev body.studio-spaces #hero #workspaceMeta button {padding:4px 6px}
+  html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) #composer #box{border-radius:18px;padding:12px 10px 10px 13px}
+  html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) #composer #in{font-size:16px;min-height:58px}
+  html.mode-dev body.studio-spaces #heroMore #homeActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  html.mode-dev body.studio-spaces #heroMore #homeActions button{justify-content:center;flex-direction:column;min-width:0;gap:6px;padding:10px 6px;font-size:var(--t1);text-wrap:balance;white-space:normal}
+  html.mode-dev body.studio-spaces #heroMore #homeActions button::before{flex:none}
+  #workspaceFiles .desk-file{min-height:44px}
+  #workspaceFiles .desk-file strong{max-width:62%}
+  #workspaceFiles .desk-filehead button{font-size:var(--t1)}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-content.vw-home{padding:20px 16px 42px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome{margin-bottom:18px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome h1{font-size:35px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer{border-radius:17px;padding:12px;margin-inline:0}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot{gap:2px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .desk-breeze{left:0;width:100%}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompts{flex-wrap:wrap}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompt{font-size:var(--t1);padding:7px 9px}
+  .desk-shelf{margin-top:19px}
+}
+@media(max-width:600px){
+  .desk-shelf{grid-template-columns:1fr}
+  .desk-shelf .desk-design{padding:16px 20px;min-height:137px}
+  .desk-shelf .desk-places{padding-inline:12px}
+  .desk-shelf .desk-place{padding:12px 6px}
+  .desk-shelf .desk-place .desk-link-arrow{display:flex}
+  .desk-shelf .desk-design .desk-copy{width:54%}
+  .desk-shelf .desk-prints{bottom:-20px;width:min(51%,200px)}
+  html.mode-dev body.studio-spaces #composer .composer-row #modelPill{padding-inline:4px;flex-shrink:1}
+  html.mode-dev body.studio-spaces #composer .composer-row #thinkPill:not([hidden]){width:28px;display:grid;place-items:center;font-size:0;padding:0;margin-inline:3px;flex:none}
+  html.mode-dev body.studio-spaces #composer .composer-row #thinkPill:not([hidden])::after{
+    content:'';display:block;width:15px;height:15px;background:currentColor;margin:0;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none'%3E%3Cpath d='M9 19h6M10 22h4M9 16c0-5-4-4-4-9a7 7 0 0 1 14 0c0 5-4 4-4 9H9Z'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
+  html.mode-dev body.studio-spaces #composer .composer-row #thinkPill>*{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .desk-shelf .desk-poster,#studioSpaces .rail-btn,.desk-shelf button{transition:none}
+}
+@media print{#studioSpaces,.workspace-sky,.desk-shelf,.desk-breeze{display:none!important}}
+
+/* Keep the picker name readable in the assistant with a long model ID.
+   Reflow the pickers together above the six compact controls. */
+body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model{
+  display:inline-flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;
+}
+body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model[hidden]{display:none}
+body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model-name{
+  flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model-chev{flex:none}
+body.studio-spaces.shell-winds #side #windContextNav .vw-nav{background:transparent}
+body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer{container-type:inline-size}
+@container(max-width:610px){
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot {
+    display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:4px;row-gap:5px;
+  }
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-select:not([hidden]){
+    order:-2;flex:0 1 auto;max-width:38%;margin:0;
+  }
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-select select{min-height:34px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-model:not([hidden]){
+    order:-1;flex:1 1 57%;max-width:none;padding-inline:7px;
+  }
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-gabinet-toggle{font-size:var(--t1);padding:0 8px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-attach{padding:0;width:31px;height:34px}
+}
+@container(max-width:320px){
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-gabinet-toggle{font-size:0;gap:0;min-width:32px}
+}
+@media(min-width:761px){
+  body.studio-spaces #side.compact #studioSpaces{display:flex;flex-direction:column;align-items:center;background:none;margin:4px 0}
+  body.studio-spaces #side.compact #studioSpaces .rail-btn{padding:9px}
+  body.studio-spaces #side.compact #studioSpaces .rail-btn span{display:none}
+}

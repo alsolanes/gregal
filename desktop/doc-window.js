@@ -5,7 +5,7 @@ const DOC_ID = /^[a-z0-9]{1,64}$/;
 // Com sessIDRe del backend (internal/web/hub.go).
 const SESSION = /^[A-Za-z0-9_-]{1,64}$/;
 
-function createDocWindows({ BrowserWindow, base, preloadPath, openExternal }) {
+function createDocWindows({ BrowserWindow, base, preloadPath, openExternal, guardUnsaved }) {
     const open = new Map();
     return {
         // scope 'mine': un document de «Els meus documents» (els dels vents), no del projecte.
@@ -26,6 +26,7 @@ function createDocWindows({ BrowserWindow, base, preloadPath, openExternal }) {
                 autoHideMenuBar: true,
                 webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false, sandbox: true },
             });
+            guardUnsaved?.(win);
             open.set(key, win);
             win.once('closed', () => { if (open.get(key) === win) open.delete(key); });
             // Els enllaços del document, al navegador; la finestra no surt mai de la pàgina.

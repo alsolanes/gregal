@@ -937,7 +937,7 @@ func BrowserActionFor(ctx context.Context, scope, action string, args map[string
 			out = "Note: " + n + "\n\n" + out
 		}
 		// El torn ensenya al fil el que ha fet (browser_turnshots.go).
-		noteTurnShot(ctx, b, action)
+		noteTurnShot(ctx, b, action, imgs)
 	}
 	return out, imgs, err
 }

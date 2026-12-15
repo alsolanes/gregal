@@ -96,7 +96,7 @@ fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             PrefsSection("App")
             InlineChoice(t("prefs.lang"), listOf("system" to t("app.prefs.languageSystem"), "ca" to "Català", "en" to "English"),
                 idiomaChoice, tag = "settings-lang") { vm.setIdioma(it) }
-            if (!conn.local) PushStatusRow(conn, lang)
+            PushStatusRow(conn, lang)
             Spacer(Modifier.height(4.dp))
             AppVersionBlock(vm, lang)
 

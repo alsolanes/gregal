@@ -4,6 +4,46 @@ There is one way to release. Everything that knows about versions lives in
 `scripts/release.cjs` (rules in `scripts/release-lib.cjs`), and everything
 that builds assets lives in `.github/workflows/release.yml`.
 
+## Automatic backend updates
+
+The Linux amd64 user-service deployment checks the public GitHub release
+every five minutes. Publishing a newer stable release as **latest** triggers
+the update on the next check. A tag or draft alone leaves the server running.
+No SSH key or server password is needed in GitHub Actions.
+
+This option assumes user services `gregal-web` and `gregal-telegram` running
+`~/.local/bin/gregal`, the `gregal-rutines` timer and service, a working
+directory at `~/gregal-live`, and the web process's `GREGAL_API_TOKEN` on
+port 8097. Keep user lingering enabled for unattended checks. The system-wide
+`gregal.service` installer uses a different layout.
+
+Install on that host as the service owner with Python 3, curl and rsync:
+
+```sh
+cd deploy/linux
+python3 test_backend_update.py
+install -Dm644 gregal-backend-update.py ~/.local/lib/gregal-backend-update/gregal-backend-update.py
+install -Dm644 -t ~/.config/systemd/user gregal-backend-update.service gregal-backend-update.timer
+systemctl --user daemon-reload
+systemctl --user enable --now gregal-backend-update.timer
+systemctl --user start gregal-backend-update.service
+journalctl --user -u gregal-backend-update.service -n 20
+```
+
+The updater verifies the GitHub asset digest, SHA256SUMS.txt, version and
+configuration. It defers during an active routine. It briefly stops both
+services to finish the snapshot and replace the binary, then verifies both
+processes and the local authenticated health endpoint. The three most recent
+successful deployments retain private snapshots of the previous executable,
+configuration, shared data and workspace metadata in
+`~/.local/state/gregal-backend-update/`. Keep separate backups of projects.
+
+On failed startup the updater restores the old executable and restarts the
+services. It leaves data intact and skips the rejected version after a
+healthy rollback. Inspect the journal and the pending snapshot before
+clearing the `rejected` file to retry. To pause future updates, run
+`systemctl --user disable --now gregal-backend-update.timer`.
+
 ## Steps
 
 1. **Write the changes** under `## Unreleased` in `CHANGELOG.md` as you go.
@@ -66,7 +106,10 @@ that builds assets lives in `.github/workflows/release.yml`.
    the universal APK (older apps read only those), and `apks` has one entry
    per ABI; the app downloads the first of its `Build.SUPPORTED_ABIS` listed
    there. All APKs share the `versionCode` and the signing key, so any of
-   them installs over any other.
+   them installs over any other. The upload checks Gradle's release
+   metadata against the production package, version and all three outputs.
+   It only fills gaps on the matching draft. A retry leaves files with
+   identical SHA-256 digests in place and stops on a conflicting digest.
 
    That key is the debug keystore of the machine that runs the command
    (`~/.android/debug.keystore`), and it must stay the same forever: Android

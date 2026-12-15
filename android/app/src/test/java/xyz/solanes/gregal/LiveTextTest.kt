@@ -6,6 +6,23 @@ import org.junit.Test
 /** El text en directe i els blocs estables: el que fa que el xat no es
  *  repinti sencer a cada tros que arriba del servidor. */
 class LiveTextTest {
+    @Test fun liveTableNeverFlashesRawPipesOrIncompleteFigures() {
+        val first = "| Canal | Taxa |\n|---|---:|\n| Web | 8,00 % |"
+        val table = first + "\n| Fires | 0,00 % |"
+        for (i in 1..table.length) {
+            val blocks = richBlocksLive(table.take(i))
+            assertFalse("prefix $i: $blocks", blocks.any { it is Rich.Inline && it.toString().contains('|') })
+            val rows = blocks.filterIsInstance<Rich.Table>().singleOrNull()?.rows.orEmpty()
+            val count = if (i < first.length) 0 else if (i == table.length) 2 else 1
+            assertEquals("prefix $i", count, rows.size)
+            assertTrue(rows.all { it.size == 2 && it[1].endsWith('%') })
+        }
+        assertEquals(richBlocks(table), richBlocksLive(table))
+        assertTrue(richBlocksLive("```sh\n| grep").any { it is Rich.Code && it.code.contains("| grep") })
+        assertEquals(richBlocks("A | B"), richBlocksLive("A | B"))
+        assertTrue(richBlocks("| Hola").isNotEmpty())
+    }
+
     @Test fun `els blocs acabats no es refan quan creix l'ultim`() {
         // Una línia en blanc de debò: cada paràgraf és un bloc Inline.
         val first = "Primer paràgraf.\n\nSegon paràgraf.\n"

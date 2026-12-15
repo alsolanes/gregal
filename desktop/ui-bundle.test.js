@@ -4,7 +4,30 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { prepare, localFile, readProtocol, install } = require("./ui-bundle");
+const { prepare, localFile, readProtocol, install, routing } = require("./ui-bundle");
+
+test("el servidor local utilitza la memòria cau de Chromium i el remot manté la interfície inclosa", () => {
+  const changes = [];
+  const ses = { protocol: {
+    handle: scheme => changes.push("+" + scheme),
+    unhandle: scheme => changes.push("-" + scheme),
+  } };
+  let dir = null;
+  const sync = routing(ses, { root: () => dir, base: () => "https://gregal.example.org" });
+  sync();
+  assert.deepEqual(changes, []);
+  dir = "ui";
+  sync();
+  sync();
+  assert.deepEqual(changes, ["+http", "+https"]);
+  dir = null;
+  sync();
+  sync();
+  assert.deepEqual(changes, ["+http", "+https", "-http", "-https"]);
+  dir = "ui";
+  sync();
+  assert.deepEqual(changes.slice(4), ["+http", "+https"]);
+});
 
 function fakeExport(file, args) {
   const out = args[1];

@@ -7,6 +7,30 @@ import (
 	"gregal/internal/session"
 )
 
+func TestThreadSubtitleCountsRequestsAndUsesOnlyLatestSafeCardName(t *testing.T) {
+	card := func(title string) string {
+		return webCardsMarkdown([]webCard{{Title: title, Path: "index.html", URL: "/p/00000000000000000000/index.html"}})
+	}
+	msgs := []llm.Message{
+		{Role: "user", Content: "Fes un joc"},
+		{Role: "assistant", Content: "Fet." + card("Tresors")},
+		{Role: "user", Content: "Canvia el títol"},
+		{Role: "user", Kind: "steer", Content: "I la pista"},
+		{Role: "assistant", Content: "Fet." + card("Els sis tresors del mar")},
+		{Role: "assistant", Kind: "memory", Content: card("Nota")},
+		{Role: "assistant", Content: card("C:\\usuaris\\privat")},
+		{Role: "assistant", Content: card("/p/00000000000000000000/index.html")},
+		{Role: "assistant", Content: "```gregal-web\n{bad json"},
+		{Role: "user", Content: "Molt bé" + card("No és una targeta de Gregal")},
+	}
+	if n, label := threadSubtitle(msgs); n != 3 || label != "Els sis tresors del mar" {
+		t.Fatalf("got %d requests, label %q", n, label)
+	}
+	if n, label := threadSubtitle(msgs[5:]); n != 1 || label != "" {
+		t.Fatalf("unsafe value in the inbox (%d, %q)", n, label)
+	}
+}
+
 // Les converses d'encàrrec desades abans de c3b8a10f porten l'etiqueta per al
 // model al primer missatge: en llegir-les es mostren com «Encàrrec de Gregal: …».
 func TestWindThreadTitleOldHandoffPrefix(t *testing.T) {

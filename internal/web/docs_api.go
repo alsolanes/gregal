@@ -23,15 +23,27 @@ import (
 // document de text en Word, una presentació en PowerPoint, un full de
 // càlcul en Excel.
 //
-//	GET /api/docs/{id}/export?format=docx|pptx|xlsx
+//	GET /api/docs/{id}/export?format=docx|pptx|xlsx|odt|odp|ods|md|txt|csv|tsv[&version=N]
 func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 	st, d, ok := s.sessionDoc(w, r)
 	if !ok {
 		return
 	}
+	// Native save dialogs can stay open while another editor updates the
+	// document. Pin the requested snapshot before rendering or streaming.
+	w.Header().Set("Cache-Control", "no-store")
+	if v := r.URL.Query().Get("version"); v != "" && v != strconv.Itoa(d.Version) {
+		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": "document version changed"})
+		return
+	}
 	format := map[string]string{gdocs.KindDoc: "docx", gdocs.KindDeck: "pptx", gdocs.KindSheet: "xlsx"}[d.Kind]
 	if f := r.URL.Query().Get("format"); f != "" && f != format {
-		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "format: a " + d.Kind + " exports only as " + format})
+		data, ctype, err := st.ExportPortable(d, f, r.URL.Query().Get("sheet"))
+		if err != nil {
+			writeJSONStatus(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeDocFile(w, d.Title+"."+f, ctype, data)
 		return
 	}
 	// El tema: el del document (Doc.Theme) o, sense, docsTheme. ?theme= el
@@ -79,7 +91,11 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		x.ResolveImage = images
-		x.AppendMarkdown(withoutTitleHeading(d.Markdown(), d.Title))
+		md := d.Markdown()
+		if d.Paper == nil {
+			md = withoutTitleHeading(md, d.Title)
+		}
+		x.AppendMarkdown(md)
 		pkg = x.Pkg
 	}
 	if pkg != nil {
@@ -89,7 +105,11 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	name := d.Title + "." + format
+	writeDocFile(w, d.Title+"."+format, ctype, data)
+}
+
+func writeDocFile(w http.ResponseWriter, name, ctype string, data []byte) {
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+senseEspais(name)+"\"; filename*=UTF-8''"+url.PathEscape(name))
 	_, _ = w.Write(data)
@@ -99,7 +119,7 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 // plantilla del tema, si és un tema importat d'un Word (sense el cos de la
 // plantilla), o un de nou amb el tema (docsTheme).
 func docDocx(d gdocs.Doc, theme string) (*ooxml.Docx, error) {
-	if tpl := brand.OfficeTemplate(theme, "docx"); tpl != "" {
+	if tpl := brand.OfficeTemplate(theme, "docx"); tpl != "" && d.Paper == nil {
 		x, err := ooxml.DocxFromTemplate(tpl)
 		if err != nil {
 			return nil, err
@@ -107,7 +127,7 @@ func docDocx(d gdocs.Doc, theme string) (*ooxml.Docx, error) {
 		x.ReplaceBody("")
 		return x, nil
 	}
-	return ooxml.NewDocx(ooxml.DocxOptions{Title: d.Title, PageNumbers: true, Theme: docsTheme(theme)}), nil
+	return ooxml.NewDocx(ooxml.DocxOptions{Title: d.Title, Paper: d.Paper, PageNumbers: true, Theme: docsTheme(theme)}), nil
 }
 
 // deckPptx és el PowerPoint buit on va una presentació amb el tema theme:
@@ -199,23 +219,19 @@ func (s *Server) handleDocs(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	docs, err := st.List()
+	docs, err := st.Summaries()
 	if err != nil {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	items := make([]map[string]any, 0, len(docs))
-	for _, d := range docs {
-		items = append(items, map[string]any{"id": d.ID, "title": d.Title, "kind": d.Kind, "version": d.Version, "updated": d.Updated})
-	}
-	writeJSON(w, map[string]any{"items": items})
+	writeJSON(w, map[string]any{"items": docs})
 }
 
-// handleDocCreate fa el document nou de la persona. Neix sense blocs: el
-// primer que hi escriu entra per les rutes de blocs, amb autor user.
+// A document can start with a Markdown draft, e.g. a Persistent result.
+// Store all initial blocks under one version and one file replacement.
 func (s *Server) handleDocCreate(w http.ResponseWriter, r *http.Request) {
-	var q struct{ Title, Kind string }
-	if json.NewDecoder(r.Body).Decode(&q) != nil {
+	var q struct{ Title, Kind, MD string }
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&q) != nil || len(q.MD) > 1<<20 || (q.MD != "" && q.Kind != gdocs.KindDoc) {
 		writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
@@ -239,7 +255,7 @@ func (s *Server) handleDocCreate(w http.ResponseWriter, r *http.Request) {
 	case gdocs.KindSheet:
 		d, err = st.CreateSheet(q.Title, "", gdocs.AuthorUser)
 	default:
-		d, err = st.Create(q.Title, "", gdocs.AuthorUser)
+		d, err = st.Create(q.Title, q.MD, gdocs.AuthorUser)
 	}
 	if err != nil {
 		writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -279,7 +295,16 @@ func (s *Server) handleDoc(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		if !docWriteErr(w, st.Remove(r.PathValue("id"), gdocs.AuthorUser)) {
+		version := 0
+		if raw := r.URL.Query().Get("version"); raw != "" {
+			n, e := strconv.Atoi(raw)
+			if e != nil || n < 1 {
+				writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "invalid document version"})
+				return
+			}
+			version = n
+		}
+		if !docWriteErr(w, st.RemoveAt(r.PathValue("id"), gdocs.AuthorUser, version)) {
 			writeJSON(w, map[string]bool{"ok": true})
 		}
 		return
@@ -394,18 +419,36 @@ func docsTheme(name string) ooxml.Theme { return gdocs.ThemeOf(name) }
 //
 //	GET /api/docs/{id}/stream
 func (s *Server) handleDocStream(w http.ResponseWriter, r *http.Request) {
-	st, d, ok := s.sessionDoc(w, r)
+	if r.Method != http.MethodGet {
+		http.Error(w, "GET required", http.StatusMethodNotAllowed)
+		return
+	}
+	st, ok := s.docStore(w, r)
 	if !ok {
 		return
 	}
-	changes, stop := st.Watch(d.ID)
+	d, changes, stop, err := st.ReadAndWatch(r.PathValue("id"))
+	if docWriteErr(w, err) {
+		return
+	}
 	defer stop()
+	w.Header().Set("X-Accel-Buffering", "no")
+	if r.URL.Query().Get("snapshot") == "1" {
+		w.Header().Set("X-Gregal-Doc-Snapshot", "1")
+	}
 	emit, stopHeartbeat := sseWithHeartbeat(w, r.Context(), 15*time.Second)
 	defer stopHeartbeat()
-	w.WriteHeader(http.StatusOK)
-	if fl, ok := w.(http.Flusher); ok {
-		fl.Flush()
+	snapshot := r.URL.Query().Get("snapshot") == "1"
+	if snapshot {
+		d.Deleted = nil
+		emit("snapshot", struct {
+			gdocs.Doc
+			Pending int `json:"pending_suggestions,omitempty"`
+		}{d, d.PendingSuggestions()})
+	} else {
+		emit("ping", map[string]any{})
 	}
+	d = gdocs.Doc{}
 	for {
 		select {
 		case <-r.Context().Done():
@@ -414,7 +457,13 @@ func (s *Server) handleDocStream(w http.ResponseWriter, r *http.Request) {
 			if !open {
 				return
 			}
-			emit("block", c)
+			if c.Op == "batch" && !snapshot {
+				for _, item := range c.Batch {
+					emit("block", item)
+				}
+			} else {
+				emit("block", c)
+			}
 		}
 	}
 }
@@ -491,8 +540,8 @@ func (h *Hub) handleDocPage(w http.ResponseWriter, r *http.Request) {
 		`body #docsPanel{position:static;flex:1;width:auto;border:0;box-shadow:none}body #docsPanel :is(#docsWindow,#docsClose){display:none}html.android #docsPanel header{display:none}</style>`+
 		`<script>(()=>{let t='';try{t=(JSON.parse(localStorage.getItem('gregal_brand_cache')||'null')||{}).theme||localStorage.getItem('gregal_tema')||''}catch(e){}`+
 		`if(!t||t==='sistema')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);if(window.GregalAndroid)document.documentElement.classList.add('android')})()</script>`+
-		`</head><body><div id="workbench"></div><script src="/app/md.js"></script><script src="/app/vendor/prosemirror.min.js"></script><script src="/app/doc-view.js"></script><script src="/app/deck-view.js"></script><script src="/app/sheet-view.js"></script><script src="/app/docs-studio.js"></script><script src="/app/docs-ai.js"></script>`+
-		`<script type="module" src="/app/doc-page.js"></script></body></html>`)
+		`<link rel="stylesheet" href="/app/design-studio.css"></head><body><div id="workbench"></div><script src="/app/md.js"></script><script src="/app/vendor/prosemirror.min.js"></script><script src="/app/docs-paper.js"></script><script src="/app/docs-workspace.js"></script><script src="/app/docs-editor.js"></script><script src="/app/doc-view.js"></script><script src="/app/docs-inserts.js"></script><script src="/app/deck-view.js"></script><script src="/app/sheet-model.js"></script><script src="/app/deck-data.js"></script><script src="/app/deck-player.js"></script><script src="/app/deck-workspace.js"></script><script src="/app/sheet-tools.js"></script><script src="/app/sheet-view.js"></script><script src="/app/docs-studio.js"></script><script src="/app/docs-ai.js"></script>`+
+		`<script type="module" src="/app/design-studio.js"></script><script type="module" src="/app/doc-page.js"></script></body></html>`)
 }
 
 // handleDocBlocks insereix blocs que escriu la persona: md es parteix com
@@ -550,10 +599,10 @@ func (s *Server) handleDocBlocks(w http.ResponseWriter, r *http.Request) {
 //	DELETE /api/docs/{id}/blocks/{block}?base_version=N
 func (s *Server) handleDocBlock(w http.ResponseWriter, r *http.Request) {
 	var q struct {
-		MD    string            `json:"md"`
-		Cells map[string]string `json:"cells"`
-		Slide *ooxml.SlideSpec  `json:"slide"`
-		Base  int               `json:"base_version"`
+		MD string `json:"md"`
+		gdocs.SheetPatch
+		Slide *ooxml.SlideSpec `json:"slide"`
+		Base  int              `json:"base_version"`
 	}
 	switch r.Method {
 	case http.MethodPut:
@@ -590,8 +639,8 @@ func (s *Server) handleDocBlock(w http.ResponseWriter, r *http.Request) {
 	var d gdocs.Doc
 	var err error
 	switch {
-	case q.Cells != nil:
-		d, err = st.SetCells(id, block, q.Cells, gdocs.AuthorUser, q.Base)
+	case q.Cells != nil || q.Formats != nil || q.Charts != nil || q.Name != "" || q.Frozen != nil || q.Widths != nil:
+		d, err = st.EditSheet(id, block, q.SheetPatch, gdocs.AuthorUser, q.Base)
 	case q.Slide != nil:
 		d, err = st.ReplaceSlide(id, block, *q.Slide, gdocs.AuthorUser, q.Base)
 	default:
@@ -613,6 +662,8 @@ func docWriteErr(w http.ResponseWriter, err error) bool {
 	switch {
 	case err == nil:
 		return false
+	case errors.Is(err, gdocs.ErrNewerVersion):
+		writeJSONStatus(w, http.StatusConflict, map[string]string{"error": err.Error()})
 	case errors.As(err, &c):
 		writeJSONStatus(w, http.StatusConflict, map[string]any{"error": err.Error(), "block": c.Block})
 	case errors.Is(err, gdocs.ErrNotFound), errors.Is(err, gdocs.ErrBlockNotFound):

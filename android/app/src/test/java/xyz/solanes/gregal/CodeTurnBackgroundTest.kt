@@ -101,7 +101,7 @@ class CodeTurnBackgroundTest {
 
     @Test fun `un port amb 401 que no respon es falta de connexio, no la clau rebutjada`() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
-        val msg = vm.requestMessage(java.net.ConnectException("Failed to connect to /192.168.1.84:8401"))
+        val msg = vm.requestMessage(java.net.ConnectException("Failed to connect to /192.168.1.42:8401"))
         assertEquals(tr(vm.idioma.value, "app.status.requestConnection"), msg)
         assertEquals(tr(vm.idioma.value, "app.status.requestBadToken"),
             vm.requestMessage(ApiException("HTTP 401: server requires a valid token")))

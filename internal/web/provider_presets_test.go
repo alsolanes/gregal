@@ -46,3 +46,23 @@ func TestProviderPresetPreservesCustomEndpointsAndKeys(t *testing.T) {
 		t.Fatal("existing key lost")
 	}
 }
+
+func TestProviderFirstRunKeyBeforePreset(t *testing.T) {
+	s := goalTestServer(t)
+	t.Setenv("GREGAL_AUTH", t.TempDir()+"/auth.yaml")
+	t.Setenv("GREGAL_PERSIST_KEYS", "1")
+	delete(s.cfg.Providers, "zen")
+	for _, action := range []string{"key", "preset"} {
+		if _, err := s.providerAction(action, "zen", "", "fixture-first-key", "", "", "", false, 0, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := s.cfg.Providers["zen"]
+	if p.APIKey != "fixture-first-key" || p.BaseURL == "" {
+		t.Fatal("missing hosted preset or key")
+	}
+	raw, err := os.ReadFile(s.cfgPath)
+	if err != nil || strings.Contains(string(raw), "fixture-first-key") {
+		t.Fatal("invalid provider config")
+	}
+}

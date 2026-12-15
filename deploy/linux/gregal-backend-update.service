@@ -1,0 +1,9 @@
+[Unit]
+Description=Update Gregal backend from stable GitHub releases
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -u %h/.local/lib/gregal-backend-update/gregal-backend-update.py
+UMask=0077
+TimeoutStartSec=45min
+TimeoutStopSec=5min

@@ -7,13 +7,13 @@ L'aïllament del renderer de Chrome no es pot activar amb el perfil seccomp per 
 ## Build
 
 ```sh
-docker build -t gregal-browser:local /home/aleix/gregal-live/deploy/ordinador/container
+docker build -t gregal-browser:local ./deploy/ordinador/container
 ```
 
 ## Run (host Aleix)
 
 ```sh
-mkdir -p -m 0700 /home/aleix/.local/share/gregal/ordinador/profile
+mkdir -p -m 0700 "$HOME/.local/share/gregal/ordinador/profile"
 docker network create gregal-browser
 
 docker run -d --name gregal-browser \
@@ -22,7 +22,7 @@ docker run -d --name gregal-browser \
   --memory 3g --cpus 2 --shm-size 1g \
   --cap-drop ALL --security-opt no-new-privileges \
   -p 127.0.0.1:6080:6080 -p 127.0.0.1:9222:9223 \
-  -v /home/aleix/.local/share/gregal/ordinador/profile:/data/perfil \
+  -v "$HOME/.local/share/gregal/ordinador/profile":/data/perfil \
   gregal-browser:local
 ```
 
@@ -35,7 +35,7 @@ Afegeix un drop-in d'usuari a `gregal-web.service`:
 ```ini
 [Service]
 Environment=GREGAL_BROWSER_CDP=127.0.0.1:9222
-Environment=GREGAL_ORDINADOR_PROFILE=/home/aleix/.local/share/gregal/ordinador/profile
+Environment=GREGAL_ORDINADOR_PROFILE=%h/.local/share/gregal/ordinador/profile
 Environment=GREGAL_ORDINADOR_VNC=127.0.0.1:6080
 Environment=GREGAL_ORDINADOR_VISOR=127.0.0.1:6080
 ```

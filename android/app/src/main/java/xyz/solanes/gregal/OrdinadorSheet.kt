@@ -394,8 +394,11 @@ internal fun LocalLiveView(lang: String, shot: OrdinadorLive?, onTap: (Float, Fl
     }
     Column(Modifier.fillMaxSize().padding(10.dp).testTag("ordinador-local"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (shot?.live == true && bmp != null) {
-            Text(shot.title.ifBlank { shot.url }, color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            if (shot.title.isNotBlank()) Text(shot.url, color = Muted, fontSize = GregalSize.label, maxLines = 1)
+            val source = if (isLocalPreview(shot.url)) {
+                if (lang == "en") "Local preview" else "Vista prèvia local"
+            } else shot.url
+            Text(shot.title.ifBlank { source }, color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (shot.title.isNotBlank()) Text(source, color = Muted, fontSize = GregalSize.label, maxLines = 1)
             androidx.compose.foundation.Image(bmp, ordinadorCopy(lang, "screen"),
                 modifier = Modifier.fillMaxWidth().weight(1f).clip(GregalShape.sm).testTag("ordinador-local-shot")
                     .pointerInput(bmp) {

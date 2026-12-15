@@ -205,6 +205,10 @@ class NotifContinuityTest {
         // Tot muntat i el permís del telèfon denegat: és el cas que enganya,
         // i ha de sortir dit a Preferències en lloc de «Push actiu».
         assertEquals(PushState.BLOCKED, PushStatusLogic.state(appHasFcm = true, serverMode = "fcm", notifGranted = false))
+        assertEquals(PushState.REQUESTABLE, PushStatusLogic.state(false, "polling", notifGranted = false, requestable = true))
+        assertEquals(PushState.REQUESTABLE, PushStatusLogic.state(true, "fcm", false, requestable = true, local = true))
+        assertEquals(PushState.BLOCKED, PushStatusLogic.state(false, "", false, local = true))
+        assertEquals(PushState.LOCAL, PushStatusLogic.state(false, "", local = true))
         assertEquals(PushState.ACTIVE, PushStatusLogic.state(appHasFcm = true, serverMode = "fcm", notifGranted = true))
         assertTrue(PushStatusLogic.text("ca", PushState.BLOCKED).contains("bloquejades"))
         assertTrue(PushStatusLogic.text("en", PushState.BLOCKED).contains("blocked"))

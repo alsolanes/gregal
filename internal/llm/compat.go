@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -77,7 +78,10 @@ func (c *Client) postCompatNeg(ctx context.Context, baseURL, apiKey string, req 
 	base := normBase(baseURL)
 	req = c.aplicaAjustos(base, req)
 	req = applyProfile(base, req)
-	if req.Thinking == nil && thinkingOff(req) && strings.Contains(strings.ToLower(base), "api.deepseek.com") {
+	if u, err := url.Parse(base); err == nil && strings.EqualFold(u.Hostname(), "api.deepseek.com") && thinkingOff(req) {
+		// Direct DeepSeek uses one switch. Sending proxy-only flags as
+		// well can trigger a needless 400 and a costly compatibility retry.
+		req = senseNoPensar(req)
 		req.Thinking = &thinkingSwitch{Type: "disabled"}
 	}
 	for _, camp := range campsOpcionals {
@@ -303,7 +307,7 @@ func (c *Client) reasoningEffort(ctx context.Context) string {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "no", "none":
 		return "none"
-	case "low", "medium", "high", "max":
+	case "low", "medium", "high", "xhigh", "max":
 		return strings.ToLower(strings.TrimSpace(v))
 	default: // Buit, auto i valors antics/desconeguts: comportament del model.
 		return ""

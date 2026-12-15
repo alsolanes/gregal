@@ -29,7 +29,7 @@
   for (const n of ['paragraph', 'heading']) {
     const s = nodes.get(n);
     nodes = nodes.update(n, {
-      ...s, attrs: { ...s.attrs, align: { default: null } },
+      ...s, attrs: { ...s.attrs, directive: { default: null }, align: { default: null } },
       toDOM: node => { const d = s.toDOM(node); return node.attrs.align ? [d[0], { style: 'text-align:' + node.attrs.align }, ...d.slice(1)] : d; },
     });
   }
@@ -46,9 +46,40 @@
     .addToEnd('table_cell', { content: 'inline*', isolating: true, attrs: { align: { default: null } },
       parseDOM: [{ tag: 'td', getAttrs: cellAlign }, { tag: 'th', getAttrs: cellAlign }],
       toDOM: n => ['td', n.attrs.align ? { style: 'text-align:' + n.attrs.align } : {}, 0] });
+  function safeLink(text, complete=false) {
+    let v=String(text||'').trim();
+    if (!v || /[\u0000-\u001f\u007f\\]/.test(v)) return '';
+    if (complete && !/^[a-z][\w+.-]*:/i.test(v)) {
+      if (/^[^@/\s]+@[^@/\s]+\.[^@/\s]+$/.test(v)) v='mailto:'+v;
+      else if (/^(?:localhost|[^/@\s]+\.[^/@\s]+)(?::\d+)?(?:[/?#]|$)/i.test(v)) v='https://'+v;
+    }
+    try {
+      const url=new URL(v);
+      if (url.protocol==='mailto:') return !/%(?:0a|0d)/i.test(v) && /^[^@/?]+@[^@/?]+$/.test(url.pathname)?url.href:'';
+      if (url.protocol!=='https:'&&url.protocol!=='http:'||url.username||url.password) return '';
+      return url.href;
+    } catch { return ''; }
+  }
+  const linkSpec=pm.markdownSchema.spec.marks.get('link');
+  const schemaLink={
+    ...linkSpec,
+    parseDOM:[{tag:'a[href]',getAttrs:el=>{
+      const href=safeLink(el.getAttribute('href'));
+      return href?{href,title:el.getAttribute('title')}:false;
+    }}],
+    toDOM:mark=>{
+      const href=safeLink(mark.attrs.href);
+      return href?['a',{href,title:mark.attrs.title,rel:'noopener noreferrer',target:'_blank'},0]:['span',0];
+    },
+  };
+  function imageSize(title){
+    const value=/^width=(\d{1,3})%$/.exec(title||'');
+    const n=Number(value?.[1]);
+    return n>=10&&n<=100?n:0;
+  }
   const schema = new pm.Schema({
     nodes,
-    marks: pm.markdownSchema.spec.marks
+    marks: pm.markdownSchema.spec.marks.update('link',schemaLink)
       // Primer, perquè l'estil quedi per fora de la negreta, la cursiva o l'enllaç.
       .addToStart('span', {
         attrs: { color: { default: null }, bg: { default: null }, font: { default: null }, size: { default: null } },
@@ -148,7 +179,11 @@
   };
   const serializer = new pm.MarkdownSerializer({
     ...D.nodes, bullet_list: (s, n) => s.renderList(n, '  ', () => '- '), table: tableMd,
-    paragraph: (s, n) => { s.renderInline(n); alignLine(s, n); s.closeBlock(n); },
+    paragraph: (s, n) => {
+      if (n.attrs.directive && n.textContent === n.attrs.directive) s.write(n.textContent);
+      else { s.renderInline(n); alignLine(s, n); }
+      s.closeBlock(n);
+    },
     heading: (s, n) => { s.write('#'.repeat(n.attrs.level) + ' '); s.renderInline(n, false); alignLine(s, n); s.closeBlock(n); },
   }, {
     ...D.marks, underline: wrap('++'), strike: wrap('~~'),
@@ -158,7 +193,10 @@
     },
   });
 
-  const fromMd = (md, id) => parser.parse(md).content.content.map(n => n.type.create({ ...n.attrs, id }, n.content, n.marks));
+  const fromMd = (md, id) => {
+    const directive = /^\[(toc|pagebreak)\]$/i.test(md.trim()) ? md.trim() : null;
+    return parser.parse(md).content.content.map(n => n.type.create({ ...n.attrs, id, directive }, n.content, n.marks));
+  };
   const toMd = list => serializer.serialize(schema.topNodeType.create(null, list)).trim();
   const toDoc = blocks => schema.topNodeType.createAndFill(null, blocks.flatMap(b => fromMd(b.md, b.id)));
 
@@ -394,18 +432,34 @@
   // {status, body} de les rutes de blocs; error(msg) diu els errors.
   function editor(doc, edit) {
     const known = new Map(); // id → {md, version}: el que el magatzem en té
-    for (const b of doc.blocks) known.set(b.id, { md: toMd(fromMd(b.md, b.id)), version: b.version });
+    // PM nodes are immutable. Parse each stored block once, then serialize
+    // only runs whose node identities actually changed since the last pass.
+    const normalized = new WeakMap();
+    function markdown(nodes) {
+      const first = nodes[0], hit = first && normalized.get(first);
+      if (hit && hit.nodes.length === nodes.length && nodes.every((n, i) => n === hit.nodes[i])) return hit.md;
+      const md = toMd(nodes);
+      if (first) normalized.set(first, { nodes, md });
+      return md;
+    }
+    const original = toDoc(doc.blocks);
+    const originalRuns = new Map(runs(original).map(r => [r.id, r.nodes]));
+    for (const b of doc.blocks) known.set(b.id, { md: markdown(originalRuns.get(b.id) || []), raw: b.md, version: b.version });
+    originalRuns.clear();
+    let flight = null, changed = false, disposed = false, uncertain = null;
+    const status = kind => edit.status?.(kind, version);
+
     const conflicts = new Map(); // id → el bloc com és ara, després d'un 409
     const waiting = []; // events que esperen: un desament en curs o el bloc que s'edita
-    const posted = new Set(); // els blocs que han fet els POST d'aquí: el seu insert del stream és el nostre
+    const posted = new Map(); // els blocs que han fet els POST d'aquí: el seu insert del stream és el nostre
     const base = doc.version;
     let version = doc.version, timer = null, busy = false, temp = 0, focused = false;
-    let state = pm.EditorState.create({ schema, doc: toDoc(doc.blocks), plugins: [pm.history(), pm.keymap(keys), pm.keymap(pm.baseKeymap), keepIds, fillRows] });
+    let state = pm.EditorState.create({ schema, doc: original, plugins: [pm.history(), pm.keymap(keys), pm.keymap(pm.baseKeymap), keepIds, fillRows] });
 
     // S'edita el bloc on és el cursor mentre l'editor té el focus.
     const editingId = () => focused && state.doc.maybeChild(state.selection.$head.index(0))?.attrs.id;
     const find = id => runs(state.doc).find(r => r.id === id);
-    const dirty = id => { const r = find(id); return !!r && toMd(r.nodes) !== known.get(id)?.md; };
+    const dirty = id => { const r = find(id); return !!r && markdown(r.nodes) !== known.get(id)?.md; };
     const quiet = () => state.tr.setMeta(REMOTE, true).setMeta('addToHistory', false);
     function retag(from, to) {
       const tr = quiet();
@@ -418,7 +472,7 @@
       const seen = new Set();
       let prev = '';
       for (const r of runs(state.doc)) {
-        const md = toMd(r.nodes);
+        const md = markdown(r.nodes);
         if (r.id && !seen.has(r.id) && known.has(r.id)) {
           seen.add(r.id);
           if (md !== known.get(r.id).md && !conflicts.has(r.id)) return { id: r.id, md };
@@ -442,7 +496,7 @@
             // El servidor parteix el markdown a cada línia en blanc (una
             // llista no compacta, per exemple): el node es queda el primer
             // bloc, que el PUT següent omple sencer, i els altres s'esborren.
-            for (const b of r.body.blocks) { known.set(b.id, { md: b.md, version: b.version }); posted.add(b.id); }
+            for (const b of r.body.blocks) { known.set(b.id, { md: b.md, version: b.version }); posted.set(b.id,b.version); }
             retag(tmp, r.body.blocks[0].id);
           } else retag(tmp, null);
         } else if (op.md) {
@@ -462,18 +516,126 @@
       return true;
     }
 
-    async function sync() {
-      clearTimeout(timer);
-      if (busy) return;
-      busy = true;
+    function batchPlan() {
+      const seen = new Set(), edits = [], tags = [];
+      let after = '';
+      for (const r of runs(state.doc)) {
+        const md = markdown(r.nodes);
+        if (r.id && known.has(r.id) && !seen.has(r.id)) {
+          seen.add(r.id);
+          const old = known.get(r.id);
+          if (!conflicts.has(r.id) && md !== old.md) {
+            edits.push({ op: md ? 'replace' : 'delete', block: r.id, base_version: old.version, md });
+          }
+          if (md) after = r.id;
+        } else if (md) {
+          const key = 'new:' + ++temp;
+          tags.push({ ...r, key });
+          edits.push({ op: 'insert', key, after, md });
+        }
+      }
+      for (const [id, b] of known) {
+        if (!seen.has(id) && !conflicts.has(id)) edits.push({ op: 'delete', block: id, base_version: b.version });
+      }
+      return { edits, tags };
+    }
+
+    function retagAll(ids) {
+      if (!ids.size) return;
+      const tr = quiet();
+      state.doc.forEach((n, pos) => {
+        if (ids.has(n.attrs.id)) tr.setNodeAttribute(pos, 'id', ids.get(n.attrs.id));
+      });
+      if (tr.docChanged) ctl.dispatch(tr);
+    }
+
+    async function commitBatch(batch) {
+      const { edits, tags } = batch;
+      if (!batch.id) {
+        const bytes = globalThis.crypto?.getRandomValues?.(new Uint8Array(16));
+        if (bytes) batch.id = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
+      }
+      // A transport failure can mean a successful save without a reply.
+      // Keep the original operation and temporary IDs until the server can
+      // confirm them. Further typing will be diffed after that confirmation.
+      const replay = uncertain === batch;
+      let ambiguous = !!batch.id;
+      // Tag pending inserts before the fetch. Typing can continue while a
+      // request is in flight and is included in the following commit.
+      if (!replay && tags.length) {
+        const tr = quiet();
+        for (const t of tags) {
+          state.doc.nodesBetween(t.from, t.to, (n, pos) => { tr.setNodeAttribute(pos, 'id', t.key); return false; });
+        }
+        ctl.dispatch(tr);
+      }
+      const remap = new Map(tags.map(t => [t.key, null]));
       try {
-        for (let op; (op = plan());) if (!(await save(op))) break;
+        const r = await edit.batch(edits, batch.id);
+        if (r.status >= 400 && r.status < 500 && ![408, 429].includes(r.status)) ambiguous = false;
+        if (r.status === 409 && r.body.block?.id) {
+          const b = r.body.block;
+          conflicts.set(b.id, b);
+          ctl.onConflict();
+          return false;
+        }
+        if (r.status !== 200 || !Number.isInteger(r.body.version)) throw new Error(r.body.error || 'HTTP ' + r.status);
+        for (const item of r.body.inserted || []) remap.set(item.key, item.id);
+        if (tags.some(t => !remap.get(t.key))) throw new Error(edit.tx('Desament incomplet', 'Incomplete save'));
+        ambiguous = false;
+        const saved = r.body.version;
+        version = Math.max(version, saved);
+        for (const op of edits) {
+          const id = op.block || remap.get(op.key);
+          if (op.op === 'delete') { known.delete(id); remap.set(id, null); }
+          else {
+            if (!id) throw new Error(edit.tx('Desament incomplet', 'Incomplete save'));
+            known.set(id, { md: op.md, version: saved });
+            if (op.op === 'insert') posted.set(id,saved);
+          }
+        }
+        return true;
+      } catch (e) {
+        edit.error(e.message || String(e));
+        return false;
       } finally {
-        busy = false;
-        drain();
+        uncertain = ambiguous ? batch : null;
+        if (!uncertain) retagAll(remap);
       }
     }
 
+    async function commit() {
+      let ok = true;
+      try {
+        if (edit.batch) {
+          for (;;) {
+            if (conflicts.size || disposed) { ok = false; break; }
+            const batch = uncertain || batchPlan();
+            if (!batch.edits.length) break;
+            status('saving');
+            if (!(await commitBatch(batch))) { ok = false; break; }
+          }
+        } else {
+          for (let op; (op = plan());) if (!(await save(op))) { ok = false; break; }
+        }
+      } catch (e) { ok = false; edit.error(e.message || String(e)); }
+      finally {
+        clearTimeout(timer);
+        busy = false;
+        drain();
+        changed = !ok || !!conflicts.size;
+        status(conflicts.size ? 'conflict' : ok ? 'saved' : 'error');
+      }
+      return !changed;
+    }
+
+    function sync() {
+      clearTimeout(timer);
+      if (busy) return flight;
+      busy = true;
+      flight = commit();
+      return flight;
+    }
     // remote aplica un event al seu node amb una transacció que no va a
     // l'historial; el cursor de la persona es mou amb el text.
     function remote(c) {
@@ -483,7 +645,7 @@
         if (r) tr.delete(r.from, r.to);
       } else {
         const list = fromMd(c.block.md, id);
-        known.set(id, { md: toMd(list), version: c.block.version });
+        known.set(id, { md: markdown(list), raw: c.block.md, version: c.block.version });
         if (r) tr.replaceWith(r.from, r.to, list);
         else tr.insert((c.after && find(c.after)?.to) || 0, list);
       }
@@ -493,18 +655,100 @@
     // drain aplica els events que ja poden anar: no durant un desament, ni al
     // bloc on és el cursor o que té canvis per desar.
     function drain() {
+      if (uncertain) return;
       for (const c of waiting.splice(0)) {
         const id = c.block.id, k = known.get(id);
-        if (c.op === 'insert' ? k || posted.has(id) : !k || c.block.version <= k.version) continue; // ja hi és: és el nostre
+        // Delete frames only carry the id. Their zero block version is
+        // not an old event. The document revision identifies the deletion.
+        // A later restore can legitimately bring back a locally inserted id.
+        const revision=c.op==='delete'?c.version:(c.block.version||c.version);
+        const own=posted.get(id);
+        if(own&&revision>=own)posted.delete(id);
+        if(c.op==='insert'?k||revision<=own:!k||revision<=k.version)continue;
         if (conflicts.has(id)) { conflicts.set(id, c.block); ctl.onConflict(); continue; }
         if (busy || (c.op !== 'insert' && (editingId() === id || dirty(id)))) waiting.push(c);
         else remote(c);
       }
     }
 
+    // Bind proposed corrections to one text run. A quote could also occur
+    // inside a URL, a formatting tag or a second visible occurrence. Reparse
+    // the exact source substitution and require an identical ProseMirror tree
+    // down to every mark, except for the requested change in visible text.
+    const single = (from, to) => {
+      if (from < 1 || to <= from || to > state.doc.content.size || to - from > 960) return null;
+      const slice = state.doc.slice(from, to);
+      const n = slice.content.firstChild;
+      return !slice.openStart && !slice.openEnd && slice.content.childCount === 1 && n?.isText ? n : null;
+    };
+    function captureSuggestion() {
+      const { from, to } = state.selection, n = single(from, to);
+      const quote = n?.text.trim();
+      if (!quote || [...quote].length > 480 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(quote)) return null;
+      const r = runs(state.doc).find(x => x.from < from && to < x.to);
+      if (!r) return null;
+      const block = r.id, saved = known.get(block);
+      const base = saved?.md === markdown(r.nodes) ? saved.version : 0;
+      return { block, position: from + n.text.indexOf(quote) - r.from, quote, base_version: base };
+    }
+    function checkSuggestion(item, create = false) {
+      const { block, quote, text, position, base_version: base } = item;
+      if (!text?.trim() || quote === text || [...text].length > 1200 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(text)) return null;
+      const key = known.get(block), r = find(block);
+      if (!key || !r || key.version !== base || key.md !== markdown(r.nodes) || conflicts.has(block)) return null;
+      const raw = key.raw ?? key.md, from = r.from + position, to = from + quote.length;
+      if (position < 1 || to >= r.to || raw.length > 65536) return null;
+      const n = single(from, to);
+      if (n?.text !== quote) return null;
+      const change = value => {
+        const tr = state.tr.replaceWith(from, to, schema.text(value, n.marks));
+        return tr.doc.slice(r.from, r.to + value.length - quote.length).content.content;
+      };
+      const target = change(text);
+      const encoder = new TextEncoder();
+      const test = index => {
+        if (index < 0 || !raw.startsWith(quote, index)) return null;
+        const actual = fromMd(raw.slice(0, index) + text + raw.slice(index + quote.length), block);
+        if (target.length !== actual.length || !target.every((node, i) => node.eq(actual[i]))) return null;
+        return { from, to, start: encoder.encode(raw.slice(0, index)).length };
+      };
+      if (!create) {
+        const bytes = encoder.encode(raw);
+        if (!Number.isInteger(item.start) || item.start < 0 || item.start > bytes.length) return null;
+        const result = test(new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(0, item.start)).length);
+        return result?.start === item.start ? result : null;
+      }
+      // Try the canonical offset first. Imported Markdown can use different
+      // list delimiters or spacing. Bound the fallback work for large blocks.
+      const marker = '\ue000\ue001\ue002';
+      const index = toMd(change(marker)).indexOf(marker);
+      const direct = test(index);
+      if (direct) return direct;
+      const offsets = [];
+      for (let i = raw.indexOf(quote); i >= 0; i = raw.indexOf(quote, i + 1)) if (i !== index) offsets.push(i);
+      offsets.sort((a, b) => Math.abs(a - index) - Math.abs(b - index));
+      for (const i of offsets.slice(0, 5)) {
+        const result = test(i);
+        if (result) return result;
+      }
+      return null;
+    }
+    function propose(saved, text) {
+      const now = captureSuggestion();
+      if (!saved || !now?.base_version || now.quote !== saved.quote || now.position !== saved.position ||
+          (saved.block && !saved.block.startsWith('new:') && saved.block !== now.block) ||
+          (saved.base_version && saved.base_version !== now.base_version)) return null;
+      const item = { ...now, text };
+      const result = checkSuggestion(item, true);
+      return result ? { ...item, start: result.start } : null;
+    }
+
     const ctl = {
+      captureSuggestion, checkSuggestion, propose,
       get state() { return state; },
       get version() { return version; },
+      get dirty() { return changed || busy || conflicts.size > 0; },
+      destroy() { clearTimeout(timer); disposed = true; },
       set focused(v) { focused = v; if (!v && !busy) drain(); },
       conflicts,
       onChange: () => {},
@@ -512,14 +756,22 @@
       dispatch(tr) {
         state = state.apply(tr);
         ctl.onChange(state);
-        if (tr.docChanged && !tr.getMeta(REMOTE)) { clearTimeout(timer); timer = setTimeout(sync, 700); }
+        if (tr.docChanged && !tr.getMeta(REMOTE)) {
+          changed = true; status(busy ? 'saving' : 'pending');
+          clearTimeout(timer); timer = setTimeout(sync, 350);
+        }
         if (tr.selectionSet && waiting.length && !busy) drain();
       },
       run: (cmd, ...args) => cmd(state, ctl.dispatch, ...args),
       flush: sync,
       // apply rep un event `block`; els que el document llegit ja tenia no compten.
       apply(c) {
-        if (c.version <= base) return false;
+        if (disposed || c.version <= base) return false;
+        if (c.op === 'batch') {
+          for (const item of c.batch || []) ctl.apply(item);
+          return true;
+        }
+        if (!['replace','insert','delete'].includes(c.op)) return false;
         version = Math.max(version, c.version);
         waiting.push(c);
         if (!busy) drain();
@@ -529,15 +781,17 @@
       keepMine(id) {
         const b = conflicts.get(id);
         conflicts.delete(id);
-        if (known.has(id)) known.get(id).version = b.version;
+        if (!b.md) { known.delete(id); retag(id, null); }
+        else if (known.has(id)) known.get(id).version = b.version;
         ctl.onConflict();
         return sync();
       },
       useTheirs(id) {
         const b = conflicts.get(id);
         conflicts.delete(id);
-        remote({ op: 'replace', block: b });
+        remote({ op: b.md ? 'replace' : 'delete', block: b });
         ctl.onConflict();
+        return sync();
       },
     };
     return ctl;
@@ -583,7 +837,7 @@
   const icon = (d, cls = 'doc-icon') => '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
   const GROUPS = new Set('bold bullets link undo'.split(' '));
   // Les dreceres de teclat que el títol d'un botó recorda.
-  const HINTS = { bold: 'B', italic: 'I', underline: 'U', code: '`', undo: 'Z', redo: 'Y' };
+  const HINTS = { link:'K', bold: 'B', italic: 'I', underline: 'U', code: '`', undo: 'Z', redo: 'Y' };
   // Els desplegables d'estil (082): [clau, títol ca, en, opcions [valor, ca, en]].
   // Les fonts són de les que porta el Word tant a Windows com a macOS.
   const CUSTOM = ['custom', 'Color personalitzat…', 'Custom colour…'];
@@ -729,13 +983,15 @@
     insertGroup.setAttribute('role', 'group');
     insertGroup.setAttribute('aria-label', edit.tx('Taules i imatges', 'Tables and images'));
     Object.assign(file, { type: 'file', accept: 'image/png,image/jpeg,image/gif', hidden: true });
-    const insertPhoto = async f => {
-      const caption = f && await ask(bar, edit.tx('Peu de la imatge', 'Image caption'), f.name.replace(/\.\w+$/, ''), edit.tx);
+    const insertPhoto = async (f,options) => {
+      const caption = options?.design ? options.caption : f && await ask(bar, edit.tx('Peu de la imatge', 'Image caption'), f.name.replace(/\.\w+$/, ''), edit.tx);
       if (caption == null) return;
       const r = await edit.upload(f);
-      if (r.status !== 200) return edit.error(r.body.error || String(r.status));
+      if (r.status !== 200) { edit.error(r.body.error || String(r.status));return false; }
+      if (!page.isConnected) return false;
       pv.focus();
       ed.run(image(r.body.path, caption));
+      return true;
     };
     file.onchange = () => {
       const f = file.files[0];
@@ -767,6 +1023,7 @@
         else if (size) ed.run(table(Math.min(+size[1] || 1, 50), Math.min(+size[2] || 1, 20)));
       });
       if (ICONS[name]) b.innerHTML = icon(ICONS[name]);
+      b.dataset.insert = name;
       if (commands[name]) cellTools.push([b, commands[name]]);
       insertGroup.append(b);
     }
@@ -798,26 +1055,38 @@
       nodeViews: {
         image: n => {
           const img = Doc.createElement('img'), name = imageName(n.attrs.src);
-          Object.assign(img, { alt: n.attrs.alt || '', title: n.attrs.alt || '' });
+          const width = imageSize(n.attrs.title);
+          if (width) img.style.width = width + '%';
+          Object.assign(img, { alt: n.attrs.alt || '', title: n.attrs.alt || edit.tx('Doble clic per ajustar la imatge','Double-click to edit image') });
           if (name) edit.image(name).then(url => { img.src = url; }, e => edit.error(e.message || String(e)));
           return { dom: img };
         },
       },
     });
     const tools = st => { for (const [b, cmd] of cellTools) b.disabled = !cmd(st); };
-    ed.onChange = st => { pv.updateState(st); show(st); tools(st); };
+    const extras = Doc.defaultView?.gregalDocWorkspace?.editor({ box, bar, page, ed, pv, pm, edit, commands, insertAfter, tools: toolBtns });
+    ed.onChange = st => { pv.updateState(st); show(st); tools(st); extras?.update(st); };
     show(ed.state);
     tools(ed.state);
     ed.onConflict = () => notes.replaceChildren(...[...ed.conflicts].map(([id, b]) => {
       const el = Doc.createElement('div');
       el.className = 'doc-conflict';
       el.innerHTML = '<p>' + edit.notice() + '</p>' + render(b.md || '');
-      el.append(button(edit.tx('Desa el meu text', 'Keep my text'), () => ed.keepMine(id)),
-        button(edit.tx("Fes servir el de l'agent", "Use the agent's"), () => ed.useTheirs(id)));
+      el.append(button(edit.tx('Desa el meu text', 'Keep my text'), edit.tx('Conserva el meu canvi', 'Keep my change'), () => ed.keepMine(id)),
+        button(edit.tx('Fes servir la versió nova', 'Use newer version'), edit.tx('Accepta el canvi rebut', 'Use newer version'), () => ed.useTheirs(id)));
       return el;
     }));
-    return { apply: ed.apply, focus: () => pv.focus(), get version() { return ed.version; } };
+    return {
+      apply: ed.apply, focus: () => pv.focus(), flush: ed.flush,
+      get version() { return ed.version; }, get dirty() { return ed.dirty; },
+      selection: extras?.selection, locate: extras?.locate,
+      captureSuggestion: ed.captureSuggestion, propose: ed.propose, checkSuggestion: ed.checkSuggestion,
+      locateSuggestion: extras?.locateSuggestion, showSuggestion: extras?.showSuggestion,
+      print: extras?.print, find: extras?.find, toggleOutline: extras?.toggleOutline,
+      destroy() { ed.destroy(); extras?.destroy(); pv.destroy(); },
+    };
+
   }
 
-  return { view, ask, editor, onDocChanged, commands, keys, link, style, align, current, active, table, image, imageName, imageFiles, imageAlt, toDoc, toMd };
+  return { view, ask, editor, onDocChanged, commands, keys, link, safeLink, style, align, current, active, table, image, imageSize, imageName, imageFiles, imageAlt, toDoc, toMd };
 });

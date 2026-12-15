@@ -78,7 +78,10 @@ func IsRetryable(err error) bool {
 // fallback (cal mostrar-ho: la resposta ve d'un altre model); a més crida
 // notify(model) en aquell moment perquè cada front-end ho anunciï a la
 // seva manera (nil = sense avís).
-func (c *Client) ChatWithToolsFO(ctx context.Context, prim Target, fb *Target, msgs []Message, temp float64, maxTokens int, specs []ToolSpec, notify func(model string)) (string, []ToolCall, bool, error) {
+func (c *Client) ChatWithToolsFO(ctx context.Context, prim Target, fb *Target, msgs []Message, temp float64, maxTokens int, specs []ToolSpec, notify func(model string)) (answer string, tools []ToolCall, usedFallback bool, failure error) {
+	if format := answerFormat(msgs); format != JSONDefault {
+		defer func() { answer = format.finish(answer, tools, failure) }()
+	}
 	content, calls, err := c.ChatWithTools(ctx, prim.BaseURL, prim.APIKey, prim.Model, msgs, temp, maxTokens, specs)
 	if err == nil || fb == nil || !IsRetryable(err) {
 		return content, calls, false, err
@@ -98,7 +101,19 @@ func (c *Client) ChatWithToolsFO(ctx context.Context, prim Target, fb *Target, m
 // només s'intenta quan encara no n'ha sortit cap (els errors recuperables
 // —429, 5xx, xarxa— arriben quasi sempre abans del cos), o quan el context
 // porta WithStreamRestart i el caller sap retirar el que ha ensenyat.
-func (c *Client) ChatStreamWithToolsFO(ctx context.Context, prim Target, fb *Target, msgs []Message, temp float64, maxTokens int, specs []ToolSpec, onToken, onReason func(string), notify func(model string)) (string, []ToolCall, bool, error) {
+func (c *Client) ChatStreamWithToolsFO(ctx context.Context, prim Target, fb *Target, msgs []Message, temp float64, maxTokens int, specs []ToolSpec, onToken, onReason func(string), notify func(model string)) (answer string, tools []ToolCall, usedFallback bool, failure error) {
+	if format := answerFormat(msgs); format != JSONDefault {
+		// Still read the stream for cancellation, heartbeats, retries and
+		// usage. Emit one complete document, never a partial JSON fence.
+		send := onToken
+		onToken = nil
+		defer func() {
+			answer = format.finish(answer, tools, failure)
+			if send != nil && answer != "" && failure == nil {
+				send(answer)
+			}
+		}()
+	}
 	emitted := false
 	wrap := func(t string) {
 		emitted = true
@@ -133,7 +148,10 @@ func (c *Client) ChatStreamWithToolsFO(ctx context.Context, prim Target, fb *Tar
 }
 
 // ChatFO és el mateix per a crides sense eines.
-func (c *Client) ChatFO(ctx context.Context, prim Target, fb *Target, msgs []Message, temp float64, maxTokens int, notify func(model string)) (string, bool, error) {
+func (c *Client) ChatFO(ctx context.Context, prim Target, fb *Target, msgs []Message, temp float64, maxTokens int, notify func(model string)) (answer string, usedFallback bool, failure error) {
+	if format := answerFormat(msgs); format != JSONDefault {
+		defer func() { answer = format.finish(answer, nil, failure) }()
+	}
 	out, err := c.Chat(ctx, prim.BaseURL, prim.APIKey, prim.Model, msgs, temp, maxTokens)
 	if err == nil || fb == nil || !IsRetryable(err) {
 		return out, false, err

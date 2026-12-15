@@ -41,6 +41,9 @@ func TestWindTurnFailureKeepsMessageAndRetryReplacesIt(t *testing.T) {
 		t.Fatalf("fil després de l'error = %+v", got)
 	}
 	rows := petHistoryJSON(got)
+	if rows[1]["kind"] != windProgressKind {
+		t.Fatalf("cal separar la nota de seguiment de la resposta: %+v", rows[1])
+	}
 	if rows[2]["kind"] != turnErrorKind {
 		t.Fatalf("l'avís ha d'arribar a les apps amb kind error: %+v", rows[2])
 	}
@@ -94,6 +97,35 @@ func TestWindTurnStoppedKeepsMessage(t *testing.T) {
 	defer hist.mu.RUnlock()
 	if len(hist.messages) != 1 || hist.messages[0].Content != "para quan vulguis" {
 		t.Fatalf("fil després d'aturar = %+v", hist.messages)
+	}
+}
+
+func TestStoppedWindRetryAndLiveHistoryAgree(t *testing.T) {
+	key := conversationHistoryKey{kind: "wind", id: t.Name()}
+	before := []llm.Message{{Role: "assistant", Content: "Hola"}}
+	stopped := windFailedTurnHistory(before, "Comprova la web", false, time.Unix(60, 0), nil, nil, "")
+	retry := llm.Message{Role: "user", Content: "Comprova la web", Ts: 80}
+	if got := trimFailedRetry(stopped, " Comprova la web "); len(got) != 1 {
+		t.Fatalf("repeated prompt %#v", got)
+	}
+	_, end := trackWindTurn(key, retry, turnKey{})
+	defer end()
+	live, busy := withWindInflight(key, stopped)
+	if !busy || len(live) != 2 || live[1].Ts != retry.Ts || stopped[1].Ts != 60 {
+		t.Fatalf("reconnected during retry %#v", live)
+	}
+	for _, change := range []llm.Message{
+		{Role: "user", Kind: "steer", Content: retry.Content},
+		{Role: "user", Content: "Una altra cosa"},
+		{Role: "assistant", Content: retry.Content},
+		{Role: "user", SpeakerID: "other", Content: retry.Content},
+		{Role: "user", Content: retry.Content, Images: []string{"a.jpg"}},
+	} {
+		h := append([]llm.Message(nil), stopped...)
+		h = append(h, change)
+		if got := trimFailedRetry(h, retry.Content); len(got) != len(h) {
+			t.Errorf("removed a distinct message %#v", change)
+		}
 	}
 }
 

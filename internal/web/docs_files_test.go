@@ -82,7 +82,7 @@ func TestDocFileMenuRoutes(t *testing.T) {
 
 func TestDocImportRefusesOtherFiles(t *testing.T) {
 	s := backlogServer(t)
-	for _, target := range []string{"/api/docs/import?filename=notes.txt", "/api/docs/import?filename=fals.pptx", "/api/docs/import"} {
+	for _, target := range []string{"/api/docs/import?filename=notes.bin", "/api/docs/import?filename=fals.pptx", "/api/docs/import"} {
 		if rec := docReq(s, (*Server).handleDocImport, "POST", target, "no és un fitxer d'Office"); rec.Code != http.StatusBadRequest {
 			t.Fatalf("%s: %d %s", target, rec.Code, rec.Body.String())
 		}

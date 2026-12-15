@@ -104,6 +104,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="gregal" android:host="invite" />
+                <data android:scheme="gregal" android:host="pair" />
             </intent-filter>
             <!-- «Comparteix» text des de qualsevol app: es converteix en una nota. -->
             <intent-filter>

@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an improvement to an existing workflow or propose a new one.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workflow and where it breaks down. Use synthetic data.
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Where would you use this?
+      multiple: true
+      options:
+        - Terminal
+        - Desktop
+        - Web
+        - Android
+        - Telegram
+        - API or SDK
+        - Other
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What outcome would help?
+      description: Include an example of how you would know the change works.
+    validations:
+      required: true

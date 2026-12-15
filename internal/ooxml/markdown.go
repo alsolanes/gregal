@@ -10,6 +10,7 @@ import (
 	"github.com/yuin/goldmark/extension"
 	east "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 )
 
 // Model neutre de contingut, comú al docx i al pptx: el model escriu
@@ -52,15 +53,16 @@ const (
 
 // Block és un bloc de contingut.
 type Block struct {
-	Kind    BlockKind
-	Level   int // títol 1–6; nivell de llista 0–8
-	Inlines []Inline
-	Text    string       // codi
-	Rows    [][][]Inline // taula: files → cel·les → inlines (la primera és capçalera)
-	Align   []string     // alineació per columna: "", "left", "center", "right"
-	Image   string       // ruta de la imatge
-	Alt     string
-	ListID  int // llistes numerades: cada llista nova reinicia
+	Kind       BlockKind
+	Level      int // títol 1–6; nivell de llista 0–8
+	Inlines    []Inline
+	Text       string       // codi
+	Rows       [][][]Inline // taula: files → cel·les → inlines (la primera és capçalera)
+	Align      []string     // alineació per columna: "", "left", "center", "right"
+	Image      string       // ruta de la imatge
+	Alt        string
+	ImageWidth int // percent of the content width, 0 for natural size
+	ListID     int // llistes numerades: cada llista nova reinicia
 	// ParaAlign ve d'una línia «{align=…}» just després del paràgraf o
 	// títol: "left", "center", "right" o "justify".
 	ParaAlign string
@@ -136,7 +138,7 @@ func (c *mdConv) block(ch ast.Node, listLevel int) {
 			default:
 				// Una imatge sola en un paràgraf → bloc d'imatge.
 				if img, ok := soleImage(b, c.src); ok {
-					c.out = append(c.out, Block{Kind: BImage, Image: string(img.Destination), Alt: inlineText(c.inlines(img, Inline{}))})
+					c.out = append(c.out, Block{Kind: BImage, Image: string(img.Destination), Alt: inlineText(c.inlines(img, Inline{})), ImageWidth: imageWidth(string(img.Title)), ParaAlign: align})
 					return
 				}
 				if len(ins) > 0 {
@@ -236,7 +238,15 @@ func (c *mdConv) table(t *east.Table) {
 // styled són els trossos amb format d'un node, amb el format ampliat ja
 // llegit: goldmark el deixa com a text.
 func (c *mdConv) styled(n ast.Node, st Inline) []Inline {
-	return extendedFormat(c.inlines(n, st))
+	items := extendedFormat(c.inlines(n, st))
+	// Goldmark keeps backslashes in Text segments. Resolve escaped
+	// punctuation after looking for style markers, never in code spans.
+	for i, it := range items {
+		if !it.Code && strings.Contains(it.Text, "\\") {
+			items[i].Text = string(util.UnescapePunctuations([]byte(it.Text)))
+		}
+	}
+	return items
 }
 
 func (c *mdConv) inlines(n ast.Node, st Inline) []Inline {
@@ -514,6 +524,17 @@ func splitAlign(ins []Inline) ([]Inline, string) {
 	return ins, align
 }
 
+func imageWidth(title string) int {
+	if !strings.HasPrefix(title, "width=") || !strings.HasSuffix(title, "%") {
+		return 0
+	}
+	n, err := strconv.Atoi(title[6 : len(title)-1])
+	if err != nil || n < 10 || n > 100 {
+		return 0
+	}
+	return n
+}
+
 func soleImage(p ast.Node, src []byte) (*ast.Image, bool) {
 	var img *ast.Image
 	for ch := p.FirstChild(); ch != nil; ch = ch.NextSibling() {
@@ -524,7 +545,7 @@ func soleImage(p ast.Node, src []byte) (*ast.Image, bool) {
 			}
 			img = x
 		case *ast.Text:
-			if strings.TrimSpace(string(x.Segment.Value(src))) != "" {
+			if strings.TrimSpace(alignMarkRe.ReplaceAllString(string(x.Segment.Value(src)), "")) != "" {
 				return nil, false
 			}
 		default:

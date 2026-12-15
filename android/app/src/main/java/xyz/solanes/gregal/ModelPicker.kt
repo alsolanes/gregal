@@ -215,7 +215,7 @@ internal fun ModelChoiceRow(lang: String, choice: ModelChoice, directory: ModelD
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, color = Ink, fontSize = GregalSize.body, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 3, overflow = TextOverflow.Ellipsis)
             if ('/' in model) Text(model, fontSize = GregalSize.label, color = Muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             ModelHints(lang, caps)
