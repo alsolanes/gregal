@@ -34,6 +34,20 @@ async function check(p,port){
   await p.evaluate(()=>window.gregalDesign());
   await d.waitFor({state:'visible'});
   await noOverflow();
+  // Body typography must not change the case or metrics of the exported text.
+  await canvas.evaluate(async el=>{
+    const {FONTS}=await import('/app/design-model.js');
+    const preview=el.getContext('2d'),output=document.createElement('canvas').getContext('2d');
+    if(getComputedStyle(el).fontFeatureSettings!=='normal')throw Error('UI font features leaked into the preview');
+    preview.save();
+    try{
+      for(const [name,font] of Object.entries(FONTS)){
+        preview.font=output.font='800 52px '+font;
+        const title='La balena blava · Llimona';
+        if(preview.measureText(title).width!==output.measureText(title).width)throw Error('Export font mismatch: '+name);
+      }
+    }finally{preview.restore();}
+  });
   for(let n=0;n<6;n++){
     await b('design-'+n).click();
     assert.ok((await pixels()).length>3000);
