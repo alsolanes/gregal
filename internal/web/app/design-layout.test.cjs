@@ -136,6 +136,27 @@ test('restore only unambiguous venues before layout, with no second copy or inve
   }
 });
 
+test('explicit sizes are not event facts and quoted names, venues and prices still are',async()=>{
+  const {briefFormat}=await import('./design-brief.js');
+  const {missingDetails}=await import('./design-text.js');
+  const {size,check}=briefFormat('Cartell A4 per a la cursa «Cim». 8 km a Ripoll el 12 d’octubre.');
+  assert.deepEqual(size,[2480,3508]);
+  assert.deepEqual(missingDetails(check,['12 d’octubre']),['8']);
+  for(const [text,expected] of [
+    ['A4 horitzontal per a una fira',[3508,2480]],['Flyer A5',[1748,2480]],
+    ['Format A6 landscape',[1748,1240]],['Cartel de 1240 × 1748',[1240,1748]],
+    ['Targeta de 9 × 5 cm',[1063,591]],['Mida: 90 x 50 mm',[1063,591]],
+    ['Una portada de 1280x720px',[1280,720]],['Banner 1200 × 628',[1200,628]],
+    ['Cartell A4 en format 2480 x 3508 px',[2480,3508]],
+  ])assert.deepEqual(briefFormat(text).size,expected,text);
+  for(const text of ['No facis un cartell A4','Sala A4','Títol «Cartell A4»','Audi A4','https://gregal.test/1280x720px',
+    'Cartell de 3x2 a 12 €','Mida 127x200','Mida 4100x256','Mida 4096x4096']){
+    assert.deepEqual(briefFormat(text),{check:text,size:null});
+  }
+  assert.equal(briefFormat('Cartell A4 o format A5').size,null);
+  assert.equal(briefFormat('Cartell A4 o A5').size,null);
+});
+
 test('refinement locks apply locally, and model input contains only text and editorial settings',async()=>{
   const [,{createSeries},,{layoutInput,preserveLayout}]=await modules;
   const [card]=createSeries(config);

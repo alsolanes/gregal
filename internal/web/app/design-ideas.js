@@ -3,7 +3,7 @@ import { asBook } from './design-pages.js';
 import { paint, embedImage, preparePhotos } from './design-render.js';
 import { missingDetails, textSlots } from './design-text.js';
 import { createSeries, randomSeed } from './design-compose.js';
-import { keepPlace } from './design-brief.js';
+import { briefFormat, keepPlace } from './design-brief.js';
 import { ideasView, styleHints } from './design-ideas-view.js';
 import { referencePicker } from './design-references.js';
 import { copyOf, reviewCopy } from './design-proof.js';
@@ -117,7 +117,7 @@ export function openIdeas(doc,t,apply,showResults=false){
   function review(){
     const {plan,brief:input}=entry().options;
     const copy=copyOf(active().direction);
-    const missing=plan?missingDetails(input,copy.flatMap(p=>Object.values(p))):[];
+    const missing=plan?missingDetails(briefFormat(input).check,copy.flatMap(p=>Object.values(p))):[];
     if(missing.length)message(t('Comprova si hi falta ','Check for missing ')+missing.join(' · '),true);
     else if(plan)message(t('Revisa els textos i les dades abans de publicar.','Check the text and details before publishing.'));
     else message(t('Variants locals. Pots editar cada capa i desfer el canvi.','Local variants. Edit each layer or undo the change.'));
@@ -161,6 +161,7 @@ export function openIdeas(doc,t,apply,showResults=false){
     if(state.options.plan?.title||state.options.pages)pages.value=String(state.cards[0].pages.length);
     state.rendered=null;paging();
     prompt.value=state.prompt;
+    if(state.format==='brief')showSize([state.options.width,state.options.height]);
     format.value=state.format;
     choose(state.index);review();refresh();
     if(!pending)tab('results');
@@ -175,7 +176,8 @@ export function openIdeas(doc,t,apply,showResults=false){
     display(history.length-1);
   }
   function input(){
-    const [,width,height]=FORMATS.find(([k])=>k===format.value)||['current',doc.width,doc.height];
+    const [,width,height]=format.value==='brief'?['brief',...suggestedSize]:
+      FORMATS.find(([k])=>k===format.value)||['current',doc.width,doc.height];
     return {width,height,brief:brief.value.trim(),style:style.value.trim(),language,reference};
   }
   function local(){
@@ -294,14 +296,28 @@ export function openIdeas(doc,t,apply,showResults=false){
     const [,w,h]=FORMATS.find(([k])=>k===opt.value);
     opt.hidden=w===doc.width&&h===doc.height;
   }
+  const suggested=new Option('','brief');
+  format.append(suggested);suggested.hidden=true;
+  let suggestedSize=null,manualSize=false;
+  function showSize(size){
+    suggestedSize=size;
+    suggested.hidden=!size;
+    suggested.textContent=size?t('Encàrrec','Brief')+' · '+size.join(' × '):'';
+  }
+  brief.oninput=()=>{
+    const {size}=briefFormat(brief.value);
+    showSize(size);
+    if(!manualSize||format.value==='brief')format.value=size?'brief':'current';
+  };
   format.onchange=()=>{
+    manualSize=format.value!=='brief';
     const {width,height}=input();
     const state=entry();
     push({...state.options,width,height},state.label,state.assets,state.index,prompt.value);
   };
   const existing=textSlots(doc).sort((a,b)=>Number(b.kind==='heading')-Number(a.kind==='heading')).map(l=>l.text).filter(Boolean).join('\n');
   $('[data-existing]').hidden=!existing||existing.length>brief.maxLength;
-  $('[data-existing]').onclick=()=>{brief.value=existing;brief.focus();};
+  $('[data-existing]').onclick=()=>{brief.value=existing;brief.oninput();brief.focus();};
   for(const b of all('button[data-tab]'))b.onclick=()=>tab(b.dataset.tab);
   $('[data-close]').onclick=()=>dialog.close();
   $('[data-generate]').onclick=()=>run();

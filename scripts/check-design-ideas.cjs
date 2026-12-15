@@ -52,7 +52,17 @@ async function run(p,port){
   await ui('[data-random]').click();
   assert.notEqual(await result()===first,true);
   await ui('[data-back]').click();assert.ok(await result()===first);
-  await ui('#di-brief').fill('Concert al riu. Dissabte 20');
+  await ui('#di-brief').fill('Targeta de 9 × 5 cm');
+  assert.equal(await ui('#di-format').inputValue(),'brief');
+  await ui('[data-random]').click();
+  assert.match(await ui('[data-meta]').textContent(),/1063 × 591/);
+  await ui('#di-brief').fill('Cartell A4 per a un concert al riu. Dissabte 20');
+  await ui('[data-random]').click();
+  assert.match(await ui('[data-meta]').textContent(),/2480 × 3508/);
+  await ui('[data-back]').click();
+  assert.match(await ui('#di-format option:checked').textContent(),/1063 × 591/);
+  await ui('[data-forward]').click();
+  assert.match(await ui('#di-format option:checked').textContent(),/2480 × 3508/);
   await ui('#di-style').fill('Risografia en blau');
   await ui('[data-di-file]').setInputFiles({name:'private-name.png',mimeType:'image/png',buffer:bytes});
   await ui('.di-source').waitFor();
@@ -74,6 +84,8 @@ async function run(p,port){
   await ui('[data-generate]').click();await idle();
   assert.deepEqual(events.map(e=>e.kind),['references','references','references','references','ideas','illustration']);
   const q=events[4].body;
+  assert.deepEqual([q.width,q.height],[2480,3508]);
+  assert.doesNotMatch(await ui('[role=status]').innerText(),/4/);
   assert.equal(q.style,'Risografia en blau');assert.equal(q.target,'c1');
   assert.equal(q.reference.placement,'left');
   assert.deepEqual(Object.keys(q.reference).sort(),['colors','density','placement']);
@@ -116,6 +128,9 @@ async function run(p,port){
   offline=true;
   await open();await ui('[data-model]').filter({hasText:/./}).waitFor();
   assert.equal(await ui('[data-generate]').isDisabled(),true);
+  await ui('#di-format').selectOption('wide');
+  await ui('#di-brief').fill('Cartell A4');
+  assert.equal(await ui('#di-format').inputValue(),'wide');
   await ui('[data-random]').click();await ui('[data-apply]').click();
   assert.deepEqual(errors,[]);
 }
