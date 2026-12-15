@@ -231,6 +231,17 @@ func applyProfile(base string, req chatRequest) chatRequest {
 		return req
 	}
 	// Família amb mostreig diferent segons si raona (Qwen3.8).
+	// Local profiles favor variety. For short, no-tools extraction and
+	// strict final formats use greedy decoding without the repetition bias
+	// that can change the case of labels copied from the question. Preserve
+	// reasoning and general chat/code defaults, including tool selection.
+	if n := len(req.Messages); n > 0 && req.Messages[n-1].ExactOutput && len(req.Tools) == 0 &&
+		thinkingOff(req) && (p.Family == "qwen3.8" || p.Family == "qwen4") {
+		req.Temperature = .1
+		req.TopK = 1
+		req.PresencePenalty = f64(0)
+		return req
+	}
 	if p.NoThink != nil && thinkingOff(req) {
 		nt := *p.NoThink
 		nt.Family, nt.Strict = p.Family, p.Strict

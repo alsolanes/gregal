@@ -2,6 +2,10 @@ package web
 
 import "strings"
 
+// Només text de seguiment que el model ha dit públicament abans d'una
+// eina. Mai raonament intern, preguntes de permís o la resposta final.
+const windProgressKind = "progress"
+
 // tornText recull el que un vent escriu abans de cada fita del torn (una eina,
 // un canvi de fase) i en treu les narracions que no formen part de la resposta
 // final. Serveix perquè, quan l'app recarrega la conversa de l'historial, el

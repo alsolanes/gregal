@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -133,18 +134,32 @@ internal fun ReadAloudButton(key: String, text: String, lang: String, tint: Colo
     }
 }
 
+// Querying installed speech handlers crosses a process boundary. Share
+// one off-main lookup between both composers and the conversation button.
+internal val LocalSpeechInput = androidx.compose.runtime.compositionLocalOf { false }
+
+@Composable
+internal fun rememberSpeechInput(): Boolean {
+    val context = LocalContext.current.applicationContext
+    val enabled by androidx.compose.runtime.produceState(false, context) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                context.packageManager.queryIntentActivities(
+                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0,
+                ).isNotEmpty()
+            } catch (_: Exception) { false }
+        }
+    }
+    return enabled
+}
+
 /**
  * Dictar: torna l'acció que obre el reconeixedor del sistema (o null si el
  * telèfon no en té). El text reconegut arriba a [onText].
  */
 @Composable
 internal fun rememberDictation(lang: String, onText: (String) -> Unit): (() -> Unit)? {
-    val ctx = LocalContext.current
-    val available = remember {
-        try {
-            ctx.packageManager.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
-        } catch (_: Exception) { false }
-    }
+    val available = LocalSpeechInput.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             ?.trim()?.takeIf { it.isNotEmpty() }?.let(onText)
@@ -184,9 +199,9 @@ internal class VoiceConversation {
 internal fun voiceTalkCopy(lang: String, key: String): String {
     val en = lang == "en"
     return when (key) {
-        "talk" -> if (en) "Voice conversation" else "Conversa per veu"
+        // The working row already describes progress, including thinking.
+        "talk", "thinking" -> if (en) "Voice conversation" else "Conversa per veu"
         "listening" -> if (en) "Listening…" else "T'escolto…"
-        "thinking" -> if (en) "Thinking…" else "Hi penso…"
         "speaking" -> if (en) "Answering…" else "Et responc…"
         "stop" -> if (en) "Stop" else "Atura"
         else -> key
@@ -196,11 +211,8 @@ internal fun voiceTalkCopy(lang: String, key: String): String {
 /** Torna el controlador, o null si el telèfon no té reconeixedor de veu. */
 @Composable
 internal fun rememberVoiceConversation(lang: String, onHeard: (String) -> Unit): VoiceConversation? {
-    val ctx = LocalContext.current
     val conv = remember { VoiceConversation() }
-    val available = remember {
-        try { ctx.packageManager.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty() } catch (_: Exception) { false }
-    }
+    val available = LocalSpeechInput.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (!conv.on) return@rememberLauncherForActivityResult
         val said = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
@@ -263,8 +275,9 @@ internal fun VoiceConversationStrip(conv: VoiceConversation, lang: String, accen
             .testTag("voice-strip"),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Text("🎙️ " + voiceTalkCopy(lang, conv.phase.ifEmpty { "listening" }), color = Ink, fontSize = GregalSize.body,
-            modifier = Modifier.weight(1f))
+        Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = Ink, modifier = Modifier.size(21.dp))
+        androidx.compose.material3.Text(voiceTalkCopy(lang, conv.phase.ifEmpty { "listening" }), color = Ink, fontSize = GregalSize.body,
+            modifier = Modifier.weight(1f).padding(start = 9.dp))
         androidx.compose.material3.TextButton(onClick = { conv.toggle() }) { androidx.compose.material3.Text(voiceTalkCopy(lang, "stop"), color = Ink) }
     }
 }

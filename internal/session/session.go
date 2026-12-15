@@ -4,8 +4,10 @@ package session
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -76,6 +78,32 @@ type Info struct {
 	Parent    string
 }
 
+var titleLink = regexp.MustCompile(`(?i)https?://[^\s<>"]+`)
+var titlePage = regexp.MustCompile(`^\pL[\pL0-9._-]{0,22}$`)
+
+// CompactTitleLinks keeps a useful source name before a generated title
+// is truncated. Never put URL credentials, queries or preview IDs in it.
+func CompactTitleLinks(text string) string {
+	return titleLink.ReplaceAllStringFunc(text, func(raw string) string {
+		link := strings.TrimRight(raw, ".,;:!?»”'*`_)]}…")
+		u, err := url.Parse(link)
+		if err != nil || u.Hostname() == "" {
+			return "…"
+		}
+		host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+		path := strings.Trim(u.EscapedPath(), "/")
+		page := path[strings.LastIndexByte(path, '/')+1:]
+		if titlePage.MatchString(page) && !strings.HasPrefix(path, "p/") && !strings.HasPrefix(path, "w/") && !strings.HasPrefix(page, "index.") {
+			if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+				host = page
+			} else {
+				host += "/" + page
+			}
+		}
+		return host + raw[len(link):]
+	})
+}
+
 // TitleFrom tria el títol d'una conversa a partir del primer missatge de
 // l'usuari, com fan ChatGPT i Claude: una conversa sense nom no es torna a
 // obrir mai perquè no saps quina és.
@@ -93,7 +121,7 @@ func TitleFrom(convo []llm.Message) string {
 		if i := strings.IndexByte(t, '\n'); i > 0 {
 			t = t[:i]
 		}
-		t = strings.TrimSpace(strings.TrimPrefix(t, "🤖 "))
+		t = CompactTitleLinks(strings.TrimSpace(strings.TrimPrefix(t, "🤖 ")))
 		if t == "" {
 			continue
 		}

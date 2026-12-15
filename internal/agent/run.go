@@ -162,12 +162,16 @@ type RunOpts struct {
 	// passa --max-steps; amb el límit del config es conserven les
 	// ampliacions de sempre.
 	HardStepLimit bool
+	Persistent    bool // restricted project work, with explicit confirmation and fresh observations
+	verifyOnly    bool
+	pinnedCheck   string // mirror the permitted command in the worker's shell schema
 	AutoApprove   bool
 	// Dir és el workspace de les eines, del mapa i de la política (les
 	// escriptures dins del projecte passen soles en mode code). Buit = el
 	// directori del procés.
-	Dir    string
-	OnStep func(step int, tools []string)
+	Dir     string
+	OnStep  func(step int, tools []string)
+	onRetry func(attempt, total int, wait time.Duration)
 	// Steer, si no és nil, es crida a cada volta del bucle abans del pas
 	// següent: els missatges que torni entren a l'historial com una guia
 	// d'interjecció de l'usuari (Torn.Interjeccio). És com el client escriu
@@ -359,7 +363,27 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 	tm := &res.Timings
 	pol := PolicyFromConfig(cfg, dir)
 	pol = restrictPolicy(pol, o.Tools)
+	if o.Persistent {
+		pol.confirmChanges = true
+		autoApprove = false
+	}
 	var hist []llm.Message
+	var observedUp, observedDown int
+	chargeLimit := 0.0
+	if o.Persistent {
+		chargeLimit = cfg.AutonomousConfig().MaxCostUSD
+	}
+	// Count repeated prompt prefixes on every step when the server omits
+	// usage. Never add estimates to calls already accounted for by the API.
+	costReached := func() bool {
+		if chargeLimit <= 0 {
+			return false
+		}
+		u, _, _ := meter.Total()
+		up, down := u.PromptTokens+observedUp, u.CompletionTokens+observedDown
+		cost := persistentPrice(r, pp, up, u.PromptTokensDetails.CachedTokens, down)
+		return cost == nil || *cost >= chargeLimit
+	}
 
 	// finish tanca el resultat: tokens + cost si hi ha preu. Mana l'usage
 	// del proveïdor; l'estimació només queda per quan no n'ha declarat cap.
@@ -386,17 +410,31 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				}
 			}
 		}
+		if o.Persistent {
+			if withUsage > 0 {
+				res.UpTokens += observedUp
+				res.DownTokens += observedDown
+			} else {
+				res.UpTokens = max(res.UpTokens, observedUp)
+				res.DownTokens = max(res.DownTokens, observedDown)
+			}
+		}
 		if usd, ok := CostUSD(r.Provider, r.Model, res.UpTokens, res.CachedTokens, res.DownTokens); ok {
 			res.CostUSD = &usd
 		}
 	}
 
-	sys := cfg.SystemPrompt()
-	note := headlessNote
-	if o.Approve != nil {
-		note = approvalNote
+	var sys string
+	if o.Persistent {
+		sys = persistentProjectSystem(cfg, mode, o.pinnedCheck, o.System, o.verifyOnly)
+	} else {
+		sys = cfg.SystemPrompt()
+		note := headlessNote
+		if o.Approve != nil {
+			note = approvalNote
+		}
+		sys = AmbContext(AmbOwnership(PromptForModel(sys+note, mode, cfg.CompactCode()), cfg, mode), o.System)
 	}
-	sys = AmbContext(AmbOwnership(PromptForModel(sys+note, mode, cfg.CompactCode()), cfg, mode), o.System)
 	hist = append(append([]llm.Message{{Role: "system", Content: sys}}, o.Prior...), llm.Message{Role: "user", Content: task})
 	// Cortesia pura ("hola"): resposta directa, zero passos, zero cost.
 	if reply, ok := SmallTalkFor(task, cfg.Lang(), false, !cfg.SalutacioLocal()); ok {
@@ -409,7 +447,9 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 	// Reintents del client visibles com a pas «reintent: …».
 	ctx = llm.WithRetryHook(ctx, func(attempt, total int, wait time.Duration, err error) {
 		tm.RetryWait += wait.Milliseconds()
-		if onStep != nil {
+		if o.onRetry != nil {
+			o.onRetry(attempt, total, wait)
+		} else if onStep != nil {
 			onStep(0, []string{"reintent: " + llm.RetryNote(attempt, total, wait, err)})
 		}
 	})
@@ -420,7 +460,10 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 	dcancel()
 	tm.Probe = ms(t0)
 	t0 = time.Now()
-	tascaMapa := TascaAmbMapa(mode, dir, task, o.Prior)
+	tascaMapa := task
+	if !o.Persistent {
+		tascaMapa = TascaAmbMapa(mode, dir, task, o.Prior)
+	}
 	tm.Map = ms(t0)
 	histInici := []llm.Message{{Role: "user", Content: tascaMapa}}
 	respondreAl := 0
@@ -428,7 +471,7 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 	// fill de només lectura busca la resposta abans del primer pas i el
 	// coordinador respon a partir del seu informe. Si falla, el torn
 	// continua com sempre.
-	if ExploreWanted(cfg, mode, task, dir) {
+	if !o.Persistent && ExploreWanted(cfg, mode, task, dir) {
 		t0 = time.Now()
 		if onStep != nil {
 			onStep(0, []string{ExploreAgentName})
@@ -446,6 +489,18 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 		}
 	}
 
+	specs := GateSpecs(ctx, "", FilterSpecs(SpecsNoInteractiu(), mode, cfg.CompactCode(), OfficeAlHist([]llm.Message{{Role: "user", Content: task}})))
+	if len(o.Tools) > 0 {
+		keep := map[string]bool{}
+		for _, t := range o.Tools {
+			keep[t] = true
+		}
+		specs = filterSpecs(specs, func(name string) bool { return keep[name] })
+	}
+	if o.Persistent {
+		specs = pinnedCheckSpecs(specs, o.pinnedCheck)
+	}
+
 	// El bucle: el motor decideix, aquí només es fa la feina. Abans això
 	// era una màquina d'estats sencera duplicada de la del TUI.
 	torn := NouTorn(OpcionsTorn{
@@ -460,6 +515,7 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 		AutoAprova:       func() bool { return autoApprove },
 		Revisor:          revisorRun(client, cfg, o.AutoReview),
 		SenseAmpliacions: o.HardStepLimit,
+		SenseCaptura:     !admetCaptura(specs),
 		RespondreAl:      respondreAl,
 		Ctx:              ctx,
 		Workspace:        dir,
@@ -468,14 +524,6 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 		Decisio:          DecisioHook(client, cfg, dir),
 	})
 
-	specs := GateSpecs(ctx, "", FilterSpecs(SpecsNoInteractiu(), mode, cfg.CompactCode(), OfficeAlHist([]llm.Message{{Role: "user", Content: task}})))
-	if len(o.Tools) > 0 {
-		keep := map[string]bool{}
-		for _, t := range o.Tools {
-			keep[t] = true
-		}
-		specs = filterSpecs(specs, func(name string) bool { return keep[name] })
-	}
 	// marca tanca l'entrada del trace d'una crida que no s'ha executat
 	// (denegada, pregunta sense UI).
 	marca := func(id, resum string) {
@@ -581,13 +629,28 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				}
 			}
 		}
+		if o.Persistent && costReached() && p.Ordre != OrdreAcaba && p.Ordre != OrdreRes {
+			finish()
+			return res, errPersistentCost
+		}
 		switch p.Ordre {
 		case OrdrePasModel:
-			var raonament string
+			var raonament *llm.ReasoningCapture
+			var prevReported int
+			if o.Persistent {
+				_, _, prevReported = meter.Total()
+			}
 			content, calls, _, err := perfilCrida(ctx, p.Passos, p.Hist, func() (c string, cs []llm.ToolCall, e error) {
 				c, raonament, cs, e = cond.PasModel(ctx, p, specs, nil, nil)
 				return c, cs, e
 			})
+			if o.Persistent {
+				_, _, reported := meter.Total()
+				if reported == prevReported {
+					observedUp += llm.EstimateTokens(p.Hist)
+					observedDown += llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: content, ToolCalls: calls}})
+				}
+			}
 			d := ms(t0)
 			tm.Model += d
 			tm.ModelCalls++
@@ -605,7 +668,7 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				}
 				onStep(p.Passos, noms)
 			}
-			avisa(p.Passos, torn.RepPasRaonat(content, raonament, calls, err))
+			avisa(p.Passos, torn.RepPasCapturat(content, raonament, calls, err))
 
 		case OrdreCompacta:
 			room, _ := cond.Compacta(ctx, p, sys)
@@ -618,7 +681,7 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 			}
 
 		case OrdreExecuta:
-			outs := RunCalls(p.Calls, nil, func(_ int, c llm.ToolCall) Execucio {
+			outs := RunExecutions(p.Calls, func(_ int, c llm.ToolCall) Execucio {
 				tc := time.Now()
 				defer func() { durades.Store(c.ID, ms(tc)) }()
 				var toolOut string
@@ -651,6 +714,9 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 					if o.DenyReason != nil {
 						if why := o.DenyReason(p.Call); why != "" {
 							motiu = "TOOL DENIED: " + why + " Do not retry the same action; find another way or report it."
+							if o.Persistent {
+								motiu = "TOOL BLOCKED: " + why + " Use the project reading tools for inspection."
+							}
 						}
 					}
 					marca(p.Call.ID, motiu)

@@ -64,3 +64,5 @@ quaderna/
 !.claude/skills/task-run/
 !.claude/skills/writing-tests/
 desktop/output/
+
+/scripts/code-bundle/node_modules/

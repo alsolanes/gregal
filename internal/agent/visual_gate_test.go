@@ -35,6 +35,17 @@ func TestLaPortaVisualDemanaMirarUnaVegada(t *testing.T) {
 	}
 }
 
+func TestEinesDeCaptura(t *testing.T) {
+	if admetCaptura([]llm.ToolSpec{{Name: "read"}, {Name: "edit"}, {Name: "bash"}}) {
+		t.Error("a file read and a command are not a visual check")
+	}
+	for _, name := range []string{"screenshot", "browser", "bash_background"} {
+		if !admetCaptura([]llm.ToolSpec{{Name: "read"}, {Name: name}}) {
+			t.Errorf("missing visual check with %s", name)
+		}
+	}
+}
+
 func TestLaPortaVisualCallaSiJaHaMirat(t *testing.T) {
 	hist := []llm.Message{
 		{Role: "assistant", ToolCalls: []llm.ToolCall{cridaVis("patch", `{"path":"desktop/connect.html","edits":[]}`)}},

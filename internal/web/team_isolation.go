@@ -511,9 +511,11 @@ func (w *CrewWorkspaces) Close() error {
 }
 
 type crewToolBoundary struct {
-	workspace string
-	readOnly  bool
-	allowed   []string
+	// Never set for unattended jobs, even with remembered or automatic approval.
+	confirmHost func(context.Context, string, time.Duration) bool
+	workspace   string
+	readOnly    bool
+	allowed     []string
 	// timeout: el de la crida a bash (execute el posa); zero, el de sempre.
 	timeout time.Duration
 }
@@ -637,7 +639,7 @@ func (b crewToolBoundary) shell(ctx context.Context, name, command string) (stri
 	if command == "" {
 		return "", nil, errors.New("empty shell command")
 	}
-	// Sense bubblewrap: a la còpia privada, sense aïllament (team_shell_copy.go).
+	// A private directory by itself cannot confine an OS process.
 	if !crewShellConfined() {
 		if b.readOnly {
 			return "", nil, errors.New("read-only session denies the shell")

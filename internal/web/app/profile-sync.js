@@ -20,6 +20,12 @@ let keys = null;            // les claus sincronitzables (les dóna el servidor)
 let applying = false;       // aplicant el perfil del servidor: no és un canvi local
 let timer = 0;
 const dirty = new Set();
+// A delayed pull must never reload an active form, editor or conversation.
+// A short idle window covers first paint and sign-in on an unused device.
+let idleSince = Date.now();
+for (const type of ['pointerdown','keydown','input','change','drop','paste']) {
+  document.addEventListener(type, e => { if (e.isTrusted) idleSince = 0; }, true);
+}
 
 export const profileSync = {
   enabled: () => get(OFF) !== '0',
@@ -75,7 +81,7 @@ async function pull() {
   const d = await api('/api/profile');
   keys = Array.isArray(d.keys) ? d.keys : [];
   const m = meta(), remote = d.prefs || {};
-  let changed = false;
+  const changed = [];
   applying = true;
   try {
     for (const k of keys) {
@@ -84,7 +90,7 @@ async function pull() {
         const now = get(k);
         const same = r.v === null ? now === null : now === r.v;
         m[k] = r.t;
-        if (!same) { if (r.v === null) del(k); else set(k, r.v); changed = true; }
+        if (!same) { if (r.v === null) del(k); else set(k, r.v); changed.push(k); }
       } else if (!r || (r.t < localT)) {
         if (get(k) !== null || r) dirty.add(k);       // el dispositiu té un valor més nou: puja
       }
@@ -98,15 +104,19 @@ async function pull() {
   return changed;
 }
 
-// El tema, l'idioma i la densitat s'apliquen en carregar la pàgina: si el
-// perfil ha canviat alguna cosa, es recarrega una sola vegada.
+// Apply appearance in place once work has started. Other controls use the
+// stored preferences the next time they are opened.
 export async function sync() {
   if (!profileSync.enabled() || typeof window.api !== 'function') return;
   try {
-    if (await pull()) {
+    const changed = (await pull()).filter(k => !k.startsWith('app_'));
+    if (!changed.length) return;
+    if (idleSince && Date.now() - idleSince < 10000 &&
+        !document.querySelector?.('dialog[open], #prefsModal.on, [contenteditable=true]:focus')) {
       const last = +(sessionStorage.getItem(RELOAD) || 0);
-      if (Date.now() - last > 30000) { sessionStorage.setItem(RELOAD, String(Date.now())); location.reload(); }
+      if (Date.now() - last > 30000) { sessionStorage.setItem(RELOAD, String(Date.now())); location.reload(); return; }
     }
+    document.dispatchEvent(new CustomEvent('gregal:profile-sync', {detail:changed}));
   } catch (e) { /* sense servidor o sense sessió: es torna a provar en el següent inici */ }
 }
 profileSync.sync = sync;
@@ -116,6 +126,6 @@ watch();
 if (document.readyState === 'complete') setTimeout(sync, 800);
 else addEventListener('load', () => setTimeout(sync, 800), { once: true });
 // Just després d'entrar amb usuari i contrasenya: les del compte, de seguida.
-document.addEventListener('gregal:login', () => setTimeout(sync, 300));
+document.addEventListener('gregal:login', () => { idleSince = Date.now(); setTimeout(sync, 300); });
 // En tornar a la pestanya (p. ex. després de canviar d'ordinador), es refresca.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });

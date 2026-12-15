@@ -39,16 +39,23 @@
       grip.setAttribute('aria-label', ca ? 'Amplada de la barra lateral' : 'Sidebar width');
       side.appendChild(grip);
 
+      const announce = w => {
+        grip.setAttribute('aria-valuemin', String(MIN));
+        grip.setAttribute('aria-valuemax', String(clamp(MAX,win.innerWidth)));
+        const current=clamp(w||side.getBoundingClientRect().width,win.innerWidth);
+        grip.setAttribute('aria-valuenow', String(current));
+        grip.setAttribute('aria-valuetext', current+' px');
+      };
       const apply = w => {
-        if (w > 0) { doc.documentElement.style.setProperty('--side-w', w + 'px'); doc.body.classList.add('side-sized'); grip.setAttribute('aria-valuenow', String(w)); }
-        else { doc.documentElement.style.removeProperty('--side-w'); doc.body.classList.remove('side-sized'); grip.removeAttribute('aria-valuenow'); }
+        if (w > 0) { doc.documentElement.style.setProperty('--side-w', w + 'px'); doc.body.classList.add('side-sized'); }
+        else { doc.documentElement.style.removeProperty('--side-w'); doc.body.classList.remove('side-sized'); }
+        announce(w);
       };
       const save = w => { try { if (w > 0) win.localStorage.setItem(KEY, String(w)); else win.localStorage.removeItem(KEY); } catch (e) {} };
       let stored = '';
       try { stored = win.localStorage.getItem(KEY) || ''; } catch (e) {}
       apply(parse(stored, win.innerWidth));
-      grip.setAttribute('aria-valuemin', String(MIN));
-      grip.setAttribute('aria-valuemax', String(MAX));
+      grip.setAttribute('aria-controls', 'side');
 
       let drag = null;
       grip.addEventListener('pointerdown', e => {
@@ -81,7 +88,7 @@
       });
       // Una finestra que s'encongeix no pot deixar la barra més ampla que mitja pantalla.
       win.addEventListener('resize', () => {
-        if (!doc.body.classList.contains('side-sized')) return;
+        if (!doc.body.classList.contains('side-sized')) {announce(0);return;}
         let raw = '';
         try { raw = win.localStorage.getItem(KEY) || ''; } catch (e) {}
         apply(parse(raw, win.innerWidth));

@@ -1,6 +1,6 @@
 # Models locals: Ollama, llama.cpp i LM Studio
 
-*[English](local-models.md)*
+*[English](local-models.md)* · [Guia de l’escriptori i desplegament en altres equips](workspace.ca.md)
 
 En un servidor local, el **prefill** (llegir el prompt) és el que més temps
 triga. Un agent torna a enviar tota la conversa a cada pas. Si la caché de

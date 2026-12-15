@@ -8,6 +8,15 @@ import org.junit.Test
  *  Sobre bombolla FOSCA és al revés: el clar ja es llegeix, el molt
  *  fosc s'ha d'aclarir. */
 class LinkColorTest {
+    @Test fun linksToTheResultAreNotShownAsSources() {
+        val text = "http://127.0.0.1:1245/share/far/ https://example.test/p/abcdef0012345678/web/ " +
+            "https://gregal.test/share/far/ https://example.test/w/data/ " +
+            "```gregal-web\n{\"url\":\"/share/far/\"}\n```"
+        assertEquals(listOf("https://example.test/w/data/"), messageLinks(text).map { it.url })
+        assertTrue(isLocalPreview("http://127.0.0.1:7891/index.html"))
+        assertFalse(isLocalPreview("https://127.0.0.1.example.org/"))
+    }
+
     // --- Enllaços copiables: extracció del text del missatge ---
 
     @Test

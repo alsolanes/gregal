@@ -247,6 +247,10 @@ func docChange(s *gdocs.Store, session string, a docArgs) (gdocs.Doc, error) {
 	return gdocs.Doc{}, fmt.Errorf("unknown action %q: create, list, read, insert, replace, image, set_cells or delete", a.Action)
 }
 
+// RenderDocument describes a specific snapshot, without reading the session's
+// shared "seen" marker or advancing it on behalf of another active turn.
+func RenderDocument(d gdocs.Doc, rng string) (string, error) { return docRender(d, rng) }
+
 // docRender és el document tal com el llegeix l'agent: cada bloc amb el seu
 // id, versió i autor; d'un full, les cel·les de rng.
 func docRender(d gdocs.Doc, rng string) (string, error) {

@@ -19,6 +19,7 @@ import (
 	"gregal/internal/events"
 	"gregal/internal/identity"
 	"gregal/internal/llm"
+	"gregal/internal/news"
 	"gregal/internal/runs"
 	"gregal/internal/session"
 	"gregal/internal/tools"
@@ -40,6 +41,8 @@ type Hub struct {
 	eventStore *events.Store
 	eventErr   error
 	queue      *runs.Queue
+	persistent persistentJobs
+	news       *news.Service
 	// computer: accions recents de l'agent a l'ordinador i les seues
 	// captures, per propietari (B13, ordinador_accions.go).
 	computer *computerStore

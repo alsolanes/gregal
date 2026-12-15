@@ -1,10 +1,14 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
+
+	"gregal/internal/llm"
+	"gregal/internal/session"
 )
 
 // windThread és una conversa a soles amb un vent tal com surt a la llista de
@@ -16,6 +20,10 @@ type windThread struct {
 	Title   string `json:"title"`
 	At      string `json:"at"`
 	Msgs    int    `json:"msgs"`
+	// Only for the recent histories we already open to refresh their titles.
+	// Msgs also includes internal messages and is not a user-facing count.
+	Requests int    `json:"requests,omitempty"`
+	WebTitle string `json:"web_title,omitempty"`
 	// Working: el vent hi té un torn en marxa ara mateix.
 	Working bool `json:"working,omitempty"`
 }
@@ -65,10 +73,12 @@ func (s *Server) recentWindThreads() []windThread {
 		if i >= freshTitles && strings.TrimSpace(out[i].Title) != "" {
 			continue
 		}
-		if first := threadTitle(s, out[i].Name); first != "" {
+		msgs := threadMessages(s, out[i].Name)
+		out[i].Requests, out[i].WebTitle = threadSubtitle(msgs)
+		if first := titleFromThread(msgs); first != "" {
 			out[i].Title = first
 		} else if text := strings.TrimSpace(running[out[i].Name]); text != "" {
-			out[i].Title = oneLine(text, 75)
+			out[i].Title = oneLine(session.CompactTitleLinks(text), 75)
 		}
 	}
 	return out
@@ -84,18 +94,57 @@ func laterRFC3339(a string, b time.Time) string {
 }
 
 // threadTitle és el primer missatge de la persona, en una línia curta.
-func threadTitle(s *Server, session string) string {
-	h := windHistoryFor(s, session)
+func threadTitle(s *Server, name string) string {
+	return titleFromThread(threadMessages(s, name))
+}
+
+func threadMessages(s *Server, name string) []llm.Message {
+	h := windHistoryFor(s, name)
 	h.mu.RLock()
-	msgs := h.messages
-	h.mu.RUnlock()
-	if first := firstUserLine(msgs); first != "" {
+	defer h.mu.RUnlock()
+	return append([]llm.Message(nil), h.messages...)
+}
+
+// Only expose the title of a server-rendered card, never its link or the
+// directory. A steering note is part of an existing request.
+func threadSubtitle(msgs []llm.Message) (requests int, title string) {
+	const fence = "```gregal-web\n"
+	for i := len(msgs) - 1; i >= 0; i-- {
+		m := &msgs[i]
+		if m.Kind != "" {
+			continue
+		}
+		if m.Role == "user" && strings.TrimSpace(m.Content) != "" {
+			requests++
+		}
+		if title != "" || m.Role != "assistant" {
+			continue
+		}
+		_, tail, ok := strings.Cut(m.Content, fence)
+		if !ok {
+			continue
+		}
+		raw, _, closed := strings.Cut(tail, "\n```")
+		var card webCard
+		if !closed || len(raw) > 4096 || json.Unmarshal([]byte(raw), &card) != nil || card.URL == "" {
+			continue
+		}
+		label := strings.Join(strings.Fields(card.Title), " ")
+		if label != "" && !strings.ContainsAny(label, "/\\<>") {
+			title = oneLine(label, 60)
+		}
+	}
+	return requests, title
+}
+
+func titleFromThread(msgs []llm.Message) string {
+	if first := session.TitleFrom(msgs); first != "" {
 		return oneLine(first, 75)
 	}
 	// Si el vent ha parlat primer (rutina, cor), el títol és el que va dir.
 	for _, m := range msgs {
 		if line := strings.TrimSpace(strings.SplitN(m.Content, "\n", 2)[0]); m.Role == "assistant" && line != "" {
-			return oneLine(line, 75)
+			return oneLine(session.CompactTitleLinks(line), 75)
 		}
 	}
 	return ""

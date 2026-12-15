@@ -51,7 +51,7 @@ internal object ServerPick {
         deviceIps: List<String>,
     ): String = "$configuredHost|$configuredPort|$lanIp|$exteriorHost|" + deviceIps.sorted().joinToString(",")
 
-    /** Dues IPv4 a la mateixa /24 (192.168.1.84 i 192.168.1.30, per exemple). */
+    /** Dues IPv4 a la mateixa /24 (192.168.1.42 i 192.168.1.30, per exemple). */
     fun sameNet(a: String, b: String): Boolean {
         val pa = a.trim().split('.')
         val pb = b.trim().split('.')
@@ -73,7 +73,7 @@ internal object ServerPick {
     fun exteriorBase(exteriorHost: String): String =
         if (exteriorHost.isBlank()) "" else baseUrlOf(exteriorHost, "443")
 
-    /** La IP d'una adreça escrita per algú: «http://192.168.1.84:8097» → «192.168.1.84». */
+    /** La IP d'una adreça escrita per algú: «http://192.168.1.42:8097» → «192.168.1.42». */
     fun lanIpOf(host: String): String {
         var h = host.trim()
         val scheme = h.indexOf("://")

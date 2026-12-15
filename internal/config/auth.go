@@ -8,6 +8,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"gregal/internal/privatefile"
 	"gregal/internal/profile"
 )
 
@@ -75,12 +76,7 @@ func SaveKey(provider, key string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
-		return err
-	}
-	// Com el config: encara que el fitxer ja existís amb permisos més
-	// oberts, aquí hi ha secrets.
-	return os.Chmod(path, 0o600)
+	return privatefile.Write(path, raw)
 }
 
 // aplicaAuth omple les api_key buides amb les del magatzem. L'ordre de

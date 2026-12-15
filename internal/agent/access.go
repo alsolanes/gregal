@@ -9,7 +9,7 @@ import "strings"
 //	Planifica (plan) → plan: investiga i proposa un pla, no canvia res.
 //	Actua (act)     → code o autonomous, segons el permís:
 //	    Demana abans de canviar (ask)       → code amb AskEdits
-//	    Aprova les edicions del projecte (edits, per defecte) → code
+//	    Aprova les edicions del projecte (edits) → code
 //	    Autonomia total (full)              → autonomous
 //
 // Els ids interns (chat, inspect, code, goal, autonomous, debug) es

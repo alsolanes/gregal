@@ -1,13 +1,15 @@
 package web
 
 import (
-	"crypto/md5"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // uiBuild és la web tal com la serveix el servidor: les pàgines amb els fitxers versionats (?fgv=) i
@@ -18,13 +20,35 @@ type uiBuild struct {
 	html, vents string // la pàgina de / i la de /vents
 }
 
-func newUIBuild() uiBuild {
-	// Canvia amb cada build: ni el navegador ni la vora de Cloudflare poden servir una còpia antiga
-	// sota un binari nou. Amb productes registrats (product.go), el que hi posen també compta.
-	b := uiBuild{version: fmt.Sprintf("%x", md5.Sum(indexHTML))[:8]}
-	if len(products()) > 0 {
-		b.version = fmt.Sprintf("%x", md5.Sum([]byte(string(indexHTML)+productsDigest())))[:8]
+// La versió canvia també quan només es modifica un JS, una imatge o un CSS.
+// Els fitxers incrustats són immutables. Llegeix-los un sol cop per procés.
+var linkedUI = sync.OnceValue(func() string { return uiDigest(indexHTML, assets) })
+
+func uiDigest(html []byte, files fs.FS) string {
+	h := sha256.New()
+	h.Write(html)
+	err := fs.WalkDir(files, "app", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		f, err := files.Open(path)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		_, _ = fmt.Fprintf(h, "\x00%s\x00", path)
+		_, err = io.Copy(h, f)
+		return err
+	})
+	if err != nil {
+		return "" // Si no sabem la versió, no activis la memòria cau llarga.
 	}
+	return fmt.Sprintf("%x", h.Sum(nil))
+}
+
+func newUIBuild() uiBuild {
+	digest := linkedUI()
+	b := uiBuild{version: fmt.Sprintf("%x", sha256.Sum256([]byte(digest+productsDigest())))[:16]}
 	b.html = b.versiona(fillProductSlots(string(indexHTML), nil))
 	// Gregal Vents (/vents/) és la mateixa web amb un altre producte: només els vents i el que en
 	// penja. El codi queda a /, net com un agent de codi. Mateix backend i mateix login.

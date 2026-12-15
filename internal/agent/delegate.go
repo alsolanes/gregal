@@ -320,7 +320,7 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				defer cancel()
 			}
 			fh := append(append([]llm.Message(nil), hist...), llm.Message{Role: "user", Content: synthesisEvidence(hist) + PromptFinalExploracio(cfg.Lang())})
-			out, _, ferr := client.ChatFO(fctx, primary, fallback, fh, rr.Temperature, rr.MaxTokens, nil)
+			out, _, ferr := client.ChatFO(fctx, primary, fallback, PrepareModelMessages(primary.BaseURL, primary.Model, fh), rr.Temperature, rr.MaxTokens, nil)
 			out = NetejaFinal(out)
 			if ferr != nil || out == "" {
 				m := motiu
@@ -362,9 +362,11 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 			var calls []llm.ToolCall
 			var usedFallback bool
 			var err error
+			view := PrepareModelMessages(primary.BaseURL, primary.Model, hist)
 			for intent := 0; intent < 2; intent++ {
 				stepCtx, stopStep := StepContext(ctx, cfg, mode)
-				content, calls, usedFallback, err = client.ChatStreamWithToolsFO(stepCtx, primary, fallback, hist, rr.Temperature, rr.MaxTokens, specs, nil, nil, nil)
+				stepCtx = QwenContext(stepCtx, primary.BaseURL, rr, hist, false)
+				content, calls, usedFallback, err = client.ChatStreamWithToolsFO(stepCtx, primary, fallback, view, rr.Temperature, rr.MaxTokens, specs, nil, nil, nil)
 				err = ModelError(stepCtx, err)
 				stopStep()
 				if !IsModelStall(err) || ctx.Err() != nil {
@@ -461,7 +463,7 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 					}
 				}
 			}
-			res := RunCalls(calls, func(i int) bool { return plans[i].Fixed != "" || plans[i].Ask }, func(_ int, c llm.ToolCall) resultat {
+			res := RunReadBatch(calls, func(i int) bool { return plans[i].Fixed != "" || plans[i].Ask }, func(r resultat, _ llm.ToolCall) resultat { return r }, func(_ int, c llm.ToolCall) resultat {
 				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Message: "tool started"})
 				var o string
 				var oi []string

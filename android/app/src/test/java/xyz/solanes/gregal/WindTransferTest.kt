@@ -227,10 +227,12 @@ class WindTransferTest {
         val chats = GregalViewModel::class.java.getDeclaredField("_windChat").apply { isAccessible = true }.get(vm) as MutableStateFlow<Map<String, List<GregalViewModel.PetMsg>>>
         chats.value = mapOf("w1" to listOf(GregalViewModel.PetMsg("user", "Hola", ts = 1_700_000_000_000L)))
         vm.retryLastWindTurn("w1")
-        // El reenviament afegeix el mateix text d'usuari i, sense servidor,
-        // la targeta d'error honesta (cap text nou inventat pel client).
-        waitUntil { (chats.value["w1"]?.count { it.from == "user" && it.text == "Hola" } ?: 0) == 2 }
+        // El reintent actualitza l'hora del missatge pendent i conserva una
+        // sola bombolla. Sense servidor també ha d'arribar l'error real.
+        waitUntil { chats.value["w1"]?.any { it.from == "user" && it.text == "Hola" && it.ts != 1_700_000_000_000L } == true }
         waitUntil { !vm.windBusy.value.contains("w1") }
-        assertTrue(chats.value["w1"]?.any { it.kind == "error" } == true)
+        val result = chats.value["w1"].orEmpty()
+        assertEquals(listOf("Hola"), result.filter { it.from == "user" }.map { it.text })
+        assertEquals(1, result.count { it.kind == "error" })
     }
 }

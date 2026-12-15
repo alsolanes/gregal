@@ -70,7 +70,7 @@ import kotlinx.coroutines.delay
  * - En marxa: les eines a mesura que surten i, a sota, una sola línia viva
  *   amb un brill que hi passa per sobre.
  * - Una eina és text: el verb, l'objectiu en mono i «+4 −1»; tocada, la sortida.
- * - El raonament és un «Pensant» gris que s'obre amb un filet a l'esquerra.
+ * - El raonament queda plegat. Només la línia d'activitat indica la fase actual.
  */
 
 private val CodiMono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
@@ -113,11 +113,11 @@ fun CodiWorkGroup(work: WorkGroup, activity: Activity?, statusLine: String, lang
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp).animateContentSize(spring(stiffness = 600f)).testTag("work-group")) {
         if (running) {
             if (work.todos.isNotEmpty()) CodiTodos(work.todos, lang)
-            CodiSteps(work.steps, lang, live = true)
+            CodiSteps(work.steps, lang)
             val stalled = activity != null && activity.key in setOf("model", "start") &&
                 System.currentTimeMillis() - activity.since > 90_000
             CodiLiveLine(activity?.text ?: statusLine.ifBlank { tr(lang, "app.work.thinking") }, total,
-                if (stalled) tr(lang, "app.work.stalled") else activity?.tail.orEmpty(), stalled)
+                if (stalled) tr(lang, "app.work.stalled") else activity?.takeUnless { it.key == "think" }?.tail.orEmpty(), stalled)
             return@Column
         }
         val chevron by animateFloatAsState(if (open) 90f else 0f, spring(stiffness = 700f), label = "fletxa")
@@ -135,7 +135,7 @@ fun CodiWorkGroup(work: WorkGroup, activity: Activity?, statusLine: String, lang
         if (open) {
             Column(Modifier.padding(start = 5.dp, top = 2.dp, bottom = 6.dp).leftRule(LineHi).padding(start = 14.dp)) {
                 if (work.todos.isNotEmpty()) CodiTodos(work.todos, lang)
-                CodiSteps(work.steps, lang, live = false)
+                CodiSteps(work.steps, lang)
                 if (onRetro != null) Text("# " + tr(lang, "app.retro.open"), style = CodiRow, color = Faint,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onRetro).padding(vertical = 6.dp))
             }
@@ -173,12 +173,13 @@ private fun CodiLiveLine(text: String, totalMs: Long, tail: String, stalled: Boo
 }
 
 @Composable
-private fun CodiSteps(steps: List<WorkStep>, lang: String, live: Boolean) {
-    val lines = workLines(steps)
-    lines.forEachIndexed { i, line ->
+private fun CodiSteps(steps: List<WorkStep>, lang: String) {
+    val notes = steps.filter { it.kind == StepKind.Think && (it.detail.isNotBlank() || it.target.isNotBlank()) }
+    if (notes.isNotEmpty()) CodiThinking(notes, lang)
+    workLines(steps.filterNot { it.kind == StepKind.Think }).forEach { line ->
         key(line.step?.id ?: line.calls[0][0].id) {
             val note = line.step
-            if (note != null) CodiStepLine(note, lang, live = live && i == lines.lastIndex && line.calls.isEmpty())
+            if (note != null) CodiStepLine(note, lang)
             line.calls.forEach { row -> CodiToolCall(row, lang) }
         }
     }
@@ -186,9 +187,9 @@ private fun CodiSteps(steps: List<WorkStep>, lang: String, live: Boolean) {
 
 /** Un pas que no és cap eina: el raonament, la narració o un avís. */
 @Composable
-private fun CodiStepLine(s: WorkStep, lang: String, live: Boolean) {
+private fun CodiStepLine(s: WorkStep, lang: String) {
     when (s.kind) {
-        StepKind.Think -> CodiThinking(s.detail.ifBlank { s.target }, live, lang)
+        StepKind.Think -> Unit // Folded into the single reasoning disclosure.
         StepKind.Note -> Text(s.detail.ifBlank { s.label }, style = CodiRow, color = Muted,
             modifier = Modifier.padding(vertical = 4.dp))
         else -> {
@@ -209,17 +210,17 @@ private fun CodiStepLine(s: WorkStep, lang: String, live: Boolean) {
     }
 }
 
-/** «Pensant»: gris, s'obre en el raonament amb un filet a l'esquerra. */
+/** Keep all model notes behind one disclosure, independent of live status. */
 @Composable
-private fun CodiThinking(text: String, live: Boolean, lang: String) {
-    var open by remember { mutableStateOf(false) }
-    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = text.isNotBlank(), role = Role.Button) { open = !open }
+private fun CodiThinking(notes: List<WorkStep>, lang: String) {
+    var open by remember(notes.first().id) { mutableStateOf(false) }
+    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { open = !open }
         .padding(end = 6.dp, top = 4.dp, bottom = 4.dp).testTag("work-thinking"), verticalAlignment = Alignment.CenterVertically) {
-        val label = tr(lang, if (live) "app.work.thinkLive" else "app.work.thinkDone")
-        if (live) ShimmerText(label) else Text(label, style = CodiRow, color = Muted)
+        Text(traceCopy(lang, "thought"), style = CodiRow, color = Muted)
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Faint, modifier = Modifier.size(16.dp).rotate(if (open) 90f else 0f))
     }
-    if (open) Text(text, style = GregalType.bodySmall.copy(lineHeight = 20.sp), color = Muted,
+    if (open) Text(notes.joinToString("\n\n") { it.detail.ifBlank { it.target } },
+        style = GregalType.bodySmall.copy(lineHeight = 20.sp), color = Muted,
         modifier = Modifier.padding(start = 2.dp, bottom = 6.dp).heightIn(max = 240.dp).leftRule(LineHi)
             .verticalScroll(rememberScrollState()).padding(start = 12.dp))
 }

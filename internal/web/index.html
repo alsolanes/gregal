@@ -36,6 +36,45 @@
   if (acc && acc !== 'tema' && !t) r.setAttribute('data-accent', acc);
   if (!t || t === 'sistema') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   r.setAttribute('data-theme', t);
+  // El navegador ja pot tenir l'HTML quan encara falten el menú i el
+  // compositor. Mantenim la vista anterior fins que hi siguin tots dos.
+  addEventListener('pagereveal', e => {
+    const transition = e.viewTransition;
+    if (!transition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const product = path => {
+      if (/^\/vents\/?$/.test(path)) return 'vents';
+      if (/^\/codi\/?$/.test(path) || (path === '/' && window.gregalDesktop)) return 'codi';
+      return '';
+    };
+    // Referrer-Policy és no-referrer. La transició entre documents ja
+    // exigeix el mateix origen i s'activa només en pàgines que hi opten.
+    const target = product(location.pathname);
+    if (!target) return;
+    const previous = window.navigation?.activation?.from?.url;
+    if (previous) {
+      const source = product(new URL(previous).pathname);
+      if (!source || source === target) return;
+    }
+    r.dataset.modeEntry = target;
+    r.classList.add('mode-pending');
+    let frame = 0;
+    const ready = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(limit);
+      r.classList.remove('mode-pending');
+    };
+    // Si la connexió triga, deixem veure la càrrega i els possibles errors.
+    const limit = setTimeout(ready, 550);
+    const tick = () => {
+      const field = target === 'vents' ? '.vw-composer textarea' : '#in';
+      if (r.classList.contains('shell-ready') && document.querySelector('#studioSpaces [aria-current=page]') &&
+          document.querySelector(field)) ready();
+      else frame = requestAnimationFrame(tick);
+    };
+    tick();
+    const clear = () => { ready(); delete r.dataset.modeEntry; };
+    transition.finished.then(clear, clear);
+  });
   addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove('booting'))));
 })();
 </script>
@@ -1358,11 +1397,33 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
 #keysModal td { padding:4px 6px; border-bottom:1px solid var(--line); }
 #keysModal td:first-child { white-space:nowrap; color:var(--accent-hi); font-family:var(--mono); }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
-/* Canvi de producte (Codi ⇄ Vents): la pàgina vella es queda quieta fins que
-   la nova és a punt i passen d'una a l'altra amb un fos curt, sense pantalla
-   a mitges. Mentre arrenca (html.booting) res no s'anima. */
+/* Els dos espais canvien en la direcció del selector. La captura anterior
+   queda sencera fins que es pot començar a revelar la nova. */
 @view-transition { navigation:auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration:.14s; animation-timing-function:ease-out; }
+@media (prefers-reduced-motion:no-preference) {
+  html[data-mode-entry=vents] { --mode-displacement: 18px; }
+  html[data-mode-entry=codi] { --mode-displacement: -18px; }
+  html[data-mode-entry]::view-transition-group(root) { animation-duration: .32s; background:var(--bg); }
+  html[data-mode-entry]::view-transition-old(root) { animation: gregal-mode-out .135s cubic-bezier(.35,0,.35,1) both; }
+  html[data-mode-entry]::view-transition-new(root) { animation: gregal-mode-in .275s .045s cubic-bezier(.22,.62,.22,1) both; }
+  /* The sidebar remains an anchor. Only the working surface glides. */
+  @media (min-width:761px) {
+    body.studio-spaces #side { view-transition-name:mode-side; }
+    html[data-mode-entry]::view-transition-group(mode-side) { animation-duration:.28s; animation-timing-function:cubic-bezier(.2,.72,.16,1); }
+    html[data-mode-entry]::view-transition-old(mode-side),html[data-mode-entry]::view-transition-new(mode-side) { animation-duration:.14s; }
+  }
+  html.mode-pending::view-transition-old(*), html.mode-pending::view-transition-new(*),
+  html.mode-pending::view-transition-group(*) { animation-play-state:paused; }
+  @keyframes gregal-mode-out {
+    from { opacity:1; transform:none; }
+    to { opacity:0; transform:translateX(calc(var(--mode-displacement) * -.5)); }
+  }
+  @keyframes gregal-mode-in {
+    from { opacity:0; transform:translateX(var(--mode-displacement)); }
+    to { opacity:1; transform:none; }
+  }
+}
 @media (prefers-reduced-motion:reduce) { @view-transition { navigation:none; } }
 html.booting *, html.booting *::before, html.booting *::after { transition:none!important; }
 /* En una arrencada en fred el primer pintat pot arribar abans que
@@ -1716,6 +1777,20 @@ body.sense-inspector #inspector { display:none; }
 <link rel="stylesheet" href="/app/studio-shell.css">
 <link rel="stylesheet" href="/app/image-studio.css">
 <script defer src="/app/image-studio.js"></script>
+<link rel="stylesheet" href="/app/design-studio.css">
+<script type="module" src="/app/design-studio.js"></script>
+<script type="module" src="/app/wind-draft.js"></script>
+<link rel="stylesheet" href="/app/wind-draft.css">
+<link rel="stylesheet" href="/app/workspace-home.css">
+<link rel="stylesheet" href="/app/code-workspace.css">
+<script type="module" src="/app/code-workspace.js"></script>
+<script defer src="/app/workspace-home.js"></script>
+<link rel="stylesheet" href="/app/persistent.css">
+<script type="module" src="/app/persistent.js"></script>
+<link rel="stylesheet" href="/app/news.css">
+<script type="module" src="/app/news.js"></script>
+<!-- La barra d'espais es prepara amb la resta de la capçalera. -->
+<script defer blocking="render" src="/app/rail.js"></script>
 </head>
 <body data-professional-shell="gregal-code-agent">
 <nav id="navRail" aria-label="Main navigation" data-i18n-aria="shell.navigation">
@@ -1830,7 +1905,10 @@ body.sense-inspector #inspector { display:none; }
       <section id="hero">
         <div class="hero-inner">
           <div id="heroFolder" class="hero-folder" hidden></div>
+          <div class="workspace-sky" aria-hidden="true"></div>
+          <div id="homeGreeting" hidden></div>
           <h1 id="heroTitle">What do you want to do?</h1>
+          <div id="workspaceMeta" hidden></div>
           <p data-i18n="hero.lead">Ask for a change or choose a starting point. Gregal will inspect the project and verify the result.</p>
         </div>
       </section>
@@ -1846,6 +1924,7 @@ body.sense-inspector #inspector { display:none; }
             <button type="button" data-draft="home.mapDraft" data-i18n="home.map">Explore project</button>
           </div>
           <div id="chips"></div>
+          <div id="workspaceFiles" hidden></div>
         </div>
       </section>
       <main id="main" aria-live="polite"></main>
@@ -2143,7 +2222,7 @@ body.sense-inspector #inspector { display:none; }
           <textarea id="in" rows="1" data-i18n-aria="ui.message" aria-label="Message for Gregal" data-i18n-ph="composer.ph" placeholder="Describe the change you want…"></textarea>
 
           <div class="composer-row">
-            <button class="meta-pill" id="modelPill" type="button" data-i18n-title="ui.chooseModel" title="Choose model" data-i18n-aria="ui.chooseModel" aria-label="Choose model" aria-haspopup="listbox"><b id="model">…</b> <span class="mp-caret">▾</span></button>
+            <button class="meta-pill" id="modelPill" aria-labelledby="model modelPill" type="button" data-i18n-title="ui.chooseModel" title="Choose model" data-i18n-aria="ui.chooseModel" aria-label="Choose model" aria-haspopup="listbox"><b id="model">…</b> <span class="mp-caret">▾</span></button>
             <span id="modeChip" class="mode-chip" hidden><span id="modeChipLabel"></span><button type="button" id="modeChipExit" data-i18n-aria="mode.exitSpecial" aria-label="Back to Act" data-i18n-title="mode.exitSpecial" title="Back to Act">×</button></span>
             <!-- Un sol mode, com els agents d'ara: respon quan preguntes i actua quan encarregues.
                  «Planifica primer» és un interruptor per revisar el pla abans que toqui res;
@@ -2164,7 +2243,8 @@ body.sense-inspector #inspector { display:none; }
                  etiqueta per saber-ho i sortir-ne. El commutador és sempre
                  a la vista: amagat dins del ··· no se sabia en quin mode
                  treballaves. -->
-            <button class="perm-btn" id="permBtn" aria-haspopup="true" aria-expanded="false" data-i18n-aria="ui.permissions" aria-label="Permissions"><span class="perm-icon" aria-hidden="true"></span><span id="permLabel">Manual</span></button>
+            <button class="perm-btn" id="permBtn" aria-labelledby="permLabel permBtn" aria-haspopup="true" aria-expanded="false" data-i18n-aria="ui.permissions" aria-label="Permissions"><span class="perm-icon" aria-hidden="true"></span><span id="permLabel">Manual</span></button>
+            <button id="persistentEntry" type="button" aria-label="Persistent" data-persistent title="Persistent"><svg viewBox="-1 0 26 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 12c-2.8-3.8-4.1-5.3-6.1-5.3a5.3 5.3 0 0 0 0 10.6c2 0 3.3-1.5 6.1-5.3s4.1-5.3 6.1-5.3a5.3 5.3 0 0 1 0 10.6c-2 0-3.3-1.5-6.1-5.3Z"/></svg><span>Persistent</span></button>
             <span class="composer-meta" data-i18n="composer.hint">@file adds context · Shift+Enter for a new line</span>
             <span class="spacer"></span>
             <input type="file" id="imgPick" accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,.heic,.heif" multiple hidden>
@@ -2244,7 +2324,7 @@ body.sense-inspector #inspector { display:none; }
 <script defer src="/app/voice-core.js"></script>
 <script defer src="/app/voice-server.js"></script>
 <script defer src="/app/code-in-vents.js"></script>
-<script defer src="/app/rail.js"></script>
+<script defer src="/app/winds-approval.js"></script>
 <script defer src="/app/winds-workspace.js"></script>
 <script defer src="/app/winds-dock.js"></script>
 <script defer src="/app/winds-shared.js"></script>
@@ -2254,8 +2334,17 @@ body.sense-inspector #inspector { display:none; }
 <script type="module" src="/app/profile-sync.js"></script>
 <script type="module" src="/app/preview.js"></script>
 <script defer src="/app/vendor/prosemirror.min.js"></script>
+<script defer src="/app/docs-paper.js"></script>
+<script defer src="/app/docs-workspace.js"></script>
+<script defer src="/app/docs-editor.js"></script>
 <script defer src="/app/doc-view.js"></script>
+<script defer src="/app/docs-inserts.js"></script>
 <script defer src="/app/deck-view.js"></script>
+<script defer src="/app/sheet-model.js"></script>
+<script defer src="/app/deck-data.js"></script>
+<script defer src="/app/deck-player.js"></script>
+<script defer src="/app/deck-workspace.js"></script>
+<script defer src="/app/sheet-tools.js"></script>
 <script defer src="/app/sheet-view.js"></script>
 <script defer src="/app/doc-home.js"></script>
 <script defer src="/app/docs-studio.js"></script>
@@ -3958,6 +4047,9 @@ async function setPermMode(next, confirmed = false) {
 // («Primer el pla» era un interruptor a part; ara és el mode.)
 try { localStorage.removeItem('gregal_plan_first'); } catch (e) {}
 function sendByMode() {
+  if(!pendingImgs.length && window.gregalNews?.command(input.value)){
+    input.value='';input.dispatchEvent(new Event('input'));return;
+  }
   marcaSortida();
   if (state.mode === 'plan') return doPlan();
   if (!(agentMode || goalMode)) return doChat();
@@ -5031,8 +5123,8 @@ async function openFileRef(ref, opts = {}) {
     if (hits.length) p = hits.sort((a, b) => a.length - b.length)[0];
   }
   if (!P?.files?.view) return;
-  await P.files.view(p);
-  if (!line) return;
+  await P.files.view(p,line,fins);
+  if (!line || window.gregalCode) return;
   // A la línia: es selecciona el tram (es veu ressaltat) i s'hi fa scroll.
   // El codi ara va acolorit (nodes de text dins de <span>): es compta sobre
   // els nodes de text en ordre, sense el canal dels números de línia.

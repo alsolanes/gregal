@@ -1,54 +1,56 @@
-# Gregal
+# <img src="internal/web/app/ventet.svg" width="44" alt=""> Gregal
 
-[English](README.md) | [Catala](README.ca.md)
+[English](README.md) · [Català](README.ca.md) · [Releases](https://github.com/alsolanes/gregal/releases/latest) · [Manual](docs/manual.md) · [Contributing](CONTRIBUTING.md)
 
-Gregal is an open-source coding agent with terminal, desktop and web interfaces, plus Android and Telegram clients. It connects to OpenAI-compatible model endpoints and includes project tools, approvals, checkpoints, MCP and persistent sessions.
+Gregal is a self-hostable AI assistant and coding agent. Run it from a terminal, open a workspace in the desktop app, or connect a browser, Android device or Telegram bot to your own server. Choose a local model or an OpenAI-compatible provider.
 
-English is the default interface and agent-response language. Catalan is available with `lang: ca` in clients that support it.
+- **Code** reads and edits projects, runs commands and tests, and shows tool activity. Review changes with checkpoints and configure approvals for actions.
+- **Vents** brings conversations, tasks, reminders and shared documents into one workspace. Use Gregal Docs to edit text, spreadsheets and slides.
+- **Persistent** alternates work and review against verifiable criteria. Use local models for each step, send guidance and resume long tasks.
+- **Studio** creates layered posters. **News** follows topics you choose and turns selected headlines into press reviews in Docs.
+- **Integrations** include MCP tools, an HTTP API and a [Python client](python). For an embedded Go example, see [company chat](examples/company-chat).
 
-## Install
+The [desktop guide](docs/workspace.md) covers connecting a model server, taking a connection to another computer and using the six workspaces.
 
-**Windows desktop app (recommended).** Download `Gregal-Setup-<version>-x64.exe`
-from the [latest release](https://github.com/alsolanes/gregal/releases/latest)
-and run it. It includes the backend and updates itself from GitHub releases;
-`Gregal-Portable-<version>-x64.exe` runs without installing (no automatic
-updates). The installer is not code-signed yet: if Windows SmartScreen stops it,
-choose **More info → Run anyway**. From the app you can also prepare the Chrome
-extension and install the Word add-in (Preferences).
+## First run on Android
 
-**Android (Gregal Vents).** Install `Gregal-Vents-<version>-arm64-v8a.apk` from
-the release that carries it (currently
-[v1.23.0](https://github.com/alsolanes/gregal/releases/tag/v1.23.0)); from 1.35.0
-on, the app updates itself.
+[Download the Gregal APK](https://github.com/alsolanes/gregal/releases/latest). It includes Vents and Code. Choose where to work.
 
-**From source (any OS).** See below.
+- **On this phone** — Pick a provider and paste your API key. Gregal runs on the phone and sends messages to the provider. No PC required.
+- **On my server** — To keep work running after you close the app, [connect a trusted computer](docs/server.md). Each device has its own history.
 
-## Getting Started
+With both devices on the same trusted Wi-Fi network, open **Gregal Server** on the PC. When the QR code appears, scan it with your phone camera. Approve the connection on the PC only if all six digits match. Local HTTP traffic is unencrypted.
 
-Requires Go 1.27.1 or newer. From the repository root:
+## Start from source
+
+Install the Go version in [go.mod](go.mod). Run these commands from a checkout.
 
 ```sh
 go run . init
 ```
 
-Configure a working endpoint and model IDs before the first request, then launch the terminal interface with `go run .`. The generated endpoints and model IDs are examples. See the [Getting Started guide](docs/getting-started.md) for provider setup, local web access and data-handling details. Catalan: [Primers passos](docs/getting-started.ca.md).
+Set your provider, endpoint and model IDs in the generated configuration. The sample values are placeholders. Keep credentials outside version control. Follow [Getting started](docs/getting-started.md) or [Local models](docs/local-models.md).
 
-To run the web interface locally, use `go run . --serve` and open the URL printed in the terminal. For other clients and the HTTP API, see the [API contract](docs/api-contract.md) and [compatibility notes](docs/compatibility.md).
+Launch the terminal with `go run .` or the web interface with `go run . --serve`. Open the URL printed in the terminal. Start in a disposable project and check the approval settings before allowing file changes or shell commands.
 
-## Contributing
+## Download a build
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and checks. Report security issues according to [SECURITY.md](SECURITY.md). The [user manual](docs/manual.md) is in English and [Catalan](docs/manual.ca.md); the [Getting Started guide](docs/getting-started.ca.md) is also available in Catalan.
+Choose an asset from the [latest stable release](https://github.com/alsolanes/gregal/releases/latest).
 
-## License
+| Platform | Asset |
+| --- | --- |
+| Windows x64 | `Gregal-Setup-<version>-x64.exe` for automatic updates, or `Gregal-Portable-<version>-x64.exe` |
+| Android | `Gregal-Vents-<version>.apk` includes both modes. Smaller builds are available for arm64-v8a and x86_64. |
+| Linux, macOS and Windows | Choose the CLI binary for your OS and architecture (amd64 or arm64). |
 
-Gregal is distributed under the MIT license; see [LICENSE](LICENSE). Bundled third-party components retain their own licenses and notices.
+The Windows installer is unsigned. Verify downloaded files against the release checksums. Android builds have separate hashes in `gregal-vents-version.json`.
 
-## Release Preparation
+## Run your own server
 
-The [stable source baseline](docs/stable-baseline.md) records local verification
-and known limitations for source reuse.
+See the [server guide](docs/server.md) for authentication, remote access and backups. Read the [security policy](SECURITY.md) before connecting tools to private data or exposing a service. Check the [API contract](docs/api-contract.md) and [compatibility notes](docs/compatibility.md) to build a client.
 
-Maintainers should follow the [GitHub publication checklist](docs/github-release.md)
-and [publication audit](docs/open-source-audit.md). The sanitized source export
-does not include the private Git history; source preparation is not approval to
-distribute unvalidated desktop or mobile binaries.
+## Community
+
+[Report a bug or suggest a feature](https://github.com/alsolanes/gregal/issues/new/choose), [contribute a change](CONTRIBUTING.md) or [report a vulnerability privately](SECURITY.md). Maintainers can follow the [release guide](docs/release.md).
+
+Gregal is licensed under the [MIT License](LICENSE). Bundled dependencies retain their own [notices](internal/web/app/vendor/THIRD_PARTY_NOTICES.md), [font license](internal/web/app/fonts/OFL.txt) and [asset licenses](internal/web/app/assets/pixel-office/README.md).

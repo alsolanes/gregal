@@ -6,6 +6,10 @@ dialog.ob { position:fixed; inset:0; margin:auto; height:fit-content;
   border-radius:var(--r-lg, 18px); background:var(--surface); color:var(--text); box-shadow:var(--lift), 0 30px 80px -20px var(--ombra); overflow:auto; }
 dialog.ob::backdrop { background:color-mix(in srgb, var(--bg) 60%, transparent); backdrop-filter:blur(3px); }
 .ob-card { display:flex; flex-direction:column; gap:16px; margin:0; padding:24px 24px 20px; }
+.ob-banner {display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:4px;}
+.ob-brand {display:inline-flex; align-items:center; gap:10px; color:var(--ink); font-size:var(--t4); font-weight:650; letter-spacing:-.03em}
+.ob-banner .ob-lang {margin:0}
+.ob .ob-head h2 {font-size:clamp(22px,3vw,28px); letter-spacing:-.045em; font-weight:600}
 .ob-head { display:flex; gap:14px; align-items:flex-start; }
 .ob-mark { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:var(--r-lg);
   background:var(--accent-soft); color:var(--accent-hi); }
@@ -25,6 +29,22 @@ dialog.ob::backdrop { background:color-mix(in srgb, var(--bg) 60%, transparent);
 .ob-opt b { color:var(--ink); font-size:var(--t3, 14px); font-weight:600; }
 .ob-opt small { color:var(--muted); font-size:var(--t1, 12px); line-height:1.35; }
 
+.ob-source {display:grid;grid-template-columns: minmax(0, .9fr) minmax(0,1.65fr);gap:10px}
+.ob-local label, .ob-key label {font-size:var(--t2);color:var(--ink); font-weight:600;min-width:0}
+.ob .ob-local :is(select,input), .ob-key select {width:100%; min-width:0;box-sizing:border-box;display:block;line-height:1.4; font-family:inherit; font-size:var(--t2); font-weight:400; margin-top:6px; min-height:40px;padding:8px 10px; border-radius:9px; background:var(--bg);color:var(--ink);border:1px solid var(--line-hi)}
+.ob select {cursor:pointer}
+.ob #obUrl {font-family:var(--mono);font-size:var(--t1)}
+.ob .ob-opt {padding:14px;cursor:pointer}
+.ob .ob-opt:has(input:checked) {background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-color:var(--accent)}
+.ob .ob-opt:has(input:focus-visible), .ob :is(button,input,select):focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.ob .ob-key p, .ob .ob-local p {font-size:var(--t1);color:var(--muted);margin:9px 0 0;line-height:1.55}
+.ob .ob-models:not([hidden]) {display:grid; gap:10px;margin-top:12px}
+.ob .ob-models [hidden]{display:none}
+.ob #obCheck {justify-self:start;background:none;border:none;padding:0;cursor:pointer;color:var(--accent-hi);font:inherit;font-size:var(--t1)}
+.ob .ob-key select {margin:0 0 8px}
+.ob .ob-status:empty {display:none}
+.ob .ob-foot {border-top:1px solid var(--line);padding-top:16px}
+.ob .ob-foot button {min-height:40px}
 .ob-key { display:flex; flex-direction:column; gap:6px; }
 .ob-key[hidden], .ob-local[hidden] { display:none; }
 .ob-key label { color:var(--ink); font-size:var(--t2, 13px); font-weight:600; }
@@ -72,8 +92,27 @@ dialog.ob::backdrop { background:color-mix(in srgb, var(--bg) 60%, transparent);
   .ob-opt small { display:none; }
   .ob-card { gap:14px; }
   .ob-key-row { flex-wrap:wrap; }
+  .ob-source {grid-template-columns:1fr}
+  .ob .ob-opt {padding:9px;align-items:center;font-size:var(--t1)}
+  .ob .ob-foot button {padding:0 11px}
 }
 @media (prefers-reduced-motion:no-preference) {
   dialog.ob[open] { animation:obIn .16s cubic-bezier(.2,.8,.2,1); }
   @keyframes obIn { from { opacity:0; transform:translateY(8px) scale(.99); } to { opacity:1; transform:none; } }
 }
+
+.ob .ob-transfer{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;justify-content:space-between}
+.ob .ob-first{margin-top:8px}
+.ob .ob-transfer[hidden],.ob .ob-local .ob-transfer input[hidden]{display:none}
+.ob .ob-transfer button{
+  display:inline-flex;align-items:center;gap:5px;border:0;background:none;color:var(--accent-hi);padding:0;
+  font:inherit;font-size:var(--t1);font-weight:550;min-height:26px;cursor:pointer
+}
+.ob .ob-transfer button:hover{text-decoration:underline;text-underline-offset:3px}
+.ob .ob-transfer svg{width:15px;height:15px}
+.ob #obStatus{overflow-wrap:anywhere}
+
+.ob .ob-about[hidden]{display:none}
+.ob #obProbeHelp{font-size:var(--t1);margin-top:0}
+.ob .ob-transfer button:disabled{opacity:.55;cursor:default;text-decoration:none}
+.ob[aria-busy=true] #obProbe:not(:disabled){color:var(--red)}

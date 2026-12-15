@@ -39,9 +39,12 @@ contextBridge.exposeInMainWorld("gregalDesktop", {
     platform: process.platform,
     // Diàleg natiu per triar el projecte de la sessió.
     chooseFolder: () => ipcRenderer.invoke("gregal:choose-folder"),
+    saveDocCopy: query => ipcRenderer.invoke('gregal:save-doc-copy', query),
+    saveDocPDF: name => ipcRenderer.invoke('gregal:save-doc-pdf', String(name || '').slice(0,4096)),
     setupChromeExtension: () => ipcRenderer.invoke('gregal:chrome-extension'),
     // Complement de Word: 'install', 'remove' o 'status'.
     wordAddin: action => ipcRenderer.invoke('gregal:word-addin', action),
+    persistentRunning: running => ipcRenderer.send('gregal:persistent-running', running === true),
     // Notificació nativa quan la finestra no té focus.
     // open: què ha d'obrir si la persona la toca ("session:<id>", "novetat:<id>").
     notify: (title, body, open) => ipcRenderer.invoke("gregal:notify", { title, body, open: typeof open === 'string' ? open.slice(0, 210) : '' }),

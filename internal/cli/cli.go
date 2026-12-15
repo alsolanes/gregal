@@ -160,6 +160,7 @@ func Main(b Build) {
 	goalRounds := flag.Int("goal-rounds", 0, "with --goal: maximum rounds (default 4, at most 10)")
 	goalMinutes := flag.Int("goal-minutes", 0, "with --goal: time limit in minutes (default 60)")
 	goalCost := flag.Float64("goal-cost", 0, "with --goal: stop when the estimated cost reaches this many USD (0 = no limit)")
+	phoneFlag := flag.Bool("phone", false, "start a phone server on a trusted private network (interactive)")
 	serveFlag := flag.Bool("serve", false, "start the local web interface (chat and agent)")
 	portFlag := flag.String("port", defaultPort, "with --serve: listen port")
 	addrFlag := flag.String("addr", "", "with --serve: listen address (default 127.0.0.1; authentication required outside loopback)")
@@ -324,6 +325,18 @@ func Main(b Build) {
 		return
 	}
 
+	if *phoneFlag {
+		host, err := choosePhoneNetwork(os.Stdin, os.Stdout, cliLanguage(cfg), adrecesXarxa())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		if host == "" {
+			return
+		}
+		*serveFlag, *addrFlag = true, host
+	}
+
 	if *serveFlag {
 		if strings.TrimSpace(*dirFlag) != "" {
 			if err := os.Chdir(*dirFlag); err != nil {
@@ -368,7 +381,11 @@ func Main(b Build) {
 			tok = k
 		}
 		_, port, _ := net.SplitHostPort(addr)
-		fmt.Print(infoConnexio(cliLanguage(cfg), host, port, tok, strings.TrimSpace(os.Getenv("GREGAL_PUBLIC_URL")), len(cfg.Users) > 0, adrecesXarxa()))
+		publicURL := strings.TrimSpace(os.Getenv("GREGAL_PUBLIC_URL"))
+		if *phoneFlag {
+			publicURL = ""
+		}
+		fmt.Print(infoConnexio(cliLanguage(cfg), host, port, tok, publicURL, len(cfg.Users) > 0, adrecesXarxa()))
 		if *openFlag {
 			web.Open(strings.TrimSuffix(url, "/") + openPath)
 		}
@@ -392,6 +409,7 @@ func Main(b Build) {
 		shutdown := newServeShutdown(
 			srv.Stop,
 			func() { time.Sleep(cancelGrace) },
+			tools.StopOwnedBrowsers,
 			cleanupDescriptor,
 			func() { _ = lease.Release() },
 			cleanupLog,
@@ -399,6 +417,16 @@ func Main(b Build) {
 		shutdown.watchSignals()
 		if *lifelineFlag {
 			shutdown.watchLifeline(os.Stdin)
+		}
+		if *phoneFlag && tok != "" && len(cfg.Users) == 0 {
+			panel, closePanel, err := srv.StartPhonePanel(addr, cliLanguage(cfg))
+			if err == nil {
+				defer closePanel()
+				fmt.Println("Gregal Server · QR", panel)
+				openPhonePanel(panel)
+			} else {
+				fmt.Fprintln(os.Stderr, "Gregal Server · QR:", err)
+			}
 		}
 		if err := srv.Run(addr); err != nil {
 			fmt.Fprintln(os.Stderr, "gregal serve:", err)
@@ -790,11 +818,15 @@ func toMCPServers(cfg *config.Config) map[string]mcp.Server {
 func runInit(args []string) {
 	force := false
 	cfgPath := ""
-	for _, a := range args {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		switch {
 		case a == "--force":
 			force = true
-		case strings.HasPrefix(a, "--config="):
+		case a == "--config" && i+1 < len(args) && args[i+1] != "" && !strings.HasPrefix(args[i+1], "--"):
+			i++
+			cfgPath = args[i]
+		case strings.HasPrefix(a, "--config=") && a != "--config=":
 			cfgPath = strings.TrimPrefix(a, "--config=")
 		default:
 			fmt.Fprintf(os.Stderr, "gregal init: %s\n", cliText(configLanguage(cfgPath), "init.unknown_argument", a))

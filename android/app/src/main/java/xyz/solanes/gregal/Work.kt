@@ -203,7 +203,9 @@ private fun shellSegments(cmd: String): List<ShellSeg>? {
             when {
                 c == q -> q = null
                 q == '"' && (c == '`' || c == '$') -> return null
-                q == '"' && c == '\\' && next != null -> { w.append(next); i++ }
+                // In double quotes a backslash before a normal letter is literal.
+                // Stripping it turns a Windows path into one long filename.
+                q == '"' && c == '\\' && next != null && next in "\"\\$`" -> { w.append(next); i++ }
                 else -> w.append(c)
             }
             i++
@@ -211,6 +213,7 @@ private fun shellSegments(cmd: String): List<ShellSeg>? {
         }
         when {
             c == '\'' || c == '"' -> { q = c; has = true }
+            c == '\\' && w.length >= 2 && w[1] == ':' && w[0].isLetter() && next?.isLetterOrDigit() == true -> w.append(c)
             c == '\\' && next != null -> { w.append(next); has = true; i++ }
             // Expansions ($x, ${…}, $[…], $'…'), comentaris i substitucions: aquest
             // tallador no les entén com bash, així que l'ordre queda com a «Executa».
@@ -370,7 +373,8 @@ fun summarizeTool(name: String, args: String, lang: String = "ca"): ToolSum {
     val t = if (lang == "en") TOOL_EN else TOOL_CA
     val tool = name
     var label = t[tool] ?: tool
-    val o = MiniJson.obj(args) ?: return ToolSum(label, oneLine(args, 160))
+    val o = MiniJson.obj(args) ?: return ToolSum(label,
+        if (args.trimStart().startsWith("{")) "" else oneLine(args, 160))
     fun s(k: String) = o[k] as? String ?: ""
     fun n(k: String) = (o[k] as? Double)?.toInt() ?: 0
     var target = ""
@@ -386,9 +390,22 @@ fun summarizeTool(name: String, args: String, lang: String = "ca"): ToolSum {
                 else -> ""
             }
         }
-        "write" -> { target = s("path"); val c = lineCount(s("content")); if (c > 0) meta = "$c ${if (c == 1) t["line"] else t["lines"]}" }
-        "edit" -> { target = s("path"); meta = "+${lineCount(s("new_string"))} −${lineCount(s("old_string"))}" }
-        "patch" -> { target = s("path"); val c = (o["edits"] as? List<*>)?.size ?: 0; if (c > 0) meta = "$c ${if (c == 1) t["edit1"] else t["edits"]}" }
+        "write" -> {
+            target = s("path")
+            val c = if (o["summarized"] == true) n("lines") else lineCount(s("content"))
+            if (c > 0) meta = "$c ${if (c == 1) t["line"] else t["lines"]}"
+        }
+        "edit" -> {
+            target = s("path")
+            val added = if (o["summarized"] == true) n("added") else lineCount(s("new_string"))
+            val removed = if (o["summarized"] == true) n("removed") else lineCount(s("old_string"))
+            meta = "+$added −$removed"
+        }
+        "patch" -> {
+            target = s("path")
+            val c = (o["edits"] as? List<*>)?.size ?: n("edit_count")
+            if (c > 0) meta = "$c ${if (c == 1) t["edit1"] else t["edits"]}"
+        }
         "glob" -> { target = s("pattern"); if (s("dir").isNotEmpty()) meta = "${t["in"]} ${s("dir")}" }
         "symbols" -> { target = if (s("query").isNotEmpty()) "\"${oneLine(s("query"), 80)}\"" else ""; meta = listOf(s("kind"), s("file")).filter { it.isNotEmpty() }.joinToString(" · ") }
         "grep" -> {
@@ -526,9 +543,12 @@ fun toolChip(name: String, args: String, lang: String = "ca"): ToolChip {
         // El camí sencer (com opencode), no només el nom: amb tres «index.ts»
         // no se sap de quin projecte és.
         name == "edit" || name == "patch" -> shortPath(s.target) + if (s.meta.isNotEmpty()) " ${s.meta}" else ""
-        name == "write" -> lineCount(o["content"] as? String ?: "").let { n -> shortPath(s.target) + if (n > 0) " +$n" else "" }
+        name == "write" -> s.meta.substringBefore(' ').toIntOrNull().let { n ->
+            shortPath(s.target) + if (n != null && n > 0) " +$n" else ""
+        }
         name == "read" || name == "read_image" || name.startsWith("office_") || name.startsWith("pdf_") -> shortPath(s.target)
         name == "web_fetch" -> WEB_HOST.find(s.target)?.groupValues?.get(1) ?: s.target
+        name == "bash" && f == "read" -> s.target.split(", ").joinToString(", ") { base(it) }
         f == "git" && name == "bash" -> "git ${s.target}"
         f == "test" || f == "run" -> (o["command"] as? String ?: "").replace(CD_PREFIX, "")
         // Les eines sense verb propi (calendar, mail, profile…): el nom i els valors.

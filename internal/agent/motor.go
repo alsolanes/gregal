@@ -63,12 +63,13 @@ const (
 
 // Pas és una ordre amb el que cal per complir-la.
 type Pas struct {
-	Ordre  Ordre
-	Hist   []llm.Message
-	Calls  []llm.ToolCall
-	Call   llm.ToolCall
-	Text   string
-	Budget int
+	Ordre      Ordre
+	Hist       []llm.Message
+	Calls      []llm.ToolCall
+	Call       llm.ToolCall
+	Text       string
+	Budget     int
+	promptSize int // latest single-call usage plus the new observations
 	// Passos i Limit són per a la línia d'estat («agent 7/40»).
 	Passos int
 	Limit  int
@@ -203,6 +204,8 @@ type OpcionsTorn struct {
 	// demana «CONTINUA/FINAL», es fa la síntesi. El headless l'activa quan
 	// l'usuari passa --max-steps explícitament (un límit és un límit).
 	SenseAmpliacions bool
+	// SenseCaptura indica que aquest torn no ofereix cap eina per veure'n el resultat.
+	SenseCaptura bool
 	// RespondreAl: si és més gran que zero, en començar el pas següent a
 	// aquest nombre de passos el model rep un sol cop AvisRespondre. És per
 	// a les preguntes que ja porten l'informe de l'explorador (explore.go):
@@ -298,10 +301,12 @@ type Torn struct {
 	execsSenseTodo int
 	// Calibratge de tokens (P14): estimació del prompt del pas en curs i
 	// el comptador real abans de demanar-lo.
-	estPas      int
-	usPas       llm.Usage
-	usAmbPas    int
-	calibratPas bool
+	estPas        int
+	usPas         llm.Usage
+	usAmbPas      int
+	calibratPas   bool
+	lastStepUsage stepUsage
+	usageMessages int
 	// Recitació del checklist (P18): pas de l'última, i si cal després
 	// d'una compactació.
 	recitatAlPas  int
@@ -567,8 +572,8 @@ func (t *Torn) Seguent() Pas {
 	// les sortides d'eina més antigues fins que hi cap; les dues més noves
 	// es queden senceres.
 	if t.o.Finestra != nil && len(t.Hist) > 0 && len(t.Hist) <= KeepRecentOnCompact+1 && t.compactatAlPas != t.passos+1 {
-		_, budget := t.o.Finestra()
-		if budget > 0 && NeedsCompact(t.estima(t.histAmbSys()), budget) {
+		window, budget := t.o.Finestra()
+		if h := t.histAmbSys(); budget > 0 && NeedsCompact(t.estima(h), budget) && !t.keepMeasuredHistory(h, window) {
 			t.compactatAlPas = t.passos + 1
 			sys := ""
 			if t.o.SysPrompt != nil {
@@ -588,8 +593,8 @@ func (t *Torn) Seguent() Pas {
 	// Fer lloc també abans d'ampliar o sintetitzar: una tasca llarga pot
 	// haver cabut a cada pas i, tot i així, desbordar el context al resum.
 	if t.o.Finestra != nil && len(t.Hist) > KeepRecentOnCompact+1 && t.compactatAlPas != t.passos+1 {
-		_, budget := t.o.Finestra()
-		if budget > 0 && NeedsCompact(t.estima(t.histAmbSys()), budget) {
+		window, budget := t.o.Finestra()
+		if h := t.histAmbSys(); budget > 0 && NeedsCompact(t.estima(h), budget) && !t.keepMeasuredHistory(h, window) {
 			t.compactatAlPas = t.passos + 1
 			return t.pas(Pas{Ordre: OrdreCompacta, Budget: budget, Hist: t.histAmbSys()})
 		}
@@ -626,7 +631,8 @@ func (t *Torn) Seguent() Pas {
 	t.passos++
 	hist := t.histAmbSys()
 	t.preparaCalibratge(hist)
-	return t.pas(Pas{Ordre: OrdrePasModel, Hist: hist, Mecanic: t.mecanic})
+	predicted := t.nextPromptSize(hist, t.estPas, t.passos)
+	return t.pas(Pas{Ordre: OrdrePasModel, Hist: hist, Mecanic: t.mecanic, promptSize: predicted})
 }
 
 // model és el model del rol de l'agent ("" si el client no ho diu).
@@ -644,6 +650,7 @@ func (t *Torn) estima(h []llm.Message) int { return EstimaCalibrat(t.model(), h)
 // preparaCalibratge apunta l'estimació del prompt que surt ara i com
 // estava el comptador real, per comparar-los quan torni la resposta.
 func (t *Torn) preparaCalibratge(hist []llm.Message) {
+	t.usageMessages = len(hist)
 	t.estPas = llm.EstimateTokens(hist)
 	t.calibratPas = false
 	t.usPas, t.usAmbPas = llm.Usage{}, 0
@@ -661,6 +668,10 @@ func (t *Torn) CalibraPrompt(promptTokens int) {
 	}
 	t.calibratPas = true
 	CalibraTokens(t.model(), t.estPas, promptTokens)
+	if t.o.Rol != nil {
+		provider, model := t.o.Rol()
+		t.lastStepUsage = stepUsage{provider: provider, model: model, step: t.passos, messages: t.usageMessages, estimate: t.estPas, prompt: promptTokens}
+	}
 }
 
 // calibraDelComptador fa el mateix a partir del comptador del torn: si
@@ -675,6 +686,9 @@ func (t *Torn) calibraDelComptador() {
 		return
 	}
 	t.CalibraPrompt(u.PromptTokens - t.usPas.PromptTokens)
+	if t.lastStepUsage.step == t.passos {
+		t.lastStepUsage.completion = u.CompletionTokens - t.usPas.CompletionTokens
+	}
 }
 
 // revisa passa la crida en curs pel revisor automàtic (mode auto-review).
@@ -863,11 +877,17 @@ func (t *Torn) RepPas(content string, calls []llm.ToolCall, err error) []Event {
 	return t.RepPasRaonat(content, "", calls, err)
 }
 
-// RepPasRaonat és RepPas amb el reasoning_content que ha tornat el
-// proveïdor (llm.ReasoningCapture). Es desa al missatge assistant només si
-// porta crides d'eina: és el que els models de raonament exigeixen de
-// tornada dins de la cadena de crides (vegeu llm/reasoning.go).
+// RepPasCapturat conserva la resposta del proveïdor només dins de la
+// cadena en curs, també quan una guia allarga un pas que semblava final.
+func (t *Torn) RepPasCapturat(content string, capture *llm.ReasoningCapture, calls []llm.ToolCall, err error) []Event {
+	return t.repPas(content, "", capture, calls, err)
+}
+
 func (t *Torn) RepPasRaonat(content, reasoning string, calls []llm.ToolCall, err error) []Event {
+	return t.repPas(content, reasoning, nil, calls, err)
+}
+
+func (t *Torn) repPas(content, reasoning string, capture *llm.ReasoningCapture, calls []llm.ToolCall, err error) []Event {
 	if err != nil {
 		return t.repError(err)
 	}
@@ -885,12 +905,18 @@ func (t *Torn) RepPasRaonat(content, reasoning string, calls []llm.ToolCall, err
 	msg := llm.Message{Role: "assistant", Content: content, ToolCalls: calls}
 	if len(calls) > 0 {
 		msg.ReasoningContent = reasoning
+		capture.Attach(&msg)
 		t.textRetries = 0
 		t.cridaTallada = 0
 	}
 	t.Hist = append(t.Hist, msg)
 	if len(calls) == 0 {
-		return t.repFinal(content)
+		i := len(t.Hist) - 1
+		evs := t.repFinal(content)
+		if !t.acabat && i < len(t.Hist) {
+			capture.Attach(&t.Hist[i])
+		}
+		return evs
 	}
 	return t.repCrides(calls)
 }

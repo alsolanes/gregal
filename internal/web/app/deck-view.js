@@ -194,13 +194,13 @@
   // mateixos tipus, colors, etiquetes de dades, eixos, llegenda i títol. W i
   // H són la mida de la caixa en unitats de 1/1000 de l'ample de la
   // diapositiva, de manera que les lletres fan els punts del pptx.
-  function chartSVG(c, W, H) {
+  function chartSVG(c, W, H, compact = false) {
     const cats = c.categories || [], series = (c.series || []).filter(x => x && Array.isArray(x.values));
     if (!cats.length || !series.length) return '<p>' + esc(c.title || c.type || '') + '</p>';
     W = num(W);
     H = num(H);
     const type = String(c.type || 'column').toLowerCase(), pie = type === 'pie' || type === 'doughnut';
-    const pal = [THEME.primary, THEME.accent, THEME.accent2, THEME.muted, THEME.dark, '#A5A5A5'];
+    const pal = compact ? ['#174C60','#27AF96','#F9AB54','#5975DF','#BE5481','#638495','#924FBC','#CD6241'] : [THEME.primary, THEME.accent, THEME.accent2, THEME.muted, THEME.dark, '#A5A5A5'];
     const fmt = fmtNumber(c.num_format);
     const out = [];
     const text = (x, y, t, size, fill, o = {}) => out.push('<text x="' + num(x) + '" y="' + num(y) + '" font-size="' + num(size * PT) + '"' +
@@ -237,7 +237,7 @@
         }
       });
     }
-    const labels = cats.length * series.length <= 12;
+    const labels = !compact && cats.length * series.length <= 12;
     if (pie) {
       const vals = series[0].values.map(v => Math.max(0, Number(v) || 0)), sum = vals.reduce((a, b) => a + b, 0) || 1;
       const cx = W / 2, cy = (top + bottom) / 2, r = Math.max(1, Math.min(W - 2 * pad, bottom - top) / 2), r0 = type === 'doughnut' ? r * 0.55 : 0;
@@ -264,11 +264,11 @@
     const all = series.flatMap(x => x.values.map(Number).filter(Number.isFinite));
     const bar = type === 'bar', line = type === 'line';
     // L'eix de valors d'unes barres horitzontals és llarg: hi caben més divisions.
-    const sc = niceScale(Math.min(...all), Math.max(...all), bar ? 8 : 5);
+    const sc = niceScale(Math.min(...all), Math.max(...all), compact ? 4 : bar ? 8 : 5);
     // Eixos: les categories a sota (a l'esquerra en barres horitzontals), els valors a l'altre.
     const valW = Math.max(...sc.ticks.map(v => tw(fmt(v), 13))) + 6 * PT;
     const catW = bar ? Math.max(...cats.map(x => tw(x, 14))) + 6 * PT : 0;
-    const x0 = pad + (bar ? catW : valW), x1 = W - pad, y0 = top + (labels && !bar ? 14 * PT * 1.2 : 0), y1 = bottom - (bar ? 13 : 14) * PT * 1.4;
+    const x0 = pad + (bar ? catW : valW), x1 = W - pad - (compact && bar ? valW/2 : 0), y0 = top + (labels && !bar ? 14 * PT * 1.2 : 0), y1 = bottom - (bar ? 13 : 14) * PT * 1.4;
     const span = sc.max - sc.min || 1;
     const vx = v => x0 + (v - sc.min) / span * (x1 - x0), vy = v => y1 - (v - sc.min) / span * (y1 - y0);
     for (const v of sc.ticks) {
@@ -512,19 +512,91 @@
     const slides = new Map(); // id → {slide, version}: l'últim que se'n sap
     const base = doc.version;
     let version = doc.version, editing = null, current = '', dragged = null;
+    const studioAPI = D.defaultView?.gregalDeckWorkspace;
+    let studio,disposed=false;
+    const pending = new Set();
+    const status = code => { if(!disposed)edit.status?.(code,version); };
+    const dirtyForm = () => editing && (editing.conflict||JSON.stringify(read(editing))!==editing.opened);
+    const dirty = () => !!(pending.size||dirtyForm()||studio?.dirty);
+    function job(fn){
+      if(disposed)return Promise.resolve(false);
+      status('saving');
+      let work;
+      try{work=Promise.resolve(fn());}catch(e){work=Promise.reject(e);}
+      pending.add(work);
+      const finish=()=>{
+        pending.delete(work);
+        if(!pending.size)studio?.sync();
+      };
+      return work.then(result=>{
+        finish();
+        if(result===false)status('error');
+        else status(pending.size?'saving':dirty()?'pending':'saved');
+        return result;
+      },err=>{
+        finish();status('error');
+        if(!disposed)edit.error(err.message||String(err));
+        return false;
+      });
+    }
+    async function flush(){
+      if(disposed)return false;
+      while(pending.size){
+        const results=await Promise.allSettled([...pending]);
+        if(results.some(s=>s.status==='rejected'||s.value===false)||disposed)return false;
+      }
+      if(studio&&!await studio.flush())return false;
+      if(editing&&!await leave())return false;
+      return !disposed&&!dirty();
+    }
+    const ids=()=>Array.from(list.children,e=>e.dataset?.id).filter(id=>slides.has(id));
+    const setFocus=id=>{
+      if(!slides.has(id))return;
+      if(current!==id)selected=null;
+      current=id;studio?.sync();
+    };
+    const latest=(id,b)=>{
+      if(!b||!slides.has(id)||slides.get(id).version>b.version)return;
+      slides.set(id,{slide:b.slide||{},version:b.version});
+    };
+    function logChange(id,before,after,travel){
+      let t=undoMoves.get(id);
+      if(!t||before.version!==t.version)t={undo:[],redo:[]};
+      if(travel)t[travel].pop();
+      else t.redo=[];
+      const stack=t[travel==='undo'?'redo':'undo'];
+      stack.push(before.slide);
+      if(stack.length>50)stack.shift();
+      t.version=after.version;
+      undoMoves.set(id,t);
+    }
+    function canUndo(id,key='undo'){
+      const state=undoMoves.get(id);
+      return !!(state&&state.version===slides.get(id)?.version&&state[key]?.length);
+    }
+    function travel(id,key='undo'){
+      if(!canUndo(id,key))return Promise.resolve(false);
+      return update(id,()=>undoMoves.get(id)[key].at(-1),tx('No s’ha pogut desfer','Could not undo'),key);
+    }
+    if(studioAPI)current=doc.blocks[0]?.id||'';
     // images posa a les <img> d'una imatge del document l'URL que en dona edit.image.
     // Els fons (data-doc-bg) igual, com a background-image.
     const images = e => {
+      const tasks=[];
       const load = (src, set) => {
         const name = docImage(src);
-        if (name && edit.image) edit.image(name).then(set, err => edit.error(err.message || String(err)));
+        if (name && edit.image) tasks.push(edit.image(name).then(set, err => edit.error(err.message || String(err))));
       };
       for (const img of e.querySelectorAll?.('img[data-doc-image]') || []) load(img.dataset.docImage, url => { img.src = url; });
       for (const sl of e.querySelectorAll?.('[data-doc-bg]') || []) load(sl.dataset.docBg, url => { sl.style.backgroundImage = 'url(' + JSON.stringify(url) + ')'; });
+      return Promise.all(tasks);
     };
     let selected = null;
     const undoMoves = new Map();
     const paint = (e, id) => {
+      if(disposed||studio?.hold(id))return;
+      if(studioAPI&&current!==id){e.dataset.stale='true';return;}
+      if(studioAPI)delete e.dataset.stale;
       e.innerHTML = slideHTML(slides.get(id).slide, render);
       images(e);
       if (e.querySelector?.('.slide')) layoutTools(e,id);
@@ -543,9 +615,12 @@
       e.onclick = ev => {
         if (dragged?.el === e && Date.now() - dragged.at < 500) { dragged = null; return; }
         if (editing?.el === e || ev.target?.closest?.('form, a, .deck-tools, .ds-handle')) return;
+        if(studio?.hold(b.id))return;
         const part = ev.target?.closest?.('[data-box]');
+        if(part&&ev.detail===2&&studio?.inline(part,b.id))return;
         if (part && ev.detail !== 2) { selectPart(e,b.id,part.dataset.box); return; }
         if (!part && selected?.id===b.id) { selectPart(e,b.id,null); return; }
+        if (studio)return studio.details(b.id);
         if (!editing) return open(b.id);
         return leave().then(ok => { if (ok) open(b.id); });
       };
@@ -587,7 +662,7 @@
     // arrossegada a la barra, també.
     const bar = el('div', 'deck-add');
     const pick = el('select');
-    pick.setAttribute('aria-label', tx('Layout de la diapositiva nova', 'Layout of the new slide'));
+    pick.setAttribute('aria-label', tx('Disposició de la diapositiva nova', 'Layout of the new slide'));
     for (const [k, [ca, en]] of Object.entries(LAYOUTS)) {
       const o = el('option', '', tx(ca, en));
       o.value = k;
@@ -679,7 +754,7 @@
       const sec = (ca, en) => { const f = el('fieldset', 'deck-extra'); f.append(el('legend', '', tx(ca, en))); form.insertBefore(f, before); return f; };
       const bgBox = sec('Fons', 'Background');
       me.extrasAt = bgBox;
-      const bgColor = colorPicker(me.slide.background?.color, tx('El del layout', 'From the layout'), false);
+      const bgColor = colorPicker(me.slide.background?.color, tx('El de la diapositiva', 'From the layout'), false);
       const cl = el('label', '', tx('Color', 'Colour'));
       cl.append(bgColor);
       const image = el('input');
@@ -747,7 +822,8 @@
     }
 
     function open(id) {
-      if (editing && !editing.saving) close(editing);
+      if(disposed||!slides.has(id)||editing?.saving)return;
+      if (editing) close(editing);
       current = id;
       const e = els.get(id), slide = slides.get(id).slide;
       const me = { id, el: e, slide, layout: slide.layout, base: slides.get(id).version, fields: {}, conflict: false, saving: false, reset: false,
@@ -760,14 +836,14 @@
         layout.append(o);
       }
       layout.value = slide.layout;
-      const pickLabel = el('label', '', tx('Layout', 'Layout'));
+      const pickLabel = el('label', '', tx('Disposició', 'Layout'));
       pickLabel.append(layout);
       const btn = (text, fn) => { const b = el('button', '', text); b.type = 'button'; b.onclick = fn; return b; };
       const row = el('div', 'deck-form-buttons');
       row.append(btn(tx('Desa', 'Save'), () => save(me)), btn(tx('Cancel·la', 'Cancel'), () => close(me)));
       // Si s'han mogut elements, es pot tornar a les posicions del layout.
       if (slide.boxes && Object.keys(slide.boxes).length) {
-        const reset = btn(tx('Torna a les posicions del layout', 'Reset positions'), () => { me.reset = true; reset.remove(); });
+        const reset = btn(tx('Torna a les posicions inicials', 'Reset positions'), () => { me.reset = true; reset.remove(); });
         row.append(reset);
       }
       row.append(btn(tx('Esborra la diapositiva', 'Delete slide'), () => remove(me)));
@@ -782,6 +858,7 @@
         for (const k of [...(FIELDS[me.layout] || []), 'notes']) {
           const label = el('label', '', tx(...LABELS[k === 'bullets' && LAYOUT_BOXES[me.layout] ? 'items' : k]));
           const f = el(LONG.includes(k) ? 'textarea' : 'input');
+          f.dataset.field=k;
           f.value = old[k] ? old[k].value : k === 'bullets' ? (me.slide.bullets || []).join('\n') : me.slide[k] || '';
           if (LONG.includes(k)) f.rows = f.value.split('\n').length + 1;
           if (k === 'image') {
@@ -816,9 +893,12 @@
       form.ondrop = ev => { if (take(ev.dataTransfer?.files)) ev.preventDefault(); };
       me.form = form;
       me.opened = JSON.stringify(read(me));
-      e.innerHTML = '';
-      e.append(form);
       editing = me;
+      if(studio)studio.form(me);
+      else {
+        e.innerHTML = '';
+        e.append(form);
+      }
       Object.values(me.fields)[0]?.focus();
       return me;
     }
@@ -847,43 +927,50 @@
 
     function close(me) {
       if (editing === me) editing = null;
+      studio?.dismiss(me);
+      if(disposed)return;
       if (slides.has(me.id)) paint(me.el, me.id);
       else { me.el.remove(); els.delete(me.id); }
       syncEmpty();
+      studio?.sync();
+      status(dirty()?'pending':'saved');
     }
 
     // send fa una crida de l'editor; done rep la resposta d'un 200, i
     // failed, si hi és, encapçala els errors.
-    async function send(me, call, done, failed) {
-      if (me.saving) return;
-      me.saving = true;
-      const fail = m => edit.error(failed ? failed + ': ' + m : m);
-      let r;
-      try {
-        r = await call();
-      } catch (err) {
-        // El formulari es queda com està per tornar-ho a provar.
-        fail(err.message || String(err));
-        return;
-      } finally {
-        me.saving = false;
-      }
-      if (r.status === 409) { conflict(me, r.body.block); return; }
-      if (r.status !== 200) { fail(r.body.error || String(r.status)); return; }
-      done(r.body);
-      close(me);
+    function send(me, call, done, failed) {
+      if(me.saving)return me.saving;
+      me.form.inert=true;
+      me.saving=job(async()=>{
+        const r=await call();
+        if(disposed)return false;
+        if(r.status===409&&r.body.block){conflict(me,r.body.block);return false;}
+        if(r.status!==200)throw Error((failed?failed+' · ':'')+(r.body.error||r.status));
+        version=Math.max(version,r.body.version||0);
+        done(r.body);
+        close(me);
+        return true;
+      }).finally(()=>{
+        me.saving=false;
+        me.form.inert=false;
+        if(me.conflict)status('conflict');
+      });
+      return me.saving;
     }
-
     function save(me) {
-      const s = read(me);
-      // Sense tocar no es desa: el que s'ha obert pot ser més vell que el de l'agent.
-      if (!me.conflict && JSON.stringify(s) === me.opened) { close(me); return Promise.resolve(); }
-      return send(me, () => edit.put(me.id, s, me.base), b => slides.set(me.id, { slide: b.block.slide, version: b.block.version }));
+      const s=read(me),before=slides.get(me.id);
+      if(!me.conflict&&JSON.stringify(s)===me.opened){close(me);return Promise.resolve(true);}
+      return send(me,()=>edit.put(me.id,s,me.base),b=>{
+        if(before&&before.version===me.base)logChange(me.id,before,b.block);
+        latest(me.id,b.block);
+      });
     }
-
     function remove(me) {
-      return send(me, () => edit.del(me.id, me.base), () => { slides.delete(me.id); if (current === me.id) current = ''; },
-        tx("No s'ha pogut esborrar la diapositiva", 'Could not delete the slide'));
+      if(studio&&!confirm(tx('Vols suprimir la diapositiva?','Delete this slide?')))return false;
+      return send(me,()=>edit.del(me.id,me.base),()=>{
+        slides.delete(me.id);undoMoves.delete(me.id);
+        if(current===me.id)current='';
+      },tx('No s’ha pogut esborrar la diapositiva','Could not delete the slide'));
     }
 
     // leave deixa el formulari obert per anar a una altra diapositiva: el
@@ -891,7 +978,8 @@
     // la persona triï entre desar-lo (trepitja l'agent) i cancel·lar-lo.
     async function leave() {
       const me = editing;
-      if (!me || me.saving) return true;
+      if (!me) return true;
+      if(me.saving)return me.saving;
       if (me.conflict) { Object.values(me.fields)[0]?.focus(); return false; }
       await save(me);
       return editing !== me;
@@ -913,58 +1001,78 @@
     // insert posa una diapositiva buida del layout (o la diapositiva
     // slide, sense formulari) després de l'actual (la darrera oberta, o la
     // darrera de totes) i n'obre el formulari.
-    async function insert(layout, slide) {
-      if (!(await leave())) return;
-      const after = els.has(current) ? current : [...els.keys()].at(-1) || '';
-      let r;
-      try {
-        r = await edit.post(after, slide || { layout });
-      } catch (err) {
-        edit.error(err.message || String(err));
-        return;
-      }
-      if (r.status !== 200) { edit.error(r.body.error || String(r.status)); return; }
-      let at = after;
-      for (const b of r.body.blocks) {
-        ctl.apply({ op: 'insert', block: b, after: at, version: r.body.version });
-        at = b.id;
-      }
-      if (slide) current = at;
-      else open(at);
+    async function insert(layout,slide){
+      if(!await flush())return false;
+      const after=els.has(current)?current:ids().at(-1)||'';
+      return job(async()=>{
+        const r=await edit.post(after,slide||{layout});
+        if(disposed)return false;
+        if(r.status!==200)throw Error(r.body.error||String(r.status));
+        let at=after;
+        for(const b of r.body.blocks){
+          ctl.apply({op:'insert',block:b,after:at,version:r.body.version});
+          at=b.id;
+        }
+        setFocus(at);
+        if(!slide)open(at);
+        return true;
+      });
     }
 
-    // update desa un canvi d'una diapositiva fet sense formulari (una
-    // caixa moguda, una imatge deixada a sobre): es veu de seguida i, si el
-    // servidor no el vol, torna a ser el d'abans. Un 409 ensenya la de
-    // l'agent. Els canvis d'una mateixa vista van un rere l'altre perquè
-    // cadascun parteixi de la versió que ha deixat l'anterior.
-    let queue = Promise.resolve();
-    function update(id, change, failed, undoing = false) {
-      queue = queue.then(async () => {
-        const cur = slides.get(id);
-        if (!cur) return;
-        if (undoing && undoMoves.get(id)?.version !== cur.version) return;
-        const slide = change(cur.slide);
-        slides.set(id, { slide, version: cur.version });
-        repaint(id);
-        let r;
-        try {
-          r = await edit.put(id, slide, cur.version);
-        } catch (err) {
-          r = { status: 0, body: { error: err.message || String(err) } };
+    async function arrange(id,position){
+      if(!await flush())return false;
+      const order=ids(),from=order.indexOf(id);
+      if(from<0||position===from||position<0||position>=order.length)return false;
+      order.splice(from,1);
+      const after=position?order[position-1]:'';
+      return job(async()=>{
+        const result=await edit.move(id,after,version);
+        if(disposed)return false;
+        if(result.status!==200)throw Error(result.body.error||String(result.status));
+        const book=result.body;
+        if(book.version>=version){
+          for(const b of book.blocks)latest(b.id,b);
+          ctl.apply({op:'order',order:book.blocks.map(b=>b.id),version:book.version});
         }
-        if (r.status === 200 || r.status === 409) {
-          if (r.status===200 && !undoing) undoMoves.set(id,{slide:cur.slide,version:r.body.block.version});
-          else undoMoves.delete(id);
-          slides.set(id, { slide: r.body.block.slide || {}, version: r.body.block.version });
-          if (r.status === 409) edit.error(tx("L'agent havia canviat aquesta diapositiva: torna-ho a fer", 'The agent had changed this slide: do it again'));
-        } else {
-          if (slides.get(id)?.slide === slide) slides.set(id, cur);
-          edit.error(failed + ': ' + (r.body.error || r.status));
-        }
-        repaint(id);
+        setFocus(id);
+        return true;
       });
-      return queue;
+    }
+
+    // One edit at a time. Out-of-order HTTP replies must not overwrite
+    // a newer slide already seen on the live stream.
+    let queue=Promise.resolve();
+    function update(id,change,failed,travelKey){
+      return job(()=>{
+        const step=queue.then(async()=>{
+          const cur=slides.get(id);
+          if(disposed||!cur)return false;
+          if(travelKey&&!canUndo(id,travelKey))return false;
+          const slide=change(cur.slide);
+          if(!slide)return false;
+          slides.set(id,{slide,version:cur.version});
+          repaint(id);
+          let r;
+          try{r=await edit.put(id,slide,cur.version);}
+          catch(e){r={status:0,body:{error:e.message||String(e)}};}
+          if(disposed)return false;
+          if(r.status===200){
+            version=Math.max(version,r.body.version||0);
+            logChange(id,cur,r.body.block,travelKey);
+            latest(id,r.body.block);
+          }else if(r.status===409&&r.body.block){
+            undoMoves.delete(id);latest(id,r.body.block);
+            edit.error(tx('L’assistent ha canviat la diapositiva. Revisa-la i torna-ho a provar.','The agent had changed this slide. Review it and try again.'));
+          }else{
+            if(slides.get(id)?.slide===slide)slides.set(id,cur);
+            edit.error((failed||tx('No s’ha desat','Could not save'))+': '+(r.body.error||r.status));
+          }
+          repaint(id);
+          return r.status===200;
+        });
+        queue=step.catch(()=>{});
+        return step;
+      });
     }
 
     // place desa la caixa b (fraccions de la diapositiva) de l'element
@@ -1064,10 +1172,10 @@
         const t=[...e.querySelectorAll('[data-box]')].find(x=>x.dataset.box===part.value);
         if(t){const {w,h}=bounds(e,t,id);place(id,part.value,{x:round((1-w)/2),y:round((1-h)/2),w,h},looseBoxes(e.querySelector('.slide')));}
       },'ds-center');
-      const undo=button('↶',()=>update(id,()=>undoMoves.get(id).slide,tx('No s’ha pogut desfer','Could not undo'),true));
+      const undo=button('↶',()=>travel(id));
       undo.title=tx('Desfés el darrer canvi de disseny','Undo last design change');
       undo.setAttribute('aria-label',undo.title);
-      undo.disabled=undoMoves.get(id)?.version!==slides.get(id).version;
+      undo.disabled=!canUndo(id);
       const styles=el('div','ds-motifs');
       const active=s.shapes?.find(x=>x.motif)?.motif||'';
       for(const [key,name] of [['',tx('Original','Original')],['orbit',tx('Òrbita','Orbit')],['press',tx('Editorial','Editorial')],['tide',tx('Onada','Wave')]]){
@@ -1080,7 +1188,7 @@
         b.title=name;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(active===key));
         styles.append(b);
       }
-      tools.append(part,center,undo,styles,button(tx('Edita','Edit'),async()=>{if(await leave())open(id);}));
+      tools.append(part,center,undo,styles,button(tx('Edita','Edit'),async()=>{if(studio)return studio.details(id);if(await leave())open(id);}));
       e.prepend(tools);
       highlight(e,id);
     }
@@ -1089,7 +1197,7 @@
     // mig el mou, i per una vora el redimensiona. Un clic sense moure's obre
     // el formulari com sempre.
     function grab(ev, id, e) {
-      if (ev.button !== 0 || editing?.el === e || ev.target?.closest?.('a')) return;
+      if (ev.button !== 0 || editing?.el === e || ev.target?.closest?.('a')||studio?.hold(id)) return;
       const edge=ev.target?.dataset?.edge;
       const t = edge ? [...e.querySelectorAll('[data-box]')].find(x=>x.dataset.box===selected?.role) : ev.target?.closest?.('[data-box]'), sl = e.querySelector?.('.slide');
       if (!t || !sl) return;
@@ -1153,6 +1261,28 @@
     const ctl = {
       get version() { return version; },
       get editing() { return editing; },
+      get current() {return current;},
+      get dirty() {return dirty();},
+      get busy() {return pending.size>0;},
+      get order() {return ids();},
+      flush, insert, arrange,update,read,travel,canUndo,setFocus,status,
+      drop(){
+        if(!slides.has(current))return false;
+        const id=current,v=slides.get(id).version;
+        return job(async()=>{
+          const r=await edit.del(id,v);
+          if(r.status!==200)throw Error(r.body.error||tx('No s’ha pogut suprimir la diapositiva.','Could not delete the slide.'));
+          ctl.apply({op:'delete',block:{id},version:r.body.version});
+          if(!slides.size){current='';studio?.sync();}
+          return true;
+        });
+      },
+      draw(id){const e=els.get(id);if(e&&slides.has(id))paint(e,id);},
+      clear(){selected=null;},
+      print:()=>studio?.print(),
+      locate:({block})=>{if(!studio||!slides.has(block))return false;studio.goto(block);return true;},
+      selection:()=>({block:current,quote:(slides.get(current)?.slide.title||tx('Diapositiva ','Slide ')+(ids().indexOf(current)+1)).slice(0,240)}),
+      destroy(){disposed=true;studio?.destroy();},
       open,
       place,
       addImage,
@@ -1161,7 +1291,15 @@
       // apply aplica un event `block` com doc-view.js: la diapositiva que la
       // persona edita no es repinta, el formulari es queda com està.
       apply(c) {
-        if (c.version <= base) return false;
+        if (c.version <= base || disposed) return false;
+        if(c.op==='order'){
+          if(c.version<version||c.order?.length!==slides.size||!c.order.every(id=>els.has(id)))return false;
+          version=c.version;
+          if(c.order.length)list.replaceChildren(...c.order.map(id=>els.get(id)));
+          studio?.sync();
+          return true;
+        }
+        if(!c.block)return false;
         version = Math.max(version, c.version);
         const id = c.block.id, e = els.get(id);
         const mine = editing?.id === id;
@@ -1169,16 +1307,22 @@
           const ref = c.after ? els.get(c.after)?.nextSibling : list.firstChild;
           list.insertBefore(make(c.block), ref || null);
         } else if (c.op === 'replace' && e) {
-          slides.set(id, { slide: c.block.slide || {}, version: c.block.version });
+          if(c.block.version<slides.get(id)?.version)return false;
+          latest(id,c.block);
           if (!mine) paint(e, id);
         } else if (c.op === 'delete' && e) {
-          slides.delete(id);
+          slides.delete(id);undoMoves.delete(id);
           if (!mine) { e.remove(); els.delete(id); }
         }
         syncEmpty();
+        studio?.sync();
         return true;
       },
     };
+    if(studioAPI){
+      studio=studioAPI.mount({box,edit,render,ctl,slides,els,list,bar,images,tx});
+      studio.sync();
+    }
     return ctl;
   }
 

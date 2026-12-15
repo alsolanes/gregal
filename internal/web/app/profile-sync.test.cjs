@@ -28,7 +28,7 @@ test('after signing in, the account profile is pulled and applied (newest wins)'
     // Abans d'entrar no hi ha api; després, la de la sessió nova.
     api: undefined,
   };
-  await import(pathToFileURL(path.join(__dirname, 'profile-sync.js')).href);
+  const {sync} = await import(pathToFileURL(path.join(__dirname, 'profile-sync.js')).href);
   assert.ok(listeners['gregal:login'], 'profile-sync listens for gregal:login');
 
   window.api = async (url, opts = {}) => {
@@ -41,4 +41,20 @@ test('after signing in, the account profile is pulled and applied (newest wins)'
   assert.equal(localStorage.getItem('gregal_tema'), 'dark', 'the account has the newer theme');
   assert.equal(localStorage.getItem('gregal_idioma'), 'en');
   assert.equal(reloads, 1, 'the page reloads once to paint the new theme');
+  const events=[];
+  document.dispatchEvent=e=>events.push(e);
+  let t=6000;
+  window.api=async()=>({ok:true,json:async()=>({keys:['gregal_tema'],prefs:{gregal_tema:{v:'light',t}}})});
+  document.querySelector=()=>({open:true});
+  await sync();
+  assert.equal(reloads,1,'never reload a setup dialog');
+  assert.equal(localStorage.getItem('gregal_tema'),'light');
+  assert.deepEqual(events[0].detail,['gregal_tema']);
+  document.querySelector=()=>null;
+  listeners.input.forEach(fn=>fn({isTrusted:true}));
+  t++;
+  window.api=async()=>({ok:true,json:async()=>({keys:['gregal_tema'],prefs:{gregal_tema:{v:'dark',t}}})});
+  await sync();
+  assert.equal(reloads,1,'never reload once the visitor is typing');
+  assert.equal(events.at(-1).type,'gregal:profile-sync');
 });

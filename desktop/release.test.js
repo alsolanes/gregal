@@ -44,6 +44,18 @@ test('the Windows installer adds no separate Vents shortcut and removes the old 
   assert.ok(install.includes(String.raw`Delete "$DESKTOP\Gregal Vents.lnk"`));
 });
 
+test('Gregal Server is an opt-in Start menu shortcut to the packaged backend', () => {
+  const pkg = require('./package.json');
+  const nsh = fs.readFileSync(path.join(__dirname, 'build', 'installer.nsh'), 'utf8');
+  const launcher = pkg.build.extraResources.find(entry => entry.to === 'phone-server.cmd');
+  assert.ok(launcher);
+  assert.ok(nsh.includes(String.raw`CreateShortCut "$SMPROGRAMS\Gregal Server.lnk" "$INSTDIR\resources\phone-server.cmd"`));
+  assert.ok(nsh.includes(String.raw`Delete "$SMPROGRAMS\Gregal Server.lnk"`));
+  const cmd = fs.readFileSync(path.join(__dirname, launcher.from), 'utf8');
+  assert.ok(cmd.includes(String.raw`"%~dp0backend\gregal.exe" --phone`));
+  assert.doesNotMatch(cmd, /0\.0\.0\.0|--token|netsh/i);
+});
+
 test('the app opens the Vents, also when started with the old --vents switch', () => {
   const vm = require('node:vm');
   const { createRequire } = require('node:module');

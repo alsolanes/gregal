@@ -108,6 +108,9 @@ internal fun FeinesButton(lang: String, running: Int, onClick: () -> Unit) {
 @Composable
 internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val lang by vm.idioma.collectAsState()
+    val origin by vm.conn.collectAsState()
+    var persistent by rememberSaveable(origin) { mutableStateOf(false) }
+    val tabs = androidx.compose.runtime.key(origin) { androidx.compose.runtime.saveable.rememberSaveableStateHolder() }
     val tasks by vm.windTasks.collectAsState()
     val tasksError by vm.windTasksError.collectAsState()
     val asks by vm.windAsks.collectAsState()
@@ -117,7 +120,8 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     var removing by remember { mutableStateOf<WindTask?>(null) }
     LaunchedEffect(Unit) { vm.loadAutomations("") }
     // En directe mentre la mires: amb feina en marxa cada 4 s, si no cada 20 s.
-    LifecyclePoll(vm.conn.collectAsState().value) {
+    LifecyclePoll(origin, persistent) {
+        if (persistent) return@LifecyclePoll
         while (true) {
             vm.loadWindTasks(); vm.loadWindAsks()
             kotlinx.coroutines.delay(if (vm.windTasks.value.orEmpty().any { it.running }) 4_000 else 20_000)
@@ -140,6 +144,17 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             Column(Modifier.fillMaxSize().testTag("feina-screen")) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    PairTabs(listOf(false to if (lang == "en") "Activity" else "Activitat", true to "Persistent"), persistent) {
+                        persistent = it
+                    }
+                }
+                if (persistent) {
+                    tabs.SaveableStateProvider("persistent") {
+                        key(origin) { PersistentScreen(origin, lang, onBack = { persistent = false }) }
+                    }
+                    return@Column
+                }
                 val list = tasks
                 val programat = autos[""]?.items.orEmpty()
                 val running = list.orEmpty().filter { it.running }

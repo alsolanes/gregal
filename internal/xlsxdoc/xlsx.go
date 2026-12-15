@@ -1002,3 +1002,53 @@ func rangeLen(ref string) int {
 	}
 	return (c2 - c1 + 1) * (r2 - r1 + 1)
 }
+
+// Number recognises the numeric and percentage notation accepted by
+// SetString. The value is the stored number, not the formatted display.
+func Number(input string) (float64, bool, bool) {
+	t := strings.TrimSpace(input)
+	n, ok := parseNumber(t)
+	percent := ok && strings.HasSuffix(t, "%")
+	if percent {
+		n /= 100
+	}
+	return n, percent, ok
+}
+
+// DisplayInput handles literals without constructing a workbook. Delegate
+// formulas, percentages and high precision rounding to the workbook engine.
+func DisplayInput(input string) (string, bool) {
+	t := strings.TrimSpace(input)
+	if t == "" {
+		return "", true
+	}
+	if t[0] == '=' && len(t) > 1 {
+		return "", false
+	}
+	if t[0] == '\'' {
+		return t[1:], true
+	}
+	if n, p, ok := Number(t); ok {
+		if p {
+			return "", false
+		}
+		v := strconv.FormatFloat(n, 'f', -1, 64)
+		if len(v) > 15 {
+			return "", false
+		}
+		return v, true
+	}
+	switch strings.ToLower(t) {
+	case "true", "cert":
+		return "TRUE", true
+	case "false", "fals":
+		return "FALSE", true
+	}
+	return input, true
+}
+
+// AddRangeChart takes its headers from the first row and categories from
+// the first column. Series remain linked to the worksheet in Excel.
+func AddRangeChart(f *excelize.File, sheet string, ch ChartSpec, c0, r0, c1, r1 int) error {
+	return addChart(f, sheet, ch, 0, "", c1-c0+1, r1-r0+1, c0, r0, []string{"087B85", "E28B40", "425CAD", "6FA974", "CD536B", "974BB0"})
+}

@@ -62,6 +62,7 @@ type activeAgent struct {
 }
 
 type Server struct {
+	phone     *phonePairing // only configured by --phone before serving
 	docUndo   *docUndoPoint // últim torn de Docs, protegit per mu
 	cfg       *config.Config
 	cfgPath   string
@@ -352,6 +353,7 @@ func (h *Hub) Run(addr string) error {
 	bg := gregalBackground()
 	if bg {
 		go s.jobLoop(context.Background())
+		go s.newsLoop(context.Background())
 		go s.maintLoop(context.Background())
 		go s.monitorLoop(context.Background())
 	}
@@ -464,6 +466,7 @@ func (s *Server) StartBackground(ctx context.Context) <-chan struct{} {
 		s.Hub().startPlugins(ctx)
 		if gregalBackground() {
 			go s.maintLoop(ctx)
+			go s.newsLoop(ctx)
 			go s.monitorLoop(ctx)
 			s.jobLoop(ctx)
 		} else {
@@ -577,10 +580,15 @@ func (h *Hub) mux() *http.ServeMux {
 			http.NotFound(w, r)
 			return
 		}
-		// Com la pàgina principal: el navegador i la vora de Cloudflare han de revalidar els mòduls,
-		// no servir-ne còpies velles.
+		// Quan el fitxer porta la versió completa d'aquesta web, canviar
+		// d'espai no demana de nou tots els mòduls. L'HTML, les peticions
+		// sense versió i les d'una pàgina antiga es revaliden sempre.
 		etag := `"` + fmt.Sprintf("%x", md5.Sum(raw)) + `"`
-		w.Header().Set("Cache-Control", "no-cache, s-maxage=0, must-revalidate, proxy-revalidate")
+		if r.URL.RawQuery == "fgv="+versioAssets && linkedUI() != "" {
+			w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache, s-maxage=0, must-revalidate, proxy-revalidate")
+		}
 		w.Header().Set("ETag", etag)
 		if r.Header.Get("If-None-Match") == etag {
 			w.WriteHeader(http.StatusNotModified)
@@ -635,8 +643,19 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/docs", h.route((*Server).handleDocs))
 	handle("/api/docs/theme", h.global((*Server).handleDocTheme))
 	handle("/api/docs/import", h.route((*Server).handleDocImport))
+	handle("/api/docs/library", h.route((*Server).handleDocLibrary))
+	handle("/api/docs/trash", h.route((*Server).handleDocTrash))
 	handle("/api/docs/{id}", h.route((*Server).handleDoc))
 	handle("/api/docs/{id}/duplicate", h.route((*Server).handleDocDuplicate))
+	handle("/api/docs/{id}/recover", h.route((*Server).handleDocRecover))
+	handle("/api/docs/{id}/versions", h.route((*Server).handleDocVersions))
+	handle("/api/docs/{id}/rephrase", h.route((*Server).handleDocRephrase))
+	handle("/api/docs/{id}/suggestions", h.route((*Server).handleDocSuggestions))
+	handle("/api/docs/{id}/comments", h.route((*Server).handleDocComments))
+	handle("/api/docs/{id}/paper", h.route((*Server).handleDocPaper))
+	handle("/api/docs/{id}/move", h.route((*Server).handleDocMove))
+	handle("/api/docs/{id}/grid", h.route((*Server).handleDocGrid))
+	handle("/api/docs/{id}/text", h.route((*Server).handleDocText))
 	handle("/api/docs/{id}/stream", h.route((*Server).handleDocStream))
 	handle("/api/docs/{id}/export", h.route((*Server).handleDocExport))
 	// L'assistent del costat del document a Gregal Docs (docs_ask.go).
@@ -677,7 +696,7 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/new", h.route((*Server).handleNew))
 	handle("/api/verify-approve", h.route((*Server).handleVerifyApprove))
 	handle("/api/resume", h.route((*Server).handleResume))
-	handle("/api/providers", h.global(adminWrites((*Server).handleProviders)))
+	handle("/api/providers", h.route(adminWrites((*Server).handleProviders)))
 	handle("/api/skills", h.global(adminOnly((*Server).handleSkills)))
 	handle("/api/github", h.global(adminOnly((*Server).handleGitHub)))
 	handle("/api/office/upload", h.global((*Server).handleOfficeUpload))
@@ -723,6 +742,10 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/login", h.global((*Server).handleLogin))
 	// La pàgina de l'enllaç d'invitació (invite_link.go): sense token, el codi és al fragment.
 	handle(invitePath, handleInvitePage)
+	if s.phone != nil {
+		handle("/phone", s.phone.landing)
+		handle("/phone-pair", s.phone.exchange)
+	}
 	handle("/api/logout", h.route((*Server).handleLogout))
 	handle("/api/me", h.route((*Server).handleMe))
 	handle("/api/agent/cancel", h.route((*Server).handleCancel))
@@ -1108,7 +1131,8 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out := map[string]any{
-		"role": roles, "current_role": s.role, "role_pinned": s.rolePinned, "mode": s.mode, "lang": s.cfg.Lang(),
+		"shared_chats": s.sharedMe() != "",
+		"role":         roles, "current_role": s.role, "role_pinned": s.rolePinned, "mode": s.mode, "lang": s.cfg.Lang(),
 		"model": role.Model, "provider": pName(p, role),
 		"verify":     s.cfg.Verify.Mode,
 		"agent_busy": queued || s.agentBusy || s.planRunning, "cwd": cwd, "project": projectName(cwd),
@@ -2221,9 +2245,15 @@ func (s *Server) expandMentions(text, base string) string {
 // --- providers (mateixa lògica que /provider del TUI, via UI) ---
 
 func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
-	if r.Method == "GET" {
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		w.Header().Set("Allow", "GET, POST")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if r.Method == http.MethodGet {
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		defer bloquejaConfig(s.cfg)()
 		type prov struct {
 			Name         string   `json:"name"`
 			URL          string   `json:"url"`
@@ -2250,7 +2280,8 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Action       string `json:"action"` // add|rm|rol|url|key|test
+		Action       string `json:"action"` // add|rm|rol|url|key|test|local_models|local_setup
+		ImageModel   string `json:"image_model"`
 		Name         string `json:"name"`
 		URL          string `json:"url"`
 		Key          string `json:"key"`
@@ -2269,6 +2300,61 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 	// waiting for a provider to respond.
 	var msg string
 	var err error
+	if req.Action == "local_models" || req.Action == "local_setup" || req.Action == "local_check" {
+		if req.Key != "" {
+			http.Error(w, "use POST without credentials", http.StatusBadRequest)
+			return
+		}
+		// Recheck the advertised models on save, outside both config locks.
+		selection, probeErr := config.ProbeLocal(r.Context(), req.Name, req.URL)
+		if probeErr != nil {
+			http.Error(w, probeErr.Error(), http.StatusBadGateway)
+			return
+		}
+		if req.Action == "local_models" {
+			writeJSON(w, selection)
+			return
+		}
+		if req.Action == "local_check" {
+			report, probeErr := selection.ProbeTools(r.Context(), req.Model)
+			if probeErr != nil {
+				http.Error(w, probeErr.Error(), http.StatusBadRequest)
+				return
+			}
+			writeJSON(w, report)
+			return
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if r.Context().Err() != nil {
+			return
+		}
+		unlock := bloquejaConfig(s.cfg)
+		name, saveErr := s.cfg.ApplyLocal(selection, req.Model, req.ImageModel, s.cfgPath)
+		unlock()
+		if saveErr != nil {
+			http.Error(w, saveErr.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"provider": name, "model": req.Model, "warning": s.useConfiguredModelsLocked()})
+		return
+	}
+	if req.Action == "check_key" {
+		// Never take an arbitrary destination from the request or send a
+		// credential to a custom endpoint with the same name as a preset.
+		preset, ok := config.ProveidorPerNom(strings.TrimSpace(req.Name))
+		s.mu.Lock()
+		_, providers := modelMaps(s.cfg)
+		existing, found := providers[preset.Nom]
+		s.mu.Unlock()
+		if !ok || preset.Local || strings.TrimSpace(req.Key) == "" || (found && existing.BaseURL != preset.BaseURL) {
+			http.Error(w, "select a hosted provider preset", 400)
+			return
+		}
+		status := llm.CheckModelAccessFor(r.Context(), preset.BaseURL, strings.TrimSpace(req.Key), preset.Type)
+		writeJSON(w, map[string]string{"status": status})
+		return
+	}
 	if req.Action == "test" {
 		msg, err = s.testProvider(strings.TrimSpace(req.Name))
 	} else {
@@ -2278,6 +2364,10 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		http.Error(w, err.Error(), 400)
+		return
+	}
+	if req.Action == "preset" {
+		writeJSON(w, map[string]string{"msg": msg, "warning": s.useConfiguredModelsLocked()})
 		return
 	}
 	writeJSON(w, map[string]string{"msg": msg})
@@ -2484,16 +2574,36 @@ func (s *Server) providerAction(action, name, url, key, role, provider, model st
 			return "", err
 		}
 		return fmt.Sprintf(s.tr("mode autònom: %d minuts / %d eines", "Autonomous mode: %d minutes / %d tool calls"), maxMinutes, maxToolSteps), nil
+	case "preset_key":
+		// Check the destination again under the write lock. The user may
+		// have changed it while the external catalogue was being checked.
+		preset, ok := config.ProveidorPerNom(name)
+		existing, found := s.cfg.Providers[name]
+		if !ok || preset.Local || preset.Nom != name || found && existing.BaseURL != preset.BaseURL {
+			return "", errors.New("select a hosted provider preset")
+		}
+		fallthrough
 	case "key":
+		raw := strings.TrimSpace(key)
 		p, ok := s.cfg.Providers[name]
 		if !ok {
-			return "", errors.New(s.tr("no existeix: ", "does not exist: ") + name)
+			// First run offers the complete hosted catalogue, even if a preset
+			// has not been added to the user's config yet.
+			preset, known := config.ProveidorPerNom(name)
+			if !known || preset.Local || preset.Nom != name || raw == "" || raw == "-" {
+				return "", errors.New(s.tr("no existeix: ", "does not exist: ") + name)
+			}
+			p = config.Provider{Type: preset.Type, BaseURL: preset.BaseURL}
+			s.cfg.SetRawKey(name, "${"+preset.EnvVar+"}")
 		}
-		raw := strings.TrimSpace(key)
 		if raw == "-" {
 			raw = ""
 		}
-		p.APIKey = os.ExpandEnv(raw)
+		if action == "preset_key" {
+			p.APIKey = raw
+		} else {
+			p.APIKey = os.ExpandEnv(raw)
+		}
 		s.cfg.Providers = ambClau(s.cfg.Providers, name, p)
 		if strings.HasPrefix(raw, "${") || raw == "" {
 			s.cfg.SetRawKey(name, raw)

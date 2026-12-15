@@ -171,6 +171,11 @@ func (s *Server) startWindMemoryLearn(w companion.Wind, question, answer string)
 }
 
 func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer string, revision uint64) {
+	// Even when a writing task also needed tools, example recipients and
+	// signatures should never be learned as a permanent user identity.
+	if _, explicit := draftText(question); explicit || windDraftStart.MatchString(foldText(strings.TrimSpace(question))) {
+		return
+	}
 	defer func() { _ = recover() }() // la memòria no pot tombar el xat
 	p, role, ok := s.sideRoleRef()
 	if !ok {

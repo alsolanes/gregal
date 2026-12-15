@@ -1,6 +1,6 @@
 # Security
 
-Do not post credentials or exploitable vulnerability details in public issues. Use a private security report through the hosting platform if enabled. A private reporting channel must be configured before the public launch.
+Use [GitHub private vulnerability reporting](https://github.com/alsolanes/gregal/security/advisories/new) for security issues. Include the affected version, platform, impact and a minimal reproduction with synthetic data. Keep credentials, private documents and exploit details out of public issues.
 
 Gregal runs tools on the host machine. Review tool permissions, MCP servers, shell commands, and approvals before enabling autonomous execution. Use a dedicated workspace and operating-system account for untrusted projects.
 

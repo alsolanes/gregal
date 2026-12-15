@@ -262,6 +262,12 @@ func DocxMarkdown(pk *Package, image ImageFunc) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return d.Markdown(image), nil
+}
+
+// Markdown converts a document that is already open (e.g. to read its page settings).
+func (d *Docx) Markdown(image ImageFunc) string {
+	pk := d.Pkg
 	c := &docxConv{pk: pk, main: d.Main, image: image, lastImage: -1,
 		styleName: map[string]string{}, styleOutl: map[string]int{}, styleNum: map[string]bool{},
 		numAbs: map[string]string{}, absFmt: map[string]map[int]string{}}
@@ -300,7 +306,7 @@ func DocxMarkdown(pk *Package, image ImageFunc) (string, error) {
 	}
 	c.body(d.Body)
 	c.flush()
-	return strings.Join(c.blocks, "\n\n"), nil
+	return strings.Join(c.blocks, "\n\n")
 }
 
 // flush tanca la llista o el bloc de codi oberts.
@@ -351,7 +357,23 @@ func (c *docxConv) pStyle(p *Node) (string, string) {
 	return "", ""
 }
 
+func hasPageBreak(p *Node) bool {
+	for _, r := range p.Elems("w:r") {
+		for _, br := range r.Elems("w:br") {
+			if br.Get("w:type") == "page" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (c *docxConv) para(p *Node) {
+	// Writer turns a standalone manual page break into pageBreakBefore.
+	if br := p.Path("w:pPr", "w:pageBreakBefore"); br != nil && on(br) || hasPageBreak(p) {
+		c.flush()
+		c.blocks = append(c.blocks, "[pagebreak]")
+	}
 	id, name := c.pStyle(p)
 	if strings.HasPrefix(name, "toc") {
 		return // l'índex el refà el Word des dels títols
@@ -426,7 +448,7 @@ func (c *docxConv) para(p *Node) {
 			}
 			c.list = append(c.list, strings.Repeat(" ", indent)+mark+strings.ReplaceAll(escapeLines(text), "\n", " "))
 		}
-		c.images(imgs)
+		c.images(p, imgs)
 		return
 	}
 	var md string
@@ -443,7 +465,7 @@ func (c *docxConv) para(p *Node) {
 		md += "\n{align=" + align + "}"
 	}
 	c.add(md)
-	c.images(imgs)
+	c.images(p, imgs)
 }
 
 // listItem diu si el paràgraf és un element de llista: el nivell i si és
@@ -485,11 +507,36 @@ func (c *docxConv) numID(p *Node) string {
 }
 
 // images posa cada imatge del paràgraf en un bloc seu.
-func (c *docxConv) images(srcs []string) {
+func (c *docxConv) images(p *Node, srcs []string) {
+	width := 0
+	align := ""
+	if len(srcs) == 1 {
+		if info := p.First("wp:docPr"); info != nil && strings.HasPrefix(info.Get("name"), "Gregal image ") {
+			if _, w, ok := strings.Cut(info.Get("name"), " ("); ok {
+				width = imageWidth(strings.TrimSuffix(w, ")"))
+			}
+			if jc := p.Path("w:pPr", "w:jc"); jc != nil {
+				align = map[string]string{"left": "left", "start": "left", "right": "right", "end": "right", "center": "center"}[jc.Get("w:val")]
+			}
+		}
+	}
 	for _, src := range srcs {
-		c.add("![](" + mdURL(src) + ")")
+		c.add(ImageMarkdown(src, "", width, align))
 		c.lastImage = len(c.blocks) - 1
 	}
+}
+
+// ImageMarkdown records optional sizing in the standard Markdown title slot.
+func ImageMarkdown(src, alt string, width int, align string) string {
+	title := ""
+	if width >= 10 && width <= 100 {
+		title = " \"width=" + strconv.Itoa(width) + "%\""
+	}
+	md := "![" + escapeAlt(alt) + "](" + mdURL(src) + title + ")"
+	if align == "left" || align == "center" || align == "right" {
+		md += "\n{align=" + align + "}"
+	}
+	return md
 }
 
 func escapeAlt(s string) string {
@@ -1051,4 +1098,20 @@ func cachePoints(n *Node) []string {
 		}
 	}
 	return out
+}
+
+// LiteralMarkdown escapes plain text so importing a .txt file cannot
+// silently turn its punctuation into a heading, image, link or emphasis.
+func LiteralMarkdown(text string) string { return escapeLines(escapeMD(text)) }
+
+// InlineMarkdown preserves adjacent styles and whitespace when importing
+// styled text runs from other editable document formats.
+func InlineMarkdown(items []Inline) string {
+	runs := make([]mdRun, 0, len(items))
+	for _, it := range items {
+		runs = append(runs, mdRun{text: it.Text, code: it.Code, st: mdStyle{
+			link: it.Link, bold: it.Bold, italic: it.Italic, strike: it.Strike, underline: it.Underline, color: it.Color, bg: it.Bg,
+		}})
+	}
+	return inlineMD(runs)
 }

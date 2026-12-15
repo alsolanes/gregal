@@ -51,13 +51,13 @@ sealed interface Rich {
 }
 
 /** Parteix markdown lleuger en segments (tots els detalls, testeable). */
-fun splitMd(src: String): List<Seg> {
+fun splitMd(src: String, streaming: Boolean = false): List<Seg> {
     val out = mutableListOf<Seg>()
     var rest = src
     while (true) {
         val b = rest.indexOf("```")
         if (b < 0) {
-            out += splitBlockLines(rest)
+            out += splitBlockLines(rest, streaming)
             break
         }
         if (b > 0) out += splitBlockLines(rest.substring(0, b))
@@ -129,7 +129,7 @@ private fun parseTableRow(line: String): List<String> {
     return t.removePrefix("|").removeSuffix("|").split("|").map { it.trim() }
 }
 
-private fun splitBlockLines(s: String): List<Seg> {
+private fun splitBlockLines(s: String, streaming: Boolean = false): List<Seg> {
     if (s.isEmpty()) return emptyList()
     val out = mutableListOf<Seg>()
     val lines = s.split('\n')
@@ -137,13 +137,24 @@ private fun splitBlockLines(s: String): List<Seg> {
     // Primer bloc de codi ja separat: aquí només queden línies normals.
     while (i < lines.size) {
         val line = lines[i]
+        // A live table arrives a few characters at a time. Avoid displaying
+        // raw pipes, dividers or part of a number before the row is complete.
+        // Completed replies, paragraphs and fenced code use normal parsing.
+        if (streaming && i == lines.lastIndex && line.trimStart().startsWith('|') && !tableLineRe.matches(line)) break
         if (tableLineRe.matches(line)) {
             val rows = mutableListOf<List<String>>()
             while (i < lines.size && tableLineRe.matches(lines[i])) {
-                rows += parseTableRow(lines[i])
+                val cells = parseTableRow(lines[i])
+                if (streaming && i == lines.lastIndex && rows.isNotEmpty() && cells.size < rows.first().size) {
+                    i++
+                    break
+                }
+                rows += cells
                 i++
             }
             val data = rows.filterNot { r -> r.isNotEmpty() && r.all { tableSepCellRe.matches(it) } }
+            if (streaming && data.size < 2 && (i == lines.size || i == lines.lastIndex &&
+                    (lines[i].isBlank() || lines[i].trimStart().startsWith('|')))) break
             if (data.size >= 2) {
                 if (out.isNotEmpty()) out += Seg.Text("\n")
                 out += Seg.Table(data.first(), data.drop(1))
@@ -636,7 +647,7 @@ fun richBlocks(src: String): List<Rich> = synchronized(mdBlocksCache) {
  * llarga n'expulsava tots els missatges acabats (i en tornar amunt calia
  * tornar-los a analitzar, que és just el sotrac que la memòria evita).
  */
-fun richBlocksLive(src: String): List<Rich> = withKeep(src)
+fun richBlocksLive(src: String): List<Rich> = withKeep(src, streaming = true)
 
 /**
  * La proposta de desar (```gregal-keep {"title","kind"}```, CardsGuide de
@@ -649,13 +660,13 @@ private val keepKinds = setOf("recipe", "tip", "plan", "route", "compare", "fact
 
 fun withoutKeep(md: String): String = keepRe.replace(md, "")
 
-private fun withKeep(src: String): List<Rich> {
+private fun withKeep(src: String, streaming: Boolean = false): List<Rich> {
     val keep = keepRe.findAll(src).mapNotNull { m ->
         val o = runCatching { org.json.JSONObject(m.groupValues[1].trim()) }.getOrNull() ?: return@mapNotNull null
         val title = o.optString("title").trim()
         if (title.isEmpty()) null else Rich.Keep(title, o.optString("kind").takeIf { it in keepKinds } ?: "auto")
     }.lastOrNull()
-    val blocks = groupRich(splitMd(withoutKeep(src)))
+    val blocks = groupRich(splitMd(withoutKeep(src), streaming))
     return if (keep == null) blocks else blocks + keep
 }
 

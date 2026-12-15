@@ -78,12 +78,24 @@ func (s *Server) crewGroupWork(msg string) bool {
 	return crewTeamCue.MatchString(m) && thing && (crewCodeAction.MatchString(m) || crewMakeAction.MatchString(m) || crewGroupAction.MatchString(m))
 }
 
+// A review alone must stay read-only. A follow-up like "review the text
+// and correct the typo" can omit the project name. Require a separate,
+// affirmative imperative, never just a word in quoted content or a question.
+var reviewChange = regexp.MustCompile(`(?i)(?:[.!;]\s+|\s+(?:i|y|and|then|despr[eé]s|luego)\s+)(?:corregeix|corregiu|arregla|arregleu|elimina|elimineu|treu|treieu|substitueix|canvia|actualitza|modifica|edita|aplica|repara|corrige|sustituye|cambia|actualiza|fix|correct|remove|replace|update|edit|apply|repair)(?:$|[\s-])`)
+var reviewOnly = regexp.MustCompile(`(?i)(?:nom[eé]s (?:de )?(?:lectura|revisa)|sense (?:fer |tocar|canviar|modificar|escriure|editar|canvis)|no (?:toquis|tocar|apliquis|arreglis|corregeixis|eliminis|treguis)|solo (?:lectura|revisa)|sin (?:cambios|modificar|editar)|read[ -]only|only review|review only|without (?:making|changing|editing)|no (?:edits|changes)|do not|don['’]t)`)
+
 func (s *Server) crewChatIntent(msg string) string {
+	msg = strings.TrimSpace(msg)
+	if crewReview.MatchString(msg) {
+		if !strings.ContainsAny(msg, "?¿") && !reviewOnly.MatchString(msg) && !crewCodeNegation.MatchString(msg) &&
+			!crewEmbeddedNegation.MatchString(msg) && !crewExplanation.MatchString(msg) &&
+			!strings.ContainsAny(msg, "\"`“”‘") && reviewChange.MatchString(msg) {
+			return "work"
+		}
+		return "review"
+	}
 	if s.crewChatAllowed(msg) {
 		return "work"
-	}
-	if crewReview.MatchString(strings.TrimSpace(msg)) {
-		return "review"
 	}
 	return "chat"
 }

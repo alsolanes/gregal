@@ -9,6 +9,17 @@ un toc i canvies. Cada lloc té els seus vents i converses.
 Connectar-hi el mòbil sempre és el mateix: **adreça, port i clau**. El servidor
 t'ho diu en engegar-se.
 
+## Instal·lador de Windows
+
+1. Instal·la **Gregal-Setup**, obre Gregal i configura el model al PC. Tanca Gregal del tot. L’aplicació i el servidor comparteixen perfil.
+2. Al menú **Inici**, obre **Gregal Server**. Escriu el número de la xarxa de casa i prem Retorn. Deixa el PC despert i la finestra oberta. Per aturar el servidor, prem **Ctrl+C**.
+3. Amb Android a la mateixa Wi-Fi, escaneja el QR del panell **Gregal Server** amb la càmera. Toca **Obre Gregal**, comprova l’adreça i prem **Continua**. Si no s’obre el panell al PC, copia l’enllaç local que apareix al costat de **Gregal Server · QR** al navegador del PC.
+4. Comprova que els sis dígits del PC coincideixin amb els del mòbil i confirma la connexió al PC. Denega les peticions que no hagis iniciat. El QR caduca al cap de dos minuts i només es pot utilitzar una vegada. Pots generar-ne un altre al panell.
+
+Sense càmera, tria **Al meu servidor** i després **Clau**. Copia l’adreça, el port i la clau del servidor que veuràs al PC. La clau d’API del model només cal al PC. Si el servidor té comptes d’usuari, utilitza el teu compte o una invitació.
+
+La clau del servidor dona accés a Gregal i a les eines del PC. Guarda-la en privat. La connexió fa servir HTTP sense xifrar. Utilitza-la només en una xarxa de confiança. Si el tallafoc et pregunta, permet només xarxes privades.
+
 ## Instal·lació guiada (Debian/Ubuntu)
 
 Si tens el paquet preparat per a Linux x86-64, copia'l al servidor,
@@ -106,10 +117,10 @@ entre usuaris que executin codi al mateix servidor.
 
 ## A casa (mateixa wifi)
 
-A l'ordinador:
+Des del terminal, executa `gregal --phone` a la carpeta de treball. Si tens una versió anterior de la CLI, substitueix l’adreça de l’exemple per l’adreça privada del PC.
 
 ```bash
-gregal --serve --addr 0.0.0.0
+gregal --serve --addr 192.168.1.62
 ```
 
 Surt un missatge com aquest:

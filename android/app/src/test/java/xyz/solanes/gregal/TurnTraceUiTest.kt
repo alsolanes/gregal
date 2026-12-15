@@ -37,9 +37,10 @@ class TurnTraceUiTest {
     private val wind = Wind("mestral", "Mestral", "#A8CDE2", "web")
     private lateinit var vm: GregalViewModel
 
-    @Suppress("UNCHECKED_CAST")
-    private fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name)
-        .apply { isAccessible = true }.get(vm) as MutableStateFlow<T>
+    private inline fun <reified T> fixtureField(name: String): T =
+        GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as T
+
+    private fun <T> flow(name: String): MutableStateFlow<T> = fixtureField(name)
 
     private val history = listOf(
         GregalViewModel.PetMsg("user", "Fes-me una pàgina per a la botiga i prova-la", ts = 1_764_000_000_000L),
@@ -103,6 +104,50 @@ class TurnTraceUiTest {
         File("../output/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    @Test fun longTraceShowsLatestStepsAndNamesHiddenErrors() {
+        val t = TurnTraceLogic.fromWork("trace", MsgWork(1000, 9,
+            listOf(MsgWorkStep("skill", "{}", failed = true)) + (1..8).map { MsgWorkStep("read", """{"path":"$it.html"}""") }))
+        open(trace = t)
+        tap(ui.onNodeWithTag("wind-typing"))
+        ui.onAllNodesWithTag("trace-tool").assertCountEquals(6)
+        ui.onNodeWithText("Mostra 3 passos anteriors · 1 error", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("Ha llegit 8.html", useUnmergedTree = true).assertExists()
+        tap(ui.onNodeWithTag("trace-earlier"))
+        ui.onAllNodesWithTag("trace-tool").assertCountEquals(9)
+        ui.onNodeWithText("No ha pogut consultar les instruccions", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun openDetailsHaveOnlyOneLiveThinkingLabel() {
+        val t = traceOf(working.dropLast(1) + WindStreamEvent.Trace("thinking", 4, text = "Final check"))
+        open(trace = t, live = WindLive(phase = "thinking"))
+        tap(ui.onNodeWithTag("wind-typing"))
+        ui.onAllNodesWithTag("trace-thinking").assertCountEquals(1)
+        ui.onNodeWithText("Raonament del model", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("Final check", useUnmergedTree = true).assertDoesNotExist()
+        ui.onAllNodesWithTag("trace-tool").assertCountEquals(3)
+    }
+
+    @Test fun thinkingBeforeFirstActionIsNeverDuplicated() {
+        open(trace = traceOf(working.take(1)), live = WindLive(phase = "thinking"))
+        tap(ui.onNodeWithTag("wind-typing"))
+        ui.onNodeWithText("Pensant…", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("Raonament del model", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun liveTurnAndBackgroundTrackingShareOneProgressRow() {
+        open()
+        ui.runOnIdle {
+            val threads = fixtureField<MutableMap<String, String>>("selectedWindThreads")
+            threads[wind.id] = "same"
+            val job = WindEncarrec(id = "job", wind = wind.id, thread = "same", state = "live", goal = "Web")
+            flow<Map<String, List<WindEncarrec>>>("_encarrecs").value = mapOf(wind.id to listOf(job))
+        }
+        ui.mainClock.advanceTimeBy(800)
+        ui.onAllNodesWithTag("wind-typing").assertCountEquals(1)
+        ui.onNodeWithTag("wind-working-stop").assertDoesNotExist()
+        ui.onNodeWithText("Executant npm test", useUnmergedTree = true).assertExists()
+    }
+
     @Test fun `mentre treballa hi ha el punt i la seva linia, i el toc obre i tanca el rastre`() {
         open()
         ui.onNodeWithTag("wind-work-dot", useUnmergedTree = true).assertExists()
@@ -140,7 +185,7 @@ class TurnTraceUiTest {
         finish(reply, traceOf(working + WindStreamEvent.Trace("tool_result", 4, "t4", "bash", result = "4 passing", ok = true)))
         ui.onNodeWithTag("wind-work-dot", useUnmergedTree = true).assertDoesNotExist()
         ui.onNodeWithTag("wind-typing").assertDoesNotExist()
-        ui.onNodeWithText("5 passos", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("4 passos", useUnmergedTree = true).assertExists()
         save("vents-punt-4-acabat")
         tap(ui.onNodeWithTag("turn-steps"))
         save("vents-punt-5-acabat-obert")

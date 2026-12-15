@@ -56,10 +56,10 @@ class FileDeliveryTest {
 
     @Test fun `nomes es baixen a l'app els fitxers del servidor connectat`() {
         val key = "0123456789abcdef01234567"
-        val hosts = setOf("192.168.1.84", "gregal.example.com")
+        val hosts = setOf("192.168.1.42", "gregal.example.com")
         // Relatius, o amb una de les adreces del servidor (la de casa i la de fora).
         assertEquals("/f/$key/app.apk", FileLinks.deliveredPath("/f/$key/app.apk", hosts))
-        assertEquals("/f/$key/app.apk", FileLinks.deliveredPath("http://192.168.1.84:8097/f/$key/app.apk", hosts))
+        assertEquals("/f/$key/app.apk", FileLinks.deliveredPath("http://192.168.1.42:8097/f/$key/app.apk", hosts))
         assertEquals("/share/s1/build/app.apk", FileLinks.deliveredPath("https://GREGAL.example.com/share/s1/build/app.apk#x", hosts))
         assertEquals("/api/winds/doc?name=a.pdf", FileLinks.deliveredPath("https://gregal.example.com/api/winds/doc?name=a.pdf", hosts))
         assertEquals("/api/docs/d1/export?format=docx", FileLinks.deliveredPath("/api/docs/d1/export?format=docx", hosts))

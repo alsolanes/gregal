@@ -295,10 +295,9 @@ func fitBudget(err error, maxTokens int) (int, bool) {
 	if e != nil || room <= 0 {
 		return 0, false
 	}
-	budget := room - 512
-	if budget < 1024 {
-		budget = 1024
-	}
+	// Smaller contexts may have only a few hundred tokens left. A fixed
+	// floor of 1024 can exceed the exact space reported by the provider.
+	budget := room - min(512, room/16)
 	if budget > maxTokens {
 		budget = maxTokens
 	}
@@ -314,14 +313,9 @@ func retryFit(ctx context.Context, maxTokens int, do func(budget int) error) err
 	if err == nil || ctx.Err() != nil {
 		return err
 	}
-	provat := maxTokens
 	if budget, ok := fitBudget(err, maxTokens); ok && budget < maxTokens {
-		if err2 := do(budget); err2 == nil {
-			return nil
-		} else {
-			err = err2
-			provat = budget
-		}
+		// Doubling a length-limited retry would exceed the known room again.
+		return do(budget)
 	}
-	return escalaLength(ctx, err, provat, do)
+	return escalaLength(ctx, err, maxTokens, do)
 }

@@ -82,11 +82,12 @@
       if (q) {
         if (c === q) q = '';
         else if (q === '"' && (c === '`' || c === '$')) return null;
-        else if (q === '"' && c === '\\' && i + 1 < cmd.length) w += cmd[++i];
+        else if (q === '"' && c === '\\' && /["\\$\x60]/.test(cmd[i + 1])) w += cmd[++i];
         else w += c;
         continue;
       }
       if (c === "'" || c === '"') { q = c; has = true; continue; }
+      if (c === '\\' && /^[a-z]:/i.test(w) && i + 1 < cmd.length && /[\p{L}\d]/u.test(cmd[i + 1])) { w += c; continue; }
       if (c === '\\' && i + 1 < cmd.length) { w += cmd[++i]; has = true; continue; }
       // Expansions ($x, ${…}, $[…], $'…'), comentaris i substitucions: aquest
       // tallador no les entén com bash, així que l'ordre queda com a «Executa».
@@ -415,6 +416,7 @@
     if (tool === 'edit' || tool === 'patch') text = base(s.target) + (s.meta ? ' ' + s.meta : '');
     else if (tool === 'write') { const n = lineCount(typeof o.content === 'string' ? o.content : ''); text = base(s.target) + (n ? ' +' + n : ''); }
     else if (tool === 'read' || tool === 'read_image' || /^(office|pdf)_/.test(tool)) text = base(s.target);
+    else if (tool === 'bash' && f === 'read') text = s.target.split(', ').map(base).join(', ');
     else if (tool === 'web_fetch') text = (/^[a-z]+:\/\/([^/?#]+)/i.exec(s.target) || [])[1] || s.target;
     else if (f === 'git' && tool === 'bash') text = 'git ' + s.target;
     // Només la primera línia: darrere d'un heredoc (python - <<'EOF') hi ha

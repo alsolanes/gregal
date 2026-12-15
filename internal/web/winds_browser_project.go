@@ -1,0 +1,142 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// A static site needs no shell command, public address or persistent process
+// for testing. Register just its web assets on loopback for this loop only.
+// No token for the user's /p/ file browser enters tool arguments or output.
+type windSiteChecks struct {
+	mu    sync.Mutex
+	sites map[string]*windSiteCheck
+}
+
+type windSiteCheck struct {
+	base   string
+	server *http.Server
+}
+
+func (b *windSiteChecks) close() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, site := range b.sites {
+		_ = site.server.Close()
+	}
+	b.sites = nil
+}
+
+func (b *windSiteChecks) serve(dir string) (string, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if site := b.sites[dir]; site != nil {
+		return site.base, nil
+	}
+	if len(b.sites) >= 8 {
+		return "", errors.New("too many distinct sites for one check")
+	}
+	key, err := newShareID()
+	if err != nil {
+		return "", err
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", err
+	}
+	prefix := "/site/" + key + "/"
+	host := l.Addr().String()
+	srv := &http.Server{
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 15 * time.Second,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			file, ok := strings.CutPrefix(r.URL.Path, prefix)
+			if !ok || r.Host != host {
+				http.NotFound(w, r)
+				return
+			}
+			if file == "" || strings.HasSuffix(file, "/") {
+				file += "index.html"
+			}
+			serveSiteAsset(w, r, dir, file)
+		}),
+	}
+	base := "http://" + host + prefix
+	if b.sites == nil {
+		b.sites = make(map[string]*windSiteCheck)
+	}
+	b.sites[dir] = &windSiteCheck{base: base, server: srv}
+	go func() { _ = srv.Serve(l) }()
+	return base, nil
+}
+
+func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (string, error) {
+	if !strings.Contains(args, "project:") {
+		return args, nil
+	}
+	var a map[string]any
+	if err := json.Unmarshal([]byte(args), &a); err != nil {
+		return "", err
+	}
+	scope, interactive := ctx.Value(interactiveWindKey{}).(windTurnScope)
+	prepare := func(m map[string]any) error {
+		raw, _ := m["url"].(string)
+		requested, ok := strings.CutPrefix(raw, "project:")
+		if !ok {
+			return nil
+		}
+		if !interactive || scope.policy == nil || (m["action"] != "open" && m["action"] != "tab_new") {
+			return errNoSite
+		}
+		file := strings.TrimPrefix(requested, "//")
+		if !strings.Contains(file, "/") || !siteAsset(file) || (path.Ext(file) != ".html" && path.Ext(file) != ".htm") {
+			return errors.New("use browser open with url project:folder/index.html inside the projects folder")
+		}
+		dir, err := siteDirectory(projectesDir(), path.Dir(file))
+		if err != nil {
+			return errNoSite
+		}
+		full := filepath.Join(dir, path.Base(file))
+		if _, err = s.resolveFilePath(full); err != nil {
+			return errNoSite
+		}
+		read, _ := json.Marshal(map[string]string{"path": full})
+		if d, _ := scope.policy.Decide(scope.mode, "read", string(read)); d != "allow" {
+			return errNoSite
+		}
+		if rv := s.windRulesReview(ctx, "read", string(read)); rv.Kind == "never" || rv.Kind == "ask" {
+			return errNoSite
+		}
+		if info, err := os.Lstat(full); err != nil || !info.Mode().IsRegular() {
+			return errNoSite
+		}
+		base, err := b.serve(dir)
+		if err != nil {
+			return err
+		}
+		m["url"] = base + path.Base(file)
+		return nil
+	}
+	if err := prepare(a); err != nil {
+		return "", err
+	}
+	if steps, ok := a["steps"].([]any); ok {
+		for _, v := range steps {
+			if m, ok := v.(map[string]any); ok {
+				if err := prepare(m); err != nil {
+					return "", err
+				}
+			}
+		}
+	}
+	out, err := json.Marshal(a)
+	return string(out), err
+}

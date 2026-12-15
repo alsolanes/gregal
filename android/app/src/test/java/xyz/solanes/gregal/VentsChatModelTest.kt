@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +76,27 @@ class VentsChatModelTest {
         val bar = ui.onNodeWithTag("vents-composer-bar").fetchSemanticsNode().boundsInRoot
         val chip = ui.onNodeWithTag("vents-model-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("$chip fora de $bar", chip.top >= bar.top && chip.bottom <= bar.bottom)
+        val editor = ui.onNodeWithTag("vents-composer-field", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("El selector tapa el text $editor $chip", editor.bottom <= chip.top)
+        assertTrue("Camp massa estret $editor $bar", editor.width > bar.width * .80f)
+    }
+
+    @Test fun sendingReturnsTheScreenToTheConversation() {
+        var sent = ""
+        show {
+            var field by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(TextFieldValue("")) }
+            VentsComposer("ca", field, { field = it }, "Parla amb Gregal…", canSend = field.text.isNotBlank(),
+                modelLabel = "Model de prova", onModel = {}) {
+                sent = field.text
+                field = TextFieldValue("")
+            }
+        }
+        ui.onNodeWithTag("vents-composer-field", useUnmergedTree = true).performTextInput("Comprova la web")
+        ui.onNodeWithTag("vents-model-chip").assertExists()
+        ui.onNodeWithTag("vents-send").performClick()
+        ui.waitForIdle()
+        assertEquals("Comprova la web", sent)
+        ui.onNodeWithTag("vents-model-chip").assertDoesNotExist()
     }
 
     @Test fun `picking a model in the dialog is for this chat only`() {

@@ -23,7 +23,7 @@ func windFailedTurnHistory(base []llm.Message, msg string, isContinue bool, turn
 		history = append(history, llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()})
 	}
 	for _, n := range narracions {
-		history = append(history, llm.Message{Role: "assistant", Content: n, Ts: time.Now().Unix()})
+		history = append(history, llm.Message{Role: "assistant", Kind: windProgressKind, Content: n, Ts: time.Now().Unix()})
 	}
 	history = append(history, steer...)
 	if note != "" {
@@ -37,7 +37,18 @@ func windFailedTurnHistory(base []llm.Message, msg string, isContinue bool, turn
 // fallat en lloc de deixar el missatge dues vegades.
 func trimFailedRetry(base []llm.Message, msg string) []llm.Message {
 	n := len(base)
-	if n == 0 || base[n-1].Kind != turnErrorKind {
+	if n == 0 || strings.TrimSpace(msg) == "" {
+		return base
+	}
+	last := base[n-1]
+	// Un torn aturat abans de la primera resposta només deixa el text de
+	// l'usuari. Recuperar-lo i reenviar-lo no ha de duplicar la petició ni
+	// al context del model ni al fil. Conserva els afegits i les respostes.
+	if last.Role == "user" && last.Kind == "" && last.SpeakerID == "" && last.Name == "" &&
+		len(last.Images) == 0 && strings.TrimSpace(last.Content) == strings.TrimSpace(msg) {
+		return base[:n-1]
+	}
+	if last.Kind != turnErrorKind {
 		return base
 	}
 	for i := n - 2; i >= 0; i-- {

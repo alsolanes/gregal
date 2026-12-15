@@ -22,6 +22,41 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class NotificationTargetTest {
+    @Test fun finishingOneTurnDoesNotSilenceOtherTasksOrAnApproval() {
+        val recent = RecentReplies()
+        val reply = novetat().copy(text = "L’anàlisi ja està feta", session = "company-gregal-s1")
+        recent.mark("one", "wind:gregal", reply.session, reply.text, 500L)
+        assertTrue(recent.alreadySent("one", reply, 510L))
+        assertFalse(recent.alreadySent("one", reply.copy(text = "Espero el teu permís"), 520L))
+        assertFalse(recent.alreadySent("one", reply.copy(wind = "xaloc"), 520L))
+        assertFalse(recent.alreadySent("one", reply.copy(session = "company-gregal-s2"), 520L))
+        assertFalse(recent.alreadySent("two", reply, 520L))
+        assertFalse(recent.alreadySent("one", reply.copy(messageId = "new"), 520L))
+        assertFalse(recent.alreadySent("one", reply, 120_500L))
+        val prefix = "🌊".repeat(400)
+        recent.mark("one", "code:work", "", prefix + " fi", 530L)
+        assertTrue(recent.alreadySent("one", novetat(conversation = "work").copy(text = prefix + "…"), 540L))
+        assertTrue(recent.alreadySent("one", reply, 541L))
+    }
+
+    @Test fun ongoingWorkNamesGregalOnceAndKeepsTheExactThread() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val origin = NotificationOrigins.local().id
+        val thread = "company-gregal-s7"
+        GregalNotifications.workStarted(ctx, "wind:gregal", "Gregal", origin, thread)
+        try {
+            val n = GregalNotifications.working(ctx)
+            val title = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString()
+            assertEquals(1, Regex("Gregal").findAll(title).count())
+            val target = NotificationNavigation.consume(shadowOf(n.contentIntent).savedIntent)
+            assertEquals(thread, target?.session)
+            assertEquals("wind:gregal", target?.target)
+        } finally {
+            GregalNotifications.workFinished(ctx, false, target = "wind:gregal", origin = origin)
+            GregalNotifications.serviceGone()
+        }
+    }
+
     @Test fun projectsKeepDistinctAlertTargets() {
         val a = novetat(source="project:named:forn").copy(ts=40,text="a")
         val b = novetat(source="project:app:abc").copy(ts=40,text="b")

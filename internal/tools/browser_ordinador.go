@@ -168,9 +168,32 @@ type ownerChrome struct {
 	// users: navegadors de sessió vius que hi tenen pestanya.
 	users int
 	// claimed: pestanyes que ja són d'una sessió.
-	claimed map[string]bool
-	kill    func()
-	done    <-chan struct{}
+	claimed  map[string]bool
+	kill     func()
+	stopOnce sync.Once
+	done     <-chan struct{}
+}
+
+func (oc *ownerChrome) stop() {
+	if oc.kill != nil {
+		oc.stopOnce.Do(oc.kill)
+	}
+}
+
+// StopOwnedBrowsers is for process shutdown. An attached browser belongs
+// to the user. Only reap the processes that Gregal itself launched, even
+// when a session has not yet finished connecting to its tab.
+func StopOwnedBrowsers() {
+	ownerChromeMu.Lock()
+	all := make([]*ownerChrome, 0, len(ownerChromes))
+	for key, oc := range ownerChromes {
+		all = append(all, oc)
+		delete(ownerChromes, key)
+	}
+	ownerChromeMu.Unlock()
+	for _, oc := range all {
+		oc.stop()
+	}
 }
 
 func (oc *ownerChrome) exited() bool {
@@ -308,9 +331,7 @@ func releaseOwnerChrome(oc *ownerChrome, tabID string) {
 	}
 	ownerChromeMu.Unlock()
 	if last {
-		if oc.kill != nil {
-			oc.kill()
-		}
+		oc.stop()
 		return
 	}
 	closeCDPTab(oc.port, tabID)

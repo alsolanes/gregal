@@ -207,3 +207,24 @@ func (s *Server) checkModelAvailability(role string) (string, bool) {
 	s.unavailableModels[role] = selection
 	return selection, true
 }
+
+// useConfiguredModelsLocked follows an explicit change in the setup wizard.
+// Scope this to the active session and the user's new conversations. Leave
+// other users, saved sessions and per-model thinking preferences alone.
+func (s *Server) useConfiguredModelsLocked() string {
+	roles := []string{"chat", "code", "think", "reviewer", windsModelScope}
+	changed := false
+	for _, role := range roles {
+		changed = changed || s.modelOverride[role] != ""
+		delete(s.modelOverride, role)
+		delete(s.unavailableModels, role)
+		delete(s.modelCheckedAt, role)
+	}
+	if changed {
+		s.autosaveLocked()
+	}
+	if err := session.ClearModelDefaults(s.usuari(), roles...); err != nil {
+		return s.tr("Revisa el model en obrir una conversa nova. No s’han pogut actualitzar les preferències del perfil.", "Check the model when you open a new chat. Profile preferences could not be updated.")
+	}
+	return ""
+}

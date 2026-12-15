@@ -207,7 +207,7 @@ val STR_CA: Map<String, String> = mapOf(
     "winds.state.working" to "Treballant…",
     "winds.state.background" to "Treballant en segon pla",
     "winds.state.waiting" to "T'espera",
-    "winds.state.done" to "Fet",
+    "winds.state.done" to "Ha respost",
 )
 
 val STR_EN: Map<String, String> = mapOf(
@@ -415,5 +415,5 @@ val STR_EN: Map<String, String> = mapOf(
     "winds.state.working" to "Working…",
     "winds.state.background" to "Working in the background",
     "winds.state.waiting" to "Waiting for you",
-    "winds.state.done" to "Done",
+    "winds.state.done" to "Replied",
 )

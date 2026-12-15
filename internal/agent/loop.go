@@ -25,8 +25,11 @@ type Stepper func(ctx context.Context, hist []llm.Message) (string, []llm.ToolCa
 type Loop struct {
 	MaxSteps int
 	Step     Stepper
-	RunTool  func(ctx context.Context, name, argsJSON string) (string, []string, error)
-	Decide   func(name, argsJSON string) (string, string)
+	// BeforeStep adds late user instructions at a safe boundary, before
+	// trimming the provider's view. The next steps and checkpoints retain them.
+	BeforeStep func(hist []llm.Message) []llm.Message
+	RunTool    func(ctx context.Context, name, argsJSON string) (string, []string, error)
+	Decide     func(name, argsJSON string) (string, string)
 	// Finalize genera la resposta final SENSE eines quan s'esgota el
 	// pressupost (o el model falla a mig torn). Sense, es fa servir Step i
 	// les crides que torni es descarten: cap eina no s'executa a la síntesi.
@@ -104,9 +107,40 @@ const MotiuPassos = "steps"
 // el mateix sense avançar (edicions que fallen, el mateix lot de crides).
 const MotiuEncallat = "stuck repeating the same calls without progress"
 
+// A Loop may be reused. Segueix intentionally retains the current turn's
+// repetition guards, while independent runs start with a clean slate.
+func (l *Loop) resetTurn() {
+	l.doom = nil
+	l.anunciFet, l.encallat = false, false
+	l.edicionsFallides, l.lotCount, l.ultLot = 0, 0, ""
+}
+
+type stepEvidenceKey struct{}
+
+// StepEvidence is for local checks only. The provider receives the bounded
+// request while checkpoints and verification keep the actual tool outputs.
+func StepEvidence(ctx context.Context, fallback []llm.Message) []llm.Message {
+	if h, ok := ctx.Value(stepEvidenceKey{}).([]llm.Message); ok {
+		return h
+	}
+	return fallback
+}
+
+func (l *Loop) requestHistory(ctx context.Context, hist []llm.Message, cuts int) (context.Context, []llm.Message) {
+	view := l.podaPreventiva(hist)
+	if cuts > 0 {
+		view = contextRetallat(view, cuts)
+	}
+	// A nested loop must not inherit the caller's evidence.
+	if ctx.Value(stepEvidenceKey{}) != nil || len(hist) > 0 && (len(view) != len(hist) || &hist[0] != &view[0]) {
+		ctx = context.WithValue(ctx, stepEvidenceKey{}, hist)
+	}
+	return ctx, view
+}
+
 // Run executa el loop sencer. Les ask es tracten com allow (headless).
 func (l *Loop) Run(ctx context.Context, task string) (string, []llm.Message, error) {
-	l.doom = nil
+	l.resetTurn()
 	return l.corre(ctx, []llm.Message{{Role: "user", Content: task}})
 }
 
@@ -114,7 +148,7 @@ func (l *Loop) Run(ctx context.Context, task string) (string, []llm.Message, err
 // reals + missatge nou), com fan els xats: el model distingeix qui és,
 // què s'ha dit i què li demanen ara, en lloc d'un sol bloc d'usuari.
 func (l *Loop) RunMessages(ctx context.Context, msgs []llm.Message) (string, []llm.Message, error) {
-	l.doom = nil
+	l.resetTurn()
 	return l.corre(ctx, append([]llm.Message(nil), msgs...))
 }
 
@@ -125,7 +159,7 @@ func (l *Loop) Continua(ctx context.Context, hist []llm.Message) (string, []llm.
 		hist = l.Hist
 	}
 	h := append(append([]llm.Message(nil), hist...), llm.Message{Role: "user", Content: PromptContinuaExploracio})
-	l.doom = nil
+	l.resetTurn()
 	return l.corre(ctx, h)
 }
 
@@ -150,6 +184,7 @@ func (l *Loop) Segueix(ctx context.Context) (string, []llm.Message, error) {
 // executa i segueix el bucle amb pressupost nou. Si l'últim missatge no té
 // crides pendents, és com RunMessages.
 func (l *Loop) Repren(ctx context.Context, hist []llm.Message) (string, []llm.Message, error) {
+	l.resetTurn()
 	hist = append([]llm.Message(nil), hist...)
 	if n := len(hist); n > 0 && hist[n-1].Role == "assistant" && len(hist[n-1].ToolCalls) > 0 {
 		l.Parcial, l.Motiu, l.Esgotat, l.Hist = false, "", false, nil
@@ -188,26 +223,31 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 	if l.doom == nil {
 		l.doom = &DoomTracker{}
 	}
-	retallades := 0
+	retallades, warnedStep := 0, -1
 	var reint reintentsPas
 	for i := 0; i < max; i++ {
 		if errors.Is(ctx.Err(), context.Canceled) {
 			l.Hist = hist
 			return "", hist, ctx.Err()
 		}
+		if l.BeforeStep != nil {
+			hist = l.BeforeStep(hist)
+		}
 		// Amb SenseTancarPassos el pressupost d'aquesta ronda no és el final:
 		// el cridador continua sol. L'avís «Wrap up» feia que el model tanqués
 		// al pas 11 de 12 amb «m'he quedat sense passos, vols que continuï?» i
 		// l'auto-continuació no arribava mai a disparar-se.
-		if !l.SenseTancarPassos {
+		if !l.SenseTancarPassos && warnedStep != i {
+			warnedStep = i
 			hist = AmbAvisPassos(hist, i+1, max)
 		}
 		// Les captures que el model ja ha vist no es tornen a enviar: en una
 		// web amb el navegador, cada captura quedava a l'historial i el prompt
 		// arribava a 4 MB, amb passos de més d'un minut (images_seen.go).
 		hist = DropSeenToolImages(hist)
-		hist = l.podaPreventiva(hist)
-		content, calls, err := l.Step(ctx, hist)
+		stepCtx, request := l.requestHistory(ctx, hist, retallades)
+		capture := &llm.ReasoningCapture{}
+		content, calls, err := l.Step(llm.WithReasoningCapture(stepCtx, capture), request)
 		if errors.Is(ctx.Err(), context.Canceled) {
 			l.Hist = hist
 			return "", hist, ctx.Err()
@@ -220,7 +260,6 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 			// (no és un error passatger: la mateixa petició fallaria igual).
 			if retallades < maxRetallades && ctx.Err() == nil && EsErrorContext(err.Error()) {
 				retallades++
-				hist = contextRetallat(hist, retallades)
 				i--
 				continue
 			}
@@ -237,12 +276,17 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 				l.Hist = hist
 				return "", hist, err
 			}
-			return l.tanca(ctx, hist, err.Error())
+			return l.tanca(ctx, hist, retallades, err.Error())
 		}
-		hist = append(hist, llm.Message{Role: "assistant", Content: content, ToolCalls: calls})
+		msg := llm.Message{Role: "assistant", Content: content, ToolCalls: calls}
+		if len(calls) > 0 {
+			capture.Attach(&msg)
+		}
+		hist = append(hist, msg)
 		if len(calls) == 0 {
 			if l.GuiaAnunci && !l.anunciFet && SemblaAnunci(content) {
 				l.anunciFet = true
+				capture.Attach(&hist[len(hist)-1])
 				hist = append(hist, llm.Message{Role: "user", Content: GuiaAnunciSenseFer})
 				if l.EnGuia != nil {
 					l.EnGuia()
@@ -259,7 +303,7 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		}
 		if l.encallat {
 			l.encallat = false
-			return l.tanca(ctx, hist, MotiuEncallat)
+			return l.tanca(ctx, hist, retallades, MotiuEncallat)
 		}
 		if l.DespresLot != nil {
 			l.DespresLot(append([]llm.Message(nil), hist...))
@@ -271,7 +315,7 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		l.Esgotat, l.Hist = true, hist
 		return "", hist, nil
 	}
-	return l.tanca(ctx, hist, MotiuPassos)
+	return l.tanca(ctx, hist, retallades, MotiuPassos)
 }
 
 // lot decideix i executa les crides d'un pas. Si Pausa demana aturar-se
@@ -311,7 +355,7 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 			return hist, err
 		}
 	}
-	res := RunCalls(calls, func(i int) bool { return fixos[i] != "" }, func(_ int, c llm.ToolCall) (res resultat) {
+	res := RunReadBatch(calls, func(i int) bool { return fixos[i] != "" }, func(r resultat, _ llm.ToolCall) resultat { return r }, func(_ int, c llm.ToolCall) (res resultat) {
 		// Un pànic dins una eina (també en paral·lel) es torna com a error d'eina:
 		// no tomba el procés ni el torn.
 		defer func() {
@@ -326,6 +370,11 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 		}
 		r, ri, rerr := l.RunTool(ctx, c.Function.Name, c.Function.Arguments)
 		if rerr != nil {
+			// A browser batch can fail after several real interactions. Keep
+			// its marked page state so the model need not repeat them.
+			if c.Function.Name == "browser" && strings.HasPrefix(r, capExtern+"\n") {
+				return resultat{out: "ERROR: " + rerr.Error() + "\n" + r, imgs: ri}
+			}
 			return resultat{out: "ERROR: " + rerr.Error()}
 		}
 		return resultat{out: r, imgs: ri}
@@ -393,7 +442,7 @@ func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall) []llm.Message {
 // tanca fa la crida final sense eines i torna la resposta parcial. Si la
 // crida falla o surt buida, el resum mecànic (ResumDeFeina): mai un error
 // per haver treballat.
-func (l *Loop) tanca(ctx context.Context, hist []llm.Message, motiu string) (string, []llm.Message, error) {
+func (l *Loop) tanca(ctx context.Context, hist []llm.Message, cuts int, motiu string) (string, []llm.Message, error) {
 	if errors.Is(ctx.Err(), context.Canceled) {
 		l.Hist = hist
 		return "", hist, ctx.Err()
@@ -411,6 +460,7 @@ func (l *Loop) tanca(ctx context.Context, hist []llm.Message, motiu string) (str
 		fctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), TimeoutDecisio)
 		defer cancel()
 	}
+	fctx, fh = l.requestHistory(fctx, fh, cuts)
 	var final string
 	var ferr error
 	if l.Finalize != nil {

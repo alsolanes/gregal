@@ -12,7 +12,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"gregal/internal/agent"
@@ -80,7 +79,13 @@ type loopTemps struct {
 	perEina map[string]time.Duration
 }
 
-func (t *loopTemps) addModel(d time.Duration) { t.mu.Lock(); t.passos++; t.model += d; t.mu.Unlock() }
+func (t *loopTemps) addModel(d time.Duration) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.passos++
+	t.model += d
+}
+
 func (t *loopTemps) addEina(name string, d time.Duration) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -267,570 +272,59 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	if !agent.ReadOnlyMode(scope.mode) && emit == nil {
 		ctx = llm.WithRecoverTruncation(ctx)
 	}
-	var requiresApproval bool // Decide is serial, before any tools run.
-	var skipped []string
-	stream := emit != nil
-	if emit == nil {
-		emit = func(_, _ string) {}
-	}
-	// Tools can run in parallel. Keep additive activity and legacy events safe
-	// for callers other than the HTTP emitter as well.
-	rawEmit := emit
-	var emitMu sync.Mutex
-	emit = func(kind, text string) {
-		emitMu.Lock()
-		defer emitMu.Unlock()
-		rawEmit(kind, text)
-	}
-	var step atomic.Int32
-	tracer := windTraceEmitter{on: traceOn && stream, step: func() int { return int(step.Load()) }, emit: emit}
+
+	events := &windLoopEvents{send: emit}
+
+	tracer := events.trace(traceOn)
 	shots := &shotBudget{}
-	activity := func(phase, tool string, winds ...string) {
-		if !stream {
-			return
-		}
-		b, _ := json.Marshal(windActivity{Phase: phase, Tool: tool, Step: int(step.Load()), Winds: winds})
-		emit("activity", string(b))
-	}
-	var onNote func(string)
-	if stream {
-		onNote = func(tok string) { emit("token", tok) }
-	}
-	modelContext := func(ctx context.Context) context.Context {
-		step.Add(1)
-		// A request is being attempted, not proof of an active inference slot.
-		activity("model", "")
-		last := ""
-		var lastDelta time.Time
-		ctx = llm.WithRetryHook(ctx, func(_, _ int, _ time.Duration, _ error) {
-			last = "retry"
-			activity("retry", "")
-		})
-		return llm.WithStreamProgress(ctx, func(kind string, _ int) {
-			phase := ""
-			switch kind {
-			case llm.ProgressTool:
-				phase = "preparing_tool"
-			case llm.ProgressReasoning:
-				phase = "thinking"
-			case llm.ProgressText:
-				phase = "responding"
-			}
-			if phase != "" && (phase != last || phase != "responding" && time.Since(lastDelta) >= 10*time.Second) {
-				lastDelta = time.Now()
-				last = phase
-				activity(phase, "")
-			}
-		})
-	}
 	// Es pot preguntar a la persona? Un torn interactiu amb flux (xat o grup) la
 	// té al davant: les aprovacions i preguntes s'hi publiquen i el torn
 	// s'atura fins que respon (winds_ask.go). Sense flux (cor, plans, crides
 	// soltes) no hi ha ningú: es continua com sempre, sense fer l'acció.
-	canAsk := interactive && stream
+	canAsk := interactive && events.send != nil
 	// Torn aparcable (xat d'un vent, o la represa d'un d'aparcat): si una
 	// decisió no arriba en directe, el bucle s'atura al punt segur.
 	spot := windParkOf(ctx)
 	if !canAsk {
 		spot = nil
 	}
-	// Respostes a les preguntes del lot, decidides abans d'executar-lo.
-	var answersMu sync.Mutex
-	answers := map[string]string{}
-	var handoffsMu sync.Mutex
-	handoffs := map[string]windHandoffOutcome{}
-	connWaits := map[string]connexioWaitOutcome{}
 	// Sudo amb contrasenya segura (winds_sudo.go): la contrasenya viu només
 	// en aquest torn i s'esborra en acabar.
 	sudo := newWindSudoSession()
 	defer sudo.close()
 	var temps loopTemps
+	model := windLoopModel{
+		server: s, provider: p, role: role, workspace: scope.workspace,
+		specs: specsNow, events: events, trace: tracer, times: &temps,
+	}
+	runner := windLoopTools{
+		server: s, workspace: scope.workspace, events: events, times: &temps,
+		loader: toolLoader, sudo: sudo, canAsk: canAsk, plan: planTurn, bashDetach: bashDetach,
+	}
+	defer runner.sites.close()
+	if interactive && !planTurn && !agent.ReadOnlyMode(scope.mode) {
+		model.siteEdit = siteEditForTask(windEncarrecOf(ctx), scope.workspace)
+		runner.siteEdit = model.siteEdit
+		if len(prev) != 0 {
+			// A parked approval can resume before the first new model call.
+			model.siteEdit.observe(prev[0])
+		}
+	}
+	permissions := windLoopPermissions{runner: &runner, scope: scope, interactive: interactive, spot: spot, notRun: notRun}
 	loop := &agent.Loop{
 		MaxSteps: maxSteps,
 		Lang:     s.cfg.Lang(),
 		// Un vent que pot fer feina i diu què farà sense fer-ho rep un toc
 		// (agent.GuiaAnunciSenseFer); el mode Pla i els torns de només lectura, no.
 		GuiaAnunci: interactive && !planTurn && !agent.ReadOnlyMode(scope.mode),
-		EnGuia: func() {
-			if emit != nil {
-				emit("phase", "thinking")
-			}
-		},
+		EnGuia:     func() { events.emit("phase", "thinking") },
 		// Poda preventiva de sortides velles abans de desbordar la finestra.
 		Finestra: agent.PromptBudget(agent.Window(s.cfg, role), role.MaxTokens),
-		Step: func(ctx context.Context, h []llm.Message) (string, []llm.ToolCall, error) {
-			cctx, cancel := context.WithTimeout(ctx, 900*time.Second)
-			defer cancel()
-			defer func(t0 time.Time) { temps.addModel(time.Since(t0)) }(time.Now())
-			if stream {
-				cctx = modelContext(cctx)
-			}
-			// Steer: missatges escrits mentre el torn treballa. Es buiden
-			// aquí —punt segur: cap eina del lot pendent— i entren com a
-			// guia d'usuari al pas següent (winds_steer.go).
-			if k, ok := windSteerKeyOf(ctx); ok {
-				h = injectaSteer(k, h)
-			}
-			cctx = agent.QwenContext(cctx, p.BaseURL, role, h, false)
-			h = agent.GroundQwen(p.BaseURL, role.Model, h)
-			if !stream {
-				content, calls, _, err := s.client.ChatWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, specsNow(), nil)
-				snapProjectesCalls(calls)
-				if err == nil && len(calls) == 0 {
-					content = agent.CheckQwenAnswer(cctx, s.client, s.cfg, p.BaseURL, role.Model, scope.workspace, h, content, onNote)
-				}
-				return content, calls, err
-			}
-			onReason, flushReason := tracer.thinking()
-			content, calls, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, specsNow(), func(tok string) { emit("token", tok) }, onReason, nil)
-			flushReason()
-			snapProjectesCalls(calls)
-			if err == nil && len(calls) > 0 {
-				names := make([]string, 0, len(calls))
-				for _, c := range calls {
-					names = append(names, c.Function.Name)
-				}
-				emit("phase", strings.Join(names, ","))
-			}
-			if err == nil && len(calls) == 0 {
-				content = agent.CheckQwenAnswer(cctx, s.client, s.cfg, p.BaseURL, role.Model, scope.workspace, h, content, onNote)
-			}
-			return content, calls, err
-		},
-		// La resposta final va sense eines: cap crida no es pot executar.
-		Finalize: func(ctx context.Context, h []llm.Message) (string, error) {
-			cctx, cancel := context.WithTimeout(ctx, agent.TimeoutDecisio)
-			defer cancel()
-			defer func(t0 time.Time) { temps.addModel(time.Since(t0)) }(time.Now())
-			if stream {
-				cctx = modelContext(cctx)
-			}
-			cctx = agent.QwenContext(cctx, p.BaseURL, role, h, true)
-			h = agent.GroundQwen(p.BaseURL, role.Model, h)
-			if !stream {
-				out, _, err := s.client.ChatFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil)
-				if err == nil {
-					out = agent.CheckQwenAnswer(cctx, s.client, s.cfg, p.BaseURL, role.Model, scope.workspace, h, out, onNote)
-				}
-				return out, err
-			}
-			onReason, flushReason := tracer.thinking()
-			out, _, _, err := s.client.ChatStreamWithToolsFO(cctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), h, role.Temperature, role.MaxTokens, nil, func(tok string) { emit("token", tok) }, onReason, nil)
-			flushReason()
-			if err == nil {
-				out = agent.CheckQwenAnswer(cctx, s.client, s.cfg, p.BaseURL, role.Model, scope.workspace, h, out, onNote)
-			}
-			return out, err
-		},
-		RunTool: tracer.wrapRunTool(work.wrap(shots.wrap(func(ctx context.Context, name, argsJSON string) (string, []string, error) {
-			// Only known native tool NAMES are public. Never expose arguments,
-			// results or arbitrary model-supplied/MCP names as a summary.
-			if name == "bash" && bashDetach {
-				ctx = agent.WithBashDetach(ctx)
-			}
-			if name == loadToolName && toolLoader != nil {
-				return toolLoader.Load(argsJSON), nil, nil
-			}
-			tool := "tool"
-			if tools.EsNativa(name) && len(name) <= 64 {
-				tool = name
-			}
-			// A qui pregunta l'eina wind només ho sap runWindTool, un cop resolts
-			// els vents (winds_consult.go); si no n'arriba a resoldre cap, el pas
-			// surt igualment, sense vents.
-			var announced sync.Once
-			if name == "wind" && windIsMainCtx(ctx) {
-				ctx = withWindAsking(ctx, func(ids []string) { announced.Do(func() { activity("tool", tool, ids...) }) })
-			} else {
-				announced.Do(func() { activity("tool", tool) })
-			}
-			if planTurn {
-				planProgressOf(ctx).add(tool, planTarget(name, argsJSON))
-			}
-			defer activity("tool_done", tool) // returned, not necessarily succeeded
-			defer announced.Do(func() { activity("tool", tool) })
-			// Una pregunta del vent, amb opcions que la persona toca (o text lliure).
-			if name == "question" && canAsk {
-				if _, _, err := tools.ParseQuestion(argsJSON); err != nil {
-					return "", nil, err
-				}
-				answersMu.Lock()
-				ans := answers[argsJSON]
-				answersMu.Unlock()
-				return ans, nil, nil
-			}
-			if name == "secret" {
-				answersMu.Lock()
-				ans := answers[argsJSON]
-				answersMu.Unlock()
-				return ans, nil, nil
-			}
-			// Handoff durable (B3): ja decidit a Decide; aquí es comprova la
-			// sessió sense llegir cap camp, en comptes d'esperar al navegador.
-			if name == "browser" {
-				handoffsMu.Lock()
-				res, ok := handoffs[argsJSON]
-				delete(handoffs, argsJSON)
-				handoffsMu.Unlock()
-				if ok {
-					return s.windHandoffText(ctx, res), nil, nil
-				}
-			}
-			// Espera d'una connexió (B5): ja decidida a Decide; aquí es
-			// comprova de debò si el compte ha quedat connectat.
-			if name == "connector" {
-				handoffsMu.Lock()
-				res, ok := connWaits[argsJSON]
-				delete(connWaits, argsJSON)
-				handoffsMu.Unlock()
-				if ok {
-					return s.connexioWaitText(ctx, res), nil, nil
-				}
-			}
-			defer func(t0 time.Time) { temps.addEina(toolTimeKey(name, argsJSON), time.Since(t0)) }(time.Now())
-			// Gregal consulta un especialista: el torn del vent corre a part.
-			if name == "wind" && windIsMainCtx(ctx) {
-				out, err := gregalWindTool(s, ctx, argsJSON)
-				return out, nil, err
-			}
-			// Apps, publicar: les fa el servidor web, no el paquet agent.
-			if name == "app" || name == "publish" || name == "tunnel" || name == "calendar" || name == "mail" || name == "notes" || name == "connector" {
-				out, err := s.runBuildTool(ctx, scope.workspace, name, argsJSON)
-				if err == nil {
-					s.noteWindOutput(ctx, name, argsJSON, out)
-				}
-				return out, nil, err
-			}
-			dirs := append([]string{}, agent.SkillsDirsOf(ctx)...)
-			dirs = append(dirs, s.userSkillsDirs()...)
-			if d := windDocsOf(ctx); d != "" && name == "doc" {
-				out, imgs, err := s.windDocExec(ctx, d, argsJSON, emit)
-				if err == nil {
-					s.noteWindOutput(ctx, name, argsJSON, out)
-				}
-				return out, imgs, err
-			}
-			cwd := scope.workspace
-			// Un vent crea els documents a la seva carpeta (winds_docs.go).
-			if d := windDocsOf(ctx); d != "" && windDocTool(name) {
-				cwd = d
-			}
-			// Una ordre de sudo aprovada en aquest torn: la contrasenya per
-			// l'entrada estàndard, mai per l'entorn ni pels arguments.
-			if out, ok, err := windSudoRun(ctx, sudo, cwd, argsJSON); ok {
-				return out, nil, err
-			}
-			// {{secret:id}} a una ordre: el valor hi arriba com a variable
-			// d'entorn i es tapa a la sortida (winds_secret.go).
-			sctx, sargs, secretVals, serr := s.withSecrets(ctx, name, argsJSON)
-			if serr != nil {
-				return "", nil, serr
-			}
-			out, imgs, err := windToolExec(agent.WithSkillsDirs(sctx, dirs...), s.id, cwd, name, sargs)
-			if len(secretVals) > 0 {
-				out = maskSecrets(out, secretVals)
-				if err != nil {
-					err = errors.New(maskSecrets(err.Error(), secretVals))
-				}
-			}
-			if err == nil && windDocTool(name) {
-				s.noteWindOutput(ctx, name, argsJSON, out)
-			}
-			return out, imgs, err
-		}))),
-		Decide: func(name, argsJSON string) (string, string) {
-			// load_tool només mostra una definició: no demana res a ningú.
-			if name == loadToolName && toolLoader != nil {
-				return "allow", "load_tool"
-			}
-			// Eina diferida cridada sense carregar: es torna la definició.
-			if toolLoader != nil {
-				if msg, ok := toolLoader.Needs(name); ok {
-					return "deny", msg
-				}
-			}
-			// Ja aparcat: la resta del lot no es pregunta ni s'executa.
-			if spot.parkedRec() != nil {
-				return "deny", "NOT RUN YET: waiting for the user's decision."
-			}
-			// Les regles de la persona (winds_rules.go): «Mai» atura l'acció,
-			// «Pregunta'm» la porta a una targeta que cita la regla.
-			rv := s.windRulesReview(ctx, name, argsJSON)
-			if rv.Kind == "never" {
-				return "deny", s.tr("no es fa: la teva regla diu «"+rv.Rule+"»", "not done: your rule says «"+rv.Rule+"»")
-			}
-			// Sudo: sempre amb l'aprovació de la persona i la contrasenya al
-			// formulari segur; mai pel camí normal (el classificador el denega).
-			if d, why, ok := s.windSudoDecide(ctx, emit, sudo, scope, canAsk, name, argsJSON); ok {
-				return d, why
-			}
-			if rv.Kind == "ask" {
-				if d, why := scope.policy.Decide(scope.mode, name, argsJSON); d == "deny" {
-					return d, why
-				}
-				why := s.tr("Ho pregunto per la teva regla: «"+rv.Rule+"».", "Asking because of your rule: «"+rv.Rule+"».")
-				what := strings.TrimSpace(name + " " + windAskArgsHint(argsJSON))
-				if name == "browser" {
-					what = agent.BrowserAskReason(s.id, argsJSON, "", s.tr("ca", "en") == "en")
-				}
-				if canAsk {
-					if ok, msg := s.windApproveCall(ctx, emit, name, argsJSON, "rule", what, why); ok {
-						return "allow", "approved by the user"
-					} else {
-						return "deny", msg
-					}
-				}
-				requiresApproval = true
-				skipped = append(skipped, why)
-				return "deny", notRun + " (" + why + ")"
-			}
-			// La pregunta es fa aquí, abans d'executar res del lot: si s'ha
-			// d'aparcar, el punt segur no té cap eina a mig fer.
-			// Treballant sol (autonomousWindCtx) no es pregunta: el vent tria
-			// i diu al final què ha suposat, com el mode autònom de Codi.
-			if name == "question" && windAutonomous(ctx) {
-				return "deny", "autonomous mode: do not ask the user; make a reasonable choice, keep going and list your assumptions in the final answer"
-			}
-			if name == "question" && canAsk {
-				if q, opts, err := tools.ParseQuestion(argsJSON); err == nil {
-					ans, parked := s.windQuestionCall(ctx, emit, q, opts, argsJSON)
-					if !parked {
-						answersMu.Lock()
-						answers[argsJSON] = ans
-						answersMu.Unlock()
-					}
-				}
-				return "allow", "question"
-			}
-			// Una contrasenya o una clau: formulari segur (winds_secret.go).
-			if name == "secret" {
-				if !canAsk {
-					return "deny", "NOT RUN: secrets can only be asked for in a live conversation with the person."
-				}
-				res, parked := s.windSecretCall(ctx, emit, argsJSON)
-				if !parked {
-					answersMu.Lock()
-					answers[argsJSON] = res
-					answersMu.Unlock()
-				}
-				return "allow", "secret"
-			}
-			// Iniciar sessió, contrasenyes, codis: un handoff durable (B3) en
-			// un torn aparcable. La resta de torns fan el «passa-m'ho» en
-			// directe de sempre.
-			if name == "browser" && canAsk && spot != nil && isBrowserHandoff(argsJSON) && s.handoffReachable() {
-				res, parked := s.windHandoffCall(ctx, emit, argsJSON)
-				if !parked {
-					handoffsMu.Lock()
-					handoffs[argsJSON] = res
-					handoffsMu.Unlock()
-				}
-				return "allow", "handoff"
-			}
-			// Un compte que cal connectar (B5): espera durable
-			// (waiting_connection) en un torn aparcable.
-			if name == "connector" && canAsk && spot != nil && isConnectorRequest(argsJSON) {
-				res, parked := s.windConnexioWait(ctx, emit, argsJSON)
-				if !parked {
-					handoffsMu.Lock()
-					connWaits[argsJSON] = res
-					handoffsMu.Unlock()
-				}
-				return "allow", "connection"
-			}
-			// Els vents poden programar avisos (remind, eina validada); la
-			// resta usa la política compartida i el mode del torn.
-			if agent.ReadOnlyMode(scope.mode) && (name == "bash" || name == "bash_background") {
-				return windReadOnlyShell(scope.policy, argsJSON, s.tr)
-			}
-			if name == "remind" {
-				if agent.ReadOnlyMode(scope.mode) {
-					return "deny", s.tr("mode de només lectura: no es poden programar avisos", "read-only mode: cannot schedule reminders")
-				}
-				if decision, reason := scope.policy.Decide(scope.mode, name, argsJSON); decision == "deny" {
-					return decision, reason
-				}
-				return "allow", "eina del vent"
-			}
-			// Gregal pot consultar els especialistes (cada un fa servir els seus permisos).
-			if name == "wind" && windIsMainCtx(ctx) {
-				return "allow", "Gregal consulta un especialista"
-			}
-			// El calaix del vent: només escriu a les dades del mateix vent (cap fitxer
-			// de la persona), així que també el poden fer servir les vigilàncies.
-			if name == "calaix" || name == "image" {
-				return "allow", "eina del vent"
-			}
-			// remind_list només llegeix: cap problema ni en mode lectura.
-			if name == "remind_list" {
-				if decision, reason := scope.policy.Decide(scope.mode, name, argsJSON); decision == "deny" {
-					return decision, reason
-				}
-				return "allow", "eina del vent"
-			}
-			// remind_edit toca els recordatoris existents de l'usuari:
-			// mateix tractament que remind (res en mode lectura).
-			if name == "remind_edit" || name == "routine_teach" || name == "routine" || name == "watch" {
-				if agent.ReadOnlyMode(scope.mode) {
-					return "deny", s.tr("mode de només lectura: no es poden editar els avisos", "read-only mode: cannot edit reminders")
-				}
-				if decision, reason := scope.policy.Decide(scope.mode, name, argsJSON); decision == "deny" {
-					return decision, reason
-				}
-				return "allow", "eina del vent"
-			}
-			// Els documents vius del vent són a la seva carpeta, com els altres
-			// documents del vent, i passen sols fins i tot en mode de lectura:
-			// la persona els veu en directe i queden versionats per bloc.
-			if windDocsOf(ctx) != "" && name == "doc" {
-				return "allow", "document viu del vent"
-			}
-			pol := scope.policy
-			// Keep the existing documents scope, but interactive turns must
-			// also respect the selected mode/access and explicit policy rules.
-			if d := windDocsOf(ctx); d != "" && windDocTool(name) {
-				if decision, reason := windDocDecide(d, name, argsJSON); decision != "allow" || !interactive {
-					return decision, reason
-				}
-				cp := *pol
-				cp.ProjectDir = d
-				pol = &cp
-			}
-			// La mateixa regla d'Actua que Codi (agent.Policy.Decide): amb
-			// «edicions» la feina dins del projecte passa sola; amb «Demana
-			// abans de canviar», pregunta. Tot «deny» continua denegat.
-			decision, reason := pol.Decide(scope.mode, name, argsJSON)
-			// La carpeta de projectes dels vents (~/gregal/projectes) també és
-			// seu: un joc o una web que hi construeixen es decideix com si fos
-			// el projecte obert. Només rutes absolutes (una relativa es resol
-			// contra el projecte obert).
-			if decision == "ask" && interactive {
-				if pp := windProjectesPolicy(pol, name, argsJSON); pp != pol {
-					pol = pp
-					decision, reason = pol.Decide(scope.mode, name, argsJSON)
-				}
-			}
-			// La carpeta de proves del vent (windScratchDir) també és seva: una
-			// còpia per comparar o un script de repro s'hi fa sense preguntar.
-			// Abans «cd …/gregal-scratch && python -» deixava el torn en una
-			// targeta, ja amb la feina feta.
-			if decision == "ask" && interactive && !agent.ReadOnlyMode(scope.mode) {
-				if sp := windScratchPolicy(pol, name, argsJSON); sp != pol {
-					if d, r := sp.Decide(scope.mode, name, argsJSON); d == "allow" {
-						pol, decision, reason = sp, d, r
-					}
-				}
-			}
-			// Provar la seva pròpia web: clicar o escriure en una pàgina local
-			// (127.0.0.1, la previsualització o l'app que ha fet) no demana
-			// permís. Abans cada clic de prova esperava i acabava caducant.
-			if decision == "ask" && interactive && name == "browser" && localBrowserAction(tools.BrowserPageURL(s.id), argsJSON) {
-				decision, reason = "allow", "pàgina local del vent"
-			}
-			// «Pot fer-ho sol»: una petició de permís normal passa sense preguntar.
-			// Les portes dures de sota (esborrar fora, instal·lar, publicar per
-			// primer cop) continuen preguntant; sense torn interactiu, també.
-			if decision == "ask" && rv.Kind == "alone" && !windRuleHardGate(name, argsJSON, scope.workspace) {
-				decision, reason = "allow", s.tr("la teva regla: «"+rv.Rule+"»", "your rule: «"+rv.Rule+"»")
-			}
-			// Accés complet (el mateix interruptor que Codi): un vent fa la
-			// feina sense preguntar cada pas, també en una carpeta que la
-			// persona ha anomenat. Les portes dures continuen preguntant.
-			if decision == "ask" && windFullAccess(s.windAccessFull(), rv.Kind, name, argsJSON, scope.workspace) {
-				decision, reason = "allow", s.tr("accés complet", "full access")
-			}
-			// Porta dura: instal·lar programari, baixar paquets, esborrar fora del
-			// projecte o tocar serveis del sistema NO es fa sense el sí de la
-			// persona, encara que el classificador ho deixi passar (amb poders de
-			// servidor, per exemple). El torn s'atura fins que respon.
-			kind, what, command := "other", "", ""
-			// També quan la política ja deia «pregunta»: sense el classificador, la
-			// targeta deia «Et demana permís» i ensenyava l'ordre tallada a 100
-			// caràcters, sovint just abans del `rm` que la feia perillosa.
-			if (decision == "allow" || decision == "ask") && interactive && (name == "bash" || name == "bash_background") {
-				var a struct {
-					Command string `json:"command"`
-				}
-				if json.Unmarshal([]byte(argsJSON), &a) == nil {
-					if r, risky := windRisky(a.Command, scope.workspace, projectesDir(), serviceHome()); risky {
-						if decision == "allow" {
-							decision, reason = "ask", agent.MotiuRisc(r)
-						}
-						kind, what, command = r.Kind, r.What, a.Command
-					}
-				}
-			}
-			// Fer pública per primer cop una web amb nom és una decisió de la
-			// persona (B11), també en mode autònom; les actualitzacions, no.
-			publicFirst := false
-			if (decision == "allow" || decision == "ask") && name == "publish" {
-				if need, where := s.webNeedsPublicDecision(argsJSON); need {
-					publicFirst = true
-					decision, reason, kind = "ask", publishPublicReason, "publish_public"
-					what = strings.TrimSpace("publish public " + where)
-				}
-			}
-			// Obrir un túnel posa un servei a internet: és decisió de la
-			// persona, també amb poders de servidor (abans passava sol). Tancar-lo
-			// o consultar-lo, no.
-			if name == "tunnel" && decision != "deny" {
-				switch tunnelAction(argsJSON) {
-				case "start":
-					decision, reason, kind = "ask", "tunnel: puts a service on the internet", "public"
-					what = strings.TrimSpace("tunnel " + windAskArgsHint(argsJSON))
-				case "stop", "list", "status", "logs":
-					decision, reason = "allow", "tunnel: closing or checking"
-				}
-			}
-			// «Sempre en aquest projecte»: ja ho vas permetre per a aquesta
-			// carpeta (també des de Codi). Mai per a les portes dures.
-			if decision == "ask" && interactive && !publicFirst && name != "tunnel" &&
-				!windRuleHardGate(name, argsJSON, scope.workspace) &&
-				s.permisRecordat(scope.workspace, agent.Sig(name, argsJSON)) {
-				return "allow", "remembered for this project"
-			}
-			// Una baixada del mateix servidor que la persona ja ha aprovat fa
-			// poc passa sense tornar a preguntar (windGrantTTL).
-			grantKey := windGrantKey(s.remindOwner(), kind, command)
-			if decision == "ask" && windGranted(grantKey, time.Now()) {
-				return "allow", "approved by the user a moment ago"
-			}
-			// Dins d'un encàrrec, instal·lar o baixar es demana una vegada:
-			// la persona ho ha aprovat per a tota la tasca (winds_encarrec.go).
-			taskEnc := windEncarrecOf(ctx)
-			if decision == "ask" && taskEnc.granted(kind, command) {
-				return "allow", "approved by the user for this task"
-			}
-			if decision == "ask" {
-				// Navegador: la targeta diu en paraules què farà i on («Clic a
-				// «Accepta les galetes» (botó) a exemple.com»), no la ref
-				// interna de l'element (e142), que no diu res a la persona.
-				if what == "" && name == "browser" {
-					what = agent.BrowserAskReason(s.id, argsJSON, "", s.tr("ca", "en") == "en")
-					if strings.HasPrefix(reason, agent.BrowserAskPrefix) {
-						reason = s.tr("Actua sobre una pàgina web en nom teu.", "Acts on a web page on your behalf.")
-					}
-				}
-				if what == "" {
-					what = strings.TrimSpace(name + " " + windAskArgsHint(argsJSON))
-				}
-				if canAsk {
-					if ok, msg := s.windApproveCall(ctx, emit, name, argsJSON, kind, what, reason); ok {
-						if publicFirst {
-							grantWebPublic(s.remindOwner(), s.webArgName(argsJSON))
-						}
-						taskEnc.grant(kind)
-						windGrant(grantKey, time.Now())
-						return "allow", "approved by the user"
-					} else {
-						return "deny", msg
-					}
-				}
-				requiresApproval = true
-				skipped = append(skipped, reason)
-				return "deny", notRun + " (" + reason + ")"
-			}
-			return decision, reason
+		Step:     model.step,
+		Finalize: model.finalize,
+		RunTool:  tracer.wrapRunTool(work.wrap(shots.wrap(runner.run))),
+		Decide: func(name, args string) (string, string) {
+			return permissions.decide(ctx, name, args)
 		},
 	}
 	// El que la persona ha canviat als documents vius, com als torns de Codi.
@@ -867,6 +361,15 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		}
 	} else {
 		enc = nil
+	}
+	if key, ok := windSteerKeyOf(ctx); ok && interactive && !planTurn {
+		loop.BeforeStep = func(h []llm.Message) []llm.Message {
+			next := injectaSteer(key, h)
+			if len(next) > len(h) && enc != nil {
+				enc.checkpoint(next)
+			}
+			return next
+		}
 	}
 	resuming := windResumeOf(ctx) != nil && len(prev) > 0 && len(prev[0]) > 0
 	var out string
@@ -938,8 +441,8 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	}
 	// Do not depend on a model to relay a skipped action honestly: one short
 	// line with what was not run (not a wall of text that reads as a crash).
-	if requiresApproval {
-		if note := windSkippedNote(s.cfg != nil && s.cfg.Lang() == "en", skipped); note != "" {
+	if len(permissions.skipped) > 0 {
+		if note := windSkippedNote(s.cfg != nil && s.cfg.Lang() == "en", permissions.skipped); note != "" {
 			out = strings.TrimSpace(out) + "\n\n" + note
 		}
 	}

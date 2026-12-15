@@ -9,6 +9,7 @@ const query = new URLSearchParams(location.search);
 // cap de desat al navegador, la barra de l'editor sortia sempre en català.
 defineixPerDefecte(window.GregalAndroid?.lang?.() || query.get('lang'));
 const session = query.get('session') || 'default';
+window.gregalSession = session;
 // scope=mine: un document de «Els meus documents» (els dels vents), no del projecte.
 const scope = query.get('scope') === 'mine' ? 'mine' : '';
 const id = decodeURIComponent(location.pathname.split('/').pop());
@@ -30,5 +31,3 @@ window.gregalDocsStandalone = true;
 if (window.GregalAndroid) document.body.classList.toggle('docs-embedded', true);
 await import('./docs-panel.js');
 window.gregalDocs.open(id, scope);
-const r = await window.gregal.api('/api/docs/' + encodeURIComponent(id) + (scope ? '?scope=' + scope : ''));
-if (r.ok) document.title = (await r.json()).title + ' · Gregal';

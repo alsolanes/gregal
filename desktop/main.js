@@ -24,6 +24,8 @@ const { createUpdater } = require('./updater');
 const { createBrowserBridge, validGuest, guestWindowOpen, ownBackendURL, AGENT_BROWSER_PARTITION } = require('./browser-bridge');
 const { createMascotWindow, PREF_KEY: MASCOT_PREF, DOCK_PREF_KEY: MASCOT_DOCK_PREF } = require('./mascot-window');
 const { createDocWindows } = require('./doc-window');
+const { createPDFHandler } = require('./doc-pdf');
+const { createExportHandler } = require('./doc-save');
 const chromeExtension = require('./chrome-extension');
 const wordAddin = require('./word-addin');
 const { loadStartupTheme, saveStartupTheme, themeKey, pageQuery, waitFor } = require('./startup');
@@ -59,6 +61,8 @@ let updateCheckStarted = false;
 // gestionat, que és l'únic a qui podem passar el token per l'entorn.
 let browserBridge = null;
 let mainWin = null;
+let localPersistentRunning = false;
+let exitRequested = false;
 // Mascota flotant (mascot-window.js): només amb la preferència activada.
 let mascot = null;
 // Finestres pròpies dels documents vius (doc-window.js).
@@ -138,6 +142,7 @@ async function switchConnection(target) {
         ({ MANAGED, BASE, TOKEN, PORT, expectedInstanceID, managedPortChosen } = before);
         return false;
     }
+    syncUIRouting();
     const win = mainWin;
     if (win && !win.isDestroyed()) {
         void refreshWordAddin();
@@ -214,6 +219,7 @@ function docWindowsController() {
         BrowserWindow,
         base: () => BASE,
         preloadPath: path.join(__dirname, 'preload.js'),
+        guardUnsaved,
         openExternal: url => { if (externalURL(url) && !sameOrigin(url, BASE)) shell.openExternal(url).catch(() => {}); },
     });
     return docWindows;
@@ -540,6 +546,11 @@ function wireIPC(getWin = () => mainWin) {
     const prefDir = app.getPath('userData');
     const preferences = prefsNow();
     const trusted = event => event.sender === getWin()?.webContents && event.senderFrame === getWin()?.webContents.mainFrame && trustedPage(event.senderFrame.url, BASE, path.join(__dirname, 'error.html'));
+    // The local backend exits together with the desktop. An external
+    // connection and document subwindows must never change this guard.
+    ipcMain.on('gregal:persistent-running', (event, running) => {
+        if (MANAGED && trusted(event) && typeof running === 'boolean') localPersistentRunning = running;
+    });
     ipcMain.on('gregal:preferences', event => {
         event.returnValue = trusted(event) ? { values: preferences, keys: preferenceKeys } : { values: {}, keys: [] };
     });
@@ -649,6 +660,14 @@ function wireIPC(getWin = () => mainWin) {
     // d'extensions del navegador i ensenya la carpeta (instal·lar-la és cosa
     // de l'usuari: Chrome no deixa fer-ho a cap programa).
     ipcMain.handle('gregal:open-doc', (event, id, session, scope) => trusted(event) && docWindowsController().open(id, session, scope));
+    const docSave = {
+        BrowserWindow, dialog, language: idiomaApp,
+        trusted: event => sameOrigin(event.senderFrame?.url, BASE) && (trusted(event) || docWindows?.isSender(event)),
+    };
+    ipcMain.handle('gregal:save-doc-pdf', createPDFHandler(docSave));
+    ipcMain.handle('gregal:save-doc-copy', createExportHandler({
+        ...docSave, connection: () => ({ base: BASE, token: TOKEN }),
+    }));
     ipcMain.handle('gregal:chrome-extension', async event => {
         if (!trusted(event)) return null;
         const dir = prepareChromeExtension();
@@ -803,6 +822,58 @@ function minSizeFor(workArea) {
     return { width: Math.min(MIN_SIZE.width, workArea.width), height: Math.min(MIN_SIZE.height, workArea.height) };
 }
 
+// Match browser beforeunload for the editor, documents and other drafts.
+// Electron's default on a prevented unload is to keep the page, without
+// offering the user a way to confirm that the draft can be discarded.
+function guardUnsaved(win) {
+    win.webContents.on('will-prevent-unload', event => {
+        const ca = idiomaApp() === 'ca';
+        const choice = dialog.showMessageBoxSync(win, {
+            type: 'warning', title: 'Gregal', noLink: true, defaultId: 0, cancelId: 0,
+            message: ca ? 'Hi ha canvis sense desar' : 'There are unsaved changes',
+            detail: ca ? 'Si surts ara, perdràs els canvis pendents d’aquesta finestra.' : 'Leaving now discards the pending changes in this window.',
+            buttons: ca ? ['Continua editant', 'Descarta i surt'] : ['Keep editing', 'Discard and leave'],
+        });
+        if (choice === 1) event.preventDefault();
+        else exitRequested = false;
+    });
+}
+
+// A close button should not unexpectedly interrupt a local job. An explicit
+// Quit, OS shutdown or application update keeps the existing exit path.
+function guardPersistentClose(win) {
+    let prompting = false, proceed = false;
+    win.on('close', event => {
+        if (proceed || backendStopping || exitRequested || !localPersistentRunning || !backend ||
+            backend.exitCode !== null || backend.signalCode !== null) return;
+        event.preventDefault();
+        if (prompting) return;
+        prompting = true;
+        const ca = idiomaApp() === 'ca';
+        const options = {
+            type: 'question', title: 'Gregal · Persistent',
+            message: ca ? 'Encara hi ha tasques de Persistent en marxa' : 'Persistent tasks are still running',
+            detail: ca
+                ? 'Minimitza la finestra per deixar-les treballant. Si surts de Gregal, es quedaran en pausa i les podràs reprendre més tard.'
+                : 'Minimize the window to keep working in the background. Quitting Gregal pauses the tasks until you resume them.',
+            buttons: ca ? ['Minimitza', 'Tanca la finestra', 'Cancel·la'] : ['Minimize', 'Close window', 'Cancel'],
+            defaultId: 0, cancelId: 2, noLink: true,
+        };
+        dialog.showMessageBox(win, options).then(({ response }) => {
+            if (win.isDestroyed() || backendStopping) return;
+            if (response === 0) win.minimize();
+            if (response === 1) {
+                proceed = true;
+                try { win.close(); } finally { proceed = false; }
+            }
+        }).catch(() => {
+            // If native dialogs are unavailable, leave an explicit Quit
+            // available. Do not trap subsequent window-close attempts.
+            proceed = true;
+        }).finally(() => { prompting = false; });
+    });
+}
+
 async function createWindow() {
     const saved = loadState(app.getPath("userData"));
     // Dins la pantalla on era (o la principal), sencera i sense passar per sota de la barra de tasques.
@@ -907,6 +978,8 @@ async function createWindow() {
         saveTimer = setTimeout(() => { if (!win.isDestroyed()) saveState(app.getPath("userData"), snapshot()); }, 400);
     };
     for (const ev of ["resize", "move", "maximize", "unmaximize"]) win.on(ev, remember);
+    guardUnsaved(win);
+    guardPersistentClose(win);
     win.on("close", () => { clearTimeout(saveTimer); saveState(app.getPath("userData"), snapshot()); });
     // Primer pintat de loading.html: la finestra surt ja del color del tema.
     // Si per alguna raó no arriba (GPU encallada), es mostra igualment.
@@ -1089,6 +1162,7 @@ async function createWindow() {
         const active = connections().active();
         if (active) applyConnection(active);
     }
+    syncUIRouting();
     if (await ensureServer()) {
         if (win.isDestroyed()) return;
         void refreshWordAddin();
@@ -1206,6 +1280,7 @@ if (!gotLock) {
 // La interfície que porta l'app (ui-bundle.js): connectada a un servidor remot, la web surt del disc
 // i al servidor només es demana l'API. GREGAL_REMOTE_UI=1 la torna a baixar del servidor.
 let uiRoot = null;
+let syncUIRouting;
 function localUIRoot() {
     if (MANAGED || !uiRoot || process.env.GREGAL_REMOTE_UI === "1") return null;
     return uiBundle.readProtocol(uiRoot) === "gregal.v1" ? uiRoot : null;
@@ -1218,7 +1293,7 @@ async function prepareLocalUI() {
 
 app.whenReady().then(async () => {
     if (!gotLock) return;
-    uiBundle.install(session.defaultSession, { root: localUIRoot, base: () => BASE });
+    syncUIRouting = uiBundle.routing(session.defaultSession, { root: localUIRoot, base: () => BASE });
     // La primera arrencada d'una versió nova l'exporta (un segon); les altres la troben feta.
     await prepareLocalUI().catch(() => {});
     app.setAboutPanelOptions({
@@ -1241,18 +1316,17 @@ app.on("will-quit", () => globalShortcut.unregisterAll());
 app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
 });
-// Sortir: el backend s'atura net (tanca la línia de vida i espera, com a
-// molt 1,5 s) abans que l'app acabi; les finestres s'amaguen de seguida
-// perquè sortir no faci esperar ningú.
+// Leave the local server available while a window can still cancel a
+// close. If the user keeps editing, saves and live tasks must still work.
+app.on("before-quit", () => { exitRequested = true; });
 let backendStopped = false;
-app.on("before-quit", event => {
+app.on("will-quit", event => {
     backendStopping = true;
     browserBridge?.close();
     const child = backend;
     if (backendStopped || !child || child.exitCode !== null || child.signalCode !== null) return;
     event.preventDefault();
     backendStopped = true;
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.hide();
     stopServer(child, 1500).finally(() => {
         if (backend === child) backend = null;
         app.quit();

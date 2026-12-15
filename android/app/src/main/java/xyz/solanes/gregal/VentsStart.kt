@@ -430,6 +430,7 @@ internal fun threadHistory(threads: List<WindThread>, winds: List<Wind>, query: 
     val term = query.trim()
     return newestFirst(threads).distinctBy { it.wind to it.name }.filter {
         term.isEmpty() || it.title.contains(term, ignoreCase = true) ||
+            it.webTitle.contains(term, ignoreCase = true) ||
             (names[it.wind] ?: it.wind).contains(term, ignoreCase = true)
     }
 }

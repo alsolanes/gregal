@@ -31,12 +31,23 @@ func runConfig(args []string) {
 	cfgPath := ""
 	rest := []string{}
 	for i := 0; i < len(args); i++ {
+		if path, ok := strings.CutPrefix(args[i], "--config="); ok && path != "" {
+			cfgPath = path
+			continue
+		}
 		if args[i] == "--config" && i+1 < len(args) {
 			cfgPath = args[i+1]
 			i++
 			continue
 		}
 		rest = append(rest, args[i])
+	}
+	if len(rest) > 0 && rest[0] == "local" {
+		if err := localConfigCommand(cfgPath, rest[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "gregal config local:", err)
+			os.Exit(1)
+		}
+		return
 	}
 	lang := configLanguage(cfgPath)
 	if len(rest) >= 1 && rest[0] == "list" {

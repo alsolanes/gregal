@@ -86,7 +86,7 @@ func windChatTurns(previous []llm.Message) []llm.Message {
 		if m.Role != "user" && m.Role != "assistant" || m.Kind == memoryKind || m.Kind == consultKind || m.Kind == turnErrorKind {
 			continue
 		}
-		text := strings.TrimSpace(m.Content)
+		text := strings.TrimSpace(withoutWebCapabilities(m.Content))
 		if text == "" {
 			continue
 		}
@@ -269,7 +269,7 @@ func windContinueHistory(s *Server, wind companion.Wind, previous []llm.Message)
 	turns := windChatTurns(previous)
 	// La parcial que es reprèn va sencera: retallada, el model no sabria on parava.
 	if n, m := len(turns), len(previous); n > 0 && m > 0 && turns[n-1].Role == "assistant" && previous[m-1].Role == "assistant" {
-		turns[n-1].Content = strings.TrimSpace(previous[m-1].Content)
+		turns[n-1].Content = strings.TrimSpace(withoutWebCapabilities(previous[m-1].Content))
 	}
 	sys, ctx := splitWindContext(windChatSystemBlocks(s, wind, last, previous))
 	return withWindContext(append([]llm.Message{{Role: "system", Content: joinPromptBlocks(sys)}}, turns...), ctx)

@@ -72,7 +72,7 @@ private fun rememberShot(conn: Conn, shot: MsgShot): State<ImageBitmap?> =
 @Composable
 internal fun TurnShotsStrip(conn: Conn, lang: String, accent: Color, shots: List<MsgShot>) {
     var open by remember(shots) { mutableStateOf(-1) }
-    Column(Modifier.padding(start = 46.dp, top = 6.dp).testTag("turn-shots"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(start = 6.dp, top = 6.dp).testTag("turn-shots"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             Text(turnShotsCopy(lang, "title"), color = Ink, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
             Text(turnShotsCopy(lang, "count", shots.size), color = Muted, fontSize = GregalSize.caption)
@@ -90,7 +90,9 @@ internal fun TurnShotsStrip(conn: Conn, lang: String, accent: Color, shots: List
                     Box(Modifier.fillMaxWidth().height(76.dp).clip(GregalShape.sm).background(SuperficieAlta).border(1.dp, Line, GregalShape.sm)) {
                         bmp?.let { Image(it, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) }
                     }
-                    Text(shotHost(sh.url).ifBlank { sh.title }, color = Muted, fontSize = GregalSize.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val caption = if (isLocalPreview(sh.url)) turnShotsCopy(lang, "shot", i + 1)
+                        else shotHost(sh.url).ifBlank { sh.title }
+                    Text(caption, color = Muted, fontSize = GregalSize.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

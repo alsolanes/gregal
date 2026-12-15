@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -227,8 +228,21 @@ func walkTree(root, dir string, depth int, st map[string]string, n *int) []treeN
 	return out
 }
 
-// handleFile retorna el contingut d'un fitxer del workspace (només lectura).
+// handleFile llegeix fitxers i deriva els desaments explícits a l'editor.
 func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet && r.URL.Query().Get("editor") == "1" && r.URL.Query().Get("draft") == "1" {
+		s.handleProjectDraft(w, r)
+		return
+	}
+	if r.Method == http.MethodPut {
+		s.handleProjectEdit(w, r)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
 	reqPath := r.URL.Query().Get("path")
 	abs, err := s.resolveFilePath(reqPath)
 	if err != nil {
@@ -246,6 +260,10 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 	}
 	if info.IsDir() {
 		http.Error(w, "és un directori (fes servir /api/tree)", 400)
+		return
+	}
+	if !info.Mode().IsRegular() {
+		http.Error(w, "not a regular file", 400)
 		return
 	}
 	// raw=1: els bytes tal qual, per previsualitzar a la subfinestra un
@@ -274,7 +292,17 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"path": reqPath, "size": info.Size(), "too_big": true})
 		return
 	}
-	raw, err := os.ReadFile(abs)
+	f, err := os.Open(abs)
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	defer func() { _ = f.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
+	if len(raw) > maxFileBytes {
+		writeJSON(w, map[string]any{"path": reqPath, "size": len(raw), "too_big": true})
+		return
+	}
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -283,10 +311,14 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"path": reqPath, "size": info.Size(), "binary": true})
 		return
 	}
-	writeJSON(w, map[string]any{
-		"path": filepath.ToSlash(reqPath), "size": info.Size(),
-		"content": string(raw), "lines": strings.Count(string(raw), "\n") + 1,
-	})
+	content := string(raw)
+	data := map[string]any{
+		"path": filepath.ToSlash(reqPath), "size": len(raw), "content": content, "lines": strings.Count(content, "\n") + 1,
+	}
+	if r.URL.Query().Get("editor") == "1" {
+		data["revision"] = s.editorRevisionFor(reqPath, abs, raw)
+	}
+	writeJSON(w, data)
 }
 
 // handleDiff retorna els canvis del workspace en JSON (fitxers → hunks).
@@ -294,6 +326,10 @@ func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	root := s.cwd
 	s.mu.Unlock()
+	if r.URL.Query().Get("summary") == "1" {
+		writeJSON(w, tools.WorkspaceOverview(r.Context(), root))
+		return
+	}
 	files, err := tools.GitDiffStructured(root)
 	if err != nil {
 		http.Error(w, err.Error(), 500)

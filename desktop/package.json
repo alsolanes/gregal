@@ -1,7 +1,7 @@
 {
   "name": "gregal-desktop",
   "productName": "Gregal",
-  "version": "2.1.11",
+  "version": "2.1.12",
   "description": "Gregal desktop application with an integrated local backend.",
   "license": "MIT",
   "main": "main.js",
@@ -40,6 +40,8 @@
       "preload.js",
       "mascot-window.js",
       "doc-window.js",
+      "doc-pdf.js",
+      "doc-save.js",
       "chrome-extension.js",
       "word-addin.js",
       "mascot-preload.js",
@@ -62,6 +64,10 @@
       "build/icon512.png"
     ],
     "extraResources": [
+      {
+        "from": "build/phone-server.cmd",
+        "to": "phone-server.cmd"
+      },
       {
         "from": "backend",
         "to": "backend"

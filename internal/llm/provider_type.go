@@ -90,8 +90,12 @@ const AnthropicVersion = "2023-06-01"
 
 // setModelsAuth posa la credencial adequada al protocol en un GET /models.
 func setModelsAuth(req *http.Request, base, key string) {
+	setModelsAuthFor(req, base, key, ProviderTypeFor(base))
+}
+
+func setModelsAuthFor(req *http.Request, base, key, protocol string) {
 	key = strings.TrimSpace(key)
-	if ProviderTypeFor(base) == ProviderAnthropic {
+	if protocol == ProviderAnthropic {
 		req.Header.Set("anthropic-version", AnthropicVersion)
 		if key != "" {
 			req.Header.Set("x-api-key", key)

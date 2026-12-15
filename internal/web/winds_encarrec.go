@@ -316,7 +316,7 @@ var encarrecMaxChecks = 2
 
 // encarrecCheckPrompt torna el vent a la feina quan vol acabar sense haver
 // comprovat el que ha canviat.
-const encarrecCheckPrompt = "[TASK MODE] Not finished yet: the last file changes have no confirmed check. If a check is still running, collect its result first. Build it and run its tests or checks now (for a website, load it and check it responds), fix whatever fails and repeat until it passes. Then deliver it and give the final answer with the link."
+const encarrecCheckPrompt = "[TASK MODE] The last file changes still need a confirmed check. Collect pending checks first. Run the relevant tests now (for a website, open it and test the requested interactions), fix any failures and verify again. Preserve the requested visibility. Never publish without an explicit request or republish unchanged files. Use the existing verified link, if any. Report the result and any limits in two or three short sentences."
 
 // encarrecEdits: eines que canvien fitxers del projecte.
 var encarrecEdits = map[string]bool{"write": true, "edit": true, "patch": true}
@@ -394,7 +394,7 @@ func (e *windEncarrec) takePending() []string {
 // windWantsEncarrec: el missatge demana una feina de fer (construir, crear),
 // no una pregunta. Són els mateixos senyals que treuen un torn de la Tempesta.
 func windWantsEncarrec(intent, msg string) bool {
-	return intent == "work" || tempestaWantsWork(msg)
+	return intent == "work" || tempestaWantsWork(msg) || windWantsSiteEdit(msg)
 }
 
 // windEscalateKey porta, en un torn que no ha començat com a encàrrec, la
@@ -563,7 +563,7 @@ func encarrecBrief(ca bool) string {
 	fmt.Fprintf(&b, "\n- TOOLCHAIN FIRST: this machine has %s; missing: %s; Android SDK: %s. Before writing code, check what the build needs (versions too). If anything is missing, ask for ALL the installs at once, now, in a single command at user level (no sudo), saying what and how big: never halfway through the work.", listOr(have, "none of the usual build tools"), listOr(missing, "nothing"), sdk)
 	b.WriteString(androidBrief(env.AndroidSDK, env.Tools["java"]))
 	b.WriteString("\n- DONE MEANS CHECKED: build it and run its tests or checks after your last change, fix what fails and repeat until it passes; a final answer after edits with no build or test run sends you back to work.")
-	b.WriteString("\n- DELIVER: when it works, send the result to the phone with send_file (APK, ZIP, PDF) or publish (a website), and put the link in your final answer with what it is and how to open or install it.")
+	b.WriteString("\n- DELIVER: when it works, use send_file for a requested APK, ZIP or PDF. The chat previews websites automatically. Only publish when explicitly requested, using exactly the requested visibility. Include the confirmed link once.")
 	b.WriteString("\n- If you cannot go on without the user (a decision, an account, a payment), end with a short final answer that starts with BLOCKED: and says exactly what you need.")
 	if ca {
 		b.WriteString(" Answer in Catalan.")
@@ -579,7 +579,7 @@ func listOr(xs []string, empty string) string {
 }
 
 // encarrecContinuePrompt és el missatge amb què comença cada tram de fons.
-const encarrecContinuePrompt = "[TASK MODE] Continue the task where you left off, with a fresh step budget. Do not redo, re-read or re-test what this conversation already shows as done or checked: carry on from the last step. If the work was already finished and checked, deliver it now. When it is finished and checked, deliver it (send_file or publish) and give the final answer with the link; if you need the user, start the final answer with BLOCKED:."
+const encarrecContinuePrompt = "[TASK MODE] Continue the task from the last step with a fresh step budget. Do not repeat completed work or checks. Follow the latest instructions. When finished and checked, deliver the requested result now. Never publish unless explicitly requested. Preserve the requested visibility and report only confirmed links. If you need the user, start the final answer with BLOCKED:."
 
 // encarrecInterrupted posa un resultat «interrompuda» a les crides que
 // esperaven al punt segur: després d'un reinici no se sap si s'havien fet, i
@@ -602,7 +602,11 @@ func encarrecInterrupted(h []llm.Message) []llm.Message {
 func encarrecLegPrompt(h []llm.Message, steer []string) []llm.Message {
 	h = encarrecInterrupted(h)
 	for _, t := range steer {
-		h = append(h, llm.Message{Role: "user", Content: t})
+		msg := llm.Message{Role: "user", Content: t}
+		if t != encarrecCheckPrompt && t != encarrecNudgePrompt {
+			msg.Kind = "steer"
+		}
+		h = append(h, msg)
 	}
 	if n := len(h); n == 0 || h[n-1].Role != "user" {
 		h = append(h, llm.Message{Role: "user", Content: encarrecContinuePrompt})
@@ -669,8 +673,12 @@ func (s *Server) encarrecHandoff(e *windEncarrec) string {
 	})
 	windEncarrecsLive.Store(encarrecLiveKey(s, e.snapshot().Wind), e)
 	s.submitEncarrec(e.id(), "")
-	return s.tr("Encara no està: segueixo treballant-hi en segon pla, encara que tanquis l'app. T'aviso quan estigui (o si et necessito). Si em vols dir alguna cosa mentrestant, escriu-me i ho tindré en compte; «Atura» ho para.",
-		"Not finished yet: I'm carrying on in the background, even if you close the app. I'll let you know when it's done (or if I need you). Write to me meanwhile and I'll take it into account; «Stop» stops it.")
+	if e.snapshot().Checks > 0 {
+		return s.tr("Falta comprovar els canvis. De moment segueixo treballant-hi en segon pla i t’avisaré quan acabi.",
+			"I still need to check the changes. I'm carrying on in the background and will let you know when I finish.")
+	}
+	return s.tr("Pots tancar l’app, segueixo treballant-hi en segon pla. T’avisaré quan acabi o si em cal la teva ajuda.",
+		"You can close the app. I'm carrying on in the background and will let you know when I finish or need your help.")
 }
 
 // submitEncarrec posa l'encàrrec a la cua, en un carril propi: unes hores de
@@ -966,6 +974,7 @@ func (run *encarrecRun) final(leg encarrecLegOut) (bool, error) {
 		return run.end(encBlocked, "", strings.TrimSpace(rest), leg.shots)
 	}
 	reply += s.encarrecDeliver(leg.lctx, run.e, run.wind.ID, reply)
+	reply = s.windWebReply(run.e.snapshot().Created, reply, res.hist)
 	return run.end(encDone, "", reply, leg.shots)
 }
 

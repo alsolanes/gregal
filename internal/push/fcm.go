@@ -213,10 +213,14 @@ func (f *FCM) Send(ctx context.Context, token string, data map[string]string) er
 	if err != nil {
 		return err
 	}
+	ttl := "86400s"
+	if data["k"] == "push_test" {
+		ttl = "30s"
+	}
 	body, _ := json.Marshal(map[string]any{"message": map[string]any{
 		"token":   token,
 		"data":    data,
-		"android": map[string]any{"priority": "high", "ttl": "86400s"},
+		"android": map[string]any{"priority": "high", "ttl": ttl},
 	}})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.endpoint, bytes.NewReader(body))
 	if err != nil {

@@ -2,11 +2,14 @@ package web
 
 import (
 	"encoding/json"
+	"net/url"
 	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"gregal/internal/llm"
 )
@@ -27,9 +30,28 @@ import (
 const webCardMax = 2
 
 type webCard struct {
-	Title string `json:"title"`
-	Path  string `json:"path"`
-	URL   string `json:"url"`
+	Title  string `json:"title"`
+	Path   string `json:"path"`
+	URL    string `json:"url"`
+	Access string `json:"access,omitempty"`
+	dir    string
+}
+
+// Only the server mints these blocks. Never resend a capability to a model
+// or trust a guessed/copied block in its reply, including a partial fence.
+var modelWebFence = regexp.MustCompile("(?is)```[ \\t]*gregal-web\\b.*?(?:```|$)")
+var privatePreviewURL = regexp.MustCompile("(?i)(?:https?://[^/\\s<>\"']+)?/p/[a-f0-9]{8,}/[^\\s)<>\"'`]*")
+
+func withoutWebCapabilities(text string) string {
+	if !strings.Contains(text, "/p/") && !strings.Contains(text, "```") {
+		return text
+	}
+	return strings.TrimSpace(privatePreviewURL.ReplaceAllString(modelWebFence.ReplaceAllString(text, ""), "[preview]"))
+}
+
+func (s *Server) windWebReply(since time.Time, reply string, hist []llm.Message) string {
+	reply = withoutWebCapabilities(reply)
+	return strings.TrimSpace(reply + s.windWebCards(since, reply, hist))
 }
 
 // windWebCards torna les targetes de les webs tocades des de [since] que la
@@ -58,19 +80,26 @@ func (s *Server) windWebCards(since time.Time, reply string, hist []llm.Message)
 			rel := root.Slug + "/" + w.Path
 			dir := path.Dir(rel)
 			// Una web per carpeta: index.html primer (previewWebs ja l'ordena així).
-			if seenDir[dir] {
+			alreadyLive := false
+			for _, live := range cards {
+				if live.dir != "" && wroteInDir([]string{filepath.Join(live.dir, "index.html")}, filepath.ToSlash(filepath.Join(root.Dir, path.Dir(w.Path)))) {
+					alreadyLive = true
+					break
+				}
+			}
+			if seenDir[dir] || alreadyLive {
 				continue
 			}
 			seenDir[dir] = true
-			u := s.previewBase() + rel
-			if strings.Contains(reply, u) {
+			u := s.sitePreviewURL(root, w.Path)
+			if u == "" || strings.Contains(reply, u) {
 				continue
 			}
 			title := path.Base(dir)
 			if title == root.Slug || title == "." {
 				title = strings.TrimSuffix(path.Base(rel), path.Ext(rel))
 			}
-			cards = append(cards, webCard{Title: webCardTitle(title), Path: rel, URL: u})
+			cards = append(cards, webCard{Title: webCardTitle(title), Path: rel, URL: u, Access: "preview"})
 			if len(cards) >= webCardMax {
 				break
 			}
@@ -100,12 +129,6 @@ var (
 // no ha passat la comprovació), en l'ordre del torn i sense repetir-ne cap.
 // La resposta de l'eina diu si ha anat bé; per això es busca pel ToolCallID.
 func turnLiveWebs(hist []llm.Message) []webCard {
-	results := map[string]string{}
-	for _, m := range hist {
-		if m.Role == "tool" && m.ToolCallID != "" {
-			results[m.ToolCallID] = m.Content
-		}
-	}
 	var cards []webCard
 	seen := map[string]bool{}
 	add := func(c webCard) {
@@ -114,9 +137,16 @@ func turnLiveWebs(hist []llm.Message) []webCard {
 			cards = append(cards, c)
 		}
 	}
-	for _, m := range hist {
+	for i, m := range hist {
+		if m.Role != "assistant" || len(m.ToolCalls) == 0 {
+			continue
+		}
+		results := turnBatchResults(hist[i+1:])
 		for _, c := range m.ToolCalls {
 			out := results[c.ID]
+			if out == "" || strings.HasPrefix(out, "ERROR:") || strings.HasPrefix(out, "TOOL BLOCKED") {
+				continue
+			}
 			switch c.Function.Name {
 			case "app":
 				t := reAppTitle.FindStringSubmatch(out)
@@ -127,22 +157,68 @@ func turnLiveWebs(hist []llm.Message) []webCard {
 				u := appPrefix + id[1] + "/"
 				add(webCard{Title: webCardTitle(t[1]), Path: u, URL: u})
 			case "publish":
-				var a struct{ Name, Title string }
+				var a struct {
+					Name, Title, Dir, Visibility string
+					Preview                      bool
+				}
 				_ = json.Unmarshal([]byte(c.Function.Arguments), &a)
 				name := strings.ToLower(strings.TrimSpace(a.Name))
-				if validWebName(name) != nil || !strings.Contains(out, "\nLink: ") {
+				_, receipt, found := strings.Cut(out, "\nLink: ")
+				if !found || a.Preview {
+					continue
+				}
+				link, _, _ := strings.Cut(receipt, "\n")
+				u, err := url.Parse(strings.TrimSpace(link))
+				if err != nil || (u.Scheme != "" && u.Scheme != "http" && u.Scheme != "https") {
+					continue
+				}
+				// Without an explicit name the server derives it from the
+				// folder. Use the actual receipt instead of guessing its slug.
+				if actual, ok := strings.CutPrefix(u.Path, "/share/"); ok {
+					if name != "" && name != strings.TrimSuffix(actual, "/") {
+						continue
+					}
+					name = strings.TrimSuffix(actual, "/")
+				}
+				if validWebName(name) != nil {
 					continue
 				}
 				title := strings.TrimSpace(a.Title)
 				if title == "" {
 					title = webCardTitle(name)
 				}
-				u := "/w/" + name + "/"
-				add(webCard{Title: title, Path: u, URL: u})
+				access := strings.ToLower(a.Visibility)
+				if strings.Contains(out, "published PRIVATE") || strings.Contains(out, " · private") {
+					access = webPrivate
+				}
+				if access == webPrivate {
+					continue
+				}
+				if access == "" {
+					access = webPublic
+				}
+				target := "/w/" + name + "/"
+				if u.Path == webSharePath(name) {
+					target = u.Path
+				}
+				add(webCard{Title: title, Path: target, URL: target, dir: a.Dir, Access: access})
 			}
 		}
 	}
 	return cards
+}
+
+func turnBatchResults(after []llm.Message) map[string]string {
+	results := map[string]string{}
+	for _, m := range after {
+		if m.Role != "tool" {
+			break
+		}
+		if m.ToolCallID != "" {
+			results[m.ToolCallID] = strings.TrimSpace(m.Content)
+		}
+	}
+	return results
 }
 
 // htmlInCommand treu les rutes .html d'una ordre de shell (cat > x.html, cp …).
@@ -152,8 +228,15 @@ var htmlInCommand = regexp.MustCompile(`[^\s"'<>|;&]+\.html?\b`)
 // edit i patch pel camp path, i les .html que esmenta una ordre de shell.
 func turnWrittenFiles(hist []llm.Message) []string {
 	var out []string
-	for _, m := range hist {
+	for i, m := range hist {
+		if m.Role != "assistant" || len(m.ToolCalls) == 0 {
+			continue
+		}
+		results := turnBatchResults(hist[i+1:])
 		for _, c := range m.ToolCalls {
+			if out := results[c.ID]; c.ID != "" && (out == "" || strings.HasPrefix(out, "ERROR:") || strings.HasPrefix(out, "TOOL BLOCKED") || strings.HasPrefix(out, "NOT EXECUTED")) {
+				continue
+			}
 			switch c.Function.Name {
 			case "write", "edit", "patch":
 				var a struct{ Path string }
@@ -192,5 +275,6 @@ func webCardTitle(slug string) string {
 	if t == "" {
 		return slug
 	}
-	return strings.ToUpper(t[:1]) + t[1:]
+	first, n := utf8.DecodeRuneInString(t)
+	return string(unicode.ToUpper(first)) + t[n:]
 }

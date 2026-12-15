@@ -24,7 +24,10 @@ func TestMobileTemplateDeniesDesktopTools(t *testing.T) {
 			t.Fatalf("%s = %q on mobile", name, c.Permissions.Tools[name])
 		}
 	}
-	// Les edicions del projecte no pregunten per plantilla (com a l'escriptori).
+	// El permís és global. El perfil nou no fixa excepcions per eina.
+	if !c.Permissions.AskEdits() {
+		t.Fatal("fresh profile must ask before edits")
+	}
 	if _, ok := c.Permissions.Tools["write"]; ok {
 		t.Fatalf("write = %q", c.Permissions.Tools["write"])
 	}

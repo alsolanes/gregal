@@ -132,6 +132,47 @@ class GregalApi(val base: String, val token: String) {
 
     private inline fun <reified T> getAs(path: String): T = GregalJson.decodeFromString(read(path))
 
+    internal fun persistentIndex(): PersistentIndex = getAs("/api/persistent")
+    internal fun persistentCatalog(): PersistentCatalog = getAs("/api/persistent?local=1")
+
+    internal fun persistentTask(id: String, etag: String): Pair<PersistentDetail, String>? {
+        require(persistentId.matches(id))
+        val req = request("/api/persistent?id=$id", "GET").newBuilder()
+        if (etag.isNotBlank()) req.header("If-None-Match", etag)
+        return http.newCall(req.build()).execute().use { r ->
+            if (r.code == 304 && etag.isNotBlank()) return@use null
+            val detail = GregalJson.decodeFromString<PersistentDetail>(read(r))
+            require(detail.id == id)
+            detail to r.header("ETag").orEmpty()
+        }
+    }
+
+    // A disconnected POST may already be running. A one-shot body also
+    // prevents replay on a transient HTTP response (e.g. 503 Retry-After: 0).
+    private fun submitOnce(path: String, data: JSONObject, deadlineSeconds: Long = 0): String {
+        val bytes = data.toString().toByteArray(StandardCharsets.UTF_8)
+        val body = object : RequestBody() {
+            override fun contentType() = JSON_TYPE
+            override fun contentLength() = bytes.size.toLong()
+            override fun isOneShot() = true
+            override fun writeTo(sink: okio.BufferedSink) { sink.write(bytes) }
+        }
+        val call = singleAttempt.newCall(request(path, "POST", body))
+        if (deadlineSeconds > 0) call.timeout().timeout(deadlineSeconds, TimeUnit.SECONDS)
+        return read(call.execute())
+    }
+
+    internal fun testNotification(deviceToken: String, challenge: String): Boolean {
+        val payload = JSONObject().put("token", deviceToken).put("id", challenge)
+        return JSONObject(submitOnce("/api/v2/push/test", payload, 16)).optBoolean("accepted")
+    }
+
+    internal fun persistentSubmit(body: JSONObject): PersistentDetail {
+        val detail = GregalJson.decodeFromString<PersistentDetail>(submitOnce("/api/persistent", body))
+        require(persistentId.matches(detail.id) && (!body.has("id") || body.getString("id") == detail.id))
+        return detail
+    }
+
     private inline fun <reified T> postAs(path: String, payload: JSONObject): T =
         GregalJson.decodeFromString(read(path, "POST", payload.toString()))
 
@@ -576,6 +617,9 @@ class GregalApi(val base: String, val token: String) {
         ).msg.ifBlank { "ok" }
 
     /** Prova la connexió d'un proveïdor (GET /models amb la seva clau). */
+    fun checkProviderKey(name: String, key: String): String =
+        post("/api/providers", JSONObject().put("action", "check_key").put("name", name).put("key", key)).getString("status")
+
     fun testProvider(name: String): String =
         postAs<MsgDto>("/api/providers", JSONObject().put("action", "test").put("name", name)).msg.ifBlank { "ok" }
 
@@ -828,6 +872,16 @@ class GregalApi(val base: String, val token: String) {
         private val JSON_TYPE = "application/json".toMediaType()
         private val SSE_TYPE = "text/event-stream".toMediaType()
 
+        private val singleAttempt by lazy {
+            // A proxy can expire an idle polling connection just before a
+            // command. Use a fresh route for these infrequent, non-replayable
+            // requests. Ordinary reads and streams still share the main pool.
+            http.newBuilder()
+                .connectionPool(okhttp3.ConnectionPool(0, 1, TimeUnit.SECONDS))
+                .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
+                .build()
+        }
+
         /**
          * Un sol client per a tota l'app: comparteix connexions entre
          * instàncies. Mateixos temps que abans: 15 s per connectar i fins a
@@ -960,14 +1014,14 @@ class GregalApi(val base: String, val token: String) {
             WindSessionInfo(s.name, s.title, s.msgs, s.whenText, s.current)
         }
 
-    /** Les converses recents amb tots els vents, de la més nova a la més vella (màxim 12). */
+    /** Les converses recents amb tots els vents, de la més nova a la més vella. */
     fun windThreads(): List<WindThread> = getAs<WindThreadsDto>("/api/winds/threads").threads
 
     /** Crea una sessió nova del vent i l'activa (el fil del vent comença de zero). */
     fun windSessionNew(windId: String, project: String = ""): String =
-        postAs<NameDto>("/api/winds/sessions", JSONObject().put("wind", windId).apply {
+        GregalJson.decodeFromString<NameDto>(submitOnce("/api/winds/sessions", JSONObject().put("wind", windId).apply {
             if (project.isNotBlank()) put("project", project)
-        }).name
+        })).name.also { require(it.isNotBlank()) }
 
     fun linkWindThread(thread: WindThread, project: String) {
         post("/api/winds/threads", JSONObject().put("wind", thread.wind).put("name", thread.name).put("project", project))
@@ -1109,7 +1163,8 @@ class GregalApi(val base: String, val token: String) {
     sealed interface WindStreamEvent {
         data class Phase(val phase: String) : WindStreamEvent
         /** [winds]: els vents que l'eina wind consulta (ids ja resolts pel servidor). */
-        data class Activity(val phase: String, val tool: String = "", val step: Int = 0, val winds: List<String> = emptyList()) : WindStreamEvent
+        data class Activity(val phase: String, val tool: String = "", val step: Int = 0, val winds: List<String> = emptyList(),
+            val draftChars: Int = 0) : WindStreamEvent
         data class Token(val token: String) : WindStreamEvent
         /** Tempesta: l'estat de cada agent (winds_tempesta.go). */
         data class Tempesta(val agents: List<TempestaAgent>) : WindStreamEvent
@@ -1260,7 +1315,8 @@ class GregalApi(val base: String, val token: String) {
             "phase" -> WindStreamEvent.Phase(if (o.containsKey("phase")) o.str("phase") else "working")
             "activity" -> {
                 val a = GregalJson.decodeFromJsonElement<ActivityDto>(o)
-                WindStreamEvent.Activity(a.phase, a.tool.take(48), a.step.coerceAtLeast(0), a.winds)
+                WindStreamEvent.Activity(a.phase, a.tool.take(48), a.step.coerceAtLeast(0), a.winds,
+                    if (a.phase == "preparing_tool") a.draft_chars.coerceAtLeast(0) else 0)
             }
             "token" -> WindStreamEvent.Token(o.str("token"))
             "tempesta" -> WindStreamEvent.Tempesta(TempestaAgent.listOf(data))
@@ -1372,7 +1428,7 @@ class GregalApi(val base: String, val token: String) {
         if (windId.isNotEmpty()) body.put("kind", "wind").put("id", windId)
         if (rotllanaId.isNotEmpty()) body.put("kind", "rotllana").put("id", rotllanaId)
         return try {
-            read("/api/winds/steer", "POST", body.toString())
+            submitOnce("/api/winds/steer", body)
             true
         } catch (e: ApiException) {
             if (e.message?.startsWith("HTTP 409") == true) false else throw e
@@ -2013,7 +2069,8 @@ internal class WindReplyDto(val reply: String = "", val parcial: Boolean = false
 @Serializable internal class TraceDto(val kind: String = "", val step: Int = 0, val id: String = "", val tool: String = "",
     val args: String = "", val text: String = "", val result: String = "", val ok: Boolean? = null)
 
-@Serializable internal class ActivityDto(val phase: String = "working", val tool: String = "", val step: Int = 0, val winds: List<String> = emptyList())
+@Serializable internal class ActivityDto(val phase: String = "working", val tool: String = "", val step: Int = 0,
+    val winds: List<String> = emptyList(), val draft_chars: Int = 0)
 
 @Serializable internal class AskOptionDto(val label: String = "", val description: String = "")
 

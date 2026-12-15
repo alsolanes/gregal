@@ -1,88 +1,17 @@
-# GitHub Publication Checklist
+# Public source checklist
 
-This checklist prepares a new source repository. It does not authorize pushing
-the existing history or publishing binaries.
+Gregal publishes its source under the [MIT License](../LICENSE). The [release guide](release.md) covers version numbers, builds and update manifests. This checklist covers preparing a separate source snapshot for review.
 
-## Before Creating the Repository
+## Prepare a snapshot
 
-- Resolve the blockers in [the audit](open-source-audit.md), including vendored
-  license texts, asset provenance and remaining untranslated primary flows.
-- Choose the public owner, repository name and copyright attribution. Preserve
-  required upstream and third-party notices.
-- Review icons, screenshots and bundled files manually for private information.
-- Run `node scripts/prepare-public.cjs` from the private source checkout. Existing
-  exports are never overwritten; archive a reviewed candidate before regenerating.
-- Run tests in the exported tree as well as the private source. Set
-  `PYTHONDONTWRITEBYTECODE=1` when testing Python in the export to avoid caches.
-- Run `node scripts/audit-public.cjs public-release` after verification.
+1. Review the intended source revision and `git status --short`. The exporter reads working files at paths tracked in the index. Review local edits and stage any new source files that belong in the snapshot.
+2. Check the [privacy audit](open-source-audit.md), asset provenance and third-party notices. Run the tests listed in [CONTRIBUTING.md](../CONTRIBUTING.md).
+3. From the repository root, run `node scripts/prepare-public.cjs`. The exporter refuses to overwrite an existing `public-release/`. It omits Git history, local agent state, planning notes and design captures.
+4. Inspect the exported tree, including binary assets. Run `node scripts/audit-public.cjs public-release`. Optionally supply additional private markers through `GREGAL_PRIVATE_MARKERS`, a JSON array in the environment. Never add real secrets to tests.
+5. Check the exported tree from a clean environment. Run `node scripts/release.cjs check`, `node scripts/verify-vendor.cjs` and the [contribution checks](../CONTRIBUTING.md). Keep generated artifacts out of the source snapshot.
 
-## New Repository
+## Publish from a clean history
 
-Initialize Git only inside the reviewed `public-release/` directory. Do not copy
-the private `.git` directory, branches, tags, remote configuration or release
-artifacts. Do not push the private checkout. Review the staged file list before
-the first commit; configure the intended public Git author identity separately.
+Initialize a new repository only in the reviewed export. Check the author identity, staged diff and executable bits for `android/gradlew`, `build.sh` and `examples/mcp-eco.py`. Use a separate public remote for the new history unless a coordinated migration has been approved. Do not copy the existing Git metadata.
 
-Use an empty GitHub repository and a fresh initial commit. Its URL is deliberately
-not preconfigured here. Before making the repository public, enable private
-vulnerability reporting and ensure SECURITY.md accurately describes the channel.
-Enable CI and branch protection appropriate to the maintainers. Verify the first
-Linux/Windows CI runs; local Windows tests do not prove Linux runtime behavior.
-
-## Source Versus Binaries
-
-A source publication is separate from desktop, Android and extension releases.
-Do not attach debug-signed APKs or unvalidated Electron packages. Keep signing
-credentials outside the public source. The Windows desktop update destination
-is explicitly configured in `desktop/package.json`; forks must change its
-public GitHub owner/repository before distributing their own installers.
-
-## Windows Releases and Updates
-
-Build locally with `npm ci` and `npm run dist-win` inside `desktop`.
-The NSIS installer supports automatic updates from published GitHub Releases.
-The portable EXE does not auto-update: replace it manually. The standalone
-backend also does not use the desktop updater; its `update` command requires
-a source checkout and Go, rather than downloading a release binary.
-
-The `Windows Release` workflow runs when a matching `v<desktop-version>` tag
-is pushed. It tests the source, builds the installer and portable, and creates
-a **draft** release with `latest.yml`, blockmap, standalone backend and
-`SHA256SUMS.txt`. The job uses GitHub's ephemeral token, never a bundled token.
-Version values in `main.go`, `jocs/cmd/gregal-jocs/main.go`, `desktop/package.json` and its lockfile must agree.
-
-Review and test the draft installer, then publish the release from GitHub.
-Drafts are invisible to the updater. Keep the installer and update metadata
-from the same build, and never replace the assets of a published version.
-Run `node desktop/verify-release.js output/release` before uploading: it
-validates that the update metadata points to the matching NSIS installer and
-that its size and SHA512 checksum match. Preserve `latest.yml` and the
-installer blockmap when cleaning build outputs.
-
-Installed desktop applications check at launch and show the result in
-**Preferences → App updates**. Users can check again, explicitly download a
-newer published version, then restart to install. Downloaded updates are not
-installed automatically on ordinary app exit. The portable opens the official
-download page so users can replace its executable. Updating the desktop also updates its bundled
-backend; a separately hosted backend is managed independently.
-
-These initial Windows packages are unsigned. Windows may show SmartScreen
-warnings. GitHub HTTPS and update checksums are not publisher authentication;
-configure code signing in CI before requiring signed enterprise distribution.
-macOS, Linux, Android and VS Code release/update publishing remain separate.
-
-## Final Verification
-
-```sh
-go test ./...
-go vet ./...
-node --experimental-vm-modules --test internal/web/*.test.js internal/web/app/*.test.cjs desktop/*.test.js
-node --test scripts/audit-public.test.cjs
-node scripts/verify-vendor.cjs
-python -m pip install -e ./python
-python -m unittest discover -s python/tests
-```
-
-Dependency vulnerability scans must be repeated at publication time. They do
-not replace vendored-library review, security testing or tool-execution isolation.
-Never include real prompts, corporate documents, accounts or tokens as fixtures.
+Check the repository URLs used by clients, update manifests, badges, scripts and CI. Enable private vulnerability reporting, review the [security policy](../SECURITY.md) and protect the default branch. Confirm both Windows and Linux builds before publishing binaries. Keep existing update endpoints available for installed clients.

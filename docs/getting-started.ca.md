@@ -1,6 +1,6 @@
 # Primers passos
 
-[English](getting-started.md)
+[English](getting-started.md) · [Guia de l’escriptori i desplegament en altres equips](workspace.ca.md)
 
 Gregal s'executa a la teva màquina i envia les peticions al model al proveïdor configurat per a cada rol. Admet APIs compatibles amb OpenAI; tant l'endpoint com el model han de tenir les capacitats que necessitis, com ara l'ús d'eines.
 

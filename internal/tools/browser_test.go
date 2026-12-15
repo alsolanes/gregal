@@ -184,6 +184,43 @@ func TestBrowserObreILlegeix(t *testing.T) {
 	}
 }
 
+func TestBrowserFindUsesTheCurrentPageReadFilter(t *testing.T) {
+	ambNavegadorFals(t)
+	if _, _, err := BrowserAction(t.Context(), "open", map[string]any{"url": "http://exemple.cat/"}); err != nil {
+		t.Fatal(err)
+	}
+	const term = "Benvingut"
+	want, _, err := BrowserAction(t.Context(), "read", map[string]any{"find": term})
+	if err != nil || !strings.Contains(want, term) {
+		t.Fatalf("read: %v %q", err, want)
+	}
+	for _, field := range []string{"find", "text", "query"} {
+		out, _, err := BrowserAction(t.Context(), "find", map[string]any{field: term})
+		if err != nil || out != want {
+			t.Errorf("find by %s: %v %q, want %q", field, err, out, want)
+		}
+	}
+	if _, _, err := BrowserAction(t.Context(), "find", map[string]any{}); err == nil {
+		t.Fatal("empty search reported success")
+	}
+}
+
+func TestBrowserBatchReportsIncompleteCheck(t *testing.T) {
+	ambNavegadorFals(t)
+	out, _, err := BrowserAction(t.Context(), "batch", map[string]any{"steps": []any{
+		map[string]any{"action": "open", "url": "http://exemple.cat/"},
+		map[string]any{"action": "click", "target": "99"},
+		map[string]any{"action": "click", "target": "Envia"},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "step 2 (click)") || !strings.Contains(err.Error(), "1 step(s) not run") || !strings.Contains(out, "1. ") {
+		t.Fatalf("batch marked successful or progress lost: %v %q", err, out)
+	}
+	_, _, err = BrowserAction(t.Context(), "batch", map[string]any{"steps": []any{nil, map[string]any{"action": "read"}}})
+	if err == nil {
+		t.Fatal("invalid step silently skipped")
+	}
+}
+
 func TestBrowserClicPerRefIPerText(t *testing.T) {
 	f := ambNavegadorFals(t)
 	if _, _, err := BrowserAction(nil, "open", map[string]any{"url": "http://exemple.cat/"}); err != nil {

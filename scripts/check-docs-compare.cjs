@@ -1,0 +1,110 @@
+const assert=require('node:assert/strict');
+const path=require('node:path');
+require('./docs-check.cjs')(async({p,loc,paper,press,api,status,viewport,clean})=>{
+  const shot=async label=>{if(process.env.GREGAL_QA_SHOTS)await p.screenshot({path:path.resolve(process.env.GREGAL_QA_SHOTS,label+'.png'),animations:'disabled'})};
+  const open=id=>p.evaluate(id=>window.gregalDocs.open(id,'mine',false,{studio:true}),id);
+  const versions=async()=>{
+    await loc('.gd-actions button').first().click();
+    await loc('.gd-compare-entry').first().click();
+    await dialog.locator('article').first().waitFor();
+  };
+  const dialog=p.locator('.gd-compare');
+  const before=await api('/api/docs?scope=mine','POST',{kind:'doc',title:'Camins de ronda · programa del festival',
+    md:'# Festival de tardor\n\nLa trobada serà el dissabte 17 a les 10 h al far de Roses.\n\nCada participant rebrà un mapa de la ruta.\n\nEl grup tindrà un màxim de dotze persones.\n\nCal portar aigua i calçat còmode.'});
+  clean.push(before.id);
+  const url='/api/docs/'+before.id;
+  const get=()=>api(url+'?scope=mine');
+  const save=(url,d)=>api(url+'/versions?scope=mine','POST',{base_version:d.version,label:'Proposta inicial'});
+  const write=(block,md)=>api(`${url}/blocks/${block.id}?scope=mine`,'PUT',{md,base_version:block.version});
+  await save(url,before);
+  await write(before.blocks[0],'# Festival de tardor al Cap de Creus');
+  await write(before.blocks[1],'La trobada serà el diumenge 18 a les 9 h al far de Roses.');
+  await write(before.blocks[2],'Cada participant rebrà un mapa il·lustrat de la ruta i una postal.');
+  await write(before.blocks[3],'El grup tindrà un màxim de setze persones.');
+  await open(before.id);await paper.waitFor();await versions();
+  const row=dialog.locator('article').filter({hasText:'dissabte'});
+  assert.equal(await dialog.locator('article').count(),4);
+  assert.match((await row.locator('del').allTextContents()).join(''),/dissabte/);
+  assert.match((await row.locator('ins').allTextContents()).join(''),/diumenge/);
+  await row.locator('input').check();
+  await dialog.locator('input[type=search]').fill('il·lustrat');
+  await row.waitFor({state:'detached'});
+  assert.equal(await dialog.locator('article').count(),1);
+  await dialog.locator('input[type=search]').fill('');
+  await row.waitFor();
+  assert.ok(await row.locator('input').isChecked());
+  await shot('97-docs-compara');
+  for(const w of [1060,730,480,390,320,1440]){
+    await viewport(w,w<500?740:900);
+    assert.deepEqual(await dialog.evaluate(el=>[el,...el.querySelectorAll('header,footer,.gvc-controls,.gvc-list,.gvc-pair,article')].filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.className||n.tagName)),[]);
+    if(w===390)await shot('98-docs-compara-mobil');
+  }
+  async function recover(){
+    await dialog.locator('.gvc-primary').click();
+  }
+  const edited=await get();
+  await write(edited.blocks[4],'Cal portar aigua, gorra i calçat còmode.');
+  await recover();
+  await dialog.locator('.gvc-message.is-error').waitFor();
+  assert.match((await get()).blocks[1].md,/diumenge/);
+  await dialog.locator('.gvc-refresh').click();
+  await dialog.locator('article').filter({hasText:'gorra'}).waitFor();
+  await row.locator('input').check();
+  await recover();
+  await dialog.waitFor({state:'hidden'});
+  await paper.getByText('La trobada serà el dissabte',{exact:false}).waitFor();
+  const restored=await get();
+  assert.equal(restored.blocks[1].md,before.blocks[1].md);
+  assert.equal(restored.blocks[3].md,edited.blocks[3].md);
+  assert.match(restored.blocks[4].md,/gorra/);
+  const versionsSaved=(await api(url+'/versions?scope=mine')).items;
+  assert.equal(versionsSaved.length,2);
+  assert.ok(versionsSaved.some(v=>/recuperar|recovery/i.test(v.label)));
+  console.log('OK compare named text, filter, exact selected recovery, automatic backup, 409 on simultaneous edit and refresh.');
+  const d=await api('/api/docs?scope=mine','POST',{kind:'sheet',title:'Entrades'});
+  clean.push(d.id);
+  const pathSheet='/api/docs/'+d.id;
+  const edit=(cells,formats,base)=>api(pathSheet+'/blocks/'+d.blocks[0].id+'?scope=mine','PUT',{cells,formats,base_version:base});
+  await edit({A1:'9',A2:'5',A3:'=SUM(A1:A2)'},{A1:{bold:true}},d.version);
+  const sheet=await api(pathSheet+'?scope=mine');
+  await save(pathSheet,sheet);
+  await edit({A1:'99',A2:'11'}, {A1:{italic:true}}, sheet.version);
+  await open(d.id);await loc('.sheet-grid').first().waitFor();
+  await versions();
+  assert.equal(await dialog.locator('article[data-kind=calculated] input').count(),0);
+  assert.equal(await dialog.locator('article[data-kind=calculated]').count(),1);
+  await dialog.locator('article').filter({hasText:'A1'}).locator('input').check();
+  await recover();await dialog.waitFor({state:'hidden'});
+  const out=(await api(pathSheet+'?scope=mine')).blocks[0];
+  assert.equal(out.values.A3,'20');assert.equal(out.cells.A2,'11');assert.equal(out.formats.A1.bold,true);
+  const initial=await api('/api/docs?scope=mine','POST',{kind:'deck',title:'Rutes del litoral'});
+  clean.push(initial.id);
+  const deck='/api/docs/'+initial.id;
+  const live=()=>api(deck+'?scope=mine');
+  const slides=[{layout:'title',title:'Cala Aurora',notes:'Obrir amb el mapa.'},{layout:'closing',title:'Gràcies',notes:'Següent parada'}];
+  let at=initial.blocks?.at(-1)?.id||'';
+  for(const slide of slides){
+    await api(deck+'/blocks?scope=mine','POST',{slide,after:at});at=(await live()).blocks.at(-1).id;
+  }
+  const old=await live();
+  await save(deck,old);
+  const [missing,changed]=old.blocks.slice(-2);
+  await api(`${deck}/blocks/${missing.id}?scope=mine&base_version=${missing.version}`,'DELETE');
+  await api(`${deck}/blocks/${changed.id}?scope=mine`,'PUT',{slide:{...changed.slide,notes:'Repassar les dades'},base_version:changed.version});
+  await open(initial.id);await loc('.dx-deck').first().waitFor();
+  await versions();
+  const deleted=dialog.locator('article[data-kind=removed]');
+  await deleted.locator('input').check();
+  await dialog.locator('select').selectOption({value:'removed'});
+  assert.equal(await dialog.locator('article').count(),1);
+  // Cards use content-visibility:auto. Inspect the rendered removal after filtering.
+  await deleted.scrollIntoViewIfNeeded();
+  await deleted.locator('.gvc-was del').filter({hasText:'Cala Aurora'}).first().waitFor();
+  assert.match(await deleted.textContent(),/Cala Aurora/);
+  await recover();await dialog.waitFor({state:'hidden'});
+  const recovered=await live();
+  assert.equal(recovered.blocks.at(-2).id,missing.id);
+  assert.equal(recovered.blocks.at(-2).slide.notes,slides[0].notes);
+  assert.equal(recovered.blocks.at(-1).slide.notes,'Repassar les dades');
+  console.log('OK speaker notes, restore deleted slide to its original position, preserve a later change.');
+},'Cells, styles and formula results recovered by input.');

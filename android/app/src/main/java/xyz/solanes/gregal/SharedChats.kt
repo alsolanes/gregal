@@ -124,7 +124,7 @@ object SharedChatsStore {
     private var base = ""
 
     /** Canvi de servidor o de compte: res del d'abans. */
-    private fun forConn(api: GregalApi) {
+    @Synchronized private fun forConn(api: GregalApi) {
         val key = api.base + "|" + api.token
         if (key == base) return
         base = key
@@ -132,14 +132,31 @@ object SharedChatsStore {
         synchronized(sending) { sending.clear() }
     }
 
-    /** Torna a llegir la llista; un servidor sense comptes (404) vol dir «no n'hi ha». */
-    suspend fun refresh(api: GregalApi) = withContext(Dispatchers.IO) {
+    /** False only for a server without the optional shared chat endpoint. */
+    suspend fun refresh(api: GregalApi): Boolean = withContext(Dispatchers.IO) {
         forConn(api)
+        val source = api.base + "|" + api.token
         try {
             val (me, chats, invites) = api.sharedChats()
-            _me.value = me; _chats.value = chats.sortedByDescending { it.updated }; _invites.value = invites
+            synchronized(this@SharedChatsStore) {
+                if (base == source) {
+                    _me.value = me
+                    _chats.value = chats.sortedByDescending { it.updated }
+                    _invites.value = invites
+                }
+            }
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e.message.orEmpty().startsWith("HTTP 404")) { _chats.value = emptyList(); _invites.value = emptyList() }
+            val disabled = e is ApiException && e.message.orEmpty().startsWith("HTTP 404:")
+            if (disabled) synchronized(this@SharedChatsStore) {
+                if (base == source) {
+                    _chats.value = emptyList()
+                    _invites.value = emptyList()
+                }
+            }
+            !disabled
         }
     }
 
@@ -170,6 +187,7 @@ object SharedChatsStore {
         api.answerSharedInvite(id, accept)
         _invites.value = _invites.value.filterNot { it.id == id }
         refresh(api)
+        Unit
     }
 
     suspend fun leave(api: GregalApi, id: String) = withContext(Dispatchers.IO) {

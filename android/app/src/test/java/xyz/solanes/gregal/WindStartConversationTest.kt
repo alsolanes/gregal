@@ -22,6 +22,28 @@ import org.robolectric.annotation.LooperMode
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 class WindStartConversationTest {
+    @Test fun newChatCreatesJustOneThreadWithoutSendingOrNamingIt() {
+        Server().use { server ->
+            val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+            vm.setConn(Conn("127.0.0.1", server.port.toString(), "token", "alice"))
+            vm.newVentsChat("gregal")
+            vm.newVentsChat("gregal")
+            assertTrue(vm.startingThread("gregal"))
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (vm.startingThread("gregal") && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(5)
+            }
+            assertEquals("wind:gregal", vm.ventsOpen.value)
+            assertEquals("company-gregal-s9", vm.openWindThread("gregal"))
+            assertEquals(1, server.requests.count { it.startsWith("POST /api/winds/sessions") })
+            assertTrue(server.requests.none { it.startsWith("POST /api/winds/chat") })
+            vm.windDrafts.save("gregal", "company-gregal-s9", androidx.compose.ui.text.input.TextFieldValue("text"))
+            vm.setConn(Conn("127.0.0.1", server.port.toString(), "other", "bob"))
+            assertTrue(vm.windDrafts.snapshot().isEmpty())
+        }
+    }
+
 
     @Test fun `una conversa nova crea la sessio abans d'enviar-hi el missatge`() {
         Server().use { server ->

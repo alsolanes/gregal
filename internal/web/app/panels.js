@@ -662,7 +662,8 @@ export const changes = {
 
 export const files = {
   open: new Set(),
-  async load(path) {
+  async load(path,force=false) {
+    if(window.gregalCode&&!path)return window.gregalCode.load(force);
     const box = $('treeBody');
     if (!box) return;
     try {
@@ -706,11 +707,11 @@ export const files = {
     row.append(btn, kids);
     return row;
   },
-  async view(path) {
+  async view(path,line,end) {
     // La previsualització viu a la subfinestra lateral perquè el xat i el
     // fitxer es puguin veure alhora. El panell Fitxers continua servint per
     // navegar l'arbre.
-    if (office && office.openTextFile) { await office.openTextFile(path); return; }
+    if (office && office.openTextFile) { await office.openTextFile(path,line,end); return; }
     const pane = $('fileView');
     if (!pane) return;
     pane.innerHTML = '<div class="activity-empty">' + esc(T('files.loading')) + esc(path) + '…</div>';
@@ -731,14 +732,17 @@ export const files = {
   // Llista plana per a l'autocompleció de @.
   cache: null,
   async paths() {
-    if (this.cache) return this.cache;
+    const key=G()?.state?.cwd;
+    if (this.cache&&key===this.cacheRoot) return this.cache;
     try {
       const r = await j('/api/tree?depth=5');
       const out = [];
       const walk = ns => ns.forEach(n => { if (n.dir) walk(n.children || []); else out.push(n.path); });
       walk(r.entries || []);
+      if(key!==G()?.state?.cwd)return [];
       this.cache = out;
-      setTimeout(() => { this.cache = null; }, 30000);
+      this.cacheRoot=key;
+      setTimeout(() => { if(this.cache===out)this.cache = null; }, 30000);
       return out;
     } catch (e) { return []; }
   },
@@ -1437,9 +1441,9 @@ export function boot() {
   // refresh() ens porta el valor i crida aquesta funcio.
   window.gregalLang = defineixPerDefecte;
   aplicaIdioma();
-  // Com es diuen els ajudants: la còpia local ja s'aplica; el servidor mana i,
-  // si encara no s'ha preguntat (en cap dispositiu), es pregunta.
-  setTimeout(() => collective.refresh(), 1500);
+  // Se sincronitza el nom, però triar-lo és opcional dins d'«El meu equip».
+  // La primera visita ja permet escriure sense haver de tancar cap diàleg.
+  setTimeout(() => collective.refresh({ask:false}), 1500);
   composer.init();
   sessions.init();
   workshop.init();
@@ -1449,7 +1453,7 @@ export function boot() {
   const refreshBtn = $('changesRefresh');
   if (refreshBtn) refreshBtn.onclick = () => changes.load();
   const treeRefresh = $('treeRefresh');
-  if (treeRefresh) treeRefresh.onclick = () => { files.cache = null; files.load(); };
+  if (treeRefresh) treeRefresh.onclick = () => { files.cache = null; files.load("",true); };
   const wsBtn = $('wsBtn');
   if (wsBtn) wsBtn.onclick = () => workspaces.pick();
   const newProject = $('newproject');

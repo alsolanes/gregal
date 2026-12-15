@@ -56,34 +56,15 @@ const (
 
 // Read retorna línies numerades d'un fitxer (offset 1-based, limit 0 = tot).
 func Read(path string, offset, limit int) (string, error) {
-	// Sostre de lectura A LA FONT: os.ReadFile carregava el fitxer SENCER
-	// (un log de 2 GB, un GGUF) abans del truncat final. Amb LimitReader
-	// la RAM queda lligada a MaxCaptureBytes passi el que passi al disc.
-	fi, err := os.Stat(path)
+	raw, fi, err := readSource(path, true)
 	if err != nil {
 		return "", err
 	}
-	var nota string
-	if fi.Size() > MaxCaptureBytes {
-		nota = fmt.Sprintf("…(file of %d bytes: only the first %d)\n", fi.Size(), MaxCaptureBytes)
-	}
-	f, err := os.Open(path)
+	result, err := llegeix(path, raw, offset, limit)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, MaxCaptureBytes))
-	if err != nil {
-		return "", err
-	}
-	l, err := llegeix(path, raw, offset, limit)
-	if err != nil {
-		return "", err
-	}
-	if nota != "" {
-		return nota + l.text, nil
-	}
-	return l.text, nil
+	return prefixNotice(fi) + result.text, nil
 }
 
 // lectura és el que surt de llegeix: el text i el rang de línies que hi ha
@@ -98,30 +79,38 @@ type lectura struct {
 // tallava a mitja línia amb un «(truncat)» que no deia per on seguir, i el
 // model tornava a llegir el fitxer sencer per trobar-ne el final.
 func llegeix(path string, raw []byte, offset, limit int) (lectura, error) {
-	lines := strings.Split(string(raw), "\n")
-	if offset < 1 {
-		offset = 1
+	// Avoid allocating a slice per line of a long log. Only materialize
+	// lines that are actually sent, including a final empty line after LF.
+	count := bytes.Count(raw, []byte{'\n'}) + 1
+	offset = max(1, offset)
+	if offset > count {
+		return lectura{}, fmt.Errorf("%s: has only %d lines", path, count)
 	}
-	if offset > len(lines) {
-		return lectura{}, fmt.Errorf("%s: has only %d lines", path, len(lines))
-	}
-	end := len(lines)
-	if limit > 0 && offset-1+limit < end {
+	end := count
+	if limit > 0 && limit < count-offset+1 {
 		end = offset - 1 + limit
+	}
+	for i := 1; i < offset; i++ {
+		raw = raw[bytes.IndexByte(raw, '\n')+1:]
 	}
 	var b strings.Builder
 	fi := offset - 1
-	for i := offset - 1; i < end; i++ {
-		l := fmt.Sprintf("%d|%s\n", i+1, lines[i])
-		if len(l) > MaxOutputChars {
-			l = tallaLinia(l[:MaxOutputChars], false) + "…(line truncated)\n"
+	for i := offset; i <= end; i++ {
+		line, rest, _ := bytes.Cut(raw, []byte{'\n'})
+		raw = rest
+		number := strconv.Itoa(i) + "|"
+		if len(number)+len(line)+1 > MaxOutputChars {
+			line = line[:MaxOutputChars-len(number)]
+			line = []byte(tallaLinia(string(line), false) + "…(line truncated)")
 		}
-		if b.Len()+len(l) > MaxReadChars && i > offset-1 {
-			fmt.Fprintf(&b, "…(truncated: showing lines %d–%d of %d; continue with offset=%d)", offset, fi, len(lines), fi+1)
-			return lectura{text: b.String(), ini: offset, fi: fi}, nil
+		if b.Len()+len(number)+len(line)+1 > MaxReadChars && i > offset {
+			fmt.Fprintf(&b, "…(truncated: showing lines %d–%d of %d; continue with offset=%d)", offset, fi, count, fi+1)
+			break
 		}
-		b.WriteString(l)
-		fi = i + 1
+		b.WriteString(number)
+		b.Write(line)
+		b.WriteByte('\n')
+		fi = i
 	}
 	return lectura{text: b.String(), ini: offset, fi: fi}, nil
 }
@@ -224,7 +213,7 @@ func edita(path, old, new string, totes bool, seg *Seguiment) (string, error) {
 	if fi, err := os.Stat(path); err == nil && fi.Size() > MaxCaptureBytes {
 		return "", fmt.Errorf("%s is too large to edit (%d bytes; limit %d): use bash for files like this", path, fi.Size(), MaxCaptureBytes)
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := readForEdit(path)
 	if err != nil {
 		return "", err
 	}

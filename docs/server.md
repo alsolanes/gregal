@@ -11,10 +11,23 @@ tells you when it starts.
 
 ## At home (same Wi-Fi)
 
-On the computer:
+### Windows installer
+
+1. Install **Gregal-Setup**, open Gregal and configure a model on the PC. Quit Gregal completely. The desktop app and server share a profile.
+2. From **Start**, open **Gregal Server**. Type the number of your home network and press Enter. Keep the PC awake and the window open. Press **Ctrl+C** to stop.
+3. Connect Android to the same Wi-Fi. Scan the **Gregal Server** panel QR with the phone camera. Tap **Open Gregal**, check the address and choose **Continue**. If the panel does not open on the PC, paste the local link printed beside **Gregal Server · QR** into the PC browser.
+4. Make sure both screens show the same six digits before confirming on the PC. Decline any unexpected requests. The QR expires after two minutes and works only once. You can generate another in the panel.
+
+Without a camera, choose **On my server**, then **Key**. Enter the address, port and server key shown on the PC. Only the PC needs your model API key. For servers with user accounts, sign in or use an invitation.
+
+The server key grants access to Gregal and tools on your PC. Keep it private. This connection uses unencrypted HTTP. Use only a trusted network and allow private networks only if the firewall prompts you.
+
+### Terminal
+
+Run `gregal --phone` in your workspace. For older CLI builds, replace the example address with the private address of your PC.
 
 ```bash
-gregal --serve --addr 0.0.0.0
+gregal --serve --addr 192.168.1.62
 ```
 
 It prints a message like this:

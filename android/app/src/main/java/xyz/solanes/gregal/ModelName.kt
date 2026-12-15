@@ -29,6 +29,22 @@ private fun modelWord(t: String): String = when {
     else -> t.replaceFirstChar { it.uppercaseChar() }
 }
 
+/** L'àlies del servidor continua al selector complet i a TalkBack. */
+internal fun composerModelLabel(name: String): String {
+    val label = name.trim()
+    val local = label.substringAfter(' ', "").trimStart()
+    return if (label.startsWith("Halogen ", ignoreCase = true) && modelFamily(local).isNotBlank()) local else label
+}
+
+internal fun shortModelLabel(name: String, width: Float): String {
+    val label = composerModelLabel(name)
+    val family = modelFamily(label)
+    val space = (width - 30f) / 8f
+    return listOf(label, label.substringBefore(' '), family).firstOrNull {
+        it.isNotBlank() && it.length <= space
+    }.orEmpty()
+}
+
 fun prettyModelName(id: String?): String {
     var s = id.orEmpty().trim()
     if (s.isEmpty()) return ""

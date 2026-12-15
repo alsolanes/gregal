@@ -42,6 +42,15 @@ const previewPrefix = "/p/"
 // previewSig és la clau de la previsualització. Surt del token del servidor
 // perquè canviar el token invalidï els enllaços antics.
 func (s *Server) previewSig() string {
+	secret := s.previewSecret()
+	if secret == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(secret + "|preview|v1"))
+	return hex.EncodeToString(sum[:])[:16]
+}
+
+func (s *Server) previewSecret() string {
 	secret := s.Token
 	if secret == "" {
 		// Mode local sense token: la clau ha de ser estable entre arrencades
@@ -53,8 +62,7 @@ func (s *Server) previewSig() string {
 		}
 		secret = "gregal-local-preview|" + local + "|" + s.previewRoot()
 	}
-	sum := sha256.Sum256([]byte(secret + "|preview|v1"))
-	return hex.EncodeToString(sum[:])[:16]
+	return secret
 }
 
 // previewLocal guarda el secret de la previsualització d'un servidor sense
@@ -237,6 +245,15 @@ func previewResolve(root, rel string) (string, bool) {
 func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "només GET", http.StatusMethodNotAllowed)
+		return
+	}
+	if sig, _, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, previewPrefix), "/"); ok && len(sig) == sitePreviewKeyLen {
+		dir, file, err := s.sitePreviewTarget(r.URL.Path)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		serveSiteAsset(w, r, dir, file)
 		return
 	}
 	rel, ok := s.previewOK(r)

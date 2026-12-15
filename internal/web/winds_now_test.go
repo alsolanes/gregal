@@ -21,6 +21,21 @@ func TestWindNowBriefHasNoClockAndTagHasDateAndTime(t *testing.T) {
 	}
 }
 
+func TestWindTurnTagAnalyticGuidanceIsScopedAndStable(t *testing.T) {
+	at := time.Date(2026, 12, 14, 11, 45, 0, 0, time.UTC)
+	for _, msg := range []string{"Analitza les dades de la web", "Compara la taxa de conversió", "Analyze this CSV", "Calcula el porcentaje a partir de la tabla"} {
+		tag := windTurnTag(at, msg)
+		if !strings.Contains(tag, "No arbitrary percentages") || tag != windTurnTag(at, msg) {
+			t.Errorf("%s: %s", msg, tag)
+		}
+	}
+	for _, msg := range []string{"Crea una taula", "Compara els dos textos", "Analitza un poema", "Comparteix aquesta taula", "Compartir los datos"} {
+		if strings.Contains(windTurnTag(at, msg), "analysis:") {
+			t.Errorf("extra advice: %s", msg)
+		}
+	}
+}
+
 // L'idioma va a l'etiqueta de cada missatge i es refà del text: el mateix
 // missatge dona sempre la mateixa etiqueta, i un «ok» massa curt no en porta.
 func TestWindTurnTagCarriesTheReplyLanguage(t *testing.T) {

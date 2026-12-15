@@ -95,15 +95,23 @@ func (s *Server) syncLoopsJob() error {
 	id := loopsJobID(s.localOwner())
 	now := time.Now()
 	last, enabled := &now, true
+	name := s.tr("Fils oberts", "Open threads")
+	prompt := s.tr("Repassa les converses que han quedat obertes", "Follow up the conversations left open")
 	if j, ok := s.ownWindJob(id); ok {
 		if j.Time == serverTime && j.Wind == w.ID {
+			// Conserva el nom, l'estat i la resta de preferències d'una feina existent.
+			if j.Prompt == "Follow up the conversations left open" && prompt != j.Prompt {
+				j.Prompt = prompt
+				_, err := s.jobs.Save(j)
+				return err
+			}
 			return nil
 		}
 		// Si la persona l'ha apagada, moure-la no l'encén.
 		last, enabled = j.LastAt, j.Enabled
 	}
 	_, err := s.jobs.Save(jobs.Job{
-		ID: id, Name: s.tr("Fils oberts", "Open threads"), Prompt: "Follow up the conversations left open",
+		ID: id, Name: name, Prompt: prompt,
 		Kind: "daily", Time: serverTime, Enabled: enabled, Wind: w.ID, WindOwner: s.localOwner(), LastAt: last,
 	})
 	return err

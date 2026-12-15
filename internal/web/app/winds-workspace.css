@@ -441,6 +441,8 @@ button.vw-start-row:hover { background:var(--hover); }
 .vw-ask > strong { color:var(--ink); font-size:var(--t3); font-weight:600; }
 .vw-ask-wait { color:var(--muted); font-size:var(--t1); margin-top:-6px; }
 .vw-ask code { display:block; white-space:pre-wrap; word-break:break-all; font-size:var(--t2); padding:9px 11px; border-radius:var(--r-sm); background:var(--bg); color:var(--ink); max-height:6.5em; overflow:auto; }
+.vw-ask[aria-busy="true"] { cursor: progress; }
+.vw-ask[aria-busy="true"] :is(button, input) { cursor: progress; opacity: .65; }
 .vw-ask-actions { display:flex; gap:8px; }
 .vw-ask-actions button { flex:1; min-height:36px; border-radius:var(--r-sm); font-size:var(--t3); font-weight:400; border:1px solid var(--line-hi); background:transparent; color:var(--text); }
 .vw-ask-actions button:hover { border-color:var(--accent); background:var(--surface-hi); color:var(--ink); }

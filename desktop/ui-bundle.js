@@ -100,4 +100,22 @@ function install(ses, { root, base }) {
   ses.protocol.handle("https", handler);
 }
 
-module.exports = { prepare, localFile, readProtocol, install };
+// Chromium can reuse the versioned assets from the managed server directly.
+// Going through protocol.handle + ses.fetch for every local module forces
+// a round trip through the Electron main process, even on a cache hit.
+function routing(ses, options) {
+  let attached = false;
+  return () => {
+    const needed = !!options.root();
+    if (attached === needed) return;
+    if (needed) {
+      install(ses, options);
+    } else {
+      ses.protocol.unhandle("http");
+      ses.protocol.unhandle("https");
+    }
+    attached = needed;
+  };
+}
+
+module.exports = { prepare, localFile, readProtocol, install, routing };

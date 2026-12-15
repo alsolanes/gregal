@@ -24,6 +24,11 @@ import (
 // Images (URLs o data: URLs) només tenen sentit a user/tool: en el wire
 // OpenAI-compat el content passa a ser array de parts (text + image_url).
 type Message struct {
+	// ExactOutput marks a disposable, tightly constrained answer request.
+	// This is sampling metadata. Never persist it in history or send it as a field.
+	ExactOutput bool `json:"-"`
+	// JSONFormat applies only to explicit machine-readable answer requests.
+	JSONFormat JSONFormat `json:"-"`
 	Role       string     `json:"role"`
 	Content    string     `json:"content,omitempty"`
 	Images     []string   `json:"-"`
@@ -73,6 +78,7 @@ type Message struct {
 	// persistència (MarshalJSON) no el desa. Buit = el proveïdor no en fa
 	// servir i el camp no s'envia mai.
 	ReasoningContent string `json:"reasoning_content,omitempty"`
+	reasoning        *reasoningReceipt
 }
 
 // MessageWork és la feina d'un torn: quant ha durat, les eines que ha cridat
@@ -246,9 +252,10 @@ func hasMalformedToolArguments(messages []Message) bool {
 
 // ToolCall és una crida d'eina del model (format OpenAI).
 type ToolCall struct {
-	ID       string `json:"id"`
-	Type     string `json:"type"`
-	Function struct {
+	reasoning *reasoningReceipt
+	ID        string `json:"id"`
+	Type      string `json:"type"`
+	Function  struct {
 		Name      string `json:"name"`
 		Arguments string `json:"arguments"`
 	} `json:"function"`
@@ -454,10 +461,6 @@ type Client struct {
 	effortFixes map[string]string
 	cacheMu     sync.RWMutex
 	cache       map[string]promptCacheConfig
-	// raonaments recorda el reasoning_content de les crides d'eina per id
-	// (reasoning.go), perquè qualsevol bucle que reenviï l'historial el
-	// torni al proveïdor encara que no l'hagi desat al missatge.
-	raonaments raonamentCache
 	// natius guarda els blocs de pensament (Anthropic) i els items de
 	// raonament (Responses) que s'han de tornar intactes (provider_type.go).
 	natius blocsNatius
@@ -533,9 +536,6 @@ func New() *Client {
 	return &Client{hc: &http.Client{Timeout: 60 * time.Minute}, cache: map[string]promptCacheConfig{}}
 }
 
-// SetPromptCache activa els camps opcionals de prompt caching per a un
-// provider/model. No s'envien per defecte perquè els endpoints locals i els
-// proxies antics poden rebutjar camps desconeguts.
 // WithThink marca al context si el model ha de raonar. Si el rol té think: no,
 // la petició s'envia amb enable_thinking: false i el model no gasta tokens ni
 // temps pensant. És la mateixa tècnica que els avisos de reintent: el valor
@@ -548,6 +548,20 @@ func WithThink(ctx context.Context, mode string) context.Context {
 }
 
 type thinkKey struct{}
+
+// AutoThinking reports whether a caller left reasoning effort to the agent.
+func AutoThinking(ctx context.Context) bool {
+	mode, _ := ctx.Value(thinkKey{}).(string)
+	return mode == "" || mode == "auto"
+}
+
+// WithAutoThink leaves an explicit choice (including a mechanical step) intact.
+func WithAutoThink(ctx context.Context, effort string) context.Context {
+	if !AutoThinking(ctx) {
+		return ctx
+	}
+	return WithThink(ctx, effort)
+}
 
 func (c *Client) chatRequestExtra(ctx context.Context) *bool {
 	if v, ok := ctx.Value(thinkKey{}).(string); ok && v == "no" {
@@ -600,7 +614,7 @@ func (c *Client) post(ctx context.Context, baseURL, apiKey string, reqBody chatR
 		reqBody.PromptCacheKey = cache.key
 		reqBody.PromptCacheRetention = cache.retention
 	}
-	reqBody.Messages = c.raonaments.omple(reqBody.Messages)
+	reqBody.Messages = reasoningFor(reqBody.Messages, baseURL, apiKey, reqBody.Model)
 	body, err := marshalChatRequest(reqBody)
 	if err != nil {
 		return nil, err
@@ -623,7 +637,7 @@ func (c *Client) post(ctx context.Context, baseURL, apiKey string, reqBody chatR
 	// Dump de peticions fallides: sense el cos sencer és impossible saber
 	// QUÈ rebutja exactament l'endpoint (el 400 de zen arriba buit,
 	// {"model":"..."}). Escriu només en error ≥400; capçaleres mai.
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode >= 400 && !bytes.Contains(body, []byte(`"reasoning_content":`)) {
 		dumpFailedRequest(baseURL, body, resp)
 	}
 	return resp, nil
@@ -660,8 +674,13 @@ func dumpFailedRequest(baseURL string, reqBody []byte, resp *http.Response) {
 			_ = os.Remove(filepath.Join(dir, e.Name()))
 		}
 	}
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
-	resp.Body = io.NopCloser(bytes.NewReader(respBody))
+	// Keep the full error body and its Close method for the caller.
+	original := resp.Body
+	respBody, _ := io.ReadAll(io.LimitReader(original, 8<<10))
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(respBody), original), original}
 	stamp := time.Now().Format("20060102-150405")
 	name := fmt.Sprintf("%s-%d.json", stamp, resp.StatusCode)
 	d := struct {
@@ -684,6 +703,10 @@ func dumpFailedRequest(baseURL string, reqBody []byte, resp *http.Response) {
 // json.Marshal(chatRequest), perquè això passaria per Message.MarshalJSON i
 // faria que la sanitització d'arguments afectés també la persistència.
 func marshalChatRequest(req chatRequest) ([]byte, error) {
+	return encodeChatRequest(req, true)
+}
+
+func encodeChatRequest(req chatRequest, trace bool) ([]byte, error) {
 	msgs := imatgesEinaComUsuari(normalitzaOrdreEines(req.Messages))
 	messages := make([]json.RawMessage, len(msgs))
 	for i, msg := range msgs {
@@ -707,11 +730,12 @@ func marshalChatRequest(req chatRequest) ([]byte, error) {
 		// L'ordre de no pensar (rol amb think: no). Sense aquests dos camps
 		// aquí, chatRequest els portava però mai sortien pel cable: el
 		// think: no del commit d423b12 no tenia cap efecte.
-		EnableThinking     *bool          `json:"enable_thinking,omitempty"`
-		ChatTemplateKwargs map[string]any `json:"chat_template_kwargs,omitempty"`
-		ReasoningEffort    string         `json:"reasoning_effort,omitempty"`
-		CachePrompt        *bool          `json:"cache_prompt,omitempty"`
-		IDSlot             *int           `json:"id_slot,omitempty"`
+		Thinking           *thinkingSwitch `json:"thinking,omitempty"`
+		EnableThinking     *bool           `json:"enable_thinking,omitempty"`
+		ChatTemplateKwargs map[string]any  `json:"chat_template_kwargs,omitempty"`
+		ReasoningEffort    string          `json:"reasoning_effort,omitempty"`
+		CachePrompt        *bool           `json:"cache_prompt,omitempty"`
+		IDSlot             *int            `json:"id_slot,omitempty"`
 		// El mostreig del perfil (perfils.go). Sense aquests camps aquí,
 		// applyProfile omplia chatRequest però al cable només hi arribava
 		// la temperatura: Qwen3.8 anava amb el top_k i el min_p del servidor.
@@ -722,13 +746,15 @@ func marshalChatRequest(req chatRequest) ([]byte, error) {
 		RepetitionPenalty *float64 `json:"repetition_penalty,omitempty"`
 		RepeatPenalty     *float64 `json:"repeat_penalty,omitempty"`
 	}
-	traceCachePrefix(req.Model, messages, req.Tools)
+	if trace {
+		traceCachePrefix(req.Model, messages, req.Tools)
+	}
 	return json.Marshal(requestWire{
 		Model: req.Model, Messages: messages, Temperature: req.Temperature,
 		MaxTokens: req.MaxTokens, MaxCompletionTokens: req.MaxCompletionTokens, Stream: req.Stream, Tools: req.Tools,
 		PromptCacheKey: req.PromptCacheKey, PromptCacheRetention: req.PromptCacheRetention,
-		StreamOptions:  req.StreamOptions,
-		EnableThinking: req.EnableThinking, ChatTemplateKwargs: req.ChatTemplateKwargs,
+		StreamOptions: req.StreamOptions,
+		Thinking:      req.Thinking, EnableThinking: req.EnableThinking, ChatTemplateKwargs: req.ChatTemplateKwargs,
 		ReasoningEffort: req.ReasoningEffort,
 		CachePrompt:     req.CachePrompt, IDSlot: req.IDSlot,
 		TopP: req.TopP, TopK: req.TopK, MinP: req.MinP, PresencePenalty: req.PresencePenalty,
@@ -924,7 +950,7 @@ func (c *Client) chatWithToolsInner(ctx context.Context, baseURL, apiKey, model 
 		// do with possibly incomplete tool calls.
 		return "", nil, (&LengthError{MaxTokens: maxTokens}).amb(senseThink(m.Content), m.ToolCalls)
 	}
-	c.noteReasoning(ctx, m.ToolCalls, m.ReasoningContent)
+	noteReasoning(ctx, baseURL, apiKey, model, m.ToolCalls, m.ReasoningContent)
 	return senseThink(m.Content), m.ToolCalls, nil
 }
 
@@ -1235,7 +1261,7 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 				onReason(reason)
 			}
 		}
-		c.noteReasoning(ctx, calls, m.ReasoningContent)
+		noteReasoning(ctx, baseURL, apiKey, model, calls, m.ReasoningContent)
 		return text, calls, nil
 	}
 	var full strings.Builder
@@ -1371,7 +1397,7 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 		le.Exhaurit = exhaurit
 		return "", nil, le
 	}
-	c.noteReasoning(ctx, calls, roundTrip.String())
+	noteReasoning(ctx, baseURL, apiKey, model, calls, roundTrip.String())
 	return text, calls, nil
 }
 

@@ -10,3 +10,13 @@ test('SSE frames are parsed whole and a half frame waits for the rest', () => {
   const [more] = parseSSE(rest + 'ne\ndata: {"text":"Fet","changed":2}\n\n');
   assert.deepEqual(more, [{ name: 'done', data: { text: 'Fet', changed: 2 } }]);
 });
+test('highlighted text is clipped at the byte limit without breaking accents or emoji',()=>{
+  const {excerpt}=require('./docs-ai.js');
+  const message='Mercè, l’àvia, 🫛'.repeat(800);
+  const clipped=excerpt(message);
+  assert.ok(Buffer.byteLength(clipped)<=8000);
+  assert.ok(message.startsWith(clipped.slice(0,-1)));
+  assert.equal(clipped.at(-1),'…');
+  assert.equal(excerpt('e💡b',5),'e…');
+  assert.equal(excerpt('e💡b',6),'e💡b');
+});

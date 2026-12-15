@@ -97,6 +97,10 @@ func (s *Server) handleShareSite(w http.ResponseWriter, r *http.Request) {
 		Title   string `json:"title"`
 		// ExpiresDays: 0 = no caduca; si no, 1-365 dies des d'ara.
 		ExpiresDays int `json:"expires_days"`
+		// A mobile chat preview is prepared first. Only the exact set
+		// of files reviewed by the user can then be shared.
+		PreviewPath string `json:"preview_path"`
+		Confirm     string `json:"confirm"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&req); err != nil {
 		http.Error(w, "invalid json", http.StatusBadRequest)
@@ -110,7 +114,29 @@ func (s *Server) handleShareSite(w http.ResponseWriter, r *http.Request) {
 	if len([]rune(title)) > 200 {
 		title = string([]rune(title)[:200])
 	}
-	files, err := s.siteFiles(req.Kind, req.Content, req.Dir, title)
+	var files []siteFile
+	var err error
+	if req.Kind == "preview" {
+		if req.Dir != "" || req.Content != "" || req.ID != "" || req.PreviewPath == "" {
+			http.Error(w, "invalid preview", http.StatusBadRequest)
+			return
+		}
+		req.ExpiresDays = siteCopyDays
+		files, err = s.previewSnapshot(req.PreviewPath)
+		if err == nil {
+			manifest := previewManifest(files)
+			if req.Confirm == "" {
+				writeJSON(w, manifest)
+				return
+			}
+			if req.Confirm != manifest.Confirm {
+				http.Error(w, "the site changed, review the files again", http.StatusConflict)
+				return
+			}
+		}
+	} else {
+		files, err = s.siteFiles(req.Kind, req.Content, req.Dir, title)
+	}
 	if err != nil {
 		code := http.StatusBadRequest
 		if errors.Is(err, ErrForaArrel) {

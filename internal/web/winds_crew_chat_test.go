@@ -27,7 +27,7 @@ func TestCrewStartsWhateverTheCodiMode(t *testing.T) {
 			a, _ := s.winds.Save(companion.Wind{Name: "Gregal", Role: "Organització"})
 			b, _ := s.winds.Save(companion.Wind{Name: "Ratxa", Role: "Disseny"})
 			savedWork, savedCoord := crewWork, crewCoordinator
-			t.Cleanup(func() { crewWork, crewCoordinator = savedWork, savedCoord })
+			t.Cleanup(func() { waitBackground(); crewWork, crewCoordinator = savedWork, savedCoord })
 			crewWork = func(*Server, context.Context, Rotllana, string, team.FlowSpec, bool) (string, error) {
 				return "Fet", nil
 			}

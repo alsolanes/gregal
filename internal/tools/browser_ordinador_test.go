@@ -43,6 +43,23 @@ func ambPerfilNet(t *testing.T) string {
 
 func userScope(name, id string) string { return identity.Key(name) + "-" + id }
 
+func TestStopOwnedBrowsersReapsManagedProfilesExactlyOnce(t *testing.T) {
+	ambPerfilNet(t)
+	count := 0
+	a := &ownerChrome{key: "a", users: 1, kill: func() { count++ }}
+	b := &ownerChrome{key: "b", users: 2, kill: func() { count++ }}
+	ownerChromeMu.Lock()
+	ownerChromes["a"], ownerChromes["b"] = a, b
+	ordinadorAttachUsers["attached"] = 1
+	ownerChromeMu.Unlock()
+	StopOwnedBrowsers()
+	releaseOwnerChrome(a, "")
+	StopOwnedBrowsers()
+	if count != 2 || len(ownerChromes) != 0 || ordinadorAttachUsers["attached"] != 1 {
+		t.Fatalf("stops=%d profiles=%d external=%v", count, len(ownerChromes), ordinadorAttachUsers)
+	}
+}
+
 func TestBrowserOwnerKey(t *testing.T) {
 	anna := identity.Key("anna")
 	cases := map[string]string{

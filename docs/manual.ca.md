@@ -1,6 +1,6 @@
 # Manual d'usuari de Gregal
 
-[English](manual.md)
+[English](manual.md) · [Guia de l’escriptori i desplegament en altres equips](workspace.ca.md)
 
 Gregal és un agent de programació amb interfície de terminal, escriptori i
 web. Envia les peticions al model a l'endpoint configurat per al rol actiu.
@@ -151,7 +151,7 @@ fallat o s'ha aturat, i quant ha durat.
 Al compositor, tria **Pregunta** (respon i llegeix, no canvia res),
 **Planifica** (investiga i proposa un pla que aproves) o **Actua** (fa canvis).
 El botó del cadenat diu què pot fer Actua sense preguntar: **Demana abans de
-canviar**, **Aprova les edicions** (per defecte) o **Autonomia total**. El
+canviar** (perfils nous), **Aprova les edicions** o **Autonomia total**. El
 terminal i l'Android mostren els mateixos tres modes i permisos; vegeu
 [Modes i permisos](modes.ca.md). Objectiu i depuració són modes avançats
 (`/goal`, `/debug`). La selecció manual del rol és una opció avançada del
@@ -980,9 +980,10 @@ posa-la a `deny`; un `ask` del config no hi fa preguntar.
 `gregal -p "<tasca>"` fa un torn sense interfície:
 
 - `--dir <camí>` fixa el workspace (eines, mapa del projecte, verificació).
-  Sense, es fa servir el directori actual. En mode `code`, les escriptures
-  dins del workspace no necessiten `--auto-approve`; la resta d'accions que
-  pregunten sí.
+  Si s’omet, es fa servir el directori actual. En mode `code`, el permís `ask`
+  demana autorització fins i tot per editar dins del projecte. Amb `edits`
+  les edicions internes passen automàticament. En una execució sense interacció,
+  `--auto-approve` aprova les accions que requeririen confirmació.
 - `--max-steps N` (1-200) és un límit dur: en arribar-hi l'agent resumeix el
   que ha fet i el que queda, i la sortida JSON porta `"exhausted": true`.
   Sense el flag val `agent.max_steps` del config, i l'agent pot demanar més

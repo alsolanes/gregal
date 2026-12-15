@@ -67,12 +67,9 @@ internal fun VentetConversation(vm: GregalViewModel, lang: String, winds: List<W
     Box(Modifier.fillMaxSize().background(Pagina).testTag("ventet-chat")) {
         Column(Modifier.fillMaxSize()) {
             // El subtítol només diu feina de debò: res de «coordinador» permanent.
-            VentsChatHeader(lang, st.name,
-                when {
-                    ui.going -> tr(lang, "app.cap.going")
-                    ui.busy -> tr(lang, "app.cap.thinking")
-                    else -> ""
-                },
+            // VentetThread owns the live activity. The face in the
+            // header still reflects it when reading older messages.
+            VentsChatHeader(lang, st.name, "",
                 accent, st.faceStyle, mood, onBack = onBack, onProfile = { profile = true }, centered = true,
                 onComputer = { computer = true })
             VentetThread(vm, lang, winds, listState, follow, accent, Modifier.weight(1f), showEmpty = true)

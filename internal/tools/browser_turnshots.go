@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/base64"
 	"strings"
 	"sync"
 	"time"
@@ -94,17 +95,29 @@ func turnShotChanges(action string) bool {
 }
 
 // noteTurnShot captura la pàgina després d'una acció, si el torn en vol.
-func noteTurnShot(ctx context.Context, b *Browser, action string) {
+func noteTurnShot(ctx context.Context, b *Browser, action string, images []string) {
 	c := turnShotsFrom(ctx)
 	action = strings.ToLower(strings.TrimSpace(action))
 	if c == nil || b == nil || turnShotSkip[action] {
 		return
 	}
-	view, ok := b.computerView()
-	if !ok {
-		return
+	// screenshot ha tornat a la mida d'escriptori. Desa la imatge exacta
+	// que ha vist el model, inclosa la mida del mòbil, sense una altra captura.
+	var img []byte
+	if action == "screenshot" && len(images) == 1 {
+		if data, ok := strings.CutPrefix(images[0], "data:image/jpeg;base64,"); ok && len(data) <= 2<<20 {
+			if raw, err := base64.StdEncoding.DecodeString(data); err == nil {
+				img = raw
+			}
+		}
 	}
-	img := b.computerShot(view)
+	if len(img) == 0 {
+		view, ok := b.computerView()
+		if !ok {
+			return
+		}
+		img = b.computerShot(view)
+	}
 	if len(img) == 0 {
 		return
 	}

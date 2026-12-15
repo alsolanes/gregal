@@ -77,3 +77,25 @@ func TestRegisterLocalMana(t *testing.T) {
 		t.Fatal("sense tria, l'adreça de LAN torna a ser local")
 	}
 }
+
+func TestLocalExtractionSamplingIsScoped(t *testing.T) {
+	off := false
+	q := chatRequest{Model: "halogen-qwen3.8-flash-next", EnableThinking: &off, Messages: []Message{{Role: "user", Content: "one word", ExactOutput: true}}}
+	const local = "http://127.0.0.1:8000/v1"
+	got := applyProfile(local, q)
+	if got.Temperature != .1 || got.TopK != 1 || got.PresencePenalty == nil || *got.PresencePenalty != 0 {
+		t.Fatalf("profile=%+v", got)
+	}
+	if remote := applyProfile("https://example.org", q); remote.TopK != 0 {
+		t.Fatal("local decoding applied outside local server")
+	}
+	q.Tools = []any{"read"}
+	if tools := applyProfile(local, q); tools.TopK != 20 || tools.Temperature != .7 {
+		t.Fatal("changed normal tool selection")
+	}
+	q.Tools = nil
+	q.EnableThinking = nil
+	if thinking := applyProfile(local, q); thinking.Temperature != 1 || thinking.TopK != 20 {
+		t.Fatal("changed reasoning")
+	}
+}

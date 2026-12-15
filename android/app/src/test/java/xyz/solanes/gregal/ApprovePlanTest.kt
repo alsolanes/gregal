@@ -6,7 +6,7 @@ import org.junit.Test
 /** La targeta de permís pregunta en pla què farà, on i si es pot desfer (els botons són Permet / No). */
 class ApprovePlanTest {
     @Test fun deleteNamesTheFileTheFolderAndThatItCannotBeUndone() {
-        val p = approvePlan("ca", "delete", "rm -f \"C:/Users/alsol/AppData/Local/Temp/gsbx/fora/esborrar.txt\"")
+        val p = approvePlan("ca", "delete", "rm -f \"C:/Users/demo/AppData/Local/Temp/gsbx/fora/esborrar.txt\"")
         assertEquals("Vols que esborri esborrar.txt?", p.question)
         assertEquals("És a gsbx/fora, fora del projecte. No es podrà desfer.", p.sub)
     }

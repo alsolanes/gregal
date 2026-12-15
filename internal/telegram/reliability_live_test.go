@@ -19,7 +19,7 @@ func TestReliabilityQwenLiveTelegramDriver(t *testing.T) {
 	if os.Getenv("GREGAL_RELIABILITY_LIVE") != "1" {
 		t.Skip("opt-in live Qwen agent test")
 	}
-	cfg, _, err := config.Load("/home/aleix/.config/gregal/config.yaml")
+	cfg, _, err := config.Load(os.Getenv("GREGAL_RELIABILITY_CONFIG"))
 	if err != nil {
 		t.Fatal(err)
 	}

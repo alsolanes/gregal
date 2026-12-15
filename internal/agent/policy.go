@@ -15,6 +15,7 @@ func PolicyFor(name, argsJSON string) (string, string) {
 
 // Policy és una política de permisos (del config o per defecte).
 type Policy struct {
+	confirmChanges bool // Persistent runs can never inherit permission to write unattended.
 	// ToolLookup permits reading tool definitions in a turn with a local catalogue.
 	ToolLookup bool
 	Tools      map[string]string
@@ -303,6 +304,12 @@ func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string
 			return "deny", MotiuNingu, false
 		}
 		return "ask", motiu, true
+	}
+	if p != nil && p.confirmChanges && d != "deny" {
+		switch name {
+		case "write", "edit", "patch", "bash":
+			return "ask", "Persistent", true
+		}
 	}
 	if mode == ModeAutonomous && d != "deny" {
 		if why, gate := p.hardGate(name, argsJSON); gate {

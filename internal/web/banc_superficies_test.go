@@ -601,7 +601,10 @@ func bancVents(t *testing.T, sup string, e bancEntorn, crides []bancCrida, sol b
 	if rec.Code != 200 {
 		t.Errorf("%s: el torn ha acabat amb %d: %s", sup, rec.Code, bancCurt(rec.Body.String(), 400))
 	}
-	waitBackground()
+	// El banc acaba en rebre la resposta en directe. Si encara falta
+	// verificar la web, el vent ha lliurat un encàrrec a la cua del hub.
+	// Atura'l i espera'l abans de tancar el proveïdor i treure el projecte.
+	drainEncarrecs(s)
 	mu.Lock()
 	defer mu.Unlock()
 	return bancClassifica(sup, crides, prov, preguntes, respostes, nil)
@@ -762,6 +765,16 @@ func TestBancSuperficies(t *testing.T) {
 			return bancColla(t, "colles (sense fitxers)", e, c, nil)
 		}},
 		{"colles-aillada", true, func(t *testing.T, e bancEntorn, c []bancCrida) []bancFila {
+			// Sense aïllament del procés la còpia admet les operacions
+			// internes de fitxer. Executar Go o Git requereix una persona,
+			// i el revisor d'una colla desatesa no pot donar-hi permís.
+			if !crewShellConfined() {
+				for i := range c {
+					if c[i].id == "b06" || c[i].id == "b07" {
+						c[i].espera = bancDenega
+					}
+				}
+			}
 			return bancColla(t, "colles (fitxer assignat, còpia privada)", e, c, []string{"web/index.html"})
 		}},
 	}

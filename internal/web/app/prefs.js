@@ -295,6 +295,10 @@ export const prefs = {
     brands.init().then(pintaBarraTitol);
     // Quan es treu el branding, torna el tema que hi hagués triat.
     document.addEventListener('gregal:brand', () => { aplica('tema'); aplica('accent'); pintaBarraTitol(); });
+    document.addEventListener('gregal:profile-sync', e => {
+      for (const [k,o] of Object.entries(OPCIONS)) if (e.detail.includes(o.clau)) aplica(k);
+      pintaBarraTitol();
+    });
     document.addEventListener('gregal:titlebar', pintaBarraTitol);
     // Si segueixes el sistema i el sistema canvia, la finestra el segueix.
     if (window.matchMedia) {

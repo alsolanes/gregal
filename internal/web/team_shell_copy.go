@@ -15,17 +15,11 @@ import (
 	"gregal/internal/tools"
 )
 
-// Sense bwrap (Windows, macOS, Linux sense bubblewrap) els membres d'una colla
-// també han de poder provar el que fan: el shell corre a la seva còpia privada
-// del projecte, sense aïllament del sistema. És el que has triat: més útil que
-// una colla que no pot executar ni un test, amb aquests límits:
-//   - el directori de treball és la còpia del seient, mai el projecte original
-//     (el que s'hi escrigui fora dels fitxers assignats no s'integra);
-//   - les mateixes ordres prohibides que el bash de l'agent;
-//   - res d'instal·lar, baixar, esborrar fora o tocar el sistema (a una colla
-//     no hi ha ningú per dir «Permet»): es denega i el model ho sap;
-//   - sense claus a l'entorn (API keys, tokens, contrasenyes).
+// Without bubblewrap permit a small, literal set of operations in os.Root.
+// Running an actual command requires explicit one-shot user approval. The
+// unattended reviewer cannot grant it, nor can a saved project permission.
 func (b crewToolBoundary) shellInCopy(ctx context.Context, command string, timeout time.Duration) (string, []string, error) {
+	command = shell.NormalitzaPathsWindows(command)
 	if pat := tools.DeniedCommand(command); pat != "" {
 		return "", nil, fmt.Errorf("ordre prohibida a la colla (%s)", pat)
 	}
@@ -38,9 +32,21 @@ func (b crewToolBoundary) shellInCopy(ctx context.Context, command string, timeo
 	if r, risky := tools.Risky(command, b.workspace, home); risky {
 		return "", nil, fmt.Errorf("NOT RUN: %s (%s) needs the user's approval and a crew cannot ask for it; do without it or say what is missing", r.Kind, r.What)
 	}
+	if plan, ok := copyPlan(command); ok {
+		local, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		out, err := runCopyPlan(local, b.workspace, plan)
+		return out, nil, err
+	}
+	if b.confirmHost == nil || !b.confirmHost(ctx, command, timeout) {
+		return "", nil, errors.New("confined shell failed: NOT RUN. This computer has no isolated shell and the user has not approved this host command. Use file tools or report the missing check")
+	}
+	if err := ctx.Err(); err != nil {
+		return "", nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	prog, args := shell.Argv(shell.NormalitzaPathsWindows(command))
+	prog, args := shell.Argv(command)
 	// procs.Run mata tot l'arbre en esgotar el temps: amb CommandContext, a
 	// Windows el fill (un sleep, un cargo) mantenia la sortida oberta i
 	// l'espera durava fins que acabava sol.

@@ -1,6 +1,7 @@
 package gdocs
 
 import (
+	"archive/zip"
 	"bytes"
 	"errors"
 	"fmt"
@@ -35,16 +36,34 @@ var importKinds = map[string]string{
 // document. title buit = el nom del fitxer sense l'extensió. Tot el
 // document és de author.
 func (s *Store) Import(filename string, data []byte, title, author string) (Doc, error) {
+	if len(data) > MaxImport {
+		return Doc{}, invalid{errors.New("import is larger than 50 MiB")}
+	}
 	ext := strings.ToLower(filepath.Ext(filename))
 	kind, ok := importKinds[ext]
-	if !ok {
-		return Doc{}, invalid{fmt.Errorf("file %q: only Word (.docx), PowerPoint (.pptx) or Excel (.xlsx) files can be opened", filename)}
+	format := strings.TrimPrefix(ext, ".")
+	_, portable := portableTypes[format]
+	if !ok && !portable {
+		return Doc{}, invalid{fmt.Errorf("file %q: choose an Office, OpenDocument, Markdown, plain text, CSV or TSV file", filename)}
 	}
 	if strings.TrimSpace(title) == "" {
 		title = strings.TrimSuffix(filepath.Base(strings.ReplaceAll(filename, `\`, "/")), filepath.Ext(filename))
 	}
 	if strings.TrimSpace(title) == "" {
 		title = "Imported"
+	}
+	if !portable {
+		z, e := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		if e != nil || len(z.File) > 12000 {
+			return Doc{}, invalid{errors.New("invalid or oversized Office file")}
+		}
+		available := uint64(192 << 20)
+		for _, entry := range z.File {
+			if entry.UncompressedSize64 > available {
+				return Doc{}, invalid{errors.New("expanded Office data exceeds 192 MiB")}
+			}
+			available -= entry.UncompressedSize64
+		}
 	}
 	id := newID(12)
 	// Les imatges entren a la carpeta del document abans que el document:
@@ -56,6 +75,14 @@ func (s *Store) Import(filename string, data []byte, title, author string) (Doc,
 		}
 		return p
 	}
+	if portable {
+		d, err := s.importPortable(id, format, title, author, data, images)
+		if err != nil {
+			_ = os.RemoveAll(filepath.Join(s.Dir, id))
+		}
+		return d, err
+	}
+	var paper *ooxml.PageSetup
 	var mk func(at time.Time) []Block
 	switch kind {
 	case KindSheet:
@@ -75,13 +102,16 @@ func (s *Store) Import(filename string, data []byte, title, author string) (Doc,
 			return Doc{}, invalid{fmt.Errorf("file %q is not a valid Office file: %v", filename, err)}
 		}
 		if kind == KindDoc {
-			md, err := ooxml.DocxMarkdown(pk, images)
+			word, err := ooxml.OpenDocx(pk)
 			if err != nil {
 				return Doc{}, invalid{fmt.Errorf("file %q: %v", filename, err)}
 			}
+			paper = word.PageSetup()
+			md := word.Markdown(images)
+			style := word.Body.Path("w:p", "w:pPr", "w:pStyle")
 			// El títol que l'exportació posa al principi del Word és el
 			// del document: no es repeteix com a primer bloc.
-			if first, rest, _ := strings.Cut(md, "\n\n"); strings.TrimSpace(strings.TrimPrefix(first, "# ")) == strings.TrimSpace(title) && strings.HasPrefix(first, "# ") {
+			if first, rest, _ := strings.Cut(md, "\n\n"); style != nil && strings.EqualFold(style.Get("w:val"), "Title") && strings.TrimSpace(strings.TrimPrefix(first, "# ")) == strings.TrimSpace(title) && strings.HasPrefix(first, "# ") {
 				md = rest
 			}
 			mk = func(at time.Time) []Block { return blocks(md, author, 1, at) }
@@ -109,7 +139,7 @@ func (s *Store) Import(filename string, data []byte, title, author string) (Doc,
 			return out
 		}
 	}
-	d, err := s.createWithID(id, title, kind, "", mk)
+	d, err := s.createWithID(id, title, kind, "", paper, mk)
 	if err != nil {
 		_ = os.RemoveAll(filepath.Join(s.Dir, id))
 	}
@@ -129,87 +159,6 @@ func (s *Store) saveImage(id string, data []byte) (string, error) {
 	}
 	name := newID(16) + "." + format
 	return "images/" + name, os.WriteFile(filepath.Join(dir, name), data, 0o600)
-}
-
-// readWorkbook llegeix els fulls d'un Excel: l'entrada de cada cel·la (la
-// fórmula amb =, o el valor tal com és desat, sense format) i el nom.
-func readWorkbook(data []byte) ([]Block, error) {
-	f, err := excelize.OpenReader(bytes.NewReader(data))
-	if err != nil {
-		return nil, invalid{fmt.Errorf("not a valid Excel file: %v", err)}
-	}
-	defer func() { _ = f.Close() }()
-	var out []Block
-	raw := excelize.Options{RawCellValue: true}
-	for _, name := range f.GetSheetList() {
-		rows, err := f.GetRows(name, raw)
-		if err != nil {
-			continue // un full de gràfic no té cel·les
-		}
-		cells := map[string]string{}
-		put := func(cell, in string) error {
-			if strings.TrimSpace(in) == "" {
-				return nil
-			}
-			if len(cells) >= maxSheetCells {
-				return invalid{fmt.Errorf("sheet %q has more than %d cells", name, maxSheetCells)}
-			}
-			if len(in) > maxValue {
-				in = strings.ToValidUTF8(in[:maxValue], "")
-			}
-			cells[cell] = in
-			return nil
-		}
-		for r, row := range rows {
-			for c, v := range row {
-				cell, err := excelize.CoordinatesToCellName(c+1, r+1)
-				if err != nil {
-					return nil, err
-				}
-				if err := put(cell, v); err != nil {
-					return nil, err
-				}
-			}
-		}
-		// Les fórmules, també les que no tenen valor desat (GetRows en dona
-		// la cel·la buida). L'àrea: la de les files i columnes que excelize
-		// llegeix i la dimensió desada, que no sempre està al dia.
-		r1, c1 := len(rows), 0
-		for _, row := range rows {
-			c1 = max(c1, len(row))
-		}
-		if cols, err := f.GetCols(name); err == nil {
-			c1 = max(c1, len(cols))
-		}
-		dim, _ := f.GetSheetDimension(name)
-		if _, _, dc, dr, ok := dimension(dim); ok {
-			c1, r1 = max(c1, dc), max(r1, dr)
-		}
-		if c1*r1 <= 20*maxSheetCells {
-			for r := 1; r <= r1; r++ {
-				for c := 1; c <= c1; c++ {
-					cell, _ := excelize.CoordinatesToCellName(c, r)
-					fm, err := f.GetCellFormula(name, cell)
-					if err != nil || strings.TrimSpace(fm) == "" {
-						continue
-					}
-					in := "=" + strings.TrimPrefix(fm, "=")
-					if checkFormula(in) != nil {
-						continue // un rang massa gran per calcular: es queda el valor
-					}
-					delete(cells, cell)
-					if err := put(cell, in); err != nil {
-						return nil, err
-					}
-				}
-			}
-		}
-		out = append(out, Block{Name: name, Cells: cells})
-	}
-	if len(out) == 0 {
-		return nil, invalid{errors.New("the Excel file has no worksheets")}
-	}
-	return out, nil
 }
 
 // dimension llegeix una àrea com A1:D20 (o una sola cel·la).
@@ -267,7 +216,7 @@ func (s *Store) Duplicate(id, title string) (Doc, error) {
 		_ = os.RemoveAll(filepath.Join(s.Dir, nou))
 		return Doc{}, err
 	}
-	d, err := s.createWithID(nou, title, src.Kind, src.Theme, func(at time.Time) []Block {
+	d, err := s.createWithID(nou, title, src.Kind, src.Theme, src.Paper, func(at time.Time) []Block {
 		out := make([]Block, len(src.Blocks))
 		for i, b := range src.Blocks {
 			b.Version, b.Since, b.Updated = 1, 1, at
@@ -313,28 +262,7 @@ func copyDir(from, to string) error {
 // van a la paperera de la carpeta (trash/), que List no llegeix, per si de
 // cas. Qui el mira rep un canvi «remove» i el seu stream es tanca.
 func (s *Store) Remove(id, author string) error {
-	p, err := s.path(id)
-	if err != nil {
-		return err
-	}
-	defer s.lock()()
-	d, err := s.read(id)
-	if err != nil {
-		return err
-	}
-	trash := filepath.Join(s.Dir, "trash", id+"-"+time.Now().UTC().Format("20060102T150405"))
-	if err := os.MkdirAll(trash, 0o700); err != nil {
-		return err
-	}
-	if err := os.Rename(p, filepath.Join(trash, id+".json")); err != nil {
-		return err
-	}
-	if err := os.Rename(filepath.Join(s.Dir, id), filepath.Join(trash, id)); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	s.notify(id, []Change{{Op: "remove", Version: d.Version + 1, Author: author}})
-	s.closeWatchers(id)
-	return nil
+	return s.RemoveAt(id, author, 0)
 }
 
 // closeWatchers tanca els streams d'un document que ja no hi és.

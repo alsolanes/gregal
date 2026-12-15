@@ -161,7 +161,7 @@ func (m Model) planStepMsg(msg agentStepMsg) (tea.Model, tea.Cmd) {
 		m.busy = true
 		m.status = fmt.Sprintf(T("plan.explorant"), m.planSteps)
 		return m, func() tea.Msg {
-			res := agent.RunCalls(execs, nil, func(_ int, c llm.ToolCall) toolRes {
+			res := agent.RunReadBatch(execs, nil, rebindToolResult, func(_ int, c llm.ToolCall) toolRes {
 				out, imgs, err := agent.ExecIn("", m.cwd, c.Function.Name, c.Function.Arguments)
 				if err != nil {
 					out = "ERROR: " + err.Error()

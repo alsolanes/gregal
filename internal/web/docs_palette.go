@@ -25,13 +25,17 @@ func describePalette(name string) string {
 }
 
 func docTheme(st *gdocs.Store, id, args string) (string, error) {
-	var p gdocs.Palette
-	if err := json.Unmarshal([]byte(args), &p); err != nil || p == (gdocs.Palette{}) {
-		return "", fmt.Errorf("provide theme fields")
-	}
-	d, err := st.ApplyPalette(id, p)
-	if err != nil {
-		return "", err
+	d, e := applyDocPalette(st, id, args)
+	if e != nil {
+		return "", e
 	}
 	return describePalette(d.Theme), nil
+}
+
+func applyDocPalette(st *gdocs.Store, id, args string) (gdocs.Doc, error) {
+	var p gdocs.Palette
+	if err := json.Unmarshal([]byte(args), &p); err != nil || p == (gdocs.Palette{}) {
+		return gdocs.Doc{}, fmt.Errorf("provide theme fields")
+	}
+	return st.ApplyPalette(id, p)
 }

@@ -4,16 +4,26 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.view.ViewGroup
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.view.doOnLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,17 +49,22 @@ import org.json.JSONObject
  * parlar amb l'API en nom teu.
  */
 
-data class WebSpec(val title: String, val path: String, val url: String)
+data class WebSpec(val title: String, val path: String, val url: String, val access: String = "") {
+    val preview get() = url.startsWith("/p/")
+    val scoped get() = preview && url.substringAfter("/p/").substringBefore('/').length == 42
+    val published get() = url.startsWith("/share/") || url.startsWith("/w/")
+}
 
-private val webUrlRe = Regex("""^/(?:p/[a-f0-9]{8,}/[^\s"'<>]+|apps/[0-9a-f]{40}/[^\s"'<>]*|w/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/[^\s"'<>]*)$""")
+private val webUrlRe = Regex("""^/(?:p/[a-f0-9]{8,}/[^\s"'<>]+|apps/[0-9a-f]{40}/[^\s"'<>]*|(?:w|share)/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/[^\s"'<>]*)$""")
+private val unsafePath = Regex("""(?i)\\|%(?:2f|5c|2e)|/\.{1,2}(?:/|$|\?|#)""")
 
 /** Mateixa regla que md.js: només adreces del servidor, /p/<clau>/ (una web
  *  de les carpetes), /apps/<id>/ (una app engegada) i /w/<nom>/ (una web amb nom). */
 fun parseWebSpec(json: String): WebSpec? = try {
     val o = JSONObject(json)
     val url = o.optString("url").trim()
-    if (!webUrlRe.matches(url)) null
-    else WebSpec(o.optString("title").trim().ifBlank { o.optString("path").trim().ifBlank { "web" } }, o.optString("path").trim(), url)
+    if (!webUrlRe.matches(url) || unsafePath.containsMatchIn(url)) null
+    else WebSpec(o.optString("title").trim().ifBlank { o.optString("path").trim().ifBlank { "web" } }, o.optString("path").trim(), url, o.optString("access"))
 } catch (_: Exception) { null }
 
 object WebPreviewLogic {
@@ -117,7 +132,7 @@ object WebPreviewLogic {
         val b = base.trimEnd('/')
         if (b.isEmpty()) return url
         if (url.startsWith("/") && !url.startsWith("//")) return b + url
-        val m = Regex("""^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(/(?:f|p|apps|w|api/winds/image)(?:/|\?|$).*)$""", RegexOption.IGNORE_CASE).find(url)
+        val m = Regex("""^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(/(?:f|p|apps|w|share|api/winds/image)(?:/|\?|$).*)$""", RegexOption.IGNORE_CASE).find(url)
         return if (m != null) b + m.groupValues[3] else url
     }
 
@@ -130,37 +145,82 @@ object WebPreviewLogic {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun PreviewWebView(modifier: Modifier, url: String? = null, html: String? = null, allowStorage: Boolean = false) {
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            WebView(ctx).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = allowStorage
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-                // La targeta és més estreta que la pantalla: la pàgina s'encongeix
-                // fins a cabre-hi sencera en lloc de quedar tallada a la dreta.
-                settings.useWideViewPort = true
-                settings.loadWithOverviewMode = true
-                setBackgroundColor(android.graphics.Color.WHITE)
-                webViewClient = object : WebViewClient() {
-                    // Un enllaç cap a fora s'obre al navegador, no dins la targeta.
-                    override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
-                        val target = req.url.toString()
-                        if (url != null && target.startsWith(url.substringBeforeLast('/'))) return false
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, req.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        return true
-                    }
-
-                    // El document d'un bloc html no surt a la xarxa (la CSP ja ho diu; això ho garanteix).
-                    override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? =
-                        if (html != null && req.url.scheme in setOf("http", "https")) WebResourceResponse("text/plain", "utf-8", null) else null
-                }
-                if (url != null) loadUrl(url) else loadDataWithBaseURL(null, html.orEmpty(), "text/html", "utf-8", null)
+internal fun PreviewWebView(
+    modifier: Modifier, url: String? = null, html: String? = null, allowStorage: Boolean = false,
+    lang: String = "ca",
+) {
+    var attempt by remember(url, html) { mutableIntStateOf(0) }
+    key(url, html, attempt, allowStorage) {
+        var loading by remember { mutableStateOf(url != null) }
+        var failed by remember { mutableStateOf(false) }
+        val en = lang == "en"
+        LaunchedEffect(loading, failed) {
+            if (loading && !failed) {
+                kotlinx.coroutines.delay(25_000L)
+                if (loading) failed = true
             }
-        },
-    )
+        }
+        Box(modifier.background(Superficie), contentAlignment = Alignment.Center) {
+            if (!failed) AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        // WebView defaults to WRAP_CONTENT in an AndroidView.
+                        // In a pager this made 100% CSS height resolve to zero
+                        // despite a non-zero visual viewport. Measure first.
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = allowStorage
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
+                        setBackgroundColor(android.graphics.Color.WHITE)
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                                val target = req.url.toString()
+                                if (url != null && target.startsWith(url.substringBeforeLast('/') + "/") &&
+                                    !unsafePath.containsMatchIn(req.url.encodedPath.orEmpty())) return false
+                                if (req.hasGesture() && req.isForMainFrame && req.url.scheme in setOf("http", "https") &&
+                                    !req.url.path.orEmpty().startsWith("/p/")) {
+                                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, req.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                }
+                                return true
+                            }
+                            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? =
+                                if (html != null && req.url.scheme in setOf("http", "https")) WebResourceResponse("text/plain", "utf-8", null) else null
+
+                            override fun onPageFinished(view: WebView, url: String) { loading = false }
+                            override fun onReceivedError(view: WebView, req: WebResourceRequest, error: WebResourceError) {
+                                if (req.isForMainFrame) failed = true
+                            }
+                            override fun onReceivedHttpError(view: WebView, req: WebResourceRequest, error: WebResourceResponse) {
+                                if (req.isForMainFrame) failed = true
+                            }
+                        }
+                        doOnLayout {
+                            if (url != null) loadUrl(url)
+                            else loadDataWithBaseURL(null, html.orEmpty(), "text/html", "utf-8", null)
+                        }
+                    }
+                },
+                onRelease = { it.stopLoading(); it.webViewClient = WebViewClient(); it.destroy() },
+            )
+            if (failed) Column(Modifier.padding(20.dp).testTag("preview-error"),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (en) "Page unavailable" else "No s’ha pogut obrir la pàgina", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text(if (en) "Check your connection or open the latest version in the chat."
+                    else "Comprova la connexió o obre la versió més recent del xat.", color = Muted, fontSize = GregalSize.small)
+                TextButton(onClick = { attempt++ }) {
+                    Icon(Icons.Rounded.Refresh, null, tint = Sea, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (en) "Try again" else "Torna-ho a provar", color = Sea)
+                }
+            } else if (loading) CircularProgressIndicator(modifier = Modifier.size(26.dp), color = Sea, strokeWidth = 2.dp)
+        }
+    }
 }
 
 /** La web del vent: capçalera amb el nom i «Obre», i la pàgina funcionant. */
@@ -173,23 +233,39 @@ internal fun WebCardBlock(spec: WebSpec, link: Color, lang: String) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(SuperficieAlta), contentAlignment = Alignment.Center) {
-                Text("◧", color = link, fontSize = GregalSize.body)
+                Icon(Icons.Rounded.Language, null, tint = windNameColor(link, Ink), modifier = Modifier.size(20.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(spec.title, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (spec.path.isNotBlank()) Text(spec.path, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val detail = when {
+                    spec.preview -> if (lang == "en") "Private preview" else "Vista prèvia privada"
+                    spec.published && siteIsLoopback(full) -> if (lang == "en") "Local link" else "Enllaç local"
+                    spec.access == "lan" -> if (lang == "en") "Local network" else "Xarxa local"
+                    spec.published -> if (lang == "en") "Published site" else "Web publicada"
+                    else -> if (lang == "en") "Running app" else "Aplicació en marxa"
+                }
+                Text(detail, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // «Obre»: a pantalla completa dins l'app (el visor té «obre al navegador»).
             val inViewer = LocalInViewer.current
-            Text(if (lang == "en") "Open ⤢" else "Obre ⤢", color = link, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(SuperficieAlta)
                     .clickable {
                         if (!inViewer) Viewer.show(ViewItem.Web(spec))
-                        else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(full)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        else if (!spec.preview) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(full)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
-                    .padding(horizontal = 12.dp, vertical = 6.dp).testTag("gregal-web-open"))
+                    .padding(horizontal = 12.dp, vertical = 9.dp).testTag("gregal-web-open")) {
+                Text(if (lang == "en") "Open" else "Obre", color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Rounded.OpenInFull, null, tint = Ink, modifier = Modifier.size(15.dp))
+            }
         }
-        PreviewWebView(Modifier.fillMaxWidth().height(420.dp), url = full, allowStorage = true)
+        // En una finestra quadrada els jocs amb 100dvh perdien controls
+        // que sí que cabien al visor. Conservem proporcions de telèfon
+        // sense fer gegants les targetes de tauletes i pantalles amples.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val height = (maxWidth * 1.65f).coerceIn(420.dp, 560.dp)
+            PreviewWebView(Modifier.fillMaxWidth().height(height), url = full, allowStorage = true, lang = lang)
+        }
     }
 }
 

@@ -25,7 +25,8 @@
   const humans = c => [c.owner, ...(c.people || []).filter(p => p.status === 'accepted').map(p => p.name)];
 
   async function refresh() {
-    if (!root.api || state.off) return;
+    if (root.gregal?.state?.shared_chats === false) state.off = true;
+    if (!root.api || state.off || document.visibilityState === 'hidden') return;
     try {
       const d = await call('/api/winds/shared');
       state.me = d.me || ''; state.chats = d.chats || []; state.invites = d.invites || [];
@@ -193,7 +194,11 @@
   const start = () => {
     const wanted = new URLSearchParams(root.location.search).get('shared');
     if (wanted) pendingOpen = wanted;
-    refresh(); setInterval(refresh, 30000);
+    refresh();
+    if (!state.off) {
+      const timer = setInterval(() => state.off ? clearInterval(timer) : refresh(), 30000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 1500)); else setTimeout(start, 1500);
 })(window);

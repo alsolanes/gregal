@@ -58,12 +58,18 @@ func (s *Server) runPublishTool(ctx context.Context, workspace, argsJSON string)
 		}
 		return out + s.publishLiveHint(ctx, dir), nil
 	}
+	if vis == webLAN || vis == webPrivate || a.Preview {
+		return "", errors.New("cannot publish with the requested visibility here. Use a valid site name on a configured server. No public copy was created")
+	}
 	m, err := s.publishDir(dir, a.Title)
 	if err != nil {
 		return "", err
 	}
 	link := absLink(linkBaseOf(ctx), "/share/"+m.ID+"/")
 	live := s.publishLiveHint(ctx, dir)
+	if loopbackURL(link) {
+		return fmt.Sprintf("Published %q (%d files).\nLink: %s\n%s%s", m.Title, m.Files, link, localLinkGuidance, live), nil
+	}
 	if publicBase() == "" && linkIsPrivate(link) {
 		// Sense adreça pública (GREGAL_PUBLIC_URL), l'enllaç és el de casa:
 		// el vent ho ha de dir, no prometre que s'obre a tot arreu.
@@ -136,12 +142,16 @@ func (s *Server) runPublishNamed(ctx context.Context, dir, name, vis, title stri
 	if !s.canPublish() {
 		return "", errWebCannot
 	}
-	if w := getWeb(name); w != nil && w.Owner != s.remindOwner() {
+	active := getWeb(name)
+	if active != nil && active.Owner != s.remindOwner() {
 		return "", fmt.Errorf("the name %q is taken by another account: choose another name", name)
 	}
 	files, err := s.siteFilesFromDir(dir)
 	if err != nil {
 		return "", err
+	}
+	if !preview && active != nil && siteEditForTask(windEncarrecOf(ctx), dir) != nil && sameActiveSite(active, files) {
+		return "", errors.New("not republished: the files are identical to the live version. Check the original request against the source. Never make a cosmetic change just to publish")
 	}
 	src, _ := s.resolveToolPath(dir)
 	publicOK := false
@@ -166,9 +176,12 @@ func (s *Server) runPublishNamed(ctx context.Context, dir, name, vis, title stri
 			"\nTo publish it, call publish again without preview.", nil
 	}
 	if res.Check != nil && !res.Check.OK {
-		return out + "\nFix the problems and publish again; nothing changed for visitors.", nil
+		return "", errors.New(out + "\nFix the problems and publish again. Nothing changed for visitors.")
 	}
 	out += "\nLink: " + urls["url"]
+	if loopbackURL(urls["url"]) {
+		out += "\n" + localLinkGuidance
+	}
 	if res.Held {
 		out += "\nIt was published PRIVATE: making a name public the first time needs the user's confirmation. Ask them; they can also switch it to public from the Webs list."
 	}
@@ -212,7 +225,9 @@ func (s *Server) livePreviewPath(dir string) string {
 		if err != nil || rel == "." || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
 			continue
 		}
-		return s.previewBase() + root.Slug + "/" + filepath.ToSlash(rel) + "/"
+		if root.Slug == "projectes" {
+			return "project:" + filepath.ToSlash(rel) + "/index.html"
+		}
 	}
 	return ""
 }
@@ -235,10 +250,12 @@ func (s *Server) webOtherFolder(name, dir string) string {
 // publishLiveHint és el que es diu després de publicar: on veure els canvis en directe sense tornar a
 // publicar, i que a l'enllaç publicat el localStorage és de memòria. Les webs publicades corren en un
 // origen aïllat (share_site.go): un vent que ho provava al navegador s'hi passava una dotzena de passos.
-func (s *Server) publishLiveHint(ctx context.Context, dir string) string {
+const localLinkGuidance = "This exact link is loopback only. Tell the user it opens on the server computer or via an existing forwarded port. Even on the same Wi-Fi another device cannot use this link. Do not claim wider access or open a tunnel."
+
+func (s *Server) publishLiveHint(_ context.Context, dir string) string {
 	live := "\nOn the published link pages run sandboxed: localStorage and sessionStorage work but live in memory and reset on reload. That is the link, not a bug in the page: do not debug it there; if saving matters, check it on the project's own files."
 	if u := s.livePreviewPath(dir); u != "" {
-		live = "\nTo check a fix, open the live copy with the browser instead of publishing again: " + absLink(linkBaseOf(ctx), u) + " (it always shows the current files). Publish again only once, after the last change." + live
+		live = "\nTo check a fix, open the live copy with the Vents browser instead of publishing again: " + u + " (internal tool only, never share this address)." + live
 	}
 	return live
 }

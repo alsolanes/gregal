@@ -1,6 +1,6 @@
 # Gregal User Manual
 
-[Català](manual.ca.md)
+[Català](manual.ca.md) · [Desktop guide and setup on additional computers](workspace.md)
 
 Gregal is a coding agent with terminal, desktop and web interfaces. It sends
 model requests to the endpoint configured for the selected role. This guide
@@ -144,7 +144,7 @@ also appends to a file, so a stopped run leaves a trace of what happened.
 In the composer, pick **Ask** (answers and reads, changes nothing), **Plan**
 (investigates and proposes a plan you approve) or **Act** (makes changes). The
 lock button beside it sets what Act may do without asking: **Ask before
-changes**, **Auto-approve edits** (the default) or **Full autonomy**. The
+changes** (new profiles), **Auto-approve edits** or **Full autonomy**. The
 terminal and Android apps show the same three modes and permissions; see
 [Modes and permissions](modes.md). Goal and debug are advanced modes (`/goal`,
 `/debug`). Manual role selection is an advanced model picker option; Gregal
@@ -956,9 +956,9 @@ something, set it to `deny`; an `ask` in the config does not make it ask.
 `gregal -p "<task>"` runs one turn without a user interface:
 
 - `--dir <path>` sets the workspace (tools, project map, verification). Without
-  it, the current directory is used. In `code` mode, writes inside the
-  workspace are allowed without `--auto-approve`; other actions that ask still
-  need `--auto-approve`.
+  it, the current directory is used. With `code` and `ask`, even edits inside the
+  project need approval. The `edits` permission allows routine project edits.
+  In headless mode, `--auto-approve` authorizes actions that would prompt.
 - `--max-steps N` (1-200) is a hard limit: when it is reached the agent writes
   a summary of what it did and what is left, and the JSON output has
   `"exhausted": true`. Without the flag, the configured `agent.max_steps`

@@ -26,7 +26,7 @@ var cliMessages = map[string]cliMessage{
 	"init.config_path":           {"configuration: %s", "config: %s"},
 	"init.agents_created":        {"AGENTS.md: created", "AGENTS.md: creat"},
 	"init.agents_exists":         {"AGENTS.md: already exists (left unchanged)", "AGENTS.md: ja existeix (no tocat)"},
-	"config.usage":               {"usage: gregal config [list|set-key]", "ús: gregal config [list|set-key]"},
+	"config.usage":               {"usage: gregal config [list|set-key|local]", "ús: gregal config [list|set-key|local]"},
 	"config.path":                {"configuration: %s", "config: %s"},
 	"config.key_label":           {"key", "clau"},
 	"config.no_terminal":         {"no terminal: use `gregal config set-key <provider> --stdin [--persist] < key.txt`", "sense terminal: usa `gregal config set-key <provider> --stdin [--persist] < clau.txt`"},

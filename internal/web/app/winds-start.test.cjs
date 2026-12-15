@@ -77,7 +77,7 @@ function stream(history) {
   return { ok: true, status: 200, body: { getReader: () => ({ read: async () => { if (sent) return { done: true }; sent = true; return { done: false, value: bytes }; }, cancel: async () => {}, releaseLock() {} }) } };
 }
 
-async function boot({ lang = 'en', api, storage = {}, css = () => '', extra = {} } = {}) {
+async function boot({ lang = 'en', api, setInterval, storage = {}, session = {}, css = () => '', extra = {} } = {}) {
   const events = {};
   // Com un MutationObserver: el test diu quin atribut ha canviat i en quin node.
   const observers = [];
@@ -122,11 +122,12 @@ async function boot({ lang = 'en', api, storage = {}, css = () => '', extra = {}
   function Option(text, value) { const o = new Element('option', doc); o.textContent = text; o.value = value; return o; }
   // The page polls in the background (pending replies, the crew); those timers must not keep the test alive.
   const later = (f, ms) => { const h = setTimeout(f, ms); h.unref(); return h; };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'winds-approval.js'), 'utf8'), { window });
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'winds-workspace.js'), 'utf8'), {
-    window, document: doc, console, URL, URLSearchParams, setTimeout: later, clearTimeout, queueMicrotask, TextDecoder, Option, CustomEvent, MutationObserver,
+    window, document: doc, console, URL, URLSearchParams, setInterval, setTimeout: later, clearTimeout, queueMicrotask, TextDecoder, Option, CustomEvent, MutationObserver,
     ResizeObserver: class { observe() {} disconnect() {} },
     getComputedStyle: () => ({ getPropertyValue: css }), matchMedia: () => ({ matches: true }),
-    sessionStorage: { getItem: () => null, setItem() {} }, localStorage: { getItem: k => storage[k] ?? null, setItem: (k, v) => { storage[k] = String(v); } },
+    sessionStorage: { getItem: k => session[k] ?? null, setItem(k,v) { session[k]=String(v); } }, localStorage: { getItem: k => storage[k] ?? null, setItem: (k, v) => { storage[k] = String(v); } },
     location: { hash: '', pathname: '/', search: '' }, history: { replaceState() {} }, navigator: { platform: 'Win32' }, requestAnimationFrame: f => f(),
   });
   await window.loadWindsPage();
@@ -138,6 +139,23 @@ const settle = () => new Promise(r => setTimeout(r, 5));
 const byText = (root, sel, text) => root.querySelectorAll(sel).find(n => n.textContent.includes(text));
 // Parlar amb un vent des de «Vents» (la barra ja no porta una fila per vent: les converses porten la seva cara).
 const talkFromCrew = async (f, name) => { await byText(f.nav, 'button', 'Winds').click(); await settle(); return byText(byText(f.page, '.vw-member', name), 'button', 'Talk').click(); };
+
+test('Vents restores drafts only once and keeps the selected chat on a return from Code', async () => {
+  for (const chat of [null, 'company-gregal']) {
+    const saved={draft:'Encara no està llest',chat,wind:chat?'gregal':null};
+    const session={gregal_vents_draft:JSON.stringify(saved)};
+    const f=await boot({session});
+    const text=()=>f.page.querySelector('.vw-composer').querySelector('textarea');
+    assert.equal(text().value,saved.draft);
+    assert.equal(!!f.page.querySelector('.vw-messages'),Boolean(chat));
+    text().value='Text nou';
+    text().oninput();
+    await f.window.loadWindsPage();
+    assert.equal(text().value,'Text nou');
+    assert.equal(!!f.page.querySelector('.vw-messages'),Boolean(chat));
+    assert.ok(!f.requests.some(r=>r.url.endsWith('/stream')));
+  }
+});
 
 test('opening Vents shows the start page: faces of the winds and the recent conversations, newest first', async () => {
   const f = await boot();
@@ -592,18 +610,72 @@ test('Allow answers through /api/winds/answer, folds the card to one line and th
 });
 
 
-test('if the answer does not reach the server, the thread does not claim it was allowed', async () => {
-  const f = await askIn({ kind: 'install', name: 'bash', what: 'npm install -g serve' }, 'en', { ok: false, status: 409, text: async () => 'no longer pending' });
+test('an unchanged pending poll preserves the free-form answer being typed', async () => {
+  let poll;
+  const question = {key: 'q1', type: 'question', query: 'Which folder?', wind: 'xaloc'};
+  const f = await boot({
+    setInterval(fn, ms) { if (ms === 8000) poll = fn; return 1; },
+    api: r => r.url === '/api/winds/pending' ? {ok: true, json: async () => ({pending: [question]})} : null,
+  });
+  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
+  await settle();
+  const field = f.page.querySelector('.vw-ask-free');
+  field.value = 'draft';
+  poll();
+  await settle();
+  assert.ok(f.page.querySelector('.vw-ask-free') === field, 'poll replaced the active input');
+  assert.equal(field.value, 'draft');
+});
+
+test('a project file uses the same path for the question and preview, and keeps the rule visible', async () => {
+  const f = await askIn({kind: 'rule', name: 'edit', what: 'edit C:\\gregal\\projectes\\club\\notes.md', reason: 'Ask before editing'}, 'ca');
+  assert.equal(f.preview.querySelector('strong').textContent, 'notes.md');
+  assert.equal(f.preview.querySelector('small').textContent, 'Projectes › club');
+  assert.equal(f.card.querySelector('strong').textContent, 'Vols que modifiqui notes.md?');
+  assert.equal(f.card.querySelector('.vw-ask-why').textContent, 'Ask before editing');
+});
+
+test('one pending key accepts only one answer even with competing clicks', async () => {
+  let finish;
+  const reply = new Promise(resolve => { finish = resolve; });
+  const f = await askIn({kind: 'system', name: 'bash'}, 'en', reply);
+  const allow = byText(f.card, 'button', 'Allow').click();
+  await byText(f.card, 'button', 'No').click();
+  assert.equal(f.page.querySelector('.vw-ask-done'), null);
+  finish({ok: true, json: async () => ({})});
+  await allow;
+  assert.deepEqual(f.requests.filter(r => r.url === '/api/winds/answer').map(r => r.body), [{key: 'k1', approve: true}]);
+});
+
+test('a failed answer stays available for a manual retry while the server lists it', async () => {
+  const f = await askIn({ kind: 'install', name: 'bash', what: 'npm install -g serve' }, 'en',
+    { ok: false, status: 503, text: async () => 'temporarily unavailable' });
   await byText(f.card, 'button', 'Allow').click();
   await settle();
   assert.equal(f.page.querySelector('.vw-ask-done'), null);
   assert.equal(f.corner.dataset.react, undefined);
+  const retry = f.page.querySelector('.vw-ask');
+  assert.ok(retry);
+  await byText(retry, 'button', 'No').click();
+  assert.deepEqual(f.requests.filter(r => r.url === '/api/winds/answer').map(r => r.body.approve), [true, false]);
 });
 
-
-
-
-
+test('a conflict refreshes pending decisions without confirming an expired approval', async () => {
+  let pending = [{key: 'gone', type: 'approve', wind: 'xaloc', kind: 'install', name: 'bash'}];
+  const f = await boot({api: r => {
+    if (r.url === '/api/winds/pending') return {ok: true, json: async () => ({pending})};
+    if (r.url === '/api/winds/answer') {
+      pending = [];
+      return {ok: false, status: 409, text: async () => 'no longer pending'};
+    }
+  }});
+  await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
+  await settle();
+  await byText(f.page.querySelector('.vw-ask'), 'button', 'Allow').click();
+  await settle();
+  assert.equal(f.page.querySelector('.vw-ask'), null);
+  assert.equal(f.page.querySelector('.vw-ask-done'), null);
+});
 
 // 168: l'espera es veu a la cara del vent allà on surt, no només al seu xat, i en respondre torna a la d'abans.
 test('a wind with a pending ask waits on its faces on the start page, the crew list and a group header, and goes back once answered', async () => {

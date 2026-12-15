@@ -370,7 +370,7 @@
   #composer #hint .hint-folder-where { font-family:inherit; }
 
   /* ---------- Inici ---------- */
-  #hero h1, #hero #heroTitle { background:none; -webkit-text-fill-color:currentColor; font-family:var(--codi-serif); font-size:40px; font-weight:400;
+  &:not(.studio-spaces) #hero h1, &:not(.studio-spaces) #hero #heroTitle { background:none; -webkit-text-fill-color:currentColor; font-family:var(--codi-serif); font-size:40px; font-weight:400;
     letter-spacing:-.015em; line-height:1.15; color:var(--ink); }
   #hero .hero-inner > p { color:var(--muted); font-size:var(--t3); }
   #heroMore .home-pill { border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--muted); font-size:var(--t1); transition:background-color .12s, color .12s; }

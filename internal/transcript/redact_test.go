@@ -101,12 +101,12 @@ func TestSecretsFromEnv(t *testing.T) {
 
 func TestRedactCarpetesPersonals(t *testing.T) {
 	cases := map[string]string{
-		`C:\Users\aleix\dev\gregal\main.go`:      `~\dev\gregal\main.go`,
+		`C:\Users\marina\dev\gregal\main.go`:     `~\dev\gregal\main.go`,
 		`c:/users/Aleix/dev`:                     `~/dev`,
-		`"C:\\Users\\aleix\\dev"`:                `"~\\dev"`,
-		`/home/aleix/src/x.go`:                   `~/src/x.go`,
-		`cd /Users/aleix/proj && ls`:             `cd ~/proj && ls`,
-		`file:///home/aleix/a.txt`:               `file://~/a.txt`,
+		`"C:\\Users\\marina\\dev"`:               `"~\\dev"`,
+		`/home/marina/src/x.go`:                  `~/src/x.go`,
+		`cd /Users/marina/proj && ls`:            `cd ~/proj && ls`,
+		`file:///home/marina/a.txt`:              `file://~/a.txt`,
 		`see https://example.com/home/page here`: `see https://example.com/home/page here`,
 		`/srv/home/x`:                            `/srv/home/x`,
 	}
@@ -116,14 +116,14 @@ func TestRedactCarpetesPersonals(t *testing.T) {
 		}
 	}
 	// Carpeta personal concreta fora de les genèriques.
-	o := RedactOptions{HomeDirs: []string{`D:\Perfils\aleix`}}
-	if got := Redact(`D:\Perfils\aleix\x i d:/perfils/ALEIX/y i D:\Perfils\aleix.solanes`, o); got != `~\x i ~/y i D:\Perfils\aleix.solanes` {
+	o := RedactOptions{HomeDirs: []string{`D:\Perfils\marina`}}
+	if got := Redact(`D:\Perfils\marina\x i d:/perfils/MARINA/y i D:\Perfils\marina.demo`, o); got != `~\x i ~/y i D:\Perfils\marina.demo` {
 		t.Errorf("home concret: %q", got)
 	}
 }
 
 func TestRedactEmailsOpcional(t *testing.T) {
-	in := "contact aleix@example.com please"
+	in := "contact marina@example.com please"
 	if got := Redact(in, RedactOptions{}); got != in {
 		t.Fatalf("sense flag no s'han de tocar: %q", got)
 	}

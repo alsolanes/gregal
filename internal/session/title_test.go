@@ -35,6 +35,15 @@ func TestTitleFrom(t *testing.T) {
 			{Role: "assistant", Content: "hola"},
 		}, ""},
 		{"conversa buida", nil, ""},
+		{"distingeix dues fonts abans de retallar", []llm.Message{
+			{Role: "user", Content: "Analitza les dades de la web http://127.0.0.1:18246/demo/canals. Obre la font."},
+		}, "Analitza les dades de la web canals. Obre la font."},
+		{"sense credencials", []llm.Message{
+			{Role: "user", Content: "Compara https://user:key@www.exemple.cat/canals?auth=private#not-visible"},
+		}, "Compara exemple.cat/canals"},
+		{"sense clau de vista prèvia", []llm.Message{
+			{Role: "user", Content: "Mira https://exemple.cat/p/secret"},
+		}, "Mira exemple.cat"},
 	}
 	for _, c := range casos {
 		if got := TitleFrom(c.convo); got != c.vol {

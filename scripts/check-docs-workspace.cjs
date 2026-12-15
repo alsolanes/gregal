@@ -1,0 +1,76 @@
+// Usage: node scripts/check-docs-workspace.cjs <isolated Gregal port>
+const assert=require('node:assert/strict');
+require('./docs-check.cjs')(async({p,root,base,loc,paper,press,api,status,viewport,overflow,clean,getID,file,errors})=>{
+    for(const width of [1440,1080,915,720,390,320]){await viewport(width);await overflow();}
+    await viewport(1440);
+    const start=Date.now();
+    await loc('[data-new="doc"]').click();
+    await paper.waitFor();
+    console.log('Blank document ready in',Date.now()-start,'ms including browser action');
+    const id=await getID();clean.push(id);
+    const url='/api/docs/'+id;
+    const get=()=>api(url+'?scope=mine');
+    const testText='Llevant i ponent';
+    await paper.focus();
+    await press('Control+Alt+1');await p.keyboard.insertText(testText);
+    await press('End');await press('Enter');await p.keyboard.insertText('El mar de cada dia.');
+    await press('Enter');await p.keyboard.insertText('El mar no s’atura.');
+    await press('Control+s');await status();
+    let d=await get();
+    assert.equal(d.blocks[0].md,'# '+testText);
+    assert.equal(d.blocks.length,3);
+    await loc('.gd-actions button').nth(0).click();
+    await loc('.gd-version-name').fill('Revisió interna');
+    await loc('.gd-version-name').press('Enter');
+    await loc('.gd-review-card h3').waitFor();
+    await loc('.gd-review-card .gd-row button').first().click();
+    await loc('.gd-preview').waitFor();
+    assert.match(await loc('.gd-preview').innerText(),/Llevant i ponent/);
+    await loc('.gd-review-head button').click();
+    await press('Control+h');
+    await loc('.gd-find [type=search]').fill('mar');
+    await loc('.gd-find [type=text]').fill('vent');
+    assert.equal(await loc('.gd-hit,.gd-current').count(),2);
+    await loc('.gd-find .gd-row').last().locator('button').last().click();
+    await press('Escape');
+    await press('Control+s');await status();
+    d=await get();
+    assert.equal(d.blocks[1].md,'El vent de cada dia.');
+    assert.equal(d.blocks[2].md,'El vent no s’atura.');
+    assert.equal(d.blocks[1].version,d.blocks[2].version);
+    await paper.locator('h1').click();
+    await press('Home'); await press('Shift+End');
+    await press('Control+Alt+m');
+    await loc('.gd-comment-field').fill('Podem concretar la data?');
+    await loc('.gd-comment-field').press('Control+Enter');
+    await loc('.gd-review-card .gd-anchor').waitFor();
+    assert.equal(await loc('.gd-review-card .gd-anchor').innerText(),testText);
+    await loc('.gd-review-card .gd-row button').first().click();
+    await loc('.gd-resolved').waitFor();
+    await loc('.gd-review-head button').click();
+    await press('Control+p');
+    await p.waitForFunction(()=>window.printJobs.length);
+    assert.match(await p.evaluate(()=>window.printJobs[0].text),/vent no s’atura/);
+    await paper.locator('p').last().click();await press('End');
+    await p.keyboard.insertText(' Últim canvi.');
+    const md=await file('md');
+    assert.match(md.toString(),/Últim canvi/);
+    const odt=await file('odt');
+    assert.equal(odt.toString('ascii',38,77).startsWith('application/vnd.oasis.opendocument.'),true);
+    await loc('.gd-actions button').nth(0).click();
+    await loc('.gd-review-card .gd-row button').nth(1).click();
+    await paper.getByText('El mar no s’atura.').waitFor();
+    d=await get();assert.equal(d.blocks[1].md,'El mar de cada dia.');
+    await loc('#docsImportFile').setInputFiles({name:'Exemple.odt',mimeType:'application/vnd.oasis.opendocument.text',buffer:odt});
+    await paper.getByText(/Últim canvi/).waitFor();
+    const copy=await getID();assert.notEqual(copy,id);clean.push(copy);
+    await loc('#docsHome').click();
+    await loc('[data-template="proposal"]').click();await paper.locator('table').waitFor();
+    clean.push(await getID());
+    for(const width of [1440,1280,1080,870,790,690,540,390,320]){
+      await viewport(width);await overflow();
+    }
+    await viewport(1440);
+    await loc('#docsClose').click();
+},'library, headings, batch save, find/replace, snapshots, comments, print copy, ODT, Markdown, mobile')
+  .catch(err=>{console.error(err);process.exitCode=1;});
