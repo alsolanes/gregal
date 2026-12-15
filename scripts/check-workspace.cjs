@@ -11,8 +11,9 @@ const {startGregal}=require('./isolated-gregal.cjs');
 const binary=process.argv[2], options=process.argv.slice(3);
 const fileChecks=['workspace-home','code-workspace','persistent','docs-library'];
 const uiChecks=['local-setup','image-studio','design-studio','design-layout','design-print','design-save',
+  'design-pages','design-ideas','design-series','design-carousel','design-elements','design-library',
   'docs-workspace','docs-sync','docs-compare','docs-suggestions','docs-rephrase','docs-inserts','docs-paper',
-  'docs-sheet','docs-filters','docs-deck','docs-files','docs-ai'];
+  'docs-sheet','docs-summary','docs-filters','docs-deck','docs-files','docs-ai'];
 if(options.includes('--news'))uiChecks.push('news');
 if(options.includes('--electron')){
   fileChecks.push('desktop-workspace');

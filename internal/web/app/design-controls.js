@@ -1,4 +1,5 @@
 import { FORMATS, SHAPES, LIMITS } from './design-model.js';
+import { symbols } from './design-symbols.js';
 import { PALETTES } from './design-templates.js';
 
 const paths={
@@ -12,6 +13,11 @@ const paths={
   alignspaceX:'M3 4v16 M21 4v16 M10 7h4v10h-4z M6 12h1 M17 12h1',
   alignspaceY:'M4 3h16 M4 21h16 M7 10h10v4H7z M12 6v1 M12 17v1',
   apply:'M4 13l5 5L20 6',
+  dice:'M3 6l14-3 4 15-15 3z M9 10h.2 M12 12h.2 M15 14h.2 M14 9h.2 M10 15h.2',
+  pages:'M3 5h13v16H3z M7 2h13v15',
+  table:'M3 4h18v16H3z M3 9h18 M3 14h18 M10 9v11 M16 9v11',
+  previous:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',
+  present:'M6 4l13 8-13 8z',
   studio:'M4 4h16v16H4z M4 17l6-6 4 4 3-3 3 3 M16 8a1 1 0 1 0 0 .1',
   text:'M4 8V5h16v3 M12 5v14 M9 19h6', shape:'M4 5h10v10H4z M13 10a5.5 5.5 0 1 1-3 5',
   undo:'M9 5L4 10l5 5 M4 10h10a6 6 0 0 1 6 6v2',
@@ -49,6 +55,7 @@ const slide=(key,label,value,min,max,step=1,unit='')=>`<label class="ds-slide"><
 export function controls(t,items,insert=false){
   const kinds={art:t('Il·lustració','Illustration'),shape:t('Forma','Shape'),text:t('Text','Text'),photo:t('Imatge','Image')};
   const names=[t('Rectangle','Rectangle'),t('Cercle','Circle'),t('Línia','Line'),t('Estrella','Star'),t('Flor','Flower'),t('Arc','Arch'),t('Triangle','Triangle'),t('Creu','Cross')];
+  names.push(...Object.values(symbols).map(([ca,en])=>t(ca,en)));
   const shapeName=l=>names[SHAPES.indexOf(l.shape)];
   const page=t('Pàgina','Page'),props=t('Propietats','Properties'),layers=t('Capes','Layers');
   const label=t('Estudi gràfic','Design studio'),designs=t('Plantilles','Templates');
@@ -72,6 +79,9 @@ export function controls(t,items,insert=false){
           ${tool('png','download',t('Descarrega PNG','Download PNG'),true)}
           ${tool('jpeg','download',t('Descarrega JPEG','Download JPEG'),true)}
           ${tool('pdf','sheet',t('PDF per imprimir…','Print PDF…'),true)}
+          ${tool('pptx','present',t('PowerPoint editable','Editable PowerPoint'),true)}
+          ${tool('pptxFlat','image',t('PowerPoint · pàgines com a imatge','PowerPoint · image slides'),true)}
+          ${tool('zip','pages',t('Totes les pàgines · PNG ZIP','All pages · PNG ZIP'),true)}
           ${tool('copy','duplicate',t('Copia la imatge','Copy image'),true)}
         </div>
       </div>
@@ -80,20 +90,38 @@ export function controls(t,items,insert=false){
     </div>
     <div class="ds-body">
       <div class="ds-left">
+        <div class="ds-inspire">
+          ${tool('ideas','sparkles',t('Crea amb IA','Create with AI'),true)}
+          ${tool('surprise','dice',t('Sorprèn-me','Surprise me'),true)}
+          ${tool('myTemplates','templates',t('Les meves plantilles','My templates'),true)}
+        </div>
         <section class="ds-section ds-add">
-          <h3>${t('Afegeix','Add')}</h3>
+          <div class="ds-browse"><h3>${t('Afegeix','Add')}</h3>${tool('elements','shape',t('Elements','Elements'),true)}</div>
           <input hidden data-file type="file" accept="image/png,image/webp,image/jpeg">
           ${group(tool('text','text',kinds.text,true),tool('photo','image',t('Foto','Photo'),true),tool('flux','sparkles','Flux',true))}
-          <div class="ds-shapes">${SHAPES.map((shape,i)=>`<button data-do="shape-${shape}" title="${names[i]}" aria-label="${names[i]}"><canvas width="48" height="48"></canvas></button>`).join('')}</div>
+          <div class="ds-shapes">${SHAPES.slice(0,8).map((shape,i)=>`<button data-do="shape-${shape}" title="${names[i]}" aria-label="${names[i]}"><canvas width="48" height="48"></canvas></button>`).join('')}${tool('moreElements','plus',t('Tots els elements','All elements'))}</div>
           ${tool('rewrite','sparkles',t('Adapta els textos','Adapt the text'),true)}
+          ${tool('series','table',t('Crea en sèrie','Bulk create'),true)}
+          ${tool('pasteLayers','duplicate',t('Enganxa la selecció','Paste selection'),true,'hidden')}
         </section>
-        ${section(designs,`<div class="ds-gallery">${items.map((d,i)=>`<button data-do="design-${i}" aria-label="${esc(d.title)}"><div><canvas></canvas>${i===items.length-1?icon('plus'):''}</div><span>${esc(d.title)}</span></button>`).join('')}</div>`)}
+        <section class="ds-section ds-discover">
+          <div class="ds-browse">
+            <h3>${t('Inspiració','Discover')}</h3>
+            ${tool('earlierIdeas','undo',t('Idees anteriors','Previous ideas'))}
+            ${tool('laterIdeas','dice',t('Més idees','More ideas'),true)}
+          </div>
+          <div role="status" class="ds-announcement"></div>
+          <div class="ds-gallery"></div>
+        </section>
+        ${section(t('Clàssics','Classics'),`<div class="ds-gallery ds-classics">${items.map((d,i)=>`<button data-do="design-${i}" aria-label="${esc(d.title)}"><div><canvas></canvas>${i===items.length-1?icon('plus'):''}</div><span>${esc(d.title)}</span></button>`).join('')}</div>`)}
       </div>
       <div class="ds-center">
         <div class="ds-strip">
           <select data-format aria-label="${t('Format de pàgina','Page format')}">${FORMATS.map(([id,w,h,ca,en])=>option(id,`${t(ca,en)} · ${w} × ${h}`)).join('')}<option value="custom">${t('A mida','Custom')}</option></select>
           ${tool('flip','flip',t('Intercanvia les dimensions','Swap dimensions'))}
           ${tool('page','sliders',page)}
+          ${tool('pages','pages',t('Pàgines','Pages'),true,'aria-expanded="false"')}
+          ${tool('present','present',t('Presenta','Present'))}
           <i></i>
           ${tool('out','minus',t('Allunya','Zoom out'))}
           <button data-do="fit" title="${t('Ajusta a la finestra','Fit window')}"></button>
@@ -110,6 +138,16 @@ export function controls(t,items,insert=false){
             </div>
           </div>
         </div>
+        <div class="ds-pages" hidden>
+          <div class="ds-film"></div>
+          <div class="ds-page-actions">
+            ${tool('pages-new','plus',t('Afegeix pàgina','Add page'))}
+            ${tool('pages-duplicate','duplicate',t('Duplica la pàgina','Duplicate page'))}
+            ${tool('pages-earlier','previous',t('Mou la pàgina enrere','Move page earlier'))}
+            ${tool('pages-later','next',t('Mou la pàgina endavant','Move page later'))}
+            ${tool('pages-delete','trash',t('Esborra la pàgina','Delete page'))}
+          </div>
+        </div>
         <div class="ds-status" role="status" aria-live="polite"></div>
       </div>
       <div class="ds-right">
@@ -118,6 +156,7 @@ export function controls(t,items,insert=false){
       </div>
     </div>
     <div class="ds-mobile">
+      ${tool('ideasMobile','sparkles',t('Idees','Ideas'),true)}
       ${tool('library','templates',designs,true)}
       ${tool('canvas','studio',t('Disseny','Canvas'),true)}
       ${tool('edit','sliders',props,true)}
@@ -138,7 +177,7 @@ export function controls(t,items,insert=false){
   }
   function textTools(l){
     return `<textarea maxlength="${LIMITS.text}" data-field="text" aria-label="${t('Contingut','Content')}" rows="2">${esc(l.text)}</textarea>
-      ${group(`<select data-field="font" aria-label="${t('Tipografia','Font')}">${Object.entries({sans:'IBM Plex Sans',classic:'Times',serif:'Georgia',mono:'IBM Plex Mono',display:'Arial Black'}).map(([id,font])=>option(id,font,l.font)).join('')}</select>`,
+      ${group(`<select data-field="font" aria-label="${t('Tipografia','Font')}">${Object.entries({sans:'IBM Plex Sans',classic:'Times',serif:'Georgia',mono:'IBM Plex Mono',display:'Arial Black',impact:'Impact',humanist:'Trebuchet',slab:'Rockwell',book:'Palatino',script:'Segoe Script',round:'Arial Rounded'}).map(([id,font])=>option(id,font,l.font)).join('')}</select>`,
         field('size','px',l.size,1,4096))}
       ${group(tool('bold','bold',t('Negreta','Bold'),false,pressed(l.weight>=700)),tool('italic','italic',t('Cursiva','Italic'),false,pressed(l.italic)),'<i></i>',
         ...['left','center','right'].map((side,i)=>tool('textalign-'+side,side,[t('Esquerra','Left'),t('Centre','Center'),t('Dreta','Right')][i],false,pressed(l.align===side))))}
@@ -148,7 +187,28 @@ export function controls(t,items,insert=false){
         ${slide('leading',t('Línies','Leading'),l.leading*100,65,240,1,'%')}
       </details>`;
   }
-  function many(count){
+  function effects(l){
+    const type=l.kind==='text',on=!!l.gradient;
+    const fx=type?t('Efectes','Effects'):t('Degradat','Gradient');
+    const accent=l.accent||(l.fill==='#ffffff'?'#153b59':'#ffffff');
+    return `<details data-effects><summary>${fx}</summary>
+      <div class="ds-effects">
+        <div class="ds-row">
+          ${tool('toggleGradient','palette',t('Degradat','Gradient'),true,pressed(on))}
+          ${on?well('gradient',t('Segon color','Second color'),l.gradient):''}
+        </div>
+        ${on?field('direction',t('Direcció °','Direction °'),l.direction??30,-360,360):''}
+        ${type?`<div class="ds-tint">${well('accent',t('Color dels efectes','Effect colour'),accent)}<span>${t('Contorn i ombra','Outline and shadow')}</span></div>
+          ${slide('outline',t('Contorn','Outline'),(l.outline||0)*100,0,20,1,'%')}
+          ${slide('shadow',t('Ombra','Shadow'),(l.shadow||0)*100,0,25,1,'%')}`:''}
+      </div>
+    </details>`;
+  }
+  function reuse(d){
+    return `<div class="ds-reuse">${tool('copyLayers','duplicate',t('Copia la selecció','Copy selection'),true)}
+      ${d.otherPages?tool('repeatLayers','pages',t('Aplica a totes les pàgines','Apply to all pages'),true):''}</div>`;
+  }
+  function many(count,d){
     const labels={
       left:t('Alinea a l’esquerra','Align left'),center:t('Alinea al centre','Align centers'),right:t('Alinea a la dreta','Align right'),
       top:t('Alinea a dalt','Align top'),middle:t('Alinea al mig','Align middle'),bottom:t('Alinea a baix','Align bottom'),
@@ -166,10 +226,10 @@ export function controls(t,items,insert=false){
         <div class="ds-center-set"><b>${t('Centra a la pàgina','Center on page')}</b>${tools('pageX','pageY')}</div>
       </div>
       <p>${t('Arrossega les cantonades per canviar la mida del conjunt.','Drag a corner to resize the entire selection.')}</p>
-      ${tool('clearset','minus',t('Desselecciona','Deselect all'),true)}`);
+      ${reuse(d)}${tool('clearset','minus',t('Desselecciona','Deselect all'),true)}`);
   }
   function properties(d,l,ids){
-    if(ids?.size>1)return many(ids.size);
+    if(ids?.size>1)return many(ids.size,d);
     if(!l)return pageSettings(d);
     const art=d.layers.find(i=>i.kind==='art');
     const ink=[...new Set([d.background,...(art?.colors||PALETTES[0]),'#ffffff','#11161e'])];
@@ -178,8 +238,12 @@ export function controls(t,items,insert=false){
       if(l.kind==='text')html+=textTools(l);
       if(l.kind==='text'||l.kind==='shape'){
         html+=`<div class="ds-tint">${well('fill',color,l.fill)}<code data-hex>${l.fill.toUpperCase()}</code>${swatches(ink.slice(0,6))}</div>`;
+        html+=effects(l);
       }
-      if(l.kind==='art')html+=colors(l.colors,'ink');
+      if(l.kind==='art'){
+        html+=colors(l.colors,'ink');
+        if(l.seed!==undefined)html+=tool('remix','dice',t('Nova variant','New variation'),true);
+      }
       if(l.kind==='photo'){
         html+=tool('crop','crop',t('Retall i color','Crop and color'),true);
         html+=group(tool('replace','image',t('Substitueix','Replace'),true),tool('retouch','sparkles','Flux',true));
@@ -194,7 +258,7 @@ export function controls(t,items,insert=false){
         ${group(field('x','X',l.x,-32768,32768),field('y','Y',l.y,-32768,32768))}
         ${group(field('w',t('Amplada','Width'),l.w,1,32768),field('h',t('Alçada','Height'),l.h,1,32768))}
         ${group(field('angle',t('Gir °','Angle °'),l.angle,-360,360),tool('ax','ax',t('Centra horitzontalment','Center horizontally')),tool('ay','ay',t('Centra verticalment','Center vertically')))}
-        </details>`;
+        </details>${l.hidden?'':reuse(d)}`;
     }else html+=tool('lock-'+l.id,'unlocked',t('Desbloca per editar','Unlock to edit'),true);
     return section(`<button data-do="page">${page}</button> <span> / </span> ${l.kind==='shape'?shapeName(l):kinds[l.kind]}`,html);
   }
@@ -217,5 +281,5 @@ export function controls(t,items,insert=false){
       ${tool('delete','trash',t('Elimina','Delete'),false,hideIf(!current||current.locked))}
     </div>${multi?`<div class="ds-multi-bar"><span>${ids?.size||(current?1:0)} ${t('en selecció','selected')}</span>${tool('finishset','check',t('Edita','Edit'),true,hideIf(!current))}</div>`:''}<div class="ds-stack-list">${d.layers.slice().reverse().map(row).join('')||`<p>${t('Afegeix text, una foto o una forma.','Add text, a photo or a shape.')}</p>`}</div>`;
   }
-  return {frame,properties,stack,label};
+  return {frame,properties,stack,label,names};
 }

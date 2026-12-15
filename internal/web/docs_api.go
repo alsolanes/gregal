@@ -85,16 +85,12 @@ func (s *Server) handleDocExport(w http.ResponseWriter, r *http.Request) {
 		pkg = p.Pkg
 		ctype = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 	default:
-		x, err := docDocx(d, theme)
+		x, md, err := docDocx(d, theme)
 		if err != nil {
 			writeJSONStatus(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
 		x.ResolveImage = images
-		md := d.Markdown()
-		if d.Paper == nil {
-			md = withoutTitleHeading(md, d.Title)
-		}
 		x.AppendMarkdown(md)
 		pkg = x.Pkg
 	}
@@ -115,19 +111,28 @@ func writeDocFile(w http.ResponseWriter, name, ctype string, data []byte) {
 	_, _ = w.Write(data)
 }
 
-// docDocx és el Word buit on va un document de text amb el tema theme: la
-// plantilla del tema, si és un tema importat d'un Word (sense el cos de la
-// plantilla), o un de nou amb el tema (docsTheme).
-func docDocx(d gdocs.Doc, theme string) (*ooxml.Docx, error) {
+// docDocx prepara el Word i retorna el text exacte que cal afegir al cos.
+// Només el constructor amb l'estil Title propi pot suplir el primer títol.
+func docDocx(d gdocs.Doc, theme string) (*ooxml.Docx, string, error) {
+	md := d.Markdown()
 	if tpl := brand.OfficeTemplate(theme, "docx"); tpl != "" && d.Paper == nil {
 		x, err := ooxml.DocxFromTemplate(tpl)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		x.ReplaceBody("")
-		return x, nil
+		return x, md, nil
 	}
-	return ooxml.NewDocx(ooxml.DocxOptions{Title: d.Title, Paper: d.Paper, PageNumbers: true, Theme: docsTheme(theme)}), nil
+	title := d.Title
+	if d.Paper == nil {
+		body := withoutTitleHeading(md, title)
+		if body == md && strings.HasPrefix(strings.TrimSpace(md), "# ") {
+			// El nom del fitxer no ha d'introduir un títol diferent del de l'editor.
+			title = ""
+		}
+		md = body
+	}
+	return ooxml.NewDocx(ooxml.DocxOptions{Title: title, Paper: d.Paper, PageNumbers: true, Theme: docsTheme(theme)}), md, nil
 }
 
 // deckPptx és el PowerPoint buit on va una presentació amb el tema theme:

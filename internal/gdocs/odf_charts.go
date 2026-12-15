@@ -12,6 +12,14 @@ import (
 // parent sheet so Calc recalculates the graph after a cell is edited.
 const chartMime = "application/vnd.oasis.opendocument.chart"
 
+func localChartRef(col string, top, bottom int) string {
+	a := fmt.Sprintf("local-table.$%s$%d", col, top)
+	if top != bottom {
+		a += fmt.Sprintf(":.$%s$%d", col, bottom)
+	}
+	return a
+}
+
 func (w *odfWriter) sheetCharts(s Block, height, width int) error {
 	if len(s.Charts) == 0 {
 		return nil
@@ -38,29 +46,53 @@ func (w *odfWriter) sheetCharts(s Block, height, width int) error {
 	}
 	w.body.WriteString(`<table:shapes>`)
 	for i, c := range s.Charts {
-		w.charts++
-		id := fmt.Sprintf("Chart%d", w.charts)
 		data, list, e := odfChart(s.Name, c, ww, hh)
 		if e != nil {
 			return e
 		}
-		if w.bytes+len(data) > 48<<20 {
-			return errors.New("too much embedded chart data")
+		id, e := w.chartAsset(data)
+		if e != nil {
+			return e
 		}
-		w.files = append(w.files, odfAsset{name: id + "/", mime: chartMime}, odfAsset{name: id + "/content.xml", mime: "text/xml", data: data})
-		w.bytes += len(data)
 		fmt.Fprintf(&w.body, `<draw:frame draw:z-index="%d" draw:name="%s" svg:width="%.3fcm" svg:height="%.3fcm" svg:x="%.3fcm" svg:y="%.3fcm"><draw:object draw:notify-on-update-of-ranges="%s" xlink:href="./%s" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>`, i, id, ww, hh, x+float64(i%across)*(ww+0.32), y+float64(i/across)*(hh+0.4), xmlSafe(list), id)
 	}
 	w.body.WriteString(`</table:shapes>`)
 	return nil
 }
 
+func (w *odfWriter) chartAsset(data []byte) (string, error) {
+	if len(data) > 2<<20 || w.bytes+len(data) > 48<<20 || len(w.files) >= 2996 {
+		return "", errors.New("too much embedded chart data")
+	}
+	w.charts++
+	id := fmt.Sprintf("Chart%d", w.charts)
+	w.files = append(w.files, odfAsset{name: id + "/", mime: chartMime}, odfAsset{name: id + "/content.xml", mime: "text/xml", data: data})
+	w.bytes += len(data)
+	return id, nil
+}
+
 func odfChart(sheet string, c SheetChart, width, height float64) ([]byte, string, error) {
+	return chartDocument(sheet, c, width, height, "")
+}
+
+// A presentation chart has an internal table, unlike a linked Calc chart.
+// Ring charts in Impress use a circle series with a ring chart class.
+func chartDocument(sheet string, c SheetChart, width, height float64, table string) ([]byte, string, error) {
+	root, source := "", ".."
+	if table != "" {
+		source = "."
+		if c.Type == "doughnut" {
+			root, c.Type = "ring", "pie"
+		}
+	}
 	x1, y1, x2, y2, e := c.area()
 	if e != nil {
 		return nil, "", e
 	}
 	class := map[string]string{"column": "bar", "bar": "bar", "line": "line", "pie": "circle"}[c.Type]
+	if root == "" {
+		root = class
+	}
 	if c.Type == "pie" {
 		x2 = x1 + 1
 	}
@@ -82,7 +114,7 @@ func odfChart(sheet string, c SheetChart, width, height float64) ([]byte, string
 		}
 		fmt.Fprintf(&xml, `<style:style style:name="s%d" style:family="chart">%s</style:style>`, i, props)
 	}
-	fmt.Fprintf(&xml, `</office:automatic-styles><office:body><office:chart><chart:chart svg:width="%.3fcm" svg:height="%.3fcm" xlink:href=".." xlink:type="simple" chart:style-name="paper" chart:class="chart:%s">`, width, height, class)
+	fmt.Fprintf(&xml, `</office:automatic-styles><office:body><office:chart><chart:chart svg:width="%.3fcm" svg:height="%.3fcm" xlink:href="%s" xlink:type="simple" chart:style-name="paper" chart:class="chart:%s">`, width, height, source, root)
 	if c.Title != "" {
 		xml.WriteString(`<chart:title chart:style-name="title"><text:p>` + odfText(c.Title) + `</text:p></chart:title>`)
 	}
@@ -91,6 +123,9 @@ func odfChart(sheet string, c SheetChart, width, height float64) ([]byte, string
 	prefix := "'" + strings.ReplaceAll(sheet, "'", "''") + "'."
 	ref := func(x, top, bottom int) string {
 		col, _ := excelize.ColumnNumberToName(x)
+		if table != "" {
+			return localChartRef(col, top, bottom)
+		}
 		a := fmt.Sprintf("%s%s%d", prefix, col, top)
 		b := fmt.Sprintf("%s%s%d", prefix, col, bottom)
 		update = append(update, a+":"+b)
@@ -112,6 +147,6 @@ func odfChart(sheet string, c SheetChart, width, height float64) ([]byte, string
 		}
 		xml.WriteString(`</chart:series>`)
 	}
-	xml.WriteString(`<chart:wall chart:style-name="paper"/></chart:plot-area></chart:chart></office:chart></office:body></office:document-content>`)
+	xml.WriteString(`<chart:wall chart:style-name="paper"/></chart:plot-area>` + table + `</chart:chart></office:chart></office:body></office:document-content>`)
 	return []byte(xml.String()), strings.Join(update, " "), nil
 }

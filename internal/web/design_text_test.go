@@ -61,6 +61,14 @@ func TestDesignTextProposalPrivateAndPinned(t *testing.T) {
 	if r := issue("POST", b); r.Code != 200 || !strings.Contains(r.Body.String(), "Far de Roses") {
 		t.Fatalf("proposal=%d %s", r.Code, r.Body.String())
 	}
+	proof := designBrief{Proofread: true, Target: s.posterModelFor("chat").Target, Slots: []designSlot{{Kind: "heading", Text: "Far de Roses", Capacity: 14}, {Kind: "detail", Text: "17 DE MAIG", Capacity: 28}}}
+	if r := issue("POST", proof); r.Code != 200 {
+		t.Errorf("proofreader error %d", r.Code)
+	}
+	proof.Brief = "rewrite"
+	if r := issue("POST", proof); r.Code != 400 {
+		t.Error("proofreading must not accept instructions")
+	}
 	if r := issue("POST", map[string]string{"image": "data:image/png;base64,xxx", "target": target.Target}); r.Code != 400 {
 		t.Fatalf("unknown image accepted: %d", r.Code)
 	}
@@ -73,8 +81,32 @@ func TestDesignTextProposalPrivateAndPinned(t *testing.T) {
 	if r := issue("POST", b); r.Code != http.StatusConflict {
 		t.Errorf("unconfirmed change: %d", r.Code)
 	}
-	if calls.Load() != 1 || len(s.convo) != 1 {
+	if calls.Load() != 2 || len(s.convo) != 1 {
 		t.Errorf("%d model calls, history length %d", calls.Load(), len(s.convo))
+	}
+}
+
+func TestDesignTextMenu(t *testing.T) {
+	for _, proofread := range []bool{false, true} {
+		b := designBrief{Proofread: proofread}
+		if !proofread {
+			b.Brief = "Canvia només el preu del tallat"
+		}
+		for range 32 {
+			b.Slots = append(b.Slots, designSlot{Kind: "detail", Text: strings.Repeat("x", 150), Capacity: 160})
+		}
+		if !b.valid() {
+			t.Error("full menu rejected")
+		}
+		b.Slots[0].Text += "!"
+		if b.valid() {
+			t.Error("total over budget accepted")
+		}
+		b.Slots[0].Text = "1,70 €"
+		b.Slots = append(b.Slots, b.Slots[0])
+		if b.valid() {
+			t.Error("too many fields accepted")
+		}
 	}
 }
 

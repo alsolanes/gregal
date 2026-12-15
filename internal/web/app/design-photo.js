@@ -1,4 +1,5 @@
   import { clamp } from './design-model.js';
+  import { masks, symbolPath } from './design-symbols.js';
 
   // Pan values refer to the displayed, rotated image. Recompute the crop in
   // source pixels so the export always samples the original photograph once.
@@ -51,7 +52,8 @@
       c.ellipse(l.w/2,y,l.w/2,y,0,Math.PI,2*Math.PI);
       c.lineTo(l.w,l.h);c.closePath();
     }else c.roundRect(0,0,l.w,l.h,Math.min(l.radius,l.w/2,l.h/2));
-    c.clip();
+    if(masks.includes(l.mask))c.clip(symbolPath(l.mask,l.w,l.h));
+    else c.clip();
     if(hasPhotoAdjustments(l))c.filter=`brightness(${l.light}%) contrast(${l.contrast}%) saturate(${l.saturation}%)`;
     c.translate(l.w/2,l.h/2);
     c.scale(l.flipX?-1:1,l.flipY?-1:1);

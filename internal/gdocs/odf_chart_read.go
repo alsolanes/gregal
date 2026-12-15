@@ -19,27 +19,7 @@ func (r *odfReader) sheetCharts(table *ooxml.Node, name string) []SheetChart {
 		if len(seen) >= 12 {
 			break
 		}
-		raw := strings.TrimPrefix(obj.Get("xlink:href"), "./")
-		part, e := url.PathUnescape(raw)
-		if e != nil || part == "" || strings.HasPrefix(part, ".") || strings.ContainsAny(part, "/\\:\x00") || len(part) > 256 || seen[part] {
-			continue
-		}
-		path := part + "/content.xml"
-		entry := r.parts[path]
-		if entry == nil || entry.UncompressedSize64 > 2<<20 {
-			continue
-		}
-		seen[part] = true
-		// Embedded objects have their own style dictionaries, but share the
-		// workbook's decompressed byte limit.
-		sub := *r
-		sub.styles = map[string]*ooxml.Node{}
-		doc, e := sub.tree(path)
-		r.expanded = sub.expanded
-		if e != nil {
-			continue
-		}
-		chart := doc.Path("office:body", "office:chart", "chart:chart")
+		sub, chart := r.chartPart(obj, seen)
 		if chart == nil {
 			continue
 		}
@@ -48,6 +28,30 @@ func (r *odfReader) sheetCharts(table *ooxml.Node, name string) []SheetChart {
 		}
 	}
 	return out
+}
+
+// Read an embedded chart with its own style dictionary and the archive's
+// shared expansion budget. Never resolve a URL or traverse the file system.
+func (r *odfReader) chartPart(obj *ooxml.Node, seen map[string]bool) (*odfReader, *ooxml.Node) {
+	raw := strings.TrimPrefix(obj.Get("xlink:href"), "./")
+	part, e := url.PathUnescape(raw)
+	if e != nil || part == "" || strings.HasPrefix(part, ".") || strings.ContainsAny(part, "/\\:\x00") || len(part) > 256 || seen[part] {
+		return nil, nil
+	}
+	path := part + "/content.xml"
+	entry := r.parts[path]
+	if entry == nil || entry.UncompressedSize64 > 2<<20 || r.expanded+int(entry.UncompressedSize64) > maxODFInflated {
+		return nil, nil
+	}
+	seen[part] = true
+	sub := *r
+	sub.styles = map[string]*ooxml.Node{}
+	doc, e := sub.tree(path)
+	r.expanded = sub.expanded
+	if e != nil {
+		return nil, nil
+	}
+	return &sub, doc.Path("office:body", "office:chart", "chart:chart")
 }
 
 var odfCellRef = regexp.MustCompile(`^\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})$`)
@@ -92,23 +96,50 @@ func chartCells(address, sheet string) (x, y, yy int, ok bool) {
 }
 
 func (r *odfReader) readChart(chart *ooxml.Node, sheet string) (c SheetChart, ok bool) {
+	return r.readPlot(chart, sheet, false)
+}
+
+func (r *odfReader) plotKind(plot *ooxml.Node, class string, local bool) string {
+	switch class {
+	case "chart:bar":
+		style := r.styles[plot.Get("chart:style-name")]
+		if props := style.Child("style:chart-properties"); props != nil && props.Get("chart:vertical") == "true" {
+			return "bar"
+		}
+		return "column"
+	case "chart:line":
+		return "line"
+	case "chart:circle":
+		return "pie"
+	case "chart:ring":
+		if local {
+			return "pie"
+		}
+	}
+	return ""
+}
+
+func plotSeries(s *ooxml.Node, sheet, kind string, x, y, yy int) bool {
+	class := s.Get("chart:class")
+	if class != "" && class != kind && (kind != "chart:ring" || class != "chart:circle") {
+		return false
+	}
+	v, lo, hi, valid := chartCells(s.Get("chart:values-cell-range-address"), sheet)
+	if !valid || lo != y || hi != yy || v != x {
+		return false
+	}
+	col, a, b, valid := chartCells(s.Get("chart:label-cell-address"), sheet)
+	return valid && col == x && a == b && a == y-1
+}
+
+func (r *odfReader) readPlot(chart *ooxml.Node, sheet string, local bool) (c SheetChart, ok bool) {
 	plot := chart.Child("chart:plot-area")
 	if plot == nil {
 		return
 	}
-	switch chart.Get("chart:class") {
-	case "chart:bar":
-		c.Type = "column"
-		if st := r.styles[plot.Get("chart:style-name")]; st != nil {
-			if p := st.Child("style:chart-properties"); p != nil && p.Get("chart:vertical") == "true" {
-				c.Type = "bar"
-			}
-		}
-	case "chart:line":
-		c.Type = "line"
-	case "chart:circle":
-		c.Type = "pie"
-	default:
+	class := chart.Get("chart:class")
+	c.Type = r.plotKind(plot, class, local)
+	if c.Type == "" {
 		return
 	}
 	if title := chart.Child("chart:title"); title != nil {
@@ -127,15 +158,7 @@ func (r *odfReader) readChart(chart *ooxml.Node, sheet string) (c SheetChart, ok
 		return
 	}
 	for i, s := range series {
-		if class := s.Get("chart:class"); class != "" && class != chart.Get("chart:class") {
-			return
-		}
-		v, lo, hi, valid := chartCells(s.Get("chart:values-cell-range-address"), sheet)
-		if !valid || lo != y || hi != yy || v != x+1+i {
-			return
-		}
-		col, a, b, valid := chartCells(s.Get("chart:label-cell-address"), sheet)
-		if !valid || col != v || a != b || a != y-1 {
+		if !plotSeries(s, sheet, class, x+1+i, y, yy) {
 			return
 		}
 	}
@@ -143,5 +166,8 @@ func (r *odfReader) readChart(chart *ooxml.Node, sheet string) (c SheetChart, ok
 	end, _ := excelize.CoordinatesToCellName(x+len(series), yy)
 	c.Range = start + ":" + end
 	_, _, _, _, e := c.area()
+	if chart.Get("chart:class") == "chart:ring" {
+		c.Type = "doughnut"
+	}
 	return c, e == nil
 }

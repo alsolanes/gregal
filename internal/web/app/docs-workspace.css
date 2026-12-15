@@ -386,6 +386,23 @@
 #docsPanel .sx-popup .sx-found{max-height:42dvh;overflow:auto;display:flex;flex-direction:column;gap:2px;min-width:0;font:500 13px/1.45 var(--gd-font)}
 #docsPanel #docsBody .sx-found .gd-button{justify-content:flex-start;max-width:100%}
 #docsPanel .sx-found .gd-button span{min-width:0;text-overflow:ellipsis;overflow:hidden}
+#docsPanel #docsBody .sx-popup.sx-summary{width:min(580px,calc(100vw - 24px))}
+#docsPanel #docsBody .sx-summary section{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:16px;gap:12px 18px}
+#docsPanel #docsBody .sx-summary .sx-label:first-child,
+#docsPanel .sx-summary-grid,#docsPanel .sx-summary-info{grid-column:1/-1}
+#docsPanel #docsBody .sx-summary .sx-label{font-size:13px;gap:5px}
+#docsPanel #docsBody .sx-summary .sx-label select{padding-inline:6px;max-width:65%}
+#docsPanel .sx-summary-grid{max-height:min(28dvh,230px);overflow:auto;border-radius:8px;border:1px solid var(--gd-line)}
+#docsPanel .sx-summary-grid:empty{display:none}
+#docsPanel #docsBody .sx-summary-grid table{display:table;width:100%;margin:0;border:0;border-collapse:collapse;table-layout:auto;font:500 13px/1.35 var(--gd-font)}
+#docsPanel #docsBody .sx-summary-grid :is(td,th){padding:7px 10px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-bottom:1px solid var(--gd-line)}
+#docsPanel #docsBody .sx-summary-grid td{text-align:right;font-variant-numeric:tabular-nums}
+#docsPanel #docsBody .sx-summary-grid th{font-weight:600;background:var(--sx-wash);color:var(--sx-mark);text-align:left}
+#docsPanel #docsBody .sx-summary-grid tr:first-child th{position:sticky;top:0;background:#155f6a;color:white}
+#docsPanel .sx-summary-info{color:var(--gd-secondary);font:500 12px/1.5 var(--gd-font)}
+@media(max-width:570px){
+  #docsPanel #docsBody .sx-summary section{grid-template-columns:minmax(0,1fr);padding:14px;gap:7px}
+}
 @container(max-width:750px){
   #docsPanel .sx-body{flex-direction:column}
   #docsPanel .sx-charts{max-height:33%;width:100%;display:flex;align-items:stretch;gap:10px;padding:6px;border:0;border-top:1px solid var(--gd-line)}

@@ -108,6 +108,7 @@
       glyph('fillDown','M4 4h16v6H4zM12 12v9m-4-4 4 4 4-4',t('Emplena cap avall','Fill down')+' (Ctrl+D)',fill,null,()=>ctl.area.bottom>ctl.area.top),
       glyph('filter','M3 4h18l-7 8v6l-4 2v-8z',t('Filtra les files','Filter rows')+' (Ctrl+Shift+L)',filter,()=>ctl.filter),
       glyph('sort','M6 4v16m-3-3 3 3 3-3M12 6h9M12 11h7M12 16h4',t('Ordena el rang','Sort range'),sort),
+      glyph('summary','M3 4h18v16H3zM3 9h18M9 9v11M3 14h6m4-1h5l-3 2 3 2h-5',t('Taula resum','Summary table'),summary),
       glyph('chart','M4 20V4m0 16h17M9 16v-6m5 6V5m5 11v-4',t('Insereix un gràfic','Insert chart'),()=>chart(-1)),
       glyph('search','M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',t('Cerca al full','Find in sheet'),find)
     );
@@ -415,6 +416,10 @@
       data.categories=data.categories.map((s,i)=>i%step?'':clip(s,data.categories.length<=4||data.type==='bar'?12:8));
       host.innerHTML=root.gregalDeckView.chartSVG(data,430,data.type==='pie'?355:300,true);
       return true;
+    }
+    function summary(){
+      root.gregalSheetSummary.open({sheet:ctl.active,source:selectedData(),filter:ctl.filter,locale,
+        element,t,pop,choice,selectRange});
     }
     function chart(index){
       const all=[...(ctl.active.charts||[])],old=all[index];

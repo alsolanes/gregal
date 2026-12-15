@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v2.1.13 - 2026-12-15 - Estudi amb IA i compatibilitat de Gregal Docs
+
+- **Estudi amb IA.** Descriu què vols, indica un estil o afegeix un cartell de referència. El model proposa els textos, les tipografies, els colors, la composició i on cal una il·lustració. Compara quatre propostes, demana variants i afina’n una amb indicacions. Pots triar quan es genera una imatge, aprofitar una foto pròpia o treballar només amb recursos gràfics.
+- **Plantilles pròpies.** Desa un disseny per reutilitzar-lo, troba’l amb el cercador i obre’n còpies independents. Modifica els textos, les formes, les fotos i les capes. Revisa l’ortografia abans d’aplicar canvis i comprova les xifres de l’encàrrec.
+- **Dissenys de diverses pàgines.** Crea un carrusel amb IA, ordena les pàgines, repeteix elements o combina una plantilla amb dades de Docs o CSV. Presenta’l a pantalla completa i exporta’l a PDF, PNG en ZIP o PowerPoint amb text editable o amb l’aspecte de cada pàgina en imatge.
+- **Fulls de càlcul.** La taula resum agrupa dades per una o dues categories, calcula sumes, mitjanes o recomptes i pot afegir un gràfic. Milloren la posició dels gràfics i la conservació de files i columnes immobilitzades en intercanviar fitxers amb LibreOffice.
+- **Documents i diapositives.** Milloren les llistes de text, el contrast de les diapositives i la recuperació de composicions. Els gràfics compatibles s’exporten amb les dades editables tant a ODP com a PPTX.
+- **Disponibilitat.** Aquesta versió actualitza l’escriptori, el servidor i la línia d’ordres. Gregal Vents per a Android es manté a la 2.1.12.
+
 ## v2.1.12 - 2026-12-15 - Vents a Android, seguiment de tasques i vistes prèvies
 
 - **Codi i Vents.** Pots passar a Codi des del menú d’una conversa. El canvi d’espai té una transició lateral curta, respecta la preferència de moviment reduït i recupera els esborranys per separat. L’escriptori reutilitza els recursos de la mateixa versió quan canvies d’espai.

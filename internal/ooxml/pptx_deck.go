@@ -216,6 +216,9 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 		return nil, err
 	}
 	slide := p.AddSlide(l, -1)
+	if tree, e := p.slideTree(slide); e == nil && tree.Parent != nil && SlideLayout(kind) {
+		tree.Parent.Set("name", "Gregal "+kind)
+	}
 	if s.Background != nil {
 		if w := p.setBackground(slide, *s.Background); w != "" {
 			warns = append(warns, w)
@@ -486,8 +489,16 @@ func (p *Pptx) buildSlide(s SlideSpec) ([]string, error) {
 		}
 	}
 	for role, sp := range placed {
-		if b, ok := manual[role]; ok && sp != nil {
+		if sp == nil {
+			continue
+		}
+		label := "Gregal role " + role
+		if b, ok := manual[role]; ok {
 			setGeom(sp, b)
+			label += " manual"
+		}
+		if n := sp.First("p:cNvPr"); n != nil {
+			n.Set("name", label)
 		}
 	}
 	if err := p.addShapes(slide, s, true); err != nil {
@@ -586,8 +597,13 @@ func (p *Pptx) AddChart(slide string, c ChartSpec, b Box) error {
 	if err := CheckChart(c); err != nil {
 		return err
 	}
+	raw, err := chartWorkbook(c)
+	if err != nil {
+		return err
+	}
 	part := p.Pkg.NextPartName("ppt/charts", "chart", ".xml")
-	p.Pkg.Put(part, []byte(chartXML(c, p.Theme)))
+	dataID := p.Pkg.AddRel(part, relWorkbook, p.Pkg.putChartBook(raw))
+	p.Pkg.Put(part, []byte(chartXML(c, p.Theme, dataID)))
 	p.Pkg.SetOverride(part, ctChart)
 	rid := p.Pkg.AddRel(slide, RelChart, part)
 	tree, err := p.slideTree(slide)
@@ -609,12 +625,11 @@ func (p *Pptx) AddChart(slide string, c ChartSpec, b Box) error {
 	return nil
 }
 
-func chartXML(c ChartSpec, t Theme) string {
+func chartSeriesWriter(c ChartSpec, t Theme, numFmt string) func(int, ChartSeries, bool) string {
 	palette := []string{t.Primary, t.Accent, t.Accent2, t.Muted, t.Dark, "A5A5A5"}
 	typ := strings.ToLower(c.Type)
 	ncat := len(c.Categories)
 	labels := ncat*len(c.Series) <= 12 // més punts: les etiquetes se solapen
-	colL := func(i int) string { return colName(i) }
 	catRef := func() string {
 		var b strings.Builder
 		b.WriteString(fmt.Sprintf(`<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$%d</c:f><c:strCache><c:ptCount val="%d"/>`, ncat+1, ncat))
@@ -623,13 +638,9 @@ func chartXML(c ChartSpec, t Theme) string {
 		}
 		b.WriteString(`</c:strCache></c:strRef></c:cat>`)
 		return b.String()
-	}
-	numFmt := c.NumFormat
-	if numFmt == "" {
-		numFmt = "General"
-	}
-	series := func(i int, s ChartSeries, pie bool) string {
-		col := colL(i + 1)
+	}()
+	return func(i int, s ChartSeries, pie bool) string {
+		col := colName(i + 2)
 		var b strings.Builder
 		b.WriteString(fmt.Sprintf(`<c:ser><c:idx val="%d"/><c:order val="%d"/><c:tx><c:strRef><c:f>Sheet1!$%s$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>%s</c:v></c:pt></c:strCache></c:strRef></c:tx>`, i, i, col, Esc(s.Name)))
 		clr := palette[i%len(palette)]
@@ -652,7 +663,7 @@ func chartXML(c ChartSpec, t Theme) string {
 		}
 		b.WriteString(fmt.Sprintf(`<c:dLbls><c:numFmt formatCode="%s" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1400" b="1"><a:solidFill><a:srgbClr val="%s"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="ca-ES"/></a:p></c:txPr><c:dLblPos val="%s"/><c:showLegendKey val="0"/><c:showVal val="%d"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="%d"/><c:showBubbleSize val="0"/></c:dLbls>`,
 			Esc(numFmt), map[bool]string{true: "FFFFFF", false: t.Text}[pie], pos, b2i(!pie && labels), b2i(pie && ncat <= 6)))
-		b.WriteString(catRef())
+		b.WriteString(catRef)
 		b.WriteString(fmt.Sprintf(`<c:val><c:numRef><c:f>Sheet1!$%s$2:$%s$%d</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="%d"/>`, col, col, ncat+1, ncat))
 		for j, v := range s.Values {
 			b.WriteString(fmt.Sprintf(`<c:pt idx="%d"><c:v>%s</c:v></c:pt>`, j, strconv.FormatFloat(v, 'f', -1, 64)))
@@ -664,6 +675,15 @@ func chartXML(c ChartSpec, t Theme) string {
 		b.WriteString(`</c:ser>`)
 		return b.String()
 	}
+}
+
+func chartXML(c ChartSpec, t Theme, dataID string) string {
+	typ := strings.ToLower(c.Type)
+	numFmt := c.NumFormat
+	if numFmt == "" {
+		numFmt = "General"
+	}
+	series := chartSeriesWriter(c, t, numFmt)
 	txt := func(sz int, color string) string {
 		return fmt.Sprintf(`<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="%d"><a:solidFill><a:srgbClr val="%s"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="ca-ES"/></a:p></c:txPr>`, sz, color)
 	}
@@ -705,7 +725,7 @@ func chartXML(c ChartSpec, t Theme) string {
 	}
 	return xmlHead + `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="` + nsA + `" xmlns:r="` + nsR + `"><c:roundedCorners val="0"/><c:chart>` + title +
 		`<c:plotArea><c:layout/>` + plot.String() + `<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea>` + legend + `<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>` +
-		`<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr><a:latin typeface="` + t.BodyFont + `"/></a:defRPr></a:pPr><a:endParaRPr lang="ca-ES"/></a:p></c:txPr></c:chartSpace>`
+		`<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr><a:latin typeface="` + t.BodyFont + `"/></a:defRPr></a:pPr><a:endParaRPr lang="ca-ES"/></a:p></c:txPr><c:externalData r:id="` + dataID + `"><c:autoUpdate val="0"/></c:externalData></c:chartSpace>`
 }
 
 // colName torna la lletra de columna (1 → A).

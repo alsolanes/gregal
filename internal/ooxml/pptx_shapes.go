@@ -341,7 +341,7 @@ func (p *Pptx) addShapes(slide string, s SlideSpec, front bool) error {
 		}
 		if sh.Type == "line" {
 			put(fragNode(`<p:cxnSp xmlns:p="` + nsP + `" xmlns:a="` + nsA + `">` +
-				fmt.Sprintf(`<p:nvCxnSpPr><p:cNvPr id="%d" name="Line %d"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>`, id, id) +
+				fmt.Sprintf(`<p:nvCxnSpPr><p:cNvPr id="%d" name="%s %d"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>`, id, Esc(sh.DrawingName()), id) +
 				spPrXML(b, sh.Rotate, sh.Flip, "line", "", "", lnXML(col(sh.Line, "dark"), 25400)) + `</p:cxnSp>`))
 			continue
 		}
@@ -350,7 +350,7 @@ func (p *Pptx) addShapes(slide string, s SlideSpec, front bool) error {
 			av = `<a:gd name="adj" fmla="val 16667"/>`
 		}
 		fill := col(sh.Fill, "accent")
-		sp := shapeNode(id, "Shape", prst, b, sh.Rotate, false, av, fillXML(fill), lnXML(col(sh.Line, "none"), 12700))
+		sp := shapeNode(id, sh.DrawingName(), prst, b, sh.Rotate, false, av, fillXML(fill), lnXML(col(sh.Line, "none"), 12700))
 		if sh.Text != "" {
 			tc := "FFFFFF"
 			if fill == "" {

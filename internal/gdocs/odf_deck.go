@@ -51,7 +51,7 @@ func (w *odfWriter) slideShape(s ooxml.SlideShape) {
 	}
 	id := w.style("graphic", `<style:graphic-properties draw:textarea-vertical-align="middle" `+fill+" "+stroke+`/>`)
 	if s.Type == "line" {
-		fmt.Fprintf(&w.body, `<draw:line draw:style-name="%s" svg:x1="%.4fcm" svg:y1="%.4fcm" svg:x2="%.4fcm" svg:y2="%.4fcm"/>`, id, 28*s.X, 15.75*s.Y, 28*(s.X+s.W), 15.75*(s.Y+s.H))
+		fmt.Fprintf(&w.body, `<draw:line draw:style-name="%s" draw:name="%s" svg:x1="%.4fcm" svg:y1="%.4fcm" svg:x2="%.4fcm" svg:y2="%.4fcm"/>`, id, xmlSafe(s.DrawingName()), 28*s.X, 15.75*s.Y, 28*(s.X+s.W), 15.75*(s.Y+s.H))
 		return
 	}
 	tag, extra := "draw:rect", ""
@@ -66,7 +66,7 @@ func (w *odfWriter) slideShape(s ooxml.SlideShape) {
 	if s.Text != "" {
 		text = w.slideText(s.Text, w.deckColor(s.Color, fg), 16, true, true)
 	}
-	fmt.Fprintf(&w.body, `<%s draw:style-name="%s" %s%s>%s</%s>`, tag, id, attrs, extra, text, tag)
+	fmt.Fprintf(&w.body, `<%s draw:style-name="%s" draw:name="%s" %s%s>%s</%s>`, tag, id, xmlSafe(s.DrawingName()), attrs, extra, text, tag)
 }
 
 func (w *odfWriter) presentation(slides []Block) error {
@@ -87,7 +87,7 @@ func (w *odfWriter) presentation(slides []Block) error {
 			bg = w.deckColor(s.Background.Color, bg)
 		}
 		pageStyle := w.style("drawing-page", `<style:drawing-page-properties draw:fill="solid" draw:fill-color="#`+bg+`"/>`)
-		fmt.Fprintf(&w.body, `<draw:page draw:name="Slide %d" draw:style-name="%s" draw:master-page-name="Standard">`, i+1, pageStyle)
+		fmt.Fprintf(&w.body, `<draw:page draw:name="Slide %d · Gregal %s" draw:style-name="%s" draw:master-page-name="Standard">`, i+1, xmlSafe(s.Layout), pageStyle)
 		if s.Background != nil && s.Background.Image != "" {
 			f, e := w.photo(s.Background.Image)
 			if e != nil {
@@ -98,6 +98,11 @@ func (w *odfWriter) presentation(slides []Block) error {
 		for _, shape := range s.Shapes {
 			if !shape.Front {
 				w.slideShape(shape)
+				// Full-page rectangles in a theme sit above the page fill.
+				// Choose text contrast against what the reader will see.
+				if shape.Type == "rect" && shape.X <= .01 && shape.Y <= .01 && shape.W >= .98 && shape.H >= .98 && shape.Fill != "none" {
+					bg = w.deckColor(shape.Fill, bg)
+				}
 			}
 		}
 		pos := func(role string, x, y, width, height float64) ooxml.SlideBox {
@@ -117,7 +122,11 @@ func (w *odfWriter) presentation(slides []Block) error {
 			if rgb, err := strconv.ParseUint(bg, 16, 24); err == nil && ((rgb>>16)*299+(rgb>>8&255)*587+(rgb&255)*114) < 120000 {
 				color = "FFFFFF"
 			}
-			fmt.Fprintf(&w.body, `<draw:frame draw:name="%s" draw:style-name="%s" %s><draw:text-box>%s</draw:text-box></draw:frame>`, role, flat, boxAttrs(p), w.slideText(text, color, size, bold, false))
+			name := "Gregal frame " + s.Layout + " " + role
+			if _, manual := s.Boxes[role]; manual && role != "left" && role != "right" {
+				name += " manual"
+			}
+			fmt.Fprintf(&w.body, `<draw:frame draw:name="%s" draw:style-name="%s" %s><draw:text-box>%s</draw:text-box></draw:frame>`, xmlSafe(name), flat, boxAttrs(p), w.slideText(text, color, size, bold, false))
 		}
 		titleY := .065
 		if s.Title != "" && s.Body == "" && len(s.Bullets) == 0 && s.Left == "" && s.Right == "" && s.Number == "" && s.Image == "" && len(s.Table) == 0 && s.Chart == nil {
@@ -139,8 +148,18 @@ func (w *odfWriter) presentation(slides []Block) error {
 			bodyW, visualX, visualW = .42, .53, .41
 		}
 		add("body", body, pos("body", .06, top, bodyW, .94-top), 19, false)
-		add("left", strings.TrimSpace(s.LeftTitle+"\n"+s.Left), pos("left", .06, top, .415, .94-top), 18, false)
-		add("right", strings.TrimSpace(s.RightTitle+"\n"+s.Right), pos("right", .52, top, .42, .94-top), 18, false)
+		column := func(role, heading, content string, frame ooxml.SlideBox) {
+			if heading != "" {
+				head := frame
+				head.H = min(.105, frame.H/3)
+				add(role+"_title", heading, head, 20, true)
+				frame.Y += head.H
+				frame.H -= head.H
+			}
+			add(role, content, frame, 18, false)
+		}
+		column("left", s.LeftTitle, s.Left, pos("left", .06, top, .415, .94-top))
+		column("right", s.RightTitle, s.Right, pos("right", .52, top, .42, .94-top))
 		add("number", s.Number, pos("number", .06, .35, .88, .24), 58, true)
 		add("caption", s.Caption, pos("caption", .06, .64, .88, .24), 22, false)
 		if s.Image != "" {
@@ -157,33 +176,9 @@ func (w *odfWriter) presentation(slides []Block) error {
 			fmt.Fprintf(&w.body, `<draw:frame draw:name="image" %s>%s</draw:frame>`, boxAttrs(p), f.element())
 		}
 		if len(s.Table) > 0 || s.Chart != nil {
-			// A chart's source data stays editable in Impress, even when
-			// there is no equivalent OOXML chart style in the destination.
-			table := s.Table
-			if c := s.Chart; c != nil {
-				table = [][]string{{c.Title}}
-				for _, series := range c.Series {
-					table[0] = append(table[0], series.Name)
-				}
-				for j, name := range c.Categories {
-					row := []string{name}
-					for _, series := range c.Series {
-						if j < len(series.Values) {
-							row = append(row, strconv.FormatFloat(series.Values[j], 'g', -1, 64))
-						}
-					}
-					table = append(table, row)
-				}
+			if err := w.deckVisual(&s, pos("visual", visualX, top, visualW, .94-top)); err != nil {
+				return err
 			}
-			rows := make([][][]ooxml.Inline, len(table))
-			for j, row := range table {
-				for _, v := range row {
-					rows[j] = append(rows[j], ooxml.PlainInlines(v))
-				}
-			}
-			fmt.Fprintf(&w.body, `<draw:frame draw:name="visual" %s>`, boxAttrs(pos("visual", visualX, top, visualW, .94-top)))
-			w.table(rows)
-			w.body.WriteString("</draw:frame>")
 		}
 		for _, shape := range s.Shapes {
 			if shape.Front {
@@ -195,5 +190,39 @@ func (w *odfWriter) presentation(slides []Block) error {
 		}
 		w.body.WriteString("</draw:page>")
 	}
+	return nil
+}
+
+func (w *odfWriter) deckVisual(s *ooxml.SlideSpec, box ooxml.SlideBox) error {
+	role := "Gregal frame " + s.Layout + " visual"
+	if _, manual := s.Boxes["visual"]; manual {
+		role += " manual"
+	}
+	table := s.Table
+	if c := s.Chart; c != nil {
+		if drawn, err := w.deckChart(c, box, role); err != nil || drawn {
+			return err
+		}
+		table = [][]string{{c.Title}}
+		for _, series := range c.Series {
+			table[0] = append(table[0], series.Name)
+		}
+		for j, name := range c.Categories {
+			row := []string{name}
+			for _, series := range c.Series {
+				row = append(row, strconv.FormatFloat(series.Values[j], 'g', -1, 64))
+			}
+			table = append(table, row)
+		}
+	}
+	rows := make([][][]ooxml.Inline, len(table))
+	for j, row := range table {
+		for _, v := range row {
+			rows[j] = append(rows[j], ooxml.PlainInlines(v))
+		}
+	}
+	fmt.Fprintf(&w.body, `<draw:frame draw:name="%s" %s>`, xmlSafe(role), boxAttrs(box))
+	w.table(rows)
+	w.body.WriteString("</draw:frame>")
 	return nil
 }

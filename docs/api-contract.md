@@ -66,8 +66,9 @@ preset endpoint again. Keys persist in the separate key store when
 ## Design studio
 
 The editor works without a model. Portable `.gregal-design.json` files hold
-version 1 documents with embedded pictures. Only explicit saves to the profile
-upload these to the Gregal server. Gallery storage is per user.
+single pages in version 1. Version 2 uses `pages`, `pageIndex` and a shared
+`images` array with zero-based references such as `@0`. Picture data stays in
+the file. Saving to the profile uploads it to the user's own gallery.
 
 | Route | Request | Result |
 | --- | --- | --- |
@@ -77,11 +78,32 @@ upload these to the Gregal server. Gallery storage is per user.
 | `/api/design/projects?id=…` | POST with `If-Match` and the same body | Replaces the matching version and returns its metadata (200). |
 | `/api/design/projects?id=…` | DELETE with `If-Match` | Removes the matching project (204). |
 | `/api/design/text` | GET | Current chat model descriptor `{provider,model,target}`. |
-| `/api/design/text` | POST `{target,brief,slots:[{kind,text,capacity}]}` | Returns `{texts}` in slot order for review. A changed destination returns 409. Malformed proposals return 422. |
+| `/api/design/templates?q=…&offset=…` | GET | Search a private template library by name. Returns `{templates,total,matches,offset,used,limit,max}` and at most 18 previews per page. |
+| `/api/design/templates` | POST `{document,preview?}` | Save an independent template. Updating an existing template in place is disabled. |
+| `/api/design/templates?id=…` | GET or DELETE with `If-Match` on delete | Read an editable copy or remove the matching revision. |
+| `/api/design/ideas` | GET | Chat and image model descriptors in `chat` and `image`. `chat.layout` enables the layout pass. An empty target indicates an unavailable model. |
+| `/api/design/slides?pages=…` | GET | Blank PowerPoint package with 1–64 slides. The browser adds text, shapes and images locally. |
+| `/api/design/ideas` | POST `{target,brief,style,language,width,height,variation,reference?,pages?,art?}` | Returns copy, typography, palette, composition, the choice of `visual` (image, graphic, type), up to 12 optional `items` on one page, optional shape instructions and an illustration prompt. For `pages` from 2 to 8, the top-level text is the cover and `following` holds `pages - 1` distinct entries with `title`, `eyebrow`, `subtitle`, `detail`. |
+| `/api/design/layout` | POST brief with `target,copy,visual,colors,font,align,placement` and optional `items,current,refine` | Returns `designs` with editable text boxes, typography, palette indices, picture frame and decorations. Coordinates use percentages. |
+| `/api/design/illustration` | POST `{target,prompt,shape}` | Returns the image bytes from the configured image model. Shape is `portrait`, `landscape` or `square`. |
+| `/api/design/references?q=…&page=…` | GET | Up to eight Wikimedia Commons hits `{Title,Page,Img}` per page starting at zero. |
+| `/api/design/references?img=…` | GET | Proxies a Commons thumbnail under the same access and host restrictions as Docs. |
+| `/api/design/text` | POST `{target,brief,slots:[{kind,text,capacity}]}` | Returns `{texts}` in slot order for review. Use `proofread:true` instead of `brief` to proofread. Both accept up to 32 slots, 600 characters each and 4,800 characters total. The two modes share the pinned chat descriptor with `/api/design/ideas`. A changed destination returns 409. Malformed proposals return 422. |
 
-Projects are limited to 24 MiB, 80 layers, 12 distinct pictures and a
-16-megapixel page. The preview, if provided, is a JPEG up to 360 px per side.
-A profile holds up to 64 projects and 256 MiB. A stale or missing revision
+Idea generation accepts a 1,600-character brief and 360-character style.
+The optional reference carries only 3–6 hex colors, placement and density.
+The `art` setting accepts `auto`, `always` and `never`. The ideas and layout
+endpoints call the pinned chat model only. The client can request a cover
+illustration separately. Using a local photo skips that automatic request.
+The editor analyzes images locally. Only a separate search query goes to
+Commons. Generating an illustration sends the image prompt (up to 1,400
+characters) to the selected image model. A changed target returns 409.
+
+Projects are limited to 24 MiB, 64 pages and 128 distinct pictures. A page
+has up to 80 layers, 12 pictures and 16 megapixels. The preview, if provided,
+is a JPEG up to 360 px per side.
+A profile holds up to 64 projects and 256 MiB. Templates have their own
+512-entry, 256 MiB allowance. A stale or missing revision
 returns 412 for updates and deletes. Full storage returns 507. Reads and
 writes use the authenticated user and send `Cache-Control: private, no-store`.
 

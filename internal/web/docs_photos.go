@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -81,15 +82,7 @@ func (s *Server) handleDocPhotos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if raw := r.URL.Query().Get("img"); raw != "" {
-		b, err := docPhotoData(r.Context(), raw)
-		if err != nil {
-			http.Error(w, "image unavailable", http.StatusBadGateway)
-			return
-		}
-		w.Header().Set("Content-Type", http.DetectContentType(b))
-		w.Header().Set("Cache-Control", "private, max-age=600")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		_, _ = w.Write(b)
+		serveCommonsPhoto(w, r, raw)
 		return
 	}
 	hits, err := docPhotoSearch(r.Context(), r.URL.Query().Get("q"))
@@ -98,6 +91,53 @@ func (s *Server) handleDocPhotos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, hits)
+}
+
+func serveCommonsPhoto(w http.ResponseWriter, r *http.Request, raw string) {
+	b, err := docPhotoData(r.Context(), raw)
+	if err != nil {
+		http.Error(w, "image unavailable", http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", http.DetectContentType(b))
+	w.Header().Set("Cache-Control", "private, max-age=600")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(b)
+}
+
+// Searching for a visual reference is explicit. Never use a document ID,
+// project, brief, private upload or model-generated URL as the search query.
+func (s *Server) handleDesignReferences(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	if r.Method != http.MethodGet {
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+	params := r.URL.Query()
+	if raw := params.Get("img"); raw != "" {
+		serveCommonsPhoto(w, r, raw)
+		return
+	}
+	q := strings.TrimSpace(params.Get("q"))
+	page, err := strconv.Atoi(params.Get("page"))
+	if q == "" || len(q) > 400 || page < 0 || page > 100 || (params.Has("page") && err != nil) {
+		http.Error(w, "invalid reference search", http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	hits, err := tools.CommonsPhotoPage(ctx, q, page)
+	if err != nil {
+		http.Error(w, "search unavailable", http.StatusBadGateway)
+		return
+	}
+	photos := make([]tools.ImageHit, 0, len(hits))
+	for _, h := range hits {
+		if docPhotoURL(h.Img) && strings.HasPrefix(h.Page, "https://commons.wikimedia.org/") {
+			photos = append(photos, h)
+		}
+	}
+	writeJSON(w, photos)
 }
 
 func docPhotoSpec() llm.ToolSpec {

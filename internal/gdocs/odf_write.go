@@ -52,6 +52,7 @@ func writeOpenDocument(d Doc, mime string, resolve func(string) (string, error))
 	case KindSheet:
 		part = "spreadsheet"
 		e = w.workbook(d.Blocks)
+		w.worksheetViews(d.Blocks)
 	default:
 		return nil, errors.New("invalid document kind")
 	}

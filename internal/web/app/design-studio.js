@@ -4,9 +4,13 @@ import { backgroundPhoto, FORMATS, SHAPES, LIMITS, clamp, layer, newDesign, read
 import { paint, canvasFile, embedImage, preparePhotos } from './design-render.js';
 import { templates, PALETTES } from './design-templates.js';
 import { controls } from './design-controls.js';
+import { discover } from './design-discover.js';
+import { layerClipboard } from './design-clipboard.js';
 import { editPhoto } from './design-crop.js';
 import { arrange, boxOf, pickedLayers, scaleSelection, stackChange, translate, inMarquee } from './design-selection.js';
 import { editTexts, textSlots, textChanges } from './design-text.js';
+import { asBook, changePage, insertPages, pageCount, pageIndex, pagesOf, viewPage } from './design-pages.js';
+import { filmstrip, presentPages } from './design-film.js';
 
 // The working copy is private to this tab. The saved design is portable and
 // self contained. No browser storage, user directory or network is required.
@@ -52,6 +56,8 @@ function showDesign(source,templateIndex,onUse,draft) {
   const doc=()=>hist.current, selected=()=>doc().layers.find(l=>l.id===active);
   const narrow=()=>window.matchMedia('(max-width: 860px)').matches;
   let active=null,scale=1,zoom=1,drag=null,replaceId=null,assets=new Map();
+  const film=filmstrip(dlg,t,doc,()=>assets);
+  const inspiration=discover(dlg,t,items.length);
   let busy=false,scheduled=0,toastTimer=0,suspended=false;
   const help=narrow()?t('Toca una capa per editar-la · Tria’n més des de Capes','Tap a layer to edit · Select more in Layers'):
     t('Maj + clic per seleccionar més capes · Doble clic per editar · Arrossega una foto per afegir-la','Shift-click for more layers · Double-click to edit · Drop in a photo');
@@ -83,6 +89,7 @@ function showDesign(source,templateIndex,onUse,draft) {
     notice(({
       'file-limit':t('El disseny és massa gran. Redueix les fotos abans de desar.','Design too large. Reduce the photos before saving.'),
       'layer-limit':t('Màxim de 80 capes.','Maximum of 80 layers.'),
+      'page-limit':t('Cada projecte admet fins a 64 pàgines.','Each project supports up to 64 pages.'),
       'photo-size':t('Tria PNG, JPEG o WebP de fins a 16 Mpx i 24 MB. Màxim de 32 Mpx en total.','Choose PNG, JPEG or WebP up to 16 MP and 24 MB. Maximum 32 MP in total.'),
       'clipboard':t('No s’ha pogut copiar. Pots descarregar el PNG.','Could not copy. You can download the PNG.'),
       'export':t('No s’ha pogut exportar.','Could not export.'),
@@ -137,6 +144,7 @@ function showDesign(source,templateIndex,onUse,draft) {
     // Bound interactive raster size independently of the full export.
     const width=Math.round(Math.min(d.width,Math.max(1,paper.clientWidth*(window.devicePixelRatio||1)*1.25)));
     const sizes=paint(canvas,d,assets,width);
+    film.schedule();
     position(l);
     const fit=$('[data-fit]');
     if(fit){
@@ -146,6 +154,7 @@ function showDesign(source,templateIndex,onUse,draft) {
     }
     button('projects').dataset.state=projectState(d);
     button('rewrite').disabled=!textSlots(d).length;
+    button('series').disabled=button('rewrite').disabled;
     button('undo').disabled=!hist.canUndo;
     button('redo').disabled=!hist.canRedo;
   }
@@ -174,9 +183,11 @@ function showDesign(source,templateIndex,onUse,draft) {
   }
   function inspector(keep=false){
     const wasOpen=keep&&props.querySelector('details[data-position]')?.open;
+    const effectsOpen=keep&&props.querySelector('details[data-effects]')?.open;
     const scroll=keep?props.scrollTop:0;
     props.innerHTML=ui.properties(doc(),selected(),ids);
     if(wasOpen&&props.querySelector('[data-position]'))props.querySelector('[data-position]').open=true;
+    if(effectsOpen&&props.querySelector('[data-effects]'))props.querySelector('[data-effects]').open=true;
     props.scrollTop=scroll;
   }
   function refresh(keep=false){
@@ -186,7 +197,7 @@ function showDesign(source,templateIndex,onUse,draft) {
     title.value=d.title;
     format.value=FORMATS.find(([,w,h])=>d.width===w&&d.height===h)?.[0]||'custom';
     $('[data-dim]').textContent=`${d.width} × ${d.height} px`;
-    inspector(keep);layers();fit();
+    film.update();inspector(keep);layers();fit();
   }
   function select(id,edit=false){
     hist.end();
@@ -231,8 +242,30 @@ function showDesign(source,templateIndex,onUse,draft) {
     panel('canvas');
   }
   function design(index){
-    const next=items[index];if(!next)return;
+    const next=items[index]||inspiration.get(index);if(!next)return;
+    if(pageCount(doc())>1){
+      const d=doc(),pages=pagesOf(d);
+      pages[pageIndex(d)]=changeFormat(next,d.width,d.height);
+      assets=new Map();commit(asBook(pages,pageIndex(d),d.title),null);panel('canvas');
+      return;
+    }
     commit({...next},null,null,true);panel('canvas');assets.clear();
+  }
+  async function turnPage(d,index,op){
+    if(!op&&(!Number.isInteger(index)||index<0||index>=pageCount(d)))return;
+    const next=op?changePage(d,op):viewPage(d,index);
+    if(next===d)return;
+    assetBudget(next);
+    const images=await preparePhotos(next,assets);
+    if(!dlg.open||doc()!==d)return;
+    assets=images;
+    if(op)commit(next,null);
+    else{
+      if(localEdits.has(d))localEdits.add(next);
+      if(downloaded.has(d))downloaded.add(next);
+      hist.view(editedFrom(d,next));ids.clear();multi=false;active=null;refresh();
+    }
+    panel('canvas');
   }
   async function run(fn){
     if(busy)return false;
@@ -327,9 +360,9 @@ function showDesign(source,templateIndex,onUse,draft) {
     downloaded.add(d);
     notice(t('Disseny descarregat. Torna’l a obrir per editar les capes.','Design downloaded. Reopen to edit its layers.'));
   }
-  function insertText(){
+  function insertText(text=t('El teu text','Your text')){
     const {width:w,height:h}=doc();
-    insert(layer('text',{text:t('El teu text','Your text'),x:w*.15,y:h*.42,w:w*.7,h:h*.16,
+    insert(layer('text',{text,x:w*.15,y:h*.42,w:w*.7,h:h*.16,
       size:Math.min(w,h)*.095,align:'center',weight:700,fill:'#131f3a'}));
     select(active,true);
   }
@@ -354,7 +387,8 @@ function showDesign(source,templateIndex,onUse,draft) {
     if(busy||drag)return;
     // Undo within this project can simply replace the pending snapshot.
     // Moving to a different project must drain the previous queue first.
-    const leaving=['projects','design','close','open','insert'].includes(action)||
+    const exploring=['ideas','ideasMobile','surprise'].includes(action);
+    const leaving=exploring||['projects','design','close','open','insert','series','myTemplates'].includes(action)||
       ((action==='undo'||action==='redo')&&!autosave.enabled(projectLink(hist.peek(action))));
     if(autosave.dirty()&&!autosave.error&&leaving){
       run(()=>autosave.flush()).then(()=>{
@@ -364,6 +398,59 @@ function showDesign(source,templateIndex,onUse,draft) {
       return;
     }
     if(['edit','library','canvas','layers'].includes(action)){panel(action);return;}
+    if(action==='pages'){
+      if(!value)film.update(true);else run(()=>turnPage(d,null,value));
+      return;
+    }
+    if(action==='goto'){run(()=>turnPage(d,id));return;}
+    if(action==='present'){presentPages(d,assets,t);return;}
+    if(action==='myTemplates'){
+      if(autosave.error){act('projects');return;}
+      run(async()=>{
+        const {openTemplates}=await import('./design-library.js');
+        if(!dlg.open)return;
+        openTemplates(d,assets,t,(next,pictures)=>{
+          if(!dlg.open||doc()!==d)return;
+          assets=pictures;localEdits.add(next);
+          commit(next,null,null,true);panel('canvas');
+          notice(t('Còpia nova · Fes servir «Adapta els textos» per personalitzar-la.',
+            'New copy · Use Adapt the text to personalize it.'));
+        },()=>act('ideas'));
+      });
+      return;
+    }
+    if(action==='series'){
+      if(autosave.error){act('projects');return;}
+      run(async()=>{
+        const {seriesDialog}=await import('./design-series-view.js');
+        if(!dlg.open)return;
+        seriesDialog(d,assets,t,next=>{
+          localEdits.add(next);
+          commit(next,null,null,true);panel('canvas');
+          notice(pageCount(next)+t(' pàgines creades en un projecte nou.',' pages created in a new project.'));
+        });
+      });
+      return;
+    }
+    if(exploring){
+      if(autosave.error){act('projects');return;}
+      run(async()=>{
+        const {openIdeas}=await import('./design-ideas.js');
+        if(!dlg.open)return;
+        openIdeas(d,t,(next,pictures,append)=>{
+          if(!dlg.open||doc()!==d)return;
+          if(append){
+            const book=insertPages(d,pagesOf(next).map(page=>changeFormat(page,d.width,d.height)));
+            assetBudget(book);assets=pictures;
+            commit(book,null);panel('canvas');return;
+          }
+          assets=pictures;localEdits.add(next);
+          commit(next,null,null,true);panel('canvas');
+          notice(t('Disseny nou · Desfés per recuperar l’anterior.','New design · Undo to restore the previous one.'));
+        },action==='surprise');
+      });
+      return;
+    }
     if(action==='undo'||action==='redo'){run(()=>travel(action));return;}
     if(ids.size>1&&['up','down','delete','duplicate'].includes(action)){
       const result=stackChange(d,ids,action);
@@ -376,6 +463,15 @@ function showDesign(source,templateIndex,onUse,draft) {
         if(!dlg.open)return;
         const pdf=await printDialog(d,assets,t);
         if(pdf)download(pdf,savedName(d)+'.pdf');
+        if(dlg.open)button('export').focus();
+      });
+      return;
+    }
+    if(['pptx','pptxFlat','zip'].includes(action)){
+      run(async()=>{
+        const {exportPackage}=await import('./design-package.js');
+        const file=await exportPackage(d,assets,t,action,$('[data-transparent]').checked);
+        if(file)download(file,savedName(d)+(action==='pptxFlat'?'-visual.pptx':'.'+action));
         if(dlg.open)button('export').focus();
       });
       return;
@@ -398,8 +494,25 @@ function showDesign(source,templateIndex,onUse,draft) {
       case 'page':select(null);panel('edit');break;
       case 'flip':dimensions(d.height,d.width);break;
       case 'design':design(id);break;
+      case 'earlierIdeas':inspiration.previous();break;
+      case 'laterIdeas':inspiration.next();break;
+      case 'remix':if(l?.kind==='art'&&l.seed!==undefined)patch({seed:crypto.getRandomValues(new Uint32Array(1))[0]});break;
+      case 'copyLayers':clip.copy();break;
+      case 'pasteLayers':clip.paste();break;
+      case 'repeatLayers':clip.repeat();break;
       case 'text':insertText();break;
       case 'rewrite':editTexts(d,assets,t,next=>{commit(next,null);panel('canvas');});break;
+      case 'elements':case 'moreElements':
+        run(async()=>{
+          const {elements}=await import('./design-elements.js');
+          if(dlg.open)elements(t,ui.names,item=>{if(dlg.open)insert(item);},d);
+        });break;
+      case 'toggleGradient':
+        if(l){
+          const gradient=l.gradient?'':(l.fill.toLowerCase()==='#ee6655'?'#704eee':'#ee6655');
+          patch({gradient,direction:l.direction??30});
+        }
+        break;
       case 'shape':if(SHAPES.includes(value))insertShape(value);break;
       case 'photo':case 'replace':
         replaceId=action==='replace'?l?.id:null;$('[data-file]').click();break;
@@ -468,6 +581,7 @@ function showDesign(source,templateIndex,onUse,draft) {
     if(field==='background')update({...d,background:value},el);
     else if(l&&!l.locked){
       let changes={[field]:value};
+      if((field==='outline'||field==='shadow')&&!l.accent)changes.accent=l.fill==='#ffffff'?'#153b59':'#ffffff';
       if(field.startsWith('ink-')){
         const colors=l.colors.slice();
         colors[Number(field.split('-')[1])]=value;
@@ -480,7 +594,7 @@ function showDesign(source,templateIndex,onUse,draft) {
         update(next,el);title.value=next.title;layers();
       }else update(patchLayer(d,l.id,changes),el);
     }
-    if(el.type==='color'&&$('[data-hex]'))$('[data-hex]').textContent=value.toUpperCase();
+    if(el.type==='color'&&['fill','background'].includes(field)&&$('[data-hex]'))$('[data-hex]').textContent=value.toUpperCase();
     draw();
   });
   dlg.addEventListener('focusout',e=>{
@@ -509,10 +623,12 @@ function showDesign(source,templateIndex,onUse,draft) {
     try{dimensions($('[data-field=width]').valueAsNumber,$('[data-field=height]').valueAsNumber);}
     catch(err){report(err);}
   });
-  dlg.addEventListener('paste',e=>{
-    e.stopPropagation();
-    const input=e.clipboardData?.files?.[0];
-    if(input){e.preventDefault();receive(input);}
+  const clip=layerClipboard(dlg,t,{
+    blocked:()=>busy||!!drag,doc,assets:()=>assets,ids:()=>ids.size?ids:new Set([active]),
+    notice,receive,run,text:insertText,remove:()=>act('delete'),
+    apply:(next,selected,pictures)=>{
+      assets=pictures;commit(next,selected);panel('canvas');paper.focus({preventScroll:true});
+    },
   });
   dlg.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();});
   dlg.addEventListener('drop',e=>{
@@ -609,6 +725,9 @@ function showDesign(source,templateIndex,onUse,draft) {
       selectMany(doc().layers.filter(l=>!l.hidden&&!l.locked).map(l=>l.id));
       paper.focus({preventScroll:true});return;
     }
+    if(!cmd&&(key==='pageup'||key==='pagedown')){
+      e.preventDefault();act('goto-'+Math.max(0,pageIndex(doc())+(key==='pageup'?-1:1)));return;
+    }
     const l=ids.size?boxOf(pickedLayers(doc(),ids)):selected();
     const shortcut=cmd?({z:e.shiftKey?'redo':'undo',y:'redo',d:'duplicate',o:'open','+':'in','=':'in','-':'out','0':'fit'})[key]:
       ({delete:'delete',backspace:'delete'})[key];
@@ -638,13 +757,13 @@ function showDesign(source,templateIndex,onUse,draft) {
   dlg.addEventListener('gregal-studio-resume',()=>{suspended=false;dlg.showModal();fit();});
   dlg.addEventListener('close',()=>{
     if(suspended||dlg.open)return;
-    observer.disconnect();hist.end();autosave.disable();
+    observer.disconnect();film.dispose();hist.end();autosave.disable();
     if(currentQueue===autosave)currentQueue=null;
     clearTimeout(toastTimer);cancelAnimationFrame(scheduled);
     dlg.remove();
   });
   function gallery(){
-    dlg.querySelectorAll('.ds-gallery canvas').forEach((el,i)=>paint(el,items[i],null,232));
+    dlg.querySelectorAll('.ds-classics canvas').forEach((el,i)=>paint(el,items[i],null,232));
     const fill=getComputedStyle(dlg).getPropertyValue('--ink').trim()||'#222222';
     dlg.querySelectorAll('.ds-shapes canvas').forEach((el,i)=>{
       const shape=SHAPES[i];
@@ -653,7 +772,7 @@ function showDesign(source,templateIndex,onUse,draft) {
   }
   dlg.showModal();panel('canvas');idle();refresh();gallery();observer.observe(viewport);
   paper.focus({preventScroll:true});
-  document.fonts?.ready.then(()=>{if(dlg.open){draw();gallery();}});
+  document.fonts?.ready.then(()=>{if(dlg.open){draw();gallery();inspiration.render();}});
   if(draft)commit(draft,null,null,true);
   else if(items[templateIndex])design(templateIndex);
   if(source||doc().layers.some(l=>l.kind==='photo'))run(async()=>{

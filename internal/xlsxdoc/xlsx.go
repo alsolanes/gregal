@@ -559,11 +559,14 @@ func addChart(f *excelize.File, sheet string, ch ChartSpec, i int, start string,
 	if h == 0 {
 		h = 320
 	}
+	axis := excelize.Font{Color: "334D60", Size: 10}
 	c := &excelize.Chart{
 		Type:   t,
 		Series: series,
 		Format: excelize.GraphicOptions{OffsetX: 10, OffsetY: 10},
-		Legend: excelize.ChartLegend{Position: "bottom"},
+		Legend: excelize.ChartLegend{Position: "bottom", Font: &axis},
+		XAxis:  excelize.ChartAxis{Font: axis},
+		YAxis:  excelize.ChartAxis{Font: axis},
 		Title:  excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: ch.Title}}},
 		PlotArea: excelize.ChartPlotArea{
 			ShowVal: t != excelize.Line && len(series)*rangeLen(series[0].Values) <= 12,

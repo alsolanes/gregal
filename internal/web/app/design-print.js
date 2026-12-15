@@ -1,5 +1,6 @@
 import { printPlan, cropMarks, PAPER, pagePDF, deflateCanvas } from './design-pdf.js';
-import { paintRegion } from './design-render.js';
+import { paintRegion, preparePhotos } from './design-render.js';
+import { pagesOf, pageIndex } from './design-pages.js';
 import { coverage } from './design-photo.js';
 import { changeFormat } from './design-model.js';
 import { bounds } from './design-selection.js';
@@ -59,13 +60,14 @@ function draw(canvas,doc,assets,plan,preview) {
   c.restore();
 }
 
-function controls(t) {
+function controls(t,count,current) {
   const options=entries=>entries.map(([key,text])=>`<option value="${key}">${text}</option>`).join('');
   const choice=(name,label,entries)=>`<label class="dd-choice">${label}<select name="${name}">${options(entries)}</select></label>`;
   return `<header><h2 id="ds-print-title">${t('PDF per imprimir','Print PDF')}</h2><small>PDF · RGB</small></header>
     <div class="dpc-stage"><canvas aria-label="${t('Vista prèvia del cartell','Poster preview')}"></canvas></div>
     <form class="dpc-sidebar">
       <section>
+        ${count>1?choice('range',t('Pàgines','Pages'),[['all',t('Totes','All')+' ('+count+')'],['current',t('Actual','Current')+' ('+current+')']]):''}
         ${choice('paper',t('Paper','Paper'),Object.keys(PAPER).map(k=>[k,k.includes('×')?k+' cm':k]))}
         ${choice('orientation',t('Orientació','Orientation'),[['auto',t('Automàtica','Automatic')],['portrait',t('Vertical','Portrait')],['landscape',t('Horitzontal','Landscape')]])}
         ${choice('fit',t('Encaix','Layout'),[['contain',t('Mostra-ho tot','Fit entire design')],['adapt',t('Adapta les capes','Reflow layers')],['cover',t('Omple i retalla','Fill and crop')]])}
@@ -91,7 +93,8 @@ export function printDialog(source,assets,t) {
   const dlg=document.createElement('dialog');
   dlg.className='ds-crop ds-print';
   dlg.setAttribute('aria-labelledby','ds-print-title');
-  dlg.innerHTML=controls(t);
+  const pages=pagesOf(source),index=pageIndex(source);
+  dlg.innerHTML=controls(t,pages.length,index+1);
   const el=s=>dlg.querySelector(s);
   const canvas=el('canvas'),form=el('form'),fields=form.elements;
   const save=el('[data-pdf=save]'),progress=el('progress');
@@ -109,8 +112,19 @@ export function printDialog(source,assets,t) {
       try{
         await document.fonts.ready;
         signal.throwIfAborted();
-        draw(full,doc,assets,plan,false);
-        const rgb=await deflateCanvas(full,signal,fraction=>{progress.value=fraction});
+        const selected=fields.range?.value==='all'?pagesOf(doc):[doc];
+        const rgb=[];
+        let bytes=0;
+        for(const [i,page] of selected.entries()){
+          signal.throwIfAborted();
+          const pictures=await preparePhotos(page,assets);
+          signal.throwIfAborted();
+          draw(full,page,pictures,plan,false);
+          const compressed=await deflateCanvas(full,signal,fraction=>{progress.value=(i+fraction)/selected.length;});
+          bytes+=compressed.length;
+          if(bytes>192*1024*1024)throw Error('file-limit');
+          rgb.push(compressed);
+        }
         if(!signal.aborted&&dlg.open){
           resolve(pagePDF(plan,rgb));
           dlg.close();
@@ -130,8 +144,10 @@ export function printDialog(source,assets,t) {
   // Make crop and bleed explicit. Turning on bleed switches to full bleed,
   // while selecting a nonzero margin switches it back off.
   function update(){
-    ({plan,doc,atRisk}=arrangePage(source,{paper:fields.paper.value,orientation:fields.orientation.value,
-      margin:Number(fields.margin.value),fit:fields.fit.value,dpi:Number(fields.dpi.value),marks:fields.marks.checked}));
+    const options={paper:fields.paper.value,orientation:fields.orientation.value,
+      margin:Number(fields.margin.value),fit:fields.fit.value,dpi:Number(fields.dpi.value),marks:fields.marks.checked};
+    ({plan,doc,atRisk}=arrangePage(source,options));
+    if(fields.range?.value==='all'&&!atRisk)atRisk=pages.some(p=>arrangePage(p,options).atRisk);
     el('[data-size]').textContent=`${plan.width} × ${plan.height} mm`;
     el('[data-pixels]').textContent=`${plan.pixelWidth} × ${plan.pixelHeight} px · ${plan.dpi} ppi`;
     el('[data-hint]').textContent=plan.bleed?

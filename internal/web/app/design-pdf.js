@@ -60,13 +60,18 @@ export function pagePDF(plan,rgb) {
   put('%PDF-1.4\n%');
   put(Uint8Array.of(230,227,207,211,10));
   obj('/Type /Catalog /Pages 2 0 R');
-  obj('/Type /Pages /Kids [3 0 R] /Count 1');
-  obj(`/Type /Page /Parent 2 0 R /MediaBox ${box(0,0,mediaWidth,mediaHeight)} `+
-    `/TrimBox ${box(border,border,width,height)} /BleedBox ${box(inset,inset,imageWidth,imageHeight)} `+
-    '/Resources << /XObject << /Poster 5 0 R >> >> /Contents 4 0 R');
-  obj('',encoder.encode(draw));
-  obj(`/Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} `+
-    '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode',rgb);
+  const pages=Array.isArray(rgb)?rgb:[rgb];
+  const refs=pages.map((_,i)=>(i*3+3)+' 0 R').join(' ');
+  obj(`/Type /Pages /Kids [${refs}] /Count ${pages.length}`);
+  for(const [i,image] of pages.entries()){
+    const n=i*3+3;
+    obj(`/Type /Page /Parent 2 0 R /MediaBox ${box(0,0,mediaWidth,mediaHeight)} `+
+      `/TrimBox ${box(border,border,width,height)} /BleedBox ${box(inset,inset,imageWidth,imageHeight)} `+
+      `/Resources << /XObject << /Poster ${n+2} 0 R >> >> /Contents ${n+1} 0 R`);
+    obj('',encoder.encode(draw));
+    obj(`/Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} `+
+      '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode',image);
+  }
   const xref=length,count=offsets.length+1;
   put(`xref\n0 ${count}\n0000000000 65535 f \n`);
   for(const n of offsets)put(`${String(n).padStart(10,'0')} 00000 n \n`);

@@ -34,6 +34,20 @@ async function check(p,port){
   await p.evaluate(()=>window.gregalDesign());
   await d.waitFor({state:'visible'});
   await noOverflow();
+  // Body typography must not change the case or metrics of the exported text.
+  await canvas.evaluate(async el=>{
+    const {FONTS}=await import('/app/design-model.js');
+    const preview=el.getContext('2d'),output=document.createElement('canvas').getContext('2d');
+    if(getComputedStyle(el).fontFeatureSettings!=='normal')throw Error('UI font features leaked into the preview');
+    preview.save();
+    try{
+      for(const [name,font] of Object.entries(FONTS)){
+        preview.font=output.font='800 52px '+font;
+        const title='La balena blava · Llimona';
+        if(preview.measureText(title).width!==output.measureText(title).width)throw Error('Export font mismatch: '+name);
+      }
+    }finally{preview.restore();}
+  });
   for(let n=0;n<6;n++){
     await b('design-'+n).click();
     assert.ok((await pixels()).length>3000);
@@ -111,6 +125,18 @@ async function check(p,port){
   await copy.locator('[data-apply]:enabled').waitFor();
   assert.equal(await copy.locator('.dc-inputs textarea').nth(2).inputValue(),'Far de Roses');
   assert.match(await copy.locator('[role=status]').innerText(),/places limitades/);
+  assert.equal(await copy.locator('[data-changes]').getAttribute('aria-pressed'),'true');
+  const rows=copy.locator('.dc-row'),affected=copy.locator('.dc-row:visible');
+  const total=await affected.count();
+  assert.ok(total>1);
+  await rows.nth(0).locator('.dc-before button').click();
+  assert.equal(await affected.count(),total-1);
+  await copy.locator('[data-all]').click();
+  assert.equal(await affected.count(),6);
+  assert.equal(await rows.nth(0).locator('.dc-before').isVisible(),false);
+  const detail=rows.nth(5).locator('textarea');
+  await detail.fill('8 H · PLACES LIMITADES');
+  assert.doesNotMatch(await copy.locator('[role=status]').innerText(),/places limitades/);
   await copy.locator('[data-apply]').click();
   assert.equal((await doc()).title,'Far de Roses');
   await b('undo').click();

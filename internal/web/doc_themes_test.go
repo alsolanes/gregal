@@ -170,7 +170,7 @@ func TestDocThemesImportWordTemplate(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 	st, _ := gdocs.Open(s.cwd)
-	d, _ := st.Create("Carta", "# Benvinguda\n\nHola", gdocs.AuthorAgent)
+	d, _ := st.Create("Benvinguda", "# Benvinguda\n\nHola", gdocs.AuthorAgent)
 	if _, err := st.SetTheme(d.ID, "office-carta", gdocs.AuthorUser); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestDocThemesImportWordTemplate(t *testing.T) {
 	}
 	doc, _ := ooxml.OpenDocx(pk)
 	text := ooxml.ParaTextAll(doc.Body)
-	if strings.Contains(text, "TEXT DE LA PLANTILLA") || !strings.Contains(text, "Benvinguda") {
+	if strings.Contains(text, "TEXT DE LA PLANTILLA") || strings.Count(text, "Benvinguda") != 1 {
 		t.Fatalf("%s", text)
 	}
 

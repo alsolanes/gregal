@@ -190,7 +190,7 @@ func (r *odfReader) tree(name string) (*ooxml.Node, error) {
 		}
 		var next []*ooxml.Node
 		for _, n := range queue {
-			if n.Name == "style:style" || strings.HasPrefix(n.Name, "number:") && n.Has("style:name") {
+			if n.Name == "style:style" || n.Name == "text:list-style" || strings.HasPrefix(n.Name, "number:") && n.Has("style:name") {
 				r.styles[n.Get("style:name")] = n
 			}
 			next = append(next, n.Children...)
@@ -237,6 +237,9 @@ func readOpenDocument(format string, data []byte, image ooxml.ImageFunc, paper *
 		return nil, md, e
 	case "ods":
 		sheets, e := r.sheets(body)
+		if e == nil {
+			r.restoreWorksheetViews(sheets)
+		}
 		return sheets, "", e
 	case "odp":
 		pages, e := r.slides(body)
