@@ -68,7 +68,7 @@ function types(p,rect,unit,fields,rule){
   for(const k of items){
     const h=content*weights[k]/total;
     const data={
-      title:{font,weight:serif||font==='impact'?500:font==='mono'?700:900,size:Math.min(unit*.205,h),
+      title:{font,italic:p.titleItalic===true,weight:serif||font==='impact'?500:font==='mono'?700:900,size:Math.min(unit*.205,h),
         tracking:font==='impact'?.006:font==='mono'?-.035:-.029,leading:1},
       eyebrow:{font:'sans',weight:700,size:unit*.029,tracking:.13,fill:readable(paper,accent)},
       subtitle:{font:serif?'serif':'sans',italic:serif,weight:serif?400:600,size:unit*.053,leading:1.09},

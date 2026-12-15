@@ -2,7 +2,7 @@ import { colorCode, FONTS } from './design-model.js';
 import { hex, contrast, readable, mix } from './design-inspiration.js';
 import { PRINTS } from './design-prints.js';
 import { respectBrief } from './design-text.js';
-import { visualMode } from './design-layout.js';
+import { headlineStyle, typeRequest, visualMode } from './design-layout.js';
 
 const subjects=[
   ['Sal de mar','Sea salt','Paisatges sonors','Soundscapes','Un viatge per la costa','A journey along the coast','landscape'],
@@ -109,15 +109,17 @@ export function directions(options,r){
   const align=['center','left','right'].includes(plan?.align)?plan.align:choose(['left','center','left'],r);
   const base=reference?.colors||plan?.colors;
   const visual=options.artwork?'image':visualMode(plan,options.art);
+  const typography=options.typeRequest??typeRequest(options);
   const positions=placements(width/height,reference?.placement||plan?.placement,r);
   return positions.map((placement,i)=>{
     const alt=choose(alternatives,r);
     alternatives.splice(alternatives.indexOf(alt),1);
     const motif=i===0||i===2?primary:alt;
-    const font=i===0||i===3?preferred:choose(fonts.filter(f=>f!==preferred),r);
+    const candidate=i===0||i===3?preferred:choose(fonts.filter(f=>f!==preferred),r);
+    const title=headlineStyle({title:{font:candidate}},typography).title;
     const blueprint=options.blueprints?.[i];
     const colors=palette(r,plain(options.refine||style+' '+(options.brief||'')),blueprint?.colors||base,blueprint?0:i);
-    return {...copy,visual,blueprint,motif,font,colors,placement,density:reference?.density||plan?.density,
+    return {...copy,visual,blueprint,motif,font:title.font,titleItalic:title.italic,colors,placement,density:reference?.density||plan?.density,
       align:i===0?align:i===1?'center':i===2?'left':choose(['right','left'],r),
       marks:i===0||i===3?plan?.marks:undefined};
   });

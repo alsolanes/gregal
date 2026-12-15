@@ -3,10 +3,11 @@ import { asBook } from './design-pages.js';
 import { paint, embedImage, preparePhotos } from './design-render.js';
 import { missingDetails, textSlots } from './design-text.js';
 import { createSeries, randomSeed } from './design-compose.js';
+import { keepPlace } from './design-brief.js';
 import { ideasView, styleHints } from './design-ideas-view.js';
 import { referencePicker } from './design-references.js';
 import { copyOf, reviewCopy } from './design-proof.js';
-import { headlineStyle, layoutInput, preserveLayout } from './design-layout.js';
+import { headlineStyle, layoutInput, preserveLayout, typeRequest } from './design-layout.js';
 import { refineDialog } from './design-refine.js';
 import { saveTemplate } from './design-library.js';
 
@@ -215,7 +216,7 @@ export function openIdeas(doc,t,apply,showResults=false){
       const data=await modelCall('layout',{...request,target:chat.target},signal);
       const result=await data.json();
       if(!Array.isArray(result.designs)||!result.designs.length)throw Error('422');
-      items=result.designs.slice(0,4).map(b=>headlineStyle(b,change?.note||state.options.style));
+      items=result.designs.slice(0,4).map(b=>headlineStyle(b,change?.note||typeRequest(state.options)));
     }catch(error){
       if(signal.aborted||change||error.message==='409')throw error;
       return false;
@@ -227,6 +228,7 @@ export function openIdeas(doc,t,apply,showResults=false){
       options.blueprints=items.map(d=>preserveLayout(base,d,change.keep));
       options.plan={...options.plan,motif:current.motif,font:current.font,align:current.align,placement:current.placement};
       options.refine=change.keep.colors?'':change.note;
+      if(!change.keep.font)options.typeRequest=change.note;
     }
     const cards=createSeries(options);
     if(!cards.some(c=>c.directed)){
@@ -253,9 +255,10 @@ export function openIdeas(doc,t,apply,showResults=false){
         stage(0,count>1?t(`Preparant el fil de les ${count} pàgines…`,`Planning the ${count}-page story…`):
           t('Creant els textos i la paleta…','Designing the copy and palette…'));
         const res=await modelCall('ideas',{...args,target:chat.target,variation:seed},signal);
-        const plan=await res.json();
+        const draft=await res.json();
         if(signal.aborted)return;
-        if(!isPlan(plan,count))throw Error('422');
+        if(!isPlan(draft,count))throw Error('422');
+        const plan=keepPlace(draft,args.brief);
         push({...args,plan,seed,artwork:photo?.artwork},t('Disseny IA','AI design'),photo?.assets,0,plan.illustration);
         if(chat.layout)adapted=!await arrange(signal,null);
         if(signal.aborted)return;

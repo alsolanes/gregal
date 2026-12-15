@@ -52,7 +52,7 @@ async function run(p,port){
     await p.locator('.di-lab[aria-busy=false]').waitFor();
   };
   await d.waitFor();await b('ideas').click();
-  await el('#di-brief').fill('Títol «Trama». Girona.');
+  await el('#di-brief').fill('Títol «Trama». Lloc: Girona.');
   assert.equal(await el('#di-art-mode').inputValue(),'auto');
   await make();
   assert.deepEqual(calls.map(c=>c.name),['ideas','layout','illustration']);
@@ -73,6 +73,7 @@ async function run(p,port){
   const chosen=await read(),title=chosen.layers.find(l=>l.text==='Trama');
   assert.equal(title.font,'impact');assert.equal(title.w,1080*.92);
   assert.equal(chosen.background,plan.colors[0]);
+  assert.equal(chosen.layers.filter(l=>l.text?.includes('Girona')).length,1);
   assert.equal(chosen.layers.find(l=>l.kind==='photo').mask,'arch');
   await b('myTemplates').click();
   const use=templates.locator('[data-open]');

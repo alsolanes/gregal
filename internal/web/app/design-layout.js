@@ -136,11 +136,17 @@ export function preserveLayout(current,next,keep){
 
 // Make an explicit single title treatment win over the model's favorite
 // fallback. Leave mixed title/body instructions to the art director.
+export function typeRequest({style='',brief=''}){
+  if(style.trim())return style;
+  const text=brief.replace(/[«“"][^»”"\n]*[»”"]/gu,'');
+  return /\b(?:lletra|tipograf\p{L}*|font|typeface|letra|headline|titular)\b/iu.test(text)?text:'';
+}
+
 export function headlineStyle(blueprint,request){
   if(!blueprint?.title||!request)return blueprint;
-  const text=request.toLocaleLowerCase().replace(/sans[- ]serif|sense serif[a]?/gu,'sans');
+  const text=request.toLowerCase().replace(/(?:sans[- ]|(?:sense|sin|without) )serif[ae]?s?\b|(?:de )?(?:pal sec|palo seco)\b|sense remats?\b/gu,'sans');
   const families=[
-    ['sans',/\bsans\b/],['serif',/\bserifa?\b/],['mono',/\bmono(?:spaced?)?\b/],
+    ['sans',/\bsans\b/],['serif',/\b(?:serif[ae]?s?|amb remats?)\b/],['mono',/\bmono(?:spaced?)?\b/],
     ['impact',/\bimpact\b/],['classic',/\btimes new roman\b/],
   ].filter(([,test])=>test.test(text));
   const title={...blueprint.title};

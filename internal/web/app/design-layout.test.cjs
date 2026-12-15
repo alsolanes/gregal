@@ -90,7 +90,50 @@ test('explicit headline style wins and conflicting font instructions leave the c
   const headline=headlineStyle(blue,'Títol en serif i cursiva');
   assert.equal(headline.title.font,'serif');assert.ok(headline.title.italic);
   assert.equal(headlineStyle(blue,'Sans-serif').title.font,'sans');
+  for(const style of ['Tipografia de pal sec','Sense serifes','Palo seco','Sin serifas','Sans serif']){
+    assert.equal(headlineStyle(blue,style).title.font,'sans',style);
+  }
+  for(const style of ['Titular amb serifs de gran contrast','amb serifes','amb remats','serifas']){
+    assert.equal(headlineStyle(blue,style).title.font,'serif',style);
+  }
   assert.equal(headlineStyle(blue,'Sans i serif').title.font,blue.title.font);
+});
+
+test('explicit type also applies to every locally composed variant',async()=>{
+  const [,{createSeries}]=await modules;
+  for(const [style,brief,font,italic] of [
+    ['','Vull un cartell amb lletra de pal sec','sans',false],
+    ['Titular amb serifs i cursiva','Trama','serif',true],
+  ]){
+    const cards=createSeries({...config,style,brief,blueprints:undefined});
+    for(const c of cards){
+      const layer=c.doc.layers.find(l=>l.text==='Trama');
+      assert.equal(layer.font,font);
+      assert.equal(layer.italic,italic);
+    }
+  }
+});
+
+test('restore only unambiguous venues before layout, with no second copy or invented facts',async()=>{
+  const {keepPlace,briefPlace}=await import('./design-brief.js');
+  const prompt='Cartell per a una fira de llibres a Girona, títol «Lletres al riu». 18 de maig a les 11 h. Entrada lliure.';
+  const draft={title:'Lletres al riu',detail:'18 de maig a les 11 h · Entrada lliure'};
+  const result=keepPlace(draft,prompt);
+  assert.equal(result.detail,'Girona · '+draft.detail);
+  assert.equal(keepPlace(result,prompt),result);
+  assert.equal(briefPlace('Mercat de llavors. La Bisbal, 3 de març, de 10 a 14 h.'),'La Bisbal');
+  assert.equal(briefPlace('Fira. Lloc: Plaça del Mercat.'),'Plaça del Mercat');
+  assert.equal(briefPlace('Trobada. Vilanova i la Geltrú, 15 de maig.'),'Vilanova i la Geltrú');
+  assert.equal(briefPlace('Teatre a L’Escala, 3 d’abril.'),'L’Escala');
+  assert.equal(briefPlace('Concert. Venue: Central Park.'),'Central Park');
+  for(const text of ['Dissabte, 14 de març','Disseny. Girona, 3 capes.','Cartell per a Girona, títol «Ciutat».',
+    'Fira. Lloc: Girona. Lloc: Salt.', 'Títol «Fira a Girona, 3 de maig».','Lloc: Girona. No indiquis el lloc.',
+    'Concert. Girona, 20 de març. Només títol.']){
+    assert.equal(briefPlace(text),'',text);
+  }
+  for(const copy of [{...draft,subtitle:'GIRONA'},{...draft,following:[draft]},{...draft,items:['Girona | 5 €']}]){
+    assert.equal(keepPlace(copy,prompt),copy);
+  }
 });
 
 test('refinement locks apply locally, and model input contains only text and editorial settings',async()=>{
