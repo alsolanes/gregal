@@ -1,3 +1,6 @@
+import { PRINTS } from './design-prints.js';
+import { masks, symbols } from './design-symbols.js';
+import { asBook, pagesOf, portableDesign, readBook, sameDesign, MAX_IMAGES } from './design-pages.js';
 // Documents use output pixels. CSS scale and selection are UI state only.
 // The file format has no HTML, executable commands, paths or remote resources.
 export const FORMATS = [
@@ -13,10 +16,16 @@ export const FONTS = {
   mono: '"IBM Plex Mono", Consolas, monospace',
   display: '"Arial Black", Arial, sans-serif',
   classic: '"Times New Roman", Georgia, serif',
+  impact: 'Impact, "Arial Narrow", sans-serif',
+  humanist: '"Trebuchet MS", Verdana, sans-serif',
+  slab: 'Rockwell, "Bookman Old Style", Georgia, serif',
+  book: '"Palatino Linotype", Palatino, Georgia, serif',
+  script: '"Segoe Script", "Brush Script MT", cursive',
+  round: '"Arial Rounded MT Bold", "Trebuchet MS", sans-serif',
 };
-export const SHAPES = ['rect','circle','line','star','petals','arch','triangle','cross'];
+export const SHAPES = ['rect','circle','line','star','petals','arch','triangle','cross',...Object.keys(symbols)];
 export const PHOTO_DEFAULTS = { zoom:1,panX:.5,panY:.5,radius:0,turns:0,flipX:false,flipY:false,mask:'rect',light:100,contrast:100,saturation:100 };
-export const ART = ['coast','record','citrus','garden','ribbon'];
+export const ART = ['coast','record','citrus','garden','ribbon',...PRINTS];
 export const LIMITS = { layers:80, text:2400, side:4096, file:24*1024*1024, photos:12, pixels:16e6 };
 export const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
 export const colorCode = s => typeof s === 'string' && /^#[\da-f]{6}$/i.test(s);
@@ -43,6 +52,11 @@ export function newDesign(title,width=1080,height=1350,background='#fff8e6',laye
 export function readDesign(raw) {
   valid(validString(raw,LIMITS.file));
   const d=JSON.parse(raw);
+  return d?.version===2?readBook(d,readPage,validImage):readPage(d);
+}
+
+const validImage=source=>validString(source,LIMITS.file)&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+={0,2}$/i.test(source);
+function readPage(d,sources) {
   valid(d && d.version===1 && validString(d.title,100) && colorCode(d.background));
   valid([d.width,d.height].every(n=>Number.isInteger(n) && between(n,128,LIMITS.side)) && d.width*d.height<=LIMITS.pixels);
   valid(Array.isArray(d.layers) && d.layers.length<=LIMITS.layers);
@@ -55,6 +69,23 @@ export function readDesign(raw) {
     // Copy known properties only, including after a file from another device.
     for(const k of Object.keys(item)) if (Object.hasOwn(v,k)) item[k]=v[k];
     if(item.kind==='shape') valid(SHAPES.includes(item.shape));
+    if(item.kind==='shape'||item.kind==='text'){
+      if(v.gradient!==undefined){
+        valid(v.gradient===''||colorCode(v.gradient));
+        item.gradient=v.gradient;
+      }
+      if(v.direction!==undefined){
+        valid(between(v.direction,-360,360));
+        item.direction=v.direction;
+      }
+    }
+    if(item.kind==='text'){
+      for(const field of ['outline','shadow']){
+        if(v[field]===undefined)continue;
+        valid(between(v[field],0,.25));item[field]=v[field];
+      }
+      if(v.accent!==undefined){valid(colorCode(v.accent));item.accent=v.accent;}
+    }
     if(item.kind==='shape'||item.kind==='photo') valid(between(item.radius,0,32768));
     if(item.kind==='text'){
       valid(validString(item.text,LIMITS.text)&&typeof item.font==='string'&&Object.hasOwn(FONTS,item.font));
@@ -63,12 +94,19 @@ export function readDesign(raw) {
     }
     if(item.kind==='art'){
       valid(ART.includes(item.art)&&Array.isArray(item.colors)&&item.colors.length===5&&item.colors.every(colorCode));
+      if(PRINTS.includes(item.art)){
+        valid(Number.isInteger(v.seed)&&between(v.seed,0,4294967295));
+        item.seed=v.seed;
+      }
     }
     if(item.kind==='photo'){
-      valid(['rect','oval','arch'].includes(item.mask)&&[0,1,2,3].includes(item.turns)&&bool(item.flipX)&&bool(item.flipY));
+      valid(['rect','oval','arch',...masks].includes(item.mask)&&[0,1,2,3].includes(item.turns)&&bool(item.flipX)&&bool(item.flipY));
       valid(between(item.light,35,165)&&between(item.contrast,35,165)&&between(item.saturation,0,200));
       valid(between(item.zoom,1,5)&&between(item.panX,0,1)&&between(item.panY,0,1));
-      valid(validString(item.source,LIMITS.file)&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+={0,2}$/i.test(item.source));
+      if(sources){
+        valid(sources.has(item.source));
+        item.source=sources.get(item.source);
+      }else valid(validImage(item.source));
       pictures.add(item.source);
       valid(pictures.size<=LIMITS.photos);
     }
@@ -86,8 +124,11 @@ export function historyOf(doc) {
     const assets=new Set();
     let size=0;
     for(let i=past.length;i>=0;i--){
-      for(const l of (i===past.length?present:past[i]).layers) if(l.kind==='photo'&&!assets.has(l.source)){
-        size+=l.source.length;assets.add(l.source);
+      const state=i===past.length?present:past[i];
+      for(const page of [state,...(state.otherPages||[])]){
+        for(const l of page.layers) if(l.kind==='photo'&&!assets.has(l.source)){
+          size+=l.source.length;assets.add(l.source);
+        }
       }
       if(size>LIMITS.file*2 || past.length-i>60) {past.splice(0,i+1);break;}
     }
@@ -98,6 +139,10 @@ export function historyOf(doc) {
     get canRedo(){return future.length>0;},
     peek(action){return (action==='undo'?past:future).at(-1);},
     end(){group=null;},
+    view(next){
+      if(!sameDesign(present,next))throw Error('design-format');
+      present=next;group=null;
+    },
     commit(next,gesture=null){
       if(next===present)return;
       if(gesture===null || group!==gesture)past.push(present);
@@ -115,6 +160,7 @@ export function patchLayer(d,id,patch) {
 
 export function changeFormat(doc,width,height) {
   if(doc.width===width && doc.height===height)return doc;
+  if(doc.otherPages)return asBook(pagesOf(doc).map(p=>changeFormat(p,width,height)),doc.pageIndex);
   const sx=width/doc.width, sy=height/doc.height;
   // Scale relative to the same design grid in both directions. Repeatedly
   // switching between story, wide, square and poster must not shrink type.
@@ -214,13 +260,24 @@ export function backgroundPhoto(doc,id){
 }
 
 export function projectFile(doc){
-  const content=JSON.stringify(doc);
+  const content=JSON.stringify(portableDesign(doc));
   if(content.length>LIMITS.file)throw Error('file-limit');
   const data=new Blob([content],{type:'application/json'});
   if(data.size>LIMITS.file)throw Error('file-limit');
   return data;
 }
 export function assetBudget(doc) {
+  if(doc.otherPages){
+    const all=new Set();
+    let size=0;
+    for(const page of pagesOf(doc)){
+      const images=new Set(page.layers.filter(l=>l.kind==='photo').map(l=>l.source));
+      if(images.size>LIMITS.photos)throw Error('file-limit');
+      for(const src of images)if(!all.has(src)){all.add(src);size+=src.length;}
+    }
+    if(all.size>MAX_IMAGES||size>LIMITS.file-1536*1024)throw Error('file-limit');
+    return;
+  }
   const pictures=new Set();
   let total=0;
   for(const l of doc.layers){

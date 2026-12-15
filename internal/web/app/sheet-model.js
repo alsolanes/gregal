@@ -158,7 +158,7 @@
       return fixedC+column(p.c)+fixedR+p.r;
     });
   }
-  function delimited(s){
+  function delimited(s,delimiter='\t',strict=false){
     if(s.length>4*1024*1024)throw new RangeError('range');
     const rows=[[]];
     let v='',quoted=false,fields=0;
@@ -174,7 +174,7 @@
         else if(ch==='"')quoted=false;
         else v+=ch;
       }else if(ch==='"'&&!v)quoted=true;
-      else if(ch==='\t')push();
+      else if(ch===delimiter)push();
       else if(ch==='\r'||ch==='\n'){
         push();
         if(ch==='\r'&&s[i+1]==='\n')i++;
@@ -182,6 +182,7 @@
         rows.push([]);
       }else v+=ch;
     }
+    if(quoted&&strict)throw new RangeError('columns');
     push();
     return rows;
   }

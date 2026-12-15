@@ -152,6 +152,7 @@ func (r *odfReader) paragraphs(root *ooxml.Node, md bool) (string, error) {
 
 func (r *odfReader) document(body *ooxml.Node) (string, error) {
 	var parts []string
+	var markers []string
 	var walk func(*ooxml.Node, int) error
 	walk = func(n *ooxml.Node, depth int) error {
 		if len(parts) > 20000 {
@@ -185,7 +186,11 @@ func (r *odfReader) document(body *ooxml.Node) (string, error) {
 					level, _ := strconv.Atoi(n.Get("text:outline-level"))
 					text = strings.Repeat("#", max(1, min(6, level))) + " " + text
 				} else if depth > 0 || st == "Bullet" {
-					text = strings.Repeat("  ", max(0, depth-1)) + "- " + text
+					mark := "- "
+					if depth > 0 {
+						mark = markers[depth-1]
+					}
+					text = strings.Repeat("  ", max(0, depth-1)) + mark + text
 				} else if st == "Quote" {
 					text = "> " + text
 				} else if st == "Code" {
@@ -222,10 +227,29 @@ func (r *odfReader) document(body *ooxml.Node) (string, error) {
 			}
 		case "text:table-of-content":
 			parts = append(parts, "[TOC]")
-		case "office:text", "text:list", "text:list-item", "text:section", "draw:frame", "draw:text-box":
-			if n.Name == "text:list" {
-				depth++
+		case "text:list":
+			start := len(parts)
+			style := r.styles[n.Get("text:style-name")]
+			ordered := style.Child("text:list-level-style-number") != nil
+			markers = append(markers, "- ")
+			ordinal := 0
+			for _, child := range n.Elems() {
+				if child.Name == "text:list-item" && ordered {
+					ordinal++
+					if v, err := strconv.Atoi(child.Get("text:start-value")); err == nil && v > 0 && v < 1000000 {
+						ordinal = v
+					}
+					markers[depth] = strconv.Itoa(ordinal) + ". "
+				}
+				if e := walk(child, depth+1); e != nil {
+					return e
+				}
 			}
+			markers = markers[:depth]
+			if start < len(parts) {
+				parts = append(parts[:start], strings.Join(parts[start:], "\n"))
+			}
+		case "office:text", "text:list-item", "text:section", "draw:frame", "draw:text-box":
 			for _, c := range n.Elems() {
 				if e := walk(c, depth); e != nil {
 					return e
@@ -393,6 +417,34 @@ func (r *odfReader) sheets(body *ooxml.Node) ([]Block, error) {
 	return out, nil
 }
 
+func (r *odfReader) slideDrawing(n *ooxml.Node, text string) (ooxml.SlideShape, bool) {
+	s, ok := ooxml.NamedDrawing(n.Get("draw:name"))
+	if !ok {
+		return s, false
+	}
+	mm := func(key string) float64 { return odfMillimetres(n.Get("svg:" + key)) }
+	s.Text = text
+	if s.Type == "line" {
+		s.X, s.Y = mm("x1")/280, mm("y1")/157.5
+		s.W, s.H = mm("x2")/280-s.X, mm("y2")/157.5-s.Y
+	} else {
+		s.X, s.Y = mm("x")/280, mm("y")/157.5
+		s.W, s.H = mm("width")/280, mm("height")/157.5
+	}
+	if props := r.styles[n.Get("draw:style-name")].Child("style:graphic-properties"); props != nil {
+		s.Fill = props.Get("draw:fill-color")
+		if props.Get("draw:fill") == "none" {
+			s.Fill = "none"
+		}
+		s.Line = props.Get("svg:stroke-color")
+	}
+	return s, ooxml.CheckShapes([]ooxml.SlideShape{s}) == nil
+}
+
+func odfFrameBox(node *ooxml.Node) ooxml.SlideBox {
+	return ooxml.SlideBox{X: odfMillimetres(node.Get("svg:x")) / 280, Y: odfMillimetres(node.Get("svg:y")) / 157.5, W: odfMillimetres(node.Get("svg:width")) / 280, H: odfMillimetres(node.Get("svg:height")) / 157.5}
+}
+
 func (r *odfReader) slides(body *ooxml.Node) ([]Block, error) {
 	var out []Block
 	for _, page := range body.Elems("draw:page") {
@@ -400,7 +452,15 @@ func (r *odfReader) slides(body *ooxml.Node) ([]Block, error) {
 			return nil, errors.New("too many slides")
 		}
 		slide := ooxml.SlideSpec{Layout: "content"}
+		_, hint, gregal := strings.Cut(page.Get("draw:name"), " · Gregal ")
+		if props := r.styles[page.Get("draw:style-name")].Child("style:drawing-page-properties"); props != nil {
+			color := props.Get("draw:fill-color")
+			if color != "" && color != "#FFFFFF" && ooxml.CheckBackground(&ooxml.SlideBackground{Color: color}) == nil {
+				slide.Background = &ooxml.SlideBackground{Color: color}
+			}
+		}
 		var bodyParts []string
+		objects := map[string]bool{}
 		for _, node := range page.Elems() {
 			if node.Name == "presentation:notes" {
 				text, e := r.paragraphs(node, false)
@@ -412,6 +472,23 @@ func (r *odfReader) slides(body *ooxml.Node) ([]Block, error) {
 			}
 			if node.Get("presentation:placeholder") == "true" {
 				continue
+			}
+			if img := node.First("draw:image"); img != nil && node.Get("draw:name") == "background" {
+				if slide.Background == nil {
+					slide.Background = &ooxml.SlideBackground{}
+				}
+				slide.Background.Image = r.picture(img)
+				continue
+			}
+			if _, role, manual := ooxml.FrameRole(node.Get("draw:name")); role == "visual" && manual {
+				slide.SetNamedBox(role, odfFrameBox(node))
+			}
+			if obj := node.Child("draw:object"); obj != nil && slide.Chart == nil && len(objects) < 12 {
+				if sub, chart := r.chartPart(obj, objects); chart != nil {
+					if slide.Chart = sub.slideChart(chart); slide.Chart != nil {
+						continue
+					}
+				}
 			}
 			if img := node.First("draw:image"); img != nil && slide.Image == "" {
 				slide.Image = r.picture(img)
@@ -428,6 +505,10 @@ func (r *odfReader) slides(body *ooxml.Node) ([]Block, error) {
 			if e != nil {
 				return nil, e
 			}
+			if shape, ok := r.slideDrawing(node, text); ok && len(slide.Shapes) < 50 {
+				slide.Shapes = append(slide.Shapes, shape)
+				continue
+			}
 			if strings.TrimSpace(text) == "" {
 				continue
 			}
@@ -435,11 +516,22 @@ func (r *odfReader) slides(body *ooxml.Node) ([]Block, error) {
 			if role == "" {
 				role = node.Get("draw:name")
 			}
+			if layout, key, moved := ooxml.FrameRole(role); key != "" {
+				role = key
+				hint, gregal = layout, true
+				if moved {
+					slide.SetNamedBox(role, odfFrameBox(node))
+				}
+			}
 			switch role {
 			case "title":
 				slide.Title = text
 			case "subtitle":
 				slide.Subtitle = text
+			case "left_title":
+				slide.LeftTitle = text
+			case "right_title":
+				slide.RightTitle = text
 			case "left":
 				slide.Left = text
 			case "right":
@@ -457,6 +549,9 @@ func (r *odfReader) slides(body *ooxml.Node) ([]Block, error) {
 			}
 		}
 		slide.Body = strings.Join(bodyParts, "\n")
+		if gregal {
+			slide.RestoreBullets()
+		}
 		switch {
 		case slide.Left != "" || slide.Right != "":
 			slide.Layout = "two_columns"
@@ -466,6 +561,12 @@ func (r *odfReader) slides(body *ooxml.Node) ([]Block, error) {
 			slide.Layout = "image"
 		case slide.Subtitle != "" && slide.Body == "":
 			slide.Layout = "title"
+		}
+		if gregal && ooxml.SlideLayout(hint) {
+			switch hint {
+			case "title", "section", "closing", "title_only", "comparison", "blank":
+				slide.Layout = hint
+			}
 		}
 		if !ooxml.SlideLayout(slide.Layout) {
 			slide.Layout = "content"

@@ -128,6 +128,29 @@ func TestInlineMDMarks(t *testing.T) {
 	}
 }
 
+func TestExternalCalloutOnBigNumber(t *testing.T) {
+	p := NewPptx(GetTheme(""), "Edició externa")
+	spec := DeckSpec{Slides: []SlideSpec{{Layout: "big_number", Title: "Evolució", Number: "240", Caption: "Visites"}}}
+	if _, err := p.BuildSlides(spec); err != nil {
+		t.Fatal(err)
+	}
+	slide := p.SlideParts()[0]
+	if _, err := p.AddTextBox(slide, Box{900000, 5500000, 4900000, 500000}, "Revisat a Girona", TextOpts{Size: 1800}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := PptxSlides(p.Pkg, nil)
+	if err != nil || len(out) != 1 {
+		t.Fatalf("read slides: %v / %v", out, err)
+	}
+	sl := out[0]
+	text := strings.Join([]string{sl.Body, sl.Left, sl.Right, sl.Caption, sl.Number}, " ")
+	for _, word := range []string{"240", "Visites", "Revisat a Girona"} {
+		if !strings.Contains(text, word) {
+			t.Fatalf("lost external or original text %q: %+v", word, sl)
+		}
+	}
+}
+
 // Una presentació feta pel constructor torna a diapositives amb el mateix
 // layout, els textos, la taula, el gràfic, la imatge i les notes.
 func TestPptxSlidesRoundTrip(t *testing.T) {
@@ -163,7 +186,7 @@ func TestPptxSlidesRoundTrip(t *testing.T) {
 	if len(slides) != 10 {
 		t.Fatalf("%d diapositives", len(slides))
 	}
-	want := []string{"title", "content", "section", "comparison", "content", "content", "two_columns", "content", "title", "image"}
+	want := []string{"title", "content", "section", "comparison", "big_number", "content", "two_columns", "content", "closing", "image"}
 	for i, s := range slides {
 		if !SlideLayout(s.Layout) {
 			t.Errorf("diapositiva %d: layout %q", i+1, s.Layout)
@@ -180,6 +203,9 @@ func TestPptxSlidesRoundTrip(t *testing.T) {
 	}
 	if s := slides[3]; s.LeftTitle != "Públic" || s.RightTitle != "Privat" || !strings.Contains(s.Left, "Escala automàtica") || !strings.Contains(s.Right, "Control total") {
 		t.Errorf("comparació: %+v", s)
+	}
+	if s := slides[4]; s.Number != spec.Slides[4].Number || s.Caption != spec.Slides[4].Caption || s.Body != "" {
+		t.Errorf("xifra principal: %+v", s)
 	}
 	if c := slides[5].Chart; c == nil || c.Type != "column" || len(c.Series) != 2 || c.Series[1].Name != "Any 2" || c.Series[1].Values[1] != 60 || strings.Join(c.Categories, ",") != "A,B,C" {
 		t.Errorf("gràfic: %+v", slides[5].Chart)

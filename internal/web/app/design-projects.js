@@ -1,5 +1,6 @@
   import { readDesign, projectFile } from './design-model.js';
   import { paint, preparePhotos } from './design-render.js';
+  import { sameDesign } from './design-pages.js';
 
   // An immutable snapshot belongs to one project lineage. Undoing across
   // open/template actions must never offer to overwrite an unrelated project.
@@ -11,22 +12,27 @@
   }
   export function projectState(d){
     const link=bindings.get(d);
-    return !link?.id?'new':link.saved===d?'saved':'edited';
+    return !link?.id?'new':sameDesign(link.saved,d)?'saved':'edited';
   }
 
   const url='/api/design/projects';
   const at=id=>id?url+'?id='+encodeURIComponent(id):url;
   const revision=link=>link?{'If-Match':'"'+link.revision+'"'}:{};
-  const api=async(path,options)=>{
+  export const designAPI=async(path,options)=>{
     const res=await window.gregal.api(path,options);
     if(!res.ok)throw Error(String(res.status));
     return res;
   };
 
   export const projectLink=d=>bindings.get(d);
-  async function persist(d,link,canvas,signal){
+  export function projectUpload(d,canvas){
     const preview=canvas.toDataURL('image/jpeg',.84).split(',')[1];
     const body=new Blob(['{"preview":',JSON.stringify(preview),',"document":',projectFile(d),'}'],{type:'application/json'});
+    return body;
+  }
+  const api=designAPI;
+  async function persist(d,link,canvas,signal){
+    const body=projectUpload(d,canvas);
     const response=await api(at(link?.id),{method:'POST',headers:{...revision(link),'Content-Type':'application/json'},body,signal});
     return response.json();
   }
@@ -137,7 +143,8 @@
         const part=sel=>card.querySelector(sel);
         part('[data-open] strong').textContent=label;
         part('[data-open]').title=label;
-        part('small').textContent=px(m)+' · '+new Date(m.updated).toLocaleDateString(document.documentElement.lang||'ca',{day:'numeric',month:'short'});
+        const pages=m.pages>1?' · '+m.pages+t(' pàgines',' pages'):'';
+        part('small').textContent=px(m)+pages+' · '+new Date(m.updated).toLocaleDateString(document.documentElement.lang||'ca',{day:'numeric',month:'short'});
         if(m.preview){
           const image=new Image();image.alt='';image.src='data:image/jpeg;base64,'+m.preview;
           part('[data-open] span').append(image);

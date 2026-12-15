@@ -5,9 +5,9 @@
 Gregal és un assistent d’intel·ligència artificial i un agent de programació que pots allotjar al teu servidor. Treballa des del terminal o l’escriptori i connecta-hi el navegador, Android o Telegram. Pots triar un model local o un proveïdor compatible amb l’API d’OpenAI.
 
 - **Codi** llegeix i edita projectes, executa ordres i proves i mostra l’activitat de les eines. Pots revisar els canvis, recuperar punts de control i configurar els permisos.
-- **Vents** agrupa converses, tasques, recordatoris i documents compartits. Amb Gregal Docs pots editar textos, fulls de càlcul i presentacions.
+- **Vents** agrupa converses, tasques, recordatoris i documents compartits. Amb Gregal Docs pots editar textos, fulls de càlcul i presentacions i intercanviar-los en formats de Microsoft Office i OpenDocument.
 - **Persistent** alterna feina i revisió amb criteris comprovables. Pots triar models locals per a cada pas, afegir indicacions i reprendre una tasca llarga.
-- **Estudi** crea cartells editables per capes. **Notícies** segueix els temes que triïs i prepara reculls a Docs.
+- **[Estudi](docs/workspace.ca.md)** crea plantilles editables amb IA a partir d’una idea, un estil o una referència visual. Adapta-les per capes i genera sèries amb dades d’un full de càlcul. **Notícies** segueix els temes que triïs i prepara reculls a Docs.
 - **Integracions** amb eines MCP, una API HTTP i un [client Python](python). Hi ha un [exemple d’integració en Go](examples/company-chat).
 
 La [guia de l’escriptori](docs/workspace.ca.md) explica com connectar un servidor de models, traslladar la connexió a altres equips i fer servir els sis espais de treball.

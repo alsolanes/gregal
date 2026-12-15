@@ -47,6 +47,9 @@ func TestDocExportDocx(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := ooxml.ParaTextAll(doc.Body)
+	if strings.Contains(text, d.Title) || strings.Count(text, "Objectius") != 1 {
+		t.Fatalf("unexpected heading in DOCX body: %s", text)
+	}
 	for _, w := range []string{"Objectius", "Primer", "Segon", "Fase", "Data", "Beta", "Març"} {
 		if !strings.Contains(text, w) {
 			t.Fatalf("falta %q a:\n%s", w, text)

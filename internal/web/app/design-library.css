@@ -1,0 +1,97 @@
+/* Art direction, save and reuse */
+.design-studio .ds-left [data-do=myTemplates]{
+  width:100%;margin:2px 0 4px;justify-content:center;min-height:36px;border:1px solid var(--ds-edge);
+  color:var(--ink);font-weight:550;letter-spacing:-.02em;
+}
+.di-drop [data-use-photo]{display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:8px}
+.di-drop [data-use-photo] input{width:17px;height:17px;accent-color:var(--accent-hi);padding:0;min-height:0;margin:0}
+.di-actions [data-with]{display:grid;grid-template-columns:auto minmax(0,1fr);justify-content:space-between}
+.di-actions [data-with] select{justify-self:end;width:auto;max-width:100%;padding-block:6px;min-height:34px}
+.di-tools [data-origin]{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.di-tools button[data-pin],.di-caption button[data-tune]{
+  padding:6px 10px;font-size:13px;font-weight:580;flex:none;
+}
+.di-tools button[data-pin][aria-pressed=true]{color:var(--accent-hi);border-color:currentColor}
+.di-tools button[data-pin][aria-pressed=true] svg{fill:currentColor}
+.di-caption button[data-tune]{background-color:var(--di-focus);color:var(--accent-hi)}
+.di-lab[aria-busy=true] .di-tools>:not(.di-progress){display:none}
+.di-progress{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(10px,2.4vw,36px);min-height:34px}
+.di-progress span{display:inline-flex;align-items:center;gap:7px;color:var(--di-muted);font-size:13px}
+.di-progress b{font-size:12px;width:23px;height:23px;display:grid;place-items:center;
+  border:1px solid var(--di-line);border-radius:50%;font-variant-numeric:tabular-nums}
+.di-progress .current{font-weight:610;color:var(--accent-hi)}
+.di-progress .current b{background:var(--di-focus);border-color:currentColor;box-shadow:0 0 0 4px var(--di-control)}
+.di-progress .done b{color:var(--surface);background:var(--ink);border-color:transparent}
+.di-progress [data-skip]{opacity:.5}
+.design-copy.design-refine,.design-copy.design-save-template{
+  width:min(440px,93vw);max-width:100vw;height:auto;max-height:93dvh;
+}
+.design-copy:is(.design-refine,.design-save-template) .dc-fields{display:grid;gap:14px}
+.design-copy:is(.design-refine,.design-save-template,.design-library) p{margin:0}
+.design-copy:is(.design-refine,.design-save-template) label{display:block;font-weight:600}
+.design-copy.design-refine .dr-hints{display:flex;flex-wrap:wrap;gap:7px}
+.design-refine .dr-hints button{font-size:13px;min-height:30px;padding:4px 10px;border-radius:20px}
+.design-refine fieldset{margin:0;min-width:0;padding:12px 0 0;display:flex;flex-wrap:wrap;gap:12px;border:0;border-top:1px solid var(--line)}
+.design-refine fieldset[hidden]{display:none}
+.design-refine legend{font-weight:550;padding:0 10px 0 0}
+.design-copy.design-refine fieldset label{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:500;cursor:pointer}
+.design-copy.design-refine fieldset input{accent-color:var(--accent-hi);margin:0;width:16px;height:16px}
+.design-save-template .dl-snapshot{
+  background:var(--hover);display:grid;place-items:center;padding:15px;min-width:0;height:min(27dvh,240px);border-radius:12px;
+}
+.design-save-template .dl-snapshot canvas{object-fit:contain;display:block;width:100%;height:100%;min-height:0;max-height:100%;filter:drop-shadow(0 6px 10px #0002)}
+.design-save-template input,.design-copy .dl-toolbar input{
+  background:var(--bg);color:var(--ink);border-radius:9px;border:1px solid var(--line-hi);
+  min-height:40px;padding:7px 12px;width:100%;min-width:0;font:inherit;font-weight:400;
+}
+.design-save-template input{display:block;margin-top:8px;box-sizing:border-box}
+.design-copy:is(.design-library,.design-save-template) [data-error]{color:var(--amber)}
+.design-library .dl-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}
+.design-library .dl-toolbar button{min-height:40px;justify-content:center}
+.design-copy.design-library .dp-main>p{margin:14px 0 20px}
+.design-copy.design-library button[data-open] span{height:185px}
+.design-copy.design-library .dp-grid{align-items:start}
+.design-copy.design-library button[data-open]{padding-bottom:8px;gap:2px}
+.design-copy.design-library [data-open] strong{white-space:nowrap}
+.design-copy.design-library [data-open] small{
+  display:flex;align-items:center;min-height:30px;padding-right:44px;white-space:normal;
+  font-size:12px;line-height:15px;text-wrap:pretty;
+}
+.design-copy.design-library button[data-delete]{
+  top:auto;bottom:4px;right:4px;min-width:36px;min-height:36px;justify-content:center;
+  background:transparent;
+}
+.design-copy.design-library button[data-delete]:hover{background:var(--hover)}
+@media(max-width:1110px){
+  .di-tools button[data-pin] span{display:none}
+  .di-caption [data-meta]{display:none}
+}
+@media(max-width:760px){
+  .di-actions [data-with] select{font-size:14px;min-height:37px}
+  .di-tools button[data-pin]{padding:6px 9px}
+  .di-caption button[data-tune]{padding-inline:7px}
+  .di-progress{gap:16px}
+  .di-progress span{font-size:0;gap:0}
+  .di-progress span.current{font-size:13px;gap:6px}
+}
+@media(max-width:590px){
+  .di-caption:has(.di-paging:not([hidden])) [data-title]{display:none}
+  .di-caption button[data-tune] svg{display:none}
+  .di-caption{gap:5px}
+  .di-tools [data-origin]{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+  .di-tools button[data-more]{font-size:12px}
+  .design-library .dl-toolbar{grid-template-columns:auto auto;gap:7px}
+  .design-library .dl-toolbar input{grid-column:1/-1}
+  .design-library .dl-toolbar button{padding-inline:4px;font-size:13px}
+  .design-copy.design-library button[data-open] span{height:140px}
+  .design-library .dc-foot{gap:6px}
+  .design-library .dc-foot [data-space]{display:none}
+  .design-copy:is(.design-refine,.design-save-template) .dc-fields{padding:16px}
+}
+@media(max-width:370px){
+  .di-tools{padding-inline:7px;gap:4px}
+  .di-caption{padding-inline:10px}
+  .di-caption button[data-tune],.di-caption button[data-proof]{font-size:12px}
+  .di-actions [data-with] select{font-size:12px}
+  .design-library .dl-toolbar button{font-size:12px}
+}

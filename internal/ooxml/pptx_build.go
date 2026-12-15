@@ -439,6 +439,7 @@ func (p *Pptx) DuplicateSlide(n, pos int) (string, error) {
 				np := p.Pkg.NextPartName("ppt/charts", "chart", ".xml")
 				p.Pkg.Put(np, append([]byte(nil), craw...))
 				p.Pkg.SetOverride(np, ctChart)
+				p.Pkg.copyChartRels(t, np)
 				r.Set("Target", RelPath(part, np))
 			}
 		}
@@ -464,9 +465,7 @@ func (p *Pptx) DeleteSlide(n int) error {
 		p.Pkg.RemoveOverride(nt)
 	}
 	for _, ch := range p.Pkg.ByType(part, RelChart) {
-		p.Pkg.Delete(ch)
-		p.Pkg.Delete(RelsName(ch))
-		p.Pkg.RemoveOverride(ch)
+		p.Pkg.dropChart(part, ch)
 	}
 	p.Pkg.Delete(part)
 	p.Pkg.Delete(RelsName(part))

@@ -1,8 +1,10 @@
+import { sameDesign } from './design-pages.js';
+
 // One queue for the open, explicitly enrolled gallery project. New snapshots
 // replace the pending one. Never run two writes against the same revision.
 export function saveQueue({save,notify=()=>{},delay=2200}) {
   let link,desired,flight,timer,problem;
-  const dirty=()=>!!link&&(!!flight||desired?.doc!==link.saved);
+  const dirty=()=>!!link&&(!!flight||!sameDesign(desired?.doc,link.saved));
   const state=()=>problem?'failed':flight?'saving':!link?'off':dirty()?'pending':'saved';
   const deferred=()=>{
     clearTimeout(timer);
@@ -35,7 +37,7 @@ export function saveQueue({save,notify=()=>{},delay=2200}) {
     if(flight)return flight;
     const run=async()=>{
       try{
-        while(desired.doc!==link.saved) {
+        while(!sameDesign(desired.doc,link.saved)) {
           const {doc,assets}=desired;
           const item=await save(link,doc,assets);
           if(!item?.revision||item.id!==link.id)throw Error('revision');

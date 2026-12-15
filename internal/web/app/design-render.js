@@ -1,4 +1,5 @@
 import { clamp, FONTS, LIMITS } from './design-model.js';
+import { symbols, symbolPath } from './design-symbols.js';
 import { drawPicture } from './design-photo.js';
 import { illustration } from './design-art.js';
 
@@ -9,7 +10,7 @@ function setType(c,l,size){
 
 // Preserve explicit line breaks. Short headlines fit on one line. Longer
 // paragraphs wrap before reducing the type size to fit the frame.
-function typeset(c,l){
+export function textLayout(c,l){
   const paragraphs=l.text.split('\n');
   const factor=l.leading;
   function fit(size){
@@ -38,17 +39,46 @@ function typeset(c,l){
     size=Math.max(.25,size*result.ratio);
     result=fit(size);
   }
-  const {lines}=result;
-  c.fillStyle=l.fill;c.textAlign=l.align;c.textBaseline='middle';
+  return {lines:result.lines,size,factor};
+}
+
+function layerInk(c,l){
+  if(!l.gradient)return l.fill;
+  const radians=(l.direction??30)*Math.PI/180;
+  const x=Math.cos(radians),y=Math.sin(radians);
+  const reach=(Math.abs(x)*l.w+Math.abs(y)*l.h)*.5;
+  const result=c.createLinearGradient(l.w/2-x*reach,l.h/2-y*reach,l.w/2+x*reach,l.h/2+y*reach);
+  result.addColorStop(0,l.fill);result.addColorStop(1,l.gradient);
+  return result;
+}
+
+function typeset(c,l){
+  const {lines,size,factor}=textLayout(c,l);
+  const ink=layerInk(c,l);c.textAlign=l.align;c.textBaseline='middle';
   const x=l.align==='center'?l.w/2:l.align==='right'?l.w:0;
   let y=(l.h-(lines.length-1)*size*factor)/2;
-  for(const line of lines){c.fillText(line,x,y,l.w);y+=factor*size;}
+  const offset=size*(l.shadow||0);
+  c.lineJoin='round';c.lineWidth=Math.max(.01,2*size*(l.outline||0));
+  c.strokeStyle=l.accent||'#16344f';
+  for(const line of lines){
+    if(offset){
+      c.fillStyle=c.strokeStyle;
+      c.fillText(line,x+offset,y+offset,l.w);
+    }
+    if(l.outline)c.strokeText(line,x,y,l.w);
+    c.fillStyle=ink;c.fillText(line,x,y,l.w);
+    y+=factor*size;
+  }
   return size;
 }
 
 function shape(c,l){
   const {w,h}=l;
-  c.fillStyle=l.fill;
+  c.fillStyle=layerInk(c,l);
+  if(Object.hasOwn(symbols,l.shape)){
+    c.fill(symbolPath(l.shape,w,h),'evenodd');
+    return;
+  }
   c.beginPath();
   switch(l.shape){
     case 'circle':c.ellipse(w/2,h/2,w/2,h/2,0,0,Math.PI*2);break;

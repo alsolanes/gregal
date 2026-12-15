@@ -1,4 +1,5 @@
 import { clamp, PHOTO_DEFAULTS } from './design-model.js';
+import { masks, symbols } from './design-symbols.js';
 import { drawPicture, fitFrame, panImage, zoomImage } from './design-photo.js';
 
 const paths={
@@ -32,6 +33,14 @@ function layout(t){
           ${actions('flipX',t('Mirall horitzontal','Flip horizontally'))}
           ${actions('flipY',t('Mirall vertical','Flip vertically'))}
         </div>
+        <label class="dpc-mask">${t('Màscara','Mask')}
+          <select data-mask>
+            <option value="rect">${t('Rectangle','Rectangle')}</option>
+            <option value="oval">${t('Oval','Oval')}</option>
+            <option value="arch">${t('Arc','Arch')}</option>
+            ${masks.map(k=>`<option value="${k}">${t(symbols[k][0],symbols[k][1])}</option>`).join('')}
+          </select>
+        </label>
         <div class="dpc-ratios">${frames.map(([label],i)=>`<button data-photo="ratio-${i}">${i?label:t('Actual','Current')}</button>`).join('')}</div>
         ${range('zoom',t('Escala','Zoom'),100,500)}
         <p>${t('Arrossega la foto per enquadrar-la. Gira la roda per apropar-la.','Drag to frame the photo. Use the wheel to zoom.')}</p>
@@ -95,6 +104,7 @@ export function editPhoto(base,img,t,apply){
     press('before',compare);
     frame.classList.toggle('dpc-old',compare);
     for(const k of ['rect','oval','arch'])press(k,k===draft.mask);
+    $('[data-mask]').value=draft.mask;
     for(const k of ['flipX','flipY'])press(k,draft[k]);
     frames.forEach((v,i)=>press('ratio-'+i,i===ratio));
     tints.forEach(([a,b,c],i)=>press('tint-'+i,draft.light===a&&draft.contrast===b&&draft.saturation===c));
@@ -107,6 +117,7 @@ export function editPhoto(base,img,t,apply){
   function change(l){
     compare=false;draft=l;sync();
   }
+  $('[data-mask]').onchange=e=>change({...draft,mask:e.target.value});
   dialog.addEventListener('click',e=>{
     const button=e.target.closest('button[data-photo]');
     if(!button)return;

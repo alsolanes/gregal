@@ -58,13 +58,25 @@ A **Vents**, prova `/redacta Convida les famílies al taller del dissabte 23 a C
 
 ## Estudi
 
-Comença amb una plantilla o una pàgina buida. Canvia els textos, les tintes i el format de la pàgina. Pots enganxar o arrossegar fotografies, afegir formes, reordenar capes i blocar les que vulguis protegir. Amb un model d’imatge connectat també pots generar una foto i portar-la al disseny.
+**Crea amb IA** transforma un encàrrec en quatre propostes editables. Per exemple, prova «Cartell per a la fira del llibre *Lletres al riu*, Girona, 18 de maig a les 11 h. Entrada lliure» i afegeix «Gravat japonès amb llibres flotants i accents vermells» a l’estil.
+
+1. Tria el format i una pàgina o un carrusel de fins a vuit. El model de xat que es mostra rep l’encàrrec, l’estil i les pistes visuals. Proposa els textos, les tintes i el tipus de gràfica. Una segona petició li demana dues maquetes amb la posició i l’estil de cada peça de la portada. L’Estudi comprova l’encaix i el contrast, completa les variants i substitueix les maquetes que fallen per composicions locals.
+2. Amb **Si cal · ho tria la IA**, Gregal pot encarregar una imatge per a la portada al model d’imatge indicat. També pots triar **Sempre** o **Sense generar imatges**. Per fer servir una foto pròpia, enganxa-la o arrossega-la i marca **Inclou la meva foto al disseny**. El model rep la paleta i indicacions de composició. La foto es processa al dispositiu. **Cerca cartells** envia la cerca a Wikimedia Commons i permet consultar la font i inspirar-te en els colors.
+3. Amb **Afina**, descriu un canvi i, si la proposta té una maqueta de la IA, bloca posicions, tipografia o colors. **Revisa el text** permet modificar cada pàgina o demanar una correcció. Comprova sempre els noms, els horaris i els preus. En cartes i programes d’una pàgina es poden separar fins a dotze entrades en capes editables.
+4. **Desa plantilla** afegeix una còpia amb totes les pàgines i les fotos al perfil. Obre **Les meves plantilles** per cercar-la i començar un disseny nou. L’original queda intacte. La biblioteca té espai propi per a 512 plantilles o 256 MiB. Pots baixar fitxers editables i tornar-los a obrir.
+
+**Sorprèn-me** crea combinacions locals sense consultar cap model. També pots triar un clàssic o començar amb una pàgina buida.
+
+### Edició i exportació
 
 - Arrossega una àrea buida o mantén premuda la tecla Maj mentre tries capes. Alinea-les, distribueix-les o canvia’n la mida en grup. `Ctrl+D` duplica, les fletxes mouen i `Ctrl+Z` desfà.
 - Fes doble clic en una foto per ajustar el retall, la rotació, la màscara i el color. Compara el resultat amb l’original abans d’aplicar-lo.
 - A **Adapta els textos** pots editar cada camp o demanar una proposta al model que s’indica. S’envien l’encàrrec i els camps de text editables. Revisa la previsualització abans d’aplicar-la.
 - Obre **Projectes** i desa el disseny al perfil per tornar a editar-lo en un altre equip amb el mateix servidor i usuari. Les fotos també es desen al servidor. Pots activar el desament automàtic per al projecte obert. S’atura quan el tanques o canvies de projecte. Si dues finestres modifiquen la mateixa versió, desa la segona com a còpia abans de tornar a obrir l’original.
-- Prem `Ctrl+P` per preparar un cartell en PDF. Pots adaptar les capes a una altra mida de paper sense modificar l’original. Revisa el text i la resolució de les fotos a la previsualització. Tria 150 o 300 ppi i, si la impremta ho demana, 3 mm de sagnat i marques de tall. El PDF és una imatge plana RGB.
+- A **Pàgines**, afegeix, duplica o reordena fins a 64 pàgines i presenta-les a pantalla completa. Pots copiar capes entre pàgines, repetir-les a tot el projecte i afegir formes, màscares, degradats, ombres i contorns des de l’editor.
+- Amb **Crea en sèrie**, importa un full de Gregal Docs o enganxa dades CSV o TSV. Enllaça cada columna a un text o insereix-hi marques com `{{Nom}}`. Revisa les previsualitzacions abans de generar un disseny per fila.
+- Exporta cada pàgina en PNG dins d’un ZIP o tria PowerPoint. La versió editable conserva els textos i les formes bàsiques. Algunes fonts i efectes poden canviar segons el visor. La versió com a imatge fixa l’aspecte de cada pàgina.
+- Prem `Ctrl+P` per preparar una pàgina o tot el projecte en PDF. Pots adaptar les capes a una altra mida de paper sense modificar l’original. Revisa el text i la resolució de les fotos a la previsualització. Tria 150 o 300 ppi i, si la impremta ho demana, 3 mm de sagnat i marques de tall. El PDF és una imatge plana RGB.
 - Per treballar només al dispositiu, prem `Ctrl+S` per baixar el fitxer editable `.gregal-design.json` amb les imatges. Un PNG o JPEG és una imatge plana. Quan l’obres des de Docs, **Insereix a Docs** hi posa una còpia del resultat. Conserva el projecte per retocar-lo.
 
 ## Gregal Docs
@@ -79,6 +91,8 @@ Obre **Docs** i tria una plantilla, un fitxer nou o `Ctrl+O`. També pots deixar
 
 `Ctrl+S` força el desament, `Ctrl+Maj+S` desa una còpia i `Ctrl+P` imprimeix. L’escriptori també permet desar PDF. El text s’edita de manera contínua. Consulta el PDF o la vista d’impressió per veure els salts reals de pàgina. En presentar, `N` mostra les notes a la mateixa pantalla, `B` la posa en negre i `L` activa el punter.
 
+- Al full de càlcul, **Taula resum** agrupa per una o dues dimensions i calcula sumes, mitjanes o recomptes. Tria si hi vols un gràfic. Amb fórmules, el resum s’actualitza en editar les dades. Si el conjunt és massa gran, hi ha filtres o el criteri seria ambigu, la vista prèvia indica que s’inseriran valors fixos.
+- L’exportació de presentacions conserva gràfics editables amb les seves dades tant en PPTX com en ODP. Per als gràfics compatibles amb Impress pots fer servir fins a vuit sèries i 500 categories. Els de sectors i anell admeten una sèrie. En ODP els casos fora d’aquests límits es desen com a taula.
 - A **Revisió**, selecciona text i prem `Ctrl+Alt+M` per comentar o `Ctrl+Alt+J` per proposar una substitució de fins a 480 caràcters seleccionats amb el mateix format. **Reescriu amb Gregal** envia només aquest fragment al model indicat. L’alternativa es pot editar. Cal desar la proposta i acceptar-la per canviar el document. Si el paràgraf canvia, torna a seleccionar-lo.
 - A **Historial**, posa nom a una versió. Compara-la amb l’actual i recupera fragments, cel·les o diapositives sense substituir la resta. La interfície desa un punt de recuperació abans d’aplicar la selecció.
 - El xat de l’**assistent de Docs** pot rebre el contingut del document. Tria entre consulta i edició. Quan permets editar, revisa el resultat i desfés el torn si cal. La cerca de fotos és opcional.

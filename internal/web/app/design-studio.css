@@ -75,7 +75,7 @@ dialog.design-studio[open]{display:grid}
 .design-studio .ds-add .ds-row button{height:61px;gap:5px;flex-direction:column;border:1px solid var(--ds-edge);background:var(--surface);font-size:var(--t1);color:var(--ink)}
 .design-studio .ds-add .ds-row button svg{width:21px;height:21px}
 .design-studio .ds-add button[data-do=flux] svg{color:var(--lila)}
-.design-studio .ds-shapes{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.design-studio .ds-shapes{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px}
 .design-studio .ds-shapes button{height:28px;padding:0}
 .design-studio .ds-shapes canvas{width:17px;height:17px;opacity:.81;display:block}
 .design-studio .ds-gallery{display:grid;grid-template-columns:1fr 1fr;gap:15px 11px}
@@ -168,7 +168,7 @@ dialog.design-studio[open]{display:grid}
 .design-studio details summary{font-weight:550;cursor:pointer;font-size:var(--t1);color:var(--ds-ink)}
 .design-studio details[open]>*+*{margin-top:11px}
 .design-studio small{color:var(--ds-ink)}
-.design-studio .ds-layers{flex:auto;min-height:128px;border-top:1px solid var(--ds-edge);display:flex;flex-direction:column;overflow:hidden}
+.design-studio .ds-layers{flex:1 1 0%;min-height:128px;border-top:1px solid var(--ds-edge);display:flex;flex-direction:column;overflow:hidden}
 .design-studio .ds-stack{padding:10px 12px 7px 18px;gap:0}
 .design-studio .ds-stack button,.design-studio .ds-layer button{padding:0 6px;height:30px}
 .design-studio .ds-stack svg,.design-studio .ds-layer svg{width:15px;height:15px}
@@ -427,6 +427,8 @@ dialog.ds-crop[open]{display:grid}
 .ds-crop section p{margin:0;line-height:1.5;font-size:12px;color:color-mix(in srgb,var(--ink) 72%,var(--surface))}
 .ds-crop .dpc-shapes,.ds-crop .dpc-ratios,.ds-crop .dpc-presets{display:flex;gap:5px}
 .ds-crop .dpc-shapes button{padding:6px;min-width:0;width:38px}
+.ds-crop .dpc-mask{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.ds-crop .dpc-mask select{width:63%;font:inherit;border:1px solid var(--dpc-line);border-radius:8px;padding:7px;background:var(--bg);color:var(--ink)}
 .ds-crop .dpc-ratios button{flex:auto;font-size:12px;min-height:30px;padding:4px 5px}
 .ds-crop .dpc-range{
   display:grid;grid-template-columns:74px minmax(0,1fr) 39px;gap:8px;align-items:center;

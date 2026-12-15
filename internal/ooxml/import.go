@@ -761,7 +761,12 @@ func (p *Pptx) importSlide(slide string, image ImageFunc) SlideSpec {
 	ctr := false
 	var texts []slideText
 	var visual *Box // on és la taula o el gràfic
-	for _, sh := range p.Shapes(slide) {
+	shapes := p.Shapes(slide)
+	for _, sh := range shapes {
+		if shape, ok := p.drawingShape(sh); ok && len(sl.Shapes) < 50 {
+			sl.Shapes = append(sl.Shapes, shape)
+			continue
+		}
 		switch sh.Kind {
 		case "text":
 			switch sh.PhType {
@@ -891,6 +896,7 @@ func (p *Pptx) importSlide(slide string, image ImageFunc) SlideSpec {
 			}
 		}
 	}
+	p.importSlideRoles(slide, shapes, &sl)
 	return sl
 }
 

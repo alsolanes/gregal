@@ -227,13 +227,17 @@ func imageSizeFor(model, shape string) string {
 }
 
 func openAIImage(ctx context.Context, p config.Provider, model, prompt, shape string) ([]byte, error) {
+	return providerImage(ctx, p, model, prompt, shape, true)
+}
+
+func providerImage(ctx context.Context, p config.Provider, model, prompt, shape string, allowLink bool) ([]byte, error) {
 	body, _ := json.Marshal(map[string]any{"model": model, "prompt": prompt, "n": 1, "size": imageSizeFor(model, shape)})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(p.BaseURL, "/")+"/images/generations", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	return imageRequest(ctx, req, p)
+	return imageResponse(ctx, req, p, allowLink)
 }
 
 // Only generated images belonging to this user can be sent for editing.
@@ -303,10 +307,18 @@ func requestFluxEdit(ctx context.Context, role config.Role, p config.Provider, p
 }
 
 func imageRequest(ctx context.Context, req *http.Request, p config.Provider) ([]byte, error) {
+	return imageResponse(ctx, req, p, true)
+}
+
+func imageResponse(ctx context.Context, req *http.Request, p config.Provider, allowLink bool) ([]byte, error) {
 	if p.HasAPIKey() {
 		req.Header.Set("Authorization", "Bearer "+p.APIKey)
 	}
-	resp, err := imageHTTP.Do(req)
+	client := *imageHTTP
+	if !allowLink {
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -326,6 +338,9 @@ func imageRequest(ctx context.Context, req *http.Request, p config.Provider) ([]
 	}
 	if out.Data[0].B64 != "" {
 		return decodeImageB64(out.Data[0].B64)
+	}
+	if !allowLink {
+		return nil, errors.New("inline image required")
 	}
 	return fetchImage(ctx, out.Data[0].URL)
 }

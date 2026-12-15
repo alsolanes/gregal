@@ -1485,13 +1485,29 @@ var commonsAPI = "https://commons.wikimedia.org/w/api.php"
 // miniatura de 960 px (lleugera per al mòbil) i la pàgina del fitxer, on hi ha
 // l'autor i la llicència.
 func commonsImages(ctx context.Context, api, query string, count int) ([]ImageHit, error) {
+	return commonsImagePage(ctx, api, query, count, count*2, 0)
+}
+
+// CommonsPhotoPage returns a separate group of results for the design gallery.
+// The offset counts search results, including images skipped by the decoder.
+func CommonsPhotoPage(ctx context.Context, query string, page int) ([]ImageHit, error) {
+	if page < 0 || page > 100 {
+		return nil, errors.New("invalid photo page")
+	}
+	return commonsImagePage(ctx, commonsAPI, query, 8, 8, page*8)
+}
+
+func commonsImagePage(ctx context.Context, api, query string, count, limit, offset int) ([]ImageHit, error) {
 	q := url.Values{}
 	q.Set("action", "query")
 	q.Set("format", "json")
 	q.Set("generator", "search")
 	q.Set("gsrnamespace", "6")
 	q.Set("gsrsearch", query+" filetype:bitmap")
-	q.Set("gsrlimit", fmt.Sprint(count*2))
+	q.Set("gsrlimit", fmt.Sprint(limit))
+	if offset > 0 {
+		q.Set("gsroffset", fmt.Sprint(offset))
+	}
 	q.Set("prop", "imageinfo")
 	q.Set("iiprop", "url|mime")
 	q.Set("iiurlwidth", "960")

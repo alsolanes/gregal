@@ -299,12 +299,16 @@ func formatWorksheet(f *excelize.File, b Block) error {
 			return e
 		}
 	}
+	width, height := worksheetBounds(b)
+	if err := worksheetPaper(f, b.Name, width, height, len(b.Charts)); err != nil {
+		return err
+	}
 	for i, chart := range b.Charts {
 		c0, r0, c1, r1, e := chart.area()
 		if e != nil {
 			return e
 		}
-		at, _ := excelize.CoordinatesToCellName(min(c1+2, 16375), min(r0+i*19, 1048550))
+		at := chartAnchor(width, height, i)
 		if chart.Type == "pie" {
 			c1 = c0 + 1
 		}
@@ -313,6 +317,48 @@ func formatWorksheet(f *excelize.File, b Block) error {
 		}
 	}
 	return nil
+}
+
+// A chart's source range can be a small part of a larger table. Leave the
+// entire used area visible, including formulas to the right of that range.
+func worksheetBounds(b Block) (width, height int) {
+	note := func(key string) {
+		c, r, _ := excelize.CellNameToCoordinates(key)
+		width, height = max(width, c), max(height, r)
+	}
+	for key := range b.Cells {
+		note(key)
+	}
+	for key := range b.Formats {
+		note(key)
+	}
+	return width, height
+}
+
+func chartAnchor(width, height, index int) string {
+	col, row := width+2, 1
+	if height <= 25 || col > 16370 {
+		col, row = 1, min(height+2, 1048300)
+	}
+	at, _ := excelize.CoordinatesToCellName(col, row+index*19)
+	return at
+}
+
+// Keep summaries one page wide, with as many pages vertically as necessary.
+// Avoid shrinking unusually wide worksheets to unreadable type.
+func worksheetPaper(f *excelize.File, name string, width, height, charts int) error {
+	if width > 14 {
+		return nil
+	}
+	orientation := "portrait"
+	if width > 7 || (charts > 0 && height > 25) {
+		orientation = "landscape"
+	}
+	one, zero, fit := 1, 0, true
+	if err := f.SetPageLayout(name, &excelize.PageLayoutOptions{Orientation: &orientation, FitToWidth: &one, FitToHeight: &zero}); err != nil {
+		return err
+	}
+	return f.SetSheetProps(name, &excelize.SheetPropsOptions{FitToPage: &fit})
 }
 
 func needsCalculation(before []Block, d Doc) bool {

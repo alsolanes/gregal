@@ -5,9 +5,9 @@
 Gregal is a self-hostable AI assistant and coding agent. Run it from a terminal, open a workspace in the desktop app, or connect a browser, Android device or Telegram bot to your own server. Choose a local model or an OpenAI-compatible provider.
 
 - **Code** reads and edits projects, runs commands and tests, and shows tool activity. Review changes with checkpoints and configure approvals for actions.
-- **Vents** brings conversations, tasks, reminders and shared documents into one workspace. Use Gregal Docs to edit text, spreadsheets and slides.
+- **Vents** brings conversations, tasks, reminders and shared documents into one workspace. Edit text, spreadsheets and slides in Gregal Docs and exchange files in Microsoft Office and OpenDocument formats.
 - **Persistent** alternates work and review against verifiable criteria. Use local models for each step, send guidance and resume long tasks.
-- **Studio** creates layered posters. **News** follows topics you choose and turns selected headlines into press reviews in Docs.
+- **[Studio](docs/workspace.md)** turns a brief, style or visual reference into editable templates with AI. Customize individual layers and generate a series from a spreadsheet. **News** follows topics you choose and turns selected headlines into press reviews in Docs.
 - **Integrations** include MCP tools, an HTTP API and a [Python client](python). For an embedded Go example, see [company chat](examples/company-chat).
 
 The [desktop guide](docs/workspace.md) covers connecting a model server, taking a connection to another computer and using the six workspaces.

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,11 +29,12 @@ import (
 // header + LF precedes the portable document. Listing the gallery never reads
 // full-resolution pictures. No paths, model calls or tools come from the file.
 const (
-	designMaxBytes     = 24 << 20
-	designHeaderMax    = 96 << 10
-	designStorageLimit = 256 << 20
-	designProjectLimit = 64
-	designSuffix       = ".gregal"
+	designMaxBytes      = 24 << 20
+	designHeaderMax     = 96 << 10
+	designStorageLimit  = 256 << 20
+	designProjectLimit  = 64
+	designTemplateLimit = 512
+	designSuffix        = ".gregal"
 )
 
 var (
@@ -48,6 +50,7 @@ type designMeta struct {
 	Title    string `json:"title"`
 	Width    int    `json:"width"`
 	Height   int    `json:"height"`
+	Pages    int    `json:"pages,omitempty"`
 	Updated  int64  `json:"updated"`
 	Bytes    int64  `json:"bytes"`
 	Preview  string `json:"preview"`
@@ -87,7 +90,14 @@ func designHeader(path, id string) (designMeta, error) {
 	return readDesignHeader(bufio.NewReaderSize(f, designHeaderMax), id)
 }
 
-func listDesigns(dir string, previews bool) ([]designMeta, int64, int, error) {
+type designLibrary struct {
+	dir       string
+	capacity  int
+	templates bool
+}
+
+func (lib designLibrary) list(previews bool) ([]designMeta, int64, int, error) {
+	dir := lib.dir
 	items := []designMeta{}
 	files, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -112,8 +122,11 @@ func listDesigns(dir string, previews bool) ([]designMeta, int64, int, error) {
 		}
 		used += st.Size()
 		count++
-		if previews && len(items) < designProjectLimit {
+		if previews && len(items) < lib.capacity {
 			if m, err := designHeader(filepath.Join(dir, entry.Name()), id); err == nil {
+				if lib.templates {
+					m.Preview = "" // load only the visible page after sorting
+				}
 				items = append(items, m)
 			}
 		}
@@ -166,27 +179,107 @@ type designLayerHeader struct {
 	Source string `json:"source"`
 	Text   string `json:"text"`
 }
-type designLayers []designLayerHeader
+type designItems[T any] []T
 
-func (layers *designLayers) UnmarshalJSON(raw []byte) error {
+func (items *designItems[T]) UnmarshalJSON(raw []byte) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	token, err := dec.Token()
 	if err != nil || token != json.Delim('[') {
-		return errors.New("expected layers")
+		return errors.New("expected design items")
 	}
-	result := designLayers{}
+	result := designItems[T]{}
 	for dec.More() {
-		if len(result) == 80 {
-			return errors.New("too many layers")
+		if len(result) == 128 {
+			return errors.New("too many design items")
 		}
-		var entry designLayerHeader
+		var entry T
 		if err := dec.Decode(&entry); err != nil {
 			return err
 		}
 		result = append(result, entry)
 	}
-	*layers = result
+	*items = result
 	return nil
+}
+
+type designSurface struct {
+	Background string                         `json:"background"`
+	Layers     designItems[designLayerHeader] `json:"layers"`
+}
+
+type designDocument struct {
+	Version int    `json:"version"`
+	Title   string `json:"title"`
+	Width   int    `json:"width"`
+	Height  int    `json:"height"`
+	designSurface
+	Pages     designItems[designSurface] `json:"pages"`
+	PageIndex *int                       `json:"pageIndex"`
+	Images    designItems[string]        `json:"images"`
+}
+
+func designPicture(src string) bool {
+	return strings.HasPrefix(src, "data:image/jpeg;base64,") || strings.HasPrefix(src, "data:image/png;base64,") || strings.HasPrefix(src, "data:image/webp;base64,")
+}
+
+func (p designSurface) valid(refs map[string]bool) bool {
+	if len(p.Background) != 7 || p.Background[0] != '#' || p.Layers == nil || len(p.Layers) > 80 {
+		return false
+	}
+	if _, err := hex.DecodeString(p.Background[1:]); err != nil {
+		return false
+	}
+	photos := map[string]bool{}
+	for _, l := range p.Layers {
+		switch l.Kind {
+		case "art", "shape":
+		case "text":
+			if utf8.RuneCountInString(l.Text) > 2400 {
+				return false
+			}
+		case "photo":
+			if (refs == nil && !designPicture(l.Source)) || (refs != nil && !refs[l.Source]) {
+				return false
+			}
+			photos[l.Source] = true
+		default:
+			return false
+		}
+	}
+	return len(photos) <= 12
+}
+
+func designDimensions(w, h int) bool {
+	return w >= 128 && h >= 128 && w <= 4096 && h <= 4096 && w*h <= 16_000_000
+}
+
+func (d designDocument) valid() bool {
+	if utf8.RuneCountInString(d.Title) > 100 || !designDimensions(d.Width, d.Height) {
+		return false
+	}
+	if d.Version == 1 {
+		return d.Pages == nil && d.Images == nil && d.PageIndex == nil && d.designSurface.valid(nil)
+	}
+	return d.Version == 2 && d.validBook()
+}
+
+func (d designDocument) validBook() bool {
+	if len(d.Pages) < 2 || len(d.Pages) > 64 || d.Images == nil || d.PageIndex == nil || *d.PageIndex < 0 || *d.PageIndex >= len(d.Pages) {
+		return false
+	}
+	refs := make(map[string]bool, len(d.Images))
+	for i, src := range d.Images {
+		if !designPicture(src) {
+			return false
+		}
+		refs["@"+strconv.Itoa(i)] = true
+	}
+	for _, p := range d.Pages {
+		if !p.valid(refs) {
+			return false
+		}
+	}
+	return true
 }
 
 // Check the envelope and bounds before storing. The editor always validates
@@ -196,42 +289,10 @@ func parseDesignUpload(raw []byte) (designMeta, []byte, bool) {
 		Preview  string          `json:"preview"`
 		Document json.RawMessage `json:"document"`
 	}
-	var d struct {
-		Version    int          `json:"version"`
-		Title      string       `json:"title"`
-		Width      int          `json:"width"`
-		Height     int          `json:"height"`
-		Background string       `json:"background"`
-		Layers     designLayers `json:"layers"`
-	}
+	var d designDocument
 	if json.Unmarshal(raw, &input) != nil || len(input.Document) > designMaxBytes || len(input.Preview) > designHeaderMax-2048 ||
-		json.Unmarshal(input.Document, &d) != nil || d.Version != 1 || utf8.RuneCountInString(d.Title) > 100 ||
-		d.Width < 128 || d.Width > 4096 || d.Height < 128 || d.Height > 4096 || d.Width*d.Height > 16_000_000 ||
-		len(d.Background) != 7 || d.Background[0] != '#' || d.Layers == nil || len(d.Layers) > 80 {
+		json.Unmarshal(input.Document, &d) != nil || !d.valid() {
 		return designMeta{}, nil, false
-	}
-	if _, err := hex.DecodeString(d.Background[1:]); err != nil {
-		return designMeta{}, nil, false
-	}
-	photos := map[string]bool{}
-	for _, l := range d.Layers {
-		switch l.Kind {
-		case "art", "shape":
-		case "text":
-			if utf8.RuneCountInString(l.Text) > 2400 {
-				return designMeta{}, nil, false
-			}
-		case "photo":
-			if !strings.HasPrefix(l.Source, "data:image/jpeg;base64,") && !strings.HasPrefix(l.Source, "data:image/png;base64,") && !strings.HasPrefix(l.Source, "data:image/webp;base64,") {
-				return designMeta{}, nil, false
-			}
-			photos[l.Source] = true
-			if len(photos) > 12 {
-				return designMeta{}, nil, false
-			}
-		default:
-			return designMeta{}, nil, false
-		}
 	}
 	if input.Preview != "" {
 		b, err := base64.StdEncoding.DecodeString(input.Preview)
@@ -243,13 +304,14 @@ func parseDesignUpload(raw []byte) (designMeta, []byte, bool) {
 			return designMeta{}, nil, false
 		}
 	}
-	return designMeta{Title: d.Title, Width: d.Width, Height: d.Height, Updated: time.Now().UnixMilli(),
+	return designMeta{Title: d.Title, Width: d.Width, Height: d.Height, Pages: len(d.Pages), Updated: time.Now().UnixMilli(),
 		Bytes: int64(len(input.Document)), Revision: designRevision(input.Document), Preview: input.Preview}, input.Document, true
 }
 
 // An empty id creates a project. Updates and deletes must match the specific
 // version the user opened, even when two windows are editing at the same time.
-func changeDesign(dir, id, revision string, m designMeta, doc []byte) (designMeta, int) {
+func (lib designLibrary) change(id, revision string, m designMeta, doc []byte) (designMeta, int) {
+	dir := lib.dir
 	designWriteMu.Lock()
 	defer designWriteMu.Unlock()
 	creating := id == ""
@@ -264,35 +326,48 @@ func changeDesign(dir, id, revision string, m designMeta, doc []byte) (designMet
 	}
 	path := filepath.Join(dir, id+designSuffix)
 	if !creating {
-		existing, err := designHeader(path, id)
-		if err != nil {
-			return m, 404
+		size, status := existingDesign(path, id, revision, doc == nil)
+		if status != 0 {
+			return m, status
 		}
-		if revision != "\""+existing.Revision+"\"" {
-			return m, 412
-		}
-		if doc == nil {
-			if os.Remove(path) != nil {
-				return m, 500
-			}
-			return m, 204
-		}
-		stat, err := os.Stat(path)
-		if err != nil {
-			return m, 500
-		}
-		previous = stat.Size()
+		previous = size
 	}
+	return lib.write(path, id, creating, previous, m, doc)
+}
+
+func existingDesign(path, id, revision string, deleting bool) (int64, int) {
+	existing, err := designHeader(path, id)
+	if err != nil {
+		return 0, 404
+	}
+	if revision != "\""+existing.Revision+"\"" {
+		return 0, 412
+	}
+	if deleting {
+		if os.Remove(path) != nil {
+			return 0, 500
+		}
+		return 0, 204
+	}
+	stat, err := os.Stat(path)
+	if err != nil {
+		return 0, 500
+	}
+	return stat.Size(), 0
+}
+
+func (lib designLibrary) write(path, id string, creating bool, previous int64, m designMeta, doc []byte) (designMeta, int) {
+	dir := lib.dir
 	m.ID = id
 	header, err := json.Marshal(m)
 	if err != nil || len(header) >= designHeaderMax {
 		return m, 400
 	}
-	_, used, count, err := listDesigns(dir, false)
+	_, used, count, err := lib.list(false)
 	if err != nil {
 		return m, 500
 	}
-	if creating && count >= designProjectLimit || used-previous+int64(len(header)+1+len(doc)) > designStorageLimit {
+	if creating && count >= lib.capacity || used-previous+int64(len(header)+1+len(doc)) > designStorageLimit {
 		return m, 507
 	}
 	if os.MkdirAll(dir, 0700) != nil {
@@ -313,8 +388,32 @@ func changeDesign(dir, id, revision string, m designMeta, doc []byte) (designMet
 }
 
 func (s *Server) handleDesignProjects(w http.ResponseWriter, r *http.Request) {
+	designLibrary{dir: s.designsDir(), capacity: designProjectLimit}.serve(w, r)
+}
+
+func (s *Server) handleDesignTemplates(w http.ResponseWriter, r *http.Request) {
+	designLibrary{dir: filepath.Join(s.designsDir(), "templates"), capacity: designTemplateLimit, templates: true}.serve(w, r)
+}
+
+func (lib designLibrary) browse(w http.ResponseWriter, r *http.Request, id string) {
+	if id != "" {
+		loadDesign(lib.dir, id, w)
+		return
+	}
+	projects, used, _, err := lib.list(true)
+	if err != nil {
+		http.Error(w, "read failed", 500)
+		return
+	}
+	if lib.templates {
+		lib.templatePage(w, r, projects, used)
+		return
+	}
+	writeJSON(w, map[string]any{"projects": projects, "used": used, "limit": designStorageLimit, "max": designProjectLimit})
+}
+
+func (lib designLibrary) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	dir := s.designsDir()
 	id := r.URL.Query().Get("id")
 	if id != "" && !designID.MatchString(id) {
 		http.Error(w, "invalid id", 400)
@@ -322,17 +421,12 @@ func (s *Server) handleDesignProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		if id != "" {
-			loadDesign(dir, id, w)
-			return
-		}
-		projects, used, _, err := listDesigns(dir, true)
-		if err != nil {
-			http.Error(w, "read failed", 500)
-			return
-		}
-		writeJSON(w, map[string]any{"projects": projects, "used": used, "limit": designStorageLimit, "max": designProjectLimit})
+		lib.browse(w, r, id)
 	case http.MethodPost, http.MethodDelete:
+		if lib.templates && r.Method == http.MethodPost && id != "" {
+			http.Error(w, "templates are immutable", http.StatusMethodNotAllowed)
+			return
+		}
 		var meta designMeta
 		var doc []byte
 		if r.Method == http.MethodPost {
@@ -355,7 +449,7 @@ func (s *Server) handleDesignProjects(w http.ResponseWriter, r *http.Request) {
 		if r.Context().Err() != nil {
 			return
 		}
-		result, status := changeDesign(dir, id, r.Header.Get("If-Match"), meta, doc)
+		result, status := lib.change(id, r.Header.Get("If-Match"), meta, doc)
 		if status >= 400 {
 			http.Error(w, http.StatusText(status), status)
 			return

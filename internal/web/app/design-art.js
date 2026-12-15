@@ -1,3 +1,4 @@
+import { drawPrint, PRINTS } from './design-prints.js';
 // Original, resolution-independent illustrations. The five inks are editable
 // per layer. Empty parts show the paper or any photo behind the artwork.
 function pen(c) {
@@ -152,6 +153,7 @@ function ribbon(c,[paper,cyan,lemon,pink,blue],aspect){
 
 const painters={coast,record,citrus,garden,ribbon};
 export function illustration(c,l){
+  if(PRINTS.includes(l.art))return drawPrint(c,l);
   c.save();c.scale(l.w/1080,l.h/1350);c.beginPath();c.rect(0,0,1080,1350);c.clip();
   painters[l.art](c,l.colors,(l.w/1080)/(l.h/1350));
   c.restore();

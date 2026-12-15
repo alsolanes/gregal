@@ -104,7 +104,7 @@ func TestSheetFormatAndCharts(t *testing.T) {
 		t.Fatal(err)
 	}
 	tab := restored.Blocks[0]
-	if tab.Formats["A1"] != p.Formats["A1"] || tab.Formats["B2"].Number != "currency" || tab.Values["B4"] != "40" {
+	if !tab.Frozen || tab.Formats["A1"] != p.Formats["A1"] || tab.Formats["B2"].Number != "currency" || tab.Values["B4"] != "40" {
 		t.Fatalf("ODS lost formatting: %+v", tab)
 	}
 	d, e = st.SetCells(d.ID, d.Blocks[0].ID, map[string]string{"B2": "30"}, AuthorAgent, d.Version)
@@ -128,6 +128,14 @@ func TestSheetFormatAndCharts(t *testing.T) {
 		if _, e = st.EditSheet(d.ID, d.Blocks[0].ID, bad, AuthorUser, d.Version); !errors.Is(e, ErrInvalid) {
 			t.Errorf("accepted %+v: %v", bad, e)
 		}
+	}
+}
+
+func TestSheetChartClearsSummary(t *testing.T) {
+	tab := Block{Cells: map[string]string{"A1": "Lloc", "E8": "=D8/B8"}, Formats: map[string]CellFormat{"E9": {Bold: true}}}
+	w, h := worksheetBounds(tab)
+	if chartAnchor(w, h, 0) != "A11" || chartAnchor(w, h, 1) != "A30" || chartAnchor(7, 350, 0) != "I1" {
+		t.Fatal("chart would cover data, formatting or an earlier chart")
 	}
 }
 
