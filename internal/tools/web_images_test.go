@@ -39,7 +39,7 @@ func TestWebImages(t *testing.T) {
 func TestWebImagesCommonsFallback(t *testing.T) {
 	allowLocalFetch = true
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("gsrnamespace") != "6" || !strings.Contains(r.URL.Query().Get("gsrsearch"), "Camp Nou") {
+		if r.URL.Query().Get("gsrnamespace") != "6" || r.URL.Query().Get("gsrsearch") != "Camp Nou" {
 			t.Errorf("consulta inesperada: %s", r.URL.RawQuery)
 		}
 		w.Header().Set("Content-Type", "application/json")

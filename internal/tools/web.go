@@ -1503,7 +1503,7 @@ func commonsImagePage(ctx context.Context, api, query string, count, limit, offs
 	q.Set("format", "json")
 	q.Set("generator", "search")
 	q.Set("gsrnamespace", "6")
-	q.Set("gsrsearch", query+" filetype:bitmap")
+	q.Set("gsrsearch", query)
 	q.Set("gsrlimit", fmt.Sprint(limit))
 	if offset > 0 {
 		q.Set("gsroffset", fmt.Sprint(offset))

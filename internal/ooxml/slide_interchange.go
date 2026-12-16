@@ -103,6 +103,19 @@ func (p *Pptx) importSlideRoles(slide string, shapes []ShapeInfo, s *SlideSpec) 
 			s.Background = &SlideBackground{Color: fill}
 		}
 	}
+	// Gregal covers use two text boxes, bottom-anchored title and top-anchored subtitle.
+	if tree.Parent.Get("name") == "Gregal hero" {
+		for i, sh := range shapes {
+			if !strings.HasPrefix(sh.Name, "TextBox ") {
+				continue
+			}
+			role := "subtitle"
+			if body := sh.Node.Path("p:txBody", "a:bodyPr"); body != nil && body.Get("anchor") == "b" {
+				role = "title"
+			}
+			shapes[i].Name = "Gregal frame hero " + role + " manual"
+		}
+	}
 	if p.importNamedFrames(shapes, s) {
 		return
 	}

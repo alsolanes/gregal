@@ -342,10 +342,7 @@ func (s *Server) docAskLoop(ctx context.Context, run docAskRun, emit func(string
 				if q.Action != "" {
 					action = q.Action
 				}
-				slideCount := len(q.Slides)
-				if slideCount == 0 {
-					slideCount = 1 // a single insert may omit the slides array
-				}
+				slideCount := max(1, len(q.Slides)) // a single insert may omit the slides array
 				if err == nil && action == "insert" && run.wanted > 0 && (len(current.Blocks) > 0 || slideCount != run.wanted) {
 					err = fmt.Errorf("send exactly %d slides in a single slides array", run.wanted)
 				}

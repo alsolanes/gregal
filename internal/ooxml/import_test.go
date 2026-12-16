@@ -128,6 +128,27 @@ func TestInlineMDMarks(t *testing.T) {
 	}
 }
 
+func TestHeroCoverRoundTrip(t *testing.T) {
+	p := NewPptx(GetTheme(""), "Calaf")
+	slides := []SlideSpec{
+		{Layout: "hero", Title: "Calaf", Subtitle: "Una vila de l’Anoia"},
+		{Layout: "hero", Title: "Patrimoni"},
+		{Layout: "hero", Subtitle: "El mercat"},
+	}
+	if _, err := p.BuildSlides(DeckSpec{Slides: slides}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := PptxSlides(p.Pkg, nil)
+	if err != nil || len(out) != len(slides) {
+		t.Fatalf("read slides: %v / %v", out, err)
+	}
+	for i, want := range slides {
+		if got := out[i]; got.Layout != "hero" || got.Title != want.Title || got.Subtitle != want.Subtitle || got.Body != "" {
+			t.Errorf("lost cover layout or text: %+v", got)
+		}
+	}
+}
+
 func TestExternalCalloutOnBigNumber(t *testing.T) {
 	p := NewPptx(GetTheme(""), "Edició externa")
 	spec := DeckSpec{Slides: []SlideSpec{{Layout: "big_number", Title: "Evolució", Number: "240", Caption: "Visites"}}}
