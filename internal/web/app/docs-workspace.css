@@ -29,18 +29,51 @@
 #docsPanel:not(.studio) .gd-actions,#docsPanel:not(.studio) .gd-save-group>:first-child,#docsPanel:not(.studio) .gd-save span{display:none}
 #docsPanel.studio:not(.ds-at-home)>header{border-bottom-color:var(--gd-line);box-sizing:border-box;min-height:54px;padding-block:9px;gap:5px;flex:none;background:var(--gd-bg)}
 #docsPanel.studio:not(.ds-at-home) #docsList{min-width:58px;max-width:min(36ch,25vw);font:600 16px/1.2 var(--gd-font);letter-spacing:-.3px}
-#docsPanel.studio #docsHome{padding:0 7px}
+/* El mateix canvi d'espai que a Vents, també a la portada. */
+/* Conserva la vista anterior sense deixar focus ni controls duplicats al darrere. */
+body.docs-studio-on :is(#side,#top,#sessionTabs,#conversationPane,#inspector,#livePreview,#toolDock){visibility:hidden}
+#docsPanel:not(.studio) .ds-spaces{display:none}
+#docsPanel.studio .ds-spaces{
+  display:flex;align-items:center;gap:2px;flex:none;margin-right:10px;padding-right:14px;border-right:1px solid var(--gd-line)
+}
+#docsPanel .ds-spaces .rail-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;
+  padding:0 10px;border:none;border-radius:8px;cursor:pointer;background:transparent;
+  font:550 13px/1 var(--gd-font);color:var(--gd-secondary);transition:background .15s,color .15s
+}
+#docsPanel .ds-spaces .rail-btn:hover{color:var(--ink);background:var(--gd-hover)}
+#docsPanel .ds-spaces .rail-btn[aria-current=page]{background:var(--gd-selected);color:var(--accent);font-weight:650}
+#docsPanel .ds-spaces .rail-btn svg{width:16px;height:16px}
+#docsPanel .ds-spaces #docsHome::before{display:none}
+#docsPanel.studio.ds-at-home:has(.ds-spaces)>header{position:static;background:var(--gd-bg);border-bottom:1px solid var(--gd-line)}
+#docsPanel.studio.ds-at-home:has(.ds-spaces) .ds-home{padding-top:22px}
+#docsPanel.studio:not(.ds-at-home) #docsTheme{max-width:10em}
+#docsPanel.studio:not(.ds-at-home) #docsDownload{background:transparent}
+#docsPanel.studio .ds-spacer{-webkit-app-region:drag}
+#docsPanel.studio #docsFileMenu{max-height:calc(100dvh - 116px)}
+@media(max-width:1400px){
+  #docsPanel.studio:has(.ds-spaces) .gd-actions{display:none}
+  #docsPanel.studio:has(.ds-spaces) #docsTheme{max-width:8em}
+}
+@media(max-width:1190px){
+  #docsPanel.studio .ds-spaces{padding-right:7px;margin-right:4px}
+  #docsPanel .ds-spaces .rail-btn{padding:0 7px}
+  #docsPanel.studio:has(.ds-spaces) #docsDownload{font-size:0;gap:0;padding:0 8px}
+}
+@media(max-width:1040px){
+  #docsPanel.studio .ds-spaces .rail-btn:not(#docsHome) svg{display:none}
+  #docsPanel.studio:has(.ds-spaces) #docsTheme{font-size:0;padding:0 17px 0 25px;min-width:45px}
+  #docsPanel.studio:has(.ds-spaces) #docsAIBtn .ds-label{display:none}
+  #docsPanel.studio:has(.ds-spaces) #docsWindow{display:none}
+}
 #docsPanel.studio #docsFile{font-size:13px;font-weight:550}
 #docsPanel.studio #docsTheme,#docsPanel.studio #docsDownload,#docsPanel.studio #docsAIBtn{height:33px;border-radius:8px;font-size:13px}
 #docsPanel.studio #docsAIBtn{padding:0 11px;background:var(--gd-selected);border-color:transparent;color:var(--gd-ink)}
 #docsPanel.studio #docsAIBtn[aria-pressed=false]{background:transparent;border-color:var(--gd-line)}
 #docsPanel #docsFileMenu{max-width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 82px);overflow-y:auto;z-index:16;box-shadow:var(--gd-elevate)}
-#docsPanel #docsFileMenu button[class^=extra-]::before{content:'↓';background:none;text-align:center;line-height:16px}
-#docsPanel #docsFileMenu button.extra-print::before{content:'P'}
-#docsPanel #docsFileMenu button.extra-history::before{content:'↺'}
-#docsPanel #docsFileMenu button.extra-comments::before{content:'+'}
-#docsPanel #docsMain{position:relative;isolation:isolate}
-#docsPanel.studio #docsMain #docsAI:not([hidden]){width:clamp(282px,22vw,340px);flex-basis:clamp(282px,22vw,340px);border-left:1px solid var(--gd-line);background:var(--gd-bg)}
+#docsPanel #docsFileMenu button[class^=extra-]::before{display:none}
+#docsPanel #docsFileMenu .gd-icon{color:var(--gd-secondary)}
+#docsPanel.studio #docsMain #docsAI:not([hidden]){position:static;box-shadow:none;width:clamp(282px,22vw,340px);flex-basis:clamp(282px,22vw,340px);border-left:1px solid var(--gd-line);background:var(--gd-bg)}
 #docsPanel #docsMain.gd-reviewing #docsAI{display:none!important}
 #docsPanel .gd-toast{position:absolute;z-index:22;left:50%;bottom:52px;transform:translateX(-50%);background:var(--gd-bg);padding:9px 10px 9px 15px;border:1px solid var(--gd-line);border-left:3px solid var(--red,#bf4b34);border-radius:11px;box-shadow:var(--gd-elevate);display:flex;align-items:center;gap:14px;font-size:13px;max-width:min(440px,92%);overflow-wrap:anywhere}
 #docsPanel .gd-reviews,#docsPanel .gd-outline{box-sizing:border-box;display:flex;flex-direction:column;background:var(--gd-bg);overflow:auto;min-width:0}
@@ -122,16 +155,18 @@
 #docsPanel:not(.studio) :is(.gd-outline,.gd-reviews){position:absolute;inset:0 auto 0 0;width:min(330px,100%);box-shadow:var(--gd-elevate);background:var(--gd-bg);z-index:10}
 .gd-print-frame{position:fixed;left:-200vw;top:0;width:1200px;height:945px;border:0;pointer-events:none}
 @media(min-width:1450px){#docsPanel .gd-tools{justify-content:safe center}}
+/* Keep the editor header reachable when a side panel slides over the page. */
 @media(max-width:1270px){
+  #docsPanel.studio #docsMain{position:relative}
   #docsPanel.studio #docsHome .ds-label{display:none}
   #docsPanel .gd-save-group .gd-save span{display:none}
   #docsPanel .gd-outline{position:absolute;inset:0 auto 0 0;width:min(270px,90%);background:var(--gd-bg);z-index:7;box-shadow:var(--gd-elevate)}
 }
 @media(max-width:1110px){
-  #docsPanel.studio #docsMain #docsAI:not([hidden]){width:min(360px,100%);position:absolute;inset:0 0 0 auto;z-index:9;box-shadow:var(--gd-elevate)}
   #docsPanel.studio #docsDownload{font-size:0;gap:0;padding:0 8px}
 }
 @media(max-width:860px){
+  #docsPanel.studio #docsMain #docsAI:not([hidden]){width:min(400px,100%);position:absolute;inset:0 0 0 auto;z-index:9;box-shadow:var(--gd-elevate)}
   #docsPanel .gd-actions,#docsPanel .gd-save-group .gd-button:first-child,#docsPanel.studio #docsKind{display:none}
   #docsPanel .gd-actions{margin:0}
   #docsPanel .gd-reviews{position:absolute;inset:0 0 0 auto;width:min(360px,100%);z-index:10;box-shadow:var(--gd-elevate)}
@@ -148,7 +183,22 @@
   #docsPanel.studio #docsHome,#docsPanel.studio #docsAIBtn{padding-inline:6px}
   #docsPanel #docsBody .gd-find .gd-row:first-child input{min-width:110px}
 }
-@media(max-width:390px){#docsPanel.studio:not(.ds-at-home)>header>.space-trigger{display:none}}
+@media(max-width:760px){
+  #docsPanel.studio:has(.ds-spaces)>header{padding:5px 8px;gap:4px}
+  #docsPanel.studio .ds-spaces{border:0;margin:0;padding:0;flex:1 0 calc(100% - 44px)}
+  #docsPanel.studio .ds-spaces .rail-btn{min-height:36px;padding:0 10px}
+  #docsPanel.studio:has(.ds-spaces) #docsClose{order:-1}
+  #docsPanel.studio:has(.ds-spaces) #docsAIBtn{min-height:36px;min-width:36px}
+  #docsPanel.studio:has(.ds-spaces) #docsAIBtn[aria-pressed=true] .ds-label{display:inline}
+  #docsPanel.studio:has(.ds-spaces) #docsFile{min-height:36px}
+  #docsPanel.studio:has(.ds-spaces) .ds-spaces{order:-2}
+  #docsPanel.studio:has(.ds-spaces) #docsList{flex:auto;min-width:0;max-width:none;width:80px}
+  #docsPanel.studio:has(.ds-spaces) #docsTheme{display:none}
+  #docsPanel.studio:has(.ds-spaces) .ds-spacer{flex:0}
+  #docsPanel.studio.ds-at-home:has(.ds-spaces) .ds-spacer{flex:1}
+  #docsPanel.studio.ds-at-home:has(.ds-spaces)>header{padding-bottom:8px}
+}
+@media(max-width:355px){#docsPanel.studio .ds-spaces .rail-btn{padding-inline:6px}}
 
 /* Library */
 #docsPanel.studio.ds-at-home #docsBody{padding:0 20px 36px;background:var(--bg);overflow:auto}
@@ -504,7 +554,31 @@
 #docsPanel #docsBody.dx-deck .deck-tools .ds-motif{width:36px;height:21px}
 #docsPanel #docsBody.dx-deck .deck-tools button:last-child:not(.ds-motif){color:var(--gd-ink);font-weight:620}
 #docsPanel #docsBody.dx-deck .deck-tools>button:nth-child(3){display:none}
-#docsPanel #docsBody.dx-deck .deck-empty{text-align:center;padding:35px 20px;color:var(--gd-secondary);font:500 15px/1.5 var(--gd-font)}
+#docsPanel #docsBody.dx-deck .dx-tools.dx-empty :is(.dx-nav,button[data-dx]){display:none}
+#docsPanel #docsBody.dx-deck .dx-empty .deck-add{border:0;padding:0}
+@container(max-width:520px){
+  #docsPanel #docsBody.dx-deck .dx-empty .dx-action-strip{width:100%}
+  #docsPanel #docsBody.dx-deck .dx-empty .deck-add{width:100%}
+  #docsPanel #docsBody.dx-deck .dx-empty .deck-add select{min-width:0;flex:1}
+  #docsPanel #docsBody.dx-deck .dx-empty button.deck-add-image{font-size:0;gap:0}
+  #docsPanel #docsBody.dx-deck .dx-empty button.deck-add-image::before{margin:0}
+}
+#docsPanel #docsMain #docsBody.dx-deck .deck-slides:has(.deck-empty){width:min(780px,100%);container-type:inline-size}
+#docsPanel #docsBody.dx-deck .deck-empty{margin:0;padding:16px 0;border:none;text-align:center;color:var(--ink);font:500 15px/1.5 var(--gd-font)}
+#docsPanel .dx-start{display:block;margin-bottom:20px;font-size:clamp(18px,3cqw,26px);font-weight:620;letter-spacing:-.03em}
+#docsPanel .dx-layouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:4px}
+#docsPanel #docsBody .dx-layout{
+  padding:0;border:0;border-radius:8px;cursor:pointer;background:transparent;
+  font:550 14px/1.4 var(--gd-font);color:var(--gd-secondary);outline-offset:4px
+}
+#docsPanel .dx-sample{container-type:inline-size;pointer-events:none;text-align:left;border-radius:7px;box-shadow:var(--gd-elevate);margin-bottom:13px}
+#docsPanel #docsBody .dx-layout:is(:focus-visible,:hover){color:var(--accent)}
+#docsPanel .dx-layout:is(:focus-visible,:hover) .dx-sample{box-shadow:0 0 0 2px var(--gd-bg),0 0 0 4px var(--accent)}
+@container(max-width:500px){
+  #docsPanel .dx-layouts{grid-template-columns:1fr;gap:14px}
+  #docsPanel #docsBody .dx-layout{display:flex;align-items:center;text-align:left;gap:18px}
+  #docsPanel .dx-sample{width:44%;margin:0}
+}
 #docsPanel .dx-foot{flex-shrink:0;gap:8px;justify-content:space-between;padding:6px 15px;border-top:1px solid var(--gd-line);background:var(--gd-bg)}
 #docsPanel .dx-hint{color:var(--gd-secondary);font-size:12px}
 #docsPanel .dx-total{color:var(--gd-ink);font:550 13px/1.2 var(--gd-font);font-variant-numeric:tabular-nums}
@@ -658,6 +732,12 @@
 #docsPanel .dai-mode input{width:15px;height:15px;accent-color:var(--accent)}
 #docsPanel .dai-read .dai-mode select{background:var(--gd-selected);border-color:transparent}
 #docsPanel .dai-mode+.dai-form{margin-top:8px}
+#docsPanel .dai-form textarea{min-height:3.1em;font:400 15px/1.45 var(--gd-font);padding:3px 0}
+#docsPanel .dai-form:focus-within{box-shadow:0 0 0 2px var(--gd-selected);border-color:var(--accent)}
+#docsPanel .dai-form textarea:focus-visible{outline:none}
+#docsPanel .dai-undo{margin-left:5px}
+#docsPanel .dai-empty .dai-chips button{border-radius:11px;padding:9px 12px}
+#docsPanel .dai-empty p{color:var(--gd-secondary)}
 
 /* The body remains a continuous editor. Actual page breaks and the page
    counters are typeset by the print engine. */
@@ -920,7 +1000,6 @@ dialog.gd-compare[open]{display:grid}
 }
 
 /* Corrections are visible in Review, never inserted into print or export. */
-#docsPanel #docsFileMenu button.extra-proposals::before{content:'↗'}
 #docsPanel .gd-review-tabs{
   display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:0 12px 16px;padding:3px;
   background:var(--gd-back);border-radius:11px

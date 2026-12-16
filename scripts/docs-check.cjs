@@ -13,6 +13,8 @@ async function check(p,port,work){
   p.on('pageerror',err=>errors.push(err.stack||err.message));
   p.setDefaultTimeout(7500);
   p.on('dialog',d=>d.accept());
+  // An isolated profile can be testing the editor without a configured model.
+  await p.addLocatorHandler(p.locator('#gregalOnboarding[open]'),()=>p.locator('#obLater').click());
   await p.addInitScript(()=>{
     window.printJobs=[];
     const original=HTMLIFrameElement.prototype;

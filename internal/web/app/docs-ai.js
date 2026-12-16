@@ -136,19 +136,33 @@
       if (disposed || box.dataset.doc !== key || input !== box.querySelector('textarea')) return;
       if (!thread.length) {
         const ask=action.value==='ask';
-        const tips=ask?[
+        const start=!ask && act.emptyDeck?.();
+        const tips=start?[
+          ['Crea 4 diapositives sobre…','Create 4 slides about…'],
+          ['Fes una presentació amb fotos sobre…','Make a presentation with photos about…'],
+          ['Converteix aquestes notes en diapositives…','Turn these notes into slides…']
+        ]:ask?[
           ['Resumeix els punts clau','Summarise the main points'],
           ['Què podria millorar?','What could I improve?'],
           ['Hi ha dades contradictòries?','Are any figures inconsistent?']
         ]:(SUGGEST[ctx.kind]||SUGGEST.doc);
-        const greeting=ask?tx('Pregunta sobre el contingut. El fitxer queda en mode de lectura per a Gregal.','Ask about this file. Gregal only has permission to read it.'):
+        const greeting=start?tx('Què vols explicar i a qui? Tria un inici o escriu la teva idea.','What’s your topic and audience? Choose a starting point or write your own idea.'):ask?tx('Pregunta sobre el contingut. El fitxer queda en mode de lectura per a Gregal.','Ask about this file. Gregal only has permission to read it.'):
           tx('Treballa amb Gregal en aquest fitxer. Revisa els canvis a mesura que es desen o desfés el torn sencer.','Work with Gregal on this file. Review edits as they are saved or undo the entire turn.');
         log.innerHTML='<div class="dai-empty"><p>'+esc(greeting)+'</p><div class="dai-chips">'+tips.map(s=>'<button type="button">'+esc(s[en?1:0])+'</button>').join('')+'</div></div>';
         log.querySelectorAll('.dai-chips button').forEach(b=>b.onclick=()=>{
-          if(/(?:fotos|photos)/i.test(b.textContent)&&!allow.checked){
-            input.value=b.textContent;
-            allow.focus();photoLabel.classList.add('dai-request');
-            allow.onchange=()=>{photoLabel.classList.remove('dai-request');input.focus();};
+          const photos=/(?:fotos|photos)/i.test(b.textContent)&&!allow.checked;
+          if(start||photos){
+            const prefix=b.textContent.slice(0,-1)+' ';
+            const typed=input.value.trim();
+            const prior=tips.find(s=>typed.startsWith(s[en?1:0].slice(0,-1)));
+            const topic=prior?typed.slice(prior[en?1:0].length-1).trim():typed;
+            input.value=start?prefix+topic:b.textContent;
+            input.dispatchEvent(new Event('input'));
+            photoLabel.classList.toggle('dai-request',photos);
+            if(photos){
+              allow.focus();
+              allow.onchange=()=>{photoLabel.classList.remove('dai-request');input.focus();};
+            }else input.focus();
             return;
           }
           send(b.textContent);
@@ -318,7 +332,7 @@
     sel.querySelector('button').addEventListener('click', () => { picked='';sel.hidden=true;skipSelection=true;input.focus(); });
     box.querySelector('.dai-new').addEventListener('click', () => { if (ctrl) ctrl.abort(); picked = ''; sel.hidden = true; thread.length = 0; paint(); input.focus(); });
     updateMode();
-    return { send, focus:()=>input.focus(),destroy(){disposed=true;ctrl?.abort();lifetime.abort();if(frame)cancelAnimationFrame(frame);} };
+    return { send, focus:()=>input.focus(),refreshHints(){if(!thread.length)paint();},destroy(){disposed=true;ctrl?.abort();lifetime.abort();if(frame)cancelAnimationFrame(frame);} };
   }
 
   return { ai, parseSSE, excerpt };
