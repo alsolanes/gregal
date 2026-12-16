@@ -73,6 +73,7 @@ export function ideasView(t){
             <button data-random>${dice}${surprise}</button>
             <button class="di-primary" data-generate disabled>${icon('sparkles')}${t('Crea amb IA','Create with AI')}</button>
           </div>
+          <button data-surprise-ai disabled>${dice}${t('Sorprèn-me amb IA','Surprise me with AI')}</button>
           <p data-model></p>
         </div>
       </section>

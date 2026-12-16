@@ -164,6 +164,10 @@ export function createSeries(options){
   const {width,height,seed,artwork}=options;
   const r=seeded(seed),page=box(0,0,width,height);
   return directions(options,r).map((direction,i)=>{
+    // Keep one full-page illustration alongside the model's framed layouts.
+    if(options.surprise&&artwork&&i===0&&!direction.items?.length){
+      direction={...direction,placement:'cover',blueprint:null};
+    }
     const title=direction.title.replace(/\s+/g,' ').slice(0,100);
     const recipe=blueprintLayers(direction,page,artwork,
       frame=>ornament(frame,direction,r,artwork,false),markLayers);
