@@ -62,15 +62,19 @@
     return llista;
   }
 
-  function boto(el) {
-    const b = document.createElement('button');
+  function boto(el, b = document.createElement('button')) {
     b.type = 'button';
     b.className = 'rail-btn';
     b.dataset.rail = el.id;
     b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
       + 'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
       + '<path d="' + ICONES[el.id] + '"/></svg>';
-    b.addEventListener('click', el.clic);
+    b.onclick = () => {
+      // Un canvi d'espai pot descarregar la pàgina. Espera el desament de l'editor.
+      if (docsOn() && el.id !== 'docs' && window.gregalDocs?.afterSave)
+        return window.gregalDocs.afterSave(el.clic);
+      return el.clic();
+    };
     return b;
   }
 
@@ -172,18 +176,19 @@
     });
     return b;
   }
-  function switcher() {
+  function switcher(docsHome) {
     const group = document.createElement('nav');
     group.className = 'space-switcher';
     group.setAttribute('aria-label', T('product.switch','Espais'));
-    for (const id of ['vents','codi']) {
+    if (docsHome) group.classList.add('ds-spaces');
+    for (const id of (docsHome ? ['codi','vents','docs'] : ['vents','codi'])) {
       const {el} = botons.find(item => item.el.id === id);
-      const button = boto(el);
-      const label = T(el.key,el.alt);
+      const button = boto(el, id === 'docs' ? docsHome : undefined);
+      const label = id === 'docs' ? 'Docs' : T(el.key,el.alt);
       button.append(Object.assign(document.createElement('span'), {textContent:label}));
       button.setAttribute('aria-label',label);
       button.title = label;
-      if (el.actiu()) button.setAttribute('aria-current','page');
+      if (docsHome ? id === 'docs' : el.actiu()) button.setAttribute('aria-current','page');
       group.append(button);
     }
     return group;

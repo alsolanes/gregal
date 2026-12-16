@@ -17,7 +17,7 @@ const state = { id: '', visible: false, scope: '', kind: '', title: '', theme: '
 // lateral de sempre al costat del xat. La finestra pròpia (doc-page.js) hi
 // és sempre.
 const standalone = !!window.gregalDocsStandalone;
-let studio = false;
+let studio = false, spaceNav;
 let ctrl = null, live = null;
 const extras = () => window.gregalDocWorkspace;
 function cleanup() {
@@ -285,7 +285,16 @@ const store = {
 };
 function setStudio(on) {
   studio = !!(on || standalone);
-  if (studio && !standalone && window.gregalSpaces && !pane.querySelector('.space-trigger')) pane.querySelector('header').prepend(window.gregalSpaces.trigger());
+  if (studio && !standalone && window.gregalSpaces && !spaceNav) {
+    const {trigger, switcher} = window.gregalSpaces;
+    spaceNav = switcher($('docsHome'));
+    spaceNav.prepend(trigger());
+    pane.querySelector('header').prepend(spaceNav);
+    $('docsHome').title = tx('Gregal Docs · Tots els documents', 'Gregal Docs · All documents');
+  }
+  if (spaceNav) {
+    (studio ? $('docsTheme') : $('docsKind')).before($('docsFile'));
+  }
   pane.classList.toggle('studio', studio);
   document.body?.classList.toggle('docs-studio-on', studio);
   if (standalone) document.body?.classList.toggle('docs-standalone', true);
@@ -432,8 +441,9 @@ const shownTheme = () => (themes.items.some(t => t.name === state.theme) ? state
 // themeButton posa al botó de la capçalera el nom i la mostra del tema que es veu.
 function themeButton() {
   const b = $('docsTheme'), cur = themes.items.find(t => t.name === shownTheme());
-  b.textContent = cur ? cur.label : tx('Tema', 'Theme');
-  b.title = tx('Tema del document: es veu aquí i a Word o PowerPoint', 'Document theme: as seen here and in Word or PowerPoint');
+  b.textContent = cur && cur.label !== 'Gregal' ? cur.label : tx('Tema', 'Theme');
+  b.title = tx('Tema del document', 'Document theme') + (cur ? ' · ' + cur.label : '');
+  b.setAttribute('aria-label', b.title);
   if (cur?.colors) { b.style.setProperty('--ds-sw1', cur.colors.primary); b.style.setProperty('--ds-sw2', cur.colors.accent2); }
 }
 
@@ -568,6 +578,10 @@ function renderFileMenu() {
     b.className = cls;
     b.setAttribute('role', 'menuitem');
     b.textContent = text;
+    if (cls.startsWith('extra-')) {
+      const key = cls.slice(6);
+      b.prepend(extras().icon(({pdf:'save',comments:'comment',proposals:'rename'})[key] || key));
+    }
     if (hint) {
       const s = document.createElement('small');
       s.textContent = hint;
@@ -608,6 +622,8 @@ $('docsFile').onclick = () => {
   // Just sota la capçalera, que en un panell estret fa dues files.
   $('docsFileMenu').style.top = (pane.querySelector('header')?.offsetHeight || 48) + 'px';
   $('docsFileMenu').hidden = false;
+  const menu = $('docsFileMenu');
+  menu.style.left = Math.max(8, Math.min($('docsFile').offsetLeft, pane.clientWidth - menu.offsetWidth - 8)) + 'px';
   $('docsFile').setAttribute('aria-expanded', 'true');
   items[0].focus?.();
 };
@@ -899,6 +915,7 @@ function mountAI() {
     box.dataset.doc = state.scope + ':' + state.id;
     state.ai = st.ai(box, { id: state.id, scope: state.scope, kind: state.kind, title: state.title }, {
       api: G().api, tx, lang: idioma(), beforeSend: flush,
+      emptyDeck: () => state.kind === 'deck' && live?.view.order?.length === 0,
       version: () => Math.max(live?.revision||0,live?.view.version||0,live?.ui?.version||0),
       images: {
         pickImage: accept => live?.edit.pickImage(accept),
@@ -931,8 +948,10 @@ function setDownload(id, scope, kind, title) {
   const [format, label] = DOWNLOADS[kind] || DOWNLOADS.doc;
   const a = $('docsDownload');
   a.href = withScope('/api/docs/' + encodeURIComponent(id) + '/export?format=' + format + '&name=' + encodeURIComponent(title + '.' + format), scope);
-  a.textContent = label();
+  const app = {pptx:'PowerPoint', docx:'Word', xlsx:'Excel'}[format];
+  a.textContent = studio && app ? app : label();
   a.title = label() + ' (.' + format + ')';
+  a.setAttribute('aria-label', label());
 }
 
 // page posa al cos la pàgina d'un document de text amb el tema de
@@ -1062,7 +1081,10 @@ async function follow(id, scope, my, write, ask, streamSignal) {
     if (c.op === 'theme') themeChanged(c.theme || '');
     else if (c.op === 'title') titleChanged(c.title || '');
     else if (c.op === 'remove') removed();
-    else if (!['comments','paper','suggestions'].includes(c.op)) v.apply(c);
+    else if (!['comments','paper','suggestions'].includes(c.op)) {
+      v.apply(c);
+      if (kind === 'deck') state.ai?.refreshHints?.();
+    }
   }
   return watch(live);
   async function watch(active) {
@@ -1077,7 +1099,8 @@ async function follow(id, scope, my, write, ask, streamSignal) {
 function show(home) {
   if(extras())pane.querySelector('.gf-status')?.remove();
   pane.hidden = false;
-  for (const b of ['docsList', 'docsDownload', 'docsWindow', 'docsAIBtn', 'docsKind', 'docsTheme', 'docsExpand', 'docsHome']) $(b).hidden = home;
+  for (const b of ['docsList', 'docsDownload', 'docsWindow', 'docsAIBtn', 'docsKind', 'docsTheme', 'docsExpand']) $(b).hidden = home;
+  $('docsHome').hidden = home && !spaceNav;
   // Sense docs-ai.js (els tests, una pàgina que no el carrega) no hi ha assistent.
   if (!window.gregalDocAI) $('docsAIBtn').hidden = true;
   $('docsAI').hidden = true;
@@ -1103,11 +1126,13 @@ function open(id, scope = '', write = false, opts = {}) {
   if (standalone || opts.studio) setStudio(true);
   show(false);
   // Els noms dels botons del mode studio (les icones les posa docs-studio.css).
-  $('docsHome').innerHTML = '<span class="ds-label">' + tx('Documents', 'Documents') + '</span>';
-  $('docsHome').title = tx('Tots els documents', 'All documents');
-  $('docsAIBtn').innerHTML = '<span class="ds-label">Gregal</span>';
+  if (!spaceNav) {
+    $('docsHome').textContent = tx('Documents', 'Documents');
+    $('docsHome').title = tx('Tots els documents', 'All documents');
+  }
+  $('docsAIBtn').innerHTML = '<span class="ds-label">' + tx('Assistent', 'Assistant') + '</span>';
   $('docsAIBtn').title = tx("L'assistent: edita el document amb tu", 'The assistant: edits the document with you');
-  $('docsAIBtn').setAttribute('aria-label', 'Gregal');
+  $('docsAIBtn').setAttribute('aria-label', tx('Assistent Gregal', 'Gregal assistant'));
   $('docsExpand').textContent = $('docsExpand').title = tx('Obre a Gregal Docs', 'Open in Gregal Docs');
   $('docsList').setAttribute('aria-label', scope ? tx('Els meus documents', 'My documents') : tx('Documents del projecte', 'Project documents'));
   $('docsDownload').textContent = '';
@@ -1199,7 +1224,7 @@ document.addEventListener('gregal:workpane', e => {
 });
 
 window.gregalDocs = {
-  open,
+  open, afterSave,
   // Tanca Gregal Docs (la barra d'icones, rail.js, en anar a Codi o Vents).
   close: () => $('docsClose').click(),
   // L'inici de Gregal Docs (la barra d'icones, rail.js, hi porta).

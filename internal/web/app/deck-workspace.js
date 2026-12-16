@@ -1,7 +1,7 @@
 // Authoring shell for the live deck, shared by the separate document window.
 (function(root) {
   'use strict';
-  function mount({box,edit,render,ctl,slides,els,list,bar,images,tx:t}){
+  function mount({box,edit,render,ctl,slides,els,list,bar,images,tx:t,empty,insert}){
     const {element:el,button}=root.gregalDocWorkspace;
     const abort=new AbortController(),{signal}=abort;
     const thumbs=new Map();
@@ -24,11 +24,28 @@
       host.innerHTML=root.gregalDeckView.slideHTML(slide,render);
       return images(host);
     };
+    // Les mostres fan servir el tema i el mateix renderitzador que les diapositives reals.
+    function firstSlide(){
+      const label=t('Tria la primera diapositiva','Choose the first slide');
+      const choices=el('div','dx-layouts');
+      for(const [name,slide] of [
+        [t('Portada','Title slide'),{layout:'title',title:t('Títol de la presentació','Presentation title'),subtitle:t('Subtítol','Subtitle')}],
+        [t('Contingut','Content'),{layout:'content',title:t('Idees clau','Key ideas'),bullets:[t('Punt de partida','Starting point'),t('Proposta','Proposal'),t('Propers passos','Next steps')]}],
+        [t('Xifra gran','Big number'),{layout:'big_number',title:t('Resultats','Results'),number:'75%',caption:t('Objectiu assolit','Goal reached')}],
+      ]){
+        const b=el('button','dx-layout'),sample=el('div','dx-sample');
+        b.type='button';b.onclick=()=>insert(slide.layout);
+        sample.setAttribute('aria-hidden','true');sample.inert=true;paint(sample,slide);
+        b.append(sample,el('span','',name));choices.append(b);
+      }
+      empty.replaceChildren(el('strong','dx-start',label),choices);
+    }
     const size=new ResizeObserver(()=>fit());
     const live=()=>slides.get(ctl.current)?.slide;
     function fit(){
       const room=stage.clientWidth-(stage.clientWidth<520?24:60);
-      const h=stage.clientHeight-42-(els.get(ctl.current)?.querySelector('.deck-tools')?.offsetHeight||35);
+      const toolbar=els.get(ctl.current)?.querySelector('.deck-tools');
+      const h=stage.clientHeight-42-(toolbar?toolbar.offsetHeight+parseFloat(getComputedStyle(toolbar).marginBottom):0);
       list.style.setProperty('--dx-size',Math.max(240,Math.min(room,h*16/9)*zoom/100)+'px');
     }
     const showPreview=new IntersectionObserver(events=>{
@@ -116,6 +133,8 @@
         requestAnimationFrame(()=>thumbs.get(id)?.b.scrollIntoView({block:'nearest',inline:'nearest'}));
       }
       const available=!!live();
+      if(!available && !empty.querySelector('.dx-layouts'))firstSlide();
+      tools.classList.toggle('dx-empty',!available);
       if(!notesDirty){
         const value=live()?.notes||'';
         if(notes.value!==value)notes.value=value;

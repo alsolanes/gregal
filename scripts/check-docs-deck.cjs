@@ -16,6 +16,27 @@ require('./docs-check.cjs')(async({p,loc,press,api,status,viewport,overflow,clea
     const gaps=await deck.evaluate(node=>[node,...node.querySelectorAll('.dx-main,.dx-editor,.dx-foot,.dx-tools,.dx-canvas,.deck-slide:not([hidden])')].filter(e=>e.scrollWidth-e.clientWidth>3||e.scrollHeight-e.clientHeight>5).map(e=>[e.className,e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight]));
     assert.deepEqual(gaps,[]);
   };
+  // Switching workspaces stays visible even on a phone. An empty deck starts with a real editable layout.
+  const spaces=loc('.ds-spaces');
+  await loc('[data-new="deck"]').click();
+  await loc('.dx-layouts').waitFor();
+  clean.push(await getID());
+  if(!await loc('#docsAI').isVisible())await loc('#docsAIBtn').click();
+  for(const w of [1440,1024,760,390,320]){
+    await viewport(w);await overflow();
+    const button=await loc('#docsAIBtn').boundingBox(),ai=await loc('#docsAI').boundingBox();
+    assert.ok(ai.y>=button.y+button.height,'assistant covers navigation at '+w);
+    if(w>860)assert.ok(ai.x>=(await loc('.dx-layouts').boundingBox()).width,'assistant covers layouts at '+w);
+    assert.equal(await spaces.locator('button.rail-btn:visible').count(),3);
+    assert.equal(await spaces.locator('#docsHome').getAttribute('aria-current'),'page');
+    assert.equal(await loc('.dx-tools button:disabled:visible').count(),0);
+    assert.equal(await loc('.dx-action-strip').evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
+  }
+  await loc('#docsAIBtn').click();await loc('#docsAI').waitFor({state:'hidden'});
+  await viewport(1440);
+  await loc('.dx-layout').first().click();await pop.waitFor();
+  await press('Escape');await pop.waitFor({state:'hidden'});await here('1 / 1');
+  await loc('#docsHome').click();
   await loc('[data-template="review"]').click();
   await here('1 / 5');await status();
   const id=await getID();clean.push(id);
@@ -86,7 +107,9 @@ require('./docs-check.cjs')(async({p,loc,press,api,status,viewport,overflow,clea
   await thumb(0).click();await here('1 / 6');
   for(const w of [1440,1260,1080,860,720,560,390,320]){await viewport(w);await geometry();}
   await viewport(1440);
-  await loc('#docsClose').click();
+  await spaces.locator('[data-rail="codi"]').click();
+  await loc('.dx-deck').waitFor({state:'hidden'});
+  await p.locator('#studioSpaces').getByRole('button',{name:'Docs',exact:true}).waitFor();
   assert.deepEqual(errors,[]);
 },'slides, inline editing, notes, undo, reorder, data, playback, PPTX/ODP and responsive layout')
   .catch(err=>{console.error(err);process.exitCode=1;});

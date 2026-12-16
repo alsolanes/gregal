@@ -646,7 +646,7 @@
       els.set(b.id, e);
       return e;
     };
-    const empty = el('p', 'deck-empty', tx('Encara no hi ha cap diapositiva.', 'No slides yet.'));
+    const empty = el('div', 'deck-empty', tx('Encara no hi ha cap diapositiva.', 'No slides yet.'));
     let emptyShown = false;
     const syncEmpty = () => {
       if (!els.size === emptyShown) return;
@@ -1320,7 +1320,7 @@
       },
     };
     if(studioAPI){
-      studio=studioAPI.mount({box,edit,render,ctl,slides,els,list,bar,images,tx});
+      studio=studioAPI.mount({box,edit,render,ctl,slides,els,list,bar,images,tx,empty,insert});
       studio.sync();
     }
     return ctl;
