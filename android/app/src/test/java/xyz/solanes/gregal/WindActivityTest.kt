@@ -112,7 +112,7 @@ class WindActivityTest {
     @Test fun openingANewsItemFocusesItsMessageAndMarksItRead() {
         ActivityServer { line ->
             when {
-                line.startsWith("GET /api/winds/activity") -> """{"items":[{"at":"2026-11-24T18:05:00+01:00","wind":"xaloc","kind":"news","title":"Concerts","status":"unread","ref":"n-1"}]}"""
+                line.startsWith("GET /api/winds/activity") -> """{"items":[{"at":"2026-11-24T18:05:00+01:00","wind":"xaloc","kind":"news","title":"Concerts","status":"unread","ref":"n-1","session":"company-xaloc-s17"}]}"""
                 line.startsWith("GET /api/winds/novetats?id=n-1") -> """{"novetat":{"id":"n-1","wind":"xaloc","text":"Concerts","ts":1,"message_id":"m-7"}}"""
                 else -> """{"ok":true}"""
             }
@@ -124,6 +124,7 @@ class WindActivityTest {
             waitFor { vm.windActivity.value.items.isNotEmpty() }
             vm.openWindActivityItem(vm.windActivity.value.items.single())
             assertEquals("wind:xaloc", vm.ventsOpen.value)
+            assertEquals("company-xaloc-s17", vm.shownWindThread("xaloc"))
             assertEquals("read", vm.windActivity.value.items.single().status)
             waitFor { MessageFocus.request.value != null && s.bodies.any { it.first.startsWith("POST /api/winds/novetats/read") } }
             assertEquals("wind:xaloc" to "m-7", MessageFocus.request.value?.let { it.target to it.messageId })

@@ -46,6 +46,19 @@ class TaskWatchTest {
         assertTrue(TaskWatchLogic.sentence("ca", task("a", "failed")).startsWith("Una feina no s'ha pogut acabar"))
     }
 
+    @Test fun individualTaskKeepsItsOwnConversation() {
+        val t = task("enc-1", "running", thread = "wind:gregal").copy(session = "company-gregal-s15")
+        assertEquals("wind:gregal", TaskWatchLogic.targetOf(t))
+        assertEquals("rot:r1", TaskWatchLogic.targetOf(t.copy(thread = "rot:r1")))
+        TaskWatch.tasks(app, "", listOf(t), notify = true)
+        TaskWatch.tasks(app, "", listOf(t.copy(status = "failed")), notify = true)
+        assertTrue(nm.activeNotifications.single().tag.endsWith("wind:gregal/session/company-gregal-s15"))
+        nm.cancelAll()
+        TaskWatch.tasks(app, "", listOf(t), notify = true)
+        TaskWatch.tasks(app, "", listOf(t.copy(status = "done")), notify = true)
+        assertEquals(0, nm.activeNotifications.size)
+    }
+
     @Test fun aTaskThatEndsWhileYouAreAwayRingsOnce() {
         TaskWatch.tasks(app, "", listOf(task("a", "running", thread = "r1")), notify = true)
         assertEquals(0, nm.activeNotifications.size)

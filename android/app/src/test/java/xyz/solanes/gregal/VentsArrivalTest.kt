@@ -115,6 +115,22 @@ class VentsArrivalTest {
         }
     }
 
+    @Test fun anotherThreadOfAnOpenWindOffersItsOwnDestination() {
+        Server().use { server ->
+            val vm = vm(server)
+            firstRead(server, vm)
+            vm.resumeWindThread("ponent", "company-ponent-s1")
+            val other = novetat("n2", "Nova sala").dropLast(1) + ""","session":"company-ponent-s2"}"""
+            server.novetats = listOf(old, other)
+            vm.refreshWindNews()
+            waitFor("avís d'un altre fil") { vm.windArrival.value != null }
+            vm.openWindArrival(vm.windArrival.value!!)
+            assertEquals("company-ponent-s2", vm.shownWindThread("ponent"))
+            assertEquals("m-n2", MessageFocus.request.value?.messageId)
+            MessageFocus.request.value = null
+        }
+    }
+
     @Test fun `una novetat recarrega les recents i la mes nova va primer`() {
         Server().use { server ->
             val vm = vm(server)

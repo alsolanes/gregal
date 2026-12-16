@@ -57,6 +57,33 @@ class NotificationTargetTest {
         }
     }
 
+    @Test fun tasksOpenTheirOwnChatAndReadingOneCannotDismissAnother() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val origin = NotificationOrigins.local().id
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val a = novetat(source = "feina:encarrec").copy(session = "company-gregal-s1", messageId = "m1")
+        val b = a.copy(id = "n-other", session = "company-gregal-s2", source = "job", messageId = "m2")
+        for (n in listOf(a, b)) WindNotifications.veu(ctx, n, origin)
+        val first = nm.activeNotifications.single { it.tag?.endsWith(a.session) == true }
+        val destination = NotificationNavigation.consume(shadowOf(first.notification.contentIntent).savedIntent)
+        assertEquals(NotificationDestination(origin, "wind:gregal", "m1", a.session), destination)
+        assertEquals(a.text, first.notification.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString())
+        NotificationNavigation.cancelRead(ctx, "another-phone", listOf(a.id))
+        assertEquals(2, nm.activeNotifications.size)
+        NotificationNavigation.cancelRead(ctx, origin, listOf(a.id))
+        assertTrue(nm.activeNotifications.single().tag!!.endsWith(b.session))
+        WindNotifications.veu(ctx, b.copy(id = "newer"), origin)
+        NotificationNavigation.cancelRead(ctx, origin, listOf(b.id))
+        assertEquals(1, nm.activeNotifications.size)
+    }
+
+    @Test fun taskPendingBeforeUpdateCanStillOpen() {
+        val intent = android.content.Intent().putExtra(NotificationNavigation.EXTRA_TARGET, "rot:encarrec")
+            .putExtra(NotificationNavigation.EXTRA_SESSION, "company-vent-del-sud-s12345")
+        assertEquals("wind:vent-del-sud", NotificationNavigation.consume(intent)?.target)
+    }
+
     @Test fun projectsKeepDistinctAlertTargets() {
         val a = novetat(source="project:named:forn").copy(ts=40,text="a")
         val b = novetat(source="project:app:abc").copy(ts=40,text="b")
@@ -139,11 +166,14 @@ class NotificationTargetTest {
         val replies = nm.activeNotifications.filter { it.tag?.contains("wind:gregal") == true }
         assertEquals(2, replies.size)
         val sessions = replies.map {
-            NotificationNavigation.consume(shadowOf(it.notification.contentIntent).savedIntent)?.session
+            val intent = android.content.Intent(shadowOf(it.notification.contentIntent).savedIntent)
+            NotificationNavigation.consume(intent)?.session
         }.toSet()
         assertEquals(setOf("company-gregal-s1", "company-gregal-s2"), sessions)
-        NotificationNavigation.cancel(ctx, origin, "wind:gregal")
-        assertFalse(nm.activeNotifications.any { it.tag?.contains("wind:gregal") == true })
+        NotificationNavigation.cancel(ctx, origin, "wind:gregal", "company-gregal-s1")
+        assertEquals(setOf("company-gregal-s2"), nm.activeNotifications.mapNotNull {
+            NotificationNavigation.consume(shadowOf(it.notification.contentIntent).savedIntent)?.session
+        }.toSet())
     }
 
     @Test fun `el permis de Codi en segon pla obre la conversa que espera`() {

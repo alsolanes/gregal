@@ -15,7 +15,7 @@ import (
 func TestEncarrecsLandOnTheBoard(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	s, _ := companionTestServer(t)
-	rec := &windEncarrecRec{ID: "enc-prova", Owner: s.remindOwner(), Wind: "marinada",
+	rec := &windEncarrecRec{ID: "enc-prova", Owner: s.remindOwner(), Wind: "marinada", Thread: "company-marinada-s15",
 		Goal: "Fes-me una web per a la botiga", State: encRunning, Steps: 12,
 		Created: time.Now().Add(-time.Hour), Updated: time.Now()}
 	if err := s.saveEncarrec(rec); err != nil {
@@ -26,8 +26,8 @@ func TestEncarrecsLandOnTheBoard(t *testing.T) {
 		t.Fatalf("esperava un encàrrec al tauler, n'hi ha %d", len(out))
 	}
 	got := out[0]
-	if got.Thread != "wind:marinada" {
-		t.Fatalf("fil: %q", got.Thread)
+	if got.Thread != "wind:marinada" || got.Session != "company-marinada-s15" {
+		t.Fatalf("fil: %q, sessió: %q", got.Thread, got.Session)
 	}
 	if got.Status != "running" {
 		t.Fatalf("estat: %q", got.Status)

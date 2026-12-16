@@ -138,7 +138,8 @@ object NotificationNavigation {
      * sortir dues vegades. Si el mateix fil ja ha sonat fa poc, la
      * substitució no torna a sonar.
      */
-    fun post(ctx: Context, origin: String, target: String, builder: android.app.Notification.Builder, session: String = "") {
+    fun post(ctx: Context, origin: String, target: String, builder: android.app.Notification.Builder, session: String = "", noticeId: String = "") {
+        if (noticeId.isNotBlank()) builder.addExtras(android.os.Bundle().apply { putString(NOTICE_ID, noticeId) })
         val key = identity(origin, target, session)
         val tag = tag(key)
         val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
@@ -151,17 +152,27 @@ object NotificationNavigation {
         manager.notify(tag, key.hashCode(), builder.build())
     }
 
-    /** Treu l'avís d'un fil (també el d'abans, sense tag). */
-    fun cancel(ctx: Context, origin: String, target: String) {
-        val key = identity(origin, target)
+    private const val NOTICE_ID = "xyz.solanes.gregal.NOTICE_ID"
+
+    /** Un esdeveniment de lectura pot ser d'un altre fil, o d'un avís que ja s'ha substituït. */
+    fun cancelRead(ctx: Context, origin: String, ids: List<String>) {
+        if (ids.isEmpty()) return
+        val prefix = tag(identity(origin, ""))
+        val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
+        runCatching {
+            for (n in manager.activeNotifications) {
+                if (n.tag?.startsWith(prefix) != true) continue
+                val id = n.notification.extras?.getString(NOTICE_ID) ?: continue
+                if (id in ids) manager.cancel(n.tag, n.id)
+            }
+        }
+    }
+
+    fun cancel(ctx: Context, origin: String, target: String, session: String) {
+        val key = identity(origin, target, session)
         val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
         manager.cancel(tag(key), key.hashCode())
-        manager.cancel(key.hashCode())
-        if (target.startsWith("wind:")) {
-            val prefix = tag(key) + "/session/"
-            manager.activeNotifications.filter { it.tag?.startsWith(prefix) == true }
-                .forEach { manager.cancel(it.tag, it.id) }
-        }
+        if (session.isEmpty()) manager.cancel(key.hashCode())
     }
 
     private fun tag(identity: String) = "gregal-thread:$identity"
@@ -173,7 +184,7 @@ object NotificationNavigation {
 
     fun consume(intent: Intent?): NotificationDestination? {
         if (intent == null) return null
-        val target = intent.getStringExtra(EXTRA_TARGET)?.takeIf { it.isNotBlank() }
+        val requested = intent.getStringExtra(EXTRA_TARGET)?.takeIf { it.isNotBlank() }
             ?: intent.getStringExtra(WindNotifications.EXTRA_ROT)?.takeIf { it.isNotBlank() }?.let { "rot:$it" }
             ?: intent.getStringExtra(WindNotifications.EXTRA_WIND)?.takeIf { it.isNotBlank() }?.let { "wind:$it" }
             ?: intent.getStringExtra(JobAlarms.EXTRA_RUN)?.takeIf { it.isNotBlank() }?.let { "run:$it" }
@@ -182,6 +193,10 @@ object NotificationNavigation {
         val origin = intent.getStringExtra(EXTRA_ORIGIN).orEmpty()
         val message = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
         val session = intent.getStringExtra(EXTRA_SESSION).orEmpty()
+        // Versió 2.1.14: un encàrrec individual podia quedar pendent com a «rot:encarrec».
+        val target = if (requested == "rot:encarrec" && session.startsWith("company-")) {
+            "wind:" + session.removePrefix("company-").replace(Regex("-s[0-9]+$"), "")
+        } else requested
         listOf(EXTRA_TARGET, EXTRA_ORIGIN, EXTRA_MESSAGE, EXTRA_SESSION, WindNotifications.EXTRA_WIND, WindNotifications.EXTRA_ROT,
             JobAlarms.EXTRA_RUN, GregalNotifications.EXTRA_SCREEN).forEach(intent::removeExtra)
         // El fil que s'obrirà hi farà scroll (FocusMessageEffect).

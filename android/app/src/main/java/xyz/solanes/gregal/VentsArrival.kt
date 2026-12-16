@@ -46,7 +46,8 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 
 /** Una novetat que acaba d'arribar amb l'app oberta; [at] distingeix dues novetats seguides del mateix vent. */
-data class WindArrival(val wind: String, val name: String, val text: String, val messageId: String, val at: Long)
+data class WindArrival(val wind: String, val name: String, val text: String, val messageId: String, val at: Long,
+                       val session: String = "", val target: String = "wind:$wind")
 
 /** La primera línia amb text, sense les marques de markdown: «# Butlletí» → «Butlletí». */
 internal fun arrivalPreview(text: String): String =

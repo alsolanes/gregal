@@ -311,14 +311,16 @@
       const response = await root.api('/api/winds/novetats?des_de=' + seen.since);
       if (!response.ok) return;
       const fresh = [];
-      for (const n of (await response.json()).novetats || []) {
+      const list = (await response.json()).novetats || [];
+      news.clear(); newsCounts.clear(); threadNews.clear();
+      for (const n of list) {
         // Read elsewhere (opened on the phone, «Avui»): no bubble here either (B7).
-        if (!n.wind || n.read || n.ts <= (seen[n.wind] || seen.since)) continue;
+        if (!n.wind || n.read || n.ts <= (seen[n.session || n.wind] || seen.since)) continue;
         news.set(n.wind, Math.max(n.ts, news.get(n.wind) || 0));
         if (n.session) threadNews.set(n.session, n.wind);
         const key = n.id || n.wind + ':' + n.ts;
-        if (!newsCounts.has(n.wind)) newsCounts.set(n.wind, new Set());
-        newsCounts.get(n.wind).add(key);
+        if (!newsCounts.has(n.wind)) newsCounts.set(n.wind, new Map());
+        newsCounts.get(n.wind).set(key, n);
         if (!heard.has(key)) { heard.add(key); fresh.push(n); }
       }
       refreshNews();
@@ -334,16 +336,24 @@
     newsTimer = root.setInterval?.(pollNews, 15000) || 1;
     pollNews();
   }
-  function seenNews(id) {
-    if (!id) return;
-    const seen = newsSeen();
-    seen[id] = Math.max(news.get(id) || 0, Math.floor(Date.now() / 1000), seen[id] || 0);
-    news.delete(id); newsCounts.delete(id);
-    for (const [session, wind] of threadNews) if (wind === id) threadNews.delete(session);
+  function seenNews(id, session, history = []) {
+    const pending = newsCounts.get(id);
+    if (!pending) return;
+    const messages = new Set(history.map(m => m.id).filter(Boolean));
+    const seen = newsSeen(), ids = [];
+    for (const [key, n] of pending) {
+      if (n.session && n.session !== session) continue;
+      if (n.message_id && !messages.has(n.message_id)) continue;
+      if (!n.session && !n.message_id && session && session !== 'company-' + id) continue;
+      pending.delete(key);
+      if (n.id) ids.push(n.id);
+      else seen[n.session || id] = Math.max(n.ts, seen[n.session || id] || 0);
+    }
+    if (!pending.size) { news.delete(id); newsCounts.delete(id); }
+    if (session && ![...pending.values()].some(n => n.session === session)) threadNews.delete(session);
     saveSeen(seen); refreshNews();
-    // Same read state on every device: the phone drops its notification too (B7).
-    if (typeof root.api === 'function') {
-      root.api('/api/winds/novetats/read', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ wind:id }) }).catch(() => {});
+    if (ids.length) {
+      root.api('/api/winds/novetats/read', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ ids }) }).catch(() => {});
     }
   }
   const moodSince = new Map(), faceKeys = new WeakMap(), faceTones = new WeakMap(), faceBreath = new WeakMap();

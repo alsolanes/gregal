@@ -1082,7 +1082,7 @@ class GregalApi(val base: String, val token: String) {
         return getAs<WindTasksDto>("/api/winds/tasks?summary=1").tasks.map { t ->
             WindTask(
                 id = t.id, task = t.task, workspace = t.workspace,
-                thread = t.thread, created = ms(t.created), updated = ms(t.updated),
+                thread = t.thread, session = t.session, created = ms(t.created), updated = ms(t.updated),
                 status = t.status,
                 agents = t.agents.keys.sorted().map { k -> t.agents[k].looseString() }.filter { n -> n.isNotBlank() },
                 files = t.files.filter { f -> f.isNotBlank() },
@@ -2196,6 +2196,7 @@ internal class SummaryItemDto(
 
 @Serializable
 internal class WindTaskDto(
+    val session: String = "",
     val id: String = "", val task: String = "", val workspace: String = "", val thread: String = "",
     val created: String = "", val updated: String = "", val status: String = "",
     val agents: Map<String, JsonElement> = emptyMap(), val files: List<String> = emptyList(),

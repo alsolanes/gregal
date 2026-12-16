@@ -23,7 +23,11 @@ object TaskWatchLogic {
     fun newAsks(seen: Set<String>, asks: List<GregalApi.WindAsk>): List<GregalApi.WindAsk> = asks.filter { it.key !in seen }
 
     /** On porta l'avís: el fil de la feina si en té, si no la Feina. Pura. */
-    fun targetOf(t: WindTask): String = if (t.thread.isNotBlank()) "rot:${t.thread}" else "screen:feina"
+    fun targetOf(t: WindTask): String = when {
+        t.thread.isBlank() -> "screen:feina"
+        t.thread.startsWith("wind:") || t.thread.startsWith("rot:") -> t.thread
+        else -> "rot:${t.thread}"
+    }
 
     /** La frase de l'avís, amb els textos de la Feina. Pura. */
     fun sentence(lang: String, t: WindTask): String = tr(lang, when (t.status) {
@@ -48,6 +52,8 @@ object TaskWatch {
         if (!notify || !WindNotifications.canNotify(ctx)) return
         val lang = Prefs(ctx).idioma
         for (t in TaskWatchLogic.ended(before, tasks)) {
+            // Un encàrrec completat ja envia el resultat amb l’identificador del missatge.
+            if (t.id.startsWith("enc-") && t.status == "done" && t.session.isNotBlank()) continue
             WindNotifications.ensureChannel(ctx)
             val target = TaskWatchLogic.targetOf(t)
             val body = t.result.ifBlank { t.error }.trim()
@@ -56,12 +62,12 @@ object TaskWatch {
                 .setContentTitle(TaskWatchLogic.sentence(lang, t))
                 .setContentText(body.lineSequence().firstOrNull().orEmpty())
                 .setStyle(Notification.BigTextStyle().bigText(body.take(600)))
-                .setContentIntent(NotificationNavigation.pending(ctx, origin, target))
+                .setContentIntent(NotificationNavigation.pending(ctx, origin, target, session = t.session))
                 .setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setPublicVersion(Notification.Builder(ctx, WindNotifications.CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_gregal).setContentTitle("Gregal").build())
-            try { NotificationNavigation.post(ctx, origin, target, b) } catch (_: Exception) {}
+            try { NotificationNavigation.post(ctx, origin, target, b, t.session) } catch (_: Exception) {}
         }
     }
 

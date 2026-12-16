@@ -415,11 +415,6 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val drawer = rememberDrawerState(DrawerValue.Closed)
                     val scope = rememberCoroutineScope()
-                    // El primer cop: com vols dir als teus ajudants (vents, fullets…).
-                    val askCollective by vm.askCollective.collectAsState()
-                    // No el mateix dia que la benvinguda: eren dues finestres d'entrada
-                    // seguides. Surt la propera vegada que obris l'app (o des de Preferències).
-                    if (askCollective && !firstLaunch) CollectivePickerDialog(vm, lang)
                     fun nav(s: Screen) {
                         scope.launch { drawer.close() }
                         vm.go(s)
@@ -432,6 +427,11 @@ class MainActivity : ComponentActivity() {
                     val ventsPanel by vm.ventsPanel.collectAsState()
                     // L'arrel és la portada (com `vm.back()`): des d'allà Enrere surt.
                     val home = Screen.Company
+                    val askCollective by vm.askCollective.collectAsState()
+                    // Pregunta-ho a la portada en una visita posterior. No tapis el fil obert per un avís.
+                    if (askCollective && !firstLaunch && screenState == home && ventsOpen == null && ventsPanel == null) {
+                        CollectivePickerDialog(vm, lang)
+                    }
                     BackHandler(
                         enabled = (screenState == Screen.Company && (ventsOpen != null || ventsPanel != null)) || backDepth.isNotEmpty() || screenState != home,
                     ) {

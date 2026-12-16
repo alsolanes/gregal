@@ -58,6 +58,7 @@ data class WindTask(
     val files: List<String>,
     val result: String,
     val error: String,
+    val session: String = "",
 ) {
     val running get() = status == "running" || status == "started" || status == "working"
 
@@ -134,10 +135,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             kotlinx.coroutines.delay(if (vm.windTasks.value.orEmpty().any { it.running }) 4_000 else 20_000)
         }
     }
-    // Encàrrecs d'un vent: el fil ja ve amb «wind:<id>»; la resta són rotllanes.
-    val onOpenThread: (String) -> Unit = { id ->
-        vm.openVentsChat(if (id.startsWith("wind:") || id.startsWith("rot:")) id else "rot:$id")
-    }
+    fun openThread(task: WindTask) = vm.openNoticeTarget(TaskWatchLogic.targetOf(task), task.session)
     val typing = rememberKeyboardOpen()
     Scaffold(containerColor = Pagina, snackbarHost = { NoticeHost(vm) },
         topBar = {
@@ -193,7 +191,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             item(key = "h-now") { FeinesSection(tr(lang, "app.feines.sec.now"), running.size) }
                             items(running, key = { "r-" + it.id }) { t ->
                                 FeinaCard(lang, t, winds.firstOrNull { it.name == t.agents.firstOrNull() },
-                                    onFile = { f -> file = t to f }, onThread = { onOpenThread(t.thread) })
+                                    onFile = { f -> file = t to f }, onThread = { openThread(t) })
                             }
                         }
                         if (programat.isNotEmpty()) {
@@ -210,7 +208,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                         }
                         items(done, key = { "d-" + it.id }) { t ->
-                            FeinaRow(lang, t, onFile = { f -> file = t to f }, onThread = { onOpenThread(t.thread) }, onRemove = { removing = t })
+                            FeinaRow(lang, t, onFile = { f -> file = t to f }, onThread = { openThread(t) }, onRemove = { removing = t })
                         }
                     }
                 }
