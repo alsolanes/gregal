@@ -39,8 +39,7 @@ object WindWatchLogic {
         times.filter { it + WindWatch.DUE_GRACE_MS > now }.distinct().sorted().take(32)
 
     /**
-     * Agrupa per vent les veus amb ts posterior a l'últim vist; torna
-     * (perVent, nouTs): l'última veu de cada vent i el ts a desar.
+     * Conserva l'últim avís de cada conversa i el cursor del lot.
      * Buides o antigues no hi entren.
      */
     fun noves(novetats: List<WindNovetat>, desDe: Long): Pair<Map<String, WindNovetat>, Long> {
@@ -48,7 +47,10 @@ object WindWatchLogic {
         val perVent = linkedMapOf<String, WindNovetat>()
         for (n in novetats.sortedBy { it.ts }) {
             if (n.ts > ts) ts = n.ts
-            if (n.ts > desDe && n.text.isNotBlank() && n.wind.isNotBlank()) perVent[monitoredKey(n.source)?.let { n.source } ?: n.wind] = n
+            if (n.ts > desDe && n.text.isNotBlank() && n.wind.isNotBlank()) {
+                val key = monitoredKey(n.source)?.let { n.source } ?: n.session.ifBlank { n.wind }
+                perVent[key] = n
+            }
         }
         return perVent to ts
     }
@@ -86,10 +88,6 @@ object NoticeDedupe {
     /** Afegeix les anunciades i oblida les velles. */
     fun record(announced: Map<String, Long>, items: List<WindNovetat>, now: Long): Map<String, Long> =
         (announced + items.flatMap(::keys).associateWith { now }).filterValues { now - it < KEEP_MS }
-
-    /** Vents amb l'última novetat ja llegida (en un altre lloc): el seu avís sobra. */
-    fun readWinds(list: List<WindNovetat>): Set<String> =
-        list.groupBy { it.wind }.mapNotNull { (w, l) -> w.takeIf { l.maxByOrNull { it.ts }?.read == true } }.toSet()
 }
 
 /** A server "torn" can be a result, a question or a permission request. Only
@@ -339,7 +337,7 @@ class WindWatchService : Service() {
                 val nouTs = WindWatchLogic.noves(noves, desDe).second
                 val source = NotificationOrigins.remote(p)?.id.orEmpty()
                 // Llegides en un altre lloc (fil obert, web, «Avui»): l'avís d'aquí sobra.
-                for (w in NoticeDedupe.readWinds(noves)) WindNotifications.cancelWind(this, source, w)
+                NotificationNavigation.cancelRead(this, source, noves.filter { it.read }.map { it.id })
                 val candidates = WindWatchLogic.toRing(OfflineLogic.notYetShown(noves, shown)).filter { it.ts > desDe }
                 WindWatch.saveTs(this, nouTs)
                 val tasks = try { api.windTasks() } catch (_: Exception) { null }
@@ -424,9 +422,8 @@ object WindNotifications {
     /** La rotllana d'una novetat: una feina de la colla («feina:<id>») o una resposta seva que vas demanar i no vas veure («resposta:<id>»). */
     internal fun rotOf(source: String): String =
         listOf("feina:", "resposta:").firstOrNull { source.startsWith(it) }?.let { source.removePrefix(it) }
-            // «feina:decisio» és la resposta d'un xat 1:1 que esperava el teu
-            // permís (no una rotllana): obre el xat del vent.
-            ?.takeIf { it != "decisio" }.orEmpty()
+            // Són resultats del xat individual que ha originat l'encàrrec o la decisió.
+            ?.takeUnless { source == "feina:decisio" || source == "feina:encarrec" }.orEmpty()
 
     /**
      * On porta l'avís quan el toques: la conversa de Codi d'un torn acabat o
@@ -455,9 +452,11 @@ object WindNotifications {
         val preview = if (n.source == "local") localDigestPreview(n.text) else n.text
         val cos = JobSchedule.excerpt(inboxPreview(preview.take(2400)), 600).ifBlank { text(ctx, "app.notifications.readyBody") }
         val target = WindNotifications.targetOf(n)
+        // Android ja mostra «Gregal Vents». Evita repetir el nom i deixa lloc al canvi.
+        val showAuthor = target != "wind:gregal" || !nom.equals("Gregal", ignoreCase = true)
         val builder = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)
-            .setContentTitle(nom)
+            .setContentTitle(nom.takeIf { showAuthor })
             .setContentText(cos.lineSequence().firstOrNull().orEmpty())
             .setStyle(Notification.BigTextStyle().bigText(cos))
             // Obre el missatge exacte del fil (message_id), no només el xat.
@@ -471,7 +470,7 @@ object WindNotifications {
             builder.setColor(color).setLargeIcon(android.graphics.drawable.Icon.createWithBitmap(face))
             face
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (showAuthor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val vent = Person.Builder().setName(nom)
                 .apply { (face ?: NotifLook.badge(ctx, kind))?.let { setIcon(android.graphics.drawable.Icon.createWithBitmap(it)) } }
                 .build()
@@ -492,7 +491,7 @@ object WindNotifications {
                 AvuiActionReceiver.pending(ctx, source, n.card, "later", notifId, NotificationNavigation.tagFor(source, target, n.session))).build())
         }
         try {
-            NotificationNavigation.post(ctx, source, target, builder, n.session)
+            NotificationNavigation.post(ctx, source, target, builder, n.session, n.id)
         } catch (_: Exception) {
         }
     }
@@ -506,15 +505,6 @@ object WindNotifications {
         } catch (_: org.json.JSONException) {
             null
         }
-    }
-
-    /** Treu l'avís d'un vent (el seu fil ja s'ha llegit, aquí o en un altre dispositiu). */
-    fun cancelWind(ctx: Context, origin: String, windId: String) {
-        if (windId.isBlank()) return
-        val source = NotificationOrigins.effective(ctx, origin)
-        try {
-            NotificationNavigation.cancel(ctx, source, "wind:$windId")
-        } catch (_: Exception) {}
     }
 
     internal fun canNotify(ctx: Context): Boolean =

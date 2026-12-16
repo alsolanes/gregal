@@ -833,8 +833,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         }
         val bare = id.substringAfter(':')
         if (id.startsWith("wind:")) {
-            windNew.opened(bare, _windNewsCount.value[bare] ?: 0)
-            markWindNewsSeen(bare)
+            val thread = shownWindThread(bare)
+            windNew.opened(bare, _windPending.value.count { it.forThread(bare, thread) })
             // Amb el fil a la mà no hi ha esquelet: refrescar-lo per darrere no ha
             // de fer parpellejar la pantalla. El fil que s'està creant (enviament
             // optimista) tampoc no en porta: la teva bombolla ja hi és, o hi serà.
@@ -963,7 +963,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         _windLive.value = emptyMap()
         _lastWindReply.value = null
         _stoppedWind.value = null
-        _windNews.value = emptySet()
+        setWindNews(emptyList())
         knownNews = null
         _windArrival.value = null
         _rotllanes.value = emptyList()
@@ -4482,6 +4482,16 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Quants missatges pendents té cada vent: la insígnia diu quants, no només que n'hi ha. */
     private val _windNewsCount = MutableStateFlow<Map<String, Int>>(emptyMap())
     val windNewsCount: StateFlow<Map<String, Int>> = _windNewsCount
+    private val _windPending = MutableStateFlow<List<WindNovetat>>(emptyList())
+    val windPending: StateFlow<List<WindNovetat>> = _windPending
+
+    private fun setWindNews(list: List<WindNovetat>) {
+        val counts = list.groupingBy { it.wind }.eachCount()
+        _windPending.value = list
+        _windNews.value = counts.keys
+        _windNewsCount.value = counts
+    }
+
     private val newsPrefs get() = getApplication<Application>().getSharedPreferences("gregal_winds_seen", android.content.Context.MODE_PRIVATE)
 
     fun refreshWindNews() {
@@ -4497,14 +4507,16 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 val list = withContext(Dispatchers.IO) { source.api().windNovetats(floor) }
                 val seen = prefs.all.mapNotNull { (k, v) -> if (k.startsWith("w:") && v is Long) k.removePrefix("w:") to v else null }.toMap()
                 if (isCompanionOrigin(source, epoch)) {
-                    _windNews.value = WindNewsLogic.unseen(list, seen, floor)
-                    _windNewsCount.value = WindNewsLogic.unseenCounts(list, seen, floor)
+                    setWindNews(WindNewsLogic.pending(list, seen, floor))
                     val arrived = WindNewsLogic.arrived(list, seen, floor, knownNews)
                     knownNews = WindNewsLogic.keys(list, seen, floor)
                     if (arrived.isNotEmpty()) {
                         loadWindThreads()
-                        arrived.filter { _ventsOpen.value != "wind:" + it.wind }.maxByOrNull { it.ts }
-                            ?.let { _windArrival.value = WindArrival(it.wind, it.name, it.text, it.messageId, System.currentTimeMillis()) }
+                        arrived.filterNot { _ventsOpen.value == "wind:" + it.wind && it.forThread(it.wind, shownWindThread(it.wind)) }
+                            .maxByOrNull { it.ts }?.let {
+                                _windArrival.value = WindArrival(it.wind, it.name, it.text, it.messageId,
+                                    System.currentTimeMillis(), it.session, WindNotifications.targetOf(it))
+                            }
                     }
                 }
             } catch (_: Exception) {
@@ -4524,17 +4536,29 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Tocar el bàner: el xat del vent, al missatge de la novetat. */
     fun openWindArrival(a: WindArrival) {
         _windArrival.compareAndSet(a, null)
-        MessageFocus.open("wind:" + a.wind, a.messageId)
-        openVentsChat("wind:" + a.wind)
+        MessageFocus.open(a.target, a.messageId)
+        openNoticeTarget(a.target, a.session)
     }
 
     /** Les novetats que tenia cada vent just abans d'obrir-lo (i marcar-les llegides): el fil s'hi obre. */
     internal val windNew = WindNewMarks()
 
-    fun markWindNewsSeen(id: String) {
-        newsPrefs.edit().putLong("w:$id", System.currentTimeMillis() / 1000).apply()
-        _windNews.value = _windNews.value - id
-        _windNewsCount.value = _windNewsCount.value - id
+    fun markWindNewsSeen(visible: List<WindNovetat>) {
+        val source = _conn.value
+        val read = _windPending.value.intersect(visible.toSet())
+        if (read.isEmpty()) return
+        setWindNews(_windPending.value - read)
+        // Només els servidors antics no tenen identificadors de novetat.
+        val legacy = read.filter { it.id.isBlank() }
+        if (legacy.isNotEmpty()) {
+            val prefs = newsPrefs.edit()
+            for (n in legacy) prefs.putLong("w:" + n.session.ifBlank { n.wind }, n.ts)
+            prefs.apply()
+        }
+        val ids = read.map { it.id }.filter { it.isNotBlank() }
+        if (ids.isNotEmpty()) viewModelScope.launch(Dispatchers.IO) {
+            runCatching { source.api().post("/api/winds/novetats/read", JSONObject().put("ids", JSONArray(ids))) }
+        }
     }
 
     /** El vent actiu al botó flotant (null = cap). */
@@ -5374,11 +5398,11 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     api.post("/api/winds/novetats/read", JSONObject().put("ids", JSONArray().put(item.ref)))
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
-                    // Sense xarxa o servidor antic: el xat s'obre pel final i, obert, el fil marca llegides les novetats del vent.
+                    // Sense xarxa es conserva el fil indicat per l'activitat.
                 }
             }
         }
-        openVentsChat("wind:" + item.wind)
+        openNoticeTarget("wind:" + item.wind, item.session)
     }
 
     /** La primera pàgina de nou o, amb `older`, la següent de més velles (`before` = l'«at» de l'última). */
@@ -8189,6 +8213,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             if (workPreventsOriginSwitch()) { warnOriginBusy(); return }
             if (conn.local) useThisDevice() else useRemote(conn)
         }
+        openNoticeTarget(target, session)
+    }
+
+    internal fun openNoticeTarget(target: String, session: String) {
         monitoredKey(target)?.let { openProjectAlert(it); return }
         when {
             // L'avís d'un vent porta el fil on és el missatge: s'obre aquell. Abans s'obria el fil que el mòbil

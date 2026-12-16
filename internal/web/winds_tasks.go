@@ -76,6 +76,7 @@ type windTaskSummary struct {
 	Task      string            `json:"task"`
 	Workspace string            `json:"workspace"`
 	Thread    string            `json:"thread,omitempty"`
+	Session   string            `json:"session,omitempty"`
 	Created   time.Time         `json:"created"`
 	Updated   time.Time         `json:"updated"`
 	Status    string            `json:"status"` // running | done | failed | cancelled | interrupted
@@ -158,6 +159,7 @@ func (s *Server) encarrecSummaries() []windTaskSummary {
 			Task:      task,
 			Workspace: rec.Workspace,
 			Thread:    "wind:" + rec.Wind,
+			Session:   rec.Thread,
 			Created:   rec.Created,
 			Updated:   rec.Updated,
 			Status:    status,

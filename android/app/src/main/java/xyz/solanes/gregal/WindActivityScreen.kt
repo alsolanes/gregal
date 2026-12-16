@@ -32,7 +32,8 @@ import java.time.ZoneId
 const val WIND_ACTIVITY_PAGE = 50
 
 /** Una cosa que un vent ha fet. `at` és RFC 3339, tal com ve del servidor. */
-data class WindActivityItem(val at: String, val wind: String, val kind: String, val title: String, val status: String, val ref: String)
+data class WindActivityItem(val at: String, val wind: String, val kind: String, val title: String, val status: String, val ref: String,
+                            val session: String = "")
 
 /** La llista oberta: de quin vent ("" = tots), el que ja hi ha i si en queden de més velles. */
 data class WindActivityFeed(
@@ -48,7 +49,7 @@ fun parseWindActivity(raw: String): List<WindActivityItem> {
     val arr = JSONObject(raw).optJSONArray("items") ?: JSONArray()
     return (0 until arr.length()).mapNotNull { i ->
         val x = arr.optJSONObject(i) ?: return@mapNotNull null
-        WindActivityItem(x.optString("at"), x.optString("wind"), x.optString("kind"), x.optString("title"), x.optString("status"), x.optString("ref"))
+        WindActivityItem(x.optString("at"), x.optString("wind"), x.optString("kind"), x.optString("title"), x.optString("status"), x.optString("ref"), x.optString("session"))
     }
 }
 

@@ -202,6 +202,9 @@ internal fun windProgressTiming(lang: String, live: WindLive, now: Long): String
     return time + step + quiet
 }
 
+internal fun WindNovetat.forThread(windId: String, thread: String): Boolean =
+    wind == windId && (session.isBlank() || session == thread) && WindNotifications.targetOf(this) == "wind:$windId"
+
 /**
  * Veus proactives (cor, recordatoris) que encara no has obert. Un vent hi és
  * fins que n'obres el xat. La primera vegada només compta l'últim dia, perquè
@@ -211,7 +214,7 @@ internal fun windProgressTiming(lang: String, live: WindLive, now: Long): String
 object WindNewsLogic {
     const val FIRST_RUN_WINDOW = 86_400L
     fun unseen(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long): Set<String> =
-        novetats.filter { !it.read && it.wind.isNotBlank() && it.ts > maxOf(seen[it.wind] ?: 0L, floor) }.map { it.wind }.toSet()
+        pending(novetats, seen, floor).map { it.wind }.toSet()
 
     /**
      * Les mateixes veus que [unseen], però amb quants missatges pendents té
@@ -220,8 +223,7 @@ object WindNewsLogic {
      * no costa cap crida més.
      */
     fun unseenCounts(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long): Map<String, Int> =
-        novetats.filter { !it.read && it.wind.isNotBlank() && it.ts > maxOf(seen[it.wind] ?: 0L, floor) }
-            .groupingBy { it.wind }.eachCount()
+        pending(novetats, seen, floor).groupingBy { it.wind }.eachCount()
 
     /** Clau d'una novetat pendent: l'id (B7) o, en un servidor antic, vent i hora. */
     fun keys(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long): Set<String> =
@@ -231,8 +233,8 @@ object WindNewsLogic {
     fun arrived(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long, known: Set<String>?): List<WindNovetat> =
         if (known == null) emptyList() else pending(novetats, seen, floor).filter { key(it) !in known }
 
-    private fun pending(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long) =
-        novetats.filter { !it.read && it.wind.isNotBlank() && it.ts > maxOf(seen[it.wind] ?: 0L, floor) }
+    internal fun pending(novetats: List<WindNovetat>, seen: Map<String, Long>, floor: Long) =
+        novetats.filter { !it.read && it.wind.isNotBlank() && it.ts > maxOf(seen[it.session.ifBlank { it.wind }] ?: 0L, floor) }
 
     private fun key(n: WindNovetat) = n.id.ifBlank { n.wind + ":" + n.ts }
 }

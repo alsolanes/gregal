@@ -84,6 +84,31 @@ test('a waiting face says the wind is waiting for you, in Catalan and English, a
   }
 });
 
+test('opening a thread acknowledges only the notices actually loaded in it', async () => {
+  const ts = Math.floor(Date.now() / 1000), sent = [];
+  let tick;
+  const list = [1, 2].map(i => ({ ts, wind:'gregal', id:'n' + i, session:'company-gregal-s' + i, message_id:'m' + i }));
+  const { winds } = load({
+    setInterval(f) { tick = f; return 1; },
+    api:async (url, opts) => {
+      if (opts) sent.push(JSON.parse(opts.body));
+      return { ok:true, json:async () => ({ novetats:list }) };
+    },
+  });
+  winds.watchNews();
+  await new Promise(r => setImmediate(r));
+  winds.seen('gregal', list[0].session, []);
+  assert.equal(winds.newsCount(), 2);
+  winds.seen('gregal', list[0].session, [{ id:'m1' }]);
+  assert.deepEqual(sent, [{ ids:['n1'] }]);
+  assert.equal(winds.hasThreadNews(list[1].session), true);
+  assert.equal(winds.newsCount(), 1);
+  list.forEach(n => n.read = true);
+  await tick();
+  assert.equal(winds.newsCount(), 0);
+  assert.equal(winds.hasThreadNews(list[1].session), false);
+});
+
 test('a proactive voice marks its wind until its chat is opened', async () => {
   const ts = Math.floor(Date.now() / 1000), store = {}, calls = [];
   const api = async url => { calls.push(url); return { ok:true, json:async () => ({ novetats:[{ ts, wind:'marinada', name:'Marinada', source:'remind', text:'Beu aigua' }] }) }; };

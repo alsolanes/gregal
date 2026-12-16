@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -80,25 +81,6 @@ object NovetatCursor {
     fun get(ctx: Context, origin: String): Long = prefs(ctx).getLong(origin, 0L)
     fun set(ctx: Context, origin: String, cursor: Long) {
         if (cursor > get(ctx, origin)) prefs(ctx).edit().putLong(origin, cursor).apply()
-    }
-}
-
-/** Llegit/pendent coherent amb el servidor: el que es llegeix aquí es llegeix a tot arreu. */
-object NovetatsRead {
-    /** Fil obert: totes les novetats del vent queden llegides i el seu avís fora. */
-    fun wind(ctx: Context, conn: Conn, windId: String) {
-        if (windId.isBlank()) return
-        WindNotifications.cancelWind(ctx, conn.notificationOrigin().id, windId)
-        if (conn.local) return
-        post(conn, JSONObject().put("wind", windId))
-    }
-
-    private fun post(conn: Conn, body: JSONObject) {
-        Thread {
-            try { conn.api().post("/api/winds/novetats/read", body) } catch (_: Throwable) {
-                // Servidor antic o sense xarxa: l'estat local ja s'ha actualitzat.
-            }
-        }.start()
     }
 }
 
@@ -199,20 +181,32 @@ private suspend fun apply(ctx: Context, conn: Conn, origin: String, batch: List<
     // Arribades amb l'app oberta: ja són al fil; no han de sonar més tard.
     NoticeLedger.mark(ctx, origin, batch.filter { it.kind == "novetat" }.flatMap { it.ids })
     // Llegides en un altre dispositiu: fora l'avís d'aquí.
-    batch.filter { it.kind == "novetat_read" }.flatMap { it.winds }.distinct()
-        .forEach { WindNotifications.cancelWind(ctx, origin, it) }
+    NotificationNavigation.cancelRead(ctx, origin, batch.filter { it.kind == "novetat_read" }.flatMap { it.ids })
     batch.maxOfOrNull { it.cursor }?.let { NovetatCursor.set(ctx, origin, it) }
 }
 
-/**
- * El fil d'un vent és visible: les seves novetats queden llegides (aquí, al
- * servidor i als altres dispositius) i l'avís del sistema desapareix.
- * [newsKey] canvia quan n'arriba una de nova amb el fil obert.
- */
+/** No consumeix cap avís abans de rebre els missatges del fil que s'ha obert. */
 @Composable
-internal fun ThreadReadEffect(conn: Conn, windId: String, newsKey: Any?) {
+internal fun ThreadReadEffect(vm: GregalViewModel, wind: String, session: String, messages: List<GregalViewModel.PetMsg>) {
+    val conn by vm.conn.collectAsState()
+    val pending by vm.windPending.collectAsState()
     val ctx = LocalContext.current.applicationContext
-    LifecyclePoll(conn, windId, newsKey) { NovetatsRead.wind(ctx, conn, windId) }
+    val notices = remember(pending, wind, session) {
+        pending.filter { it.forThread(wind, session) }
+    }
+    val visible = remember(notices, messages) {
+        notices.filter { n -> n.messageId.isBlank() || messages.any { it.id == n.messageId } }
+    }
+    LifecyclePoll(conn, wind, session, notices) {
+        if (notices.isNotEmpty() && visible.size < notices.size) vm.loadWindChat(wind)
+    }
+    LifecyclePoll(conn, wind, session, visible, messages.isEmpty()) {
+        if (messages.isEmpty()) return@LifecyclePoll
+        if (notices.size == visible.size) {
+            NotificationNavigation.cancel(ctx, conn.notificationOrigin().id, "wind:$wind", session)
+        }
+        if (visible.isNotEmpty()) vm.markWindNewsSeen(visible)
+    }
 }
 
 /**

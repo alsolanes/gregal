@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.15 - 2026-12-16 - Avisos de seguiment al xat correcte
+
+- **Vents per a Android.** Els encàrrecs en segon pla obren el xat i el missatge originals, també amb l’app tancada. Obrir una conversa conserva els avisos pendents dels altres fils. La vista compacta deixa més espai al missatge.
+- **Web i escriptori.** La lectura dels avisos es sincronitza per conversa amb el mòbil.
+
 ## v2.1.14 - 2026-12-16 - Vents amb fonts verificades i millores de les notificacions
 
 - **Vents.** Les consultes breus contrasten les xifres amb les fonts citades i eviten repetir cerques. El navegador comprova millor els filtres i el text que sobresurt de la pantalla del mòbil.

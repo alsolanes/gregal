@@ -1158,7 +1158,6 @@
  }
  async function talkTo(w,session=''){
   const ticket=state.chatEpoch=(state.chatEpoch||0)+1;
-  root.gregalWinds.seen?.(w.id);
   const query=new URLSearchParams({wind:w.id});
   if(session)query.set('session',session);
   const data=await call('/api/winds/chat?'+query);
@@ -1167,6 +1166,7 @@
   if(data.inflight)watchResumed({wind:w.id,inflight:true,progress:data.progress});
  }
  function showWindThread(w,session,history){
+  if(history.length&&!document.hidden)root.gregalWinds.seen?.(w.id,session,history);
   // Un talkTo encara en camí (la fila «Gregal» de la barra, per exemple) no pot tornar a posar-hi el fil d'abans.
   state.chatEpoch=(state.chatEpoch||0)+1;
   state.active={id:session,wind:w.id,name:w.name,members:[w.id],legacyWind:true};
@@ -2444,7 +2444,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   if(away)root.gregal?.setView?.('vents');
   if(away||!state.winds.some(w=>w.id===id))await load();
   const w=state.winds.find(x=>x.id===id);if(!w)return false;
-  if(fresh){const thread=await call('/api/winds/sessions','POST',{wind:w.id});root.gregalWinds.seen?.(w.id);showWindThread(w,thread.name,[]);}
+  if(fresh){const thread=await call('/api/winds/sessions','POST',{wind:w.id});showWindThread(w,thread.name,[]);}
   // Amb novetats, com el toast: el xat del vent amb la novetat a la vista, i queda llegida.
   else if(root.gregalWinds.hasNews?.(w.id)){const list=(await call('/api/winds/novetats?des_de=0')).novetats||[];const n=list.filter(x=>x.wind===w.id&&!x.read).pop();await openActivity({wind:w.id,kind:n?'news':'',ref:n?.id,session:n?.session||''},'chat');}
   else await openFromHome(w);

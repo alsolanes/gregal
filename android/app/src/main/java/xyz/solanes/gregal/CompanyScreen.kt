@@ -122,6 +122,8 @@ fun CompanyScreen(vm: GregalViewModel, openDrawer: () -> Unit) {
     CompositionLocalProvider(LocalChatLook provides chatLook) {
     Box(Modifier.fillMaxSize()) {
         VentsHome(vm, lang, openDrawer, openPet = { })
+        val winds by vm.winds.collectAsState()
+        WindArrivalBanner(vm, lang, winds, Modifier.align(Alignment.TopCenter))
         Box(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 88.dp)) {
             NoticeHost(vm)
         }
@@ -185,6 +187,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     val live = vm.windLive.collectAsState()
     val news by vm.windNews.collectAsState()
     val newsCount by vm.windNewsCount.collectAsState()
+    val pendingNews by vm.windPending.collectAsState()
     val conn by vm.conn.collectAsState()
     // Qui treballa segons el servidor (RemoteWorking.kt): també el que han engegat un altre dispositiu, un
     // recordatori o la colla d'un grup. Abans només es veia el que havia engegat aquest mòbil.
@@ -445,8 +448,12 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             }
             val windSessions by vm.windSessions.collectAsState()
             val drafts = vm.windDrafts.snapshot()
+            val unreadRows = pendingNews.groupingBy { n ->
+                if (n.session.isBlank() || n.session == vm.shownWindThread(n.wind)) "wind:" + n.wind
+                else topicKey(n.wind, n.session)
+            }.eachCount()
             val inbox = remember(liveInbox, threads, winds, inboxQuery, windSessions, inboxFilter, manage, lang, drafts) {
-                if (!manage && inboxFilter == "all") {
+                if (!manage && (inboxFilter == "all" || inboxFilter == "unread")) {
                     val topics = topicInbox(liveInbox, threads, winds, inboxQuery, lang, vm::shownWindThread)
                     if (inboxQuery.isBlank()) withThreadDrafts(topics, drafts, winds, lang, vm::shownWindThread) else topics
                 }
@@ -484,7 +491,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         remote = !conn.local,
                     )
                 }
-                WindArrivalBanner(vm, lang, winds, Modifier.padding(pad))
                 if (gregalProfile) WindProfileDialog(vm, lang, gregalWind) { gregalProfile = false }
             } else if (home) {
                 // La portada: salutació, lluïssor i el compositor al mig. Quan hi ha
@@ -626,13 +632,14 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             val wind = entry.members.first()
                             ConversationRow(entry.title, entry.preview, Color(wind.argb), wind.faceStyle,
                                 timestamp = entry.timestamp, lang = lang, draft = entry.draft,
+                                unreadCount = unreadRows[entry.key] ?: 0,
                                 onClick = { vm.resumeWindThread(topic.wind, topic.name) })
                             return
                         }
                         val id = entry.key.substringAfter(':')
                         val group = entry.key.startsWith("rot:")
                         val thinking = if (group) id in rBusy else id in busy
-                        val unread = !group && id in news
+                        val unread = entry.key in unreadRows
                         val face = entry.members.firstOrNull()
                         // Un vent que espera el teu permís no «treballa»: la fila ho diu, com al web.
                         val asksNow by vm.windAsks.collectAsState()
@@ -648,7 +655,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             face?.faceStyle ?: WindStyle(), faces = if (group) entry.members else emptyList(),
                             draft = entry.draft,
                             busy = thinking && !waiting, mood = mood,
-                            unreadCount = if (unread) (newsCount[id] ?: 1) else 0,
+                            unreadCount = unreadRows[entry.key] ?: 0,
                             timestamp = entry.timestamp,
                             favorite = entry.key in wmeta.favorites,
                             onFavorite = { vm.toggleFavorite(entry.key) },
@@ -662,7 +669,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     val rows = inbox.filter { row ->
                         when (inboxFilter) {
                             "pinned" -> row.key in wmeta.favorites
-                            "unread" -> row.key.startsWith("wind:") && row.key.substringAfter(':') in news
+                            "unread" -> row.key in unreadRows
                             "groups" -> row.key.startsWith("rot:")
                             "code" -> false
                             else -> true
@@ -1459,22 +1466,16 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
     }
     LaunchedEffect(wind.id) { vm.loadWindChat(wind.id) }
-    // Un recordatori o un cor que parla amb el xat obert: el missatge nou entra
-    // al moment (la consulta de novetats és cada 20 s), sense haver de sortir i tornar a entrar.
-    val openNews by vm.windNewsCount.collectAsState()
-    val openNewsTs = openNews[wind.id]
     // El separador de novetats no canvia la posició inicial del fil.
     val newMarks by vm.windNew.at.collectAsState()
     val newFrom = newMarks[wind.id]?.minus(pageBase)
     val ready = msgs.isNotEmpty() && !vm.windNew.pending(wind.id)
     val listState = rememberChatList("wind:" + wind.id, ready, thread)
     ChatPages(listState, vm, false, wind.id, msgs.firstOrNull(), lang)
-    LaunchedEffect(openNewsTs) { if (openNewsTs != null) { vm.loadWindChat(wind.id); vm.markWindNewsSeen(wind.id) } }
-    // B7: fil visible = novetats llegides a tot arreu; obrir des d'un avís porta al missatge exacte.
     val chatConn by vm.conn.collectAsState()
+    ThreadReadEffect(vm, wind.id, thread, msgs)
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
     shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
-    ThreadReadEffect(chatConn, wind.id, openNewsTs)
     ChatMessageFocus("wind:${wind.id}", listState, msgs)
     val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }?.plus(pageBase), wind.id in busy && msgs.isNotEmpty())
     FollowChatJump(vm, "wind:" + wind.id, follow)

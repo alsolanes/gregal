@@ -78,10 +78,14 @@ class NotifContinuityTest {
         assertFalse("n-old1" in NoticeDedupe.record(old, listOf(n("n-new1")), now))
     }
 
-    @Test fun `vents amb l'ultima llegida treuen l'avis`() {
-        val list = listOf(n("a", ts = 1, read = false), n("b", ts = 2, read = true),
-            n("c", ts = 5, wind = "mestral", read = true), n("d", ts = 6, wind = "mestral", read = false))
-        assertEquals(setOf("xaloc"), NoticeDedupe.readWinds(list))
+    @Test fun unreadInAnotherThreadIsPreservedByPollingAndReading() {
+        val a = n("a", "m1").copy(session = "company-xaloc-s1")
+        val b = n("b", "m2").copy(session = "company-xaloc-s2")
+        val list = listOf(a, b)
+        assertEquals(2, WindWatchLogic.noves(list, 0).first.size)
+        assertEquals(listOf(a), list.filter { it.forThread("xaloc", a.session) })
+        assertFalse(a.forThread("gregal", a.session))
+        assertEquals(listOf(b), WindNewsLogic.pending(list, mapOf(a.session to 101L), 0L))
     }
 
     // ---- obrir per message_id ----
