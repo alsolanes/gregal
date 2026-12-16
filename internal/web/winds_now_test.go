@@ -51,3 +51,21 @@ func TestWindTurnTagCarriesTheReplyLanguage(t *testing.T) {
 		t.Fatalf("un missatge curt porta l'hora i cap idioma: %q", short)
 	}
 }
+
+// L'hora que el model llegeix a [time now] i l'hora en què s'entén un
+// recordatori «a les 09:00» són la mateixa zona, sigui quina sigui la del
+// servidor: si no, en un servidor en UTC el recordatori sona una o dues hores
+// tard.
+func TestReminderTimeUsesTheClockTagZone(t *testing.T) {
+	now := time.Date(2026, 7, 1, 6, 0, 0, 0, time.UTC) // 08:00 a l'etiqueta
+	if tag := windClockTag(now); !strings.Contains(tag, "08:00") {
+		t.Fatalf("etiqueta inesperada: %s", tag)
+	}
+	at, err := parseRemindAt("09:00", now.In(windZone()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := at.Sub(now); got != time.Hour {
+		t.Fatalf("«09:00» amb l'etiqueta a les 08:00 ha de ser d'aquí a una hora, no %s", got)
+	}
+}
