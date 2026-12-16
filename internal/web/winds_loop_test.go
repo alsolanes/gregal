@@ -11,75 +11,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
-	"gregal/internal/agent"
 	"gregal/internal/companion"
 	"gregal/internal/config"
 	"gregal/internal/llm"
 )
-
-func TestWindLookupRecovery(t *testing.T) {
-	qCall := llm.ToolCall{}
-	qCall.Function.Name = "question"
-	qCall.Function.Arguments = `{"query":"Vols que ho busqui?","options":["Sí","No"]}`
-	if !windSearchOffer([]llm.ToolCall{qCall}) {
-		t.Fatal("unnecessary search offer")
-	}
-	qCall.Function.Arguments = `{"query":"De quin equip parles?","options":["Barça","Girona"]}`
-	if windSearchOffer([]llm.ToolCall{qCall}) {
-		t.Fatal("lost clarification")
-	}
-	for _, q := range []string{"Quants habitants té Calaf?", "Com va quedar el Barça ahir?", "Població de Vic", "What was the score of the match?"} {
-		h := windTurnMessagesCtx("system", "my private data", nil, q, time.Now())
-		if lookupFor(h) == nil {
-			t.Fatalf("missed %s", q)
-		}
-		blank := llm.Message{Role: "tool", Name: "web_search", Content: agent.MarcaExtern("web_search", "sense resultats ()")}
-		var search llm.ToolCall
-		search.Function.Name, search.Function.Arguments = "web_search", `{"query":"test"}`
-		step := llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{search}}
-		h = append(h, step, blank)
-		other := search
-		other.Function.Arguments = `{"query":"another"}`
-		if got := lookupFor(h).distinct([]llm.ToolCall{search, other, other, qCall}, []llm.ToolSpec{{Name: "web_search"}}); len(got) != 1 || got[0].Function.Arguments != other.Function.Arguments {
-			t.Fatal("duplicate or unavailable tool")
-		}
-		if lookupFor(h).done() || !lookupFor(append(h, step, blank)).done() {
-			t.Fatal("empty search budget")
-		}
-		for _, result := range []string{"ERROR: denied", "NOT RUN", "TOOL BLOCKED: denied"} {
-			if !lookupFor(append(h, llm.Message{Role: "tool", Name: "web_search", Content: result})).done() {
-				t.Fatal(result)
-			}
-		}
-	}
-	for _, q := range []string{"Sense internet, quants habitants té Calaf?", "Tradueix: població de Vic", "resultat del meu examen", "Hola"} {
-		if windPublicFact(q) {
-			t.Fatal(q)
-		}
-	}
-	var requests atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if requests.Add(1) == 1 {
-			fmt.Fprint(w, `{"choices":[{"message":{"content":"No ho sé."}}]}`)
-			return
-		}
-		fmt.Fprint(w, `{"choices":[{"message":{"tool_calls":[{"id":"c1","type":"function","function":{"name":"web_search","arguments":"{\"query\":\"Calaf població Idescat\"}"}}]}}]}`)
-	}))
-	defer srv.Close()
-	s := goalTestServer(t)
-	p := config.Provider{BaseURL: srv.URL + "/v1"}
-	s.cfg.Providers["p"] = p
-	m := windLoopModel{server: s, provider: p, role: s.cfg.Roles["chat"], events: &windLoopEvents{}, times: &loopTemps{}, fact: true, specs: func() []llm.ToolSpec {
-		return []llm.ToolSpec{{Name: "web_search", Parameters: map[string]any{"type": "object"}}}
-	}}
-	_, calls, err := m.step(t.Context(), []llm.Message{{Role: "user", Content: "Quants habitants té Calaf?"}})
-	if err != nil || len(calls) != 1 || calls[0].Function.Name != "web_search" || requests.Load() != 2 {
-		t.Fatalf("%v %v", calls, err)
-	}
-}
 
 func TestWindClosingOfferKeepsDecisions(t *testing.T) {
 	const answer = "He comprovat el filtre de la biblioteca i he publicat la web a la xarxa local. Ja la pots obrir."

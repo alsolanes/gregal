@@ -380,9 +380,6 @@ func (s *Server) windSubjectPhoto(question, reply string) string {
 	// Si t'ha demanat imatges i la resposta no en té cap (el model ha fet un
 	// gràfic, una web o un dibuix), hi va la foto encara que hi hagi targetes.
 	asked := askedForImages(question)
-	if !asked && windPublicFact(question) {
-		return reply
-	}
 	// Les xifres clau (```gregal-facts) no porten foto: no la treuen.
 	if len(reply) < 160 || strings.Contains(reply, "![") || (!asked && (photoCardRe.MatchString(reply) || strings.Contains(reply, "```chart"))) {
 		return reply

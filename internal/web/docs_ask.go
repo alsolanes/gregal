@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -52,7 +50,6 @@ type docAskReq struct {
 
 // docAskRun és el que cal per a un torn de l'assistent, ja comprovat.
 type docAskRun struct {
-	wanted                   int
 	st                       *gdocs.Store
 	doc                      gdocs.Doc
 	msgs                     []llm.Message
@@ -162,17 +159,6 @@ func (s *Server) docAskPrepare(w http.ResponseWriter, r *http.Request) (docAskRu
 	if err != nil {
 		return docAskRun{}, http.StatusInternalServerError, err
 	}
-	wanted := 0
-	if !req.ReadOnly && d.Kind == gdocs.KindDeck && len(d.Blocks) == 0 {
-		if m := deckBrief.FindStringSubmatch(req.Message); m != nil && !strings.Contains(req.Message, "?") {
-			wanted, _ = strconv.Atoi(m[1])
-			if wanted > 50 {
-				wanted = 0
-			} else {
-				req.Create = true
-			}
-		}
-	}
 	msgs := docAskMessages(d, current, req)
 	if src := req.Source; src != nil {
 		sourceStore := st
@@ -205,10 +191,8 @@ func (s *Server) docAskPrepare(w http.ResponseWriter, r *http.Request) (docAskRu
 		fb = nil
 	}
 	return docAskRun{st: st, doc: d, msgs: msgs, client: client, prim: prim, fb: fb, role: role,
-		photos: canAskPhotos(d, req), readOnly: req.ReadOnly, create: req.Create, wanted: wanted}, 0, nil
+		photos: canAskPhotos(d, req), readOnly: req.ReadOnly, create: req.Create}, 0, nil
 }
-
-var deckBrief = regexp.MustCompile(`(?i)^\s*(?:fes|crea|prepara|genera|escriu|make|create|build|prepare)\b[^\n]*?\b([1-9][0-9]?)\s+(?:slides?|diapositives|diapositivas?)\b`)
 
 // docAskLoop fa voltes de model i eina fins que el model respon sense
 // eines (o se li acaben les voltes) i torna la resposta i quants canvis.
@@ -256,7 +240,7 @@ func (s *Server) docAskLoop(ctx context.Context, run docAskRun, emit func(string
 		reply := llm.Message{Role: "assistant", Content: text, ToolCalls: calls}
 		capture.Attach(&reply)
 		if len(calls) == 0 || specs == nil {
-			empty := run.create && (changed == 0 || !hasDocContent(current) || run.wanted > 0 && len(current.Blocks) != run.wanted)
+			empty := run.create && (changed == 0 || !hasDocContent(current))
 			if empty && specs != nil && !nudged {
 				nudged = true
 				emit("reset", map[string]string{"reason": "missing_content"})
@@ -294,16 +278,6 @@ func (s *Server) docAskLoop(ctx context.Context, run docAskRun, emit func(string
 			var err error
 			total++
 			key := docActionKey(c)
-			if deck && run.photos && c.Function.Name == "doc_photo" {
-				if !photos {
-					msgs = append(msgs, agent.ToolMsg(c, "Photo search unavailable. Continue without images."))
-					continue
-				}
-				if attempts[key] > 0 {
-					msgs = append(msgs, agent.ToolMsg(c, "Use the previous photo result. Continue editing now."))
-					continue
-				}
-			}
 			// Reads can legitimately repeat after an edit. Inserts using exactly
 			// the same arguments would duplicate content, even with new call IDs.
 			if key == last && lastVersion == current.Version {
@@ -319,13 +293,6 @@ func (s *Server) docAskLoop(ctx context.Context, run docAskRun, emit func(string
 			} else if c.Function.Name == "doc_photo" && photos {
 				action = "photo"
 				out, err = docPhoto(ctx, run.st, run.doc.ID, c.Function.Arguments)
-				if err != nil && deck && ctx.Err() == nil {
-					photos = false
-					specs = specs[:len(specs)-1]
-					emit("tool", map[string]any{"action": "photo_unavailable", "ok": false, "changed": changed})
-					msgs = append(msgs, agent.ToolMsg(c, "Photo search unavailable. Continue the requested edits now without images. For new slides use doc insert with the entire slides array. Do not retry photos or invent paths."))
-					continue
-				}
 			} else if c.Function.Name == "doc_theme" && deck {
 				action = "theme"
 				var next gdocs.Doc
@@ -341,9 +308,6 @@ func (s *Server) docAskLoop(ctx context.Context, run docAskRun, emit func(string
 				err = e
 				if q.Action != "" {
 					action = q.Action
-				}
-				if err == nil && action == "insert" && run.wanted > 0 && (len(current.Blocks) > 0 || len(q.Slides) != run.wanted && !(run.wanted == 1 && len(q.Slides) == 0)) {
-					err = fmt.Errorf("send exactly %d slides in a single slides array", run.wanted)
 				}
 				if err == nil {
 					out, err = applyDocCall(run.st, &current, q, run.readOnly)

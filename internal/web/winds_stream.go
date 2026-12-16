@@ -280,7 +280,7 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		// fil hi entra, s'hi queden (el prefix no canvia a cada torn).
 		{"code", s.projectBrief(ws, previous, msg)},
 		{"style", windEstilBrief},
-		{"external", windExternalBrief + windResearchRule},
+		{"external", windExternalBrief},
 		{"remind", windRemindBrief(wind.ID)},
 		{"followup", windFollowupBrief(wind)},
 		{"now", windNowBrief()},
@@ -640,8 +640,6 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
-		} else if !req.Tempesta && intent == "chat" && windPublicFact(msg) {
-			ctx = context.WithValue(ctx, windLookupKey{}, true)
 		} else if !req.Tempesta && intent != "review" {
 			// No semblava una feina, però si omple les rondes es fa encàrrec
 			// (plan.go) i el torn passa a segon pla en lloc de tancar a mitges.

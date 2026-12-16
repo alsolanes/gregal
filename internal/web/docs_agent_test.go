@@ -200,38 +200,6 @@ func docInstruction(name, raw string) llm.ToolCall {
 	return c
 }
 
-func TestDocAskCalafPhotoFailure(t *testing.T) {
-	s, st, _ := docSequence(t, func(step int, msgs []llm.Message) llm.Message {
-		m := llm.Message{Role: "assistant"}
-		switch step {
-		case 1:
-			for i := 0; i < 3; i++ {
-				c := docInstruction("doc_photo", `{"query":""}`)
-				c.ID = fmt.Sprintf("p%d", i)
-				m.ToolCalls = append(m.ToolCalls, c)
-			}
-		case 2:
-			m.ToolCalls = []llm.ToolCall{docInstruction("doc_theme", `{"accent":"112233"}`)}
-		case 4:
-			m.ToolCalls = []llm.ToolCall{docInstruction("doc", `{"action":"insert","slides":[{"layout":"title","title":"Calaf"}]}`)}
-		case 5:
-			m.ToolCalls = []llm.ToolCall{docInstruction("doc", `{"action":"insert","slides":[{"layout":"title","title":"Calaf"},{"layout":"title","title":"Mercat"},{"layout":"title","title":"Patrimoni"},{"layout":"title","title":"Entorn"}]}`)}
-		default:
-			m.Content = "Fet."
-		}
-		return m
-	})
-	d, err := st.CreateDeck("Demo")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := docReq(s, (*Server).handleDocAsk, "POST", "/api/docs/x/ask", `{"message":"fes el document amb 4 slides sobre Calaf","photos":true}`, d.ID).Body.String()
-	last, err := st.Get(d.ID)
-	if err != nil || len(last.Blocks) != 4 || strings.Count(body, "photo_unavailable") != 1 || !strings.Contains(body, "event: reset") || !strings.Contains(body, "event: done") {
-		t.Fatalf("%v %s", err, body)
-	}
-}
-
 func TestDocCreateRequiresContent(t *testing.T) {
 	for _, correct := range []bool{false, true} {
 		t.Run(fmt.Sprintf("correct_%t", correct), func(t *testing.T) {

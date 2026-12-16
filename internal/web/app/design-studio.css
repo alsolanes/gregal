@@ -227,10 +227,6 @@ dialog.design-copy{
   grid-template-rows:auto minmax(0,1fr) auto;font-family:inherit;font-size:var(--t2);
 }
 dialog.design-copy[open]{display:grid}
-.ds-cutout .dc-preview canvas{cursor:crosshair;filter:none;background:repeating-conic-gradient(#d5d9de 0 25%,#fff 0 50%) 0 0/24px 24px}
-.ds-cutout .dc-foot{flex-wrap:wrap}
-.ds-cutout .dc-foot>div{flex:1 1 270px}
-.ds-cutout input{display:block;width:100%;margin:8px 0;accent-color:var(--accent-hi)}
 .design-copy::backdrop{background:#010a166e;backdrop-filter:blur(4px)}
 .design-copy .dc-top,.design-copy .dc-foot,.design-copy .dc-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .design-copy .dc-top{padding:10px 15px 10px 22px;font-size:var(--t4);letter-spacing:-.03em;border-bottom:1px solid var(--line)}

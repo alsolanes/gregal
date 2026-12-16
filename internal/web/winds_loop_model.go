@@ -14,17 +14,16 @@ import (
 // windLoopModel owns the provider-facing part of a single Vents or Plan loop.
 // The loop retains the original history for evidence checks and persistence.
 type windLoopModel struct {
-	server            *Server
-	provider          config.Provider
-	role              config.Role
-	workspace         string
-	specs             func() []llm.ToolSpec
-	events            *windLoopEvents
-	trace             windTraceEmitter
-	times             *loopTemps
-	pace              windDraftPace
-	siteEdit          *windSiteEdit
-	fact, lookupRetry bool
+	server    *Server
+	provider  config.Provider
+	role      config.Role
+	workspace string
+	specs     func() []llm.ToolSpec
+	events    *windLoopEvents
+	trace     windTraceEmitter
+	times     *loopTemps
+	pace      windDraftPace
+	siteEdit  *windSiteEdit
 }
 
 // A local model that has just abandoned a long speculative draft was
@@ -47,29 +46,8 @@ func (p *windDraftPace) take(budget int, h []llm.Message) bool {
 }
 
 func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string, []llm.ToolCall, error) {
-	evidence := agent.StepEvidence(ctx, history)
-	m.siteEdit.observe(evidence)
-	var lookup *windLookup
-	if m.fact {
-		lookup = lookupFor(evidence)
-	}
-	text, calls, err := m.request(ctx, history, false, lookup)
-	if lookup != nil && err == nil && len(calls) == 0 {
-		issue := lookup.issue(text)
-		if issue != "" && !m.lookupRetry && !lookup.blocked && !(lookup.done() && issue == agent.NoWebEvidence) && ctx.Err() == nil {
-			m.lookupRetry = true
-			lookup.retry = issue
-			m.events.activity("refocusing", "")
-			text, calls, err = m.request(ctx, history, false, lookup)
-			issue = lookup.issue(text)
-		}
-		if err == nil && len(calls) == 0 {
-			if issue != "" {
-				text = m.server.tr("No he pogut confirmar la dada amb les fonts disponibles.", "I could not verify this fact with the available sources.")
-			}
-			m.events.emit("token", text)
-		}
-	}
+	m.siteEdit.observe(agent.StepEvidence(ctx, history))
+	text, calls, err := m.request(ctx, history, false)
 	if gap := m.siteEdit.missing(""); gap != "" && err == nil && len(calls) == 0 && unconfirmedSiteClaim(text) {
 		// Give the model one chance to take the missing step. Never replay
 		// an action, grant permission or feed the unsupported claim back.
@@ -78,7 +56,7 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 			m.events.activity("refocusing", "")
 			note := "[TASK MODE] " + gap + " Continue only within the latest instructions and permissions. If already correct, explain the evidence without claiming an edit. If blocked, say what remains, starting with BLOCKED:."
 			retry := append(history[:len(history):len(history)], llm.Message{Role: "user", Content: note})
-			text, calls, err = m.request(ctx, retry, false, nil)
+			text, calls, err = m.request(ctx, retry, false)
 		}
 		if err == nil && len(calls) == 0 && unconfirmedSiteClaim(text) {
 			text = m.server.siteEditPending(gap)
@@ -95,14 +73,14 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 // A final response never advertises tools or schedules another tool batch.
 func (m *windLoopModel) finalize(ctx context.Context, history []llm.Message) (string, error) {
 	m.siteEdit.observe(agent.StepEvidence(ctx, history))
-	text, _, err := m.request(ctx, history, true, nil)
+	text, _, err := m.request(ctx, history, true)
 	if gap := m.siteEdit.missing(""); gap != "" && err == nil && unconfirmedSiteClaim(text) {
 		text = m.server.siteEditPending(gap)
 	}
 	return text, err
 }
 
-func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool, lookup *windLookup) (string, []llm.ToolCall, error) {
+func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool) (string, []llm.ToolCall, error) {
 	timeout := 15 * time.Minute
 	if final {
 		timeout = agent.TimeoutDecisio
@@ -118,7 +96,7 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 		budget = agent.QwenDraftBudget(ctx, p.BaseURL, role, history)
 	}
 	ctx = m.events.startModel(ctx)
-	if lookup != nil || m.pace.take(budget, history) {
+	if m.pace.take(budget, history) {
 		ctx = llm.WithAutoThink(ctx, "no")
 		budget = 0
 	}
@@ -128,9 +106,6 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	var specs []llm.ToolSpec
 	if !final {
 		specs = m.specs()
-		if lookup != nil {
-			messages, specs = lookup.prepare(messages, specs)
-		}
 	}
 
 	var text string
@@ -141,7 +116,7 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	case m.events.send != nil:
 		// Do not flash a speculative "published" answer in the UI when a
 		// change or check is still missing. Tool progress remains live.
-		hold := m.siteEdit.missing("") != "" || lookup != nil
+		hold := m.siteEdit.missing("") != ""
 		onToken = func(token string) {
 			if !hold {
 				m.events.emit("token", token)
@@ -176,9 +151,6 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 		rows.write(text)
 		rows.flush(false)
 		text = clean.String()
-	}
-	if lookup != nil {
-		return agent.CiteSearchResult(lookup.turn, text), lookup.distinct(calls, specs), err
 	}
 	if err == nil && !final && windClosingOffer(text, calls, agent.StepEvidence(ctx, history)) {
 		calls = nil

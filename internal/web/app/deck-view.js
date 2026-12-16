@@ -1281,7 +1281,7 @@
       clear(){selected=null;},
       print:()=>studio?.print(),
       locate:({block})=>{if(!studio||!slides.has(block))return false;studio.goto(block);return true;},
-      selection:()=>slides.has(current)?{block:current,quote:(slides.get(current).slide.title||tx('Diapositiva ','Slide ')+(ids().indexOf(current)+1)).slice(0,240)}:{block:'',quote:''},
+      selection:()=>({block:current,quote:(slides.get(current)?.slide.title||tx('Diapositiva ','Slide ')+(ids().indexOf(current)+1)).slice(0,240)}),
       destroy(){disposed=true;studio?.destroy();},
       open,
       place,

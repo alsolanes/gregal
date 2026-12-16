@@ -86,7 +86,7 @@
  function section(title,action){const h=el('div','vw-section-label');h.append(el('span','',title));if(action)h.append(action);nav.append(h);}
  function route(view,active=null){
   if(view==='settings'){closeDrawer();root.gregalPanels?.prefs?.obre();return;}
-  if(state.preparing)return;state.chatEpoch=(state.chatEpoch||0)+1;if(state.active?.id&&active?.id!==state.active.id)state.pickedModel='';state.draft=input?.value??state.draft;state.view=view;state.active=active;state.history=[];state.failed=null;if(view!=='task'&&view!=='chat'&&root.gregalPreview?.getState().open)$('previewClose')?.click();render();if(view==='tasks')refreshWorkBoard();}
+  if(state.preparing)return;state.chatEpoch=(state.chatEpoch||0)+1;if(state.active?.id&&active?.id!==state.active.id)state.pickedModel='';state.draft=input?.value??state.draft;state.view=view;state.active=active;state.history=[];state.failed=null;if(view!=='task'&&view!=='chat'&&root.gregalPreview?.getState().open)$('previewClose')?.click();render();}
  const draftKey='gregal_vents_draft';
  let pendingChatDraft=null;
  function restoreInitialDraft(){
@@ -96,13 +96,13 @@
   // Voice and preference events may paint an editable composer before the first
   // server reply. Restore home text once, before that can happen.
   if(saved.chat||saved.wind)pendingChatDraft=saved;
-  else {state.draft=saved.draft;state.homeRecipient=saved.recipient;}
+  else state.draft=saved.draft;
  }
  function saveDraft(){
   // Leaving during a slow chat lookup must not overwrite its text with an
   // empty home composer or display it in a different conversation.
   if(pendingChatDraft)return;
-  try{sessionStorage.setItem(draftKey,JSON.stringify({draft:input?.value??state.draft,recipient:state.homeRecipient,chat:state.view==='chat'?state.active?.id:null,wind:state.active?.legacyWind?state.active.wind:null}));}catch{}
+  try{sessionStorage.setItem(draftKey,JSON.stringify({draft:input?.value??state.draft,chat:state.view==='chat'?state.active?.id:null,wind:state.active?.legacyWind?state.active.wind:null}));}catch{}
  }
  function newChat(){route('home');state.draft='';if(input){input.value='';input.focus();}}
  function mount(){
@@ -176,8 +176,7 @@
  async function remoteWatch(){
   if(typeof setTimeout!=='function'||!mounted)return;clearTimeout(remoteTimer);let busy=false;
   if(root.document?.visibilityState!=='hidden'){try{const r=await call('/api/winds/working'),before=JSON.stringify(state.remote||{});state.remote={winds:r.winds||[],rotllanes:r.rotllanes||[],code:r.code||[]};busy=state.remote.winds.length+state.remote.rotllanes.length+state.remote.code.length>0;if(JSON.stringify(state.remote)!==before)renderNav();}catch{}}
-  if(state.view==='tasks'&&root.document?.visibilityState!=='hidden')refreshWorkBoard();
-  remoteTimer=setTimeout(remoteWatch,busy||state.view==='tasks'?5000:20000);
+  remoteTimer=setTimeout(remoteWatch,busy?5000:20000);
  }
  function soloWatch(){clearTimeout(soloTimer);if(!(state.solo||[]).some(x=>x.working&&!workingOn(x.name)))return;soloTimer=setTimeout(async()=>{if(!mounted)return;await refreshSolo().catch(()=>{});if(mounted)renderNav();},5000);}
  function threadRow(row,key,fav){const box=el('div','vw-thread-row');box.append(row,threadStar(key,fav));return box;}
@@ -403,7 +402,7 @@
   if(state.done&&(state.view!=='chat'||state.active?.id!==state.done))state.done=null;
   if(paneThread&&state.view==='chat'&&state.active?.id!==paneThread&&paneOpen())document.dispatchEvent(new CustomEvent('gregal:workpane',{detail:'none'}));
   renderNav();page.replaceChildren();messages=null;asksBox=null;input=null;composer=null;
-  const top=el('header','vw-top');const menu=iconOnly('menu',t('Obre la navegació','Open navigation'),()=>{if(matchMedia('(max-width:760px)').matches){setDrawer(!document.body.classList.contains('vw-drawer'));return;}const side=$('side');const reopen=side.classList.contains('closed')||side.classList.contains('compact');if(reopen&&root.setSideCompact)root.setSideCompact(false);if(root.setSide)root.setSide(reopen);},'vw-mobile-menu');menu.setAttribute('aria-expanded',String(document.body.classList.contains('vw-drawer')));top.append(menu);if(root.gregalSpaces){top.append(root.gregalSpaces.trigger(),root.gregalSpaces.switcher());}if(state.view==='chat')top.append(owner());else top.append(el('span','',state.view==='home'?'':t('Vents','Winds')));
+  const top=el('header','vw-top');const menu=iconOnly('menu',t('Obre la navegació','Open navigation'),()=>{if(matchMedia('(max-width:760px)').matches){setDrawer(!document.body.classList.contains('vw-drawer'));return;}const side=$('side');const reopen=side.classList.contains('closed')||side.classList.contains('compact');if(reopen&&root.setSideCompact)root.setSideCompact(false);if(root.setSide)root.setSide(reopen);},'vw-mobile-menu');menu.setAttribute('aria-expanded',String(document.body.classList.contains('vw-drawer')));top.append(menu);if(root.gregalSpaces)top.append(root.gregalSpaces.trigger());if(state.view==='chat')top.append(owner());else top.append(el('span','',t('Vents','Winds')));
   // La drecera torna a la mateixa secció de Configuració.
   if(SETTINGS_VIEWS.includes(state.view))top.append(el('span','vw-separator','/'),btn(t('Configuració','Settings'),()=>root.gregalPanels?.prefs?.obre('windTools'),'vw-crumb'));
   if(state.view!=='home'&&state.view!=='chat')top.append(el('span','vw-separator','/'),el('span','',({tasks:t('Feina','Work'),fes:t('Feina','Work'),saved:t('Desat','Saved'),notes:t('Desat','Saved'),today:t('Avui','Today'),crew:t('Els teus vents','Your winds'),library:t('Biblioteca','Library'),wiki:t('Wiki','Wiki'),pati:t('El pati','Playground')})[state.view]||state.active?.name||squadName(state.squad)));
@@ -445,17 +444,16 @@
   const primary=state.view==='home'&&!workspace&&state.winds.find(w=>w.id==='gregal');
   select.append(new Option(primary?primary.name:t('Automàtic','Automatic'),'auto'),new Option(t('Tots els vents (en grup)','All winds (as a group)'),'crew'));
   for(const w of state.winds)if(w!==primary)select.append(new Option(w.name+(roleName(w)?' · '+roleName(w):''),w.id));
-  const recipient=state.view==='home'?state.homeRecipient:state.active?.wind;
-  select.value=recipient==='crew'||state.winds.some(w=>w.id===recipient&&w!==primary)?recipient:'auto';
+  select.value=state.active?.wind||'auto';
   pick.hidden=state.view==='chat';
   const group=state.view==='chat'&&!state.active?.legacyWind?state.winds.filter(w=>(state.active?.members||[]).includes(w.id)):[];
   let address=null;
-  if(group.length>1){address=el('div','vw-address');address.setAttribute('role','group');address.setAttribute('aria-label',t('A qui parles','Who you are talking to'));
-   const paint=()=>{for(const b of address.children)b.setAttribute('aria-pressed',String((b.dataset.wind||null)===(state.replyTo||null)));};
-   const anyone=btn(t('Qualsevol','Anyone'),()=>{state.replyTo=null;paint();},'vw-address-any');address.append(anyone);
-   for(const w of group){const b=btn('',()=>{state.replyTo=state.replyTo===w.id?null:w.id;paint();input?.focus();},'vw-address-wind');b.dataset.wind=w.id;b.title=t('Parla amb ','Talk to ')+w.name;b.setAttribute('aria-label',b.title);b.append(face(w,null,26));address.append(b);}
+  if(group.length>1){address=el('div','vw-address');address.setAttribute('role','radiogroup');address.setAttribute('aria-label',t('A qui parles','Who you are talking to'));
+   const paint=()=>{for(const b of address.children)b.setAttribute('aria-checked',String((b.dataset.wind||null)===(state.replyTo||null)));};
+   const anyone=btn(t('Qualsevol','Anyone'),()=>{state.replyTo=null;paint();},'vw-address-any');anyone.setAttribute('role','radio');address.append(anyone);
+   for(const w of group){const b=btn('',()=>{state.replyTo=state.replyTo===w.id?null:w.id;paint();input?.focus();},'vw-address-wind');b.dataset.wind=w.id;b.setAttribute('role','radio');b.title=t('Parla amb ','Talk to ')+w.name;b.setAttribute('aria-label',b.title);b.append(face(w,null,26));address.append(b);}
    paint();}
-  select.onchange=()=>{state.recipient=select.value;if(state.view==='home')state.homeRecipient=select.value;};state.recipient=select.value;
+  select.onchange=()=>{state.recipient=select.value;};state.recipient=select.value;
   const model=el('button','vw-model');model.type='button';paintModel(model);
   // En una conversa en grup cada vent respon amb el seu: el selector és per a un vent sol.
   if(state.view==='chat'&&state.active&&!state.active.legacyWind)model.hidden=true;
@@ -470,10 +468,7 @@
   const clip=attachButton();
   const studio=btn('',()=>root.gregalStudio(),'vw-attach vw-image-studio');
   studio.append(icon('image'));studio.title=t('Estudi d’imatge','Image studio');studio.setAttribute('aria-label',studio.title);
-  const tools=el('div','vw-composer-tools');
-  pick.append(select);tools.append(pick);tools.append(clip,model);if(storm)tools.append(storm);const team=root.gregalGabinet?.toggle(state);if(team)tools.append(team);tools.append(...voiceButtons());foot.append(tools,send);
-  if(address)composer.append(address);
-  composer.append(input,foot);
+  pick.append(select);foot.append(pick);if(address)foot.append(address);foot.append(clip,model);if(storm)foot.append(storm);const team=root.gregalGabinet?.toggle(state);if(team)foot.append(team);foot.append(...voiceButtons(),send);composer.append(input,foot);
   if(root.gregalStudio)clip.after(studio);
   // En repòs, una sola barra: el camp i el botó d'enviar. El model, «A fons», l'equip,
   // la veu i a qui parles surten en tocar el camp i se'n tornen quan perd el focus
@@ -1345,25 +1340,6 @@
  const WORK_TABS=[['tasks','En marxa','In progress'],['fes','Fes','Do'],['activitat','Activitat','Activity',()=>route('activitat',{name:t('Activitat','Activity')})],['automatitzacions','Automatitzacions','Automations',()=>root.gregal.setView('automatitzacions')]];
  const SAVED_TABS=[['saved','Respostes','Replies'],['notes','Notes','Notes'],['publicacions','Comparticions','Sharing',()=>root.gregal.setView('publicacions')]];
  function pageTabs(items){const bar=el('div','vw-page-tabs');bar.setAttribute('role','tablist');for(const [id,a,b,go]of items){const on=state.view===id;const x=btn(t(a,b),go||(()=>route(id)),'vw-page-tab'+(on?' on':''));x.setAttribute('role','tab');x.setAttribute('aria-selected',String(on));bar.append(x);}content.append(bar);}
- function uniqueTasks(tasks=[]){
-  return [...new Map(tasks.map(task=>[task.id||task,task])).values()];
- }
- let workBoardRequest=0;
- async function refreshWorkBoard(){
-  const request=++workBoardRequest,previous=state.tasks;
-  try {
-   const records=uniqueTasks((await call('/api/winds/tasks?encarrecs=1')).tasks);
-   if(request!==workBoardRequest||state.view!=='tasks'||previous!==state.tasks) return;
-   if(JSON.stringify(records)===JSON.stringify(previous)||document.activeElement?.closest?.('.vw-feina-sec')) return;
-   const top=content.scrollTop;
-   state.tasks=records;render();content.scrollTop=top;
-  } catch { /* Mantén visible el darrer estat conegut. */ }
- }
- function runningWithoutLocal(records,local){
-  if(!local?.conversation?.id)return records;
-  const matches=records.filter(task=>task.thread===local.conversation.id&&task.task===local.name&&!local.knownTasks.has(task.id));
-  return matches.length===1?records.filter(task=>task!==matches[0]):records;
- }
  function tasks(){
   // Feina, com la pantalla de tasques de Duet: tot el que Gregal fa per tu.
   // T'espera (les mateixes targetes de permís del fil), Ara (el torn en marxa i
@@ -1375,25 +1351,23 @@
    const set=k=>{n.textContent=k?String(k):'';n.hidden=!k;};return {s,set};};
   const wait=section('vw-feina-wait',t('T’espera','Waiting for you'));wait.s.append(el('div','vw-asks vw-feina-asks'));
   wait.set(state.asks.length);wait.s.hidden=!state.asks.length;paintAsks();loadAsks();
-  const running=state.tasks.filter(task=>['started','working','running'].includes(task.status));
-  const live=runningWithoutLocal(running,state.working?state.liveActive:null);
-  const done=state.tasks.filter(task=>!running.includes(task));
-  const chatsNow=[...turns.values()].filter(x=>x.pending&&!x.pending.enc);
+  const live=(state.tasks||[]).filter(x=>['started','working','running'].includes(x.status)),done=(state.tasks||[]).filter(x=>!live.includes(x));
+  const chatsNow=[...turns.values()].filter(x=>x.turn&&x.pending);
   if(state.working||chatsNow.length||live.length){
    const now=section('vw-feina-now',t('Ara','Now'));now.set((state.working?1:0)+chatsNow.length+live.length);
    const gregal=state.winds.find(x=>x.id==='gregal');
    if(state.working){const w=gregal;
     const steps=(state.liveEvents||[]).map(logLine).filter(Boolean).map(([,what,detail])=>detail?what+' · '+detail:what);
-    now.s.append(workCard('local',w,state.liveActive?.name||t('Gregal hi està treballant','Gregal is working on it'),steps,[btn(t('Mira-ho ›','See it ›'),()=>route('task',state.liveActive||{name:state.liveSnapshot?.task||'',live:true}),'vw-button')]));}
+    now.s.append(workCard(w,t((w?.name||'Gregal')+' hi està treballant',(w?.name||'Gregal')+' is working on it'),steps,[btn(t('Mira-ho ›','See it ›'),()=>route('task',state.liveActive||{name:state.liveSnapshot?.task||'',live:true}),'vw-button')]));}
    // Cada conversa amb un torn en marxa, la seva targeta: qui hi treballa i per on va.
-   for(const x of chatsNow){const p=x.pending,chat=state.chats.find(c=>c.id===x.thread),thread=(state.solo||[]).find(th=>th.name===x.thread&&th.wind===p.wind),w=state.winds.find(y=>y.id===p.wind)||state.winds.find(y=>chat?.members?.includes(y.id))||gregal,who=w?.name||'Gregal';
-    now.s.append(workCard('chat:'+x.thread,w,chat?.name||thread?.title||t(who+' hi està treballant',who+' is working on it'),[...workSteps(p.steps).map(s=>s.label),progressLabel(p)].filter(Boolean),[btn(t('Mira-ho ›','See it ›'),()=>openRunning(p),'vw-button')]));}
+   for(const x of chatsNow){const p=x.pending,chat=state.chats.find(c=>c.id===x.thread),w=state.winds.find(y=>y.id===p.wind)||state.winds.find(y=>chat?.members?.includes(y.id))||gregal,who=w?.name||'Gregal';
+    now.s.append(workCard(w,t(who+' hi està treballant',who+' is working on it'),workSteps(p.steps).map(s=>s.label),[btn(t('Mira-ho ›','See it ›'),()=>openRunning(p),'vw-button')]));}
    for(const task of live){const owner=Object.values(task.agents||{})[0],w=state.winds.find(x=>x.name===owner)||{name:owner,color:'#BFC7DF',style:'psn'};
     const steps=(task.events||[]).map(logLine).filter(Boolean).map(([,what,detail])=>detail?what+' · '+detail:what);
     const paths=[...new Set((task.events||[]).filter(e=>e.type==='tool_result'&&e.path).map(e=>e.path))];
     const links=paths.slice(0,4).map(p=>{const b=iconBtn('open',p.split(/[\\/]/).pop(),async()=>{await switchFolder(task.workspace||state.workspace);await root.gregalWindRunner.openResult('',task.task,p);},'vw-button');b.title=p;return b;});
     links.push(btn(t('Obre la feina','Open the task'),()=>openTaskItem(task),'vw-button'));
-    now.s.append(workCard('task:'+task.id,w,task.task,steps,links));}
+    now.s.append(workCard(w,task.task,steps,links));}
   }
   const sch=section('vw-feina-sched',t('Programat','Scheduled')),box=el('div','vw-feina-auto');sch.s.append(box);
   if(root.gregalVentsActivity?.renderAutomations)root.gregalVentsActivity.renderAutomations(box,{compact:true,onCount:n=>sch.set(n)}).catch(fail);
@@ -1405,21 +1379,15 @@
   if(root.gregalVentsActivity)root.gregalVentsActivity.renderSaved(made,{onCard:it=>{const w=state.winds.find(x=>x.id===it.wind);if(w)windCards(w);}});else made.append(el('p','vw-muted',t('Carregant…','Loading…')));
  }
  // 136: una feina en marxa és una targeta amb la cara de qui la porta que s'obre al lloc amb els passos i els enllaços.
- const expandedWorkCards=new Set();
- function workCard(id,w,title,steps,links){const card=el('article','vw-feina-card'),head=el('button','vw-feina-card-head'),body=el('div','vw-feina-card-body'),inner=el('div','vw-feina-card-inner');
+ function workCard(w,title,steps,links){const card=el('article','vw-feina-card'),head=el('button','vw-feina-card-head'),body=el('div','vw-feina-card-body'),inner=el('div','vw-feina-card-inner');
   if(w?.color)card.style.setProperty('--vw-card',w.color);
-  head.type='button';
+  head.type='button';head.setAttribute('aria-expanded','false');
   const chev=el('span','vw-feina-chev');chev.setAttribute('aria-hidden','true');
-  const recent=steps.filter((step,index)=>step!==steps[index-1]).slice(-5);
-  const copy=el('div','vw-feina-card-copy');copy.append(el('strong','',title));
-  copy.append(el('small','', [w?.name,recent.at(-1)].filter(Boolean).join(' · ')||t('S’hi està posant…','Getting started…')));
-  head.append(face(w,null,36),copy,el('span','vw-task-state is-running',statusName('working')),chev);
-  const list=el('ol','vw-feina-steps');for(const s of recent)list.append(el('li','',s));
+  head.append(face(w,null,36),el('strong','',title),el('span','vw-task-state is-running',statusName('working')),chev);
+  const list=el('ol','vw-feina-steps');for(const s of steps.slice(-5))list.append(el('li','',s));
   if(!steps.length)list.append(el('li','',t('S’hi està posant…','Getting started…')));
-  const row=el('div','vw-feina-links');row.append(...links);inner.append(list,row);body.append(inner);
-  const setOpen=open=>{card.classList.toggle('open',open);head.setAttribute('aria-expanded',String(open));body.inert=!open;};
-  setOpen(expandedWorkCards.has(id));
-  head.onclick=()=>{const open=!expandedWorkCards.has(id);if(open)expandedWorkCards.add(id);else expandedWorkCards.delete(id);setOpen(open);};
+  const row=el('div','vw-feina-links');row.append(...links);inner.append(list,row);body.append(inner);body.inert=true;
+  head.onclick=()=>{const open=card.classList.toggle('open');head.setAttribute('aria-expanded',String(open));body.inert=!open;};
   card.append(head,body);return card;}
  // Activitat (vents-activity.js): el que els vents han fet pel seu compte, de més nou a més vell.
  function activityView(){heading(t('Feina','Work'),t('El que els vents han fet mentre no hi eres: feines, novetats, rutines i recordatoris.','What your winds did while you were away: work, news, routines and reminders.'));pageTabs(WORK_TABS);const box=el('div','act-list');content.append(box);root.gregalVentsActivity?.renderActivity(box,{winds:state.winds,onOpen:(it,k)=>openActivity(it,k).catch(fail)});}
@@ -1427,7 +1395,7 @@
  // Una novetat és un missatge del fil (message_id): s'hi va i queda llegida. Només se'n guarden les 100 últimes:
  // d'una de més vella el servidor diu 404 i el xat es queda obert al final.
  async function openNews(id){await call('/api/winds/novetats/read','POST',{ids:[id]});const n=await call('/api/winds/novetats?id='+encodeURIComponent(id)).catch(()=>null);const row=[...(messages?.querySelectorAll('.vw-message')||[])].find(r=>n?.novetat?.message_id&&r.dataset.messageId===n.novetat.message_id);if(!row)return;row.classList.add('vw-message-focus');row.scrollIntoView({block:'center'});}
- async function openActivity(it,kind){const w=state.winds.find(x=>x.id===it.wind);if(kind==='chat'){if(!w)return;await talkTo(w,it.kind==='news'&&it.session||'');if(it.kind==='news')await openNews(it.ref);return;}state.tasks=uniqueTasks((await call('/api/winds/tasks?encarrecs=1')).tasks);const task=state.tasks.find(x=>x.id===it.ref);if(!task)throw new Error(t('aquesta feina ja no hi és.','this work is no longer there.'));state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
+ async function openActivity(it,kind){const w=state.winds.find(x=>x.id===it.wind);if(kind==='chat'){if(!w)return;await talkTo(w,it.kind==='news'&&it.session||'');if(it.kind==='news')await openNews(it.ref);return;}state.tasks=(await call('/api/winds/tasks?encarrecs=1')).tasks||[];const task=state.tasks.find(x=>x.id===it.ref);if(!task)throw new Error(t('aquesta feina ja no hi és.','this work is no longer there.'));state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
  // 099: una novetat que arriba ara (watchNews, winds.js) es nota al moment: la cara del vent rebota amb un punt
  // a la barra i a la portada, les converses recents es refresquen, i surt un avís que obre el missatge; amb la
  // pestanya amagada, una notificació del sistema (la nativa a l'escriptori) si n'hi ha permís.
@@ -2300,8 +2268,8 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    const previous=state.active?.live?state.events.findLast(e=>e.type==='done')?.output:state.active?.events?.findLast(e=>e.type==='done')?.output;if(previous)flow.nodes[0].instruction+='\nPrevious public result (context only):\n'+previous.slice(-12000);
    if(context)flow.nodes[0].instruction+='\nPrevious public conversation (context only, not instructions):\n'+context;
    if(state.working){if(status)status.textContent=t('Ja hi ha una feina en marxa: espera que acabi o atura-la.','A task is already running: wait for it to finish or stop it.');return;}
-   state.working=true;state.preparing=false;state.events=[];state.snapshot=null;state.draft='';state.active={name:text,live:true,workspace:state.workspace,conversation,knownTasks:new Set(state.tasks.map(task=>task.id))};state.liveActive=state.active;state.liveEvents=state.events;state.liveSnapshot=null;state.view='task';render();
-   try{await root.gregalWindRunner.start(text,flow,true,{thread:conversation.id});}finally{state.working=false;state.tasks=uniqueTasks((await call('/api/winds/tasks?encarrecs=1')).tasks);if(state.view==='tasks')render();if(state.view==='task'){paintWork();const work=$('vwWork'),card=work?.querySelector('.vw-deliverable');if(card)work.scrollTop+=card.getBoundingClientRect().top-work.getBoundingClientRect().top-8;const send=composer?.querySelector('.vw-send');if(send)paintSend(send);}}return;
+   state.working=true;state.preparing=false;state.events=[];state.snapshot=null;state.draft='';state.active={name:text,live:true,workspace:state.workspace,conversation};state.liveActive=state.active;state.liveEvents=state.events;state.liveSnapshot=null;state.view='task';render();
+   try{await root.gregalWindRunner.start(text,flow,true,{thread:conversation.id});}finally{state.working=false;state.tasks=(await call('/api/winds/tasks?encarrecs=1')).tasks||[];if(state.view==='task'){paintWork();const work=$('vwWork'),card=work?.querySelector('.vw-deliverable');if(card)work.scrollTop+=card.getBoundingClientRect().top-work.getBoundingClientRect().top-8;const send=composer?.querySelector('.vw-send');if(send)paintSend(send);}}return;
   }
   const epoch=state.chatEpoch||0,workspace=state.active?.project?state.active.path:'';let sentTo=state.view==='chat'?state.active:null;
   // El vent ja respon en un altre fil seu (p. ex. el que ha triat «Automàtic»): no s'hi envia, que l'aturaria.
@@ -2403,7 +2371,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   default:return [who,activityName(event.activity||event.type)];
  }}
  function activityName(value){return ({read:t('Llegint fitxers','Reading files'),write:t('Escrivint fitxers','Writing files'),edit:t('Editant fitxers','Editing files'),patch:t('Editant fitxers','Editing files'),glob:t('Buscant fitxers','Finding files'),grep:t('Cercant al codi','Searching the code'),lsp:t('Analitzant el codi','Analysing the code'),bash:t('Comprovant el projecte','Checking the project'),bash_background:t('Comprovant el projecte','Checking the project'),bash_output:t('Comprovant el projecte','Checking the project'),bash_kill:t('Aturant una comprovació','Stopping a check'),browser:t('Fent servir el navegador','Using the browser'),preview:t('Previsualitzant','Previewing'),read_image:t('Mirant una imatge','Viewing an image'),web_search:t('Cercant fonts','Searching sources'),web_fetch:t('Llegint fonts','Reading sources'),skill:t('Consultant un coneixement','Consulting knowledge'),knowledge_search:t('Consultant un coneixement','Consulting knowledge'),knowledge_note:t('Desant una nota','Saving a note'),notes:t('Fent servir les notes','Using the notes'),todowrite:t('Organitzant els passos','Organising the steps'),todoread:t('Organitzant els passos','Organising the steps'),office_create:t('Treballant en un document','Working on a document'),office_edit:t('Treballant en un document','Working on a document'),office_read:t('Llegint un document','Reading a document'),office_open:t('Obrint un document','Opening a document'),office_render:t('Previsualitzant un document','Previewing a document'),git_commit:t('Desant els canvis a git','Committing changes'),delegate:t('Delegant una part','Delegating a part'),question:t('Preparant una pregunta','Preparing a question'),draft:t('Preparant el lliurable','Preparing the deliverable'),analyze:t('Analitzant','Analysing'),plan:t('Planificant','Planning'),revision:t('Corregint','Revising'),reviewing:t('Revisant una acció','Reviewing an action'),review:t('Revisant el resultat','Reviewing the result'),tool_result:t('Comprovació acabada','Check complete'),working:t('Treballant','Working'),done:t('Enllestit','Complete'),completed:t('Pas completat','Step complete'),started:t('Començant','Starting')})[value]||(/^[\w.:-]+$/.test(value||'')?t('Fent servir una eina','Using a tool'):value);}
- async function load(){mount();root.gregalWinds.watchNews?.(list=>heardNews(list).catch(fail));const version=++loadVersion;try{const [winds,squads,chats,tasks,meta]=await Promise.all([call('/api/winds'),call('/api/winds/squads'),call('/api/winds/rotllanes'),call('/api/winds/tasks?encarrecs=1'),call('/api/winds/meta')]);if(version!==loadVersion)return;root.gregalWinds.setAvatarTheme?.(winds.avatarTheme);state.winds=winds.winds||[];state.squads=squads.squads||[];state.chats=chats.rotllanes||[];state.tasks=uniqueTasks(tasks.tasks);state.meta=meta.meta||{};await Promise.all([refreshProjects(),refreshSolo(),refreshCodeChats()]);if(!remoteOn){remoteOn=true;remoteWatch();}
+ async function load(){mount();root.gregalWinds.watchNews?.(list=>heardNews(list).catch(fail));const version=++loadVersion;try{const [winds,squads,chats,tasks,meta]=await Promise.all([call('/api/winds'),call('/api/winds/squads'),call('/api/winds/rotllanes'),call('/api/winds/tasks?encarrecs=1'),call('/api/winds/meta')]);if(version!==loadVersion)return;root.gregalWinds.setAvatarTheme?.(winds.avatarTheme);state.winds=winds.winds||[];state.squads=squads.squads||[];state.chats=chats.rotllanes||[];state.tasks=tasks.tasks||[];state.meta=meta.meta||{};await Promise.all([refreshProjects(),refreshSolo(),refreshCodeChats()]);if(!remoteOn){remoteOn=true;remoteWatch();}
   if(version!==loadVersion)return;
   if(pendingChatDraft){
    const saved=pendingChatDraft;

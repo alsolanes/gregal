@@ -132,30 +132,6 @@ func TestQwenChecks(t *testing.T) {
 	check(h, "[source](https://site.test/ab)", true)
 }
 
-func TestWebAnswerEvidence(t *testing.T) {
-	turn := []llm.Message{
-		{Role: "tool", Name: "web_search", Content: MarcaExtern("web_search", "2 resultats per «9999»\n1. Població\n   https://a.test/p · 2026-02-01\n   A 01-01-2025 hi havia 3.627 habitants. Vegeu https://other.test/x\n2. Partit\n   https://b.test/m\n   Local 0 – 2 Visitant")},
-		{Role: "tool", Name: "web_fetch", Content: MarcaExtern("web_fetch", "# Informe\nhttps://c.test/x · 765 paraules\n\n1 de 4 paràgrafs contenen «8765»:\n\n[¶1] Total 12,345")},
-		{Role: "tool", Name: "web_fetch", Content: "TOOL BLOCKED\nhttps://d.test/x · 2 paraules\n\n9999"},
-	}
-	if got := CiteSearchResult(turn, "Local 0-2 Visitant [2]."); got != "Local 0-2 Visitant [b.test](https://b.test/m)." || WebAnswerIssue(turn, got) != "" {
-		t.Fatal(got)
-	}
-	if CiteSearchResult(append(turn, turn[0]), "Dada [1]") != "Dada [1]" || CiteSearchResult(turn, "Dada [9]") != "Dada [9]" {
-		t.Fatal("ambiguous or missing reference")
-	}
-	for _, answer := range []string{"3 627 habitants a 1 de gener del 2025 [Font](https://a.test/p)", "Local 0-2 Visitant [Partit](https://b.test/m)", "Local (0) i Visitant (2) [Partit](https://b.test/m)", "12.345 [Informe](https://c.test/x)"} {
-		if msg := WebAnswerIssue(turn, answer); msg != "" {
-			t.Errorf("%s: %s", answer, msg)
-		}
-	}
-	for _, answer := range []string{"3627", "3627 https://b.test/m", "3627 https://other.test/x", "3627 https://a.test/px", "2026 https://a.test/p", "9999 https://a.test/p", "1-1 https://a.test/p", "2-0 https://b.test/m", "765 https://c.test/x", "8765 https://c.test/x", "9999 https://d.test/x"} {
-		if WebAnswerIssue(turn, answer) == "" {
-			t.Errorf("accepted %q", answer)
-		}
-	}
-}
-
 func TestQwenReviewOptIn(t *testing.T) {
 	var n atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
