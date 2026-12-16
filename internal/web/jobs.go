@@ -23,7 +23,7 @@ const jobSystem = "You are the writer of a bulletin. You work in inspect mode: r
 // windRoutineSystem és la consigna d'una rutina d'un vent: el resultat entra
 // al seu xat i sona com a novetat, així que no és un butlletí (windOwnVoice
 // en dona la forma).
-const windRoutineSystem = "You are doing a routine the user set up for you. You work in inspect mode: read-only (web search, reading pages and the project). Do not modify anything or run destructive actions. Give the actual result with links to the sources, no preamble."
+const windRoutineSystem = "Run the user's routine in read-only mode. Give the result with links to sources. For change-only alerts, reply exactly (res) when nothing qualifies. For a requested periodic report, lead with the current status even when unchanged."
 
 // ExternalJobScheduler diu si els jobs programats els dispara algú de fora
 // (GREGAL_JOBS_SCHEDULER=external): l'app Android programa una alarma del
@@ -287,6 +287,9 @@ func (s *Server) executeJob(ctx context.Context, job jobs.Job, queued runs.Run) 
 		res, runErr = s.runReadOnlyLoop(jobCtx, brief, s.cfg.Agent.MaxSteps)
 	}
 	out := res.text
+	if job.Wind != "" && !isBriefingJob(job.ID) {
+		out = s.windRoutineText(job, out)
+	}
 	if res.parcial {
 		// Un job desatès no pot continuar sol: el butlletí diu que és parcial.
 		out = "[partial: " + res.motiu + "]\n\n" + out
@@ -588,6 +591,17 @@ func (s *Server) windRoutineVisibleID(id string) bool {
 	}
 	// Old run records may outlive a deleted, ordinary job.
 	return true
+}
+
+func (s *Server) windRoutineText(job jobs.Job, out string) string {
+	if jobOutputSilent(out) {
+		return ""
+	}
+	text := windUpdateText(out)
+	if text == "" && !strings.Contains(strings.ToLower(job.Prompt), "(res)") {
+		return strings.TrimSpace(job.Name + " · " + s.tr("Sense novetats.", "No updates."))
+	}
+	return text
 }
 
 // jobOutputSilent diu si una feina programada no té res a dir: «(res)» sol o

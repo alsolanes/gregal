@@ -888,6 +888,7 @@ func (s *Server) executeResponsibility(ctx context.Context, job jobs.Job, queued
 		return finish("error", friendlyRunError(runErr.Error()), "")
 	}
 	out, proposal := respSplitProposal(windStripNext(strings.TrimSpace(res.text)))
+	out = windUpdateText(out)
 	act := respAct{At: respStamp(now), Sources: labels, Changes: excerpts, RunID: queued.ID, Proposal: proposal}
 	var msgText string
 	var held bool
@@ -1015,7 +1016,7 @@ func (s *Server) respPrepBrief(w companion.Wind, r *responsabilitat, pending []r
 		b.WriteString("\n<<<END SOURCE DATA>>>")
 	}
 	b.WriteString("\n\nDecide whether this matters for the objective. If it does not, reply with exactly: (res)")
-	b.WriteString("\nIf it does, do the preparatory work now (look up what is missing, compare, summarise or draft) and reply with the result for the person: 1-6 sentences or a short list, no preamble, citing source URLs inline like [title](url). Lead with what changed and why it matters to them. Never invent facts.")
+	b.WriteString("\nIf it does, do the preparatory work now (look up what is missing, compare, summarise or draft) and give the result in 1-6 sentences or a short list, citing source URLs inline like [title](url). " + windUpdateVoice + " Never invent facts.")
 	if mem := strings.TrimSpace(s.personalMemory()); mem != "" {
 		b.WriteString("\n\nWHAT YOU KNOW ABOUT THEM:\n" + mem)
 	}
