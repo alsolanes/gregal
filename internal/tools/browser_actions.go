@@ -274,15 +274,23 @@ func (b *Browser) ClickXY(x, y float64, button string, count int) (string, error
 	return fmt.Sprintf("clicked at (%.0f, %.0f)", x, y), nil
 }
 
-// jsOverflow diu quins elements surten per la dreta de la pantalla (el que
-// fa aparèixer la barra horitzontal al mòbil). Buit si no n'hi ha cap.
+// Check the text as well as the box. A flex item can shrink while its
+// unbreakable text runs off the phone, even when the page clips overflow.
 const jsOverflow = `(() => {
   const w = document.documentElement.clientWidth, out = [];
   for (const e of document.querySelectorAll('body *')) {
     const r = e.getBoundingClientRect();
-    if (r.width > 0 && r.right > w + 1) {
+    if (!r.width || !r.height) continue;
+    let right = r.right;
+    if (right <= w + 1 && !e.childElementCount && e.scrollWidth > e.clientWidth + 1 &&
+        e.textContent.trim() && getComputedStyle(e).overflowX === 'visible') {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      right = Math.max(right, range.getBoundingClientRect().right);
+    }
+    if (right > w + 1) {
       const c = typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : '';
-      out.push(e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + c + ' (' + Math.round(r.right) + 'px)');
+      out.push(e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + c + ' (' + Math.round(right) + 'px)');
       if (out.length >= 8) break;
     }
   }
@@ -934,7 +942,13 @@ func (b *Browser) batch(a browserArgs) (string, []string, error) {
 				fmt.Errorf("browser: step %d (%s) failed, batch stopped, %d step(s) not run: %w", i+1, act, len(steps)-i-1, err)
 		}
 		imgs = append(imgs, im...)
-		out = append(out, fmt.Sprintf("%d. %s", i+1, truncateInline(msg, 300)))
+		limit := 300
+		if act == "read" {
+			// A 300-byte prefix often contains only the title and navigation.
+			// Leave room for the states observed between clicks in this batch.
+			limit = min(1600, 12000/len(steps))
+		}
+		out = append(out, fmt.Sprintf("%d. %s", i+1, truncateInline(msg, limit)))
 	}
 	return b.withNews(strings.Join(out, "\n") + "\n\n" + b.afterAction()), imgs, nil
 }

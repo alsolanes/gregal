@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.14 - 2026-12-16 - Vents amb fonts verificades i millores de les notificacions
+
+- **Vents.** Les consultes breus contrasten les xifres amb les fonts citades i eviten repetir cerques. El navegador comprova millor els filtres i el text que sobresurt de la pantalla del mòbil.
+- **Android i escriptori.** Els avisos de Vents conserven el fil de la conversa. Millores al xat, als controls de navegació i al selector d’espais.
+- **Docs i Estudi.** Millor recuperació de les presentacions quan fallen les fotos i eines per treure el fons de les imatges i conservar la transparència.
+
 ## v2.1.13 - 2026-12-15 - Estudi amb IA i compatibilitat de Gregal Docs
 
 - **Estudi amb IA.** Descriu què vols, indica un estil o afegeix un cartell de referència. El model proposa els textos, les tipografies, els colors, la composició i on cal una il·lustració. Compara quatre propostes, demana variants i afina’n una amb indicacions. Pots triar quan es genera una imatge, aprofitar una foto pròpia o treballar només amb recursos gràfics.

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -659,6 +660,7 @@ internal fun VentsComposer(
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
         val showModel = onModel != null && modelLabel.isNotBlank() && (focused || field.text.isNotBlank() || modelPicked)
+        val editing = focused || !ImageRefs.visibleEmpty(field.text) || showModel
         if (tempesta && onTempesta != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.testTag("tempesta-chip")) {
@@ -674,30 +676,29 @@ internal fun VentsComposer(
             val t = appendDictated(field.text, said)
             onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length)))
         }
-        val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !showModel &&
+        val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing &&
             androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
         Box(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-                .clip(RoundedCornerShape(if (showModel) 23.dp else 28.dp)).background(Superficie)
+                .clip(RoundedCornerShape(if (editing) 22.dp else 28.dp)).background(Superficie)
                 .border(1.dp, if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .52f) else LineHi,
-                    RoundedCornerShape(if (showModel) 23.dp else 28.dp))
+                    RoundedCornerShape(if (editing) 22.dp else 28.dp))
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),
         ) {
-            // Keep one text field, including during focus changes. While the
-            // model picker is visible the controls sit below the draft.
+            // Mantén el mateix camp quan canvia el focus i deixa les accions sota l'esborrany.
             val left = if (hasTools) 48.dp else 0.dp
             Box(Modifier.fillMaxWidth()
-                    .padding(start = if (showModel && hasTools) 12.dp else left,
-                        end = if (showModel) 12.dp else if (quickVoice) 100.dp else 52.dp, top = if (showModel) 8.dp else 0.dp,
-                        bottom = if (showModel) 48.dp else 0.dp)
-                    .heightIn(min = if (showModel) 32.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
+                    .padding(start = if (editing && hasTools) 12.dp else left,
+                        end = if (editing) 12.dp else if (quickVoice) 100.dp else 52.dp, top = if (editing) 8.dp else 0.dp,
+                        bottom = if (editing) 48.dp else 0.dp)
+                    .heightIn(min = if (editing) 34.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
                 // La pista va dins del camp (decorationBox): així el camp i la pista són un sol node.
                 BasicTextField(
                     value = field, onValueChange = { onChange(ImageRefs.guard(field, it)) },
-                    maxLines = if (!tallScreen) 3 else if (showModel && expandedDraft) 10 else 5,
-                    onTextLayout = { multiline = it.lineCount >= 5 },
+                    maxLines = if (!tallScreen) 3 else if (expandedDraft) 10 else 4,
+                    onTextLayout = { multiline = it.lineCount >= 4 },
                     visualTransformation = ImageRefs.hide,
                     textStyle = GregalType.chatBody.copy(color = Ink),
                     cursorBrush = SolidColor(Ink),
@@ -706,7 +707,7 @@ internal fun VentsComposer(
                         .then(if (editorFocus != null) Modifier.focusRequester(editorFocus) else Modifier)
                         .onFocusChanged { focused = it.isFocused },
                     decorationBox = { inner ->
-                        Box(Modifier.fillMaxWidth().heightIn(min = if (showModel) 34.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = if (editing) 34.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
                             if (ImageRefs.visibleEmpty(field.text)) Text(hint, color = Muted, style = GregalType.chatBody, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             inner()
                         }
@@ -759,15 +760,15 @@ internal fun VentsComposer(
                             Icon(Icons.Rounded.ExpandMore, null, tint = tint, modifier = Modifier.size(16.dp))
                         }
                     }
-                    if (tallScreen && field.text.isNotBlank() && (multiline || expandedDraft)) {
-                        IconButton(onClick = { expandedDraft = !expandedDraft },
-                            modifier = Modifier.size(42.dp).testTag("vents-draft-expand")) {
-                            val description = if (lang == "en") {
-                                if (expandedDraft) "Collapse editor" else "Expand editor"
-                            } else if (expandedDraft) "Redueix el camp de text" else "Amplia el camp de text"
-                            Icon(if (expandedDraft) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
-                                description, tint = Muted, modifier = Modifier.size(18.dp))
-                        }
+                }
+                if (editing && tallScreen && field.text.isNotBlank() && (multiline || expandedDraft)) {
+                    IconButton(onClick = { expandedDraft = !expandedDraft },
+                        modifier = Modifier.size(42.dp).testTag("vents-draft-expand")) {
+                        val description = if (lang == "en") {
+                            if (expandedDraft) "Collapse editor" else "Expand editor"
+                        } else if (expandedDraft) "Redueix el camp de text" else "Amplia el camp de text"
+                        Icon(if (expandedDraft) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
+                            description, tint = Muted, modifier = Modifier.size(18.dp))
                     }
                 }
                 if (quickVoice && onVoiceTalk != null) {
@@ -836,12 +837,18 @@ internal fun VentsComposer(
  */
 @Composable
 internal fun GregalFloatingHeader(lang: String, accent: Color, style: WindStyle, mood: WindMood, working: Boolean,
-    onMenu: () -> Unit, onProfile: () -> Unit, onComputer: () -> Unit, modifier: Modifier = Modifier) {
+    onMenu: () -> Unit, onProfile: () -> Unit, onComputer: () -> Unit, modifier: Modifier = Modifier,
+    onCode: (() -> Unit)? = null) {
     Box(modifier.fillMaxWidth().height(if (working) 70.dp else 56.dp)
         .testTag("gregal-floating-header")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
             IconButton(onClick = onMenu, modifier = Modifier.softBacking(SuperficieAlta).testTag("home-menu")) {
                 Icon(Icons.Rounded.Menu, tr(lang, "app.nav.menu"), tint = Ink)
+            }
+            if (onCode != null) {
+                IconButton(onClick = onCode, modifier = Modifier.softBacking(SuperficieAlta).testTag("home-code")) {
+                    Icon(Icons.Rounded.Code, tr(lang, "app.mode.code"), tint = Ink)
+                }
             }
             Column(Modifier.weight(1f).padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Sense clip rodó: el halo (feina, anells) sobrepassa la cara i es tallava.

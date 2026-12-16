@@ -523,6 +523,20 @@ function showDesign(source,templateIndex,onUse,draft) {
         });
         break;
       case 'retouch':if(l?.kind==='photo')flux(l);break;
+      case 'cutout':
+        if(l?.kind==='photo'&&!l.locked)run(async()=>{
+          const {cutout}=await import('./design-cutout.js');
+          if(!dlg.open||doc()!==d)return;
+          const source=await cutout(assets.get(l.source),t,download);
+          if(!source||!dlg.open||doc()!==d)return;
+          const next=patchLayer(d,l.id,{source});
+          assetBudget(next);
+          const pictures=await preparePhotos(next,assets);
+          if(!dlg.open||doc()!==d)return;
+          assets=pictures;commit(next,l.id);
+          notice(t('Fons eliminat. Pots desfer el canvi.','Background removed. You can undo this change.'));
+        });
+        break;
       case 'multi':multi=!multi;layers();break;
       case 'finishset':multi=false;layers();panel('edit');break;
       case 'clearset':select(null);panel('canvas');break;

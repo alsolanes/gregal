@@ -525,7 +525,7 @@ func (s *Server) windResumeExec(id string) runs.Executor {
 		}
 		_ = s.Hub().appendEvent(events.Event{SessionID: run.Session, User: s.usuari(), RunID: int(run.ID), Kind: "done", Text: reply})
 		// Torna amb la feina feta: una novetat que apunta al missatge.
-		recordNovetatMsg(s, wind, "feina:decisio", "", msgID, reply)
+		recordWindNotice(s, wind, windNovetat{Source: "feina:decisio", MessageID: msgID, Text: reply, Session: hist.name})
 		return nil
 	}
 }

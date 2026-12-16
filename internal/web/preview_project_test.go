@@ -35,12 +35,12 @@ func TestProjectBrowserChecksStayLocalAndClose(t *testing.T) {
 			t.Fatalf("allowed %s", bad)
 		}
 	}
-	out, err := session.prepare(ctx, s, `{"action":"open","url":"project:test-page/index.html"}`)
+	out, err := session.prepare(ctx, s, `{"action":"open","url":"project:test-page/index.html#menu"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var req struct{ URL string }
-	if json.Unmarshal([]byte(out), &req) != nil || !loopbackURL(req.URL) || strings.Contains(out, s.previewBase()) {
+	if json.Unmarshal([]byte(out), &req) != nil || !loopbackURL(req.URL) || !strings.HasSuffix(req.URL, "#menu") || strings.Contains(out, s.previewBase()) {
 		t.Fatalf("invalid check: %s", out)
 	}
 	c := http.Client{Timeout: 2 * time.Second}

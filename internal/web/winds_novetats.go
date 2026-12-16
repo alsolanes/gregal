@@ -150,40 +150,29 @@ func recordNovetatJob(s *Server, w companion.Wind, source, job, text string) {
 
 // recordNovetatMsg és recordNovetatJob amb el missatge del fil que la novetat representa.
 func recordNovetatMsg(s *Server, w companion.Wind, source, job, messageID, text string) {
-	recordNovetatMsgHold(s, w, source, job, messageID, text, "", false)
+	recordWindNotice(s, w, windNovetat{Source: source, Job: job, MessageID: messageID, Text: text})
 }
 
-// recordNovetatMsgHold és recordNovetatMsg amb la possibilitat de forçar el
-// silenci (B6: pressupost d'atenció esgotat): la novetat queda a la safata i
-// al fil, però no sona ni s'envia cap push. made: la targeta d'«Avui» que la
-// veu ja ha posat ("" = la fa avuiFromVoice).
-func recordNovetatMsgHold(s *Server, w companion.Wind, source, job, messageID, text, made string, hold bool) {
-	text = strings.TrimSpace(text)
+// Use the writer's thread even if its history is locked. Older callers
+// without a thread can still locate a message in an idle conversation.
+func recordWindNotice(s *Server, w companion.Wind, n windNovetat) {
+	text := strings.TrimSpace(n.Text)
 	if text == "" {
 		return
 	}
 	// Cada veu és també una targeta de la safata «Avui» (winds_avui.go).
-	card, ring := s.avuiFromVoice(w, source, job, text)
-	if made != "" {
-		card = made
+	card, ring := s.avuiFromVoice(w, n.Source, n.Job, text)
+	if n.Card == "" {
+		n.Card = card
 	}
-	if hold {
-		ring = false
+	if n.Session == "" {
+		n.Session = windSessionOfMessage(s, w.ID, n.MessageID)
+	} else if !isWindSessionOf(w.ID, n.Session) {
+		n.Session = ""
 	}
-	n := windNovetat{
-		Ts:        time.Now().Unix(),
-		Wind:      w.ID,
-		Name:      w.Name,
-		Source:    source,
-		Text:      novetatPreview(text),
-		Job:       job,
-		Card:      card,
-		Quiet:     !ring,
-		MessageID: messageID,
-		Session:   windSessionOfMessage(s, w.ID, messageID),
-		ID:        newNovetatID(),
-		Owner:     s.usuari(),
-	}
+	n.Ts, n.Wind, n.Name = time.Now().Unix(), w.ID, w.Name
+	n.ID, n.Owner = newNovetatID(), s.usuari()
+	n.Text, n.Quiet = novetatPreview(text), n.Quiet || !ring
 	novetatsMu.Lock()
 	saveNovetats(s, append(loadNovetats(s), n))
 	novetatsMu.Unlock()
@@ -193,7 +182,7 @@ func recordNovetatMsgHold(s *Server, w companion.Wind, source, job, messageID, t
 		ID: n.ID, MessageID: n.MessageID, Wind: n.Wind, Source: n.Source, Quiet: n.Quiet, Ts: n.Ts,
 	})
 	// Fora de l'app: push amb l'id opac, si el servidor en té (winds_push.go).
-	if ring {
+	if !n.Quiet {
 		s.pushNovetat(n)
 	}
 }

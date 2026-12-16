@@ -334,7 +334,6 @@ html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompt {
   html.mode-dev body.studio-spaces #hero #workspaceMeta{max-width:100%}
 }
 @media(max-width:760px){
-  html body.studio-spaces #top button.space-trigger{display:none}
   html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) {
     --desk-gutter:18px;padding:26px 0 calc(16px + env(safe-area-inset-bottom));
   }

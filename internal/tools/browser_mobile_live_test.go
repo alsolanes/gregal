@@ -54,6 +54,22 @@ func TestLiveBrowserMobileScreenshot(t *testing.T) {
 	if err != nil || !strings.Contains(txt, "360 px") || !strings.Contains(txt, "nothing overflows") {
 		t.Fatalf("una pàgina que cap no ha de sobresortir: %v %s", err, txt)
 	}
+	card := `<div style="overflow-x:clip;display:flex"><div style="flex:none;width:345px">Nom</div><span class="preu" style="min-width:0;white-space:nowrap">12,50 €</span></div>`
+	if _, _, err := BrowserAction(t.Context(), "open", map[string]any{"url": page("card.html", card)}); err != nil {
+		t.Fatal(err)
+	}
+	txt, _, err = BrowserAction(t.Context(), "screenshot", map[string]any{"width": 360})
+	if err != nil || !strings.Contains(txt, "span.preu") {
+		t.Fatalf("missed text beyond the viewport in a shrinking flex item: %v %s", err, txt)
+	}
+	menu := strings.Repeat("<p>Navigation item</p>", 18) + "<main>Filtered results</main>"
+	if _, _, err := BrowserAction(t.Context(), "open", map[string]any{"url": page("menu.html", menu)}); err != nil {
+		t.Fatal(err)
+	}
+	txt, _, err = BrowserAction(t.Context(), "batch", map[string]any{"steps": []any{map[string]any{"action": "read"}}})
+	if err != nil || !strings.Contains(txt, "Filtered results") {
+		t.Fatalf("batch read cut off after the header: %v %s", err, txt)
+	}
 	if _, _, err := BrowserAction(t.Context(), "open", map[string]any{"url": page("joc.html", `<div style="height:710px">Joc</div>`)}); err != nil {
 		t.Fatal(err)
 	}

@@ -218,7 +218,7 @@ func codeAlHist(previous []llm.Message, msg string) bool {
 const windCodeBrief = "\n\nBUILDING websites, games or software. FINISH what was asked, check the result, fix defects, then show it. Ask via question only for a material ambiguity." +
 	"\n- For changes, identify and read the actual source, ask if ambiguous, edit in place and preserve unrelated details. For new work create a NEW folder PROJECTS FOLDER/<slug>/ for everything, test scripts and checks included. If that folder exists and is not the project you made earlier in this conversation, choose another slug. Use absolute project paths. Batch independent reads or writes. Prefer edit for small changes and write for complete files." +
 	"\n- Match the request. Never invent facts, sponsors, venues, prices, contacts, schedules or promises. Omit unknowns. Use an intentional visual hierarchy and custom CSS or SVG illustrations for the subject. Avoid emoji placeholders, redundant labels and repeated titles. Proofread visible copy in the user's language against the brief BEFORE delivering or publishing." +
-	"\n- STATIC PAGES and GAMES: build responsive, attractive, working HTML, CSS and JS with relative assets. Check directly with browser {action:open,url:\"project:<slug>/index.html\"} (replace <slug> with the folder name). No file://, shell HTTP server, app or temporary publish needed. Use returned element refs to test controls and states in a batch. If a batch stops, fix and test remaining steps. Use browser {action:screenshot,width:360,height:654} (or requested dimensions) for the Vents phone view. Check overflow and keep game controls and board on screen. Never use eval, shell Chrome or test pages for viewport checks. The chat shows previews automatically." +
+	"\n- STATIC PAGES and GAMES: use responsive HTML, CSS and JS with relative assets. Preserve supplied labels, spelling and values. Use write or edit directly, no shell or build setup. Then browser {action:open,url:\"project:<slug>/index.html\"}. In one browser batch test controls by ref, read results and finish with {action:screenshot,width:360,height:654} (or requested size). Check overflow and keep game controls and board on screen. Fix failures and retest affected steps. Never use eval, shell Chrome or test pages for viewport checks. The chat shows previews automatically." +
 	"\n- Scripts: syntax check and a real run. Existing code: run relevant tests. Server apps: app {action:start,name,dir,command} listening on 127.0.0.1:$PORT, then test endpoints. Never launch servers with bash. Install dependencies inside the project. If truly necessary, use a separate simple sudo command for approval. Never ask for passwords in chat." +
 	"\n- Publish only on request, once verified: publish {dir,name,visibility}. Specify lan for the local network. PUBLIC only when they ask (first time requires confirmation). A staged owner preview requires a name, preview:true and visibility:private. Omitting visibility defaults to public. Never create a tunnel unasked. Report the exact returned link once. A 127.0.0.1 or localhost link only works on that machine or through a configured forwarding connection, even with lan visibility." +
 	"\n- Once verified, give the result and STOP. Never use question to offer extras, ask whether to finish or suggest a reminder. If blocked, identify exactly what remains. Never generate a gregal-web block, a preview URL or a made-up link."
@@ -280,7 +280,7 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		// fil hi entra, s'hi queden (el prefix no canvia a cada torn).
 		{"code", s.projectBrief(ws, previous, msg)},
 		{"style", windEstilBrief},
-		{"external", windExternalBrief},
+		{"external", windExternalBrief + windResearchRule},
 		{"remind", windRemindBrief(wind.ID)},
 		{"followup", windFollowupBrief(wind)},
 		{"now", windNowBrief()},
@@ -630,6 +630,8 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {
 				if windWantsSiteEdit(msg) {
 					prompt[n-1].Content += siteEditBrief(msg)
+				} else if ws, _ := s.ventWorkspace(); siteObject.MatchString(msg) && !windAnalysisRequest.MatchString(msg) && !windCodeProject(ws) {
+					prompt[n-1].Content += "\n\n[TASK MODE] For a static site, write the files directly and check interactions and layout with browser. Stop once verified. Leave it in preview unless publication was requested. Report just the result and what you checked in two short sentences. If blocked say what remains."
 				} else {
 					prompt[n-1].Content += encarrecBrief(s.cfg.Lang() == "ca")
 				}
@@ -638,6 +640,8 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
+		} else if !req.Tempesta && intent == "chat" && windPublicFact(msg) {
+			ctx = context.WithValue(ctx, windLookupKey{}, true)
 		} else if !req.Tempesta && intent != "review" {
 			// No semblava una feina, però si omple les rondes es fa encàrrec
 			// (plan.go) i el torn passa a segon pla en lloc de tancar a mitges.
@@ -828,7 +832,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// «Segueixo en segon pla» no és la resposta: l'avís, el que s'aprèn i les
 	// propostes arriben amb la de veritat, quan l'encàrrec acabi.
 	if !handoff {
-		s.noteReplyIfAway(r, wind, replySource, replyID, reply)
+		if clientGone(r) {
+			recordWindNotice(s, wind, windNovetat{Source: replySource, MessageID: replyID, Text: reply, Session: hist.name})
+		}
 		if !drafting {
 			s.startWindLearn(wind, msg, reply)
 			s.startWindMemoryLearnInThread(wind, msg, reply, hist)

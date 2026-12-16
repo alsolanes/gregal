@@ -614,7 +614,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-address > .vw-address-wind { width:32px; height:32px; opacity:.55; }
 .vw-address > .vw-address-wind .winds-face { width:26px; height:26px; }
 .vw-address > button:hover { opacity:1; background:var(--hover); color:var(--ink); }
-.vw-address > button[aria-checked="true"] { opacity:1; border-color:color-mix(in srgb, var(--accent) 60%, var(--line)); background:var(--accent-soft); color:var(--ink); }
+.vw-address > button[aria-pressed="true"] { opacity:1; border-color:color-mix(in srgb, var(--accent) 60%, var(--line)); background:var(--accent-soft); color:var(--ink); }
 /* Un altre vent agafa el fil: una línia discreta, no un missatge. */
 .vw-handoff { margin:6px 0 0 51px; color:var(--faint); font-size:var(--t2); letter-spacing:.01em; }
 /* Un encàrrec d'un altre vent: la seva cara i «Encàrrec de X» damunt del text. */
@@ -2082,3 +2082,31 @@ html body.winds-side #side #sideMe {width:100%;padding:8px 10px;gap:12px}
 
 html body .vw-wind-mark[data-mark="working"] { max-width:min(36vw,26ch); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vw-messages .vw-pending:has(.vw-progress-delay) .vw-thinking > span:first-child { animation:none; background:none; color:var(--muted); }
+
+.vw-top .space-switcher {
+  display:flex; flex:none; align-items:center; gap:2px; padding:3px;
+  border:1px solid var(--line); border-radius:12px; background:var(--surface);
+}
+.vw-top .space-switcher .rail-btn {
+  display:flex; align-items:center; gap:5px; min-height:30px; padding:0 8px;
+  border:0; border-radius:8px; background:transparent; color:var(--muted);
+  font:inherit; cursor:pointer;
+}
+.vw-top .space-switcher .rail-btn:hover { background:var(--hover); color:var(--ink); }
+.vw-top .space-switcher .rail-btn[aria-current="page"] {
+  background:var(--accent-soft); color:var(--vw-accent-text); font-weight:650;
+}
+.vw-top .space-switcher .rail-btn svg { width:16px; height:16px; }
+.vw-composer:focus-within { outline:2px solid var(--accent-soft); outline-offset:2px; }
+.vw-composer > .vw-address { margin-block:0 10px; padding-block:4px; }
+.vw-composer .vw-composer-tools {
+  display:flex; flex:1 1 0; flex-wrap:wrap; align-items:center; gap:4px; min-width:0;
+}
+.vw-composer .vw-composer-foot { align-items:flex-end; }
+.vw-composer .vw-composer-foot .vw-send { align-self:flex-end; }
+.vw-feina-card-copy { display:grid; gap:3px; flex:1; min-width:0; }
+.vw-feina-card-copy small { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:760px) {
+  .vw-top .space-switcher .rail-btn { min-width:36px; min-height:36px; justify-content:center; padding:0; }
+  .vw-top .space-switcher .rail-btn span { display:none; }
+}

@@ -96,7 +96,7 @@ func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (s
 		if !interactive || scope.policy == nil || (m["action"] != "open" && m["action"] != "tab_new") {
 			return errNoSite
 		}
-		file := strings.TrimPrefix(requested, "//")
+		file, fragment, _ := strings.Cut(strings.TrimPrefix(requested, "//"), "#")
 		if !strings.Contains(file, "/") || !siteAsset(file) || (path.Ext(file) != ".html" && path.Ext(file) != ".htm") {
 			return errors.New("use browser open with url project:folder/index.html inside the projects folder")
 		}
@@ -123,6 +123,9 @@ func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (s
 			return err
 		}
 		m["url"] = base + path.Base(file)
+		if fragment != "" {
+			m["url"] = base + path.Base(file) + "#" + fragment
+		}
 		return nil
 	}
 	if err := prepare(a); err != nil {

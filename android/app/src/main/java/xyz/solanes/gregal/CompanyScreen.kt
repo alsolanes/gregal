@@ -15,7 +15,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.border
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.geometry.Offset
@@ -467,7 +466,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     // Si Gregal encara treballa en una conversa, la cara ho diu.
                     GregalFloatingHeader(lang, Color(gregalWind.argb), gregalWind.faceStyle,
                         if (gregalBusy) WindMood.THINKING else WindMood.IDLE, gregalBusy,
-                        onMenu = openDrawer, onProfile = { gregalProfile = true }, onComputer = { homeComputer = true })
+                        onMenu = openDrawer, onProfile = { gregalProfile = true }, onComputer = { homeComputer = true },
+                        onCode = { vm.switchArea(AppArea.Code) })
                     VentsStartPage(
                         // El quadre de la portada comença una conversa nova: només el bloqueja un torn d'aquest mòbil.
                         lang, userName, winds, threads, askText.value, { askText.value = it }, busy = gregalWind.id in localBusy,
@@ -512,7 +512,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     halo = false,
                     assistant = capSt.name.ifBlank { "Gregal" },
                     aboveComposer = {
-                        val running = windTasks.orEmpty().count { it.running }
+                        val running = feinaBadge(0, windTasks)
                         if (running > 0) WorkStrip(lang, running) { vm.go(Screen.Feina) }
                     },
                 )
@@ -529,7 +529,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 val projects = remember(sessions, now) { dailyProjects(sessions, now) }
                 val work = remember(windTasks, avui, now) {
                     val covered = avui?.all.orEmpty().filter { it.state == "open" }.map { it.source }.toSet()
-                    dailyWork(windTasks.orEmpty(), now, covered)
+                    dailyWork(windTasks.orEmpty().latestWork(), now, covered)
                 }
                 AvuiTray(
                     lang, avui, winds, avuiError,
@@ -612,7 +612,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     if (query.isBlank() && capHome && inboxFilter == "all") item { VentetRow(lang, capUi, summaries["cap"]) { vm.openVentsChat("cap") } }
                     // El Racó: la pàgina que fan els vents sols.
                     if (query.isBlank() && anyRunning) item {
-                        RunningWorkLine(lang, windTasks.orEmpty().count { it.running }) { vm.go(Screen.Feina) }
+                        RunningWorkLine(lang, feinaBadge(0, windTasks)) { vm.go(Screen.Feina) }
                     }
                     /** Fila amb favorit: estrella viva si hi és, i el menú llarg la marca. */
                     @Composable

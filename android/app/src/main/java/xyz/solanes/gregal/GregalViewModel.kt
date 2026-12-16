@@ -1159,6 +1159,13 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     private val lateSteer = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     internal fun handleWindAskEvent(e: GregalApi.WindStreamEvent, threadId: String = "", rotllana: Boolean = false) {
+        if (threadId.isNotEmpty() && (e is GregalApi.WindStreamEvent.Ask || e is GregalApi.WindStreamEvent.AskResolved)) {
+            val target = (if (rotllana) "rot:" else "wind:") + threadId
+            val waiting = e is GregalApi.WindStreamEvent.Ask
+            val stage = if (!waiting) appText("app.notifications.workingBody")
+                else if (_idioma.value == "ca") "Obre el xat per respondre." else "Open the chat to respond."
+            GregalNotifications.workUpdated(appContext, target, stage, _conn.value.notificationOrigin().id, waiting)
+        }
         when (e) {
             is GregalApi.WindStreamEvent.SteerUnread -> if (threadId.isNotEmpty()) {
                 val k = (if (rotllana) "rot:" else "wind:") + threadId
@@ -6917,12 +6924,18 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Reprèn una conversa de les recents: la sessió passa a ser la del fil i després s'obre. */
     fun resumeWindThread(windId: String, name: String) {
         if (startingThread(windId)) { notify(appText("app.vents.busyOtherThread")); return }
-        if (windId !in _windBusy.value) selectWindThread(windId, name, null)
+        val alreadyOpen = _ventsOpen.value == "wind:$windId"
+        if (windId !in _windBusy.value) {
+            if (selectedWindThreads[windId] != name) selectWindThread(windId, name, null)
+        }
         else if (selectedWindThreads[windId].orEmpty().let { it.isNotEmpty() && it != name })
             // Mentre respon en un altre fil, aquest no es pot obrir sense barrejar-hi la resposta: es diu, en lloc
             // d'obrir l'altre fil com si fos el que has tocat.
             notify(appText("app.vents.busyOtherThread"))
         openVentsChat("wind:$windId")
+        // The screen effect is keyed by wind, so a second tap on the same
+        // wind (even a different thread) does not restart it.
+        if (alreadyOpen && _connected.value) loadWindChat(windId)
     }
 
     /**
@@ -6990,13 +7003,16 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (windNewPending.contains(windId)) { _windChatLoading.value = _windChatLoading.value - windId; return }
         val request = (windHistoryRequests[windId] ?: 0L) + 1
         windHistoryRequests[windId] = request
+        val selected = selectedWindThreads[windId].orEmpty()
+        fun current() = isCompanionOrigin(source, epoch) && request == windHistoryRequests[windId]
         val skeleton = _windChat.value[windId].isNullOrEmpty()
         // Sense servidor no s'espera cap temps d'espera: la còpia, de seguida.
         // Quan torni, backOnline() torna a llegir el xat obert.
         if (!source.local && _offline.value) {
             viewModelScope.launch {
                 val cached = withContext(Dispatchers.IO) { offlineStore(source)?.chat(windId) }
-                if (isCompanionOrigin(source, epoch) && _windChat.value[windId].isNullOrEmpty())
+                if (!current()) return@launch
+                if (selected.isEmpty() && _windChat.value[windId].isNullOrEmpty())
                     _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(cached.orEmpty(), _outbox.value, windId))
                 _windChatLoading.value = _windChatLoading.value - windId
             }
@@ -7016,7 +7032,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             try {
-                val selected = selectedWindThreads[windId].orEmpty()
                 val all = full || MessageFocus.request.value?.target == "wind:$windId"
                 val (thread, history) = withContext(Dispatchers.IO) {
                     if (all) source.api().getWindThread(windId, selected)
@@ -7033,16 +7048,17 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                     cacheChat(source, windId)
                 }
             } catch (e: Exception) {
-                if (!isCompanionOrigin(source, epoch)) return@launch
+                if (!current()) return@launch
                 if (!source.local && isUnreachable(e)) {
                     // Sense servidor: la còpia del mòbil, amb el que espera a sortir al final.
                     val cached = withContext(Dispatchers.IO) { offlineStore(source)?.chat(windId) }
-                    if (_windChat.value[windId].isNullOrEmpty() && !_windBusy.value.contains(windId))
+                    if (!current()) return@launch
+                    if (selected.isEmpty() && _windChat.value[windId].isNullOrEmpty() && !_windBusy.value.contains(windId))
                         _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(cached.orEmpty(), _outbox.value, windId))
                     goOffline(source)
                 } else companyError(e)
             }
-            finally { windNew.settle(windId); _windChatLoading.value = _windChatLoading.value - windId }
+            finally { if (current()) { windNew.settle(windId); _windChatLoading.value = _windChatLoading.value - windId } }
         }
     }
 

@@ -56,6 +56,8 @@ internal fun ModeSwitcher(lang: String, current: AppArea, ventsDot: Boolean, onS
     val slider = remember(current) { Animatable(if (current == AppArea.Code) 1f else 0f) }
     val track = SuperficieAlta
     val thumb = if (LocalPal.current.dark) Ink.copy(alpha = .14f) else Superficie
+    val ventsTint = if (LocalPal.current.dark) Color(0xFF63D8C8) else StudioTeal
+    val codeTint = if (LocalPal.current.dark) Color(0xFFB4B3FF) else Color(0xFF5146B7)
     val outline = Ink.copy(alpha = if (LocalPal.current.dark) .09f else .07f)
     fun choose(area: AppArea) {
         if (!motion || selected == current && area == current) {
@@ -80,7 +82,8 @@ internal fun ModeSwitcher(lang: String, current: AppArea, ventsDot: Boolean, onS
             val x = fraction * (width + gap)
             val radius = CornerRadius(size.height / 2f)
             val rect = Size(width, size.height)
-            drawRoundRect(thumb, Offset(x, 0f), rect, radius)
+            val accent = if (selected == AppArea.Vents) ventsTint else codeTint
+            drawRoundRect(androidx.compose.ui.graphics.lerp(thumb, accent, .13f), Offset(x, 0f), rect, radius)
             drawRoundRect(outline, Offset(x, 0f), rect, radius,
                 style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
         },

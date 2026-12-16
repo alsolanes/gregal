@@ -1065,7 +1065,7 @@ func (s *Server) decisionRec(id string) *windDecisionRec {
 func (s *Server) notifyEncarrec(rec windEncarrecRec, wind companion.Wind, msgID, text string) {
 	switch rec.Origin {
 	default: // "app"
-		recordNovetatMsg(s, wind, "feina:encarrec", "", msgID, text)
+		recordWindNotice(s, wind, windNovetat{Source: "feina:encarrec", MessageID: msgID, Text: text, Session: rec.Thread})
 	}
 }
 
