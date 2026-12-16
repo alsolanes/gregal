@@ -3,9 +3,11 @@ package agent
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -129,7 +131,7 @@ func prepareEvidence(h []llm.Message) []llm.Message {
 }
 
 var (
-	citedURL      = regexp.MustCompile(`https?://[^\s<>\x22\x60\]\)]+`)
+	citedURL      = regexp.MustCompile(`https?://(?:[^\s<>\x22\x60\]()]+|\([^()\s]*\))+`)
 	deliveredFile = regexp.MustCompile("(?im)^(?:he (?:creat|desat|generat)|i (?:created|saved|generated)|saved to|created) +[\x60]([^\x60\\r\\n]+)[\x60]")
 	allPassed     = regexp.MustCompile(`(?im)^(?:totes les proves (?:han passat|passen)|all tests pass(?:ed)?|tests passed|les proves han passat)\b`)
 )
@@ -220,28 +222,151 @@ func checkTestClaim(turn []llm.Message, text string, note func(string, string)) 
 }
 func checkSearchLinks(turn []llm.Message, text string, note func(string, string)) {
 	if urls := citedURL.FindAllString(text, 32); len(urls) > 0 {
-		sources := map[string]bool{}
-		searched := false
-		for _, m := range turn {
-			if m.Role != "tool" || !esCridaWeb(m.Name) {
-				continue
-			}
-			searched = true
-			if strings.HasPrefix(m.Content, "ERROR:") || notExecuted(m.Content) {
-				continue
-			}
-			for _, u := range citedURL.FindAllString(m.Content, -1) {
-				sources[strings.TrimRight(u, ".,;:")] = true
-			}
-		}
+		sources := webSources(turn)
 		for _, u := range urls {
-			if searched && !sources[strings.TrimRight(u, ".,;:")] {
+			if _, ok := sources[strings.TrimRight(u, ".,;:")]; sources != nil && !ok {
 				note("Hi ha enllaços que no apareixen als resultats de la cerca.", "Some links were absent from the search results.")
 				break
 			}
 		}
 	}
 }
+
+// Only the result URL or the fetched page itself is a source. Query text,
+// metadata, outgoing links and errors are not evidence for an answer.
+var (
+	searchEntry     = regexp.MustCompile(`(?m)^\d+\. ([^\n]*)\n   (https?://\S+)[^\n]*(?:\n   ([^\n]*))?`)
+	resultNumber    = regexp.MustCompile(`\[([1-9]\d?)\]([.!]?)$`)
+	fetchedPage     = regexp.MustCompile(`(?m)^(?:# ([^\n]*)\n)?(https?://\S+) · [^\n]*\n\n`)
+	fetchMeta       = regexp.MustCompile(`(?m)^\d+ de \d+ paràgrafs contenen .*|^\[¶\d+\] |^…\(retallat: .*`)
+	webDate         = regexp.MustCompile(`\b(\d{1,4})-(\d{1,2})-(\d{1,4})\b`)
+	figure          = regexp.MustCompile(`\b(?:\d{1,3}(?:[., \x{00a0}\x{202f}]\d{3})+|\d{1,2} *(?:[-–:]| a ) *\d{1,2}|\d+(?:[.,]\d+)?)\b`)
+	normalizeFigure = strings.NewReplacer(" ", "", "\u00a0", "", "\u202f", "", "–", "-", ":", "-", "a", "-", ",", ".")
+)
+
+// Expand a final [n] only for a single list. The normal link and figure
+// checks still apply. The model never has to transcribe a long URL.
+func CiteSearchResult(turn []llm.Message, answer string) string {
+	ref := resultNumber.FindStringSubmatch(strings.TrimSpace(answer))
+	// Only the first batch (one assistant call, one result) is numbered.
+	if ref == nil || citedURL.MatchString(answer) || len(turn) != 2 || turn[1].Role != "tool" || turn[1].Name != "web_search" {
+		return answer
+	}
+	n, _ := strconv.Atoi(ref[1])
+	results := searchEntry.FindAllStringSubmatch(SenseMarcaExterna(turn[1].Content), n)
+	if len(results) != n {
+		return answer
+	}
+	raw := results[n-1][2]
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || u.User != nil {
+		return answer
+	}
+	return strings.TrimSuffix(strings.TrimSpace(answer), ref[0]) + "[" + strings.TrimPrefix(u.Hostname(), "www.") + "](" + raw + ")" + ref[2]
+}
+
+func usableWebResult(body string) bool {
+	return !notExecuted(body) && !strings.HasPrefix(body, "ERROR:") && !strings.HasPrefix(body, "NOT RUN")
+}
+
+func webSources(turn []llm.Message) map[string]string {
+	var sources map[string]string
+	for _, m := range turn {
+		if m.Role != "tool" || !esCridaWeb(m.Name) {
+			continue
+		}
+		if sources == nil {
+			sources = make(map[string]string)
+		}
+		body := SenseMarcaExterna(m.Content)
+		if !usableWebResult(body) {
+			continue
+		}
+		// Older histories may contain a bare URL without an excerpt.
+		if body != "" && citedURL.FindString(body) == body {
+			sources[body] += ""
+			continue
+		}
+		switch m.Name {
+		case "web_search":
+			for _, hit := range searchEntry.FindAllStringSubmatch(body, -1) {
+				sources[hit[2]] += "\n" + hit[1] + " " + hit[3]
+			}
+		case "web_fetch":
+			if page := fetchedPage.FindStringSubmatch(body); page != nil {
+				_, content, _ := strings.Cut(body, page[0])
+				if !strings.HasPrefix(content, "(cap paràgraf") {
+					sources[page[2]] += "\n" + page[1] + " " + fetchMeta.ReplaceAllString(content, "")
+				}
+			}
+		case "web_images":
+			for _, u := range citedURL.FindAllString(body, -1) {
+				sources[strings.TrimRight(u, ".,;:")] += ""
+			}
+		}
+	}
+	return sources
+}
+
+func figureKey(v string) string {
+	s := normalizeFigure.Replace(v)
+	if i := strings.LastIndexByte(s, '.'); i >= 0 && len(s)-i == 4 {
+		s = strings.ReplaceAll(s, ".", "")
+	}
+	if len(s) == 2 && s[0] == '0' {
+		return s[1:]
+	}
+	return s
+}
+
+const NoWebEvidence = "No usable source. Try different keywords if allowed."
+
+// WebAnswerIssue checks short, literal lookups, not analyses or calculations.
+// The caller passes only this turn. Never request a URL from generated text.
+func WebAnswerIssue(turn []llm.Message, answer string) string {
+	sources := webSources(turn)
+	if len(sources) == 0 {
+		return NoWebEvidence
+	}
+	urls := citedURL.FindAllString(answer, -1)
+	if len(urls) == 0 {
+		return "Include the exact supporting result URL."
+	}
+	var evidence strings.Builder
+	for _, raw := range urls {
+		u := strings.TrimRight(raw, ".,;:")
+		body := sources[u]
+		if strings.TrimSpace(body) == "" {
+			return "Use only URLs returned as search results or pages actually read."
+		}
+		evidence.WriteString(body)
+	}
+	known := map[string]bool{}
+	figures := func(text string) []string {
+		text = citedURL.ReplaceAllString(text, "")
+		// Avoid interpreting either half of a date as a score.
+		return figure.FindAllString(webDate.ReplaceAllString(text, "$1/$2/$3"), -1)
+	}
+	for _, v := range figures(evidence.String()) {
+		key := figureKey(v)
+		known[key] = true
+		// Reports may also print the shoot-out figures beside each team.
+		// Keep the full score as a separate key so its order still matters.
+		if a, b, ok := strings.Cut(key, "-"); ok {
+			known[a], known[b] = true, true
+		}
+	}
+	for _, v := range figures(answer) {
+		if !known[figureKey(v)] {
+			if a, b, ok := strings.Cut(figureKey(v), "-"); ok && known[b+"-"+a] {
+				return "Quote the score as " + b + "-" + a + " with the teams in the same order as in the source."
+			}
+			return "The cited evidence does not show " + v + ". Omit it or cite a result that explicitly shows it."
+		}
+	}
+	return ""
+}
+
 func checkDeliveredFiles(dir, text string, note func(string, string)) {
 	if dir != "" {
 		for _, m := range deliveredFile.FindAllStringSubmatch(text, 8) {
