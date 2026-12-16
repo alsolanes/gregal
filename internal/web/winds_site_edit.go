@@ -141,7 +141,7 @@ func checkedSite(args, file string) bool {
 	}
 	for _, step := range append([]action{a.action}, a.Steps...) {
 		if u, ok := strings.CutPrefix(step.URL, "project:"); ok && (step.Action == "open" || step.Action == "tab_new") {
-			name := strings.TrimPrefix(u, "//")
+			name, _, _ := strings.Cut(strings.TrimPrefix(u, "//"), "#")
 			if siteAsset(name) && siteContains(filepath.Dir(filepath.Join(projectesDir(), name)), file) {
 				return true
 			}

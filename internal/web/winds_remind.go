@@ -470,7 +470,7 @@ func postWindMessageLinked(s *Server, w companion.Wind, source, job, text string
 	}
 	// Registre per a l'app (notificació local): el missatge és proactiu,
 	// l'usuari pot tenir l'app en segon pla. Best-effort, mai no bloqueja.
-	recordNovetatMsgHold(s, w, source, job, msg.ID, text, l.Card, l.Hold)
+	recordWindNotice(s, w, windNovetat{Source: source, Job: job, MessageID: msg.ID, Text: text, Card: l.Card, Quiet: l.Hold, Session: hist.name})
 	return msg.ID
 }
 

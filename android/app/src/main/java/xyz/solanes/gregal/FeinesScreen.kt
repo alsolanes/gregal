@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -58,7 +59,7 @@ data class WindTask(
     val result: String,
     val error: String,
 ) {
-    val running get() = status == "running"
+    val running get() = status == "running" || status == "started" || status == "working"
 
     /** Ruta per a /api/file: el fitxer dins de la carpeta de la feina. */
     fun pathOf(file: String): String =
@@ -66,13 +67,19 @@ data class WindTask(
         else workspace.trimEnd('/', '\\') + "/" + file
 }
 
+internal fun List<WindTask>.latestWork(): List<WindTask> =
+    groupBy { it.id }.values.flatMap { versions ->
+        if (versions.first().id.isBlank()) versions
+        else listOf(versions.maxWith(compareBy<WindTask> { it.updated }.thenBy { !it.running }))
+    }
+
 /** La insígnia de Feina a la barra: el que t'espera més el que corre (pura). */
-internal fun feinaBadge(asks: Int, tasks: List<WindTask>?): Int = asks + tasks.orEmpty().count { it.running }
+internal fun feinaBadge(asks: Int, tasks: List<WindTask>?): Int = asks + tasks.orEmpty().latestWork().count { it.running }
 
 /** Canvis d'estat entre dues lectures: les feines que han acabat. */
 internal fun feinesAcabades(abans: List<WindTask>, ara: List<WindTask>): List<WindTask> {
-    val enMarxa = abans.filter { it.running }.map { it.id }.toSet()
-    return ara.filter { it.id in enMarxa && !it.running }
+    val enMarxa = abans.latestWork().filter { it.running }.map { it.id }.toSet()
+    return ara.latestWork().filter { it.id in enMarxa && !it.running }
 }
 
 @Composable
@@ -155,7 +162,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     }
                     return@Column
                 }
-                val list = tasks
+                val list = remember(tasks) { tasks?.latestWork() }
                 val programat = autos[""]?.items.orEmpty()
                 val running = list.orEmpty().filter { it.running }
                 val done = list.orEmpty().filterNot { it.running }
@@ -253,14 +260,18 @@ private fun FeinaCard(lang: String, t: WindTask, owner: Wind?, onFile: (String) 
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(12.dp).testTag("feina-card-head"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             WindFace(size = 36, mood = WindMood.WORKING, accent = color, style = owner?.faceStyle ?: WindStyle())
-            Text(t.task, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(t.task, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val updated = programatHora(java.time.Instant.ofEpochMilli(t.updated).toString(), lang = lang)
+                val detail = listOfNotNull(owner?.name, updated.takeIf { t.updated > 0 }).joinToString(" · ")
+                if (detail.isNotBlank()) Text(detail, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(tr(lang, "app.feines.st.running"), color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
             Icon(Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.rotate(if (open) 180f else 0f))
         }
         if (open) Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            t.files.take(4).forEach { f ->
+            t.files.distinct().take(4).forEach { f ->
                 AssistChip(onClick = { onFile(f) }, label = { Text(f.substringAfterLast('/'), fontSize = GregalSize.caption, maxLines = 1) })
             }
             if (t.thread.isNotBlank()) AssistChip(onClick = onThread, label = { Text(tr(lang, "app.feines.thread"), fontSize = GregalSize.caption) })

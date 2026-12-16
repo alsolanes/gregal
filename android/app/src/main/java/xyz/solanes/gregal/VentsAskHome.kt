@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -323,7 +324,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
     val value = if (tfv.text == text) tfv else TextFieldValue(text, TextRange(text.length)).also { tfv = it }
     LaunchedEffect(text) { ImageRefs.normalize(value).let { if (it !== value) onText(it.text) } }
     var focused by remember { mutableStateOf(false) }
-    val shape = GregalShape.xl
+    val shape = if (focused || !ImageRefs.visibleEmpty(text)) RoundedCornerShape(22.dp) else GregalShape.xl
     Row(
         modifier.fillMaxWidth().workingRing(busy, corner = 28.dp)
             .clip(shape)
@@ -354,7 +355,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
             BasicTextField(
                 value, { n -> tfv = ImageRefs.guard(value, n); onText(tfv.text) }, visualTransformation = ImageRefs.hide, textStyle = TextStyle(color = Ink, fontSize = GregalSize.body, lineHeight = 21.sp),
                 cursorBrush = SolidColor(Sea), maxLines = 5,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
                 modifier = Modifier.fillMaxWidth().testTag("ask-input")
                     .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                     .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) },

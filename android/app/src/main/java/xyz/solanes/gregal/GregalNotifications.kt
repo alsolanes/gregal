@@ -91,7 +91,7 @@ object GregalNotifications {
     private var wantRunning = false
     private data class WorkKey(val origin: String, val target: String)
     private data class Work(val count: Int = 1, val name: String = "", val stage: String = "",
-                            val since: Long = System.currentTimeMillis(), val session: String = "")
+                            val since: Long = System.currentTimeMillis(), val session: String = "", val waiting: Boolean = false)
     private val activeWork = linkedMapOf<WorkKey, Work>()
     private var state = 0           // 0 aturat, 1 arrencant, 2 en primer pla
     private var startingSince = 0L
@@ -143,13 +143,15 @@ object GregalNotifications {
     }
 
     /** Already-localized coarse stage, never tokens or raw tool arguments. No repeated alerts. */
-    fun workUpdated(context: Context, target: String, stage: String, origin: String = "") {
+    fun workUpdated(context: Context, target: String, stage: String, origin: String = "", waiting: Boolean? = null) {
         val key = WorkKey(NotificationOrigins.effective(context, origin), target)
         synchronized(lock) {
             val work = activeWork[key] ?: return
             val compact = stage.replace(Regex("\\s+"), " ").trim().take(100)
-            if (compact.isBlank() || work.stage == compact) return
-            activeWork[key] = work.copy(stage = compact)
+            if (work.waiting && waiting == null) return
+            val next = work.copy(stage = compact, waiting = waiting ?: work.waiting)
+            if (next == work) return
+            activeWork[key] = next
             refreshWorking(context)
         }
     }
@@ -278,12 +280,13 @@ object GregalNotifications {
     }
 
     internal fun working(context: Context): Notification = synchronized(lock) {
-        val key = activeWork.keys.firstOrNull()
+        val key = activeWork.entries.firstOrNull { it.value.waiting }?.key ?: activeWork.keys.firstOrNull()
         val work = activeWork[key]
         val source = key?.origin ?: NotificationOrigins.effective(context, "")
         val title = text(context, "app.notifications.workingTitle")
         val name = work?.name.orEmpty().ifBlank { "Gregal" }
-        val workingTitle = title.replaceFirst("Gregal", name)
+        val workingTitle = if (work?.waiting == true) "$name · " + text(context, "app.feines.sec.waiting")
+            else title.replaceFirst("Gregal", name)
         val originLabel = NotificationOrigins.label(context, source)
         Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)

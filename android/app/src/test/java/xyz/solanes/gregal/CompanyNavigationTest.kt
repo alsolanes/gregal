@@ -157,6 +157,13 @@ class CompanyNavigationTest {
             org.junit.Assert.assertNotNull(n.publicVersion)
             GregalNotifications.workUpdated(context, "wind:xaloc", "Cercant fonts")
             org.junit.Assert.assertSame("identical stage is not reposted", n, manager.getNotification(GregalNotifications.WORK_ID))
+            GregalNotifications.workUpdated(context, "wind:xaloc", "Respon al xat", waiting = true)
+            GregalNotifications.workUpdated(context, "wind:xaloc", "Revisant")
+            fun stage() = manager.getNotification(GregalNotifications.WORK_ID).extras
+                .getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
+            org.junit.Assert.assertEquals("Respon al xat", stage())
+            GregalNotifications.workUpdated(context, "wind:xaloc", "Continuant", waiting = false)
+            org.junit.Assert.assertEquals("Continuant", stage())
             AppVisibility.foreground = true
             complete(context, "wind:xaloc")
             context.getSystemService(android.app.NotificationManager::class.java).cancelAll()

@@ -20,7 +20,13 @@ func TestNovetatKnowsItsThread(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { windHistories.Delete(historyKey(s, "wind", other)) })
-	_ = windHistoryFor(s, other)
+	h := windHistoryFor(s, other)
+	h.mu.Lock()
+	recordWindNotice(s, w, windNovetat{Source: "feina:encarrec", Session: other, MessageID: "m-del-fil-2", Text: "Recorda la reunió", Quiet: true})
+	h.mu.Unlock()
+	if notices := loadNovetats(s); len(notices) != 1 || notices[0].Session != other || !notices[0].Quiet {
+		t.Fatal("notification lost the busy thread or quiet flag")
+	}
 	if got := windSessionOfMessage(s, w.ID, "m-del-fil-2"); got != other {
 		t.Fatalf("thread of the message: %q, want %q", got, other)
 	}
