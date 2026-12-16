@@ -59,6 +59,7 @@ type posterRequest struct {
 	Width     int              `json:"width"`
 	Height    int              `json:"height"`
 	Variation uint32           `json:"variation"`
+	Surprise  bool             `json:"surprise,omitempty"`
 	Pages     int              `json:"pages,omitempty"`
 	Art       string           `json:"art,omitempty"`
 	Reference *posterReference `json:"reference,omitempty"`
@@ -127,11 +128,18 @@ Decide which medium best communicates the brief. "visual" must be "image" for a 
 For a custom geometric illustration you may also supply 4–12 editable marks as strings "shape x y width height colorIndex" on a 100 × 100 grid, back to front, with boxes fully in bounds, shape rect, circle, line, triangle, cross, petals, arch or star, colorIndex 0 to 4. Otherwise use [].`
 
 func (q posterRequest) instructions() string {
+	instructions := posterInstructions
+	if q.Surprise {
+		// Give even deterministic models a different starting point on each roll.
+		angles := [...]string{"unexpected scale", "visual metaphor", "dramatic perspective", "negative space", "layered textures", "light and shadow", "motion", "unusual cropping"}
+		instructions += fmt.Sprintf(`
+Surprise the viewer. Start from %s and invent a distinctive visual concept specific to the topic. With an empty brief, invent a subject for an original art print. Respect any supplied wording, style and facts. Choose a medium, type and palette that work together. For image mode, design an original edge-to-edge illustrated background, placement cover, with the focal point away from a quiet area reserved for editable text. Describe that space and palette in the illustration prompt.`, angles[q.Variation%uint32(len(angles))])
+	}
 	if q.Pages < 2 {
-		return posterInstructions + `
+		return instructions + `
 If the user supplies a menu, agenda, line-up, price list or programme with two or more distinct items, use an additional field "items": an ordered array of 2 to 12 short strings, one per entry. Use "Name | Price or time" for paired columns, preserving names, times and prices exactly, including currency symbols. Keep items out of the other text fields. Do not invent extra entries. If there is no list, omit "items". For a brief asking for ONLY a title and one other line, use exactly those two lines. Do not add a category or description.`
 	}
-	return posterInstructions + fmt.Sprintf(`
+	return instructions + fmt.Sprintf(`
 Create a coherent sequence of exactly %d designed pages. Use the root title, eyebrow, subtitle and detail as the cover. Add a field "following" to this SAME object. It must contain exactly %d more entries, one for each remaining page, with the schema [{"title":"distinct headline","eyebrow":"short section label","subtitle":"one concise point","detail":"one useful line"}]. Each entry has a DIFFERENT title, up to 48 characters, and advances the story. Do not copy the cover into following. Honor any sequence, headings or facts in the brief, without adding unsupported dates or figures. Avoid slide numbers, generic labels and recycled copy. Write actual reader-facing content, never design instructions. Finish with a clear closing idea.`, q.Pages, q.Pages-1)
 }
 

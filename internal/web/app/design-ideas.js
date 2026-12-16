@@ -87,6 +87,7 @@ export function openIdeas(doc,t,apply,showResults=false){
     $('[data-tune]').disabled=$('[data-pin]').disabled=busy;
     $('fieldset').disabled=busy;
     generate.disabled=busy||!chat;
+    $('[data-surprise-ai]').disabled=busy||!chat;
     $('[data-stop]').hidden=!busy;
     save.hidden=$('[data-append]').hidden=busy;
     $('[data-draw]').disabled=busy||!artist||!prompt.value.trim();
@@ -199,7 +200,8 @@ export function openIdeas(doc,t,apply,showResults=false){
 
   async function illustrateSeries(signal){
     const state=entry(),{width,height}=state.options;
-    const shape=shapeFor(active().direction,width,height);
+    const cover=state.options.surprise&&!state.options.plan?.items?.length;
+    const shape=shapeFor(cover?{placement:'cover'}:active().direction,width,height);
     stage(2,t('Generant la imatge amb ','Generating the image with ')+artist.model+'…');
     const res=await modelCall('illustration',{target:artist.target,prompt:prompt.value.trim(),shape},signal);
     const artwork=await embedImage(await res.blob());
@@ -207,7 +209,7 @@ export function openIdeas(doc,t,apply,showResults=false){
     const options={...state.options,artwork};
     const cards=createSeries(options);
     const assets=await preparePhotos(cards[0].doc);
-    if(!signal.aborted)push(options,t('Imatge IA','AI image'),assets,state.index,prompt.value);
+    if(!signal.aborted)push(options,t('Imatge IA','AI image'),assets,cover?0:state.index,prompt.value);
   }
   async function arrange(signal,change){
     const state=entry(),current=active().direction;
@@ -226,6 +228,7 @@ export function openIdeas(doc,t,apply,showResults=false){
     if(signal.aborted)return false;
     const options={...state.options,blueprints:items};
     if(change){
+      options.surprise=false;
       const base=active().directed&&{...current.blueprint,colors:current.colors};
       options.blueprints=items.map(d=>preserveLayout(base,d,change.keep));
       options.plan={...options.plan,motif:current.motif,font:current.font,align:current.align,placement:current.placement};
@@ -241,7 +244,7 @@ export function openIdeas(doc,t,apply,showResults=false){
       cards.findIndex(c=>c.directed),state.prompt,0,!change);
     return true;
   }
-  async function run(drawOnly=false,change=null){
+  async function run(drawOnly=false,change=null,surprise=false){
     if(pending||(!drawOnly&&!chat)||(drawOnly&&(!artist||!prompt.value.trim())))return;
     pending=new AbortController();
     const {signal}=pending;
@@ -253,7 +256,9 @@ export function openIdeas(doc,t,apply,showResults=false){
         await arrange(signal,change);
       }else if(!drawOnly){
         const count=+pages.value,args={...input(),pages:count},seed=randomSeed();
-        if(chat.layout)args.art=artist&&!photo?illustrate.value:'never';
+        const canDraw=artist&&!photo&&illustrate.value!=='never';
+        if(chat.layout||surprise)args.art=canDraw?(surprise?'always':illustrate.value):'never';
+        if(surprise)args.surprise=true;
         stage(0,count>1?t(`Preparant el fil de les ${count} pàgines…`,`Planning the ${count}-page story…`):
           t('Creant els textos i la paleta…','Designing the copy and palette…'));
         const res=await modelCall('ideas',{...args,target:chat.target,variation:seed},signal);
@@ -264,8 +269,7 @@ export function openIdeas(doc,t,apply,showResults=false){
         push({...args,plan,seed,artwork:photo?.artwork},t('Disseny IA','AI design'),photo?.assets,0,plan.illustration);
         if(chat.layout)adapted=!await arrange(signal,null);
         if(signal.aborted)return;
-        drawing=!photo&&!!artist&&active().direction.visual==='image'&&illustrate.value!=='never';
-        if(!chat.layout)drawing=!photo&&!!artist&&illustrate.value==='always';
+        drawing=canDraw&&(surprise||illustrate.value==='always'||(chat.layout&&active().direction.visual==='image'));
       }
       if(drawing){
         if(!prompt.value.trim())throw Error('no-prompt');
@@ -321,6 +325,7 @@ export function openIdeas(doc,t,apply,showResults=false){
   for(const b of all('button[data-tab]'))b.onclick=()=>tab(b.dataset.tab);
   $('[data-close]').onclick=()=>dialog.close();
   $('[data-generate]').onclick=()=>run();
+  $('[data-surprise-ai]').onclick=()=>run(false,null,true);
   $('[data-draw]').onclick=()=>run(true);
   $('[data-random]').onclick=$('[data-repeat]').onclick=local;
   $('[data-proof]').onclick=()=>{

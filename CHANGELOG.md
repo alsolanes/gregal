@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.16 - 2026-12-16 - Estudi · Sorprèn-me amb IA
+
+- **Estudi de disseny.** Escriu un tema i tria «Sorprèn-me amb IA» per obtenir una direcció artística i un fons il·lustrat amb el model d’imatges configurat. Les quatre propostes comparteixen una imatge i mantenen els textos editables. El dau ràpid continua funcionant localment.
+
 ## v2.1.15 - 2026-12-16 - Avisos de Vents i navegació a Docs
 
 - **Vents per a Android.** Els encàrrecs en segon pla obren el xat i el missatge originals, també amb l’app tancada. Obrir una conversa conserva els avisos pendents dels altres fils. La vista compacta deixa més espai al missatge.
