@@ -85,7 +85,7 @@ func (s *Server) handleWindInvite(w http.ResponseWriter, r *http.Request) {
 	hist.mu.RUnlock()
 	turn.Unlock()
 	if err != nil {
-		http.Error(w, "no s'ha pogut desar la conversa", http.StatusInternalServerError)
+		http.Error(w, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."), http.StatusInternalServerError)
 		return
 	}
 	// Has tancat l'app mentre pensava: que soni igualment (winds_absent.go).

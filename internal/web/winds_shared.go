@@ -622,7 +622,7 @@ func (s *Server) handleSharedChat(w http.ResponseWriter, r *http.Request) {
 	// responen després, un torn alhora per xat.
 	hist, err := s.sharedAppend(c.ID, sharedMsg{Kind: "human", Author: me, AuthorName: me, Text: msg, Ts: time.Now().Unix()})
 	if err != nil {
-		http.Error(w, "no s'ha pogut desar la conversa", http.StatusInternalServerError)
+		http.Error(w, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."), http.StatusInternalServerError)
 		return
 	}
 	turn, _ := sharedTurns.LoadOrStore(c.ID, &sync.Mutex{})
@@ -681,7 +681,7 @@ func (s *Server) handleSharedChat(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(replies) > 0 {
 		if hist, err = s.sharedAppend(c.ID, replies...); err != nil {
-			http.Error(w, "no s'ha pogut desar la conversa", http.StatusInternalServerError)
+			http.Error(w, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."), http.StatusInternalServerError)
 			return
 		}
 	}

@@ -4375,8 +4375,13 @@ async function api(url, opts, authRetried = false) {
   let r;
   try { r = await fetch(url, opts); }
   catch (e) {
-    if (!(opts.signal && opts.signal.aborted)) marcaOffline(true);
-    throw e;
+    if (opts.signal && opts.signal.aborted) throw e;
+    marcaOffline(true);
+    // El text del navegador («Failed to fetch», «NetworkError when…») no diu
+    // res a qui el llegeix i acabava enganxat als avisos de mitja app.
+    const off = new Error(window.gregalT('auth.offline'));
+    off.cause = e; off.offline = true;
+    throw off;
   }
   marcaOffline(false);
   if (r.status === 401) {

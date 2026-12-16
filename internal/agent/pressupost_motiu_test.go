@@ -25,3 +25,30 @@ func TestMotiuDNSNoFiltraURL(t *testing.T) {
 		}
 	}
 }
+
+// Els errors que la gent es troba de debò tenen una frase pròpia, en els dos
+// idiomes, i cap no deixa passar la URL del proveïdor ni el text de Go.
+func TestMotiuAmableCobreixElsErrorsCorrents(t *testing.T) {
+	const prov = "provider https://api.example.com/v1: "
+	casos := map[string]string{
+		prov + `HTTP 402: {"error":"Insufficient Balance"}`:                                                           "saldo",
+		prov + `HTTP 403: {"error":"forbidden"}`:                                                                      "no permet",
+		prov + `HTTP 404: {"error":"model not found"}`:                                                                "no existeix",
+		"el stream del model s'ha interromput abans del senyal":                                                       "s'ha tallat",
+		prov + `Post "https://api.example.com/v1/chat/completions": read tcp 10.0.0.2:5123: connection reset by peer`: "s'ha tallat",
+	}
+	for cru, vol := range casos {
+		ca, en := motiuAmable(cru, "ca"), motiuAmable(cru, "en")
+		if !strings.Contains(ca, vol) {
+			t.Errorf("%q: en català diu %q, hi esperava %q", cru, ca, vol)
+		}
+		if en == "" || en == ca {
+			t.Errorf("%q: sense versió anglesa pròpia (%q)", cru, en)
+		}
+		for _, out := range []string{ca, en} {
+			if strings.Contains(out, "http") || strings.Contains(out, "example.com") || strings.Contains(out, "tcp") {
+				t.Errorf("%q: l'error cru ha filtrat: %q", cru, out)
+			}
+		}
+	}
+}

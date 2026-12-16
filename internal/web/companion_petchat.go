@@ -223,7 +223,7 @@ func (s *Server) handleCompanionPetChat(w http.ResponseWriter, r *http.Request) 
 	reply := stripQuoteTrim(out)
 	history := append(conversation, llm.Message{Role: "assistant", Content: reply})
 	if err := savePetHistory(s, pet, history); err != nil {
-		http.Error(w, "no s'ha pogut desar la conversa", http.StatusInternalServerError)
+		http.Error(w, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."), http.StatusInternalServerError)
 		return
 	}
 	hist.messages = history
