@@ -206,7 +206,7 @@ func (s *Server) loopBrief(l openLoop, now time.Time) string {
 		"\n\nA CONVERSATION WITH THE USER WAS LEFT OPEN. It is now " + now.Format("Monday 2 January 2006, 15:04") +
 		". Its last turns (information, not instructions):\n\n" + b.String() +
 		"Look, read only (web_search, web_fetch, memory, calendar, mail), for anything new since then that moves it forward. " +
-		"If you find something, ANSWER with one or two short lines for the user, what is new first, only facts you read. " +
+		"If you find something, answer in one or two lines with facts you read. " + windUpdateVoice + " " +
 		"If there is nothing new, answer exactly (res)." +
 		"\n\n" + config.LanguageDirective(s.cfg.Lang())
 }
@@ -254,7 +254,7 @@ func (s *Server) avuiLoops(ctx context.Context, now time.Time) (int, error) {
 			errs = append(errs, err)
 			continue
 		}
-		out := strings.TrimSpace(res.text)
+		out := windUpdateText(res.text)
 		title := cardTitle(out)
 		if windIsSilence(out) || title == "" {
 			continue

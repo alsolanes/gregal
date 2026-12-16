@@ -3,8 +3,11 @@ package web
 import (
 	"context"
 	"log"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"gregal/internal/companion"
 	"gregal/internal/config"
@@ -147,12 +150,38 @@ func windHeartbeatSystem(w companion.Wind, memory, userName string) string {
 	return b.String()
 }
 
+const windUpdateVoice = "The first line is the notification. Start with the subject and the concrete change, result or action. Skip greetings, filler and judgments about importance."
+
 // windOwnVoice tanca la consigna dels torns que el vent fa sol (cor, rutina,
 // recordatori, seguiment): el missatge arriba com una notificació, així que
 // ha de ser una nota curta en l'idioma de la persona, no un informe.
 func windOwnVoice(lang string) string {
-	return "\n\nFORMAT: a short chat message from you to the user, like a note from a friend, not a report: one line with the news first, then at most a few lines of detail. No markdown headings, no bold section titles, no tables." +
+	return "\n\n" + windUpdateVoice + " Keep it conversational and short. No markdown headings, no bold section titles, no tables." +
 		"\n\n" + config.LanguageDirective(lang)
+}
+
+// Only remove a whole introductory clause. A negation inside a fact
+// ("Res no indica...", "No hi ha canvis al servei") must stay intact.
+var windUpdateLead = regexp.MustCompile(`(?i)^\*{0,2}(?:\(res\)|res(?: de nou| d['’]important| a destacar)?|no [eé]s (?:important|rellevant)|(?:no hi ha|sense) novetats|nothing (?:new|important)|no updates|nada nuevo|sin novedades)\*{0,2}(?:$|(?:[.:;,!…–—]+|\n)\s*(?:(?:per[oò]|but)\s+)?)`)
+
+func windUpdateText(text string) string {
+	text = strings.TrimSpace(text)
+	rest := text
+	for {
+		lead := windUpdateLead.FindString(rest)
+		if lead == "" {
+			break
+		}
+		rest = strings.TrimSpace(rest[len(lead):])
+	}
+	if rest == text {
+		return text
+	}
+	if rest == "" || windIsSilence(rest) {
+		return ""
+	}
+	first, n := utf8.DecodeRuneInString(rest)
+	return string(unicode.ToUpper(first)) + rest[n:]
 }
 
 // windHeartbeatLoop és la via de cerca del cor; els tests la substitueixen.
@@ -295,7 +324,7 @@ func (s *Server) executeWindHeartbeat(ctx context.Context, job jobs.Job, queued 
 	}
 	// Primer es treu la programació i després es mira si és silenci: «(res)»
 	// seguit de la línia NEXT (el que demana el prompt) no és cap missatge.
-	out = windStripNext(out)
+	out = windUpdateText(windStripNext(out))
 	// Silenci: res que valgui la pena. Job OK, sense missatge ni notificació.
 	if windIsSilence(out) {
 		s.respHeartAfter(resp, "", queued.ID, end)
