@@ -24,6 +24,8 @@ type windLoopModel struct {
 	times     *loopTemps
 	pace      windDraftPace
 	siteEdit  *windSiteEdit
+	fact      bool
+	retried   bool
 }
 
 // A local model that has just abandoned a long speculative draft was
@@ -46,8 +48,29 @@ func (p *windDraftPace) take(budget int, h []llm.Message) bool {
 }
 
 func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string, []llm.ToolCall, error) {
-	m.siteEdit.observe(agent.StepEvidence(ctx, history))
-	text, calls, err := m.request(ctx, history, false)
+	evidence := agent.StepEvidence(ctx, history)
+	m.siteEdit.observe(evidence)
+	var lookup *windLookup
+	if m.fact {
+		lookup = lookupFor(evidence)
+	}
+	text, calls, err := m.request(ctx, history, false, lookup)
+	if lookup != nil && err == nil && len(calls) == 0 {
+		issue := lookup.issue(text)
+		if issue != "" && !m.retried && !lookup.blocked && (!lookup.done() || issue != agent.NoWebEvidence) && ctx.Err() == nil {
+			m.retried = true
+			lookup.retry = issue
+			m.events.activity("refocusing", "")
+			text, calls, err = m.request(ctx, history, false, lookup)
+			issue = lookup.issue(text)
+		}
+		if err == nil && len(calls) == 0 {
+			if issue != "" {
+				text = m.server.tr("No he pogut confirmar la dada amb les fonts disponibles.", "I could not verify this fact with the available sources.")
+			}
+			m.events.emit("token", text)
+		}
+	}
 	if gap := m.siteEdit.missing(""); gap != "" && err == nil && len(calls) == 0 && unconfirmedSiteClaim(text) {
 		// Give the model one chance to take the missing step. Never replay
 		// an action, grant permission or feed the unsupported claim back.
@@ -56,7 +79,7 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 			m.events.activity("refocusing", "")
 			note := "[TASK MODE] " + gap + " Continue only within the latest instructions and permissions. If already correct, explain the evidence without claiming an edit. If blocked, say what remains, starting with BLOCKED:."
 			retry := append(history[:len(history):len(history)], llm.Message{Role: "user", Content: note})
-			text, calls, err = m.request(ctx, retry, false)
+			text, calls, err = m.request(ctx, retry, false, nil)
 		}
 		if err == nil && len(calls) == 0 && unconfirmedSiteClaim(text) {
 			text = m.server.siteEditPending(gap)
@@ -73,14 +96,14 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 // A final response never advertises tools or schedules another tool batch.
 func (m *windLoopModel) finalize(ctx context.Context, history []llm.Message) (string, error) {
 	m.siteEdit.observe(agent.StepEvidence(ctx, history))
-	text, _, err := m.request(ctx, history, true)
+	text, _, err := m.request(ctx, history, true, nil)
 	if gap := m.siteEdit.missing(""); gap != "" && err == nil && unconfirmedSiteClaim(text) {
 		text = m.server.siteEditPending(gap)
 	}
 	return text, err
 }
 
-func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool) (string, []llm.ToolCall, error) {
+func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool, lookup *windLookup) (string, []llm.ToolCall, error) {
 	timeout := 15 * time.Minute
 	if final {
 		timeout = agent.TimeoutDecisio
@@ -91,21 +114,15 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	defer func() { m.times.addModel(time.Since(start)) }()
 
 	s, p, role := m.server, m.provider, m.role
-	budget := 0
-	if !final && m.events.send != nil {
-		budget = agent.QwenDraftBudget(ctx, p.BaseURL, role, history)
-	}
-	ctx = m.events.startModel(ctx)
-	if m.pace.take(budget, history) {
-		ctx = llm.WithAutoThink(ctx, "no")
-		budget = 0
-	}
-	ctx = agent.QwenContext(ctx, p.BaseURL, role, history, final)
+	ctx, budget := m.draftContext(ctx, history, final, lookup != nil)
 	messages, sheet := windMetricEvidence(agent.PrepareModelMessages(p.BaseURL, role.Model, history))
 	primary, fallback := s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role)
 	var specs []llm.ToolSpec
 	if !final {
 		specs = m.specs()
+		if lookup != nil {
+			messages, specs = lookup.prepare(messages, specs)
+		}
 	}
 
 	var text string
@@ -116,7 +133,7 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	case m.events.send != nil:
 		// Do not flash a speculative "published" answer in the UI when a
 		// change or check is still missing. Tool progress remains live.
-		hold := m.siteEdit.missing("") != ""
+		hold := m.siteEdit.missing("") != "" || lookup != nil
 		onToken = func(token string) {
 			if !hold {
 				m.events.emit("token", token)
@@ -145,20 +162,43 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 		text, calls, _, err = s.client.ChatWithToolsFO(ctx, primary, fallback, messages,
 			role.Temperature, role.MaxTokens, specs, nil)
 	}
-	if sheet != nil && strings.Contains(text, "%") {
-		var clean strings.Builder
-		rows := windMetricStream{sheet: sheet, send: func(s string) { clean.WriteString(s) }}
-		rows.write(text)
-		rows.flush(false)
-		text = clean.String()
+	text = cleanWindMetrics(sheet, text)
+	if lookup != nil {
+		return agent.CiteSearchResult(lookup.turn, text), lookup.distinct(calls, specs), err
 	}
-	if err == nil && !final && windClosingOffer(text, calls, agent.StepEvidence(ctx, history)) {
+	if err != nil {
+		return text, calls, err
+	}
+	if !final && windClosingOffer(text, calls, agent.StepEvidence(ctx, history)) {
 		calls = nil
 	}
-	if err == nil && (final || len(calls) == 0) {
+	if final || len(calls) == 0 {
 		text = agent.CheckModelAnswer(ctx, s.client, s.cfg, p.BaseURL, role.Model, m.workspace, agent.StepEvidence(ctx, history), text, onToken)
 	}
-	return text, calls, err
+	return text, calls, nil
+}
+
+func (m *windLoopModel) draftContext(ctx context.Context, history []llm.Message, final, direct bool) (context.Context, int) {
+	budget := 0
+	if !final && m.events.send != nil {
+		budget = agent.QwenDraftBudget(ctx, m.provider.BaseURL, m.role, history)
+	}
+	ctx = m.events.startModel(ctx)
+	if direct || m.pace.take(budget, history) {
+		return llm.WithAutoThink(ctx, "no"), 0
+	}
+	return agent.QwenContext(ctx, m.provider.BaseURL, m.role, history, final), budget
+}
+
+func cleanWindMetrics(sheet *windMetrics, text string) string {
+	if sheet == nil || !strings.Contains(text, "%") {
+		return text
+	}
+	var clean strings.Builder
+	rows := windMetricStream{sheet: sheet, send: func(s string) { clean.WriteString(s) }}
+	rows.write(text)
+	rows.flush(false)
+	return clean.String()
 }
 
 // A model sometimes returns the full result together with "anything else?".
