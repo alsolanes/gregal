@@ -46,7 +46,7 @@
       { id: 'notes', key: 'notes.title', alt: 'Notes', premut: () => document.body.classList.contains('qn-on'),
         clic: () => window.gregalQuickNotes && window.gregalQuickNotes.toggle() },
     ];
-    if (!window.gregalDesktop) llista.unshift({ id:'general', key:'product.general', alt:'General', clic:()=>{if (PRODUCT_ACTUAL === 'general') tancaDocs(); else location.href='/';} });
+    if (!window.gregalDesktop) llista.unshift({ id:'general', key:'product.general', alt:'General', actiu:()=>PRODUCT_ACTUAL==='general'&&!docsOn(), clic:()=>{if (PRODUCT_ACTUAL === 'general') tancaDocs(); else location.href='/';} });
     llista.push({ id: 'navegador', key: 'nav.browser', alt: 'Navegador',
       clic: () => {
         tancaDocs();
@@ -77,10 +77,24 @@
   const nav = document.createElement('nav');
   nav.id = 'spaceMenu';
   nav.setAttribute('popover','auto');
+  const info = {
+    general:['#008e86','Pregunta i explora','Ask and explore'],
+    vents:['#4674de','Delega tasques','Delegate tasks'],
+    codi:['#8861db','Programa i prova','Build and test'],
+    docs:['#287cc8','Text, fulls i diapositives','Text, sheets and slides'],
+    design:['#d44e91','Cartells i imatges','Posters and images'],
+    news:['#cf691d','Segueix temes','Follow topics'],
+    persistent:['#168756','Treballa per rondes','Work in rounds'],
+    notes:['#bd8011','Apunta idees','Capture ideas'],
+    navegador:['#61789d','Explora el web','Browse the web']
+  };
+  const heading=document.createElement('strong');
+  nav.append(heading);
   const botons = elements().map(el => {
     const b = boto(el);
     const label = document.createElement('span');
-    b.append(label);
+    b.style.setProperty('--space',info[el.id][0]);
+    b.append(label,document.createElement('small'));
     b.addEventListener('click', () => nav.hidePopover(), true);
     nav.append(b);
     return {el,b,label};
@@ -109,10 +123,13 @@
   }
   let anchor;
   function pinta() {
+    const en=document.documentElement.lang==='en';
+    heading.textContent=en?'Gregal spaces':'Espais de Gregal';
+    for(const {b,el} of botons)b.lastElementChild.textContent=info[el.id][en?2:1];
     document.getElementById('studioSpaces')?.setAttribute('aria-label', T('product.switch','Espais'));
     nav.setAttribute('aria-label', T('rail.label','Espais de Gregal'));
     for (const {el,b,label} of [...botons, ...shortcuts]) {
-      const full = el.id === 'docs' ? 'Gregal Docs' : T(el.key,el.alt);
+      const full = el.id === 'docs' ? 'Gregal Docs' : el.id==='design' ? (en?'Design studio':'Estudi de disseny') : T(el.key,el.alt);
       label.textContent = b.closest('#studioSpaces') && el.id === 'docs' ? 'Docs' :
         el.id === 'design' && b.closest('#studioSpaces') ? T('home.studio','Estudi') : full;
       b.title = full;
@@ -125,7 +142,8 @@
   nav.addEventListener('keydown', e => {
     const i = botons.findIndex(({b}) => b === document.activeElement);
     const n = botons.length;
-    const dest = {ArrowDown:(i+1)%n, ArrowUp:(i+n-1)%n, Home:0, End:n-1}[e.key];
+    const cols=getComputedStyle(nav).gridTemplateColumns.split(' ').length;
+    const dest = {ArrowDown:i+cols<n?i+cols:i%cols, ArrowUp:i>=cols?i-cols:i+Math.floor((n-1-i)/cols)*cols, ArrowRight:(i+1)%n, ArrowLeft:(i+n-1)%n, Home:0, End:n-1}[e.key];
     if (typeof dest === 'number') { e.preventDefault(); botons[dest].b.focus(); }
     if (e.key === 'Escape') { e.preventDefault(); nav.hidePopover(); anchor?.focus(); }
   });
@@ -146,16 +164,34 @@
       anchor = b;
       pinta();
       const r = b.getBoundingClientRect();
-      nav.style.left = Math.max(8,Math.min(innerWidth-248,r.left))+'px';
+      nav.style.left = Math.max(8,Math.min(innerWidth-584,r.left))+'px';
       nav.style.top = r.bottom+6+'px';
       nav.style.maxHeight = Math.max(80,innerHeight-r.bottom-16)+'px';
       nav.showPopover();
-      (nav.querySelector('[aria-current="page"]') || nav.firstChild).focus({preventScroll:true});
+      (nav.querySelector('[aria-current="page"]') || botons[0].b).focus();
     });
     return b;
   }
-  window.gregalSpaces = {trigger};
-  if (!document.documentElement.classList.contains('general-web')) document.querySelector('#top #menu')?.after(trigger());
+  function switcher() {
+    const group = document.createElement('nav');
+    group.className = 'space-switcher';
+    group.setAttribute('aria-label', T('product.switch','Espais'));
+    for (const id of ['vents','codi']) {
+      const {el} = botons.find(item => item.el.id === id);
+      const button = boto(el);
+      const label = T(el.key,el.alt);
+      button.append(Object.assign(document.createElement('span'), {textContent:label}));
+      button.setAttribute('aria-label',label);
+      button.title = label;
+      if (el.actiu()) button.setAttribute('aria-current','page');
+      group.append(button);
+    }
+    return group;
+  }
+  window.gregalSpaces = {trigger,switcher};
+  const main=trigger();
+  if(PRODUCT_ACTUAL==='general')main.append('General ⌄');
+  document.querySelector('#top #menu')?.after(main);
   document.addEventListener('gregal:idioma', () => {
     document.querySelectorAll('.space-trigger').forEach(b => {
       b.title = T('rail.label','Espais de Gregal');

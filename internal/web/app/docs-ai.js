@@ -63,6 +63,7 @@
     const lifetime=new AbortController();
     const formats = { doc: 'Word', sheet: 'Excel', deck: 'PowerPoint' };
     const actions = {
+      photo_unavailable:tx('Fotos no disponibles. Continuo sense imatges.','Photos unavailable. Continuing without images.'),
       duplicate:tx('Repetició evitada','Duplicate skipped'),theme: tx('Aplica el tema','Apply theme'), photo: tx('Cerca una foto','Find photo'), insert: tx('Afegeix', 'Insert'), replace: tx('Reescriu', 'Rewrite'),
       delete: tx('Elimina', 'Delete'), read: tx('Llegeix', 'Read'), set_cells: tx('Edita cel·les', 'Edit cells'),
     };
@@ -225,7 +226,10 @@
       const base=act.version?.();
       picked = ''; sel.hidden = true;
       const history = thread.filter(m => !m.error && !m.partial && m.text).slice(-12).map(m => ({ role: m.role, text: m.undone ? '[Edit undone by user]' : excerpt(m.text,4200) }));
-      const own={ role:'user',text,selection,source };
+      const previous=thread.at(-2);
+      const resume=previous?.partial && previous.role==='user' && action.value!=='ask' && !thread.at(-1)?.readOnly && /^(segueix|continua|continue|retry|torna-ho a provar)[.!]?$/i.test(text);
+      const message=resume && ctx.kind==='deck' && !previous.source && !thread.at(-1).changed ? previous.message||previous.text : text;
+      const own={ role:'user',text:message,selection,source,message };
       thread.push(own);
       const bot = { role: 'assistant', text: '', changed: 0, busy:true,readOnly:action.value==='ask',steps:[] };
       thread.push(bot);
@@ -251,7 +255,7 @@
         if(my.signal.aborted)return;
         const r = await act.api(apiPath, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: my.signal,
-          body: JSON.stringify({message:text,history,selection,base_version:act.version?.()||base,target:chosen.target,
+          body: JSON.stringify({message,history,selection,base_version:act.version?.()||base,target:chosen.target,
             read_only:action.value==='ask',photos:action.value!=='ask'&&allow.checked,source:source&&{id:source.id,scope:source.scope},create}),
         });
         if (!r.ok) {

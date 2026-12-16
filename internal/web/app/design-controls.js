@@ -247,6 +247,7 @@ export function controls(t,items,insert=false){
       if(l.kind==='photo'){
         html+=tool('crop','crop',t('Retall i color','Crop and color'),true);
         html+=group(tool('replace','image',t('Substitueix','Replace'),true),tool('retouch','sparkles','Flux',true));
+        html+=tool('cutout','image',t('Treu el fons','Remove background'),true);
         html+=tool('background','studio',t('Fes servir de fons','Use as background'),true);
         html+=slide('zoom',t('Escala','Scale'),l.zoom*100,100,500,1,'%');
         html+=slide('panX',t('Retall X','Crop X'),l.panX*100,0,100,1,'%');
