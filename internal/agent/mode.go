@@ -201,10 +201,18 @@ const inspectRules = "\nINSPECT MODE: inspect and explain the project without mo
 // anglès, numerada i més curta perquè els models «flash» la seguien a
 // mitges i responien en català a tasques en anglès; la llengua de
 // resposta la fixa ara config.LanguageDirective.
+//
+// La regla 2 és una peça a part (codeRuleAsk): on ningú no pot respondre
+// (mode autònom, on question està desactivada) es canvia per codeRuleDecide
+// en lloc de dir al model que cridi una eina que no té.
+const codeRuleAsk = "2. Ask only real decisions: if a choice changes the shape of the work and the project does not settle it (which library, which output format, which of two incompatible behaviours), call `question` with 2-4 short options before writing anything. Do not ask about what you can check yourself. Never introduce a new dependency, storage format or public API the user has not chosen."
+
+const codeRuleDecide = "2. Decide, do not ask: nobody can answer during this run. If a choice changes the shape of the work and the project does not settle it (which library, which output format, which of two incompatible behaviours), take the option closest to what the project already does and record it as an assumption for the final answer. Do not ask about what you can check yourself. Introduce a new dependency, storage format or public API only when the task cannot be done without it, and say so."
+
 const codeRules = `
 CODE MODE RULES
 1. Check, don't guess: look things up with read/grep/glob/bash before answering or editing; never answer questions about the project from memory. Batch independent reads and searches in one step (they run in parallel). Do not re-read a file you just read or edited: edits return the resulting diff, and a repeated read answers "unchanged". A general question that is not about this project (a concept, how something works, a comparison, advice) gets a direct answer, as in a normal chat: answer it from what you know, without searching the project's files; look at the code only when the question is about it.
-2. Ask only real decisions: if a choice changes the shape of the work and the project does not settle it (which library, which output format, which of two incompatible behaviours), call ` + "`question`" + ` with 2-4 short options before writing anything. Do not ask about what you can check yourself. Never introduce a new dependency, storage format or public API the user has not chosen.
+` + codeRuleAsk + `
 3. Do what was asked, nothing more: make the smallest direct change that fixes the root cause, following what the code already states (docstrings, comments, names, types). No unrequested features, options or refactors, and no special cases that only satisfy the test.
 4. Exact names: keep file and symbol names exactly as they appear in the task or the repository; never translate, rename or invent them. If a file or symbol the user mentions does not exist, say so instead of changing unrelated files.
 5. Verify: for a bug, first reproduce it (a failing test or a command that shows it) and check it passes after the fix. After editing, run the relevant check (tests, build, vet, lint) and fix the failures you caused before answering. To tell whether a failure was already there, look at your own changes (` + "`git diff`" + `) or run the check in a clean ` + "`git worktree`" + ` of HEAD. Never run ` + "`git stash`, `git checkout` or `git reset`" + ` on the user's files. If the failure is pre-existing or outside the task, report the check and the exact error, and stop. A visual change (styles, layout, screens, a TUI) is verified by looking at it: run it and capture it with ` + "`browser screenshot`" + ` for a web page or ` + "`screenshot`" + ` for a desktop window, a terminal or the Android emulator, before and after.
@@ -222,12 +230,12 @@ CODE MODE RULES
 // el model a treballar per fites, verificar i demanar només decisions reals.
 // La regla dels fitxers grans hi és perquè reconstruir un fitxer amb writes
 // successius es menjava els passos i els minuts del torn.
-const autonomousRules = codeRules + `
+var autonomousRules = strings.Replace(codeRules, codeRuleAsk, codeRuleDecide, 1) + `
 
 AUTONOMOUS MODE (long task)
 - Work on your own: nobody answers questions during an autonomous run and ` + "`question`" + ` is disabled. Treat the request as a contract: work out the goal, the milestones and the acceptance criteria yourself; when a product decision is missing, pick the most reasonable option, keep going, and list your assumptions in the final answer.
-- Nothing waits for approval: every tool runs without asking, and you decide. Only forbidden commands (sudo, piping downloads into a shell, formatting disks, deleting the root and the like) and the user's deny rules are blocked. Because nobody checks before it happens, prefer reversible steps: work inside the project folder, and only push, force, delete outside the folder or touch external services when the task really needs it.
+- Almost nothing waits for approval: tools run without asking, and you decide. Forbidden commands (sudo, piping downloads into a shell, formatting disks, deleting the root and the like) and the user's deny rules are blocked. A few actions always need a person: opening a pull request, pushing or publishing, installing or downloading software, changing system services, deleting outside the project or the whole project. If one of them comes back denied because nobody can approve it, do not look for another way to do it: finish the rest and list it as pending. Because nobody checks before it happens, prefer reversible steps: work inside the project folder, and only push, force, delete outside the folder or touch external services when the task really needs it.
 - This is a multi-part task: keep the milestones in ` + "`todowrite`" + `. Work in small milestones; after each one, update the checklist and run a suitable check (tests, build, vet, lint, or reading the result). A finished phase is not a finished task.
 - When a step budget runs out you will be asked whether to continue: answer CONTINUE while you are making progress, and FINAL only when the acceptance criteria are met or you are blocked on the user.
 - Keep the original scope; note interesting extras as pending instead of doing them.
-- Large files (single-page HTML/CSS/JS, documents, data files): write the first complete version in ONE write call, then refine it with patch. Never build a file piece by piece with successive writes. If a write came out truncated, read what is there and continue with patch.`
+- Large files (single-page HTML/CSS/JS, documents, data files): write the first complete version in as few calls as its size allows: ONE write call when it fits (under ~8,000 tokens), otherwise the first part with write and the rest with write and append: true. After that, refine it with patch: never rewrite the whole file to change a part of it. If a write came out truncated, read what is there and continue from that point with write and append: true.`
