@@ -13,6 +13,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -70,8 +72,8 @@ internal fun GamesRow(lang: String, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("🏈", fontSize = GregalSize.title)
             Column(Modifier.weight(1f)) {
-                Text(tr("en", "app.games.title"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
-                Text(tr("en", "app.games.row"), color = Muted, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr(lang, "app.games.title"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
+                Text(tr(lang, "app.games.row"), color = Muted, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -98,8 +100,8 @@ internal fun GamesDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Uni
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(top = 12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("en", "app.games.title"), color = Ink, fontWeight = FontWeight.Bold, fontSize = GregalSize.large, modifier = Modifier.weight(1f))
-                    IconButton(onClick = onDismiss) { Text("✕", color = Muted, fontSize = GregalSize.large) }
+                    Text(tr(lang, "app.games.title"), color = Ink, fontWeight = FontWeight.Bold, fontSize = GregalSize.large, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss, modifier = Modifier.semantics { contentDescription = tr(lang, "btn.close") }) { Text("✕", color = Muted, fontSize = GregalSize.large) }
                 }
                 val s = st
                 err?.let { Text(it, color = Muted, fontSize = GregalSize.caption, modifier = Modifier.padding(horizontal = 16.dp)) }
@@ -122,7 +124,7 @@ internal fun GamesDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Uni
                                     try { withContext(Dispatchers.IO) { conn.api().post("/api/football/match?id=" + running.id, JSONObject().put("action", "stop")) } } catch (e: Exception) { err = e.message }
                                     busy = false; refresh()
                                 }
-                            }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC0392B))) { Text(tr("en", "app.games.stop")) }
+                            }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC0392B))) { Text(tr(lang, "app.games.stop")) }
                             else Button(enabled = !busy && s.today < s.max && s.error.isBlank(), onClick = {
                                 busy = true
                                 scope.launch {
@@ -132,18 +134,18 @@ internal fun GamesDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Uni
                                     } catch (e: Exception) { err = e.message }
                                     busy = false; refresh()
                                 }
-                            }) { Text(tr("en", "app.games.play")) }
-                            Text(tr("en", "app.games.today", s.today, s.max), color = Muted, fontSize = GregalSize.caption)
+                            }) { Text(tr(lang, "app.games.play")) }
+                            Text(tr(lang, "app.games.today", s.today, s.max), color = Muted, fontSize = GregalSize.caption)
                         }
                     }
                     if (s != null && s.games.isNotEmpty()) item {
-                        Text(tr("en", "app.games.list"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold)
+                        Text(tr(lang, "app.games.list"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold)
                     }
                     if (s != null) items(s.games, key = { it.id }) { g ->
                         Surface(onClick = { watching = g.id }, shape = RoundedCornerShape(12.dp), color = SuperficieAlta.copy(alpha = .45f), modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("${g.home} ${g.score.first} - ${g.score.second} ${g.away}", color = Ink, fontWeight = FontWeight.Bold, fontSize = GregalSize.body, modifier = Modifier.weight(1f))
-                                Text(tr("en", "app.games.status." + g.status), color = if (g.status == "live") Sea else Muted, fontSize = GregalSize.caption)
+                                Text(tr(lang, "app.games.status." + g.status), color = if (g.status == "live") Sea else Muted, fontSize = GregalSize.caption)
                             }
                         }
                     }
@@ -172,7 +174,7 @@ private fun GameViewer(conn: Conn, lang: String, id: String, onClose: () -> Unit
                     loadUrl(baseUrlOf(conn.host, conn.port) + "/app/football-viewer.html#" + hash)
                 }
             })
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) { Text("✕", color = Color.White, fontSize = GregalSize.large) }
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(4.dp).semantics { contentDescription = tr(lang, "btn.close") }) { Text("✕", color = Color.White, fontSize = GregalSize.large) }
         }
     }
 }

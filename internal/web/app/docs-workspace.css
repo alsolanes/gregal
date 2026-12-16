@@ -4,7 +4,7 @@
   --gd-secondary:color-mix(in srgb,var(--ink) 70%,var(--panel));--gd-back:color-mix(in srgb,var(--ink) 5%,var(--bg));
   --gd-selected:color-mix(in srgb,var(--accent) 12%,var(--panel));--gd-hover:color-mix(in srgb,var(--ink) 5%,var(--panel));
   --gd-elevate:0 12px 40px #00132817,0 1px 5px #1220330d;
-  --gd-font:var(--sans,'Segoe UI',system-ui,sans-serif);
+  --gd-font:var(--font,'Segoe UI',system-ui,sans-serif);
   font-family:var(--gd-font); color:var(--gd-ink);
 }
 #docsPanel :is(.gd-icon,.gd-button,.gd-tools svg){flex:none}
@@ -937,7 +937,7 @@ dialog.gd-compare{
   display:none;grid-template-rows:auto auto auto minmax(0,1fr) auto;overflow:hidden;
   box-sizing:border-box;position:fixed;inset:0;padding:0;margin:auto;background:var(--panel);color:var(--ink);
   text-align:left;border:1px solid var(--gv-line);border-radius:18px;box-shadow:0 20px 70px #080f2450;
-  font:400 14px/1.45 var(--sans,'Segoe UI',system-ui,sans-serif)
+  font:400 14px/1.45 var(--font,'Segoe UI',system-ui,sans-serif)
 }
 dialog.gd-compare[open]{display:grid}
 .gd-compare::backdrop{background:#12192791;backdrop-filter:blur(3px)}

@@ -26,8 +26,7 @@ A changed bundle for an existing transferId is 409. Namesakes are not overwritte
 Response `{transferId,kind,id,idMap,counts,verifyPath,replayed}` identifies the
 clone; GET verifyPath on the destination before switching conversation. Group
 member and speaker IDs are remapped, timestamps preserved. Group workspace and
-member direct-chat histories are excluded. See [exact transfer JSON examples and
-limits](winds-transfer.md). Optional `into:<wind id>` (kind `wind` only) joins
+member direct-chat histories are excluded. Optional `into:<wind id>` (kind `wind` only) joins
 instead of cloning: the history is appended to that existing wind's chat,
 consented memory/knowledge lines are added without duplicates, and skills are
 added only when the name is new; the destination profile is never changed. The

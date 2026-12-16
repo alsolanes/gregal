@@ -107,7 +107,7 @@ func motiuAmable(motiu, lang string) string {
 	ca := lang == "ca"
 	m := strings.ToLower(motiu)
 	switch {
-	case m == "" || strings.Contains(m, "passos"):
+	case m == "" || m == MotiuPassos || strings.Contains(m, "passos"):
 		return ""
 	case strings.Contains(m, "no such host") || strings.Contains(m, "host not found"):
 		if ca {

@@ -16,6 +16,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -181,7 +183,7 @@ fun PreviewSheet(req: PreviewReq, conn: Conn, lang: String, published: Published
         Column(Modifier.fillMaxSize().background(Pagina)) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Text("✕", color = Ink, fontSize = GregalSize.large) }
+                IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = tr(lang, "btn.close") }) { Text("✕", color = Ink, fontSize = GregalSize.large) }
                 Column(Modifier.weight(1f)) {
                     Text(req.title.ifBlank { tr(lang, "app.preview.title") }, color = Ink, fontSize = GregalSize.large,
                         fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

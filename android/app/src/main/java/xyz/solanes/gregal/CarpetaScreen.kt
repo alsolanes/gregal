@@ -322,7 +322,7 @@ fun CarpetaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             enabled = potTriar,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                             shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Sea, contentColor = Color.Black),
+                            colors = ButtonDefaults.buttonColors(containerColor = Sea, contentColor = OnSea),
                         ) {
                             Text(
                                 if (triada == actual) t("app.carpeta.alreadyHere") else t("app.carpeta.use"),

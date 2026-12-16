@@ -890,7 +890,7 @@ data class DirsInfo(
  * és molt llarg, el principi mossegat. Serveix per a la targeta de la carpeta
  * actual, on l'espai és just i el que importa és el final del camí.
  */
-fun camiCurt(path: String, home: String = "/home/aleix", maxim: Int = 42): String {
+fun camiCurt(path: String, home: String = "", maxim: Int = 42): String {
     if (path.isBlank()) return ""
     var p = path
     if (home.isNotBlank() && p.startsWith(home)) p = "~" + p.removePrefix(home)
