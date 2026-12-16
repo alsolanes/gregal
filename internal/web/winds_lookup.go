@@ -100,7 +100,7 @@ func (l *windLookup) issue(answer string) string {
 }
 
 func (l *windLookup) prepare(messages []llm.Message, specs []llm.ToolSpec) ([]llm.Message, []llm.ToolSpec) {
-	note := "Use one concise web_search for the official source. Do not guess a date or answer in the query. Ask only for essential missing details."
+	note := "Run web_search once with 8 results. Use the subject and requested fact in the original language, without guessing the answer, date or website. Clarify only missing essentials."
 	if l.rounds > 0 {
 		note = "Use the latest primary result showing the requested value. Reply briefly in the user's language. Keep teams and scores in source order. For statistics give the reference year and preserve the measure and provisional status. Never substitute another event or a prediction."
 		if l.rounds == 1 {
@@ -109,13 +109,13 @@ func (l *windLookup) prepare(messages []llm.Message, specs []llm.ToolSpec) ([]ll
 			note += " Cite [source](exact URL)."
 		}
 		if !l.done() {
-			note += " If needed, open the best sources together with web_fetch or refine an empty search once."
+			note += " If no result shows the value, try different search terms once or open two relevant results together."
 		}
 	}
 	if l.retry != "" {
 		note += " " + l.retry
 		if l.rounds > 0 {
-			note += " Re-read a single matching result. Copy its figures and URL exactly. Leave out day, month, venue and secondary details."
+			note += " Use one matching result, omit unsupported details. If the value is missing, search with different words while tools are available."
 		}
 	}
 	var available []llm.ToolSpec
