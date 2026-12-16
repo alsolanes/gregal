@@ -1508,6 +1508,12 @@ func commonsImagePage(ctx context.Context, api, query string, count, limit, offs
 	if offset > 0 {
 		q.Set("gsroffset", fmt.Sprint(offset))
 	}
+	return wikiImageInfo(ctx, api, q)
+}
+
+var errCommonsBusy = errors.New("search unavailable on Wikimedia")
+
+func wikiImageInfo(ctx context.Context, api string, q url.Values) ([]ImageHit, error) {
 	q.Set("prop", "imageinfo")
 	q.Set("iiprop", "url|mime")
 	q.Set("iiurlwidth", "960")
@@ -1516,6 +1522,9 @@ func commonsImagePage(ctx context.Context, api, query string, count, limit, offs
 		return nil, err
 	}
 	var data struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
 		Query struct {
 			Pages map[string]struct {
 				Title     string `json:"title"`
@@ -1532,11 +1541,18 @@ func commonsImagePage(ctx context.Context, api, query string, count, limit, offs
 	if err := json.Unmarshal(body, &data); err != nil {
 		return nil, fmt.Errorf("resposta no JSON: %v", err)
 	}
+	if data.Error.Code == "cirrussearch-too-busy-error" {
+		return nil, errCommonsBusy
+	}
+	if data.Error.Code != "" {
+		return nil, fmt.Errorf("error from Wikimedia: %s", data.Error.Code)
+	}
 	type ranked struct {
 		hit   ImageHit
 		index int
 	}
 	var found []ranked
+	topic := strings.ToLower(q.Get("titles"))
 	for _, p := range data.Query.Pages {
 		if len(p.ImageInfo) == 0 {
 			continue
@@ -1552,11 +1568,21 @@ func commonsImagePage(ctx context.Context, api, query string, count, limit, offs
 		if !strings.HasPrefix(img, "https://") {
 			continue
 		}
-		title := strings.TrimSuffix(strings.TrimPrefix(p.Title, "File:"), filepath.Ext(p.Title))
-		found = append(found, ranked{ImageHit{Title: strings.ReplaceAll(title, "_", " "), Page: info.DescURL, Img: img}, p.Index})
+		name := p.Title[strings.IndexByte(p.Title, ':')+1:]
+		title := strings.ReplaceAll(strings.TrimSuffix(name, filepath.Ext(name)), "_", " ")
+		// Articles also include icons and navigation graphics unrelated to the subject.
+		if !strings.Contains(strings.ToLower(title), topic) {
+			continue
+		}
+		found = append(found, ranked{ImageHit{Title: title, Page: info.DescURL, Img: img}, p.Index})
 	}
 	// L'API torna les pàgines en un mapa: l'ordre de rellevància és a `index`.
-	sort.Slice(found, func(i, j int) bool { return found[i].index < found[j].index })
+	sort.Slice(found, func(i, j int) bool {
+		if found[i].index == found[j].index {
+			return found[i].hit.Title < found[j].hit.Title
+		}
+		return found[i].index < found[j].index
+	})
 	hits := make([]ImageHit, 0, len(found))
 	for _, f := range found {
 		hits = append(hits, f.hit)
@@ -1566,5 +1592,18 @@ func commonsImagePage(ctx context.Context, api, query string, count, limit, offs
 
 // CommonsPhotos retorna metadades i l'enllaç a la fitxa de la imatge.
 func CommonsPhotos(ctx context.Context, query string) ([]ImageHit, error) {
-	return commonsImages(ctx, commonsAPI, query, 6)
+	return commonsPhotos(ctx, commonsAPI, "https://ca.wikipedia.org/w/api.php", query)
+}
+
+func commonsPhotos(ctx context.Context, search, articles, query string) ([]ImageHit, error) {
+	hits, err := commonsImages(ctx, search, query, 6)
+	if !errors.Is(err, errCommonsBusy) || strings.Contains(query, "|") {
+		return hits, err
+	}
+	// The article's file list does not use the search index. Keep the same
+	// deadline, thumbnail filters and link to each original file on Commons.
+	return wikiImageInfo(ctx, articles, url.Values{
+		"action": {"query"}, "format": {"json"}, "titles": {query},
+		"generator": {"images"}, "gimlimit": {"40"},
+	})
 }

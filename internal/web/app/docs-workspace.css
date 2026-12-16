@@ -536,6 +536,8 @@ body.docs-studio-on :is(#side,#top,#sessionTabs,#conversationPane,#inspector,#li
 #docsPanel #docsMain #docsBody.dx-deck .deck-slides{padding:0;margin:auto;flex:none;width:var(--dx-size);max-width:none;min-width:0}
 #docsPanel #docsBody.dx-deck .deck-slide{padding:0;margin:0;cursor:default}
 #docsPanel #docsBody.dx-deck .deck-slide::before{display:none}
+/* Emphasis uses the slide text colour even when the editor is in dark mode. */
+#docsBody .slide :where(b,strong){color:inherit;font-weight:700}
 #docsPanel #docsBody.dx-deck .deck-slide>.slide{
   border-radius:3px;box-shadow:0 0 0 1px #11152212,0 2px 6px #0e1e3212,0 22px 42px -20px #0d233535;
 }
@@ -735,6 +737,9 @@ body.docs-studio-on :is(#side,#top,#sessionTabs,#conversationPane,#inspector,#li
 #docsPanel .dai-form textarea{min-height:3.1em;font:400 15px/1.45 var(--gd-font);padding:3px 0}
 #docsPanel .dai-form:focus-within{box-shadow:0 0 0 2px var(--gd-selected);border-color:var(--accent)}
 #docsPanel .dai-form textarea:focus-visible{outline:none}
+#docsPanel .dai-activity{margin:0 0 7px}
+#docsPanel .dai-activity summary{width:fit-content;cursor:pointer;color:var(--gd-secondary);font:500 13px/1.6 var(--gd-font)}
+#docsPanel .dai-activity summary:hover{color:var(--gd-ink)}
 #docsPanel .dai-undo{margin-left:5px}
 #docsPanel .dai-empty .dai-chips button{border-radius:11px;padding:9px 12px}
 #docsPanel .dai-empty p{color:var(--gd-secondary)}

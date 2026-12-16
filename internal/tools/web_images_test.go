@@ -8,6 +8,51 @@ import (
 	"testing"
 )
 
+// A busy Commons search returns an API error inside a successful HTTP response.
+// An ordinary empty result must not trigger an extra request.
+func TestCommonsPhotosBusy(t *testing.T) {
+	var articleCalls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/search":
+			if q.Get("gsrsearch") == "Empty" {
+				_, _ = w.Write([]byte(`{"batchcomplete":""}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"error":{"code":"cirrussearch-too-busy-error"}}`))
+		case "/article":
+			articleCalls++
+			if q.Get("generator") != "images" || q.Get("titles") != "Calaf" || q.Get("prop") != "imageinfo" {
+				t.Errorf("unexpected article request: %s", r.URL.RawQuery)
+			}
+			_, _ = w.Write([]byte(`{"query":{"pages":{
+				"1":{"title":"Fitxer:Icona.png","imageinfo":[{"url":"https://upload.wikimedia.org/i.png","mime":"image/png"}]},
+				"2":{"title":"Fitxer:Bandera_de_Calaf.svg","imageinfo":[{"url":"https://upload.wikimedia.org/f.svg","mime":"image/svg+xml"}]},
+				"3":{"title":"Fitxer:Castell_de_Calaf.jpg","imageinfo":[{"url":"https://upload.wikimedia.org/a.jpg","thumburl":"https://upload.wikimedia.org/thumb/a.jpg","descriptionurl":"https://commons.wikimedia.org/wiki/File:Castell_de_Calaf.jpg","mime":"image/jpeg"}]}
+			}}}`))
+		default:
+			t.Errorf("unexpected request: %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	photos := func(term string) ([]ImageHit, error) {
+		return commonsPhotos(context.Background(), srv.URL+"/search", srv.URL+"/article", term)
+	}
+	hits, err := photos("Calaf")
+	want := ImageHit{Title: "Castell de Calaf", Img: "https://upload.wikimedia.org/thumb/a.jpg", Page: "https://commons.wikimedia.org/wiki/File:Castell_de_Calaf.jpg"}
+	if err != nil || len(hits) != 1 || hits[0] != want {
+		t.Fatalf("article fallback = %+v, %v", hits, err)
+	}
+	if hits, err = photos("Empty"); err != nil || len(hits) != 0 {
+		t.Errorf("ordinary empty search = %+v, %v", hits, err)
+	}
+	if _, err = photos("Calaf|Other"); err == nil || articleCalls != 1 {
+		t.Errorf("expected a single article request, got %d", articleCalls)
+	}
+}
+
 func TestWebImages(t *testing.T) {
 	allowLocalFetch = true
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-## v2.1.15 - 2026-12-16 - Avisos de seguiment al xat correcte
+## v2.1.15 - 2026-12-16 - Avisos de Vents i navegació a Docs
 
 - **Vents per a Android.** Els encàrrecs en segon pla obren el xat i el missatge originals, també amb l’app tancada. Obrir una conversa conserva els avisos pendents dels altres fils. La vista compacta deixa més espai al missatge.
 - **Web i escriptori.** La lectura dels avisos es sincronitza per conversa amb el mòbil.
+- **Gregal Docs.** L’editor destaca l’espai actiu i permet passar a Codi o Vents després de desar. Les presentacions buides ofereixen tres dissenys inicials. El text en negreta conserva el contrast i els passos de l’assistent es poden desplegar.
+- **Fotos de Docs.** Si el cercador de Wikimedia està saturat, Docs també pot trobar imatges de Commons a l’article del tema a la Viquipèdia.
 
 ## v2.1.14 - 2026-12-16 - Vents amb fonts verificades i millores de les notificacions
 
