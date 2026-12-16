@@ -34,8 +34,12 @@ require('./docs-check.cjs')(async({p,loc,press,api,status,viewport,overflow,clea
   }
   await loc('#docsAIBtn').click();await loc('#docsAI').waitFor({state:'hidden'});
   await viewport(1440);
-  await loc('.dx-layout').first().click();await pop.waitFor();
-  await press('Escape');await pop.waitFor({state:'hidden'});await here('1 / 1');
+  await p.emulateMedia({colorScheme:'dark'});
+  await loc('.dx-layout').nth(1).click();await pop.waitFor();
+  await pop.locator('[data-field=body]').fill('**Text destacat**');
+  await press('Control+s');await pop.waitFor({state:'hidden'});await here('1 / 1');await status();
+  const bold=stage.locator('.slide p :is(b,strong)').filter({hasText:'Text destacat'});
+  assert.ok(await bold.evaluate(n=>getComputedStyle(n).color===getComputedStyle(n.parentElement).color),'bold text must use the slide colour');
   await loc('#docsHome').click();
   await loc('[data-template="review"]').click();
   await here('1 / 5');await status();

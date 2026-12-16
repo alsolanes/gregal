@@ -23,6 +23,7 @@ require('./docs-check.cjs')(async({p,api,loc,paper,press,status,clean,viewport,o
     if(data.message.includes('Caducat'))return route.fulfill({status:409,json:{error:'Versió caducada.'}});
     const frame=(ev,payload)=>`event: ${ev}\ndata: ${JSON.stringify(payload)}\n\n`;
     await route.fulfill({status:200,contentType:'text/event-stream',body:
+      frame('tool',{action:'read',ok:false})+frame('tool',{action:'read',ok:true})+
       frame('token',{token:'old'})+frame('reset',{})+frame('token',{token:'veles'})+frame('done',{text:'veles',changed:0})});
   });
   const ai=loc('#docsAI'),mode=ai.locator('select'),input=ai.locator('textarea'),edit=ai.locator('.dai-photo');
@@ -48,6 +49,13 @@ require('./docs-check.cjs')(async({p,api,loc,paper,press,status,clean,viewport,o
   await press('Enter');
   await ai.locator('.dai-unchanged').waitFor();
   assert.match(await ai.locator('.dai-bot').textContent(),/veles/i);
+  if(!live){
+    const summary=ai.locator('.dai-activity summary');
+    assert.match(await summary.textContent(),/2 passos · 1 avís/);
+    assert.ok(await ai.locator('.dai-steps').isHidden());
+    await summary.click();
+    assert.equal(await ai.locator('.dai-steps span:visible').count(),2);
+  }
   assert.equal(askRequests[0].selection,'');
   assert.equal(askRequests[0].base_version,doc.version);
   assert.equal(askRequests[0].target,profile.target);

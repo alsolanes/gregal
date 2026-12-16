@@ -132,6 +132,16 @@
     const md = typeof self !== 'undefined' ? self.gregalMD : null;
     const render = t => (md ? md.render(t) : esc(t).replace(/\n/g, '<br>'));
 
+    function activity({steps,completed}) {
+      if (!steps?.length) return '';
+      const rows = '<div class="dai-steps">' + steps.map(x=>'<span class="' + (x.ok ? 'ok':'failed') + '">' + (x.ok ? '✓ ' : '× ') + esc(actions[x.action] || x.action) + (x.source && x.source.startsWith('https://commons.wikimedia.org/') ? ' <a href="'+esc(x.source)+'" target="_blank" rel="noopener noreferrer">'+tx('Font','Source')+'</a>' : '') + '</span>').join('') + '</div>';
+      if (!completed || steps.length === 1) return rows;
+      const warnings = steps.filter(x=>!x.ok).length;
+      const note = warnings === 1 ? tx('1 avís','1 warning') : tx(warnings+' avisos',warnings+' warnings');
+      const label = tx(steps.length+' passos',steps.length+' steps') + (warnings ? ' · '+note : '');
+      return '<details class="dai-activity"><summary>'+esc(label)+'</summary>'+rows+'</details>';
+    }
+
     function paint() {
       if (disposed || box.dataset.doc !== key || input !== box.querySelector('textarea')) return;
       if (!thread.length) {
@@ -172,7 +182,7 @@
       log.innerHTML = thread.map(m => m.role === 'user'
         ? '<div class="dai-msg dai-user">' + (m.source ? '<span class="dai-quote">↳ ' + esc(m.source.title) + '</span>' : '') + (m.selection ? '<span class="dai-quote">«' + esc(m.selection.slice(0, 140)) + (m.selection.length > 140 ? '…' : '') + '»</span>' : '') + esc(m.text) + '</div>'
         : '<div class="dai-msg dai-bot' + (m.error ? ' dai-error' : '') + '">' +
-          (m.steps?.length ? '<div class="dai-steps">' + m.steps.map(x=>'<span class="' + (x.ok ? 'ok':'failed') + '">' + (x.ok ? '✓ ' : '× ') + esc(actions[x.action] || x.action) + (x.source && x.source.startsWith('https://commons.wikimedia.org/') ? ' <a href="'+esc(x.source)+'" target="_blank" rel="noopener noreferrer">'+tx('Font','Source')+'</a>' : '') + '</span>').join('') + '</div>' : '') +
+          activity(m) +
           (m.changed ? '<span class="dai-edits">' + esc(m.changed === 1 ? tx('1 canvi al document', '1 change to the document') : tx(m.changed + ' canvis al document', m.changed + ' changes to the document')) + '</span>' : '') +
           (!m.changed && m.completed && !m.undone ? '<span class="dai-unchanged">' + esc(m.readOnly ? tx('Només consulta','Ask only') : tx('Sense canvis al fitxer','No changes to the file')) + '</span>' : '') +
           (m.undo && !ctrl ? '<button type="button" class="dai-undo">↶ ' + esc(tx('Desfés el torn','Undo turn')) + '</button>' : '') +
