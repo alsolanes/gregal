@@ -177,6 +177,9 @@ func docPhoto(ctx context.Context, st *gdocs.Store, id, args string) (string, er
 		return "", err
 	}
 	hits, err := docPhotoSearch(ctx, a.Query)
+	if err == nil && len(hits) == 0 && a.Subject != "" && a.Subject != a.Query && strings.Contains(a.Query, a.Subject) {
+		hits, err = docPhotoSearch(ctx, a.Subject)
+	}
 	if err != nil {
 		return "", err
 	}

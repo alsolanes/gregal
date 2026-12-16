@@ -1,5 +1,4 @@
 html.general-web #hero .hero-inner,html.general-web body #side #productSwitch,html.general-web body #side #sideVents {display:none!important}
-#gc-mode {max-width:132px;height:32px;padding-block:4px;font:inherit;font-weight:550;font-size:15px;cursor:pointer;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:4px 12px}
 .general-web #hero {width:100%;max-width:820px;margin-inline:auto}
 .general-web #composer #box {border-radius:28px;box-shadow:0 12px 40px #0000000a}
 .gc-intro {width:min(780px,100%);margin:0 auto 30px;text-align:center}

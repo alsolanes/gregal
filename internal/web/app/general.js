@@ -5,17 +5,6 @@ import { salutacio } from './i18n.js';
 if (document.documentElement.classList.contains('general-web')) {
   const field = document.getElementById('in');
   const t = (ca,en) => document.documentElement.lang === 'en' ? en : ca;
-  const selector = document.createElement('select');
-  selector.id = 'gc-mode';
-  selector.innerHTML = '<option value="/">General</option><option value="/codi/">Codi</option><option value="/vents/">Vents</option><option value="docs">Gregal Docs</option><option value="design">Estudi gràfic</option>';
-  selector.onchange = () => {
-    const dest = selector.value;
-    selector.value = '/';
-    if (dest === 'design') { window.gregalDesign(); return; }
-    if (dest === 'docs') { window.gregalDocs.home(); return; }
-    location.assign(dest);
-  };
-  document.getElementById('menu').after(selector);
   const intro = document.createElement('section');
   intro.className = 'gc-intro';
   intro.innerHTML = `<div class="gc-breeze" aria-hidden="true"><svg viewBox="0 0 760 145" fill="none">
@@ -29,10 +18,6 @@ if (document.documentElement.classList.contains('general-web')) {
   document.getElementById('composer').append(suggestions);
 
   function labels() {
-    selector.ariaLabel = t('Mode de Gregal','Gregal mode');
-    selector.options[1].text = t('Codi','Code');
-    selector.options[2].text = t('Vents','Winds');
-    selector.options[4].text = t('Estudi gràfic','Design studio');
     const hour = new Date().getHours();
     intro.querySelector('.gc-greeting').textContent = t(salutacio(hour), hour < 6 ? 'Good night' : hour < 13 ? 'Good morning' : hour < 20 ? 'Good afternoon' : 'Good evening');
     intro.querySelector('.gc-lead').textContent = t('Què vols descobrir?', 'What would you like to discover?');
