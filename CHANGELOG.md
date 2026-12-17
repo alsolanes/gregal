@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Web del projecte.** A `site/` hi ha la pàgina de presentació de Gregal, en català i anglès, amb la marca nova: què fa cada espai, els vents, el servidor propi i com baixar-lo. És estàtica i es publica a mà amb el workflow Site.
+
 ## v2.1.18 - 2026-12-17 - Una sola marca, converses que no s’encallen i Android més fiable
 
 - **Android · «s’enviarà quan torni la connexió» amb connexió.** Un sol error de xarxa (una connexió que el túnel havia tancat, un 502 d’un moment) feia passar l’app a «sense connexió» i deixava el missatge a la cua. Ara abans es pregunta al servidor si hi és: si respon, el missatge surt de seguida. Quan de debò no hi és, es torna a provar al cap de 3 segons en lloc de 8.
