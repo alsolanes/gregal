@@ -1,0 +1,972 @@
+package xyz.solanes.gregal
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Diversity3
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderShared
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+
+/** El xat d'un vent a pantalla completa: capçalera amb la cara, bombolles, input. */
+@Composable
+internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onBack: () -> Unit,
+    /** D'on surt la cara si s'ha obert tocant-la a la portada (FaceLanding). */
+    landFrom: androidx.compose.ui.geometry.Rect? = null, onLanded: () -> Unit = {}, onWiki: () -> Unit = {}) {
+    val chats by vm.windChat.collectAsState()
+    val loadingChat by vm.windChatLoading.collectAsState()
+    // Ocupat si el torn és d'aquest mòbil o si el servidor diu que hi treballa (un altre dispositiu, un recordatori):
+    // els punts, l'estat i Atura hi surten igual, i Atura ho para al servidor.
+    val localBusy by vm.windBusy.collectAsState()
+    val remote by vm.remoteWorking.collectAsState()
+    val busy = localBusy + remote.winds
+    val resuming by vm.windResuming.collectAsState()
+    val live by vm.windLive.collectAsState()
+    val traces by vm.windTrace.collectAsState()
+    val tracesDone by vm.windTraceDone.collectAsState()
+    val tempestaOn by vm.tempesta.collectAsState()
+    val turnActionsAll by vm.turnActions.collectAsState()
+    val msgs = chats[wind.id].orEmpty()
+    val sessions by vm.windSessions.collectAsState()
+    val thread = shownThread(wind.id, vm.openWindThread(wind.id), sessions[wind.id].orEmpty())
+    val pageBase = msgs.firstOrNull()?.pageStart ?: 0
+    // El visor (Viewer.kt) passa d'una cosa ensenyada a l'altra d'aquesta conversa.
+    ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
+    val clipboard = LocalClipboardManager.current
+    val drafts = vm.windDrafts
+    val starting = vm.startingThread(wind.id)
+    val chatFocus = androidx.compose.ui.platform.LocalFocusManager.current
+    val editorFocus = remember(wind.id, thread) { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val fieldState = androidx.compose.runtime.key(wind.id, thread) {
+        rememberSaveable(stateSaver = TextFieldValue.Saver) {
+            mutableStateOf(drafts.read(wind.id, thread) ?: TextFieldValue(""))
+        }
+    }
+    var field by fieldState
+    DisposableEffect(drafts, wind.id, thread) {
+        onDispose {
+            drafts.save(wind.id, thread, fieldState.value)
+            chatFocus.clearFocus()
+        }
+    }
+    val accent = Color(wind.argb)
+    val winds by vm.winds.collectAsState()
+    // Mencions @Nom: el desplegable segueix el cursor; en enviar,
+    // si hi ha @UnAltre, la feina es deriva al seu xat (handoff).
+    val mention = activeMention(field.text, field.selection.start, winds)
+    // Mentrestant el vent treballa, enviar = steer: el missatge entra al
+    // context del torn sense aturar-lo (el ViewModel ho decideix).
+    val canSend = field.text.isNotBlank()
+    var profile by remember(wind.id) { mutableStateOf(false) }
+    var askTransfer by remember(wind.id) { mutableStateOf(false) }
+    var showPerm by remember(wind.id) { mutableStateOf(false) }
+    var sessionsOpen by remember(wind.id) { mutableStateOf(false) }
+    var computerOpen by remember(wind.id) { mutableStateOf(false) }
+    var whyId by remember(wind.id) { mutableStateOf("") }
+    // Com es veu el xat (fons, bombolles, text) i si el vent treballa sol.
+    val look by vm.chatLook.collectAsState()
+    val wallStamp by vm.wallpaperStamp.collectAsState()
+    val autoSet by vm.windAutonomous.collectAsState()
+    val auto = WindAutonomy.isOn(autoSet, wind.id)
+    var wallpaperOpen by remember(wind.id) { mutableStateOf(false) }
+    var askAuto by remember(wind.id) { mutableStateOf(false) }
+    val wallId = ChatLooks.wallpaperFor(look, wind.id)
+    val wallPhoto = if (wallId == "photo") rememberWallpaperPhoto(wind.id, ChatLooks.photoIsOwn(look, wind.id), wallStamp) else null
+    val st by vm.state.collectAsState()
+    val pickDocs = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        uris.take(3).forEach { uri ->
+            vm.attachDocument(uri) { path ->
+                val next = appendDocMention(field.text, path)
+                field = TextFieldValue(next, TextRange(next.length))
+            }
+        }
+    }
+    // Una foto: es puja i queda al camp la imatge (es veu al xat) amb la ruta.
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) vm.attachImage(uri) { next ->
+            val txt = (next + " " + field.text).trim()
+            field = TextFieldValue(txt, TextRange(txt.length))
+        }
+    }
+    LaunchedEffect(wind.id) { vm.loadWindChat(wind.id) }
+    // El separador de novetats no canvia la posició inicial del fil.
+    val newMarks by vm.windNew.at.collectAsState()
+    val newFrom = newMarks[wind.id]?.minus(pageBase)
+    val ready = msgs.isNotEmpty() && !vm.windNew.pending(wind.id)
+    val listState = rememberChatList("wind:" + wind.id, ready, thread)
+    ChatPages(listState, vm, false, wind.id, msgs.firstOrNull(), lang)
+    val chatConn by vm.conn.collectAsState()
+    ThreadReadEffect(vm, wind.id, thread, msgs)
+    var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
+    shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
+    ChatMessageFocus("wind:${wind.id}", listState, msgs)
+    val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }?.plus(pageBase), wind.id in busy && msgs.isNotEmpty())
+    FollowChatJump(vm, "wind:" + wind.id, follow)
+    var liveFrom by remember(wind.id) { mutableIntStateOf(Int.MAX_VALUE) }
+    LaunchedEffect(wind.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = pageBase + msgs.size }
+    // Tirades de respostes consultades obertes; clau: l'índex del primer missatge.
+    val openConsults = remember(wind.id, thread) { mutableStateListOf<Int>() }
+    // Rastres oberts (el punt o «N passos»); clau: l'id del torn, que és el mateix en directe i acabat.
+    val openTraces = remember(wind.id, thread) { mutableStateListOf<Long>() }
+    val toggleTrace = { id: Long -> if (id in openTraces) openTraces.remove(id) else openTraces.add(id); Unit }
+
+    val isBusy = busy.contains(wind.id)
+    val asks by vm.windAsks.collectAsState()
+    // Encàrrecs del vent: en marxa, cada 5 s; quiet, cada minut.
+    val encarrecsAll by vm.encarrecs.collectAsState()
+    val encarrecs = remember(encarrecsAll[wind.id]) { EncarrecLogic.visible(encarrecsAll[wind.id].orEmpty(), System.currentTimeMillis()) }
+    val encarrecLive = encarrecs.any { EncarrecLogic.active(it.state) }
+    LifecyclePoll(wind.id, encarrecLive, isBusy) {
+        while (true) { vm.loadEncarrecs(wind.id); kotlinx.coroutines.delay(if (encarrecLive || isBusy) 5_000 else 60_000) }
+    }
+    // El rastre dels que treballen (què pensa, quines eines fa servir), cada 3 s
+    // i només el que és nou; el d'un d'acabat que encara en té, un cop.
+    val encarrecTraces by vm.encarrecTraces.collectAsState()
+    val openEncarrecs = remember(wind.id) { mutableStateListOf<String>() }
+    val tracedNow = encarrecs.filter { it.trace && EncarrecLogic.active(it.state) }.map { it.id }
+    LifecyclePoll(wind.id, tracedNow) {
+        if (tracedNow.isNotEmpty()) while (true) { tracedNow.forEach { vm.loadEncarrecTrace(it) }; kotlinx.coroutines.delay(3_000) }
+    }
+    val tracedDone = encarrecs.filter { it.trace && !EncarrecLogic.active(it.state) }.map { it.id }
+    LaunchedEffect(wind.id, tracedDone) { tracedDone.filter { it !in encarrecTraces }.forEach { vm.loadEncarrecTrace(it, last = true) } }
+    // «Fet» des que acaba un torn fins que tornes a escriure (un torn nou) o surts.
+    var done by remember(wind.id, thread) { mutableStateOf(false) }
+    var wasBusy by remember(wind.id, thread) { mutableStateOf(isBusy) }
+    val perch = remember(wind.id) { WindPerch() }
+    // Fora dels efectes: si el torn torna a començar a mig gest, el gest acaba igualment i no queda glaçat.
+    val scope = rememberCoroutineScope()
+    // El vent reacciona amb el cos: assenteix quan envies i, en acabar el torn, s'hi acosta o fa que no.
+    fun react(event: WindEvent) { scope.launch { perch.react(windReaction(event)) } }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val sent = {
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        follow.send(); react(WindEvent.SENT)
+    }
+    LaunchedEffect(wind.id, thread, isBusy) {
+        if (wasBusy && !isBusy) {
+            val event = windTurnEvent(msgs)
+            done = event != null
+            event?.let { react(it) }
+        }
+        if (isBusy) done = false
+        wasBusy = isBusy
+    }
+    val wash = windWash(accent, Pagina)
+    // Fons pla (sense imatge): el vel de la capçalera es fa amb el mateix color i
+    // la llista estalvia la capa fora de pantalla a cada fotograma.
+    val flatWall = wallId == "none" || wallId == "photo" && wallPhoto == null
+    // A direct turn can also appear in the server's task list before its
+    // first token. Only one owner renders progress and handles Stop.
+    val here = EncarrecLogic.here(encarrecs, thread)
+    val stopHere: () -> Unit = { here?.let { vm.encarrecAction(wind.id, it.id, "stop") } ?: vm.cancelWindTurn(wind.id) }
+    val followingTask = here != null && wind.id !in localBusy && wind.id !in resuming && msgs.none { it.streaming }
+    val stopped by vm.stoppedWind.collectAsState()
+    val stoppedHere = !isBusy && stopped?.matches(wind.id, thread, msgs) == true
+    val threadAsks = asksForThread(asks, thread)
+    val chatState = windChatState(wind.id, busy, threadAsks, done && !stoppedHere && msgs.isNotEmpty(),
+        failed = msgs.lastOrNull()?.kind == "error", background = here?.state == "running")
+    // El vent present a la cantonada; amb el fil buit ja hi ha la cara gran de benvinguda.
+    val present = msgs.isNotEmpty()
+    // Un torn que acaba malament: la cara s'arronsa (FAILED) en lloc de celebrar-ho (DONE).
+    val turnMood = if (done && msgs.lastOrNull()?.kind == "error") WindMood.FAILED else windPresenceMood(chatState, live[wind.id]?.mood)
+    Box(Modifier.fillMaxSize().background(wash).onGloballyPositioned { perch.root = it.positionInRoot() }) {
+        // El fons triat (WindChatLook.kt): cap, un predefinit o una foto amb vel.
+        if (wallId != "none") ChatWallpaper(wallId, accent, wallPhoto, look.veil)
+        CompositionLocalProvider(LocalChatLook provides look, LocalChatOnWallpaper provides (wallId != "none" && (wallId != "photo" || wallPhoto != null))) {
+        Column(Modifier.fillMaxSize()) {
+        // La capçalera diu qui és; «què està fent» es diu al final del fil.
+        // A la portada de Gregal la capçalera és una capa flotant (a sota): el fil hi passa per sota.
+        // Missatges
+        Box(Modifier.weight(1f)) {
+        // Els botons d'acció de les targetes (RichCards.kt) envien el seu text al vent.
+        val cardSay: (String) -> Unit = { text -> if (!busy.contains(wind.id)) { sent(); vm.sendWindMessage(wind.id, text) } }
+        CompositionLocalProvider(LocalCardSay provides cardSay) {
+        // Un sol lloc per «què està fent»: els punts al final del fil, amb
+        // l'acció en marxa al costat («Cercant al web…»); l'humor el porta la
+        // cara del xat. La capçalera i la franja de dalt ja no en diuen res.
+        val liveNow = live[wind.id]
+        val traceNow = traces[wind.id]
+        // L'encàrrec que treballa al fil obert no és una targeta: és el «treballant» del fil.
+        val hereAt = here?.let { EncarrecLogic.startedAt(it) }?.takeIf { it > 0 }
+        val rows = withPendingReply(msgs, !followingTask && (isBusy || wind.id in resuming))
+        // «N passos» va a l'última resposta amb aquell text (si es repeteix, no a totes).
+        val traceAt = remember(rows, tracesDone) {
+            val at = HashMap<Int, TurnTrace>()
+            val seen = HashSet<String>()
+            for (i in rows.indices.reversed()) {
+                val r = rows[i]
+                if (r.from != "pet" || r.streaming || r.kind == "consult" || r.kind == "progress") continue
+                val k = TurnTraceLogic.key(wind.id, r.text)
+                // El d'aquest dispositiu (amb el raonament) o, si no hi és, la feina que el servidor desa amb la resposta.
+                if (seen.add(k)) (tracesDone[k] ?: r.work?.let { TurnTraceLogic.fromWork(k + "|work", it) })?.let { at[i] = it }
+            }
+            at
+        }
+        LazyColumn(
+            Modifier.fillMaxSize().keepChatEnd(follow).then(if (flatWall) Modifier else Modifier.fadeUnderChatHeader()),
+            state = listState,
+            // El vent viu a la capçalera: el fil arriba fins al camp sense cap franja reservada a sota.
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
+            if (msgs.isEmpty()) {
+                // Mentre el fil arriba del servidor, l'esquelet: ensenyar el
+                // «comença la conversa» un instant i treure'l de cop feia
+                // l'entrada pobra i el xat, buit.
+                item {
+                    // L'esquelet només si no hi ha res a ensenyar: amb la teva
+                    // bombolla ja pintada (enviament optimista) taparia el que
+                    // acabes d'escriure.
+                    if (starting || wind.id in loadingChat && msgs.isEmpty()) ChatSkeleton(accent, Modifier.fillParentMaxHeight())
+                    else if (wind.id == "gregal") {
+                        if (field.text.isBlank()) GregalWelcome(lang, accent, face = {
+                            WindHalo(size = 88, accent = accent, style = wind.faceStyle, mood = WindMood.HAPPY, tappable = true, clay = true)
+                        }) { draft ->
+                            field = TextFieldValue(draft, TextRange(draft.length))
+                            editorFocus.requestFocus()
+                            keyboard?.show()
+                        } else GregalDraftGuide(lang, field.text, Modifier.fillParentMaxHeight()) {
+                            WindHalo(size = 58, accent = accent, style = wind.faceStyle, mood = WindMood.HAPPY, clay = true)
+                        }
+                    }
+                    else ChatEmptyState(
+                        face = { WindHalo(size = 88, accent = accent, style = wind.faceStyle, mood = WindMood.HAPPY, tappable = true, clay = true) },
+                        title = tr(lang, "app.vents.emptyChatTitle"),
+                        hint = tr(lang, "app.company.windHello", wind.name),
+                        // Una proposta es pot revisar i personalitzar abans d'enviar.
+                        suggestions = if (field.text.isBlank()) windStarters(lang, wind.specialty) else emptyList(),
+                        onPick = { draft ->
+                            field = TextFieldValue(draft, TextRange(draft.length))
+                            editorFocus.requestFocus()
+                            keyboard?.show()
+                        },
+                    )
+                }
+            }
+            items(rows.size, key = { idx -> pageBase + idx }, contentType = { idx -> rows[idx].from }) { idx ->
+                // Les lambdes capturen el missatge, no la llista: cada fragment del
+                // streaming crea una llista nova i, si la capturessin, totes les
+                // bombolles visibles es tornarien a compondre, no només l'última.
+                val m = rows[idx]
+                // El que han respost els vents consultats (163) es plega com un debat de colla.
+                val fold = if (m.kind == "consult" || m.kind == "progress") debateRunStart(rows, idx) else -1
+                if (fold >= 0 && fold != idx && (pageBase + fold) !in openConsults) return@items
+                if (fold == idx) {
+                    val open = (pageBase + fold) in openConsults
+                    // La ratlla «Nous» no pot quedar amagada dins d'una tirada plegada.
+                    if (newFrom != null && (newFrom == idx || !open && newFrom in idx..debateRunEnd(rows, idx)))
+                        ThreadDivider(threadCopy(lang, "new"), accent = true)
+                    val toggle: () -> Unit = {
+                        if (open) openConsults.remove(pageBase + fold) else openConsults.add(pageBase + fold)
+                    }
+                    if (m.kind == "progress") {
+                        val last = debateRunEnd(rows, idx)
+                        // Preserve the last public update while waiting for the
+                        // next step. The final answer stays outside this fold.
+                        val waiting = isBusy && last >= rows.lastIndex - 1 &&
+                            rows.lastOrNull()?.let { it.kind == "progress" || it.streaming && it.text.isBlank() } == true
+                        WindUpdateHeader(lang, last - idx + 1, if (waiting) rows[last].text else "", open, toggle)
+                    } else DebateHeader(lang, rows, idx, winds, open, toggle)
+                    if (!open) return@items
+                }
+                val consulted = if (m.kind == "consult") winds.firstOrNull { it.id == m.speakerId } else null
+                // Aire segons bàndol: juntes les del mateix, separades en canviar. Un encàrrec
+                // d'un altre vent és del vent que el demana, no teu.
+                val side = { r: GregalViewModel.PetMsg -> r.by?.let { "by:" + it.id } ?: r.from }
+                val prev = rows.getOrNull(idx - 1)
+                val next = rows.getOrNull(idx + 1)
+                val sameRun = { a: GregalViewModel.PetMsg, b: GregalViewModel.PetMsg -> side(a) == side(b) &&
+                    (a.kind == "progress") == (b.kind == "progress") &&
+                    !((a.kind == "consult" || b.kind == "consult") && (a.kind != b.kind || a.speakerId != b.speakerId)) }
+                val firstOfRun = prev == null || !sameRun(m, prev)
+                // La cua i l'hora, només a l'última de la ratxa (com a qualsevol missatgeria).
+                val lastOfRun = next == null || !sameRun(m, next) || next.kind == "memory" || next.kind == "doc"
+                val gap = chatRowGap(idx, firstOfRun, look.dense)
+                // Mentre la resposta és en directe la fila només creix: el primer fotograma del text
+                // (encara buit, que es revela a poc a poc) era més baix que els punts i el fil hi saltava.
+                var tallest by remember { mutableIntStateOf(0) }
+                if (m.kind == "memory") {
+                    val facts = remember(m.text) { m.text.lines().map { it.trim() }.filter { it.isNotEmpty() } }
+                    MemoryNotice(lang, facts) { vm.forgetLearned(wind.id, facts) }
+                } else if (m.kind == "doc" && m.doc != null) {
+                    DocCard(m.doc, lang) { vm.openDoc(m.doc) }
+                } else if (m.by != null) Column(Modifier.padding(top = gap)) {
+                    if (idx == newFrom) ThreadDivider(threadCopy(lang, "new"), accent = true)
+                    HandoffRow(m, m.by, winds.firstOrNull { it.id == m.by.id }, lang) {
+                        clipboard.setText(AnnotatedString(stripMdInline(handoffBody(m.text, m.by.name))))
+                        scope.launch { vm.notify(tr(lang, "app.vents.copied")) }
+                    }
+                } else Column(Modifier.padding(top = gap).testTag("chat-row").then(if (!m.streaming) Modifier else Modifier
+                    .heightIn(min = with(androidx.compose.ui.platform.LocalDensity.current) { tallest.toDp() })
+                    .onSizeChanged { tallest = maxOf(tallest, it.height) })) {
+                    if (idx == newFrom && fold != idx) ThreadDivider(threadCopy(lang, "new"), accent = true)
+                    if (m.kind == "guest" && m.speakerName.isNotBlank()) GuestJoinsLine(lang, m.speakerName)
+                    val cap = rememberBubbleCapture()
+                    // Un torn que no ha arribat també el diu el vent (WindBubble).
+                    if ((m.from == "pet" || m.kind == "error") && m.kind != "consult" && firstOfRun) WindByline(m.speakerName.ifBlank { wind.name }, accent, modifier = Modifier.padding(start = 6.dp))
+                    BubbleIn("dm#${pageBase + idx}", animate = pageBase + idx >= liveFrom, mine = m.from == "user") {
+                        // Abans del primer fragment, el punt i què fa, a la mateixa fila on creixerà el text.
+                        if (m.streaming && m.text.isBlank()) Column {
+                            val traceId = traceNow?.id ?: 0L
+                            WindWorkingRow(lang, wind, accent,
+                                label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow, quietNow(true)),
+                                startedAt = minOf(liveNow?.startedAt ?: System.currentTimeMillis(), hereAt ?: Long.MAX_VALUE),
+                                steps = traceNow?.tools ?: 0,
+                                draftChars = liveNow?.takeIf { it.phase == "preparing_tool" }?.draftChars ?: 0,
+                                // Aturar és el botó rodó del compositor: l'«Atura» d'aquesta línia el repetia.
+                                open = traceId in openTraces, onToggle = { toggleTrace(traceId) }, onStop = null,
+                                asking = liveNow?.takeIf { it.phase == "tool" && it.tool.lowercase() == "wind" && !it.writing }?.asking?.firstOrNull())
+                            if (traceNow != null && traceId in openTraces) TurnTracePanel(lang, accent, traceNow, live = true)
+                            // Tempesta: què fa cada agent mentre treballen.
+                            liveNow?.tempesta?.let { TempestaPanel(lang, it) }
+                        } else Box(if (m.from != "user") cap.modifier else Modifier) {
+                        WindBubble(m, consulted?.let { Color(it.argb) } ?: accent, lang = lang,
+                            speaker = if (firstOfRun) consulted else null,
+                            speakerName = if (firstOfRun && m.kind == "consult") consulted?.name ?: m.speakerName else "",
+                            onCopy = {
+                                // Prémer llarg una resposta obre «Comparteix» (Share.kt); la teva, la copia.
+                                if (m.from != "user" && !m.streaming) shareTarget = ShareTarget(m.text, wind.name, cap.shot)
+                                else {
+                                    clipboard.setText(AnnotatedString(stripMdInline(m.text)))
+                                    scope.launch { vm.notify(tr(lang, "app.vents.copied")) }
+                                }
+                            },
+                            onContinue = if (!isBusy) ({ sent(); vm.sendWindContinue(wind.id) }) else null,
+                            onRetry = if (!isBusy) ({ sent(); vm.retryLastWindTurn(wind.id) }) else null,
+                            onTransfer = if (vm.canTransferToServer() && !isBusy) ({ askTransfer = true }) else null,
+                            onDiscard = if (m.kind == "queued") ({ vm.discardQueued(wind.id, m.ts) }) else null,
+                            onCopied = { scope.launch { vm.notify(tr(lang, "app.vents.linkCopied")) } },
+                            onCopyText = if (m.from != "user" && !m.streaming) ({
+                                clipboard.setText(AnnotatedString(ShareText.plain(m.text, lang)))
+                                scope.launch { vm.notify(tr(lang, "app.vents.copied")) }
+                            }) else null,
+                            tail = lastOfRun, showMeta = lastOfRun, vm = vm)
+                        }
+                    }
+                    // B6: un missatge que ve d'una responsabilitat diu per què.
+                    if (m.proactive) TextButton(onClick = { whyId = m.id },
+                        modifier = Modifier.padding(start = 4.dp).testTag("msg-why")) {
+                        Text(respCopy(lang, "whyShort"), color = accent, fontSize = GregalSize.small)
+                    }
+                    // Captures del que ha fet a l'ordinador en aquest torn.
+                    if (m.from != "user" && m.shots.isNotEmpty()) TurnShotsStrip(chatConn, lang, accent, m.shots)
+                    // Mentre escriu, el punt es queda sota el text si el torn ja ha fet passos (en acabar
+                    // hi va «N passos», de la mateixa alçada: el fil no salta).
+                    if (m.streaming && m.text.isNotBlank() && traceNow != null && (traceNow.steps > 0 || traceNow.id in openTraces)) {
+                        WindWorkDot(lang, wind, accent, label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow),
+                            open = traceNow.id in openTraces, onToggle = { toggleTrace(traceNow.id) },
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+                        if (traceNow.id in openTraces) TurnTracePanel(lang, accent, traceNow, live = true)
+                    }
+                    // El que va fer per arribar a aquesta resposta: «N passos» el torna a obrir.
+                    traceAt[idx]?.let { t ->
+                        val w = m.work
+                        TurnStepsChip(lang, accent, maxOf(t.tools, w?.total ?: 0), open = t.id in openTraces, workedMs = w?.ms) { toggleTrace(t.id) }
+                        if (t.id in openTraces) TurnTracePanel(lang, accent, t, live = false)
+                    }
+                }
+            }
+            // Fil reobert amb la feina en marxa (sense torn en directe en aquesta app): el mateix «treballant».
+            if (here != null && followingTask) item(key = "working") {
+                val t = encarrecTraces[here.id]?.trace
+                Column(Modifier.padding(start = 4.dp, top = 6.dp)) {
+                    WindWorkingRow(lang, wind, accent, label = EncarrecLogic.nowLabel(here, lang) ?: traceCopy(lang, "thinking"),
+                        startedAt = hereAt ?: System.currentTimeMillis(), steps = t?.tools ?: 0,
+                        open = here.id in openEncarrecs, onStop = if (isBusy) null else stopHere, onToggle = {
+                            if (here.id in openEncarrecs) openEncarrecs.remove(here.id) else { openEncarrecs.add(here.id); vm.loadEncarrecTrace(here.id) }
+                        })
+                    if (here.id in openEncarrecs) TurnTracePanel(lang, accent, t ?: TurnTrace(here.id.hashCode().toLong()), live = true)
+                }
+            }
+            // Respostes ràpides que el vent proposa al final del seu missatge.
+            if (!isBusy && !stoppedHere && field.text.isBlank()) {
+                val quick = msgs.lastOrNull { it.kind != "memory" }?.takeIf { it.from != "user" && !it.streaming }?.let { extractChoices(it.text) }.orEmpty()
+                if (quick.isNotEmpty()) item(key = "quick") {
+                    ChoiceChips(quick, accent) { pick -> sent(); vm.sendWindMessage(wind.id, pick) }
+                }
+            }
+            val strip = encarrecs.filter { it.id != here?.id }
+            if (strip.isNotEmpty()) item(key = "encarrecs") {
+                EncarrecsStrip(strip, lang, accent, wind = wind, traces = encarrecTraces, open = openEncarrecs,
+                    onToggle = { e ->
+                        if (e.id in openEncarrecs) openEncarrecs.remove(e.id)
+                        else { openEncarrecs.add(e.id); vm.loadEncarrecTrace(e.id, last = !EncarrecLogic.active(e.state)) }
+                    },
+                    streamShown = isBusy && traces[wind.id] != null,
+                ) { e, act -> vm.encarrecAction(wind.id, e.id, act) }
+            }
+            // Prova del que el vent ha programat de debò en aquest torn, amb «Desfés».
+            val turnActs = turnActionsAll[wind.id].orEmpty()
+            if (turnActs.isNotEmpty() && msgs.lastOrNull()?.from != "user") item(key = "turn-actions") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (a in turnActs) TurnActionCard(lang, a, accent) { vm.undoTurnAction(wind.id, a) }
+                }
+            }
+        }
+        }
+        if (flatWall) ChatHeaderScrim(wash)
+        LatestPill(lang, visible = follow.behind) {
+            scope.launch { follow.toEnd() }
+        }
+        }
+        // Keep recovery next to the composer even when the user has scrolled
+        // away. Do not overwrite another draft or resend anything on stop.
+        if (stoppedHere && field.text.isBlank()) stopped?.let { task ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).testTag("wind-stopped"),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(if (lang == "en") "Task stopped" else "Tasca aturada", color = Muted,
+                    style = GregalType.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    val text = task.message.text
+                    field = TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length))
+                    vm.dismissStoppedWind(task)
+                }) {
+                    Text(if (lang == "en") "Restore draft" else "Recupera el text", color = windNameColor(accent, Ink))
+                }
+                IconButton(onClick = { vm.dismissStoppedWind(task) }) {
+                    Icon(Icons.Rounded.Close, if (lang == "en") "Dismiss" else "Tanca", tint = Muted)
+                }
+            }
+        }
+        // Aprovacions i preguntes del vent: el torn espera aquí la teva resposta.
+        WindAskCards(vm, lang, accent, isBusy, wind, thread = vm.shownWindThread(wind.id), onOwnAnswer = if (present) ({ ok ->
+            scope.launch { perch.react(windReaction(if (ok) WindEvent.APPROVED else WindEvent.DECLINED)) }
+        }) else null)
+        // Input píndola amb el color del vent + enviament amb resplendor.
+        // El desplegable de mencions va just a sobre del camp.
+        mention?.let { q ->
+            MentionSuggestions(lang, q, accent) { w ->
+                val handle = "@" + w.name + " "
+                field = TextFieldValue(
+                    field.text.replaceRange(q.at, field.selection.start, handle),
+                    TextRange(q.at + handle.length),
+                )
+            }
+        }
+        // Mentre el vent fa servir l'ordinador o escriu un document, la seva feina a sobre del camp.
+        GregalWorkStrip(chatConn, lang, accent, working = (isBusy || resuming.contains(wind.id) || followingTask) &&
+            threadAsks.none { it.wind == wind.id },
+            trace = if (followingTask) here?.let { encarrecTraces[it.id]?.trace } else traces[wind.id], doc = turnDoc(msgs),
+            onOpen = { computerOpen = true }, onDoc = { vm.openDoc(it) })
+        // Conversa per veu: escolta, envia, llegeix la resposta i torna a escoltar.
+        val lastReply = msgs.lastOrNull { it.from != "user" && it.kind != "memory" && !it.streaming }
+        val replyKey = lastReply?.let { "${it.ts}:${it.text.hashCode()}" }.orEmpty()
+        val voiceConv = rememberVoiceConversation(lang) { said ->
+            sent()
+            vm.sendWindMessage(wind.id, said)
+        }
+        if (voiceConv != null) {
+            VoiceConversationEffects(voiceConv, lang, isBusy, replyKey, lastReply?.text.orEmpty())
+            VoiceConversationStrip(voiceConv, lang, accent)
+        }
+        // Treballant sol: mentre treballa, l'avís i «Atura» a la vista, damunt
+        // del camp. Parat, la franja no hi és (ocupava una fila a cada xat): el
+        // llamp al costat del nom diu que treballa sol i «…» → «Treballa sol» ho treu.
+        val autoWorking = isBusy || resuming.contains(wind.id)
+        if (autonomyStripShown(auto, autoWorking)) AutonomyStrip(lang, accent, working = autoWorking,
+            onStop = { vm.cancelWindTurn(wind.id) }, onOff = { vm.setWindAutonomous(wind.id, false) })
+        // El model que respondrà en aquest xat: el per defecte dels vents, o el que hi has triat.
+        val chatModels by vm.windChatModel.collectAsState()
+        val windsDefault by vm.windsModel.collectAsState()
+        val workModel by vm.workModel.collectAsState()
+        var modelPicker by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { vm.loadModels() }
+        val pickedModel = chatModels[wind.id].orEmpty()
+        if (starting) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(24.dp), color = Sea)
+        } else VentsComposer(lang, field, { field = it }, tr(lang, "app.company.windChatHint", wind.name), canSend,
+            editorFocus = editorFocus,
+            busy = busy.contains(wind.id), accent = accent, st = st,
+            tempesta = tempestaOn, onTempesta = { vm.toggleTempesta() },
+            modelLabel = prettyModelName(pickedModel.ifBlank { windsDefault.ifBlank { workModel } }),
+            modelPicked = pickedModel.isNotBlank(), onModel = { modelPicker = true },
+            onAttachDoc = { pickDocs.launch("*/*") },
+            onAttachImage = { pickPhoto.launch("image/*") },
+            onWorkspace = { vm.go(Screen.Carpeta) },
+            onStop = if (isBusy) ({ if (followingTask) stopHere() else vm.cancelWindTurn(wind.id) }) else null,
+            onVoiceTalk = voiceConv?.let { c -> { c.before = replyKey; c.toggle() } }) {
+            val body = field.text
+            val target = resolveMention(body, winds)
+            if (target != null && target.id != wind.id) {
+                if (busy.contains(target.id)) vm.notify(tr(lang, "app.vents.handoffBusy", target.name))
+                else {
+                    vm.sendWindMessage(target.id, body)
+                    vm.notify(tr(lang, "app.vents.handoffSent", target.name))
+                    field = TextFieldValue("")
+                }
+            } else {
+                sent(); vm.sendWindMessage(wind.id, body); field = TextFieldValue("")
+            }
+        }
+        if (modelPicker) WindChatModelDialog(vm, lang, wind.id, wind.name) { modelPicker = false }
+        }
+        }
+        // La capçalera flota: el fil passa per sota de les pastilles.
+        // Keep the generic activity in the header only while reading older
+        // messages. At the end of the chat the live row has the precise step.
+        val progressKey: Any = if (followingTask) "working"
+            else pageBase + msgs.size - if (msgs.lastOrNull()?.streaming == true) 1 else 0
+        val progressVisible by remember(listState, progressKey) {
+            derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == progressKey } }
+        }
+        val headerState = chatState?.takeUnless {
+            (!follow.behind || progressVisible) && (it == "winds.state.working" || it == "winds.state.background")
+        }
+        VentsChatHeader(lang, wind.name, headerState?.let { tr(lang, it) }.orEmpty(),
+            accent, wind.faceStyle,
+            if (isBusy) live[wind.id]?.mood ?: WindMood.THINKING else turnMood.takeIf { it == WindMood.DONE || it == WindMood.FAILED } ?: WindMood.IDLE,
+            onBack = onBack, onProfile = { profile = true },
+            onTasks = { vm.go(Screen.Feina) },
+            onCode = { vm.switchArea(AppArea.Code) },
+            onWiki = onWiki,
+            onSessions = { sessionsOpen = true; vm.loadWindSessions(wind.id) },
+            onTransfer = if (vm.canTransferToServer()) ({ askTransfer = true }) else null,
+            onComputer = { computerOpen = true },
+            wind = wind,
+            // El vent seu sempre aquí, al costat del nom: a la cantonada de baix tapava el fil
+            // i hi reservava una franja. Al forat hi aterra la cara de la portada (FaceLanding).
+            faceSlot = if (present || landFrom != null) Modifier.width(44.dp).onGloballyPositioned { perch.header = it.positionInRoot() } else null,
+            onWallpaper = { wallpaperOpen = true },
+            autonomous = auto,
+            onAutonomy = { if (auto) vm.setWindAutonomous(wind.id, false) else askAuto = true },
+            // Les tasques persistents corren al servidor: al mòbil sol no n'hi ha.
+            onPersistent = if (vm.conn.value.local) null else ({ vm.openPersistent(fieldState.value.text) }),
+            access = st.access, onPerm = { showPerm = true },
+            modifier = Modifier.align(Alignment.TopCenter))
+        // Mentre la cara de la portada hi vola, la del xat l'espera amagada al forat i després baixa al seu lloc.
+        if (present) QuietWhileScrolling(listState) {
+            WindPresence(perch, mood = turnMood, accent = accent, style = wind.faceStyle,
+                label = tr(lang, "app.vents.profile"), hidden = landFrom != null) { profile = true }
+        }
+        if (landFrom != null) FaceLanding(perch, landFrom, accent, wind.faceStyle, onLanded)
+    }
+    if (profile) WindProfileDialog(vm, lang, wind) { profile = false }
+    if (askTransfer) TransferConfirmDialog(vm, lang, "wind", wind.id) { askTransfer = false }
+    if (showPerm) PermissionDialog(st, lang, onPick = { vm.setAccess(it); showPerm = false }, onClose = { showPerm = false })
+    if (sessionsOpen) WindSessionsSheet(vm, lang, wind) { sessionsOpen = false }
+    if (computerOpen) OrdinadorSheet(chatConn, lang, accent) { computerOpen = false }
+    if (whyId.isNotBlank()) RespWhySheet(chatConn, lang, whyId) { whyId = "" }
+    if (wallpaperOpen) WindWallpaperSheet(vm, lang, wind) { wallpaperOpen = false }
+    if (askAuto) AutonomyConfirmDialog(lang, wind.name,
+        onConfirm = { vm.setWindAutonomous(wind.id, true); askAuto = false }, onDismiss = { askAuto = false })
+}
+
+/** L'aire abans d'una fila del fil: més en canviar de parlant, poc dins d'una ratxa; menys amb «Compacte». */
+internal fun chatRowGap(idx: Int, firstOfRun: Boolean, dense: Boolean): Dp = when {
+    idx == 0 -> 0.dp
+    firstOfRun -> if (dense) 10.dp else GregalChat.gapBetween
+    else -> if (dense) 2.dp else GregalChat.gapInRun
+}
+
+/**
+ * Sessions d'un vent: els seus fils de conversa. La marcada és l'oberta;
+ * tocar-ne un altre el fa actiu i el fil es repinta amb el seu historial.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Wind, onClose: () -> Unit) {
+    val sessions by vm.windSessions.collectAsState()
+    val loading by vm.windSessionsLoading.collectAsState()
+    val threads by vm.windThreads.collectAsState()
+    val bySession = remember(threads, wind.id) { threads.filter { it.wind == wind.id }.associateBy { it.name } }
+    val list = sessions[wind.id].orEmpty()
+    val selected = shownThread(wind.id, vm.openWindThread(wind.id), list)
+    val isLoading = wind.id in loading
+    val accent = Color(wind.argb)
+    val accentInk = windNameColor(accent, Ink)
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = SuperficieOpaca) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                WindHalo(accent, wind.faceStyle, size = 30, mood = WindMood.IDLE)
+                Column(Modifier.weight(1f)) {
+                    Text(wind.name, color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
+                    Text(tr(lang, "app.wind.sessions"), color = Muted, fontSize = GregalSize.caption)
+                }
+                TextButton(onClick = { vm.newWindSession(wind.id); onClose() }, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Icon(Icons.Rounded.Add, null, tint = accentInk, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(tr(lang, "nav.new"), color = accentInk, fontSize = GregalSize.small)
+                }
+            }
+            if (isLoading && list.isEmpty()) {
+                Text(tr(lang, "app.sess.loading"), color = Faint, fontSize = GregalSize.small, modifier = Modifier.padding(vertical = 12.dp))
+            } else if (list.isEmpty()) {
+                Text(tr(lang, "app.wind.sessionsEmpty"), color = Faint, fontSize = GregalSize.small, modifier = Modifier.padding(vertical = 12.dp))
+            } else {
+                LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(list.sortedByDescending { it.name == selected }, key = { it.name }) { s ->
+                        val opened = s.name == selected
+                        var confirmDelete by remember(s.name) { mutableStateOf(false) }
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(if (opened) accent.copy(alpha = 0.12f) else SuperficieAlta)
+                                .clickable { if (!opened) vm.openWindSession(wind.id, s.name); onClose() }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(remember(s.title) { topicTitle(s.title) }.ifBlank { wind.name }, color = Ink, fontSize = GregalSize.body, fontWeight = if (opened) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                val detail = bySession[s.name]?.let { threadDetail(lang, it) }.orEmpty()
+                                val subtitle = listOf(detail, s.whenText).filter(String::isNotBlank).joinToString(" · ")
+                                if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = GregalSize.label,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (opened) {
+                                Icon(Icons.Rounded.Check, tr(lang, "app.wind.sessionCurrent"), tint = accentInk, modifier = Modifier.size(22.dp))
+                            } else if (s.current) {
+                                // The server protects its active thread from deletion,
+                                // even when this phone is reading a different thread.
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Muted)
+                            } else if (confirmDelete) {
+                                TextButton(onClick = { vm.deleteWindSession(wind.id, s.name) }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                    Text(tr(lang, "app.sess.delete"), color = Red, fontSize = GregalSize.caption)
+                                }
+                            } else {
+                                IconButton(onClick = { confirmDelete = true }) {
+                                    Icon(Icons.Rounded.Delete, tr(lang, "app.sess.delete"), tint = Muted, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** El xat d'una rotllana a pantalla completa. */
+@Composable
+internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotllana, winds: List<Wind>, onBack: () -> Unit, onWiki: () -> Unit = {}) {
+    // Com al xat d'un vent: el grup surt ocupat també quan treballa sense que ho hagi engegat aquest mòbil.
+    val remoteRot by vm.remoteWorking.collectAsState()
+    val chats by vm.rotllanaChat.collectAsState()
+    val loadingChat by vm.rotllanaChatLoading.collectAsState()
+    val localRotBusy by vm.rotllanaBusy.collectAsState()
+    val busy = localRotBusy + remoteRot.rotllanes
+    val live by vm.windLive.collectAsState()
+    val msgs = chats[rot.id].orEmpty()
+    val pageBase = msgs.firstOrNull()?.pageStart ?: 0
+    ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
+    val clipboard = LocalClipboardManager.current
+    var field by rememberSaveable(rot.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    var groupProfile by remember(rot.id) { mutableStateOf(false) }
+    var askTransfer by remember(rot.id) { mutableStateOf(false) }
+    var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
+    shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
+    var showPerm by remember(rot.id) { mutableStateOf(false) }
+    var speakerProfile by remember(rot.id) { mutableStateOf<Wind?>(null) }
+    val st by vm.state.collectAsState()
+    val pickDocs = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        uris.take(3).forEach { uri ->
+            vm.attachDocument(uri) { path ->
+                val next = appendDocMention(field.text, path)
+                field = TextFieldValue(next, TextRange(next.length))
+            }
+        }
+    }
+    // Una foto: es puja i queda al camp la imatge (es veu al xat) amb la ruta.
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) vm.attachImage(uri) { next ->
+            val txt = (next + " " + field.text).trim()
+            field = TextFieldValue(txt, TextRange(txt.length))
+        }
+    }
+    val listState = rememberChatList("rot:" + rot.id, msgs.isNotEmpty())
+    ChatPages(listState, vm, true, rot.id, msgs.firstOrNull(), lang)
+    val faces = rot.members.mapNotNull { mid -> winds.firstOrNull { it.id == mid } }
+    // Mencions @Nom: etiquetar un membre dirigeix el torn (només respon ell).
+    val mention = activeMention(field.text, field.selection.start, faces)
+    // Mentrestant la rotllana treballa, enviar = steer (el ViewModel decideix).
+    val canSend = field.text.isNotBlank()
+    LaunchedEffect(rot.id) { vm.loadRotllanaChat(rot.id) }
+    val follow = rememberChatFollow(listState, rot.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }?.plus(pageBase), rot.id in busy && msgs.isNotEmpty())
+    FollowChatJump(vm, "rot:" + rot.id, follow)
+    var liveFrom by remember(rot.id) { mutableIntStateOf(Int.MAX_VALUE) }
+    LaunchedEffect(rot.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = pageBase + msgs.size }
+
+    val rotBusy = busy.contains(rot.id)
+    val rotAccent = faces.firstOrNull()?.let { Color(it.argb) } ?: Sea
+    // El debat de la colla (discussió i progrés) es plega: cada tirada és una
+    // línia que s'obre amb un toc. Clau: l'índex del primer missatge de la tirada.
+    val openDebates = remember(rot.id) { mutableStateListOf<Int>() }
+    ChatMessageFocus("rot:${rot.id}", listState, msgs) { idx ->
+        val run = debateRunStart(msgs, idx)
+        if (run >= 0 && (pageBase + run) !in openDebates) openDebates.add(pageBase + run)
+    }
+    Box(Modifier.fillMaxSize().background(Pagina)) {
+        Column(Modifier.fillMaxSize()) {
+        val crewSteps by vm.crewStep.collectAsState()
+        val crewStep = crewSteps[rot.id]
+        val crewProgress = vm.crewProgress.collectAsState().value[rot.id]
+        val scope = rememberCoroutineScope()
+        Box(Modifier.weight(1f)) {
+        LazyColumn(
+            // El fons de la colla és pla: el vel es pinta amb el seu color, sense capa.
+            Modifier.fillMaxSize().keepChatEnd(follow),
+            state = listState,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
+            if (msgs.isEmpty()) item {
+                if (rot.id in loadingChat) ChatSkeleton(rotAccent, Modifier.fillParentMaxHeight())
+                else ChatEmptyState(
+                    face = {
+                        WindHalo(
+                            size = 88, accent = rotAccent,
+                            style = faces.firstOrNull()?.faceStyle ?: WindStyle(),
+                            stacked = faces.drop(1), mood = WindMood.HAPPY, tappable = true,
+                        )
+                    },
+                    title = if (rot.members.size == 1) rot.name else tr(lang, "app.vents.emptyThreadTitle"),
+                    hint = if (rot.members.size == 1) {
+                        if (lang == "en") "What would you like to work on in this chat?"
+                        else "Què vols fer en aquesta conversa?"
+                    } else tr(lang, "app.vents.threadHello", rot.name),
+                )
+            }
+            items(msgs.size, key = { idx -> pageBase + idx }) { idx ->
+                val run = debateRunStart(msgs, idx)
+                if (run >= 0 && run != idx && (pageBase + run) !in openDebates) return@items
+                if (run == idx) {
+                    DebateHeader(lang, msgs, idx, faces, (pageBase + run) in openDebates) {
+                        if ((pageBase + run) in openDebates) openDebates.remove(pageBase + run) else openDebates.add(pageBase + run)
+                    }
+                    if ((pageBase + run) !in openDebates) return@items
+                }
+                val resolved = resolveWindMessage(msgs[idx], faces)
+                // La cara i el nom només al primer missatge de cada ratxa
+                // del mateix parlant: si no, cada bombolla repetia cara +
+                // insígnia i el xat semblava ple de cercles verds.
+                // (from només diu user/pet i l'historial antic no porta
+                // speakerId: la ratxa va pel parlant ja resolt.)
+                val firstOfRun = idx == 0 || runKeyOf(resolved) != runKeyOf(resolveWindMessage(msgs[idx - 1], faces))
+                // Aire segons bàndol: juntes les del mateix, separades en canviar.
+                val gap = if (firstOfRun && idx > 0) 16.dp else 4.dp
+                Column(Modifier.padding(top = gap)) {
+                if (msgs[idx].kind == "result") Text("✅ " + tr(lang, "app.crew.result"), color = Muted, fontSize = GregalSize.caption,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
+                if (msgs[idx].kind == "round") Text("· " + tr(lang, "app.crew.round"), color = Muted, fontSize = GregalSize.caption,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
+                val cap = rememberBubbleCapture()
+                val rm = resolved.message
+                BubbleIn("rot#${pageBase + idx}", animate = pageBase + idx >= liveFrom) {
+                Box(if (rm.from != "user") cap.modifier else Modifier) {
+                WindBubble(resolved.message, if (resolved.message.from == "user") rotAccent else resolved.wind?.let { Color(it.argb) } ?: Sea,
+                    lang = lang, speaker = if (firstOfRun) resolved.wind else null,
+                    speakerName = if (firstOfRun) resolved.name.ifBlank { tr(lang, "app.vents.windSpeaker") } else "",
+                    onSpeakerClick = { resolved.wind?.let { speakerProfile = it } },
+                    indent = 0.dp,
+                    onCopy = {
+                        if (rm.from != "user" && !rm.streaming) shareTarget = ShareTarget(rm.text, resolved.name, cap.shot)
+                        else {
+                            clipboard.setText(AnnotatedString(stripMdInline(rm.text)))
+                            scope.launch { vm.notify(tr(lang, "app.vents.copied")) }
+                        }
+                    },
+                    onContinue = if (!busy.contains(rot.id)) ({ follow.send(); vm.sendRotllanaContinue(rot.id, resolved.message.speakerId) }) else null,
+                    onRetry = if (!busy.contains(rot.id)) ({ follow.send(); vm.retryLastRotllanaTurn(rot.id) }) else null,
+                    onTransfer = if (vm.canTransferToServer() && !busy.contains(rot.id)) ({ askTransfer = true }) else null,
+                    onCopied = { scope.launch { vm.notify(tr(lang, "app.vents.linkCopied")) } }, vm = vm)
+                }
+                }
+                if (msgs[idx].kind == "question" && idx == msgs.lastIndex) CrewQuestionCard(lang, rotAccent)
+                }
+            }
+            // Respostes ràpides que l'últim vent proposa al final del seu missatge.
+            if (!busy.contains(rot.id)) {
+                val proposer = msgs.lastOrNull { it.kind != "memory" }?.takeIf { it.from != "user" && !it.streaming }
+                val quick = proposer?.let { extractChoices(it.text) }.orEmpty()
+                // La proposta la continua qui l'ha feta: abans responia el vent que menys havia parlat.
+                if (quick.isNotEmpty()) item(key = "quick") {
+                    ChoiceChips(quick, rotAccent) { pick -> follow.send(); vm.sendRotllanaMessage(rot.id, pick, proposer?.speakerId.orEmpty()) }
+                }
+            }
+            // Un sol lloc per «què està fent» la colla: els punts al final del
+            // fil, amb el pas o l'acció al costat. La capçalera només diu qui hi és.
+            // També quan la colla treballa sense flux obert (app reoberta, xarxa
+            // tallada): el sondeig diu que hi és i abans aquí no es pintava res.
+            if ((busy.contains(rot.id) || crewStep != null || crewProgress != null) && msgs.lastOrNull()?.streaming != true) {
+                val liveRot = live[rot.id]
+                item {
+                    // El rellotge del silenci només pot córrer dins del composable.
+                    val what = liveRot?.let { l -> windVisibleWork(lang, l) ?: windStallNote(lang, l, quietNow(true)) }
+                        ?: crewStep?.let { tr(lang, "app.crew.step.$it") }
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TypingDots(rotAccent)
+                        if (what != null) Text("  " + what, fontSize = GregalSize.caption, color = rotAccent)
+                    }
+                    // El grup treballa alhora: què fa cada vent (winds_stream.go).
+                    // Capçalera de progrés (volta, temps, silenci, fitxers) si el servidor ho ha dit per sondeig.
+                    crewProgress?.let { p ->
+                        crewProgressCaption(lang, p.round, p.maxRounds, p.elapsedS, p.idleS, p.files).forEach { line ->
+                            Text(line, fontSize = GregalSize.caption, color = Muted, textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("crew-progress"))
+                        }
+                    }
+                    // Un sol tauler de membres: el del flux en directe si hi és; sense flux (colla començada
+                    // en un altre lloc, xarxa tallada, app reoberta) el dels agents sondejats.
+                    (liveRot?.tempesta?.takeIf { it.isNotEmpty() } ?: crewProgress?.agents)?.let { TempestaPanel(lang, it) }
+                }
+            }
+        }
+        ChatHeaderScrim(Pagina)
+        LatestPill(lang, visible = follow.behind) {
+            scope.launch { follow.toEnd() }
+        }
+        }
+        // Aprovacions i preguntes dels vents del grup: el torn espera aquí la teva resposta.
+        WindAskCards(vm, lang, rotAccent, busy.contains(rot.id))
+        mention?.let { q ->
+            MentionSuggestions(lang, q, rotAccent) { w ->
+                val handle = "@" + w.name + " "
+                field = TextFieldValue(
+                    field.text.replaceRange(q.at, field.selection.start, handle),
+                    TextRange(q.at + handle.length),
+                )
+            }
+        }
+        val waitingAnswer = msgs.lastOrNull()?.kind == "question"
+        val hint = when {
+            waitingAnswer -> tr(lang, "app.crew.answerHint")
+            rot.members.size == 1 -> tr(lang, "app.company.windChatHint", faces.firstOrNull()?.name ?: rot.name)
+            else -> tr(lang, "app.company.rotllanaHint")
+        }
+        VentsComposer(lang, field, { field = it }, hint, canSend,
+            busy = busy.contains(rot.id), accent = rotAccent, st = st,
+            onAttachDoc = { pickDocs.launch("*/*") },
+            onAttachImage = { pickPhoto.launch("image/*") },
+            onWorkspace = { vm.go(Screen.Carpeta) },
+            onStop = if (busy.contains(rot.id)) ({ vm.cancelRotllanaTurn(rot.id) }) else null) {
+            val body = field.text
+            val target = resolveMention(body, faces)
+            follow.send(); vm.sendRotllanaMessage(rot.id, body, target?.id.orEmpty()); field = TextFieldValue("")
+        }
+        }
+        // Capçalera flotant: el fil passa per sota de les pastilles.
+        VentsChatHeader(lang, rot.name,
+            // El pas de la colla i «què està fent» es diuen al final del fil.
+            faces.joinToString(", ") { it.name },
+            rotAccent, faces.firstOrNull()?.faceStyle ?: WindStyle(),
+            if (rotBusy) live[rot.id]?.mood ?: WindMood.THINKING else WindMood.IDLE, faces,
+            onBack = onBack, onProfile = { groupProfile = true },
+            onCode = { vm.switchArea(AppArea.Code) },
+            onWiki = onWiki,
+            onTransfer = if (vm.canTransferToServer()) ({ askTransfer = true }) else null,
+            access = st.access, onPerm = { showPerm = true },
+            modifier = Modifier.align(Alignment.TopCenter))
+    }
+    if (groupProfile) GroupProfileDialog(vm, lang, rot, winds) { groupProfile = false }
+    speakerProfile?.let { WindProfileDialog(vm, lang, it) { speakerProfile = null } }
+    if (askTransfer) TransferConfirmDialog(vm, lang, "rot", rot.id) { askTransfer = false }
+    if (showPerm) PermissionDialog(st, lang, onPick = { vm.setAccess(it); showPerm = false }, onClose = { showPerm = false })
+}
