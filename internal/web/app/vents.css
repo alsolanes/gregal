@@ -7,7 +7,7 @@
      de tota l'app): un fons, dues superfícies i filets de 8 %. El color és
      dels vents (les cares) i dels estats, no del marc.
    - La barra: començar i cercar, quatre llocs, les converses per dies (només
-     el títol) i, a la dreta de cada fila, una sola marca: t'espera (ambre),
+     el títol) i, a la dreta de cada fila, una sola marca: t'espera (el color d'avís),
      treballant (punts) o novetat (punt).
    - El fil: una columna de lectura de 768 px; el teu missatge en una bombolla
      i la resposta, text pla de 16 px sense el nom del vent. Mentre treballa,
@@ -23,14 +23,14 @@
 :root[data-product="vents"]:is([data-theme="dark"], :not([data-theme])) {
   color-scheme:dark;
   --user-bubble:var(--surface-hi); --on-user-bubble:var(--ink); --edge:var(--line-hi);
-  --vents-wait:#F2B84B; --vents-wait-soft:rgba(242,184,75,.12); --vents-wait-line:rgba(242,184,75,.45);
+  --vents-wait:var(--amber); --vents-wait-soft:var(--amber-soft); --vents-wait-line:color-mix(in srgb,var(--amber) 45%,transparent);
   --vents-news:#7EB6FF; --vents-ok:#7DD38A;
   --vents-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 8px 28px rgba(0,0,0,.28);
 }
 :root[data-product="vents"][data-theme="light"] {
   color-scheme:light;
   --user-bubble:var(--surface-hi); --on-user-bubble:var(--ink); --edge:var(--line-hi);
-  --vents-wait:#B26B00; --vents-wait-soft:rgba(214,140,20,.10); --vents-wait-line:rgba(178,107,0,.45);
+  --vents-wait:var(--amber); --vents-wait-soft:var(--amber-soft); --vents-wait-line:color-mix(in srgb,var(--amber) 45%,transparent);
   --vents-news:#1F6FEB; --vents-ok:#1A7F37;
   --vents-shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.07);
 }
