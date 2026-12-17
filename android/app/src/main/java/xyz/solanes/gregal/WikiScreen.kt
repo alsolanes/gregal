@@ -19,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +68,7 @@ internal fun WikiDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Unit
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr(lang, "app.wiki.title"), color = Ink, fontWeight = FontWeight.Bold, fontSize = GregalSize.large, modifier = Modifier.weight(1f))
                     if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = Sea, strokeWidth = 2.dp)
-                    IconButton(onClick = onDismiss) { Text("✕", color = Muted, fontSize = GregalSize.large) }
+                    IconButton(onClick = onDismiss, modifier = Modifier.semantics { contentDescription = tr(lang, "btn.close") }) { Text("✕", color = Muted, fontSize = GregalSize.large) }
                 }
                 when {
                     pages == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

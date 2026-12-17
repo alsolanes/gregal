@@ -260,7 +260,7 @@ button.danger:not(:disabled):hover { background:var(--red-soft); }
 .browser-page { padding:38px clamp(20px,5vw,64px) 24px; }
 .browser-toolbar { padding:5px; border-radius:var(--r-lg); background:var(--bg); }
 .browser-address { min-width:0; border-color:var(--line); border-radius:var(--r-sm); background:var(--surface); }
-.browser-url { font:var(--t2) var(--sans,system-ui); text-overflow:ellipsis; }
+.browser-url { font:var(--t2) var(--font,system-ui); text-overflow:ellipsis; }
 .browser-url:focus { text-overflow:clip; }
 .browser-nav:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 .browser-shell { border-radius:var(--r-lg); }

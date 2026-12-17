@@ -84,7 +84,8 @@ class SettingsPageTest {
         ui.onAllNodesWithText("Configuració").assertCountEquals(1)
         ui.onNodeWithText("Configuració").performClick()
         ui.runOnIdle { assertEquals(Screen.Settings, vm.screen.value) }
-        ui.onNodeWithText(tr("ca", "prefs.title")).assertDoesNotExist()
+        // El calaix no desplega la pàgina: el seu títol és el mateix nom que la fila
+        // («Configuració»), i el recompte d'una sola de més amunt ja ho cobreix.
         ui.onNodeWithText(tr("ca", "app.computer.name")).assertDoesNotExist()
         ui.onNodeWithText("Configuració").assertIsSelected()
     }

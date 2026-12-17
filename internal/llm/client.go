@@ -1055,6 +1055,9 @@ func (c *Client) chatStreamInner(ctx context.Context, baseURL, apiKey, model str
 		finish = "stop"
 	}
 	if !sawDone && finish == "" {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		return "", &StreamInterruptedError{}
 	}
 	text := full.String()

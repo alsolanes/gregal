@@ -10,8 +10,6 @@ desktop/node_modules/
 desktop/dist/
 desktop/backend/
 evals/results/
-runner/node_modules/
-runner/dist/
 __pycache__/
 
 # binari anterior que deixa `gregal update` en substituir-se
@@ -21,10 +19,6 @@ bench/results/
 # binaris de Windows mai al repo (87MB)
 *.exe
 *.exe~
-gregal-next.exe
-
-# Separate project checkout
-quaderna/
 
 # Local data and publication artifacts
 /output/
@@ -41,7 +35,6 @@ quaderna/
 # van a notes.local.yaml, que es queda ignorat.
 !.gregal/notes.yaml
 .playwright-cli/
-.hermes/
 *.pem
 *.key
 .venv/

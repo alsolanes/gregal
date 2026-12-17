@@ -170,10 +170,12 @@ func (t *Torn) RepSintesi(content string, err error) []Event {
 		}
 		// Ni la síntesi no surt (proveïdor caigut, temps): el resum mecànic
 		// de l'historial. La feina feta no es perd mai per un error final.
-		t.acabat = true
 		if t.execs == 0 {
-			return []Event{errEv("agent: error: " + err.Error())}
+			// Sense cap eina feta no hi ha res a resumir: és un torn
+			// fallit i tots els clients l'han de dir com a tal.
+			return t.mor("agent: error: " + err.Error())
 		}
+		t.acabat = true
 		if t.interromput == "" {
 			t.interromput = err.Error()
 		}

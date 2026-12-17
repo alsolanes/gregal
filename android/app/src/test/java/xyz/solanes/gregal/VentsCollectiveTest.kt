@@ -25,6 +25,6 @@ class VentsCollectiveTest {
         for (k in listOf("collective.title", "collective.help", "collective.other", "collective.otherHint", "collective.ok", "collective.laterButton", "collective.later")) {
             assertTrue(k, STR_APP_CA.containsKey(k) && STR_APP_EN.containsKey(k))
         }
-        assertTrue(STR_APP_CA["collective.later"]!!.contains("Preferències"))
+        assertTrue(STR_APP_CA["collective.later"]!!.contains("Configuració"))
     }
 }

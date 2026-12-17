@@ -44,11 +44,11 @@ const MAX_FACE = 300000;
 // Textos dels controls: la finestreta no carrega i18n.js.
 const STRINGS = {
     ca: {
-        collapse: 'Plega (Esc)', expand: 'Desplega', snap: 'Enganxa a un racó', hide: 'Amaga (es torna a activar a Preferències)', drag: 'Clica per obrir Gregal · mantén premut i mou per arrossegar',
+        collapse: 'Plega (Esc)', expand: 'Desplega', snap: 'Enganxa a un racó', hide: 'Amaga (es torna a activar a Configuració)', drag: 'Clica per obrir Gregal · mantén premut i mou per arrossegar',
         open: 'Obre %s', news: '%d novetats', newsOne: '1 novetat', newChat: 'Conversa nova amb %s', pin: 'Fixa %s', follow: 'El de l’última conversa', panel: 'Torna al penell', hideShort: 'Amaga',
     },
     en: {
-        collapse: 'Minimize (Esc)', expand: 'Expand', snap: 'Snap to a corner', hide: 'Hide (turn it back on in Preferences)', drag: 'Click to open Gregal · hold and move to drag',
+        collapse: 'Minimize (Esc)', expand: 'Expand', snap: 'Snap to a corner', hide: 'Hide (turn it back on in Settings)', drag: 'Click to open Gregal · hold and move to drag',
         open: 'Open %s', news: '%d new', newsOne: '1 new', newChat: 'New conversation with %s', pin: 'Pin %s', follow: 'The one from the last conversation', panel: 'Back to the panel', hideShort: 'Hide',
     },
 };

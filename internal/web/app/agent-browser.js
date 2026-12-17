@@ -91,7 +91,7 @@ const CSS = `
 #agentBrowser .ab-head{display:flex;gap:8px;align-items:center;padding:8px 10px 6px;user-select:none}
 #agentBrowser .ab-head .ab-logo{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:8px;background:var(--surface-hi);color:var(--ink)}
 #agentBrowser .ab-head strong{font-size:var(--t3,14px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#agentBrowser .ab-state{display:inline-flex;align-items:center;gap:6px;min-width:0;margin-right:auto;font:500 var(--t1)/1.5 var(--sans,system-ui);color:var(--muted);padding:3px 8px;border-radius:99px;background:var(--surface);white-space:nowrap}
+#agentBrowser .ab-state{display:inline-flex;align-items:center;gap:6px;min-width:0;margin-right:auto;font:500 var(--t1)/1.5 var(--font,system-ui);color:var(--muted);padding:3px 8px;border-radius:99px;background:var(--surface);white-space:nowrap}
 #agentBrowser .ab-state span{overflow:hidden;text-overflow:ellipsis}
 #agentBrowser .ab-state i{width:7px;height:7px;flex:none;border-radius:50%;background:var(--faint)}
 #agentBrowser .ab-state.active{color:var(--green);background:var(--ok-soft)}
@@ -111,7 +111,7 @@ const CSS = `
 #agentBrowser .ab-address:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 #agentBrowser .ab-address svg{width:13px;height:13px;color:var(--faint);flex:none}
 #agentBrowser .ab-address.secure svg{color:var(--green)}
-#agentBrowser .ab-address input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:var(--t2) var(--sans,system-ui);padding:0;text-overflow:ellipsis}
+#agentBrowser .ab-address input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:var(--t2) var(--font,system-ui);padding:0;text-overflow:ellipsis}
 #agentBrowser .ab-address input:focus{text-overflow:clip}
 #agentBrowser .ab-zoom{display:flex;align-items:center;flex:none;border-left:1px solid var(--line);padding-left:2px}
 #agentBrowser .ab-zoom .ab-btn{width:24px;height:26px;font:var(--t2) var(--mono)}
