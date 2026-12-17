@@ -7,14 +7,10 @@ import org.junit.Test
 
 /** Codi fa servir la paleta de l'app, amb el seu accent, i el text s'hi llegeix. */
 class CodiPaletteTest {
-    @Test fun codeUsesTheAppPaletteAndKeepsTheChosenAccent() {
-        assertEquals(DarkPal, codiPaletteFor(TemaPerDefecte, DarkPal))
-        assertEquals(LightPal, codiPaletteFor(TemaPerDefecte, LightPal))
+    @Test fun theChosenAccentChangesTheTone() {
         val mar = DarkPal.withAccent("mar")
-        assertEquals(mar, codiPaletteFor(TemaPerDefecte, mar))
         assertNotEquals(DarkPal.sea, mar.sea)
-        val other = GregalTemes.first { it.id != TemaPerDefecte }
-        assertEquals(other.fosc, codiPaletteFor(other.id, other.fosc))
+        assertEquals(DarkPal.page, mar.page)
     }
 
     @Test fun theBrandBlueIsTheAccentAndEverythingReads() {

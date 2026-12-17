@@ -23,10 +23,6 @@ import androidx.compose.ui.unit.dp
 val CodiFosc: GregalPalette get() = DarkPal
 val CodiClar: GregalPalette get() = LightPal
 
-/** La paleta de Codi és la de l'app, amb el tema i l'accent triats. */
-@Suppress("UNUSED_PARAMETER")
-fun codiPaletteFor(temaId: String?, base: GregalPalette): GregalPalette = base
-
 /** Les pantalles de Codi amb la seva paleta (i els components de Material amb el seu esquema). */
 @Composable
 fun CodiTheme(pal: GregalPalette, content: @Composable () -> Unit) {
