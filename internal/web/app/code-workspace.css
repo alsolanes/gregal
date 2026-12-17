@@ -166,11 +166,6 @@ dialog.cp-review.cp-new{width:min(440px,94vw);height:auto;overflow:auto}
 .cp-review .cp-review-actions button{min-height:38px}
 .cp-review-actions button:not(.cp-primary){border-color:var(--cx-edge)}
 .cp-review button[hidden],.cp-review .cp-msg[hidden]{display:none}
-.cp-diff .cm-editor :is(.cm-insertedLine,.cm-changedLine){background:color-mix(in srgb,var(--cx-add) 12%,transparent)}
-.cp-diff .cm-editor .cm-deletedChunk{background:color-mix(in srgb,var(--cx-remove) 12%,transparent)}
-.cp-diff .cm-editor .cm-insertedLine .cm-changedText{background:color-mix(in srgb,var(--cx-add) 21%,transparent)}
-.cp-diff .cm-editor .cm-deletedChunk .cm-changedText{background:color-mix(in srgb,var(--cx-remove) 21%,transparent)}
-.cp-diff .cm-editor .cm-collapsedLines{background:var(--cx-soft);color:var(--cx-sub);font-family:inherit}
 @container editor (max-width:455px){
   .cp-toolbar{flex-wrap:wrap;padding:5px 7px}
   .cp-toolbar .cp-breadcrumb{flex-basis:100%;margin-bottom:3px}

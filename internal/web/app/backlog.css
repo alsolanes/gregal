@@ -45,10 +45,6 @@
 .bl-row-meta { color:var(--faint); font-size:var(--t1); }
 .bl-id { color:var(--faint); font:600 var(--t1)/1.4 var(--mono); }
 .bl-type { flex:none; padding:0 7px; border-radius:999px; background:var(--hover-alt); color:var(--muted); font:600 var(--t1)/1.7 var(--mono); }
-.bl-type.t-bug { background:color-mix(in srgb, var(--red) 14%, transparent); color:var(--red); }
-.bl-type.t-feature { background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); }
-.bl-type.t-spike { background:color-mix(in srgb, var(--amber) 16%, transparent); color:var(--amber); }
-.bl-type.t-epic { background:color-mix(in srgb, var(--lila) 16%, transparent); color:var(--lila); }
 .bl-empty { padding:18px; border:1px dashed var(--line-hi); border-radius:var(--r-lg); }
 .bl-empty p { margin:0 0 6px; }
 
@@ -108,7 +104,4 @@
 .bl-review-list li { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; }
 .bl-review-list .bl-evidence { grid-column:2; }
 .bl-review-tag { padding:0 7px; border-radius:999px; font:600 var(--t1)/1.7 var(--mono); white-space:nowrap; background:var(--hover-alt); color:var(--muted); }
-.v-met .bl-review-tag { background:color-mix(in srgb, var(--green) 15%, transparent); color:var(--green); }
-.v-not-met .bl-review-tag { background:color-mix(in srgb, var(--red) 14%, transparent); color:var(--red); }
-.v-unverified .bl-review-tag { background:color-mix(in srgb, var(--amber) 16%, transparent); color:var(--amber); }
 .bl-btn:disabled { opacity:.5; cursor:not-allowed; }

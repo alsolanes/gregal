@@ -368,11 +368,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (::prefsStore.isInitialized) prefsStore.esborrany = v
     }
 
-    fun clearDraft() {
-        _draft.value = ""
-        if (::prefsStore.isInitialized) prefsStore.esborrany = ""
-    }
-
     // Aparença i llengua (paritat amb les prefs de la web). El ViewModel
     // exposa flows perquè el tema es repinti sol en canviar-lo.
     internal lateinit var prefsStore: Prefs

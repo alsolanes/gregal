@@ -143,44 +143,6 @@ private fun splitObjects(raw: String): List<String> {
 /** Màxim global (per escalar eixos). Pura: testejable. */
 fun chartMax(spec: ChartSpec): Float = spec.series.maxOf { s -> s.values.maxOrNull() ?: 0f }.takeIf { it > 0 } ?: 1f
 
-/** Paleta derivada de l'accent del vent: gira el to per sèrie. Pura: testejable (sense android.graphics). */
-fun chartPalette(accent: Color, n: Int): List<Color> {
-    if (n <= 1) return listOf(accent)
-    val (h, s, v) = rgbToHsv(accent.red, accent.green, accent.blue)
-    return List(n) { i ->
-        val (r, g, b) = hsvToRgb((h + i * (360f / n)) % 360f, s, v)
-        Color(r, g, b, accent.alpha)
-    }
-}
-
-private fun rgbToHsv(r: Float, g: Float, b: Float): Triple<Float, Float, Float> {
-    val mx = maxOf(r, g, b)
-    val mn = minOf(r, g, b)
-    val d = mx - mn
-    val h = when {
-        d == 0f -> 0f
-        mx == r -> 60f * (((g - b) / d) % 6)
-        mx == g -> 60f * ((b - r) / d + 2)
-        else -> 60f * ((r - g) / d + 4)
-    }
-    return Triple((h + 360f) % 360f, if (mx == 0f) 0f else d / mx, mx)
-}
-
-private fun hsvToRgb(h: Float, s: Float, v: Float): Triple<Float, Float, Float> {
-    val c = v * s
-    val x = c * (1 - kotlin.math.abs((h / 60f) % 2 - 1))
-    val m = v - c
-    val (r, g, b) = when {
-        h < 60 -> Triple(c, x, 0f)
-        h < 120 -> Triple(x, c, 0f)
-        h < 180 -> Triple(0f, c, x)
-        h < 240 -> Triple(0f, x, c)
-        h < 300 -> Triple(x, 0f, c)
-        else -> Triple(c, 0f, x)
-    }
-    return Triple(r + m, g + m, b + m)
-}
-
 /** Bloc de gràfic: barres, línies o formatget, amb títol i llegenda. */
 @Composable
 fun ChartBlock(spec: ChartSpec, accent: Color, dark: Boolean, height: androidx.compose.ui.unit.Dp = 190.dp) {

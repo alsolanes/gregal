@@ -653,34 +653,11 @@ fun GregalViewModel.resumeSession(name: String, navigate: Boolean = true) {
     }
 }
 
-fun GregalViewModel.newSession() {
-    viewModelScope.launch {
-        try {
-            withContext(Dispatchers.IO) { _conn.value.api().post("/api/new", JSONObject()) }
-            if (_conn.value.local) prefsStore.localSession = ""
-            _msgs.value = emptyList()
-            _codeChat.value = "code:new${nextMsgId()}"
-            codiConversa = ""
-            refresh()
-            go(Screen.Chat)
-        } catch (e: Exception) { notify(appText("app.status.sessionNew", e.message.orEmpty())) }
-    }
-}
-
 // --- rewind: desfés canvis de l'agent (paritat amb el web) ---
 
 fun GregalViewModel.obreGithub() { _ghObert.value = true }
 
 fun GregalViewModel.tancaGithub() { _ghObert.value = false }
-
-fun GregalViewModel.openRewind() {
-    viewModelScope.launch {
-        try {
-            _checkpoints.value = withContext(Dispatchers.IO) { _conn.value.api().getCheckpoints() }
-            _showRewind.value = true
-        } catch (e: Exception) { notify(appText("app.status.checkpoints", e.message.orEmpty())) }
-    }
-}
 
 fun GregalViewModel.closeRewind() { _showRewind.value = false }
 

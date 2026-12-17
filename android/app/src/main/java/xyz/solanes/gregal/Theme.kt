@@ -315,16 +315,6 @@ fun gregalShapes() = Shapes(
     large = GregalShape.lg, extraLarge = GregalShape.xl,
 )
 
-/** El punt d'estat d'un servidor: respon (verd), no respon (vermell), canviant (sorra) o sense saber-ho. */
-@Composable
-@ReadOnlyComposable
-fun reachDot(reach: Boolean?, switching: Boolean = false): Color = when {
-    switching -> Sand
-    reach == true -> Green
-    reach == false -> Red
-    else -> Muted
-}
-
 // ─── Temes ────────────────────────────────────────────────────────────
 // Un tema és un parell de paletes (clara i fosca); el mode (sistema/clar/fosc)
 // es tria a part, així cada tema té les dues cares i cap combinació queda morta.

@@ -54,45 +54,6 @@ import androidx.compose.material.icons.rounded.ChatBubbleOutline
 // Peces de la portada dels Vents: abans la llista quedava sota el selector
 // mòbil/servidor, la seva explicació, la tira de personatges i tres accessos.
 
-/**
- * On treballen els vents, en petit a la capçalera. Amb servidor és un estat,
- * no un selector: el nom del servidor i si respon; sense connexió, «còpia»
- * i quants missatges esperen. Tocar-lo obre el detall (i, a part, el canvi).
- */
-@Composable
-internal fun WhereChip(vm: GregalViewModel, lang: String, onClick: () -> Unit) {
-    val conn by vm.conn.collectAsState()
-    val reach by vm.serverReach.collectAsState()
-    val switching by vm.switchingWhere.collectAsState()
-    val offline by vm.offline.collectAsState()
-    val outbox by vm.outbox.collectAsState()
-    val onServer = !conn.local
-    // La provabilitat del servidor només es mira mentre es veu la portada.
-    LifecyclePoll(onServer) { while (true) { vm.checkServerReach(); kotlinx.coroutines.delay(60_000) } }
-    val server = vm.savedServerName().ifBlank { tr(lang, "app.where.server") }
-    val label = when {
-        !onServer -> tr(lang, "app.where.phoneShort")
-        offline && outbox.isNotEmpty() -> tr(lang, "app.offline.chipQueued", outbox.size)
-        offline -> tr(lang, "app.offline.chip")
-        else -> server
-    }
-    val dot = when {
-        !onServer && !switching -> Muted
-        offline && !switching -> Sand
-        else -> reachDot(reach, switching)
-    }
-    // 40 dp d'alt (abans 32): és un control, no una etiqueta.
-    Row(
-        Modifier.padding(end = 2.dp).heightIn(min = 40.dp).clip(GregalShape.pill).background(SuperficieAlta.copy(alpha = .55f))
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp).widthIn(max = 150.dp)
-            .semantics { contentDescription = tr(lang, "app.where.title") + ": " + label }.testTag("where-chip"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-        Text(label, color = Ink, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
 /** Hora de la còpia en paraules curtes («avui 14:32»). */
 internal fun offlineCopyWhen(lang: String, ms: Long): String =
     if (ms <= 0L) "" else automationWhen(lang, java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime().toString())
@@ -120,33 +81,6 @@ internal fun WhereStatus(vm: GregalViewModel, lang: String) {
             }
         } else {
             Text(tr(lang, "app.where.serverHint"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp)
-        }
-    }
-}
-
-/**
- * El diàleg de la xapa. Amb servidor, primer l'estat; canviar al mòbil
- * queda a sota, plegat: és rar i no s'hi ha de caure per error.
- */
-@Composable
-internal fun WhereDialog(vm: GregalViewModel, lang: String, onClose: () -> Unit) {
-    val conn by vm.conn.collectAsState()
-    var showSwitch by remember { mutableStateOf(conn.local) }
-    GregalDialog(onDismissRequest = onClose) {
-        Surface(shape = RoundedCornerShape(24.dp), color = Superficie) {
-            Column(Modifier.padding(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr(lang, "app.where.title"), color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 22.dp))
-                if (!conn.local) WhereStatus(vm, lang)
-                if (showSwitch) WhereSwitch(vm, lang)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (!showSwitch) TextButton(onClick = { showSwitch = true }) {
-                        Text(tr(lang, "app.where.change"), color = Muted, fontSize = GregalSize.small)
-                    } else Spacer(Modifier.width(1.dp))
-                    TextButton(onClick = onClose) { Text(tr(lang, "app.cap.close"), color = Sea) }
-                }
-            }
         }
     }
 }
@@ -228,59 +162,6 @@ internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: 
         }
     }
     androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 90.dp, end = 16.dp), color = Ink.copy(alpha = .09f))
-}
-
-/**
- * Els teus vents, a dalt de la portada: com les apps de companys, la cara és
- * el que reconeixes. Un toc obre la conversa amb aquell vent; qui té novetats
- * ho diu amb la cara i el nom destacat. «Tots» porta al directori.
- */
-@Composable
-internal fun HomeFacesRow(
-    lang: String, winds: List<Wind>, news: Set<String>, busy: Set<String>,
-    onTalk: (Wind) -> Unit, onAll: () -> Unit,
-) {
-    if (winds.isEmpty()) return
-    androidx.compose.foundation.lazy.LazyRow(
-        Modifier.fillMaxWidth().padding(top = 6.dp).testTag("home-faces"),
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items(winds.size, key = { winds[it].id }) { i ->
-            val w = winds[i]
-            val fresh = w.id in news
-            Column(
-                Modifier.width(72.dp).clip(RoundedCornerShape(18.dp)).clickable { onTalk(w) }
-                    .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = w.name }
-                    .padding(vertical = 6.dp).testTag("home-face-${w.id}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                WindHalo(Color(w.argb), w.faceStyle, size = 46,
-                    mood = when { w.id in busy -> WindMood.THINKING; fresh -> WindMood.NEWS; else -> WindMood.IDLE },
-                    online = false)
-                Text(w.name, color = if (fresh) Ink else Muted, fontSize = GregalSize.caption,
-                    fontWeight = if (fresh) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        item(key = "all") {
-            Column(
-                Modifier.width(72.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onAll)
-                    .semantics(mergeDescendants = true) { role = Role.Button }
-                    .padding(vertical = 6.dp).testTag("home-faces-all"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(46.dp).clip(CircleShape).background(SuperficieAlta), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Groups, null, tint = Ink, modifier = Modifier.size(22.dp))
-                    }
-                }
-                Text(tr(lang, "app.vents.homeAll"), color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.Medium, maxLines = 1)
-            }
-        }
-    }
 }
 
 /** La icona de la pastilla per a cada kit de les mascotes (`windKits`); null si el vent no en duu. */

@@ -551,10 +551,6 @@ fun GregalViewModel.loadRotllanaChat(id: String, full: Boolean = false) {
     }
 }
 
-/** Últim text de vent: de l'historial si en porta, si no el text directe. */
-private fun GregalViewModel.lastPetText(hist: List<PetMsg>, fallback: String): String =
-    hist.lastOrNull { it.isReply }?.text.orEmpty().ifBlank { fallback }
-
 fun GregalViewModel.sendRotllanaMessage(rotllanaId: String, rawMessage: String, wind: String = "") {
     // Com al xat 1:1: sense salts ni espais de més (un Enter de més deixava
     // la bombolla amb una línia buida).

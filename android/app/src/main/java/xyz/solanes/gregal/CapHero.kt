@@ -377,7 +377,3 @@ internal fun CapDecisionRow(vm: GregalViewModel, lang: String, p: GregalViewMode
     }
 }
 
-internal fun oneLineUi(s: String, max: Int): String {
-    val t = s.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
-    return if (t.length > max) t.take(max - 1) + "…" else t
-}
