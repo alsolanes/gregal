@@ -146,8 +146,8 @@
         <pattern id="gd-grain" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M1 1h.65M4 5h.3" stroke="#fff" opacity=".16" stroke-linecap="round"/></pattern>
       </defs>
       <rect width="570" height="275" fill="url(#gd-sky)"/>
-      <circle cx="414" cy="127" r="87" fill="#ffb24e"/>
-      <circle cx="414" cy="127" r="104" fill="none" stroke="#ffdaad" stroke-opacity=".28"/>
+      <circle cx="414" cy="127" r="87" fill="#E6F2FF"/>
+      <circle cx="414" cy="127" r="104" fill="none" stroke="#7FB2E5" stroke-opacity=".4"/>
       <path d="M294 82h194m-258 7h112m125 23h104M94 111h92M280 40h-94m186 0h-70M478 66h97" stroke="#f4fbf6" stroke-width="1.5" opacity=".53"/>
       <path d="M94 153l93-28 48 10 92-26 46 12 33-8 20 9 54-14 40-28 16-2 37-30v196H94" fill="#549fa1"/>
       <path d="M226 172l129-38 37 15 69-21 25-2 30-22 54-18v123H152" fill="#39838a"/>

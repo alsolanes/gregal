@@ -9,6 +9,11 @@ export const FORMATS = [
   ['story',1080,1920,'Història','Story'],
   ['wide',1920,1080,'Horitzontal','Landscape'],
   ['print',2480,3508,'A4 vertical','A4 portrait'],
+  ['a5',1748,2480,'A5 vertical','A5 portrait'],
+  ['thumb',1280,720,'Miniatura de vídeo','Video thumbnail'],
+  ['banner',1200,628,'Imatge d’enllaç','Link preview'],
+  ['header',1500,500,'Capçalera','Header'],
+  ['card',1050,600,'Targeta de visita','Business card'],
 ];
 export const FONTS = {
   sans: '"IBM Plex Sans", system-ui, sans-serif',
@@ -246,6 +251,13 @@ export function moveInStack(doc,id,dir){
   if(i<0||layers[i].locked||!layers[i+dir])return doc;
   [layers[i],layers[i+dir]]=[layers[i+dir],layers[i]];
   return {...doc,layers};
+}
+// Al davant de tot o al fons de tot, d'un sol gest.
+export function moveToEdge(doc,id,front){
+  const i=doc.layers.findIndex(l=>l.id===id);
+  if(i<0||doc.layers[i].locked||i===(front?doc.layers.length-1:0))return doc;
+  const rest=doc.layers.filter((_,k)=>k!==i);
+  return {...doc,layers:front?[...rest,doc.layers[i]]:[doc.layers[i],...rest]};
 }
 // Put a photo over the template illustration, under editable text and shapes.
 // Keep the original art in the stack so the change is reversible at any time.

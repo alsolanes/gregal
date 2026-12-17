@@ -44,6 +44,17 @@ test('history coalesces one drag into one change, keeps redo and branches cleanl
   assert.equal(n,60);
 });
 
+test('a layer goes to the front or the back in one step, unless it is locked',async()=>{
+  const {newDesign,layer,moveToEdge}=await model;
+  const base=newDesign('X',500,500,'#111111',[layer('shape'),layer('shape'),layer('shape',{locked:true}),layer('text')]);
+  const ids=d=>d.layers.map(l=>l.id).join('');
+  assert.equal(ids(moveToEdge(base,1,true)),'2341');
+  assert.equal(ids(moveToEdge(base,4,false)),'4123');
+  assert.equal(moveToEdge(base,4,true),base);
+  assert.equal(moveToEdge(base,1,false),base);
+  assert.equal(moveToEdge(base,3,true),base);
+  assert.equal(moveToEdge(base,9,true),base);
+});
 test('selection respects stacking, lock, visibility, rotation and elliptical footprints',async()=>{
   const {newDesign,layer,hitLayer,moveInStack,patchLayer}=await model;
   const base=newDesign('X',500,500,'#111111',[

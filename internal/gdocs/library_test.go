@@ -102,14 +102,14 @@ func TestLibrarySummariesAndRevisions(t *testing.T) {
 	if _, err = st.SaveRevision(d.ID, "stale", 1); !errors.Is(err, ErrNewerVersion) {
 		t.Fatalf("save: %v", err)
 	}
-	if _, err = st.RestoreRevision(d.ID, rev.ID, 1); !errors.Is(err, ErrNewerVersion) {
+	if _, err = st.RestoreRevision(d.ID, rev.ID, 1, ""); !errors.Is(err, ErrNewerVersion) {
 		t.Fatalf("restore: %v", err)
 	}
 	saved, err := st.Revisions(d.ID)
 	if err != nil || len(saved) != 1 || saved[0] != rev {
 		t.Fatal(saved, err)
 	}
-	restored, err := st.RestoreRevision(d.ID, rev.ID, d.Version)
+	restored, err := st.RestoreRevision(d.ID, rev.ID, d.Version, "")
 	if err != nil || restored.Version != 3 || restored.Markdown() != first.Markdown() {
 		t.Fatalf("restore %d %v", restored.Version, err)
 	}

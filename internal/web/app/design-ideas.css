@@ -290,7 +290,7 @@ dialog.design-package[open]{width:min(420px,92vw);height:auto;padding:21px;gap:1
 .design-proof nav:not(:empty){display:flex;gap:6px;margin:9px 0 16px;flex-wrap:wrap}
 .design-proof nav button{min-width:32px;padding:4px 8px;justify-content:center;position:relative}
 .design-proof nav [aria-pressed=true]{color:var(--surface);background:var(--ink)}
-.design-proof [data-changed]:after{content:'';position:absolute;right:2px;top:2px;width:7px;height:7px;border-radius:50%;background:#ff8748}
+.design-proof [data-changed]:after{content:'';position:absolute;right:2px;top:2px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .design-proof .dc-before{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;margin-top:6px;color:var(--muted);font-size:13px}
 .design-proof .dc-before button{margin-left:auto}
 .design-proof .dc-fields{scrollbar-gutter:stable}

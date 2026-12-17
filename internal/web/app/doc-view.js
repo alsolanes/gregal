@@ -385,6 +385,7 @@
   const keys = {
     'Mod-b': commands.bold, 'Mod-i': commands.italic, 'Mod-u': commands.underline, 'Mod-`': commands.code,
     'Mod-Alt-0': commands.paragraph, 'Mod-Alt-1': commands.h1, 'Mod-Alt-2': commands.h2, 'Mod-Alt-3': commands.h3,
+    'Mod-Shift-x': commands.strike, 'Mod-Shift-8': commands.bullets, 'Mod-Shift-7': commands.numbers,
     'Mod-z': pm.undo, 'Mod-y': pm.redo, 'Shift-Mod-z': pm.redo,
     Enter: pm.chainCommands(inCell, pm.newlineInCode, pm.splitListItem(S.list_item), pm.createParagraphNear, pm.liftEmptyBlock, split),
     Tab: pm.chainCommands(nextCell(1), pm.sinkListItem(S.list_item)), 'Shift-Tab': pm.chainCommands(nextCell(-1), pm.liftListItem(S.list_item)),

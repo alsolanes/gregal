@@ -10,7 +10,7 @@
 .image-studio option{background:var(--bg);color:var(--ink)}
 .image-studio button:hover{background:#8883}
 .image-studio [data-close],.image-studio [data-save],.image-studio [data-run]{margin-left:auto}
-.image-studio [data-run],.image-studio [data-run]:hover{background:#f4c27c;color:#241705;font-weight:650}
+.image-studio [data-run],.image-studio [data-run]:hover{background:var(--accent);color:var(--on-accent,var(--bg));font-weight:650}
 .image-studio button:disabled{opacity:.42;cursor:default}
 .image-studio .is-stage{height:min(47dvh,520px);display:grid;place-items:center;overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 50% 20%,#284148,#101619);color:#fff}
 .image-studio canvas{max-width:100%;max-height:min(47dvh,520px);cursor:crosshair;touch-action:none}
