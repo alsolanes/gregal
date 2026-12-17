@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Converses encallades amb un error 400.** Quan una eina no tornava cap sortida (crear una carpeta, una cerca sense resultats), el seu missatge anava al model sense contingut i alguns proveïdors el rebutjaven. Com que quedava a l’historial, la conversa fallava a cada missatge. Ara hi va un «sense sortida», i les converses que s’hi havien quedat tornen a funcionar.
+
 ## v2.1.17 - 2026-12-17 - Vents més fiables, errors comprensibles i diàlegs propis
 
 - **Vents.** El teu missatge es desa abans que el model respongui, de manera que un reinici del servidor a mig torn ja no el perd. El que arriba al fil mentre un torn treballa (un recordatori, un missatge d’un altre dispositiu) es conserva. Els recordatoris fan servir la mateixa zona horària que el rellotge del xat.
