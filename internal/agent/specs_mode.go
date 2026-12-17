@@ -64,6 +64,12 @@ func FilterSpecs(specs []llm.ToolSpec, mode string, compact bool, office ...bool
 		if compact && !einesCore[s.Name] && !(ambOffice && einesOffice[s.Name]) {
 			continue
 		}
+		if compact && s.Name == "write" {
+			// La regla 3 del perfil compacte fa reescriure sencers els fitxers
+			// petits; la descripció de sempre ho prohibia i el model rebia
+			// dues ordres contràries.
+			s.Description = compactWriteDescription
+		}
 		out = append(out, s)
 	}
 	return out
@@ -92,11 +98,22 @@ CODE MODE RULES (short)
 5a. When a step calls tools, start it with one short sentence saying what you are doing now.
 6. Finish with a short answer: what changed, how you verified it, what is pending.`
 
+// compactWriteDescription és la descripció de write al perfil compacte: diu
+// el mateix que la regla 3 de compactCodeRules.
+const compactWriteDescription = "Write a whole file with the given content: for a new file, or to rewrite a small one (under ~300 lines). For a larger existing file use edit or patch. A new file of more than ~300 lines goes in parts: the first with write, the rest with write and append: true (adds to the end of the file), each call under ~8,000 tokens."
+
+// compactOfficeRule substitueix OfficeDeliveryRules al perfil compacte, on
+// les eines d'Office només hi són si la conversa va de documents
+// (einesOffice): el text de sempre anomenava office_create, office_render i
+// skill a un model que normalment no les té.
+const compactOfficeRule = "Office and PDF files: use the office_* and pdf_* tools only when they are in your tool list, and create each file in one call."
+
 // PromptForModel és PromptFor amb la variant compacta per a models petits.
 func PromptForModel(base, mode string, compact bool) string {
 	p := PromptFor(base, mode)
 	if compact && (mode == ModeCode || mode == "") {
 		p = strings.Replace(p, codeRules, compactCodeRules, 1)
+		p = strings.Replace(p, OfficeDeliveryRules, compactOfficeRule, 1)
 	}
 	return p
 }
