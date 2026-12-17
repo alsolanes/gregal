@@ -315,7 +315,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			case agent.EvResposta:
 				emit("assistant", map[string]string{"text": cards(e.Text)})
 			case agent.EvNota, agent.EvAvis:
-				text := strings.TrimSpace(e.Missatge())
+				text := strings.TrimSpace(e.MissatgeEn(s.tr("ca", "en")))
 				switch {
 				case e.Clau == "est.cancellat":
 					// La UI ja ha pintat el Denegat a la targeta.

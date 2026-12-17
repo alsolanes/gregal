@@ -95,7 +95,7 @@ func (m Model) handleCompactDone(msg compactDoneMsg) (tea.Model, tea.Cmd) {
 		// El retall també canvia el context real: sense recalcular, la barra
 		// es quedava amb el % vell (igual que al camí d'èxit).
 		m.recalcCtx()
-		m.push(systemLine(T("compact.fallida") + msg.err.Error()))
+		m.push(systemLine(fmt.Sprintf(T("compact.fallida"), msg.err.Error())))
 		return m, nil
 	}
 	// compactCmd ja envia el resum anterior al resumidor. El resultat nou el

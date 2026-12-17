@@ -92,45 +92,7 @@ func (b *Bot) eventMessage(e agent.Event) string {
 		return e.Missatge()
 	}
 	if e.Clau != "" {
-		switch e.Clau {
-		case "app.ampliaSegueix":
-			return fmt.Sprintf("continuing with %d more steps (now %d)", e.Args...)
-		case "app.ampliaPerChecklist":
-			return fmt.Sprintf("could not read whether to continue (%s), but the checklist is %d/%d: continuing with %d more steps (now %d)", e.Args...)
-		case "app.checkpoint":
-			return fmt.Sprintf("autonomous · checkpoint %d", e.Args...)
-		case "app.passosEsgotats":
-			return fmt.Sprintf("all %d available steps used: next is a summary, not completed work (say \"continue\" to carry on)", e.Args...)
-		case "app.senseAccionsNoves":
-			return "the model proposed no new actions (tools were repeated); closing the task…"
-		case "app.ratxaVermella":
-			return fmt.Sprintf("%d consecutive checks failed: asking the model to inspect the full error and check whether it predates this task", e.Args...)
-		case "app.serverReintentCurt":
-			return "server error; retrying this step…"
-		case "app.todosPendents":
-			return fmt.Sprintf("checklist %d/%d still pending; continuing automatically…", e.Args...)
-		case "app.tornBuit":
-			return fmt.Sprintf("the model ended the turn without a response (step %d/%d); try again or increase max_tokens", e.Args...)
-		case "app.verifReintent":
-			return "the last check failed; continuing…"
-		case "app.anunciSenseFer":
-			return "the model said what it would do and did not do it; asking it to do it…"
-		case "app.visualPendent":
-			return fmt.Sprintf("%d interface files changed without looking at them; asking for a capture…", e.Args...)
-		case "compact.fallida":
-			if len(e.Args) == 0 {
-				return "compaction failed (will retry next turn)"
-			}
-			return fmt.Sprintf("compaction failed (will retry next turn): %v", e.Args[0])
-		case "compact.fet":
-			return fmt.Sprintf("conversation compacted: %d → %d messages + summary (%d characters)", e.Args...)
-		case "est.agentCancel":
-			return "agent cancelled"
-		case "est.cancellat":
-			return "cancelled"
-		case "app.repetida":
-			return "repeated tool call"
-		}
+		return e.MissatgeEn("en")
 	}
 	switch e.Text {
 	case agent.AvisEinaText:
