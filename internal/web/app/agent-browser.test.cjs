@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'agent-browser.js'), 'utf8').replace(/^export /gm, '');
-const indexSource = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+const indexSource = (fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../app/main.js'), 'utf8'));
 
 function fixture(desktop) {
   const elements = new Map();

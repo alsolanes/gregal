@@ -289,7 +289,7 @@ test('in a dark theme a text document is a dark page, so it does not glare in th
 });
 
 test('an attached Word file is a dark page in a dark theme too: its colours are inverted, and its images inverted back', () => {
-  const index = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+  const index = (require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8') + '\n' + require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app/main.js'), 'utf8'));
   const dark = ':root:not([data-theme="light"]) ';
   const rule = sel => (index.split(dark + sel + ' {')[1] || '').split('}')[0];
   assert.match(rule('.doc-text .gregal-docx-wrapper > section.gregal-docx'), /filter:invert\(\.9\) hue-rotate\(180deg\)/);

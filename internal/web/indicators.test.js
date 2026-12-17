@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
+const source = (fs.readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8') + '\n' + fs.readFileSync(require('node:path').join(__dirname, 'app/main.js'), 'utf8')).replace(/\r\n/g, '\n');
 function slice(start, end) { return source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start))); }
 test('context details and speed remain visible independently of work steps', () => {
   const gauge = { hidden: true, dataset: {}, firstElementChild: { style: {} }, classList: { toggle() {} }, setAttribute(k, v) { this[k] = v; } };

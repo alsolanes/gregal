@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
+const source = (fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'app/main.js'), 'utf8')).replace(/\r\n/g, '\n');
 
 function slice(start, end) {
   const i = source.indexOf(start);

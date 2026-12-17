@@ -95,7 +95,7 @@ test('«New presentation» creates a deck in my documents', async () => {
 });
 
 test('the slide view is loaded by the app and by the document window', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const html = (fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '..', 'app/main.js'), 'utf8'));
   assert.match(html, /<script defer src="\/app\/deck-view.js"><\/script>/);
   const page = fs.readFileSync(path.join(__dirname, '..', 'docs_api.go'), 'utf8');
   assert.match(page, /<script src="\/app\/deck-view.js"><\/script>/);

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const html = (fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'app/main.js'), 'utf8'));
 const setup = html.slice(html.indexOf('const desktopToken ='), html.indexOf('// Fora de línia:'));
 const api = html.slice(html.indexOf('async function api('), html.indexOf('async function stream('));
 

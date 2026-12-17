@@ -39,7 +39,7 @@ test('Vents first, Codi still reachable, and Vents also offers coding in a folde
   const rail = fs.readFileSync(__dirname + '/rail.js', 'utf8');
   assert.match(rail, /id: 'codi'/);
   assert.ok(rail.indexOf("id: 'vents'") < rail.indexOf("id: 'codi'"), 'Vents is the first destination');
-  const index = fs.readFileSync(__dirname + '/../index.html', 'utf8');
+  const index = (fs.readFileSync(__dirname + '/../index.html', 'utf8') + '\n' + fs.readFileSync(__dirname + '/../app/main.js', 'utf8'));
   assert.match(index, /\['vents', '\/vents\/', 'product\.vents', 'Vents'\], \['codi', '\/', 'product\.codi'/);
   // Ctrl+D / Ctrl+E des dels Vents porten a Codi en lloc de no fer res.
   const panels = fs.readFileSync(__dirname + '/panels.js', 'utf8');

@@ -40,11 +40,7 @@ class PreviewTest {
         assertNull(previewUrlFor("file:///etc/passwd", "192.168.1.20", false))
     }
 
-    private fun event(vm: GregalViewModel, kind: String, o: JSONObject) {
-        val m = GregalViewModel::class.java.getDeclaredMethod("onEvent", String::class.java, JSONObject::class.java, String::class.java)
-        m.isAccessible = true
-        m.invoke(vm, kind, o, "")
-    }
+    private fun event(vm: GregalViewModel, kind: String, o: JSONObject) = vm.onEvent(kind, o, "")
 
     @Test fun elResultatDeLEinaObreLaPreview() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext())

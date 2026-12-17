@@ -7,7 +7,7 @@ const vm = require('node:vm');
 test('all Winds translation keys have both languages and matching template variables', async () => {
   const { CLAUS } = await import('./i18n.js');
   const files = ['winds.js','wind-desk.js','team.js'];
-  const sources = files.map(file=>fs.readFileSync(path.join(__dirname,file),'utf8')).join('\n') + fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const sources = files.map(file=>fs.readFileSync(path.join(__dirname,file),'utf8')).join('\n') + (fs.readFileSync(path.join(__dirname,'../index.html'),'utf8') + '\n' + fs.readFileSync(path.join(__dirname,'../app/main.js'),'utf8'));
   const keys = new Set([...sources.matchAll(/["'](winds\.[A-Za-z0-9]+)["']/g)].map(m=>m[1]));
   for (const key of keys) {
     assert.equal(typeof CLAUS.ca[key],'string',`Catalan: ${key}`);
