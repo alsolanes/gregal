@@ -3532,10 +3532,6 @@ func truncConvoWeb(convo []llm.Message, n int) []llm.Message {
 	return convo[:n]
 }
 
-func toolMsg(c llm.ToolCall, out string, images ...string) llm.Message {
-	return agent.ToolMsg(c, out, images...)
-}
-
 // webRememberScope és l'àmbit dels "sempre en aquesta sessió" del servidor
 // (un sol worker: la sessió activa).
 const webRememberScope = "web"
@@ -3548,14 +3544,6 @@ type approvalReq struct {
 	// noRemember: una pregunta forçada (navegador) o d'un torn autònom no es
 	// pot recordar, ni que un client enviï remember (el «sempre» és al disc).
 	noRemember bool
-}
-
-// fetsSessio llegeix els fets del checklist propi de la sessió (amb
-// mutex): el global no serveix amb diverses pestanyes.
-func (s *Server) fetsSessio() (done, total int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return tools.StatsTodos(s.todo)
 }
 
 // execTool és execToolCtx sense torn al darrere (proves i crides soltes).
