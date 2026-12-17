@@ -927,7 +927,7 @@ func (t *Torn) repError(err error) []Event {
 	if t.o.Mode == ModeAutonomous && errors.As(err, &budgetError) {
 		t.sintesiDemanada, t.esgotat = true, true
 		t.perExecutar, t.pendents, t.teActual = nil, nil, false
-		return []Event{avis("autònom: " + budgetError.Error() + ": torn aturat, faig el resum")}
+		return []Event{avisClau("app.autonomAturat", budgetError.Error())}
 	}
 	// Topall de recuperacions seguides: si el proveïdor continua dient que
 	// no hi cap per molt que es retalli, és millor morir amb l'error que
@@ -974,7 +974,7 @@ func (t *Torn) repError(err error) []Event {
 		if t.passos > 0 {
 			t.passos--
 		}
-		return []Event{avis("agent: " + err.Error() + "; ho torno a demanar")}
+		return []Event{avisClau("app.reintentModel", "agent: "+err.Error())}
 	}
 	// Crida d'eina tallada per max_tokens fins i tot després de continuar-la:
 	// no s'ha executat res. El model ha de saber per què i com fer-ho (per
@@ -996,7 +996,7 @@ func (t *Torn) repError(err error) []Event {
 		if t.passos > 0 {
 			t.passos--
 		}
-		return []Event{avis("agent: " + err.Error() + "; ho torno a demanar")}
+		return []Event{avisClau("app.reintentModel", "agent: "+err.Error())}
 	}
 	// Error de servidor a mig torn (un 5xx: la petició ha arribat al
 	// proveïdor): es reintenta amb guia (sovint la crida era degenerada)
@@ -1531,7 +1531,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 		t.sintesiDemanada = true
 		t.esgotat = true
 		t.descartaPendents()
-		return append(evs, avis("autònom: "+motiu+": torn aturat, faig el resum"))
+		return append(evs, avisClau("app.autonomAturat", motiu))
 	}
 	if t.autonom() && t.execs >= t.autoNextCheckpoint {
 		t.checkpointPendent = true
