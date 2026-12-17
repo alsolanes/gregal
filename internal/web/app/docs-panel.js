@@ -173,7 +173,7 @@ style.textContent = '#docsPanel[hidden]{display:none}#docsPanel{flex:0 0 460px;w
   // En un tema fosc la pàgina és fosca, que a les fosques el blanc enlluerna:
   // els colors del docx (text i títols foscos) passen als del tema. Els temes
   // clars són aquests cinc; la resta (dark, calma, opencode, grok) són foscos.
-  ':root:not([data-theme="light"]):not([data-theme="gpt"]):not([data-theme="claude"]):not([data-theme="mistral"]):not([data-theme="gemini"]) #docsBody .doc-editor{background:var(--surface);' +
+  ':root:not([data-theme="light"]) #docsBody .doc-editor{background:var(--surface);' +
   '--doc-text:var(--text);--doc-muted:var(--muted);--doc-h1-color:var(--ink);--doc-h2-color:var(--ink);--doc-h3-color:var(--ink);--doc-light:var(--surface-hi);--doc-table-border:var(--line-hi);--doc-accent:var(--accent-hi);' +
   'box-shadow:0 0 0 1px var(--line),0 14px 32px -14px rgba(0,0,0,.6)}' +
   // Els colors del xat (.body strong, li…) no hi entren: tot surt del tema.

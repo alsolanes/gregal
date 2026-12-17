@@ -103,8 +103,8 @@ internal fun withoutChoices(text: String): String {
     return (text.substring(0, start).trimEnd() + (if (tail.isBlank()) "" else "\n" + tail.trim())).trimEnd()
 }
 
-/** L'ambre de «t'espera», el mateix que al web: més fosc en el tema clar perquè es llegeixi. */
-internal val WaitAmber @Composable @ReadOnlyComposable get() = if (LocalPal.current.dark) Color(0xFFF2B84B) else Color(0xFFB26B00)
+/** El color de «t'espera»: l'avís de la paleta de casa (corall), el mateix que al web. */
+internal val WaitAmber @Composable @ReadOnlyComposable get() = LocalPal.current.sand
 
 /** Les decisions d'un fil: les que diuen aquest fil, o les que no en diuen cap (un grup, un servidor antic). Fora d'un fil, totes. Pura. */
 internal fun asksForThread(asks: List<GregalApi.WindAsk>, thread: String): List<GregalApi.WindAsk> =

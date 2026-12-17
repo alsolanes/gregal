@@ -30,7 +30,7 @@ func TestRulesDecorateTitles(t *testing.T) {
 	if !strings.Contains(title, `<a:schemeClr val="accent3"/></a:solidFill></a:defRPr>`) {
 		t.Fatalf("el subtítol de la portada fosca és Accent2 (accent3): %s", title)
 	}
-	if !strings.Contains(defaultStylesXML(GetTheme("gregal")), `<w:bottom w:val="single" w:sz="12" w:space="10" w:color="E0A458"/>`) {
+	if !strings.Contains(defaultStylesXML(GetTheme("gregal")), `<w:bottom w:val="single" w:sz="12" w:space="10" w:color="7FB2E5"/>`) {
 		t.Fatal("el títol del docx porta la ratlla ocre")
 	}
 

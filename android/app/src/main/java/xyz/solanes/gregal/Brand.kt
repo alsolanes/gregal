@@ -43,8 +43,8 @@ import androidx.compose.ui.unit.sp
 private const val MARK_D = "M89 737C245 696 357 631 410 567C307 558 217 529 154 487C131 471 138 440 165 434C464 374 637 253 754 105C772 82 801 84 819 110C905 234 958 398 905 566C837 779 602 911 296 886C270 884 264 854 288 843C378 805 459 758 501 718C383 769 225 798 93 786C64 783 62 744 89 737Z"
 private const val WING_D = "M162 455C419 407 673 254 778 109C731 297 568 442 410 567C306 557 217 529 154 487C143 478 145 461 162 455Z"
 
-private val VentetTop = Color(0xFFEDBE7E)
-private val VentetMid = Color(0xFFE0A458)
+private val VentetTop = Color(0xFFB8D8F7)
+private val VentetMid = Color(0xFF7FB2E5)
 private val VentetEye = Color(0xFF0D1417)
 
 /**
@@ -77,8 +77,8 @@ fun GregalMark(size: Dp, modifier: Modifier = Modifier, alive: Boolean = false) 
         val s = this.size.minDimension / 1024f
         translate(top = float * this.size.height * 0.025f) {
             scale(s, s, pivot = Offset.Zero) {
-                drawPath(path, Brush.linearGradient(listOf(Color(0xFFFFE2A0), top, mid, Color(0xFFC98A3A)), Offset(750f, 90f), Offset(320f, 900f)))
-                drawPath(wing, Color(0x8AFFE1A6))
+                drawPath(path, Brush.linearGradient(listOf(Color(0xFFE6F2FF), top, mid, Color(0xFF4A7FC0)), Offset(750f, 90f), Offset(320f, 900f)))
+                drawPath(wing, Color(0x8AF2F8FF))
                 rotate(13f, Offset(652f, 526f)) {
                     drawOval(eye, topLeft = Offset(614f, 526f - 64f * blink), size = androidx.compose.ui.geometry.Size(76f, 128f * blink))
                 }

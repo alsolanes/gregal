@@ -35,8 +35,11 @@ const (
 	// El Ventet és una conversa de veritat: el fil sencer, no les últimes 40.
 	capMaxHistory = 1000
 	capName       = "Ventet"
-	capColor      = "#FFC857"
-	capStyle      = "pto"
+	// El color de Gregal quan ningú n'ha triat cap: el blau de la marca
+	// (docs/identitat.md). Fins a la 2.1.17 era un groc daurat, capColorVell.
+	capColor     = "#7FB2E5"
+	capColorVell = "#FFC857"
+	capStyle     = "pto"
 )
 
 type capMsg struct {

@@ -4,6 +4,9 @@
 
 - **Android · «s’enviarà quan torni la connexió» amb connexió.** Un sol error de xarxa (una connexió que el túnel havia tancat, un 502 d’un moment) feia passar l’app a «sense connexió» i deixava el missatge a la cua. Ara abans es pregunta al servidor si hi és: si respon, el missatge surt de seguida. Quan de debò no hi és, es torna a provar al cap de 3 segons en lloc de 8.
 - **Android · Tasca persistent des del xat.** Al «…» d’un xat hi ha «Tasca persistent»: obre Feina → Persistent amb el que tenies escrit, per engegar una feina gran que corre al servidor fins que passa la revisió.
+- **Una sola marca.** Gregal té ara un sol aspecte a tot arreu: grafit i el blau de la marca. Codi, Vents, Docs, l’escriptori i Android compartien nom però no colors (Codi tenia el seu gris càlid amb taronja, Vents i Android uns grisos neutres). La icona, el Ventet i Gregal mateix deixen el daurat i passen al blau; els documents amb el tema Gregal, també.
+- **Sense temes d’altres productes.** Els temes amb el nom d’altres assistents desapareixen: queden Fosc, Negre pur, Clar i Calma. Qui en tenia un de desat veu el de casa que més s’hi assembla. Per canviar de to hi ha l’accent a Configuració → Aparença, que ara també es respecta a Codi i a la portada.
+- **Converses encallades amb un error 400.** Quan una eina no tornava cap sortida (crear una carpeta, una cerca sense resultats), el seu missatge anava al model sense contingut i alguns proveïdors el rebutjaven. Com que quedava a l’historial, la conversa fallava a cada missatge. Ara hi va un «sense sortida», i les converses que s’hi havien quedat tornen a funcionar.
 
 ## v2.1.17 - 2026-12-17 - Vents més fiables, errors comprensibles i diàlegs propis
 

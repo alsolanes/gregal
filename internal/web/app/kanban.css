@@ -111,7 +111,7 @@
   box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 18px 40px -24px rgba(0,0,0,.65);
   transition:border-color .15s ease-out, box-shadow .15s ease-out;
 }
-:root:is([data-theme="light"], [data-theme="gpt"], [data-theme="claude"], [data-theme="mistral"], [data-theme="gemini"]) .shell-term-wrap {
+:root:is([data-theme="light"]) .shell-term-wrap {
   --term-bg:#FCFCFA; --term-head:#F2F4F0; --term-fg:#1E2A30; --term-dim:#5B6870; --term-line:rgba(16,32,42,.12);
   --term-cursor:#1E2A30; --term-sel:color-mix(in srgb,var(--accent) 22%,transparent);
   --ansi-0:#1E2A30; --ansi-1:#C4302B; --ansi-2:#2F7A2C; --ansi-3:#8C5A00; --ansi-4:#2156C2; --ansi-5:#8B3FB0; --ansi-6:#087583; --ansi-7:#5C6770;

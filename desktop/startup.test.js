@@ -28,10 +28,10 @@ test('només es desen colors #rrggbb; un accent estrany es canvia pel de la marc
   assert.equal(saveStartupTheme(dir, 'dark', { bg: 'red', bar: '#101217', ink: '#F2F4F8', accent: '#8193FF' }), false);
   assert.equal(saveStartupTheme(dir, '', { bg: '#14161B', bar: '#101217', ink: '#F2F4F8' }), false);
   assert.equal(fs.existsSync(path.join(dir, FILE)), false);
-  assert.ok(saveStartupTheme(dir, 'gpt', { bg: '#FFFFFF', bar: '#F9F9F9', ink: '#0D0D0D', accent: 'rgb(1,2,3)' }));
-  assert.equal(loadStartupTheme(dir, { tema: 'gpt' }).accent, FALLBACK.light.accent);
+  assert.ok(saveStartupTheme(dir, 'light', { bg: '#FFFFFF', bar: '#F9F9F9', ink: '#0D0D0D', accent: 'rgb(1,2,3)' }));
+  assert.equal(loadStartupTheme(dir, { tema: 'light' }).accent, FALLBACK.light.accent);
   fs.writeFileSync(path.join(dir, FILE), '{{{');
-  assert.equal(loadStartupTheme(dir, { tema: 'gpt' }).bg, FALLBACK.light.bg);
+  assert.equal(loadStartupTheme(dir, { tema: 'light' }).bg, FALLBACK.light.bg);
 });
 
 

@@ -344,14 +344,12 @@ class MainActivity : ComponentActivity() {
             val foscSistema = isSystemInDarkTheme()
             val glass by vm.glass.collectAsState()
             val accent by vm.accent.collectAsState()
-            // Amb el tema de casa, tota l'app (Vents inclòs) fa servir els grisos neutres de Codi i del web
-            // (CodiLook.kt): abans Vents era blau marí i no s'assemblava a cap assistent de referència.
-            val pal = codiPaletteFor(temaApp, paletteFor(temaApp, tema, foscSistema).withAccent(accent)).let { if (glass) it.glassy() else it }
+            // Tota l'app (Codi i Vents inclosos) fa servir la paleta de casa amb l'accent triat.
+            val pal = paletteFor(temaApp, tema, foscSistema).withAccent(accent).let { if (glass) it.glassy() else it }
             val scheme = pal.scheme()
             val dark = esFosc(tema, foscSistema)
             val view = LocalView.current
-            // Codi té la seva paleta (CodiLook.kt): les barres del sistema, la del fil que hi ha a sota.
-            val codiPal = codiPaletteFor(temaApp, pal)
+            val codiPal = pal
             val inCode = vm.screen.collectAsState().value.appArea() == AppArea.Code
             val barPal = if (inCode) codiPal else pal
             // Colors de barra i icones fora de la composició, i icones fosques

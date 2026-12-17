@@ -3,10 +3,11 @@
    Referència: els assistents personals d'ara. La idea que guia el full és
    la calma: una barra amb una sola llista, un fil de text i una sola marca
    que diu què passa.
-   - Paleta neutra (la mateixa de Codi): un fons, dues superfícies i filets
-     de 8 %. El color és dels vents (les cares) i dels estats, no del marc.
+   - La paleta de casa (grafit i el blau de la marca, la mateixa de Codi i
+     de tota l'app): un fons, dues superfícies i filets de 8 %. El color és
+     dels vents (les cares) i dels estats, no del marc.
    - La barra: començar i cercar, quatre llocs, les converses per dies (només
-     el títol) i, a la dreta de cada fila, una sola marca: t'espera (ambre),
+     el títol) i, a la dreta de cada fila, una sola marca: t'espera (el color d'avís),
      treballant (punts) o novetat (punt).
    - El fil: una columna de lectura de 768 px; el teu missatge en una bombolla
      i la resposta, text pla de 16 px sense el nom del vent. Mentre treballa,
@@ -21,27 +22,15 @@
 /* ---------- Paleta ---------- */
 :root[data-product="vents"]:is([data-theme="dark"], :not([data-theme])) {
   color-scheme:dark;
-  --bg:#1C1C1B; --sidebar:#161615; --panel:#161615;
-  --surface:#262625; --surface-hi:#30302E; --composer:#262625;
-  --line:rgba(255,255,255,.08); --line-hi:rgba(255,255,255,.13); --edge:rgba(255,255,255,.13);
-  --ink:#F4F3F0; --text:#E2E1DC; --muted:#A8A6A0; --faint:#9A9891;
-  --hover:rgba(255,255,255,.055); --hover-alt:rgba(255,255,255,.085);
-  --accent-soft:rgba(255,255,255,.07); --accent-soft-hi:rgba(255,255,255,.12);
-  --user-bubble:#30302E; --on-user-bubble:var(--ink);
-  --vents-wait:#F2B84B; --vents-wait-soft:rgba(242,184,75,.12); --vents-wait-line:rgba(242,184,75,.45);
+  --user-bubble:var(--surface-hi); --on-user-bubble:var(--ink); --edge:var(--line-hi);
+  --vents-wait:var(--amber); --vents-wait-soft:var(--amber-soft); --vents-wait-line:color-mix(in srgb,var(--amber) 45%,transparent);
   --vents-news:#7EB6FF; --vents-ok:#7DD38A;
   --vents-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 8px 28px rgba(0,0,0,.28);
 }
 :root[data-product="vents"][data-theme="light"] {
   color-scheme:light;
-  --bg:#FFFFFF; --sidebar:#F7F7F5; --panel:#F7F7F5;
-  --surface:#F3F3F1; --surface-hi:#EAEAE7; --composer:#FFFFFF;
-  --line:rgba(0,0,0,.08); --line-hi:rgba(0,0,0,.13); --edge:rgba(0,0,0,.13);
-  --ink:#1A1A19; --text:#2B2B29; --muted:#5E5D59; --faint:#6A6964;
-  --hover:rgba(0,0,0,.045); --hover-alt:rgba(0,0,0,.07);
-  --accent-soft:rgba(0,0,0,.05); --accent-soft-hi:rgba(0,0,0,.09);
-  --user-bubble:#F0F0EE; --on-user-bubble:var(--ink);
-  --vents-wait:#B26B00; --vents-wait-soft:rgba(214,140,20,.10); --vents-wait-line:rgba(178,107,0,.45);
+  --user-bubble:var(--surface-hi); --on-user-bubble:var(--ink); --edge:var(--line-hi);
+  --vents-wait:var(--amber); --vents-wait-soft:var(--amber-soft); --vents-wait-line:color-mix(in srgb,var(--amber) 45%,transparent);
   --vents-news:#1F6FEB; --vents-ok:#1A7F37;
   --vents-shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.07);
 }

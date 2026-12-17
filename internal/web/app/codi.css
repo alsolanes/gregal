@@ -2,8 +2,8 @@
 
    Referència: els agents de codi d'escriptori d'ara. Les idees que guien
    el full:
-   - Superfícies càlides (gris carbó en fosc, paper en clar), un sol color
-     d'accent, el de la marca, per al botó d'enviar i el focus.
+   - Les superfícies i l'accent són els de casa (grafit i el blau de la
+     marca): un sol color d'accent, per al botó d'enviar i el focus.
    - La conversa és text: el teu missatge és una bombolla a la dreta; la
      resposta, text pla ample, amb títols i llistes amb aire.
    - La feina d'un torn és una fila («Ha treballat 26s · 4 eines ──── ›»);
@@ -17,24 +17,19 @@
      per sobre i la línia de treball té un brill.
 
    Només el mode Codi: html.mode-dev / html.mode-simple (app/mode-simple.js)
-   no existeixen a Vents ni a Jocs. Els temes de marca (gpt, claude…) i
-   Calma conserven la seva paleta: aquí només es repinten el fosc i el
-   clar de casa. */
+   no existeixen a Vents ni a Jocs. */
 
 /* ---------- Paleta ---------- */
-:root:is(.mode-dev, .mode-simple):is([data-theme="dark"], :not([data-theme])) {
+/* Codi no té paleta pròpia: fa servir la de casa (internal/tema, la mateixa
+   de Vents, Docs, el terminal i Android) i l'accent que tries a Configuració.
+   Abans hi havia un gris càlid i un taronja només per a aquest espai. Aquí
+   només hi ha el que Codi afegeix: el diff i els tokens que en deriven. */
+:root:is(.mode-dev, .mode-simple):is([data-theme="dark"], [data-theme="negre"], :not([data-theme])) {
   color-scheme:dark;
-  --bg:#262624; --sidebar:#1F1E1D; --panel:#1F1E1D;
-  --surface:#30302E; --surface-hi:#3A3936; --composer:#30302E;
-  --line:rgba(255,255,255,.08); --line-hi:rgba(255,255,255,.14); --edge:rgba(255,255,255,.14);
-  --ink:#FAF9F5; --text:#E8E6DE; --muted:#B0ADA3; --faint:#9C998F;
-  --hover:rgba(255,255,255,.05); --hover-alt:rgba(255,255,255,.085);
-  --accent-soft:rgba(255,255,255,.07); --accent-soft-hi:rgba(255,255,255,.12);
-  --codi-fons:#1F1E1D; --codi-cap:#2A2927; --codi-vora:var(--line);
-  --user-bubble:#141413; --on-user-bubble:var(--ink);
-  --codi-accent:#E0803C; --codi-on-accent:#1F1E1D;
-  --accent:var(--codi-accent); --accent-hi:#EB9A63; --on-accent:var(--codi-on-accent);
-  --send-bg:var(--codi-accent); --send-fg:var(--codi-on-accent); --send-glow:transparent;
+  --codi-fons:var(--panel); --codi-cap:var(--surface); --codi-vora:var(--line);
+  --user-bubble:var(--surface-hi); --on-user-bubble:var(--ink);
+  --codi-accent:var(--accent); --codi-on-accent:var(--on-accent, var(--bg));
+  --send-bg:var(--accent); --send-fg:var(--on-accent, var(--bg)); --send-glow:transparent;
   --diff-add:rgba(87,171,90,.14); --diff-add-ink:#86D993;
   --diff-del:rgba(229,83,75,.15); --diff-del-ink:#F59A92;
   --shimmer:rgba(255,255,255,.9);
@@ -43,21 +38,14 @@
 }
 :root:is(.mode-dev, .mode-simple)[data-theme="light"] {
   color-scheme:light;
-  --bg:#FAF9F5; --sidebar:#F3F1EA; --panel:#F3F1EA;
-  --surface:#F0EEE6; --surface-hi:#E8E5DA; --composer:#FFFFFF;
-  --line:rgba(31,30,29,.10); --line-hi:rgba(31,30,29,.16); --edge:rgba(31,30,29,.16);
-  --ink:#141413; --text:#2F2E2B; --muted:#5F5D57; --faint:#6E6B63;
-  --hover:rgba(31,30,29,.05); --hover-alt:rgba(31,30,29,.08);
-  --accent-soft:rgba(31,30,29,.05); --accent-soft-hi:rgba(31,30,29,.09);
-  --codi-fons:#FFFFFF; --codi-cap:#F5F3EC; --codi-vora:var(--line);
-  --user-bubble:#EDEAE0; --on-user-bubble:var(--ink);
-  --codi-accent:#B5571F; --codi-on-accent:#FFFFFF;
-  --accent:var(--codi-accent); --accent-hi:#9E4A18; --on-accent:var(--codi-on-accent);
-  --send-bg:var(--codi-accent); --send-fg:var(--codi-on-accent); --send-glow:transparent;
+  --codi-fons:var(--surface); --codi-cap:var(--panel); --codi-vora:var(--line);
+  --user-bubble:var(--surface-hi); --on-user-bubble:var(--ink);
+  --codi-accent:var(--accent); --codi-on-accent:var(--on-accent, #FFFFFF);
+  --send-bg:var(--accent); --send-fg:var(--on-accent, #FFFFFF); --send-glow:transparent;
   --diff-add:rgba(46,160,67,.13); --diff-add-ink:#1A7F37;
   --diff-del:rgba(207,34,46,.10); --diff-del-ink:#C4232D;
   --shimmer:rgba(0,0,0,.8);
-  --ombra:rgba(31,30,29,.14);
+  --ombra:rgba(13,20,23,.14);
 }
 /* Lletra del sistema als temes de casa (una marca o Preferències la poden
    canviar amb --font, com abans); el codi, en Cascadia si hi és. */

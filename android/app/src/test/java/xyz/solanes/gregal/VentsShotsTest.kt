@@ -33,7 +33,7 @@ class VentsShotsTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
-    private val gregal = Wind("gregal", "Gregal", "#FFC857", "El teu assistent")
+    private val gregal = Wind("gregal", "Gregal", "#7FB2E5", "El teu assistent")
     private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
     private val mestral = Wind("mestral", "Mestral", "#A8CDE2", "Viatges")
     private lateinit var vm: GregalViewModel
