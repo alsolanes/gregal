@@ -194,7 +194,7 @@ func (s *Server) handleWindSteer(w http.ResponseWriter, r *http.Request) {
 	}
 	if !windSteerQueue(turnKey{scope: s.sessDir(), kind: kind, id: id}, text, req.Interrupt) {
 		w.WriteHeader(http.StatusConflict)
-		writeJSON(w, map[string]any{"ok": false, "error": "cap torn en curs; envia-ho com a missatge nou"})
+		writeJSON(w, map[string]any{"ok": false, "error": s.tr("No hi ha cap torn en curs; envia-ho com a missatge nou.", "No turn is running; send it as a new message.")})
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true, "interrupt": req.Interrupt})

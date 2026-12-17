@@ -357,6 +357,12 @@ func (s *Server) windDelegate(parent context.Context, wind companion.Wind, task 
 	if err := parent.Err(); err != nil {
 		return "", "", err
 	}
+	// Un encàrrec d'aquest vent treballa en segon pla: obrir-li un torn nou
+	// el cancel·laria (beginWindTurn substitueix el torn anterior) i la feina
+	// d'una hora acabava en «Aturat» sense que ningú l'hagués aturat.
+	if s.runningEncarrecFor(wind.ID) != nil {
+		return "", "", fmt.Errorf("%s is busy with a background task and cannot take this now; do it yourself, ask another wind, or tell the person it has to wait", wind.Name)
+	}
 	hist.mu.RLock()
 	if hist.deleted && hist.name != "company-"+wind.ID {
 		hist.mu.RUnlock()

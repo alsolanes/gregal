@@ -263,7 +263,7 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 	lloc := s.windLloc(rec.Wind)
 	lloc.Session = rec.Thread
 	if r.Type == "question" {
-		rec.Notice = s.recordTornText(lloc, "Tinc una pregunta per tu: «"+firstNonEmpty(r.Query, r.What)+"». Obre l'app i contesta-la.")
+		rec.Notice = s.recordTornText(lloc, s.tr("Tinc una pregunta per tu: «"+firstNonEmpty(r.Query, r.What)+"». Obre l'app i contesta-la.", "I have a question for you: “"+firstNonEmpty(r.Query, r.What)+"”. Open the app and answer it."))
 	} else {
 		rec.Notice = s.recordTornNecessita(lloc, firstNonEmpty(r.What, r.Name))
 	}

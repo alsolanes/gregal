@@ -68,7 +68,7 @@ func (s *Server) executeWindAction(ctx context.Context, job jobs.Job, w companio
 	job.Enabled = false
 	job.Tries = tries
 	if runErr != nil || out == "" {
-		msg := "no he pogut fer l'encàrrec: " + job.Task
+		msg := s.tr("No he pogut fer l'encàrrec: ", "I couldn't do this task: ") + job.Task
 		if runErr != nil {
 			run.Error = runErr.Error()
 		}

@@ -70,7 +70,7 @@ func (s *Server) recordTornNecessita(lloc tornLloc, què string) string {
 	if què == "" {
 		return ""
 	}
-	return s.recordTornText(lloc, "Espero el teu permís per a «"+què+"»: obre l'app i decideix-ho.")
+	return s.recordTornText(lloc, s.tr("Espero el teu permís per a «"+què+"»: obre l'app i decideix-ho.", "I need your permission for “"+què+"”: open the app and decide."))
 }
 
 // recordTornText és el camí comú: una novetat (source «torn») que viatja pel

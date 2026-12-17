@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,17 +101,42 @@ func (d *decisionDir) save(rec *windDecisionRec) error {
 	return writeFileAtomic(filepath.Join(d.dir, rec.ID+".json"), b)
 }
 
+// decisionKeep és quant es guarda una decisió ja resolta. Cada fitxer porta
+// la conversa sencera del moment de la pregunta i es llegeixen tots a cada
+// consulta de pendents: sense poda, la carpeta només creixia.
+const decisionKeep = 14 * 24 * time.Hour
+
+// decisionStale diu si una decisió resolta ja es pot esborrar. Una pendent
+// no caduca mai aquí (d'això se n'ocupa sweep).
+func decisionStale(rec *windDecisionRec, modified, now time.Time) bool {
+	if rec.State == "pending" || rec.State == "" {
+		return false
+	}
+	closed := modified
+	if rec.ResolvedAt > 0 {
+		closed = time.UnixMilli(rec.ResolvedAt)
+	}
+	return now.Sub(closed) > decisionKeep
+}
+
 func (d *decisionDir) list() []*windDecisionRec {
 	ents, _ := os.ReadDir(d.dir)
 	out := []*windDecisionRec{}
+	now := time.Now()
 	for _, e := range ents {
 		name := e.Name()
 		if e.IsDir() || !strings.HasSuffix(name, ".json") {
 			continue
 		}
-		if rec, err := d.load(strings.TrimSuffix(name, ".json")); err == nil {
-			out = append(out, rec)
+		rec, err := d.load(strings.TrimSuffix(name, ".json"))
+		if err != nil {
+			continue
 		}
+		if info, ierr := e.Info(); ierr == nil && decisionStale(rec, info.ModTime(), now) {
+			_ = os.Remove(filepath.Join(d.dir, name))
+			continue
+		}
+		out = append(out, rec)
 	}
 	return out
 }
@@ -513,6 +539,13 @@ func (s *Server) windResumeExec(id string) runs.Executor {
 		if err != nil {
 			if tornAturat(err) || ctx.Err() != nil {
 				return runs.ErrCancelled
+			}
+			// Has decidit i el torn reprès ha fallat: que quedi dit al fil.
+			// Abans no s'hi afegia res i semblava que la decisió s'havia perdut.
+			log.Printf("vents xat %s: torn reprès fallat (decisió %s): %s", wind.ID, rec.ID, redactError(err))
+			msgs := append(userMsgs, llm.Message{Role: "assistant", Kind: turnErrorKind, Content: s.windTurnFailedNote(err), Ts: time.Now().Unix(), ID: newMessageID()})
+			if aerr := s.appendWindThread(wind, hist, msgs...); aerr != nil {
+				log.Printf("vents xat %s: no s'ha pogut desar l'avís del torn reprès: %v", wind.ID, aerr)
 			}
 			return err
 		}

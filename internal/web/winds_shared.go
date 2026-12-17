@@ -607,7 +607,7 @@ func (s *Server) handleSharedChat(w http.ResponseWriter, r *http.Request) {
 	}
 	msg := strings.TrimSpace(req.Message)
 	if msg == "" {
-		http.Error(w, "missatge buit", http.StatusBadRequest)
+		http.Error(w, s.tr("El missatge és buit.", "The message is empty."), http.StatusBadRequest)
 		return
 	}
 	if len([]rune(msg)) > 8000 {
