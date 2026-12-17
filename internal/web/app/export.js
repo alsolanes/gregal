@@ -150,7 +150,7 @@ export const shares = {
           return;
         }
         const id = b.closest('.share-row').dataset.id;
-        if (!confirm(t('share.revoke.confirm'))) return;
+        if (!await (globalThis.gregalConfirm||confirm)(t('share.revoke.confirm'))) return;
         try {
           const r = await G().api('/api/shares/' + encodeURIComponent(id), { method: 'DELETE' });
           if (!r.ok) throw new Error((await r.text()).trim());

@@ -105,7 +105,7 @@ function head() {
 }
 
 async function toRepo() {
-  const ok = confirm(tx(
+  const ok = await (globalThis.gregalConfirm||confirm)(tx(
     'Cada tasca passarà a ser un fitxer .gregal/backlog/<número>.md dins de la carpeta del projecte, i es podrà versionar amb el codi. Vols fer-ho?',
     'Each item becomes a file .gregal/backlog/<number>.md inside the project folder, so it can be versioned with the code. Do you want to do it?'));
   if (ok) await act({ action: 'to_repo' }, tx('Les tasques ja són a .gregal/backlog/.', 'The items are now in .gregal/backlog/.'));

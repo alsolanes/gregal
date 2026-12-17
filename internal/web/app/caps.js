@@ -100,7 +100,7 @@
     }
   }
   async function apply(box, id, index) {
-    if (!confirm(T('bestof.confirmApply', 'Apply attempt #{n} to the main working tree (no commit) and remove the other worktrees?').replace('{n}', index))) return;
+    if (!await (globalThis.gregalConfirm||confirm)(T('bestof.confirmApply', 'Apply attempt #{n} to the main working tree (no commit) and remove the other worktrees?').replace('{n}', index))) return;
     const r = await G().api('/api/bestof/apply', { method: 'POST', body: JSON.stringify({ id, attempt: index }) });
     if (!r.ok) { G().sys(T('bestof.error', 'Try N ways failed: ') + await r.text()); return; }
     const j = await r.json();
@@ -111,7 +111,7 @@
     G().refresh();
   }
   async function discard(box, id) {
-    if (!confirm(T('bestof.confirmDiscard', 'Remove all the attempt worktrees and their changes?'))) return;
+    if (!await (globalThis.gregalConfirm||confirm)(T('bestof.confirmDiscard', 'Remove all the attempt worktrees and their changes?'))) return;
     const r = await G().api('/api/bestof?id=' + encodeURIComponent(id), { method: 'DELETE' });
     if (!r.ok) { G().sys(T('bestof.error', 'Try N ways failed: ') + await r.text()); return; }
     box.querySelector('.body').innerHTML = '<span class="faint">' + esc(T('bestof.discarded', 'Attempts discarded.')) + '</span>';

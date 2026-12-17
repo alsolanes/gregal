@@ -472,7 +472,7 @@ function themeRow(t) {
     del.className = 'theme-del';
     del.textContent = del.title = tx('Esborra el tema importat', 'Remove the imported theme');
     del.onclick = async () => {
-      if (!confirm(tx('Esborrar el tema «' + t.label + '»? Els documents que el fan servir tornaran al per defecte.', 'Remove the theme “' + t.label + '”? Documents using it go back to the default.'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(tx('Esborrar el tema «' + t.label + '»? Els documents que el fan servir tornaran al per defecte.', 'Remove the theme “' + t.label + '”? Documents using it go back to the default.'))) return;
       const r = await G().api('/api/doc-themes/' + encodeURIComponent(t.name), { method: 'DELETE' });
       if (!r.ok) { G().sys((await r.json().catch(() => ({}))).error || r.statusText); return; }
       await loadThemes();
@@ -735,7 +735,7 @@ function titleChanged(title) {
 async function remove() {
   if (live?.view.dirty && !await flush()) return;
   const what = { deck: tx('la presentació', 'the presentation'), sheet: tx('el full de càlcul', 'the spreadsheet') }[state.kind] || tx('el document', 'the document');
-  if(!confirm(tx('Vols moure '+what+' «'+state.title+'» a la paperera?','Move '+what+' “'+state.title+'” to trash?')))return;
+  if(!await (globalThis.gregalConfirm||confirm)(tx('Vols moure '+what+' «'+state.title+'» a la paperera?','Move '+what+' “'+state.title+'” to trash?')))return;
   const before=ctrl,version=live?.ui&&Math.max(live.revision||0,live.ui.version||0,live.view.version||0);
   const url='/api/docs/'+encodeURIComponent(state.id)+(version?'?version='+version:'');
   try{

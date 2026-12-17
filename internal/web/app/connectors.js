@@ -161,7 +161,7 @@
           } else if (act === 'disconnect') {
             await post('/api/mcp/disconnect', { name });
           } else if (act === 'remove') {
-            if (!window.confirm(fmt(label(T, 'mcp.removeConfirm', 'Remove {name}?'), { name }))) { el.disabled = false; return; }
+            if (!await (globalThis.gregalConfirm||confirm)(fmt(label(T, 'mcp.removeConfirm', 'Remove {name}?'), { name }))) { el.disabled = false; return; }
             await post('/api/mcp/servers?name=' + encodeURIComponent(name), null, 'DELETE');
           }
           reload();

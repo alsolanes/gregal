@@ -155,7 +155,7 @@ export async function compareDialog({api,revision,t,flush,signal,reopen}){
     const n=selection.size;
     const query=t('Recuperes només els canvis seleccionats','Recover only the selected items')+' ('+n+')? '+
       t('Es desarà una versió abans de continuar.','A recovery point will be saved first.');
-    if(!confirm(query))return;
+    if(!await (globalThis.gregalConfirm||confirm)(query))return;
     writing=true;feedback=t('Recuperant els canvis…','Recovering changes…');lock(true);
     try{
       if(!await flush())throw Error(t('Desa primer els canvis pendents.','Save pending changes first.'));

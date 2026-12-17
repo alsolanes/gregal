@@ -380,7 +380,7 @@ export const brands = {
               delete editing.colors.chart;
             }
             if (act === 'del') {
-              if (!confirm(T('brands.confirmDelete').replace('{name}', state.brands.find(x => x.id === id)?.name || id))) return;
+              if (!await (globalThis.gregalConfirm||confirm)(T('brands.confirmDelete').replace('{name}', state.brands.find(x => x.id === id)?.name || id))) return;
               state = await call('/api/brands/' + encodeURIComponent(id), { method: 'DELETE' });
               styleTag().textContent = state.brands.map(x => x.css).join('');
               this.apply();

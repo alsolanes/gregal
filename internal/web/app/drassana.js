@@ -68,7 +68,7 @@ async function loadIssues() {
 }
 
 async function act(body, confirmText) {
-  if (confirmText && !confirm(confirmText)) return;
+  if (confirmText && !await (globalThis.gregalConfirm||confirm)(confirmText)) return;
   ui.busy = true;
   render();
   try {

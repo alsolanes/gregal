@@ -385,7 +385,7 @@
           }
           card.append(element('p','',it.text));
           const change=op=>safe(async()=>{
-            if(op==='delete'&&!confirm(t('Esborres aquest comentari?','Delete this comment?')))return;
+            if(op==='delete'&&!await (globalThis.gregalConfirm||confirm)(t('Esborres aquest comentari?','Delete this comment?')))return;
             const data=await api('/comments',{op,id:it.id});
             if (serial===panelID)paint(data.items);
           });
@@ -436,12 +436,12 @@
           button('retry',t('Restaura la versió','Restore version'),safe(async()=>{
             if (!await flush() || panelID!==serial)return;
             const expected=Math.max(version,view.version||0);
-            if(!confirm(t(`Vols restaurar «${it.label}»? El contingut actual se substituirà. Desa’n una versió si el vols recuperar.`,`Restore “${it.label}”? This replaces the current content. Save a version first to keep it.`)))return;
+            if(!await (globalThis.gregalConfirm||confirm)(t(`Vols restaurar «${it.label}»? El contingut actual se substituirà. Desa’n una versió si el vols recuperar.`,`Restore “${it.label}”? This replaces the current content. Save a version first to keep it.`)))return;
             await api('/versions',{restore:it.id,base_version:expected});
             if(serial===panelID)reopen();
           }),t('Restaura','Restore')),
           button('delete',t('Esborra la versió','Delete version'),safe(async()=>{
-            if(!confirm(t(`Esborres la versió «${it.label}»?`,`Delete version “${it.label}”?`)))return;
+            if(!await (globalThis.gregalConfirm||confirm)(t(`Esborres la versió «${it.label}»?`,`Delete version “${it.label}”?`)))return;
             await api(path,null,'DELETE');load();
           })));
           const compare=button(null,t('Compara amb la versió actual','Compare with current version'),safe(async()=>{
