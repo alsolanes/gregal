@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v2.1.17 - 2026-12-17 - Vents més fiables, errors comprensibles i diàlegs propis
+
+- **Vents.** El teu missatge es desa abans que el model respongui, de manera que un reinici del servidor a mig torn ja no el perd. El que arriba al fil mentre un torn treballa (un recordatori, un missatge d’un altre dispositiu) es conserva. Els recordatoris fan servir la mateixa zona horària que el rellotge del xat.
+- **Errors comprensibles.** Quan un torn falla, el xat diu què ha passat i què s’hi pot fer (sense connexió, clau rebutjada, sense saldo, model inexistent), en la llengua de l’app. L’adreça del proveïdor i el detall tècnic queden al registre del servidor. Una fallada de xarxa ja no surt com a «Failed to fetch».
+- **Avisos del motor.** Els avisos de passos, reintents i compactació surten en anglès a qui té l’app en anglès, també a la web.
+- **Diàlegs propis.** Les preguntes de confirmació del xat, Vents, Documents, Presentacions, Marques, Fluxos i Configuració surten al diàleg de l’app en lloc del del navegador. El focus comença a Cancel·la.
+- **Agent.** Les instruccions del mode autònom ja no demanen fer preguntes que ningú respondrà, i els models amb instruccions compactes només veuen les eines que tenen. Un error del proveïdor que no té a veure amb el límit de sortida ja no desactiva aquest límit. Aturar un torn de text no el compta com una connexió tallada.
+- **Telegram.** Les ordres de sessió no toquen la conversa mentre un torn treballa.
+- **Android.** «Configuració» té el mateix nom a tot arreu, els jocs respecten l’idioma de l’app i els botons de tancar tenen descripció per als lectors de pantalla.
+
 ## v2.1.16 - 2026-12-16 - Estudi · Sorprèn-me amb IA
 
 - **Estudi de disseny.** Escriu un tema i tria «Sorprèn-me amb IA» per obtenir una direcció artística i un fons il·lustrat amb el model d’imatges configurat. Les quatre propostes comparteixen una imatge i mantenen els textos editables. El dau ràpid continua funcionant localment.
