@@ -179,13 +179,13 @@ private fun persistentFailure(e: Exception, en: Boolean, sending: Boolean): Stri
 // Scoped to the current connection by FeinaScreen. Only observe while the
 // tab is visible. A new fetch or a command invalidates the previous reader.
 @Composable
-internal fun PersistentScreen(conn: Conn, lang: String, onBack: () -> Unit) {
+internal fun PersistentScreen(conn: Conn, lang: String, seed: String? = null, onBack: () -> Unit) {
     val en = lang == "en"
     val scope = rememberCoroutineScope()
     var index by remember { mutableStateOf<PersistentIndex?>(null) }
     var selected by rememberSaveable { mutableStateOf("") }
     var detail by remember { mutableStateOf<PersistentDetail?>(null) }
-    var form by rememberSaveable { mutableStateOf(false) }
+    var form by rememberSaveable(seed) { mutableStateOf(seed != null) }
     var sending by remember { mutableStateOf(false) }
     // If the screen goes away during a POST the server can still be working.
     // Restore only the warning, never the command, approval token or result.
@@ -304,7 +304,7 @@ internal fun PersistentScreen(conn: Conn, lang: String, onBack: () -> Unit) {
         }
         when {
             current == null || selected.isNotBlank() && d == null -> Unit
-            form -> key(selected) { PersistentForm(conn, lang, current, d, sending || pending || error.isNotEmpty(), submit) }
+            form -> key(selected) { PersistentForm(conn, lang, current, d, sending || pending || error.isNotEmpty(), submit, seed.orEmpty()) }
             d != null -> PersistentProgress(lang, d, sending || pending || error.isNotEmpty() || commandError.isNotEmpty(), { form = true }, submit)
             selected.isEmpty() -> PersistentList(current, lang, ::open)
         }
@@ -349,12 +349,12 @@ private fun PersistentList(index: PersistentIndex, lang: String, open: (String) 
 @Composable
 private fun PersistentForm(
     conn: Conn, lang: String, index: PersistentIndex, previous: PersistentDetail?,
-    sending: Boolean, submit: (JSONObject) -> Unit,
+    sending: Boolean, submit: (JSONObject) -> Unit, seed: String = "",
 ) {
     val en = lang == "en"
     val spec = previous?.spec
     var scope by rememberSaveable { mutableStateOf(spec?.scope ?: "draft") }
-    var task by rememberSaveable { mutableStateOf(spec?.task.orEmpty()) }
+    var task by rememberSaveable { mutableStateOf(spec?.task ?: seed) }
     var criteria by rememberSaveable { mutableStateOf(spec?.criteria?.joinToString("\n").orEmpty()) }
     var minutes by rememberSaveable { mutableStateOf(minOf(index.maxMinutes, spec?.minutes ?: 30).toString()) }
     var rounds by rememberSaveable { mutableStateOf(minOf(index.maxRounds, spec?.rounds ?: 4).toString()) }

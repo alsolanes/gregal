@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.CloseFullscreen
@@ -126,6 +127,8 @@ internal fun VentsChatHeader(
     faceSlot: Modifier? = null,
     /** «Fons del xat» al «…» (WindChatLook.kt). */
     onWallpaper: (() -> Unit)? = null,
+    /** «Tasca persistent» al «…»: obre Feina → Persistent amb el que hi ha escrit. */
+    onPersistent: (() -> Unit)? = null,
     /** «Treballa sol» al «…» (WindAutonomy.kt); [autonomous] diu si ja hi és. */
     autonomous: Boolean = false,
     onAutonomy: (() -> Unit)? = null,
@@ -192,7 +195,7 @@ internal fun VentsChatHeader(
                 ChatActionsMenu(lang, more, { more = false }, onProfile,
                     onSessions = onSessions, onWiki = onWiki, onComputer = onComputer, onWallpaper = onWallpaper,
                     autonomous = autonomous, onAutonomy = onAutonomy, access = access, onPerm = onPerm,
-                    onTransfer = onTransfer, onCode = onCode)
+                    onTransfer = onTransfer, onCode = onCode, onPersistent = onPersistent)
             }
         }
     }
@@ -216,6 +219,7 @@ internal fun ChatActionsMenu(
     onAutonomy: (() -> Unit)? = null,
     access: String? = null,
     onPerm: (() -> Unit)? = null,
+    onPersistent: (() -> Unit)? = null,
     onTransfer: (() -> Unit)? = null,
     onCode: (() -> Unit)? = null,
 ) {
@@ -229,7 +233,7 @@ internal fun ChatActionsMenu(
         }
         // Les files tanquen el menú elles mateixes: DropdownMenuItem no ho fa sol.
         ChatActionsItems(lang, onDismiss, onProfile, onSessions, onWiki, onComputer, onWallpaper,
-            autonomous, onAutonomy, access, onPerm, onTransfer)
+            autonomous, onAutonomy, access, onPerm, onTransfer = onTransfer, onPersistent = onPersistent)
     }
 }
 
@@ -246,6 +250,7 @@ internal fun ChatActionsItems(
     onAutonomy: (() -> Unit)? = null,
     access: String? = null,
     onPerm: (() -> Unit)? = null,
+    onPersistent: (() -> Unit)? = null,
     onTransfer: (() -> Unit)? = null,
 ) {
     val settings = onWallpaper != null || onAutonomy != null || (onPerm != null && access != null)
@@ -253,6 +258,9 @@ internal fun ChatActionsItems(
     if (onSessions != null) GregalMenuItem(tr(lang, "app.vents.menu.threads"), { close(); onSessions() }, icon = Icons.Rounded.Forum)
     if (onWiki != null) GregalMenuItem(tr(lang, "app.vents.menu.wiki"), { close(); onWiki() }, icon = Icons.Rounded.AutoStories)
     if (onComputer != null) GregalMenuItem(tr(lang, "app.computer.name"), { close(); onComputer() }, icon = Icons.Rounded.Computer)
+    // Una feina gran que corre al servidor fins que passa la revisió (com el «Persistent» del compositor web).
+    if (onPersistent != null) GregalMenuItem(tr(lang, "app.persistent.menu"), { close(); onPersistent() }, icon = Icons.Rounded.AllInclusive,
+        modifier = Modifier.testTag("chat-menu-persistent"))
     // El permís passa a «Permisos» amb el nivell a la dreta: «Permís d'Actua ·
     // Edicions automàtiques» era una frase sencera dins d'una fila.
     if (settings || onTransfer != null) MenuDivider()

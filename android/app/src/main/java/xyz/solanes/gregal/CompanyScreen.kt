@@ -1906,6 +1906,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             onWallpaper = { wallpaperOpen = true },
             autonomous = auto,
             onAutonomy = { if (auto) vm.setWindAutonomous(wind.id, false) else askAuto = true },
+            // Les tasques persistents corren al servidor: al mòbil sol no n'hi ha.
+            onPersistent = if (vm.conn.value.local) null else ({ vm.openPersistent(fieldState.value.text) }),
             access = st.access, onPerm = { showPerm = true },
             modifier = Modifier.align(Alignment.TopCenter))
         // Mentre la cara de la portada hi vola, la del xat l'espera amagada al forat i després baixa al seu lloc.

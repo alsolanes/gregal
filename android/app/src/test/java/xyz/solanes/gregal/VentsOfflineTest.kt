@@ -14,6 +14,18 @@ import java.net.SocketTimeoutException
 
 @RunWith(RobolectricTestRunner::class)
 class VentsOfflineTest {
+    @Test fun oneFailedCallDoesNotMeanOffline() {
+        val now = 1_000_000L
+        // El servidor respon: l'error era d'un moment i no es passa a la còpia del mòbil.
+        assertTrue(OfflineLogic.staysOnline(true, listOf(now), now))
+        // No respon: ara sí.
+        assertFalse(OfflineLogic.staysOnline(false, listOf(now), now))
+        // Respon però les crides fallen una vegada i una altra: no s'insisteix a cegues.
+        assertFalse(OfflineLogic.staysOnline(true, listOf(now - 30_000, now - 20_000, now - 10_000, now), now))
+        // Les alarmes velles no compten.
+        assertTrue(OfflineLogic.staysOnline(true, listOf(now - 300_000, now - 200_000, now - 100_000, now), now))
+    }
+
     @get:Rule val tmp = TemporaryFolder()
 
     private fun msg(from: String, text: String, ts: Long = 0L, kind: String = "", streaming: Boolean = false) =
