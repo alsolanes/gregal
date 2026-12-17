@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Android · «s’enviarà quan torni la connexió» amb connexió.** Un sol error de xarxa (una connexió que el túnel havia tancat, un 502 d’un moment) feia passar l’app a «sense connexió» i deixava el missatge a la cua. Ara abans es pregunta al servidor si hi és: si respon, el missatge surt de seguida. Quan de debò no hi és, es torna a provar al cap de 3 segons en lloc de 8.
+- **Android · Tasca persistent des del xat.** Al «…» d’un xat hi ha «Tasca persistent»: obre Feina → Persistent amb el que tenies escrit, per engegar una feina gran que corre al servidor fins que passa la revisió.
+
 ## v2.1.17 - 2026-12-17 - Vents més fiables, errors comprensibles i diàlegs propis
 
 - **Vents.** El teu missatge es desa abans que el model respongui, de manera que un reinici del servidor a mig torn ja no el perd. El que arriba al fil mentre un torn treballa (un recordatori, un missatge d’un altre dispositiu) es conserva. Els recordatoris fan servir la mateixa zona horària que el rellotge del xat.

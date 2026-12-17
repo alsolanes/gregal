@@ -752,6 +752,12 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * Una part de la barra de baix (BottomNav.kt) des de qualsevol pantalla:
      * torna a la portada, l'arrel, amb aquella part oberta.
      */
+    /** El text amb què s'obre el formulari de Persistent (del compositor); null = cap petició pendent. */
+    private val _persistentSeed = MutableStateFlow<String?>(null)
+    internal val persistentSeed: StateFlow<String?> = _persistentSeed.asStateFlow()
+    internal fun openPersistent(task: String) { _persistentSeed.value = task.trim(); go(Screen.Feina) }
+    internal fun persistentSeedUsed() { _persistentSeed.value = null }
+
     internal fun openTab(dest: String) {
         if (dest == NavDest.Code) { codeInVents(); return }
         _backStack.value = emptyList()
@@ -4610,7 +4616,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         clearNotice()
         reloadOutbox(source)
         store.windsRaw()?.let { showCachedWinds(it) }
-        goOffline(source)
+        markOffline(source)
         onOk()
         _ventsOpen.value?.takeIf { it.startsWith("wind:") }?.let { loadWindChat(it.substringAfter(':')) }
     }
@@ -4628,7 +4634,31 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         notify(appText("app.status.company", e.message.orEmpty()))
     }
 
+    private var offlineCheck: Job? = null
+    private var falseAlarms = emptyList<Long>()
+
+    /**
+     * Una crida ha fallat com si el servidor no hi fos. Un sol error no ho
+     * demostra: una connexió reutilitzada que el túnel ja havia tancat o un
+     * 502 d'un moment donaven «s'enviarà quan torni la connexió» amb la xarxa
+     * bé. Abans de passar a la còpia del mòbil es pregunta al servidor; si
+     * respon, l'app segueix connectada i el que hagi quedat a la cua surt.
+     */
     private fun goOffline(source: Conn) {
+        if (source.local || _conn.value != source) return
+        if (_offline.value) { startProbe(source); return }
+        if (offlineCheck?.isActive == true) return
+        offlineCheck = viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { pingServer(source.host, source.port, source.token) }
+            if (_conn.value != source) return@launch
+            // Si respon però les crides segueixen fallant (tres cops en un minut), no s'insisteix a cegues.
+            val now = System.currentTimeMillis()
+            falseAlarms = falseAlarms.filter { now - it < OfflineLogic.ALARM_WINDOW_MS } + now
+            if (OfflineLogic.staysOnline(ok, falseAlarms, now)) { reloadOutbox(source); flushOutbox() } else markOffline(source)
+        }
+    }
+
+    private fun markOffline(source: Conn) {
         if (source.local || _conn.value != source) return
         if (!_offline.value) {
             _offline.value = true
@@ -4644,7 +4674,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         if (probeJob?.isActive == true) return
         watchNetwork()
         probeJob = viewModelScope.launch {
-            var wait = 8_000L
+            var wait = 3_000L
             while (_offline.value && _conn.value == source) {
                 delay(wait)
                 val ok = withContext(Dispatchers.IO) { pingServer(source.host, source.port, source.token) }

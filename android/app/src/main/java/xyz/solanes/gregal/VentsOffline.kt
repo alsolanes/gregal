@@ -120,6 +120,18 @@ fun isUnreachable(e: Throwable?): Boolean {
 /** Lògica pura (sense Android) per als tests de la JVM. */
 object OfflineLogic {
     const val CHAT_KEEP = 60
+    /** Falses alarmes que s'accepten en [ALARM_WINDOW_MS] abans de donar el servidor per perdut. */
+    const val ALARM_LIMIT = 3
+    const val ALARM_WINDOW_MS = 60_000L
+
+    /**
+     * Una crida ha fallat com si no hi hagués servidor i se li ha preguntat
+     * si hi és. Si respon, l'error era d'un moment i l'app segueix connectada;
+     * si respon però les crides fallen una vegada i una altra, no s'insisteix.
+     * [alarms] són els moments de les comprovacions recents, aquesta inclosa.
+     */
+    fun staysOnline(serverAnswers: Boolean, alarms: List<Long>, now: Long): Boolean =
+        serverAnswers && alarms.count { now - it < ALARM_WINDOW_MS } <= ALARM_LIMIT
     /** Un recordatori que no s'ha pogut confirmar en 12 h ja no s'avisa. */
     const val STALE_MS = 12 * 3600_000L
     /** Els ids avisats es recorden 3 dies (prou per deduplicar el que el servidor dispari tard). */

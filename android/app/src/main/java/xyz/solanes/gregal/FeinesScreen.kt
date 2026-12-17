@@ -120,6 +120,10 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val lang by vm.idioma.collectAsState()
     val origin by vm.conn.collectAsState()
     var persistent by rememberSaveable(origin) { mutableStateOf(false) }
+    // «Tasca persistent» des d'un xat: s'obre la pestanya amb el formulari i el text ja posat.
+    val seed by vm.persistentSeed.collectAsState()
+    var seedTask by rememberSaveable(origin) { mutableStateOf<String?>(null) }
+    LaunchedEffect(seed) { seed?.let { seedTask = it; persistent = true; vm.persistentSeedUsed() } }
     val tabs = androidx.compose.runtime.key(origin) { androidx.compose.runtime.saveable.rememberSaveableStateHolder() }
     val tasks by vm.windTasks.collectAsState()
     val tasksError by vm.windTasksError.collectAsState()
@@ -158,7 +162,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
                 if (persistent) {
                     tabs.SaveableStateProvider("persistent") {
-                        key(origin) { PersistentScreen(origin, lang, onBack = { persistent = false }) }
+                        key(origin) { PersistentScreen(origin, lang, onBack = { persistent = false; seedTask = null }, seed = seedTask) }
                     }
                     return@Column
                 }

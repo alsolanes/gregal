@@ -42,7 +42,8 @@ val STR_APP_CA: Map<String, String> = mapOf(
     "app.photo.save" to "Desa",
     "app.photo.failed" to "No s’ha pogut canviar la foto del vent: %s",
     // Treballa sol (WindAutonomy.kt).
-    "app.autonomous.menu" to "Treballa sol",
+    "app.autonomous.menu" to "Treballa sol",
+    "app.persistent.menu" to "Tasca persistent",
     "app.autonomous.title" to "Deixar que %s treballi sol?",
     "app.autonomous.what" to "En aquesta conversa no et demanarà permís per a cada pas ni et farà preguntes: decidirà ell i al final et dirà què ha suposat. És per fer un projecte sencer d’una tirada.",
     "app.autonomous.still" to "Continuarà preguntant abans d’instal·lar programes, esborrar fora del projecte, publicar una web en públic per primer cop o obrir-la a internet, i quan ho diguin les teves regles.",
@@ -2009,7 +2010,8 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "app.photo.save" to "Save",
     "app.photo.failed" to "Could not change the wind’s photo: %s",
     // Work on its own (WindAutonomy.kt).
-    "app.autonomous.menu" to "Work on its own",
+    "app.autonomous.menu" to "Work on its own",
+    "app.persistent.menu" to "Persistent task",
     "app.autonomous.title" to "Let %s work on its own?",
     "app.autonomous.what" to "In this conversation it won’t ask your permission for each step or ask you questions: it decides, and at the end it tells you what it assumed. It’s for building a whole project in one go.",
     "app.autonomous.still" to "It will still ask before installing software, deleting outside the project, publishing a website publicly for the first time or opening it to the internet, and whenever your rules say so.",
