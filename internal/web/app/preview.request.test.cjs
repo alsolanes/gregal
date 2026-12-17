@@ -8,7 +8,7 @@ const appDir = __dirname;
 const previewSource = fs.readFileSync(path.join(appDir, 'preview.js'), 'utf8');
 const artifactSource = fs.readFileSync(path.join(appDir, 'web-artifact.js'), 'utf8');
 const markdownSource = fs.readFileSync(path.join(appDir, 'md.js'), 'utf8');
-const indexSource = fs.readFileSync(path.join(appDir, '../index.html'), 'utf8');
+const indexSource = (fs.readFileSync(path.join(appDir, '../index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(appDir, '../app/main.js'), 'utf8'));
 
 function previewFixture() {
   const elements = new Map();

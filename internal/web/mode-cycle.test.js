@@ -14,7 +14,7 @@ test('Tab cycles Ask, Plan and Act and returns from an unknown mode to Ask', () 
 });
 
 test('the mode picker and special-mode chip follow the session mode', () => {
-  const source = fs.readFileSync(__dirname + '/index.html', 'utf8');
+  const source = (fs.readFileSync(__dirname + '/index.html', 'utf8') + '\n' + fs.readFileSync(__dirname + '/app/main.js', 'utf8'));
   const start = source.indexOf('function paintMode(mode)');
   const end = source.indexOf('// El menú de permisos', start);
   assert.ok(start >= 0 && end > start);

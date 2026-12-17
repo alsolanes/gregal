@@ -11,7 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const doc = fs.readFileSync(path.join(__dirname, "..", "..", "docs", "identitat.md"), "utf8");
-const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+const html = (fs.readFileSync(path.join(__dirname, "index.html"), "utf8") + '\n' + fs.readFileSync(path.join(__dirname, "app/main.js"), "utf8"));
 
 // paleta: nom → hex, de la taula "## Paleta".
 function paleta() {

@@ -27,7 +27,7 @@ function makeElement() {
 }
 
 function loadTurnStatus() {
-  const source = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const source = (fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'app/main.js'), 'utf8'));
   const elements = new Map(['turnBar', 'turnTimer', 'queueList', 'send', 'statusDot', 'speedReadout'].map(id => [id, makeElement()]));
   elements.get('queueList').querySelectorAll = () => [];
   const sandbox = {
@@ -96,7 +96,7 @@ test('error return to idle clears the timer text and hides an otherwise empty ba
 });
 
 test('returning to the chat replays an interaction that arrived while another view was open', () => {
-  const source = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const source = (fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'app/main.js'), 'utf8'));
   const resume = extractFunction(source, 'resumePendingInteraction', 'onSessionSwitch');
   const seen = [];
   const pendingInteractions = new Map([['default', { event: 'question_request', value: { query: 'Which option?' } }]]);

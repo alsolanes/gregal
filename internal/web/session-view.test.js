@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 test('session views preserve node identity, scroll position and per-session work state', () => {
-  const source = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const source = (fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'app/main.js'), 'utf8'));
   const start = source.indexOf('const sessionViews = new Map();');
   const end = source.indexOf('function onSessionSwitch(', start);
   const main = { childNodes:[], scrollTop:0, scrollHeight:900, classList:{remove(){}}, replaceChildren(...nodes){this.childNodes=nodes;} };

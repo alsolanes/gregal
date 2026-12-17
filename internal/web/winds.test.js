@@ -52,7 +52,7 @@ function byText(root, selector, text) { return root.querySelectorAll(selector).f
 // The old «Fem lloc…» desk was hidden behind the workspace (winds-workspace.js)
 // and still shipped; only the scripts the workspace needs stay in #ventsPage.
 test('the legacy wind page is gone: #ventsPage only loads the scripts the workspace uses',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
+  const html=(fs.readFileSync(path.join(__dirname,'index.html'),'utf8') + '\n' + fs.readFileSync(path.join(__dirname,'app/main.js'),'utf8'));
   assert.ok(!html.includes('winds-page'),'no .winds-page markup');
   const pane=html.slice(html.indexOf('<section class="workspace-page" id="ventsPage"'),html.indexOf('<section class="workspace-page" id="racoPage"'));
   assert.deepEqual(pane.match(/<[\w-]+/g),['<section','<script','<script','<script']);
