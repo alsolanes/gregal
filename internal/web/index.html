@@ -1030,6 +1030,9 @@ body:not(.working) .spin { animation:none; }
 .ask-form label { display:flex; flex-direction:column; gap:8px; font-size:var(--t2); line-height:1.4; }
 .ask-form input { padding:8px 10px; border-radius:var(--r-lg); border:1px solid var(--line-hi); background:transparent; color:inherit; font:inherit; }
 .ask-actions { display:flex; justify-content:flex-end; gap:8px; }
+.ask-text { margin:0; font-size:var(--t2); line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
+.ask-actions button.danger[type=submit] { background:var(--red); border-color:var(--red); color:#fff; }
+.ask-dialog::backdrop { background:rgba(0,0,0,.45); }
 .ask-actions button[type=submit] { background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); }
 .collective-toast { position:fixed; left:50%; top:72px; transform:translateX(-50%); background:var(--panel); border:1px solid var(--line-hi); padding:10px 16px; border-radius:var(--r-lg); z-index:9999; max-width:min(560px, 90vw); box-shadow:0 8px 28px rgba(0,0,0,.28); font-size:var(--t2); }
 .pf-check { position:relative; flex:0 0 auto; width:40px; height:22px; cursor:pointer; }
@@ -2558,7 +2561,7 @@ async function loadJobsPage() {
       catch (e) { showJobNotice(gregalT('jobs.runFailed') + (e.message || e)); }
     });
     box.querySelectorAll('[data-job-delete]').forEach(b => b.onclick = async () => {
-      if (!confirm(gregalT('jobs.confirmDelete'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(gregalT('jobs.confirmDelete'))) return;
       try { await jobAction('/api/jobs/delete', {id:b.dataset.jobDelete}); await loadJobsPage(); }
       catch (e) { showJobNotice(gregalT('jobs.deleteFailed') + (e.message || e)); }
     });
@@ -4033,7 +4036,7 @@ async function setPermMode(next, confirmed = false) {
   // Els noms dels menús antics (preferències desades, integradors).
   next = ({manual:'edits', accept:'edits', review:'edits', auto:'full'})[next] || next;
   const permName = mode => gregalT((PERMS.find(x => x[0] === mode) || PERMS[1])[1]);
-  if (next === 'full' && state.mode !== 'autonomous' && !confirmed && !confirm(gregalT('perm.confirmFull'))) return false;
+  if (next === 'full' && state.mode !== 'autonomous' && !confirmed && !await (globalThis.gregalConfirm||confirm)(gregalT('perm.confirmFull'))) return false;
   try {
     const r = await api('/api/access', {method:'POST', body:JSON.stringify({access: next})});
     if (!r.ok) throw new Error(await r.text());
@@ -4105,7 +4108,7 @@ $('planFirst').onclick = () => setMode(uiMode(state.mode) === 'plan' ? 'act' : '
 document.querySelectorAll('[data-special-mode]').forEach(b => { b.onclick = () => setMode(b.dataset.specialMode); });
 $('parallelBtn').onclick = () => doParallel();
 $('rewindBtn').onclick = async () => {
-  if (!confirm(gregalT('rewind.confirm'))) return;
+  if (!await (globalThis.gregalConfirm||confirm)(gregalT('rewind.confirm'))) return;
   try {
     const r = await api('/api/rewind', {method:'POST', body:'{}'}).then(r => r.json());
     activityItem('rewind', gregalT('act.desfets'), rewindSummary(r.summary), 'ok');
@@ -5612,7 +5615,7 @@ async function toggleProv(force) {
       save.onclick=async()=>{save.disabled=true;const msg=await pact('key',{name:p.name,key:ki.value.trim()});if(msg.startsWith('error:')){feedback.dataset.state='bad';feedback.textContent=msg;save.disabled=false;return;}sys(msg);ed.remove();toggleProv(true);refresh();};
       row.after(ed); ki.focus();
     };
-    const rb=document.createElement('button');rb.textContent=en?'Delete':'Esborra';rb.className='danger';rb.onclick=async()=>{if(confirm((en?'Delete ':'Esborrar ')+p.name+'?')){sys(await pact('rm',{name:p.name}));toggleProv(true);}};
+    const rb=document.createElement('button');rb.textContent=en?'Delete':'Esborra';rb.className='danger';rb.onclick=async()=>{if(await (globalThis.gregalConfirm||confirm)((en?'Delete ':'Esborrar ')+p.name+'?')){sys(await pact('rm',{name:p.name}));toggleProv(true);}};
     const badge=document.createElement('span');badge.className='prov-badge';badge.setAttribute('aria-hidden','true');
     badge.textContent=p.name.slice(0,1).toUpperCase();
     badge.style.setProperty('--tone',[...p.name].reduce((n,c)=>(n*31+c.charCodeAt(0))%360,7));

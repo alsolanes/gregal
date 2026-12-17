@@ -487,7 +487,7 @@ export const sessions = {
   },
   async close(id) {
     const session = this._lastList.find(s => s.id === id);
-    if (session && session.busy && !confirm(T('sessions.closeBusyConfirm'))) return;
+    if (session && session.busy && !await (globalThis.gregalConfirm||confirm)(T('sessions.closeBusyConfirm'))) return;
     try {
       await j('/api/sessions/close', { method: 'POST', body: JSON.stringify({ id }) });
     } catch (e) {
@@ -594,7 +594,7 @@ export const changes = {
     kill.textContent = T('changes.discardFile');
     kill.onclick = async e => {
       e.preventDefault(); e.stopPropagation();
-      if (!confirm(T('changes.confirmDiscard') + f.path + '?')) return;
+      if (!await (globalThis.gregalConfirm||confirm)(T('changes.confirmDiscard') + f.path + '?')) return;
       await this.discard({ path: f.path });
     };
     head.appendChild(kill);

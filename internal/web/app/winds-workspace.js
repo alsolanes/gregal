@@ -1216,13 +1216,13 @@
    for(const w of g.winds){const row=el('label','vw-tidy-row');const r=el('input');r.type='radio';r.name=name;r.value=w.id;r.checked=w.id===keep;r.onchange=()=>{keep=w.id;go.textContent=t('Ajunta-les a ','Merge into ')+(g.winds.find(x=>x.id===keep)?.name||'');};const ww=state.winds.find(x=>x.id===w.id);const txt=el('span','');txt.append(el('strong','',w.name),el('small','',tidyLine(w)));row.append(r);if(ww)row.append(face(ww));row.append(txt);box.append(row);}
    const go=btn(t('Ajunta-les a ','Merge into ')+(g.winds.find(x=>x.id===keep)?.name||''),async()=>{
     const others=g.winds.filter(w=>w.id!==keep);const into=g.winds.find(w=>w.id===keep);
-    if(!confirm(t('Tot el de ','Everything from ')+others.map(w=>w.name).join(', ')+t(' passarà a ',' will move into ')+into.name+t('. Després s’arxivaran (es poden recuperar). Endavant?','. Then they will be archived (they can be restored). Go ahead?')))return;
+    if(!await (globalThis.gregalConfirm||confirm)(t('Tot el de ','Everything from ')+others.map(w=>w.name).join(', ')+t(' passarà a ',' will move into ')+into.name+t('. Després s’arxivaran (es poden recuperar). Endavant?','. Then they will be archived (they can be restored). Go ahead?')))return;
     go.disabled=true;status.textContent=t('Ajuntant…','Merging…');
     try{for(const o of others)await call('/api/winds/tidy','POST',{action:'merge',keep,from:o.id});status.textContent=t('Fet.','Done.');await reload();}catch(e){status.textContent=e.message||String(e);go.disabled=false;}
    },'vw-primary');
    box.append(go);body.append(box);
   }
-  const archiveList=(title,list)=>{if(!list.length)return;const box=el('section','vw-tidy-group');box.append(el('h3','',title));for(const w of list){const row=el('div','vw-tidy-row');const ww=state.winds.find(x=>x.id===w.id);if(ww)row.append(face(ww));const txt=el('span','');txt.append(el('strong','',w.name),el('small','',tidyLine(w)));row.append(txt,btn(t('Arxiva','Archive'),async()=>{if(!confirm(t('S’arxivarà ','Archive ')+w.name+t(' (es pot recuperar des de la biblioteca). Endavant?',' (it can be restored from the library)?')))return;try{await call('/api/winds/tidy','POST',{action:'archive',id:w.id});await reload();}catch(e){status.textContent=e.message||String(e);}}));box.append(row);}body.append(box);};
+  const archiveList=(title,list)=>{if(!list.length)return;const box=el('section','vw-tidy-group');box.append(el('h3','',title));for(const w of list){const row=el('div','vw-tidy-row');const ww=state.winds.find(x=>x.id===w.id);if(ww)row.append(face(ww));const txt=el('span','');txt.append(el('strong','',w.name),el('small','',tidyLine(w)));row.append(txt,btn(t('Arxiva','Archive'),async()=>{if(!await (globalThis.gregalConfirm||confirm)(t('S’arxivarà ','Archive ')+w.name+t(' (es pot recuperar des de la biblioteca). Endavant?',' (it can be restored from the library)?')))return;try{await call('/api/winds/tidy','POST',{action:'archive',id:w.id});await reload();}catch(e){status.textContent=e.message||String(e);}}));box.append(row);}body.append(box);};
   archiveList(t('Semblen de prova','Look like tests'),rep.test);
   archiveList(t('Sense cap ús','Never used'),rep.unused);
   if(!rep.groups.length&&!rep.test.length&&!rep.unused.length)body.append(el('p','',t('Tot en ordre: no hi ha duplicats ni vents de prova.','All tidy: no duplicates or test winds.')));
@@ -1493,7 +1493,7 @@ async function openWikiPage(p){
   const meta=wikiMeta(full);if(meta)d.append(el('p','vw-muted',meta));
   const body=el('div','vw-result-text');
   if(root.gregalMD)body.innerHTML=root.gregalMD.render(full.cos||'');else body.textContent=full.cos||'';
-  d.append(body,btn(t('Esborra la pàgina','Delete page'),async()=>{if(!confirm(t('Esborrar aquesta pàgina de la wiki?','Delete this wiki page?')))return;await call('/api/winds/wiki/'+encodeURIComponent(p.nom),'DELETE');d.close();route('wiki');},'vw-archive'));
+  d.append(body,btn(t('Esborra la pàgina','Delete page'),async()=>{if(!await (globalThis.gregalConfirm||confirm)(t('Esborrar aquesta pàgina de la wiki?','Delete this wiki page?')))return;await call('/api/winds/wiki/'+encodeURIComponent(p.nom),'DELETE');d.close();route('wiki');},'vw-archive'));
 }
 // Resumeix la conversa oberta en una pàgina; si ja en tenia, el servidor l'actualitza.
 async function summarizeToWiki(){
@@ -1508,7 +1508,7 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
  // Cada feina diu qui hi ha treballat, quan, en quin projecte i què ha deixat.
  // Una feina que ja no treballa es pot treure del tauler (DELETE /api/winds/tasks).
  function taskGone(task){return !!task?.id&&!task.live&&['done','completed','failed','cancelled','interrupted'].includes(task.status);}
- async function removeTask(task,after){if(!confirm(t('Treure «','Remove “')+(task.task||t('aquesta feina','this task'))+t('» del tauler? Se n’esborra l’historial; els fitxers que ha fet es queden on són.','” from the board? Its history is deleted; the files it made stay where they are.')))return;try{await call('/api/winds/tasks?id='+encodeURIComponent(task.id),'DELETE');state.tasks=state.tasks.filter(x=>x.id!==task.id);if(after)after();else render();}catch(e){fail(e);}}
+ async function removeTask(task,after){if(!await (globalThis.gregalConfirm||confirm)(t('Treure «','Remove “')+(task.task||t('aquesta feina','this task'))+t('» del tauler? Se n’esborra l’historial; els fitxers que ha fet es queden on són.','” from the board? Its history is deleted; the files it made stay where they are.')))return;try{await call('/api/winds/tasks?id='+encodeURIComponent(task.id),'DELETE');state.tasks=state.tasks.filter(x=>x.id!==task.id);if(after)after();else render();}catch(e){fail(e);}}
  // Un encàrrec («enc-…», el porta un vent en segon pla) s'obre al xat del vent, on «Més opcions / Encàrrecs» mostra el resultat i «Reprèn».
  function openTaskItem(task){if(String(task.id||'').startsWith('enc-')){const w=state.winds.find(x=>'wind:'+x.id===task.thread);if(w){talkTo(w).catch(fail);return;}}state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
  function taskList(items,parent=content){for(const task of items){const row=btn('',()=>openTaskItem(task),'vw-task-row');

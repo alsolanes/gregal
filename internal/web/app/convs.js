@@ -752,7 +752,7 @@ export const convs = {
   },
   async esborraMissing(list, folders = []) {
     const tpl = gregalT('conv.missing.confirm') || 'Delete {n} conversations whose folders no longer exist? This cannot be undone.';
-    if (!confirm(tpl.replace('{n}', list.length))) return;
+    if (!await (globalThis.gregalConfirm||confirm)(tpl.replace('{n}', list.length))) return;
     const failed = [];
     // Les carpetes només s'obliden de la llista (el servidor ho refusa si encara existeixen).
     for (const p of folders) {
@@ -771,7 +771,7 @@ export const convs = {
     const c = this.items.find(x => x.name === name);
     const title = c ? (c.title || c.name) : name;
     const confirmTpl = gregalT('conv.delete.confirm') || 'Delete “{title}”? This cannot be undone.';
-    if (!confirm(confirmTpl.replace('{title}', title))) return;
+    if (!await (globalThis.gregalConfirm||confirm)(confirmTpl.replace('{title}', title))) return;
     try {
       const r = await G().api('/api/sessions?name=' + encodeURIComponent(name), { method: 'DELETE' });
       if (!r.ok) { G().sys((gregalT('conv.delete.error') || 'Could not delete: ') + await r.text()); return; }

@@ -396,7 +396,7 @@
       if (out) { n.pinned = out.pinned; n.updated = out.updated; await loadList(); paintNote(); }
     }, icon('star'));
     const del = btn('qn-icon', t('Esborra la nota', 'Delete note'), async () => {
-      if (!confirm(t('Vols esborrar aquesta nota?', 'Delete this note?'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(t('Vols esborrar aquesta nota?', 'Delete this note?'))) return;
       clearTimeout(S.timer); S.dirty = false;
       await call('/api/notes', { action: 'delete', id: n.id }).catch(e => say(e.message, true));
       S.note = null;
