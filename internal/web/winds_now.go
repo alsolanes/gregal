@@ -21,11 +21,20 @@ func windNowBrief() string {
 	return "\n\nNOW: today's date and the exact time are in brackets at the end of the user's latest message ([time now: …]). Any date, weekday, month or relative day (today, tomorrow, yesterday, this weekend) you mention must come from there — never guess or compute it from memory."
 }
 
-func madridTime(t time.Time) time.Time {
+// windZone és la zona horària en què l'assistent parla de l'hora: la de
+// l'etiqueta [time now] i, per tant, la de les hores que el model torna a
+// escriure (un recordatori «a les 09:00»). Tot el que llegeix o escriu una
+// hora per al model ha de passar per aquí; si no, en un servidor en UTC el
+// model veu una hora i el recordatori sona en una altra.
+func windZone() *time.Location {
 	if loc, err := time.LoadLocation("Europe/Madrid"); err == nil {
-		return t.In(loc)
+		return loc
 	}
-	return t
+	return time.Local
+}
+
+func madridTime(t time.Time) time.Time {
+	return t.In(windZone())
 }
 
 // windClockTag és la data i l'hora exactes, enganxades al final del missatge

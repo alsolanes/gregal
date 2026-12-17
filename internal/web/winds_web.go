@@ -98,12 +98,82 @@ func saveWindHistoryTo(s *Server, w companion.Wind, name string, history []llm.M
 	return err
 }
 
-// commitWindTurn publishes only to the session and generation the turn read.
-func (s *Server) commitWindTurn(wind companion.Wind, hist *windHistoryEntry, gen uint64, history []llm.Message) ([]llm.Message, error) {
+// windTurnRead és el que un torn ha llegit del fil en començar: la generació
+// i una còpia dels missatges. En desar, serveix per saber què hi ha entrat
+// mentre el model treballava.
+type windTurnRead struct {
+	gen  uint64
+	snap []llm.Message
+}
+
+// readWindTurn fa la foto del fil amb hist.mu agafat (lectura o escriptura).
+func readWindTurn(hist *windHistoryEntry) windTurnRead {
+	return windTurnRead{gen: hist.gen, snap: append([]llm.Message(nil), hist.messages...)}
+}
+
+func sameWindMessage(a, b llm.Message) bool {
+	return a.Role == b.Role && a.ID == b.ID && a.Ts == b.Ts && a.Kind == b.Kind && a.Content == b.Content
+}
+
+// windAppendedSince torna el que s'ha afegit al fil des de la foto. ok és
+// fals si la foto ja no s'hi reconeix (el fil s'ha buidat o substituït).
+func windAppendedSince(snap, cur []llm.Message) (extra []llm.Message, ok bool) {
+	if len(snap) == 0 {
+		return cur, true
+	}
+	last := snap[len(snap)-1]
+	for i := len(cur) - 1; i >= 0; i-- {
+		if sameWindMessage(cur[i], last) {
+			return cur[i+1:], true
+		}
+	}
+	return nil, false
+}
+
+// startWindTurn desa el missatge de la persona al fil abans de cridar el
+// model. Un torn pot durar minuts: si el servidor es reinicia entremig (una
+// actualització, una caiguda), el missatge ja és al disc i no es perd sense
+// rastre. Torna la foto nova del fil. Si el fil ha canviat des de la foto, no
+// toca res (false) i el missatge es desa al final, com abans.
+func (s *Server) startWindTurn(wind companion.Wind, hist *windHistoryEntry, read windTurnRead, base []llm.Message, msg llm.Message) (windTurnRead, bool) {
 	hist.mu.Lock()
 	defer hist.mu.Unlock()
-	if hist.gen != gen {
+	extra, ok := windAppendedSince(read.snap, hist.messages)
+	if hist.gen != read.gen || !ok || len(extra) > 0 {
+		return read, false
+	}
+	next := append(append([]llm.Message(nil), base...), msg)
+	if err := saveWindHistoryTo(s, wind, hist.name, next); err != nil {
+		return read, false
+	}
+	hist.messages = podaHistorialVent(next)
+	hist.gen++
+	return readWindTurn(hist), true
+}
+
+// commitWindTurn desa el torn al fil que va llegir. history és el que el torn
+// va llegir (els primers keep missatges) més el que hi ha afegit. Un torn pot
+// durar minuts i, entremig, al fil hi entren coses que no són seves (un
+// recordatori, una nota de memòria, un encàrrec): es conserven, davant del
+// torn, en lloc de trepitjar-les o de llençar el torn. Només si el fil s'ha
+// buidat o esborrat mentrestant el torn no es desa.
+func (s *Server) commitWindTurn(wind companion.Wind, hist *windHistoryEntry, read windTurnRead, keep int, history []llm.Message) ([]llm.Message, error) {
+	hist.mu.Lock()
+	defer hist.mu.Unlock()
+	extra, ok := windAppendedSince(read.snap, hist.messages)
+	// Buidat o esborrat a mig torn: la generació ha canviat i la foto ja no
+	// s'hi reconeix (o era buida i el fil també ho és ara).
+	if hist.gen != read.gen && (!ok || len(read.snap)+len(hist.messages) == 0) {
 		return append([]llm.Message(nil), hist.messages...), nil
+	}
+	if len(extra) > 0 {
+		if keep > len(history) {
+			keep = len(history)
+		}
+		merged := make([]llm.Message, 0, len(history)+len(extra))
+		merged = append(merged, history[:keep]...)
+		merged = append(merged, extra...)
+		history = append(merged, history[keep:]...)
 	}
 	if err := saveWindHistoryTo(s, wind, hist.name, history); err != nil {
 		return nil, err

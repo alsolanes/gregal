@@ -172,7 +172,7 @@ func continuaTallatDe(ctx context.Context, clau string, msgs []Message, maxToken
 		}
 		inici := time.Now()
 		text, calls, err := do(dctx, cur, budget, tok)
-		if err != nil && posat && budget > 0 && !hiHaTall(err) && ctx.Err() == nil {
+		if err != nil && posat && budget > 0 && !hiHaTall(err) && ctx.Err() == nil && limitRebutjat(err) {
 			// El proveïdor no accepta el pressupost que hi hem posat nosaltres
 			// (un model amb sortida més curta): es baixa al màxim que diu
 			// l'error o, si no en diu cap, es torna al seu límit.
@@ -274,6 +274,19 @@ func limitDeLError(err error, provat int) int {
 		}
 	}
 	return 0
+}
+
+// rePeticioRebutjada: el proveïdor ha refusat la petició tal com era.
+var rePeticioRebutjada = regexp.MustCompile(`HTTP (?:400|422)\b`)
+
+// limitRebutjat diu si l'error pot ser el proveïdor refusant el pressupost de
+// sortida: una petició invàlida (400 o 422) o un missatge que diu el seu
+// màxim. Una clau dolenta, un 5xx o la xarxa caiguda no en diuen res, i
+// prendre'ls per un rebuig deixava el model sense pressupost fins a reiniciar
+// i repetia la crida sencera.
+func limitRebutjat(err error) bool {
+	s := err.Error()
+	return rePeticioRebutjada.MatchString(s) || reMaxSortida.MatchString(s)
 }
 
 // hiHaTall diu si l'error és un tall per longitud.

@@ -461,7 +461,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		return
 	}
 	base := append([]llm.Message(nil), hist.messages...)
-	gotGen := hist.gen
+	read := readWindTurn(hist)
 	hist.mu.RUnlock()
 	if !req.Continue {
 		base = trimFailedRetry(base, msg)
@@ -532,7 +532,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		history := append(append([]llm.Message(nil), base...),
 			llm.Message{Role: "user", Content: msg, Ts: time.Now().Unix()},
 			llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix()})
-		history, err := s.commitWindTurn(wind, hist, gotGen, history)
+		history, err := s.commitWindTurn(wind, hist, read, len(base), history)
 		if err != nil {
 			fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
 			return
@@ -547,10 +547,15 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	turnStart := time.Now()
 	// Fins que es desa, el teu missatge el veu qui llegeixi el fil a mig torn (winds_inflight.go).
 	var progress *windInflight
+	userSaved := false
 	if !req.Continue || len(previous) == 0 {
 		var end func()
-		progress, end = trackWindTurn(historyKey(s, "wind", hist.name), llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()}, steerKey)
+		userMsg := llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()}
+		progress, end = trackWindTurn(historyKey(s, "wind", hist.name), userMsg, steerKey)
 		defer end()
+		// El missatge va al disc ara, no quan el model acabi (startWindTurn).
+		read, userSaved = s.startWindTurn(wind, hist, read, base, userMsg)
+		spot.committed = userSaved
 	}
 	// El que faci al navegador torna al fil amb la resposta (captures).
 	turnShots := &tools.TurnShots{}
@@ -637,6 +642,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 				}
 			}
 			enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), prompt)
+			if userSaved {
+				enc.update(func(r *windEncarrecRec) { r.Committed = true })
+			}
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
@@ -647,6 +655,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			// (plan.go) i el torn passa a segon pla en lloc de tancar a mitges.
 			ctx = withWindEscalate(ctx, func(h []llm.Message) *windEncarrec {
 				enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), h)
+				if userSaved {
+					enc.update(func(r *windEncarrecRec) { r.Committed = true })
+				}
 				if picked != nil {
 					// La feina continua en segon pla amb el model triat.
 					enc.update(func(r *windEncarrecRec) { r.Model = strings.TrimSpace(req.Model) })
@@ -734,7 +745,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		}
 		history = append(history, windSteerTaken(steerKey)...)
 		history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: msgID, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
-		history, err = s.commitWindTurn(wind, hist, gotGen, history)
+		history, err = s.commitWindTurn(wind, hist, read, len(base), history)
 		if err != nil {
 			fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
 			return
@@ -753,7 +764,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			note = s.windTurnFailedNote(err)
 		}
 		if failed := windFailedTurnHistory(base, msg, isContinue, turnStart, tornTexte.narracions(""), windSteerTaken(steerKey), note); len(failed) > len(base) {
-			if _, cerr := s.commitWindTurn(wind, hist, gotGen, failed); cerr != nil {
+			if _, cerr := s.commitWindTurn(wind, hist, read, len(base), failed); cerr != nil {
 				log.Printf("vents xat %s: no s'ha pogut desar el torn fallat: %v", wind.ID, cerr)
 			}
 		}
@@ -823,7 +834,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	history = append(history, consults.taken()...)
 	replyID := newMessageID()
 	history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: replyID, Kind: kind, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
-	history, err = s.commitWindTurn(wind, hist, gotGen, history)
+	history, err = s.commitWindTurn(wind, hist, read, len(base), history)
 	if err != nil {
 		fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
 		return
