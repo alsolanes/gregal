@@ -42,8 +42,8 @@ func TestBrandingIsAThemeInTheTUI(t *testing.T) {
 	}
 
 	// Un tema de casa treu el branding.
-	m.applyTheme("gpt")
-	if m.cfg.Brand != "" || m.cfg.Theme != "gpt" || brand.Active() != "" || strings.Contains(Logo(), "ACME") {
+	m.applyTheme("clar")
+	if m.cfg.Brand != "" || m.cfg.Theme != "clar" || brand.Active() != "" || strings.Contains(Logo(), "ACME") {
 		t.Fatalf("home theme did not clear the branding: brand=%q theme=%q logo=%q", m.cfg.Brand, m.cfg.Theme, Logo())
 	}
 }

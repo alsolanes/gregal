@@ -19,8 +19,7 @@
   font-display:swap; src:url("/app/fonts/plex-mono-500.woff2") format("woff2"); }
 
 /* Els temes inspirats en altres eines conserven els radis rodons. */
-:root:is([data-theme="gpt"],[data-theme="claude"],[data-theme="opencode"],[data-theme="mistral"],
-  [data-theme="gemini"],[data-theme="grok"],[data-theme="calma"]) { --r-sm:8px; --r-lg:14px; }
+:root:is([data-theme="calma"]) { --r-sm:8px; --r-lg:14px; }
 
 /* Els temes de casa: tot el que segueix només hi aplica. */
 :root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) {

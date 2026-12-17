@@ -41,7 +41,7 @@ internal fun capPendingOf(history: List<CapMsg>, dismissedTs: Long = 0L): Pair<S
 
 data class CapState(
     val name: String = "Ventet",
-    val color: String = "#FFC857",
+    val color: String = "#7FB2E5",
     val style: String = "pto",
     val history: List<CapMsg> = emptyList(),
     val brief: String = "",
@@ -50,7 +50,7 @@ data class CapState(
 ) {
     val argb: Long get() {
         val hex = color.removePrefix("#")
-        return 0xFF000000L or (if (hex.matches(Regex("[0-9a-fA-F]{6}"))) hex else "FFC857").toLong(16)
+        return 0xFF000000L or (if (hex.matches(Regex("[0-9a-fA-F]{6}"))) hex else "7FB2E5").toLong(16)
     }
     /** La cara amb la carpeta del cap de gabinet. */
     val faceStyle: WindStyle get() = windStyleOf(style).copy(kit = "organisation")
@@ -62,7 +62,7 @@ data class CapState(
             val b = o.brief
             return CapState(
                 name = o.name.ifBlank { "Ventet" },
-                color = o.color.ifBlank { "#FFC857" },
+                color = o.color.ifBlank { "#7FB2E5" },
                 style = o.style.ifBlank { "pto" },
                 history = o.history.map { it.toMsg() },
                 brief = b?.text.orEmpty(),

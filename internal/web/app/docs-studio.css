@@ -60,7 +60,7 @@ body.docs-embedded #docsPanel > header { display: none; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   cursor: pointer; color: var(--ink); font: 500 var(--t2) / 1 inherit; font-family: inherit;
   background:
-    linear-gradient(90deg, var(--ds-sw1, #0D1417) 0 50%, var(--ds-sw2, #E0A458) 50% 100%) 10px 50% / 12px 12px no-repeat,
+    linear-gradient(90deg, var(--ds-sw1, #0D1417) 0 50%, var(--ds-sw2, #7FB2E5) 50% 100%) 10px 50% / 12px 12px no-repeat,
     var(--ds-chevron) right 8px center / 12px 12px no-repeat,
     var(--surface);
 }
@@ -225,24 +225,24 @@ body.docs-embedded #docsPanel > header { display: none; }
 .ds-art-doc b { margin: 13cqw 12cqw 6cqw; font: 11cqw / 1.08 Georgia, serif; letter-spacing: -.01em; }
 .ds-art-doc b:empty { display: none; }
 .ds-art-doc i { display: block; margin: 13cqw 12cqw 0; height: 56cqw; background:
-  linear-gradient(#E0A458, #E0A458) 0 0 / 24cqw 1.8cqw no-repeat,
+  linear-gradient(#7FB2E5, #7FB2E5) 0 0 / 24cqw 1.8cqw no-repeat,
   repeating-linear-gradient(#DAD4CA 0 2.2cqw, transparent 2.2cqw 6.6cqw) 0 7cqw / 100% calc(100% - 7cqw) no-repeat; }
 .ds-art-doc b:not(:empty) + i { margin-top: 0; }
-.ds-art-deck { aspect-ratio: 16 / 9; background: linear-gradient(135deg, #1E3640, #0D1417); color: #F5EFE4; }
+.ds-art-deck { aspect-ratio: 16 / 9; background: linear-gradient(135deg, #1E3640, #0D1417); color: #EEF3F7; }
 .ds-art-deck b { position: absolute; left: 8cqw; right: 20cqw; bottom: 9cqw; font: 7.5cqw / 1.08 Georgia, serif; letter-spacing: -.01em; }
-.ds-art-deck i { position: absolute; left: 8cqw; top: 9cqw; width: 12cqw; height: 1.4cqw; background: #E0A458; border-radius: 1px; }
+.ds-art-deck i { position: absolute; left: 8cqw; top: 9cqw; width: 12cqw; height: 1.4cqw; background: #7FB2E5; border-radius: 1px; }
 .ds-art-deck::after { content: ""; position: absolute; right: -14cqw; top: -14cqw; width: 52cqw; height: 52cqw; border-radius: 50%; border: 1.2cqw solid rgba(224,164,88,.35); }
-.ds-art-sheet { aspect-ratio: 4 / 3; color: #F5EFE4; background:
+.ds-art-sheet { aspect-ratio: 4 / 3; color: #EEF3F7; background:
   linear-gradient(#1E3640, #1E3640) 0 0 / 100% 15% no-repeat,
   repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), #DCD6CC calc(25% - 1px) 25%),
   repeating-linear-gradient(transparent 0 calc(12% - 1px), #DCD6CC calc(12% - 1px) 12%),
   #FFFDF9; }
 .ds-art-sheet b { padding: 3.4cqw 5cqw; font: 600 5.4cqw / 1.2 system-ui, sans-serif; -webkit-line-clamp: 1; }
 .ds-art-sheet i { position: absolute; left: 8%; right: 8%; bottom: 10%; height: 46%; background:
-  linear-gradient(to top, #E0A458 0 40%, transparent 40%) 0 100% / 14% 100% no-repeat,
-  linear-gradient(to top, #E0A458 0 65%, transparent 65%) 25% 100% / 14% 100% no-repeat,
-  linear-gradient(to top, #9A5F1B 0 52%, transparent 52%) 50% 100% / 14% 100% no-repeat,
-  linear-gradient(to top, #E0A458 0 85%, transparent 85%) 75% 100% / 14% 100% no-repeat,
+  linear-gradient(to top, #7FB2E5 0 40%, transparent 40%) 0 100% / 14% 100% no-repeat,
+  linear-gradient(to top, #7FB2E5 0 65%, transparent 65%) 25% 100% / 14% 100% no-repeat,
+  linear-gradient(to top, #245C9E 0 52%, transparent 52%) 50% 100% / 14% 100% no-repeat,
+  linear-gradient(to top, #7FB2E5 0 85%, transparent 85%) 75% 100% / 14% 100% no-repeat,
   linear-gradient(to top, #1E3640 0 70%, transparent 70%) 100% 100% / 14% 100% no-repeat; }
 
 /* ---------- Seccions i targetes ---------- */

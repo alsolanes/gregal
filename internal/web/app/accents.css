@@ -15,14 +15,14 @@ html:root[data-accent="os"]       { --accent:#E6DCCB; --accent-hi:#F3ECDF; --acc
 html:root[data-accent="rosa"]     { --accent:#D9A2AC; --accent-hi:#E8BCC4; --acc-rgb:217,162,172; }
 
 /* Temes clars: la tinta fosca del mateix color. */
-html:root[data-accent="escuma"]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"])   { --accent:#3E4DBA; --accent-hi:#2F3C9C; --acc-rgb:62,77,186; }
-html:root[data-accent="mar"]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"])      { --accent:#0C675D; --accent-hi:#08524A; --acc-rgb:12,103,93; }
-html:root[data-accent="ambre"]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"])    { --accent:#8A500C; --accent-hi:#6E3F08; --acc-rgb:138,80,12; }
-html:root[data-accent="argila"]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"])   { --accent:#96421F; --accent-hi:#7A3417; --acc-rgb:150,66,31; }
-html:root[data-accent="salvia"]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"])   { --accent:#45633D; --accent-hi:#354E2F; --acc-rgb:69,99,61; }
-html:root[data-accent="pervinca"]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"]) { --accent:#524DAE; --accent-hi:#413C93; --acc-rgb:82,77,174; }
-html:root[data-accent="os"]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"])       { --accent:#4A4339; --accent-hi:#2F2A23; --acc-rgb:74,67,57; }
-html:root[data-accent="rosa"]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"])     { --accent:#9A3C51; --accent-hi:#7E2F41; --acc-rgb:154,60,81; }
+html:root[data-accent="escuma"]:is([data-theme="light"])   { --accent:#3E4DBA; --accent-hi:#2F3C9C; --acc-rgb:62,77,186; }
+html:root[data-accent="mar"]:is([data-theme="light"])      { --accent:#0C675D; --accent-hi:#08524A; --acc-rgb:12,103,93; }
+html:root[data-accent="ambre"]:is([data-theme="light"])    { --accent:#8A500C; --accent-hi:#6E3F08; --acc-rgb:138,80,12; }
+html:root[data-accent="argila"]:is([data-theme="light"])   { --accent:#96421F; --accent-hi:#7A3417; --acc-rgb:150,66,31; }
+html:root[data-accent="salvia"]:is([data-theme="light"])   { --accent:#45633D; --accent-hi:#354E2F; --acc-rgb:69,99,61; }
+html:root[data-accent="pervinca"]:is([data-theme="light"]) { --accent:#524DAE; --accent-hi:#413C93; --acc-rgb:82,77,174; }
+html:root[data-accent="os"]:is([data-theme="light"])       { --accent:#4A4339; --accent-hi:#2F2A23; --acc-rgb:74,67,57; }
+html:root[data-accent="rosa"]:is([data-theme="light"])     { --accent:#9A3C51; --accent-hi:#7E2F41; --acc-rgb:154,60,81; }
 
 /* El que en deriva, igual per a tots. El botó d'enviar és l'accent amb el
    glif del color del fons (els temes clars el tenien de mar amb glif blau). */
@@ -30,10 +30,10 @@ html:root[data-accent] {
   --accent-soft:rgba(var(--acc-rgb),.12); --accent-soft-hi:rgba(var(--acc-rgb),.22);
   --send-bg:var(--accent); --send-fg:var(--bg); --send-glow:rgba(var(--acc-rgb),.22);
 }
-html:root[data-accent]:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"]) {
+html:root[data-accent]:is([data-theme="light"]) {
   --send-fg:#FFFFFF; --on-accent:#FFFFFF;
 }
-html:root[data-accent]:not([data-theme="light"]):not([data-theme="gpt"]):not([data-theme="claude"]):not([data-theme="mistral"]):not([data-theme="gemini"]) {
+html:root[data-accent]:not([data-theme="light"]) {
   --on-accent:var(--bg);
 }
 
@@ -43,7 +43,7 @@ html:root[data-accent]:not([data-theme="light"]):not([data-theme="gpt"]):not([da
 /* El selector de Preferències: rodones amb el color tal com es veurà. */
 .pf-accents { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .pf-accents .pf-swatch { width:26px; height:26px; background:var(--sw-d); }
-:root:is([data-theme="light"],[data-theme="gpt"],[data-theme="claude"],[data-theme="mistral"],[data-theme="gemini"]) .pf-accents .pf-swatch { background:var(--sw-l); }
+:root:is([data-theme="light"]) .pf-accents .pf-swatch { background:var(--sw-l); }
 .pf-accents .pf-acc-theme { min-height:28px; padding:0 10px; border-radius:99px; border:1px solid var(--line-hi);
   background:var(--surface); color:var(--text); font:inherit; font-size:var(--t1, 12.5px); cursor:pointer; }
 .pf-accents .pf-acc-theme[aria-pressed="true"] { border-color:var(--accent-hi); color:var(--ink); box-shadow:0 0 0 1px var(--accent-hi); }

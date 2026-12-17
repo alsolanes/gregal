@@ -10,8 +10,7 @@
   --lift:0 1px 0 rgba(255,255,255,.04) inset, 0 12px 32px -14px var(--ombra), 0 2px 6px -2px rgba(0,0,0,.18);
   --ring:0 0 0 3px var(--accent-soft-hi);
 }
-:root[data-theme="light"], :root[data-theme="gpt"], :root[data-theme="claude"],
-:root[data-theme="mistral"], :root[data-theme="gemini"] {
+:root[data-theme="light"] {
   --lift:0 1px 2px rgba(16,24,40,.05), 0 10px 28px -16px rgba(16,24,40,.18);
 }
 
@@ -103,8 +102,8 @@
   color:var(--accent-hi); text-decoration:underline; text-decoration-color:color-mix(in srgb, var(--accent) 45%, transparent);
   text-underline-offset:3px;
 }
-:root:is([data-theme="light"], [data-theme="gpt"], [data-theme="claude"], [data-theme="mistral"], [data-theme="gemini"]) #prefsModal .pf-gbody a,
-:root:is([data-theme="light"], [data-theme="gpt"], [data-theme="claude"], [data-theme="mistral"], [data-theme="gemini"]) .pf-skills-help a { color:var(--accent); }
+:root:is([data-theme="light"]) #prefsModal .pf-gbody a,
+:root:is([data-theme="light"]) .pf-skills-help a { color:var(--accent); }
 :is(#prefsModal, #box) :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color:var(--accent); }
 :where(.vw-composer) :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color:var(--accent); }
 #prefsModal select, .pf-account-form select {
@@ -148,11 +147,7 @@
 body.shell-winds .vw-welcome h1 { width:fit-content; max-width:100%; margin-inline:auto; }
 /* Només la portada de Codi: dins d'un :is() amb #hero, la salutació de Vents
    prenia l'especificitat d'un id i guanyava el seu degradat. */
-:root[data-theme="light"] #hero h1,
-:root[data-theme="gpt"] #hero h1,
-:root[data-theme="claude"] #hero h1,
-:root[data-theme="mistral"] #hero h1,
-:root[data-theme="gemini"] #hero h1 {
+:root[data-theme="light"] #hero h1 {
   background-image:linear-gradient(100deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 55%, var(--lila)) 55%, color-mix(in srgb, var(--accent) 40%, var(--onada)) 100%);
 }
 .vw-welcome > p:last-child { font-size:var(--t3); }
@@ -1591,7 +1586,7 @@ html body:not(.shell-winds) #main .run-summary-file { font-family:inherit; }
 #docPane .doc-tab-name[data-ext]::before { color:var(--tipus, var(--accent-hi)); }
 /* En tema fosc, les diapos (que són imatge: invertir-les en canviaria els
    colors) s'enfosqueixen una mica perquè el blanc no enlluerni. */
-:root:not([data-theme="light"]):not([data-theme="gpt"]):not([data-theme="claude"]):not([data-theme="mistral"]):not([data-theme="gemini"]) #docPane .pptx-slide canvas.pptx-canvas { filter:brightness(.82); }
+:root:not([data-theme="light"]) #docPane .pptx-slide canvas.pptx-canvas { filter:brightness(.82); }
 /* El camp per demanar sobre el document no tenia estil i sortia blanc del
    navegador, també en tema fosc. */
 #docPane .doc-ask-row input { padding:8px 12px; border:1px solid var(--line-hi); border-radius:var(--r-lg); background:var(--bg); color:var(--ink); font:inherit; font-size:var(--t2); }

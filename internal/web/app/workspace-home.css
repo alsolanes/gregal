@@ -1,26 +1,10 @@
 /* Code and Winds share typography, workspace navigation and spacing.
    Artwork is decorative. All controls keep their native names and focus. */
-:root:is(.mode-dev,[data-product=vents])[data-theme=dark] {
-  --bg:#11191e;--sidebar:#0e1519;--panel:#172127;--surface:#1b282f;--surface-hi:#25353d;--composer:#1a262c;
-  --ink:#f1f5f5;--text:#dce7ea;--muted:#a9bac0;--faint:#95aab3;
-  --accent:#7fbce0;--accent-hi:#9bceff;--codi-accent:#88bddf;--codi-on-accent:#0c1a21;
-  --codi-fons:#0e1519;--codi-cap:#18232a;--on-accent:#0c1a21;
-  --user-bubble:#283b46;--on-user-bubble:var(--ink);
-  --accent-soft:#83bbeb1a;--accent-soft-hi:#80bcf02a;
-}
-:root:is(.mode-dev,[data-product=vents])[data-theme=light] {
-  --ink:#192328;--text:#2c383e;--muted:#4e5e64;--faint:#59676c;
-  --sidebar:#f2f3f1;--bg:#fcfcfa;--panel:#f3f4f3;--surface:#fff;--surface-hi:#e9edec;
-  --composer:#fff;--accent:#116a78;--accent-hi:#0b6474;--codi-accent:#116a78;--codi-on-accent:#fff;
-  --accent-soft:#116a7812;--accent-soft-hi:#116a7820;--on-accent:#fff;
-  --line:#132e3a18;--line-hi:#132e3a2b;--edge:var(--line-hi);
-  --user-bubble:#e8f0f1;--on-user-bubble:var(--ink);
-}
 body.studio-spaces {
-  --desk-sand:#ffcf77;
-  --desk-coral:#f6804d;
+  --desk-sand:var(--accent-hi);
+  --desk-coral:var(--accent);
   --desk-teal:color-mix(in srgb,#309994 80%,var(--ink));
-  --desk-ochre:color-mix(in srgb,#db863d 82%,var(--ink));
+  --desk-ochre:color-mix(in srgb,var(--accent) 82%,var(--ink));
   --desk-dark:color-mix(in srgb,#277589 54%,var(--ink));
   --desk-edge:color-mix(in srgb,var(--ink) 12%,transparent);
   --desk-line:color-mix(in srgb,var(--ink) 8%,transparent);
@@ -273,10 +257,10 @@ html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompt {
 .desk-shelf button:hover{border-color:color-mix(in srgb,var(--ink) 24%,transparent);background:var(--hover)}
 .desk-shelf .desk-design{
   isolation:isolate;overflow:hidden;padding:18px 22px;
-  background:color-mix(in srgb,var(--bg) 90%,#ecab55);
-  border-color:color-mix(in srgb,#cc8840 23%,transparent);
+  background:color-mix(in srgb,var(--surface) 90%,var(--accent));
+  border-color:color-mix(in srgb,var(--accent) 23%,transparent);
 }
-.desk-shelf .desk-design:hover{background:color-mix(in srgb,var(--bg) 84%,#ecab55)}
+.desk-shelf .desk-design:hover{background:color-mix(in srgb,var(--surface) 84%,var(--accent))}
 .desk-shelf .desk-copy{display:grid;gap:4px;position:relative}
 .desk-shelf .desk-copy>strong{font-size:var(--t3);font-weight:620;letter-spacing:-.021em}
 .desk-shelf .desk-copy>span:not(.desk-icon){font-size:var(--t2);color:var(--desk-text);line-height:1.45;text-wrap:pretty}
