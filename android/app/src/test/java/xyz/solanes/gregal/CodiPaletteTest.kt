@@ -2,30 +2,27 @@ package xyz.solanes.gregal
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** La paleta de Codi: neutra, només amb el tema de casa, i la tinta es llegeix. */
+/** Codi fa servir la paleta de l'app, amb el seu accent, i el text s'hi llegeix. */
 class CodiPaletteTest {
-    @Test fun onlyTheHomeThemeTurnsNeutralInCode() {
-        assertEquals(CodiFosc, codiPaletteFor(TemaPerDefecte, DarkPal))
-        assertEquals(CodiClar, codiPaletteFor(TemaPerDefecte, LightPal))
-        val other = GregalTemes.first { it.id != TemaPerDefecte }
-        assertEquals(other.fosc, codiPaletteFor(other.id, other.fosc))
+    @Test fun theChosenAccentChangesTheTone() {
+        val mar = DarkPal.withAccent("mar")
+        assertNotEquals(DarkPal.sea, mar.sea)
+        assertEquals(DarkPal.page, mar.page)
     }
 
-    @Test fun theCodePaletteIsGreyAndTheInkReadsOnIt() {
-        // Neutre: cap to blau (r = g = b, amb una mica de càlid com a màxim).
-        for (c in listOf(CodiFosc.deepTop, CodiFosc.surface, CodiClar.surfaceHi)) {
-            assertTrue(c.blue <= c.red + 0.01f)
-        }
-        assertNotEquals(CodiFosc.sea, DarkPal.sea)
-        // El botó d'enviar: la tinta damunt del fons, amb contrast de sobres.
-        assertTrue(contrast(CodiFosc.sendBg, CodiFosc.sendFg) > 12f)
-        assertTrue(contrast(CodiClar.sendBg, CodiClar.sendFg) > 12f)
+    @Test fun theBrandBlueIsTheAccentAndEverythingReads() {
+        assertEquals(DarkPal.sea, CodiFosc.sea)
+        assertEquals(LightPal.sea, CodiClar.sea)
+        // El botó d'enviar: l'accent amb el seu glif, llegible en tots dos modes.
+        assertTrue(contrast(CodiFosc.sendBg, CodiFosc.sendFg) > 4.5f)
+        assertTrue(contrast(CodiClar.sendBg, CodiClar.sendFg) > 4.5f)
         assertTrue(contrast(CodiClar.muted, CodiClar.page) > 4.5f)
         assertTrue(contrast(CodiFosc.muted, CodiFosc.page) > 4.5f)
+        assertTrue(contrast(CodiFosc.ink, CodiFosc.userBubble) > 7f)
+        assertTrue(contrast(CodiClar.ink, CodiClar.userBubble) > 7f)
     }
 
     private fun lum(c: androidx.compose.ui.graphics.Color): Float {

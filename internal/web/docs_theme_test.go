@@ -35,7 +35,7 @@ func TestDocsThemeDefaultIsGregal(t *testing.T) {
 	}
 	found := false
 	for _, th := range out.Themes {
-		if th["name"] == "gregal" && th["accent2"] == "#E0A458" {
+		if th["name"] == "gregal" && th["accent2"] == "#7FB2E5" {
 			found = true
 		}
 	}

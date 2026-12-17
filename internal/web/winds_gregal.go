@@ -68,6 +68,14 @@ func (s *Server) ensureGregalWind() (companion.Wind, bool) {
 				w = saved
 			}
 		}
+		// El color per defecte d'abans (un groc daurat) passa a ser el de la
+		// marca. Qui n'ha triat un altre, el conserva.
+		if strings.EqualFold(w.Color, capColorVell) {
+			w.Color = capColor
+			if saved, err := s.winds.Save(w); err == nil {
+				w = saved
+			}
+		}
 		// El càrrec es va desar en l'idioma d'aleshores i es quedava així: a la
 		// portada sortia «Your assistant» amb la finestra en català. Si encara
 		// és un dels dos per defecte, segueix l'idioma d'ara.
@@ -85,8 +93,8 @@ func (s *Server) ensureGregalWind() (companion.Wind, bool) {
 		name = "Gregal"
 	}
 	color := strings.TrimSpace(cap.Color)
-	if color == "" {
-		color = "#3D7BFF"
+	if color == "" || strings.EqualFold(color, capColorVell) {
+		color = capColor
 	}
 	w, err := s.winds.SaveNew(companion.Wind{
 		Name: name, Color: color, Style: cap.Style, Persona: gregalPersona,

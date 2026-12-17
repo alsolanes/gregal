@@ -170,7 +170,7 @@ const OPCIONS = {
   tema: {
     clau: 'gregal_tema', defecte: 'sistema', attr: 'data-theme',
     titol: 'prefs.theme', ajuda: 'prefs.theme.help',
-    valors: [['sistema', 'prefs.theme.system'], ['dark', 'prefs.theme.dark'], ['negre', 'prefs.theme.negre'], ['calma', 'prefs.theme.calma'], ['light', 'prefs.theme.light'], ['gpt', 'prefs.theme.gpt'], ['claude', 'prefs.theme.claude'], ['opencode', 'prefs.theme.opencode'], ['mistral', 'prefs.theme.mistral'], ['gemini', 'prefs.theme.gemini'], ['grok', 'prefs.theme.grok']],
+    valors: [['sistema', 'prefs.theme.system'], ['dark', 'prefs.theme.dark'], ['negre', 'prefs.theme.negre'], ['calma', 'prefs.theme.calma'], ['light', 'prefs.theme.light']],
   },
   densitat: {
     clau: 'gregal_densitat', defecte: 'normal', attr: 'data-density',
@@ -194,8 +194,14 @@ const OPCIONS = {
   },
 };
 
+// Els temes amb el nom d'altres productes ja no hi són: qui en tenia un de
+// desat (aquí o al perfil sincronitzat) veu el de casa que més s'hi assembla.
+const TEMES_VELLS = { gpt: 'light', claude: 'light', mistral: 'light', gemini: 'light', opencode: 'dark', grok: 'negre' };
 function llegeix(k) {
-  try { return localStorage.getItem(OPCIONS[k].clau) || OPCIONS[k].defecte; } catch (e) { return OPCIONS[k].defecte; }
+  try {
+    const v = localStorage.getItem(OPCIONS[k].clau) || OPCIONS[k].defecte;
+    return k === 'tema' && TEMES_VELLS[v] ? TEMES_VELLS[v] : v;
+  } catch (e) { return OPCIONS[k].defecte; }
 }
 function desa(k, v) {
   try { localStorage.setItem(OPCIONS[k].clau, v); } catch (e) {}

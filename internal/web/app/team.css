@@ -143,11 +143,7 @@
 #teamActivity { margin:0; padding:0; list-style:none; font-size:var(--t2); max-height:170px; overflow:auto; }
 #teamActivity li { padding:7px 0; border-bottom:1px solid var(--line); color:var(--muted); }
 
-:root[data-theme="light"] #teamPage,
-:root[data-theme="gpt"] #teamPage,
-:root[data-theme="claude"] #teamPage,
-:root[data-theme="mistral"] #teamPage,
-:root[data-theme="gemini"] #teamPage {
+:root[data-theme="light"] #teamPage {
   --team-plaster:#fffaf0; --team-wall:#eadcc4; --team-terracotta:#a85e43;
   --team-sage:#748b78; --team-sea:#428e91; --team-window:#9b704d;
   --team-floor:#cf9274; --team-floor-line:rgba(111,58,43,.24);

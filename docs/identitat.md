@@ -202,16 +202,23 @@ La sortida de diagnòstic conserva el glif `≋`.
 ## Marca
 
 - **Gràfica: la ratxa de vent amb dos ulls** (Ventet, `internal/web/app/ventet.svg`,
-  vista 1024): l'ocre (`#EDBE7E` → `#E0A458` → un ocre torrat; la marca conserva el to càlid
-  d'abans, tot i que l'accent de l'app ara és blau), i
-  els ulls en `fons`. És la icona de l'escriptori, la web (favicon i `.brand-mark`), VS
-  Code, el complement d'Office i el llançador d'Android (aquí sobre un fons
-  `abisme`→`superficieAlta`). Allà on es pugui pintar una imatge, és aquesta.
-- **Icona d'app**: la mateixa marca sobre la rajola fosca del llançador
-  d'Android (radial `#1C282E`→`#0D1417`, grafit, amb un filet ocre clar `#EDBE7E`), perquè
+  vista 1024): el blau de la marca, del blanc d'escuma de la punta a un blau
+  fondo a la cua (`#E6F2FF` → `#B8D8F7` → `#7FB2E5` → `#4A7FC0`), i els ulls en
+  `fons`. La marca i l'accent de l'app són el mateix color (abans la marca
+  era ocre i l'app blava). És la icona de l'escriptori, la web (favicon i
+  `.brand-mark`), VS Code, el complement d'Office i el llançador d'Android.
+  Allà on es pugui pintar una imatge, és aquesta, i cap tema ni accent no la
+  tenyeix.
+- **Icona d'app**: la mateixa marca sobre una rajola de grafit (radial
+  `#22313A` → `#131C21` → `#0D1417`, amb un filet `#3F5562`), perquè
   contrasti a barres clares i fosques. És l'icona de Windows (`.ico` amb marcs
   de 16 a 256 px, els petits ajustats al píxel), Linux, el favicon, el manifest,
   l'extensió de Chrome i el complement d'Office. Les icones es generen amb `node desktop/brand.cjs` i `@resvg/resvg-js@2.6.2`.
+- **Una sola cara.** No hi ha temes amb el nom o l'aire d'altres productes.
+  Els temes són els de casa (fosc, negre pur, clar i Calma) i tots els espais
+  (Codi, Vents, Docs, Android, el terminal) fan servir la mateixa paleta. Qui
+  vol un altre to el tria amb l'accent a Configuració → Aparença: canvia el
+  color de l'acció, no la marca.
 - **Text: `≋`** on només hi ha text monoespaiat (TUI, Telegram, CLI, la
   sortida de VS Code), i la mascota de text del TUI `‹••›` (la mateixa ratxa
   amb ulls).

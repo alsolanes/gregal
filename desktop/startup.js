@@ -18,15 +18,18 @@ const FALLBACK = {
     light: { bg: '#F5F7F7', bar: '#ECEFF0', ink: '#0D1417', accent: '#245C9E' },
 };
 // Temes de Preferències → Tema que són clars; la resta són foscos.
-const LIGHT_THEMES = new Set(['light', 'gpt', 'claude', 'mistral', 'gemini']);
-const DARK_THEMES = new Set(['dark', 'negre', 'calma', 'opencode', 'grok']);
+const LIGHT_THEMES = new Set(['light']);
+const DARK_THEMES = new Set(['dark', 'negre', 'calma']);
+const OLD_THEMES = { gpt: 'light', claude: 'light', mistral: 'light', gemini: 'light', opencode: 'dark', grok: 'negre' };
 
 const isHex = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 
 // themeKey diu per a quin tema valen uns colors desats: el tema triat o,
 // si se segueix el sistema, el sistema en fosc o en clar.
 function themeKey(tema, systemDark) {
-    const t = typeof tema === 'string' && /^[a-z0-9_-]{1,32}$/.test(tema) ? tema : 'sistema';
+    let t = typeof tema === 'string' && /^[a-z0-9_-]{1,32}$/.test(tema) ? tema : 'sistema';
+    // Els temes amb el nom d'altres productes ja no hi són (com fa la web).
+    t = OLD_THEMES[t] || t;
     return t === 'sistema' ? 'sistema-' + (systemDark ? 'dark' : 'light') : t;
 }
 

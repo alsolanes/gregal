@@ -10,43 +10,18 @@ import androidx.compose.ui.unit.dp
 /*
  * L'aspecte del mode Codi, el mateix que la web (internal/web/app/codi.css).
  *
- * Una idea guia tot el mode: la conversa és text, no targetes.
- * - Grisos neutres (sense el to blau de la resta de l'app): un fons, dues
- *   superfícies i filets de 8 %/13 % que només hi són quan separen alguna cosa.
- * - L'accent és la tinta: el botó d'enviar, el cursor i els botons plens.
- * - La feina d'un torn és una fila de text; les edicions, un diff amb números.
+ * Una idea guia tot el mode: la conversa és text, no targetes. La feina d'un
+ * torn és una fila de text; les edicions, un diff amb números.
  *
- * Només el tema de casa es repinta: els altres temes (Calma, Paper…) i Vents
- * conserven la seva paleta.
+ * Codi no té paleta pròpia: fa servir la de casa (grafit i el blau de la
+ * marca, Theme.kt) amb l'accent que tries a Configuració. Abans hi havia uns
+ * grisos neutres amb la tinta com a accent només per al tema de casa, i
+ * l'accent triat s'hi perdia.
  */
 
-/** Codi en fosc: fons #1C1C1B, superfícies #262625/#30302E, tinta #F4F3F0. */
-val CodiFosc = GregalPalette(
-    sea = Color(0xFFF4F3F0), seaClara = Color(0xFFFFFFFF),
-    sand = Color(0xFFE5A867), onada = Color(0xFF8FC7C2), algua = Color(0xFF30302E),
-    deepTop = Color(0xFF1C1C1B), deepBottom = Color(0xFF161615),
-    surface = Color(0xFF262625), surfaceHi = Color(0xFF30302E),
-    ink = Color(0xFFF4F3F0), text = Color(0xFFE2E1DC), muted = Color(0xFFA8A6A0), faint = Color(0xFF9A9891),
-    green = Color(0xFF7DD38A), red = Color(0xFFF38B82), lila = Color(0xFFC3ACF5), lilaFons = Color(0xFF2E2C38),
-    line = Color(0x14FFFFFF), lineHi = Color(0x21FFFFFF),
-    abyss = Color(0xFF161615), onSea = Color(0xFF1C1C1B), dark = true,
-)
-
-/** Codi en clar: fons blanc, barra #F7F7F5, superfícies #F3F3F1/#EAEAE7, tinta #1A1A19. */
-val CodiClar = GregalPalette(
-    sea = Color(0xFF1A1A19), seaClara = Color(0xFF000000),
-    sand = Color(0xFF9A4B12), onada = Color(0xFF0E6670), algua = Color(0xFFEAEAE7),
-    deepTop = Color(0xFFFFFFFF), deepBottom = Color(0xFFF7F7F5),
-    surface = Color(0xFFFFFFFF), surfaceHi = Color(0xFFF3F3F1),
-    ink = Color(0xFF1A1A19), text = Color(0xFF2B2B29), muted = Color(0xFF5E5D59), faint = Color(0xFF6A6964),
-    green = Color(0xFF1A7F37), red = Color(0xFFCF222E), lila = Color(0xFF6B3FC7), lilaFons = Color(0xFFEFEBF8),
-    line = Color(0x14000000), lineHi = Color(0x21000000),
-    abyss = Color(0xFFF7F7F5), onSea = Color(0xFFFFFFFF), dark = false,
-)
-
-/** La paleta de Codi per a la de l'app: la neutra amb el tema de casa, la mateixa amb qualsevol altre. */
-fun codiPaletteFor(temaId: String?, base: GregalPalette): GregalPalette =
-    if (temaPerId(temaId).id == TemaPerDefecte) (if (base.dark) CodiFosc else CodiClar) else base
+/** La paleta de casa en fosc i en clar: noms que encara fan servir les proves i les captures. */
+val CodiFosc: GregalPalette get() = DarkPal
+val CodiClar: GregalPalette get() = LightPal
 
 /** Les pantalles de Codi amb la seva paleta (i els components de Material amb el seu esquema). */
 @Composable
@@ -58,13 +33,13 @@ fun CodiTheme(pal: GregalPalette, content: @Composable () -> Unit) {
 }
 
 /** Si és la paleta de Codi (per als components compartits amb Vents). */
-val GregalPalette.isCodi: Boolean get() = this == CodiFosc || this == CodiClar
+val GregalPalette.isCodi: Boolean get() = true
 /** El fons del codi dins del text (Md.kt l'aplica a un 55 %). */
 val GregalPalette.inlineCode: Color get() = if (dark) Color(0x24FFFFFF) else Color(0x1A000000)
 /** El fons dels blocs de codi, de la sortida d'una eina i del diff: un pèl separat del fons. */
-val GregalPalette.codiFons: Color get() = if (dark) Color(0xFF1F1F1E) else Color(0xFFF8F8F6)
+val GregalPalette.codiFons: Color get() = abyss
 /** La bombolla del teu missatge: gris, sense vora. */
-val GregalPalette.userBubble: Color get() = if (dark) Color(0xFF30302E) else Color(0xFFF0F0EE)
+val GregalPalette.userBubble: Color get() = surfaceHi
 /** El fons d'una fila tocada o oberta (el :hover de la web). */
 val GregalPalette.hover: Color get() = if (dark) Color(0x0EFFFFFF) else Color(0x0B000000)
 val GregalPalette.diffAdd: Color get() = if (dark) Color(0x1C57AB5A) else Color(0x1F2EA043)

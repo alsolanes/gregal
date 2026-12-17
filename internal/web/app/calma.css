@@ -62,7 +62,7 @@
    (era el gest de manual de les eines d'IA: a la carta nàutica l'elevació és
    el to del mar); només Calma i OpenCode la conserven. */
 :root { --llum:0%; }
-:root:is([data-theme="calma"],[data-theme="opencode"]) { --llum:12%; }
+:root:is([data-theme="calma"]) { --llum:12%; }
 #conversationPane { background:radial-gradient(64% 48% at 50% -12%, color-mix(in srgb, var(--accent) var(--llum), transparent), transparent 72%); }
 
 /* ---------- Barra lateral: una sola columna ---------- */

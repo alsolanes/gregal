@@ -93,12 +93,12 @@ var themes = map[string]Theme{
 	"default": {Name: "default", HeadingFont: "Calibri", BodyFont: "Calibri",
 		Dark: "1F2A44", Primary: "1F4E79", Accent: "2E86AB", Accent2: "F18F01", Light: "EAF1F8", Text: "222222", Muted: "6B7280"},
 	// gregal és la identitat «Instrument» (docs/identitat.md) feta document:
-	// grafit i ocre, títols amb serif i cos net. L'ocre clar (Accent2) només
-	// decora (gràfics, filets); els enllaços i les cites porten l'ocre fosc,
-	// que es llegeix sobre blanc (5,2:1). Tipus de lletra de SafeFonts: el
+	// grafit i el blau de la marca, títols amb serif i cos net. El blau clar
+	// (Accent2) només decora (gràfics, filets); els enllaços i les cites
+	// porten el blau fosc, que es llegeix sobre blanc (6,8:1). Tipus de lletra de SafeFonts: el
 	// Word i el PowerPoint de qualsevol ordinador els tenen.
 	"gregal": {Name: "gregal", HeadingFont: "Georgia", BodyFont: "Calibri",
-		Dark: "0D1417", Primary: "1E3640", Accent: "9A5F1B", Accent2: "E0A458", Light: "F5EFE4", Text: "1C2326", Muted: "646E73", Rules: true},
+		Dark: "0D1417", Primary: "1E3640", Accent: "245C9E", Accent2: "7FB2E5", Light: "EEF3F7", Text: "1C2326", Muted: "646E73", Rules: true},
 	"modern": {Name: "modern", HeadingFont: "Arial", BodyFont: "Arial",
 		Dark: "1E1E24", Primary: "2B2D42", Accent: "EF476F", Accent2: "06D6A0", Light: "F1F1F4", Text: "202124", Muted: "6E6E7A"},
 	"nature": {Name: "nature", HeadingFont: "Calibri", BodyFont: "Calibri",
