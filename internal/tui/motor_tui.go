@@ -91,13 +91,6 @@ func (m Model) passosAgent() int {
 	return m.torn.Passos()
 }
 
-func (m Model) limitAgent() int {
-	if m.torn == nil {
-		return m.cfg.Agent.MaxSteps
-	}
-	return m.torn.Limit()
-}
-
 // conductor són les crides de model del torn (agent/conductor.go), les
 // mateixes del headless, la web i Telegram. El TUI en fa servir les formes
 // que no toquen el Torn: corren fora del bucle d'esdeveniments, i el motor

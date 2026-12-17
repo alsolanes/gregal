@@ -93,21 +93,6 @@ func (s *Server) windMemorySystem(windID string) string {
 	return "\n\nWHAT YOU REMEMBER ABOUT THE USER (tastes, preferences, durable facts — use it, never repeat it back verbatim):\n" + mem
 }
 
-// windSkillFiles llista els fitxers reals (per esborrar amb seguretat).
-func windSkillFiles(dir string) []string {
-	ents, err := os.ReadDir(dir)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, e := range ents {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			out = append(out, e.Name())
-		}
-	}
-	return out
-}
-
 // saveWindSkill desa un coneixement (nom normalitzat, escriptura atòmica).
 func (s *Server) saveWindSkill(windID string, sk skills.Skill) error {
 	if windID == "" || !validWindSkillName(sk.Nom) || sk.Descripcio == "" || sk.Cos == "" {

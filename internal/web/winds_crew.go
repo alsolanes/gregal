@@ -883,11 +883,6 @@ func (s *Server) handleCrewStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"running": false, "step": crewStepDesat(s, id)})
 }
 
-// crewSay appends a message from a wind to the rotllana and saves it.
-func (s *Server) crewSay(rot Rotllana, wind companion.Wind, text string) error {
-	return s.crewSayKind(rot, wind, "debate", text)
-}
-
 func (s *Server) crewHistory(rot Rotllana) []llm.Message {
 	hist := rotllanaHistory(s, rot.ID)
 	hist.mu.Lock()
@@ -1072,11 +1067,6 @@ func (s *Server) crewNotify(rot Rotllana, wind companion.Wind, task, text string
 	recordNovetat(s, wind, "feina:"+rot.ID, oneLine(task, 80)+"\n"+oneLineKeepBreaks(text, 500))
 }
 
-// crewMaxIntents és quants cops s'intenta la construcció abans de donar la
-// feina per no acabada. Dos: el primer intent i una represa aprofitant el que
-// ja hi ha al disc.
-const crewMaxIntents = 2
-
 // crewPotReprendre diu si val la pena tornar-ho a intentar: només quan la
 // feina s'ha aturat per temps o per un model encallat (no per un error del
 // projecte ni per un stop), i només si encara queda marge dins el run.
@@ -1186,40 +1176,4 @@ func crewFailureMessage(say func(caText, enText string) string, err error, durac
 	msg += say("\n\nPots tornar a engegar la colla amb el mateix encàrrec (repren des del que ja hi ha fet) o partir-ho en encàrrecs més petits.",
 		"\n\nYou can start the crew again with the same task (it resumes from what is already done) or split it into smaller tasks.")
 	return msg
-}
-
-// fitxersTocats llista els fitxers del projecte modificats des que va començar
-// la feina: és la prova tangible que hi ha feina feta encara que el run caigui.
-func fitxersTocats(workspace string, desDe time.Time) []string {
-	if strings.TrimSpace(workspace) == "" {
-		return nil
-	}
-	saltar := map[string]bool{".git": true, "node_modules": true, "build": true, ".gradle": true, "vendor": true, "dist": true, ".idea": true}
-	var out []string
-	_ = filepath.WalkDir(workspace, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if d.IsDir() {
-			if saltar[d.Name()] {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil || info.ModTime().Before(desDe) {
-			return nil
-		}
-		rel, err := filepath.Rel(workspace, p)
-		if err != nil {
-			rel = filepath.Base(p)
-		}
-		out = append(out, rel)
-		if len(out) >= 8 {
-			return filepath.SkipAll
-		}
-		return nil
-	})
-	sort.Strings(out)
-	return out
 }

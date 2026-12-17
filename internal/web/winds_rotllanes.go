@@ -328,15 +328,6 @@ func (s *Server) rotllanaRoster(rot Rotllana) string {
 	return strings.TrimSpace(b.String())
 }
 
-// nextWindInTurn tria quin vent respon: el demanat si és membre, o el que toca
-// per torn (el que menys ha parlat recentment).
-func (s *Server) nextWindInTurn(rot Rotllana, wanted string) (companion.Wind, error) {
-	hist := rotllanaHistory(s, rot.ID)
-	hist.mu.Lock()
-	defer hist.mu.Unlock()
-	return s.nextWindInHistory(rot, wanted, hist.messages)
-}
-
 // Caller holds the conversation lock, so queued turns select their speaker
 // only after the preceding model call has completed and its turn is saved.
 func (s *Server) nextWindInHistory(rot Rotllana, wanted string, tail []llm.Message) (companion.Wind, error) {

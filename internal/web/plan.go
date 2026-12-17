@@ -20,10 +20,6 @@ import (
 	"gregal/internal/tools"
 )
 
-// planSystem obliga exploració read-only i tanca amb pla numerat + verificació
-// (mateix contracte que el /plan del TUI).
-const planSystem = agent.PlanSystem
-
 // windAutoContinues és quantes rondes extra fa un torn interactiu de vent o
 // colla quan el pressupost de passos s'esgota amb feina a mitges. Amb 4, una
 // petició de codi té fins a cinc rondes (5 × 12 = 60 passos) abans de tancar

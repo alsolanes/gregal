@@ -207,11 +207,3 @@ func ResumDeFeina(hist []llm.Message, motiu, lang string) string {
 	}
 	return b.String()
 }
-
-// retallaRunes talla s a n runes conservant els salts de línia.
-func retallaRunes(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n]) + "…"
-	}
-	return s
-}

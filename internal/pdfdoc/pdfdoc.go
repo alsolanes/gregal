@@ -32,8 +32,8 @@ import (
 	"sync"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/color"
 	"github.com/pdfcpu/pdfcpu/pkg/font"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/color"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 
@@ -881,20 +881,6 @@ func SetInfo(ctx context.Context, in, out string, props map[string]string) error
 		}
 		return api.WriteContext(ctx, pctx, w)
 	})
-}
-
-// Validate comprova que pdfcpu el pot llegir i validar.
-func Validate(ctx context.Context, path string) error {
-	data, err := load(path)
-	if err != nil {
-		return err
-	}
-	plain, _, err := decrypted(ctx, data)
-	if err != nil {
-		return err
-	}
-	_, err = api.ReadAndValidate(ctx, bytes.NewReader(plain), conf())
-	return cleanErr(err)
 }
 
 // normalizeColor accepta els colors com els escriuen els models: «FFFFFF»

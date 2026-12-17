@@ -114,15 +114,6 @@ func WindBrainNotes(stateDir, windID string) []string {
 	return out
 }
 
-// AppendWindBrain afegeix fets nous al cervell del vent. Els duplicats
-// (mateixa línia) no s'hi posen dues vegades, i el fitxer es poda per
-// davant si passa de mida: mana el més recent.
-func AppendWindBrain(stateDir, windID string, facts []string) error {
-	brainMu.Lock()
-	defer brainMu.Unlock()
-	return appendWindBrain(stateDir, windID, facts)
-}
-
 // AppendWindBrainIfRevision atomically checks that no manual edit has occurred
 // since extraction began. A superseded extraction is intentionally a no-op.
 func AppendWindBrainIfRevision(stateDir, windID string, revision uint64, facts []string) error {

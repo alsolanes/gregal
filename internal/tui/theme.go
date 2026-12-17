@@ -25,7 +25,6 @@ var (
 	arena  lipgloss.Color // accent: sorra
 	onada  lipgloss.Color // secundari: blau llacuna
 	algua  lipgloss.Color // línies d'onada tènues
-	fons   lipgloss.Color
 
 	teal  lipgloss.Color
 	slate lipgloss.Color
@@ -57,7 +56,6 @@ var (
 	dimStyle         lipgloss.Style
 	faintStyle       lipgloss.Style
 	waveStyle        lipgloss.Style
-	userStyle        lipgloss.Style
 	userBarStyle     lipgloss.Style
 	userTextStyle    lipgloss.Style
 	assistantStyle   lipgloss.Style
@@ -66,15 +64,10 @@ var (
 	badStyle         lipgloss.Style
 	warnStyle        lipgloss.Style
 	branchStyle      lipgloss.Style
-	mentionStyle     lipgloss.Style
 	cmdStyle         lipgloss.Style
 	headStyle        lipgloss.Style
 	roleStyle        lipgloss.Style
-	barStyle         lipgloss.Style
 	projectStyle     lipgloss.Style
-	dirStyle         lipgloss.Style
-	modeCodeStyle    lipgloss.Style
-	modeChatStyle    lipgloss.Style
 	modeInspectStyle lipgloss.Style
 	toolRailStyle    lipgloss.Style
 	toolGlyphStyle   lipgloss.Style
@@ -83,13 +76,10 @@ var (
 	toolDoneStyle    lipgloss.Style
 	composerCode     lipgloss.Style
 	composerChat     lipgloss.Style
-	modeGoalStyle    lipgloss.Style
-	modeAutoStyle    lipgloss.Style
 	composerGoal     lipgloss.Style
 	composerAuto     lipgloss.Style
 	goalTitleStyle   lipgloss.Style
 	spinnerStyle     lipgloss.Style
-	crestStyle       lipgloss.Style
 	addStyle         lipgloss.Style
 	delStyle         lipgloss.Style
 	hunkStyle        lipgloss.Style
@@ -144,7 +134,6 @@ func aplicaTema(nom string) {
 	arena = col(t.Arena)
 	onada = col(t.Onada)
 	algua = col(t.Algua)
-	fons = col(t.Fons)
 	night = col(t.Night)
 	slate = col(t.Slate)
 	green = col(t.Green)
@@ -168,7 +157,6 @@ func aplicaTema(nom string) {
 	dimStyle = lipgloss.NewStyle().Foreground(slate)
 	faintStyle = lipgloss.NewStyle().Foreground(faint)
 	waveStyle = lipgloss.NewStyle().Foreground(algua)
-	userStyle = lipgloss.NewStyle().Foreground(escuma).Bold(true)
 	// El teu missatge: barra d'escuma i text sobre superfície, perquè se
 	// separi del de l'agent sense llegir cap etiqueta.
 	userBarStyle = lipgloss.NewStyle().Foreground(escuma).Bold(true)
@@ -179,19 +167,13 @@ func aplicaTema(nom string) {
 	badStyle = lipgloss.NewStyle().Foreground(red).Bold(true)
 	warnStyle = lipgloss.NewStyle().Foreground(arena).Bold(true)
 	branchStyle = lipgloss.NewStyle().Foreground(arena)
-	mentionStyle = lipgloss.NewStyle().Foreground(arena)
 	cmdStyle = lipgloss.NewStyle().Foreground(escuma).Bold(true)
 	headStyle = lipgloss.NewStyle().Foreground(arena).Bold(true)
 	roleStyle = lipgloss.NewStyle().Foreground(onada).Bold(true)
-	barStyle = lipgloss.NewStyle().Foreground(ink).Background(escuma)
 	projectStyle = lipgloss.NewStyle().Foreground(onada)
 	// La carpeta de la barra d'estat: el mateix to que el projecte de la
 	// capçalera, que és el que ja identifica on ets.
-	dirStyle = lipgloss.NewStyle().Foreground(onada)
-	modeCodeStyle = lipgloss.NewStyle().Foreground(ink).Background(arena).Bold(true).Padding(0, 1)
-	modeChatStyle = lipgloss.NewStyle().Foreground(ink).Background(escuma).Bold(true).Padding(0, 1)
 	modeInspectStyle = lipgloss.NewStyle().Foreground(ink).Background(onada).Bold(true).Padding(0, 1)
-	modeAutoStyle = lipgloss.NewStyle().Foreground(ink).Background(teal).Bold(true).Padding(0, 1)
 	toolRailStyle = lipgloss.NewStyle().Foreground(boxIdle)
 	// El color va al glif i a l'estat; el nom i els arguments queden en
 	// text de debò, perquè una columna d'eines no sigui un sol to gris.
@@ -201,14 +183,10 @@ func aplicaTema(nom string) {
 	toolDoneStyle = lipgloss.NewStyle().Foreground(green).Bold(true)
 	composerCode = lipgloss.NewStyle().Foreground(arena).Bold(true)
 	composerChat = lipgloss.NewStyle().Foreground(escuma).Bold(true)
-	modeGoalStyle = lipgloss.NewStyle().Foreground(lila).Background(lilaFons).Bold(true).Padding(0, 1)
 	composerGoal = lipgloss.NewStyle().Foreground(lila).Bold(true)
 	composerAuto = lipgloss.NewStyle().Foreground(teal).Bold(true)
 	goalTitleStyle = lipgloss.NewStyle().Foreground(lila).Bold(true)
 	spinnerStyle = lipgloss.NewStyle().Foreground(escuma).Bold(true)
-	// crestStyle és l'escuma de la cresta que passa per sobre d'una etiqueta
-	// mentre hi ha feina (shimmer): el mateix to que el primari, però clar.
-	crestStyle = lipgloss.NewStyle().Foreground(arena).Bold(true)
 
 	addStyle = lipgloss.NewStyle().Foreground(green)
 	delStyle = lipgloss.NewStyle().Foreground(red)
@@ -267,30 +245,6 @@ func waveLine(width int) string {
 		return b.String()
 	}
 	return waveStyle.Render(string(out))
-}
-
-func modeBadge(mode string) string {
-	if mode == "chat" {
-		return modeChatStyle.Render(T("mode.chat.badge"))
-	}
-	if mode == "inspect" {
-		return modeInspectStyle.Render(T("mode.inspect.badge"))
-	}
-	if mode == "goal" {
-		return modeGoalStyle.Render(T("mode.goal.badge"))
-	}
-	if mode == "plan" {
-		// Mateix to que Objectiu: tots dos proposen abans d'actuar.
-		return modeGoalStyle.Render(T("mode.plan.badge"))
-	}
-	if mode == "autonomous" {
-		return modeAutoStyle.Render(T("mode.autonomous.badge"))
-	}
-	if mode == "debug" {
-		// Mateix to que Actua, com al composer: depurar també toca fitxers.
-		return modeCodeStyle.Render(T("mode.debug.badge"))
-	}
-	return modeCodeStyle.Render(T("mode.code.badge"))
 }
 
 // welcome és l'entrada: compacta i sense caixa. En terminals amples (≥72

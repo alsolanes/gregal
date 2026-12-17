@@ -6,7 +6,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 
@@ -215,26 +214,4 @@ func NotaNotes(session, workspace, name, argsJSON string) string {
 	}
 	log.Printf("notes: %d injectades a %s", len(triades), rel)
 	return bloc
-}
-
-// OblidaNotes buida la memòria de notes injectades d'una sessió (en tancar-la).
-func OblidaNotes(session string) {
-	vistes.mu.Lock()
-	defer vistes.mu.Unlock()
-	prefix := session + "\x00"
-	for k := range vistes.m {
-		if strings.HasPrefix(k, prefix) {
-			delete(vistes.m, k)
-		}
-	}
-}
-
-// PatronsDeNotes torna els patrons declarats, ordenats (per a docs i proves).
-func PatronsDeNotes(notes []PathNote) []string {
-	out := make([]string, 0, len(notes))
-	for _, n := range notes {
-		out = append(out, filepath.ToSlash(strings.TrimSpace(n.Match)))
-	}
-	sort.Strings(out)
-	return out
 }

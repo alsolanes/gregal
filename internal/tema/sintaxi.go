@@ -81,25 +81,6 @@ func EstilChroma(t Tema) *chroma.Style {
 	return st
 }
 
-// PintaCodiANSI pinta un bloc de codi amb escapades ANSI (TUI). Amb un
-// llenguatge desconegut torna el text tal qual i diu que no l'ha pintat:
-// val més codi sense color que codi mal pintat.
-func PintaCodiANSI(t Tema, llenguatge, codi string) (string, bool) {
-	it, ok := tokens(llenguatge, codi)
-	if !ok {
-		return codi, false
-	}
-	f := formatters.Get("terminal16m")
-	if f == nil {
-		return codi, false
-	}
-	var b bytes.Buffer
-	if err := f.Format(&b, EstilChroma(t), it); err != nil {
-		return codi, false
-	}
-	return b.String(), true
-}
-
 // htmlFmt pinta amb estils en línia i sense embolcall <pre>: el posa qui
 // crida, amb les seves classes. En línia i no per classes perquè el CSS
 // del web no té full de sintaxi i així el mateix HTML val per al tema

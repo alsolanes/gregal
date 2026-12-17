@@ -148,36 +148,6 @@ func pruneAmbHisteresi(hist []llm.Message, fits, baix func([]llm.Message) bool) 
 	return out, n
 }
 
-// RecoverContext retalla un historial quan el provider rebutja el prompt.
-// Usa la mida real reportada per calibrar l'estimació (que no compta els
-// esquemes d'eines) i deixa un marge del 35% per al pròxim pas.
-func RecoverContext(hist []llm.Message, system string, window, reportedPrompt int) ([]llm.Message, int, bool) {
-	if window <= 0 {
-		window = DefaultWindow
-	}
-	estimate := func(h []llm.Message) int {
-		if system != "" && (len(h) == 0 || h[0].Role != "system") {
-			h = append([]llm.Message{{Role: "system", Content: system}}, h...)
-		}
-		return llm.EstimateTokens(h)
-	}
-	base := estimate(hist)
-	scale := 1.0
-	if base > 0 && reportedPrompt > base {
-		scale = float64(reportedPrompt) / float64(base)
-	}
-	target := int(float64(window) * 0.65)
-	fits := func(h []llm.Message) bool { return float64(estimate(h))*scale <= float64(target) }
-
-	trimmed, pruned := PruneToolOutputsUntil(hist, fits)
-	for keep := KeepRecentOnCompact; !fits(trimmed) && keep >= 0; keep-- {
-		trimmed = TrimKeepSafe(trimmed, keep)
-	}
-	removed := len(hist) - len(trimmed)
-	changed := removed > 0 || pruned > 0
-	return trimmed, removed + pruned, changed
-}
-
 func pruneToolOutputs(hist []llm.Message, keepRecent int) ([]llm.Message, int) {
 	out := append([]llm.Message(nil), hist...)
 	crides := map[string]llm.ToolCall{}

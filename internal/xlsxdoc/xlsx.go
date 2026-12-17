@@ -16,8 +16,6 @@ import (
 	"fmt"
 	"math"
 	"net/url"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -974,19 +972,6 @@ func fitPage(f *excelize.File, sheet string) {
 	one, zero := 1, 0
 	f.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &o, FitToWidth: &one, FitToHeight: &zero})
 	f.SetSheetProps(sheet, &excelize.SheetPropsOptions{FitToPage: boolPtr(true)})
-}
-
-// FromTemplate copia una plantilla (.xltx) com a llibre nou (.xlsx).
-func FromTemplate(template, path string) error {
-	f, err := excelize.OpenFile(template)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return f.SaveAs(path)
 }
 
 // rangeLen compta les cel·les d'una referència «Full!$B$2:$B$13».

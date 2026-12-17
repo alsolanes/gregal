@@ -783,9 +783,6 @@ func esDeDirectori(m map[string]any) bool {
 	return te
 }
 
-// resolArgsProva exposa resolArgs als tests d'altres paquets.
-func ResolArgsProva(dir, argsJSON string) string { return resolArgs(dir, argsJSON) }
-
 // contaTasques diu quantes tasques porta un delegate (per als registres).
 // Un JSON il·legible compta com una: la crida ha passat pel bucle igual.
 func contaTasques(argsJSON string) int {

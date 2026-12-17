@@ -22,7 +22,6 @@ package agent
 import (
 	"bytes"
 	"context"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -105,46 +104,4 @@ func execCurt(timeout time.Duration, dir string, env []string, exe string, args 
 	// cp1252. Sense això, el py_compile d'un fitxer a «Còpies de seguretat»
 	// tornava «C�pies» i el model veia una ruta que no existeix.
 	return resultatExec{out: shell.DecodeOutput(out.Bytes()), err: err, acabat: true}
-}
-
-// dinsModulGo puja directoris buscant un go.mod.
-func dinsModulGo(dir string) bool {
-	for i := 0; i < 12; i++ {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return true
-		}
-		pare := filepath.Dir(dir)
-		if pare == dir {
-			return false
-		}
-		dir = pare
-	}
-	return false
-}
-
-func retallaLinies(s string, n int) string {
-	lines := strings.Split(s, "\n")
-	if len(lines) <= n {
-		return s
-	}
-	return strings.Join(lines[:n], "\n") + "\n… (" + itoa(len(lines)-n) + " línies més)"
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var b []byte
-	for n > 0 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-		n /= 10
-	}
-	if neg {
-		return "-" + string(b)
-	}
-	return string(b)
 }

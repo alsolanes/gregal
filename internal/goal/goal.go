@@ -161,20 +161,6 @@ func List(dir, project string) ([]Goal, error) {
 	return out, nil
 }
 
-// Get retorna un objectiu per id.
-func Get(dir, id string) (Goal, error) {
-	llista, err := llegir(dir)
-	if err != nil {
-		return Goal{}, err
-	}
-	for _, g := range llista {
-		if g.ID == id {
-			return g, nil
-		}
-	}
-	return Goal{}, fmt.Errorf("no existeix cap objectiu amb id %s", id)
-}
-
 // Delete esborra un objectiu.
 func Delete(dir, id string) error {
 	llista, err := llegir(dir)
@@ -254,13 +240,4 @@ func Task(g Goal) string {
 	}
 	b.WriteString("\nMake the necessary changes, verify them, and summarize what you did and how you checked it.")
 	return b.String()
-}
-
-// Resum és una línia curta per a llistes de la UI.
-func Resum(g Goal) string {
-	estat := "·"
-	if g.Status == StatusFet {
-		estat = "✓"
-	}
-	return fmt.Sprintf("%s %s %s", estat, g.ID, g.Title)
 }

@@ -60,9 +60,6 @@ func setBrowserAppBridge(v string) {
 	appBridgeMu.Unlock()
 }
 
-// BrowserAppBridgeAvailable diu si aquest backend té el pont de l'app.
-func BrowserAppBridgeAvailable() bool { return browserAppBridge() != "" }
-
 // appBridgeAttachTimeout és el marge perquè l'app mostri el panell i
 // carregui la vista (la primera vegada crea el webview).
 var appBridgeAttachTimeout = 15 * time.Second

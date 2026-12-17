@@ -50,8 +50,6 @@ func officeSweep() {
 	}
 }
 
-func officeGet(id string) (*officeDoc, bool) { return officeGetFor(id, "") }
-
 // officeGetFor només torna el document si és de qui el demana. `owner`
 // buit vol dir servidor local sense usuaris: tot és de tothom, com abans.
 func officeGetFor(id, owner string) (*officeDoc, bool) {

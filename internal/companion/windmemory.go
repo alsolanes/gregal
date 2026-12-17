@@ -111,13 +111,6 @@ func WindMemoryNotes(stateDir, windID string) []string {
 	return out
 }
 
-// AppendWindMemory afegeix fets nous (sense duplicats, poda per davant).
-func AppendWindMemory(stateDir, windID string, facts []string) error {
-	memoryMu.Lock()
-	defer memoryMu.Unlock()
-	return appendWindMemory(stateDir, windID, facts)
-}
-
 // AppendWindMemoryIfRevision no ressuscita el que l'usuari ha editat.
 func AppendWindMemoryIfRevision(stateDir, windID string, revision uint64, facts []string) error {
 	memoryMu.Lock()

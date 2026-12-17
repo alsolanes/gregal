@@ -486,21 +486,6 @@ func rootDigest(root *os.Root, rel string) (string, bool, error) {
 	return hex.EncodeToString(h[:]), true, nil
 }
 
-func (w *CrewWorkspaces) AssignedPaths(nodeID string) []string {
-	if w == nil {
-		return nil
-	}
-	s := w.seats[nodeID]
-	if s == nil {
-		return nil
-	}
-	out := make([]string, 0, len(s.files))
-	for _, f := range s.files {
-		out = append(out, f.path)
-	}
-	return out
-}
-
 func (w *CrewWorkspaces) Close() error {
 	if w == nil || w.dir == "" {
 		return nil
@@ -728,10 +713,3 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 func (b *limitedBuffer) String() string { return b.b.String() }
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
-func shellArgs(args []string) string {
-	q := make([]string, len(args))
-	for i, a := range args {
-		q[i] = shellQuote(a)
-	}
-	return strings.Join(q, " ")
-}

@@ -1104,6 +1104,3 @@ func (d *Docx) ReplaceBody(md string) int {
 	}
 	return d.AppendMarkdown(md)
 }
-
-// Save desa el paquet.
-func (d *Docx) Save(path string) error { return d.Pkg.Save(path) }

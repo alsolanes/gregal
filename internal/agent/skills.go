@@ -31,11 +31,6 @@ func DirsSkills(cwd string) []string {
 	return dirs
 }
 
-// IndexSkills és el bloc d'una línia per skill que va al prompt.
-func IndexSkills(cwd string) string {
-	return skills.Index(skills.Cataleg(DirsSkills(cwd)...))
-}
-
 // DirsSkillsWith és DirsSkills amb directoris extra al davant: primer
 // l'extra (usuari), després la persona, i el projecte mana al final.
 func DirsSkillsWith(extra []string, cwd string) []string {
@@ -65,21 +60,6 @@ func SkillsDirsOf(ctx context.Context) []string {
 		return v
 	}
 	return nil
-}
-
-// LlegeixSkill és el que executa l'eina `skill`. Si el nom no hi és, es
-// diuen els que hi ha: un nom mal escrit no ha de costar un pas perdut.
-func LlegeixSkill(cwd, nom string) (string, []string, error) {
-	return LlegeixSkillDirs(cwd, nom)
-}
-
-// maxAdjuntsSkill és quants fitxers adjunts es llisten en obrir una skill.
-const maxAdjuntsSkill = 40
-
-// LlegeixSkillDirs és LlegeixSkill amb directoris extra al davant (p. ex.
-// les skills d'un usuari d'un servidor multiusuari).
-func LlegeixSkillDirs(cwd, nom string, extra ...string) (string, []string, error) {
-	return LlegeixSkillFitxer(cwd, nom, "", extra...)
 }
 
 // LlegeixSkillFitxer és LlegeixSkillDirs que, amb fitxer, torna un fitxer

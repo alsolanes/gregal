@@ -238,13 +238,6 @@ func Treu(nom string) {
 	}
 }
 
-// Extres són els temes registrats, en ordre d'alta.
-func Extres() []Tema {
-	extresMu.RLock()
-	defer extresMu.RUnlock()
-	return append([]Tema(nil), extres...)
-}
-
 func extra(nom string) (Tema, bool) {
 	extresMu.RLock()
 	defer extresMu.RUnlock()
