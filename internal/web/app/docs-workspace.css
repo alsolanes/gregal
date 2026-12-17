@@ -214,12 +214,12 @@ body.docs-studio-on :is(#side,#top,#sessionTabs,#conversationPane,#inspector,#li
 .gd-library .ds-hero:focus-within .gd-origami{transform:translate(18px,-6px)}
 .gd-library .ds-hero-copy{width:55%;min-width:0}
 #docsPanel .gd-library .ds-hero h1{font-size:clamp(34px,3.35vw,52px)!important;letter-spacing:-1.9px;line-height:1.04;color:#f4fcfa;margin:0 0 17px}
-#docsPanel .gd-library .ds-hero h1 em{color:#bbefdd}
+#docsPanel .gd-library .ds-hero h1 em{color:#A9CDF0}
 .gd-library .ds-ask{
   position:relative;background:var(--gd-bg);border-radius:13px;border:1px solid #ffffff24;display:grid;grid-template-columns:1fr;
   align-items:center;gap:6px;min-width:0;padding:12px 14px;box-shadow:0 8px 18px #00182116
 }
-.gd-library .ds-ask:focus-within{box-shadow:0 0 0 3px #8cd8d44d}
+.gd-library .ds-ask:focus-within{box-shadow:0 0 0 3px #7FB2E54d}
 .gd-library .ds-ask .ds-ask-label{color:var(--gd-secondary);line-height:20px;font:600 12px/20px var(--gd-font);margin:0}
 .gd-library .ds-ask textarea{font:400 15px/1.4 var(--gd-font);width:100%;height:44px;min-height:44px;max-height:120px;padding:0;outline:0!important;resize:none}
 .gd-library .ds-ask .ds-source{position:absolute;top:7px;right:13px;max-width:55%;border:0;background:transparent;color:var(--gd-secondary);font:500 12px/1.2 var(--gd-font);text-overflow:ellipsis;cursor:pointer}
@@ -508,9 +508,9 @@ body.docs-studio-on :is(#side,#top,#sessionTabs,#conversationPane,#inspector,#li
 #docsPanel #docsBody.dx-deck .deck-add button:first-of-type::before{content:'+';margin-right:6px;font-size:15px}
 #docsPanel #docsBody.dx-deck button[data-dx=play]{
   padding:0 15px;height:33px;border-radius:20px;gap:8px;font-weight:600;flex-shrink:0;
-  background:#154657;color:white;box-shadow:0 1px 3px #102e421c
+  background:var(--accent);color:var(--on-accent,#fff);box-shadow:0 1px 3px #102e421c
 }
-#docsPanel #docsBody.dx-deck button[data-dx=play]:hover{background:#086675}
+#docsPanel #docsBody.dx-deck button[data-dx=play]:hover{background:var(--accent-hi,var(--accent))}
 #docsPanel .dx-main{display:flex;flex:1;min-width:0;min-height:0;overflow:hidden}
 #docsPanel .dx-tray{
   flex:0 0 clamp(146px,16%,232px);overflow:auto;scrollbar-width:thin;
@@ -637,7 +637,7 @@ body.docs-studio-on :is(#side,#top,#sessionTabs,#conversationPane,#inspector,#li
 #docsPanel #docsBody .dx-form-dialog form :is(.deck-form-buttons button,.gd-button){
   font:550 13px/1.25 var(--gd-font);padding:7px 12px;border:0;border-radius:8px;cursor:pointer;background:var(--gd-hover);color:var(--gd-ink);height:auto
 }
-#docsPanel #docsBody .dx-form-dialog form :is(.gd-primary,.deck-form-buttons button:first-child){background:#154657;color:white}
+#docsPanel #docsBody .dx-form-dialog form :is(.gd-primary,.deck-form-buttons button:first-child){background:var(--accent);color:var(--on-accent,#fff)}
 #docsPanel #docsBody .dx-form-dialog form .deck-form-buttons button:last-child{color:#ab302b;background:#ffedeb}
 #docsPanel #docsBody .dx-form-dialog form .deck-form-buttons button:disabled{opacity:.5}
 #docsPanel #docsBody .dx-form-dialog form label.dx-chart-field:has(input[type=checkbox]){flex-direction:row;align-items:center}

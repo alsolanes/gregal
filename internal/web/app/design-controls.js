@@ -30,6 +30,7 @@ const paths={
   unlocked:'M6 10h12v10H6z M8 10V7a4 4 0 0 1 8 0 M12 14v2',
   duplicate:'M9 9h11v11H9z M5 15H4V4h11v1',
   up:'M6 11l6-6 6 6 M12 5v14',down:'M6 13l6 6 6-6 M12 19V5',
+  front:'M5 4h14 M6 13l6-6 6 6 M12 7v13',back:'M5 20h14 M6 11l6 6 6-6 M12 17V4',
   left:'M4 5h16 M4 10h11 M4 15h15 M4 20h8',center:'M4 5h16 M7 10h10 M4 15h16 M8 20h8',
   right:'M4 5h16 M9 10h11 M5 15h15 M12 20h8',
   italic:'M10 5h9 M5 19h9 M14 5l-4 14',bold:'M6 5h7a3.5 3.5 0 0 1 0 7H6z M6 12h8a3.5 3.5 0 0 1 0 7H6z',
@@ -124,7 +125,7 @@ export function controls(t,items,insert=false){
           ${tool('present','present',t('Presenta','Present'))}
           <i></i>
           ${tool('out','minus',t('Allunya','Zoom out'))}
-          <button data-do="fit" title="${t('Ajusta a la finestra','Fit window')}"></button>
+          <button data-do="fit" title="${t('Ajusta a la finestra','Fit window')}" aria-label="${t('Ajusta a la finestra','Fit window')}"></button>
           ${tool('in','plus',t('Apropa','Zoom in'))}
         </div>
         <div class="ds-viewport">
@@ -278,6 +279,8 @@ export function controls(t,items,insert=false){
       ${tool('multi','multi',t('Selecció múltiple','Multi-select'),false,pressed(multi))}
       ${tool('up','up',t('Puja la capa','Move up'),false,hideIf(!canMove(1)))}
       ${tool('down','down',t('Baixa la capa','Move down'),false,hideIf(!canMove(-1)))}
+      ${tool('front','front',t('Al davant de tot (Ctrl+Maj+])','Bring to front (Ctrl+Shift+])'),false,hideIf(!canMove(1)))}
+      ${tool('back','back',t('Al fons de tot (Ctrl+Maj+[)','Send to back (Ctrl+Shift+[)'),false,hideIf(!canMove(-1)))}
       ${tool('duplicate','duplicate',t('Duplica','Duplicate'),false,hideIf(!current))}
       ${tool('delete','trash',t('Elimina','Delete'),false,hideIf(!current||current.locked))}
     </div>${multi?`<div class="ds-multi-bar"><span>${ids?.size||(current?1:0)} ${t('en selecció','selected')}</span>${tool('finishset','check',t('Edita','Edit'),true,hideIf(!current))}</div>`:''}<div class="ds-stack-list">${d.layers.slice().reverse().map(row).join('')||`<p>${t('Afegeix text, una foto o una forma.','Add text, a photo or a shape.')}</p>`}</div>`;

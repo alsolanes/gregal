@@ -50,7 +50,7 @@ func (s *Server) handleDocVersions(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if q.Restore != "" {
-			d, e := st.RestoreRevision(id, q.Restore, q.Base)
+			d, e := st.RestoreRevision(id, q.Restore, q.Base, q.Label)
 			if !docWriteErr(w, e) {
 				d.Deleted = nil
 				writeJSON(w, d)

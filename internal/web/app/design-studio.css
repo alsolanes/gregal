@@ -479,7 +479,7 @@ dialog.ds-crop[open]{display:grid}
 .ds-print .dd-choice select:focus-visible{outline:2px solid var(--accent-hi);outline-offset:1px}
 .ds-print .dd-bleed{display:flex;align-items:center;gap:8px;cursor:pointer;font:550 13px/1.35 var(--font,system-ui)}
 .ds-print .dd-bleed input{accent-color:var(--accent);height:16px;width:16px;margin:0}
-.ds-print section :is([data-warning],[data-quality]):not(:empty){border-radius:8px;padding:8px 11px;background:color-mix(in srgb,#e9ac47 16%,var(--surface));color:var(--ink)}
+.ds-print section :is([data-warning],[data-quality]):not(:empty){border-radius:8px;padding:8px 11px;background:color-mix(in srgb,var(--amber) 16%,var(--surface));color:var(--ink)}
 .ds-print section p:empty,.ds-print [hidden]{display:none}
 .ds-print button[data-pdf=save]{background:var(--ink);color:var(--surface);padding-inline:19px}
 .ds-print footer progress{flex:1;min-width:0;height:7px;accent-color:var(--accent-hi)}
@@ -493,4 +493,4 @@ dialog.ds-crop[open]{display:grid}
 .design-projects .dp-automatic[hidden]{display:none}
 .design-projects .dp-automatic input{flex:none;width:16px;height:16px;accent-color:var(--accent-hi);margin:0;padding:0}
 .design-studio .ds-top [data-do=projects][data-autosave=failed]::after{background:var(--red)}
-.design-studio .ds-top [data-do=projects][data-autosave=saving]::after{background:#e5a545}
+.design-studio .ds-top [data-do=projects][data-autosave=saving]::after{background:var(--amber)}

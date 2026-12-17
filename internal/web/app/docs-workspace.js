@@ -436,8 +436,8 @@
           button('retry',t('Restaura la versió','Restore version'),safe(async()=>{
             if (!await flush() || panelID!==serial)return;
             const expected=Math.max(version,view.version||0);
-            if(!await (globalThis.gregalConfirm||confirm)(t(`Vols restaurar «${it.label}»? El contingut actual se substituirà. Desa’n una versió si el vols recuperar.`,`Restore “${it.label}”? This replaces the current content. Save a version first to keep it.`)))return;
-            await api('/versions',{restore:it.id,base_version:expected});
+            if(!await (globalThis.gregalConfirm||confirm)(t(`Vols restaurar «${it.label}»? El contingut actual es desa abans com una versió més de l’historial.`,`Restore “${it.label}”? The current content is saved first as one more version in the history.`)))return;
+            await api('/versions',{restore:it.id,base_version:expected,label:t('Abans de restaurar','Before restoring')+' · '+new Date().toLocaleString(t('ca-ES','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})});
             if(serial===panelID)reopen();
           }),t('Restaura','Restore')),
           button('delete',t('Esborra la versió','Delete version'),safe(async()=>{

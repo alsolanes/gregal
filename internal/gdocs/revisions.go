@@ -223,10 +223,29 @@ func (s *Store) RevisionDoc(id, key string) (Doc, error) {
 	return d, nil
 }
 
-func (s *Store) RestoreRevision(id, key string, base int) (Doc, error) {
+// RestoreRevision torna el document a una versió desada. Amb keep, abans
+// desa el contingut actual com a versió amb aquest nom, perquè restaurar no
+// llenci res: si no s'hi pot desar (límit de versions), no restaura.
+// hasRevisionOf diu si el contingut d'aquesta versió ja és a l'historial.
+func (s *Store) hasRevisionOf(id string, version int) bool {
+	items, _ := s.Revisions(id)
+	for _, it := range items {
+		if it.Version == version {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) RestoreRevision(id, key string, base int, keep string) (Doc, error) {
 	before, err := s.RevisionDoc(id, key)
 	if err != nil {
 		return Doc{}, err
+	}
+	if strings.TrimSpace(keep) != "" && !s.hasRevisionOf(id, base) {
+		if _, err = s.SaveRevision(id, keep, base); err != nil {
+			return Doc{}, err
+		}
 	}
 	return s.RestoreEdit(before, base)
 }

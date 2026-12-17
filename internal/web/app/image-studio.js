@@ -104,7 +104,7 @@
       const {x,y,w,h}=rect;
       ctx.fillStyle='rgba(8,15,20,.50)';
       ctx.beginPath();ctx.rect(0,0,view.width,view.height);ctx.rect(x,y,w,h);ctx.fill('evenodd');
-      ctx.strokeStyle='#ffcb73';ctx.lineWidth=2*view.width/Math.max(1,view.clientWidth);
+      ctx.strokeStyle='#7FB2E5';ctx.lineWidth=2*view.width/Math.max(1,view.clientWidth);
       ctx.strokeRect(x,y,w,h);
     }
     function sync(msg) {

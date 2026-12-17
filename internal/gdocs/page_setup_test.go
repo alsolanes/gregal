@@ -68,7 +68,7 @@ func TestDocPageSetup(t *testing.T) {
 	if c := <-ch; c.Op != "paper" || c.Paper != nil {
 		t.Fatal(c)
 	}
-	d, e = s.RestoreRevision(d.ID, rev.ID, 3)
+	d, e = s.RestoreRevision(d.ID, rev.ID, 3, "")
 	if e != nil || d.Paper == nil || *d.Paper != provaPaper() {
 		t.Fatal(d, e)
 	}

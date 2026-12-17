@@ -264,6 +264,12 @@ if(!standalone&&extras()){
   const title=tx('Biblioteca','Library');
   libraryButton=extras().button('folder',title,()=>showLibrary(),title);
   libraryButton.id='docsLibrary';libraryButton.hidden=true;
+  // El botó es crea abans de saber l'idioma triat: es torna a etiquetar quan canvia.
+  document.addEventListener('gregal:idioma',()=>{
+    const now=tx('Biblioteca','Library');
+    libraryButton.title=now;libraryButton.setAttribute('aria-label',now);
+    const span=libraryButton.querySelector('span');if(span)span.textContent=now;
+  });
   $('docsFile').after(libraryButton);
 }
 async function showLibrary(initial='all',startScope='mine'){

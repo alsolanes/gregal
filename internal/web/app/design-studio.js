@@ -1,6 +1,6 @@
 import { editedFrom, openProjects, projectState, projectLink, saveLinkedProject } from './design-projects.js';
 import { saveQueue } from './design-save.js';
-import { backgroundPhoto, FORMATS, SHAPES, LIMITS, clamp, layer, newDesign, readDesign, historyOf, patchLayer, changeFormat, hitLayer, resizeLayer, snapped, recolor, addLayer, moveInStack, projectFile, assetBudget } from './design-model.js';
+import { backgroundPhoto, FORMATS, SHAPES, LIMITS, clamp, layer, newDesign, readDesign, historyOf, patchLayer, changeFormat, hitLayer, resizeLayer, snapped, recolor, addLayer, moveInStack, moveToEdge, projectFile, assetBudget } from './design-model.js';
 import { paint, canvasFile, embedImage, preparePhotos } from './design-render.js';
 import { templates, PALETTES } from './design-templates.js';
 import { controls } from './design-controls.js';
@@ -93,6 +93,7 @@ function showDesign(source,templateIndex,onUse,draft) {
       'photo-size':t('Tria PNG, JPEG o WebP de fins a 16 Mpx i 24 MB. Màxim de 32 Mpx en total.','Choose PNG, JPEG or WebP up to 16 MP and 24 MB. Maximum 32 MP in total.'),
       'clipboard':t('No s’ha pogut copiar. Pots descarregar el PNG.','Could not copy. You can download the PNG.'),
       'export':t('No s’ha pogut exportar.','Could not export.'),
+      'large':t('El disseny pesa massa per inserir-lo. Redueix les fotos o la mida de la pàgina.','The design is too heavy to insert. Reduce the photos or the page size.'),
       'dimensions':t('Cada costat ha de tenir entre 128 i 4096 px, amb un màxim de 16 Mpx.','Use 128–4096 px per side, up to 16 MP.'),
     })[e?.message]||t('No s’ha pogut obrir. Comprova el format del fitxer.','Could not open. Check the file format.'),true);
   }
@@ -554,6 +555,7 @@ function showDesign(source,templateIndex,onUse,draft) {
       case 'delete':if(l&&!l.locked)commit({...d,layers:d.layers.filter(i=>i!==l)},null);break;
       case 'duplicate':if(l)insert({...l,locked:false,hidden:false,x:l.x+26,y:l.y+26});break;
       case 'up':case 'down':commit(moveInStack(d,active,action==='up'?1:-1));break;
+      case 'front':case 'back':commit(moveToEdge(d,active,action==='front'));break;
       case 'bold':if(l)patch({weight:l.weight>=700?400:700});break;
       case 'italic':if(l)patch({italic:!l.italic});break;
       case 'textalign':patch({align:value});break;
@@ -743,7 +745,9 @@ function showDesign(source,templateIndex,onUse,draft) {
       e.preventDefault();act('goto-'+Math.max(0,pageIndex(doc())+(key==='pageup'?-1:1)));return;
     }
     const l=ids.size?boxOf(pickedLayers(doc(),ids)):selected();
-    const shortcut=cmd?({z:e.shiftKey?'redo':'undo',y:'redo',d:'duplicate',o:'open','+':'in','=':'in','-':'out','0':'fit'})[key]:
+    const shortcut=cmd?({z:e.shiftKey?'redo':'undo',y:'redo',d:'duplicate',o:'open','+':'in','=':'in','-':'out','0':'fit',
+      ']':e.shiftKey?'front':'up','[':e.shiftKey?'back':'down','}':'front','{':'back',
+      b:selected()?.kind==='text'?'bold':'',i:selected()?.kind==='text'?'italic':''})[key]:
       ({delete:'delete',backspace:'delete'})[key];
     if(shortcut){e.preventDefault();try{act(shortcut);}catch(err){report(err);}return;}
     if(e.target===paper&&key==='enter'){
