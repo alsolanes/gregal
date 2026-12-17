@@ -1002,6 +1002,11 @@ func (c *Config) Tema() string {
 			return t
 		}
 	}
+	// Un tema retirat (els que portaven el nom d'altres productes) cau al
+	// de casa que més s'hi assembla, no al fosc per defecte.
+	if vell := tema.Antic(c.Theme); vell != "" {
+		return vell
+	}
 	return "fosc"
 }
 
