@@ -16,9 +16,6 @@ import (
 	"gregal/internal/profile"
 )
 
-// modeObjectiu és l'etiqueta curta del mode goal a la UI.
-const modeObjectiu = "goal"
-
 // goalDir és on es desen els objectius (al costat del config).
 func (m Model) goalDir() string {
 	if m.cfgPath != "" {
@@ -167,23 +164,6 @@ func (m Model) goalResol(id string) (backlog.Item, bool) {
 		it, err = goal.Resolve(m.cwd, "")
 	}
 	return it, err == nil
-}
-
-func (m *Model) goalList() (tea.Model, tea.Cmd) {
-	llista, err := goal.Open(m.cwd)
-	if err != nil {
-		m.push(systemLine(T("goal.noLlegits") + err.Error()))
-		return m, nil
-	}
-	if len(llista) == 0 {
-		m.push(systemLine(T("goal.capEncara")))
-		return m, nil
-	}
-	m.push(systemStyle.Render("◆ "+T("goal.objectiusDe")+m.projectName()) + dimStyle.Render("  (/goal executa <#>)"))
-	for _, it := range llista {
-		m.push("  " + backlog.Resum(it))
-	}
-	return m, nil
 }
 
 func (m *Model) goalShow(id string) (tea.Model, tea.Cmd) {

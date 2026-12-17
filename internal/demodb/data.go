@@ -7,7 +7,6 @@
 package demodb
 
 import (
-	"fmt"
 	"math"
 	"math/rand/v2"
 	"sort"
@@ -459,13 +458,4 @@ func blackFriday(year int) time.Time {
 		d = d.AddDate(0, 0, 1)
 	}
 	return d.AddDate(0, 0, 22)
-}
-
-// Summary és una línia per taula (per als tests i el README).
-func (db *DB) Summary() string {
-	s := ""
-	for _, n := range db.Order {
-		s += fmt.Sprintf("%s: %d rows\n", n, len(db.Tables[n].Rows))
-	}
-	return s
 }

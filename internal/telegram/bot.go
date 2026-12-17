@@ -199,9 +199,6 @@ func policyFrom(cfg *config.Config, cwd string) *agent.Policy {
 	return p
 }
 
-// API exposa el client (per proves i comprovacions de token).
-func (b *Bot) API() *API { return b.api }
-
 // tr selects Catalan or English for user-facing Telegram text. A nil config
 // follows the documented English default.
 func (b *Bot) tr(ca, en string) string {
@@ -641,14 +638,6 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n] + "…"
-}
-
-// goalDirSafe retorna el directori d'objectius.
-func (b *Bot) goalDirSafe() string {
-	if b.goalsDir != "" {
-		return b.goalsDir
-	}
-	return "."
 }
 
 // projectName és el nom del projecte actual.

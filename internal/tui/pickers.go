@@ -174,15 +174,6 @@ func modelMenu(m *Model) *menuState {
 	}}
 }
 
-func indexSlash(s string) int {
-	for i := 0; i < len(s); i++ {
-		if s[i] == '/' {
-			return i
-		}
-	}
-	return -1
-}
-
 // sessioDeVents diu si una conversa és dels Vents (xat amb un vent o
 // rotllana). Viuen al servidor web: si el TUI les reprèn i hi escriu, les
 // torna a desar com a sessions de codi amb una altra carpeta.

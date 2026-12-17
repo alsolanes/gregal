@@ -129,29 +129,6 @@ func windSteerLeft(key turnKey) []string {
 	return out
 }
 
-// windSteerModelCall registra com tallar la crida al model que comença; el
-// que torna es crida quan acaba i diu si s'ha tallat per un interrupt.
-func windSteerModelCall(key turnKey, cancel context.CancelFunc) func() bool {
-	windSteerRegistry.Lock()
-	b := windSteerRegistry.boxes[key]
-	windSteerRegistry.Unlock()
-	if b == nil {
-		cancel()
-		return func() bool { return false }
-	}
-	b.mu.Lock()
-	b.stop, b.abort = cancel, false
-	b.mu.Unlock()
-	return func() bool {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		b.stop = nil
-		aborted := b.abort
-		b.abort = false
-		return aborted
-	}
-}
-
 // handleWindSteer: POST {kind, id, text, interrupt?}.
 func (s *Server) handleWindSteer(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {

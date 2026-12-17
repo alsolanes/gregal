@@ -319,27 +319,6 @@ func (s *Server) addHandoffLocked(step int, from, to, kind string, n int, target
 	return &h
 }
 
-// handoff afegeix un relleu explícit (el scout lliura el resum, el torn
-// acaba i tot torna al coordinador) i passa el torn a `to`.
-func (s *Server) handoff(generation uint64, to, kind string, n int) *workshopHandoff {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if generation != s.workshopSeq || s.activity == nil {
-		return nil
-	}
-	a := s.activity
-	from := a.Role
-	if from == "" {
-		from = roleCoordinator
-	}
-	if from == to {
-		return nil
-	}
-	h := s.addHandoffLocked(a.Step, from, to, kind, n, "", nil, time.Now().UTC())
-	a.Role = to
-	return h
-}
-
 // handoffFrom desa un relleu d'un rol que ha treballat en paral·lel (el scout):
 // el remitent és `from` encara que el torn l'hagi agafat un altre rol, i el
 // torn només passa a `to` si ningú no l'ha agafat mentrestant. Amb handoff()

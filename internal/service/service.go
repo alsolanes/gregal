@@ -57,9 +57,6 @@ var product string
 // Publish o Read.
 func SetProduct(p string) { product = strings.TrimSpace(p) }
 
-// Product és la identitat de servei d'aquest procés ("" = Gregal).
-func Product() string { return product }
-
 func fileFor(p, base, ext string) string {
 	if p == "" {
 		return base + ext

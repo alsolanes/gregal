@@ -17,7 +17,6 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -509,22 +508,12 @@ func firstNonZero(a, b int) int {
 	return b
 }
 
-
-// PdfFieldsJSON és el formulari en JSON (API web).
-func PdfFieldsJSON(ctx context.Context, path string) (json.RawMessage, error) {
-	fs, err := pdfdoc.Fields(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(fs)
-}
-
 // PdfRenderAvailable descriu el rasteritzador de PDF ("" = cap).
 func PdfRenderAvailable() string { return officerender.PDFRasterAvailable() }
 
 // PdfCreateOpts configura pdf_create.
 type PdfCreateOpts struct {
-	Path, Title, Author, Content, Page string
+	Path, Title, Author, Content, Page  string
 	Landscape, NoPageNumbers, Overwrite bool
 }
 

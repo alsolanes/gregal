@@ -91,9 +91,6 @@ func scoutTaskNeedsResearch(task string) bool {
 	return scoutSignals.MatchString(t)
 }
 
-// ScoutPrompt és l'encàrrec que rep el subagent investigador.
-func ScoutPrompt(task string) string { return ScoutFocusPrompt(task, "") }
-
 // ScoutFocusPrompt és l'encàrrec d'un dels investigadors paral·lels: la
 // tasca sencera (per context) i l'única àrea que li toca.
 func ScoutFocusPrompt(task, focus string) string {
@@ -323,14 +320,6 @@ func ScoutNote(brief string) string {
 		"Use it as your starting point: do not repeat its exploration; read a file again only when you need its exact current lines to edit it. " +
 		"If several independent questions are still open, send them to parallel subagents in ONE `delegate` call instead of reading everything yourself one by one.\n" +
 		strings.TrimSpace(brief)
-}
-
-// InjectScoutBrief afegeix el resum a l'últim missatge de l'usuari (la
-// tasca) d'una còpia de l'historial. Va al mateix missatge i no en un de
-// nou perquè alguns proveïdors no accepten dos torns d'usuari seguits.
-// Sense missatge d'usuari, n'afegeix un.
-func InjectScoutBrief(hist []llm.Message, brief string) []llm.Message {
-	return InjectBriefFor(hist, brief, "")
 }
 
 // InjectBriefFor és InjectScoutBrief segons el mode del torn: en mode

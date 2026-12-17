@@ -603,13 +603,6 @@ func (s *Server) setActiveRun(id int64) {
 	s.mu.Unlock()
 }
 
-// activeRunID llegeix el torn en execució.
-func (s *Server) activeRunID() int64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.activeRun
-}
-
 // projectName és el nom curt del workspace per a la capçalera.
 // projectName és el nom que es mostra (i que llegeix el model) d'una carpeta.
 // La carpeta d'un compte gestionat es diu com el hash del nom (server_accounts.go):

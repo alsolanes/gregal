@@ -201,13 +201,6 @@ func expertLoopActual() func(*Server, context.Context, string, func(int, string)
 	return expertLoop
 }
 
-// setExpertLoop canvia el seient amb pany (només tests).
-func setExpertLoop(f func(*Server, context.Context, string, func(int, string)) (exploracio, error)) {
-	seientsMu.Lock()
-	defer seientsMu.Unlock()
-	expertLoop = f
-}
-
 // expertLoop és la via de cerca de l'estudi; els tests la substitueixen.
 // Mateixa interfície que el cor. Aquesta implementació aprofita l'emissió
 // en directe del loop per actualitzar el progrés: cada pas que acaba en
@@ -381,16 +374,5 @@ func (s *Server) handleWindsExpert(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, e.json())
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
-}
-
-// netejaExpert esborra els estats acabats (fuga de memòria inofensiva, però nets).
-func netejaExpert() {
-	expertMu.Lock()
-	defer expertMu.Unlock()
-	for id, e := range expertActius {
-		if fase, acabat := e.estat(); (fase == expertFaseFet || fase == expertFaseError) && time.Since(acabat) > time.Hour {
-			delete(expertActius, id)
-		}
 	}
 }

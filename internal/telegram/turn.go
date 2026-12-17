@@ -17,23 +17,6 @@ import (
 	"gregal/internal/tools"
 )
 
-// roleRef retorna el provider i el rol demanats (o el de xat per defecte).
-func (b *Bot) roleRef(name string) (config.Provider, config.Role) {
-	if name == "" {
-		name = "chat"
-	}
-	r, ok := b.cfg.Roles[name]
-	if !ok {
-		r = b.cfg.Roles["chat"]
-	}
-	return b.cfg.Providers[r.Provider], r
-}
-
-// toolLine resumeix una crida d'eina per l'activitat.
-func toolLine(c llm.ToolCall) string {
-	return toolLineNom(c.Function.Name, c.Function.Arguments)
-}
-
 // primeraLinia és la primera fila d'un text (per a l'activitat).
 func primeraLinia(s string) string {
 	s = strings.TrimSpace(s)
@@ -183,14 +166,6 @@ func (b *Bot) finishAnswer(ctx context.Context, chatID int64, id int, buf *strin
 		b.logf("editMessageText (final): %v", err)
 	}
 	return len([]rune(buf.String())) > 3900
-}
-
-// truncateFromStart retalla pel començament (els missatges llargs de Telegram).
-func truncateFromStart(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	return "…\n" + s[len(s)-max:]
 }
 
 // turn encua una tasca a la cua compartida. La clau de sessió és estable per

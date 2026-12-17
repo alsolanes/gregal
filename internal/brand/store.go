@@ -165,12 +165,3 @@ func (p *Pack) BodyFontCSS() string {
 func (p *Pack) HeadingFontCSS() string {
 	return fontStack(p.Fonts.Heading, `system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`)
 }
-
-// AllCSS són els blocs de tots els paquets instal·lats, per al web.
-func AllCSS() string {
-	var b strings.Builder
-	for _, p := range List() {
-		b.WriteString(p.CSS())
-	}
-	return b.String()
-}

@@ -110,16 +110,6 @@ func Scale(src image.Image, w int) image.Image {
 	return dst
 }
 
-// SavePNG desa una imatge.
-func SavePNG(img image.Image, out string) error {
-	f, err := os.Create(out)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	return png.Encode(f, img)
-}
-
 // Font de 5×7 per als números de pàgina (sense dependències).
 var digits = map[rune][7]string{
 	'0': {"01110", "10001", "10011", "10101", "11001", "10001", "01110"},

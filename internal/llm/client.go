@@ -489,13 +489,6 @@ func (c *Client) LastReasoning() string {
 	return c.lastReasoning
 }
 
-// setReasoning desa el raonament d'una resposta (buit el neteja).
-func (c *Client) setReasoning(r string) {
-	c.raonamentMu.Lock()
-	c.lastReasoning = r
-	c.raonamentMu.Unlock()
-}
-
 type promptCacheConfig struct {
 	key       string
 	retention string

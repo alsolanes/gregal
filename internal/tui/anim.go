@@ -2,11 +2,8 @@ package tui
 
 import (
 	"fmt"
-	"math"
 	"strings"
 	"time"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // Animacions de la marea. La identitat del TUI és el mar (escuma, onada,
@@ -59,108 +56,6 @@ func windWaveLine(width, frame int) string {
 		return b.String()
 	}
 	return waveStyle.Render(string(out))
-}
-
-// tideCrest són els glifs de l'onada segons com de lluny queden del cim:
-// cim, vessant, cua i escuma. Omplir tot el buit de patró repetit semblava
-// soroll; una sola onada que passa es llegeix com el que és.
-var tideCrest = []rune{'≋', '≈', '~', '·'}
-
-// tideMargin són les columnes de calma abans i després del recorregut,
-// perquè entre onada i onada hi hagi mar plana i no un desfilar continu.
-const tideMargin = 6
-
-// swellLevels són densitats de la mar grossa: de calma a cresta. Un sinus
-// continu es llegeix com aigua en moviment. Els blocs (░▒▓█) que hi havia
-// abans es veien com una franja tramada, no com aigua: a Windows Terminal
-// semblaven caràcters trencats. Ara la cresta és el mateix glif que el
-// logo i la calma és espai: la mar passa per darrere del text.
-var swellLevels = []rune("  ·~≈≋")
-
-// swellWave és la longitud d'ona en columnes: prou llarga per ser calmada,
-// prou curta per veure-la viatjar en capçaleres estretes.
-const swellWave = 14
-
-// swellLine torna width columnes amb una mar contínua que viatja d'esquerra
-// a dreta. Sempre fa exactament width cel·les (mateix contracte que
-// tideLine): la fa servir la capçalera per omplir el buit mentre hi ha
-// feina. Sense marges morts: l'aigua no s'atura entre onada i onada.
-func swellLine(width, frame int) string {
-	if width <= 0 {
-		return ""
-	}
-	out := make([]rune, width)
-	n := float64(len(swellLevels))
-	for i := range out {
-		// Fase entera (0..swellWave-1): el cicle tanca exacte, sense que
-		// la coma flotant trenqui el 2π en una frontera d'arrodoniment.
-		m := (i - frame) % swellWave
-		if m < 0 {
-			m += swellWave
-		}
-		// 0..1: 0 = calma, 1 = cresta.
-		v := (math.Sin(2*math.Pi*float64(m)/swellWave) + 1) / 2
-		out[i] = swellLevels[int(v*(n-1)+0.5)]
-	}
-	return string(out)
-}
-
-// tideLine torna width columnes amb una onada que viatja d'esquerra a dreta.
-// Sempre fa exactament width cel·les. De moment només la fan servir els
-// tests: la capçalera omple el buit amb la mar contínua (swellLine).
-func tideLine(width, frame int) string {
-	if width <= 0 {
-		return ""
-	}
-	period := width + 2*tideMargin
-	center := frame%period - tideMargin
-	out := make([]rune, width)
-	for i := range out {
-		d := i - center
-		if d < 0 {
-			d = -d
-		}
-		if d < len(tideCrest) {
-			out[i] = tideCrest[d]
-		} else {
-			out[i] = ' '
-		}
-	}
-	return string(out)
-}
-
-// shimmer passa una cresta d'escuma per sobre del text, d'esquerra a dreta i
-// tornant a començar després d'una pausa. Agrupa les runes per estil perquè
-// la sortida no sigui una escapada ANSI per lletra.
-func shimmer(text string, frame int, base, hi lipgloss.Style) string {
-	r := []rune(text)
-	if len(r) == 0 {
-		return ""
-	}
-	// La pausa (les columnes de més) fa que la cresta no sigui un estrobo.
-	period := len(r) + 10
-	center := frame % period
-	var b strings.Builder
-	start, cur := 0, crestAt(0, center)
-	for i := 1; i <= len(r); i++ {
-		at := i < len(r) && crestAt(i, center)
-		if i == len(r) || at != cur {
-			seg := string(r[start:i])
-			if cur {
-				b.WriteString(hi.Render(seg))
-			} else {
-				b.WriteString(base.Render(seg))
-			}
-			start, cur = i, at
-		}
-	}
-	return b.String()
-}
-
-// crestAt diu si la columna i cau sota la cresta centrada a center.
-func crestAt(i, center int) bool {
-	d := i - center
-	return d >= -1 && d <= 1
 }
 
 // gaugeCells són els vuitens de bloc: donen resolució sub-cel·la al mesurador

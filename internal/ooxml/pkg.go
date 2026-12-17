@@ -471,12 +471,6 @@ var templateTypes = map[string]string{
 	"application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml":                 "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
 }
 
-// IsTemplate diu si el part principal és de plantilla (.dotx/.potx/.xltx).
-func (pk *Package) IsTemplate() bool {
-	ct := pk.ContentType(pk.MainPart())
-	return strings.Contains(ct, ".template.") || strings.Contains(ct, "Template")
-}
-
 // ToDocument converteix una plantilla (o un fitxer amb macros) en un
 // document normal: canvia el tipus del part principal i treu les macros
 // (vbaProject), que un .docx/.pptx/.xlsx no pot dur.

@@ -63,11 +63,6 @@ func AccessOf(mode string, askEdits bool) string {
 	return AccessEdits
 }
 
-// ValidAccess diu si a és un permís conegut.
-func ValidAccess(a string) bool {
-	return a == AccessAsk || a == AccessEdits || a == AccessFull
-}
-
 // AccessFromWord accepta també els noms antics dels menús de permisos
 // (manual, accept, auto, review) perquè les preferències desades d'abans
 // continuïn valent. Torna "" si no el coneix.

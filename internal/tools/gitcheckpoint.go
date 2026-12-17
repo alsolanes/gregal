@@ -70,13 +70,6 @@ type GitCheckpointStore struct {
 	refs map[string]int
 }
 
-// LastError és l'últim error d'una foto (nil si l'última ha anat bé).
-func (st *GitCheckpointStore) LastError() error {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	return st.lastErr
-}
-
 func (st *GitCheckpointStore) setErr(err error) error {
 	st.mu.Lock()
 	st.lastErr = err
@@ -540,13 +533,6 @@ func (st *GitCheckpointStore) Baseline(owner, dir string) (GitCheckpoint, bool) 
 		}
 	}
 	return GitCheckpoint{}, false
-}
-
-// Forget oblida les fotos del propietari (els refs es poden pel prune).
-func (st *GitCheckpointStore) Forget(owner string) {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	delete(st.byOwner, owner)
 }
 
 func samePath(a, b string) bool {

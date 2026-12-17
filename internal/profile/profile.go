@@ -90,12 +90,3 @@ func UserConfigSubdir() string {
 	}
 	return filepath.Join(base, DirName())
 }
-
-// CacheSubdir és <os.UserCacheDir()>/<nom>, o "" si el sistema no en té.
-func CacheSubdir() string {
-	base, err := os.UserCacheDir()
-	if err != nil || base == "" {
-		return ""
-	}
-	return filepath.Join(base, DirName())
-}

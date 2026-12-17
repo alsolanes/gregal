@@ -926,16 +926,6 @@ func shortErr(err error) string {
 	return truncateInline(s, 90)
 }
 
-// webFetchDirect baixa una URL i la torna en text (per a compatibilitat i
-// per a les vies d'arxiu, que ja porten l'HTML de la pàgina original).
-func webFetchDirect(target string, timeout time.Duration) (string, error) {
-	p, err := webFetchDirectPage(target, timeout, false)
-	if err != nil {
-		return "", err
-	}
-	return p.Body, nil
-}
-
 // webFetchDirectPage baixa una URL http/https i en fa la lectura. Rebutja
 // també els 200-trampa (intersticials WAF/captcha amb cos fals).
 func webFetchDirectPage(target string, timeout time.Duration, raw bool) (*pagina, error) {

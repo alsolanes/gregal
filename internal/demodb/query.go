@@ -252,18 +252,6 @@ type item struct {
 	arg    *scalar // nil = count(*)
 }
 
-func (it item) outType() string {
-	switch it.agg {
-	case "":
-		return it.scalar.typ()
-	case "count", "count_distinct":
-		return TInt
-	case "sum", "avg":
-		return TFloat
-	}
-	return it.arg.typ()
-}
-
 var callRe = regexp.MustCompile(`^([A-Za-z_]+)\s*\(\s*(.*?)\s*\)$`)
 var asRe = regexp.MustCompile(`(?i)^(.*?)\s+as\s+([A-Za-z_][A-Za-z0-9_]*)$`)
 

@@ -813,19 +813,9 @@ func OfficeXlsxSet(path, sheet, cell, value string) (string, error) {
 	return OfficeEdit(EditOpts{Path: path, Op: "set_cell", Sheet: sheet, Cell: cell, Value: value})
 }
 
-// OfficeXlsxSetRange omple un bloc de cel·les.
-func OfficeXlsxSetRange(path, sheet, anchor, content string) (string, error) {
-	return OfficeEdit(EditOpts{Path: path, Op: "set_range", Sheet: sheet, Cell: anchor, Content: content})
-}
-
 // OfficeReplace substitueix text conservant el format.
 func OfficeReplace(path, find, replace string) (string, error) {
 	return OfficeEdit(EditOpts{Path: path, Op: "replace", Find: find, Replace: replace})
-}
-
-// OfficeAppend afegeix contingut al final (docx) o diapositives (pptx).
-func OfficeAppend(path, content string) (string, error) {
-	return OfficeEdit(EditOpts{Path: path, Op: "append", Content: content})
 }
 
 // ---------- render ----------

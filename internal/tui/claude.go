@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"gregal/internal/agent"
 	"gregal/internal/llm"
@@ -95,73 +94,6 @@ func (m *Model) answerQuestion(idx int, free string) (tea.Model, tea.Cmd) {
 	return m.avanca()
 }
 
-// questionIndex retorna l'índex de la primera crida "question" (-1 si no n'hi ha).
-func questionIndex(calls []llm.ToolCall) int {
-	for i, c := range calls {
-		switch c.Function.Name {
-		case "question", "ask_question", "ask", "AskUserQuestion":
-			return i
-		}
-	}
-	return -1
-}
-
-// todosBox pinta la checklist actual (Ctrl+T la mostra/amaga).
-func todosBox(width int) string {
-	done, total := tools.TodoStats()
-	if total == 0 {
-		return faintStyle.Render(T("todos.buit"))
-	}
-	var b strings.Builder
-	b.WriteString(headStyle.Render(fmt.Sprintf("✓ "+T("timeline.tasca")+" %d/%d", done, total)) + "\n")
-	for _, it := range tools.TodoList() {
-		mark := dimStyle.Render("☐")
-		row := it.Title
-		switch it.Status {
-		case "done":
-			mark = okStyle.Render("✓")
-			row = dimStyle.Render(it.Title)
-		case "working":
-			mark = warnStyle.Render("◌")
-		}
-		b.WriteString("  " + mark + " " + row + "\n")
-	}
-	return lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(green).
-		Padding(0, 1).
-		// Aquesta caixa viu just sobre el composer i forma pila amb ell: el
-		// menú i la confirmació ja fan tota l'amplada, i aquestes dues es
-		// quedaven a 78 columnes. Dins d'un terminal ample, la pila quedava
-		// escantonada per la dreta sense cap motiu.
-		Width(max(width-2, 10)).
-		Render(strings.TrimRight(b.String(), "\n"))
-}
-
-// thinkingBox pinta el raonament actiu dins d'un bloc ordenat i compacte sobre el composer.
-func thinkingBox(think string, width int) string {
-	t := strings.TrimSpace(think)
-	if t == "" {
-		return ""
-	}
-	count := len([]rune(t))
-	head := warnStyle.Render(fmt.Sprintf("◌ "+T("claude.raonant"), llm.FmtCount(count)))
-	availWidth := max(width-6, 20)
-	tail := tailRunes(t, availWidth*2)
-	lines := strings.Split(tail, "\n")
-	if len(lines) > 2 {
-		lines = lines[len(lines)-2:]
-	}
-	body := dimStyle.Render(strings.Join(lines, "\n"))
-	content := head + "\n" + body
-	return lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(voraApagada).
-		Padding(0, 1).
-		Width(max(width-2, 10)).
-		Render(content)
-}
-
 // extensioCmd demana al model si val la pena continuar en esgotar el
 // pressupost: CONTINUA <n> o FINAL, sense eines (com la síntesi).
 func (m Model) extensioCmd(hist []llm.Message) (tea.Cmd, context.CancelFunc) {
@@ -196,16 +128,6 @@ func (m Model) sintesiCmd(hist []llm.Message) (tea.Cmd, context.CancelFunc) {
 		}
 		return agentSintesiMsg{text: strings.TrimSpace(out)}
 	}, cancel
-}
-
-// boolStr adapta el flag de fallback al camp fb (nom del model o "").
-// ChatFO retorna bool; el detall del model ja s'ha notificat via streamer,
-// aquí només cal saber que hi ha hagut fallback per a la línia ↪.
-func boolStr(fb bool) string {
-	if fb {
-		return "fallback"
-	}
-	return ""
 }
 
 // enqueue desa un missatge escrit mentre l'agent treballa (estil Claude:

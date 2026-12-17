@@ -86,10 +86,6 @@ func phSp(id int, name, phType, idx string, x, y, cx, cy int, extra string) stri
 
 const spTreeHead = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>`
 
-func lvlStyle(lvl, sz int, color, extra string) string {
-	return fmt.Sprintf(`<a:lvl%dpPr%s><a:defRPr sz="%d"><a:solidFill><a:schemeClr val="%s"/></a:solidFill></a:defRPr></a:lvl%dpPr>`, lvl, extra, sz, color, lvl)
-}
-
 // masterLogo desa el logo del tema per al màster i en torna la forma: a
 // baix a l'esquerra, a la mateixa alçada que el número de diapositiva, i
 // per tant a totes les diapositives que mostren les formes del màster.

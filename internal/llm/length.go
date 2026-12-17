@@ -156,20 +156,6 @@ func AsLengthError(err error) (*LengthError, bool) {
 	return nil, false
 }
 
-// retryLength torna a cridar doblant el pressupost (fins al sostre,
-// maxLengthRetries cops) si l'error és LengthError. Cobreix el cas del
-// transcript: model de raonament amb max_tokens curt que mata el torn
-// sencer i, amb ell, tota la tasca. Només hi arriben els talls sense text
-// de resposta visible (només raonament, o res): el reintent no duplica res
-// que l'usuari hagi vist; el pensament sí que es pot repetir. Vegeu
-// lengthTallat.
-func retryLength(ctx context.Context, maxTokens int, do func(budget int) error) error {
-	if err := do(maxTokens); err != nil {
-		return escalaLength(ctx, err, maxTokens, do)
-	}
-	return nil
-}
-
 // dobla puja el pressupost al doble sense passar del sostre ni
 // desbordar l'int.
 func dobla(budget int) int {

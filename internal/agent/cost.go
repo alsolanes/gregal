@@ -80,13 +80,6 @@ func CatalegActiu(cfg *config.Config) bool {
 	return cfg != nil && !strings.EqualFold(strings.TrimSpace(cfg.ModelsCatalog), "off")
 }
 
-// PreusDelCataleg afegeix els preus del catàleg als models dels rols que no
-// en tenen. Només els d'un proveïdor identificat per l'adreça: un model que
-// ofereixen diversos proveïdors no té un preu únic.
-func PreusDelCataleg(cfg *config.Config) {
-	preusDelCataleg(rolsAmbPreu(cfg))
-}
-
 func preusDelCataleg(rols []rolPreu) {
 	for _, r := range rols {
 		m, origen, ok := catalog.Lookup(r.base, r.model)
