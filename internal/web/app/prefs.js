@@ -929,7 +929,7 @@ export const prefs = {
             } catch (err) { admin.disabled = false; diu(message, err.message, true); }
           });
           const remove = boto('', async () => {
-            if (!confirm(L('Esborrar el compte «' + account.name + '»? Se’n tancaran les sessions i les seves dades s’apartaran (no s’esborren del disc).',
+            if (!await (globalThis.gregalConfirm||confirm)(L('Esborrar el compte «' + account.name + '»? Se’n tancaran les sessions i les seves dades s’apartaran (no s’esborren del disc).',
               'Delete the account "' + account.name + '"? Its sessions will be closed and its data set aside (not erased from disk).'))) return;
             remove.disabled = true;
             try {

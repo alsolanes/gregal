@@ -352,7 +352,7 @@
     const forward=make('down',t('Mou la diapositiva després','Move slide down'),()=>ctl.arrange(current,position+1));
     const copy=make('duplicate',t('Duplica la diapositiva','Duplicate slide')+' (Ctrl+D)',duplicate);
     const remove=make('delete',t('Suprimeix la diapositiva','Delete slide'),perform(async()=>{
-      if(!confirm(t('Vols suprimir la diapositiva?','Delete this slide?')))return;
+      if(!await (globalThis.gregalConfirm||confirm)(t('Vols suprimir la diapositiva?','Delete this slide?')))return;
       await ctl.drop();
     }));
     const playText=t('Presenta','Present');

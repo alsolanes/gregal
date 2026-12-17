@@ -107,7 +107,7 @@ export function reviewChanges({saved,view,active,t,api,flush,button,element,labe
     if(it.note)wrap.append(element('p','',it.note));
     const actions=element('div','gd-row');
     const change=op=>safe(async()=>{
-      if(op==='delete'&&!confirm(t('Esborres aquesta proposta de la llista?','Remove this suggestion from the list?')))return;
+      if(op==='delete'&&!await (globalThis.gregalConfirm||confirm)(t('Esborres aquesta proposta de la llista?','Remove this suggestion from the list?')))return;
       if(op==='accept'||op==='undo') {
         if(!await flush()||!active())return;
         if(op==='accept'&&!view.checkSuggestion(it)) {error(stale);return;}

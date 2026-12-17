@@ -58,7 +58,7 @@ export const webs = {
       const name = row.dataset.name, base = '/api/webs/' + encodeURIComponent(name);
       row.querySelector('.web-vis').onchange = async e => {
         const v = e.target.value;
-        if (v === 'public' && !confirm(t('webs.public.confirm'))) { this.bind(root); return; }
+        if (v === 'public' && !await (globalThis.gregalConfirm||confirm)(t('webs.public.confirm'))) { this.bind(root); return; }
         try { await api(base + '/visibility', { visibility: v }); } catch (err) { alert(t('webs.error') + err.message); }
         this.bind(root);
       };

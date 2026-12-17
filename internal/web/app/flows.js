@@ -498,7 +498,7 @@ export const flows = {
   },
 
   async esborra() {
-    if (!confirm(T('graphs.deleteConfirm').replace('{name}', this.nomDesat))) return;
+    if (!await (globalThis.gregalConfirm||confirm)(T('graphs.deleteConfirm').replace('{name}', this.nomDesat))) return;
     try {
       await j('/api/flows/delete', { method: 'POST', body: JSON.stringify({ name: this.nomDesat }) });
       this.nou(); this.llista();
@@ -511,7 +511,7 @@ export const flows = {
     // Mentre corre, el mateix botó atura: un botó per a un estat.
     if (this.corrent) { this.corrent.abort(); return; }
     const auto = $('flowAuto').checked;
-    if (auto && !confirm(T('graphs.autoConfirm'))) return;
+    if (auto && !await (globalThis.gregalConfirm||confirm)(T('graphs.autoConfirm'))) return;
 
     const ctrl = new AbortController();
     this.corrent = ctrl;
