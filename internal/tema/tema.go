@@ -166,230 +166,6 @@ func Clar() Tema {
 	}
 }
 
-// Gpt és un clar neutre inspirat en ChatGPT: blanc i grisos càlids, amb el
-// verd de marca com a accent. Els grisos passen AA sobre blanc.
-func Gpt() Tema {
-	return Tema{
-		Nom:            "gpt",
-		Clar:           true,
-		Fons:           "#FFFFFF",
-		Abisme:         "#F9F9F9",
-		Night:          "#FFFFFF",
-		SuperficieAlta: "#ECECEC",
-		Ink:            "#0D0D0D",
-		Text:           "#1A1A1A",
-		Slate:          "#5D5D5D",
-		Faint:          "#707070",
-		Escuma:         "#10A37F",
-		EscumaClara:    "#0B7A5F",
-		Arena:          "#B45309",
-		Onada:          "#0E7490",
-		Algua:          "#E5E5E5",
-		Lila:           "#7C3AED",
-		LilaFons:       "#EFE9FB",
-		Green:          "#15803D",
-		Red:            "#DC2626",
-		BoxIdle:        "#B4B4B4",
-		Sintaxi: Sintaxi{
-			Paraula:   "#7C3AED",
-			Cadena:    "#0B7A5F",
-			Numero:    "#B45309",
-			Comentari: "#707070",
-			Funcio:    "#0E7490",
-			Tipus:     "#10A37F",
-			Operador:  "#5D5D5D",
-			Nom:       "#1A1A1A",
-		},
-	}
-}
-
-// Claude és un crema càlid inspirat en Claude: fons color closca, text
-// tinta gairebé negra i corall com a accent. Tot el text passa AA.
-func Claude() Tema {
-	return Tema{
-		Nom:            "claude",
-		Clar:           true,
-		Fons:           "#F0EEE6",
-		Abisme:         "#E7E2D3",
-		Night:          "#FAF9F4",
-		SuperficieAlta: "#DED8C4",
-		Ink:            "#1F1E1D",
-		Text:           "#262522",
-		Slate:          "#5C5852",
-		Faint:          "#6E6961",
-		Escuma:         "#C15F3C",
-		EscumaClara:    "#A34A2B",
-		Arena:          "#96711B",
-		Onada:          "#58746B",
-		Algua:          "#D5CFC0",
-		Lila:           "#6D4FA8",
-		LilaFons:       "#E7DFD3",
-		Green:          "#2E7D4F",
-		Red:            "#C13B2E",
-		BoxIdle:        "#A09A8C",
-		Sintaxi: Sintaxi{
-			Paraula:   "#6D4FA8",
-			Cadena:    "#A34A2B",
-			Numero:    "#96711B",
-			Comentari: "#8A8478",
-			Funcio:    "#58746B",
-			Tipus:     "#C15F3C",
-			Operador:  "#5C5852",
-			Nom:       "#262522",
-		},
-	}
-}
-
-// Opencode és un fosc neutre inspirat en OpenCode: negre de zinc amb un
-// taronja contingut com a accent. Tema fosc: el faint és decoratiu.
-func Opencode() Tema {
-	return Tema{
-		Nom:            "opencode",
-		Clar:           false,
-		Fons:           "#0A0A0C",
-		Abisme:         "#121216",
-		Night:          "#17171C",
-		SuperficieAlta: "#232229",
-		Ink:            "#FAFAFA",
-		Text:           "#E4E4E7",
-		Slate:          "#A1A1AA",
-		Faint:          "#71717A",
-		Escuma:         "#E8833A",
-		EscumaClara:    "#F0955A",
-		Arena:          "#D9A441",
-		Onada:          "#6FC7BD",
-		Algua:          "#26262C",
-		Lila:           "#B49DF5",
-		LilaFons:       "#221E38",
-		Green:          "#4ADE80",
-		Red:            "#F97066",
-		BoxIdle:        "#3A3A44",
-		Sintaxi: Sintaxi{
-			Paraula:   "#B49DF5",
-			Cadena:    "#E8833A",
-			Numero:    "#D9A441",
-			Comentari: "#5B5B66",
-			Funcio:    "#6FC7BD",
-			Tipus:     "#F0955A",
-			Operador:  "#A1A1AA",
-			Nom:       "#E4E4E7",
-		},
-	}
-}
-
-// Mistral és un clar càlid inspirat en Le Chat: blanc trencat amb el
-// taronja de marca (enfosquit de #FF7000 a #CE4E00: el pur donava 2,7:1
-// sobre blanc i no es llegia ni en botons).
-func Mistral() Tema {
-	return Tema{
-		Nom:            "mistral",
-		Clar:           true,
-		Fons:           "#FFFBF4",
-		Abisme:         "#F5EEE2",
-		Night:          "#FFFFFF",
-		SuperficieAlta: "#EADFCB",
-		Ink:            "#1A140D",
-		Text:           "#2A231A",
-		Slate:          "#6B5F4E",
-		Faint:          "#7D7264",
-		Escuma:         "#CE4E00",
-		EscumaClara:    "#A63D00",
-		Arena:          "#A86A08",
-		Onada:          "#14707E",
-		Algua:          "#E3D6C2",
-		Lila:           "#7C3AED",
-		LilaFons:       "#F1E8F8",
-		Green:          "#15803D",
-		Red:            "#DC2626",
-		BoxIdle:        "#B8A88F",
-		Sintaxi: Sintaxi{
-			Paraula:   "#7C3AED",
-			Cadena:    "#A63D00",
-			Numero:    "#A86A08",
-			Comentari: "#7D7264",
-			Funcio:    "#14707E",
-			Tipus:     "#CE4E00",
-			Operador:  "#6B5F4E",
-			Nom:       "#2A231A",
-		},
-	}
-}
-
-// Gemini és un clar blavós inspirat en Gemini: blanc amb un punt de blau
-// i el blau de marca com a accent.
-func Gemini() Tema {
-	return Tema{
-		Nom:            "gemini",
-		Clar:           true,
-		Fons:           "#F8FAFF",
-		Abisme:         "#E9EFFA",
-		Night:          "#FFFFFF",
-		SuperficieAlta: "#D8E2F5",
-		Ink:            "#0B1B33",
-		Text:           "#17294D",
-		Slate:          "#4E5E7A",
-		Faint:          "#5F6E85",
-		Escuma:         "#1A73E8",
-		EscumaClara:    "#0B57D0",
-		Arena:          "#B45309",
-		Onada:          "#9333EA",
-		Algua:          "#C9D7EE",
-		Lila:           "#6D28D9",
-		LilaFons:       "#ECE5FA",
-		Green:          "#15803D",
-		Red:            "#DC2626",
-		BoxIdle:        "#9FB2D2",
-		Sintaxi: Sintaxi{
-			Paraula:   "#6D28D9",
-			Cadena:    "#0B57D0",
-			Numero:    "#B45309",
-			Comentari: "#5F6E85",
-			Funcio:    "#9333EA",
-			Tipus:     "#1A73E8",
-			Operador:  "#4E5E7A",
-			Nom:       "#17294D",
-		},
-	}
-}
-
-// Grok és un fosc mínim inspirat en Grok: negre pur i monocrom, amb el
-// blanc com a accent. Els colors funcionals (ok, error, avisos) es
-// mantenen: un tema sense vermell no avisa de res.
-func Grok() Tema {
-	return Tema{
-		Nom:            "grok",
-		Clar:           false,
-		Fons:           "#000000",
-		Abisme:         "#0D0D0F",
-		Night:          "#161618",
-		SuperficieAlta: "#26262A",
-		Ink:            "#FFFFFF",
-		Text:           "#EDEDEF",
-		Slate:          "#A8A8B0",
-		Faint:          "#7E7E87",
-		Escuma:         "#F5F5F5",
-		EscumaClara:    "#B0B0B8",
-		Arena:          "#D9A441",
-		Onada:          "#8E8E93",
-		Algua:          "#232326",
-		Lila:           "#C4B5FD",
-		LilaFons:       "#221E38",
-		Green:          "#4ADE80",
-		Red:            "#F97066",
-		BoxIdle:        "#3A3A40",
-		Sintaxi: Sintaxi{
-			Paraula:   "#C4B5FD",
-			Cadena:    "#EDEDEF",
-			Numero:    "#D9A441",
-			Comentari: "#5B5B60",
-			Funcio:    "#8E8E93",
-			Tipus:     "#F5F5F5",
-			Operador:  "#A8A8B0",
-			Nom:       "#EDEDEF",
-		},
-	}
-}
-
 // Descripcio és la línia d'un tema al menú del TUI.
 func Descripcio(nom string) string {
 	switch nom {
@@ -399,26 +175,31 @@ func Descripcio(nom string) string {
 		return "negre  (el fosc amb negre pur, per a pantalles AMOLED)"
 	case "clar":
 		return "clar  (l'instrument de dia: gris clar i blau)"
-	case "gpt":
-		return "gpt  (blanc i verd, aire ChatGPT)"
-	case "claude":
-		return "claude  (closca i corall, aire Claude)"
-	case "opencode":
-		return "opencode  (zinc i taronja, aire OpenCode)"
-	case "mistral":
-		return "mistral  (blanc càlid i taronja, aire Le Chat)"
-	case "gemini":
-		return "gemini  (blanc blavós i blau, aire Gemini)"
-	case "grok":
-		return "grok  (negre pur i blanc, aire Grok)"
 	}
 	return nom
 }
 
 // Tots són els temes en l'ordre en què es generen al CSS i es mostren
-// als menús: primer els de casa, després els inspirats.
+// als menús. Només els de casa: Gregal té una sola cara (el to es tria amb
+// l'accent, no canviant de marca). Abans n'hi havia sis més amb el nom i
+// l'aire d'altres productes; Antic() en recorda els noms per a qui els
+// tenia desats.
 func Tots() []Tema {
-	return []Tema{Fosc(), Negre(), Clar(), Gpt(), Claude(), Opencode(), Mistral(), Gemini(), Grok()}
+	return []Tema{Fosc(), Negre(), Clar()}
+}
+
+// Antic tradueix el nom d'un tema retirat al de casa que més s'hi assembla
+// (clar o fosc). Torna "" si el nom no és d'un tema retirat.
+func Antic(nom string) string {
+	switch nom {
+	case "gpt", "claude", "mistral", "gemini":
+		return "clar"
+	case "opencode":
+		return "fosc"
+	case "grok":
+		return "negre"
+	}
+	return ""
 }
 
 // PrefixBrand és el prefix del nom de tema d'un paquet de branding
@@ -491,21 +272,12 @@ func Per(nom string) Tema {
 	if t, ok := extra(nom); ok {
 		return t
 	}
+	if vell := Antic(nom); vell != "" {
+		nom = vell
+	}
 	switch nom {
 	case "clar", "light":
 		return Clar()
-	case "gpt":
-		return Gpt()
-	case "claude":
-		return Claude()
-	case "opencode":
-		return Opencode()
-	case "mistral":
-		return Mistral()
-	case "gemini":
-		return Gemini()
-	case "grok":
-		return Grok()
 	case "negre":
 		return Negre()
 	}
