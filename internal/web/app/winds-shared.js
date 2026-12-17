@@ -139,7 +139,7 @@
       if (gabinet && root.gregalGabinet) root.gregalGabinet.bar(team, chat.id, gabinet, () => input, chat.mine ? () => setChief(false) : null, t('L’equip del grup', 'The group’s team'));
     };
     info.append(btn(chat.mine ? t('Esborra el xat', 'Delete chat') : t('Surt del xat', 'Leave chat'), async () => {
-      if (!confirm(chat.mine ? t('Esborrar-lo per a tothom, amb tota la conversa?', 'Delete it for everyone, with the whole conversation?') : t('Sortir del xat? No el veuràs fins que et tornin a convidar.', 'Leave the chat? You won’t see it until you’re invited again.'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(chat.mine ? t('Esborrar-lo per a tothom, amb tota la conversa?', 'Delete it for everyone, with the whole conversation?') : t('Sortir del xat? No el veuràs fins que et tornin a convidar.', 'Leave the chat? You won’t see it until you’re invited again.'))) return;
       await call('/api/winds/shared/leave', 'POST', { id: chat.id }); state.open = null; await refresh(); ctx.back();
     }, 'vw-small'));
     const messages = el('div', 'vw-messages'), form = el('form', 'vw-composer'), input = el('textarea');

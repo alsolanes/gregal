@@ -322,7 +322,7 @@
     );
     if (!n.private && S.opts.ask) actions.append(btn(t('Pregunta a un {vent}', 'Ask a {vent}'), () => S.opts.ask(t('Llegeix la meva nota «' + n.title + '» i ', 'Read my note “' + n.title + '” and '))));
     actions.append(btn(t('Esborra', 'Delete'), async () => {
-      if (!confirm(t('Esborrar «' + n.title + '»?', 'Delete “' + n.title + '”?'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(t('Esborrar «' + n.title + '»?', 'Delete “' + n.title + '”?'))) return;
       await call('/api/notes', 'POST', { action: 'delete', id: n.id });
       say(t('Nota esborrada.', 'Note deleted.')); closeNote(); loadList();
     }, 'vw-button vw-archive'));
@@ -419,7 +419,7 @@
     catch (e) {
       if (e.status !== 409) throw e;
       // Un {vent} (o una altra pestanya) l'ha tocada mentre l'editaves.
-      if (quiet || !confirm(t('Aquesta nota ha canviat mentre l’editaves (potser un {vent} hi ha afegit alguna cosa). Vols desar la teva versió igualment? Cancel·la per veure la versió nova.',
+      if (quiet || !await (globalThis.gregalConfirm||confirm)(t('Aquesta nota ha canviat mentre l’editaves (potser un {vent} hi ha afegit alguna cosa). Vols desar la teva versió igualment? Cancel·la per veure la versió nova.',
         'This note changed while you were editing it (maybe a {vent} added something). Save your version anyway? Cancel to see the new version.'))) {
         S.open = e.data?.note || S.open; S.editing = false; paintNote(); loadList();
         say(t('La nota ha canviat: aquesta és la versió nova.', 'The note changed: this is the new version.'));

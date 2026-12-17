@@ -82,3 +82,31 @@ for (const file of ['attach.js', 'caps.js', 'kanban.js', 'panels.js']) {
     assert.match(src, /gregalAsk\(/);
   });
 }
+
+test('confirm asks yes or no in the page dialog: OK is true, Cancel and Escape are false, focus starts on Cancel', async t => {
+  const { body } = setup(t);
+  const { confirmAsk } = require('./ask.js');
+  const yes = confirmAsk('Delete “notes”?', { danger: true, ok: 'Delete' });
+  const d = body.children[0];
+  assert.ok(d.open);
+  assert.equal(d.attrs.role, 'alertdialog');
+  assert.equal(find(d, 'p').textContent, 'Delete “notes”?');
+  assert.equal(find(d, 'input'), null, 'no text field in a yes/no question');
+  const [no, ok] = all(d, 'button');
+  assert.ok(no.focused && !ok.focused, 'a stray Enter does not confirm');
+  assert.equal(ok.textContent, 'Delete');
+  assert.match(ok.className, /danger/);
+  find(d, 'form').onsubmit({ preventDefault() {} });
+  assert.equal(await yes, true);
+  assert.equal(body.children.length, 0);
+
+  const no1 = confirmAsk('Sure?');
+  assert.equal(all(body, 'button')[1].textContent, "D'acord");
+  all(body, 'button')[0].onclick();
+  assert.equal(await no1, false);
+
+  const no2 = confirmAsk('Sure?');
+  body.children[0].oncancel({ preventDefault() {} });
+  assert.equal(await no2, false);
+  assert.equal(body.children.length, 0);
+});
