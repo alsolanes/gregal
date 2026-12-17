@@ -178,6 +178,14 @@ func marshalMessage(m Message, sanitize bool) ([]byte, error) {
 		w.Kind = ""
 		w.CrewRunID = ""
 		w.ToolCalls = safeToolCalls(m.ToolCalls)
+		// Una eina sense sortida (un mkdir, un grep sense resultats) deixava
+		// el missatge sense el camp content, i alguns providers el rebutgen
+		// amb un 400 («missing field content»). Com que el missatge queda a
+		// l'historial, la conversa fallava a cada torn. El model, a més,
+		// entén millor un «sense sortida» que un buit.
+		if m.Role == "tool" && m.Content == "" && len(m.Images) == 0 {
+			w.Content = "(no output)"
+		}
 	} else {
 		// El raonament és d'aquesta cadena de crides: no es desa a les
 		// converses ni es reenvia en torns posteriors.
