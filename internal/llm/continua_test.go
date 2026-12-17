@@ -422,3 +422,25 @@ func TestLimitPosatRebutjatBaixaAlMaximIRecorda(t *testing.T) {
 		t.Fatalf("peticions=%d: %d, %d, %d", srv.n(), srv.req(0).MaxTokens, srv.req(1).MaxTokens, srv.req(2).MaxTokens)
 	}
 }
+
+// Una clau dolenta no és el proveïdor rebutjant el pressupost de sortida: no
+// es repeteix la crida ni es recorda cap límit per a les següents.
+func TestErrorQueNoEsDelLimitNoElDesactiva(t *testing.T) {
+	limitsAcceptats = sync.Map{}
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":{"message":"invalid api key"}}`))
+	})
+	_, _, err := New().ChatStreamWithTools(context.Background(), srv.URL, "", "m", []Message{{Role: "user", Content: "fes-ho"}}, 0, 0, specsProva, nil, nil)
+	if err == nil {
+		t.Fatal("volia l'error del proveïdor")
+	}
+	if srv.n() != 1 {
+		t.Fatalf("la crida s'ha repetit: %d peticions", srv.n())
+	}
+	recordats := 0
+	limitsAcceptats.Range(func(_, _ any) bool { recordats++; return true })
+	if recordats != 0 {
+		t.Fatalf("s'ha recordat un límit per un error que no en parlava (%d)", recordats)
+	}
+}

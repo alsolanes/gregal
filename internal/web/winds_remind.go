@@ -174,7 +174,8 @@ func saveWindReminderFull(s *Server, windID, at, text, task string, retryMin int
 	if !ok {
 		return jobs.Job{}, fmt.Errorf("vent inexistent")
 	}
-	moment, err := parseRemindAt(at, time.Now())
+	// L'hora la dicta el model, que la llegeix a [time now]: mateixa zona.
+	moment, err := parseRemindAt(at, time.Now().In(windZone()))
 	if err != nil {
 		return jobs.Job{}, err
 	}
@@ -535,14 +536,14 @@ func windRemindIsSimple(s *Server, jobID string) bool {
 // Als torns de xat l'hora exacta no va al prompt (trenca la memòria cau del
 // servidor local): només la zona; l'hora, a l'etiqueta [time now] del missatge.
 func windRemindBrief(windID string) string {
-	_, off := time.Now().Zone()
+	_, off := time.Now().In(windZone()).Zone()
 	zona := fmt.Sprintf("%+03d:%02d", off/3600, (off%3600)/60)
 	return windRemindBriefAt(windID, "L'hora actual és a [time now], al final del missatge de l'usuari; la zona local és UTC"+zona+".")
 }
 
 // windRemindBriefExact porta l'hora exacta: per a torns sense etiqueta d'hora.
 func windRemindBriefExact(windID string) string {
-	return windRemindBriefAt(windID, "Ara són "+time.Now().Format(time.RFC3339)+" (zona local).")
+	return windRemindBriefAt(windID, "Ara són "+time.Now().In(windZone()).Format(time.RFC3339)+" (zona local).")
 }
 
 func windRemindBriefAt(windID, ara string) string {

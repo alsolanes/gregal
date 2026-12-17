@@ -43,7 +43,7 @@ html body.studio-spaces .vw-messages .vw-message.vw-draft .vw-message-text{
 .dp-chooser[open]{display:flex;flex-direction:column}
 .dp-chooser::backdrop{background:#10182061;backdrop-filter:blur(7px)}
 .dp-bar{flex:none;padding:13px 15px 13px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
-.dp-bar h2{margin:0;font:650 20px/1.2 var(--sans,system-ui);letter-spacing:-.03em}
+.dp-bar h2{margin:0;font:650 20px/1.2 var(--font,system-ui);letter-spacing:-.03em}
 .dp-chooser .dp-close{width:36px;height:36px;font:24px/1 system-ui}
 .dp-body{display:grid;grid-template-columns:1fr 1fr;min-height:0;overflow:auto;overscroll-behavior:contain}
 .dp-preview{display:grid;place-items:center;min-width:0;padding:32px;background:var(--surface-hi);background-image:radial-gradient(var(--line-hi) .8px,transparent 1px);background-size:16px 16px}
@@ -54,7 +54,7 @@ html body.studio-spaces .vw-messages .vw-message.vw-draft .vw-message-text{
 .dp-samples button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .dp-samples canvas{display:block;width:100%;height:auto;border-radius:4px}
 .dp-edit label{display:grid;gap:7px;color:var(--ink);font-size:13px;font-weight:610}
-.dp-chooser textarea{width:100%;min-width:0;box-sizing:border-box;font:400 15px/1.4 var(--sans,system-ui);appearance:none;padding:10px 12px;color:var(--ink);border:1px solid var(--line-hi);background:var(--bg);border-radius:10px;resize:vertical}
+.dp-chooser textarea{width:100%;min-width:0;box-sizing:border-box;font:400 15px/1.4 var(--font,system-ui);appearance:none;padding:10px 12px;color:var(--ink);border:1px solid var(--line-hi);background:var(--bg);border-radius:10px;resize:vertical}
 .dp-edit p{font-size:13px;line-height:1.4;margin:0;color:var(--muted)}
 .dp-chooser .dp-apply{font-size:15px;background:var(--accent);color:var(--on-accent);padding:13px 18px;align-self:stretch;margin-top:auto}
 .dp-chooser .dp-apply:hover{background:var(--accent-hi)}

@@ -362,7 +362,7 @@ label.vw-pick-card > span:last-child { min-width:0; overflow:hidden; text-overfl
 .vw-orb::before { content:''; position:absolute; inset:-18px; border-radius:50%; display:none; }
 .vw-orb .winds-face { position:relative; width:92px; height:92px; margin:0; }
 @keyframes vw-breathe { 0%,100% { transform:scale(.92); opacity:.7; } 50% { transform:scale(1.08); opacity:1; } }
-.vw-welcome h1 { font:600 clamp(34px,4.4vw,52px)/1.08 var(--sans, "Inter", "Segoe UI Variable Display", system-ui, sans-serif); letter-spacing:-.04em; margin:0 0 10px; }
+.vw-welcome h1 { font:600 clamp(34px,4.4vw,52px)/1.08 var(--font, "Inter", "Segoe UI Variable Display", system-ui, sans-serif); letter-spacing:-.04em; margin:0 0 10px; }
 .vw-welcome > p:last-child { font-size:var(--t3); }
 /* Colles: el control segmentat del canvi Codi · Vents i dels segments de preferències. */
 /* A l'inici el camp respira una mica més, com el de la portada de Codi. */
@@ -2077,7 +2077,7 @@ html body.winds-side #side #sideMe {width:100%;padding:8px 10px;gap:12px}
 
 .vw-progress-delay { margin-top:8px; padding-inline-start:10px; border-inline-start:2px solid #d59c48; color:var(--muted); font-size:var(--t2); font-variant-numeric:tabular-nums; }
 .vw-pending:has(.vw-progress-delay) .vw-thinking-dots { display:none; }
-.vw-messages .vw-pending .vw-pending-stop:not([hidden]) { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); height:28px; background:var(--hover); }
+.vw-messages .vw-pending .vw-pending-stop:not([hidden]) { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line-hi); height:28px; background:var(--hover); }
 .vw-pending-stop::before { content:""; width:8px; height:8px; border-radius:2px; background:currentColor; }
 
 html body .vw-wind-mark[data-mark="working"] { max-width:min(36vw,26ch); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

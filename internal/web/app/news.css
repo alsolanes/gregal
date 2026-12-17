@@ -238,7 +238,7 @@ dialog.nw-edit.nw-digest{width:min(612px,calc(100vw - 24px))}
 .nw-digest .nw-pick-story{display:flex;align-items:flex-start;gap:13px;padding:13px 15px;cursor:pointer}
 .nw-pick-story+.nw-pick-story{border-top:1px solid var(--rule)}
 .nw-pick-story>span{display:grid;gap:3px;line-height:1.28;overflow-wrap:anywhere;font:600 16px/1.26 var(--serif)}
-.nw-pick-story small{font:500 12px/1.3 var(--sans,system-ui);color:var(--sub)}
+.nw-pick-story small{font:500 12px/1.3 var(--font,system-ui);color:var(--sub)}
 .nw-digest .nw-pick-story:has(:checked){background:color-mix(in srgb,var(--rust) 7%,transparent)}
 .nw-digest .nw-pick-story:hover{background:var(--soft)}
 .nw-digest .nw-pick-story:has(:disabled){opacity:.6;cursor:default}

@@ -116,7 +116,25 @@ func withWindInflight(key conversationHistoryKey, messages []llm.Message) ([]llm
 	for i := len(messages) - 1; i >= 0; i-- {
 		m := messages[i]
 		if m.Role == "user" && m.Content == in.msg.Content && m.Ts == in.msg.Ts {
-			return messages, true // ja desat: el torn s'està tancant
+			// El missatge ja és al fil (es desa en començar el torn): només
+			// hi falta el que s'ha escrit mentre treballa i encara no hi és.
+			out := messages
+			for _, st := range windSteerPeek(in.steer) {
+				saved := false
+				for _, later := range messages[i+1:] {
+					if later.Role == st.Role && later.Content == st.Content {
+						saved = true
+						break
+					}
+				}
+				if !saved {
+					if len(out) == len(messages) {
+						out = append([]llm.Message(nil), messages...)
+					}
+					out = append(out, st)
+				}
+			}
+			return out, true
 		}
 	}
 	if key.kind == "wind" {

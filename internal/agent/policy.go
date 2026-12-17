@@ -92,7 +92,7 @@ func GuiaEinaDesconeguda(name string) string {
 // GuiaArgumentsTrencats és el resultat d'una crida amb arguments que no són
 // JSON vàlid.
 func GuiaArgumentsTrencats(name string) string {
-	return "INVALID ARGUMENTS: the arguments of your call to " + name + " are not valid JSON (cut off or badly escaped), so nothing ran. Make the call again with one complete JSON object. If the content is long (a whole file), send it in smaller parts: write the first part, then add the rest with edit."
+	return "INVALID ARGUMENTS: the arguments of your call to " + name + " are not valid JSON (cut off or badly escaped), so nothing ran. Make the call again with one complete JSON object. If the content is long (a whole file), send it in smaller parts: the first part with write, then the rest with write and append: true."
 }
 
 // For aplica overrides del config i després la base.

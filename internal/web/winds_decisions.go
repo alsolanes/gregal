@@ -210,6 +210,8 @@ type windParkKey struct{}
 type windParkSpot struct {
 	wind, thread, userMsg string
 	runID                 int64
+	// committed: el missatge de la persona ja és al fil (startWindTurn).
+	committed bool
 
 	mu     sync.Mutex
 	hist   []llm.Message

@@ -1030,7 +1030,7 @@
   // that draws every wind, and saving leaves the wind's own choice untouched.
   function avatarField(parent, w) {
     if (theme !== 'free') {
-      parent.append(node('p', 'winds-muted', tr('winds.avatarThemeInUse', 'Tots els vents es dibuixen amb «{pack}». Es canvia a Preferències › Avatars.', {pack:themeChoices().find(([value]) => value === theme)[1]})));
+      parent.append(node('p', 'winds-muted', tr('winds.avatarThemeInUse', 'Tots els vents es dibuixen amb «{pack}». Es canvia a Configuració › Avatars.', {pack:themeChoices().find(([value]) => value === theme)[1]})));
       return null;
     }
     // Radios that show each pack drawn as this wind; `value` and `change` work
@@ -1087,7 +1087,7 @@
     feedback.setAttribute('role', 'status');
     box.replaceChildren(label, choices); box.hidden = false;
     try { setAvatarTheme((await call('/api/winds')).avatarTheme); }
-    catch (_) { paint(feedback, tr('winds.avatarsNotLoaded', 'No s’han pogut llegir els avatars. Torna a obrir Preferències.')); return; }
+    catch (_) { paint(feedback, tr('winds.avatarsNotLoaded', 'No s’han pogut llegir els avatars. Torna a obrir Configuració.')); return; }
     const mark = () => { for (const b of choices.children) { const on = b.getAttribute('data-v') === theme; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } };
     for (const [value, name] of themeChoices()) {
       const choice = node('button', 'winds-pack'); choice.setAttribute('type', 'button'); choice.setAttribute('data-v', value);

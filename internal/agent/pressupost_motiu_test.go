@@ -52,3 +52,13 @@ func TestMotiuAmableCobreixElsErrorsCorrents(t *testing.T) {
 		}
 	}
 }
+
+// El pressupost de passos exhaurit és el cas normal d'una resposta parcial:
+// no és un error i no ha de sortir com a «no s'ha pogut completar».
+func TestMotiuPassosNoEsUnError(t *testing.T) {
+	for _, lang := range []string{"ca", "en"} {
+		if got := motiuAmable(MotiuPassos, lang); got != "" {
+			t.Errorf("lang %s: el pressupost de passos s'explica com un error: %q", lang, got)
+		}
+	}
+}

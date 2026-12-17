@@ -1,4 +1,4 @@
-﻿# Gregal Visual Identity: The Northeast Wind (Carta nàutica)
+# Gregal Visual Identity: The Northeast Wind (Carta nàutica)
 
 This document is the source of truth for the shared palette. `internal/tui/theme.go`,
 `internal/web/index.html` (`:root`) and `android/.../Screens.kt` derive their

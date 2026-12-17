@@ -322,8 +322,24 @@ func (b *Bot) modeHint(mode string) string {
 	}
 }
 
+// ocupatAmbTorn diu si el xat té un torn en marxa i, si és així, ho avisa.
+// Canviar de sessió, reanomenar-la o buidar-la a mig torn faria que el torn,
+// en acabar, desés la seva conversa sobre la sessió que hi hagi llavors.
+func (b *Bot) ocupatAmbTorn(ctx context.Context, chatID int64, st *chatState) bool {
+	st.mu.Lock()
+	busy := st.busy
+	st.mu.Unlock()
+	if busy {
+		b.sendKB(ctx, chatID, "⏳ "+b.tr("Encara treballo en aquest xat · /stop per aturar-ho", "I’m still working in this chat · use /stop to cancel"), b.stopKB())
+	}
+	return busy
+}
+
 // newSession obre una sessió nova (desant l'anterior).
 func (b *Bot) newSession(ctx context.Context, chatID int64, st *chatState, name string) {
+	if b.ocupatAmbTorn(ctx, chatID, st) {
+		return
+	}
 	if strings.TrimSpace(name) == "" {
 		name = fmt.Sprintf("tg-%d-%s", chatID, time.Now().Format("0102-1504"))
 	}
@@ -529,6 +545,9 @@ func (b *Bot) resolveSessionName(arg string) (string, error) {
 
 // renameSession canvia el nom de la sessió actual.
 func (b *Bot) renameSession(ctx context.Context, chatID int64, st *chatState, nou string) {
+	if b.ocupatAmbTorn(ctx, chatID, st) {
+		return
+	}
 	st.mu.Lock()
 	vell, role, convo := st.name, st.role, st.convo
 	st.mu.Unlock()
@@ -570,6 +589,9 @@ func (b *Bot) deleteSession(ctx context.Context, chatID int64, st *chatState, ar
 
 // clearSession buida la conversa actual (conservant el nom).
 func (b *Bot) clearSession(ctx context.Context, chatID int64, st *chatState) {
+	if b.ocupatAmbTorn(ctx, chatID, st) {
+		return
+	}
 	st.mu.Lock()
 	st.convo = nil
 	st.prefix.Reset()
@@ -659,6 +681,9 @@ func (b *Bot) summarize(ctx context.Context, chatID int64, st *chatState) {
 
 // useSession carrega una sessió pel número del llistat o pel nom.
 func (b *Bot) useSession(ctx context.Context, chatID int64, st *chatState, arg string) {
+	if b.ocupatAmbTorn(ctx, chatID, st) {
+		return
+	}
 	name, err := b.resolveSessionName(arg)
 	if err != nil {
 		b.send(ctx, chatID, "⚠️ "+b.tr("No s'ha pogut trobar la sessió: ", "Could not find the session: ")+esc(err.Error()))
