@@ -534,7 +534,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix()})
 		history, err := s.commitWindTurn(wind, hist, read, len(base), history)
 		if err != nil {
-			fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
+			fail(http.StatusInternalServerError, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."))
 			return
 		}
 		emit("done", map[string]any{"reply": reply, "wind": wind.ID, "parcial": false, "history": petHistoryJSON(history), "learning": tema})
@@ -747,7 +747,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: msgID, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
 		history, err = s.commitWindTurn(wind, hist, read, len(base), history)
 		if err != nil {
-			fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
+			fail(http.StatusInternalServerError, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."))
 			return
 		}
 		s.noteParkedDecision(parked.ID, msgID)
@@ -773,7 +773,8 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			return
 		}
 		steerLeft()
-		fail(http.StatusBadGateway, redactError(err))
+		log.Printf("vents xat %s: torn fallat: %s", wind.ID, redactError(err))
+		fail(http.StatusBadGateway, s.windTurnFailedNote(err))
 		return
 	}
 	log.Printf("vents xat %s: %.1fs (%s)", wind.ID, time.Since(turnStart).Seconds(), res.temps)
@@ -836,7 +837,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: replyID, Kind: kind, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
 	history, err = s.commitWindTurn(wind, hist, read, len(base), history)
 	if err != nil {
-		fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
+		fail(http.StatusInternalServerError, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."))
 		return
 	}
 	// Has tancat l'app mentre treballava: que soni igualment (winds_absent.go).
@@ -884,7 +885,7 @@ func (s *Server) windTurnToEncarrec(e *windEncarrec, wind companion.Wind, hist *
 	if err := s.appendWindThread(wind, hist,
 		llm.Message{Role: "user", Content: msg, Ts: now, ID: newMessageID()},
 		llm.Message{Role: "assistant", Content: ack, Ts: now, ID: newMessageID()}); err != nil {
-		fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
+		fail(http.StatusInternalServerError, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."))
 		return
 	}
 	if !windSteerQueue(turnKey{scope: s.sessDir(), kind: "wind", id: wind.ID}, msg, false) {
@@ -1033,7 +1034,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	// Silenci: ningú hi té res a dir. Es desa el missatge i prou.
 	if len(speakers) == 0 {
 		if err := saveRotllanaHistory(s, rot.ID, conversation); err != nil {
-			fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
+			fail(http.StatusInternalServerError, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."))
 			return
 		}
 		commitRotllana(conversation)
@@ -1244,7 +1245,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		conversation = append(conversation, windSteerTaken(rotSteerKey)...)
 		if len(veus) > 0 {
 			if err := saveRotllanaHistory(s, rot.ID, conversation); err != nil {
-				fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
+				fail(http.StatusInternalServerError, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."))
 				return
 			}
 			conversation = commitRotllana(conversation)
@@ -1412,7 +1413,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		// Cada veu acabada es desa de seguida (amb el missatge de l'usuari, la
 		// primera vegada): si una veu posterior falla, aquesta no es perd.
 		if err := saveRotllanaHistory(s, rot.ID, conversation); err != nil {
-			fail(http.StatusInternalServerError, "no s'ha pogut desar la conversa")
+			fail(http.StatusInternalServerError, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."))
 			return
 		}
 		conversation = commitRotllana(conversation)
@@ -1530,7 +1531,8 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	if len(veus) == 0 {
 		// Preserve the draft on failure. A deliberate silence is not an error.
 		if lastErr != nil {
-			fail(http.StatusBadGateway, redactError(lastErr))
+			log.Printf("vents rotllana %s: torn fallat: %s", rot.ID, redactError(lastErr))
+			fail(http.StatusBadGateway, s.windTurnFailedNote(lastErr))
 		} else {
 			emit("done", map[string]any{"reply": map[string]string{}, "silenci": true, "history": s.rotllanaHistoryJSON(base)})
 		}

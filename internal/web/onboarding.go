@@ -26,12 +26,12 @@ func (s *Server) keylessHint(p config.Provider, name, raw string) string {
 	}
 	if p.HasAPIKey() {
 		return fmt.Sprintf(s.tr(
-			"«%s» no accepta la clau d'API (pot ser incompleta, caducada o sense crèdit). Revisa-la a Preferències → Models i agent (Ctrl+,).",
-			"“%s” does not accept the API key (it may be incomplete, expired or out of credit). Check it in Preferences → Models & agent (Ctrl+,)."), name)
+			"«%s» no accepta la clau d'API (pot ser incompleta, caducada o sense crèdit). Revisa-la a Configuració → Models i agent (Ctrl+,).",
+			"“%s” does not accept the API key (it may be incomplete, expired or out of credit). Check it in Settings → Models & agent (Ctrl+,)."), name)
 	}
 	return fmt.Sprintf(s.tr(
-		"Encara no hi ha cap clau d'API per a «%s», i sense clau el model no pot respondre. Connecta un model a Preferències → Models i agent (Ctrl+,).",
-		"There is no API key for “%s” yet, so the model cannot answer. Connect a model in Preferences → Models & agent (Ctrl+,)."), name)
+		"Encara no hi ha cap clau d'API per a «%s», i sense clau el model no pot respondre. Connecta un model a Configuració → Models i agent (Ctrl+,).",
+		"There is no API key for “%s” yet, so the model cannot answer. Connect a model in Settings → Models & agent (Ctrl+,)."), name)
 }
 
 // authFailure diu si el text d'error és d'un proveïdor que no ha acceptat

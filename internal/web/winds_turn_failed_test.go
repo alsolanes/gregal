@@ -201,3 +201,24 @@ func TestWindTurnQueuedCountsAsBusy(t *testing.T) {
 	}
 	t.Fatal("el segon torn no ha començat")
 }
+
+// L'avís d'un torn fallit diu què ha passat en una frase i en la llengua de
+// l'app; l'error cru (URL del proveïdor, text de Go) no arriba mai al fil.
+func TestWindTurnFailedNoteIsReadableAndLeaksNothing(t *testing.T) {
+	s := remindTestServer(t)
+	cru := errors.New(`provider https://api.example.com/v1: Post "https://api.example.com/v1/chat/completions": dial tcp: lookup api.example.com: no such host`)
+	note := s.windTurnFailedNote(cru)
+	for _, mal := range []string{"https://", "example.com", "dial tcp", "provider https"} {
+		if strings.Contains(note, mal) {
+			t.Fatalf("l'avís filtra %q: %s", mal, note)
+		}
+	}
+	if !strings.Contains(note, "connexió") && !strings.Contains(note, "connection") {
+		t.Fatalf("l'avís no diu què ha passat: %s", note)
+	}
+	// Un error que no es reconeix no s'ensenya: frase genèrica i prou.
+	rar := s.windTurnFailedNote(errors.New("panic: runtime error: index out of range [3] with length 2"))
+	if strings.Contains(rar, "panic") || strings.Contains(rar, "index out of range") {
+		t.Fatalf("un error desconegut ha arribat cru a l'avís: %s", rar)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/llm"
 )
 
@@ -63,11 +64,21 @@ func trimFailedRetry(base []llm.Message, msg string) []llm.Message {
 	return base
 }
 
-// windTurnFailedNote és l'avís curt de l'error, en la llengua de l'app.
+// windTurnFailedNote és l'avís curt de l'error, en la llengua de l'app: què
+// ha passat i què s'hi pot fer, en una frase. L'error cru (text de Go, URL
+// del proveïdor, cos de la resposta) no va mai al fil ni a l'app; va al
+// registre del servidor, que és on el busca qui l'ha d'arreglar.
 func (s *Server) windTurnFailedNote(err error) string {
-	why := strings.TrimSpace(redactError(err))
-	if why == "" {
-		why = s.tr("error desconegut", "unknown error")
+	lang := "en"
+	if s != nil && s.cfg != nil {
+		lang = s.cfg.Lang()
 	}
-	return s.tr("No he pogut acabar aquest torn: ", "I couldn't finish this turn: ") + why
+	why := ""
+	if err != nil {
+		why = agent.MotiuAmablePub(err.Error(), lang)
+	}
+	if why == "" {
+		return s.tr("No he pogut acabar aquest torn. Torna-ho a provar.", "I couldn't finish this turn. Try again.")
+	}
+	return s.tr("No he pogut acabar aquest torn: ", "I couldn't finish this turn: ") + why + "."
 }

@@ -149,6 +149,27 @@ func motiuAmable(motiu, lang string) string {
 			return "el proveïdor de models té una incidència; torna-ho a provar d'aquí a una mica"
 		}
 		return "the model provider is having trouble; try again in a bit"
+	case strings.Contains(m, "http 402") || strings.Contains(m, "insufficient balance") || strings.Contains(m, "insufficient credit") || strings.Contains(m, "payment required"):
+		if ca {
+			return "el compte del proveïdor de models no té saldo"
+		}
+		return "the model provider account is out of credit"
+	case strings.Contains(m, "http 403") || strings.Contains(m, "forbidden"):
+		if ca {
+			return "el proveïdor de models no permet aquest model amb aquesta clau"
+		}
+		return "the model provider does not allow this model with this key"
+	case strings.Contains(m, "http 404") || strings.Contains(m, "model not found") || strings.Contains(m, "model_not_found"):
+		if ca {
+			return "el model configurat no existeix al proveïdor; revisa'l a Configuració"
+		}
+		return "the configured model does not exist at the provider; check it in Settings"
+	case strings.Contains(m, "stream del model s'ha interromput") || strings.Contains(m, "stream interrupted") ||
+		strings.Contains(m, "connection reset") || strings.Contains(m, "broken pipe") || strings.Contains(m, "unexpected eof"):
+		if ca {
+			return "la connexió amb el model s'ha tallat a mitja resposta; torna-ho a provar"
+		}
+		return "the connection to the model dropped mid-answer; try again"
 	case strings.Contains(m, "no side role"):
 		return ""
 	}
