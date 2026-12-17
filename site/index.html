@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gregal · L’assistent que viu al teu servidor</title>
+<meta name="description" content="Gregal és un assistent d’IA i un agent de programació que allotges tu. Codi, un equip de vents, documents, disseny i tasques llargues, amb el model que triïs.">
+<meta name="theme-color" content="#0D1417">
+<link rel="icon" href="img/ventet.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#espais" data-en="Skip to content">Ves al contingut</a>
+
+<header class="top">
+  <a class="brand" href="#" aria-label="Gregal">
+    <img src="img/ventet.svg" width="34" height="34" alt="">
+    <span>Gregal</span>
+  </a>
+  <nav aria-label="Seccions">
+    <a href="#espais" data-en="Spaces">Espais</a>
+    <a href="#vents" data-en="Winds">Vents</a>
+    <a href="#casa" data-en="Your server">Casa teva</a>
+    <a href="#equips" data-en="Teams">Equips</a>
+    <a href="#baixa" data-en="Download">Baixa’l</a>
+  </nav>
+  <div class="top-end">
+    <button class="lang" type="button" id="lang" aria-label="Change language to English">EN</button>
+    <a class="btn btn-quiet" href="https://github.com/alsolanes/gregal" data-en="Source code">Codi font</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <canvas id="vent" aria-hidden="true"></canvas>
+  <div class="hero-in">
+    <h1 data-en="An assistant that lives on your server and works while you’re away.">Un assistent que viu al teu servidor i treballa mentre no hi ets.</h1>
+    <p class="lede" data-en="Gregal writes code, runs a team of assistants, edits documents and designs posters. You host it, you choose the model, and you carry on from the desktop, the browser, Android or Telegram.">Gregal programa, coordina un equip d’assistents, edita documents i dissenya cartells. L’allotges tu, tries el model i continues la feina des de l’escriptori, el navegador, Android o Telegram.</p>
+    <div class="cta">
+      <a class="btn btn-main" href="https://github.com/alsolanes/gregal/releases/latest" data-en="Download Gregal">Baixa Gregal</a>
+      <a class="btn btn-line" href="#baixa" data-en="Start from the terminal">Comença des del terminal</a>
+    </div>
+    <p class="hero-note" data-en="Free and open source, MIT licence. Windows, Linux, macOS and Android.">Lliure i de codi obert, llicència MIT. Windows, Linux, macOS i Android.</p>
+  </div>
+  <div class="hero-shot" aria-hidden="true">
+    <div class="win">
+      <div class="win-bar"><i></i><i></i><i></i><span>Gregal Vents</span></div>
+      <div class="win-body">
+        <aside class="win-side">
+          <b>Gregal</b>
+          <span class="on">Vents</span><span>Codi</span><span>Docs</span><span>Estudi</span><span>Persistent</span><span>Notícies</span>
+        </aside>
+        <div class="win-chat">
+          <p class="me" data-en="Find three trains to Girona on Friday after 5 pm and tell me which one to take.">Busca’m tres trens a Girona divendres després de les 17 h i digues-me quin agafo.</p>
+          <div class="work"><img src="img/plush_gregal.webp" width="40" height="40" alt=""><span data-en="Reading the timetable…">Llegint els horaris…</span></div>
+          <div class="card">
+            <div class="row pick"><b>17:25</b><span data-en="Fast · 38 min">Ràpid · 38 min</span><em>11,25 €</em><u data-en="Best">El millor</u></div>
+            <div class="row"><b>18:10</b><span data-en="Regional · 1 h 12">Regional · 1 h 12</span><em>8,40 €</em></div>
+            <div class="row"><b>19:02</b><span data-en="Fast · 38 min">Ràpid · 38 min</span><em>14,90 €</em></div>
+          </div>
+          <p class="them" data-en="The 17:25 gets you there before dinner and it’s the cheapest fast one. Shall I watch the price?">El de les 17:25 hi arriba abans de sopar i és el ràpid més barat. Vols que en vigili el preu?</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="espais" id="espais">
+  <div class="wrap">
+    <h2 data-en="Six spaces, one assistant.">Sis espais, un sol assistent.</h2>
+    <p class="sub" data-en="Each space is a way of working. They share your conversations, your files and your model, so what you start in one you can finish in another.">Cada espai és una manera de treballar. Comparteixen les converses, els fitxers i el model: el que comences en un ho pots acabar en un altre.</p>
+    <div class="rosa">
+      <div class="rosa-dial" role="tablist" aria-label="Espais de Gregal">
+        <svg viewBox="-160 -160 320 320" aria-hidden="true">
+          <circle r="150" class="ring"/><circle r="104" class="ring thin"/>
+          <g class="ticks"></g>
+          <g id="agulla"><path d="M0 -96 L11 0 L0 14 L-11 0Z" class="needle"/><circle r="5" class="hub"/></g>
+        </svg>
+        <button role="tab" data-k="codi" style="--a:0deg" aria-selected="true"><span data-en="Code">Codi</span></button>
+        <button role="tab" data-k="vents" style="--a:60deg" aria-selected="false"><span data-en="Winds">Vents</span></button>
+        <button role="tab" data-k="docs" style="--a:120deg" aria-selected="false"><span>Docs</span></button>
+        <button role="tab" data-k="estudi" style="--a:180deg" aria-selected="false"><span data-en="Studio">Estudi</span></button>
+        <button role="tab" data-k="persistent" style="--a:240deg" aria-selected="false"><span>Persistent</span></button>
+        <button role="tab" data-k="noticies" style="--a:300deg" aria-selected="false"><span data-en="News">Notícies</span></button>
+      </div>
+
+      <div class="rosa-panels">
+        <article data-k="codi" role="tabpanel">
+          <h3 data-en="Code: an agent that edits your project and shows its work">Codi: un agent que edita el teu projecte i ensenya què fa</h3>
+          <p data-en="It reads the repository, edits files, runs commands and tests. You see every tool call, review each diff, go back to a checkpoint and decide what it may do without asking.">Llegeix el repositori, edita fitxers, executa ordres i proves. Veus cada crida d’eina, revises cada diff, tornes a un punt de control i decideixes què pot fer sense preguntar.</p>
+          <div class="mock mock-code">
+            <div class="ln"><span>12</span><code>func total(items []Item) int {</code></div>
+            <div class="ln del"><span>13</span><code>  return int(sum * 100)</code></div>
+            <div class="ln add"><span>13</span><code>  return int(math.Round(sum * 100))</code></div>
+            <div class="ln"><span>14</span><code>}</code></div>
+            <div class="run"><b>go test ./factura</b><span data-en="ok · 14 tests">ok · 14 proves</span></div>
+          </div>
+        </article>
+        <article data-k="vents" role="tabpanel" hidden>
+          <h3 data-en="Winds: a team of assistants with a trade and a memory">Vents: un equip d’assistents amb ofici i memòria</h3>
+          <p data-en="Gregal answers you and, when it helps, asks a specialist. Each wind keeps its own conversations, reminders and routines, and tells you when it needs a decision.">Gregal et respon i, quan convé, ho demana a un especialista. Cada vent té les seves converses, recordatoris i rutines, i t’avisa quan li cal una decisió.</p>
+          <div class="mock mock-winds">
+            <div><img src="img/plush_gregal.webp" width="56" height="56" alt=""><b>Gregal</b><span data-en="Your assistant">El teu assistent</span></div>
+            <div><img src="img/plush_mestral.webp" width="56" height="56" alt=""><b>Mestral</b><span data-en="Research">Recerca</span></div>
+            <div><img src="img/plush_ponent.webp" width="56" height="56" alt=""><b>Ponent</b><span data-en="Code">Codi</span></div>
+            <div><img src="img/plush_llevant.webp" width="56" height="56" alt=""><b>Llevant</b><span data-en="Design">Disseny</span></div>
+          </div>
+        </article>
+        <article data-k="docs" role="tabpanel" hidden>
+          <h3 data-en="Docs: text, spreadsheets and slides you can edit with the assistant">Docs: textos, fulls de càlcul i presentacions que edites amb l’assistent</h3>
+          <p data-en="Write and share documents, ask for changes on the page and exchange files with Microsoft Office and OpenDocument formats. They stay on your server.">Escriu i comparteix documents, demana canvis sobre la pàgina i intercanvia fitxers en formats de Microsoft Office i OpenDocument. Es queden al teu servidor.</p>
+          <div class="mock mock-doc">
+            <h4 data-en="Launch plan">Pla de llançament</h4>
+            <p class="bar w90"></p><p class="bar w70"></p>
+            <p class="sug"><span data-en="Suggested: shorten the second paragraph">Proposta: escurçar el segon paràgraf</span><b data-en="Accept">Accepta</b></p>
+            <p class="bar w80"></p><p class="bar w50"></p>
+          </div>
+        </article>
+        <article data-k="estudi" role="tabpanel" hidden>
+          <h3 data-en="Studio: posters and images you can keep editing">Estudi: cartells i imatges que pots continuar editant</h3>
+          <p data-en="Start from an idea, a style or a reference picture. The result is a template made of layers: move them, change the text, and produce a whole series from the rows of a spreadsheet.">Parteix d’una idea, un estil o una imatge de referència. El resultat és una plantilla per capes: mou-les, canvia’n el text i genera una sèrie sencera amb les files d’un full de càlcul.</p>
+          <div class="mock mock-studio">
+            <div class="poster"><i></i><b data-en="Sea festival">Festa del mar</b><span data-en="12 July · Cadaqués">12 de juliol · Cadaqués</span></div>
+            <ul><li class="on" data-en="Title">Títol</li><li data-en="Date">Data</li><li data-en="Sun">Sol</li><li data-en="Background">Fons</li></ul>
+          </div>
+        </article>
+        <article data-k="persistent" role="tabpanel" hidden>
+          <h3 data-en="Persistent: long tasks that end when the review passes">Persistent: tasques llargues que acaben quan passa la revisió</h3>
+          <p data-en="Give it a goal and up to six criteria you can check. It alternates work and review, each review starting from a clean conversation, until every criterion holds or a limit is reached. Start it from your phone and it keeps running on the server.">Dona-li un objectiu i fins a sis criteris que puguis comprovar. Alterna feina i revisió, cada revisió des d’una conversa neta, fins que tots els criteris es compleixen o s’arriba a un límit. Engega-la des del mòbil i segueix corrent al servidor.</p>
+          <div class="mock mock-pers">
+            <p class="ok" data-en="Rounding fixed in invoice totals">Arrodoniment corregit als totals de la factura</p>
+            <p class="ok" data-en="Test added for negative amounts">Prova afegida per a imports negatius</p>
+            <p class="now" data-en="Reviewing: file and line of the change">Revisant: fitxer i línia del canvi</p>
+            <div class="meter"><i style="width:66%"></i></div><span data-en="Round 3 of 8">Ronda 3 de 8</span>
+          </div>
+        </article>
+        <article data-k="noticies" role="tabpanel" hidden>
+          <h3 data-en="News: the topics you follow, gathered into a digest">Notícies: els temes que segueixes, recollits en un resum</h3>
+          <p data-en="Choose the topics. Gregal follows them, reads the sources and prepares a digest you can open and edit in Docs.">Tria els temes. Gregal els segueix, llegeix les fonts i prepara un recull que pots obrir i editar a Docs.</p>
+          <div class="mock mock-news">
+            <p><b data-en="Local models">Models locals</b><span data-en="4 new this week">4 de nous aquesta setmana</span></p>
+            <p><b data-en="Energy prices">Preu de l’energia</b><span data-en="Digest ready">Recull a punt</span></p>
+            <p><b data-en="Sailing forecasts">Previsió de vela</b><span data-en="Updated today">Actualitzat avui</span></p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="vents" id="vents">
+  <div class="wrap">
+    <h2 data-en="The winds do the work. You make the decisions.">Els vents fan la feina. Tu prens les decisions.</h2>
+    <div class="vents-grid">
+      <div class="colla" aria-hidden="true">
+        <img src="img/plush_tramuntana.webp" width="120" height="120" alt="">
+        <img src="img/plush_gregal.webp" width="150" height="150" alt="">
+        <img src="img/plush_llevant.webp" width="120" height="120" alt="">
+        <img src="img/plush_xaloc.webp" width="110" height="110" alt="">
+        <img src="img/plush_migjorn.webp" width="110" height="110" alt="">
+        <img src="img/plush_marinada.webp" width="120" height="120" alt="">
+      </div>
+      <ul class="fets">
+        <li><b data-en="They ask before acting outside.">Pregunten abans d’actuar a fora.</b><span data-en="Sending, buying, publishing and deleting wait for your yes. You set how much each wind may do on its own.">Enviar, comprar, publicar i esborrar esperen el teu sí. Tu marques fins on pot arribar cada vent tot sol.</span></li>
+        <li><b data-en="They remember and come back.">Recorden i tornen.</b><span data-en="Reminders, repeating routines and things to watch: a price, a page, a delivery.">Recordatoris, rutines que es repeteixen i coses per vigilar: un preu, una pàgina, un lliurament.</span></li>
+        <li><b data-en="They work in a team.">Treballen en equip.</b><span data-en="Gregal passes a question to the wind that knows most and tells you who helped.">Gregal passa la pregunta al vent que en sap més i et diu qui ha ajudat.</span></li>
+        <li><b data-en="They use real tools.">Fan servir eines de debò.</b><span data-en="Web search, a browser, files in their folder, your connected accounts and any MCP tool you add.">Cerca al web, un navegador, fitxers a la seva carpeta, els teus comptes connectats i qualsevol eina MCP que hi afegeixis.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="casa" id="casa">
+  <div class="wrap casa-in">
+    <div>
+      <h2 data-en="Your server, your model, your data.">El teu servidor, el teu model, les teves dades.</h2>
+      <p data-en="Gregal is one program you run yourself. Conversations, documents and files stay where you put them. Nothing in it depends on a service of ours.">Gregal és un sol programa que fas córrer tu. Les converses, els documents i els fitxers es queden on els poses. Res no depèn de cap servei nostre.</p>
+    </div>
+    <dl>
+      <div><dt data-en="Any model">Qualsevol model</dt><dd data-en="A local one with Ollama, llama.cpp or LM Studio, or any provider that speaks the OpenAI API. A different model for each role if you like.">Un de local amb Ollama, llama.cpp o LM Studio, o qualsevol proveïdor que parli l’API d’OpenAI. Un model diferent per a cada rol, si vols.</dd></div>
+      <div><dt data-en="Every screen">Totes les pantalles</dt><dd data-en="Terminal, desktop app, browser, Android, Telegram and a Chrome extension, all against the same server.">Terminal, aplicació d’escriptori, navegador, Android, Telegram i una extensió de Chrome, tots contra el mateix servidor.</dd></div>
+      <div><dt data-en="Works with the phone closed">Amb el mòbil tancat</dt><dd data-en="Long work keeps running on the server and the phone tells you when it’s done or needs you.">La feina llarga segueix al servidor i el mòbil t’avisa quan acaba o et necessita.</dd></div>
+      <div><dt data-en="Open to your tools">Obert a les teves eines</dt><dd data-en="MCP tools, an HTTP API and a Python client to build it into what you already use.">Eines MCP, una API HTTP i un client Python per integrar-lo en el que ja fas servir.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="equips" id="equips">
+  <div class="wrap">
+    <h2 data-en="For a team: one server, an account for each person.">Per a un equip: un servidor, un compte per a cada persona.</h2>
+    <div class="tres">
+      <div><h3 data-en="Accounts and folders">Comptes i carpetes</h3><p data-en="Each person signs in with their own account and sees only the folders you assign. Each has their own winds, history and preferences.">Cada persona entra amb el seu compte i només veu les carpetes que li assignes. Cadascú té els seus vents, historial i preferències.</p></div>
+      <div><h3 data-en="Permissions you can read">Permisos que s’entenen</h3><p data-en="Read only, edit with approval or work alone: the level is visible in every conversation, and commands can be allowed or blocked by pattern.">Només lectura, edicions amb aprovació o treballar sol: el nivell es veu a cada conversa, i les ordres es poden permetre o bloquejar per patró.</p></div>
+      <div><h3 data-en="Your brand on top">La teva marca a sobre</h3><p data-en="Name, colour and logo for the whole server, and a chat you can embed in your own product through the HTTP contract.">Nom, color i logotip per a tot el servidor, i un xat que pots incrustar al teu producte amb el contracte HTTP.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="baixa" id="baixa">
+  <div class="wrap">
+    <h2 data-en="Up and running in three steps.">En marxa en tres passos.</h2>
+    <ol class="passos">
+      <li><h3 data-en="Download it">Baixa’l</h3><p data-en="The Windows installer and the Android APK include everything. For Linux and macOS there is a single terminal binary.">L’instal·lador de Windows i l’APK d’Android ho porten tot. Per a Linux i macOS hi ha un sol binari de terminal.</p></li>
+      <li><h3 data-en="Connect a model">Connecta-hi un model</h3><p data-en="Point it at your local model server or paste a provider key. Gregal checks that the model can use tools before you start.">Indica el teu servidor de models local o enganxa la clau d’un proveïdor. Gregal comprova que el model sap fer servir eines abans de començar.</p></li>
+      <li><h3 data-en="Add your phone">Afegeix-hi el mòbil</h3><p data-en="Open Gregal Server on the computer, scan the QR with the phone and confirm the six digits.">Obre Gregal Server a l’ordinador, escaneja el QR amb el mòbil i confirma els sis dígits.</p></li>
+    </ol>
+    <div class="term" role="group" aria-label="Terminal">
+      <button type="button" class="copy" data-copy="go run . init && go run . --serve" data-en="Copy">Copia</button>
+      <pre><code><span>$</span> go run . init
+<span>$</span> go run . --serve</code></pre>
+      <p data-en="From the source code, with the Go version in go.mod.">Des del codi font, amb la versió de Go de go.mod.</p>
+    </div>
+    <div class="files">
+      <a href="https://github.com/alsolanes/gregal/releases/latest"><b>Windows</b><span data-en="Installer with automatic updates, or portable">Instal·lador amb actualitzacions automàtiques, o portable</span></a>
+      <a href="https://github.com/alsolanes/gregal/releases/latest"><b>Android</b><span data-en="APK with Winds and Code">APK amb Vents i Codi</span></a>
+      <a href="https://github.com/alsolanes/gregal/releases/latest"><b>Linux · macOS</b><span data-en="Terminal binary, amd64 and arm64">Binari de terminal, amd64 i arm64</span></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="peu">
+  <div class="wrap peu-in">
+    <a class="brand" href="#"><img src="img/ventet.svg" width="28" height="28" alt=""><span>Gregal</span></a>
+    <p data-en="Named after the north-east wind of the western Mediterranean. MIT licence.">Du el nom del vent del nord-est de la Mediterrània occidental. Llicència MIT.</p>
+    <nav aria-label="Enllaços">
+      <a href="https://github.com/alsolanes/gregal/blob/main/docs/manual.ca.md" data-en="Manual" data-href-en="https://github.com/alsolanes/gregal/blob/main/docs/manual.md">Manual</a>
+      <a href="https://github.com/alsolanes/gregal/blob/main/docs/server.ca.md" data-en="Server guide" data-href-en="https://github.com/alsolanes/gregal/blob/main/docs/server.md">Guia del servidor</a>
+      <a href="https://github.com/alsolanes/gregal/blob/main/SECURITY.md" data-en="Security">Seguretat</a>
+      <a href="https://github.com/alsolanes/gregal/releases" data-en="Releases">Versions</a>
+    </nav>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
