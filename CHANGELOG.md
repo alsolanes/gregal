@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.19 - 2026-12-18 - Docs i Estudi més complets, i el codi endreçat
+
 ### Docs i Estudi de disseny
 
 - **Estudi:** cinc formats nous (A5, miniatura de vídeo, imatge d'enllaç, capçalera, targeta de visita), capa al davant o al fons de tot d'un sol gest (Ctrl+Maj+] / [), Ctrl+B i Ctrl+I al text, i un missatge clar quan el disseny pesa massa per inserir-lo a Docs.
