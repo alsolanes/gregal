@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-## v2.1.20 - 2026-12-18 - Últim retoc de la neteja de codi
+## v2.1.20 - 2026-12-18 - Els documents exportats, en el seu idioma
 
+- **Word i PowerPoint:** un document escrit en anglès o en castellà ja no surt marcat com a català; el corrector d'Office no el subratlla tot. L'idioma es dedueix del text.
 - Fora les últimes declaracions que no llegia ningú (Android i web). Cap canvi de comportament.
 
 ## v2.1.19 - 2026-12-18 - Docs i Estudi més complets, i el codi endreçat

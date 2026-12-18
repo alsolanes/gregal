@@ -4,9 +4,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
+	"gregal/internal/idioma"
+	"html"
 	"io"
 	"os"
 	"path"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -188,6 +191,42 @@ func (pk *Package) Delete(name string) {
 	pk.order = out
 }
 
+// builtLang és l'idioma que els constructors d'aquest paquet posen al text
+// que generen. Bytes el canvia pel del contingut quan és un altre: si no,
+// Word i PowerPoint revisen l'ortografia d'un document en anglès com si fos
+// català i el subratllen tot.
+const builtLang = "ca-ES"
+
+var officeLangs = map[string]string{"en": "en-US", "es": "es-ES"}
+
+var xmlTag = regexp.MustCompile(`<[^>]*>`)
+
+// textLang és l'etiqueta d'idioma del text del document quan no és la que
+// hi han posat els constructors, o "" si no cal canviar res: el document no
+// l'ha generat aquest paquet, és en català, o no es pot saber.
+func (pk *Package) textLang(names []string) string {
+	var text strings.Builder
+	built := false
+	for _, n := range names {
+		body := strings.HasPrefix(n, "word/document") || strings.HasPrefix(n, "ppt/slides/slide")
+		if !strings.HasSuffix(n, ".xml") || (!body && built) {
+			continue
+		}
+		data, _ := pk.Raw(n)
+		if !built && bytes.Contains(data, []byte(`"`+builtLang+`"`)) {
+			built = true
+		}
+		if body && text.Len() < 1<<16 {
+			text.Write(xmlTag.ReplaceAll(data, []byte(" ")))
+			text.WriteByte(' ')
+		}
+	}
+	if !built {
+		return ""
+	}
+	return officeLangs[idioma.Detect(html.UnescapeString(text.String()))]
+}
+
 // Bytes empaqueta el zip ([Content_Types].xml primer, com fa Office).
 func (pk *Package) Bytes() ([]byte, error) {
 	var buf bytes.Buffer
@@ -196,8 +235,12 @@ func (pk *Package) Bytes() ([]byte, error) {
 	sort.SliceStable(names, func(i, j int) bool {
 		return names[i] == "[Content_Types].xml" && names[j] != "[Content_Types].xml"
 	})
+	lang := pk.textLang(names)
 	for _, n := range names {
 		data, _ := pk.Raw(n)
+		if lang != "" && strings.HasSuffix(n, ".xml") {
+			data = bytes.ReplaceAll(data, []byte(`"`+builtLang+`"`), []byte(`"`+lang+`"`))
+		}
 		m, ok := pk.methods[n]
 		if !ok {
 			m = zip.Deflate
