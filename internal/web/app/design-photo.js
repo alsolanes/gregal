@@ -37,7 +37,7 @@
     return {...l,x:clamp(base.x+(base.w-w)/2,-32768,32768),y:clamp(base.y+(base.h-h)/2,-32768,32768),w,h};
   }
   export function hasPhotoAdjustments(l){
-    return l.light!==100||l.contrast!==100||l.saturation!==100;
+    return l.light!==100||l.contrast!==100||l.saturation!==100||!!l.blur;
   }
   // The outline of the photo's frame, for a border drawn on top of it.
   export function framePath(l){
@@ -67,7 +67,11 @@
     }else c.roundRect(0,0,l.w,l.h,Math.min(l.radius,l.w/2,l.h/2));
     if(masks.includes(l.mask))c.clip(symbolPath(l.mask,l.w,l.h));
     else c.clip();
-    if(hasPhotoAdjustments(l))c.filter=`brightness(${l.light}%) contrast(${l.contrast}%) saturate(${l.saturation}%)`;
+    if(hasPhotoAdjustments(l)){
+      // A canvas filter works in output pixels, whatever the current scale.
+      const m=l.blur&&c.getTransform?c.getTransform():null,k=m?Math.hypot(m.a,m.b):1;
+      c.filter=`brightness(${l.light}%) contrast(${l.contrast}%) saturate(${l.saturation}%)`+(l.blur?` blur(${+(l.blur*k).toFixed(2)}px)`:'');
+    }
     c.translate(l.w/2,l.h/2);
     c.scale(l.flipX?-1:1,l.flipY?-1:1);
     c.rotate(l.turns*Math.PI/2);

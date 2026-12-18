@@ -50,6 +50,7 @@ function layout(t){
         ${range('light',t('Llum','Brightness'),35,165)}
         ${range('contrast',t('Contrast','Contrast'),35,165)}
         ${range('saturation',t('Saturació','Saturation'),0,200)}
+        ${range('blur',t('Desenfocament','Blur'),0,60)}
         <div class="dpc-presets">${[t('Natural','Natural'),t('Viu','Vivid'),t('Suau','Soft'),t('Negre','Noir')].map((word,i)=>`<button data-photo="tint-${i}"><canvas aria-hidden="true"></canvas>${word}</button>`).join('')}</div>
       </section>
     </div>
@@ -108,9 +109,9 @@ export function editPhoto(base,img,t,apply){
     for(const k of ['flipX','flipY'])press(k,draft[k]);
     frames.forEach((v,i)=>press('ratio-'+i,i===ratio));
     tints.forEach(([a,b,c],i)=>press('tint-'+i,draft.light===a&&draft.contrast===b&&draft.saturation===c));
-    for(const key of ['zoom','light','contrast','saturation']){
+    for(const key of ['zoom','light','contrast','saturation','blur']){
       const el=field(key);el.value=Math.round(draft[key]*(key==='zoom'?100:1));
-      el.nextElementSibling.textContent=el.value+'%';
+      el.nextElementSibling.textContent=el.value+(key==='blur'?' px':'%');
     }
     queue();
   }

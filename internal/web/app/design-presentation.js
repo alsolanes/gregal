@@ -26,7 +26,7 @@ function transform(l,scale){
 const shade=(l,scale)=>l.shade?`<a:effectLst><a:outerShdw blurRad="${Math.round(l.shade*scale)}" dist="${Math.round(l.shade*.45*scale)}" dir="5400000" rotWithShape="0"><a:srgbClr val="080E18"><a:alpha val="${Math.round(l.opacity*38000)}"/></a:srgbClr></a:outerShdw></a:effectLst>`:'';
 function shapeXML(l,id,scale,preset,body=''){
   const background=body||l.hollow?'<a:noFill/>':layerFill(l);
-  const noLine=!body&&l.stroke?`<a:ln w="${Math.min(20116800,Math.round(l.stroke*scale))}">${fill(l.strokeColor||'#16344f',l.opacity)}<a:round/></a:ln>`+shade(l,scale):'<a:ln><a:noFill/></a:ln>'+(body?'':shade(l,scale));
+  const noLine=!body&&l.stroke?`<a:ln w="${Math.min(20116800,Math.round(l.stroke*scale))}">${fill(l.strokeColor||'#16344f',l.opacity)}${l.dash?'<a:prstDash val="dash"/>':''}<a:round/></a:ln>`+shade(l,scale):'<a:ln><a:noFill/></a:ln>'+(body?'':shade(l,scale));
   const name=body?'Text':'Shape';
   const geometry=`<a:prstGeom prst="${preset}"><a:avLst/></a:prstGeom>`;
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name} ${id}"/><p:cNvSpPr${body?' txBox="1"':''}/><p:nvPr/></p:nvSpPr>
@@ -107,7 +107,7 @@ export async function presentationWriter(zip,source,count,signal,flatten=false){
       signal.throwIfAborted();
       if(l.hidden||!l.opacity)continue;
       const id=j+2;
-      if(l.kind==='text')body+=textXML(ctx,l,id,scale);
+      if(l.kind==='text'&&!l.curve)body+=textXML(ctx,l,id,scale);
       else if(l.kind==='shape'&&presets[l.shape]){
         body+=shapeXML(l,id,scale,l.radius&&l.shape==='rect'?'roundRect':presets[l.shape]);
       }else{
