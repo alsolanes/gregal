@@ -20,6 +20,7 @@
 - **Text:** alineació a dalt, al mig o a baix del marc, i llistes amb punts.
 - **Tipografies del teu ordinador:** a més de les incloses, pots triar qualsevol família instal·lada (a l'app d'escriptori i als navegadors que ho permeten). Si el disseny s'obre on no hi és, es veu amb la tipografia inclosa més propera.
 - **Comptagotes:** agafa un color de qualsevol punt de la pantalla (als navegadors que ho permeten i a l'app d'escriptori).
+- **21 formes noves** (polígons, fletxa doble, vist, aspa, etiqueta, bandera, corona, casa, sobre, persona, muntanya, flama…) i **estils ràpids de text**: net, ombra, contorn i relleu amb un clic.
 
 - **Estudi de disseny:** una nansa sobre l'element seleccionat per girar-lo arrossegant; s'atura sola als quarts de volta i amb Maj va de 15° en 15°.
 

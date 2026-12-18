@@ -613,6 +613,12 @@ function showDesign(source,templateIndex,onUse,draft) {
       case 'bold':if(l)patch({weight:l.weight>=700?400:700});break;
       case 'italic':if(l)patch({italic:!l.italic});break;
       case 'underline':case 'caps':case 'bullets':if(l?.kind==='text')patch({[action]:!l[action]});break;
+      case 'textfx':
+        if(l?.kind==='text'){
+          const fx={plain:{outline:0,shadow:0},lift:{outline:0,shadow:.06},edge:{outline:.04,shadow:0},pop:{outline:.03,shadow:.07}}[value];
+          if(fx)patch({...fx,accent:l.accent||(l.fill==='#ffffff'?'#153b59':'#ffffff')});
+        }
+        break;
       case 'textv':if(l?.kind==='text')patch({valign:value});break;
       case 'toggleHighlight':
         if(l?.kind==='text')patch({highlight:l.highlight?'':(l.fill.toLowerCase()==='#ffe27a'?'#16344f':'#ffe27a')});

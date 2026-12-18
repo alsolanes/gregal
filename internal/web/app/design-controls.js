@@ -225,6 +225,9 @@ export function controls(t,items,insert=false){
         </div>
         ${on?field('direction',t('Direcció °','Direction °'),l.direction??30,-360,360):''}
         ${type?`<div class="ds-tint">${well('accent',t('Color dels efectes','Effect colour'),accent)}<span>${t('Contorn i ombra','Outline and shadow')}</span></div>
+          <div class="ds-row ds-looks" role="group" aria-label="${t('Estils ràpids','Quick styles')}">
+            ${[['plain',t('Net','Plain')],['lift',t('Ombra','Shadow')],['edge',t('Contorn','Outline')],['pop',t('Relleu','Pop')]].map(([id,name])=>`<button type="button" data-do="textfx-${id}">${name}</button>`).join('')}
+          </div>
           ${slide('outline',t('Contorn','Outline'),(l.outline||0)*100,0,20,1,'%')}
           ${slide('shadow',t('Ombra','Shadow'),(l.shadow||0)*100,0,25,1,'%')}
           ${slide('curve',t('Corba','Curve'),(l.curve||0)*100,-100,100,1,'%')}
