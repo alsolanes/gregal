@@ -580,13 +580,11 @@ val Faint @Composable @ReadOnlyComposable get() = LocalPal.current.faint
 val Green @Composable @ReadOnlyComposable get() = LocalPal.current.green
 val Red @Composable @ReadOnlyComposable get() = LocalPal.current.red
 val Lila @Composable @ReadOnlyComposable get() = LocalPal.current.lila
-val LilaFons @Composable @ReadOnlyComposable get() = LocalPal.current.lilaFons
 val Line @Composable @ReadOnlyComposable get() = LocalPal.current.line
 val LineHi @Composable @ReadOnlyComposable get() = LocalPal.current.lineHi
 val PillDark @Composable @ReadOnlyComposable get() = LocalPal.current.surface
 val BubbleDark @Composable @ReadOnlyComposable get() = LocalPal.current.surface
 val CodeDark @Composable @ReadOnlyComposable get() = LocalPal.current.surfaceHi
-val Abyss @Composable @ReadOnlyComposable get() = LocalPal.current.abyss
 val OnSea @Composable @ReadOnlyComposable get() = LocalPal.current.onSea
 /** Ressalt de les píndoles («la millor opció»): el blau suau, en tots dos temes. */
 val Lime = Color(0xFFB0BCF7)

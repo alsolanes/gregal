@@ -13,14 +13,7 @@ const T = (key, vars) => {
   for (const k in vars || {}) s = s.split('{' + k + '}').join(vars[k]);
   return s;
 };
-const KEY_ON = 'gregal_fun_wrapped';
 const KINDS = ['read', 'search', 'edit', 'shell', 'web', 'delegate', 'mcp', 'other'];
-
-const ls = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-};
-export const wrappedEnabled = () => ls.get(KEY_ON, '1') !== '0';
 
 const st = { dialog: null, range: 'week', data: null, card: null, cardWeek: '' };
 

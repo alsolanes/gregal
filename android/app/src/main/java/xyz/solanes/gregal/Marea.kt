@@ -83,11 +83,6 @@ const val tideMargin = 6
 /** Resolució de vuitens del mesurador de context. */
 val gaugeCells = charArrayOf('▏', '▎', '▍', '▌', '▋', '▊', '▉', '█')
 
-/** Línea d'horitzó: distància normalitzada al centre → glif. */
-private val swellSteps = listOf(
-    0.35f to '≋', 0.60f to '≈', 0.82f to '~', 0.95f to '·', 1.01f to ' ',
-)
-
 /**
  * L'onada que passa: una sola cresta travessa un buit d'esquerra a dreta i
  * deixa mar plana entre onada i onada. Mateixa fórmula que `tideLine`.

@@ -2275,7 +2275,6 @@ async function doAgent(task, resumed) {
   const paintLiveNow=()=>{if(livePaintTimer){clearTimeout(livePaintTimer);livePaintTimer=null;}if(live){liveReveal.shown=acc.length;mdLive(live.querySelector('.body'),acc);lastLivePaint=Date.now();}};
   const liveTick=()=>{livePaintTimer=null;if(!live)return;const vis=window.gregalReveal?window.gregalReveal(liveReveal,acc):acc;mdLive(live.querySelector('.body'),vis);lastLivePaint=Date.now();if(liveReveal.more)livePaintTimer=setTimeout(liveTick,33);};
   const paintLive=()=>{if(!live){live=add('a','','');liveReveal.shown=0;liveReveal.at=0;}if(livePaintTimer)return;livePaintTimer=setTimeout(liveTick,Math.max(0,33-(Date.now()-lastLivePaint)));};
-  const settleLive=(html)=>!!settleLiveEl(html);
   // settleLiveEl tanca la bombolla en viu i la torna, perque mdBo hi
   // pugui escriure el markdown bo a sobre.
   const settleLiveEl=(html)=>{ if(livePaintTimer){clearTimeout(livePaintTimer);livePaintTimer=null;}if(!live) return null; const el=live; el.querySelector('.body').innerHTML=html; live=null; acc=''; return el; };
