@@ -9,6 +9,13 @@
 - **Guies intel·ligents:** en moure un element s'alinea amb les vores i el centre dels altres, no només amb la pàgina.
 - **Agrupar** (Ctrl+G) i desagrupar (Ctrl+Maj+G): un clic selecciona tot el grup, doble clic n'edita un membre.
 - **Copiar l'estil** d'un element i enganxar-lo a un altre (Ctrl+Alt+C / Ctrl+Alt+V).
+- **Text en corba:** una línia que segueix un arc, cap amunt o cap avall; el marc creix sol perquè la lletra no s'encongeixi.
+- **Codis QR** fets a l'ordinador mateix, sense enviar res enlloc (fins a 213 caràcters).
+- **Fotos:** desenfocament. **Contorns** amb línia discontínua.
+- **Els meus colors:** desa els colors que fas servir i els tens a mà a cada tria de color.
+- **Taules i gràfics** (barres i circular) a partir de files escrites o enganxades d'un full de càlcul: es creen amb textos i formes normals, agrupats i editables.
+- **Mirall** horitzontal i vertical per a formes, il·lustracions i fotos.
+- **Guies de composició:** terços i marges sobre el paper, que no surten a l'exportació.
 
 - **Estudi de disseny:** una nansa sobre l'element seleccionat per girar-lo arrossegant; s'atura sola als quarts de volta i amb Maj va de 15° en 15°.
 

@@ -21,12 +21,13 @@ function layerFill(l){
 }
 function transform(l,scale){
   const n=v=>Math.round(v*scale);
-  return `<a:xfrm rot="${Math.round(l.angle*60000)}"><a:off x="${n(l.x)}" y="${n(l.y)}"/><a:ext cx="${n(l.w)}" cy="${n(l.h)}"/></a:xfrm>`;
+  const mirror=l.kind==='shape'?(l.flipX?' flipH="1"':'')+(l.flipY?' flipV="1"':''):'';
+  return `<a:xfrm rot="${Math.round(l.angle*60000)}"${mirror}><a:off x="${n(l.x)}" y="${n(l.y)}"/><a:ext cx="${n(l.w)}" cy="${n(l.h)}"/></a:xfrm>`;
 }
 const shade=(l,scale)=>l.shade?`<a:effectLst><a:outerShdw blurRad="${Math.round(l.shade*scale)}" dist="${Math.round(l.shade*.45*scale)}" dir="5400000" rotWithShape="0"><a:srgbClr val="080E18"><a:alpha val="${Math.round(l.opacity*38000)}"/></a:srgbClr></a:outerShdw></a:effectLst>`:'';
 function shapeXML(l,id,scale,preset,body=''){
   const background=body||l.hollow?'<a:noFill/>':layerFill(l);
-  const noLine=!body&&l.stroke?`<a:ln w="${Math.min(20116800,Math.round(l.stroke*scale))}">${fill(l.strokeColor||'#16344f',l.opacity)}<a:round/></a:ln>`+shade(l,scale):'<a:ln><a:noFill/></a:ln>'+(body?'':shade(l,scale));
+  const noLine=!body&&l.stroke?`<a:ln w="${Math.min(20116800,Math.round(l.stroke*scale))}">${fill(l.strokeColor||'#16344f',l.opacity)}${l.dash?'<a:prstDash val="dash"/>':''}<a:round/></a:ln>`+shade(l,scale):'<a:ln><a:noFill/></a:ln>'+(body?'':shade(l,scale));
   const name=body?'Text':'Shape';
   const geometry=`<a:prstGeom prst="${preset}"><a:avLst/></a:prstGeom>`;
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name} ${id}"/><p:cNvSpPr${body?' txBox="1"':''}/><p:nvPr/></p:nvSpPr>
@@ -54,7 +55,8 @@ function textXML(ctx,l,id,scale){
 const margin=l=>Math.ceil((l.stroke||0)/2+(l.shade||0)*1.5);
 function photoXML(l,id,scale){
   const m=l.kind==='page'?0:margin(l);
-  if(m)l={...l,x:l.x-m,y:l.y-m,w:l.w+2*m,h:l.h+2*m};
+  // The picture already holds the layer as drawn, mirror included.
+  l={...l,kind:'photo',x:l.x-m,y:l.y-m,w:l.w+2*m,h:l.h+2*m};
   return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Image ${id}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
     <p:blipFill><a:blip r:embed="art${id}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
     <p:spPr>${transform(l,scale)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${noLine}</p:spPr></p:pic>`;
@@ -107,7 +109,7 @@ export async function presentationWriter(zip,source,count,signal,flatten=false){
       signal.throwIfAborted();
       if(l.hidden||!l.opacity)continue;
       const id=j+2;
-      if(l.kind==='text')body+=textXML(ctx,l,id,scale);
+      if(l.kind==='text'&&!l.curve)body+=textXML(ctx,l,id,scale);
       else if(l.kind==='shape'&&presets[l.shape]){
         body+=shapeXML(l,id,scale,l.radius&&l.shape==='rect'?'roundRect':presets[l.shape]);
       }else{

@@ -1,12 +1,13 @@
 import { editedFrom, openProjects, projectState, projectLink, saveLinkedProject } from './design-projects.js';
 import { saveQueue } from './design-save.js';
 import { backgroundPhoto, FORMATS, SHAPES, LIMITS, clamp, layer, newDesign, readDesign, historyOf, patchLayer, changeFormat, hitLayer, resizeLayer, angleTo, styleOf, withStyle, groupOf, grouped, ungrouped, snapped, recolor, addLayer, moveInStack, moveToEdge, projectFile, assetBudget } from './design-model.js';
-import { paint, canvasFile, embedImage, preparePhotos } from './design-render.js';
+import { paint, canvasFile, embedImage, preparePhotos, arcFrame } from './design-render.js';
 import { templates, PALETTES } from './design-templates.js';
 import { controls } from './design-controls.js';
 import { discover } from './design-discover.js';
 import { layerClipboard } from './design-clipboard.js';
 import { editPhoto } from './design-crop.js';
+import { keepColor, dropColor } from './design-colors.js';
 import { arrange, boxOf, marks, pickedLayers, scaleSelection, stackChange, translate, inMarquee } from './design-selection.js';
 import { editTexts, textSlots, textChanges } from './design-text.js';
 import { asBook, changePage, insertPages, pageCount, pageIndex, pagesOf, viewPage } from './design-pages.js';
@@ -89,6 +90,7 @@ function showDesign(source,templateIndex,onUse,draft) {
     notice(({
       'file-limit':t('El disseny és massa gran. Redueix les fotos abans de desar.','Design too large. Reduce the photos before saving.'),
       'layer-limit':t('Màxim de 80 capes.','Maximum of 80 layers.'),
+      'qr-long':t('Massa text per a un codi QR: fins a 213 caràcters senzills.','Too much text for a QR code: up to 213 plain characters.'),
       'page-limit':t('Cada projecte admet fins a 64 pàgines.','Each project supports up to 64 pages.'),
       'photo-size':t('Tria PNG, JPEG o WebP de fins a 16 Mpx i 24 MB. Màxim de 32 Mpx en total.','Choose PNG, JPEG or WebP up to 16 MP and 24 MB. Maximum 32 MP in total.'),
       'clipboard':t('No s’ha pogut copiar. Pots descarregar el PNG.','Could not copy. You can download the PNG.'),
@@ -513,6 +515,45 @@ function showDesign(source,templateIndex,onUse,draft) {
       case 'repeatLayers':clip.repeat();break;
       case 'text':insertText();break;
       case 'rewrite':editTexts(d,assets,t,next=>{commit(next,null);panel('canvas');});break;
+      case 'qr':
+        (async()=>{
+          const text=(await window.gregalAsk(t('Enllaç o text del codi QR','Link or text for the QR code'),'https://'))?.trim();
+          if(!text||!dlg.open)return;
+          const {qrPicture}=await import('./design-qr.js');
+          const pic=qrPicture(text),d=doc(),side=Math.min(d.width,d.height)*.3;
+          const next=addLayer(d,layer('photo',{source:pic.source,x:(d.width-side)/2,y:(d.height-side)/2,w:side,h:side}));
+          assetBudget(next);
+          const images=await preparePhotos(next,assets);
+          if(!dlg.open||doc()!==d)return;
+          assets=images;commit(next,next.layers.at(-1).id);panel('canvas');
+        })().catch(report);
+        break;
+      case 'data':
+        (async()=>{
+          const {askData}=await import('./design-data-view.js');
+          const answer=await askData(t);
+          if(!answer||!dlg.open)return;
+          const {series,tableLayers,barLayers,pieSlices,piePicture,pieLayers}=await import('./design-data.js');
+          const d=doc(),art=d.layers.find(i=>i.kind==='art');
+          const colors=(art?.colors?.length?art.colors:PALETTES[0].slice(1)).filter(c=>c.toLowerCase()!==d.background.toLowerCase());
+          const rect={x:d.width*.12,y:d.height*.3,w:d.width*.76,h:d.height*.4};
+          let items;
+          if(answer.kind==='table')items=tableLayers(answer.rows,{...rect,h:Math.min(rect.h,d.height*.07*answer.rows.length)},d.background,colors[0]);
+          else if(answer.kind==='bars')items=barLayers(series(answer.rows),rect,d.background,colors);
+          else{
+            const slices=pieSlices(series(answer.rows));
+            items=pieLayers(slices,piePicture(slices,colors),rect,d.background,colors);
+          }
+          let next=d;
+          const added=new Set();
+          for(const item of items){next=addLayer(next,item);added.add(next.layers.at(-1).id);}
+          next=grouped(next,added);
+          assetBudget(next);
+          const images=await preparePhotos(next,assets);
+          if(!dlg.open||doc()!==d)return;
+          assets=images;commit(next,null);selectMany([...added]);panel('canvas');
+        })().catch(report);
+        break;
       case 'elements':case 'moreElements':
         run(async()=>{
           const {elements}=await import('./design-elements.js');
@@ -574,6 +615,21 @@ function showDesign(source,templateIndex,onUse,draft) {
       case 'toggleHighlight':
         if(l?.kind==='text')patch({highlight:l.highlight?'':(l.fill.toLowerCase()==='#ffe27a'?'#16344f':'#ffe27a')});
         break;
+      case 'keepColor':case 'dropColor':
+        (action==='keepColor'?keepColor:dropColor)(l?l.fill:d.background);inspector();break;
+      case 'mirrorX':case 'mirrorY':
+        if(l&&l.kind!=='text'){
+          const flip=action==='mirrorX'?'flipX':'flipY',pan=action==='mirrorX'?'panX':'panY';
+          // A mirrored photo keeps the same part of the picture in its frame.
+          patch(l.kind==='photo'?{[flip]:!l[flip],[pan]:1-l[pan]}:{[flip]:!l[flip]});
+        }
+        break;
+      case 'thirds':{
+        const on=paper.classList.toggle('ds-thirds');
+        $('[data-do=thirds]').setAttribute('aria-pressed',String(on));
+        break;
+      }
+      case 'dash':if(l&&(l.kind==='shape'||l.kind==='photo'))patch({dash:!l.dash});break;
       case 'hollow':
         // A shape with no fill and no border would vanish: give it a border.
         if(l?.kind==='shape')patch(l.hollow?{hollow:false}:{hollow:true,stroke:l.stroke||Math.max(2,Math.round(Math.min(l.w,l.h)/30)),strokeColor:l.strokeColor||l.fill});
@@ -618,6 +674,12 @@ function showDesign(source,templateIndex,onUse,draft) {
     else if(l&&!l.locked){
       let changes={[field]:value};
       if((field==='outline'||field==='shadow')&&!l.accent)changes.accent=l.fill==='#ffffff'?'#153b59':'#ffffff';
+      if(field==='curve'&&value&&l.text.trim()){
+        // Make room for the arc around the same centre, within the page.
+        const need=arcFrame(canvas.getContext('2d'),{...l,curve:value});
+        const w=Math.max(l.w,Math.min(need.w,d.width)),h=Math.max(l.h,Math.min(need.h,d.height));
+        Object.assign(changes,{w,h,x:l.x-(w-l.w)/2,y:l.y-(h-l.h)/2});
+      }
       if(field.startsWith('ink-')){
         const colors=l.colors.slice();
         colors[Number(field.split('-')[1])]=value;

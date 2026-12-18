@@ -52,7 +52,54 @@ function layerInk(c,l){
   return result;
 }
 
+// Text on an arc: one line, each letter turned to follow the circle. A
+// positive curve arches upwards. The size shrinks until the arc fits the frame.
+const arcWords=l=>(l.caps?l.text.toUpperCase():l.text).replace(/\s+/g,' ').trim();
+function arcMeasure(c,l,size){
+  const turn=Math.abs(l.curve)*Math.PI*1.7;
+  setType(c,l,size);
+  const widths=[...arcWords(l)].map(ch=>c.measureText(ch).width);
+  const total=Math.max(1,widths.reduce((a,b)=>a+b,0)),radius=total/turn;
+  const sag=radius*(1-Math.cos(Math.min(turn,2*Math.PI)/2));
+  return {widths,total,radius,sag,wide:(turn<Math.PI?2*radius*Math.sin(turn/2):2*radius)+size,tall:sag+size*1.25};
+}
+// The frame the arc needs at the layer's own type size, so bending a line
+// can widen its box instead of shrinking the letters.
+export function arcFrame(c,l){
+  const {wide,tall}=arcMeasure(c,l,l.size);
+  return {w:wide,h:tall};
+}
+function arcText(c,l){
+  const text=arcWords(l),up=l.curve>0;
+  let size=l.size,widths,total,radius,sag;
+  for(let i=0;i<4;i++){
+    let wide,tall;
+    ({widths,total,radius,sag,wide,tall}=arcMeasure(c,l,size));
+    const ratio=Math.min(1,l.w/wide,l.h/tall);
+    if(ratio>.999)break;
+    size=Math.max(.25,size*ratio);
+  }
+  ({widths,total,radius,sag}=arcMeasure(c,l,size));
+  const cy=up?l.h/2+radius-sag/2:l.h/2-radius+sag/2;
+  const ink=layerInk(c,l),offset=size*(l.shadow||0);
+  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+  c.lineWidth=Math.max(.01,2*size*(l.outline||0));c.strokeStyle=l.accent||'#16344f';
+  let at=-total/2;
+  for(const [i,ch] of [...text].entries()){
+    const a=(at+widths[i]/2)/radius;at+=widths[i];
+    c.save();
+    c.translate(l.w/2+radius*Math.sin(a),up?cy-radius*Math.cos(a):cy+radius*Math.cos(a));
+    c.rotate(up?a:-a);
+    if(offset){c.fillStyle=c.strokeStyle;c.fillText(ch,offset,offset);}
+    if(l.outline)c.strokeText(ch,0,0);
+    c.fillStyle=ink;c.fillText(ch,0,0);
+    c.restore();
+  }
+  return size;
+}
+
 function typeset(c,l){
+  if(l.curve&&l.text.trim())return arcText(c,l);
   const {lines,size,factor}=textLayout(c,l);
   const ink=layerInk(c,l);c.textAlign=l.align;c.textBaseline='middle';
   const x=l.align==='center'?l.w/2:l.align==='right'?l.w:0;
@@ -97,6 +144,7 @@ function inked(c,l,k,path){
   if(l.stroke){
     c.save();if(l.hollow)castShadow(c,l,k);
     c.lineJoin='round';c.lineWidth=l.stroke;c.strokeStyle=l.strokeColor||'#16344f';
+    if(l.dash)c.setLineDash([l.stroke*2.4,l.stroke*1.6]);
     if(path)c.stroke(path);else c.stroke();
     c.restore();
   }
@@ -148,7 +196,8 @@ function framed(c,l,img,k){
   }else{c.save();drawPicture(c,l,img);c.restore();}
   if(l.stroke){
     c.lineJoin='round';c.lineWidth=l.stroke;c.strokeStyle=l.strokeColor||'#16344f';
-    c.stroke(framePath(l));
+    if(l.dash)c.setLineDash([l.stroke*2.4,l.stroke*1.6]);
+    c.stroke(framePath(l));c.setLineDash([]);
   }
 }
 
@@ -175,6 +224,7 @@ export function paintRegion(c,doc,assets,width,height,transparent=false) {
     c.globalAlpha=l.opacity;
     c.translate(l.x+l.w/2,l.y+l.h/2);
     c.rotate(l.angle*Math.PI/180);
+    if(l.kind!=='photo'&&(l.flipX||l.flipY))c.scale(l.flipX?-1:1,l.flipY?-1:1);
     c.translate(-l.w/2,-l.h/2);
     switch(l.kind){
       case 'shape':shape(c,l,k);break;
