@@ -635,7 +635,7 @@
 
   // Proposta de desar (```gregal-keep {"title","kind"}```, CardsGuide): un
   // xip sota la resposta; share-msg.js el fa desar. Trencada, no ensenya res.
-  const KEEP = /```gregal-keep[ \t]*\n?([^\n`]*)\n?[ \t]*```[ \t]*/g;
+  const KEEP = /```gregal-keep\s*([^`]*?)\s*```[ \t]*/g;
   const KEEP_KINDS = ["recipe", "tip", "plan", "route", "compare", "facts", "result", "chart", "web", "text"];
   function keepChip(json) {
     let o;

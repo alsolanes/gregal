@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"unicode"
@@ -23,7 +24,62 @@ import (
 
 var choicesInline = regexp.MustCompile("(?s)```choices[ \t]+([^\n]*?)[ \t]*(```[ \t]*)?(\n|$)")
 
+var (
+	choicesBody = regexp.MustCompile("(?s)```choices[ \t]*\n(.*?)\n?[ \t]*```")
+	choiceLink  = regexp.MustCompile(`^\[([^\]]+)\](?:\([^)]*\))?$`)
+	choiceLead  = regexp.MustCompile(`^(?:[-*•]|\d+[.)])\s+`)
+)
+
+// plainChoices deixa cada bloc d'opcions com una opció per línia. Els models
+// les escriuen de moltes maneres (una llista JSON de textos o d'objectes
+// amb «label», enllaços «[text](valor)», claudàtors, pics), i les apps en
+// feien botons amb el JSON o els claudàtors a dins.
+func plainChoices(text string) string {
+	return choicesBody.ReplaceAllStringFunc(text, func(block string) string {
+		body := strings.TrimSpace(choicesBody.FindStringSubmatch(block)[1])
+		var opts []string
+		if strings.HasPrefix(body, "[") {
+			var items []any
+			if json.Unmarshal([]byte(body), &items) == nil {
+				for _, it := range items {
+					switch v := it.(type) {
+					case string:
+						opts = append(opts, v)
+					case map[string]any:
+						for _, key := range []string{"label", "text", "title", "value"} {
+							if s, ok := v[key].(string); ok && strings.TrimSpace(s) != "" {
+								opts = append(opts, s)
+								break
+							}
+						}
+					}
+				}
+			}
+		}
+		if opts == nil {
+			for _, line := range strings.Split(body, "\n") {
+				line = choiceLead.ReplaceAllString(strings.TrimSpace(line), "")
+				if m := choiceLink.FindStringSubmatch(line); m != nil {
+					line = m[1]
+				}
+				opts = append(opts, strings.Trim(line, "\"“”«» "))
+			}
+		}
+		var clean []string
+		for _, o := range opts {
+			if o = strings.TrimSpace(o); o != "" {
+				clean = append(clean, o)
+			}
+		}
+		if len(clean) == 0 {
+			return ""
+		}
+		return "```choices\n" + strings.Join(clean, "\n") + "\n```"
+	})
+}
+
 func repairChoicesBlock(text string) string {
+	text = plainChoices(text)
 	loc := choicesInline.FindStringSubmatchIndex(text)
 	if loc == nil {
 		return text

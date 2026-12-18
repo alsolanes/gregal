@@ -17,12 +17,24 @@
     if (start < 0) return [];
     const body = s.slice(start + FENCE.length).split('```')[0];
     const out = [];
-    for (let line of body.split('\n')) {
+    for (let line of jsonChoices(body) || body.split('\n')) {
       line = line.trim().replace(/^[-*]\s*/, '').replace(/^\d+[.)]\s+/, '').trim();
+      const link = /^\[([^\]]+)\](?:\([^)]*\))?$/.exec(line);
+      if (link) line = link[1].trim();
       if (line && line.length <= 60 && !out.includes(line)) out.push(line);
       if (out.length === 4) break;
     }
     return out;
+  }
+
+  // Les opcions escrites com una llista JSON (de textos o d'objectes amb «label»); null si no ho és.
+  function jsonChoices(body) {
+    const s = body.trim();
+    if (!s.startsWith('[') || !s.includes('"')) return null;
+    let arr;
+    try { arr = JSON.parse(s); } catch (_) { return null; }
+    if (!Array.isArray(arr)) return null;
+    return arr.map((v) => typeof v === 'string' ? v : String((v && (v.label || v.text || v.title || v.value)) || '')).filter(Boolean);
   }
 
   // El missatge sense el bloc; també si encara arriba en directe i no s'ha tancat.

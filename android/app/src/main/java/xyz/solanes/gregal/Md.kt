@@ -51,6 +51,21 @@ sealed interface Rich {
 }
 
 /** Parteix markdown lleuger en segments (tots els detalls, testeable). */
+/**
+ * Una targeta que no s'ha pogut llegir. Si el JSON porta text per llegir
+ * (summary, text, note), es mostra com a text amb el títol: abans es veia el
+ * JSON en cru al mig de la conversa. Si no, queda com a codi, que no es perdi
+ * el que hi havia.
+ */
+internal fun cardFallback(body: String): List<Seg> {
+    val code = listOf(Seg.Block("json", body))
+    val o = runCatching { org.json.JSONObject(body.trim()) }.getOrNull() ?: return code
+    val prose = listOf("summary", "text", "note").map { o.optString(it).trim() }.filter { it.isNotEmpty() }
+    if (prose.isEmpty()) return code
+    val title = o.optString("title").trim()
+    return splitBlockLines((if (title.isEmpty()) prose else listOf("**$title**") + prose).joinToString("\n\n"))
+}
+
 fun splitMd(src: String, streaming: Boolean = false): List<Seg> {
     val out = mutableListOf<Seg>()
     var rest = src
@@ -83,22 +98,22 @@ fun splitMd(src: String, streaming: Boolean = false): List<Seg> {
                 // Targeta de resultat (direcció visual §4): opcions o comparacions estructurades.
                 val spec = parseResultSpec(body.trim())
                 if (spec != null) out += listOf(Seg.Result(spec))
-                else out += listOf(Seg.Block("json", body))
+                else out += cardFallback(body)
             } else if (lang == "gregal-recipe" || lang == "gregal-plan" || lang == "gregal-route") {
                 // Targetes riques (com md.js): si el JSON no s'aguanta, codi.
                 val card = if (lang == "gregal-recipe") parseRecipeSpec(body.trim())?.let { RichCard.Recipe(it) }
                     else if (lang == "gregal-route") parseRouteSpec(body.trim())?.let { RichCard.Route(it) }
                     else parsePlanSpec(body.trim())?.let { RichCard.Plan(it) }
-                out += listOf(if (card != null) Seg.Card(card) else Seg.Block("json", body))
+                out += if (card != null) listOf(Seg.Card(card)) else cardFallback(body)
             } else if (lang == "gregal-compare" || lang == "gregal-facts") {
                 // Comparació i xifres clau (CompareCards.kt): si el JSON no s'aguanta, codi.
                 val card = if (lang == "gregal-compare") parseCompareSpec(body.trim())?.let { RichCard.Compare(it) }
                     else parseFactsSpec(body.trim())?.let { RichCard.Facts(it) }
-                out += listOf(if (card != null) Seg.Card(card) else Seg.Block("json", body))
+                out += if (card != null) listOf(Seg.Card(card)) else cardFallback(body)
             } else if (lang == "gregal-web") {
                 // La web que el vent ha fet (winds_webcard.go): es veu funcionant.
                 val web = parseWebSpec(body.trim())
-                out += listOf(if (web != null) Seg.Card(RichCard.Web(web)) else Seg.Block("json", body))
+                out += if (web != null) listOf(Seg.Card(RichCard.Web(web))) else cardFallback(body)
             } else if (lang == "chart" || lang == "gregal-plot") {
                 val spec = parseChartSpec(body.trim())
                 if (spec != null) out += listOf(Seg.Chart(spec))
@@ -655,7 +670,8 @@ fun richBlocksLive(src: String): List<Rich> = withKeep(src, streaming = true)
  * s'entén, és un bloc al final. Les línies en blanc del davant se'n van amb
  * ella perquè el que es desa sigui la resposta tal com era.
  */
-private val keepRe = Regex("\\n*[ \\t]*```gregal-keep[ \\t]*\\n?([^\\n`]*)\\n?[ \\t]*```[ \\t]*")
+// El JSON pot venir en diverses línies: abans només es reconeixia en una i la resta es veia en cru.
+private val keepRe = Regex("\\n*[ \\t]*```gregal-keep\\s*([^`]*?)\\s*```[ \\t]*")
 private val keepKinds = setOf("recipe", "tip", "plan", "route", "compare", "facts", "result", "chart", "web", "text")
 
 fun withoutKeep(md: String): String = keepRe.replace(md, "")

@@ -76,10 +76,27 @@ internal fun extractChoices(text: String): List<String> {
     val start = text.lastIndexOf("```choices")
     if (start < 0) return emptyList()
     val body = text.substring(start + "```choices".length).substringBefore("```")
-    return body.lines()
+    return (jsonChoices(body) ?: body.lines())
         .map { it.trim().removePrefix("-").removePrefix("*").trim().replace(Regex("^\\d+[.)]\\s+"), "").trim() }
+        .map { choiceLink.matchEntire(it)?.groupValues?.get(1)?.trim() ?: it }
         .filter { it.isNotEmpty() && it.length <= 60 }
         .distinct().take(4)
+}
+
+private val choiceLink = Regex("^\\[([^\\]]+)](?:\\([^)]*\\))?$")
+
+/** Les opcions escrites com una llista JSON (de textos o d'objectes amb «label»); null si no ho és. */
+private fun jsonChoices(body: String): List<String>? {
+    val t = body.trim()
+    if (!t.startsWith("[") || !t.contains('"')) return null
+    val arr = runCatching { org.json.JSONArray(t) }.getOrNull() ?: return null
+    return (0 until arr.length()).mapNotNull { i ->
+        when (val v = arr.opt(i)) {
+            is String -> v
+            is org.json.JSONObject -> listOf("label", "text", "title", "value").map { v.optString(it) }.firstOrNull { it.isNotBlank() }
+            else -> null
+        }
+    }
 }
 
 /** El missatge sense el bloc de respostes ràpides (també si encara arriba en directe i no s'ha tancat). */
