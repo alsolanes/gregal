@@ -528,6 +528,32 @@ function showDesign(source,templateIndex,onUse,draft) {
           assets=images;commit(next,next.layers.at(-1).id);panel('canvas');
         })().catch(report);
         break;
+      case 'data':
+        (async()=>{
+          const {askData}=await import('./design-data-view.js');
+          const answer=await askData(t);
+          if(!answer||!dlg.open)return;
+          const {series,tableLayers,barLayers,pieSlices,piePicture,pieLayers}=await import('./design-data.js');
+          const d=doc(),art=d.layers.find(i=>i.kind==='art');
+          const colors=(art?.colors?.length?art.colors:PALETTES[0].slice(1)).filter(c=>c.toLowerCase()!==d.background.toLowerCase());
+          const rect={x:d.width*.12,y:d.height*.3,w:d.width*.76,h:d.height*.4};
+          let items;
+          if(answer.kind==='table')items=tableLayers(answer.rows,{...rect,h:Math.min(rect.h,d.height*.07*answer.rows.length)},d.background,colors[0]);
+          else if(answer.kind==='bars')items=barLayers(series(answer.rows),rect,d.background,colors);
+          else{
+            const slices=pieSlices(series(answer.rows));
+            items=pieLayers(slices,piePicture(slices,colors),rect,d.background,colors);
+          }
+          let next=d;
+          const added=new Set();
+          for(const item of items){next=addLayer(next,item);added.add(next.layers.at(-1).id);}
+          next=grouped(next,added);
+          assetBudget(next);
+          const images=await preparePhotos(next,assets);
+          if(!dlg.open||doc()!==d)return;
+          assets=images;commit(next,null);selectMany([...added]);panel('canvas');
+        })().catch(report);
+        break;
       case 'elements':case 'moreElements':
         run(async()=>{
           const {elements}=await import('./design-elements.js');
@@ -591,6 +617,18 @@ function showDesign(source,templateIndex,onUse,draft) {
         break;
       case 'keepColor':case 'dropColor':
         (action==='keepColor'?keepColor:dropColor)(l?l.fill:d.background);inspector();break;
+      case 'mirrorX':case 'mirrorY':
+        if(l&&l.kind!=='text'){
+          const flip=action==='mirrorX'?'flipX':'flipY',pan=action==='mirrorX'?'panX':'panY';
+          // A mirrored photo keeps the same part of the picture in its frame.
+          patch(l.kind==='photo'?{[flip]:!l[flip],[pan]:1-l[pan]}:{[flip]:!l[flip]});
+        }
+        break;
+      case 'thirds':{
+        const on=paper.classList.toggle('ds-thirds');
+        $('[data-do=thirds]').setAttribute('aria-pressed',String(on));
+        break;
+      }
       case 'dash':if(l&&(l.kind==='shape'||l.kind==='photo'))patch({dash:!l.dash});break;
       case 'hollow':
         // A shape with no fill and no border would vanish: give it a border.

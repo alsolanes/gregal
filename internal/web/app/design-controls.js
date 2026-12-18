@@ -34,7 +34,7 @@ const paths={
   front:'M5 4h14 M6 13l6-6 6 6 M12 7v13',back:'M5 20h14 M6 11l6 6 6-6 M12 17V4',
   left:'M4 5h16 M4 10h11 M4 15h15 M4 20h8',center:'M4 5h16 M7 10h10 M4 15h16 M8 20h8',
   right:'M4 5h16 M9 10h11 M5 15h15 M12 20h8',
-  italic:'M10 5h9 M5 19h9 M14 5l-4 14',underline:'M7 4v7a5 5 0 0 0 10 0V4 M5 20h14',qr:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2h-2z M14 18h2v2h-2z M18 18h2v2h-2z',caps:'M3 19l5-13 5 13 M5 14h6 M16 19v-9 M13 10h6',bold:'M6 5h7a3.5 3.5 0 0 1 0 7H6z M6 12h8a3.5 3.5 0 0 1 0 7H6z',
+  italic:'M10 5h9 M5 19h9 M14 5l-4 14',underline:'M7 4v7a5 5 0 0 0 10 0V4 M5 20h14',mirrorX:'M12 3v18 M3 17h5V7z M21 17h-5V7z',mirrorY:'M3 12h18 M7 3v5h10z M7 21v-5h10z',thirds:'M4 4h16v16H4z M9.3 4v16 M14.7 4v16 M4 9.3h16 M4 14.7h16',qr:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2h-2z M14 18h2v2h-2z M18 18h2v2h-2z',caps:'M3 19l5-13 5 13 M5 14h6 M16 19v-9 M13 10h6',bold:'M6 5h7a3.5 3.5 0 0 1 0 7H6z M6 12h8a3.5 3.5 0 0 1 0 7H6z',
   ax:'M12 2v20 M4 6h16v4H4z M7 14h10v4H7z',ay:'M2 12h20 M6 4v16h4V4z M14 7v10h4V7z',
   minus:'M5 12h14',fit:'M4 9V4h5 M15 4h5v5 M4 15v5h5 M15 20h5v-5',
   flip:'M3 5h13l-3-3 M21 19H8l3 3 M5 10v4h14v-4z',
@@ -102,7 +102,7 @@ export function controls(t,items,insert=false){
           <input hidden data-file type="file" accept="image/png,image/webp,image/jpeg">
           ${group(tool('text','text',kinds.text,true),tool('photo','image',t('Foto','Photo'),true),tool('flux','sparkles','Flux',true))}
           <div class="ds-shapes">${SHAPES.slice(0,8).map((shape,i)=>`<button data-do="shape-${shape}" title="${names[i]}" aria-label="${names[i]}"><canvas width="48" height="48"></canvas></button>`).join('')}${tool('moreElements','plus',t('Tots els elements','All elements'))}</div>
-          ${tool('qr','qr',t('Codi QR','QR code'),true)}
+          ${group(tool('qr','qr',t('Codi QR','QR code'),true),tool('data','table',t('Taula o gràfic','Table or chart'),true))}
           ${tool('rewrite','sparkles',t('Adapta els textos','Adapt the text'),true)}
           ${tool('series','table',t('Crea en sèrie','Bulk create'),true)}
           ${tool('pasteLayers','duplicate',t('Enganxa la selecció','Paste selection'),true,'hidden')}
@@ -125,6 +125,7 @@ export function controls(t,items,insert=false){
           ${tool('page','sliders',page)}
           ${tool('pages','pages',t('Pàgines','Pages'),true,'aria-expanded="false"')}
           ${tool('present','present',t('Presenta','Present'))}
+          ${tool('thirds','thirds',t('Guies de composició: terços i marges','Composition guides: thirds and margins'),false,'aria-pressed="false"')}
           <i></i>
           ${tool('out','minus',t('Allunya','Zoom out'))}
           <button data-do="fit" title="${t('Ajusta a la finestra','Fit window')}" aria-label="${t('Ajusta a la finestra','Fit window')}"></button>
@@ -293,6 +294,7 @@ export function controls(t,items,insert=false){
         ${group(field('x','X',l.x,-32768,32768),field('y','Y',l.y,-32768,32768))}
         ${group(field('w',t('Amplada','Width'),l.w,1,32768),field('h',t('Alçada','Height'),l.h,1,32768))}
         ${group(field('angle',t('Gir °','Angle °'),l.angle,-360,360),tool('ax','ax',t('Centra horitzontalment','Center horizontally')),tool('ay','ay',t('Centra verticalment','Center vertically')))}
+        ${l.kind==='text'?'':group(tool('mirrorX','mirrorX',t('Mirall horitzontal','Flip horizontally'),true,pressed(!!l.flipX)),tool('mirrorY','mirrorY',t('Mirall vertical','Flip vertically'),true,pressed(!!l.flipY)))}
         </details>${l.hidden?'':reuse(d)}`;
     }else html+=tool('lock-'+l.id,'unlocked',t('Desbloca per editar','Unlock to edit'),true);
     return section(`<button data-do="page">${page}</button> <span> / </span> ${l.kind==='shape'?shapeName(l):kinds[l.kind]}`,html);

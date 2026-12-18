@@ -224,6 +224,7 @@ export function paintRegion(c,doc,assets,width,height,transparent=false) {
     c.globalAlpha=l.opacity;
     c.translate(l.x+l.w/2,l.y+l.h/2);
     c.rotate(l.angle*Math.PI/180);
+    if(l.kind!=='photo'&&(l.flipX||l.flipY))c.scale(l.flipX?-1:1,l.flipY?-1:1);
     c.translate(-l.w/2,-l.h/2);
     switch(l.kind){
       case 'shape':shape(c,l,k);break;

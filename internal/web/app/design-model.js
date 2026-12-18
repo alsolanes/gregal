@@ -109,6 +109,13 @@ function readPage(d,sources) {
       if(v.dash!==undefined){valid(bool(v.dash));item.dash=v.dash;}
     }
     if(item.kind==='shape'&&v.hollow!==undefined){valid(bool(v.hollow));item.hollow=v.hollow;}
+    if(item.kind==='shape'||item.kind==='art'){
+      // Photos carry their own mirror flags among the crop settings.
+      for(const field of ['flipX','flipY']){
+        if(v[field]===undefined)continue;
+        valid(bool(v[field]));item[field]=v[field];
+      }
+    }
     if(item.kind==='text'){
       valid(validString(item.text,LIMITS.text)&&typeof item.font==='string'&&Object.hasOwn(FONTS,item.font));
       valid([400,500,600,700,800,900].includes(item.weight)&&bool(item.italic)&&['left','center','right'].includes(item.align));

@@ -21,7 +21,8 @@ function layerFill(l){
 }
 function transform(l,scale){
   const n=v=>Math.round(v*scale);
-  return `<a:xfrm rot="${Math.round(l.angle*60000)}"><a:off x="${n(l.x)}" y="${n(l.y)}"/><a:ext cx="${n(l.w)}" cy="${n(l.h)}"/></a:xfrm>`;
+  const mirror=l.kind==='shape'?(l.flipX?' flipH="1"':'')+(l.flipY?' flipV="1"':''):'';
+  return `<a:xfrm rot="${Math.round(l.angle*60000)}"${mirror}><a:off x="${n(l.x)}" y="${n(l.y)}"/><a:ext cx="${n(l.w)}" cy="${n(l.h)}"/></a:xfrm>`;
 }
 const shade=(l,scale)=>l.shade?`<a:effectLst><a:outerShdw blurRad="${Math.round(l.shade*scale)}" dist="${Math.round(l.shade*.45*scale)}" dir="5400000" rotWithShape="0"><a:srgbClr val="080E18"><a:alpha val="${Math.round(l.opacity*38000)}"/></a:srgbClr></a:outerShdw></a:effectLst>`:'';
 function shapeXML(l,id,scale,preset,body=''){
