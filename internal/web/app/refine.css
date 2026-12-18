@@ -1,7 +1,9 @@
-/* Acabats: l'última capa, carregada al final del <head>. Unifica el que
+/* Acabats: capa de poliment visual carregada tard al <head>. Unifica el que
    Codi i Vents feien cadascun a la seva manera (compositor, botó «Nova…»,
    capçaleres de la barra, focus) i dona profunditat als temes foscos.
-   Només tokens: res de colors fixos, perquè valgui per a tots els temes. */
+   Només tokens: res de colors fixos, perquè valgui per a tots els temes.
+   Nota: no és l'últim fitxer del <head>; els estils de vistes específiques
+   (xat, codi, vents, studio…) es carreguen després i poden sobreescriure. */
 
 :root {
   --ease-out:cubic-bezier(.2,.8,.2,1);
@@ -1819,3 +1821,97 @@ html body #hero #heroTitle { font-size:clamp(28px,3vw,38px); letter-spacing:-.04
   @keyframes gc-pulse {50%{opacity:.68}}
 }
 @media(max-height:650px){.vw-home .vw-welcome button.vw-portrait {height:64px}.vw-home .vw-portrait .winds-face{width:62px;height:62px}}
+
+/* ---------- Transicions globals: canvi de tema suau ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  body, #side, #main, #top, #inspector, .panel, .card, .modal, .menu,
+  .btn, .icon-btn, .ghost, .nav-item, .conv, input, textarea, select {
+    transition: background-color .25s var(--ease-out), border-color .25s var(--ease-out), color .15s var(--ease-out);
+  }
+}
+
+/* ---------- Scroll suau ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  :root { scroll-behavior: smooth; }
+}
+
+/* ---------- Reduced motion global ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Skeleton loading ---------- */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: var(--r-sm);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, var(--hover-alt) 50%, transparent 100%);
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.skeleton-text {
+  height: 1em;
+  margin-bottom: .5em;
+  border-radius: var(--r-sm);
+}
+.skeleton-text:last-child { width: 60%; }
+.skeleton-circle {
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.skeleton-card {
+  height: 80px;
+  border-radius: var(--r-lg);
+  margin-bottom: var(--s3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}
+
+/* ---------- Estats buits millorats ---------- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s6) var(--s5);
+  text-align: center;
+  color: var(--muted);
+}
+.empty-state-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--s4);
+  opacity: .4;
+  color: var(--faint);
+}
+.empty-state-title {
+  font-size: var(--t4);
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: var(--s2);
+}
+.empty-state-desc {
+  font-size: var(--t2);
+  max-width: 340px;
+  line-height: var(--lh);
+  margin-bottom: var(--s4);
+}
+.empty-state-action {
+  margin-top: var(--s2);
+}
