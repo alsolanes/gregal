@@ -102,7 +102,19 @@ jobs:
           go-version-file: go.mod
       # Els runners Linux de GitHub ja porten l'SDK d'Android (ANDROID_HOME);
       # l'acció setup-android fallava instal·lant el paquet obsolet «tools».
-      - run: bash ./gradlew testDebugUnitTest assembleDebug -Pgregal.plotsPreview
+      # Robolectric baixa l'Android de prova de Maven Central mentre corren
+      # els tests, i quan la xarxa del runner falla tot el job cau sense que
+      # el codi hi tingui res a veure. Es desa entre execucions i, si encara
+      # falla, es torna a provar un cop: un error de debò falla totes dues.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/app/build.gradle.kts') }}
+          restore-keys: robolectric-
+      - name: Tests i APK de prova
+        run: |
+          task="testDebugUnitTest assembleDebug -Pgregal.plotsPreview"
+          bash ./gradlew $task || { echo "::warning::Primer intent fallit; es torna a provar"; bash ./gradlew $task; }
         working-directory: android
 
   required:
