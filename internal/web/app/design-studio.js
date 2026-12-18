@@ -8,7 +8,8 @@ import { discover } from './design-discover.js';
 import { layerClipboard } from './design-clipboard.js';
 import { editPhoto } from './design-crop.js';
 import { keepColor, dropColor } from './design-colors.js';
-import { arrange, boxOf, marks, pickedLayers, scaleSelection, stackChange, translate, inMarquee } from './design-selection.js';
+import { loadFonts } from './design-fonts.js';
+import { arrange, boxOf, cloneInPlace, marks, pickedLayers, scaleSelection, stackChange, translate, inMarquee } from './design-selection.js';
 import { editTexts, textSlots, textChanges } from './design-text.js';
 import { asBook, changePage, insertPages, pageCount, pageIndex, pagesOf, viewPage } from './design-pages.js';
 import { filmstrip, presentPages } from './design-film.js';
@@ -611,9 +612,15 @@ function showDesign(source,templateIndex,onUse,draft) {
       case 'front':case 'back':commit(moveToEdge(d,active,action==='front'));break;
       case 'bold':if(l)patch({weight:l.weight>=700?400:700});break;
       case 'italic':if(l)patch({italic:!l.italic});break;
-      case 'underline':case 'caps':if(l?.kind==='text')patch({[action]:!l[action]});break;
+      case 'underline':case 'caps':case 'bullets':if(l?.kind==='text')patch({[action]:!l[action]});break;
+      case 'textv':if(l?.kind==='text')patch({valign:value});break;
       case 'toggleHighlight':
         if(l?.kind==='text')patch({highlight:l.highlight?'':(l.fill.toLowerCase()==='#ffe27a'?'#16344f':'#ffe27a')});
+        break;
+      case 'pickColor':
+        new globalThis.EyeDropper().open().then(({sRGBHex})=>{
+          if(dlg.open&&/^#[0-9a-f]{6}$/i.test(sRGBHex))act('swatch-'+sRGBHex.toLowerCase());
+        },()=>{});
         break;
       case 'keepColor':case 'dropColor':
         (action==='keepColor'?keepColor:dropColor)(l?l.fill:d.background);inspector();break;
@@ -662,6 +669,11 @@ function showDesign(source,templateIndex,onUse,draft) {
     const field=el.dataset.field;
     if(!field||field==='width'||field==='height')return;
     if(el.type==='number'&&(el.value===''||el.validity.rangeUnderflow||el.validity.rangeOverflow))return;
+    if(field==='font'&&el.value==='local:load'){
+      loadFonts().catch(()=>notice(t('No s’han pogut llegir les tipografies de l’ordinador. Potser cal donar-hi permís.','Could not read this computer’s fonts. Permission may be needed.')))
+        .finally(()=>{if(dlg.open)inspector();});
+      return;
+    }
     const num=el.type==='number'||el.type==='range';
     let value=num?el.valueAsNumber:el.value;
     if(num&&!Number.isFinite(value))return;
@@ -674,6 +686,7 @@ function showDesign(source,templateIndex,onUse,draft) {
     else if(l&&!l.locked){
       let changes={[field]:value};
       if((field==='outline'||field==='shadow')&&!l.accent)changes.accent=l.fill==='#ffffff'?'#153b59':'#ffffff';
+      if(field==='font')changes=value.startsWith('face:')?{face:value.slice(5)}:{font:value,face:''};
       if(field==='curve'&&value&&l.text.trim()){
         // Make room for the arc around the same centre, within the page.
         const need=arcFrame(canvas.getContext('2d'),{...l,curve:value});
@@ -745,10 +758,10 @@ function showDesign(source,templateIndex,onUse,draft) {
   }
   function endDrag(cancel=false){
     if(!drag)return;
-    const {changed,region,start,cursor}=drag;
+    const {changed,region,start,cursor,copied}=drag;
     drag=null;hist.end();guideX.hidden=guideY.hidden=marquee.hidden=true;
     if(region&&changed&&!cancel)selectMany(inMarquee(doc(),start,cursor));
-    else if(changed){inspector(true);draw();}
+    else if(changed){inspector(true);if(copied)layers();draw();}
   }
   paper.addEventListener('pointerdown',e=>{
     if(busy||drag||!e.isPrimary||e.button!==0)return;
@@ -764,7 +777,7 @@ function showDesign(source,templateIndex,onUse,draft) {
     }
     if(l?.locked)return;
     if(ids.size)l=boxOf(pickedLayers(doc(),ids));
-    drag={start,l,handle,changed:false,pointer:e.pointerId,base:doc(),region:!l};
+    drag={start,l,handle,changed:false,pointer:e.pointerId,base:doc(),region:!l,copy:e.altKey&&!handle&&!!l};
     paper.setPointerCapture(e.pointerId);
   });
   paper.addEventListener('pointermove',e=>{
@@ -776,6 +789,18 @@ function showDesign(source,templateIndex,onUse,draft) {
     const p=point(e),dx=p.x-start.x,dy=p.y-start.y;
     if(!drag.changed&&Math.hypot(dx,dy)*scale<2)return;
     drag.changed=true;
+    if(drag.copy){
+      // Alt and drag pulls a copy away and leaves the original where it was.
+      drag.copy=false;drag.copied=true;
+      try{
+        const made=cloneInPlace(base,ids.size?pickedLayers(base,ids):[l]);
+        drag.base=made.doc;
+        if(ids.size){setIDs(made.copies.map(i=>i.id));drag.l=boxOf(made.copies);}
+        else{active=made.copies[0].id;drag.l=made.copies[0];}
+        drag.marks=null;
+        return;
+      }catch(err){report(err);}
+    }
     if(drag.region){
       drag.cursor=p;
       marquee.hidden=false;
@@ -791,7 +816,7 @@ function showDesign(source,templateIndex,onUse,draft) {
       next=ids.size?scaleSelection(base,ids,dx,dy,hx,hy):
         patchLayer(base,l.id,resizeLayer(l,dx,dy,hx,hy,lock!==e.shiftKey));
     }else{
-      const threshold=e.altKey||l.angle?-1:6/scale;
+      const threshold=e.ctrlKey||e.metaKey||l.angle?-1:6/scale;
       if(!drag.marks){
         const moving=ids.size?ids:new Set([l.id]);
         drag.marks=[marks(base,moving,true),marks(base,moving,false)];

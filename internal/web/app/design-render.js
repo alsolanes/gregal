@@ -4,14 +4,14 @@ import { drawPicture, framePath } from './design-photo.js';
 import { illustration } from './design-art.js';
 
 function setType(c,l,size){
-  c.font=`${l.italic?'italic ':''}${l.weight} ${size}px ${FONTS[l.font]}`;
+  c.font=`${l.italic?'italic ':''}${l.weight} ${size}px ${l.face?`"${l.face}", `:''}${FONTS[l.font]}`;
   if('letterSpacing' in c)c.letterSpacing=(size*l.tracking)+'px';
 }
 
 // Preserve explicit line breaks. Short headlines fit on one line. Longer
 // paragraphs wrap before reducing the type size to fit the frame.
 export function textLayout(c,l){
-  const paragraphs=(l.caps?l.text.toUpperCase():l.text).split('\n');
+  const paragraphs=(l.caps?l.text.toUpperCase():l.text).split('\n').map(p=>l.bullets&&p.trim()?'• '+p:p);
   const factor=l.leading;
   function fit(size){
     setType(c,l,size);
@@ -103,7 +103,8 @@ function typeset(c,l){
   const {lines,size,factor}=textLayout(c,l);
   const ink=layerInk(c,l);c.textAlign=l.align;c.textBaseline='middle';
   const x=l.align==='center'?l.w/2:l.align==='right'?l.w:0;
-  let y=(l.h-(lines.length-1)*size*factor)/2;
+  const block=(lines.length-1)*size*factor;
+  let y=l.valign==='top'?size/2:l.valign==='bottom'?l.h-size/2-block:(l.h-block)/2;
   const offset=size*(l.shadow||0);
   c.lineJoin='round';c.lineWidth=Math.max(.01,2*size*(l.outline||0));
   c.strokeStyle=l.accent||'#16344f';
