@@ -23,6 +23,8 @@ func GuiaInterjeccio(text string) string {
 		"(before or after the current task, whichever is quicker) and cover both in your final answer; otherwise carry on. " +
 		"If it corrects or restricts something you already produced (a file, a list, a decision), fix that output now so the result follows the message: " +
 		"editing what is already done is expected in that case, and your final answer must say what you changed because of it. " +
+		"If it is a question (about the task, your sources, what you are doing, or whether something is possible), answer it plainly at the very start of your final answer, before the report. " +
+		"If it shows you misunderstood them (they only asked a question and you started building or changing things), stop that work now and answer the question instead. " +
 		"Do not redo work the message does not affect, " +
 		"and do not ask for confirmation unless the message really leaves you unable to continue."
 }

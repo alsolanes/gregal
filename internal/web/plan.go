@@ -33,7 +33,7 @@ var windAutoContinues = 4
 // immediat: xarxa/estona, no clau dolenta ni context massa llarg.
 func motiuPassatger(m string) bool {
 	m = strings.ToLower(m)
-	for _, s := range []string{"timeout", "deadline exceeded", "temporar", "http 5", "http 429", "rate limit", "connection reset", "eof", "broken pipe", "overloaded"} {
+	for _, s := range []string{"timeout", "deadline exceeded", "temporar", "http 5", "http 429", "rate limit", "connection reset", "eof", "broken pipe", "overloaded", "upstream request failed"} {
 		if strings.Contains(m, s) {
 			return true
 		}

@@ -192,7 +192,15 @@ func marshalMessage(m Message, sanitize bool) ([]byte, error) {
 		w.ReasoningContent = ""
 	}
 	if len(m.Images) == 0 {
-		return json.Marshal(w)
+		b, err := json.Marshal(w)
+		// Un assistent que només crida eines no té text, i omitempty en treia
+		// el camp. Hi ha passarel·les que el volen sempre («messages.3:
+		// missing field content», un 400 que tombava l'encàrrec sencer segons
+		// a quin servidor anava a parar la petició). Buit, però present.
+		if err == nil && sanitize && w.Content == "" && len(b) > 2 {
+			b = append([]byte(`{"content":"",`), b[1:]...)
+		}
+		return b, err
 	}
 	parts := make([]any, 0, len(m.Images)+1)
 	if m.Content != "" {

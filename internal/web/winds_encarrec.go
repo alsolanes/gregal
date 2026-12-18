@@ -705,6 +705,7 @@ var encarrecLoop = func(s *Server, ctx context.Context, p config.Provider, role 
 
 // encarrecRun és un encàrrec que corre en segon pla en aquest procés.
 type encarrecRun struct {
+	failed     bool // el missatge final és un avís d'error, no una resposta
 	s          *Server
 	e          *windEncarrec
 	wind       companion.Wind
@@ -824,10 +825,28 @@ func (s *Server) startEncarrecRun(ctx context.Context, id string) *encarrecRun {
 	return run
 }
 
+// encarrecFailedNote: per què s'ha aturat l'encàrrec, en una frase i sense
+// res intern, i que el punt segur es conserva.
+func (s *Server) encarrecFailedNote(err error) string {
+	why := ""
+	if err != nil {
+		why = agent.MotiuAmablePub(err.Error(), s.cfg.Lang())
+	}
+	if why == "" {
+		return s.tr("No he pogut continuar l'encàrrec. El que hi ha fet es conserva.",
+			"I could not carry on with the task. What is done is kept.")
+	}
+	return s.tr("No he pogut continuar l'encàrrec: ", "I could not carry on with the task: ") + why +
+		s.tr(". El que hi ha fet es conserva.", ". What is done is kept.")
+}
+
 // post desa un missatge del vent al fil de l'encàrrec.
 func (run *encarrecRun) post(text string, shots *tools.TurnShots) string {
 	msgID := newMessageID()
 	msg := llm.Message{Role: "assistant", Content: text, Ts: time.Now().Unix(), ID: msgID}
+	if run.failed {
+		msg.Kind = turnErrorKind
+	}
 	if shots != nil {
 		msg.Shots = run.s.turnShotsFor(shots)
 	}
@@ -857,6 +876,11 @@ func (run *encarrecRun) overBudget() (bool, error) {
 	cur := run.e.snapshot()
 	if cur.Steps < encarrecMaxSteps && cur.Active < encarrecMaxActive {
 		return false, nil
+	}
+	// Ja es va dir: un encàrrec que es reprèn (un reinici, una decisió) amb
+	// el límit passat tornava a escriure el mateix avís amb un altre informe.
+	if cur.Reason == "budget" {
+		return true, nil
 	}
 	s := run.s
 	return run.end(encBlocked, "budget", run.closing("budget", s.tr(
@@ -945,7 +969,12 @@ func (run *encarrecRun) outcome(leg encarrecLegOut) (bool, error) {
 		if motiuPassatger(err.Error()) && run.retry() {
 			return false, nil
 		}
-		return run.end(encFailed, "error", s.tr("No he pogut continuar l'encàrrec: ", "I could not carry on with the task: ")+redactError(err), leg.shots)
+		// L'error cru (adreça del proveïdor, cos JSON de la resposta) va al
+		// registre. Al xat hi va què ha passat, i marcat com a avís d'error
+		// perquè no torni al model com una cosa que el vent ha dit.
+		log.Printf("encàrrec %s: tram fallit: %s", run.e.id(), redactError(err))
+		run.failed = true
+		return run.end(encFailed, "error", s.encarrecFailedNote(err), leg.shots)
 	case res.esgotat || leg.deadline || (res.parcial && strings.TrimSpace(res.text) == ""):
 		return run.unfinished(leg)
 	}
@@ -971,7 +1000,7 @@ func (run *encarrecRun) final(leg encarrecLegOut) (bool, error) {
 		return false, nil
 	}
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(reply), "BLOCKED:"); ok {
-		return run.end(encBlocked, "", strings.TrimSpace(rest), leg.shots)
+		return run.end(encBlocked, "", capitalized(rest), leg.shots)
 	}
 	reply += s.encarrecDeliver(leg.lctx, run.e, run.wind.ID, reply)
 	reply = s.windWebReply(run.e.snapshot().Created, reply, res.hist)
@@ -1039,7 +1068,7 @@ func (run *encarrecRun) closing(reason, fallback string) string {
 	ctx, cancel := context.WithTimeout(run.tctx, agent.TimeoutDecisio)
 	defer cancel()
 	out, _, err := s.client.ChatFO(ctx, s.cfg.PrimTarget(run.p, run.role), s.cfg.FallbackTarget(run.role), h, run.role.Temperature, run.role.MaxTokens, nil)
-	out = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(stripQuoteTrim(out)), "BLOCKED:"))
+	out = capitalized(strings.TrimPrefix(strings.TrimSpace(stripQuoteTrim(out)), "BLOCKED:"))
 	if err != nil || out == "" || esRespostaMecanica(out) {
 		return fallback
 	}

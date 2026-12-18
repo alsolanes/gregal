@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -28,5 +29,20 @@ func TestEmptyToolResultKeepsContentOnTheWire(t *testing.T) {
 	b, _ = marshalMessage(Message{Role: "assistant", ToolCalls: []ToolCall{{ID: "call_1"}}}, true)
 	if strings.Contains(string(b), "no output") {
 		t.Fatalf("l'assistent no és una eina: %s", b)
+	}
+	// Però el camp hi ha de ser: hi ha passarel·les que tornen un 400 si falta.
+	var sent map[string]any
+	if err := json.Unmarshal(b, &sent); err != nil {
+		t.Fatalf("el missatge no és JSON vàlid: %v: %s", err, b)
+	}
+	if text, ok := sent["content"]; !ok || text != "" {
+		t.Fatalf("l'assistent sense text ha de portar content buit: %s", b)
+	}
+	if _, ok := sent["tool_calls"]; !ok {
+		t.Fatalf("s'han perdut les crides: %s", b)
+	}
+	// La sessió desada no canvia.
+	if b, _ = marshalMessage(Message{Role: "assistant", ToolCalls: []ToolCall{{ID: "call_1"}}}, false); strings.Contains(string(b), `"content"`) {
+		t.Fatalf("la sessió desada no ha de portar content buit: %s", b)
 	}
 }

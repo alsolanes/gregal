@@ -82,3 +82,23 @@ func TestCardWithoutAMatchingPhotoStaysWithoutPhoto(t *testing.T) {
 		t.Fatalf("image_query should be consumed:\n%s", got)
 	}
 }
+
+// «Mistral» també és un míssil: una resposta sobre el model va sortir amb la
+// foto d'un llançador. L'article d'un altre sentit de la paraula no val.
+func TestRelevantImageSkipsAnotherMeaningOfTheWord(t *testing.T) {
+	missile := [3]string{"Mistral (missile)", "https://upload.wikimedia.org/wikipedia/commons/2/2c/Mistral_Atlas_launcher.jpg", "https://en.wikipedia.org/wiki/Mistral_(missile)"}
+	if got := relevantImage("Mistral AI model", imageResults(missile)); got != "" {
+		t.Fatalf("la foto del míssil ha passat: %q", got)
+	}
+	if got := relevantImage("Mistral missile launcher", imageResults(missile)); got != missile[1] {
+		t.Fatalf("qui demana el míssil l'ha de rebre: %q", got)
+	}
+	wind := [3]string{"Mistral (wind)", "https://upload.wikimedia.org/wikipedia/commons/a/aa/Mistral_wind.jpg", "https://en.wikipedia.org/wiki/Mistral_(wind)"}
+	if got := relevantImage("Mistral wind Provence", imageResults(missile, wind)); got != wind[1] {
+		t.Fatalf("ha de triar el sentit que es demana: %q", got)
+	}
+	plain := [3]string{"Sagrada Família", "https://upload.wikimedia.org/wikipedia/commons/5/5f/Sagrada_Familia.jpg", "https://en.wikipedia.org/wiki/Sagrada_Fam%C3%ADlia"}
+	if got := relevantImage("Sagrada Familia Barcelona", imageResults(plain)); got != plain[1] {
+		t.Fatalf("un article sense parèntesi no canvia: %q", got)
+	}
+}

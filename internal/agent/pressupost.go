@@ -170,6 +170,11 @@ func motiuAmable(motiu, lang string) string {
 			return "la connexió amb el model s'ha tallat a mitja resposta; torna-ho a provar"
 		}
 		return "the connection to the model dropped mid-answer; try again"
+	case strings.Contains(m, "http 400") || strings.Contains(m, "bad request") || strings.Contains(m, "invalid_request"):
+		if ca {
+			return "el proveïdor de models ha rebutjat la petició; torna-ho a provar i, si es repeteix, prova un altre model"
+		}
+		return "the model provider rejected the request; try again and, if it happens again, try another model"
 	case strings.Contains(m, "no side role"):
 		return ""
 	}

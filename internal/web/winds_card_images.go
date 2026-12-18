@@ -335,7 +335,7 @@ var subjectPicker = func(s *Server, ctx context.Context, question, reply string,
 	return cleanSubject(out)
 }
 
-const subjectPickerPrompt = "You choose the photo for a chat answer. Reply with ONLY 2-4 English words naming the one specific place, building, dish, artwork, animal, plant, product, organ or body part, or well-known person the answer is mainly about, as you would search for it on Wikimedia Commons (for example: Sagrada Familia Barcelona, pa amb tomaquet, Merce Rodoreda). If the answer is not mainly about one such thing (advice, code, feelings, small talk, plans, general prices, abstract topics), reply NONE."
+const subjectPickerPrompt = "You choose the photo for a chat answer. Reply with ONLY 2-4 English words naming the one specific place, building, dish, artwork, animal, plant, product, organ or body part, or well-known person the answer is mainly about, as you would search for it on Wikimedia Commons (for example: Sagrada Familia Barcelona, pa amb tomaquet, Merce Rodoreda). If the answer is not mainly about one such thing (advice, code, feelings, small talk, plans, general prices, abstract topics), reply NONE. Software, AI models, apps, websites, companies, chips and other computer parts, news about technology and anything whose name is also an ordinary word for something else: reply NONE, a photo there is always the wrong one."
 
 // subjectPickerAskedPrompt: la persona ha demanat imatges; val tot el que es
 // pot veure en una foto real de la Viquipèdia o Commons (també anatomia o
@@ -464,11 +464,32 @@ func relevantImage(query, out string) string {
 		}
 	}
 	for _, h := range hits {
-		if strings.HasPrefix(h.img, "http") && imageMatches(words, h.title+" "+imageFileName(h.img), wikiArticlePage(h.page)) {
+		article := wikiArticlePage(h.page)
+		if article && otherMeaning(words, h.title) {
+			continue
+		}
+		if strings.HasPrefix(h.img, "http") && imageMatches(words, h.title+" "+imageFileName(h.img), article) {
 			return h.img
 		}
 	}
 	return ""
+}
+
+// otherMeaning: l'article és d'un altre sentit de la paraula. La Viquipèdia
+// ho marca entre parèntesis («Mistral (missile)»), i si la consulta no diu
+// res del que hi ha a dins, la foto no és del que es parlava: una resposta
+// sobre el model Mistral va sortir amb un llançamíssils.
+func otherMeaning(words []string, title string) bool {
+	open := strings.LastIndex(title, "(")
+	if open < 0 || !strings.HasSuffix(strings.TrimSpace(title), ")") {
+		return false
+	}
+	for _, w := range imageQueryWords(title[open:]) {
+		if imageMatches([]string{w}, strings.Join(words, " "), true) {
+			return false
+		}
+	}
+	return true
 }
 
 // wikiArticlePage: la pàgina és un article de la Viquipèdia, no un fitxer.

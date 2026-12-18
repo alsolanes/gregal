@@ -609,7 +609,7 @@ func (s *Server) windRoutineText(job jobs.Job, out string) string {
 // les novetats i no hi ha res de nou. (res)»), i aquest text, amb el «(res)»
 // literal, acabava al mig de qualsevol conversa del vent.
 func jobOutputSilent(out string) bool {
-	if windIsSilence(out) {
+	if _, silent := cleanSilence(out); silent {
 		return true
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")

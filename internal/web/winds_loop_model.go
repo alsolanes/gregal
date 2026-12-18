@@ -26,6 +26,8 @@ type windLoopModel struct {
 	siteEdit  *windSiteEdit
 	fact      bool
 	retried   bool
+	// inboxRetried: ja se li ha demanat un cop que miri la bústia.
+	inboxRetried bool
 }
 
 // A local model that has just abandoned a long speculative draft was
@@ -83,6 +85,20 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 		}
 		if err == nil && len(calls) == 0 && unconfirmedSiteClaim(text) {
 			text = m.server.siteEditPending(gap)
+		}
+	}
+	if err == nil && len(calls) == 0 && m.server.inboxConnected() && inboxUnchecked(evidence) && inboxInvented(text) {
+		// Una oportunitat de mirar-ho de debò; el que havia escrit no es
+		// torna a ensenyar al model.
+		if !m.inboxRetried && ctx.Err() == nil {
+			m.inboxRetried = true
+			m.events.activity("refocusing", "")
+			retry := append(history[:len(history):len(history)], llm.Message{Role: "user", Content: inboxCheckNote})
+			text, calls, err = m.request(ctx, retry, false, nil)
+		}
+		if err == nil && len(calls) == 0 && inboxInvented(text) {
+			text = m.server.tr("No he mirat el correu ni el calendari en aquest torn, i no et vull dir res que no hagi llegit. Torna-m'ho a demanar i ho miro.",
+				"I have not read your mail or calendar in this turn, and I won't tell you anything I haven't read. Ask me again and I will check.")
 		}
 	}
 	snapProjectesCalls(calls)

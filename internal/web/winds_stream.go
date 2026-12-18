@@ -881,10 +881,19 @@ func (s *Server) windTurnToEncarrec(e *windEncarrec, wind companion.Wind, hist *
 	}
 	ack := s.tr("Apuntat: ho tinc en compte en l'encàrrec que estic fent. T'aviso quan acabi.",
 		"Noted: I'll take it into account in the task I'm working on. I'll let you know when it's done.")
+	// A una pregunta («t'has basat en res real?», «què estàs fent?») no se
+	// li pot dir «apuntat» i prou: es diu quan tindrà resposta i com
+	// tenir-la abans.
+	if strings.Contains(msg, "?") {
+		ack = s.tr("Rebut. Te la contesto al principi del resultat, quan acabi el que tinc entre mans. Si la vols ara, toca «Atura» i torna-m'ho a preguntar.",
+			"Got it. I'll answer it at the start of the result, when I finish what I have in hand. If you want it now, tap «Stop» and ask me again.")
+	}
 	now := time.Now().Unix()
 	if err := s.appendWindThread(wind, hist,
 		llm.Message{Role: "user", Content: msg, Ts: now, ID: newMessageID()},
-		llm.Message{Role: "assistant", Content: ack, Ts: now, ID: newMessageID()}); err != nil {
+		// Nota de seguiment, no resposta: no torna al model com una cosa que
+		// el vent va contestar a la pregunta.
+		llm.Message{Role: "assistant", Kind: windProgressKind, Content: ack, Ts: now, ID: newMessageID()}); err != nil {
 		fail(http.StatusInternalServerError, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."))
 		return
 	}

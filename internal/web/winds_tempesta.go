@@ -66,12 +66,23 @@ var (
 	tempestaResearch   = regexp.MustCompile(`(?i)(?:^|[^\pL])(saber|entendre|con[eè]ixer|know|understand|learn|investiga\pL*|research|compara\pL*|compare|cerca|busca|search)(?:$|[^\pL])`)
 )
 
+// tempestaPolite: «Pots fer…?», «Em podries escriure…?» són encàrrecs dits
+// amb educació, no preguntes sobre si es pot.
+var tempestaPolite = regexp.MustCompile(`(?i)^\s*(?:(?:em|ens|me|nos)\s+)?(?:pots|podries|podeu|podríeu|can you|could you|would you|puedes|podr[ií]as)(?:$|[^\pL])`)
+
 func tempestaWantsWork(msg string) bool {
 	m := strings.TrimLeft(strings.ToLower(strings.TrimSpace(msg)), "¿")
 	if tempestaGoAhead.MatchString(m) {
 		return true
 	}
 	if strings.HasPrefix(m, "?") || crewQuestion.MatchString(m) || crewCodeNegation.MatchString(m) || crewEmbeddedNegation.MatchString(m) || crewExplanation.MatchString(m) {
+		return false
+	}
+	// «Vull que el meu editor desi sol. És possible?» és una
+	// pregunta: es contesta. Va acabar en 71 passos remenant el codi en segon
+	// pla. Només un verb de fer explícit («fes», «construeix») guanya a
+	// l'interrogant del final.
+	if strings.HasSuffix(strings.TrimRight(m, " \t\n"), "?") && !tempestaPolite.MatchString(m) && !crewCodeAction.MatchString(m) && !tempestaBuildVerb.MatchString(m) {
 		return false
 	}
 	object := crewCodeObject.MatchString(m) || tempestaWorkObject.MatchString(m)

@@ -265,7 +265,7 @@ func TestEncarrecBlockedAnswerIsReportedAsBlocked(t *testing.T) {
 	if got.State != encBlocked || got.MessageID == "" {
 		t.Fatalf("encàrrec: %+v", got)
 	}
-	if th := threadText(s); !strings.Contains(th, "necessito la clau") || strings.Contains(th, "BLOCKED:") {
+	if th := threadText(s); !strings.Contains(th, "Necessito la clau") || strings.Contains(th, "BLOCKED:") {
 		t.Fatalf("el fil diu què necessita, sense la marca:\n%s", th)
 	}
 }

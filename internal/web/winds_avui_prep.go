@@ -194,6 +194,8 @@ func (s *Server) prepCard(w companion.Wind, job, name, title, body string) error
 	if err != nil {
 		return err
 	}
-	postWindMessageLinked(s, w, avuiPrepSource, job, title+"\n\n"+body, windMessageLinks{Hold: quiet, Card: c.ID})
+	// El títol («Prep: Dentista · 12:00») és de la targeta d'Avui. Al xat el
+	// missatge ja comença dient de quina cita parla; l'etiqueta hi sobrava.
+	postWindMessageLinked(s, w, avuiPrepSource, job, body, windMessageLinks{Hold: quiet, Card: c.ID})
 	return nil
 }

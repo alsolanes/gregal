@@ -175,18 +175,17 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 	b.WriteString("If nothing is durable about the user, reply with nothing.\n")
 	// Amb DeepSeek, un informe sobre «un pis a Barcelona» que suposava 85 m²
 	// i gas va acabar desat com a «Té un pis de 85 m² amb calefacció de gas».
-	b.WriteString("Only what the USER said or confirmed in their own words counts. " + w.Name + "'s answer may contain examples, assumptions and estimates: never turn those into facts about the user. " +
-		"A single task they asked for (a script, a report, a fix) is not a durable fact about them.\n")
+	b.WriteString("Only what the USER states about themselves in their own words counts. Never describe the conversation (\"asks about…\", \"wants to know…\", \"was told…\"): a question or a topic they are curious about today is not a fact about them. " +
+		"A single task they asked for (a script, a report, a fix) is not a durable fact about them. Most messages contain nothing durable: then reply with nothing.\n")
 	if known := companion.WindMemoryNotes(s.windStateDir(), w.ID); len(known) > 0 {
 		b.WriteString("\nAlready known (do NOT repeat these):\n")
-		for i, k := range known {
-			if i >= 20 {
-				break
-			}
+		for _, k := range recentNotes(known, 20) {
 			b.WriteString("- " + k + "\n")
 		}
 	}
-	b.WriteString("\nExchange:\nUser: " + question + "\n" + w.Name + ": " + answer)
+	// Només el que ha escrit la persona: la resposta del vent pot portar
+	// suposicions o, pitjor, dades inventades, i acabaven desades com a fets.
+	b.WriteString("\nWhat the user wrote:\n" + question)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	out, err := windLearnLoop(s, backgroundModelCtx(ctx), client, cfg, p, role, []llm.Message{{Role: "user", Content: b.String()}})
@@ -196,7 +195,9 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 	var facts []string
 	for _, l := range strings.Split(out, "\n") {
 		if l = strings.TrimSpace(l); strings.HasPrefix(l, "- ") && len(facts) < 3 {
-			facts = append(facts, strings.TrimPrefix(l, "- "))
+			if fact := strings.TrimPrefix(l, "- "); durableUserFact(fact, question) {
+				facts = append(facts, fact)
+			}
 		}
 	}
 	if len(facts) == 0 {
