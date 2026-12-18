@@ -1,4 +1,4 @@
-  import { LIMITS, assetBudget, clamp, nextId, resizeLayer } from './design-model.js';
+  import { LIMITS, assetBudget, clamp, nextId, regrouped, resizeLayer } from './design-model.js';
 
   // Alignment is visual. A rotated rectangular frame no longer has the same
   // left edge, height or width as its unrotated inspector coordinates.
@@ -7,6 +7,18 @@
     const a=l.angle*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));
     const w=l.w*c+l.h*s,h=l.w*s+l.h*c;
     return {x:l.x+(l.w-w)/2,y:l.y+(l.h-h)/2,w,h};
+  }
+  // Where the other visible elements start, centre and end on one axis.
+  export function marks(doc,moving,horizontal){
+    const out=new Set();
+    for(const l of doc.layers){
+      if(l.hidden||moving.has(l.id))continue;
+      const b=bounds(l),from=horizontal?b.x:b.y,size=horizontal?b.w:b.h;
+      // An element that covers the whole paper would only repeat the page's own guides.
+      if(size>=(horizontal?doc.width:doc.height))continue;
+      out.add(from).add(from+size/2).add(from+size);
+    }
+    return [...out];
   }
   export function boxOf(layers){
     let x=Infinity,y=Infinity,x2=-Infinity,y2=-Infinity;
@@ -110,7 +122,7 @@
       const box=boxOf(items);
       const dx=box.x+26+box.w>doc.width&&box.x>=26?-26:26;
       const dy=box.y+26+box.h>doc.height&&box.y>=26?-26:26;
-      const copies=items.map(l=>({...position(l,l.x+dx,l.y+dy),id:id++}));
+      const copies=regrouped(doc,items.map(l=>({...position(l,l.x+dx,l.y+dy),id:id++})));
       const next={...doc,layers:doc.layers.concat(copies)};
       assetBudget(next);
       return {doc:next,ids:new Set(copies.map(l=>l.id))};

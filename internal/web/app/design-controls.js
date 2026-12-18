@@ -33,7 +33,7 @@ const paths={
   front:'M5 4h14 M6 13l6-6 6 6 M12 7v13',back:'M5 20h14 M6 11l6 6 6-6 M12 17V4',
   left:'M4 5h16 M4 10h11 M4 15h15 M4 20h8',center:'M4 5h16 M7 10h10 M4 15h16 M8 20h8',
   right:'M4 5h16 M9 10h11 M5 15h15 M12 20h8',
-  italic:'M10 5h9 M5 19h9 M14 5l-4 14',bold:'M6 5h7a3.5 3.5 0 0 1 0 7H6z M6 12h8a3.5 3.5 0 0 1 0 7H6z',
+  italic:'M10 5h9 M5 19h9 M14 5l-4 14',underline:'M7 4v7a5 5 0 0 0 10 0V4 M5 20h14',caps:'M3 19l5-13 5 13 M5 14h6 M16 19v-9 M13 10h6',bold:'M6 5h7a3.5 3.5 0 0 1 0 7H6z M6 12h8a3.5 3.5 0 0 1 0 7H6z',
   ax:'M12 2v20 M4 6h16v4H4z M7 14h10v4H7z',ay:'M2 12h20 M6 4v16h4V4z M14 7v10h4V7z',
   minus:'M5 12h14',fit:'M4 9V4h5 M15 4h5v5 M4 15v5h5 M15 20h5v-5',
   flip:'M3 5h13l-3-3 M21 19H8l3 3 M5 10v4h14v-4z',
@@ -180,7 +180,8 @@ export function controls(t,items,insert=false){
     return `<textarea maxlength="${LIMITS.text}" data-field="text" aria-label="${t('Contingut','Content')}" rows="2">${esc(l.text)}</textarea>
       ${group(`<select data-field="font" aria-label="${t('Tipografia','Font')}">${Object.entries({sans:'IBM Plex Sans',classic:'Times',serif:'Georgia',mono:'IBM Plex Mono',display:'Arial Black',impact:'Impact',humanist:'Trebuchet',slab:'Rockwell',book:'Palatino',script:'Segoe Script',round:'Arial Rounded'}).map(([id,font])=>option(id,font,l.font)).join('')}</select>`,
         field('size','px',l.size,1,4096))}
-      ${group(tool('bold','bold',t('Negreta','Bold'),false,pressed(l.weight>=700)),tool('italic','italic',t('Cursiva','Italic'),false,pressed(l.italic)),'<i></i>',
+      ${group(tool('bold','bold',t('Negreta','Bold'),false,pressed(l.weight>=700)),tool('italic','italic',t('Cursiva','Italic'),false,pressed(l.italic)),tool('underline','underline',t('Subratllat','Underline'),false,pressed(!!l.underline)),tool('caps','caps',t('Majúscules','Uppercase'),false,pressed(!!l.caps)))}
+      ${group(
         ...['left','center','right'].map((side,i)=>tool('textalign-'+side,side,[t('Esquerra','Left'),t('Centre','Center'),t('Dreta','Right')][i],false,pressed(l.align===side))))}
       <small data-fit hidden></small>
       <details><summary>${t('Espaiat','Spacing')}</summary>
@@ -201,15 +202,34 @@ export function controls(t,items,insert=false){
         ${on?field('direction',t('Direcció °','Direction °'),l.direction??30,-360,360):''}
         ${type?`<div class="ds-tint">${well('accent',t('Color dels efectes','Effect colour'),accent)}<span>${t('Contorn i ombra','Outline and shadow')}</span></div>
           ${slide('outline',t('Contorn','Outline'),(l.outline||0)*100,0,20,1,'%')}
-          ${slide('shadow',t('Ombra','Shadow'),(l.shadow||0)*100,0,25,1,'%')}`:''}
+          ${slide('shadow',t('Ombra','Shadow'),(l.shadow||0)*100,0,25,1,'%')}
+          <div class="ds-row">
+            ${tool('toggleHighlight','text',t('Fons del text','Text background'),true,pressed(!!l.highlight))}
+            ${l.highlight?well('highlight',t('Color del fons','Background colour'),l.highlight):''}
+          </div>`:''}
+      </div>
+    </details>`;
+  }
+  // Border and drop shadow, shared by shapes and photos.
+  function frameTools(l){
+    const most=Math.max(8,Math.ceil(Math.min(l.w,l.h)/4));
+    return `<details data-frame${l.stroke||l.shade||l.hollow?' open':''}><summary>${t('Contorn i ombra','Border and shadow')}</summary>
+      <div class="ds-effects">
+        <div class="ds-tint">${well('strokeColor',t('Color del contorn','Border colour'),l.strokeColor||'#16344f')}<span>${t('Contorn','Border')}</span>
+          ${l.kind==='shape'?tool('hollow','shape',t('Només el contorn','Border only'),true,pressed(!!l.hollow)):''}</div>
+        ${slide('stroke',t('Gruix','Width'),Math.min(l.stroke||0,most),0,most,1,' px')}
+        ${slide('shade',t('Ombra','Shadow'),l.shade||0,0,120,1,' px')}
       </div>
     </details>`;
   }
   function reuse(d){
-    return `<div class="ds-reuse">${tool('copyLayers','duplicate',t('Copia la selecció','Copy selection'),true)}
+    return `<div class="ds-reuse">${tool('copyStyle','palette',t('Copia l’estil','Copy style'),true)}
+      ${tool('pasteStyle','apply',t('Enganxa l’estil','Paste style'),true)}
+      ${tool('copyLayers','duplicate',t('Copia la selecció','Copy selection'),true)}
       ${d.otherPages?tool('repeatLayers','pages',t('Aplica a totes les pàgines','Apply to all pages'),true):''}</div>`;
   }
-  function many(count,d){
+  function many(count,d,ids){
+    const picked=d.layers.filter(l=>ids.has(l.id)),together=picked.length>1&&!!picked[0].group&&picked.every(l=>l.group===picked[0].group);
     const labels={
       left:t('Alinea a l’esquerra','Align left'),center:t('Alinea al centre','Align centers'),right:t('Alinea a la dreta','Align right'),
       top:t('Alinea a dalt','Align top'),middle:t('Alinea al mig','Align middle'),bottom:t('Alinea a baix','Align bottom'),
@@ -227,10 +247,11 @@ export function controls(t,items,insert=false){
         <div class="ds-center-set"><b>${t('Centra a la pàgina','Center on page')}</b>${tools('pageX','pageY')}</div>
       </div>
       <p>${t('Arrossega les cantonades per canviar la mida del conjunt.','Drag a corner to resize the entire selection.')}</p>
+      ${together?tool('ungroup','multi',t('Desagrupa (Ctrl+Maj+G)','Ungroup (Ctrl+Shift+G)'),true):tool('group','multi',t('Agrupa (Ctrl+G)','Group (Ctrl+G)'),true)}
       ${reuse(d)}${tool('clearset','minus',t('Desselecciona','Deselect all'),true)}`);
   }
   function properties(d,l,ids){
-    if(ids?.size>1)return many(ids.size,d);
+    if(ids?.size>1)return many(ids.size,d,ids);
     if(!l)return pageSettings(d);
     const art=d.layers.find(i=>i.kind==='art');
     const ink=[...new Set([d.background,...(art?.colors||PALETTES[0]),'#ffffff','#11161e'])];
@@ -254,6 +275,7 @@ export function controls(t,items,insert=false){
         html+=slide('panX',t('Retall X','Crop X'),l.panX*100,0,100,1,'%');
         html+=slide('panY',t('Retall Y','Crop Y'),l.panY*100,0,100,1,'%');
       }
+      if(l.kind==='shape'||l.kind==='photo')html+=frameTools(l);
       if((l.kind==='photo'&&l.mask==='rect')||l.shape==='rect')html+=slide('radius',t('Cantonades','Corners'),l.radius,0,Math.ceil(Math.min(l.w,l.h)/2));
       html+=slide('opacity',t('Opacitat','Opacity'),l.opacity*100,0,100,1,'%');
       html+=`<details data-position><summary>${t('Posició i mida','Position and size')}</summary>

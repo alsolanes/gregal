@@ -1,13 +1,13 @@
 import { editedFrom, openProjects, projectState, projectLink, saveLinkedProject } from './design-projects.js';
 import { saveQueue } from './design-save.js';
-import { backgroundPhoto, FORMATS, SHAPES, LIMITS, clamp, layer, newDesign, readDesign, historyOf, patchLayer, changeFormat, hitLayer, resizeLayer, angleTo, snapped, recolor, addLayer, moveInStack, moveToEdge, projectFile, assetBudget } from './design-model.js';
+import { backgroundPhoto, FORMATS, SHAPES, LIMITS, clamp, layer, newDesign, readDesign, historyOf, patchLayer, changeFormat, hitLayer, resizeLayer, angleTo, styleOf, withStyle, groupOf, grouped, ungrouped, snapped, recolor, addLayer, moveInStack, moveToEdge, projectFile, assetBudget } from './design-model.js';
 import { paint, canvasFile, embedImage, preparePhotos } from './design-render.js';
 import { templates, PALETTES } from './design-templates.js';
 import { controls } from './design-controls.js';
 import { discover } from './design-discover.js';
 import { layerClipboard } from './design-clipboard.js';
 import { editPhoto } from './design-crop.js';
-import { arrange, boxOf, pickedLayers, scaleSelection, stackChange, translate, inMarquee } from './design-selection.js';
+import { arrange, boxOf, marks, pickedLayers, scaleSelection, stackChange, translate, inMarquee } from './design-selection.js';
 import { editTexts, textSlots, textChanges } from './design-text.js';
 import { asBook, changePage, insertPages, pageCount, pageIndex, pagesOf, viewPage } from './design-pages.js';
 import { filmstrip, presentPages } from './design-film.js';
@@ -48,7 +48,7 @@ function showDesign(source,templateIndex,onUse,draft) {
   const button=id=>$(`[data-do="${id}"]`);
   const paper=$('.ds-paper'),canvas=$('.ds-paper canvas'),outline=$('.ds-outline');
   const ghosts=$('.ds-members'),marquee=$('.ds-marquee');
-  let multi=false,ids=new Set();
+  let multi=false,ids=new Set(),look=null;
   const viewport=$('.ds-viewport'),props=$('.ds-properties'),stack=$('.ds-layers');
   const title=$('[data-title]'),format=$('[data-format]'),status=$('.ds-status');
   const guideX=$('.ds-guide-x'),guideY=$('.ds-guide-y'),menu=$('.ds-export');
@@ -500,6 +500,15 @@ function showDesign(source,templateIndex,onUse,draft) {
       case 'laterIdeas':inspiration.next();break;
       case 'remix':if(l?.kind==='art'&&l.seed!==undefined)patch({seed:crypto.getRandomValues(new Uint32Array(1))[0]});break;
       case 'copyLayers':clip.copy();break;
+      case 'copyStyle':
+        if(l){look=styleOf(l);notice(t('Estil copiat. Selecciona un altre element i enganxa’l.','Style copied. Select another element and paste it.'));}
+        break;
+      case 'pasteStyle':{
+        if(!look){notice(t('Primer copia l’estil d’un element.','Copy the style of an element first.'));break;}
+        const targets=ids.size?pickedLayers(d,ids):l&&!l.locked?[l]:[];
+        if(targets.length)commit({...d,layers:d.layers.map(i=>targets.includes(i)?withStyle(i,look):i)});
+        break;
+      }
       case 'pasteLayers':clip.paste();break;
       case 'repeatLayers':clip.repeat();break;
       case 'text':insertText();break;
@@ -554,11 +563,21 @@ function showDesign(source,templateIndex,onUse,draft) {
         break;
       }
       case 'delete':if(l&&!l.locked)commit({...d,layers:d.layers.filter(i=>i!==l)},null);break;
-      case 'duplicate':if(l)insert({...l,locked:false,hidden:false,x:l.x+26,y:l.y+26});break;
+      case 'duplicate':if(l){const {group,...copy}=l;insert({...copy,locked:false,hidden:false,x:l.x+26,y:l.y+26});}break;
+      case 'group':if(ids.size>1)commit(grouped(d,ids),ids);break;
+      case 'ungroup':if(ids.size)commit(ungrouped(d,ids),ids);break;
       case 'up':case 'down':commit(moveInStack(d,active,action==='up'?1:-1));break;
       case 'front':case 'back':commit(moveToEdge(d,active,action==='front'));break;
       case 'bold':if(l)patch({weight:l.weight>=700?400:700});break;
       case 'italic':if(l)patch({italic:!l.italic});break;
+      case 'underline':case 'caps':if(l?.kind==='text')patch({[action]:!l[action]});break;
+      case 'toggleHighlight':
+        if(l?.kind==='text')patch({highlight:l.highlight?'':(l.fill.toLowerCase()==='#ffe27a'?'#16344f':'#ffe27a')});
+        break;
+      case 'hollow':
+        // A shape with no fill and no border would vanish: give it a border.
+        if(l?.kind==='shape')patch(l.hollow?{hollow:false}:{hollow:true,stroke:l.stroke||Math.max(2,Math.round(Math.min(l.w,l.h)/30)),strokeColor:l.strokeColor||l.fill});
+        break;
       case 'textalign':patch({align:value});break;
       case 'ax':if(l)patch({x:(d.width-l.w)/2});break;
       case 'ay':if(l)patch({y:(d.height-l.h)/2});break;
@@ -591,8 +610,8 @@ function showDesign(source,templateIndex,onUse,draft) {
     let value=num?el.valueAsNumber:el.value;
     if(num&&!Number.isFinite(value))return;
     if(el.type==='range'){
-      const percent=field!=='radius';
-      el.nextElementSibling.textContent=value+(percent?'%':'');
+      const percent=!['radius','stroke','shade'].includes(field);
+      el.nextElementSibling.textContent=value+(percent?'%':field==='radius'?'':' px');
       if(percent)value/=100;
     }
     if(field==='background')update({...d,background:value},el);
@@ -675,7 +694,12 @@ function showDesign(source,templateIndex,onUse,draft) {
     let l=handle?selected():hitLayer(doc(),start);
     paper.focus({preventScroll:true});
     if(!handle&&l&&(e.shiftKey||e.ctrlKey||e.metaKey||multi)){toggle(l.id);return;}
-    if(l?.id!==active&&!ids.has(l?.id))select(l?.id??null);
+    if(l?.id!==active&&!ids.has(l?.id)){
+      // One click takes the whole group; a double click reaches one member.
+      const members=handle?[]:groupOf(doc(),l).filter(i=>!i.locked&&!i.hidden);
+      if(members.length>1)selectMany(members.map(i=>i.id));
+      else select(l?.id??null);
+    }
     if(l?.locked)return;
     if(ids.size)l=boxOf(pickedLayers(doc(),ids));
     drag={start,l,handle,changed:false,pointer:e.pointerId,base:doc(),region:!l};
@@ -706,8 +730,12 @@ function showDesign(source,templateIndex,onUse,draft) {
         patchLayer(base,l.id,resizeLayer(l,dx,dy,hx,hy,lock!==e.shiftKey));
     }else{
       const threshold=e.altKey||l.angle?-1:6/scale;
-      const [x,xGuide]=snapped(l.x+dx,l.w,base.width,threshold);
-      const [y,yGuide]=snapped(l.y+dy,l.h,base.height,threshold);
+      if(!drag.marks){
+        const moving=ids.size?ids:new Set([l.id]);
+        drag.marks=[marks(base,moving,true),marks(base,moving,false)];
+      }
+      const [x,xGuide]=snapped(l.x+dx,l.w,base.width,threshold,drag.marks[0]);
+      const [y,yGuide]=snapped(l.y+dy,l.h,base.height,threshold,drag.marks[1]);
       guide(guideX,'left',xGuide);guide(guideY,'top',yGuide);
       next=ids.size?translate(base,ids,x-l.x,y-l.y):patchLayer(base,l.id,{x,y});
     }
@@ -748,8 +776,8 @@ function showDesign(source,templateIndex,onUse,draft) {
       e.preventDefault();act('goto-'+Math.max(0,pageIndex(doc())+(key==='pageup'?-1:1)));return;
     }
     const l=ids.size?boxOf(pickedLayers(doc(),ids)):selected();
-    const shortcut=cmd?({z:e.shiftKey?'redo':'undo',y:'redo',d:'duplicate',o:'open','+':'in','=':'in','-':'out','0':'fit',
-      ']':e.shiftKey?'front':'up','[':e.shiftKey?'back':'down','}':'front','{':'back',
+    const shortcut=cmd&&e.altKey?({c:'copyStyle',v:'pasteStyle'})[key]:cmd?({z:e.shiftKey?'redo':'undo',y:'redo',d:'duplicate',o:'open','+':'in','=':'in','-':'out','0':'fit',
+      g:e.shiftKey?'ungroup':'group',']':e.shiftKey?'front':'up','[':e.shiftKey?'back':'down','}':'front','{':'back',
       b:selected()?.kind==='text'?'bold':'',i:selected()?.kind==='text'?'italic':''})[key]:
       ({delete:'delete',backspace:'delete'})[key];
     if(shortcut){e.preventDefault();try{act(shortcut);}catch(err){report(err);}return;}

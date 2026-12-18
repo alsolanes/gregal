@@ -3,6 +3,67 @@ const test=require('node:test');
 const model=import('./design-model.js');
 const catalogue=import('./design-templates.js');
 
+test('an element snaps to the edges and centre of the others, after the page',async()=>{
+  const {snapped,layer,newDesign}=await model;
+  const {marks}=await import('./design-selection.js');
+  const d=newDesign('X',1080,1350,'#ffffff',[
+    {...layer('shape'),x:100,y:200,w:300,h:100},
+    {...layer('shape'),x:0,y:0,w:1080,h:1350},
+    {...layer('text'),x:700,y:900,w:200,h:50,hidden:true},
+    {...layer('shape'),x:600,y:600,w:100,h:100},
+  ]);
+  const xs=marks(d,new Set([4]),true);
+  assert.deepEqual(xs,[100,250,400],'hidden, moving and full-page elements give no marks');
+  assert.deepEqual(snapped(103,100,1080,6,xs),[100,100],'left edges line up');
+  assert.deepEqual(snapped(297,100,1080,6,xs),[300,400],'right edge meets the other right edge');
+  assert.deepEqual(snapped(203,100,1080,6,xs),[200,250],'centres line up');
+  assert.deepEqual(snapped(487,100,1080,6,xs),[490,540],'the page centre still wins');
+  assert.deepEqual(snapped(160,100,1080,6,xs),[160,null]);
+});
+
+test('border, shadow and text decoration survive a save and reject bad values',async()=>{
+  const {readDesign,newDesign,layer}=await model;
+  const file=(kind,patch)=>JSON.stringify({...newDesign('X'),layers:[{...layer(kind),id:1,...patch}]});
+  const shape=readDesign(file('shape',{stroke:12,strokeColor:'#ff0000',shade:30,hollow:true})).layers[0];
+  assert.deepEqual([shape.stroke,shape.strokeColor,shape.shade,shape.hollow],[12,'#ff0000',30,true]);
+  const text=readDesign(file('text',{text:'Hola',underline:true,caps:true,highlight:'#ffe27a'})).layers[0];
+  assert.deepEqual([text.underline,text.caps,text.highlight],[true,true,'#ffe27a']);
+  assert.equal(readDesign(file('shape',{})).layers[0].stroke,undefined,'older files stay as they were');
+  for(const bad of [{stroke:-1},{stroke:9999},{strokeColor:'red'},{shade:500},{hollow:1}])assert.throws(()=>readDesign(file('shape',bad)));
+  for(const bad of [{underline:'yes'},{highlight:'yellow'}])assert.throws(()=>readDesign(file('text',{text:'a',...bad})));
+});
+
+test('a copied style changes the look and never the content, place or size',async()=>{
+  const {styleOf,withStyle,layer}=await model;
+  const title={...layer('text'),id:1,text:'Hola',x:10,w:400,font:'serif',size:120,fill:'#ff0000',gradient:'#0000ff',underline:true};
+  const note={...layer('text'),id:2,text:'Adéu',x:500,w:90,highlight:'#ffe27a'};
+  const pasted=withStyle(note,styleOf(title));
+  assert.deepEqual([pasted.text,pasted.x,pasted.w,pasted.id],['Adéu',500,90,2]);
+  assert.deepEqual([pasted.font,pasted.size,pasted.fill,pasted.gradient,pasted.underline],['serif',120,'#ff0000','#0000ff',true]);
+  assert.equal(pasted.highlight,undefined,'what the source lacks is cleared');
+  const box=withStyle({...layer('shape'),id:3,stroke:8},styleOf(title));
+  assert.deepEqual([box.fill,box.gradient,box.stroke,box.font],['#ff0000','#0000ff',8,undefined],'a shape takes the colour, not the font');
+  const photo={...layer('photo'),id:4,fill:'#143853'};
+  const framed=withStyle(photo,styleOf({...layer('shape'),fill:'#00ff00',stroke:6,strokeColor:'#111111',shade:20,hollow:true}));
+  assert.deepEqual([framed.fill,framed.stroke,framed.strokeColor,framed.shade,framed.hollow],['#143853',6,'#111111',20,undefined]);
+});
+
+test('grouped elements stay together and their copies form a group of their own',async()=>{
+  const {grouped,ungrouped,groupOf,regrouped,readDesign,newDesign,layer}=await model;
+  const {stackChange}=await import('./design-selection.js');
+  const d=newDesign('X',1080,1350,'#ffffff',[layer('shape'),layer('text',{text:'a'}),layer('shape')]);
+  const g=grouped(d,new Set([1,2]));
+  assert.deepEqual(g.layers.map(l=>l.group),[1,1,undefined]);
+  assert.deepEqual(groupOf(g,g.layers[0]).map(l=>l.id),[1,2]);
+  assert.deepEqual(groupOf(g,g.layers[2]),[]);
+  assert.deepEqual(readDesign(JSON.stringify(g)).layers.map(l=>l.group),[1,1,undefined]);
+  const copy=stackChange(g,new Set([1,2]),'duplicate').doc;
+  assert.deepEqual(copy.layers.map(l=>l.group),[1,1,undefined,2,2]);
+  assert.deepEqual(regrouped(g,[{group:1},{group:1},{},{group:7}]).map(l=>l.group),[2,2,undefined,3]);
+  assert.deepEqual(ungrouped(g,new Set([2])).layers.map(l=>l.group),[undefined,undefined,undefined]);
+  assert.throws(()=>readDesign(JSON.stringify({...g,layers:[{...g.layers[0],group:'a'}]})));
+});
+
 test('the rotation handle points the layer at the pointer',async()=>{
   const {angleTo,layer}=await model;
   const l={...layer('shape'),x:100,y:100,w:200,h:100,angle:0};

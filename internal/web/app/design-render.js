@@ -1,6 +1,6 @@
 import { clamp, FONTS, LIMITS } from './design-model.js';
 import { symbols, symbolPath } from './design-symbols.js';
-import { drawPicture } from './design-photo.js';
+import { drawPicture, framePath } from './design-photo.js';
 import { illustration } from './design-art.js';
 
 function setType(c,l,size){
@@ -11,7 +11,7 @@ function setType(c,l,size){
 // Preserve explicit line breaks. Short headlines fit on one line. Longer
 // paragraphs wrap before reducing the type size to fit the frame.
 export function textLayout(c,l){
-  const paragraphs=l.text.split('\n');
+  const paragraphs=(l.caps?l.text.toUpperCase():l.text).split('\n');
   const factor=l.leading;
   function fit(size){
     setType(c,l,size);
@@ -60,7 +60,17 @@ function typeset(c,l){
   const offset=size*(l.shadow||0);
   c.lineJoin='round';c.lineWidth=Math.max(.01,2*size*(l.outline||0));
   c.strokeStyle=l.accent||'#16344f';
+  const decorated=l.highlight||l.underline;
   for(const line of lines){
+    if(decorated){
+      const w=Math.min(l.w,c.measureText(line).width),from=l.align==='center'?(l.w-w)/2:l.align==='right'?l.w-w:0;
+      if(l.highlight&&line.trim()){
+        const pad=size*.16;
+        c.fillStyle=l.highlight;c.beginPath();
+        c.roundRect(from-pad,y-size*.62,w+2*pad,size*1.24,size*.1);c.fill();
+      }
+      if(l.underline){c.fillStyle=ink;c.fillRect(from,y+size*.4,w,Math.max(1,size*.06));}
+    }
     if(offset){
       c.fillStyle=c.strokeStyle;
       c.fillText(line,x+offset,y+offset,l.w);
@@ -72,11 +82,29 @@ function typeset(c,l){
   return size;
 }
 
-function shape(c,l){
-  const {w,h}=l;
+// Canvas shadows ignore the current transform, so k carries the output scale.
+function castShadow(c,l,k){
+  if(!l.shade)return;
+  c.shadowColor='rgba(8,14,24,.38)';c.shadowBlur=l.shade*k;c.shadowOffsetY=l.shade*.45*k;
+}
+function inked(c,l,k,path){
   c.fillStyle=layerInk(c,l);
+  if(!l.hollow){
+    c.save();castShadow(c,l,k);
+    if(path)c.fill(path,'evenodd');else c.fill();
+    c.restore();
+  }
+  if(l.stroke){
+    c.save();if(l.hollow)castShadow(c,l,k);
+    c.lineJoin='round';c.lineWidth=l.stroke;c.strokeStyle=l.strokeColor||'#16344f';
+    if(path)c.stroke(path);else c.stroke();
+    c.restore();
+  }
+}
+function shape(c,l,k){
+  const {w,h}=l;
   if(Object.hasOwn(symbols,l.shape)){
-    c.fill(symbolPath(l.shape,w,h),'evenodd');
+    inked(c,l,k,symbolPath(l.shape,w,h));
     return;
   }
   c.beginPath();
@@ -101,7 +129,27 @@ function shape(c,l){
       break;
     default:c.roundRect(0,0,w,h,Math.min(l.radius,w/2,h/2));
   }
-  c.fill();
+  c.closePath();
+  inked(c,l,k);
+}
+
+// A photo with a shadow is drawn apart first: the frame clips whatever is
+// painted inside it, and the shadow has to fall outside.
+function framed(c,l,img,k){
+  if(l.shade){
+    const most=Math.sqrt(LIMITS.pixels/(l.w*l.h)),s=Math.min(k,most);
+    const sheet=document.createElement('canvas');
+    sheet.width=Math.max(1,Math.round(l.w*s));sheet.height=Math.max(1,Math.round(l.h*s));
+    const p=sheet.getContext('2d');
+    p.scale(sheet.width/l.w,sheet.height/l.h);p.imageSmoothingQuality='high';
+    drawPicture(p,l,img);
+    c.save();castShadow(c,l,k);c.drawImage(sheet,0,0,l.w,l.h);c.restore();
+    sheet.width=sheet.height=1;
+  }else{c.save();drawPicture(c,l,img);c.restore();}
+  if(l.stroke){
+    c.lineJoin='round';c.lineWidth=l.stroke;c.strokeStyle=l.strokeColor||'#16344f';
+    c.stroke(framePath(l));
+  }
 }
 
 // A single pipeline for thumbnails, interactive preview and actual downloads.
@@ -120,7 +168,7 @@ export function paintRegion(c,doc,assets,width,height,transparent=false) {
   c.save();
   c.scale(width/doc.width,height/doc.height);
   c.imageSmoothingQuality='high';
-  const sizes=new Map();
+  const sizes=new Map(),k=width/doc.width;
   for(const l of doc.layers){
     if(l.hidden||!l.opacity)continue;
     c.save();
@@ -129,12 +177,13 @@ export function paintRegion(c,doc,assets,width,height,transparent=false) {
     c.rotate(l.angle*Math.PI/180);
     c.translate(-l.w/2,-l.h/2);
     switch(l.kind){
-      case 'shape':shape(c,l);break;
+      case 'shape':shape(c,l,k);break;
       case 'art':illustration(c,l);break;
       case 'text':sizes.set(l.id,typeset(c,l));break;
       case 'photo':{
         const img=assets?.get(l.source);
-        if(img)drawPicture(c,l,img);
+        if(img&&(l.shade||l.stroke))framed(c,l,img,k);
+        else if(img)drawPicture(c,l,img);
         break;
       }
     }

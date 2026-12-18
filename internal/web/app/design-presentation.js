@@ -23,8 +23,10 @@ function transform(l,scale){
   const n=v=>Math.round(v*scale);
   return `<a:xfrm rot="${Math.round(l.angle*60000)}"><a:off x="${n(l.x)}" y="${n(l.y)}"/><a:ext cx="${n(l.w)}" cy="${n(l.h)}"/></a:xfrm>`;
 }
+const shade=(l,scale)=>l.shade?`<a:effectLst><a:outerShdw blurRad="${Math.round(l.shade*scale)}" dist="${Math.round(l.shade*.45*scale)}" dir="5400000" rotWithShape="0"><a:srgbClr val="080E18"><a:alpha val="${Math.round(l.opacity*38000)}"/></a:srgbClr></a:outerShdw></a:effectLst>`:'';
 function shapeXML(l,id,scale,preset,body=''){
-  const background=body?'<a:noFill/>':layerFill(l);
+  const background=body||l.hollow?'<a:noFill/>':layerFill(l);
+  const noLine=!body&&l.stroke?`<a:ln w="${Math.min(20116800,Math.round(l.stroke*scale))}">${fill(l.strokeColor||'#16344f',l.opacity)}<a:round/></a:ln>`+shade(l,scale):'<a:ln><a:noFill/></a:ln>'+(body?'':shade(l,scale));
   const name=body?'Text':'Shape';
   const geometry=`<a:prstGeom prst="${preset}"><a:avLst/></a:prstGeom>`;
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name} ${id}"/><p:cNvSpPr${body?' txBox="1"':''}/><p:nvPr/></p:nvSpPr>
@@ -39,15 +41,20 @@ function textXML(ctx,l,id,scale){
   const accent=l.accent||'#16344f';
   const outline=l.outline?`<a:ln w="${Math.min(20116800,Math.round(l.outline*size*scale))}">${fill(accent,l.opacity)}<a:round/></a:ln>`:'';
   const shadow=l.shadow?`<a:effectLst><a:outerShdw dist="${Math.round(l.shadow*size*scale*Math.SQRT2)}" dir="2700000" rotWithShape="1"><a:srgbClr val="${accent.slice(1).toUpperCase()}"><a:alpha val="${Math.round(l.opacity*100000)}"/></a:srgbClr></a:outerShdw></a:effectLst>`:'';
-  const props=`<a:rPr sz="${pt}" i="${l.italic?1:0}" b="${l.weight>=600?1:0}" spc="${clamp(Math.round(pt*l.tracking),-4000,4000)}">`+
-    outline+layerFill(l)+shadow+`<a:latin typeface="${typeface}"/></a:rPr>`;
+  const mark=l.highlight?`<a:highlight><a:srgbClr val="${l.highlight.slice(1).toUpperCase()}"/></a:highlight>`:'';
+  const props=`<a:rPr sz="${pt}" i="${l.italic?1:0}" b="${l.weight>=600?1:0}"${l.underline?' u="sng"':''} spc="${clamp(Math.round(pt*l.tracking),-4000,4000)}">`+
+    outline+layerFill(l)+shadow+mark+`<a:latin typeface="${typeface}"/></a:rPr>`;
   const spaces=`<a:lnSpc><a:spcPts val="${Math.round(pt*l.leading)}"/></a:lnSpc>`+
     '<a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft>';
   const content=lines.map(line=>`<a:p><a:pPr algn="${align}" marL="0" indent="0">${spaces}<a:buNone/></a:pPr><a:r>${props}<a:t>${xml(line)}</a:t></a:r></a:p>`).join('');
   return shapeXML(l,id,scale,'rect','<p:txBody><a:bodyPr anchor="ctr" lIns="0" rIns="0" tIns="0" bIns="0" wrap="none"><a:noAutofit/></a:bodyPr><a:lstStyle/>'+content+'</p:txBody>');
 }
 
+// Room around a rendered layer for what it paints outside its frame.
+const margin=l=>Math.ceil((l.stroke||0)/2+(l.shade||0)*1.5);
 function photoXML(l,id,scale){
+  const m=l.kind==='page'?0:margin(l);
+  if(m)l={...l,x:l.x-m,y:l.y-m,w:l.w+2*m,h:l.h+2*m};
   return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Image ${id}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
     <p:blipFill><a:blip r:embed="art${id}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
     <p:spPr>${transform(l,scale)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${noLine}</p:spPr></p:pic>`;
@@ -60,9 +67,10 @@ async function renderAsset(l,assets,page){
       paint(canvas,page,assets,page.width);
       return await canvasFile(canvas);
     }
-    const width=Math.max(1,Math.round(Math.min(l.w,3072,l.w*3072/l.h)));
-    const copy={...l,x:0,y:0,angle:0};
-    paint(canvas,{width:l.w,height:l.h,layers:[copy]},assets,width,true);
+    const m=margin(l),w=l.w+2*m,h=l.h+2*m;
+    const width=Math.max(1,Math.round(Math.min(w,3072,w*3072/h)));
+    const copy={...l,x:m,y:m,angle:0};
+    paint(canvas,{width:w,height:h,layers:[copy]},assets,width,true);
     return await canvasFile(canvas);
   }finally{canvas.width=canvas.height=1;}
 }
