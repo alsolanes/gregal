@@ -10,6 +10,12 @@
 - **Docs:** restaurar una versió desa abans el contingut actual com una versió més; la finestra separada ja té la taula resum i el diàleg de confirmació de l'app; dreceres per a ratllat i llistes; el botó «Biblioteca» segueix l'idioma.
 - Botons principals, avisos i la portada de Docs amb els colors de la marca, sense daurats.
 
+### Neteja de codi
+
+- Fora codi que no s'executava: funcions de Go i d'Android, cadenes d'interfície i regles CSS sense ús.
+- Els fitxers i funcions més llargs, repartits per temes sense canviar-ne el comportament (`serve.go`, `tui/app.go`, `GregalViewModel.kt`, `CompanyScreen.kt`, `index.html` i els diccionaris, ara un per idioma).
+- Una prova d'Android que fallava de matinada ja no depèn de l'hora.
+
 ## v2.1.18 - 2026-12-17 - Una sola marca, converses que no s’encallen i Android més fiable
 
 - **Android · «s’enviarà quan torni la connexió» amb connexió.** Un sol error de xarxa (una connexió que el túnel havia tancat, un 502 d’un moment) feia passar l’app a «sense connexió» i deixava el missatge a la cua. Ara abans es pregunta al servidor si hi és: si respon, el missatge surt de seguida. Quan de debò no hi és, es torna a provar al cap de 3 segons en lloc de 8.
