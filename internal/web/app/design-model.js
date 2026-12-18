@@ -29,9 +29,9 @@ export const FONTS = {
   round: '"Arial Rounded MT Bold", "Trebuchet MS", sans-serif',
 };
 export const SHAPES = ['rect','circle','line','star','petals','arch','triangle','cross',...Object.keys(symbols)];
-export const PHOTO_DEFAULTS = { zoom:1,panX:.5,panY:.5,radius:0,turns:0,flipX:false,flipY:false,mask:'rect',light:100,contrast:100,saturation:100 };
+export const PHOTO_DEFAULTS = { zoom:1,panX:.5,panY:.5,radius:0,turns:0,flipX:false,flipY:false,mask:'rect',light:100,contrast:100,saturation:100,blur:0 };
 export const ART = ['coast','record','citrus','garden','ribbon',...PRINTS];
-export const LIMITS = { layers:80, text:2400, side:4096, file:24*1024*1024, photos:12, pixels:16e6, stroke:400, shade:200 };
+export const LIMITS = { layers:80, text:2400, side:4096, file:24*1024*1024, photos:12, pixels:16e6, stroke:400, shade:200, blur:60 };
 export const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
 export const colorCode = s => typeof s === 'string' && /^#[\da-f]{6}$/i.test(s);
 const validString = (v,limit) => typeof v==='string' && v.length<=limit;
@@ -96,6 +96,7 @@ function readPage(d,sources) {
         valid(bool(v[field]));item[field]=v[field];
       }
       if(v.highlight!==undefined){valid(v.highlight===''||colorCode(v.highlight));item.highlight=v.highlight;}
+      if(v.curve!==undefined){valid(between(v.curve,-1,1));item.curve=v.curve;}
     }
     if(item.kind==='shape'||item.kind==='photo'){
       valid(between(item.radius,0,32768));
@@ -105,6 +106,7 @@ function readPage(d,sources) {
         valid(between(v[field],0,most));item[field]=v[field];
       }
       if(v.strokeColor!==undefined){valid(colorCode(v.strokeColor));item.strokeColor=v.strokeColor;}
+      if(v.dash!==undefined){valid(bool(v.dash));item.dash=v.dash;}
     }
     if(item.kind==='shape'&&v.hollow!==undefined){valid(bool(v.hollow));item.hollow=v.hollow;}
     if(item.kind==='text'){
@@ -121,7 +123,7 @@ function readPage(d,sources) {
     }
     if(item.kind==='photo'){
       valid(['rect','oval','arch',...masks].includes(item.mask)&&[0,1,2,3].includes(item.turns)&&bool(item.flipX)&&bool(item.flipY));
-      valid(between(item.light,35,165)&&between(item.contrast,35,165)&&between(item.saturation,0,200));
+      valid(between(item.light,35,165)&&between(item.contrast,35,165)&&between(item.saturation,0,200)&&between(item.blur,0,LIMITS.blur));
       valid(between(item.zoom,1,5)&&between(item.panX,0,1)&&between(item.panY,0,1));
       if(sources){
         valid(sources.has(item.source));
@@ -220,8 +222,8 @@ export function angleTo(l,p,step=false) {
 const LOOK={
   all:['fill','opacity'],
   ink:['gradient','direction'],
-  frame:['stroke','strokeColor','shade','radius'],
-  text:['font','weight','italic','align','size','leading','tracking','outline','shadow','accent','underline','caps','highlight'],
+  frame:['stroke','strokeColor','dash','shade','radius'],
+  text:['font','weight','italic','align','size','leading','tracking','outline','shadow','accent','underline','caps','highlight','curve'],
 };
 const lookFields=kind=>[...LOOK.all,...(kind==='text'||kind==='shape'?LOOK.ink:[]),
   ...(kind==='shape'||kind==='photo'?LOOK.frame:[]),...(kind==='shape'?['hollow']:[]),...(kind==='text'?LOOK.text:[])];

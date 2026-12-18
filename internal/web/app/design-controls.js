@@ -1,6 +1,7 @@
 import { FORMATS, SHAPES, LIMITS } from './design-model.js';
 import { symbols } from './design-symbols.js';
 import { PALETTES } from './design-templates.js';
+import { savedColors } from './design-colors.js';
 
 const paths={
   sheet:'M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4',
@@ -33,7 +34,7 @@ const paths={
   front:'M5 4h14 M6 13l6-6 6 6 M12 7v13',back:'M5 20h14 M6 11l6 6 6-6 M12 17V4',
   left:'M4 5h16 M4 10h11 M4 15h15 M4 20h8',center:'M4 5h16 M7 10h10 M4 15h16 M8 20h8',
   right:'M4 5h16 M9 10h11 M5 15h15 M12 20h8',
-  italic:'M10 5h9 M5 19h9 M14 5l-4 14',underline:'M7 4v7a5 5 0 0 0 10 0V4 M5 20h14',caps:'M3 19l5-13 5 13 M5 14h6 M16 19v-9 M13 10h6',bold:'M6 5h7a3.5 3.5 0 0 1 0 7H6z M6 12h8a3.5 3.5 0 0 1 0 7H6z',
+  italic:'M10 5h9 M5 19h9 M14 5l-4 14',underline:'M7 4v7a5 5 0 0 0 10 0V4 M5 20h14',qr:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2h-2z M14 18h2v2h-2z M18 18h2v2h-2z',caps:'M3 19l5-13 5 13 M5 14h6 M16 19v-9 M13 10h6',bold:'M6 5h7a3.5 3.5 0 0 1 0 7H6z M6 12h8a3.5 3.5 0 0 1 0 7H6z',
   ax:'M12 2v20 M4 6h16v4H4z M7 14h10v4H7z',ay:'M2 12h20 M6 4v16h4V4z M14 7v10h4V7z',
   minus:'M5 12h14',fit:'M4 9V4h5 M15 4h5v5 M4 15v5h5 M15 20h5v-5',
   flip:'M3 5h13l-3-3 M21 19H8l3 3 M5 10v4h14v-4z',
@@ -101,6 +102,7 @@ export function controls(t,items,insert=false){
           <input hidden data-file type="file" accept="image/png,image/webp,image/jpeg">
           ${group(tool('text','text',kinds.text,true),tool('photo','image',t('Foto','Photo'),true),tool('flux','sparkles','Flux',true))}
           <div class="ds-shapes">${SHAPES.slice(0,8).map((shape,i)=>`<button data-do="shape-${shape}" title="${names[i]}" aria-label="${names[i]}"><canvas width="48" height="48"></canvas></button>`).join('')}${tool('moreElements','plus',t('Tots els elements','All elements'))}</div>
+          ${tool('qr','qr',t('Codi QR','QR code'),true)}
           ${tool('rewrite','sparkles',t('Adapta els textos','Adapt the text'),true)}
           ${tool('series','table',t('Crea en sèrie','Bulk create'),true)}
           ${tool('pasteLayers','duplicate',t('Enganxa la selecció','Paste selection'),true,'hidden')}
@@ -165,12 +167,19 @@ export function controls(t,items,insert=false){
     </div>`;
   const colors=(colors,key)=>group(...colors.map((v,i)=>well(`${key}-${i}`,`${color} ${i+1}`,v)));
   const swatches=values=>`<div class="ds-swatches">${values.map(v=>`<button data-do="swatch-${v}" style="background-color:${v}" aria-label="${color} ${v}" title="${v}"></button>`).join('')}</div>`;
+  // The person's saved colours, with a button to keep or forget the current one.
+  function mine(current){
+    const saved=savedColors(),kept=saved.includes(current.toLowerCase());
+    return `<div class="ds-mine"><span>${t('Els meus colors','My colours')}</span>${swatches(saved)}
+      ${tool(kept?'dropColor':'keepColor',kept?'minus':'apply',kept?t('Treu aquest color dels meus','Remove this colour from mine'):t('Desa aquest color','Save this colour'))}</div>`;
+  }
   function pageSettings(d){
     const art=d.layers.find(l=>l.kind==='art');
     return section(page,`
       <form class="ds-dimensions">${group(field('width',t('Amplada','Width'),d.width,128,LIMITS.side),field('height',t('Alçada','Height'),d.height,128,LIMITS.side),`<button type="submit" title="${t('Aplica les mides','Apply size')}" aria-label="${t('Aplica les mides','Apply size')}">${icon('check')}</button>`)}</form>
       <div class="ds-tint">${well('background',t('Fons','Background'),d.background)}<span>${t('Fons del paper','Paper color')}</span><code data-hex>${d.background.toUpperCase()}</code></div>
       ${swatches(art?[...new Set(['#ffffff',...art.colors,'#151921'])]:PALETTES[0])}
+      ${mine(d.background)}
     `)+(art?section(palette,`
       <div class="ds-themes">${PALETTES.map((values,i)=>`<button data-do="palette-${i}" aria-label="${palette} ${i+1}">${values.map(v=>`<span style="background:${v}"></span>`).join('')}</button>`).join('')}</div>
       <p>${t('Aplica els colors a la il·lustració, al paper i als textos.','Recolor the illustration, paper and text together.')}</p>
@@ -203,6 +212,7 @@ export function controls(t,items,insert=false){
         ${type?`<div class="ds-tint">${well('accent',t('Color dels efectes','Effect colour'),accent)}<span>${t('Contorn i ombra','Outline and shadow')}</span></div>
           ${slide('outline',t('Contorn','Outline'),(l.outline||0)*100,0,20,1,'%')}
           ${slide('shadow',t('Ombra','Shadow'),(l.shadow||0)*100,0,25,1,'%')}
+          ${slide('curve',t('Corba','Curve'),(l.curve||0)*100,-100,100,1,'%')}
           <div class="ds-row">
             ${tool('toggleHighlight','text',t('Fons del text','Text background'),true,pressed(!!l.highlight))}
             ${l.highlight?well('highlight',t('Color del fons','Background colour'),l.highlight):''}
@@ -218,6 +228,7 @@ export function controls(t,items,insert=false){
         <div class="ds-tint">${well('strokeColor',t('Color del contorn','Border colour'),l.strokeColor||'#16344f')}<span>${t('Contorn','Border')}</span>
           ${l.kind==='shape'?tool('hollow','shape',t('Només el contorn','Border only'),true,pressed(!!l.hollow)):''}</div>
         ${slide('stroke',t('Gruix','Width'),Math.min(l.stroke||0,most),0,most,1,' px')}
+        ${tool('dash','minus',t('Línia discontínua','Dashed line'),true,pressed(!!l.dash))}
         ${slide('shade',t('Ombra','Shadow'),l.shade||0,0,120,1,' px')}
       </div>
     </details>`;
@@ -259,7 +270,7 @@ export function controls(t,items,insert=false){
     if(!l.locked){
       if(l.kind==='text')html+=textTools(l);
       if(l.kind==='text'||l.kind==='shape'){
-        html+=`<div class="ds-tint">${well('fill',color,l.fill)}<code data-hex>${l.fill.toUpperCase()}</code>${swatches(ink.slice(0,6))}</div>`;
+        html+=`<div class="ds-tint">${well('fill',color,l.fill)}<code data-hex>${l.fill.toUpperCase()}</code>${swatches(ink.slice(0,6))}</div>${mine(l.fill)}`;
         html+=effects(l);
       }
       if(l.kind==='art'){
