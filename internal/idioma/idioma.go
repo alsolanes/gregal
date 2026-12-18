@@ -20,19 +20,7 @@ func Detect(text string) string {
 	}
 	score := map[string]int{}
 	for _, w := range words {
-		for lang, set := range langWords {
-			if set[w] {
-				score[lang]++
-			}
-		}
-		switch {
-		case strings.ContainsAny(w, "ñ"), strings.HasSuffix(w, "ción"):
-			score["es"] += 2
-		case strings.Contains(w, "·l"), strings.HasSuffix(w, "-ho"), strings.HasSuffix(w, "-hi"):
-			score["ca"] += 2
-		case len(w) > 2 && (strings.HasPrefix(w, "l'") || strings.HasPrefix(w, "d'") || strings.HasPrefix(w, "l’") || strings.HasPrefix(w, "d’")):
-			score["ca"]++
-		}
+		scoreWord(score, w)
 	}
 	if strings.ContainsAny(text, "¿¡") {
 		score["es"] += 2
@@ -51,6 +39,23 @@ func Detect(text string) string {
 		return ""
 	}
 	return best
+}
+
+// scoreWord suma a score el que la paraula w diu de cada idioma.
+func scoreWord(score map[string]int, w string) {
+	for lang, set := range langWords {
+		if set[w] {
+			score[lang]++
+		}
+	}
+	switch {
+	case strings.ContainsAny(w, "ñ"), strings.HasSuffix(w, "ción"):
+		score["es"] += 2
+	case strings.Contains(w, "·l"), strings.HasSuffix(w, "-ho"), strings.HasSuffix(w, "-hi"):
+		score["ca"] += 2
+	case len(w) > 2 && (strings.HasPrefix(w, "l'") || strings.HasPrefix(w, "d'") || strings.HasPrefix(w, "l’") || strings.HasPrefix(w, "d’")):
+		score["ca"]++
+	}
 }
 
 var langWords = map[string]map[string]bool{
