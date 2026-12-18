@@ -16,7 +16,7 @@ func toolPath(name, argsJSON string) string {
 	switch name {
 	case "write", "edit", "patch", "read", "pdf_create",
 		"office_read", "office_edit", "office_create", "office_render", "office_open",
-		"lsp":
+		"lsp", "notebook":
 	case "pdf_edit":
 		// El que s'escriu és out (o el mateix path); merge només té out.
 		var a struct {

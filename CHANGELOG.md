@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Notebooks de Jupyter
+
+- **Eina `notebook`:** l'agent crea, edita i executa notebooks `.ipynb` cel·la a cel·la sobre un kernel viu que conserva les variables. Veu les figures que genera, rep els errors sense colors de terminal i els outputs llargs retallats, i una cel·la que falla atura les següents com «Run All».
+- **El mateix kernel que VS Code:** el Gregal engega un Jupyter Server per projecte amb uv (només a 127.0.0.1, token aleatori) o es connecta al de `jupyter.url`. `op: server` diu on és el token per connectar-hi VS Code («Existing Jupyter Server») i compartir el kernel del mateix fitxer. Amb `pyproject.toml` el kernel fa servir l'entorn del projecte; sense, porta pandas, numpy, scipy i matplotlib.
+- **Sense trepitjar ningú:** el notebook es desa com el desa Jupyter (un fitxer sense canvis queda idèntic), passa pel journal de `/rewind`, i si VS Code el desa mentre corren les cel·les, els outputs nous només van a les cel·les que no han canviat.
+- **Permisos:** llegir passa sol; editar és com `edit`; executar és com una ordre de shell i pregunta (fora del mode autònom o de `permissions.tools.notebook: allow`). Amb el sandbox de la shell actiu no s'executen cel·les.
+- `read` d'un `.ipynb` torna les cel·les i els outputs resumits en lloc del JSON, i `write`, `edit` i `patch` refusen editar notebooks com a text.
+
 ## v2.1.24 - 2026-12-18 - Menú lateral i configuració més senzills al mòbil
 
 ### Menú lateral i configuració més senzills al mòbil

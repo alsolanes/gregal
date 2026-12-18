@@ -17,7 +17,7 @@ import (
 // cal ensenyar-les.
 var einesEscriptura = map[string]bool{
 	"write": true, "edit": true, "patch": true, "office_edit": true, "office_create": true, "pdf_edit": true, "pdf_create": true, "doc": true,
-	"git_commit": true, "gh_pr_create": true, "dashboard_save": true,
+	"git_commit": true, "gh_pr_create": true, "dashboard_save": true, "notebook": true,
 	"app": true, "publish": true, "wind": true, "tunnel": true,
 }
 
@@ -31,14 +31,14 @@ var einesCore = map[string]bool{
 }
 
 // einesOffice s'afegeixen al conjunt compacte quan la conversa va de
-// documents d'Office (sense elles, un model petit no pot fer la tasca; amb
-// elles sempre a la vista, les fa servir per a tot).
+// documents d'Office o de notebooks de Jupyter (sense elles, un model petit
+// no pot fer la tasca; amb elles sempre a la vista, les fa servir per a tot).
 var einesOffice = map[string]bool{
 	"office_read": true, "office_create": true, "office_edit": true, "office_render": true, "skill": true,
-	"pdf_read": true, "pdf_edit": true, "pdf_create": true,
+	"pdf_read": true, "pdf_edit": true, "pdf_create": true, "notebook": true,
 }
 
-var officeRe = regexp.MustCompile(`(?i)\.(docx|dotx|docm|pptx|potx|pptm|xlsx|xltx|xlsm|pdf)\b|\b(pdf|word|excel|powerpoint|presentaci[oó]|diapositiv\w*|full de c[aà]lcul|spreadsheet|slides?|deck|workbook|llibre d'excel)\b`)
+var officeRe = regexp.MustCompile(`(?i)\.(docx|dotx|docm|pptx|potx|pptm|xlsx|xltx|xlsm|pdf|ipynb)\b|\b(jupyter|notebooks?)\b|\b(pdf|word|excel|powerpoint|presentaci[oó]|diapositiv\w*|full de c[aà]lcul|spreadsheet|slides?|deck|workbook|llibre d'excel)\b`)
 
 // OfficeAlHist diu si algun missatge de l'usuari parla de documents
 // d'Office. Un cop surt, la resta de la conversa ho manté (prefix estable).
@@ -108,12 +108,16 @@ const compactWriteDescription = "Write a whole file with the given content: for 
 // skill a un model que normalment no les té.
 const compactOfficeRule = "Office and PDF files: use the office_* and pdf_* tools only when they are in your tool list, and create each file in one call."
 
+// compactNotebookRule és el mateix per a l'eina notebook.
+const compactNotebookRule = "Jupyter notebooks (.ipynb): use the notebook tool when it is in your tool list."
+
 // PromptForModel és PromptFor amb la variant compacta per a models petits.
 func PromptForModel(base, mode string, compact bool) string {
 	p := PromptFor(base, mode)
 	if compact && (mode == ModeCode || mode == "") {
 		p = strings.Replace(p, codeRules, compactCodeRules, 1)
 		p = strings.Replace(p, OfficeDeliveryRules, compactOfficeRule, 1)
+		p = strings.Replace(p, NotebookDeliveryRules, compactNotebookRule, 1)
 	}
 	return p
 }

@@ -261,7 +261,7 @@ func Specs() []llm.ToolSpec {
 	// lsp només hi és si hi ha algun servidor de llenguatge instal·lat
 	// (es mira un cop per procés: el conjunt d'eines no canvia a mitja
 	// sessió).
-	specs = append(specs, backlogToolSpec(), docToolSpec(), memoryToolSpec())
+	specs = append(specs, backlogToolSpec(), docToolSpec(), memoryToolSpec(), notebookSpec)
 	if t, ok := lspToolSpec(); ok {
 		specs = append(specs, t)
 	}
