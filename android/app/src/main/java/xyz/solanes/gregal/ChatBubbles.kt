@@ -407,7 +407,8 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
     val onWall = LocalChatOnWallpaper.current
     val bodyStyle = chatBodyStyle()
     val ownBackground = LocalPal.current.let { pal ->
-        val veil = pal.ink.copy(alpha = if (pal.dark) .10f else .06f)
+        // El blau de la marca, suau: la conversa té color propi sense cridar (abans un vel gris de tinta).
+        val veil = pal.sea.copy(alpha = if (pal.dark) .16f else .10f)
         when {
             look.bubbles == "color" && accent != Color.Unspecified -> windBubbleColor(accent, if (onWall) pal.surface else pal.page)
             onWall -> veil.compositeOver(pal.surface)
@@ -547,6 +548,11 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                     // nou). Abans era text pla fins al done i, en canviar a
                     // markdown, títols, llistes i taules saltaven de mida de cop.
                     if (m.streaming && shownText.isBlank()) TypingCursor(accent)
+                    // Un esborrany (correu, missatge) és una targeta amb Copia i Comparteix a dalt.
+                    // Copia i Comparteix ja són a la capçalera de la targeta: a sota no es repeteixen.
+                    val draftCard = m.kind == "draft" && !m.streaming
+                    if (draftCard) DraftCard(m.text, lang, onCopyText, onCopy)
+                    else
                     // Prémer llarg el text el selecciona per copiar-ne un tros, com a qualsevol app de
                     // missatges; abans obria Comparteix i no es podia triar res (Comparteix és a sota).
                     androidx.compose.foundation.text.selection.SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(GregalChat.blockGap)) { for (b in blocks) {
@@ -595,11 +601,11 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                         if (tsMillis > 0L) Text(receipt, style = GregalType.chatMeta, color = Muted)
                         Spacer(Modifier.weight(1f, fill = false).widthIn(min = 8.dp))
                         // Copia d'un toc, a la vista: abans només s'hi arribava prement llarg i triant-ho a Comparteix.
-                        if (onCopyText != null) IconButton(onClick = onCopyText, modifier = Modifier.size(36.dp).testTag("copy-reply")) {
+                        if (onCopyText != null && !draftCard) IconButton(onClick = onCopyText, modifier = Modifier.size(36.dp).testTag("copy-reply")) {
                             Icon(androidx.compose.material.icons.Icons.Rounded.ContentCopy, contentDescription = tr(lang, "app.vents.copy"),
                                 tint = Tinta.copy(alpha = 0.32f), modifier = Modifier.size(18.dp))
                         }
-                        if (onCopyText != null && onCopy != null) IconButton(onClick = onCopy, modifier = Modifier.size(36.dp).testTag("share-reply")) {
+                        if (onCopyText != null && onCopy != null && !draftCard) IconButton(onClick = onCopy, modifier = Modifier.size(36.dp).testTag("share-reply")) {
                             Icon(androidx.compose.material.icons.Icons.Rounded.Share, contentDescription = tr(lang, "app.vents.share"),
                                 tint = Tinta.copy(alpha = 0.32f), modifier = Modifier.size(18.dp))
                         }

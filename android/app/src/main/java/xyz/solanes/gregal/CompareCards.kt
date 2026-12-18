@@ -110,7 +110,7 @@ internal fun parseFactsSpec(raw: String): FactsSpec? {
 @Composable
 internal fun CompareCard(spec: CompareSpec, link: Color, lang: String) {
     val motion = windMotionEnabled()
-    CardFrame("gregal-compare", "", spec.title, lang) {
+    CardFrame("gregal-compare", "", spec.title, lang, CardKind.Compare) {
         CardTitle(spec.title)
         if (spec.subtitle.isNotEmpty()) Text(spec.subtitle, color = Muted, fontSize = GregalSize.small)
         if (spec.paged) ComparePager(spec, link, lang, motion) else CompareRow(spec, link, lang, motion)
@@ -260,7 +260,7 @@ private fun Modifier.springIn(index: Int, motion: Boolean): Modifier {
 
 @Composable
 internal fun FactsCard(spec: FactsSpec, link: Color, lang: String) {
-    CardFrame("gregal-facts", "", spec.title, lang) {
+    CardFrame("gregal-facts", "", spec.title, lang, CardKind.Facts) {
         if (spec.title.isNotEmpty()) CardTitle(spec.title)
         spec.facts.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

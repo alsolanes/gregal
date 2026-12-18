@@ -262,15 +262,10 @@ internal fun CardActions(actions: List<CardAction>, link: Color) {
     }
 }
 
-private val cardShape = RoundedCornerShape(20.dp)
-
+/** El marc de les targetes riques: el de totes (CardShell.kt), amb el tipus a dalt. */
 @Composable
-internal fun CardFrame(tag: String, image: String, title: String, lang: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(cardShape).background(Superficie).border(1.dp, Line, cardShape).testTag(tag)) {
-        if (image.isNotEmpty()) CardHero(image, title, lang)
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
-    }
-}
+internal fun CardFrame(tag: String, image: String, title: String, lang: String, kind: CardKind? = null, content: @Composable ColumnScope.() -> Unit) =
+    CardShell(tag, kind, lang, top = { if (image.isNotEmpty()) CardHero(image, title, lang) }, content = content)
 
 /** La foto de dalt de la targeta, a tota l'amplada; un toc l'obre gran. Si
  *  no es pot baixar, no hi és (millor res que un forat). */
@@ -291,7 +286,7 @@ internal fun ResultHero(url: String, alt: String, lang: String) = CardHero(url, 
 
 @Composable
 internal fun CardTitle(text: String) =
-    Text(text, color = Ink, fontSize = GregalSize.title, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
+    Text(text, color = Ink, fontSize = GregalSize.large, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
 private fun SubHead(text: String, end: @Composable () -> Unit = {}) {
@@ -315,7 +310,7 @@ private fun Tick(on: Boolean, link: Color, modifier: Modifier = Modifier) {
 @Composable
 private fun RecipeCard(spec: RecipeSpec, link: Color, lang: String) {
     var serves by remember(spec) { mutableIntStateOf(spec.servings) }
-    CardFrame("gregal-recipe", spec.image, spec.title, lang) {
+    CardFrame("gregal-recipe", spec.image, spec.title, lang, CardKind.Recipe) {
         CardTitle(spec.title)
         val meta = listOfNotNull(
             spec.time.takeIf { it.isNotEmpty() }?.let { "⏱ $it" },
@@ -411,7 +406,7 @@ private fun PlanCard(spec: PlanSpec, link: Color, lang: String) {
     var open by remember(spec) { mutableStateOf(false) }
     val show = if (open) spec.items else spec.items.take(4)
     val hidden = spec.items.size > 4 || spec.items.any { it.detail.isNotEmpty() }
-    CardFrame("gregal-plan", spec.image, spec.title, lang) {
+    CardFrame("gregal-plan", spec.image, spec.title, lang, CardKind.Plan) {
         if (spec.kicker.isNotEmpty()) Text(spec.kicker, color = link, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
         CardTitle(spec.title)
         if (spec.subtitle.isNotEmpty()) Text(spec.subtitle, color = Muted, fontSize = GregalSize.small)
@@ -464,7 +459,7 @@ private fun modeIcon(mode: String): ImageVector? = when (mode) {
 @Composable
 private fun RouteCard(spec: RouteSpec, link: Color, lang: String) {
     val uri = LocalUriHandler.current
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(cardShape).background(Superficie).border(1.dp, Line, cardShape).testTag("gregal-route")) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(GregalShape.large).background(Superficie).border(1.dp, Line, GregalShape.large).testTag("gregal-route")) {
         if (spec.image.isNotEmpty()) CardHero(spec.image, spec.title, lang)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text((spec.from + "  →  " + spec.to), color = link, fontSize = GregalSize.label, fontWeight = FontWeight.Bold)
