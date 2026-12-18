@@ -25,3 +25,14 @@ test('at most 4 options, no duplicates, none longer than 60 characters', () => {
   assert.deepEqual(extract('```choices\n' + 'x'.repeat(61) + '\nok\n```'), ['ok']);
 });
 
+
+test('options written as JSON, links or brackets become plain options', () => {
+  const want = ['Sí, fes-ho', 'Ara no'];
+  for (const body of [
+    '- Sí, fes-ho\n- Ara no',
+    '[Sí, fes-ho](si)\n[Ara no](no)',
+    '[Sí, fes-ho]\n[Ara no]',
+    '["Sí, fes-ho", "Ara no"]',
+    '[{"label":"Sí, fes-ho","value":"si"},\n {"label":"Ara no","value":"no"}]',
+  ]) assert.deepEqual(extract('Final.\n\n```choices\n' + body + '\n```'), want, body);
+});

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## v2.1.22 - 2026-12-18 - Vents més fiables i converses més netes
+
+### Vents: respostes més fiables i converses més netes
+
+- **Correu i calendari:** un vent ja no pot dir què tens a la bústia o a l'agenda sense haver-ho mirat en aquell mateix torn. Si ho intenta, ho torna a fer mirant-ho; si no pot, diu que no ho ha comprovat.
+- **Preguntes, no encàrrecs:** «És possible…?» es contesta al xat en lloc d'engegar una feina en segon pla. Una pregunta enviada mentre el vent treballa rep una resposta honesta i la feina la contesta primer.
+- **Errors entenedors:** quan un encàrrec falla es diu per què en una frase, sense adreces ni JSON del proveïdor. Es corregeix el 400 («missing field content») que tombava encàrrecs llargs amb alguns servidors.
+- **Sense text que no toca:** fora els «Ho busco.» enganxats al davant de les respostes, les marques «(res)» i «(no res)», l'etiqueta «Prep: …» dels avisos de cites, l'avís de límit repetit i els informes que començaven en minúscula.
+- **Memòria:** el vent només recorda el que tu li dius de tu i que duri, no un resum de cada conversa ni el que ell mateix havia dit.
+- **Fotos:** ja no surt la foto d'una altra cosa amb el mateix nom (un míssil per a un model d'IA).
+- **Mòbil:** el vent dona enllaços en lloc de camins del servidor o ordres per executar.
+- **Com es veuen les converses:** les notes de seguiment es pleguen en una línia també a l'escriptori i al web; les opcions de resposta surten bé encara que el model les escrigui en JSON, amb enllaços o entre claudàtors; les propostes de desar en diverses línies i les targetes trencades ja no es veuen en cru a l'app.
+
 ## v2.1.21 - 2026-12-18 - Estudi de disseny, molt més complet
 
 ### Estudi de disseny, més a prop d'un editor complet
