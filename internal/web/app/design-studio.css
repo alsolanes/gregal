@@ -139,6 +139,13 @@ dialog.ds-data textarea,dialog.ds-data select{padding:8px 10px;border-radius:var
 dialog.ds-data select option{color:initial}
 dialog.ds-data small{font-size:var(--t1);opacity:.75;line-height:1.4}
 dialog.ds-data small[data-problem]{color:var(--red);opacity:1}
+dialog.ds-help{max-width:720px}
+dialog.ds-help .ds-help-list{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;max-height:62vh;overflow:auto}
+dialog.ds-help h3{margin:10px 0 6px;font-size:var(--t1);opacity:.7;font-weight:600}
+dialog.ds-help dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:var(--t1);line-height:1.35}
+dialog.ds-help dt{font-family:var(--mono,monospace);white-space:nowrap}
+dialog.ds-help dd{margin:0;opacity:.85}
+@media (max-width:640px){dialog.ds-help .ds-help-list{grid-template-columns:1fr}}
 .design-studio .ds-looks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .design-studio .ds-looks button{min-width:0;padding:6px 4px;font-size:var(--t1);border-radius:8px;border:1px solid var(--ds-edge)}
 .design-studio .ds-mine{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
