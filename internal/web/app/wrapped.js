@@ -20,7 +20,6 @@ const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
 };
-export const wrappedEnabled = () => ls.get(KEY_ON, '1') !== '0';
 
 const st = { dialog: null, range: 'week', data: null, card: null, cardWeek: '' };
 

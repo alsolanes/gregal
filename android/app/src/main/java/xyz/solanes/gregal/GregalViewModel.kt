@@ -27,12 +27,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** ID estable del job diari de check-in del company (backend: jobs.json). */
-const val CompanyJobId = "company-checkin-daily"
-
-/** Prompt del job de check-in: el company resumeix i pregunta, curt. */
-const val COMPANY_CHECKIN_PROMPT = "Fes una revisió proactiva i de només lectura del projecte actiu. Consulta els objectius oberts, l’estat documentat dels serveis i les darreres proves o canvis que puguis verificar. No inventis observacions: inclou el fitxer, prova, estat o font que sosté cada afirmació, i acaba amb un únic pas següent recomanat. No modifiquis fitxers, no reiniciïs ni despleguis serveis. Si cal actuar, proposa-ho i espera aprovació explícita. Respon en català, breu i útil."
-
 /** Pantalles de l'app. */
 enum class Screen { Pairing, Chat, Sessions, Goals, Backlog, Jobs, Office, Flows, Automatitzacions, Desat, Notes, Prefs, Retro, Company, Work, Ventet, Carpeta, Preview, Webs, Docs, Activitat, Settings, Feina }
 
