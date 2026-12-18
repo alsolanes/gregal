@@ -624,12 +624,6 @@ fun GregalViewModel.createSection(name: String, firstItem: String? = null, onDon
     pushWindsMeta(GregalApi.WindsMeta(m.favorites, m.sections + GregalApi.WindSection(id, name.trim(), items)), onDone)
 }
 
-/** Esborra una secció sencera (les converses tornen a la llista general). */
-fun GregalViewModel.deleteSection(sectionId: String) {
-    val m = _windsMeta.value
-    pushWindsMeta(GregalApi.WindsMeta(m.favorites, m.sections.filter { it.id != sectionId }))
-}
-
 /** Resumeix l'última conversa (vent o rotllana) a una pàgina de wiki. */
 fun GregalViewModel.summarizeToWiki(wind: String? = null, rotllana: String? = null, onDone: (Boolean) -> Unit = {}) {
     val source = _conn.value; val epoch = companionEpoch

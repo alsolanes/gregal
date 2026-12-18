@@ -114,14 +114,6 @@ internal fun threadSeparatorLabel(
     return "$day · $hm"
 }
 
-/** L'hora curta d'un missatge (09:41), buida si no en porta. */
-internal fun threadTime(ts: Long, zone: TimeZone = TimeZone.getDefault()): String {
-    val ms = tsToMillis(ts)
-    if (ms <= 0L) return ""
-    val c = Calendar.getInstance(zone).apply { timeInMillis = ms }
-    return String.format(Locale.ROOT, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
-}
-
 /**
  * On va el separador local «Una novetat per a tu»: davant del primer
  * missatge de l'assistent que ha arribat després de l'últim que vas veure

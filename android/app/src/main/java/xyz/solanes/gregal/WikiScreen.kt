@@ -36,24 +36,6 @@ import androidx.compose.ui.window.DialogProperties
  * que el xat (Md.kt): taules, ```chart i imatges incloses.
  */
 
-/** La fila «Wiki» de la llista de vents: discreta, una sola, com Programats. */
-@Composable
-internal fun WikiButton(lang: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = SuperficieAlta.copy(alpha = .30f),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.AutoStories, null, tint = Sea, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(tr(lang, "app.wiki.open"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body, modifier = Modifier.weight(1f))
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Muted, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
 @Composable
 internal fun WikiDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Unit) {
     val pages by vm.wikiPages.collectAsState()

@@ -27,7 +27,6 @@
 .notes-empty .vw-primary { display:inline-flex; align-items:center; gap:6px; }
 .notes-empty p { margin:0 0 16px; line-height:1.55; }
 .notes-main { min-width:0; }
-.notes-placeholder { color:var(--faint); padding:60px 0; text-align:center; font-size:var(--t2); }
 .notes-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
 .notes-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-left:auto; }
 /* Esborra: un botó discret com els altres (no l'enllaç d'arxivar del perfil), vermell només en passar-hi. */

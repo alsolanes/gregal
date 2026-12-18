@@ -475,17 +475,6 @@ private fun GregalViewModel.interruptedCompanion(id: String, rotllana: Boolean, 
     store.value = store.value + (id to (kept + PetMsg("system", explanation, kind = "error")))
 }
 
-/** Fase del directe en la llengua de l'app. */
-private fun GregalViewModel.streamPhaseText(phase: String): String = when (phase) {
-    "searching" -> appText("app.vents.streamSearching")
-    "browsing" -> appText("app.vents.streamBrowsing")
-    "scheduling" -> appText("app.vents.streamScheduling")
-    "thinking" -> appText("app.vents.streamThinking")
-    "speaker" -> appText("app.vents.streamSpeaker")
-    "detached" -> appText("app.vents.streamDetached")
-    else -> appText("app.vents.streamWorking")
-}
-
 /**
  * El flux s'ha tallat (has sortit de l'app i el mòbil ha congelat la
  * connexió) però el torn segueix al servidor, que el desa i t'avisa quan
@@ -967,23 +956,6 @@ fun GregalViewModel.transferConversationToServer(kind: String, id: String, memor
     }
 }
 
-fun GregalViewModel.loadPets() {
-    viewModelScope.launch {
-        try {
-            _pets.value = withContext(Dispatchers.IO) { _conn.value.api().getPets() }
-        } catch (e: Exception) { companyError(e) }
-    }
-}
-
-fun GregalViewModel.loadPetChat(petId: String) {
-    viewModelScope.launch {
-        try {
-            val history = withContext(Dispatchers.IO) { _conn.value.api().getPetChat(petId) }
-            _petChat.value = _petChat.value + (petId to history)
-        } catch (e: Exception) { companyError(e) }
-    }
-}
-
 fun GregalViewModel.sendPetMessage(petId: String, text: String) {
     val msg = text.trim()
     if (msg.isEmpty()) return
@@ -998,15 +970,6 @@ fun GregalViewModel.sendPetMessage(petId: String, text: String) {
         } finally {
             _petChatBusy.value = _petChatBusy.value - petId
         }
-    }
-}
-
-fun GregalViewModel.triggerPetCheckin(petId: String) {
-    viewModelScope.launch {
-        try {
-            val c = withContext(Dispatchers.IO) { _conn.value.api().petCheckin(petId) }
-            _petCheckins.value = _petCheckins.value + (petId to c)
-        } catch (e: Exception) { companyError(e) }
     }
 }
 

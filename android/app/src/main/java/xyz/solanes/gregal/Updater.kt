@@ -334,13 +334,6 @@ fun potInstalar(context: Context): Boolean =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.packageManager.canRequestPackageInstalls()
     else true
 
-fun esWifi(context: Context): Boolean {
-    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-    val xarxa = cm.activeNetwork ?: return false
-    val caps = cm.getNetworkCapabilities(xarxa) ?: return false
-    return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-}
-
 /** Canal de notificacions de les actualitzacions (una vegada, a l'arrencada). */
 fun creaCanalActualitzacions(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

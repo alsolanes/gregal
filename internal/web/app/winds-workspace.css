@@ -30,7 +30,6 @@ body.shell-winds .side-scroll { overflow:auto; }
 .vw-project { display:flex; align-items:center; gap:12px; }
 .vw-project span { overflow:hidden; text-overflow:ellipsis; }
 .vw-folder { width:17px; height:17px; margin-inline:.5px; flex:none; }
-.vw-nested { margin-left:18px; font-size:var(--t1)!important; }
 .vw-top { display:flex; align-items:center; flex:none; gap:13px; min-height:56px; padding:0 30px; border-bottom:1px solid var(--line); color:var(--muted); font-size:var(--t2); }
 .vw-separator { color:var(--faint); }
 .vw-top > span:last-of-type { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -41,7 +40,6 @@ body.shell-winds .side-scroll { overflow:auto; }
 .vw-home { display:flex; flex-direction:column; align-items:stretch; padding-top:clamp(36px,9vh,115px); }
 .vw-welcome { text-align:center; margin:0 auto 30px; }
 .vw-welcome > .winds-face { width:65px; height:65px; margin-bottom:7px; }
-.vw-eyebrow { color:var(--muted); font-size:var(--t1); letter-spacing:.1em; margin:5px 0 12px!important; }
 .vw-welcome h1 { color:var(--ink); font:400 clamp(32px,3.6vw,48px)/1.15 Georgia,serif; margin:12px 0 17px; letter-spacing:-.035em; }
 .vw-welcome > p:last-child { color:var(--muted); font-size:var(--t3); margin:0; }
 /* El compositor és el #box de Codi: mateix farcit, radi, vora, fons i anell de focus (la regla
@@ -376,8 +374,6 @@ button.vw-crew-chip { padding:2px 13px 2px 3px; }
 button.vw-prompt { color:var(--muted); }
 button.vw-choice { white-space:normal; text-align:left; }
 .vw-prompts { margin:12px 0 0; gap:8px; }
-.vw-today { margin:48px 0 26px; }
-.vw-today:empty { display:none; }
 .vw-today-head { display:flex; align-items:baseline; justify-content:space-between; margin:0 2px 12px; }
 .vw-today-head h2 { margin:0; font-size:var(--t2); font-weight:600; color:var(--faint); }
 .vw-today-more { display:inline-flex; align-items:center; gap:5px; border:0; border-radius:var(--r-sm,8px); padding:4px 6px; background:transparent; color:var(--muted); font-size:var(--t2)!important; }
@@ -1481,18 +1477,9 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 :is(.vw-message-text,.vw-result-text) blockquote { margin:12px 0; }
 :is(.vw-message-text,.vw-result-text) blockquote > :first-child { margin-top:0; }
 :is(.vw-message-text,.vw-result-text) blockquote > :last-child { margin-bottom:0; }
-.gregal-card ol.gc-timeline { list-style:none; margin:0; padding:0; }
-.gregal-card .gc-timeline li { position:relative; display:flex; gap:16px; padding:0 0 14px 22px; margin:0; }
-.gregal-card .gc-timeline li::before { content:''; position:absolute; left:0; top:7px; width:10px; height:10px; border-radius:50%; background:var(--accent); }
-.gregal-card .gc-timeline li:not(:last-child)::after { content:''; position:absolute; left:4.5px; top:17px; bottom:-7px; width:1px; background:color-mix(in srgb, var(--accent) 50%, transparent); }
-.gregal-card .gc-timeline li:last-child { padding-bottom:0; }
-.gregal-card .gc-time { flex:none; min-width:52px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--accent-hi); }
-.gregal-card .gc-time:empty { display:none; }
 .gregal-card .gc-what { display:flex; flex-direction:column; gap:1px; min-width:0; }
 .gregal-card .gc-what b { font-weight:600; color:var(--ink); }
 .gregal-card .gc-what small { font-size:var(--t2); color:var(--muted); }
-.gregal-card .gc-total { display:flex; justify-content:space-between; align-items:baseline; padding-top:10px; border-top:1px solid var(--line); font-size:var(--t3); color:var(--text); }
-.gregal-card .gc-total b { font-size:var(--t4); font-weight:750; color:var(--ink); }
 .gregal-result .gr-rank { flex:none; min-width:22px; font-size:var(--t2); font-weight:700; color:var(--faint); font-variant-numeric:tabular-nums; }
 /* Galeria: un paràgraf només de fotos. Una, gran; dues o tres, en fila. */
 :is(.vw-message-text,.vw-result-text) .md-gallery { display:grid; gap:6px; margin:12px 0; max-width:560px; }
@@ -1529,11 +1516,9 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .gregal-card .gc-agenda .gc-what b { font-weight:500; font-size:var(--t4); color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .gregal-card .gc-agenda .gc-detail { font-size:var(--t2); color:var(--muted); display:none; }
 .gregal-card .gc-agenda .gc-extra { display:none; }
-.gregal-card .gc-moreitems { font-size:var(--t2); font-weight:650; color:var(--muted); margin-top:-6px; }
 .gregal-card.gc-open .gc-agenda .gc-extra { display:flex; }
 .gregal-card.gc-open .gc-agenda .gc-detail { display:block; }
 .gregal-card.gc-open .gc-agenda .gc-what b { white-space:normal; }
-.gregal-card.gc-open .gc-moreitems { display:none; }
 .gregal-card .gc-budget { display:flex; align-items:center; gap:10px; padding-top:4px; font-size:var(--t3); color:var(--muted); }
 .gregal-card .gc-budget b { color:var(--ink); font-weight:750; }
 .gregal-card .gc-ico { flex:none; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; }
@@ -2009,9 +1994,6 @@ html body .vw-nav-item.vw-nav-channel, html body:is(.shell-winds,.winds-side) #s
 .vw-nav-channel > .winds-face, .vw-thread-solo > .winds-face, .vw-start-row > .winds-face {
   box-sizing:border-box; border-radius:0; background:none; box-shadow:none; }
 html body .vw-nav-channel > .winds-face, html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-nav-channel > .winds-face { width:36px; height:36px; padding:0; flex:0 0 36px; margin-left:-5px; }
-.vw-nav-copy { display:flex; flex-direction:column; min-width:0; line-height:1.25; }
-.vw-nav-name { font-weight:500; color:var(--ink); }
-.vw-nav-role { color:var(--faint); font-size:var(--t1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* La novetat: un punt al final de la fila, no damunt de la cara. */
 html body .vw-nav-channel > .vw-news-dot { position:static; flex:none; margin-left:auto; width:8px; height:8px; box-shadow:none; }
 
@@ -2050,7 +2032,6 @@ body.desktop:not(.mac) .vw-top { padding-right:148px; }
 /* Un vent que treballa (aquí, en un altre fil seu o en un altre client): «Treballant…» en ocre on hi ha la seva
    especialitat, i els mateixos punts que la conversa al final de la fila. Abans no es veia quin vent treballava,
    i mentre un responia semblava que tots estaven ocupats. */
-html body .vw-nav-channel.is-working .vw-nav-role { color:var(--accent); font-weight:500; }
 html body .vw-nav .vw-nav-channel.is-working > .vw-news-dot { display:none; }
 @media(prefers-reduced-motion:no-preference) { .vw-nav-channel.is-working > .winds-face { transform-origin:50% 100%; animation:vw-face-breathe 1.8s ease-in-out infinite; } }
 /* Els encàrrecs acabats, plegats en una línia: no es mengen el fil. */

@@ -30,24 +30,6 @@ import java.time.ZoneId
  * backend (/api/winds/programats); res inventat.
  */
 
-/** La fila «Programats» de la llista de vents: discreta, una sola. */
-@Composable
-internal fun ProgramatsButton(lang: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = SuperficieAlta.copy(alpha = .30f),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Schedule, null, tint = Sea, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(tr(lang, "app.programats.open"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body, modifier = Modifier.weight(1f))
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Muted, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
 /** «dimarts 04:15» — el dia només si no és avui. */
 internal fun programatHora(iso: String, now: java.time.Instant = java.time.Instant.now(), lang: String = "ca"): String {
     if (iso.isBlank()) return ""

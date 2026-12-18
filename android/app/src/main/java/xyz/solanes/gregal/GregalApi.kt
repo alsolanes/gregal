@@ -573,9 +573,6 @@ class GregalApi(val base: String, val token: String) {
     /** Una imatge que ha fet un vent (VentsImages.kt): la ruta ja validada. */
     fun windImage(path: String): ByteArray = download(path)
 
-    /** Proveïdors: llista del servidor amb estat de clau (emmascarada). */
-    fun getProviders(): List<ProviderInfo> = getProvidersAndImages().first
-
     /** Proveïdors i d'on surten les imatges (null si el servidor no ho diu). */
     fun getProvidersAndImages(): Pair<List<ProviderInfo>, ImagesSetting?> {
         val r = exec("/api/providers", "GET")
@@ -625,9 +622,6 @@ class GregalApi(val base: String, val token: String) {
 
     /** Pla read-only: /api/plan {"task"} → text del pla. */
     fun postPlan(task: String): String = postAs<PlanDto>("/api/plan", JSONObject(planPayload(task))).plan
-
-    /** Checkpoints del journal: GET /api/checkpoints → llista. */
-    fun getCheckpoints(): List<CheckpointInfo> = parseCheckpoints(read("/api/checkpoints"))
 
     /** Desfés-ho tot: POST /api/rewind → resum. */
     fun postRewind(): String = postAs<SummaryDto>("/api/rewind", JSONObject()).summary
@@ -734,36 +728,8 @@ class GregalApi(val base: String, val token: String) {
 
     // ---- Mode company (estil Dot): memòria personal + check-ins ----
 
-    fun getCompany(): CompanyState = CompanyState.parse(read("/api/companion/memory"))
-
-    fun companyAccept(fact: String): CompanyState {
-        val o = postAs<NotesDto>("/api/companion/memory", JSONObject(CompanionRequests.accept(fact)))
-        return CompanyState(state = "none", facts = emptyList(), notes = o.notes)
-    }
-
-    fun companyDismiss(): CompanyState {
-        post("/api/companion/memory", JSONObject(CompanionRequests.dismiss()))
-        return CompanyState(state = "none", facts = emptyList(), notes = emptyList())
-    }
-
-    fun companyForget(term: String): CompanyState {
-        val o = postAs<NotesDto>("/api/companion/memory", JSONObject(CompanionRequests.forget(term)))
-        return CompanyState(state = "none", facts = emptyList(), notes = o.notes)
-    }
-
-    fun companyCheckin(): CompanyCheckin =
-        CompanyCheckin.parse(read("/api/companion/checkin", "POST", "{}"))
-
-    fun getPets(): List<Pet> = Pet.parse(read("/api/companion/pets"))
-
-    fun petCheckin(petId: String): PetCheckin =
-        PetCheckin.parse(read("/api/companion/checkin", "POST", JSONObject(PetRequests.checkin(petId)).toString()))
-
     fun petChat(petId: String, message: String): String =
         postAs<ReplyTextDto>("/api/companion/chat", JSONObject(PetRequests.chat(petId, message))).reply
-
-    fun getPetChat(petId: String): List<GregalViewModel.PetMsg> =
-        getAs<HistoryDto>("/api/companion/chat?pet=$petId").history.map { it.toPetMsg() }
 
     fun getWinds(): List<Wind> = Wind.parse(getWindsRaw())
 
@@ -1116,8 +1082,6 @@ class GregalApi(val base: String, val token: String) {
     fun avuiAction(id: String, action: String): Boolean =
         postAs<OkDto>("/api/winds/avui", JSONObject().put("id", id).put("action", action)).ok ?: false
 
-    fun avuiSettings(): AvuiSettings = AvuiJson.settings(read("/api/winds/avui/settings"))
-
     /** Desa la configuració; [tune] null = no el toquis. */
     fun saveAvuiSettings(s: AvuiSettings, tune: String? = null): AvuiSettings {
         val body = JSONObject().put("quiet_from", s.quietFrom).put("quiet_to", s.quietTo).put("level", s.level)
@@ -1446,8 +1410,6 @@ class GregalApi(val base: String, val token: String) {
         return o.history.map { it.toPetMsg() } to o.busy
     }
 
-    fun getWindChat(windId: String): List<GregalViewModel.PetMsg> = getWindThread(windId).second
-
     fun chatPage(group: Boolean, id: String, session: String = "", before: Int = 0, anchor: String = ""): Pair<String, List<GregalViewModel.PetMsg>> {
         val path = if (group) "/api/winds/rotllana?rotlla=$id" else windThreadPath("/api/winds/chat?wind=$id", session)
         val cursor = if (before > 0) "&before=$before&anchor=" + java.net.URLEncoder.encode(anchor, "UTF-8") else ""
@@ -1505,8 +1467,6 @@ class GregalApi(val base: String, val token: String) {
     data class WindsMeta(
         val favorites: List<String>, val sections: List<WindSection>,
     ) {
-        fun isFavorite(key: String): Boolean = key in favorites
-        fun sectionOf(key: String): WindSection? = sections.firstOrNull { s -> key in s.items }
     }
 
     /**

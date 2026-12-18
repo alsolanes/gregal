@@ -32,7 +32,8 @@ import java.io.File
 class SessionTreeUiTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private val now = java.time.ZonedDateTime.now().withNano(0)
+    // Final del dia d'avui, no l'hora real: «fa 6 hores» ha de ser avui també de matinada.
+    private val now = java.time.ZonedDateTime.now().withHour(23).withMinute(0).withSecond(0).withNano(0)
     private fun at(hours: Long) = now.minusHours(hours).toInstant().toString()
     /** El «when» del servidor (dia-mes hora:minut), que és el que llegeix `ago`. */
     private fun moment(hours: Long) = now.minusHours(hours).format(java.time.format.DateTimeFormatter.ofPattern("dd-MM HH:mm"))

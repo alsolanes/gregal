@@ -802,43 +802,6 @@ internal fun windStateLabel(lang: String, mood: WindMood, busy: Boolean): String
     else -> if (busy) tr(lang, "app.vents.gridThinking") else null
 }
 
-/** Una sola fila de mascotes: les converses sempre queden al primer viewport. */
-@Composable
-internal fun VentsCrew(
-    lang: String, winds: List<Wind>, busy: Set<String>,
-    live: Map<String, WindLive> = emptyMap(), news: Set<String> = emptySet(), onOpen: (Wind) -> Unit,
-) {
-    LazyRow(
-        modifier = Modifier.fillMaxWidth().testTag("vents-strip"),
-        // Columnes de 78 dp: la cinquena mascota treu mitja cara pel marge i
-        // convida a lliscar (abans només en sobresortia un tros d'etiqueta).
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        items(winds, key = { it.id }) { w ->
-            val thinking = w.id in busy
-            val mood = when {
-                thinking -> live[w.id]?.mood ?: WindMood.THINKING
-                w.id in news -> WindMood.NEWS
-                else -> WindMood.IDLE
-            }
-            Column(
-                Modifier.width(78.dp).clip(RoundedCornerShape(18.dp))
-                    .clickable { onOpen(w) }.semantics { contentDescription = w.name }
-                    .padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                WindHalo(Color(w.argb), w.faceStyle, size = 64, mood = mood, online = false, showKit = true)
-                Text(w.name, color = Ink, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                windStateLabel(lang, mood, thinking)?.let {
-                    Text(it, color = Muted, fontSize = GregalSize.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
-}
-
 /**
  * Primer cop (o compte nou): es pot programar sense crear cap vent. Un toc posa la
  * colla del dia a dia (compres, llibres, esports, música i organització) i

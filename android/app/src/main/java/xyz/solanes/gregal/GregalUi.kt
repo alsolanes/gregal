@@ -134,21 +134,6 @@ fun GregalTopBar(
     )
 }
 
-/** Etiqueta de secció, en minúscula com l'escriptori, amb acció opcional a la dreta. */
-@Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text, style = GregalType.overline, color = Faint,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        action?.invoke()
-    }
-}
-
 /** Targeta opaca amb vora fina; clicable si cal (i amb pulsació llarga). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

@@ -286,25 +286,6 @@ private fun OpeningIntro(lang: String, name: String, assistant: String, showBelo
     }
 }
 
-/**
- * La capçalera del xat a la portada: la cara petita del Ventet, el nom i què
- * està fent. Discreta, perquè la lluïssor i el fil ja diuen on ets.
- */
-@Composable
-internal fun HomeThreadHeader(lang: String, name: String, accent: Color, style: WindStyle, working: Boolean) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        WindHalo(accent, style, size = 30, mood = if (working) WindMood.THINKING else WindMood.IDLE, online = false)
-        Column {
-            Text(name, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
-            Text(tr(lang, if (working) "app.cap.thinking" else "app.cap.role"), color = Muted, fontSize = GregalSize.caption)
-        }
-    }
-}
-
 /** El compositor de l'inici: una pastilla gran amb el botó d'enviar rodó, l'ombra suau i l'anell en escriure. */
 @Composable
 internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, busy: Boolean,
@@ -384,63 +365,6 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
                 else -> Icon(Icons.Rounded.ArrowUpward, null, tint = if (can) SendFg else Muted, modifier = Modifier.size(20.dp))
             }
         }
-    }
-}
-
-@Composable
-internal fun TodaySection(lang: String, cards: List<TodayCard>, brief: GregalViewModel.TodayBrief? = null, briefWind: Wind? = null, onBrief: () -> Unit = {}) {
-    if (cards.isEmpty() && brief == null) return
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp).testTag("ask-today"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(askCopy(lang, "today"), color = Muted, style = GregalType.overline,
-            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
-        if (brief != null) TodayBriefView(lang, brief, briefWind, onBrief)
-        cards.filter { brief == null || it.key != "briefing" }.forEach { c -> TodayCardView(c) }
-    }
-}
-
-/** El resum del matí, escrit pel vent, a dalt de tot: com el «què tens avui» dels grans assistents. */
-@Composable
-private fun TodayBriefView(lang: String, b: GregalViewModel.TodayBrief, wind: Wind?, onClick: () -> Unit) {
-    val accent = wind?.let { Color(it.argb) } ?: Sea
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(SuperficieAlta.copy(alpha = .5f))
-            .clickable(onClick = onClick).padding(16.dp).testTag("ask-brief"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (wind != null) WindHalo(accent, wind.faceStyle, size = 26, mood = WindMood.HAPPY, online = false, showKit = false)
-            else Text("☀", fontSize = GregalSize.large)
-            Column {
-                Text(askCopy(lang, "briefAt").format(b.at), color = Muted, fontSize = GregalSize.label)
-                if (b.windName.isNotBlank()) Text(b.windName, color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        Text(speakableText(b.text), color = Ink, fontSize = GregalSize.body, lineHeight = 20.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun TodayCardView(c: TodayCard) {
-    val accent = c.wind?.let { Color(it.argb) } ?: Sea
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(if (c.soft) accent.copy(alpha = .08f).compositeOverSafe(SuperficieAlta.copy(alpha = .35f)) else SuperficieAlta.copy(alpha = .5f))
-            .border(1.dp, Line, RoundedCornerShape(20.dp))
-            .clickable(onClick = c.onClick).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Superficie), contentAlignment = Alignment.Center) {
-            if (c.wind != null) WindHalo(Color(c.wind.argb), c.wind.faceStyle, size = 34, mood = WindMood.IDLE, online = false, showKit = false)
-            else Text(c.glyph, fontSize = GregalSize.large, color = Ink)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(c.kicker, color = Muted, fontSize = GregalSize.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(c.title, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
-            if (c.sub.isNotBlank()) Text(c.sub, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Muted.copy(alpha = .7f), modifier = Modifier.size(18.dp))
     }
 }
 

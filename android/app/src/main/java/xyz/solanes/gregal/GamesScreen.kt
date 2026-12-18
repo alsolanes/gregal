@@ -65,21 +65,6 @@ internal fun parseFootball(o: JSONObject): FbState {
 internal fun hexColor(h: String, fallback: Color): Color = try { Color(android.graphics.Color.parseColor(h)) } catch (_: Exception) { fallback }
 
 @Composable
-internal fun GamesRow(lang: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = SuperficieAlta.copy(alpha = .5f),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("🏈", fontSize = GregalSize.title)
-            Column(Modifier.weight(1f)) {
-                Text(tr(lang, "app.games.title"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
-                Text(tr(lang, "app.games.row"), color = Muted, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
 internal fun GamesDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Unit) {
     val conn by vm.conn.collectAsState()
     val scope = rememberCoroutineScope()

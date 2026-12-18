@@ -41,27 +41,3 @@ internal fun wordSafeCut(text: String, n: Int): Int {
     return if (end - i > LONG_WORD) end else i
 }
 
-/** El text que es veu: persegueix [target] fotograma a fotograma mentre [enabled]. */
-@Composable
-internal fun rememberPacedText(target: String, enabled: Boolean): String {
-    var shown by remember { mutableIntStateOf(if (enabled) 0 else target.length) }
-    val latest by rememberUpdatedState(target)
-    LaunchedEffect(enabled) {
-        if (!enabled) return@LaunchedEffect
-        var exact = shown.toFloat()
-        var last = 0L
-        while (true) {
-            androidx.compose.runtime.withFrameNanos { now ->
-                val t = latest
-                if (exact > t.length) exact = t.length.toFloat()
-                if (last != 0L) exact += pacedStep(t.length - exact, now - last)
-                last = now
-                var n = wordSafeCut(t, exact.toInt())
-                // No partir un parell de substitució (emoji) pel mig.
-                if (n in 1 until t.length && Character.isHighSurrogate(t[n - 1])) n--
-                if (n != shown) shown = n
-            }
-        }
-    }
-    return if (enabled) target.take(shown.coerceAtMost(target.length)) else target
-}

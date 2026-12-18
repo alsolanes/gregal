@@ -85,29 +85,6 @@ internal fun feinesAcabades(abans: List<WindTask>, ara: List<WindTask>): List<Wi
     return ara.latestWork().filter { it.id in enMarxa && !it.running }
 }
 
-@Composable
-internal fun FeinesButton(lang: String, running: Int, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = SuperficieAlta.copy(alpha = .30f),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Construction, null, tint = Sea, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(tr(lang, "app.feines.title"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body, modifier = Modifier.weight(1f))
-            if (running > 0) {
-                CircularProgressIndicator(Modifier.size(14.dp), color = Sea, strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(tr(lang, "app.feines.running", running), color = Sea, fontSize = GregalSize.small)
-                Spacer(Modifier.width(8.dp))
-            }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Muted, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
 /**
  * Feina, una destinació de la barra de baix: tot el que Gregal fa per tu.
  * T'espera (permisos i preguntes, les mateixes targetes del fil), Ara (el que

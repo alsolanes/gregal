@@ -146,24 +146,6 @@ fun tideGauge(pct: Int, width: Int, frame: Int): String {
     return String(out)
 }
 
-/**
- * La línia d'horitzó: l'onada s'esmorteeix cap als extrems (cim `≋` al
- * centre, calma a les vores) en comptes d'una filera massissa. Port de
- * `waveLine`.
- */
-fun waveLineChars(width: Int): String {
-    if (width < 4) return ""
-    val mid = (width - 1) / 2f
-    val out = CharArray(width) { ' ' }
-    for (i in 0 until width) {
-        val t = if (mid > 0f) abs(i - mid) / mid else 1f
-        for ((upto, ch) in swellSteps) {
-            if (t < upto) { out[i] = ch; break }
-        }
-    }
-    return String(out)
-}
-
 /** Durada del torn en curt, com al TUI: `7s`, `2m04s`, `1h05m`. */
 fun elapsedShort(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
@@ -180,30 +162,6 @@ fun contextPct(used: Int, window: Int): Int {
 }
 
 // --- Composables ---------------------------------------------------------
-
-/**
- * L'onada que passa a la capçalera: només es mou mentre hi ha feina (regla
- * de la identitat). En repòs pinta la línia quieta.
- */
-@Composable
-fun TideLine(width: Int, working: Boolean, modifier: Modifier = Modifier) {
-    if (width <= 0) return
-    var frame by remember { mutableIntStateOf(0) }
-    if (working) {
-        LaunchedEffect(Unit) {
-            while (true) { delay(130); frame++ }
-        }
-    }
-    val run = remember(width, frame, working) {
-        if (working) tideLine(width, frame) else waveLineChars(width)
-    }
-    Text(
-        run, modifier,
-        color = if (working) SeaClara else LocalPal.current.lineHi,
-        fontFamily = FontFamily.Monospace, fontSize = GregalSize.label,
-        maxLines = 1, softWrap = false,
-    )
-}
 
 /** La cresta que llisca per sobre d'una etiqueta (TREBALLANT). */
 @Composable
@@ -230,50 +188,6 @@ fun ShimmerText(text: String, modifier: Modifier = Modifier, size: Int = 14) {
         modifier, fontFamily = FontFamily.Monospace, fontSize = size.sp,
         fontWeight = FontWeight.SemiBold, maxLines = 1,
     )
-}
-
-/**
- * El mesurador que batega: barra de context en glifs, amb els llindars del
- * TUI (≥50% arena, ≥80% vermell i batec). Si el rol no declara finestra
- * s'amaga: no s'inventa cap percentatge.
- */
-@Composable
-fun TideGaugeBar(used: Int, window: Int, cells: Int = 8, modifier: Modifier = Modifier) {
-    // Sense finestra no s'inventa cap percentatge, i sense res consumit no
-    // s'ensenya res: una filera de punts buida semblava una línia perduda.
-    if (window <= 0 || used <= 0) return
-    val pct = contextPct(used, window)
-    if (pct < 1) return
-    // Només batega quan ja és un avís (≥ 80%); per sota, estàtic: abans
-    // recomponia cada 120 ms per sempre amb qualsevol consum.
-    val pulse = pct >= 80
-    var frame by remember { mutableIntStateOf(0) }
-    LaunchedEffect(pulse) {
-        if (!pulse) { frame = 0; return@LaunchedEffect }
-        while (true) { delay(500); frame++ }
-    }
-    val col = when {
-        pct >= 80 -> Red
-        pct >= 50 -> Sand
-        else -> Sea
-    }
-    // Una barra fina amb el percentatge: la filera de glifs semblava un
-    // error de renderitzat amb poc consum.
-    val alpha = if (pulse && frame % 2 == 1) 0.55f else 1f
-    val track = Line
-    val fill by androidx.compose.animation.core.animateFloatAsState(pct / 100f, label = "context")
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.foundation.Canvas(Modifier.width((cells * 7).dp).height(4.dp)) {
-            val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2, size.height / 2)
-            drawRoundRect(track, cornerRadius = r)
-            drawRoundRect(col.copy(alpha = alpha), size = size.copy(width = size.width * fill.coerceIn(0.03f, 1f)), cornerRadius = r)
-        }
-        Spacer(Modifier.width(6.dp))
-        Text(
-            "$pct%", color = if (pct >= 50) col else Faint, fontSize = GregalSize.label,
-            fontWeight = if (pct >= 80) FontWeight.Bold else FontWeight.Medium,
-        )
-    }
 }
 
 /**
@@ -411,33 +325,3 @@ fun Modifier.frostGlass(frost: Frost?): Modifier {
     }
 }
 
-/** Etiqueta d'estat amb la cresta lliscant i el rellotge del torn. */
-@Composable
-fun WorkingStrip(t0: Long, lang: String = "ca", modifier: Modifier = Modifier) {
-    var now by remember { mutableIntStateOf(0) }
-    LaunchedEffect(t0) {
-        while (true) { delay(1000); now++ }
-    }
-    val ms = if (t0 > 0) System.currentTimeMillis() - t0 else 0L
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        ShimmerText(tr(lang, "app.chat.workingCaps"))
-        if (t0 > 0) {
-            Spacer(Modifier.width(7.dp))
-            Text("·", color = LocalPal.current.lineHi, fontSize = GregalSize.caption)
-            Spacer(Modifier.width(7.dp))
-            Text(
-                elapsedShort(ms), color = Muted,
-                fontFamily = FontFamily.Monospace, fontSize = GregalSize.caption,
-            )
-            // `now` només hi és perquè el recompose cada segon.
-            if (now < 0) Spacer(Modifier.size(0.dp))
-        }
-    }
-}
-
-/** Color del text segons el to semàntic de la resposta. */
-internal fun toColor(tone: String, pal: GregalPalette): Color = when (tone) {
-    "ok" -> pal.green
-    "err" -> pal.red
-    else -> pal.muted
-}

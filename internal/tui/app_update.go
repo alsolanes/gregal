@@ -516,69 +516,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case mcpPromptMsg:
 		return m.onMCPPrompt(msg)
 	case serviceStatusMsg:
-		if msg.err != nil {
-			m.serviceClient = nil
-			m.serviceStatus = "desconnectat"
-			m.serviceTurn = false
-			m.serviceRunID = 0
-			m.push(systemLine(T("app.servei") + ": " + msg.err.Error()))
-			return m, nil
-		}
-		m.serviceClient = msg.client
-		m.serviceStatus = "connectat " + msg.health.InstanceID
-		m.serviceGeneration++
-		m.serviceCursor = 0
-		m.serviceSession = "default"
-		m.serviceStream = msg.health.Capabilities["event_stream"]
-		m.serviceTurn = false
-		m.serviceRunID = 0
-		m.push(systemLine(T("app.serveiConnectat") + msg.health.InstanceID))
-		return m, m.serviceEventsCmd()
+		return m.onServiceStatusMsg(msg)
 	case serviceEventsMsg:
-		if msg.generation != m.serviceGeneration {
-			return m, nil
-		}
-		if msg.err != nil {
-			if msg.stream && errors.Is(msg.err, serviceclient.ErrEventsStreamUnsupported) {
-				// Servidors antics poden anunciar events durables però no tenir
-				// encara la variant SSE; el cursor es conserva i passem a polling.
-				m.serviceStream = false
-				return m, m.pollServiceEvents()
-			}
-			// Una desconnexió temporal no desfà la negociació: el següent tick
-			// torna a provar amb el mateix client, cursor i stream.
-			if m.serviceClient != nil {
-				return m, m.serviceEventsCmd()
-			}
-			return m, nil
-		}
-		for _, e := range msg.page.Events {
-			if e.ID <= m.serviceCursor {
-				continue
-			}
-			m.pushServiceEvent(e)
-			if e.ID > m.serviceCursor {
-				m.serviceCursor = e.ID
-			}
-		}
-		if msg.page.Next > m.serviceCursor {
-			m.serviceCursor = msg.page.Next
-		}
-		return m, m.serviceEventsCmd()
+		return m.onServiceEventsMsg(msg)
 	case serviceSubmitMsg:
-		if msg.err != nil {
-			// El servei no ha acceptat el missatge: res silenciós. El torn
-			// no corre enlloc i l'usuari pot reenviar o /connect.
-			m.serviceTurn = false
-			m.status = T("barra.llest")
-			m.push(warnStyle.Render(T("app.servei") + ": " + msg.err.Error()))
-			return m, nil
-		}
-		m.serviceRunID = msg.run.ID
-		if msg.run.State == "running" {
-			m.status = T("est.serveiExecutant")
-		}
-		return m, m.serviceEventsCmd()
+		return m.onServiceSubmitMsg(msg)
 	case serviceCancelMsg:
 		if msg.err != nil {
 			m.push(systemLine(T("app.servei") + ": " + msg.err.Error()))
@@ -587,364 +529,48 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case streamTickMsg:
-		m.spin++
-		if m.stream != nil {
-			text, think, _ := m.stream.snapshot()
-			// El text del model es pinta com a markdown a mesura que
-			// arriba: títols, llistes i codi es llegeixen des del primer
-			// moment. Abans era una cua de 160 caràcters retallada per
-			// l'esquerra, que amb paràgrafs ballava i no es podia llegir.
-			// El pensament i els avisos segueixen al rail, que és feina.
-			shown := ""
-			if text != "" {
-				shown = m.textEnViu(text)
-			} else if think != "" {
-				// El pensament en directe va al rail de feina, com la resta:
-				// així no es confon amb el principi d'una resposta.
-				shown = workRail(pensamentEnViu(think, m.vp.Width))
-			} else if n := m.stream.getNote(); n != "" {
-				// El proveïdor no respon i el client reintenta: dir-ho.
-				shown = workRail(warnStyle.Render("◌ " + n))
-			} else if sil := m.stream.silenci(); sil >= esperaMuda {
-				// Ni un byte en tota aquesta estona. Sense això, la pantalla
-				// deia «escrivint…» durant minuts amb el motor d'inferència
-				// caigut darrere d'un gateway, i semblava que el TUI s'havia
-				// penjat. Ara diu què passa, quant fa i com sortir-ne.
-				shown = workRail(warnStyle.Render(fmt.Sprintf("◌ "+T("est.proveidorMut"), int(sil.Seconds()))))
-			}
-			if shown != "" && shown != m.streamShown {
-				m.streamShown = shown
-				m.lines[m.streamLine] = shown
-				m.refresh()
-			}
-		}
-		// Batec permanent: ràpid amb feina, suau en repòs. Mai no es
-		// deixa morir (abans moria i la pàgina inicial quedava morta).
-		if m.busy || m.agentActive {
-			if m.turnStart.IsZero() {
-				m.turnStart = time.Now()
-				m.intencio = ""
-				m.syncColumna()
-			}
-			return m, tick()
-		}
-		if !m.turnStart.IsZero() {
-			m.turnStart = time.Time{}
-			m.intencio = ""
-			m.syncColumna()
-		}
-		// Missatges encuats mentre hi havia feina: s'envien ara.
-		if mm, cmd := m.drainQueue(); cmd != nil {
-			return mm, tea.Batch(cmd, tickIdle())
-		} else {
-			m = mm.(Model)
-		}
-		return m, tickIdle()
+		return m.onStreamTickMsg(msg)
 
 	case streamDoneMsg:
-		m.busy = false
-		m.cancel = nil
-		m.stream = nil
-		m.streamShown = ""
-		if m.cancelRequested {
-			m.cancelRequested = false
-			m.lines[m.streamLine] = systemLine(T("est.respostaCancel"))
-			m.refresh()
-			m.status = T("barra.llest")
-			return m, nil
-		}
-		if msg.err != nil {
-			// Error de finestra en una crida sense eines (síntesi/extensió):
-			// el camí d'agent ja el gestiona, però aquest no. Aprenem la
-			// mida real i fem lloc perquè el proper torn no torni a petar.
-			if ok, actualCtx := agent.ParseContextExceeded(msg.err); ok {
-				if actualCtx > 0 {
-					if rcfg, ok := m.cfg.Roles[m.role]; ok {
-						agent.LearnWindow(m.cfg.Providers[rcfg.Provider].BaseURL, rcfg.Model, actualCtx)
-						rcfg.ContextWindow = actualCtx
-						m.cfg.Roles[m.role] = rcfg
-					}
-				}
-				if m.torn != nil && len(m.torn.Hist) > agent.KeepRecentOnCompact+1 {
-					abans, ara := m.torn.Retalla()
-					m.lines[m.streamLine] = systemLine(fmt.Sprintf(
-						T("app.contextExcedit"),
-						abans, ara))
-					m.refresh()
-					m.status = T("barra.llest")
-					return m, nil
-				}
-			}
-			m.lines[m.streamLine] = systemLine("error: " + msg.err.Error())
-			m.refresh()
-			m.status = "error"
-			return m, nil
-		}
-		if msg.promptTokens > 0 {
-			m.promptEst = msg.promptTokens
-		}
-		m.tokCached += msg.cachedTokens
-		if strings.TrimSpace(msg.reply) == "" {
-			// Cap client ha de pintar mai un torn en blanc: si no hi ha
-			// resposta, s'ha de dir. (El cas normal ja arriba com a error
-			// des del client; això és la xarxa de seguretat.)
-			m.lines[m.streamLine] = systemLine(T("app.senseResposta"))
-		} else {
-			m.lines[m.streamLine] = m.md(msg.reply)
-		}
-		if msg.think > 0 {
-			m.push(thinkLine(fmt.Sprintf(T("app.haPensat"), llm.FmtCount(msg.think))))
-		}
-		m.refresh()
-		if strings.TrimSpace(msg.reply) != "" {
-			m.convo = append(m.convo, llm.Message{Role: "assistant", Content: msg.reply})
-		}
-		tools.Active.MarkConvo(len(m.convo))
-		if m.mode == agent.ModeGoal {
-			// En mode objectiu, la resposta pot portar el bloc ```goal.
-			m.recordGoal(msg.reply)
-		}
-		m.usedTokens += m.promptEst + llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: msg.reply}})
-		m.tokUp += m.promptEst
-		m.tokDown += llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: msg.reply}})
-		if m.autoVerify() && m.turnDidRealWork() {
-			m.busy = true
-			m.status = T("est.verificant")
-			cmd, cancel := m.sendVerify()
-			m.cancel = cancel
-			m.cancelRequested = false
-			return m, cmd
-		}
-		m.status = T("barra.llest")
-		return m.maybeCompactCmd(false)
+		return m.onStreamDoneMsg(msg)
 
 	case parallelDoneMsg:
-		m.busy = false
-		m.cancel = nil
-		m.status = T("barra.llest")
-		if m.cancelRequested {
-			m.cancelRequested = false
-			m.push(systemLine(T("app.compCancel")))
-			return m, nil
-		}
-		m.usedTokens += m.promptEst * len(msg.results)
-		m.tokUp += m.promptEst * len(msg.results)
-		var combined strings.Builder
-		for _, result := range msg.results {
-			label := fmt.Sprintf("◆ %s · %s/%s", result.role, result.provider, result.model)
-			m.push(headStyle.Render(label))
-			if result.err != nil {
-				m.push(badStyle.Render("error: " + result.err.Error()))
-				fmt.Fprintf(&combined, "%s: ERROR: %s\n\n", result.role, result.err)
-				continue
-			}
-			if strings.TrimSpace(result.reply) == "" {
-				m.push(dimStyle.Render(T("app.buida")))
-				fmt.Fprintf(&combined, T("app.rolBuit"), result.role)
-				continue
-			}
-			m.push(m.md(result.reply))
-			fmt.Fprintf(&combined, "%s (%s/%s):\n%s\n\n", result.role, result.provider, result.model, result.reply)
-			m.tokDown += llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: result.reply}})
-		}
-		if combined.Len() > 0 {
-			m.convo = append(m.convo, llm.Message{Role: "assistant", Content: strings.TrimSpace(combined.String())})
-			tools.Active.MarkConvo(len(m.convo))
-		}
-		m.push(dimStyle.Render(T("app.compFeta")))
-		return m.maybeCompactCmd(false)
+		return m.onParallelDoneMsg(msg)
 
 	case compactDoneMsg:
 		return m.handleCompactDone(msg)
 	case bashDoneMsg:
-		m.busy = false
-		m.status = T("barra.llest")
-		m.refreshGitBranch()
-		if msg.err != nil {
-			m.push(systemLine("$ " + msg.cmd + " → error: " + msg.err.Error()))
-			return m, nil
-		}
-		m.push(systemLine("$ " + msg.cmd))
-		m.push(capText(msg.out, 4000))
-		return m, nil
+		return m.onBashDoneMsg(msg)
 
 	case opDoneMsg:
-		m.busy = false
-		m.cancel = nil
-		m.status = T("barra.llest")
-		m.refreshGitBranch()
-		if msg.err != nil {
-			m.push(systemLine(msg.desc + " → error: " + msg.err.Error()))
-		} else {
-			m.push(okStyle.Render("✓ " + msg.desc))
-			if strings.TrimSpace(msg.out) != "" {
-				m.push(capText(msg.out, 4000))
-			}
-		}
-		if msg.next != nil {
-			return m.Update(msg.next(msg.out, msg.err))
-		}
-		return m, nil
+		return m.onOpDoneMsg(msg)
 
 	case agentStepMsg:
-		m.cancel = nil
-		m.stream = nil
-		m.streamShown = ""
-		if m.cancelRequested {
-			return m.cancellaTorn()
-		}
-		if m.planning {
-			return m.passPla(msg)
-		}
-		if m.torn == nil || m.torn.Acabat() {
-			// Un missatge endarrerit d'un torn ja tancat no el pot
-			// reobrir ni repetir-ne el resum.
-			return m, nil
-		}
-		m.comptaTokens(msg.promptTokens, msg.cachedTokens, msg.content, msg.calls)
-		if len(msg.calls) > 0 {
-			if f := primeraFrase(msg.content); f != "" {
-				m.intencio = f
-			}
-		}
-		if msg.fb == "" && msg.err == nil {
-			// P14: els tokens reals del prompt calibren l'estimació.
-			m.torn.CalibraPrompt(msg.promptTokens)
-		}
-		if msg.fb != "" {
-			// Aquest avís és dels que no es poden perdre: si respon el model
-			// de reserva vol dir que el que havies triat no ha funcionat, i
-			// la resposta pot ser més lenta o pitjor. Abans anava en gris
-			// apagat i es perdia al rotlle: exactament el cas en què més
-			// importa saber-ho.
-			m.push(warnStyle.Render("⚠ " + T("app.fallback") + msg.fb))
-		}
-		// El text que el model ha escrit abans de cridar eines es queda
-		// pintat tal com s'ha llegit. Si no n'hi ha cap, la fila del bloc
-		// de feina no diu res i es treu: abans hi quedava un «◌
-		// escrivint…» per sempre. Si el pas porta la resposta final,
-		// pinta() hi escriurà a sobre.
-		if m.streamLine >= 0 && m.streamLine < len(m.lines) {
-			if strings.TrimSpace(msg.content) == "" {
-				m.esborraLinia(m.streamLine)
-			} else {
-				m.lines[m.streamLine] = m.md(msg.content)
-			}
-		}
-		m.pinta(m.torn.RepPasCapturat(msg.content, msg.raonament, msg.calls, msg.err))
-		return m.avanca()
+		return m.onAgentStepMsg(msg)
 
 	case windowsMsg:
 		return m, nil
 
 	case agentSintesiMsg:
-		m.cancel = nil
-		m.stream = nil
-		m.streamShown = ""
-		if m.cancelRequested {
-			return m.cancellaTorn()
-		}
-		if m.planning {
-			return m.passPlaFinal(msg), nil
-		}
-		if m.torn == nil || m.torn.Acabat() {
-			// Un missatge endarrerit d'un torn ja tancat no el pot
-			// reobrir ni repetir-ne el resum.
-			return m, nil
-		}
-		m.comptaTokens(0, 0, msg.text, nil)
-		m.pinta(m.torn.RepSintesi(msg.text, msg.err))
-		return m.avanca()
+		return m.onAgentSintesiMsg(msg)
 
 	case agentCompactMsg:
-		m.cancel = nil
-		if m.cancelRequested {
-			return m.cancellaTorn()
-		}
-		if m.torn == nil || m.torn.Acabat() {
-			// Un missatge endarrerit d'un torn ja tancat no el pot
-			// reobrir ni repetir-ne el resum.
-			return m, nil
-		}
-		m.pinta(m.torn.RepCompactacio(msg.room))
-		return m.avanca()
+		return m.onAgentCompactMsg(msg)
 
 	case agentExtensioMsg:
-		m.cancel = nil
-		if m.cancelRequested {
-			return m.cancellaTorn()
-		}
-		if m.torn == nil || m.torn.Acabat() {
-			// Un missatge endarrerit d'un torn ja tancat no el pot
-			// reobrir ni repetir-ne el resum.
-			return m, nil
-		}
-		m.pinta(m.torn.RepAmpliacio(msg.resp, msg.err))
-		return m.avanca()
+		return m.onAgentExtensioMsg(msg)
 
 	case reviewMsg:
 		return m.aplicaRevisio(msg)
 
 	case agentExecMsg:
-		m.cancel = nil
-		if m.cancelRequested {
-			return m.cancellaTorn()
-		}
-		m.refreshGitBranch()
-		if m.planning {
-			for _, r := range msg.results {
-				m.planHist = append(m.planHist, agent.ToolMsg(r.call, r.out, r.imgs...))
-				m.pushToolResult(r.call.Function.Name, r.out, strings.HasPrefix(r.out, "ERROR:"))
-			}
-			return m.dispatchPlanStep()
-		}
-		if m.torn == nil || m.torn.Acabat() {
-			// Un missatge endarrerit d'un torn ja tancat no el pot
-			// reobrir ni repetir-ne el resum.
-			return m, nil
-		}
-		execs := make([]agent.Execucio, 0, len(msg.results))
-		for _, r := range msg.results {
-			execs = append(execs, agent.Execucio{Call: r.call, Sortida: r.out, Imatges: r.imgs, Diff: r.diff})
-		}
-		m.pinta(m.torn.RepExecucions(execs))
-		return m.avanca()
+		return m.onAgentExecMsg(msg)
 
 	case verifyDoneMsg:
-		m.busy = false
-		m.cancel = nil
-		m.status = T("barra.llest")
-		if m.cancelRequested {
-			m.cancelRequested = false
-			m.push(systemLine(T("app.revisioCancel")))
-			return m, nil
-		}
-		m.usedTokens += llm.EstimateTokens([]llm.Message{{Role: "user", Content: m.transcriptTail(6) + tools.GitDiff(m.cwd)}}) + llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: msg.raw}})
-		m.tokUp += llm.EstimateTokens([]llm.Message{{Role: "user", Content: m.transcriptTail(6) + tools.GitDiff(m.cwd)}})
-		m.tokDown += llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: msg.raw}})
-		if msg.err != nil {
-			m.push(systemLine(T("timeline.revisor") + ": error: " + msg.err.Error()))
-			return m, nil
-		}
-		if msg.verdict.Approved {
-			m.push(okStyle.Render("✓ " + T("app.veredicteOk")))
-		} else {
-			m.push(badStyle.Render("✗ " + T("app.veredicteKo")))
-		}
-		m.push(systemStyle.Render(msg.verdict.Summary))
-		return m, nil
+		return m.onVerifyDoneMsg(msg)
 
 	case autonomousCheckpointMsg:
-		m.cancel = nil
-		if m.torn == nil || m.torn.Acabat() {
-			// Un missatge endarrerit d'un torn ja tancat no el pot
-			// reobrir ni repetir-ne el resum.
-			return m, nil
-		}
-		m.busy = false
-		resum := agent.RenderCheckpoint(msg.checks, msg.verdict)
-		m.pinta(m.torn.RepCheckpoint(resum, msg.verdict))
-		return m.avanca()
+		return m.onAutonomousCheckpointMsg(msg)
 
 	}
 
@@ -955,4 +581,438 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.fitInput()
 	cmds = append(cmds, cmd)
 	return m, tea.Batch(cmds...)
+}
+
+func (m Model) onServiceStatusMsg(msg serviceStatusMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		m.serviceClient = nil
+		m.serviceStatus = "desconnectat"
+		m.serviceTurn = false
+		m.serviceRunID = 0
+		m.push(systemLine(T("app.servei") + ": " + msg.err.Error()))
+		return m, nil
+	}
+	m.serviceClient = msg.client
+	m.serviceStatus = "connectat " + msg.health.InstanceID
+	m.serviceGeneration++
+	m.serviceCursor = 0
+	m.serviceSession = "default"
+	m.serviceStream = msg.health.Capabilities["event_stream"]
+	m.serviceTurn = false
+	m.serviceRunID = 0
+	m.push(systemLine(T("app.serveiConnectat") + msg.health.InstanceID))
+	return m, m.serviceEventsCmd()
+}
+
+func (m Model) onServiceEventsMsg(msg serviceEventsMsg) (tea.Model, tea.Cmd) {
+	if msg.generation != m.serviceGeneration {
+		return m, nil
+	}
+	if msg.err != nil {
+		if msg.stream && errors.Is(msg.err, serviceclient.ErrEventsStreamUnsupported) {
+			// Servidors antics poden anunciar events durables però no tenir
+			// encara la variant SSE; el cursor es conserva i passem a polling.
+			m.serviceStream = false
+			return m, m.pollServiceEvents()
+		}
+		// Una desconnexió temporal no desfà la negociació: el següent tick
+		// torna a provar amb el mateix client, cursor i stream.
+		if m.serviceClient != nil {
+			return m, m.serviceEventsCmd()
+		}
+		return m, nil
+	}
+	for _, e := range msg.page.Events {
+		if e.ID <= m.serviceCursor {
+			continue
+		}
+		m.pushServiceEvent(e)
+		if e.ID > m.serviceCursor {
+			m.serviceCursor = e.ID
+		}
+	}
+	if msg.page.Next > m.serviceCursor {
+		m.serviceCursor = msg.page.Next
+	}
+	return m, m.serviceEventsCmd()
+}
+
+func (m Model) onServiceSubmitMsg(msg serviceSubmitMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		// El servei no ha acceptat el missatge: res silenciós. El torn
+		// no corre enlloc i l'usuari pot reenviar o /connect.
+		m.serviceTurn = false
+		m.status = T("barra.llest")
+		m.push(warnStyle.Render(T("app.servei") + ": " + msg.err.Error()))
+		return m, nil
+	}
+	m.serviceRunID = msg.run.ID
+	if msg.run.State == "running" {
+		m.status = T("est.serveiExecutant")
+	}
+	return m, m.serviceEventsCmd()
+}
+
+func (m Model) onStreamTickMsg(msg streamTickMsg) (tea.Model, tea.Cmd) {
+	m.spin++
+	if m.stream != nil {
+		text, think, _ := m.stream.snapshot()
+		// El text del model es pinta com a markdown a mesura que
+		// arriba: títols, llistes i codi es llegeixen des del primer
+		// moment. Abans era una cua de 160 caràcters retallada per
+		// l'esquerra, que amb paràgrafs ballava i no es podia llegir.
+		// El pensament i els avisos segueixen al rail, que és feina.
+		shown := ""
+		if text != "" {
+			shown = m.textEnViu(text)
+		} else if think != "" {
+			// El pensament en directe va al rail de feina, com la resta:
+			// així no es confon amb el principi d'una resposta.
+			shown = workRail(pensamentEnViu(think, m.vp.Width))
+		} else if n := m.stream.getNote(); n != "" {
+			// El proveïdor no respon i el client reintenta: dir-ho.
+			shown = workRail(warnStyle.Render("◌ " + n))
+		} else if sil := m.stream.silenci(); sil >= esperaMuda {
+			// Ni un byte en tota aquesta estona. Sense això, la pantalla
+			// deia «escrivint…» durant minuts amb el motor d'inferència
+			// caigut darrere d'un gateway, i semblava que el TUI s'havia
+			// penjat. Ara diu què passa, quant fa i com sortir-ne.
+			shown = workRail(warnStyle.Render(fmt.Sprintf("◌ "+T("est.proveidorMut"), int(sil.Seconds()))))
+		}
+		if shown != "" && shown != m.streamShown {
+			m.streamShown = shown
+			m.lines[m.streamLine] = shown
+			m.refresh()
+		}
+	}
+	// Batec permanent: ràpid amb feina, suau en repòs. Mai no es
+	// deixa morir (abans moria i la pàgina inicial quedava morta).
+	if m.busy || m.agentActive {
+		if m.turnStart.IsZero() {
+			m.turnStart = time.Now()
+			m.intencio = ""
+			m.syncColumna()
+		}
+		return m, tick()
+	}
+	if !m.turnStart.IsZero() {
+		m.turnStart = time.Time{}
+		m.intencio = ""
+		m.syncColumna()
+	}
+	// Missatges encuats mentre hi havia feina: s'envien ara.
+	if mm, cmd := m.drainQueue(); cmd != nil {
+		return mm, tea.Batch(cmd, tickIdle())
+	} else {
+		m = mm.(Model)
+	}
+	return m, tickIdle()
+}
+
+func (m Model) onStreamDoneMsg(msg streamDoneMsg) (tea.Model, tea.Cmd) {
+	m.busy = false
+	m.cancel = nil
+	m.stream = nil
+	m.streamShown = ""
+	if m.cancelRequested {
+		m.cancelRequested = false
+		m.lines[m.streamLine] = systemLine(T("est.respostaCancel"))
+		m.refresh()
+		m.status = T("barra.llest")
+		return m, nil
+	}
+	if msg.err != nil {
+		// Error de finestra en una crida sense eines (síntesi/extensió):
+		// el camí d'agent ja el gestiona, però aquest no. Aprenem la
+		// mida real i fem lloc perquè el proper torn no torni a petar.
+		if ok, actualCtx := agent.ParseContextExceeded(msg.err); ok {
+			if actualCtx > 0 {
+				if rcfg, ok := m.cfg.Roles[m.role]; ok {
+					agent.LearnWindow(m.cfg.Providers[rcfg.Provider].BaseURL, rcfg.Model, actualCtx)
+					rcfg.ContextWindow = actualCtx
+					m.cfg.Roles[m.role] = rcfg
+				}
+			}
+			if m.torn != nil && len(m.torn.Hist) > agent.KeepRecentOnCompact+1 {
+				abans, ara := m.torn.Retalla()
+				m.lines[m.streamLine] = systemLine(fmt.Sprintf(
+					T("app.contextExcedit"),
+					abans, ara))
+				m.refresh()
+				m.status = T("barra.llest")
+				return m, nil
+			}
+		}
+		m.lines[m.streamLine] = systemLine("error: " + msg.err.Error())
+		m.refresh()
+		m.status = "error"
+		return m, nil
+	}
+	if msg.promptTokens > 0 {
+		m.promptEst = msg.promptTokens
+	}
+	m.tokCached += msg.cachedTokens
+	if strings.TrimSpace(msg.reply) == "" {
+		// Cap client ha de pintar mai un torn en blanc: si no hi ha
+		// resposta, s'ha de dir. (El cas normal ja arriba com a error
+		// des del client; això és la xarxa de seguretat.)
+		m.lines[m.streamLine] = systemLine(T("app.senseResposta"))
+	} else {
+		m.lines[m.streamLine] = m.md(msg.reply)
+	}
+	if msg.think > 0 {
+		m.push(thinkLine(fmt.Sprintf(T("app.haPensat"), llm.FmtCount(msg.think))))
+	}
+	m.refresh()
+	if strings.TrimSpace(msg.reply) != "" {
+		m.convo = append(m.convo, llm.Message{Role: "assistant", Content: msg.reply})
+	}
+	tools.Active.MarkConvo(len(m.convo))
+	if m.mode == agent.ModeGoal {
+		// En mode objectiu, la resposta pot portar el bloc ```goal.
+		m.recordGoal(msg.reply)
+	}
+	m.usedTokens += m.promptEst + llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: msg.reply}})
+	m.tokUp += m.promptEst
+	m.tokDown += llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: msg.reply}})
+	if m.autoVerify() && m.turnDidRealWork() {
+		m.busy = true
+		m.status = T("est.verificant")
+		cmd, cancel := m.sendVerify()
+		m.cancel = cancel
+		m.cancelRequested = false
+		return m, cmd
+	}
+	m.status = T("barra.llest")
+	return m.maybeCompactCmd(false)
+}
+
+func (m Model) onParallelDoneMsg(msg parallelDoneMsg) (tea.Model, tea.Cmd) {
+	m.busy = false
+	m.cancel = nil
+	m.status = T("barra.llest")
+	if m.cancelRequested {
+		m.cancelRequested = false
+		m.push(systemLine(T("app.compCancel")))
+		return m, nil
+	}
+	m.usedTokens += m.promptEst * len(msg.results)
+	m.tokUp += m.promptEst * len(msg.results)
+	var combined strings.Builder
+	for _, result := range msg.results {
+		label := fmt.Sprintf("◆ %s · %s/%s", result.role, result.provider, result.model)
+		m.push(headStyle.Render(label))
+		if result.err != nil {
+			m.push(badStyle.Render("error: " + result.err.Error()))
+			fmt.Fprintf(&combined, "%s: ERROR: %s\n\n", result.role, result.err)
+			continue
+		}
+		if strings.TrimSpace(result.reply) == "" {
+			m.push(dimStyle.Render(T("app.buida")))
+			fmt.Fprintf(&combined, T("app.rolBuit"), result.role)
+			continue
+		}
+		m.push(m.md(result.reply))
+		fmt.Fprintf(&combined, "%s (%s/%s):\n%s\n\n", result.role, result.provider, result.model, result.reply)
+		m.tokDown += llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: result.reply}})
+	}
+	if combined.Len() > 0 {
+		m.convo = append(m.convo, llm.Message{Role: "assistant", Content: strings.TrimSpace(combined.String())})
+		tools.Active.MarkConvo(len(m.convo))
+	}
+	m.push(dimStyle.Render(T("app.compFeta")))
+	return m.maybeCompactCmd(false)
+}
+
+func (m Model) onBashDoneMsg(msg bashDoneMsg) (tea.Model, tea.Cmd) {
+	m.busy = false
+	m.status = T("barra.llest")
+	m.refreshGitBranch()
+	if msg.err != nil {
+		m.push(systemLine("$ " + msg.cmd + " → error: " + msg.err.Error()))
+		return m, nil
+	}
+	m.push(systemLine("$ " + msg.cmd))
+	m.push(capText(msg.out, 4000))
+	return m, nil
+}
+
+func (m Model) onOpDoneMsg(msg opDoneMsg) (tea.Model, tea.Cmd) {
+	m.busy = false
+	m.cancel = nil
+	m.status = T("barra.llest")
+	m.refreshGitBranch()
+	if msg.err != nil {
+		m.push(systemLine(msg.desc + " → error: " + msg.err.Error()))
+	} else {
+		m.push(okStyle.Render("✓ " + msg.desc))
+		if strings.TrimSpace(msg.out) != "" {
+			m.push(capText(msg.out, 4000))
+		}
+	}
+	if msg.next != nil {
+		return m.Update(msg.next(msg.out, msg.err))
+	}
+	return m, nil
+}
+
+func (m Model) onAgentStepMsg(msg agentStepMsg) (tea.Model, tea.Cmd) {
+	m.cancel = nil
+	m.stream = nil
+	m.streamShown = ""
+	if m.cancelRequested {
+		return m.cancellaTorn()
+	}
+	if m.planning {
+		return m.passPla(msg)
+	}
+	if m.torn == nil || m.torn.Acabat() {
+		// Un missatge endarrerit d'un torn ja tancat no el pot
+		// reobrir ni repetir-ne el resum.
+		return m, nil
+	}
+	m.comptaTokens(msg.promptTokens, msg.cachedTokens, msg.content, msg.calls)
+	if len(msg.calls) > 0 {
+		if f := primeraFrase(msg.content); f != "" {
+			m.intencio = f
+		}
+	}
+	if msg.fb == "" && msg.err == nil {
+		// P14: els tokens reals del prompt calibren l'estimació.
+		m.torn.CalibraPrompt(msg.promptTokens)
+	}
+	if msg.fb != "" {
+		// Aquest avís és dels que no es poden perdre: si respon el model
+		// de reserva vol dir que el que havies triat no ha funcionat, i
+		// la resposta pot ser més lenta o pitjor. Abans anava en gris
+		// apagat i es perdia al rotlle: exactament el cas en què més
+		// importa saber-ho.
+		m.push(warnStyle.Render("⚠ " + T("app.fallback") + msg.fb))
+	}
+	// El text que el model ha escrit abans de cridar eines es queda
+	// pintat tal com s'ha llegit. Si no n'hi ha cap, la fila del bloc
+	// de feina no diu res i es treu: abans hi quedava un «◌
+	// escrivint…» per sempre. Si el pas porta la resposta final,
+	// pinta() hi escriurà a sobre.
+	if m.streamLine >= 0 && m.streamLine < len(m.lines) {
+		if strings.TrimSpace(msg.content) == "" {
+			m.esborraLinia(m.streamLine)
+		} else {
+			m.lines[m.streamLine] = m.md(msg.content)
+		}
+	}
+	m.pinta(m.torn.RepPasCapturat(msg.content, msg.raonament, msg.calls, msg.err))
+	return m.avanca()
+}
+
+func (m Model) onAgentSintesiMsg(msg agentSintesiMsg) (tea.Model, tea.Cmd) {
+	m.cancel = nil
+	m.stream = nil
+	m.streamShown = ""
+	if m.cancelRequested {
+		return m.cancellaTorn()
+	}
+	if m.planning {
+		return m.passPlaFinal(msg), nil
+	}
+	if m.torn == nil || m.torn.Acabat() {
+		// Un missatge endarrerit d'un torn ja tancat no el pot
+		// reobrir ni repetir-ne el resum.
+		return m, nil
+	}
+	m.comptaTokens(0, 0, msg.text, nil)
+	m.pinta(m.torn.RepSintesi(msg.text, msg.err))
+	return m.avanca()
+}
+
+func (m Model) onAgentCompactMsg(msg agentCompactMsg) (tea.Model, tea.Cmd) {
+	m.cancel = nil
+	if m.cancelRequested {
+		return m.cancellaTorn()
+	}
+	if m.torn == nil || m.torn.Acabat() {
+		// Un missatge endarrerit d'un torn ja tancat no el pot
+		// reobrir ni repetir-ne el resum.
+		return m, nil
+	}
+	m.pinta(m.torn.RepCompactacio(msg.room))
+	return m.avanca()
+}
+
+func (m Model) onAgentExtensioMsg(msg agentExtensioMsg) (tea.Model, tea.Cmd) {
+	m.cancel = nil
+	if m.cancelRequested {
+		return m.cancellaTorn()
+	}
+	if m.torn == nil || m.torn.Acabat() {
+		// Un missatge endarrerit d'un torn ja tancat no el pot
+		// reobrir ni repetir-ne el resum.
+		return m, nil
+	}
+	m.pinta(m.torn.RepAmpliacio(msg.resp, msg.err))
+	return m.avanca()
+}
+
+func (m Model) onAgentExecMsg(msg agentExecMsg) (tea.Model, tea.Cmd) {
+	m.cancel = nil
+	if m.cancelRequested {
+		return m.cancellaTorn()
+	}
+	m.refreshGitBranch()
+	if m.planning {
+		for _, r := range msg.results {
+			m.planHist = append(m.planHist, agent.ToolMsg(r.call, r.out, r.imgs...))
+			m.pushToolResult(r.call.Function.Name, r.out, strings.HasPrefix(r.out, "ERROR:"))
+		}
+		return m.dispatchPlanStep()
+	}
+	if m.torn == nil || m.torn.Acabat() {
+		// Un missatge endarrerit d'un torn ja tancat no el pot
+		// reobrir ni repetir-ne el resum.
+		return m, nil
+	}
+	execs := make([]agent.Execucio, 0, len(msg.results))
+	for _, r := range msg.results {
+		execs = append(execs, agent.Execucio{Call: r.call, Sortida: r.out, Imatges: r.imgs, Diff: r.diff})
+	}
+	m.pinta(m.torn.RepExecucions(execs))
+	return m.avanca()
+}
+
+func (m Model) onVerifyDoneMsg(msg verifyDoneMsg) (tea.Model, tea.Cmd) {
+	m.busy = false
+	m.cancel = nil
+	m.status = T("barra.llest")
+	if m.cancelRequested {
+		m.cancelRequested = false
+		m.push(systemLine(T("app.revisioCancel")))
+		return m, nil
+	}
+	m.usedTokens += llm.EstimateTokens([]llm.Message{{Role: "user", Content: m.transcriptTail(6) + tools.GitDiff(m.cwd)}}) + llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: msg.raw}})
+	m.tokUp += llm.EstimateTokens([]llm.Message{{Role: "user", Content: m.transcriptTail(6) + tools.GitDiff(m.cwd)}})
+	m.tokDown += llm.EstimateTokens([]llm.Message{{Role: "assistant", Content: msg.raw}})
+	if msg.err != nil {
+		m.push(systemLine(T("timeline.revisor") + ": error: " + msg.err.Error()))
+		return m, nil
+	}
+	if msg.verdict.Approved {
+		m.push(okStyle.Render("✓ " + T("app.veredicteOk")))
+	} else {
+		m.push(badStyle.Render("✗ " + T("app.veredicteKo")))
+	}
+	m.push(systemStyle.Render(msg.verdict.Summary))
+	return m, nil
+}
+
+func (m Model) onAutonomousCheckpointMsg(msg autonomousCheckpointMsg) (tea.Model, tea.Cmd) {
+	m.cancel = nil
+	if m.torn == nil || m.torn.Acabat() {
+		// Un missatge endarrerit d'un torn ja tancat no el pot
+		// reobrir ni repetir-ne el resum.
+		return m, nil
+	}
+	m.busy = false
+	resum := agent.RenderCheckpoint(msg.checks, msg.verdict)
+	m.pinta(m.torn.RepCheckpoint(resum, msg.verdict))
+	return m.avanca()
 }

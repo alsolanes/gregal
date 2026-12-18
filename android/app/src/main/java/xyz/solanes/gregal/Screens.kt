@@ -1115,20 +1115,6 @@ fun PairButton(label: String, primary: Boolean, enabled: Boolean, busy: Boolean 
         modifier = Modifier.fillMaxWidth().height(52.dp)) { content() }
 }
 
-@Composable
-fun ModeBadge(mode: String, modifier: Modifier = Modifier, lang: String = "ca") {
-    val label = tr(lang, when (mode) {
-        "chat", "inspect" -> "app.modeBadgeChat"
-        "plan" -> "app.modeBadgePlan"
-        "goal" -> "app.modeBadgeGoal"
-        else -> "app.modeBadgeCode"
-    })
-    Surface(shape = RoundedCornerShape(10.dp), color = CodeDark, modifier = modifier) {
-        Text(label, color = Sea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
-    }
-}
-
 private fun composerHint(mode: String, lang: String): String = when (mode) {
     "chat" -> tr(lang, "composer.ph.chat")
     "plan" -> tr(lang, "app.chat.composerPlan")
@@ -1437,18 +1423,6 @@ fun ProjectPill(project: String, branch: String) {
                 Text(branch, color = Muted, fontSize = GregalSize.caption, maxLines = 1)
             }
         }
-    }
-}
-
-@Composable
-fun EmptyBoardText(mark: String, title: String, subtitle: String) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(mark, fontSize = 44.sp, color = Sea.copy(alpha = 0.7f))
-        Spacer(Modifier.height(8.dp))
-        Text(title, color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
-        Text(subtitle, color = Muted, fontSize = GregalSize.small, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp))
     }
 }
 
