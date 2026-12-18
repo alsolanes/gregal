@@ -544,6 +544,40 @@ dins del workspace o (llevat de docker) a qualsevol lloc que el teu usuari
 pugui llegir. El backend actiu surt a `gregal --doctor`, a `/api/state`
 (`sandbox`) i al peu del menú de permisos del compositor web.
 
+### Notebooks de Jupyter
+
+L'eina `notebook` crea, edita i executa notebooks `.ipynb` cel·la a cel·la
+sobre un kernel viu. Sense configurar res, el Gregal engega un Jupyter Server
+per projecte amb [uv](https://docs.astral.sh/uv/) (`uv run --with
+jupyter-server --with ipykernel jupyter-server`), que només escolta a
+127.0.0.1 i té un token aleatori. Si el projecte té `pyproject.toml`, el kernel
+fa servir l'entorn del projecte (s'hi afegeixen paquets amb `uv add` i es
+reinicia el kernel); si no, porta pandas, numpy, scipy i matplotlib. El
+servidor s'atura quan surt el Gregal.
+
+Per compartir el kernel amb VS Code, demana `op: server`: diu en quin fitxer
+de la teva carpeta de configuració hi ha l'URL i el token. A VS Code tria
+**Select Kernel → Existing Jupyter Server**, enganxa l'URL i tria el kernel del
+mateix notebook. El token no passa mai pel model.
+
+Per fer servir un servidor que ja tens en marxa:
+
+```yaml
+jupyter:
+  url: http://127.0.0.1:8888   # el token surt de JUPYTER_TOKEN
+  root: ~/analisi              # el root_dir del servidor (per defecte, el projecte)
+```
+
+- Llegir un notebook passa sol; afegir, canviar o esborrar cel·les segueix les
+  regles d'`edit`; executar cel·les o reiniciar el kernel pregunta com una
+  ordre de shell, llevat del mode autònom o de `permissions.tools.notebook: allow`.
+- Amb el sandbox de la shell actiu no s'executen cel·les: el kernel en quedaria fora.
+- Si deses el mateix notebook a VS Code mentre corren les cel·les, els outputs
+  nous només van a les cel·les el codi de les quals no ha canviat. Editar el
+  mateix notebook a dos llocs alhora no es fusiona.
+- A Windows, un interrupt atura el codi Python però no una crida que bloqueja
+  com `time.sleep`; aleshores reinicia el kernel.
+
 ### Cerca web i lectura de pàgines
 
 `web_search` pregunta primer a [Exa](https://exa.ai), pel seu servei MCP

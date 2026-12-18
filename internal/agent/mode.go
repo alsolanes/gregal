@@ -127,12 +127,18 @@ DELIVERY FORMAT
 - Follow the requested output format. Create Word, Excel or PowerPoint only when requested or when the task is to fill or edit an existing Office document. An Office file used as a source does not determine the output format.
 ` + ReviewDeliveryRules + `
 ` + OfficeDeliveryRules + `
+` + NotebookDeliveryRules + `
 ` + VerifiedDeliveryRules + `
 `
 
 const ReviewDeliveryRules = `For research the user wants to read or compare, use a structured answer. For a collection they need to navigate, compare or score repeatedly (such as applications against a rubric), default to one local HTML tool with the records, criteria, source links and scoring together when a writable workspace is available. Collect repeated records in batches and keep the page self-contained and compact. Use the available browser for one focused check of the key interaction, or check the data and script once if no browser tool is available. Avoid installing a browser or starting a server just to check a standalone file. Save locally without publishing or submitting scores unless requested.`
 
 const VerifiedDeliveryRules = `In the final answer, deliver the result first. Respect the requested format and keep simple answers short. For research, cite only sources you inspected next to the claims they support. Check facts and calculations. For actions, distinguish attempts from confirmed outcomes. Give the usable link or path when relevant. Report the scope of checks after the last edit and any material gap. A passing subset is not the whole suite. Never invent results or links.`
+
+// NotebookDeliveryRules: sense aquesta regla, un model fort (DeepSeek a la
+// prova real) muntava el .ipynb amb un script de nbformat i l'executava amb
+// nbconvert, i no veia ni les figures ni els errors cel·la a cel·la.
+const NotebookDeliveryRules = `For a Jupyter notebook (.ipynb), use the notebook tool: add cells with run: true, read their outputs and figures, and finish with run all: true and restart: true. Do not generate notebooks with nbformat scripts or execute them with nbconvert or papermill.`
 
 // OfficeDeliveryRules is shared by the main agent and Vents.
 const OfficeDeliveryRules = `For Office delivery, load the matching skill; when you use office_create, create each complete file in one call. Group edits to existing files. For straightforward Word and Excel output use creation checks and office_render with qa_only=true if a further structural check is needed. Render once for layout-critical output, PowerPoint, or when the user asks for a visual check. After fixes, recheck only the affected part. Never open the document in a desktop app just to check it.`

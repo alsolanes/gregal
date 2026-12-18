@@ -122,8 +122,8 @@ func TestDeny(t *testing.T) {
 
 func TestSpecsAndPolicy(t *testing.T) {
 	lsp.Configure(nil, true) // el compte no pot dependre de si hi ha gopls al PATH
-	if len(Specs()) != 42 {
-		t.Fatalf("specs=%d (han de ser 42)", len(Specs()))
+	if len(Specs()) != 43 {
+		t.Fatalf("specs=%d (han de ser 43)", len(Specs()))
 	}
 	if d, _ := PolicyFor("read", `{}`); d != "allow" {
 		t.Fatalf("read=%s", d)

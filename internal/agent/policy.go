@@ -136,6 +136,8 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 	case "send_file":
 		// Fa un enllaç públic: sol només des de les carpetes de la feina.
 		return p.sendFileDecision(argsJSON)
+	case "notebook":
+		return p.notebookDecision(argsJSON)
 	case "screenshot":
 		// Tota la pantalla hi posa el que hi hagi obert (correu, xats):
 		// es pregunta. Una finestra o l'emulador, no.
@@ -499,7 +501,7 @@ func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
 	// En code i autònom, escriure dins del projecte passa sol. Un override
 	// explícit del config sempre preval; tota altra acció «ask» continua
 	// requerint aprovació, també en mode autònom.
-	if (mode == ModeCode || mode == ModeAutonomous || mode == ModeDebug) && (name == "write" || name == "edit" || name == "patch" || name == "pdf_edit" || name == "pdf_create") {
+	if (mode == ModeCode || mode == ModeAutonomous || mode == ModeDebug) && (name == "write" || name == "edit" || name == "patch" || name == "pdf_edit" || name == "pdf_create" || (name == "notebook" && notebookEditOnly(argsJSON))) {
 		if p != nil {
 			if d, why, ok := p.ruleDecision(name, argsJSON); ok {
 				return d, why

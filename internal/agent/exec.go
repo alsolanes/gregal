@@ -96,6 +96,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
+		if esNotebook(a.Path) {
+			return readNotebook(seg, a.Path)
+		}
 		out, err := seg.Read(a.Path, a.Offset, a.Limit)
 		if err != nil {
 			return "", nil, err
@@ -121,6 +124,8 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 			oout = oout[:limit] + "\n… (retallat; demana detail=full o llegeix per parts)"
 		}
 		return "llegit " + oa.Path + "\n" + oout, nil, nil
+	case "notebook":
+		return execNotebook(ctx, seg, dir, argsJSON)
 	case "office_render":
 		var orr struct {
 			Path   string `json:"path"`
@@ -402,6 +407,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if a.Content == nil {
 			return "", nil, fmt.Errorf("write %s: the content argument did not arrive, most likely because your reply was cut off by the output token limit; nothing was written. Write the file in parts: the first part with write, then the rest with write and append: true, each call under ~8,000 tokens", a.Path)
 		}
+		if esNotebook(a.Path) {
+			return "", nil, errNotebookAmbText(a.Path)
+		}
 		if err := seg.GuardaEscriptura(a.Path); err != nil {
 			return "", nil, err
 		}
@@ -428,6 +436,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
+		if esNotebook(a.Path) {
+			return "", nil, errNotebookAmbText(a.Path)
+		}
 		edit := seg.Edit
 		if a.All {
 			edit = seg.EditAll
@@ -450,6 +461,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		}
 		if err := json.Unmarshal([]byte(argsJSON), &pa); err != nil {
 			return "", nil, err
+		}
+		if esNotebook(pa.Path) {
+			return "", nil, errNotebookAmbText(pa.Path)
 		}
 		ops := make([]tools.PatchOp, 0, len(pa.Edits))
 		for _, e := range pa.Edits {

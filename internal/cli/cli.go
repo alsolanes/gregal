@@ -22,6 +22,7 @@ import (
 	"gregal/internal/brand"
 	"gregal/internal/config"
 	"gregal/internal/evals"
+	"gregal/internal/jupyter"
 	"gregal/internal/llm"
 	"gregal/internal/lsp"
 	"gregal/internal/mcp"
@@ -410,6 +411,7 @@ func Main(b Build) {
 			srv.Stop,
 			func() { time.Sleep(cancelGrace) },
 			tools.StopOwnedBrowsers,
+			jupyter.Shared().Close,
 			cleanupDescriptor,
 			func() { _ = lease.Release() },
 			cleanupLog,
@@ -471,6 +473,8 @@ func Main(b Build) {
 	restauraLog := logDelTUI(profile.DataDir())
 	_, err = p.Run()
 	restauraLog()
+	// Els Jupyter Servers dels notebooks no han de sobreviure el TUI.
+	jupyter.Shared().Close()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gregal:", err)
 		os.Exit(1)

@@ -541,6 +541,40 @@ timeouts, and none hides secrets that are readable inside the workspace or
 `gregal --doctor`, in `/api/state` (`sandbox`) and at the bottom of the web
 composer's permission menu.
 
+### Jupyter notebooks
+
+The `notebook` tool creates, edits and runs `.ipynb` notebooks cell by cell on
+a live kernel. With no configuration, Gregal starts one Jupyter Server per
+project with [uv](https://docs.astral.sh/uv/) (`uv run --with jupyter-server
+--with ipykernel jupyter-server`), listening only on 127.0.0.1 with a random
+token. If the project has a `pyproject.toml`, the kernel uses the project's
+environment (add packages with `uv add`, then restart the kernel); otherwise
+it comes with pandas, numpy, scipy and matplotlib. The server stops when
+Gregal exits.
+
+To share the kernel with VS Code, ask for `op: server`: it names a file in
+your user config folder with the URL and token. In VS Code choose
+**Select Kernel → Existing Jupyter Server**, paste that URL and pick the kernel
+of the same notebook. The token never goes through the model.
+
+To use a server you already run instead:
+
+```yaml
+jupyter:
+  url: http://127.0.0.1:8888   # the token comes from JUPYTER_TOKEN
+  root: ~/analysis             # the server's root_dir (default: the project)
+```
+
+- Reading a notebook is allowed; adding, replacing or deleting cells follows
+  the rules of `edit`; running cells or restarting the kernel asks like a shell
+  command, except in autonomous mode or with `permissions.tools.notebook: allow`.
+- With the shell sandbox on, cells are not run: the kernel would run outside it.
+- If you save the same notebook in VS Code while cells run, the new outputs go
+  only to the cells whose code did not change. Editing the same notebook in two
+  places at once is not merged.
+- On Windows, an interrupt stops Python code but not a blocking call such as
+  `time.sleep`; restart the kernel then.
+
 ### Web search and page reading
 
 `web_search` asks [Exa](https://exa.ai) first, through its public MCP service

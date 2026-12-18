@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+	"gregal/internal/jupyter"
 	"gregal/internal/llm"
 	"gregal/internal/privatefile"
 	"gregal/internal/profile"
@@ -757,6 +758,9 @@ type Config struct {
 	Permissions PermissionsCfg       `yaml:"permissions"`
 	// Sandbox confina les ordres de shell a nivell de sistema (opt-in).
 	Sandbox sandbox.Config `yaml:"sandbox,omitempty"`
+	// Jupyter és el servidor dels notebooks (eina notebook): buit, el Gregal
+	// n'engega un per projecte amb uv.
+	Jupyter jupyter.Config `yaml:"jupyter,omitempty"`
 	// Browser diu on corre el navegador de l'eina browser.
 	Browser BrowserCfg `yaml:"browser,omitempty"`
 	Mode    string     `yaml:"mode"`
@@ -1324,6 +1328,7 @@ func Load(path string) (*Config, string, error) {
 	}
 	c.RegisterProviderTypes()
 	sandbox.Configure(c.Sandbox)
+	jupyter.Configure(c.Jupyter)
 	tools.SetBrowserMode(c.Browser.Mode)
 	c.applyKnowledge()
 	return &c, path, nil
@@ -1512,6 +1517,9 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("browser.mode %q invalid (%s)", c.Browser.Mode, strings.Join(tools.BrowserModes, "|"))
 	}
 	if err := c.Sandbox.Validate(); err != nil {
+		return err
+	}
+	if err := c.Jupyter.Validate(); err != nil {
 		return err
 	}
 	for name, d := range c.Permissions.Tools {
