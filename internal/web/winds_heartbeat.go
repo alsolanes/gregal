@@ -238,8 +238,25 @@ func windStripNext(reply string) string {
 // windIsSilence diu si el que queda (ja sense NEXT) és el silenci del cor:
 // buit o «(res)», tolerant cometes, punt final i majúscules.
 func windIsSilence(text string) bool {
-	t := strings.TrimSpace(strings.Trim(strings.TrimSpace(text), "`\"'*. "))
-	return t == "" || strings.EqualFold(t, "(res)") || strings.EqualFold(t, "res")
+	t := strings.ToLower(strings.TrimSpace(strings.Trim(strings.TrimSpace(text), "`\"'*. ")))
+	return t == "" || t == "(res)" || t == "res" || t == "(no res)" || t == "no res"
+}
+
+var windSilenceTail = regexp.MustCompile(`(?i)\s*[\x60*"']*\((?:no )?res\)[\x60*"'.]*\s*$`)
+
+// cleanSilence treu la marca de silenci d'un resultat i diu si no queda res
+// per dir. «(res)» com a última línia d'un text bo es quedava al xat, i un
+// «(no res)» sol s'hi publicava com si fos un missatge.
+func cleanSilence(text string) (string, bool) {
+	text = strings.TrimSpace(text)
+	for {
+		cut := strings.TrimSpace(windSilenceTail.ReplaceAllString(text, ""))
+		if cut == text {
+			break
+		}
+		text = cut
+	}
+	return text, windIsSilence(text)
 }
 
 // Límits de la propera mirada del cor: ni un bucle (una data passada o massa
@@ -324,7 +341,7 @@ func (s *Server) executeWindHeartbeat(ctx context.Context, job jobs.Job, queued 
 	}
 	// Primer es treu la programació i després es mira si és silenci: «(res)»
 	// seguit de la línia NEXT (el que demana el prompt) no és cap missatge.
-	out = windUpdateText(windStripNext(out))
+	out, _ = cleanSilence(windUpdateText(windStripNext(out)))
 	// Silenci: res que valgui la pena. Job OK, sense missatge ni notificació.
 	if windIsSilence(out) {
 		s.respHeartAfter(resp, "", queued.ID, end)

@@ -888,7 +888,7 @@ func (s *Server) executeResponsibility(ctx context.Context, job jobs.Job, queued
 		return finish("error", friendlyRunError(runErr.Error()), "")
 	}
 	out, proposal := respSplitProposal(windStripNext(strings.TrimSpace(res.text)))
-	out = windUpdateText(out)
+	out, _ = cleanSilence(windUpdateText(out))
 	act := respAct{At: respStamp(now), Sources: labels, Changes: excerpts, RunID: queued.ID, Proposal: proposal}
 	var msgText string
 	var held bool
