@@ -96,7 +96,6 @@ html body.shell-winds .vw-ask-done { color:var(--muted); font-size:13px; }
 
 /* ---------- El fil ---------- */
 html body.shell-winds .vw-messages .vw-user .vw-message-text { padding:10px 16px; border-radius:20px; background:var(--user-bubble); color:var(--on-user-bubble); }
-html body.shell-winds .vw-message:not(.vw-user) .vw-message-text { color:var(--text); font-size:15.5px; line-height:1.65; }
 html body.shell-winds .vw-message:not(.vw-user) > div > strong, html body.shell-winds .vw-pending-copy > strong { color:var(--muted); font-size:13px; font-weight:600; }
 
 /* Mentre treballa: una sola línia que brilla amb el que fa, com els assistents de referència; sense punts. */
@@ -151,10 +150,26 @@ html body.shell-winds .vw-thread-view .vw-messages { --vents-col:768px; padding-
 html body.shell-winds .vw-thread-view .vw-messages > * { max-width:var(--vents-col); }
 html body.shell-winds .vw-messages:not(:has(.vw-message > .winds-face)) .vw-message > div > strong { display:none; }
 html body.shell-winds .vw-messages .vw-user > div > strong { display:none; }
-html body.shell-winds .vw-message:not(.vw-user) .vw-message-text { font-size:16px; line-height:1.7; color:var(--ink); }
-html body.shell-winds .vw-messages .vw-user .vw-message-text { padding:10px 18px; border-radius:22px; font-size:15.5px; line-height:1.55; }
+/* Una sola decisió per al text del fil (abans tres regles seguides es trepitjaven i guanyava blanc
+   gairebé pur a 16 px: cridava més que la resta de la pantalla). Gris clar, 15 px, una línia de
+   lectura d'unes 70 lletres; el negre i els títols, una mica més clars que el text. */
+html body.shell-winds .vw-message:not(.vw-user) .vw-message-text { font-size:15px; line-height:1.65; color:var(--text); max-width:40rem; }
+html body.shell-winds .vw-message:not(.vw-user) .vw-message-text :is(strong, b, h1, h2, h3, h4) { color:var(--ink); font-weight:600; }
+html body.shell-winds .vw-message-text :not(pre) > code { padding:.1em .35em; border-radius:5px; background:color-mix(in srgb, var(--ink) 7%, transparent); color:var(--text); font-size:.88em; }
+html body.shell-winds .vw-messages .vw-user .vw-message-text { padding:10px 16px; border-radius:20px; font-size:15px; line-height:1.55; }
 html body.shell-winds .vw-run-cont { margin-top:-12px; }
-/* Copia, desa, comparteix: sota la resposta i només quan hi passes. */
+/* Copia, desa, comparteix: sota la resposta i només quan hi passes. Eren a dalt a la dreta,
+   posats damunt del text, i tapaven les primeres paraules de la resposta. */
+html body.shell-winds .vw-messages .vw-message:not(.vw-user) { display:flex; flex-wrap:wrap; align-items:center; column-gap:2px; }
+html body.shell-winds .vw-messages .vw-message:not(.vw-user) > div { order:1; flex:1 1 100%; }
+html body.shell-winds .vw-messages .vw-message:not(.vw-user) > .gshare-btn { order:2; position:static; width:28px; height:28px; margin-top:6px; border:0; background:transparent; }
+html body.shell-winds .vw-messages .vw-message:not(.vw-user) > .gshare-btn:is(:hover,:focus-visible) { background:var(--hover); }
+/* Les notes de seguiment, alineades amb el text i en gris: són secundàries, com les línies d'eines de Claude. */
+html body.shell-winds .vw-messages .vw-updates { margin:0; max-width:40rem; }
+html body.shell-winds .vw-messages .vw-updates > summary { padding:4px 0; }
+html body.shell-winds .vw-messages .vw-updates > summary small { color:var(--faint); }
+/* Com a Claude: les accions només sota l'últim missatge de cada ratxa; als altres deixaven un buit. */
+html body.shell-winds .vw-messages .vw-message:not(.vw-user):not(.vw-run-last) > .gshare-btn { display:none; }
 html body.shell-winds .vw-message .gshare-btn { opacity:0; transition:opacity .15s ease; }
 html body.shell-winds .vw-message:is(:hover,:focus-within) .gshare-btn { opacity:1; }
 

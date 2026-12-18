@@ -36,4 +36,16 @@ class XatNetTest {
         // Sense text per llegir, queda com a codi: no es perd el que hi havia.
         assertTrue(splitMd("```gregal-plan\n{tallat\n```").any { it is Seg.Block })
     }
+
+    @Test fun draftSplitsHeaderFieldsFromTheText() {
+        val d = draftParts("**Per a:** Marta Puig\nAssumpte: Sopar de divendres\n\nHola Marta,\n\nEt confirmo el sopar.")
+        assertEquals(listOf("Per a" to "Marta Puig", "Assumpte" to "Sopar de divendres"), d.fields)
+        assertTrue(d.body.startsWith("Hola Marta,"))
+        assertTrue(d.mail)
+        val msg = draftParts("Ei! Arribo deu minuts tard, guarda'm lloc.")
+        assertTrue(msg.fields.isEmpty())
+        assertEquals(false, msg.mail)
+        assertTrue(draftParts("Dear Tom,\n\nThanks for the call.").mail)
+    }
+
 }

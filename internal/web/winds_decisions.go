@@ -423,9 +423,28 @@ func (s *Server) noteParkedDecision(id, messageID string) *windDecisionRec {
 // appendWindThread afegeix missatges al final del fil, encara que entremig
 // hi hagi hagut altres torns (la represa arriba hores després).
 func (s *Server) appendWindThread(wind companion.Wind, hist *windHistoryEntry, msgs ...llm.Message) error {
+	return s.appendWindThreadSettling(wind, hist, "", msgs...)
+}
+
+// appendWindThreadSettling és appendWindThread que, a més, passa l'avís
+// d'espera waitID («Espero el teu permís…») a nota de seguiment: un cop
+// arriba la resposta ja no és el que el vent diu, i es llegia com si fos
+// l'inici de la resposta.
+func (s *Server) appendWindThreadSettling(wind companion.Wind, hist *windHistoryEntry, waitID string, msgs ...llm.Message) error {
 	hist.mu.Lock()
 	defer hist.mu.Unlock()
-	history := append(append([]llm.Message(nil), hist.messages...), msgs...)
+	history := append([]llm.Message(nil), hist.messages...)
+	msgs = append([]llm.Message(nil), msgs...)
+	for i := range history {
+		if waitID != "" && history[i].ID == waitID && history[i].Role == "assistant" && history[i].Kind == "" {
+			history[i].Kind = windProgressKind
+			// «Ha treballat 3 min · 1 pas» és del torn: passa a la resposta.
+			if n := len(msgs) - 1; n >= 0 && msgs[n].Role == "assistant" && msgs[n].Work == nil {
+				msgs[n].Work, history[i].Work = history[i].Work, nil
+			}
+		}
+	}
+	history = append(history, msgs...)
 	if err := saveWindHistoryTo(s, wind, hist.name, history); err != nil {
 		return err
 	}
@@ -522,7 +541,7 @@ func (s *Server) windResumeExec(id string) runs.Executor {
 		}
 		msgID := newMessageID()
 		msgs := append(userMsgs, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: msgID, Shots: s.turnShotsFor(turnShots)})
-		if err := s.appendWindThread(wind, hist, msgs...); err != nil {
+		if err := s.appendWindThreadSettling(wind, hist, rec.MessageID, msgs...); err != nil {
 			return err
 		}
 		_ = s.Hub().appendEvent(events.Event{SessionID: run.Session, User: s.usuari(), RunID: int(run.ID), Kind: "done", Text: reply})
