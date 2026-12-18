@@ -41,12 +41,12 @@ class CodiDrawerTest {
         it.setConn(Conn("127.0.0.1", "9", "", local = local))
     }
 
-    private fun drawer(vm: GregalViewModel) {
+    private fun drawer(vm: GregalViewModel, local: Boolean = true) {
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal) {
                 MaterialTheme(colorScheme = LightPal.scheme()) {
                     val screen by vm.screen.collectAsState()
-                    GregalDrawerContent(vm, "ca", screen, true, "", "", "", nav = { vm.go(it) }, close = {})
+                    GregalDrawerContent(vm, "ca", screen, local, "", "", "", nav = { vm.go(it) }, close = {})
                 }
             }
         }
@@ -59,10 +59,16 @@ class CodiDrawerTest {
             }
 
 
+    // Treballar sol és una preferència: viu a Configuració, no entre les pantalles del calaix.
     @Test fun autonomyIsConfirmedOnceAndStaysWithTheConnection() {
         val vm = vm()
-        drawer(vm)
-        ui.onNodeWithTag("drawer-autonomy").performScrollTo().performClick()
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides LightPal) {
+                MaterialTheme(colorScheme = LightPal.scheme()) { SettingsScreen(vm, onMenu = {}) }
+            }
+        }
+        val row = "Gregal · " + tr("ca", "app.autonomous.menu")
+        ui.onNodeWithText(row).performScrollTo().performClick()
         ui.onNodeWithTag("autonomous-confirm").performClick()
         ui.runOnIdle {
             assertTrue("gregal" in vm.windAutonomous.value)
@@ -72,13 +78,14 @@ class CodiDrawerTest {
             vm.setConn(first)
             assertTrue("gregal" in vm.windAutonomous.value)
         }
-        ui.onNodeWithTag("drawer-autonomy").performClick()
+        ui.onNodeWithText(row).performScrollTo().performClick()
         ui.runOnIdle { assertTrue(vm.windAutonomous.value.isEmpty()) }
     }
 
     @Test fun websitesAreAccessibleFromTheDrawer() {
         val vm = vm()
         drawer(vm)
+        ui.onNodeWithTag("drawer-more").performScrollTo().performClick()
         ui.onNodeWithText(webCopy("ca", "title")).performScrollTo().performClick()
         ui.runOnIdle { assertEquals(Screen.Webs, vm.screen.value) }
     }
@@ -103,21 +110,35 @@ class CodiDrawerTest {
         assertEquals(1, labels.count { it == tr("ca", "nav.automations") })
     }
 
-    // Abans Notes era dins d'«Eines», només al calaix de Codi: ara és a la vista per a tothom.
-    @Test fun notesIsInTheDrawerWithoutUnfoldingAnything() {
+    // El de cada dia, a la vista; la resta, sota «Més», plegat fins que es demana.
+    @Test fun theEverydayPlacesShowAndTheRestFoldsUnderMore() {
         val vm = vm()
         drawer(vm)
+        ui.onNodeWithText(tr("ca", "saved.title")).assertExists()
+        ui.onNodeWithText(tr("ca", "nav.automations")).assertExists()
+        ui.onNodeWithText(tr("ca", "nav.notes")).assertDoesNotExist()
+        ui.onNodeWithText(ventsCopy("ca", "explore")).assertDoesNotExist()
+        ui.onNodeWithTag("drawer-more").performScrollTo().performClick()
+        ui.onNodeWithText(ventsCopy("ca", "explore")).performScrollTo().assertExists()
         ui.onNodeWithText(tr("ca", "nav.notes")).performScrollTo().performClick()
         ui.runOnIdle { assertEquals(Screen.Notes, vm.screen.value) }
     }
 
-    // Les eines (Docs, automatitzacions, Desat, Notes) van sota un sol títol:
-    // abans queien després del bloc de Codi i semblaven converses.
-    @Test fun toolsLiveUnderOneHeading() {
-        drawer(vm())
-        ui.onNodeWithText("Eines").assertExists()
-        ui.onNodeWithText(tr("ca", "saved.title")).assertExists()
-        ui.onNodeWithText(ventsCopy("ca", "explore")).performScrollTo().assertExists()
+    // La feina persistent (al servidor, per rondes) té la seva targeta: obre Feina a la pestanya Persistent.
+    @Test fun thePersistentCardOpensPersistentWorkOnlyWithAServer() {
+        val vm = vm()
+        drawer(vm, local = false)
+        ui.onNodeWithTag("drawer-persistent").performClick()
+        ui.runOnIdle {
+            assertEquals(Screen.Feina, vm.screen.value)
+            assertEquals("", vm.persistentSeed.value)
+        }
+    }
+
+    @Test fun onThisDeviceThereIsNoPersistentCard() {
+        drawer(vm(local = true))
+        ui.onNodeWithTag("drawer-persistent").assertDoesNotExist()
+        ui.onNodeWithTag("drawer-new").assertExists()
     }
 
     @Test fun folderShortcutStillOpensTheFolderOverAWindChat() {
@@ -125,6 +146,7 @@ class CodiDrawerTest {
         drawer(vm)
         for (key in listOf("app.drawer.delegate", "nav.backlog", "app.nav.sectionCode", "app.nav.codeChat")) ui.onNodeWithText(tr("ca", key)).assertDoesNotExist()
         ui.onNodeWithText("Converses de codi").assertDoesNotExist()
+        ui.onNodeWithTag("drawer-more").performScrollTo().performClick()
         ui.onNodeWithText(codeNewLabel("ca")).performScrollTo().performClick()
         ui.runOnIdle { assertEquals(Screen.Carpeta, vm.screen.value) }
         assertTrue(vm.back())
@@ -135,7 +157,8 @@ class CodiDrawerTest {
     @Test fun theFootHoldsSettingsAndYou() {
         val vm = vm()
         drawer(vm)
-        ui.onNodeWithText(tr("ca", "app.settings.title")).assertExists()
+        ui.onNodeWithTag("drawer-settings").performClick()
+        ui.runOnIdle { assertEquals(Screen.Settings, vm.screen.value) }
         ui.onNodeWithText(tr("ca", "app.server.switch")).assertDoesNotExist()
         ui.onNodeWithTag("user-avatar").performClick()
         ui.runOnIdle {

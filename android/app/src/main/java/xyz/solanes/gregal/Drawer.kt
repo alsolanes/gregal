@@ -60,6 +60,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -141,55 +142,50 @@ fun GregalDrawerContent(
                 Spacer(Modifier.height(12.dp))
                 val home = screen == Screen.Company || screen == Screen.Ventet
                 val en = lang == "en"
-                DrawerRow(if (en) "New conversation" else "Nova conversa", false, { close(); vm.openTab(NavDest.Home) }) {
-                    Icon(Icons.Rounded.Add, null, tint = Sea, modifier = Modifier.size(22.dp))
-                }
+                // Una acció principal, clara: abans era una fila més entre setze.
+                NewConversationButton(lang) { close(); vm.openTab(NavDest.Home) }
+                // El mode persistent (feina llarga al servidor, per rondes, fins que està feta): abans
+                // només era al menú «+» del compositor. Al dispositiu no hi ha servidor que el faci córrer.
+                if (!local) PersistentCard(lang) { close(); vm.openPersistent("") }
+                Spacer(Modifier.height(6.dp))
+                // El que es fa servir cada dia, i prou. La resta, sota «Més», plegat.
                 for (dest in listOf(NavDest.Home, NavDest.Today, NavDest.Work)) {
                     DrawerRow(navLabel(lang, dest), dest == NavDest.Work && screen == Screen.Feina,
                         { close(); vm.openTab(dest) }, navIcon(dest),
                         badge = if (dest == NavDest.Work) feinaBadge(vm.windAsks.collectAsState().value.size, tasks) else 0)
                 }
-                Spacer(Modifier.height(4.dp))
-                DrawerRow(codeNewLabel(lang), false, { close(); vm.codeInVents() }, Icons.Rounded.Code)
-                DrawerRow(webCopy(lang, "title"), screen == Screen.Webs, { nav(Screen.Webs) }, Icons.Rounded.Language)
-                val auto by vm.windAutonomous.collectAsState()
-                val enabled = "gregal" in auto
-                val conn by vm.conn.collectAsState()
-                var confirmAuto by remember(conn) { mutableStateOf(false) }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .toggleable(enabled, role = androidx.compose.ui.semantics.Role.Switch) {
-                        if (it) confirmAuto = true else vm.setWindAutonomous("gregal", false)
-                    }.testTag("drawer-autonomy").padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Gregal · " + tr(lang, "app.autonomous.menu"), color = Ink,
-                        fontSize = GregalSize.body, modifier = Modifier.weight(1f))
-                    Switch(checked = enabled, onCheckedChange = null)
-                }
-                if (confirmAuto) AutonomyConfirmDialog(lang, "Gregal",
-                    onConfirm = { confirmAuto = false; vm.setWindAutonomous("gregal", true) },
-                    onDismiss = { confirmAuto = false })
-                // GitHub és de l'administrador del servidor, i al dispositiu no hi ha la CLI gh: només en remot.
-                val admin by vm.isAdmin.collectAsState()
-                if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
                 val running = tasks.orEmpty().count { it.running }
-                // Les eines, totes sota un sol títol: abans queien una rere l'altra
-                // després del bloc de Codi i semblaven converses.
-                DrawerSection(if (en) "Tools" else "Eines")
-                DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
                 DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
                 DrawerRow(tr(lang, "saved.title"), screen == Screen.Desat, { nav(Screen.Desat) }, Icons.Rounded.Bookmark)
-                DrawerRow(tr(lang, "nav.notes"), screen == Screen.Notes, { nav(Screen.Notes); vm.loadNotes() }, Icons.Rounded.EditNote)
-                // Maleta: enviar-se un APK o un document a si mateix pel servidor, sense serveis externs.
-                if (!local) DrawerRow(if (en) "Send me a file" else "Enviar-me un fitxer", false, { close(); vm.openMaleta() }, Icons.Rounded.Upload)
-                // Explora (biblioteca, wiki, regles, el que ha après…): abans només en mode Codi.
-                DrawerRow(ventsCopy(lang, "explore"), home && panel == "explore", { close(); vm.openVentsPanel("explore") }, Icons.Rounded.AutoAwesome)
+                val moreScreens = setOf(Screen.Docs, Screen.Notes, Screen.Webs)
+                var more by remember { mutableStateOf(screen in moreScreens || home && panel == "explore") }
+                DrawerMoreToggle(lang, more) { more = !more }
+                if (more) {
+                    DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
+                    DrawerRow(tr(lang, "nav.notes"), screen == Screen.Notes, { nav(Screen.Notes); vm.loadNotes() }, Icons.Rounded.EditNote)
+                    DrawerRow(webCopy(lang, "title"), screen == Screen.Webs, { nav(Screen.Webs) }, Icons.Rounded.Language)
+                    // Explora (biblioteca, wiki, regles, el que ha après…).
+                    DrawerRow(ventsCopy(lang, "explore"), home && panel == "explore", { close(); vm.openVentsPanel("explore") }, Icons.Rounded.AutoAwesome)
+                    DrawerRow(codeNewLabel(lang), false, { close(); vm.codeInVents() }, Icons.Rounded.Code)
+                    // Maleta: enviar-se un APK o un document a si mateix pel servidor, sense serveis externs.
+                    if (!local) DrawerRow(if (en) "Send me a file" else "Enviar-me un fitxer", false, { close(); vm.openMaleta() }, Icons.Rounded.Upload)
+                    // GitHub és de l'administrador del servidor, i al dispositiu no hi ha la CLI gh: només en remot.
+                    val admin by vm.isAdmin.collectAsState()
+                    if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
+                }
                 // Un respir abans del peu: l'última fila no queda enganxada a la ratlla.
                 Spacer(Modifier.height(8.dp))
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = Line)
-            // Configuració (també el servidor i sortir) és un sol lloc: una fila.
-            DrawerRow(tr(lang, "app.settings.title"), screen == Screen.Settings || screen == Screen.Prefs, { nav(Screen.Settings) }, Icons.Rounded.Settings)
-            UserAvatarRow(vm, lang) { nav(Screen.Prefs); vm.openPreferences(PrefsPage.General) }
+            // Tu i la configuració, en una sola fila: abans eren dues (Configuració i el teu nom).
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { UserAvatarRow(vm, lang) { nav(Screen.Prefs); vm.openPreferences(PrefsPage.General) } }
+                val inSettings = screen == Screen.Settings || screen == Screen.Prefs
+                IconButton(onClick = { nav(Screen.Settings) }, modifier = Modifier.testTag("drawer-settings")
+                    .semantics { selected = inSettings }) {
+                    Icon(Icons.Rounded.Settings, tr(lang, "app.settings.title"), tint = if (inSettings) Sea else Muted)
+                }
+            }
         }
     }
 }

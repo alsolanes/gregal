@@ -96,8 +96,8 @@ class OneAppNavigationTest {
     @Test fun settingsIsOneRowAtTheFoot() {
         val vm = vm()
         drawer(vm)
-        ui.onAllNodesWithText(tr("ca", "app.settings.title")).assertCountEquals(1)
-        ui.onNodeWithText(tr("ca", "app.settings.title")).performClick()
+        ui.onAllNodesWithContentDescription(tr("ca", "app.settings.title")).assertCountEquals(1)
+        ui.onNodeWithContentDescription(tr("ca", "app.settings.title")).performClick()
         ui.runOnIdle { assertEquals(Screen.Settings, vm.screen.value) }
     }
 
