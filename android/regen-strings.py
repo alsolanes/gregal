@@ -1,6 +1,6 @@
 """Regenera Strings.kt des d'internal/web/app/i18n.js (paritat ca/en amb la web)."""
 import re
-src = open('internal/web/app/i18n.js').read()
+src = ''.join(open('internal/web/app/i18n-%s.js' % l, encoding='utf-8').read().replace('export const', 'const') for l in ('ca', 'en'))
 def parse(name):
     m = re.search(r'const ' + name + r' = \{(.*?)\n\};', src, re.S)
     return {k: v.replace("\\'", "'") for k, v in re.findall(r"'([^']+)'\s*:\s*'((?:[^'\\]|\\.)*)'", m.group(1))}

@@ -2,11 +2,19 @@
 
 ## Unreleased
 
+## v2.1.19 - 2026-12-18 - Docs i Estudi més complets, i el codi endreçat
+
 ### Docs i Estudi de disseny
 
 - **Estudi:** cinc formats nous (A5, miniatura de vídeo, imatge d'enllaç, capçalera, targeta de visita), capa al davant o al fons de tot d'un sol gest (Ctrl+Maj+] / [), Ctrl+B i Ctrl+I al text, i un missatge clar quan el disseny pesa massa per inserir-lo a Docs.
 - **Docs:** restaurar una versió desa abans el contingut actual com una versió més; la finestra separada ja té la taula resum i el diàleg de confirmació de l'app; dreceres per a ratllat i llistes; el botó «Biblioteca» segueix l'idioma.
 - Botons principals, avisos i la portada de Docs amb els colors de la marca, sense daurats.
+
+### Neteja de codi
+
+- Fora codi que no s'executava: funcions de Go i d'Android, cadenes d'interfície i regles CSS sense ús.
+- Els fitxers i funcions més llargs, repartits per temes sense canviar-ne el comportament (`serve.go`, `tui/app.go`, `GregalViewModel.kt`, `CompanyScreen.kt`, `index.html` i els diccionaris, ara un per idioma).
+- Una prova d'Android que fallava de matinada ja no depèn de l'hora.
 
 ## v2.1.18 - 2026-12-17 - Una sola marca, converses que no s’encallen i Android més fiable
 

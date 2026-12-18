@@ -244,23 +244,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.fitInput()
 			return m, nil
 		case "ctrl+c":
-			// El primer atura la feina; el segon surt. Abans, un cop
-			// demanada la cancel·lació, m.cancel seguia sent no-nil i
-			// cap Ctrl+C posterior no tancava mai el programa.
-			if m.cancel != nil && !m.cancelRequested {
-				m.cancelRequested = true
-				m.cancel()
-				m.status = T("est.cancellant")
-				return m, nil
-			}
-			if m.cancel == nil && time.Since(m.quitArmedAt) > 2*time.Second {
-				// Res en marxa: el primer Ctrl+C avisa i conserva l'esborrany.
-				m.quitArmedAt = time.Now()
-				m.status = T("est.ctrlcSortir")
-				return m, nil
-			}
-			m.autoSave()
-			return m, tea.Quit
+			return m.keyCtrlC(msg)
 		case "ctrl+,":
 			if !m.writing && !m.editing && m.pending == nil && !m.busy {
 				m.menu = settingsMenu(&m)
@@ -289,22 +273,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.vp.LineDown(3)
 			return m, nil
 		case "ctrl+u", "ctrl+d":
-			// Mitja pàgina NOMÉS amb el composer buit: amb text escrit,
-			// ctrl+u esborra la línia i ctrl+d el caràcter (composer),
-			// no pas scroll. El viewport també els porta de sèrie, però
-			// el seu KeyMap és buit (ho mou tot en escriure).
-			if strings.TrimSpace(m.input.Value()) == "" {
-				if msg.String() == "ctrl+u" {
-					m.vp.HalfPageUp()
-				} else {
-					m.vp.HalfPageDown()
-				}
-				return m, nil
-			}
-			var cmd tea.Cmd
-			m.input, cmd = m.input.Update(msg)
-			m.fitInput()
-			return m, cmd
+			return m.keyCtrlU(msg)
 		case "up", "down", "ctrl+p", "ctrl+n":
 			// Amb pregunta oberta i composer buit, les fletxes trien
 			// opció (estil Claude Code): mouen el ressaltat i l'Enter el
@@ -353,18 +322,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 		case "tab":
-			if m.tryComplete() {
-				return m, nil
-			}
-			// Tab ja no canvia de mode sol: un Tab involuntari et podia
-			// deixar a "goal" (sense eines) i semblava que l'agent "no
-			// acaba les tasques". El mode es canvia amb /mode o Shift+Tab.
-			// I només ensenya amb el composer buit: a mig escriure, el
-			// Tab és gairebé segur involuntari i la línia mouria la conversa.
-			if strings.TrimSpace(m.input.Value()) == "" {
-				m.push(systemLine(T("app.pistaOrdres")))
-			}
-			return m, nil
+			return m.keyTab(msg)
 		case "ctrl+r":
 			if len(m.histEntries) == 0 {
 				m.push(systemLine(T("cerca.buida")))
@@ -377,25 +335,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.fitInput()
 			return m, nil
 		case "ctrl+t":
-			// Ctrl+T mostra/amaga el cockpit. En un terminal ample és la
-			// columna de la dreta, i l'elecció es desa al config; en un
-			// d'estret és la caixa sobre el composer, i no es desa.
-			if m.ample >= ampleAmbColumna && m.cockpitTeDades() {
-				m.cockpit = !m.cockpit
-				m.cfg.Cockpit = "off"
-				if m.cockpit {
-					m.cfg.Cockpit = "on"
-				}
-				if m.cfgPath != "" {
-					if err := m.cfg.Save(m.cfgPath); err != nil {
-						m.push(systemLine(err.Error()))
-					}
-				}
-				m.redimensiona()
-				return m, nil
-			}
-			m.showTodos = !m.showTodos
-			return m, nil
+			return m.keyCtrlT(msg)
 		case "ctrl+l":
 			// Timeline del torn: ↑↓ navega i Enter desplega el resultat.
 			m.timelineOpen = true
@@ -424,85 +364,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 		case "enter":
-			if m.pendingQ != nil {
-				text := strings.TrimSpace(m.input.Value())
-				if text == "" {
-					// Enter buit confirma l'opció ressaltada (↑↓).
-					return m.answerQuestion(m.pendingQ.sel, "")
-				}
-				m.input.SetValue("")
-				m.input.SetHeight(1)
-				if n, err := strconv.Atoi(text); err == nil && n >= 1 && n <= len(m.pendingQ.options) {
-					return m.answerQuestion(n-1, "")
-				}
-				return m.answerQuestion(-1, text)
-			}
-			if sug := m.suggestions(); len(sug) > 0 {
-				// Ordre exacta (/mode) → executa; prefix (/mo) → completa.
-				exact := false
-				v := strings.TrimSpace(m.input.Value())
-				for _, c := range sug {
-					if "/"+c.name == v {
-						exact = true
-						break
-					}
-				}
-				if !exact {
-					i := m.suggIdx
-					if i < 0 || i >= len(sug) {
-						i = 0
-					}
-					m.input.SetValue("/" + sug[i].name + " ")
-					m.suggIdx = 0
-					return m, nil
-				}
-			}
-			text := strings.TrimSpace(m.input.Value())
-			m.input.SetValue("")
-			m.input.SetHeight(1)
-			if m.writing {
-				return m.writeLine(text)
-			}
-			if m.editing {
-				return m.editLine(text)
-			}
-			if m.pending != nil {
-				return m.answerPending(strings.ToLower(text))
-			}
-			if m.busy || m.agentActive || m.planning || m.serviceTurn {
-				// Com Claude Code: escriure mentre treballa encua el
-				// missatge (s'envia en acabar) en comptes de perdre'l.
-				// Amb el servei connectat la cua és la del servei: els
-				// missatges queden visibles a totes les vistes.
-				if text == "" {
-					return m, nil
-				}
-				m.recordHist(text)
-				// /btw no s'encua: es respon al marge mentre el torn segueix.
-				if text == "/btw" || strings.HasPrefix(text, "/btw ") {
-					return m.btwCmd(strings.TrimPrefix(text, "/btw"))
-				}
-				if m.serviceClient != nil {
-					return m.submitServiceTurn(text)
-				}
-				m.enqueue(text)
-				m.input.SetValue("")
-				m.input.SetHeight(1)
-				return m, nil
-			}
-			if text == "" {
-				return m, nil
-			}
-			m.recordHist(text)
-			if strings.HasPrefix(text, "!") && !strings.HasPrefix(text, "!=") {
-				// Mode shell (estil Claude): !comanda corre i la sortida
-				// queda a la sessió com a context.
-				return m.runCommand("/bash " + strings.TrimSpace(strings.TrimPrefix(text, "!")))
-			}
-			if strings.HasPrefix(text, "/") {
-				return m.runCommand(text)
-			}
-			return m.submitText(text)
+			return m.keyEnter(msg)
 		}
 
 	case flowTickMsg:
@@ -581,6 +443,164 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.fitInput()
 	cmds = append(cmds, cmd)
 	return m, tea.Batch(cmds...)
+}
+
+func (m Model) keyCtrlC(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	// El primer atura la feina; el segon surt. Abans, un cop
+	// demanada la cancel·lació, m.cancel seguia sent no-nil i
+	// cap Ctrl+C posterior no tancava mai el programa.
+	if m.cancel != nil && !m.cancelRequested {
+		m.cancelRequested = true
+		m.cancel()
+		m.status = T("est.cancellant")
+		return m, nil
+	}
+	if m.cancel == nil && time.Since(m.quitArmedAt) > 2*time.Second {
+		// Res en marxa: el primer Ctrl+C avisa i conserva l'esborrany.
+		m.quitArmedAt = time.Now()
+		m.status = T("est.ctrlcSortir")
+		return m, nil
+	}
+	m.autoSave()
+	return m, tea.Quit
+}
+
+func (m Model) keyCtrlU(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	// Mitja pàgina NOMÉS amb el composer buit: amb text escrit,
+	// ctrl+u esborra la línia i ctrl+d el caràcter (composer),
+	// no pas scroll. El viewport també els porta de sèrie, però
+	// el seu KeyMap és buit (ho mou tot en escriure).
+	if strings.TrimSpace(m.input.Value()) == "" {
+		if msg.String() == "ctrl+u" {
+			m.vp.HalfPageUp()
+		} else {
+			m.vp.HalfPageDown()
+		}
+		return m, nil
+	}
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(msg)
+	m.fitInput()
+	return m, cmd
+}
+
+func (m Model) keyTab(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.tryComplete() {
+		return m, nil
+	}
+	// Tab ja no canvia de mode sol: un Tab involuntari et podia
+	// deixar a "goal" (sense eines) i semblava que l'agent "no
+	// acaba les tasques". El mode es canvia amb /mode o Shift+Tab.
+	// I només ensenya amb el composer buit: a mig escriure, el
+	// Tab és gairebé segur involuntari i la línia mouria la conversa.
+	if strings.TrimSpace(m.input.Value()) == "" {
+		m.push(systemLine(T("app.pistaOrdres")))
+	}
+	return m, nil
+}
+
+func (m Model) keyCtrlT(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	// Ctrl+T mostra/amaga el cockpit. En un terminal ample és la
+	// columna de la dreta, i l'elecció es desa al config; en un
+	// d'estret és la caixa sobre el composer, i no es desa.
+	if m.ample >= ampleAmbColumna && m.cockpitTeDades() {
+		m.cockpit = !m.cockpit
+		m.cfg.Cockpit = "off"
+		if m.cockpit {
+			m.cfg.Cockpit = "on"
+		}
+		if m.cfgPath != "" {
+			if err := m.cfg.Save(m.cfgPath); err != nil {
+				m.push(systemLine(err.Error()))
+			}
+		}
+		m.redimensiona()
+		return m, nil
+	}
+	m.showTodos = !m.showTodos
+	return m, nil
+}
+
+func (m Model) keyEnter(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.pendingQ != nil {
+		text := strings.TrimSpace(m.input.Value())
+		if text == "" {
+			// Enter buit confirma l'opció ressaltada (↑↓).
+			return m.answerQuestion(m.pendingQ.sel, "")
+		}
+		m.input.SetValue("")
+		m.input.SetHeight(1)
+		if n, err := strconv.Atoi(text); err == nil && n >= 1 && n <= len(m.pendingQ.options) {
+			return m.answerQuestion(n-1, "")
+		}
+		return m.answerQuestion(-1, text)
+	}
+	if sug := m.suggestions(); len(sug) > 0 {
+		// Ordre exacta (/mode) → executa; prefix (/mo) → completa.
+		exact := false
+		v := strings.TrimSpace(m.input.Value())
+		for _, c := range sug {
+			if "/"+c.name == v {
+				exact = true
+				break
+			}
+		}
+		if !exact {
+			i := m.suggIdx
+			if i < 0 || i >= len(sug) {
+				i = 0
+			}
+			m.input.SetValue("/" + sug[i].name + " ")
+			m.suggIdx = 0
+			return m, nil
+		}
+	}
+	text := strings.TrimSpace(m.input.Value())
+	m.input.SetValue("")
+	m.input.SetHeight(1)
+	if m.writing {
+		return m.writeLine(text)
+	}
+	if m.editing {
+		return m.editLine(text)
+	}
+	if m.pending != nil {
+		return m.answerPending(strings.ToLower(text))
+	}
+	if m.busy || m.agentActive || m.planning || m.serviceTurn {
+		// Com Claude Code: escriure mentre treballa encua el
+		// missatge (s'envia en acabar) en comptes de perdre'l.
+		// Amb el servei connectat la cua és la del servei: els
+		// missatges queden visibles a totes les vistes.
+		if text == "" {
+			return m, nil
+		}
+		m.recordHist(text)
+		// /btw no s'encua: es respon al marge mentre el torn segueix.
+		if text == "/btw" || strings.HasPrefix(text, "/btw ") {
+			return m.btwCmd(strings.TrimPrefix(text, "/btw"))
+		}
+		if m.serviceClient != nil {
+			return m.submitServiceTurn(text)
+		}
+		m.enqueue(text)
+		m.input.SetValue("")
+		m.input.SetHeight(1)
+		return m, nil
+	}
+	if text == "" {
+		return m, nil
+	}
+	m.recordHist(text)
+	if strings.HasPrefix(text, "!") && !strings.HasPrefix(text, "!=") {
+		// Mode shell (estil Claude): !comanda corre i la sortida
+		// queda a la sessió com a context.
+		return m.runCommand("/bash " + strings.TrimSpace(strings.TrimPrefix(text, "!")))
+	}
+	if strings.HasPrefix(text, "/") {
+		return m.runCommand(text)
+	}
+	return m.submitText(text)
 }
 
 func (m Model) onServiceStatusMsg(msg serviceStatusMsg) (tea.Model, tea.Cmd) {

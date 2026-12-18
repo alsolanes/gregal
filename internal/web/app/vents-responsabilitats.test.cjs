@@ -80,7 +80,7 @@ test('i18n: totes les claus resp.* que fa servir la pantalla, en català i en an
   const used = new Set([...src.matchAll(/t\('(resp\.[A-Za-z_.]+)'/g)].map(x => x[1]).filter(k => !k.endsWith('.')));
   for (const k of ['state.active', 'state.paused', 'state.done', 'state.waitingComputer', 'level.explore', 'level.prepare',
     'act.prepared', 'act.silent', 'act.deduplicated', 'act.deferred', 'act.error', 'act.computer_unavailable', 'pause', 'resume', 'finish', 'delete']) used.add('resp.' + k);
-  const i18n = fs.readFileSync(path.join(__dirname, 'i18n.js'), 'utf8');
+  const i18n = fs.readFileSync(path.join(__dirname, 'i18n-ca.js'), 'utf8') + fs.readFileSync(path.join(__dirname, 'i18n-en.js'), 'utf8');
   const enStart = i18n.indexOf("'pg.winds.kicker': 'Companions that persist'");
   assert.ok(enStart > 0);
   const caPart = i18n.slice(0, enStart), enPart = i18n.slice(enStart);
