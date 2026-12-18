@@ -1,4 +1,4 @@
-import { LIMITS, changeFormat, assetBudget, projectFile, addLayer } from './design-model.js';
+import { LIMITS, changeFormat, assetBudget, projectFile, addLayer, regrouped } from './design-model.js';
 import { pagesOf, asBook, pageIndex } from './design-pages.js';
 import { preparePhotos } from './design-render.js';
 import { pickedLayers } from './design-selection.js';
@@ -18,11 +18,12 @@ export function pasteCollection(d,clip){
   const dy=duplicate?(items.some(item=>item.y+item.h+24>d.height)?-24:24):0;
   let next=d;
   const ids=new Set();
-  for(const item of items){
+  const fresh=regrouped(d,items);
+  for(const [i,item] of items.entries()){
     // Offset only a duplicate that is still in place. Copying from another
     // slide, and cutting an item, should preserve the original coordinates.
     const x=item.x+dx,y=item.y+dy;
-    next=addLayer(next,{...item,x,y});
+    next=addLayer(next,{...fresh[i],x,y});
     ids.add(next.layers.at(-1).id);
   }
   assetBudget(next);

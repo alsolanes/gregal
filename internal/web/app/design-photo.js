@@ -39,6 +39,19 @@
   export function hasPhotoAdjustments(l){
     return l.light!==100||l.contrast!==100||l.saturation!==100;
   }
+  // The outline of the photo's frame, for a border drawn on top of it.
+  export function framePath(l){
+    if(masks.includes(l.mask))return symbolPath(l.mask,l.w,l.h);
+    const p=new Path2D();
+    if(l.mask==='oval')p.ellipse(l.w/2,l.h/2,l.w/2,l.h/2,0,0,2*Math.PI);
+    else if(l.mask==='arch'){
+      const y=Math.min(l.w/2,l.h);
+      p.moveTo(0,l.h);p.lineTo(0,y);
+      p.ellipse(l.w/2,y,l.w/2,y,0,Math.PI,2*Math.PI);
+      p.lineTo(l.w,l.h);p.closePath();
+    }else p.roundRect(0,0,l.w,l.h,Math.min(l.radius,l.w/2,l.h/2));
+    return p;
+  }
   export function drawPicture(c,l,img){
     const sample=sampleRect(l,img);
     const w=sample.swapped?l.h:l.w,h=sample.swapped?l.w:l.h;

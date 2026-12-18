@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Estudi de disseny, més a prop d'un editor complet
+
+- **Contorn i ombra** a formes i fotos, i formes només amb contorn. Surten igual al PNG, al PDF i al PowerPoint.
+- **Text:** subratllat, majúscules i fons de color darrere de cada línia.
+- **Guies intel·ligents:** en moure un element s'alinea amb les vores i el centre dels altres, no només amb la pàgina.
+- **Agrupar** (Ctrl+G) i desagrupar (Ctrl+Maj+G): un clic selecciona tot el grup, doble clic n'edita un membre.
+- **Copiar l'estil** d'un element i enganxar-lo a un altre (Ctrl+Alt+C / Ctrl+Alt+V).
+
+- **Estudi de disseny:** una nansa sobre l'element seleccionat per girar-lo arrossegant; s'atura sola als quarts de volta i amb Maj va de 15° en 15°.
+
 ## v2.1.20 - 2026-12-18 - Els documents exportats, en el seu idioma
 
 - **Word i PowerPoint:** un document escrit en anglès o en castellà ja no surt marcat com a català; el corrector d'Office no el subratlla tot. L'idioma es dedueix del text.

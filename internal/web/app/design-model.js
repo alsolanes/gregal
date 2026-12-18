@@ -31,7 +31,7 @@ export const FONTS = {
 export const SHAPES = ['rect','circle','line','star','petals','arch','triangle','cross',...Object.keys(symbols)];
 export const PHOTO_DEFAULTS = { zoom:1,panX:.5,panY:.5,radius:0,turns:0,flipX:false,flipY:false,mask:'rect',light:100,contrast:100,saturation:100 };
 export const ART = ['coast','record','citrus','garden','ribbon',...PRINTS];
-export const LIMITS = { layers:80, text:2400, side:4096, file:24*1024*1024, photos:12, pixels:16e6 };
+export const LIMITS = { layers:80, text:2400, side:4096, file:24*1024*1024, photos:12, pixels:16e6, stroke:400, shade:200 };
 export const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
 export const colorCode = s => typeof s === 'string' && /^#[\da-f]{6}$/i.test(s);
 const validString = (v,limit) => typeof v==='string' && v.length<=limit;
@@ -71,6 +71,7 @@ function readPage(d,sources) {
     valid([v.x,v.y].every(n=>between(n,-32768,32768))&&[v.w,v.h].every(n=>between(n,1,32768)));
     valid(between(v.angle,-360,360)&&between(v.opacity,0,1)&&bool(v.hidden)&&bool(v.locked)&&colorCode(v.fill));
     const item=layer(v.kind);
+    if(v.group!==undefined){valid(Number.isInteger(v.group)&&between(v.group,1,1e6));item.group=v.group;}
     // Copy known properties only, including after a file from another device.
     for(const k of Object.keys(item)) if (Object.hasOwn(v,k)) item[k]=v[k];
     if(item.kind==='shape') valid(SHAPES.includes(item.shape));
@@ -90,8 +91,22 @@ function readPage(d,sources) {
         valid(between(v[field],0,.25));item[field]=v[field];
       }
       if(v.accent!==undefined){valid(colorCode(v.accent));item.accent=v.accent;}
+      for(const field of ['underline','caps']){
+        if(v[field]===undefined)continue;
+        valid(bool(v[field]));item[field]=v[field];
+      }
+      if(v.highlight!==undefined){valid(v.highlight===''||colorCode(v.highlight));item.highlight=v.highlight;}
     }
-    if(item.kind==='shape'||item.kind==='photo') valid(between(item.radius,0,32768));
+    if(item.kind==='shape'||item.kind==='photo'){
+      valid(between(item.radius,0,32768));
+      // Outline and drop shadow are optional: older files have neither.
+      for(const [field,most] of [['stroke',LIMITS.stroke],['shade',LIMITS.shade]]){
+        if(v[field]===undefined)continue;
+        valid(between(v[field],0,most));item[field]=v[field];
+      }
+      if(v.strokeColor!==undefined){valid(colorCode(v.strokeColor));item.strokeColor=v.strokeColor;}
+    }
+    if(item.kind==='shape'&&v.hollow!==undefined){valid(bool(v.hollow));item.hollow=v.hollow;}
     if(item.kind==='text'){
       valid(validString(item.text,LIMITS.text)&&typeof item.font==='string'&&Object.hasOwn(FONTS,item.font));
       valid([400,500,600,700,800,900].includes(item.weight)&&bool(item.italic)&&['left','center','right'].includes(item.align));
@@ -191,6 +206,66 @@ export function localPoint(p,l) {
   return {x:dx*Math.cos(r)-dy*Math.sin(r)+l.w/2, y:dx*Math.sin(r)+dy*Math.cos(r)+l.h/2};
 }
 
+// The angle that points the top of the layer at p. Near a quarter turn it
+// settles there; with step (Shift) it moves in 15° increments.
+export function angleTo(l,p,step=false) {
+  let a=Math.round(Math.atan2(p.x-l.x-l.w/2,-(p.y-l.y-l.h/2))*180/Math.PI);
+  if(step)a=Math.round(a/15)*15;
+  else{const q=Math.round(a/90)*90;if(Math.abs(a-q)<=3)a=q;}
+  return a===-180?180:a||0;
+}
+
+// The look of a layer without its content, place or size: what "copy style"
+// carries from one element to another.
+const LOOK={
+  all:['fill','opacity'],
+  ink:['gradient','direction'],
+  frame:['stroke','strokeColor','shade','radius'],
+  text:['font','weight','italic','align','size','leading','tracking','outline','shadow','accent','underline','caps','highlight'],
+};
+const lookFields=kind=>[...LOOK.all,...(kind==='text'||kind==='shape'?LOOK.ink:[]),
+  ...(kind==='shape'||kind==='photo'?LOOK.frame:[]),...(kind==='shape'?['hollow']:[]),...(kind==='text'?LOOK.text:[])];
+export function styleOf(l) {
+  const look={kind:l.kind};
+  for(const k of lookFields(l.kind))if(l[k]!==undefined)look[k]=l[k];
+  return look;
+}
+// Only what the target can show: a text style gives a shape its colour and
+// gradient, never a font. Photos and illustrations keep their own colours.
+export function withStyle(l,look) {
+  const mine=new Set(lookFields(l.kind)),theirs=lookFields(look.kind),next={...l};
+  for(const k of theirs){
+    if(!mine.has(k)||(k==='fill'&&(l.kind==='photo'||l.kind==='art')))continue;
+    if(look[k]===undefined)delete next[k];else next[k]=look[k];
+  }
+  return next;
+}
+
+// Groups: layers that share a number are selected and moved together.
+export const groupOf=(doc,l)=>l?.group?doc.layers.filter(i=>i.group===l.group):[];
+const nextGroup=doc=>1+Math.max(0,...doc.layers.map(l=>l.group||0));
+export function grouped(doc,ids) {
+  const group=nextGroup(doc);
+  return {...doc,layers:doc.layers.map(l=>ids.has(l.id)?{...l,group}:l)};
+}
+export function ungrouped(doc,ids) {
+  const groups=new Set(doc.layers.filter(l=>ids.has(l.id)&&l.group).map(l=>l.group));
+  return {...doc,layers:doc.layers.map(l=>{
+    if(!groups.has(l.group))return l;
+    const {group,...rest}=l;return rest;
+  })};
+}
+// Copies keep their grouping among themselves without joining the originals.
+export function regrouped(doc,copies) {
+  let group=nextGroup(doc);
+  const fresh=new Map();
+  return copies.map(l=>{
+    if(!l.group)return l;
+    if(!fresh.has(l.group))fresh.set(l.group,group++);
+    return {...l,group:fresh.get(l.group)};
+  });
+}
+
 export function hitLayer(doc,p) {
   for(let i=doc.layers.length-1;i>=0;i--){
     const l=doc.layers[i];
@@ -218,10 +293,18 @@ export function resizeLayer(l,dx,dy,hx,hy,proportional) {
   return patch;
 }
 
-export function snapped(value,size,page,tolerance) {
+// The page centre and edges win. After them, the nearest edge or centre of
+// another element (marks) that lines up with this one's edge or centre.
+export function snapped(value,size,page,tolerance,marks=[]) {
   for(const [at,guide] of [[(page-size)/2,page/2],[0,0],[page-size,page]]) {
     if(Math.abs(value-at)<=tolerance)return [at,guide];
   }
+  let best=null,gap=tolerance;
+  for(const mark of marks)for(const part of [0,size/2,size]){
+    const d=Math.abs(value+part-mark);
+    if(d<=gap&&(best===null||d<gap)){gap=d;best=[mark-part,mark];}
+  }
+  if(best)return best;
   return [clamp(value,Math.min(16,size)-size,page-Math.min(16,size)),null];
 }
 
