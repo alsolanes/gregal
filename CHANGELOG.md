@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.1.24 - 2026-12-18 - Menú lateral i configuració més senzills al mòbil
+
+### Menú lateral i configuració més senzills al mòbil
+
+- **Menú lateral:** «Nova conversa» és un botó; a la vista només el que es fa servir cada dia (Inici, Avui, Feina, Automatitzacions, Desat), i la resta (Docs, Notes, Webs, Explora, Codi, enviar-te un fitxer, GitHub) sota «Més», plegat.
+- **Tasca persistent a la vista:** una targeta al menú obre directament la feina persistent (feina llarga al servidor, per rondes, fins que està feta); abans només era al menú «+» del compositor.
+- **Tu i la configuració, en una fila** al peu del menú, i l'interruptor «Treballa sol» passa a Configuració, on hi ha la resta de preferències de Gregal.
+
 ## v2.1.23 - 2026-12-18 - Converses més netes a l'escriptori i al mòbil
 
 ### Converses més netes a l'escriptori, al web i al mòbil

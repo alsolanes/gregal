@@ -68,32 +68,32 @@ class SettingsPageTest {
         drawer("ca")
         // La barra del mòbil deixa Avui i Feina al calaix.
         for (gone in listOf("Converses", "Totes les converses", "Tots els vents")) ui.onNodeWithText(gone).assertDoesNotExist()
-        val order = listOf("Nova conversa", "Inici", "Avui", "Feina", "Gregal Docs", "Automatitzacions", "Desat")
+        val order = listOf("Nova conversa", "Inici", "Avui", "Feina", "Automatitzacions", "Desat")
         val tops = order.map(::top)
         for (i in 1 until order.size) assertTrue("${order[i - 1]} above ${order[i]}: $tops", tops[i - 1] < tops[i])
         // Configuració is pinned at the foot: scrolling to the last space leaves it below, where it was.
-        val settings = top("Configuració")
+        val settings = ui.onNodeWithContentDescription("Configuració").fetchSemanticsNode().boundsInRoot.top
         ui.onNodeWithText("Desat").performScrollTo()
-        assertEquals(settings, top("Configuració"))
+        assertEquals(settings, ui.onNodeWithContentDescription("Configuració").fetchSemanticsNode().boundsInRoot.top)
         assertTrue(top("Desat") < settings)
     }
 
     @Test fun `Settings is one row that opens the settings page instead of unfolding`() {
         val vm = drawer("ca")
         ui.onNodeWithText("Configuració i més").assertDoesNotExist()
-        ui.onAllNodesWithText("Configuració").assertCountEquals(1)
-        ui.onNodeWithText("Configuració").performClick()
+        ui.onAllNodesWithContentDescription("Configuració").assertCountEquals(1)
+        ui.onNodeWithContentDescription("Configuració").performClick()
         ui.runOnIdle { assertEquals(Screen.Settings, vm.screen.value) }
         // El calaix no desplega la pàgina: el seu títol és el mateix nom que la fila
         // («Configuració»), i el recompte d'una sola de més amunt ja ho cobreix.
         ui.onNodeWithText(tr("ca", "app.computer.name")).assertDoesNotExist()
-        ui.onNodeWithText("Configuració").assertIsSelected()
+        ui.onNodeWithContentDescription("Configuració").assertIsSelected()
     }
 
     @Test fun `in English the drawer row says Settings`() {
         drawer("en")
         ui.onNodeWithText("Settings & more").assertDoesNotExist()
-        ui.onNodeWithText("Settings").assertExists()
+        ui.onNodeWithContentDescription("Settings").assertExists()
     }
 
     @Test fun `each section of the page has a name and a line and opens what the drawer opened`() {

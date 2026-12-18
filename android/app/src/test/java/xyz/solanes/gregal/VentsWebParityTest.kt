@@ -79,7 +79,7 @@ class VentsWebParityTest {
         val vm = drawer("ca")
         ui.onNodeWithText("Desat").performClick()
         ui.runOnIdle { assertEquals(Screen.Desat, vm.screen.value) }
-        ui.onNodeWithText("Configuració").performClick()
+        ui.onNodeWithContentDescription("Configuració").performClick()
         ui.onNodeWithText("L’ordinador de Gregal").assertExists()
         ui.onNodeWithText("Ordinador").assertDoesNotExist()
     }
@@ -88,7 +88,7 @@ class VentsWebParityTest {
         val vm = drawer("en")
         ui.onNodeWithText("Saved").performClick()
         ui.runOnIdle { assertEquals(Screen.Desat, vm.screen.value) }
-        ui.onNodeWithText("Settings").performClick()
+        ui.onNodeWithContentDescription("Settings").performClick()
         ui.onNodeWithText("Gregal’s computer").assertExists()
     }
 

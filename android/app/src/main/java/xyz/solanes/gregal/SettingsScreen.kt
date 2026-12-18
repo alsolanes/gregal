@@ -22,6 +22,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Text
@@ -78,13 +81,22 @@ fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
 
             PrefsSection("Gregal")
             SettingsRow(Icons.Rounded.Palette, if (en) "Image model" else "Model d’imatges",
-                if (en) "Image studio requires flux2-klein-4b" else "L’Estudi d’imatge necessita flux2-klein-4b",
+                if (en) "For the image studio" else "Per a l’Estudi d’imatge",
                 onClick = { open(PrefsPage.Images) })
             SettingsRow(Icons.Rounded.AutoAwesome, t("app.prefs.model"),
                 st.provider.ifBlank { "—" } + if (st.model.isNotBlank()) " · " + st.model else "", onClick = { open(PrefsPage.Models) })
             InlineChoice(t("app.perm.menu"), listOf("ask", "edits", "full").map { it to t("app.perm.${it}Short") },
                 st.access.ifBlank { "edits" }, help = t("app.perm.${st.access.ifBlank { "edits" }}Help"), tag = "settings-perm") { vm.setAccess(it) }
             PreferenceSwitchRow(t("prefs.reviewer"), t("prefs.reviewer.help"), st.autoReview) { vm.setReviewer(it) }
+            // Treballar sol (abans un interruptor al calaix, entre les pantalles): és una preferència.
+            val auto by vm.windAutonomous.collectAsState()
+            var confirmAuto by remember { mutableStateOf(false) }
+            PreferenceSwitchRow("Gregal · " + t("app.autonomous.menu"), t("app.drawer.autonomousHelp"), "gregal" in auto) {
+                if (it) confirmAuto = true else vm.setWindAutonomous("gregal", false)
+            }
+            if (confirmAuto) AutonomyConfirmDialog(lang, "Gregal",
+                onConfirm = { confirmAuto = false; vm.setWindAutonomous("gregal", true) },
+                onDismiss = { confirmAuto = false })
 
             PrefsSection(if (en) "Appearance" else "Aparença")
             InlineChoice(t("prefs.theme"), listOf("sistema" to t("prefs.theme.system"), "fosc" to t("prefs.theme.dark"), "clar" to t("prefs.theme.light")),
