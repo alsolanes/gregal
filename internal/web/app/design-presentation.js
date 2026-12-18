@@ -55,7 +55,8 @@ function textXML(ctx,l,id,scale){
 const margin=l=>Math.ceil((l.stroke||0)/2+(l.shade||0)*1.5);
 function photoXML(l,id,scale){
   const m=l.kind==='page'?0:margin(l);
-  if(m)l={...l,x:l.x-m,y:l.y-m,w:l.w+2*m,h:l.h+2*m};
+  // The picture already holds the layer as drawn, mirror included.
+  l={...l,kind:'photo',x:l.x-m,y:l.y-m,w:l.w+2*m,h:l.h+2*m};
   return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Image ${id}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
     <p:blipFill><a:blip r:embed="art${id}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
     <p:spPr>${transform(l,scale)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${noLine}</p:spPr></p:pic>`;
