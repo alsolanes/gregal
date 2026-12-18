@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Converses més llegibles a l'escriptori i al web
+
+- **Text més tranquil:** les respostes es veuen en gris clar a 15 px en lloc de blanc gairebé pur a 16 px, amb línies més curtes (unes 70 lletres) i el negre una mica més clar que el text perquè destaqui.
+- **Codi dins el text** més discret, sense el requadre que cridava.
+- **Copia, desa i comparteix** surten sota la resposta, i només sota l'últim missatge de cada torn; abans es posaven damunt de les primeres paraules.
+- **Permisos:** quan arriba la resposta, l'avís «Espero el teu permís…» es plega com a nota de seguiment i el resum de la feina passa a la resposta; abans es llegia com si fos l'inici de la resposta.
+
 ## v2.1.22 - 2026-12-18 - Vents més fiables i converses més netes
 
 ### Vents: respostes més fiables i converses més netes

@@ -264,6 +264,16 @@ func TestWindDecisionSurvivesRestartAndAppliesOnce(t *testing.T) {
 	if strings.Count(threadText(s), "ESBORRA") != 1 {
 		t.Fatalf("el missatge de la persona no es pot duplicar:\n%s", threadText(s))
 	}
+	// Amb la resposta arribada, l'avís d'espera queda com a nota de
+	// seguiment: no es llegeix com l'inici de la resposta.
+	for _, m := range windHistory(s, "xaloc").messages {
+		if strings.HasPrefix(m.Content, s.tr("Espero el teu permís", "Waiting for your permission")) && m.Kind != windProgressKind {
+			t.Fatalf("l'avís d'espera resolt ha de ser una nota: %+v", m)
+		}
+		if m.Kind == windProgressKind && m.Work != nil {
+			t.Fatalf("el resum de la feina ha de passar a la resposta: %+v", m)
+		}
+	}
 
 	// Resposta duplicada: res més.
 	rec = answerWindAsk(t, s, `{"key":"`+d.ID+`","approve":true}`)
