@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.20 - 2026-12-18 - Últim retoc de la neteja de codi
+
+- Fora les últimes declaracions que no llegia ningú (Android i web). Cap canvi de comportament.
+
 ## v2.1.19 - 2026-12-18 - Docs i Estudi més complets, i el codi endreçat
 
 ### Docs i Estudi de disseny
