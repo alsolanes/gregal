@@ -3,6 +3,20 @@ const test=require('node:test');
 const model=import('./design-model.js');
 const catalogue=import('./design-templates.js');
 
+test('the rotation handle points the layer at the pointer',async()=>{
+  const {angleTo,layer}=await model;
+  const l={...layer('shape'),x:100,y:100,w:200,h:100,angle:0};
+  const centre={x:200,y:150};
+  assert.equal(angleTo(l,{x:centre.x,y:0}),0);
+  assert.equal(angleTo(l,{x:500,y:centre.y}),90);
+  assert.equal(angleTo(l,{x:centre.x,y:900}),180);
+  assert.equal(angleTo(l,{x:0,y:centre.y}),-90);
+  assert.equal(angleTo(l,{x:centre.x+100,y:centre.y-100}),45);
+  assert.equal(angleTo(l,{x:centre.x+4,y:0}),0,'settles on the quarter turn');
+  assert.equal(angleTo(l,{x:centre.x+40,y:0}),15);
+  assert.equal(angleTo(l,{x:centre.x+50,y:0},true),15,'Shift moves in 15° steps');
+});
+
 test('every template is a self-contained editable document in both languages',async()=>{
   const {templates}=await catalogue;
   const {readDesign,projectFile}=await model;

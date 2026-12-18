@@ -1,6 +1,6 @@
 import { editedFrom, openProjects, projectState, projectLink, saveLinkedProject } from './design-projects.js';
 import { saveQueue } from './design-save.js';
-import { backgroundPhoto, FORMATS, SHAPES, LIMITS, clamp, layer, newDesign, readDesign, historyOf, patchLayer, changeFormat, hitLayer, resizeLayer, snapped, recolor, addLayer, moveInStack, moveToEdge, projectFile, assetBudget } from './design-model.js';
+import { backgroundPhoto, FORMATS, SHAPES, LIMITS, clamp, layer, newDesign, readDesign, historyOf, patchLayer, changeFormat, hitLayer, resizeLayer, angleTo, snapped, recolor, addLayer, moveInStack, moveToEdge, projectFile, assetBudget } from './design-model.js';
 import { paint, canvasFile, embedImage, preparePhotos } from './design-render.js';
 import { templates, PALETTES } from './design-templates.js';
 import { controls } from './design-controls.js';
@@ -116,6 +116,7 @@ function showDesign(source,templateIndex,onUse,draft) {
     outline.hidden=!target||target.hidden;
     if(outline.hidden)return;
     outline.classList.toggle('ds-fixed',!!target.locked);
+    outline.classList.toggle('ds-multi',members.length>0);
     outlineBox(outline,target);
   }
   function setIDs(items){
@@ -696,7 +697,9 @@ function showDesign(source,templateIndex,onUse,draft) {
       return;
     }
     let next;
-    if(handle){
+    if(handle==='rot'){
+      next=patchLayer(base,l.id,{angle:angleTo(l,p,e.shiftKey)});
+    }else if(handle){
       const lock=l.kind==='text'||l.kind==='photo'||l.kind==='art';
       const hx=handle[1]==='e'?1:-1,hy=handle[0]==='s'?1:-1;
       next=ids.size?scaleSelection(base,ids,dx,dy,hx,hy):

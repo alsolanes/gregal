@@ -134,7 +134,7 @@ export function controls(t,items,insert=false){
               <canvas></canvas>
               <div class="ds-members" aria-hidden="true"></div>
               <div class="ds-marquee" aria-hidden="true" hidden></div>
-              <div class="ds-outline" hidden>${['nw','ne','se','sw'].map(dir=>`<i data-handle="${dir}"></i>`).join('')}</div>
+              <div class="ds-outline" hidden>${['nw','ne','se','sw','rot'].map(dir=>`<i data-handle="${dir}"></i>`).join('')}</div>
               <i class="ds-guide-x" hidden></i><i class="ds-guide-y" hidden></i>
             </div>
           </div>

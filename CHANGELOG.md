@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Estudi de disseny:** una nansa sobre l'element seleccionat per girar-lo arrossegant; s'atura sola als quarts de volta i amb Maj va de 15° en 15°.
+
 ## v2.1.20 - 2026-12-18 - Els documents exportats, en el seu idioma
 
 - **Word i PowerPoint:** un document escrit en anglès o en castellà ja no surt marcat com a català; el corrector d'Office no el subratlla tot. L'idioma es dedueix del text.

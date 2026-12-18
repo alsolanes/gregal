@@ -191,6 +191,15 @@ export function localPoint(p,l) {
   return {x:dx*Math.cos(r)-dy*Math.sin(r)+l.w/2, y:dx*Math.sin(r)+dy*Math.cos(r)+l.h/2};
 }
 
+// The angle that points the top of the layer at p. Near a quarter turn it
+// settles there; with step (Shift) it moves in 15° increments.
+export function angleTo(l,p,step=false) {
+  let a=Math.round(Math.atan2(p.x-l.x-l.w/2,-(p.y-l.y-l.h/2))*180/Math.PI);
+  if(step)a=Math.round(a/15)*15;
+  else{const q=Math.round(a/90)*90;if(Math.abs(a-q)<=3)a=q;}
+  return a===-180?180:a||0;
+}
+
 export function hitLayer(doc,p) {
   for(let i=doc.layers.length-1;i>=0;i--){
     const l=doc.layers[i];
