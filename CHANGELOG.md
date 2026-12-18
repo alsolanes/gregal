@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.21 - 2026-12-18 - Estudi de disseny, molt més complet
+
 ### Estudi de disseny, més a prop d'un editor complet
 
 - **Contorn i ombra** a formes i fotos, i formes només amb contorn. Surten igual al PNG, al PDF i al PowerPoint.
