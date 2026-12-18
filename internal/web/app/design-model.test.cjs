@@ -244,3 +244,26 @@ test('photo as a page background leaves the illustration underneath and text abo
   assert.deepEqual([l.kind,l.x,l.y,l.w,l.h,l.angle,l.radius],['photo',0,0,1080,1350,0,0]);
   assert.equal(original.layers.at(-1).angle,33);
 });
+
+test('text keeps its vertical alignment and bullets, and refuses unknown values',async()=>{
+  const {layer,newDesign,readDesign}=await model;
+  const make=extra=>JSON.stringify(newDesign('T',800,600,'#ffffff',[{...layer('text'),...extra}]));
+  const l=readDesign(make({valign:'bottom',bullets:true})).layers[0];
+  assert.equal(l.valign,'bottom');assert.equal(l.bullets,true);
+  assert.equal(readDesign(make({})).layers[0].valign,undefined);
+  assert.throws(()=>readDesign(make({valign:'side'})));
+  assert.throws(()=>readDesign(make({bullets:'yes'})));
+});
+
+test('a copy made for dragging sits on its original and gets its own group',async()=>{
+  const {layer,newDesign,readDesign,grouped}=await model;
+  const {cloneInPlace}=await import('./design-selection.js');
+  let d=readDesign(JSON.stringify(newDesign('T',800,600,'#ffffff',[layer('shape'),layer('text')])));
+  d=grouped(d,new Set(d.layers.map(l=>l.id)));
+  const {doc,copies}=cloneInPlace(d,d.layers);
+  assert.equal(doc.layers.length,4);
+  assert.deepEqual(copies.map(c=>[c.x,c.y]),d.layers.map(l=>[l.x,l.y]));
+  assert.equal(new Set(doc.layers.map(l=>l.id)).size,4);
+  assert.equal(copies[0].group,copies[1].group);
+  assert.notEqual(copies[0].group,d.layers[0].group);
+});

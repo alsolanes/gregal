@@ -16,6 +16,10 @@
 - **Taules i gràfics** (barres i circular) a partir de files escrites o enganxades d'un full de càlcul: es creen amb textos i formes normals, agrupats i editables.
 - **Mirall** horitzontal i vertical per a formes, il·lustracions i fotos.
 - **Guies de composició:** terços i marges sobre el paper, que no surten a l'exportació.
+- **Alt i arrossega** per endur-te una còpia d'un element o d'una selecció; Ctrl mentre arrossegues desactiva l'imant.
+- **Text:** alineació a dalt, al mig o a baix del marc, i llistes amb punts.
+- **Tipografies del teu ordinador:** a més de les incloses, pots triar qualsevol família instal·lada (a l'app d'escriptori i als navegadors que ho permeten). Si el disseny s'obre on no hi és, es veu amb la tipografia inclosa més propera.
+- **Comptagotes:** agafa un color de qualsevol punt de la pantalla (als navegadors que ho permeten i a l'app d'escriptori).
 
 - **Estudi de disseny:** una nansa sobre l'element seleccionat per girar-lo arrossegant; s'atura sola als quarts de volta i amb Maj va de 15° en 15°.
 

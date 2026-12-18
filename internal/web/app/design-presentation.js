@@ -38,7 +38,7 @@ function textXML(ctx,l,id,scale){
   const {size,lines}=textLayout(ctx,l);
   const pt=clamp(Math.round(size*scale/127),100,400000);
   const align=({left:'l',center:'ctr',right:'r'})[l.align];
-  const typeface=fonts[l.font]||fonts.sans;
+  const typeface=l.face||fonts[l.font]||fonts.sans;
   const accent=l.accent||'#16344f';
   const outline=l.outline?`<a:ln w="${Math.min(20116800,Math.round(l.outline*size*scale))}">${fill(accent,l.opacity)}<a:round/></a:ln>`:'';
   const shadow=l.shadow?`<a:effectLst><a:outerShdw dist="${Math.round(l.shadow*size*scale*Math.SQRT2)}" dir="2700000" rotWithShape="1"><a:srgbClr val="${accent.slice(1).toUpperCase()}"><a:alpha val="${Math.round(l.opacity*100000)}"/></a:srgbClr></a:outerShdw></a:effectLst>`:'';
@@ -48,7 +48,7 @@ function textXML(ctx,l,id,scale){
   const spaces=`<a:lnSpc><a:spcPts val="${Math.round(pt*l.leading)}"/></a:lnSpc>`+
     '<a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft>';
   const content=lines.map(line=>`<a:p><a:pPr algn="${align}" marL="0" indent="0">${spaces}<a:buNone/></a:pPr><a:r>${props}<a:t>${xml(line)}</a:t></a:r></a:p>`).join('');
-  return shapeXML(l,id,scale,'rect','<p:txBody><a:bodyPr anchor="ctr" lIns="0" rIns="0" tIns="0" bIns="0" wrap="none"><a:noAutofit/></a:bodyPr><a:lstStyle/>'+content+'</p:txBody>');
+  return shapeXML(l,id,scale,'rect',`<p:txBody><a:bodyPr anchor="${({top:'t',bottom:'b'})[l.valign]||'ctr'}" lIns="0" rIns="0" tIns="0" bIns="0" wrap="none"><a:noAutofit/></a:bodyPr><a:lstStyle/>`+content+'</p:txBody>');
 }
 
 // Room around a rendered layer for what it paints outside its frame.

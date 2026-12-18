@@ -111,6 +111,15 @@
     }
     return transform(doc,patch);
   }
+  // Copies that sit exactly on their originals, for dragging a copy away.
+  export function cloneInPlace(doc,items){
+    if(items.length+doc.layers.length>LIMITS.layers)throw Error('layer-limit');
+    let id=nextId(doc);
+    const copies=regrouped(doc,items.map(l=>({...l,id:id++})));
+    const next={...doc,layers:doc.layers.concat(copies)};
+    assetBudget(next);
+    return {doc:next,copies};
+  }
   export function stackChange(doc,ids,key){
     const items=pickedLayers(doc,ids);
     if(!items.length)return {doc,ids};
