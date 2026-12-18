@@ -637,6 +637,7 @@ function showDesign(source,templateIndex,onUse,draft) {
           patch(l.kind==='photo'?{[flip]:!l[flip],[pan]:1-l[pan]}:{[flip]:!l[flip]});
         }
         break;
+      case 'shortcuts':import('./design-help.js').then(m=>{if(dlg.open)m.showShortcuts(t);}).catch(report);break;
       case 'thirds':{
         const on=paper.classList.toggle('ds-thirds');
         $('[data-do=thirds]').setAttribute('aria-pressed',String(on));
@@ -868,6 +869,10 @@ function showDesign(source,templateIndex,onUse,draft) {
     if(!cmd&&(key==='pageup'||key==='pagedown')){
       e.preventDefault();act('goto-'+Math.max(0,pageIndex(doc())+(key==='pageup'?-1:1)));return;
     }
+    if(!cmd&&!e.altKey&&key==='?'){e.preventDefault();act('shortcuts');return;}
+    // Single letters add an element, as long as no field is being typed in.
+    const add=!cmd&&!e.altKey&&!e.shiftKey&&({t:'text',r:'shape-rect',c:'shape-circle',l:'shape-line'})[key];
+    if(add){e.preventDefault();try{act(add);}catch(err){report(err);}return;}
     const l=ids.size?boxOf(pickedLayers(doc(),ids)):selected();
     const shortcut=cmd&&e.altKey?({c:'copyStyle',v:'pasteStyle'})[key]:cmd?({z:e.shiftKey?'redo':'undo',y:'redo',d:'duplicate',o:'open','+':'in','=':'in','-':'out','0':'fit',
       g:e.shiftKey?'ungroup':'group',']':e.shiftKey?'front':'up','[':e.shiftKey?'back':'down','}':'front','{':'back',

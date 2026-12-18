@@ -21,6 +21,7 @@
 - **Tipografies del teu ordinador:** a més de les incloses, pots triar qualsevol família instal·lada (a l'app d'escriptori i als navegadors que ho permeten). Si el disseny s'obre on no hi és, es veu amb la tipografia inclosa més propera.
 - **Comptagotes:** agafa un color de qualsevol punt de la pantalla (als navegadors que ho permeten i a l'app d'escriptori).
 - **21 formes noves** (polígons, fletxa doble, vist, aspa, etiqueta, bandera, corona, casa, sobre, persona, muntanya, flama…) i **estils ràpids de text**: net, ombra, contorn i relleu amb un clic.
+- **Dreceres:** T, R, C i L afegeixen text, rectangle, cercle i línia, i la tecla ? (o el botó del teclat) obre la llista de totes les dreceres.
 
 - **Estudi de disseny:** una nansa sobre l'element seleccionat per girar-lo arrossegant; s'atura sola als quarts de volta i amb Maj va de 15° en 15°.
 

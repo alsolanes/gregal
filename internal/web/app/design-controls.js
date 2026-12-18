@@ -35,7 +35,7 @@ const paths={
   front:'M5 4h14 M6 13l6-6 6 6 M12 7v13',back:'M5 20h14 M6 11l6 6 6-6 M12 17V4',
   left:'M4 5h16 M4 10h11 M4 15h15 M4 20h8',center:'M4 5h16 M7 10h10 M4 15h16 M8 20h8',
   right:'M4 5h16 M9 10h11 M5 15h15 M12 20h8',
-  italic:'M10 5h9 M5 19h9 M14 5l-4 14',underline:'M7 4v7a5 5 0 0 0 10 0V4 M5 20h14',vtop:'M4 4h16 M12 20V9 M8 13l4-4 4 4',vmiddle:'M4 12h16 M9 5l3 3 3-3 M9 19l3-3 3 3',vbottom:'M4 20h16 M12 4v11 M8 11l4 4 4-4',bullets:'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',dropper:'M4 20l1-4 9-9 3 3-9 9z M13 6l2-2a2.1 2.1 0 0 1 3 3l-2 2',mirrorX:'M12 3v18 M3 17h5V7z M21 17h-5V7z',mirrorY:'M3 12h18 M7 3v5h10z M7 21v-5h10z',thirds:'M4 4h16v16H4z M9.3 4v16 M14.7 4v16 M4 9.3h16 M4 14.7h16',qr:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2h-2z M14 18h2v2h-2z M18 18h2v2h-2z',caps:'M3 19l5-13 5 13 M5 14h6 M16 19v-9 M13 10h6',bold:'M6 5h7a3.5 3.5 0 0 1 0 7H6z M6 12h8a3.5 3.5 0 0 1 0 7H6z',
+  italic:'M10 5h9 M5 19h9 M14 5l-4 14',underline:'M7 4v7a5 5 0 0 0 10 0V4 M5 20h14',keys:'M3 7h18v10H3z M7 10.5h.01 M11 10.5h.01 M15 10.5h.01 M8 14h8',vtop:'M4 4h16 M12 20V9 M8 13l4-4 4 4',vmiddle:'M4 12h16 M9 5l3 3 3-3 M9 19l3-3 3 3',vbottom:'M4 20h16 M12 4v11 M8 11l4 4 4-4',bullets:'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',dropper:'M4 20l1-4 9-9 3 3-9 9z M13 6l2-2a2.1 2.1 0 0 1 3 3l-2 2',mirrorX:'M12 3v18 M3 17h5V7z M21 17h-5V7z',mirrorY:'M3 12h18 M7 3v5h10z M7 21v-5h10z',thirds:'M4 4h16v16H4z M9.3 4v16 M14.7 4v16 M4 9.3h16 M4 14.7h16',qr:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2h-2z M14 18h2v2h-2z M18 18h2v2h-2z',caps:'M3 19l5-13 5 13 M5 14h6 M16 19v-9 M13 10h6',bold:'M6 5h7a3.5 3.5 0 0 1 0 7H6z M6 12h8a3.5 3.5 0 0 1 0 7H6z',
   ax:'M12 2v20 M4 6h16v4H4z M7 14h10v4H7z',ay:'M2 12h20 M6 4v16h4V4z M14 7v10h4V7z',
   minus:'M5 12h14',fit:'M4 9V4h5 M15 4h5v5 M4 15v5h5 M15 20h5v-5',
   flip:'M3 5h13l-3-3 M21 19H8l3 3 M5 10v4h14v-4z',
@@ -127,6 +127,7 @@ export function controls(t,items,insert=false){
           ${tool('pages','pages',t('Pàgines','Pages'),true,'aria-expanded="false"')}
           ${tool('present','present',t('Presenta','Present'))}
           ${tool('thirds','thirds',t('Guies de composició: terços i marges','Composition guides: thirds and margins'),false,'aria-pressed="false"')}
+          ${tool('shortcuts','keys',t('Dreceres de teclat (?)','Keyboard shortcuts (?)'))}
           <i></i>
           ${tool('out','minus',t('Allunya','Zoom out'))}
           <button data-do="fit" title="${t('Ajusta a la finestra','Fit window')}" aria-label="${t('Ajusta a la finestra','Fit window')}"></button>
