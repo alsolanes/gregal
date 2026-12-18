@@ -91,7 +91,11 @@ function readPage(d,sources) {
         valid(between(v[field],0,.25));item[field]=v[field];
       }
       if(v.accent!==undefined){valid(colorCode(v.accent));item.accent=v.accent;}
-      for(const field of ['underline','caps']){
+      // A family installed on the author's computer. Where it is missing,
+      // the text falls back to the built-in font kept beside it.
+      if(v.face!==undefined){valid(v.face===''||faceName(v.face));item.face=v.face;}
+      if(v.valign!==undefined){valid(['top','middle','bottom'].includes(v.valign));item.valign=v.valign;}
+      for(const field of ['underline','caps','bullets']){
         if(v[field]===undefined)continue;
         valid(bool(v[field]));item[field]=v[field];
       }
@@ -230,7 +234,7 @@ const LOOK={
   all:['fill','opacity'],
   ink:['gradient','direction'],
   frame:['stroke','strokeColor','dash','shade','radius'],
-  text:['font','weight','italic','align','size','leading','tracking','outline','shadow','accent','underline','caps','highlight','curve'],
+  text:['font','weight','italic','align','size','leading','tracking','outline','shadow','accent','underline','caps','highlight','curve','valign','bullets','face'],
 };
 const lookFields=kind=>[...LOOK.all,...(kind==='text'||kind==='shape'?LOOK.ink:[]),
   ...(kind==='shape'||kind==='photo'?LOOK.frame:[]),...(kind==='shape'?['hollow']:[]),...(kind==='text'?LOOK.text:[])];
@@ -391,3 +395,5 @@ export function assetBudget(doc) {
   // serialized separately by version 1 of the editable file.
   if(pictures.size>LIMITS.photos||total>LIMITS.file-1536*1024)throw Error('file-limit');
 }
+
+export const faceName=name=>typeof name==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,63}$/u.test(name);
