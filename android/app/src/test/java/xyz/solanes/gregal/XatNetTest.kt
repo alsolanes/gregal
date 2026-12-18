@@ -30,9 +30,10 @@ class XatNetTest {
     }
 
     @Test fun brokenCardShowsItsTextNotJson() {
-        val segs = splitMd("```gregal-recipe\n{\"title\":\"Truita de patates\",\"steps\":\"no és una llista\"}\n```")
+        val segs = splitMd("```gregal-recipe\n{\"title\":\"Truita de patates\",\"summary\":\"Ous, patates i ceba, 30 minuts.\",\"steps\":\"no és una llista\"}\n```")
         assertTrue(segs.toString(), segs.none { it is Seg.Block })
-        assertTrue(segs.toString(), segs.toString().contains("Truita de patates"))
-        assertTrue(splitMd("```gregal-plan\n{tallat\n```").none { it is Seg.Block })
+        assertTrue(segs.toString(), segs.toString().contains("Truita de patates") && segs.toString().contains("30 minuts"))
+        // Sense text per llegir, queda com a codi: no es perd el que hi havia.
+        assertTrue(splitMd("```gregal-plan\n{tallat\n```").any { it is Seg.Block })
     }
 }

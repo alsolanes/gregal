@@ -52,14 +52,18 @@ sealed interface Rich {
 
 /** Parteix markdown lleuger en segments (tots els detalls, testeable). */
 /**
- * Una targeta que no s'ha pogut llegir (JSON tallat o amb una altra forma): el
- * títol i el text que porti, com a text normal. Abans es veia el JSON en cru al
- * mig de la conversa.
+ * Una targeta que no s'ha pogut llegir. Si el JSON porta text per llegir
+ * (summary, text, note), es mostra com a text amb el títol: abans es veia el
+ * JSON en cru al mig de la conversa. Si no, queda com a codi, que no es perdi
+ * el que hi havia.
  */
 internal fun cardFallback(body: String): List<Seg> {
-    val o = runCatching { org.json.JSONObject(body.trim()) }.getOrNull() ?: return emptyList()
-    val lines = listOf("title", "summary", "text", "note").map { o.optString(it).trim() }.filter { it.isNotEmpty() }
-    return if (lines.isEmpty()) emptyList() else splitBlockLines(lines.joinToString("\n\n"))
+    val code = listOf(Seg.Block("json", body))
+    val o = runCatching { org.json.JSONObject(body.trim()) }.getOrNull() ?: return code
+    val prose = listOf("summary", "text", "note").map { o.optString(it).trim() }.filter { it.isNotEmpty() }
+    if (prose.isEmpty()) return code
+    val title = o.optString("title").trim()
+    return splitBlockLines((if (title.isEmpty()) prose else listOf("**$title**") + prose).joinToString("\n\n"))
 }
 
 fun splitMd(src: String, streaming: Boolean = false): List<Seg> {
@@ -100,16 +104,16 @@ fun splitMd(src: String, streaming: Boolean = false): List<Seg> {
                 val card = if (lang == "gregal-recipe") parseRecipeSpec(body.trim())?.let { RichCard.Recipe(it) }
                     else if (lang == "gregal-route") parseRouteSpec(body.trim())?.let { RichCard.Route(it) }
                     else parsePlanSpec(body.trim())?.let { RichCard.Plan(it) }
-                out += listOf(if (card != null) Seg.Card(card) else null).filterNotNull().ifEmpty { cardFallback(body) }
+                out += if (card != null) listOf(Seg.Card(card)) else cardFallback(body)
             } else if (lang == "gregal-compare" || lang == "gregal-facts") {
                 // Comparació i xifres clau (CompareCards.kt): si el JSON no s'aguanta, codi.
                 val card = if (lang == "gregal-compare") parseCompareSpec(body.trim())?.let { RichCard.Compare(it) }
                     else parseFactsSpec(body.trim())?.let { RichCard.Facts(it) }
-                out += listOf(if (card != null) Seg.Card(card) else null).filterNotNull().ifEmpty { cardFallback(body) }
+                out += if (card != null) listOf(Seg.Card(card)) else cardFallback(body)
             } else if (lang == "gregal-web") {
                 // La web que el vent ha fet (winds_webcard.go): es veu funcionant.
                 val web = parseWebSpec(body.trim())
-                out += listOf(if (web != null) Seg.Card(RichCard.Web(web)) else null).filterNotNull().ifEmpty { cardFallback(body) }
+                out += if (web != null) listOf(Seg.Card(RichCard.Web(web))) else cardFallback(body)
             } else if (lang == "chart" || lang == "gregal-plot") {
                 val spec = parseChartSpec(body.trim())
                 if (spec != null) out += listOf(Seg.Chart(spec))
