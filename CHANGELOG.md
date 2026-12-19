@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.25 - 2026-12-19 - Notebooks de Jupyter
+
 ### Notebooks de Jupyter
 
 - **Eina `notebook`:** l'agent crea, edita i executa notebooks `.ipynb` cel·la a cel·la sobre un kernel viu que conserva les variables. Veu les figures que genera, rep els errors sense colors de terminal i els outputs llargs retallats, i una cel·la que falla atura les següents com «Run All».
