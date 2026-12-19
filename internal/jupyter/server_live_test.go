@@ -18,6 +18,9 @@ import (
 // La primera vegada uv baixa jupyter-server i ipykernel.
 func TestLiveServer(t *testing.T) {
 	dir := t.TempDir()
+	// Sense el matplotlibrc de qui prova: el kernel ha de rebre el de la casa.
+	t.Setenv("MATPLOTLIBRC", "")
+	t.Setenv("MPLCONFIGDIR", t.TempDir())
 	m := &Manager{servers: map[string]*server{}, starting: map[string]chan struct{}{}}
 	defer m.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -50,6 +53,12 @@ func TestLiveServer(t *testing.T) {
 	// Després de l'interrupt el kernel continua viu amb el seu estat.
 	if _, text := run("x + 1", 30*time.Second); !strings.Contains(text, "43") {
 		t.Fatalf("state lost:\n%s", text)
+	}
+	// L'estil de la casa arriba al kernel, també amb el backend inline.
+	style := "%matplotlib inline\nimport matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nax.plot([1, 2])\n" +
+		"print(plt.rcParams['axes.prop_cycle'].by_key()['color'][0], tuple(float(v) for v in fig.get_size_inches()), plt.rcParams['axes.spines.top'], fig.dpi)"
+	if st, text := run(style, 2*time.Minute); st != "ok" || !strings.Contains(text, "#257de0 (8.0, 4.5) False 110.0") {
+		t.Fatalf("house style not applied (%s):\n%s", st, text)
 	}
 	if st, text := run("1/0", 30*time.Second); st != "error" || !strings.Contains(text, "ZeroDivisionError") || strings.Contains(text, "\x1b[") {
 		t.Fatalf("status %s:\n%s", st, text)

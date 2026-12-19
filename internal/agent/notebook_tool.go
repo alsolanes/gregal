@@ -28,6 +28,7 @@ var notebookSpec = llm.ToolSpec{
 		"restart (clears every variable); server (URL to attach VS Code to the same kernel). " +
 		"add and replace accept run: true to execute the cell right away. A failing cell stops the cells after it. timeout is seconds per cell (default 120, up to 900): a cell over it is interrupted. " +
 		"One idea per cell, look at every figure before trusting it, and run with all: true and restart: true before stating a result. " +
+		"Figures already get Gregal's house matplotlib style (slide-sized, colour-blind-safe cycle): do not set rcParams, sns.set_theme or plt.style.use, and never hard-code hex colours or tab10: for a fixed colour per group use 'C0', 'C1', 'C2'… in order (the house palette), and grey '#9c9c9c' for context; title each figure with its finding and give axes units. " +
 		"Environment: with a pyproject.toml the kernel uses the project's environment (add a package with `uv add <pkg>` in bash, then op restart); without one it has pandas, numpy, scipy and matplotlib, and a missing package can be installed for this session with `uv pip install --python <sys.executable of the kernel> <pkg>` (say that it will not last).",
 	Parameters: map[string]any{"type": "object", "properties": map[string]any{
 		"op":        map[string]any{"type": "string", "enum": []string{"read", "add", "replace", "delete", "run", "restart", "server"}},

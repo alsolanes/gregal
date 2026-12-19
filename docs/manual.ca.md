@@ -555,6 +555,12 @@ fa servir l'entorn del projecte (s'hi afegeixen paquets amb `uv add` i es
 reinicia el kernel); si no, porta pandas, numpy, scipy i matplotlib. El
 servidor s'atura quan surt el Gregal.
 
+Les figures d'aquests kernels fan servir l'estil de matplotlib del Gregal:
+16:9 a mida de diapositiva i colors en un ordre que es distingeix amb
+daltonisme. Si tens un `matplotlibrc` propi (o `MATPLOTLIBRC`), el Gregal no
+el toca, i un `matplotlibrc` al costat del notebook o `plt.style.use` en una
+cel·la guanyen.
+
 Per compartir el kernel amb VS Code, demana `op: server`: diu en quin fitxer
 de la teva carpeta de configuració hi ha l'URL i el token. A VS Code tria
 **Select Kernel → Existing Jupyter Server**, enganxa l'URL i tria el kernel del
