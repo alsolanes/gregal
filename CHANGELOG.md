@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v2.1.27 - 2026-12-19 - Vents que diuen què fan
+
+### Vents que diuen què fan i a qui cal preguntar
+
+- **«X en sap més de…» té sentit:** ara qui ho faria millor ho decideix el model del vent llegint la conversa, amb la mateixa caché que el torn següent i una sola pregunta al final. Abans hi bastava una paraula en comú: sota un pa de fajol amb ou sortia «Lluerna en sap més d'estadística i regressions» perquè «estaria» començava com «estadística». Si el model falla, es torna a la tria per paraules, que ja no confon arrels curtes.
+- **En passar a segon pla, el vent diu què farà:** el pas en marxa i els següents del seu checklist («Ara: compilar l'APK. Després: provar-la a l'emulador i enviar-te-la»), o el que deia que feia. Abans era sempre «Pots tancar l'app, segueixo treballant-hi en segon pla».
+
 ### Figures de notebook
 
 - **Estil de la casa:** els kernels que engega el Gregal fan servir un `matplotlibrc` propi: figures 16:9 a mida de diapositiva, marc i graella discrets i una paleta categòrica en un ordre que es distingeix amb daltonisme. Si ja tens un `matplotlibrc` (o `MATPLOTLIBRC`), es respecta; un a la carpeta del notebook o `plt.style.use` guanyen.
