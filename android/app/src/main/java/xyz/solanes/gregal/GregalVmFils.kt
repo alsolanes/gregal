@@ -250,10 +250,11 @@ fun GregalViewModel.loadWindChat(windId: String, full: Boolean = false) {
             }
         }
         try {
-            val all = full || MessageFocus.request.value?.target == "wind:$windId"
-            val (thread, history) = withContext(Dispatchers.IO) {
-                if (all) source.api().getWindThread(windId, selected)
-                else source.api().chatPage(false, windId, selected)
+            val (thread, history) = noticeHistory("wind:$windId", full, ::current) { all ->
+                withContext(Dispatchers.IO) {
+                    if (all) source.api().getWindThread(windId, selected)
+                    else source.api().chatPage(false, windId, selected)
+                }
             }
             if (isCompanionOrigin(source, epoch) && request == windHistoryRequests[windId] &&
                 !_windBusy.value.contains(windId)) {

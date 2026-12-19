@@ -539,9 +539,12 @@ fun GregalViewModel.loadRotllanaChat(id: String, full: Boolean = false) {
     if (skeleton) _rotllanaChatLoading.value = _rotllanaChatLoading.value + id
     viewModelScope.launch {
         try {
-            val all = full || MessageFocus.request.value?.target == "rot:$id"
-            val msgs = withContext(Dispatchers.IO) {
-                if (all) source.api().getRotllanaChat(id) else source.api().chatPage(true, id).second
+            val (_, msgs) = noticeHistory("rot:$id", full, {
+                isCompanionOrigin(source, epoch) && request == rotllanaHistoryRequests[id]
+            }) { all ->
+                withContext(Dispatchers.IO) {
+                    if (all) "" to source.api().getRotllanaChat(id) else source.api().chatPage(true, id)
+                }
             }
             if (isCompanionOrigin(source, epoch) && request == rotllanaHistoryRequests[id] &&
                 !_rotllanaBusy.value.contains(id))
