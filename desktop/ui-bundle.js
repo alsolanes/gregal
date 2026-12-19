@@ -83,6 +83,15 @@ function readProtocol(root) {
 // torna la carpeta o null quan no s'ha de fer servir (servidor local, protocol diferent…); base() és
 // l'adreça del servidor. La resta de peticions surten tal qual.
 function install(ses, { root, base }) {
+  // La web exportada no canvia mentre l'app és oberta (una altra versió és una altra carpeta): cada
+  // fitxer es llegeix un sol cop. Abans es llegia del disc, síncron al procés principal, a cada
+  // petició: unes 240 cada vegada que es canviava de Codi a Vents.
+  const cache = new Map();
+  const read = file => {
+    let body = cache.get(file);
+    if (!body) { body = fs.readFileSync(file); cache.set(file, body); }
+    return body;
+  };
   const handler = async req => {
     const dir = root();
     if (dir && (req.method === "GET" || req.method === "HEAD")) {
@@ -90,7 +99,7 @@ function install(ses, { root, base }) {
       try { u = new URL(req.url); b = new URL(base()); } catch (e) { u = null; }
       const file = u && u.origin === b.origin ? localFile(dir, u.pathname) : null;
       if (file) {
-        const body = req.method === "HEAD" ? null : fs.readFileSync(file);
+        const body = req.method === "HEAD" ? null : read(file);
         return new Response(body, { headers: { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" } });
       }
     }

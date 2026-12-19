@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v2.1.26 - 2026-12-19 - Escriptori més lleuger
+
+### Escriptori més lleuger: canviar de Codi a Vents i saber on ets
+
+- **Canviar de Codi a Vents és immediat:** la pàgina nova surt tan bon punt pinta, amb un fos curt. Abans la pantalla vella es quedava quieta fins a mig segon i després lliscava.
+- **Un sol selector Vents | Codi,** al mateix lloc de la capçalera als dos espais. Fora les sis rajoles de la barra lateral; Estudi, Docs, Notícies i Persistent són al botó d'espais.
+- **On treballes, sempre a la vista:** al costat del selector, «Aquest ordinador» o el nom del servidor; amb un clic hi canvies o connectes un servidor nou. Abans només era a Configuració.
+- **Barra esquerra i lateral dret, sempre a mà:** a Vents el botó del lateral dret hi és a totes les pàgines (sense res obert encara, obre l'ordinador de Gregal).
+- **Connectat a un servidor,** l'escriptori llegeix la seva còpia de la web un sol cop en lloc de tornar-la a llegir del disc a cada canvi d'espai.
+
 ## v2.1.25 - 2026-12-19 - Notebooks de Jupyter
 
 ### Notebooks de Jupyter

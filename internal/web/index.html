@@ -39,45 +39,6 @@
   t = ({ gpt: 'light', claude: 'light', mistral: 'light', gemini: 'light', opencode: 'dark', grok: 'negre' })[t] || t;
   if (!t || t === 'sistema') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   r.setAttribute('data-theme', t);
-  // El navegador ja pot tenir l'HTML quan encara falten el menú i el
-  // compositor. Mantenim la vista anterior fins que hi siguin tots dos.
-  addEventListener('pagereveal', e => {
-    const transition = e.viewTransition;
-    if (!transition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const product = path => {
-      if (/^\/vents\/?$/.test(path)) return 'vents';
-      if (/^\/codi\/?$/.test(path) || (path === '/' && window.gregalDesktop)) return 'codi';
-      return '';
-    };
-    // Referrer-Policy és no-referrer. La transició entre documents ja
-    // exigeix el mateix origen i s'activa només en pàgines que hi opten.
-    const target = product(location.pathname);
-    if (!target) return;
-    const previous = window.navigation?.activation?.from?.url;
-    if (previous) {
-      const source = product(new URL(previous).pathname);
-      if (!source || source === target) return;
-    }
-    r.dataset.modeEntry = target;
-    r.classList.add('mode-pending');
-    let frame = 0;
-    const ready = () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(limit);
-      r.classList.remove('mode-pending');
-    };
-    // Si la connexió triga, deixem veure la càrrega i els possibles errors.
-    const limit = setTimeout(ready, 550);
-    const tick = () => {
-      const field = target === 'vents' ? '.vw-composer textarea' : '#in';
-      if (r.classList.contains('shell-ready') && document.querySelector('#studioSpaces [aria-current=page]') &&
-          document.querySelector(field)) ready();
-      else frame = requestAnimationFrame(tick);
-    };
-    tick();
-    const clear = () => { ready(); delete r.dataset.modeEntry; };
-    transition.finished.then(clear, clear);
-  });
   addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove('booting'))));
 })();
 </script>
@@ -1257,33 +1218,11 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
 #keysModal td { padding:4px 6px; border-bottom:1px solid var(--line); }
 #keysModal td:first-child { white-space:nowrap; color:var(--accent-hi); font-family:var(--mono); }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
-/* Els dos espais canvien en la direcció del selector. La captura anterior
-   queda sencera fins que es pot començar a revelar la nova. */
+/* Canviar de Codi a Vents (o tornar) és un fos curt: la pàgina nova surt
+   tan bon punt pinta, sense esperar res ni lliscar. Abans la captura vella
+   es quedava quieta fins a 550 ms i després lliscava 0,3 s. */
 @view-transition { navigation:auto; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration:.14s; animation-timing-function:ease-out; }
-@media (prefers-reduced-motion:no-preference) {
-  html[data-mode-entry=vents] { --mode-displacement: 18px; }
-  html[data-mode-entry=codi] { --mode-displacement: -18px; }
-  html[data-mode-entry]::view-transition-group(root) { animation-duration: .32s; background:var(--bg); }
-  html[data-mode-entry]::view-transition-old(root) { animation: gregal-mode-out .135s cubic-bezier(.35,0,.35,1) both; }
-  html[data-mode-entry]::view-transition-new(root) { animation: gregal-mode-in .275s .045s cubic-bezier(.22,.62,.22,1) both; }
-  /* The sidebar remains an anchor. Only the working surface glides. */
-  @media (min-width:761px) {
-    body.studio-spaces #side { view-transition-name:mode-side; }
-    html[data-mode-entry]::view-transition-group(mode-side) { animation-duration:.28s; animation-timing-function:cubic-bezier(.2,.72,.16,1); }
-    html[data-mode-entry]::view-transition-old(mode-side),html[data-mode-entry]::view-transition-new(mode-side) { animation-duration:.14s; }
-  }
-  html.mode-pending::view-transition-old(*), html.mode-pending::view-transition-new(*),
-  html.mode-pending::view-transition-group(*) { animation-play-state:paused; }
-  @keyframes gregal-mode-out {
-    from { opacity:1; transform:none; }
-    to { opacity:0; transform:translateX(calc(var(--mode-displacement) * -.5)); }
-  }
-  @keyframes gregal-mode-in {
-    from { opacity:0; transform:translateX(var(--mode-displacement)); }
-    to { opacity:1; transform:none; }
-  }
-}
+::view-transition-old(root), ::view-transition-new(root) { animation-duration:.12s; animation-timing-function:ease-out; }
 @media (prefers-reduced-motion:reduce) { @view-transition { navigation:none; } }
 html.booting *, html.booting *::before, html.booting *::after { transition:none!important; }
 /* En una arrencada en fred el primer pintat pot arribar abans que
@@ -2241,6 +2180,9 @@ body.sense-inspector #inspector { display:none; }
   import '/app/team.js';
   import { boot } from '/app/panels.js';
   boot();
+  // On treballes (aquest ordinador o un servidor), a la capçalera de Codi i de Vents.
+  import { placeSwitch } from '/app/place-switch.js';
+  placeSwitch.init();
 </script>
 <script type="module" src="/app/plots.js"></script>
 <script type="module" src="/app/vents-automations.js"></script>
