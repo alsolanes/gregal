@@ -104,38 +104,22 @@
     return {el,b,label};
   });
   document.body.append(nav);
-  // Keep the main workspaces discoverable without opening the overflow
-  // menu. Both sets use the same routes, including the native desktop URL.
-  const shortcuts = [];
-  if (PRODUCT_ACTUAL === 'codi' || PRODUCT_ACTUAL === 'vents') {
-    const side = document.getElementById('side');
-    const strip = document.createElement('nav');
-    strip.id = 'studioSpaces';
-    for (const id of ['codi', 'vents', 'design', 'docs', 'news', 'persistent']) {
-      const {el} = botons.find(item => item.el.id === id);
-      const b = boto(el);
-      const label = document.createElement('span');
-      b.append(label);
-      strip.append(b);
-      shortcuts.push({el,b,label});
-    }
-    const brand = side?.querySelector('.brand');
-    if (brand) {
-      brand.after(strip);
-      document.body.classList.add('studio-spaces');
-    }
-  }
+  // Un sol selector Codi | Vents, a la capçalera de tots dos espais (switcher, a sota). La barra
+  // lateral ja no en porta un altre: abans n'hi havia tres (la barra, la capçalera i aquest menú).
+  if (PRODUCT_ACTUAL === 'codi' || PRODUCT_ACTUAL === 'vents') document.body.classList.add('studio-spaces');
+  // Amb el selector a la vista (pantalla ampla), el menú d'espais no repeteix Codi i Vents.
+  const wide = () => matchMedia('(min-width:761px)').matches && (PRODUCT_ACTUAL === 'codi' || PRODUCT_ACTUAL === 'vents');
+  const shown = () => botons.filter(({b}) => !b.hidden);
   let anchor;
   function pinta() {
     const en=document.documentElement.lang==='en';
     heading.textContent=en?'Gregal spaces':'Espais de Gregal';
     for(const {b,el} of botons)b.lastElementChild.textContent=info[el.id][en?2:1];
-    document.getElementById('studioSpaces')?.setAttribute('aria-label', T('product.switch','Espais'));
     nav.setAttribute('aria-label', T('rail.label','Espais de Gregal'));
-    for (const {el,b,label} of [...botons, ...shortcuts]) {
+    for (const {el,b} of botons) b.hidden = wide() && (el.id === 'codi' || el.id === 'vents');
+    for (const {el,b,label} of botons) {
       const full = el.id === 'docs' ? 'Gregal Docs' : el.id==='design' ? (en?'Design studio':'Estudi de disseny') : T(el.key,el.alt);
-      label.textContent = b.closest('#studioSpaces') && el.id === 'docs' ? 'Docs' :
-        el.id === 'design' && b.closest('#studioSpaces') ? T('home.studio','Estudi') : full;
+      label.textContent = full;
       b.title = full;
       if (el.actiu) b.setAttribute('aria-current', el.actiu() ? 'page' : 'false');
       if (el.premut) b.setAttribute('aria-pressed',String(el.premut()));
@@ -144,11 +128,12 @@
   pinta();
   nav.addEventListener('beforetoggle', e => anchor?.setAttribute('aria-expanded',String(e.newState === 'open')));
   nav.addEventListener('keydown', e => {
-    const i = botons.findIndex(({b}) => b === document.activeElement);
-    const n = botons.length;
+    const list = shown();
+    const i = list.findIndex(({b}) => b === document.activeElement);
+    const n = list.length;
     const cols=getComputedStyle(nav).gridTemplateColumns.split(' ').length;
     const dest = {ArrowDown:i+cols<n?i+cols:i%cols, ArrowUp:i>=cols?i-cols:i+Math.floor((n-1-i)/cols)*cols, ArrowRight:(i+1)%n, ArrowLeft:(i+n-1)%n, Home:0, End:n-1}[e.key];
-    if (typeof dest === 'number') { e.preventDefault(); botons[dest].b.focus(); }
+    if (typeof dest === 'number') { e.preventDefault(); list[dest].b.focus(); }
     if (e.key === 'Escape') { e.preventDefault(); nav.hidePopover(); anchor?.focus(); }
   });
   nav.addEventListener('focusout', e => {
@@ -172,7 +157,7 @@
       nav.style.top = r.bottom+6+'px';
       nav.style.maxHeight = Math.max(80,innerHeight-r.bottom-16)+'px';
       nav.showPopover();
-      (nav.querySelector('[aria-current="page"]') || botons[0].b).focus();
+      (nav.querySelector('[aria-current="page"]:not([hidden])') || shown()[0].b).focus();
     });
     return b;
   }
@@ -196,7 +181,10 @@
   window.gregalSpaces = {trigger,switcher};
   const main=trigger();
   if(PRODUCT_ACTUAL==='general')main.append('General ⌄');
-  document.querySelector('#top #menu')?.after(main);
+  const menu = document.querySelector('#top #menu');
+  if (menu) {
+    if (PRODUCT_ACTUAL === 'codi') menu.after(main, switcher()); else menu.after(main);
+  }
   document.addEventListener('gregal:idioma', () => {
     document.querySelectorAll('.space-trigger').forEach(b => {
       b.title = T('rail.label','Espais de Gregal');

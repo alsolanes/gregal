@@ -1,6 +1,5 @@
 /* A newspaper with its own ink and paper. It follows the app theme,
    including users' custom colours. */
-#studioSpaces [data-rail=news] svg{color:color-mix(in srgb,#e95532 78%,var(--ink))}
 dialog.nw,dialog.nw-edit{
   --paper:color-mix(in srgb,var(--bg) 97%,#d1b782);
   --press:color-mix(in srgb,var(--ink) 95%,#1d3344);

@@ -857,7 +857,9 @@ const letter = ['doc_changed', { id: 'w1', title: 'Carta', scope: 'mine' }];
 
 test('a wind chat with a document has a header toggle that closes the side pane and reopens the same document', async () => {
   const f = await paneChat();
-  assert.ok(!f.toggle() || f.toggle().hidden, 'no toggle before there is anything to show');
+  // El botó del lateral dret hi és sempre (com el de l'esquerra); sense res obert encara, obre l'ordinador.
+  assert.ok(f.toggle() && !f.toggle().hidden, 'the right-pane toggle is always in the header');
+  assert.match(f.toggle().getAttribute('aria-label'), /computer|ordinador/);
   await f.turn(letter);
   assert.equal(f.docs.hidden, false, 'the document opens beside the chat');
   const tg = f.toggle();

@@ -14,7 +14,7 @@ body.studio-spaces {
   --desk-wide:792px;
 }
 :root[data-theme=negre] body.studio-spaces { --desk-soft:var(--sidebar);--desk-raised:var(--surface) }
-body.studio-spaces :is(#studioSpaces,#workspaceFiles,#workspaceMeta,.desk-shelf) button:focus-visible {
+body.studio-spaces :is(#workspaceFiles,#workspaceMeta,.desk-shelf) button:focus-visible {
   outline:2px solid var(--accent-hi);outline-offset:2px;
 }
 html body.studio-spaces #side{
@@ -22,46 +22,6 @@ html body.studio-spaces #side{
 }
 html body.studio-spaces #side .brand .rail-brand {gap:10px;font-size:17px;font-weight:650;letter-spacing:-.04em}
 html body.studio-spaces #side .brand .brand-mark{width:29px;height:29px}
-#studioSpaces {
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
-  flex:none;gap:3px;padding:4px;margin:6px 15px 13px;
-  background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:13px;
-  -webkit-app-region:no-drag;
-}
-#studioSpaces .rail-btn{
-  position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;
-  border:1px solid transparent;box-shadow:none;background:transparent;
-  font:inherit;font-size:var(--t1);font-weight:550;letter-spacing:-.015em;line-height:1.22;
-  color:var(--desk-text);min-width:0;padding:8px 3px 7px;border-radius:10px;cursor:pointer;
-  transition:background .16s ease,color .16s ease;
-}
-#studioSpaces .rail-btn:hover {background:var(--hover-alt);color:var(--ink)}
-#studioSpaces .rail-btn[aria-current=page]{background:var(--surface);border-color:var(--desk-line);color:var(--ink);box-shadow:0 1px 3px #1017240b,0 3px 10px #10172409}
-#studioSpaces .rail-btn[aria-current=page] svg{color:var(--accent-hi);stroke-width:1.95}
-#studioSpaces .rail-btn[data-rail=design] svg{color:var(--desk-dark)}
-#studioSpaces .rail-btn svg{width:19px;height:19px}
-/* Keep focus, hover and aria-current on real buttons. The travelling
-   background spans the selected grid cell, including in the shorter layout. */
-@media(min-width:761px) and (prefers-reduced-motion:no-preference) {
-  #studioSpaces .rail-btn:is([data-rail=codi],[data-rail=vents]):active {background:var(--desk-line)}
-  html[data-mode-entry] #side:not(.compact) #studioSpaces:has([aria-current=page]:is([data-rail=codi],[data-rail=vents])) {
-    position:relative;
-  }
-  html[data-mode-entry] #side:not(.compact) #studioSpaces:has([aria-current=page]:is([data-rail=codi],[data-rail=vents]))::before {
-    content:"";position:absolute;inset:0;grid-row:1 / span 1;grid-column:var(--mode-cell) / span 1;
-    border:1px solid var(--desk-line);border-radius:10px;background:var(--surface);
-    box-shadow:0 1px 3px #1017240b,0 3px 10px #10172409;pointer-events:none;
-    animation:gregal-mode-choice .28s cubic-bezier(.2,.72,.16,1) both;
-    animation-play-state:var(--mode-state,running);
-  }
-  html[data-mode-entry] #side:not(.compact) #studioSpaces .rail-btn[aria-current=page]:is([data-rail=codi],[data-rail=vents]) {
-    background:transparent;border-color:transparent;box-shadow:none;
-  }
-  html[data-mode-entry=vents] {--mode-cell:2;--mode-start:calc(-100% - 3px)}
-  html[data-mode-entry=codi] {--mode-cell:1;--mode-start:calc(100% + 3px)}
-  html.mode-pending {--mode-state:paused}
-  @keyframes gregal-mode-choice {from{transform:translateX(var(--mode-start))}to{transform:none}}
-}
 html body.studio-spaces #side :is(#productSwitch,#sideVents){display:none!important}
 html body.studio-spaces #side .side-foot {border-color:var(--desk-line)}
 html body.studio-spaces #side #sideSpaces {border-color:var(--desk-line)}
@@ -75,11 +35,6 @@ html body.studio-spaces #top .top-meta .nav-badge {color:var(--accent-hi);backgr
 html body.studio-spaces #top button.space-trigger {color:var(--desk-text)}
 body.studio-spaces :is(#workspaceFiles,#workspaceMeta,#homeGreeting)[hidden]{display:none!important}
 body.studio-spaces .workspace-sky{display:none}
-@media(min-width:761px) and (max-height:720px){
-  #studioSpaces{margin-bottom:6px}
-  #studioSpaces .rail-btn{flex-direction:row;gap:4px;font-size:11.5px}
-  #studioSpaces .rail-btn svg{width:15px;height:15px}
-}
 
 /* Keep changes visible under the composer, and ensure the complete panel
    scrolls when the window is short or the user enlarges text. */
@@ -364,9 +319,9 @@ html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompt {
   html.mode-dev body.studio-spaces #composer .composer-row #thinkPill>*{display:none}
 }
 @media(prefers-reduced-motion:reduce){
-  .desk-shelf .desk-poster,#studioSpaces .rail-btn,.desk-shelf button{transition:none}
+  .desk-shelf .desk-poster,.desk-shelf button{transition:none}
 }
-@media print{#studioSpaces,.workspace-sky,.desk-shelf,.desk-breeze{display:none!important}}
+@media print{.workspace-sky,.desk-shelf,.desk-breeze{display:none!important}}
 
 /* Keep the picker name readable in the assistant with a long model ID.
    Reflow the pickers together above the six compact controls. */
@@ -396,9 +351,4 @@ body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer{container-ty
 }
 @container(max-width:320px){
   html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-gabinet-toggle{font-size:0;gap:0;min-width:32px}
-}
-@media(min-width:761px){
-  body.studio-spaces #side.compact #studioSpaces{display:flex;flex-direction:column;align-items:center;background:none;margin:4px 0}
-  body.studio-spaces #side.compact #studioSpaces .rail-btn{padding:9px}
-  body.studio-spaces #side.compact #studioSpaces .rail-btn span{display:none}
 }

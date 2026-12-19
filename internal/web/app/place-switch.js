@@ -1,12 +1,12 @@
-// place-switch: a l'escriptori, una xapa petita al peu de la barra lateral diu on treballes (aquest
-// ordinador o un servidor) i, amb un clic, hi canvia. Discreta: un punt de color i el nom del lloc,
-// i un menú curt només quan la cliques. Al navegador no hi és: allà el lloc és l'adreça.
+// place-switch: a l'escriptori, una xapa a la capçalera de Codi i de Vents, al costat del selector,
+// diu on treballes (aquest ordinador o un servidor) i, amb un clic, hi canvia. Un punt de color i el
+// nom del lloc, i un menú curt quan la cliques. Al navegador no hi és: allà el lloc és l'adreça.
 import { placeInfo, placeText } from './place.js';
 
 // placeMenu: què diu la xapa i què hi ha al menú. Sense DOM, per a les proves.
 export function placeMenu(info, en) {
   const L = (ca, eng) => (en ? eng : ca);
-  if (info.app !== 'desktop' || info.locked) return null;
+  if (info.app !== 'desktop') return null;
   const items = info.places.map(p => ({
     to: p.to,
     label: p.local ? L('Aquest ordinador', 'This computer') : p.label,
@@ -14,19 +14,20 @@ export function placeMenu(info, en) {
     kind: p.local ? 'local' : 'server',
     current: !!p.current,
   }));
-  if (items.length < 2 && !info.canAdd) return null;
   const txt = placeText(info, en);
-  return { chip: txt.chip, title: txt.where, kind: info.kind, items, add: info.canAdd ? L('Connecta un servidor…', 'Connect a server…') : '' };
+  // Fixat (GREGAL_URL) o sense cap altre lloc: la xapa només diu on ets, sense menú.
+  const fixed = info.locked || (items.length < 2 && !info.canAdd);
+  return { chip: txt.chip, title: txt.where, kind: info.kind, items: fixed ? [] : items, add: !fixed && info.canAdd ? L('Connecta un servidor…', 'Connect a server…') : '' };
 }
 
 export const placeSwitch = {
-  init() {
-    // Vents ja inclou el canvi de servidor a Configuració > Compte.
-    if (window.gregalProduct === 'vents') return;
-    const foot = document.getElementById('sideMeMenu') || document.querySelector('#side .side-foot');
+  // chip: la xapa (sempre la mateixa, perquè Vents refà la capçalera a cada pintada), o null.
+  chip() {
+    if (this.el !== undefined) return this.el;
     const d = window.gregalDesktop;
-    const menu = foot && placeMenu(placeInfo(d, location), (document.documentElement.lang || '').startsWith('en'));
-    if (!menu || document.getElementById('placeSwitch')) return;
+    const menu = placeMenu(placeInfo(d, location), (document.documentElement.lang || '').startsWith('en'));
+    this.el = null;
+    if (!menu) return null;
     const wrap = document.createElement('div');
     wrap.id = 'placeSwitch';
     wrap.className = 'place-switch';
@@ -36,7 +37,8 @@ export const placeSwitch = {
     btn.title = menu.title;
     btn.setAttribute('aria-haspopup', 'menu');
     btn.setAttribute('aria-expanded', 'false');
-    btn.innerHTML = '<span class="place-dot" aria-hidden="true"></span><span class="place-name"></span><span class="place-caret" aria-hidden="true">▾</span>';
+    btn.innerHTML = '<span class="place-dot" aria-hidden="true"></span><span class="place-name"></span>' + (menu.items.length ? '<span class="place-caret" aria-hidden="true">▾</span>' : '');
+    if (!menu.items.length) { btn.removeAttribute('aria-haspopup'); btn.removeAttribute('aria-expanded'); btn.disabled = true; }
     btn.querySelector('.place-name').textContent = menu.chip;
     const pop = document.createElement('div');
     pop.className = 'place-pop';
@@ -84,6 +86,15 @@ export const placeSwitch = {
     document.addEventListener('click', e => { if (!wrap.contains(e.target)) close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(); btn.focus(); } }, true);
     wrap.append(pop, btn);
-    foot.append(wrap);
+    this.el = wrap;
+    return wrap;
+  },
+  // A Codi la capçalera és fixa: la xapa va després del selector. Vents la demana en pintar la seva.
+  init() {
+    window.gregalPlaceChip = () => this.chip();
+    // Vents pot haver pintat la seva capçalera abans que arribi aquest mòdul.
+    const top = document.querySelector('#top .space-switcher') || document.querySelector('.vw-top .space-switcher');
+    const el = top && this.chip();
+    if (el) top.after(el);
   },
 };

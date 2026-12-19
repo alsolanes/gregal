@@ -14,10 +14,6 @@
 :is(#persistentEntry,[data-rail=persistent]).pr-wait:after{
   background:#e08527;box-shadow:0 0 0 3px #d5983c30;
 }
-#studioSpaces .rail-btn[data-rail=docs] svg{color:color-mix(in srgb,#9364dc 84%,var(--ink))}
-#studioSpaces .rail-btn[data-rail=persistent] svg{color:var(--accent-hi)}
-#studioSpaces .rail-btn[data-rail=persistent] svg{overflow:visible}
-#studioSpaces .rail-btn:nth-child(n+4){padding-block:7px 5px}
 @media (max-width:1070px){#composer #persistentEntry span{display:none}#composer #persistentEntry{padding:0 5px}}
 @media (max-width:420px){#composer #persistentEntry{padding:0 1px;min-width:27px}}
 dialog.pr-panel{

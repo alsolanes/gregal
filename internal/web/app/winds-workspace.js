@@ -222,7 +222,7 @@
   const places=el('div','vw-nav-places');
   // When the workspaces rail already says Vents, distinguish the crew
   // from that destination. Compact shells keep the usual section name.
-  const crewRow=navRow($('studioSpaces')?['crew','El meu equip','My team']:['crew','Vents','Winds'],['crew','pati']);crewRow.classList.add('vw-nav-more');crewRow.append(el('small','vw-nav-count',String(state.winds.length)));
+  const crewRow=navRow(document.body.classList.contains('studio-spaces')?['crew','El meu equip','My team']:['crew','Vents','Winds'],['crew','pati']);crewRow.classList.add('vw-nav-more');crewRow.append(el('small','vw-nav-count',String(state.winds.length)));
   const work=navRow(['tasks','Feina','Work'],['tasks','task','fes','activitat']);
   // Feina diu quantes coses estan en marxa i quantes t'esperen, sense haver-hi d'entrar.
   const live=(state.tasks||[]).filter(x=>['started','working','running'].includes(x.status)).length,wait=(state.asks||[]).length;
@@ -403,7 +403,7 @@
   if(state.done&&(state.view!=='chat'||state.active?.id!==state.done))state.done=null;
   if(paneThread&&state.view==='chat'&&state.active?.id!==paneThread&&paneOpen())document.dispatchEvent(new CustomEvent('gregal:workpane',{detail:'none'}));
   renderNav();page.replaceChildren();messages=null;asksBox=null;input=null;composer=null;
-  const top=el('header','vw-top');const menu=iconOnly('menu',t('Obre la navegació','Open navigation'),()=>{if(matchMedia('(max-width:760px)').matches){setDrawer(!document.body.classList.contains('vw-drawer'));return;}const side=$('side');const reopen=side.classList.contains('closed')||side.classList.contains('compact');if(reopen&&root.setSideCompact)root.setSideCompact(false);if(root.setSide)root.setSide(reopen);},'vw-mobile-menu');menu.setAttribute('aria-expanded',String(document.body.classList.contains('vw-drawer')));top.append(menu);if(root.gregalSpaces){top.append(root.gregalSpaces.trigger(),root.gregalSpaces.switcher());}if(state.view==='chat')top.append(owner());else top.append(el('span','',state.view==='home'?'':t('Vents','Winds')));
+  const top=el('header','vw-top');const menu=iconOnly('menu',t('Obre la navegació','Open navigation'),()=>{if(matchMedia('(max-width:760px)').matches){setDrawer(!document.body.classList.contains('vw-drawer'));return;}const side=$('side');const reopen=side.classList.contains('closed')||side.classList.contains('compact');if(reopen&&root.setSideCompact)root.setSideCompact(false);if(root.setSide)root.setSide(reopen);},'vw-mobile-menu');menu.setAttribute('aria-expanded',String(document.body.classList.contains('vw-drawer')));top.append(menu);if(root.gregalSpaces){top.append(root.gregalSpaces.trigger(),root.gregalSpaces.switcher());}{const where=root.gregalPlaceChip?.();if(where)top.append(where);}if(state.view==='chat')top.append(owner());else top.append(el('span','',state.view==='home'?'':t('Vents','Winds')));
   // La drecera torna a la mateixa secció de Configuració.
   if(SETTINGS_VIEWS.includes(state.view))top.append(el('span','vw-separator','/'),btn(t('Configuració','Settings'),()=>root.gregalPanels?.prefs?.obre('windTools'),'vw-crumb'));
   if(state.view!=='home'&&state.view!=='chat')top.append(el('span','vw-separator','/'),el('span','',({tasks:t('Feina','Work'),fes:t('Feina','Work'),saved:t('Desat','Saved'),notes:t('Desat','Saved'),today:t('Avui','Today'),crew:t('Els teus vents','Your winds'),library:t('Biblioteca','Library'),wiki:t('Wiki','Wiki'),pati:t('El pati','Playground')})[state.view]||state.active?.name||squadName(state.squad)));
@@ -419,6 +419,8 @@
    top.append(paneToggle(),moreMenu(actions));
    // La guia «Què pot fer Gregal» és al menú ⋯: abans s'obria sola en enviar el primer missatge i el tapava.
   }
+  // El botó del lateral dret és a totes les pàgines dels vents, com el de l'esquerra: sempre es pot obrir i tancar.
+  else top.append(paneToggle());
   page.append(top);
   content=el('div','vw-content');page.append(content);status=el('div','vw-status');status.setAttribute('role','status');status.textContent=state.notice?.thread===state.active?.id?state.notice?.text||'':'';page.append(status);
   if(state.view==='home')home();else if(state.view==='today')todayView();else if(state.view==='crew')team();else if(state.view==='library')library();else if(state.view==='project')projectView();else if(state.view==='tasks')tasks();else if(state.view==='chat')chatView();else if(state.view==='task')taskView();else if(state.view==='wiki')wikiView();else if(state.view==='pati')patiView();else if(state.view==='saved')savedView();else if(state.view==='notes')notesView();else if(state.view==='fes')fesView();else if(state.view==='shared')root.gregalShared?.view(content,{chat:state.active,back:()=>route('home')});
@@ -1852,11 +1854,11 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
  // El xat de qui és el lateral obert: en passar a un altre xat es tanca, sense comptar com si l'hagués tancat la persona.
  let paneThread=null;
  function closedByPerson(){const p=panes.get(state.active?.id);if(p)p.closed=true;}
- function paintPaneToggle(b){const p=panes.get(state.active?.id);b.hidden=!p?.last;if(!p?.last)return;
+ function paintPaneToggle(b){const p=panes.get(state.active?.id);b.hidden=false;if(!p?.last){const l=t("Obre l'ordinador al costat",'Open the computer alongside');b.setAttribute('aria-label',l);b.title=l;b.setAttribute('aria-pressed',String(paneOpen()));return;}
   const label=(p.last==='computer'?t("Mostra l'ordinador al costat",'Show the computer alongside'):t('Mostra el document al costat','Show the document alongside'))+(p.fresh?' · '+t('hi ha canvis nous','there are new changes'):'');
   b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(paneOpen()));if(p.fresh)b.dataset.fresh='true';else delete b.dataset.fresh;}
  function syncPaneToggle(){const b=page?.querySelector('.vw-pane-toggle');if(b)paintPaneToggle(b);}
- function paneToggle(){const b=iconOnly('sidePane','',()=>{const p=panes.get(state.active?.id);if(!p?.last)return;
+ function paneToggle(){const b=iconOnly('sidePane','',()=>{const p=panes.get(state.active?.id);if(!p?.last){if(paneOpen())closeComputer?.();else openLocalComputer();syncPaneToggle();return;}
    if(paneOpen()){p.closed=true;if($('docsPanel')?.hidden===false)$('docsClose').click();closeComputer?.();}
    else{p.closed=false;p.fresh=false;if(p.last==='computer')openLocalComputer();else root.gregalDocs?.open(p.doc.id,p.doc.scope);}
    syncPaneToggle();},'vw-pane-toggle');paintPaneToggle(b);return b;}

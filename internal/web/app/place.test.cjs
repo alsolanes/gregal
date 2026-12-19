@@ -44,7 +44,7 @@ test('in the browser the address says where: loopback is this computer, anything
   assert.equal(placeText(info, false).locked, '');
 });
 
-test('the sidebar place switch: this computer and the saved servers, only on the desktop', async () => {
+test('the header place chip: this computer and the saved servers, only on the desktop', async () => {
   const { placeMenu } = await import('./place-switch.js');
   const { placeInfo } = await import('./place.js');
   const home = placeMenu(placeInfo(desktop({ mode: 'local', servers: [{ url: 'https://gregal.example.org', label: 'gregal.example.org', user: 'carla' }] }), { hostname: '127.0.0.1' }), false);
@@ -55,5 +55,7 @@ test('the sidebar place switch: this computer and the saved servers, only on the
   assert.equal(away.kind, 'server');
   assert.deepEqual(away.items.map(i => [i.to, i.current]), [['local', false], ['', true]]);
   assert.equal(placeMenu(placeInfo(null, { hostname: 'gregal.example.org' }), false), null);
-  assert.equal(placeMenu(placeInfo(desktop({ mode: 'server', label: 'x', locked: true, servers: [] }), {}), false), null);
+  // Fixat per GREGAL_URL: la xapa diu on ets, però no ofereix cap canvi.
+  const fixed = placeMenu(placeInfo(desktop({ mode: 'server', label: 'x', locked: true, servers: [] }), {}), false);
+  assert.deepEqual([fixed.chip, fixed.items.length, fixed.add], ['x', 0, '']);
 });
