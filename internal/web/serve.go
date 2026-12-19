@@ -752,6 +752,7 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/apps", h.route((*Server).handleApps))
 	// Registre d'especialitats dels vents (winds_specialists.go).
 	handle("/api/winds/specialists", h.route((*Server).handleWindSpecialists))
+	handle("/api/winds/suggest-other", h.route((*Server).handleWindSuggestOther))
 	// Models d'«A fons» (winds_tempesta_models.go).
 	handle("/api/winds/tempesta/models", h.route((*Server).handleTempestaModels))
 	handle("/api/winds/gabinet/models", h.route((*Server).handleGabinetModels))
