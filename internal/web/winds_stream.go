@@ -856,6 +856,12 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	}
 	steerLeft()
 	done := map[string]any{"reply": reply, "wind": wind.ID, "parcial": res.parcial && !handoff, "history": petHistoryJSON(history), "actions": s.turnActionsSince(wind.ID, turnStart)}
+	// «X en sap més de …»: l'app ho pregunta amb aquesta clau (winds_suggest_other.go).
+	if !handoff && !drafting && !req.Tempesta && err == nil && !res.parcial {
+		if key := s.offerWindSuggest(wind, history); key != "" {
+			done["suggest"] = key
+		}
+	}
 	if handoff {
 		done["background"] = map[string]any{"id": enc.id(), "state": encRunning}
 	}

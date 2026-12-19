@@ -1680,7 +1680,14 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   catch(e){fail(e);}
   finally{if(turns.get(chat.id)?.pending===pending){turns.delete(chat.id);paintWorking();}if(state.active?.id===chat.id){paintHistory();paintPending();}}}
  // Després d'una resposta a soles: si un altre vent de la colla hi encaixa clarament millor, ho proposa.
- async function suggestOther(chat,text){if(!chat?.legacyWind)return;try{const cards=(await call('/api/winds/specialists?task='+encodeURIComponent(text.slice(0,600)))).specialists||[];const best=cards[0];if(!best||best.score<2||best.id===chat.wind)return;const mine=cards.find(c=>c.id===chat.wind);if(mine&&mine.score>=best.score)return;const bw=state.winds.find(w=>w.id===best.id);if(!bw)return;
+ // Qui ho faria millor ho decideix el model del vent amb la conversa (winds_suggest_other.go); la tria per paraules només si el model falla.
+ // Sense clau (cap altre vent, torn a mitges o en segon pla) no es proposa res.
+ const suggestSeq={};
+ async function suggestOther(chat,text,key){if(!chat?.legacyWind)return;const seq=suggestSeq[chat.id]=(suggestSeq[chat.id]||0)+1;if(!key)return;try{let id='';const picked=await call('/api/winds/suggest-other?key='+encodeURIComponent(key)).catch(()=>null);
+   if(suggestSeq[chat.id]!==seq)return;// ja hi ha un torn més nou en aquest xat
+   if(picked&&!picked.error)id=picked.wind||'';
+   else{const cards=(await call('/api/winds/specialists?task='+encodeURIComponent(text.slice(0,600)))).specialists||[];const best=cards[0];if(!best||best.score<2)return;const mine=cards.find(c=>c.id===chat.wind);if(mine&&mine.score>=best.score)return;id=best.id;}
+   if(!id||id===chat.wind)return;const best={id};const bw=state.winds.find(w=>w.id===best.id);if(!bw)return;
    // Si la resposta ja diu que aquest vent hi ha ajudat («Aquesta, de Llevantada…»), el suggeriment sobra.
    const reply=String((state.history[state.history.length-1]||{}).text||'');if(bw.name&&reply.includes(bw.name))return;
    state.suggest={thread:chat.id,wind:best.id,text};if(state.view==='chat'&&state.active?.id===chat.id)paintHistory();}catch{}}
@@ -2347,7 +2354,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
     // Acabat aquest torn (després del finally), la conversa salta al xat que el vent ha obert.
     {const jump=(data.actions||[]).find(x=>x.kind==='chat'&&x.link);if(jump)setTimeout(()=>{if(current())followChatAct(jump).catch(fail);},0);}
     if(voice.on){const last=[...(data.history||[])].reverse().find(m=>m.from!=='user'&&m.kind!=='memory');voiceReply(last?.text||'');}
-    suggestOther(sentTo,text);
+    suggestOther(sentTo,text,data.suggest);
     if(data.failed?.length)state.notice={thread:sentTo.id,text:t('No han pogut completar el torn: ','Could not complete the turn: ')+data.failed.join(', ')+(data.failed_reason?' · '+root.gregalFriendlyRunError(data.failed_reason):'')};
    }
   }catch(error){if(sentTo)state.cheer={thread:sentTo.id,kind:'shrug'};
