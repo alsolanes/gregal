@@ -79,26 +79,36 @@ func paraulesDe(text string) []string {
 	return out
 }
 
-// arrel compara paraules per la seva arrel curta (joc/jocs, game/games,
-// web/webs): els 4 primers caràcters, o la paraula sencera si és curta.
-func arrel(w string) string {
-	r := []rune(w)
-	if len(r) > 4 {
-		return string(r[:4])
+// mateixaParaula diu si dues paraules (ja passades per paraulesDe) són la
+// mateixa amb una altra terminació: joc/jocs, cuina/cuines, recepta/receptes,
+// regressió/regressions, programar/programació. Abans n'hi havia prou amb
+// les 4 primeres lletres, i «estaria» o «estat» eren «estadística»: un pa amb
+// ou acabava amb «Lluerna en sap més d'estadística i regressions».
+func mateixaParaula(a, b string) bool {
+	ra, rb := []rune(a), []rune(b)
+	if len(ra) <= 4 || len(rb) <= 4 {
+		// Paraules curtes: iguals, tret d'una s de plural.
+		return strings.TrimSuffix(a, "s") == strings.TrimSuffix(b, "s")
 	}
-	return strings.TrimSuffix(w, "s")
+	p := 0
+	for p < len(ra) && p < len(rb) && ra[p] == rb[p] {
+		p++
+	}
+	// Una arrel llarga en comú, o una de curta seguida només de terminacions
+	// curtes (recepta/receptes sí, recepta/recerca no).
+	return p >= 6 || (p >= 4 && len(ra)+len(rb)-2*p <= 4)
 }
 
 // coincidencies diu quines paraules de la tasca surten al text.
 func coincidencies(task []string, text string) []string {
-	have := map[string]bool{}
-	for _, w := range paraulesDe(text) {
-		have[arrel(w)] = true
-	}
+	have := paraulesDe(text)
 	var out []string
 	for _, w := range task {
-		if have[arrel(w)] {
-			out = append(out, w)
+		for _, h := range have {
+			if mateixaParaula(w, h) {
+				out = append(out, w)
+				break
+			}
 		}
 	}
 	return out
