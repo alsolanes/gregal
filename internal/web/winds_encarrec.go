@@ -454,8 +454,9 @@ var encarrecStatusMarks = []string{
 }
 
 func encarrecStatusReply(reply string) bool {
+	reply = strings.ToLower(reply)
 	for _, m := range encarrecStatusMarks {
-		if strings.Contains(reply, m) {
+		if strings.Contains(reply, strings.ToLower(m)) {
 			return true
 		}
 	}
@@ -562,6 +563,7 @@ func encarrecBrief(ca bool) string {
 	b.WriteString("\n\n[TASK MODE] This is a task you carry out on your own: you can work for hours, it survives server restarts and the user may have closed the app. Keep going until it is done and checked; never stop to ask whether to continue.")
 	fmt.Fprintf(&b, "\n- TOOLCHAIN FIRST: this machine has %s; missing: %s; Android SDK: %s. Before writing code, check what the build needs (versions too). If anything is missing, ask for ALL the installs at once, now, in a single command at user level (no sudo), saying what and how big: never halfway through the work.", listOr(have, "none of the usual build tools"), listOr(missing, "nothing"), sdk)
 	b.WriteString(androidBrief(env.AndroidSDK, env.Tools["java"]))
+	b.WriteString("\n- PLAN: for a job with several parts, keep its milestones in todowrite (one working at a time). If the work moves to the background, the user is told the current and next steps from that list.")
 	b.WriteString("\n- DONE MEANS CHECKED: build it and run its tests or checks after your last change, fix what fails and repeat until it passes; a final answer after edits with no build or test run sends you back to work.")
 	b.WriteString("\n- DELIVER: when it works, use send_file for a requested APK, ZIP or PDF. The chat previews websites automatically. Only publish when explicitly requested, using exactly the requested visibility. Include the confirmed link once.")
 	b.WriteString("\n- If you cannot go on without the user (a decision, an account, a payment), end with a short final answer that starts with BLOCKED: and says exactly what you need.")
@@ -671,14 +673,117 @@ func (s *Server) encarrecHandoff(e *windEncarrec) string {
 		r.State = encRunning
 		r.Committed = true
 	})
-	windEncarrecsLive.Store(encarrecLiveKey(s, e.snapshot().Wind), e)
+	rec := e.snapshot()
+	windEncarrecsLive.Store(encarrecLiveKey(s, rec.Wind), e)
 	s.submitEncarrec(e.id(), "")
-	if e.snapshot().Checks > 0 {
-		return s.tr("Falta comprovar els canvis. De moment segueixo treballant-hi en segon pla i t’avisaré quan acabi.",
-			"I still need to check the changes. I'm carrying on in the background and will let you know when I finish.")
+	return s.encarrecHandoffText(rec.Checks > 0, rec.Goal, rec.Hist)
+}
+
+// encarrecHandoffText diu què farà en segon pla: el pas en marxa i els que
+// queden del seu checklist (todowrite), o, si no en té, l'encàrrec. Abans era
+// sempre «Pots tancar l'app, segueixo treballant-hi en segon pla», que no
+// deia res de la feina. Ha de contenir encara la marca d'encarrecStatusMarks.
+func (s *Server) encarrecHandoffText(checks bool, goal string, hist []llm.Message) string {
+	var b strings.Builder
+	if checks {
+		b.WriteString(s.tr("Falta comprovar els canvis. ", "I still need to check the changes. "))
 	}
-	return s.tr("Pots tancar l’app, segueixo treballant-hi en segon pla. T’avisaré quan acabi o si em cal la teva ajuda.",
-		"You can close the app. I'm carrying on in the background and will let you know when I finish or need your help.")
+	now, next := encarrecPendingSteps(hist)
+	switch {
+	case now != "":
+		b.WriteString(s.tr("Segueixo treballant-hi en segon pla. Ara: ", "I'm carrying on in the background. Now: ") + now + ".")
+		if len(next) > 0 {
+			b.WriteString(s.tr(" Després: ", " Then: ") + encarrecStepList(next, s.tr(" i ", " and "), s.tr("%d més", "%d more")) + ".")
+		}
+	case encarrecIntent(hist) != "":
+		b.WriteString(s.tr("Segueixo treballant-hi en segon pla. ", "I'm carrying on in the background. ") + encarrecIntent(hist))
+	case strings.TrimSpace(goal) != "" && !encarrecAskedAs(hist, goal):
+		// L'encàrrec és una proposta seva que la persona ha acceptat («sí, fes-ho»):
+		// el missatge de la persona no diu quina feina és.
+		b.WriteString(s.tr("Segueixo treballant-hi en segon pla amb «", "I'm carrying on in the background with “") +
+			oneLine(goal, 140) + s.tr("».", "”."))
+	default:
+		b.WriteString(s.tr("Segueixo treballant-hi en segon pla.", "I'm carrying on in the background."))
+	}
+	b.WriteString(s.tr(" T’avisaré quan acabi o si em cal la teva ajuda; pots tancar l’app.",
+		" I'll let you know when I finish or need your help; you can close the app."))
+	return b.String()
+}
+
+// encarrecPendingSteps llegeix l'últim todowrite de l'historial: el pas en
+// marxa i els pendents, en ordre.
+func encarrecPendingSteps(hist []llm.Message) (now string, next []string) {
+	for i := len(hist) - 1; i >= 0; i-- {
+		calls := hist[i].ToolCalls
+		for j := len(calls) - 1; j >= 0; j-- {
+			if calls[j].Function.Name != "todowrite" {
+				continue
+			}
+			var tw struct {
+				Items []tools.TodoItem `json:"items"`
+			}
+			if json.Unmarshal([]byte(calls[j].Function.Arguments), &tw) != nil {
+				continue
+			}
+			for _, it := range tools.NetejaTodos(tw.Items) {
+				title := strings.TrimRight(oneLine(it.Title, 90), ".")
+				switch {
+				case it.Status == "working" && now == "":
+					now = title
+				case it.Status != "done":
+					next = append(next, title)
+				}
+			}
+			return now, next
+		}
+	}
+	return "", nil
+}
+
+// encarrecIntent: el que el vent ha dit que feia abans de les últimes eines
+// («Ara compilo l'APK i la provo»). Una resposta sense eines no compta: al
+// final d'un torn esgotat sol dir «Fet» abans d'haver-ho provat.
+func encarrecIntent(hist []llm.Message) string {
+	for i := len(hist) - 1; i >= 0; i-- {
+		m := hist[i]
+		if m.Role == "user" {
+			return ""
+		}
+		if m.Role != "assistant" || len(m.ToolCalls) == 0 {
+			continue
+		}
+		if t := strings.TrimSpace(stripQuoteTrim(m.Content)); t != "" {
+			t = oneLine(t, 180)
+			if !strings.HasSuffix(t, ".") && !strings.HasSuffix(t, "…") && !strings.HasSuffix(t, "!") {
+				t += "."
+			}
+			return t
+		}
+	}
+	return ""
+}
+
+// encarrecAskedAs diu si l'encàrrec és el missatge de la persona tal qual:
+// llavors ja surt just a sobre i no cal repetir-lo.
+func encarrecAskedAs(hist []llm.Message, goal string) bool {
+	goal = strings.TrimSpace(goal)
+	for i := len(hist) - 1; i >= 0; i-- {
+		if hist[i].Role == "user" {
+			return strings.Contains(hist[i].Content, goal)
+		}
+	}
+	return false
+}
+
+// encarrecStepList: «a, b i c», o «a, b, c i 2 més» si n'hi ha més de tres.
+func encarrecStepList(steps []string, and, more string) string {
+	if len(steps) > 3 {
+		return strings.Join(steps[:3], ", ") + and + fmt.Sprintf(more, len(steps)-3)
+	}
+	if len(steps) == 1 {
+		return steps[0]
+	}
+	return strings.Join(steps[:len(steps)-1], ", ") + and + steps[len(steps)-1]
 }
 
 // submitEncarrec posa l'encàrrec a la cua, en un carril propi: unes hores de

@@ -177,7 +177,7 @@ func TestEncarrecCarriesOnInTheBackgroundUntilDone(t *testing.T) {
 	if strings.Count(thread, "PASSOS=5") != 1 {
 		t.Fatalf("el missatge de la persona ha de sortir un cop:\n%s", thread)
 	}
-	if !strings.Contains(thread, s.tr("segueixo treballant-hi en segon pla", "carrying on in the background")) || !strings.Contains(thread, "Llest: l'app ja funciona.") {
+	if !strings.Contains(strings.ToLower(thread), s.tr("segueixo treballant-hi en segon pla", "carrying on in the background")) || !strings.Contains(thread, "Llest: l'app ja funciona.") {
 		t.Fatalf("el fil ha de dir que continua i acabar amb la resposta:\n%s", thread)
 	}
 	if strings.Contains(thread, "TASK MODE") {
