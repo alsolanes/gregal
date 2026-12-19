@@ -1,0 +1,205 @@
+<!doctype html> <html lang="ca"> <head> <meta charset="utf-8"> <meta name="viewport" content="width=device-width,initial-scale=1"> <title>Gregal Android · UI a nivell professional — maqueta</title> <style>
+*{box-sizing:border-box;margin:0;padding:0} body{font:14px/1.5 "IBM Plex Sans","Segoe UI",Inter,system-ui,sans-serif;background:#0b0c0e;color:#e7e8ea}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer} .mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:12px 20px;background:#111215;border-bottom:1px solid #24262b}
+.bar h1{font-size:15px;font-weight:600;margin-right:6px} .bar .sub{font-size:12px;color:#8b8e96} .grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap} .grp>span{font-size:12px;color:#8b8e96;margin-right:2px}
+.seg{display:flex;background:#1b1d21;border-radius:9px;padding:3px} .seg button{padding:5px 11px;border-radius:7px;font-size:12.5px;color:#a9acb3;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#2c2f36;color:#fff} .wrap{display:flex;gap:22px;padding:22px;align-items:flex-start} .stage{flex:1;min-width:0;display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
+.notes{width:340px;flex:none;background:#131417;border:1px solid #24262b;border-radius:14px;padding:18px 18px 20px;font-size:13px;color:#c9cbd0;position:sticky;top:78px}
+.notes h2{font-size:16px;color:#fff;margin-bottom:2px} .notes .tag{font-size:12px;color:#8b8e96;margin-bottom:12px}
+.notes h3{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#7e818a;margin:14px 0 6px;font-weight:600} .notes ul{padding-left:16px}.notes li{margin:4px 0}
+.notes .foot{margin-top:14px;padding:10px 12px;border-radius:10px;background:#1c1d22;font-size:12px;color:#9a9da5} /* ---- marcs de telèfon ---- */
+.phone{--fons:#0D1417;--abisme:#10181C;--night:#151F24;--alta:#1C282E;--text:#D9DEDF;--ink:#F3F5F4;--slate:#95A2A8;--faint:#8A989F;--acc:#7FB2E5;--accHi:#A6CBF0;--onAcc:#0D1417;--green:#7FCF9E;--red:#F08A8A;--arena:#F29A74;--onada:#7FC9C9;--lila:#C3ACF5;--line:rgba(154,169,176,.10);--lineHi:rgba(154,169,176,.20);
+width:390px;height:844px;flex:none;background:var(--fons);color:var(--text);border-radius:44px;position:relative;overflow:hidden;display:flex;flex-direction:column;
+box-shadow:0 24px 70px rgba(0,0,0,.5),0 0 0 10px #111,0 0 0 11px #333}
+.phone.light{--fons:#F5F7F7;--abisme:#ECEFF0;--night:#FFFFFF;--alta:#E3E8EA;--text:#1B2428;--ink:#0D1417;--slate:#4A575D;--faint:#4E5B61;--acc:#245C9E;--accHi:#1B4A82;--onAcc:#FFFFFF;--green:#2D6A3F;--red:#B0283F;--arena:#A3461C;--onada:#0E6670;--lila:#6B3FC7;--line:rgba(13,20,23,.14);--lineHi:rgba(13,20,23,.28);
+box-shadow:0 24px 70px rgba(0,0,0,.5),0 0 0 10px #cfcabf,0 0 0 11px #9a958a}
+.status{height:44px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 14px "IBM Plex Sans",sans-serif;color:var(--ink);position:relative;z-index:3}
+.status .si{display:flex;gap:6px;align-items:center} .gesture{height:22px;flex:none;display:grid;place-items:center;position:relative;z-index:3}
+.gesture i{width:120px;height:4px;border-radius:4px;background:var(--faint);opacity:.6} .ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sp{flex:1} .mu{color:var(--slate)}.fa{color:var(--faint)} .ib{width:48px;height:48px;border-radius:50%;display:inline-grid;place-items:center;color:var(--ink);flex:none} .ib:hover{background:var(--alta)}
+.cap{position:absolute;top:-30px;left:6px;font:600 12.5px "IBM Plex Sans",sans-serif;color:#8b8e96;white-space:nowrap} .pwrap{position:relative;padding-top:30px}
+/* cara del Ventet (Brand.kt: VentetTop #B8D8F7, VentetMid #7FB2E5, ulls #0D1417) */
+.face{--s:34px;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 35% 30%,#B8D8F7,#7FB2E5 72%);position:relative;display:inline-block;flex:none}
+.face::before,.face::after{content:"";position:absolute;top:38%;width:calc(var(--s)*.11);height:calc(var(--s)*.14);border-radius:50%;background:#0D1417} .face::before{left:30%}.face::after{right:30%}
+.face i{position:absolute;left:36%;bottom:20%;width:28%;height:12%;border:calc(var(--s)*.045) solid #0D1417;border-top:0;border-radius:0 0 99px 99px} .face.big{--s:76px}
+.face.working{box-shadow:0 0 0 3px var(--fons),0 0 0 5px var(--acc)} /* capçalera flotant edge-to-edge */
+.top{position:absolute;top:44px;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;z-index:4}
+.fade{position:absolute;top:0;left:0;right:0;height:108px;z-index:2;background:linear-gradient(var(--fons) 42%,transparent);pointer-events:none} .who{display:flex;flex-direction:column;align-items:center;gap:3px}
+.who small{font-size:11px;font-weight:500;color:var(--slate)} .body{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;padding-top:96px}
+.scroll{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column} /* portada */ .home{padding:26px 20px 0;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.greet{font-size:27px;font-weight:600;letter-spacing:-.01em;color:var(--ink);margin:18px 0 4px;text-align:center} .greetSub{font-size:13.5px;color:var(--slate);margin-bottom:18px;text-align:center}
+.glance{width:100%;background:var(--night);border:1px solid var(--lineHi);border-radius:18px;padding:6px 0;margin-bottom:18px}
+.glance .gh{display:flex;align-items:center;gap:8px;padding:10px 14px 6px;font-size:12px;font-weight:600;color:var(--faint)} .grow{display:flex;align-items:center;gap:10px;padding:9px 14px;font-size:13.5px}
+.grow+.grow{border-top:1px solid var(--line)} .grow b{font-weight:600;color:var(--ink)}
+.grow .g-ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--alta);color:var(--slate);flex:none} .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot.green{background:var(--green)}.dot.acc{background:var(--acc)}.dot.arena{background:var(--arena)}.dot.faint{background:var(--faint)} .dot.pulse{animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--green) 55%,transparent)}50%{box-shadow:0 0 0 5px transparent}} .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--lineHi);color:var(--slate);font-size:12.5px;white-space:nowrap;background:var(--night)}
+.pill.on{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)} /* compositor */ .composerWrap{padding:10px 14px 6px;position:relative;z-index:3}
+.workstrip{display:flex;align-items:center;gap:10px;background:var(--night);border:1px solid var(--lineHi);border-radius:16px;height:58px;padding:0 10px;margin-bottom:8px}
+.thumb{width:64px;height:42px;border-radius:8px;flex:none;background:linear-gradient(135deg,var(--alta),var(--abisme));border:1px solid var(--lineHi);position:relative;display:grid;place-items:center;color:var(--slate)}
+.thumb .dot{position:absolute;top:4px;right:4px} .ws-t{flex:1;min-width:0} .ws-t b{display:block;font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-t span{font-size:11.5px;color:var(--slate)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--lineHi);font-size:12.5px;font-weight:500;white-space:nowrap;color:var(--text)}
+.btn.pri{background:var(--acc);color:var(--onAcc);border-color:var(--acc)} .btn.big{height:44px;border-radius:12px;font-size:14px;flex:1}
+.composer{background:var(--night);border:1px solid var(--lineHi);border-radius:24px;padding:12px 12px 10px} .composer .ph{color:var(--faint);font-size:15px;padding:2px 6px 12px}
+.crow{display:flex;align-items:center;gap:8px} .send{width:40px;height:40px;border-radius:50%;background:var(--acc);color:var(--onAcc);display:grid;place-items:center;flex:none}
+.send.stop{background:var(--alta);color:var(--ink);border:1px solid var(--lineHi)} /* navegació inferior */
+.bottomnav{flex:none;border-top:1px solid var(--line);background:var(--fons);display:flex;padding:6px 6px 0;position:relative;z-index:3}
+.nb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 4px;color:var(--slate);position:relative;min-height:48px} .nb .nl{font-size:11.5px;font-weight:500} .nb.on{color:var(--acc)}
+.nb.on .nl{font-weight:600} .nb .np{width:16px;height:3px;border-radius:3px;background:transparent;margin-top:2px} .nb.on .np{background:var(--acc)}
+.badge{position:absolute;top:2px;right:calc(50% - 22px);font-size:10.5px;font-weight:700;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--acc);color:var(--onAcc);display:grid;place-items:center}
+/* fil */ .thread{padding:6px 16px 14px;display:flex;flex-direction:column;gap:10px;overflow:hidden;flex:1} .sep{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:11.5px;margin:4px 0 2px}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--lineHi)}
+.u{align-self:flex-end;max-width:80%;background:var(--alta);color:var(--ink);padding:10px 15px;border-radius:22px 22px 6px 22px;font-size:15px;line-height:22px}
+.a{align-self:stretch;font-size:15px;line-height:23px;padding:2px 2px 0} .a b{color:var(--ink);font-weight:600} .meta{font-size:11.5px;color:var(--faint);margin:-4px 6px 2px} .meta.r{align-self:flex-end}
+.res{background:var(--night);border:1px solid var(--lineHi);border-radius:18px;overflow:hidden} .res h4{display:flex;align-items:center;gap:10px;padding:12px 14px 10px;font-size:14px;font-weight:600;color:var(--ink)}
+.res h4 .t{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);flex:none}
+.res h4 span{display:block;font-weight:400;color:var(--slate);font-size:12px}
+.rrow{display:grid;grid-template-columns:52px 1fr auto;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:13.5px;align-items:center;min-height:44px}
+.rrow .t{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)} .rrow .p{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums} .rrow .m{color:var(--slate);font-size:12px}
+.rrow.pick{background:color-mix(in srgb,var(--green) 9%,transparent)} .tag{font-size:10.5px;font-weight:700;color:var(--green);margin-left:6px;vertical-align:middle}
+.rfoot{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--slate)} .rfoot a{color:var(--acc);font-weight:600;text-decoration:none}
+.srcs{display:flex;align-items:center;margin-right:6px} .srcs i{width:18px;height:18px;border-radius:50%;border:2px solid var(--night);margin-left:-6px;display:inline-block} .srcs i:first-child{margin-left:0}
+.appr{border:1px solid color-mix(in srgb,var(--acc) 55%,transparent);border-radius:18px;padding:14px;background:var(--night)} .appr .q{font-size:14.5px;font-weight:600;color:var(--ink);margin-bottom:4px}
+.appr .w{font-size:12px;color:var(--slate);margin-bottom:12px;line-height:17px} .appr .acts{display:flex;gap:10px} .appr.arena{border-color:color-mix(in srgb,var(--arena) 55%,transparent)} /* codi */
+.pagehead{padding:4px 18px 10px;display:flex;align-items:center;gap:10px} .pagehead h1{font-size:21px;font-weight:600;color:var(--ink)}
+.ctxchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;background:var(--night);border:1px solid var(--lineHi);font-size:12px;color:var(--slate)}
+.page{padding:4px 16px 14px;display:flex;flex-direction:column;gap:12px;overflow:hidden;flex:1} .seclabel{font-size:12px;font-weight:500;color:var(--faint);padding:2px 4px}
+.diff{background:var(--night);border:1px solid var(--lineHi);border-radius:16px;overflow:hidden;position:relative}
+.diff .dh{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12.5px} .diff .dh .add{color:var(--green);font-weight:600}.diff .dh .del{color:var(--red);font-weight:600}
+.diff pre{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11.5px;line-height:19px;padding:8px 0;overflow:hidden;white-space:pre} .diff .ln{display:block;padding:0 14px;color:var(--text)}
+.diff .ln .n{display:inline-block;width:26px;color:var(--faint);user-select:none} .diff .ln.ai{background:color-mix(in srgb,var(--green) 8%,transparent)}
+.diff .ln.de{background:color-mix(in srgb,var(--red) 8%,transparent);color:var(--slate)}
+.diff .fadeR{position:absolute;top:37px;right:0;bottom:0;width:36px;background:linear-gradient(transparent,var(--night));pointer-events:none} .checks{display:flex;gap:8px;flex-wrap:wrap}
+.check{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:99px;background:var(--night);border:1px solid var(--lineHi);font-size:12.5px;color:var(--text)} /* feina */
+.filters{display:flex;gap:8px;padding:2px 16px 10px;overflow:hidden}
+.trow{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--night);border:1px solid var(--line);border-radius:16px;min-height:56px}
+.trow .ti{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--alta);color:var(--slate);flex:none;position:relative}
+.trow b{display:block;font-size:14px;font-weight:600;color:var(--ink)} .trow span{font-size:12px;color:var(--slate)}
+.empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:34px 24px;text-align:center;color:var(--slate);font-size:13.5px} .empty b{color:var(--ink);font-size:15px} /* calaix */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:6}
+.drawer{position:absolute;top:0;bottom:0;left:0;width:302px;background:var(--abisme);border-right:1px solid var(--lineHi);z-index:7;display:flex;flex-direction:column;padding:52px 10px 10px}
+.drawer .dhead{display:flex;align-items:center;gap:10px;padding:4px 10px 14px;font-weight:600;color:var(--ink);font-size:15px} .dsec{font-size:11.5px;font-weight:500;color:var(--faint);padding:14px 12px 4px}
+.drow{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:10px;color:var(--text);font-size:14px} .drow:hover{background:var(--alta)} .drow .ic{color:var(--slate)}
+.drow .badge{position:static;margin-left:auto} .dfoot{margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
+.qupdate{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-size:12.5px;color:var(--slate)} .qupdate b{color:var(--onada);font-weight:600} /* estats */
+.banner{display:flex;align-items:center;gap:10px;margin:0 14px 10px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--arena) 10%,transparent);border:1px solid color-mix(in srgb,var(--arena) 40%,transparent);font-size:13px;color:var(--text)}
+.statecard{margin:0 16px;background:var(--night);border:1px solid var(--lineHi);border-radius:18px;padding:18px 16px;display:flex;flex-direction:column;gap:10px}
+.statecard h3{font-size:15.5px;font-weight:600;color:var(--ink)} .statecard p{font-size:13px;color:var(--slate);line-height:19px} .steps{display:flex;flex-direction:column;gap:10px;margin:4px 0}
+.step{display:flex;gap:10px;font-size:13px;align-items:flex-start}
+.step .sn{width:22px;height:22px;border-radius:50%;background:var(--alta);color:var(--slate);display:grid;place-items:center;font-size:11.5px;font-weight:600;flex:none}
+.errcard{border-color:color-mix(in srgb,var(--red) 45%,transparent)} .sk{background:var(--night);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.sk i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--alta) 25%,var(--night) 50%,var(--alta) 75%);background-size:200% 100%;animation:shimmer 1.6s infinite}
+.sk .c{width:44px;height:44px;border-radius:50%} .sk .w60{width:60%}.sk .w80{width:80%}.sk .w40{width:40%} @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.skrow{display:flex;gap:12px;align-items:center} @media (prefers-reduced-motion:reduce){.sk i,.dot.pulse{animation:none}}
+</style> </head> <body> <div class="bar"> <h1>Gregal Android · UI a nivell professional</h1> <span class="sub">Maqueta de proposta · paleta i lletra de <span class="mono">docs/identitat.md</span> · mesures en dp sobre marcs 390×844</span> <div class="grp"><span>Pantalla</span><div class="seg" id="screens"></div></div> <div class="grp"><span>Tema</span><div class="seg" id="themes"> <button data-t="dark" aria-pressed="true">Fosc</button> <button data-t="light" aria-pressed="false">Clar</button> </div></div> </div> <div class="wrap"> <div class="stage" id="stage"></div> <aside class="notes" id="notes"></aside> </div> <script>
+const IC={
+ menu:"M4 7h16M4 12h16M4 17h16", back:"M15 5l-7 7 7 7",
+ computer:"M4 5h16v11H4zM9 20h6M12 16v4",
+ mic:"M12 4a2 2 0 0 1 2 2v5a2 2 0 1 1-4 0V6a2 2 0 0 1 2-2zM6 11a6 6 0 0 0 12 0M12 17v3",
+ up:"M12 19V5M6 11l6-6 6 6", stop:"M7.5 7.5h9v9h-9z",
+ plus:"M12 5v14M5 12h14", chevR:"M9 6l6 6-6 6", chevD:"M6 9l6 6 6-6",
+ check:"M5 12l5 5 9-11", clock:"M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2",
+ home:"M4 11l8-7 8 7v9h-6v-6h-4v6H4z",
+ sun:"M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19",
+ chat:"M4 6h16v11H9l-5 4z",
+ work:"M4 8h16v12H4zM9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 13h16",
+ code:"M8 7l-5 5 5 5M16 7l5 5-5 5",
+ globe:"M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18",
+ shield:"M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z",
+ bell:"M6 16v-5a6 6 0 1 1 12 0v5l2 3H4zM10 21a2 2 0 0 0 4 0",
+ note:"M6 3h12v18H6zM9 8h6M9 12h6M9 16h4",
+ grid:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+ wifioff:"M5 9a10 10 0 0 1 14 0M8.5 12.5a5 5 0 0 1 7 0M12 16h.01M4 4l16 16",
+ refresh:"M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5",
+ alert:"M12 4L2 20h20zM12 10v4M12 17h.01",
+ folder:"M3 6h7l2 2h9v11H3z",
+ bolt:"M13 2L4 14h6l-1 8 9-12h-6z",
+ eye:"M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6z",
+ train:"M6 3h12v13H6zM6 10h12M8 20l-2 2M16 20l2 2M9.5 13.5h.01M14.5 13.5h.01",
+ users:"M8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM2 20c0-3 2.5-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .7 4 2.2 4 5",
+ file:"M6 3h8l4 4v14H6zM14 3v4h4",
+ dots:"M5 12h.01M12 12h.01M19 12h.01"
+};
+function ic(n,s){s=s||18;return `<svg class="ic" style="width:${s}px;height:${s}px" viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`}
+function face(s,cls){return `<span class="face ${cls||''}" style="--s:${s||34}px"><i></i></span>`}
+function status(){return `<div class="status"><span>9:41</span><span class="si"> <svg class="ic" style="width:17px;height:17px" viewBox="0 0 24 24"><path d="M4 18v-4M9 18v-8M14 18V6M19 18V3"/></svg> <svg class="ic" style="width:17px;height:17px" viewBox="0 0 24 24"><path d="M4 10a12 12 0 0 1 16 0M7 13.5a8 8 0 0 1 10 0M12 17h.01"/></svg> <svg class="ic" style="width:24px;height:24px" viewBox="0 0 26 24"><path d="M3 8h15v8H3zM21 11v2"/><path d="M5.5 10v4h8v-4z" fill="currentColor" stroke="none"/></svg> </span></div>`}
+function gesture(){return `<div class="gesture"><i></i></div>`}
+function phone(inner,cap,extra){return `<div class="pwrap"><span class="cap">${cap}</span><div class="phone ${theme==='light'?'light':''} ${extra||''}">${status()}${inner}${gesture()}</div></div>`}
+function topbar(o){return `<div class="fade"></div><div class="top"> <button class="ib">${ic(o.left||'menu',22)}</button> <div class="who">${face(34,o.working?'working':'')}${o.status?`<small>${o.status}</small>`:''}</div> <button class="ib">${ic(o.right||'computer',22)}</button></div>`}
+function composer(o){o=o||{};return `<div class="composerWrap">
+ ${o.strip?`<div class="workstrip"><div class="thumb">${ic('eye',20)}<span class="dot arena"></span></div> <div class="ws-t"><b>Clica «Comprar» · pas 3 de 5</b><span>trainline · ordinador del despatx</span></div> <button class="btn">Mira-ho</button></div>`:''}
+ <div class="composer"><div class="ph">${o.ph||'Pregunta, delega o planifica…'}</div><div class="crow"> <span class="pill" style="height:30px">${face(16)} Gregal ${ic('chevD',14)}</span> <span class="sp"></span> <button class="ib" style="width:40px;height:40px;color:var(--slate)">${ic('mic',20)}</button> <button class="send ${o.working?'stop':''}">${ic(o.working?'stop':'up',20)}</button> </div></div></div>`}
+function bottomnav(on){const D=[['home','Inici'],['sun','Avui'],['chat','Xats'],['work','Feina']];
+ return `<div class="bottomnav">${D.map(([i,l],k)=>`<button class="nb ${k===on?'on':''}">${ic(i,22)}
+ ${k===3?'<span class="badge">2</span>':''}<span class="nl">${l}</span><span class="np"></span></button>`).join('')}</div>`}
+/* ---------- pantalles ---------- */
+function sInici(){return phone(`
+ ${topbar({})}
+ <div class="body"><div class="scroll"><div class="home">
+   ${face(76)}
+   <div class="greet">Bon dia, Laia</div> <div class="greetSub">Aquest matí ha acabat 3 feines. Dues decisions t'esperen.</div> <div class="glance"> <div class="gh">${ic('sun',15)} AVUI</div> <div class="grow"><span class="g-ic">${ic('note',16)}</span><div><b>Resum del matí</b> <span class="mu">a punt al fil</span></div><span class="sp"></span><span class="fa">${ic('chevR',16)}</span></div> <div class="grow"><span class="g-ic">${ic('shield',16)}</span><div><b>2 aprovacions</b> <span class="mu">t'esperen</span></div><span class="sp"></span><span class="dot acc"></span></div> <div class="grow"><span class="g-ic">${ic('train',16)}</span><div><b>Tren de les 17:40</b> <span class="mu">confirmat · seient 14</span></div><span class="sp"></span><span class="dot green"></span></div> </div> <div class="chips"> <span class="pill">Resumeix el correu</span><span class="pill">Prepara el viatge de divendres</span> <span class="pill">Què tinc pendent?</span><span class="pill">Mode de veu</span> </div> </div></div>
+ ${composer()}
+ ${bottomnav(0)}
+ </div>`,'1 · Inici — la persona, no els menús')}
+function sFil(){return phone(`
+ ${topbar({left:'back',status:'treballant…',working:true})}
+ <div class="body"><div class="thread" style="padding-top:8px"> <div class="sep">Avui</div> <div class="u">Mirame els trens de divendres a Girona i reserva el millor</div> <div class="meta r">9:38</div> <div class="a">He comparat les tres opcions d'anada. La <b>recomendada</b> surt a les 17:40 i arriba a les 19:02; deixo la reserva preparada perquè la confirmis.</div> <div class="res"> <h4><span class="t">${ic('train',17)}</span><div>Girona · divendres 20<span>3 opcions · preus consultats ara</span></div></h4> <div class="rrow pick"><span class="t">17:40</span><div><b>AVE · 19:02</b><span class="tag">RECOMANADA</span><div class="m">Directe · 1 h 22 min</div></div><span class="p">24,90 €</span></div> <div class="rrow"><span class="t">18:15</span><div><b>Regional · 20:04</b><div class="m">1 parada · 1 h 49 min</div></div><span class="p">17,30 €</span></div> <div class="rrow"><span class="t">19:05</span><div><b>AVE · 20:31</b><div class="m">Directe · 1 h 26 min</div></div><span class="p">31,10 €</span></div> <div class="rfoot"><span style="display:flex;align-items:center"><span class="srcs"><i style="background:#7FB2E5"></i><i style="background:#7FC9C9"></i><i style="background:#F29A74"></i></span>3 fonts · fa 5 min</span><a>Veure tots ›</a></div> </div> <div class="appr"> <div class="q">Reservo l'AVE de les 17:40 per 24,90 €?</div> <div class="w">Què faré: compraré el bitllet a trainline amb la targeta desada ·· 4242 i t'enviaré el PDF al fil. Sense la teva confirmació no es cobra res.</div> <div class="acts"><button class="btn pri big">Reserva'l</button><button class="btn big">Ara no</button></div> </div> <div class="meta">9:41 · llegir en veu alta al menú de mantenir premut</div> </div>
+ ${composer({working:true,strip:true,ph:'Escriu mentre treballa…'})}
+ </div>`,'2 · Fil — resultats i decisions, no paràgrafs')}
+function sCodi(){return phone(`
+ ${topbar({left:'back',right:'dots'})}
+ <div class="body" style="padding-top:104px"> <div class="pagehead"><h1>gregal-android</h1><span class="sp"></span><span class="ctxchip mono">${ic('code',13)} main · Codi</span></div> <div class="page"> <div class="u" style="font-size:14px">Afegeix el test de contrast de la targeta de resultat i passa el lint</div> <div class="a" style="font-size:14px">He tocat <b>2 fitxers</b>. Els xecs passen; et deixo el diff abans d'aplicar.</div> <div class="seclabel">Canvis · 2 fitxers</div> <div class="diff"> <div class="dh mono">${ic('file',15)}<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">app/.../ResultCardTest.kt</span><span class="add">+12</span><span class="del">−3</span></div> <pre><span class="ln"><span class="n">41</span> @Test fun resultCard_contrast() {</span><span class="ln de"><span class="n">42</span>-  assertMinimal(compositor)</span><span class="ln ai"><span class="n">42</span>+  val paleta = DarkPal</span><span class="ln ai"><span class="n">43</span>+  assertContrasteAA(paleta.text, paleta.night)</span><span class="ln ai"><span class="n">44</span>+  assertContrasteAA(paleta.faint, paleta.alta)</span><span class="ln"><span class="n">45</span> }</span></pre> <div class="fadeR"></div> </div> <div class="checks"> <span class="check"><span class="dot green"></span>Tests · 42 passats</span> <span class="check"><span class="dot green"></span>Detekt net</span> <span class="check"><span class="dot faint"></span>Compilació · 8 s</span> </div> <div class="appr arena"> <div class="q">Aplico els 2 fitxers a <span class="mono" style="font-size:13px">main</span>?</div> <div class="w">Què faré: crearé el checkpoint «result-card-contrast» i aplicaré el diff. Pots revisar-lo abans amb «Revisa el diff».</div> <div class="acts"><button class="btn pri big" style="background:var(--arena);border-color:var(--arena);color:var(--fons)">Aplica</button><button class="btn big">Revisa el diff</button></div> </div> </div>
+ ${composer({ph:'/ comandes · @ projecte…'})}
+ </div>`,'3 · Codi — l\'instrument de l\'enginyer')}
+function sFeina(){return phone(`
+ ${topbar({left:'menu',right:'plus'})}
+ <div class="body" style="padding-top:104px"> <div class="pagehead"><h1>Feina</h1><span class="sp"></span><span class="ctxchip">${ic('bolt',13)} 1 en marxa</span></div> <div class="filters"> <span class="pill on">T'espera · 2</span><span class="pill">Ara · 1</span><span class="pill">Programat · 3</span><span class="pill">Fet</span> </div> <div class="page" style="gap:10px"> <div class="seclabel">T'ESPERA</div> <div class="trow"><span class="ti">${ic('shield',17)}</span><div style="flex:1;min-width:0"><b>Reservar l'AVE de les 17:40</b><span>24,90 € · t'espera des de fa 12 min</span></div><span class="dot acc"></span></div> <div class="trow"><span class="ti">${ic('note',17)}</span><div style="flex:1;min-width:0"><b>Enviar l'informe a l'equip</b><span>Cal el teu vistiplau · fa 1 h</span></div><span class="dot acc"></span></div> <div class="seclabel" style="padding-top:8px">ARA</div> <div class="trow"><span class="ti">${ic('computer',17)}<span class="dot green pulse" style="position:absolute;top:-2px;right:-2px"></span></span><div style="flex:1;min-width:0"><b>Comparar assegurances del cotxe</b><span>ordinador · pas 3 de 5 · fa 4 min</span></div><span class="fa">${ic('chevR',16)}</span></div> <div class="seclabel" style="padding-top:8px">PROGRAMAT</div> <div class="trow"><span class="ti">${ic('clock',17)}</span><div style="flex:1;min-width:0"><b>Resum del correu</b><span>cada dia · 8:00</span></div><span class="fa mono" style="font-size:11px">demà</span></div> <div class="empty" style="padding:18px 20px 4px"><b>Fet d'aquesta setmana: 12</b><span>Les feines acabades es guarden 30 dies.</span></div> </div>
+ ${bottomnav(3)}
+ </div>`,'4 · Feina — l\'estat de tot, d\'un cop d\'ull')}
+function sCalaix(){return phone(`
+ ${topbar({})}
+ <div class="body"><div class="scroll"><div class="home" style="opacity:.55">
+   ${face(76)}<div class="greet">Bon dia, Laia</div> <div class="chips"><span class="pill">Resumeix el correu</span><span class="pill">Què tinc pendent?</span></div> </div></div>${composer()}${bottomnav(0)}</div> <div class="dim"></div> <div class="drawer"> <div class="dhead">${face(30)} Gregal</div> <div class="drow">${ic('chat',20)} Conversa principal</div> <div class="drow">${ic('work',20)} Feina <span class="badge">2</span></div> <div class="drow">${ic('eye',20)} Vigilant <span class="badge">3</span></div> <div class="drow">${ic('bell',20)} Recordatoris <span class="badge" style="background:var(--alta);color:var(--slate)">5</span></div> <div class="dsec">Canals</div> <div class="drow">${ic('users',20)} Especialistes</div> <div class="drow">${ic('plus',20)} Nou especialista</div> <div class="dsec">Recursos</div> <div class="drow">${ic('computer',20)} Ordinador</div> <div class="drow">${ic('globe',20)} Connexions</div> <div class="drow">${ic('grid',20)} Webs</div> <div class="drow">${ic('note',20)} Notes</div> <div class="dfoot"> <div class="drow">${ic('shield',20)} Què pot fer Gregal</div> <div class="drow">${ic('grid',20)} Preferències</div> <div class="qupdate"><span class="dot" style="background:var(--onada)"></span><div><b>Gregal 2.2 disponible</b> · fila discreta, mai modal<br><span class="fa">Detalls ›</span></div></div> </div> </div>`,'5 · Calaix — curt i amb sentit')}
+function sEstats(){
+ const off=phone(`
+ ${topbar({})}
+ <div class="body" style="padding-top:104px"> <div class="banner">${ic('wifioff',18)}<div style="flex:1"><b>Sense connexió amb el servidor</b><div class="mu" style="font-size:12px">Es torna a intentar sol cada 30 s</div></div><button class="btn">Reintenta</button></div> <div class="statecard"><h3>Connecta el teu ordinador</h3> <p>Per treballar amb el teu servidor, obre Gregal Server a l'ordinador de confiança.</p> <div class="steps"> <div class="step"><span class="sn">1</span><span>Obriu <b>Gregal Server</b> al PC (la mateixa Wi-Fi).</span></div> <div class="step"><span class="sn">2</span><span>Quan aparegui el QR, escanegeu-lo amb la càmera.</span></div> <div class="step"><span class="sn">3</span><span>Approvau la connexió al PC si els sis dígits coincideixen.</span></div> </div> <button class="btn pri big">Escaneja el QR</button> </div> <div class="statecard"><h3>Mentrestant, al telèfon</h3><p>Pots seguir parlant amb Gregal en local: l'historial d'aquest dispositiu continua disponible.</p></div> </div>`,'6a · Sense servidor');
+ const sk=phone(`
+ ${topbar({})}
+ <div class="body" style="padding-top:104px"><div class="page" style="gap:12px"> <div class="sk"><div class="skrow"><i class="c"></i><div style="flex:1;display:flex;flex-direction:column;gap:8px"><i class="w60"></i><i class="w40"></i></div></div></div> <div class="sk"><i class="w80"></i><i class="w60"></i><i class="w80"></i><i class="w40"></i></div> <div class="sk"><div class="skrow"><i class="c" style="border-radius:10px"></i><div style="flex:1;display:flex;flex-direction:column;gap:8px"><i class="w60"></i><i class="w40"></i></div></div><i class="w80"></i><i class="w60"></i></div> <p class="fa" style="font-size:12px;text-align:center;padding:0 20px">Esquelets amb l'estructura real de la pantalla; el shimmer s'atura amb «moviment reduït» del sistema.</p> </div></div>`,'6b · Carregant — esquelets, no spinners');
+ const err=phone(`
+ ${topbar({left:'back',status:'treballant…',working:true})}
+ <div class="body"><div class="thread" style="padding-top:8px"> <div class="u">Resumeix el correu d'avui</div> <div class="meta r">9:39</div> <div class="statecard errcard" style="margin:0"> <h3 style="display:flex;gap:8px;align-items:center;color:var(--red)">${ic('alert',18)} No s'ha pogut enviar</h3> <p>El servidor no respon. <b style="color:var(--text)">El missatge es desa i es reenvia sol</b> quan torni la connexió; no cal que l'escriguis una altra vegada.</p> <div class="acts" style="display:flex;gap:10px"><button class="btn pri big">${ic('refresh',16)} Torna-ho a provar</button><button class="btn big">Detalls</button></div> </div> <p class="fa" style="font-size:12px;padding:0 4px">Error en línia, amb causa, conseqüència i una acció. Mai un diàleg modal que tapa el fil.</p> </div>
+ ${composer({ph:'Escriu mentre treballa…'})}
+ </div>`,'6c · Error — causa i recuperació');
+ return off+sk+err}
+const SCREENS={
+ inici:{n:'1 · Inici',f:sInici,notes:`
+  <h2>Inici: la persona, no els menús</h2><div class="tag">Obertura de l'app · edge-to-edge</div> <h3>Decisions de nivell professional</h3><ul> <li>Capçalera <b>flotant i transparent</b>: bara d'estat edge-to-edge, icones soles en objectius de 48 dp, cara de 34 dp; el contingut passa per sota amb degradat.</li> <li><b>Una sola acció principal</b> per pantalla: el compositor. Enviar és l'únic accent viu; la resta són tons (identitat «Instrument», sense glow).</li> <li>Targeta <b>Avui</b> al fil principal: resum del matí i decisions pendents, no una safata separada.</li> <li>Jerarquia tipogràfica Plex: 600 per a títols, 400 per al cos; etiquetes discretes, sense majúscules espaiades.</li> <li>Tot a l'abast d'una mà: navegació i compositor a baix; xips de suggeriment de 32 dp, màxim 4.</li></ul> <h3>Especificació</h3><ul> <li>Capçalera 52 dp sota la barra d'estat; degradat de 56 dp.</li> <li>Navegació inferior amb píndola activa de 3 dp i badge sincronitzat amb Feina.</li> <li>Compositor radi 24 dp; píndola de model a dins; mic i enviar de 40 dp.</li></ul>`},
+ fil:{n:'2 · Fil',f:sFil,notes:`
+  <h2>El fil: resultats i decisions</h2><div class="tag">Conversa · targetes · aprovació en línia</div> <h3>Decisions de nivell professional</h3><ul> <li>Bombolla pròpia en <span class="mono">superficieAlta</span>; la resposta llarga es llegeix <b>sense bombolla</b>, amb superfície de lectura.</li> <li><b>Resultats com a objectes</b>: targeta de 18 dp amb files de 44 dp, fila recomanada amb verd al 9 % i fonts com a punts («3 fonts · fa 5 min»), mai xips grossos.</li> <li><b>Aprovació en línia</b>: pregunta + «què faré» concret + dos botons de 44 dp. Mai un diàleg modal.</li> <li>Meta (hora, 11,5 sp faint) <b>només a l'última</b> de la ratxa; llegir en veu alta al menú de mantenir premut.</li> <li><b>Veure'l treballar</b>: franja de 58 dp amb miniatura en directe, lloc i pas; es pot escriure mentre treballa i enviar es converteix en Atura.</li></ul> <h3>Especificació</h3><ul> <li>Bombolles 22 dp amb cua de 6 dp a l'última de la ratxa; cos 15/23.</li> <li>Taules dins targeta amb desplaçament horitzontal i degradat a la vora.</li> <li>Vora de l'aprovació: accent al 55 %; botó primari accent amb text <span class="mono">onSea</span>.</li></ul>`},
+ codi:{n:'3 · Codi',f:sCodi,notes:`
+  <h2>Codi: l'instrument de l'enginyer</h2><div class="tag">Mode Code · diff · checkpoint</div> <h3>Decisions de nivell professional</h3><ul> <li>L'accent del mode Codi és <b>arena</b> (identitat); el diff va en <b>Plex Mono</b> amb línies +/− i fons verd/vermell al 8 %.</li> <li>Diff amb <b>desplaçament horitzontal i degradat</b> a la dreta: mai es tallen columnes.</li> <li><b>Xecs visibles</b> (tests, lint, compilació) amb punt d'estat: salut del canvi d'un cop d'ull.</li> <li><b>Checkpoint abans d'aplicar</b>: targeta d'aprovació amb «Revisa el diff»; el context (projecte, branca) en mono a la capçalera.</li> <li>Compositor amb <span class="mono">/</span> comandes i <span class="mono">@</span> projecte.</li></ul> <h3>Especificació</h3><ul> <li>Targetes 16–18 dp de radi, vora 1 dp <span class="mono">lineHi</span>.</li> <li>Files de diff de 19 dp d'alçada de línia; números de línia en <span class="mono">faint</span>.</li></ul>`},
+ feina:{n:'4 · Feina',f:sFeina,notes:`
+  <h2>Feina: l'estat de tot</h2><div class="tag">Tasques · filtres · estats buits</div> <h3>Decisions de nivell professional</h3><ul> <li>Filtres per estat <b>amb comptadors</b>; files de 56 dp amb icona d'estat i punt (verd polsant = treballant).</li> <li>Etiquetes de secció discretes (<span class="mono">faint</span>, 500); el badge de la navegació inferior sincronitzat amb T'espera.</li> <li><b>L'estat buit també es dissenya</b>: «Fet d'aquesta setmana: 12» en comptes d'una llista buida sense context.</li> <li>Una fila = una decisió o un estat; la quimera va al subtítol (ordinador, pas, antiguitat).</li></ul>`},
+ calaix:{n:'5 · Calaix',f:sCalaix,notes:`
+  <h2>Calaix curt i amb sentit</h2><div class="tag">Navegació · actualitzacions discretes</div> <h3>Decisions de nivell professional</h3><ul> <li>Grups amb sentit: <b>personal · Canals · Recursos · peu</b>; badges només on hi ha una decisió pendent.</li> <li><b>Actualització mai modal</b> en obrir: fila discreta al peu («Gregal 2.2 disponible · Detalls»).</li> <li>Selector <b>Vents | Codi</b> segmentat, compartit amb el menú de conversa.</li> <li>Tancar tocant fora o amb l'<b>enrere predictiu</b> del sistema; el compte i les preferències a baix, sempre visibles.</li></ul>`},
+ estats:{n:'6 · Estats',f:sEstats,notes:`
+  <h2>Els estats també es dissenyen</h2><div class="tag">Sense servidor · carregant · error</div> <h3>Decisions de nivell professional</h3><ul> <li><b>Sense servidor</b>: bàner amb reintent automàtic + passes numerades + QR; no un error genèric. El mode local continua disponible.</li> <li><b>Carregant</b>: esquelets amb l'estructura real i shimmer suau que s'atura amb «moviment reduït»; mai spinners sense estructura.</li> <li><b>Error en línia</b> amb causa, conseqüència («es reenvia sol») i acció de reintent; detalls desplegables.</li> <li>Tot en els dos temes i amb <b>contrast AA</b> (els tests de <span class="mono">internal/tema</span> ja vigilen les taules de color).</li></ul> <div class="foot">Maqueta de proposta: no són captures reals. Paleta, lletra i tons segons <span class="mono">docs/identitat.md</span>; mesures en dp sobre marcs de 390×844. L'anàlisi i el camí d'implementació: <span class="mono">docs/android-ui-nivell-pro.ca.md</span>.</div>`}
+};
+let theme='dark',current='inici';
+const $=id=>document.getElementById(id);
+function render(){
+ $('stage').innerHTML=SCREENS[current].f();
+ $('notes').innerHTML=SCREENS[current].notes;
+ document.querySelectorAll('#screens button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===current));
+ document.querySelectorAll('#themes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===theme));
+}
+$('screens').innerHTML=Object.entries(SCREENS).map(([k,v])=>`<button data-s="${k}">${v.n}</button>`).join('');
+$('screens').addEventListener('click',e=>{const b=e.target.closest('button');if(b){current=b.dataset.s;render()}});
+$('themes').addEventListener('click',e=>{const b=e.target.closest('button');if(b){theme=b.dataset.t;render()}});
+render();
+</script> </body> </html>
