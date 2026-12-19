@@ -24,4 +24,16 @@ When the work lives in a .ipynb, use the notebook tool, never write or edit on t
 - Keep slow steps (big reads, model fits) in their own cells so later cells can be rerun without them.
 - Before stating a result or building anything from it, run the whole notebook with all: true and restart: true. A number that only holds in a kernel with leftover state is not a result.
 
+## Figures
+
+Kernels started by Gregal already use a house matplotlib style: 16:9 figures sized for a slide, a light frame, and a colour-blind-safe colour cycle. Do not restyle with `sns.set_theme`, `plt.style.use`, `plt.rcParams` or a palette of your own unless the person asks.
+
+- Pick the form from the job: a bar or dot for magnitude, a line for change over time, a histogram or box for distributions, a scatter for relationships. No pie, 3D or dual y-axis charts; two measures on different scales get two panels.
+- The title states the finding ("Churn doubled after the price change"), not the variable names. Axis labels carry units, and the n or source goes in a caption or subtitle.
+- Show uncertainty where a claim rests on it: confidence bands, error bars or intervals, saying which.
+- Colour follows the entity: the same group keeps the same colour in every figure. For a fixed colour per group, use `'C0'`, `'C1'`, `'C2'`… in order (they are the house palette), never hard-coded hex colours; to highlight one series, draw the rest in grey (`#9c9c9c`). Scatter plots use at most three colours; beyond that, facet.
+- With up to four series, label the lines directly at their ends instead of using a legend. Several of the light colours are pale, so label values that matter instead of relying on colour alone.
+- Magnitude uses one hue (`Blues`); signed values use a diverging map centred on zero (`RdBu_r` with `TwoSlopeNorm(0)`). Never a rainbow (`jet`).
+- Bar axes start at zero; a line chart may zoom in, but say so if the cut changes the reading.
+
 Keep analysis code simple, inspectable, and close to the data workflow. Do not add complex models or causal language unless the question and design justify them.

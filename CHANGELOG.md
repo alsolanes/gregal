@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Figures de notebook
+
+- **Estil de la casa:** els kernels que engega el Gregal fan servir un `matplotlibrc` propi: figures 16:9 a mida de diapositiva, marc i graella discrets i una paleta categòrica en un ordre que es distingeix amb daltonisme. Si ja tens un `matplotlibrc` (o `MATPLOTLIBRC`), es respecta; un a la carpeta del notebook o `plt.style.use` guanyen.
+- **Regles de figures** a la skill `data-science` i a l'eina: títol amb la conclusió, unitats, incertesa, el mateix color per a la mateixa entitat, etiquetes directes, cap eix doble.
+
 ## v2.1.26 - 2026-12-19 - Escriptori més lleuger
 
 ### Escriptori més lleuger: canviar de Codi a Vents i saber on ets

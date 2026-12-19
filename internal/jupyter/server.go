@@ -223,6 +223,7 @@ func start(ctx context.Context, root string) (*server, error) {
 	cmd := exec.Command(uv, serverArgs(root, port)...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "JUPYTER_TOKEN="+token, "PYTHONUTF8=1")
+	cmd.Env = append(cmd.Env, styleEnv()...)
 	logs := &ringBuffer{max: 4096}
 	cmd.Stdout, cmd.Stderr = logs, logs
 	runCtx, cancel := context.WithCancel(context.Background())

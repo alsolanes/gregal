@@ -552,6 +552,11 @@ environment (add packages with `uv add`, then restart the kernel); otherwise
 it comes with pandas, numpy, scipy and matplotlib. The server stops when
 Gregal exits.
 
+Figures from those kernels use Gregal's matplotlib style: 16:9 figures sized
+for a slide and a colour-blind-safe colour order. If you have your own
+`matplotlibrc` (or `MATPLOTLIBRC` is set) Gregal leaves it alone, and a
+`matplotlibrc` next to the notebook or `plt.style.use` in a cell wins.
+
 To share the kernel with VS Code, ask for `op: server`: it names a file in
 your user config folder with the URL and token. In VS Code choose
 **Select Kernel → Existing Jupyter Server**, paste that URL and pick the kernel
