@@ -76,7 +76,7 @@ class FeinaScreenTest {
                 MaterialTheme(colorScheme = LightPal.scheme()) { FeinaScreen(vm) {} }
             }
         }
-        ui.onNodeWithTag("nav-projects").assertExists()
+        ui.onNodeWithTag("nav-work").assertExists()
         ui.onNodeWithTag("feina-screen").assertExists()
         assertEquals(1, feinaBadge(0, vm.windTasks.value))
         ui.onNodeWithTag("nav-chats").performClick()

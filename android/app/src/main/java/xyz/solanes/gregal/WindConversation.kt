@@ -125,6 +125,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val msgs = chats[wind.id].orEmpty()
     val sessions by vm.windSessions.collectAsState()
     val thread = shownThread(wind.id, vm.openWindThread(wind.id), sessions[wind.id].orEmpty())
+    var consult by remember(wind.id, thread) { mutableStateOf<Wind?>(null) }
+    val parentThread = vm.consultationParents[wind.id to thread]
     val pageBase = msgs.firstOrNull()?.pageStart ?: 0
     // El visor (Viewer.kt) passa d'una cosa ensenyada a l'altra d'aquesta conversa.
     ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
@@ -197,6 +199,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val listState = rememberChatList("wind:" + wind.id, ready, thread)
     ChatPages(listState, vm, false, wind.id, msgs.firstOrNull(), lang)
     val chatConn by vm.conn.collectAsState()
+    val admin by vm.isAdmin.collectAsState()
+    var maintenance by remember(chatConn, wind.id, thread) { mutableStateOf(false) }
     ThreadReadEffect(vm, wind.id, thread, msgs)
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
     shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
@@ -289,7 +293,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         val traceNow = traces[wind.id]
         // L'encàrrec que treballa al fil obert no és una targeta: és el «treballant» del fil.
         val hereAt = here?.let { EncarrecLogic.startedAt(it) }?.takeIf { it > 0 }
-        val rows = withPendingReply(msgs, !followingTask && (isBusy || wind.id in resuming))
+        val awaitingDecision = threadAsks.any { it.wind == wind.id || it.thread == thread }
+        val rows = withPendingReply(msgs, !awaitingDecision && !followingTask && (isBusy || wind.id in resuming))
         // «N passos» va a l'última resposta amb aquell text (si es repeteix, no a totes).
         val traceAt = remember(rows, tracesDone) {
             val at = HashMap<Int, TurnTrace>()
@@ -404,10 +409,12 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     if (m.kind == "guest" && m.speakerName.isNotBlank()) GuestJoinsLine(lang, m.speakerName)
                     val cap = rememberBubbleCapture()
                     // Un torn que no ha arribat també el diu el vent (WindBubble).
-                    if ((m.from == "pet" || m.kind == "error") && m.kind != "consult" && firstOfRun) WindByline(m.speakerName.ifBlank { wind.name }, accent, modifier = Modifier.padding(start = 6.dp))
+                    if (firstOfRun && (m.kind == "error" || (m.kind != "consult" && m.speakerName.isNotBlank() && m.speakerName != wind.name)))
+                        WindByline(m.speakerName.ifBlank { wind.name }, accent, modifier = Modifier.padding(start = 6.dp))
                     BubbleIn("dm#${pageBase + idx}", animate = pageBase + idx >= liveFrom, mine = m.from == "user") {
                         // Abans del primer fragment, el punt i què fa, a la mateixa fila on creixerà el text.
                         if (m.streaming && m.text.isBlank()) Column {
+                            if (awaitingDecision) return@Column
                             val traceId = traceNow?.id ?: 0L
                             WindWorkingRow(lang, wind, accent,
                                 label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow, quietNow(true)),
@@ -424,6 +431,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                         WindBubble(m, consulted?.let { Color(it.argb) } ?: accent, lang = lang,
                             speaker = if (firstOfRun) consulted else null,
                             speakerName = if (firstOfRun && m.kind == "consult") consulted?.name ?: m.speakerName else "",
+                            onSpeakerClick = if (wind.id == "gregal" && consulted != null && consulted.id != wind.id)
+                                ({ consult = consulted }) else null,
                             onCopy = {
                                 // Prémer llarg una resposta obre «Comparteix» (Share.kt); la teva, la copia.
                                 if (m.from != "user" && !m.streaming) shareTarget = ShareTarget(m.text, wind.name, cap.shot)
@@ -453,7 +462,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     if (m.from != "user" && m.shots.isNotEmpty()) TurnShotsStrip(chatConn, lang, accent, m.shots)
                     // Mentre escriu, el punt es queda sota el text si el torn ja ha fet passos (en acabar
                     // hi va «N passos», de la mateixa alçada: el fil no salta).
-                    if (m.streaming && m.text.isNotBlank() && traceNow != null && (traceNow.steps > 0 || traceNow.id in openTraces)) {
+                    if (!awaitingDecision && m.streaming && m.text.isNotBlank() && traceNow != null && (traceNow.steps > 0 || traceNow.id in openTraces)) {
                         WindWorkDot(lang, wind, accent, label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow),
                             open = traceNow.id in openTraces, onToggle = { toggleTrace(traceNow.id) },
                             modifier = Modifier.padding(start = 4.dp, top = 2.dp))
@@ -468,7 +477,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 }
             }
             // Fil reobert amb la feina en marxa (sense torn en directe en aquesta app): el mateix «treballant».
-            if (here != null && followingTask) item(key = "working") {
+            if (!awaitingDecision && here != null && followingTask) item(key = "working") {
                 val t = encarrecTraces[here.id]?.trace
                 Column(Modifier.padding(start = 4.dp, top = 6.dp)) {
                     WindWorkingRow(lang, wind, accent, label = EncarrecLogic.nowLabel(here, lang) ?: traceCopy(lang, "thinking"),
@@ -530,6 +539,19 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             }
         }
         // Aprovacions i preguntes del vent: el torn espera aquí la teva resposta.
+        if (parentThread != null && !isBusy && !starting && field.text.isBlank()) {
+            val reply = msgs.lastOrNull { it.from == "pet" && !it.streaming && it.kind != "error" }
+            if (reply != null) androidx.compose.material3.TextButton(onClick = {
+                if ("gregal" in busy || vm.startingThread("gregal")) {
+                    vm.notify(tr(lang, "app.vents.busyOtherThread"))
+                } else {
+                    val old = drafts.read("gregal", parentThread)?.text.orEmpty()
+                    val next = listOf(old, wind.name + " · " + reply.text).filter { it.isNotBlank() }.joinToString("\n\n")
+                    drafts.save("gregal", parentThread, TextFieldValue(next, TextRange(next.length)))
+                    vm.resumeWindThread("gregal", parentThread)
+                }
+            }) { Text(if (lang == "en") "Draft a reply to Gregal" else "Porta la proposta a Gregal") }
+        }
         WindAskCards(vm, lang, accent, isBusy, wind, thread = vm.shownWindThread(wind.id), onOwnAnswer = if (present) ({ ok ->
             scope.launch { perch.react(windReaction(if (ok) WindEvent.APPROVED else WindEvent.DECLINED)) }
         }) else null)
@@ -602,22 +624,13 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         if (modelPicker) WindChatModelDialog(vm, lang, wind.id, wind.name) { modelPicker = false }
         }
         }
-        // La capçalera flota: el fil passa per sota de les pastilles.
-        // Keep the generic activity in the header only while reading older
-        // messages. At the end of the chat the live row has the precise step.
-        val progressKey: Any = if (followingTask) "working"
-            else pageBase + msgs.size - if (msgs.lastOrNull()?.streaming == true) 1 else 0
-        val progressVisible by remember(listState, progressKey) {
-            derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == progressKey } }
-        }
-        val headerState = chatState?.takeUnless {
-            (!follow.behind || progressVisible) && (it == "winds.state.working" || it == "winds.state.background")
-        }
-        VentsChatHeader(lang, wind.name, headerState?.let { tr(lang, it) }.orEmpty(),
+        // The fixed header keeps the identity and status visible when scrolling.
+        VentsChatHeader(lang, wind.name, chatState?.let { tr(lang, it) } ?: wind.role,
             accent, wind.faceStyle,
             if (isBusy) live[wind.id]?.mood ?: WindMood.THINKING else turnMood.takeIf { it == WindMood.DONE || it == WindMood.FAILED } ?: WindMood.IDLE,
             onBack = onBack, onProfile = { profile = true },
             onTasks = { vm.go(Screen.Feina) },
+            onMaintenance = if (admin && !chatConn.local) ({ maintenance = true }) else null,
             onCode = { vm.switchArea(AppArea.Code) },
             onWiki = onWiki,
             onSessions = { sessionsOpen = true; vm.loadWindSessions(wind.id) },
@@ -640,6 +653,39 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 label = tr(lang, "app.vents.profile"), hidden = landFrom != null) { profile = true }
         }
         if (landFrom != null) FaceLanding(perch, landFrom, accent, wind.faceStyle, onLanded)
+    }
+    if (maintenance && admin) MaintenanceDialog(chatConn, lang, wind.name, isBusy || starting,
+        onDismiss = { maintenance = false },
+        onRun = { request ->
+            if (vm.runMaintenance(chatConn, wind.id, thread, request)) {
+                maintenance = false
+                sent()
+            }
+        })
+    consult?.let { specialist ->
+        val en = lang == "en"
+        var text by remember(specialist.id) {
+            mutableStateOf(msgs.lastOrNull { it.from == "user" }?.text.orEmpty().take(1200))
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { consult = null },
+            title = { Text(specialist.name) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(value = text, onValueChange = { text = it },
+                    label = { Text(if (en) "Only this text will be sent" else "Només s’enviarà aquest text") },
+                    minLines = 3, maxLines = 7)
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(enabled = text.isNotBlank(), onClick = {
+                    if (vm.offline.value) vm.notify(tr(lang, "app.status.unreachable"))
+                    else if (vm.startWindConversation(specialist.id, text, parentThread = thread)) consult = null
+                    else vm.notify(tr(lang, "app.vents.busyOtherThread"))
+                }) { Text(if (en) "Send to new chat" else "Envia a un fil nou") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { consult = null }) {
+                Text(if (en) "Cancel" else "Cancel·la")
+            } },
+        )
     }
     if (profile) WindProfileDialog(vm, lang, wind) { profile = false }
     if (askTransfer) TransferConfirmDialog(vm, lang, "wind", wind.id) { askTransfer = false }

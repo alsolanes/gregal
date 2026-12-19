@@ -117,18 +117,7 @@ internal fun VentsStartPage(
                     .padding(vertical = 8.dp).testTag("start-home"),
             ) {
                 val side = Modifier.padding(horizontal = 20.dp)
-                val host = usual.firstOrNull { it.id == "gregal" }
-                Box(Modifier.align(Alignment.CenterHorizontally).size(92.dp)
-                    .background(Brush.radialGradient(listOf(Sea.copy(alpha = .18f), Color.Transparent)), CircleShape),
-                    contentAlignment = Alignment.Center) {
-                    if (host == null) GregalMark(52.dp, alive = windMotionEnabled())
-                    else WindHalo(Color(host.argb), host.faceStyle, size = 76,
-                        mood = when (host.id) {
-                            in waiting -> WindMood.WAITING
-                            in working -> WindMood.THINKING
-                            else -> WindMood.IDLE
-                        }, online = false, showKit = false, clay = true)
-                }
+                Spacer(Modifier.height(20.dp))
                 Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 34.sp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = side.fillMaxWidth().testTag("start-greeting"))
                 Text(startCopy(lang, "ask"), color = Muted, style = GregalType.title.copy(fontWeight = FontWeight.Normal),
@@ -153,7 +142,7 @@ internal fun VentsStartPage(
                     }
                     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("start-news")) {
                         feed.forEach { row ->
-                            val id = row.key.substringAfter(':')
+                            val id = row.history?.wind ?: row.key.substringAfter(':')
                             val face = row.members.firstOrNull()
                             val group = row.key.startsWith("rot:")
                             val unread = !group && (news[id] ?: 0) > 0

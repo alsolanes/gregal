@@ -151,7 +151,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var cornerOpen by remember { mutableStateOf(false) }
     var gamesOpen by remember { mutableStateOf(false) }
     // Inici (preguntar primer) o Xats (la llista de converses).
-    var tab by rememberSaveable { mutableStateOf(NavDest.Chats) }
+    var tab by rememberSaveable { mutableStateOf(NavDest.Home) }
     val askText = rememberAskText()
     // Una foto des de l'inici: es puja i la referència va al camp, com als xats.
     val homePhoto = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -429,8 +429,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         IconButton(onClick = { vm.showWindCreator(true) }, modifier = Modifier.size(42.dp).background(StudioTeal, CircleShape)) {
                             Icon(Icons.Rounded.Add, tr(lang, "app.company.windNew"), tint = Color.White)
                         }
-                    } else if (tab == "chats") {
-                        StudioHeader(askCopy(lang, tab), lang, openDrawer, userName)
+                    } else if (tab == "chats" || (tab == "home" && winds.isEmpty())) {
+                        StudioHeader(askCopy(lang, NavDest.Chats), lang, openDrawer, userName)
                         StudioSearch(lang, query) { query = it; searching = it.isNotBlank() }
                     } else if (showingToday) {
                         GregalTopBar(navLabel(lang, NavDest.Today), lang, onBack = { tab = NavDest.Chats })
@@ -487,7 +487,17 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         news = newsCount, bounce = arrival, working = windBusy, workingGroups = rBusy, waiting = asks.map { it.wind }.toSet(),
                         onAllWinds = { vm.openVentsPanel("directory") },
                         onAllThreads = { inboxFilter = if (threads.isEmpty()) "all" else "history"; tab = "chats" },
-                        team = inbox, onTeamRow = { vm.openVentsChat(it.key) },
+                        team = inbox, onTeamRow = { row ->
+                            row.history?.let { vm.resumeWindThread(it.wind, it.name) } ?: vm.openVentsChat(row.key)
+                        },
+                        aboveComposer = {
+                            if (asks.isNotEmpty() && askText.value.isBlank()) {
+                                androidx.compose.material3.TextButton(onClick = { vm.openTab(NavDest.Work) }) {
+                                    Text(if (lang == "en") "Waiting for you · ${asks.size} ›" else "Et necessiten · ${asks.size} ›",
+                                        color = Ink, style = GregalType.bodySmall)
+                                }
+                            }
+                        },
                         remote = !conn.local,
                     )
                 }

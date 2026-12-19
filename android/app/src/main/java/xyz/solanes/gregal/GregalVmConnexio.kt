@@ -47,6 +47,7 @@ internal fun GregalViewModel.resetServerState() {
     companionEpoch++
     decisions = WindDecisionGate()
     _windAsks.value = emptyList()
+    consultationParents.clear()
     lateSteer.clear()
     expertPolling.values.toList().forEach { it.cancel() }
     expertPolling.clear()

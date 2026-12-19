@@ -138,6 +138,7 @@ internal fun VentsChatHeader(
     onPerm: (() -> Unit)? = null,
     onTasks: (() -> Unit)? = null,
     onCode: (() -> Unit)? = null,
+    onMaintenance: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (centered) {
@@ -147,16 +148,17 @@ internal fun VentsChatHeader(
     }
     // Barra transparent: el fil passa per sota i només les pastilles (tornar,
     // cara + nom, «…») tenen fons. Així el mòbil guanya l'alçada d'una franja.
-    Row(modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp).testTag("chat-header"),
+    Row(modifier.fillMaxWidth().background(Pagina).padding(horizontal = 6.dp, vertical = 6.dp).testTag("chat-header"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         IconButton(onClick = onBack, modifier = Modifier.softBacking(SuperficieAlta)) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(lang, "app.vents.back"), tint = Ink)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            Row(Modifier.pillBacking(SuperficieAlta).clip(RoundedCornerShape(999.dp)).clickable(onClick = onProfile, role = Role.Button)
+            Row(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onProfile, role = Role.Button)
                 .padding(start = 6.dp, end = 14.dp, top = 3.dp, bottom = 3.dp).testTag("chat-header-pill"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (faceSlot != null) Box(faceSlot.height(44.dp).testTag("chat-header-face"))
+                else if (wind != null) WindFace(size = 42, accent = accent, style = style, mood = mood, clay = true)
                 else WindHalo(accent, style, size = 30, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     // El nom es mesura primer: la pastilla es queda amb el que sobra.
@@ -195,7 +197,7 @@ internal fun VentsChatHeader(
                 ChatActionsMenu(lang, more, { more = false }, onProfile,
                     onSessions = onSessions, onWiki = onWiki, onComputer = onComputer, onWallpaper = onWallpaper,
                     autonomous = autonomous, onAutonomy = onAutonomy, access = access, onPerm = onPerm,
-                    onTransfer = onTransfer, onCode = onCode, onPersistent = onPersistent)
+                    onTransfer = onTransfer, onCode = onCode, onPersistent = onPersistent, onMaintenance = onMaintenance)
             }
         }
     }
@@ -222,8 +224,13 @@ internal fun ChatActionsMenu(
     onPersistent: (() -> Unit)? = null,
     onTransfer: (() -> Unit)? = null,
     onCode: (() -> Unit)? = null,
+    onMaintenance: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (onMaintenance != null) GregalMenuItem(
+            if (lang == "en") "PC maintenance" else "Manteniment del PC",
+            { onDismiss(); onMaintenance() }, icon = Icons.Rounded.Computer,
+            modifier = Modifier.testTag("chat-maintenance"))
         if (onCode != null) {
             ModeSwitcher(lang, AppArea.Vents, ventsDot = false, onSelect = { area ->
                 onDismiss()
@@ -861,7 +868,10 @@ internal fun GregalFloatingHeader(lang: String, accent: Color, style: WindStyle,
             Column(Modifier.weight(1f).padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Sense clip rodó: el halo (feina, anells) sobrepassa la cara i es tallava.
                 Box(Modifier.clickable(onClick = onProfile, role = Role.Button).padding(4.dp)) {
-                    WindHalo(accent, style, size = 30, mood = mood, online = false, showKit = false)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WindFace(size = 36, accent = accent, style = style, mood = mood, clay = true)
+                        Text("Gregal", color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
                 }
                 if (working) Text(threadCopy(lang, "working"), color = Muted, fontSize = GregalSize.label, lineHeight = 14.sp,
                     modifier = Modifier.padding(top = 2.dp).testTag("gregal-working"))

@@ -329,29 +329,68 @@ fun GregalViewModel.openRunFromNotification(id: String) {
  * està desat no s'obre enlloc: s'avisa i prou, mai sota la instància
  * actual. Canviar d'instància amb feina en marxa s'avisa i s'espera.
  */
-fun GregalViewModel.openConversationFromNotification(originId: String, target: String, session: String = "") {
+fun GregalViewModel.dismissNotice(d: NotificationDestination) {
+    _deferredNotices.value = _deferredNotices.value - d
+}
+
+private fun GregalViewModel.deferNotice(d: NotificationDestination) {
+    MessageFocus.request.value = null
+    _deferredNotices.value = (listOf(d) + _deferredNotices.value).distinct().take(30)
+    notify(if (_idioma.value == "en") "Could not open this conversation. Retry in Work."
+        else "No s’ha pogut obrir aquest fil. Torna-ho a provar a Feines.")
+}
+
+private fun GregalViewModel.openWindNotice(d: NotificationDestination) {
+    val wind = d.target.removePrefix("wind:")
+    if (_offline.value && !_conn.value.local) {
+        deferNotice(d)
+        return
+    }
+    val known = _windThreads.value.filter { it.wind == wind }.map { it.name } +
+        _windSessions.value[wind].orEmpty().map { it.name } + selectedWindThreads[wind].orEmpty()
+    val session = noticeSession(wind, d.session, known)
+    if (session == null) {
+        MessageFocus.request.value = null
+        openTab(NavDest.Chats)
+        notify(if (_idioma.value == "en") "Choose the conversation for this alert."
+            else "Tria la conversa d’aquest avís.")
+        return
+    }
+    if (startingThread(wind) || (wind in _windBusy.value && shownWindThread(wind) != session)) {
+        deferNotice(d)
+        return
+    }
+    MessageFocus.open(d.target, d.messageId)
+    resumeWindThread(wind, session)
+}
+
+fun GregalViewModel.openConversationFromNotification(originId: String, target: String, session: String = "", messageId: String = "") {
+    val dest = NotificationDestination(originId, target, messageId, session)
     val p = prefsOrNull
     val conn = p?.let { NotificationOrigins.resolve(it, originId) }
     if (conn == null) {
-        notify(NotificationOrigins.unavailableMessage(_idioma.value))
+        deferNotice(dest)
         return
     }
     val same = conn.local == _conn.value.local &&
         (conn.local || (conn.host == _conn.value.host && conn.port == _conn.value.port && conn.token == _conn.value.token))
     if (!same) {
-        if (workPreventsOriginSwitch()) { warnOriginBusy(); return }
+        if (workPreventsOriginSwitch()) { deferNotice(dest); return }
         if (conn.local) useThisDevice() else useRemote(conn)
     }
+    dismissNotice(dest)
+    MessageFocus.open(target, messageId)
     openNoticeTarget(target, session)
 }
 
 internal fun GregalViewModel.openNoticeTarget(target: String, session: String) {
+    val dest = NotificationDestination(_conn.value.notificationOrigin().id, target, MessageFocus.request.value?.takeIf { it.target == target }?.messageId.orEmpty(), session)
     monitoredKey(target)?.let { openProjectAlert(it); return }
     when {
         // L'avís d'un vent porta el fil on és el missatge: s'obre aquell. Abans s'obria el fil que el mòbil
         // tenia triat del vent, i sovint era una altra conversa.
-        target.startsWith("wind:") && session.startsWith("company-") -> resumeWindThread(target.removePrefix("wind:"), session)
-        target.startsWith("wind:") || target.startsWith("rot:") -> openVentsChat(target)
+        target.startsWith("wind:") -> openWindNotice(dest)
+        target.startsWith("rot:") -> openVentsChat(target)
         target.startsWith("run:") -> openRunFromNotification(target.removePrefix("run:"))
         target.startsWith("screen:") -> openScreenFromNotification(target.removePrefix("screen:"))
         target.startsWith("code:") -> openCodeConversationFromNotification(target.removePrefix("code:"))

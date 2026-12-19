@@ -139,6 +139,7 @@ class VentsShotsTest {
 
     @Test fun studioChats() {
         setUp()
+        vm.openTab(NavDest.Chats)
         show(false) { VentsHome(vm, "ca", openDrawer = {}, openPet = {}) }
         ui.runOnUiThread { studioData() }
         ui.mainClock.advanceTimeBy(900)

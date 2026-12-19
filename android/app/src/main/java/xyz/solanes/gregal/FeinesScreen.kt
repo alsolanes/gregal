@@ -132,6 +132,19 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             Column(Modifier.fillMaxSize().testTag("feina-screen")) {
+                val deferred by vm.deferredNotices.collectAsState()
+                deferred.firstOrNull()?.let { d ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text((if (lang == "en") "Alerts" else "Avisos") + " (${deferred.size}) · " + d.target.substringAfter(':'),
+                            color = Ink, modifier = Modifier.weight(1f), maxLines = 2)
+                        androidx.compose.material3.TextButton(onClick = {
+                            vm.openConversationFromNotification(d.originId, d.target, d.session, d.messageId)
+                        }) { Text(if (lang == "en") "Retry" else "Reintenta") }
+                        androidx.compose.material3.TextButton(onClick = { vm.dismissNotice(d) }) {
+                            Text(if (lang == "en") "Dismiss" else "Descarta")
+                        }
+                    }
+                }
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     PairTabs(listOf(false to if (lang == "en") "Activity" else "Activitat", true to "Persistent"), persistent) {
                         persistent = it

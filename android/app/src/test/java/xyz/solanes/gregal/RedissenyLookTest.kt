@@ -195,9 +195,9 @@ class RedissenyLookTest {
             }
         }
         ui.onNodeWithTag("nav-chats").assertIsSelected()
-        ui.onNodeWithTag("nav-home").assertDoesNotExist()
-        ui.onNodeWithTag("nav-projects").assertIsNotSelected()
-        assertEquals(listOf("chats", "projects", "winds"), NavDest.phone)
+        ui.onNodeWithTag("nav-home").assertIsNotSelected()
+        ui.onNodeWithTag("nav-work").assertIsNotSelected()
+        assertEquals(listOf("home", "winds", "chats", "work"), NavDest.phone)
         ui.onNodeWithTag("nav-badge-chats", useUnmergedTree = true).assertExists()
         // Codi ja no és una pestanya: les seves converses són a Xats.
         ui.onNodeWithTag("nav-code").assertDoesNotExist()

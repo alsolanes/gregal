@@ -921,6 +921,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * /api/winds/pending). El torn del vent està aturat fins que respons.
      */
     internal var decisions = WindDecisionGate()
+    internal val consultationParents = androidx.compose.runtime.mutableStateMapOf<Pair<String, String>, String>()
+    internal val _deferredNotices = MutableStateFlow<List<NotificationDestination>>(emptyList())
+    val deferredNotices = _deferredNotices.asStateFlow()
     internal val _windAsks = MutableStateFlow<List<GregalApi.WindAsk>>(emptyList())
     val windAsks: StateFlow<List<GregalApi.WindAsk>> = _windAsks.asStateFlow()
 
