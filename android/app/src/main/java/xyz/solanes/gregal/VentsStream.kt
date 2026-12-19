@@ -254,7 +254,7 @@ internal fun FocusMessageEffect(target: String, listState: LazyListState, ids: L
                 return@LaunchedEffect
             }
             // Encara no hi és: el fil s'està carregant. Espera que arribi.
-            if (now >= deadline) return@LaunchedEffect
+            if (now >= deadline) { MessageFocus.done(r); return@LaunchedEffect }
             delay(250)
         }
     }
