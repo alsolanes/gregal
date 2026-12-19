@@ -65,7 +65,7 @@ func (s *Server) handleWindInvite(w http.ResponseWriter, r *http.Request) {
 		question = lastUserText(recent)
 	}
 	if question == "" {
-		http.Error(w, "missatge buit", http.StatusBadRequest)
+		http.Error(w, s.tr("El missatge és buit.", "The message is empty."), http.StatusBadRequest)
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), windTurnTimeout)

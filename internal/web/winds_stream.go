@@ -429,7 +429,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	}
 	msg := strings.TrimSpace(req.Message)
 	if msg == "" && !req.Continue {
-		http.Error(w, "missatge buit", http.StatusBadRequest)
+		http.Error(w, s.tr("El missatge és buit.", "The message is empty."), http.StatusBadRequest)
 		return
 	}
 	hist, ok := s.requestedWindHistory(w, wind.ID, firstNonEmpty(req.Session, r.URL.Query().Get("session")))
@@ -471,7 +471,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		previous = previous[len(previous)-40:]
 	}
 	if msg == "" && !(req.Continue && len(previous) > 0) {
-		fail(http.StatusBadRequest, "missatge buit")
+		fail(http.StatusBadRequest, s.tr("El missatge és buit.", "The message is empty."))
 		return
 	}
 	// Termini per ronda i sense comptar les esperes de la persona (winds_clock.go).
@@ -766,6 +766,10 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		if failed := windFailedTurnHistory(base, msg, isContinue, turnStart, tornTexte.narracions(""), windSteerTaken(steerKey), note); len(failed) > len(base) {
 			if _, cerr := s.commitWindTurn(wind, hist, read, len(base), failed); cerr != nil {
 				log.Printf("vents xat %s: no s'ha pogut desar el torn fallat: %v", wind.ID, cerr)
+			} else if note != "" && clientGone(r) {
+				// Has tancat l'app i el torn ha fallat: que també soni, com
+				// quan acaba bé. Si no, el fil quedava amb l'avís i ningú se n'assabentava.
+				recordWindNotice(s, wind, windNovetat{Source: replySource, MessageID: failed[len(failed)-1].ID, Text: note, Session: hist.name})
 			}
 		}
 		if tornAturat(err) {
@@ -983,7 +987,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		return
 	}
 	if msg == "" && !req.Continue {
-		http.Error(w, "missatge buit", http.StatusBadRequest)
+		http.Error(w, s.tr("El missatge és buit.", "The message is empty."), http.StatusBadRequest)
 		return
 	}
 	emit, fail, stopStream := windTurnOutput(w, r, stream)
@@ -1011,7 +1015,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	}
 	isContinue := req.Continue && len(base) > 0
 	if msg == "" && !isContinue {
-		fail(http.StatusBadRequest, "missatge buit")
+		fail(http.StatusBadRequest, s.tr("El missatge és buit.", "The message is empty."))
 		return
 	}
 	emit("activity", windActivity{Phase: "choosing"})
@@ -1024,7 +1028,9 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	if len(speakers) == 0 && (strings.TrimSpace(req.Wind) != "" || isContinue) {
 		speakingWind, err := s.nextWindInHistory(rot, strings.TrimSpace(req.Wind), base)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			// El stream ja ha començat: un http.Error hi escriuria text pla i
+			// el client no rebria cap esdeveniment d'error.
+			fail(http.StatusBadRequest, err.Error())
 			return
 		}
 		speakers = []companion.Wind{speakingWind}
