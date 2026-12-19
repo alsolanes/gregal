@@ -81,6 +81,7 @@ object NotifPermission {
      * permet i l'app és davant, surt el diàleg del sistema (una vegada).
      * Torna si s'ha mostrat.
      */
+    @Synchronized
     fun requestFor(ctx: Context, reason: NotifAskReason): Boolean {
         val app = ctx.applicationContext
         if (!AppVisibility.foreground) return false

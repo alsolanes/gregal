@@ -22,6 +22,15 @@ import org.robolectric.annotation.LooperMode
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 class WindStartConversationTest {
+    @Test fun maintenanceIsNeverQueuedOnThePhoneOrOnAnotherConnection() {
+        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val phone = Conn("", "", "", local = true)
+        vm.setConn(phone)
+        org.junit.Assert.assertFalse(vm.runMaintenance(phone, "gregal", "company-gregal", "test"))
+        org.junit.Assert.assertFalse(vm.runMaintenance(Conn("other", "80", ""), "gregal", "company-gregal", "test"))
+        assertTrue(vm.windChat.value.isEmpty())
+    }
+
     @Test fun newChatCreatesJustOneThreadWithoutSendingOrNamingIt() {
         Server().use { server ->
             val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())

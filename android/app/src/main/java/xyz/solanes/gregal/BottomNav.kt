@@ -74,7 +74,7 @@ internal object NavDest {
     const val Code = "code"
     /** Codi ja no és una pestanya: les seves converses són a Xats. */
     const val Projects = "projects"
-    val phone = listOf(Chats, Projects, Winds)
+    val phone = listOf(Home, Winds, Chats, Work)
     val all = listOf(Home, Today, Chats, Projects, Work, Winds)
 }
 
@@ -215,7 +215,12 @@ internal fun GregalBottomBar(
                         }
                     }
                 }
-                Text(navLabel(lang, dest, if (dest == NavDest.Winds) windsName else ""), color = tint,
+                val label = when {
+                    dest == NavDest.Home -> "Gregal"
+                    dest == NavDest.Work && lang == "ca" -> "Feines"
+                    else -> navLabel(lang, dest, if (dest == NavDest.Winds) windsName else "")
+                }
+                Text(label, color = tint,
                     style = GregalType.caption.copy(fontSize = 13.sp),
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
                 Box(Modifier.size(width = pillWidth, height = 3.dp).background(pill, RoundedCornerShape(50)))

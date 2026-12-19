@@ -45,6 +45,9 @@ internal fun GregalViewModel.isCompanionOrigin(source: Conn, epoch: Long) =
 internal fun GregalViewModel.resetServerState() {
     areaHistory.clear()
     companionEpoch++
+    decisions = WindDecisionGate()
+    _windAsks.value = emptyList()
+    consultationParents.clear()
     lateSteer.clear()
     expertPolling.values.toList().forEach { it.cancel() }
     expertPolling.clear()
@@ -274,8 +277,16 @@ internal fun GregalViewModel.handleWindAskEvent(e: GregalApi.WindStreamEvent, th
             val k = (if (rotllana) "rot:" else "wind:") + threadId
             lateSteer[k] = lateSteer[k].orEmpty() + e.texts
         }
-        is GregalApi.WindStreamEvent.Ask -> _windAsks.value = _windAsks.value.filter { it.key != e.ask.key } + e.ask
-        is GregalApi.WindStreamEvent.AskResolved -> _windAsks.value = _windAsks.value.filter { it.key != e.key }
+        is GregalApi.WindStreamEvent.Ask -> {
+            if (decisions.visible(e.ask.key)) {
+                decisions.changed()
+                _windAsks.value = _windAsks.value.filter { it.key != e.ask.key } + e.ask
+            }
+        }
+        is GregalApi.WindStreamEvent.AskResolved -> {
+            decisions.finish(e.key, true)
+            _windAsks.value = _windAsks.value.filter { it.key != e.key }
+        }
         // Una targeta per document, com a Codi; la bombolla en directe ha de quedar l'última.
         is GregalApi.WindStreamEvent.DocChanged -> if (!rotllana) {
             _windChat.update { chats ->
@@ -298,7 +309,15 @@ fun GregalViewModel.loadWindAsks() {
     val c = _conn.value
     if (c.host.isBlank() && !c.local) return // sense servidor: res a preguntar
     viewModelScope.launch {
-        try { _windAsks.value = withContext(Dispatchers.IO) { c.api().getWindAsks() } }
+        val gate = decisions
+        val ticket = gate.poll()
+        try {
+            val asks = withContext(Dispatchers.IO) { c.api().getWindAsks() }
+            if (gate === decisions && c == _conn.value && gate.current(ticket)) {
+                gate.changed()
+                _windAsks.value = asks.distinctBy { it.key }.filter { gate.visible(it.key) }
+            }
+        }
         catch (e: Exception) { if (e is CancellationException) throw e }
     }
 }
@@ -369,11 +388,23 @@ fun GregalViewModel.encarrecAction(wind: String, id: String, action: String) {
 /** Respon: aprovar o rebutjar, o triar una opció (o escriure-la). Desbloqueja el torn. */
 fun GregalViewModel.answerWindAsk(key: String, approve: Boolean = false, answer: String = "", secret: String = "", remember: Boolean = false) {
     val c = _conn.value
-    val wind = _windAsks.value.firstOrNull { it.key == key }?.wind.orEmpty()
+    val wind = _windAsks.value.firstOrNull { it.key == key }?.wind ?: return
+    val gate = decisions
+    if (!gate.begin(key)) return
     _windAsks.value = _windAsks.value.filter { it.key != key }
     viewModelScope.launch {
         try { withContext(Dispatchers.IO) { c.api().answerWindAsk(key, approve, answer, secret, remember) } }
-        catch (e: Exception) { if (e is CancellationException) throw e; notify(e.message.orEmpty()); return@launch }
+        catch (e: Exception) {
+            gate.finish(key, false)
+            if (e is CancellationException) throw e
+            if (gate === decisions) {
+                notify(e.message.orEmpty())
+                loadWindAsks()
+            }
+            return@launch
+        }
+        if (gate !== decisions) return@launch
+        gate.finish(key, true)
         if ((approve || answer.isNotBlank()) && wind.isNotBlank() && wind !in _windBusy.value) watchResumedWind(wind)
     }
 }

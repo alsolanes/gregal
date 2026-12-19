@@ -56,7 +56,7 @@ class WindFlightTest {
         vm.handleWindAskEvent(GregalApi.WindStreamEvent.Ask(GregalApi.WindAsk("wa1", "approve", name = "write", what = "write a/b.txt", wind = "xaloc")))
         show { WindConversation(vm, "ca", xaloc, onBack = {}) }
         ui.waitForIdle()
-        ui.onNodeWithTag("wind-typing").assertExists()
+        ui.onNodeWithTag("wind-typing").assertDoesNotExist()
         ui.onNodeWithTag("approve-card").assertExists()
         facesOf(xaloc).assertCountEquals(1)
     }

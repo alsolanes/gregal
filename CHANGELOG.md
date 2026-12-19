@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v2.1.28 - 2026-12-19 - Gregal Vents, xats i manteniment del PC
+
+- Gregal Vents obre el xat principal i agrupa la navegació en Gregal, Vents, Xats i Feines. Projectes continua al menú.
+- El xat mostra el Vent i el seu estat a la capçalera. Pots consultar un especialista i tornar la proposta a Gregal com a esborrany.
+- Les decisions transmeses no es tornen a demanar en refrescar la llista. Els avisos respecten el fil de la conversa i els bloquejats es poden reprendre des de Feines durant la sessió.
+- Els administradors amb poders de servidor poden autoritzar un encàrrec de manteniment del PC des del xat. Les operacions sensibles conserven les seves confirmacions.
+
 ## v2.1.27 - 2026-12-19 - Vents que diuen què fan
 
 ### Vents que diuen què fan i a qui cal preguntar

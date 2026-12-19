@@ -149,7 +149,7 @@ fun GregalDrawerContent(
                 if (!local) PersistentCard(lang) { close(); vm.openPersistent("") }
                 Spacer(Modifier.height(6.dp))
                 // El que es fa servir cada dia, i prou. La resta, sota «Més», plegat.
-                for (dest in listOf(NavDest.Home, NavDest.Today, NavDest.Work)) {
+                for (dest in listOf(NavDest.Home, NavDest.Today, NavDest.Projects, NavDest.Work)) {
                     DrawerRow(navLabel(lang, dest), dest == NavDest.Work && screen == Screen.Feina,
                         { close(); vm.openTab(dest) }, navIcon(dest),
                         badge = if (dest == NavDest.Work) feinaBadge(vm.windAsks.collectAsState().value.size, tasks) else 0)

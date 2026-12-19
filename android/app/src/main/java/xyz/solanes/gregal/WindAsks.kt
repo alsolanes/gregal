@@ -142,10 +142,14 @@ internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy
     /** Xat de [wind]: la seva cara ja hi és, una de sola (109). No es repeteix a les targetes i és ella qui assenteix o fa que no. */
     onOwnAnswer: ((Boolean) -> Unit)? = null, maxVisible: Int = Int.MAX_VALUE) {
     val all by vm.windAsks.collectAsState()
-    val asks = remember(all, thread) { asksForThread(all, thread) }
+    val asks = remember(all, thread, wind?.id) {
+        asksForThread(all, thread).filter {
+            wind == null || it.thread.isNotBlank() || it.wind.isBlank() || it.wind == wind.id
+        }
+    }
     val winds by vm.winds.collectAsState()
     // Les aprovacions que ja has contestat queden plegades en una línia (sí o no).
-    val answered = remember { mutableStateListOf<Pair<GregalApi.WindAsk, Boolean>>() }
+    val answered = remember(thread, wind?.id, vm.conn.value) { mutableStateListOf<Pair<GregalApi.WindAsk, Boolean>>() }
     // En obrir el xat i mentre un vent treballa: potser n'hi ha una d'abans.
     // Només amb l'app a la vista: en segon pla el servidor ja avisa amb la notificació.
     LifecyclePoll(busy) {
@@ -164,7 +168,7 @@ internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("wind-asks"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        answered.forEach { (a, ok) -> AnsweredLine(lang, a, ok, faceOf(a)) }
+        answered.filterNot { (a, _) -> asks.any { it.key == a.key } }.forEach { (a, ok) -> AnsweredLine(lang, a, ok, faceOf(a)) }
         asks.take(maxVisible).forEach { a ->
             if (a.type == "handoff") HandoffCard(vm.conn.value, lang, a, colourOf(a),
                 onDone = { vm.answerWindAsk(a.key, approve = true) }, onCancel = { vm.answerWindAsk(a.key, approve = false) })

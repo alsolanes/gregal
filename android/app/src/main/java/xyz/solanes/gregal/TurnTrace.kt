@@ -531,7 +531,7 @@ internal fun WindWorkDot(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         WorkPulse(accent, Modifier.testTag("wind-work-dot"))
-        if (asking != null) WindFace(size = 16, accent = Color(asking.argb), style = asking.faceStyle,
+        if (asking != null) WindFace(size = 32, accent = Color(asking.argb), style = asking.faceStyle, clay = true,
             modifier = Modifier.testTag("wind-asking-face"))
         Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
             Text(label, color = Ink, style = GregalType.bodySmall, fontWeight = FontWeight.SemiBold,
@@ -582,12 +582,12 @@ internal fun TurnStepsChip(lang: String, accent: Color, steps: Int, open: Boolea
                 contentDescription = label + ". " + traceCopy(lang, if (open) "hide" else "show")
                 role = Role.Button
             }
-            .padding(horizontal = 6.dp, vertical = 3.dp).testTag("turn-steps"),
+            .heightIn(min = 44.dp).padding(horizontal = 8.dp, vertical = 5.dp).testTag("turn-steps"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = .55f)))
-        Text(label, color = Faint, style = GregalType.caption)
+        Text(label, color = Muted, style = GregalType.caption)
         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Faint, modifier = Modifier.size(13.dp).rotate(if (open) 180f else 0f))
     }
 }

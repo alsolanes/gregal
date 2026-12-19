@@ -63,6 +63,18 @@ object NotificationOrigins {
 
 data class NotificationDestination(val originId: String, val target: String, val messageId: String = "", val session: String = "")
 
+/** Match isWindSessionOf in internal/web/winds_sessions.go. Never guess between threads. */
+internal fun noticeSession(wind: String, supplied: String, known: List<String>): String? {
+    if (wind.isBlank()) return null
+    val base = "company-$wind"
+    val name = supplied.ifBlank {
+        val candidates = known.filter { it.isNotBlank() }.distinct()
+        if (candidates.size > 1) return null
+        candidates.singleOrNull() ?: base
+    }
+    return name.takeIf { it == base || (it.startsWith(base) && it.removePrefix(base).matches(Regex("-s[0-9]+"))) }
+}
+
 /**
  * El missatge exacte que ha d'obrir una notificació tocada (B7). La
  * notificació porta `message_id`; en obrir-la, el fil corresponent hi fa
@@ -114,7 +126,7 @@ object NotificationNavigation {
         .appendPath(origin.ifBlank { "unknown" }).appendPath(target).build()
 
     fun pending(ctx: Context, origin: String, target: String, messageId: String = "", session: String = ""): PendingIntent = PendingIntent.getActivity(
-        ctx, identity(origin, target).hashCode(), Intent(ctx, MainActivity::class.java).apply {
+        ctx, identity(origin, target, session).hashCode(), Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             data = uri(origin, target).let { if (session.isBlank()) it else it.buildUpon().appendPath(session).build() }
             putExtra(EXTRA_ORIGIN, origin)

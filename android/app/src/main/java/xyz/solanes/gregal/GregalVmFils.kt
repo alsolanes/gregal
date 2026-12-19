@@ -79,13 +79,13 @@ internal fun GregalViewModel.newVentsChat(windId: String) {
  * s'ha pogut començar (el vent treballa); si falla, [onFailed] torna el text
  * perquè no es perdi.
  */
-fun GregalViewModel.startWindConversation(windId: String, text: String?, project: String = "", onFailed: (String) -> Unit = {}): Boolean {
+fun GregalViewModel.startWindConversation(windId: String, text: String?, project: String = "", parentThread: String = "", onFailed: (String) -> Unit = {}): Boolean {
     if (windId in _windBusy.value || startingThread(windId)) return false
     val source = _conn.value; val epoch = companionEpoch
     // Sense servidor no es pot crear la sessió: el missatge va a la cua del
     // fil de sempre, com abans, i s'envia quan torni.
     if (!source.local && _offline.value) {
-        if (project.isNotBlank()) return false
+        if (project.isNotBlank() || parentThread.isNotBlank()) return false
         if (!text.isNullOrBlank()) sendWindMessage(windId, text)
         openVentsChat("wind:$windId")
         return true
@@ -117,6 +117,7 @@ fun GregalViewModel.startWindConversation(windId: String, text: String?, project
             // La sessió nova és buida: el fil passa a ser només el que has
             // escrit, sense l'esquelet ni el fil vell.
             selectWindThread(windId, name, emptyList())
+            if (parentThread.isNotBlank()) consultationParents[windId to name] = parentThread
             windNewPending.remove(windId)
             if (pending.isNotEmpty()) sendWindMessage(windId, pending) else loadWindSessions(windId)
             loadWindThreads()
@@ -143,10 +144,12 @@ fun GregalViewModel.resumeWindThread(windId: String, name: String) {
     if (windId !in _windBusy.value) {
         if (selectedWindThreads[windId] != name) selectWindThread(windId, name, null)
     }
-    else if (selectedWindThreads[windId].orEmpty().let { it.isNotEmpty() && it != name })
+    else if (shownWindThread(windId) != name) {
         // Mentre respon en un altre fil, aquest no es pot obrir sense barrejar-hi la resposta: es diu, en lloc
         // d'obrir l'altre fil com si fos el que has tocat.
         notify(appText("app.vents.busyOtherThread"))
+        return
+    }
     openVentsChat("wind:$windId")
     // The screen effect is keyed by wind, so a second tap on the same
     // wind (even a different thread) does not restart it.
@@ -527,7 +530,19 @@ fun GregalViewModel.toggleTempesta() { _tempesta.value = !_tempesta.value }
 
 fun GregalViewModel.sendWindMessage(windId: String, text: String) = sendWindMessage(windId, text, 0L)
 
-internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queuedTs: Long) {
+internal fun GregalViewModel.runMaintenance(source: Conn, windId: String, thread: String, request: String): Boolean {
+    if (source != _conn.value || source.local || !_isAdmin.value || _offline.value || !_connected.value ||
+        startingThread(windId) || shownWindThread(windId) != thread || windId in _windBusy.value ||
+        windId in _remoteWorking.value.winds || request.isBlank()) {
+        notify(if (_idioma.value == "en") "Check the connection and wait for an idle chat."
+            else "Comprova la connexió i espera que el xat estigui lliure.")
+        return false
+    }
+    sendWindMessage(windId, request, 0L, maintenance = true)
+    return true
+}
+
+internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queuedTs: Long, maintenance: Boolean = false) {
     val msg = text.trim()
     if (msg.isEmpty()) return
     // El torn treballa: el missatge hi entra com a steer (sense aturar
@@ -545,6 +560,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
     var reached = false
     val thread = selectedWindThreads[windId].orEmpty()
     val notificationThread = shownWindThread(windId)
+    val automatic = maintenance || windId in _windAutonomous.value
     _stoppedWind.value?.takeIf { it.id == windId && it.thread == notificationThread }?.let(::dismissStoppedWind)
     windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
     val before = windBeforeSend(_windChat.value[windId].orEmpty(), msg)
@@ -567,7 +583,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                 // servidor no té /stream (o cau), clàssic de reserva.
                 val buf = WindStreamText()
                 val r = withContext(Dispatchers.IO) {
-                    source.api().windChatStream(windId, msg, session = thread, tempesta = _tempesta.value, autonomous = windId in _windAutonomous.value, model = _windChatModel.value[windId].orEmpty()) { e ->
+                    source.api().windChatStream(windId, msg, session = thread, tempesta = !maintenance && _tempesta.value, autonomous = automatic, model = _windChatModel.value[windId].orEmpty()) { e ->
                         reached = true
                         if (!isCompanionOrigin(source, epoch)) return@windChatStream
                         when (e) {
@@ -625,7 +641,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                 }
             } catch (_: WindStreamUnavailable) {
                 dropStreamingBubble(windId)
-                val r = withContext(Dispatchers.IO) { source.api().windChat(windId, msg, session = thread, autonomous = windId in _windAutonomous.value, model = _windChatModel.value[windId].orEmpty()) }
+                val r = withContext(Dispatchers.IO) { source.api().windChat(windId, msg, session = thread, autonomous = automatic, model = _windChatModel.value[windId].orEmpty()) }
                 if (isCompanionOrigin(source, epoch)) {
                     _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId,
                         _windChat.value[windId].orEmpty() + PetMsg("pet", r.text, parcial = r.parcial, ts = System.currentTimeMillis()), System.currentTimeMillis()))
@@ -641,7 +657,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
             if (isCompanionOrigin(source, epoch)) loadJobs()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            if (!source.local && !reached && isUnreachable(e) && isCompanionOrigin(source, epoch)) {
+            if (!maintenance && !source.local && !reached && isUnreachable(e) && isCompanionOrigin(source, epoch)) {
                 // No ha arribat mai al servidor: res a repetir, va a la cua.
                 val cur = _windChat.value[windId].orEmpty().filterNot { it.streaming }
                 val i = cur.indexOfLast { it.from == "user" && it.text == msg }
