@@ -1417,6 +1417,18 @@ class GregalApi(val base: String, val token: String) {
         return page.session to page.messages()
     }
 
+    // Bounded background read. A failed prefetch must not affect the live connection.
+    internal fun noticePage(wind: String, session: String): String? {
+        val path = windThreadPath("/api/winds/chat?wind=$wind", session)
+        val call = http.newCall(request("$path&limit=$ChatPageSize", "GET"))
+        call.timeout().timeout(3, TimeUnit.SECONDS)
+        return call.execute().use { response ->
+            if (!response.isSuccessful) return null
+            val bytes = response.peekBody(1024 * 1024L + 1).bytes()
+            if (bytes.size > 1024 * 1024) null else bytes.toString(Charsets.UTF_8)
+        }
+    }
+
     fun getWindThread(windId: String, session: String = ""): Pair<String, List<GregalViewModel.PetMsg>> {
         val o = getAs<HistoryDto>(windThreadPath("/api/winds/chat?wind=$windId", session))
         return o.session to o.history.map { it.toPetMsg() }

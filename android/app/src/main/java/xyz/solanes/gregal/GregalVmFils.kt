@@ -239,6 +239,17 @@ fun GregalViewModel.loadWindChat(windId: String, full: Boolean = false) {
     // Amb fil a la mà no es pinta l'esquelet, però el fil sap que encara no té les novetats.
     _windChatLoading.value = _windChatLoading.value + windId
     viewModelScope.launch {
+        val notice = MessageFocus.request.value?.takeIf { it.target == "wind:$windId" }
+        if (notice != null && !source.local && selected.isNotBlank()) launch cached@{
+            val page = withContext(Dispatchers.IO) {
+                NoticePage.read(appContext.cacheDir, source.notificationOrigin().id, selected, notice.messageId)
+            } ?: return@cached
+            if (!current() || windId in _windBusy.value || selectedWindThreads[windId] != selected ||
+                MessageFocus.request.value !== notice || windId !in _windChatLoading.value) return@cached
+            val preview = NoticePage.preview(_windChat.value[windId].orEmpty(), page, notice.messageId) ?: return@cached
+            _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(preview, _outbox.value, windId))
+            _windChatLoading.value = _windChatLoading.value - windId
+        }
         // La còpia primer (sense esquelet), en paral·lel: la petició al servidor
         // surt igual de seguida i, quan arriba, la substitueix.
         if (skeleton && !source.local && selectedWindThreads[windId].isNullOrEmpty()) launch {

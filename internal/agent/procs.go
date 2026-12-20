@@ -73,7 +73,7 @@ func esperaProces(ctx context.Context, p *procs.Proc, segons float64, until stri
 	case "exited":
 		return fmt.Sprintf("(waited %s: the process finished)\n", fet)
 	case "timeout":
-		return fmt.Sprintf("(waited %s: still running; wait again or stop it with bash_kill)\n", fet)
+		return fmt.Sprintf("(waited %s: still running. Check the output for progress or a ready server before waiting again. For a server, test the endpoint now instead of waiting for exit. If stalled, diagnose the blocker.)\n", fet)
 	}
 	return ""
 }
