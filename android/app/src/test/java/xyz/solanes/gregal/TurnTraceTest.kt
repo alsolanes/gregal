@@ -184,7 +184,7 @@ class TurnTraceTest {
         assertEquals("Reading web/index.html", TurnTraceLogic.nowLabel("en", reading, WindLive(phase = "tool", tool = "read")))
         val testing = run(tool("t2", "bash", """{"command":"npm test"}"""))
         assertEquals("Executant npm test", TurnTraceLogic.nowLabel("ca", testing, WindLive(phase = "tool", tool = "bash")))
-        assertEquals("Pensant…", TurnTraceLogic.nowLabel("ca", run(think("hmm")), WindLive(phase = "thinking")))
+        assertEquals("Preparant la resposta…", TurnTraceLogic.nowLabel("ca", run(think("hmm")), WindLive(phase = "thinking")))
         assertEquals("Escrivint…", TurnTraceLogic.nowLabel("ca", reading, WindLive(writing = true)))
         assertEquals("Esperant…", TurnTraceLogic.nowLabel("ca", run(), WindLive(phase = "waiting")))
         // Servidor antic: només el nom de l'eina.

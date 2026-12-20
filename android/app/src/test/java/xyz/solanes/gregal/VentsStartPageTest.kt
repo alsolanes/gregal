@@ -99,6 +99,12 @@ class VentsStartPageTest {
         var opened: VentsInboxRow? = null
         show(LightPal, team = team, onTeamRow = { opened = it }, news = mapOf("xaloc" to 2))
         save("team-light")
+        ui.onNodeWithTag("start-wind-gregal").assertDoesNotExist()
+        ui.mainClock.autoAdvance = true
+        ui.onNodeWithTag("start-options").performClick()
+        ui.onNodeWithTag("start-wind-gregal").assertExists()
+        ui.mainClock.autoAdvance = true
+        ui.onNodeWithTag("start-options").performClick()
         ui.onNodeWithTag("start-news").assertExists()
         ui.onNodeWithText("He trobat tres concerts per dissabte i te'ls he desat al calendari.").assertExists()
         // Les converses per títol ja no hi surten: la portada és de l'equip.
@@ -110,6 +116,8 @@ class VentsStartPageTest {
     @Test fun `els començaments són pastilles i omplen el camp`() {
         show(DarkPal, team = team)
         save("team-dark")
+        ui.mainClock.autoAdvance = true
+        ui.onNodeWithTag("start-options").performClick()
         for (a in startActions("ca")) ui.onNodeWithTag("start-action-" + a.key).assertExists()
     }
 

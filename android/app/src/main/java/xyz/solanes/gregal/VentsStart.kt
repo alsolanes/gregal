@@ -103,11 +103,11 @@ internal fun VentsStartPage(
     remote: Boolean = false,
 ) {
     val usual = startWinds(winds, threads)
-    val feed = startFeed(team)
+    val feed = startFeed(team.filterNot { (it.history?.wind ?: it.key.removePrefix("wind:")) in waiting }, 2)
     VentsOpening(
         lang, name, text, onText, busy, onPhoto = null, onDoc = null, onSend = onSend,
         modifier = modifier, halo = false,
-        aboveComposer = aboveComposer,
+        aboveComposer = {},
         intro = { prefill ->
             val hello = askGreeting(lang, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), name)
             Column(
@@ -123,17 +123,28 @@ internal fun VentsStartPage(
                 Text(startCopy(lang, "ask"), color = Muted, style = GregalType.title.copy(fontWeight = FontWeight.Normal),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = side.fillMaxWidth())
                 Spacer(Modifier.height(14.dp))
-                // Els començaments, en una fila de pastilles: ajuden a arrencar però
-                // no ocupen la portada, que és de l'equip.
-                StartActions(lang, text, remote, prefill)
-                Spacer(Modifier.height(18.dp))
-                Box(side) {
-                    StartSection(startCopy(lang, "team"),
-                        action = if (onAllWinds != null && winds.size > usual.size)
-                            ((if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›") to onAllWinds else null,
-                        actionTag = "start-all-winds")
+                aboveComposer()
+                var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                if (team.any { it.hasMessages }) {
+                    androidx.compose.material3.TextButton(onClick = { expanded = !expanded },
+                        modifier = Modifier.fillMaxWidth().testTag("start-options")) {
+                        Text(if (expanded) (if (lang == "en") "Show less" else "Mostra menys")
+                            else if (lang == "en") "Ideas and specialists" else "Idees i especialistes", color = Sea)
+                    }
                 }
-                StartFaces(lang, usual, news, bounce, working, waiting, onWind)
+                if (expanded || team.none { it.hasMessages } || bounce != null) {
+                    // Els començaments, en una fila de pastilles: ajuden a arrencar però
+                    // no ocupen la portada, que és de l'equip.
+                    StartActions(lang, text, remote, prefill)
+                    Spacer(Modifier.height(18.dp))
+                    Box(side) {
+                        StartSection(startCopy(lang, "team"),
+                            action = if (onAllWinds != null && winds.size > usual.size)
+                                ((if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›") to onAllWinds else null,
+                            actionTag = "start-all-winds")
+                    }
+                    StartFaces(lang, usual, news, bounce, working, waiting, onWind)
+                }
                 if (feed.isNotEmpty()) {
                     Spacer(Modifier.height(14.dp))
                     Box(side) {
@@ -157,7 +168,7 @@ internal fun VentsStartPage(
                             }
                         }
                     }
-                } else if (threads.isNotEmpty()) {
+                } else if (team.none { it.hasMessages } && threads.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
                     Box(side) {
                         StartSection(tr(lang, "app.vents.start.recent"),
@@ -165,7 +176,7 @@ internal fun VentsStartPage(
                     }
                     Box(side) {
                         StartRecents(lang, titled = false) {
-                            newestFirst(threads).distinctBy { it.wind }.take(StartRecentsMax).forEach { t ->
+                            newestFirst(threads).filterNot { it.wind in waiting }.distinctBy { it.wind }.take(2).forEach { t ->
                                 val wind = winds.firstOrNull { it.id == t.wind }
                                 RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
                                     listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
@@ -196,7 +207,7 @@ internal fun startCopy(lang: String, key: String): String {
         "ask" -> if (en) "What shall we do today?" else "Què fem avui?"
         "team" -> if (en) "Your team" else "El teu equip"
         "seeAll" -> if (en) "See all" else "Veure tot"
-        "news" -> if (en) "What your team did" else "Què ha fet l'equip"
+        "news" -> if (en) "Continue" else "Continua"
         else -> key
     }
 }

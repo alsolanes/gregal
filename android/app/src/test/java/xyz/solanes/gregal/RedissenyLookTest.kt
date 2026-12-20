@@ -182,6 +182,8 @@ class RedissenyLookTest {
     @Test fun unComencamentOmpleElCamp() {
         val text = mutableStateOf("")
         home(AtmosferaFosc, text)
+        ui.mainClock.autoAdvance = true
+        ui.onNodeWithTag("start-options").performClick()
         ui.onNodeWithTag("start-action-research").performClick()
         ui.mainClock.advanceTimeBy(100)
         assertEquals(startActions("ca")[1].prefill, text.value)

@@ -130,7 +130,7 @@ class TurnTraceUiTest {
     @Test fun thinkingBeforeFirstActionIsNeverDuplicated() {
         open(trace = traceOf(working.take(1)), live = WindLive(phase = "thinking"))
         tap(ui.onNodeWithTag("wind-typing"))
-        ui.onNodeWithText("Pensant…", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("Preparant la resposta…", useUnmergedTree = true).assertExists()
         ui.onNodeWithText("Raonament del model", useUnmergedTree = true).assertExists()
     }
 
@@ -195,7 +195,7 @@ class TurnTraceUiTest {
 
     @Test fun `una resposta sense passos no du res`() {
         open(trace = traceOf(listOf(WindStreamEvent.Token("Hola"))), live = WindLive(phase = "thinking"))
-        ui.onNodeWithText("Pensant…", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("Preparant la resposta…", useUnmergedTree = true).assertExists()
         finish("Hola!", traceOf(listOf(WindStreamEvent.Token("Hola"))).takeIf { it.steps > 0 })
         ui.onNodeWithTag("turn-steps").assertDoesNotExist()
         ui.onNodeWithTag("wind-typing").assertDoesNotExist()

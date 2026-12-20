@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** La feina que el servidor desa amb una resposta (winds_work.go): «Ha treballat 12s · 3 passos». */
+/** La feina que el servidor desa amb una resposta (winds_work.go): «3 passos · 12s». */
 class MsgWorkTest {
     private fun decode(json: String) = GregalJson.decodeFromString(HistoryDto.serializer(), json).history.map { it.toPetMsg() }
 
@@ -35,9 +35,9 @@ class MsgWorkTest {
     }
 
     @Test fun `quant ha treballat, com a la web`() {
-        assertEquals("Ha treballat 12s · 3 passos", TurnTraceLogic.workedLabel("ca", 12400, 3))
-        assertEquals("Worked for 1m 05s · 1 step", TurnTraceLogic.workedLabel("en", 65000, 1))
-        assertEquals("Ha treballat · 2 passos", TurnTraceLogic.workedLabel("ca", 400, 2))
+        assertEquals("3 passos · 12s", TurnTraceLogic.workedLabel("ca", 12400, 3))
+        assertEquals("1 step · 1m 05s", TurnTraceLogic.workedLabel("en", 65000, 1))
+        assertEquals("2 passos", TurnTraceLogic.workedLabel("ca", 400, 2))
         assertEquals("1h 02m", TurnTraceLogic.elapsed(3_720_000))
     }
 }

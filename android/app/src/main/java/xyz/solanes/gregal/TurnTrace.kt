@@ -399,8 +399,8 @@ object TurnTraceLogic {
 
     /** «Ha treballat 12s · 6 passos»: la línia plegada d'una resposta acabada. */
     fun workedLabel(lang: String, ms: Long, steps: Int): String {
-        val head = if (ms < 1000) traceCopy(lang, "worked") else traceCopy(lang, "workedFor").replace("%s", elapsed(ms))
-        return head + " · " + stepsLabel(lang, steps)
+        val label = stepsLabel(lang, steps)
+        return if (ms < 1000) label else label + " · " + elapsed(ms)
     }
 
     /** El que va al costat de «què fa»: des de quan (a partir de 5 s) i quants passos n'hi ha. */
@@ -425,7 +425,7 @@ object TurnTraceLogic {
 internal fun traceCopy(lang: String, key: String): String {
     val en = lang == "en"
     return when (key) {
-        "thinking" -> if (en) "Thinking…" else "Pensant…"
+        "thinking" -> if (en) "Preparing a response…" else "Preparant la resposta…"
         "writing" -> if (en) "Writing…" else "Escrivint…"
         "waiting" -> if (en) "Waiting…" else "Esperant…"
         "retry" -> if (en) "Retrying…" else "Reintentant…"
@@ -582,7 +582,7 @@ internal fun TurnStepsChip(lang: String, accent: Color, steps: Int, open: Boolea
                 contentDescription = label + ". " + traceCopy(lang, if (open) "hide" else "show")
                 role = Role.Button
             }
-            .heightIn(min = 44.dp).padding(horizontal = 8.dp, vertical = 5.dp).testTag("turn-steps"),
+            .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 5.dp).testTag("turn-steps"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {

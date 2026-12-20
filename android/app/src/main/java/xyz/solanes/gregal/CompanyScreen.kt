@@ -491,10 +491,20 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             row.history?.let { vm.resumeWindThread(it.wind, it.name) } ?: vm.openVentsChat(row.key)
                         },
                         aboveComposer = {
-                            if (asks.isNotEmpty() && askText.value.isBlank()) {
-                                androidx.compose.material3.TextButton(onClick = { vm.openTab(NavDest.Work) }) {
-                                    Text(if (lang == "en") "Waiting for you · ${asks.size} ›" else "Et necessiten · ${asks.size} ›",
-                                        color = Ink, style = GregalType.bodySmall)
+                            if (asks.isNotEmpty()) {
+                                val single = asks.singleOrNull()
+                                val who = winds.firstOrNull { it.id == single?.wind }?.name
+                                androidx.compose.material3.FilledTonalButton(onClick = { vm.openTab(NavDest.Work) },
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(16.dp)) {
+                                    Text(if (single != null && who != null)
+                                        who + " · " + when (single.type) {
+                                            "question" -> if (lang == "en") "Answer a question" else "Respon una pregunta"
+                                            "connection" -> if (lang == "en") "Check connection" else "Revisa la connexió"
+                                            "secret", "handoff" -> if (lang == "en") "Continue securely" else "Continua de manera segura"
+                                            else -> approvePlan(lang, single.kind, single.what, single.name).question
+                                        } + " ›"
+                                    else if (lang == "en") "Waiting for you · ${asks.size} ›" else "Et necessiten · ${asks.size} ›",
+                                        maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = GregalType.bodySmall)
                                 }
                             }
                         },
@@ -587,15 +597,13 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         DirectoryRow(lang, w, onProfile = { profile = w }) { manage = false; vm.openVentsChat("wind:" + w.id) }
                     }
                     item {
-                        OutlinedButton(onClick = { vm.showWindCreator(true) },
-                            modifier = Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (contrastWith(StudioTeal, StudioPaper) >= 4.5) StudioTeal else Color(0xFF62E1D2)),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, StudioTeal)) {
-                            Icon(Icons.Rounded.Add, null)
-                            Text(if (lang == "en") "Create a Wind" else "Crea un Vent", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        var expanded by rememberSaveable { mutableStateOf(false) }
+                        androidx.compose.material3.TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (expanded) (if (lang == "en") "Hide model settings" else "Amaga els ajustos del model")
+                                else if (lang == "en") "Model settings" else "Ajustos del model")
                         }
+                        if (expanded) WindsModelRow(vm, lang)
                     }
-                    item { WindsModelRow(vm, lang) }
                     item { NewCrewMembersCard(vm, lang) }
                     item { SquadsRow(vm, lang) }
                 } else if (tab == "chats" && inboxFilter == "history") {
