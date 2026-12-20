@@ -58,6 +58,59 @@ class NoticeFlowTest {
 
     private fun tap() = vm.openConversationFromNotification(origin, target, second, "m2")
 
+    @Test fun deleteSelectedRemoteChatClearsOnlyItsOwnCopiesAfterConfirmation() {
+        GregalTestServer { path, _ ->
+            when {
+                path.startsWith("DELETE /api/winds/sessions ") -> """{"ok":true}"""
+                path.startsWith("GET /api/winds/threads") -> """{"threads":[{"wind":"$wind","name":"$first"}]}"""
+                else -> "{}"
+            }
+        }.use { server ->
+            connect(server, offline = false)
+            vm.selectWindThread(wind, second, listOf(GregalViewModel.PetMsg("pet", "saved", id = "m2")))
+            vm.openVentsChat(target)
+            val store = vm.offlineStore(vm.conn.value)!!
+            store.saveChat(wind, vm.windChat.value.getValue(wind), second)
+            NoticePage.save(app.cacheDir, origin, second, "m2", cached)
+            NoticePage.save(app.cacheDir, origin, first, "m2", cached.replace(second, first))
+            vm._windThreads.value = listOf(WindThread(wind, first), WindThread(wind, second))
+            var finished = false
+            vm.deleteWindSession(wind, second) { assertNull(it); finished = true }
+            eventually { finished }
+            val delete = synchronized(server.requests) { server.requests.single { it.first.startsWith("DELETE ") } }
+            assertTrue(delete.first.startsWith("DELETE /api/winds/sessions "))
+            val body = org.json.JSONObject(delete.second)
+            assertEquals(wind, body.getString("wind"))
+            assertEquals(second, body.getString("name"))
+            assertTrue(body.getBoolean("allow_active"))
+            assertNull(vm.ventsOpen.value)
+            assertNull(vm.windChat.value[wind])
+            assertEquals("", vm.openWindThread(wind))
+            assertEquals(listOf(first), vm.windThreads.value.map { it.name })
+            assertNull(store.chatPage(wind))
+            assertNull(NoticePage.read(app.cacheDir, origin, second, "m2"))
+            assertNotNull(NoticePage.read(app.cacheDir, origin, first, "m2"))
+        }
+    }
+
+    @Test fun deleteDoesNotQueueOrLoseMessagesOnConflict() {
+        GregalTestServer(status = { _, _ -> 409 }) { _, _ -> "session has a running turn" }.use { server ->
+            connect(server)
+            vm.deleteWindSession(wind, first) { assertNotNull(it) }
+            vm._offline.value = false
+            vm._outbox.value = listOf(OutboxItem(wind, "pending", 1, first))
+            vm.deleteWindSession(wind, first) { assertNotNull(it) }
+            assertTrue(server.requests.isEmpty())
+            vm._outbox.value = emptyList()
+            var rejected = false
+            vm.deleteWindSession(wind, first) { rejected = it != null }
+            eventually { rejected }
+            assertEquals(1, server.requests.size)
+            assertEquals(first, vm.openWindThread(wind))
+            assertEquals("previous", vm.windChat.value[wind]?.single()?.text)
+        }
+    }
+
     @Test fun backgroundStreamAlreadyHasTheCommittedPageWithoutANewRequest() {
         val body = """{"reply":"saved","session":"$first","messageId":"m2","history":[{"from":"pet","id":"m2","text":"saved"}]}"""
         GregalTestServer { path, _ ->

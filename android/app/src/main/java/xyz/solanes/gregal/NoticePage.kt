@@ -72,6 +72,11 @@ internal object NoticePage {
         }
     }
 
+    @Synchronized fun forget(root: File, origin: String, session: String) {
+        pending.remove(origin to session)?.done?.complete(Unit)
+        file(File(root, "notice-pages"), origin, session).delete()
+    }
+
     @Synchronized fun save(root: File, origin: String, session: String, id: String, raw: String) {
         if (raw.toByteArray().size > MAX_BYTES || decode(raw, session, id) == null) return
         val dir = File(root, "notice-pages").apply { mkdirs() }

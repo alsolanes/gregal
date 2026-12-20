@@ -113,7 +113,7 @@ func (s *Server) windSessionList(windID string) []WindSessionInfo {
 //
 //	GET    /api/winds/sessions?wind=<id> → {wind, sessions:[…]}
 //	POST   /api/winds/sessions   {wind} → crea una sessió nova i l'activa
-//	DELETE /api/winds/sessions   {wind, name} → esborra una sessió (no l'activa)
+//	DELETE /api/winds/sessions   {wind, name, allow_active?} → esborra només el fil indicat
 func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		wind := strings.TrimSpace(r.URL.Query().Get("wind"))
@@ -129,9 +129,10 @@ func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Project string `json:"project"`
-		Wind    string `json:"wind"`
-		Name    string `json:"name"`
+		Project     string `json:"project"`
+		Wind        string `json:"wind"`
+		Name        string `json:"name"`
+		AllowActive bool   `json:"allow_active"`
 	}
 	if !decodeSmall(w, r, &req) {
 		return
@@ -183,7 +184,6 @@ func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		key := s.windSessionKey(wind)
-		hist := windHistoryFor(s, name)
 		turn := windDirectTurn(s, wind)
 		if !turn.TryLock() {
 			http.Error(w, "session has a running turn", http.StatusConflict)
@@ -192,17 +192,27 @@ func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 		defer turn.Unlock()
 		windSessionsMu.Lock()
 		active := s.windActiveSession[key]
-		if active == name || (active == "" && name == "company-"+wind) {
+		isActive := active == name || (active == "" && name == "company-"+wind)
+		if isActive && !req.AllowActive {
 			windSessionsMu.Unlock()
 			http.Error(w, "cannot delete the active session", http.StatusConflict)
 			return
 		}
+		hist := windHistoryFor(s, name)
 		hist.mu.Lock()
 		err := session.Delete(s.sessDir(), name)
 		if err == nil {
 			hist.messages = nil
 			hist.gen++
 			hist.deleted = true
+			if isActive {
+				delete(s.windActiveSession, key)
+			}
+			// The default name can be used again. Keep outstanding references
+			// invalidated, but let the next conversation start with fresh state.
+			if name == "company-"+wind {
+				windHistories.CompareAndDelete(historyKey(s, "wind", name), hist)
+			}
 		}
 		hist.mu.Unlock()
 		windSessionsMu.Unlock()

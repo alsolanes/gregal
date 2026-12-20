@@ -232,7 +232,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var profile by remember { mutableStateOf<Wind?>(null) }
-    var rowTarget by remember { mutableStateOf<RowTarget?>(null) }
+    var rowTarget by remember(conn) { mutableStateOf<RowTarget?>(null) }
+    var deleteThread by remember(conn) { mutableStateOf<WindThread?>(null) }
     var sectionPicker by remember { mutableStateOf(false) }
     var sectionTargetKey by remember { mutableStateOf<String?>(null) }
     var programatsOpen by remember { mutableStateOf(false) }
@@ -308,6 +309,13 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var inboxFilter by rememberSaveable { mutableStateOf("all") }
     val sessions by vm.sessions.collectAsState()
     val threads by vm.windThreads.collectAsState()
+    fun rowThread(row: VentsInboxRow): WindThread? {
+        row.history?.let { return it }
+        if (!row.key.startsWith("wind:")) return null
+        val id = row.key.substringAfter(':')
+        val name = vm.shownWindThread(id)
+        return threads.firstOrNull { it.wind == id && it.name == name }
+    }
     LaunchedEffect(tab, conn) {
         if (tab == "chats" || tab == NavDest.Today) {
             vm.loadSessions(quiet = true)
@@ -483,6 +491,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         },
                         onWind = { w, face -> landing = w.id to face; vm.openWindFromHome(w.id) },
                         onThread = { t -> vm.resumeWindThread(t.wind, t.name) },
+                        onDeleteThread = { deleteThread = it }, threadOf = ::rowThread,
                         modifier = Modifier.weight(1f),
                         news = newsCount, bounce = arrival, working = windBusy, workingGroups = rBusy, waiting = asks.map { it.wind }.toSet(),
                         onAllWinds = { vm.openVentsPanel("directory") },
@@ -617,7 +626,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                             RecentRow(topicTitle(t.title).ifBlank { w?.name ?: t.wind },
                                 listOf(threadSubtitle(lang, w?.name ?: t.wind, t), threadWhen(t.at, lang)).filter { it.isNotBlank() }.joinToString(" · "),
-                                onClick = { vm.resumeWindThread(t.wind, t.name) }) {
+                                onClick = { vm.resumeWindThread(t.wind, t.name) },
+                                onDelete = { deleteThread = t }, deleteLabel = tr(lang, "app.sess.delete")) {
                                 if (w != null) WindHalo(Color(w.argb), w.faceStyle, size = 32)
                             }
                         }
@@ -651,7 +661,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             ConversationRow(entry.title, entry.preview, Color(wind.argb), wind.faceStyle,
                                 timestamp = entry.timestamp, lang = lang, draft = entry.draft,
                                 unreadCount = unreadRows[entry.key] ?: 0,
-                                onClick = { vm.resumeWindThread(topic.wind, topic.name) })
+                                onClick = { vm.resumeWindThread(topic.wind, topic.name) },
+                                onLongClick = { deleteThread = topic })
                             return
                         }
                         val id = entry.key.substringAfter(':')
@@ -680,7 +691,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             onClick = { vm.openVentsChat(entry.key) },
                             onLongClick = {
                                 if (group) rotllanes.firstOrNull { it.id == id }?.let { rowTarget = RowTarget.Rot(it) }
-                                else face?.let { rowTarget = RowTarget.Dm(it) }
+                                else face?.let { rowTarget = RowTarget.Dm(it, rowThread(entry)) }
                             }, lang = lang)
                     }
 
@@ -758,6 +769,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         }
     }
     if (libraryOpen) WindLibraryDialog(vm, lang) { libraryOpen = false }
+    deleteThread?.let { DeleteThreadDialog(vm, lang, it) { deleteThread = null } }
     if (sharedCreate) SharedChatCreator(vm, lang, winds, onClose = { sharedCreate = false }) { vm.openVentsChat("shared:$it") }
     if (tidyOpen) TidySheet(vm, lang) { tidyOpen = false }
     SharedInvitePopup(vm, lang) { vm.openVentsChat("shared:$it") }
@@ -1134,7 +1146,7 @@ internal fun WindChatModelDialog(vm: GregalViewModel, lang: String, windId: Stri
 
 /** Quina fila de la llista s'està editant: DM amb un vent o rotllana. */
 private sealed interface RowTarget {
-    data class Dm(val wind: Wind) : RowTarget
+    data class Dm(val wind: Wind, val thread: WindThread?) : RowTarget
     data class Rot(val rot: Rotllana) : RowTarget
 }
 
@@ -1147,7 +1159,16 @@ private fun ChatRowDialog(vm: GregalViewModel, lang: String, target: RowTarget, 
         is RowTarget.Rot -> target.rot.name
     }
     var name by remember(target) { mutableStateOf(currentName) }
-    val deleteLabel = tr(lang, if (target is RowTarget.Dm) "app.vents.chatClear" else "app.vents.chatDeleteRot")
+    val thread = (target as? RowTarget.Dm)?.thread
+    if (mode == 2 && thread != null) {
+        DeleteThreadDialog(vm, lang, thread, onClose)
+        return
+    }
+    val deleteLabel = when {
+        thread != null -> if (lang == "en") "Delete conversation" else "Esborra la conversa"
+        target is RowTarget.Dm -> tr(lang, "app.vents.chatClear")
+        else -> tr(lang, "app.vents.chatDeleteRot")
+    }
     val confirmText = tr(
         lang,
         if (target is RowTarget.Dm) "app.vents.chatConfirmClear" else "app.vents.chatConfirmDeleteRot",

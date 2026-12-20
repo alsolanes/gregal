@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.32 - 2026-12-20 - Elimina converses de Vents des del mòbil
+
+- **Elimina converses des del mòbil.** A Vents pots eliminar un fil del servidor, també si és l’actiu. Abans d’esborrar-lo, l’app et mostra quina conversa has triat i demana confirmació. Si el vent encara respon, cal esperar que acabi.
+
 ## v2.1.31 - 2026-12-20 - Vents amb torns recuperables i permisos més precisos
 
 - **El xat de l’avís.** Android aprofita la descàrrega en curs quan toques una notificació de seguida. Si la resposta arriba en directe amb l’app en segon pla, desa una vista prèvia del fil. En obrir-la, pots llegir-la mentre es connecta al servidor.

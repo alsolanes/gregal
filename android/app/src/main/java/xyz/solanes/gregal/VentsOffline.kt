@@ -308,6 +308,9 @@ class VentsOfflineStore(private val dir: File) {
     fun saveChat(wind: String, msgs: List<GregalViewModel.PetMsg>, session: String = "") = write("chat-${safe(wind)}.json", OfflineLogic.encodeChat(msgs, session))
     fun chatPage(wind: String) = OfflineLogic.decodePage(read("chat-${safe(wind)}.json"))
     fun chat(wind: String) = chatPage(wind)?.second
+    fun forgetChat(wind: String, session: String) = synchronized(LOCK) {
+        if (chatPage(wind)?.first == session) file("chat-${safe(wind)}.json").delete()
+    }
 
     fun outbox(): List<OutboxItem> = OfflineLogic.decodeOutbox(read("outbox.json"))
     fun saveOutbox(items: List<OutboxItem>) = write("outbox.json", OfflineLogic.encodeOutbox(items))

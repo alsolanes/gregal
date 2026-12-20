@@ -60,6 +60,7 @@ internal fun GregalViewModel.resetServerState() {
     _crewStep.value = emptyMap()
     _crewProgress.value = emptyMap()
     windHistoryRequests.clear()
+    deletingWindSessions.clear()
     selectedWindThreads.clear()
     windNewPending.clear()
     windDrafts = ThreadDrafts()
