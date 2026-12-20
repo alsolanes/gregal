@@ -475,7 +475,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 val asks by vm.windAsks.collectAsState()
                 // Recents i el que t'espera al dia en tornar a primer pla; les novetats i els torns acabats ja les rellegeixen al ViewModel.
                 LifecyclePoll(conn) { vm.loadWindThreads(); vm.loadWindAsks() }
-                Column(Modifier.fillMaxSize().padding(pad)) {
+                Column(Modifier.fillMaxSize().ventsHomeBackground().padding(pad)) {
                     GregalFloatingHeader(lang,
                         onMenu = openDrawer, onProfile = { gregalProfile = true }, onNewChat = { vm.newVentsChat(gregalWind.id) },
                         onCode = { vm.switchArea(AppArea.Code) })
