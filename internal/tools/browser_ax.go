@@ -801,7 +801,7 @@ const jsCredential = `function() {
   const t = String(this.type || '').toLowerCase();
   const ac = String(this.autocomplete || (this.getAttribute && this.getAttribute('autocomplete')) || '').toLowerCase();
   const nm = String((this.name || '') + ' ' + (this.id || '')).toLowerCase();
-  if (t === 'password' || /cc-|one-time-code|current-password|new-password/.test(ac) || /card.?num|cardnumber|cvc|cvv|iban/.test(nm)) return 'blocked';
+  if (t === 'password' || /cc-|one-time-code|current-password|new-password/.test(ac) || /card.?num|cardnumber|cvc|cvv|iban|password|passwd|(?:^|[\s_-])(?:pwd|otp|pin)(?:$|[\s_-])/.test(nm)) return 'blocked';
   return 'ok';
 }`
 
@@ -811,8 +811,13 @@ var ErrCredentialField = fmt.Errorf("browser: this is a password, card or one-ti
 // jsFocusClear enfoca el camp i en selecciona el contingut perquè el text
 // nou el substitueixi (així React i companyia veuen un input normal).
 const jsFocusClear = `function(clear) {
+  const check = (` + jsCredential + `);
+  if (check.call(this) !== 'ok') return 'blocked';
   this.scrollIntoView({block: 'center'});
   this.focus();
+  // A focus handler may redirect to a different input.
+  if (this.getRootNode().activeElement !== this) return 'unfocused';
+  if (check.call(this) !== 'ok') return 'blocked';
   if (!clear) return 'ok';
   try {
     if (typeof this.select === 'function') { this.select(); return 'ok'; }
@@ -822,12 +827,24 @@ const jsFocusClear = `function(clear) {
   return 'ok';
 }`
 
+// Both CSS and accessibility refs must verify the field, even when there
+// is no computer action recorder. A failed check cannot authorize typing.
+func inputReady(result string, err error) error {
+	if err != nil {
+		return err
+	}
+	switch result {
+	case "blocked":
+		return ErrCredentialField
+	case "ok":
+		return nil
+	}
+	return fmt.Errorf("browser: could not verify the focused field. Read the page again or use action handoff")
+}
+
 // TypeRef escriu en una ref (substituint el que hi hagi, si clear).
 func (b *Browser) TypeRef(r axRef, text string, clear, enter bool) (string, error) {
-	if v, _ := b.callOnString(r.node, jsCredential); v == "blocked" {
-		return "", ErrCredentialField
-	}
-	if _, err := b.callOn(r.node, jsFocusClear, clear); err != nil {
+	if err := inputReady(b.callOnString(r.node, jsFocusClear, clear)); err != nil {
 		return "", err
 	}
 	b.emitRef(ComputerType, r, computerPoint{text: text})

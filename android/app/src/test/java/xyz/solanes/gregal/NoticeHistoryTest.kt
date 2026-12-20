@@ -32,6 +32,18 @@ class NoticeHistoryTest {
         assertEquals(answer, page.second.single())
     }
 
+    @Test fun scrollingToThePreviewDoesNotCancelTheRefresh() = runBlocking {
+        MessageFocus.open(target, "m7")
+        var count = 0
+        val page = noticeHistory(target, false, { true }) {
+            if (++count == 1) MessageFocus.done(MessageFocus.request.value!!)
+            "session" to if (count == 1) emptyList() else listOf(answer)
+        }
+        assertEquals(2, count)
+        assertEquals(answer, page.second.single())
+        assertNull(MessageFocus.request.value)
+    }
+
     @Test fun newerTapCancelsRetries() = runBlocking {
         MessageFocus.open(target, "m7")
         var count = 0

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 
 	"gregal/internal/config"
 	"gregal/internal/events"
+	"gregal/internal/llm"
 	"gregal/internal/runs"
 )
 
@@ -60,6 +62,12 @@ func decisionModel(t *testing.T) *httptest.Server {
 		}
 		args, _ := json.Marshal(map[string]string{"command": "rm -rf " + target})
 		wire, _ := json.Marshal(string(args))
+		if strings.HasSuffix(target, "batch-test") {
+			second, _ := json.Marshal(map[string]string{"command": "rm -rf " + target + "-second"})
+			wire2, _ := json.Marshal(string(second))
+			_, _ = fmt.Fprintf(w, `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"bash","arguments":%s}},{"index":1,"id":"c2","function":{"name":"bash","arguments":%s}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n", wire, wire2)
+			return
+		}
 		fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"bash\",\"arguments\":%s}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n", wire)
 	}))
 	t.Cleanup(srv.Close)
@@ -199,7 +207,7 @@ func TestWindDecisionSurvivesRestartAndAppliesOnce(t *testing.T) {
 	// La persona demana una acció que cal aprovar i no respon: el torn
 	// s'aparca i la petició HTTP acaba (cap goroutine esperant).
 	raw := windChat(t, s, "ESBORRA "+victim)
-	if !strings.Contains(raw, "event: approve_request") || !strings.Contains(raw, `"waiting"`) {
+	if !strings.Contains(raw, "event: approve_request") || !strings.Contains(raw, `"waiting"`) || !strings.Contains(raw, `"kind":"pending"`) {
 		t.Fatalf("el torn s'havia d'aparcar:\n%s", raw)
 	}
 	pend := pendingWindAsks(s)
@@ -309,6 +317,137 @@ func TestWindDecisionSurvivesRestartAndAppliesOnce(t *testing.T) {
 	}
 }
 
+func TestWindBatchResumesTwoDecisionsWithoutRepeatingTheFirst(t *testing.T) {
+	for _, firstYes := range []bool{false, true} {
+		t.Run(fmt.Sprint(firstYes), func(t *testing.T) {
+			shortLive(t)
+			recorder := recordTools(t)
+			s := decisionServer(t, decisionModel(t))
+			base := filepath.Join(t.TempDir(), "batch-test")
+			windChat(t, s, "ESBORRA "+base)
+			one := pendingWindAsks(s)
+			if len(one) != 1 {
+				t.Fatalf("first: %+v", one)
+			}
+			answer := func(d windAskReq, yes bool) runs.Run {
+				t.Helper()
+				w := answerWindAsk(t, s, fmt.Sprintf(`{"key":%q,"approve":%t}`, d.ID, yes))
+				if w.Code != http.StatusOK {
+					t.Fatalf("answer: %d %s", w.Code, w.Body)
+				}
+				return waitRun(t, s, d.RunID)
+			}
+			if run := answer(one[0], firstYes); run.State != runs.WaitingUser {
+				t.Fatalf("second pending: %+v", run)
+			}
+			if len(recorder.commands()) != 0 {
+				t.Fatal("part of a parked batch ran")
+			}
+			two := pendingWindAsks(s)
+			if len(two) != 1 || two[0].ID == one[0].ID || !strings.Contains(two[0].Detail, "-second") {
+				t.Fatalf("second: %+v", two)
+			}
+			s = restartServer(t, s)
+			if run := answer(two[0], true); run.State != runs.Completed {
+				t.Fatalf("completion: %+v, still pending: %+v", run, pendingWindAsks(s))
+			}
+			want := []string{"rm -rf " + base + "-second"}
+			if firstYes {
+				want = append([]string{"rm -rf " + base}, want...)
+			}
+			if got := recorder.commands(); strings.Join(got, "|") != strings.Join(want, "|") {
+				t.Fatalf("executed %q want %q", got, want)
+			}
+			if len(pendingWindAsks(s)) != 0 {
+				t.Fatal("repeated question")
+			}
+			if err := s.claimWindAnswers([]string{two[0].ID}); err == nil {
+				t.Fatal("double claim")
+			}
+		})
+	}
+}
+
+func TestWindBatchApprovalCannotMoveBetweenContexts(t *testing.T) {
+	s := decisionServer(t, decisionModel(t))
+	ctx := s.interactiveWindCtx(t.Context())
+	scope := ctx.Value(interactiveWindKey{}).(windTurnScope)
+	rec := &windDecisionRec{windAskReq: windAskReq{ID: "wa-durable", Owner: s.remindOwner(), State: "approved", Type: "approve",
+		ProposedEffect: &windEffect{Type: "tool_call", Tool: "bash", Kind: "other", Hash: "same"}},
+		Answer: &windAnswer{Approve: true}, Resume: &windResume{Wind: "xaloc", Thread: "t1", Workspace: scope.workspace}}
+	if err := s.withDecisions(func(st *decisionDir) error { return st.save(rec) }); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ wind, thread, ws, kind, action string }{
+		{"xaloc", "t1", scope.workspace, "other", "secret"},
+		{"xaloc", "t1", scope.workspace, "rule", "approve"},
+		{"xaloc", "t2", scope.workspace, "other", "approve"},
+		{"ponent", "t1", scope.workspace, "other", "approve"},
+		{"xaloc", "t1", "other-dir", "other", "approve"},
+	} {
+		c := withWindResume(withWindPark(withWindWorkspaceScope(ctx, tc.ws), &windParkSpot{wind: tc.wind, thread: tc.thread}), rec.ID)
+		effect := *rec.ProposedEffect
+		effect.Kind = tc.kind
+		if id, _ := s.resumedWindAnswer(c, &windAskReq{Type: tc.action}, &effect); id != "" {
+			t.Errorf("used answer in %+v", tc)
+		}
+	}
+	if err := s.claimWindAnswers([]string{rec.ID, "wa-missing"}); err == nil {
+		t.Fatal("incomplete set of decisions was accepted")
+	}
+	if r := s.decisionRec(rec.ID); r.Applied {
+		t.Fatal("claimed a partial set")
+	}
+}
+
+func TestWindBatchPreservesRefusalWhenPolicyRelaxes(t *testing.T) {
+	s := decisionServer(t, decisionModel(t))
+	ctx := s.interactiveWindCtx(t.Context())
+	scope := ctx.Value(interactiveWindKey{}).(windTurnScope)
+	args := argsJSON(t, map[string]any{"path": "out.txt", "content": "hello"})
+	rec := &windDecisionRec{windAskReq: windAskReq{ID: "wa-durable", Owner: s.remindOwner(), State: "rejected", Type: "approve", Name: "write",
+		ProposedEffect: &windEffect{Type: "tool_call", Tool: "write", Kind: "rule", Hash: windEffectHash("write", args)}},
+		Answer: &windAnswer{}, Resume: &windResume{Wind: "xaloc", Thread: "t1", Workspace: scope.workspace}}
+	if err := s.withDecisions(func(st *decisionDir) error { return st.save(rec) }); err != nil {
+		t.Fatal(err)
+	}
+	p := permissionCards(t, s, func(req windAskReq) bool { t.Fatalf("re-asked after refusal: %s", req.Name); return false })
+	spot := &windParkSpot{wind: "xaloc", thread: "t1"}
+	spot.setHist([]llm.Message{{Role: "assistant"}})
+	p.spot = spot
+	p.scope.policy.Tools = map[string]string{"write": "allow"}
+	ctx = withWindResume(withWindPark(ctx, spot), rec.ID)
+	if d, why := p.decide(ctx, "write", args); d != "deny" || why != windDeclined {
+		t.Fatalf("declined action: %s (%s)", d, why)
+	}
+	if err := s.beforeWindBatch(ctx, spot); err != nil {
+		t.Fatal(err)
+	}
+	if !s.decisionRec(rec.ID).Applied || s.claimWindAnswers([]string{rec.ID}) == nil {
+		t.Fatal("refusal was not consumed once")
+	}
+}
+
+func TestWindDecisionCreateKeepsPendingCardOnSaveFailure(t *testing.T) {
+	d := &decisionDir{dir: t.TempDir()}
+	a := &windDecisionRec{windAskReq: windAskReq{ID: "wa-prev", Owner: "owner", State: "pending", Revision: 1}, Slot: "same"}
+	if _, err := d.create(a); err != nil {
+		t.Fatal(err)
+	}
+	b := *a
+	b.ID = "wa-next"
+	if err := os.Mkdir(filepath.Join(d.dir, b.ID+".json"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.create(&b); err == nil {
+		t.Fatal("new card was not supposed to be saved")
+	}
+	old, err := d.load(a.ID)
+	if err != nil || old.State != "pending" || old.Revision != 1 || old.SupersededBy != "" {
+		t.Fatalf("old card lost on failed replacement: %+v, %v", old, err)
+	}
+}
+
 func TestWindDecisionRejectedDoesNotRun(t *testing.T) {
 	shortLive(t)
 	tools := recordTools(t)
@@ -343,6 +482,9 @@ func TestWindDecisionRevisedNeedsNewRevision(t *testing.T) {
 		t.Fatalf("revisió nova: %+v", pend)
 	}
 	d2 := pend[0]
+	if d2.Detail != "rm -rf "+second || d1.ProposedEffect.Hash == d2.ProposedEffect.Hash {
+		t.Fatalf("the replacement card must describe the new action: %q", d2.Detail)
+	}
 	// El run de la revisió vella s'ha aturat.
 	if run, _ := s.Hub().Queue().Get(d1.RunID); run.State != runs.Cancelled {
 		t.Fatalf("run vell: %+v", run)

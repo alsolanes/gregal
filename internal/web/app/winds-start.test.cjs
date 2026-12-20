@@ -586,6 +586,17 @@ async function askIn(ask, lang = 'en', answer = { ok: true, status: 200, json: a
 }
 const buttons = card => card.querySelector('.vw-ask-actions').querySelectorAll('button').map(b => b.textContent);
 
+test('account approvals bind the revision and show the whole payload including recipients', async () => {
+  const detail = JSON.stringify({ to: 'anna@example.org', body: 'https://example.org' });
+  const f = await askIn({ name: 'connector', revision: 3, what: 'gmail_draft · personal', detail });
+  assert.match(f.card.textContent, /connected account/);
+  assert.match(f.card.textContent, /gmail_draft · personal/);
+  assert.equal(f.preview.querySelector('code').textContent, detail);
+  await byText(f.card, 'button', 'Allow').click();
+  await settle();
+  assert.deepEqual(f.requests.find(r => r.url === '/api/winds/answer').body, { key: 'k1', revision: 3, approve: true });
+});
+
 test('an approval for a command shows the step, the command itself and Allow / No, while the wind waits', async () => {
   const f = await askIn({ kind: 'install', name: 'bash', what: 'npm install -g serve', detail: 'npm install -g serve --prefix ~/.local' });
   assert.equal(f.card.querySelector('.vw-ask-step').textContent, 'Xaloc · Needs your permission', 'who asks and that it waits for you');
@@ -1078,7 +1089,31 @@ const shape = n => n.getAttribute('role') === 'menu' ? [n.className] : [n.classN
 
 
 
-const failing = r => r.url === '/api/winds/chat/stream' ? { ok: false, status: 502, text: async () => 'boom', json: async () => ({}) } : null;
+test('lost headers, gateway errors and incomplete streams reopen the saved chat without a retry', async () => {
+  for (const reason of ['headers', 'gateway', 'eof']) {
+    let sent = false;
+    const f = await boot({ api: r => {
+      if (r.url === '/api/winds/chat/stream') {
+        sent = true;
+        if (reason === 'headers') throw new Error('disconnected');
+        if (reason === 'gateway') return { ok: false, status: 502, text: async () => 'gateway' };
+        return { ok: true, body: { getReader: () => ({ read: async () => ({done:true}), cancel() {}, releaseLock() {} }) } };
+      }
+      if (sent && r.url.startsWith('/api/winds/chat?')) return {ok:true, json:async()=>({history:[{from:'pet',id:'m-new',text:'Saved reply'}]})};
+      return null;
+    }});
+    await byText(f.page.querySelector('.vw-start-faces'), 'button', 'Xaloc').click();
+    await settle();
+    f.page.querySelector('textarea').value = 'Check';
+    await f.page.querySelector('.vw-composer').requestSubmit();
+    await settle();
+    assert.equal(f.requests.filter(r => r.url === '/api/winds/chat/stream').length, 1, reason);
+    assert.equal(f.page.querySelector('.vw-failed'), null, reason);
+    assert.match(f.page.querySelector('.vw-messages').textContent, /Saved reply/, reason);
+  }
+});
+
+const failing = r => r.url === '/api/winds/chat/stream' ? { ok: false, status: 400, text: async () => 'boom', json: async () => ({}) } : null;
 test('a failed turn shakes the wind and shows in the thread as its bubble with a retry, not as red text under the composer', async () => {
   let fail = true;
   const f = await boot({ api: r => fail ? failing(r) : null });

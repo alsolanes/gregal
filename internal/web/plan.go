@@ -336,12 +336,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	}
 	if spot != nil {
 		loop.Lot = spot.setHist
-		loop.Pausa = func() error {
-			if spot.parkedRec() != nil {
-				return errWindParked
-			}
-			return nil
-		}
+		loop.Pausa = func() error { return s.beforeWindBatch(ctx, spot) }
 	}
 	// Encàrrec durable: cada pas queda desat a disc (abans i després del lot)
 	// i l'última ronda tampoc no tanca amb un resum: la feina continua en
@@ -366,6 +361,8 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		enc = nil
 	}
 	if key, ok := windSteerKeyOf(ctx); ok && interactive && !planTurn {
+		model.steer = windSteerBoxFor(key)
+		runner.steer = model.steer
 		loop.BeforeStep = func(h []llm.Message) []llm.Message {
 			next := injectaSteer(key, h)
 			if len(next) > len(h) && enc != nil {

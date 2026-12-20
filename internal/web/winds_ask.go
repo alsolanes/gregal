@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gregal/internal/agent"
+	"gregal/internal/redaction"
 	"gregal/internal/tools"
 )
 
@@ -136,7 +137,7 @@ type windDecisionRec struct {
 	Slot    string      `json:"slot,omitempty"`    // fil + eina + tipus: una pendent per slot
 	Proc    string      `json:"proc,omitempty"`
 	Answer  *windAnswer `json:"answer,omitempty"`
-	// Applied: l'efecte aprovat ja s'ha deixat executar (una sola vegada).
+	// Applied: la resposta, també un rebuig, s'ha consumit en el seu lot.
 	Applied bool        `json:"applied,omitempty"`
 	Resume  *windResume `json:"resume,omitempty"`
 	// Notice: l'avís (novetat «torn») que diu que el vent t'espera; s'esborra
@@ -149,8 +150,22 @@ type windDecisionRec struct {
 }
 
 // windAskNoRemember: aprovacions que es pregunten sempre, encara que
-// abans s'hagin permès (publicar per primer cop, obrir un túnel).
-var windAskNoRemember = map[string]bool{"publish_public": true, "public": true}
+// abans s'hagin permès. Es comprova també en respondre targetes antigues.
+var windAskNoRemember = map[string]bool{
+	"publish_public": true, "public": true, "push": true, "discard": true, "external": true, "rule": true, "credential": true,
+	windSudoKind: true, "download": true, "install": true, "delete": true, "system": true,
+}
+
+func (r *windDecisionRec) mayRemember() bool {
+	if r.Type != "approve" || !r.CanRemember || windAskNoRemember[r.Kind] || tools.EsMCP(r.Name) || r.RememberSig == "" || r.Project == "" {
+		return false
+	}
+	switch r.Name {
+	case "browser", "connector", "gh_pr_create", "publish", "send_file", "tunnel", "app", "screenshot":
+		return false
+	}
+	return true
+}
 
 func (r *windDecisionRec) public() windAskReq { return r.windAskReq }
 
@@ -187,6 +202,7 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 	// El temps que la persona triga a respondre no és temps de la ronda, ni
 	// temps de feina d'un encàrrec (active_s).
 	defer windClockPause(ctx)()
+	defer turnLogFrom(ctx).waiting()()
 	if enc := windEncarrecOf(ctx); enc != nil {
 		defer encarrecLiveFor(enc.id()).pause()()
 	}
@@ -203,18 +219,16 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 	}
 	effect.Hash = windEffectHash(effect.Tool, firstNonEmpty(args, effect.Summary))
 
-	// Represa: la decisió que va aparcar aquest torn ja té resposta.
-	if res := windResumeOf(ctx); res != nil {
-		if ans, ok := s.consumeResumedDecision(res, effect.Hash); ok {
-			return ans, askAnswered
-		}
-	}
-
 	spot := windParkOf(ctx)
 	// La contrasenya de sudo només arriba a un torn que l'espera en directe:
 	// no s'aparca ni es reprèn (no hi ha res desat per reprendre).
 	if r.Type == "secret" && r.Kind == windSudoKind {
 		spot = nil
+	}
+	if spot != nil {
+		if id, ans := s.resumedWindAnswer(ctx, r, effect); id != "" {
+			return s.acceptWindAnswer(spot, id, ans)
+		}
 	}
 	now := time.Now()
 	rec := &windDecisionRec{windAskReq: *r}
@@ -238,7 +252,7 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 		rec.Thread = spot.thread
 		rec.RunID = spot.runID
 		rec.Slot = spot.wind + "|" + spot.thread + "|" + effect.Tool + "|" + effect.Kind
-		rec.Resume = &windResume{Wind: spot.wind, Thread: spot.thread, UserMsg: spot.userMsg, Committed: spot.committed, Hist: spot.snapshot()}
+		rec.Resume = &windResume{Wind: spot.wind, Thread: spot.thread, UserMsg: spot.userMsg, Committed: spot.committed, Hist: spot.snapshot(), Prior: spot.answerIDs()}
 		if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok {
 			rec.Resume.Workspace = scope.workspace
 		}
@@ -262,31 +276,39 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 	// L'avís porta al xat del vent que espera, no al de Gregal.
 	lloc := s.windLloc(rec.Wind)
 	lloc.Session = rec.Thread
-	if r.Type == "question" {
-		rec.Notice = s.recordTornText(lloc, "Tinc una pregunta per tu: «"+firstNonEmpty(r.Query, r.What)+"». Obre l'app i contesta-la.")
-	} else {
-		rec.Notice = s.recordTornNecessita(lloc, firstNonEmpty(r.What, r.Name))
+	text := tornNecessitaText(firstNonEmpty(r.What, r.Name))
+	if r.Type == "secret" || (r.Type == "approve" && (windStructuredApproval(r.Name) || r.Kind == "external" || r.Kind == "credential" || r.Kind == windSudoKind || usesWindSecret(r.Name, args))) {
+		// Recipients, account labels and commands belong inside the app.
+		text = s.tr("Espero el teu permís. Obre el xat per revisar l'acció.", "Waiting for your approval. Open the chat to review the action.")
 	}
+	if r.Type == "question" {
+		text = "Tinc una pregunta per tu: «" + firstNonEmpty(r.Query, r.What) + "». Obre l'app i contesta-la."
+	}
+	notice := s.newTornNotice(lloc, text)
+	rec.Notice = notice.ID
 
 	ch := make(chan windAnswer, 1)
 	var superseded []*windDecisionRec
 	err := s.withDecisions(func(st *decisionDir) error {
-		superseded = st.supersede(rec)
-		if err := st.save(rec); err != nil {
-			return err
+		var createErr error
+		superseded, createErr = st.create(rec)
+		if createErr != nil {
+			return createErr
 		}
 		windLiveAsks.Lock()
 		windLiveAsks.m[rec.ID] = ch
 		windLiveAsks.Unlock()
+		// El mòbil pot llegir /pending tan bon punt rep l'avís. Cal
+		// haver desat la targeta i estar a punt per rebre la resposta.
+		s.publishTorn(notice)
 		return nil
 	})
-	if err != nil {
-		// Sense disc no hi ha decisió durable; la persona no ho pot aprovar.
-		s.forgetTorn(rec.Notice)
-		return windAnswer{}, askNone
-	}
 	for _, old := range superseded {
 		s.afterDecisionChange(old)
+	}
+	if err != nil {
+		// Sense disc no hi ha decisió durable; la persona no ho pot aprovar.
+		return windAnswer{}, askNone
 	}
 	s.emitDecision(rec)
 	*r = rec.public()
@@ -315,9 +337,8 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 	select {
 	case ans := <-ch:
 		resolved(true)
-		s.markApplied(rec.ID)
 		s.forgetTorn(rec.Notice)
-		return ans, askAnswered
+		return s.acceptWindAnswer(spot, rec.ID, ans)
 	case <-ctx.Done():
 	case <-timer.C:
 	}
@@ -348,10 +369,13 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 			if cur.RunID == 0 {
 				cur.RunID = s.parkWindRun(cur)
 			}
+			if err := st.save(cur); err != nil {
+				return err
+			}
 			spot.park(cur)
 			out = askParked
 			changed = cur
-			return st.save(cur)
+			return nil
 		default:
 			cur.State, cur.StateReason = "expired", "timeout"
 		}
@@ -365,7 +389,7 @@ func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), 
 	switch out {
 	case askAnswered:
 		resolved(true)
-		s.markApplied(rec.ID)
+		ans, out = s.acceptWindAnswer(spot, rec.ID, ans)
 	case askNone:
 		resolved(false)
 	}
@@ -385,9 +409,20 @@ func (s *Server) windApprove(ctx context.Context, emit func(kind, text string), 
 // l'aprovació a l'efecte exacte.
 func (s *Server) windApproveCall(ctx context.Context, emit func(kind, text string), name, args, kind, what, reason string) (bool, string) {
 	detail := windAskArgsFull(args)
-	if name == "browser" {
-		// El detall seria la ref interna (e142): la descripció ja ho diu tot.
-		detail = what
+	if windStructuredApproval(name) {
+		var ok bool
+		if detail, ok = s.externalActionDetail(args); !ok {
+			return false, "NOT RUN: cannot show the full action safely. Remove credentials, use a connected account and keep the request short enough for review."
+		}
+	}
+	if name == "bash" || name == "bash_background" {
+		var cmd struct{ Command string }
+		if json.Unmarshal([]byte(args), &cmd) == nil && cmd.Command != "" {
+			if len(cmd.Command) > 32<<10 || redaction.ForConfig(s.cfg).ContainsCredential(cmd.Command) {
+				return false, "NOT RUN: cannot show the full command safely. Use a short command and reference credentials with the secret tool."
+			}
+			detail = cmd.Command
+		}
 	}
 	ans, out := s.windAskWait(ctx, emit, &windAskReq{Type: "approve", Name: name, Kind: kind, What: what, Detail: detail, Reason: reason}, args)
 	switch {
@@ -396,10 +431,12 @@ func (s *Server) windApproveCall(ctx context.Context, emit func(kind, text strin
 	case out == askNone:
 		return false, "NOT RUN: the user did not answer in time. Do not retry it; say what you needed and ask again in your reply."
 	case !ans.Approve:
-		return false, "NOT RUN: the user tapped Decline on your request (the server did not block it on its own). Do not retry it and do not look for a way around it; carry on without it or say plainly that you did not do it because they declined."
+		return false, windDeclined
 	}
 	return true, ""
 }
+
+const windDeclined = "NOT RUN: the user tapped Decline on your request (the server did not block it on its own). Do not retry it or look for a way around it. Carry on without it or say plainly that you did not do it because they declined."
 
 // windQuestion fa la pregunta del vent i torna el text de la resposta per al model.
 func (s *Server) windQuestion(ctx context.Context, emit func(kind, text string), query string, opts []tools.QuestionOption) string {
@@ -443,7 +480,7 @@ func (s *Server) handleWindsPending(w http.ResponseWriter, r *http.Request) {
 	_ = s.withDecisions(func(st *decisionDir) error {
 		all := st.list()
 		for _, rec := range all {
-			if st.sweep(rec) {
+			if s.sweepWindDecision(st, rec) {
 				changed = append(changed, rec)
 			}
 			if rec.State == "pending" && rec.Owner == s.remindOwner() {
@@ -489,25 +526,13 @@ func (s *Server) handleWindsAnswer(w http.ResponseWriter, r *http.Request) {
 	if len([]rune(req.Answer)) > 2000 {
 		req.Answer = string([]rune(req.Answer)[:2000])
 	}
-	if req.Secret != "" {
-		if len(req.Secret) > 8192 {
-			http.Error(w, "secret too long", http.StatusBadRequest)
-			return
-		}
-		answer, code := s.storeSecretOrSudo(strings.TrimSpace(req.Key), req.Secret)
-		req.Secret = ""
-		switch code {
-		case http.StatusInternalServerError:
-			http.Error(w, "could not save the secret", code)
-			return
-		case http.StatusNotFound:
-			http.Error(w, "expired or unknown request", code)
-			return
-		}
-		req.Approve, req.Answer = true, answer
+	if len(req.Secret) > 8192 {
+		http.Error(w, "secret too long", http.StatusBadRequest)
+		return
 	}
 	ans := windAnswer{Approve: req.Approve, Answer: req.Answer}
-	rec, code := s.answerDecision(strings.TrimSpace(req.Key), ans, req.Revision)
+	rec, code := s.resolveWindDecision(strings.TrimSpace(req.Key), ans, req.Revision, req.Secret)
+	req.Secret = ""
 	switch code {
 	case http.StatusNotFound:
 		http.Error(w, "expired or unknown request", http.StatusNotFound)
@@ -524,7 +549,7 @@ func (s *Server) handleWindsAnswer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not save the decision", http.StatusInternalServerError)
 		return
 	}
-	if req.Remember && req.Approve && rec.CanRemember && rec.RememberSig != "" {
+	if req.Remember && req.Approve && rec.mayRemember() {
 		if d := s.permisosDelProjecte(rec.Project); d != nil {
 			d.Add(rec.RememberSig)
 		}
@@ -537,54 +562,114 @@ func (s *Server) handleWindsAnswer(w http.ResponseWriter, r *http.Request) {
 // ho estava amb la mateixa resposta; 404, 409, 500. També el fa servir la
 // connexió d'un compte (B5) per reprendre les feines que l'esperaven.
 func (s *Server) answerDecision(id string, ans windAnswer, revision int) (*windDecisionRec, int) {
+	return s.resolveWindDecision(id, ans, revision, "")
+}
+
+// Validate the exact card before storing credentials or dispatching a reply.
+// A repeated answer is idempotent and never writes to the vault again.
+func (r *windDecisionRec) checkWindAnswer(ans windAnswer, revision int, secret string) (windAnswer, int) {
+	if secret != "" && r.Type != "secret" {
+		return windAnswer{}, http.StatusNotFound
+	}
+	if revision != 0 && revision != r.Revision {
+		return windAnswer{}, http.StatusConflict
+	}
+	if r.Type == "secret" {
+		ans = windAnswer{Approve: secret != ""}
+		if ans.Approve {
+			ans.Answer = "saved"
+			if r.Kind == windSudoKind {
+				ans.Answer = "given"
+			}
+		}
+	}
+	if r.State == "pending" {
+		return ans, 0
+	}
+	if r.Answer != nil && *r.Answer == ans && (r.State == "approved" || r.State == "rejected") {
+		return ans, http.StatusOK
+	}
+	return windAnswer{}, http.StatusConflict
+}
+
+func (s *Server) storeWindAnswerSecret(r *windDecisionRec, secret string, live bool) int {
+	if secret == "" {
+		return 0
+	}
+	if r.Kind == windSudoKind {
+		if !live {
+			return http.StatusNotFound
+		}
+		return 0 // sudo stays in memory and is delivered after saving the decision
+	}
+	if r.Name == "" || secretID(r.Name) != r.Name {
+		return http.StatusConflict
+	}
+	value := []byte(secret)
+	defer wipeBytes(value)
+	if err := s.secretVault().Put(r.Owner, secretRefPrefix+r.Name, value); err != nil {
+		return http.StatusInternalServerError
+	}
+	return 0
+}
+
+// Called with the decision directory locked, after checking ownership,
+// revision, current state and the waiting message in the original thread.
+func (s *Server) commitWindAnswer(st *decisionDir, cur *windDecisionRec, ans windAnswer, secret string) (bool, int) {
+	windLiveAsks.Lock()
+	ch := windLiveAsks.m[cur.ID]
+	windLiveAsks.Unlock()
+	if code := s.storeWindAnswerSecret(cur, secret, ch != nil); code != 0 {
+		return false, code
+	}
+	cur.State = "approved"
+	switch cur.Type {
+	case "approve", "handoff", "connection", "secret":
+		if !ans.Approve {
+			cur.State = "rejected"
+		}
+	}
+	cur.Answer = &ans
+	cur.ResolvedAt = time.Now().UnixMilli()
+	if err := st.save(cur); err != nil {
+		return false, http.StatusInternalServerError
+	}
+	if secret != "" && cur.Kind == windSudoKind {
+		putSudoPassword(cur.ID, []byte(secret))
+	}
+	if ch != nil {
+		windLiveAsks.Lock()
+		delete(windLiveAsks.m, cur.ID)
+		windLiveAsks.Unlock()
+		ch <- ans
+	}
+	return ch == nil && cur.Resume != nil, -1
+}
+
+// La validació de la revisió, el tractament del formulari segur i la
+// transició de la decisió comparteixen el mateix bloqueig. Una targeta
+// antiga o una resposta duplicada no poden canviar el secret.
+func (s *Server) resolveWindDecision(id string, ans windAnswer, revision int, secret string) (*windDecisionRec, int) {
 	var rec *windDecisionRec
 	var code int
-	var resume, live, sweptNow bool
-	_ = s.withDecisions(func(st *decisionDir) error {
+	var resume, sweptNow bool
+	err := s.withDecisions(func(st *decisionDir) error {
 		cur, err := st.load(id)
 		if err != nil || cur.Owner != s.remindOwner() {
 			code = http.StatusNotFound
 			return nil
 		}
 		rec = cur
-		if st.sweep(cur) {
-			sweptNow = true
+		sweptNow = s.sweepWindDecision(st, cur)
+		ans, code = cur.checkWindAnswer(ans, revision, secret)
+		if code == 0 {
+			resume, code = s.commitWindAnswer(st, cur, ans, secret)
 		}
-		if cur.State != "pending" {
-			if cur.Answer != nil && *cur.Answer == ans && (cur.State == "approved" || cur.State == "rejected") {
-				code = http.StatusOK // la mateixa resposta: ja està feta
-			} else {
-				code = http.StatusConflict
-			}
-			return nil
-		}
-		if revision != 0 && revision != cur.Revision {
-			code = http.StatusConflict
-			return nil
-		}
-		cur.State = "approved"
-		if (cur.Type == "approve" || cur.Type == "handoff" || cur.Type == "connection" || cur.Type == "secret") && !ans.Approve {
-			cur.State = "rejected"
-		}
-		cur.Answer = &ans
-		cur.ResolvedAt = time.Now().UnixMilli()
-		if err := st.save(cur); err != nil {
-			code = http.StatusInternalServerError
-			return nil
-		}
-		windLiveAsks.Lock()
-		ch := windLiveAsks.m[cur.ID]
-		delete(windLiveAsks.m, cur.ID)
-		windLiveAsks.Unlock()
-		if ch != nil {
-			ch <- ans
-			live = true
-		} else if cur.Resume != nil {
-			resume = true
-		}
-		code = -1
 		return nil
 	})
+	if err != nil {
+		return rec, http.StatusInternalServerError
+	}
 	if sweptNow && rec != nil {
 		s.afterDecisionChange(rec)
 	}
@@ -597,7 +682,7 @@ func (s *Server) answerDecision(id string, ans windAnswer, revision int) (*windD
 		// torn es reprengui i comprovi la sessió.
 		s.releaseHandoffControl(rec)
 	}
-	if resume && !live {
+	if resume {
 		s.resumeWindDecision(rec)
 	}
 	return rec, code

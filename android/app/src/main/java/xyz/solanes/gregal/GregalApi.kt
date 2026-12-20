@@ -149,17 +149,48 @@ class GregalApi(val base: String, val token: String) {
 
     // A disconnected POST may already be running. A one-shot body also
     // prevents replay on a transient HTTP response (e.g. 503 Retry-After: 0).
-    private fun submitOnce(path: String, data: JSONObject, deadlineSeconds: Long = 0): String {
+    private fun submitOnce(path: String, data: JSONObject, deadlineSeconds: Long = 0): String =
+        read(postOnce(path, data, deadlineSeconds))
+
+    private fun postOnce(path: String, data: JSONObject, deadlineSeconds: Long = 0, turn: Boolean = false): Response {
         val bytes = data.toString().toByteArray(StandardCharsets.UTF_8)
+        var started = false
         val body = object : RequestBody() {
             override fun contentType() = JSON_TYPE
             override fun contentLength() = bytes.size.toLong()
             override fun isOneShot() = true
-            override fun writeTo(sink: okio.BufferedSink) { sink.write(bytes) }
+            override fun writeTo(sink: okio.BufferedSink) {
+                started = true
+                sink.write(bytes)
+            }
         }
         val call = singleAttempt.newCall(request(path, "POST", body))
         if (deadlineSeconds > 0) call.timeout().timeout(deadlineSeconds, TimeUnit.SECONDS)
-        return read(call.execute())
+        return try {
+            call.execute().also { response ->
+                // Un intermediari pot esgotar el temps després que el torn
+                // hagi començat. No el tornem a posar a la cua com a nou.
+                if (turn && response.code in listOf(408, 502, 503, 504)) {
+                    response.close()
+                    throw StreamLost(null)
+                }
+            }
+        } catch (e: IOException) {
+            if (e is StreamLost) throw e
+            // Una desconnexió entre l'enviament i la primera capçalera
+            // tampoc no és prova que el servidor no hagi rebut el torn.
+            if (turn && started) throw StreamLost(e)
+            throw e
+        }
+    }
+
+    private fun readTurn(path: String, data: JSONObject): String = postOnce(path, data, turn = true).use { r ->
+        if (!r.isSuccessful) return read(r)
+        try {
+            r.body.string().takeIf { it.trimStart().startsWith("{") } ?: throw StreamLost(null)
+        } catch (e: IOException) {
+            throw StreamLost(e)
+        }
     }
 
     internal fun testNotification(deviceToken: String, challenge: String): Boolean {
@@ -959,7 +990,8 @@ class GregalApi(val base: String, val token: String) {
 
     /** Envia un missatge al grup; respon el vent que toca (o el demanat). */
     fun rotllanaChat(rotllanaId: String, message: String, wind: String = "", cont: Boolean = false): Triple<String, String, List<GregalViewModel.PetMsg>> {
-        val o = postAs<RotllanaDoneDto>("/api/winds/rotllana", JSONObject(if (cont) RotllanaRequests.chatContinue(rotllanaId, wind) else RotllanaRequests.chat(rotllanaId, message, wind)))
+        val payload = JSONObject(if (cont) RotllanaRequests.chatContinue(rotllanaId, wind) else RotllanaRequests.chat(rotllanaId, message, wind))
+        val o = GregalJson.decodeFromString<RotllanaDoneDto>(readTurn("/api/winds/rotllana", payload))
         val hist = o.history.map { it.toPetMsg() }
         return Triple(o.reply?.wind.orEmpty(), o.reply?.text.orEmpty(), if (o.parcial) markParcial(hist) else hist)
     }
@@ -972,7 +1004,7 @@ class GregalApi(val base: String, val token: String) {
     }
 
     fun windChat(windId: String, message: String, cont: Boolean = false, session: String = "", autonomous: Boolean = false, model: String = ""): WindReply =
-        windReplyOf(read(windThreadPath("/api/winds/chat", session), "POST", windChatPayload(windId, message, cont, autonomous = autonomous, model = model).toString()))
+        windReplyOf(readTurn(windThreadPath("/api/winds/chat", session), windChatPayload(windId, message, cont, autonomous = autonomous, model = model)))
 
     /** Sessions d'un vent: fils separats d'un mateix vent (com /api/sessions del xat general). */
     fun windSessions(windId: String): List<WindSessionInfo> =
@@ -1174,6 +1206,7 @@ class GregalApi(val base: String, val token: String) {
         val canRemember: Boolean = false,
         /** La conversa (fil company-…) on el torn espera; buit en un grup o un servidor antic. */
         val thread: String = "",
+        val revision: Int = 0,
     )
 
     /** GET /api/winds/pending: el que els vents esperen (si l'app s'havia tancat). */
@@ -1183,8 +1216,9 @@ class GregalApi(val base: String, val token: String) {
     }
 
     /** POST /api/winds/answer: respon una aprovació (approve) o una pregunta (answer). */
-    fun answerWindAsk(key: String, approve: Boolean = false, answer: String = "", secret: String = "", remember: Boolean = false) {
+    fun answerWindAsk(key: String, approve: Boolean = false, answer: String = "", secret: String = "", remember: Boolean = false, revision: Int = 0) {
         val body = JSONObject().put("key", key).put("approve", approve).put("answer", answer)
+        if (revision > 0) body.put("revision", revision)
         if (remember) body.put("remember", true)
         // El formulari segur: el valor va al magatzem xifrat del servidor, no a la decisió.
         if (secret.isNotEmpty()) body.put("secret", secret)
@@ -1224,14 +1258,14 @@ class GregalApi(val base: String, val token: String) {
 
     /** Llegeix un flux SSE: onRaw(event, data) torna cert quan ja n'hi ha prou. */
     private fun sseLoop(path: String, payload: JSONObject, onRaw: (String?, String) -> Boolean) {
-        val r = exec(path, "POST", payload.toString())
+        val r = postOnce(path, payload, turn = true)
         r.use {
             val code = r.code
             // Only an explicit unsupported route may be retried as a classic POST.
             // Timeout, server error, or EOF may mean tools have ALREADY run.
             if (code in listOf(404, 405, 501)) throw WindStreamUnavailable()
             if (code !in 200..299) throw ApiException("HTTP $code: ${bodyText(r).take(200)}")
-            if (r.header("Content-Type").orEmpty().startsWith("text/html")) throw WindStreamUnavailable()
+            if (r.header("Content-Type").orEmpty().startsWith("text/html")) throw StreamLost(null)
             // El servidor ja ha acceptat el torn: si ara cau la xarxa (has
             // sortit de l'app, el mòbil l'ha congelada), el torn hi segueix.
             try {
@@ -1320,7 +1354,15 @@ class GregalApi(val base: String, val token: String) {
         val actions = follow.map { a -> WindTurnAction(a.id, a.kind, a.atIso, a.text) }
         val jump = d.actions.firstOrNull { it.kind == "chat" && (it.link.startsWith("rot:") || it.link.startsWith("wind:")) }
             ?.let { WindChatJump(it.link, it.name, it.message) }
-        return WindReply(d.reply, reminds, d.parcial, remindAt, actions, jump)
+        // El servidor anterior ja enviava la resposta desada a history.
+        // Mai no busquem el mateix text en un altre torn.
+        val waiting = o["waiting"] as? JsonObject
+        val last = (o["history"] as? JsonArray)?.lastOrNull() as? JsonObject
+        val id = o.str("messageId").ifBlank { waiting?.str("messageId").orEmpty() }.ifBlank {
+            last?.takeIf { it.str("from") == "pet" && it.str("text") == d.reply && d.reply.isNotBlank() &&
+                it.str("kind") !in setOf("memory", "progress", "error") }?.str("id").orEmpty()
+        }
+        return WindReply(d.reply, reminds, d.parcial, remindAt, actions, jump, id, waiting != null || o["background"] is JsonObject)
     }
 
     /** Marca l'última resposta del vent com a parcial (botó «continua»). */
@@ -1331,9 +1373,8 @@ class GregalApi(val base: String, val token: String) {
     }
 
     /**
-     * Xat amb un vent amb emissió en directe. Torna el Done final; si el
-     * servidor no té /stream (antic) o cau abans del done, llança i el
-     * cridant cau al clàssic.
+     * La mateixa petició amb flux i sense. Només s'usa la ruta clàssica
+     * quan el servidor indica explícitament que no té la ruta del flux.
      */
     private fun windChatPayload(windId: String, message: String, cont: Boolean, tempesta: Boolean = false, autonomous: Boolean = false, model: String = ""): JSONObject =
         JSONObject(if (cont) WindRequests.chatContinue(windId) else WindRequests.chat(windId, message, tempesta, autonomous, model))
@@ -1347,17 +1388,26 @@ class GregalApi(val base: String, val token: String) {
 
     fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, model: String = "", onEvent: (WindStreamEvent) -> Unit): WindReply {
         var done: WindReply? = null
-        streamPost(windThreadPath("/api/winds/chat/stream", session), windChatPayload(windId, message, cont, tempesta, autonomous, model)) { e ->
-            if (e is WindStreamEvent.DoneWind) done = e.reply else onEvent(e)
+        val data = windChatPayload(windId, message, cont, tempesta, autonomous, model)
+        try {
+            streamPost(windThreadPath("/api/winds/chat/stream", session), data) { e ->
+                if (e is WindStreamEvent.DoneWind) done = e.reply else onEvent(e)
+            }
+        } catch (_: WindStreamUnavailable) {
+            return windReplyOf(readTurn(windThreadPath("/api/winds/chat", session), data))
         }
         return done ?: throw StreamLost(null)
     }
 
     fun rotllanaChatStream(rotllanaId: String, message: String, wind: String = "", cont: Boolean = false, onEvent: (WindStreamEvent) -> Unit): Triple<String, String, List<GregalViewModel.PetMsg>> {
         var done: WindStreamEvent.DoneRotllana? = null
-        streamPost("/api/winds/rotllana/stream", JSONObject(if (cont) RotllanaRequests.chatContinue(rotllanaId, wind) else RotllanaRequests.chat(rotllanaId, message, wind))) { e ->
-            if (e is WindStreamEvent.DoneRotllana) done = e
-            onEvent(e)
+        try {
+            streamPost("/api/winds/rotllana/stream", JSONObject(if (cont) RotllanaRequests.chatContinue(rotllanaId, wind) else RotllanaRequests.chat(rotllanaId, message, wind))) { e ->
+                if (e is WindStreamEvent.DoneRotllana) done = e
+                onEvent(e)
+            }
+        } catch (_: WindStreamUnavailable) {
+            return rotllanaChat(rotllanaId, message, wind, cont)
         }
         val d = done ?: throw StreamLost(null)
         return Triple(d.wind, d.text, d.history)
@@ -1378,21 +1428,22 @@ class GregalApi(val base: String, val token: String) {
 
     /** Atura el torn en curs d'un vent o d'una rotllana (POST /api/winds/cancel).
      *  Torna si el servidor n'ha aturat cap; un error (401, xarxa) surt com a excepció. */
-    fun cancelTurn(windId: String = "", rotllanaId: String = ""): Boolean {
+    fun cancelTurn(windId: String = "", rotllanaId: String = "", session: String = ""): Boolean {
         val body = JSONObject()
         if (windId.isNotEmpty()) body.put("wind", windId)
         if (rotllanaId.isNotEmpty()) body.put("rotllana", rotllanaId)
-        return stopOutcome(read("/api/winds/cancel", "POST", body.toString()))
+        return stopOutcome(submitOnce(windThreadPath("/api/winds/cancel", session), body))
     }
 
     // Steer: missatge lliurat al torn que treballa (200) o rebutjat (409,
     // no hi ha torn viu: el client l'ha d'enviar com a missatge nou).
-    fun steerTurn(windId: String = "", rotllanaId: String = "", text: String): Boolean {
+    fun steerTurn(windId: String = "", rotllanaId: String = "", text: String, session: String = "", interrupt: Boolean = false): Boolean {
         val body = JSONObject().put("text", text)
+        if (interrupt) body.put("interrupt", true)
         if (windId.isNotEmpty()) body.put("kind", "wind").put("id", windId)
         if (rotllanaId.isNotEmpty()) body.put("kind", "rotllana").put("id", rotllanaId)
         return try {
-            submitOnce("/api/winds/steer", body)
+            submitOnce(windThreadPath("/api/winds/steer", session), body)
             true
         } catch (e: ApiException) {
             if (e.message?.startsWith("HTTP 409") == true) false else throw e
@@ -1400,20 +1451,29 @@ class GregalApi(val base: String, val token: String) {
     }
 
     /** El fil i si el torn encara corre al servidor (servidor antic: busy fals). */
-    fun windTurnState(windId: String, session: String = ""): Pair<List<GregalViewModel.PetMsg>, Boolean> {
-        val o = getAs<HistoryDto>(windThreadPath("/api/winds/chat?wind=$windId", session))
-        return o.history.map { it.toPetMsg() } to o.busy
+    fun windTurnState(windId: String, session: String = "", full: Boolean = false): Pair<List<GregalViewModel.PetMsg>, Boolean> {
+        val path = windThreadPath("/api/winds/chat?wind=$windId", session)
+        val o = getAs<HistoryDto>(if (full) path else "$path&limit=$ChatPageSize")
+        verifyThread(o, session)
+        return o.messages() to o.busy
     }
 
-    fun rotllanaTurnState(rotllanaId: String): Pair<List<GregalViewModel.PetMsg>, Boolean> {
-        val o = getAs<HistoryDto>("/api/winds/rotllana?rotlla=$rotllanaId")
-        return o.history.map { it.toPetMsg() } to o.busy
+    fun rotllanaTurnState(rotllanaId: String, full: Boolean = false): Pair<List<GregalViewModel.PetMsg>, Boolean> {
+        val path = "/api/winds/rotllana?rotlla=$rotllanaId"
+        val o = getAs<HistoryDto>(if (full) path else "$path&limit=$ChatPageSize")
+        return o.messages() to o.busy
+    }
+
+    private fun verifyThread(page: HistoryDto, session: String) {
+        if (session.isNotBlank() && page.session.isNotBlank() && page.session != session)
+            throw IOException("The server returned a different conversation")
     }
 
     fun chatPage(group: Boolean, id: String, session: String = "", before: Int = 0, anchor: String = ""): Pair<String, List<GregalViewModel.PetMsg>> {
         val path = if (group) "/api/winds/rotllana?rotlla=$id" else windThreadPath("/api/winds/chat?wind=$id", session)
         val cursor = if (before > 0) "&before=$before&anchor=" + java.net.URLEncoder.encode(anchor, "UTF-8") else ""
         val page = getAs<HistoryDto>("$path&limit=$ChatPageSize$cursor")
+        if (!group) verifyThread(page, session)
         return page.session to page.messages()
     }
 
@@ -1431,6 +1491,7 @@ class GregalApi(val base: String, val token: String) {
 
     fun getWindThread(windId: String, session: String = ""): Pair<String, List<GregalViewModel.PetMsg>> {
         val o = getAs<HistoryDto>(windThreadPath("/api/winds/chat?wind=$windId", session))
+        verifyThread(o, session)
         return o.session to o.history.map { it.toPetMsg() }
     }
 
@@ -2052,13 +2113,13 @@ internal class WindAskDto(
     val options: List<AskOptionDto> = emptyList(),
     val name: String = "", val kind: String = "", val what: String = "", val reason: String = "",
     val wind: String = "", val detail: String = "", val canRemember: Boolean = false,
-    val thread: String = "",
+    val thread: String = "", val revision: Int = 0,
 ) {
     fun toAsk() = GregalApi.WindAsk(
         key = key, type = type.ifBlank { "approve" }, query = query,
         options = options.map { it.label to it.description }.filter { it.first.isNotBlank() },
         name = name, kind = kind, what = what, reason = reason, wind = wind, detail = detail,
-        canRemember = canRemember, thread = thread,
+        canRemember = canRemember, thread = thread, revision = revision,
     )
 }
 

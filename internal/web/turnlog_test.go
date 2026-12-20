@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/config"
 	"gregal/internal/runs"
 )
@@ -90,6 +91,35 @@ func TestTurnLogRotates(t *testing.T) {
 	}
 	if _, err := os.Stat(turnLogPath() + ".1"); err != nil {
 		t.Fatal("old log not kept as turns.jsonl.1")
+	}
+}
+
+func TestTurnLogDistinguishesDeliveryAndFirstActivity(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	for i, tc := range []struct {
+		res                       exploracio
+		err                       error
+		parked, background, saved bool
+		want, reason              string
+	}{
+		{exploracio{}, nil, false, false, true, "ok", ""},
+		{exploracio{}, nil, true, false, true, "waiting", ""},
+		{exploracio{esgotat: true}, nil, false, true, true, "background", "steps"},
+		{exploracio{parcial: true, motiu: agent.MotiuEncallat}, nil, false, false, true, "partial", "repetition"},
+		{exploracio{parcial: true, motiu: "timeout private-string"}, nil, false, false, true, "partial", "transient"},
+		{exploracio{}, nil, false, false, false, "discarded", ""},
+		{exploracio{}, errors.New("cannot save"), true, false, false, "error", "other"},
+		{exploracio{}, context.Canceled, false, false, false, "stopped", ""},
+	} {
+		tl := startTurnLog("wind", "wind", config.Role{})
+		tl.start = time.Now().Add(-4 * time.Second)
+		tl.progress = tl.start.Add(time.Second)
+		tl.token()
+		tl.finishWind(tc.err, tc.res, tc.parked, tc.background, tc.saved)
+		got := readTurnLog(t)[i]
+		if got.Outcome != tc.want || got.Reason != tc.reason || got.FirstProgressMs != 1000 || got.FirstTokenMs < 4000 || strings.Contains(got.Error, "private-string") {
+			t.Errorf("%d: %+v", i, got)
+		}
 	}
 }
 

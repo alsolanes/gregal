@@ -120,10 +120,11 @@ func (t *Torn) hookPreTool(c llm.ToolCall, pl *CallPlan) []Event {
 		pl.Reason = "hook: " + motiu
 		pl.Ask = false
 	case "ask":
-		pl.Ask = true
-		pl.ForceAsk = true
+		t.forcaPregunta(c.ID, pl, firstOf(r.Reason, pl.Reason))
 	case "allow":
-		pl.Ask = false
+		if !pl.ForceAsk {
+			pl.Ask = false
+		}
 	}
 	if r.Context != "" && pl.Fixed == "" {
 		evs = append(evs, nota("hook: "+r.Context))

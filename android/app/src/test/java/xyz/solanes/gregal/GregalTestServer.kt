@@ -10,6 +10,7 @@ internal class GregalTestServer(val status: (String, String) -> Int = { _, _ -> 
     @Volatile var retryImmediately = false
     // Simulate a proxy advertising keep-alive and dropping an idle route.
     @Volatile var expireKeepAlive = false
+    @Volatile var dropAfterBody = false
     val socket = ServerSocket(0, 20, java.net.InetAddress.getByName("127.0.0.1"))
     val worker = thread(isDaemon = true) {
         try {
@@ -29,6 +30,7 @@ internal class GregalTestServer(val status: (String, String) -> Int = { _, _ -> 
                 }
                 val body = String(input.readNBytes(length), Charsets.UTF_8)
                 requests += request to body
+                if (dropAfterBody) return@use
                 val code = status(request, body)
                 val bytes = reply(request, body).toByteArray(Charsets.UTF_8)
                 s.getOutputStream().apply {

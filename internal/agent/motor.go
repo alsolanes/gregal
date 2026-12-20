@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -63,13 +62,15 @@ const (
 
 // Pas és una ordre amb el que cal per complir-la.
 type Pas struct {
-	Ordre      Ordre
-	Hist       []llm.Message
-	Calls      []llm.ToolCall
-	Call       llm.ToolCall
-	Text       string
-	Budget     int
-	promptSize int // latest single-call usage plus the new observations
+	Ordre          Ordre
+	Hist           []llm.Message
+	Calls          []llm.ToolCall
+	Call           llm.ToolCall
+	Text           string
+	Budget         int
+	promptSize     int // latest single-call usage plus the new observations
+	toolSession    string
+	browserReviews map[string]tools.BrowserReview
 	// Passos i Limit són per a la línia d'estat («agent 7/40»).
 	Passos int
 	Limit  int
@@ -321,8 +322,9 @@ type Torn struct {
 	// lectures, un vermell, una negativa, una pregunta— el torna a fals.
 	mecanic bool
 
-	perExecutar []llm.ToolCall
-	pendents    []llm.ToolCall
+	perExecutar    []llm.ToolCall
+	pendents       []llm.ToolCall
+	browserReviews map[string]tools.BrowserReview
 	// motius: per què cada crida pendent demana permís (per al revisor).
 	motius map[string]string
 	// forcats: crides que l'usuari ha de confirmar sí o sí (accions
@@ -732,6 +734,9 @@ func (t *Torn) revisa() Pas {
 // pas omple els camps comuns.
 func (t *Torn) pas(p Pas) Pas {
 	p.Passos, p.Limit = t.passos, t.Limit()
+	if p.Ordre == OrdreExecuta {
+		p.toolSession, p.browserReviews = t.o.Sessio, t.browserReviews
+	}
 	if len(t.evsInici) > 0 {
 		p.Events = append(t.evsInici, p.Events...)
 		t.evsInici = nil
@@ -1196,6 +1201,7 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 	if qi := IndexPregunta(calls); qi >= 0 {
 		return t.repPregunta(calls, qi)
 	}
+	t.browserReviews = nil
 	plans := PlanCalls(t.o.Pol, t.o.Mode, &t.doom, calls)
 	nomesRepetides := true
 	var noves []llm.ToolCall
@@ -1209,6 +1215,14 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 	for i, c := range calls {
 		evs = append(evs, Event{Tipus: EvCrida, Eina: c.Function.Name, EinaArgs: c.Function.Arguments, ID: c.ID})
 		pl := plans[i]
+		// Pending confirmations also reserve a slot. The next step can
+		// propose the rest without prompting for an action we cannot run.
+		if pl.Fixed == "" && len(executables)+len(t.pendents) >= MaxCridesPerPas {
+			msg := deferredToolCall()
+			t.Hist = append(t.Hist, ToolMsg(c, msg))
+			evs = append(evs, Event{Tipus: EvResultat, Eina: c.Function.Name, Text: msg, Fallada: true, ID: c.ID})
+			continue
+		}
 		motiuPersona := pl.Reason
 		if c.Function.Name == "browser" && pl.Fixed == "" {
 			t.browserGate(c, &pl)
@@ -1259,18 +1273,6 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 			continue
 		}
 		executables = append(executables, c)
-	}
-	// Topall per pas: la resta queda ajornada amb el seu tool_result, com
-	// la pregunta fa amb les altres crides. Cap crida no queda sense
-	// resposta i el model sap que ha de repartir la feina.
-	if len(executables) > MaxCridesPerPas {
-		for _, c := range executables[MaxCridesPerPas:] {
-			evs = append(evs, Event{Tipus: EvCrida, Eina: c.Function.Name, EinaArgs: c.Function.Arguments, ID: c.ID})
-			text := fmt.Sprintf("DEFERRED: too many calls in one step (maximum %d executable calls). Not executed; propose it again in the next step and split the work.", MaxCridesPerPas)
-			t.Hist = append(t.Hist, ToolMsg(c, text))
-			evs = append(evs, Event{Tipus: EvResultat, Eina: c.Function.Name, Text: text, Fallada: true, ID: c.ID})
-		}
-		executables = executables[:MaxCridesPerPas]
 	}
 	if len(executables) > 0 || len(t.pendents) > 0 {
 		t.doomStalls, t.blocStalls, t.ultimBloc = 0, 0, ""

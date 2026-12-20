@@ -1,34 +1,54 @@
 package xyz.solanes.gregal
 
-/**
- * Un torn que ha perdut el flux (has sortit de l'app mentre el vent
- * treballava): el servidor el continua, el desa i t'avisa quan acaba. El
- * client no el dona per fallat; va mirant el fil fins que hi és la resposta.
- */
+import xyz.solanes.gregal.GregalViewModel.PetMsg
+
+/** Una connexió perduda no ens diu si el servidor ha acabat. */
 object DetachedTurn {
-    /** Com a molt, el que pot durar un torn al servidor (winds: 15 min) i marge. */
     const val WAIT_MS = 20 * 60_000L
     const val POLL_MS = 3_000L
-    /** Preguntes seguides sense xarxa abans de rendir-se (~3 min). */
-    const val MAX_MISSES = 60
-    /**
-     * Cops seguits que el servidor diu «lliure» sense la resposta abans de
-     * donar el torn per fallat: un de sol pot ser el pas entre el torn
-     * anterior i el teu, que esperava el lloc.
-     */
+    const val MAX_MISSES = 16
     const val IDLE_POLLS = 2
 
-    /**
-     * Hi ha la resposta d'aquest torn al fil del servidor? Després del
-     * missatge enviat ([sent]; buit a «Continua») hi ha d'haver una resposta
-     * del vent que el mòbil no tenia: per id i text, perquè «Continua» allarga
-     * el mateix missatge. No es fa servir l'hora: el rellotge del mòbil i el
-     * del servidor poden no coincidir.
-     */
-    fun answered(hist: List<GregalViewModel.PetMsg>, known: List<GregalViewModel.PetMsg>, sent: String): Boolean {
-        val start = if (sent.isNotBlank()) hist.indexOfLast { it.from == "user" && it.text.trim() == sent.trim() } else -1
-        if (sent.isNotBlank() && start < 0) return false
-        val seen = known.filter { it.from == "pet" }.map { it.id to it.text.trim() }.toSet()
-        return hist.drop(start + 1).any { it.from == "pet" && it.text.isNotBlank() && (it.id to it.text.trim()) !in seen }
+    // Els primers segons prioritzem la resposta. Si falta xarxa o la feina
+    // és llarga, espaiem les lectures sense repetir mai la feina.
+    fun delayMs(polls: Int, misses: Int): Long = when {
+        misses > 1 || polls >= 20 -> POLL_MS * 4
+        polls >= 5 -> POLL_MS * 2
+        else -> POLL_MS
     }
+
+    data class Result(val history: List<PetMsg>, val message: PetMsg) {
+        val failed: Boolean get() = message.kind == "error"
+        val answered: Boolean get() = !failed && message.kind != "pending"
+    }
+
+    private fun terminal(m: PetMsg) = m.from == "pet" && !m.streaming && !m.proactive && m.text.isNotBlank() &&
+        m.kind !in setOf("progress", "memory", "doc", "debate", "steer", "consult", "guest")
+
+    /**
+     * El missatge de la persona és l'àncora. A «Continua» l'última resposta
+     * pot créixer conservant l'id. Les pàgines antigues no resolen el torn.
+     */
+    fun result(hist: List<PetMsg>, known: List<PetMsg>, sent: String): Result? {
+        val start = if (sent.isNotBlank()) hist.indexOfLast { it.from == "user" && it.text.trim() == sent.trim() } else -1
+        if (sent.isNotBlank() && start < 0) return null
+        val index = hist.indexOfLast(::terminal)
+        if (index <= start) return null
+        val last = hist[index]
+        val same = { m: PetMsg -> terminal(m) && m.text.trim() == last.text.trim() }
+        if (last.id.isNotBlank() && known.any { it.id == last.id && same(it) }) return null
+        // Older local bubbles may have no id. A repeated "done" after a
+        // different request is still a new reply. With a repeated request,
+        // require evidence that the earlier reply precedes this one.
+        val ambiguous = known.indexOfLast { same(it) && (it.id.isBlank() || last.id.isBlank()) }
+        if (ambiguous >= 0) {
+            if (sent.isBlank()) return null
+            val earlierPrompt = known.take(ambiguous).lastOrNull { it.from == "user" }?.text?.trim()
+            if ((earlierPrompt == null || earlierPrompt == sent.trim()) && hist.take(start).none(same)) return null
+        }
+        return Result(hist, last)
+    }
+
+    fun answered(hist: List<PetMsg>, known: List<PetMsg>, sent: String): Boolean =
+        result(hist, known, sent)?.answered == true
 }

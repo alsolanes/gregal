@@ -58,3 +58,45 @@ func TestExecRespectaPolitica(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestExecAndToolsStayInStartingSession(t *testing.T) {
+	owner, other := &Server{id: "process-owner"}, &Server{id: "different-session"}
+	p, err := agent.Procs().Start(owner.id, t.TempDir(), "echo fixture-output")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer agent.Procs().Forget(p.ID)
+	if !p.Wait(5 * time.Second) {
+		t.Fatal("fixture did not finish")
+	}
+	for _, s := range []*Server{other, {}} {
+		list := httptest.NewRecorder()
+		s.handleExec(list, httptest.NewRequest("GET", "/api/exec", nil))
+		if strings.Contains(list.Body.String(), "fixture-output") {
+			t.Fatal("listed another session's process")
+		}
+		for _, action := range []string{"stream", "output", "kill"} {
+			w := httptest.NewRecorder()
+			switch action {
+			case "stream":
+				s.handleExecStream(w, httptest.NewRequest("GET", "/api/exec/stream?id="+p.ID, nil))
+			case "output":
+				s.handleExecOutput(w, httptest.NewRequest("GET", "/api/exec/output?id="+p.ID, nil))
+			case "kill":
+				s.handleExecKill(w, httptest.NewRequest("POST", "/api/exec/kill", strings.NewReader(`{"id":"`+p.ID+`"}`)))
+			}
+			if w.Code != 404 || strings.Contains(w.Body.String(), "fixture-output") {
+				t.Fatalf("unexpected %s response: %d", action, w.Code)
+			}
+		}
+	}
+	for _, tool := range []string{"bash_output", "bash_kill"} {
+		args := `{"id":"` + p.ID + `"}`
+		if _, _, err := agent.ExecSess(other.id, tool, args); err == nil {
+			t.Fatalf("%s allowed in a different session", tool)
+		}
+		if _, _, err := agent.ExecSess(owner.id, tool, args); err != nil {
+			t.Fatalf("%s denied in owner session: %v", tool, err)
+		}
+	}
+}

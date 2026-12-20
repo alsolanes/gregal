@@ -7,6 +7,21 @@ import (
 	"gregal/internal/llm"
 )
 
+func TestWindUnfinishedTurnDoesNotBecomePartOfTheNextInstruction(t *testing.T) {
+	for _, kind := range []string{windPendingKind, turnErrorKind} {
+		prev := []llm.Message{
+			{Role: "user", Content: "first instruction"},
+			{Role: "assistant", Content: "internal notification text", Kind: kind},
+		}
+		got := windTurnMessages("system", prev, "revised instruction")
+		if len(got) != 4 || got[2].Role != "assistant" || got[2].Content == "" ||
+			strings.Contains(got[2].Content, "internal notification") || got[3].Role != "user" ||
+			!strings.Contains(got[3].Content, "revised instruction") || strings.Contains(got[3].Content, "first instruction") {
+			t.Fatalf("%s: wrong turn boundary: %+v", kind, got)
+		}
+	}
+}
+
 // Les converses llargues es tallen pels més antics i cada missatge té sostre.
 func TestWindChatTurnsBudget(t *testing.T) {
 	var prev []llm.Message

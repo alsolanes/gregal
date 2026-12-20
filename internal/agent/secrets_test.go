@@ -92,6 +92,8 @@ func TestGregalKeyStoresAreDeniedInEveryMode(t *testing.T) {
 		{"delegate", argsDe(t, map[string]any{"tasks": []any{map[string]any{"task": "x", "files": []string{auth}}}})},
 		{"app", argsDe(t, map[string]any{"action": "start", "name": "x", "dir": filepath.Join(home, ".config", "gregal"), "command": "python -m http.server"})},
 		{"app", argsDe(t, map[string]any{"action": "start", "name": "x", "dir": ".", "command": "cat ~/.config/gregal/auth.yaml"})},
+		{"app", argsDe(t, map[string]any{"Action": "start", "Name": "x", "Dir": ".", "Command": "cat ~/.config/gregal/auth.yaml"})},
+		{"bash", argsDe(t, map[string]any{"Command": "cat ~/.config/gregal/auth.yaml"})},
 		{"publish", argsDe(t, map[string]any{"dir": home, "title": "x"})},
 		{"publish", argsDe(t, map[string]any{"dir": filepath.Join(home, ".local", "share", "gregal")})},
 	} {

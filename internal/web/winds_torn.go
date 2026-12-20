@@ -66,22 +66,27 @@ func (s *Server) conversaDesada() string {
 // teva resposta. Sense això, un torn aturat esperant no es veia fins que
 // obries l'app: era el buit que tapava la notificació fixa de «torn en curs».
 func (s *Server) recordTornNecessita(lloc tornLloc, què string) string {
+	return s.recordTornText(lloc, tornNecessitaText(què))
+}
+
+func tornNecessitaText(què string) string {
 	què = strings.TrimSpace(què)
 	if què == "" {
 		return ""
 	}
-	return s.recordTornText(lloc, "Espero el teu permís per a «"+què+"»: obre l'app i decideix-ho.")
+	return "Espero el teu permís per a «" + què + "»: obre l'app i decideix-ho."
 }
 
 // recordTornText és el camí comú: una novetat (source «torn») que viatja pel
 // push, el sondeig i el registre de duplicats de l'app, amb el lloc on porta.
 func (s *Server) recordTornText(lloc tornLloc, reply string) string {
-	if s == nil {
-		return ""
-	}
+	return s.publishTorn(s.newTornNotice(lloc, reply))
+}
+
+func (s *Server) newTornNotice(lloc tornLloc, reply string) windNovetat {
 	text := strings.TrimSpace(reply)
-	if text == "" {
-		return ""
+	if s == nil || text == "" {
+		return windNovetat{}
 	}
 	if r := []rune(text); len(r) > tornAvísMax {
 		text = strings.TrimSpace(string(r[:tornAvísMax])) + "…"
@@ -100,9 +105,19 @@ func (s *Server) recordTornText(lloc tornLloc, reply string) string {
 	if lloc.Wind != "" {
 		n.Wind, n.Name = lloc.Wind, firstNonEmpty(lloc.Name, lloc.Wind)
 	}
+	return n
+}
+
+func (s *Server) publishTorn(n windNovetat) string {
+	if n.ID == "" {
+		return ""
+	}
 	novetatsMu.Lock()
-	saveNovetats(s, append(loadNovetats(s), n))
+	err := saveNovetats(s, append(loadNovetats(s), n))
 	novetatsMu.Unlock()
+	if err != nil {
+		return ""
+	}
 	s.appendNovetatEvent(eventNovetat, novetatEventPayload{
 		ID: n.ID, Wind: n.Wind, Source: n.Source, Ts: n.Ts,
 	})

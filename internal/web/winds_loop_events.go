@@ -23,6 +23,7 @@ type windLoopEvents struct {
 // Only known native names belong in public activity. A consultation resolves
 // its participants inside the tool and may finish without finding any.
 func (e *windLoopEvents) startTool(ctx context.Context, name, args string, plan bool) (context.Context, func()) {
+	turnLogFrom(ctx).progressed()
 	label := "tool"
 	if tools.EsNativa(name) && len(name) <= 64 {
 		label = name
@@ -136,6 +137,7 @@ func (e *windLoopEvents) startModel(ctx context.Context) context.Context {
 		if phase == last && (phase == "responding" || time.Since(lastDelta) < heartbeat) {
 			return
 		}
+		turnLogFrom(ctx).progressed()
 		lastDelta, last = time.Now(), phase
 		if phase == "preparing_tool" {
 			e.progress(phase, preparing, draftChars)

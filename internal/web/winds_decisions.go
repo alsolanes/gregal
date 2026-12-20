@@ -37,6 +37,9 @@ type windResume struct {
 	// Hist acaba amb el missatge de l'assistent que demana les crides del
 	// lot pendent, sense cap resultat: Loop.Repren el continua.
 	Hist []llm.Message `json:"hist"`
+	// Respostes anteriors del MATEIX lot. Encara no s'ha executat cap
+	// crida. Es tornen a verificar en reprendre, inclosos els rebuigs.
+	Prior []string `json:"prior,omitempty"`
 	// Workspace és la carpeta on treballava el torn (la de la conversa, p. ex.
 	// ~/gregal/projectes): la represa hi torna, encara que la sessió del
 	// navegador hagi canviat de projecte (anar a Codi) mentrestant.
@@ -115,11 +118,11 @@ func (d *decisionDir) list() []*windDecisionRec {
 	return out
 }
 
-// supersede marca com a superseded les pendents del mateix slot (fil, eina i
-// tipus) i dona a rec la revisió següent. Torna les que ha canviat.
-func (d *decisionDir) supersede(rec *windDecisionRec) []*windDecisionRec {
+// create saves the replacement before invalidating an older pending card.
+// If the disk is unavailable the old decision must remain answerable.
+func (d *decisionDir) create(rec *windDecisionRec) ([]*windDecisionRec, error) {
 	if rec.Slot == "" {
-		return nil
+		return nil, d.save(rec)
 	}
 	var out []*windDecisionRec
 	for _, old := range d.list() {
@@ -129,12 +132,23 @@ func (d *decisionDir) supersede(rec *windDecisionRec) []*windDecisionRec {
 		if old.Revision >= rec.Revision {
 			rec.Revision = old.Revision + 1
 		}
-		old.State, old.SupersededBy, old.ResolvedAt = "superseded", rec.ID, time.Now().UnixMilli()
-		if d.save(old) == nil {
-			out = append(out, old)
-		}
+		out = append(out, old)
 	}
-	return out
+	if err := d.save(rec); err != nil {
+		return nil, err
+	}
+	var changed []*windDecisionRec
+	for _, old := range out {
+		old.State, old.SupersededBy, old.ResolvedAt = "superseded", rec.ID, time.Now().UnixMilli()
+		if err := d.save(old); err != nil {
+			// The new card must not be usable alongside a previous one.
+			rec.State, rec.StateReason = "expired", "save"
+			_ = d.save(rec)
+			return changed, err
+		}
+		changed = append(changed, old)
+	}
+	return changed, nil
 }
 
 // sweep caduca una pendent que ja no pot tenir efecte: ha passat l'hora, o
@@ -192,15 +206,33 @@ func (s *Server) afterDecisionChange(rec *windDecisionRec) {
 	}
 }
 
-// markApplied apunta que l'efecte d'una decisió aprovada ja s'ha deixat fer.
-func (s *Server) markApplied(id string) {
-	_ = s.withDecisions(func(st *decisionDir) error {
-		rec, err := st.load(id)
-		if err != nil || rec.State != "approved" || rec.Applied {
-			return nil
+// claimWindAnswers reserva les aprovacions abans d'executar res. Si el
+// disc falla o alguna ja s'ha fet servir, el lot sencer queda aturat.
+func (s *Server) claimWindAnswers(ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return s.withDecisions(func(st *decisionDir) error {
+		var pending []*windDecisionRec
+		seen := map[string]bool{}
+		for _, id := range ids {
+			rec, err := st.load(id)
+			if err != nil || seen[id] || rec.Owner != s.remindOwner() || rec.Answer == nil ||
+				(rec.State != "approved" && rec.State != "rejected") || rec.Applied {
+				return errors.New("no es pot confirmar la decisió pendent")
+			}
+			seen[id] = true
+			// A rejection also settles this batch. Replaying a rejected
+			// decision must not run the other calls a second time.
+			pending = append(pending, rec)
 		}
-		rec.Applied = true
-		return st.save(rec)
+		for _, rec := range pending {
+			rec.Applied = true
+			if err := st.save(rec); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
@@ -213,9 +245,10 @@ type windParkSpot struct {
 	// committed: el missatge de la persona ja és al fil (startWindTurn).
 	committed bool
 
-	mu     sync.Mutex
-	hist   []llm.Message
-	parked *windDecisionRec
+	mu      sync.Mutex
+	hist    []llm.Message
+	parked  *windDecisionRec
+	answers []string
 }
 
 func withWindPark(ctx context.Context, p *windParkSpot) context.Context {
@@ -230,7 +263,49 @@ func windParkOf(ctx context.Context) *windParkSpot {
 func (p *windParkSpot) setHist(h []llm.Message) {
 	p.mu.Lock()
 	p.hist = h
+	p.answers = nil
 	p.mu.Unlock()
+}
+
+func (p *windParkSpot) answerIDs() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]string(nil), p.answers...)
+}
+
+// Una resposta en directe i una de represa segueixen el mateix camí.
+// Si després s'aparca una altra crida, l'aprovació no s'ha gastat.
+func (s *Server) acceptWindAnswer(spot *windParkSpot, id string, ans windAnswer) (windAnswer, windAskOutcome) {
+	if spot != nil {
+		spot.mu.Lock()
+		defer spot.mu.Unlock()
+		if len(spot.hist) > 0 {
+			spot.answers = append(spot.answers, id)
+			return ans, askAnswered
+		}
+	}
+	if err := s.claimWindAnswers([]string{id}); err != nil {
+		return windAnswer{}, askNone
+	}
+	return ans, askAnswered
+}
+
+func (s *Server) beforeWindBatch(ctx context.Context, spot *windParkSpot) error {
+	if spot.parkedRec() != nil {
+		return errWindParked
+	}
+	ids := spot.answerIDs()
+	if res := windResumeOf(ctx); res != nil {
+		res.mu.Lock()
+		if !res.closed && !res.used[res.id] {
+			// The policy can now forbid the original action, or a connection
+			// can already be live. The run is still consumed exactly once.
+			ids = append(ids, res.id)
+		}
+		res.closed = true
+		res.mu.Unlock()
+	}
+	return s.claimWindAnswers(ids)
 }
 
 func (p *windParkSpot) snapshot() []llm.Message {
@@ -260,9 +335,10 @@ func (p *windParkSpot) parkedRec() *windDecisionRec {
 type windResumeKey struct{}
 
 type windResumeCtx struct {
-	id   string
-	mu   sync.Mutex
-	used bool
+	id     string
+	mu     sync.Mutex
+	used   map[string]bool
+	closed bool
 }
 
 func withWindResume(ctx context.Context, id string) context.Context {
@@ -274,43 +350,97 @@ func windResumeOf(ctx context.Context) *windResumeCtx {
 	return r
 }
 
-// consumeResumedDecision: si la crida que es torna a decidir és l'efecte
-// exacte de la decisió resolta, en torna la resposta una sola vegada. Una
-// aprovació ja aplicada no es torna a aplicar.
-func (s *Server) consumeResumedDecision(res *windResumeCtx, hash string) (windAnswer, bool) {
+// resumedWindAnswer torna només una resposta del lot que s'està
+// reprenent. Tornem a comprovar l'efecte i l'abast sota la política
+// actual. La reserva durable es fa a beforeWindBatch, abans de l'execució.
+func (s *Server) resumedWindAnswer(ctx context.Context, req *windAskReq, effect *windEffect) (string, windAnswer) {
+	return s.findWindAnswer(ctx, req, effect, false)
+}
+
+// Check refusals before checking new grants. Relaxing a workspace preference
+// while the turn is parked cannot turn a previous "no" into an implicit "yes".
+func (s *Server) declinedWindAction(ctx context.Context, name, args string) bool {
+	if windResumeOf(ctx) == nil {
+		return false
+	}
+	effect := &windEffect{Type: "tool_call", Tool: name, Hash: windEffectHash(name, args)}
+	id, ans := s.findWindAnswer(ctx, &windAskReq{Type: "approve", Name: name}, effect, true)
+	if id == "" {
+		return false
+	}
+	s.acceptWindAnswer(windParkOf(ctx), id, ans)
+	return true
+}
+
+// A parked answer is valid only for this account, thread, workspace and task.
+func (r *windDecisionRec) availableFor(owner string, spot *windParkSpot, workspace, task string) bool {
+	return r != nil && r.Resume != nil && r.Owner == owner && !r.Applied &&
+		(r.State == "approved" || r.State == "rejected") &&
+		r.Resume.Wind == spot.wind && r.Resume.Thread == spot.thread &&
+		r.Resume.Workspace == workspace && r.Resume.Encarrec == task
+}
+
+func (r *windDecisionRec) answersWindEffect(req *windAskReq, effect *windEffect, refusal bool) bool {
+	proposed := r.ProposedEffect
+	if r.Answer == nil || proposed == nil || r.Type != req.Type ||
+		proposed.Hash != effect.Hash || proposed.Tool != effect.Tool || proposed.Type != effect.Type {
+		return false
+	}
+	if refusal {
+		return r.State == "rejected"
+	}
+	if proposed.Kind != effect.Kind || (req.Kind == "rule" && r.Reason != req.Reason) {
+		return false
+	}
+	// The same arguments may now refer to another account or page.
+	if req.Type == "approve" && (req.Name == "browser" || req.Name == "connector") {
+		return r.What == req.What
+	}
+	return true
+}
+
+func (s *Server) findWindAnswer(ctx context.Context, req *windAskReq, effect *windEffect, refusal bool) (string, windAnswer) {
+	res, spot := windResumeOf(ctx), windParkOf(ctx)
+	if res == nil || spot == nil {
+		return "", windAnswer{}
+	}
 	res.mu.Lock()
 	defer res.mu.Unlock()
-	if res.used {
-		return windAnswer{}, false
+	if res.closed {
+		return "", windAnswer{}
 	}
-	var ans windAnswer
-	ok := false
-	_ = s.withDecisions(func(st *decisionDir) error {
-		rec, err := st.load(res.id)
-		if err != nil || rec.ProposedEffect == nil || rec.ProposedEffect.Hash != hash || rec.Answer == nil {
-			return nil
+	scope, _ := ctx.Value(interactiveWindKey{}).(windTurnScope)
+	encID := ""
+	if enc := windEncarrecOf(ctx); enc != nil {
+		encID = enc.id()
+	}
+	owner := s.remindOwner()
+	base := s.decisionRec(res.id)
+	if !base.availableFor(owner, spot, scope.workspace, encID) {
+		return "", windAnswer{}
+	}
+	for _, id := range append(base.Resume.Prior, base.ID) {
+		if res.used[id] {
+			continue
 		}
-		ok = true
-		ans = *rec.Answer
-		switch rec.State {
-		case "approved":
-			if rec.Type == "approve" && rec.Applied {
-				ans.Approve = false // ja fet: cap segon efecte
-				return nil
-			}
-			rec.Applied = true
-			return st.save(rec)
-		case "rejected":
+		rec := base
+		if id != base.ID {
+			rec = s.decisionRec(id)
+		}
+		if !rec.availableFor(owner, spot, scope.workspace, encID) || !rec.answersWindEffect(req, effect, refusal) {
+			continue
+		}
+		ans := *rec.Answer
+		if rec.State == "rejected" {
 			ans.Approve = false
-		default:
-			ok = false
 		}
-		return nil
-	})
-	if ok {
-		res.used = true
+		if res.used == nil {
+			res.used = make(map[string]bool)
+		}
+		res.used[id] = true
+		return id, ans
 	}
-	return ans, ok
+	return "", windAnswer{}
 }
 
 // parkWindRun registra a la cua el run aparcat d'un xat en directe i ho
@@ -411,13 +541,58 @@ func (s *Server) noteParkedDecision(id, messageID string) *windDecisionRec {
 		if rec.Resume != nil {
 			rec.Resume.Committed = true
 		}
+		if err := st.save(rec); err != nil {
+			return err
+		}
 		out = rec
-		return st.save(rec)
+		return nil
 	})
 	if out != nil {
 		s.emitDecision(out)
 	}
 	return out
+}
+
+// A response can arrive after the thread was cleared, even after a restart.
+// A waiting message already posted to the thread must still be there.
+func (hist *windHistoryEntry) hasWindTarget(waitID string) bool {
+	hist.mu.RLock()
+	defer hist.mu.RUnlock()
+	return !hist.deleted && (waitID == "" || savedWindReply(hist.messages, waitID))
+}
+
+func (s *Server) windDecisionTarget(rec *windDecisionRec) bool {
+	return rec.Resume == nil || windHistoryFor(s, rec.Resume.Thread).hasWindTarget(rec.MessageID)
+}
+
+func (s *Server) sweepWindDecision(st *decisionDir, rec *windDecisionRec) bool {
+	if st.sweep(rec) {
+		return true
+	}
+	if rec.State != "pending" || rec.Owner != s.remindOwner() || s.windDecisionTarget(rec) {
+		return false
+	}
+	rec.State, rec.StateReason, rec.ResolvedAt = "expired", "thread", time.Now().UnixMilli()
+	_ = st.save(rec)
+	return true
+}
+
+// If the waiting message could not be committed, invalidate the card,
+// including an answer racing the failed commit, before releasing the turn.
+func (s *Server) abandonWindDecision(id string) {
+	var changed *windDecisionRec
+	_ = s.withDecisions(func(st *decisionDir) error {
+		rec, err := st.load(id)
+		if err != nil || rec.Owner != s.remindOwner() || rec.Applied || rec.MessageID != "" {
+			return err
+		}
+		rec.State, rec.StateReason, rec.ResolvedAt = "expired", "save", time.Now().UnixMilli()
+		changed = rec
+		return st.save(rec)
+	})
+	if changed != nil {
+		s.afterDecisionChange(changed)
+	}
 }
 
 // appendWindThread afegeix missatges al final del fil, encara que entremig
@@ -433,10 +608,13 @@ func (s *Server) appendWindThread(wind companion.Wind, hist *windHistoryEntry, m
 func (s *Server) appendWindThreadSettling(wind companion.Wind, hist *windHistoryEntry, waitID string, msgs ...llm.Message) error {
 	hist.mu.Lock()
 	defer hist.mu.Unlock()
+	if hist.deleted || (waitID != "" && !savedWindReply(hist.messages, waitID)) {
+		return errors.New("session no longer exists")
+	}
 	history := append([]llm.Message(nil), hist.messages...)
 	msgs = append([]llm.Message(nil), msgs...)
 	for i := range history {
-		if waitID != "" && history[i].ID == waitID && history[i].Role == "assistant" && history[i].Kind == "" {
+		if waitID != "" && history[i].ID == waitID && history[i].Role == "assistant" && (history[i].Kind == "" || history[i].Kind == windPendingKind) {
 			history[i].Kind = windProgressKind
 			// «Ha treballat 3 min · 1 pas» és del torn: passa a la resposta.
 			if n := len(msgs) - 1; n >= 0 && msgs[n].Role == "assistant" && msgs[n].Work == nil {
@@ -467,34 +645,36 @@ func (s *Server) windResumeExec(id string) runs.Executor {
 			return rec
 		}
 		rec := load()
-		if rec == nil || rec.Resume == nil {
+		if rec == nil || rec.Resume == nil || rec.Owner != s.remindOwner() {
 			return errors.New("decisió sense punt de represa")
 		}
 		wind, ok := s.winds.ByID(rec.Resume.Wind)
 		if !ok {
 			return fmt.Errorf("el vent %q ja no existeix", rec.Resume.Wind)
 		}
-		turn := windDirectTurn(s, wind.ID)
-		turn.Lock()
-		defer turn.Unlock()
-		if rec = load(); rec == nil || (rec.State != "approved" && rec.State != "rejected") {
+		unqueue := s.windTurnQueued("wind", wind.ID)
+		defer unqueue()
+		unlock, err := s.lockIdleWind(ctx, wind.ID)
+		if err != nil {
+			return runs.ErrCancelled
+		}
+		defer unlock()
+		if rec = load(); rec == nil || rec.Applied || rec.Resume == nil || rec.Resume.Wind != wind.ID || rec.Owner != s.remindOwner() ||
+			(rec.State != "approved" && rec.State != "rejected") || !s.windDecisionTarget(rec) {
 			return runs.ErrCancelled // substituïda o caducada mentrestant
 		}
 		if enc := rec.Resume.Encarrec; enc != "" {
 			// L'encàrrec continua en el seu propi carril, amb aquesta decisió.
-			if rec.State == "approved" {
-				s.grantEncarrec(enc, rec.Kind)
-			}
-			s.submitEncarrec(enc, rec.ID)
-			return nil
+			return s.submitEncarrec(enc, rec.ID)
 		}
 		hist := windHistoryFor(s, rec.Resume.Thread)
 		_ = s.Hub().appendEvent(events.Event{SessionID: run.Session, User: s.usuari(), RunID: int(run.ID), Kind: "run_started", Text: "torn reprès: decisió " + rec.ID})
 
 		tctx, cancel := withWindTurnClock(ctx)
 		defer cancel()
-		tctx, doneTurn := s.beginWindTurn("wind", wind.ID, tctx)
+		tctx, doneTurn := s.beginWindThreadTurn("wind", wind.ID, hist.name, tctx)
 		defer doneTurn()
+		unqueue()
 		tctx = s.interactiveWindCtx(s.withWindSteerKey(tctx, "wind", wind.ID))
 		if ws := strings.TrimSpace(rec.Resume.Workspace); ws != "" {
 			tctx = withWindWorkspaceScope(tctx, ws)
@@ -516,23 +696,41 @@ func (s *Server) windResumeExec(id string) runs.Executor {
 		}
 		p, role := s.windRoleRef()
 		res, err := windResumeLoop(s, tctx, p, role, emit, rec.Resume.Hist)
+		steerKey, _ := windSteerKeyOf(tctx)
+		defer func() {
+			if left := windSteerLeft(steerKey); len(left) > 0 {
+				s.appendWindUserMessages(wind, hist, left)
+			}
+		}()
+		userMsgs = append(userMsgs, windSteerTaken(steerKey)...)
 		if errors.Is(err, errWindParked) {
 			next := spot.parkedRec()
 			if next == nil {
 				return err
 			}
 			msgID := newMessageID()
-			msgs := append(userMsgs, llm.Message{Role: "assistant", Content: s.windWaitingText(next), Ts: time.Now().Unix(), ID: msgID})
-			if err := s.appendWindThread(wind, hist, msgs...); err != nil {
+			msgs := append(userMsgs, llm.Message{Role: "assistant", Kind: windPendingKind, Content: s.windWaitingText(next), Ts: time.Now().Unix(), ID: msgID})
+			if err := s.appendWindThreadSettling(wind, hist, rec.MessageID, msgs...); err != nil {
+				s.abandonWindDecision(next.ID)
 				return err
 			}
-			s.noteParkedDecision(next.ID, msgID)
+			if s.noteParkedDecision(next.ID, msgID) == nil {
+				s.abandonWindDecision(next.ID)
+				return errors.New("no s'ha pogut desar la decisió")
+			}
 			return runs.ErrWaitingUser
 		}
 		if err != nil {
 			if tornAturat(err) || ctx.Err() != nil {
 				return runs.ErrCancelled
 			}
+			note := s.windTurnFailedNote(err)
+			msgID := newMessageID()
+			msgs := append(userMsgs, llm.Message{Role: "assistant", Kind: turnErrorKind, ID: msgID, Ts: time.Now().Unix(), Content: note})
+			if saveErr := s.appendWindThreadSettling(wind, hist, rec.MessageID, msgs...); saveErr != nil {
+				return saveErr
+			}
+			recordWindNotice(s, wind, windNovetat{Source: "feina:decisio", MessageID: msgID, Text: note, Session: hist.name})
 			return err
 		}
 		reply := stripQuoteTrim(res.text)

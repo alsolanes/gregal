@@ -152,6 +152,44 @@ func TestAutoReviewTimeoutIMalformatSonAsk(t *testing.T) {
 	}
 }
 
+func TestAutoReviewNeedsOneCompleteGrant(t *testing.T) {
+	for _, s := range []string{
+		`Do not use {"decision":"allow","reason":"ok"}`,
+		`{"decision":"deny","decision":"allow","reason":"ok"}`,
+		`{"decision":"allow","Decision":"allow","reason":"ok"}`,
+		`{"decision":"allow","reason":"ok","other":"deny"}`,
+		`{"decision":"allow","reason":"ok"} but ask first`,
+		`{"decision":"allow"}`,
+	} {
+		if got := ParseReview(s); got.Decision != ReviewAsk {
+			t.Fatalf("%q: %+v", s, got)
+		}
+	}
+}
+
+func TestAutoReviewSeesFullEffectOrDoesNotRun(t *testing.T) {
+	srv, n, prompt := revisorFals(t, `{"decision":"allow","reason":"project test"}`, 0)
+	cfg := cfgRevisor(srv.URL)
+	check := func(raw string) ReviewDecision {
+		return Review(t.Context(), llm.New(), cfg, ReviewRequest{Task: "check", Call: cridaProva("a", "bash", raw)})
+	}
+	if d := check(bashArgs("echo " + strings.Repeat("x", 7000) + " END-ARGUMENT")); d.Decision != ReviewAllow || !strings.Contains(prompt.Load().(string), "END-ARGUMENT") {
+		t.Fatal("truncated review")
+	}
+	for _, raw := range []string{
+		bashArgs(strings.Repeat("x", 33<<10)),
+		`{"command":"one","Command":"two"}`, `{"headers":[{"api_key":"short"}]}`,
+		`{"command":"echo sk-` + strings.Repeat("x", 24) + `"}`,
+	} {
+		if d := check(raw); d.Decision != ReviewAsk {
+			t.Fatalf("expected fallback, got %+v", d)
+		}
+	}
+	if atomic.LoadInt32(n) != 1 {
+		t.Fatal("sent a sensitive or incomplete action to the reviewer")
+	}
+}
+
 func TestAutoReviewMaiVeuLesDenegades(t *testing.T) {
 	tools.TodoClear()
 	srv, n, _ := revisorFals(t, `{"decision":"allow","reason":"x"}`, 0)
@@ -185,11 +223,30 @@ func TestAutoReviewInactiuIAutonom(t *testing.T) {
 	auto.Seguent()
 	// En autònom el que no és una porta dura no passa pel revisor:
 	// s'executa.
-	auto.RepPas("", []llm.ToolCall{cridaProva("1", "bash", `{"command":"git reset --hard HEAD~1"}`)}, nil)
+	auto.RepPas("", []llm.ToolCall{cridaProva("1", "bash", `{"command":"git checkout -b prova"}`)}, nil)
 	if p := auto.Seguent(); p.Ordre != OrdreExecuta {
 		t.Fatalf("autònom ha d'executar sense preguntar: %v", p.Ordre)
 	}
 	if atomic.LoadInt32(n) != 0 {
 		t.Fatalf("crides inesperades al revisor: %d", *n)
+	}
+}
+
+func TestAutoReviewCannotGrantHardActions(t *testing.T) {
+	for _, mode := range []string{ModeCode, ModeAutonomous} {
+		for _, cmd := range []string{"git reset --hard HEAD~1", "git clean -df", "git push", "rm -rf *", "gh pr create --title proposal"} {
+			tn := NouTorn(OpcionsTorn{Cfg: cfgRevisor(""), Pol: DefaultPolicy(), Mode: mode, MaxSteps: 10,
+				Hist:       []llm.Message{{Role: "user", Content: "check changes"}},
+				AutoAprova: func() bool { return true }, Recordat: func(string, string) bool { return true },
+				Revisor: func(context.Context, ReviewRequest) ReviewDecision {
+					t.Fatal("hard permission reached reviewer")
+					return ReviewDecision{}
+				}})
+			tn.Seguent()
+			tn.RepPas("", []llm.ToolCall{cridaProva("hard", "bash", bashArgs(cmd))}, nil)
+			if next := tn.Seguent(); next.Ordre != OrdreAprova || !tn.Forcada("hard") {
+				t.Fatalf("%s %q: %v", mode, cmd, next.Ordre)
+			}
+		}
 	}
 }

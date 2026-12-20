@@ -36,6 +36,7 @@ import (
 
 	"gregal/internal/config"
 	"gregal/internal/llm"
+	"gregal/internal/redaction"
 	"gregal/internal/tools"
 )
 
@@ -516,6 +517,34 @@ type CallPlan struct {
 	Persona bool
 }
 
+// Providers can omit the object for argumentless tools. All supplied tool
+// parameters must be one complete object before any approval or side effect.
+func validToolArgs(args string) bool {
+	raw := strings.TrimSpace(args)
+	return raw == "" || raw[0] == '{' && redaction.ValidObject(raw)
+}
+
+// PlanInspection is the no-prompt path used by terminal and Telegram
+// planning. Return a result for each skipped call, including an unresolved ask.
+func PlanInspection(pol *Policy, calls []llm.ToolCall) []CallPlan {
+	plans := PlanCalls(pol, ModeInspect, nil, calls)
+	count := 0
+	for i := range plans {
+		p := &plans[i]
+		switch {
+		case p.Fixed != "":
+			continue
+		case p.Ask:
+			p.Fixed = "TOOL NOT AVAILABLE (read-only exploration): " + p.Reason
+		case count >= MaxCridesPerPas:
+			p.Fixed = deferredToolCall()
+		default:
+			count++
+		}
+	}
+	return plans
+}
+
 // PlanCalls aplica, en ordre i d'una sola manera per a tots els bucles, la
 // política i el detector de repeticions a les crides d'un pas. doom pot
 // ser nil (subagents). La pregunta (question) no es planifica: cada UI la
@@ -526,7 +555,7 @@ func PlanCalls(pol *Policy, mode string, doom *DoomTracker, calls []llm.ToolCall
 		// Arguments que no són JSON (tallats o mal escapats): cada eina en
 		// deia una cosa diferent («unexpected end of JSON input») i el model
 		// tornava a enviar el mateix. Res s'executa i se li diu què ha passat.
-		if raw := strings.TrimSpace(c.Function.Arguments); raw != "" && !json.Valid([]byte(raw)) {
+		if !validToolArgs(c.Function.Arguments) {
 			out[i] = CallPlan{Fixed: GuiaArgumentsTrencats(c.Function.Name), Reason: "arguments que no són JSON"}
 			continue
 		}
@@ -543,6 +572,10 @@ func PlanCalls(pol *Policy, mode string, doom *DoomTracker, calls []llm.ToolCall
 			continue
 		case "ask":
 			out[i] = CallPlan{Ask: true, Reason: reason, ForceAsk: persona, Persona: persona}
+		case "allow":
+		default:
+			out[i] = CallPlan{Fixed: "TOOL BLOCKED: no explicit permission", Reason: "no explicit permission"}
+			continue
 		}
 		if doom != nil && doom.Note(DoomSig(c.Function.Name, c.Function.Arguments)) {
 			out[i] = CallPlan{Fixed: DoomGuide, Reason: "repetida"}

@@ -177,7 +177,7 @@ func (m Model) avanca() (tea.Model, tea.Cmd) {
 			defer cancel()
 			// Lectures alhora, escriptures en ordre (agent.RunReadBatch).
 			res := agent.RunReadBatch(calls, nil, rebindToolResult, func(_ int, c llm.ToolCall) toolRes {
-				out, diff, imgs, err := execToolWithDiffCtx(ctx, cwd, c.Function.Name, c.Function.Arguments)
+				out, diff, imgs, err := execToolWithDiffCtx(p.ToolContext(ctx, c), cwd, c.Function.Name, c.Function.Arguments)
 				if err != nil {
 					out = "ERROR: " + err.Error()
 				}

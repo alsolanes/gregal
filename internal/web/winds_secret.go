@@ -49,7 +49,7 @@ func windSecretSpec() llm.ToolSpec {
 			"The value goes straight to an encrypted store and you NEVER see it: you get back a placeholder {{secret:<id>}}. " +
 			"Use the placeholder inside bash commands (at run time it becomes an environment variable and the value is masked in the output). " +
 			"Never ask for passwords or keys in plain chat, never repeat them, and never type passwords into web pages (logins in the browser are done by the person). " +
-			"If a secret with that id was already given, it is reused without asking again.",
+			"A saved value never has to be typed again. Use of the credential in a specific command requires approval.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -109,26 +109,14 @@ func (s *Server) windSecretCall(ctx context.Context, emit func(kind, text string
 	return secretUseText(a.ID), false
 }
 
-// storeSecretAnswer desa el valor d'una targeta «secret» pendent d'aquesta
-// persona. Torna fals si la decisió no és seva, no és un secret o ja no espera.
-func (s *Server) storeSecretAnswer(key, value string) (bool, error) {
-	var id string
-	_ = s.withDecisions(func(st *decisionDir) error {
-		cur, err := st.load(key)
-		if err != nil || cur.Owner != s.remindOwner() || cur.Type != "secret" {
-			return nil
-		}
-		st.sweep(cur) // una targeta caducada no desa res
-		if cur.State != "pending" {
-			return nil
-		}
-		id = cur.Name
-		return nil
-	})
-	if id == "" {
-		return false, nil
+func usesWindSecret(name, argsJSON string) bool {
+	if name != "bash" && name != "bash_background" {
+		return false
 	}
-	return true, s.secretVault().Put(s.remindOwner(), secretRefPrefix+id, []byte(value))
+	var a struct {
+		Command string `json:"command"`
+	}
+	return json.Unmarshal([]byte(argsJSON), &a) == nil && secretPlaceholder.MatchString(a.Command)
 }
 
 // withSecrets prepara una ordre de bash: cada {{secret:id}} es torna
@@ -136,7 +124,7 @@ func (s *Server) storeSecretAnswer(key, value string) (bool, error) {
 // també els valors, per tapar-los a la sortida. Un secret que no existeix és
 // un error clar per al model.
 func (s *Server) withSecrets(ctx context.Context, name, argsJSON string) (context.Context, string, []string, error) {
-	if (name != "bash" && name != "bash_background") || !strings.Contains(argsJSON, "{{") {
+	if !usesWindSecret(name, argsJSON) {
 		return ctx, argsJSON, nil, nil
 	}
 	var args map[string]any
@@ -189,7 +177,7 @@ var errSecretBackground error = secretBackgroundError{}
 func maskSecrets(out string, values []string) string {
 	sort.Slice(values, func(i, j int) bool { return len(values[i]) > len(values[j]) })
 	for _, v := range values {
-		if len(v) >= 4 {
+		if len(v) != 0 {
 			out = strings.ReplaceAll(out, v, "[secret]")
 		}
 	}
@@ -225,4 +213,3 @@ func (s *Server) handleWindSecrets(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "GET or DELETE", http.StatusMethodNotAllowed)
 	}
 }
-

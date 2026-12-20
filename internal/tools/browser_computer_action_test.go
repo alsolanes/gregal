@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -37,8 +38,14 @@ func (f *fakePage) Call(_ context.Context, method string, params any) (json.RawM
 			return val(`{"w":1000,"h":500,"sx":0,"sy":0,"ow":1000,"oh":580,"scw":1000,"sch":600}`)
 		case strings.Contains(expr, "getBoundingClientRect") && strings.Contains(expr, "secret"):
 			return val(f.field)
-		case strings.Contains(expr, "e.focus()"):
-			return val(true)
+		case strings.Contains(expr, jsFocusClear):
+			if strings.Contains(f.field, `"secret":true`) {
+				return val("blocked")
+			}
+			if f.field == "" {
+				return val("unfocused")
+			}
+			return val("ok")
 		case strings.Contains(expr, `? "1" : "0"`):
 			return val("1")
 		}
@@ -78,9 +85,12 @@ func TestComputerActionEmmascaraContrasenya(t *testing.T) {
 	got := recull(t)
 	f := &fakePage{field: `{"x":100,"y":50,"w":200,"h":40,"secret":true,"label":"Contrasenya"}`}
 	b := &Browser{t: f, actScope: "default"}
-	if _, err := b.Type("#pw", "hunter2-supersecret", false); err != nil {
-		t.Fatal(err)
+	if _, err := b.Type("#pw", "hunter2-supersecret", false); !errors.Is(err, ErrCredentialField) || f.typed != "" || len(got()) != 0 {
+		t.Fatalf("secret selector was not blocked: %v", err)
 	}
+	// Redaction is a second safeguard if an event ever carries a secret.
+	b.emitComputer(ComputerType, computerPoint{x: 200, y: 70, box: []float64{100, 50, 200, 40},
+		target: "Contrasenya", text: "hunter2-supersecret", secret: true})
 	list := got()
 	if len(list) != 1 {
 		t.Fatalf("accions: %d", len(list))
@@ -103,12 +113,27 @@ func TestComputerActionEmmascaraContrasenya(t *testing.T) {
 	if string(a.Shot) != "jpeg!" {
 		t.Fatalf("captura: %q", a.Shot)
 	}
-	// S'avisa abans d'escriure.
+	// A normal field still works and reports its action before typing.
+	f.field = `{"x":100,"y":50,"w":200,"h":40,"secret":false,"label":"Cerca"}`
+	if _, err := b.Type("#q", "hello", false); err != nil || f.typed != "hello" {
+		t.Fatalf("ordinary input failed: %v", err)
+	}
 	f.mu.Lock()
 	calls := strings.Join(f.calls, ",")
 	f.mu.Unlock()
-	if strings.Index(calls, "Page.captureScreenshot") > strings.Index(calls, "Input.insertText") {
+	if strings.Count(calls, "Input.insertText") != 1 || strings.LastIndex(calls, "Page.captureScreenshot") > strings.Index(calls, "Input.insertText") {
 		t.Fatalf("l'avís ha d'anar abans de l'acció: %s", calls)
+	}
+}
+
+func TestBrowserTypingRequiresConfirmedFieldWithoutRecorder(t *testing.T) {
+	for _, field := range []string{"", `{"secret":true}`} {
+		f := &fakePage{field: field}
+		b := &Browser{t: f}
+		out, err := b.Type("#field", "not-to-send", true)
+		if err == nil || f.typed != "" || out != "" || strings.Contains(err.Error(), "not-to-send") {
+			t.Fatalf("unverified input: %q, %v", out, err)
+		}
 	}
 }
 

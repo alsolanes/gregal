@@ -29,7 +29,7 @@ import java.net.UnknownHostException
  */
 
 /** Un missatge escrit sense connexió, pendent d'enviar. */
-data class OutboxItem(val wind: String, val text: String, val ts: Long)
+data class OutboxItem(val wind: String, val text: String, val ts: Long, val session: String = "")
 
 /** Un recordatori del servidor que el mòbil també vigila. */
 data class MirroredReminder(val id: String, val wind: String, val name: String, val at: Long, val text: String)
@@ -73,7 +73,7 @@ fun neverSent(e: Throwable?): Boolean {
     while (c != null && depth++ < 6) {
         val m = c.message.orEmpty()
         // Una resposta del servidor: la petició hi ha arribat.
-        if (m.startsWith("HTTP ")) return false
+        if (c is StreamLost || c is ApiException || m.startsWith("HTTP ")) return false
         when (c) {
             is ConnectException, is NoRouteToHostException, is UnknownHostException -> return true
             is SocketTimeoutException -> if (m.contains("connect", true)) return true
@@ -99,6 +99,7 @@ fun isUnreachable(e: Throwable?): Boolean {
     var depth = 0
     while (c != null && depth++ < 6) {
         when (c) {
+            is StreamLost -> return false
             is ConnectException, is NoRouteToHostException, is UnknownHostException -> return true
             // Només el temps d'espera de connexió: un torn llarg que ja corria no és «sense connexió».
             is SocketTimeoutException -> if ((c.message ?: "").contains("connect", true)) return true
@@ -147,16 +148,23 @@ object OfflineLogic {
      */
     fun announceBack(waiting: Int, awayMs: Long): Boolean = waiting > 0 || awayMs >= QUIET_MS
 
-    fun encodeChat(msgs: List<GregalViewModel.PetMsg>): String =
-        GregalJson.encodeToString(ListSerializer(SavedMsg.serializer()),
-            msgs.filter { !it.streaming && it.kind != "queued" && it.text.isNotBlank() }.takeLast(CHAT_KEEP).map { m ->
-                SavedMsg(m.from, m.text, m.speakerId, m.speakerName, m.ts, m.kind, m.parcial, m.id, m.doc)
-            })
+    fun encodeChat(msgs: List<GregalViewModel.PetMsg>, session: String = ""): String {
+        val saved = msgs.filter { !it.streaming && it.kind != "queued" && it.text.isNotBlank() }.takeLast(CHAT_KEEP).map { m ->
+            SavedMsg(m.from, m.text, m.speakerId, m.speakerName, m.ts, m.kind, m.parcial, m.id, m.doc)
+        }
+        return GregalJson.encodeToString(SavedPage.serializer(), SavedPage(session, saved))
+    }
 
-    fun decodeChat(raw: String?): List<GregalViewModel.PetMsg>? {
+    fun decodeChat(raw: String?) = decodePage(raw)?.second
+
+    fun decodePage(raw: String?): Pair<String, List<GregalViewModel.PetMsg>>? {
         if (raw.isNullOrBlank()) return null
         return try {
-            GregalJson.decodeFromString(ListSerializer(SavedMsg.serializer()), raw).map { o ->
+            // Older caches stored only the messages, without a thread.
+            val page = if (raw.trimStart().startsWith("["))
+                SavedPage("", GregalJson.decodeFromString(ListSerializer(SavedMsg.serializer()), raw))
+            else GregalJson.decodeFromString(SavedPage.serializer(), raw)
+            page.session to page.messages.map { o ->
                 GregalViewModel.PetMsg(o.from, o.text, o.speakerId, o.speakerName, parcial = o.parcial, ts = o.ts, kind = o.kind, id = o.id, doc = o.doc)
             }
         } catch (_: Exception) { null }
@@ -180,26 +188,26 @@ object OfflineLogic {
     }
 
     fun encodeOutbox(items: List<OutboxItem>): String =
-        GregalJson.encodeToString(ListSerializer(SavedOutbox.serializer()), items.map { SavedOutbox(it.wind, it.text, it.ts) })
+        GregalJson.encodeToString(ListSerializer(SavedOutbox.serializer()), items.map { SavedOutbox(it.wind, it.text, it.ts, it.session) })
 
     fun decodeOutbox(raw: String?): List<OutboxItem> = try {
         GregalJson.decodeFromString(ListSerializer(SavedOutbox.serializer()), raw ?: "[]").mapNotNull { o ->
-            if (o.text.isBlank() || o.wind.isBlank()) null else OutboxItem(o.wind, o.text, o.ts)
+            if (o.text.isBlank() || o.wind.isBlank()) null else OutboxItem(o.wind, o.text, o.ts, o.session)
         }.sortedBy { it.ts }
     } catch (_: Exception) { emptyList() }
 
     /** Afegeix a la cua conservant l'ordre d'escriptura (un reintent torna al seu lloc). */
     fun enqueue(items: List<OutboxItem>, item: OutboxItem): List<OutboxItem> =
-        (items.filterNot { it.wind == item.wind && it.ts == item.ts } + item).sortedBy { it.ts }
+        (items.filterNot { it.wind == item.wind && it.session == item.session && it.ts == item.ts } + item).sortedBy { it.ts }
 
     /** El següent a enviar de cada vent lliure: un per vent, el més antic. */
     fun nextToSend(items: List<OutboxItem>, busy: Set<String>): List<OutboxItem> =
         items.sortedBy { it.ts }.groupBy { it.wind }.filterKeys { it !in busy }.map { it.value.first() }
 
     /** L'historial que es mostra: el del servidor (o la còpia) i, al final, el que espera a sortir. */
-    fun withQueued(history: List<GregalViewModel.PetMsg>, outbox: List<OutboxItem>, wind: String): List<GregalViewModel.PetMsg> =
+    fun withQueued(history: List<GregalViewModel.PetMsg>, outbox: List<OutboxItem>, wind: String, session: String = ""): List<GregalViewModel.PetMsg> =
         history.filter { it.kind != "queued" } +
-            outbox.filter { it.wind == wind }.sortedBy { it.ts }.map { GregalViewModel.PetMsg("user", it.text, ts = it.ts, kind = "queued") }
+            outbox.filter { it.wind == wind && it.session == session }.sortedBy { it.ts }.map { GregalViewModel.PetMsg("user", it.text, ts = it.ts, kind = "queued") }
 
     fun encodeReminders(items: List<MirroredReminder>): String =
         GregalJson.encodeToString(ListSerializer(SavedReminder.serializer()), items.map { SavedReminder(it.id, it.wind, it.name, it.at, it.text) })
@@ -265,7 +273,10 @@ internal class SavedMsg(
 )
 
 @Serializable
-internal class SavedOutbox(val wind: String = "", val text: String = "", val ts: Long = 0L)
+internal class SavedPage(val session: String, val messages: List<SavedMsg>)
+
+@Serializable
+internal class SavedOutbox(val wind: String = "", val text: String = "", val ts: Long = 0L, val session: String = "")
 
 @Serializable
 internal class SavedReminder(val id: String = "", val wind: String = "", val name: String = "", val at: Long = 0L, val text: String = "")
@@ -294,8 +305,9 @@ class VentsOfflineStore(private val dir: File) {
     /** Quan es va desar la llista (ms), 0 si no n'hi ha. */
     fun savedAt(): Long = synchronized(LOCK) { file("winds.json").takeIf { it.isFile }?.lastModified() ?: 0L }
 
-    fun saveChat(wind: String, msgs: List<GregalViewModel.PetMsg>) = write("chat-${safe(wind)}.json", OfflineLogic.encodeChat(msgs))
-    fun chat(wind: String): List<GregalViewModel.PetMsg>? = OfflineLogic.decodeChat(read("chat-${safe(wind)}.json"))
+    fun saveChat(wind: String, msgs: List<GregalViewModel.PetMsg>, session: String = "") = write("chat-${safe(wind)}.json", OfflineLogic.encodeChat(msgs, session))
+    fun chatPage(wind: String) = OfflineLogic.decodePage(read("chat-${safe(wind)}.json"))
+    fun chat(wind: String) = chatPage(wind)?.second
 
     fun outbox(): List<OutboxItem> = OfflineLogic.decodeOutbox(read("outbox.json"))
     fun saveOutbox(items: List<OutboxItem>) = write("outbox.json", OfflineLogic.encodeOutbox(items))

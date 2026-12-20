@@ -4,12 +4,214 @@ import (
 	"context"
 	"errors"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"gregal/internal/config"
 	"gregal/internal/llm"
 )
+
+func TestWindTurnFailureAwayOnlyNotifiesAboutSavedErrors(t *testing.T) {
+	s := decisionServer(t, decisionModel(t))
+	orig := windLoopStream
+	t.Cleanup(func() { waitBackground(); windLoopStream = orig })
+	hist := windHistory(s, "xaloc")
+	cause := errors.New("upstream timeout at https://private.invalid")
+	remove := false
+	windLoopStream = func(s *Server, ctx context.Context, brief string, emit func(string, string), _ ...*routedRole) (exploracio, error) {
+		if remove {
+			wind, _ := s.winds.ByID("xaloc")
+			if err := s.clearWindHistory(wind, hist); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return exploracio{}, cause
+	}
+	send := func(detached bool) {
+		req := httptest.NewRequest("POST", "/api/winds/chat/stream", strings.NewReader(`{"wind":"xaloc","message":"digues bon dia"}`))
+		if detached {
+			ctx, cancel := context.WithCancel(req.Context())
+			cancel()
+			req = req.WithContext(ctx)
+		}
+		s.handleWindChatStream(httptest.NewRecorder(), req)
+	}
+	size := len(loadNovetats(s))
+	send(false)
+	if len(loadNovetats(s)) != size {
+		t.Fatal("notified the connected client twice")
+	}
+	send(true)
+	all := loadNovetats(s)
+	if len(all) != size+1 {
+		t.Fatalf("missing detached failure: %d -> %d", size, len(all))
+	}
+	n := all[len(all)-1]
+	hist.mu.RLock()
+	rows := append([]llm.Message(nil), hist.messages...)
+	hist.mu.RUnlock()
+	if n.Wind != "xaloc" || n.Source != replySource || n.Session != hist.name || !savedWindReply(rows, n.MessageID) ||
+		rows[len(rows)-1].Kind != turnErrorKind || strings.Contains(n.Text, "private.invalid") {
+		t.Fatalf("notice=%+v rows=%+v", n, rows)
+	}
+	cause = context.Canceled
+	send(true)
+	remove = true
+	cause = errors.New("failed after clearing the chat")
+	send(true)
+	if len(loadNovetats(s)) != size+1 {
+		t.Fatal("notification for an absent or stopped turn")
+	}
+}
+
+func TestWindResumeFailureSettlesAndNotifiesSameThread(t *testing.T) {
+	shortLive(t)
+	s := decisionServer(t, decisionModel(t))
+	windChat(t, s, "ESBORRA "+filepath.Join(t.TempDir(), "example"))
+	pend := pendingWindAsks(s)
+	if len(pend) != 1 {
+		t.Fatalf("pending: %+v", pend)
+	}
+	req := pend[0]
+	original := windResumeLoop
+	t.Cleanup(func() { waitBackground(); windResumeLoop = original })
+	windResumeLoop = func(_ *Server, _ context.Context, _ config.Provider, _ config.Role, _ func(string, string), _ []llm.Message) (exploracio, error) {
+		return exploracio{}, errors.New("provider timeout https://private.invalid")
+	}
+	if w := answerWindAsk(t, s, `{"key":"`+req.Key+`","approve":true}`); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	waitRun(t, s, req.RunID)
+	hist := windHistoryFor(s, req.Thread)
+	hist.mu.RLock()
+	defer hist.mu.RUnlock()
+	if len(hist.messages) != 3 || hist.messages[1].ID != req.MessageID || hist.messages[1].Kind != windProgressKind ||
+		hist.messages[2].Kind != turnErrorKind || strings.Contains(hist.messages[2].Content, "private.invalid") {
+		t.Fatalf("unexpected messages: %+v", hist.messages)
+	}
+	for _, n := range loadNovetats(s) {
+		if n.MessageID == hist.messages[2].ID && n.Session == req.Thread && n.Wind == req.Wind && n.Source == "feina:decisio" {
+			return
+		}
+	}
+	t.Fatal("resumed turn did not link the error")
+}
+
+func TestEncarrecFailedSaveNeverNotifiesOrClearsTheCheckpoint(t *testing.T) {
+	s := decisionServer(t, decisionModel(t))
+	wind, _ := s.winds.ByID("xaloc")
+	rec := &windEncarrecRec{ID: "enc-testpost", Thread: "company-xaloc", Wind: wind.ID, Owner: s.remindOwner(), State: encRunning,
+		Hist: []llm.Message{{Role: "user", Content: "work"}}}
+	run := encarrecRun{s: s, e: &windEncarrec{s: s, r: rec}, wind: wind, hist: &windHistoryEntry{name: rec.Thread, deleted: true}}
+	size := len(loadNovetats(s))
+	if done, err := run.end(encDone, "", "done", nil); !done || err == nil {
+		t.Fatal("lost save error")
+	}
+	after := run.e.snapshot()
+	if after.State != encFailed || after.MessageID != "" || len(after.Hist) == 0 || len(loadNovetats(s)) != size {
+		t.Fatalf("failed delivery: %+v", after)
+	}
+}
+
+func TestEncarrecNoHandoffWhenThreadCleared(t *testing.T) {
+	s := decisionServer(t, decisionModel(t))
+	wind, _ := s.winds.ByID("xaloc")
+	hist := windHistory(s, wind.ID)
+	orig := windLoopStream
+	t.Cleanup(func() { waitBackground(); windLoopStream = orig })
+	var id string
+	windLoopStream = func(_ *Server, ctx context.Context, _ string, _ func(string, string), _ ...*routedRole) (exploracio, error) {
+		e := windEncarrecOf(ctx)
+		if e == nil {
+			t.Fatal("no live task")
+		}
+		id = e.id()
+		if err := s.clearWindHistory(wind, hist); err != nil {
+			t.Fatal(err)
+		}
+		return exploracio{esgotat: true, parcial: true}, nil
+	}
+	size := len(loadNovetats(s))
+	raw := windChat(t, s, "Fes-me una app")
+	if id == "" || strings.Contains(raw, "\"background\"") || !strings.Contains(raw, "event: error") ||
+		s.loadEncarrec(id) != nil || s.runningEncarrecFor(wind.ID) != nil || len(loadNovetats(s)) != size {
+		t.Fatalf("unsaved task was queued: %q, %s", id, raw)
+	}
+	if got := threadText(s); got != "" {
+		t.Fatalf("cleared thread came back: %s", got)
+	}
+}
+
+func TestWindDecisionAfterClearingAndRestartCannotResume(t *testing.T) {
+	shortLive(t)
+	tracker := recordTools(t)
+	s := decisionServer(t, decisionModel(t))
+	wind, _ := s.winds.ByID("xaloc")
+	windChat(t, s, "ESBORRA "+filepath.Join(t.TempDir(), "example"))
+	pend := pendingWindAsks(s)
+	if len(pend) != 1 || pend[0].MessageID == "" {
+		t.Fatalf("pending: %+v", pend)
+	}
+	if err := s.clearWindHistory(wind, windHistory(s, wind.ID)); err != nil {
+		t.Fatal(err)
+	}
+	s = restartServer(t, s)
+	if w := answerWindAsk(t, s, `{"key":"`+pend[0].ID+`","approve":true}`); w.Code != 409 {
+		t.Fatalf("stale answer: %d", w.Code)
+	}
+	if len(pendingWindAsks(s)) != 0 || len(tracker.commands()) > 0 || threadText(s) != "" {
+		t.Fatal("abandoned action was resumed")
+	}
+}
+
+func TestEncarrecCannotResumeFromUnrelatedOrAppliedDecision(t *testing.T) {
+	shortLive(t)
+	tracker := recordTools(t)
+	s := decisionServer(t, decisionModel(t))
+	windChat(t, s, "Fes-me una app i abans ESBORRA "+filepath.Join(t.TempDir(), "example"))
+	pend := pendingWindAsks(s)
+	if len(pend) != 1 {
+		t.Fatalf("pending: %+v", pend)
+	}
+	dr := s.decisionRec(pend[0].ID)
+	task := s.loadEncarrec(dr.Resume.Encarrec)
+	if task == nil || task.State != encWaiting {
+		t.Fatal("no waiting task")
+	}
+	for _, bad := range []string{"", "d-missing", dr.ID} {
+		if run := s.startEncarrecRun(t.Context(), task.ID, bad); run != nil {
+			run.unregister()
+			run.doneTurn()
+			t.Fatalf("invalid decision: %q", bad)
+		}
+	}
+	dr.State = "approved"
+	dr.Answer = &windAnswer{Approve: true}
+	if err := s.withDecisions(func(st *decisionDir) error { return st.save(dr) }); err != nil {
+		t.Fatal(err)
+	}
+	if s.encarrecDecision(task, dr.ID) == nil {
+		t.Fatal("valid decision lost")
+	}
+	different := *task
+	different.Workspace += "other"
+	if s.encarrecDecision(&different, dr.ID) != nil {
+		t.Fatal("different workspace accepted")
+	}
+	different = *task
+	different.ID += "-other"
+	if s.encarrecDecision(&different, dr.ID) != nil {
+		t.Fatal("different task accepted")
+	}
+	if err := s.claimWindAnswers([]string{dr.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if s.encarrecDecision(task, dr.ID) != nil || len(tracker.commands()) != 0 {
+		t.Fatal("decision replayed")
+	}
+}
 
 // Un torn que falla deixa al fil el teu missatge, el que el vent ja havia
 // escrit i l'avís (kind error, fora del prompt); «Torna-ho a provar» amb el

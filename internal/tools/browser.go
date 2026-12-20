@@ -558,6 +558,7 @@ func CloseBrowser() {
 
 // CloseBrowserFor releases only the owning session's browser.
 func CloseBrowserFor(scope string) {
+	ForgetBrowserSites(scope)
 	browserMu.Lock()
 	b := browserSessions[scope]
 	if scope == "" {
@@ -741,7 +742,9 @@ func (b *Browser) Click(target string) (string, error) {
 	  if (!e) return "no hi és";
 	  e.scrollIntoView({block: 'center'});
 	  const r = e.getBoundingClientRect();
-	  return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, t: r.top, w: r.width, h: r.height, tag: e.tagName, text: (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 60)});
+	  const control = e.closest('button,a,[role=button],input[type=submit],input[type=button]') || e;
+	  const caption = control.matches('input[type=submit],input[type=button]') ? control.value : '';
+	  return JSON.stringify({x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, t: r.top, w: r.width, h: r.height, tag: e.tagName, text: (control.innerText || caption || control.getAttribute('aria-label') || '').trim().slice(0, 100)});
 	})()`, jsonStr(sel)))
 	if err != nil {
 		return "", err
@@ -754,6 +757,9 @@ func (b *Browser) Click(target string) (string, error) {
 	}
 	if json.Unmarshal([]byte(res), &pos) != nil {
 		return "", fmt.Errorf("browser: %s", res)
+	}
+	if needsHandoff(target) || needsHandoff(pos.Text) {
+		return "", errPersonalControl
 	}
 	b.emitComputer(ComputerClick, computerPoint{x: pos.X, y: pos.Y, box: []float64{pos.L, pos.T, pos.W, pos.H}, target: firstNonEmpty(pos.Text, strings.ToLower(pos.Tag))})
 	abansURL, _ := b.evalString("location.href")
@@ -782,25 +788,29 @@ func (b *Browser) Click(target string) (string, error) {
 
 // Type escriu text en un camp (el buida abans) i, si cal, prem Enter.
 func (b *Browser) Type(target, text string, enter bool) (string, error) {
+	return b.typeSelector(target, text, true, enter)
+}
+
+func (b *Browser) typeSelector(target, text string, clear, enter bool) (string, error) {
 	sel, err := b.resolTarget(target)
 	if err != nil {
 		return "", err
 	}
-	if _, err := b.eval(fmt.Sprintf(`(() => {
+	if err := inputReady(b.evalString(fmt.Sprintf(`(() => {
 	  const e = document.querySelector(%s);
 	  if (!e) throw new Error("no hi és");
-	  e.scrollIntoView({block: 'center'});
-	  e.focus();
-	  if ('value' in e) { e.value = ''; e.dispatchEvent(new Event('input', {bubbles: true})); }
-	  else if (e.isContentEditable) { e.textContent = ''; }
-	  return true;
-	})()`, jsonStr(sel))); err != nil {
+	  return (%s).call(e, %t);
+	})()`, jsonStr(sel), jsFocusClear, clear))); err != nil {
 		return "", err
 	}
 	if f, ok := b.selectorField(sel); ok {
 		b.emitComputer(ComputerType, computerPoint{x: f.X + f.W/2, y: f.Y + f.H/2, box: f.box(), target: f.Label, text: text, secret: f.Secret})
 	}
-	if _, err := b.call("Input.insertText", map[string]any{"text": text}); err != nil {
+	if text == "" && clear {
+		if err := b.Press("Backspace"); err != nil {
+			return "", err
+		}
+	} else if _, err := b.call("Input.insertText", map[string]any{"text": text}); err != nil {
 		return "", err
 	}
 	if enter {
@@ -880,6 +890,20 @@ func BrowserAction(ctx context.Context, action string, args map[string]any) (str
 	return BrowserActionFor(ctx, "", action, args)
 }
 
+// AgentBrowserAction is the model-facing entry point. Read-only callers
+// without an interactive reviewer can only perform an already permitted read.
+func AgentBrowserAction(ctx context.Context, scope, action string, args map[string]any) (string, []string, error) {
+	r, ok := ctx.Value(browserReviewKey{}).(BrowserReview)
+	if !ok {
+		r = ReviewBrowser(scope, args, false)
+		if r.Decision != "allow" || !BrowserCallSegura(args) {
+			return "", nil, fmt.Errorf("browser: this action needs approval in a live conversation")
+		}
+		ctx = r.WithContext(ctx)
+	}
+	return BrowserActionFor(ctx, scope, action, args)
+}
+
 func BrowserActionFor(ctx context.Context, scope, action string, args map[string]any) (string, []string, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -893,6 +917,11 @@ func BrowserActionFor(ctx context.Context, scope, action string, args map[string
 	// La persona té el control (B3): l'agent espera, no actua ni captura.
 	if err := waitBrowserControl(ctx, scope); err != nil {
 		return "", nil, err
+	}
+	if r, reviewed := ctx.Value(browserReviewKey{}).(BrowserReview); reviewed {
+		if err := r.validate(ReviewBrowser(scope, a, r.autonomous)); err != nil {
+			return "", nil, err
+		}
 	}
 	if action == "close" {
 		CloseBrowserFor(scope)
@@ -916,22 +945,18 @@ func BrowserActionFor(ctx context.Context, scope, action string, args map[string
 	actx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	ctx = actx
-	b, hosts, out, imgs, retry, err := browserRun(ctx, scope, action, a, args)
+	b, grant, out, imgs, retry, err := browserRun(ctx, scope, action, a)
 	// El panell de l'app d'escriptori ha desaparegut (la finestra s'ha
 	// recarregat o ha passat de Codi a Vents: el webview és nou) i cap ordre
 	// no ha arribat a la pàgina: es torna a obrir el panell i es repeteix un
 	// cop. Abans l'acció fallava amb «the app browser pane was closed», el
 	// panell nou es quedava en blanc i el model sovint ho deixava córrer.
 	if retry && ctx.Err() == nil {
-		b, hosts, out, imgs, _, err = browserRun(ctx, scope, action, a, args)
+		b, grant, out, imgs, _, err = browserRun(ctx, scope, action, a)
 	}
 	if err == nil {
-		// Executar ja és el permís (l'usuari ho ha aprovat o no calia):
-		// el lloc queda permès per a aquesta sessió (browser_gate.go).
-		if b.mode == BrowserModeChrome || !BrowserCallSegura(args) {
-			for _, h := range hosts {
-				allowSite(scope, h)
-			}
+		if grant != "" {
+			allowSite(browserSiteScope{session: scope, chrome: b.mode == BrowserModeChrome}, grant)
 		}
 		if n := b.takeNote(); n != "" {
 			out = "Note: " + n + "\n\n" + out
@@ -945,14 +970,23 @@ func BrowserActionFor(ctx context.Context, scope, action string, args map[string
 // browserRun obre (o reprèn) el navegador de scope i hi fa l'acció. retry
 // diu que ha fallat perquè el panell de l'app ja no hi era abans que cap
 // ordre arribés a la pàgina: repetir-la és segur.
-func browserRun(ctx context.Context, scope, action string, a browserArgs, args map[string]any) (b *Browser, hosts []string, out string, imgs []string, retry bool, err error) {
-	b, err = GetBrowserWant(scope, wantFromArgs(scope, a))
+func browserRun(ctx context.Context, scope, action string, a browserArgs) (b *Browser, grant string, out string, imgs []string, retry bool, err error) {
+	want := wantFromArgs(scope, a)
+	approved, reviewed := ctx.Value(browserReviewKey{}).(BrowserReview)
+	if reviewed && approved.site.chrome != (want == BrowserModeChrome) {
+		return nil, "", "", nil, false, errBrowserDestinationChanged
+	}
+	b, err = GetBrowserWant(scope, want)
 	if err != nil {
-		return nil, nil, "", nil, false, err
+		return nil, "", "", nil, false, err
 	}
 	// El context del pas viu al browser: totes les crides CDP posteriors
 	// (navigate, read, click…) queden limitades pel topall del pas.
 	b.mu.Lock()
+	if b.actx != nil {
+		b.mu.Unlock()
+		return b, "", "", nil, false, fmt.Errorf("browser: another action is still running in this session")
+	}
 	b.actx = ctx
 	b.actScope = scope
 	b.mu.Unlock()
@@ -963,10 +997,19 @@ func browserRun(ctx context.Context, scope, action string, a browserArgs, args m
 		b.mu.Unlock()
 	}()
 	sent, app := appSent(b)
-	hosts = callHosts(b.host(), args)
+	site := browserSiteScope{session: scope, chrome: b.mode == BrowserModeChrome}
+	if reviewed {
+		grant, err = b.confirmBrowserReview(approved, site, a)
+	} else {
+		r := reviewBrowserAt(site, b, b.host(), a, false)
+		grant, err = r.grant, r.validate(r)
+	}
+	if err != nil {
+		return b, "", "", nil, false, err
+	}
 	out, imgs, err = browserDo(b, action, a, false)
 	retry = err != nil && app && appPaneLostUntouched(b, sent)
-	return b, hosts, out, imgs, retry, err
+	return b, grant, out, imgs, retry, err
 }
 
 // takeNote torna la nota pendent (un sol cop).

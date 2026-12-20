@@ -93,10 +93,7 @@ var reDigitsDoom = regexp.MustCompile(`[0-9]+`)
 
 // normSig normalitza una signatura: dígits → # i tall a la plantilla.
 func normSig(sig string) string {
-	// Reading numbered files or successive offsets is ordinary progress.
-	// Keep the complete arguments here; exact repeats still trip Note.
 	if strings.HasPrefix(sig, "read\x00") || strings.HasPrefix(sig, "mcp_") {
-		// MCP: les consultes difereixen sovint al final (group_by, filtres).
 		return sig
 	}
 	// Escriure a fitxers amb noms numerats no és un bucle: `pas1.txt`,
@@ -115,6 +112,18 @@ func normSig(sig string) string {
 	return s
 }
 
+// Numbers identify distinct files, filters, pages and browser controls.
+// Run the query. If it actually yields identical nonempty output, NoteOutCall
+// can still advise a change of strategy after seeing the results.
+func requestSignature(sig string) string {
+	name, _, _ := strings.Cut(sig, "\x00")
+	switch name {
+	case "glob", "grep", "symbols", "browser", "web_fetch", "web_search", "gh_pr", "gh_issue":
+		return sig
+	}
+	return normSig(sig)
+}
+
 func (d *DoomTracker) Note(sig string) bool {
 	// Esperar un procés de fons és el patró oficial (bash_background +
 	// polls de bash_output amb els mateixos arguments): comptar-lo com a
@@ -129,7 +138,7 @@ func (d *DoomTracker) Note(sig string) bool {
 		d.lastSig = sig
 		d.count = 1
 	}
-	if n := normSig(sig); n == d.lastNorm {
+	if n := requestSignature(sig); n == d.lastNorm {
 		d.normCount++
 	} else {
 		d.lastNorm = n

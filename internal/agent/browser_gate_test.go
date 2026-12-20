@@ -14,6 +14,40 @@ func browserCall(id, args string) llm.ToolCall {
 	return c
 }
 
+func TestExecutionSessionFollowsTheReviewedTurn(t *testing.T) {
+	for _, tool := range []string{"browser", "bash", "bash_background", "bash_output", "bash_kill", "delegate"} {
+		turn := tornProva(ModeCode, 10)
+		turn.o.Sessio = "tg:fixture-a"
+		p := turn.pas(Pas{Ordre: OrdreExecuta})
+		ctx := p.ToolContext(t.Context(), cridaProva("1", tool, "{}"))
+		if got := executionSession(ctx, "", tool); got != turn.o.Sessio {
+			t.Fatalf("%s would run in %q", tool, got)
+		}
+		if got := executionSession(ctx, "explicit", tool); got != "explicit" {
+			t.Fatalf("overrode explicit session for %s", tool)
+		}
+	}
+}
+
+func TestTornBrowserReviewIsBoundToOneProposal(t *testing.T) {
+	turn := tornProva(ModeCode, 10)
+	turn.o.Sessio = "fixture"
+	first := browserCall("shared", `{"action":"open","url":"https://one.example.org","chrome":true}`)
+	second := browserCall("shared", `{"action":"open","url":"https://two.example.org","chrome":true}`)
+	turn.browserGate(first, &CallPlan{})
+	turn.browserGate(second, &CallPlan{})
+	p := turn.pas(Pas{Ordre: OrdreExecuta})
+	if len(p.browserReviews) != 2 || p.browserReviews[browserCallKey(first)].Reason == p.browserReviews[browserCallKey(second)].Reason {
+		t.Fatal("two browser proposals shared an approval")
+	}
+	// No network call can be made with the wrong destination.
+	ctx := p.ToolContext(t.Context(), first)
+	_, _, err := tools.AgentBrowserAction(ctx, "fixture", "open", map[string]any{"action": "open", "url": "https://two.example.org", "chrome": true})
+	if err == nil || !strings.Contains(err.Error(), "changed since review") {
+		t.Fatalf("changed browser action accepted: %v", err)
+	}
+}
+
 func TestTornBrowserGate(t *testing.T) {
 	defer tools.ForgetBrowserSites("gate-test")
 	tr := &Torn{o: OpcionsTorn{Sessio: "gate-test", Mode: ModeCode, Pol: DefaultPolicy()}}

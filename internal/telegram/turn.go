@@ -433,7 +433,7 @@ bucle:
 				o, handled, err := checklist.exec(c.Function.Name, c.Function.Arguments)
 				var imgs []string
 				if !handled {
-					o, imgs, err = agent.ExecCtx(tctx, "", b.dirOf(st), c.Function.Name, c.Function.Arguments)
+					o, imgs, err = agent.ExecCtx(p.ToolContext(tctx, c), "", b.dirOf(st), c.Function.Name, c.Function.Arguments)
 				}
 				if err != nil {
 					o = agent.ErrorAmbSortida(err, o)

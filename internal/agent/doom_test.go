@@ -33,6 +33,26 @@ func TestDoomReadsAllowNumberedFilesAndPagination(t *testing.T) {
 	}
 }
 
+func TestDoomKeepsNumberedTargetsAndSearchFilters(t *testing.T) {
+	for tool, pattern := range map[string]string{
+		"glob":      `{"dir":"src","pattern":"*%d.go"}`,
+		"grep":      `{"dir":"src","pattern":"field","glob":"table%d.go"}`,
+		"web_fetch": `{"url":"https://example.org/page/%d"}`,
+		"browser":   `{"action":"click","target":"e%d"}`,
+	} {
+		var d DoomTracker
+		for i := 1; i <= 12; i++ {
+			if d.Note(DoomSig(tool, fmt.Sprintf(pattern, i))) {
+				t.Fatalf("%s blocked new target %d", tool, i)
+			}
+		}
+		same := DoomSig(tool, fmt.Sprintf(pattern, 12))
+		if d.Note(same) || !d.Note(same) {
+			t.Fatalf("%s should still stop the third identical call", tool)
+		}
+	}
+}
+
 // Variant amb comptador (repro8 → repro11, cossos diferents): doom a la 4a.
 func TestDoomDifusComptador(t *testing.T) {
 	var d DoomTracker

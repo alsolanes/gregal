@@ -652,8 +652,10 @@
   const dest=turnFor(turns,state.active).turn.destination;input.value='';state.draft='';
   state.history.push({from:'user',text,steer:true,optimistic:true});state.toEnd=true;paintHistory();pinChatEnd();paintSend(composer?.querySelector('.vw-send'));
   const body=dest.legacyWind?{kind:'wind',id:dest.wind,text}:{kind:'rotllana',id:dest.id,text};
-  const r=await root.api('/api/winds/steer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>null);
-  if(!r||!r.ok)queueAfter(dest.id,[text]);
+  const path=dest.legacyWind?'/api/winds/steer?session='+encodeURIComponent(dest.id):'/api/winds/steer';
+  const r=await root.api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>null);
+  if(r?.status===409){queueAfter(dest.id,[text]);if(!turns.has(dest.id))sendAfter(dest.id);}
+  else if(!r?.ok&&state.active?.id===dest.id)fail(new Error(t("No he pogut confirmar si el torn ha rebut la indicació. No l'he repetida.","I couldn't confirm delivery of the guidance. It hasn't been sent again.")));
  }
  // El que no ha arribat a temps: s'envia com a missatge nou quan acaba el torn.
  function queueAfter(thread,texts){state.after=(state.after||[]).concat(texts.filter(Boolean).map(text=>({thread,text})));}
@@ -938,7 +940,11 @@
   if(!turn.started||turn.cancelSent||turn.finished)return;
   turn.cancelSent=true;
   const destination=turn.destination;
-  try{await call('/api/winds/cancel','POST',destination.legacyWind?{wind:destination.wind}:{rotllana:destination.id});}
+  try{
+   const url=destination.legacyWind?'/api/winds/cancel?session='+encodeURIComponent(destination.id):'/api/winds/cancel';
+   const status=await call(url,'POST',destination.legacyWind?{wind:destination.wind}:{rotllana:destination.id});
+   if(status.aturat===false)throw new Error(t("El torn no s'ha aturat.","The turn was not stopped."));
+  }
   catch(error){turn.cancelSent=false;turn.stopping=false;paintSend(composer?.querySelector('.vw-send'));throw error;}
  }
  async function streamChat(destination,text,turn,progress={}){
@@ -946,9 +952,19 @@
   if(turn.stopping)return {cancelat:true};
   // Una proposta («choices») la continua qui l'ha feta, també en una conversa en grup.
   // «Continua» (turn.cont): reprèn l'última resposta parcial amb pressupost nou, sense missatge nou.
-  if(turn.cont){const payload=destination.legacyWind?{wind:destination.wind,session:destination.id,message:'',continue:true}:{rotllana:destination.id,message:'',continue:true,...(turn.cont.wind?{wind:turn.cont.wind}:{})};return readTurn(destination,turn,progress,await root.api(destination.legacyWind?'/api/winds/chat/stream':'/api/winds/rotllana/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}));}
-  const payload=destination.legacyWind?{wind:destination.wind,session:destination.id,message:text,...(state.tempesta?{tempesta:true}:{}),...(state.pickedModel?{model:state.pickedModel}:{})}:{rotllana:destination.id,message:text,...((state.replyOnce||state.replyTo)?{wind:state.replyOnce||state.replyTo}:{})};state.replyOnce=null;
-  return readTurn(destination,turn,progress,await root.api(destination.legacyWind?'/api/winds/chat/stream':'/api/winds/rotllana/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}));
+  const payload=destination.legacyWind
+   ? {wind:destination.wind,session:destination.id,message:turn.cont?'':text,...(turn.cont?{continue:true}:{}),
+      ...(!turn.cont&&state.tempesta?{tempesta:true}:{}),...(state.pickedModel?{model:state.pickedModel}:{})}
+   : {rotllana:destination.id,message:turn.cont?'':text,...(turn.cont?{continue:true}:{}),
+      ...((turn.cont?turn.cont.wind:state.replyOnce||state.replyTo)?{wind:turn.cont?turn.cont.wind:state.replyOnce||state.replyTo}:{})};
+  if(!turn.cont)state.replyOnce=null;
+  let response;
+  try {
+   response=await root.api(destination.legacyWind?'/api/winds/chat/stream':'/api/winds/rotllana/stream',
+     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  } catch(error) {turn.lost=true;throw error;}
+  if([408,502,503,504].includes(response?.status)||(response?.ok&&!response.body))turn.lost=true;
+  return readTurn(destination,turn,progress,response);
  }
  async function readTurn(destination,turn,progress,response){
   // El motiu del servidor (model que ja no hi és, conversa que no existeix, colla ocupada): abans sempre «No s’ha pogut iniciar».
@@ -957,7 +973,7 @@
   // El servidor envia un «ping» cada 10 s. Si en 45 s no arriba res, la connexió és morta (el mòbil ha adormit la pàgina,
   // ha caigut la wifi): es deixa de llegir i la conversa es torna a obrir. Abans es quedava «Treballant…» fins a recarregar.
   let quiet=0;const every=typeof setInterval==='function'?setInterval:null,stopEvery=typeof clearInterval==='function'?clearInterval:()=>{};const watchdog=every?every(()=>{if(++quiet>=9){turn.lost=true;stopEvery(watchdog);reader.cancel().catch(()=>{});}},5000):0;
-  try{while(true){const chunk=await reader.read();quiet=0;if(chunk.done)break;buffer+=decoder.decode(chunk.value,{stream:true}).replace(/\r\n/g,'\n');let end;
+  try{while(true){let chunk;try{chunk=await reader.read();}catch(e){if(result)break;turn.lost=true;throw e;}quiet=0;if(chunk.done)break;buffer+=decoder.decode(chunk.value,{stream:true}).replace(/\r\n/g,'\n');let end;
    while((end=buffer.indexOf('\n\n'))>=0){const frame=buffer.slice(0,end);buffer=buffer.slice(end+2);const lines=frame.split('\n'),kind=lines.find(l=>l.startsWith('event:'))?.slice(6).trim(),raw=lines.filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n');if(!raw)continue;const data=JSON.parse(raw);
     if(kind==='phase'||(kind==='activity'&&data.phase==='learning')){turn.started=true;if(turn.stopping)stopChat(turn).catch(fail);}
     if(kind==='error'&&data.cancelat){result=data;continue;}
@@ -975,6 +991,7 @@
     // A group voice finished and is already saved: show it in place before the next voice starts.
     if(kind==='reply'){if(Array.isArray(data.history)){progress.history=data.history;const pp=pendingOf(destination.id);if(pp){pp.text='';pp.said=[];}if(state.view==='chat'&&state.active?.id===destination.id){state.history=data.history;paintHistory();}}continue;}
     const pending=pendingOf(destination.id);if(!pending)continue;
+    if(kind==='refocus'||(kind==='activity'&&data.phase==='refocusing')){pending.text='';pending.reveal={};pending.status='';schedulePending();}
     // El que el vent diu abans de cridar eines («Buscaré…») es queda a la vista, discret, fins que arriba la
     // resposta (el servidor també el desa al fil, wind_narration.go). Abans cada fase nova l'esborrava.
     if(kind==='token'||kind==='trace'||kind==='tempesta'||kind==='phase')pending.lastEvent=Date.now();
@@ -990,8 +1007,8 @@
    }
    if(buffer.length>1000000)throw new Error(t('La resposta és massa gran.','The response is too large.'));
   }}finally{stopEvery(watchdog);if(!result){try{await reader.cancel();}catch{}}reader.releaseLock();}
-  if(!result&&turn.lost)throw new Error(t('S’ha perdut la connexió amb el servidor. La resposta pot continuar allà: torno a obrir la conversa.','Lost the connection to the server. The answer may still be going on there: reopening the conversation.'));
-  if(!result)throw new Error(t('La connexió s’ha interromput abans d’acabar.','The connection ended before the response was complete.'));return result;
+  if(!result){turn.lost=true;throw new Error(t("He perdut la connexió. Comprovo el fil sense tornar a enviar la petició.","Lost the connection. Checking the chat without sending the request again."));}
+  return result;
  }
  // La portada d'inici, com a l'Android (VentsStart.kt) i com Claude o ChatGPT: les cares dels vents,
  // la salutació, el compositor i les converses recents. Cada tema nou és una conversa nova amb
@@ -1779,12 +1796,12 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   renderNav();
  }
  async function answerAsk(a, body) {
-  if (answering.has(a.key) || !state.asks.some(item => item.key === a.key)) return false;
+  if (answering.has(a.key) || !state.asks.some(item => item.key === a.key && item.revision === a.revision)) return false;
   const chat = state.active?.id;
   answering.add(a.key);
   paintAsks();
   try {
-   await call('/api/winds/answer', 'POST', {key: a.key, ...body});
+   await call('/api/winds/answer', 'POST', {key: a.key, ...(a.revision ? {revision: a.revision} : {}), ...body});
   } catch (error) {
    answering.delete(a.key);
    paintAsks();
@@ -1797,22 +1814,38 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   answering.delete(a.key);
   updateAsk(a.key);
   if (chat !== state.active?.id) return false;
-  if (body.approve !== false || body.answer) watchResumed(a);
+  if (askHere(a)) watchResumed(a);
   return true;
  }
  // Una decisió d'un torn aparcat (B4) el reprèn al servidor, fora d'aquesta pàgina: el fil diu que treballa
  // i, quan arriba el missatge (la resposta o una altra pregunta), l'ensenya. Amb el torn en directe no cal.
  // També en obrir un fil amb un torn en vol (inflight, winds_inflight.go): «Treballant…» fins que el servidor diu que ha acabat.
- function watchResumed(a){const chat=state.active;if(!chat||state.view!=='chat'||turns.has(chat.id))return;const before=state.history.length;const pending={thread:chat.id,wind:a.wind||null,phase:'working',text:'',resumed:true,enc:!!a.enc};
+ function watchResumed(a){
+  const chat=state.active;
+  if(!chat||state.view!=='chat'||turns.has(chat.id)||(a.thread&&a.thread!==chat.id))return;
+  const lastReply=h=>[...h].reverse().find(m=>m.from!=='user'&&!['memory','doc','progress','steer','debate'].includes(m.kind)&&!m.relatedRunId);
+  const before=lastReply(state.history);
+  const pending={thread:chat.id,wind:a.wind||null,phase:'working',text:'',resumed:true,enc:!!a.enc};
   updateProgress(pending,a.progress);
   const turn=a.inflight?{destination:chat,started:true}:null;
   turns.set(chat.id,{thread:chat.id,key:turn?turnKeyOf(chat):'',pending,turn});paintWorking();paintSend(composer?.querySelector('.vw-send'));paintPending();let n=0;
   const mine=()=>turns.get(chat.id)?.pending===pending;
   const done=()=>{if(mine()){turns.delete(chat.id);paintWorking();paintSend(composer?.querySelector('.vw-send'));paintPending();}};
   const tick=async()=>{if(state.active?.id!==chat.id||!mine()){done();return;}
-   try{const url=chat.legacyWind?'/api/winds/chat?'+new URLSearchParams(chat.id?{wind:chat.wind,session:chat.id}:{wind:chat.wind}):'/api/winds/rotllana?rotlla='+encodeURIComponent(chat.id);const data=await call(url);if(!mine())return;pending.syncLost=false;updateProgress(pending,data.progress);const h=data.history||[];if(a.inflight?data.inflight===false:(h.length>before&&h[h.length-1]?.from!=='user')){if(mine()){turns.delete(chat.id);paintWorking();paintSend(composer?.querySelector('.vw-send'));}state.history=h;paintHistory();paintPending();loadAsks();return;}}catch{pending.syncLost=true;}
-   if(!a.inflight&&n>=360)done();else if(mine())setTimeout(tick,++n<360?2500:10000);};
-  setTimeout(tick,1500);}
+   try{
+    const url=chat.legacyWind?'/api/winds/chat?'+new URLSearchParams(chat.id?{wind:chat.wind,session:chat.id}:{wind:chat.wind}):'/api/winds/rotllana?rotlla='+encodeURIComponent(chat.id);
+    const data=await call(url);
+    if(!mine()||state.view!=='chat'||state.active?.id!==chat.id||(chat.legacyWind&&data.session&&data.session!==chat.id)){done();return;}
+    pending.syncLost=false;updateProgress(pending,data.progress);
+    const h=data.history||[], last=lastReply(h);
+    const changed=last&&(last.text!==before?.text || (last.id&&last.id!==before?.id));
+    if(a.inflight?data.inflight===false:changed){
+     done();state.history=h;paintHistory();paintPending();loadAsks();return;
+    }
+   }catch{pending.syncLost=true;}
+   if(!a.inflight&&n>=100)done();else if(mine())setTimeout(tick,++n<6?2500:n<21?6000:12000);
+  };
+  setTimeout(tick,1000);}
  // Visor de l'ordinador (B3): la finestra s'obre al clic (si no, el navegador la bloqueja) i després hi va el testimoni d'un sol ús.
  async function openComputer(handoff){const win=root.open('about:blank','gregal-ordinador');try{const r=await call('/api/ordinador/viewer','POST',{handoff:handoff||'',control:!!handoff});const lang=ca()?'ca':'en';if(win)win.location.href=r.url+(r.url.includes('?')?'&':'?')+'lang='+lang;}catch(e){if(win)win.close();const m=String(e&&e.message||'');if(/no computer|another account|unknown computer/.test(m))fail(new Error(t("El teu compte encara no té cap ordinador configurat. Les feines que en necessiten esperen fins que n'hi hagi.",'No computer is set up for your account yet. Tasks that need it wait until there is one.')));else if(/no_viewer|no remote viewer/.test(m))openLocalComputer();else fail(e);}}
  // Mode local (sense VM ni noVNC): l'ordinador de Gregal és el navegador d'aquest servidor; es veu en directe
@@ -2357,13 +2390,14 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
     suggestOther(sentTo,text,data.suggest);
     if(data.failed?.length)state.notice={thread:sentTo.id,text:t('No han pogut completar el torn: ','Could not complete the turn: ')+data.failed.join(', ')+(data.failed_reason?' · '+root.gregalFriendlyRunError(data.failed_reason):'')};
    }
-  }catch(error){if(sentTo)state.cheer={thread:sentTo.id,kind:'shrug'};
+  }catch(error){if(sentTo&&!turn.lost)state.cheer={thread:sentTo.id,kind:'shrug'};
    if(!sentTo||!current()){restore();throw error;}
    // 128: al fil obert, el torn que no arriba el diu el vent mateix, amb «Torna-ho a provar»; el teu missatge s'hi queda.
    // Si un vent del grup ja ha respost, el servidor ja té el missatge: tornar-lo a enviar ho tornaria a demanar a tot el grup.
    if(progress.history)state.history=progress.history;
    // Connexió perduda: el servidor ja té el missatge i hi pot estar treballant; no es torna a enviar.
-   state.failed={thread:sentTo.id,text,wind:pending.wind,reason:error.message,retry:!progress.history&&!turn.lost};}
+   if(turn.lost)state.notice={thread:sentTo.id,text:t("Comprovo si el torn ha acabat. No he repetit la petició.","Checking whether the turn finished. The request hasn't been sent again.")};
+   else state.failed={thread:sentTo.id,text,wind:pending.wind,reason:error.message,retry:!progress.history};}
   finally{
    turn.finished=true;if(sentTo&&turns.get(sentTo.id)?.turn===turn)turns.delete(sentTo.id);busyDots();
    // Acabat el torn, la fila deixa de treballar de seguida; el servidor en dona el títol i l'hora de debò.

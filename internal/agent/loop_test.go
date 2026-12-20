@@ -34,6 +34,96 @@ func TestFailedBrowserBatchRetainsMarkedState(t *testing.T) {
 
 func allowAll(string, string) (string, string) { return "allow", "" }
 
+func TestLoopInterruptionNeedsGuidanceAndNeverRunsObsoleteCalls(t *testing.T) {
+	for _, tc := range []struct {
+		guide bool
+		want  string
+		calls int
+		err   error
+	}{{false, "", 1, ErrStepInterrupted}, {true, "corrected", 2, nil}} {
+		guide := tc.guide
+		calls := 0
+		pending := false
+		l := Loop{MaxSteps: 1, BeforeStep: func(h []llm.Message) []llm.Message {
+			if pending && guide {
+				pending = false
+				return append(h, llm.Message{Role: "user", Content: "correction"})
+			}
+			return h
+		}, Step: func(ctx context.Context, h []llm.Message) (string, []llm.ToolCall, error) {
+			calls++
+			if calls > 2 {
+				t.Fatal("unbounded interrupt retry")
+			}
+			if calls == 1 {
+				pending = true
+				return "obsolete", []llm.ToolCall{mkCall("old", "write", "{}")}, ErrStepInterrupted
+			}
+			if !guide || h[len(h)-1].Content != "correction" {
+				t.Fatalf("step without guidance: %v", h)
+			}
+			return "corrected", nil, nil
+		}, Decide: func(string, string) (string, string) {
+			t.Fatal("obsolete proposal requested permission")
+			return "deny", ""
+		}}
+		out, h, err := l.Run(t.Context(), "task")
+		if out != tc.want || calls != tc.calls || !errors.Is(err, tc.err) {
+			t.Fatalf("guide=%t, out %q, calls %d, err %v", guide, out, calls, err)
+		}
+		for _, m := range h {
+			if m.Content == "obsolete" || len(m.ToolCalls) != 0 {
+				t.Fatal("superseded call saved")
+			}
+		}
+	}
+}
+
+func TestLoopRequiresExplicitAllow(t *testing.T) {
+	for _, decision := range []string{"ask", "unknown", "", "deny", "nil"} {
+		t.Run(decision, func(t *testing.T) {
+			l := Loop{RunTool: func(context.Context, string, string) (string, []string, error) {
+				t.Error("ran a call without an explicit allow")
+				return "", nil, nil
+			}}
+			if decision != "nil" {
+				l.Decide = func(string, string) (string, string) { return decision, "pending" }
+			}
+			msgs, err := l.lot(t.Context(), nil, []llm.ToolCall{mkCall("w", "write", "{}")}, &DoomTracker{})
+			if err != nil || len(msgs) == 0 || !strings.HasPrefix(msgs[0].Content, "TOOL BLOCKED:") || msgs[0].ToolCallID != "w" {
+				t.Fatalf("missing blocked result: %v %v", msgs, err)
+			}
+		})
+	}
+}
+
+func TestLoopDoesNotPromptForSuppressedCall(t *testing.T) {
+	asked := 0
+	l := Loop{Decide: func(string, string) (string, string) {
+		asked++
+		return "deny", "declined"
+	}}
+	_, err := l.lot(t.Context(), nil, []llm.ToolCall{
+		mkCall("a", "write", "{}"), mkCall("b", "write", "{}"), mkCall("c", "write", "{}"),
+	}, &DoomTracker{})
+	// Each viable call has its own decision. The third is suppressed.
+	if err != nil || asked != 2 {
+		t.Fatalf("asked %d times: %v", asked, err)
+	}
+}
+
+func TestLoopAndPlanRejectIncompleteCallsBeforeReview(t *testing.T) {
+	for _, args := range []string{`{"path":`, `null`, `["x"]`, `{}{}`, `"file"`} {
+		l := Loop{Decide: func(string, string) (string, string) { t.Fatal("reviewed invalid arguments"); return "deny", "" }}
+		calls := []llm.ToolCall{mkCall("w", "write", args)}
+		msgs, err := l.lot(t.Context(), nil, calls, &DoomTracker{})
+		plans := PlanCalls(DefaultPolicy(), ModeCode, nil, calls)
+		if err != nil || len(msgs) != 1 || msgs[0].Content != GuiaArgumentsTrencats("write") || plans[0].Fixed != msgs[0].Content || plans[0].Ask {
+			t.Fatalf("mismatched result %q: %v %v %v", args, msgs, plans, err)
+		}
+	}
+}
+
 // Stepper fals: primer demana read, després respon final.
 func fakeTwoStep(t *testing.T) Stepper {
 	t.Helper()
@@ -225,8 +315,11 @@ func TestDecideModes(t *testing.T) {
 	if d, _ := p.Decide("chat", "bash", `{"command":"ls"}`); d != "allow" {
 		t.Fatalf("chat bash segur=%s", d)
 	}
-	if d, _ := p.Decide("chat", "bash", `{"command":"go build ./..."}`); d != "allow" {
-		t.Fatalf("chat bash compila=%s", d)
+	// A build may create artifacts and run compilers. Keep it in Act.
+	for _, mode := range []string{ModeChat, ModeGoal, ModePlan, ModeInspect} {
+		if d, _ := p.Decide(mode, "bash", `{"command":"go build ./..."}`); d != "deny" {
+			t.Fatalf("%s bash compila=%s, volia deny", mode, d)
+		}
 	}
 	if d, _ := p.Decide("chat", "bash", `{"command":"npm install x"}`); d != "deny" {
 		t.Fatalf("chat bash no segur=%s, volia deny", d)

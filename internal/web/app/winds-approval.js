@@ -21,7 +21,8 @@
     }
     const what = String(a.what || '').trim();
     const full = String(a.detail || what);
-    const edit = /^(write|edit|patch)\s+(.+)$/.exec(what);
+    const external = a.name === 'connector' || a.name === 'gh_pr_create' || String(a.name || '').startsWith('mcp_');
+    const edit = !external && /^(write|edit|patch)\s+(.+)$/.exec(what);
     if (edit) {
       const { file, dir } = locationOf(edit[2]);
       const q =
@@ -32,6 +33,17 @@
       return { q, sub, preview: { kind: 'doc', main: file, sub: dir, brief: file } };
     }
     function question() {
+      if (a.name === 'browser' && full.trimStart().startsWith('{')) {
+        return { q: t('Vols que faci aquest pas al navegador?', 'Shall I take this step in the browser?'), sub: what };
+      }
+      if (external) {
+        const q = a.name === 'connector'
+          ? t('Vols fer aquesta acció amb el compte connectat?', 'Allow this action on the connected account?')
+          : a.name === 'gh_pr_create'
+            ? t('Vols obrir aquesta sol·licitud de canvis a GitHub?', 'Open this pull request on GitHub?')
+            : t('Vols executar aquesta acció externa?', 'Allow this external action?');
+        return { q, sub: a.name === 'gh_pr_create' ? '' : what };
+      }
       switch (a.kind) {
         case 'delete': {
           const { file, dir } = locationOf(deletionTarget(what));
@@ -44,6 +56,14 @@
             ),
           };
         }
+        case 'discard':
+          return { q: t('Vols descartar aquests canvis?', 'Discard these changes?'), sub: t('Es pot perdre feina local.', 'Local work may be lost.') };
+        case 'credential':
+          return { q: t('Vols permetre aquest accés a una credencial?', 'Allow this access to a credential?'), sub: '' };
+        case 'browser':
+          return { q: t('Vols que faci aquest pas al navegador?', 'Shall I take this step in the browser?'), sub: '' };
+        case 'external':
+          return { q: t('Vols executar aquesta acció externa?', 'Allow this external action?'), sub: '' };
         case 'install':
           return {
             q: t('Vols que instal·li programari?', 'Shall I install software?'),

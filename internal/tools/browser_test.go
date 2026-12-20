@@ -133,8 +133,8 @@ func (f *fakeCDP) avalua(expr string) any {
 		return ""
 	case strings.Contains(expr, "getBoundingClientRect") && strings.Contains(expr, "JSON.stringify({x:"):
 		return `{"x":10,"y":20,"tag":"BUTTON","text":"Envia"}`
-	case strings.Contains(expr, "e.focus()"):
-		return true
+	case strings.Contains(expr, jsFocusClear):
+		return "ok"
 	case strings.Contains(expr, "history.back()"):
 		return nil
 	}

@@ -20,8 +20,8 @@ import org.junit.runner.RunWith
 
 /**
  * La bombolla que s'escriu en directe no ha de tremolar: fotograma a
- * fotograma, la resposta no es mou amunt i avall ni s'encongeix. Reprodueix
- * el fil de Vents (la pregunta a dalt i la resposta a sota, amb una fase
+ * fotograma, un cop la persona ha arrossegat la llista, la resposta no
+ * es mou ni s'encongeix. Reprodueix el fil de Vents (amb una fase
  * d'eina pel mig) amb un streaming a trossos com el del servidor.
  */
 @RunWith(AndroidJUnit4::class)
@@ -62,7 +62,7 @@ class StreamingSmoothDeviceTest {
         ui.setContent {
             list = rememberLazyListState()
             follow = rememberChatFollow(list, "fixture", msgs.indexOfLast { it.from == "user" })
-            LazyColumn(Modifier.fillMaxSize(), state = list,
+            LazyColumn(Modifier.fillMaxSize().keepChatEnd(follow).testTag("thread"), state = list,
                 contentPadding = PaddingValues(12.dp)) {
                 items(msgs.size, key = { it }) { idx ->
                     val m = msgs[idx]
@@ -70,22 +70,32 @@ class StreamingSmoothDeviceTest {
                         WindBubble(m, Color(0xFF3A7BD5))
                     }
                 }
-                chatReserve(follow)
             }
         }
         repeat(10) { ui.mainClock.advanceTimeByFrame() }
-        // Envia: la pregunta puja a dalt.
+        // El fil segueix el final fins que la persona el mou.
         follow.send()
         msgs = history + GregalViewModel.PetMsg("user", "Com va la memòria cau?")
         repeat(60) { ui.mainClock.advanceTimeByFrame() }
         val asked = history.size
-        assertEquals("la pregunta queda a dalt", asked, list.firstVisibleItemIndex)
-        val pinned = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+        ui.runOnIdle {
+            assertEquals(asked, list.layoutInfo.visibleItemsInfo.last().index)
+            assertFalse(list.canScrollForward)
+        }
         // Trossos de ~14 caràcters cada 3 fotogrames (~50 ms), com arriben del servidor;
         // a mig camí, una fase d'eina tanca el text com a missatge i en comença un altre.
         val chunks = reply.chunked(14)
         val toolAt = chunks.size / 3
-        var sent = 0
+        var sent = 14
+        msgs = msgs + GregalViewModel.PetMsg("pet", chunks.take(sent).joinToString(""), streaming = true)
+        repeat(30) { ui.mainClock.advanceTimeByFrame() }
+        ui.runOnIdle { assertFalse("segueix la resposta en directe", list.canScrollForward) }
+        ui.onNodeWithTag("thread").performTouchInput {
+            swipe(center, center.copy(y = center.y + height * 0.13f), durationMillis = 850)
+        }
+        repeat(60) { ui.mainClock.advanceTimeByFrame() }
+        ui.runOnIdle { assertTrue("el dit ha aturat el seguiment", follow.dragged && list.canScrollForward) }
+        val pinned = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
         var frame = 0
         val tops = mutableListOf<Float>()
         val heights = mutableListOf<Float>()
@@ -108,6 +118,7 @@ class StreamingSmoothDeviceTest {
                 tops += b.top; heights += b.height
             }
         }
+        assertTrue("la resposta ha de ser visible durant la prova", tops.isNotEmpty())
         val moves = (1 until tops.size).count { kotlin.math.abs(tops[it] - tops[it - 1]) > 0.5f }
         val shrinks = (1 until heights.size).count { heights[it] < heights[it - 1] - 0.5f }
         Log.i("StreamSmooth", "frames=${tops.size} moves=$moves shrinks=$shrinks")

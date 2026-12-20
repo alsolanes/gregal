@@ -596,6 +596,18 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         var modelPicker by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { vm.loadModels() }
         val pickedModel = chatModels[wind.id].orEmpty()
+        if (isBusy && canSend && !starting && threadAsks.isEmpty() && resolveMention(field.text, winds)?.let { it.id != wind.id } != true) {
+            TextButton(onClick = {
+                val correction = field.text.trim()
+                if (correction.isNotEmpty()) {
+                    sent()
+                    vm.sendSteer(wind.id, correction, rotllana = false, interrupt = true)
+                    field = TextFieldValue("")
+                }
+            }, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                Text(if (lang == "en") "Redirect this turn now" else "Redirigeix el torn ara")
+            }
+        }
         if (starting) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(24.dp), color = Sea)
         } else VentsComposer(lang, field, { field = it }, tr(lang, "app.company.windChatHint", wind.name), canSend,

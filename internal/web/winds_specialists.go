@@ -360,13 +360,19 @@ func (s *Server) windAskOnceAs(parent context.Context, wind companion.Wind, msg 
 // demanat al seu xat) i en torna la resposta. L'encàrrec i la resposta
 // queden a la conversa del vent, així la persona ho pot seguir des del mòbil.
 func (s *Server) windDelegate(parent context.Context, wind companion.Wind, task string, by companion.Wind) (string, string, error) {
-	hist := windHistory(s, wind.ID)
-	turn := windDirectTurn(s, wind.ID)
-	turn.Lock()
-	defer turn.Unlock()
 	if err := parent.Err(); err != nil {
 		return "", "", err
 	}
+	turn := windDirectTurn(s, wind.ID)
+	busy := errors.New("this specialist is already working on another task. Leave that task running and continue without this delegation")
+	if !turn.TryLock() {
+		return "", "", busy
+	}
+	defer turn.Unlock()
+	if s.windTurnBusy("wind", wind.ID) || s.runningEncarrecFor(wind.ID) != nil {
+		return "", "", busy
+	}
+	hist := windHistory(s, wind.ID)
 	hist.mu.RLock()
 	if hist.deleted && hist.name != "company-"+wind.ID {
 		hist.mu.RUnlock()
@@ -386,7 +392,7 @@ func (s *Server) windDelegate(parent context.Context, wind companion.Wind, task 
 	if b := linkBaseOf(parent); b != "" {
 		ctx = context.WithValue(ctx, linkBaseKey{}, b)
 	}
-	ctx, doneTurn := s.beginWindTurn("wind", wind.ID, ctx)
+	ctx, doneTurn := s.beginWindThreadTurn("wind", wind.ID, hist.name, ctx)
 	defer doneTurn()
 	ctx = s.windDocsCtx(s.interactiveWindCtx(ctx))
 	msg := handoffTag + task

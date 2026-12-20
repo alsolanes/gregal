@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -143,26 +144,29 @@ func (m Model) planStepMsg(msg agentStepMsg) (tea.Model, tea.Cmd) {
 		return m.finishPlan(msg.content), nil
 	}
 	var execs []llm.ToolCall
-	for _, c := range msg.calls {
+	plans := agent.PlanInspection(m.policy, msg.calls)
+	for i, c := range msg.calls {
 		m.push(toolCallLine(c.Function.Name, c.Function.Arguments))
-		dec, reason := m.policy.Decide(agent.ModeInspect, c.Function.Name, c.Function.Arguments)
-		switch dec {
-		case "deny":
-			m.push(toolResultLine(c.Function.Name, T("plan.noDisponible")+reason, true))
+		if blocked := plans[i].Fixed; blocked != "" {
+			m.push(toolResultLine(c.Function.Name, T("plan.noDisponible")+blocked, true))
 			m.planHist = append(m.planHist, llm.Message{
-				Role: "tool", Content: "TOOL NOT AVAILABLE WHILE PLANNING: " + reason,
+				Role: "tool", Content: "TOOL NOT AVAILABLE WHILE PLANNING: " + blocked,
 				ToolCallID: c.ID, Name: c.Function.Name,
 			})
-		default:
+		} else {
 			execs = append(execs, c)
 		}
 	}
 	if len(execs) > 0 {
 		m.busy = true
 		m.status = fmt.Sprintf(T("plan.explorant"), m.planSteps)
+		ctx, cancel := context.WithCancel(context.Background())
+		m.cancel, m.cancelRequested = cancel, false
+		ctx = agent.WithToolSession(ctx, "tui")
 		return m, func() tea.Msg {
+			defer cancel()
 			res := agent.RunReadBatch(execs, nil, rebindToolResult, func(_ int, c llm.ToolCall) toolRes {
-				out, imgs, err := agent.ExecIn("", m.cwd, c.Function.Name, c.Function.Arguments)
+				out, imgs, err := agent.ExecCtx(ctx, "", m.cwd, c.Function.Name, c.Function.Arguments)
 				if err != nil {
 					out = "ERROR: " + err.Error()
 				}

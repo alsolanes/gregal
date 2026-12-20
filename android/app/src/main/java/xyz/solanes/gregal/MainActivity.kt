@@ -25,6 +25,13 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.style.TextOverflow
@@ -308,6 +315,40 @@ class Prefs(val ctx: Context) {
     }
 }
 
+/** Mentre es comprova el compte només es pot llegir la còpia d'aquest avís.
+ * La conversa normal i les accions esperen la connexió, com sempre. */
+@Composable
+private fun ConnectingNotice(dest: NotificationDestination, lang: String) = key(dest) {
+    val ctx = LocalContext.current
+    val page by produceState<List<GregalViewModel.PetMsg>>(emptyList()) {
+        val saved = NoticePage.forTap(ctx.cacheDir, dest.originId, dest.session, dest.messageId)
+        if (NotificationOrigins.current(Prefs(ctx))?.id == dest.originId) value = saved.orEmpty()
+    }
+    GregalBg {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Text(tr(lang, "app.work.reconnecting"), color = Muted, fontSize = GregalSize.small)
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Sea)
+            val at = page.indexOfLast { it.id == dest.messageId }
+            if (at < 0) ChatSkeleton(Sea, Modifier.fillMaxSize())
+            else {
+                val list = rememberLazyListState(initialFirstVisibleItemIndex = at)
+                LazyColumn(Modifier.fillMaxSize().padding(top = 12.dp), state = list,
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
+                    items(at + 1) { index ->
+                        val m = page[index]
+                        val mine = m.from == "user"
+                        // Cap enllaç, previsualització activa ni botó abans d'autenticar.
+                        Text(if (mine) m.text else windVisibleText(m.text, false), color = Ink,
+                            style = GregalType.chatBody, modifier = Modifier.fillMaxWidth().padding(
+                                start = if (mine) 44.dp else 0.dp, end = if (mine) 0.dp else 20.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private val vm: GregalViewModel by viewModels()
 
@@ -400,8 +441,12 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.runtime.mutableStateOf(false)
                 }
                 val pairing by vm.phonePairing.collectAsState()
+                val opening by vm.openingNotice.collectAsState()
                 if (pairing != null) {
                     PhonePairingScreen(vm, lang, pairing!!)
+                } else if (!connected && invite == null && opening != null && !conn.local &&
+                    opening?.originId == conn.notificationOrigin().id) {
+                    ConnectingNotice(opening!!, lang)
                 } else if (!connected || invite != null) {
                     PairingScreen(vm, prefs, intro = false)
                 } else if (!skipped && ((conn.local && prefs.setupLocalModel) ||

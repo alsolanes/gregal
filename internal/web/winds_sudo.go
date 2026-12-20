@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"strconv"
 	"sync"
 	"time"
@@ -263,53 +262,3 @@ func (sudoExpiredError) Error() string {
 }
 
 var errSudoExpired error = sudoExpiredError{}
-
-// storeSecretOrSudo desa el valor d'un formulari segur: la contrasenya de
-// sudo a la bústia en memòria («given»), qualsevol altre secret al magatzem
-// xifrat («saved»). code: 0 bé, 404 caducada o desconeguda, 500 sense desar.
-func (s *Server) storeSecretOrSudo(key, value string) (string, int) {
-	if handled, ok := s.storeSudoAnswer(key, value); handled {
-		if !ok {
-			return "", http.StatusNotFound
-		}
-		return "given", 0
-	}
-	ok, err := s.storeSecretAnswer(key, value)
-	if err != nil {
-		return "", http.StatusInternalServerError
-	}
-	if !ok {
-		return "", http.StatusNotFound
-	}
-	return "saved", 0
-}
-
-// storeSudoAnswer porta la contrasenya d'una targeta de sudo pendent i
-// esperada en directe a la bústia en memòria (mai al magatzem). handled
-// fals: la decisió no és de sudo i el secret segueix el camí normal.
-func (s *Server) storeSudoAnswer(key string, value string) (handled, ok bool) {
-	_ = s.withDecisions(func(st *decisionDir) error {
-		cur, err := st.load(key)
-		if err != nil || cur.Type != "secret" || cur.Kind != windSudoKind {
-			return nil
-		}
-		handled = true
-		if cur.Owner != s.remindOwner() {
-			return nil
-		}
-		st.sweep(cur)
-		if cur.State != "pending" {
-			return nil
-		}
-		windLiveAsks.Lock()
-		_, live := windLiveAsks.m[cur.ID]
-		windLiveAsks.Unlock()
-		if !live {
-			return nil // ningú no l'espera: no es guarda
-		}
-		putSudoPassword(cur.ID, []byte(value))
-		ok = true
-		return nil
-	})
-	return handled, ok
-}

@@ -18,7 +18,7 @@ import (
 // handleExec llista (GET) o engega (POST) processos de la sessió.
 func (s *Server) handleExec(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		writeJSON(w, map[string]any{"procs": agent.Procs().List(s.id)})
+		writeJSON(w, map[string]any{"procs": agent.Procs().ListForSession(s.id)})
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -65,7 +65,7 @@ func (s *Server) policyBashDeny() []string {
 
 // handleExecOutput retorna les línies noves (from = última vista).
 func (s *Server) handleExecOutput(w http.ResponseWriter, r *http.Request) {
-	p := agent.Procs().Get(r.URL.Query().Get("id"))
+	p := agent.Procs().GetForSession(s.id, r.URL.Query().Get("id"))
 	if p == nil {
 		http.Error(w, "procés desconegut", 404)
 		return
@@ -77,7 +77,7 @@ func (s *Server) handleExecOutput(w http.ResponseWriter, r *http.Request) {
 
 // handleExecStream envia la sortida en viu per SSE (events "line" i "end").
 func (s *Server) handleExecStream(w http.ResponseWriter, r *http.Request) {
-	p := agent.Procs().Get(r.URL.Query().Get("id"))
+	p := agent.Procs().GetForSession(s.id, r.URL.Query().Get("id"))
 	if p == nil {
 		http.Error(w, "procés desconegut", 404)
 		return
@@ -120,7 +120,7 @@ func (s *Server) handleExecKill(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cal un id", 400)
 		return
 	}
-	if !agent.Procs().Kill(req.ID) {
+	if !agent.Procs().KillForSession(s.id, req.ID) {
 		http.Error(w, "procés desconegut", 404)
 		return
 	}

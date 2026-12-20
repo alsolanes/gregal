@@ -45,9 +45,12 @@ func TestSendFilePolitica(t *testing.T) {
 		{"fora del projecte pregunta", pol, ModeCode, filepath.Join(fora, "dades.csv"), "ask"},
 		{"escapada amb .. pregunta", pol, ModeCode, filepath.Join(proj, "..", filepath.Base(fora), "dades.csv"), "ask"},
 		{"fora pregunta també a xat", pol, ModeChat, filepath.Join(fora, "dades.csv"), "ask"},
-		{"dins passa també a xat", pol, ModeChat, apk, "allow"},
+		{"un enllaç públic en mode xat requereix confirmació", pol, ModeChat, apk, "ask"},
 		{"consulta no pregunta: fora es denega", pol, ModeInspect, filepath.Join(fora, "dades.csv"), "deny"},
-		{"consulta dins passa", pol, ModeInspect, apk, "allow"},
+		{"consulta no publica ni fitxers del projecte", pol, ModeInspect, apk, "deny"},
+		{"un pla no publica", pol, ModePlan, apk, "deny"},
+		{"la definició d'un objectiu no publica", pol, ModeGoal, apk, "deny"},
+		{"una regla general no deixa publicar durant la consulta", &Policy{ProjectDir: proj, Tools: map[string]string{"send_file": "allow"}}, ModeInspect, apk, "deny"},
 		{"amb poders de servidor fora continua preguntant", &Policy{ProjectDir: proj, ServerPowers: true}, ModeCode, filepath.Join(fora, "dades.csv"), "ask"},
 		{"sense projecte pregunta", &Policy{}, ModeCode, filepath.Join(fora, "dades.csv"), "ask"},
 		{"autònom dins passa", pol, ModeAutonomous, apk, "allow"},
@@ -74,6 +77,9 @@ func TestSendFilePolitica(t *testing.T) {
 		})
 	}
 	// For sol (el que fan servir els torns sense mode) diu el mateix.
+	if d, _, personal := pol.DecideAmbPersona(ModeChat, "send_file", sendArgs(apk)); d != "ask" || !personal {
+		t.Fatal("a chat attachment must be approved personally")
+	}
 	if d, _ := pol.For("send_file", sendArgs(filepath.Join(fora, "x.zip"))); d != "ask" {
 		t.Fatalf("For fora: %s", d)
 	}

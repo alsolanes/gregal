@@ -1,9 +1,10 @@
 package agent
 
 import (
-	"os"
-
 	"encoding/json"
+	"os"
+	"strings"
+
 	"gregal/internal/config"
 	"gregal/internal/tools"
 )
@@ -95,6 +96,28 @@ func GuiaArgumentsTrencats(name string) string {
 	return "INVALID ARGUMENTS: the arguments of your call to " + name + " are not valid JSON (cut off or badly escaped), so nothing ran. Make the call again with one complete JSON object. If the content is long (a whole file), send it in smaller parts: the first part with write, then the rest with write and append: true."
 }
 
+// ConfiguredTool reports explicit non-shell decisions, also for the
+// server-only tools which handle a live user interaction themselves.
+func (p *Policy) ConfiguredTool(name, argsJSON string) (string, string, bool) {
+	// An app's launch command runs in a persistent shell. Even an explicit
+	// grant for app cannot relax a denial for that same shell command.
+	if name == "app" && actionOf(argsJSON) == "start" {
+		if d, why := p.shellDecision("bash_background", argsJSON, false); d == "deny" {
+			return d, why, true
+		}
+	}
+	if p != nil && name != "bash" && name != "bash_background" {
+		if d, why, ok := p.ruleDecision(name, argsJSON); ok {
+			return d, why, true
+		}
+		switch d := p.Tools[name]; d {
+		case "allow", "ask", "deny":
+			return d, "permissions del config", true
+		}
+	}
+	return "", "", false
+}
+
 // For aplica overrides del config i després la base.
 func (p *Policy) For(name, argsJSON string) (string, string) {
 	// remind la registra el servidor (els vents): no és nativa ni MCP, però
@@ -110,16 +133,8 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 			return "deny", why
 		}
 	}
-	if p != nil && name != "bash" && name != "bash_background" {
-		if d, why, ok := p.ruleDecision(name, argsJSON); ok {
-			return d, why
-		}
-		if d, ok := p.Tools[name]; ok {
-			switch d {
-			case "allow", "ask", "deny":
-				return d, "permissions del config"
-			}
-		}
+	if d, why, ok := p.ConfiguredTool(name, argsJSON); ok {
+		return d, why
 	}
 	if lookup {
 		return "allow", ""
@@ -141,15 +156,11 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 	case "screenshot":
 		// Tota la pantalla hi posa el que hi hagi obert (correu, xats):
 		// es pregunta. Una finestra o l'emulador, no.
-		var a struct {
-			Target string `json:"target"`
-		}
-		_ = json.Unmarshal([]byte(argsJSON), &a)
 		// Una pàgina (un .html del projecte o un localhost) es fotografia en
 		// un Chrome propi sense res més obert: és com llegir-la. Abans
 		// preguntava com la pantalla sencera, i un treballador de l'equip o
 		// un encàrrec es quedava esperant un permís que ningú no veia.
-		if a.Target == "window" || a.Target == "android" || a.Target == "page" {
+		if scopedScreenshot(argsJSON) {
 			return "allow", ""
 		}
 		return "ask", "screenshot: captures the whole screen, whatever is open"
@@ -164,7 +175,7 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 	case "wind":
 		// El torn del vent decideix les seves pròpies eines.
 		return "allow", ""
-	case "remind":
+	case "remind", "remind_list":
 		// Només programa un missatge al xat de l'usuari (màxim 30 dies).
 		return "allow", ""
 	case "calaix":
@@ -226,34 +237,7 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 		// amb el de la sessió (BrowserAskReason).
 		return "ask", BrowserAskPrefix + tools.BrowserCallText("", full, false)
 	case "bash", "bash_background":
-		var a struct {
-			Command string `json:"command"`
-		}
-		override := bashPermissionOverride(p)
-		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
-			if override != "" {
-				return override, "permissions del config"
-			}
-			return "ask", "arguments il·legibles"
-		}
-		var allow, deny []string
-		if p != nil {
-			allow, deny = p.BashAllow, p.BashDeny
-		}
-		decision, reason := tools.ClassifyWith(a.Command, allow, deny)
-		if p != nil && p.ServerPowers {
-			decision, reason = tools.ClassifyServer(a.Command, p.ServerHome, deny)
-		}
-		if decision == "deny" {
-			return decision, reason
-		}
-		if d, why, ok := p.ruleDecision(name, argsJSON); ok {
-			return d, why
-		}
-		if override != "" {
-			return override, "permissions del config"
-		}
-		return decision, reason
+		return p.shellDecision(name, argsJSON, false)
 	case "git_commit", "gh_pr_create":
 		// Commits i PRs queden a la història i al remot: sempre es pregunta
 		// (llevat d'un permissions.tools explícit, que ja s'ha mirat a dalt).
@@ -263,22 +247,62 @@ func (p *Policy) For(name, argsJSON string) (string, string) {
 	}
 }
 
+// A managed app and an ordinary terminal share shell denials and command
+// rules. The surrounding mode determines whether routine work needs a prompt.
+func (p *Policy) shellDecision(name, argsJSON string, autonomous bool) (string, string) {
+	var a struct {
+		Command string `json:"command"`
+	}
+	override := bashPermissionOverride(p)
+	if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
+		if override != "" {
+			return override, "permissions del config"
+		}
+		return "ask", "arguments il·legibles"
+	}
+	var allow, deny []string
+	if p != nil {
+		allow, deny = p.BashAllow, p.BashDeny
+	}
+	decision, reason := tools.ClassifyWith(a.Command, allow, deny)
+	if p != nil && p.ServerPowers && !autonomous {
+		decision, reason = tools.ClassifyServer(a.Command, p.ServerHome, deny)
+	}
+	if decision == "deny" {
+		return decision, reason
+	}
+	if d, why, ok := p.ruleDecision(name, argsJSON); ok {
+		return d, why
+	}
+	if override != "" {
+		return override, "permissions del config"
+	}
+	if autonomous {
+		project := ""
+		if p != nil {
+			project = p.ProjectDir
+		}
+		if perillosa.MatchString(a.Command) {
+			return "ask", "autonomous: potentially destructive command"
+		}
+		if escriuFora(a.Command, project) {
+			return "ask", "autonomous: command writes outside the project folder"
+		}
+		return "allow", ""
+	}
+	return decision, reason
+}
+
 // Decide aplica el mode i després la política.
 // mode "chat" = només lectura (estil Codex read-only): write/edit denegats,
 // bash només si és a la llista segura. mode "goal" (objectiu) també és només
 // lectura: primer es concreta l'objectiu, després s'executa en mode code.
 // mode "code" = política normal.
 //
-// En mode autònom no es demana permís mai: tot el que els altres modes
-// preguntarien («ask») passa sol. El que està prohibit continua prohibit:
-// el classificador de shell (sudo, rm -rf /, curl | sh…), les regles «deny»
-// del config i l'eina question. Demanat el 2026-10-16: «si estem en autònom
-// … que decideixi ell les coses i que no demani permisos i ho faci tot».
-//
-// Les portes dures sí que pregunten també en autònom (demanat el
-// 2026-12-09): esborrar fora del projecte o el projecte sencer, instal·lar
-// al sistema, baixar paquets, tocar serveis, posar res a internet, git push
-// i obrir un PR. La resta de la feina continua passant sola.
+// En mode autònom la feina ordinària passa sola. Les prohibicions es
+// mantenen i les accions sensibles exigeixen confirmació personal, com ara
+// descartar canvis, actuar sobre un compte, instal·lar programari al
+// sistema, tocar serveis, pujar canvis a un remot o obrir un PR.
 //
 // Els secrets van abans que tot això (secrets.go): els magatzems de claus del
 // Gregal es deneguen en tots els modes, i una credencial de la persona només
@@ -288,8 +312,14 @@ func (p *Policy) Decide(mode, name, argsJSON string) (string, string) {
 	return d, reason
 }
 
+// BrowserAlwaysAsk keeps an explicit per-action policy above session
+// permissions for an already visited site.
+func (p *Policy) BrowserAlwaysAsk() bool {
+	return p != nil && (p.Tools["browser"] == "ask" || len(p.rulesFor("browser")) > 0)
+}
+
 // DecideAmbPersona és Decide i, a més, diu si l'«ask» que en surt només el
-// pot respondre la persona (una credencial seva): qui executa no l'ha
+// pot respondre la persona (credencial o acció externa): qui executa no l'ha
 // d'aprovar sol ni recordar-lo.
 func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string, persona bool) {
 	// El camí que es jutja és el que l'eina farà servir (resolArgs):
@@ -307,15 +337,42 @@ func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string
 		}
 		return "ask", motiu, true
 	}
-	if p != nil && p.confirmChanges && d != "deny" {
-		switch name {
-		case "write", "edit", "patch", "bash":
-			return "ask", "Persistent", true
+	// El permís de connexió permet utilitzar el compte. Cada operació
+	// que hi actua i cada PR necessiten una decisió sobre l'efecte concret.
+	if d != "deny" {
+		switch {
+		case name == "send_file" && mode == ModeChat:
+			return "ask", "send_file: confirm creating a public download link", true
+		case name == "screenshot" && !scopedScreenshot(argsJSON):
+			if mode == ModeInspect {
+				return "deny", "inspect mode: cannot capture the whole screen", false
+			}
+			return "ask", "screenshot: captures the whole screen, whatever is open", true
+		case name == "tunnel" && strings.EqualFold(actionOf(argsJSON), "start"):
+			return "ask", "tunnel: puts a service on the internet", true
+		case name == "connector" && ConnectorAction(argsJSON) == "act":
+			return "ask", "connector: confirm an action on the user's connected account", true
+		case name == "gh_pr_create":
+			return "ask", "needs your approval: pull request", true
+		case isMCP(name) && !IsReadOnlyMCP(name):
+			// A general tool name does not bind a recipient, amount or
+			// target. Only tools registered as read-only run unattended.
+			return "ask", "needs your approval: external MCP action", true
 		}
 	}
-	if mode == ModeAutonomous && d != "deny" {
+	if p != nil && p.confirmChanges && d != "deny" {
+		switch name {
+		case "write", "edit", "patch", "bash", "bash_background":
+			return "ask", "Persistent", true
+		case "app":
+			if !appActionReadOnly(argsJSON) {
+				return "ask", "Persistent", true
+			}
+		}
+	}
+	if d != "deny" && !ReadOnlyMode(mode) {
 		if why, gate := p.hardGate(name, argsJSON); gate {
-			return "ask", why, false
+			return "ask", why, true
 		}
 	}
 	if mode == ModeAutonomous && d == "ask" {
@@ -330,15 +387,21 @@ func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string
 	return d, reason, false
 }
 
+func scopedScreenshot(argsJSON string) bool {
+	var a struct{ Target string }
+	if json.Unmarshal([]byte(argsJSON), &a) != nil {
+		return false
+	}
+	return a.Target == "window" || a.Target == "android" || a.Target == "page"
+}
+
 // hardGate diu si una crida és d'aquelles que mai es fan sense el sí de la
-// persona, en cap mode: les de tools.Risky, buidar el projecte sencer i
-// obrir un PR.
+// persona, en cap mode: les de tools.Risky i buidar el projecte sencer.
 func (p *Policy) hardGate(name, argsJSON string) (string, bool) {
 	switch name {
-	case "gh_pr_create":
-		return "needs your approval: pull request", true
-	case "bash", "bash_background":
+	case "bash", "bash_background", "app":
 		var a struct {
+			Dir     string `json:"dir"`
 			Command string `json:"command"`
 		}
 		if json.Unmarshal([]byte(argsJSON), &a) != nil {
@@ -348,9 +411,16 @@ func (p *Policy) hardGate(name, argsJSON string) (string, bool) {
 		if p != nil {
 			project = p.ProjectDir
 		}
+		workDir := ""
+		if name == "app" {
+			if actionOf(argsJSON) != "start" {
+				return "", false
+			}
+			workDir = sotaLaSessio(project, a.Dir)
+		}
 		home, _ := os.UserHomeDir()
-		if r, risky := tools.Risky(a.Command, project, home); risky {
-			return "needs your approval: " + r.Kind, true
+		if r, risky := tools.RiskyIn(a.Command, project, workDir, home); risky {
+			return MotiuRisc(r), true
 		}
 		if esborraElProjecte.MatchString(treuDades(a.Command)) {
 			return "needs your approval: delete the whole project", true
@@ -375,7 +445,31 @@ func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
 		p = &cp
 	}
 	if ReadOnlyMode(mode) {
+		if d, reason, ok := p.ConfiguredTool(name, argsJSON); ok && d == "deny" {
+			return d, reason
+		}
 		switch name {
+		case "notebook":
+			if op, _ := notebookOp(argsJSON); op != "read" {
+				return "deny", "read-only mode: cannot change or run notebooks"
+			}
+		case "dashboard_save", "image":
+			return "deny", "read-only mode: cannot create dashboards or images"
+		case "send_file":
+			// A public download URL changes who can read the file. A plan
+			// or an unattended inspection must never publish an attachment.
+			if mode != ModeChat {
+				return "deny", "read-only exploration: cannot create a public download link"
+			}
+		case "remind", "remind_edit", "routine_teach", "routine", "watch":
+			return "deny", "read-only mode: cannot schedule or edit reminders"
+		case "calaix":
+			var a struct {
+				Action string `json:"action"`
+			}
+			if json.Unmarshal([]byte(argsJSON), &a) != nil || (a.Action != "" && a.Action != "get" && a.Action != "list") {
+				return "deny", "read-only mode: cannot change the drawer"
+			}
 		case "office_edit", "office_create", "pdf_edit", "pdf_create", "doc", "bash_kill":
 			return "deny", "read-only mode: cannot modify documents or stop processes"
 		case "git_commit", "gh_pr_create":
@@ -395,7 +489,7 @@ func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
 				return "deny", "read-only mode: the backlog can be read, and items created or logged, but not edited, moved or checked"
 			}
 		case "connector":
-			if ConnectorAction(argsJSON) == "act" {
+			if action := ConnectorAction(argsJSON); action == "act" || action == "request" {
 				return "deny", "read-only mode: cannot act on connected accounts (list and read are allowed)"
 			}
 		case "lsp":
@@ -406,8 +500,17 @@ func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
 	}
 	if ReadOnlyMode(mode) && (name == "bash" || (name == "browser" && !browserSafeRead(argsJSON))) {
 		// Read-only modes cannot inherit broader shell or browser grants.
+		// Preserve the specific reason for an existing hard denial.
 		if d, reason := DefaultPolicy().For(name, argsJSON); d != "allow" {
 			return "deny", "read-only mode: " + reason
+		}
+		if name == "bash" {
+			var a struct {
+				Command string `json:"command"`
+			}
+			if json.Unmarshal([]byte(argsJSON), &a) != nil || !tools.InspectCommand(a.Command) {
+				return "deny", "read-only mode: only literal inspection commands are allowed"
+			}
 		}
 	}
 	// Consulta és l'alternativa sense popups: permet totes les eines natives
@@ -429,12 +532,6 @@ func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
 			return "deny", "inspect mode: does not modify files"
 		case "bash_background", "office_open":
 			return "deny", "inspect mode: does not start processes or programs"
-		case "send_file":
-			// Consulta no fa preguntes: un fitxer de fora no s'envia.
-			if d, reason := p.For(name, argsJSON); d != "allow" {
-				return "deny", "inspect mode: " + reason
-			}
-			return "allow", ""
 		case "browser":
 			if d, _ := p.For(name, argsJSON); d == "allow" || (d == "ask" && browserSafeRead(argsJSON)) {
 				return "allow", ""

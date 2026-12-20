@@ -3,7 +3,83 @@ package agent
 import (
 	"path/filepath"
 	"testing"
+
+	"gregal/internal/config"
 )
+
+func TestAppStartUsesShellPermissions(t *testing.T) {
+	project, outside := t.TempDir(), t.TempDir()
+	start := func(cmd, dir string) string {
+		return `{"action":" start ","name":"demo","dir":` + quoteJSON(dir) + `,"command":` + quoteJSON(cmd) + `}`
+	}
+	for _, mode := range []string{ModeCode, ModeDebug, ModeAutonomous} {
+		p := &Policy{ProjectDir: project}
+		if d, why, _ := p.DecideAmbPersona(mode, "app", start("node server.js", "")); d != "allow" {
+			t.Errorf("development server in %s: %s (%s)", mode, d, why)
+		}
+		for _, powers := range []bool{false, true} {
+			p.ServerPowers = powers
+			p.Tools = map[string]string{"app": "allow", "bash": "allow"}
+			for _, args := range []string{start("git push origin main", ""), start("git reset --hard", ""),
+				start("npm install -g example", ""), start("rm -f report.txt", outside),
+				start("find . -delete", ""), start("killall node", "")} {
+				if d, why, personal := p.DecideAmbPersona(mode, "app", args); d != "ask" || !personal {
+					t.Errorf("app %s / powers=%t %s: %s (%s) personal=%t", mode, powers, args, d, why, personal)
+				}
+			}
+			if d, _ := p.Decide(mode, "app", start("sudo node server.js", "")); d != "deny" {
+				t.Errorf("hard shell denial ignored in %s (powers=%t): %s", mode, powers, d)
+			}
+			p.Tools["bash"] = "deny"
+			if d, _ := p.Decide(mode, "app", start("node server.js", "")); d != "deny" {
+				t.Errorf("shell override ignored in %s: %s", mode, d)
+			}
+			if d, _ := p.Decide(mode, "app", `{"action":"status"}`); d != "allow" {
+				t.Errorf("status is not a shell command: %s", d)
+			}
+			p.Tools = map[string]string{"app": "allow"}
+			p.Rules = config.PermRules{"bash_background": {{Pattern: "node *", Decision: "deny"}}}
+			if d, _ := p.Decide(mode, "app", start("node server.js", "")); d != "deny" {
+				t.Errorf("command rule ignored in %s: %s", mode, d)
+			}
+			p.Rules = nil
+		}
+	}
+}
+
+func TestPolicyScreenTunnelAndReadOnlyTools(t *testing.T) {
+	p := &Policy{ProjectDir: t.TempDir(), ServerPowers: true, Tools: map[string]string{
+		"screenshot": "allow", "tunnel": "allow", "notebook": "allow", "dashboard_save": "allow", "image": "allow",
+	}}
+	for _, mode := range []string{ModeCode, ModeDebug, ModeAutonomous} {
+		for _, tc := range []struct{ name, args string }{
+			{"screenshot", `{"target":"screen"}`}, {"screenshot", `{}`}, {"tunnel", `{"action":" start "}`},
+		} {
+			if d, _, personal := p.DecideAmbPersona(mode, tc.name, tc.args); d != "ask" || !personal {
+				t.Errorf("%s %s: %s, personal=%t", mode, tc.name, d, personal)
+			}
+		}
+	}
+	for _, mode := range []string{ModeInspect, ModeChat, ModePlan, ModeGoal} {
+		for _, tc := range []struct{ name, args string }{
+			{"notebook", `{"op":"run"}`}, {"notebook", `{"op":"server"}`}, {"notebook", `{"op":"delete"}`},
+			{"notebook", `{"op":"add"}`}, {"notebook", `{}`}, {"image", `{}`}, {"dashboard_save", `{}`},
+			{"tunnel", `{"action":"start"}`}, {"app", `{"action":"start","command":"node server.js"}`},
+		} {
+			if d, _ := p.Decide(mode, tc.name, tc.args); d != "deny" {
+				t.Errorf("%s %s %s: %s", mode, tc.name, tc.args, d)
+			}
+		}
+		if d, _ := p.Decide(mode, "notebook", `{"op":"read"}`); d != "allow" {
+			t.Errorf("%s notebook read: %s", mode, d)
+		}
+		p.Tools["app"] = "deny"
+		if d, _ := p.Decide(mode, "app", `{"action":"status"}`); d != "deny" {
+			t.Errorf("%s ignored the explicit app denial", mode)
+		}
+		delete(p.Tools, "app")
+	}
+}
 
 // L'ordre del xat del vent aprova sola la feina d'aquí (escriure i executar
 // dins del projecte, sense res destructiu). Tot «deny» continua denegat i

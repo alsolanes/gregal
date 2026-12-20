@@ -325,6 +325,31 @@ func TestMotorTopallCridesPerPasAjornaLaResta(t *testing.T) {
 	}
 }
 
+func TestMotorTopallCountsPendingApprovalsOnce(t *testing.T) {
+	tn := tornProva(ModeCode, 30)
+	tn.o.Pol.AskEdits = true
+	tn.Seguent()
+	calls := []llm.ToolCall{cridaProva("read", "read", `{"path":"input.go"}`)}
+	for i := 1; i <= MaxCridesPerPas+1; i++ {
+		calls = append(calls, cridaProva(fmt.Sprint(i), "write", fmt.Sprintf(`{"path":"f%d.go","content":"package test"}`, i)))
+	}
+	events := tn.RepPas("", calls, nil)
+	announced, deferred := 0, 0
+	for _, ev := range events {
+		switch ev.Tipus {
+		case EvCrida:
+			announced++
+		case EvResultat:
+			if strings.HasPrefix(ev.Text, "DEFERRED:") {
+				deferred++
+			}
+		}
+	}
+	if len(tn.perExecutar) != 1 || len(tn.pendents) != MaxCridesPerPas-1 || announced != len(calls) || deferred != 2 {
+		t.Fatalf("ready=%d pending=%d announced=%d deferred=%d", len(tn.perExecutar), len(tn.pendents), announced, deferred)
+	}
+}
+
 func TestMotorTopallAutonomAturaElTorn(t *testing.T) {
 	tools.TodoClear()
 	cfg := &config.Config{Mode: ModeAutonomous, Agent: config.AgentCfg{

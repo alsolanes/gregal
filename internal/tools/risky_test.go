@@ -38,6 +38,14 @@ func TestRiskyAsksForInstallsDownloadsDeletesAndSystem(t *testing.T) {
 		{"find /srv/old -name '*.log' -delete", "delete"},
 		// Sistema.
 		{"systemctl restart caddy", "system"},
+		{"systemctl --user restart example", "system"},
+		{"service example stop", "system"},
+		{"sc.exe delete example", "system"},
+		{"Stop-Process -Name example", "system"},
+		{"taskkill.exe /PID 1234", "system"},
+		{"kill -TERM 1234", "system"},
+		{"shutdown -h now", "system"},
+		{"rm -f /x", "delete"},
 		{"docker run -d nginx", "system"},
 		{"crontab -e", "system"},
 		{"chmod -R 777 /srv/www", "system"},
@@ -46,6 +54,59 @@ func TestRiskyAsksForInstallsDownloadsDeletesAndSystem(t *testing.T) {
 		r, ok := Risky(c.cmd, proj, home)
 		if !ok || r.Kind != c.kind {
 			t.Errorf("%q → %+v ok=%v, volia %s", c.cmd, r, ok, c.kind)
+		}
+	}
+}
+
+func TestInspectCommandOnlyPermitsLiteralQueries(t *testing.T) {
+	for _, q := range []string{"ls -la", "git status && git branch -a", "git log -5 | head", "git tag --list", "git remote -v", "find . -name '*.go'", "rg 'hello world' src", "cat \"my notes.txt\""} {
+		if !InspectCommand(q) {
+			t.Errorf("valid query rejected: %s", q)
+		}
+	}
+	for _, q := range []string{"git branch trial", "git branch -D old", "git tag v2", "git remote add name url", "git diff --output=x",
+		"rg --pre helper text", "rg '--pre=helper' x", "find . -fprintf name fmt", "find . -delete", "sort -o dst src", "uniq in out", "mkdir folder",
+		"date -s tomorrow", "go test ./...", "python3 script.py", "git status && cat > out", "ls $(echo x)", "cat <(echo x)", "cat *.txt", "ls &", "cd x && mkdir y"} {
+		if InspectCommand(q) {
+			t.Errorf("not a read-only query: %s", q)
+		}
+	}
+}
+
+func TestRiskyPreservesLocalWork(t *testing.T) {
+	root := t.TempDir()
+	for _, cmd := range []string{"git reset --hard HEAD~1", "git -C site clean -dfx", "git branch -D old", "git tag --delete old", "git stash clear", "git restore .", "git checkout -- file", "rm -rf *", "rm -rf ./*", "find . -delete", "gh pr create --title proposal"} {
+		if r, ok := Risky(cmd, root, ""); !ok || (r.Kind != "external" && r.Kind != "discard") {
+			t.Errorf("unprotected %q: %+v", cmd, r)
+		}
+	}
+	for _, cmd := range []string{"git status", "git restore --staged one", "git branch --list", "git clean -nfd", "git checkout -b test", "rm -rf build/*", "cd build && rm -rf *", "find . -name '*.pyc' -delete", "gh pr view 1"} {
+		if r, ok := Risky(cmd, root, ""); ok {
+			t.Errorf("unnecessary prompt for %q: %+v", cmd, r)
+		}
+	}
+}
+
+func TestRiskyExternalRequests(t *testing.T) {
+	for _, cmd := range []string{
+		"curl -sSXPOST -o /dev/null https://example.org/new",
+		"curl --json=@note.json https://example.org",
+		"curl -Tfile.txt https://example.org",
+		"curl -X DELETE https://localhost.example.org",
+		"curl -d note http://127.0.0.1 https://example.org",
+		"wget --post-file note https://example.org",
+		"Invoke-RestMethod https://example.org -Method Put",
+		"gh -R project/repo pr merge 1",
+		"gh api -XDELETE repos/project/repo/issues/1",
+		"gh api --method=PATCH /user",
+	} {
+		if r, ok := Risky(cmd, "", ""); !ok || r.Kind != "external" {
+			t.Errorf("%q: %+v", cmd, r)
+		}
+	}
+	for _, cmd := range []string{"curl -X GET https://example.org", "curl -d data http://localhost:3000/api", "curl -X PUT http://[::1]:8080/health", "gh api -X GET user", "gh pr list", "curl -fsSI https://example.org"} {
+		if r, ok := Risky(cmd, "", ""); ok {
+			t.Errorf("%q: %+v", cmd, r)
 		}
 	}
 }
@@ -72,6 +133,8 @@ func TestRiskyLeavesNormalProjectWorkAlone(t *testing.T) {
 		"rm -f notes.txt",
 		"find . -name '*.pyc' -delete",
 		"systemctl status caddy",
+		"kill -0 1234",
+		"service example status",
 		"docker ps",
 		"crontab -l",
 		"cat > index.html <<'EOF'\nrm -rf /important\nEOF",

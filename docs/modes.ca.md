@@ -31,26 +31,46 @@ passa a Actua i l'executa amb el permís d'Actua que tenies.
 |---|---|
 | **Demana abans de canviar** (perfils nous) | Cada edició, també dins del projecte, i cada ordre que canviï res pregunta abans. |
 | **Aprova les edicions** | La feina dins de la carpeta del projecte passa sola: les edicions, les ordres de desenvolupament (`npm install`, `pytest`, `make`, `cargo`, `git add`…), engegar una app del projecte, les notes de coneixement del projecte i un commit local. Les ordres perilloses (`git push`, instal·lacions globals, `docker`, aturar processos, esborrats grans), escriure fora de la carpeta, PRs i serveis externs (MCP) continuen preguntant. |
-| **Autonomia total** | Treballa sol fins que acaba i no pregunta res (és el mode autònom: fites, comprovacions, sense l'eina `question`). Només es bloqueja el prohibit: el classificador de shell (`sudo`, baixades passades a un shell, formatar discos…) i les regles `deny`. |
+| **Autonomia total** | Gregal executa els passos habituals de la feina i en comprova els resultats. Les accions sensibles demanen confirmació. Les prohibicions es mantenen. |
 
-El mateix permís val per a Codi i per als Vents: la mateixa acció rep la mateixa
-resposta als dos. Amb «Demana abans de canviar» i amb «Aprova les edicions», les
-portes dures pregunten sempre, encara que el config permeti l'ordre: instal·lar
-programari, baixar paquets o binaris, esborrar fora del projecte i tocar serveis
-del sistema; i fer pública per primer cop una web amb nom també pregunta (també
-amb l'Autonomia total). Publicar una carpeta del projecte amb un enllaç privat, o
-actualitzar una web que ja és pública, passa sol. El que la política
-denega continua denegat. Els vents mantenen els seus límits propis: a la
-rotllana només pot canviar coses el primer que parla (els altres, i una petició
-de revisió, són de només lectura; en un torn de només lectura s'hi poden executar
-les ordres que només llegeixen, com `ls`, `grep` o `git status`), els xats
-compartits només cerquen a la web, i un estudi només escriu a la seva carpeta de
-pràctiques. Amb l'Autonomia total, els vents tampoc no pregunten per la feina
-normal: escriure en una carpeta que has anomenat, o executar les ordres del
-projecte, passa sol (també en una tasca que Gregal els passa, que no pot
-preguntar). Les portes dures del vent continuen preguntant: esborrar fora del
-projecte, instal·lar, baixar programes, serveis del sistema, publicar, enviar un
-fitxer de fora o obrir un túnel, i les teves regles «Pregunta'm».
+El permís que triïs s'aplica a Codi i als Vents. Fins i tot amb autonomia
+total, cal confirmar una instal·lació al sistema, baixar paquets o binaris
+amb una ordre, esborrar fora del projecte, descartar canvis, tocar serveis
+del sistema, fer un `git push` o obrir una sol·licitud de canvis. Les eines
+MCP registrades com a lectura poden consultar dades. Actuar sobre un compte
+connectat demana aprovar l'acció concreta.
+
+Compartir un fitxer amb `send_file` crea un enllaç públic. Planifica,
+Objectiu i Consulta no en poden crear. Pregunta demana confirmació fins
+i tot per a un fitxer del projecte. A Actua els fitxers ordinaris dins
+de les carpetes de treball autoritzades es poden lliurar directament.
+Els fitxers reconeguts com a secrets queden bloquejats.
+
+Una captura de tota la pantalla, obrir un túnel o aturar processos amb
+una ordre del sistema demana confirmació. Pots consultar o aturar un
+procés que Gregal ha engegat dins la mateixa sessió. Als Vents, la primera
+publicació d'una web amb nom també demana permís. Una actualització del
+mateix lloc públic pot aprofitar el permís vigent.
+
+El navegador propi de Gregal i el teu Chrome tenen permisos separats.
+Un permís de lloc cobreix la navegació i les interaccions ordinàries amb
+aquell domini durant la sessió. Aprovar només un enviament o un lot que
+passa per diversos dominis no concedeix aquest permís. En una web externa
+cal confirmar accions com pujar fitxers, enviar amb Retorn o executar
+JavaScript. Quan Gregal reconeix un camp de contrasenya, targeta o codi
+d'un sol ús, o un control per canviar la contrasenya o confirmar una
+transferència, deixa aquest pas a la persona.
+
+El selector de mode de Codi només afecta Codi. Els Vents treballen en
+Actua i comparteixen el nivell de permís amb Codi. Posar Codi a Pregunta
+o Planifica no converteix els Vents en assistents de només lectura.
+
+A la rotllana només pot fer canvis el primer que parla. Els altres membres
+i les revisions poden llegir amb ordres com `ls`, `grep` o `git status`.
+Compilar i executar proves requereix Actua. Els xats compartits només cerquen
+a la web. Un estudi només escriu a la carpeta de pràctiques. Si una tasca
+delegada requereix una confirmació personal i no té cap canal per demanar-la,
+l'acció queda aturada.
 
 On es tria: el botó del cadenat al costat del compositor (web, escriptori),
 `/permissions` o `/permissions ask|edits|full` (TUI), **+ → Permís d'Actua**
@@ -68,9 +88,11 @@ Queda desat al config: `mode` (`autonomous` per a l'Autonomia total) i
   depuració. Es mostra com a Actua amb l'etiqueta «Depuració».
 - **Consulta** (`/mode inspect`): Pregunta amb eines de lectura i sense
   preguntes, per a subagents i integracions. Es mostra com a Pregunta.
-- **Revisor de permisos** (Preferències a la web i l'Android, `/autoreview` al
-  TUI, `permissions.mode: auto-review` al config): un model ràpid decideix el
-  que demanaria permís. No compta amb l'Autonomia total, que no pregunta mai.
+- **Revisor de permisos**. Activa'l a les preferències del web o d'Android,
+  amb `/autoreview` al terminal o amb `permissions.mode: auto-review`.
+  Decideix sobre les accions aptes per a revisió automàtica. Una resposta
+  ambigua deixa la decisió a les teves mans. Les confirmacions personals
+  sempre les fas tu.
 - **Permisos per eina**: al fitxer de config (`permissions.tools`,
   `permissions.rules`, `bash_allow`, `bash_deny`, `permissions.subagents`). El
   TUI també té `/permissions tools`.

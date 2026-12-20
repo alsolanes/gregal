@@ -116,6 +116,28 @@ func TestMakeRoomEnEtapes(t *testing.T) {
 	}
 }
 
+func TestPlanInspectionOnlyRunsConfirmedReadsWithinBudget(t *testing.T) {
+	calls := []llm.ToolCall{
+		crida("write", `{"path":"file","content":"test"}`),
+		crida("read", `{"path":"one","path":"two"}`),
+		crida("bash", `{"command":"go test ./..."}`),
+		crida("read", `{"path":"src/main.go"}`),
+	}
+	for i := 0; i < MaxCridesPerPas; i++ {
+		calls = append(calls, crida("glob", `{"pattern":"a*"}`))
+	}
+	plans := PlanInspection(DefaultPolicy(), calls)
+	for i, p := range plans {
+		if (p.Fixed == "") != (i >= 3 && i < 3+MaxCridesPerPas) {
+			t.Fatalf("unexpected inspection decision %d: %+v", i, p)
+		}
+	}
+	ask := PlanInspection(&Policy{Tools: map[string]string{"read": "ask"}}, calls[3:4])
+	if ask[0].Fixed == "" {
+		t.Fatal("unresolved permission treated as an executable read")
+	}
+}
+
 func TestPlanCallsOrdreIDoom(t *testing.T) {
 	pol := &Policy{}
 	doom := &DoomTracker{}

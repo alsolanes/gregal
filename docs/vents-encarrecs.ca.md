@@ -21,11 +21,14 @@ No cal cap botó nou als clients:
 - **Context.** Un encàrrec fa servir com a màxim 240k tokens de context (`encarrecMaxWindow`), encara que el model en tingui 1M. Per sobre d'aquest sostre, el bucle poda les sortides d'eina velles. L'estat de la tasca viu al registre, no al context.
 - **Reinicis.** En arrencar, el servidor reprèn els encàrrecs `live` i `running` de tots els comptes. Les crides que estaven a mig executar no es repeteixen a cegues (un `rm`, una baixada): el model rep «INTERRUPTED: no se sap si s'ha executat; comprova-ho» i decideix.
 - **Aprovacions.** Instal·lar un JDK o l'SDK d'Android, baixar o esborrar fora del projecte continuen demanant permís. Si ningú no respon en 3 minuts, l'encàrrec s'aparca amb el mecanisme de les decisions durables (72 hores, avís al mòbil). Quan respons, continua com a encàrrec de fons, no com un sol torn.
-- **Es pregunta una vegada.** Quan aproves una instal·lació o una baixada dins d'un encàrrec, les altres instal·lacions o baixades del mateix encàrrec ja no pregunten (`grants` al registre). També val per a una decisió aparcada que aproves des del mòbil. Treure paquets, esborrar, tocar el sistema o fer pública una web continuen preguntant cada vegada.
+- **Permisos concrets.** L'aprovació d'una instal·lació o d'una baixada cobreix l'ordre mostrada. Una altra ordre necessita un permís nou, encara que sigui del mateix encàrrec o del mateix domini. Si un pas conté diverses accions pendents, l'encàrrec conserva les respostes anteriors, incloses les negatives. Abans d'executar el lot torna a comprovar el compte, el fil, la carpeta, els arguments i la política actual.
+- **Pas a segon pla.** El servidor desa l'avís al fil abans d'encuar la feina. Si falla el desament, conserva el darrer punt recuperable i evita enviar una notificació sense destí. Una decisió vinculada a un missatge que s'ha esborrat deixa de ser vàlida.
 - **Errors del proveïdor.** Una caiguda passatgera (timeout, 429, 5xx) es reintenta fins a 5 vegades amb una pausa d'un minut, des del punt desat.
 
 ## Quan para
 
+- **Passos sense avenç.** El bucle executa fins a vuit crides per pas. No demana aprovació per a les que queden fora d'aquest límit ni per a repeticions que ja ha descartat. Si tots els intents queden bloquejats durant quatre passos seguits, o tots es descarten com a repetits durant dos, tanca la ronda amb un resum parcial. Una correcció de la persona reinicia aquests comptadors.
+- **Processos.** Consultar un procés en marxa no indica per si sol que el vent s'hagi encallat. Si un servei anuncia que escolta i deixa de produir sortida durant tres segons, `bash_output` torna el control perquè el vent el provi. Si s'ha demanat esperar un senyal concret amb `until`, el respecta. Tornar a consultar un procés ja acabat amb el mateix resultat sí que compta com a repetició.
 - **No acaba sense provar-ho.** Si el vent vol donar la resposta final però ha canviat fitxers (`write`, `edit`, `patch`) i després no ha executat cap ordre (build, tests), torna a la feina amb l'ordre de construir-ho, provar-ho i arreglar el que falli. En directe, el torn passa a segon pla. Ho fa com a màxim 2 vegades per encàrrec (`checks` al registre). No compta si només ha escrit text (`.md`, `.txt`) o si respon `BLOCKED:`.
 - **Acabat:** el vent dona la resposta final. Si ha construït un instal·lable (`.apk`, `.aab`, `.ipa`, `.exe`, `.msi`, `.dmg`, `.AppImage`, `.deb`) a la carpeta del projecte i no l'ha enviat, el servidor l'envia sol amb un enllaç `/f/` a la resposta i el posa al prestatge del vent.
 - **Bloquejat:** el vent comença la resposta amb `BLOCKED:` perquè et necessita (una decisió, un compte, un pagament). Al fil hi queda el que necessita, sense la marca.
@@ -38,6 +41,7 @@ En tots els casos el vent ho diu al mateix fil, i l'avís arriba pel canal per o
 ## Mentre treballa
 
 - El vent surt ocupat (`busy:true` a `GET /api/winds/chat`) i «Atura» l'atura.
+- Un missatge ordinari entra al pròxim pas segur. «Redirigeix el torn ara» permet tallar la proposta del model o l'espera passiva d'un procés i retirar l'esborrany pendent. La feina ja feta es conserva i el procés continua. Si ja s'està executant una edició, el vent la deixa acabar. Redirigir o aturar des d'un altre fil no afecta la conversa activa.
 - Es veu què fa. `GET /api/winds/encarrecs` dona els passos i el temps del tram en curs (no només els dels trams acabats) i, mentre treballa, l'eina que corre (`now_tool`), sobre què (`now`: l'ordre, el fitxer) i des de quan (`now_at`). `GET /api/winds/encarrecs/trace?id=` dona el rastre: el que pensa i les crides a eines amb els arguments i el resultat, el mateix que es veu en un torn en directe. Les apps el pinten al xat, desplegable, mentre l'encàrrec treballa en segon pla. El rastre és en memòria: es perd en reiniciar el servidor i es llença 30 minuts després d'acabar.
 - El que li escrius al mateix fil no és un torn nou, que l'aturaria. Es desa al fil, li arriba al moment (steer) i el vent respon «Apuntat». Si li escrius des d'una altra conversa, et diu que està ocupat amb un encàrrec.
 
@@ -52,6 +56,8 @@ En un torn d'encàrrec, el vent rep al final del missatge (no al system, perquè
 
 ## Lliurament al mòbil
 
+- L'avís d'una resposta desada porta el fil i l'identificador del missatge. Android pot preparar-ne una còpia breu en arribar la notificació i mostrar-la mentre consulta l'estat actual. La còpia queda separada per servidor, compte i fil. Les aprovacions tornen a consultar el servidor.
+- Si es talla la connexió després d'enviar el missatge, l'app consulta el fil abans de donar el torn per acabat. Si en desconeix el resultat, ho indica i evita reenviar automàticament la mateixa feina. Els missatges locals que encara no s'havien enviat conserven el fil original encara que obris una notificació d'un altre xat.
 - Els fitxers enviats amb `send_file` (enllaços `/f/<clau>/<nom>`) surten al prestatge del vent (`/api/winds/outputs`, `kind:"file"`).
 - Android baixa els enllaços `/f/` del servidor connectat i els documents de Gregal a trossos, sense carregar-los sencers a la memòria. Un APK s'obre directament a l'instal·lador d'Android. La primera vegada demana permetre aquesta font, igual que les actualitzacions de l'app.
 

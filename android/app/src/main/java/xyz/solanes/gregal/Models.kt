@@ -335,7 +335,10 @@ data class ActiveAgent(
 /** remindAt: moments exactes (ms) dels avisos programats en aquest torn. */
 data class WindReply(val text: String, val reminds: List<String> = emptyList(), val parcial: Boolean = false, val remindAt: List<Long> = emptyList(), val actions: List<WindTurnAction> = emptyList(),
     /** El vent ha obert un xat en aquest torn (un grup, o el d'un altre vent): l'app hi va. */
-    val chat: WindChatJump? = null)
+    val chat: WindChatJump? = null,
+    /** Missatge desat al fil. Pot ser una espera, sense resultat final encara. */
+    val messageId: String = "",
+    val pending: Boolean = false)
 
 /** Un xat obert pel vent: [link] és `rot:<id>` o `wind:<id>`; [message], el que la persona hi volia dir. */
 data class WindChatJump(val link: String, val name: String, val message: String)

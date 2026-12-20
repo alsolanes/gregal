@@ -13,7 +13,9 @@ internal suspend fun noticeHistory(
     val focus = MessageFocus.request.value?.takeIf { it.target == target }
     var page = fetch(full)
     if (focus == null || full) return page
-    fun stillNeeded() = current() && MessageFocus.request.value === focus &&
+    // Scrolling to the cached reply consumes the focus before the server
+    // necessarily has that reply. A newer tap still supersedes these reads.
+    fun stillNeeded() = current() && MessageFocus.request.value.let { it == null || it === focus } &&
         !MessageFocusLogic.expired(focus, System.currentTimeMillis()) &&
         page.second.none { it.id == focus.messageId }
     for (wait in listOf(250L, 600L, 1200L)) {

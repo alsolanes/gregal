@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
-	"time"
 
 	"gregal/internal/agent"
 	"gregal/internal/tools"
@@ -50,9 +49,62 @@ func (c windPermissionCall) review() (string, string) {
 	if c.spot.parkedRec() != nil {
 		return "deny", "NOT RUN YET: waiting for the user's decision."
 	}
+	if s.declinedWindAction(ctx, name, argsJSON) {
+		return "deny", windDeclined
+	}
+	if agent.ReadOnlyMode(c.scope.mode) {
+		switch name {
+		case "secret", "wind":
+			return "deny", "read-only mode: cannot request credentials or delegate work"
+		case "doc", "image":
+			if c.interactive || c.runner.plan {
+				return "deny", "read-only mode: cannot create or change documents or images"
+			}
+		case "connector":
+			if agent.ConnectorAction(argsJSON) == "request" {
+				return "deny", "read-only mode: cannot connect an account"
+			}
+		}
+	}
+	// Comprova els secrets abans d'enviar arguments al revisor i abans
+	// dels permisos de projecte, les excepcions del vent i l'accés complet.
+	pol := c.scope.policy
+	if d, why, ok := pol.ConfiguredTool(name, argsJSON); ok && d == "deny" {
+		return d, why
+	}
+	if dir := windDocsOf(ctx); dir != "" && windDocTool(name) {
+		if d, why := windDocDecide(dir, name, argsJSON); d != "allow" {
+			return d, why
+		}
+		cp := *pol
+		cp.ProjectDir = dir
+		pol = &cp
+	}
+	usesVault := usesWindSecret(name, argsJSON)
+	if usesVault && name == "bash_background" {
+		return "deny", errSecretBackground.Error()
+	}
+	if class, _ := pol.SecretDeLaCrida(name, tools.GitBashArgs(argsJSON)); class != tools.SecretCap {
+		d, why, personal := pol.DecideAmbPersona(c.scope.mode, name, argsJSON)
+		if d == "deny" {
+			return d, why
+		}
+		if !personal || !c.interactive || !c.runner.canAsk || agent.ReadOnlyMode(c.scope.mode) {
+			return "deny", agent.MotiuNingu
+		}
+		// El revisor no ha de rebre arguments sensibles. No podem donar
+		// per comprovada una possible prohibició sense revisar l'acció.
+		if rules, err := readWindRules(s.remindOwner()); err != nil || (windRulesReviewable(name, argsJSON) && len(rules.Never) > 0) {
+			return "deny", s.tr("No puc comprovar les regles sense exposar una credencial.", "Cannot check the rules without exposing a credential.")
+		}
+		return c.ask("credential", "", why)
+	}
 	// Les regles de la persona (winds_rules.go): «Mai» atura l'acció,
 	// «Pregunta'm» la porta a una targeta que cita la regla.
 	rv := s.windRulesReview(ctx, name, argsJSON)
+	if rv.Kind == "blocked" {
+		return "deny", s.tr("No he pogut comprovar les teves regles. No s'ha executat l'acció.", "I could not check your rules. The action was not run.")
+	}
 	if rv.Kind == "never" {
 		return "deny", s.tr("no es fa: la teva regla diu «"+rv.Rule+"»", "not done: your rule says «"+rv.Rule+"»")
 	}
@@ -60,6 +112,17 @@ func (c windPermissionCall) review() (string, string) {
 		if missing := c.runner.siteEdit.beforePublish(argsJSON); missing != "" {
 			return "deny", "Not published. " + missing
 		}
+	}
+	// Consent to store a credential does not authorize an arbitrary
+	// future command or a new destination. Ask about this exact command.
+	if usesVault && rv.Kind != "ask" {
+		if d, why := pol.Decide(c.scope.mode, name, argsJSON); d == "deny" {
+			return d, why
+		}
+		if !c.interactive || !c.runner.canAsk || agent.ReadOnlyMode(c.scope.mode) {
+			return "deny", agent.MotiuNingu
+		}
+		return c.ask("credential", "", s.tr("L'ordre farà servir una credencial desada. Revisa l'ordre i el destí.", "This command uses a saved credential. Check the command and destination."))
 	}
 	// Sudo: sempre amb l'aprovació de la persona i la contrasenya al
 	// formulari segur; mai pel camí normal (el classificador el denega).
@@ -71,7 +134,15 @@ func (c windPermissionCall) review() (string, string) {
 		if d, why := c.scope.policy.Decide(c.scope.mode, name, argsJSON); d == "deny" {
 			return d, why
 		}
+		if name == "browser" {
+			if review := c.reviewBrowser(true); review.Decision == "deny" {
+				return review.Decision, review.Reason
+			}
+		}
 		why := s.tr("Ho pregunto per la teva regla: «"+rv.Rule+"».", "Asking because of your rule: «"+rv.Rule+"».")
+		if rv.Rule == "" {
+			why = s.tr("No he pogut comprovar si calia preguntar-t'ho.", "I could not check whether your rules require approval.")
+		}
 		return c.ask("rule", "", why)
 	}
 	return c.dispatch(rv)
@@ -91,13 +162,11 @@ func (c windPermissionCall) dispatch(rv windRuleVerdict) (string, string) {
 	case "remind", "remind_list", "remind_edit", "routine_teach", "routine", "watch":
 		return c.reminder()
 	case "wind":
-		if windIsMainCtx(ctx) {
-			return "allow", "Gregal consulta un especialista"
+		if !windIsMainCtx(ctx) {
+			return "deny", "only the main assistant can consult a specialist"
 		}
-	case "calaix", "image":
-		return "allow", "eina del vent"
 	case "doc":
-		if windDocsOf(ctx) != "" {
+		if !c.interactive && !c.runner.plan && windDocsOf(ctx) != "" {
 			return "allow", "document viu del vent"
 		}
 	}
@@ -136,6 +205,9 @@ func (c windPermissionCall) promptUser(rv windRuleVerdict) (string, string) {
 // browser and connector actions still follow the workspace policy.
 func (c windPermissionCall) waitForUser(rv windRuleVerdict) (string, string) {
 	runner := c.runner
+	if agent.ReadOnlyMode(c.scope.mode) && c.name == "browser" && isBrowserHandoff(c.args) {
+		return "deny", "read-only mode: cannot open a sign-in handoff"
+	}
 	if !runner.canAsk || c.spot == nil {
 		return c.workspaceDecision(rv)
 	}
@@ -169,7 +241,23 @@ func (c windPermissionCall) reminder() (string, string) {
 	if d, reason := c.scope.policy.Decide(c.scope.mode, c.name, c.args); d == "deny" {
 		return d, reason
 	}
+	if d, why, ok := c.scope.policy.ConfiguredTool(c.name, c.args); ok && d == "ask" {
+		return c.ask("other", "", why)
+	}
 	return "allow", "eina del vent"
+}
+
+func (c windPermissionCall) reviewBrowser(single bool) tools.BrowserReview {
+	var args map[string]any
+	if json.Unmarshal([]byte(c.args), &args) != nil || args == nil {
+		return tools.BrowserReview{Decision: "deny", Reason: "invalid browser action"}
+	}
+	r := tools.ReviewBrowser(c.runner.server.id, args, c.scope.mode == agent.ModeAutonomous)
+	if single {
+		r = r.ThisAction()
+	}
+	c.runner.browserReviews.store(c.args, r)
+	return r
 }
 
 func (c windPermissionCall) workspaceDecision(rv windRuleVerdict) (string, string) {
@@ -188,6 +276,30 @@ func (c windPermissionCall) workspaceDecision(rv windRuleVerdict) (string, strin
 	}
 
 	decision, reason := c.projectDecision(pol)
+	if decision != "deny" && name == "browser" {
+		scopeID := c.runner.server.id
+		r := c.reviewBrowser(pol.BrowserAlwaysAsk())
+		gate, why, force := r.Decision, r.Reason, r.Force
+		if decision == "allow" && !force && gate == "ask" {
+			c.runner.browserReviews.store(c.args, r.ThisAction())
+		}
+		switch {
+		case gate == "deny":
+			return "deny", why
+		case force:
+			// A site permission cannot confirm a purchase, deletion or
+			// access to the user's signed-in browser.
+			return c.ask("browser", "", why)
+		case pol.BrowserAlwaysAsk():
+			if configured, reason, ok := pol.ConfiguredTool(name, argsJSON); ok && configured == "ask" {
+				return c.ask("browser", "", reason)
+			}
+		case gate == "ask" && decision == "ask":
+			reason = why
+		case gate == "allow" && decision == "ask" && !pol.BrowserAlwaysAsk() && tools.BrowserPageURL(scopeID) != "":
+			decision, reason = "allow", "browser site already allowed for this session"
+		}
+	}
 	if decision == "ask" {
 		decision, reason = c.accessDecision(rv, reason)
 	}
@@ -233,19 +345,19 @@ func (c windPermissionCall) accessDecision(rv windRuleVerdict, reason string) (s
 	// Provar la seva pròpia web: clicar o escriure en una pàgina local
 	// (127.0.0.1, la previsualització o l'app que ha fet) no demana
 	// permís. Abans cada clic de prova esperava i acabava caducant.
-	if c.interactive && name == "browser" && localBrowserAction(tools.BrowserPageURL(s.id), argsJSON) {
+	if c.interactive && name == "browser" && !scope.policy.BrowserAlwaysAsk() && localBrowserAction(tools.BrowserPageURL(s.id), argsJSON) {
 		return "allow", "pàgina local del vent"
 	}
 	// «Pot fer-ho sol»: una petició de permís normal passa sense preguntar.
 	// Les portes dures de sota (esborrar fora, instal·lar, publicar per
 	// primer cop) continuen preguntant; sense torn interactiu, també.
-	if rv.Kind == "alone" && !windRuleHardGate(name, argsJSON, scope.workspace) {
+	if c.interactive && !agent.ReadOnlyMode(scope.mode) && rv.Kind == "alone" && !windRuleHardGate(name, argsJSON, scope.workspace) {
 		return "allow", s.tr("la teva regla: «"+rv.Rule+"»", "your rule: «"+rv.Rule+"»")
 	}
 	// Accés complet (el mateix interruptor que Codi): un vent fa la
 	// feina sense preguntar cada pas, també en una carpeta que la
 	// persona ha anomenat. Les portes dures continuen preguntant.
-	if windFullAccess(s.windAccessFull(), rv.Kind, name, argsJSON, scope.workspace) {
+	if c.interactive && !agent.ReadOnlyMode(scope.mode) && windFullAccess(s.windAccessFull(), rv.Kind, name, argsJSON, scope.workspace) {
 		return "allow", s.tr("accés complet", "full access")
 	}
 
@@ -256,7 +368,7 @@ func (c windPermissionCall) accessDecision(rv windRuleVerdict, reason string) (s
 // require confirmation before it affects the host or becomes public.
 func (c windPermissionCall) checkRisk(decision, reason string) (string, string) {
 	s, scope, name, argsJSON := c.runner.server, c.scope, c.name, c.args
-	kind, what, command := "other", "", ""
+	kind, what := "other", ""
 	// També quan la política ja deia «pregunta»: sense el classificador, la
 	// targeta deia «Et demana permís» i ensenyava l'ordre tallada a 100
 	// caràcters, sovint just abans del `rm` que la feia perillosa.
@@ -273,7 +385,7 @@ func (c windPermissionCall) checkRisk(decision, reason string) (string, string) 
 				if decision == "allow" {
 					decision, reason = "ask", agent.MotiuRisc(r)
 				}
-				kind, what, command = r.Kind, r.What, a.Command
+				kind, what = r.Kind, r.What
 			}
 		}
 	// Fer pública per primer cop una web amb nom és una decisió de la
@@ -299,45 +411,30 @@ func (c windPermissionCall) checkRisk(decision, reason string) (string, string) 
 	if decision != "ask" {
 		return decision, reason
 	}
-	return c.confirm(kind, what, command, reason)
+	return c.confirm(kind, what, reason)
 }
 
-func (c windPermissionCall) confirm(kind, what, command, reason string) (string, string) {
+func (c windPermissionCall) confirm(kind, what, reason string) (string, string) {
 	s, scope, name, argsJSON := c.runner.server, c.scope, c.name, c.args
 	publicFirst := kind == "publish_public"
 	// «Sempre en aquest projecte»: ja ho vas permetre per a aquesta
 	// carpeta (també des de Codi). Mai per a les portes dures.
-	if c.interactive && !publicFirst && name != "tunnel" &&
+	if c.interactive && !windAskNoRemember[kind] &&
 		!windRuleHardGate(name, argsJSON, scope.workspace) &&
 		s.permisRecordat(scope.workspace, agent.Sig(name, argsJSON)) {
 		return "allow", "remembered for this project"
 	}
-	// Una baixada del mateix servidor que la persona ja ha aprovat fa
-	// poc passa sense tornar a preguntar (windGrantTTL).
-	grantKey := windGrantKey(s.remindOwner(), kind, command)
-	if windGranted(grantKey, time.Now()) {
-		return "allow", "approved by the user a moment ago"
-	}
-	// Dins d'un encàrrec, instal·lar o baixar es demana una vegada:
-	// la persona ho ha aprovat per a tota la tasca (winds_encarrec.go).
-	taskEnc := windEncarrecOf(c.ctx)
-	if taskEnc.granted(kind, command) {
-		return "allow", "approved by the user for this task"
-	}
-
+	// El sí és per a l'efecte que mostra la targeta. Ni el domini de la
+	// primera URL ni la categoria de l'ordre identifiquen l'efecte.
 	decision, msg := c.ask(kind, what, reason)
-	if decision == "allow" {
-		if publicFirst {
-			grantWebPublic(s.remindOwner(), s.webArgName(argsJSON))
-		}
-		taskEnc.grant(kind)
-		windGrant(grantKey, time.Now())
+	if decision == "allow" && publicFirst {
+		grantWebPublic(s.remindOwner(), s.webArgName(argsJSON))
 	}
 	return decision, msg
 }
 
 func (c windPermissionCall) ask(kind, what, reason string) (string, string) {
-	if !c.runner.canAsk {
+	if !c.runner.canAsk || agent.ReadOnlyMode(c.scope.mode) {
 		c.skipped = append(c.skipped, reason)
 		return "deny", c.notRun + " (" + reason + ")"
 	}
@@ -351,12 +448,30 @@ func (c windPermissionCall) ask(kind, what, reason string) (string, string) {
 			reason = s.tr("Actua sobre una pàgina web en nom teu.", "Acts on a web page on your behalf.")
 		}
 	}
+	accountAction := name == "connector" && agent.ConnectorAction(argsJSON) == "act"
+	if accountAction {
+		what = s.windConnectorTitle(argsJSON)
+	} else if name == "gh_pr_create" {
+		what = s.tr("Crear una sol·licitud de canvis a GitHub", "Create a pull request on GitHub")
+	} else if name == "app" {
+		var a struct{ Action, Name string }
+		if json.Unmarshal([]byte(argsJSON), &a) == nil && strings.TrimSpace(a.Action) == "start" {
+			what = strings.TrimSpace(s.tr("Iniciar una aplicació que continuarà en marxa", "Start a persistent app") + " " + a.Name)
+		}
+	} else if name == "screenshot" {
+		what = s.tr("Fer una captura de pantalla", "Take a screenshot")
+	} else if tools.EsMCP(name) {
+		what = name
+	}
 	if what == "" {
 		what = strings.TrimSpace(name + " " + windAskArgsHint(argsJSON))
 	}
 
 	if ok, msg := s.windApproveCall(c.ctx, c.runner.events.emit, name, argsJSON, kind, what, reason); !ok {
 		return "deny", msg
+	}
+	if accountAction {
+		c.runner.approvedAccounts.store(argsJSON, what)
 	}
 	return "allow", "approved by the user"
 }

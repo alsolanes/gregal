@@ -15,6 +15,10 @@ import (
 // Stepper fa un pas del loop: historial → (contingut, tool_calls).
 type Stepper func(ctx context.Context, hist []llm.Message) (string, []llm.ToolCall, error)
 
+// ErrStepInterrupted discards an unfinished proposal. A new user instruction
+// must be available at BeforeStep to retry without using the tool budget.
+var ErrStepInterrupted = errors.New("model step interrupted by user guidance")
+
 // Loop orquestra passos fins a resposta final (per tests i headless;
 // el TUI fa servir les peces per separat per poder demanar confirmacions).
 //
@@ -92,6 +96,8 @@ type Loop struct {
 	edicionsFallides int
 	ultLot           string
 	lotCount         int
+	blockedSteps     int
+	repeatedSteps    int
 	encallat         bool
 
 	// doom és el detector de crides repetides del torn. Viu a la Loop (i no a
@@ -110,9 +116,28 @@ const MotiuEncallat = "stuck repeating the same calls without progress"
 // A Loop may be reused. Segueix intentionally retains the current turn's
 // repetition guards, while independent runs start with a clean slate.
 func (l *Loop) resetTurn() {
-	l.doom = nil
-	l.anunciFet, l.encallat = false, false
+	l.anunciFet = false
+	l.resetProgress()
+}
+
+func (l *Loop) resetProgress() {
+	l.doom = &DoomTracker{}
+	l.encallat = false
+	l.blockedSteps, l.repeatedSteps = 0, 0
 	l.edicionsFallides, l.lotCount, l.ultLot = 0, 0, ""
+}
+
+// A correction can legitimately request the same check that just stalled.
+// Only new input resets these counters. An automatic next round does not.
+func (l *Loop) beforeStep(hist []llm.Message) []llm.Message {
+	if l.BeforeStep == nil {
+		return hist
+	}
+	next := l.BeforeStep(hist)
+	if len(next) > len(hist) {
+		l.resetProgress()
+	}
+	return next
 }
 
 type stepEvidenceKey struct{}
@@ -188,7 +213,6 @@ func (l *Loop) Repren(ctx context.Context, hist []llm.Message) (string, []llm.Me
 	hist = append([]llm.Message(nil), hist...)
 	if n := len(hist); n > 0 && hist[n-1].Role == "assistant" && len(hist[n-1].ToolCalls) > 0 {
 		l.Parcial, l.Motiu, l.Esgotat, l.Hist = false, "", false, nil
-		l.doom = &DoomTracker{}
 		var err error
 		hist, err = l.lot(ctx, hist, hist[n-1].ToolCalls, l.doom)
 		if err != nil {
@@ -230,9 +254,7 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 			l.Hist = hist
 			return "", hist, ctx.Err()
 		}
-		if l.BeforeStep != nil {
-			hist = l.BeforeStep(hist)
-		}
+		hist = l.beforeStep(hist)
 		// Amb SenseTancarPassos el pressupost d'aquesta ronda no és el final:
 		// el cridador continua sol. L'avís «Wrap up» feia que el model tanqués
 		// al pas 11 de 12 amb «m'he quedat sense passos, vols que continuï?» i
@@ -251,6 +273,16 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		if errors.Is(ctx.Err(), context.Canceled) {
 			l.Hist = hist
 			return "", hist, ctx.Err()
+		}
+		if errors.Is(err, ErrStepInterrupted) && l.BeforeStep != nil && ctx.Err() == nil {
+			// A correction can race a completed response. Never act on its
+			// superseded tool calls, even if the provider ignored cancel.
+			if next := l.beforeStep(hist); len(next) > len(hist) {
+				hist = next
+				reint = reintentsPas{}
+				i--
+				continue
+			}
 		}
 		if err == nil {
 			reint = reintentsPas{}
@@ -331,21 +363,43 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 		imgs []string
 	}
 	fixos := make([]string, len(calls))
+	permitted, repeated := 0, 0
 	for i, c := range calls {
 		if ctx.Err() != nil {
 			break
 		}
+		// Match the main engine. Never solicit a permission for a call
+		// that is already beyond this step's execution budget.
+		if permitted >= MaxCridesPerPas {
+			fixos[i] = deferredToolCall()
+			continue
+		}
+		if !validToolArgs(c.Function.Arguments) {
+			fixos[i] = GuiaArgumentsTrencats(c.Function.Name)
+			continue
+		}
 		// El doom es comprova abans del permís: repetir una crida
 		// denegada també és encallar-se.
-		repetida := doom.Note(DoomSig(c.Function.Name, c.Function.Arguments))
-		dec, reason := l.Decide(c.Function.Name, c.Function.Arguments)
-		if dec == "deny" {
-			fixos[i] = "TOOL BLOCKED: " + reason
-			if strings.HasPrefix(reason, motiuEinaDesconeguda) {
-				fixos[i] = GuiaEinaDesconeguda(c.Function.Name)
-			}
-		} else if repetida {
+		if doom.Note(DoomSig(c.Function.Name, c.Function.Arguments)) {
+			// Don't ask anyone to approve a call we already know won't run.
+			repeated++
 			fixos[i] = DoomGuide
+			continue
+		}
+		dec, reason := "", ""
+		if l.Decide != nil {
+			dec, reason = l.Decide(c.Function.Name, c.Function.Arguments)
+		}
+		if dec == "allow" {
+			permitted++
+			continue
+		}
+		if dec != "deny" || reason == "" {
+			reason = "No explicit permission to run this action. Do not retry it without authorization."
+		}
+		fixos[i] = "TOOL BLOCKED: " + reason
+		if strings.HasPrefix(reason, motiuEinaDesconeguda) {
+			fixos[i] = GuiaEinaDesconeguda(c.Function.Name)
 		}
 	}
 	// Punt segur: tot decidit, res executat. Un torn aparcat en espera
@@ -392,6 +446,20 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return hist, ctx.Err()
 	}
+	// A provider can keep issuing one blocked call per step. No tool
+	// executes, so the multi-call and failed-edit guards never see it.
+	// Let it try another approach, but don't spend every remaining round.
+	if permitted > 0 {
+		l.blockedSteps, l.repeatedSteps = 0, 0
+	} else if len(calls) > 0 {
+		l.blockedSteps++
+		if repeated == len(calls) {
+			l.repeatedSteps++
+		} else {
+			l.repeatedSteps = 0
+		}
+		l.encallat = l.blockedSteps >= maxBlocStalls || l.repeatedSteps >= 2
+	}
 	return l.vigila(hist, calls), nil
 }
 
@@ -402,8 +470,12 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall) []llm.Message {
 	res := hist[len(hist)-len(calls):]
 	var guies []string
+	poll, running := false, false
 	for i, c := range calls {
 		switch c.Function.Name {
+		case "bash_output":
+			poll = true
+			running = running || procesEnMarxa(res[i].Content)
 		case "write", "edit", "patch":
 			if strings.HasPrefix(res[i].Content, "ERROR:") {
 				l.edicionsFallides++
@@ -416,7 +488,9 @@ func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall) []llm.Message {
 			}
 		}
 	}
-	if len(calls) >= 2 {
+	// Re-reading a completed job is repetition. Polling a live process
+	// is normal even when two processes have the same output each time.
+	if !running && (len(calls) >= 2 || poll) {
 		var lot strings.Builder
 		for i, c := range calls {
 			lot.WriteString(DoomSig(c.Function.Name, c.Function.Arguments) + "\x00" + res[i].Content + "\x00")

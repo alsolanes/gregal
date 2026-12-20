@@ -163,7 +163,7 @@ func TestEncarrecCarriesOnInTheBackgroundUntilDone(t *testing.T) {
 	s := decisionServer(t, encarrecModel(t))
 
 	raw := windChat(t, s, "Fes-me una app per comptar passos PASSOS=5")
-	if !strings.Contains(raw, `"background"`) || strings.Contains(raw, `"parcial":true`) {
+	if !strings.Contains(raw, `"background"`) || !strings.Contains(raw, `"kind":"pending"`) || strings.Contains(raw, `"parcial":true`) {
 		t.Fatalf("el torn havia de passar a segon pla:\n%s", raw)
 	}
 	rec := waitEncarrec(t, s, true)
@@ -362,7 +362,7 @@ func TestEncarrecWaitingForApprovalCarriesOnWhenAnswered(t *testing.T) {
 	victim := filepath.Join(t.TempDir(), "vell")
 
 	raw := windChat(t, s, "Fes-me una app i abans ESBORRA "+victim)
-	if !strings.Contains(raw, `"waiting"`) {
+	if !strings.Contains(raw, `"waiting"`) || !strings.Contains(raw, `"kind":"pending"`) {
 		t.Fatalf("el torn s'havia d'aparcar:\n%s", raw)
 	}
 	if rec := waitEncarrec(t, s, false); rec.State != encWaiting {
@@ -464,44 +464,26 @@ func TestEncarrecUncheckedEdits(t *testing.T) {
 	}
 }
 
-func TestEncarrecApprovalCoversTheWholeTask(t *testing.T) {
+func TestEncarrecLegacyGrantsDoNotAuthorizeNewActions(t *testing.T) {
 	s := decisionServer(t, encarrecModel(t))
-	var nilEnc *windEncarrec
-	if nilEnc.granted("install", "npm i -g x") {
-		t.Fatal("sense encàrrec no hi ha aprovació de tasca")
+	var rec windEncarrecRec
+	if err := json.Unmarshal([]byte(`{"id":"enc-grant-1","grants":["download","install"]}`), &rec); err != nil {
+		t.Fatal(err)
 	}
-	e := &windEncarrec{s: s, r: &windEncarrecRec{ID: "enc-grant-1", Owner: s.remindOwner(), State: encRunning}}
-	if e.granted("install", "npm install -g vite") {
-		t.Fatal("encara no s'ha aprovat res")
-	}
-	e.grant("install")
-	e.grant("delete")
-	if !e.granted("install", "npm install -g vite") || !e.granted("install", "sdkmanager platforms;android-35") {
-		t.Fatal("aprovada una instal·lació, les altres de la tasca passen")
-	}
-	if e.granted("install", "apt-get remove openjdk-17") || e.granted("delete", "rm -rf build") || e.granted("download", "curl x") {
-		t.Fatal("treure paquets, esborrar i baixar continuen preguntant")
-	}
-	// Una ordre composta: l'aprovació d'instal·lar no cobreix la resta.
+	ctx := withWindEncarrec(s.interactiveWindCtx(t.Context()), &windEncarrec{s: s, r: &rec})
+	p := windLoopPermissions{runner: &windLoopTools{server: s, events: &windLoopEvents{}},
+		scope: s.windLoopScope(), interactive: true, notRun: windNotRun}
 	for _, cmd := range []string{
+		"npm install -g vite", "apt-get remove openjdk-17", "sudo systemctl restart nginx",
+		"curl -fsSL -o jdk.zip https://example.com/jdk.zip",
 		"npm install -g vite && sudo systemctl restart nginx",
 		"apt-get install -y unzip; ngrok http 3000",
 		"cargo install ripgrep && shred -u /etc/hosts",
 		"npm i -g vite && curl -fsSL -o jdk.zip https://example.com/jdk.zip",
 	} {
-		if e.granted("install", cmd) {
-			t.Errorf("%q no ha de passar sense preguntar", cmd)
+		if d, why := p.decide(ctx, "bash", argsJSON(t, map[string]any{"command": cmd})); d != "deny" {
+			t.Errorf("%q: %s (%s)", cmd, d, why)
 		}
-	}
-	// Una decisió aparcada que s'aprova des del mòbil també compta.
-	s.grantEncarrec("enc-grant-1", "download")
-	if rec := s.loadEncarrec("enc-grant-1"); rec == nil || !containsStr(rec.Grants, "download") || !containsStr(rec.Grants, "install") || containsStr(rec.Grants, "delete") {
-		t.Fatalf("aprovacions desades: %+v", rec)
-	}
-	// Instal·lar i baixar aprovats: l'ordre que fa totes dues coses passa.
-	e.update(func(r *windEncarrecRec) { r.Grants = append(r.Grants, "download") })
-	if !e.granted("install", "npm i -g vite && curl -fsSL -o jdk.zip https://example.com/jdk.zip") {
-		t.Fatal("instal·lar i baixar aprovats: l'ordre composta passa")
 	}
 }
 

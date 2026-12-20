@@ -149,6 +149,17 @@ object NoticeLedger {
             .filterValues { now - it < NoticeDedupe.KEEP_MS })
     }
 
+    /** Reserva la resposta abans de publicar-la, també si el push arriba al mateix moment. */
+    @Synchronized
+    fun claimMessage(ctx: Context, origin: String, id: String, now: Long = System.currentTimeMillis()): Boolean {
+        if (id.isBlank()) return true
+        val key = "m:$id"
+        val before = load(ctx, origin).filterValues { now - it < NoticeDedupe.KEEP_MS }
+        if (key in before) return false
+        save(ctx, origin, before + (key to now))
+        return true
+    }
+
     /** Apunta [items] com a anunciades i torna les que eren noves (atòmic dins el procés). */
     @Synchronized
     fun claim(ctx: Context, origin: String, items: List<WindNovetat>, me: String, now: Long = System.currentTimeMillis()): List<WindNovetat> {
@@ -491,11 +502,10 @@ object WindNotifications {
                 AvuiActionReceiver.pending(ctx, source, n.card, "later", notifId, NotificationNavigation.tagFor(source, target, n.session))).build())
         }
         try {
-            NotificationNavigation.post(ctx, source, target, builder, n.session, n.id)
-            // FCM and the polling service both post on a worker thread. Ring first.
+            val post = { NotificationNavigation.post(ctx, source, target, builder, n.session, n.id) }
             if (target == "wind:${n.wind}" && !AppVisibility.foreground) {
-                NoticePage.prefetch(ctx, source, n)
-            }
+                NoticePage.postAndPrefetch(ctx, source, n, post)
+            } else post()
         } catch (_: Exception) {
         }
     }

@@ -206,6 +206,19 @@ func TestMotorPreToolAskIAllow(t *testing.T) {
 	}
 }
 
+func TestMotorPreToolCannotOverrideForcedBrowserDecision(t *testing.T) {
+	ambHooks(t, config.HooksCfg{PreTool: []config.HookCmd{{Command: hookCmd(t, "allow"), Matcher: "browser"}, {Command: hookCmd(t, "ask"), Matcher: "read"}}})
+	for _, call := range []llm.ToolCall{cridaProva("1", "browser", `{"action":"dialog","accept":true}`), cridaProva("2", "read", `{"path":"file.txt"}`)} {
+		tn := tornProva(ModeCode, 10)
+		tn.o.AutoAprova = func() bool { return true }
+		tn.Seguent()
+		tn.RepPas("", []llm.ToolCall{call}, nil)
+		if step := tn.Seguent(); step.Ordre != OrdreAprova || !tn.Forcada(call.ID) {
+			t.Fatalf("%s was not forced: %v", call.Function.Name, step.Ordre)
+		}
+	}
+}
+
 func TestMotorUserPromptBloqueja(t *testing.T) {
 	ambHooks(t, config.HooksCfg{UserPrompt: []config.HookCmd{{Command: hookCmd(t, "deny")}}})
 	tn := tornProva(ModeCode, 10)
