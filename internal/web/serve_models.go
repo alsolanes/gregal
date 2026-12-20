@@ -225,8 +225,20 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	levels := make(map[string][]string)
+	for provider, ids := range models {
+		for _, id := range ids {
+			levels[provider+"/"+id] = thinkOptionsFor(id)
+		}
+	}
+	for _, ref := range []string{cur, ventsSel} {
+		if _, id, ok := splitModel(ref); ok {
+			levels[ref] = thinkOptionsFor(id)
+		}
+	}
 	writeJSON(w, map[string]any{
-		"models": models, "kinds": kinds, "caps": caps, "errors": errs, "current": cur, "role": role,
+		"vents_think_options": levels,
+		"models":              models, "kinds": kinds, "caps": caps, "errors": errs, "current": cur, "role": role,
 		"selected_override": selected, "selected_available": selectedAvailable,
 		"fallback":       fallback,
 		"vents_selected": ventsSel,

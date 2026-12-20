@@ -506,7 +506,10 @@ func TestStoppingALiveEncarrecStopsTheTurn(t *testing.T) {
 	wind, _ := s.winds.ByID("xaloc")
 	turnCtx, doneTurn := s.beginWindTurn("wind", wind.ID, context.Background())
 	defer doneTurn()
-	e := s.newWindEncarrec(context.Background(), wind, "company-xaloc", "fes-me una app", []llm.Message{{Role: "user", Content: "fes-me una app"}})
+	e := s.newWindEncarrec(context.Background(), wind, "company-xaloc", "fes-me una app", []llm.Message{{Role: "user", Content: "fes-me una app"}}, "demo/model", "high", false)
+	if e.r.Model != "demo/model" || e.r.Think != "high" {
+		t.Fatal("missing turn settings")
+	}
 	body := strings.NewReader(`{"id":"` + e.id() + `","action":"stop"}`)
 	rec := httptest.NewRecorder()
 	s.handleWindEncarrecs(rec, httptest.NewRequest("POST", "/api/winds/encarrecs", body))

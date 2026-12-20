@@ -214,6 +214,7 @@ private fun GregalViewModel.sendOutboxElsewhere(source: Conn, item: OutboxItem) 
     val name = _winds.value.firstOrNull { it.id == wind }?.name.orEmpty().ifBlank { "Vent" }
     val automatic = wind in _windAutonomous.value
     val model = _windChatModel.value[wind].orEmpty()
+    val think = turnThinking(source, wind, item.session, model)
     outboxElsewhere.add(wind)
     viewModelScope.launch {
         var retry = false
@@ -222,7 +223,7 @@ private fun GregalViewModel.sendOutboxElsewhere(source: Conn, item: OutboxItem) 
         GregalNotifications.workStarted(appContext, target, name, origin, item.session)
         try {
             answer = withContext(Dispatchers.IO) {
-                source.api().windChatStream(wind, item.text, session = item.session, autonomous = automatic, model = model) { e ->
+                source.api().windChatStream(wind, item.text, session = item.session, autonomous = automatic, model = model, think = think) { e ->
                     if (isCompanionOrigin(source, epoch) && (e is GregalApi.WindStreamEvent.Ask || e is GregalApi.WindStreamEvent.AskResolved))
                         handleWindAskEvent(e, wind)
                 }.also { reply ->

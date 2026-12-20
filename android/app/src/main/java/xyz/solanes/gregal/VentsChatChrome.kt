@@ -48,6 +48,8 @@ import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Mic
@@ -603,6 +605,9 @@ internal fun VentsComposer(
     modelLabel: String = "",
     modelPicked: Boolean = false,
     onModel: (() -> Unit)? = null,
+    thinkOptions: List<String> = emptyList(),
+    think: String = "default",
+    onThink: ((String) -> Unit)? = null,
     editorFocus: FocusRequester? = null,
     onSend: () -> Unit,
 ) {
@@ -643,7 +648,7 @@ internal fun VentsComposer(
         if (workCount > 0 && onWork != null) WorkStrip(lang, workCount, onWork)
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
-        val showModel = onModel != null && modelLabel.isNotBlank() && (focused || field.text.isNotBlank() || modelPicked)
+        val showModel = onModel != null && modelLabel.isNotBlank() && (focused || field.text.isNotBlank() || modelPicked || think != "default")
         val editing = !ImageRefs.visibleEmpty(field.text) || showModel
         if (tempesta && onTempesta != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -664,7 +669,7 @@ internal fun VentsComposer(
             androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
         Box(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-                .clip(RoundedCornerShape(if (editing) 22.dp else 28.dp)).background(Superficie)
+                .clip(RoundedCornerShape(if (editing) 22.dp else 28.dp)).background(SuperficieOpaca)
                 .border(1.dp, if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .52f) else LineHi,
                     RoundedCornerShape(if (editing) 22.dp else 28.dp))
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
@@ -733,7 +738,7 @@ internal fun VentsComposer(
                 if (!showModel) Spacer(Modifier.weight(1f))
                 if (showModel && onModel != null) {
                     val tint = if (modelPicked) windNameColor(ringColor, Ink) else Muted
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.weight(1f, fill = thinkOptions.isEmpty()).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                         Row(Modifier.clip(RoundedCornerShape(50))
                             .background(if (modelPicked) androidx.compose.ui.graphics.lerp(Superficie, ringColor, .16f) else SuperficieAlta)
                             .clickable(onClick = onModel).padding(horizontal = 10.dp, vertical = 7.dp).testTag("vents-model-chip")
@@ -742,6 +747,37 @@ internal fun VentsComposer(
                             Text(composerModelLabel(modelLabel), color = tint, fontSize = GregalSize.caption, fontWeight = if (modelPicked) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                             Icon(Icons.Rounded.ExpandMore, null, tint = tint, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                if (showModel && thinkOptions.isNotEmpty() && onThink != null) {
+                    var menu by remember(thinkOptions) { mutableStateOf(false) }
+                    val title = tr(lang, "app.think.title")
+                    val label = tr(lang, "app.think.$think")
+                    val tone = if (think == "default") Muted else windNameColor(ringColor, Ink)
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        Row(Modifier.clip(CircleShape).background(SuperficieAlta)
+                            .clickable(role = Role.Button) { menu = true }
+                            .semantics { contentDescription = "$title · $label" }.testTag("vents-thinking-chip")
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            if (think != "default") Icon(Icons.Rounded.Psychology, null, tint = tone, modifier = Modifier.size(16.dp))
+                            Text(if (think == "default") title else label, color = tone, fontSize = GregalSize.caption,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            if (!multiline && !expandedDraft) Icon(Icons.Rounded.ExpandMore, null, tint = tone, modifier = Modifier.size(16.dp))
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            MenuLabel(title)
+                            thinkOptions.forEach { option ->
+                                DropdownMenuItem(text = {
+                                    Column {
+                                        Text(tr(lang, "app.think.$option"))
+                                        Text(tr(lang, "app.think.help.$option"), color = Muted, fontSize = GregalSize.label)
+                                    }
+                                }, trailingIcon = {
+                                    if (option == think) Icon(Icons.Rounded.Check, null, tint = Sea)
+                                }, onClick = { menu = false; onThink(option) }, modifier = Modifier.testTag("vents-think-$option"))
+                            }
                         }
                     }
                 }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.34 - 2026-12-20 - Vents amb selector de raonament i camp d’escriptura flotant
+
+- **Raonament per conversa.** Quan escrius en un xat individual de Vents, al costat del model pots triar el nivell de raonament que admet. El mòbil recorda la tria per compte i conversa. Amb «Per defecte» es recupera la selecció automàtica del model. Cal tenir el servidor actualitzat.
+- **Camp d’escriptura flotant.** Als xats individuals i de grup, els missatges passen per sota del camp quan desplaces el fil. En arribar al final, l’últim missatge queda per damunt del camp.
+
 ## v2.1.33 - 2026-12-20 - Vents amb controls flotants i activitat al xat
 
 - **Més espai al xat d’Android.** Quan desplaces la conversa, els missatges passen per sota dels controls flotants. Amb el teclat obert, la benvinguda ocupa menys espai.
