@@ -225,6 +225,9 @@ private fun GregalViewModel.sendOutboxElsewhere(source: Conn, item: OutboxItem) 
                 source.api().windChatStream(wind, item.text, session = item.session, autonomous = automatic, model = model) { e ->
                     if (isCompanionOrigin(source, epoch) && (e is GregalApi.WindStreamEvent.Ask || e is GregalApi.WindStreamEvent.AskResolved))
                         handleWindAskEvent(e, wind)
+                }.also { reply ->
+                    if (isCompanionOrigin(source, epoch))
+                        NoticePage.rememberReply(appContext, origin, wind, item.session, reply)
                 }
             }
         } catch (e: CancellationException) {
@@ -245,7 +248,8 @@ private fun GregalViewModel.sendOutboxElsewhere(source: Conn, item: OutboxItem) 
             val current = isCompanionOrigin(source, epoch)
             val done = answer?.takeIf { current && !it.pending && it.text.isNotBlank() }
             GregalNotifications.workFinished(appContext, done != null, item.text, done?.text.orEmpty(), target, name,
-                done?.parcial == true, if (current) error else "", origin, session = item.session, messageId = done?.messageId.orEmpty())
+                done?.parcial == true, if (current) error else "", origin,
+                session = done?.confirmedThread(wind, item.session) ?: item.session, messageId = done?.messageId.orEmpty())
             if (current) {
                 outboxElsewhere.remove(wind)
                 if (!retry) {

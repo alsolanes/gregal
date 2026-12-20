@@ -1157,7 +1157,7 @@
   const cards=[];
   const card=(ic0,kicker,title,sub,action,cls='')=>{const c=btn('',action,'vw-card '+cls);const ic=el('span','vw-card-ic');ic.append(typeof ic0==='string'?icon(ic0):ic0);const copy=el('span','vw-card-copy');copy.append(el('small','',kicker),el('strong','',title));if(sub)copy.append(el('span','',sub));c.append(ic,copy);return c;};
   for(const c of state.chats.filter(c=>!c.workspace).slice(0,3)){const w=state.winds.find(w=>(c.members||[]).includes(w.id));cards.push(card(w?face(w):'chat',t('Repren','Pick up'),c.name,(c.members||[]).length>1?t('En grup','As a group'):w?.name||'',()=>openChat(c)));}
-  for(const task of state.tasks.slice(0,2))cards.push(card('work',t('Feina','Work'),task.task||t('Feina','Work'),task.status||'',()=>{state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}));
+  for(const task of state.tasks.slice(0,2))cards.push(card('work',t('Feina','Work'),task.task||t('Feina','Work'),taskStateName(task),()=>openTaskItem(task)));
   const target=content;
   const [prog,conn]=await Promise.all([call('/api/winds/programats').catch(()=>({})),call('/api/connections').catch(()=>null)]);
   if(content!==target||!feed.isConnected)return;
@@ -1394,9 +1394,11 @@
    const set=k=>{n.textContent=k?String(k):'';n.hidden=!k;};return {s,set};};
   const wait=section('vw-feina-wait',t('T’espera','Waiting for you'));wait.s.append(el('div','vw-asks vw-feina-asks'));
   wait.set(state.asks.length);wait.s.hidden=!state.asks.length;paintAsks();loadAsks();
-  const running=state.tasks.filter(task=>['started','working','running'].includes(task.status));
+  const paused=state.tasks.filter(taskIsPaused);
+  if(paused.length){const held=section('vw-feina-paused',t('En pausa','Paused'));held.set(paused.length);taskList(paused,held.s);}
+  const running=state.tasks.filter(task=>!taskIsPaused(task)&&['started','working','running'].includes(task.status));
   const live=runningWithoutLocal(running,state.working?state.liveActive:null);
-  const done=state.tasks.filter(task=>!running.includes(task));
+  const done=state.tasks.filter(task=>!taskIsPaused(task)&&!running.includes(task));
   const chatsNow=[...turns.values()].filter(x=>x.pending&&!x.pending.enc);
   if(state.working||chatsNow.length||live.length){
    const now=section('vw-feina-now',t('Ara','Now'));now.set((state.working?1:0)+chatsNow.length+live.length);
@@ -1529,11 +1531,21 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
  function taskGone(task){return !!task?.id&&!task.live&&['done','completed','failed','cancelled','interrupted'].includes(task.status);}
  async function removeTask(task,after){if(!await (globalThis.gregalConfirm||confirm)(t('Treure «','Remove “')+(task.task||t('aquesta feina','this task'))+t('» del tauler? Se n’esborra l’historial; els fitxers que ha fet es queden on són.','” from the board? Its history is deleted; the files it made stay where they are.')))return;try{await call('/api/winds/tasks?id='+encodeURIComponent(task.id),'DELETE');state.tasks=state.tasks.filter(x=>x.id!==task.id);if(after)after();else render();}catch(e){fail(e);}}
  // Un encàrrec («enc-…», el porta un vent en segon pla) s'obre al xat del vent, on «Més opcions / Encàrrecs» mostra el resultat i «Reprèn».
- function openTaskItem(task){if(String(task.id||'').startsWith('enc-')){const w=state.winds.find(x=>'wind:'+x.id===task.thread);if(w){talkTo(w).catch(fail);return;}}state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
+ function taskIsPaused(task){
+  return task.state==='blocked'||task.state==='waiting'||(!task.state&&task.status==='failed'&&String(task.id||'').startsWith('enc-')&&['stuck','budget'].includes(task.error));
+ }
+ function taskStateName(task){
+  if(!taskIsPaused(task))return statusName(task.status);
+  if(task.state==='waiting')return t('Espera una decisió','Awaiting a decision');
+  if(task.error==='stuck')return t('En pausa per repetició','Paused after repeated steps');
+  if(task.error==='budget')return t('Límit de feina assolit','Work limit reached');
+  return t('Et necessita','Needs you');
+ }
+ function openTaskItem(task){if(String(task.id||'').startsWith('enc-')){const w=state.winds.find(x=>'wind:'+x.id===task.thread);if(w){talkTo(w,task.session||'').catch(fail);return;}}state.events=task.events||[];state.snapshot=null;route('task',{...task,name:task.task});}
  function taskList(items,parent=content){for(const task of items){const row=btn('',()=>openTaskItem(task),'vw-task-row');
    const who=el('span','vw-task-faces');for(const name of Object.values(task.agents||{}))who.append(face(state.winds.find(w=>w.name===name)||{name,color:'#BFC7DF',style:'psn'},null,26));
    const files=[...new Set((task.events||[]).filter(e=>e.type==='tool_result'&&e.path).map(e=>e.path.split(/[\\/]/).pop()))];
-   const head=el('div','vw-task-head');head.append(who,el('strong','',task.task),el('span','vw-task-state is-'+(['done','completed'].includes(task.status)?'done':['failed','cancelled'].includes(task.status)?'stopped':'running'),statusName(task.status)));
+   const head=el('div','vw-task-head');head.append(who,el('strong','',task.task),el('span','vw-task-state is-'+(['done','completed'].includes(task.status)?'done':taskIsPaused(task)||['failed','cancelled'].includes(task.status)?'stopped':'running'),taskStateName(task)));
    const meta=[(task.workspace||'').replace(/[\\/]+$/,'').split(/[\\/]/).pop(),task.created?new Date(task.created).toLocaleString(document.documentElement.lang||undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'',files.slice(0,3).join(', ')].filter(Boolean).join(' · ');
    row.append(head,el('small','',meta));
    // Treure-la del tauler: només si ja no treballa (fallada, interrompuda, acabada).
@@ -1774,7 +1786,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   q.oninput=()=>{clearTimeout(timer);timer=setTimeout(async()=>{const r=await call('/api/winds/weather/places?q='+encodeURIComponent(q.value)).catch(()=>({places:[]}));list.replaceChildren();for(const p of r.places||[]){const b=btn('',async()=>{await call('/api/winds/calaix','POST',{wind:w.id,shelf:'llocs',action:'add',item:{name:p.name,lat:p.lat,lon:p.lon,where:p.where,primary:true}});await call('/api/winds/calaix','POST',{wind:w.id,shelf:'llocs',action:'primary',key:p.name.toLowerCase()});d.close();after?.();},'vw-place-result');b.append(el('strong','',p.name),el('small','',p.where||''));list.append(b);}},250);};setTimeout(()=>q.focus(),0);}
  function chatView(){content.classList.add('vw-thread-view');messages=el('div','vw-messages gc-sayable');messages.dataset.thread=state.active.id;
   // Obrir una conversa entra amb un fos curt; repintar la mateixa (un missatge nou, un torn) no ho repeteix.
-  if(state.shownThread!==state.active.id){state.shownThread=state.active.id;messages.classList.add('vw-opening');}messages.addEventListener('gregal-say',e=>{const text=String(e.detail?.text||'').trim();if(!text||!input||!composer||busyHere())return;input.value=text;composer.requestSubmit();});content.append(messages);root.gregalGabinet?.mount(messages,state.active,{input:()=>input,busy:busyHere,onHistory:h=>{state.history=h;paintHistory();}});encStrip=state.active?.legacyWind?root.gregalEncarrecs?.mount(messages,state.active.wind,{onError:fail,live:busyHere,here:()=>state.view==='chat'?state.active?.id:null,traced:()=>!!pendingOf(state.active?.id)?.trace?.items.length,onHere:(item,s,stop)=>{state.encHere=item?{thread:item.thread,item,s,stop}:null;const x=turns.get(state.active?.id);if(item&&!x)watchResumed({wind:item.wind,enc:true});else if(!item&&x?.pending?.enc){turns.delete(state.active.id);paintWorking();reloadThread(state.active);}schedulePending();},onActive:(wind,on)=>{const bg=state.background||(state.background=new Set());if(on===bg.has(wind))return;if(on)bg.add(wind);else{bg.delete(wind);reloadThread(state.active);}paintMark();}})||null:null;paintHistory();const linked=state.tasks.filter(task=>task.thread===state.active.id);for(const task of linked)messages.append(linkRow(task.task+' · '+statusName(task.status),()=>{state.events=task.events||[];route('task',{...task,name:task.task,conversation:state.active});}));asksBox=el('div','vw-asks vw-asks-inline');messages.append(asksBox);paintAsks();loadAsks();cornerWind();addComposer(!!state.active?.workspace);}
+  if(state.shownThread!==state.active.id){state.shownThread=state.active.id;messages.classList.add('vw-opening');}messages.addEventListener('gregal-say',e=>{const text=String(e.detail?.text||'').trim();if(!text||!input||!composer||busyHere())return;input.value=text;composer.requestSubmit();});content.append(messages);root.gregalGabinet?.mount(messages,state.active,{input:()=>input,busy:busyHere,onHistory:h=>{state.history=h;paintHistory();}});encStrip=state.active?.legacyWind?root.gregalEncarrecs?.mount(messages,state.active.wind,{onError:fail,live:busyHere,here:()=>state.view==='chat'?state.active?.id:null,traced:()=>!!pendingOf(state.active?.id)?.trace?.items.length,onHere:(item,s,stop)=>{state.encHere=item?{thread:item.thread,item,s,stop}:null;const x=turns.get(state.active?.id);if(item&&!x)watchResumed({wind:item.wind,enc:true});else if(!item&&x?.pending?.enc){turns.delete(state.active.id);paintWorking();reloadThread(state.active);}schedulePending();},onActive:(wind,on)=>{const bg=state.background||(state.background=new Set());if(on===bg.has(wind))return;if(on)bg.add(wind);else{bg.delete(wind);reloadThread(state.active);}paintMark();}})||null:null;paintHistory();const linked=state.tasks.filter(task=>task.thread===state.active.id);for(const task of linked)messages.append(linkRow(task.task+' · '+taskStateName(task),()=>{state.events=task.events||[];route('task',{...task,name:task.task,conversation:state.active});}));asksBox=el('div','vw-asks vw-asks-inline');messages.append(asksBox);paintAsks();loadAsks();cornerWind();addComposer(!!state.active?.workspace);}
  function emptyWindThread(){
   const wind=state.winds.find(w=>w.id===state.active?.wind);
   if(!wind)return;
@@ -2414,7 +2426,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    if(voice.on&&voice.phase==='thinking')voiceListen();
   }
  }
- const statusName=value=>({started:t('En marxa','Running'),working:t('En marxa','Running'),done:t('Enllestit','Complete'),completed:t('Enllestit','Complete'),failed:t('Cal revisar-ho','Needs attention'),cancelled:t('Aturat','Stopped'),waiting:t('En espera','Waiting')})[value]||value;
+ const statusName=value=>({running:t('En marxa','Running'),started:t('En marxa','Running'),working:t('En marxa','Running'),done:t('Enllestit','Complete'),completed:t('Enllestit','Complete'),failed:t('Cal revisar-ho','Needs attention'),cancelled:t('Aturat','Stopped'),waiting:t('En espera','Waiting')})[value]||value;
  function taskView(){content.classList.add('vw-thread-view');const title=state.active?.name||state.snapshot?.task||'';heading(title);if(state.active?.conversation)content.append(iconBtn('back',t('Torna a la conversa','Back to conversation'),()=>openChat(state.active.conversation),'vw-back'));const work=el('div','vw-work');work.id='vwWork';content.append(work);paintWork();addComposer(true);input.placeholder=t('Una altra cosa que vulguis fer…','Something else you’d like to do…');}
  function paintWork(){const work=$('vwWork');if(!work)return;const previousScroll=work.scrollTop,following=work.scrollHeight-work.clientHeight-work.scrollTop<48,logOpen=work.querySelector('.vw-log')?.open||false,reviewOpen=work.querySelector('.vw-review')?.open||false;work.replaceChildren();const snapshot=state.active?.live?(state.liveSnapshot||state.snapshot):null;const busy=state.active?.live&&state.working;work.append(el('p','vw-progress',statusName(snapshot?.state||state.active?.status||(busy?'started':'done'))));if(!busy&&taskGone(state.active))work.append(btn(t('Treu aquesta feina del tauler','Remove this task from the board'),()=>removeTask(state.active,()=>state.active?.conversation?openChat(state.active.conversation):route('home')),'vw-task-remove'));
   for(const n of snapshot?.nodes||[]){const row=el('div','vw-live-agent');row.append(face(state.winds.find(w=>n.wind?w.id===n.wind:w.name===n.name),n),el('strong','',n.name),el('span','',statusName(n.state)+(n.activity?' · '+activityName(n.activity):'')));work.append(row);}

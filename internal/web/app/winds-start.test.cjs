@@ -1149,6 +1149,26 @@ const running = { id: 't1', task: 'Build the club site', status: 'working', agen
   events: [{ type: 'tool', agent: 'builder', activity: 'write', message: '{"file_path":"C:/ws/club/index.html"}' }, { type: 'tool_result', agent: 'builder', path: 'C:/ws/club/index.html' }] };
 const withTasks = list => r => r.url.startsWith('/api/winds/tasks') ? { ok: true, status: 200, json: async () => ({ tasks: list }) } : null;
 
+test('paused tasks keep their own thread and never appear as done or still working', async () => {
+  const stuck = { id: 'enc-test', task: 'Review a file', thread: 'wind:xaloc', session: 'company-xaloc-s42', state: 'blocked', status: 'failed', error: 'stuck' };
+  const waiting = { ...stuck, id: 'enc-other', task: 'Waiting task', state: 'waiting', status: 'running', error: '' };
+  const failed = { ...stuck, id: 'enc-failed', task: 'Actual failure', state: 'failed', error: 'error' };
+  const f = await boot({ api: withTasks([stuck, waiting, failed]) });
+  await byText(f.nav, 'button', 'Work').click();
+  await settle();
+  const paused = f.page.querySelector('.vw-feina-paused');
+  assert.equal(paused.querySelectorAll('.vw-task-row').length, 2);
+  assert.match(paused.textContent, /Paused after repeated steps/);
+  assert.match(paused.textContent, /Awaiting a decision/);
+  assert.equal(f.page.querySelector('.vw-feina-now'), null);
+  const done = f.page.querySelector('.vw-feina-done');
+  assert.match(done.textContent, /Actual failure/);
+  assert.doesNotMatch(done.textContent, /Review a file|Waiting task/);
+  await paused.querySelector('.vw-task-row').click();
+  await settle();
+  assert.ok(f.requests.some(r => r.url === '/api/winds/chat?wind=xaloc&session=company-xaloc-s42'));
+});
+
 test('a running task in Work is a card with its owner’s face that opens in place to its steps and links', async () => {
   const f = await boot({ api: withTasks([running, { ...running }]) });
   await byText(f.nav, 'button', 'Work').click();

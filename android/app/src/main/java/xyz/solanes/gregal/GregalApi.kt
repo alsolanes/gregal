@@ -1081,7 +1081,7 @@ class GregalApi(val base: String, val token: String) {
             WindTask(
                 id = t.id, task = t.task, workspace = t.workspace,
                 thread = t.thread, session = t.session, created = ms(t.created), updated = ms(t.updated),
-                status = t.status,
+                status = t.status, state = t.state, messageId = t.messageId,
                 agents = t.agents.keys.sorted().map { k -> t.agents[k].looseString() }.filter { n -> n.isNotBlank() },
                 files = t.files.filter { f -> f.isNotBlank() },
                 result = t.result, error = t.error,
@@ -1357,12 +1357,19 @@ class GregalApi(val base: String, val token: String) {
         // El servidor anterior ja enviava la resposta desada a history.
         // Mai no busquem el mateix text en un altre torn.
         val waiting = o["waiting"] as? JsonObject
-        val last = (o["history"] as? JsonArray)?.lastOrNull() as? JsonObject
+        val history = o["history"] as? JsonArray
+        val last = history?.lastOrNull() as? JsonObject
         val id = o.str("messageId").ifBlank { waiting?.str("messageId").orEmpty() }.ifBlank {
             last?.takeIf { it.str("from") == "pet" && it.str("text") == d.reply && d.reply.isNotBlank() &&
                 it.str("kind") !in setOf("memory", "progress", "error") }?.str("id").orEmpty()
         }
-        return WindReply(d.reply, reminds, d.parcial, remindAt, actions, jump, id, waiting != null || o["background"] is JsonObject)
+        val reply = WindReply(d.reply, reminds, d.parcial, remindAt, actions, jump, id,
+            waiting != null || o["background"] is JsonObject, o.str("session"))
+        if (!reply.pending && reply.session.isNotBlank() && id.isNotBlank() && history != null && last?.str("id") == id &&
+            last.str("from") == "pet" && last.str("kind") !in setOf("progress", "pending", "memory")) {
+            reply.recent = history.takeLast(ChatPageSize)
+        }
+        return reply
     }
 
     /** Marca l'última resposta del vent com a parcial (botó «continua»). */
@@ -2230,6 +2237,7 @@ internal class SummaryItemDto(
 @Serializable
 internal class WindTaskDto(
     val session: String = "",
+    val state: String = "", val messageId: String = "",
     val id: String = "", val task: String = "", val workspace: String = "", val thread: String = "",
     val created: String = "", val updated: String = "", val status: String = "",
     val agents: Map<String, JsonElement> = emptyMap(), val files: List<String> = emptyList(),

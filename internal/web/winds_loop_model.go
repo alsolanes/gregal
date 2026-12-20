@@ -14,19 +14,20 @@ import (
 // windLoopModel owns the provider-facing part of a single Vents or Plan loop.
 // The loop retains the original history for evidence checks and persistence.
 type windLoopModel struct {
-	server    *Server
-	provider  config.Provider
-	role      config.Role
-	workspace string
-	specs     func() []llm.ToolSpec
-	events    *windLoopEvents
-	steer     *windSteerBox
-	trace     windTraceEmitter
-	times     *loopTemps
-	pace      windDraftPace
-	siteEdit  *windSiteEdit
-	fact      bool
-	retried   bool
+	server     *Server
+	provider   config.Provider
+	role       config.Role
+	workspace  string
+	specs      func() []llm.ToolSpec
+	events     *windLoopEvents
+	steer      *windSteerBox
+	trace      windTraceEmitter
+	times      *loopTemps
+	outOfSteps func() bool
+	pace       windDraftPace
+	siteEdit   *windSiteEdit
+	fact       bool
+	retried    bool
 	// inboxRetried: ja se li ha demanat un cop que miri la bústia.
 	inboxRetried bool
 }
@@ -163,6 +164,9 @@ func (m *windLoopModel) finalize(ctx context.Context, history []llm.Message) (st
 }
 
 func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool, lookup *windLookup) (string, []llm.ToolCall, error) {
+	if m.outOfSteps != nil && m.outOfSteps() {
+		return "", nil, agent.ErrStepBudget
+	}
 	timeout := 15 * time.Minute
 	if final {
 		timeout = agent.TimeoutDecisio

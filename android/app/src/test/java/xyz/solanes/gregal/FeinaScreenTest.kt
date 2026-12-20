@@ -21,6 +21,25 @@ import org.robolectric.annotation.GraphicsMode
 class FeinaScreenTest {
     @get:Rule val ui = createComposeRule()
 
+    @Test fun aRepeatedStepIsPausedAndDoesNotLookLikeACrash() {
+        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply {
+            setConn(Conn("127.0.0.1", "9", "t"))
+            attachPrefs(Prefs(ApplicationProvider.getApplicationContext()))
+            setIdioma("ca")
+        }
+        fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<T>
+        flow<List<WindTask>?>("_windTasks").value = listOf(WindTask("enc-test", "Prepara el resum", "", "wind:brisa", 0, 0,
+            "failed", emptyList(), emptyList(), "", "stuck", state = "blocked"))
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = LightPal.scheme()) { FeinaScreen(vm) {} }
+            }
+        }
+        ui.onNodeWithText("En pausa").assertExists()
+        ui.onNodeWithText("En pausa per repetició", useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("stuck").assertDoesNotExist()
+    }
+
     @Test fun aPendingApprovalShowsUnderWaitingForYou() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
         vm.attachPrefs(Prefs(ApplicationProvider.getApplicationContext())); vm.setIdioma("ca")

@@ -1,11 +1,13 @@
 # Revisió dels torns, els permisos i les notificacions dels Vents
 
-## Què canvia respecte a la v2.1.29
+## Què canvia a la v2.1.31
 
 La [v2.1.29](https://github.com/alsolanes/gregal/releases/tag/v2.1.29)
 introdueix la precàrrega breu del fil quan arriba un avís a Android i
 millora la indicació que rep el model quan un procés continua en marxa.
-La resta d'aquest document descriu la revisió posterior a aquesta versió.
+La v2.1.30 va reorganitzar l’inici i les targetes de permís. La v2.1.31
+millora la recuperació dels torns, el control de repeticions i les
+comprovacions abans d’actuar.
 
 Per fer feina habitual de desenvolupament recomanem **Actua** amb
 **Aprova les edicions** en un projecte de confiança. Permet editar,
@@ -28,6 +30,17 @@ espera passiva sense matar el procés. El missatge ordinari entra al pas
 segur següent. **Atura** cancel·la el torn corresponent. Una instrucció
 nova no desfà els canvis que ja s'han aplicat. Els [encàrrecs](vents-encarrecs.ca.md)
 detallen els límits de passos i la recuperació en segon pla.
+
+Quan la resposta en directe acaba amb el mòbil en segon pla, l’app
+aprofita l’última pàgina rebuda si coincideixen el compte, el fil i el
+missatge. Així pot obrir l’avís local sense una altra descàrrega.
+Si toques un avís remot mentre encara es prepara la vista prèvia, l’app
+pot aprofitar la consulta en curs. La memòria cau privada admet fins a
+vuit pàgines d’1 MiB i deixa de mostrar-les passats quinze minuts.
+
+La pantalla **Feina** separa els encàrrecs que esperen una decisió i
+els que s’han aturat per repetició o per límit de passos. Obre el fil
+de l’encàrrec per revisar què s’ha fet i decidir com continuar.
 
 ## Qui pren cada decisió
 

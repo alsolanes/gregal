@@ -58,6 +58,67 @@ class NoticeFlowTest {
 
     private fun tap() = vm.openConversationFromNotification(origin, target, second, "m2")
 
+    @Test fun backgroundStreamAlreadyHasTheCommittedPageWithoutANewRequest() {
+        val body = """{"reply":"saved","session":"$first","messageId":"m2","history":[{"from":"pet","id":"m2","text":"saved"}]}"""
+        GregalTestServer { path, _ ->
+            if (path.startsWith("POST /api/winds/chat/stream")) "event: done\ndata: $body\n\n" else "{}"
+        }.use { server ->
+            connect(server, offline = false)
+            val fg = AppVisibility.foreground
+            try {
+                AppVisibility.foreground = false
+                vm.sendWindMessage(wind, "message")
+                eventually { wind !in vm._windBusy.value && vm.windChat.value[wind]?.lastOrNull()?.id == "m2" }
+                assertEquals("saved", NoticePage.read(app.cacheDir, origin, first, "m2")?.last()?.text)
+                assertFalse(server.requests.any { it.first.startsWith("GET /api/winds/chat?") })
+            } finally {
+                AppVisibility.foreground = fg
+            }
+        }
+    }
+
+    @Test fun aMismatchedOrProvisionalReplyCannotPopulateThePreview() {
+        GregalTestServer { _, _ -> "{}" }.use { server ->
+            connect(server)
+            val fg = AppVisibility.foreground
+            try {
+                AppVisibility.foreground = false
+                val api = server.conn().api()
+                fun reply(fields: String = ""): WindReply {
+                    val json = """{"reply":"saved","messageId":"m2",$fields${cached.drop(1)}"""
+                    return (api.parseWindStreamEvent("done", json) as GregalApi.WindStreamEvent.DoneWind).reply
+                }
+                NoticePage.rememberReply(app, origin, wind, first, reply())
+                NoticePage.rememberReply(app, origin, wind, second, reply(""""background":{},"""))
+                NoticePage.rememberReply(app, "old", wind, second, reply())
+                assertNull(NoticePage.read(app.cacheDir, origin, first, "m2"))
+                assertNull(NoticePage.read(app.cacheDir, origin, second, "m2"))
+                assertNull(NoticePage.read(app.cacheDir, "old", second, "m2"))
+                NoticePage.rememberReply(app, origin, wind, "", reply())
+                assertEquals("saved", NoticePage.read(app.cacheDir, origin, second, "m2")?.last()?.text)
+            } finally {
+                AppVisibility.foreground = fg
+            }
+        }
+    }
+
+    @Test fun aTaskSummaryOpensThePausedResultInItsOwnThread() {
+        val summary = """{"tasks":[{"id":"enc-a","task":"test","thread":"$target","session":"$second","status":"failed","state":"blocked","error":"stuck","messageId":"m2"}]}"""
+        GregalTestServer { _, _ -> summary }.use { server ->
+            connect(server)
+            val task = server.conn().api().windTasks().single()
+            assertEquals("stuck", task.displayStatus)
+            NoticePage.save(app.cacheDir, origin, second, "m2", cached)
+            MessageFocus.open(target, "m1")
+            vm.openTaskResult(task)
+            eventually { vm.ventsOpen.value == target }
+            assertEquals(second, vm.openWindThread(wind))
+            assertEquals("m2", MessageFocus.request.value?.messageId)
+            assertEquals("m2", vm.windChat.value[wind]?.single()?.id)
+            assertEquals(1, server.requests.size)
+        }
+    }
+
     @Test fun offlineTapJoinsTheOutstandingFetchBeforeSwitchingThreads() {
         GregalTestServer { _, _ -> cached }.use { server ->
             connect(server)

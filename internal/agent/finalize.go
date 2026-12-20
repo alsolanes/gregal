@@ -69,10 +69,10 @@ const GuiaFracasRepetit = "REPEATED FAILING CHECK: a check has failed 3 times in
 // NoteOut fa el complement amb RESULTATS: la mateixa sortida exacta 3 cops
 // seguits és repetició encara que la crida variï una mica, excepte si la
 // feina de fons encara corre (EN MARXA: esperar és legítim). L'alternança
-// A-B-A-B en canvi NO és doom
-// (decisió provada a TestDoomAlternatNoDispara): eines diferents poden ser
-// progrés, i el cas patològic queda acotat per MaxSteps + ampliacions.
+// de crides pot ser progrés. stepSequence contrasta també els resultats
+// abans de guiar o aturar el torn.
 type DoomTracker struct {
+	sequence  stepSequence
 	lastSig   string
 	count     int
 	lastNorm  string

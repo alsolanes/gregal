@@ -534,6 +534,13 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				hist = append(hist, ToolMsg(c, res[i].out, res[i].imgs...))
 				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Output: delegatePreview(SenseMarcaExterna(res[i].out))})
 			}
+			guide, stuck := doom.sequence.messages(calls, hist)
+			if stuck {
+				return tanca(MotiuEncallat)
+			}
+			if guide != "" {
+				hist = append(hist, llm.Message{Role: "user", Content: guide})
+			}
 		}
 		return tanca(MotiuPassos)
 	}

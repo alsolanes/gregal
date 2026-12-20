@@ -338,7 +338,17 @@ data class WindReply(val text: String, val reminds: List<String> = emptyList(), 
     val chat: WindChatJump? = null,
     /** Missatge desat al fil. Pot ser una espera, sense resultat final encara. */
     val messageId: String = "",
-    val pending: Boolean = false)
+    val pending: Boolean = false,
+    val session: String = "",
+) {
+    // Keep at most one page until the caller can store the notification.
+    // Do not include the history in toString, equality or copies.
+    internal var recent: List<JsonElement> = emptyList()
+
+    internal fun confirmedThread(wind: String, requested: String): String? =
+        session.takeIf { it.isNotBlank() && (requested.isBlank() || it == requested) &&
+            noticeSession(wind, it, emptyList()) == it }
+}
 
 /** Un xat obert pel vent: [link] és `rot:<id>` o `wind:<id>`; [message], el que la persona hi volia dir. */
 data class WindChatJump(val link: String, val name: String, val message: String)

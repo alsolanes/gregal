@@ -37,14 +37,21 @@ func TestEncarrecsLandOnTheBoard(t *testing.T) {
 	}
 	// En espera també és «en marxa» (l'app la pinta a «ara»), i en acabar, «done».
 	rec.State = encWaiting
+	rec.MessageID = "previous-attempt"
 	_ = s.saveEncarrec(rec)
-	if st := s.encarrecSummaries()[0].Status; st != "running" {
-		t.Fatalf("esperant una decisió: %q", st)
+	if row := s.encarrecSummaries()[0]; row.Status != "running" || row.State != encWaiting || row.MessageID != "" {
+		t.Fatalf("esperant una decisió: %+v", row)
 	}
 	rec.State = encDone
+	rec.MessageID = "final-message"
 	_ = s.saveEncarrec(rec)
-	if st := s.encarrecSummaries()[0].Status; st != "done" {
-		t.Fatalf("acabat: %q", st)
+	if row := s.encarrecSummaries()[0]; row.Status != "done" || row.State != encDone || row.MessageID != "final-message" {
+		t.Fatalf("acabat: %+v", row)
+	}
+	rec.Thread = "company-xaloc-s15"
+	_ = s.saveEncarrec(rec)
+	if row := s.encarrecSummaries()[0]; row.MessageID != "" {
+		t.Fatal("no s’ha d’enllaçar un missatge d’un altre vent")
 	}
 }
 

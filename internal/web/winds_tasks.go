@@ -72,14 +72,18 @@ var liveWindTasks sync.Map
 // sencer d'esdeveniments (pot fer centenars de kB), però amb el que cal per
 // saber com va i obrir-ne el resultat.
 type windTaskSummary struct {
-	ID        string            `json:"id"`
-	Task      string            `json:"task"`
-	Workspace string            `json:"workspace"`
-	Thread    string            `json:"thread,omitempty"`
-	Session   string            `json:"session,omitempty"`
-	Created   time.Time         `json:"created"`
-	Updated   time.Time         `json:"updated"`
-	Status    string            `json:"status"` // running | done | failed | cancelled | interrupted
+	ID        string    `json:"id"`
+	Task      string    `json:"task"`
+	Workspace string    `json:"workspace"`
+	Thread    string    `json:"thread,omitempty"`
+	Session   string    `json:"session,omitempty"`
+	Created   time.Time `json:"created"`
+	Updated   time.Time `json:"updated"`
+	Status    string    `json:"status"` // running | done | failed | cancelled | interrupted
+	// Older clients rely on Status for deletion and activity badges. Keep
+	// it stable, but expose the precise state and committed chat destination.
+	State     string            `json:"state,omitempty"`
+	MessageID string            `json:"messageId,omitempty"`
 	Agents    map[string]string `json:"agents,omitempty"`
 	Files     []string          `json:"files"`
 	Result    string            `json:"result,omitempty"`
@@ -154,6 +158,10 @@ func (s *Server) encarrecSummaries() []windTaskSummary {
 		if rec.State == encBlocked || rec.State == encFailed {
 			errText = oneLine(rec.Reason, 300)
 		}
+		messageID := ""
+		if encarrecTerminal(rec.State) && isWindSessionOf(rec.Wind, rec.Thread) {
+			messageID = rec.MessageID
+		}
 		out = append(out, windTaskSummary{
 			ID:        "enc-" + rec.ID,
 			Task:      task,
@@ -163,6 +171,8 @@ func (s *Server) encarrecSummaries() []windTaskSummary {
 			Created:   rec.Created,
 			Updated:   rec.Updated,
 			Status:    status,
+			State:     rec.State,
+			MessageID: messageID,
 			Agents:    map[string]string{rec.Wind: name},
 			Files:     []string{},
 			Error:     errText,

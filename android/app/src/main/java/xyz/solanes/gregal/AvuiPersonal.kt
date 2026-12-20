@@ -87,9 +87,8 @@ internal fun DailyActivity(vm: GregalViewModel, lang: String, work: DailyWork, n
     val en = lang == "en"
     val asks by vm.windAsks.collectAsState()
     fun open(task: WindTask) {
-        val id = task.thread
-        if (id.isBlank()) vm.go(Screen.Feina)
-        else vm.openVentsChat(if (id.startsWith("wind:") || id.startsWith("rot:")) id else "rot:$id")
+        if (task.thread.isBlank()) vm.go(Screen.Feina)
+        else vm.openTaskResult(task)
     }
     if (asks.isNotEmpty() || work.incidents.isNotEmpty()) {
         AvuiGroup(lang, "attention", asks.size + work.incidents.size, 1, heading = {
@@ -97,8 +96,8 @@ internal fun DailyActivity(vm: GregalViewModel, lang: String, work: DailyWork, n
         }) { visible ->
             if (asks.isNotEmpty()) WindAskCards(vm, lang, Sea, busy = false, maxVisible = visible)
             work.incidents.take((visible - asks.size).coerceAtLeast(0)).forEach { task ->
-                DailyLink(Icons.Rounded.Warning, Red, task.task,
-                    listOf(tr(lang, "app.feines.st.${task.status}"), task.error).filter(String::isNotBlank).joinToString(" · ")) { open(task) }
+                DailyLink(Icons.Rounded.Warning, if (task.displayStatus == "failed") Red else Sand, task.task,
+                    listOf(tr(lang, "app.feines.st.${task.displayStatus}"), task.detail).filter(String::isNotBlank).joinToString(" · ")) { open(task) }
             }
         }
     }

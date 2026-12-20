@@ -33,7 +33,11 @@ class NoticeDeliveryDeviceTest {
     private val target = "wind:brisa"
     private val id = "answer-42"
 
-    @Test fun notificationOpensTheCommittedPageBeforeTheLiveRefresh() {
+    @Test fun notificationOpensTheCommittedPageBeforeTheLiveRefresh() = openNotice(tapEarly = false)
+
+    @Test fun immediateTapJoinsThePreloadBeforeTheLiveRefresh() = openNotice(tapEarly = true)
+
+    private fun openNotice(tapEarly: Boolean) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val prefs = Prefs(app)
         assumeTrue(app.packageName.endsWith(".scrolltest"))
@@ -47,22 +51,30 @@ class NoticeDeliveryDeviceTest {
             val tag = NotificationNavigation.tagFor(origin, target, session)
             val monitor = inst.addMonitor(MainActivity::class.java.name, null, false)
             try {
-                assertFalse(AppVisibility.foreground)
-                val notice = WindNovetat(1, "brisa", "Brisa", "routine", "Avís de prova", id = "notice-1", messageId = id, session = session)
-                val posting = thread { WindNotifications.veu(app, notice, origin) }
-                assertTrue("No preload GET", server.prefetch.await(10, TimeUnit.SECONDS))
-                // The notification must already exist while the GET is held.
-                eventually("No system notification") { manager.activeNotifications.any { it.tag == tag } }
-                val tap = manager.activeNotifications.single { it.tag == tag }.notification.contentIntent
-                assertNotNull(tap)
-                server.releasePage.countDown()
-                posting.join(5_000)
-                assertFalse(posting.isAlive)
-                assertEquals(listOf(id), NoticePage.read(app.cacheDir, origin, session, id)?.map { it.id })
-                assertNull(NoticePage.read(app.cacheDir, origin, "company-brisa-s41", id))
                 // A foreground test activity can send the real PendingIntent
                 // without relying on the emulator's language or shade layout.
                 ActivityScenario.launch(ComponentActivity::class.java).use {
+                    assertFalse(AppVisibility.foreground)
+                    val notice = WindNovetat(1, "brisa", "Brisa", "routine", "Avís de prova", id = "notice-1", messageId = id, session = session)
+                    val posting = thread { WindNotifications.veu(app, notice, origin) }
+                    assertTrue("No preload GET", server.prefetch.await(10, TimeUnit.SECONDS))
+                    // The notification must already exist while the GET is held.
+                    eventually("No system notification") { manager.activeNotifications.any { it.tag == tag } }
+                    val tap = manager.activeNotifications.single { it.tag == tag }.notification.contentIntent
+                    assertNotNull(tap)
+                    fun finishPreload() {
+                        server.releasePage.countDown()
+                        posting.join(5_000)
+                        assertFalse(posting.isAlive)
+                        assertEquals(listOf(id), NoticePage.read(app.cacheDir, origin, session, id)?.map { it.id })
+                        assertNull(NoticePage.read(app.cacheDir, origin, "company-brisa-s41", id))
+                    }
+                    if (tapEarly) {
+                        assertTrue("Preload finished before the tap", posting.isAlive)
+                        assertNull(NoticePage.read(app.cacheDir, origin, session, id))
+                    } else {
+                        finishPreload()
+                    }
                     val options = ActivityOptions.makeBasic()
                     if (Build.VERSION.SDK_INT >= 36)
                         options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
@@ -74,6 +86,7 @@ class NoticeDeliveryDeviceTest {
                     val activity = inst.waitForMonitorWithTimeout(monitor, 15_000) as? MainActivity
                         ?: throw AssertionError("The notification did not open MainActivity")
                     try {
+                        if (tapEarly) finishPreload()
                         lateinit var vm: GregalViewModel
                         inst.runOnMainSync { vm = ViewModelProvider(activity)[GregalViewModel::class.java] }
                         assertTrue("No connection check", server.stateRequest.await(15, TimeUnit.SECONDS))

@@ -292,10 +292,6 @@ type Torn struct {
 	canviSenseComprovar bool
 	// edicionsFallides: edicions seguides que no s'han aplicat.
 	edicionsFallides int
-	// ultLot i lotCount: el mateix lot de crides amb les mateixes sortides,
-	// passos seguits.
-	ultLot   string
-	lotCount int
 	// visualDemanat: ja s'ha demanat mirar el resultat (visual_gate.go).
 	visualDemanat  bool
 	compactatAlPas int
@@ -1476,26 +1472,14 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 		}
 	}
 	evs = append(evs, t.criticaContracte(res)...)
-	// El mateix lot (dues crides o més) amb les mateixes sortides, tres
-	// passos seguits: una crida sola ja la mira NoteOutCall.
-	if len(res) >= 2 {
-		var lot strings.Builder
-		for _, r := range res {
-			lot.WriteString(DoomSig(r.Call.Function.Name, r.Call.Function.Arguments) + "\x00" + r.Sortida + "\x00")
-		}
-		if lot.String() == t.ultLot {
-			t.lotCount++
-		} else {
-			t.ultLot, t.lotCount = lot.String(), 1
-		}
-		if t.lotCount >= 3 && t.lotCount%3 == 0 {
-			t.guies = append(t.guies, GuiaLotRepetit)
-			evs = append(evs, Event{Tipus: EvResultat, Eina: res[len(res)-1].Call.Function.Name, Text: GuiaLotRepetit, Fallada: true})
-			encallat = encallat || t.lotCount >= 6
-		}
-	} else {
-		t.ultLot, t.lotCount = "", 0
+	guide, stuck := t.doom.sequence.observe(len(res), func(i int) (llm.ToolCall, string, bool) {
+		return res[i].Call, res[i].Sortida, len(res[i].Imatges) > 0
+	})
+	if guide != "" {
+		t.guies = append(t.guies, guide)
+		evs = append(evs, Event{Tipus: EvResultat, Eina: res[len(res)-1].Call.Function.Name, Text: guide, Fallada: true})
 	}
+	encallat = encallat || stuck
 	// Guies ignorades (nou edicions fallides seguides, o el mateix lot sis
 	// passos): prou. Síntesi honesta del que hi ha, i que decideixi la persona.
 	if encallat && !t.sintesiDemanada {

@@ -48,6 +48,8 @@ func (t *Torn) Interjeccio(text string) bool {
 			t.extres += 8
 		}
 	}
+	// La instrucció nova pot demanar que es repeteixi una comprovació.
+	t.doom = DoomTracker{}
 	t.guies = append(t.guies, GuiaInterjeccio(text))
 	return true
 }

@@ -248,6 +248,18 @@ func (e *windEncarrec) failDelivery(reason string) {
 	_ = e.update(func(r *windEncarrecRec) { r.State, r.Reason, r.MessageID = encFailed, reason, "" })
 }
 
+// Keep the verified part of the summary and tell the user why the task
+// paused. A loop without progress isn't a network error or a completed job.
+func (s *Server) windStuckReply(reply string) string {
+	note := s.tr("He aturat la repetició perquè els passos no aportaven cap resultat nou. Pots indicar-me un altre camí i continuo.",
+		"I stopped because repeating these steps produced no new results. You can give me another direction to continue.")
+	reply = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(reply), "BLOCKED:"))
+	if reply == "" || esRespostaMecanica(reply) {
+		return note
+	}
+	return reply + "\n\n" + note
+}
+
 func (e *windEncarrec) snapshot() windEncarrecRec {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -1114,6 +1126,8 @@ func (run *encarrecRun) outcome(leg encarrecLegOut) (bool, error) {
 		log.Printf("encàrrec %s: tram fallit: %s", run.e.id(), redactError(err))
 		run.failed = true
 		return run.end(encFailed, "error", s.encarrecFailedNote(err), leg.shots)
+	case res.parcial && res.motiu == agent.MotiuEncallat:
+		return run.end(encBlocked, "stuck", s.windStuckReply(stripQuoteTrim(res.text)), leg.shots)
 	case res.esgotat || leg.deadline || (res.parcial && strings.TrimSpace(res.text) == ""):
 		return run.unfinished(leg)
 	}
@@ -1474,7 +1488,8 @@ func (s *Server) resumeEncarrecHTTP(w http.ResponseWriter, rec *windEncarrecRec)
 		http.Error(w, "the wind is already working on a task", http.StatusConflict)
 		return
 	}
-	rec.State, rec.Reason = encRunning, ""
+	rec.State, rec.Reason, rec.MessageID = encRunning, "", ""
+	rec.Nudged = false
 	rec.Steps, rec.Active, rec.Stuck, rec.Retries, rec.Checks = 0, 0, 0, 0, 0
 	if err := s.saveEncarrec(rec); err != nil {
 		http.Error(w, "could not save", http.StatusInternalServerError)

@@ -5,6 +5,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -22,6 +25,20 @@ internal object NoticePage {
 
     private class Fetch(val id: String, val done: CompletableDeferred<Unit> = CompletableDeferred())
     private val pending = mutableMapOf<Pair<String, String>, Fetch>()
+
+    // A turn finishing while the app is in the background already carries
+    // its committed history in the SSE response. Reuse it on the IO worker,
+    // before workFinished publishes the local notification. No second GET.
+    fun rememberReply(ctx: Context, origin: String, wind: String, requested: String, reply: WindReply) {
+        if (AppVisibility.foreground || reply.pending || reply.recent.isEmpty()) return
+        val session = reply.confirmedThread(wind, requested) ?: return
+        // A cache error must never turn a delivered POST into a failed send.
+        runCatching {
+            if (NotificationOrigins.remote(Prefs(ctx))?.id != origin) return
+            val page = JsonObject(mapOf("session" to JsonPrimitive(session), "history" to JsonArray(reply.recent)))
+            save(ctx.cacheDir, origin, session, reply.messageId, page.toString())
+        }
+    }
 
     // Both notification paths run on a worker. Register before posting so a
     // fast tap can join this GET. No network request delays the notification.

@@ -19,6 +19,10 @@ type Stepper func(ctx context.Context, hist []llm.Message) (string, []llm.ToolCa
 // must be available at BeforeStep to retry without using the tool budget.
 var ErrStepInterrupted = errors.New("model step interrupted by user guidance")
 
+// ErrStepBudget tells a resumable loop to yield its history without another
+// proposal or synthesis. A shared budget can run out even within a retry.
+var ErrStepBudget = errors.New("model step budget exhausted")
+
 // Loop orquestra passos fins a resposta final (per tests i headless;
 // el TUI fa servir les peces per separat per poder demanar confirmacions).
 //
@@ -94,8 +98,6 @@ type Loop struct {
 	// crides amb les mateixes sortides pas rere pas.
 	anunciFet        bool
 	edicionsFallides int
-	ultLot           string
-	lotCount         int
 	blockedSteps     int
 	repeatedSteps    int
 	encallat         bool
@@ -124,7 +126,7 @@ func (l *Loop) resetProgress() {
 	l.doom = &DoomTracker{}
 	l.encallat = false
 	l.blockedSteps, l.repeatedSteps = 0, 0
-	l.edicionsFallides, l.lotCount, l.ultLot = 0, 0, ""
+	l.edicionsFallides = 0
 }
 
 // A correction can legitimately request the same check that just stalled.
@@ -163,7 +165,7 @@ func (l *Loop) requestHistory(ctx context.Context, hist []llm.Message, cuts int)
 	return ctx, view
 }
 
-// Run executa el loop sencer. Les ask es tracten com allow (headless).
+// Run executa el loop sencer. Només s'executen les eines autoritzades.
 func (l *Loop) Run(ctx context.Context, task string) (string, []llm.Message, error) {
 	l.resetTurn()
 	return l.corre(ctx, []llm.Message{{Role: "user", Content: task}})
@@ -219,6 +221,9 @@ func (l *Loop) Repren(ctx context.Context, hist []llm.Message) (string, []llm.Me
 			l.Hist = hist
 			return "", hist, err
 		}
+		if l.DespresLot != nil {
+			l.DespresLot(append([]llm.Message(nil), hist...))
+		}
 	}
 	return l.corre(ctx, hist)
 }
@@ -273,6 +278,10 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		if errors.Is(ctx.Err(), context.Canceled) {
 			l.Hist = hist
 			return "", hist, ctx.Err()
+		}
+		if errors.Is(err, ErrStepBudget) && l.SenseTancarPassos {
+			l.Esgotat, l.Hist = true, hist
+			return "", hist, nil
 		}
 		if errors.Is(err, ErrStepInterrupted) && l.BeforeStep != nil && ctx.Err() == nil {
 			// A correction can race a completed response. Never act on its
@@ -333,12 +342,12 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 			l.Hist = hist
 			return "", hist, perr
 		}
+		if l.DespresLot != nil {
+			l.DespresLot(append([]llm.Message(nil), hist...))
+		}
 		if l.encallat {
 			l.encallat = false
 			return l.tanca(ctx, hist, retallades, MotiuEncallat)
-		}
-		if l.DespresLot != nil {
-			l.DespresLot(append([]llm.Message(nil), hist...))
 		}
 	}
 	if l.SenseTancarPassos {
@@ -460,22 +469,18 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 		}
 		l.encallat = l.blockedSteps >= maxBlocStalls || l.repeatedSteps >= 2
 	}
-	return l.vigila(hist, calls), nil
+	return l.vigila(hist, calls, doom), nil
 }
 
 // vigila mira el lot que s'acaba d'executar (els seus resultats són els
 // últims len(calls) missatges) i, si el model s'està encallant, hi afegeix
 // la guia com a missatge d'usuari, després de tots els resultats. Tres
 // guies ignorades deixen l.encallat a cert i corre tanca amb una síntesi.
-func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall) []llm.Message {
+func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall, doom *DoomTracker) []llm.Message {
 	res := hist[len(hist)-len(calls):]
 	var guies []string
-	poll, running := false, false
 	for i, c := range calls {
 		switch c.Function.Name {
-		case "bash_output":
-			poll = true
-			running = running || procesEnMarxa(res[i].Content)
 		case "write", "edit", "patch":
 			if strings.HasPrefix(res[i].Content, "ERROR:") {
 				l.edicionsFallides++
@@ -488,25 +493,11 @@ func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall) []llm.Message {
 			}
 		}
 	}
-	// Re-reading a completed job is repetition. Polling a live process
-	// is normal even when two processes have the same output each time.
-	if !running && (len(calls) >= 2 || poll) {
-		var lot strings.Builder
-		for i, c := range calls {
-			lot.WriteString(DoomSig(c.Function.Name, c.Function.Arguments) + "\x00" + res[i].Content + "\x00")
-		}
-		if lot.String() == l.ultLot {
-			l.lotCount++
-		} else {
-			l.ultLot, l.lotCount = lot.String(), 1
-		}
-		if l.lotCount >= 3 && l.lotCount%3 == 0 {
-			guies = append(guies, GuiaLotRepetit)
-			l.encallat = l.encallat || l.lotCount >= 6
-		}
-	} else {
-		l.ultLot, l.lotCount = "", 0
+	guide, stuck := doom.sequence.messages(calls, hist)
+	if guide != "" {
+		guies = append(guies, guide)
 	}
+	l.encallat = l.encallat || stuck
 	for _, g := range guies {
 		hist = append(hist, llm.Message{Role: "user", Content: g})
 	}

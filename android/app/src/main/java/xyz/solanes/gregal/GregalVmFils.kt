@@ -570,6 +570,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
     var requeued = false
     val thread = selectedWindThreads[windId].orEmpty()
     val notificationThread = shownWindThread(windId)
+    var replyThread = notificationThread
     val automatic = maintenance || windId in _windAutonomous.value
     _stoppedWind.value?.takeIf { it.id == windId && it.thread == notificationThread }?.let(::dismissStoppedWind)
     windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
@@ -623,9 +624,13 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                             is GregalApi.WindStreamEvent.Tempesta -> live(windId) { it.copy(tempesta = e.agents) }
                             else -> handleWindAskEvent(e, windId, false)
                         }
+                    }.also { reply ->
+                        if (!source.local && isCompanionOrigin(source, epoch))
+                            NoticePage.rememberReply(appContext, notificationOrigin, windId, thread, reply)
                     }
                 }
                 if (isCompanionOrigin(source, epoch)) {
+                    replyThread = r.confirmedThread(windId, thread) ?: notificationThread
                     traceDone(windId, r.text)
                     dropStreamingBubble(windId)
                     _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId,
@@ -678,7 +683,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
             if (!requeued && isCompanionOrigin(source, epoch) && !_offline.value) flushOutbox()
             GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), msg, answer,
                 target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                origin = notificationOrigin, session = notificationThread,
+                origin = notificationOrigin, session = replyThread,
                 messageId = answerId)
         }
     }
@@ -694,6 +699,7 @@ fun GregalViewModel.sendWindContinue(windId: String) {
     val source = _conn.value; val epoch = companionEpoch
     val thread = selectedWindThreads[windId].orEmpty()
     val notificationThread = shownWindThread(windId)
+    var replyThread = notificationThread
     windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
     _windBusy.value = _windBusy.value + windId
     live(windId) { WindLive() }
@@ -740,9 +746,13 @@ fun GregalViewModel.sendWindContinue(windId: String) {
                             }
                             else -> handleWindAskEvent(e, windId, false)
                         }
+                    }.also { reply ->
+                        if (!source.local && isCompanionOrigin(source, epoch))
+                            NoticePage.rememberReply(appContext, notificationOrigin, windId, thread, reply)
                     }
                 }
                 if (isCompanionOrigin(source, epoch)) {
+                    replyThread = r.confirmedThread(windId, thread) ?: notificationThread
                     dropStreamingBubble(windId)
                     // La parcial es fusiona amb l'anterior: un sol missatge.
                     val cur = _windChat.value[windId].orEmpty()
@@ -785,7 +795,7 @@ fun GregalViewModel.sendWindContinue(windId: String) {
             if (answered && isCompanionOrigin(source, epoch)) cacheChat(source, windId)
             GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
                 target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                origin = notificationOrigin, session = notificationThread,
+                origin = notificationOrigin, session = replyThread,
                 messageId = answerId)
         }
     }
