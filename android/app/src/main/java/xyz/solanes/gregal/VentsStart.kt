@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -101,6 +103,8 @@ internal fun VentsStartPage(
     team: List<VentsInboxRow> = emptyList(),
     onTeamRow: (VentsInboxRow) -> Unit = {},
     remote: Boolean = false,
+    threadOf: (VentsInboxRow) -> WindThread? = { it.history },
+    onDeleteThread: ((WindThread) -> Unit)? = null,
 ) {
     val usual = startWinds(winds, threads)
     val feed = startFeed(team.filterNot { (it.history?.wind ?: it.key.removePrefix("wind:")) in waiting }, 2)
@@ -164,7 +168,8 @@ internal fun VentsStartPage(
                                     busy = busyNow,
                                     mood = when { busyNow -> null; unread -> WindMood.NEWS; !group && id in waiting -> WindMood.WAITING; else -> null },
                                     unreadCount = if (unread) news[id] ?: 1 else 0,
-                                    timestamp = row.timestamp, onClick = { onTeamRow(row) }, lang = lang)
+                                    timestamp = row.timestamp, onClick = { onTeamRow(row) }, lang = lang,
+                                    onLongClick = threadOf(row)?.let { t -> onDeleteThread?.let { delete -> { delete(t) } } })
                             }
                         }
                     }
@@ -180,7 +185,8 @@ internal fun VentsStartPage(
                                 val wind = winds.firstOrNull { it.id == t.wind }
                                 RecentRow(t.title.ifBlank { wind?.name ?: t.wind },
                                     listOfNotNull(wind?.name, threadWhen(t.at, lang).ifBlank { null }).joinToString(" · "),
-                                    onClick = { onThread(t) }) {
+                                    onClick = { onThread(t) }, onDelete = onDeleteThread?.let { delete -> { delete(t) } },
+                                    deleteLabel = tr(lang, "app.sess.delete")) {
                                     if (wind != null) WindHalo(Color(wind.argb), wind.faceStyle, size = 28, online = false, showKit = false)
                                 }
                             }
@@ -403,7 +409,8 @@ internal fun StartRecents(lang: String, titled: Boolean = true, rows: @Composabl
 }
 
 @Composable
-internal fun RecentRow(title: String, detail: String, onClick: () -> Unit, lead: @Composable () -> Unit = {}) {
+internal fun RecentRow(title: String, detail: String, onClick: () -> Unit, onDelete: (() -> Unit)? = null,
+                       deleteLabel: String = "", lead: @Composable () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 6.dp),
@@ -414,6 +421,9 @@ internal fun RecentRow(title: String, detail: String, onClick: () -> Unit, lead:
         Column(Modifier.weight(1f)) {
             Text(title, color = Ink, fontSize = GregalSize.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(detail, color = Muted, fontSize = GregalSize.caption, maxLines = 1)
+        }
+        if (onDelete != null) IconButton(onClick = onDelete) {
+            Icon(Icons.Rounded.Delete, "$deleteLabel · $title", tint = Muted, modifier = Modifier.size(20.dp))
         }
     }
 }

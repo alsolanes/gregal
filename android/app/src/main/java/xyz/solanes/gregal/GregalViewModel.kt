@@ -905,6 +905,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal var windDrafts = ThreadDrafts()
         internal set
     internal val windHistoryRequests = mutableMapOf<String, Long>()
+    internal var windListRevision = 0L
+    internal val deletingWindSessions = mutableSetOf<String>()
     internal val rotllanaHistoryRequests = mutableMapOf<String, Long>()
     /** Torna a la pantalla de connexió per triar un altre servidor. */
     var choosingServer = false

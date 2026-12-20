@@ -38,7 +38,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Share
@@ -721,6 +720,46 @@ internal fun chatRowGap(idx: Int, firstOfRun: Boolean, dense: Boolean): Dp = whe
     else -> if (dense) 2.dp else GregalChat.gapInRun
 }
 
+@Composable
+internal fun DeleteThreadDialog(vm: GregalViewModel, lang: String, thread: WindThread, close: () -> Unit) {
+    val conn by vm.conn.collectAsState()
+    val epoch = remember(thread) { vm.companionEpoch }
+    val en = lang == "en"
+    val title = topicTitle(thread.title).ifBlank { thread.name }
+    var pending by remember(thread) { mutableStateOf(false) }
+    var error by remember(thread) { mutableStateOf<String?>(null) }
+    val prompt = when {
+        conn.local && en -> "Delete “$title” from this device? This can’t be undone."
+        conn.local -> "Vols esborrar «$title» d’aquest dispositiu? No es pot desfer."
+        en -> "Delete “$title” from the server? This can’t be undone."
+        else -> "Vols esborrar «$title» del servidor? No es pot desfer."
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { if (!pending) close() },
+        title = { Text(if (en) "Delete conversation" else "Esborra la conversa") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(prompt)
+                error?.let { Text(it, color = Red) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !pending, onClick = {
+                if (!vm.isCompanionOrigin(conn, epoch)) { close(); return@TextButton }
+                pending = true
+                error = null
+                vm.deleteWindSession(thread.wind, thread.name) { reason ->
+                    pending = false
+                    if (reason == null) close() else error = reason
+                }
+            }) { Text(if (pending) "…" else tr(lang, "app.sess.delete"), color = Red) }
+        },
+        dismissButton = {
+            TextButton(enabled = !pending, onClick = close) { Text(tr(lang, "app.vents.chatCancel")) }
+        },
+    )
+}
+
 /**
  * Sessions d'un vent: els seus fils de conversa. La marcada és l'oberta;
  * tocar-ne un altre el fa actiu i el fil es repinta amb el seu historial.
@@ -734,6 +773,9 @@ internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Wind, on
     val bySession = remember(threads, wind.id) { threads.filter { it.wind == wind.id }.associateBy { it.name } }
     val list = sessions[wind.id].orEmpty()
     val selected = shownThread(wind.id, vm.openWindThread(wind.id), list)
+    val conn by vm.conn.collectAsState()
+    var deletion by remember(conn, wind.id) { mutableStateOf<WindThread?>(null) }
+    deletion?.let { DeleteThreadDialog(vm, lang, it) { deletion = null } }
     val isLoading = wind.id in loading
     val accent = Color(wind.argb)
     val accentInk = windNameColor(accent, Ink)
@@ -760,7 +802,6 @@ internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Wind, on
                 LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(list.sortedByDescending { it.name == selected }, key = { it.name }) { s ->
                         val opened = s.name == selected
-                        var confirmDelete by remember(s.name) { mutableStateOf(false) }
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                                 .background(if (opened) accent.copy(alpha = 0.12f) else SuperficieAlta)
@@ -777,18 +818,11 @@ internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Wind, on
                             }
                             if (opened) {
                                 Icon(Icons.Rounded.Check, tr(lang, "app.wind.sessionCurrent"), tint = accentInk, modifier = Modifier.size(22.dp))
-                            } else if (s.current) {
-                                // The server protects its active thread from deletion,
-                                // even when this phone is reading a different thread.
-                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Muted)
-                            } else if (confirmDelete) {
-                                TextButton(onClick = { vm.deleteWindSession(wind.id, s.name) }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                    Text(tr(lang, "app.sess.delete"), color = Red, fontSize = GregalSize.caption)
-                                }
-                            } else {
-                                IconButton(onClick = { confirmDelete = true }) {
-                                    Icon(Icons.Rounded.Delete, tr(lang, "app.sess.delete"), tint = Muted, modifier = Modifier.size(16.dp))
-                                }
+                            }
+                            IconButton(onClick = {
+                                deletion = bySession[s.name] ?: WindThread(wind.id, s.name, s.title)
+                            }) {
+                                Icon(Icons.Rounded.Delete, tr(lang, "app.sess.delete") + " · " + s.title, tint = Muted, modifier = Modifier.size(20.dp))
                             }
                         }
                     }

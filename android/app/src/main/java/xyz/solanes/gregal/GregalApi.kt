@@ -1029,9 +1029,11 @@ class GregalApi(val base: String, val token: String) {
     fun windSessionOpen(windId: String, name: String): List<GregalViewModel.PetMsg> =
         postAs<HistoryDto>("/api/winds/session/open?limit=$ChatPageSize", JSONObject().put("wind", windId).put("name", name)).messages()
 
-    /** Esborra una sessió del vent (no l'activa). */
+    /** El diàleg confirma el nom concret, encara que sigui el fil actiu. */
     fun windSessionDelete(windId: String, name: String) {
-        read("/api/winds/sessions", "DELETE", JSONObject().put("wind", windId).put("name", name).toString())
+        require(windId.isNotBlank() && name.isNotBlank())
+        val data = JSONObject().put("wind", windId).put("name", name).put("allow_active", true)
+        check(JSONObject(read("/api/winds/sessions", "DELETE", data.toString())).optBoolean("ok"))
     }
 
     /** Feines dels vents (resum: estat, qui, fitxers i resultat). */

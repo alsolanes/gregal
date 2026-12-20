@@ -111,6 +111,55 @@ func TestWindSessionsLifecycle(t *testing.T) {
 	}
 }
 
+func TestDeleteConfirmedWindSession(t *testing.T) {
+	s, _ := companionTestServer(t)
+	wind := makeTestWind(t, s, "Vent de prova d'esborrat")
+	remove := func(name string, want int) {
+		t.Helper()
+		body := `{"wind":"` + wind.ID + `","name":"` + name + `","allow_active":true}`
+		req := httptest.NewRequest(http.MethodDelete, "/api/winds/sessions", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		s.handleWindSessions(rec, req)
+		if rec.Code != want {
+			t.Fatalf("delete %s: %d, want %d: %s", name, rec.Code, want, rec.Body.String())
+		}
+	}
+	base := "company-" + wind.ID
+	defer windHistories.Delete(historyKey(s, "wind", base))
+	if err := saveWindHistory(s, wind, []llm.Message{{Role: "user", Content: "keep me"}}); err != nil {
+		t.Fatal(err)
+	}
+	old := windHistory(s, wind.ID)
+	postJSON(t, s.handleWindSessions, `{"wind":"`+wind.ID+`"}`)
+	name := s.windSessionName(wind.ID)
+	defer windHistories.Delete(historyKey(s, "wind", name))
+	if name == base {
+		t.Fatal("no new thread")
+	}
+	turn := windDirectTurn(s, wind.ID)
+	if !turn.TryLock() {
+		t.Fatal("unexpected running turn")
+	}
+	remove(name, http.StatusConflict)
+	turn.Unlock()
+	remove("company-wrong", http.StatusBadRequest)
+	if s.windSessionName(wind.ID) != name || len(s.windSessionList(wind.ID)) != 2 {
+		t.Fatal("failed delete changed active thread or lost history")
+	}
+	remove(name, http.StatusOK)
+	if got := s.windSessionList(wind.ID); len(got) != 1 || got[0].Name != base || !got[0].Current || got[0].Msgs != 1 {
+		t.Fatalf("wrong remaining conversations: %+v", got)
+	}
+	remove(base, http.StatusOK)
+	if len(s.windSessionList(wind.ID)) != 0 || !old.deleted || len(old.messages) != 0 {
+		t.Fatal("default conversation still on disk or in memory")
+	}
+	if next := windHistory(s, wind.ID); next == old || next.deleted || len(next.messages) != 0 {
+		t.Fatal("cannot start a fresh default conversation")
+	}
+}
+
 // TestWindSessionsIsolation: dues sessions d'un vent no comparteixen
 // historial; el xat sempre escriu a l'activa.
 func TestWindSessionsIsolation(t *testing.T) {

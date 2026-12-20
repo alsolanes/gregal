@@ -32,11 +32,12 @@ import java.util.UUID
 fun GregalViewModel.loadWindSessions(windId: String) {
     val source = _conn.value
     val epoch = companionEpoch
+    val revision = windListRevision
     _windSessionsLoading.value = _windSessionsLoading.value + windId
     viewModelScope.launch {
         try {
             val list = withContext(Dispatchers.IO) { source.api().windSessions(windId) }
-            if (!isCompanionOrigin(source, epoch)) return@launch
+            if (!isCompanionOrigin(source, epoch) || revision != windListRevision) return@launch
             _windSessions.value = _windSessions.value + (windId to list)
         } catch (_: Exception) {
         } finally {
@@ -48,10 +49,11 @@ fun GregalViewModel.loadWindSessions(windId: String) {
 fun GregalViewModel.loadWindThreads() {
     val epoch = companionEpoch
     val source = _conn.value
+    val revision = windListRevision
     viewModelScope.launch {
         try {
             val list = withContext(Dispatchers.IO) { source.api().windThreads() }
-            if (isCompanionOrigin(source, epoch)) _windThreads.value = newestFirst(list)
+            if (isCompanionOrigin(source, epoch) && revision == windListRevision) _windThreads.value = newestFirst(list)
         } catch (_: Exception) {
             // Sense llista, la portada només ensenya els vents.
         }
@@ -199,17 +201,56 @@ fun GregalViewModel.openWindSession(windId: String, name: String) {
     }
 }
 
-/** Esborra una sessió del vent (no l'activa). */
-fun GregalViewModel.deleteWindSession(windId: String, name: String) {
+/** Forget only the confirmed thread, after the server acknowledges deletion. */
+internal fun GregalViewModel.deleteWindSession(windId: String, name: String, done: (String?) -> Unit) {
     val source = _conn.value; val epoch = companionEpoch
+    val en = _idioma.value == "en"
+    val busy = if (en) "Wait for this assistant to finish and try again." else "Espera que el vent acabi i torna-ho a provar."
+    if (!source.local && _offline.value) return done(appText("app.status.unreachable"))
+    if (_outbox.value.any { it.wind == windId && (it.session == name || it.session.isBlank()) })
+        return done(if (en) "Send or discard queued messages first." else "Envia o descarta primer els missatges pendents.")
+    if (windId in _windBusy.value || startingThread(windId) || !deletingWindSessions.add(windId)) return done(busy)
     viewModelScope.launch {
         try {
-            withContext(Dispatchers.IO) { source.api().windSessionDelete(windId, name) }
+            withContext(Dispatchers.IO) {
+                source.api().windSessionDelete(windId, name)
+                offlineStore(source)?.forgetChat(windId, name)
+                NoticePage.forget(appContext.cacheDir, source.notificationOrigin().id, name)
+            }
             if (!isCompanionOrigin(source, epoch)) return@launch
+            // Invalidate list requests started before DELETE, including foreground refreshes.
+            windListRevision++
+            if (shownWindThread(windId) == name) {
+                windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
+                selectedWindThreads.remove(windId)
+                _windChat.value = _windChat.value - windId
+                _windChatLoading.value = _windChatLoading.value - windId
+                ventsRecency.clear(source, "wind", windId)
+                if (_ventsOpen.value == "wind:$windId") openVentsChat(null)
+            }
+            _windThreads.value = _windThreads.value.filterNot { it.wind == windId && it.name == name }
+            val remaining = _windSessions.value[windId].orEmpty().filterNot { it.name == name }
+            _windSessions.value = _windSessions.value + (windId to remaining)
             windDrafts.remove(windId, name)
+            consultationParents.remove(windId to name)
+            if (_stoppedWind.value?.let { it.id == windId && it.thread == name } == true) _stoppedWind.value = null
+            markWindNewsSeen(_windPending.value.filter { it.wind == windId && it.session == name })
             loadWindSessions(windId)
             loadWindThreads()
-        } catch (e: Exception) { notify(appText("app.status.sessionResume", e.message.orEmpty())) }
+            done(null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (isCompanionOrigin(source, epoch)) done(when {
+                isUnreachable(e) -> appText("app.status.unreachable")
+                e.message.orEmpty().contains("cannot delete the active session") ->
+                    if (en) "Update the server to delete the active chat." else "Actualitza el servidor per esborrar la conversa activa."
+                e.message.orEmpty().startsWith("HTTP 409") -> busy
+                else -> if (en) "Couldn’t delete this conversation." else "No s’ha pogut esborrar aquesta conversa."
+            })
+        } finally {
+            if (isCompanionOrigin(source, epoch)) deletingWindSessions.remove(windId)
+        }
     }
 }
 
