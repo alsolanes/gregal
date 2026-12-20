@@ -11,6 +11,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -94,6 +98,25 @@ class TurnTraceUiTest {
         node.performClick()
         ui.runOnIdle { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
         ui.mainClock.advanceTimeBy(500)
+    }
+
+    @Test fun missatgesSotaLaCapcaleraFlotant() {
+        open(chat = List(25) { history.first().copy(text = "Missatge $it de la conversa de prova") }, busy = false)
+        val header = ui.onNodeWithTag("chat-header")
+        val top = header.fetchSemanticsNode().boundsInRoot
+        val list = ui.onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(0)
+        ui.mainClock.advanceTimeBy(600)
+        fun firstY() = ui.onNodeWithText("Missatge 0 de la conversa de prova", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.top
+        org.junit.Assert.assertTrue(firstY() >= top.bottom)
+        list.performTouchInput {
+            swipe(center, center.copy(y = center.y - top.height * .85f), durationMillis = 900)
+        }
+        ui.mainClock.advanceTimeBy(500)
+        org.junit.Assert.assertEquals(top, header.fetchSemanticsNode().boundsInRoot)
+        org.junit.Assert.assertTrue(firstY() < top.bottom)
+        save("vents-capcalera-flotant")
     }
 
     private fun save(name: String) {

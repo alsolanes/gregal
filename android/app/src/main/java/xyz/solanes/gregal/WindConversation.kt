@@ -257,9 +257,6 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         wasBusy = isBusy
     }
     val wash = windWash(accent, Pagina)
-    // Fons pla (sense imatge): el vel de la capçalera es fa amb el mateix color i
-    // la llista estalvia la capa fora de pantalla a cada fotograma.
-    val flatWall = wallId == "none" || wallId == "photo" && wallPhoto == null
     // A direct turn can also appear in the server's task list before its
     // first token. Only one owner renders progress and handles Stop.
     val here = EncarrecLogic.here(encarrecs, thread)
@@ -308,8 +305,9 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             }
             at
         }
+        val keyboardUp = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         LazyColumn(
-            Modifier.fillMaxSize().keepChatEnd(follow).then(if (flatWall) Modifier else Modifier.fadeUnderChatHeader()),
+            Modifier.fillMaxSize().keepChatEnd(follow),
             state = listState,
             // El vent viu a la capçalera: el fil arriba fins al camp sense cap franja reservada a sota.
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = 10.dp),
@@ -325,7 +323,11 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     // acabes d'escriure.
                     if (starting || wind.id in loadingChat && msgs.isEmpty()) ChatSkeleton(accent, Modifier.fillParentMaxHeight())
                     else if (wind.id == "gregal") {
-                        if (field.text.isBlank()) GregalWelcome(lang, accent, face = {
+                        if (field.text.isBlank() && keyboardUp) {
+                            Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(startCopy(lang, "ask"), color = Muted, style = GregalType.title)
+                            }
+                        } else if (field.text.isBlank()) GregalWelcome(lang, accent, face = {
                             WindHalo(size = 88, accent = accent, style = wind.faceStyle, mood = WindMood.HAPPY, tappable = true, clay = true)
                         }) { draft ->
                             field = TextFieldValue(draft, TextRange(draft.length))
@@ -514,7 +516,6 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             }
         }
         }
-        if (flatWall) ChatHeaderScrim(wash)
         LatestPill(lang, visible = follow.behind) {
             scope.launch { follow.toEnd() }
         }
@@ -1016,7 +1017,6 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
                 }
             }
         }
-        ChatHeaderScrim(Pagina)
         LatestPill(lang, visible = follow.behind) {
             scope.launch { follow.toEnd() }
         }

@@ -192,7 +192,8 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
                             Text(tr(lang, "app.feines.loadFailed"), color = Ink, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(6.dp))
-                            Text(tasksError, color = Muted, fontSize = GregalSize.small)
+                            Text(if (rawNetworkError(tasksError)) tr(lang, "app.status.unreachable") else tasksError,
+                                color = Muted, fontSize = GregalSize.small)
                             Spacer(Modifier.height(12.dp))
                             androidx.compose.material3.OutlinedButton(onClick = { vm.loadWindTasks() }) { Text(tr(lang, "app.chat.retry")) }
                         }
