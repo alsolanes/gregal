@@ -34,7 +34,7 @@ class FeinaScreenTest {
         ui.onNodeWithTag(GregalTopBarTitle, useUnmergedTree = true).assertTextEquals("Feina")
         ui.onNodeWithText("T'espera").assertExists()
         ui.onNodeWithText("Vols que esborri pendent.txt?").assertExists()
-        ui.onNodeWithText("Permet").assertExists()
+        ui.onNodeWithText("Elimina").assertExists()
         // «Fet» heads a lazy section further down: scroll the list to it.
         ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Fet"))
         ui.onNodeWithText("Fet").assertExists()

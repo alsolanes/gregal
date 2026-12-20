@@ -356,8 +356,16 @@ private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face:
                     .clickable { showCmd = !showCmd }.padding(10.dp).testTag("ask-command"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                AskButton(askUi(lang, "allow"), primary = true, accent = Ink, modifier = Modifier.weight(1f).testTag("ask-allow"), onClick = onAllow)
-                AskButton(askUi(lang, "no"), primary = false, modifier = Modifier.weight(1f).testTag("ask-decline"), onClick = onDecline)
+                val en = lang == "en"
+                val action = when (a.kind) {
+                    "delete" -> if (en) "Delete" else "Elimina"
+                    "install" -> if (en) "Install" else "Instal·la"
+                    "download" -> if (en) "Download" else "Baixa"
+                    "publish_public" -> if (en) "Publish" else "Publica"
+                    else -> askUi(lang, "allow")
+                }
+                AskButton(action, primary = true, accent = if (a.kind == "delete") Color(0xFFBB3529) else Ink, modifier = Modifier.weight(1f).testTag("ask-allow"), onClick = onAllow)
+                AskButton(if (en) "Cancel" else "Cancel·la", primary = false, modifier = Modifier.weight(1f).testTag("ask-decline"), onClick = onDecline)
             }
             // Una sola resposta per a la mateixa cosa en aquest projecte: el servidor
             // la recorda (també després de reiniciar) i no torna a preguntar.

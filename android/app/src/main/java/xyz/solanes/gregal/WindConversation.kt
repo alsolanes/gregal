@@ -204,6 +204,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     ThreadReadEffect(vm, wind.id, thread, msgs)
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
     shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
+    val pendingNotice by MessageFocus.request.collectAsState()
     ChatMessageFocus("wind:${wind.id}", listState, msgs)
     val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }?.plus(pageBase), wind.id in busy && msgs.isNotEmpty())
     FollowChatJump(vm, "wind:" + wind.id, follow)
@@ -625,7 +626,10 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
         }
         // The fixed header keeps the identity and status visible when scrolling.
-        VentsChatHeader(lang, wind.name, chatState?.let { tr(lang, it) } ?: wind.role,
+        VentsChatHeader(lang, wind.name,
+            if (pendingNotice?.target == "wind:${wind.id}") {
+                if (lang == "en") "Finding the message…" else "Recuperant el missatge…"
+            } else chatState?.let { tr(lang, it) } ?: wind.role,
             accent, wind.faceStyle,
             if (isBusy) live[wind.id]?.mood ?: WindMood.THINKING else turnMood.takeIf { it == WindMood.DONE || it == WindMood.FAILED } ?: WindMood.IDLE,
             onBack = onBack, onProfile = { profile = true },
@@ -841,6 +845,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     // El debat de la colla (discussió i progrés) es plega: cada tirada és una
     // línia que s'obre amb un toc. Clau: l'índex del primer missatge de la tirada.
     val openDebates = remember(rot.id) { mutableStateListOf<Int>() }
+    val pendingNotice by MessageFocus.request.collectAsState()
     ChatMessageFocus("rot:${rot.id}", listState, msgs) { idx ->
         val run = debateRunStart(msgs, idx)
         if (run >= 0 && (pageBase + run) !in openDebates) openDebates.add(pageBase + run)
@@ -1001,7 +1006,9 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         // Capçalera flotant: el fil passa per sota de les pastilles.
         VentsChatHeader(lang, rot.name,
             // El pas de la colla i «què està fent» es diuen al final del fil.
-            faces.joinToString(", ") { it.name },
+            if (pendingNotice?.target == "rot:${rot.id}") {
+                if (lang == "en") "Finding the message…" else "Recuperant el missatge…"
+            } else faces.joinToString(", ") { it.name },
             rotAccent, faces.firstOrNull()?.faceStyle ?: WindStyle(),
             if (rotBusy) live[rot.id]?.mood ?: WindMood.THINKING else WindMood.IDLE, faces,
             onBack = onBack, onProfile = { groupProfile = true },

@@ -102,7 +102,7 @@ class WindAsksTest {
         ui.onNodeWithText("index.html").assertExists()
         ui.onNodeWithText("Projectes › zefir").assertExists()
         ui.onNodeWithText("Permet").assertExists()
-        ui.onNodeWithText("No").assertExists()
+        ui.onNodeWithText("Cancel·la").assertExists()
     }
 
     @Test fun aThreadSeesOnlyItsOwnDecisionsAndTheListKnowsWhoWaits() {

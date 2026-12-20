@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.30 - 2026-12-20 - Un inici més clar i permisos més entenedors a Vents
+
+- **Inici de Vents.** Les peticions pendents apareixen sota la salutació. Continua mostra fins a dues converses i Idees i especialistes agrupa les dreceres quan hi ha activitat.
+- **Permisos i activitat.** Botons específics per eliminar, instal·lar, baixar i publicar. El menú diferencia el manteniment puntual de l’autonomia de cada Vent. Resums de passos més breus i indicador mentre es recupera el missatge d’un avís.
+
 ## v2.1.29 - 2026-12-20 - Xats a punt en obrir els avisos de Vents
 
 - **Avisos de Vents a Android.** Quan arriba un avís amb el fil i el missatge identificats, el mòbil prova de descarregar els missatges recents en segon pla. Si ja els té quan toques l’avís, els mostra mentre actualitza la conversa. La còpia temporal queda separada per compte i fil.

@@ -230,6 +230,7 @@ internal fun ChatActionsMenu(
         if (onMaintenance != null) GregalMenuItem(
             if (lang == "en") "PC maintenance" else "Manteniment del PC",
             { onDismiss(); onMaintenance() }, icon = Icons.Rounded.Computer,
+            help = if (lang == "en") "Only for this task" else "Només per a aquesta feina",
             modifier = Modifier.testTag("chat-maintenance"))
         if (onCode != null) {
             ModeSwitcher(lang, AppArea.Vents, ventsDot = false, onSelect = { area ->
@@ -274,6 +275,7 @@ internal fun ChatActionsItems(
     if (onWallpaper != null) GregalMenuItem(tr(lang, "app.look.wallpaperMenu"), { close(); onWallpaper() },
         icon = Icons.Rounded.Wallpaper, modifier = Modifier.testTag("chat-menu-wallpaper"))
     if (onAutonomy != null) GregalMenuItem(tr(lang, "app.autonomous.menu"), { close(); onAutonomy() }, icon = Icons.Rounded.Bolt,
+        help = if (lang == "en") "All chats with this Wind on this connection" else "Tots els xats d’aquest Vent en aquesta connexió",
         toggle = autonomous, tone = if (autonomous) MenuTone.Warning else MenuTone.Normal,
         modifier = Modifier.testTag("chat-menu-autonomous"))
     if (onPerm != null && access != null) GregalMenuItem(tr(lang, "app.perm.menu"), { close(); onPerm() },
