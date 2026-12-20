@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.input.TextFieldValue
@@ -163,7 +164,7 @@ class RedissenyLookTest {
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = pal.scheme()) {
-                    Column(Modifier.fillMaxSize().background(pal.page)) {
+                    Column(Modifier.fillMaxSize().background(pal.page).ventsHomeBackground()) {
                         GregalFloatingHeader("ca", {}, {}, newChat)
                         VentsStartPage("ca", "Anna", winds, threads, text.value, { text.value = it }, busy = false,
                             onSend = {}, onWind = { _, _ -> }, onThread = {}, onAllWinds = {}, onAllThreads = {},
@@ -175,6 +176,21 @@ class RedissenyLookTest {
             }
         }
         ui.mainClock.advanceTimeBy(600)
+    }
+
+    @Test fun iniciSenseFranjaSotaLaCapcalera() {
+        home(AtmosferaClar)
+        val view = ui.activity.window.decorView
+        val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        ui.runOnUiThread { view.draw(android.graphics.Canvas(image)) }
+        val edge = ui.onNodeWithTag("gregal-floating-header").fetchSemanticsNode().boundsInRoot.bottom.toInt()
+        val above = image.getPixel(2, edge - 2)
+        val below = image.getPixel(2, edge + 2)
+        val top = image.getPixel(2, 0)
+        for (shift in listOf(0, 8, 16)) {
+            assertTrue(kotlin.math.abs(((top shr shift) and 255) - ((AtmosferaClar.page.toArgb() shr shift) and 255)) <= 2)
+            assertTrue(kotlin.math.abs(((above shr shift) and 255) - ((below shr shift) and 255)) <= 2)
+        }
     }
 
     @Test fun portadaAtmosfera() { home(AtmosferaFosc); save("portada-atmosfera") }

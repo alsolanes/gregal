@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.35 - 2026-12-20 - Nova icona i fons continu a la portada de Vents
+
+- **Nova icona de Vents a Android.** El símbol blau destaca sobre un degradat fosc de color indi.
+- **Portada sense franges.** La capçalera i el contingut d’Inici comparteixen el mateix fons, tant amb el tema clar com amb el fosc.
+
 ## v2.1.34 - 2026-12-20 - Vents amb selector de raonament i camp d’escriptura flotant
 
 - **Raonament per conversa.** Quan escrius en un xat individual de Vents, al costat del model pots triar el nivell de raonament que admet. El mòbil recorda la tria per compte i conversa. Amb «Per defecte» es recupera la selecció automàtica del model. Cal tenir el servidor actualitzat.

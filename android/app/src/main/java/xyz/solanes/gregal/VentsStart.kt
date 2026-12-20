@@ -59,6 +59,15 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.sin
 
+/** Un sol degradat per a la capçalera i el contingut d'Inici. */
+@Composable
+internal fun Modifier.ventsHomeBackground(): Modifier {
+    val tint = Sea.copy(alpha = .09f)
+    val clear = tint.copy(alpha = 0f)
+    val height = with(androidx.compose.ui.platform.LocalDensity.current) { 380.dp.toPx() }
+    return background(Brush.verticalGradient(0f to clear, .24f to tint, 1f to clear, endY = height))
+}
+
 /**
  * La portada d'inici de Vents, pensada com un assistent i no com un historial:
  * la salutació i «Què fem avui?», quatre començaments (organitzar, investigar,
@@ -118,7 +127,6 @@ internal fun VentsStartPage(
             val hello = askGreeting(lang, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), name)
             Column(
                 Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Sea.copy(alpha = .09f), Color.Transparent), endY = with(androidx.compose.ui.platform.LocalDensity.current) { 310.dp.toPx() }))
                     .verticalScroll(androidx.compose.foundation.rememberScrollState())
                     .padding(vertical = 8.dp).testTag("start-home"),
             ) {
