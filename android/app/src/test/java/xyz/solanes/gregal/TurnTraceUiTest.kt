@@ -105,6 +105,11 @@ class TurnTraceUiTest {
         val header = ui.onNodeWithTag("chat-header")
         val top = header.fetchSemanticsNode().boundsInRoot
         val list = ui.onNode(hasScrollToIndexAction())
+        val bar = ui.onNodeWithTag("vents-composer-bar", useUnmergedTree = true)
+        val bottom = bar.fetchSemanticsNode().boundsInRoot
+        val last = ui.onNodeWithText("Missatge 24 de la conversa de prova", useUnmergedTree = true)
+        org.junit.Assert.assertTrue(last.fetchSemanticsNode().boundsInRoot.bottom <= bottom.top)
+        org.junit.Assert.assertTrue(list.fetchSemanticsNode().boundsInRoot.bottom >= bottom.bottom)
         list.performScrollToIndex(0)
         ui.mainClock.advanceTimeBy(600)
         fun firstY() = ui.onNodeWithText("Missatge 0 de la conversa de prova", useUnmergedTree = true)
@@ -115,6 +120,7 @@ class TurnTraceUiTest {
         }
         ui.mainClock.advanceTimeBy(500)
         org.junit.Assert.assertEquals(top, header.fetchSemanticsNode().boundsInRoot)
+        org.junit.Assert.assertEquals(bottom, bar.fetchSemanticsNode().boundsInRoot)
         org.junit.Assert.assertTrue(firstY() < top.bottom)
         save("vents-capcalera-flotant")
     }

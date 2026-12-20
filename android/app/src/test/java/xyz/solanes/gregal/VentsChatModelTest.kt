@@ -44,6 +44,33 @@ class VentsChatModelTest {
         }
     }
 
+    @Test fun thinkingIsScopedToThreadAndAccount() {
+        val conn = Conn("example.org", "443", "demo", "a")
+        val choice = WindThinking(app, conn, "gregal", "s1")
+        choice.set("high")
+        assertEquals("high", WindThinking(app, conn, "gregal", "s1").read())
+        assertEquals("default", WindThinking(app, conn, "gregal", "s2").read())
+        assertEquals("default", WindThinking(app, conn.copy(user = "b"), "gregal", "s1").read())
+        choice.set("default")
+        assertEquals("default", choice.read())
+    }
+
+    @Test fun onlyAdvertisedThinkingLevelsAreOffered() {
+        val meta = parseModelMeta("""{"vents_think_options":{"p/a":["default","auto","high"],"p/b":null}}""")
+        assertTrue("p/b" !in meta.windThinking)
+        assertTrue(parseModelMeta("{}").windThinking.isEmpty())
+        var level by androidx.compose.runtime.mutableStateOf("default")
+        show {
+            VentsComposer("ca", TextFieldValue("Hola"), {}, "Escriu", true,
+                modelLabel = "Model Pro", onModel = {}, onAttachDoc = {},
+                thinkOptions = meta.windThinking.getValue("p/a"), think = level, onThink = { level = it }) {}
+        }
+        ui.onNodeWithTag("vents-thinking-chip").performClick()
+        ui.onNodeWithTag("vents-think-medium").assertDoesNotExist()
+        ui.onNodeWithTag("vents-think-high").performClick()
+        assertEquals("high", level)
+    }
+
     @Test fun `the chat request carries the picked model only when there is one`() {
         assertFalse(JSONObject(WindRequests.chat("xaloc", "hola")).has("model"))
         assertEquals("zen/fast", JSONObject(WindRequests.chat("xaloc", "hola", model = "zen/fast")).getString("model"))

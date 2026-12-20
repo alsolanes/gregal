@@ -106,6 +106,7 @@ type windEncarrecRec struct {
 	Legs   int           `json:"legs"`
 	// Model: el que la persona va triar al compositor («provider/model»).
 	Model     string    `json:"model,omitempty"`
+	Think     string    `json:"think,omitempty"`
 	Stuck     int       `json:"stuck,omitempty"`
 	Retries   int       `json:"retries,omitempty"`
 	Created   time.Time `json:"created"`
@@ -472,20 +473,23 @@ func proposalOf(reply string) string {
 
 // newWindEncarrec crea l'encàrrec d'un torn en directe: el primer punt segur
 // és el prompt sencer del torn.
-func (s *Server) newWindEncarrec(ctx context.Context, wind companion.Wind, thread, goal string, prompt []llm.Message) *windEncarrec {
+func (s *Server) newWindEncarrec(ctx context.Context, wind companion.Wind, thread, goal string, prompt []llm.Message, model, think string, committed bool) *windEncarrec {
 	s.Hub()
 	rec := &windEncarrecRec{
-		ID:       "enc-" + strings.TrimPrefix(newMessageID(), "m-"),
-		Owner:    s.remindOwner(),
-		Session:  s.id,
-		Wind:     wind.ID,
-		Thread:   thread,
-		Goal:     goal,
-		Origin:   "app",
-		LinkBase: linkBaseOf(ctx),
-		State:    encLive,
-		Hist:     append([]llm.Message(nil), prompt...),
-		Created:  time.Now().UTC(),
+		ID:        "enc-" + strings.TrimPrefix(newMessageID(), "m-"),
+		Owner:     s.remindOwner(),
+		Session:   s.id,
+		Wind:      wind.ID,
+		Thread:    thread,
+		Goal:      goal,
+		Model:     strings.TrimSpace(model),
+		Think:     think,
+		Committed: committed,
+		Origin:    "app",
+		LinkBase:  linkBaseOf(ctx),
+		State:     encLive,
+		Hist:      append([]llm.Message(nil), prompt...),
+		Created:   time.Now().UTC(),
 	}
 	if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok {
 		rec.Workspace = scope.workspace
@@ -946,6 +950,9 @@ func (s *Server) registerEncarrec(ctx context.Context, rec *windEncarrecRec, win
 	if rec.Model != "" {
 		if pk, err := s.windTurnModel(rec.Model); err == nil {
 			run.p, run.role = pk.p, pk.role
+			if rec.Think != "" {
+				run.role.Think = rec.Think
+			}
 		}
 	}
 	return run

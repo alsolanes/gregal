@@ -1395,15 +1395,16 @@ class GregalApi(val base: String, val token: String) {
         return path + separator + "session=" + URLEncoder.encode(session, "UTF-8")
     }
 
-    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, model: String = "", onEvent: (WindStreamEvent) -> Unit): WindReply {
+    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, model: String = "", think: String = "", onEvent: (WindStreamEvent) -> Unit): WindReply {
+        val query = if (tempesta || think.isBlank() || think == "default") "" else "?think=" + URLEncoder.encode(think, "UTF-8")
         var done: WindReply? = null
         val data = windChatPayload(windId, message, cont, tempesta, autonomous, model)
         try {
-            streamPost(windThreadPath("/api/winds/chat/stream", session), data) { e ->
+            streamPost(windThreadPath("/api/winds/chat/stream$query", session), data) { e ->
                 if (e is WindStreamEvent.DoneWind) done = e.reply else onEvent(e)
             }
         } catch (_: WindStreamUnavailable) {
-            return windReplyOf(readTurn(windThreadPath("/api/winds/chat", session), data))
+            return windReplyOf(readTurn(windThreadPath("/api/winds/chat$query", session), data))
         }
         return done ?: throw StreamLost(null)
     }

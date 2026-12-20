@@ -66,6 +66,19 @@ class WindTurnTransportTest {
         }
     }
 
+    @Test fun thinkingAndThreadSurviveStreamFallback() {
+        GregalTestServer(status = { path, _ -> if ("/stream" in path) 404 else 200 }) { _, _ ->
+            """{"reply":"fet"}"""
+        }.use { server ->
+            val api = server.conn().api()
+            api.windChatStream("gregal", "hola", session = "fil3", think = "low") {}
+            assertEquals(2, server.requests.size)
+            assertTrue(server.requests.all { "think=low&session=fil3" in it.first })
+            api.windChatStream("gregal", "hola", session = "fil4") {}
+            assertTrue(server.requests.takeLast(2).all { "think=" !in it.first })
+        }
+    }
+
     @Test fun onlyAnUnsupportedStreamUsesClassicChatWithTheSameThreadAndRequest() {
         GregalTestServer(status = { path, _ -> if ("/stream" in path) 404 else 200 }) { _, _ ->
             """{"reply":"fet","messageId":"m3"}"""

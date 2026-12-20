@@ -17,6 +17,7 @@ data class ModelCaps(val vision: Boolean = false, val reasoning: Boolean = false
 data class ModelMeta(
     val kinds: Map<String, String> = emptyMap(),
     val caps: Map<String, ModelCaps> = emptyMap(),
+    val windThinking: Map<String, List<String>> = emptyMap(),
 ) {
     fun kind(provider: String, model: String): String =
         kinds["$provider/$model"]?.trim()?.lowercase()?.ifBlank { null } ?: "chat"
@@ -60,7 +61,12 @@ fun parseModelMeta(json: String): ModelMeta {
         val c = v as? JsonObject ?: return@mapNotNull null
         ref to ModelCaps(c["vision"].flag(), c["reasoning"].flag(), c["context"].count())
     }?.toMap().orEmpty()
-    return ModelMeta(kinds, caps)
+    val thinking = (o["vents_think_options"] as? JsonObject)?.mapNotNull { (ref, raw) ->
+        val levels = (raw as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }
+            ?.filter { it in setOf("default", "auto", "no", "low", "medium", "high", "max") }?.distinct()
+        if (levels == null || "default" !in levels || levels.size < 2) null else ref to levels
+    }?.toMap().orEmpty()
+    return ModelMeta(kinds, caps, thinking)
 }
 
 /** «images» de /api/providers; null si el servidor és antic i no en diu res. */

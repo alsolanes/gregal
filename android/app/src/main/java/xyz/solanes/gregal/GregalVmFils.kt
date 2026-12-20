@@ -214,6 +214,7 @@ internal fun GregalViewModel.deleteWindSession(windId: String, name: String, don
         try {
             withContext(Dispatchers.IO) {
                 source.api().windSessionDelete(windId, name)
+                WindThinking(appContext, source, windId, name).set("default")
                 offlineStore(source)?.forgetChat(windId, name)
                 NoticePage.forget(appContext.cacheDir, source.notificationOrigin().id, name)
             }
@@ -613,6 +614,8 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
     val notificationThread = shownWindThread(windId)
     var replyThread = notificationThread
     val automatic = maintenance || windId in _windAutonomous.value
+    val model = _windChatModel.value[windId].orEmpty()
+    val think = turnThinking(source, windId, notificationThread, model)
     _stoppedWind.value?.takeIf { it.id == windId && it.thread == notificationThread }?.let(::dismissStoppedWind)
     windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
     val before = windBeforeSend(_windChat.value[windId].orEmpty(), msg)
@@ -635,7 +638,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                 // El client gestiona la compatibilitat amb servidors sense flux.
                 val buf = WindStreamText()
                 val r = withContext(Dispatchers.IO) {
-                    source.api().windChatStream(windId, msg, session = thread, tempesta = !maintenance && _tempesta.value, autonomous = automatic, model = _windChatModel.value[windId].orEmpty()) { e ->
+                    source.api().windChatStream(windId, msg, session = thread, tempesta = !maintenance && _tempesta.value, autonomous = automatic, model = model, think = think) { e ->
                         reached = true
                         if (!isCompanionOrigin(source, epoch)) return@windChatStream
                         when (e) {
@@ -741,6 +744,8 @@ fun GregalViewModel.sendWindContinue(windId: String) {
     val thread = selectedWindThreads[windId].orEmpty()
     val notificationThread = shownWindThread(windId)
     var replyThread = notificationThread
+    val model = _windChatModel.value[windId].orEmpty()
+    val think = turnThinking(source, windId, notificationThread, model)
     windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
     _windBusy.value = _windBusy.value + windId
     live(windId) { WindLive() }
@@ -759,7 +764,7 @@ fun GregalViewModel.sendWindContinue(windId: String) {
             try {
                 val buf = WindStreamText()
                 val r = withContext(Dispatchers.IO) {
-                    source.api().windChatStream(windId, "", cont = true, session = thread, autonomous = windId in _windAutonomous.value) { e ->
+                    source.api().windChatStream(windId, "", cont = true, session = thread, autonomous = windId in _windAutonomous.value, model = model, think = think) { e ->
                         if (!isCompanionOrigin(source, epoch)) return@windChatStream
                         when (e) {
                             // Batec del transport: el servidor és viu, no és progrés.

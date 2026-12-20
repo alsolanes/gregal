@@ -347,8 +347,8 @@ internal const val ChatGlideMs = 220
  * [ChatFollowState.resized] a la llista d'un xat: el final del fil segueix el teclat en el
  * mateix fotograma. Va just després de la mida de la llista (fillMaxSize, weight).
  */
-internal fun Modifier.keepChatEnd(follow: ChatFollowState): Modifier = layout { measurable, constraints ->
-    if (constraints.hasBoundedHeight) follow.resized(constraints.maxHeight)
+internal fun Modifier.keepChatEnd(follow: ChatFollowState, footerPx: Int = 0): Modifier = layout { measurable, constraints ->
+    if (constraints.hasBoundedHeight) follow.resized((constraints.maxHeight - footerPx).coerceAtLeast(0))
     val placeable = measurable.measure(constraints)
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }

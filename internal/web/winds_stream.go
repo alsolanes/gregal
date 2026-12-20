@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -427,6 +428,24 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			return
 		}
 	}
+	// Explicit reasoning belongs to this turn's model, never to the shared role.
+	think := strings.TrimSpace(r.URL.Query().Get("think"))
+	if think != "" && think != "default" && !req.Tempesta {
+		if picked == nil {
+			s.mu.Lock()
+			p, role := s.windRoleRef()
+			s.mu.Unlock()
+			picked = &routedRole{p: p, role: role}
+		}
+		if !slices.Contains(thinkOptionsFor(picked.role.Model), think) {
+			http.Error(w, "unsupported thinking level", http.StatusBadRequest)
+			return
+		}
+		picked.role.Think = think
+		req.Model = picked.role.Provider + "/" + picked.role.Model
+	} else {
+		think = ""
+	}
 	msg := strings.TrimSpace(req.Message)
 	if msg == "" && !req.Continue {
 		http.Error(w, "missatge buit", http.StatusBadRequest)
@@ -644,10 +663,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 					prompt[n-1].Content += encarrecBrief(s.cfg.Lang() == "ca")
 				}
 			}
-			enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), prompt)
-			if userSaved {
-				enc.update(func(r *windEncarrecRec) { r.Committed = true })
-			}
+			enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), prompt, req.Model, think, userSaved)
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
@@ -657,14 +673,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			// No semblava una feina, però si omple les rondes es fa encàrrec
 			// (plan.go) i el torn passa a segon pla en lloc de tancar a mitges.
 			ctx = withWindEscalate(ctx, func(h []llm.Message) *windEncarrec {
-				enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), h)
-				if userSaved {
-					enc.update(func(r *windEncarrecRec) { r.Committed = true })
-				}
-				if picked != nil {
-					// La feina continua en segon pla amb el model triat.
-					enc.update(func(r *windEncarrecRec) { r.Model = strings.TrimSpace(req.Model) })
-				}
+				enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), h, req.Model, think, userSaved)
 				encLive = encarrecLiveFor(enc.id())
 				lateLeg = encLive.startLeg(0)
 				return enc

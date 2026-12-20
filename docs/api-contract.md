@@ -335,6 +335,8 @@ marking stale records; nothing in the API changes.
 
 ## Companion (personal memory + check-ins)
 
+Vents chat and streaming chat accept an optional `?think=level` for one turn, including background work. An explicit level pins the selected or default Vents model for that turn. GET `/api/models` advertises `vents_think_options` by provider/model. Missing or null options hide the control. Omission or `default` preserves normal routing. Tempesta uses its own models.
+
 These routes use the verified authenticated identity, not a client-supplied
 user name. Personal memory for named users lives at `users/<name>/memory.md`
 beside the config, shared across that user's sessions only. No fallback to or
