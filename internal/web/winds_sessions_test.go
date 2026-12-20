@@ -152,10 +152,15 @@ func TestDeleteConfirmedWindSession(t *testing.T) {
 		t.Fatalf("wrong remaining conversations: %+v", got)
 	}
 	remove(base, http.StatusOK)
-	if len(s.windSessionList(wind.ID)) != 0 || !old.deleted || len(old.messages) != 0 {
+	checkFreshDefaultConversation(t, s, wind.ID, old)
+}
+
+func checkFreshDefaultConversation(t *testing.T, s *Server, windID string, old *windHistoryEntry) {
+	t.Helper()
+	if len(s.windSessionList(windID)) != 0 || !old.deleted || len(old.messages) != 0 {
 		t.Fatal("default conversation still on disk or in memory")
 	}
-	if next := windHistory(s, wind.ID); next == old || next.deleted || len(next.messages) != 0 {
+	if next := windHistory(s, windID); next == old || next.deleted || len(next.messages) != 0 {
 		t.Fatal("cannot start a fresh default conversation")
 	}
 }
