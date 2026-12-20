@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.33 - 2026-12-20 - Vents amb controls flotants i activitat al xat
+
+- **Més espai al xat d’Android.** Quan desplaces la conversa, els missatges passen per sota dels controls flotants. Amb el teclat obert, la benvinguda ocupa menys espai.
+- **Portada de Vents.** El llapis obre una conversa nova. Pots reprendre els xats recents, consultar la feina en curs i començar amb una de les idees suggerides. El visor de l’ordinador continua al menú del xat.
+- **Passos i resultats.** Desplega l’activitat per veure què s’ha completat, què està en curs i què ha fallat. Les comparatives donen més espai a les descripcions i permeten consultar les fonts pel nom i el domini.
+
 ## v2.1.32 - 2026-12-20 - Elimina converses de Vents des del mòbil
 
 - **Elimina converses des del mòbil.** A Vents pots eliminar un fil del servidor, també si és l’actiu. Abans d’esborrar-lo, l’app et mostra quina conversa has triat i demana confirmació. Si el vent encara respon, cal esperar que acabi.

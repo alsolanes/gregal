@@ -157,16 +157,18 @@ class RedissenyLookTest {
         ui.runOnIdle { assertEquals("pinned", filter.value) }
     }
 
-    private fun home(pal: GregalPalette, text: androidx.compose.runtime.MutableState<String> = mutableStateOf("")) {
+    private fun home(pal: GregalPalette, text: androidx.compose.runtime.MutableState<String> = mutableStateOf(""),
+        newChat: () -> Unit = {}, work: (() -> Unit)? = null) {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = pal.scheme()) {
                     Column(Modifier.fillMaxSize().background(pal.page)) {
-                        GregalFloatingHeader("ca", Color(0xFF8193FF), WindStyle(), WindMood.IDLE, false, {}, {}, {})
+                        GregalFloatingHeader("ca", {}, {}, newChat)
                         VentsStartPage("ca", "Anna", winds, threads, text.value, { text.value = it }, busy = false,
                             onSend = {}, onWind = { _, _ -> }, onThread = {}, onAllWinds = {}, onAllThreads = {},
-                            modifier = Modifier.weight(1f), news = mapOf("llam" to 2), team = team)
+                            modifier = Modifier.weight(1f), news = mapOf("llam" to 2), team = team,
+                            working = if (work == null) emptySet() else setOf("gregal"), onWork = work, progress = "Llegint el projecte")
                         GregalBottomBar("ca", NavDest.Home, {}, unread = 2, today = 1)
                     }
                 }
@@ -178,6 +180,30 @@ class RedissenyLookTest {
     @Test fun portadaAtmosfera() { home(AtmosferaFosc); save("portada-atmosfera") }
     @Test fun portadaDeSempre() { home(DarkPal); save("portada-gregal-fosc") }
     @Test fun portadaClara() { home(AtmosferaClar); save("portada-atmosfera-clar") }
+
+    @Test fun resultatsAmbFontsDesplegables() {
+        val spec = ResultSpec("Opcions", rows = listOf(ResultRow("Model A", "Autonomia de 12 hores", "90 €", pick = true)),
+            sources = listOf("Fitxa tècnica" to "https://example.org/model", "Prova" to "https://example.com/model"))
+        ui.setContent { GregalResultCard(spec, Color(0xFF8193FF)) }
+        ui.onNodeWithText(resultFootText("ca", 2, 0L)).assertExists()
+        ui.onNodeWithText("Recomanat").assertExists()
+        ui.onNodeWithText("Fitxa tècnica").assertDoesNotExist()
+        ui.onNodeWithTag("result-sources").performClick()
+        ui.onNodeWithText("Fitxa tècnica").assertHasClickAction()
+        ui.onNodeWithText("example.org").assertExists()
+        ui.onNodeWithTag("result-sources").performClick()
+        ui.onNodeWithText("Fitxa tècnica").assertDoesNotExist()
+    }
+
+    @Test fun portadaObreConversaNovaIProgres() {
+        var action = ""
+        home(DarkPal, newChat = { action = "new" }, work = { action = "work" })
+        ui.onNodeWithTag("home-computer").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Conversa nova").performClick()
+        assertEquals("new", action)
+        ui.onNodeWithText("Llegint el projecte").performClick()
+        assertEquals("work", action)
+    }
 
     @Test fun unComencamentOmpleElCamp() {
         val text = mutableStateOf("")

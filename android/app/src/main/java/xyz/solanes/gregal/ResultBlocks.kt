@@ -24,7 +24,7 @@ import org.json.JSONObject
 /**
  * Targeta de resultat (direcció visual §4): quan Gregal torna opcions o una
  * comparació, envia un bloc ```gregal-result {json}``` i aquí es dibuixa com una
- * targeta —títol, fins a 5 files amb una de «recomanada», les fonts com a punts
+ * targeta —títol, fins a 5 files amb una de «recomanada», les fonts desplegables
  * i «Veure tots»— en lloc d'un mur de text o d'una taula tallada.
  *
  * {"title","subtitle","icon","rows":[{"lead","text","value","tag","pick":true,"url"}],
@@ -63,7 +63,10 @@ internal fun parseResultSpec(raw: String): ResultSpec? {
         cardImageUrl(o.optString("image")), o.optBoolean("numbered"))
 }
 
-private val SourceDots = listOf(Color(0xFFC9152B), Color(0xFF2E7D32), Color(0xFF1565C0), Color(0xFFEF6C00), Color(0xFF6A1B9A), Color(0xFF00838F))
+private fun String.webHost(): String? = runCatching {
+    val uri = java.net.URI(this)
+    uri.host?.takeIf { uri.scheme?.lowercase() in setOf("https", "http") }
+}.getOrNull()
 
 /** Peu de la targeta: «N fonts», i «· fa X min» si se sap quan es va mirar (atMs, ms d'època). Pura. */
 internal fun resultFootText(lang: String, sources: Int, atMs: Long, nowMs: Long = System.currentTimeMillis()): String {
@@ -79,18 +82,13 @@ internal fun resultFootText(lang: String, sources: Int, atMs: Long, nowMs: Long 
     }
     return "$count · $ago"
 }
-
-/**
- * Targeta de resultat com a la maqueta (docs/design/gregal-android/gregal-target-2.png):
- * cada fila en una línia —hora o nom · descripció curta · preu · ›—, l'etiqueta
- * de la recomanada a sota, i el peu amb els punts de les fonts, «N fonts · fa X
- * min» i «Veure tots ›» a la mateixa fila. atMs: quan es va escriure el missatge.
- */
+/** La descripció té tota l'amplada disponible sota el nom i el valor. */
 @Composable
 internal fun GregalResultCard(spec: ResultSpec, accent: Color, lang: String = "ca", atMs: Long = 0L) {
     val uri = LocalUriHandler.current
     val shape = RoundedCornerShape(18.dp)
-    val ok = Color(0xFF1E9E6A)
+    var sourcesOpen by remember(spec.sources) { mutableStateOf(false) }
+    val ok = Green
     // L'accent tal qual (p. ex. el groc de Gregal) no es llegeix sobre blanc: el de l'enllaç llegible.
     val link = readableLink(accent, LocalPal.current.dark)
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(shape).background(Superficie).border(1.dp, Line, shape)
@@ -107,38 +105,53 @@ internal fun GregalResultCard(spec: ResultSpec, accent: Color, lang: String = "c
         }
         spec.rows.forEachIndexed { k, r ->
             HorizontalDivider(color = Line)
-            Row(Modifier.fillMaxWidth().then(if (r.pick) Modifier.background(ok.copy(alpha = .09f)) else Modifier)
-                .then(if (r.url.isNotEmpty()) Modifier.clickable(role = Role.Button) { uri.openUri(r.url) } else Modifier)
-                .heightIn(min = 44.dp).padding(start = 14.dp, end = if (r.url.isNotEmpty()) 8.dp else 14.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (spec.numbered) Text((k + 1).toString().padStart(2, '0'), color = Faint, fontSize = GregalSize.small, fontWeight = FontWeight.Bold)
-                if (r.lead.isNotEmpty()) Text(r.lead, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.Bold, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = 96.dp, max = 160.dp))
-                Column(Modifier.weight(1f)) {
-                    if (r.text.isNotEmpty()) Text(r.text, color = Ink, fontSize = GregalSize.small, maxLines = if (r.lead.isNotEmpty()) 1 else 2,
-                        overflow = TextOverflow.Ellipsis)
-                    if (r.tag.isNotEmpty()) Text(r.tag, color = if (r.pick) ok else Muted, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
-                        maxLines = 1)
+            val linked = r.url.webHost() != null
+            Row(Modifier.fillMaxWidth().then(if (r.pick) Modifier.background(ok.copy(alpha = .08f)) else Modifier)
+                .then(if (linked) Modifier.clickable(role = Role.Button) { uri.openUri(r.url) } else Modifier)
+                .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (spec.numbered) Text((k + 1).toString().padStart(2, '0'), color = Muted, style = GregalType.caption)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (r.pick || r.tag.isNotEmpty()) Text(
+                        r.tag.ifEmpty { if (lang == "en") "Recommended" else "Recomanat" },
+                        color = if (r.pick) ok else Muted, style = GregalType.caption, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(r.lead.ifEmpty { r.text }, modifier = Modifier.weight(1f), color = Ink,
+                            style = GregalType.bodySmall, fontWeight = FontWeight.SemiBold)
+                        if (r.value.isNotEmpty()) Text(r.value, color = Ink, style = GregalType.bodySmall,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(max = 100.dp))
+                    }
+                    if (r.lead.isNotEmpty() && r.text.isNotEmpty()) Text(r.text, color = Muted, style = GregalType.bodySmall)
                 }
-                if (r.value.isNotEmpty()) Text(r.value, color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.Bold, maxLines = 1)
-                if (r.url.isNotEmpty()) Text("›", color = Faint, fontSize = GregalSize.large)
+                if (linked) Text("›", color = link, fontSize = GregalSize.large)
             }
         }
-        if (spec.sources.isNotEmpty() || spec.moreLabel.isNotEmpty()) {
+        if (spec.sources.isNotEmpty()) {
             HorizontalDivider(color = Line)
-            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                    spec.sources.forEachIndexed { i, (_, url) ->
-                        Box(Modifier.size(16.dp).clip(RoundedCornerShape(50)).background(Superficie).padding(2.dp)
-                            .clip(RoundedCornerShape(50)).background(SourceDots[i % SourceDots.size])
-                            .then(if (url.isNotEmpty()) Modifier.clickable(role = Role.Button) { uri.openUri(url) } else Modifier))
-                    }
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { sourcesOpen = !sourcesOpen }
+                .heightIn(min = 48.dp).padding(horizontal = 14.dp).testTag("result-sources"),
+                verticalAlignment = Alignment.CenterVertically) {
+                val sites = spec.sources.distinctBy { (name, url) -> url.webHost()?.lowercase()?.removePrefix("www.") ?: name }
+                Text(resultFootText(lang, sites.size, atMs),
+                    color = link, style = GregalType.bodySmall, modifier = Modifier.weight(1f))
+                Text(if (sourcesOpen) "−" else "+", color = link, fontSize = GregalSize.large)
+            }
+            if (sourcesOpen) spec.sources.forEach { (name, url) ->
+                val host = url.webHost()
+                Column(Modifier.fillMaxWidth().then(if (host != null) Modifier.clickable(role = Role.Button) {
+                    uri.openUri(url)
+                } else Modifier).heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.Center) {
+                    Text(name, color = if (host != null) link else Ink, style = GregalType.bodySmall)
+                    if (host != null && host != name) Text(host, color = Muted, style = GregalType.caption)
                 }
-                Text((if (spec.sources.isNotEmpty()) "  " else "") + resultFootText(lang, resultSourceNames(spec.sources).size, atMs),
-                    color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (spec.moreLabel.isNotEmpty()) Text(spec.moreLabel + " ›", color = link, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, modifier = Modifier.clickable(role = Role.Button) { if (spec.moreUrl.isNotEmpty()) uri.openUri(spec.moreUrl) }
-                        .padding(start = 8.dp, top = 6.dp, bottom = 6.dp))
+            }
+        }
+        if (spec.moreLabel.isNotEmpty() && spec.moreUrl.webHost() != null) {
+            HorizontalDivider(color = Line)
+            Box(Modifier.fillMaxWidth().clickable(role = Role.Button) { uri.openUri(spec.moreUrl) }
+                .heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                Text(spec.moreLabel + " ›", color = link, style = GregalType.bodySmall, fontWeight = FontWeight.SemiBold)
             }
         }
     }

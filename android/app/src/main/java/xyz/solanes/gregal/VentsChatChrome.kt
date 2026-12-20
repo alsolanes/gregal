@@ -28,7 +28,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.IconButton
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -49,6 +48,7 @@ import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.AutoStories
@@ -82,10 +82,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
@@ -148,13 +144,14 @@ internal fun VentsChatHeader(
     }
     // Barra transparent: el fil passa per sota i només les pastilles (tornar,
     // cara + nom, «…») tenen fons. Així el mòbil guanya l'alçada d'una franja.
-    Row(modifier.fillMaxWidth().background(Pagina).padding(horizontal = 6.dp, vertical = 6.dp).testTag("chat-header"),
+    Row(modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp).testTag("chat-header"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         IconButton(onClick = onBack, modifier = Modifier.softBacking(SuperficieAlta)) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(lang, "app.vents.back"), tint = Ink)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            Row(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onProfile, role = Role.Button)
+            Row(Modifier.clip(CircleShape).background(SuperficieOpaca)
+                .border(1.dp, Line, CircleShape).clickable(onClick = onProfile, role = Role.Button)
                 .padding(start = 6.dp, end = 14.dp, top = 3.dp, bottom = 3.dp).testTag("chat-header-pill"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (faceSlot != null) Box(faceSlot.height(44.dp).testTag("chat-header-face"))
@@ -481,36 +478,6 @@ internal fun BoxScope.WindPresence(perch: WindPerch, mood: WindMood, accent: Col
 /** Mida (dp) de la cara a la capçalera del xat. */
 internal const val WindHeaderFace = 38
 
-/**
- * El fil s'esvaeix sota la capçalera flotant: sense això el text es llegia
- * entre els botons. És una màscara i no un degradat de color, perquè amb el
- * Vidre el fons no és un color pla.
- */
-internal fun Modifier.fadeUnderChatHeader(): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        val end = ChatHeaderInset.toPx()
-        drawRect(
-            // Buit fins a sota dels botons (54 dp) i el fil reapareix just després.
-            Brush.verticalGradient(0f to Color.Transparent, 0.87f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = end),
-            size = Size(size.width, end), blendMode = BlendMode.DstIn,
-        )
-    }
-
-/**
- * El vel sota la capçalera flotant, amb el color del fons: el fil hi passa per
- * sota i s'esvaeix. Amb un fons de color (el cas de sempre) n'hi ha prou de
- * pintar-hi el mateix color en degradat; així la llista no s'ha de dibuixar en
- * una capa fora de pantalla a cada fotograma (el que feia [fadeUnderChatHeader]).
- */
-@Composable
-internal fun ChatHeaderScrim(color: Color) {
-    Box(Modifier.fillMaxWidth().height(ChatHeaderInset).background(
-        Brush.verticalGradient(0f to color, 0.87f to color, 1f to color.copy(alpha = 0f)),
-    ))
-}
-
-/** Un botó rodó de 44 dp amb vora fina (el target tàctil arriba als 48). */
 @Composable
 internal fun ChatCircleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String,
     modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -677,7 +644,7 @@ internal fun VentsComposer(
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
         val showModel = onModel != null && modelLabel.isNotBlank() && (focused || field.text.isNotBlank() || modelPicked)
-        val editing = focused || !ImageRefs.visibleEmpty(field.text) || showModel
+        val editing = !ImageRefs.visibleEmpty(field.text) || showModel
         if (tempesta && onTempesta != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.testTag("tempesta-chip")) {
@@ -693,7 +660,7 @@ internal fun VentsComposer(
             val t = appendDictated(field.text, said)
             onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length)))
         }
-        val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing &&
+        val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing && !focused &&
             androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
         Box(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
@@ -737,7 +704,7 @@ internal fun VentsComposer(
                     Box {
                         IconButton(
                             onClick = { showPlus = true },
-                            modifier = Modifier.size(44.dp).clip(CircleShape),
+                            modifier = Modifier.size(48.dp).clip(CircleShape),
                         ) {
                             Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Muted, modifier = Modifier.size(23.dp))
                         }
@@ -846,17 +813,12 @@ internal fun VentsComposer(
     }
 }
 
-/**
- * La capçalera de la portada de Gregal (direcció visual §2): cap barra ni vora.
- * Transparent: el fil hi passa per sota i només el menú, la cara i
- * l'ordinador porten un fons rodó semitransparent; la cara és de 34 dp
- * al centre; sota la cara, una paraula d'estat només mentre treballa.
- */
+/** La portada manté l'accés al perfil i permet començar un fil amb un toc. */
 @Composable
-internal fun GregalFloatingHeader(lang: String, accent: Color, style: WindStyle, mood: WindMood, working: Boolean,
-    onMenu: () -> Unit, onProfile: () -> Unit, onComputer: () -> Unit, modifier: Modifier = Modifier,
+internal fun GregalFloatingHeader(lang: String,
+    onMenu: () -> Unit, onProfile: () -> Unit, onNewChat: () -> Unit, modifier: Modifier = Modifier,
     onCode: (() -> Unit)? = null) {
-    Box(modifier.fillMaxWidth().height(if (working) 70.dp else 56.dp)
+    Box(modifier.fillMaxWidth().heightIn(min = 56.dp)
         .testTag("gregal-floating-header")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
             IconButton(onClick = onMenu, modifier = Modifier.softBacking(SuperficieAlta).testTag("home-menu")) {
@@ -867,19 +829,16 @@ internal fun GregalFloatingHeader(lang: String, accent: Color, style: WindStyle,
                     Icon(Icons.Rounded.Code, tr(lang, "app.mode.code"), tint = Ink)
                 }
             }
-            Column(Modifier.weight(1f).padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                // Sense clip rodó: el halo (feina, anells) sobrepassa la cara i es tallava.
-                Box(Modifier.clickable(onClick = onProfile, role = Role.Button).padding(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WindFace(size = 36, accent = accent, style = style, mood = mood, clay = true)
-                        Text("Gregal", color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Row(Modifier.clip(CircleShape).clickable(onClick = onProfile, role = Role.Button)
+                    .heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Gregal", color = Ink, style = GregalType.heading, maxLines = 1)
+                    Icon(Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.size(18.dp))
                 }
-                if (working) Text(threadCopy(lang, "working"), color = Muted, fontSize = GregalSize.label, lineHeight = 14.sp,
-                    modifier = Modifier.padding(top = 2.dp).testTag("gregal-working"))
             }
-            IconButton(onClick = onComputer, modifier = Modifier.softBacking(SuperficieAlta).testTag("home-computer")) {
-                Icon(Icons.Rounded.Computer, threadCopy(lang, "computer"), tint = Ink)
+            if (onCode != null) Spacer(Modifier.width(48.dp))
+            IconButton(onClick = onNewChat, modifier = Modifier.softBacking(SendBg).testTag("home-new-chat")) {
+                Icon(Icons.Rounded.Edit, tr(lang, "app.chat.newConfirmOk"), tint = SendFg, modifier = Modifier.size(21.dp))
             }
         }
     }

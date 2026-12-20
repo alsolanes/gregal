@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -105,9 +104,12 @@ internal fun VentsStartPage(
     remote: Boolean = false,
     threadOf: (VentsInboxRow) -> WindThread? = { it.history },
     onDeleteThread: ((WindThread) -> Unit)? = null,
+    progress: String? = null,
+    onWork: (() -> Unit)? = null,
 ) {
     val usual = startWinds(winds, threads)
-    val feed = startFeed(team.filterNot { (it.history?.wind ?: it.key.removePrefix("wind:")) in waiting }, 2)
+    val feed = startFeed(team.filterNot { (it.history?.wind ?: it.key.removePrefix("wind:")) in waiting }, 3)
+    val active = (working - waiting).size + workingGroups.size
     VentsOpening(
         lang, name, text, onText, busy, onPhoto = null, onDoc = null, onSend = onSend,
         modifier = modifier, halo = false,
@@ -121,13 +123,47 @@ internal fun VentsStartPage(
                     .padding(vertical = 8.dp).testTag("start-home"),
             ) {
                 val side = Modifier.padding(horizontal = 20.dp)
-                Spacer(Modifier.height(20.dp))
-                Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 34.sp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = side.fillMaxWidth().testTag("start-greeting"))
-                Text(startCopy(lang, "ask"), color = Muted, style = GregalType.title.copy(fontWeight = FontWeight.Normal),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = side.fillMaxWidth())
-                Spacer(Modifier.height(14.dp))
+                val host = usual.firstOrNull { it.id == "gregal" }
+                val solo = winds.size == 1 && host != null && bounce == null
+                Row(side.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (host != null) {
+                        var face by remember { mutableStateOf(Rect.Zero) }
+                        Box(Modifier.testTag(if (solo) "start-wind-gregal" else "start-host")
+                            .clip(CircleShape).clickable(role = Role.Button) { onWind(host, face) }
+                            .semantics { contentDescription = host.name }
+                            .onGloballyPositioned { face = it.boundsInRoot() }) {
+                            WindHalo(Color(host.argb), host.faceStyle, size = 56, online = false, showKit = false,
+                                clay = true, mood = when (host.id) {
+                                    in waiting -> WindMood.WAITING
+                                    in working -> WindMood.THINKING
+                                    else -> WindMood.HAPPY
+                                })
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 34.sp),
+                            modifier = Modifier.testTag("start-greeting"))
+                        Text(when {
+                            waiting.isNotEmpty() -> if (lang == "en") "Waiting for your input" else "Cal la teva resposta"
+                            active > 0 -> if (lang == "en") "Work in progress" else "Feina en curs"
+                            else -> startCopy(lang, "ask")
+                        }, color = Muted, fontSize = GregalSize.body)
+                    }
+                }
                 aboveComposer()
+                if (active > 0 && onWork != null) {
+                    Row(side.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Sea.copy(alpha = .13f))
+                        .clickable(role = Role.Button, onClick = onWork).testTag("start-work")
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Sea, strokeWidth = 2.dp)
+                        Text(if (active > 1) (if (lang == "en") "$active active chats" else "$active converses actives")
+                            else progress ?: (if (lang == "en") "View progress" else "Veure el progrés"),
+                            color = Ink, style = GregalType.heading, modifier = Modifier.weight(1f))
+                        Text("›", color = Sea, fontSize = 22.sp)
+                    }
+                }
                 var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                 if (team.any { it.hasMessages }) {
                     androidx.compose.material3.TextButton(onClick = { expanded = !expanded },
@@ -137,9 +173,9 @@ internal fun VentsStartPage(
                     }
                 }
                 if (expanded || team.none { it.hasMessages } || bounce != null) {
-                    // Els començaments, en una fila de pastilles: ajuden a arrencar però
-                    // no ocupen la portada, que és de l'equip.
                     StartActions(lang, text, remote, prefill)
+                }
+                if (!solo && usual.isNotEmpty() && (expanded || team.none { it.hasMessages } || bounce != null)) {
                     Spacer(Modifier.height(18.dp))
                     Box(side) {
                         StartSection(startCopy(lang, "team"),
@@ -257,27 +293,40 @@ private fun StartActions(lang: String, draft: String, remote: Boolean, prefill: 
         "organize" to Icons.Rounded.EventNote, "research" to Icons.Rounded.TravelExplore,
         "watch" to Icons.Rounded.NotificationsActive, "create" to Icons.Rounded.AutoAwesome,
     )
-    // Una fila de pastilles que llisca: les quatre ocupaven mitja pantalla en dues
-    // files de targetes, i la portada és de l'equip.
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())
-            .padding(horizontal = 20.dp).testTag("start-actions"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        acts.forEach { a ->
-            val icon = looks.getValue(a.key)
-            // Neutres, com els exemples dels assistents de referència: una vora fina i la icona en gris.
-            Row(
-                Modifier.clip(CircleShape).border(1.dp, LineHi, CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = a.sub) { prefill(if (draft.isBlank()) a.prefill else draft.trimEnd() + "\n" + a.prefill) }
-                    .heightIn(min = 48.dp).padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
-                    .semantics { contentDescription = a.title + " · " + a.sub }
-                    .testTag("start-action-" + a.key),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(icon, null, tint = Sea, modifier = Modifier.size(18.dp))
-                Text(a.title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.small, lineHeight = 18.sp), maxLines = 1)
+    var more by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.35f) 1 else 2
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("start-actions"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        (if (more) acts else acts.take(4)).chunked(columns).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { a ->
+                    val shape = RoundedCornerShape(18.dp)
+                    val tint = when (a.key) {
+                        "site", "organize" -> Green
+                        "app", "create" -> Lila
+                        "review", "watch" -> Tinta
+                        else -> Sea
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(Superficie)
+                        .border(1.dp, Line, shape)
+                        .clickable(role = Role.Button) { prefill(if (draft.isBlank()) a.prefill else draft.trimEnd() + "\n" + a.prefill) }
+                        .padding(14.dp).testTag("start-action-" + a.key),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.size(36.dp).background(tint.copy(alpha = .11f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Icon(looks.getValue(a.key), null, tint = tint, modifier = Modifier.size(21.dp))
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(a.title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.body, lineHeight = 20.sp))
+                        Text(a.sub, color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
+                    }
+                }
+            }
+        }
+        if (acts.size > 4) {
+            androidx.compose.material3.TextButton(onClick = { more = !more }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(if (more) (if (lang == "en") "Show fewer ideas" else "Menys idees")
+                    else if (lang == "en") "More ideas" else "Més idees", color = Sea)
             }
         }
     }
@@ -290,7 +339,7 @@ private fun StartSection(title: String, action: Pair<String, () -> Unit>? = null
         Text(title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.body), modifier = Modifier.weight(1f))
         if (action != null) Text(action.first, color = Sea, fontSize = GregalSize.caption, fontWeight = FontWeight.Medium,
             modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = action.second)
-                .padding(horizontal = 8.dp, vertical = 8.dp).testTag(actionTag))
+                .padding(horizontal = 8.dp, vertical = 14.dp).testTag(actionTag))
     }
 }
 

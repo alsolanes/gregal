@@ -50,6 +50,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
@@ -565,7 +567,7 @@ internal fun WindWorkingRow(
             var sent by remember { mutableStateOf(false) }
             Text(if (lang == "en") "Stop" else "Atura", color = Muted, style = GregalType.caption,
                 modifier = Modifier.clip(RoundedCornerShape(50)).clickable(enabled = !sent) { sent = true; onStop() }
-                    .padding(horizontal = 10.dp, vertical = 6.dp).testTag("wind-working-stop"))
+                    .padding(horizontal = 12.dp, vertical = 16.dp).testTag("wind-working-stop"))
         }
     }
 }
@@ -586,7 +588,7 @@ internal fun TurnStepsChip(lang: String, accent: Color, steps: Int, open: Boolea
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(accent.copy(alpha = .55f)))
+        Icon(Icons.Rounded.Build, null, tint = windNameColor(accent, Ink), modifier = Modifier.size(16.dp))
         Text(label, color = Muted, style = GregalType.caption)
         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Faint, modifier = Modifier.size(13.dp).rotate(if (open) 180f else 0f))
     }
@@ -635,7 +637,7 @@ internal fun TurnTracePanel(lang: String, accent: Color, trace: TurnTrace, live:
             }
             val failures = if (expanded) 0 else actions.take(earlier).count { it.state == StepState.Failed }
             val hint = if (failures == 0) "" else if (failures == 1) " · 1 error" else " · $failures errors"
-            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.heightIn(min = 40.dp)
+            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.heightIn(min = 48.dp)
                 .padding(horizontal = 12.dp).testTag("trace-earlier"), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Muted, modifier = Modifier.size(15.dp).rotate(if (expanded) 180f else 0f))
@@ -645,10 +647,12 @@ internal fun TurnTracePanel(lang: String, accent: Color, trace: TurnTrace, live:
         val groups = remember(lang, actions, expanded) {
             groupTraceActions(lang, if (expanded) actions else actions.takeLast(6))
         }
-        for (group in groups) {
+        groups.forEachIndexed { index, group ->
             val item = group.first()
             val open = item.key in openItems
-            TraceRow(lang, accent, item, open, group) { if (open) openItems.remove(item.key) else openItems.add(item.key) }
+            TraceRow(lang, accent, item, open, group, index > 0, index < groups.lastIndex) {
+                if (open) openItems.remove(item.key) else openItems.add(item.key)
+            }
         }
     }
 }
@@ -668,7 +672,8 @@ internal fun groupTraceActions(lang: String, actions: List<TraceItem>): List<Lis
 }
 
 @Composable
-private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean, group: List<TraceItem> = listOf(item), onToggle: () -> Unit) {
+private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean, group: List<TraceItem> = listOf(item),
+    before: Boolean = false, after: Boolean = false, onToggle: () -> Unit) {
     val expandable = when (item.kind) {
         TraceKind.Thinking -> item.text.isNotBlank()
         TraceKind.Tool -> group.any { it.args.isNotBlank() || it.text.isNotBlank() }
@@ -693,18 +698,32 @@ private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean
         TraceKind.Text -> "«" + oneLine(item.text, 90) + "»"
         TraceKind.Tool -> ""
     }
+    val tone = when {
+        item.kind != TraceKind.Tool -> Muted
+        item.state == StepState.Failed -> Red
+        item.state == StepState.Running -> windNameColor(accent, Ink)
+        else -> Green
+    }
+    val line = LineHi
     Column(
-        Modifier.fillMaxWidth().then(if (expandable) Modifier.clickable(onClick = onToggle) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 5.dp).testTag("trace-${item.kind.name.lowercase()}"),
+        Modifier.fillMaxWidth().then(if (expandable) Modifier.clickable(role = Role.Button, onClick = onToggle) else Modifier)
+            .padding(horizontal = 12.dp).drawBehind {
+                val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) 14.dp.toPx() else size.width - 14.dp.toPx()
+                if (before) drawLine(line, Offset(x, 0f), Offset(x, 10.dp.toPx()), 1.dp.toPx())
+                if (after) drawLine(line, Offset(x, 38.dp.toPx()), Offset(x, size.height), 1.dp.toPx())
+            }.padding(vertical = 10.dp).testTag("trace-${item.kind.name.lowercase()}"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(traceIcon(item), null, tint = if (item.state == StepState.Running) accent else Faint, modifier = Modifier.size(15.dp))
-            Text(title, color = if (item.kind == TraceKind.Tool) Tinta else Muted, style = GregalType.bodySmall,
+            Box(Modifier.align(Alignment.Top).size(28.dp).background(tone.copy(alpha = .12f), RoundedCornerShape(50)),
+                contentAlignment = Alignment.Center) {
+                Icon(traceIcon(item), null, tint = tone, modifier = Modifier.size(16.dp))
+            }
+            Text(title, color = if (item.kind == TraceKind.Tool) Ink else Muted, style = GregalType.bodySmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (group.size > 1) Text("×${group.size}", color = Muted, style = GregalType.caption)
             when (item.state) {
-                StepState.Running -> Unit
-                StepState.Ok -> if (item.kind == TraceKind.Tool) Icon(Icons.Rounded.Check, null, tint = Faint, modifier = Modifier.size(14.dp))
+                StepState.Running -> WorkPulse(tone, Modifier.testTag("trace-active"))
+                StepState.Ok -> if (item.kind == TraceKind.Tool) Icon(Icons.Rounded.Check, null, tint = tone, modifier = Modifier.size(16.dp))
                 StepState.Failed -> Icon(Icons.Rounded.Close, traceCopy(lang, "failed"), tint = Red, modifier = Modifier.size(14.dp))
             }
             if (expandable) Icon(Icons.Rounded.KeyboardArrowDown, traceCopy(lang, if (open) "hide" else "show"),
@@ -714,7 +733,7 @@ private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 23.dp, top = 1.dp))
         if (open && item.kind == TraceKind.Thinking) Text(item.text.trim(), color = Muted, style = GregalType.caption,
             modifier = Modifier.padding(start = 23.dp, top = 3.dp))
-        if (open && item.kind == TraceKind.Tool) Column(Modifier.padding(start = 23.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (open && item.kind == TraceKind.Tool) Column(Modifier.padding(start = 36.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for ((index, step) in group.withIndex()) {
                 if (group.size > 1) Text("${index + 1} / ${group.size}", color = Muted, style = GregalType.caption)
                 if (step.args.isNotBlank()) TraceBlock(traceCopy(lang, "args"), prettyArgs(step.args, lang))

@@ -429,8 +429,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     VentsChatHeader(lang, st.name, "",
                         Color(st.argb), st.faceStyle,
                         if (capUi.busy || capUi.going) WindMood.THINKING else WindMood.IDLE,
-                        onBack = openDrawer, onProfile = { homeProfile = true }, centered = true, menu = true,
-                        onComputer = { homeComputer = true })
+                        onBack = openDrawer, onProfile = { homeProfile = true }, centered = true, menu = true)
                 } else Column {
                     val backHome = !manage && tab != "home"
                     if (manage) StudioHeader(navLabel(lang, NavDest.Winds), lang, null) {
@@ -471,18 +470,21 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 // Portada d'inici (tasca 027): cada tema és una conversa nova i els
                 // vents es veuen d'entrada. Abans era el fil de Gregal, que no s'acabava.
                 val windBusy = busy
-                val gregalBusy = gregalWind.id in windBusy
                 var gregalProfile by remember { mutableStateOf(false) }
                 val arrival by vm.windArrival.collectAsState()
                 val asks by vm.windAsks.collectAsState()
                 // Recents i el que t'espera al dia en tornar a primer pla; les novetats i els torns acabats ja les rellegeixen al ViewModel.
                 LifecyclePoll(conn) { vm.loadWindThreads(); vm.loadWindAsks() }
                 Column(Modifier.fillMaxSize().padding(pad)) {
-                    // Si Gregal encara treballa en una conversa, la cara ho diu.
-                    GregalFloatingHeader(lang, Color(gregalWind.argb), gregalWind.faceStyle,
-                        if (gregalBusy) WindMood.THINKING else WindMood.IDLE, gregalBusy,
-                        onMenu = openDrawer, onProfile = { gregalProfile = true }, onComputer = { homeComputer = true },
+                    GregalFloatingHeader(lang,
+                        onMenu = openDrawer, onProfile = { gregalProfile = true }, onNewChat = { vm.newVentsChat(gregalWind.id) },
                         onCode = { vm.switchArea(AppArea.Code) })
+                    val activeWind = (windBusy - asks.map { it.wind }.toSet()).singleOrNull()?.takeIf { rBusy.isEmpty() }
+                    val progress by remember(live, activeWind, lang) {
+                        derivedStateOf(structuralEqualityPolicy()) {
+                            activeWind?.let { live.value[it] }?.let { windProgressLabel(lang, it) }
+                        }
+                    }
                     VentsStartPage(
                         // El quadre de la portada comença una conversa nova: només el bloqueja un torn d'aquest mòbil.
                         lang, userName, winds, threads, askText.value, { askText.value = it }, busy = gregalWind.id in localBusy,
@@ -495,6 +497,10 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         modifier = Modifier.weight(1f),
                         news = newsCount, bounce = arrival, working = windBusy, workingGroups = rBusy, waiting = asks.map { it.wind }.toSet(),
                         onAllWinds = { vm.openVentsPanel("directory") },
+                        progress = progress, onWork = {
+                            if (activeWind != null && activeWind in localBusy) vm.openVentsChat("wind:$activeWind")
+                            else vm.openTab(NavDest.Work)
+                        },
                         onAllThreads = { inboxFilter = if (threads.isEmpty()) "all" else "history"; tab = "chats" },
                         team = inbox, onTeamRow = { row ->
                             row.history?.let { vm.resumeWindThread(it.wind, it.name) } ?: vm.openVentsChat(row.key)
