@@ -79,7 +79,7 @@ class NoticeDeliveryDeviceTest {
                     if (Build.VERSION.SDK_INT >= 36)
                         options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
                     else if (Build.VERSION.SDK_INT >= 34) {
-                        @Suppress("DEPRECATION")
+                        // Android 14 and 15 predate the visibility-specific mode.
                         options.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
                     }
                     tap.send(app, 0, null, null, null, null, options.toBundle())
